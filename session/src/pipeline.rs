@@ -1,0 +1,288 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Session TỰ sở hữu engine (P0-6 §2, task SF-SO): phím → cổng adapter → engine → `Composer` → lệnh.
+//!
+//! Trước bước này adapter tự gọi engine rồi đưa kết quả cho session; giờ session chạy trọn đường
+//! phím, adapter chỉ dịch sự kiện OS và áp [`crate::SessionCommand`]. Thứ tự quyết định khớp đúng mô
+//! phỏng adapter đã được vết vàng khoá (`cli replay --adapter tsf|linux`):
+//!
+//! - **key-down**: phím modifier PASS ⇒ `ForwardKey`; phím bị cổng chặn (phím bơm, chord, ô secure,
+//!   tiếng Việt tắt trừ khi còn gõ tắt) ⇒ đóng composition nguyên văn rồi `ForwardKey` (Linux còn
+//!   reset engine); còn lại ⇒ engine + [`Composer::key`].
+//! - **key-up**: engine thấy key-up (Ctrl tap trả RESTORE ở đây); action ≠ PASS ⇒ áp như phím
+//!   `Other`; `WORD_END` khi đang soạn ⇒ đóng composition.
+
+use crate::compose::{ComposePolicy, Composer, EngineStep, KeyKind};
+use crate::Commands;
+use textvn_core::keymap::{vk, KeyEvent, MOD_ALT, MOD_CAPS, MOD_CTRL, MOD_META, MOD_SUPER};
+use textvn_core::{Action, Context, Engine, EngineOptions, Outcome, FLAG_WORD_END};
+
+/// Bit modifier GIẢ đánh dấu phím do phần mềm bơm vào (Windows `VK_PACKET`/`SendInput`, Linux phím
+/// tự gửi lại) — engine không biến đổi, adapter không chặn. Nằm ngoài dải `IME_MOD_*` (P0-2 §1).
+pub const MOD_INJECTED: u32 = 0x8000_0000;
+
+/// Engine + mô hình composition của một session.
+#[derive(Clone)]
+pub struct EngineHost {
+    engine: Engine,
+    composer: Composer,
+    ctx: Context,
+    /// Chẩn đoán (replay `:expect_preedit`/`:expect_action`): preedit của lần gọi engine gần nhất và
+    /// `ACTION_*` của key-down gần nhất. Không log (G8).
+    last_preedit: Vec<char>,
+    last_down_action: u32,
+}
+
+impl std::fmt::Debug for EngineHost {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        // G8: không in chữ đang soạn.
+        f.debug_struct("EngineHost")
+            .field("policy", &self.composer.policy())
+            .field("composing", &self.composer.is_composing())
+            .finish_non_exhaustive()
+    }
+}
+
+/// `Outcome` của core → [`EngineStep`] (cùng ngữ nghĩa `ime_result_v1` của FFI, P0-2 §2).
+#[must_use]
+pub fn step_from_outcome(o: &Outcome) -> EngineStep {
+    let (action, delete_count, insert) = match &o.action {
+        Action::Pass => (textvn_core::ACTION_PASS, 0, Vec::new()),
+        Action::Replace {
+            delete_count,
+            insert,
+        } => (textvn_core::ACTION_REPLACE, *delete_count, insert.clone()),
+        Action::Commit { insert } => (textvn_core::ACTION_COMMIT, 0, insert.clone()),
+        Action::Restore {
+            delete_count,
+            insert,
+        } => (textvn_core::ACTION_RESTORE, *delete_count, insert.clone()),
+    };
+    EngineStep {
+        action,
+        delete_count,
+        insert,
+        flags: o.flags,
+        cursor_left: o.cursor_left,
+    }
+}
+
+fn is_modifier_vk(v: u32) -> bool {
+    crate::toggle::is_modifier_vk(v)
+}
+
+impl EngineHost {
+    /// Engine mới với tuỳ chọn `opts` và chính sách OS `policy`.
+    #[must_use]
+    pub fn new(policy: ComposePolicy, opts: EngineOptions) -> Self {
+        Self {
+            engine: Engine::new(opts),
+            composer: Composer::new(policy),
+            ctx: Context {
+                enabled: true,
+                secure: false,
+                field_role: 0,
+                caps: 0,
+                hint: -1,
+                app_id: String::new(),
+            },
+            last_preedit: Vec::new(),
+            last_down_action: textvn_core::ACTION_PASS,
+        }
+    }
+
+    /// Thay engine mới (adapter tạo lại instance) — giữ ngữ cảnh ô và composition đang mở.
+    pub fn renew(&mut self, opts: EngineOptions) {
+        self.engine = Engine::new(opts);
+        self.engine.set_context(self.ctx.clone());
+    }
+
+    /// Đóng composition nguyên văn (commit trước khi ẩn), không đụng engine.
+    pub fn end(&mut self, out: &mut Commands) {
+        self.composer.end(out);
+    }
+
+    /// Preedit engine trả ở lần gọi gần nhất.
+    #[must_use]
+    pub fn last_preedit(&self) -> String {
+        self.last_preedit.iter().collect()
+    }
+
+    /// `ACTION_*` của key-down gần nhất.
+    #[must_use]
+    pub fn last_down_action(&self) -> u32 {
+        self.last_down_action
+    }
+
+    /// Engine (đọc — dự đoán, trợ lý…).
+    #[must_use]
+    pub fn engine(&self) -> &Engine {
+        &self.engine
+    }
+
+    /// Engine (ghi — adapter còn cần cho các API chưa vào session).
+    pub fn engine_mut(&mut self) -> &mut Engine {
+        &mut self.engine
+    }
+
+    /// Chữ đang soạn.
+    #[must_use]
+    pub fn composer(&self) -> &Composer {
+        &self.composer
+    }
+
+    fn linux(&self) -> bool {
+        self.composer.policy() == ComposePolicy::LINUX
+    }
+
+    /// Đổi tuỳ chọn engine (config reload).
+    pub fn set_options(&mut self, opts: EngineOptions) {
+        self.engine.set_options(opts);
+    }
+
+    /// Ngữ cảnh ô nhập (adapter đo): secure, vai trò ô, caps ứng dụng, hint, app id. `enabled` lấy từ
+    /// chế độ Việt/Anh của session.
+    pub fn set_field(&mut self, secure: bool, field_role: u32, caps: u32, hint: i64, app_id: &str) {
+        self.ctx.secure = secure;
+        self.ctx.field_role = field_role;
+        self.ctx.caps = caps;
+        self.ctx.hint = hint;
+        self.ctx.app_id = app_id.chars().take(128).collect();
+        self.engine.set_context(self.ctx.clone());
+    }
+
+    /// Bật/tắt tiếng Việt cho engine.
+    pub fn set_enabled(&mut self, on: bool) {
+        if self.ctx.enabled != on {
+            self.ctx.enabled = on;
+            self.engine.set_context(self.ctx.clone());
+        }
+    }
+
+    /// Phím bị cổng adapter chặn: phím bơm, chord (TSF: mọi Ctrl/Alt/Win; Linux: chừa Ctrl+Space, tính
+    /// Meta), ô secure, tiếng Việt tắt (trừ khi còn gõ tắt `allow_macro_when_vi_off`).
+    fn gated(&self, vk_: u32, ch: u32, mods: u32) -> bool {
+        let injected = mods & MOD_INJECTED != 0;
+        let mods = mods & !MOD_INJECTED;
+        let chord = if self.linux() {
+            mods & (MOD_CTRL | MOD_ALT | MOD_SUPER | MOD_META) != 0
+                && !linux_ctrl_space(vk_, ch, mods)
+        } else {
+            mods & (MOD_CTRL | MOD_ALT | MOD_SUPER) != 0
+        };
+        let macro_only = !self.ctx.enabled && self.engine.options().allow_macro_when_vi_off;
+        injected || chord || self.ctx.secure || !(self.ctx.enabled || macro_only)
+    }
+
+    /// Key-down qua engine; luôn phát đúng một `EatKey`/`ForwardKey`.
+    pub fn key_down(&mut self, vk_: u32, ch: u32, mods: u32, out: &mut Commands) {
+        use crate::SessionCommand as C;
+        let injected = mods & MOD_INJECTED != 0;
+        let raw = mods & !MOD_INJECTED;
+        let gated = self.gated(vk_, ch, mods);
+        // IBus/Fcitx5 gửi engine phím đã chuẩn hoá ở đường thường (`lc_key_to_ime`).
+        let linux_key = (self.linux() && !is_modifier_vk(vk_) && !gated)
+            .then(|| linux_key_to_engine(vk_, ch, raw));
+        let (evk, ech) = linux_key.map_or((vk_, ch), |(_, v, c)| (v, c));
+        let outcome = self.engine.key(&KeyEvent {
+            vk: evk,
+            ch: ech,
+            mods: raw,
+            key_down: true,
+            is_repeat: false,
+            is_injected: injected,
+        });
+        self.last_preedit.clone_from(&outcome.preedit);
+        self.last_down_action = step_from_outcome(&outcome).action;
+        if is_modifier_vk(vk_) && matches!(outcome.action, Action::Pass) {
+            out.push(C::ForwardKey);
+            return;
+        }
+        if gated {
+            self.composer.end(out);
+            if self.linux() {
+                self.engine.reset();
+            }
+            out.push(C::ForwardKey);
+            return;
+        }
+        let key = match linux_key {
+            Some((k, _, _)) => k,
+            None => KeyKind::classify(vk_, ch),
+        };
+        let plan = self
+            .composer
+            .key(key, &step_from_outcome(&outcome), true, out);
+        if plan.reset_engine {
+            self.engine.reset();
+        }
+    }
+
+    /// Key-up qua engine (Ctrl tap RESTORE, chốt từ ở key-up).
+    pub fn key_up(&mut self, vk_: u32, ch: u32, mods: u32, out: &mut Commands) {
+        let injected = mods & MOD_INJECTED != 0;
+        let raw = mods & !MOD_INJECTED;
+        let outcome = self.engine.key(&KeyEvent {
+            vk: vk_,
+            ch,
+            mods: raw,
+            key_down: false,
+            is_repeat: false,
+            is_injected: injected,
+        });
+        self.last_preedit.clone_from(&outcome.preedit);
+        if !matches!(outcome.action, Action::Pass) {
+            if !self.gated(vk_, ch, mods) {
+                let key = if self.linux() {
+                    KeyKind::Other
+                } else {
+                    KeyKind::classify(vk_, ch)
+                };
+                let plan = self
+                    .composer
+                    .key(key, &step_from_outcome(&outcome), false, out);
+                if plan.reset_engine {
+                    self.engine.reset();
+                }
+            } else {
+                self.composer.end(out);
+            }
+        } else if outcome.flags & FLAG_WORD_END != 0 {
+            self.composer.end(out);
+        }
+    }
+
+    /// Đóng composition nguyên văn (mất focus, `:reset`) rồi reset engine; `line_start` = giữ mốc đầu
+    /// dòng (R2-171).
+    pub fn reset(&mut self, line_start: bool, out: &mut Commands) {
+        self.composer.end(out);
+        if line_start {
+            self.engine.reset_with_tail("\n");
+        } else {
+            self.engine.reset();
+        }
+    }
+}
+
+/// Ctrl+Space của adapter Linux (Space theo vk HOẶC ch).
+fn linux_ctrl_space(vk_: u32, ch: u32, mods: u32) -> bool {
+    (vk_ == vk::SPACE || ch == ' ' as u32) && (mods & !MOD_CAPS) == MOD_CTRL
+}
+
+/// `lc_key_classify_with_mods` + `lc_key_to_ime`: loại phím và (vk, ch) gửi engine của IBus/Fcitx5.
+#[must_use]
+pub fn linux_key_to_engine(vk_: u32, ch: u32, mods: u32) -> (KeyKind, u32, u32) {
+    let key = if linux_ctrl_space(vk_, ch, mods) {
+        KeyKind::CtrlSpace
+    } else {
+        KeyKind::classify(vk_, ch)
+    };
+    let evk = match key {
+        KeyKind::Backspace => vk::BACK,
+        KeyKind::Tab => vk::TAB,
+        KeyKind::Enter => vk::RETURN,
+        KeyKind::Escape => vk::ESCAPE,
+        KeyKind::CtrlSpace | KeyKind::Char(' ') => vk::SPACE,
+        _ => vk_,
+    };
+    (key, evk, key.engine_ch())
+}

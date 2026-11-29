@@ -36,7 +36,41 @@
   bóp: CPU ở 57% hiệu năng danh định, `ime_key` và `parse_config` cùng chậm ×3. Đó là môi trường, không
   phải mã (E97); job perf trên CI là thước đo.
 
-### Còn lại (pha 2)
+### Pha 2a — session TỰ sở hữu engine (chủ repo chọn "Session owns engine") — XONG
+- **`session/src/engine_opts.rs`**: `options_from_config` (config → `EngineOptions`) chuyển nguyên văn
+  từ `ffi`, ffi dùng lại (G22).
+- **`session/src/pipeline.rs`** (`EngineHost`): `Session::with_engine(caps, policy, opts)` chạy trọn
+  đường phím trong session:
+  - toggle;
+  - cổng adapter: phím bơm (`MOD_INJECTED`), chord theo chính sách OS, ô secure, tiếng Việt tắt trừ
+    gõ tắt;
+  - engine (Linux: phím chuẩn hoá `lc_key_to_ime`);
+  - `Composer` ⇒ lệnh;
+  - key-up (Ctrl tap RESTORE, `WORD_END`);
+  - `Reset`/`FocusOut` ⇒ commit + reset engine (R2-171 giữ mốc đầu dòng);
+  - đổi Việt/Anh (toggle, IPC, `set_vi_on`) đồng bộ ngữ cảnh engine.
+
+  `Session::new` (không engine) giữ hợp đồng khung cũ.
+- **`cli replay --adapter tsf|linux` chạy CHÍNH `Session`** (KPI P0-6 §1). Mô phỏng chỉ áp lệnh vào tài
+  liệu; cổng/biến đổi phím Linux đã chuyển vào session. Kết quả:
+  - `trace-diff`: **58/58 vết Linux** (vết vàng của mã C cũ) và **135/136 vết TSF** khớp từng byte;
+  - 136 + 58 ca replay pass.
+- **Vết TSF duy nhất đổi**: `win/bug_B6_system_hotkeys_01` bước 0 (`Ctrl+Shift+Space`) đổi
+  `forward_key` → `eat_key`. Session làm đúng TSF thật: preserved key `TF_MOD_CONTROL|TF_MOD_SHIFT` ăn
+  phím và đảo Việt/Anh, phím không tới app (WIN-015). Mô phỏng cũ đơn giản hoá sai chỗ này; ca vẫn pass
+  `:expect_action PASS`. Vết đã sinh lại.
+- **Test** `session/tests/pipeline.rs` (7):
+  - TSF commit cùng ranh giới; Linux commit rồi forward;
+  - đúng 1 quyết định phím mỗi key-down (TSF + Linux);
+  - chord/secure/phím bơm đóng composition và forward;
+  - toggle ăn phím và tắt engine;
+  - reset/mất focus commit trước khi ẩn;
+  - session không engine giữ hợp đồng cũ.
+- Preflight 29/30 PASS (homebrew SKIP local), clippy Windows + target Linux.
+
+### Còn lại (pha 2b+)
+- C ABI tạo session có engine (`ime_session_config_v1.config_json` + cờ chính sách) để IBus/Fcitx5/IMK
+  chạy session thật ở chế độ shadow, so lệnh với mã cũ rồi bật mặc định. TSF dùng trực tiếp.
 - Trạng thái trợ lý trong session: undo chỉ sống tới phím kế (R-3), Ctrl+Space sửa câu (R2-131), Mode EN
   không sửa câu (R2-143), timer idle qua `TimerStart`/`Timer`. Kèm corpus `corpus/assist` và e2e trợ lý
   3 OS.
@@ -77,7 +111,44 @@
   because the machine is throttled: the CPU runs at 57% of nominal, and `ime_key` and `parse_config`
   are both ×3 slower. That is the environment, not the code (E97); the CI perf job is the measure.
 
-### Remaining (phase 2)
+### Phase 2a — the session OWNS the engine (owner chose "Session owns engine") — DONE
+- **`session/src/engine_opts.rs`**: `options_from_config` (config → `EngineOptions`) moved verbatim
+  from `ffi`, which reuses it (G22).
+- **`session/src/pipeline.rs`** (`EngineHost`): `Session::with_engine(caps, policy, opts)` runs the
+  whole key path inside the session:
+  - toggle;
+  - adapter gate: injected keys (`MOD_INJECTED`), chords per OS policy, secure fields, Vietnamese off
+    except macros;
+  - engine (Linux: normalised `lc_key_to_ime` key);
+  - `Composer` ⇒ commands;
+  - key-up (Ctrl tap RESTORE, `WORD_END`);
+  - `Reset`/`FocusOut` ⇒ commit + engine reset (R2-171 keeps the line-start mark);
+  - Vietnamese/English changes (toggle, IPC, `set_vi_on`) sync the engine context.
+
+  `Session::new` (no engine) keeps the old skeleton contract.
+- **`cli replay --adapter tsf|linux` runs the `Session` ITSELF** (P0-6 §1 KPI). The simulator only
+  applies commands to the document; the Linux gate/key transform moved into the session. Results:
+  - `trace-diff`: **58/58 Linux traces** (golden traces of the old C code) and **135/136 TSF traces**
+    match byte-for-byte;
+  - 136 + 58 replay cases pass.
+- **Only TSF trace changed**: `win/bug_B6_system_hotkeys_01` step 0 (`Ctrl+Shift+Space`) goes from
+  `forward_key` to `eat_key`. The session behaves like real TSF: the `TF_MOD_CONTROL|TF_MOD_SHIFT`
+  preserved key eats the key and toggles Vietnamese/English, so the key never reaches the app
+  (WIN-015). The old simulator simplified this wrongly; the case still passes `:expect_action PASS`.
+  The trace was regenerated.
+- **Tests** `session/tests/pipeline.rs` (7):
+  - TSF commits with the boundary; Linux commits then forwards;
+  - exactly one key decision per key-down (TSF + Linux);
+  - chord/secure/injected close the composition and forward;
+  - the toggle eats the key and turns the engine off;
+  - reset/focus loss commit before hiding;
+  - a session without an engine keeps the old contract.
+- Preflight 29/30 PASS (homebrew SKIP local), clippy Windows + Linux target.
+
+### Remaining (phase 2b+)
+- A C ABI to create a session with an engine (`ime_session_config_v1.config_json` + a policy flag) so
+  IBus/Fcitx5/IMK run the real session in shadow mode, compare its commands with the old code, then turn
+  it on by default. TSF uses it directly.
 - Assistant state in the session: undo lives only until the next key (R-3), Ctrl+Space fixes the
   sentence (R2-131), Mode EN does not fix sentences (R2-143), idle timer via `TimerStart`/`Timer`.
   Plus the `corpus/assist` corpus and 3-OS assistant e2e.

@@ -134,6 +134,7 @@ dependencies = [
  "serde_json",
  "textvn-assist",
  "textvn-config",
+ "textvn-core",
  "textvn-dict",
  "textvn-ffi",
  "textvn-ipc",

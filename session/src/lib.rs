@@ -40,8 +40,10 @@ pub mod assist;
 pub mod batch;
 pub mod compose;
 pub mod emoji;
+pub mod engine_opts;
 pub mod ghost;
 pub mod imk;
+pub mod pipeline;
 pub mod reset;
 pub mod toggle;
 pub mod toggle_corpus;
@@ -370,7 +372,7 @@ impl IntoIterator for Commands {
 ///
 /// Từ SF-2: quản lý trạng thái chuyển Việt/Anh (`Ctrl+Shift` / `Ctrl+Shift+Space` /
 /// standalone `Ctrl` tap) và [`EditBatch`] tuân thủ R2-165/R2-167.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 pub struct Session {
     caps: Caps,
     toggle: ToggleState,
@@ -378,6 +380,8 @@ pub struct Session {
     last_toggle_outcome: ToggleOutcome,
     batch: EditBatch,
     reset: reset::ResetTracker,
+    /// SF-SO: engine do session sở hữu (`None` = khung cũ, adapter tự gọi engine).
+    host: Option<Box<pipeline::EngineHost>>,
 }
 
 impl Session {
@@ -391,6 +395,39 @@ impl Session {
             last_toggle_outcome: ToggleOutcome::None,
             batch: EditBatch::new(),
             reset: reset::ResetTracker::new(),
+            host: None,
+        }
+    }
+
+    /// SF-SO (P0-6 §2): session TỰ chạy engine với tuỳ chọn `opts` và chính sách OS `policy` —
+    /// `KeyDown`/`KeyUp`/`Reset`/`FocusOut` phát lệnh compose đầy đủ.
+    #[must_use]
+    pub fn with_engine(
+        caps: Caps,
+        policy: compose::ComposePolicy,
+        opts: textvn_core::EngineOptions,
+    ) -> Self {
+        let mut s = Self::new(caps);
+        s.host = Some(Box::new(pipeline::EngineHost::new(policy, opts)));
+        s
+    }
+
+    /// Engine do session sở hữu (nếu có).
+    #[must_use]
+    pub fn host(&self) -> Option<&pipeline::EngineHost> {
+        self.host.as_deref()
+    }
+
+    /// Engine do session sở hữu (ghi: ngữ cảnh ô, config reload, API chưa vào session).
+    pub fn host_mut(&mut self) -> Option<&mut pipeline::EngineHost> {
+        self.host.as_deref_mut()
+    }
+
+    /// Đặt chế độ tiếng Việt (IPC, `:enabled`, khay) — đồng bộ engine.
+    pub fn set_vi_on(&mut self, on: bool) {
+        self.vi_on = on;
+        if let Some(h) = self.host.as_deref_mut() {
+            h.set_enabled(on);
         }
     }
 
@@ -430,7 +467,10 @@ impl Session {
         let mut out = Commands::new();
         match event {
             SessionEvent::KeyDown {
-                vk, mods, now_ms, ..
+                vk,
+                ch,
+                mods,
+                now_ms,
             } => {
                 self.reset
                     .on_key_down(vk == textvn_core::keymap::vk::RETURN, now_ms);
@@ -438,19 +478,24 @@ impl Session {
                 self.last_toggle_outcome = outcome;
                 if toggle::is_toggle_chord(vk, mods) {
                     if outcome == ToggleOutcome::ToggleViEn {
-                        self.vi_on = !self.vi_on;
+                        self.set_vi_on(!self.vi_on);
                         out.push(SessionCommand::ModeIndicator { vi_on: self.vi_on });
                     }
                     out.push(SessionCommand::EatKey);
+                } else if let Some(h) = self.host.as_deref_mut() {
+                    h.key_down(vk, ch, mods, &mut out);
                 } else {
                     out.push(SessionCommand::ForwardKey);
                 }
             }
-            SessionEvent::KeyUp { vk, now_ms, .. } => {
+            SessionEvent::KeyUp { vk, mods, now_ms } => {
                 let outcome = self.toggle.on_key_up(vk, now_ms);
                 self.last_toggle_outcome = outcome;
+                if let Some(h) = self.host.as_deref_mut() {
+                    h.key_up(vk, 0, mods, &mut out);
+                }
                 if outcome == ToggleOutcome::ToggleViEn {
-                    self.vi_on = !self.vi_on;
+                    self.set_vi_on(!self.vi_on);
                     out.push(SessionCommand::ModeIndicator { vi_on: self.vi_on });
                 }
             }
@@ -458,18 +503,24 @@ impl Session {
                 self.toggle.reset();
                 self.last_toggle_outcome = ToggleOutcome::None;
                 self.reset.on_context_change();
+                if let Some(h) = self.host.as_deref_mut() {
+                    h.reset(false, &mut out);
+                }
             }
             SessionEvent::Reset { kind, now_ms } => {
                 self.toggle.reset();
                 self.last_toggle_outcome = ToggleOutcome::None;
                 let line_start = self.reset.on_reset(kind, now_ms);
+                if let Some(h) = self.host.as_deref_mut() {
+                    h.reset(line_start, &mut out);
+                }
                 out.push(SessionCommand::EngineReset { line_start });
             }
             SessionEvent::Ipc(textvn_ipc::Message::ToggleViEn { app_id, enabled })
             | SessionEvent::Ipc(textvn_ipc::Message::StateUpdate {
                 app_id, enabled, ..
             }) if app_id == "*" => {
-                self.vi_on = enabled;
+                self.set_vi_on(enabled);
             }
             _ => {}
         }

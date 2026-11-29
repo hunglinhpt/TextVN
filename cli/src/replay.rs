@@ -6,9 +6,9 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
-use textvn_session::compose::{ComposePolicy, Composer, EngineStep, KeyKind};
-use textvn_session::{Commands, SessionCommand};
-use textvn_win_tsf::compose::is_modifier_vk;
+use textvn_session::compose::ComposePolicy;
+use textvn_session::pipeline::MOD_INJECTED;
+use textvn_session::{Caps, Commands, ResetKind, Session, SessionCommand, SessionEvent};
 
 use textvn_ffi::{
     ime_context_v1, ime_instance, ime_instance_free, ime_instance_new, ime_key, ime_key_v1,
@@ -729,20 +729,32 @@ struct Sim {
     key_step: usize,
 }
 
-/// Composition TSF mô phỏng: chữ đang soạn nằm trong `buf` tại `start`; model + lệnh do
-/// `textvn_session::compose::Composer` (SF-3) — vết TSF là CHÍNH lệnh của session.
+/// Composition mô phỏng (TSF / IBus-Fcitx5): chữ đang soạn nằm trong `buf` tại `start`. SF-SO: phím,
+/// engine, compose và lệnh đều do CHÍNH `textvn_session::Session` (engine do session sở hữu) — vết
+/// là lệnh của session, mô phỏng chỉ áp lệnh vào tài liệu.
 struct TsfComposition {
     start: usize,
-    composer: Composer,
+    session: Session,
 }
 
 impl TsfComposition {
     fn new(policy: ComposePolicy) -> Self {
         Self {
             start: 0,
-            composer: Composer::new(policy),
+            session: Session::with_engine(Caps::none(), policy, default_engine_options()),
         }
     }
+
+    fn composing(&self) -> bool {
+        self.session
+            .host()
+            .is_some_and(|h| h.composer().is_composing())
+    }
+}
+
+/// Tuỳ chọn engine của cấu hình mặc định (= `ime_instance_new(NULL, 0)`).
+fn default_engine_options() -> textvn_core::EngineOptions {
+    textvn_session::engine_opts::options_from_config(textvn_config::Config::default())
 }
 
 #[derive(Debug)]
@@ -827,6 +839,13 @@ impl Sim {
         if rc != IME_OK {
             self.fail(line, format!("ime_set_context rc={rc}"));
         }
+        if let Some(comp) = self.tsf.as_mut() {
+            let (secure, field, caps, enabled) = (self.secure, self.field, self.caps, self.enabled);
+            if let Some(h) = comp.session.host_mut() {
+                h.set_field(secure, field, caps, -1, "");
+            }
+            comp.session.set_vi_on(enabled);
+        }
     }
 
     /// Gộp `:config k=v` vào settings rồi reload (JSON build ở `build_json` — value đã validate).
@@ -850,24 +869,36 @@ impl Sim {
                 format!("ime_reload_config rc={rc} (config giữ nguyên theo P0-3 §1.3)"),
             );
         }
+        if let Some(comp) = self.tsf.as_mut() {
+            if let (Ok(cfg), Some(h)) =
+                (textvn_config::parse_config(&json), comp.session.host_mut())
+            {
+                h.set_options(textvn_session::engine_opts::options_from_config(cfg));
+            }
+        }
+    }
+
+    /// Tuỳ chọn engine theo các `:config` đã gặp (cho `:engine_new`).
+    fn current_engine_options(&self) -> textvn_core::EngineOptions {
+        if self.settings.is_empty() {
+            return default_engine_options();
+        }
+        textvn_config::parse_config(&build_json(&self.settings))
+            .map(textvn_session::engine_opts::options_from_config)
+            .unwrap_or_else(|_| default_engine_options())
     }
 
     /// Gửi 1 sự kiện key (down rồi up — P0-4 §2.2), cập nhật buffer/preedit theo §3.
     fn send_event(&mut self, vk: u32, ch: u32, mods: u32, injected: bool, line: usize) {
-        // IBus/Fcitx5 gửi engine phím đã chuẩn hoá (`lc_key_to_ime`) ở key-down đường thường;
-        // phím modifier, phím bị cổng chặn và mọi key-up đi nguyên văn.
-        let linux_down =
-            (self.linux_mode() && !is_modifier_vk(vk) && !self.gated(vk, ch, mods, injected))
-                .then(|| linux_key_to_engine(vk, ch, mods));
+        if self.tsf.is_some() {
+            self.send_event_session(vk, ch, mods, injected, line);
+            return;
+        }
         for down in [1u8, 0u8] {
-            let (kvk, kch) = match linux_down {
-                Some((_, evk, ech)) if down == 1 => (evk, ech),
-                _ => (vk, ch),
-            };
             let k = ime_key_v1 {
                 abi_version: IME_ABI_VERSION,
-                vk: kvk,
-                ch: kch,
+                vk,
+                ch,
                 mods,
                 key_down: down,
                 is_repeat: 0,
@@ -885,19 +916,11 @@ impl Sim {
             if down == 0 {
                 // Ctrl tap trả RESTORE ngay ở key-up (`sort` → `sỏt` → `sort`).
                 if out.action != 0 {
-                    if self.tsf.is_some() {
-                        self.apply_tsf(vk, ch, mods, injected, &out, line, down);
-                    } else {
-                        self.apply_action(&out, line);
-                    }
-                } else if out.flags & textvn_ffi::IME_FLAG_WORD_END != 0 {
-                    self.tsf_end();
+                    self.apply_action(&out, line);
                 }
                 continue;
             }
-            if self.tsf.is_some() {
-                self.apply_tsf(vk, ch, mods, injected, &out, line, down);
-            } else if !injected {
+            if !injected {
                 if out.action == 0 {
                     self.apply_pass(vk, ch);
                 } else {
@@ -919,35 +942,69 @@ impl Sim {
         self.key_step += 1;
     }
 
-    /// Đang mô phỏng IBus/Fcitx5 (`Composer` chính sách LINUX)?
-    fn linux_mode(&self) -> bool {
-        self.tsf
-            .as_ref()
-            .is_some_and(|c| c.composer.policy() == ComposePolicy::LINUX)
-    }
-
-    /// Phím bị cổng adapter chặn (commit nguyên văn rồi app nhận phím): phím bơm, chord, ô secure,
-    /// tắt tiếng Việt (trừ khi còn gõ tắt `allow_macro_when_vi_off`). TSF coi mọi Ctrl/Alt/Win là
-    /// chord; Linux chừa Ctrl+Space (trigger dự đoán) và tính cả Meta (`trace_compose.c`).
-    fn gated(&self, vk: u32, ch: u32, mods: u32, injected: bool) -> bool {
-        let macro_only = !self.enabled && self.setting_is_true("allow_macro_when_vi_off");
-        let chord = if self.linux_mode() {
-            mods & 0x1E != 0 && !linux_ctrl_space(vk, ch, mods)
-        } else {
-            mods & 0xE != 0
-        };
-        injected || chord || self.secure || !(self.enabled || macro_only)
-    }
-
-    fn setting_is_true(&self, key: &str) -> bool {
-        self.settings.iter().any(|(k, v)| k == key && v == "true")
+    /// SF-SO: một phím (down rồi up) qua CHÍNH `Session` — engine, cổng adapter, compose và lệnh đều
+    /// trong session; ở đây chỉ áp lệnh vào tài liệu và để "app" nhận phím khi `ForwardKey`.
+    fn send_event_session(&mut self, vk: u32, ch: u32, mods: u32, injected: bool, line: usize) {
+        let mods_s = if injected { mods | MOD_INJECTED } else { mods };
+        let now_ms = self.key_step as u64 * 100 + 1;
+        for down in [true, false] {
+            let Some(comp) = self.tsf.as_mut() else {
+                return;
+            };
+            if !comp.composing() {
+                comp.start = self.cursor;
+                self.comp_len = 0;
+            }
+            let cmds = if down {
+                comp.session.event(SessionEvent::KeyDown {
+                    vk,
+                    ch,
+                    mods: mods_s,
+                    now_ms,
+                })
+            } else {
+                comp.session.event(SessionEvent::KeyUp {
+                    vk,
+                    mods: mods_s,
+                    now_ms,
+                })
+            };
+            let forward = down
+                && cmds
+                    .as_slice()
+                    .iter()
+                    .any(|c| matches!(c, SessionCommand::ForwardKey));
+            if let Some(h) = comp.session.host() {
+                self.preedit = h.last_preedit();
+                if down {
+                    self.last_action = action_name(h.last_down_action()).to_string();
+                }
+            }
+            self.apply_session_cmds(cmds, line);
+            if forward && !injected {
+                self.apply_pass(vk, ch);
+            }
+            if down {
+                if let Some((eline, want)) = self.pending_action.take() {
+                    if want != self.last_action {
+                        self.fail_cmp(
+                            eline,
+                            "expect_action không khớp".into(),
+                            want,
+                            self.last_action.clone(),
+                        );
+                    }
+                }
+            }
+        }
+        self.key_step += 1;
     }
 
     /// Đóng composition TSF (text giữ nguyên trong buffer): `Composer::end` commit TRƯỚC khi ẩn.
     fn tsf_end(&mut self) {
         let mut cmds = Commands::new();
-        if let Some(comp) = self.tsf.as_mut() {
-            comp.composer.end(&mut cmds);
+        if let Some(h) = self.tsf.as_mut().and_then(|c| c.session.host_mut()) {
+            h.end(&mut cmds);
         }
         self.apply_session_cmds(cmds, 0);
     }
@@ -996,69 +1053,6 @@ impl Sim {
                 SessionCommand::ForwardKey => self.emit_trace("forward_key", String::new(), 0),
                 _ => {}
             }
-        }
-    }
-
-    /// Mô phỏng TSF adapter: cùng thứ tự quyết định như `key_event.rs` và cùng
-    /// kế hoạch `plan_key` như `edit_session.rs`.
-    #[allow(clippy::too_many_arguments)]
-    fn apply_tsf(
-        &mut self,
-        vk: u32,
-        ch: u32,
-        mods: u32,
-        injected: bool,
-        out: &ime_result_v1,
-        line: usize,
-        down: u8,
-    ) {
-        if is_modifier_vk(vk) && out.action == 0 {
-            if down == 1 {
-                self.emit_trace("forward_key", String::new(), 0);
-            }
-            return;
-        }
-        // Chord / phím bơm (VK_PACKET) / field bị gate / tắt VN (trừ khi còn gõ tắt —
-        // `allow_macro_when_vi_off`): commit rồi app nhận phím. Linux (`runner_finish_word`)
-        // còn reset engine ở key-down.
-        if self.gated(vk, ch, mods, injected) {
-            self.tsf_end();
-            if down == 1 && self.linux_mode() {
-                ime_reset(self.inst);
-            }
-            if down == 1 {
-                self.emit_trace("forward_key", String::new(), 0);
-            }
-            if !injected && down == 1 {
-                self.apply_pass(vk, ch);
-            }
-            return;
-        }
-        let Some(comp) = self.tsf.as_mut() else {
-            return;
-        };
-        let linux = comp.composer.policy() == ComposePolicy::LINUX;
-        let key = if linux && down == 0 {
-            KeyKind::Other // key-up non-PASS (Ctrl tap RESTORE): `LC_KEY_OTHER`
-        } else if linux {
-            linux_key_to_engine(vk, ch, mods).0
-        } else {
-            KeyKind::classify(vk, ch)
-        };
-        if !comp.composer.is_composing() {
-            comp.start = self.cursor;
-            self.comp_len = 0;
-        }
-        let mut cmds = Commands::new();
-        let plan = comp
-            .composer
-            .key(key, &EngineStep::from_result(out), down == 1, &mut cmds);
-        self.apply_session_cmds(cmds, line);
-        if plan.reset_engine {
-            ime_reset(self.inst);
-        }
-        if !plan.eaten && down == 1 {
-            self.apply_pass(vk, ch);
         }
     }
 
@@ -1231,30 +1225,6 @@ fn caps_bits(flags: &[String]) -> u32 {
         };
     }
     bits
-}
-
-/// Ctrl+Space của adapter Linux (`is_ctrl_space`/`lc_key_classify_with_mods`: Space theo vk HOẶC ch).
-fn linux_ctrl_space(vk: u32, ch: u32, mods: u32) -> bool {
-    (vk == 0x20 || ch == ' ' as u32) && (mods & !0x20) == 0x2
-}
-
-/// `lc_key_classify_with_mods` + `lc_key_to_ime`: loại phím và (vk, ch) gửi engine của IBus/Fcitx5.
-fn linux_key_to_engine(vk: u32, ch: u32, mods: u32) -> (KeyKind, u32, u32) {
-    let key = if linux_ctrl_space(vk, ch, mods) {
-        KeyKind::CtrlSpace
-    } else {
-        KeyKind::classify(vk, ch)
-    };
-    let evk = match key {
-        KeyKind::Backspace => 0x08,
-        KeyKind::Tab => 0x09,
-        KeyKind::Enter => 0x0D,
-        KeyKind::Escape => 0x1B,
-        KeyKind::CtrlSpace => 0x20,
-        KeyKind::Char(' ') => 0x20,
-        _ => vk,
-    };
-    (key, evk, key.engine_ch())
 }
 
 fn mod_bit(name: &str) -> u32 {
@@ -1627,13 +1597,28 @@ fn run_case(
             Cmd::Reset => {
                 ime_reset(sim.inst);
                 sim.preedit.clear();
-                // TSF: focus đổi ⇒ composition được commit (OnSetFocus).
-                sim.tsf_end();
+                if let Some(comp) = sim.tsf.as_mut() {
+                    // SF-SO: reset do focus đổi ⇒ session commit composition rồi reset engine của nó.
+                    let cmds = comp.session.event(SessionEvent::Reset {
+                        kind: ResetKind::Focus,
+                        now_ms: sim.key_step as u64 * 100 + 1,
+                    });
+                    sim.apply_session_cmds(cmds, line);
+                }
             }
             Cmd::EngineNew => {
-                // IBus/Fcitx5 (`EV_ENGINE_NEW`): chốt từ đang soạn trước khi thay engine.
-                if sim.linux_mode() {
+                // IBus/Fcitx5 (`EV_ENGINE_NEW`): chốt từ đang soạn trước khi thay engine; TSF giữ
+                // composition. SF-SO: engine của session cũng được tạo lại với cùng config.
+                if sim.tsf.as_ref().is_some_and(|c| {
+                    c.session
+                        .host()
+                        .is_some_and(|h| h.composer().policy() == ComposePolicy::LINUX)
+                }) {
                     sim.tsf_end();
+                }
+                let opts = sim.current_engine_options();
+                if let Some(h) = sim.tsf.as_mut().and_then(|c| c.session.host_mut()) {
+                    h.renew(opts);
                 }
                 ime_instance_free(sim.inst);
                 let mut inst: *mut ime_instance = std::ptr::null_mut();

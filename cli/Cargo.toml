@@ -13,6 +13,7 @@ path = "src/main.rs"
 [dependencies]
 textvn-ffi = { path = "../ffi" }
 textvn-config = { path = "../config" }
+textvn-core = { path = "../core" }
 textvn-assist = { path = "../assist" }
 # P4-12a: `assist check --dic` đo luật `spelling` với từ điển thật (chỉ CLI đo — sản phẩm chưa nối).
 textvn-dict = { path = "../dict" }
