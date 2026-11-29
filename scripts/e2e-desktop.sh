@@ -155,6 +155,41 @@ ctrl_hold_case() {
 }
 export -f ctrl_hold_case
 
+# SF-5 (AS-050 Mode 2 + R-3/E105 + E106): trợ lý tự sửa cả câu khi gõ thật, rồi Ctrl+Z hoàn tác
+# trong 5 s. Luật lặp từ (L1) không cần từ điển OS ⇒ kết quả tất định:
+#   "tooi tooi ddi hojc." ⇒ "tôi đi học."   ·   cùng câu + Ctrl+Z ngay ⇒ "tôi tôi đi học."
+# Hai vòng riêng: chép bằng Ctrl+A/Ctrl+C là phím khác nên đã HUỶ cửa sổ hoàn tác (R-3).
+assist_case() {
+    local win="$1" got fixed undone cfg="$XDG_CONFIG_HOME/TextVN/config.json"
+    mkdir -p "$(dirname "$cfg")"
+    printf '%s\n' '{"config_version":1,"auto_capitalize":false,"assist":{"mode":"autocorrect","auto_fix":"safe"}}' >"$cfg"
+    xdotool windowactivate --sync "$win" >/dev/null 2>&1 || true
+    xdotool key --clearmodifiers ctrl+a Delete
+    sleep 0.5
+    xdotool type --delay 90 -- "tooi tooi ddi hojc."
+    sleep 1.2
+    xdotool key --clearmodifiers ctrl+a ctrl+c
+    sleep 0.4
+    fixed="$(xclip -selection clipboard -o 2>/dev/null | sed 's/[[:space:]]*$//')"
+    xdotool key --clearmodifiers ctrl+a Delete
+    sleep 0.5
+    xdotool type --delay 90 -- "tooi tooi ddi hojc."
+    sleep 0.6
+    xdotool key --clearmodifiers ctrl+z
+    sleep 0.6
+    xdotool key --clearmodifiers ctrl+a ctrl+c
+    sleep 0.4
+    undone="$(xclip -selection clipboard -o 2>/dev/null | sed 's/[[:space:]]*$//')"
+    rm -f "$cfg"
+    if [[ "$fixed" == "tôi đi học." && "$undone" == "tôi tôi đi học." ]]; then
+        echo "PASS  trợ lý tự sửa câu → $fixed · Ctrl+Z hoàn tác → $undone"
+        return 0
+    fi
+    echo "FAIL  trợ lý: tự sửa → '$fixed' (mong đợi 'tôi đi học.'), Ctrl+Z → '$undone' (mong đợi 'tôi tôi đi học.')"
+    return 1
+}
+export -f assist_case
+
 # SF-2: shadow `textvn-session` (TEXTVN_SESSION_SHADOW=1) phải 0 lệch với mã cũ. Engine ghi
 # TEXTVN_SESSION_SHADOW_LOG (G8: chỉ loại phím + số đếm) — stderr của engine IBus KHÔNG tới
 # log của ibus-daemon (run 46146474393), nên dùng tệp riêng và kiểm chặt: thiếu dòng "on" = đỏ.
@@ -267,6 +302,7 @@ case "$DE" in
             run_cases "$win" || rc=$?
             if [[ $rc -eq 0 ]]; then toggle_case "$win" || rc=$?; fi
             if [[ $rc -eq 0 ]]; then ctrl_hold_case "$win" || rc=$?; fi
+            if [[ $rc -eq 0 ]]; then assist_case "$win" || rc=$?; fi
             shadow_check "$T/shadow.log" || rc=$?
             if [[ $rc -ne 0 ]]; then
                 echo "--- ibus engine: $(ibus engine 2>&1) ---"
