@@ -216,12 +216,12 @@ toolkit_ch, &vk, &ch)` trên `session::xkb` (luật phím đặc biệt + VK m�
 toolkit — `ibus_keyval_to_unicode`/`Key::keySymToUnicode`, sức mạnh OS); 3 bản C thành lời gọi mỏng/xoá.
 Acceptance: test bảng Rust + `test_ibus_keymap`/`test_fcitx5_keymap` giữ nguyên kỳ vọng; e2e IBus/Fcitx5 xanh.
 
-**SF-13 · E115 — Trợ lý Mode 2 tự sửa câu trên Fcitx5/X11 (S, Dep: SF-11)** — e2e `xfce-x11-fcitx5` (Mousepad,
+**SF-13 · E115 — Trợ lý Mode 2 tự sửa câu trên Fcitx5/X11 (S, Dep: SF-10)** — e2e `xfce-x11-fcitx5` (Mousepad,
 module GTK fcitx): ca Trợ lý chỉ là `::warning E115`. Phạm vi: đọc log cờ `assist autofix: cap_surrounding/valid/
 issues` + `D12 mismatch` (CI), sửa gốc ở adapter Fcitx5 (điều kiện surrounding text / thứ tự đo), gỡ ngoại lệ
 cảnh báo trong `scripts/e2e-desktop.sh`, đóng E115. Acceptance: ca Trợ lý xfce-x11-fcitx5 PASS chặt; ci-linux xanh.
 
-**SF-14 · Ngữ cảnh câu của Trợ lý trong session IMK (M, Dep: SF-11)** — session IMK reset engine ở mỗi cuối từ
+**SF-14 · Ngữ cảnh câu của Trợ lý trong session IMK (M, Dep: SF-10)** — session IMK reset engine ở mỗi cuối từ
 (`imk.commit_marked` ⇒ `engine.reset`) nên câu engine giữ chỉ còn từ đang soạn: Mode 2 ở `.` không có gì để sửa,
 Ctrl+Space khi đang soạn bị chặn (sẽ viết hoa sai). Phạm vi: giữ đuôi câu qua cuối từ cho IMK (như TSF/Linux, hoặc
 `reset_with_tail`), bỏ chặn IMK trong `ctrl_space_fix_while_composing`, test Mode 2 + Ctrl+Space cho IMK,
