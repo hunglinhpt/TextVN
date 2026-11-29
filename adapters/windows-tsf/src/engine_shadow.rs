@@ -58,7 +58,17 @@ impl EngineShadow {
         let log = std::env::var_os("TEXTVN_SESSION_SHADOW_LOG")
             .filter(|p| !p.is_empty())
             .map(std::path::PathBuf::from);
-        let s = Self::new(config_json, log);
+        #[cfg_attr(not(windows), allow(unused_mut))]
+        let mut s = Self::new(config_json, log);
+        // SF-11 (2b-5): bóng kiểm câu bằng CÙNG bộ kiểm chính tả OS của Trợ lý mã cũ.
+        #[cfg(windows)]
+        if let Some(p) = crate::os_spell::WinSpell::provider_ptr() {
+            // SAFETY: `provider_ptr` trỏ provider tĩnh sống suốt tiến trình.
+            let provider = unsafe { *p };
+            s.inner.set_assist_dictionary(Some(std::sync::Arc::new(
+                textvn_ffi::SharedSpellProvider(textvn_ffi::CSpellProvider::new(provider)),
+            )));
+        }
         s.log("SF-SO shadow on (session engine, TSF)");
         Some(s)
     }
@@ -124,6 +134,25 @@ impl EngineShadow {
     /// Mã cũ xoá `del` ký tự / chốt `text` trong phím hiện tại.
     pub fn legacy_sent(&mut self, del: u32, text: &str) {
         self.inner.legacy_sent(del, text);
+    }
+
+    /// SF-11 (2b-5): timer dừng gõ của mã cũ nhảy — `legacy` = (mã `IME_ASSIST_KIND_*`, đầu, cuối) mã cũ
+    /// kiểm ra; so với lần kiểm của session, ghi TÊN trường khi lệch (G8).
+    pub fn assist_idle(&mut self, legacy: &[(u32, usize, usize)]) {
+        let theirs: Vec<(textvn_assist::IssueKind, usize, usize)> = legacy
+            .iter()
+            .filter_map(|&(k, a, b)| Some((textvn_ffi::issue_kind_from_wire(k)?, a, b)))
+            .collect();
+        if let Some(mask) = self.inner.assist_idle(&theirs) {
+            if mask != 0 {
+                self.log(&format!(
+                    "SF-SO shadow mismatch idle fields={} (keys {}, total {})",
+                    shadow::field_names(mask),
+                    self.inner.keys,
+                    self.inner.mismatches
+                ));
+            }
+        }
     }
 
     /// Mã cũ vừa vẽ lại chữ mờ (`update_ghost`): `peek` của engine cũ + cổng đã đo (SF-10 mục 2).

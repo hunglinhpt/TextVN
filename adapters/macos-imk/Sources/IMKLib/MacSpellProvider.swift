@@ -168,6 +168,11 @@ public final class MacSpellProvider {
     ///
     /// - Parameter force: đăng ký ngay cả khi `isAvailable == false` (dùng cho test C-ABI callback).
     @discardableResult
+    /// SF-11 (2b-5): đưa CÙNG provider cho bóng session (kiểm câu bằng một từ điển ở hai phía).
+    public func attach(to shadow: EngineShadow) {
+        shadow.setSpellProvider(isAvailable ? makeCStruct() : nil)
+    }
+
     public func register(with engine: ImeEngine, force: Bool = false) -> Bool {
         guard isAvailable || force else {
             engine.setSpellProvider(nil, retainRef: nil)

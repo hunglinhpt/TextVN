@@ -152,6 +152,40 @@ public final class EngineShadow {
         check(rc)
     }
 
+    /// SF-11 (2b-5): bộ kiểm chính tả OS của Trợ lý mã cũ (`nil` = từ điển dựng sẵn) — để bóng kiểm cùng
+    /// từ điển. Provider phải sống suốt đời bóng (MacSpellProvider là singleton).
+    public func setSpellProvider(_ provider: ime_os_spell_v1?) {
+        guard let shadow else { return }
+        if var p = provider {
+            check(ime_shadow_set_spell_provider(shadow, &p))
+        } else {
+            check(ime_shadow_set_spell_provider(shadow, nil))
+        }
+    }
+
+    /// SF-11 (2b-5): timer dừng gõ của mã cũ nhảy — `issues` = kết quả kiểm câu mã cũ (ON_DEMAND, E112).
+    /// Lệch ⇒ ghi TÊN trường (G8).
+    public func assistIdle(_ issues: [AssistIssue]) {
+        guard let shadow else { return }
+        let kinds = issues.map { $0.kind }
+        let starts = issues.map { $0.start }
+        let ends = issues.map { $0.end }
+        let rc = kinds.withUnsafeBufferPointer { k in
+            starts.withUnsafeBufferPointer { a in
+                ends.withUnsafeBufferPointer { b in
+                    ime_shadow_assist_idle(shadow, k.baseAddress, a.baseAddress, b.baseAddress, issues.count)
+                }
+            }
+        }
+        if rc == IME_SHADOW_NOT_COMPARED { return }
+        check(rc)
+        if rc > 0 {
+            let s = stats
+            log("SF-SO shadow mismatch idle fields=assist (keys " + String(s.keys)
+                + ", total " + String(s.mismatches) + ")")
+        }
+    }
+
     /// Mã cũ đổi engine/document ngoài phím (commitComposition, mất focus, Ctrl tap…).
     public func resync(nowMs: UInt64, onlyIfIdle: Bool = false) {
         guard let shadow else { return }
@@ -198,6 +232,7 @@ public final class EngineShadow {
             (UInt32(IME_SHADOW_F_PREEDIT), "preedit"),
             (UInt32(IME_SHADOW_F_MODE), "mode"),
             (UInt32(IME_SHADOW_F_GHOST), "ghost"),
+            (UInt32(IME_SHADOW_F_ASSIST), "assist"),
         ]
         return names.filter { mask & $0.0 != 0 }.map { $0.1 }.joined(separator: ",")
     }

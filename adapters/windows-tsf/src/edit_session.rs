@@ -2534,6 +2534,28 @@ impl ITfEditSession_Impl for PanelIdleSession_Impl {
             if on_demand_open {
                 return;
             }
+            // SF-11 (2b-5): shadow so kết quả kiểm câu lúc dừng gõ (pipeline mã cũ vs session).
+            if shared.engine_shadow.try_borrow().is_ok_and(|s| s.is_some()) {
+                let legacy = shared.thread.try_borrow().ok().map(|t| {
+                    let sentence = t.engine.sentence_tail(crate::assist::SENTENCE_MAX_CHARS);
+                    crate::assist::check_text_kind(
+                        &sentence,
+                        t.auto_capitalize(),
+                        textvn_ffi::IME_ACHECK_ON_DEMAND,
+                    )
+                    .map(|c| {
+                        let n = c.issue_count();
+                        c.result.issues[..n]
+                            .iter()
+                            .map(|i| (i.kind, i.start as usize, i.end as usize))
+                            .collect::<Vec<_>>()
+                    })
+                    .unwrap_or_default()
+                });
+                if let Some(legacy) = legacy {
+                    shared.with_engine_shadow(|s| s.assist_idle(&legacy));
+                }
+            }
             let Some(check) = crate::assist::check_sentence_on_demand(shared) else {
                 return;
             };

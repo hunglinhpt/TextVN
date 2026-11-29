@@ -32,6 +32,8 @@ pub const F_PREEDIT: u32 = 8;
 pub const F_MODE: u32 = 16;
 /// Lệch chữ mờ (SF-10 mục 2) — chỉ so ở phím mà CẢ session lẫn mã cũ cùng vẽ lại chữ mờ.
 pub const F_GHOST: u32 = 32;
+/// Lệch kết quả kiểm câu lúc dừng gõ (SF-11 2b-5) — danh sách (loại, span) mã cũ vs session.
+pub const F_ASSIST: u32 = 64;
 
 /// Giới hạn byte chữ mã cũ chốt trong một phím được giữ để so (vượt ⇒ coi như lệch `commit`).
 pub const LEGACY_COMMIT_MAX: usize = 1024;
@@ -46,6 +48,7 @@ pub fn field_names(mask: u32) -> String {
         (F_PREEDIT, "preedit"),
         (F_MODE, "mode"),
         (F_GHOST, "ghost"),
+        (F_ASSIST, "assist"),
     ];
     names
         .iter()
@@ -306,6 +309,37 @@ impl EngineShadow {
             now_ms: self.now_ms,
         });
         self.mirror(cmds.as_slice());
+    }
+
+    /// Bộ kiểm chính tả OS mà mã cũ đang dùng cho Trợ lý (`None` = từ điển dựng sẵn) — để hai phía kiểm
+    /// cùng một từ điển.
+    pub fn set_assist_dictionary(
+        &mut self,
+        dict: Option<std::sync::Arc<dyn textvn_assist::dict::Dictionary + Send + Sync>>,
+    ) {
+        if let Some(h) = self.session.host_mut() {
+            h.set_assist_dictionary(dict);
+        }
+    }
+
+    /// SF-11 (2b-5): timer dừng gõ của mã cũ vừa nhảy và mã cũ kiểm câu ra `legacy` (loại, đầu, cuối —
+    /// ký tự Unicode). So với lần kiểm của session trên CÙNG câu engine đang giữ. `Some(mask)` = đã so (0 =
+    /// khớp, [`F_ASSIST`] = lệch); `None` = session còn từ đang soạn (không so). Không đổi trạng thái gõ
+    /// (không resync) — kiểm câu không sửa document.
+    pub fn assist_idle(
+        &mut self,
+        legacy: &[(textvn_assist::IssueKind, usize, usize)],
+    ) -> Option<u32> {
+        let mut ours = self.session.host()?.idle_check_issues()?;
+        let mut theirs = legacy.to_vec();
+        let key = |t: &(textvn_assist::IssueKind, usize, usize)| (t.1, t.2, format!("{:?}", t.0));
+        ours.sort_by_key(key);
+        theirs.sort_by_key(key);
+        if ours == theirs {
+            return Some(0);
+        }
+        self.mismatches = self.mismatches.saturating_add(1);
+        Some(F_ASSIST)
     }
 
     /// Mất focus / composition bị app kết thúc.

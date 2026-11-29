@@ -230,6 +230,26 @@ pub struct ime_os_spell_v1 {
     pub ctx: *mut c_void,
 }
 
+/// SF-11 (2b-5): [`CSpellProvider`] dùng chung được giữa session bóng và mã cũ. Provider OS là con trỏ
+/// hàm + `ctx` do adapter cấp, chỉ gọi trên luồng UI của adapter (một luồng) — như mọi `ime_*` khác.
+pub struct SharedSpellProvider(pub CSpellProvider);
+
+// SAFETY: adapter chỉ gọi provider trên MỘT luồng (luồng UI/IME); `Send + Sync` chỉ để thoả kiểu
+// `Arc<dyn Dictionary + Send + Sync>` của session, không chia sẻ thật giữa luồng.
+unsafe impl Send for SharedSpellProvider {}
+// SAFETY: như trên.
+unsafe impl Sync for SharedSpellProvider {}
+
+impl textvn_assist::dict::Dictionary for SharedSpellProvider {
+    fn contains(&self, word: &str) -> bool {
+        self.0.contains(word)
+    }
+
+    fn suggest(&self, word: &str, limit: usize) -> Vec<String> {
+        self.0.suggest(word, limit)
+    }
+}
+
 /// Wrapper chuyển C-ABI [`ime_os_spell_v1`] thành [`textvn_assist::dict::Dictionary`].
 pub struct CSpellProvider {
     provider: ime_os_spell_v1,
@@ -1023,7 +1043,7 @@ fn check_kind(kind: u32) -> Option<textvn_session::assist::CheckKind> {
 }
 
 /// Ngược của `map_issue_kind` (mã wire ⇒ loại lỗi của crate `assist`); mã lạ ⇒ `None`.
-fn issue_kind_from_wire(kind: u32) -> Option<textvn_assist::IssueKind> {
+pub fn issue_kind_from_wire(kind: u32) -> Option<textvn_assist::IssueKind> {
     use textvn_assist::IssueKind as K;
     [
         K::DuplicateWord,
@@ -2307,6 +2327,29 @@ pub extern "C" fn ime_shadow_key(
 #[no_mangle]
 pub extern "C" fn ime_shadow_toolkit_reset(s: *mut ime_shadow, now_ms: u64) -> i32 {
     shadow_abi::toolkit_reset_impl(s, now_ms)
+}
+
+/// Bộ kiểm chính tả OS mà mã cũ dùng cho Trợ lý (NULL = từ điển dựng sẵn) — để bóng kiểm cùng từ điển.
+#[no_mangle]
+pub extern "C" fn ime_shadow_set_spell_provider(
+    s: *mut ime_shadow,
+    provider: *const ime_os_spell_v1,
+) -> i32 {
+    shadow_abi::set_spell_provider_impl(s, provider)
+}
+
+/// Timer dừng gõ của mã cũ vừa nhảy: `n` lỗi mã cũ kiểm ra (`kinds` = `IME_ASSIST_KIND_*`, span ký tự
+/// Unicode). Trả `IME_SHADOW_F_ASSIST` khi lệch, 0 khi khớp, `IME_SHADOW_NOT_COMPARED` khi session còn từ
+/// đang soạn, mã lỗi âm khi tham số sai.
+#[no_mangle]
+pub extern "C" fn ime_shadow_assist_idle(
+    s: *mut ime_shadow,
+    kinds: *const u32,
+    starts: *const u32,
+    ends: *const u32,
+    n: usize,
+) -> i32 {
+    shadow_abi::assist_idle_impl(s, kinds, starts, ends, n)
 }
 
 /// Số phím đã so / lệch / resync (con trỏ NULL được bỏ qua).

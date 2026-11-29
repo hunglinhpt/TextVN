@@ -883,6 +883,17 @@ void TextVNEngine::assistIdleArm(TextVNState *st) {
             try {
                 if (viEnabled_ && st->inst && st->comp.len == 0 && !isTerminalState(st) &&
                     !st->ic->capabilityFlags().testAny(fcitx::CapabilityFlag::PasswordOrSensitive)) {
+                    if (st->eshadow.shadow) {
+                        /* SF-11 (2b-5): shadow so kết quả kiểm câu lúc dừng gõ (ON_DEMAND — E112). */
+                        ime_assist_result_v1 legacy;
+                        std::memset(&legacy, 0, sizeof(legacy));
+                        legacy.abi_version = IME_ABI_VERSION;
+                        if (ime_assist_check_instance_ex(st->inst, IME_ACHECK_ON_DEMAND,
+                                                         lc_assist_auto_capitalize_enabled(&st->config),
+                                                         &legacy) == IME_OK) {
+                            lc_engine_shadow_assist_idle(&st->eshadow, &legacy);
+                        }
+                    }
                     editsBegin(st); /* R2-165 */
                     st->assistAutofixed = false;
                     (void)checkAndApplyAssist(st, 0, false, false, true);

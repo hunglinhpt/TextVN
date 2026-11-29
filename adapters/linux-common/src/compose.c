@@ -997,6 +997,22 @@ void lc_engine_shadow_legacy_ghost(lc_engine_shadow *s, const char *peek, uint32
                                                peek ? strlen(peek) : 0, gates));
 }
 
+void lc_engine_shadow_assist_idle(lc_engine_shadow *s, const ime_assist_result_v1 *legacy) {
+    if (!s || !s->shadow || !legacy) return;
+    uint32_t kinds[IME_MAX_ASSIST_ISSUES], starts[IME_MAX_ASSIST_ISSUES], ends[IME_MAX_ASSIST_ISSUES];
+    size_t n = legacy->count < IME_MAX_ASSIST_ISSUES ? legacy->count : IME_MAX_ASSIST_ISSUES;
+    for (size_t i = 0; i < n; i++) {
+        kinds[i] = legacy->issues[i].kind;
+        starts[i] = legacy->issues[i].start;
+        ends[i] = legacy->issues[i].end;
+    }
+    int32_t rc = ime_shadow_assist_idle(s->shadow, kinds, starts, ends, n);
+    if (esh_check(s, rc) != 0 || rc <= 0) return;
+    /* G8: chỉ tên trường + số đếm. */
+    fprintf(shadow_log(), "textvn: SF-SO shadow mismatch idle fields=assist (keys %u, total %u)\n",
+            (unsigned)s->keys, (unsigned)s->mismatches);
+}
+
 /* Config mã cũ vừa nạp lại (cùng tệp) ⇒ nạp vào session. */
 static void esh_sync_config(lc_engine_shadow *s) {
     const lc_config_state *st = s->cfg;
@@ -1063,6 +1079,7 @@ void lc_engine_shadow_end(lc_engine_shadow *s, const lc_esh_key *key, lc_esh_rou
     if (rc & IME_SHADOW_F_PREEDIT) strcat(fields, ",preedit");
     if (rc & IME_SHADOW_F_MODE) strcat(fields, ",mode");
     if (rc & IME_SHADOW_F_GHOST) strcat(fields, ",ghost");
+    if (rc & IME_SHADOW_F_ASSIST) strcat(fields, ",assist");
     fprintf(shadow_log(), "textvn: SF-SO shadow mismatch %s fields=%s (keys %u, total %u)\n",
             key->down ? "keydown" : "keyup", fields[0] ? fields + 1 : "", (unsigned)s->keys,
             (unsigned)s->mismatches);

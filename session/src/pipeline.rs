@@ -247,6 +247,35 @@ impl EngineHost {
         self.applied_fix.as_ref()
     }
 
+    /// Lần kiểm câu lúc dừng gõ (luật 2b-1, loại `OnDemand` — E112) trên câu engine đang giữ.
+    fn idle_issues(&self) -> Vec<textvn_assist::Issue> {
+        let sentence = self.engine.sentence_tail(crate::assist::SENTENCE_MAX_CHARS);
+        let personal = self.engine.options_style_corrections();
+        crate::assist::check_sentence(
+            &sentence,
+            self.dict(),
+            &personal,
+            crate::assist::CheckKind::OnDemand,
+            self.engine.options().auto_capitalize,
+        )
+    }
+
+    /// SF-11 (2b-5, shadow): kết quả kiểm câu lúc dừng gõ dạng `(loại, đầu, cuối)` — KHÔNG qua cổng hiển
+    /// thị (bóng so pipeline kiểm, không so trạng thái bảng); `None` khi còn từ đang soạn (mã cũ cũng
+    /// không kiểm lúc đó).
+    #[must_use]
+    pub fn idle_check_issues(&self) -> Option<Vec<(textvn_assist::IssueKind, usize, usize)>> {
+        if self.composing() {
+            return None;
+        }
+        Some(
+            self.idle_issues()
+                .iter()
+                .map(|i| (i.kind, i.span.start, i.span.end))
+                .collect(),
+        )
+    }
+
     /// Bộ kiểm chính tả đang dùng (OS hoặc từ điển dựng sẵn).
     fn dict(&self) -> &dyn textvn_assist::dict::Dictionary {
         match self.assist_dict.as_deref() {
@@ -388,16 +417,7 @@ impl EngineHost {
         if id != crate::assist::TIMER_IDLE || !self.assist_display_active() || self.composing() {
             return;
         }
-        let sentence = self.engine.sentence_tail(crate::assist::SENTENCE_MAX_CHARS);
-        let personal = self.engine.options_style_corrections();
-        let auto_capitalize = self.engine.options().auto_capitalize;
-        let issues = crate::assist::check_sentence(
-            &sentence,
-            self.dict(),
-            &personal,
-            crate::assist::CheckKind::OnDemand,
-            auto_capitalize,
-        );
+        let issues = self.idle_issues();
         if issues.is_empty() {
             if self.assist_visible {
                 self.assist_visible = false;

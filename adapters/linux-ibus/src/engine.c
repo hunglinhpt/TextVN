@@ -835,6 +835,17 @@ static gboolean assist_idle_fire(gpointer data) {
     TextVNIbusEngine *self = (TextVNIbusEngine *)data;
     self->assist_idle_id = 0;
     if (self->inst && !self->secure && !self->terminal && s_vi_enabled && self->comp.len == 0) {
+        if (self->eshadow.shadow) {
+            /* SF-11 (2b-5): shadow so kết quả kiểm câu lúc dừng gõ (cùng loại ON_DEMAND — E112). */
+            ime_assist_result_v1 legacy;
+            memset(&legacy, 0, sizeof(legacy));
+            legacy.abi_version = IME_ABI_VERSION;
+            if (ime_assist_check_instance_ex(self->inst, IME_ACHECK_ON_DEMAND,
+                                             lc_assist_auto_capitalize_enabled(&self->config),
+                                             &legacy) == IME_OK) {
+                lc_engine_shadow_assist_idle(&self->eshadow, &legacy);
+            }
+        }
         edits_begin(self); /* R2-165 */
         self->assist_autofixed = FALSE;
         (void)check_and_apply_assist(self, 0, FALSE, FALSE, "", TRUE);

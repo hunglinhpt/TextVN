@@ -87,3 +87,73 @@ fn sf10_shadow_compares_ghost_only_when_both_redraw() {
     assert!(r.unwrap() & F_GHOST != 0);
     assert_eq!(shadow::field_names(F_GHOST), "ghost");
 }
+
+/// SF-11 (2b-5): bóng so kết quả kiểm câu lúc dừng gõ — mã cũ báo (loại, span); khớp ⇒ 0, lệch ⇒
+/// `F_ASSIST`, session còn từ đang soạn ⇒ không so.
+#[test]
+fn sf11_shadow_compares_idle_assist_issues() {
+    use textvn_session::shadow::F_ASSIST;
+    let cfg = r#"{"config_version":1,"auto_capitalize":false}"#;
+    let mut sh = EngineShadow::new(ShadowPolicy::Tsf, Some(cfg));
+    let mut legacy = Session::with_engine(
+        Caps::none(),
+        ComposePolicy::TSF,
+        options_from_config(textvn_config::parse_config(cfg).unwrap()),
+    );
+    let mut pre = String::new();
+    let mut now = 10;
+    let mut feed = |sh: &mut EngineShadow, legacy: &mut Session, text: &str| {
+        for ch in text.chars() {
+            now += 30;
+            let vk = if ch == ' ' {
+                0x20
+            } else {
+                ch.to_ascii_uppercase() as u32
+            };
+            let c = legacy.event(SessionEvent::KeyDown {
+                vk,
+                ch: ch as u32,
+                mods: 0,
+                now_ms: now,
+            });
+            track(&mut pre, c.as_slice());
+            sh.set_now_ms(now);
+            sh.begin(true);
+            for cmd in c.as_slice() {
+                match cmd {
+                    SessionCommand::Commit { text } => sh.legacy_sent(0, text),
+                    SessionCommand::DeleteBefore { chars } => sh.legacy_sent(u32::from(*chars), ""),
+                    _ => {}
+                }
+            }
+            let _ = sh.key_down(
+                vk,
+                ch as u32,
+                0,
+                &Legacy {
+                    eaten: c.decision().unwrap_or(false),
+                    preedit: &pre,
+                    vi_on_after: true,
+                },
+            );
+        }
+    };
+    // Đang soạn "hojc" ⇒ không so.
+    feed(&mut sh, &mut legacy, "tooi tooi ddi hojc");
+    assert_eq!(sh.assist_idle(&[]), None);
+    // Đã chốt (dấu cách) ⇒ so: danh sách của "mã cũ" (cùng pipeline) khớp.
+    feed(&mut sh, &mut legacy, " ");
+    let theirs = legacy
+        .host()
+        .unwrap()
+        .idle_check_issues()
+        .expect("mã cũ kiểm được");
+    assert!(!theirs.is_empty(), "câu có lỗi lặp từ");
+    assert_eq!((sh.mismatches, sh.resyncs), (0, 0), "{sh:?}");
+    assert_eq!(sh.assist_idle(&theirs), Some(0));
+    // Mã cũ báo khác (thiếu một lỗi) ⇒ lệch `assist`.
+    let before = sh.mismatches;
+    assert_eq!(sh.assist_idle(&theirs[1..]), Some(F_ASSIST));
+    assert_eq!(sh.mismatches, before + 1);
+    assert_eq!(shadow::field_names(F_ASSIST), "assist");
+}

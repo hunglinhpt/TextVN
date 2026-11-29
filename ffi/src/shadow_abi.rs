@@ -30,6 +30,7 @@ pub const IME_SHADOW_F_COMMIT: u32 = textvn_session::shadow::F_COMMIT;
 pub const IME_SHADOW_F_PREEDIT: u32 = textvn_session::shadow::F_PREEDIT;
 pub const IME_SHADOW_F_MODE: u32 = textvn_session::shadow::F_MODE;
 pub const IME_SHADOW_F_GHOST: u32 = textvn_session::shadow::F_GHOST;
+pub const IME_SHADOW_F_ASSIST: u32 = textvn_session::shadow::F_ASSIST;
 /// `ime_shadow_key`: phím không được so (nhánh riêng / resync).
 pub const IME_SHADOW_NOT_COMPARED: i32 = -100;
 
@@ -243,6 +244,66 @@ pub(crate) fn key_impl(
             sh.key_up(vk, mods, &legacy)
         };
         r.map_or(IME_SHADOW_NOT_COMPARED, |m| m as i32)
+    })
+}
+
+pub(crate) fn set_spell_provider_impl(
+    s: *mut ime_shadow,
+    provider: *const crate::ime_os_spell_v1,
+) -> i32 {
+    let dict: Option<std::sync::Arc<dyn textvn_assist::dict::Dictionary + Send + Sync>> =
+        if provider.is_null() {
+            None
+        } else {
+            // SAFETY: adapter cấp provider hợp lệ trong lời gọi; struct được sao chép.
+            let p = unsafe { *provider };
+            if p.abi_version != crate::IME_ABI_VERSION {
+                return crate::IME_ERR_ABI;
+            }
+            Some(std::sync::Arc::new(crate::SharedSpellProvider(
+                crate::CSpellProvider::new(p),
+            )))
+        };
+    with(s, |sh| {
+        sh.set_assist_dictionary(dict);
+        IME_OK
+    })
+}
+
+pub(crate) fn assist_idle_impl(
+    s: *mut ime_shadow,
+    kinds: *const u32,
+    starts: *const u32,
+    ends: *const u32,
+    n: usize,
+) -> i32 {
+    if n > 0 && (kinds.is_null() || starts.is_null() || ends.is_null()) {
+        return IME_ERR_INVALID_ARG;
+    }
+    let (k, a, b) = if n == 0 {
+        (&[][..], &[][..], &[][..])
+    } else {
+        // SAFETY: adapter cấp 3 mảng `n` phần tử hợp lệ trong lời gọi.
+        unsafe {
+            (
+                slice::from_raw_parts(kinds, n),
+                slice::from_raw_parts(starts, n),
+                slice::from_raw_parts(ends, n),
+            )
+        }
+    };
+    let legacy: Vec<(textvn_assist::IssueKind, usize, usize)> = (0..n)
+        .filter_map(|i| {
+            Some((
+                crate::issue_kind_from_wire(k[i])?,
+                a[i] as usize,
+                b[i] as usize,
+            ))
+        })
+        .collect();
+    with(s, |sh| {
+        sh.assist_idle(&legacy)
+            .map_or(IME_SHADOW_NOT_COMPARED, |m| m as i32)
     })
 }
 

@@ -166,6 +166,7 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
         ViStateStore.shared.seedIfNeeded(globalEnabled: Self.configEnabled(in: cfgData) ?? true)
         super.init(server: server, delegate: delegate, client: client)
         engineShadow = EngineShadow.fromEnvironment(config: cfgData.map(Self.engineConfig))
+        if let shadow = engineShadow { MacSpellProvider.shared.attach(to: shadow) }
         Diagnostics.log("controller init — caps=\(caps)")
         ipc.delegate = self
         ipc.connect()
@@ -1329,6 +1330,12 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
         guard marked.isEmpty, let sender = client(), let target = clientTarget(sender) else { return }
         let appID = Self.appID(for: Self.clientPid(sender))
         guard isAssistActive(for: appID) else { return }
+        if let shadow = engineShadow, shadow.isActive, let engine {
+            // SF-11 (2b-5): shadow so kết quả kiểm câu lúc dừng gõ (ON_DEMAND — E112).
+            shadow.assistIdle(engine.assistCheck(
+                kind: UInt32(IME_ACHECK_ON_DEMAND), autoCapitalize: assistSettings.auto_capitalize
+            ))
+        }
         processAssist(triggerKind: FFI.assistTriggerWord, target: target, sender: sender, isIdle: true)
     }
 

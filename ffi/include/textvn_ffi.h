@@ -634,6 +634,7 @@ typedef struct ime_shadow ime_shadow;
 #define IME_SHADOW_F_COMMIT  4u
 #define IME_SHADOW_F_PREEDIT 8u
 #define IME_SHADOW_F_MODE    16u
+#define IME_SHADOW_F_ASSIST  64u  /* SF-11 2b-5: kết quả kiểm câu lúc dừng gõ (loại, span) */
 #define IME_SHADOW_F_GHOST   32u  /* SF-10 mục 2: chữ mờ (chỉ so khi cả hai cùng vẽ lại trong phím) */
 #define IME_SHADOW_NOT_COMPARED -100
 int32_t ime_shadow_new(uint32_t policy, const uint8_t *cfg, size_t len, ime_shadow **out);
@@ -652,6 +653,9 @@ int32_t ime_shadow_key(ime_shadow *s, int32_t down, uint32_t vk, uint32_t ch, ui
                        uint64_t now_ms, int32_t legacy_eaten, const uint8_t *legacy_preedit,
                        size_t len, int32_t legacy_vi_on);
 int32_t ime_shadow_toolkit_reset(ime_shadow *s, uint64_t now_ms);
+int32_t ime_shadow_set_spell_provider(ime_shadow *s, const ime_os_spell_v1 *provider);
+int32_t ime_shadow_assist_idle(ime_shadow *s, const uint32_t *kinds, const uint32_t *starts,
+                               const uint32_t *ends, size_t n);
 int32_t ime_shadow_stats(const ime_shadow *s, uint32_t *keys, uint32_t *mismatches,
                          uint32_t *resyncs);
 
