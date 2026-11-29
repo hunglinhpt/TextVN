@@ -1,0 +1,66 @@
+# WL-1 (P0-5 §7.3) — backend Wayland input-method-v2 (adapters/linux-wayland-im): build + test + e2e gõ THẬT
+# trên Sway headless (wlroots). Chủ repo 2026-11-29: WL-1 chỉ kiểm trên CI.
+name: ci-wayland
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "adapters/linux-wayland-im/**"
+      - "session/**"
+      - "core/**"
+      - "config/**"
+      - "math/**"
+      - "strategy/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "tools/e2e/wayland-im-e2e.sh"
+      - ".github/workflows/ci-wayland.yml"
+  pull_request:
+    paths:
+      - "adapters/linux-wayland-im/**"
+      - "session/**"
+      - "core/**"
+      - "config/**"
+      - "Cargo.lock"
+      - "tools/e2e/wayland-im-e2e.sh"
+      - ".github/workflows/ci-wayland.yml"
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+  RUST_LOG: warn
+
+permissions:
+  contents: read
+
+concurrency:
+  # E86: mỗi commit trên main một nhóm (không mất bằng chứng xanh khi nhiều agent cùng đẩy); PR huỷ run cũ.
+  group: ci-wayland-${{ github.ref }}-${{ github.event_name == 'pull_request' && 'pr' || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  wayland-im:
+    name: Wayland IM v2 (build + test + e2e Sway headless)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@686976e191b89faba57d3206551f0f330d8cb249 # stable
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+      - name: Cài Sway + wtype + libxkbcommon
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y --no-install-recommends sway wtype libxkbcommon-dev
+          sway --version
+      - name: Build (bộ gõ + app thử)
+        run: cargo build --locked -p textvn-wayland-im --bins
+      - name: Test thuần (apply + xkb)
+        run: |
+          cargo test --locked -p textvn-wayland-im
+          cargo test --locked -p textvn-session --test xkb
+      - name: E2E gõ tiếng Việt qua input-method-v2 (Sway headless)
+        run: tools/e2e/wayland-im-e2e.sh target/debug

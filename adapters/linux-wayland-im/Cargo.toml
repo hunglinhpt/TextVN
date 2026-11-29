@@ -24,3 +24,5 @@ wayland-client = "0.31"
 wayland-protocols-misc = { version = "0.3", features = ["client"] }
 xkbcommon = "0.9"
 libc = "0.2"
+# WL-1c: bin thử wl-textprobe (app text-input-v3 + xdg-shell) cho e2e Sway headless trên CI.
+wayland-protocols = { version = "0.32", features = ["client", "unstable"] }

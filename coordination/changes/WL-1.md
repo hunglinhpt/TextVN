@@ -19,7 +19,10 @@
   `libc` (MIT/Apache, `deny.toml`); libxkbcommon có sẵn trên mọi desktop Wayland.
 - **E114 (lỗi tìm thấy khi lấy đường dẫn config)**: `textvn config init` bỏ qua `XDG_CONFIG_HOME` (bản chép riêng trong
   `cli/src/main.rs`) — lệch doctor và IBus/Fcitx5 ⇒ một nguồn `textvn_config::config_path`.
-- Chưa bật cho người dùng: chưa đóng gói, chưa có trong installer; chỉ kiểm trên CI (lát 1c).
+- **1c — e2e trên CI (`.github/workflows/ci-wayland.yml`, `tools/e2e/wayland-im-e2e.sh`)**: Sway headless (renderer pixman) +
+  `textvn-wayland-im` + bin thử `wl-textprobe` (app `text-input-v3` tối giản: áp `done` xoá → commit → preedit, cộng phím trả
+  lại) + `wtype` gõ Telex; 3 ca (`tieengs vieejt ` → `tiếng việt `, `xin chaof caacs banj.`, `dduowngf phoos `).
+- Chưa bật cho người dùng: chưa đóng gói, chưa có trong installer; chỉ kiểm trên CI.
 
 ## EN
 
@@ -38,4 +41,8 @@
   `wayland-protocols-misc`, `xkbcommon`, `libc` (MIT/Apache, `deny.toml`); libxkbcommon ships with every Wayland desktop.
 - **E114 (bug found while sourcing the config path)**: `textvn config init` ignored `XDG_CONFIG_HOME` (its own copy in
   `cli/src/main.rs`) — diverging from doctor and IBus/Fcitx5 ⇒ one source `textvn_config::config_path`.
-- Not enabled for users yet: not packaged, not in the installer; CI-only verification (slice 1c).
+- **1c — CI e2e (`.github/workflows/ci-wayland.yml`, `tools/e2e/wayland-im-e2e.sh`)**: headless Sway (pixman renderer) +
+  `textvn-wayland-im` + the `wl-textprobe` test bin (a minimal `text-input-v3` app: applies `done` delete → commit → preedit,
+  adds forwarded keys) + `wtype` typing Telex; 3 cases (`tieengs vieejt ` → `tiếng việt `, `xin chaof caacs banj.`,
+  `dduowngf phoos `).
+- Not enabled for users yet: not packaged, not in the installer; CI-only verification.
