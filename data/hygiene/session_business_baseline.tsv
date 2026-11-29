@@ -1,0 +1,36 @@
+# data/hygiene/session_business_baseline.tsv — SF-8: nợ nghiệp vụ còn lại trong adapters/
+# (chờ SF-10 xoá). Sinh bằng `cargo xtask hygiene-session --write-baseline`; CHỈ được giảm.
+assist.allowed_swift	adapters/macos-imk/Sources/IMKLib/TextVNInputController.swift	1
+assist.idle_rs	adapters/windows-tsf/src/panel_idle.rs	1
+assist.undo_rs	adapters/windows-tsf/src/key_event.rs	1
+assist.undo_swift	adapters/macos-imk/Sources/IMKLib/TextVNInputController.swift	1
+compose.b11_swift	adapters/macos-imk/Sources/IMKLib/Marked.swift	1
+compose.boundary_swift	adapters/macos-imk/Sources/IMKLib/TextVNInputController.swift	1
+compose.plan_c	adapters/linux-common/include/lc_compose.h	1
+compose.plan_c	adapters/linux-common/src/compose.c	1
+compose.strategy_swift	adapters/macos-imk/Sources/IMKLib/TextVNInputController.swift	1
+field.terminal_swift	adapters/macos-imk/Sources/CoreBridge/FieldDetectCore.swift	1
+field.terminal_swift	adapters/macos-imk/Sources/IMKLib/TextVNInputController.swift	1
+field.tsf	adapters/windows-tsf/src/lib.rs	1
+field.yield_tsf	adapters/windows-tsf/src/compose.rs	1
+ghost.swift	adapters/macos-imk/Sources/IMKLib/TextVNInputController.swift	1
+ghost.tsf	adapters/windows-tsf/src/edit_session.rs	1
+timing.const_rs	adapters/windows-tsf/src/assist.rs	3
+timing.const_rs	adapters/windows-tsf/src/compose.rs	1
+timing.const_rs	adapters/windows-tsf/src/edit_session.rs	1
+timing.const_rs	adapters/windows-tsf/src/ghost.rs	1
+timing.const_rs	adapters/windows-tsf/src/os_spell.rs	3
+timing.const_rs	adapters/windows-tsf/src/overlay.rs	1
+timing.const_rs	adapters/windows-tsf/src/panel_idle.rs	1
+timing.const_rs	adapters/windows-tsf/src/replay.rs	1
+timing.const_rs	adapters/windows-tsf/src/selection_check.rs	1
+timing.define_c	adapters/linux-common/include/lc_compose.h	1
+timing.define_us_c	adapters/linux-common/include/lc_compose.h	2
+timing.swift	adapters/macos-imk/Sources/CoreBridge/AssistPolicy.swift	1
+timing.swift	adapters/macos-imk/Sources/IMKLib/ModifierTap.swift	1
+timing.swift	adapters/macos-imk/Sources/IMKLib/TextVNInputController.swift	2
+toggle.ctrltap_c	adapters/linux-common/src/compose.c	1
+toggle.ctrltap_rs	adapters/windows-tsf/src/compose.rs	1
+toggle.down_c	adapters/linux-common/include/lc_compose.h	1
+toggle.down_c	adapters/linux-common/src/compose.c	1
+toggle.struct_rs	adapters/windows-tsf/src/compose.rs	1

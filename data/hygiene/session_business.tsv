@@ -1,0 +1,34 @@
+# data/hygiene/session_business.tsv — SF-8 (P0-5 §3.2/§5.2, G22): định nghĩa NGHIỆP VỤ không được
+# thêm mới trong adapters/ — nghiệp vụ chỉ viết trong `textvn-session` (adapter chỉ áp lệnh + vẽ).
+# Gate `cargo xtask hygiene-session`: đếm từng mẫu trong mã nguồn adapter (bỏ tests/ và tệp sinh mã),
+# so với `session_business_baseline.tsv` (nợ cũ còn lại, chờ SF-10 xoá):
+#   - số đếm TĂNG ⇒ đỏ (thêm nghiệp vụ vào adapter — chuyển vào session);
+#   - số đếm GIẢM ⇒ xanh + nhắc hạ baseline (`cargo xtask hygiene-session --write-baseline`) — nợ chỉ giảm.
+# Định dạng: <id>\t<mẫu>\t<lý do>. Mẫu là chuỗi con trên MỘT dòng; tối đa một `*` = khớp bất kỳ đoạn nào
+# (cùng dòng). Mẫu nhắm ĐỊNH NGHĨA (không phải lời gọi luật dùng chung).
+# Ngoại lệ: dòng ghi tường minh `hygiene-session: os` (hoạt ảnh, timeout API OS…) — năng lực RIÊNG của
+# OS, không phải nghiệp vụ; reviewer soát dấu này.
+compose.plan_rs	fn plan_key(	kế hoạch preedit/commit — session::compose (SF-3)
+compose.plan_c	void lc_plan_key(	kế hoạch preedit/commit — session::compose qua ime_compose_plan (SF-3)
+compose.boundary_swift	func withoutNativeBoundary(	cắt ranh giới Enter/Tab — session::imk_host::without_native_boundary
+compose.b11_swift	func exceedsLimit(	giới hạn marked B11 — session::imk_host (grapheme_count)
+compose.strategy_swift	func effectiveStrategy(	chiến lược xuất IMK — session::imk_host::output_strategy
+toggle.struct_rs	struct ModifierToggle	máy Ctrl+Shift/Ctrl tap — session::toggle (SF-2)
+toggle.ctrltap_rs	fn on_ctrl_tap_up(	Ctrl tap ≤ 400 ms — session::toggle (SF-2, E103)
+toggle.down_c	void lc_modifier_toggle_down(	máy Ctrl+Shift — session::toggle (SF-2)
+toggle.ctrltap_c	int lc_modifier_ctrl_tap_up(	Ctrl tap ≤ 400 ms — session::toggle (SF-2, E103)
+toggle.swift	class ModifierTap	máy Ctrl tap macOS — session::toggle (SF-2)
+assist.undo_rs	fn clears_assist_undo(	luật hoàn tác R-3 — session::assist::undo_key (E105)
+assist.undo_swift	func isCmdZ(	luật hoàn tác R-3 — session::assist::undo_key (E105)
+assist.allowed_swift	func assistAllowed(	cổng trợ lý theo app — AssistSettings::is_app_disabled (SF-10 mục 5)
+assist.idle_rs	fn idle_arms(	timer idle R2-154/155 — session::assist::idle_arms (SF-5)
+ghost.tsf	fn update_ghost(	chữ mờ — session::ghost (SF-4)
+ghost.swift	func updatePredictionPreview(	chữ mờ — session::ghost (SF-4)
+field.tsf	fn classify_tsf_field(	nhận diện ô — textvn-field-detect (SF-6)
+field.yield_tsf	fn should_yield_when_idle(	nhận diện ô không nhập — textvn-field-detect (SF-6)
+field.terminal_c	int lc_is_terminal_app(	nhận diện terminal — textvn-field-detect (SF-6)
+field.terminal_swift	func isTerminalApp(	nhận diện terminal — textvn-field-detect (SF-6)
+timing.const_rs	const *_MS: 	hằng thời gian nghiệp vụ (idle, tap, debounce, undo) — session/config một nguồn (E106)
+timing.define_c	#define LC_*_MS 	hằng thời gian nghiệp vụ — session/config một nguồn (E106)
+timing.define_us_c	#define LC_*_US 	hằng thời gian nghiệp vụ — session/config một nguồn (E103)
+timing.swift	static let *Seconds: TimeInterval	hằng thời gian nghiệp vụ — session/config một nguồn (E106)

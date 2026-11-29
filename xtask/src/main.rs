@@ -28,6 +28,7 @@ mod gen_vn_phrases;
 mod gen_vocab;
 mod gen_win_corpus;
 mod hygiene;
+mod hygiene_session;
 mod linux_tools;
 mod mac_corpus_cases;
 mod png;
@@ -112,6 +113,7 @@ fn main() -> ExitCode {
         "iss-tabs" => hygiene::iss_tabs(),
         "ascii-ps1" => hygiene::ascii_ps1(),
         "c-literals" => hygiene::c_literals(),
+        "hygiene-session" => hygiene_session::run(args.iter().any(|a| a == "--write-baseline")),
         "no-python" => hygiene::no_python(),
         // Công cụ kiểm Windows release — thay tools/win/*.py (E59).
         "check-pe-imports" => win_tools::check_pe_imports_cli(&args[1..]),
@@ -181,6 +183,7 @@ fn usage() -> &'static str {
      cargo xtask iss-tabs           # .iss không chứa TAB (B12/B13)\n  \
      cargo xtask ascii-ps1          # .ps1 ASCII-only (G7/A5)\n  \
      cargo xtask c-literals         # C/C++ khong co literal cat dong / NUL (E33)\n  \
+     cargo xtask hygiene-session [--write-baseline] # SF-8: nghiep vu moi chi trong session\n  \
      cargo xtask no-python          # E59: không được thêm file Python vào repo\n  \
      cargo xtask check-pe-imports [--machine x64|x86|arm64|arm64x] <file...> # PE không phụ thuộc VC++ runtime (R2-18)\n  \
      cargo xtask build-arm64x [--out <dll>] [--def-dir <dir>] # ARM-W2: build ARM64X pure forwarder\n  \

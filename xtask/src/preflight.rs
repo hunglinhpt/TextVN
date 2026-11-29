@@ -262,6 +262,12 @@ const STEPS: &[Step] = &[
         optional: false,
     },
     Step {
+        name: "hygiene-session",
+        guards: "SF-8/G22 (P0-5 §5.2): định nghĩa nghiệp vụ MỚI trong adapters/ (compose, toggle, trợ lý, chữ mờ, nhận diện ô, hằng thời gian) ⇒ đỏ — nghiệp vụ chỉ viết trong textvn-session; nợ cũ chỉ được giảm",
+        argv: &["cargo", "run", "-q", "-p", "xtask", "--", "hygiene-session"],
+        optional: false,
+    },
+    Step {
         name: "c-literals",
         guards: "E33 (tái diễn a9730f3c): chuỗi/ký tự C/C++ bị cắt ngang dòng hoặc có byte NUL — máy dev Windows không build IBus/Fcitx5 nên chỉ CI Linux thấy",
         argv: &["cargo", "run", "-q", "-p", "xtask", "--", "c-literals"],
