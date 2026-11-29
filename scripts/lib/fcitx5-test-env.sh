@@ -23,3 +23,27 @@ textvn_fcitx5_test_hotkeys() {
 [Hotkey/EnumerateGroupBackwardKeys]
 C
 }
+
+# SF-11 (mục 4): profile Fcitx5 của phiên test — nhóm Default có keyboard-us + textvn, mặc định textvn.
+# MỘT nguồn cho ca Sway/Wayland và ca Xfce/X11 của scripts/e2e-desktop.sh.
+# $1 = tệp profile ($XDG_CONFIG_HOME/fcitx5/profile).
+textvn_fcitx5_test_profile() {
+    mkdir -p "$(dirname "$1")"
+    cat >"$1" <<'P'
+[Groups/0]
+Name=Default
+Default Layout=us
+DefaultIM=textvn
+
+[Groups/0/Items/0]
+Name=keyboard-us
+Layout=
+
+[Groups/0/Items/1]
+Name=textvn
+Layout=
+
+[GroupOrder]
+0=Default
+P
+}

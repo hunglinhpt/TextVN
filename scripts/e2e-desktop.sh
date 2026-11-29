@@ -8,6 +8,7 @@
 #
 #   de = xfce-x11      Xvfb + xfwm4 (WM của Xfce) + IBus + Mousepad (GTK3, editor của Xfce)
 #   de = sway-wayland  Sway headless (wlroots) + Fcitx5 qua input-method-v2 + Mousepad Wayland gốc
+#   de = xfce-x11-fcitx5  Xvfb + xfwm4 + Fcitx5 (module GTK `fcitx`) + Mousepad — Fcitx5 gõ thật (SF-11)
 #
 # Gói được cài bằng CHÍNH install.sh của tarball (per-user, HOME cách ly) — kiểm luôn đường cài.
 # Bộ case: tools/e2e/typing-cases.txt (MỘT nguồn với harness macOS smoke-imk.sh, G22).
@@ -16,7 +17,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-DE="${1:?cần môi trường: xfce-x11 | sway-wayland}"
+DE="${1:?cần môi trường: xfce-x11 | xfce-x11-fcitx5 | sway-wayland}"
 TARBALL="$(realpath "${2:?cần đường dẫn tarball TextVN-*-linux-*.tar.gz}")"
 CASES_FILE="$ROOT/tools/e2e/typing-cases.txt"
 
@@ -360,23 +361,7 @@ case "$DE" in
             set +a
             # Profile phiên test: nhóm Default có textvn; phím đổi IM mặc định tắt (E68/R2-175).
             textvn_fcitx5_test_hotkeys "$XDG_CONFIG_HOME/fcitx5"
-            cat >"$XDG_CONFIG_HOME/fcitx5/profile" <<'P'
-[Groups/0]
-Name=Default
-Default Layout=us
-DefaultIM=textvn
-
-[Groups/0/Items/0]
-Name=keyboard-us
-Layout=
-
-[Groups/0/Items/1]
-Name=textvn
-Layout=
-
-[GroupOrder]
-0=Default
-P
+            textvn_fcitx5_test_profile "$XDG_CONFIG_HOME/fcitx5/profile"
             # Wayland gốc: app dùng text-input-v3, Fcitx5 nối compositor qua input-method-v2.
             unset GTK_IM_MODULE QT_IM_MODULE XMODIFIERS
             export GDK_BACKEND=wayland
@@ -451,7 +436,77 @@ P
         [[ $local_rc == 0 ]] || fail "gõ thật trong Sway/Wayland không đạt"
         say "✅ PASS (Sway headless + Fcitx5 input-method-v2 + Mousepad Wayland)"
         ;;
+    xfce-x11-fcitx5)
+        # SF-11 mục 4 (COMPAT-3): Fcitx5 gõ THẬT — cùng Xvfb + xfwm4 + Mousepad + xdotool như ca IBus (ca
+        # Sway headless dừng ở giới hạn wtype), Fcitx5 vào GTK3 qua module `fcitx` (fcitx5-frontend-gtk3).
+        for tool in Xvfb xfwm4 mousepad fcitx5 fcitx5-remote xdotool xclip; do
+            command -v "$tool" >/dev/null 2>&1 || fail "thiếu $tool"
+        done
+        export DISPLAY=:99
+        Xvfb :99 -screen 0 1280x800x24 -nolisten tcp >"$T/xvfb.log" 2>&1 &
+        XVFB_PID=$!
+        for _ in $(seq 1 50); do xdotool getdisplaygeometry >/dev/null 2>&1 && break; sleep 0.1; done
+        xdotool getdisplaygeometry >/dev/null 2>&1 || { cat "$T/xvfb.log"; fail "Xvfb không lên"; }
+
+        xfce_fcitx5_session() {
+            set -euo pipefail
+            trap 'echo "FAIL [e2e-desktop:$DE] dòng $LINENO: $BASH_COMMAND" >&2; for f in install fcitx5 editor wm; do [[ -s "$T/$f.log" ]] && { echo "--- $f.log"; tail -n 25 "$T/$f.log"; }; done' ERR
+            . "$ROOT/scripts/lib/fcitx5-test-env.sh"
+            xfwm4 --compositor=off >"$T/wm.log" 2>&1 &
+            sleep 1
+            mkdir -p "$T/x"
+            tar -C "$T/x" -xzf "$TARBALL"
+            local pkg
+            pkg="$(echo "$T"/x/TextVN-*)"
+            "$pkg/install.sh" --no-restart >"$T/install.log" 2>&1 || { cat "$T/install.log"; echo "FAIL install.sh" >&2; return 1; }
+            oracle_cases
+            set -a
+            . "$XDG_CONFIG_HOME/environment.d/60-textvn.conf"
+            set +a
+            textvn_fcitx5_test_hotkeys "$XDG_CONFIG_HOME/fcitx5"
+            textvn_fcitx5_test_profile "$XDG_CONFIG_HOME/fcitx5/profile"
+            export GTK_IM_MODULE=fcitx XMODIFIERS=@im=fcitx QT_IM_MODULE=fcitx
+            export TEXTVN_SESSION_SHADOW=1 TEXTVN_SESSION_SHADOW_LOG="$T/shadow.log"
+            fcitx5 --replace >"$T/fcitx5.log" 2>&1 &
+            for _ in $(seq 1 50); do
+                dbus-send --session --print-reply --dest=org.freedesktop.DBus /org/freedesktop/DBus \
+                    org.freedesktop.DBus.NameHasOwner string:org.fcitx.Fcitx5 2>/dev/null |
+                    grep -q 'boolean true' && break
+                sleep 0.2
+            done
+            : > "$T/doc.txt"
+            mousepad "$T/doc.txt" >"$T/editor.log" 2>&1 &
+            local win
+            win="$(timeout 30 xdotool search --sync --onlyvisible --class mousepad | head -n1 || true)"
+            [[ -n "$win" ]] || { cat "$T/editor.log"; echo "FAIL không thấy cửa sổ Mousepad" >&2; return 1; }
+            sleep 1
+            xdotool windowactivate --sync "$win" >/dev/null 2>&1 || true
+            for _ in $(seq 1 10); do
+                fcitx5-remote -s textvn >/dev/null 2>&1 || true
+                [[ "$(fcitx5-remote -n 2>/dev/null)" == textvn ]] && break
+                sleep 0.5
+            done
+            echo "[e2e-desktop:$DE] fcitx5 IM hiện hành: $(fcitx5-remote -n 2>&1)"
+            local rc=0
+            run_cases "$win" || rc=$?
+            if [[ $rc -eq 0 ]]; then toggle_case "$win" || rc=$?; fi
+            if [[ $rc -eq 0 ]]; then ctrl_hold_case "$win" || rc=$?; fi
+            if [[ $rc -eq 0 ]]; then assist_case "$win" || rc=$?; fi
+            shadow_check "$T/shadow.log" || rc=$?
+            if [[ $rc -ne 0 ]]; then
+                echo "--- fcitx5 IM: $(fcitx5-remote -n 2>&1) · GTK_IM_MODULE=$GTK_IM_MODULE"
+                local mp; mp="$(pgrep -n mousepad || true)"
+                echo "--- mousepad pid=$mp nạp im-fcitx5: $(grep -c fcitx "/proc/$mp/maps" 2>/dev/null || echo 0)"
+                echo "--- fcitx5.log:"; tail -n 25 "$T/fcitx5.log" || true
+            fi
+            return $rc
+        }
+        export -f xfce_fcitx5_session
+        export ROOT
+        dbus-run-session -- bash -c xfce_fcitx5_session || fail "gõ thật Fcitx5 trong Xfce/X11 không đạt"
+        say "✅ PASS (Xvfb + xfwm4 + Fcitx5 + Mousepad)"
+        ;;
     *)
-        fail "môi trường lạ: $DE (hỗ trợ: xfce-x11, sway-wayland)"
+        fail "môi trường lạ: $DE (hỗ trợ: xfce-x11, xfce-x11-fcitx5, sway-wayland)"
         ;;
 esac
