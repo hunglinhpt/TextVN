@@ -13,7 +13,9 @@
 
 use crate::compose::{ComposePolicy, Composer, EngineStep, KeyKind};
 use crate::Commands;
-use textvn_core::keymap::{vk, KeyEvent, MOD_ALT, MOD_CAPS, MOD_CTRL, MOD_META, MOD_SUPER};
+use textvn_core::keymap::{
+    vk, KeyEvent, MOD_ALT, MOD_CAPS, MOD_CTRL, MOD_META, MOD_SHIFT, MOD_SUPER,
+};
 use textvn_core::{Action, Context, Engine, EngineOptions, Outcome, FLAG_WORD_END};
 
 /// Bit modifier GIẢ đánh dấu phím do phần mềm bơm vào (Windows `VK_PACKET`/`SendInput`, Linux phím
@@ -174,8 +176,19 @@ impl EngineHost {
         !self.gated(vk_, ch, mods)
     }
 
-    /// Phím bị cổng adapter chặn: phím bơm, chord (TSF: mọi Ctrl/Alt/Win; Linux: chừa Ctrl+Space, tính
-    /// Meta), ô secure, tiếng Việt tắt (trừ [`Self::vi_off_passthrough`]).
+    /// AltGr của Math (TSF): Ctrl+Alt[+Shift] + phím in được khi `math.enabled` và
+    /// `math.altgr_enabled` (`key_event.rs` `is_math_altgr`, E62).
+    fn tsf_math_altgr(&self, mods: u32) -> bool {
+        let m = mods & !MOD_CAPS;
+        let o = self.engine.options();
+        (m == (MOD_CTRL | MOD_ALT) || m == (MOD_CTRL | MOD_ALT | MOD_SHIFT))
+            && o.math.enabled
+            && o.math.altgr_enabled
+    }
+
+    /// Phím bị cổng adapter chặn: phím bơm (`VK_PACKET`/`VK_PROCESSKEY` trên Windows), chord (TSF:
+    /// Ctrl/Alt/Win trừ Ctrl+Space và AltGr Math — E104; Linux: chừa Ctrl+Space, tính Meta), ô
+    /// secure, tiếng Việt tắt (trừ [`Self::vi_off_passthrough`]).
     fn gated(&self, vk_: u32, ch: u32, mods: u32) -> bool {
         let injected = mods & MOD_INJECTED != 0;
         let mods = mods & !MOD_INJECTED;
@@ -183,7 +196,12 @@ impl EngineHost {
             mods & (MOD_CTRL | MOD_ALT | MOD_SUPER | MOD_META) != 0
                 && !linux_ctrl_space(vk_, ch, mods)
         } else {
-            mods & (MOD_CTRL | MOD_ALT | MOD_SUPER) != 0
+            let ctrl_space = vk_ == vk::SPACE && (mods & !MOD_CAPS) == MOD_CTRL;
+            (mods & (MOD_CTRL | MOD_ALT | MOD_SUPER) != 0
+                && !ctrl_space
+                && !self.tsf_math_altgr(mods))
+                || vk_ == vk::PACKET
+                || vk_ == vk::PROCESSKEY
         };
         injected || chord || self.ctx.secure || !(self.ctx.enabled || self.vi_off_passthrough())
     }
@@ -197,6 +215,9 @@ impl EngineHost {
         // IBus/Fcitx5 gửi engine phím đã chuẩn hoá ở đường thường (`lc_key_to_ime`).
         let linux_key = (self.linux() && !is_modifier_vk(vk_) && !gated)
             .then(|| linux_key_to_engine(vk_, ch, raw));
+        // TSF (`KeyEditSession`): phím phân loại KÈM modifier (Ctrl+Space, AltGr) — E104.
+        let tsf_key = (!self.linux() && !is_modifier_vk(vk_) && !gated)
+            .then(|| KeyKind::classify_with_mods(vk_, ch, raw));
         let (evk, ech) = linux_key.map_or((vk_, ch), |(_, v, c)| (v, c));
         let outcome = self.engine.key(&KeyEvent {
             vk: evk,
@@ -220,9 +241,10 @@ impl EngineHost {
             out.push(C::ForwardKey);
             return;
         }
-        let key = match linux_key {
-            Some((k, _, _)) => k,
-            None => KeyKind::classify(vk_, ch),
+        let key = match (linux_key, tsf_key) {
+            (Some((k, _, _)), _) => k,
+            (None, Some(k)) => k,
+            (None, None) => KeyKind::classify(vk_, ch),
         };
         let plan = self
             .composer

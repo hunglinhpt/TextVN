@@ -369,3 +369,57 @@ fn e103_ctrl_tap_locks_word_but_long_hold_does_not() {
         }
     }
 }
+
+/// E104: cổng chord của TSF (`key_event.rs`) chừa Ctrl+Space (dự đoán / sửa câu R2-131) và AltGr
+/// Math (Ctrl+Alt[+Shift]+chữ khi `math.enabled` + `math.altgr_enabled`), và chặn `VK_PROCESSKEY`
+/// (IME khác đã xử lý) như `VK_PACKET`. Session TSF trước đây chặn MỌI chord Ctrl/Alt.
+#[test]
+fn e104_tsf_gate_keeps_ctrl_space_and_math_altgr() {
+    const CTRL: u32 = 0x2;
+    const ALT: u32 = 0x4;
+    const SHIFT: u32 = 0x1;
+    let plain = session(ComposePolicy::TSF);
+    let h = plain.host().unwrap();
+    assert!(
+        h.reaches_engine(0x20, ' ' as u32, CTRL),
+        "Ctrl+Space tới engine"
+    );
+    assert!(
+        !h.reaches_engine(0x43, 'c' as u32, CTRL),
+        "Ctrl+C vẫn là chord"
+    );
+    assert!(
+        !h.reaches_engine(0x41, 'a' as u32, CTRL | ALT),
+        "Ctrl+Alt+A không Math ⇒ chord"
+    );
+    assert!(!h.reaches_engine(0xE5, 0, 0), "VK_PROCESSKEY ⇒ đi thẳng");
+    assert!(
+        !h.reaches_engine(0xE7, 'a' as u32, 0),
+        "VK_PACKET ⇒ đi thẳng"
+    );
+
+    let math = session_cfg(
+        ComposePolicy::TSF,
+        r#"{"config_version":1,"auto_capitalize":false,"math":{"enabled":true,"altgr_enabled":true}}"#,
+    );
+    let h = math.host().unwrap();
+    assert!(h.reaches_engine(0x41, 'a' as u32, CTRL | ALT), "AltGr Math");
+    assert!(
+        h.reaches_engine(0x41, 'A' as u32, CTRL | ALT | SHIFT),
+        "AltGr Math + Shift"
+    );
+    assert!(
+        !h.reaches_engine(0x41, 'a' as u32, CTRL | ALT | 0x8),
+        "Win ⇒ chord"
+    );
+
+    // Hành vi: đang soạn, Ctrl+Space KHÔNG bị cổng chord chốt từ rồi đẩy phím cho app.
+    let mut s = session(ComposePolicy::TSF);
+    type_str(&mut s, "vie");
+    let cmds = down(&mut s, 0x20, ' ', CTRL).into_vec();
+    assert!(
+        !(commits(&cmds) == vec!["vie".to_string()]
+            && cmds.last() == Some(&SessionCommand::ForwardKey)),
+        "Ctrl+Space bị xử như chord: {cmds:?}"
+    );
+}
