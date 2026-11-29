@@ -199,6 +199,16 @@ so khoá lowercase (`AssistSettings::is_app_disabled`), macOS so nguyên chữ h
 Acceptance: adapter 3 OS chỉ áp `SessionCommand`, mã compose/cổng cũ bị xoá,
 e2e + `trace-diff` xanh.
 
+**SF-11 · Trợ lý trong session — shadow + bật mặc định (L, Dep: SF-10)** — phần còn lại của SF-10 sau mục
+2b-1…2b-4 (kiểm câu một nguồn c29f8952, timer + hiện/ẩn de4b5b6e, Mode EN 46db5b7d, tự sửa Mode 2 6d06cca4,
+hoàn tác + Ctrl+Space 26bf478b — chi tiết `coordination/changes/SF-10.md`). Phạm vi: (1) **2b-5 shadow Trợ lý** —
+bóng session nhận cài đặt Trợ lý + CÙNG bộ kiểm chính tả của OS (`ime_shadow_set_spell_provider`), mã cũ báo
+danh sách lỗi (loại, span) lúc timer dừng gõ của nó nhảy, bộ so chung so với lần kiểm của session ⇒ trường lệch
+`assist`; rồi bỏ các `note(.feedResync)` của Trợ lý ở macOS khi đã so được; (2) Ctrl+Space khi từ cuối còn đang
+soạn (gộp chốt từ + sửa trong một sự kiện, R2-165); (3) **bật mặc định** (P0-6 §6 bước 5, chủ repo 2026-11-29: bằng
+chứng IMK = XCTest lái `handle(NSEvent)` trên CI, quyết theo luật 0 lệch trên CI); (4) Fcitx5 e2e gõ thật.
+Acceptance: e2e Xfce/IBus + Notepad/WordPad + `ShadowTests` 0 lệch kể cả trường `assist`; preflight + CI 7/7.
+
 ### Luồng W — Windows ARM64
 
 **ARM-W1 · Build DLL/exe `aarch64-pc-windows-msvc` (M, Dep: —)**
