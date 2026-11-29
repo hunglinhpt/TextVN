@@ -262,6 +262,12 @@ const STEPS: &[Step] = &[
         optional: false,
     },
     Step {
+        name: "c-literals",
+        guards: "E33 (tái diễn a9730f3c): chuỗi/ký tự C/C++ bị cắt ngang dòng hoặc có byte NUL — máy dev Windows không build IBus/Fcitx5 nên chỉ CI Linux thấy",
+        argv: &["cargo", "run", "-q", "-p", "xtask", "--", "c-literals"],
+        optional: false,
+    },
+    Step {
         name: "no-python",
         guards: "E59: repo không được chứa file .py (AGENTS.md language policy — mọi tool đã port sang cargo xtask)",
         argv: &["cargo", "run", "-q", "-p", "xtask", "--", "no-python"],

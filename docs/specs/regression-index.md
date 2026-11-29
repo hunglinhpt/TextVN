@@ -37,7 +37,7 @@
 | E30 | project-common-errors | `test:adapters/windows-tsf/src/edit_session.rs::e30_recheck_van_sua_tiep_khi_buffer_da_doi` |
 | E31 | project-common-errors | `gate:.gitattributes` |
 | E32 | project-common-errors | `gate:xtask/src/preflight.rs` |
-| E33 | project-common-errors | `process:script vá có gạch chéo ghi bằng Write rồi chạy; trong script dùng chr(92)/chuỗi raw` |
+| E33 | project-common-errors | `process:script vá có gạch chéo ghi bằng Write rồi chạy; trong script dùng chr(92)/chuỗi raw` · `gate:xtask/src/hygiene.rs` · `test:xtask/src/hygiene.rs::e33_c_literal_cut_by_real_newline_is_caught` |
 | E34 | project-common-errors | `test:assist/tests/abnormal.rs::v41_collocation_batch2_bat_dung` · `test:assist/tests/abnormal.rs::v41_nghia_song_khong_bao` · `test:assist/tests/abnormal.rs::v41b3_collocation_bat_dung_va_e34` |
 | E35 | project-common-errors | `gate:.gitattributes` |
 | E36 | project-common-errors | `process:C -Werror (unused variable) — CI ci-linux/ci-deb/ci-aur build C với -Werror chặn` |

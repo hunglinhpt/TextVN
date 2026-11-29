@@ -592,6 +592,204 @@ pub fn ascii_ps1() -> Result<(), String> {
     }
 }
 
+// ---------------------------------------------------------------------------
+// c-literals — E33 (tái diễn 2026-11-29): chuỗi/ký tự C/C++ bị cắt ngang dòng, byte NUL
+// ---------------------------------------------------------------------------
+
+/// Vị trí (dòng 1-based) mà một chuỗi `"…"` hoặc ký tự `'…'` C/C++/ObjC chạy tới hết dòng mà
+/// không có `\` nối dòng, cùng mọi dòng chứa byte NUL. Đây đúng là dấu vết của E33: script vá
+/// chạy qua shell biến `\n`/`\0` trong literal thành xuống dòng/NUL thật — trình biên dịch Linux
+/// mới thấy, máy dev Windows (không build được IBus/Fcitx5) không thấy.
+///
+/// Lexer tối thiểu: chú thích `//` và `/* */`, chuỗi, ký tự, raw string C++ `R"d(…)d"` (chỉ khi
+/// `cpp`). Không cần hiểu tiền xử lý: `#include <…>` không mở chuỗi.
+fn find_broken_c_literals(bytes: &[u8], cpp: bool) -> Vec<usize> {
+    #[derive(PartialEq)]
+    enum St {
+        Code,
+        Line,
+        Block,
+        Str,
+        Chr,
+        Raw,
+    }
+    let mut bad = Vec::new();
+    let mut st = St::Code;
+    let mut line = 1usize;
+    let mut raw_end: Vec<u8> = Vec::new();
+    let mut i = 0usize;
+    let n = bytes.len();
+    while i < n {
+        let b = bytes[i];
+        if b == 0 {
+            if bad.last() != Some(&line) {
+                bad.push(line);
+            }
+            i += 1;
+            continue;
+        }
+        match st {
+            St::Code => {
+                if b == b'/' && i + 1 < n && bytes[i + 1] == b'/' {
+                    st = St::Line;
+                    i += 2;
+                    continue;
+                }
+                if b == b'/' && i + 1 < n && bytes[i + 1] == b'*' {
+                    st = St::Block;
+                    i += 2;
+                    continue;
+                }
+                let prev_ident =
+                    i > 0 && (bytes[i - 1].is_ascii_alphanumeric() || bytes[i - 1] == b'_');
+                if cpp && b == b'R' && i + 1 < n && bytes[i + 1] == b'"' && !prev_ident {
+                    // R"delim( … )delim"
+                    let start = i + 2;
+                    if let Some(p) = bytes[start..].iter().position(|&c| c == b'(') {
+                        raw_end = Vec::with_capacity(p + 2);
+                        raw_end.push(b')');
+                        raw_end.extend_from_slice(&bytes[start..start + p]);
+                        raw_end.push(b'"');
+                        st = St::Raw;
+                        i = start + p + 1;
+                        continue;
+                    }
+                }
+                if b == b'"' {
+                    st = St::Str;
+                } else if b == b'\'' {
+                    st = St::Chr;
+                } else if b == b'\n' {
+                    line += 1;
+                }
+                i += 1;
+            }
+            St::Line => {
+                if b == b'\n' {
+                    // `//` nối dòng bằng `\` vẫn là chú thích — hiếm, coi như hết chú thích.
+                    st = St::Code;
+                    line += 1;
+                }
+                i += 1;
+            }
+            St::Block => {
+                if b == b'*' && i + 1 < n && bytes[i + 1] == b'/' {
+                    st = St::Code;
+                    i += 2;
+                    continue;
+                }
+                if b == b'\n' {
+                    line += 1;
+                }
+                i += 1;
+            }
+            St::Raw => {
+                if bytes[i..].starts_with(&raw_end) {
+                    i += raw_end.len();
+                    st = St::Code;
+                    continue;
+                }
+                if b == b'\n' {
+                    line += 1;
+                }
+                i += 1;
+            }
+            St::Str | St::Chr => {
+                let close = if st == St::Str { b'"' } else { b'\'' };
+                if b == b'\\' {
+                    // escape: nuốt ký tự kế (kể cả xuống dòng = nối dòng hợp lệ; CRLF cũng vậy).
+                    if i + 1 < n && bytes[i + 1] == b'\n' {
+                        line += 1;
+                    } else if i + 2 < n && bytes[i + 1] == b'\r' && bytes[i + 2] == b'\n' {
+                        line += 1;
+                        i += 1;
+                    }
+                    i += 2;
+                    continue;
+                }
+                if b == close {
+                    st = St::Code;
+                } else if b == b'\n' {
+                    // Literal hỏng vẫn "chạy tiếp" sang dòng sau (dấu đóng ở đó) — báo một lần,
+                    // giữ trạng thái để dấu đóng không mở nhầm literal mới.
+                    bad.push(line);
+                    line += 1;
+                }
+                i += 1;
+            }
+        }
+    }
+    bad
+}
+
+/// Gate E33: mã C/C++/ObjC không có literal bị cắt ngang dòng và không có byte NUL.
+pub fn c_literals() -> Result<(), String> {
+    let root = repo_root();
+    let files = git_list(&["*.c", "*.h", "*.cpp", "*.hpp", "*.cc", "*.m", "*.mm"])?;
+    let mut bad = Vec::new();
+    let mut scanned = 0usize;
+    for path in &files {
+        let full = root.join(path);
+        if !full.is_file() {
+            continue;
+        }
+        scanned += 1;
+        let bytes = fs::read(&full).map_err(|e| format!("không đọc được `{path}`: {e}"))?;
+        let cpp = [".cpp", ".hpp", ".cc", ".mm"]
+            .iter()
+            .any(|e| path.ends_with(e));
+        for lineno in find_broken_c_literals(&bytes, cpp) {
+            bad.push(format!("{path}:{lineno}"));
+        }
+    }
+    if bad.is_empty() {
+        println!(
+            "check_c_literals: OK ({scanned} file C/C++/ObjC, khong co literal cat dong / NUL)"
+        );
+        Ok(())
+    } else {
+        let mut msg = String::from(
+            "literal C/C++ bi cat ngang dong hoac co byte NUL (E33: escape \\n/\\0 bi shell bien thanh ky tu that):",
+        );
+        for loc in &bad {
+            msg.push_str(&format!("\n  {loc}"));
+        }
+        Err(msg)
+    }
+}
+
+#[cfg(test)]
+mod c_literals_tests {
+    use super::find_broken_c_literals;
+
+    #[test]
+    fn e33_c_literal_cut_by_real_newline_is_caught() {
+        // Đúng sự cố a9730f3c: `\n` trong fprintf thành xuống dòng thật.
+        let broken = b"void f(void) {\n    fprintf(stderr, \"textvn: x\n\");\n}\n";
+        assert_eq!(find_broken_c_literals(broken, false), vec![2]);
+        let ok = b"void f(void) {\n    fprintf(stderr, \"textvn: x\\n\");\n}\n";
+        assert!(find_broken_c_literals(ok, false).is_empty());
+        // '\0' thành byte NUL thật (E33 gốc).
+        let nul = b"char c = '\0';\n";
+        assert_eq!(find_broken_c_literals(nul, false), vec![1]);
+        let nul_ok = b"char c = '\\0';\n";
+        assert!(find_broken_c_literals(nul_ok, false).is_empty());
+    }
+
+    #[test]
+    fn e33_c_literal_lexer_ignores_comments_continuations_and_raw() {
+        let src = b"// it's \"open\n/* don't \" */\n#define X \"a\\\nb\"\nint a = 'x'; const char *s = \"q'\";\n";
+        assert!(find_broken_c_literals(src, false).is_empty());
+        let crlf = b"const char *s = \"a\\\r\nb\";\r\nint x;\r\n";
+        assert!(find_broken_c_literals(crlf, false).is_empty());
+        let raw = b"auto s = R\"(line1\n\"quoted\"\nline2)\";\nint y;\n";
+        assert!(find_broken_c_literals(raw, true).is_empty());
+        // Không phải raw khi R là đuôi định danh: QR"… là chuỗi thường.
+        let not_raw = b"QR\"(x\n)\";\n";
+        assert_eq!(find_broken_c_literals(not_raw, true), vec![1]);
+    }
+}
+
 const PYTHON_EXTS: &[&str] = &["py", "pyw", "pyi", "ipynb"];
 
 fn is_python_path(rel: &str) -> bool {

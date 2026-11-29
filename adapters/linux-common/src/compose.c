@@ -1090,8 +1090,7 @@ void lc_engine_shadow_end(lc_engine_shadow *s, const lc_esh_key *key, lc_esh_rou
         return;
     }
     s->keys++;
-    if (s->keys == 1) fprintf(shadow_log(), "textvn: SF-SO shadow comparing keys
-");
+    if (s->keys == 1) fprintf(shadow_log(), "textvn: SF-SO shadow comparing keys\n");
     char comp8[LC_COMP_MAX * 4 + 1];
     size_t comp8_len = 0;
     if (comp && comp_len > 0) {

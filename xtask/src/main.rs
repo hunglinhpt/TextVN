@@ -111,6 +111,7 @@ fn main() -> ExitCode {
         "hygiene-apis" => hygiene::no_injection_apis(),
         "iss-tabs" => hygiene::iss_tabs(),
         "ascii-ps1" => hygiene::ascii_ps1(),
+        "c-literals" => hygiene::c_literals(),
         "no-python" => hygiene::no_python(),
         // Công cụ kiểm Windows release — thay tools/win/*.py (E59).
         "check-pe-imports" => win_tools::check_pe_imports_cli(&args[1..]),
@@ -179,6 +180,7 @@ fn usage() -> &'static str {
      cargo xtask hygiene-apis       # API inject/giống malware bị cấm (Farch-3)\n  \
      cargo xtask iss-tabs           # .iss không chứa TAB (B12/B13)\n  \
      cargo xtask ascii-ps1          # .ps1 ASCII-only (G7/A5)\n  \
+     cargo xtask c-literals         # C/C++ khong co literal cat dong / NUL (E33)\n  \
      cargo xtask no-python          # E59: không được thêm file Python vào repo\n  \
      cargo xtask check-pe-imports [--machine x64|x86|arm64|arm64x] <file...> # PE không phụ thuộc VC++ runtime (R2-18)\n  \
      cargo xtask build-arm64x [--out <dll>] [--def-dir <dir>] # ARM-W2: build ARM64X pure forwarder\n  \
