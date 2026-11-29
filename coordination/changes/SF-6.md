@@ -19,13 +19,15 @@
    - Chuyển enum đầy đủ `SandboxPolicy` (`Allow` / `RsiOnly` / `Deny`) và hàm match vét cạn `sandbox_policy(&Message)` từ `tray/src/ipc_server.rs` vào `ipc/src/client.rs` làm MỘT nguồn duy nhất; `allowed_in_sandbox` gọi trực tiếp `matches!(sandbox_policy(msg), SandboxPolicy::Allow)`.
    - Khắc phục sai lệch trước đây giữa client và server: `ToggleViEn` chỉ cho phép trên sandbox khi `app_id == "*"` (chặn `ToggleViEn` theo từng app, `ToggleAssist`, `CrashReport`), cho phép `Pong`, và xếp `StyleUpdate` là `RsiOnly`.
    - Nối `tray/src/ipc_server.rs` dùng `textvn_ipc::PIPE_NAME`, `textvn_ipc::client::{sandbox_policy, SandboxPolicy}` (`#[cfg(any(windows, test))]`), và `GLOBAL_APP_ID` / `ASSIST_APP_ID` trong `Visibility::sees`.
+5. **Phần 1.7 — Khoá parity C/Swift tạm thời (`a778953c`)**
+   - Thêm `field-detect/tests/parity_c_swift.rs` (`include_str!` khoá 20 terminal Linux khớp 1:1 `field_detect.c`, 10 terminal bundle macOS khớp `TextVNInputController.isTerminalApp`, và `FieldRole` + hằng AX khớp `FieldDetect.swift`) và `ipc/tests/parity_c_swift.rs` (khoá `*`, `assist`, `65_536`, đường dẫn socket Linux kèm guard C9 và macOS khớp `ipc_client.c` / `IpcClient.swift`) cho tới khi Phần 2 xoá bản C/Swift.
 
 ### Kiểm chứng
 - `cargo fmt -p textvn-field-detect -p textvn-ipc -- --check`: PASS
 - `cargo clippy -p textvn-field-detect -p textvn-ipc --all-targets -- -D warnings`: PASS (0 warnings)
 - `cargo clippy --target x86_64-unknown-linux-gnu -p textvn-field-detect -p textvn-ipc -- -D warnings`: PASS (0 warnings)
-- `cargo test -p textvn-field-detect`: 25/25 PASS
-- `cargo test -p textvn-ipc`: 21/21 PASS
+- `cargo test -p textvn-field-detect`: 28/28 PASS (25 unit + 3 parity C/Swift)
+- `cargo test -p textvn-ipc`: 22/22 PASS (21 unit + 1 parity C/Swift)
 - Phần 1.5 (`textvn-ipc` + `textvn-win-tsf`): `cargo fmt -p textvn-ipc -p textvn-win-tsf -- --check`, `cargo clippy` Windows + `--target x86_64-unknown-linux-gnu` (`-D warnings`), `cargo test -p textvn-ipc` (21/21 PASS), `cargo test -p textvn-win-tsf ipc_client` (7/7 PASS)
 - Phần 1.6 (`textvn-ipc` + `textvn-tray`): `cargo fmt -p textvn-ipc -p textvn-tray -- --check`, `cargo clippy -p textvn-ipc -p textvn-tray --all-targets -- -D warnings` (Windows) và `--target x86_64-unknown-linux-gnu` (`-D warnings`), `cargo test -p textvn-ipc` (21/21 PASS), `cargo test -p textvn-tray ipc_server` (10/10 PASS), `cargo test -p textvn-win-tsf ipc_client` (7/7 PASS)
 - `cargo run -q -p xtask -- regression-index --todo-max 0`: 0 lỗi thuộc `SF-6` (trên cây làm việc có WIP `SF-4` chưa commit ở `adapters/windows-tsf/src/edit_session.rs`)
@@ -54,13 +56,15 @@
    - Moved the exhaustive `SandboxPolicy` enum (`Allow` / `RsiOnly` / `Deny`) and `sandbox_policy(&Message)` classifier from `tray/src/ipc_server.rs` into `ipc/src/client.rs` as ONE source of truth; `allowed_in_sandbox` now delegates to `matches!(sandbox_policy(msg), SandboxPolicy::Allow)`.
    - Eliminated prior client/server policy drift: `ToggleViEn` is only allowed on sandbox connections when `app_id == "*"` (denying per-app `ToggleViEn`, `ToggleAssist`, `CrashReport`), `Pong` is allowed, and `StyleUpdate` is classified as `RsiOnly`.
    - Wired `tray/src/ipc_server.rs` to `textvn_ipc::PIPE_NAME`, `textvn_ipc::client::{sandbox_policy, SandboxPolicy}` (`#[cfg(any(windows, test))]`), and `GLOBAL_APP_ID` / `ASSIST_APP_ID` in `Visibility::sees`.
+5. **Part 1.7 — Temporary C/Swift parity lock (`a778953c`)**
+   - Added `field-detect/tests/parity_c_swift.rs` (`include_str!` locking the 20 Linux terminal names 1:1 against `field_detect.c`, 10 macOS terminal bundles against `TextVNInputController.isTerminalApp`, and `FieldRole` + AX literals against `FieldDetect.swift`) and `ipc/tests/parity_c_swift.rs` (locking `*`, `assist`, `65_536`, Linux C9 socket path rules, and macOS socket path against `ipc_client.c` / `IpcClient.swift`) until Part 2 deletes the C/Swift duplicates.
 
 ## Verification
 - `cargo fmt -p textvn-field-detect -p textvn-ipc -- --check`: PASS
 - `cargo clippy -p textvn-field-detect -p textvn-ipc --all-targets -- -D warnings`: PASS (0 warnings)
 - `cargo clippy --target x86_64-unknown-linux-gnu -p textvn-field-detect -p textvn-ipc -- -D warnings`: PASS (0 warnings)
-- `cargo test -p textvn-field-detect`: 25/25 PASS
-- `cargo test -p textvn-ipc`: 21/21 PASS
+- `cargo test -p textvn-field-detect`: 28/28 PASS (25 unit + 3 C/Swift parity)
+- `cargo test -p textvn-ipc`: 22/22 PASS (21 unit + 1 C/Swift parity)
 - Part 1.5 (`textvn-ipc` + `textvn-win-tsf`): `cargo fmt -p textvn-ipc -p textvn-win-tsf -- --check`, `cargo clippy` Windows + `--target x86_64-unknown-linux-gnu` (`-D warnings`), `cargo test -p textvn-ipc` (21/21 PASS), `cargo test -p textvn-win-tsf ipc_client` (7/7 PASS)
 - Part 1.6 (`textvn-ipc` + `textvn-tray`): `cargo fmt -p textvn-ipc -p textvn-tray -- --check`, `cargo clippy -p textvn-ipc -p textvn-tray --all-targets -- -D warnings` (Windows) and `--target x86_64-unknown-linux-gnu` (`-D warnings`), `cargo test -p textvn-ipc` (21/21 PASS), `cargo test -p textvn-tray ipc_server` (10/10 PASS), `cargo test -p textvn-win-tsf ipc_client` (7/7 PASS)
 - `cargo run -q -p xtask -- regression-index --todo-max 0`: 0 errors from `SF-6` (working tree contains uncommitted `SF-4` WIP in `adapters/windows-tsf/src/edit_session.rs`)
