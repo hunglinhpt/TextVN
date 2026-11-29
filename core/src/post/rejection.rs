@@ -131,7 +131,9 @@ impl RejectionTable {
     /// Tiến 1 nhịp ranh giới từ và dọn định kỳ các mục đã bán rã về 0.
     pub fn tick(&mut self) {
         self.tick = self.tick.saturating_add(1);
-        if self.tick.is_multiple_of(DECAY_INTERVAL_TICKS) && !self.entries.is_empty() {
+        // R2-120h: ci-deb (Debian trixie) dùng rustc 1.85, chưa có `u32::is_multiple_of`.
+        #[allow(clippy::manual_is_multiple_of)]
+        if self.tick % DECAY_INTERVAL_TICKS == 0 && !self.entries.is_empty() {
             self.compact_decayed();
         }
     }
