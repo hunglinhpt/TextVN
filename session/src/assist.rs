@@ -257,8 +257,8 @@ pub const MIN_SENTENCE_WORDS: usize = 3;
 pub enum CheckKind {
     /// Phím trigger / dừng gõ: câu ≥ [`MIN_SENTENCE_WORDS`] từ.
     Trigger,
-    /// Ctrl+Space (người dùng CHỦ ĐỘNG hỏi — R2-121/R2-131): ≥ 1 từ; câu đang dở ở dấu phẩy thì bỏ lỗi
-    /// "dấu phẩy cuối câu" (chỉ đúng với câu đã xong — R2-154).
+    /// Ctrl+Space (người dùng CHỦ ĐỘNG hỏi — R2-121/R2-131) VÀ dừng gõ (timer idle — E112): ≥ 1 từ; câu
+    /// đang dở ở dấu phẩy thì bỏ lỗi "dấu phẩy cuối câu" (chỉ đúng với câu đã xong — R2-154).
     OnDemand,
     /// Vùng bôi đen (đoạn giữa câu — vòng 32 audit A7): ≥ 1 từ; bỏ L6 "chữ thường đầu câu" tại vị trí 0
     /// (token 0 không phải đầu câu thật).

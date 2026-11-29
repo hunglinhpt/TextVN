@@ -122,6 +122,7 @@
 | E109 | project-common-errors | `test:board/src/lib.rs::e109_reservations_of_taken_over_or_released_task_stay_dead` · `gate:board/src/lib.rs` |
 | E110 | project-common-errors | `test:board/src/lib.rs::e110_duplicate_board_lines_are_detected` · `gate:board/src/lib.rs` |
 | E111 | project-common-errors | `process:baseline perf re-record từ artifact CI có provenance (R2-176) — perf/baseline-aarch64-unknown-linux-gnu.json run 46265093246` |
+| E112 | project-common-errors | `test:session/tests/pipeline.rs::e112_idle_check_skips_pending_comma_like_windows` |
 | R1 | release-process | `process:sự cố phát hành — xử lý theo bảng R ở docs/release/release-process.md` |
 | R2 | release-process | `process:sự cố phát hành — xử lý theo bảng R ở docs/release/release-process.md` |
 | R2-100 | CHANGELOG | `test:cli/src/register.rs::languages_added_by_textvn_are_tracked_and_removed_only_when_unused` |

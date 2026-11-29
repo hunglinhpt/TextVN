@@ -376,8 +376,9 @@ impl EngineHost {
         });
     }
 
-    /// Timer adapter cấp đã nhảy: dừng gõ đủ lâu ⇒ kiểm câu (luật chung 2b-1, loại Trigger) và hiện
-    /// bảng gợi ý nếu có lỗi.
+    /// Timer adapter cấp đã nhảy: dừng gõ đủ lâu ⇒ kiểm câu (luật chung 2b-1, loại `OnDemand` — E112:
+    /// dừng gõ = người dùng chờ gợi ý, như Ctrl+Space; câu đang dở ở dấu phẩy không bị báo "dấu phẩy cuối
+    /// câu" — R2-154) và hiện bảng gợi ý nếu có lỗi.
     pub fn on_timer(&mut self, id: crate::TimerId, now_ms: u64, out: &mut Commands) {
         use crate::SessionCommand as C;
         if id == crate::assist::TIMER_AUTOFIX {
@@ -394,7 +395,7 @@ impl EngineHost {
             &sentence,
             self.dict(),
             &personal,
-            crate::assist::CheckKind::Trigger,
+            crate::assist::CheckKind::OnDemand,
             auto_capitalize,
         );
         if issues.is_empty() {

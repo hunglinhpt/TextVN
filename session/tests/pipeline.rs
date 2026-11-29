@@ -872,3 +872,45 @@ fn sf10_session_undo_and_ctrl_space_fix() {
         .iter()
         .any(|c| matches!(c, SessionCommand::DeleteBefore { .. })));
 }
+
+/// E112 (R2-154): kiểm câu lúc DỪNG GÕ dùng loại `OnDemand` như Windows — câu đang dở ở dấu phẩy KHÔNG
+/// bị báo "dấu phẩy cuối câu", câu ngắn (≥ 1 từ) vẫn được kiểm. Trước E112 Linux/macOS (và session
+/// 2b-2) dùng loại Trigger: dừng gõ ngay sau dấu phẩy hiện ngay lỗi dấu phẩy treo.
+#[test]
+fn e112_idle_check_skips_pending_comma_like_windows() {
+    use textvn_session::assist::TIMER_IDLE;
+    let cfg = textvn_config::parse_config(
+        r#"{"config_version":1,"auto_capitalize":false,"assist":{"mode":"highlight"}}"#,
+    )
+    .unwrap();
+    let idle_items = |typed: &str| {
+        let mut s = Session::with_engine(
+            Caps::none(),
+            ComposePolicy::TSF,
+            options_from_config(cfg.clone()),
+        );
+        s.host_mut()
+            .unwrap()
+            .set_assist_settings(cfg.assist.clone());
+        let _ = type_str(&mut s, typed);
+        s.event(SessionEvent::Timer {
+            id: TIMER_IDLE,
+            now_ms: 9_000,
+        })
+        .into_vec()
+        .into_iter()
+        .find_map(|c| match c {
+            SessionCommand::AssistShow { items } => Some(items),
+            _ => None,
+        })
+        .unwrap_or_default()
+    };
+    let comma = idle_items("Tooi ddi hojc,");
+    assert!(
+        !comma.iter().any(|i| i.text.to_lowercase().contains("phẩy")),
+        "dừng gõ sau dấu phẩy không được báo dấu phẩy treo: {comma:?}"
+    );
+    // Câu 2 từ có lỗi lặp từ ⇒ vẫn kiểm (≥ 1 từ), như Windows.
+    let short = idle_items("tooi tooi ");
+    assert!(!short.is_empty(), "câu ngắn vẫn được kiểm khi dừng gõ");
+}

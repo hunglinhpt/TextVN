@@ -1204,7 +1204,8 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
 
     @discardableResult
     func processAssist(triggerKind: UInt32, target: TextTarget, sender: Any? = nil,
-                       isOnDemand: Bool = false, allowDisplay: Bool = true) -> Bool {
+                       isOnDemand: Bool = false, allowDisplay: Bool = true,
+                       isIdle: Bool = false) -> Bool {
         // Gate thứ 2 (defense in depth): kill-switch tắt ⇒ không check, không
         // hiện gợi ý, không tự sửa, không báo IPC.
         guard assistKillSwitchOn else { return false }
@@ -1217,7 +1218,8 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
         // SF-10 mục 2b-1: kiểm + lọc MỘT nguồn (`textvn_session::assist`) — D16, câu < 3 từ (D11; Ctrl+Space
         // ≥ 1 từ + bỏ dấu phẩy treo). Trước đây macOS tự lọc L6 và tự đếm từ.
         let issues = engine.assistCheck(
-            kind: isOnDemand ? UInt32(IME_ACHECK_ON_DEMAND) : UInt32(IME_ACHECK_TRIGGER),
+            // E112: dừng gõ (timer idle) cũng là ON_DEMAND — câu dở ở dấu phẩy không bị báo (R2-154).
+            kind: (isOnDemand || isIdle) ? UInt32(IME_ACHECK_ON_DEMAND) : UInt32(IME_ACHECK_TRIGGER),
             autoCapitalize: assistSettings.auto_capitalize
         )
         guard !issues.isEmpty else {
@@ -1327,7 +1329,7 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
         guard marked.isEmpty, let sender = client(), let target = clientTarget(sender) else { return }
         let appID = Self.appID(for: Self.clientPid(sender))
         guard isAssistActive(for: appID) else { return }
-        processAssist(triggerKind: FFI.assistTriggerWord, target: target, sender: sender)
+        processAssist(triggerKind: FFI.assistTriggerWord, target: target, sender: sender, isIdle: true)
     }
 
     /// R2-131: bước "sửa hết" của phím tắt trợ lý — câu có lỗi người dùng sửa
