@@ -43,6 +43,7 @@ pub mod emoji;
 pub mod engine_opts;
 pub mod ghost;
 pub mod imk;
+pub mod imk_host;
 pub mod pipeline;
 pub mod reset;
 pub mod toggle;
@@ -270,6 +271,10 @@ pub enum SessionCommand {
         /// Giữ mốc đầu dòng.
         line_start: bool,
     },
+    /// SF-SO pha 2d (IMK): THU HỒI preedit — gỡ glyph đang soạn mà KHÔNG chốt (`setMarkedText("")`
+    /// của macOS). Khác `SetPreedit{""}` (ẩn SAU khi chốt, R2-167): được đứng trước `Commit` (IMK thu
+    /// hồi marked rồi mới chèn chữ thật — `ALLOWED_DIFF` `MAC_IMK_PREEDIT_LIFECYCLE`).
+    RetractPreedit,
 }
 
 /// Chuỗi lệnh trả về cho MỘT sự kiện, chặn luật đầu ra P0-6 §3 ngay lúc dựng
@@ -409,6 +414,19 @@ impl Session {
     ) -> Self {
         let mut s = Self::new(caps);
         s.host = Some(Box::new(pipeline::EngineHost::new(policy, opts)));
+        s
+    }
+
+    /// SF-SO pha 2d: session macOS (IMK) có engine, chiến lược xuất đã phân giải (adapter:
+    /// `effectiveStrategy(resolve(app, role, caps, enabled, secure), non_preedit)`).
+    #[must_use]
+    pub fn with_engine_imk(
+        caps: Caps,
+        opts: textvn_core::EngineOptions,
+        strategy: imk::ImkStrategy,
+    ) -> Self {
+        let mut s = Self::new(caps);
+        s.host = Some(Box::new(pipeline::EngineHost::new_imk(opts, strategy)));
         s
     }
 

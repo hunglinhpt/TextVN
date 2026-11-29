@@ -101,12 +101,17 @@ pub enum SessionCommand {
     TimerStart { id: TimerId, ms: u32 }, TimerCancel { id: TimerId },
     Ipc(textvn_ipc::Message),
     ModeIndicator { vi_on: bool },
+    EngineReset { line_start: bool },             // SF-3 R2-171/E78
+    RetractPreedit,                               // SF-SO 2d (IMK): gỡ preedit KHÔNG chốt (setMarkedText(""))
 }
 ```
 
 Luật đầu ra (kiểm bằng `debug_assert` + test thuộc tính):
 
 - Mỗi sự kiện: ≤ 1 `DeleteBefore`, ≤ 1 `Commit`, `Commit` đứng TRƯỚC `SetPreedit{""}` (R2-165, R2-167).
+  `RetractPreedit` (chỉ chế độ IMK) KHÔNG phải "ẩn sau khi chốt": nó gỡ glyph đang soạn mà không chốt,
+  nên được đứng trước `Commit` (IMK thu hồi marked rồi chèn chữ thật — `ALLOWED_DIFF`
+  `MAC_IMK_PREEDIT_LIFECYCLE`). Vết chuẩn hoá ghi nó là `set_preedit ""`.
 - Đúng MỘT trong `ForwardKey`/`EatKey` cho mỗi `KeyDown`.
 - `Ghost.text` = đúng phần chữ Tab sẽ nối (`Engine::peek_completion`, R2-173) hoặc rỗng.
 - Ô `secure` ⇒ không `Ghost`, không `AssistShow`, không `Ipc(StyleUpdate)` (S3).

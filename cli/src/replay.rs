@@ -1730,7 +1730,27 @@ pub fn run(
     let mut json_items: Vec<String> = Vec::new();
     for case in &cases {
         let case_rel = canonical_case_rel(&case.id);
-        let (ok, failures, ms, trace) = run_case(case, profile, trace_dir.is_some());
+        let (ok, failures, ms, trace) =
+            run_case(case, profile, trace_dir.is_some() && adapter != "mac");
+        // SF-SO pha 2d: vết macOS do session IMK sinh từ đúng JSON `--emit-keys` của TraceTests.
+        if let (Some(dir), "mac") = (trace_dir, adapter) {
+            let emitted = emit_case_keys_json(case, &case_rel, profile);
+            let entries: Vec<TraceEntry> = match crate::mac_trace::run_emitted(&emitted) {
+                Ok(lines) => lines
+                    .into_iter()
+                    .map(|(step, cmd, text, n)| TraceEntry { step, cmd, text, n })
+                    .collect(),
+                Err(e) => {
+                    eprintln!("error: {e}");
+                    return 2;
+                }
+            };
+            let body = format_trace_jsonl(&case_rel, &entries);
+            if let Err(e) = write_case_artifact(dir, &case_rel, "jsonl", &body) {
+                eprintln!("error: {e}");
+                return 2;
+            }
+        }
         if let (Some(dir), Some(entries)) = (trace_dir, trace.as_deref()) {
             let body = format_trace_jsonl(&case_rel, entries);
             if let Err(e) = write_case_artifact(dir, &case_rel, "jsonl", &body) {

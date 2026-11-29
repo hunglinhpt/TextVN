@@ -16,6 +16,7 @@ const LINUX_DIR: &str = "corpus/traces/linux/shared";
 const LINUX_ALL_DIR: &str = "corpus/traces/linux";
 const MAC_DIR: &str = "corpus/traces/mac/shared";
 const TSF_ALL_DIR: &str = "corpus/traces/tsf";
+const MAC_ALL_DIR: &str = "corpus/traces/mac";
 const ALLOWED_MD: &str = "corpus/traces/ALLOWED_DIFF.md";
 
 const KNOWN_RULES: &[(&str, &str)] = &[
@@ -589,6 +590,13 @@ pub fn check_linux_session_freshness(root: &Path) -> Result<usize, String> {
     check_replay_freshness(root, "linux", &["corpus/shared"], LINUX_ALL_DIR)
 }
 
+/// SF-SO pha 2d (SF-G1 qua session): `replay --adapter mac --trace` chạy CHÍNH `Session` chế độ IMK
+/// (`textvn_session::imk_host`) trên đúng JSON `--emit-keys` của `TraceTests.swift`, phải tái tạo từng
+/// byte 58 vết macOS do mã Swift (`ApplyReplace` + `MarkedState`) ghi.
+pub fn check_mac_session_freshness(root: &Path) -> Result<usize, String> {
+    check_replay_freshness(root, "mac", &["corpus/shared"], MAC_ALL_DIR)
+}
+
 /// Sinh lại vết bằng `textvn-cli replay --adapter <adapter> --trace` rồi so byte với `committed_dir`.
 fn check_replay_freshness(
     root: &Path,
@@ -632,7 +640,7 @@ fn check_replay_freshness(
             }
         }
         return Err(format!(
-            "SF-1c/1f/SF-3: {} tệp trong `{committed_dir}` lệch bản replay `--adapter {adapter}` hiện tại — TSF: chạy `cargo run -q -p textvn-cli -- replay {} --adapter {adapter} --trace {committed_dir}`; Linux: vết vàng do trace_compose.c ghi, lệch là session sai (không sinh lại):\n  {}",
+            "SF-1c/1f/SF-3: {} tệp trong `{committed_dir}` lệch bản replay `--adapter {adapter}` hiện tại — TSF: chạy `cargo run -q -p textvn-cli -- replay {} --adapter {adapter} --trace {committed_dir}`; Linux/macOS: vết vàng do mã adapter cũ (trace_compose.c / TraceTests.swift) ghi, lệch là session sai (không sinh lại):\n  {}",
             diffs.len(),
             corpus.join(" "),
             diffs.into_iter().take(15).collect::<Vec<_>>().join("\n  ")
@@ -688,6 +696,10 @@ pub fn run(args: &[String]) -> Result<(), String> {
         let count = check_linux_session_freshness(&root)?;
         println!(
             "trace-diff: gate Linux qua session (SF-3) PASS ({count} tệp khớp byte-to-byte với trace_compose.c)"
+        );
+        let count = check_mac_session_freshness(&root)?;
+        println!(
+            "trace-diff: gate macOS qua session IMK (SF-SO 2d) PASS ({count} tệp khớp byte-to-byte với TraceTests.swift)"
         );
     }
     Ok(())

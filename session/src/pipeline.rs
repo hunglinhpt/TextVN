@@ -12,11 +12,15 @@
 //!   `Other`; `WORD_END` khi đang soạn ⇒ đóng composition.
 
 use crate::compose::{ComposePolicy, Composer, EngineStep, KeyKind};
+use crate::imk::ImkStrategy;
+use crate::imk_host::{without_native_boundary, ImkHost};
 use crate::Commands;
 use textvn_core::keymap::{
     vk, KeyEvent, MOD_ALT, MOD_CAPS, MOD_CTRL, MOD_META, MOD_SHIFT, MOD_SUPER,
 };
-use textvn_core::{Action, Context, Engine, EngineOptions, Outcome, FLAG_WORD_END};
+use textvn_core::{
+    Action, Context, Engine, EngineOptions, Outcome, FLAG_CONSUMED, FLAG_ERROR, FLAG_WORD_END,
+};
 
 /// Bit modifier GIẢ đánh dấu phím do phần mềm bơm vào (Windows `VK_PACKET`/`SendInput`, Linux phím
 /// tự gửi lại) — engine không biến đổi, adapter không chặn. Nằm ngoài dải `IME_MOD_*` (P0-2 §1).
@@ -32,6 +36,8 @@ pub struct EngineHost {
     /// `ACTION_*` của key-down gần nhất. Không log (G8).
     last_preedit: Vec<char>,
     last_down_action: u32,
+    /// SF-SO pha 2d: chế độ IMK (macOS) — `Some` thì phím đi đường `plan_imk` thay `Composer`.
+    imk: Option<ImkHost>,
 }
 
 impl std::fmt::Debug for EngineHost {
@@ -89,7 +95,29 @@ impl EngineHost {
             },
             last_preedit: Vec::new(),
             last_down_action: textvn_core::ACTION_PASS,
+            imk: None,
         }
+    }
+
+    /// SF-SO pha 2d: engine + chế độ IMK (macOS) với chiến lược xuất đã phân giải.
+    #[must_use]
+    pub fn new_imk(opts: EngineOptions, strategy: ImkStrategy) -> Self {
+        let mut h = Self::new(ComposePolicy::TSF, opts);
+        h.imk = Some(ImkHost::new(strategy));
+        h
+    }
+
+    /// Đổi chiến lược xuất IMK (config `non_preedit` vừa đổi).
+    pub fn set_imk_strategy(&mut self, strategy: ImkStrategy) {
+        if let Some(imk) = self.imk.as_mut() {
+            imk.set_strategy(strategy);
+        }
+    }
+
+    /// Trạng thái IMK (nếu là session macOS).
+    #[must_use]
+    pub fn imk(&self) -> Option<&ImkHost> {
+        self.imk.as_ref()
     }
 
     /// Thay engine mới (adapter tạo lại instance) — giữ ngữ cảnh ô và composition đang mở.
@@ -100,6 +128,10 @@ impl EngineHost {
 
     /// Đóng composition nguyên văn (commit trước khi ẩn), không đụng engine.
     pub fn end(&mut self, out: &mut Commands) {
+        if let Some(imk) = self.imk.as_mut() {
+            imk.commit_marked(out);
+            return;
+        }
         self.composer.end(out);
     }
 
@@ -209,6 +241,10 @@ impl EngineHost {
     /// Key-down qua engine; luôn phát đúng một `EatKey`/`ForwardKey`.
     pub fn key_down(&mut self, vk_: u32, ch: u32, mods: u32, out: &mut Commands) {
         use crate::SessionCommand as C;
+        if self.imk.is_some() {
+            self.imk_key_down(vk_, ch, mods, out);
+            return;
+        }
         let injected = mods & MOD_INJECTED != 0;
         let raw = mods & !MOD_INJECTED;
         let gated = self.gated(vk_, ch, mods);
@@ -256,6 +292,10 @@ impl EngineHost {
 
     /// Key-up qua engine (Ctrl tap RESTORE, chốt từ ở key-up).
     pub fn key_up(&mut self, vk_: u32, ch: u32, mods: u32, out: &mut Commands) {
+        if self.imk.is_some() {
+            self.imk_key_up(vk_, ch, mods, out);
+            return;
+        }
         let injected = mods & MOD_INJECTED != 0;
         let raw = mods & !MOD_INJECTED;
         let outcome = self.engine.key(&KeyEvent {
@@ -291,10 +331,104 @@ impl EngineHost {
     /// Đóng composition nguyên văn (mất focus, `:reset`) rồi reset engine; `line_start` = giữ mốc đầu
     /// dòng (R2-171).
     pub fn reset(&mut self, line_start: bool, out: &mut Commands) {
-        self.composer.end(out);
+        if let Some(imk) = self.imk.as_mut() {
+            imk.commit_marked(out);
+        } else {
+            self.composer.end(out);
+        }
         if line_start {
             self.engine.reset_with_tail("\n");
         } else {
+            self.engine.reset();
+        }
+    }
+}
+
+impl EngineHost {
+    /// IMK key-down (`TextVNInputController.handle`, nhánh áp outcome — trợ lý tắt; cổng phím riêng
+    /// của macOS chưa vào session): Ctrl đứng riêng chỉ đi qua (tap xử lý ở key-up); lỗi engine ⇒ đi
+    /// qua; COMMIT/RESTORE kết thúc bằng Enter/Tab ⇒ bỏ ký tự đó và để app nhận phím thật.
+    fn imk_key_down(&mut self, vk_: u32, ch: u32, mods: u32, out: &mut Commands) {
+        use crate::SessionCommand as C;
+        let injected = mods & MOD_INJECTED != 0;
+        let raw = mods & !MOD_INJECTED;
+        if vk_ == vk::CONTROL && ch == 0 && raw == 0 {
+            out.push(C::ForwardKey);
+            return;
+        }
+        let o = self.engine.key(&KeyEvent {
+            vk: vk_,
+            ch,
+            mods: raw,
+            key_down: true,
+            is_repeat: false,
+            is_injected: injected,
+        });
+        self.last_preedit.clone_from(&o.preedit);
+        self.last_down_action = step_from_outcome(&o).action;
+        if o.flags & FLAG_ERROR != 0 {
+            out.push(C::ForwardKey);
+            return;
+        }
+        let (apply, forward) =
+            if o.flags & FLAG_WORD_END != 0 && (vk_ == vk::RETURN || vk_ == vk::TAB) {
+                match without_native_boundary(&o) {
+                    Some(t) => (t, true),
+                    None => (o, false),
+                }
+            } else {
+                (o, false)
+            };
+        let Some(imk) = self.imk.as_mut() else {
+            return;
+        };
+        let eaten = if matches!(apply.action, Action::Pass) {
+            let consumed = apply.flags & FLAG_CONSUMED != 0;
+            if imk.commit_marked(out) && !consumed {
+                self.engine.reset();
+            }
+            consumed
+        } else {
+            if imk.apply(&apply, out) {
+                self.engine.reset();
+            }
+            !forward
+        };
+        out.push(if eaten { C::EatKey } else { C::ForwardKey });
+    }
+
+    /// IMK key-up: chỉ Ctrl đứng riêng (Ctrl tap ≤ 400 ms đã được `Session` lọc — E103) ⇒ engine thấy
+    /// cặp Ctrl xuống/lên (`ImeEngine.ctrlTap`); key-up khác không tới engine.
+    fn imk_key_up(&mut self, vk_: u32, ch: u32, mods: u32, out: &mut Commands) {
+        let raw = mods & !MOD_INJECTED;
+        if !(vk_ == vk::CONTROL && ch == 0 && raw == 0) {
+            return;
+        }
+        let _ = self.engine.key(&KeyEvent {
+            vk: vk::CONTROL,
+            ch: 0,
+            mods: MOD_CTRL,
+            key_down: true,
+            is_repeat: false,
+            is_injected: false,
+        });
+        let o = self.engine.key(&KeyEvent {
+            vk: vk::CONTROL,
+            ch: 0,
+            mods: 0,
+            key_down: false,
+            is_repeat: false,
+            is_injected: false,
+        });
+        self.last_preedit.clone_from(&o.preedit);
+        let Some(imk) = self.imk.as_mut() else {
+            return;
+        };
+        if matches!(o.action, Action::Pass) {
+            if o.flags & FLAG_WORD_END != 0 {
+                imk.commit_marked(out);
+            }
+        } else if imk.apply(&o, out) {
             self.engine.reset();
         }
     }

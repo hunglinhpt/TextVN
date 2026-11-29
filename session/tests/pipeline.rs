@@ -423,3 +423,42 @@ fn e104_tsf_gate_keeps_ctrl_space_and_math_altgr() {
         "Ctrl+Space bị xử như chord: {cmds:?}"
     );
 }
+
+/// SF-SO pha 2d: session IMK — gõ "vieetj " (chiến lược Preedit) chốt "việt" rồi Space; mọi phím
+/// quyết định đúng một lần; `RetractPreedit` (gỡ marked KHÔNG chốt) được đứng trước `Commit` mà không
+/// vi phạm luật R2-167 (`debug_assert` của `Commands::push`). Bằng chứng toàn corpus:
+/// `trace-diff` gate macOS (58 vết Swift khớp từng byte).
+#[test]
+fn imk_session_types_word_and_retract_may_precede_commit() {
+    let cfg = textvn_config::parse_config(r#"{"config_version":1,"auto_capitalize":false}"#)
+        .expect("config hợp lệ");
+    let mut s = Session::with_engine_imk(
+        Caps::none(),
+        options_from_config(cfg),
+        textvn_session::imk::ImkStrategy::Preedit,
+    );
+    let mut all = Vec::new();
+    for c in "vieetj ".chars() {
+        let vk = if c == ' ' {
+            0x20
+        } else {
+            c.to_ascii_uppercase() as u32
+        };
+        let cmds = down(&mut s, vk, c, 0).into_vec();
+        let decisions = cmds
+            .iter()
+            .filter(|c| matches!(c, SessionCommand::EatKey | SessionCommand::ForwardKey))
+            .count();
+        assert_eq!(decisions, 1, "{cmds:?}");
+        all.extend(cmds);
+        all.extend(up(&mut s, vk, 0).into_vec());
+    }
+    let text: String = commits(&all).concat();
+    assert!(text.starts_with("việt"), "{all:?}");
+    assert!(
+        all.iter()
+            .any(|c| matches!(c, SessionCommand::RetractPreedit)),
+        "chế độ Preedit phải thu hồi marked trước khi chèn: {all:?}"
+    );
+    assert!(!s.host().unwrap().imk().unwrap().is_composing());
+}

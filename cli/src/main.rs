@@ -7,6 +7,7 @@
 
 mod assist;
 mod doctor;
+mod mac_trace;
 mod register;
 mod replay;
 mod verify;
@@ -144,8 +145,8 @@ fn cmd_replay(rest: &[String]) -> i32 {
         return 2;
     }
     // SF-3: vết sinh bằng `textvn_session::compose::Composer` (TSF + Linux IBus/Fcitx5).
-    if trace.is_some() && !matches!(adapter.as_str(), "tsf" | "linux") {
-        eprintln!("error: --trace chỉ hỗ trợ --adapter tsf|linux (nhận `{adapter}`)");
+    if trace.is_some() && !matches!(adapter.as_str(), "tsf" | "linux" | "mac") {
+        eprintln!("error: --trace chỉ hỗ trợ --adapter tsf|linux|mac (nhận `{adapter}`)");
         return 2;
     }
     replay::run(

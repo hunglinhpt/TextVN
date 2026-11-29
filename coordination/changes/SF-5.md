@@ -183,6 +183,25 @@
 - **Test**: `e105_undo_rule_shared_and_caps_lock_independent`, `sf5_abi_undo_rule`, TSF `q3_*` thêm ca
   Caps, macOS `testCmdZDetection` thêm ca Caps.
 
+### Pha 2d — session tái tạo vết macOS (SF-G1 cho IMK) — XONG
+- **Lệnh mới `RetractPreedit`** (`IME_SCMD_RETRACT_PREEDIT` = 15; P0-6 §3): IMK gỡ glyph đang soạn
+  KHÔNG chốt (`setMarkedText("")`), khác `SetPreedit{""}` (ẩn sau khi chốt). Được đứng trước `Commit`:
+  62 bước của vết vàng macOS có thứ tự "thu hồi rồi chèn", mâu thuẫn luật R2-167 nếu dùng chung một lệnh.
+- **`session/src/imk_host.rs`** + `Session::with_engine_imk`: chế độ IMK của `EngineHost` chạy
+  `plan_imk` theo đúng `ApplyReplace.execute`, giữ HAI trạng thái marked (của adapter — đầu vào planner;
+  của app — quyết định lệnh nào chạm tài liệu), bỏ ký tự Enter/Tab khỏi COMMIT/RESTORE để app nhận phím
+  thật, Ctrl tap ở key-up, giới hạn B11 đếm grapheme như Swift.
+- **`cli replay --adapter mac --trace`** (`cli/src/mac_trace.rs`): chạy session IMK trên đúng JSON
+  `--emit-keys` mà `TraceTests.swift` đọc (config `enabled = true`, hint `ime_strategy_resolve`,
+  `effectiveStrategy` + `non_preedit`).
+- **Gate** `cargo xtask trace-diff`: **58/58 vết macOS khớp từng byte** với vết vàng do Swift ghi, ngay lần
+  chạy đầu. Đột biến: bỏ `RetractPreedit` ⇒ 47 tệp lệch; bỏ cắt ranh giới Enter/Tab ⇒ 1 tệp lệch.
+- Như vậy P0-6 §6 bước 3 (session tái tạo vết của MỖI adapter) đạt cho cả TSF (136), Linux (58) và
+  macOS (58).
+- **Test** `imk_session_types_word_and_retract_may_precede_commit`.
+- Còn lại cho macOS: shadow thật trong IMK (`SessionShadow.swift` dùng ABI session có engine + chế độ IMK)
+  và cổng phím riêng của macOS (Cmd chord, ô secure…) — vết vàng không phủ phần này.
+
 ### Còn lại (pha 2c+)
 - **Shadow thật**: IBus/Fcitx5/IMK tạo session `ENGINE` song song, so lệnh từng phím với mã cũ
   (`TEXTVN_SESSION_SHADOW`), e2e 0 lệch, rồi bật mặc định; TSF dùng `Session::with_engine` trực tiếp.
@@ -390,6 +409,28 @@ Read the key path of ALL 3 old adapters (not just the simulator) before running 
   live-list keys) and macOS (`AssistPolicy.undoKey`, `isCmdZ`, `AssistUndoState.isValid`).
 - **Tests**: `e105_undo_rule_shared_and_caps_lock_independent`, `sf5_abi_undo_rule`, TSF `q3_*` with a
   Caps case, macOS `testCmdZDetection` with a Caps case.
+
+### Phase 2d — the session reproduces the macOS traces (SF-G1 for IMK) — DONE
+- **New command `RetractPreedit`** (`IME_SCMD_RETRACT_PREEDIT` = 15; P0-6 §3): IMK removes the composing
+  glyphs WITHOUT committing them (`setMarkedText("")`), unlike `SetPreedit{""}` (hide after commit). It may
+  come before `Commit`: 62 steps of the macOS golden traces "retract then insert", which would contradict
+  the R2-167 rule if both shared one command.
+- **`session/src/imk_host.rs`** + `Session::with_engine_imk`: the IMK mode of `EngineHost` runs
+  `plan_imk` exactly like `ApplyReplace.execute`. It keeps TWO marked states (the adapter's, which feeds
+  the planner, and the app's, which decides which commands touch the document), strips the Enter/Tab
+  character from COMMIT/RESTORE so the app gets the real key, does the Ctrl tap on key-up, and counts the
+  B11 limit in graphemes like Swift.
+- **`cli replay --adapter mac --trace`** (`cli/src/mac_trace.rs`): runs the IMK session on the same
+  `--emit-keys` JSON that `TraceTests.swift` reads (config `enabled = true`, hint from
+  `ime_strategy_resolve`, `effectiveStrategy` + `non_preedit`).
+- **Gate** `cargo xtask trace-diff`: **58/58 macOS traces match byte-for-byte** with the golden traces
+  written by Swift, on the first run. Mutations: drop `RetractPreedit` ⇒ 47 files differ; drop the
+  Enter/Tab boundary trim ⇒ 1 file differs.
+- So P0-6 §6 step 3 (the session reproduces the traces of EACH adapter) now holds for TSF (136), Linux
+  (58) and macOS (58).
+- **Test** `imk_session_types_word_and_retract_may_precede_commit`.
+- Still left for macOS: the real shadow in IMK (`SessionShadow.swift` using the engine session ABI + IMK
+  mode) and macOS's own key gates (Cmd chords, secure fields…), which the golden traces do not cover.
 
 ### Remaining (phase 2c+)
 - **Real shadow**: IBus/Fcitx5/IMK create an `ENGINE` session alongside, compare commands per key with
