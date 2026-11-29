@@ -97,7 +97,9 @@ self_test() {
     # (/usr/bin/openssl) xuất .p12 mà `security import` đọc được.
     local work cn ossl
     work="$(mktemp -d)"
-    trap 'cleanup; rm -rf "$work"' EXIT
+    # E113: trap chạy SAU khi hàm đã trả về (biến `local` không còn) ⇒ dùng biến toàn cục, không lỗi với `set -u`.
+    SELF_TEST_WORK="$work"
+    trap 'cleanup; rm -rf "${SELF_TEST_WORK:-}"' EXIT
     ossl=/usr/bin/openssl
     [ -x "$ossl" ] || ossl=openssl
     cn="TextVN CI Self-Test Code Signing"
