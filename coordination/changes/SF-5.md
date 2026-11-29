@@ -142,7 +142,10 @@
   | `ime_key` | 0,36 µs | 0,84 µs |
   | `session_event` | 3,2 µs | 3,7 µs |
 
-  Đạt ngân sách (≤ 10,8 µs). Chi phí chính là ảnh chụp session để hoàn nguyên
+  Đạt ngân sách (≤ 10,8 µs).
+- Ước lượng chống nhiễu (`best_of_per_quantile`): cả `ime_key` lẫn `session_event` lấy MIN TỪNG phân vị
+  qua 3 vòng. Một lượt preflight dưới tải cho p99 `session_event` 10,6/10,7 µs ở vòng có p50 tốt nhất
+  (các vòng khác 3,6–6,1 µs) — gate suýt đỏ giả (luật E97: nhiễu chỉ làm số tăng). Chi phí chính là ảnh chụp session để hoàn nguyên
   khi tràn bộ đệm (clone engine mỗi sự kiện), nên đây là chỗ tối ưu đầu tiên nếu CI ARM sát ngưỡng.
 - Test `session_event_ngan_sach_tuong_doi_p0_6_s9`: đúng mép đạt, vượt 1 ns đỏ, baseline thiếu
   `session_event` không làm `compare` đỏ.
@@ -387,7 +390,10 @@ Read the key path of ALL 3 old adapters (not just the simulator) before running 
   | `ime_key` | 0.36 µs | 0.84 µs |
   | `session_event` | 3.2 µs | 3.7 µs |
 
-  Within budget (≤ 10.8 µs). Most of the cost is the session snapshot used
+  Within budget (≤ 10.8 µs).
+- Noise-robust estimate (`best_of_per_quantile`): both `ime_key` and `session_event` take the MINIMUM OF
+  EACH quantile over 3 rounds. One preflight under load gave `session_event` p99 10.6/10.7 µs in the
+  round with the best p50 (other rounds 3.6–6.1 µs) — nearly a false red (E97 rule: noise only inflates). Most of the cost is the session snapshot used
   to roll back on buffer overflow (cloning the engine per event), so that is the first thing to optimise
   if the ARM CI gets close to the limit.
 - Test `session_event_ngan_sach_tuong_doi_p0_6_s9`: exactly at the edge passes, 1 ns over fails, a
