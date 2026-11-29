@@ -391,12 +391,25 @@ pub const STYLE_ONEOFF_KEEP: usize = 60;
 /// Ngưỡng count giảm nửa toàn hồ sơ lúc persist (khớp engine: entry ≥ 256
 /// → halve — EMA xấp xỉ, thói quen mới không bị đè bởi count tích luỹ cũ).
 pub const STYLE_DECAY_AT: u32 = 256;
+/// RSI-3b (P0-8 §6 M2 — chủ repo 2026-11-29: bán rã theo CHU KỲ HỌC, không lưu ngày giờ): một từ cá
+/// nhân không được dùng lại trong `STYLE_IDLE_HALF_LIFE` lần-từ học được (tổng count các drain sau
+/// đó) thì count chia đôi. Đo bằng LƯỢNG GÕ, không bằng đồng hồ: nghỉ gõ không làm hồ sơ phai;
+/// ~30 000 lần-từ ≈ một–hai tuần gõ văn phòng liên tục.
+pub const STYLE_IDLE_HALF_LIFE: u32 = 30_000;
+
+fn is_zero_u32(v: &u32) -> bool {
+    *v == 0
+}
 
 /// Từ cá nhân: từ + số lần dùng.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StyleWord {
     pub word: String,
     pub count: u32,
+    /// RSI-3b: số lần-từ đã học kể từ lần dùng từ này gần nhất (không phải ngày giờ — G8). Vắng
+    /// mặt = 0 (tệp cũ, và không ghi khi 0 để tệp gọn).
+    #[serde(default, skip_serializing_if = "is_zero_u32")]
+    pub idle: u32,
 }
 
 /// Cặp sai→đúng user đã chấp nhận (số lần).
@@ -528,17 +541,20 @@ impl StyleProfileSettings {
     /// dữ liệu do máy ghi, 1 mục hỏng không được chết cả config.
     pub fn sanitize(&mut self) {
         // Words — dedupe theo lowercase, sort count desc.
-        let mut merged: BTreeMap<String, u32> = BTreeMap::new();
+        let mut merged: BTreeMap<String, (u32, u32)> = BTreeMap::new();
         for w in &self.words {
             let key = w.word.trim().to_lowercase();
             if !Self::valid_entry(&key) {
                 continue;
             }
-            *merged.entry(key).or_insert(0) += w.count.max(1);
+            // Trùng khoá: cộng count, `idle` lấy lần dùng GẦN nhất (nhỏ nhất).
+            let e = merged.entry(key).or_insert((0, u32::MAX));
+            e.0 = e.0.saturating_add(w.count.max(1));
+            e.1 = e.1.min(w.idle);
         }
         let mut ws: Vec<StyleWord> = merged
             .into_iter()
-            .map(|(word, count)| StyleWord { word, count })
+            .map(|(word, (count, idle))| StyleWord { word, count, idle })
             .collect();
         ws.sort_by(|a, b| b.count.cmp(&a.count).then_with(|| a.word.cmp(&b.word)));
         ws.truncate(STYLE_WORD_CAP);
@@ -682,6 +698,14 @@ impl StyleProfileSettings {
     /// Merge delta học từ engine (đã validate nguồn) + sanitize. Cặp trùng
     /// cộng count; từ mới có count = delta.
     pub fn merge_deltas(&mut self, words: &[(String, u32)], corrections: &[(String, String, u32)]) {
+        // RSI-3b: lượng học của lượt này (lần-từ hợp lệ) — đồng hồ của bán rã.
+        let learned: u32 = words
+            .iter()
+            .filter(|(w, n)| Self::valid_entry(w) && *n > 0)
+            .fold(0u32, |a, (_, n)| a.saturating_add(*n));
+        for e in &mut self.words {
+            e.idle = e.idle.saturating_add(learned);
+        }
         for (w, n) in words {
             if Self::valid_entry(w) && *n > 0 {
                 if let Some(e) = self
@@ -690,12 +714,22 @@ impl StyleProfileSettings {
                     .find(|e| e.word.eq_ignore_ascii_case(w))
                 {
                     e.count = e.count.saturating_add(*n);
+                    e.idle = 0;
                 } else {
                     self.words.push(StyleWord {
                         word: w.clone(),
                         count: *n,
+                        idle: 0,
                     });
                 }
+            }
+        }
+        // RSI-3b: mỗi STYLE_IDLE_HALF_LIFE lần-từ không dùng ⇒ count chia đôi (tối thiểu 1 — mục
+        // nhỏ rồi sẽ bị trần/lọc one-off của `sanitize` dọn, không xoá thẳng ở đây).
+        for e in &mut self.words {
+            while e.idle >= STYLE_IDLE_HALF_LIFE {
+                e.count = (e.count / 2).max(1);
+                e.idle -= STYLE_IDLE_HALF_LIFE;
             }
         }
         for (f, t, n) in corrections {

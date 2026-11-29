@@ -244,6 +244,19 @@ final class TextVNAppTests: XCTestCase {
         XCTAssertFalse(TextVNConfig.default().suggest.enabled, "Tab giữ hành vi cũ")
     }
 
+    /// RSI-3b: `idle` (số lần-từ đã học kể từ lần dùng gần nhất — không phải ngày giờ) phải đi qua
+    /// model macOS nguyên vẹn; tệp cũ không có khoá ⇒ 0; idle = 0 không ghi (khớp serde của Rust).
+    func testStyleWordIdleRoundTrip() throws {
+        let w = try JSONDecoder().decode(StyleWord.self, from: Data(#"{"word":"docker","count":7,"idle":123}"#.utf8))
+        XCTAssertEqual(w, StyleWord(word: "docker", count: 7, idle: 123))
+        let back = try XCTUnwrap(try JSONSerialization.jsonObject(with: try JSONEncoder().encode(w)) as? [String: Any])
+        XCTAssertEqual(back["idle"] as? Int, 123, "lưu Cài đặt không được làm mất idle")
+        let old = try JSONDecoder().decode(StyleWord.self, from: Data(#"{"word":"deploy","count":2}"#.utf8))
+        XCTAssertEqual(old.idle, 0)
+        let fresh = try XCTUnwrap(try JSONSerialization.jsonObject(with: try JSONEncoder().encode(old)) as? [String: Any])
+        XCTAssertNil(fresh["idle"], "idle = 0 không ghi")
+    }
+
     /// Encode → decode phải nguyên vẹn; JSON ghi ra dùng đúng tên khoá `suggest`
     /// + `enabled` (schema `config.v1.json`) và BỎ QUA khoá lạ (`provider`,
     /// `ollama` — như serde của Rust, không lỗi).

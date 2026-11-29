@@ -17,6 +17,7 @@ use textvn_config::{StyleProfileSettings, StyleWord};
 fn words(v: &[(&str, u32)]) -> Vec<StyleWord> {
     v.iter()
         .map(|(w, c)| StyleWord {
+            idle: 0,
             word: (*w).to_string(),
             count: *c,
         })

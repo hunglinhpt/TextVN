@@ -86,6 +86,8 @@ Lý do: rate phải phản ánh **gõ chữ thật** — đếm sai là metrics 
   đa 1 lần/60 s, **không** phát `ConfigReload` (reload reset từ đang gõ); drain có từ/cặp thật ghi ngay
   kèm số đo đang gom. Giới hạn đã biết: Backspace hoàn tác một accept đã được báo (R2-147) làm
   số hiện tại thấp hơn số đã giao → delta kế tiếp bị thiếu 1 accept (sai lệch nhỏ, không âm).
+- **Bảng phạt từ chối (RSI-5 Part 2b):** bảng đổi ⇒ drain mang `rejections` + `rejections_full:true` (ảnh đầy đủ); nơi lưu THAY danh sách bằng `textvn_config::StyleRejectionsDrain` (một luật cho tray / macOS / Linux / bench) — tha thứ và bán rã xuống được đĩa; drain cũ không cờ gộp max.
+- **Bán rã hồ sơ từ (RSI-3b, chủ repo 2026-11-29: theo CHU KỲ HỌC, không lưu ngày giờ):** mỗi `style_profile.words[]` mang `idle` = số lần-từ đã học (tổng count các drain) kể từ lần dùng từ đó gần nhất; dùng lại ⇒ 0; mỗi `STYLE_IDLE_HALF_LIFE` (30 000) lần-từ không dùng ⇒ `count` chia đôi (tối thiểu 1). Đo bằng LƯỢNG GÕ — nghỉ gõ không làm hồ sơ phai; `idle = 0` không ghi ra tệp.
 
 ## 5. Gate + bench (G19c — KSR-oracle từ 0.2.96)
 

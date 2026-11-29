@@ -91,7 +91,13 @@
             "required": ["word", "count"],
             "properties": {
               "word": { "type": "string", "minLength": 1, "maxLength": 32 },
-              "count": { "type": "integer", "minimum": 1 }
+              "count": { "type": "integer", "minimum": 1 },
+              "idle": {
+                "type": "integer",
+                "minimum": 0,
+                "default": 0,
+                "$comment": "RSI-3b: so lan-tu da hoc ke tu lan dung tu nay gan nhat (KHONG phai ngay gio - G8). Qua STYLE_IDLE_HALF_LIFE (30000) thi count chia doi. Vang mat = 0."
+              }
             }
           }
         },

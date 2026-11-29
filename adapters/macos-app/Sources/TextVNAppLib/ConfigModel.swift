@@ -294,13 +294,33 @@ public struct StyleProfileSettings: Codable, Equatable {
 public struct StyleWord: Codable, Equatable {
     public var word: String
     public var count: Int
+    /// RSI-3b: số lần-từ đã học kể từ lần dùng gần nhất (không phải ngày giờ). Giữ nguyên khi lưu
+    /// Cài đặt — mất trường này là bán rã của Rust (`config::StyleProfileSettings`) chạy lại từ 0.
+    public var idle: Int
 
-    public init(word: String, count: Int) {
+    public init(word: String, count: Int, idle: Int = 0) {
         self.word = word
         self.count = count
+        self.idle = idle
     }
 
-    private enum CodingKeys: String, CodingKey { case word, count }
+    private enum CodingKeys: String, CodingKey { case word, count, idle }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        word = try c.decode(String.self, forKey: .word)
+        count = try c.decode(Int.self, forKey: .count)
+        idle = try c.decodeIfPresent(Int.self, forKey: .idle) ?? 0
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(word, forKey: .word)
+        try c.encode(count, forKey: .count)
+        if idle > 0 {
+            try c.encode(idle, forKey: .idle)
+        }
+    }
 }
 
 /// Một cặp sai→đúng cá nhân.
