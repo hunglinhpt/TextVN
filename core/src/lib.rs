@@ -25,6 +25,7 @@ pub use keymap::KeyEvent;
 pub use method::Method;
 pub use post::emoji::Emoji;
 pub use post::r#macro::{MacroDef, MacroTrigger, MacroWhen};
+pub use post::rejection::RejectionStats;
 pub use strategy::{ActionKind, Strategy};
 pub use transform::{
     detect, repair_mojibake, transcode, Charset, DiacriticStyle, OutputCharset, TextCase,
@@ -567,6 +568,8 @@ pub struct Engine {
     ghost_cache: GhostCacheCell,
     /// LOOP-3: `opts.style_words` có chứa cụm cá nhân >= 3 từ hay không (để canh ranh giới 2-word next-phrase).
     has_personal_3word_phrases: bool,
+    /// RSI-5 (P0-8 §6 M4): bảng phạt từ chối/bỏ qua `(ngữ cảnh, ứng viên)` có bán rã tất định.
+    rejections: post::rejection::RejectionTable,
 }
 
 thread_local! {
@@ -611,6 +614,8 @@ struct GhostCache {
     ghost: Option<String>,
     source: GhostSource,
     stats: GhostCacheStats,
+    /// RSI-5: `(reject_context, candidate_lower)` của chữ mờ đang hiển thị (chỉ điền khi self-learning bật).
+    shown: Option<(String, String)>,
 }
 
 #[derive(Default)]
@@ -676,6 +681,7 @@ struct NextPhrasePlan {
     phrase_glyphs: usize,
     candidates: Vec<String>,
     last_word: String,
+    reject_context: String,
     had_leading_space: bool,
 }
 
@@ -686,6 +692,7 @@ struct VnCompletePlan {
     all_candidates: Vec<String>,
     completion: String,
     raw_sample: String,
+    reject_context: String,
     typed_char_len: usize,
     ghost_source: GhostSource,
 }
@@ -697,6 +704,7 @@ struct EnCompletePlan {
     candidates: Vec<String>,
     completion: String,
     typed: String,
+    reject_context: String,
     saved: usize,
     ghost_source: GhostSource,
 }
@@ -855,6 +863,8 @@ struct PredictCycle {
     rsi_saved: u64,
     /// Ứng viên dài nhất đã chèn: duyệt dài → ngắn → dài không tính tiết kiệm hai lần.
     peak_glyphs: usize,
+    /// RSI-5: khoá ngữ cảnh lowercase dùng cho phạt từ chối / tha thứ khi chốt.
+    reject_context: String,
 }
 
 /// Phần chữ `Replace { delete_count, insert }` NỐI THÊM sau con trỏ: phần bị "xoá" phải
@@ -958,6 +968,7 @@ impl Engine {
             emoji_mru: post::emoji_catalog::EmojiMru::default(),
             ghost_cache: GhostCacheCell::default(),
             has_personal_3word_phrases,
+            rejections: post::rejection::RejectionTable::new(),
             math: MathEngine::new(math_config),
             math_profile: textvn_math::AppProfile::unknown(),
         }
@@ -1145,10 +1156,21 @@ impl Engine {
             // Bị từ chối: gỡ phần đã tính vào Dream RSI — số đo chỉ gồm chữ người dùng giữ.
             self.dream_rsi.accepts = self.dream_rsi.accepts.saturating_sub(cycle.rsi_accepts);
             self.dream_rsi.chars_saved = self.dream_rsi.chars_saved.saturating_sub(cycle.rsi_saved);
+            // RSI-5: ghi phạt từ chối cho (ngữ cảnh, ứng viên); KHÔNG đưa vào style_peek_json (R2-147).
+            if self.style_enabled_for_learning() {
+                if let Some(cand) = cycle.candidates.get(cycle.current_index) {
+                    self.rejections
+                        .record_explicit_reject(&cycle.reject_context, cand);
+                }
+                self.invalidate_ghost_cache();
+            }
             return;
         }
         if let Some(cand) = cycle.candidates.get(cycle.current_index) {
             self.note_accepted(cand, &cycle.sample, cycle.continuation);
+            if self.style_enabled_for_learning() {
+                self.rejections.record_accept(&cycle.reject_context, cand);
+            }
         }
     }
 
@@ -1156,6 +1178,7 @@ impl Engine {
     /// cả dạng `<từ trước> <cụm>` để lần sau khớp theo ngữ cảnh.
     fn note_accepted(&mut self, cand: &str, sample: &str, continuation: bool) {
         self.accepted_just_now = true;
+        self.ghost_cache.0.borrow_mut().shown = None;
         if continuation {
             let full_phrase = format!("{sample} {cand}");
             if valid_style_entry(&full_phrase) {
@@ -1531,7 +1554,32 @@ impl Engine {
         }
         self.word.clear();
         self.record(Tail::Clear);
+        if !self.opts.style_learning_enabled {
+            self.rejections.clear();
+        }
         self.invalidate_ghost_cache();
+    }
+
+    /// RSI-5: nạp bảng phạt từ chối đã lưu vào engine (G8: tự lọc mục sai quy tắc).
+    pub fn set_rejections(&mut self, items: &[(String, String, u16)]) {
+        self.rejections = post::rejection::RejectionTable::from_persisted(items);
+        self.invalidate_ghost_cache();
+    }
+
+    /// RSI-5: builder tiện lợi để nạp sẵn bảng phạt khi khởi tạo `Engine`.
+    pub fn with_rejections(mut self, items: &[(String, String, u16)]) -> Self {
+        self.set_rejections(items);
+        self
+    }
+
+    /// RSI-5: ảnh chụp tất định các mục phạt còn hiệu lực để host lưu cấu hình cục bộ.
+    pub fn rejection_snapshot(&self) -> Vec<(String, String, u16)> {
+        self.rejections.snapshot()
+    }
+
+    /// RSI-5: bộ đếm quan sát phạt từ chối (G8 — chỉ counter, không nội dung phím/từ).
+    pub fn rejection_stats(&self) -> RejectionStats {
+        self.rejections.stats()
     }
 
     pub fn options(&self) -> &EngineOptions {
@@ -1661,7 +1709,10 @@ impl Engine {
             c.valid = false;
             c.ghost = None;
             c.source = GhostSource::Unshiftable;
+            c.shown = None;
             c.stats.invalidations = c.stats.invalidations.saturating_add(1);
+        } else {
+            c.shown = None;
         }
     }
 
@@ -1780,7 +1831,7 @@ impl Engine {
         None
     }
 
-    fn compute_peek_completion(&self) -> (Option<String>, GhostSource) {
+    fn compute_peek_completion(&self) -> (Option<String>, GhostSource, Option<(String, String)>) {
         let tab = KeyEvent {
             vk: keymap::vk::TAB,
             ch: '\t' as u32,
@@ -1789,13 +1840,14 @@ impl Engine {
         };
         if self.opts.math.enabled {
             if let Some(ghost) = self.peek_math_tab(&tab) {
-                return (ghost, GhostSource::Unshiftable);
+                return (ghost, GhostSource::Unshiftable, None);
             }
         }
         let strategy = self.strategy();
         let vi_on = self.opts.enabled && self.ctx.enabled;
         let passthrough_only = self.prediction_blocked();
         let word_cleared = strategy == Strategy::Passthrough;
+        let track_ignore = self.style_enabled_for_learning();
 
         let mut cached_pm: Option<Option<NextPhraseMatches>> = None;
         let has_two_words = self.sentence_has_two_words();
@@ -1813,19 +1865,26 @@ impl Engine {
         if self.last_predict.is_some() {
             if let Some((del, insert, _)) = self.resolve_macro(&tab, strategy, vi_on) {
                 if let Some(ghost) = appended_part(&self.recent, del as u16, &insert) {
-                    return (Some(ghost), GhostSource::Unshiftable);
+                    return (Some(ghost), GhostSource::Unshiftable, None);
                 }
             }
             if !passthrough_only {
                 if let Some(plan) = format_pm(&mut cached_pm, 2) {
                     if let Some(ghost) = appended_part(&self.recent, plan.delete, &plan.out) {
-                        return (Some(ghost), GhostSource::Unshiftable);
+                        let shown = track_ignore.then(|| {
+                            (
+                                plan.reject_context.clone(),
+                                plan.candidates[0].to_lowercase(),
+                            )
+                        });
+                        return (Some(ghost), GhostSource::Unshiftable, shown);
                     }
                 }
                 if let Some(cycle) = self.resolve_cycle_predict() {
                     return (
                         appended_part(&self.recent, cycle.delete, &cycle.out),
                         GhostSource::Unshiftable,
+                        None,
                     );
                 }
             }
@@ -1836,40 +1895,44 @@ impl Engine {
             return (
                 appended_part(&self.recent, del as u16, &insert),
                 GhostSource::Unshiftable,
+                None,
             );
         }
 
         // Bước C: đường dự đoán thuần (`&self`, 0 `Engine::clone`).
         if passthrough_only {
-            return (None, GhostSource::Unshiftable);
+            return (None, GhostSource::Unshiftable, None);
         }
         if let Some(plan) = format_pm(&mut cached_pm, 2) {
-            return (
-                appended_part(&self.recent, plan.delete, &plan.out),
-                GhostSource::Unshiftable,
-            );
+            let ghost = appended_part(&self.recent, plan.delete, &plan.out);
+            let shown = (track_ignore && ghost.is_some())
+                .then(|| (plan.reject_context, plan.candidates[0].to_lowercase()));
+            return (ghost, GhostSource::Unshiftable, shown);
         }
         if !word_cleared {
             if let Some(plan) = self.resolve_vn_complete(&tab, vi_on, None) {
-                return (
-                    appended_part(&self.recent, plan.delete, &plan.out),
-                    plan.ghost_source,
-                );
+                let ghost = appended_part(&self.recent, plan.delete, &plan.out);
+                let shown =
+                    (track_ignore && ghost.is_some() && plan.reject_context.chars().count() >= 3)
+                        .then(|| (plan.reject_context, plan.completion.to_lowercase()));
+                return (ghost, plan.ghost_source, shown);
             }
         }
         if let Some(plan) = self.resolve_english_complete(&tab, vi_on, None) {
-            return (
-                appended_part(&self.recent, plan.delete, &plan.out),
-                plan.ghost_source,
-            );
+            let ghost = appended_part(&self.recent, plan.delete, &plan.out);
+            let shown =
+                (track_ignore && ghost.is_some() && plan.reject_context.chars().count() >= 3)
+                    .then(|| (plan.reject_context, plan.completion.to_lowercase()));
+            return (ghost, plan.ghost_source, shown);
         }
         if let Some(plan) = format_pm(&mut cached_pm, 1) {
-            return (
-                appended_part(&self.recent, plan.delete, &plan.out),
-                GhostSource::Unshiftable,
-            );
+            let ghost = appended_part(&self.recent, plan.delete, &plan.out);
+            let shown =
+                (track_ignore && ghost.is_some() && plan.reject_context.chars().count() >= 4)
+                    .then(|| (plan.reject_context, plan.candidates[0].to_lowercase()));
+            return (ghost, GhostSource::Unshiftable, shown);
         }
-        (None, GhostSource::Unshiftable)
+        (None, GhostSource::Unshiftable, None)
     }
 
     /// LOOP-4/5: đọc chữ mờ qua callback `Option<&str>` — 0 cấp phát chuỗi khi cache hit.
@@ -1885,7 +1948,7 @@ impl Engine {
                 return f(g);
             }
         }
-        let (ghost, source) = self.compute_peek_completion();
+        let (ghost, source, shown) = self.compute_peek_completion();
         let mut c = self.ghost_cache.0.borrow_mut();
         c.valid = true;
         c.ghost = ghost;
@@ -1894,6 +1957,7 @@ impl Engine {
         } else {
             GhostSource::Unshiftable
         };
+        c.shown = shown;
         c.stats.misses = c.stats.misses.saturating_add(1);
         let g = c.ghost.as_deref();
         f(g)
@@ -2343,7 +2407,35 @@ impl Engine {
     }
 }
 
-/// Xử lý 1 phím — luôn trả Outcome (fail-open do FFI đảm nhiệm, engine không panic).
+fn matches_ghost_head(typed: char, ghost_first: char) -> bool {
+    if typed == ghost_first {
+        return true;
+    }
+    if typed.is_ascii() && ghost_first.is_ascii() {
+        return typed.eq_ignore_ascii_case(&ghost_first);
+    }
+    let vn_base = match ghost_first {
+        'à' | 'á' | 'ả' | 'ã' | 'ạ' | 'ă' | 'ằ' | 'ắ' | 'ẳ' | 'ẵ' | 'ặ' | 'â' | 'ầ' | 'ấ' | 'ẩ'
+        | 'ẫ' | 'ậ' | 'À' | 'Á' | 'Ả' | 'Ã' | 'Ạ' | 'Ă' | 'Ằ' | 'Ắ' | 'Ẳ' | 'Ẵ' | 'Ặ' | 'Â'
+        | 'Ầ' | 'Ấ' | 'Ẩ' | 'Ẫ' | 'Ậ' => Some('a'),
+        'đ' | 'Đ' => Some('d'),
+        'è' | 'é' | 'ẻ' | 'ẽ' | 'ẹ' | 'ê' | 'ề' | 'ế' | 'ể' | 'ễ' | 'ệ' | 'È' | 'É' | 'Ẻ' | 'Ẽ'
+        | 'Ẹ' | 'Ê' | 'Ề' | 'Ế' | 'Ể' | 'Ễ' | 'Ệ' => Some('e'),
+        'ì' | 'í' | 'ỉ' | 'ĩ' | 'ị' | 'Ì' | 'Í' | 'Ỉ' | 'Ĩ' | 'Ị' => Some('i'),
+        'ò' | 'ó' | 'ỏ' | 'õ' | 'ọ' | 'ô' | 'ồ' | 'ố' | 'ổ' | 'ỗ' | 'ộ' | 'ơ' | 'ờ' | 'ớ' | 'ở'
+        | 'ỡ' | 'ợ' | 'Ò' | 'Ó' | 'Ỏ' | 'Õ' | 'Ọ' | 'Ô' | 'Ồ' | 'Ố' | 'Ổ' | 'Ỗ' | 'Ộ' | 'Ơ'
+        | 'Ờ' | 'Ớ' | 'Ở' | 'Ỡ' | 'Ợ' => Some('o'),
+        'ù' | 'ú' | 'ủ' | 'ũ' | 'ụ' | 'ư' | 'ừ' | 'ứ' | 'ử' | 'ữ' | 'ự' | 'Ù' | 'Ú' | 'Ủ' | 'Ũ'
+        | 'Ụ' | 'Ư' | 'Ừ' | 'Ứ' | 'Ử' | 'Ữ' | 'Ự' => Some('u'),
+        'ỳ' | 'ý' | 'ỷ' | 'ỹ' | 'ỵ' | 'Ỳ' | 'Ý' | 'Ỷ' | 'Ỹ' | 'Ỵ' => Some('y'),
+        _ => None,
+    };
+    if let Some(base) = vn_base {
+        return typed.to_ascii_lowercase() == base;
+    }
+    typed.to_lowercase().eq(ghost_first.to_lowercase())
+}
+
 impl Engine {
     fn prepare_ghost_shift(&self, k: &KeyEvent) -> Option<ShiftPre> {
         if !k.key_down || k.is_chord() || k.is_injected {
@@ -2538,6 +2630,7 @@ impl Engine {
         self.sentence_widths.reserve(SENTENCE_MAX);
     }
 
+    /// Xử lý 1 phím — luôn trả Outcome (fail-open do FFI đảm nhiệm, engine không panic).
     pub fn key(&mut self, k: &KeyEvent) -> Outcome {
         let was_ctrl_tap_armed = self.ctrl_tap_armed;
         if k.is_injected
@@ -2555,16 +2648,44 @@ impl Engine {
             return out;
         }
         self.ensure_hot_buffers();
+        let track_ignore = self.style_enabled_for_learning()
+            && k.key_down
+            && k.vk != keymap::vk::TAB
+            && k.vk != keymap::vk::BACK
+            && k.vk != keymap::vk::ESCAPE
+            && !(k.vk == keymap::vk::SPACE && (k.mods & keymap::MOD_CTRL) != 0)
+            && k.printable().is_some_and(char::is_alphabetic);
+        let (pending_ignore, ghost_first_char) = if track_ignore {
+            let mut c = self.ghost_cache.0.borrow_mut();
+            let first = c.ghost.as_deref().and_then(|g| g.chars().next());
+            (c.shown.take(), first)
+        } else {
+            (None, None)
+        };
+        let accepts_before = self.dream_rsi.accepts;
         let pre = self.prepare_ghost_shift(k);
         let out = self.key_inner(k);
+        if (out.flags & FLAG_WORD_END != 0) && !self.rejections.is_empty() {
+            self.rejections.tick();
+        }
         if let Some(pre) = pre {
             if self.can_shift_ghost(&pre, &out) {
                 let mut c = self.ghost_cache.0.borrow_mut();
                 if let Some(ref mut g) = c.ghost {
                     g.drain(..pre.ch.len_utf8());
                 }
+                c.shown = None;
                 c.stats.shifts = c.stats.shifts.saturating_add(1);
                 return out;
+            }
+        }
+        if let Some((ctx, cand)) = pending_ignore {
+            let followed_ghost = k
+                .printable()
+                .zip(ghost_first_char)
+                .is_some_and(|(ch, g0)| matches_ghost_head(ch, g0));
+            if self.dream_rsi.accepts == accepts_before && !followed_ghost {
+                self.rejections.record_ignore(&ctx, &cand);
             }
         }
         self.invalidate_ghost_cache();
@@ -3583,10 +3704,30 @@ impl Engine {
             }
         };
         // Dữ liệu viết kiểu dấu cũ → chèn theo kiểu người dùng chọn (R2-120).
-        let all_candidates: Vec<String> = candidates
+        let mut all_candidates: Vec<String> = candidates
             .iter()
             .map(|c| post::predict::restyle(c, self.opts.diacritic_style))
             .collect();
+        let reject_context = typed.to_lowercase();
+        let mut ghost_source = ghost_source;
+        if !self.rejections.is_empty() {
+            let orig_len = all_candidates.len();
+            all_candidates.retain(|c| {
+                !self
+                    .rejections
+                    .is_suppressed(&reject_context, &c.to_lowercase())
+            });
+            if all_candidates.is_empty() {
+                return None;
+            }
+            if all_candidates.len() < orig_len
+                || self
+                    .rejections
+                    .has_active_for_candidate(&all_candidates[0].to_lowercase())
+            {
+                ghost_source = GhostSource::Unshiftable;
+            }
+        }
         let completion = all_candidates[0].clone();
         let raw_sample: String = self.restore_source().iter().collect();
         let adapted = post::predict::adapt_capitalization(&raw_sample, &completion);
@@ -3605,6 +3746,7 @@ impl Engine {
             all_candidates,
             completion,
             raw_sample,
+            reject_context,
             typed_char_len: typed.chars().count(),
             ghost_source,
         })
@@ -3617,6 +3759,10 @@ impl Engine {
         // chốt (`settle_predict`); Space đã chốt ngay trong phím này.
         if append.is_some() {
             self.note_accepted(&plan.completion, &plan.raw_sample, false);
+            if self.style_enabled_for_learning() {
+                self.rejections
+                    .record_accept(&plan.reject_context, &plan.completion);
+            }
         }
         // P10 — Dream RSI: accept tiết kiệm (completion − typed) ký tự.
         let saved = plan
@@ -3639,6 +3785,7 @@ impl Engine {
                 rsi_accepts: 1,
                 rsi_saved: saved,
                 peak_glyphs: plan.out.len(),
+                reject_context: plan.reject_context,
             });
         } else {
             self.last_predict = None;
@@ -3788,13 +3935,29 @@ impl Engine {
         {
             return None;
         }
-        let candidates: Vec<String> = pm
+        let matched_kw = pm.matches[0].key_words;
+        let mut rev = pm.sentence_tail.split_whitespace().rev();
+        let last_word = rev.next().unwrap_or("");
+        let prev_word = (matched_kw >= 2).then(|| rev.next()).flatten();
+        let reject_context = match prev_word {
+            Some(prev) => format!("{prev} {last_word}").to_lowercase(),
+            None => last_word.to_lowercase(),
+        };
+        let mut candidates: Vec<String> = pm
             .matches
             .iter()
             .map(|m| post::predict::restyle(&m.prediction, self.opts.diacritic_style))
             .collect();
-
-        let last_word = pm.sentence_tail.split_whitespace().last().unwrap_or("");
+        if !self.rejections.is_empty() {
+            candidates.retain(|c| {
+                !self
+                    .rejections
+                    .is_suppressed(&reject_context, &c.to_lowercase())
+            });
+            if candidates.is_empty() {
+                return None;
+            }
+        }
         let adapted = post::predict::adapt_continuation_case(last_word, &candidates[0]);
 
         let had_leading_space = !pm.sentence_tail.ends_with(char::is_whitespace);
@@ -3833,6 +3996,7 @@ impl Engine {
             phrase_glyphs,
             candidates,
             last_word: last_word.to_string(),
+            reject_context,
             had_leading_space,
         })
     }
@@ -3858,6 +4022,7 @@ impl Engine {
             rsi_accepts: 1,
             rsi_saved: plan.phrase_glyphs as u64,
             peak_glyphs: plan.phrase_glyphs,
+            reject_context: plan.reject_context,
         });
 
         self.record(Tail::Replace {
@@ -4059,6 +4224,31 @@ impl Engine {
         } else {
             GhostSource::Unshiftable
         };
+        let mut candidates = candidates;
+        let reject_context = typed.to_lowercase();
+        let mut ghost_source = ghost_source;
+        if prediction_on
+            && append.is_none()
+            && !self.rejections.is_empty()
+            && !candidates.is_empty()
+        {
+            let orig_len = candidates.len();
+            candidates.retain(|c| {
+                !self
+                    .rejections
+                    .is_suppressed(&reject_context, &c.to_lowercase())
+            });
+            if candidates.is_empty() {
+                return None;
+            }
+            if candidates.len() < orig_len
+                || self
+                    .rejections
+                    .has_active_for_candidate(&candidates[0].to_lowercase())
+            {
+                ghost_source = GhostSource::Unshiftable;
+            }
+        }
         if candidates.is_empty() {
             return None;
         }
@@ -4091,6 +4281,7 @@ impl Engine {
             candidates,
             completion,
             typed,
+            reject_context,
             saved,
             ghost_source,
         })
@@ -4100,6 +4291,10 @@ impl Engine {
         // P7 Hook 2: Tab chờ người dùng chốt (`settle_predict`); Space chốt ngay.
         if append.is_some() {
             self.note_accepted(&plan.completion, &plan.typed, false);
+            if self.style_enabled_for_learning() {
+                self.rejections
+                    .record_accept(&plan.reject_context, &plan.completion);
+            }
         }
         // P10 — Dream RSI: EN accept tiết kiệm ký tự khi hoàn tất từ dài hơn chuỗi đã gõ.
         if plan.saved > 0 {
@@ -4120,6 +4315,7 @@ impl Engine {
                 rsi_accepts: u64::from(plan.saved > 0),
                 rsi_saved: plan.saved as u64,
                 peak_glyphs: plan.out.len(),
+                reject_context: plan.reject_context,
             });
         } else {
             self.last_predict = None;
