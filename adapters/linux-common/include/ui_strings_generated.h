@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // == GENERATED FILE — KHÔNG SỬA TAY ==
-// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0x961b6c2f9503062f) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
+// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0x181cb8374de40084) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
 // Đổi chữ/cài đặt: sửa nguồn TOML rồi chạy lại `cargo xtask gen-ui`; `cargo xtask check-ui` (CI) fail nếu lệch.
 /* Chữ UI & mô hình cài đặt dùng chung Windows/Linux/macOS (G22). Macro chuỗi/giá trị
  * (vd `TV_UI_ABOUT_TAGLINE "\n\n" TV_UI_ABOUT_DETAILS_0`) — không thêm tệp .c vào build. */
@@ -41,6 +41,26 @@
 #define TV_UI_ASSIST_MODE_HINTS_0 "Không kiểm tra ngữ pháp và chính tả."
 #define TV_UI_ASSIST_MODE_HINTS_1 "Dừng gõ 1 giây: hiện lỗi và gợi ý, bạn tự chọn sửa."
 #define TV_UI_ASSIST_MODE_HINTS_2 "Tự sửa lỗi chắc chắn khi hết câu; Ctrl+Z hoàn tác."
+
+#define TV_UI_EMOJI_CATEGORY_ICONS_COUNT 8
+#define TV_UI_EMOJI_CATEGORY_ICONS_0 "🕒"
+#define TV_UI_EMOJI_CATEGORY_ICONS_1 "😀"
+#define TV_UI_EMOJI_CATEGORY_ICONS_2 "👋"
+#define TV_UI_EMOJI_CATEGORY_ICONS_3 "❤️"
+#define TV_UI_EMOJI_CATEGORY_ICONS_4 "🐶"
+#define TV_UI_EMOJI_CATEGORY_ICONS_5 "🍜"
+#define TV_UI_EMOJI_CATEGORY_ICONS_6 "💻"
+#define TV_UI_EMOJI_CATEGORY_ICONS_7 "🎉"
+
+#define TV_UI_EMOJI_CATEGORY_LABELS_COUNT 8
+#define TV_UI_EMOJI_CATEGORY_LABELS_0 "Gần đây"
+#define TV_UI_EMOJI_CATEGORY_LABELS_1 "Cảm xúc"
+#define TV_UI_EMOJI_CATEGORY_LABELS_2 "Cử chỉ"
+#define TV_UI_EMOJI_CATEGORY_LABELS_3 "Biểu tượng"
+#define TV_UI_EMOJI_CATEGORY_LABELS_4 "Thiên nhiên"
+#define TV_UI_EMOJI_CATEGORY_LABELS_5 "Đồ ăn"
+#define TV_UI_EMOJI_CATEGORY_LABELS_6 "Công việc"
+#define TV_UI_EMOJI_CATEGORY_LABELS_7 "Hoạt động"
 
 #define TV_UI_METHOD_VALUES_COUNT 4
 #define TV_UI_METHOD_VALUES_0 "telex"

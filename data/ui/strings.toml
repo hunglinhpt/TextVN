@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # SF-9 (P0-6 §5b, G22) — NGUỒN DUY NHẤT cho chữ UI dùng chung Windows/Linux/macOS.
 # Sinh mã: `cargo xtask gen-ui` -> tray/src/ui_strings_generated.rs,
-#          adapters/linux-settings/src/ui_strings_generated.h,
-#          adapters/macos-app/Sources/TextVNAppLib/UiStringsGenerated.swift.
+#          adapters/linux-common/include/ui_strings_generated.h (GTK settings + IBus/Fcitx5),
+#          adapters/macos-app/Sources/TextVNAppLib/UiStringsGenerated.swift,
+#          adapters/macos-imk/Sources/IMKLib/UiStringsGenerated.swift.
 # `cargo xtask check-ui` (preflight + ci-shared) fail nếu bản sinh lệch nguồn này.
 #
 # Mỗi mục là một [[string]]:
@@ -118,3 +119,84 @@ vi = "Dừng gõ 1 giây: hiện lỗi và gợi ý, bạn tự chọn sửa."
 id = "assist_mode_hints"
 index = 2
 vi = "Tự sửa lỗi chắc chắn khi hết câu; Ctrl+Z hoàn tác."
+
+# ---- Bộ chọn Emoji: 8 nhóm (0 = Gần đây/MRU, 1..7 khớp `emoji_catalog` CAT_*) — SF-7 ----
+[[string]]
+id = "emoji_category_icons"
+index = 0
+vi = "🕒"
+
+[[string]]
+id = "emoji_category_icons"
+index = 1
+vi = "😀"
+
+[[string]]
+id = "emoji_category_icons"
+index = 2
+vi = "👋"
+
+[[string]]
+id = "emoji_category_icons"
+index = 3
+vi = "❤️"
+
+[[string]]
+id = "emoji_category_icons"
+index = 4
+vi = "🐶"
+
+[[string]]
+id = "emoji_category_icons"
+index = 5
+vi = "🍜"
+
+[[string]]
+id = "emoji_category_icons"
+index = 6
+vi = "💻"
+
+[[string]]
+id = "emoji_category_icons"
+index = 7
+vi = "🎉"
+
+[[string]]
+id = "emoji_category_labels"
+index = 0
+vi = "Gần đây"
+
+[[string]]
+id = "emoji_category_labels"
+index = 1
+vi = "Cảm xúc"
+
+[[string]]
+id = "emoji_category_labels"
+index = 2
+vi = "Cử chỉ"
+
+[[string]]
+id = "emoji_category_labels"
+index = 3
+vi = "Biểu tượng"
+
+[[string]]
+id = "emoji_category_labels"
+index = 4
+vi = "Thiên nhiên"
+
+[[string]]
+id = "emoji_category_labels"
+index = 5
+vi = "Đồ ăn"
+
+[[string]]
+id = "emoji_category_labels"
+index = 6
+vi = "Công việc"
+
+[[string]]
+id = "emoji_category_labels"
+index = 7
+vi = "Hoạt động"

@@ -16,16 +16,22 @@
 use textvn_core::post::emoji_catalog::EmojiMru;
 use textvn_session::emoji::{EmojiPicker, PickerLayout};
 
-pub const CATEGORY_TABS: &[(u8, &str)] = &[
-    (0, "🕒"),
-    (1, "😀"),
-    (2, "👋"),
-    (3, "❤️"),
-    (4, "🐶"),
-    (5, "🍜"),
-    (6, "💻"),
-    (7, "🎉"),
-];
+use crate::ui_strings_generated as ui;
+
+/// Tab nhóm: `(id nhóm, biểu tượng)` — biểu tượng sinh từ `data/ui/strings.toml`
+/// (`emoji_category_icons`, SF-9) nên giống hệt Linux/macOS; id = chỉ số (0 = Gần đây/MRU).
+pub const CATEGORY_TABS: [(u8, &str); ui::EMOJI_CATEGORY_ICONS.len()] = {
+    let mut tabs = [(0u8, ""); ui::EMOJI_CATEGORY_ICONS.len()];
+    let mut i = 0;
+    while i < tabs.len() {
+        tabs[i] = (i as u8, ui::EMOJI_CATEGORY_ICONS[i]);
+        i += 1;
+    }
+    tabs
+};
+// Nguồn chữ phải đủ đúng số nhóm của bộ chọn dùng chung (thêm/bớt nhóm ⇒ lỗi biên dịch).
+const _: () = assert!(CATEGORY_TABS.len() == textvn_session::emoji::CATEGORY_COUNT as usize);
+const _: () = assert!(ui::EMOJI_CATEGORY_LABELS.len() == CATEGORY_TABS.len());
 
 pub const GRID_COLS: usize = PickerLayout::GRID.cols;
 pub const GRID_VISIBLE_ROWS: usize = PickerLayout::GRID.visible_rows;

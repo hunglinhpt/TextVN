@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // == GENERATED FILE — KHÔNG SỬA TAY ==
-// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0x961b6c2f9503062f) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
+// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0x181cb8374de40084) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
 // Đổi chữ/cài đặt: sửa nguồn TOML rồi chạy lại `cargo xtask gen-ui`; `cargo xtask check-ui` (CI) fail nếu lệch.
 //! Chữ UI & mô hình cài đặt dùng chung Windows/Linux/macOS (G22) — chỉ NỘI DUNG; vẽ UI vẫn native.
 #![allow(dead_code)]
@@ -35,6 +35,19 @@ pub const ASSIST_MODE_HINTS: [&str; 3] = [
     "Không kiểm tra ngữ pháp và chính tả.",
     "Dừng gõ 1 giây: hiện lỗi và gợi ý, bạn tự chọn sửa.",
     "Tự sửa lỗi chắc chắn khi hết câu; Ctrl+Z hoàn tác.",
+];
+
+pub const EMOJI_CATEGORY_ICONS: [&str; 8] = ["🕒", "😀", "👋", "❤️", "🐶", "🍜", "💻", "🎉"];
+
+pub const EMOJI_CATEGORY_LABELS: [&str; 8] = [
+    "Gần đây",
+    "Cảm xúc",
+    "Cử chỉ",
+    "Biểu tượng",
+    "Thiên nhiên",
+    "Đồ ăn",
+    "Công việc",
+    "Hoạt động",
 ];
 
 pub const METHOD_VALUES: [&str; 4] = ["telex", "vni", "viqr", "simple_telex"];

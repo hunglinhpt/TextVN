@@ -63,6 +63,14 @@ final class EmojiPickerSharedTests: XCTestCase {
         XCTAssertFalse(m.visible)
     }
 
+    func testCategoryTabsComeFromSharedStrings() {
+        // SF-9/SF-7: nhãn + biểu tượng nhóm sinh từ data/ui/strings.toml, id = chỉ số nhóm 0..7.
+        XCTAssertEqual(EmojiPickerModel.tabs.map(\.id), Array(UInt8(0)..<8))
+        XCTAssertEqual(EmojiPickerModel.tabs.map(\.icon), UiStrings.emojiCategoryIcons)
+        XCTAssertEqual(EmojiPickerModel.tabs.map(\.label), UiStrings.emojiCategoryLabels)
+        XCTAssertEqual(EmojiPickerModel.tabs.first?.label, "Gần đây")
+    }
+
     func testCoreSnapshotFitsGridAndClosedIsEmpty() throws {
         let engine = try ImeEngine(configJSON: nil)
         guard let core = EmojiPickerCore(grid: true) else { return XCTFail("không tạo được bộ chọn") }

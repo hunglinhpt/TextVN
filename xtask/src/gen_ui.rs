@@ -3,8 +3,10 @@
 //! (`data/ui/strings.toml`) sinh mã cho 3 lớp UI native:
 //!
 //! - `tray/src/ui_strings_generated.rs`            (Windows — Win32)
-//! - `adapters/linux-settings/src/ui_strings_generated.h` (Linux — GTK, macro để ghép chuỗi lúc biên dịch)
-//! - `adapters/macos-app/Sources/TextVNAppLib/UiStringsGenerated.swift` (macOS — SwiftUI/AppKit)
+//! - `adapters/linux-common/include/ui_strings_generated.h` (Linux — GTK settings + IBus/Fcitx5, macro để
+//!   ghép chuỗi lúc biên dịch)
+//! - `adapters/macos-app/Sources/TextVNAppLib/UiStringsGenerated.swift` (macOS — SwiftUI/AppKit) và
+//!   `adapters/macos-imk/Sources/IMKLib/UiStringsGenerated.swift` (IMK — package riêng, cùng nội dung)
 //!
 //! `check-ui` (preflight + ci-shared) không ghi file: bản sinh lệch nguồn ⇒ exit 1. Thêm gate
 //! **không chép tay**: mã viết tay của 3 lớp UI không được chứa lại literal `"<chữ>"` của bất kỳ
@@ -19,14 +21,20 @@ const SRC: &str = "data/ui/strings.toml";
 const MODEL_SRC: &str = "data/ui/settings_model.toml";
 const SCHEMA_SRC: &str = "schemas/config.v1.schema.json";
 const OUT_RUST: &str = "tray/src/ui_strings_generated.rs";
-const OUT_C: &str = "adapters/linux-settings/src/ui_strings_generated.h";
+/// MỘT header C cho cả `linux-settings` (GTK) lẫn `linux-common` (IBus/Fcitx5) — `linux-settings`
+/// đã có `linux-common/include` trong include path (SF-7: nhãn nhóm Emoji dùng ở IBus/Fcitx5).
+const OUT_C: &str = "adapters/linux-common/include/ui_strings_generated.h";
 const OUT_SWIFT: &str = "adapters/macos-app/Sources/TextVNAppLib/UiStringsGenerated.swift";
+/// macOS IMK là package Swift riêng (`adapters/macos-imk`) ⇒ cùng nội dung, đích thứ hai.
+const OUT_SWIFT_IMK: &str = "adapters/macos-imk/Sources/IMKLib/UiStringsGenerated.swift";
 
 /// Thư mục mã UI viết tay (quét gate "không chép tay") + đuôi tệp.
-const HAND_WRITTEN: [(&str, &[&str]); 3] = [
+const HAND_WRITTEN: [(&str, &[&str]); 5] = [
     ("tray/src", &["rs"]),
     ("adapters/linux-settings/src", &["c", "h"]),
     ("adapters/macos-app/Sources", &["swift"]),
+    ("adapters/linux-common/src", &["c", "h"]),
+    ("adapters/macos-imk/Sources", &["swift"]),
 ];
 
 /// Mô tả trợ lý phải vừa MỘT dòng (yêu cầu chủ repo 0.2.76).
@@ -694,7 +702,7 @@ pub fn render_swift(items: &[UiString], model: &SettingsModel, digest: u64) -> S
 }
 
 fn is_generated(rel: &str) -> bool {
-    rel == OUT_RUST || rel == OUT_C || rel == OUT_SWIFT
+    rel == OUT_RUST || rel == OUT_C || rel == OUT_SWIFT || rel == OUT_SWIFT_IMK
 }
 
 fn strip_comments(src: &str) -> String {
@@ -799,7 +807,12 @@ pub fn hand_copies(root: &Path, items: &[UiString]) -> Result<Vec<String>, Strin
                 let text = strip_comments(&raw);
                 for u in items {
                     for t in u.texts() {
-                        if !t.contains(' ') && t.chars().count() < 4 {
+                        // Một TỪ ngắn (`VNI`, `Tắt`…) dễ trùng nghĩa khác ⇒ bỏ qua; glyph ngắn KHÔNG có chữ
+                        // cái (biểu tượng nhóm Emoji `🕒`…) thì đặc trưng ⇒ vẫn bắt (SF-7, E99).
+                        if !t.contains(' ')
+                            && t.chars().count() < 4
+                            && t.chars().any(char::is_alphabetic)
+                        {
                             continue;
                         }
                         if text.contains(&format!("\"{t}\"")) {
@@ -834,6 +847,7 @@ pub fn run(write: bool) -> Result<(), String> {
         (OUT_RUST, render_rust(&items, &model, digest)),
         (OUT_C, render_c(&items, &model, digest)),
         (OUT_SWIFT, render_swift(&items, &model, digest)),
+        (OUT_SWIFT_IMK, render_swift(&items, &model, digest)),
     ];
     let mut stale = Vec::new();
     for (rel, want) in &outs {
@@ -868,11 +882,12 @@ pub fn run(write: bool) -> Result<(), String> {
     }
     let n: usize = items.iter().map(|u| u.texts().len()).sum();
     println!(
-        "{}: {} mục / {n} chuỗi + {} nhóm / {} cài đặt khớp schema, 3 bản sinh khớp nguồn, 0 bản chép tay",
+        "{}: {} mục / {n} chuỗi + {} nhóm / {} cài đặt khớp schema, {} bản sinh khớp nguồn, 0 bản chép tay",
         if write { "gen-ui" } else { "check-ui" },
         items.len(),
         model.groups.len(),
-        model.settings.len()
+        model.settings.len(),
+        outs.len()
     );
     Ok(())
 }
@@ -1078,6 +1093,8 @@ default = true
         std::fs::create_dir_all(&tray).unwrap();
         std::fs::create_dir_all(dir.join("adapters/linux-settings/src")).unwrap();
         std::fs::create_dir_all(dir.join("adapters/macos-app/Sources")).unwrap();
+        std::fs::create_dir_all(dir.join("adapters/linux-common/src")).unwrap();
+        std::fs::create_dir_all(dir.join("adapters/macos-imk/Sources")).unwrap();
         std::fs::write(
             tray.join("x.rs"),
             "const T: &str = \"Bộ gõ, đa nền tảng\";\n",
@@ -1099,8 +1116,9 @@ default = true
         let dir = std::env::temp_dir().join(format!("textvn-sf9-cmt-{}", std::process::id()));
         let tray = dir.join("tray/src");
         std::fs::create_dir_all(&tray).unwrap();
-        std::fs::create_dir_all(dir.join("adapters/linux-settings/src")).unwrap();
-        std::fs::create_dir_all(dir.join("adapters/macos-app/Sources")).unwrap();
+        for (d, _) in HAND_WRITTEN {
+            std::fs::create_dir_all(dir.join(d)).unwrap();
+        }
         std::fs::write(
             tray.join("comments_only.rs"),
             "// \"Bộ gõ, đa nền tảng\"\n/* \"Bộ gõ, đa nền tảng\" */\nconst URL: &str = \"https://x//y\";\n",
@@ -1112,6 +1130,55 @@ default = true
         assert!(
             bad.is_empty(),
             "chú thích không được tính là chép tay: {bad:?}"
+        );
+    }
+
+    /// E99 (SF-7): biểu tượng nhóm Emoji là chuỗi 1–2 ký tự — luật cũ bỏ qua MỌI chuỗi ngắn một
+    /// từ nên bản chép tay bộ biểu tượng lọt gate. Giờ: từ ngắn CÓ chữ cái (`Tắt`, `VNI`) vẫn bỏ qua
+    /// (dễ trùng nghĩa khác), glyph ngắn KHÔNG chữ cái (`🕒`, `❤️`) thì bắt; quét cả
+    /// `adapters/linux-common/src` lẫn `adapters/macos-imk/Sources`.
+    #[test]
+    fn e99_gate_bat_bieu_tuong_ngan_o_linux_common_va_imk() {
+        let dir = std::env::temp_dir().join(format!("textvn-e99-{}", std::process::id()));
+        for (d, _) in HAND_WRITTEN {
+            std::fs::create_dir_all(dir.join(d)).unwrap();
+        }
+        let src = r#"
+[[string]]
+id = "assist_mode_labels"
+index = 0
+vi = "Tắt"
+
+[[string]]
+id = "emoji_category_icons"
+index = 0
+vi = "🕒"
+
+[[string]]
+id = "emoji_category_icons"
+index = 1
+vi = "❤️"
+"#;
+        std::fs::write(
+            dir.join("adapters/linux-common/src/p.c"),
+            "static const char *I[] = {\"🕒\"};\nconst char *s = \"Tắt\";\n",
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join("adapters/macos-imk/Sources/p.swift"),
+            "let tabs = [\"❤️\"]\n",
+        )
+        .unwrap();
+        let items = parse(src).unwrap();
+        let bad = hand_copies(&dir, &items).unwrap();
+        std::fs::remove_dir_all(&dir).ok();
+        assert_eq!(
+            bad,
+            vec![
+                "adapters/linux-common/src/p.c: \"🕒\" (id `emoji_category_icons`)".to_string(),
+                "adapters/macos-imk/Sources/p.swift: \"❤️\" (id `emoji_category_icons`)"
+                    .to_string(),
+            ]
         );
     }
 }

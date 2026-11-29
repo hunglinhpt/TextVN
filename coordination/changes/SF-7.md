@@ -38,7 +38,17 @@
   vẽ phần đang hiện (`visibleItems` + `firstVisible`); controller KHÔNG còn gọi `emojiSearch`/`emojiRecordUse` (bộ chọn
   chung ghi MRU + Dream RSI — tránh đếm hai lần); xoá 2 wrapper cũ khỏi CoreBridge (một đường duy nhất). Hành vi macOS
   đổi theo luật chung: phím số 1..9 chọn nhanh khi ô tìm rỗng. Test `EmojiPickerSharedTests` (4 ca, engine thật).
-  Còn lại: nhãn/biểu tượng nhóm (`CATEGORY_TABS`, `CATEGORY_NAMES`, `tabs`) vào `data/ui/strings.toml` (SF-9).
+- **Phần 2c — nhãn/biểu tượng 8 nhóm từ một nguồn (SF-9)**: `data/ui/strings.toml` thêm `emoji_category_icons` +
+  `emoji_category_labels` (0 = Gần đây/MRU, 1..7 khớp `emoji_catalog` CAT_*). `cargo xtask gen-ui` sinh thêm 2 đích:
+  header C chuyển từ `adapters/linux-settings/src/` sang `adapters/linux-common/include/ui_strings_generated.h` (một
+  header cho GTK settings + IBus/Fcitx5 — `textvn-settings-model` đã có `linux-common/include` trong include path) và
+  `adapters/macos-imk/Sources/IMKLib/UiStringsGenerated.swift` (package IMK riêng, cùng nội dung bản macOS app).
+  Thay 3 bản chép tay: tray `CATEGORY_TABS` dựng lúc biên dịch từ `ui::EMOJI_CATEGORY_ICONS` (+ `const assert` số
+  nhóm == `textvn_session::emoji::CATEGORY_COUNT`); Linux `CATEGORY_ICONS/NAMES` = macro `TV_UI_EMOJI_CATEGORY_*`
+  (+ `#error` nếu khác 8); macOS `EmojiPickerModel.tabs` = `zip(UiStrings.emojiCategoryIcons, …Labels)`.
+  **E99 (audit gate)**: `check-ui` bỏ qua MỌI chuỗi ngắn một từ (< 4 ký tự) và không quét `linux-common/src`,
+  `macos-imk/Sources` ⇒ bản chép tay bộ biểu tượng lọt gate. Sửa: chỉ bỏ qua từ ngắn CÓ chữ cái (`Tắt`, `VNI`); glyph
+  không chữ cái (`🕒`, `❤️`) bị bắt; quét thêm 2 thư mục (`HAND_WRITTEN` 5 mục).
 
 ## EN
 - **SF-7 part 1 — ONE shared Emoji picker state machine (P0-6 §5, G22)**: `session/src/emoji.rs`
@@ -82,8 +92,19 @@
   snapshot; the canvas draws the visible part (`visibleItems` + `firstVisible`); the controller NO longer calls
   `emojiSearch`/`emojiRecordUse` (the shared picker records MRU + Dream RSI — no double counting); the 2 old wrappers are
   removed from CoreBridge (one path only). macOS behaviour follows the shared rules: digits 1..9 quick-pick while the
-  search box is empty. Test `EmojiPickerSharedTests` (4 cases, real engine). Remaining: the category labels/icons
-  (`CATEGORY_TABS`, `CATEGORY_NAMES`, `tabs`) into `data/ui/strings.toml` (SF-9).
+  search box is empty. Test `EmojiPickerSharedTests` (4 cases, real engine).
+- **Part 2c — the 8 category labels/icons from one source (SF-9)**: `data/ui/strings.toml` adds `emoji_category_icons`
+  + `emoji_category_labels` (0 = Recent/MRU, 1..7 match `emoji_catalog` CAT_*). `cargo xtask gen-ui` gains 2 outputs:
+  the C header moves from `adapters/linux-settings/src/` to `adapters/linux-common/include/ui_strings_generated.h` (one
+  header for the GTK settings + IBus/Fcitx5 — `textvn-settings-model` already has `linux-common/include` on its include
+  path) and `adapters/macos-imk/Sources/IMKLib/UiStringsGenerated.swift` (the separate IMK package, same content as the
+  macOS app copy). The 3 hand copies are replaced: tray `CATEGORY_TABS` is built at compile time from
+  `ui::EMOJI_CATEGORY_ICONS` (+ a `const assert` that the count == `textvn_session::emoji::CATEGORY_COUNT`); Linux
+  `CATEGORY_ICONS/NAMES` = the `TV_UI_EMOJI_CATEGORY_*` macros (+ `#error` unless 8); macOS `EmojiPickerModel.tabs` =
+  `zip(UiStrings.emojiCategoryIcons, …Labels)`. **E99 (gate audit)**: `check-ui` skipped EVERY short one-word string
+  (< 4 chars) and did not scan `linux-common/src`, `macos-imk/Sources` ⇒ a hand copy of the icon set slipped through.
+  Fix: only short words WITH letters are skipped (`Tắt`, `VNI`); letterless glyphs (`🕒`, `❤️`) are caught; 2 more
+  directories scanned (`HAND_WRITTEN` has 5 entries).
 
 ## Kiểm thử / Testing
 - `cargo test -p textvn-session` = 72 passed, gồm 14 test `sf7_*` (đóng không xử lý phím; mở nhóm Gần đây; Esc
@@ -101,3 +122,9 @@
   cố định) + `const assert` lúc biên dịch; **test C Linux `adapters/linux-common/tests/test_emoji_picker.c` KHÔNG sửa
   chạy PASS trên bản chung** (MSVC `/W4 /WX /std:c11` + lib ffi trên máy dev); `textvn-cli verify` x86_64 + i686;
   clippy Windows + Linux.
+- **Phần 2c / Part 2c**: `cargo xtask check-ui` = 11 mục / 37 chuỗi, **4 bản sinh** khớp nguồn, 0 bản chép tay;
+  `cargo test -p xtask gen_ui` 10 passed gồm `e99_gate_bat_bieu_tuong_ngan_o_linux_common_va_imk`. Đột biến (D3): gate
+  bắt `"Đồ ăn"` chép vào `linux-common/src/emoji_picker.c` và `"🕒"` chép vào `tray/src` (exit 1); trả luật cũ (bỏ
+  qua mọi chuỗi ngắn) ⇒ test e99 đỏ. `cargo test -p textvn-tray` 99+3 passed; clippy tray + xtask `-D warnings`
+  sạch; test C Linux `test_emoji_picker.c` PASS (MSVC `/W4 /WX`). macOS: `testCategoryTabsComeFromSharedStrings`
+  (ci-macos).

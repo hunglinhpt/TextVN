@@ -8,30 +8,27 @@
  * dòng aux. G8: không log ô tìm hay emoji được chọn. */
 
 #include "lc_emoji.h"
+#include "ui_strings_generated.h"
 
 #include <stdio.h>
 #include <string.h>
 
-static const char *const CATEGORY_ICONS[8] = {
-    "🕒", /* Gần đây */
-    "😀", /* Cảm xúc */
-    "👋", /* Cử chỉ */
-    "❤️", /* Biểu tượng */
-    "🐶", /* Thiên nhiên */
-    "🍜", /* Đồ ăn */
-    "💻", /* Công việc */
-    "🎉"  /* Hoạt động */
+/* Biểu tượng + tên nhóm sinh từ `data/ui/strings.toml` (SF-9, `cargo xtask gen-ui`) — một nguồn
+ * cho tray Windows / Linux / macOS (G22). 0 = Gần đây (MRU), 1..7 khớp `emoji_catalog` CAT_*. */
+#if TV_UI_EMOJI_CATEGORY_ICONS_COUNT != 8 || TV_UI_EMOJI_CATEGORY_LABELS_COUNT != 8
+#error "emoji_category_icons/labels trong data/ui/strings.toml phải đủ 8 nhóm"
+#endif
+
+static const char *const CATEGORY_ICONS[TV_UI_EMOJI_CATEGORY_ICONS_COUNT] = {
+    TV_UI_EMOJI_CATEGORY_ICONS_0, TV_UI_EMOJI_CATEGORY_ICONS_1, TV_UI_EMOJI_CATEGORY_ICONS_2,
+    TV_UI_EMOJI_CATEGORY_ICONS_3, TV_UI_EMOJI_CATEGORY_ICONS_4, TV_UI_EMOJI_CATEGORY_ICONS_5,
+    TV_UI_EMOJI_CATEGORY_ICONS_6, TV_UI_EMOJI_CATEGORY_ICONS_7,
 };
 
-static const char *const CATEGORY_NAMES[8] = {
-    "Gần đây",
-    "Cảm xúc",
-    "Cử chỉ",
-    "Biểu tượng",
-    "Thiên nhiên",
-    "Đồ ăn",
-    "Công việc",
-    "Hoạt động"
+static const char *const CATEGORY_NAMES[TV_UI_EMOJI_CATEGORY_LABELS_COUNT] = {
+    TV_UI_EMOJI_CATEGORY_LABELS_0, TV_UI_EMOJI_CATEGORY_LABELS_1, TV_UI_EMOJI_CATEGORY_LABELS_2,
+    TV_UI_EMOJI_CATEGORY_LABELS_3, TV_UI_EMOJI_CATEGORY_LABELS_4, TV_UI_EMOJI_CATEGORY_LABELS_5,
+    TV_UI_EMOJI_CATEGORY_LABELS_6, TV_UI_EMOJI_CATEGORY_LABELS_7,
 };
 
 /* Chép ảnh chụp của bộ chọn dùng chung vào struct mà IBus/Fcitx5 đọc. Chỉ trang ĐANG HIỆN được

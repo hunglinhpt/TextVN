@@ -29,16 +29,10 @@ public enum EmojiPickerAction: Equatable {
 public final class EmojiPickerModel {
     public static let cols = 8
     public static let visibleRows = 5
-    public static let tabs: [EmojiCategoryTab] = [
-        EmojiCategoryTab(id: 0, icon: "🕒", label: "Gần đây"),
-        EmojiCategoryTab(id: 1, icon: "😀", label: "Cảm xúc"),
-        EmojiCategoryTab(id: 2, icon: "👋", label: "Cử chỉ"),
-        EmojiCategoryTab(id: 3, icon: "❤️", label: "Biểu tượng"),
-        EmojiCategoryTab(id: 4, icon: "🐶", label: "Thiên nhiên"),
-        EmojiCategoryTab(id: 5, icon: "🍜", label: "Đồ ăn"),
-        EmojiCategoryTab(id: 6, icon: "💻", label: "Công việc"),
-        EmojiCategoryTab(id: 7, icon: "🎉", label: "Hoạt động"),
-    ]
+    /// Biểu tượng + tên nhóm sinh từ `data/ui/strings.toml` (SF-9) — giống hệt tray/Linux (G22).
+    public static let tabs: [EmojiCategoryTab] = zip(UiStrings.emojiCategoryIcons, UiStrings.emojiCategoryLabels)
+        .enumerated()
+        .map { EmojiCategoryTab(id: UInt8($0.offset), icon: $0.element.0, label: $0.element.1) }
 
     private let core = EmojiPickerCore(grid: true)
     private var snap = EmojiPickerSnapshot()
