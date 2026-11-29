@@ -577,6 +577,11 @@ impl Session {
                 }
                 out.push(SessionCommand::EngineReset { line_start });
             }
+            SessionEvent::Timer { id, .. } => {
+                if let Some(h) = self.host.as_deref_mut() {
+                    h.on_timer(id, &mut out);
+                }
+            }
             SessionEvent::OutputStrategy { hint, non_preedit } => {
                 if let Some(h) = self.host.as_deref_mut() {
                     h.set_hint(hint);

@@ -43,6 +43,12 @@ pub struct EngineHost {
     assist_visible: bool,
     /// E79: chữ mờ hoãn tới key-up của phím (vk) này.
     ghost_after_up: Option<u32>,
+    /// SF-10 mục 2b-2: cài đặt Trợ lý (`None` = adapter chưa giao — Trợ lý không chạy trong session).
+    assist: Option<textvn_config::AssistSettings>,
+    /// Kill-switch D20 (khay/menu) — mặc định bật.
+    assist_on: bool,
+    /// Bộ kiểm chính tả của OS (`None` = từ điển dấu thanh dựng sẵn — P4-13).
+    assist_dict: Option<std::sync::Arc<dyn textvn_assist::dict::Dictionary + Send + Sync>>,
 }
 
 impl std::fmt::Debug for EngineHost {
@@ -103,7 +109,108 @@ impl EngineHost {
             imk: None,
             assist_visible: false,
             ghost_after_up: None,
+            assist: None,
+            assist_on: true,
+            assist_dict: None,
         }
+    }
+
+    /// SF-10 mục 2b-2: giao cài đặt Trợ lý (`config.assist`) cho session.
+    pub fn set_assist_settings(&mut self, settings: textvn_config::AssistSettings) {
+        self.assist = Some(settings);
+    }
+
+    /// Kill-switch D20 (bật/tắt Trợ lý từ khay/menu).
+    pub fn set_assist_enabled(&mut self, on: bool) {
+        self.assist_on = on;
+    }
+
+    /// Bộ kiểm chính tả của OS cho Trợ lý (`None` = từ điển dựng sẵn).
+    pub fn set_assist_dictionary(
+        &mut self,
+        dict: Option<std::sync::Arc<dyn textvn_assist::dict::Dictionary + Send + Sync>>,
+    ) {
+        self.assist_dict = dict;
+    }
+
+    /// Trợ lý được hiển thị ở ngữ cảnh này: đã giao cài đặt, kill-switch bật, `mode != off` (R-6),
+    /// tiếng Việt bật, ô không secure (S3) và không phải terminal, app không bị tắt riêng (`per_app`
+    /// — E108).
+    #[must_use]
+    pub fn assist_display_active(&self) -> bool {
+        let Some(a) = self.assist.as_ref() else {
+            return false;
+        };
+        self.assist_on
+            && crate::assist::mode1_display_enabled(a.mode)
+            && self.ctx.enabled
+            && !self.ctx.secure
+            && self.ctx.field_role != textvn_strategy::IME_FIELD_TERMINAL
+            && !a.is_app_disabled(&self.ctx.app_id)
+    }
+
+    /// Còn từ đang soạn (preedit/marked) — bảng gợi ý chỉ hiện khi đã chốt (áp gợi ý xoá text đã
+    /// commit; chốt giữa chừng cắt đôi từ).
+    fn composing(&self) -> bool {
+        match self.imk.as_ref() {
+            Some(imk) => !imk.marked().is_empty(),
+            None => self.composer.is_composing(),
+        }
+    }
+
+    /// R2-154/155 + P9: phím gõ chữ/dấu câu/xoá ẩn bảng đang hiện và hẹn lại timer dừng gõ.
+    fn assist_after_down(&mut self, key: KeyKind, out: &mut Commands) {
+        use crate::SessionCommand as C;
+        if !(self.assist_display_active() && crate::assist::idle_arms(key, self.ctx.enabled)) {
+            return;
+        }
+        if self.assist_visible {
+            self.assist_visible = false;
+            out.push(C::AssistHide);
+        }
+        let ms = self
+            .assist
+            .as_ref()
+            .map_or(textvn_config::ASSIST_IDLE_MS_DEFAULT, |a| a.display.idle_ms);
+        out.push(C::TimerStart {
+            id: crate::assist::TIMER_IDLE,
+            ms,
+        });
+    }
+
+    /// Timer adapter cấp đã nhảy: dừng gõ đủ lâu ⇒ kiểm câu (luật chung 2b-1, loại Trigger) và hiện
+    /// bảng gợi ý nếu có lỗi.
+    pub fn on_timer(&mut self, id: crate::TimerId, out: &mut Commands) {
+        use crate::SessionCommand as C;
+        if id != crate::assist::TIMER_IDLE || !self.assist_display_active() || self.composing() {
+            return;
+        }
+        let sentence = self.engine.sentence_tail(crate::assist::SENTENCE_MAX_CHARS);
+        let personal = self.engine.options_style_corrections();
+        let auto_capitalize = self.engine.options().auto_capitalize;
+        let builtin = textvn_assist::syllables::SyllableTones::builtin();
+        let dict: &dyn textvn_assist::dict::Dictionary = match self.assist_dict.as_deref() {
+            Some(d) => d,
+            None => builtin,
+        };
+        let issues = crate::assist::check_sentence(
+            &sentence,
+            dict,
+            &personal,
+            crate::assist::CheckKind::Trigger,
+            auto_capitalize,
+        );
+        if issues.is_empty() {
+            if self.assist_visible {
+                self.assist_visible = false;
+                out.push(C::AssistHide);
+            }
+            return;
+        }
+        self.assist_visible = true;
+        out.push(C::AssistShow {
+            items: issues.iter().map(crate::assist::item_from_issue).collect(),
+        });
     }
 
     /// Trợ lý đang hiện / vừa ẩn (cổng chữ mờ `ASSIST_VISIBLE`).
@@ -373,6 +480,7 @@ impl EngineHost {
             self.engine.reset();
         }
         self.ghost_after_down(key, vk_, out);
+        self.assist_after_down(key, out);
     }
 
     /// Key-up qua engine (Ctrl tap RESTORE, chốt từ ở key-up).
@@ -485,7 +593,9 @@ impl EngineHost {
             !forward
         };
         out.push(if eaten { C::EatKey } else { C::ForwardKey });
-        self.ghost_after_down(KeyKind::classify_with_mods(vk_, ch, raw), vk_, out);
+        let key = KeyKind::classify_with_mods(vk_, ch, raw);
+        self.ghost_after_down(key, vk_, out);
+        self.assist_after_down(key, out);
     }
 
     /// IMK key-up: chỉ Ctrl đứng riêng (Ctrl tap ≤ 400 ms đã được `Session` lọc — E103) ⇒ engine thấy

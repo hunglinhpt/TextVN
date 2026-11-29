@@ -535,3 +535,87 @@ fn sf10_session_emits_ghost_from_engine_peek() {
     let c = type_str(&mut s, "rele");
     assert!(ghosts(&c).is_empty() && !c.contains(&SessionCommand::GhostAfterKeyUp));
 }
+
+/// SF-10 mục 2b-2: Trợ lý trong session — phím gõ hẹn timer dừng gõ (R2-154/155), `Timer` ⇒ kiểm câu
+/// (luật chung 2b-1) ⇒ `AssistShow`; gõ tiếp ⇒ `AssistHide` (P9); cổng secure / tắt / `per_app` /
+/// từ đang soạn.
+#[test]
+fn sf10_session_assist_idle_timer_show_hide() {
+    use textvn_session::assist::TIMER_IDLE;
+    use textvn_session::TimerId;
+    fn timer(s: &mut Session) -> Vec<SessionCommand> {
+        s.event(SessionEvent::Timer {
+            id: TIMER_IDLE,
+            now_ms: 5_000,
+        })
+        .into_vec()
+    }
+    fn shows(c: &[SessionCommand]) -> usize {
+        c.iter()
+            .filter_map(|c| match c {
+                SessionCommand::AssistShow { items } => Some(items.len()),
+                _ => None,
+            })
+            .sum()
+    }
+    let cfg = textvn_config::parse_config(
+        r#"{"config_version":1,"auto_capitalize":false,"assist":{"mode":"highlight","display":{"idle_ms":700},"per_app":{"Kitty":false}}}"#,
+    )
+    .unwrap();
+    let mk = |policy| {
+        let mut s = Session::with_engine(Caps::none(), policy, options_from_config(cfg.clone()));
+        s.host_mut()
+            .unwrap()
+            .set_assist_settings(cfg.assist.clone());
+        s
+    };
+    for policy in [ComposePolicy::TSF, ComposePolicy::LINUX] {
+        let mut s = mk(policy);
+        // Câu có lỗi lặp từ ("tôi tôi"), kết thúc bằng dấu cách ⇒ đã chốt, không còn đang soạn.
+        let cmds = type_str(&mut s, "tooi tooi ddi hojc ");
+        assert!(
+            cmds.contains(&SessionCommand::TimerStart {
+                id: TIMER_IDLE,
+                ms: 700
+            }),
+            "{policy:?}: phím gõ hẹn timer dừng gõ theo assist.display.idle_ms"
+        );
+        let t = timer(&mut s);
+        assert!(shows(&t) >= 1, "{policy:?}: dừng gõ ⇒ hiện gợi ý: {t:?}");
+        // Gõ tiếp ⇒ ẩn bảng (P9) + hẹn lại timer.
+        let d = down(&mut s, 0x41, 'a', 0).into_vec();
+        assert!(d.contains(&SessionCommand::AssistHide), "{d:?}");
+        // Timer khác ⇒ bỏ qua.
+        let other = s
+            .event(SessionEvent::Timer {
+                id: TimerId(99),
+                now_ms: 6_000,
+            })
+            .into_vec();
+        assert_eq!(shows(&other), 0);
+        // Còn từ đang soạn ("a" trong preedit) ⇒ không hiện.
+        assert_eq!(shows(&timer(&mut s)), 0, "{policy:?}: đang soạn");
+    }
+    // Kill-switch tắt / ô secure / app bị tắt riêng ⇒ không hẹn timer, không hiện.
+    let mut s = mk(ComposePolicy::TSF);
+    s.host_mut().unwrap().set_assist_enabled(false);
+    let c = type_str(&mut s, "tooi tooi ddi hojc ");
+    assert!(!c
+        .iter()
+        .any(|c| matches!(c, SessionCommand::TimerStart { .. })));
+    assert_eq!(shows(&timer(&mut s)), 0);
+    let mut s = mk(ComposePolicy::TSF);
+    s.host_mut().unwrap().set_field(false, 0, 0, -1, "kitty");
+    let _ = type_str(&mut s, "tooi tooi ddi hojc ");
+    assert_eq!(shows(&timer(&mut s)), 0, "per_app (E108)");
+    let mut s = mk(ComposePolicy::TSF);
+    s.host_mut().unwrap().set_field(true, 0, 0, -1, "");
+    let _ = type_str(&mut s, "tooi tooi ddi hojc ");
+    assert_eq!(shows(&timer(&mut s)), 0, "ô secure (S3)");
+    // Chưa giao cài đặt ⇒ Trợ lý không chạy trong session.
+    let mut s = Session::with_engine(Caps::none(), ComposePolicy::TSF, options_from_config(cfg));
+    let c = type_str(&mut s, "tooi tooi ddi hojc ");
+    assert!(!c
+        .iter()
+        .any(|c| matches!(c, SessionCommand::TimerStart { .. })));
+}

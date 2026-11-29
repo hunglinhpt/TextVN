@@ -334,3 +334,15 @@ pub fn check_sentence(
     issues.retain(|i| keep_issue(Some(sentence), i.kind, i.span.start, check, auto_capitalize));
     issues
 }
+
+/// SF-10 mục 2b-2: timer "dừng gõ" của bảng gợi ý (R2-154/155) — adapter cấp timer thật.
+pub const TIMER_IDLE: crate::TimerId = crate::TimerId(1);
+
+/// Mục bảng gợi ý từ một lỗi: `text` = thông điệp, `replace` = gợi ý sửa đầu tiên (rỗng = chỉ báo).
+#[must_use]
+pub fn item_from_issue(issue: &textvn_assist::Issue) -> crate::AssistItem {
+    crate::AssistItem {
+        text: issue.message.clone(),
+        replace: issue.suggestions.first().cloned().unwrap_or_default(),
+    }
+}
