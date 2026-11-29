@@ -192,6 +192,19 @@ assist_case() {
 }
 export -f assist_case
 
+# E115: log chẩn đoán Trợ lý của adapter (`lc_log`, TEXTVN_ASSIST_DEBUG=1 — G8: chỉ cờ/số đếm) nằm ở
+# `$XDG_STATE_HOME/TextVN/log/textvn.log` (tuyệt đối) hoặc `~/.local/state/…` — KHÔNG ở stderr của daemon.
+assist_log() {
+    local f="$HOME/.local/state/TextVN/log/textvn.log"
+    [[ "${XDG_STATE_HOME:-}" == /* ]] && f="$XDG_STATE_HOME/TextVN/log/textvn.log"
+    if [[ -s "$f" ]]; then
+        grep -i "assist" "$f" | tail -n 40 || echo "(textvn.log không có dòng assist)"
+    else
+        echo "(không có $f)"
+    fi
+}
+export -f assist_log
+
 # SF-2: shadow `textvn-session` (TEXTVN_SESSION_SHADOW=1) phải 0 lệch với mã cũ. Engine ghi
 # TEXTVN_SESSION_SHADOW_LOG (G8: chỉ loại phím + số đếm) — stderr của engine IBus KHÔNG tới
 # log của ibus-daemon (run 46146474393), nên dùng tệp riêng và kiểm chặt: thiếu dòng "on" = đỏ.
@@ -498,14 +511,14 @@ case "$DE" in
             # (gõ, Ctrl+Shift, Ctrl tap, shadow 0 lệch vẫn chặt); gỡ ngoại lệ khi E115 đóng.
             if [[ $rc -eq 0 ]] && ! assist_case "$win"; then
                 echo "::warning title=E115 lỗi đã biết::Fcitx5/X11 Trợ lý Mode 2 chưa tự sửa câu trong Mousepad (SF-11)"
-                echo "--- fcitx5.log (assist, E115):"; grep -i "assist" "$T/fcitx5.log" | tail -n 25 || true
+                echo "--- textvn.log (assist, E115):"; assist_log
             fi
             shadow_check "$T/shadow.log" || rc=$?
             if [[ $rc -ne 0 ]]; then
                 echo "--- fcitx5 IM: $(fcitx5-remote -n 2>&1) · GTK_IM_MODULE=$GTK_IM_MODULE"
                 local mp; mp="$(pgrep -n mousepad || true)"
                 echo "--- mousepad pid=$mp nạp im-fcitx5: $(grep -c fcitx "/proc/$mp/maps" 2>/dev/null || echo 0)"
-                echo "--- fcitx5.log (assist):"; grep -i "assist" "$T/fcitx5.log" | tail -n 25 || true
+                echo "--- textvn.log (assist):"; assist_log
                 echo "--- fcitx5.log:"; tail -n 25 "$T/fcitx5.log" || true
             fi
             return $rc
