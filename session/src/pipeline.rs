@@ -49,6 +49,12 @@ pub struct EngineHost {
     assist_on: bool,
     /// Bộ kiểm chính tả của OS (`None` = từ điển dấu thanh dựng sẵn — P4-13).
     assist_dict: Option<std::sync::Arc<dyn textvn_assist::dict::Dictionary + Send + Sync>>,
+    /// SF-10 mục 2b-3: chữ trước caret adapter vừa đo (`SessionEvent::Surrounding`) — điều kiện D12.
+    surrounding: Option<String>,
+    /// Bản tự sửa Mode 2 chờ áp ở `Timer{TIMER_AUTOFIX}`.
+    pending_fix: Option<crate::assist::PendingFix>,
+    /// Bản tự sửa vừa áp (hoàn tác 1 bước — mục 2b-4).
+    applied_fix: Option<crate::assist::AppliedFix>,
 }
 
 impl std::fmt::Debug for EngineHost {
@@ -112,7 +118,98 @@ impl EngineHost {
             assist: None,
             assist_on: true,
             assist_dict: None,
+            surrounding: None,
+            pending_fix: None,
+            applied_fix: None,
         }
+    }
+
+    /// Chữ trước caret do adapter đo (`SessionEvent::Surrounding`) — điều kiện D12 của bản tự sửa.
+    pub fn set_surrounding(&mut self, before: &str) {
+        self.surrounding = Some(before.to_owned());
+    }
+
+    /// Bản tự sửa vừa áp (hoàn tác 1 bước) — `None` khi chưa có / đã hết hiệu lực.
+    #[must_use]
+    pub fn applied_fix(&self) -> Option<&crate::assist::AppliedFix> {
+        self.applied_fix.as_ref()
+    }
+
+    /// Bộ kiểm chính tả đang dùng (OS hoặc từ điển dựng sẵn).
+    fn dict(&self) -> &dyn textvn_assist::dict::Dictionary {
+        match self.assist_dict.as_deref() {
+            Some(d) => d,
+            None => textvn_assist::syllables::SyllableTones::builtin(),
+        }
+    }
+
+    /// Mode 2 (R-5): phím kết thúc câu (`.` `!` `?`) ⇒ lập kế hoạch tự sửa cả câu; áp ở
+    /// `Timer{TIMER_AUTOFIX}` SAU khi document đã có ký tự kết thúc câu (R2-165: mỗi sự kiện tối đa
+    /// một commit — phím này đã chốt từ).
+    fn plan_auto_fix_after_down(&mut self, key: KeyKind, out: &mut Commands) {
+        let Some(a) = self.assist.as_ref() else {
+            return;
+        };
+        if !(self.assist_display_active()
+            && crate::assist::mode2_auto_fix_enabled(a.mode)
+            && crate::assist::assist_trigger(key) == crate::assist::AssistTrigger::Sentence)
+        {
+            return;
+        }
+        let sentence = self.engine.sentence_tail(crate::assist::SENTENCE_MAX_CHARS);
+        let personal = self.engine.options_style_corrections();
+        let auto_capitalize = self.engine.options().auto_capitalize;
+        let engine = &self.engine;
+        let plan =
+            crate::assist::plan_auto_fix(&sentence, self.dict(), &personal, auto_capitalize, |t| {
+                engine.glyph_len_of(&t.chars().collect::<Vec<_>>())
+            });
+        if let Some(p) = plan {
+            self.pending_fix = Some(p);
+            out.push(crate::SessionCommand::TimerStart {
+                id: crate::assist::TIMER_AUTOFIX,
+                ms: 0,
+            });
+        }
+    }
+
+    /// Áp bản tự sửa đang chờ — CHỈ khi chữ trước caret (adapter đo) kết thúc bằng đúng đuôi câu
+    /// engine biết (D12, fail-safe: không đo được / lệch ⇒ không sửa) và không còn từ đang soạn.
+    fn apply_pending_fix(&mut self, now_ms: u64, out: &mut Commands) {
+        use crate::SessionCommand as C;
+        let Some(fix) = self.pending_fix.take() else {
+            return;
+        };
+        let before = self.surrounding.take();
+        let ok = before
+            .as_deref()
+            .is_some_and(|b| b.ends_with(&fix.original_tail));
+        if !ok || self.composing() || !self.assist_display_active() {
+            return;
+        }
+        let Ok(del) = u16::try_from(fix.delete_glyphs) else {
+            return;
+        };
+        out.push(C::DeleteBefore { chars: del });
+        out.push(C::Commit {
+            text: fix.replacement.clone(),
+        });
+        // Không hẹn bảng gợi ý chồng lên câu vừa sửa.
+        out.push(C::TimerCancel {
+            id: crate::assist::TIMER_IDLE,
+        });
+        self.engine.reset();
+        let replacement_glyphs = u32::try_from(
+            self.engine
+                .glyph_len_of(&fix.replacement.chars().collect::<Vec<_>>()),
+        )
+        .unwrap_or(0);
+        self.applied_fix = (replacement_glyphs > 0).then_some(crate::assist::AppliedFix {
+            original_tail: fix.original_tail,
+            replacement: fix.replacement,
+            replacement_glyphs,
+            applied_ms: now_ms,
+        });
     }
 
     /// SF-10 mục 2b-2: giao cài đặt Trợ lý (`config.assist`) cho session.
@@ -185,22 +282,21 @@ impl EngineHost {
 
     /// Timer adapter cấp đã nhảy: dừng gõ đủ lâu ⇒ kiểm câu (luật chung 2b-1, loại Trigger) và hiện
     /// bảng gợi ý nếu có lỗi.
-    pub fn on_timer(&mut self, id: crate::TimerId, out: &mut Commands) {
+    pub fn on_timer(&mut self, id: crate::TimerId, now_ms: u64, out: &mut Commands) {
         use crate::SessionCommand as C;
+        if id == crate::assist::TIMER_AUTOFIX {
+            self.apply_pending_fix(now_ms, out);
+            return;
+        }
         if id != crate::assist::TIMER_IDLE || !self.assist_display_active() || self.composing() {
             return;
         }
         let sentence = self.engine.sentence_tail(crate::assist::SENTENCE_MAX_CHARS);
         let personal = self.engine.options_style_corrections();
         let auto_capitalize = self.engine.options().auto_capitalize;
-        let builtin = textvn_assist::syllables::SyllableTones::builtin();
-        let dict: &dyn textvn_assist::dict::Dictionary = match self.assist_dict.as_deref() {
-            Some(d) => d,
-            None => builtin,
-        };
         let issues = crate::assist::check_sentence(
             &sentence,
-            dict,
+            self.dict(),
             &personal,
             crate::assist::CheckKind::Trigger,
             auto_capitalize,
@@ -491,6 +587,7 @@ impl EngineHost {
         }
         self.ghost_after_down(key, vk_, out);
         self.assist_after_down(key, out);
+        self.plan_auto_fix_after_down(key, out);
     }
 
     /// Key-up qua engine (Ctrl tap RESTORE, chốt từ ở key-up).
@@ -606,6 +703,7 @@ impl EngineHost {
         let key = KeyKind::classify_with_mods(vk_, ch, raw);
         self.ghost_after_down(key, vk_, out);
         self.assist_after_down(key, out);
+        self.plan_auto_fix_after_down(key, out);
     }
 
     /// IMK key-up: chỉ Ctrl đứng riêng (Ctrl tap ≤ 400 ms đã được `Session` lọc — E103) ⇒ engine thấy

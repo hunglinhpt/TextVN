@@ -578,9 +578,14 @@ impl Session {
                 }
                 out.push(SessionCommand::EngineReset { line_start });
             }
-            SessionEvent::Timer { id, .. } => {
+            SessionEvent::Timer { id, now_ms } => {
                 if let Some(h) = self.host.as_deref_mut() {
-                    h.on_timer(id, &mut out);
+                    h.on_timer(id, now_ms, &mut out);
+                }
+            }
+            SessionEvent::Surrounding { before } => {
+                if let Some(h) = self.host.as_deref_mut() {
+                    h.set_surrounding(before);
                 }
             }
             SessionEvent::OutputStrategy { hint, non_preedit } => {

@@ -1489,7 +1489,7 @@ pub const IME_ASSIST_PLAN_EXPLICIT: u32 = 1;
 
 /// Ngưỡng `confidence` tối thiểu để hành động chủ động ("Sửa tất cả") tự áp một lỗi chính tả
 /// (P4-13): provider OS = 60 (qua), tra cứu thanh duy nhất = 80 (qua), mơ hồ = 55 (bỏ qua).
-pub const EXPLICIT_MIN_CONFIDENCE: u8 = 60;
+pub const EXPLICIT_MIN_CONFIDENCE: u8 = textvn_session::assist::EXPLICIT_MIN_CONFIDENCE;
 
 /// Chữ thay span khi **người dùng chủ động** sửa một lỗi chỉ-gợi-ý (R2-131).
 ///
@@ -1497,12 +1497,7 @@ pub const EXPLICIT_MIN_CONFIDENCE: u8 = 60;
 /// cuối câu (thay bằng dấu chấm — gợi ý của luật là câu hướng dẫn, không phải
 /// chữ thay). Phủ định kép / câu lặp cần viết lại ⇒ `None` (chỉ hiển thị).
 pub fn explicit_fix_text(kind: u32, suggest: &str) -> Option<String> {
-    match kind {
-        IME_ASSIST_KIND_SPELLING => (!suggest.is_empty() && !suggest.chars().any(char::is_control))
-            .then(|| suggest.to_string()),
-        IME_ASSIST_KIND_COMMA_AT_END => Some(".".to_string()),
-        _ => None,
-    }
+    textvn_session::assist::explicit_fix_text(issue_kind_from_wire(kind)?, suggest)
 }
 
 /// Quy đổi lỗi thô → list [`textvn_assist::Issue`] kèm `Fix` — **nguồn duy nhất**
@@ -1518,128 +1513,22 @@ pub fn plan_issues_from_raw_ex(
     raws: &[PlanIssueRaw],
     explicit: bool,
 ) -> Vec<textvn_assist::Issue> {
-    let chars: Vec<char> = sentence.chars().collect();
-    let mut issues = Vec::new();
-
-    for raw in raws {
-        if !raw.auto_fixable {
-            if !explicit {
-                continue;
-            }
-            let (start, end) = (raw.start, raw.end);
-            if start >= end || end > chars.len() {
-                continue;
-            }
-            let Some(text) = explicit_fix_text(raw.kind, &raw.suggest) else {
-                continue;
-            };
-            // P4-13: gợi ý mơ hồ (confidence < 60, nhiều thanh khả dĩ) KHÔNG tự áp hàng loạt —
-            // người dùng chọn thủ công trong panel. Không áp cho dấu phẩy cuối câu.
-            if raw.kind == IME_ASSIST_KIND_SPELLING && raw.confidence < EXPLICIT_MIN_CONFIDENCE {
-                continue;
-            }
-            if chars[start..end].iter().copied().eq(text.chars()) {
-                continue;
-            }
-            let kind = if raw.kind == IME_ASSIST_KIND_COMMA_AT_END {
-                textvn_assist::IssueKind::CommaAtEnd
-            } else {
-                textvn_assist::IssueKind::Spelling
-            };
-            issues.push(textvn_assist::Issue {
-                kind,
-                span: textvn_assist::Span { start, end },
-                message: String::new(),
-                suggestions: vec![text.clone()],
-                auto_fixable: true,
-                confidence: raw.confidence,
-                fix: Some(textvn_assist::Fix::Replace { start, end, text }),
-            });
-            continue;
-        }
-        let start = raw.start;
-        let end = raw.end;
-        if start >= end || end > chars.len() {
-            continue;
-        }
-        let suggest_str = &raw.suggest;
-        if suggest_str.chars().any(char::is_control) {
-            continue;
-        }
-
-        let issue_kind = match raw.kind {
-            IME_ASSIST_KIND_DUPLICATE_WORD => textvn_assist::IssueKind::DuplicateWord,
-            IME_ASSIST_KIND_SPACE_BEFORE_PUNCT => textvn_assist::IssueKind::SpaceBeforePunct,
-            IME_ASSIST_KIND_SPACE_AFTER_PUNCT => textvn_assist::IssueKind::SpaceAfterPunct,
-            IME_ASSIST_KIND_DOUBLE_SPACE => textvn_assist::IssueKind::DoubleSpace,
-            IME_ASSIST_KIND_LOWERCASE_SENTENCE => textvn_assist::IssueKind::LowercaseSentenceStart,
-            IME_ASSIST_KIND_DIACRITIC_TYPO => textvn_assist::IssueKind::DiacriticTypo,
-            IME_ASSIST_KIND_SENTENCE_REPEAT => textvn_assist::IssueKind::SentenceRepeat,
-            IME_ASSIST_KIND_DOUBLE_NEGATIVE => textvn_assist::IssueKind::DoubleNegative,
-            IME_ASSIST_KIND_COMMA_AT_END => textvn_assist::IssueKind::CommaAtEnd,
-            IME_ASSIST_KIND_SPELLING => textvn_assist::IssueKind::Spelling,
-            IME_ASSIST_KIND_ARTICLE_AN => textvn_assist::IssueKind::ArticleAn,
-            IME_ASSIST_KIND_WORD_CONFUSION => textvn_assist::IssueKind::WordConfusion,
-            IME_ASSIST_KIND_LOWERCASE_PRONOUN => textvn_assist::IssueKind::LowercasePronoun,
-            IME_ASSIST_KIND_INVALID_DATE => textvn_assist::IssueKind::InvalidDate,
-            IME_ASSIST_KIND_INVALID_MONEY => textvn_assist::IssueKind::InvalidMoney,
-            _ => continue,
-        };
-
-        let fix =
-            if raw.kind == IME_ASSIST_KIND_DUPLICATE_WORD && start > 0 && chars[start - 1] == ' ' {
-                Some(textvn_assist::Fix::Delete {
-                    start: start - 1,
-                    end,
-                })
-            } else if raw.kind == IME_ASSIST_KIND_DUPLICATE_WORD
-                || raw.kind == IME_ASSIST_KIND_SPACE_BEFORE_PUNCT
-            {
-                Some(textvn_assist::Fix::Delete { start, end })
-            } else if raw.kind == IME_ASSIST_KIND_DOUBLE_SPACE {
-                if start > 0 && chars[start - 1] == ' ' {
-                    Some(textvn_assist::Fix::Delete { start, end })
-                } else {
-                    Some(textvn_assist::Fix::Replace {
-                        start,
-                        end,
-                        text: " ".to_string(),
-                    })
-                }
-            } else if raw.kind == IME_ASSIST_KIND_SPACE_AFTER_PUNCT {
-                Some(textvn_assist::Fix::Insert {
-                    at: end,
-                    text: " ".to_string(),
-                })
-            } else {
-                let span_text: String = chars[start..end].iter().collect();
-                if span_text == *suggest_str {
-                    None
-                } else {
-                    Some(textvn_assist::Fix::Replace {
-                        start,
-                        end,
-                        text: suggest_str.to_string(),
-                    })
-                }
-            };
-
-        let Some(fix) = fix else {
-            continue;
-        };
-
-        issues.push(textvn_assist::Issue {
-            kind: issue_kind,
-            span: textvn_assist::Span { start, end },
-            message: String::new(),
-            suggestions: vec![suggest_str.to_string()],
-            auto_fixable: true,
-            confidence: raw.confidence,
-            fix: Some(fix),
-        });
-    }
-
-    issues
+    // SF-10 mục 2b-3: logic sửa MỘT nguồn ở `textvn_session::assist::plan_issues`; FFI chỉ đổi mã
+    // wire `IME_ASSIST_KIND_*` sang loại lỗi (mã lạ bị bỏ — như trước).
+    let issues: Vec<textvn_session::assist::PlanIssue> = raws
+        .iter()
+        .filter_map(|r| {
+            Some(textvn_session::assist::PlanIssue {
+                kind: issue_kind_from_wire(r.kind)?,
+                start: r.start,
+                end: r.end,
+                auto_fixable: r.auto_fixable,
+                confidence: r.confidence,
+                suggest: r.suggest.clone(),
+            })
+        })
+        .collect();
+    textvn_session::assist::plan_issues(sentence, &issues, explicit)
 }
 
 /// Tính kế hoạch tự sửa cả câu cho các lỗi objective (G15 / AS-050 · D12 · D22 · D27).

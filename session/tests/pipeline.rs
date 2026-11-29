@@ -681,3 +681,87 @@ fn sf10_session_assist_runs_in_english_mode() {
         .iter()
         .any(|c| matches!(c, SessionCommand::AssistShow { .. })));
 }
+
+/// SF-10 mục 2b-3: tự sửa cả câu Mode 2 trong session — phím kết thúc câu lập kế hoạch (luật 2b-1 +
+/// `plan_issues` một nguồn) và xin `TimerStart{TIMER_AUTOFIX, 0}`; `Surrounding` + `Timer` áp bằng
+/// `DeleteBefore` + `Commit` CHỈ khi chữ trước caret khớp đuôi câu engine biết (D12, fail-safe).
+#[test]
+fn sf10_session_mode2_auto_fix_with_d12_precondition() {
+    use textvn_session::assist::{TIMER_AUTOFIX, TIMER_IDLE};
+    let cfg = |mode: &str| {
+        textvn_config::parse_config(&format!(
+            r#"{{"config_version":1,"auto_capitalize":false,"assist":{{"mode":"{mode}"}}}}"#
+        ))
+        .unwrap()
+    };
+    let mk = |mode: &str| {
+        let c = cfg(mode);
+        let mut s = Session::with_engine(
+            Caps::none(),
+            ComposePolicy::TSF,
+            options_from_config(c.clone()),
+        );
+        s.host_mut().unwrap().set_assist_settings(c.assist.clone());
+        s
+    };
+    let fire = |s: &mut Session, before: Option<&str>| {
+        if let Some(b) = before {
+            let _ = s.event(SessionEvent::Surrounding { before: b });
+        }
+        s.event(SessionEvent::Timer {
+            id: TIMER_AUTOFIX,
+            now_ms: 7_000,
+        })
+        .into_vec()
+    };
+    let typed_doc = "tôi tôi đi học.";
+    // Mode 2: dấu chấm ⇒ lập kế hoạch; D12 khớp ⇒ xoá + gõ lại bản sửa (bỏ "tôi" lặp).
+    let mut s = mk("autocorrect");
+    let cmds = type_str(&mut s, "tooi tooi ddi hojc.");
+    assert!(
+        cmds.contains(&SessionCommand::TimerStart {
+            id: TIMER_AUTOFIX,
+            ms: 0
+        }),
+        "{cmds:?}"
+    );
+    let applied = fire(&mut s, Some(typed_doc));
+    let del = applied.iter().find_map(|c| match c {
+        SessionCommand::DeleteBefore { chars } => Some(*chars),
+        _ => None,
+    });
+    let commit = applied.iter().find_map(|c| match c {
+        SessionCommand::Commit { text } => Some(text.clone()),
+        _ => None,
+    });
+    assert!(del.unwrap_or(0) > 0, "{applied:?}");
+    let commit = commit.expect("gõ lại bản sửa");
+    assert!(!commit.contains("tôi tôi"), "{commit}");
+    assert!(applied.contains(&SessionCommand::TimerCancel { id: TIMER_IDLE }));
+    let undo = s
+        .host()
+        .unwrap()
+        .applied_fix()
+        .expect("lưu trạng thái hoàn tác");
+    assert_eq!(undo.replacement, commit);
+    assert_eq!(undo.applied_ms, 7_000);
+    // Áp một lần: timer lặp lại không sửa nữa.
+    assert!(fire(&mut s, Some(typed_doc)).is_empty());
+
+    // D12: chữ trước caret KHÁC đuôi câu engine biết (người dùng sửa tay / app đổi) ⇒ không sửa.
+    let mut s = mk("autocorrect");
+    let _ = type_str(&mut s, "tooi tooi ddi hojc.");
+    assert!(fire(&mut s, Some("khác hẳn.")).is_empty());
+    // Không đo được chữ trước caret ⇒ không sửa (fail-safe).
+    let mut s = mk("autocorrect");
+    let _ = type_str(&mut s, "tooi tooi ddi hojc.");
+    assert!(fire(&mut s, None).is_empty());
+    // Mode 1 (chỉ gợi ý) ⇒ không lập kế hoạch tự sửa.
+    let mut s = mk("highlight");
+    let cmds = type_str(&mut s, "tooi tooi ddi hojc.");
+    assert!(!cmds.contains(&SessionCommand::TimerStart {
+        id: TIMER_AUTOFIX,
+        ms: 0
+    }));
+    assert!(fire(&mut s, Some(typed_doc)).is_empty());
+}

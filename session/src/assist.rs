@@ -346,3 +346,230 @@ pub fn item_from_issue(issue: &textvn_assist::Issue) -> crate::AssistItem {
         replace: issue.suggestions.first().cloned().unwrap_or_default(),
     }
 }
+
+// ---------------------------------------------------------------------------
+// SF-10 mục 2b-3: kế hoạch sửa câu MỘT nguồn (R-7 / G15 — chuyển nguyên văn từ
+// `textvn_ffi::plan_issues_from_raw_ex`; FFI và TSF nay đi qua đây).
+// ---------------------------------------------------------------------------
+
+/// Một lỗi "thô" đầu vào cho kế hoạch sửa câu (biên chung của kết quả FFI, `IssueView` TSF và
+/// `Issue` của session).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PlanIssue {
+    /// Loại lỗi — quyết định `Fix::Delete` hay `Fix::Replace`.
+    pub kind: textvn_assist::IssueKind,
+    /// Span trong câu (char Unicode, inclusive-exclusive).
+    pub start: usize,
+    pub end: usize,
+    /// Chỉ lỗi auto-fixable mới vào kế hoạch tự sửa.
+    pub auto_fixable: bool,
+    pub confidence: u8,
+    /// Gợi ý đầu tiên (rỗng = không có).
+    pub suggest: String,
+}
+
+impl PlanIssue {
+    /// Từ một lỗi của crate `assist` (gợi ý đầu tiên).
+    #[must_use]
+    pub fn from_issue(issue: &textvn_assist::Issue) -> Self {
+        Self {
+            kind: issue.kind,
+            start: issue.span.start,
+            end: issue.span.end,
+            auto_fixable: issue.auto_fixable,
+            confidence: issue.confidence,
+            suggest: issue.suggestions.first().cloned().unwrap_or_default(),
+        }
+    }
+}
+
+/// Ngưỡng `confidence` tối thiểu để hành động chủ động ("Sửa tất cả") tự áp một lỗi chính tả
+/// (P4-13): provider OS = 60 (qua), tra cứu thanh duy nhất = 80 (qua), mơ hồ = 55 (bỏ qua).
+pub const EXPLICIT_MIN_CONFIDENCE: u8 = 60;
+
+/// Chữ thay span khi **người dùng chủ động** sửa một lỗi chỉ-gợi-ý (R2-131): chính tả (gợi ý đầu =
+/// từ thay thế) và dấu phẩy cuối câu (thay bằng dấu chấm). Phủ định kép / câu lặp cần viết lại ⇒
+/// `None` (chỉ hiển thị).
+#[must_use]
+pub fn explicit_fix_text(kind: textvn_assist::IssueKind, suggest: &str) -> Option<String> {
+    use textvn_assist::IssueKind as K;
+    match kind {
+        K::Spelling => (!suggest.is_empty() && !suggest.chars().any(char::is_control))
+            .then(|| suggest.to_string()),
+        K::CommaAtEnd => Some(".".to_string()),
+        _ => None,
+    }
+}
+
+/// Quy đổi lỗi thô → list `Issue` kèm `Fix` — **nguồn duy nhất** của ngữ nghĩa sửa (theo `kind`,
+/// KHÔNG đoán bằng text — Q-2). `explicit` = hành động người dùng chủ động (R2-131): lỗi chỉ-gợi-ý
+/// có [`explicit_fix_text`] cũng vào kế hoạch.
+#[must_use]
+pub fn plan_issues(
+    sentence: &str,
+    raws: &[PlanIssue],
+    explicit: bool,
+) -> Vec<textvn_assist::Issue> {
+    use textvn_assist::IssueKind as K;
+    let chars: Vec<char> = sentence.chars().collect();
+    let mut issues = Vec::new();
+
+    for raw in raws {
+        if !raw.auto_fixable {
+            if !explicit {
+                continue;
+            }
+            let (start, end) = (raw.start, raw.end);
+            if start >= end || end > chars.len() {
+                continue;
+            }
+            let Some(text) = explicit_fix_text(raw.kind, &raw.suggest) else {
+                continue;
+            };
+            // P4-13: gợi ý mơ hồ (confidence < 60, nhiều thanh khả dĩ) KHÔNG tự áp hàng loạt —
+            // người dùng chọn thủ công trong panel. Không áp cho dấu phẩy cuối câu.
+            if raw.kind == K::Spelling && raw.confidence < EXPLICIT_MIN_CONFIDENCE {
+                continue;
+            }
+            if chars[start..end].iter().copied().eq(text.chars()) {
+                continue;
+            }
+            let kind = if raw.kind == K::CommaAtEnd {
+                K::CommaAtEnd
+            } else {
+                K::Spelling
+            };
+            issues.push(textvn_assist::Issue {
+                kind,
+                span: textvn_assist::Span { start, end },
+                message: String::new(),
+                suggestions: vec![text.clone()],
+                auto_fixable: true,
+                confidence: raw.confidence,
+                fix: Some(textvn_assist::Fix::Replace { start, end, text }),
+            });
+            continue;
+        }
+        let start = raw.start;
+        let end = raw.end;
+        if start >= end || end > chars.len() {
+            continue;
+        }
+        let suggest_str = &raw.suggest;
+        if suggest_str.chars().any(char::is_control) {
+            continue;
+        }
+
+        let issue_kind = raw.kind;
+
+        let fix = if raw.kind == K::DuplicateWord && start > 0 && chars[start - 1] == ' ' {
+            Some(textvn_assist::Fix::Delete {
+                start: start - 1,
+                end,
+            })
+        } else if raw.kind == K::DuplicateWord || raw.kind == K::SpaceBeforePunct {
+            Some(textvn_assist::Fix::Delete { start, end })
+        } else if raw.kind == K::DoubleSpace {
+            if start > 0 && chars[start - 1] == ' ' {
+                Some(textvn_assist::Fix::Delete { start, end })
+            } else {
+                Some(textvn_assist::Fix::Replace {
+                    start,
+                    end,
+                    text: " ".to_string(),
+                })
+            }
+        } else if raw.kind == K::SpaceAfterPunct {
+            Some(textvn_assist::Fix::Insert {
+                at: end,
+                text: " ".to_string(),
+            })
+        } else {
+            let span_text: String = chars[start..end].iter().collect();
+            if span_text == *suggest_str {
+                None
+            } else {
+                Some(textvn_assist::Fix::Replace {
+                    start,
+                    end,
+                    text: suggest_str.to_string(),
+                })
+            }
+        };
+
+        let Some(fix) = fix else {
+            continue;
+        };
+
+        issues.push(textvn_assist::Issue {
+            kind: issue_kind,
+            span: textvn_assist::Span { start, end },
+            message: String::new(),
+            suggestions: vec![suggest_str.to_string()],
+            auto_fixable: true,
+            confidence: raw.confidence,
+            fix: Some(fix),
+        });
+    }
+
+    issues
+}
+
+/// SF-10 mục 2b-3: timer áp bản tự sửa Mode 2 (0 ms) — adapter gửi `Surrounding` (chữ trước caret)
+/// rồi `Timer` khi document đã có ký tự kết thúc câu.
+pub const TIMER_AUTOFIX: crate::TimerId = crate::TimerId(2);
+
+/// Bản tự sửa cả câu đang chờ áp (Mode 2 — A3 / AS-050).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PendingFix {
+    /// Đuôi câu gốc sẽ bị xoá (điều kiện D12: chữ trước caret phải kết thúc bằng đúng chuỗi này).
+    pub original_tail: String,
+    /// Chữ gõ lại.
+    pub replacement: String,
+    /// Số glyph xoá lùi trong document (theo bảng mã xuất của engine).
+    pub delete_glyphs: u32,
+    /// Số lỗi được sửa.
+    pub fixed_count: usize,
+}
+
+/// Bản tự sửa vừa áp — trạng thái hoàn tác 1 bước (R-3/R-4, cửa sổ [`UNDO_WINDOW_MS`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AppliedFix {
+    pub original_tail: String,
+    pub replacement: String,
+    pub replacement_glyphs: u32,
+    pub applied_ms: u64,
+}
+
+/// Kế hoạch tự sửa cả câu (Mode 2, chỉ lỗi objective): kiểm câu (luật 2b-1) → `plan_issues`
+/// (MỘT nguồn ngữ nghĩa sửa) → `textvn_assist::plan_sentence_fix`. `glyph_len` = độ dài glyph trong
+/// document của một chuỗi (0 ⇒ không sửa — R-11).
+#[must_use]
+pub fn plan_auto_fix(
+    sentence: &str,
+    dict: &dyn textvn_assist::dict::Dictionary,
+    personal: &[(String, String)],
+    auto_capitalize: bool,
+    glyph_len: impl Fn(&str) -> usize,
+) -> Option<PendingFix> {
+    let issues = check_sentence(
+        sentence,
+        dict,
+        personal,
+        CheckKind::Trigger,
+        auto_capitalize,
+    );
+    let raws: Vec<PlanIssue> = issues.iter().map(PlanIssue::from_issue).collect();
+    let planned = plan_issues(sentence, &raws, false);
+    let p = textvn_assist::plan_sentence_fix(sentence, &planned)?;
+    let glyphs = u32::try_from(glyph_len(&p.original_tail)).ok()?;
+    if glyphs == 0 {
+        return None;
+    }
+    Some(PendingFix {
+        original_tail: p.original_tail,
+        replacement: p.replacement,
+        delete_glyphs: glyphs,
+        fixed_count: p.fixed_count,
+    })
+}
