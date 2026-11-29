@@ -304,6 +304,7 @@ fn abi_constants() -> Vec<(&'static str, i64)> {
         ("IME_ACHECK_TRIGGER", IME_ACHECK_TRIGGER as i64),
         ("IME_ACHECK_ON_DEMAND", IME_ACHECK_ON_DEMAND as i64),
         ("IME_ACHECK_FRAGMENT", IME_ACHECK_FRAGMENT as i64),
+        ("IME_ACHECK_IDLE", IME_ACHECK_IDLE as i64),
         // SF-10: bộ so shadow một nguồn.
         ("IME_SHADOW_POLICY_TSF", IME_SHADOW_POLICY_TSF as i64),
         ("IME_SHADOW_POLICY_LINUX", IME_SHADOW_POLICY_LINUX as i64),

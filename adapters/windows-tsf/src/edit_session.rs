@@ -2541,7 +2541,7 @@ impl ITfEditSession_Impl for PanelIdleSession_Impl {
                     crate::assist::check_text_kind(
                         &sentence,
                         t.auto_capitalize(),
-                        textvn_ffi::IME_ACHECK_ON_DEMAND,
+                        textvn_ffi::IME_ACHECK_IDLE,
                     )
                     .map(|c| {
                         let n = c.issue_count();
@@ -2556,7 +2556,7 @@ impl ITfEditSession_Impl for PanelIdleSession_Impl {
                     shared.with_engine_shadow(|s| s.assist_idle(&legacy));
                 }
             }
-            let Some(check) = crate::assist::check_sentence_on_demand(shared) else {
+            let Some(check) = crate::assist::check_sentence_idle(shared) else {
                 return;
             };
             let _ = show_assist_overlay_with_recheck(shared, &self.ctx, ec, &check, true);

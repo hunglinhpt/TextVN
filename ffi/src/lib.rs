@@ -1031,6 +1031,8 @@ pub extern "C" fn ime_assist_check_instance(
 pub const IME_ACHECK_TRIGGER: u32 = 0;
 pub const IME_ACHECK_ON_DEMAND: u32 = 1;
 pub const IME_ACHECK_FRAGMENT: u32 = 2;
+/// Dừng gõ (E112): ≥ 3 từ (D11) + bỏ "dấu phẩy cuối câu" khi câu dở ở dấu phẩy (R2-154).
+pub const IME_ACHECK_IDLE: u32 = 3;
 
 fn check_kind(kind: u32) -> Option<textvn_session::assist::CheckKind> {
     use textvn_session::assist::CheckKind;
@@ -1038,6 +1040,7 @@ fn check_kind(kind: u32) -> Option<textvn_session::assist::CheckKind> {
         IME_ACHECK_TRIGGER => Some(CheckKind::Trigger),
         IME_ACHECK_ON_DEMAND => Some(CheckKind::OnDemand),
         IME_ACHECK_FRAGMENT => Some(CheckKind::Fragment),
+        IME_ACHECK_IDLE => Some(CheckKind::Idle),
         _ => None,
     }
 }

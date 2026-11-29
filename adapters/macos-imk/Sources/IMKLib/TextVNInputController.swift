@@ -1219,8 +1219,9 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
         // SF-10 mục 2b-1: kiểm + lọc MỘT nguồn (`textvn_session::assist`) — D16, câu < 3 từ (D11; Ctrl+Space
         // ≥ 1 từ + bỏ dấu phẩy treo). Trước đây macOS tự lọc L6 và tự đếm từ.
         let issues = engine.assistCheck(
-            // E112: dừng gõ (timer idle) cũng là ON_DEMAND — câu dở ở dấu phẩy không bị báo (R2-154).
-            kind: (isOnDemand || isIdle) ? UInt32(IME_ACHECK_ON_DEMAND) : UInt32(IME_ACHECK_TRIGGER),
+            // E112: dừng gõ (timer idle) = IDLE — ≥ 3 từ (D11), câu dở ở dấu phẩy không bị báo (R2-154).
+            kind: isOnDemand ? UInt32(IME_ACHECK_ON_DEMAND)
+                : (isIdle ? UInt32(IME_ACHECK_IDLE) : UInt32(IME_ACHECK_TRIGGER)),
             autoCapitalize: assistSettings.auto_capitalize
         )
         guard !issues.isEmpty else {
@@ -1331,9 +1332,9 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
         let appID = Self.appID(for: Self.clientPid(sender))
         guard isAssistActive(for: appID) else { return }
         if let shadow = engineShadow, shadow.isActive, let engine {
-            // SF-11 (2b-5): shadow so kết quả kiểm câu lúc dừng gõ (ON_DEMAND — E112).
+            // SF-11 (2b-5): shadow so kết quả kiểm câu lúc dừng gõ (IDLE — E112).
             shadow.assistIdle(engine.assistCheck(
-                kind: UInt32(IME_ACHECK_ON_DEMAND), autoCapitalize: assistSettings.auto_capitalize
+                kind: UInt32(IME_ACHECK_IDLE), autoCapitalize: assistSettings.auto_capitalize
             ))
         }
         processAssist(triggerKind: FFI.assistTriggerWord, target: target, sender: sender, isIdle: true)

@@ -257,9 +257,13 @@ pub const MIN_SENTENCE_WORDS: usize = 3;
 pub enum CheckKind {
     /// Phím trigger / dừng gõ: câu ≥ [`MIN_SENTENCE_WORDS`] từ.
     Trigger,
-    /// Ctrl+Space (người dùng CHỦ ĐỘNG hỏi — R2-121/R2-131) VÀ dừng gõ (timer idle — E112): ≥ 1 từ; câu
-    /// đang dở ở dấu phẩy thì bỏ lỗi "dấu phẩy cuối câu" (chỉ đúng với câu đã xong — R2-154).
+    /// Ctrl+Space (người dùng CHỦ ĐỘNG hỏi — R2-121/R2-131): ≥ 1 từ; câu đang dở ở dấu phẩy thì bỏ lỗi
+    /// "dấu phẩy cuối câu" (chỉ đúng với câu đã xong — R2-154).
     OnDemand,
+    /// Dừng gõ (timer idle R2-154/155 — E112): ≥ [`MIN_SENTENCE_WORDS`] từ (D11: câu ngắn không popup — nếu
+    /// không bảng gợi ý che chữ mờ và chiếm Tab ngay sau một từ) VÀ bỏ "dấu phẩy cuối câu" khi câu dở ở dấu
+    /// phẩy (R2-154).
+    Idle,
     /// Vùng bôi đen (đoạn giữa câu — vòng 32 audit A7): ≥ 1 từ; bỏ L6 "chữ thường đầu câu" tại vị trí 0
     /// (token 0 không phải đầu câu thật).
     Fragment,
@@ -270,7 +274,7 @@ impl CheckKind {
     #[must_use]
     pub fn min_words(self) -> usize {
         match self {
-            CheckKind::Trigger => MIN_SENTENCE_WORDS,
+            CheckKind::Trigger | CheckKind::Idle => MIN_SENTENCE_WORDS,
             CheckKind::OnDemand | CheckKind::Fragment => 1,
         }
     }
@@ -307,7 +311,7 @@ pub fn keep_issue(
     {
         return false;
     }
-    if check == CheckKind::OnDemand
+    if matches!(check, CheckKind::OnDemand | CheckKind::Idle)
         && kind == K::CommaAtEnd
         && sentence.is_some_and(|s| s.trim_end().ends_with(','))
     {

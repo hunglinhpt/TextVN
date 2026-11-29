@@ -888,6 +888,18 @@ pub fn check_text_fragment(sentence: &str, auto_capitalize: bool) -> Option<Assi
 /// Hỗ trợ cả từ đơn và câu ngắn (tối thiểu 1 từ).
 #[cfg(windows)]
 pub fn check_sentence_on_demand(shared: &crate::edit_session::TsfShared) -> Option<AssistCheck> {
+    check_sentence_kind(shared, textvn_ffi::IME_ACHECK_ON_DEMAND)
+}
+
+/// E112: kiểm câu lúc DỪNG GÕ (timer idle R2-154/155) — loại `IDLE`: ≥ 3 từ như D11 (trước đây dùng đường
+/// Ctrl+Space ≥ 1 từ ⇒ popup cho câu một từ, che chữ mờ) + bỏ "dấu phẩy cuối câu" khi câu dở ở dấu phẩy.
+#[cfg(windows)]
+pub fn check_sentence_idle(shared: &crate::edit_session::TsfShared) -> Option<AssistCheck> {
+    check_sentence_kind(shared, textvn_ffi::IME_ACHECK_IDLE)
+}
+
+#[cfg(windows)]
+fn check_sentence_kind(shared: &crate::edit_session::TsfShared, kind: u32) -> Option<AssistCheck> {
     if !shared.is_assist_enabled() {
         crate::trace::event(shared.tid, format_args!("assist on-demand: assist off"));
         return None;
@@ -912,7 +924,7 @@ pub fn check_sentence_on_demand(shared: &crate::edit_session::TsfShared) -> Opti
     if began.elapsed().as_millis() > CHECK_BUDGET_MS {
         return None;
     }
-    let check = check_text_kind(&sentence, auto_capitalize, textvn_ffi::IME_ACHECK_ON_DEMAND);
+    let check = check_text_kind(&sentence, auto_capitalize, kind);
     crate::trace::event(
         shared.tid,
         format_args!(

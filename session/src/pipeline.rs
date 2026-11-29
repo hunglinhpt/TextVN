@@ -247,7 +247,7 @@ impl EngineHost {
         self.applied_fix.as_ref()
     }
 
-    /// Lần kiểm câu lúc dừng gõ (luật 2b-1, loại `OnDemand` — E112) trên câu engine đang giữ.
+    /// Lần kiểm câu lúc dừng gõ (luật 2b-1, loại `Idle` — E112) trên câu engine đang giữ.
     fn idle_issues(&self) -> Vec<textvn_assist::Issue> {
         let sentence = self.engine.sentence_tail(crate::assist::SENTENCE_MAX_CHARS);
         let personal = self.engine.options_style_corrections();
@@ -255,12 +255,12 @@ impl EngineHost {
             &sentence,
             self.dict(),
             &personal,
-            crate::assist::CheckKind::OnDemand,
+            crate::assist::CheckKind::Idle,
             self.engine.options().auto_capitalize,
         )
     }
 
-    /// SF-11 (2b-5, shadow): kết quả kiểm câu lúc dừng gõ dạng `(loại, đầu, cuối)` — KHÔNG qua cổng hiển
+    /// SF-11 (2b-5, shadow): kết quả kiểm câu lúc dừng gõ (`Idle`) dạng `(loại, đầu, cuối)` — KHÔNG qua cổng hiển
     /// thị (bóng so pipeline kiểm, không so trạng thái bảng); `None` khi còn từ đang soạn (mã cũ cũng
     /// không kiểm lúc đó).
     #[must_use]
@@ -405,9 +405,8 @@ impl EngineHost {
         });
     }
 
-    /// Timer adapter cấp đã nhảy: dừng gõ đủ lâu ⇒ kiểm câu (luật chung 2b-1, loại `OnDemand` — E112:
-    /// dừng gõ = người dùng chờ gợi ý, như Ctrl+Space; câu đang dở ở dấu phẩy không bị báo "dấu phẩy cuối
-    /// câu" — R2-154) và hiện bảng gợi ý nếu có lỗi.
+    /// Timer adapter cấp đã nhảy: dừng gõ đủ lâu ⇒ kiểm câu (luật chung 2b-1, loại `Idle` — E112:
+    /// ≥ 3 từ như D11, câu đang dở ở dấu phẩy không bị báo "dấu phẩy cuối câu" — R2-154) và hiện bảng gợi ý nếu có lỗi.
     pub fn on_timer(&mut self, id: crate::TimerId, now_ms: u64, out: &mut Commands) {
         use crate::SessionCommand as C;
         if id == crate::assist::TIMER_AUTOFIX {

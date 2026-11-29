@@ -241,6 +241,7 @@ int32_t      ime_assist_check_instance(ime_instance *inst,
 #define IME_ACHECK_TRIGGER   0u
 #define IME_ACHECK_ON_DEMAND 1u
 #define IME_ACHECK_FRAGMENT  2u
+#define IME_ACHECK_IDLE      3u  /* E112: dừng gõ — ≥ 3 từ (D11) + bỏ dấu phẩy treo (R2-154) */
 int32_t      ime_assist_filter_result(const char *sentence, size_t len, uint32_t kind,
                                       int32_t auto_capitalize, ime_assist_result_v1 *result);
 int32_t      ime_assist_check_instance_ex(ime_instance *inst, uint32_t kind, int32_t auto_capitalize,

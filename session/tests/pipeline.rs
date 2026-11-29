@@ -873,9 +873,10 @@ fn sf10_session_undo_and_ctrl_space_fix() {
         .any(|c| matches!(c, SessionCommand::DeleteBefore { .. })));
 }
 
-/// E112 (R2-154): kiểm câu lúc DỪNG GÕ dùng loại `OnDemand` như Windows — câu đang dở ở dấu phẩy KHÔNG
-/// bị báo "dấu phẩy cuối câu", câu ngắn (≥ 1 từ) vẫn được kiểm. Trước E112 Linux/macOS (và session
-/// 2b-2) dùng loại Trigger: dừng gõ ngay sau dấu phẩy hiện ngay lỗi dấu phẩy treo.
+/// E112 (R2-154 + D11): kiểm câu lúc DỪNG GÕ dùng loại `Idle` cho mọi OS — câu đang dở ở dấu phẩy KHÔNG bị
+/// báo "dấu phẩy cuối câu" và câu < 3 từ không popup (nếu không, bảng che chữ mờ và chiếm Tab ngay sau một
+/// từ — e2e IBus `suggest Tab` đỏ khi thử dùng loại `OnDemand`). Trước E112 Linux/macOS dùng loại Trigger
+/// (giữ lỗi dấu phẩy treo), Windows dùng `OnDemand` (popup câu 1 từ).
 #[test]
 fn e112_idle_check_skips_pending_comma_like_windows() {
     use textvn_session::assist::TIMER_IDLE;
@@ -910,7 +911,9 @@ fn e112_idle_check_skips_pending_comma_like_windows() {
         !comma.iter().any(|i| i.text.to_lowercase().contains("phẩy")),
         "dừng gõ sau dấu phẩy không được báo dấu phẩy treo: {comma:?}"
     );
-    // Câu 2 từ có lỗi lặp từ ⇒ vẫn kiểm (≥ 1 từ), như Windows.
-    let short = idle_items("tooi tooi ");
-    assert!(!short.is_empty(), "câu ngắn vẫn được kiểm khi dừng gõ");
+    // Câu < 3 từ ⇒ không popup lúc dừng gõ (D11).
+    assert!(idle_items("phats ").is_empty(), "một từ không popup");
+    assert!(idle_items("tooi tooi ").is_empty(), "hai từ không popup");
+    // Câu ≥ 3 từ có lỗi lặp từ ⇒ hiện.
+    assert!(!idle_items("tooi tooi ddi ").is_empty());
 }

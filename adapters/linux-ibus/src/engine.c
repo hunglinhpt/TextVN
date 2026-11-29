@@ -663,10 +663,10 @@ static gboolean check_and_apply_assist(TextVNIbusEngine *self, uint32_t trigger_
     res.abi_version = IME_ABI_VERSION;
     /* SF-10 mục 2b-1: kiểm + lọc MỘT nguồn (`textvn_session::assist`): D16 tự viết hoa, câu < 3 từ
      * (D11) ⇒ im lặng — trước đây IBus/Fcitx5 tự đếm từ và tự lọc L6. */
-    /* E112: timer dừng gõ gọi với trigger_char == 0 ⇒ loại ON_DEMAND (≥ 1 từ, câu dở ở dấu phẩy không bị báo
-     * "dấu phẩy cuối câu" — R2-154), như Windows/macOS và session. */
+    /* E112: timer dừng gõ gọi với trigger_char == 0 ⇒ loại IDLE (≥ 3 từ — D11; câu dở ở dấu phẩy không bị
+     * báo "dấu phẩy cuối câu" — R2-154), như Windows/macOS và session. */
     if (ime_assist_check_instance_ex(self->inst,
-                                     trigger_char == 0 ? IME_ACHECK_ON_DEMAND : IME_ACHECK_TRIGGER,
+                                     trigger_char == 0 ? IME_ACHECK_IDLE : IME_ACHECK_TRIGGER,
                                      lc_assist_auto_capitalize_enabled(&self->config), &res) != IME_OK ||
         res.count == 0) {
         /* R2-129: câu đã đúng ⇒ ẩn danh sách sống ngay. */
@@ -836,11 +836,11 @@ static gboolean assist_idle_fire(gpointer data) {
     self->assist_idle_id = 0;
     if (self->inst && !self->secure && !self->terminal && s_vi_enabled && self->comp.len == 0) {
         if (self->eshadow.shadow) {
-            /* SF-11 (2b-5): shadow so kết quả kiểm câu lúc dừng gõ (cùng loại ON_DEMAND — E112). */
+            /* SF-11 (2b-5): shadow so kết quả kiểm câu lúc dừng gõ (cùng loại IDLE — E112). */
             ime_assist_result_v1 legacy;
             memset(&legacy, 0, sizeof(legacy));
             legacy.abi_version = IME_ABI_VERSION;
-            if (ime_assist_check_instance_ex(self->inst, IME_ACHECK_ON_DEMAND,
+            if (ime_assist_check_instance_ex(self->inst, IME_ACHECK_IDLE,
                                              lc_assist_auto_capitalize_enabled(&self->config),
                                              &legacy) == IME_OK) {
                 lc_engine_shadow_assist_idle(&self->eshadow, &legacy);
