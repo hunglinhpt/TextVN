@@ -9,6 +9,7 @@
 
 #include "lc_compose.h"
 #include "linux_common.h" /* lc_utf32_to_utf8 (SF-SO shadow engine) */
+#include "ui_strings_generated.h" /* E106: TV_UI_ASSIST_IDLE_MS_DEFAULT */
 
 #include <assert.h>
 #include <stdio.h>
@@ -261,6 +262,9 @@ static void test_config_sync(void) {
     ime_instance *inst = engine_with(NO_CAPS);
     lc_config_state st;
     memset(&st, 0, sizeof(st));
+    /* E106: chưa nạp config ⇒ thời gian dừng gõ = mặc định chung (1 s). */
+    assert(lc_assist_idle_ms(&st) == LC_ASSIST_IDLE_MS);
+    assert(LC_ASSIST_IDLE_MS == TV_UI_ASSIST_IDLE_MS_DEFAULT && "C khớp nguồn chung data/ui");
     /* D16: chưa nạp config ⇒ auto_capitalize hiệu lực = mặc định schema (1). */
     assert(lc_assist_auto_capitalize_enabled(&st) == 1);
     assert(lc_config_sync(inst, &st, path) == 1);
@@ -280,7 +284,10 @@ static void test_config_sync(void) {
 
     /* Đổi file → nạp lại và đọc cờ gõ tắt khi tắt VN. Khoá `auto_capitalize`
      * thiếu ⇒ mặc định schema = bật (D16). */
-    const char *with_flag = "{\"config_version\":1,\"method\":\"vni\",\"allow_macro_when_vi_off\":true}";
+    /* Config thiếu khoá assist ⇒ idle = mặc định. */
+    assert(lc_assist_idle_ms(&st) == LC_ASSIST_IDLE_MS);
+    const char *with_flag = "{\"config_version\":1,\"method\":\"vni\",\"allow_macro_when_vi_off\":true,"
+                            "\"assist\":{\"display\":{\"idle_ms\":300}}}";
     FILE *f = fopen(path, "wb");
     assert(f && fwrite(with_flag, 1, strlen(with_flag), f) == strlen(with_flag));
     fclose(f);
@@ -288,6 +295,8 @@ static void test_config_sync(void) {
     assert(st.allow_macro_when_vi_off == 1);
     assert(st.auto_capitalize == 1);
     assert(lc_assist_auto_capitalize_enabled(&st) == 1);
+    /* E106: bộ gõ đọc `assist.display.idle_ms` (trước đây cứng 1 s, bỏ qua cài đặt). */
+    assert(lc_assist_idle_ms(&st) == 300);
 
     /* Config hỏng: engine giữ config cũ → cờ cũng giữ nguyên. */
     f = fopen(path, "wb");

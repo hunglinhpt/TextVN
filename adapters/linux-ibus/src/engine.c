@@ -874,7 +874,7 @@ static void assist_idle_arm(TextVNIbusEngine *self) {
         !lc_assist_is_active(s_assist_enabled ? 1 : 0, self->config.assist_mode)) {
         return;
     }
-    self->assist_idle_id = g_timeout_add(LC_ASSIST_IDLE_MS, assist_idle_fire, self);
+    self->assist_idle_id = g_timeout_add(lc_assist_idle_ms(&self->config), assist_idle_fire, self);
 }
 
 static void push_context(TextVNIbusEngine *self, int enabled) {

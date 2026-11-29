@@ -213,6 +213,16 @@
   ARM-M2). Shadow IMK thật vì vậy không chạy được trên CI; cần máy Mac thật của chủ repo hoặc runner tự
   host. Đến lúc đó, bằng chứng cho macOS là 58/58 vết khớp từng byte + IMKLibTests.
 
+### Pha 3b — thời gian dừng gõ của trợ lý MỘT nguồn + bộ gõ đọc cài đặt (E106) — XONG
+- `assist.display.idle_ms` hiện trên bảng cài đặt 3 OS nhưng KHÔNG bộ gõ nào đọc (cả 3 cứng 1 s); tài
+  liệu ghi 700. Theo quyết định gần nhất của chủ repo (R2-154/155: "dừng ~1 s"), mặc định = 1000 ở
+  MỌI nơi (`textvn_config::ASSIST_IDLE_MS_DEFAULT`, schema, `data/ui` ⇒ bản sinh mã, bảng cài đặt Linux/
+  macOS) — người dùng mặc định không thấy gì đổi, cài đặt bắt đầu có tác dụng.
+- TSF `ThreadState::assist_idle_ms`, Linux `lc_assist_idle_ms`, IMK `assistIdleInterval` đọc cài đặt.
+- Test: TSF `e106_idle_default_matches_config_and_ui`; C `test_config_sync` (mặc định + đặt 300 ⇒ 300 +
+  `LC_ASSIST_IDLE_MS == TV_UI_ASSIST_IDLE_MS_DEFAULT`); macOS `AssistTests` (mặc định khớp bản sinh mã);
+  `check-ui` khớp schema.
+
 ### Còn lại (pha 2c+)
 - **Shadow thật**: IBus/Fcitx5/IMK tạo session `ENGINE` song song, so lệnh từng phím với mã cũ
   (`TEXTVN_SESSION_SHADOW`), e2e 0 lệch, rồi bật mặc định; TSF dùng `Session::with_engine` trực tiếp.
@@ -453,6 +463,16 @@ Read the key path of ALL 3 old adapters (not just the simulator) before running 
   stops at `tis-select` — TIS lists 318 sources but NEVER lists a third-party input method (known since
   ARM-M2). A real IMK shadow therefore cannot run on CI; it needs the owner's real Mac or a self-hosted
   runner. Until then, the macOS evidence is 58/58 byte-equal traces + IMKLibTests.
+
+### Phase 3b — the assistant idle delay from ONE source + the IMEs read the setting (E106) — DONE
+- `assist.display.idle_ms` is shown in the settings UI on 3 OS but NO IME read it (all 3 hard-coded
+  1 s); the docs said 700. Following the owner's latest decision (R2-154/155: "stop for ~1 s"), the
+  default is 1000 EVERYWHERE (`textvn_config::ASSIST_IDLE_MS_DEFAULT`, schema, `data/ui` ⇒ generated
+  code, Linux/macOS settings) — default users see no change, and the setting starts to work.
+- TSF `ThreadState::assist_idle_ms`, Linux `lc_assist_idle_ms`, IMK `assistIdleInterval` read the setting.
+- Tests: TSF `e106_idle_default_matches_config_and_ui`; C `test_config_sync` (default + set 300 ⇒ 300 +
+  `LC_ASSIST_IDLE_MS == TV_UI_ASSIST_IDLE_MS_DEFAULT`); macOS `AssistTests` (default matches the generated
+  code); `check-ui` matches the schema.
 
 ### Remaining (phase 2c+)
 - **Real shadow**: IBus/Fcitx5/IMK create an `ENGINE` session alongside, compare commands per key with

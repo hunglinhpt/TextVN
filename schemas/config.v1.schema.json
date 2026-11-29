@@ -263,7 +263,7 @@
         "trigger_keys": ["space", ",", "."],
         "display": {
           "show_on_sentence_end": true,
-          "idle_ms": 700,
+          "idle_ms": 1000,
           "show_on_comma": false,
           "hide_on_auto_fix": false
         },
@@ -297,7 +297,7 @@
           "type": "object",
           "default": {
             "show_on_sentence_end": true,
-            "idle_ms": 700,
+            "idle_ms": 1000,
             "show_on_comma": false
           },
           "additionalProperties": true,
@@ -310,8 +310,8 @@
             "idle_ms": {
               "type": "integer",
               "minimum": 0,
-              "default": 700,
-              "$comment": "Nguoi dung ngung go bao lau (ms) thi hien goi y (P4-0 §4.1)."
+              "default": 1000,
+              "$comment": "Nguoi dung ngung go bao lau (ms) thi hien goi y (P4-0 §4.1; chu repo R2-154/155: ~1 s). Ca 3 bo go doc gia tri nay (E106)."
             },
             "show_on_comma": {
               "type": "boolean",

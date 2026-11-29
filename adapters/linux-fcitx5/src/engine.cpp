@@ -855,7 +855,7 @@ void TextVNEngine::assistIdleArm(TextVNState *st) {
         return;
     }
     st->assistIdle = instance_->eventLoop().addTimeEvent(
-        CLOCK_MONOTONIC, fcitx::now(CLOCK_MONOTONIC) + LC_ASSIST_IDLE_MS * 1000ULL, 0,
+        CLOCK_MONOTONIC, fcitx::now(CLOCK_MONOTONIC) + lc_assist_idle_ms(&st->config) * 1000ULL, 0,
         [this, st](fcitx::EventSourceTime *, uint64_t) {
             try {
                 if (viEnabled_ && st->inst && st->comp.len == 0 && !isTerminalState(st) &&

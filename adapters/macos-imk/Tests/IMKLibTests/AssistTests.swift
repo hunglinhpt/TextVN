@@ -72,7 +72,9 @@ final class AssistTests: XCTestCase {
     func testAssistDisplayDefaultsAndDecoding() throws {
         let display = AssistDisplay()
         XCTAssertTrue(display.show_on_sentence_end)
-        XCTAssertEqual(display.idle_ms, 700)
+        XCTAssertEqual(display.idle_ms, 1000)
+        // E106: mặc định IMK khớp nguồn chung (data/ui → UiStringsGenerated).
+        XCTAssertEqual(Int(TextVNInputController.assistIdleSeconds * 1000), UiSettingsModel.assistIdleMsDefault)
         XCTAssertFalse(display.show_on_comma)
 
         let json = #"{"show_on_sentence_end": false, "idle_ms": 300, "show_on_comma": true}"#

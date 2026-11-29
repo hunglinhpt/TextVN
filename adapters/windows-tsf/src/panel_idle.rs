@@ -19,6 +19,19 @@ use crate::edit_session::TsfShared;
 
 /// Thời gian dừng gõ trước khi panel hiện (yêu cầu chủ repo: ~1 giây).
 pub const PANEL_IDLE_MS: u32 = 1_000;
+
+/// E106: mặc định của adapter khớp nguồn chung (`config` + UI sinh mã).
+#[cfg(test)]
+mod e106_tests {
+    #[test]
+    fn e106_idle_default_matches_config_and_ui() {
+        assert_eq!(super::PANEL_IDLE_MS, textvn_config::ASSIST_IDLE_MS_DEFAULT);
+        assert_eq!(
+            textvn_config::Config::default().assist.display.idle_ms,
+            textvn_config::ASSIST_IDLE_MS_DEFAULT
+        );
+    }
+}
 /// Timer ID — overlay WndProc so khớp (không hardcode 2 chỗ).
 pub(crate) const TIMER_PANEL_IDLE: usize = 0x5EC3;
 
@@ -76,6 +89,12 @@ pub fn schedule(shared: &Rc<TsfShared>, ctx: &windows::Win32::UI::TextServices::
         register_timer_hwnd(hwnd);
     }
     PENDING.with(|p| *p.borrow_mut() = Some((Rc::downgrade(shared), ctx.clone())));
+    // E106: thời gian dừng gõ lấy từ `assist.display.idle_ms` (mặc định `PANEL_IDLE_MS`).
+    let idle_ms = shared
+        .thread
+        .try_borrow()
+        .map(|t| t.assist_idle_ms())
+        .unwrap_or(PANEL_IDLE_MS);
     // SAFETY: hwnd thuộc thread này.
     unsafe {
         let _ = SetTimer(
@@ -83,7 +102,7 @@ pub fn schedule(shared: &Rc<TsfShared>, ctx: &windows::Win32::UI::TextServices::
                 hwnd as *mut std::ffi::c_void,
             )),
             TIMER_PANEL_IDLE,
-            PANEL_IDLE_MS,
+            idle_ms,
             None,
         );
     }

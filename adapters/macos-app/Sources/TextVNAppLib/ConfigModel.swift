@@ -109,7 +109,7 @@ public struct AssistDisplay: Codable, Equatable {
     public init(
         hide_on_auto_fix: Bool = false,
         show_on_sentence_end: Bool = true,
-        idle_ms: Int = 700,
+        idle_ms: Int = 1000,
         show_on_comma: Bool = false
     ) {
         self.hide_on_auto_fix = hide_on_auto_fix

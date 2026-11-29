@@ -590,7 +590,7 @@ mod tests {
             doc.get_bool("assist.display.show_on_sentence_end"),
             Some(true)
         );
-        assert_eq!(doc.get_u32("assist.display.idle_ms"), Some(700));
+        assert_eq!(doc.get_u32("assist.display.idle_ms"), Some(1_000));
 
         // Ghi đúng vào từng khoá con dù object chưa tồn tại.
         doc.set_str("assist.mode", "highlight").unwrap();
@@ -650,7 +650,7 @@ mod tests {
             DocKind::Config,
         );
         assert_eq!(doc.get_str("assist.mode").as_deref(), Some("highlight"));
-        assert_eq!(doc.get_u32("assist.display.idle_ms"), Some(700));
+        assert_eq!(doc.get_u32("assist.display.idle_ms"), Some(1_000));
         doc.set_u32("assist.display.idle_ms", 900).unwrap();
         let out: Value = serde_json::from_str(&doc.to_json()).unwrap();
         assert_eq!(out["assist"]["display"]["idle_ms"], 900);

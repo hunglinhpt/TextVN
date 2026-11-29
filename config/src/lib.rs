@@ -235,6 +235,12 @@ impl AssistLanguage {
     }
 }
 
+/// E106: mặc định `assist.display.idle_ms` — "dừng gõ ~1 s thì hiện gợi ý" (chủ repo, R2-154/155 / P9).
+/// MỘT nguồn: TSF (`PANEL_IDLE_MS`), IBus/Fcitx5 (`LC_ASSIST_IDLE_MS`), macOS, các bảng cài đặt và
+/// schema phải khớp số này (test chốt). Trước E106 schema/UI ghi 700 nhưng 3 bộ gõ cứng 1000 và
+/// KHÔNG đọc cài đặt.
+pub const ASSIST_IDLE_MS_DEFAULT: u32 = 1_000;
+
 /// `assist.display` — **điểm hiển thị** tách khỏi điểm kiểm tra (D11).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -255,7 +261,7 @@ impl Default for AssistDisplay {
     fn default() -> Self {
         AssistDisplay {
             show_on_sentence_end: true,
-            idle_ms: 700,
+            idle_ms: ASSIST_IDLE_MS_DEFAULT,
             show_on_comma: false,
             hide_on_auto_fix: false,
         }
@@ -874,7 +880,7 @@ mod tests {
         assert_eq!(a.language, AssistLanguage::Vi);
         assert_eq!(a.trigger_keys, vec!["space", ",", "."]);
         assert!(a.display.show_on_sentence_end);
-        assert_eq!(a.display.idle_ms, 700);
+        assert_eq!(a.display.idle_ms, 1_000);
         assert!(!a.display.show_on_comma);
         assert_eq!(a.max_sentence_chars, 500);
         assert!(a.per_app.is_empty());
@@ -944,7 +950,7 @@ mod tests {
         assert_eq!(cfg, Config::default());
         let value: serde_json::Value = serde_json::from_str(&default_json()).unwrap();
         assert_eq!(value["assist"]["mode"], "highlight");
-        assert_eq!(value["assist"]["display"]["idle_ms"], 700);
+        assert_eq!(value["assist"]["display"]["idle_ms"], 1_000);
         assert_eq!(value["assist"]["trigger_keys"][0], "space");
     }
 
@@ -1188,7 +1194,7 @@ mod tests {
         assert_eq!(d["idle_ms"]["default"], dflt["idle_ms"]);
         assert_eq!(d["show_on_comma"]["default"], dflt["show_on_comma"]);
         assert_eq!(dflt["show_on_sentence_end"], true);
-        assert_eq!(dflt["idle_ms"], 700);
+        assert_eq!(dflt["idle_ms"], 1_000);
         assert_eq!(dflt["show_on_comma"], false);
         assert_eq!(aprops["per_app"]["default"], serde_json::json!({}));
     }

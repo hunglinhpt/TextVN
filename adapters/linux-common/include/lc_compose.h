@@ -212,7 +212,13 @@ typedef struct lc_config_state {
      * năng). Đọc trong `lc_config_sync` — cùng đường với `assist_mode`/
      * `assist_auto_fix`, không mở đường config mới. */
     int       auto_capitalize;
+    /* E106: `assist.display.idle_ms` của lần nạp hợp lệ gần nhất (0 = chưa nạp ⇒ LC_ASSIST_IDLE_MS). */
+    uint32_t  assist_idle_ms;
 } lc_config_state;
+
+/* E106: thời gian dừng gõ (ms) trước khi hiện danh sách gợi ý — cài đặt của người dùng, mặc định
+ * LC_ASSIST_IDLE_MS (= textvn_config::ASSIST_IDLE_MS_DEFAULT). */
+uint32_t lc_assist_idle_ms(const lc_config_state *st);
 
 /* ---- SF-SO pha 2c (P0-6 §5): shadow ENGINE `TEXTVN_SESSION_SHADOW=1` (chỉ CI/dev) ----
  * Một session CÓ engine (`IME_SCAP_ENGINE | IME_SCAP_POLICY_LINUX`) chạy song song mã cũ, nhận

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // == GENERATED FILE — KHÔNG SỬA TAY ==
-// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0x181cb8374de40084) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
+// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0xf8f8ca736c3334d2) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
 // Đổi chữ/cài đặt: sửa nguồn TOML rồi chạy lại `cargo xtask gen-ui`; `cargo xtask check-ui` (CI) fail nếu lệch.
 //! Chữ UI & mô hình cài đặt dùng chung Windows/Linux/macOS (G22) — chỉ NỘI DUNG; vẽ UI vẫn native.
 #![allow(dead_code)]
@@ -65,7 +65,7 @@ pub const ASSIST_MODE_VALUES: [&str; 3] = ["off", "highlight", "autocorrect"];
 
 pub const ASSIST_AUTO_FIX_VALUES: [&str; 2] = ["off", "safe"];
 
-pub const ASSIST_IDLE_MS_DEFAULT: u32 = 700;
+pub const ASSIST_IDLE_MS_DEFAULT: u32 = 1000;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct UiSettingSpec {
@@ -171,7 +171,7 @@ pub const SETTINGS_MODEL: [UiSettingSpec; 18] = [
         group: "assist",
         config_key: "assist.display.idle_ms",
         kind: "u32",
-        default_val: "700",
+        default_val: "1000",
         depends_on: "",
     },
     UiSettingSpec {

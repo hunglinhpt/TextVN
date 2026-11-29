@@ -365,7 +365,7 @@ mod tests {
         );
         assert_eq!(
             ime_settings_get_u32(s, c("assist.display.idle_ms").as_ptr()),
-            700
+            i64::from(textvn_config::ASSIST_IDLE_MS_DEFAULT)
         );
         assert_eq!(ime_settings_get_u32(s, c("assist.bogus").as_ptr()), -1);
         assert_eq!(ime_settings_get_bool(s, c("assist.mode").as_ptr()), -1); // leaf chuỗi

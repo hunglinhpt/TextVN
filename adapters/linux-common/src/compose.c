@@ -773,6 +773,9 @@ int lc_config_sync(ime_instance *inst, lc_config_state *st, const char *path) {
              * một mình không bật gì — composition vô ích). */
             st->suggest_enabled = sug_en ? 1 : 0;
             st->math_enabled = ime_settings_get_bool(s, "math.enabled") == 1 ? 1 : 0;
+            /* E106: thời gian dừng gõ của trợ lý (trước đây bộ gõ cứng 1 s, bỏ qua cài đặt). */
+            int64_t idle = ime_settings_get_u32(s, "assist.display.idle_ms");
+            st->assist_idle_ms = idle >= 0 ? (uint32_t)idle : 0u;
             char *mode = ime_settings_get_str(s, "assist.mode");
             if (mode) {
                 if (strcmp(mode, "highlight") == 0) {
@@ -859,6 +862,11 @@ int lc_find_settings_binary(char *out, size_t max_len, const char *self_dir) {
         if (try_candidate(out, max_len, home, ".local/bin/textvn-settings") == 0) return 0;
     }
     return -1;
+}
+
+uint32_t lc_assist_idle_ms(const lc_config_state *st) {
+    if (!st || !st->loaded || st->assist_idle_ms == 0) return LC_ASSIST_IDLE_MS;
+    return st->assist_idle_ms;
 }
 
 /* ---- SF-SO pha 2c: shadow ENGINE (session có engine) vs mã cũ ---- */

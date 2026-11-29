@@ -26,7 +26,7 @@ extern "C" {
 #define TV_ASSIST_MODE_COUNT 3
 #define TV_ASSIST_AUTO_FIX_COUNT 2
 /* schema `assist.display.idle_ms` (P4-0 §7) — dùng khi file không có leaf này. */
-#define TV_ASSIST_DEFAULT_IDLE_MS 700
+#define TV_ASSIST_DEFAULT_IDLE_MS 1000 /* E106: = textvn_config::ASSIST_IDLE_MS_DEFAULT */
 
 /* Nhãn hiển thị (khớp Windows) và giá trị trong config.json, cùng chỉ số. */
 extern const char *const tv_charset_labels[TV_CHARSET_COUNT + 1];
@@ -75,7 +75,7 @@ typedef struct tv_snapshot {
     int allow_macro_when_vi_off;
     int config_was_corrupt; /* file hỏng — lần lưu đầu sẽ sao lưu .bak */
     /* Trợ lý ngữ pháp (P4-0 §7) — qua đường lồng C-API "assist.mode" /
-     * "assist.display.idle_ms"; mặc định TẮT, idle 700 ms (schema không đổi). */
+     * "assist.display.idle_ms"; mặc định TẮT, idle 1000 ms (schema không đổi). */
     int assist_mode;        /* chỉ số tv_assist_mode_values */
     int assist_auto_fix;    /* chỉ số tv_assist_auto_fix_values */
     uint32_t assist_idle_ms;

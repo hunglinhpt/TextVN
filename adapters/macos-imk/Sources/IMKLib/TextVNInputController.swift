@@ -103,8 +103,15 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
     /// R2-155 (parity Windows P9): hẹn giờ "dừng gõ 1 s" — bảng gợi ý chỉ hiện khi dừng gõ,
     /// không hiện ngay tại phím trigger.
     private var assistIdleTimer: Timer?
-    /// Cùng trị số Windows (`PANEL_IDLE_MS`) và Linux (`LC_ASSIST_IDLE_MS`).
+    /// Mặc định khi config chưa nạp — cùng trị số Windows (`PANEL_IDLE_MS`) và Linux
+    /// (`LC_ASSIST_IDLE_MS`), = `textvn_config::ASSIST_IDLE_MS_DEFAULT`.
     static let assistIdleSeconds: TimeInterval = 1.0
+
+    /// E106: thời gian dừng gõ lấy từ `assist.display.idle_ms` (trước đây cứng 1 s, bỏ qua cài đặt).
+    var assistIdleInterval: TimeInterval {
+        let ms = assistSettings.display.idle_ms
+        return ms > 0 ? TimeInterval(ms) / 1000.0 : Self.assistIdleSeconds
+    }
     /// Danh sách gợi ý hiện tại cho candidate panel (kèm kế hoạch A2 — R-7)
     private var currentCandidates: [AssistCandidate] = []
     /// R2-134: phần chữ Tab SẼ nối thêm (xem trước dự đoán) đang hiện trong bảng
@@ -1229,7 +1236,7 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
         cancelAssistIdle()
         guard assistKillSwitchOn else { return }
         assistIdleTimer = Timer.scheduledTimer(
-            withTimeInterval: Self.assistIdleSeconds, repeats: false
+            withTimeInterval: assistIdleInterval, repeats: false
         ) { [weak self] _ in
             self?.assistIdleFired()
         }

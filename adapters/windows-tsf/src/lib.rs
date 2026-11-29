@@ -501,6 +501,11 @@ impl ThreadState {
         Ok(())
     }
 
+    /// E106: `assist.display.idle_ms` của config hợp lệ gần nhất (thời gian dừng gõ trước khi hiện gợi ý).
+    pub fn assist_idle_ms(&self) -> u32 {
+        self.assist.display.idle_ms
+    }
+
     /// SF-SO pha 2c: config JSON hợp lệ gần nhất (shadow session).
     pub fn last_config_json(&self) -> Option<&str> {
         self.last_config_json.as_deref()

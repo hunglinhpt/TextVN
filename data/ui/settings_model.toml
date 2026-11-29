@@ -115,7 +115,7 @@ id = "assist_idle_ms"
 group = "assist"
 config_key = "assist.display.idle_ms"
 kind = "u32"
-default = 700
+default = 1000
 
 [[setting]]
 id = "suggest_enabled"

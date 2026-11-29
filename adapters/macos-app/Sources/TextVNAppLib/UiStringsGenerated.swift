@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // == GENERATED FILE — KHÔNG SỬA TAY ==
-// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0x181cb8374de40084) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
+// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0xf8f8ca736c3334d2) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
 // Đổi chữ/cài đặt: sửa nguồn TOML rồi chạy lại `cargo xtask gen-ui`; `cargo xtask check-ui` (CI) fail nếu lệch.
 
 /// Chữ UI & mô hình cài đặt dùng chung Windows/Linux/macOS (G22) — chỉ NỘI DUNG; vẽ UI vẫn native.
@@ -83,7 +83,7 @@ enum UiSettingsModel {
     static let diacriticStyleValues: [String] = ["new", "old"]
     static let assistModeValues: [String] = ["off", "highlight", "autocorrect"]
     static let assistAutoFixValues: [String] = ["off", "safe"]
-    static let assistIdleMsDefault: Int = 700
+    static let assistIdleMsDefault: Int = 1000
     static let settingsModel: [UiSettingSpec] = [
         UiSettingSpec(id: "method", group: "typing", configKey: "method", kind: "enum", defaultVal: "telex", dependsOn: ""),
         UiSettingSpec(id: "output_charset", group: "typing", configKey: "output_charset", kind: "enum", defaultVal: "unicode_precomposed", dependsOn: ""),
@@ -96,7 +96,7 @@ enum UiSettingsModel {
         UiSettingSpec(id: "show_dialog_on_startup", group: "system", configKey: "show_dialog_on_startup", kind: "bool", defaultVal: "true", dependsOn: ""),
         UiSettingSpec(id: "assist_mode", group: "assist", configKey: "assist.mode", kind: "enum", defaultVal: "highlight", dependsOn: ""),
         UiSettingSpec(id: "assist_auto_fix", group: "assist", configKey: "assist.auto_fix", kind: "enum", defaultVal: "off", dependsOn: "assist.mode=autocorrect"),
-        UiSettingSpec(id: "assist_idle_ms", group: "assist", configKey: "assist.display.idle_ms", kind: "u32", defaultVal: "700", dependsOn: ""),
+        UiSettingSpec(id: "assist_idle_ms", group: "assist", configKey: "assist.display.idle_ms", kind: "u32", defaultVal: "1000", dependsOn: ""),
         UiSettingSpec(id: "suggest_enabled", group: "assist", configKey: "suggest.enabled", kind: "bool", defaultVal: "false", dependsOn: ""),
         UiSettingSpec(id: "style_profile_enabled", group: "assist", configKey: "style_profile.enabled", kind: "bool", defaultVal: "true", dependsOn: ""),
         UiSettingSpec(id: "math_enabled", group: "math", configKey: "math.enabled", kind: "bool", defaultVal: "false", dependsOn: ""),

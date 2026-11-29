@@ -54,7 +54,7 @@
 ```
 ┌─ Adapter (3 OS) ────────────────────────────────────────────────────────────────┐
 │ windows-tsf (TIP, Rust)  macos-imk (Swift)   linux-ibus (C) / linux-fcitx5 (C++)│
-│ + trigger space/,/.  + idle 700ms  + caret check (chỉ VỊ TRÍ, không đọc text)   │
+│ + trigger space/,/.  + idle 1000ms + caret check (chỉ VỊ TRÍ, không đọc text)   │
 │ + **không** tự giữ buffer câu (tránh 3 bản trôi lệch — D24)                     │
 └──────────────┬──────────────────────┬──────────────────────┬──────────────────┘
                │ Rust: gọi crate `assist` trực tiếp (D23)                          │
@@ -97,7 +97,7 @@
 | D8 | **Không đọc nội dung** app khác; chỉ dùng **shadow buffer** do ta tự commit | Không rò rỉ, không cần quyền đọc | expert (xem D12 về vị trí caret) |
 | D9 | V1 **không hỗ trợ tiếng Anh** → giữ D1 tuyệt đối | Không có engine EN | expert |
 | D10 | **Không sinh tiến trình mới**; không log; không network | `antivirus-false-positive.md` §8 (rủi ro "tiến trình ẩn giữ text") | expert |
-| **D11** | Tách **điểm kiểm tra** (mọi trigger) vs **điểm hiển thị** (chỉ kết thúc câu / idle ≥ 700 ms / `Ctrl+Shift+G`) | Trigger space sẽ **spam UI** khi gõ thường | `Fassist-14` |
+| **D11** | Tách **điểm kiểm tra** (mọi trigger) vs **điểm hiển thị** (chỉ kết thúc câu / idle ≥ `assist.display.idle_ms` (mặc định 1000 ms — chủ repo R2-154/155, E106) / `Ctrl+Shift+G`) | Trigger space sẽ **spam UI** khi gõ thường | `Fassist-14` |
 | **D12** | Áp sửa = **Backspace+Type trên phần ta vừa gõ**, có **precondition**: caret ở cuối câu (chỉ đọc *vị trí*) + câu do ta gõ liên tục; **không xác minh được → không sửa** (fail-safe) | Sửa text đã commit bằng ITfRange/AX/AT-SPI rủi ro sửa nhầm vị trí | `Fassist-13` |
 | **D13** | UI = **candidate list chuẩn của IME** (IBus/Fcitx5 có sẵn, macOS IMK có sẵn, Windows TSF phải implement `ITfCandidateListUI`); overlay tự vẽ chỉ là fallback Windows | Overlay **không khả thi ở Linux/Wayland** (fcitx5 = C++ không GTK) | `Fassist-15` |
 | **D14** | `assist` là crate **nội bộ**, expose qua crate `ffi` (`textvn_ffi.dll` sẵn có) → **không artifact phát hành mới**; nếu cần struct mới → `assist_result_v1` + bump `IME_ABI_VERSION` + `textvn-cli verify` + header | Tránh nhân bản packaging/ABI | `Fassist-16` |
@@ -237,7 +237,7 @@
   "trigger_keys": ["space", ",", "."],
   "display": {                // điểm hiển thị (D11)
     "show_on_sentence_end": true,
-    "idle_ms": 700,
+    "idle_ms": 1000,
     "show_on_comma": false
   },
   "max_sentence_chars": 500,

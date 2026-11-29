@@ -141,7 +141,7 @@ final class TextVNAppTests: XCTestCase {
         XCTAssertEqual(assist.language, "vi")
         XCTAssertEqual(assist.trigger_keys, ["space", ",", "."])
         XCTAssertTrue(assist.display.show_on_sentence_end)
-        XCTAssertEqual(assist.display.idle_ms, 700)
+        XCTAssertEqual(assist.display.idle_ms, 1000)
         XCTAssertFalse(assist.display.show_on_comma)
         XCTAssertEqual(assist.max_sentence_chars, 500)
         XCTAssertTrue(assist.per_app.isEmpty)
