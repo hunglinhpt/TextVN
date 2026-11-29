@@ -23,10 +23,20 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 /// Đường dẫn mặc định (tính từ gốc repo — xtask chạy ở gốc như mọi lệnh khác).
 pub const BOARD_PATH: &str = "coordination/board.jsonl";
-/// Lease mặc định (giờ) — hết hạn mà không `heartbeat` thì task/tệp/khoá coi như bỏ.
-pub const CLAIM_LEASE_H: u64 = 8;
+/// Lease mặc định (giờ) của giữ chỗ tệp / khoá phát hành. Task KHÔNG còn lease giờ — xem G25.
 pub const RESERVE_LEASE_H: u64 = 4;
 pub const RM_LEASE_H: u64 = 6;
+/// G25 (chủ repo 2026-11-29): một BLOCK làm việc = 30 phút. Người giữ task phải `report`
+/// (đang làm gì · ở đâu · tình hình) trong vòng một block kể từ lúc nhận / lần báo cáo trước;
+/// không báo cáo ⇒ agent khác được tiếp quản. Cần thêm thời gian ⇒ `extend` xin block kế.
+pub const BLOCK_SECS: u64 = 30 * 60;
+/// G25: tối đa 3 block (90 phút) mỗi lượt nhận; hết thì `release` kèm tiến độ (không tự gia hạn).
+pub const MAX_BLOCKS: u64 = 3;
+/// G25 có hiệu lực từ mốc này. Task nhận TRƯỚC mốc được tính như nhận đúng mốc (ân hạn một
+/// block để kịp báo cáo) — luật mới không cướp việc đang làm ngay lúc ra đời.
+pub const G25_EPOCH: u64 = 1795950391;
+/// G25: mỗi trường báo cáo phải có nội dung thật (không phải `1`/`ok`).
+pub const REPORT_MIN_CHARS: usize = 8;
 /// Kế hoạch có thẻ task `**<TASK> · … (…, Dep: A, B)**` — nguồn DoR cho `claim` (E95).
 pub const PLAN_PATH: &str = "docs/10-shared/P0-7-TASKS-ARM-SF.md";
 
@@ -188,8 +198,45 @@ pub fn iso_utc(epoch: u64) -> String {
 pub struct Claim {
     pub agent: String,
     pub since: u64,
+    /// Hạn báo cáo kế tiếp (G25) = min(lần báo cáo cuối + 1 block, hết block đã cấp). Qua mốc này
+    /// mà chưa báo cáo ⇒ agent khác được `claim` (tiếp quản). Với khoá phát hành: lease giờ.
     pub expires: u64,
     pub msg: String,
+    /// G25: mốc bắt đầu tính block (= lúc nhận; task nhận trước `G25_EPOCH` tính từ mốc đó).
+    pub window_start: u64,
+    /// G25: số block đã cấp (1 khi nhận; `extend` +1; tối đa `MAX_BLOCKS`).
+    pub blocks: u64,
+    /// G25: lần báo cáo gần nhất (lúc nhận cũng tính là báo cáo đầu).
+    pub last_report: u64,
+    /// G25: nội dung báo cáo gần nhất "đang làm · ở đâu · tình hình".
+    pub report: String,
+}
+
+impl Claim {
+    fn task_claim(agent: String, t: u64, msg: String) -> Self {
+        let start = t.max(G25_EPOCH);
+        let mut c = Claim {
+            agent,
+            since: t,
+            expires: 0,
+            msg,
+            window_start: start,
+            blocks: 1,
+            last_report: start,
+            report: String::new(),
+        };
+        c.refresh();
+        c
+    }
+
+    /// G25: hết toàn bộ thời gian đã cấp.
+    pub fn deadline(&self) -> u64 {
+        self.window_start + self.blocks * BLOCK_SECS
+    }
+
+    fn refresh(&mut self) {
+        self.expires = (self.last_report + BLOCK_SECS).min(self.deadline());
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -261,17 +308,22 @@ pub fn derive(mut events: Vec<Event>) -> State {
                 st.finished.remove(&task);
                 st.claims.insert(
                     task,
-                    Claim {
-                        agent,
-                        since: t,
-                        expires: t + lease_secs(ev, CLAIM_LEASE_H),
-                        msg: field(ev, "msg").to_string(),
-                    },
+                    Claim::task_claim(agent, t, field(ev, "msg").to_string()),
                 );
             }
-            "heartbeat" => {
+            // G25: `report` (và `heartbeat` — tên cũ) = báo cáo trong block; `extend` = báo cáo + xin
+            // thêm một block (tối đa `MAX_BLOCKS`).
+            "heartbeat" | "report" | "extend" => {
                 if let Some(c) = st.claims.get_mut(&task).filter(|c| c.agent == agent) {
-                    c.expires = t + lease_secs(ev, CLAIM_LEASE_H);
+                    c.last_report = t.max(c.window_start);
+                    if field(ev, "kind") == "extend" {
+                        c.blocks = (c.blocks + 1).min(MAX_BLOCKS);
+                    }
+                    let parts = [field(ev, "doing"), field(ev, "where"), field(ev, "state")];
+                    if parts.iter().any(|p| !p.is_empty()) {
+                        c.report = parts.join(" · ");
+                    }
+                    c.refresh();
                 }
                 for r in st.reservations.iter_mut().filter(|r| r.agent == agent) {
                     r.expires = r.expires.max(t + RESERVE_LEASE_H * 3600);
@@ -279,10 +331,11 @@ pub fn derive(mut events: Vec<Event>) -> State {
             }
             "handoff" => {
                 if let Some(c) = st.claims.get_mut(&task) {
-                    c.agent = field(ev, "to").to_string();
-                    c.since = t;
-                    c.expires = t + lease_secs(ev, CLAIM_LEASE_H);
-                    c.msg = field(ev, "msg").to_string();
+                    *c = Claim::task_claim(
+                        field(ev, "to").to_string(),
+                        t,
+                        field(ev, "msg").to_string(),
+                    );
                 }
             }
             "release" => {
@@ -325,6 +378,10 @@ pub fn derive(mut events: Vec<Event>) -> State {
                     since: t,
                     expires: t + lease_secs(ev, RM_LEASE_H),
                     msg: field(ev, "msg").to_string(),
+                    window_start: t,
+                    blocks: 0,
+                    last_report: t,
+                    report: String::new(),
                 });
             }
             "rm-unlock" => {
@@ -352,7 +409,7 @@ pub fn inbox<'a>(st: &'a State, agent: &str) -> Vec<&'a Event> {
             matches!(
                 field(e, "kind"),
                 "notify" | "handoff" | "review-request" | "rm-lock" | "rm-unlock"
-            )
+            ) || (field(e, "kind") == "claim" && !field(e, "takeover_from").is_empty())
         })
         .filter(|e| field(e, "agent") != agent)
         .filter(|e| {
@@ -372,12 +429,43 @@ pub fn guard_conflicts(
     let mut out = Vec::new();
     for p in paths {
         for r in &st.reservations {
-            if r.agent != agent && r.expires > now && path_matches(&r.path, p) {
+            if r.agent != agent && reservation_live(st, r, now) && path_matches(&r.path, p) {
                 out.push((norm_path(p), r.clone()));
             }
         }
     }
     out
+}
+
+/// Giữ chỗ còn hiệu lực? G25: giữ chỗ gắn với một task ĐANG được nhận thì sống theo task — người
+/// giữ quá hạn báo cáo, hoặc task đã bị người khác tiếp quản ⇒ tệp được giải phóng theo.
+pub fn reservation_live(st: &State, r: &Reservation, now: u64) -> bool {
+    if r.expires <= now {
+        return false;
+    }
+    match st.claims.get(&r.task) {
+        Some(c) if c.agent == r.agent => c.expires > now,
+        Some(_) => false,
+        None => true,
+    }
+}
+
+/// G25: báo cáo phải nói đang làm gì, ở đâu, tình hình — mỗi phần có nội dung thật.
+fn check_report_fields(ev: &Event) -> Result<(), String> {
+    for (k, what) in [
+        ("doing", "đang làm gì"),
+        ("where", "ở đâu (tệp/commit/worktree)"),
+        ("state", "tình hình cụ thể (xong gì, còn gì, vướng gì)"),
+    ] {
+        let v = field(ev, k).trim();
+        if v.chars().count() < REPORT_MIN_CHARS {
+            return Err(format!(
+                "G25: báo cáo cần --{k} \"<{what}>\" (≥ {REPORT_MIN_CHARS} ký tự) — \
+                 board report <TASK> --doing .. --where .. --state .."
+            ));
+        }
+    }
+    Ok(())
 }
 
 /// Kiểm một lệnh ghi theo trạng thái hiện tại; `Ok(event)` = được phép ghi.
@@ -395,15 +483,30 @@ pub fn validate(st: &State, mut ev: Event, now: u64) -> Result<Event, String> {
             if let Some(c) = st.claims.get(&task) {
                 if c.agent != agent && c.expires > now {
                     return Err(format!(
-                        "task {task} đang do `{}` giữ tới {} — nhắn `board notify --to {}` để xin giao lại",
+                        "task {task} đang do `{}` giữ (block {}/{MAX_BLOCKS}, hạn báo cáo {}) — G25: chỉ \
+                         tiếp quản được khi quá hạn báo cáo; hoặc `board notify --to {}` xin giao lại",
                         c.agent,
+                        c.blocks,
                         iso_utc(c.expires),
                         c.agent
                     ));
                 }
+                if c.agent == agent {
+                    return Err(format!(
+                        "task {task} đang do chính `{agent}` giữ (block {}/{MAX_BLOCKS}) — G25: dùng \
+                         `board report` / `board extend`; hết {MAX_BLOCKS} block thì `release` kèm tiến độ \
+                         rồi mới claim lại",
+                        c.blocks
+                    ));
+                }
+                // G25: tiếp quản task quá hạn báo cáo — ghi rõ của ai, nhận từ lúc nào (người cũ thấy
+                // trong inbox).
+                ev.insert("takeover_from".into(), c.agent.clone());
+                ev.insert("takeover_since".into(), iso_utc(c.since));
+                ev.insert("to".into(), c.agent.clone());
             }
         }
-        "heartbeat" | "release" | "handoff" => {
+        "heartbeat" | "report" | "extend" | "release" | "handoff" => {
             let Some(c) = st.claims.get(&task) else {
                 return Err(format!("task {task} chưa ai nhận"));
             };
@@ -417,9 +520,36 @@ pub fn validate(st: &State, mut ev: Event, now: u64) -> Result<Event, String> {
                 return Err("handoff cần --to <agent>".into());
             }
             if field(&ev, "kind") == "release"
-                && !matches!(field(&ev, "status"), "done" | "abandoned" | "blocked")
+                && !matches!(
+                    field(&ev, "status"),
+                    "done" | "abandoned" | "blocked" | "partial"
+                )
             {
-                return Err("release cần --status done|abandoned|blocked".into());
+                return Err("release cần --status done|abandoned|blocked|partial".into());
+            }
+            let kind = field(&ev, "kind").to_string();
+            if matches!(kind.as_str(), "heartbeat" | "report" | "extend") {
+                check_report_fields(&ev)?;
+                if kind == "extend" {
+                    if c.blocks >= MAX_BLOCKS {
+                        return Err(format!(
+                            "G25: task {task} đã dùng hết {MAX_BLOCKS} block ({} phút) — `board release {task} \
+                             --status partial|blocked --msg \"<tiến độ, bước kế>\"`, rồi claim lại hoặc để \
+                             agent khác tiếp quản",
+                            MAX_BLOCKS * BLOCK_SECS / 60
+                        ));
+                    }
+                    if field(&ev, "msg").trim().is_empty() {
+                        return Err("G25: extend cần --msg \"<vì sao cần thêm thời gian>\"".into());
+                    }
+                } else if now > c.deadline() {
+                    return Err(format!(
+                        "G25: task {task} đã hết block đã cấp ({}) — `board extend` (còn {} block) \
+                         hoặc `release`",
+                        iso_utc(c.deadline()),
+                        MAX_BLOCKS.saturating_sub(c.blocks)
+                    ));
+                }
             }
         }
         "reserve" => {
@@ -506,8 +636,8 @@ pub fn missing_deps(st: &State, deps: &[String]) -> Vec<String> {
 fn allowed_flags(sub: &str) -> &'static [&'static str] {
     match sub {
         "log" => &["n"],
-        "claim" => &["lease", "msg", "dor-override"],
-        "heartbeat" => &["lease", "msg"],
+        "claim" => &["msg", "dor-override"],
+        "heartbeat" | "report" | "extend" => &["doing", "where", "state", "msg"],
         "release" => &["status", "commit", "msg"],
         "handoff" => &["to", "msg"],
         "reserve" => &["task", "lease", "msg"],
@@ -699,24 +829,34 @@ fn print_status(st: &State, now: u64) {
     }
     for (task, c) in &st.claims {
         let stale = if c.expires <= now {
-            " [HẾT HẠN — nhận lại được]"
+            " [QUÁ HẠN BÁO CÁO — agent khác được tiếp quản (G25)]"
         } else {
             ""
         };
         println!(
-            "  {task:<10} `{}` từ {} tới {}{stale}{}",
+            "  {task:<10} `{}` nhận {} · block {}/{MAX_BLOCKS} · báo cáo cuối {} · hạn báo cáo {} · hết giờ {}{stale}{}",
             c.agent,
             iso_utc(c.since),
+            c.blocks,
+            iso_utc(c.last_report),
             iso_utc(c.expires),
+            iso_utc(c.deadline()),
             if c.msg.is_empty() {
                 String::new()
             } else {
                 format!(" — {}", c.msg)
             }
         );
+        if !c.report.is_empty() {
+            println!("  {:<10} báo cáo: {}", "", c.report);
+        }
     }
     println!("== Tệp đang giữ chỗ");
-    let live: Vec<_> = st.reservations.iter().filter(|r| r.expires > now).collect();
+    let live: Vec<_> = st
+        .reservations
+        .iter()
+        .filter(|r| reservation_live(st, r, now))
+        .collect();
     if live.is_empty() {
         println!("  (không có)");
     }
@@ -806,9 +946,13 @@ pub fn cli(args: &[String]) -> Result<(), String> {
             unread.into_iter().for_each(print_event);
             Ok(())
         }
-        "claim" | "heartbeat" | "release" | "handoff" => {
+        "claim" | "heartbeat" | "report" | "extend" | "release" | "handoff" => {
             let mut e = ev(sub, &agent);
-            copy_flags(&mut e, &a, &["lease", "msg", "status", "commit", "to"]);
+            copy_flags(
+                &mut e,
+                &a,
+                &["msg", "status", "commit", "to", "doing", "where", "state"],
+            );
             if sub == "claim" {
                 check_dor(&task, &a, &mut e)?;
             }
@@ -880,11 +1024,13 @@ pub fn usage() -> &'static str {
      (= `cargo xtask board …` khi workspace build được; = `cargo run -p textvn-board -- …` khi WIP hỏng)\n  \
      status                       khoá phát hành · task đang nhận · tệp giữ chỗ · số thư chưa đọc\n  \
      inbox | ack                  xem thư gửi mình/`*` chưa đọc | đánh dấu đã đọc tới giờ\n  \
-     claim <TASK> [--lease 8] [--msg ..]      nhận task (từ chối nếu agent khác giữ, lease còn hạn,\n  \
-                                  hoặc Dep: trong P0-7 chưa done — --dor-override --msg <lý do>)\n  \
-     heartbeat <TASK>             gia hạn lease task + tệp giữ chỗ (mỗi ≤ 4 giờ khi đang làm)\n  \
+     claim <TASK> [--msg ..]      nhận task = block 1/3 (30'); từ chối nếu agent khác giữ và chưa quá hạn\n  \
+                                  báo cáo, hoặc Dep: trong P0-7 chưa done (--dor-override --msg <lý do>)\n  \
+     report <TASK> --doing .. --where .. --state ..   G25: báo cáo ≤ 30' một lần (đang làm gì · ở đâu ·\n  \
+                                  tình hình); quá 30' không báo cáo ⇒ agent khác được tiếp quản\n  \
+     extend <TASK> --doing .. --where .. --state .. --msg <lý do>   xin block kế (tối đa 3 = 90')\n  \
      handoff <TASK> --to <agent> --msg ..     giao lại task (người nhận thấy trong inbox)\n  \
-     release <TASK> --status done|abandoned|blocked [--commit <sha>] [--msg ..]\n  \
+     release <TASK> --status done|abandoned|blocked|partial [--commit <sha>] [--msg ..]\n  \
      reserve <path...> --task <TASK> [--lease 4]   giữ chỗ tệp/thư mục (`dir/`, `prefix*`)\n  \
      unreserve [path...]          bỏ giữ chỗ (không đường dẫn = bỏ hết của mình)\n  \
      guard <path...>              exit 1 nếu tệp đang bị agent khác giữ chỗ (chạy trước commit)\n  \
@@ -1030,48 +1176,192 @@ mod tests {
         ])
     }
 
+    /// Sau mốc G25 (mọi test G25 chạy ở thời điểm này trở đi).
+    const T0: u64 = G25_EPOCH + 10_000;
+
+    fn report(agent: &str, task: &str, t: u64, kind: &str) -> Event {
+        e(&[
+            ("kind", kind),
+            ("agent", agent),
+            ("task", task),
+            ("doing", "viết test G25 cho board"),
+            ("where", "board/src/lib.rs (worktree audit2)"),
+            ("state", "xong derive, còn status + docs"),
+            ("msg", "cần thêm block để viết docs"),
+            ("epoch", &t.to_string()),
+        ])
+    }
+
     #[test]
-    fn claim_is_exclusive_until_lease_expires() {
-        let st = derive(vec![claim("a", "SF-1a", 1000)]);
+    fn claim_is_exclusive_until_report_is_overdue() {
+        let st = derive(vec![claim("a", "SF-1a", T0)]);
         let try_b = e(&[("kind", "claim"), ("agent", "b"), ("task", "SF-1a")]);
-        assert!(validate(&st, try_b.clone(), 1000 + 3600).is_err());
-        assert!(
-            validate(&st, try_b, 1000 + CLAIM_LEASE_H * 3600 + 1).is_ok(),
-            "hết lease ⇒ nhận lại được"
-        );
+        assert!(validate(&st, try_b.clone(), T0 + BLOCK_SECS - 1).is_err());
+        let ok = validate(&st, try_b, T0 + BLOCK_SECS).expect("quá 30' không báo cáo ⇒ tiếp quản");
+        assert_eq!(field(&ok, "takeover_from"), "a");
+        assert_eq!(field(&ok, "to"), "a", "chủ cũ thấy trong inbox");
         let again = e(&[("kind", "claim"), ("agent", "a"), ("task", "SF-1a")]);
         assert!(
-            validate(&st, again, 2000).is_ok(),
-            "chính chủ nhận lại = gia hạn"
+            validate(&st, again, T0 + 60).is_err(),
+            "G25: chính chủ không được claim lại để reset block — dùng report/extend"
         );
     }
 
     #[test]
     fn heartbeat_extends_and_handoff_transfers_ownership() {
-        let hb = e(&[
-            ("kind", "heartbeat"),
-            ("agent", "a"),
-            ("task", "T"),
-            ("epoch", "20000"),
+        let st = derive(vec![
+            claim("a", "T", T0),
+            report("a", "T", T0 + 600, "heartbeat"),
         ]);
-        let st = derive(vec![claim("a", "T", 1000), hb]);
-        assert_eq!(st.claims["T"].expires, 20_000 + CLAIM_LEASE_H * 3600);
+        assert_eq!(
+            st.claims["T"].expires,
+            T0 + BLOCK_SECS,
+            "báo cáo không vượt quá block đã cấp"
+        );
         let ho = e(&[
             ("kind", "handoff"),
             ("agent", "a"),
             ("task", "T"),
             ("to", "b"),
-            ("epoch", "21000"),
+            ("epoch", &(T0 + 700).to_string()),
         ]);
-        let st = derive(vec![claim("a", "T", 1000), ho]);
+        let st = derive(vec![claim("a", "T", T0), ho]);
         assert_eq!(st.claims["T"].agent, "b");
-        let b_hb = e(&[("kind", "heartbeat"), ("agent", "b"), ("task", "T")]);
-        assert!(validate(&st, b_hb, 22_000).is_ok());
-        let a_hb = e(&[("kind", "heartbeat"), ("agent", "a"), ("task", "T")]);
+        assert_eq!(
+            st.claims["T"].blocks, 1,
+            "người nhận giao lại bắt đầu block 1"
+        );
+        let mut b_hb = report("b", "T", 0, "heartbeat");
+        b_hb.remove("epoch");
+        assert!(validate(&st, b_hb, T0 + 800).is_ok());
+        let mut a_hb = report("a", "T", 0, "heartbeat");
+        a_hb.remove("epoch");
         assert!(
-            validate(&st, a_hb, 22_000).is_err(),
+            validate(&st, a_hb, T0 + 800).is_err(),
             "đã giao thì không còn quyền"
         );
+    }
+
+    /// G25: báo cáo bắt buộc đủ "đang làm gì · ở đâu · tình hình" (heartbeat trống bị từ chối).
+    #[test]
+    fn g25_report_needs_doing_where_state() {
+        let st = derive(vec![claim("a", "T", T0)]);
+        let empty = e(&[("kind", "heartbeat"), ("agent", "a"), ("task", "T")]);
+        assert!(validate(&st, empty, T0 + 60).is_err());
+        let mut thin = report("a", "T", 0, "report");
+        thin.remove("epoch");
+        thin.insert("state".into(), "ok".into());
+        let err = validate(&st, thin, T0 + 60).unwrap_err();
+        assert!(err.contains("--state"), "{err}");
+        let mut good = report("a", "T", 0, "report");
+        good.remove("epoch");
+        assert!(validate(&st, good, T0 + 60).is_ok());
+    }
+
+    /// G25: báo cáo ≤ 30' giữ task; mỗi `extend` +1 block; tối đa 3 block (90'); hết ⇒ chỉ release.
+    #[test]
+    fn g25_blocks_report_extend_max_three() {
+        let mut evs = vec![
+            claim("a", "T", T0),
+            report("a", "T", T0 + 20 * 60, "report"),
+        ];
+        let st = derive(evs.clone());
+        assert_eq!(
+            st.claims["T"].expires,
+            T0 + BLOCK_SECS,
+            "trần = hết block 1"
+        );
+        evs.push(report("a", "T", T0 + 25 * 60, "extend"));
+        let st = derive(evs.clone());
+        let c = &st.claims["T"];
+        assert_eq!((c.blocks, c.deadline()), (2, T0 + 2 * BLOCK_SECS));
+        assert_eq!(
+            c.expires,
+            T0 + 25 * 60 + BLOCK_SECS,
+            "báo cáo kế tiếp trong 30'"
+        );
+        assert!(c.report.contains("board/src/lib.rs"), "{}", c.report);
+        evs.push(report("a", "T", T0 + 50 * 60, "extend"));
+        let st = derive(evs.clone());
+        assert_eq!(st.claims["T"].blocks, 3);
+        let mut more = report("a", "T", 0, "extend");
+        more.remove("epoch");
+        let err = validate(&st, more, T0 + 70 * 60).unwrap_err();
+        assert!(err.contains("hết 3 block"), "{err}");
+        let mut late = report("a", "T", 0, "report");
+        late.remove("epoch");
+        assert!(
+            validate(&st, late, T0 + 3 * BLOCK_SECS + 1).is_err(),
+            "quá 90' không báo cáo/gia hạn được nữa"
+        );
+        let partial = e(&[
+            ("kind", "release"),
+            ("agent", "a"),
+            ("task", "T"),
+            ("status", "partial"),
+        ]);
+        assert!(validate(&st, partial, T0 + 3 * BLOCK_SECS + 1).is_ok());
+        let mut no_reason = report("a", "T", 0, "extend");
+        no_reason.remove("epoch");
+        no_reason.insert("msg".into(), " ".into());
+        let st1 = derive(vec![claim("a", "T", T0)]);
+        assert!(
+            validate(&st1, no_reason, T0 + 60).is_err(),
+            "extend cần lý do"
+        );
+    }
+
+    /// G25: giữ chỗ gắn task sống theo task — quá hạn báo cáo / bị tiếp quản ⇒ tệp được giải phóng.
+    #[test]
+    fn g25_reservations_follow_task_liveness() {
+        let res = e(&[
+            ("kind", "reserve"),
+            ("agent", "a"),
+            ("task", "T"),
+            ("paths", "core/src/lib.rs"),
+            ("epoch", &(T0 + 5).to_string()),
+        ]);
+        let st = derive(vec![claim("a", "T", T0), res.clone()]);
+        let p = vec!["core/src/lib.rs".to_string()];
+        assert_eq!(guard_conflicts(&st, "b", &p, T0 + 60).len(), 1);
+        assert!(
+            guard_conflicts(&st, "b", &p, T0 + BLOCK_SECS + 1).is_empty(),
+            "chủ task quá hạn báo cáo ⇒ tệp tự nhả"
+        );
+        let take = e(&[
+            ("kind", "claim"),
+            ("agent", "b"),
+            ("task", "T"),
+            ("epoch", &(T0 + BLOCK_SECS + 2).to_string()),
+        ]);
+        let st = derive(vec![claim("a", "T", T0), res, take]);
+        assert!(guard_conflicts(&st, "b", &p, T0 + BLOCK_SECS + 10).is_empty());
+        // Giữ chỗ cho nhãn không phải task đang nhận (mã lỗi E…) giữ lease giờ như cũ.
+        let label = e(&[
+            ("kind", "reserve"),
+            ("agent", "a"),
+            ("task", "E999"),
+            ("paths", "x.rs"),
+            ("epoch", &T0.to_string()),
+        ]);
+        let st = derive(vec![label]);
+        let x = vec!["x.rs".to_string()];
+        assert_eq!(guard_conflicts(&st, "b", &x, T0 + 3 * 3600).len(), 1);
+    }
+
+    /// G25: task nhận TRƯỚC khi luật có hiệu lực được ân hạn một block tính từ `G25_EPOCH`; người
+    /// cũ thấy thông báo tiếp quản trong inbox.
+    #[test]
+    fn g25_pre_rule_claims_get_grace_and_takeover_reaches_inbox() {
+        let st = derive(vec![claim("a", "OLD", G25_EPOCH - 86_400)]);
+        let c = &st.claims["OLD"];
+        assert_eq!(c.expires, G25_EPOCH + BLOCK_SECS);
+        let try_b = e(&[("kind", "claim"), ("agent", "b"), ("task", "OLD")]);
+        assert!(validate(&st, try_b.clone(), G25_EPOCH + 60).is_err());
+        let taken = validate(&st, try_b, G25_EPOCH + BLOCK_SECS).unwrap();
+        let st = derive(vec![claim("a", "OLD", G25_EPOCH - 86_400), taken]);
+        assert_eq!(st.claims["OLD"].agent, "b");
+        assert_eq!(inbox(&st, "a").len(), 1, "chủ cũ nhận thông báo tiếp quản");
     }
 
     #[test]

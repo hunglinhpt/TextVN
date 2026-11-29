@@ -10,6 +10,7 @@
 
 0. **`cargo xtask board status --agent <id>` + `cargo xtask board inbox`** — ai đang làm gì, thư gửi
    mình, khoá phát hành (G21, `coordination/README.md`). Nhận việc từ `docs/10-shared/P0-7-TASKS-ARM-SF.md`.
+   Đang giữ task ⇒ **`cargo board report` ≤ 30 phút một lần** (G25) — quá hạn là agent khác được tiếp quản.
 1. `docs/00-WORKFLOW.md` — ground rules G1–G24 + quy trình audit/fixbug/dọn dẹp/CI.
 2. `PLAN.md` + `docs/01-AGENT-HANDBOOK.md` — mục tiêu, DoD 8 mục (kèm Dream RSI), security.
 3. `specs/verified-ops.md` + `specs/win-test-common-errors.md` +
@@ -32,6 +33,7 @@
 | G22 | **Không duplicate code/nghiệp vụ — một framework**: mọi nghiệp vụ chung (luật gõ, composition, phím chuyển, trợ lý, dự đoán/chữ mờ, nhận diện ô, IPC…) và **nguyên lý UI** (chữ hiển thị, nhóm cài đặt, gợi ý, hành vi popup) chỉ có MỘT nguồn trong lớp Rust dùng chung (`core/`, `textvn-session` P0-6, dữ liệu sinh mã `cargo xtask gen-*`); lớp OS chỉ khác ở cách tận dụng sức mạnh hệ điều hành (TSF/IMK/IBus/Fcitx5, toolkit UI native, API OS). Thêm logic vào `adapters/`/`tray/`/Swift/C khi nó thuộc nghiệp vụ chung = vi phạm; gặp bản sao cũ ⇒ mở task hợp nhất (P0-7 SF-*), test parity chỉ là tạm |
 | G23 | **Phát hành không re-work (một lần là xong)**: gộp mọi thay đổi chờ vào MỘT bản; trước khi tag BẮT BUỘC chạy thử `gh workflow run release.yml --ref main` trên đúng commit và chờ mọi job xanh (B4b); lỗi CI/release ⇒ sửa cả LỚP lỗi trên mọi OS/target + gate chống tái diễn rồi mới chạy lại; tag lại chỉ khi publish chưa chạy |
 | G24 | **Dọn sạch `target/debug/build` ngay sau khi release build xong**: sau mỗi lần chạy build/đóng gói release (`build-release.ps1`, bước phát hành B9, hoặc đóng phiên build release), BẮT BUỘC dọn `target/debug/build` (và `target/*/debug/build`) bằng `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/clean-target.ps1 -Mode DebugBuild` trên Windows (hoặc `rm -rf target/debug/build target/*/debug/build` trên Linux/macOS) để tránh tích tụ rác hàng trăm thư mục build-script (nhiều GB); `build-release.ps1` đã tự chạy bước này trừ khi truyền `-KeepDebugBuild` |
+| G25 | **Nhận task = báo cáo mỗi 30 phút, tối đa 3 block (90 phút), quá hạn ⇒ agent khác tiếp quản** — `claim` mở block 1/3; ≤ 30 phút một lần `cargo board report <TASK> --doing ".." --where ".." --state ".."` (đang làm gì · ở đâu · tình hình cụ thể); cần thêm giờ ⇒ `cargo board extend <TASK> … --msg "<lý do>"` (block kế, tối đa 3); hết 3 block ⇒ `release --status partial|blocked` kèm tiến độ. Không báo cáo trong 30 phút ⇒ task `[QUÁ HẠN BÁO CÁO]`, agent khác `claim` tiếp quản (ghi `takeover_from`, người cũ thấy inbox; tệp giữ chỗ của task tự nhả). Mục đích: task không chết khi agent bị limit/lỗi giữa chừng. Chi tiết `coordination/README.md` R4/R15–R17 |
 | — | Ngôn ngữ: chỉ Rust + C/C++ + Swift native, không thêm runtime mới cho user |
 
 ## 2. Chiến lược phát hành — các mốc bắt buộc theo thứ tự

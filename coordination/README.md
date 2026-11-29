@@ -1,7 +1,7 @@
 # coordination/ — giao nhận việc & thông báo giữa các agent (G21)
 
 > Bắt buộc cho MỌI agent (Claude, ZCode, Codex, WorkBuddy…) và người cùng làm repo này.
-> Danh sách việc: `docs/10-shared/P0-7-TASKS-ARM-SF.md`. Luật chung: `docs/00-WORKFLOW.md` (G1–G21).
+> Danh sách việc: `docs/10-shared/P0-7-TASKS-ARM-SF.md`. Luật chung: `docs/00-WORKFLOW.md` (G1–G25).
 
 ## 1. Một nguồn sự thật: `coordination/board.jsonl`
 
@@ -32,24 +32,27 @@ cargo xtask board help
 `zcode-glm-1a2b3c4d`, `codex-gpt-5e6f7a8b`; người: `human-<github>`. Đặt biến môi trường một lần
 mỗi phiên (hoặc truyền `--agent`). Không dùng chung định danh giữa hai phiên.
 
-## 3. Quy tắc giao nhận việc (R1–R14)
+## 3. Quy tắc giao nhận việc (R1–R17)
 
 | # | Khi | Bắt buộc làm |
 |---|---|---|
 | R1 | Bắt đầu phiên | `git pull --ff-only` → `cargo xtask board status --agent $TEXTVN_AGENT` → `board inbox` → xử lý thư → `board ack` |
 | R2 | Nhận task | task phải đạt **DoR** (P0-7 §2) và mọi `Dep` đã `done` — `claim` tự kiểm `Dep:` trong thẻ P0-7 và từ chối nếu thiếu; vượt chỉ khi chủ repo cho phép: `--dor-override --msg "<lý do>"` (E95; cờ lạ cũng bị từ chối, không ghi gì). `board claim <TASK> --msg "<kế hoạch 1 dòng>"` → commit RIÊNG `coordination/board.jsonl` (`board: claim <TASK> (<agent>)`) → push ngay. Tối đa **2 task** đang giữ mỗi agent |
 | R3 | Trước khi sửa tệp | `board reserve <tệp/thư mục/> --task <TASK>` cho mọi tệp sẽ sửa. Tệp "nóng" chỉ **người giữ khoá phát hành** sửa: `CHANGELOG.md`, `README.md`, `docs/release/build-release-report.md`, `Cargo.toml` (version), `Cargo.lock`, `debian/changelog`, `packaging/**` — agent task viết **mảnh ghi chú** `coordination/changes/<TASK>.md` (VI + EN) thay vào đó |
-| R4 | Đang làm | `board heartbeat <TASK>` ít nhất mỗi 4 giờ (lease task 8 h, giữ chỗ 4 h). Hết lease = người khác được nhận |
+| R4 | Đang làm (G25) | **≤ 30 phút một lần** `board report <TASK> --doing "<đang làm gì>" --where "<tệp/commit/worktree>" --state "<xong gì, còn gì, vướng gì>"` (mỗi trường ≥ 8 ký tự; `heartbeat` = tên cũ, cùng yêu cầu). Mỗi lượt nhận có **block 30 phút**, `claim` = block 1/3; báo cáo không vượt quá block đã cấp |
 | R5 | Trước MỖI commit | `cargo xtask board guard $(git diff --cached --name-only)` phải OK; chỉ `git add` danh sách tệp tường minh (G2); không commit tệp agent khác đang giữ chỗ |
 | R6 | Giao lại | `board handoff <TASK> --to <agent> --msg "<nhánh/commit, đã xong gì, bước kế, rủi ro>"` + ghi cùng nội dung vào mục *Ghi chú* của task trong P0-7 |
 | R7 | Xong | đủ **DoD** (P0-7 §3) + **audit** (P0-7 §4) → `board release <TASK> --status done --commit <sha>` → `board unreserve` → `board notify --to '*' --msg "<TASK> xong: <tóm tắt>"` → `board review-request --to <agent review> --task <TASK> --msg "<điểm cần soát>"` |
 | R8 | Bị chặn | `board release <TASK> --status blocked --msg "<chặn bởi gì, cần gì>"` + `board notify --to <chủ task chặn>` |
 | R9 | Phát hành (G16/G20) | chỉ agent giữ `board rm-lock --msg vX.Y.Z` mới bump version, gộp `coordination/changes/*.md` vào CHANGELOG/README/report, tag, chạy B7–B9; xong `board rm-unlock` + notify `*`. Agent khác **không** tag/push tag |
-| R10 | Lease hết hạn | được `claim` lại nhưng PHẢI `notify --to <chủ cũ>` và đọc ghi chú handoff/commit cuối của họ trước |
+| R10 | Quá hạn báo cáo (G25) | `status` hiện `[QUÁ HẠN BÁO CÁO]` ⇒ agent khác được `claim` **tiếp quản** (sự kiện tự ghi `takeover_from` + mốc nhận cũ và tới inbox chủ cũ); người tiếp quản PHẢI đọc báo cáo cuối (`status`), commit/worktree ghi trong đó trước khi làm tiếp. Tệp `reserve` của task quá hạn tự nhả |
 | R11 | Cấp mã lỗi/finding mới (E/R/B/R2-…) | trước khi dùng: `board note --msg "alloc E83 <tiêu đề>"`; `board log` để xem mã đã cấp — tránh hai agent cùng dùng một số |
 | R12 | Đổi hợp đồng dùng chung (C ABI `ffi/include/textvn_ffi.h`, `textvn-session` API, schema config, định dạng corpus/vết) | `board notify --to '*'` TRƯỚC khi push, kèm mô tả tương thích; chỉ một agent giữ chỗ tệp hợp đồng tại một thời điểm |
 | R13 | CI `main` đỏ (G13) | ai thấy trước: `board notify --to '*' --msg "CI đỏ <workflow> <run> — <agent> xử lý"` rồi claim việc sửa; không ai push thêm thay đổi không liên quan tới khi xanh |
 | R14 | Nội dung thông báo | KHÔNG ghi chữ người dùng gõ, mật khẩu, token, đường dẫn có tên người dùng (G8) — repo public |
+| R15 | Cần thêm thời gian (G25) | TRƯỚC khi hết block: `board extend <TASK> --doing .. --where .. --state .. --msg "<vì sao>"` (block kế; cũng tính là báo cáo). Tối đa **3 block = 90 phút** mỗi lượt nhận |
+| R16 | Hết 3 block (G25) | không gia hạn tiếp: `board release <TASK> --status partial` (còn việc — ghi tiến độ + bước kế) hoặc `blocked`; muốn làm tiếp thì claim lại SAU release (để lại dấu vết) hoặc để agent khác nhận. Chính chủ không `claim` đè để reset block |
+| R17 | Task nhận trước khi G25 có hiệu lực | được ân hạn một block tính từ `G25_EPOCH` (`board/src/lib.rs`) — báo cáo ngay khi đọc luật này |
 
 > **E92 — commit luôn kèm pathspec**: `git commit -- <tệp…>` (cả commit board: `git commit -m … -- coordination/board.jsonl`).
 > Commit không pathspec gói MỌI thay đổi đang stage — kể cả `git rm` dở dang của chính mình hay của agent khác trong cùng checkout.
@@ -78,7 +81,9 @@ git pull --ff-only && cargo xtask board status && cargo xtask board inbox && car
 cargo xtask board claim SF-1a --msg "khung crate session + C ABI"
 git add coordination/board.jsonl && git commit -m "board: claim SF-1a (claude-opus-c4c5a567)" && git push
 cargo xtask board reserve session/ ffi/src/lib.rs ffi/include/textvn_ffi.h --task SF-1a
-# … làm việc, heartbeat mỗi ≤ 4 h …
+# … làm việc; ≤ 30' một lần (G25):
+cargo xtask board report SF-1a --doing "viết Session::event" --where "session/src/lib.rs @ abc1234" --state "xong khung, còn test C ABI"
+# cần thêm giờ: cargo xtask board extend SF-1a --doing .. --where .. --state .. --msg "còn 2 test" (tối đa 3 block)
 cargo xtask board guard $(git diff --cached --name-only)
 git add <danh sách tệp> && git commit -m "feat(session): SF-1a …"
 cargo xtask board release SF-1a --status done --commit "$(git rev-parse --short HEAD)"
