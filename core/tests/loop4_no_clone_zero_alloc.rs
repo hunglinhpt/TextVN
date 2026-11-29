@@ -370,7 +370,9 @@ fn loop4_pure_peek_matches_real_tab_100_percent() {
                         Some(g.as_str()),
                         "{label}/{seq} bước {idx}: Tab thật lệch peek (real={real_ghost:?}, peek={g:?})"
                     );
-                } else {
+                } else if !doc.last().is_some_and(|c| c.is_whitespace()) {
+                    // RSI-4 (chủ repo 2026-11-29): ngay sau dấu cách người dùng tự gõ, chữ mờ cụm bảng
+                    // tĩnh bị ẩn (ngưỡng tin cậy) nhưng Tab vẫn chèn như R2-120 — ngoại lệ DUY NHẤT.
                     assert_eq!(
                         real_ghost, None,
                         "{label}/{seq} bước {idx}: Tab thật nối thêm nhưng peek trả None"

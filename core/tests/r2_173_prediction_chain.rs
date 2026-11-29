@@ -137,10 +137,14 @@ fn greeting_and_office_contexts_chain() {
         press(&mut e, &mut doc, &key('\t'));
         assert_eq!(text(&doc), chained, "{input:?}");
     }
+    // RSI-4 (chủ repo 2026-11-29): dấu cách sau chữ người dùng TỰ gõ ⇒ cụm bảng tĩnh không hiện chữ
+    // mờ (đúng 0/~850 lần trên corpus); Tab (bấm tường minh, R2-120) vẫn chèn.
     let mut e = engine(true);
     let mut doc = Vec::new();
     type_str(&mut e, &mut doc, "chucs banj ");
-    assert_eq!(e.peek_completion().as_deref(), Some("một ngày tốt lành"));
+    assert_eq!(e.peek_completion(), None);
+    press(&mut e, &mut doc, &key('\t'));
+    assert_eq!(text(&doc), "chúc bạn một ngày tốt lành");
 }
 
 /// Space sau khi nhận vẫn gợi ý tiếp (chữ mờ không kèm dấu cách thừa).
@@ -156,12 +160,70 @@ fn space_after_accept_keeps_suggesting() {
     press(&mut e, &mut doc, &key('\t'));
     assert_eq!(text(&doc), "Kính gửi quý khách hàng tiềm năng");
 
+    // RSI-4: "thanks " là chữ TỰ gõ (không phải vừa nhận) ⇒ không chữ mờ; Tab vẫn chèn (R2-120).
     let mut en = engine(false);
     let mut doc = Vec::new();
     type_str(&mut en, &mut doc, "thanks ");
-    assert_eq!(en.peek_completion().as_deref(), Some("a lot"));
+    assert_eq!(en.peek_completion(), None);
     press(&mut en, &mut doc, &key('\t'));
     assert_eq!(text(&doc), "thanks a lot");
+}
+
+/// RSI-4 (P0-8 §6 M3; chủ repo 2026-11-29: phương án B + "Tab vẫn chèn"): ngưỡng tin cậy cho CHỮ MỜ
+/// cụm nối tiếp ngay sau dấu cách. Cụm BẢNG TĨNH sau dấu cách người dùng tự gõ: không chữ mờ, nhưng
+/// Tab (bấm tường minh, R2-120) vẫn chèn. Chữ mờ vẫn hiện: nhận gợi ý → Space → cụm kế (chuỗi
+/// R2-173), cụm CÁ NHÂN (đã gõ trước đó). Đột biến: bỏ ngưỡng ⇒ ca 1 đỏ; chặn cả sau khi nhận ⇒ ca 2
+/// đỏ; chặn cả cụm cá nhân ⇒ ca 3 đỏ; áp ngưỡng cho cả Tab ⇒ ca 1 đỏ.
+#[test]
+fn rsi4_cum_tinh_sau_dau_cach_tu_go_khong_goi_y_nhung_giu_chuoi_va_ca_nhan() {
+    // 1. Tự gõ "Kính gửi " : không chữ mờ; Tab vẫn chèn cụm tĩnh (R2-120).
+    let mut e = engine(true);
+    let mut doc = Vec::new();
+    type_str(&mut e, &mut doc, "Kinhs guwir ");
+    assert_eq!(e.peek_completion(), None);
+    press(&mut e, &mut doc, &key('\t'));
+    assert_eq!(text(&doc), "Kính gửi quý khách hàng");
+    // Tab sát cuối từ (không dấu cách) vẫn nối cụm như trước.
+    let mut e = engine(true);
+    let mut doc = Vec::new();
+    type_str(&mut e, &mut doc, "Kinhs guwir");
+    press(&mut e, &mut doc, &key('\t'));
+    assert_eq!(text(&doc), "Kính gửi quý khách hàng");
+    // 2. Vừa nhận + một dấu cách ⇒ cụm kế vẫn hiện (R2-173) và Tab chèn đúng nó.
+    press(&mut e, &mut doc, &key(' '));
+    assert_eq!(e.peek_completion().as_deref(), Some("tiềm năng"));
+    press(&mut e, &mut doc, &key('\t'));
+    assert_eq!(text(&doc), "Kính gửi quý khách hàng tiềm năng");
+    // 3. Cụm CÁ NHÂN (người dùng từng gõ, 2–4 từ) sau dấu cách vẫn được gợi ý.
+    let mut p = Engine::new(EngineOptions {
+        method: Method::Telex,
+        enabled: true,
+        suggest_vn_complete: true,
+        auto_restore_english: true,
+        style_words: vec![("kính gửi anh tuấn".into(), 5)],
+        ..Default::default()
+    });
+    let mut doc = Vec::new();
+    type_str(&mut p, &mut doc, "Kinhs guwir ");
+    assert_eq!(p.peek_completion().as_deref(), Some("anh tuấn"));
+    press(&mut p, &mut doc, &key('\t'));
+    assert_eq!(text(&doc), "Kính gửi anh tuấn");
+    // 4. Cụm cá nhân khoá NGẮN hơn cụm tĩnh ("gửi" < "kính gửi" — tĩnh xếp trên trong danh sách đầy
+    //    đủ): chữ mờ là cụm cá nhân thì Tab phải chèn ĐÚNG nó, không phải cụm tĩnh (R2-173; lỗi bắt
+    //    được ở lượt đo học cá nhân: Tab ≠ chữ mờ).
+    let mut p = Engine::new(EngineOptions {
+        method: Method::Telex,
+        enabled: true,
+        suggest_vn_complete: true,
+        auto_restore_english: true,
+        style_words: vec![("gửi anh tuấn".into(), 5)],
+        ..Default::default()
+    });
+    let mut doc = Vec::new();
+    type_str(&mut p, &mut doc, "Kinhs guwir ");
+    assert_eq!(p.peek_completion().as_deref(), Some("anh tuấn"));
+    press(&mut p, &mut doc, &key('\t'));
+    assert_eq!(text(&doc), "Kính gửi anh tuấn");
 }
 
 /// Khoá 1 từ quá yếu để tự nối: "customer"+Tab (R2-149 khôi phục từ) rồi Tab vẫn ra

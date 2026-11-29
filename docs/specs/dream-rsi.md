@@ -36,6 +36,8 @@ làm rate giảm = hồi quy chất lượng gợi ý = **không merge** (G19c).
 | 5 | Next-phrase | Ctrl+Space/Space sau ngữ cảnh nhiều từ | nguyên số glyph cụm engine chèn (`phrase_glyphs`) | `try_predict_next_phrase` |
 | 6 | **Chuỗi gợi ý (R2-173)** — Tab ngay sau khi nhận, còn cụm nối tiếp khoá ≥ 2 từ | Tab khi `last_predict` mở | ứng viên cũ chốt `accepted`; cụm mới cộng như #5 (`+1 accepts`, `+phrase_glyphs`) — Backspace ngay sau chỉ gỡ cụm mới | `try_chain_after_accept` → `try_predict_next_phrase` |
 
+**RSI-4 (ngưỡng tin cậy, 2026-11-29):** chữ mờ của #5 từ BẢNG TĨNH không vẽ ngay sau dấu cách người dùng tự gõ (đúng 0/~850 lần trên corpus) — trừ ngay sau khi nhận + một dấu cách (#6) và cụm CÁ NHÂN. Đường accept không đổi: Tab / Ctrl+Space vẫn nhận cụm theo yêu cầu (R2-120) và cộng Dream RSI như #5; chữ mờ đang hiện thì Tab chèn đúng nó (R2-173). Xem `coordination/changes/RSI-4.md`.
+
 Mọi hook đều `saturating_add` — không panic, không trôi lùi.
 
 **Từ chối (R2-147):** Backspace/Esc ngay sau khi chèn gỡ phần vòng duyệt đó đã cộng

@@ -546,6 +546,10 @@ pub struct Engine {
     bracket_word: Option<(Vec<char>, Vec<char>)>,
     /// Vừa học ứng viên: ranh giới Mode EN kế tiếp không học lại chính chữ đó.
     accepted_just_now: bool,
+    /// RSI-4: chữ của ứng viên vừa nhận gần nhất — "nhận → Space → cụm nối tiếp" (R2-173) vẫn gợi ý
+    /// cụm bảng tĩnh ngay sau dấu cách; dấu cách sau chữ người dùng TỰ gõ thì không (xem
+    /// `resolve_next_phrase_matches`).
+    last_accepted: Option<String>,
 
     /// P10 — Dream RSI: counters đo hiệu quả prediction (vĩnh viễn theo
     /// engine instance; drain JSON xuất kèm StyleUpdate — không xóa).
@@ -580,6 +584,17 @@ thread_local! {
 #[doc(hidden)]
 pub fn debug_engine_clone_count() -> u64 {
     ENGINE_CLONE_COUNT.with(std::cell::Cell::get)
+}
+
+/// RSI-4 — ai hỏi cụm nối tiếp (ngưỡng tin cậy chỉ áp cho chữ mờ).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum PhraseAsk {
+    /// Vẽ chữ mờ (`peek_completion`).
+    Peek,
+    /// Phím Tab: chữ mờ đang hiện thì chèn ĐÚNG nó (R2-173); không có chữ mờ thì dự đoán như R2-120.
+    Tab,
+    /// Ctrl+Space: duyệt mọi ứng viên (không đổi).
+    CtrlSpace,
 }
 
 /// LOOP-3: nguồn thắng cuộc của `peek_completion` dùng để xác định dịch 1 ký tự an toàn.
@@ -955,6 +970,7 @@ impl Engine {
             em_dash_next: false,
             bracket_word: None,
             accepted_just_now: false,
+            last_accepted: None,
             dream_rsi: DreamRsi::default(),
             rsi_reported: DreamRsi::default(),
             rsi_peeked: std::cell::Cell::new(DreamRsi::default()),
@@ -1179,6 +1195,7 @@ impl Engine {
     fn note_accepted(&mut self, cand: &str, sample: &str, continuation: bool) {
         self.accepted_just_now = true;
         self.ghost_cache.0.borrow_mut().shown = None;
+        self.last_accepted = Some(cand.to_string());
         if continuation {
             let full_phrase = format!("{sample} {cand}");
             if valid_style_entry(&full_phrase) {
@@ -1856,7 +1873,9 @@ impl Engine {
                 return None;
             }
             cache
-                .get_or_insert_with(|| self.resolve_next_phrase_matches(vi_on, word_cleared))
+                .get_or_insert_with(|| {
+                    self.resolve_next_phrase_matches(vi_on, word_cleared, PhraseAsk::Peek)
+                })
                 .as_ref()
                 .and_then(|pm| self.format_next_phrase(pm, min_kw, word_cleared))
         };
@@ -2026,7 +2045,7 @@ impl Engine {
         if passthrough_only || !self.sentence_has_two_words() {
             return None;
         }
-        let pm = self.resolve_next_phrase_matches(vi_on, word_cleared)?;
+        let pm = self.resolve_next_phrase_matches(vi_on, word_cleared, PhraseAsk::Tab)?;
         let plan = self.format_next_phrase(&pm, 2, word_cleared)?;
         appended_part(&self.recent, plan.delete, &plan.out)?;
         self.em_dash_tentative = std::mem::take(&mut self.em_dash_next);
@@ -3884,14 +3903,40 @@ impl Engine {
         })
     }
 
+    /// RSI-4: văn bản trước con trỏ = ứng viên vừa nhận + đúng MỘT ký tự trắng.
+    fn space_right_after_accept(&self) -> bool {
+        let Some(acc) = self.last_accepted.as_deref() else {
+            return false;
+        };
+        let n = self.sentence.len();
+        let acc: Vec<char> = acc.chars().collect();
+        n > acc.len()
+            && self.sentence[n - 1].is_whitespace()
+            && self.sentence[n - 1 - acc.len()..n - 1]
+                .iter()
+                .zip(&acc)
+                .all(|(a, b)| a.to_lowercase().eq(b.to_lowercase()))
+    }
+
+    /// `ask`: ai hỏi (RSI-4 — ngưỡng tin cậy chỉ áp cho chữ mờ; Tab nhất quán với chữ mờ đang hiện).
     fn resolve_next_phrase_matches(
         &self,
         vi_on: bool,
         word_cleared: bool,
+        ask: PhraseAsk,
     ) -> Option<NextPhraseMatches> {
         if self.prediction_blocked() || !self.opts.suggest_vn_complete {
             return None;
         }
+        // RSI-4 (P0-8 §6 M3 — ngưỡng tin cậy; chủ repo chọn 2026-11-29: phương án B + "Tab vẫn chèn"):
+        // CHỮ MỜ cụm BẢNG TĨNH ngay sau dấu cách người dùng TỰ gõ ("chúc bạn " → "một ngày tốt lành")
+        // đúng 0/~850 lần trên corpus dev + eval (≈ 1/4 chữ mờ sai) ⇒ không vẽ; chỉ cụm CÁ NHÂN (người
+        // dùng từng gõ) được vẽ ở đó. Tab: chữ mờ cá nhân đang hiện ⇒ chèn ĐÚNG nó (R2-173); không có
+        // chữ mờ ⇒ vẫn dự đoán như R2-120 ("Thank you " + Tab → "very much"). Ctrl+Space không đổi.
+        // Không áp ngay sau khi nhận + một dấu cách (chuỗi R2-173) và ở cuối từ (không dấu cách).
+        let word_start_gate = ask != PhraseAsk::CtrlSpace
+            && self.sentence.last().is_some_and(|c| c.is_whitespace())
+            && !self.space_right_after_accept();
         let mut sentence_tail = self.sentence_tail(64);
         if sentence_tail.trim().is_empty() {
             return None;
@@ -3910,11 +3955,27 @@ impl Engine {
                 sentence_tail = format!("{prefix}{raw_str}");
             }
         }
-        let matches = post::predict::predict_next_phrase_matches_with_personal(
-            &sentence_tail,
-            5,
-            &self.opts.style_words,
-        );
+        let personal_only = word_start_gate
+            .then(|| {
+                post::predict::predict_next_phrase_matches_personal_only(
+                    &sentence_tail,
+                    5,
+                    &self.opts.style_words,
+                )
+            })
+            .filter(|m| !m.is_empty());
+        if word_start_gate && personal_only.is_none() && ask == PhraseAsk::Peek {
+            return None;
+        }
+        let matches = if let Some(m) = personal_only {
+            m
+        } else {
+            post::predict::predict_next_phrase_matches_with_personal(
+                &sentence_tail,
+                5,
+                &self.opts.style_words,
+            )
+        };
         Some(NextPhraseMatches {
             sentence_tail,
             restore_raw_chars,
@@ -4077,7 +4138,12 @@ impl Engine {
         if min_key_words >= 2 && !self.sentence_has_two_words() {
             return None;
         }
-        let pm = self.resolve_next_phrase_matches(vi_on, false)?;
+        let ask = if k.is_ctrl_space() {
+            PhraseAsk::CtrlSpace
+        } else {
+            PhraseAsk::Tab
+        };
+        let pm = self.resolve_next_phrase_matches(vi_on, false, ask)?;
         let plan = self.format_next_phrase(&pm, min_key_words, false)?;
         Some(self.apply_next_phrase_plan(plan))
     }

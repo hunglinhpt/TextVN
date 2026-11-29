@@ -1417,6 +1417,8 @@ pub fn predict_next_phrase_candidates(context_tail: &str, limit: usize) -> Vec<S
 pub struct PhraseMatch {
     pub prediction: std::borrow::Cow<'static, str>,
     pub key_words: usize,
+    /// RSI-4: cụm từ hồ sơ cá nhân (người dùng đã gõ), không phải bảng tĩnh.
+    pub personal: bool,
 }
 
 /// Như [`predict_next_phrase_candidates`] nhưng trả kèm số từ của khoá khớp.
@@ -1433,6 +1435,25 @@ pub fn predict_next_phrase_matches_with_personal(
     limit: usize,
     personal: &[(String, u32)],
 ) -> Vec<PhraseMatch> {
+    next_phrase_matches_impl(context_tail, limit, personal, true)
+}
+
+/// RSI-4: chỉ cụm CÁ NHÂN (bỏ qua bảng tĩnh) — khi ngưỡng tin cậy tắt nguồn tĩnh, cụm cá nhân không
+/// được bị cụm tĩnh chiếm hết `limit` chỗ rồi lọc mất.
+pub(crate) fn predict_next_phrase_matches_personal_only(
+    context_tail: &str,
+    limit: usize,
+    personal: &[(String, u32)],
+) -> Vec<PhraseMatch> {
+    next_phrase_matches_impl(context_tail, limit, personal, false)
+}
+
+fn next_phrase_matches_impl(
+    context_tail: &str,
+    limit: usize,
+    personal: &[(String, u32)],
+    include_static: bool,
+) -> Vec<PhraseMatch> {
     let trimmed_end = context_tail.trim_end_matches([' ', '\t']);
     if trimmed_end.ends_with(['\n', '\r']) {
         return Vec::new();
@@ -1445,7 +1466,7 @@ pub fn predict_next_phrase_matches_with_personal(
     let context_lower = restyle(&trimmed.to_lowercase(), DiacriticStyle::Old);
 
     // (độ dài khoá, trọng số, dự đoán, số từ của khoá)
-    let mut matches: Vec<(usize, u32, std::borrow::Cow<'static, str>, usize)> = Vec::new();
+    let mut matches: Vec<(usize, u32, std::borrow::Cow<'static, str>, usize, bool)> = Vec::new();
 
     // 1. Khớp cụm từ CÁ NHÂN (P7 / Dream RSI evolution):
     // Cụm từ cá nhân (2-4 từ) khớp tiền tố đuôi ngữ cảnh -> dự đoán phần còn lại với boost weight >= 100
@@ -1519,7 +1540,13 @@ pub fn predict_next_phrase_matches_with_personal(
                     if matched_boundary {
                         let cont = words[k..].join(" ");
                         let weight = 100u32.saturating_add((*pcount).min(30));
-                        matches.push((key_norm.len(), weight, std::borrow::Cow::Owned(cont), k));
+                        matches.push((
+                            key_norm.len(),
+                            weight,
+                            std::borrow::Cow::Owned(cont),
+                            k,
+                            true,
+                        ));
                         break;
                     }
                 }
@@ -1538,6 +1565,9 @@ pub fn predict_next_phrase_matches_with_personal(
         (PhraseTable::En, en_phrase_rows()),
         (PhraseTable::Office, office_phrase_rows()),
     ] {
+        if !include_static {
+            break;
+        }
         let buckets = phrase_buckets(rows, table);
         if let Some(&last) = context_lower.as_bytes().last() {
             if let Some(bucket) = buckets.get(&last) {
@@ -1553,11 +1583,12 @@ pub fn predict_next_phrase_matches_with_personal(
     // call site cứng 5 nhưng đề phòng API công khai).
     let mut out: Vec<PhraseMatch> = Vec::with_capacity(limit.min(64));
     if limit <= 32 {
-        for (_, _, pred, key_words) in matches {
+        for (_, _, pred, key_words, personal) in matches {
             if !out.iter().any(|m| m.prediction.as_ref() == pred.as_ref()) {
                 out.push(PhraseMatch {
                     prediction: pred,
                     key_words,
+                    personal,
                 });
                 if out.len() >= limit {
                     break;
@@ -1566,11 +1597,12 @@ pub fn predict_next_phrase_matches_with_personal(
         }
     } else {
         let mut seen = std::collections::HashSet::new();
-        for (_, _, pred, key_words) in matches {
+        for (_, _, pred, key_words, personal) in matches {
             if seen.insert(pred.to_string()) {
                 out.push(PhraseMatch {
                     prediction: pred,
                     key_words,
+                    personal,
                 });
                 if out.len() >= limit {
                     break;
@@ -1589,7 +1621,7 @@ pub fn predict_next_phrase_matches_with_personal(
 fn collect_phrase_matches(
     rows: &[PhraseRow],
     context_lower: &str,
-    out: &mut Vec<(usize, u32, std::borrow::Cow<'static, str>, usize)>,
+    out: &mut Vec<(usize, u32, std::borrow::Cow<'static, str>, usize, bool)>,
 ) {
     for &(key, pred, weight) in rows {
         if !context_lower.ends_with(key) {
@@ -1609,6 +1641,7 @@ fn collect_phrase_matches(
                 weight,
                 std::borrow::Cow::Borrowed(pred),
                 key.split_whitespace().count(),
+                false,
             ));
         }
     }
