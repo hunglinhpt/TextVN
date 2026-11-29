@@ -54,9 +54,9 @@
     "semantic_hash": ""
   },
   "config/src/lib.rs": {
-    "mtime": 1795952548.012362,
-    "seen": 1795953449.3903995,
-    "ast_hash": "5ae5e1ffe98fe807e85348be71869786",
+    "mtime": 1795953743.1963105,
+    "seen": 1795955019.580059,
+    "ast_hash": "64338d4a8b36f28f4b7128c9628bf49a",
     "semantic_hash": ""
   },
   "core/Cargo.toml": {
@@ -288,9 +288,9 @@
     "semantic_hash": ""
   },
   "schemas/config.v1.schema.json": {
-    "mtime": 1795948067.1556535,
-    "seen": 1795949595.2295191,
-    "ast_hash": "0da142d3c0e26ee4fe8f90d12bb75558",
+    "mtime": 1795953743.1968157,
+    "seen": 1795955019.5925672,
+    "ast_hash": "92508f9d7f3565bb3c3d9fb8e2f8a180",
     "semantic_hash": ""
   },
   "spikes/tsf-min/Cargo.toml": {
@@ -762,9 +762,9 @@
     "semantic_hash": ""
   },
   "docs/specs/project-common-errors.md": {
-    "mtime": 1795952581.660561,
-    "seen": 1795953449.4758956,
-    "ast_hash": "83870abe934c3ea4d2d11127530c1d5f",
+    "mtime": 1795954182.31416,
+    "seen": 1795955019.6246564,
+    "ast_hash": "ea26f63e917d0a1899ae4ae154c93aa6",
     "semantic_hash": ""
   },
   "docs/specs/uia-spike.md": {
@@ -1332,9 +1332,9 @@
     "semantic_hash": ""
   },
   "adapters/macos-app/Sources/TextVNAppLib/ConfigModel.swift": {
-    "mtime": 1795948130.8032713,
-    "seen": 1795949595.203996,
-    "ast_hash": "1256186037e5a91f1619b15f9872a636",
+    "mtime": 1795953743.195311,
+    "seen": 1795955019.5685496,
+    "ast_hash": "87c1ec0ec039822ecb44a51576c512de",
     "semantic_hash": ""
   },
   "adapters/macos-app/Sources/TextVNAppLib/IpcServer.swift": {
@@ -1356,9 +1356,9 @@
     "semantic_hash": ""
   },
   "adapters/macos-app/Tests/TextVNAppTests/TextVNAppTests.swift": {
-    "mtime": 1795948116.0818245,
-    "seen": 1795949595.203996,
-    "ast_hash": "3745654756f8bc5f82ea218c43b4fb97",
+    "mtime": 1795953743.1963105,
+    "seen": 1795955019.5685496,
+    "ast_hash": "58952019b3d553560c048ad9201e2f54",
     "semantic_hash": ""
   },
   "adapters/macos-imk/Package.swift": {
@@ -1800,8 +1800,8 @@
     "semantic_hash": ""
   },
   ".github/workflows/ci-macos.yml": {
-    "mtime": 1795952254.7113197,
-    "seen": 1795953449.4428244,
+    "mtime": 1795953478.634641,
+    "seen": 1795955019.606217,
     "ast_hash": "b2970018b7dd7c27247b8e012ec5d81d",
     "semantic_hash": ""
   },
@@ -3030,9 +3030,9 @@
     "semantic_hash": ""
   },
   "docs/specs/dream-rsi.md": {
-    "mtime": 1795948158.670501,
-    "seen": 1795949595.2593498,
-    "ast_hash": "1dd511da70aa3c36865559e2aa585fb9",
+    "mtime": 1795953743.1968157,
+    "seen": 1795955019.623671,
+    "ast_hash": "3871b3cc13f1a75ce0ef8daf9610da50",
     "semantic_hash": ""
   },
   "data/en_compounds.txt": {
@@ -3144,9 +3144,9 @@
     "semantic_hash": ""
   },
   "config/tests/dream_consolidation.rs": {
-    "mtime": 1795313933.7761612,
-    "seen": 1795625356.9785607,
-    "ast_hash": "6223a2b5b7833671a084bad7f0bc1e0c",
+    "mtime": 1795953743.1968157,
+    "seen": 1795955019.580059,
+    "ast_hash": "4b0d7d945eccfc0091b97aed8cab9e65",
     "semantic_hash": ""
   },
   "core/tests/en_office_phrases_10k.rs": {
@@ -3690,9 +3690,9 @@
     "semantic_hash": ""
   },
   "board/src/lib.rs": {
-    "mtime": 1795953176.9526818,
-    "seen": 1795953449.389409,
-    "ast_hash": "f82a9241559f7cb95f9b43ab33ae5681",
+    "mtime": 1795954182.31416,
+    "seen": 1795955019.579059,
+    "ast_hash": "a7e20938dc8f31a60595648e980339d1",
     "semantic_hash": ""
   },
   "board/src/main.rs": {
@@ -4140,9 +4140,9 @@
     "semantic_hash": ""
   },
   "docs/specs/regression-index.md": {
-    "mtime": 1795952581.660561,
-    "seen": 1795953449.4758956,
-    "ast_hash": "f6c090ca805911ad3094bfbfb8203f39",
+    "mtime": 1795954182.31416,
+    "seen": 1795955019.6246564,
+    "ast_hash": "9267f676667db7faf7ca2dabff6884c0",
     "semantic_hash": ""
   },
   "tools/e2e/typing-cases.txt": {
@@ -4497,6 +4497,18 @@
     "mtime": 1795949887.716578,
     "seen": 1795953449.4534297,
     "ast_hash": "11666defafe43116fa2db44996775b5f",
+    "semantic_hash": ""
+  },
+  "config/tests/rsi3b_decay.rs": {
+    "mtime": 1795953743.1968157,
+    "seen": 1795955019.580059,
+    "ast_hash": "e03e8fa69ff38fa59647ecd632e7d4e7",
+    "semantic_hash": ""
+  },
+  "coordination/changes/RSI-3b.md": {
+    "mtime": 1795953743.1968157,
+    "seen": 1795955019.6125445,
+    "ast_hash": "c087988b97a453e9228bcf4e1897f0ea",
     "semantic_hash": ""
   }
 }
