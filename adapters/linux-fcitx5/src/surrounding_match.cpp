@@ -6,9 +6,11 @@
  * hoặc lệch ⇒ trả false ⇒ **không sửa** (chốt chặn "xoá nhầm text lạ" khi
  * buffer engine stale: user bấm chuột đặt caret chỗ khác rồi gõ `.`).
  *
- * Fcitx5 khác IBus: `surroundingText()` là **truy vấn trực tiếp** client (DBus)
- * ⇒ luôn phản ánh document hiện tại (IBus chỉ có **cache** client đẩy lên
- * TRƯỚC khi phím) ⇒ không cần ghép "text vừa commit" như bản IBus.
+ * E115 (sửa nhận định cũ "Fcitx5 truy vấn trực tiếp nên không cần ghép"): `surroundingText()` của
+ * Fcitx5 cũng là **BẢN CACHE** client (fcitx5-gtk `SetSurroundingText`) đẩy lên TRƯỚC khi xử lý
+ * phím — y như IBus. Phím `.` chốt từ đang soạn ("học") rồi kiểm D12: cache chưa có "học" ⇒ lệch ⇒
+ * Mode 2 không bao giờ tự sửa (e2e xfce-x11-fcitx5: `cap_surrounding=1 valid=1 issues=2` rồi
+ * `D12 mismatch`). ⇒ so `trước caret + text vừa commit` (như IBus), vẫn chấp nhận cache đã cập nhật.
  *
  * ---------------------------------------------------------------------------
  * QUY ƯỚC OFFSET CỦA FCITX5 (đây là chỗ đã sai trước đây)
@@ -60,7 +62,7 @@
 namespace textvn {
 
 bool surroundingTextBeforeCaretMatches(const std::string &text, unsigned int cursorChars,
-                                        const std::string &expected) {
+                                        const std::string &expected, const std::string &committed) {
     if (expected.empty()) return false; /* không có gì để đối chiếu ⇒ fail-safe */
     /* Text của client phải là UTF-8 hợp lệ (Fcitx5 tự invalidate nếu không)
      * — nếu không hợp lệ ⇒ không xác minh được ⇒ fail-safe. */
@@ -72,8 +74,6 @@ bool surroundingTextBeforeCaretMatches(const std::string &text, unsigned int cur
      * TUYỆT ĐỐI không so cả phần SAU caret — sẽ khớp nhầm rồi xoá nhầm vùng
      * khác. */
     if (cursorChars > textChars) return false;
-    /* Vùng trước caret có ít ký tự hơn `expected` ⇒ không thể là hậu tố. */
-    if (cursorChars < expectedChars) return false;
     /* Dịch offset KÝ TỰ → offset BYTE.
      * Header fcitx5 `src/lib/fcitx-utils/utf8.h`:
      *     /// get the byte length of next N utf-8 character.
@@ -83,6 +83,16 @@ bool surroundingTextBeforeCaretMatches(const std::string &text, unsigned int cur
     const ssize_t cursorBytes = fcitx::utf8::ncharByteLength(text.begin(), cursorChars);
     if (cursorBytes < 0 || static_cast<size_t>(cursorBytes) > text.size()) return false;
     const std::string before = text.substr(0, static_cast<size_t>(cursorBytes));
+    /* E115: cache chưa có text vừa commit ⇒ ghép rồi so (chỉ khi `committed` là UTF-8 hợp lệ). */
+    if (!committed.empty() &&
+        fcitx::utf8::lengthValidated(committed) != fcitx::utf8::INVALID_LENGTH) {
+        const std::string merged = before + committed;
+        if (lc_text_ends_with(merged.data(), merged.size(), expected.data(), expected.size()) != 0) {
+            return true;
+        }
+    }
+    /* Vùng trước caret có ít ký tự hơn `expected` ⇒ không thể là hậu tố. */
+    if (cursorChars < expectedChars) return false;
     /* So hậu tố bằng hàm DÙNG CHUNG của linux-common (G15). Hàm đó so byte,
      * nhưng lát "trước caret" đã CĂN theo ranh giới ký tự và cả hai chuỗi là
      * UTF-8 hợp lệ ⇒ tương đương so theo KÝ TỰ Unicode (xem comment trong
@@ -91,12 +101,13 @@ bool surroundingTextBeforeCaretMatches(const std::string &text, unsigned int cur
                               expected.size()) != 0;
 }
 
-bool textBeforeCaretMatches(fcitx::InputContext *ic, const std::string &expected) {
+bool textBeforeCaretMatches(fcitx::InputContext *ic, const std::string &expected,
+                            const std::string &committed) {
     if (!ic || expected.empty()) return false;
     const fcitx::SurroundingText &surrounding = ic->surroundingText();
     if (!surrounding.isValid()) return false;
     return surroundingTextBeforeCaretMatches(surrounding.text(), surrounding.cursor(),
-                                             expected);
+                                             expected, committed);
 }
 
 } // namespace textvn

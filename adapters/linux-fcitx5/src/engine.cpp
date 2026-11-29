@@ -908,7 +908,8 @@ void TextVNEngine::syncAssistState(TextVNState *) {
 }
 
 bool TextVNEngine::checkAndApplyAssist(TextVNState *st, uint32_t triggerChar,
-                                      bool isSentenceTrigger, bool planEaten, bool allowDisplay) {
+                                      bool isSentenceTrigger, bool planEaten, bool allowDisplay,
+                                      const std::string &committed) {
     if (!st || !st->inst || !st->ic || isTerminalState(st) ||
         st->ic->capabilityFlags().testAny(fcitx::CapabilityFlag::PasswordOrSensitive)) {
         return planEaten;
@@ -991,7 +992,7 @@ bool TextVNEngine::checkAndApplyAssist(TextVNState *st, uint32_t triggerChar,
                                                        sizeof(expected))) {
                     return planEaten; /* không xác minh được ⇒ KHÔNG sửa */
                 }
-                if (!textBeforeCaretMatches(st->ic, expected)) {
+                if (!textBeforeCaretMatches(st->ic, expected, committed)) {
                     if (dbg) lc_log(LC_LOG_INFO, "Fcitx5", "assist autofix: D12 mismatch (no fix)");
                     return planEaten; /* lệch ⇒ KHÔNG sửa (fail-safe, D12) */
                 }
@@ -1505,10 +1506,13 @@ bool TextVNEngine::handleKey(TextVNState *st, const fcitx::Key &key, fcitx::KeyS
         sendDeleteBefore(st, plan.delete_before);
     }
 
+    /* E115: text chốt trong phím này — surrounding của client là cache TRƯỚC phím (D12 phải ghép). */
+    std::string committedUtf8;
     if (plan.end) {
         size_t n = 0;
         const uint32_t *t = lc_plan_commit_text(&st->comp, &plan, &n);
         commitText(st, t, n);
+        committedUtf8 = utf32ToUtf8(t, n);
         if (plan.cursor_left > 0) {
             st->eshRoute = LC_ESH_FEED_RESYNC; /* session chưa phát lệnh dời caret (Math) */
             /* R2-166: commit đã gom tới app TRƯỚC các phím Left; mỗi phím gửi nhấn LẪN nhả
@@ -1538,7 +1542,8 @@ bool TextVNEngine::handleKey(TextVNState *st, const fcitx::Key &key, fcitx::KeyS
         bool isSentence = (triggerKind == IME_ASSIST_TRIGGER_SENTENCE);
         /* R2-155: phím trigger chỉ kiểm tra + tự sửa (Mode 2); danh sách hiện khi dừng gõ. */
         st->assistAutofixed = false;
-        const bool eaten = checkAndApplyAssist(st, k.ch, isSentence, plan.eaten != 0, false);
+        const bool eaten =
+            checkAndApplyAssist(st, k.ch, isSentence, plan.eaten != 0, false, committedUtf8);
         if (st->assistAutofixed) {
             st->assistAutofixed = false;
             st->eshRoute = LC_ESH_FEED_RESYNC; /* trợ lý (SF-5 chưa vào session) sửa câu */

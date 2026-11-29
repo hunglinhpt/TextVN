@@ -491,7 +491,7 @@ fn check_ref(
                 let declared = t.lines().any(|l| {
                     let lang = if file.ends_with(".rs") {
                         "rs"
-                    } else if file.ends_with(".c") {
+                    } else if file.ends_with(".c") || file.ends_with(".cpp") {
                         "c"
                     } else {
                         "swift"

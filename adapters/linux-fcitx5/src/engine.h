@@ -116,8 +116,9 @@ private:
     void hidePreview(TextVNState *st);
     /* R2-131: bước "sửa hết" của phím tắt trợ lý (Ctrl+Space). */
     bool hotkeyFixSentence(TextVNState *st);
+    /* E115: `committed` = text vừa commit trong phím này (surrounding là cache TRƯỚC phím). */
     bool checkAndApplyAssist(TextVNState *st, uint32_t triggerChar, bool isSentenceTrigger, bool planEaten,
-                             bool allowDisplay);
+                             bool allowDisplay, const std::string &committed = std::string());
     /* R2-155: dừng gõ đủ LC_ASSIST_IDLE_MS thì mới kiểm tra câu và hiện danh sách. */
     void assistIdleCancel(TextVNState *st);
     void assistIdleArm(TextVNState *st);

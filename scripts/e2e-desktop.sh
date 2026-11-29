@@ -506,13 +506,8 @@ case "$DE" in
             run_cases "$win" || rc=$?
             if [[ $rc -eq 0 ]]; then toggle_case "$win" || rc=$?; fi
             if [[ $rc -eq 0 ]]; then ctrl_hold_case "$win" || rc=$?; fi
-            # E115 (lỗi đã biết, đang chẩn đoán — SF-11): Trợ lý Mode 2 chưa tự sửa câu trong Mousepad qua
-            # Fcitx5/X11. Ca này chỉ CẢNH BÁO có mã theo dõi để main giữ bằng chứng CI thật cho mọi ca khác
-            # (gõ, Ctrl+Shift, Ctrl tap, shadow 0 lệch vẫn chặt); gỡ ngoại lệ khi E115 đóng.
-            if [[ $rc -eq 0 ]] && ! assist_case "$win"; then
-                echo "::warning title=E115 lỗi đã biết::Fcitx5/X11 Trợ lý Mode 2 chưa tự sửa câu trong Mousepad (SF-11)"
-                echo "--- textvn.log (assist, E115):"; assist_log
-            fi
+            # E115 (đã sửa — SF-13): D12 của Fcitx5 ghép text vừa chốt vào cache surrounding ⇒ ca Trợ lý CHẶT.
+            if [[ $rc -eq 0 ]]; then assist_case "$win" || rc=$?; fi
             shadow_check "$T/shadow.log" || rc=$?
             if [[ $rc -ne 0 ]]; then
                 echo "--- fcitx5 IM: $(fcitx5-remote -n 2>&1) · GTK_IM_MODULE=$GTK_IM_MODULE"

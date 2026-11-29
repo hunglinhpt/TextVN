@@ -24,12 +24,17 @@
 
 namespace textvn {
 
-/* Hàm thuần — không cần InputContext (test được độc lập). */
+/* Hàm thuần — không cần InputContext (test được độc lập).
+ * E115: `committed` = text adapter VỪA commit trong phím này (rỗng nếu không). Surrounding text của
+ * Fcitx5 là BẢN CACHE client (fcitx5-gtk…) gửi lên TRƯỚC phím ⇒ chưa có phần đó ⇒ so `trước caret +
+ * committed`; frontend đã cập nhật cache (chứa sẵn `committed`) vẫn khớp với `trước caret`. */
 bool surroundingTextBeforeCaretMatches(const std::string &text, unsigned int cursorChars,
-                                        const std::string &expected);
+                                        const std::string &expected,
+                                        const std::string &committed = std::string());
 
 /* Bọc InputContext: đọc surrounding text + caret của client rồi gọi hàm thuần. */
-bool textBeforeCaretMatches(fcitx::InputContext *ic, const std::string &expected);
+bool textBeforeCaretMatches(fcitx::InputContext *ic, const std::string &expected,
+                            const std::string &committed = std::string());
 
 } // namespace textvn
 

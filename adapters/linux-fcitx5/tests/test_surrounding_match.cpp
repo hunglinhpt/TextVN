@@ -55,6 +55,23 @@ size_t charCount(const char *s) {
     return n;
 }
 
+/* E115: surrounding text của Fcitx5 là cache client gửi TRƯỚC phím ⇒ chưa có từ vừa chốt ở phím `.` ⇒
+ * D12 phải ghép `committed` (như IBus). Cache "tôi sẽ mất " (11 ký tự), từ vừa chốt "mãi", đuôi engine
+ * "tôi sẽ mất mãi" (14 ký tự). */
+void test_e115_cache_before_key_merges_committed(FakeInputContext &ic) {
+    const std::string cacheBefore = std::string(kFirstPart) + " ";
+    const std::string tail = std::string(kFirstPart) + " " + kLastWord;
+    ic.surroundingText().setText(cacheBefore, 11, 11);
+    assert(!textBeforeCaretMatches(&ic, tail));           /* không ghép ⇒ lệch (lỗi cũ) */
+    assert(textBeforeCaretMatches(&ic, tail, kLastWord)); /* ghép ⇒ khớp */
+    assert(!textBeforeCaretMatches(&ic, tail, "xyz"));    /* ghép sai ⇒ vẫn lệch */
+    /* Frontend đã cập nhật cache (chứa sẵn từ vừa chốt) ⇒ vẫn khớp. */
+    ic.surroundingText().setText(tail, 14, 14);
+    assert(textBeforeCaretMatches(&ic, tail, kLastWord));
+    /* Hàm thuần: caret giữa câu, phần sau caret không bao giờ được tính. */
+    assert(!surroundingTextBeforeCaretMatches(kSentence, 10, kSentence, ""));
+}
+
 } // namespace
 
 int main() {
@@ -104,6 +121,9 @@ int main() {
     assert(textBeforeCaretMatches(&ic, "viet"));
     assert(!textBeforeCaretMatches(&ic, "vie"));
     assert(!textBeforeCaretMatches(&ic, "xiet"));
+
+    /* ---- 9) E115 ---- */
+    test_e115_cache_before_key_merges_committed(ic);
 
     std::printf("test_fcitx5_surrounding_match: OK\n");
     return 0;
