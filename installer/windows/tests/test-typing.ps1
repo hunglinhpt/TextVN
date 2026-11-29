@@ -460,6 +460,14 @@ $trace = Join-Path $env:TEMP 'textvn-tsf-trace.log'
 Remove-Item $trace -ErrorAction SilentlyContinue
 $env:TEXTVN_TSF_TRACE = $trace
 
+# SF-SO phase 2c: engine-owning session runs as a shadow of the TIP and compares every key
+# (field names + counts only, no typed text - G8). Report-only for now: the shadow must be on
+# and must compare keys; mismatches are printed + put in the step summary but do not fail yet.
+$shadowLog = Join-Path $env:TEMP 'textvn-session-shadow.log'
+Remove-Item $shadowLog -ErrorAction SilentlyContinue
+$env:TEXTVN_SESSION_SHADOW = '1'
+$env:TEXTVN_SESSION_SHADOW_LOG = $shadowLog
+
 foreach ($a in $apps) {
     Add-Content -Path $trace -Value ("=== " + $a.Name)
     $app = Open-App $a.Name $a.Exe
@@ -507,6 +515,22 @@ if ($script:fail -gt 0) {
     throw "$($script:fail) typing case(s) failed"
 }
 Write-Host 'typing: OK'
+
+# SF-SO phase 2c report (see above). Missing "on"/"comparing" = the shadow did not run = red.
+$shadowLines = @()
+if (Test-Path $shadowLog) { $shadowLines = @(Get-Content $shadowLog) }
+$shadowOn = @($shadowLines | Where-Object { $_ -match 'SF-SO shadow on' }).Count
+$shadowCmp = @($shadowLines | Where-Object { $_ -match 'SF-SO shadow comparing keys' }).Count
+$shadowMis = @($shadowLines | Where-Object { $_ -match 'SF-SO shadow mismatch' })
+Write-Host ('SF-SO shadow (TSF): on={0} comparing={1} mismatches={2}' -f $shadowOn, $shadowCmp, $shadowMis.Count)
+$shadowMis | Select-Object -First 40 | Out-Host
+$shadowLines | Where-Object { $_ -match 'SF-SO shadow summary' } | Out-Host
+if ($env:GITHUB_STEP_SUMMARY) {
+    Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value ('SF-SO shadow (TSF): on={0} comparing={1} mismatches={2}' -f $shadowOn, $shadowCmp, $shadowMis.Count)
+}
+if ($shadowOn -eq 0 -or $shadowCmp -eq 0) {
+    throw 'SF-SO shadow (TSF) did not run (no "SF-SO shadow on" / "comparing keys" in the shadow log)'
+}
 } finally {
     if ($script:ownedEditor) {
         Stop-Process -Id $script:ownedEditor.Id -Force -ErrorAction SilentlyContinue

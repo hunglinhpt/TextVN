@@ -87,6 +87,7 @@ pub struct ActiveAssist {
 /// Đánh dấu popup đang hiện là popup on-demand (Ctrl+Space) — R2-122.
 #[cfg(windows)]
 fn mark_assist_on_demand(shared: &TsfShared) {
+    shared.with_engine_shadow(|s| s.note(crate::engine_shadow::Route::FeedResync));
     let view = match shared.assist.try_borrow_mut() {
         Ok(mut slot) => slot.as_mut().map(|active| {
             active.on_demand = true;
@@ -166,11 +167,14 @@ pub struct TsfShared {
     pub shadow_session: RefCell<Option<textvn_session::Session>>,
     pub shadow_origin: std::time::Instant,
     pub shadow_mismatches: Cell<u32>,
+    /// SF-SO pha 2c (`TEXTVN_SESSION_SHADOW=1`): session CÓ engine chạy bóng, so từng phím.
+    pub engine_shadow: RefCell<Option<crate::engine_shadow::EngineShadow>>,
 }
 
 #[cfg(windows)]
 impl TsfShared {
     pub fn new(tid: u32, ipc: &'static IpcClient, thread: ThreadState) -> Self {
+        let engine_shadow = crate::engine_shadow::EngineShadow::from_env(thread.last_config_json());
         let shadow_session = if std::env::var_os("TEXTVN_SESSION_SHADOW").is_some_and(|v| v == "1")
         {
             Some(textvn_session::Session::new(textvn_session::Caps::none()))
@@ -201,6 +205,36 @@ impl TsfShared {
             shadow_session: RefCell::new(shadow_session),
             shadow_origin: std::time::Instant::now(),
             shadow_mismatches: Cell::new(0),
+            engine_shadow: RefCell::new(engine_shadow),
+        }
+    }
+
+    /// SF-SO pha 2c: chạy `f` trên shadow engine nếu đang bật (no-op khi tắt / đang mượn).
+    pub fn with_engine_shadow(&self, f: impl FnOnce(&mut crate::engine_shadow::EngineShadow)) {
+        if let Ok(mut g) = self.engine_shadow.try_borrow_mut() {
+            if let Some(s) = g.as_mut() {
+                f(s);
+            }
+        }
+    }
+
+    /// SF-SO pha 2c: chữ đang soạn của mã cũ (để ghi "đã chốt" khi composition kết thúc).
+    fn shadow_note_commit_current(&self) {
+        if self
+            .engine_shadow
+            .try_borrow()
+            .map(|g| g.is_none())
+            .unwrap_or(true)
+        {
+            return;
+        }
+        let text: String = self
+            .comp_text
+            .try_borrow()
+            .map(|t| t.iter().collect())
+            .unwrap_or_default();
+        if !text.is_empty() {
+            self.with_engine_shadow(|s| s.legacy_sent(0, &text));
         }
     }
 
@@ -306,6 +340,14 @@ impl TsfShared {
 
     /// Bỏ composition khỏi state; trả về object để caller kết thúc nó trong session.
     pub fn take_composition(&self) -> Option<ITfComposition> {
+        if self
+            .composition
+            .try_borrow()
+            .map(|c| c.is_some())
+            .unwrap_or(false)
+        {
+            self.shadow_note_commit_current();
+        }
         if let Ok(mut text) = self.comp_text.try_borrow_mut() {
             text.clear();
         }
@@ -322,6 +364,10 @@ impl TsfShared {
             if let Ok(mut thread) = self.thread.try_borrow_mut() {
                 if thread.reload_config_from_file().is_ok() {
                     self.config_seen.set(latest);
+                    if let Some(json) = thread.last_config_json() {
+                        let json = json.to_owned();
+                        self.with_engine_shadow(|s| s.reload_config(&json));
+                    }
                 }
             }
         }
@@ -331,6 +377,7 @@ impl TsfShared {
     fn absorb_termination(&self, comp: &mut Option<ITfComposition>) {
         if self.terminated.take() {
             *comp = None;
+            self.with_engine_shadow(|s| s.resync());
             if let Ok(mut text) = self.comp_text.try_borrow_mut() {
                 text.clear();
             }
@@ -479,6 +526,12 @@ impl KeyEditSession {
             _ => false,
         };
         if !allowed {
+            let terminal = shared
+                .thread
+                .try_borrow()
+                .map(|t| t.engine.is_terminal())
+                .unwrap_or(false);
+            shared.with_engine_shadow(|s| s.set_field(true, terminal));
             finish(ec, comp, shared);
             return false;
         }
@@ -494,6 +547,8 @@ impl KeyEditSession {
                 .unwrap_or(false);
             if !has_sel {
                 if let Some(eaten) = hotkey_fix_sentence(&self.shared, &self.ctx, ec, comp) {
+                    // SF-SO: trợ lý (SF-5 chưa vào session) sửa câu ⇒ nhánh riêng adapter.
+                    shared.with_engine_shadow(|s| s.note(crate::engine_shadow::Route::Resync));
                     return eaten;
                 }
             }
@@ -509,6 +564,9 @@ impl KeyEditSession {
                     _ => {
                         thread.engine.reset();
                         drop(thread);
+                        shared.with_engine_shadow(|s| {
+                            s.note(crate::engine_shadow::Route::FeedResync);
+                        });
                         finish(ec, comp, shared);
                         return false;
                     }
@@ -529,6 +587,10 @@ impl KeyEditSession {
         // huyền kiểu Windows dead-key không bao giờ xuất hiện (bug chủ repo).
         if step.action == textvn_ffi::ACTION_PASS {
             let armed = shared.dead_key_armed.get();
+            if armed {
+                // SF-SO: dead key của layout Windows — năng lực OS, session chưa mô hình.
+                shared.with_engine_shadow(|s| s.note(crate::engine_shadow::Route::FeedResync));
+            }
             let is_oem_or_ctrl_char = match self.key {
                 KeyKind::Char(_) => self.mods & (0x2 | 0x4) != 0, // Ctrl/Alt combo
                 KeyKind::Other => self.mods == 0 || self.mods & 0x1 != 0, // OEM phím đặc biệt
@@ -1310,6 +1372,10 @@ pub fn commit_emoji_glyph(shared: &Rc<TsfShared>, ctx: Option<&ITfContext>, glyp
     if glyph.is_empty() {
         return;
     }
+    shared.with_engine_shadow(|s| {
+        s.note(crate::engine_shadow::Route::Resync);
+        s.resync_if_idle();
+    });
     if let Ok(mut thread) = shared.thread.try_borrow_mut() {
         thread.engine.emoji_record_use(glyph);
     }
@@ -1553,6 +1619,10 @@ pub fn apply_assist_suggestion(
     ctx: Option<&ITfContext>,
     issue_index: usize,
 ) -> bool {
+    shared.with_engine_shadow(|s| {
+        s.note(crate::engine_shadow::Route::Resync);
+        s.resync_if_idle();
+    });
     let taken = shared
         .assist
         .try_borrow_mut()
@@ -1952,6 +2022,10 @@ pub fn apply_sentence_auto_fix(
     ec: u32,
     check: &AssistCheck,
 ) -> bool {
+    // SF-SO: tự sửa câu (SF-5 chưa vào session): trong phím ⇒ không so phím đó; ngoài phím
+    // (timer idle) ⇒ resync ngay.
+    shared.with_engine_shadow(|s| s.note(crate::engine_shadow::Route::FeedResync));
+    shared.with_engine_shadow(|s| s.resync_if_idle());
     // R-11: khi core không đếm được glyph (borrow lỗi / engine lỗi) ⇒ **fail-safe**
     // trả 0 ⇒ `plan_sentence_auto_fix` trả `None` ⇒ **không sửa**. Tuyệt đối
     // KHÔNG fallback `chars().count()`: số char ≠ số glyph ở VNI/TCVN3 ⇒ xoá
@@ -2591,6 +2665,9 @@ fn finish(ec: u32, comp: &mut Option<ITfComposition>, shared: &TsfShared) {
     // composition kết thúc/focus đổi phải disarm để letter kế không bị
     // forward nhầm (OS dead-key đã hủy theo context).
     shared.dead_key_armed.set(false);
+    if comp.is_some() {
+        shared.shadow_note_commit_current();
+    }
     if let Some(c) = comp.take() {
         // SAFETY: đang ở trong DoEditSession với ec hợp lệ.
         let _ = unsafe { c.EndComposition(ec) };
@@ -2604,6 +2681,40 @@ fn finish(ec: u32, comp: &mut Option<ITfComposition>, shared: &TsfShared) {
 /// Áp kế hoạch vào document. Lỗi bất kỳ → `Err` để caller fail-open.
 #[cfg(windows)]
 fn apply_plan(
+    shared: &Rc<TsfShared>,
+    ctx: &ITfContext,
+    ec: u32,
+    sel: &ITfRange,
+    comp: &mut Option<ITfComposition>,
+    plan: &CompositionPlan,
+) -> Result<()> {
+    apply_plan_inner(shared, ctx, ec, sel, comp, plan)?;
+    // SF-SO pha 2c: kết quả mã cũ của phím — xoá trước composition + chữ được chốt.
+    if shared
+        .engine_shadow
+        .try_borrow()
+        .map(|g| g.is_some())
+        .unwrap_or(false)
+    {
+        let committed: String = if plan.end {
+            match &plan.text {
+                Some(t) => t.iter().collect(),
+                None => shared
+                    .comp_text
+                    .try_borrow()
+                    .map(|t| t.iter().collect())
+                    .unwrap_or_default(),
+            }
+        } else {
+            String::new()
+        };
+        shared.with_engine_shadow(|s| s.legacy_sent(u32::from(plan.delete_before), &committed));
+    }
+    Ok(())
+}
+
+#[cfg(windows)]
+fn apply_plan_inner(
     shared: &Rc<TsfShared>,
     ctx: &ITfContext,
     ec: u32,

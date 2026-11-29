@@ -124,7 +124,52 @@
     diễn ⇒ thêm gate `cargo xtask c-literals` (`758dde35`).
   - Test C giữ đồng hồ đứng yên nên debounce 250 ms của phím chuyển nuốt lần đổi thứ hai. Shadow bắt
     đúng; test nay cho thời gian trôi (`d77f6c9b`).
-- **Chưa phủ**: shadow Fcitx5 đã nối nhưng e2e desktop hiện chỉ bật shadow ở phiên IBus (Xfce).
+- **Chưa phủ**: shadow Fcitx5 đã nối và e2e Sway/Fcitx5 đã bật nó (`3dcddfe6`), nhưng phiên Sway headless
+  vẫn dừng ở giới hạn môi trường có sẵn (mã 3: `wtype` không đưa phím tới app ngay cả khi CHƯA có bộ
+  gõ). Fcitx5 vì vậy chỉ được phủ bằng mã chung `lc_engine_shadow` + build, chưa có gõ thật.
+
+### Pha 2c.2 — đo hiệu năng `session_event` có engine (P0-6 §9) — ĐO XONG, CHỜ COMMIT
+> Mã bench nằm ở `tools/bench/src/main.rs`, tệp đang được `claude-opus-7e41b2d9` giữ cho RSI-3. Patch
+> để ở `target/sf5-park/session_event_bench.patch`, đã nhắn qua board để gộp hoặc nhả tệp.
+
+- `textvn-bench` thêm `session_event`: session có engine, cùng chuỗi gõ và cách đo `ime_key`
+  (KeyDown chữ thường, reset mỗi từ).
+- Ngân sách tương đối kiểm ngay trong cùng lượt đo (`check_session_budget`): `p99 ≤ ime_key p99 + 10 µs`.
+  Không cần baseline nên không vướng luật "baseline phải ghi từ CI" (R2-176).
+- Số đo máy dev Windows (tải CPU ~31%), mỗi từ:
+
+  | Phép đo | p50 | p99 |
+  |---|---|---|
+  | `ime_key` | 0,64 µs | 1,1 µs |
+  | `session_event` | 3,4 µs | 7,6 µs |
+
+  Đạt ngân sách (≤ 11,1 µs), nhưng biên không rộng. Chi phí chính là ảnh chụp session để hoàn nguyên
+  khi tràn bộ đệm (clone engine mỗi sự kiện), nên đây là chỗ tối ưu đầu tiên nếu CI ARM sát ngưỡng.
+- Test `session_event_ngan_sach_tuong_doi_p0_6_s9`: đúng mép đạt, vượt 1 ns đỏ, baseline thiếu
+  `session_event` không làm `compare` đỏ.
+
+### Pha 2c.3 — lệch session/TSF + shadow ENGINE trong TSF — XONG (shadow đang ở chế độ báo cáo)
+- **E103** (`62febb55`): session đưa MỌI key-up của Ctrl cho engine ⇒ giữ Ctrl lâu (Ctrl+click,
+  Ctrl+lăn chuột) vẫn khôi phục/khoá từ. Cả 3 adapter chỉ tính nhấn-thả ≤ 400 ms (R2-143). Kèm 2 test
+  và ca e2e gõ thật `ctrl_hold_case` (Xfce/IBus, shadow bật).
+- **E104** (`75b56c8a`): cổng chord TSF của session chặn Ctrl+Space và AltGr Math; TSF thật chừa cả
+  hai và chặn `VK_PROCESSKEY`.
+- **`adapters/windows-tsf/src/engine_shadow.rs`**: session có engine (chính sách TSF) chạy bóng TIP khi
+  `TEXTVN_SESSION_SHADOW=1`.
+  - Mỗi phím so: ăn/forward, ký tự xoá, chữ được chốt (`apply_plan`, `finish`, `take_composition`),
+    chữ đang soạn sau phím, chế độ Việt/Anh.
+  - Key-up trùng (pha test + pha thật) chỉ đưa một lần.
+  - Nhánh riêng adapter (overlay/undo/sửa câu của trợ lý, Emoji, chuyển mã, phím tắt Math, ô do hook
+    sở hữu, focus không phải ô nhập, dead key của layout) ⇒ bỏ qua / resync. Document đổi NGOÀI phím
+    (timer trợ lý, chuột chọn Emoji/gợi ý) ⇒ `resync_if_idle`.
+  - G8: log chỉ tên trường + số đếm vào `TEXTVN_SESSION_SHADOW_LOG`.
+- **Test** `tsf_engine_shadow_matches_small_legacy_loop`: vòng lặp TSF cũ thu nhỏ (planner dùng chung
+  + cổng chord/Mode EN + đổi Việt/Anh) 0 lệch; khai sai ⇒ đếm lệch; `Skip`/`Resync`; key-up trùng.
+- **e2e** `installer/windows/tests/test-typing.ps1` (Notepad/WordPad/editor thêm, gõ TSF thật): bật
+  shadow và **đỏ nếu shadow không chạy**. Lệch hiện CHỈ BÁO (log + step summary), chưa làm đỏ CI:
+  lượt chạy thật đầu tiên trên CUAS/RichEdit có thể còn lệch đã biết (TSF reset engine sau chord bị chặn,
+  session thì không), không được làm đỏ CI của mọi agent trước khi đọc số liệu. Bật chế độ chặt sau khi
+  sửa hết lệch.
 
 ### Còn lại (pha 2c+)
 - **Shadow thật**: IBus/Fcitx5/IMK tạo session `ENGINE` song song, so lệnh từng phím với mã cũ
@@ -270,8 +315,57 @@ Read the key path of ALL 3 old adapters (not just the simulator) before running 
     class E33 recurred ⇒ new gate `cargo xtask c-literals` (`758dde35`).
   - The C test froze the clock, so the 250 ms toggle debounce swallowed the second switch. The shadow
     caught it correctly; the test now advances time (`d77f6c9b`).
-- **Not covered yet**: the Fcitx5 shadow is wired, but the desktop e2e only turns the shadow on in the
-  IBus session (Xfce).
+- **Not covered yet**: the Fcitx5 shadow is wired and the Sway/Fcitx5 e2e turns it on (`3dcddfe6`),
+  but the headless Sway session still stops at its existing environment limit (code 3: `wtype` does not
+  deliver keys to the app even BEFORE any input method). Fcitx5 is therefore covered only by the shared
+  `lc_engine_shadow` code + build, not by real typing yet.
+
+### Phase 2c.2 — performance of `session_event` with an engine (P0-6 §9) — MEASURED, WAITING TO COMMIT
+> The bench code is in `tools/bench/src/main.rs`, which `claude-opus-7e41b2d9` holds for RSI-3. The patch
+> is parked at `target/sf5-park/session_event_bench.patch`; the owner was asked via the board to fold it
+> in or release the file.
+
+- `textvn-bench` adds `session_event`: a session with an engine, same typing strings and method as
+  `ime_key` (lowercase KeyDown, reset per word).
+- The relative budget is checked within the same run (`check_session_budget`):
+  `p99 ≤ ime_key p99 + 10 µs`. It needs no baseline, so it does not hit the "baselines must be recorded
+  on CI" rule (R2-176).
+- Windows dev machine numbers (CPU load ~31%), per word:
+
+  | Measurement | p50 | p99 |
+  |---|---|---|
+  | `ime_key` | 0.64 µs | 1.1 µs |
+  | `session_event` | 3.4 µs | 7.6 µs |
+
+  Within budget (≤ 11.1 µs), but the margin is not wide. Most of the cost is the session snapshot used
+  to roll back on buffer overflow (cloning the engine per event), so that is the first thing to optimise
+  if the ARM CI gets close to the limit.
+- Test `session_event_ngan_sach_tuong_doi_p0_6_s9`: exactly at the edge passes, 1 ns over fails, a
+  baseline without `session_event` does not make `compare` fail.
+
+### Phase 2c.3 — session/TSF gaps + ENGINE shadow in TSF — DONE (shadow in report mode)
+- **E103** (`62febb55`): the session passed EVERY Ctrl key-up to the engine, so holding Ctrl (Ctrl+click,
+  Ctrl+wheel) still restored/locked the word. All 3 adapters only count a press-release <= 400 ms
+  (R2-143). With 2 tests and the real-typing e2e case `ctrl_hold_case` (Xfce/IBus, shadow on).
+- **E104** (`75b56c8a`): the session's TSF chord gate blocked Ctrl+Space and Math AltGr; real TSF exempts
+  both and gates `VK_PROCESSKEY`.
+- **`adapters/windows-tsf/src/engine_shadow.rs`**: a session with an engine (TSF policy) shadows the TIP
+  when `TEXTVN_SESSION_SHADOW=1`.
+  - Compared per key: eat/forward, characters deleted, text committed (`apply_plan`, `finish`,
+    `take_composition`), the composing text after the key, Vietnamese/English mode.
+  - Duplicate key-ups (test phase + real phase) are fed once.
+  - Adapter-only branches (assistant overlay/undo/sentence fix, Emoji, transcode, Math hotkeys,
+    hook-owned fields, non-text focus, layout dead keys) ⇒ skip / resync. Document changes OUTSIDE a key
+    (assistant timer, mouse-picked Emoji/suggestion) ⇒ `resync_if_idle`.
+  - G8: the log has field names + counts only, in `TEXTVN_SESSION_SHADOW_LOG`.
+- **Test** `tsf_engine_shadow_matches_small_legacy_loop`: a small old-TSF loop (shared planner + chord/
+  Mode EN gate + Vietnamese/English switch) has 0 mismatches; wrong reports count; `Skip`/`Resync`;
+  duplicate key-ups.
+- **e2e** `installer/windows/tests/test-typing.ps1` (Notepad/WordPad/extra editors, real TSF typing):
+  turns the shadow on and **fails if the shadow did not run**. Mismatches are REPORT-ONLY for now (log +
+  step summary), not CI-red: the first real run on CUAS/RichEdit may still show known gaps (TSF resets
+  the engine after a gated chord, the session does not), and must not turn every agent's CI red before
+  the numbers are read. Strict mode follows once all mismatches are fixed.
 
 ### Remaining (phase 2c+)
 - **Real shadow**: IBus/Fcitx5/IMK create an `ENGINE` session alongside, compare commands per key with

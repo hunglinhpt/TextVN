@@ -21,6 +21,8 @@ use textvn_strategy::{Strategy, IME_FIELD_ADDRESS_BAR, IME_FIELD_BODY, IME_FIELD
 pub mod assist;
 pub mod compose;
 pub mod emoji_picker;
+/// SF-SO pha 2c: session có engine chạy bóng mã cũ (`TEXTVN_SESSION_SHADOW=1`).
+pub mod engine_shadow;
 #[cfg(windows)]
 pub mod os_spell;
 pub mod overlay;
@@ -293,6 +295,8 @@ pub struct ThreadState {
     math_enabled: bool,
     /// P11/E62: `config.math.altgr_enabled` — cho phép phím tắt AltGr (`Ctrl+Alt+<phím>`) vào engine.
     math_altgr_enabled: bool,
+    /// SF-SO pha 2c: config hợp lệ gần nhất (văn bản JSON) — shadow session dùng ĐÚNG config này.
+    last_config_json: Option<String>,
     /// `config.assist.auto_fix` của lần nạp config gần nhất (AS-050 · Mode 2 / A3).
     assist_auto_fix: textvn_config::AssistAutoFix,
     /// `config.assist.mode` của lần nạp config gần nhất (AS-050 · Mode 1/2).
@@ -338,6 +342,7 @@ impl ThreadState {
             suggest_enabled: textvn_config::SuggestSettings::default().enabled,
             math_enabled: textvn_config::Config::default().math.enabled,
             math_altgr_enabled: textvn_config::Config::default().math.altgr_enabled,
+            last_config_json: None,
             assist_auto_fix: textvn_config::AssistAutoFix::default(),
             // Vòng 34 (audit A2): fresh-install chưa có config.json — enum
             // `#[default] Off` làm trợ lý CHẾT hoàn toàn (đúng lớp lỗi F-A mà
@@ -486,6 +491,7 @@ impl ThreadState {
             self.suggest_enabled = cfg.suggest.enabled;
             self.math_enabled = cfg.math.enabled;
             self.math_altgr_enabled = cfg.math.altgr_enabled;
+            self.last_config_json = std::str::from_utf8(bytes).ok().map(str::to_owned);
             self.assist_auto_fix = cfg.assist.auto_fix;
             self.assist_mode = cfg.assist.mode;
             self.auto_capitalize = cfg.auto_capitalize;
@@ -493,6 +499,11 @@ impl ThreadState {
             self.assist = cfg.assist;
         }
         Ok(())
+    }
+
+    /// SF-SO pha 2c: config JSON hợp lệ gần nhất (shadow session).
+    pub fn last_config_json(&self) -> Option<&str> {
+        self.last_config_json.as_deref()
     }
 
     /// "Gõ tắt cả khi tắt tiếng Việt": khi VN tắt phím vẫn qua engine (passthrough)

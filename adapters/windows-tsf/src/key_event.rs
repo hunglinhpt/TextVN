@@ -379,9 +379,50 @@ fn shadow_toggle_chord(shared: &TsfShared) {
     }
 }
 
-/// Nhả phím: dùng cho phím chuyển Ctrl+Shift và standalone Ctrl tap; không bao giờ ăn phím.
+/// SF-SO pha 2c: bọc [`handle_key_up_legacy`] — shadow session nhận cùng key-up rồi so.
 #[cfg(windows)]
 fn handle_key_up(shared: &Rc<TsfShared>, ctx: Option<&ITfContext>, vk: u32) -> bool {
+    let on = shared
+        .engine_shadow
+        .try_borrow()
+        .map(|g| g.is_some())
+        .unwrap_or(false);
+    if on {
+        let vi = shared.ipc.is_enabled();
+        let terminal = shared
+            .thread
+            .try_borrow()
+            .map(|t| t.engine.is_terminal())
+            .unwrap_or(false);
+        shared.with_engine_shadow(|s| s.begin(vi, terminal));
+    }
+    let r = handle_key_up_legacy(shared, ctx, vk);
+    if on {
+        let mods = active_modifiers();
+        let comp: Vec<char> = shared
+            .comp_text
+            .try_borrow()
+            .map(|t| t.clone())
+            .unwrap_or_default();
+        let vi = shared.ipc.is_enabled();
+        shared.with_engine_shadow(|s| {
+            s.key_up(
+                vk,
+                mods,
+                &crate::engine_shadow::Legacy {
+                    eaten: false,
+                    comp_after: &comp,
+                    vi_on_after: vi,
+                },
+            );
+        });
+    }
+    r
+}
+
+/// Nhả phím: dùng cho phím chuyển Ctrl+Shift và standalone Ctrl tap; không bao giờ ăn phím.
+#[cfg(windows)]
+fn handle_key_up_legacy(shared: &Rc<TsfShared>, ctx: Option<&ITfContext>, vk: u32) -> bool {
     crate::edit_session::refresh_ghost_after_key_up(shared, ctx, vk);
     let mut toggle = shared.modifier_toggle.get();
     let fire = toggle.on_key_up(vk);
@@ -638,9 +679,57 @@ fn update_assist_undo_state(shared: &TsfShared, vk: u32, mods: u32) {
     }
 }
 
-/// Xử lý 1 phím, trả `eaten`. Mọi nhánh lỗi → `false` (phím tới app nguyên vẹn).
+/// SF-SO pha 2c: bọc [`handle_key_legacy`] — shadow session có engine nhận cùng phím rồi so.
 #[cfg(windows)]
 fn handle_key(shared: &Rc<TsfShared>, ctx: Option<&ITfContext>, vk: u32, lparam: LPARAM) -> bool {
+    let on = shared
+        .engine_shadow
+        .try_borrow()
+        .map(|g| g.is_some())
+        .unwrap_or(false);
+    if on {
+        let vi = shared.ipc.is_enabled();
+        let terminal = shared
+            .thread
+            .try_borrow()
+            .map(|t| t.engine.is_terminal())
+            .unwrap_or(false);
+        shared.with_engine_shadow(|s| s.begin(vi, terminal));
+    }
+    let eaten = handle_key_legacy(shared, ctx, vk, lparam);
+    if on {
+        let mods = active_modifiers();
+        let ch = translate_key(vk, lparam);
+        let comp: Vec<char> = shared
+            .comp_text
+            .try_borrow()
+            .map(|t| t.clone())
+            .unwrap_or_default();
+        let vi = shared.ipc.is_enabled();
+        shared.with_engine_shadow(|s| {
+            s.key_down(
+                vk,
+                ch,
+                mods,
+                &crate::engine_shadow::Legacy {
+                    eaten,
+                    comp_after: &comp,
+                    vi_on_after: vi,
+                },
+            );
+        });
+    }
+    eaten
+}
+
+/// Xử lý 1 phím, trả `eaten`. Mọi nhánh lỗi → `false` (phím tới app nguyên vẹn).
+#[cfg(windows)]
+fn handle_key_legacy(
+    shared: &Rc<TsfShared>,
+    ctx: Option<&ITfContext>,
+    vk: u32,
+    lparam: LPARAM,
+) -> bool {
     let mods = active_modifiers();
     observe_key_down(shared, vk, mods);
 
@@ -665,6 +754,7 @@ fn handle_key(shared: &Rc<TsfShared>, ctx: Option<&ITfContext>, vk: u32, lparam:
     // Ctrl+Shift+G). Bản đồ phím là hàm THUẦN `assist::overlay_action`; mọi lời
     // gọi TSF nằm trong edit session, không trong window proc của panel.
     if let Some(decided) = handle_overlay_key(shared, ctx, vk, mods) {
+        shared.with_engine_shadow(|s| s.note(crate::engine_shadow::Route::Skip));
         return decided;
     }
 
@@ -679,6 +769,7 @@ fn handle_key(shared: &Rc<TsfShared>, ctx: Option<&ITfContext>, vk: u32, lparam:
     if is_assist_undo_chord {
         if let Some(ctx) = ctx {
             if crate::edit_session::apply_assist_undo(shared, ctx) {
+                shared.with_engine_shadow(|s| s.note(crate::engine_shadow::Route::Resync));
                 return true;
             }
         }
@@ -689,6 +780,7 @@ fn handle_key(shared: &Rc<TsfShared>, ctx: Option<&ITfContext>, vk: u32, lparam:
     // hệ thống (nhánh đó chỉ kết thúc composition rồi để app nhận phím).
     // Chỉ nuốt phím khi xin được edit session — không thì phím tới app như cũ.
     if crate::assist::is_transcode_chord(vk, mods) {
+        shared.with_engine_shadow(|s| s.note(crate::engine_shadow::Route::Resync));
         if let Some(ctx) = ctx {
             end_composition(shared, Some(ctx));
             // R2-139: app CUAS (Notepad++, ô EDIT/WinForms/Delphi) — text store
@@ -715,6 +807,7 @@ fn handle_key(shared: &Rc<TsfShared>, ctx: Option<&ITfContext>, vk: u32, lparam:
     // P12: Ctrl+Alt+E mở/đóng Bảng Emoji nhẹ (tìm kiếm không mất focus app).
     let mods_no_caps = mods & !MOD_CAPS;
     if vk == 0x45 && mods_no_caps == (MOD_CTRL | MOD_ALT) {
+        shared.with_engine_shadow(|s| s.note(crate::engine_shadow::Route::Resync));
         shared.dead_key_armed.set(false);
         end_composition(shared, ctx);
         shared.reset_engine();
@@ -722,6 +815,7 @@ fn handle_key(shared: &Rc<TsfShared>, ctx: Option<&ITfContext>, vk: u32, lparam:
         return true;
     }
     if shared.emoji_picker.is_visible() {
+        shared.with_engine_shadow(|s| s.note(crate::engine_shadow::Route::Skip));
         // Phím tắt hệ thống (Alt+Tab, Ctrl+C, Win+D...): đóng bảng Emoji và nhả phím cho OS/app.
         if (mods & (MOD_CTRL | MOD_ALT | MOD_SUPER)) != 0 {
             shared.emoji_picker.hide();
@@ -755,6 +849,7 @@ fn handle_key(shared: &Rc<TsfShared>, ctx: Option<&ITfContext>, vk: u32, lparam:
         return true;
     }
     if vk == 0x4D && mods_no_caps == (MOD_CTRL | MOD_SHIFT) {
+        shared.with_engine_shadow(|s| s.note(crate::engine_shadow::Route::Resync));
         shared.dead_key_armed.set(false);
         end_composition(shared, ctx);
         shared.reset_engine();
@@ -762,6 +857,7 @@ fn handle_key(shared: &Rc<TsfShared>, ctx: Option<&ITfContext>, vk: u32, lparam:
         return true;
     }
     if vk == 0x4D && mods_no_caps == (MOD_CTRL | MOD_ALT) {
+        shared.with_engine_shadow(|s| s.note(crate::engine_shadow::Route::Resync));
         shared.dead_key_armed.set(false);
         end_composition(shared, ctx);
         shared.reset_engine();
@@ -824,6 +920,8 @@ fn handle_key(shared: &Rc<TsfShared>, ctx: Option<&ITfContext>, vk: u32, lparam:
     if !shared.is_composing() && key.needs_session_when_idle() {
         // R2-161: terminal do hook sở hữu theo exe (MobaXterm, MoTTY, PuTTY…) không có composition inline → nhường.
         if shared.hook_owned.get() {
+            // SF-SO: ô do hook sở hữu — năng lực OS, phím không tới session.
+            shared.with_engine_shadow(|s| s.note(crate::engine_shadow::Route::Resync));
             if trace::enabled() {
                 trace::event(shared.tid, format_args!("skip hook-owned app"));
             }
@@ -839,6 +937,8 @@ fn handle_key(shared: &Rc<TsfShared>, ctx: Option<&ITfContext>, vk: u32, lparam:
             root.as_deref(),
             ctx_blocked,
         ) {
+            // SF-SO: focus không phải ô nhập văn bản — năng lực OS, phím không tới session.
+            shared.with_engine_shadow(|s| s.note(crate::engine_shadow::Route::Resync));
             if trace::enabled() {
                 // S2/G8: chỉ ghi tên lớp cửa sổ và cờ context (không bao giờ ghi nội dung gõ).
                 trace::event(
@@ -883,7 +983,10 @@ fn handle_key(shared: &Rc<TsfShared>, ctx: Option<&ITfContext>, vk: u32, lparam:
     match (hr, result.get()) {
         (Ok(code), Some(eaten)) if code.is_ok() => eaten,
         // Không được cấp lock đồng bộ: engine chưa thấy phím → không lệch buffer.
-        _ => false,
+        _ => {
+            shared.with_engine_shadow(|s| s.note(crate::engine_shadow::Route::Resync));
+            false
+        }
     }
 }
 
