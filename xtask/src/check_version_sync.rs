@@ -158,6 +158,26 @@ fn extract<'a>(text: &'a str, anchor: &str, open: &str, close: &str) -> Option<&
 }
 
 /// Kiểm 1 file (thuần — test không đụng filesystem). `None` = khớp.
+/// R9: mỗi mục `debian/changelog` (dòng `textvn (…) …; urgency=…`) phải có dòng chữ ký
+/// ` -- Tên <email>  ngày` TRƯỚC mục kế (0.2.96 thiếu — dpkg-parsechangelog gộp sai mục).
+fn debian_entries_without_trailer(text: &str) -> Vec<String> {
+    let mut bad = Vec::new();
+    let mut open: Option<&str> = None;
+    for line in text.lines() {
+        if !line.starts_with(' ') && line.contains("urgency=") {
+            if let Some(h) = open.replace(line) {
+                bad.push(h.split(';').next().unwrap_or(h).trim().to_string());
+            }
+        } else if line.starts_with(" -- ") {
+            open = None;
+        }
+    }
+    if let Some(h) = open {
+        bad.push(h.split(';').next().unwrap_or(h).trim().to_string());
+    }
+    bad
+}
+
 fn check_site(site: &Site, text: &str, version: &str) -> Option<String> {
     let expected = format!("{version}{}", site.suffix);
     match extract(text, site.anchor, site.open, site.close) {
@@ -189,6 +209,14 @@ pub fn run() -> Result<(), String> {
             Err(e) => problems.push(e),
         }
     }
+    // R9: mục debian/changelog thiếu dòng chữ ký ` -- ` (định dạng Debian).
+    if let Ok(text) = read("debian/changelog") {
+        for h in debian_entries_without_trailer(&text) {
+            problems.push(format!(
+                "debian/changelog: mục `{h}` thiếu dòng ` -- Tên <email>  ngày` (R9)"
+            ));
+        }
+    }
     if problems.is_empty() {
         println!(
             "ok  {} chỗ ghi version khớp Cargo.toml = {version}",
@@ -207,6 +235,20 @@ pub fn run() -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// R9: mục debian thiếu dòng chữ ký bị bắt (giữa file và cuối file); mục đủ thì không.
+    #[test]
+    fn r9_debian_changelog_moi_muc_co_dong_chu_ky() {
+        let ok = "textvn (0.2.2-0ppa1) noble; urgency=medium\n\n  * a\n\n -- A <a@b>  Fri, 27 Nov 2026 23:30:00 +0700\n\ntextvn (0.2.1-0ppa1) noble; urgency=medium\n\n  * b\n\n -- A <a@b>  Fri, 27 Nov 2026 22:00:00 +0700\n";
+        assert!(debian_entries_without_trailer(ok).is_empty());
+        let mid = "textvn (0.2.3-0ppa1) noble; urgency=medium\n\n  * c\n\ntextvn (0.2.2-0ppa1) noble; urgency=medium\n\n  * a\n\n -- A <a@b>  Fri, 27 Nov 2026 23:30:00 +0700\n";
+        assert_eq!(
+            debian_entries_without_trailer(mid),
+            vec!["textvn (0.2.3-0ppa1) noble".to_string()]
+        );
+        let tail = "textvn (0.2.2-0ppa1) noble; urgency=medium\n\n  * a\n";
+        assert_eq!(debian_entries_without_trailer(tail).len(), 1);
+    }
 
     #[test]
     fn workspace_version_lay_dong_dau_tien() {

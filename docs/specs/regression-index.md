@@ -120,6 +120,7 @@
 | E107 | project-common-errors | `test:tools/bench/src/main.rs::e107_luot_hoc_vi_pham_bat_bien_lam_gate_do` · `gate:tools/bench/src/main.rs` |
 | E108 | project-common-errors | `test:config/src/lib.rs::e108_per_app_case_insensitive_both_sides_and_lenient_json` · `test:ffi/src/assist_policy_abi.rs::e108_abi_app_disabled` · `test:adapters/linux-common/tests/test_compose.c::test_e108_assist_per_app` |
 | E109 | project-common-errors | `test:board/src/lib.rs::e109_reservations_of_taken_over_or_released_task_stay_dead` · `gate:board/src/lib.rs` |
+| E110 | project-common-errors | `test:board/src/lib.rs::e110_duplicate_board_lines_are_detected` · `gate:board/src/lib.rs` |
 | R1 | release-process | `process:sự cố phát hành — xử lý theo bảng R ở docs/release/release-process.md` |
 | R2 | release-process | `process:sự cố phát hành — xử lý theo bảng R ở docs/release/release-process.md` |
 | R2-100 | CHANGELOG | `test:cli/src/register.rs::languages_added_by_textvn_are_tracked_and_removed_only_when_unused` |
@@ -193,8 +194,9 @@
 | R2-172 | CHANGELOG | `test:core/src/validate.rs::place_name_k_coda_and_kr_onset` · `test:core/tests/r2_171_caps_after_enter_reset.rs::caps_after_enter_survives_toolkit_reset` · `test:core/tests/r2_171_caps_after_enter_reset.rs::r2_172_place_names_type_in_both_tone_orders` · `file:corpus/shared/r2_172_dak_lak_01.keys` |
 | R2-173 | CHANGELOG | `test:session/tests/ghost.rs::r2_173_ghost_waits_for_key_up_only_for_passed_char_keys` · `test:core/tests/r2_173_prediction_chain.rs::tab_accept_then_ghost_shows_continuation_and_tab_inserts_it` · `test:core/tests/r2_173_prediction_chain.rs::greeting_and_office_contexts_chain` · `test:core/tests/r2_173_ghost_equals_real_tab_fuzz.rs::r2_173_chu_mo_bang_tab_that_o_moi_phim_fuzz` |
 | R2-174 | CHANGELOG | `test:core/tests/dream_rsi_100.rs::d_space_accept_savings` · `test:core/tests/rca_v57_adversarial.rs::adv5_drain_2_lan_chi_pending_moi` · `test:core/tests/text_prediction.rs::r2_174_space_complete_khong_viet_lai_tu_da_dung` |
-| R2-176 | board-note (chưa vào CHANGELOG — gộp ở v0.2.97) | `test:tools/bench/src/main.rs::r2_176_baseline_khong_provenance_hoac_sai_arch_bi_tu_choi` · `test:xtask/src/preflight.rs::perf1_preflight_chon_dung_baseline_theo_may` |
-| R2-177 | board-note (chưa vào CHANGELOG — gộp ở v0.2.97) | `test:assist/tests/office_mixed_work_v53.rs::v53_nfr_check_câu_văn_phòng_dưới_1ms` · `test:assist/tests/office_mixed_work_v53.rs::v53_abnormal_mo_rong_khong_panic_khong_treo` |
+| R2-175 | CHANGELOG | `test:cli/src/doctor.rs::r2_175_fcitx5_giu_ctrl_shift_theo_phien_ban_va_config` |
+| R2-176 | CHANGELOG | `test:tools/bench/src/main.rs::r2_176_baseline_khong_provenance_hoac_sai_arch_bi_tu_choi` · `test:xtask/src/preflight.rs::perf1_preflight_chon_dung_baseline_theo_may` |
+| R2-177 | CHANGELOG | `test:assist/tests/office_mixed_work_v53.rs::v53_nfr_check_câu_văn_phòng_dưới_1ms` · `test:assist/tests/office_mixed_work_v53.rs::v53_abnormal_mo_rong_khong_panic_khong_treo` |
 | R2-26 | CHANGELOG | `test:cli/src/doctor.rs::r2_26_sandbox_mirror_verdict` · `test:config/src/sandbox.rs::sandbox_keys_cover_schema_and_code` · `test:tray/src/ipc_server.rs::sandbox_policy_allows_only_minimal_commands` |
 | R2-28 | CHANGELOG | `test:adapters/macos-imk/Tests/IMKLibTests/IMKLibTests.swift::testViStateSnapshotAndPerAppOverrides` · `test:tray/src/svc.rs::effective_enabled_matches_tip_rule` |
 | R2-55 | CHANGELOG | `test:adapters/linux-common/tests/test_compose.c::test_typing` · `test:adapters/windows-tsf/src/compose.rs::backspace_inside_word_refolds_and_empty_word_ends_composition` · `test:adapters/windows-tsf/src/compose.rs::backspace_in_composition_matrix` · `file:corpus/mac/imk_preedit_telex_backspace_fold_21.keys` · `file:corpus/mac/mac_bs_type_telex_backspace_19.keys` · `gate:xtask/src/mac_corpus_cases.rs` |
@@ -209,6 +211,7 @@
 | R6 | release-process | `process:sự cố phát hành — xử lý theo bảng R ở docs/release/release-process.md` |
 | R7 | release-process | `process:sự cố phát hành — xử lý theo bảng R ở docs/release/release-process.md` |
 | R8 | release-process | `process:sự cố phát hành — xử lý theo bảng R ở docs/release/release-process.md` |
+| R9 | release-process | `test:xtask/src/check_version_sync.rs::r9_debian_changelog_moi_muc_co_dong_chu_ky` · `gate:xtask/src/check_version_sync.rs` |
 | win/A1 | win-test-common-errors | `lesson:docs/specs/win-test-common-errors.md` |
 | win/A10 | win-test-common-errors | `lesson:docs/specs/win-test-common-errors.md` |
 | win/A11 | win-test-common-errors | `lesson:docs/specs/win-test-common-errors.md` |

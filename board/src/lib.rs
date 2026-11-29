@@ -663,6 +663,34 @@ fn board_path() -> PathBuf {
         .unwrap_or_else(|| PathBuf::from(BOARD_PATH))
 }
 
+/// E110: dòng sự kiện trùng y hệt trong board (append-only ⇒ một sự kiện chỉ được ghi MỘT lần).
+/// Trả các dòng xuất hiện ≥ 2 lần (mỗi dòng một lần, theo thứ tự gặp lần thứ hai).
+pub fn duplicate_lines(text: &str) -> Vec<String> {
+    let mut seen = std::collections::HashSet::new();
+    let mut dup = Vec::new();
+    for line in text
+        .lines()
+        .map(str::trim_end)
+        .filter(|l| !l.trim().is_empty())
+    {
+        if !seen.insert(line) && !dup.iter().any(|d: &String| d == line) {
+            dup.push(line.to_string());
+        }
+    }
+    dup
+}
+
+/// E110: bản `board.jsonl` ĐÃ STAGE (cái sẽ vào commit — có thể khác tệp đang làm việc khi dựng index tay).
+fn staged_board_text() -> Option<String> {
+    let out = std::process::Command::new("git")
+        .args(["show", &format!(":{BOARD_PATH}")])
+        .output()
+        .ok()?;
+    out.status
+        .success()
+        .then(|| String::from_utf8_lossy(&out.stdout).into_owned())
+}
+
 fn parse_all(text: &str) -> Vec<Event> {
     let mut out = Vec::new();
     for (i, line) in text.lines().enumerate() {
@@ -1000,6 +1028,27 @@ pub fn cli(args: &[String]) -> Result<(), String> {
         "guard" => {
             let st = read_state()?;
             let clash = guard_conflicts(&st, &agent, &a.positional, now);
+            // E110: commit có board ⇒ bản stage không được có dòng sự kiện trùng (dựng index tay từng nhân đôi 9 dòng).
+            if a.positional
+                .iter()
+                .any(|p| p.replace('\\', "/") == BOARD_PATH)
+            {
+                if let Some(text) = staged_board_text() {
+                    let dup = duplicate_lines(&text);
+                    if !dup.is_empty() {
+                        for d in dup.iter().take(5) {
+                            eprintln!(
+                                "GUARD E110: dòng trùng: {}",
+                                d.chars().take(120).collect::<String>()
+                            );
+                        }
+                        return Err(format!(
+                            "{BOARD_PATH} đã stage có {} dòng sự kiện trùng — dựng lại index (E110), KHÔNG commit",
+                            dup.len()
+                        ));
+                    }
+                }
+            }
             for (p, r) in &clash {
                 eprintln!(
                     "GUARD: `{p}` đang được `{}` giữ chỗ (task {}) tới {}",
@@ -1266,6 +1315,23 @@ mod tests {
         assert!(
             validate(&st, a_hb, T0 + 800).is_err(),
             "đã giao thì không còn quyền"
+        );
+    }
+
+    /// E110: board có dòng trùng y hệt ⇒ phát hiện (guard từ chối bản stage); dòng khác nhau 1 ký tự thì không.
+    #[test]
+    fn e110_duplicate_board_lines_are_detected() {
+        let a = r#"{"agent":"a","epoch":"1","kind":"note","msg":"x"}"#;
+        let b = r#"{"agent":"a","epoch":"2","kind":"note","msg":"x"}"#;
+        assert!(duplicate_lines(&format!("{a}\n{b}\n")).is_empty());
+        assert_eq!(
+            duplicate_lines(&format!("{a}\n{b}\n{a}\n{a}\n")),
+            vec![a.to_string()]
+        );
+        assert_eq!(
+            duplicate_lines(&format!("{a}\r\n{a}\n\n")),
+            vec![a.to_string()],
+            "CRLF/dòng trống"
         );
     }
 
