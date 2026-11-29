@@ -528,6 +528,11 @@ pub struct Engine {
     /// từ gõ xong + cặp user chấp nhận. Drain qua FFI rồi XÓA (G8: chỉ từ +
     /// count tối thiểu, không giờ/app/câu; Debug không in nội dung).
     style_pending: Arc<StylePending>,
+    /// RSI-6 (M5): hồ sơ đã hợp nhất gần nhất (lúc nạp/`set_options` hoặc lần drain trước) — gốc để
+    /// hợp nhất `base ⊕ drain` bằng CÙNG luật của config (`post::style_consolidate`). Không lấy từ
+    /// `opts.style_words`: danh sách sống trong phiên mất tần suất (churn + chia đôi R2-146).
+    /// `None` = gốc rỗng (LOOP-5: `Engine::new` không cấp phát khi hồ sơ trống).
+    style_base: Option<Arc<Vec<(String, u32)>>>,
     /// LOOP-5: scratch tái sử dụng cho `fold_current_into` (0 cấp phát mỗi KeyDown).
     fold_scratch: Vec<char>,
     /// Số lần thay từ khi hồ sơ phiên đầy — đủ `STYLE_AGE_EVERY` mới giảm trọng số.
@@ -779,6 +784,11 @@ fn valid_style_text(s: &str) -> bool {
 /// không lặp một chữ ≥ 3 lần liền (`aaaa`, `wwwww`), không chuỗi phụ âm dài ≥ 6 (`sdfghjk`), và từ dài
 /// hơn 4 chữ phải có nguyên âm (viết tắt `npm`, `ssh`, `css` thì không cần). Học nhầm rác làm gợi ý
 /// sau này đề xuất rác — hồ sơ cá nhân càng dùng càng phải tốt hơn, không tệ đi.
+/// RSI-6: ảnh chụp gốc hợp nhất — rỗng ⇒ `None` (0 cấp phát, LOOP-5).
+fn style_base_of(words: &[(String, u32)]) -> Option<Arc<Vec<(String, u32)>>> {
+    (!words.is_empty()).then(|| Arc::new(words.to_vec()))
+}
+
 fn plausible_ascii_word(tok: &str) -> bool {
     let letters: Vec<char> = tok
         .chars()
@@ -973,9 +983,11 @@ impl Engine {
         } else {
             post::rejection::RejectionTable::new()
         };
+        let style_base = style_base_of(&opts.style_words);
         Engine {
             opts: Arc::new(opts),
             style_pending: Arc::default(),
+            style_base,
             fold_scratch: Vec::new(),
             style_evictions: 0,
             style_touches: 0,
@@ -1474,10 +1486,10 @@ impl Engine {
     /// P7: xóa đúng phần `style_peek_json` vừa xuất sau khi caller đã copy thành công —
     /// phần vượt trần drain ở lại cho lượt sau, không mất (R2-148).
     pub fn style_clear_pending(&mut self) {
-        let words: Vec<String> = self
+        let words: Vec<(String, u32)> = self
             .drain_words()
             .into_iter()
-            .map(|(w, _)| w.clone())
+            .map(|(w, c)| (w.clone(), *c))
             .collect();
         let corr: Vec<(String, String)> = self
             .drain_corrections()
@@ -1485,7 +1497,7 @@ impl Engine {
             .map(|(p, _)| p.clone())
             .collect();
         let pending = Arc::make_mut(&mut self.style_pending);
-        for w in &words {
+        for (w, _) in &words {
             pending.words.remove(w);
         }
         for p in &corr {
@@ -1502,6 +1514,33 @@ impl Engine {
             accepts: self.rsi_reported.accepts.max(peeked.accepts),
             chars_saved: self.rsi_reported.chars_saved.max(peeked.chars_saved),
         };
+        self.style_dream_consolidate(&words);
+    }
+
+    /// RSI-6 (P0-8 §6 M5) — "giấc mơ" hợp nhất ở đường chậm: hồ sơ trong phiên = hợp nhất(`base` ⊕
+    /// phần host vừa nhận) — đúng hồ sơ mà lần khởi động sau mới nạp (tray/macOS/Linux lưu config bằng
+    /// CÙNG luật `post::style_consolidate`, G22). Chạy khi host xoá pending sau drain/persist (tray gom
+    /// ≤ 1 lần/60 s) — không bao giờ ở đường phím.
+    fn style_dream_consolidate(&mut self, drained: &[(String, u32)]) {
+        if drained.is_empty() || !self.opts.style_learning_enabled {
+            return;
+        }
+        let merged = post::style_consolidate::consolidate(
+            self.style_base
+                .iter()
+                .flat_map(|b| b.iter())
+                .map(|(w, c)| (w.clone(), *c, 0))
+                .chain(drained.iter().map(|(w, c)| (w.clone(), *c, 0))),
+        );
+        let words: Vec<(String, u32)> = merged.into_iter().map(|(w, c, _)| (w, c)).collect();
+        self.has_personal_3word_phrases = style_has_3word_phrases(&words);
+        self.style_base = style_base_of(&words);
+        Arc::make_mut(&mut self.opts).style_words = words;
+        // Thứ tự mới là count-desc (như lúc nạp config) ⇒ bỏ recency boost tới touch kế (F-A1-2);
+        // bộ đếm thay-từ về 0 (hồ sơ vừa gọn lại dưới trần phiên).
+        self.style_touches = 0;
+        self.style_evictions = 0;
+        self.invalidate_ghost_cache();
     }
 
     /// P7: drain pending dạng JSON `{"words":[..],"corrections":[..]}` rồi XÓA.
@@ -1597,6 +1636,8 @@ impl Engine {
         self.settle_predict(true);
         self.has_personal_3word_phrases = style_has_3word_phrases(&opts.style_words);
         self.opts = Arc::new(opts);
+        // RSI-6: hồ sơ vừa nạp (config đã hợp nhất bằng cùng luật) là gốc mới cho lần drain kế.
+        self.style_base = style_base_of(&self.opts.style_words);
         // F-A1-2 (audit vòng 59): thứ tự `style_words` mới nạp là count-desc
         // (sanitize sort lúc parse) — recency chỉ sống trong phiên cũ ⇒ đếm
         // touch về 0 để predict bỏ recency boost cho tới khi có touch mới.

@@ -370,8 +370,8 @@ fn default_true() -> bool {
 // yêu cầu chủ repo "style lưu không được phép quá lớn".
 // ---------------------------------------------------------------------------
 
-/// Số từ cá nhân tối đa.
-pub const STYLE_WORD_CAP: usize = 200;
+/// Số từ cá nhân tối đa — RSI-6: hằng số của luật hợp nhất chung (`textvn_core::post::style_consolidate`).
+pub use textvn_core::post::style_consolidate::STYLE_WORD_CAP;
 /// Số cặp sai→đúng tối đa.
 pub const STYLE_CORRECTION_CAP: usize = 50;
 /// RSI-5: số mục phạt từ chối tối đa theo cặp `(ngữ cảnh, ứng viên)`.
@@ -382,15 +382,11 @@ pub const STYLE_REJECTION_MAX_PENALTY: u16 = 20;
 pub const STYLE_ENTRY_MAX_CHARS: usize = 32;
 /// Trần tổng bytes của khối style khi serialize (code cấm vượt 16384 dù user chỉnh).
 pub const STYLE_MAX_TOTAL_BYTES: usize = 16 * 1024;
-/// Dream consolidation (F-P10-3 — vòng 59): hồ sơ **vượt** số từ này mới prune
-/// mục count-1 — hồ sơ mới/giữ nguyên không cắt để người dùng mới học được.
-pub const STYLE_ONEOFF_TRIGGER: usize = 120;
-/// Số mục count-1 giữ tối đa khi hồ sơ vượt trigger (sort count desc → phần
-/// giữ là đầu danh sách, thứ tự ổn định qua các lần parse — idempotent).
-pub const STYLE_ONEOFF_KEEP: usize = 60;
-/// Ngưỡng count giảm nửa toàn hồ sơ lúc persist (khớp engine: entry ≥ 256
-/// → halve — EMA xấp xỉ, thói quen mới không bị đè bởi count tích luỹ cũ).
-pub const STYLE_DECAY_AT: u32 = 256;
+/// Dream consolidation (F-P10-3 / RSI-6): ngưỡng tỉa mục count-1, số mục count-1 giữ lại, ngưỡng
+/// chia đôi — MỘT nguồn với engine (`textvn_core::post::style_consolidate`, G22).
+pub use textvn_core::post::style_consolidate::{
+    STYLE_DECAY_AT, STYLE_ONEOFF_KEEP, STYLE_ONEOFF_TRIGGER,
+};
 /// RSI-3b (P0-8 §6 M2 — chủ repo 2026-11-29: bán rã theo CHU KỲ HỌC, không lưu ngày giờ): một từ cá
 /// nhân không được dùng lại trong `STYLE_IDLE_HALF_LIFE` lần-từ học được (tổng count các drain sau
 /// đó) thì count chia đôi. Đo bằng LƯỢNG GÕ, không bằng đồng hồ: nghỉ gõ không làm hồ sơ phai;
@@ -540,43 +536,17 @@ impl StyleProfileSettings {
     /// giảm dần, prune cap + bytes cap. Idempotent, không bao giờ fail —
     /// dữ liệu do máy ghi, 1 mục hỏng không được chết cả config.
     pub fn sanitize(&mut self) {
-        // Words — dedupe theo lowercase, sort count desc.
-        let mut merged: BTreeMap<String, (u32, u32)> = BTreeMap::new();
-        for w in &self.words {
+        // Words — chuẩn hoá + lọc khoá ở đây; gộp trùng (cộng count, `idle` lấy lần dùng GẦN nhất),
+        // sort count desc, cắt trần, tỉa đuôi count-1 (F-P10-3), chia đôi khi chạm 256 = luật hợp
+        // nhất CHUNG với engine trong phiên (RSI-6, `textvn_core::post::style_consolidate`, G22).
+        let entries = self.words.iter().filter_map(|w| {
             let key = w.word.trim().to_lowercase();
-            if !Self::valid_entry(&key) {
-                continue;
-            }
-            // Trùng khoá: cộng count, `idle` lấy lần dùng GẦN nhất (nhỏ nhất).
-            let e = merged.entry(key).or_insert((0, u32::MAX));
-            e.0 = e.0.saturating_add(w.count.max(1));
-            e.1 = e.1.min(w.idle);
-        }
-        let mut ws: Vec<StyleWord> = merged
+            Self::valid_entry(&key).then_some((key, w.count, w.idle))
+        });
+        self.words = textvn_core::post::style_consolidate::consolidate(entries)
             .into_iter()
-            .map(|(word, (count, idle))| StyleWord { word, count, idle })
+            .map(|(word, count, idle)| StyleWord { word, count, idle })
             .collect();
-        ws.sort_by(|a, b| b.count.cmp(&a.count).then_with(|| a.word.cmp(&b.word)));
-        ws.truncate(STYLE_WORD_CAP);
-        // Dream consolidation (F-P10-3 — vòng 59): mục count-1 là nhiễu một-lần
-        // (typo lọt qua validator âm vị học) — hồ sơ trưởng thành (> trigger)
-        // chỉ giữ STYLE_ONEOFF_KEEP mục count-1; count ≥ 2 luôn giữ. Idempotent:
-        // sort ổn định → cắt cùng một đuôi mỗi lần parse.
-        if ws.len() > STYLE_ONEOFF_TRIGGER {
-            // sort count desc → mục count-1 nằm liền ĐUÔI danh sách — đếm từ cuối.
-            let oneoff = ws.iter().rev().take_while(|w| w.count <= 1).count();
-            if oneoff > STYLE_ONEOFF_KEEP {
-                ws.truncate(ws.len() - (oneoff - STYLE_ONEOFF_KEEP));
-            }
-        }
-        // EMA-decay bền vững: count ≥ 256 → giảm nửa toàn hồ sơ lúc persist
-        // (khớp engine halve trong phiên) — term mới không bị count cũ đè vĩnh viễn.
-        if ws.iter().any(|w| w.count >= STYLE_DECAY_AT) {
-            for w in &mut ws {
-                w.count = (w.count / 2).max(1);
-            }
-        }
-        self.words = ws;
         // Corrections — dedupe (from,to) cộng count, sort desc, prune.
         let mut cmap: BTreeMap<(String, String), u32> = BTreeMap::new();
         for c in &self.corrections {

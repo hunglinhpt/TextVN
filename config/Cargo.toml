@@ -11,3 +11,6 @@ serde.workspace = true
 serde_json.workspace = true
 # P11 — cấu hình Math Engine: reuse MathConfig của crate math (G15, không copy).
 textvn-math = { path = "../math" }
+# RSI-6 (G22): luật hợp nhất hồ sơ từ cá nhân MỘT nguồn (`textvn_core::post::style_consolidate`) —
+# mọi crate dùng config vốn đã link core, không tăng kích thước binary nào.
+textvn-core = { path = "../core" }

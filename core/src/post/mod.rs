@@ -14,5 +14,6 @@ pub mod predict;
 pub mod quick_telex;
 pub mod rejection;
 pub mod restore_en;
+pub mod style_consolidate;
 pub mod style_profile;
 pub mod suggest_vn;
