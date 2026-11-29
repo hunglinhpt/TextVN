@@ -2219,7 +2219,15 @@ impl Engine {
             || (!k.key_down && !(k.is_ctrl_key() && was_ctrl_tap_armed))
             || (k.key_down && k.is_modifier())
         {
-            return self.key_inner(k);
+            // E102: phím bổ trợ xuống / phím tự bơm vẫn CHỐT vòng dự đoán đang mở
+            // (`settle_predict` trong `key_inner` — đổi việc Tab sẽ làm) ⇒ còn vòng thì huỷ cache;
+            // không có vòng thì giữ (tối ưu LOOP-3: Shift trước chữ hoa không tính lại chữ mờ).
+            let had_predict = self.last_predict.is_some();
+            let out = self.key_inner(k);
+            if had_predict {
+                self.invalidate_ghost_cache();
+            }
+            return out;
         }
         let pre = self.prepare_ghost_shift(k);
         let out = self.key_inner(k);
