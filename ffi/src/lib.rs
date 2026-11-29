@@ -2242,6 +2242,12 @@ pub extern "C" fn ime_shadow_key(
     )
 }
 
+/// Toolkit chủ động reset (IBus `engine_reset`, Fcitx5 `reset`).
+#[no_mangle]
+pub extern "C" fn ime_shadow_toolkit_reset(s: *mut ime_shadow, now_ms: u64) -> i32 {
+    shadow_abi::toolkit_reset_impl(s, now_ms)
+}
+
 /// Số phím đã so / lệch / resync (con trỏ NULL được bỏ qua).
 #[no_mangle]
 pub extern "C" fn ime_shadow_stats(

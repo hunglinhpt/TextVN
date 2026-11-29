@@ -1442,7 +1442,7 @@ static void test_engine_shadow_parity(void) {
     lc_engine_shadow off;
     unsetenv("TEXTVN_SESSION_SHADOW");
     lc_engine_shadow_init(&off);
-    assert(off.session == NULL);
+    assert(off.shadow == NULL);
     lc_esh_key k0 = { 1, 'A', 'a', 0 };
     lc_engine_shadow_begin(&off, 1, 0, 0, NULL);
     lc_engine_shadow_end(&off, &k0, LC_ESH_FEED, 0, NULL, 0, 1);
@@ -1505,7 +1505,7 @@ static void test_engine_shadow_parity(void) {
     assert(L.sh.keys == keys && L.sh.resyncs == rs + 1 && L.sh.mismatches == before + 3);
 
     lc_engine_shadow_free(&L.sh);
-    assert(L.sh.session == NULL);
+    assert(L.sh.shadow == NULL);
     ime_instance_free(L.inst);
 }
 

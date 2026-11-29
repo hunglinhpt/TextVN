@@ -235,24 +235,15 @@ typedef enum lc_esh_route {
     LC_ESH_FEED_RESYNC   /* đã tới session nhưng mã cũ rẽ nhánh session chưa có ⇒ đưa vào, resync, không so */
 } lc_esh_route;
 
-#define LC_ESH_LOG_MAX 1024 /* byte UTF-8 chữ mã cũ commit trong một phím được giữ để so */
-
 typedef struct lc_engine_shadow {
-    ime_session *session;     /* NULL = tắt */
-    uint32_t     keys;        /* số phím đã so */
+    ime_shadow  *shadow;      /* NULL = tắt — bộ so chung `textvn_session::shadow` (SF-10, G22) */
+    uint32_t     keys;        /* số phím đã so (đọc lại từ ime_shadow_stats) */
     uint32_t     mismatches;
     uint32_t     resyncs;
-    int          vi_on;       /* chế độ session; -1 = chưa gửi */
     int          field;       /* bit 1 secure, bit 2 terminal đã gửi; -1 = chưa gửi */
     const lc_config_state *cfg; /* config mã cũ (đọc ở cuối phím) */
     long long    cfg_mtime_ns; /* config đã nạp vào session */
     long long    cfg_size;
-    char         preedit[LC_COMP_MAX * 4 + 1]; /* preedit session theo SET_PREEDIT/COMMIT (UTF-8) */
-    size_t       preedit_len;
-    uint32_t     legacy_del;  /* mã cũ: ký tự đã xoá trong phím đang xét */
-    char         legacy_commit[LC_ESH_LOG_MAX];
-    size_t       legacy_commit_len;
-    int          legacy_overflow;
     uint64_t     now_override_ms; /* test: != 0 thay đồng hồ đơn điệu */
 } lc_engine_shadow;
 

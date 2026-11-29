@@ -637,6 +637,7 @@ int32_t ime_shadow_focus_out(ime_shadow *s);
 int32_t ime_shadow_key(ime_shadow *s, int32_t down, uint32_t vk, uint32_t ch, uint32_t mods,
                        uint64_t now_ms, int32_t legacy_eaten, const uint8_t *legacy_preedit,
                        size_t len, int32_t legacy_vi_on);
+int32_t ime_shadow_toolkit_reset(ime_shadow *s, uint64_t now_ms);
 int32_t ime_shadow_stats(const ime_shadow *s, uint32_t *keys, uint32_t *mismatches,
                          uint32_t *resyncs);
 

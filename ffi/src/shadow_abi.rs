@@ -182,6 +182,14 @@ pub(crate) fn resync_impl(s: *mut ime_shadow, only_if_idle: i32, now_ms: u64) ->
     })
 }
 
+pub(crate) fn toolkit_reset_impl(s: *mut ime_shadow, now_ms: u64) -> i32 {
+    with(s, |sh| {
+        sh.set_now_ms(now_ms);
+        sh.toolkit_reset();
+        IME_OK
+    })
+}
+
 pub(crate) fn focus_out_impl(s: *mut ime_shadow) -> i32 {
     with(s, |sh| {
         sh.focus_out();
@@ -250,6 +258,32 @@ pub(crate) fn stats_impl(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Linux: mỗi key-up được so (chỉ TSF chống trùng); toolkit reset là sự kiện, không phải resync.
+    #[test]
+    fn sf10_abi_shadow_linux_keyups_and_toolkit_reset() {
+        let mut p: *mut ime_shadow = std::ptr::null_mut();
+        assert_eq!(
+            new_impl(IME_SHADOW_POLICY_LINUX, std::ptr::null(), 0, &mut p),
+            IME_OK
+        );
+        for _ in 0..2 {
+            assert_eq!(begin_impl(p, 1, 10), IME_OK);
+            let r = key_impl(p, 0, 0x41, 0, 0, 10, 0, std::ptr::null(), 0, 1);
+            assert_eq!(r, 0, "key-up Linux phải được so");
+        }
+        let (mut k, mut rs) = (0, 0);
+        assert_eq!(stats_impl(p, &mut k, std::ptr::null_mut(), &mut rs), IME_OK);
+        assert_eq!(k, 2);
+        assert_eq!(toolkit_reset_impl(p, 20), IME_OK);
+        let mut rs2 = 0;
+        assert_eq!(
+            stats_impl(p, std::ptr::null_mut(), std::ptr::null_mut(), &mut rs2),
+            IME_OK
+        );
+        assert_eq!(rs2, rs, "toolkit reset không tính resync");
+        free_impl(p);
+    }
 
     /// Bóng IMK: mã cũ "đúng" (preedit theo engine) ⇒ 0 lệch; mã cũ sai preedit ⇒ mặt nạ PREEDIT.
     #[test]

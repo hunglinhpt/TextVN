@@ -1628,7 +1628,7 @@ void TextVNEngine::keyEvent(const fcitx::InputMethodEntry &, fcitx::KeyEvent &ke
         } catch (...) {
         }
         editsEnd(st);
-        if (st->eshadow.session) {
+        if (st->eshadow.shadow) {
             lc_esh_key k{};
             k.down = keyEvent.isRelease() ? 0 : 1;
             const lc_modifier which = fcitxModifierKind(keyEvent.key().sym());

@@ -1479,7 +1479,7 @@ static gboolean engine_process_key_event(IBusEngine *engine, guint keyval, guint
     edits_begin(self);
     gboolean eaten = process_key_inner(engine, keyval, keycode, state);
     edits_end(self);
-    if (self->eshadow.session) {
+    if (self->eshadow.shadow) {
         lc_esh_key k;
         memset(&k, 0, sizeof(k));
         k.down = (state & IBUS_RELEASE_MASK) == 0;

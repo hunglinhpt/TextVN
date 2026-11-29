@@ -904,80 +904,18 @@ static uint64_t esh_now_ms(const lc_engine_shadow *s) {
     return (uint64_t)(monotonic_us() / 1000);
 }
 
-/* Lệnh session của một sự kiện, gom theo trường cần so. */
-typedef struct esh_result {
-    int      decided; /* có EAT_KEY/FORWARD_KEY */
-    int      eaten;
-    uint32_t del;
-    char     commit[LC_ESH_LOG_MAX];
-    size_t   commit_len;
-    int      overflow;
-} esh_result;
+/* SF-10 (G22): bộ so là MỘT nguồn — `textvn_session::shadow` qua C ABI `ime_shadow_*` (TSF, macOS
+ * dùng chung); phần dưới chỉ đưa dữ liệu IBus/Fcitx5, đọc config và ghi log (G8: tên trường + số). */
 
-/* Một sự kiện vào session; áp lệnh vào gương preedit/chế độ. Trả 0; -1 khi lỗi ABI (shadow tự
- * tắt — không bao giờ ảnh hưởng mã cũ). */
-static int esh_event(lc_engine_shadow *s, uint32_t kind, uint32_t vk, uint32_t ch, uint32_t mods,
-                     uint32_t arg, const char *text, size_t text_len, esh_result *r) {
-    ime_session_event_v1 ev;
-    memset(&ev, 0, sizeof(ev));
-    ev.abi_version = IME_SESSION_ABI_VERSION;
-    ev.kind = kind;
-    ev.vk = vk;
-    ev.ch = ch;
-    ev.mods = mods;
-    ev.arg = arg;
-    ev.now_ms = esh_now_ms(s);
-    ev.text = (const uint8_t *)text;
-    ev.text_len = text_len;
-    ime_session_out_v1 out;
-    memset(&out, 0, sizeof(out));
-    out.abi_version = IME_SESSION_ABI_VERSION;
-    if (ime_session_event(s->session, &ev, &out) != IME_OK) {
-        fprintf(shadow_log(), "textvn: SF-SO shadow off (session ABI error)\n");
-        lc_engine_shadow_free(s);
-        return -1;
+/* Đọc lại bộ đếm của bóng; lỗi ABI ⇒ shadow tự tắt (không bao giờ ảnh hưởng mã cũ). */
+static int esh_check(lc_engine_shadow *s, int32_t rc) {
+    if (rc >= 0 || rc == IME_SHADOW_NOT_COMPARED) {
+        (void)ime_shadow_stats(s->shadow, &s->keys, &s->mismatches, &s->resyncs);
+        return 0;
     }
-    for (uint32_t i = 0; i < out.count && i < IME_SESSION_MAX_CMDS; i++) {
-        const ime_session_cmd_v1 *c = &out.cmds[i];
-        size_t tl = c->text_len;
-        if ((size_t)c->text_off + tl > IME_SESSION_ARENA) tl = 0;
-        const char *t = (const char *)out.arena + (tl ? c->text_off : 0u);
-        switch (c->kind) {
-        case IME_SCMD_SET_PREEDIT:
-            if (tl > sizeof(s->preedit) - 1) tl = sizeof(s->preedit) - 1;
-            memcpy(s->preedit, t, tl);
-            s->preedit_len = tl;
-            break;
-        case IME_SCMD_COMMIT:
-            /* Linux: commit luôn đóng preedit (`commit_text` của adapter). */
-            s->preedit_len = 0;
-            if (r) {
-                if (r->commit_len + tl <= sizeof(r->commit)) {
-                    memcpy(r->commit + r->commit_len, t, tl);
-                    r->commit_len += tl;
-                } else {
-                    r->overflow = 1;
-                }
-            }
-            break;
-        case IME_SCMD_DELETE_BEFORE:
-            if (r) r->del += c->arg0;
-            break;
-        case IME_SCMD_FORWARD_KEY:
-        case IME_SCMD_EAT_KEY:
-            if (r) {
-                r->decided = 1;
-                r->eaten = c->kind == IME_SCMD_EAT_KEY;
-            }
-            break;
-        case IME_SCMD_MODE_INDICATOR:
-            s->vi_on = c->arg0 != 0;
-            break;
-        default:
-            break;
-        }
-    }
-    return 0;
+    fprintf(shadow_log(), "textvn: SF-SO shadow off (session ABI error)\n");
+    lc_engine_shadow_free(s);
+    return -1;
 }
 
 static char *esh_read_config(size_t *len) {
@@ -994,23 +932,15 @@ static char *esh_read_config(size_t *len) {
 
 int lc_engine_shadow_init_force(lc_engine_shadow *s, const char *config_json, size_t len) {
     if (!s) return -1;
-    if (s->session) return 0;
+    if (s->shadow) return 0;
     memset(s, 0, sizeof(*s));
-    s->vi_on = -1;
     s->field = -1;
-    ime_session_config_v1 cfg;
-    memset(&cfg, 0, sizeof(cfg));
-    cfg.abi_version = IME_SESSION_ABI_VERSION;
-    cfg.caps = IME_SCAP_PREEDIT | IME_SCAP_SURROUNDING_TEXT | IME_SCAP_DELETE_SURROUNDING |
-               IME_SCAP_KEY_UP_EVENTS | IME_SCAP_FORWARD_KEY | IME_SCAP_ENGINE |
-               IME_SCAP_POLICY_LINUX;
-    cfg.config_json = (const uint8_t *)config_json;
-    cfg.config_len = config_json ? len : 0;
-    ime_session *ss = NULL;
-    int32_t rc = ime_session_new(&cfg, &ss);
-    /* Config sai vẫn tạo session với mặc định (IME_ERR_CONFIG) — như ime_instance_new. */
-    if ((rc != IME_OK && rc != IME_ERR_CONFIG) || !ss) return -1;
-    s->session = ss;
+    ime_shadow *sh = NULL;
+    if (ime_shadow_new(IME_SHADOW_POLICY_LINUX, (const uint8_t *)config_json,
+                       config_json ? len : 0, &sh) != IME_OK || !sh) {
+        return -1;
+    }
+    s->shadow = sh;
     return 0;
 }
 
@@ -1028,50 +958,37 @@ void lc_engine_shadow_init(lc_engine_shadow *s) {
 }
 
 void lc_engine_shadow_free(lc_engine_shadow *s) {
-    if (!s || !s->session) return;
-    ime_session *ss = s->session;
-    s->session = NULL;
+    if (!s || !s->shadow) return;
+    ime_shadow *sh = s->shadow;
+    s->shadow = NULL;
+    (void)ime_shadow_stats(sh, &s->keys, &s->mismatches, &s->resyncs);
     fprintf(shadow_log(), "textvn: SF-SO shadow summary keys=%u mismatches=%u resyncs=%u\n",
             (unsigned)s->keys, (unsigned)s->mismatches, (unsigned)s->resyncs);
-    ime_session_free(ss);
-}
-
-static void esh_ipc_vi(lc_engine_shadow *s, int on) {
-    const char *json = on ? "{\"type\":\"ToggleViEn\",\"app_id\":\"*\",\"enabled\":true}"
-                          : "{\"type\":\"ToggleViEn\",\"app_id\":\"*\",\"enabled\":false}";
-    if (esh_event(s, IME_SEV_IPC, 0, 0, 0, 0, json, strlen(json), NULL) == 0) s->vi_on = on;
+    ime_shadow_free(sh);
 }
 
 void lc_engine_shadow_begin(lc_engine_shadow *s, int vi_on, int secure, int terminal,
                             const lc_config_state *cfg) {
-    if (!s || !s->session) return;
+    if (!s || !s->shadow) return;
     s->cfg = cfg;
-    s->legacy_del = 0;
-    s->legacy_commit_len = 0;
-    s->legacy_overflow = 0;
     int field = (secure ? 1 : 0) | (terminal ? 2 : 0);
     if (field != s->field) {
-        uint32_t m = (secure ? IME_SFOCUS_SECURE : 0u) | (terminal ? IME_SFOCUS_TERMINAL : 0u);
+        /* = IME_SEV_FOCUS_IN của session: ngữ cảnh ô cho engine (caps preedit + selection). */
         uint32_t role = terminal ? IME_FIELD_TERMINAL : IME_FIELD_BODY;
-        if (esh_event(s, IME_SEV_FOCUS_IN, 0, IME_CAP_PREEDIT | IME_CAP_SELECTION, m, role, NULL,
-                      0, NULL) != 0) {
+        if (esh_check(s, ime_shadow_set_context(s->shadow, secure ? 1 : 0, role,
+                                                IME_CAP_PREEDIT | IME_CAP_SELECTION, -1, "", -1,
+                                                0)) != 0) {
             return;
         }
         s->field = field;
     }
-    if ((vi_on ? 1 : 0) != s->vi_on) esh_ipc_vi(s, vi_on ? 1 : 0);
+    (void)esh_check(s, ime_shadow_begin(s->shadow, vi_on ? 1 : 0, esh_now_ms(s)));
 }
 
 void lc_engine_shadow_legacy_sent(lc_engine_shadow *s, uint32_t del, const char *utf8, size_t len) {
-    if (!s || !s->session) return;
-    s->legacy_del += del;
-    if (!utf8 || len == 0) return;
-    if (s->legacy_commit_len + len <= sizeof(s->legacy_commit)) {
-        memcpy(s->legacy_commit + s->legacy_commit_len, utf8, len);
-        s->legacy_commit_len += len;
-    } else {
-        s->legacy_overflow = 1;
-    }
+    if (!s || !s->shadow) return;
+    (void)esh_check(s, ime_shadow_legacy_sent(s->shadow, del, (const uint8_t *)utf8,
+                                              utf8 ? len : 0));
 }
 
 /* Config mã cũ vừa nạp lại (cùng tệp) ⇒ nạp vào session. */
@@ -1083,70 +1000,63 @@ static void esh_sync_config(lc_engine_shadow *s) {
     s->cfg_size = st->size;
     size_t len = 0;
     char *json = esh_read_config(&len);
-    if (json) (void)ime_session_reload_config(s->session, (const uint8_t *)json, len);
+    if (json) (void)ime_shadow_reload_config(s->shadow, (const uint8_t *)json, len);
     free(json);
 }
 
 void lc_engine_shadow_resync(lc_engine_shadow *s) {
-    if (!s || !s->session) return;
-    s->resyncs++;
-    (void)esh_event(s, IME_SEV_RESET, 0, 0, 0, IME_SRESET_FOCUS, NULL, 0, NULL);
+    if (!s || !s->shadow) return;
+    (void)esh_check(s, ime_shadow_resync(s->shadow, 0, esh_now_ms(s)));
 }
 
 void lc_engine_shadow_reset(lc_engine_shadow *s, int focus_out) {
-    if (!s || !s->session) return;
+    if (!s || !s->shadow) return;
     if (focus_out) {
-        (void)esh_event(s, IME_SEV_FOCUS_OUT, 0, 0, 0, 0, NULL, 0, NULL);
+        (void)esh_check(s, ime_shadow_focus_out(s->shadow));
     } else {
-        (void)esh_event(s, IME_SEV_RESET, 0, 0, 0, IME_SRESET_TOOLKIT, NULL, 0, NULL);
+        (void)esh_check(s, ime_shadow_toolkit_reset(s->shadow, esh_now_ms(s)));
+    }
+}
+
+static uint32_t esh_route(lc_esh_route route) {
+    switch (route) {
+    case LC_ESH_SKIP: return IME_SHADOW_ROUTE_SKIP;
+    case LC_ESH_RESYNC: return IME_SHADOW_ROUTE_RESYNC;
+    case LC_ESH_FEED_RESYNC: return IME_SHADOW_ROUTE_FEED_RESYNC;
+    case LC_ESH_FEED:
+    default: return IME_SHADOW_ROUTE_FEED;
     }
 }
 
 void lc_engine_shadow_end(lc_engine_shadow *s, const lc_esh_key *key, lc_esh_route route,
                           int eaten, const uint32_t *comp, size_t comp_len, int vi_on) {
-    if (!s || !s->session || !key) return;
-    if (route == LC_ESH_SKIP) return;
-    if (route == LC_ESH_RESYNC) {
-        lc_engine_shadow_resync(s);
-        return;
-    }
-    esh_sync_config(s);
-    esh_result r;
-    memset(&r, 0, sizeof(r));
-    if (esh_event(s, key->down ? IME_SEV_KEYDOWN : IME_SEV_KEYUP, key->vk, key->ch, key->mods, 0,
-                  NULL, 0, &r) != 0) {
-        return;
-    }
-    if (route == LC_ESH_FEED_RESYNC) {
-        lc_engine_shadow_resync(s);
-        return;
-    }
-    s->keys++;
-    if (s->keys == 1) fprintf(shadow_log(), "textvn: SF-SO shadow comparing keys\n");
+    if (!s || !s->shadow || !key) return;
+    if (route == LC_ESH_FEED || route == LC_ESH_FEED_RESYNC) esh_sync_config(s);
+    if (esh_check(s, ime_shadow_note(s->shadow, esh_route(route))) != 0) return;
     char comp8[LC_COMP_MAX * 4 + 1];
     size_t comp8_len = 0;
     if (comp && comp_len > 0) {
         comp8_len = lc_utf32_to_utf8(comp, comp_len > LC_COMP_MAX ? LC_COMP_MAX : comp_len, comp8,
                                      sizeof(comp8));
     }
-    /* G8: chỉ tên trường, không chữ. */
+    uint32_t keys_before = s->keys;
+    int32_t rc = ime_shadow_key(s->shadow, key->down ? 1 : 0, key->vk, key->ch, key->mods,
+                                esh_now_ms(s), eaten ? 1 : 0, (const uint8_t *)comp8, comp8_len,
+                                vi_on ? 1 : 0);
+    if (esh_check(s, rc) != 0 || rc == IME_SHADOW_NOT_COMPARED) return;
+    if (keys_before == 0 && s->keys == 1) {
+        fprintf(shadow_log(), "textvn: SF-SO shadow comparing keys\n");
+    }
+    if (rc == 0) return;
+    /* G8: chỉ tên trường, không chữ — cùng thứ tự `textvn_session::shadow::field_names`. */
     char fields[96];
     fields[0] = '\0';
-    if (key->down && (!r.decided || (r.eaten != 0) != (eaten != 0))) strcat(fields, ",eaten");
-    if (r.del != s->legacy_del) strcat(fields, ",delete");
-    if (r.overflow || s->legacy_overflow || r.commit_len != s->legacy_commit_len ||
-        memcmp(r.commit, s->legacy_commit, r.commit_len) != 0) {
-        strcat(fields, ",commit");
-    }
-    if (s->preedit_len != comp8_len || memcmp(s->preedit, comp8, comp8_len) != 0) {
-        strcat(fields, ",preedit");
-    }
-    if (s->vi_on != (vi_on ? 1 : 0)) strcat(fields, ",mode");
-    if (fields[0] == '\0') return;
-    s->mismatches++;
+    if (rc & IME_SHADOW_F_EATEN) strcat(fields, ",eaten");
+    if (rc & IME_SHADOW_F_DELETE) strcat(fields, ",delete");
+    if (rc & IME_SHADOW_F_COMMIT) strcat(fields, ",commit");
+    if (rc & IME_SHADOW_F_PREEDIT) strcat(fields, ",preedit");
+    if (rc & IME_SHADOW_F_MODE) strcat(fields, ",mode");
     fprintf(shadow_log(), "textvn: SF-SO shadow mismatch %s fields=%s (keys %u, total %u)\n",
-            key->down ? "keydown" : "keyup", fields + 1, (unsigned)s->keys,
+            key->down ? "keydown" : "keyup", fields[0] ? fields + 1 : "", (unsigned)s->keys,
             (unsigned)s->mismatches);
-    /* Đưa session về cùng điểm với mã cũ để một lệch không kéo theo cả chuỗi. */
-    lc_engine_shadow_resync(s);
 }

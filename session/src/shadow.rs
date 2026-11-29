@@ -116,7 +116,8 @@ pub struct EngineShadow {
     legacy_del: u32,
     legacy_commit: String,
     legacy_overflow: bool,
-    /// Key-up đã đưa (TSF có thể gọi `handle_key_up` ở CẢ pha test lẫn pha thật).
+    /// Key-up đã đưa — chỉ TSF chống trùng (TSF có thể gọi `handle_key_up` ở CẢ pha test lẫn pha
+    /// thật); IBus/Fcitx5/IMK báo mỗi key-up đúng một lần.
     last_up: Option<u32>,
     /// Đang giữa `begin` và key_down/key_up (document đổi lúc này thuộc về phím).
     in_key: bool,
@@ -297,6 +298,15 @@ impl EngineShadow {
         self.mirror(cmds.as_slice());
     }
 
+    /// Toolkit chủ động reset (IBus `engine_reset`, Fcitx5 `reset`) — không phải resync.
+    pub fn toolkit_reset(&mut self) {
+        let cmds = self.session.event(SessionEvent::Reset {
+            kind: ResetKind::Toolkit,
+            now_ms: self.now_ms,
+        });
+        self.mirror(cmds.as_slice());
+    }
+
     fn mirror(&mut self, cmds: &[SessionCommand]) -> Summary {
         let mut sum = Summary::default();
         for c in cmds {
@@ -342,7 +352,7 @@ impl EngineShadow {
 
     /// Key-up + kết quả mã cũ. Trùng key-up (pha test rồi pha thật) ⇒ bỏ.
     pub fn key_up(&mut self, vk: u32, mods: u32, legacy: &Legacy<'_>) -> Option<u32> {
-        if self.last_up == Some(vk) {
+        if self.policy == ShadowPolicy::Tsf && self.last_up == Some(vk) {
             self.in_key = false;
             return None;
         }

@@ -435,6 +435,7 @@ fn abi_exports() -> Vec<&'static str> {
         "ime_shadow_resync",
         "ime_shadow_focus_out",
         "ime_shadow_key",
+        "ime_shadow_toolkit_reset",
         "ime_shadow_stats",
     ]
 }
