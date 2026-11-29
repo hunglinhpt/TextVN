@@ -519,15 +519,12 @@ pub struct Engine {
     /// P11 — profile app hiện tại (set_context điền; resolve AutoByApp + guard).
     math_profile: textvn_math::AppProfile,
     last_predict: Option<PredictCycle>,
-    /// R2-173: bản sao thử "Tab nối tiếp" — Tab chỉ được ra cụm nối tiếp khoá ≥ 2 từ
-    /// (`try_chain_after_accept`); luôn `false` trên engine thật.
-    chain_strict: bool,
     /// P7 (vòng 54): dữ liệu học CÁ NHÂN pending (chỉ khi USP bật) —
     /// từ gõ xong + cặp user chấp nhận. Drain qua FFI rồi XÓA (G8: chỉ từ +
     /// count tối thiểu, không giờ/app/câu; Debug không in nội dung).
     style_pending: Arc<StylePending>,
-    /// Bản sao chạy thử của `peek_completion`: không học gì (R2-140).
-    probe: bool,
+    /// LOOP-5: scratch tái sử dụng cho `fold_current_into` (0 cấp phát mỗi KeyDown).
+    fold_scratch: Vec<char>,
     /// Số lần thay từ khi hồ sơ phiên đầy — đủ `STYLE_AGE_EVERY` mới giảm trọng số.
     style_evictions: u16,
     /// Số lần push vào `style_words` kể từ lần nạp options cuối (recency touch +
@@ -566,12 +563,20 @@ pub struct Engine {
     /// `emoji_catalog::CATALOG` — tuân thủ G8 không lưu chuỗi tự do).
     emoji_mru: post::emoji_catalog::EmojiMru,
     /// LOOP-3: cache chữ mờ liên tục (`peek_completion`) — phím kế trùng ký tự đầu của chữ mờ
-    /// và thoả các bất biến xếp hạng sẽ dịch suffix ngay O(1) thay vì chạy lại `self.clone()`.
+    /// và thoả các bất biến xếp hạng sẽ dịch suffix ngay O(1) thay vì chạy lại `peek`.
     ghost_cache: GhostCacheCell,
-    /// LOOP-3: nguồn ứng viên thắng trong lượt chạy thử `probe == true` gần nhất.
-    last_probe_source: GhostSource,
     /// LOOP-3: `opts.style_words` có chứa cụm cá nhân >= 3 từ hay không (để canh ranh giới 2-word next-phrase).
     has_personal_3word_phrases: bool,
+}
+
+thread_local! {
+    static ENGINE_CLONE_COUNT: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+/// LOOP-4: đếm số lần `Engine::clone` chạy trên thread hiện tại (cô lập khi test song song).
+#[doc(hidden)]
+pub fn debug_engine_clone_count() -> u64 {
+    ENGINE_CLONE_COUNT.with(std::cell::Cell::get)
 }
 
 /// LOOP-3: nguồn thắng cuộc của `peek_completion` dùng để xác định dịch 1 ký tự an toàn.
@@ -613,8 +618,87 @@ struct GhostCacheCell(std::cell::RefCell<GhostCache>);
 
 impl Clone for GhostCacheCell {
     fn clone(&self) -> Self {
+        ENGINE_CLONE_COUNT.with(|c| c.set(c.get().saturating_add(1)));
         Self::default()
     }
+}
+
+/// LOOP-5: chuyển slice `char` thành chữ thường vào buffer stack (0 heap alloc cho từ ≤ 96 B).
+fn lower_into_buf<'a>(chars: &[char], stack: &'a mut [u8; 96], heap: &'a mut String) -> &'a str {
+    let mut len = 0usize;
+    let mut overflow = false;
+    for &c in chars {
+        for lc in c.to_lowercase() {
+            let need = lc.len_utf8();
+            if len + need <= stack.len() {
+                lc.encode_utf8(&mut stack[len..len + need]);
+                len += need;
+            } else {
+                overflow = true;
+                break;
+            }
+        }
+        if overflow {
+            break;
+        }
+    }
+    if !overflow {
+        // Mọi byte vừa được `char::encode_utf8` ghi vào.
+        return std::str::from_utf8(&stack[..len]).unwrap_or("");
+    }
+    heap.clear();
+    for &c in chars {
+        for lc in c.to_lowercase() {
+            heap.push(lc);
+        }
+    }
+    heap.as_str()
+}
+
+struct CyclePlan {
+    delete: u16,
+    out: Vec<char>,
+    insert_chars: Vec<char>,
+    next_idx: usize,
+    cand_char_len: usize,
+}
+
+struct NextPhraseMatches {
+    sentence_tail: String,
+    restore_raw_chars: Option<Vec<char>>,
+    matches: Vec<post::predict::PhraseMatch>,
+}
+
+struct NextPhrasePlan {
+    delete: u16,
+    out: Vec<char>,
+    insert: Vec<char>,
+    phrase_glyphs: usize,
+    candidates: Vec<String>,
+    last_word: String,
+    had_leading_space: bool,
+}
+
+struct VnCompletePlan {
+    delete: u16,
+    out: Vec<char>,
+    insert: Vec<char>,
+    all_candidates: Vec<String>,
+    completion: String,
+    raw_sample: String,
+    typed_char_len: usize,
+    ghost_source: GhostSource,
+}
+
+struct EnCompletePlan {
+    delete: u16,
+    out: Vec<char>,
+    insert: Vec<char>,
+    candidates: Vec<String>,
+    completion: String,
+    typed: String,
+    saved: usize,
+    ghost_source: GhostSource,
 }
 
 struct ShiftPre {
@@ -854,7 +938,7 @@ impl Engine {
         Engine {
             opts: Arc::new(opts),
             style_pending: Arc::default(),
-            probe: false,
+            fold_scratch: Vec::with_capacity(MAX_WORD_KEYS),
             style_evictions: 0,
             style_touches: 0,
             em_dash_tentative: false,
@@ -865,16 +949,19 @@ impl Engine {
             rsi_reported: DreamRsi::default(),
             rsi_peeked: std::cell::Cell::new(DreamRsi::default()),
             ctx: Context::default(),
-            word: buffer::Word::default(),
-            recent: Vec::new(),
-            sentence: Vec::new(),
-            sentence_widths: Vec::new(),
+            word: buffer::Word {
+                raw: Vec::with_capacity(MAX_WORD_KEYS),
+                passed: Vec::with_capacity(MAX_WORD_KEYS),
+                display: Vec::with_capacity(MAX_WORD_KEYS),
+                ..buffer::Word::default()
+            },
+            recent: Vec::with_capacity(RECENT_MAX),
+            sentence: Vec::with_capacity(SENTENCE_MAX),
+            sentence_widths: Vec::with_capacity(SENTENCE_MAX),
             last_predict: None,
-            chain_strict: false,
             ctrl_tap_armed: false,
             emoji_mru: post::emoji_catalog::EmojiMru::default(),
             ghost_cache: GhostCacheCell::default(),
-            last_probe_source: GhostSource::Unshiftable,
             has_personal_3word_phrases,
             math: MathEngine::new(math_config),
             math_profile: textvn_math::AppProfile::unknown(),
@@ -891,7 +978,7 @@ impl Engine {
     /// ngữ cảnh có thể là bí mật hoặc không phải văn bản: ô mật khẩu, app passthrough,
     /// **terminal** (`sudo` hỏi mật khẩu không phải ô secure — G8, R2-145).
     pub(crate) fn style_enabled_for_learning(&self) -> bool {
-        self.opts.style_enabled_for_learning() && !self.probe && !self.prediction_blocked()
+        self.opts.style_enabled_for_learning() && !self.prediction_blocked()
     }
 
     /// Ngữ cảnh không được dự đoán/chiếm Tab: ô mật khẩu, app passthrough, terminal
@@ -1583,58 +1670,248 @@ impl Engine {
         }
     }
 
+    fn preview_math_outcome(
+        &self,
+        action: MathActionKind,
+        boundary: Option<char>,
+    ) -> Option<Option<String>> {
+        match action {
+            MathActionKind::PassThrough => None,
+            MathActionKind::Consume => Some(None),
+            MathActionKind::Emit { text, .. } => {
+                let mut t = text;
+                if let Some(b) = boundary {
+                    if b == ' ' {
+                        if !t.ends_with(' ') {
+                            t.push(' ');
+                        }
+                    } else if b != '\t' && b != '=' {
+                        t.push(b);
+                    }
+                }
+                let unicode: Vec<char> = t.chars().collect();
+                if unicode.is_empty() || unicode.len() > MAX_TEXT {
+                    return None;
+                }
+                if self.emit(&unicode).len() > MAX_TEXT {
+                    return None;
+                }
+                Some(None)
+            }
+            MathActionKind::ReplaceBuffer {
+                delete_chars,
+                mut text,
+                ..
+            } => {
+                if let Some(b) = boundary {
+                    if b == ' ' {
+                        if !text.ends_with(' ') {
+                            text.push(' ');
+                        }
+                    } else if b != '\t' && b != '=' {
+                        text.push(b);
+                    }
+                }
+                let unicode: Vec<char> = text.chars().collect();
+                if unicode.is_empty() || unicode.len() > MAX_TEXT {
+                    return None;
+                }
+                if self.emit(&unicode).len() > MAX_TEXT {
+                    return None;
+                }
+                if delete_chars > 0 {
+                    Some(appended_part(&self.recent, delete_chars as u16, &unicode))
+                } else {
+                    Some(None)
+                }
+            }
+        }
+    }
+
+    /// LOOP-4: chạy thử riêng `MathEngine` (nhẹ, không `Engine::clone`) cho phím `Tab`.
+    /// `None` = math không xử lý (đi tiếp sang macro/prediction);
+    /// `Some(ghost)` = math đã nuốt phím (`ghost = None` nếu Pass/Commit, `Some` nếu Replace nối tiếp).
+    fn peek_math_tab(&self, k: &KeyEvent) -> Option<Option<String>> {
+        if !self.opts.math.enabled || !k.key_down || self.secure() {
+            return None;
+        }
+        let c = k.printable()?;
+        let guard = textvn_math::AppGuard {
+            is_mathtype: self.math_profile.is_mathtype,
+            is_word_equation: self.math_profile.is_word_equation,
+            altgr_blocked: false,
+        };
+        let non_caps_mods = k.mods & !keymap::MOD_CAPS;
+        let is_altgr = non_caps_mods == (keymap::MOD_CTRL | keymap::MOD_ALT);
+        let plain = non_caps_mods
+            & (keymap::MOD_CTRL | keymap::MOD_ALT | keymap::MOD_SUPER | keymap::MOD_META)
+            == 0;
+        let mut m = self.math.clone();
+        let eff_mode = self.math_effective_mode();
+        if is_altgr {
+            if self.opts.math.altgr_enabled && !guard.blocks_chords() {
+                if let Some(action) = textvn_math::chords::altgr_chord(c) {
+                    return self.preview_math_outcome(action, None);
+                }
+            }
+            return None;
+        }
+        if !plain {
+            return None;
+        }
+        if m.chord_fsm.mode() != eff_mode {
+            m.chord_fsm.set_mode_keep_state(eff_mode);
+        }
+        if m.context_fsm.in_text_span() {
+            return None;
+        }
+        let was_in_math = m.context_fsm.in_math();
+        if let Some(action) = m.process_char(c, 0, &guard) {
+            return self.preview_math_outcome(action, None);
+        }
+        if Self::is_math_boundary(c) {
+            if let Some(action) = m.process_boundary(c, eff_mode, &guard) {
+                return self.preview_math_outcome(action, Some(c));
+            }
+        }
+        m.context_fsm.feed_text_char(c);
+        if m.context_fsm.in_text_span() {
+            return Some(None);
+        }
+        let exited_math = was_in_math && !m.context_fsm.in_math();
+        if exited_math || m.context_fsm.vietnamese_suspended() || m.word_is_command() {
+            return Some(None);
+        }
+        None
+    }
+
     fn compute_peek_completion(&self) -> (Option<String>, GhostSource) {
-        let mut probe = self.clone();
-        probe.probe = true;
-        probe.last_probe_source = GhostSource::Unshiftable;
         let tab = KeyEvent {
             vk: keymap::vk::TAB,
             ch: '\t' as u32,
             key_down: true,
             ..KeyEvent::default()
         };
-        let Action::Replace {
-            delete_count,
-            insert,
-        } = probe.key(&tab).action
-        else {
-            return (None, GhostSource::Unshiftable);
-        };
-        match appended_part(&self.recent, delete_count, &insert) {
-            Some(ghost) => (Some(ghost), probe.last_probe_source),
-            None => (None, GhostSource::Unshiftable),
+        if self.opts.math.enabled {
+            if let Some(ghost) = self.peek_math_tab(&tab) {
+                return (ghost, GhostSource::Unshiftable);
+            }
         }
+        let strategy = self.strategy();
+        let vi_on = self.opts.enabled && self.ctx.enabled;
+        let passthrough_only = self.prediction_blocked();
+        let word_cleared = strategy == Strategy::Passthrough;
+
+        let mut cached_pm: Option<Option<NextPhraseMatches>> = None;
+        let has_two_words = self.sentence_has_two_words();
+        let format_pm = |cache: &mut Option<Option<NextPhraseMatches>>, min_kw: usize| {
+            if min_kw >= 2 && !has_two_words {
+                return None;
+            }
+            cache
+                .get_or_insert_with(|| self.resolve_next_phrase_matches(vi_on, word_cleared))
+                .as_ref()
+                .and_then(|pm| self.format_next_phrase(pm, min_kw, word_cleared))
+        };
+
+        // Bước A: đang mở vòng dự đoán (`last_predict`) — thử chain R2-173 trước, rồi duyệt vòng.
+        if self.last_predict.is_some() {
+            if let Some((del, insert, _)) = self.resolve_macro(&tab, strategy, vi_on) {
+                if let Some(ghost) = appended_part(&self.recent, del as u16, &insert) {
+                    return (Some(ghost), GhostSource::Unshiftable);
+                }
+            }
+            if !passthrough_only {
+                if let Some(plan) = format_pm(&mut cached_pm, 2) {
+                    if let Some(ghost) = appended_part(&self.recent, plan.delete, &plan.out) {
+                        return (Some(ghost), GhostSource::Unshiftable);
+                    }
+                }
+                if let Some(cycle) = self.resolve_cycle_predict() {
+                    return (
+                        appended_part(&self.recent, cycle.delete, &cycle.out),
+                        GhostSource::Unshiftable,
+                    );
+                }
+            }
+        }
+
+        // Bước B: gõ tắt / emoji / shorthand.
+        if let Some((del, insert, _)) = self.resolve_macro(&tab, strategy, vi_on) {
+            return (
+                appended_part(&self.recent, del as u16, &insert),
+                GhostSource::Unshiftable,
+            );
+        }
+
+        // Bước C: đường dự đoán thuần (`&self`, 0 `Engine::clone`).
+        if passthrough_only {
+            return (None, GhostSource::Unshiftable);
+        }
+        if let Some(plan) = format_pm(&mut cached_pm, 2) {
+            return (
+                appended_part(&self.recent, plan.delete, &plan.out),
+                GhostSource::Unshiftable,
+            );
+        }
+        if !word_cleared {
+            if let Some(plan) = self.resolve_vn_complete(&tab, vi_on, None) {
+                return (
+                    appended_part(&self.recent, plan.delete, &plan.out),
+                    plan.ghost_source,
+                );
+            }
+        }
+        if let Some(plan) = self.resolve_english_complete(&tab, vi_on, None) {
+            return (
+                appended_part(&self.recent, plan.delete, &plan.out),
+                plan.ghost_source,
+            );
+        }
+        if let Some(plan) = format_pm(&mut cached_pm, 1) {
+            return (
+                appended_part(&self.recent, plan.delete, &plan.out),
+                GhostSource::Unshiftable,
+            );
+        }
+        (None, GhostSource::Unshiftable)
     }
 
-    /// `ime_peek_completion` (P6-11 · R2-134, chủ repo: "chữ mờ gợi ý sẵn") —
-    /// phần chữ mà Tab **sẽ** nối thêm ngay sau con trỏ, để adapter vẽ mờ (ghost
-    /// text) trước khi người dùng nhấn. Chạy thử Tab trên **bản sao** engine
-    /// (giữ cả vòng duyệt đang dở): trạng thái thật không đổi, kết quả đúng y
-    /// như Tab sẽ làm (được memoize + dịch 1 ký tự liên tục theo LOOP-3).
-    /// `None` khi dự đoán tắt, Tab không khớp gì, hoặc kết quả không phải nối
-    /// thêm thuần (Tab đổi chữ đã gõ — duyệt vòng, khôi phục tiếng Anh) ⇒ không vẽ.
-    pub fn peek_completion(&self) -> Option<String> {
+    /// LOOP-4/5: đọc chữ mờ qua callback `Option<&str>` — 0 cấp phát chuỗi khi cache hit.
+    pub fn peek_completion_with<R>(&self, f: impl FnOnce(Option<&str>) -> R) -> R {
         if !self.opts.suggest_vn_complete {
-            return None;
+            return f(None);
         }
         {
             let mut c = self.ghost_cache.0.borrow_mut();
             if c.valid {
                 c.stats.hits = c.stats.hits.saturating_add(1);
-                return c.ghost.clone();
+                let g = c.ghost.as_deref();
+                return f(g);
             }
         }
         let (ghost, source) = self.compute_peek_completion();
         let mut c = self.ghost_cache.0.borrow_mut();
         c.valid = true;
-        c.ghost = ghost.clone();
-        c.source = if ghost.is_some() {
+        c.ghost = ghost;
+        c.source = if c.ghost.is_some() {
             source
         } else {
             GhostSource::Unshiftable
         };
         c.stats.misses = c.stats.misses.saturating_add(1);
-        ghost
+        let g = c.ghost.as_deref();
+        f(g)
+    }
+
+    /// `ime_peek_completion` (P6-11 · R2-134, chủ repo: "chữ mờ gợi ý sẵn") —
+    /// phần chữ mà Tab **sẽ** nối thêm ngay sau con trỏ, để adapter vẽ mờ (ghost
+    /// text) trước khi người dùng nhấn. Chạy thử thuần `&self` (LOOP-4: 0 `Engine::clone()`,
+    /// giữ nguyên trạng thái thật + cache chữ mờ liên tục LOOP-3).
+    /// `None` khi dự đoán tắt, Tab không khớp gì, hoặc kết quả không phải nối
+    /// thêm thuần (Tab đổi chữ đã gõ — duyệt vòng, khôi phục tiếng Anh) ⇒ không vẽ.
+    pub fn peek_completion(&self) -> Option<String> {
+        self.peek_completion_with(|s| s.map(str::to_owned))
     }
 
     /// R2-173 — **gợi ý nối tiếp gợi ý** (chủ repo: "dùng text prediction xong thì gợi ý
@@ -1645,10 +1922,9 @@ impl Engine {
     /// Tab vẫn duyệt vòng như cũ, Ctrl+Space luôn duyệt vòng. Luật duy nhất: **Tab chèn
     /// đúng chữ mờ đang thấy**.
     ///
-    /// Thử trên bản sao (chốt ứng viên đang hiện rồi xử lý Tab như phím thường) và chỉ
-    /// nhận khi kết quả là NỐI THÊM thuần sau con trỏ — không bao giờ xoá chữ người dùng.
-    /// Dream RSI: ứng viên cũ chốt `accepted`, cụm mới tự cộng `accepts`/`chars_saved`
-    /// trong `try_predict_next_phrase` (Backspace ngay sau vẫn gỡ đúng phần cụm mới — G19).
+    /// Giải thuật thuần (0 `Engine::clone` — LOOP-4): chỉ nhận khi kết quả là NỐI THÊM
+    /// thuần sau con trỏ — không bao giờ xoá chữ người dùng; khi khớp thì mới chốt
+    /// `last_predict` (accept) và áp dụng cụm nối tiếp (cùng Dream RSI — G19).
     fn try_chain_after_accept(&mut self, k: &KeyEvent) -> Option<Outcome> {
         if self.last_predict.is_none()
             || !k.key_down
@@ -1662,21 +1938,46 @@ impl Engine {
         // năng"): khoá 1 từ quá yếu để tự nối (đo thật: "customer"+Tab đã khôi phục từ, Tab
         // kế từng ra "customer service" bằng duyệt vòng — khoá 1 từ lại ra một câu dài lạc
         // đề). Không khớp → Tab duyệt vòng như cũ.
-        let mut chained = self.clone();
-        chained.settle_predict(true);
-        chained.chain_strict = true;
-        let out = chained.key(k);
-        chained.chain_strict = false;
-        let Action::Replace {
-            delete_count,
-            ref insert,
-        } = out.action
-        else {
+        if self.opts.math.enabled {
+            match self.peek_math_tab(k) {
+                Some(Some(_)) => {
+                    self.em_dash_tentative = std::mem::take(&mut self.em_dash_next);
+                    self.settle_predict(true);
+                    self.ctrl_tap_armed = false;
+                    return self.math_key(k);
+                }
+                Some(None) => return None,
+                None => {}
+            }
+        }
+        let strategy = self.strategy();
+        let vi_on = self.opts.enabled && self.ctx.enabled;
+        let passthrough_only = self.prediction_blocked();
+        let word_cleared = strategy == Strategy::Passthrough;
+
+        if let Some((len, insert, unicode)) = self.resolve_macro(k, strategy, vi_on) {
+            appended_part(&self.recent, len as u16, &insert)?;
+            self.em_dash_tentative = std::mem::take(&mut self.em_dash_next);
+            self.settle_predict(true);
+            self.ctrl_tap_armed = false;
+            self.dream_rsi.keys_typed = self.dream_rsi.keys_typed.saturating_add(1);
+            return Some(self.apply_macro_plan(len, insert, unicode));
+        }
+
+        if passthrough_only || !self.sentence_has_two_words() {
             return None;
-        };
-        appended_part(&self.recent, delete_count, insert)?;
-        *self = chained;
-        Some(out)
+        }
+        let pm = self.resolve_next_phrase_matches(vi_on, word_cleared)?;
+        let plan = self.format_next_phrase(&pm, 2, word_cleared)?;
+        appended_part(&self.recent, plan.delete, &plan.out)?;
+        self.em_dash_tentative = std::mem::take(&mut self.em_dash_next);
+        self.settle_predict(true);
+        self.ctrl_tap_armed = false;
+        self.dream_rsi.keys_typed = self.dream_rsi.keys_typed.saturating_add(1);
+        if word_cleared && !self.word.is_empty() {
+            self.word.clear();
+        }
+        Some(self.apply_next_phrase_plan(plan))
     }
 
     /// `ime_reset_with_tail` (R2-131) — reset rồi ghi nhận `unicode_tail` là đuôi
@@ -1894,8 +2195,19 @@ impl Engine {
         transform::charset::encode(text, self.opts.output_charset)
     }
 
-    fn fold_current(&self) -> Vec<char> {
-        self.fold_keys(&self.word.raw)
+    fn fold_current_into(&mut self) {
+        method::fold_caps_into(
+            &self.word.raw,
+            self.opts.method,
+            self.opts.diacritic_style,
+            self.opts.free_marking,
+            self.word.caps_lock,
+            &mut self.fold_scratch,
+        );
+        if self.opts.quick_telex && matches!(self.opts.method, Method::Telex | Method::SimpleTelex)
+        {
+            post::quick_telex::apply(&mut self.fold_scratch);
+        }
     }
 
     /// Fold một chuỗi phím bất kỳ với đúng tuỳ chọn của từ đang gõ (kiểu gõ, kiểu dấu,
@@ -2161,11 +2473,14 @@ impl Engine {
             .iter()
             .any(|c| !c.is_whitespace());
 
-        let new_word_lower: String = word_chars.iter().flat_map(|c| c.to_lowercase()).collect();
+        let mut word_lower_stack = [0u8; 96];
+        let mut word_lower_heap = String::new();
+        let new_word_lower =
+            lower_into_buf(word_chars, &mut word_lower_stack, &mut word_lower_heap);
 
         if has_prev_word
             && (self.has_personal_3word_phrases
-                || post::predict::may_end_two_word_phrase(&new_word_lower))
+                || post::predict::may_end_two_word_phrase(new_word_lower))
         {
             return false;
         }
@@ -2176,20 +2491,20 @@ impl Engine {
             GhostSource::EnModeStatic => {
                 !pre.vi_on
                     && !self.word_after_id_boundary()
-                    && !post::restore_en::is_en_compound_first_word(&new_word_lower)
+                    && !post::restore_en::is_en_compound_first_word(new_word_lower)
             }
             GhostSource::ViModeEnTier0 => {
                 pre.vi_on
                     && !self.word.active
                     && !self.word_after_id_boundary()
-                    && !post::restore_en::vn_common_contains(&new_word_lower)
+                    && !post::restore_en::vn_common_contains(new_word_lower)
             }
             GhostSource::ViModeEnStatic { en_context } => {
                 pre.vi_on
                     && !self.word.active
                     && !self.word_after_id_boundary()
-                    && !post::restore_en::vn_common_contains(&new_word_lower)
-                    && !post::restore_en::is_en_compound_first_word(&new_word_lower)
+                    && !post::restore_en::vn_common_contains(new_word_lower)
+                    && !post::restore_en::is_en_compound_first_word(new_word_lower)
                     && (en_context || !validate::is_valid_word(&self.word.passed))
             }
             GhostSource::ViModeVnPersonal => {
@@ -2197,23 +2512,20 @@ impl Engine {
                     && self.word.active
                     && !self.restorable()
                     && !self.word_after_id_boundary()
-                    && !post::predict::is_vn_ext_first_word(&new_word_lower)
+                    && !post::predict::is_vn_ext_first_word(new_word_lower)
             }
             GhostSource::ViModeVnStatic { en_allowed } => {
                 pre.vi_on
                     && self.word.active
                     && !self.restorable()
                     && !self.word_after_id_boundary()
-                    && !post::predict::is_vn_ext_first_word(&new_word_lower)
-                    && (en_allowed || post::predict::vn_prefix_possible(&new_word_lower))
+                    && !post::predict::is_vn_ext_first_word(new_word_lower)
+                    && (en_allowed || post::predict::vn_prefix_possible(new_word_lower))
             }
         }
     }
 
     pub fn key(&mut self, k: &KeyEvent) -> Outcome {
-        if self.probe {
-            return self.key_inner(k);
-        }
         let was_ctrl_tap_armed = self.ctrl_tap_armed;
         if k.is_injected
             || (!k.key_down && !(k.is_ctrl_key() && was_ctrl_tap_armed))
@@ -2392,9 +2704,6 @@ impl Engine {
                             return out;
                         }
                     }
-                    if self.chain_strict {
-                        return Outcome::pass();
-                    }
                     if let Some(out) = self.try_english_complete(k, vi_on, append) {
                         return out;
                     }
@@ -2472,9 +2781,6 @@ impl Engine {
                         if let Some(out) = self.try_predict_next_phrase(k, vi_on, 2) {
                             return out;
                         }
-                    }
-                    if self.chain_strict {
-                        return Outcome::pass();
                     }
                     if let Some(out) = self.try_vn_complete(k, vi_on, append) {
                         return out;
@@ -2642,20 +2948,24 @@ impl Engine {
         // document bằng Replace trọn từ (cơ chế như fold path nhưng
         // display = raw, nên auto-restore ở ranh giới là no-op).
         if self.word.identifier {
-            let raw = self.word.raw.clone();
             if self.word.active {
-                let out = self.emit(&raw);
+                let out = self.emit(&self.word.raw);
                 if out.len() > MAX_TEXT {
                     self.word.raw.pop();
                     return self.close_word(c, strategy);
                 }
                 let delete = self.word.owned as u16;
+                self.fold_scratch.clear();
+                self.fold_scratch.extend_from_slice(&self.word.raw);
+                let unicode = std::mem::take(&mut self.fold_scratch);
                 self.record(Tail::Replace {
                     delete: self.word.owned,
                     glyph: &out,
-                    unicode: &raw,
+                    unicode: &unicode,
                 });
-                self.word.display = raw.clone();
+                self.word.display.clear();
+                self.word.display.extend_from_slice(&unicode);
+                self.fold_scratch = unicode;
                 self.word.owned = out.len();
                 return Outcome {
                     action: Action::Replace {
@@ -2669,7 +2979,8 @@ impl Engine {
             }
             // Chưa active: các ký tự trước đã PASS — chữ này pass tiếp.
             self.word.passed.push(c);
-            self.word.display = raw;
+            self.word.display.clear();
+            self.word.display.extend_from_slice(&self.word.raw);
             self.record(Tail::Replace {
                 delete: 0,
                 glyph: &[c],
@@ -2678,22 +2989,25 @@ impl Engine {
             return Outcome::pass();
         }
 
-        let display = self.fold_current();
+        self.fold_current_into();
 
-        if !self.word.active && display == self.word.raw {
+        if !self.word.active && self.fold_scratch == self.word.raw {
             // Chưa có transform nào → chữ đi thẳng (tiếng Anh không đổi — WIN-011).
             self.word.passed.push(c);
-            self.word.display = display.clone();
+            self.word.display.clear();
+            self.word.display.extend_from_slice(&self.fold_scratch);
             if caps_fired {
                 // Chữ đã bị engine ĐỔI (hoa) → không thể PASS (PASS = adapter chèn phím gốc).
                 // `delete_count = 0`: chèn `insert` tại con trỏ; `passed` giữ đúng ký tự này
                 // để lần activate sau xoá đúng số ký tự engine đã đưa vào document.
-                let out = self.emit(&display);
+                let unicode = std::mem::take(&mut self.fold_scratch);
+                let out = self.emit(&unicode);
                 self.record(Tail::Replace {
                     delete: 0,
                     glyph: &out,
-                    unicode: &display,
+                    unicode: &unicode,
                 });
+                self.fold_scratch = unicode;
                 return Outcome {
                     action: Action::Replace {
                         delete_count: 0,
@@ -2712,7 +3026,7 @@ impl Engine {
             return Outcome::pass();
         }
 
-        let out = self.emit(&display);
+        let out = self.emit(&self.fold_scratch);
         if out.len() > MAX_TEXT {
             // Bảng mã 2 ký tự/chữ (Unicode tổ hợp, VNI Windows) làm từ ngắn hơn
             // MAX_WORD_KEYS phím vẫn tràn — cùng cách xử lý như trên.
@@ -2725,6 +3039,7 @@ impl Engine {
             self.word.pending_delete() // activate: xóa những ký tự đã PASS trong từ
         };
         // `display` (Unicode) là nguồn cho buffer câu; `out` (glyph) là thứ app nhận.
+        let display = std::mem::take(&mut self.fold_scratch);
         self.record(Tail::Replace {
             delete: delete as usize,
             glyph: &out,
@@ -2732,7 +3047,9 @@ impl Engine {
         });
         self.word.active = true;
         self.word.passed.clear();
-        self.word.display = display;
+        self.word.display.clear();
+        self.word.display.extend_from_slice(&display);
+        self.fold_scratch = display;
         self.word.owned = out.len();
         Outcome {
             action: Action::Replace {
@@ -2781,7 +3098,12 @@ impl Engine {
     /// Trigger key của macro/emoji → mở rộng text (P0-3 §1.1, `post/macro.rs`).
     ///
     /// Trigger key bị **nuốt**; `Shift`+trigger = combo hệ thống → không đụng (S9, bug B6).
-    fn try_macro(&mut self, k: &KeyEvent, strategy: Strategy, vi_on: bool) -> Option<Outcome> {
+    fn resolve_macro(
+        &self,
+        k: &KeyEvent,
+        strategy: Strategy,
+        vi_on: bool,
+    ) -> Option<(usize, Vec<char>, Vec<char>)> {
         let is_trigger = matches!(
             (k.vk, self.opts.macro_trigger),
             (keymap::vk::TAB, MacroTrigger::Tab) | (keymap::vk::SPACE, MacroTrigger::Space)
@@ -2840,24 +3162,30 @@ impl Engine {
         // nen phan Unicode cua buffer cau phai cat theo cung quy tac (chi lay chu vua du).
         let insert: Vec<char> = self.emit(&expanded).into_iter().take(MAX_TEXT).collect();
         let unicode = self.unicode_prefix(&expanded, insert.len());
+        Some((len, insert, unicode))
+    }
+
+    fn apply_macro_plan(&mut self, len: usize, insert: Vec<char>, unicode: Vec<char>) -> Outcome {
         self.word.clear();
         self.record(Tail::Replace {
             delete: len,
             glyph: &insert,
             unicode: &unicode,
         });
-        if self.probe {
-            self.last_probe_source = GhostSource::Unshiftable;
-        }
-        Some(Outcome {
+        Outcome {
             action: Action::Replace {
                 delete_count: len as u16,
-                insert: insert.clone(),
+                insert,
             },
             preedit: Vec::new(),
             flags: FLAG_CONSUMED | FLAG_WORD_END,
             cursor_left: 0,
-        })
+        }
+    }
+
+    fn try_macro(&mut self, k: &KeyEvent, strategy: Strategy, vi_on: bool) -> Option<Outcome> {
+        let (len, insert, unicode) = self.resolve_macro(k, strategy, vi_on)?;
+        Some(self.apply_macro_plan(len, insert, unicode))
     }
 
     /// Ranh giới từ: Space/Enter/Tab/punct (P0-2 §4, bug B2 cho Enter+Preedit).
@@ -3159,12 +3487,12 @@ impl Engine {
                 ))
     }
 
-    fn try_vn_complete(
-        &mut self,
+    fn resolve_vn_complete(
+        &self,
         k: &KeyEvent,
         vi_on: bool,
         append: Option<char>,
-    ) -> Option<Outcome> {
+    ) -> Option<VnCompletePlan> {
         if !vi_on || !self.opts.suggest_vn_complete || self.prediction_blocked() {
             return None;
         }
@@ -3223,25 +3551,23 @@ impl Engine {
         } else {
             (vec![post::suggest_vn::complete_vn_word(&typed)?], true)
         };
-        if self.probe {
-            self.last_probe_source = if used_fallback
-                || meta.from_unacc
-                || meta.has_ext
-                || self.word.display.iter().all(|c| c.is_ascii())
-            {
-                GhostSource::Unshiftable
-            } else if meta.personal {
-                if meta.personal_hits_len == 1 {
-                    GhostSource::ViModeVnPersonal
-                } else {
-                    GhostSource::Unshiftable
-                }
+        let ghost_source = if used_fallback
+            || meta.from_unacc
+            || meta.has_ext
+            || self.word.display.iter().all(|c| c.is_ascii())
+        {
+            GhostSource::Unshiftable
+        } else if meta.personal {
+            if meta.personal_hits_len == 1 {
+                GhostSource::ViModeVnPersonal
             } else {
-                GhostSource::ViModeVnStatic {
-                    en_allowed: meta.en_allowed,
-                }
-            };
-        }
+                GhostSource::Unshiftable
+            }
+        } else {
+            GhostSource::ViModeVnStatic {
+                en_allowed: meta.en_allowed,
+            }
+        };
         // Dữ liệu viết kiểu dấu cũ → chèn theo kiểu người dùng chọn (R2-120).
         let all_candidates: Vec<String> = candidates
             .iter()
@@ -3258,34 +3584,47 @@ impl Engine {
         if out.len() > MAX_TEXT {
             return None;
         }
+        Some(VnCompletePlan {
+            delete: self.word.owned as u16,
+            out,
+            insert,
+            all_candidates,
+            completion,
+            raw_sample,
+            typed_char_len: typed.chars().count(),
+            ghost_source,
+        })
+    }
+
+    fn apply_vn_complete_plan(&mut self, plan: VnCompletePlan, append: Option<char>) -> Outcome {
         // P7 (vòng 54, Hook 2): học prediction-accept — ứng viên user bấm
         // Tab/Space nhận = tín hiệu "tôi hay dùng từ này" (đếm trên bản
         // lowercase chuẩn của completion, G8: chỉ từ + count). Tab chờ người dùng
         // chốt (`settle_predict`); Space đã chốt ngay trong phím này.
         if append.is_some() {
-            self.note_accepted(&completion, &raw_sample, false);
+            self.note_accepted(&plan.completion, &plan.raw_sample, false);
         }
         // P10 — Dream RSI: accept tiết kiệm (completion − typed) ký tự.
-        let saved = completion
+        let saved = plan
+            .completion
             .chars()
             .count()
-            .saturating_sub(typed.chars().count()) as u64;
+            .saturating_sub(plan.typed_char_len) as u64;
         self.dream_rsi.accepts = self.dream_rsi.accepts.saturating_add(1);
         self.dream_rsi.chars_saved = self.dream_rsi.chars_saved.saturating_add(saved);
-        let delete = self.word.owned as u16;
         self.word.clear();
 
         if append.is_none() {
             self.last_predict = Some(PredictCycle {
-                inserted_glyphs: out.len(),
-                candidates: all_candidates,
+                inserted_glyphs: plan.out.len(),
+                candidates: plan.all_candidates,
                 current_index: 0,
-                sample: raw_sample,
+                sample: plan.raw_sample,
                 had_leading_space: false,
                 continuation: false,
                 rsi_accepts: 1,
                 rsi_saved: saved,
-                peak_glyphs: out.len(),
+                peak_glyphs: plan.out.len(),
             });
         } else {
             self.last_predict = None;
@@ -3293,44 +3632,45 @@ impl Engine {
 
         // Document nhận bản đã encode (`out`), buffer câu nhận bản Unicode (`insert`).
         self.record(Tail::Replace {
-            delete: delete as usize,
-            glyph: &out,
-            unicode: &insert,
+            delete: plan.delete as usize,
+            glyph: &plan.out,
+            unicode: &plan.insert,
         });
-        Some(Outcome {
+        Outcome {
             action: Action::Replace {
-                delete_count: delete,
-                insert: out,
+                delete_count: plan.delete,
+                insert: plan.out,
             },
             preedit: Vec::new(),
             flags: FLAG_CONSUMED | FLAG_WORD_END,
             cursor_left: 0,
-        })
+        }
     }
 
-    /// P6 Text Prediction: Duyệt vòng các ứng viên thay thế khi nhấn Tab liên tiếp.
-    fn try_cycle_predict(&mut self) -> Option<Outcome> {
-        let (cand, sample, had_leading_space, continuation, next_idx) = {
-            let cycle = self.last_predict.as_ref()?;
-            if cycle.candidates.len() <= 1 {
-                return None;
-            }
-            let next_idx = (cycle.current_index + 1) % cycle.candidates.len();
-            (
-                cycle.candidates[next_idx].clone(),
-                cycle.sample.clone(),
-                cycle.had_leading_space,
-                cycle.continuation,
-                next_idx,
-            )
-        };
-        let adapted = if continuation {
-            post::predict::adapt_continuation_case(&sample, &cand)
+    fn try_vn_complete(
+        &mut self,
+        k: &KeyEvent,
+        vi_on: bool,
+        append: Option<char>,
+    ) -> Option<Outcome> {
+        let plan = self.resolve_vn_complete(k, vi_on, append)?;
+        Some(self.apply_vn_complete_plan(plan, append))
+    }
+
+    fn resolve_cycle_predict(&self) -> Option<CyclePlan> {
+        let cycle = self.last_predict.as_ref()?;
+        if cycle.candidates.len() <= 1 {
+            return None;
+        }
+        let next_idx = (cycle.current_index + 1) % cycle.candidates.len();
+        let cand = &cycle.candidates[next_idx];
+        let adapted = if cycle.continuation {
+            post::predict::adapt_continuation_case(&cycle.sample, cand)
         } else {
-            post::predict::adapt_capitalization(&sample, &cand)
+            post::predict::adapt_capitalization(&cycle.sample, cand)
         };
         let mut insert_chars: Vec<char> = Vec::new();
-        if had_leading_space {
+        if cycle.had_leading_space {
             insert_chars.push(' ');
         }
         insert_chars.extend(adapted.chars());
@@ -3339,14 +3679,24 @@ impl Engine {
         if out.len() > MAX_TEXT {
             return None;
         }
+        Some(CyclePlan {
+            delete: cycle.inserted_glyphs as u16,
+            out,
+            insert_chars,
+            next_idx,
+            cand_char_len: cand.chars().count(),
+        })
+    }
 
+    /// P6 Text Prediction: Duyệt vòng các ứng viên thay thế khi nhấn Tab liên tiếp.
+    fn try_cycle_predict(&mut self) -> Option<Outcome> {
+        let plan = self.resolve_cycle_predict()?;
         let cycle = self.last_predict.as_mut()?;
-        let delete = cycle.inserted_glyphs as u16;
         let seen_glyphs = cycle.peak_glyphs.max(cycle.inserted_glyphs) as u64;
-        cycle.peak_glyphs = cycle.peak_glyphs.max(out.len());
-        cycle.inserted_glyphs = out.len();
-        cycle.current_index = next_idx;
-        let gained = (cand.chars().count() as u64).saturating_sub(seen_glyphs);
+        cycle.peak_glyphs = cycle.peak_glyphs.max(plan.out.len());
+        cycle.inserted_glyphs = plan.out.len();
+        cycle.current_index = plan.next_idx;
+        let gained = (plan.cand_char_len as u64).saturating_sub(seen_glyphs);
         cycle.rsi_saved += gained;
         // P10 — Dream RSI: cycle sang candidate dài hơn = tiết kiệm thêm
         // (cand mới − phần đã chèn của candidate cũ).
@@ -3355,20 +3705,17 @@ impl Engine {
         self.dream_rsi.chars_saved = self.dream_rsi.chars_saved.saturating_add(gained);
 
         self.record(Tail::Replace {
-            delete: delete as usize,
-            glyph: &out,
-            unicode: &insert_chars,
+            delete: plan.delete as usize,
+            glyph: &plan.out,
+            unicode: &plan.insert_chars,
         });
 
-        if self.probe {
-            self.last_probe_source = GhostSource::Unshiftable;
-        }
         // WORD_END: mỗi ứng viên là text đã chốt (adapter commit ngay, như lần
         // hoàn tất đầu) — không để composition mở chứa cả cụm ứng viên.
         Some(Outcome {
             action: Action::Replace {
-                delete_count: delete,
-                insert: out,
+                delete_count: plan.delete,
+                insert: plan.out,
             },
             preedit: Vec::new(),
             flags: FLAG_CONSUMED | FLAG_WORD_END,
@@ -3376,40 +3723,24 @@ impl Engine {
         })
     }
 
-    /// P6 Text Prediction: Dự đoán cụm từ tiếp theo theo ngữ cảnh (Next-Word / Phrase Prediction).
-    ///
-    /// `min_key_words`: khoá ngữ cảnh khớp tốt nhất phải có ít nhất ngần ấy từ
-    /// (2 = lượt chạy TRƯỚC hoàn tất tiền tố, 1 = lượt dự phòng sau cùng).
-    ///
-    /// Chạy được cả khi từ cuối **vừa gõ xong, chưa có dấu cách** (`Kính gửi`+Tab,
-    /// `Thank you`+Tab — R2-120): từ đang mở được chốt nguyên trạng trong cùng một
-    /// `Replace` (xoá đúng phần engine đã đưa vào document rồi chèn lại từ + " " +
-    /// cụm) — cùng hình dạng action với Tab hoàn tất từ nên mọi adapter/strategy
-    /// áp được như nhau.
-    fn try_predict_next_phrase(
-        &mut self,
-        k: &KeyEvent,
+    fn resolve_next_phrase_matches(
+        &self,
         vi_on: bool,
-        min_key_words: usize,
-    ) -> Option<Outcome> {
+        word_cleared: bool,
+    ) -> Option<NextPhraseMatches> {
         if self.prediction_blocked() || !self.opts.suggest_vn_complete {
             return None;
         }
-        if k.mods & keymap::MOD_SHIFT != 0 {
-            return None;
-        }
-
         let mut sentence_tail = self.sentence_tail(64);
         if sentence_tail.trim().is_empty() {
             return None;
         }
-
         // Ở Mode VI (`vi_on == true`), khi người dùng đang gõ câu tiếng Anh mà từ cuối
         // chưa bấm Space bị Telex fold nhầm (ví dụ `"looking forward"` → `"looking fỏwad"`,
         // `"in order"` → `"in ỏder"`, `"feel free"` → `"feel frê"`, `"i would"` → `"i ưould"`),
         // khôi phục từ cuối về `raw` để khớp chính xác bảng mẫu câu tiếng Anh `en_phrases.tsv`
         // và hoàn nguyên luôn từ đó trong cùng một `Action::Replace`!
-        let restore_active_en = vi_on && self.word.active && self.restorable();
+        let restore_active_en = !word_cleared && vi_on && self.word.active && self.restorable();
         let restore_raw_chars = restore_active_en.then(|| self.restore_source());
         if let Some(ref raw_chars) = restore_raw_chars {
             let disp_str: String = self.word.display.iter().collect();
@@ -3418,24 +3749,41 @@ impl Engine {
                 sentence_tail = format!("{prefix}{raw_str}");
             }
         }
-
         let matches = post::predict::predict_next_phrase_matches_with_personal(
             &sentence_tail,
             5,
             &self.opts.style_words,
         );
-        if matches.first().is_none_or(|m| m.key_words < min_key_words) {
+        Some(NextPhraseMatches {
+            sentence_tail,
+            restore_raw_chars,
+            matches,
+        })
+    }
+
+    fn format_next_phrase(
+        &self,
+        pm: &NextPhraseMatches,
+        min_key_words: usize,
+        word_cleared: bool,
+    ) -> Option<NextPhrasePlan> {
+        if pm
+            .matches
+            .first()
+            .is_none_or(|m| m.key_words < min_key_words)
+        {
             return None;
         }
-        let candidates: Vec<String> = matches
+        let candidates: Vec<String> = pm
+            .matches
             .iter()
             .map(|m| post::predict::restyle(&m.prediction, self.opts.diacritic_style))
             .collect();
 
-        let last_word = sentence_tail.split_whitespace().last().unwrap_or("");
+        let last_word = pm.sentence_tail.split_whitespace().last().unwrap_or("");
         let adapted = post::predict::adapt_continuation_case(last_word, &candidates[0]);
 
-        let had_leading_space = !sentence_tail.ends_with(char::is_whitespace);
+        let had_leading_space = !pm.sentence_tail.ends_with(char::is_whitespace);
         let mut phrase: Vec<char> = Vec::new();
         if had_leading_space {
             phrase.push(' ');
@@ -3445,11 +3793,11 @@ impl Engine {
 
         // Từ đang mở: chốt nguyên trạng (active → phần hiển thị hoặc raw nếu là từ EN bị fold;
         // chưa biến đổi → ký tự đã PASS) rồi nối cụm vào sau, trong cùng một Replace.
-        let (delete, insert) = if self.word.is_empty() {
+        let (delete, insert) = if word_cleared || self.word.is_empty() {
             (0usize, phrase)
         } else if self.word.active {
-            let mut text = if let Some(raw_chars) = restore_raw_chars {
-                raw_chars
+            let mut text = if let Some(ref raw_chars) = pm.restore_raw_chars {
+                raw_chars.clone()
             } else {
                 self.word.display.clone()
             };
@@ -3464,6 +3812,18 @@ impl Engine {
         if out.len() > MAX_TEXT {
             return None;
         }
+        Some(NextPhrasePlan {
+            delete: delete as u16,
+            out,
+            insert,
+            phrase_glyphs,
+            candidates,
+            last_word: last_word.to_string(),
+            had_leading_space,
+        })
+    }
+
+    fn apply_next_phrase_plan(&mut self, plan: NextPhrasePlan) -> Outcome {
         self.word.clear();
         // P10 — Dream RSI: nhận cụm next-phrase (Space/dấu sau từ) = tiết kiệm
         // nguyên phần glyph engine chèn (phrase, gồm cả space engine thêm).
@@ -3471,53 +3831,84 @@ impl Engine {
         self.dream_rsi.chars_saved = self
             .dream_rsi
             .chars_saved
-            .saturating_add(phrase_glyphs as u64);
+            .saturating_add(plan.phrase_glyphs as u64);
 
         // P7: học khi người dùng chốt (`settle_predict`).
         self.last_predict = Some(PredictCycle {
-            inserted_glyphs: phrase_glyphs,
-            candidates,
+            inserted_glyphs: plan.phrase_glyphs,
+            candidates: plan.candidates,
             current_index: 0,
-            sample: last_word.to_string(),
-            had_leading_space,
+            sample: plan.last_word,
+            had_leading_space: plan.had_leading_space,
             continuation: true,
             rsi_accepts: 1,
-            rsi_saved: phrase_glyphs as u64,
-            peak_glyphs: phrase_glyphs,
+            rsi_saved: plan.phrase_glyphs as u64,
+            peak_glyphs: plan.phrase_glyphs,
         });
 
         self.record(Tail::Replace {
-            delete,
-            glyph: &out,
-            unicode: &insert,
+            delete: plan.delete as usize,
+            glyph: &plan.out,
+            unicode: &plan.insert,
         });
 
-        if self.probe {
-            self.last_probe_source = GhostSource::Unshiftable;
-        }
-        Some(Outcome {
+        Outcome {
             action: Action::Replace {
-                delete_count: delete as u16,
-                insert: out,
+                delete_count: plan.delete,
+                insert: plan.out,
             },
             preedit: Vec::new(),
             flags: FLAG_CONSUMED | FLAG_WORD_END,
             cursor_left: 0,
-        })
+        }
     }
 
-    /// **Tab gợi ý hoàn tất từ tiếng Anh** (2026-10-02): từ đang gõ đã bị
-    /// transform (word active), chuỗi gõ là tiền tố nghiêm ngặt của một từ EN
-    /// thông dụng (`post/restore_en::complete_word`) và fold không đụng âm
-    /// tiết Việt thông dụng → thay toàn bộ từ bằng từ hoàn chỉnh và đóng từ.
-    /// Macro có ưu tiên cao hơn (đã chạy trước trong `key()`); `Shift`+Tab =
-    /// phím hệ thống (S9) — không đụng.
-    fn try_english_complete(
+    /// P6 Text Prediction: Dự đoán cụm từ tiếp theo theo ngữ cảnh (Next-Word / Phrase Prediction).
+    ///
+    /// `min_key_words`: khoá ngữ cảnh khớp tốt nhất phải có ít nhất ngần ấy từ
+    /// (2 = lượt chạy TRƯỚC hoàn tất tiền tố, 1 = lượt dự phòng sau cùng).
+    ///
+    /// Chạy được cả khi từ cuối **vừa gõ xong, chưa có dấu cách** (`Kính gửi`+Tab,
+    /// `Thank you`+Tab — R2-120): từ đang mở được chốt nguyên trạng trong cùng một
+    /// `Replace` (xoá đúng phần engine đã đưa vào document rồi chèn lại từ + " " +
+    /// cụm) — cùng hình dạng action với Tab hoàn tất từ nên mọi adapter/strategy
+    /// áp được như nhau.
+    fn sentence_has_two_words(&self) -> bool {
+        let start = self.sentence.len().saturating_sub(64);
+        let slice = &self.sentence[start..];
+        let mut end = slice.len();
+        while end > 0 && matches!(slice[end - 1], ' ' | '\t') {
+            end -= 1;
+        }
+        let Some(ws) = slice[..end].iter().rposition(|c| c.is_whitespace()) else {
+            return false;
+        };
+        slice[..ws].iter().any(|c| !c.is_whitespace())
+    }
+
+    fn try_predict_next_phrase(
         &mut self,
         k: &KeyEvent,
         vi_on: bool,
-        append: Option<char>,
+        min_key_words: usize,
     ) -> Option<Outcome> {
+        if k.mods & keymap::MOD_SHIFT != 0 {
+            return None;
+        }
+        if min_key_words >= 2 && !self.sentence_has_two_words() {
+            return None;
+        }
+        let pm = self.resolve_next_phrase_matches(vi_on, false)?;
+        let plan = self.format_next_phrase(&pm, min_key_words, false)?;
+        Some(self.apply_next_phrase_plan(plan))
+    }
+
+    fn resolve_english_complete(
+        &self,
+        k: &KeyEvent,
+        vi_on: bool,
+        append: Option<char>,
+    ) -> Option<EnCompletePlan> {
         if self.prediction_blocked() {
             return None;
         }
@@ -3637,25 +4028,23 @@ impl Engine {
                 },
             )
         };
-        if self.probe {
-            self.last_probe_source = if !prediction_on {
-                GhostSource::Unshiftable
-            } else if !vi_on {
-                match en_meta.tier {
-                    0 => GhostSource::EnModeTier0,
-                    2 | 3 => GhostSource::EnModeStatic,
-                    _ => GhostSource::Unshiftable,
-                }
-            } else if !self.word.active {
-                match en_meta.tier {
-                    0 => GhostSource::ViModeEnTier0,
-                    2 | 3 if en_meta.allow_full_en => GhostSource::ViModeEnStatic { en_context },
-                    _ => GhostSource::Unshiftable,
-                }
-            } else {
-                GhostSource::Unshiftable
-            };
-        }
+        let ghost_source = if !prediction_on {
+            GhostSource::Unshiftable
+        } else if !vi_on {
+            match en_meta.tier {
+                0 => GhostSource::EnModeTier0,
+                2 | 3 => GhostSource::EnModeStatic,
+                _ => GhostSource::Unshiftable,
+            }
+        } else if !self.word.active {
+            match en_meta.tier {
+                0 => GhostSource::ViModeEnTier0,
+                2 | 3 if en_meta.allow_full_en => GhostSource::ViModeEnStatic { en_context },
+                _ => GhostSource::Unshiftable,
+            }
+        } else {
+            GhostSource::Unshiftable
+        };
         if candidates.is_empty() {
             return None;
         }
@@ -3677,32 +4066,46 @@ impl Engine {
         if out.len() > MAX_TEXT {
             return None;
         }
-        // P7 Hook 2: Tab chờ người dùng chốt (`settle_predict`); Space chốt ngay.
-        if append.is_some() {
-            self.note_accepted(&completion, &typed, false);
-        }
-        // P10 — Dream RSI: EN accept tiết kiệm ký tự khi hoàn tất từ dài hơn chuỗi đã gõ.
         let saved = completion
             .chars()
             .count()
             .saturating_sub(typed.chars().count());
-        if saved > 0 {
+        Some(EnCompletePlan {
+            delete,
+            out,
+            insert,
+            candidates,
+            completion,
+            typed,
+            saved,
+            ghost_source,
+        })
+    }
+
+    fn apply_en_complete_plan(&mut self, plan: EnCompletePlan, append: Option<char>) -> Outcome {
+        // P7 Hook 2: Tab chờ người dùng chốt (`settle_predict`); Space chốt ngay.
+        if append.is_some() {
+            self.note_accepted(&plan.completion, &plan.typed, false);
+        }
+        // P10 — Dream RSI: EN accept tiết kiệm ký tự khi hoàn tất từ dài hơn chuỗi đã gõ.
+        if plan.saved > 0 {
             self.dream_rsi.accepts = self.dream_rsi.accepts.saturating_add(1);
-            self.dream_rsi.chars_saved = self.dream_rsi.chars_saved.saturating_add(saved as u64);
+            self.dream_rsi.chars_saved =
+                self.dream_rsi.chars_saved.saturating_add(plan.saved as u64);
         }
         self.word.clear();
 
         if append.is_none() {
             self.last_predict = Some(PredictCycle {
-                inserted_glyphs: out.len(),
-                candidates,
+                inserted_glyphs: plan.out.len(),
+                candidates: plan.candidates,
                 current_index: 0,
-                sample: typed,
+                sample: plan.typed,
                 had_leading_space: false,
                 continuation: false,
-                rsi_accepts: u64::from(saved > 0),
-                rsi_saved: saved as u64,
-                peak_glyphs: out.len(),
+                rsi_accepts: u64::from(plan.saved > 0),
+                rsi_saved: plan.saved as u64,
+                peak_glyphs: plan.out.len(),
             });
         } else {
             self.last_predict = None;
@@ -3710,19 +4113,35 @@ impl Engine {
 
         // Document nhận bản đã encode (`out`), buffer câu nhận bản Unicode (`insert`).
         self.record(Tail::Replace {
-            delete: delete as usize,
-            glyph: &out,
-            unicode: &insert,
+            delete: plan.delete as usize,
+            glyph: &plan.out,
+            unicode: &plan.insert,
         });
-        Some(Outcome {
+        Outcome {
             action: Action::Replace {
-                delete_count: delete,
-                insert: out,
+                delete_count: plan.delete,
+                insert: plan.out,
             },
             preedit: Vec::new(),
             flags: FLAG_CONSUMED | FLAG_WORD_END,
             cursor_left: 0,
-        })
+        }
+    }
+
+    /// **Tab gợi ý hoàn tất từ tiếng Anh** (2026-10-02): từ đang gõ đã bị
+    /// transform (word active), chuỗi gõ là tiền tố nghiêm ngặt của một từ EN
+    /// thông dụng (`post/restore_en::complete_word`) và fold không đụng âm
+    /// tiết Việt thông dụng → thay toàn bộ từ bằng từ hoàn chỉnh và đóng từ.
+    /// Macro có ưu tiên cao hơn (đã chạy trước trong `key()`); `Shift`+Tab =
+    /// phím hệ thống (S9) — không đụng.
+    fn try_english_complete(
+        &mut self,
+        k: &KeyEvent,
+        vi_on: bool,
+        append: Option<char>,
+    ) -> Option<Outcome> {
+        let plan = self.resolve_english_complete(k, vi_on, append)?;
+        Some(self.apply_en_complete_plan(plan, append))
     }
 
     /// ESC: khôi phục chuỗi đã gõ (bug B5 / PLAN §8 "ESC khôi phục").

@@ -1413,6 +1413,15 @@ pub fn predict_next_phrase_matches_with_personal(
     // R2-150 (perf): chạy mỗi phím trên cả hồ sơ — loại nhanh bằng từ cuối của khoá trước khi
     // ghép/chuẩn hoá. Đổi kiểu dấu giữ số chữ và phụ âm đầu nên phép loại không bỏ sót khớp thật.
     let last_run = |s: &str| {
+        if s.is_ascii() {
+            let bytes = s.as_bytes();
+            let mut start = bytes.len();
+            while start > 0 && bytes[start - 1].is_ascii_alphabetic() {
+                start -= 1;
+            }
+            let run = &bytes[start..];
+            return (run.len(), run.first().map(|&b| b as char));
+        }
         let run = s.rsplit(|c: char| !c.is_alphabetic()).next().unwrap_or("");
         (run.chars().count(), run.chars().next())
     };
@@ -1431,13 +1440,27 @@ pub fn predict_next_phrase_matches_with_personal(
         }
         let mut words: [&str; 4] = [""; 4];
         let mut nwords = 0usize;
-        for w in pentry.split_whitespace() {
-            if nwords >= 4 {
-                nwords = 5;
-                break;
+        if pentry.is_ascii() {
+            for w in pentry.split(' ') {
+                if w.is_empty() {
+                    continue;
+                }
+                if nwords >= 4 {
+                    nwords = 5;
+                    break;
+                }
+                words[nwords] = w;
+                nwords += 1;
             }
-            words[nwords] = w;
-            nwords += 1;
+        } else {
+            for w in pentry.split_whitespace() {
+                if nwords >= 4 {
+                    nwords = 5;
+                    break;
+                }
+                words[nwords] = w;
+                nwords += 1;
+            }
         }
         if (2..=4).contains(&nwords) {
             let words = &words[..nwords];

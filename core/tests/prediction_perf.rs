@@ -152,7 +152,7 @@ fn loop3_peek_completion_continuous_typing_perf() {
     let per_shifted_key = shifted_elapsed / (rounds * 8);
 
     // Đo riêng trung bình mỗi lần `peek_completion()` sau shift (chỉ phần peek sau khi đã shift).
-    let mut e_shifted = Engine::new(base_opts);
+    let mut e_shifted = Engine::new(base_opts.clone());
     for c in "cong".chars() {
         let _ = e_shifted.key(&KeyEvent::char_down(c));
     }
@@ -161,10 +161,35 @@ fn loop3_peek_completion_continuous_typing_perf() {
     let d_peek_hit = time_n(|| {
         std::hint::black_box(e_shifted.peek_completion());
     });
+    let d_peek_with_hit = time_n(|| {
+        e_shifted.peek_completion_with(|g| {
+            let _ = std::hint::black_box(g);
+        });
+    });
 
-    println!("LOOP-3 uncached (hồ sơ đầy):     {:>10?}", d_uncached);
-    println!("LOOP-3 continuous key+peek/phím: {:>10?}", per_shifted_key);
-    println!("LOOP-3 peek cache-hit đơn lẻ:    {:>10?}", d_peek_hit);
+    // LOOP-4: cold-miss trên VI active + 500 `style_words` (không còn clone Engine hay 500 String).
+    let mut e_vi_cold = Engine::new(EngineOptions {
+        enabled: true,
+        ..base_opts
+    });
+    for c in "phats".chars() {
+        let _ = e_vi_cold.key(&KeyEvent::char_down(c));
+    }
+    let d_vi_cold = time_n(|| {
+        std::hint::black_box(e_vi_cold.peek_completion_uncached());
+    });
+
+    println!("LOOP-3/4 cold uncached (hồ sơ đầy):  {:>10?}", d_uncached);
+    println!("LOOP-4 VI cold uncached (500 từ):    {:>10?}", d_vi_cold);
+    println!(
+        "LOOP-3/4 continuous key+peek/phím:   {:>10?}",
+        per_shifted_key
+    );
+    println!("LOOP-3/4 peek cache-hit đơn lẻ:      {:>10?}", d_peek_hit);
+    println!(
+        "LOOP-4/5 peek_completion_with hit:   {:>10?}",
+        d_peek_with_hit
+    );
     assert!(
         d_peek_hit < std::time::Duration::from_micros(3 * k),
         "peek cache hit quá ngưỡng 3 µs: {d_peek_hit:?}"
@@ -174,7 +199,15 @@ fn loop3_peek_completion_continuous_typing_perf() {
         "LOOP-3 continuous key+peek quá ngưỡng 3 µs/phím: {per_shifted_key:?}"
     );
     assert!(
-        per_shifted_key < d_uncached / 5 || cfg!(debug_assertions),
+        d_uncached < std::time::Duration::from_micros(15 * k),
+        "LOOP-4 cold uncached với 500 từ vẫn quá chậm: {d_uncached:?}"
+    );
+    assert!(
+        d_vi_cold < std::time::Duration::from_micros(25 * k),
+        "LOOP-4 VI cold uncached với 500 từ vẫn quá chậm: {d_vi_cold:?}"
+    );
+    assert!(
+        per_shifted_key < d_uncached / 3 || cfg!(debug_assertions),
         "LOOP-3 continuous ({per_shifted_key:?}) phải nhanh hơn rõ rệt so uncached ({d_uncached:?})"
     );
 }

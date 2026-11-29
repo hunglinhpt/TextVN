@@ -330,12 +330,18 @@ fn en_freq_set() -> &'static HashSet<String> {
 
 /// Từ tiếng Anh thông dụng (nhánh 2)? — O(1) qua HashSet (PB-1).
 pub fn en_common_contains(word: &str) -> bool {
+    if !word.chars().any(char::is_uppercase) {
+        return en_common_set().contains(word);
+    }
     let needle = word.to_lowercase();
     en_common_set().contains(needle.as_str())
 }
 
 /// Âm tiết Việt thông dụng được bảo vệ (đích fold phải tránh)?
 pub fn vn_common_contains(syllable: &str) -> bool {
+    if !syllable.chars().any(char::is_uppercase) {
+        return vn_common_set().contains(syllable);
+    }
     let needle = syllable.to_lowercase();
     vn_common_set().contains(needle.as_str())
 }
@@ -343,6 +349,9 @@ pub fn vn_common_contains(syllable: &str) -> bool {
 /// Từ có nằm trong nguồn EN **hoàn tất** (en_common + 3000 từ tần suất) không?
 /// Guard Space-completion (vòng 24): chuỗi gõ đã là từ EN đúng → không kéo dài.
 pub fn is_known_en_word(word: &str) -> bool {
+    if !word.chars().any(char::is_uppercase) {
+        return en_common_set().contains(word) || en_freq_set().contains(word);
+    }
     let needle = word.to_lowercase();
     en_common_set().contains(needle.as_str()) || en_freq_set().contains(needle.as_str())
 }
@@ -1158,6 +1167,18 @@ pub(crate) fn complete_word_candidates_with_meta(
     // count-thấp nhất = sai; đếm về 0 lúc nạp options ⇒ boost = 0 tới touch mới.
     let n_style = style_words.len();
     for (idx, (sw, count)) in style_words.iter().enumerate() {
+        let trimmed = sw.trim();
+        if trimmed.len() <= typed_lower.len()
+            || !trimmed.is_ascii()
+            || !trimmed.as_bytes()[..typed_lower.len()].eq_ignore_ascii_case(typed_lower.as_bytes())
+            || !trimmed
+                .bytes()
+                .all(|b| b.is_ascii_alphabetic() || b == b' ')
+            || (space_mode && trimmed.as_bytes().contains(&b' '))
+        {
+            continue;
+        }
+        let w = trimmed.to_ascii_lowercase();
         let from_end = n_style - 1 - idx;
         let recency: i32 = if from_end >= style_touches {
             0
@@ -1168,18 +1189,21 @@ pub(crate) fn complete_word_candidates_with_meta(
         } else {
             0
         };
-        let w = sw.trim().to_lowercase();
-        if w.len() > typed_lower.len()
-            && w.starts_with(typed_lower)
-            && w.chars().all(|c| c.is_ascii_lowercase() || c == ' ')
-            && (!space_mode || !w.contains(' '))
-            && seen.insert(w.clone())
-        {
+        if seen.insert(w.clone()) {
             cands.push((0, w.len(), -((*count).min(1000) as i32) - recency, w));
         }
     }
     for ew in english_words {
-        let w = ew.trim().to_lowercase();
+        let trimmed = ew.trim();
+        if trimmed.len() <= typed_lower.len() {
+            continue;
+        }
+        if trimmed.is_ascii()
+            && !trimmed.as_bytes()[..typed_lower.len()].eq_ignore_ascii_case(typed_lower.as_bytes())
+        {
+            continue;
+        }
+        let w = trimmed.to_lowercase();
         if w.len() > typed_lower.len() && w.starts_with(typed_lower) && seen.insert(w.clone()) {
             cands.push((0, w.len(), -1, w));
         }

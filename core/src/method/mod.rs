@@ -68,14 +68,31 @@ pub fn fold_caps(
     free_marking: bool,
     caps_lock: bool,
 ) -> Vec<char> {
-    let mut out = match method {
-        Method::Telex => telex::fold_with_caps(raw, style, free_marking, true, caps_lock),
-        Method::SimpleTelex => telex::fold_with_caps(raw, style, free_marking, false, caps_lock),
-        Method::Vni => vni::fold(raw, style, free_marking),
-        Method::Viqr => viqr::fold(raw, style, free_marking),
-    };
-    finish(&mut out, style);
+    let mut out = Vec::with_capacity(raw.len());
+    fold_caps_into(raw, method, style, free_marking, caps_lock, &mut out);
     out
+}
+
+/// LOOP-5: biến thể tái sử dụng `out` (0 cấp phát trên đường nóng `Engine::key`).
+pub(crate) fn fold_caps_into(
+    raw: &[char],
+    method: Method,
+    style: DiacriticStyle,
+    free_marking: bool,
+    caps_lock: bool,
+    out: &mut Vec<char>,
+) {
+    match method {
+        Method::Telex => {
+            telex::fold_with_caps_into(raw, style, free_marking, true, caps_lock, out);
+        }
+        Method::SimpleTelex => {
+            telex::fold_with_caps_into(raw, style, free_marking, false, caps_lock, out);
+        }
+        Method::Vni => vni::fold_into(raw, style, free_marking, out),
+        Method::Viqr => viqr::fold_into(raw, style, free_marking, out),
+    }
+    finish(out, style);
 }
 
 /// Các vị trí phím hoàn tác cần bỏ trong `raw` (E50/E60/E61):

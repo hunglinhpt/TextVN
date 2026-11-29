@@ -34,7 +34,19 @@ struct VniState {
 
 /// Fold chuỗi phím của một từ → chuỗi hiển thị.
 pub fn fold(raw: &[char], style: DiacriticStyle, free_marking: bool) -> Vec<char> {
-    fold_impl::<false>(raw, style, free_marking, |_, _, _, _| {})
+    let mut out = Vec::with_capacity(raw.len());
+    fold_into(raw, style, free_marking, &mut out);
+    out
+}
+
+/// LOOP-5: biến thể tái sử dụng `out` (0 cấp phát khi `out` đủ capacity).
+pub(crate) fn fold_into(
+    raw: &[char],
+    style: DiacriticStyle,
+    free_marking: bool,
+    out: &mut Vec<char>,
+) {
+    fold_impl::<false>(raw, style, free_marking, out, |_, _, _, _| {});
 }
 
 pub(crate) fn fold_steps(
@@ -43,16 +55,19 @@ pub(crate) fn fold_steps(
     free_marking: bool,
     on_step: impl FnMut(usize, char, &[char], &[char]),
 ) -> Vec<char> {
-    fold_impl::<true>(raw, style, free_marking, on_step)
+    let mut out = Vec::with_capacity(raw.len());
+    fold_impl::<true>(raw, style, free_marking, &mut out, on_step);
+    out
 }
 
 fn fold_impl<const TRACK: bool>(
     raw: &[char],
     style: DiacriticStyle,
     free_marking: bool,
+    out: &mut Vec<char>,
     mut on_step: impl FnMut(usize, char, &[char], &[char]),
-) -> Vec<char> {
-    let mut out: Vec<char> = Vec::with_capacity(raw.len());
+) {
+    out.clear();
     let mut state = VniState::default();
     let mut before: Vec<char> = if TRACK {
         Vec::with_capacity(raw.len())
@@ -62,14 +77,13 @@ fn fold_impl<const TRACK: bool>(
     for (i, &c) in raw.iter().enumerate() {
         if TRACK {
             before.clear();
-            before.extend_from_slice(&out);
+            before.extend_from_slice(out);
         }
-        push_key(&mut out, c, style, free_marking, &mut state);
+        push_key(out, c, style, free_marking, &mut state);
         if TRACK {
-            on_step(i, c, &before, &out);
+            on_step(i, c, &before, out);
         }
     }
-    out
 }
 
 fn push_key(out: &mut Vec<char>, c: char, style: DiacriticStyle, free: bool, state: &mut VniState) {

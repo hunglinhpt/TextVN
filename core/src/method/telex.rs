@@ -56,14 +56,29 @@ pub fn fold_with_caps(
     w_marker: bool,
     caps_lock: bool,
 ) -> Vec<char> {
+    let mut out = Vec::with_capacity(raw.len());
+    fold_with_caps_into(raw, style, free_marking, w_marker, caps_lock, &mut out);
+    out
+}
+
+/// LOOP-5: biến thể tái sử dụng `out` (0 cấp phát khi `out` đủ capacity).
+pub(crate) fn fold_with_caps_into(
+    raw: &[char],
+    style: DiacriticStyle,
+    free_marking: bool,
+    w_marker: bool,
+    caps_lock: bool,
+    out: &mut Vec<char>,
+) {
     fold_with_caps_impl::<false>(
         raw,
         style,
         free_marking,
         w_marker,
         caps_lock,
+        out,
         |_, _, _, _| {},
-    )
+    );
 }
 
 pub(crate) fn fold_with_caps_steps(
@@ -74,7 +89,17 @@ pub(crate) fn fold_with_caps_steps(
     caps_lock: bool,
     on_step: impl FnMut(usize, char, &[char], &[char]),
 ) -> Vec<char> {
-    fold_with_caps_impl::<true>(raw, style, free_marking, w_marker, caps_lock, on_step)
+    let mut out = Vec::with_capacity(raw.len());
+    fold_with_caps_impl::<true>(
+        raw,
+        style,
+        free_marking,
+        w_marker,
+        caps_lock,
+        &mut out,
+        on_step,
+    );
+    out
 }
 
 fn fold_with_caps_impl<const TRACK: bool>(
@@ -83,9 +108,10 @@ fn fold_with_caps_impl<const TRACK: bool>(
     free_marking: bool,
     w_marker: bool,
     caps_lock: bool,
+    out: &mut Vec<char>,
     mut on_step: impl FnMut(usize, char, &[char], &[char]),
-) -> Vec<char> {
-    let mut out: Vec<char> = Vec::with_capacity(raw.len());
+) {
+    out.clear();
     let mut state = FoldState::default();
     let mut before: Vec<char> = if TRACK {
         Vec::with_capacity(raw.len())
@@ -95,25 +121,16 @@ fn fold_with_caps_impl<const TRACK: bool>(
     for (i, &c) in raw.iter().enumerate() {
         if TRACK {
             before.clear();
-            before.extend_from_slice(&out);
+            before.extend_from_slice(out);
         }
-        push_key(
-            &mut out,
-            c,
-            style,
-            free_marking,
-            w_marker,
-            caps_lock,
-            &mut state,
-        );
+        push_key(out, c, style, free_marking, w_marker, caps_lock, &mut state);
         if TRACK {
-            on_step(i, c, &before, &out);
+            on_step(i, c, &before, out);
         }
     }
     if w_marker && !caps_lock && raw.iter().any(|c| matches!(c, '[' | ']')) {
-        upcase_bracket_word(raw, &mut out);
+        upcase_bracket_word(raw, out);
     }
-    out
 }
 
 /// Phím ngoặc không có dạng hoa (Shift+`[` là `{`) nên `ơ`/`ư` từ ngoặc luôn là chữ
