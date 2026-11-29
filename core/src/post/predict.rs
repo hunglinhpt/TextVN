@@ -558,6 +558,12 @@ pub(crate) fn is_vn_ext_first_word(word_lower: &str) -> bool {
     false
 }
 
+/// RSI-3 (P0-8 §6 M2): mục cá nhân thấy ÍT HƠN số lần này là bằng chứng yếu — không thắng mô
+/// hình nền (không che ứng viên tĩnh, xếp SAU tĩnh), chỉ thắng khi tĩnh rỗng (từ mới thật như tên
+/// riêng vẫn được gợi ý ngay). Đo (`textvn-bench dream-rsi`, KPI học cá nhân): count=1 luôn TOP làm
+/// học trong phiên VI tụt 608→596 phím; tầng yếu ⇒ tăng (coordination/changes/RSI-3.md).
+pub(crate) const PERSONAL_STRONG_MIN_COUNT: u32 = 2;
+
 /// Ngưỡng số ứng viên tối thiểu trong cùng tiền tố để dựng sẵn bảng top-K.
 const HEAVY_PREFIX_THRESHOLD: usize = 24;
 /// Số ứng viên dựng sẵn tối đa cho mỗi tiền tố nặng (đủ phủ mọi `limit <= 24`).
@@ -1059,8 +1065,10 @@ fn predict_impl(
     let same = |w: &str| active_variants.contains(&w);
     let compound_ext = |word: &str| word.split(' ').next().is_some_and(same);
 
-    // 0. Ứng viên CÁ NHÂN (khớp `starts(pword) && !same(pword)`).
+    // 0. Ứng viên CÁ NHÂN (khớp `starts(pword) && !same(pword)`). RSI-3: tầng MẠNH
+    //    (`count >= PERSONAL_STRONG_MIN_COUNT`) xếp TOP như cũ; tầng YẾU xếp sau mọi nguồn tĩnh.
     let mut personal_hits: Vec<PrefixCandidate> = Vec::new();
+    let mut weak_hits: Vec<PrefixCandidate> = Vec::new();
     if !personal.is_empty() {
         let recency_boost = |from_end: usize, touches: usize| -> u32 {
             if from_end >= touches {
@@ -1079,11 +1087,12 @@ fn predict_impl(
             }
             if personal_hits
                 .iter()
+                .chain(weak_hits.iter())
                 .any(|c| c.word.as_ref() == pword.as_str())
             {
                 continue;
             }
-            personal_hits.push(PrefixCandidate {
+            let cand = PrefixCandidate {
                 word: std::borrow::Cow::Owned(pword.clone()),
                 exact_match: true,
                 char_count: pword.chars().count(),
@@ -1092,7 +1101,12 @@ fn predict_impl(
                     .saturating_add(recency_boost(personal.len() - 1 - i, style_touches)),
                 ext: compound_ext(pword),
                 personal: true,
-            });
+            };
+            if *pcount >= PERSONAL_STRONG_MIN_COUNT {
+                personal_hits.push(cand);
+            } else {
+                weak_hits.push(cand);
+            }
         }
     }
 
@@ -1345,12 +1359,37 @@ fn predict_impl(
     }
     let from_unacc = empty_before_unacc && !out.is_empty();
 
+    // 4. RSI-3: tầng cá nhân YẾU — chỉ lấp chỗ còn trống, không che nguồn tĩnh. Thắng (top-1)
+    //    chỉ khi mọi nguồn trên rỗng; khi đó meta báo đúng tầng thắng (LOOP-3: đường dịch O(1)
+    //    `ViModeVnPersonal` cần `personal_hits_len` của tầng đang thắng; `has_ext` thận trọng).
+    let (mut personal_winner, mut personal_hits_len, mut has_ext_meta) =
+        (personal_winner, personal_hits_len, has_ext);
+    if out.len() < limit && !weak_hits.is_empty() {
+        let weak_won = out.is_empty();
+        weak_hits.sort_by(|a, b| compare_prefix_candidates(a, b, has_ext, is_vi));
+        let mut pushed = 0usize;
+        for c in &weak_hits {
+            if out.len() >= limit {
+                break;
+            }
+            if !out.iter().any(|w| w == c.word.as_ref()) {
+                out.push(c.word.to_string());
+                pushed += 1;
+            }
+        }
+        if weak_won && pushed > 0 {
+            personal_winner = true;
+            personal_hits_len = weak_hits.len();
+            has_ext_meta = has_ext_meta || weak_hits.iter().any(|c| c.ext);
+        }
+    }
+
     (
         out,
         PrefixWinnerMeta {
             personal: personal_winner,
             personal_hits_len,
-            has_ext,
+            has_ext: has_ext_meta,
             en_allowed,
             from_unacc,
         },
@@ -1900,23 +1939,33 @@ mod tests {
                 0
             }
         };
+        let mut weak: Vec<PrefixCandidate> = Vec::new();
         for (i, (pword, pcount)) in personal.iter().enumerate() {
             if pword.chars().count() < 2 || same(pword) {
                 continue;
             }
             if starts(pword) {
                 let word: std::borrow::Cow<str> = std::borrow::Cow::Owned(pword.clone());
-                if seen.insert(word.clone()) {
-                    ranked.push(PrefixCandidate {
-                        word,
-                        exact_match: true,
-                        char_count: pword.chars().count(),
-                        weight: 100u32
-                            .saturating_add((*pcount).min(30))
-                            .saturating_add(recency_boost(personal.len() - 1 - i, style_touches)),
-                        ext: compound_ext(pword),
-                        personal: true,
-                    });
+                let cand = PrefixCandidate {
+                    word: word.clone(),
+                    exact_match: true,
+                    char_count: pword.chars().count(),
+                    weight: 100u32
+                        .saturating_add((*pcount).min(30))
+                        .saturating_add(recency_boost(personal.len() - 1 - i, style_touches)),
+                    ext: compound_ext(pword),
+                    personal: true,
+                };
+                // RSI-3: tầng yếu không vào `seen` (không che nguồn tĩnh), xếp sau cùng.
+                if *pcount < PERSONAL_STRONG_MIN_COUNT {
+                    if !weak.iter().any(|c| c.word == word)
+                        && !ranked.iter().any(|c| c.word == word)
+                    {
+                        weak.push(cand);
+                    }
+                } else if seen.insert(word) {
+                    weak.retain(|c| c.word.as_ref() != pword.as_str());
+                    ranked.push(cand);
                 }
             }
         }
@@ -2059,11 +2108,21 @@ mod tests {
 
         let has_ext = ranked.iter().any(|c| c.ext);
         ranked.sort_by(|a, b| compare_prefix_candidates(a, b, has_ext, is_vi));
-        ranked
+        let mut out: Vec<String> = ranked
             .into_iter()
             .take(limit)
             .map(|c| c.word.to_string())
-            .collect()
+            .collect();
+        weak.sort_by(|a, b| compare_prefix_candidates(a, b, has_ext, is_vi));
+        for c in weak {
+            if out.len() >= limit {
+                break;
+            }
+            if !out.iter().any(|w| w == c.word.as_ref()) {
+                out.push(c.word.to_string());
+            }
+        }
+        out
     }
 
     #[test]
@@ -2308,5 +2367,44 @@ mod tests {
             .filter(|e| e.shadowed_by_vn())
             .count();
         assert!(shadowed > 0, "phải có mục EN trùng từ Việt bị che ở VN+EN");
+    }
+
+    /// RSI-3 (P0-8 §6 M2): mục cá nhân `count < PERSONAL_STRONG_MIN_COUNT` là bằng chứng yếu —
+    /// KHÔNG che/không vượt nguồn tĩnh; từ `count >= 2` vẫn TOP như cũ; từ MỚI (không có ứng viên
+    /// tĩnh) vẫn được gợi ý ngay; meta báo đúng tầng thắng. Đột biến: bỏ tầng yếu (luôn TOP) ⇒ ca
+    /// 1 đỏ; xoá hẳn mục yếu ⇒ ca 3 đỏ.
+    #[test]
+    fn rsi3_tang_ca_nhan_yeu_khong_vuot_tinh_nhung_van_hoc_tu_moi() {
+        let base = predict_prefix_candidates_with_personal("kh", true, 5, &[], 0, false);
+        assert!(!base.is_empty(), "'kh' phải có ứng viên tĩnh");
+        // 1. Gõ MỘT lần "khách hàng" (count 1): top-1 vẫn là ứng viên tĩnh, mục yếu không che.
+        let weak = vec![("khách hàng".to_string(), 1u32)];
+        let (got, meta) = predict_prefix_candidates_with_meta("kh", true, 5, &weak, 1, false);
+        assert_eq!(
+            got[0], base[0],
+            "mục count=1 không được vượt nguồn tĩnh: {got:?}"
+        );
+        assert!(!meta.personal, "tầng thắng là tĩnh");
+        // 2. Gõ lần thứ hai (count 2): tầng mạnh ⇒ TOP như trước RSI-3.
+        let strong = vec![("khách hàng".to_string(), 2u32)];
+        let (got, meta) = predict_prefix_candidates_with_meta("kh", true, 5, &strong, 1, false);
+        assert_eq!(got[0], "khách hàng");
+        assert!(meta.personal && meta.personal_hits_len == 1);
+        // 3. Từ MỚI gõ một lần, tiền tố không có ứng viên tĩnh ⇒ vẫn gợi ý ngay (tầng yếu thắng).
+        assert!(
+            predict_prefix_candidates_with_personal("khanhp", true, 5, &[], 0, false).is_empty()
+        );
+        let novel = vec![("khanhpham".to_string(), 1u32)];
+        let (got, meta) = predict_prefix_candidates_with_meta("khanhp", true, 5, &novel, 1, false);
+        assert_eq!(got, vec!["khanhpham".to_string()]);
+        assert!(meta.personal && meta.personal_hits_len == 1 && !meta.from_unacc);
+        // 4. Tham chiếu (test parity LOOP-2) cùng ngữ nghĩa ở cả 3 ca.
+        for (prefix, personal) in [("kh", &weak), ("kh", &strong), ("khanhp", &novel)] {
+            assert_eq!(
+                predict_prefix_candidates_with_personal(prefix, true, 5, personal, 1, false),
+                predict_impl_reference(prefix, true, 5, personal, 1, false),
+                "{prefix} {personal:?}"
+            );
+        }
     }
 }

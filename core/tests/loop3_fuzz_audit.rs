@@ -74,6 +74,11 @@ const SEEDS: &[&str] = &[
     "the",
     "vieejt nam",
     "hello wor",
+    // RSI-3: từ MỚI (ngoài lexicon) gõ một lần rồi gõ lại tiền tố không có ứng viên tĩnh ⇒ mục
+    // cá nhân count=1 (tầng yếu) là ứng viên thắng duy nhất — đi qua đường dịch O(1) của LOOP-3.
+    "khanhpham khanhp",
+    "zalopay zalop",
+    "khanhpham zalopay khanhph",
 ];
 const LETTERS: &[u8] = b"aaeeiioouuywdfrsxjnnghhtcmlkbpqv";
 
@@ -92,6 +97,8 @@ fn opts_variant(i: u64) -> EngineOptions {
         } else {
             DiacriticStyle::Old
         },
+        // RSI-3: tự học trong phiên ⇒ mục cá nhân count=1 (tầng yếu) xuất hiện và có thể thắng.
+        style_learning_enabled: i % 4 == 2 || i % 8 == 7,
         ..Default::default()
     };
     if !i.is_multiple_of(2) {
@@ -240,4 +247,59 @@ fn loop3_audit_fuzz_nhieu_hat_giong() {
     for s in 0..12u64 {
         let _ = fuzz(0xA11D_0000 + s, 4, 8);
     }
+}
+
+/// RSI-3 × LOOP-3: mục cá nhân tầng YẾU (gõ một lần) là ứng viên thắng duy nhất khi tiền tố không có
+/// ứng viên tĩnh — đi theo chữ mờ từng phím (đường dịch O(1)) phải luôn khớp `peek_completion_uncached`,
+/// và Tab chèn đúng chữ mờ (R2-173).
+#[test]
+fn rsi3_tang_yeu_thang_khi_tinh_rong_va_dich_khop_uncached() {
+    let mut shifts = 0u64;
+    for enabled in [true, false] {
+        for (learn, retype) in [("khanhpham ", "kha"), ("zalopay ", "zal")] {
+            let mut e = Engine::new(EngineOptions {
+                enabled,
+                suggest_vn_complete: true,
+                auto_capitalize: false,
+                style_learning_enabled: true,
+                ..Default::default()
+            });
+            for c in learn.chars() {
+                let _ = e.key(&down(c));
+                assert_eq!(e.peek_completion(), e.peek_completion_uncached());
+            }
+            for c in retype.chars() {
+                let _ = e.key(&down(c));
+                assert_eq!(
+                    e.peek_completion(),
+                    e.peek_completion_uncached(),
+                    "{learn}/{c}"
+                );
+            }
+            let target = learn.trim();
+            let mut typed: String = retype.to_string();
+            for _ in 0..16 {
+                let cached = e.peek_completion();
+                assert_eq!(
+                    cached,
+                    e.peek_completion_uncached(),
+                    "{learn} sau '{typed}'"
+                );
+                let Some(g) = cached else { break };
+                assert_eq!(
+                    format!("{typed}{g}"),
+                    target,
+                    "chữ mờ phải hoàn tất từ đã học"
+                );
+                let next = g.chars().next().unwrap();
+                if g.chars().count() == 1 {
+                    break;
+                }
+                let _ = e.key(&down(next));
+                typed.push(next);
+            }
+            shifts += e.ghost_cache_stats().shifts;
+        }
+    }
+    assert!(shifts > 0, "đường dịch O(1) phải chạy với tầng yếu thắng");
 }

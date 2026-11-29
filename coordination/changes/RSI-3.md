@@ -41,7 +41,24 @@ KPI chung không đổi (KSR-oracle tổng 7,3%, accepts 395, bất biến 0).
   **Phần 2 (thiết kế W)**: mục cá nhân `count < 2` vào tầng YẾU — không che ứng viên tĩnh, xếp SAU tĩnh + nhánh không dấu,
   chỉ thắng khi tĩnh rỗng; meta (`personal`, `personal_hits_len`) báo đúng tầng thắng để đường dịch O(1) của LOOP-3 vẫn
   đúng (gate fuzz `core/tests/loop3_fuzz_audit.rs` thêm biến thể học trong phiên). Đồng bộ `predict_impl_reference`.
-  Chờ `core/src/post/predict.rs` được nhả (đang giữ cho LOOP-4).
+
+### Phần 2 — tầng cá nhân YẾU (thiết kế W, `core/src/post/predict.rs`)
+- `PERSONAL_STRONG_MIN_COUNT = 2`: mục `count ≥ 2` = tầng MẠNH, xếp TOP như trước. Mục `count < 2` = tầng YẾU: không vào
+  `has_ext`, không che ứng viên tĩnh (`is_shadowed_by_personal`), chèn SAU mọi nguồn tĩnh + nhánh không dấu, chỉ thắng
+  khi tất cả rỗng. Khi tầng yếu thắng, meta báo `personal = true`, `personal_hits_len = số mục yếu`, `has_ext` gộp
+  thêm cờ ext của mục yếu (thận trọng cho đường dịch O(1) LOOP-3); `from_unacc` tính trước khi chèn mục yếu.
+  `predict_impl_reference` (test parity LOOP-2) theo cùng ngữ nghĩa.
+- Số đo (`textvn-bench dream-rsi`, cùng máy): **VI học 608/596/711 → 620/631/746** (lượt 1 / cùng phiên / sau khởi động
+  lại — hết tụt trong phiên, +4,9% sau khởi động lại); EN 222/236/437 → 223/236/438; KSR-oracle tổng 687, VI 524, EN
+  145, bench 18, chữ mờ hiện 3 185 / đúng 480, accepts 395, bất biến 0, lệch 0 — **không đổi** (G19c).
+- Kiểm thử: `rsi3_tang_ca_nhan_yeu_khong_vuot_tinh_nhung_van_hoc_tu_moi` (mục count=1 không vượt top-1 tĩnh; count=2
+  TOP; từ mới "khanhpham" gõ một lần vẫn được gợi ý khi tĩnh rỗng; meta đúng tầng; tham chiếu cùng kết quả) và
+  `rsi3_tang_yeu_thang_khi_tinh_rong_va_dich_khop_uncached` (học "khanhpham"/"zalopay" một lần, gõ lại tiền tố, đi theo
+  chữ mờ — cache luôn khớp `peek_completion_uncached`, đường dịch chạy). Fuzz LOOP-3 thêm biến thể tự học trong phiên
+  + hạt giống từ mới. Đột biến (D3): ngưỡng về 1 (luôn TOP như cũ) / bỏ tầng yếu / không đặt meta tầng thắng ⇒ đều đỏ.
+- Còn lại của M2 (task sau, cần quyết định schema): decay theo thời gian (`last_used` theo ngày, half-life ~30 ngày —
+  đổi `config.v1` 3 OS) và λ nội suy theo lượng dữ liệu; đường EN (`restore_en.rs`) chưa áp tầng yếu (EN không tụt trong
+  phiên: 222→236) — đo lại trước khi đổi.
 
 ### Kiểm thử Phần 1
 - `cargo test -p textvn-bench` 15 passed, gồm `rsi3_hoc_ca_nhan_qua_duong_luu_that_va_gate_bat_tut` (hồ sơ có mục; EN sau
@@ -91,7 +108,26 @@ Shared KPIs unchanged (total KSR-oracle 7.3%, accepts 395, invariant 0).
   shadow static candidates, rank AFTER static + the unaccented branch, and win only when static is empty; the meta
   (`personal`, `personal_hits_len`) reports the tier that actually won so the LOOP-3 O(1) shift path stays correct (the
   `core/tests/loop3_fuzz_audit.rs` fuzz gate gains an in-session learning variant). `predict_impl_reference` kept in sync.
-  Waiting for `core/src/post/predict.rs` to be released (reserved for LOOP-4).
+
+### Part 2 — the WEAK personal tier (design W, `core/src/post/predict.rs`)
+- `PERSONAL_STRONG_MIN_COUNT = 2`: entries with `count ≥ 2` = STRONG tier, ranked TOP as before. Entries with `count < 2` =
+  WEAK tier: excluded from `has_ext`, never shadow static candidates (`is_shadowed_by_personal`), appended AFTER every
+  static source + the unaccented branch, and win only when all of those are empty. When the weak tier wins, the meta
+  reports `personal = true`, `personal_hits_len = number of weak entries`, and `has_ext` also folds in the weak entries'
+  ext flag (conservative for the LOOP-3 O(1) shift path); `from_unacc` is computed before the weak entries are appended.
+  `predict_impl_reference` (LOOP-2 parity test) follows the same semantics.
+- Numbers (`textvn-bench dream-rsi`, same machine): **VI learning 608/596/711 → 620/631/746** (pass 1 / same session /
+  after restart — no more in-session drop, +4.9% after restart); EN 222/236/437 → 223/236/438; total KSR-oracle 687, VI
+  524, EN 145, bench 18, ghosts shown 3,185 / good 480, accepts 395, invariant 0, diverged 0 — **unchanged** (G19c).
+- Tests: `rsi3_tang_ca_nhan_yeu_khong_vuot_tinh_nhung_van_hoc_tu_moi` (a count=1 entry does not beat the static top-1;
+  count=2 is TOP; a new word "khanhpham" typed once is still suggested when static is empty; meta reports the winning
+  tier; the reference returns the same) and `rsi3_tang_yeu_thang_khi_tinh_rong_va_dich_khop_uncached` (learn
+  "khanhpham"/"zalopay" once, retype the prefix, follow the ghost — the cache always matches `peek_completion_uncached`,
+  the shift path runs). The LOOP-3 fuzz gains an in-session learning variant + new-word seeds. Mutations (D3): threshold
+  back to 1 (always TOP as before) / weak tier dropped / winning-tier meta not set ⇒ all red.
+- Rest of M2 (follow-up task, needs a schema decision): time decay (`last_used` per day, half-life ~30 days — a
+  `config.v1` change on 3 OSes) and λ interpolation by amount of user data; the EN path (`restore_en.rs`) does not use the
+  weak tier yet (EN does not drop in-session: 222→236) — measure again before changing it.
 
 ### Part 1 testing
 - `cargo test -p textvn-bench` 15 passed, including `rsi3_hoc_ca_nhan_qua_duong_luu_that_va_gate_bat_tut` (profile has
