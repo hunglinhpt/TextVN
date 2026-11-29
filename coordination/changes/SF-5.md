@@ -165,11 +165,10 @@
   - G8: log chỉ tên trường + số đếm vào `TEXTVN_SESSION_SHADOW_LOG`.
 - **Test** `tsf_engine_shadow_matches_small_legacy_loop`: vòng lặp TSF cũ thu nhỏ (planner dùng chung
   + cổng chord/Mode EN + đổi Việt/Anh) 0 lệch; khai sai ⇒ đếm lệch; `Skip`/`Resync`; key-up trùng.
-- **e2e** `installer/windows/tests/test-typing.ps1` (Notepad/WordPad/editor thêm, gõ TSF thật): bật
-  shadow và **đỏ nếu shadow không chạy**. Lệch hiện CHỈ BÁO (log + step summary), chưa làm đỏ CI:
-  lượt chạy thật đầu tiên trên CUAS/RichEdit có thể còn lệch đã biết (TSF reset engine sau chord bị chặn,
-  session thì không), không được làm đỏ CI của mọi agent trước khi đọc số liệu. Bật chế độ chặt sau khi
-  sửa hết lệch.
+- **e2e** `installer/windows/tests/test-typing.ps1` (Notepad/WordPad/editor thêm, gõ TSF thật):
+  - lượt chạy thật đầu tiên (`c8d25e4b`, chế độ báo cáo): windows-2022 và windows-2025, bản portable lẫn
+    bản cài, 3–4 tiến trình editor mỗi kịch bản, tất cả `comparing`, **0 lệch**;
+  - từ đó gate CHẶT: shadow không chạy hoặc có lệch ⇒ job đỏ.
 
 ### Pha 3a — luật hoàn tác tự sửa câu (R-3/AS-050) MỘT nguồn — XONG
 - **`session/src/assist.rs`**: `undo_key(vk, mods, mac)` ⇒ `Undo`/`Clear`/`Keep`, `undo_valid`,
@@ -375,10 +374,9 @@ Read the key path of ALL 3 old adapters (not just the simulator) before running 
   Mode EN gate + Vietnamese/English switch) has 0 mismatches; wrong reports count; `Skip`/`Resync`;
   duplicate key-ups.
 - **e2e** `installer/windows/tests/test-typing.ps1` (Notepad/WordPad/extra editors, real TSF typing):
-  turns the shadow on and **fails if the shadow did not run**. Mismatches are REPORT-ONLY for now (log +
-  step summary), not CI-red: the first real run on CUAS/RichEdit may still show known gaps (TSF resets
-  the engine after a gated chord, the session does not), and must not turn every agent's CI red before
-  the numbers are read. Strict mode follows once all mismatches are fixed.
+  - first real run (`c8d25e4b`, report mode): windows-2022 and windows-2025, portable and installer,
+    3–4 editor processes per scenario, all `comparing`, **0 mismatches**;
+  - the gate is STRICT from then on: no shadow run or any mismatch ⇒ the job fails.
 
 ### Phase 3a — the auto-fix undo rule (R-3/AS-050) from ONE source — DONE
 - **`session/src/assist.rs`**: `undo_key(vk, mods, mac)` ⇒ `Undo`/`Clear`/`Keep`, `undo_valid`,

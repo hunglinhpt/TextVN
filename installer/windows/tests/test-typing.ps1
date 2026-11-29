@@ -461,8 +461,9 @@ Remove-Item $trace -ErrorAction SilentlyContinue
 $env:TEXTVN_TSF_TRACE = $trace
 
 # SF-SO phase 2c: engine-owning session runs as a shadow of the TIP and compares every key
-# (field names + counts only, no typed text - G8). Report-only for now: the shadow must be on
-# and must compare keys; mismatches are printed + put in the step summary but do not fail yet.
+# (field names + counts only, no typed text - G8). Strict since the first real run (c8d25e4b:
+# windows-2022/2025, portable + installer, 0 mismatches): the shadow must be on, must compare
+# keys, and any mismatch fails the job.
 $shadowLog = Join-Path $env:TEMP 'textvn-session-shadow.log'
 Remove-Item $shadowLog -ErrorAction SilentlyContinue
 $env:TEXTVN_SESSION_SHADOW = '1'
@@ -516,7 +517,7 @@ if ($script:fail -gt 0) {
 }
 Write-Host 'typing: OK'
 
-# SF-SO phase 2c report (see above). Missing "on"/"comparing" = the shadow did not run = red.
+# SF-SO phase 2c gate (see above). Missing "on"/"comparing" = the shadow did not run = red.
 $shadowLines = @()
 if (Test-Path $shadowLog) { $shadowLines = @(Get-Content $shadowLog) }
 $shadowOn = @($shadowLines | Where-Object { $_ -match 'SF-SO shadow on' }).Count
@@ -530,6 +531,9 @@ if ($env:GITHUB_STEP_SUMMARY) {
 }
 if ($shadowOn -eq 0 -or $shadowCmp -eq 0) {
     throw 'SF-SO shadow (TSF) did not run (no "SF-SO shadow on" / "comparing keys" in the shadow log)'
+}
+if ($shadowMis.Count -gt 0) {
+    throw "SF-SO shadow (TSF): $($shadowMis.Count) mismatch(es) between the session and the TIP"
 }
 } finally {
     if ($script:ownedEditor) {
