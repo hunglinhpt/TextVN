@@ -272,6 +272,9 @@ fn loop5_zero_alloc_keydown_hot_path() {
         style_words: full_profile(),
         ..Default::default()
     });
+    // Phím đầu kích hoạt reserve_hot_buffers_cold() một lần; reset() giữ lại dung lượng.
+    let _ = vi.key(&key_down('a'));
+    vi.reset();
     let (_, allocs_vi_pass) = measure_allocs(|| {
         for c in "hello".chars() {
             let _ = vi.key(&key_down(c));
@@ -460,4 +463,16 @@ fn loop4_pure_peek_matches_real_tab_100_percent() {
             "charset",
         );
     }
+}
+
+#[test]
+fn loop5_engine_new_does_not_prealloc_hot_buffers() {
+    // Khởi tạo trước Arc::default / default state nếu có TLS/static trước khi đo.
+    drop(Engine::new(EngineOptions::default()));
+    let (e, allocs) = measure_allocs(|| Engine::new(EngineOptions::default()));
+    assert!(
+        allocs <= 4,
+        "Engine::new không được cấp phát sớm 7 buffer đường nóng (làm chậm parse_config / ime_reload_config), đo được {allocs}"
+    );
+    drop(e);
 }

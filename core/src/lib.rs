@@ -938,7 +938,7 @@ impl Engine {
         Engine {
             opts: Arc::new(opts),
             style_pending: Arc::default(),
-            fold_scratch: Vec::with_capacity(MAX_WORD_KEYS),
+            fold_scratch: Vec::new(),
             style_evictions: 0,
             style_touches: 0,
             em_dash_tentative: false,
@@ -949,15 +949,10 @@ impl Engine {
             rsi_reported: DreamRsi::default(),
             rsi_peeked: std::cell::Cell::new(DreamRsi::default()),
             ctx: Context::default(),
-            word: buffer::Word {
-                raw: Vec::with_capacity(MAX_WORD_KEYS),
-                passed: Vec::with_capacity(MAX_WORD_KEYS),
-                display: Vec::with_capacity(MAX_WORD_KEYS),
-                ..buffer::Word::default()
-            },
-            recent: Vec::with_capacity(RECENT_MAX),
-            sentence: Vec::with_capacity(SENTENCE_MAX),
-            sentence_widths: Vec::with_capacity(SENTENCE_MAX),
+            word: buffer::Word::default(),
+            recent: Vec::new(),
+            sentence: Vec::new(),
+            sentence_widths: Vec::new(),
             last_predict: None,
             ctrl_tap_armed: false,
             emoji_mru: post::emoji_catalog::EmojiMru::default(),
@@ -2525,6 +2520,24 @@ impl Engine {
         }
     }
 
+    #[inline]
+    fn ensure_hot_buffers(&mut self) {
+        if self.fold_scratch.capacity() == 0 {
+            self.reserve_hot_buffers_cold();
+        }
+    }
+
+    #[cold]
+    fn reserve_hot_buffers_cold(&mut self) {
+        self.fold_scratch.reserve(MAX_WORD_KEYS);
+        self.word.raw.reserve(MAX_WORD_KEYS);
+        self.word.passed.reserve(MAX_WORD_KEYS);
+        self.word.display.reserve(MAX_WORD_KEYS);
+        self.recent.reserve(RECENT_MAX);
+        self.sentence.reserve(SENTENCE_MAX);
+        self.sentence_widths.reserve(SENTENCE_MAX);
+    }
+
     pub fn key(&mut self, k: &KeyEvent) -> Outcome {
         let was_ctrl_tap_armed = self.ctrl_tap_armed;
         if k.is_injected
@@ -2541,6 +2554,7 @@ impl Engine {
             }
             return out;
         }
+        self.ensure_hot_buffers();
         let pre = self.prepare_ghost_shift(k);
         let out = self.key_inner(k);
         if let Some(pre) = pre {
