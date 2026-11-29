@@ -579,18 +579,21 @@ final class TextVNAppTests: XCTestCase {
         // Bộ gõ ghi thêm dữ liệu học trực tiếp vào file → lưu từ app không được đè mất.
         var engine = store.config
         engine.style_profile.words.append(StyleWord(word: "docker", count: 2))
+        engine.style_profile.rejections.append(StyleRejection(context: "rele", candidate: "release", penalty: 5))
         engine.style_profile.rsi.chars_saved = 99
         try engine.save(to: fileURL, replaceLearned: true)
         store.config.method = "vni"
         store.persist()
         let after = try JSONDecoder().decode(TextVNConfig.self, from: Data(contentsOf: fileURL))
         XCTAssertEqual(after.style_profile.words.count, 2)
+        XCTAssertEqual(after.style_profile.rejections.count, 1)
         XCTAssertEqual(after.style_profile.rsi.chars_saved, 99)
 
         store.reload()
         store.clearLearnedData()
         let cleared = try JSONDecoder().decode(TextVNConfig.self, from: Data(contentsOf: fileURL))
         XCTAssertTrue(cleared.style_profile.words.isEmpty)
+        XCTAssertTrue(cleared.style_profile.rejections.isEmpty)
         XCTAssertTrue(cleared.style_profile.rsi.isZero)
         XCTAssertFalse(cleared.style_profile.effectiveEnabled, "xoá không đổi công tắt")
 

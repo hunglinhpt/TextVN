@@ -404,6 +404,7 @@ impl SettingsDoc {
             sp.insert("words".into(), Value::Array(Vec::new()));
             sp.insert("corrections".into(), Value::Array(Vec::new()));
             sp.remove("rsi");
+            sp.remove("rejections");
         }
     }
 
@@ -778,5 +779,17 @@ mod tests {
         assert!(doc.was_corrupt());
         let doc = SettingsDoc::from_json("[1,2]", DocKind::State);
         assert!(doc.was_corrupt());
+    }
+
+    #[test]
+    fn clear_learned_removes_words_corrections_rsi_and_rejections() {
+        let src = r#"{"config_version":1,"style_profile":{"enabled":true,"words":[{"word":"a","count":2}],"corrections":[],"rejections":[{"context":"rele","candidate":"release","penalty":5}],"rsi":{"keys_typed":10,"accepts":1,"chars_saved":3}}}"#;
+        let mut doc = SettingsDoc::from_json(src, DocKind::Config);
+        doc.set_bool("style_profile.clear_learned", true).unwrap();
+        let out: Value = serde_json::from_str(&doc.to_json()).unwrap();
+        assert_eq!(out["style_profile"]["words"], serde_json::json!([]));
+        assert_eq!(out["style_profile"]["corrections"], serde_json::json!([]));
+        assert!(out["style_profile"].get("rsi").is_none());
+        assert!(out["style_profile"].get("rejections").is_none());
     }
 }

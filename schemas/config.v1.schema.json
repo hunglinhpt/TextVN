@@ -115,6 +115,21 @@
           "minimum": 4096,
           "maximum": 65536,
           "default": 16384
+        },
+        "rejections": {
+          "type": "array",
+          "maxItems": 64,
+          "default": [],
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["context", "candidate", "penalty"],
+            "properties": {
+              "context": { "type": "string", "minLength": 1, "maxLength": 32 },
+              "candidate": { "type": "string", "minLength": 1, "maxLength": 32 },
+              "penalty": { "type": "integer", "minimum": 1, "maximum": 20 }
+            }
+          }
         }
       },
       "$comment": "User Style Profile (USP) - du lieu hoc CA NHAN (tu hay dung + cap sai-dung da chap nhan + dem). BAT mac dinh tu 0.2.74, tat bang nut Cai dat (G8: chi tren may nay, khong keylogging). Cap quy dinh trong config::StyleProfileSettings - sanitize chay sau parse. Khong bao gio chua cau van hoan chinh hay noi dung phim nguoi dung."

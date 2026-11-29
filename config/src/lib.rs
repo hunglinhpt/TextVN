@@ -344,6 +344,10 @@ fn default_true() -> bool {
 pub const STYLE_WORD_CAP: usize = 200;
 /// Số cặp sai→đúng tối đa.
 pub const STYLE_CORRECTION_CAP: usize = 50;
+/// RSI-5: số mục phạt từ chối tối đa theo cặp `(ngữ cảnh, ứng viên)`.
+pub const STYLE_REJECTION_CAP: usize = 64;
+/// RSI-5: trần điểm phạt lưu cấu hình (khớp `MAX_PENALTY` của `textvn-core`).
+pub const STYLE_REJECTION_MAX_PENALTY: u16 = 20;
 /// Độ dài 1 từ/cặp tối đa (ký tự Unicode).
 pub const STYLE_ENTRY_MAX_CHARS: usize = 32;
 /// Trần tổng bytes của khối style khi serialize (code cấm vượt 16384 dù user chỉnh).
@@ -371,6 +375,14 @@ pub struct StyleCorrection {
     pub from: String,
     pub to: String,
     pub count: u32,
+}
+
+/// RSI-5 (M4): điểm phạt từ chối/bỏ qua theo cặp `(ngữ cảnh, ứng viên)` lưu cục bộ (G8).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StyleRejection {
+    pub context: String,
+    pub candidate: String,
+    pub penalty: u16,
 }
 
 /// Tổng Dream RSI cộng dồn qua mọi phiên (P10) — chỉ **bộ đếm** (G8: không phím, không chữ).
@@ -426,6 +438,9 @@ pub struct StyleProfileSettings {
     pub words: Vec<StyleWord>,
     /// Cặp sai→đúng user đã CHẤP NHẬN sửa (click Apply/Fix-all), count giảm dần.
     pub corrections: Vec<StyleCorrection>,
+    /// RSI-5 (M4): cặp `(ngữ cảnh, ứng viên)` đang bị phạt vì từ chối/bỏ qua.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub rejections: Vec<StyleRejection>,
     /// Trần tổng bytes user chọn (4096..65536; code cấm vượt 16384).
     pub max_total_bytes: u32,
 }
@@ -438,6 +453,7 @@ impl Default for StyleProfileSettings {
             rsi: RsiTotals::default(),
             words: Vec::new(),
             corrections: Vec::new(),
+            rejections: Vec::new(),
             max_total_bytes: STYLE_MAX_TOTAL_BYTES as u32,
         }
     }
@@ -455,6 +471,19 @@ impl StyleProfileSettings {
     pub fn valid_entry(s: &str) -> bool {
         let n = s.chars().count();
         if !(2..=STYLE_ENTRY_MAX_CHARS).contains(&n) {
+            return false;
+        }
+        if s != s.trim() || s.contains("  ") || s.split_whitespace().count() > 4 {
+            return false;
+        }
+        s.chars()
+            .all(|c| c.is_alphabetic() || c == ' ' || c == '-' || c == '\'')
+    }
+
+    /// RSI-5: kiểm tra khoá `(ngữ cảnh, ứng viên)` của bảng phạt từ chối (cho phép tiền tố 1..=32).
+    pub fn valid_rejection_key(s: &str) -> bool {
+        let n = s.chars().count();
+        if !(1..=STYLE_ENTRY_MAX_CHARS).contains(&n) {
             return false;
         }
         if s != s.trim() || s.contains("  ") || s.split_whitespace().count() > 4 {
@@ -518,6 +547,44 @@ impl StyleProfileSettings {
         cs.sort_by(|a, b| b.count.cmp(&a.count).then_with(|| a.from.cmp(&b.from)));
         cs.truncate(STYLE_CORRECTION_CAP);
         self.corrections = cs;
+        // RSI-5: Rejections — dedupe (context, candidate) lấy max penalty, sort desc, prune.
+        if !self.rejections.is_empty() {
+            let mut rmap: BTreeMap<(String, String), u16> = BTreeMap::new();
+            for r in &self.rejections {
+                if r.penalty == 0 {
+                    continue;
+                }
+                let (ctx, cand) = (
+                    r.context.trim().to_lowercase(),
+                    r.candidate.trim().to_lowercase(),
+                );
+                if ctx == cand
+                    || !Self::valid_rejection_key(&ctx)
+                    || !Self::valid_rejection_key(&cand)
+                {
+                    continue;
+                }
+                let p = r.penalty.min(STYLE_REJECTION_MAX_PENALTY);
+                let slot = rmap.entry((ctx, cand)).or_insert(0);
+                *slot = (*slot).max(p);
+            }
+            let mut rs: Vec<StyleRejection> = rmap
+                .into_iter()
+                .map(|((context, candidate), penalty)| StyleRejection {
+                    context,
+                    candidate,
+                    penalty,
+                })
+                .collect();
+            rs.sort_by(|a, b| {
+                b.penalty
+                    .cmp(&a.penalty)
+                    .then_with(|| a.context.cmp(&b.context))
+                    .then_with(|| a.candidate.cmp(&b.candidate))
+            });
+            rs.truncate(STYLE_REJECTION_CAP);
+            self.rejections = rs;
+        }
         // Bytes cap — prune mục count thấp nhất tới khi vừa (trần cứng 16KB).
         let limit = (self.max_total_bytes as usize).min(STYLE_MAX_TOTAL_BYTES);
         while self.total_bytes() > limit {
@@ -529,13 +596,15 @@ impl StyleProfileSettings {
                 self.words.pop();
             } else if !self.corrections.is_empty() {
                 self.corrections.pop();
+            } else if !self.rejections.is_empty() {
+                self.rejections.pop();
             } else {
                 break;
             }
         }
     }
 
-    /// Tổng bytes ước lượng của khối (words + corrections + overhead field).
+    /// Tổng bytes ước lượng của khối (words + corrections + rejections + overhead field).
     pub fn total_bytes(&self) -> usize {
         let words: usize = self.words.iter().map(|w| w.word.len() + 14).sum();
         let corr: usize = self
@@ -543,7 +612,41 @@ impl StyleProfileSettings {
             .iter()
             .map(|c| c.from.len() + c.to.len() + 26)
             .sum();
-        words + corr
+        let rejs: usize = self
+            .rejections
+            .iter()
+            .map(|r| r.context.len() + r.candidate.len() + 36)
+            .sum();
+        words + corr + rejs
+    }
+
+    /// RSI-5: gộp các mục phạt từ chối vào hồ sơ cục bộ rồi sanitize/cắt trần.
+    pub fn merge_rejections(&mut self, rejections: &[(String, String, u16)]) {
+        for (ctx, cand, pen) in rejections {
+            if *pen == 0 {
+                continue;
+            }
+            let c = ctx.trim().to_lowercase();
+            let w = cand.trim().to_lowercase();
+            if c == w || !Self::valid_rejection_key(&c) || !Self::valid_rejection_key(&w) {
+                continue;
+            }
+            let capped = (*pen).min(STYLE_REJECTION_MAX_PENALTY);
+            if let Some(existing) = self
+                .rejections
+                .iter_mut()
+                .find(|r| r.context == c && r.candidate == w)
+            {
+                existing.penalty = existing.penalty.max(capped);
+            } else {
+                self.rejections.push(StyleRejection {
+                    context: c,
+                    candidate: w,
+                    penalty: capped,
+                });
+            }
+        }
+        self.sanitize();
     }
 
     /// Merge delta học từ engine (đã validate nguồn) + sanitize. Cặp trùng
@@ -689,6 +792,30 @@ pub fn parse_style_rsi_delta(json: &str) -> RsiTotals {
         .unwrap_or_default()
 }
 
+/// RSI-5: tách mảng tuỳ chọn `"rejections"` từ JSON drain (`[{"context":..,"candidate":..,"penalty":N}]`).
+/// Trả mảng rỗng nếu thiếu hoặc JSON hỏng.
+pub fn parse_style_rejections(json: &str) -> Vec<(String, String, u16)> {
+    #[derive(Deserialize)]
+    struct Rej {
+        context: String,
+        candidate: String,
+        penalty: u16,
+    }
+    #[derive(Deserialize)]
+    struct Shape {
+        #[serde(default)]
+        rejections: Vec<Rej>,
+    }
+    serde_json::from_str::<Shape>(json)
+        .map(|s| {
+            s.rejections
+                .into_iter()
+                .map(|r| (r.context, r.candidate, r.penalty))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 /// Gộp drain vào tài liệu `config.json`, giữ nguyên mọi khoá khác — đường lưu của macOS/
 /// Linux (không có tray; Windows gộp ở tray). `None` = không có gì để ghi: config hỏng,
 /// người dùng đã tắt tự học, hoặc drain rỗng.
@@ -698,11 +825,15 @@ pub fn merge_style_drain(config_json: &str, drain_json: &str) -> Option<String> 
         return None;
     }
     let (words, corrections) = parse_style_drain(drain_json)?;
+    let rejections = parse_style_rejections(drain_json);
     let rsi = parse_style_rsi_delta(drain_json);
-    if words.is_empty() && corrections.is_empty() && rsi.is_zero() {
+    if words.is_empty() && corrections.is_empty() && rejections.is_empty() && rsi.is_zero() {
         return None;
     }
     profile.merge_deltas(&words, &corrections);
+    if !rejections.is_empty() {
+        profile.merge_rejections(&rejections);
+    }
     profile.rsi.add(&rsi);
     let mut doc: serde_json::Value = serde_json::from_str(config_json).ok()?;
     doc.as_object_mut()?
@@ -725,7 +856,10 @@ pub fn parse_config(json: &str) -> Result<Config, ConfigError> {
     // USP (P7): prune im lặng — dữ liệu do máy ghi, mục hỏng không được chết
     // cả config (fail-open về default mất macros/english_words đang chạy).
     // Skip khi rỗng (99% config) — parse_config nằm đường hot baseline.
-    if !cfg.style_profile.words.is_empty() || !cfg.style_profile.corrections.is_empty() {
+    if !cfg.style_profile.words.is_empty()
+        || !cfg.style_profile.corrections.is_empty()
+        || !cfg.style_profile.rejections.is_empty()
+    {
         cfg.style_profile.sanitize();
     }
     Ok(cfg)
@@ -1253,5 +1387,70 @@ mod tests {
             };
             assert_eq!(d, c, "mặc định `{key}` lệch giữa schema và code");
         }
+    }
+
+    #[test]
+    fn rsi5_style_rejections_sanitize_merge_drain_and_schema() {
+        // 1) Schema có đủ style_profile.properties.rejections khớp hằng số config.
+        let props = schema_props();
+        let r_schema = &props["style_profile"]["properties"]["rejections"];
+        assert_eq!(r_schema["type"], "array");
+        assert_eq!(r_schema["maxItems"], STYLE_REJECTION_CAP as u64);
+        assert_eq!(
+            r_schema["items"]["properties"]["penalty"]["maximum"],
+            STYLE_REJECTION_MAX_PENALTY as u64
+        );
+
+        // 2) Rỗng thì skip_serializing_if bỏ khoá rejections khỏi JSON.
+        let empty = Config::default();
+        let empty_json = serde_json::to_string(&empty.style_profile).unwrap();
+        assert!(!empty_json.contains("rejections"));
+
+        // 3) parse_config lọc mục vi phạm G8 (số, điều khiển, context==candidate, penalty=0) + clamp/dedupe/cap.
+        let raw = r#"{
+            "config_version": 1,
+            "style_profile": {
+                "enabled": true,
+                "rejections": [
+                    {"context": " Ph ", "candidate": "Phát triển", "penalty": 99},
+                    {"context": "ph", "candidate": "phát triển", "penalty": 2},
+                    {"context": "pass1", "candidate": "secret", "penalty": 5},
+                    {"context": "ab\ncd", "candidate": "ef", "penalty": 5},
+                    {"context": "same", "candidate": "same", "penalty": 5},
+                    {"context": "re", "candidate": "release", "penalty": 0}
+                ]
+            }
+        }"#;
+        let cfg = parse_config(raw).unwrap();
+        assert_eq!(
+            cfg.style_profile.rejections,
+            vec![StyleRejection {
+                context: "ph".into(),
+                candidate: "phát triển".into(),
+                penalty: STYLE_REJECTION_MAX_PENALTY,
+            }]
+        );
+
+        // 4) parse_style_rejections + merge_style_drain vòng khép kín + trần 64 mục.
+        let drain = r#"{"words":[],"corrections":[],"rejections":[{"context":"rele","candidate":"release","penalty":5}]}"#;
+        assert_eq!(
+            parse_style_rejections(drain),
+            vec![("rele".into(), "release".into(), 5)]
+        );
+        let merged = merge_style_drain(r#"{"config_version":1}"#, drain).unwrap();
+        let parsed = parse_config(&merged).unwrap();
+        assert_eq!(parsed.style_profile.rejections.len(), 1);
+        assert_eq!(parsed.style_profile.rejections[0].context, "rele");
+
+        let mut sp = StyleProfileSettings::default();
+        let many: Vec<(String, String, u16)> = (0..(STYLE_REJECTION_CAP + 8))
+            .map(|i| {
+                let c1 = (b'a' + (i / 26) as u8) as char;
+                let c2 = (b'a' + (i % 26) as u8) as char;
+                (format!("ct{c1}{c2}"), format!("ca{c1}{c2}"), 5)
+            })
+            .collect();
+        sp.merge_rejections(&many);
+        assert_eq!(sp.rejections.len(), STYLE_REJECTION_CAP);
     }
 }

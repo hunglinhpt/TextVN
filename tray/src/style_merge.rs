@@ -42,8 +42,9 @@ pub fn merge_at(svc: &SvcManager, json: &str, now: Instant) -> Result<MergeOutco
     }
     let (words, corrections) =
         textvn_config::parse_style_drain(json).ok_or_else(|| "drain JSON hỏng".to_string())?;
+    let rejections = textvn_config::parse_style_rejections(json);
     let rsi = textvn_config::parse_style_rsi_delta(json);
-    let has_learning = !words.is_empty() || !corrections.is_empty();
+    let has_learning = !words.is_empty() || !corrections.is_empty() || !rejections.is_empty();
     if !has_learning && rsi.is_zero() {
         return Err("drain rỗng".into());
     }
@@ -59,6 +60,9 @@ pub fn merge_at(svc: &SvcManager, json: &str, now: Instant) -> Result<MergeOutco
     pending.1 = None;
     let result = svc.update_config(|c| {
         c.style_profile.merge_deltas(&words, &corrections);
+        if !rejections.is_empty() {
+            c.style_profile.merge_rejections(&rejections);
+        }
         c.style_profile.rsi.add(&take);
     });
     match result {
@@ -172,5 +176,23 @@ mod tests {
         );
         let _ = std::fs::remove_dir_all(&dir_a);
         let _ = std::fs::remove_dir_all(&dir_b);
+    }
+
+    #[test]
+    fn rsi5_rejections_only_drain_persists_and_clears() {
+        let (svc, dir) = svc("rsi5-rejs");
+        let t0 = Instant::now();
+        let drain = r#"{"words":[],"corrections":[],"rejections":[{"context":"rele","candidate":"release","penalty":5}]}"#;
+        let ver = merge_at(&svc, drain, t0).unwrap();
+        assert!(ver.is_some(), "rejections mới → cần ConfigReload");
+        let rejs = svc.config().style_profile.rejections;
+        assert_eq!(rejs.len(), 1);
+        assert_eq!(rejs[0].context, "rele");
+        assert_eq!(rejs[0].candidate, "release");
+        assert_eq!(rejs[0].penalty, 5);
+
+        svc.clear_learned_style().unwrap();
+        assert!(svc.config().style_profile.rejections.is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

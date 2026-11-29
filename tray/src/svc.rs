@@ -521,6 +521,7 @@ impl SvcManager {
         self.update_config(|c| {
             c.style_profile.words.clear();
             c.style_profile.corrections.clear();
+            c.style_profile.rejections.clear();
             c.style_profile.rsi = textvn_config::RsiTotals::default();
         })
     }

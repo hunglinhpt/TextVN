@@ -196,6 +196,19 @@ public struct RsiTotals: Codable, Equatable {
     public var isZero: Bool { keys_typed == 0 && accepts == 0 && chars_saved == 0 }
 }
 
+/// RSI-5 (M4): điểm phạt từ chối/bỏ qua theo cặp `(ngữ cảnh, ứng viên)` lưu cục bộ (G8).
+public struct StyleRejection: Codable, Equatable {
+    public var context: String
+    public var candidate: String
+    public var penalty: Int
+
+    public init(context: String, candidate: String, penalty: Int) {
+        self.context = context
+        self.candidate = candidate
+        self.penalty = penalty
+    }
+}
+
 /// `style_profile` — User Style Profile (P7): dữ liệu học CÁ NHÂN (từ hay dùng + cặp
 /// sai→đúng đã chấp nhận) + tổng Dream RSI. Từ 0.2.74 BẬT mặc định (chỉ trên máy này; không
 /// học ở ô mật khẩu/terminal); cap chặt (200 từ / 50 cặp / ≤16KB). Khớp 1-1 với crate
@@ -213,6 +226,8 @@ public struct StyleProfileSettings: Codable, Equatable {
     public var words: [StyleWord]
     /// Cặp sai→đúng user đã CHẤP NHẬN sửa, count giảm dần.
     public var corrections: [StyleCorrection]
+    /// RSI-5: các cặp `(ngữ cảnh, ứng viên)` đang bị phạt vì từ chối/bỏ qua.
+    public var rejections: [StyleRejection]
     /// Trần tổng bytes (code cấm vượt 16384).
     public var max_total_bytes: Int
 
@@ -222,6 +237,7 @@ public struct StyleProfileSettings: Codable, Equatable {
         rsi: RsiTotals = RsiTotals(),
         words: [StyleWord] = [],
         corrections: [StyleCorrection] = [],
+        rejections: [StyleRejection] = [],
         max_total_bytes: Int = 16384
     ) {
         self.enabled = enabled
@@ -229,14 +245,15 @@ public struct StyleProfileSettings: Codable, Equatable {
         self.rsi = rsi
         self.words = words
         self.corrections = corrections
+        self.rejections = rejections
         self.max_total_bytes = max_total_bytes
     }
 
     private enum CodingKeys: String, CodingKey {
-        case enabled, decided, rsi, words, corrections, max_total_bytes
+        case enabled, decided, rsi, words, corrections, rejections, max_total_bytes
     }
 
-    /// File cũ thiếu khoá (`decided`, `rsi`) vẫn đọc được — thiếu khoá = mặc định.
+    /// File cũ thiếu khoá (`decided`, `rsi`, `rejections`) vẫn đọc được — thiếu khoá = mặc định.
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         enabled = try c.decodeIfPresent(Bool.self, forKey: .enabled) ?? true
@@ -244,7 +261,21 @@ public struct StyleProfileSettings: Codable, Equatable {
         rsi = try c.decodeIfPresent(RsiTotals.self, forKey: .rsi) ?? RsiTotals()
         words = try c.decodeIfPresent([StyleWord].self, forKey: .words) ?? []
         corrections = try c.decodeIfPresent([StyleCorrection].self, forKey: .corrections) ?? []
+        rejections = try c.decodeIfPresent([StyleRejection].self, forKey: .rejections) ?? []
         max_total_bytes = try c.decodeIfPresent(Int.self, forKey: .max_total_bytes) ?? 16384
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(enabled, forKey: .enabled)
+        try c.encode(decided, forKey: .decided)
+        try c.encode(rsi, forKey: .rsi)
+        try c.encode(words, forKey: .words)
+        try c.encode(corrections, forKey: .corrections)
+        if !rejections.isEmpty {
+            try c.encode(rejections, forKey: .rejections)
+        }
+        try c.encode(max_total_bytes, forKey: .max_total_bytes)
     }
 
     /// Có học không: đã chọn → theo lựa chọn; chưa chọn → BẬT.
@@ -650,6 +681,7 @@ public struct TextVNConfig: Codable, Equatable {
            let onDisk = try? JSONDecoder().decode(TextVNConfig.self, from: disk) {
             snapshot.style_profile.words = onDisk.style_profile.words
             snapshot.style_profile.corrections = onDisk.style_profile.corrections
+            snapshot.style_profile.rejections = onDisk.style_profile.rejections
             snapshot.style_profile.rsi = onDisk.style_profile.rsi
         }
         let data = try encoder.encode(snapshot)
@@ -710,10 +742,11 @@ public final class ConfigStore: ObservableObject {
         return FileManager.default.fileExists(atPath: fileURL.path)
     }
 
-    /// Nút "Xóa dữ liệu đã học": xoá từ, cặp sửa, số liệu Dream RSI; giữ công tắt tự học.
+    /// Nút "Xóa dữ liệu đã học": xoá từ, cặp sửa, bảng phạt từ chối, số liệu Dream RSI; giữ công tắt tự học.
     public func clearLearnedData() {
         config.style_profile.words = []
         config.style_profile.corrections = []
+        config.style_profile.rejections = []
         config.style_profile.rsi = RsiTotals()
         do {
             try config.save(to: customURL, replaceLearned: true)
