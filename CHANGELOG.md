@@ -29,7 +29,7 @@ test cũ nào bị xoá; preflight 32/32 bước, CI 7/7, chạy thử `release.
   kiến trúc tiến trình (runner ARM không chuyển phím gõ — E89, nên gõ thật trên máy ARM chưa kiểm được ở CI),
   ma trận `windows-2022` + `windows-2025` + `windows-11-arm` (COMPAT-1).
 - **Linux aarch64 (ARM-L1…L5)**: `TextVN-<ver>-linux-aarch64.tar.gz`, `.deb` arm64, `PKGBUILD` cho
-  `aarch64`; E2E 6 distro trên container ARM64 trong `release.yml`; thêm distro vào ma trận E2E (COMPAT-2) và
+  `aarch64`; E2E 13 distro trên container ARM64 trong `release.yml`; thêm distro vào ma trận E2E (COMPAT-2) và
   E2E gõ tiếng Việt THẬT trong phiên desktop Linux (COMPAT-3).
 - **macOS**: gate gói universal — mọi Mach-O phải có đủ 2 kiến trúc (ARM-M1); E2E IMK trên runner arm64
   (ARM-M2, đạt một phần do giới hạn runner).
@@ -125,7 +125,7 @@ space the user typed (RSI-4, chosen by the repo owner). No old test was deleted;
   E89, so real typing on ARM hardware is not yet verified in CI), and a `windows-2022` + `windows-2025` +
   `windows-11-arm` matrix (COMPAT-1).
 - **Linux aarch64 (ARM-L1…L5)**: `TextVN-<ver>-linux-aarch64.tar.gz`, an arm64 `.deb`, a `PKGBUILD` for
-  `aarch64`; E2E on 6 distros in ARM64 containers in `release.yml`; more distros in the E2E matrix
+  `aarch64`; E2E on 13 distros in ARM64 containers in `release.yml`; more distros in the E2E matrix
   (COMPAT-2) and REAL Vietnamese typing E2E inside a Linux desktop session (COMPAT-3).
 - **macOS**: universal package gate — every Mach-O must carry both architectures (ARM-M1); IMK E2E on an
   arm64 runner (ARM-M2, partially passed due to runner limits).
