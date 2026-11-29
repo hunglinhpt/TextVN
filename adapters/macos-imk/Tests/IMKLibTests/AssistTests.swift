@@ -567,6 +567,11 @@ final class AssistTests: XCTestCase {
         XCTAssertFalse(controller.isAssistActive(for: "com.apple.terminal"))
         XCTAssertTrue(controller.isAssistActive(for: "com.apple.notes"))
         XCTAssertTrue(controller.isAssistActive(for: "com.google.chrome")) // mặc định theo mode
+        // E108: cùng luật Windows/Linux — không phân biệt hoa/thường (trước đây so nguyên chữ).
+        XCTAssertFalse(controller.isAssistActive(for: "com.apple.Terminal"))
+        XCTAssertTrue(AssistPolicy.appDisabled(perApp: ["Com.Apple.Safari": false], appID: "com.apple.safari"))
+        XCTAssertFalse(AssistPolicy.appDisabled(perApp: ["com.apple.safari": true], appID: "com.apple.safari"))
+        XCTAssertFalse(AssistPolicy.appDisabled(perApp: [:], appID: "com.apple.safari"))
     }
 
     func testCmdZDetection() {

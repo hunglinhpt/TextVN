@@ -740,6 +740,30 @@ int lc_plan_sentence_fix_ex(const ime_instance *inst,
 
 #define LC_CONFIG_MAX_BYTES (256 * 1024)
 
+int lc_config_read_assist_app_disabled(const char *path, const char *app_id) {
+    if (!app_id || !app_id[0]) return 0;
+    char buf_path[1024];
+    if (!path) {
+        if (lc_config_resolve_path(buf_path, sizeof(buf_path)) != 0) return 0;
+        path = buf_path;
+    }
+    long long mtime_ns = 0, size = 0;
+    if (file_stamp(path, &mtime_ns, &size) != 0) return 0;
+    if (size <= 0 || size > LC_CONFIG_MAX_BYTES) return 0;
+    FILE *f = fopen(path, "rb");
+    if (!f) return 0;
+    char *data = (char *)malloc((size_t)size);
+    if (!data) {
+        fclose(f);
+        return 0;
+    }
+    size_t got = fread(data, 1, (size_t)size, f);
+    fclose(f);
+    int res = ime_assist_app_disabled((const uint8_t *)data, got, app_id) == 1 ? 1 : 0;
+    free(data);
+    return res;
+}
+
 int lc_config_sync(ime_instance *inst, lc_config_state *st, const char *path) {
     if (!inst || !st) return 0;
     char buf_path[1024];

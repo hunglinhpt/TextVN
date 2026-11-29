@@ -117,6 +117,7 @@
 | E104 | project-common-errors | `test:session/tests/pipeline.rs::e104_tsf_gate_keeps_ctrl_space_and_math_altgr` |
 | E105 | project-common-errors | `test:session/tests/assist.rs::e105_undo_rule_shared_and_caps_lock_independent` · `test:adapters/windows-tsf/src/key_event.rs::q3_bang_quyet_dinh_huy_state_hoan_tac` · `test:ffi/src/assist_policy_abi.rs::sf5_abi_undo_rule` |
 | E106 | project-common-errors | `test:adapters/windows-tsf/src/panel_idle.rs::e106_idle_default_matches_config_and_ui` · `test:adapters/linux-common/tests/test_compose.c::test_config_sync` |
+| E108 | project-common-errors | `test:config/src/lib.rs::e108_per_app_case_insensitive_both_sides_and_lenient_json` · `test:ffi/src/assist_policy_abi.rs::e108_abi_app_disabled` · `test:adapters/linux-common/tests/test_compose.c::test_e108_assist_per_app` |
 | R1 | release-process | `process:sự cố phát hành — xử lý theo bảng R ở docs/release/release-process.md` |
 | R2 | release-process | `process:sự cố phát hành — xử lý theo bảng R ở docs/release/release-process.md` |
 | R2-100 | CHANGELOG | `test:cli/src/register.rs::languages_added_by_textvn_are_tracked_and_removed_only_when_unused` |

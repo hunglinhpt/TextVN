@@ -191,7 +191,7 @@ liệt kê IM bên thứ ba qua TIS ⇒ cần máy Mac thật/runner tự host (
 (SF-5: R2-131 Ctrl+Space sửa-rồi-dự-đoán, kiểm câu/tự sửa, timer `TimerStart`/`Timer`) phát lệnh từ
 `Session::event` thay vì adapter tự gọi engine cũ; (3) bật mặc định theo P0-6 §6 bước 5 — **chỉ khi shadow 0 lệch
 trên toàn bộ e2e + corpus ≥ 1 bản phát hành**, xoá mã cũ ở bản kế tiếp; (4) Fcitx5 chưa có e2e gõ thật (Sway
-headless dừng ở giới hạn `wtype`); (5) `assist.per_app` (chỉ có trong config, không có UI) lệch 3 OS — Windows
+headless dừng ở giới hạn `wtype`); (5) **XONG (E108)** — `assist.per_app` (chỉ có trong config, không có UI) lệch 3 OS — Windows
 so khoá lowercase (`AssistSettings::is_app_disabled`), macOS so nguyên chữ hoa/thường bundle id, Linux bỏ qua hẳn
 (IBus không có app id tin được, Fcitx5 có `program()`) ⇒ gom về `is_app_disabled` khi session giữ cài đặt trợ lý.
 Acceptance: adapter 3 OS chỉ áp `SessionCommand`, mã compose/cổng cũ bị xoá,

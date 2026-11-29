@@ -246,6 +246,18 @@ static bool isTerminalState(TextVNState *st) {
            st->ic->capabilityFlags().test(fcitx::CapabilityFlag::Terminal);
 }
 
+/* SF-10 mục 5 (E108): app bị tắt Trợ lý riêng (`assist.per_app`) — luật chung
+ * `ime_assist_app_disabled` (Windows/macOS cùng luật). IBus không có app id tin được ⇒ chỉ Fcitx5. */
+static bool assistAppDisabled(TextVNState *st) {
+    if (!st || !st->ic || st->ic->program().empty()) return false;
+    if (st->assistAppDisabled < 0 || st->assistAppMtime != st->config.mtime_ns) {
+        st->assistAppDisabled =
+            lc_config_read_assist_app_disabled(nullptr, st->ic->program().c_str());
+        st->assistAppMtime = st->config.mtime_ns;
+    }
+    return st->assistAppDisabled == 1;
+}
+
 static bool performSelectionConvert(TextVNState *st) {
     if (!st || !st->ic || !st->inst) return false;
     if (!st->ic->capabilityFlags().test(fcitx::CapabilityFlag::SurroundingText)) return false;
@@ -709,7 +721,8 @@ void TextVNEngine::updatePreview(TextVNState *st) {
 bool TextVNEngine::hotkeyFixSentence(TextVNState *st) {
     if (!st || !st->ic || !st->inst || !viEnabled_ || isTerminalState(st) ||
         st->ic->capabilityFlags().testAny(fcitx::CapabilityFlag::PasswordOrSensitive) ||
-        !lc_assist_is_active(assistEnabled_ ? 1 : 0, st->config.assist_mode)) {
+        !lc_assist_is_active(assistEnabled_ ? 1 : 0, st->config.assist_mode) ||
+        assistAppDisabled(st)) {
         return false;
     }
     if (!st->ic->capabilityFlags().test(fcitx::CapabilityFlag::SurroundingText) ||
@@ -851,7 +864,8 @@ void TextVNEngine::assistIdleArm(TextVNState *st) {
     assistIdleCancel(st);
     if (!st || !st->inst || !st->ic || !viEnabled_ || isTerminalState(st) ||
         st->ic->capabilityFlags().testAny(fcitx::CapabilityFlag::PasswordOrSensitive) ||
-        !lc_assist_is_active(assistEnabled_ ? 1 : 0, st->config.assist_mode)) {
+        !lc_assist_is_active(assistEnabled_ ? 1 : 0, st->config.assist_mode) ||
+        assistAppDisabled(st)) {
         return;
     }
     st->assistIdle = instance_->eventLoop().addTimeEvent(
@@ -910,7 +924,8 @@ bool TextVNEngine::checkAndApplyAssist(TextVNState *st, uint32_t triggerChar,
         return planEaten;
     }
     const bool dbg = lc_assist_debug_enabled() != 0;
-    if (!viEnabled_ || !lc_assist_is_active(assistEnabled_ ? 1 : 0, st->config.assist_mode)) {
+    if (!viEnabled_ || !lc_assist_is_active(assistEnabled_ ? 1 : 0, st->config.assist_mode) ||
+        assistAppDisabled(st)) {
         if (dbg) {
             lc_log(LC_LOG_INFO, "Fcitx5", "assist skip: vi=%d state=%d mode=%d",
                               viEnabled_ ? 1 : 0, assistEnabled_ ? 1 : 0,

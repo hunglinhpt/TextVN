@@ -52,6 +52,10 @@ public:
     int ctxEnabled = 1; /* ime_context_v1.enabled đã đẩy vào engine */
     bool ctxTerminal = false; /* field_role terminal đã đẩy vào engine */
     int terminalApp = -1;     /* -1 = chưa tra ic->program() (không đổi trong đời input context) */
+    /* SF-10 mục 5 (E108): `assist.per_app` cho ic->program() — -1 = chưa tra; tra lại khi config đổi
+     * (`assistAppMtime` khác `config.mtime_ns`). */
+    int assistAppDisabled = -1;
+    long long assistAppMtime = -1;
     /* R2-155: timer "dừng gõ 1 s" của danh sách gợi ý. Sống cùng input context: huỷ state là
      * huỷ timer — callback không bao giờ chạm một `st` đã chết. */
     std::unique_ptr<fcitx::EventSourceTime> assistIdle;

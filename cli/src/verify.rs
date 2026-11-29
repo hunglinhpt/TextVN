@@ -387,6 +387,8 @@ fn abi_exports() -> Vec<&'static str> {
         "ime_assist_idle_arms",
         "ime_assist_undo_key",
         "ime_assist_undo_valid",
+        // SF-10 mục 5 (E108): cổng Trợ lý theo app dùng chung.
+        "ime_assist_app_disabled",
         // SF-7: bộ chọn Emoji dùng chung 3 OS.
         "ime_emoji_picker_new",
         "ime_emoji_picker_free",

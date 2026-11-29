@@ -1087,7 +1087,7 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
     /// Quy tắc bật assist (thuần, test được không cần IMKServer):
     /// 1. kill-switch D20 phải BẬT;
     /// 2. `assist.mode` phải khác "off";
-    /// 3. override per-app nếu có.
+    /// 3. app không bị tắt riêng trong `per_app` (luật chung 3 OS — `AssistPolicy.appDisabled`, E108).
     static func assistAllowed(
         killSwitchOn: Bool,
         settings: AssistSettings,
@@ -1095,10 +1095,7 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
     ) -> Bool {
         guard killSwitchOn else { return false }
         guard settings.isOn else { return false }
-        if let appOverride = settings.per_app[appID] {
-            return appOverride
-        }
-        return true
+        return !AssistPolicy.appDisabled(perApp: settings.per_app, appID: appID)
     }
 
     /// `explicit` = phím tắt người dùng bấm (chạy cả ở Mode EN như Windows); kiểm tra tự động

@@ -66,9 +66,42 @@ pub(crate) fn ime_assist_undo_valid_impl(applied_ms: u64, now_ms: u64) -> i32 {
     .unwrap_or(0)
 }
 
+/// Thân `ime_assist_app_disabled` (SF-10 mục 5, E108): `cfg` = tài liệu JSON dạng config (đủ, hoặc chỉ
+/// `{"assist":{"per_app":{..}}}`), `app_id` UTF-8 (Fcitx5 `program()`, macOS bundle id). 1 = app bị tắt
+/// Trợ lý riêng, 0 = không; JSON hỏng / app id không phải UTF-8 / lỗi nội bộ ⇒ 0 (fail-open: Trợ lý
+/// chỉ gợi ý, không chặn gõ) — luật `AssistSettings::is_app_disabled` là MỘT nguồn cho 3 OS.
+pub(crate) fn ime_assist_app_disabled_impl(cfg: &[u8], app_id: &[u8]) -> i32 {
+    catch_unwind(AssertUnwindSafe(|| {
+        let Ok(app_id) = std::str::from_utf8(app_id) else {
+            return 0;
+        };
+        match textvn_config::AssistSettings::per_app_from_json(cfg) {
+            Ok(s) => i32::from(s.is_app_disabled(app_id)),
+            Err(_) => 0,
+        }
+    }))
+    .unwrap_or(0)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// E108: cùng luật với Windows (`is_app_disabled`) — không phân biệt hoa/thường cả hai phía.
+    #[test]
+    fn e108_abi_app_disabled() {
+        let cfg =
+            br#"{"config_version":1,"assist":{"per_app":{"Kitty":false,"org.gnome.Gedit":true}}}"#;
+        assert_eq!(ime_assist_app_disabled_impl(cfg, b"kitty"), 1);
+        assert_eq!(ime_assist_app_disabled_impl(cfg, b"KITTY"), 1);
+        assert_eq!(ime_assist_app_disabled_impl(cfg, b"org.gnome.gedit"), 0);
+        assert_eq!(ime_assist_app_disabled_impl(cfg, b""), 0);
+        assert_eq!(ime_assist_app_disabled_impl(b"{oops", b"kitty"), 0);
+        assert_eq!(ime_assist_app_disabled_impl(cfg, &[0xff, 0xfe]), 0);
+        // Swift chỉ gửi khối assist.
+        let swift = br#"{"assist":{"per_app":{"com.apple.Safari":false}}}"#;
+        assert_eq!(ime_assist_app_disabled_impl(swift, b"com.apple.safari"), 1);
+    }
 
     #[test]
     fn sf5_abi_undo_rule() {

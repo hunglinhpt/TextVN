@@ -251,6 +251,25 @@ static void test_modifier_toggle(void) {
     assert(lc_modifier_toggle_up(&t, LC_MOD_KEY_CTRL) == 0);
 }
 
+/* SF-10 mục 5 (E108): `assist.per_app` trên Linux (trước đây bỏ qua hẳn) — cùng luật Windows/macOS
+ * qua ime_assist_app_disabled: không phân biệt hoa/thường cả khoá lẫn app id; thiếu/true ⇒ không tắt. */
+static void test_e108_assist_per_app(void) {
+    char path[] = "/tmp/textvn_cfg_XXXXXX";
+    int fd = mkstemp(path);
+    assert(fd >= 0);
+    const char *cfg = "{\"config_version\":1,\"assist\":{\"per_app\":{\"Kitty\":false,\"gedit\":true}}}";
+    assert(write(fd, cfg, strlen(cfg)) == (ssize_t)strlen(cfg));
+    close(fd);
+    assert(lc_config_read_assist_app_disabled(path, "kitty") == 1);
+    assert(lc_config_read_assist_app_disabled(path, "KITTY") == 1);
+    assert(lc_config_read_assist_app_disabled(path, "gedit") == 0 && "true = không tắt");
+    assert(lc_config_read_assist_app_disabled(path, "firefox") == 0 && "thiếu = không tắt");
+    assert(lc_config_read_assist_app_disabled(path, "") == 0 && "app id rỗng (IBus)");
+    assert(lc_config_read_assist_app_disabled(path, NULL) == 0);
+    assert(lc_config_read_assist_app_disabled("/nonexistent/config.json", "kitty") == 0);
+    unlink(path);
+}
+
 static void test_config_sync(void) {
     char path[] = "/tmp/textvn_cfg_XXXXXX";
     int fd = mkstemp(path);
@@ -1506,6 +1525,7 @@ int main(void) {
     test_engine_ctrl_tap();
     test_mode_en_prediction_passthrough();
     test_config_sync();
+    test_e108_assist_per_app();
     test_state_file();
     test_assist_state_file();
     test_assist_auto_fix_sentence();

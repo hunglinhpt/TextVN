@@ -295,7 +295,8 @@ pub struct AssistSettings {
     pub display: AssistDisplay,
     /// Độ dài tối đa của một câu được kiểm tra (ký tự Unicode).
     pub max_sentence_chars: u32,
-    /// Bật/tắt riêng theo app (`app_id` lowercase → bool). Thiếu = dùng chung.
+    /// Bật/tắt riêng theo app (`app_id` → bool, so khớp không phân biệt hoa/thường — E108). Thiếu =
+    /// dùng chung.
     pub per_app: BTreeMap<String, bool>,
 }
 
@@ -322,11 +323,40 @@ impl AssistSettings {
         self.mode != AssistMode::Off
     }
 
-    /// App này có bị tắt Trợ lý ngữ pháp riêng không (`per_app`).
+    /// App này có bị tắt Trợ lý ngữ pháp riêng không (`per_app`) — MỘT luật cho 3 OS (SF-10 mục 5,
+    /// E108): so khớp KHÔNG phân biệt hoa/thường ở CẢ khoá config lẫn `app_id` (Windows tên exe,
+    /// macOS bundle id, Fcitx5 `program()`), bỏ khoảng trắng đầu/cuối. Trước E108 chỉ hạ chữ
+    /// `app_id` ⇒ khoá `"Code.exe"` không bao giờ khớp; macOS so nguyên chữ; Linux bỏ qua.
+    /// Nhiều khoá cùng khớp (`"A"`/`"a"`) ⇒ có một khoá `false` là tắt (người dùng đã chủ động tắt).
     pub fn is_app_disabled(&self, app_id: &str) -> bool {
+        let id = app_id.trim();
+        if id.is_empty() || self.per_app.is_empty() {
+            return false;
+        }
+        let id = id.to_lowercase();
         self.per_app
-            .get(&app_id.to_lowercase())
-            .is_some_and(|enabled| !enabled)
+            .iter()
+            .any(|(app, enabled)| !enabled && app.trim().to_lowercase() == id)
+    }
+
+    /// Đọc LỎNG `assist.per_app` từ một tài liệu JSON dạng config (đủ hoặc chỉ `{"assist":
+    /// {"per_app":{..}}}`) — cho C ABI `ime_assist_app_disabled` (Linux/macOS). Bỏ qua giá trị
+    /// không phải bool; thiếu khối ⇒ rỗng. JSON hỏng ⇒ `ConfigError::Schema`.
+    pub fn per_app_from_json(json: &[u8]) -> Result<Self, ConfigError> {
+        let v: serde_json::Value = serde_json::from_slice(json).map_err(|_| ConfigError::Schema)?;
+        let mut s = AssistSettings::default();
+        if let Some(map) = v
+            .get("assist")
+            .and_then(|a| a.get("per_app"))
+            .and_then(|p| p.as_object())
+        {
+            for (app, on) in map {
+                if let Some(on) = on.as_bool() {
+                    s.per_app.insert(app.clone(), on);
+                }
+            }
+        }
+        Ok(s)
     }
 }
 
@@ -985,6 +1015,48 @@ mod tests {
         assert_eq!(cfg.emoji.len(), 1);
         assert_eq!(cfg.emoji[0].trigger, ":smile");
         assert_eq!(cfg.emoji[0].glyph, "😊");
+    }
+
+    /// E108 (SF-10 mục 5): `per_app` một luật cho 3 OS — không phân biệt hoa/thường ở CẢ khoá
+    /// lẫn app id (Windows exe, macOS bundle id, Fcitx5 program), khoá `true`/thiếu ⇒ không tắt,
+    /// trùng khoá khác chữ ⇒ có `false` là tắt; đọc lỏng từ JSON (đủ config hoặc chỉ khối assist).
+    #[test]
+    fn e108_per_app_case_insensitive_both_sides_and_lenient_json() {
+        let cfg = parse_config(
+            r#"{"config_version":1,"assist":{"per_app":{"Code.exe":false,"com.apple.Safari":false,"notepad.exe":true}}}"#,
+        )
+        .unwrap();
+        let a = &cfg.assist;
+        // Trước E108: khoá "Code.exe" không bao giờ khớp vì chỉ app_id bị hạ chữ.
+        for id in ["code.exe", "Code.exe", "CODE.EXE", " code.exe "] {
+            assert!(a.is_app_disabled(id), "{id}");
+        }
+        // macOS bundle id: trước E108 Swift so nguyên chữ.
+        assert!(a.is_app_disabled("com.apple.safari"));
+        assert!(a.is_app_disabled("com.apple.Safari"));
+        assert!(!a.is_app_disabled("notepad.exe"), "true = không tắt");
+        assert!(!a.is_app_disabled("winword.exe"), "thiếu = không tắt");
+        assert!(!a.is_app_disabled(""), "app id rỗng (IBus) = không tắt");
+        let mut dup = AssistSettings::default();
+        dup.per_app.insert("App".into(), true);
+        dup.per_app.insert("app".into(), false);
+        assert!(dup.is_app_disabled("APP"), "có khoá false ⇒ tắt");
+
+        let lenient =
+            AssistSettings::per_app_from_json(br#"{"assist":{"per_app":{"Kitty":false,"x":1}}}"#)
+                .unwrap();
+        assert!(lenient.is_app_disabled("kitty"));
+        assert!(
+            !lenient.is_app_disabled("x"),
+            "giá trị không phải bool bị bỏ qua"
+        );
+        assert!(
+            AssistSettings::per_app_from_json(br#"{"config_version":1}"#)
+                .unwrap()
+                .per_app
+                .is_empty()
+        );
+        assert!(AssistSettings::per_app_from_json(b"{not json").is_err());
     }
 
     /// `suggest.enabled` (0.2.33): thiếu khoá = tắt; `true` bật; khoá lạ trong

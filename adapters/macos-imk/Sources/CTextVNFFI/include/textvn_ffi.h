@@ -521,6 +521,10 @@ int32_t      ime_assist_idle_arms(uint32_t vk, uint32_t ch, uint32_t mods, int32
 #define IME_ASSIST_UNDO_WINDOW_MS 5000
 int32_t      ime_assist_undo_key(uint32_t vk, uint32_t mods, int32_t mac);
 int32_t      ime_assist_undo_valid(uint64_t applied_ms, uint64_t now_ms);
+/* SF-10 mục 5 (E108): 1 = app bị tắt Trợ lý riêng theo `assist.per_app` (không phân biệt hoa/thường
+ * cả khoá lẫn app id — một luật cho 3 OS). `cfg` = JSON dạng config (đủ hoặc chỉ khối assist);
+ * JSON hỏng / NULL ⇒ 0 (fail-open). */
+int32_t      ime_assist_app_disabled(const uint8_t *cfg, size_t len, const char *app_id);
 /* ---- SF-7 (P0-6 §5): bộ chọn Emoji DÙNG CHUNG 3 OS (`textvn_session::emoji::EmojiPicker`) ----
  * Adapter chỉ ánh xạ phím ⇒ IME_EPK_KEY_*, vẽ theo ime_emoji_view_v1, chèn glyph khi nhận
  * IME_EPK_COMMIT. Tìm/MRU qua engine của `inst` (MRU chung với `:shortcode:` + Dream RSI G19).

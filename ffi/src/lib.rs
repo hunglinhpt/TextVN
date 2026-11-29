@@ -1923,6 +1923,22 @@ pub extern "C" fn ime_assist_undo_valid(applied_ms: u64, now_ms: u64) -> i32 {
     assist_policy_abi::ime_assist_undo_valid_impl(applied_ms, now_ms)
 }
 
+/// SF-10 mục 5 (E108): app có bị tắt Trợ lý riêng (`assist.per_app`) không — luật chung 3 OS.
+/// `cfg`/`len` = JSON dạng config; `app_id` C string UTF-8. NULL ⇒ 0.
+#[no_mangle]
+pub extern "C" fn ime_assist_app_disabled(
+    cfg: *const u8,
+    len: usize,
+    app_id: *const c_char,
+) -> i32 {
+    if cfg.is_null() || app_id.is_null() {
+        return 0;
+    }
+    let cfg = unsafe { slice::from_raw_parts(cfg, len) };
+    let app = unsafe { std::ffi::CStr::from_ptr(app_id) };
+    assist_policy_abi::ime_assist_app_disabled_impl(cfg, app.to_bytes())
+}
+
 // ---- SF-7 (P0-6 §5): bộ chọn Emoji dùng chung — cài đặt ở `emoji_picker_abi` ----
 
 /// Tạo bộ chọn (`IME_EPK_LAYOUT_GRID` / `IME_EPK_LAYOUT_LIST`).

@@ -377,6 +377,10 @@ const char *lc_assist_kind_name(uint32_t kind);
 /* Đọc trực tiếp assist.mode và assist.auto_fix từ config.json. */
 int lc_config_read_assist_mode(const char *path, int default_mode);
 int lc_config_read_assist_auto_fix(const char *path, int default_auto_fix);
+/* SF-10 mục 5 (E108): 1 = app `app_id` (Fcitx5 `program()`) bị tắt Trợ lý riêng theo `assist.per_app`
+ * trong config ở `path` (NULL = đường mặc định). Luật một nguồn `ime_assist_app_disabled` (không phân
+ * biệt hoa/thường); app id rỗng / thiếu file / JSON hỏng ⇒ 0. Đọc file — adapter nhớ theo mtime. */
+int lc_config_read_assist_app_disabled(const char *path, const char *app_id);
 
 /* Kế hoạch tự sửa câu (Mode 2 - autocorrect / AS-060) */
 /* Đuôi câu tối đa 256 ký tự Unicode (cap của core) → UTF-8 tối đa 4 byte/ký tự
