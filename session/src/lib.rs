@@ -199,6 +199,15 @@ pub enum SessionEvent<'a> {
         /// Hành động cụ thể.
         action: AssistAction,
     },
+    /// SF-SO pha 2d (IMK): chiến lược xuất của ô hiện tại do adapter phân giải (appdb đi kèm app):
+    /// `hint` = `ime_strategy_resolve` (−1 = không rõ), `non_preedit` = `config.non_preedit`. Session
+    /// tự tính chiến lược hiệu lực ([`imk_host::output_strategy`]).
+    OutputStrategy {
+        /// Chiến lược `ime_strategy_resolve` trả (`IME_STRATEGY_*`, −1 = không rõ).
+        hint: i64,
+        /// `config.non_preedit` — Preedit đổi thành BackspaceType.
+        non_preedit: bool,
+    },
 }
 
 /// Lệnh session trả ra để adapter ÁP bằng API OS (P0-6 §3). Adapter không được
@@ -556,6 +565,12 @@ impl Session {
                     h.reset(line_start, &mut out);
                 }
                 out.push(SessionCommand::EngineReset { line_start });
+            }
+            SessionEvent::OutputStrategy { hint, non_preedit } => {
+                if let Some(h) = self.host.as_deref_mut() {
+                    h.set_hint(hint);
+                    h.set_imk_strategy(imk_host::output_strategy(hint, non_preedit));
+                }
             }
             SessionEvent::Ipc(textvn_ipc::Message::ToggleViEn { app_id, enabled })
             | SessionEvent::Ipc(textvn_ipc::Message::StateUpdate {

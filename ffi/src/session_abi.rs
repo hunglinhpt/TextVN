@@ -53,6 +53,9 @@ pub const IME_SCAP_FORWARD_KEY: u32 = 0x20;
 pub const IME_SCAP_ENGINE: u32 = 0x40;
 /// SF-SO: chính sách compose IBus/Fcitx5 (`ComposePolicy::LINUX`); không bật = TSF.
 pub const IME_SCAP_POLICY_LINUX: u32 = 0x80;
+/// SF-SO pha 2d: session macOS (IMK) — engine + chế độ IMK (`plan_imk`, `RetractPreedit`). Chiến lược
+/// xuất đặt bằng `IME_SEV_OUTPUT_STRATEGY` sau `FOCUS_IN`.
+pub const IME_SCAP_POLICY_IMK: u32 = 0x100;
 /// SF-SO: bit `mods` của `KEYDOWN`/`KEYUP` — phím do phần mềm bơm vào (không biến đổi, không chặn).
 pub const IME_SMOD_INJECTED: u32 = textvn_session::pipeline::MOD_INJECTED;
 
@@ -67,6 +70,9 @@ pub const IME_SEV_RESET: u32 = 7;
 pub const IME_SEV_TIMER: u32 = 8;
 pub const IME_SEV_IPC: u32 = 9;
 pub const IME_SEV_ASSIST_ACTION: u32 = 10;
+/// SF-SO pha 2d (IMK): `arg` = hint chiến lược (`i32` bit pattern, −1 = không rõ), `mods` bit 0 =
+/// `config.non_preedit`.
+pub const IME_SEV_OUTPUT_STRATEGY: u32 = 11;
 
 pub const IME_SFOCUS_SECURE: u32 = 0x1;
 pub const IME_SFOCUS_TERMINAL: u32 = 0x2;
@@ -231,6 +237,10 @@ fn to_event<'a>(ev: &ime_session_event_v1, text: &'a str) -> Option<SessionEvent
             frame.extend_from_slice(text.as_bytes());
             SessionEvent::Ipc(textvn_ipc::decode_exact_frame(&frame).ok()?)
         }
+        IME_SEV_OUTPUT_STRATEGY => SessionEvent::OutputStrategy {
+            hint: i64::from(ev.arg as i32),
+            non_preedit: ev.mods & 1 != 0,
+        },
         IME_SEV_ASSIST_ACTION => SessionEvent::AssistAction {
             action: match ev.arg {
                 IME_SASSIST_SELECT => AssistAction::Select {
@@ -360,7 +370,9 @@ pub(crate) fn ime_session_new_impl(
                 Err(_) => (options_from_config(Config::default()), IME_ERR_CONFIG),
             }
         };
-        let session = if engine {
+        let session = if engine && cfg.caps & IME_SCAP_POLICY_IMK != 0 {
+            Session::with_engine_imk(caps, opts, textvn_session::imk::ImkStrategy::Preedit)
+        } else if engine {
             Session::with_engine(caps, policy, opts)
         } else {
             Session::new(caps)
@@ -553,6 +565,58 @@ mod tests {
         assert_eq!(commits, "việt", "Linux: commit từ rồi forward phím");
         assert_eq!(last, IME_SCMD_FORWARD_KEY);
         ime_session_free(s);
+    }
+
+    /// SF-SO pha 2d: session macOS qua ABI — `POLICY_IMK` + `OUTPUT_STRATEGY` (hint Preedit) ⇒ marked
+    /// text: có `RETRACT_PREEDIT` (gỡ marked KHÔNG chốt) và chốt "việt"; `non_preedit` ⇒ BackspaceType
+    /// (xoá + chèn, không preedit).
+    #[test]
+    fn so_imk_session_through_abi_retracts_and_commits() {
+        let cfg = r#"{"config_version":1,"auto_capitalize":false}"#;
+        for (non_preedit, want_retract, want_preedit) in [(0u32, true, true), (1, false, false)] {
+            let (s, rc) = engine_session(IME_SCAP_PREEDIT | IME_SCAP_POLICY_IMK, cfg);
+            assert_eq!(rc, IME_OK);
+            let mut e = ev(IME_SEV_OUTPUT_STRATEGY);
+            e.arg = 0; // IME_STRATEGY_PREEDIT
+            e.mods = non_preedit;
+            let mut out = ime_session_out_v1::new();
+            assert_eq!(ime_session_event(s, &e, &mut out), IME_OK);
+            let mut kinds = Vec::new();
+            let mut commits = String::new();
+            for c in "vieetj ".chars() {
+                let mut k = ev(IME_SEV_KEYDOWN);
+                k.vk = if c == ' ' {
+                    0x20
+                } else {
+                    c.to_ascii_uppercase() as u32
+                };
+                k.ch = c as u32;
+                let mut out = ime_session_out_v1::new();
+                assert_eq!(ime_session_event(s, &k, &mut out), IME_OK);
+                for cmd in &out.cmds[..out.count as usize] {
+                    kinds.push(cmd.kind);
+                    if cmd.kind == IME_SCMD_COMMIT {
+                        let b = &out.arena[cmd.text_off as usize..][..cmd.text_len as usize];
+                        commits.push_str(std::str::from_utf8(b).unwrap());
+                    }
+                }
+            }
+            assert_eq!(
+                kinds.contains(&IME_SCMD_RETRACT_PREEDIT),
+                want_retract,
+                "non_preedit={non_preedit}: {kinds:?}"
+            );
+            assert_eq!(
+                kinds.contains(&IME_SCMD_SET_PREEDIT),
+                want_preedit,
+                "non_preedit={non_preedit}: {kinds:?}"
+            );
+            assert!(
+                commits.contains("việt"),
+                "non_preedit={non_preedit}: {commits:?}"
+            );
+            ime_session_free(s);
+        }
     }
 
     #[test]

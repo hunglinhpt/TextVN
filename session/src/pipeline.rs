@@ -107,6 +107,14 @@ impl EngineHost {
         h
     }
 
+    /// Hint chiến lược của ngữ cảnh engine (IMK: chiến lược `ime_strategy_resolve` trả).
+    pub fn set_hint(&mut self, hint: i64) {
+        if self.ctx.hint != hint {
+            self.ctx.hint = hint;
+            self.engine.set_context(self.ctx.clone());
+        }
+    }
+
     /// Đổi chiến lược xuất IMK (config `non_preedit` vừa đổi).
     pub fn set_imk_strategy(&mut self, strategy: ImkStrategy) {
         if let Some(imk) = self.imk.as_mut() {

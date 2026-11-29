@@ -9,7 +9,7 @@
 //! `cargo xtask trace-diff` so vết này byte-to-byte với `corpus/traces/mac` (vết vàng của Swift).
 
 use serde_json::Value;
-use textvn_session::imk::ImkStrategy;
+use textvn_session::imk_host::output_strategy;
 use textvn_session::{Caps, ResetKind, Session, SessionCommand, SessionEvent};
 
 /// Caps IMK mặc định (`TextVNInputController.imkCaps` = PREEDIT | FIELD_DETECT | SELECTION).
@@ -58,23 +58,6 @@ fn resolve_hint(app_id: &str, role: u32, caps: u32, enabled: bool, secure: bool)
         out
     } else {
         -1
-    }
-}
-
-/// `outputStrategy(hint, nonPreedit)`: hint lạ ⇒ BackspaceType; `non_preedit` đổi Preedit ⇒
-/// BackspaceType.
-fn output_strategy(hint: i64, non_preedit: bool) -> ImkStrategy {
-    let s = match hint {
-        0 => ImkStrategy::Preedit,
-        2 => ImkStrategy::SelectionReplace,
-        3 => ImkStrategy::ForwardAsCommit,
-        4 => ImkStrategy::Passthrough,
-        _ => ImkStrategy::BackspaceType,
-    };
-    if non_preedit && s == ImkStrategy::Preedit {
-        ImkStrategy::BackspaceType
-    } else {
-        s
     }
 }
 

@@ -183,6 +183,25 @@ impl ImkHost {
     }
 }
 
+/// `outputStrategy(hint, nonPreedit)` của adapter IMK (MỘT nguồn — G22): hint = chiến lược
+/// `ime_strategy_resolve` trả (−1 = lỗi/không rõ); hint lạ ⇒ BackspaceType; `non_preedit` đổi
+/// Preedit ⇒ BackspaceType (`effectiveStrategy`).
+#[must_use]
+pub fn output_strategy(hint: i64, non_preedit: bool) -> ImkStrategy {
+    let s = match hint {
+        0 => ImkStrategy::Preedit,
+        2 => ImkStrategy::SelectionReplace,
+        3 => ImkStrategy::ForwardAsCommit,
+        4 => ImkStrategy::Passthrough,
+        _ => ImkStrategy::BackspaceType,
+    };
+    if non_preedit && s == ImkStrategy::Preedit {
+        ImkStrategy::BackspaceType
+    } else {
+        s
+    }
+}
+
 /// `withoutNativeBoundary`: COMMIT/RESTORE kết thúc bằng `\n` `\r` `\t` ⇒ bản bỏ ký tự đó (app nhận
 /// phím thật); outcome khác ⇒ `None`.
 #[must_use]
@@ -217,6 +236,18 @@ pub fn without_native_boundary(o: &Outcome) -> Option<Outcome> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn output_strategy_matches_swift_effective_strategy() {
+        assert_eq!(output_strategy(0, false), ImkStrategy::Preedit);
+        assert_eq!(output_strategy(0, true), ImkStrategy::BackspaceType);
+        assert_eq!(output_strategy(1, false), ImkStrategy::BackspaceType);
+        assert_eq!(output_strategy(2, true), ImkStrategy::SelectionReplace);
+        assert_eq!(output_strategy(3, false), ImkStrategy::ForwardAsCommit);
+        assert_eq!(output_strategy(4, false), ImkStrategy::Passthrough);
+        assert_eq!(output_strategy(-1, false), ImkStrategy::BackspaceType);
+        assert_eq!(output_strategy(99, false), ImkStrategy::BackspaceType);
+    }
 
     #[test]
     fn grapheme_count_matches_swift_for_vietnamese() {

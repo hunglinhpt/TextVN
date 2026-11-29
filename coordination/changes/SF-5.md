@@ -201,6 +201,18 @@
 - Còn lại cho macOS: shadow thật trong IMK (`SessionShadow.swift` dùng ABI session có engine + chế độ IMK)
   và cổng phím riêng của macOS (Cmd chord, ô secure…) — vết vàng không phủ phần này.
 
+### Pha 2d.1 — ABI session IMK cho adapter macOS — XONG
+- `IME_SCAP_POLICY_IMK` (0x100): `ime_session_new` tạo session có engine ở chế độ IMK.
+- `IME_SEV_OUTPUT_STRATEGY` (11) / `SessionEvent::OutputStrategy { hint, non_preedit }`: adapter báo
+  chiến lược ô (chỉ adapter phân giải được — appdb đi kèm app); session tự tính chiến lược hiệu lực.
+- `imk_host::output_strategy` là MỘT nguồn của `effectiveStrategy` (cli `mac_trace` dùng lại).
+- Test ABI `so_imk_session_through_abi_retracts_and_commits` (Preedit ⇒ có `RETRACT_PREEDIT`;
+  `non_preedit` ⇒ không preedit), test `output_strategy_matches_swift_effective_strategy`.
+- **Giới hạn kiểm chứng (không tự giải được)**: e2e gõ thật IMK trên runner `macos-latest` dừng ở
+  `tis-select` — TIS liệt kê 318 nguồn nhưng KHÔNG BAO GIỜ liệt kê input method bên thứ ba (đã có từ
+  ARM-M2). Shadow IMK thật vì vậy không chạy được trên CI; cần máy Mac thật của chủ repo hoặc runner tự
+  host. Đến lúc đó, bằng chứng cho macOS là 58/58 vết khớp từng byte + IMKLibTests.
+
 ### Còn lại (pha 2c+)
 - **Shadow thật**: IBus/Fcitx5/IMK tạo session `ENGINE` song song, so lệnh từng phím với mã cũ
   (`TEXTVN_SESSION_SHADOW`), e2e 0 lệch, rồi bật mặc định; TSF dùng `Session::with_engine` trực tiếp.
@@ -428,6 +440,19 @@ Read the key path of ALL 3 old adapters (not just the simulator) before running 
 - **Test** `imk_session_types_word_and_retract_may_precede_commit`.
 - Still left for macOS: the real shadow in IMK (`SessionShadow.swift` using the engine session ABI + IMK
   mode) and macOS's own key gates (Cmd chords, secure fields…), which the golden traces do not cover.
+
+### Phase 2d.1 — IMK session ABI for the macOS adapter — DONE
+- `IME_SCAP_POLICY_IMK` (0x100): `ime_session_new` creates an engine session in IMK mode.
+- `IME_SEV_OUTPUT_STRATEGY` (11) / `SessionEvent::OutputStrategy { hint, non_preedit }`: the adapter
+  reports the field's strategy (only the adapter can resolve it — the appdb ships with the app); the
+  session computes the effective strategy itself.
+- `imk_host::output_strategy` is the ONE source of `effectiveStrategy` (cli `mac_trace` reuses it).
+- ABI test `so_imk_session_through_abi_retracts_and_commits` (Preedit ⇒ `RETRACT_PREEDIT` present;
+  `non_preedit` ⇒ no preedit), test `output_strategy_matches_swift_effective_strategy`.
+- **Verification limit (cannot be solved here)**: the real IMK typing e2e on `macos-latest` runners
+  stops at `tis-select` — TIS lists 318 sources but NEVER lists a third-party input method (known since
+  ARM-M2). A real IMK shadow therefore cannot run on CI; it needs the owner's real Mac or a self-hosted
+  runner. Until then, the macOS evidence is 58/58 byte-equal traces + IMKLibTests.
 
 ### Remaining (phase 2c+)
 - **Real shadow**: IBus/Fcitx5/IMK create an `ENGINE` session alongside, compare commands per key with

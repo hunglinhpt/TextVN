@@ -316,6 +316,7 @@ int32_t      ime_emoji_record_use(ime_instance *inst,
 #define IME_SCAP_FORWARD_KEY        0x20u
 #define IME_SCAP_ENGINE             0x40u  /* SF-SO: session tự có engine (đọc config_json), KEYDOWN/KEYUP ra lệnh compose */
 #define IME_SCAP_POLICY_LINUX       0x80u  /* SF-SO: chính sách compose IBus/Fcitx5; không bật = TSF */
+#define IME_SCAP_POLICY_IMK        0x100u  /* SF-SO 2d: session macOS (IMK, plan_imk + RETRACT_PREEDIT); chiến lược qua IME_SEV_OUTPUT_STRATEGY */
 #define IME_SMOD_INJECTED     0x80000000u  /* SF-SO: bit mods KEYDOWN/KEYUP — phím do phần mềm bơm vào */
 
 /* Sự kiện (ime_session_event_v1.kind) */
@@ -329,6 +330,7 @@ int32_t      ime_emoji_record_use(ime_instance *inst,
 #define IME_SEV_TIMER          8u  /* arg = timer id, now_ms */
 #define IME_SEV_IPC            9u  /* text = JSON một message IPC v1 (thân frame, không prefix) */
 #define IME_SEV_ASSIST_ACTION 10u  /* arg = IME_SASSIST_*, ch = chỉ số gợi ý (Select) */
+#define IME_SEV_OUTPUT_STRATEGY 11u /* SF-SO 2d (IMK): arg = hint ime_strategy_resolve (int32, -1 = không rõ), mods bit0 = config.non_preedit */
 #define IME_SFOCUS_SECURE   0x1u
 #define IME_SFOCUS_TERMINAL 0x2u
 #define IME_SRESET_TOOLKIT 0u

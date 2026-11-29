@@ -227,6 +227,8 @@ fn thuoc_tinh_moi_event_toi_da_1_xoa_1_commit() {
                 SessionEvent::Timer { .. } => 7,
                 SessionEvent::Ipc(_) => 8,
                 SessionEvent::AssistAction { .. } => 9,
+                // SF-SO 2d: chỉ adapter IMK gửi (make_event không sinh) — gộp vào ô của FocusIn.
+                SessionEvent::OutputStrategy { .. } => 2,
             };
             so_loai_event[loai] += 1;
             let out = session.event(ev);
