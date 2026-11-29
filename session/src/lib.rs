@@ -506,8 +506,16 @@ impl Session {
             SessionEvent::KeyUp { vk, mods, now_ms } => {
                 let outcome = self.toggle.on_key_up(vk, now_ms);
                 self.last_toggle_outcome = outcome;
+                // E103 (R2-143): engine tự khôi phục/chốt từ ở MỌI lần nhả Ctrl đã "armed" (không đo
+                // thời gian). Chỉ nhấn-thả riêng Ctrl ≤ 400 ms mới là Ctrl tap — như TSF
+                // (`held_too_long`), IBus/Fcitx5 (`LC_CTRL_TAP_MAX_US`), macOS (`ModifierTap`): giữ
+                // Ctrl lâu (Ctrl+click, Ctrl+lăn chuột) KHÔNG đưa key-up của Ctrl cho engine. Engine tự
+                // bỏ "armed" ở phím kế tiếp.
+                let ctrl_not_tap = toggle::is_ctrl_vk(vk) && outcome != ToggleOutcome::CtrlTap;
                 if let Some(h) = self.host.as_deref_mut() {
-                    h.key_up(vk, 0, mods, &mut out);
+                    if !ctrl_not_tap {
+                        h.key_up(vk, 0, mods, &mut out);
+                    }
                 }
                 if outcome == ToggleOutcome::ToggleViEn {
                     self.change_vi(!self.vi_on, &mut out);

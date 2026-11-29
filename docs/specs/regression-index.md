@@ -113,6 +113,7 @@
 | E100 | project-common-errors | `test:session/tests/pipeline.rs::e100_toggle_commits_composition_before_switching` |
 | E101 | project-common-errors | `test:tray/src/style_merge.rs::e101_so_do_dang_gom_thuoc_tung_svc_va_xoa_hoc_bo_ca_phan_chua_ghi` · `test:tray/src/style_merge.rs::rsi_only_duoc_gom_khong_reload_va_ghi_kem_khi_co_tu_hoc` |
 | E102 | project-common-errors | `test:core/tests/loop3_fuzz_audit.rs::e102_cache_khop_uncached_khi_phim_tu_bom_chot_vong_du_doan` · `test:core/tests/loop3_fuzz_audit.rs::e102_cache_khop_uncached_khi_modifier_chot_vong_du_doan` |
+| E103 | project-common-errors | `test:session/tests/pipeline.rs::r2_143_long_ctrl_hold_does_not_restore` · `test:session/tests/pipeline.rs::e103_ctrl_tap_locks_word_but_long_hold_does_not` · `gate:scripts/e2e-desktop.sh` |
 | R1 | release-process | `process:sự cố phát hành — xử lý theo bảng R ở docs/release/release-process.md` |
 | R2 | release-process | `process:sự cố phát hành — xử lý theo bảng R ở docs/release/release-process.md` |
 | R2-100 | CHANGELOG | `test:cli/src/register.rs::languages_added_by_textvn_are_tracked_and_removed_only_when_unused` |

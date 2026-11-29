@@ -120,6 +120,41 @@ toggle_case() {
 }
 export -f toggle_case
 
+# R2-143 / E103: chỉ nhấn-thả RIÊNG Ctrl ≤ 400 ms mới là Ctrl tap — khoá từ hợp lệ đang gõ (`nga`
+# + tap + `x` ⇒ `x` là từ mới: `ngax`). Giữ Ctrl lâu (Ctrl+click, Ctrl+lăn chuột) rồi nhả KHÔNG khoá
+# (`nga` + giữ Ctrl + `x` ⇒ `ngã`). Dùng nhánh khoá với từ có thật vì âm tiết sai bị tự khôi phục
+# tiếng Anh ở dấu cách, che mất khác biệt. Shadow engine (SF-SO) so session với mã cũ trên đúng đường phụ thuộc thời gian này.
+ctrl_hold_case() {
+    local win="$1" got want="ngax ngã"
+    xdotool windowactivate --sync "$win" >/dev/null 2>&1 || true
+    xdotool key --clearmodifiers ctrl+a Delete
+    sleep 0.3
+    xdotool type --delay 90 -- "nga"
+    sleep 0.2
+    xdotool keydown Control_L; sleep 0.05; xdotool keyup Control_L
+    sleep 0.3
+    xdotool type --delay 90 -- "x"
+    xdotool key space
+    sleep 0.4
+    xdotool type --delay 90 -- "nga"
+    sleep 0.2
+    xdotool keydown Control_L; sleep 1.0; xdotool keyup Control_L
+    sleep 0.3
+    xdotool type --delay 90 -- "x"
+    xdotool key space
+    sleep 0.6
+    xdotool key --clearmodifiers ctrl+a ctrl+c
+    sleep 0.4
+    got="$(xclip -selection clipboard -o 2>/dev/null | sed 's/[[:space:]]*$//')"
+    if [[ "$got" == "$want" ]]; then
+        echo "PASS  Ctrl tap khoá từ, giữ Ctrl 1 s không khoá → $got"
+        return 0
+    fi
+    echo "FAIL  Ctrl tap/giữ → '$got' (mong đợi '$want')"
+    return 1
+}
+export -f ctrl_hold_case
+
 # SF-2: shadow `textvn-session` (TEXTVN_SESSION_SHADOW=1) phải 0 lệch với mã cũ. Engine ghi
 # TEXTVN_SESSION_SHADOW_LOG (G8: chỉ loại phím + số đếm) — stderr của engine IBus KHÔNG tới
 # log của ibus-daemon (run 46146474393), nên dùng tệp riêng và kiểm chặt: thiếu dòng "on" = đỏ.
@@ -231,6 +266,7 @@ case "$DE" in
             local rc=0
             run_cases "$win" || rc=$?
             if [[ $rc -eq 0 ]]; then toggle_case "$win" || rc=$?; fi
+            if [[ $rc -eq 0 ]]; then ctrl_hold_case "$win" || rc=$?; fi
             shadow_check "$T/shadow.log" || rc=$?
             if [[ $rc -ne 0 ]]; then
                 echo "--- ibus engine: $(ibus engine 2>&1) ---"

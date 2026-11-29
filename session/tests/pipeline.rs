@@ -284,3 +284,88 @@ fn e100_toggle_commits_composition_before_switching() {
         assert!(all.starts_with("việt"), "{policy:?}: {again:?}");
     }
 }
+
+/// R2-143 trong pipeline: chỉ nhấn-thả RIÊNG `Ctrl` trong ≤ 400 ms mới là Ctrl tap (khôi phục chữ
+/// gốc). Giữ Ctrl lâu (Ctrl+click, Ctrl+lăn chuột) rồi nhả KHÔNG được khôi phục — như TSF
+/// (`held_too_long`), IBus/Fcitx5 (`LC_CTRL_TAP_MAX_US`) và macOS (`ModifierTap`).
+#[test]
+fn r2_143_long_ctrl_hold_does_not_restore() {
+    for policy in [ComposePolicy::TSF, ComposePolicy::LINUX] {
+        for (hold_ms, want_restore) in [(100u64, true), (1_000, false)] {
+            let mut s = session(policy);
+            type_str(&mut s, "vieet");
+            let before = s
+                .host()
+                .unwrap()
+                .composer()
+                .current()
+                .iter()
+                .collect::<String>();
+            let _ = s.event(SessionEvent::KeyDown {
+                vk: 0x11,
+                ch: 0,
+                mods: 0x2,
+                now_ms: 10_000,
+            });
+            let up = s
+                .event(SessionEvent::KeyUp {
+                    vk: 0x11,
+                    mods: 0,
+                    now_ms: 10_000 + hold_ms,
+                })
+                .into_vec();
+            let after = s
+                .host()
+                .unwrap()
+                .composer()
+                .current()
+                .iter()
+                .collect::<String>();
+            let restored = after != before
+                || up
+                    .iter()
+                    .any(|c| matches!(c, SessionCommand::Commit { .. }));
+            assert_eq!(
+                restored, want_restore,
+                "{policy:?} hold={hold_ms}ms before={before} after={after} cmds={up:?}"
+            );
+        }
+    }
+}
+
+/// E103 (nhánh khoá từ hợp lệ — đúng kịch bản e2e `ctrl_hold_case`): `nga` + Ctrl tap + `x` ⇒
+/// từ đã khoá, `x` là từ mới (`ngax`); giữ Ctrl 1 s ⇒ không khoá (`ngã`).
+#[test]
+fn e103_ctrl_tap_locks_word_but_long_hold_does_not() {
+    for policy in [ComposePolicy::TSF, ComposePolicy::LINUX] {
+        for (hold_ms, want) in [(50u64, "ngax "), (1_000, "ngã ")] {
+            let mut s = session(policy);
+            let mut cmds = type_str(&mut s, "nga");
+            cmds.extend(
+                s.event(SessionEvent::KeyDown {
+                    vk: 0x11,
+                    ch: 0,
+                    mods: 0x2,
+                    now_ms: 10_000,
+                })
+                .into_vec(),
+            );
+            cmds.extend(
+                s.event(SessionEvent::KeyUp {
+                    vk: 0x11,
+                    mods: 0,
+                    now_ms: 10_000 + hold_ms,
+                })
+                .into_vec(),
+            );
+            cmds.extend(type_str(&mut s, "x "));
+            let doc: String = commits(&cmds).concat();
+            let doc = if policy == ComposePolicy::LINUX {
+                format!("{doc} ") // Linux forward Space cho app, không commit nó
+            } else {
+                doc
+            };
+            assert_eq!(doc, want, "{policy:?} hold={hold_ms}ms cmds={cmds:?}");
+        }
+    }
+}
