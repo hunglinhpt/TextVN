@@ -214,6 +214,72 @@ typedef struct lc_config_state {
     int       auto_capitalize;
 } lc_config_state;
 
+/* ---- SF-SO pha 2c (P0-6 §5): shadow ENGINE `TEXTVN_SESSION_SHADOW=1` (chỉ CI/dev) ----
+ * Một session CÓ engine (`IME_SCAP_ENGINE | IME_SCAP_POLICY_LINUX`) chạy song song mã cũ, nhận
+ * đúng những phím mà adapter sẽ đưa cho session khi session thay mã cũ: mọi key-down/key-up trừ
+ * phím đã bị nhánh RIÊNG của adapter tiêu thụ (trợ lý, emoji, chuyển mã, phím tắt sửa câu). Mỗi
+ * phím so: quyết định ăn/forward (key-down), tổng ký tự đã xoá và chữ đã commit lên dây trong phím
+ * (`lc_engine_shadow_legacy_sent` móc ở chỗ gửi duy nhất), preedit sau phím và chế độ Việt/Anh sau
+ * phím. Mã cũ vẫn là thứ DUY NHẤT được áp. Nhánh riêng đổi engine/document cũ ⇒ resync (commit +
+ * reset như `finish_word`). G8: log chỉ tên trường lệch + số đếm, không bao giờ chữ. Tắt ⇒ no-op. */
+typedef enum lc_esh_route {
+    LC_ESH_FEED = 0,     /* phím tới session ⇒ đưa vào + so */
+    LC_ESH_SKIP,         /* nhánh riêng adapter tiêu thụ, engine/document không đổi ⇒ bỏ qua */
+    LC_ESH_RESYNC,       /* nhánh riêng adapter tiêu thụ và đổi engine/document ⇒ resync */
+    LC_ESH_FEED_RESYNC   /* đã tới session nhưng mã cũ rẽ nhánh session chưa có ⇒ đưa vào, resync, không so */
+} lc_esh_route;
+
+#define LC_ESH_LOG_MAX 1024 /* byte UTF-8 chữ mã cũ commit trong một phím được giữ để so */
+
+typedef struct lc_engine_shadow {
+    ime_session *session;     /* NULL = tắt */
+    uint32_t     keys;        /* số phím đã so */
+    uint32_t     mismatches;
+    uint32_t     resyncs;
+    int          vi_on;       /* chế độ session; -1 = chưa gửi */
+    int          field;       /* bit 1 secure, bit 2 terminal đã gửi; -1 = chưa gửi */
+    const lc_config_state *cfg; /* config mã cũ (đọc ở cuối phím) */
+    long long    cfg_mtime_ns; /* config đã nạp vào session */
+    long long    cfg_size;
+    char         preedit[LC_COMP_MAX * 4 + 1]; /* preedit session theo SET_PREEDIT/COMMIT (UTF-8) */
+    size_t       preedit_len;
+    uint32_t     legacy_del;  /* mã cũ: ký tự đã xoá trong phím đang xét */
+    char         legacy_commit[LC_ESH_LOG_MAX];
+    size_t       legacy_commit_len;
+    int          legacy_overflow;
+    uint64_t     now_override_ms; /* test: != 0 thay đồng hồ đơn điệu */
+} lc_engine_shadow;
+
+/* Phím đưa session: `vk`/`ch` theo P0-2 (modifier: `lc_modifier_vk`), `mods` = IME_MOD_*. */
+typedef struct lc_esh_key {
+    int      down;
+    uint32_t vk;
+    uint32_t ch;
+    uint32_t mods;
+} lc_esh_key;
+
+/* LC_VK_* của phím modifier (Ctrl/Shift/Alt-Super-Lock); 0 = phím thường. */
+uint32_t lc_modifier_vk(lc_modifier which);
+
+/* Bật nếu env TEXTVN_SESSION_SHADOW=1; đọc config.json như engine cũ. */
+void lc_engine_shadow_init(lc_engine_shadow *s);
+/* Bật bất kể env (test) với config JSON (NULL/0 = mặc định). Trả 0 khi tạo được session. */
+int  lc_engine_shadow_init_force(lc_engine_shadow *s, const char *config_json, size_t len);
+void lc_engine_shadow_free(lc_engine_shadow *s);
+/* Đầu phím (trước mã cũ): đồng bộ chế độ Việt/Anh + ô secure/terminal, nhớ `cfg`, xoá nhật ký. */
+void lc_engine_shadow_begin(lc_engine_shadow *s, int vi_on, int secure, int terminal,
+                            const lc_config_state *cfg);
+/* Móc ở chỗ adapter gửi xoá/commit lên dây (mọi đường). */
+void lc_engine_shadow_legacy_sent(lc_engine_shadow *s, uint32_t del, const char *utf8, size_t len);
+/* Cuối phím: đưa phím vào session theo `route` rồi so với mã cũ (`eaten` bỏ qua ở key-up; `comp` =
+ * preedit mã cũ sau phím; `vi_on` = chế độ mã cũ sau phím). */
+void lc_engine_shadow_end(lc_engine_shadow *s, const lc_esh_key *key, lc_esh_route route,
+                          int eaten, const uint32_t *comp, size_t comp_len, int vi_on);
+/* Ngoài phím, mã cũ đổi engine/document (chốt từ khi đổi ô secure, bấm gợi ý, tắt engine…). */
+void lc_engine_shadow_resync(lc_engine_shadow *s);
+/* Reset của toolkit (`IME_SRESET_TOOLKIT`) hoặc mất focus (`IME_SEV_FOCUS_OUT` khi `focus_out`). */
+void lc_engine_shadow_reset(lc_engine_shadow *s, int focus_out);
+
 /* $XDG_CONFIG_HOME/TextVN/<name> hoặc ~/.config/TextVN/<name>. */
 int lc_textvn_file_path(char *out, size_t max_len, const char *name);
 /* $XDG_CONFIG_HOME/TextVN/config.json hoặc ~/.config/TextVN/config.json. */

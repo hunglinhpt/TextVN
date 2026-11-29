@@ -91,6 +91,7 @@ static void show_preedit(TextVNIbusEngine *self, const uint32_t *text, size_t le
  * thuộc thứ tự trên dây (forward phím, vẽ preedit mới, xoá vùng bôi đen) phải `flush_edits`. */
 static void send_edits_now(TextVNIbusEngine *self, uint32_t del, const char *text, size_t len) {
     IBusEngine *engine = (IBusEngine *)self;
+    lc_engine_shadow_legacy_sent(&self->eshadow, del, text, len); /* SF-SO 2c */
     if (del > 0) ibus_engine_delete_surrounding_text(engine, -(gint)del, del);
     if (len > 0) {
         gchar *s = g_strndup(text, len);
@@ -135,6 +136,7 @@ static void send_delete_before(TextVNIbusEngine *self, uint32_t n) {
         lc_edit_batch_delete(&self->edits, n);
         return;
     }
+    lc_engine_shadow_legacy_sent(&self->eshadow, n, NULL, 0); /* SF-SO 2c */
     ibus_engine_delete_surrounding_text((IBusEngine *)self, -(gint)n, n);
 }
 
@@ -144,6 +146,7 @@ static void send_commit_utf8(TextVNIbusEngine *self, const char *utf8) {
     if (lc_edit_batch_commit(&self->edits, utf8, len)) return;
     /* Không gom (ngoài phím) hoặc hết chỗ: giữ thứ tự — gửi phần đã gom trước. */
     flush_edits(self);
+    lc_engine_shadow_legacy_sent(&self->eshadow, 0, utf8, len); /* SF-SO 2c */
     ibus_engine_commit_text((IBusEngine *)self, ibus_text_new_from_string(utf8));
 }
 
@@ -856,8 +859,11 @@ static gboolean assist_idle_fire(gpointer data) {
     self->assist_idle_id = 0;
     if (self->inst && !self->secure && !self->terminal && s_vi_enabled && self->comp.len == 0) {
         edits_begin(self); /* R2-165 */
+        self->assist_autofixed = FALSE;
         (void)check_and_apply_assist(self, 0, FALSE, FALSE, "", TRUE);
         edits_end(self);
+        if (self->assist_autofixed) lc_engine_shadow_resync(&self->eshadow); /* SF-SO 2c */
+        self->assist_autofixed = FALSE;
     }
     return G_SOURCE_REMOVE;
 }
@@ -916,6 +922,9 @@ static void textvn_ibus_engine_init(TextVNIbusEngine *self) {
     self->config.assist_mode = LC_ASSIST_MODE_HIGHLIGHT;
     lc_modifier_toggle_reset(&self->toggle);
     lc_session_shadow_init(&self->shadow);
+    lc_engine_shadow_init(&self->eshadow); /* SF-SO 2c */
+    self->esh_route = LC_ESH_FEED;
+    self->esh_eaten = -1;
     self->secure = FALSE;
     self->inst = NULL;
     if (ime_instance_new(NULL, 0, &self->inst) != IME_OK || !self->inst) {
@@ -984,6 +993,7 @@ static void textvn_ibus_engine_finalize(GObject *object) {
         self->inst = NULL;
     }
     lc_session_shadow_free(&self->shadow);
+    lc_engine_shadow_free(&self->eshadow);
     g_clear_object(&self->mode_prop);
     g_clear_object(&self->setup_prop);
     g_clear_object(&self->diag_prop);
@@ -1050,6 +1060,7 @@ static void engine_focus_out(IBusEngine *engine) {
     forget_word(self);
     lc_modifier_toggle_reset(&self->toggle);
     lc_session_shadow_reset(&self->shadow);
+    lc_engine_shadow_reset(&self->eshadow, 1);
     lc_style_persist(self->inst);
     IBUS_ENGINE_CLASS(textvn_ibus_engine_parent_class)->focus_out(engine);
 }
@@ -1061,6 +1072,7 @@ static void engine_reset(IBusEngine *engine) {
         self->enter_at_us != 0 &&
         g_get_monotonic_time() - self->enter_at_us < LC_RESET_AFTER_ENTER_US;
     lc_session_shadow_toolkit_reset(&self->shadow, line_start); /* SF-3: R2-171 trong session */
+    lc_engine_shadow_reset(&self->eshadow, 0);
     forget_word(self);
     if (line_start && self->inst) ime_reset_with_tail(self->inst, LC_LINE_START_TAIL, 1);
     IBUS_ENGINE_CLASS(textvn_ibus_engine_parent_class)->reset(engine);
@@ -1069,13 +1081,17 @@ static void engine_reset(IBusEngine *engine) {
 static void engine_disable(IBusEngine *engine) {
     assist_idle_cancel((TextVNIbusEngine *)engine);
     finish_word((TextVNIbusEngine *)engine);
+    lc_engine_shadow_resync(&((TextVNIbusEngine *)engine)->eshadow);
     IBUS_ENGINE_CLASS(textvn_ibus_engine_parent_class)->disable(engine);
 }
 
 static void engine_set_content_type(IBusEngine *engine, guint purpose, guint hints) {
     TextVNIbusEngine *self = (TextVNIbusEngine *)engine;
     gboolean secure = purpose == IBUS_INPUT_PURPOSE_PASSWORD || purpose == IBUS_INPUT_PURPOSE_PIN;
-    if (secure && !self->secure) finish_word(self);
+    if (secure && !self->secure) {
+        finish_word(self);
+        lc_engine_shadow_resync(&self->eshadow);
+    }
     self->secure = secure;
     /* IBUS_INPUT_PURPOSE_TERMINAL (= GTK_INPUT_PURPOSE_TERMINAL) — header cũ chưa có tên. */
     gboolean terminal = purpose == 10;
@@ -1195,12 +1211,14 @@ static gboolean process_key_inner(IBusEngine *engine, guint keyval, guint keycod
                                       (state & (IBUS_SUPER_MASK | IBUS_MOD4_MASK)) != 0);
         if (live == LC_LIVE_CLOSE) {
             clear_assist_ui(self);
+            self->esh_route = LC_ESH_SKIP;
             return TRUE;
         }
         if (live >= LC_LIVE_APPLY_1) {
             guint idx = (guint)(live - LC_LIVE_APPLY_1);
             if (idx < self->assist_candidate_count) {
                 apply_assist_candidate(self, idx);
+                self->esh_route = LC_ESH_RESYNC;
                 return TRUE;
             }
             live = LC_LIVE_DISMISS;
@@ -1217,6 +1235,7 @@ static gboolean process_key_inner(IBusEngine *engine, guint keyval, guint keycod
         (keyval == IBUS_KEY_z || keyval == IBUS_KEY_Z);
     if (is_assist_undo_chord) {
         if (apply_assist_undo(self)) {
+            self->esh_route = LC_ESH_RESYNC;
             return TRUE;
         }
     } else {
@@ -1241,6 +1260,7 @@ static gboolean process_key_inner(IBusEngine *engine, guint keyval, guint keycod
         lc_modifier_toggle_reset(&self->toggle);
         if (self->comp.len > 0) finish_word(self);
         clear_assist_ui(self);
+        self->esh_route = LC_ESH_RESYNC;
         if (self->emoji.active) {
             hide_emoji_ui(self);
         } else {
@@ -1250,6 +1270,7 @@ static gboolean process_key_inner(IBusEngine *engine, guint keyval, guint keycod
         return TRUE;
     }
     if (self->emoji.active) {
+        self->esh_route = LC_ESH_SKIP;
         if (mods & (IME_MOD_CTRL | IME_MOD_ALT | IME_MOD_SUPER | IME_MOD_META)) {
             hide_emoji_ui(self);
             return FALSE;
@@ -1292,6 +1313,7 @@ static gboolean process_key_inner(IBusEngine *engine, guint keyval, guint keycod
                                (state & IBUS_SHIFT_MASK) != 0,
                                (state & (IBUS_SUPER_MASK | IBUS_MOD4_MASK)) != 0)) {
         if (self->comp.len > 0) finish_word(self);
+        self->esh_route = LC_ESH_RESYNC;
         if (perform_selection_convert(self)) return TRUE;
         return FALSE;
     }
@@ -1328,7 +1350,10 @@ static gboolean process_key_inner(IBusEngine *engine, guint keyval, guint keycod
     if (self->ctx_enabled != (s_vi_enabled ? 1 : 0)) push_context(self, s_vi_enabled);
 
     /* R2-131: phím tắt — câu có lỗi sửa được ⇒ sửa hết TRƯỚC; không ⇒ dự đoán. */
-    if (is_ctrl_space && hotkey_fix_sentence(self)) return TRUE;
+    if (is_ctrl_space && hotkey_fix_sentence(self)) {
+        self->esh_route = LC_ESH_RESYNC;
+        return TRUE;
+    }
     if (is_ctrl_space) {
         vk = 0x20;
         ch = 0x20;
@@ -1356,6 +1381,7 @@ static gboolean process_key_inner(IBusEngine *engine, guint keyval, guint keycod
         /* Chỉ xóa text đã commit khi client thật sự hỗ trợ surrounding text và KHÔNG phải terminal (E64). */
         if (self->terminal || !(engine->client_capabilities & IBUS_CAP_SURROUNDING_TEXT)) {
             finish_word(self);
+            self->esh_route = LC_ESH_FEED_RESYNC; /* session chưa mô hình "không xoá được" */
             return FALSE;
         }
         send_delete_before(self, plan.delete_before);
@@ -1374,6 +1400,7 @@ static gboolean process_key_inner(IBusEngine *engine, guint keyval, guint keycod
         commit_text(self, t, n);
         lc_utf32_to_utf8(t, n, committed, sizeof(committed));
         if (plan.cursor_left > 0) {
+            self->esh_route = LC_ESH_FEED_RESYNC; /* session chưa phát lệnh dời caret (Math) */
             /* R2-166: commit đã gom phải tới app TRƯỚC các phím Left. Mỗi phím gửi cả nhấn
              * LẪN nhả, kèm keycode evdev thật: chỉ gửi nhấn thì GNOME (thiết bị ảo của
              * gnome-shell) coi Left còn đang giữ — app tự lặp phím, và lần gửi sau bị bỏ vì
@@ -1391,6 +1418,7 @@ static gboolean process_key_inner(IBusEngine *engine, guint keyval, guint keycod
     }
     lc_comp_apply(&self->comp, &plan);
     if (plan.reset_engine) ime_reset(self->inst);
+    self->esh_eaten = plan.eaten ? 1 : 0; /* SF-SO 2c: so quyết định compose, không phải trợ lý */
 
     /* Trợ lý ngữ pháp (AS-060 / P4-6): trigger kiểm tra khi commit kết thúc câu hoặc dấu cách;
      * tuyệt đối không chạy trong terminal (E64). */
@@ -1404,6 +1432,7 @@ static gboolean process_key_inner(IBusEngine *engine, guint keyval, guint keycod
                                                 committed, FALSE);
         if (self->assist_autofixed) {
             self->assist_autofixed = FALSE;
+            self->esh_route = LC_ESH_FEED_RESYNC; /* trợ lý (SF-5 chưa vào session) sửa câu */
             assist_idle_cancel(self);
         } else {
             clear_assist_ui(self); /* gõ tiếp là ẩn ngay; timer mới hiện lại sau 1 s */
@@ -1438,9 +1467,29 @@ static gboolean engine_process_key_event(IBusEngine *engine, guint keyval, guint
                                 ? g_get_monotonic_time()
                                 : 0;
     }
+    /* SF-SO 2c: session có engine chạy song song, so từng phím (chỉ khi TEXTVN_SESSION_SHADOW=1). */
+    lc_engine_shadow_begin(&self->eshadow, s_vi_enabled, self->secure, self->terminal,
+                           &self->config);
+    self->esh_route = LC_ESH_FEED;
+    self->esh_eaten = -1;
     edits_begin(self);
     gboolean eaten = process_key_inner(engine, keyval, keycode, state);
     edits_end(self);
+    if (self->eshadow.session) {
+        lc_esh_key k;
+        memset(&k, 0, sizeof(k));
+        k.down = (state & IBUS_RELEASE_MASK) == 0;
+        lc_modifier which = textvn_ibus_modifier_kind(keyval);
+        if (which != LC_MOD_NONE) {
+            k.vk = lc_modifier_vk(which);
+        } else {
+            textvn_ibus_map_key(keyval, &k.vk, &k.ch);
+        }
+        k.mods = textvn_ibus_mods(state);
+        lc_engine_shadow_end(&self->eshadow, &k, self->esh_route,
+                             self->esh_eaten >= 0 ? self->esh_eaten : (eaten ? 1 : 0),
+                             self->comp.text, self->comp.len, s_vi_enabled);
+    }
     return eaten;
 }
 
@@ -1449,6 +1498,7 @@ static void engine_candidate_clicked(IBusEngine *engine, guint index, guint butt
     edits_begin(self);
     candidate_clicked_inner(engine, index, button, state);
     edits_end(self);
+    lc_engine_shadow_resync(&self->eshadow); /* SF-SO 2c: nhánh riêng adapter */
 }
 
 static void textvn_ibus_engine_class_init(TextVNIbusEngineClass *klass) {

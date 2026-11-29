@@ -97,6 +97,27 @@
 - Vết vàng không có các ca này nên `trace-diff` vẫn khớp từng byte (136 TSF + 58 Linux); test
   `e98_*`/`e100_*` đỏ khi đột biến luật.
 
+### Pha 2c.1 — shadow ENGINE thật trong IBus + Fcitx5 — XONG (chờ e2e CI)
+- **`lc_engine_shadow`** (`adapters/linux-common`, cùng env `TEXTVN_SESSION_SHADOW=1`): session CÓ engine
+  (`IME_SCAP_ENGINE | IME_SCAP_POLICY_LINUX`) chạy song song mã cũ. Nó nhận đúng những phím adapter sẽ
+  đưa session khi session thay mã cũ: mọi key-down/key-up, kể cả modifier và `Ctrl+Shift+Space`.
+- **So từng phím**:
+  - quyết định ăn/forward (key-down);
+  - tổng ký tự đã xoá và chữ đã commit lên dây trong phím, móc ở chỗ gửi DUY NHẤT (`send_edits_now`,
+    `sendEditsNow` và hai đường gửi ngoài bộ gom);
+  - preedit sau phím;
+  - chế độ Việt/Anh sau phím.
+- **Nhánh riêng adapter** (trợ lý, emoji, chuyển mã, phím tắt sửa câu, chọn gợi ý bằng chuột):
+  - không đổi engine ⇒ bỏ qua;
+  - đổi engine/document ⇒ resync (commit + reset như `finish_word`).
+- **Đường session chưa mô hình** (xoá không được, Math dời caret): đưa phím rồi resync, không so.
+- **Lệch** ⇒ ghi tên trường (G8: không chữ), rồi resync để một lệch không kéo theo cả chuỗi.
+- **e2e** `scripts/e2e-desktop.sh`: bắt buộc có `SF-SO shadow on` và `comparing keys`, đỏ khi có
+  `SF-SO shadow mismatch`.
+- **Test C** `test_engine_shadow_parity`: vòng lặp mã cũ thu nhỏ (cổng chord/Mode EN, `ime_key` +
+  `lc_plan_key`, đổi Việt/Anh) chạy song song, 0 lệch. Khai sai từng trường (ăn phím, commit, chế độ)
+  ⇒ đếm lệch; `SKIP`/`RESYNC` không so.
+
 ### Còn lại (pha 2c+)
 - **Shadow thật**: IBus/Fcitx5/IMK tạo session `ENGINE` song song, so lệnh từng phím với mã cũ
   (`TEXTVN_SESSION_SHADOW`), e2e 0 lệch, rồi bật mặc định; TSF dùng `Session::with_engine` trực tiếp.
@@ -208,6 +229,31 @@ Read the key path of ALL 3 old adapters (not just the simulator) before running 
   commit the word being typed and reset the engine first. Fixed in `Session::change_vi`.
 - The golden traces have no such cases, so `trace-diff` still matches byte-for-byte (136 TSF + 58
   Linux); the `e98_*`/`e100_*` tests fail when the rule is mutated.
+
+### Phase 2c.1 — real ENGINE shadow in IBus + Fcitx5 — DONE (waiting for CI e2e)
+- **`lc_engine_shadow`** (`adapters/linux-common`, same env `TEXTVN_SESSION_SHADOW=1`): a session WITH an
+  engine (`IME_SCAP_ENGINE | IME_SCAP_POLICY_LINUX`) runs alongside the old code. It gets exactly the keys
+  the adapter will give the session once the session replaces the old code: every key-down/key-up,
+  including modifiers and `Ctrl+Shift+Space`.
+- **Compared per key**:
+  - the eat/forward decision (key-down);
+  - the total characters deleted and text committed on the wire during the key, hooked at the ONLY
+    send points (`send_edits_now`, `sendEditsNow` and the two paths outside the batch);
+  - the preedit after the key;
+  - the Vietnamese/English mode after the key.
+- **Adapter-only branches** (assistant, emoji, transcode, sentence-fix hotkey, mouse-picked
+  suggestions):
+  - no engine change ⇒ skipped;
+  - engine/document changed ⇒ resync (commit + reset like `finish_word`).
+- **Paths the session does not model yet** (delete not possible, Math caret move): fed, then resynced,
+  not compared.
+- **A mismatch** ⇒ logs the field names (G8: no text), then resyncs so one mismatch does not drag a
+  chain.
+- **e2e** `scripts/e2e-desktop.sh`: requires `SF-SO shadow on` and `comparing keys`, red on any
+  `SF-SO shadow mismatch`.
+- **C test** `test_engine_shadow_parity`: a small old-code loop (chord/Mode EN gate, `ime_key` +
+  `lc_plan_key`, Vietnamese/English switch) runs alongside with 0 mismatches. A wrong report per field
+  (eaten, commit, mode) counts a mismatch; `SKIP`/`RESYNC` are not compared.
 
 ### Remaining (phase 2c+)
 - **Real shadow**: IBus/Fcitx5/IMK create an `ENGINE` session alongside, compare commands per key with

@@ -37,6 +37,9 @@ struct _TextVNIbusEngine {
     lc_config_state       config;      /* mtime config.json đã nạp */
     lc_modifier_toggle    toggle;      /* Ctrl+Shift kiểu UniKey */
     lc_session_shadow     shadow;      /* SF-2: TEXTVN_SESSION_SHADOW=1 (CI/dev) */
+    lc_engine_shadow      eshadow;     /* SF-SO 2c: session CÓ engine song song (cùng env) */
+    lc_esh_route          esh_route;   /* đường phím hiện tại đi tới session hay nhánh riêng adapter */
+    int                   esh_eaten;   /* quyết định compose của phím (-1 = dùng giá trị trả về) */
     gboolean              secure;      /* input purpose password/PIN */
     int                   ctx_enabled; /* ime_context_v1.enabled đã đẩy vào engine */
     gboolean              terminal;    /* ô terminal (input purpose) — không dự đoán/học */

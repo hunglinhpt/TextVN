@@ -8,6 +8,7 @@
 #define _POSIX_C_SOURCE 200809L
 
 #include "lc_compose.h"
+#include "linux_common.h" /* lc_utf32_to_utf8 (SF-SO shadow engine) */
 
 #include <assert.h>
 #include <stdio.h>
@@ -1324,6 +1325,160 @@ static void test_e62_math_plan(void) {
     assert(plan.eaten == 0 && plan.end == 1 && plan.text_len == 2);
 }
 
+/* ---- SF-SO pha 2c: shadow ENGINE — vòng lặp "mã cũ" thu nhỏ (đúng đường IBus: cổng chord/Mode
+ * EN ⇒ finish_word; còn lại ime_key + lc_plan_key) chạy song song session có engine. ---- */
+typedef struct esh_legacy {
+    ime_instance    *inst;
+    lc_comp          comp;
+    int              vi;
+    lc_engine_shadow sh;
+} esh_legacy;
+
+static void esh_push_ctx(esh_legacy *L) {
+    ime_context_v1 ctx;
+    memset(&ctx, 0, sizeof(ctx));
+    ctx.abi_version = IME_ABI_VERSION;
+    ctx.enabled = L->vi ? 1u : 0u;
+    ctx.field_role = IME_FIELD_BODY;
+    ctx.caps = IME_CAP_PREEDIT | IME_CAP_SELECTION;
+    ctx.hint = -1;
+    assert(ime_set_context(L->inst, &ctx) == IME_OK);
+}
+
+static void esh_finish_word(esh_legacy *L) {
+    if (L->comp.len > 0) {
+        char u[LC_COMP_MAX * 4 + 1];
+        size_t n = lc_utf32_to_utf8(L->comp.text, L->comp.len, u, sizeof(u));
+        lc_engine_shadow_legacy_sent(&L->sh, 0, u, n);
+        L->comp.len = 0;
+    }
+    ime_reset(L->inst);
+}
+
+static void esh_down(esh_legacy *L, uint32_t vk, uint32_t ch, uint32_t mods) {
+    lc_engine_shadow_begin(&L->sh, L->vi, 0, 0, NULL);
+    int eaten = 0;
+    const int ctrl_space = (vk == LC_VK_SPACE || ch == ' ') && (mods & ~IME_MOD_CAPS) == IME_MOD_CTRL;
+    if (vk == LC_VK_SPACE && (mods & (IME_MOD_CTRL | IME_MOD_SHIFT)) == (IME_MOD_CTRL | IME_MOD_SHIFT)) {
+        /* Ctrl+Shift+Space (ADR-011): set_vietnamese ⇒ finish_word rồi đảo. */
+        esh_finish_word(L);
+        L->vi = !L->vi;
+        esh_push_ctx(L);
+        eaten = 1;
+    } else if (((mods & (IME_MOD_CTRL | IME_MOD_ALT | IME_MOD_SUPER | IME_MOD_META)) && !ctrl_space) ||
+               !L->vi) {
+        esh_finish_word(L);
+    } else {
+        lc_key key = lc_key_classify_with_mods(vk, ch, mods);
+        ime_key_v1 k;
+        lc_key_to_ime(key, vk, mods & (IME_MOD_SHIFT | IME_MOD_CAPS), &k);
+        ime_result_v1 r;
+        assert(ime_key(L->inst, &k, &r) == IME_OK);
+        lc_plan plan;
+        lc_plan_key(&L->comp, key, &r, &plan);
+        if (plan.delete_before > 0) lc_engine_shadow_legacy_sent(&L->sh, plan.delete_before, NULL, 0);
+        if (plan.end) {
+            size_t n = 0;
+            const uint32_t *t = lc_plan_commit_text(&L->comp, &plan, &n);
+            char u[LC_COMP_MAX * 4 + 1];
+            size_t un = lc_utf32_to_utf8(t, n, u, sizeof(u));
+            lc_engine_shadow_legacy_sent(&L->sh, 0, u, un);
+        }
+        lc_comp_apply(&L->comp, &plan);
+        if (plan.reset_engine) ime_reset(L->inst);
+        eaten = plan.eaten;
+    }
+    lc_esh_key key = { 1, vk, ch, mods };
+    lc_engine_shadow_end(&L->sh, &key, LC_ESH_FEED, eaten, L->comp.text, L->comp.len, L->vi);
+}
+
+static void esh_up(esh_legacy *L, uint32_t vk) {
+    lc_engine_shadow_begin(&L->sh, L->vi, 0, 0, NULL);
+    lc_esh_key key = { 0, vk, 0, 0 };
+    lc_engine_shadow_end(&L->sh, &key, LC_ESH_FEED, 0, L->comp.text, L->comp.len, L->vi);
+}
+
+static void esh_type(esh_legacy *L, const char *s) {
+    for (; *s; s++) {
+        uint32_t ch = (uint8_t)*s;
+        uint32_t vk = (ch >= 'a' && ch <= 'z') ? ch - 'a' + 'A' : ch;
+        esh_down(L, vk, ch, 0);
+        esh_up(L, vk);
+    }
+}
+
+static void test_engine_shadow_parity(void) {
+    /* Tắt (không env): no-op. */
+    lc_engine_shadow off;
+    unsetenv("TEXTVN_SESSION_SHADOW");
+    lc_engine_shadow_init(&off);
+    assert(off.session == NULL);
+    lc_esh_key k0 = { 1, 'A', 'a', 0 };
+    lc_engine_shadow_begin(&off, 1, 0, 0, NULL);
+    lc_engine_shadow_end(&off, &k0, LC_ESH_FEED, 0, NULL, 0, 1);
+    assert(off.keys == 0 && off.mismatches == 0);
+
+    esh_legacy L;
+    memset(&L, 0, sizeof(L));
+    assert(ime_instance_new(NULL, 0u, &L.inst) == IME_OK);
+    L.vi = 1;
+    esh_push_ctx(&L);
+    assert(lc_engine_shadow_init_force(&L.sh, NULL, 0) == 0);
+    L.sh.now_override_ms = 1000;
+
+    esh_type(&L, "vieetj ");
+    esh_type(&L, "tieeng");
+    esh_down(&L, LC_VK_BACK, 0, 0);
+    esh_up(&L, LC_VK_BACK);
+    esh_type(&L, " ");
+    /* Chord đóng composition rồi forward (B6). */
+    esh_type(&L, "abc");
+    esh_down(&L, 'C', 'c', IME_MOD_CTRL);
+    esh_up(&L, 'C');
+    /* E100: đổi Việt/Anh khi đang soạn ⇒ chốt rồi đổi. */
+    esh_type(&L, "vie");
+    esh_down(&L, LC_VK_SPACE, ' ', IME_MOD_CTRL | IME_MOD_SHIFT);
+    esh_up(&L, LC_VK_SPACE);
+    assert(L.vi == 0);
+    esh_type(&L, "aa ");
+    esh_down(&L, LC_VK_SPACE, ' ', IME_MOD_CTRL | IME_MOD_SHIFT);
+    esh_up(&L, LC_VK_SPACE);
+    esh_type(&L, "dd. ");
+    esh_down(&L, LC_VK_RETURN, '\r', 0);
+    esh_up(&L, LC_VK_RETURN);
+    assert(L.sh.keys > 40);
+    if (L.sh.mismatches != 0) {
+        fprintf(stderr, "engine shadow: %u mismatches / %u keys\n", (unsigned)L.sh.mismatches,
+                (unsigned)L.sh.keys);
+    }
+    assert(L.sh.mismatches == 0);
+
+    /* Gate có răng: mã cũ khai sai từng trường ⇒ đếm lệch (rồi resync, không kéo chuỗi). */
+    uint32_t before = L.sh.mismatches;
+    lc_engine_shadow_begin(&L.sh, L.vi, 0, 0, NULL);
+    lc_esh_key ka = { 1, 'A', 'a', 0 };
+    lc_engine_shadow_end(&L.sh, &ka, LC_ESH_FEED, 0 /* session ăn phím */, NULL, 0, L.vi);
+    assert(L.sh.mismatches == before + 1); /* eaten + preedit */
+    lc_engine_shadow_begin(&L.sh, L.vi, 0, 0, NULL);
+    lc_engine_shadow_legacy_sent(&L.sh, 0, "x", 1);
+    lc_esh_key kup = { 0, 'A', 0, 0 };
+    lc_engine_shadow_end(&L.sh, &kup, LC_ESH_FEED, 0, NULL, 0, L.vi);
+    assert(L.sh.mismatches == before + 2); /* commit */
+    lc_engine_shadow_begin(&L.sh, L.vi, 0, 0, NULL);
+    lc_engine_shadow_end(&L.sh, &kup, LC_ESH_FEED, 0, NULL, 0, !L.vi);
+    assert(L.sh.mismatches == before + 3); /* mode */
+    /* Nhánh riêng adapter: SKIP không đưa phím; RESYNC đếm resync, không so. */
+    uint32_t keys = L.sh.keys, rs = L.sh.resyncs;
+    lc_engine_shadow_begin(&L.sh, L.vi, 0, 0, NULL);
+    lc_engine_shadow_end(&L.sh, &ka, LC_ESH_SKIP, 1, NULL, 0, L.vi);
+    lc_engine_shadow_end(&L.sh, &ka, LC_ESH_RESYNC, 1, NULL, 0, L.vi);
+    assert(L.sh.keys == keys && L.sh.resyncs == rs + 1 && L.sh.mismatches == before + 3);
+
+    lc_engine_shadow_free(&L.sh);
+    assert(L.sh.session == NULL);
+    ime_instance_free(L.inst);
+}
+
 int main(void) {
     test_classify();
     test_typing();
@@ -1334,6 +1489,7 @@ int main(void) {
     test_modifier_ctrl_tap();
     test_session_shadow_parity();
     test_session_shadow_reset_parity();
+    test_engine_shadow_parity();
     test_toggle_corpus();
     test_sf3_plan_parity_with_legacy();
     test_engine_ctrl_tap();

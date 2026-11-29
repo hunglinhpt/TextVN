@@ -135,6 +135,19 @@ shadow_check() {
         return 1
     fi
     echo "[e2e-desktop:$DE] SF-2 shadow: bật, 0 lệch"
+    # SF-SO pha 2c: session CÓ engine (lc_engine_shadow) so từng phím với mã cũ — phải bật, đã so
+    # được phím, và 0 lệch (G8: log chỉ tên trường lệch + số đếm).
+    if ! grep -q 'SF-SO shadow on' "$log" || ! grep -q 'SF-SO shadow comparing keys' "$log"; then
+        grep 'SF-SO' "$log" | head -n 20
+        echo "FAIL SF-SO shadow engine không chạy/không so phím nào (thiếu 'SF-SO shadow on'/'comparing')" >&2
+        return 1
+    fi
+    if grep -q 'SF-SO shadow mismatch' "$log"; then
+        grep 'SF-SO shadow' "$log" | head -n 40
+        echo "FAIL SF-SO shadow engine lệch mã cũ" >&2
+        return 1
+    fi
+    echo "[e2e-desktop:$DE] SF-SO shadow engine: bật, đã so phím, 0 lệch"
 }
 export -f shadow_check
 

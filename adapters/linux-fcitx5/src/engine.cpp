@@ -122,6 +122,7 @@ void deleteSelectionRange(fcitx::InputContext *ic, int offset, unsigned int ncha
  * đúng MỘT `deleteBeforeCaret` + MỘT `commitString`. Ngoài phím gửi thẳng như cũ. */
 static void sendEditsNow(TextVNState *st, uint32_t del, const char *text, size_t len) {
     if (!st || !st->ic) return;
+    lc_engine_shadow_legacy_sent(&st->eshadow, del, text, len); /* SF-SO 2c */
     deleteBeforeCaret(st->ic, del);
     if (len > 0) st->ic->commitString(std::string(text, len));
 }
@@ -176,6 +177,7 @@ static void sendDeleteBefore(TextVNState *st, uint32_t n) {
         lc_edit_batch_delete(&st->edits, n);
         return;
     }
+    lc_engine_shadow_legacy_sent(&st->eshadow, n, nullptr, 0); /* SF-SO 2c */
     deleteBeforeCaret(st->ic, n);
 }
 
@@ -183,6 +185,7 @@ static void sendCommit(TextVNState *st, const std::string &s) {
     if (!st || !st->ic || s.empty()) return;
     if (lc_edit_batch_commit(&st->edits, s.data(), s.size())) return;
     flushEdits(st); /* ngoài phím hoặc hết chỗ: giữ thứ tự */
+    lc_engine_shadow_legacy_sent(&st->eshadow, 0, s.data(), s.size()); /* SF-SO 2c */
     st->ic->commitString(s);
 }
 
@@ -408,6 +411,7 @@ public:
             if (st_ && st_->inst && st_->comp.len == 0) {
                 ime_reset(st_->inst);
             }
+            if (st_) lc_engine_shadow_resync(&st_->eshadow); /* SF-SO 2c */
             ic->inputPanel().reset();
             ic->updateUserInterface(fcitx::UserInterfaceComponent::InputPanel);
         } catch (...) {
@@ -433,6 +437,7 @@ public:
     void select(fcitx::InputContext *ic) const override {
         if (!ic) return;
         try {
+            if (st_) lc_engine_shadow_resync(&st_->eshadow); /* SF-SO 2c: nhánh riêng adapter */
             char chosen[LC_EMOJI_GLYPH_MAX];
             if (st_ && lc_emoji_pick_index(&st_->emoji, st_->inst, idx_, chosen, sizeof(chosen))) {
                 ic->inputPanel().reset();
@@ -457,6 +462,7 @@ private:
 
 TextVNState::TextVNState(fcitx::InputContext *ic_) : ic(ic_) {
     lc_session_shadow_init(&shadow);
+    lc_engine_shadow_init(&eshadow); /* SF-SO 2c */
     if (ime_instance_new(nullptr, 0, &inst) != IME_OK) {
         inst = nullptr;
     }
@@ -482,6 +488,7 @@ TextVNState::~TextVNState() {
     assistIdle.reset();
     if (inst) ime_instance_free(inst);
     lc_session_shadow_free(&shadow);
+    lc_engine_shadow_free(&eshadow);
 }
 
 /* ---- Engine ---- */
@@ -854,8 +861,11 @@ void TextVNEngine::assistIdleArm(TextVNState *st) {
                 if (viEnabled_ && st->inst && st->comp.len == 0 && !isTerminalState(st) &&
                     !st->ic->capabilityFlags().testAny(fcitx::CapabilityFlag::PasswordOrSensitive)) {
                     editsBegin(st); /* R2-165 */
+                    st->assistAutofixed = false;
                     (void)checkAndApplyAssist(st, 0, false, false, true);
                     editsEnd(st);
+                    if (st->assistAutofixed) lc_engine_shadow_resync(&st->eshadow); /* SF-SO 2c */
+                    st->assistAutofixed = false;
                 }
             } catch (...) {
             }
@@ -1198,6 +1208,14 @@ void TextVNEngine::endWord(TextVNState *st, const fcitx::InputContextEvent &even
     /* SF-3: reset của toolkit đã báo session ở reset() (R2-171 — KHÔNG xoá mốc Enter); mọi
      * trường hợp khác (mất focus, đổi bộ gõ) là đổi ngữ cảnh. */
     if (event.type() != fcitx::EventType::InputContextReset) lc_session_shadow_reset(&st->shadow);
+    /* SF-SO 2c: mất focus ⇒ FOCUS_OUT; reset toolkit ⇒ RESET; còn lại (đổi bộ gõ) chốt + reset. */
+    if (event.type() == fcitx::EventType::InputContextFocusOut) {
+        lc_engine_shadow_reset(&st->eshadow, 1);
+    } else if (event.type() == fcitx::EventType::InputContextReset) {
+        lc_engine_shadow_reset(&st->eshadow, 0);
+    } else {
+        lc_engine_shadow_resync(&st->eshadow);
+    }
 }
 
 void TextVNEngine::deactivate(const fcitx::InputMethodEntry &, fcitx::InputContextEvent &event) {
@@ -1299,6 +1317,7 @@ bool TextVNEngine::handleKey(TextVNState *st, const fcitx::Key &key, fcitx::KeyS
                                       states.test(fcitx::KeyState::Super));
         if (live == LC_LIVE_CLOSE) {
             clearAssistUI(st);
+            st->eshRoute = LC_ESH_SKIP;
             return true;
         }
         if (live >= LC_LIVE_APPLY_1) {
@@ -1308,6 +1327,7 @@ bool TextVNEngine::handleKey(TextVNState *st, const fcitx::Key &key, fcitx::KeyS
                 flushEdits(st); /* R2-165: select() xoá + commit trực tiếp — giữ thứ tự */
                 list->candidate(idx).select(st->ic);
                 assistUiShowing_ = false; /* select() đã reset input panel */
+                st->eshRoute = LC_ESH_SKIP; /* select() đã resync */
                 return true;
             }
             live = LC_LIVE_DISMISS;
@@ -1328,6 +1348,7 @@ bool TextVNEngine::handleKey(TextVNState *st, const fcitx::Key &key, fcitx::KeyS
         key.sym() == FcitxKey_z;
     if (isAssistUndoChord) {
         if (applyAssistUndo(st)) {
+            st->eshRoute = LC_ESH_RESYNC;
             return true;
         }
     } else {
@@ -1356,6 +1377,7 @@ bool TextVNEngine::handleKey(TextVNState *st, const fcitx::Key &key, fcitx::KeyS
         lc_modifier_toggle_reset(&st->toggle);
         if (st->comp.len > 0) finishWord(st);
         clearAssistUI(st);
+        st->eshRoute = LC_ESH_RESYNC;
         if (st->emoji.active) {
             hideEmojiUI(st);
         } else {
@@ -1365,6 +1387,7 @@ bool TextVNEngine::handleKey(TextVNState *st, const fcitx::Key &key, fcitx::KeyS
         return true;
     }
     if (st->emoji.active) {
+        st->eshRoute = LC_ESH_SKIP;
         if (mods & (IME_MOD_CTRL | IME_MOD_ALT | IME_MOD_SUPER | IME_MOD_META)) {
             hideEmojiUI(st);
             return false;
@@ -1402,6 +1425,7 @@ bool TextVNEngine::handleKey(TextVNState *st, const fcitx::Key &key, fcitx::KeyS
                                states.test(fcitx::KeyState::Shift),
                                states.test(fcitx::KeyState::Super))) {
         if (st->comp.len > 0) finishWord(st);
+        st->eshRoute = LC_ESH_RESYNC;
         if (performSelectionConvert(st)) return true;
         return false;
     }
@@ -1455,7 +1479,10 @@ bool TextVNEngine::handleKey(TextVNState *st, const fcitx::Key &key, fcitx::KeyS
     }
 
     /* R2-131: phím tắt — câu có lỗi sửa được ⇒ sửa hết TRƯỚC; không ⇒ dự đoán. */
-    if (is_ctrl_space && hotkeyFixSentence(st)) return true;
+    if (is_ctrl_space && hotkeyFixSentence(st)) {
+        st->eshRoute = LC_ESH_RESYNC;
+        return true;
+    }
     if (is_ctrl_space) {
         vk = LC_VK_SPACE;
         ch = ' ';
@@ -1486,6 +1513,7 @@ bool TextVNEngine::handleKey(TextVNState *st, const fcitx::Key &key, fcitx::KeyS
             st->ic->surroundingText().isValid();
         if (!surrounding) {
             finishWord(st);
+            st->eshRoute = LC_ESH_FEED_RESYNC; /* session chưa mô hình "không xoá được" */
             return false;
         }
         /* Xoá `delete_before` ký tự TRƯỚC caret — tham số 2 của API Fcitx5 là
@@ -1498,6 +1526,7 @@ bool TextVNEngine::handleKey(TextVNState *st, const fcitx::Key &key, fcitx::KeyS
         const uint32_t *t = lc_plan_commit_text(&st->comp, &plan, &n);
         commitText(st, t, n);
         if (plan.cursor_left > 0) {
+            st->eshRoute = LC_ESH_FEED_RESYNC; /* session chưa phát lệnh dời caret (Math) */
             /* R2-166: commit đã gom tới app TRƯỚC các phím Left; mỗi phím gửi nhấn LẪN nhả
              * kèm keycode XKB thật (chỉ nhấn ⇒ compositor coi phím đang giữ: app tự lặp
              * phím, lần gửi sau bị bỏ — ngosen#1020; keycode 0 ⇒ Wayland không dựng được
@@ -1516,6 +1545,7 @@ bool TextVNEngine::handleKey(TextVNState *st, const fcitx::Key &key, fcitx::KeyS
     }
     lc_comp_apply(&st->comp, &plan);
     if (plan.reset_engine) ime_reset(st->inst);
+    st->eshEaten = plan.eaten ? 1 : 0; /* SF-SO 2c: so quyết định compose, không phải trợ lý */
 
     /* Trợ lý ngữ pháp (AS-060 / P4-6): trigger kiểm tra khi commit kết thúc câu hoặc dấu cách;
      * tuyệt đối không chạy trong terminal (E64). */
@@ -1527,6 +1557,7 @@ bool TextVNEngine::handleKey(TextVNState *st, const fcitx::Key &key, fcitx::KeyS
         const bool eaten = checkAndApplyAssist(st, k.ch, isSentence, plan.eaten != 0, false);
         if (st->assistAutofixed) {
             st->assistAutofixed = false;
+            st->eshRoute = LC_ESH_FEED_RESYNC; /* trợ lý (SF-5 chưa vào session) sửa câu */
             assistIdleCancel(st);
         } else {
             clearAssistUI(st); /* gõ tiếp là ẩn ngay; timer mới hiện lại sau 1 s */
@@ -1563,6 +1594,15 @@ void TextVNEngine::keyEvent(const fcitx::InputMethodEntry &, fcitx::KeyEvent &ke
         }
         /* R2-165: mọi chỉnh sửa của phím gom lại, gửi tối đa 1 xoá + 1 commit TRƯỚC khi
          * phím không nuốt đi tiếp tới app (thứ tự như cũ). */
+        /* SF-SO 2c: session có engine chạy song song, so từng phím (TEXTVN_SESSION_SHADOW=1). */
+        const bool eshSecure =
+            st->ic->capabilityFlags().testAny(fcitx::CapabilityFlag::PasswordOrSensitive);
+        const bool eshTerminal = st->terminalApp == 1 ||
+                                 st->ic->capabilityFlags().test(fcitx::CapabilityFlag::Terminal);
+        lc_engine_shadow_begin(&st->eshadow, viEnabled_ ? 1 : 0, eshSecure ? 1 : 0,
+                               eshTerminal ? 1 : 0, &st->config);
+        st->eshRoute = LC_ESH_FEED;
+        st->eshEaten = -1;
         editsBegin(st);
         bool eaten = false;
         try {
@@ -1570,6 +1610,21 @@ void TextVNEngine::keyEvent(const fcitx::InputMethodEntry &, fcitx::KeyEvent &ke
         } catch (...) {
         }
         editsEnd(st);
+        if (st->eshadow.session) {
+            lc_esh_key k{};
+            k.down = keyEvent.isRelease() ? 0 : 1;
+            const lc_modifier which = fcitxModifierKind(keyEvent.key().sym());
+            if (which != LC_MOD_NONE) {
+                k.vk = lc_modifier_vk(which);
+            } else {
+                mapFcitxKey(keyEvent.key(), &k.vk, &k.ch);
+            }
+            k.mods = fcitxMods(keyEvent.key().states());
+            if (keyEvent.rawKey().states().test(fcitx::KeyState::CapsLock)) k.mods |= IME_MOD_CAPS;
+            lc_engine_shadow_end(&st->eshadow, &k, st->eshRoute,
+                                 st->eshEaten >= 0 ? st->eshEaten : (eaten ? 1 : 0),
+                                 st->comp.text, st->comp.len, viEnabled_ ? 1 : 0);
+        }
         if (eaten) keyEvent.filterAndAccept();
     } catch (...) {
         /* S4: fail-open — không bao giờ làm sập tiến trình fcitx5. */
