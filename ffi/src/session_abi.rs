@@ -362,21 +362,28 @@ pub(crate) fn ime_session_new_impl(
     match catch_unwind(AssertUnwindSafe(|| {
         // Config sai ⇒ VẪN tạo session với cấu hình mặc định, trả IME_ERR_CONFIG (như
         // `ime_instance_new` — F0-015, non-fatal).
-        let (opts, status) = if json.is_empty() {
-            (options_from_config(Config::default()), IME_OK)
+        let (config, status) = if json.is_empty() {
+            (Config::default(), IME_OK)
         } else {
             match parse_config(json) {
-                Ok(c) => (options_from_config(c), IME_OK),
-                Err(_) => (options_from_config(Config::default()), IME_ERR_CONFIG),
+                Ok(c) => (c, IME_OK),
+                Err(_) => (Config::default(), IME_ERR_CONFIG),
             }
         };
-        let session = if engine && cfg.caps & IME_SCAP_POLICY_IMK != 0 {
+        // SF-11: session có engine nhận cả cài đặt Trợ lý (`config.assist`) — trước đây chỉ host Rust/test
+        // gọi `set_assist_settings`, adapter đi qua C ABI thì Trợ lý trong session không bao giờ chạy.
+        let assist = config.assist.clone();
+        let opts = options_from_config(config);
+        let mut session = if engine && cfg.caps & IME_SCAP_POLICY_IMK != 0 {
             Session::with_engine_imk(caps, opts, textvn_session::imk::ImkStrategy::Preedit)
         } else if engine {
             Session::with_engine(caps, policy, opts)
         } else {
             Session::new(caps)
         };
+        if let Some(h) = session.host_mut() {
+            h.set_assist_settings(assist);
+        }
         (Box::into_raw(Box::new(ime_session { session })), status)
     })) {
         Ok((p, status)) => {
@@ -516,11 +523,13 @@ pub(crate) fn ime_session_reload_config_impl(
     }
     // Config sai ⇒ giữ cấu hình cũ (P0-3 §1.3).
     match catch_unwind(AssertUnwindSafe(|| {
-        parse_config(text).map(options_from_config)
+        parse_config(text).map(|c| (c.assist.clone(), options_from_config(c)))
     })) {
-        Ok(Ok(opts)) => {
+        Ok(Ok((assist, opts))) => {
             if let Some(h) = s.session.host_mut() {
                 h.set_options(opts);
+                // SF-11: cài đặt Trợ lý theo config mới.
+                h.set_assist_settings(assist);
             }
             IME_OK
         }
@@ -752,6 +761,35 @@ mod tests {
         );
         let (commits, _) = type_abi(s, "viet65 ");
         assert_eq!(commits, "việt ", "config sai giữ cấu hình cũ");
+        ime_session_free(s);
+    }
+
+    #[test]
+    fn sf11_session_abi_nap_assist_tu_config_new_va_reload() {
+        // SF-11: adapter đi qua C ABI phải nhận `config.assist` — trước đây chỉ host Rust gọi
+        // `set_assist_settings`, session qua ABI không bao giờ bật Trợ lý.
+        let on = r#"{"config_version":1,"assist":{"mode":"highlight"}}"#;
+        let (s, rc) = engine_session(IME_SCAP_PREEDIT, on);
+        assert_eq!(rc, IME_OK);
+        let active = |s: *mut ime_session| {
+            // SAFETY: `s` là session hợp lệ vừa tạo qua ABI trong test, chưa free.
+            unsafe { &*s }
+                .session
+                .host()
+                .is_some_and(|h| h.assist_display_active())
+        };
+        assert!(
+            active(s),
+            "assist.mode=highlight qua ime_session_new ⇒ Trợ lý bật"
+        );
+        let off = r#"{"config_version":1,"assist":{"mode":"off"}}"#;
+        assert_eq!(
+            ime_session_reload_config(s, off.as_ptr(), off.len()),
+            IME_OK
+        );
+        assert!(!active(s), "reload assist.mode=off ⇒ Trợ lý tắt");
+        assert_eq!(ime_session_reload_config(s, on.as_ptr(), on.len()), IME_OK);
+        assert!(active(s), "reload assist.mode=highlight ⇒ bật lại");
         ime_session_free(s);
     }
 

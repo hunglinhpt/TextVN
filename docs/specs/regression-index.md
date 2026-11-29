@@ -125,6 +125,7 @@
 | E112 | project-common-errors | `test:session/tests/pipeline.rs::e112_idle_check_skips_pending_comma_like_windows` |
 | E113 | project-common-errors | `gate:scripts/macos-signing-keychain.sh` · `process:ci-macos packaging-lint chạy --self-test mỗi commit (exit code thật của cả script)` |
 | E114 | project-common-errors | `test:config/tests/e114_config_path.rs::e114_xdg_tuyet_doi_thang_home` · `test:config/tests/e114_config_path.rs::e114_cli_dung_mot_nguon` · `test:config/tests/e114_config_path.rs::e114_ban_c_cung_luat` |
+| E115 | project-common-errors | `gate:scripts/e2e-desktop.sh` · `process:lỗi đã biết MỞ — ca Trợ lý xfce-x11-fcitx5 chỉ cảnh báo ::warning E115, gỡ khi đóng` |
 | R1 | release-process | `process:sự cố phát hành — xử lý theo bảng R ở docs/release/release-process.md` |
 | R2 | release-process | `process:sự cố phát hành — xử lý theo bảng R ở docs/release/release-process.md` |
 | R2-100 | CHANGELOG | `test:cli/src/register.rs::languages_added_by_textvn_are_tracked_and_removed_only_when_unused` |
