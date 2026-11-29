@@ -1,39 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! SF-SO pha 2c (TSF): session CÓ engine (`textvn_session::Session::with_engine`, chính sách TSF)
-//! chạy song song mã cũ khi `TEXTVN_SESSION_SHADOW=1` (CI/dev), giống `lc_engine_shadow` của
-//! IBus/Fcitx5.
+//! SF-SO pha 2c (TSF): session CÓ engine chạy song song mã cũ khi `TEXTVN_SESSION_SHADOW=1`
+//! (CI/dev). Bộ so là MỘT nguồn cho 3 OS — `textvn_session::shadow` (SF-10, G22); file này chỉ là
+//! lớp mỏng của TSF: đồng hồ (`Instant`), ghi log `TEXTVN_SESSION_SHADOW_LOG`, và kiểu `Legacy` theo
+//! `comp_text: &[char]` của TSF.
 //!
 //! Session nhận đúng những phím TIP sẽ đưa cho nó khi thay mã cũ: mọi key-down qua `handle_key` và
 //! key-up qua `handle_key_up`, trừ phím đã bị nhánh RIÊNG của adapter tiêu thụ (overlay trợ lý, bảng
-//! Emoji, chuyển mã, phím tắt Math, ô do hook sở hữu…). Mỗi phím so:
-//! - quyết định ăn/forward (key-down);
-//! - tổng ký tự đã xoá và chữ đã chốt (composition kết thúc với chữ đó) trong phím — móc ở
-//!   `apply_plan`, `finish`, `end_composition`;
-//! - chữ đang soạn sau phím (`comp_text`);
-//! - chế độ Việt/Anh sau phím.
-//!
-//! Mã cũ vẫn là thứ DUY NHẤT được áp. Nhánh riêng adapter đổi engine/document ⇒ resync (chốt +
-//! reset). Lệch ⇒ ghi TÊN trường + số đếm vào `TEXTVN_SESSION_SHADOW_LOG` (G8: không bao giờ chữ),
-//! rồi resync để một lệch không kéo theo cả chuỗi.
+//! Emoji, chuyển mã, phím tắt Math, ô do hook sở hữu…). Móc chữ đã xoá/chốt ở `apply_plan`,
+//! `finish`, `end_composition`. Lệch ⇒ ghi TÊN trường + số đếm (G8: không bao giờ chữ).
 
 use std::io::Write as _;
 
-use textvn_session::compose::ComposePolicy;
-use textvn_session::{Caps, ResetKind, Session, SessionCommand, SessionEvent};
-
-/// Đường đi của phím hiện tại (chỉ được nâng mức trong một phím: `Feed` < `FeedResync` < `Skip`
-/// < `Resync`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub enum Route {
-    /// Phím tới session ⇒ đưa vào + so.
-    Feed,
-    /// Đã tới session nhưng mã cũ rẽ nhánh session chưa có ⇒ đưa vào, resync, không so.
-    FeedResync,
-    /// Nhánh riêng adapter tiêu thụ, engine/document không đổi ⇒ bỏ qua.
-    Skip,
-    /// Nhánh riêng adapter tiêu thụ và đổi engine/document ⇒ resync.
-    Resync,
-}
+pub use textvn_session::shadow::Route;
+use textvn_session::shadow::{self, ShadowPolicy};
 
 /// Kết quả mã cũ của một phím.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -48,34 +27,23 @@ pub struct Legacy<'a> {
 
 /// Bóng session có engine của một thread TSF.
 pub struct EngineShadow {
-    session: Session,
+    inner: shadow::EngineShadow,
     origin: std::time::Instant,
     now_override_ms: Option<u64>,
     log_path: Option<std::path::PathBuf>,
-    /// Số phím đã so / lệch / resync.
-    pub keys: u32,
-    pub mismatches: u32,
-    pub resyncs: u32,
-    vi_on: Option<bool>,
-    field: Option<(bool, bool)>,
-    preedit: String,
-    route: Route,
-    legacy_del: u32,
-    legacy_commit: String,
-    /// Key-up đã đưa (TSF có thể gọi `handle_key_up` ở CẢ pha test lẫn pha thật).
-    last_up: Option<u32>,
-    /// Đang giữa `begin` và key_down/key_up (document đổi lúc này thuộc về phím).
-    in_key: bool,
+}
+
+impl std::ops::Deref for EngineShadow {
+    type Target = shadow::EngineShadow;
+    fn deref(&self) -> &Self::Target {
+        &self.inner
+    }
 }
 
 impl std::fmt::Debug for EngineShadow {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         // G8: không in chữ.
-        f.debug_struct("EngineShadow")
-            .field("keys", &self.keys)
-            .field("mismatches", &self.mismatches)
-            .field("resyncs", &self.resyncs)
-            .finish_non_exhaustive()
+        self.inner.fmt(f)
     }
 }
 
@@ -98,27 +66,11 @@ impl EngineShadow {
     /// Bật bất kể env (test).
     #[must_use]
     pub fn new(config_json: Option<&str>, log_path: Option<std::path::PathBuf>) -> Self {
-        let opts = textvn_session::engine_opts::options_from_config(
-            config_json
-                .and_then(|j| textvn_config::parse_config(j).ok())
-                .unwrap_or_default(),
-        );
         Self {
-            session: Session::with_engine(Caps::none(), ComposePolicy::TSF, opts),
+            inner: shadow::EngineShadow::new(ShadowPolicy::Tsf, config_json),
             origin: std::time::Instant::now(),
             now_override_ms: None,
             log_path,
-            keys: 0,
-            mismatches: 0,
-            resyncs: 0,
-            vi_on: None,
-            field: None,
-            preedit: String::new(),
-            route: Route::Feed,
-            legacy_del: 0,
-            legacy_commit: String::new(),
-            last_up: None,
-            in_key: false,
         }
     }
 
@@ -127,9 +79,11 @@ impl EngineShadow {
         self.now_override_ms = Some(now);
     }
 
-    fn now_ms(&self) -> u64 {
-        self.now_override_ms
-            .unwrap_or_else(|| u64::try_from(self.origin.elapsed().as_millis()).unwrap_or(u64::MAX))
+    fn tick(&mut self) {
+        let now = self.now_override_ms.unwrap_or_else(|| {
+            u64::try_from(self.origin.elapsed().as_millis()).unwrap_or(u64::MAX)
+        });
+        self.inner.set_now_ms(now);
     }
 
     fn log(&self, line: &str) {
@@ -148,189 +102,89 @@ impl EngineShadow {
 
     /// Config engine cũ vừa nạp lại.
     pub fn reload_config(&mut self, config_json: &str) {
-        if let (Ok(cfg), Some(h)) = (
-            textvn_config::parse_config(config_json),
-            self.session.host_mut(),
-        ) {
-            h.set_options(textvn_session::engine_opts::options_from_config(cfg));
-        }
+        self.inner.reload_config(config_json);
     }
 
-    /// Đầu phím: đồng bộ chế độ Việt/Anh (setter thô — TSF cũ chốt từ ở cổng của chính phím này)
-    /// và ô terminal; xoá nhật ký mã cũ.
+    /// Đầu phím: đồng bộ chế độ Việt/Anh và ô terminal; xoá nhật ký mã cũ.
     pub fn begin(&mut self, vi_on: bool, terminal: bool) {
-        self.in_key = true;
-        self.route = Route::Feed;
-        self.legacy_del = 0;
-        self.legacy_commit.clear();
-        if self.vi_on != Some(vi_on) {
-            self.session.set_vi_on(vi_on);
-            self.vi_on = Some(vi_on);
-        }
-        self.set_field(false, terminal);
+        self.inner.begin(vi_on);
+        self.inner.set_field(false, terminal);
     }
 
     /// Ô secure/terminal mã cũ vừa đo (gate S3 đọc lại ở mỗi phím).
     pub fn set_field(&mut self, secure: bool, terminal: bool) {
-        if self.field == Some((secure, terminal)) {
-            return;
-        }
-        self.field = Some((secure, terminal));
-        let role = if terminal {
-            textvn_strategy::IME_FIELD_TERMINAL
-        } else {
-            0
-        };
-        if let Some(h) = self.session.host_mut() {
-            h.set_field(secure, role, 0, -1, "");
-        }
+        self.inner.set_field(secure, terminal);
     }
 
     /// Nhánh của phím hiện tại (chỉ nâng mức).
     pub fn note(&mut self, route: Route) {
-        if route > self.route {
-            self.route = route;
-        }
+        self.inner.note(route);
     }
 
     /// Mã cũ xoá `del` ký tự / chốt `text` trong phím hiện tại.
     pub fn legacy_sent(&mut self, del: u32, text: &str) {
-        self.legacy_del = self.legacy_del.saturating_add(del);
-        if self.legacy_commit.len() < 1024 {
-            self.legacy_commit.push_str(text);
-        }
+        self.inner.legacy_sent(del, text);
     }
 
-    /// Mã cũ đổi document NGOÀI phím (timer trợ lý, chuột chọn emoji/gợi ý) ⇒ resync ngay; trong
-    /// phím thì [`Self::note`] đã lo.
+    /// Mã cũ đổi document NGOÀI phím ⇒ resync ngay; trong phím thì [`Self::note`] đã lo.
     pub fn resync_if_idle(&mut self) {
-        if !self.in_key {
-            self.resync();
-        }
+        self.tick();
+        self.inner.resync_if_idle();
     }
 
     /// Ngoài phím, mã cũ đổi engine/document ⇒ chốt + reset trong session.
     pub fn resync(&mut self) {
-        self.resyncs = self.resyncs.saturating_add(1);
-        let now = self.now_ms();
-        let cmds = self.session.event(SessionEvent::Reset {
-            kind: ResetKind::Focus,
-            now_ms: now,
-        });
-        self.mirror(cmds.as_slice());
+        self.tick();
+        self.inner.resync();
     }
 
     /// Mất focus / composition bị app kết thúc.
     pub fn focus_out(&mut self) {
-        let cmds = self.session.event(SessionEvent::FocusOut);
-        self.mirror(cmds.as_slice());
-    }
-
-    fn mirror(&mut self, cmds: &[SessionCommand]) -> Summary {
-        let mut sum = Summary::default();
-        for c in cmds {
-            match c {
-                SessionCommand::SetPreedit { text, .. } => self.preedit.clone_from(text),
-                SessionCommand::Commit { text } => {
-                    self.preedit.clear();
-                    sum.commit.push_str(text);
-                }
-                SessionCommand::DeleteBefore { chars } => {
-                    sum.del = sum.del.saturating_add(u32::from(*chars));
-                }
-                SessionCommand::EatKey => sum.eaten = Some(true),
-                SessionCommand::ForwardKey => sum.eaten = Some(false),
-                SessionCommand::ModeIndicator { vi_on } => self.vi_on = Some(*vi_on),
-                _ => {}
-            }
-        }
-        sum
+        self.inner.focus_out();
     }
 
     /// Key-down (`ch` = ký tự in được hoặc 0) + kết quả mã cũ.
     pub fn key_down(&mut self, vk: u32, ch: u32, mods: u32, legacy: &Legacy<'_>) {
-        self.last_up = None;
-        let now = self.now_ms();
-        self.finish_key(
-            SessionEvent::KeyDown {
-                vk,
-                ch,
-                mods,
-                now_ms: now,
-            },
-            true,
-            legacy,
-        );
+        self.tick();
+        let comp: String = legacy.comp_after.iter().collect();
+        let r = self
+            .inner
+            .key_down(vk, ch, mods, &Self::shared(legacy, &comp));
+        self.report(r, true);
     }
 
     /// Key-up + kết quả mã cũ. Trùng key-up (pha test rồi pha thật) ⇒ bỏ.
     pub fn key_up(&mut self, vk: u32, mods: u32, legacy: &Legacy<'_>) {
-        if self.last_up == Some(vk) {
-            return;
-        }
-        self.last_up = Some(vk);
-        let now = self.now_ms();
-        self.finish_key(
-            SessionEvent::KeyUp {
-                vk,
-                mods,
-                now_ms: now,
-            },
-            false,
-            legacy,
-        );
+        self.tick();
+        let comp: String = legacy.comp_after.iter().collect();
+        let r = self.inner.key_up(vk, mods, &Self::shared(legacy, &comp));
+        self.report(r, false);
     }
 
-    fn finish_key(&mut self, ev: SessionEvent<'_>, down: bool, legacy: &Legacy<'_>) {
-        self.in_key = false;
-        match self.route {
-            Route::Skip => return,
-            Route::Resync => {
-                self.resync();
-                return;
-            }
-            Route::Feed | Route::FeedResync => {}
+    fn shared<'a>(legacy: &Legacy<'_>, comp: &'a str) -> shadow::Legacy<'a> {
+        shadow::Legacy {
+            eaten: legacy.eaten,
+            preedit: comp,
+            vi_on_after: legacy.vi_on_after,
         }
-        let cmds = self.session.event(ev);
-        let sum = self.mirror(cmds.as_slice());
-        if self.route == Route::FeedResync {
-            self.resync();
-            return;
-        }
-        self.keys = self.keys.saturating_add(1);
-        if self.keys == 1 {
+    }
+
+    fn report(&self, r: Option<u32>, down: bool) {
+        let Some(mask) = r else { return };
+        if self.inner.keys == 1 {
             self.log("SF-SO shadow comparing keys");
         }
-        let comp: String = legacy.comp_after.iter().collect();
-        let mut fields: Vec<&str> = Vec::new();
-        if down && sum.eaten != Some(legacy.eaten) {
-            fields.push("eaten");
-        }
-        if sum.del != self.legacy_del {
-            fields.push("delete");
-        }
-        if sum.commit != self.legacy_commit {
-            fields.push("commit");
-        }
-        if self.preedit != comp {
-            fields.push("preedit");
-        }
-        if self.vi_on != Some(legacy.vi_on_after) {
-            fields.push("mode");
-        }
-        if fields.is_empty() {
+        if mask == 0 {
             return;
         }
-        self.mismatches = self.mismatches.saturating_add(1);
         // G8: chỉ tên trường + số đếm.
         self.log(&format!(
             "SF-SO shadow mismatch {} fields={} (keys {}, total {})",
             if down { "keydown" } else { "keyup" },
-            fields.join(","),
-            self.keys,
-            self.mismatches
+            shadow::field_names(mask),
+            self.inner.keys,
+            self.inner.mismatches
         ));
-        self.resync();
     }
 }
 
@@ -338,16 +192,9 @@ impl Drop for EngineShadow {
     fn drop(&mut self) {
         self.log(&format!(
             "SF-SO shadow summary keys={} mismatches={} resyncs={}",
-            self.keys, self.mismatches, self.resyncs
+            self.inner.keys, self.inner.mismatches, self.inner.resyncs
         ));
     }
-}
-
-#[derive(Debug, Default)]
-struct Summary {
-    eaten: Option<bool>,
-    del: u32,
-    commit: String,
 }
 
 #[cfg(test)]

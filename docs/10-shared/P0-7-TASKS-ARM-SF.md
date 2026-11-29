@@ -183,11 +183,14 @@ khi `adapters/` thêm từ khoá nghiệp vụ (P0-5 §3.2); thêm vào prefligh
 **SF-10 · Session sở hữu engine — chuyển hẳn (cutover) 3 OS (L, Dep: SF-5)** — chủ repo chọn "Session owns
 engine" (2026-11-28). Đã có (xem `coordination/changes/SF-5.md` pha 2a–2d.1): `Session::with_engine` (TSF/
 LINUX) + `with_engine_imk` (macOS, `RetractPreedit`); C ABI `IME_SCAP_ENGINE`/`POLICY_LINUX`/`POLICY_IMK`/
-`IME_SEV_OUTPUT_STRATEGY`; session tái tạo từng byte vết vàng TSF 136 · Linux 58 · macOS 58 (`trace-diff`);
+`IME_SEV_OUTPUT_STRATEGY`; bộ so shadow MỘT nguồn `textvn_session::shadow` + C ABI `ime_shadow_*` (TSF và
+macOS dùng chung); session tái tạo từng byte vết vàng TSF 136 · Linux 58 · macOS 58 (`trace-diff`);
 shadow engine thật `TEXTVN_SESSION_SHADOW=1` trong IBus/Fcitx5 (`lc_engine_shadow`) và TSF
 (`engine_shadow.rs`), gate e2e CHẶT 0 lệch (Xfce/IBus, Notepad/WordPad windows-2022/2025); ngân sách P0-6 §9
-`session_event` gate trong `textvn-bench`. **Còn lại**: (1) shadow IMK thật — runner `macos-latest` không
-liệt kê IM bên thứ ba qua TIS ⇒ cần máy Mac thật/runner tự host (chủ repo quyết); (2) Ghost (SF-4) + trợ lý
+`session_event` gate trong `textvn-bench`; shadow IMK kiểm chứng trên CI bằng XCTest `ShadowTests` lái
+`handle(NSEvent)` thật (0 lệch, preedit + non_preedit). **Còn lại**: (1) gõ IMK qua IMKServer/TIS thật — runner
+`macos-latest` không liệt kê IM bên thứ ba ⇒ cần máy Mac thật/runner tự host (chủ repo: để sau); (1b) Linux
+`lc_engine_shadow` chuyển sang `ime_shadow_*` (xoá bản so thứ ba, G22); (2) Ghost (SF-4) + trợ lý
 (SF-5: R2-131 Ctrl+Space sửa-rồi-dự-đoán, kiểm câu/tự sửa, timer `TimerStart`/`Timer`) phát lệnh từ
 `Session::event` thay vì adapter tự gọi engine cũ; (3) bật mặc định theo P0-6 §6 bước 5 — **chỉ khi shadow 0 lệch
 trên toàn bộ e2e + corpus ≥ 1 bản phát hành**, xoá mã cũ ở bản kế tiếp; (4) Fcitx5 chưa có e2e gõ thật (Sway

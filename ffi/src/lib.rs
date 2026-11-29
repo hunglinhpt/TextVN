@@ -25,12 +25,14 @@ pub mod imk_abi;
 pub mod ipc_abi;
 pub mod session_abi;
 pub mod settings;
+pub mod shadow_abi;
 pub use assist_policy_abi::*;
 pub use compose_abi::*;
 pub use emoji_picker_abi::*;
 pub use ghost_abi::*;
 pub use imk_abi::*;
 pub use session_abi::*;
+pub use shadow_abi::*;
 
 use std::ffi::{c_char, c_void, CStr, CString};
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -2126,6 +2128,129 @@ pub extern "C" fn ime_ipc_resolve_macos_socket_path(
     cap: usize,
 ) -> i32 {
     ipc_abi::ime_ipc_resolve_macos_socket_path_impl(custom_path, home, out, cap)
+}
+
+// ---- SF-10 (P0-6 §6 bước 4): bộ so shadow MỘT nguồn — cài đặt ở `shadow_abi` ----
+
+/// Tạo bóng session có engine (`IME_SHADOW_POLICY_*`, config JSON của engine cũ; NULL = mặc định).
+#[no_mangle]
+pub extern "C" fn ime_shadow_new(
+    policy: u32,
+    cfg: *const u8,
+    len: usize,
+    out: *mut *mut ime_shadow,
+) -> i32 {
+    shadow_abi::new_impl(policy, cfg, len, out)
+}
+
+#[no_mangle]
+pub extern "C" fn ime_shadow_free(s: *mut ime_shadow) {
+    shadow_abi::free_impl(s);
+}
+
+#[no_mangle]
+pub extern "C" fn ime_shadow_reload_config(s: *mut ime_shadow, cfg: *const u8, len: usize) -> i32 {
+    shadow_abi::reload_config_impl(s, cfg, len)
+}
+
+/// Đầu phím: chế độ Việt/Anh của mã cũ trước phím; xoá nhật ký mã cũ.
+#[no_mangle]
+pub extern "C" fn ime_shadow_begin(s: *mut ime_shadow, vi_on: i32, now_ms: u64) -> i32 {
+    shadow_abi::begin_impl(s, vi_on, now_ms)
+}
+
+/// Ngữ cảnh ô: `hint` = hint đẩy cho engine; IMK: `strategy_hint` = `ime_strategy_resolve`,
+/// `non_preedit` = config (chiến lược xuất).
+#[no_mangle]
+pub extern "C" fn ime_shadow_set_context(
+    s: *mut ime_shadow,
+    secure: i32,
+    role: u32,
+    caps: u32,
+    hint: i64,
+    app_id: *const c_char,
+    strategy_hint: i64,
+    non_preedit: i32,
+) -> i32 {
+    shadow_abi::set_context_impl(
+        s,
+        secure,
+        role,
+        caps,
+        hint,
+        app_id,
+        strategy_hint,
+        non_preedit,
+    )
+}
+
+/// Nhánh của phím hiện tại (`IME_SHADOW_ROUTE_*`, chỉ nâng mức).
+#[no_mangle]
+pub extern "C" fn ime_shadow_note(s: *mut ime_shadow, route: u32) -> i32 {
+    shadow_abi::note_impl(s, route)
+}
+
+/// Mã cũ xoá `del` ký tự / chốt `text` (UTF-8) trong phím hiện tại.
+#[no_mangle]
+pub extern "C" fn ime_shadow_legacy_sent(
+    s: *mut ime_shadow,
+    del: u32,
+    text: *const u8,
+    len: usize,
+) -> i32 {
+    shadow_abi::legacy_sent_impl(s, del, text, len)
+}
+
+/// Mã cũ đổi engine/document (`only_if_idle` ≠ 0 ⇒ chỉ khi ngoài phím).
+#[no_mangle]
+pub extern "C" fn ime_shadow_resync(s: *mut ime_shadow, only_if_idle: i32, now_ms: u64) -> i32 {
+    shadow_abi::resync_impl(s, only_if_idle, now_ms)
+}
+
+#[no_mangle]
+pub extern "C" fn ime_shadow_focus_out(s: *mut ime_shadow) -> i32 {
+    shadow_abi::focus_out_impl(s)
+}
+
+/// Cuối phím: đưa phím vào session rồi so với mã cũ. Trả mặt nạ `IME_SHADOW_F_*` (0 = khớp),
+/// `IME_SHADOW_NOT_COMPARED` (không so) hoặc mã lỗi âm.
+#[no_mangle]
+#[allow(clippy::too_many_arguments)]
+pub extern "C" fn ime_shadow_key(
+    s: *mut ime_shadow,
+    down: i32,
+    vk: u32,
+    ch: u32,
+    mods: u32,
+    now_ms: u64,
+    legacy_eaten: i32,
+    legacy_preedit: *const u8,
+    len: usize,
+    legacy_vi_on: i32,
+) -> i32 {
+    shadow_abi::key_impl(
+        s,
+        down,
+        vk,
+        ch,
+        mods,
+        now_ms,
+        legacy_eaten,
+        legacy_preedit,
+        len,
+        legacy_vi_on,
+    )
+}
+
+/// Số phím đã so / lệch / resync (con trỏ NULL được bỏ qua).
+#[no_mangle]
+pub extern "C" fn ime_shadow_stats(
+    s: *const ime_shadow,
+    keys: *mut u32,
+    mismatches: *mut u32,
+    resyncs: *mut u32,
+) -> i32 {
+    shadow_abi::stats_impl(s, keys, mismatches, resyncs)
 }
 
 #[cfg(test)]

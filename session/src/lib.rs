@@ -46,6 +46,7 @@ pub mod imk;
 pub mod imk_host;
 pub mod pipeline;
 pub mod reset;
+pub mod shadow;
 pub mod toggle;
 pub mod toggle_corpus;
 

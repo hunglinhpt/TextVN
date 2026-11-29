@@ -69,6 +69,16 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
     private var modTap = MacModifierTap()
     /// SF-2: shadow `textvn-session` (chỉ khi `TEXTVN_SESSION_SHADOW=1`, CI/dev).
     private let sessionShadow = SessionShadow.fromEnvironment()
+    /// SF-10 (P0-6 §6 bước 4): bóng session CÓ engine (IMK) — bộ so chung
+    /// `textvn_session::shadow` qua `ime_shadow_*` (G22). nil trừ khi `TEXTVN_SESSION_SHADOW=1`
+    /// (CI/dev) hoặc test gắn vào. Mã cũ vẫn là thứ duy nhất được áp.
+    var engineShadow: EngineShadow?
+    /// Test (XCTest lái `handle(NSEvent)` thật, không cần IMKServer/TIS): target thay client IMK.
+    var testTarget: TextTarget?
+    /// Test: app id thay cho tiến trình client (frontmost của runner CI không xác định).
+    var testAppID: String?
+    /// Phím (canonical) vừa đưa engine trong phím hiện tại — shadow đưa ĐÚNG phím này cho session.
+    private var shadowEngineKey: KeyEvent?
 
     /// Secure Input mode — đọc mỗi keyDown (Carbon, rẻ) để bịt khoảng trễ của
     /// cache FieldDetect trước khi async AX gather xong (S8).
@@ -155,6 +165,7 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
         // chung (có thể đã toggle lúc offline — R2-44).
         ViStateStore.shared.seedIfNeeded(globalEnabled: Self.configEnabled(in: cfgData) ?? true)
         super.init(server: server, delegate: delegate, client: client)
+        engineShadow = EngineShadow.fromEnvironment(config: cfgData.map(Self.engineConfig))
         Diagnostics.log("controller init — caps=\(caps)")
         ipc.delegate = self
         ipc.connect()
@@ -184,6 +195,7 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
         // B7: làm ấm/refresh FieldContext ngay khi activate (có AX timeout +
         // gather-guard). Kết quả không dùng trực tiếp -> gán `_` cho rõ ý định.
         _ = gatherContext(from: sender, force: true)
+        shadowResync()
         Diagnostics.log("activateServer pid=\(Self.clientPid(sender))")
     }
 
@@ -192,6 +204,7 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
         cancelAssistIdle()
         commitBeforeHide(sender)
         engine?.reset()
+        engineShadow?.focusOut()
         persistStyleProfile()
         resetModifierTap()
         assistUndo = nil
@@ -210,6 +223,7 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
         candidatePanel?.hide()
         emojiPickerPanel.hide()
         currentCandidates.removeAll()
+        shadowResync()
         Diagnostics.log("commitComposition — committed-before-hide")
         super.commitComposition(sender)
     }
@@ -219,6 +233,7 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
     public override func inputControllerWillClose() {
         commitBeforeHide(client())
         engine?.reset()
+        engineShadow?.focusOut()
         resetModifierTap()
         assistUndo = nil
         candidatePanel?.hide()
@@ -238,12 +253,53 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
     }
 
     public override func handle(_ event: NSEvent!, client sender: Any!) -> Bool {
+        // SF-10: shadow engine chỉ so key-down thật (phím tự inject bỏ qua — loop guard bên dưới).
+        guard let shadow = engineShadow, shadow.isActive, let event, event.type == .keyDown,
+              !Self.isInjected(event) else {
+            return handleLegacy(event, client: sender)
+        }
+        let now = Self.shadowMs(ProcessInfo.processInfo.systemUptime)
+        shadowEngineKey = nil
+        shadow.begin(viOn: shadowViOn(sender), nowMs: now)
+        let eaten = handleLegacy(event, client: sender)
+        if let k = shadowEngineKey {
+            shadow.key(down: true, vk: k.vk, ch: k.ch, mods: k.mods, nowMs: now,
+                       legacyEaten: eaten, legacyPreedit: marked.text,
+                       legacyViOn: shadowViOn(sender))
+        } else {
+            // Phím không tới engine (chord hệ thống, toggle, Emoji, chuyển mã, phím tắt trợ lý…):
+            // nhánh riêng của adapter có thể đã đổi engine/document ⇒ resync, không so.
+            shadow.note(.resync)
+            shadow.key(down: true, vk: 0, ch: 0, mods: 0, nowMs: now, legacyEaten: eaten,
+                       legacyPreedit: marked.text, legacyViOn: shadowViOn(sender))
+        }
+        shadowEngineKey = nil
+        return eaten
+    }
+
+    /// Loop guard: phím tự inject (P2-2 §6).
+    static func isInjected(_ event: NSEvent) -> Bool {
+        guard let cg = event.cgEvent else { return false }
+        return cg.getIntegerValueField(.eventSourceUserData) == InjectedMarker.userData
+    }
+
+    /// Chế độ Việt/Anh mã cũ đang áp cho app của `sender`.
+    private func shadowViOn(_ sender: Any!) -> Bool {
+        viState.enabled(for: gatherContext(from: sender, force: false).appID)
+    }
+
+    /// Mã cũ đổi engine/document NGOÀI phím (focus, commit, Ctrl tap, chọn gợi ý…).
+    private func shadowResync() {
+        engineShadow?.resync(nowMs: Self.shadowMs(ProcessInfo.processInfo.systemUptime),
+                             onlyIfIdle: true)
+    }
+
+    private func handleLegacy(_ event: NSEvent!, client sender: Any!) -> Bool {
         guard let event else { return false }
         guard event.type == .keyDown || event.type == .flagsChanged else { return false }
 
         // 0. Loop guard: phím tự inject (P2-2 §6).
-        if let cg = event.cgEvent,
-           cg.getIntegerValueField(.eventSourceUserData) == InjectedMarker.userData {
+        if Self.isInjected(event) {
             return false
         }
         // Vòng 43 (Pass D2 F3): ConfigReload đã hoãn — áp ngay khi marked rỗng.
@@ -270,6 +326,7 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
             case .ctrlTap: handleCtrlTap(sender)
             case .none: break
             }
+            if outcome != .none { shadowResync() }
             return false
         }
 
@@ -399,6 +456,14 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
                 viEnabled: viEnabled, resolved: effectiveHint, appLevel: appLevelHint
             )
         )
+        // SF-10: session bóng nhận ĐÚNG ngữ cảnh engine cũ + chiến lược xuất `outputStrategy(hint, nonPreedit)`.
+        engineShadow?.setContext(
+            secure: context.secure || secureMode, role: engineRole, caps: effectiveCaps,
+            engineHint: Self.engineHint(
+                viEnabled: viEnabled, resolved: effectiveHint, appLevel: appLevelHint
+            ),
+            appID: context.appID, strategyHint: hint, nonPreedit: nonPreedit
+        )
 
         guard let target = clientTarget(sender) else { return false }
 
@@ -410,6 +475,7 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
             Diagnostics.log("self-heal: marked desync — ime_reset")
             marked.clear()
             engine?.reset()
+            engineShadow?.note(.resync)
         }
 
         // R2-131/R2-133 (chủ repo: "trên Mac thì Alt+Space thay cho Ctrl+Space"):
@@ -433,8 +499,10 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
         let engineKey = keyEvent.isAltSpace() ? keyEvent.asCtrlSpace() : keyEvent
 
         // 6. Engine quyết định.
+        shadowEngineKey = engineKey
         guard let outcome = engine?.key(engineKey) else { return false }
         if outcome.isError {
+            engineShadow?.note(.feedResync)
             Diagnostics.log("engine error flag — pass-through")
             // Vòng 16 (audit B4): pipeline crash-report từng đứt hoàn toàn
             // (không ai gửi .crashReport → badge lỗi ở app là dead code). Gửi
@@ -478,6 +546,8 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
                 // kiểm tra. Popup hiện ⇒ nuốt phím (parity Windows); không ⇒
                 // phím tới app và quên đuôi text như chord B6 (app có thể đổi
                 // text/caret với phím này mà engine không thấy).
+                // SF-10: kiểm câu theo yêu cầu chưa vào session (mục 2) — không so phím này.
+                engineShadow?.note(.feedResync)
                 if !marked.text.isEmpty {
                     target.insert(marked.text, replacementRange: .notFound)
                     marked.clear()
@@ -501,6 +571,8 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
             if marked.isEmpty, isAssistActive(for: context.appID) {
                 let triggerKind = CoreBridge.FFI.assistTriggerKind(ch: keyEvent.ch)
                 if triggerKind != FFI.assistTriggerNone {
+                    // SF-10: IMK chèn phím trigger để kiểm câu (trợ lý chưa vào session — mục 2).
+                    engineShadow?.note(.feedResync)
                     if let scalar = Unicode.Scalar(keyEvent.ch) {
                         target.insert(String(scalar), replacementRange: NSRange(location: NSNotFound, length: 0))
                     }
@@ -537,6 +609,8 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
                 if marked.isEmpty, isAssistActive(for: context.appID) {
                     let triggerKind = CoreBridge.FFI.assistTriggerKind(ch: keyEvent.ch)
                     if triggerKind != FFI.assistTriggerNone {
+                        // SF-10: tự sửa câu có thể đổi document (trợ lý chưa vào session — mục 2).
+                        engineShadow?.note(.feedResync)
                         // R2-155: như trên — hiện bảng khi dừng gõ, không ngay tại phím trigger.
                         if processAssist(triggerKind: triggerKind, target: target, sender: sender,
                                          allowDisplay: false) {
@@ -550,6 +624,7 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
                 // 7. Fail-open: forward phím, engine không được treo (S4, P2-1 §12).
                 Diagnostics.log("apply failed (\(error)) — fail-open")
                 engine?.reset()
+                engineShadow?.note(.feedResync)
                 return false
             }
         }
@@ -630,6 +705,9 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
     /// Gather field context: cache-first (MAC-031). Cache miss → role unknown,
     /// AX gather async sẽ `store()` cho lần sau — handle() không bao giờ query AX.
     private func gatherContext(from sender: Any!, force: Bool) -> FieldContext {
+        if let testAppID {
+            return FieldContext(appID: testAppID, role: FieldRole.unknown, secure: false)
+        }
         let pid = Self.clientPid(sender)
         if !force, let cached = fieldDetect.cached(for: pid) {
             return cached
@@ -703,14 +781,20 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
     private func applyConfigReload(version: UInt64) {
         Diagnostics.log("ipc ConfigReload v\(version)")
         if let cfg = Self.loadConfig() {
-            _ = engine?.reloadConfig(Self.engineConfig(cfg))
-            nonPreedit = Self.configNonPreedit(in: cfg)
-            assistSettings = Self.configAssist(in: cfg)
-            // `config.enabled` là nguồn sự thật của toggle toàn cục (macOS
-            // không có state.json) — giữ viState đồng bộ khi đổi từ Settings.
-            if let enabled = Self.configEnabled(in: cfg) {
-                viState.apply(stateUpdate: IpcMessage.globalAppID, enabled: enabled)
-            }
+            applyConfig(cfg)
+        }
+    }
+
+    /// Áp một config.json đã đọc (ConfigReload; test SF-10 đưa thẳng từ bộ nhớ, không đụng tệp thật).
+    func applyConfig(_ cfg: Data) {
+        _ = engine?.reloadConfig(Self.engineConfig(cfg))
+        engineShadow?.reloadConfig(Self.engineConfig(cfg))
+        nonPreedit = Self.configNonPreedit(in: cfg)
+        assistSettings = Self.configAssist(in: cfg)
+        // `config.enabled` là nguồn sự thật của toggle toàn cục (macOS
+        // không có state.json) — giữ viState đồng bộ khi đổi từ Settings.
+        if let enabled = Self.configEnabled(in: cfg) {
+            viState.apply(stateUpdate: IpcMessage.globalAppID, enabled: enabled)
         }
     }
 
@@ -913,11 +997,21 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
     }
 
     private func clientTarget(_ sender: Any!) -> TextTarget? {
-        // Client của IMK conform `IMKTextInput` (documented Apple contract).
-        guard let sender, let client = sender as? IMKTextInput else {
-            return nil
+        let base: TextTarget
+        if let testTarget {
+            base = testTarget
+        } else {
+            // Client của IMK conform `IMKTextInput` (documented Apple contract).
+            guard let sender, let client = sender as? IMKTextInput else {
+                return nil
+            }
+            base = IMKTextTarget(client: client)
         }
-        return IMKTextTarget(client: client)
+        // SF-10: giữa một phím có shadow ⇒ ghi xoá/chốt mã cũ gửi lên app.
+        if let shadow = engineShadow, shadow.inKey {
+            return ShadowTarget(base, shadow: shadow, markedText: { [marked] in marked.text })
+        }
+        return base
     }
 
     /// PID của app đang focus (frontmost) — app_id cho preset (P2-3 §1).
@@ -1477,6 +1571,7 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
 
     public override func candidateSelected(_ candidateString: NSAttributedString!) {
         guard let str = candidateString?.string else { return }
+        defer { shadowResync() }
         // R2-134: chọn bản xem trước = nhận dự đoán (chốt marked + phần nối thêm).
         // G19 / Dream RSI: route acceptance through synthetic Tab so Dream RSI & style learning update identically.
         if currentCandidates.isEmpty, let ghost = predictionPreview, str == Self.previewLabel(ghost) {
