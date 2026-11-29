@@ -191,3 +191,53 @@ pub fn live_action_vk_ch(vk: u32, ch: u32, mods: u32) -> OverlayAction {
         _ => OverlayAction::Dismiss,
     }
 }
+
+// ---------------------------------------------------------------------------
+// R-3 / AS-050 — hoàn tác 1 bước sau khi tự sửa cả câu (Mode 2)
+// ---------------------------------------------------------------------------
+
+/// Cửa sổ hoàn tác tự sửa câu (P4-0 §4.3): 5 s kể từ lúc áp bản sửa.
+pub const UNDO_WINDOW_MS: u64 = 5_000;
+
+/// Phím `Z` (VK canonical — macOS `kVK_ANSI_Z` cũng map về đây qua bảng sinh mã).
+pub const VK_Z: u32 = 0x5A;
+
+/// Phím tới ảnh hưởng thế nào tới trạng thái hoàn tác (R-3 · Q-3).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UndoKey {
+    /// Phím hoàn tác của OS (`Ctrl+Z`; macOS `Cmd+Z`) — thử hoàn tác (adapter xác minh vùng xoá).
+    Undo,
+    /// Phím khác sinh ra/đổi chữ — trạng thái hoàn tác hết hiệu lực (gõ tiếp không được để `Ctrl+Z`
+    /// sau đó xoá nhầm chữ vừa gõ).
+    Clear,
+    /// Phím modifier đứng riêng (Ctrl/Shift/Alt/Win/Caps) — giữ nguyên (nhấn Ctrl để bấm Z không
+    /// được làm chết undo — Q-3).
+    Keep,
+}
+
+/// Luật R-3 dùng chung 3 OS. `mac`: phím hoàn tác là `Cmd+Z` (bit `MOD_META`) thay vì `Ctrl+Z`.
+/// Caps Lock KHÔNG ảnh hưởng (E105: TSF cũ so `mods == Ctrl` tuyệt đối nên bật Caps Lock thì
+/// `Ctrl+Z` không hoàn tác được, trong khi IBus/Fcitx5/macOS bỏ qua Caps).
+#[must_use]
+pub fn undo_key(vk_: u32, mods: u32, mac: bool) -> UndoKey {
+    if crate::toggle::is_modifier_vk(vk_) {
+        return UndoKey::Keep;
+    }
+    let m = mods & !MOD_CAPS;
+    let chord = if mac {
+        textvn_core::keymap::MOD_META
+    } else {
+        MOD_CTRL
+    };
+    if vk_ == VK_Z && m == chord {
+        UndoKey::Undo
+    } else {
+        UndoKey::Clear
+    }
+}
+
+/// Trạng thái hoàn tác còn hiệu lực (áp lúc `applied_ms`, giờ `now_ms`)?
+#[must_use]
+pub fn undo_valid(applied_ms: u64, now_ms: u64) -> bool {
+    now_ms.saturating_sub(applied_ms) <= UNDO_WINDOW_MS
+}

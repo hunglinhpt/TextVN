@@ -178,7 +178,7 @@ public struct AssistUndoState: Equatable {
         self.fixedCount = fixedCount
     }
 
-    public func isValid(now: Date = Date(), timeout: TimeInterval = 5.0) -> Bool {
+    public func isValid(now: Date = Date(), timeout: TimeInterval = AssistPolicy.undoWindowSeconds) -> Bool {
         now.timeIntervalSince(timestamp) <= timeout
     }
 }

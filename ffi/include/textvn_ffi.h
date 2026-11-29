@@ -508,6 +508,16 @@ int32_t      ime_ghost_label(const uint8_t *ghost, size_t len, uint32_t gates,
 #define IME_ALIVE_APPLY_1 10
 int32_t      ime_assist_live_key(uint32_t vk, uint32_t ch, uint32_t mods);
 int32_t      ime_assist_idle_arms(uint32_t vk, uint32_t ch, uint32_t mods, int32_t vi_on);
+/* R-3 / AS-050 (E105): hoàn tác 1 bước sau tự sửa cả câu. ime_assist_undo_key: KEEP = phím modifier
+ * đứng riêng (giữ trạng thái), CLEAR = phím khác (trạng thái hết hiệu lực), UNDO = phím hoàn tác
+ * (`Ctrl+Z`; `mac` != 0 ⇒ `Cmd+Z`; bỏ qua Caps Lock). ime_assist_undo_valid: 1 = còn trong cửa sổ
+ * IME_ASSIST_UNDO_WINDOW_MS kể từ lúc áp bản sửa. */
+#define IME_AUNDO_KEEP  0
+#define IME_AUNDO_CLEAR 1
+#define IME_AUNDO_UNDO  2
+#define IME_ASSIST_UNDO_WINDOW_MS 5000
+int32_t      ime_assist_undo_key(uint32_t vk, uint32_t mods, int32_t mac);
+int32_t      ime_assist_undo_valid(uint64_t applied_ms, uint64_t now_ms);
 /* ---- SF-7 (P0-6 §5): bộ chọn Emoji DÙNG CHUNG 3 OS (`textvn_session::emoji::EmojiPicker`) ----
  * Adapter chỉ ánh xạ phím ⇒ IME_EPK_KEY_*, vẽ theo ime_emoji_view_v1, chèn glyph khi nhận
  * IME_EPK_COMMIT. Tìm/MRU qua engine của `inst` (MRU chung với `:shortcode:` + Dream RSI G19).

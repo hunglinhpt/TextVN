@@ -579,6 +579,10 @@ final class AssistTests: XCTestCase {
 
         // Cmd+C: không phải Z
         XCTAssertFalse(TextVNInputController.isCmdZ(mods: FFI.modMeta, keyCode: 0x08))
+
+        // E105: Caps Lock không làm mất Cmd+Z (luật chung với Windows/Linux).
+        XCTAssertTrue(TextVNInputController.isCmdZ(mods: FFI.modMeta | FFI.modCaps, keyCode: 0x06))
+        XCTAssertEqual(AssistPolicy.undoWindowSeconds, 5.0)
     }
 
     func testControllerAssistUndoExpiresAfterTimeout() {

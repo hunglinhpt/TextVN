@@ -459,7 +459,7 @@ static void apply_assist_candidate(TextVNIbusEngine *self, guint index) {
 static gboolean apply_assist_undo(TextVNIbusEngine *self) {
     if (!self || !self->inst || !self->assist_undo_valid) return FALSE;
     guint64 now_ms = (guint64)(g_get_monotonic_time() / 1000);
-    if (now_ms - self->assist_undo_timestamp_ms > 5000) {
+    if (!ime_assist_undo_valid(self->assist_undo_timestamp_ms, now_ms)) {
         self->assist_undo_valid = FALSE;
         return FALSE;
     }
@@ -1199,6 +1199,24 @@ static gboolean process_key_inner(IBusEngine *engine, guint keyval, guint keycod
                                    which == LC_MOD_NONE && is_space && ctrl_down && shift_down);
     }
     if (which != LC_MOD_NONE) return FALSE; /* modifier đứng riêng: không commit */
+
+    /* R-3/R-4 (AS-050, E105): hoàn tác tự sửa cả câu — luật MỘT nguồn `ime_assist_undo_key`
+     * (Ctrl+Z, bỏ qua Caps Lock; mọi phím KHÁC huỷ state). Đứng TRƯỚC phím của danh sách gợi ý
+     * sống: Esc đóng danh sách cũng huỷ state như TSF/macOS. */
+    {
+        uint32_t uvk = 0, uch = 0;
+        textvn_ibus_map_key(keyval, &uvk, &uch);
+        int32_t undo = ime_assist_undo_key(uvk, textvn_ibus_mods(state), 0);
+        if (undo == IME_AUNDO_UNDO) {
+            if (apply_assist_undo(self)) {
+                self->esh_route = LC_ESH_RESYNC;
+                return TRUE;
+            }
+        } else if (undo == IME_AUNDO_CLEAR) {
+            self->assist_undo_valid = FALSE;
+        }
+    }
+
     /* R2-134: bản xem trước chỉ sống tới phím kế tiếp (vẽ lại sau phím gõ). */
     hide_preview(self);
 
@@ -1227,20 +1245,6 @@ static gboolean process_key_inner(IBusEngine *engine, guint keyval, guint keycod
     }
 
     uint32_t mods = textvn_ibus_mods(state);
-
-    /* R-4 (AS-050): Ctrl+Z hoàn tác tự sửa cả câu (1 bước, hạn 5 s).
-     * R-3: mọi phím KHÁC => huỷ state hoàn tác. */
-    gboolean is_assist_undo_chord =
-        ((state & (IBUS_CONTROL_MASK | IBUS_MOD1_MASK | IBUS_SUPER_MASK | IBUS_SHIFT_MASK)) == IBUS_CONTROL_MASK) &&
-        (keyval == IBUS_KEY_z || keyval == IBUS_KEY_Z);
-    if (is_assist_undo_chord) {
-        if (apply_assist_undo(self)) {
-            self->esh_route = LC_ESH_RESYNC;
-            return TRUE;
-        }
-    } else {
-        self->assist_undo_valid = FALSE;
-    }
 
     /* Ctrl+Shift+Space (ADR-011). */
     if ((mods & (IME_MOD_CTRL | IME_MOD_SHIFT)) == (IME_MOD_CTRL | IME_MOD_SHIFT) &&

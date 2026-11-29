@@ -6,7 +6,9 @@
 
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
-use textvn_session::assist::{idle_arms, live_action_vk_ch, OverlayAction};
+use textvn_session::assist::{
+    idle_arms, live_action_vk_ch, undo_key, undo_valid, OverlayAction, UndoKey,
+};
 use textvn_session::compose::KeyKind;
 
 // Kết quả `ime_assist_live_key` (KEEP/DISMISS/CLOSE/APPLY_1 khớp `LC_LIVE_*` của Linux).
@@ -39,9 +41,55 @@ pub(crate) fn ime_assist_idle_arms_impl(vk: u32, ch: u32, mods: u32, vi_on: i32)
     .unwrap_or(0)
 }
 
+// Kết quả `ime_assist_undo_key` (R-3 / AS-050).
+pub const IME_AUNDO_KEEP: i32 = 0;
+pub const IME_AUNDO_CLEAR: i32 = 1;
+pub const IME_AUNDO_UNDO: i32 = 2;
+/// Cửa sổ hoàn tác tự sửa câu (ms) — `textvn_session::assist::UNDO_WINDOW_MS`.
+pub const IME_ASSIST_UNDO_WINDOW_MS: i64 = textvn_session::assist::UNDO_WINDOW_MS as i64;
+
+/// Thân `ime_assist_undo_key`: phím tới ảnh hưởng trạng thái hoàn tác thế nào. `mac` ≠ 0 ⇒ phím
+/// hoàn tác là `Cmd+Z`. Lỗi nội bộ ⇒ `IME_AUNDO_CLEAR` (fail-safe: không bao giờ hoàn tác nhầm).
+pub(crate) fn ime_assist_undo_key_impl(vk: u32, mods: u32, mac: i32) -> i32 {
+    match catch_unwind(AssertUnwindSafe(|| undo_key(vk, mods, mac != 0))) {
+        Ok(UndoKey::Keep) => IME_AUNDO_KEEP,
+        Ok(UndoKey::Undo) => IME_AUNDO_UNDO,
+        Ok(UndoKey::Clear) | Err(_) => IME_AUNDO_CLEAR,
+    }
+}
+
+/// Thân `ime_assist_undo_valid`: 1 = còn trong cửa sổ hoàn tác. Lỗi nội bộ ⇒ 0 (fail-safe).
+pub(crate) fn ime_assist_undo_valid_impl(applied_ms: u64, now_ms: u64) -> i32 {
+    catch_unwind(AssertUnwindSafe(|| {
+        i32::from(undo_valid(applied_ms, now_ms))
+    }))
+    .unwrap_or(0)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sf5_abi_undo_rule() {
+        assert_eq!(ime_assist_undo_key_impl(0x5A, 0x2, 0), IME_AUNDO_UNDO);
+        assert_eq!(
+            ime_assist_undo_key_impl(0x5A, 0x2 | 0x20, 0),
+            IME_AUNDO_UNDO,
+            "E105 Caps"
+        );
+        assert_eq!(
+            ime_assist_undo_key_impl(0x5A, 0x10, 1),
+            IME_AUNDO_UNDO,
+            "macOS Cmd+Z"
+        );
+        assert_eq!(ime_assist_undo_key_impl(0x5A, 0x2, 1), IME_AUNDO_CLEAR);
+        assert_eq!(ime_assist_undo_key_impl(0x11, 0x2, 0), IME_AUNDO_KEEP);
+        assert_eq!(ime_assist_undo_key_impl(0x41, 0, 0), IME_AUNDO_CLEAR);
+        assert_eq!(ime_assist_undo_valid_impl(0, 5_000), 1);
+        assert_eq!(ime_assist_undo_valid_impl(0, 5_001), 0);
+        assert_eq!(IME_ASSIST_UNDO_WINDOW_MS, 5_000);
+    }
 
     #[test]
     fn sf5_abi_live_key_codes() {

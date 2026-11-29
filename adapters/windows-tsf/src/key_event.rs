@@ -664,10 +664,11 @@ fn guarded_option<T>(f: impl FnOnce() -> Option<T>) -> Option<T> {
 ///   `Ctrl+Z` ngay sau đó **không bao giờ** hoàn tác được (Q-3 — lệch parity
 ///   Linux/macOS vốn `return` **trước** khi clear).
 /// - Phím **sinh ký tự** ⇒ **huỷ** (gõ tiếp ⇒ không xoá nhầm chữ vừa gõ).
+///
+/// Luật MỘT nguồn: `textvn_session::assist::undo_key` (SF-5, dùng chung IBus/Fcitx5/macOS).
 #[cfg(windows)]
 fn clears_assist_undo(vk: u32, mods: u32) -> bool {
-    let is_assist_undo_chord = mods == MOD_CTRL && vk == 0x5A;
-    !is_assist_undo_chord && !is_modifier_vk(vk)
+    textvn_session::assist::undo_key(vk, mods, false) == textvn_session::assist::UndoKey::Clear
 }
 
 /// Cập nhật state hoàn tác khi 1 phím tới (R-3 · Q-3) — tách riêng để **test
@@ -740,7 +741,9 @@ fn handle_key_legacy(
     //
     // Q-3: chỉ phím **sinh ký tự** mới huỷ state; phím modifier (Ctrl/Shift/…)
     // bị bỏ qua, nếu không thì nhấn Ctrl đã xoá state ⇒ undo A3 chết.
-    let is_assist_undo_chord = mods == MOD_CTRL && vk == 0x5A;
+    // E105: Caps Lock không làm mất Ctrl+Z (luật chung `undo_key`).
+    let is_assist_undo_chord =
+        textvn_session::assist::undo_key(vk, mods, false) == textvn_session::assist::UndoKey::Undo;
     update_assist_undo_state(shared, vk, mods);
     if !is_modifier_vk(vk) {
         crate::selection_check::cancel_pending();
@@ -1310,8 +1313,9 @@ mod tests {
         assert!(!clears_assist_undo(vkc::MENU, MOD_ALT));
         assert!(!clears_assist_undo(vkc::LWIN, MOD_SUPER));
         assert!(!clears_assist_undo(vkc::CAPITAL, MOD_CAPS));
-        // Chord hoàn tác.
+        // Chord hoàn tác (kể cả khi bật Caps Lock — E105).
         assert!(!clears_assist_undo(0x5A, MOD_CTRL));
+        assert!(!clears_assist_undo(0x5A, MOD_CTRL | MOD_CAPS));
         // Phím sinh ký tự ⇒ huỷ.
         assert!(clears_assist_undo(0x41, 0));
         assert!(clears_assist_undo(0x20, 0));

@@ -128,3 +128,42 @@ fn r2_129_live_vk_ch_matches_linux_rules() {
         "chord"
     );
 }
+
+/// R-3 / AS-050 + E105: luật hoàn tác tự sửa câu dùng chung 3 OS.
+#[test]
+fn e105_undo_rule_shared_and_caps_lock_independent() {
+    use textvn_session::assist::{undo_key, undo_valid, UndoKey, UNDO_WINDOW_MS, VK_Z};
+    const CTRL: u32 = 0x2;
+    const SHIFT: u32 = 0x1;
+    const CAPS: u32 = 0x20;
+    const META: u32 = 0x10;
+    // Windows/Linux: Ctrl+Z, kể cả khi bật Caps Lock (E105).
+    assert_eq!(undo_key(VK_Z, CTRL, false), UndoKey::Undo);
+    assert_eq!(undo_key(VK_Z, CTRL | CAPS, false), UndoKey::Undo);
+    assert_eq!(
+        undo_key(VK_Z, CTRL | SHIFT, false),
+        UndoKey::Clear,
+        "Ctrl+Shift+Z = redo của app"
+    );
+    assert_eq!(undo_key(VK_Z, 0, false), UndoKey::Clear, "gõ chữ z");
+    assert_eq!(undo_key(VK_Z, META, false), UndoKey::Clear);
+    // macOS: Cmd+Z.
+    assert_eq!(undo_key(VK_Z, META, true), UndoKey::Undo);
+    assert_eq!(undo_key(VK_Z, META | CAPS, true), UndoKey::Undo);
+    assert_eq!(undo_key(VK_Z, CTRL, true), UndoKey::Clear);
+    // Q-3: modifier đứng riêng giữ nguyên trạng thái.
+    for v in [
+        0x10, 0x11, 0x12, 0x14, 0x5B, 0x5C, 0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5,
+    ] {
+        assert_eq!(undo_key(v, CTRL, false), UndoKey::Keep, "vk {v:#x}");
+        assert_eq!(undo_key(v, META, true), UndoKey::Keep, "vk {v:#x}");
+    }
+    // Phím khác xoá trạng thái.
+    for v in [0x41, 0x20, 0x08, 0x0D, 0x1B, 0x25] {
+        assert_eq!(undo_key(v, 0, false), UndoKey::Clear, "vk {v:#x}");
+    }
+    // Cửa sổ 5 s, tính cả mép.
+    assert!(undo_valid(1_000, 1_000 + UNDO_WINDOW_MS));
+    assert!(!undo_valid(1_000, 1_001 + UNDO_WINDOW_MS));
+    assert!(undo_valid(5_000, 4_000), "đồng hồ lùi ⇒ không hết hạn giả");
+}

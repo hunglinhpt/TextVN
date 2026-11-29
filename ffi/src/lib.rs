@@ -1913,6 +1913,16 @@ pub extern "C" fn ime_assist_idle_arms(vk: u32, ch: u32, mods: u32, vi_on: i32) 
     assist_policy_abi::ime_assist_idle_arms_impl(vk, ch, mods, vi_on)
 }
 
+#[no_mangle]
+pub extern "C" fn ime_assist_undo_key(vk: u32, mods: u32, mac: i32) -> i32 {
+    assist_policy_abi::ime_assist_undo_key_impl(vk, mods, mac)
+}
+
+#[no_mangle]
+pub extern "C" fn ime_assist_undo_valid(applied_ms: u64, now_ms: u64) -> i32 {
+    assist_policy_abi::ime_assist_undo_valid_impl(applied_ms, now_ms)
+}
+
 // ---- SF-7 (P0-6 §5): bộ chọn Emoji dùng chung — cài đặt ở `emoji_picker_abi` ----
 
 /// Tạo bộ chọn (`IME_EPK_LAYOUT_GRID` / `IME_EPK_LAYOUT_LIST`).

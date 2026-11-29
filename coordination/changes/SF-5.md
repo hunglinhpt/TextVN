@@ -171,6 +171,19 @@
   session thì không), không được làm đỏ CI của mọi agent trước khi đọc số liệu. Bật chế độ chặt sau khi
   sửa hết lệch.
 
+### Pha 3a — luật hoàn tác tự sửa câu (R-3/AS-050) MỘT nguồn — XONG
+- **`session/src/assist.rs`**: `undo_key(vk, mods, mac)` ⇒ `Undo`/`Clear`/`Keep`, `undo_valid`,
+  `UNDO_WINDOW_MS` (5 s). Phím hoàn tác `Ctrl+Z` (macOS `Cmd+Z`), bỏ qua Caps Lock; modifier đứng riêng
+  giữ trạng thái (Q-3); phím khác huỷ.
+- **E105**: Windows so `mods == Ctrl` tuyệt đối nên bật Caps Lock thì `Ctrl+Z` không hoàn tác được;
+  Fcitx5 chỉ khớp keysym `z` thường; IBus/Fcitx5 xét hoàn tác sau phím của danh sách gợi ý sống nên
+  `Esc` không huỷ state. Ba bản luật viết tay giờ thành một.
+- **TSF** dùng thẳng; **C ABI** `ime_assist_undo_key`/`ime_assist_undo_valid` +
+  `IME_ASSIST_UNDO_WINDOW_MS` (`verify` 57 export) cho IBus/Fcitx5 (VK canonical, đặt trước phím danh
+  sách sống) và macOS (`AssistPolicy.undoKey`, `isCmdZ`, `AssistUndoState.isValid`).
+- **Test**: `e105_undo_rule_shared_and_caps_lock_independent`, `sf5_abi_undo_rule`, TSF `q3_*` thêm ca
+  Caps, macOS `testCmdZDetection` thêm ca Caps.
+
 ### Còn lại (pha 2c+)
 - **Shadow thật**: IBus/Fcitx5/IMK tạo session `ENGINE` song song, so lệnh từng phím với mã cũ
   (`TEXTVN_SESSION_SHADOW`), e2e 0 lệch, rồi bật mặc định; TSF dùng `Session::with_engine` trực tiếp.
@@ -366,6 +379,19 @@ Read the key path of ALL 3 old adapters (not just the simulator) before running 
   step summary), not CI-red: the first real run on CUAS/RichEdit may still show known gaps (TSF resets
   the engine after a gated chord, the session does not), and must not turn every agent's CI red before
   the numbers are read. Strict mode follows once all mismatches are fixed.
+
+### Phase 3a — the auto-fix undo rule (R-3/AS-050) from ONE source — DONE
+- **`session/src/assist.rs`**: `undo_key(vk, mods, mac)` ⇒ `Undo`/`Clear`/`Keep`, `undo_valid`,
+  `UNDO_WINDOW_MS` (5 s). The undo key is `Ctrl+Z` (macOS `Cmd+Z`), Caps Lock ignored; a lone modifier
+  keeps the state (Q-3); any other key clears it.
+- **E105**: Windows compared `mods == Ctrl` exactly, so with Caps Lock on `Ctrl+Z` could not undo;
+  Fcitx5 only matched the lowercase keysym `z`; IBus/Fcitx5 checked undo after the live suggestion-list
+  keys, so `Esc` did not clear the state. Three hand-written rules are now one.
+- **TSF** uses it directly; the **C ABI** `ime_assist_undo_key`/`ime_assist_undo_valid` +
+  `IME_ASSIST_UNDO_WINDOW_MS` (`verify` 57 exports) serves IBus/Fcitx5 (canonical VK, placed before the
+  live-list keys) and macOS (`AssistPolicy.undoKey`, `isCmdZ`, `AssistUndoState.isValid`).
+- **Tests**: `e105_undo_rule_shared_and_caps_lock_independent`, `sf5_abi_undo_rule`, TSF `q3_*` with a
+  Caps case, macOS `testCmdZDetection` with a Caps case.
 
 ### Remaining (phase 2c+)
 - **Real shadow**: IBus/Fcitx5/IMK create an `ENGINE` session alongside, compare commands per key with

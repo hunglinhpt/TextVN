@@ -614,9 +614,11 @@ impl AssistUndoState {
         }
     }
 
-    /// Kiểm tra trạng thái Undo có còn hiệu lực không (trong vòng 5 giây).
+    /// Kiểm tra trạng thái Undo có còn hiệu lực không (cửa sổ chung
+    /// `textvn_session::assist::UNDO_WINDOW_MS` — 5 giây).
     pub fn is_valid(&self) -> bool {
-        self.timestamp.elapsed() <= std::time::Duration::from_secs(5)
+        self.timestamp.elapsed()
+            <= std::time::Duration::from_millis(textvn_session::assist::UNDO_WINDOW_MS)
     }
 }
 

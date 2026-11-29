@@ -1456,10 +1456,10 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
         return false
     }
 
+    /// R-3 / AS-050 (E105): luật MỘT nguồn `AssistPolicy.undoKey` (Cmd+Z, bỏ qua Caps Lock).
     static func isCmdZ(mods: UInt32, keyCode: UInt16) -> Bool {
-        let hasCmd = (mods & FFI.modMeta) != 0
-        let noOtherMods = (mods & (FFI.modCtrl | FFI.modAlt | FFI.modShift)) == 0
-        return hasCmd && noOtherMods && keyCode == 0x06
+        guard let vk = KeyMapMacGenerated.canonicalVK(UInt32(keyCode)) else { return false }
+        return AssistPolicy.undoKey(vk: vk, mods: mods) == .undo
     }
 
     // ------------------------------------------------------------- IMK candidate panel

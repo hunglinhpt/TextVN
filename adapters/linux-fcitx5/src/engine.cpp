@@ -1123,7 +1123,7 @@ bool TextVNEngine::checkAndApplyAssist(TextVNState *st, uint32_t triggerChar,
  * gõ lại sau khi sửa (nếu người dùng đã gõ thêm ⇒ không xoá nhầm chữ). */
 bool TextVNEngine::applyAssistUndo(TextVNState *st) {
     if (!st || !st->ic || !st->inst || !st->assistUndoValid) return false;
-    if (nowMs() - st->assistUndoTimestampMs > 5000) {
+    if (!ime_assist_undo_valid(st->assistUndoTimestampMs, nowMs())) {
         st->assistUndoValid = false; /* hết hạn ⇒ để Ctrl+Z tới app */
         return false;
     }
@@ -1303,6 +1303,24 @@ bool TextVNEngine::handleKey(TextVNState *st, const fcitx::Key &key, fcitx::KeyS
                                    which == LC_MOD_NONE && isSpace && ctrlDown && shiftDown);
     }
     if (which != LC_MOD_NONE) return false;
+
+    /* R-3/R-4 (AS-050, E105): hoàn tác tự sửa cả câu — luật MỘT nguồn `ime_assist_undo_key`
+     * (Ctrl+Z theo VK canonical, bỏ qua Caps Lock — trước đây chỉ khớp keysym `z` thường; mọi phím
+     * KHÁC huỷ state). Đứng TRƯỚC phím của danh sách gợi ý sống như TSF/macOS. */
+    {
+        uint32_t uvk = 0, uch = 0;
+        mapFcitxKey(key, &uvk, &uch);
+        const int32_t undo = ime_assist_undo_key(uvk, fcitxMods(states), 0);
+        if (undo == IME_AUNDO_UNDO) {
+            if (applyAssistUndo(st)) {
+                st->eshRoute = LC_ESH_RESYNC;
+                return true;
+            }
+        } else if (undo == IME_AUNDO_CLEAR) {
+            st->assistUndoValid = false;
+        }
+    }
+
     /* R2-134: bản xem trước chỉ sống tới phím kế tiếp (vẽ lại sau phím gõ). */
     hidePreview(st);
 
@@ -1339,21 +1357,6 @@ bool TextVNEngine::handleKey(TextVNState *st, const fcitx::Key &key, fcitx::KeyS
     /* Caps Lock bật: engine coi phím dấu Telex viết hoa là phím dấu (VIEETJ → VIỆT). */
     if (rawStates.test(fcitx::KeyState::CapsLock)) mods |= IME_MOD_CAPS;
 
-    /* R-4 (AS-050): Ctrl+Z hoàn tác tự sửa cả câu (1 bước, hạn 5 s).
-     * R-3: mọi phím KHÁC ⇒ huỷ state hoàn tác (gõ tiếp không được bị Ctrl+Z
-     * sau đó xoá nhầm chữ vừa gõ). */
-    const bool isAssistUndoChord =
-        states.test(fcitx::KeyState::Ctrl) && !states.test(fcitx::KeyState::Alt) &&
-        !states.test(fcitx::KeyState::Super) && !states.test(fcitx::KeyState::Shift) &&
-        key.sym() == FcitxKey_z;
-    if (isAssistUndoChord) {
-        if (applyAssistUndo(st)) {
-            st->eshRoute = LC_ESH_RESYNC;
-            return true;
-        }
-    } else {
-        st->assistUndoValid = false;
-    }
 
     /* Ctrl+Shift+Space (ADR-011). */
     if ((mods & (IME_MOD_CTRL | IME_MOD_SHIFT)) == (IME_MOD_CTRL | IME_MOD_SHIFT) &&
