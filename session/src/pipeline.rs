@@ -164,7 +164,7 @@ impl EngineHost {
     ///   lại đuôi gốc, ăn phím; phím khác (không phải modifier) ⇒ hết hiệu lực.
     /// - **R2-131 Ctrl+Space sửa-rồi-dự-đoán** (chạy cả Mode EN — R2-143): câu có lỗi người dùng sửa được
     ///   (kế hoạch `explicit`) và D12 khớp ⇒ sửa cả câu, ăn phím; không ⇒ engine dự đoán như Tab. Khi còn
-    ///   từ đang soạn: để engine xử lý (chưa gộp được chốt từ + sửa trong một sự kiện — R2-165).
+    ///   từ đang soạn: [`Self::ctrl_space_fix_while_composing`] (chốt từ, sửa ở timer — R2-165/R2-135).
     ///
     /// Trả `true` = đã xử lý (đã phát `EatKey`).
     fn assist_key_before_engine(
@@ -206,8 +206,11 @@ impl EngineHost {
         }
         let ctrl_space = KeyKind::classify_with_mods(vk_, ch, raw) == KeyKind::CtrlSpace
             || (self.linux() && linux_ctrl_space(vk_, ch, raw));
-        if !ctrl_space || !self.assist_configured() || self.composing() {
+        if !ctrl_space || !self.assist_configured() {
             return false;
+        }
+        if self.composing() {
+            return self.ctrl_space_fix_while_composing(out);
         }
         let Some(before) = self.surrounding.take() else {
             return false;
@@ -234,6 +237,46 @@ impl EngineHost {
             }
             _ => false,
         }
+    }
+
+    /// SF-11 mục 2 — Ctrl+Space khi từ cuối còn đang soạn (R2-131): câu (kể cả từ đang soạn) có lỗi người
+    /// dùng sửa được ⇒ sự kiện này CHỈ chốt từ nguyên văn (R2-165: một commit) + hẹn
+    /// `Timer{TIMER_AUTOFIX}` sau [`crate::assist::CTRL_SPACE_FIX_DEFER_MS`] (R2-135: app Electron/Monaco
+    /// dựng lại textarea bất đồng bộ sau khi composition đóng — như Windows `schedule_deferred_fix`); bản
+    /// sửa áp ở timer qua cùng cổng D12 của Mode 2 ([`Self::apply_pending_fix`]). Engine reset ngay: kế
+    /// hoạch đã giữ đủ (đuôi gốc, bản thay, số glyph) và phím gõ tiếp không được nối vào từ đã chốt.
+    /// Câu sạch ⇒ `false` (engine dự đoán như Tab). IMK: chưa — session IMK reset engine ở mỗi cuối từ nên
+    /// câu engine giữ chỉ còn từ đang soạn (kế hoạch sẽ coi nó là đầu câu, viết hoa sai); để engine xử lý.
+    fn ctrl_space_fix_while_composing(&mut self, out: &mut Commands) -> bool {
+        use crate::SessionCommand as C;
+        if self.imk.is_some() {
+            return false;
+        }
+        let sentence = self.engine.sentence_tail(crate::assist::SENTENCE_MAX_CHARS);
+        let personal = self.engine.options_style_corrections();
+        let auto_capitalize = self.engine.options().auto_capitalize;
+        let engine = &self.engine;
+        let Some(fix) =
+            crate::assist::plan_user_fix(&sentence, self.dict(), &personal, auto_capitalize, |t| {
+                engine.glyph_len_of(&t.chars().collect::<Vec<_>>())
+            })
+        else {
+            return false;
+        };
+        self.end(out);
+        self.engine.reset();
+        // Chữ trước caret đo TRƯỚC khi chốt từ đã cũ — timer chỉ tin lần đo mới.
+        self.surrounding = None;
+        self.pending_fix = Some(fix);
+        out.push(C::TimerCancel {
+            id: crate::assist::TIMER_IDLE,
+        });
+        out.push(C::TimerStart {
+            id: crate::assist::TIMER_AUTOFIX,
+            ms: crate::assist::CTRL_SPACE_FIX_DEFER_MS,
+        });
+        out.push(C::EatKey);
+        true
     }
 
     /// Chữ trước caret do adapter đo (`SessionEvent::Surrounding`) — điều kiện D12 của bản tự sửa.
@@ -654,6 +697,14 @@ impl EngineHost {
     /// Key-down qua engine; luôn phát đúng một `EatKey`/`ForwardKey`.
     pub fn key_down(&mut self, vk_: u32, ch: u32, mods: u32, out: &mut Commands) {
         use crate::SessionCommand as C;
+        if self.pending_fix.is_some() && !is_modifier_vk(vk_) {
+            // Phím mới tới trước timer: chữ trước caret đã/sẽ đổi ⇒ bản sửa hẹn (Mode 2 ở `.`, Ctrl+Space
+            // khi đang soạn) hết hiệu lực — không để lần đo cũ khớp D12 rồi xoá lệch vị trí.
+            self.pending_fix = None;
+            out.push(C::TimerCancel {
+                id: crate::assist::TIMER_AUTOFIX,
+            });
+        }
         if self.assist_key_before_engine(vk_, ch, mods, out) {
             return;
         }

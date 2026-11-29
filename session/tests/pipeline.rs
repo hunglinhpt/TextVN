@@ -917,3 +917,127 @@ fn e112_idle_check_skips_pending_comma_like_windows() {
     // Câu ≥ 3 từ có lỗi lặp từ ⇒ hiện.
     assert!(!idle_items("tooi tooi ddi ").is_empty());
 }
+
+/// SF-11 mục 2 (R2-131 + R2-165 + R2-135): Ctrl+Space khi từ cuối còn đang soạn — sự kiện phím CHỈ chốt từ
+/// nguyên văn (một commit, không xoá) và hẹn `TIMER_AUTOFIX`; bản sửa áp ở timer qua cổng D12. Phím mới
+/// tới trước timer huỷ bản sửa hẹn (không xoá lệch vị trí); câu sạch ⇒ engine xử lý như cũ. IMK: session
+/// reset engine ở mỗi cuối từ (câu chỉ còn từ đang soạn ⇒ sẽ viết hoa sai "học" → "Học") ⇒ chưa chiếm phím.
+#[test]
+fn sf11_ctrl_space_while_composing_commits_word_then_fixes_at_timer() {
+    use textvn_session::assist::{CTRL_SPACE_FIX_DEFER_MS, TIMER_AUTOFIX};
+    const CTRL: u32 = 0x2;
+    let cfg = textvn_config::parse_config(
+        r#"{"config_version":1,"auto_capitalize":false,"assist":{"mode":"highlight"}}"#,
+    )
+    .unwrap();
+    let mk = |imk: bool| {
+        let opts = options_from_config(cfg.clone());
+        let mut s = if imk {
+            Session::with_engine_imk(
+                Caps::none(),
+                opts,
+                textvn_session::imk::ImkStrategy::Preedit,
+            )
+        } else {
+            Session::with_engine(Caps::none(), ComposePolicy::TSF, opts)
+        };
+        s.host_mut()
+            .unwrap()
+            .set_assist_settings(cfg.assist.clone());
+        s
+    };
+    let timer = |s: &mut Session| {
+        s.event(SessionEvent::Timer {
+            id: TIMER_AUTOFIX,
+            now_ms: 9_000,
+        })
+        .into_vec()
+    };
+    // IMK: Trợ lý không chiếm Ctrl+Space khi đang soạn (thiếu ngữ cảnh câu) — không hẹn sửa.
+    let mut s = mk(true);
+    let _ = type_str(&mut s, "tooi tooi ddi hojc");
+    let c = down(&mut s, 0x20, ' ', CTRL).into_vec();
+    assert!(
+        !c.iter().any(|c| matches!(
+            c,
+            SessionCommand::TimerStart {
+                id: TIMER_AUTOFIX,
+                ..
+            }
+        )),
+        "IMK: {c:?}"
+    );
+    {
+        let imk = false; // TSF (Linux cùng đường composer)
+                         // 1. Lặp từ, từ cuối "học" còn đang soạn ⇒ chốt "học", hẹn timer, ăn phím, chưa xoá gì.
+        let mut s = mk(imk);
+        let _ = type_str(&mut s, "tooi tooi ddi hojc");
+        let c = down(&mut s, 0x20, ' ', CTRL).into_vec();
+        assert_eq!(commits(&c), vec!["học".to_string()], "imk={imk}: {c:?}");
+        assert_eq!(decision(&c), Some(&SessionCommand::EatKey), "{c:?}");
+        assert!(
+            c.contains(&SessionCommand::TimerStart {
+                id: TIMER_AUTOFIX,
+                ms: CTRL_SPACE_FIX_DEFER_MS,
+            }),
+            "{c:?}"
+        );
+        assert!(
+            !c.iter()
+                .any(|c| matches!(c, SessionCommand::DeleteBefore { .. })),
+            "R2-165: không xoá trong sự kiện đã chốt từ: {c:?}"
+        );
+        // Timer: chữ trước caret đúng câu gốc ⇒ xoá + gõ lại bản sửa (bỏ từ lặp).
+        let _ = s.event(SessionEvent::Surrounding {
+            before: "tôi tôi đi học",
+        });
+        let t = timer(&mut s);
+        assert!(
+            t.iter()
+                .any(|c| matches!(c, SessionCommand::DeleteBefore { .. })),
+            "imk={imk}: {t:?}"
+        );
+        let rep = commits(&t);
+        assert_eq!(rep.len(), 1, "{t:?}");
+        let low = rep[0].to_lowercase();
+        assert!(
+            low.contains("tôi đi học") && !low.contains("tôi tôi"),
+            "imk={imk}: {rep:?} {t:?} {c:?}"
+        );
+        assert!(s.host().unwrap().applied_fix().is_some());
+
+        // 2. Gõ tiếp trước timer ⇒ huỷ bản sửa hẹn; timer sau đó không xoá gì dù lần đo cũ khớp.
+        let mut s = mk(imk);
+        let _ = type_str(&mut s, "tooi tooi ddi hojc");
+        let _ = down(&mut s, 0x20, ' ', CTRL);
+        let _ = s.event(SessionEvent::Surrounding {
+            before: "tôi tôi đi học",
+        });
+        let k = down(&mut s, 0x41, 'a', 0).into_vec();
+        assert!(
+            k.contains(&SessionCommand::TimerCancel { id: TIMER_AUTOFIX }),
+            "{k:?}"
+        );
+        let t = timer(&mut s);
+        assert!(
+            !t.iter()
+                .any(|c| matches!(c, SessionCommand::DeleteBefore { .. })),
+            "imk={imk}: {t:?}"
+        );
+
+        // 3. Câu sạch đang soạn ⇒ Trợ lý không chiếm phím, không hẹn timer sửa.
+        let mut s = mk(imk);
+        let _ = type_str(&mut s, "Tooi ddi hojc");
+        let c = down(&mut s, 0x20, ' ', CTRL).into_vec();
+        assert!(
+            !c.iter().any(|c| matches!(
+                c,
+                SessionCommand::TimerStart {
+                    id: TIMER_AUTOFIX,
+                    ..
+                }
+            )),
+            "imk={imk}: {c:?}"
+        );
+    }
+}

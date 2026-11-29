@@ -567,6 +567,10 @@ pub fn plan_auto_fix(
     )
 }
 
+/// Ctrl+Space khi từ cuối còn đang soạn (SF-11 mục 2): hẹn sửa câu sau khi chốt từ (R2-135 — đủ để
+/// Chromium/Monaco nhận chữ vừa chốt và vẽ lại textarea; khớp `DEFERRED_FIX_MS` của Windows).
+pub const CTRL_SPACE_FIX_DEFER_MS: u32 = 120;
+
 /// Kế hoạch "sửa hết" do người dùng chủ động (Ctrl+Space — R2-131): kiểm loại `OnDemand` (≥ 1 từ) và
 /// gồm cả lỗi chỉ-gợi-ý có cách sửa máy móc (`explicit`).
 #[must_use]
