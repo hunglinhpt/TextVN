@@ -3,12 +3,13 @@
   "platform": "linux",
   "target": "aarch64-unknown-linux-gnu",
   "triple": "aarch64-unknown-linux-gnu",
-  "run": "46109812388",
+  "run": "46265093246",
   "regression_pct": 10,
   "measurements": [
-    {"name":"ime_key","samples":20000,"p50_ns":625,"p99_ns":638,"mean_ns":628,"budget_ns":500000},
-    {"name":"parse_config","samples":5000,"p50_ns":1695,"p99_ns":1866,"mean_ns":1702,"budget_ns":0},
+    {"name":"ime_key","samples":20000,"p50_ns":581,"p99_ns":590,"mean_ns":583,"budget_ns":500000},
+    {"name":"session_event","samples":20000,"p50_ns":3419,"p99_ns":3681,"mean_ns":3427,"budget_ns":0},
+    {"name":"parse_config","samples":5000,"p50_ns":1888,"p99_ns":2023,"mean_ns":1891,"budget_ns":0},
     {"name":"ime_strategy_resolve","samples":20000,"p50_ns":14,"p99_ns":15,"mean_ns":14,"budget_ns":2000000}
   ],
-  "dream_rsi": {"baseline_keys":9469,"actual_keys":8782,"saved_keys":687,"savings_rate_pct":7,"bench_baseline":315,"bench_saved":18,"vi_baseline":6598,"vi_saved":524,"en_baseline":2556,"en_saved":145,"ghosts_shown":3185,"ghosts_good":480,"ghosts_judgeable":2569,"good_midword":80,"vi_ghosts_shown":2066,"vi_ghosts_good":171,"vi_actual":6074,"en_ghosts_shown":1012,"en_ghosts_good":285,"en_actual":2411,"max_chain":2,"chained_accepts":6,"invariant_breaks":0,"diverged":0,"vi_sentences":106,"vi_rejected":0,"en_sentences":55,"en_rejected":0,"accepts":395,"engine_chars_saved":944}
+  "dream_rsi": {"baseline_keys":9469,"actual_keys":8782,"saved_keys":687,"savings_rate_pct":7,"bench_baseline":315,"bench_saved":18,"vi_baseline":6598,"vi_saved":524,"en_baseline":2556,"en_saved":145,"ghosts_shown":2721,"ghosts_good":480,"ghosts_judgeable":2105,"good_midword":80,"vi_ghosts_shown":1697,"vi_ghosts_good":171,"vi_actual":6074,"en_ghosts_shown":920,"en_ghosts_good":285,"en_actual":2411,"max_chain":2,"chained_accepts":6,"invariant_breaks":0,"diverged":0,"vi_sentences":106,"vi_rejected":0,"en_sentences":55,"en_rejected":0,"accepts":395,"engine_chars_saved":944,"learn_vi_first":624,"learn_vi_session":635,"learn_vi_restart":754,"learn_en_first":223,"learn_en_session":237,"learn_en_restart":438,"learn_vi_profile_words":200,"learn_en_profile_words":125}
 }
