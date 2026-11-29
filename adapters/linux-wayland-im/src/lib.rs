@@ -4,5 +4,5 @@
 
 pub mod apply;
 
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", feature = "wayland"))]
 pub mod wl;

@@ -18,11 +18,24 @@ textvn-session = { path = "../../session" }
 textvn-core = { path = "../../core" }
 textvn-config = { path = "../../config" }
 
+# E117: phần Wayland thật (giao thức + libxkbcommon — cần `libxkbcommon-dev` lúc LINK) chỉ build khi bật feature
+# `wayland`. Mặc định tắt ⇒ `cargo test --workspace` trên MỌI runner Linux (ci-shared, ci-linux, release, distro E2E)
+# không cần thư viện hệ thống mới; phần thuần `apply` vẫn luôn được test. ci-wayland bật feature.
+[features]
+default = []
+wayland = [
+    "dep:wayland-client",
+    "dep:wayland-protocols-misc",
+    "dep:wayland-protocols",
+    "dep:xkbcommon",
+    "dep:libc",
+]
+
 # Chỉ Linux mới kéo giao thức Wayland + libxkbcommon (có sẵn trên mọi desktop Wayland — không thêm runtime).
 [target.'cfg(target_os = "linux")'.dependencies]
-wayland-client = "0.31"
-wayland-protocols-misc = { version = "0.3", features = ["client"] }
-xkbcommon = "0.9"
-libc = "0.2"
+wayland-client = { version = "0.31", optional = true }
+wayland-protocols-misc = { version = "0.3", features = ["client"], optional = true }
+xkbcommon = { version = "0.9", optional = true }
+libc = { version = "0.2", optional = true }
 # WL-1c: bin thử wl-textprobe (app text-input-v3 + xdg-shell) cho e2e Sway headless trên CI.
-wayland-protocols = { version = "0.32", features = ["client", "unstable"] }
+wayland-protocols = { version = "0.32", features = ["client", "unstable"], optional = true }

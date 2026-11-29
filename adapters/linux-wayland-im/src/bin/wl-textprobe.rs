@@ -4,12 +4,12 @@
 //! lại qua `wl_keyboard` (Space, Backspace…). Hết `--seconds` thì in văn bản cuối (một dòng) ra stdout.
 //! Chỉ dùng cho kiểm thử — văn bản là chuỗi phím giả lập của CI, không phải người dùng (G8).
 
-#[cfg(not(target_os = "linux"))]
+#[cfg(not(all(target_os = "linux", feature = "wayland")))]
 fn main() {
-    eprintln!("wl-textprobe chỉ chạy trên Linux (Wayland).");
+    eprintln!("wl-textprobe: chỉ chạy trên Linux và cần build với `--features wayland` (E117).");
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", feature = "wayland"))]
 fn main() -> std::process::ExitCode {
     match probe::run() {
         Ok(text) => {
@@ -23,7 +23,7 @@ fn main() -> std::process::ExitCode {
     }
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", feature = "wayland"))]
 mod probe {
     use std::os::fd::{AsFd, AsRawFd, FromRawFd, OwnedFd};
     use std::time::{Duration, Instant};

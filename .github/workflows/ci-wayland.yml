@@ -57,10 +57,11 @@ jobs:
           sudo apt-get install -y --no-install-recommends sway wtype libxkbcommon-dev
           sway --version
       - name: Build (bộ gõ + app thử)
-        run: cargo build --locked -p textvn-wayland-im --bins
+        # E117: phần Wayland thật sau feature `wayland` (cần libxkbcommon-dev lúc link).
+        run: cargo build --locked -p textvn-wayland-im --bins --features wayland
       - name: Test thuần (apply + xkb)
         run: |
-          cargo test --locked -p textvn-wayland-im
+          cargo test --locked -p textvn-wayland-im --features wayland
           cargo test --locked -p textvn-session --test xkb
       - name: E2E gõ tiếng Việt qua input-method-v2 (Sway headless)
         run: tools/e2e/wayland-im-e2e.sh target/debug
