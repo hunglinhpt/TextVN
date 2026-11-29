@@ -540,7 +540,10 @@ mod tests {
                         let b = &out.arena[cmd.text_off as usize..][..cmd.text_len as usize];
                         commits.push_str(std::str::from_utf8(b).unwrap());
                     }
-                    if kind == IME_SEV_KEYDOWN {
+                    // Quyết định phím (chữ mờ đi sau — SF-10 mục 2).
+                    if kind == IME_SEV_KEYDOWN
+                        && (cmd.kind == IME_SCMD_EAT_KEY || cmd.kind == IME_SCMD_FORWARD_KEY)
+                    {
                         last = cmd.kind;
                     }
                 }

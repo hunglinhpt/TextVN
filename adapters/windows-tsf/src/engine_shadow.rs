@@ -126,6 +126,11 @@ impl EngineShadow {
         self.inner.legacy_sent(del, text);
     }
 
+    /// Mã cũ vừa vẽ lại chữ mờ (`update_ghost`): `peek` của engine cũ + cổng đã đo (SF-10 mục 2).
+    pub fn legacy_ghost(&mut self, peek: Option<&str>, gates: u32) {
+        self.inner.legacy_ghost(peek, gates);
+    }
+
     /// Mã cũ đổi document NGOÀI phím ⇒ resync ngay; trong phím thì [`Self::note`] đã lo.
     pub fn resync_if_idle(&mut self) {
         self.tick();

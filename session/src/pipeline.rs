@@ -38,6 +38,11 @@ pub struct EngineHost {
     last_down_action: u32,
     /// SF-SO pha 2d: chế độ IMK (macOS) — `Some` thì phím đi đường `plan_imk` thay `Composer`.
     imk: Option<ImkHost>,
+    /// SF-10 mục 2 (khối ghost P0-6 §5): Trợ lý đang hiện — cổng `ASSIST_VISIBLE` của chữ mờ (adapter
+    /// báo qua [`Self::set_assist_visible`] cho tới khi Trợ lý vào session).
+    assist_visible: bool,
+    /// E79: chữ mờ hoãn tới key-up của phím (vk) này.
+    ghost_after_up: Option<u32>,
 }
 
 impl std::fmt::Debug for EngineHost {
@@ -96,6 +101,77 @@ impl EngineHost {
             last_preedit: Vec::new(),
             last_down_action: textvn_core::ACTION_PASS,
             imk: None,
+            assist_visible: false,
+            ghost_after_up: None,
+        }
+    }
+
+    /// Trợ lý đang hiện / vừa ẩn (cổng chữ mờ `ASSIST_VISIBLE`).
+    pub fn set_assist_visible(&mut self, visible: bool) {
+        self.assist_visible = visible;
+    }
+
+    /// Cổng chữ mờ session biết được (P0-6 §5): ô secure, terminal, Trợ lý đang hiện, tiếng Việt tắt
+    /// mà gợi ý cũng tắt. `TEXT_AFTER_CARET` là phép đo của OS — adapter áp khi vẽ.
+    #[must_use]
+    pub fn ghost_gates(&self) -> u32 {
+        use crate::ghost::gate;
+        let mut g = 0;
+        if self.ctx.secure {
+            g |= gate::SECURE;
+        }
+        if self.ctx.field_role == textvn_strategy::IME_FIELD_TERMINAL {
+            g |= gate::TERMINAL;
+        }
+        if self.assist_visible {
+            g |= gate::ASSIST_VISIBLE;
+        }
+        if !(self.ctx.enabled || self.engine.options().suggest_vn_complete) {
+            g |= gate::SUGGEST_OFF;
+        }
+        g
+    }
+
+    /// Chữ mờ hiện tại (R2-173: đúng phần Tab sẽ nối) sau cổng; rỗng = ẩn.
+    #[must_use]
+    pub fn ghost_now(&self) -> String {
+        crate::ghost::ghost_text(self.engine.peek_completion().as_deref(), self.ghost_gates())
+            .unwrap_or_default()
+    }
+
+    /// Sau quyết định của key-down: vẽ chữ mờ ngay, hoãn tới key-up (E79) hoặc giữ nguyên (R2-134).
+    fn ghost_after_down(&mut self, key: KeyKind, vk_: u32, out: &mut Commands) {
+        use crate::ghost::{ghost_timing, GhostTiming};
+        use crate::SessionCommand as C;
+        let eaten = out.decision().unwrap_or(false);
+        let mut timing = ghost_timing(key, eaten);
+        if self.imk.is_some() && timing == GhostTiming::AfterKeyUp {
+            // IMK không nhận key-up và vẽ ở bảng ứng viên (không neo caret) ⇒ vẽ ngay như
+            // `updatePredictionPreview` của mã cũ.
+            timing = GhostTiming::Now;
+        }
+        match timing {
+            GhostTiming::Now => {
+                self.ghost_after_up = None;
+                out.push(C::Ghost {
+                    text: self.ghost_now(),
+                });
+            }
+            GhostTiming::AfterKeyUp => {
+                self.ghost_after_up = Some(vk_);
+                out.push(C::GhostAfterKeyUp);
+            }
+            GhostTiming::Keep => {}
+        }
+    }
+
+    /// Key-up của phím đang hoãn chữ mờ (E79) ⇒ vẽ.
+    fn ghost_after_key_up(&mut self, vk_: u32, out: &mut Commands) {
+        if self.ghost_after_up == Some(vk_) {
+            self.ghost_after_up = None;
+            out.push(crate::SessionCommand::Ghost {
+                text: self.ghost_now(),
+            });
         }
     }
 
@@ -296,14 +372,20 @@ impl EngineHost {
         if plan.reset_engine {
             self.engine.reset();
         }
+        self.ghost_after_down(key, vk_, out);
     }
 
     /// Key-up qua engine (Ctrl tap RESTORE, chốt từ ở key-up).
     pub fn key_up(&mut self, vk_: u32, ch: u32, mods: u32, out: &mut Commands) {
         if self.imk.is_some() {
             self.imk_key_up(vk_, ch, mods, out);
-            return;
+        } else {
+            self.compose_key_up(vk_, ch, mods, out);
         }
+        self.ghost_after_key_up(vk_, out);
+    }
+
+    fn compose_key_up(&mut self, vk_: u32, ch: u32, mods: u32, out: &mut Commands) {
         let injected = mods & MOD_INJECTED != 0;
         let raw = mods & !MOD_INJECTED;
         let outcome = self.engine.key(&KeyEvent {
@@ -403,6 +485,7 @@ impl EngineHost {
             !forward
         };
         out.push(if eaten { C::EatKey } else { C::ForwardKey });
+        self.ghost_after_down(KeyKind::classify_with_mods(vk_, ch, raw), vk_, out);
     }
 
     /// IMK key-up: chỉ Ctrl đứng riêng (Ctrl tap ≤ 400 ms đã được `Session` lọc — E103) ⇒ engine thấy

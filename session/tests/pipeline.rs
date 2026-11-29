@@ -46,6 +46,13 @@ fn type_str(s: &mut Session, text: &str) -> Vec<SessionCommand> {
     all
 }
 
+/// Quyết định phím cuối cùng (bỏ qua lệnh chữ mờ đi sau — SF-10 mục 2).
+fn decision(cmds: &[SessionCommand]) -> Option<&SessionCommand> {
+    cmds.iter()
+        .rev()
+        .find(|c| matches!(c, SessionCommand::EatKey | SessionCommand::ForwardKey))
+}
+
 fn commits(cmds: &[SessionCommand]) -> Vec<String> {
     cmds.iter()
         .filter_map(|c| match c {
@@ -61,7 +68,7 @@ fn tsf_types_word_and_commits_with_boundary() {
     let cmds = type_str(&mut s, "vieetj ");
     assert_eq!(commits(&cmds), vec!["việt ".to_string()], "{cmds:?}");
     assert!(
-        matches!(cmds.last(), Some(SessionCommand::EatKey))
+        matches!(decision(&cmds), Some(SessionCommand::EatKey))
             || cmds.iter().any(|c| matches!(c, SessionCommand::EatKey))
     );
     assert!(!s.host().unwrap().composer().is_composing());
@@ -74,7 +81,7 @@ fn linux_commits_word_then_forwards_boundary() {
     assert!(commits(&cmds).is_empty());
     let space = down(&mut s, 0x20, ' ', 0).into_vec();
     assert_eq!(commits(&space), vec!["việt".to_string()]);
-    assert_eq!(space.last(), Some(&SessionCommand::ForwardKey));
+    assert_eq!(decision(&space), Some(&SessionCommand::ForwardKey));
 }
 
 #[test]
@@ -106,7 +113,7 @@ fn chord_secure_and_injected_close_composition_and_forward() {
     type_str(&mut s, "vie");
     let chord = down(&mut s, 0x43, 'c', 0x2).into_vec(); // Ctrl+C
     assert_eq!(commits(&chord), vec!["vie".to_string()]);
-    assert_eq!(chord.last(), Some(&SessionCommand::ForwardKey));
+    assert_eq!(decision(&chord), Some(&SessionCommand::ForwardKey));
 
     let mut s = session(ComposePolicy::TSF);
     s.host_mut().unwrap().set_field(true, 0, 0, -1, "");
@@ -127,7 +134,7 @@ fn toggle_chord_eats_key_and_turns_engine_off() {
     let mut s = session(ComposePolicy::TSF);
     let cmds = down(&mut s, 0x20, ' ', 0x2 | 0x1).into_vec(); // Ctrl+Shift+Space
     assert!(cmds.contains(&SessionCommand::ModeIndicator { vi_on: false }));
-    assert_eq!(cmds.last(), Some(&SessionCommand::EatKey));
+    assert_eq!(decision(&cmds), Some(&SessionCommand::EatKey));
     assert!(!s.vi_on());
     // Tiếng Việt tắt ⇒ "aa" đi thẳng app, không thành "â".
     let typed = type_str(&mut s, "aa");
@@ -419,7 +426,7 @@ fn e104_tsf_gate_keeps_ctrl_space_and_math_altgr() {
     let cmds = down(&mut s, 0x20, ' ', CTRL).into_vec();
     assert!(
         !(commits(&cmds) == vec!["vie".to_string()]
-            && cmds.last() == Some(&SessionCommand::ForwardKey)),
+            && decision(&cmds) == Some(&SessionCommand::ForwardKey)),
         "Ctrl+Space bị xử như chord: {cmds:?}"
     );
 }
@@ -461,4 +468,70 @@ fn imk_session_types_word_and_retract_may_precede_commit() {
         "chế độ Preedit phải thu hồi marked trước khi chèn: {all:?}"
     );
     assert!(!s.host().unwrap().imk().unwrap().is_composing());
+}
+
+/// SF-10 mục 2 (khối ghost P0-6 §5 trong session có engine): chữ mờ = ĐÚNG `peek_completion` của
+/// engine (R2-173), vẽ ngay sau phím bộ gõ ăn; phím đi thẳng app ⇒ `GhostAfterKeyUp` rồi vẽ ở key-up
+/// (E79); IMK (không có key-up) vẽ ngay; cổng Trợ lý đang hiện / ô secure ⇒ không có chữ mờ.
+#[test]
+fn sf10_session_emits_ghost_from_engine_peek() {
+    fn ghosts(cmds: &[SessionCommand]) -> Vec<String> {
+        cmds.iter()
+            .filter_map(|c| match c {
+                SessionCommand::Ghost { text } => Some(text.clone()),
+                _ => None,
+            })
+            .collect()
+    }
+    let cfg = textvn_config::parse_config(
+        r#"{"config_version":1,"auto_capitalize":false,"suggest":{"enabled":true}}"#,
+    )
+    .expect("config hợp lệ");
+    for policy in [ComposePolicy::TSF, ComposePolicy::LINUX] {
+        let mut s = Session::with_engine(Caps::none(), policy, options_from_config(cfg.clone()));
+        let cmds = type_str(&mut s, "rele");
+        let peek = s.host().unwrap().engine().peek_completion();
+        assert!(peek.is_some(), "{policy:?}: 'rele' phải có dự đoán");
+        assert_eq!(
+            ghosts(&cmds).last().cloned(),
+            peek,
+            "{policy:?}: chữ mờ = peek nguyên văn (R2-173)"
+        );
+        // Trợ lý đang hiện ⇒ cổng ASSIST_VISIBLE ⇒ chữ mờ rỗng (ẩn).
+        s.host_mut().unwrap().set_assist_visible(true);
+        let c = down(&mut s, 0x41, 'a', 0).into_vec();
+        assert_eq!(ghosts(&c), vec![String::new()], "{policy:?}");
+        s.host_mut().unwrap().set_assist_visible(false);
+    }
+    // E79: ký tự bộ gõ KHÔNG ăn (dấu phẩy đầu từ) đi thẳng app ⇒ hoãn tới key-up.
+    let mut s = Session::with_engine(
+        Caps::none(),
+        ComposePolicy::TSF,
+        options_from_config(cfg.clone()),
+    );
+    let d = down(&mut s, 0xBC, ',', 0).into_vec();
+    assert!(d.contains(&SessionCommand::ForwardKey), "{d:?}");
+    assert!(d.contains(&SessionCommand::GhostAfterKeyUp), "{d:?}");
+    assert!(ghosts(&d).is_empty());
+    let u = up(&mut s, 0xBC, 0).into_vec();
+    assert_eq!(ghosts(&u).len(), 1, "vẽ ở key-up của đúng phím đó: {u:?}");
+    let u2 = up(&mut s, 0xBC, 0).into_vec();
+    assert!(ghosts(&u2).is_empty(), "chỉ một lần");
+    // IMK: không có key-up ⇒ vẽ ngay.
+    let mut m = Session::with_engine_imk(
+        Caps::none(),
+        options_from_config(cfg),
+        textvn_session::imk_host::output_strategy(0, false),
+    );
+    let cmds = type_str(&mut m, "rele");
+    assert!(!cmds.contains(&SessionCommand::GhostAfterKeyUp));
+    assert_eq!(
+        ghosts(&cmds).last().cloned(),
+        m.host().unwrap().engine().peek_completion()
+    );
+    // Ô secure: phím bị cổng chặn ⇒ không phát chữ mờ (S3).
+    let mut s = session(ComposePolicy::TSF);
+    s.host_mut().unwrap().set_field(true, 0, 0, -1, "");
+    let c = type_str(&mut s, "rele");
+    assert!(ghosts(&c).is_empty() && !c.contains(&SessionCommand::GhostAfterKeyUp));
 }

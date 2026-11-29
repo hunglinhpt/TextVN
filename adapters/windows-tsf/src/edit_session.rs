@@ -877,6 +877,8 @@ fn update_ghost(shared: &Rc<TsfShared>, ctx: &ITfContext, ec: u32) {
     if live_popup_visible(shared) {
         gates |= gate::ASSIST_VISIBLE;
     }
+    // SF-10 mục 2: shadow so chữ mờ session với mã cũ (trước phép đo chữ sau caret của OS).
+    shared.with_engine_shadow(|s| s.legacy_ghost(peek.as_deref(), gates));
     let mut ghost = ghost_text(peek.as_deref(), gates);
     let after = ghost.is_some() && text_after_caret(ctx, ec);
     if after {

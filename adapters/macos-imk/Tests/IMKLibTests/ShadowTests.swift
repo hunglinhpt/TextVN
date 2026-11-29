@@ -159,7 +159,8 @@ final class ShadowTests: XCTestCase {
             ("vieet\u{8}\u{8}jt ", nil),
             ("tooi ddi hojc\n", "tôi đi học\n"),
         ]
-        for config in ["", #","non_preedit":true"#] {
+        // Gợi ý bật ⇒ có chữ mờ thật để so (SF-10 mục 2, trường `ghost`).
+        for config in ["", #","non_preedit":true"#, #","suggest":{"enabled":true}"#] {
             let (c, doc, shadow) = try makeController(extra: config)
             for (input, expected) in corpus {
                 try type(input, into: c, doc: doc)

@@ -241,6 +241,13 @@ static void update_preview(TextVNIbusEngine *self) {
     if (!(s_vi_enabled || self->config.suggest_enabled)) gates |= IME_GHOST_SUGGEST_OFF;
     char ghost[512] = "";
     char label[540];
+    if (self->eshadow.shadow && self->inst) {
+        /* SF-10 mục 2: shadow so chữ mờ session với mã cũ (cổng Trợ lý không tính). */
+        char pk[512] = "";
+        int has = (gates & ~(uint32_t)IME_GHOST_ASSIST_VISIBLE) == 0 &&
+                  ime_peek_completion(self->inst, pk, sizeof(pk)) > 0;
+        lc_engine_shadow_legacy_ghost(&self->eshadow, has ? pk : NULL, gates);
+    }
     /* Cổng chặn ⇒ không tốn một lượt chạy thử engine (session vẫn là nơi quyết ẩn). */
     if (!self->inst || (gates == 0 && ime_peek_completion(self->inst, ghost, sizeof(ghost)) <= 0) ||
         !lc_preview_label_gated(ghost, gates, label, sizeof(label))) {

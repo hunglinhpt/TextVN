@@ -622,6 +622,7 @@ typedef struct ime_shadow ime_shadow;
 #define IME_SHADOW_F_COMMIT  4u
 #define IME_SHADOW_F_PREEDIT 8u
 #define IME_SHADOW_F_MODE    16u
+#define IME_SHADOW_F_GHOST   32u  /* SF-10 mục 2: chữ mờ (chỉ so khi cả hai cùng vẽ lại trong phím) */
 #define IME_SHADOW_NOT_COMPARED -100
 int32_t ime_shadow_new(uint32_t policy, const uint8_t *cfg, size_t len, ime_shadow **out);
 void    ime_shadow_free(ime_shadow *s);
@@ -632,6 +633,7 @@ int32_t ime_shadow_set_context(ime_shadow *s, int32_t secure, uint32_t role, uin
                                int32_t non_preedit);
 int32_t ime_shadow_note(ime_shadow *s, uint32_t route);
 int32_t ime_shadow_legacy_sent(ime_shadow *s, uint32_t del, const uint8_t *text, size_t len);
+int32_t ime_shadow_legacy_ghost(ime_shadow *s, const uint8_t *peek, size_t len, uint32_t gates);
 int32_t ime_shadow_resync(ime_shadow *s, int32_t only_if_idle, uint64_t now_ms);
 int32_t ime_shadow_focus_out(ime_shadow *s);
 int32_t ime_shadow_key(ime_shadow *s, int32_t down, uint32_t vk, uint32_t ch, uint32_t mods,

@@ -137,6 +137,21 @@ public final class EngineShadow {
         check(rc)
     }
 
+    /// Mã cũ vừa vẽ lại chữ mờ (`updatePredictionPreview`): `peek` của engine cũ + cổng
+    /// `GhostPolicy` đã đo (SF-10 mục 2 — bộ so áp luật chung, bỏ cổng Trợ lý).
+    public func legacyGhost(peek: String?, gates: UInt32) {
+        guard let shadow else { return }
+        let rc: Int32
+        if var p = peek {
+            rc = p.withUTF8 { buf in
+                ime_shadow_legacy_ghost(shadow, buf.baseAddress, buf.count, gates)
+            }
+        } else {
+            rc = ime_shadow_legacy_ghost(shadow, nil, 0, gates)
+        }
+        check(rc)
+    }
+
     /// Mã cũ đổi engine/document ngoài phím (commitComposition, mất focus, Ctrl tap…).
     public func resync(nowMs: UInt64, onlyIfIdle: Bool = false) {
         guard let shadow else { return }
@@ -182,6 +197,7 @@ public final class EngineShadow {
             (UInt32(IME_SHADOW_F_COMMIT), "commit"),
             (UInt32(IME_SHADOW_F_PREEDIT), "preedit"),
             (UInt32(IME_SHADOW_F_MODE), "mode"),
+            (UInt32(IME_SHADOW_F_GHOST), "ghost"),
         ]
         return names.filter { mask & $0.0 != 0 }.map { $0.1 }.joined(separator: ",")
     }

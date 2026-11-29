@@ -30,6 +30,8 @@ pub const F_COMMIT: u32 = 4;
 pub const F_PREEDIT: u32 = 8;
 /// Lệch chế độ Việt/Anh sau phím.
 pub const F_MODE: u32 = 16;
+/// Lệch chữ mờ (SF-10 mục 2) — chỉ so ở phím mà CẢ session lẫn mã cũ cùng vẽ lại chữ mờ.
+pub const F_GHOST: u32 = 32;
 
 /// Giới hạn byte chữ mã cũ chốt trong một phím được giữ để so (vượt ⇒ coi như lệch `commit`).
 pub const LEGACY_COMMIT_MAX: usize = 1024;
@@ -43,6 +45,7 @@ pub fn field_names(mask: u32) -> String {
         (F_COMMIT, "commit"),
         (F_PREEDIT, "preedit"),
         (F_MODE, "mode"),
+        (F_GHOST, "ghost"),
     ];
     names
         .iter()
@@ -116,6 +119,8 @@ pub struct EngineShadow {
     legacy_del: u32,
     legacy_commit: String,
     legacy_overflow: bool,
+    /// Chữ mờ mã cũ vẽ lại trong phím hiện tại (sau luật chung, bỏ cổng Trợ lý); `None` = chưa vẽ.
+    legacy_ghost: Option<String>,
     /// Key-up đã đưa — chỉ TSF chống trùng (TSF có thể gọi `handle_key_up` ở CẢ pha test lẫn pha
     /// thật); IBus/Fcitx5/IMK báo mỗi key-up đúng một lần.
     last_up: Option<u32>,
@@ -171,6 +176,7 @@ impl EngineShadow {
             legacy_del: 0,
             legacy_commit: String::new(),
             legacy_overflow: false,
+            legacy_ghost: None,
             last_up: None,
             in_key: false,
         }
@@ -205,6 +211,7 @@ impl EngineShadow {
         self.legacy_del = 0;
         self.legacy_commit.clear();
         self.legacy_overflow = false;
+        self.legacy_ghost = None;
         if self.vi_on != Some(vi_on) {
             self.session.set_vi_on(vi_on);
             self.vi_on = Some(vi_on);
@@ -265,6 +272,15 @@ impl EngineShadow {
     }
 
     /// Mã cũ xoá `del` ký tự / chốt `text` trong phím hiện tại.
+    /// Mã cũ vừa vẽ lại chữ mờ trong phím hiện tại: `peek` = `peek_completion` của engine cũ, `gates`
+    /// = bit `ghost::gate` mã cũ đo. Luật chung `ghost_text` áp ở đây (MỘT nguồn); cổng
+    /// `ASSIST_VISIBLE` bị bỏ vì Trợ lý chưa chạy trong session (SF-10 mục 2 còn lại) — so chữ mờ của
+    /// engine + cổng ô/gợi ý, không so trạng thái bảng Trợ lý.
+    pub fn legacy_ghost(&mut self, peek: Option<&str>, gates: u32) {
+        let g = gates & !crate::ghost::gate::ASSIST_VISIBLE & !crate::ghost::gate::TEXT_AFTER_CARET;
+        self.legacy_ghost = Some(crate::ghost::ghost_text(peek, g).unwrap_or_default());
+    }
+
     pub fn legacy_sent(&mut self, del: u32, text: &str) {
         self.legacy_del = self.legacy_del.saturating_add(del);
         if self.legacy_commit.len() + text.len() <= LEGACY_COMMIT_MAX {
@@ -327,6 +343,7 @@ impl EngineShadow {
                 SessionCommand::EatKey => sum.eaten = Some(true),
                 SessionCommand::ForwardKey => sum.eaten = Some(false),
                 SessionCommand::ModeIndicator { vi_on } => self.vi_on = Some(*vi_on),
+                SessionCommand::Ghost { text } => sum.ghost = Some(text.clone()),
                 _ => {}
             }
         }
@@ -391,6 +408,11 @@ impl EngineShadow {
         if self.preedit != legacy.preedit {
             mask |= F_PREEDIT;
         }
+        if let (Some(s), Some(l)) = (sum.ghost.as_ref(), self.legacy_ghost.as_ref()) {
+            if s != l {
+                mask |= F_GHOST;
+            }
+        }
         if self.vi_on != Some(legacy.vi_on_after) {
             mask |= F_MODE;
         }
@@ -408,4 +430,5 @@ struct Summary {
     del: u32,
     commit: String,
     overflow: bool,
+    ghost: Option<String>,
 }

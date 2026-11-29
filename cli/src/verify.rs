@@ -317,6 +317,7 @@ fn abi_constants() -> Vec<(&'static str, i64)> {
         ("IME_SHADOW_F_COMMIT", IME_SHADOW_F_COMMIT as i64),
         ("IME_SHADOW_F_PREEDIT", IME_SHADOW_F_PREEDIT as i64),
         ("IME_SHADOW_F_MODE", IME_SHADOW_F_MODE as i64),
+        ("IME_SHADOW_F_GHOST", IME_SHADOW_F_GHOST as i64),
         ("IME_SHADOW_NOT_COMPARED", IME_SHADOW_NOT_COMPARED as i64),
         // SF-7: bộ chọn Emoji dùng chung.
         (
@@ -432,6 +433,7 @@ fn abi_exports() -> Vec<&'static str> {
         "ime_shadow_set_context",
         "ime_shadow_note",
         "ime_shadow_legacy_sent",
+        "ime_shadow_legacy_ghost",
         "ime_shadow_resync",
         "ime_shadow_focus_out",
         "ime_shadow_key",

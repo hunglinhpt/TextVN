@@ -29,6 +29,7 @@ pub const IME_SHADOW_F_DELETE: u32 = textvn_session::shadow::F_DELETE;
 pub const IME_SHADOW_F_COMMIT: u32 = textvn_session::shadow::F_COMMIT;
 pub const IME_SHADOW_F_PREEDIT: u32 = textvn_session::shadow::F_PREEDIT;
 pub const IME_SHADOW_F_MODE: u32 = textvn_session::shadow::F_MODE;
+pub const IME_SHADOW_F_GHOST: u32 = textvn_session::shadow::F_GHOST;
 /// `ime_shadow_key`: phím không được so (nhánh riêng / resync).
 pub const IME_SHADOW_NOT_COMPARED: i32 = -100;
 
@@ -166,6 +167,22 @@ pub(crate) fn legacy_sent_impl(s: *mut ime_shadow, del: u32, text: *const u8, le
     with(s, |sh| {
         // Chữ không phải UTF-8 hợp lệ ⇒ ghi dạng lossy (vẫn lệch được, không chặn).
         sh.legacy_sent(del, &String::from_utf8_lossy(text));
+        IME_OK
+    })
+}
+
+pub(crate) fn legacy_ghost_impl(
+    s: *mut ime_shadow,
+    peek: *const u8,
+    len: usize,
+    gates: u32,
+) -> i32 {
+    let none = peek.is_null();
+    // SAFETY: xem `bytes`.
+    let text = unsafe { bytes(peek, len) };
+    with(s, |sh| {
+        let t = String::from_utf8_lossy(text);
+        sh.legacy_ghost((!none).then_some(&*t), gates);
         IME_OK
     })
 }

@@ -360,6 +360,16 @@ impl Commands {
         self.cmds.is_empty()
     }
 
+    /// Quyết định phím đã phát: `Some(true)` = `EatKey`, `Some(false)` = `ForwardKey`.
+    #[must_use]
+    pub fn decision(&self) -> Option<bool> {
+        self.cmds.iter().rev().find_map(|c| match c {
+            SessionCommand::EatKey => Some(true),
+            SessionCommand::ForwardKey => Some(false),
+            _ => None,
+        })
+    }
+
     /// Xem chuỗi lệnh (adapter iterate qua đây).
     #[must_use]
     pub fn as_slice(&self) -> &[SessionCommand] {

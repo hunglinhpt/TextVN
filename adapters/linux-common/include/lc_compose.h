@@ -268,6 +268,9 @@ void lc_engine_shadow_begin(lc_engine_shadow *s, int vi_on, int secure, int term
                             const lc_config_state *cfg);
 /* Móc ở chỗ adapter gửi xoá/commit lên dây (mọi đường). */
 void lc_engine_shadow_legacy_sent(lc_engine_shadow *s, uint32_t del, const char *utf8, size_t len);
+/* SF-10 mục 2: mã cũ vừa vẽ lại chữ mờ (`update_preview`) — `peek` của engine cũ (NULL = không có) +
+ * cổng IME_GHOST_* đã đo; bộ so chung áp luật `ghost_text` (bỏ cổng Trợ lý). */
+void lc_engine_shadow_legacy_ghost(lc_engine_shadow *s, const char *peek, uint32_t gates);
 /* Cuối phím: đưa phím vào session theo `route` rồi so với mã cũ (`eaten` bỏ qua ở key-up; `comp` =
  * preedit mã cũ sau phím; `vi_on` = chế độ mã cũ sau phím). */
 void lc_engine_shadow_end(lc_engine_shadow *s, const lc_esh_key *key, lc_esh_route route,

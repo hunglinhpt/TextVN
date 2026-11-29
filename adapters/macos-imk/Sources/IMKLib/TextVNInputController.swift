@@ -1402,6 +1402,11 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
         var gates: UInt32 = 0
         if !currentCandidates.isEmpty { gates |= GhostPolicy.assistVisible }
         if secureMode { gates |= GhostPolicy.secure }
+        if let shadow = engineShadow, shadow.inKey {
+            // SF-10 mục 2: shadow so chữ mờ session với mã cũ (cổng Trợ lý không tính).
+            let peek = (gates & ~GhostPolicy.assistVisible) == 0 ? engine?.peekCompletion() : nil
+            shadow.legacyGhost(peek: peek, gates: gates)
+        }
         guard let engine = engine, let ghost = gates == 0 ? engine.peekCompletion() : nil,
               GhostPolicy.label(ghost, gates: gates) != nil else {
             hidePredictionPreview()

@@ -2201,6 +2201,18 @@ pub extern "C" fn ime_shadow_legacy_sent(
     shadow_abi::legacy_sent_impl(s, del, text, len)
 }
 
+/// Mã cũ vẽ lại chữ mờ trong phím hiện tại: `peek` = `ime_peek_completion` (NULL = không có),
+/// `gates` = bit `IME_GHOST_*` mã cũ đo. Bộ so áp luật chung (bỏ cổng Trợ lý).
+#[no_mangle]
+pub extern "C" fn ime_shadow_legacy_ghost(
+    s: *mut ime_shadow,
+    peek: *const u8,
+    len: usize,
+    gates: u32,
+) -> i32 {
+    shadow_abi::legacy_ghost_impl(s, peek, len, gates)
+}
+
 /// Mã cũ đổi engine/document (`only_if_idle` ≠ 0 ⇒ chỉ khi ngoài phím).
 #[no_mangle]
 pub extern "C" fn ime_shadow_resync(s: *mut ime_shadow, only_if_idle: i32, now_ms: u64) -> i32 {

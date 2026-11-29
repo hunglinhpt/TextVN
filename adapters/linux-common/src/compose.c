@@ -991,6 +991,12 @@ void lc_engine_shadow_legacy_sent(lc_engine_shadow *s, uint32_t del, const char 
                                               utf8 ? len : 0));
 }
 
+void lc_engine_shadow_legacy_ghost(lc_engine_shadow *s, const char *peek, uint32_t gates) {
+    if (!s || !s->shadow) return;
+    (void)esh_check(s, ime_shadow_legacy_ghost(s->shadow, (const uint8_t *)peek,
+                                               peek ? strlen(peek) : 0, gates));
+}
+
 /* Config mã cũ vừa nạp lại (cùng tệp) ⇒ nạp vào session. */
 static void esh_sync_config(lc_engine_shadow *s) {
     const lc_config_state *st = s->cfg;
@@ -1056,6 +1062,7 @@ void lc_engine_shadow_end(lc_engine_shadow *s, const lc_esh_key *key, lc_esh_rou
     if (rc & IME_SHADOW_F_COMMIT) strcat(fields, ",commit");
     if (rc & IME_SHADOW_F_PREEDIT) strcat(fields, ",preedit");
     if (rc & IME_SHADOW_F_MODE) strcat(fields, ",mode");
+    if (rc & IME_SHADOW_F_GHOST) strcat(fields, ",ghost");
     fprintf(shadow_log(), "textvn: SF-SO shadow mismatch %s fields=%s (keys %u, total %u)\n",
             key->down ? "keydown" : "keyup", fields[0] ? fields + 1 : "", (unsigned)s->keys,
             (unsigned)s->mismatches);
