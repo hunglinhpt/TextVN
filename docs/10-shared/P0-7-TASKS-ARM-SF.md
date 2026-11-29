@@ -180,6 +180,23 @@ trùng nhau giữa 3 OS (grep).
 **SF-8 · Gate "nghiệp vụ chỉ trong session" (S, Dep: SF-5, SF-6)** — `xtask hygiene-session` (mới) cảnh báo
 khi `adapters/` thêm từ khoá nghiệp vụ (P0-5 §3.2); thêm vào preflight + quy tắc trong `00-WORKFLOW`.
 
+**SF-10 · Session sở hữu engine — chuyển hẳn (cutover) 3 OS (L, Dep: SF-5)** — chủ repo chọn "Session owns
+engine" (2026-11-28). Đã có (xem `coordination/changes/SF-5.md` pha 2a–2d.1): `Session::with_engine` (TSF/
+LINUX) + `with_engine_imk` (macOS, `RetractPreedit`); C ABI `IME_SCAP_ENGINE`/`POLICY_LINUX`/`POLICY_IMK`/
+`IME_SEV_OUTPUT_STRATEGY`; session tái tạo từng byte vết vàng TSF 136 · Linux 58 · macOS 58 (`trace-diff`);
+shadow engine thật `TEXTVN_SESSION_SHADOW=1` trong IBus/Fcitx5 (`lc_engine_shadow`) và TSF
+(`engine_shadow.rs`), gate e2e CHẶT 0 lệch (Xfce/IBus, Notepad/WordPad windows-2022/2025); ngân sách P0-6 §9
+`session_event` gate trong `textvn-bench`. **Còn lại**: (1) shadow IMK thật — runner `macos-latest` không
+liệt kê IM bên thứ ba qua TIS ⇒ cần máy Mac thật/runner tự host (chủ repo quyết); (2) Ghost (SF-4) + trợ lý
+(SF-5: R2-131 Ctrl+Space sửa-rồi-dự-đoán, kiểm câu/tự sửa, timer `TimerStart`/`Timer`) phát lệnh từ
+`Session::event` thay vì adapter tự gọi engine cũ; (3) bật mặc định theo P0-6 §6 bước 5 — **chỉ khi shadow 0 lệch
+trên toàn bộ e2e + corpus ≥ 1 bản phát hành**, xoá mã cũ ở bản kế tiếp; (4) Fcitx5 chưa có e2e gõ thật (Sway
+headless dừng ở giới hạn `wtype`); (5) `assist.per_app` (chỉ có trong config, không có UI) lệch 3 OS — Windows
+so khoá lowercase (`AssistSettings::is_app_disabled`), macOS so nguyên chữ hoa/thường bundle id, Linux bỏ qua hẳn
+(IBus không có app id tin được, Fcitx5 có `program()`) ⇒ gom về `is_app_disabled` khi session giữ cài đặt trợ lý.
+Acceptance: adapter 3 OS chỉ áp `SessionCommand`, mã compose/cổng cũ bị xoá,
+e2e + `trace-diff` xanh.
+
 ### Luồng W — Windows ARM64
 
 **ARM-W1 · Build DLL/exe `aarch64-pc-windows-msvc` (M, Dep: —)**

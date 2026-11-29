@@ -226,16 +226,24 @@
   `LC_ASSIST_IDLE_MS == TV_UI_ASSIST_IDLE_MS_DEFAULT`); macOS `AssistTests` (mặc định khớp bản sinh mã);
   `check-ui` khớp schema.
 
-### Còn lại (pha 2c+)
-- **Shadow thật**: IBus/Fcitx5/IMK tạo session `ENGINE` song song, so lệnh từng phím với mã cũ
-  (`TEXTVN_SESSION_SHADOW`), e2e 0 lệch, rồi bật mặc định; TSF dùng `Session::with_engine` trực tiếp.
-- **Hiệu năng**: `ime_session_event` chụp ảnh session để hoàn nguyên khi tràn bộ đệm. Có engine thì
-  clone engine mỗi phím, phải đo theo ngân sách P0-6 §9 (`session_event` p99 ≤ `ime_key` p99 + 10 µs)
-  trước khi bật mặc định.
-- Sau đó: `Ghost` (SF-4) và trợ lý (SF-5) phát lệnh từ `Session::event`.
-- Trạng thái trợ lý trong session: undo chỉ sống tới phím kế (R-3), Ctrl+Space sửa câu (R2-131), Mode EN
-  không sửa câu (R2-143), timer idle qua `TimerStart`/`Timer`. Kèm corpus `corpus/assist` và e2e trợ lý
-  3 OS.
+### Kết luận SF-5 — acceptance và phần chuyển sang SF-10
+- **Thẻ SF-5** ("`assist.rs`/`panel_idle.rs`/`assist_*.c`/`AssistModel.swift` ⇒ `session/src/assist.rs`;
+  giữ AS-022/030/050, R2-131/143/154/155, R-3, R-5"):
+  - luật QUYẾT ĐỊNH một nguồn trong `session/src/assist.rs`: trigger D11/AS-022, idle R2-154/155
+    (`idle_arms` + thời gian `ASSIST_IDLE_MS_DEFAULT` đọc từ cài đặt — E106), Mode R-5/R-6, phím bảng
+    gợi ý AS-030/R2-129 (TSF `overlay_action*`, IBus/Fcitx5/IMK `live_action_vk_ch`), hoàn tác AS-050/R-3
+    (`undo_key`/`undo_valid` — E105); TSF dùng thẳng, Linux/macOS qua C ABI `ime_assist_*`;
+  - R2-131 (Ctrl+Space sửa-rồi-dự-đoán) và R2-143 (Mode EN không sửa câu) GIỮ nguyên hành vi — luồng
+    điều phối chúng cần sửa document bằng API OS nên còn ở adapter cho tới khi session phát lệnh trợ lý
+    (SF-10);
+  - **corpus** `corpus/assist` (`assist/tests/corpus.rs`, CI 3 OS);
+  - **e2e gõ thật**: Linux Xfce/IBus `assist_case` (tự sửa câu Mode 2 + Ctrl+Z hoàn tác, shadow bật — PASS ci-linux `0e041368`);
+    Windows: `tools/win/e2e-assist-apps.ps1` chạy trên máy dev (chưa trong CI); macOS: runner CI không gõ
+    được qua IMK (TIS) — bằng chứng là IMKLibTests.
+- **Phần chủ repo thêm ("Session owns engine")** — pha 2a–2d.1 ở trên đã xong và có gate; phần còn lại
+  (shadow IMK thật, lệnh Ghost/trợ lý từ `Session::event`, bật mặc định sau ≥ 1 bản phát hành 0 lệch, e2e
+  Fcitx5) chuyển sang thẻ **SF-10** trong `docs/10-shared/P0-7-TASKS-ARM-SF.md`.
+- Lỗi mã hoá trong SF-5: E95, E97, E98, E100, E103, E104, E105, E106 (+ E33 tái diễn ⇒ gate `c-literals`).
 
 ## EN
 
@@ -480,14 +488,22 @@ Read the key path of ALL 3 old adapters (not just the simulator) before running 
   `LC_ASSIST_IDLE_MS == TV_UI_ASSIST_IDLE_MS_DEFAULT`); macOS `AssistTests` (default matches the generated
   code); `check-ui` matches the schema.
 
-### Remaining (phase 2c+)
-- **Real shadow**: IBus/Fcitx5/IMK create an `ENGINE` session alongside, compare commands per key with
-  the old code (`TEXTVN_SESSION_SHADOW`), reach 0 mismatches on e2e, then turn it on by default; TSF
-  uses `Session::with_engine` directly.
-- **Performance**: `ime_session_event` snapshots the session to roll back on buffer overflow. With an
-  engine that clones the engine on every key, which must be measured against the P0-6 §9 budget
-  (`session_event` p99 ≤ `ime_key` p99 + 10 µs) before turning it on by default.
-- Then: `Ghost` (SF-4) and assistant (SF-5) commands from `Session::event`.
-- Assistant state in the session: undo lives only until the next key (R-3), Ctrl+Space fixes the
-  sentence (R2-131), Mode EN does not fix sentences (R2-143), idle timer via `TimerStart`/`Timer`.
-  Plus the `corpus/assist` corpus and 3-OS assistant e2e.
+### SF-5 conclusion — acceptance and what moves to SF-10
+- **The SF-5 card** ("`assist.rs`/`panel_idle.rs`/`assist_*.c`/`AssistModel.swift` ⇒ `session/src/assist.rs`;
+  keep AS-022/030/050, R2-131/143/154/155, R-3, R-5"):
+  - DECISION rules from one source in `session/src/assist.rs`: D11/AS-022 triggers, R2-154/155 idle
+    (`idle_arms` + the delay `ASSIST_IDLE_MS_DEFAULT` read from the setting — E106), R-5/R-6 modes,
+    AS-030/R2-129 suggestion-list keys (TSF `overlay_action*`, IBus/Fcitx5/IMK `live_action_vk_ch`),
+    AS-050/R-3 undo (`undo_key`/`undo_valid` — E105); TSF uses them directly, Linux/macOS via the C ABI
+    `ime_assist_*`;
+  - R2-131 (Ctrl+Space fix-then-predict) and R2-143 (Mode EN does not fix sentences) KEEP their behaviour —
+    their orchestration edits the document through OS APIs, so it stays in the adapters until the session
+    emits assistant commands (SF-10);
+  - **corpus** `corpus/assist` (`assist/tests/corpus.rs`, CI on 3 OS);
+  - **real-typing e2e**: Linux Xfce/IBus `assist_case` (Mode 2 sentence auto-fix + Ctrl+Z undo, shadow on — PASS ci-linux `0e041368`);
+    Windows: `tools/win/e2e-assist-apps.ps1` runs on the dev machine (not in CI yet); macOS: CI runners
+    cannot type through IMK (TIS) — the evidence is IMKLibTests.
+- **The owner's addition ("Session owns engine")** — phases 2a–2d.1 above are done and gated; the rest
+  (real IMK shadow, Ghost/assistant commands from `Session::event`, default-on after >= 1 release with 0
+  mismatches, Fcitx5 e2e) moves to card **SF-10** in `docs/10-shared/P0-7-TASKS-ARM-SF.md`.
+- Errors coded during SF-5: E95, E97, E98, E100, E103, E104, E105, E106 (+ E33 recurrence ⇒ `c-literals` gate).
