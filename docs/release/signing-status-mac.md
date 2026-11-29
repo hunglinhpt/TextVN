@@ -37,15 +37,22 @@ Hướng dẫn cài đầy đủ: `docs/user-guide.md`, mục macOS.
 | `scripts/build-macos.sh` | `APPLE_DEVELOPER_ID_APP` = `Developer ID Application: <Tên> (<TEAMID>)` (tên cũ `DEVELOPER_ID`); `APPLE_KEYCHAIN` (tuỳ chọn) | `codesign --options runtime --timestamp` từng bundle với `packaging/macos/TextVN.entitlements` rồi `codesign --verify --strict`. Có thêm xác thực notarytool → notarize + staple từng `.app` **trước** khi đóng ZIP/tar.gz. Không có biến → ký ad-hoc và in cảnh báo. |
 | `scripts/notarize-macos.sh` | Một trong ba: `APPLE_NOTARY_PROFILE` · `APPLE_NOTARY_KEY_ID` + `APPLE_NOTARY_ISSUER_ID` + `APPLE_NOTARY_KEY` (nội dung `.p8`) hoặc `APPLE_NOTARY_KEY_PATH` · `APPLE_NOTARY_APPLE_ID` + `APPLE_NOTARY_TEAM_ID` + `APPLE_NOTARY_PASSWORD` (app-specific password). Tên cũ vẫn nhận: `NOTARY_PROFILE`, `APPLE_ID`/`APPLE_TEAM_ID`/`APPLE_APP_PASSWORD` | Từ chối artifact chưa ký Developer ID; `notarytool submit --wait` → `stapler staple` + `validate` → `spctl -a` (gate) |
 | `scripts/package-macos-pkg.sh` | `DEVELOPER_ID_INSTALLER` = `Developer ID Installer: <Tên> (<TEAMID>)`; cờ `--notarize` | `productsign` + `pkgutil --check-signature`; `--notarize` gọi `notarize-macos.sh` cho `.pkg` |
+| `scripts/macos-signing-keychain.sh` (ARM-M3) | `APPLE_DEVELOPER_ID_APP_P12` (base64 `.p12` Developer ID Application) · `APPLE_DEVELOPER_ID_INSTALLER_P12` (base64 `.p12` Developer ID Installer, tuỳ chọn) · `APPLE_SIGNING_P12_PASSWORD` | `setup`: keychain tạm trong `$RUNNER_TEMP`, `security import` + `set-key-partition-list`, ghi `APPLE_KEYCHAIN` / `APPLE_DEVELOPER_ID_APP` / `DEVELOPER_ID_INSTALLER` vào `$GITHUB_ENV`; thiếu secret ⇒ `::warning::`, không đỏ. `cleanup`: xoá keychain. `--self-test` (ci-macos mỗi commit): chứng thư TỰ KÝ ⇒ setup ⇒ `codesign --options runtime` ⇒ verify ⇒ sửa 1 byte phải đỏ ⇒ thiếu secret phải SKIP |
 
 ## 4. Việc còn lại để bật (chủ repo)
 
 1. Đăng ký Apple Developer Program; tạo hai chứng chỉ **Developer ID Application** và
    **Developer ID Installer** (khác nhau — bundle dùng cái thứ nhất, `.pkg` dùng cái thứ hai).
 2. Tạo xác thực notarytool (App Store Connect API key khuyến nghị cho CI).
-3. Lưu cert (`.p12` + mật khẩu) và xác thực notarytool thành GitHub secrets; thêm vào job
-   `macos` của `release.yml` bước nạp cert vào keychain tạm của runner và truyền các biến ở
-   §3, rồi gọi `scripts/package-macos-pkg.sh --notarize` (bước này **chưa có** trong workflow).
+3. Lưu cert và xác thực notarytool thành GitHub secrets: `APPLE_DEVELOPER_ID_APP_P12`,
+   `APPLE_DEVELOPER_ID_INSTALLER_P12` (base64 của từng `.p12`), `APPLE_SIGNING_P12_PASSWORD`,
+   `APPLE_NOTARY_KEY_ID` + `APPLE_NOTARY_ISSUER_ID` + `APPLE_NOTARY_KEY` (nội dung `.p8`). **Phần
+   workflow đã xong (ARM-M3, 2026-11-29)**: job `macos` của `release.yml` gọi
+   `scripts/macos-signing-keychain.sh setup` trước khi build, truyền `APPLE_NOTARY_*` cho
+   `build-macos.sh` và `package-macos-pkg.sh` (tự thêm `--notarize` khi có cert Installer + xác thực
+   notarytool), dọn keychain ở bước `if: always()`. Thiếu secret ⇒ cảnh báo, bản phát hành vẫn ra
+   (ad-hoc). Đường keychain → codesign hardened runtime → verify được ci-macos chạy thật mỗi commit
+   bằng chứng thư tự ký; riêng notarize với Apple chỉ kiểm được khi có secret thật.
 4. Kiểm trên bản phát hành: `spctl -a -vv -t exec TextVN.app`, `spctl -a -vv -t install
    TextVN-mac-v<ver>.pkg`, `xcrun stapler validate`. Đạt thì cập nhật bảng §1 và bỏ lưu ý
    Gatekeeper trong `README.md`, `docs/user-guide.md`.

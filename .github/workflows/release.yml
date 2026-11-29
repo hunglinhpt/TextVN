@@ -709,7 +709,21 @@ jobs:
       # trước — swift test của macos-app link libtextvn_ffi từ đó (đảo thứ tự từng
       # làm release run fail: "library 'textvn_ffi' not found"). swift test vẫn
       # chạy TRƯỚC package-macos-pkg.sh để fail test thì đừng đốt thời gian gói.
+      # ARM-M3 (signing-status-mac.md §4 bước 3): nạp .p12 Developer ID vào keychain tạm và ghi
+      # APPLE_KEYCHAIN / APPLE_DEVELOPER_ID_APP / DEVELOPER_ID_INSTALLER cho các bước sau. Thiếu secret ⇒
+      # `::warning::` + bundle ad-hoc như trước (KHÔNG làm đỏ release). Đường này được ci-macos chạy thật mỗi
+      # commit bằng chứng thư tự ký (`--self-test`).
+      - name: ARM-M3 — keychain Developer ID (SKIP có cảnh báo khi thiếu secret Apple)
+        env:
+          APPLE_DEVELOPER_ID_APP_P12: ${{ secrets.APPLE_DEVELOPER_ID_APP_P12 }}
+          APPLE_DEVELOPER_ID_INSTALLER_P12: ${{ secrets.APPLE_DEVELOPER_ID_INSTALLER_P12 }}
+          APPLE_SIGNING_P12_PASSWORD: ${{ secrets.APPLE_SIGNING_P12_PASSWORD }}
+        run: scripts/macos-signing-keychain.sh setup
       - name: Build macOS candidate (staticlib + bundles)
+        env:
+          APPLE_NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
+          APPLE_NOTARY_ISSUER_ID: ${{ secrets.APPLE_NOTARY_ISSUER_ID }}
+          APPLE_NOTARY_KEY: ${{ secrets.APPLE_NOTARY_KEY }}
         run: scripts/build-macos.sh
       - name: Test Swift packages (arm64)
         run: |
@@ -717,7 +731,20 @@ jobs:
             (cd "$package" && swift test --arch arm64)
           done
       - name: Package pkg installer
-        run: scripts/package-macos-pkg.sh
+        env:
+          APPLE_NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
+          APPLE_NOTARY_ISSUER_ID: ${{ secrets.APPLE_NOTARY_ISSUER_ID }}
+          APPLE_NOTARY_KEY: ${{ secrets.APPLE_NOTARY_KEY }}
+        run: |
+          # ARM-M3: có cert Installer + xác thực notarytool ⇒ ký + notarize + staple .pkg; không thì như cũ.
+          if [ -n "${DEVELOPER_ID_INSTALLER:-}" ] && scripts/notarize-macos.sh --available; then
+            scripts/package-macos-pkg.sh --notarize
+          else
+            scripts/package-macos-pkg.sh
+          fi
+      - name: ARM-M3 — xoá keychain tạm
+        if: always()
+        run: scripts/macos-signing-keychain.sh cleanup
       - uses: actions/upload-artifact@v4
         with:
           name: release-macos

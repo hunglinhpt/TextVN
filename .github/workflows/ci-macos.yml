@@ -47,6 +47,8 @@ on:
       # gate cung phai kich hoat ci-macos.
       - "scripts/test-macos-universal-gate.sh"
       - "scripts/notarize-macos.sh"
+      # ARM-M3: keychain tam + self-test ky Developer ID chay trong packaging-lint.
+      - "scripts/macos-signing-keychain.sh"
       - "tools/mac/**"
       - "tools/e2e/**"
       - "packaging/macos/**"
@@ -84,6 +86,8 @@ on:
       # gate cung phai kich hoat ci-macos.
       - "scripts/test-macos-universal-gate.sh"
       - "scripts/notarize-macos.sh"
+      # ARM-M3: keychain tam + self-test ky Developer ID chay trong packaging-lint.
+      - "scripts/macos-signing-keychain.sh"
       - "tools/mac/**"
       - "tools/e2e/**"
       - "packaging/macos/**"
@@ -103,8 +107,13 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-macos-${{ github.ref }}
-  cancel-in-progress: true
+  # E86: push lên main = MỘT nhóm cho MỖI commit (github.sha) — trước đây nhóm theo ref giữ 1 run chạy +
+  # 1 run chờ, run chờ mới thay run chờ cũ ⇒ khi nhiều agent cùng đẩy, commit code mất run CI (không có
+  # bằng chứng xanh — run ARM-M1 bfd53170 bị push REG-2 cba4ab47 huỷ dù không có gì sai).
+  # PR vẫn chung nhóm theo ref và huỷ run cũ.
+  group: ci-macos-${{ github.ref }}-${{ github.event_name == 'pull_request' && 'pr' || github.sha }}
+  # main KHÔNG cancel-in-progress (giữ bằng chứng xanh cho từng commit); PR thì cancel.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # Rẻ nhất, bắt lớp lỗi "chỉ lộ lúc release": script sai cú pháp bash 3.2,
@@ -129,6 +138,7 @@ jobs:
             scripts/uninstall_macos.sh \
             scripts/package-macos-pkg.sh \
             scripts/notarize-macos.sh \
+            scripts/macos-signing-keychain.sh \
             scripts/test-macos-universal-gate.sh \
             packaging/macos/pkg-scripts/postinstall \
             packaging/macos/uninstall-check.sh \
@@ -149,7 +159,7 @@ jobs:
                  scripts/install_macos.sh scripts/uninstall_macos.sh
                  scripts/package-macos-pkg.sh packaging/macos/uninstall-check.sh
                  scripts/notarize-macos.sh packaging/macos/pkg-scripts/postinstall
-                 scripts/test-macos-universal-gate.sh
+                 scripts/test-macos-universal-gate.sh scripts/macos-signing-keychain.sh
                  tools/mac/soak.sh tools/mac/smoke-imk.sh tools/mac/mem-check.sh'
           if printf '%s\n' $FILES | xargs grep -nE "$PATTERNS" ; then
             echo "::error::có cú pháp bash 4+ — macOS chỉ có bash 3.2"
@@ -162,6 +172,12 @@ jobs:
       # trên bash 3.2 (không cần lipo — lipo giả qua TEXTVN_UNI_LIPO).
       - name: Self-test + đột biến gate universal ARM-M1
         run: scripts/test-macos-universal-gate.sh
+
+      # ARM-M3 (chủ repo 2026-11-29: chỉ chạy trên CI): đường ký Developer ID của release.yml chạy THẬT bằng
+      # chứng thư TỰ KÝ sinh tại chỗ — keychain tạm → codesign hardened runtime → verify → đột biến 1 byte phải
+      # đỏ → thiếu secret phải SKIP có cảnh báo. Notarize thật cần secret Apple (signing-status-mac.md §4).
+      - name: Self-test ký Developer ID ARM-M3 (chứng thư tự ký)
+        run: scripts/macos-signing-keychain.sh --self-test
 
       - name: plutil -lint + XML strict (plist + entitlements + component.plist)
         run: |
