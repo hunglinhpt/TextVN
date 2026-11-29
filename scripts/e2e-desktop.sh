@@ -157,7 +157,8 @@ export -f ctrl_hold_case
 
 # SF-5 (AS-050 Mode 2 + R-3/E105 + E106): trợ lý tự sửa cả câu khi gõ thật, rồi Ctrl+Z hoàn tác
 # trong 5 s. Luật lặp từ (L1) không cần từ điển OS ⇒ kết quả tất định:
-#   "tooi tooi ddi hojc." ⇒ "tôi đi học."   ·   cùng câu + Ctrl+Z ngay ⇒ "tôi tôi đi học."
+#   "tooi tooi ddi hojc." ⇒ "Tôi đi học." (L1 lặp từ + L6 hoa đầu câu — `auto_capitalize: false` nên L6
+#   không bị lọc, D16)   ·   cùng câu + Ctrl+Z ngay ⇒ "tôi tôi đi học."
 # Hai vòng riêng: chép bằng Ctrl+A/Ctrl+C là phím khác nên đã HUỶ cửa sổ hoàn tác (R-3).
 assist_case() {
     local win="$1" got fixed undone cfg="$XDG_CONFIG_HOME/TextVN/config.json"
@@ -181,11 +182,11 @@ assist_case() {
     sleep 0.4
     undone="$(xclip -selection clipboard -o 2>/dev/null | sed 's/[[:space:]]*$//')"
     rm -f "$cfg"
-    if [[ "$fixed" == "tôi đi học." && "$undone" == "tôi tôi đi học." ]]; then
+    if [[ "$fixed" == "Tôi đi học." && "$undone" == "tôi tôi đi học." ]]; then
         echo "PASS  trợ lý tự sửa câu → $fixed · Ctrl+Z hoàn tác → $undone"
         return 0
     fi
-    echo "FAIL  trợ lý: tự sửa → '$fixed' (mong đợi 'tôi đi học.'), Ctrl+Z → '$undone' (mong đợi 'tôi tôi đi học.')"
+    echo "FAIL  trợ lý: tự sửa → '$fixed' (mong đợi 'Tôi đi học.'), Ctrl+Z → '$undone' (mong đợi 'tôi tôi đi học.')"
     return 1
 }
 export -f assist_case
