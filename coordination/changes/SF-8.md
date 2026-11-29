@@ -20,10 +20,8 @@
   thêm nghiệp vụ đỏ, baseline ghi/đọc khớp); chỉ quét mã adapter; tệp mẫu thật đọc được, mẫu nào cũng có
   lý do. Đột biến: thêm `fn plan_key(` vào `adapters/windows-tsf/src/compose.rs` ⇒ gate đỏ `0 → 1`.
 
-### Còn lại
-- Dòng quy tắc trong `docs/00-WORKFLOW.md` ("nghiệp vụ giao diện mới chỉ viết trong `textvn-session`; adapter
-  chỉ áp lệnh + vẽ — gate `cargo xtask hygiene-session`"): tệp đang được `claude-opus-7e41b2d9` giữ cho G25,
-  đã nhờ qua board.
+- **Quy tắc** thêm vào G22 trong `docs/00-WORKFLOW.md`: nghiệp vụ giao diện mới chỉ viết trong
+  `textvn-session`, adapter chỉ áp lệnh + vẽ, gate `cargo xtask hygiene-session`.
 
 ## EN
 ### Done
@@ -46,7 +44,5 @@
   are scanned; the real pattern file parses and every pattern has a reason. Mutation: adding `fn plan_key(` to
   `adapters/windows-tsf/src/compose.rs` ⇒ gate red `0 → 1`.
 
-### Remaining
-- The rule line in `docs/00-WORKFLOW.md` ("new UI business logic is written only in `textvn-session`; adapters
-  only apply commands + draw — gate `cargo xtask hygiene-session`"): the file is held by
-  `claude-opus-7e41b2d9` for G25; asked via the board.
+- **Rule** added to G22 in `docs/00-WORKFLOW.md`: new UI business logic is written only in
+  `textvn-session`; adapters only apply commands + draw; gate `cargo xtask hygiene-session`.
