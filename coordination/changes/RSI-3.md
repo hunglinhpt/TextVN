@@ -57,8 +57,10 @@ KPI chung không đổi (KSR-oracle tổng 7,3%, accepts 395, bất biến 0).
   chữ mờ — cache luôn khớp `peek_completion_uncached`, đường dịch chạy). Fuzz LOOP-3 thêm biến thể tự học trong phiên
   + hạt giống từ mới. Đột biến (D3): ngưỡng về 1 (luôn TOP như cũ) / bỏ tầng yếu / không đặt meta tầng thắng ⇒ đều đỏ.
 - Còn lại của M2 (task sau, cần quyết định schema): decay theo thời gian (`last_used` theo ngày, half-life ~30 ngày —
-  đổi `config.v1` 3 OS) và λ nội suy theo lượng dữ liệu; đường EN (`restore_en.rs`) chưa áp tầng yếu (EN không tụt trong
-  phiên: 222→236) — đo lại trước khi đổi.
+  đổi `config.v1` 3 OS) và λ nội suy theo lượng dữ liệu (đề xuất task RSI-3b, cần chủ repo chốt schema).
+- **Đường EN (`restore_en.rs`) GIỮ nguyên** — đã đo: áp tầng yếu cho EN (count=1 xuống tier 4 sau mọi nguồn tĩnh) làm EN
+  **tụt** 223/236/438 → 196/186/431 (từ EN gõ một lần thường lặp lại ngay — bằng chứng 1 lần có ích ở EN, có hại ở VI
+  nơi mục 1 lần chủ yếu là cụm 2 âm tiết). Ngưỡng tầng vì thế theo ngôn ngữ: VI = 2, EN = 1.
 
 ### Kiểm thử Phần 1
 - `cargo test -p textvn-bench` 15 passed, gồm `rsi3_hoc_ca_nhan_qua_duong_luu_that_va_gate_bat_tut` (hồ sơ có mục; EN sau
@@ -126,8 +128,12 @@ Shared KPIs unchanged (total KSR-oracle 7.3%, accepts 395, invariant 0).
   the shift path runs). The LOOP-3 fuzz gains an in-session learning variant + new-word seeds. Mutations (D3): threshold
   back to 1 (always TOP as before) / weak tier dropped / winning-tier meta not set ⇒ all red.
 - Rest of M2 (follow-up task, needs a schema decision): time decay (`last_used` per day, half-life ~30 days — a
-  `config.v1` change on 3 OSes) and λ interpolation by amount of user data; the EN path (`restore_en.rs`) does not use the
-  weak tier yet (EN does not drop in-session: 222→236) — measure again before changing it.
+  `config.v1` change on 3 OSes) and λ interpolation by amount of user data (proposed task RSI-3b, needs the owner to settle
+  the schema).
+- **The EN path (`restore_en.rs`) is KEPT as is** — measured: applying the weak tier to EN (count=1 moved to tier 4 after
+  every static source) makes EN **drop** 223/236/438 → 196/186/431 (an EN word typed once is usually repeated soon — one
+  sighting helps in EN and hurts in VI, where one-off entries are mostly 2-syllable phrases). The tier threshold is
+  therefore per language: VI = 2, EN = 1.
 
 ### Part 1 testing
 - `cargo test -p textvn-bench` 15 passed, including `rsi3_hoc_ca_nhan_qua_duong_luu_that_va_gate_bat_tut` (profile has
