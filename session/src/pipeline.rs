@@ -158,8 +158,24 @@ impl EngineHost {
         }
     }
 
+    /// Tiếng Việt tắt nhưng phím vẫn qua engine (E98 — luật chung của CẢ 3 adapter cũ: TSF
+    /// `engine_mode`, IBus/Fcitx5 `passthrough_on`): còn gõ tắt (`allow_macro_when_vi_off`), Math
+    /// (`math.enabled`) hoặc dự đoán tiếng Anh (`suggest.enabled`) ngoài terminal (Tab của shell,
+    /// R2-144).
+    fn vi_off_passthrough(&self) -> bool {
+        let o = self.engine.options();
+        let terminal = self.ctx.field_role == textvn_strategy::IME_FIELD_TERMINAL;
+        o.allow_macro_when_vi_off || o.math.enabled || (o.suggest_vn_complete && !terminal)
+    }
+
+    /// Phím có tới engine không (ngược của cổng adapter) — adapter/shadow dùng để đối chiếu.
+    #[must_use]
+    pub fn reaches_engine(&self, vk_: u32, ch: u32, mods: u32) -> bool {
+        !self.gated(vk_, ch, mods)
+    }
+
     /// Phím bị cổng adapter chặn: phím bơm, chord (TSF: mọi Ctrl/Alt/Win; Linux: chừa Ctrl+Space, tính
-    /// Meta), ô secure, tiếng Việt tắt (trừ khi còn gõ tắt `allow_macro_when_vi_off`).
+    /// Meta), ô secure, tiếng Việt tắt (trừ [`Self::vi_off_passthrough`]).
     fn gated(&self, vk_: u32, ch: u32, mods: u32) -> bool {
         let injected = mods & MOD_INJECTED != 0;
         let mods = mods & !MOD_INJECTED;
@@ -169,8 +185,7 @@ impl EngineHost {
         } else {
             mods & (MOD_CTRL | MOD_ALT | MOD_SUPER) != 0
         };
-        let macro_only = !self.ctx.enabled && self.engine.options().allow_macro_when_vi_off;
-        injected || chord || self.ctx.secure || !(self.ctx.enabled || macro_only)
+        injected || chord || self.ctx.secure || !(self.ctx.enabled || self.vi_off_passthrough())
     }
 
     /// Key-down qua engine; luôn phát đúng một `EatKey`/`ForwardKey`.

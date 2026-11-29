@@ -172,3 +172,115 @@ fn session_without_engine_keeps_skeleton_contract() {
         vec![SessionCommand::ForwardKey]
     );
 }
+
+fn session_cfg(policy: ComposePolicy, json: &str) -> Session {
+    let cfg = textvn_config::parse_config(json).expect("config hợp lệ");
+    Session::with_engine(Caps::none(), policy, options_from_config(cfg))
+}
+
+/// E98: tiếng Việt tắt — phím VẪN qua engine khi bật gõ tắt, Math hoặc dự đoán (ngoài terminal),
+/// đúng luật chung của TSF `engine_mode` và IBus/Fcitx5 `passthrough_on`. Trước đây session chỉ xét
+/// gõ tắt ⇒ Math/dự đoán chết ở Mode EN khi session thay mã cũ.
+#[test]
+fn e98_vi_off_passthrough_matches_all_adapters() {
+    const BASE: &str = r#""config_version":1,"auto_capitalize":false"#;
+    // (cấu hình thêm, terminal, phím có tới engine khi tắt tiếng Việt)
+    let rows: [(&str, bool, bool); 7] = [
+        ("", false, false),
+        (r#","allow_macro_when_vi_off":true"#, false, true),
+        (r#","allow_macro_when_vi_off":true"#, true, true),
+        (r#","math":{"enabled":true}"#, false, true),
+        (r#","math":{"enabled":true}"#, true, true),
+        (r#","suggest":{"enabled":true}"#, false, true),
+        (r#","suggest":{"enabled":true}"#, true, false),
+    ];
+    for policy in [ComposePolicy::TSF, ComposePolicy::LINUX] {
+        for (extra, terminal, want) in rows {
+            let mut s = session_cfg(policy, &format!("{{{BASE}{extra}}}"));
+            let role = if terminal {
+                textvn_strategy::IME_FIELD_TERMINAL
+            } else {
+                0
+            };
+            s.host_mut().unwrap().set_field(false, role, 0, -1, "");
+            assert!(
+                s.host().unwrap().reaches_engine(0x41, 'a' as u32, 0),
+                "Việt bật luôn qua engine"
+            );
+            s.set_vi_on(false);
+            assert_eq!(
+                s.host().unwrap().reaches_engine(0x41, 'a' as u32, 0),
+                want,
+                "{policy:?} cfg={extra} terminal={terminal}"
+            );
+        }
+    }
+}
+
+/// E98 (hành vi thấy được): Mode EN + `math.enabled` ⇒ gõ công thức vẫn ra ký hiệu.
+#[test]
+fn e98_math_works_with_vietnamese_off() {
+    let json = r#"{"config_version":1,"auto_capitalize":false,"math":{"enabled":true,"altgr_enabled":false}}"#;
+    for policy in [ComposePolicy::TSF, ComposePolicy::LINUX] {
+        let mut s = session_cfg(policy, json);
+        s.set_vi_on(false);
+        let cmds = type_str(&mut s, "`a ");
+        let text: String = commits(&cmds).concat();
+        assert!(text.contains('α'), "{policy:?}: {cmds:?}");
+    }
+}
+
+/// E100: đổi Việt/Anh (phím chuyển hoặc IPC) khi đang soạn ⇒ chốt từ nguyên văn + reset engine
+/// TRƯỚC khi đổi — như TSF `toggle_vietnamese` và IBus/Fcitx5 `set_vietnamese`.
+#[test]
+fn e100_toggle_commits_composition_before_switching() {
+    for policy in [ComposePolicy::TSF, ComposePolicy::LINUX] {
+        let mut s = session(policy);
+        type_str(&mut s, "vieet");
+        let cmds = down(&mut s, 0x20, ' ', 0x2 | 0x1).into_vec(); // Ctrl+Shift+Space
+        assert_eq!(
+            commits(&cmds),
+            vec!["viêt".to_string()],
+            "{policy:?}: {cmds:?}"
+        );
+        let ci = cmds
+            .iter()
+            .position(|c| matches!(c, SessionCommand::Commit { .. }))
+            .unwrap();
+        let mi = cmds
+            .iter()
+            .position(|c| matches!(c, SessionCommand::ModeIndicator { .. }))
+            .unwrap();
+        assert!(ci < mi, "chốt trước khi báo đổi chế độ: {cmds:?}");
+        assert!(!s.host().unwrap().composer().is_composing());
+
+        // IPC từ khay khi đang soạn: cùng luật.
+        let mut s = session(policy);
+        s.set_vi_on(false);
+        let _ = s.event(SessionEvent::Ipc(textvn_ipc::Message::ToggleViEn {
+            app_id: "*".into(),
+            enabled: true,
+        }));
+        type_str(&mut s, "vieet");
+        let cmds = s
+            .event(SessionEvent::Ipc(textvn_ipc::Message::ToggleViEn {
+                app_id: "*".into(),
+                enabled: false,
+            }))
+            .into_vec();
+        assert_eq!(
+            commits(&cmds),
+            vec!["viêt".to_string()],
+            "{policy:?}: {cmds:?}"
+        );
+        assert!(!s.vi_on());
+        // Engine đã reset: bật lại rồi gõ "t" không nối vào "viêt" cũ.
+        let _ = s.event(SessionEvent::Ipc(textvn_ipc::Message::ToggleViEn {
+            app_id: "*".into(),
+            enabled: true,
+        }));
+        let again = type_str(&mut s, "vieetj ");
+        let all: String = commits(&again).concat();
+        assert!(all.starts_with("việt"), "{policy:?}: {again:?}");
+    }
+}

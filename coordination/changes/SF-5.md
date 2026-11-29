@@ -87,6 +87,16 @@
 
   Preflight 29/30 PASS.
 
+### Pha 2c.0 — hai lệch session/adapter tìm ra khi thiết kế shadow — XONG
+Đọc đối chiếu đường phím của CẢ 3 adapter cũ (không chỉ mô phỏng) trước khi cho session chạy shadow:
+- **E98**: tiếng Việt tắt, session chỉ cho phím qua engine khi còn gõ tắt. Cả 3 adapter còn cho qua
+  khi bật Math hoặc dự đoán (ngoài terminal). Sửa `EngineHost::vi_off_passthrough`; thêm
+  `reaches_engine` để shadow đối chiếu.
+- **E100**: đổi Việt/Anh (phím chuyển, IPC), session chỉ đổi cờ. Cả 3 adapter chốt từ đang gõ và
+  reset engine trước. Sửa `Session::change_vi`.
+- Vết vàng không có các ca này nên `trace-diff` vẫn khớp từng byte (136 TSF + 58 Linux); test
+  `e98_*`/`e100_*` đỏ khi đột biến luật.
+
 ### Còn lại (pha 2c+)
 - **Shadow thật**: IBus/Fcitx5/IMK tạo session `ENGINE` song song, so lệnh từng phím với mã cũ
   (`TEXTVN_SESSION_SHADOW`), e2e 0 lệch, rồi bật mặc định; TSF dùng `Session::with_engine` trực tiếp.
@@ -188,6 +198,16 @@
   - secure `FOCUS_IN` ⇒ every key passes through.
 
   Preflight 29/30 PASS.
+
+### Phase 2c.0 — two session/adapter gaps found while designing the shadow — DONE
+Read the key path of ALL 3 old adapters (not just the simulator) before running the session in shadow:
+- **E98**: with Vietnamese off, the session let keys reach the engine only for macros. All 3 adapters
+  also let them through when Math or prediction (outside terminals) is on. Fixed in
+  `EngineHost::vi_off_passthrough`; added `reaches_engine` for the shadow to compare.
+- **E100**: switching Vietnamese/English (hotkey, IPC) only flipped a flag in the session. All 3 adapters
+  commit the word being typed and reset the engine first. Fixed in `Session::change_vi`.
+- The golden traces have no such cases, so `trace-diff` still matches byte-for-byte (136 TSF + 58
+  Linux); the `e98_*`/`e100_*` tests fail when the rule is mutated.
 
 ### Remaining (phase 2c+)
 - **Real shadow**: IBus/Fcitx5/IMK create an `ENGINE` session alongside, compare commands per key with

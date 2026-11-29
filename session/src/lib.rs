@@ -431,6 +431,21 @@ impl Session {
         }
     }
 
+    /// Đổi chế độ tiếng Việt từ sự kiện (phím chuyển, IPC). E100: đổi thật ⇒ chốt từ đang gõ nguyên
+    /// văn rồi reset engine TRƯỚC khi đổi — đúng cả 3 adapter cũ (TSF `toggle_vietnamese`:
+    /// `end_composition` + `reset_engine`; IBus/Fcitx5 `set_vietnamese`: `finish_word`). Không có
+    /// thì composition mở ở chế độ cũ treo sang chế độ mới.
+    fn change_vi(&mut self, on: bool, out: &mut Commands) {
+        if on == self.vi_on {
+            return;
+        }
+        if let Some(h) = self.host.as_deref_mut() {
+            h.end(out);
+            h.engine_mut().reset();
+        }
+        self.set_vi_on(on);
+    }
+
     /// Năng lực adapter đang khai báo cho session này.
     #[must_use]
     pub fn caps(&self) -> Caps {
@@ -478,7 +493,7 @@ impl Session {
                 self.last_toggle_outcome = outcome;
                 if toggle::is_toggle_chord(vk, mods) {
                     if outcome == ToggleOutcome::ToggleViEn {
-                        self.set_vi_on(!self.vi_on);
+                        self.change_vi(!self.vi_on, &mut out);
                         out.push(SessionCommand::ModeIndicator { vi_on: self.vi_on });
                     }
                     out.push(SessionCommand::EatKey);
@@ -495,7 +510,7 @@ impl Session {
                     h.key_up(vk, 0, mods, &mut out);
                 }
                 if outcome == ToggleOutcome::ToggleViEn {
-                    self.set_vi_on(!self.vi_on);
+                    self.change_vi(!self.vi_on, &mut out);
                     out.push(SessionCommand::ModeIndicator { vi_on: self.vi_on });
                 }
             }
@@ -520,7 +535,7 @@ impl Session {
             | SessionEvent::Ipc(textvn_ipc::Message::StateUpdate {
                 app_id, enabled, ..
             }) if app_id == "*" => {
-                self.set_vi_on(enabled);
+                self.change_vi(enabled, &mut out);
             }
             _ => {}
         }
