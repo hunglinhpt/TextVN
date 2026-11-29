@@ -802,6 +802,11 @@ fn copy_flags(e: &mut Event, a: &Args, keys: &[&str]) {
 }
 
 fn print_event(e: &Event) {
+    println!("{}", event_line(e));
+}
+
+/// Một dòng đọc được của sự kiện — G25: báo cáo hiện đủ "làm · ở · tình hình", tiếp quản hiện của ai.
+fn event_line(e: &Event) -> String {
     let kind = field(e, "kind");
     let mut line = format!("{}  {:<14} {:<10}", field(e, "ts"), field(e, "agent"), kind);
     for k in ["task", "to", "status", "commit", "paths"] {
@@ -809,10 +814,25 @@ fn print_event(e: &Event) {
             line.push_str(&format!(" {k}={}", field(e, k)));
         }
     }
+    if !field(e, "takeover_from").is_empty() {
+        line.push_str(&format!(
+            " TIẾP QUẢN từ `{}` (nhận {})",
+            field(e, "takeover_from"),
+            field(e, "takeover_since")
+        ));
+    }
+    let report: Vec<String> = [("doing", "làm"), ("where", "ở"), ("state", "tình hình")]
+        .iter()
+        .filter(|(k, _)| !field(e, k).is_empty())
+        .map(|(k, label)| format!("{label}: {}", field(e, k)))
+        .collect();
+    if !report.is_empty() {
+        line.push_str(&format!(" | {}", report.join(" · ")));
+    }
     if !field(e, "msg").is_empty() {
         line.push_str(&format!(" — {}", field(e, "msg")));
     }
-    println!("{line}");
+    line
 }
 
 fn print_status(st: &State, now: u64) {
@@ -1239,6 +1259,28 @@ mod tests {
         assert!(
             validate(&st, a_hb, T0 + 800).is_err(),
             "đã giao thì không còn quyền"
+        );
+    }
+
+    /// G25: dòng log/inbox hiện đủ nội dung báo cáo + nguồn tiếp quản (người đọc board thấy tình hình thật).
+    #[test]
+    fn g25_event_line_shows_report_and_takeover() {
+        let r = report("a", "T", T0, "report");
+        let line = event_line(&r);
+        for want in [
+            "làm: viết test G25",
+            "ở: board/src/lib.rs",
+            "tình hình: xong derive",
+        ] {
+            assert!(line.contains(want), "{line}");
+        }
+        let st = derive(vec![claim("a", "T", T0)]);
+        let take = e(&[("kind", "claim"), ("agent", "b"), ("task", "T")]);
+        let taken = validate(&st, take, T0 + BLOCK_SECS).unwrap();
+        assert!(
+            event_line(&taken).contains("TIẾP QUẢN từ `a`"),
+            "{}",
+            event_line(&taken)
         );
     }
 
