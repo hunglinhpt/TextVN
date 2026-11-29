@@ -52,14 +52,6 @@ fi
 export WAYLAND_DISPLAY="${sock##*/}"
 echo "sway headless: $WAYLAND_DISPLAY"
 
-"$BIN/textvn-wayland-im" >"$E2E_WORK/im.log" 2>&1 &
-E2E_PIDS="$E2E_PIDS $!"
-for _ in $(seq 1 50); do
-    grep -q 'sẵn sàng' "$E2E_WORK/im.log" && break
-    sleep 0.1
-done
-grep -q 'sẵn sàng' "$E2E_WORK/im.log" || { echo "FATAL: bộ gõ không khởi động" >&2; cat "$E2E_WORK/im.log" >&2; exit 1; }
-
 fail=0
 run_case() { # run_case <phím Telex> <kỳ vọng>
     local keys="$1" want="$2" out="$E2E_WORK/out.txt"
@@ -79,8 +71,20 @@ run_case() { # run_case <phím Telex> <kỳ vọng>
     fi
 }
 
+# Đối chứng (E94 — gate phải đỏ được): CHƯA có bộ gõ ⇒ app nhận đúng phím thô; ca sau mới chứng minh biến đổi
+# tiếng Việt là do textvn-wayland-im.
+run_case "tieengs " "tieengs "
+
+"$BIN/textvn-wayland-im" >"$E2E_WORK/im.log" 2>&1 &
+E2E_PIDS="$E2E_PIDS $!"
+for _ in $(seq 1 50); do
+    grep -q 'sẵn sàng' "$E2E_WORK/im.log" && break
+    sleep 0.1
+done
+grep -q 'sẵn sàng' "$E2E_WORK/im.log" || { echo "FATAL: bộ gõ không khởi động" >&2; cat "$E2E_WORK/im.log" >&2; exit 1; }
+
 run_case "tieengs vieejt " "tiếng việt "
-run_case "xin chaof caacs banj." "xin chào các bạn."
+run_case "xin chaof cacs banj." "xin chào các bạn."
 run_case "dduowngf phoos " "đường phố "
 
 if [ "$fail" -ne 0 ]; then
@@ -89,4 +93,4 @@ if [ "$fail" -ne 0 ]; then
     echo "::error::WL-1 e2e Wayland: $fail ca đỏ"
     exit 1
 fi
-echo "✅ WL-1 e2e Wayland input-method-v2: 3/3 ca (Sway headless + text-input-v3 + wtype)"
+echo "✅ WL-1 e2e Wayland input-method-v2: đối chứng phím thô + 3/3 ca gõ Telex (Sway headless + text-input-v3 + wtype)"
