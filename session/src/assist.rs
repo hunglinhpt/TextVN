@@ -552,15 +552,50 @@ pub fn plan_auto_fix(
     auto_capitalize: bool,
     glyph_len: impl Fn(&str) -> usize,
 ) -> Option<PendingFix> {
-    let issues = check_sentence(
+    plan_fix(
         sentence,
         dict,
         personal,
-        CheckKind::Trigger,
         auto_capitalize,
-    );
+        glyph_len,
+        CheckKind::Trigger,
+        false,
+    )
+}
+
+/// Kế hoạch "sửa hết" do người dùng chủ động (Ctrl+Space — R2-131): kiểm loại `OnDemand` (≥ 1 từ) và
+/// gồm cả lỗi chỉ-gợi-ý có cách sửa máy móc (`explicit`).
+#[must_use]
+pub fn plan_user_fix(
+    sentence: &str,
+    dict: &dyn textvn_assist::dict::Dictionary,
+    personal: &[(String, String)],
+    auto_capitalize: bool,
+    glyph_len: impl Fn(&str) -> usize,
+) -> Option<PendingFix> {
+    plan_fix(
+        sentence,
+        dict,
+        personal,
+        auto_capitalize,
+        glyph_len,
+        CheckKind::OnDemand,
+        true,
+    )
+}
+
+fn plan_fix(
+    sentence: &str,
+    dict: &dyn textvn_assist::dict::Dictionary,
+    personal: &[(String, String)],
+    auto_capitalize: bool,
+    glyph_len: impl Fn(&str) -> usize,
+    kind: CheckKind,
+    explicit: bool,
+) -> Option<PendingFix> {
+    let issues = check_sentence(sentence, dict, personal, kind, auto_capitalize);
     let raws: Vec<PlanIssue> = issues.iter().map(PlanIssue::from_issue).collect();
-    let planned = plan_issues(sentence, &raws, false);
+    let planned = plan_issues(sentence, &raws, explicit);
     let p = textvn_assist::plan_sentence_fix(sentence, &planned)?;
     let glyphs = u32::try_from(glyph_len(&p.original_tail)).ok()?;
     if glyphs == 0 {

@@ -537,6 +537,7 @@ impl Session {
                     }
                     out.push(SessionCommand::EatKey);
                 } else if let Some(h) = self.host.as_deref_mut() {
+                    h.set_now_ms(now_ms);
                     h.key_down(vk, ch, mods, &mut out);
                 } else {
                     out.push(SessionCommand::ForwardKey);

@@ -55,6 +55,8 @@ pub struct EngineHost {
     pending_fix: Option<crate::assist::PendingFix>,
     /// Bản tự sửa vừa áp (hoàn tác 1 bước — mục 2b-4).
     applied_fix: Option<crate::assist::AppliedFix>,
+    /// Mốc thời gian (ms) của sự kiện đang xử lý — session đặt trước `key_down` (cửa sổ hoàn tác).
+    now_ms: u64,
 }
 
 impl std::fmt::Debug for EngineHost {
@@ -121,6 +123,116 @@ impl EngineHost {
             surrounding: None,
             pending_fix: None,
             applied_fix: None,
+            now_ms: 0,
+        }
+    }
+
+    /// Mốc thời gian (ms) của sự kiện đang xử lý (session đặt trước `key_down`).
+    pub fn set_now_ms(&mut self, now_ms: u64) {
+        self.now_ms = now_ms;
+    }
+
+    /// Áp một bản sửa câu (tự sửa Mode 2 hoặc Ctrl+Space): xoá đuôi gốc, gõ lại bản sửa, reset
+    /// engine, nhớ trạng thái hoàn tác.
+    fn apply_fix(&mut self, fix: crate::assist::PendingFix, out: &mut Commands) -> bool {
+        use crate::SessionCommand as C;
+        let Ok(del) = u16::try_from(fix.delete_glyphs) else {
+            return false;
+        };
+        out.push(C::DeleteBefore { chars: del });
+        out.push(C::Commit {
+            text: fix.replacement.clone(),
+        });
+        self.engine.reset();
+        let replacement_glyphs = u32::try_from(
+            self.engine
+                .glyph_len_of(&fix.replacement.chars().collect::<Vec<_>>()),
+        )
+        .unwrap_or(0);
+        self.applied_fix = (replacement_glyphs > 0).then_some(crate::assist::AppliedFix {
+            original_tail: fix.original_tail,
+            replacement: fix.replacement,
+            replacement_glyphs,
+            applied_ms: self.now_ms,
+        });
+        true
+    }
+
+    /// SF-10 mục 2b-4 — phím của Trợ lý xử lý TRƯỚC engine:
+    /// - **R-3/R-4 hoàn tác 1 bước** (E105 `undo_key`, cửa sổ `UNDO_WINDOW_MS`): phím hoàn tác ngay sau
+    ///   bản sửa ⇒ CHỈ khi chữ trước caret kết thúc bằng đúng bản đã gõ lại (fail-safe) — xoá bản sửa, gõ
+    ///   lại đuôi gốc, ăn phím; phím khác (không phải modifier) ⇒ hết hiệu lực.
+    /// - **R2-131 Ctrl+Space sửa-rồi-dự-đoán** (chạy cả Mode EN — R2-143): câu có lỗi người dùng sửa được
+    ///   (kế hoạch `explicit`) và D12 khớp ⇒ sửa cả câu, ăn phím; không ⇒ engine dự đoán như Tab. Khi còn
+    ///   từ đang soạn: để engine xử lý (chưa gộp được chốt từ + sửa trong một sự kiện — R2-165).
+    ///
+    /// Trả `true` = đã xử lý (đã phát `EatKey`).
+    fn assist_key_before_engine(
+        &mut self,
+        vk_: u32,
+        ch: u32,
+        mods: u32,
+        out: &mut Commands,
+    ) -> bool {
+        use crate::assist::{undo_key, undo_valid, UndoKey};
+        use crate::SessionCommand as C;
+        let raw = mods & !MOD_INJECTED;
+        if mods & MOD_INJECTED != 0 {
+            return false;
+        }
+        if let Some(fix) = self.applied_fix.clone() {
+            match undo_key(vk_, raw, self.imk.is_some()) {
+                UndoKey::Keep => {}
+                UndoKey::Clear => self.applied_fix = None,
+                UndoKey::Undo => {
+                    self.applied_fix = None;
+                    let before = self.surrounding.take();
+                    if undo_valid(fix.applied_ms, self.now_ms)
+                        && !self.composing()
+                        && before.is_some_and(|b| b.ends_with(&fix.replacement))
+                    {
+                        if let Ok(del) = u16::try_from(fix.replacement_glyphs) {
+                            out.push(C::DeleteBefore { chars: del });
+                            out.push(C::Commit {
+                                text: fix.original_tail,
+                            });
+                            out.push(C::EatKey);
+                            self.engine.reset();
+                            return true;
+                        }
+                    }
+                }
+            }
+        }
+        let ctrl_space = KeyKind::classify_with_mods(vk_, ch, raw) == KeyKind::CtrlSpace
+            || (self.linux() && linux_ctrl_space(vk_, ch, raw));
+        if !ctrl_space || !self.assist_configured() || self.composing() {
+            return false;
+        }
+        let Some(before) = self.surrounding.take() else {
+            return false;
+        };
+        let sentence = self.engine.sentence_tail(crate::assist::SENTENCE_MAX_CHARS);
+        let personal = self.engine.options_style_corrections();
+        let auto_capitalize = self.engine.options().auto_capitalize;
+        let engine = &self.engine;
+        let plan =
+            crate::assist::plan_user_fix(&sentence, self.dict(), &personal, auto_capitalize, |t| {
+                engine.glyph_len_of(&t.chars().collect::<Vec<_>>())
+            });
+        match plan {
+            Some(fix) if before.ends_with(&fix.original_tail) => {
+                if self.apply_fix(fix, out) {
+                    out.push(C::TimerCancel {
+                        id: crate::assist::TIMER_IDLE,
+                    });
+                    out.push(C::EatKey);
+                    true
+                } else {
+                    false
+                }
+            }
+            _ => false,
         }
     }
 
@@ -187,29 +299,13 @@ impl EngineHost {
         if !ok || self.composing() || !self.assist_display_active() {
             return;
         }
-        let Ok(del) = u16::try_from(fix.delete_glyphs) else {
-            return;
-        };
-        out.push(C::DeleteBefore { chars: del });
-        out.push(C::Commit {
-            text: fix.replacement.clone(),
-        });
-        // Không hẹn bảng gợi ý chồng lên câu vừa sửa.
-        out.push(C::TimerCancel {
-            id: crate::assist::TIMER_IDLE,
-        });
-        self.engine.reset();
-        let replacement_glyphs = u32::try_from(
-            self.engine
-                .glyph_len_of(&fix.replacement.chars().collect::<Vec<_>>()),
-        )
-        .unwrap_or(0);
-        self.applied_fix = (replacement_glyphs > 0).then_some(crate::assist::AppliedFix {
-            original_tail: fix.original_tail,
-            replacement: fix.replacement,
-            replacement_glyphs,
-            applied_ms: now_ms,
-        });
+        self.now_ms = now_ms;
+        if self.apply_fix(fix, out) {
+            // Không hẹn bảng gợi ý chồng lên câu vừa sửa.
+            out.push(C::TimerCancel {
+                id: crate::assist::TIMER_IDLE,
+            });
+        }
     }
 
     /// SF-10 mục 2b-2: giao cài đặt Trợ lý (`config.assist`) cho session.
@@ -538,6 +634,9 @@ impl EngineHost {
     /// Key-down qua engine; luôn phát đúng một `EatKey`/`ForwardKey`.
     pub fn key_down(&mut self, vk_: u32, ch: u32, mods: u32, out: &mut Commands) {
         use crate::SessionCommand as C;
+        if self.assist_key_before_engine(vk_, ch, mods, out) {
+            return;
+        }
         if self.imk.is_some() {
             self.imk_key_down(vk_, ch, mods, out);
             return;

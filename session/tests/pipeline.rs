@@ -765,3 +765,110 @@ fn sf10_session_mode2_auto_fix_with_d12_precondition() {
     }));
     assert!(fire(&mut s, Some(typed_doc)).is_empty());
 }
+
+/// SF-10 mục 2b-4: hoàn tác 1 bước sau tự sửa (R-3/R-4, E105 — Ctrl+Z trong `UNDO_WINDOW_MS`, chữ
+/// trước caret phải đúng bản vừa gõ lại) và Ctrl+Space sửa-rồi-dự-đoán (R2-131, kế hoạch `explicit`, D12).
+#[test]
+fn sf10_session_undo_and_ctrl_space_fix() {
+    use textvn_session::assist::{TIMER_AUTOFIX, UNDO_WINDOW_MS};
+    const VK_Z: u32 = 0x5A;
+    const MOD_CTRL: u32 = 0x2;
+    let cfg = textvn_config::parse_config(
+        r#"{"config_version":1,"auto_capitalize":false,"assist":{"mode":"autocorrect"}}"#,
+    )
+    .unwrap();
+    let mk = || {
+        let mut s = Session::with_engine(
+            Caps::none(),
+            ComposePolicy::TSF,
+            options_from_config(cfg.clone()),
+        );
+        s.host_mut()
+            .unwrap()
+            .set_assist_settings(cfg.assist.clone());
+        s
+    };
+    let key = |s: &mut Session, vk: u32, ch: u32, mods: u32, now: u64| {
+        s.event(SessionEvent::KeyDown {
+            vk,
+            ch,
+            mods,
+            now_ms: now,
+        })
+        .into_vec()
+    };
+    // Tự sửa ở t=7000 rồi trả về bản đã gõ lại.
+    let fixed = |s: &mut Session| -> String {
+        let _ = type_str(s, "tooi tooi ddi hojc.");
+        let _ = s.event(SessionEvent::Surrounding {
+            before: "tôi tôi đi học.",
+        });
+        let c = s
+            .event(SessionEvent::Timer {
+                id: TIMER_AUTOFIX,
+                now_ms: 7_000,
+            })
+            .into_vec();
+        c.iter()
+            .find_map(|c| match c {
+                SessionCommand::Commit { text } => Some(text.clone()),
+                _ => None,
+            })
+            .expect("đã tự sửa")
+    };
+    // 1. Ctrl+Z trong cửa sổ, chữ trước caret đúng bản sửa ⇒ xoá bản sửa, gõ lại đuôi gốc, ăn phím.
+    let mut s = mk();
+    let rep = fixed(&mut s);
+    let _ = key(&mut s, 0x11, 0, 0, 7_100); // Ctrl đứng riêng giữ trạng thái (Q-3)
+    let _ = s.event(SessionEvent::Surrounding { before: &rep });
+    let u = key(&mut s, VK_Z, 'z' as u32, MOD_CTRL, 7_200);
+    assert!(u.contains(&SessionCommand::EatKey), "{u:?}");
+    let back = u.iter().find_map(|c| match c {
+        SessionCommand::Commit { text } => Some(text.clone()),
+        _ => None,
+    });
+    assert!(back.is_some_and(|t| t.contains("tôi tôi")), "{u:?}");
+    assert!(s.host().unwrap().applied_fix().is_none(), "hoàn tác 1 lần");
+    // 2. Hết cửa sổ ⇒ không hoàn tác (phím tới app).
+    let mut s = mk();
+    let rep = fixed(&mut s);
+    let _ = s.event(SessionEvent::Surrounding { before: &rep });
+    let late = 7_000 + UNDO_WINDOW_MS + 1;
+    let u = key(&mut s, VK_Z, 'z' as u32, MOD_CTRL, late);
+    assert!(!u.contains(&SessionCommand::EatKey), "{u:?}");
+    // 3. Gõ tiếp một chữ ⇒ trạng thái hoàn tác hết hiệu lực.
+    let mut s = mk();
+    let _ = fixed(&mut s);
+    let _ = key(&mut s, 0x41, 'a' as u32, 0, 7_100);
+    assert!(s.host().unwrap().applied_fix().is_none());
+    // 4. Chữ trước caret không còn là bản sửa ⇒ không xoá (fail-safe).
+    let mut s = mk();
+    let _ = fixed(&mut s);
+    let _ = s.event(SessionEvent::Surrounding {
+        before: "đã đổi"
+    });
+    let u = key(&mut s, VK_Z, 'z' as u32, MOD_CTRL, 7_200);
+    assert!(!u.contains(&SessionCommand::EatKey));
+
+    // 5. Ctrl+Space: câu có lỗi lặp từ, đã chốt (dấu cách) và D12 khớp ⇒ sửa cả câu, ăn phím.
+    let mut s = mk();
+    let _ = type_str(&mut s, "tooi tooi ddi hojc ");
+    let _ = s.event(SessionEvent::Surrounding {
+        before: "tôi tôi đi học ",
+    });
+    let c = key(&mut s, 0x20, ' ' as u32, MOD_CTRL, 8_000);
+    assert!(c.contains(&SessionCommand::EatKey), "{c:?}");
+    assert!(
+        c.iter()
+            .any(|c| matches!(c, SessionCommand::DeleteBefore { .. })),
+        "{c:?}"
+    );
+    assert!(s.host().unwrap().applied_fix().is_some());
+    // 6. Ctrl+Space không đo được chữ trước caret ⇒ engine xử lý như cũ (dự đoán), không sửa.
+    let mut s = mk();
+    let _ = type_str(&mut s, "tooi tooi ddi hojc ");
+    let c = key(&mut s, 0x20, ' ' as u32, MOD_CTRL, 8_000);
+    assert!(!c
+        .iter()
+        .any(|c| matches!(c, SessionCommand::DeleteBefore { .. })));
+}
