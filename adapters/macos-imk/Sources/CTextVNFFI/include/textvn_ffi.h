@@ -411,6 +411,11 @@ void         ime_session_free(ime_session *s);
 int32_t      ime_session_event(ime_session *s, const ime_session_event_v1 *ev,
                                ime_session_out_v1 *out);
 int32_t      ime_session_reload_config(ime_session *s, const uint8_t *json, size_t len);
+/* LOOP-1 (P0-8 §7): đường chậm — bật thì Timer kiểm câu chỉ xếp việc; adapter gọi poll lúc rảnh với
+ * ngân sách µs (chi phí khai báo). pending (NULL được) = còn việc chờ. Lệnh ghi vào out như ime_session_event. */
+int32_t      ime_session_set_idle_poll(ime_session *s, int32_t on);
+int32_t      ime_session_poll_idle(ime_session *s, uint32_t budget_us, uint64_t now_ms,
+                                   ime_session_out_v1 *out, int32_t *pending);
 /* ---- SF-3 (P0-6 §5 compose) — planner preedit/commit dùng chung (`textvn_session::compose`) ----
  * Hàm thuần, không trạng thái: adapter cấp ime_compose_plan_v1 (stack, abi_version đặt trước).
  * `cur` = text đang soạn (UTF-32, có thể NULL khi cur_len = 0); `r` = kết quả ime_key của phím.

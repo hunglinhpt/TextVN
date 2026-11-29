@@ -24,7 +24,12 @@
   `Timer` chạy ngay như trước (TSF/IMK/IBus/Fcitx5 và shadow không đổi). Adapter Wayland (WL-1) là nơi dùng thật
   (`run_idle` sau mỗi vòng sự kiện). Test `session/tests/idle_poll.rs` (5): mặc định = cũ; bật ⇒ cùng kết quả nhưng chỉ ở
   `poll_idle`; gõ/caret/focus huỷ; ngân sách nhỏ ⇒ hoãn; tắt ⇒ xoá việc chờ. Đột biến (bỏ `bump`, bỏ nhánh xếp việc) ⇒
-  đỏ. Còn lại (phần 2b): C ABI `ime_session_poll_idle` + adapter C/Swift gọi lúc rảnh.
+  đỏ.
+- **Phần 2b — C ABI**: `ime_session_set_idle_poll(s, on)` + `ime_session_poll_idle(s, budget_us, now_ms, out, pending)`
+  (cùng khuôn `ime_session_event`: lệnh vào `ime_session_out_v1`, hoàn nguyên khi tràn/panic, `catch_unwind`); header 2
+  bản + `cli verify` (77 export). Test `loop1_abi_poll_idle_xep_huy_chay`. Adapter C/Swift gọi poll khi session thay mã cũ
+  (SF-10 cutover) — hiện chúng chạy session ở chế độ bóng với mặc định tắt. Giới hạn: ABI session và adapter Wayland chưa
+  nạp cài đặt Trợ lý (chưa có UI trên Wayland) ⇒ kiểm câu đường chậm hiện là no-op rẻ ở hai nơi đó.
 
 ## EN
 
@@ -47,5 +52,10 @@
   default `false` ⇒ `Timer` runs it inline as before (TSF/IMK/IBus/Fcitx5 and the shadows are unchanged). The Wayland
   adapter (WL-1) uses it for real (`run_idle` after each event round). Tests `session/tests/idle_poll.rs` (5): default =
   old; on ⇒ the same result but only from `poll_idle`; typing/caret/focus cancel; small budget ⇒ deferred; off ⇒ waiting
-  job cleared. Mutations (drop `bump`, drop the queueing branch) ⇒ red. Left (part 2b): the `ime_session_poll_idle` C ABI
-  + C/Swift adapters calling it when idle.
+  job cleared. Mutations (drop `bump`, drop the queueing branch) ⇒ red.
+- **Part 2b — C ABI**: `ime_session_set_idle_poll(s, on)` + `ime_session_poll_idle(s, budget_us, now_ms, out, pending)`
+  (same shape as `ime_session_event`: commands into `ime_session_out_v1`, rollback on overflow/panic, `catch_unwind`); both
+  header copies + `cli verify` (77 exports). Test `loop1_abi_poll_idle_xep_huy_chay`. C/Swift adapters call poll once the
+  session replaces the old code (SF-10 cutover) — today they run the session as a shadow with the default off. Limit: the
+  session ABI and the Wayland adapter do not load the Assistant settings yet (no Wayland UI) ⇒ the slow-path check is a
+  cheap no-op in those two places.

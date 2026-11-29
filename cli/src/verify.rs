@@ -404,6 +404,9 @@ fn abi_exports() -> Vec<&'static str> {
         "ime_session_free",
         "ime_session_event",
         "ime_session_reload_config",
+        // LOOP-1 phần 2b: đường chậm của session.
+        "ime_session_set_idle_poll",
+        "ime_session_poll_idle",
         // SF-3 (P0-6 §5 compose).
         "ime_compose_plan",
         "ime_imk_plan",

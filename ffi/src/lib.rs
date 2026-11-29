@@ -1940,6 +1940,24 @@ pub extern "C" fn ime_session_reload_config(
     session_abi::ime_session_reload_config_impl(s, json, len)
 }
 
+/// LOOP-1 phần 2b: bật/tắt đường chậm của session (adapter gọi `ime_session_poll_idle` lúc rảnh).
+#[no_mangle]
+pub extern "C" fn ime_session_set_idle_poll(s: *mut ime_session, on: i32) -> i32 {
+    session_abi::ime_session_set_idle_poll_impl(s, on)
+}
+
+/// LOOP-1 phần 2b: chạy việc đường chậm trong `budget_us`; `pending` (NULL được) = còn việc chờ.
+#[no_mangle]
+pub extern "C" fn ime_session_poll_idle(
+    s: *mut ime_session,
+    budget_us: u32,
+    now_ms: u64,
+    out: *mut ime_session_out_v1,
+    pending: *mut i32,
+) -> i32 {
+    session_abi::ime_session_poll_idle_impl(s, budget_us, now_ms, out, pending)
+}
+
 // ---- SF-3 (P0-6 §5 compose): planner preedit/commit dùng chung — thân ở `compose_abi.rs`. ----
 
 #[no_mangle]

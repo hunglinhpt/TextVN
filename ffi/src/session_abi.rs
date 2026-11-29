@@ -444,6 +444,60 @@ pub(crate) fn ime_session_event_impl(
     }
 }
 
+/// LOOP-1 phần 2b: adapter nhận gọi [`ime_session_poll_idle_impl`] lúc rảnh (`on != 0`) — việc tốn kém (kiểm câu
+/// lúc dừng gõ) rời đường phím. Mặc định tắt (hành vi cũ).
+pub(crate) fn ime_session_set_idle_poll_impl(s: *mut ime_session, on: i32) -> i32 {
+    if s.is_null() {
+        return IME_ERR_INVALID_ARG;
+    }
+    let s = unsafe { &mut *s };
+    match catch_unwind(AssertUnwindSafe(|| s.session.set_idle_poll(on != 0))) {
+        Ok(()) => IME_OK,
+        Err(_) => IME_ERR_INTERNAL,
+    }
+}
+
+/// LOOP-1 phần 2b: chạy việc đường chậm trong `budget_us` (chi phí khai báo), lệnh ghi vào `out` như
+/// [`ime_session_event_impl`]; `pending` (có thể NULL) = còn việc chờ sau lượt này (adapter hẹn lượt kế).
+pub(crate) fn ime_session_poll_idle_impl(
+    s: *mut ime_session,
+    budget_us: u32,
+    now_ms: u64,
+    out: *mut ime_session_out_v1,
+    pending: *mut i32,
+) -> i32 {
+    if s.is_null() || out.is_null() {
+        return IME_ERR_INVALID_ARG;
+    }
+    let (s, out) = unsafe { (&mut *s, &mut *out) };
+    out.count = 0;
+    if out.abi_version != IME_SESSION_ABI_VERSION {
+        return IME_ERR_ABI;
+    }
+    let before = s.session.clone();
+    let res = catch_unwind(AssertUnwindSafe(|| {
+        let cmds: Commands = s.session.poll_idle(budget_us, now_ms);
+        encode_commands(cmds.as_slice(), out)
+    }));
+    let rc = match res {
+        Ok(Ok(())) => IME_OK,
+        Ok(Err(code)) => {
+            s.session = before;
+            out.count = 0;
+            code
+        }
+        Err(_) => {
+            s.session = before;
+            out.count = 0;
+            IME_ERR_INTERNAL
+        }
+    };
+    if !pending.is_null() {
+        unsafe { *pending = i32::from(s.session.idle_pending()) };
+    }
+    rc
+}
+
 /// Nạp lại cấu hình (SF-2+ dùng). Khung SF-1a chỉ kiểm UTF-8 hợp lệ.
 pub(crate) fn ime_session_reload_config_impl(
     s: *mut ime_session,
@@ -478,7 +532,10 @@ pub(crate) fn ime_session_reload_config_impl(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{ime_session_event, ime_session_free, ime_session_new, ime_session_reload_config};
+    use crate::{
+        ime_session_event, ime_session_free, ime_session_new, ime_session_poll_idle,
+        ime_session_reload_config, ime_session_set_idle_poll,
+    };
     use textvn_session::AssistItem;
 
     fn ev(kind: u32) -> ime_session_event_v1 {
@@ -550,6 +607,57 @@ mod tests {
             }
         }
         (commits, last)
+    }
+
+    /// LOOP-1 phần 2b: đường ống C ABI — bật đường chậm ⇒ Timer idle chỉ xếp việc (`pending`), phím mới huỷ,
+    /// poll chạy và trả `pending = 0`; tham số sai ⇒ lỗi rõ ràng, không panic qua FFI.
+    #[test]
+    fn loop1_abi_poll_idle_xep_huy_chay() {
+        let (s, rc) = engine_session(IME_SCAP_PREEDIT, r#"{"config_version":1}"#);
+        assert_eq!(rc, IME_OK);
+        let timer = |s| {
+            let mut e = ev(IME_SEV_TIMER);
+            e.arg = textvn_session::assist::TIMER_IDLE.0;
+            e.now_ms = 5_000;
+            let mut out = ime_session_out_v1::new();
+            assert_eq!(ime_session_event(s, &e, &mut out), IME_OK);
+            out.count
+        };
+        let poll = |s, budget| {
+            let mut out = ime_session_out_v1::new();
+            let mut pending = -1;
+            let rc = ime_session_poll_idle(s, budget, 5_000, &mut out, &mut pending);
+            (rc, out.count, pending)
+        };
+        // Mặc định tắt: Timer không xếp việc.
+        timer(s);
+        assert_eq!(poll(s, u32::MAX), (IME_OK, 0, 0));
+        assert_eq!(ime_session_set_idle_poll(s, 1), IME_OK);
+        assert_eq!(timer(s), 0, "đường phím không chạy kiểm câu");
+        assert_eq!(poll(s, 0), (IME_OK, 0, 1), "ngân sách 0 ⇒ hoãn, còn việc");
+        type_abi(s, "a");
+        assert_eq!(
+            poll(s, u32::MAX),
+            (IME_OK, 0, 0),
+            "phím mới huỷ việc của văn bản cũ"
+        );
+        timer(s);
+        assert_eq!(poll(s, u32::MAX), (IME_OK, 0, 0), "chạy xong ⇒ hết việc");
+        // NULL ⇒ lỗi tham số; `pending` NULL được phép.
+        let mut out = ime_session_out_v1::new();
+        assert_eq!(
+            ime_session_poll_idle(std::ptr::null_mut(), 1, 1, &mut out, std::ptr::null_mut()),
+            IME_ERR_INVALID_ARG
+        );
+        assert_eq!(
+            ime_session_poll_idle(s, 1, 1, &mut out, std::ptr::null_mut()),
+            IME_OK
+        );
+        assert_eq!(
+            ime_session_set_idle_poll(std::ptr::null_mut(), 1),
+            IME_ERR_INVALID_ARG
+        );
+        ime_session_free(s);
     }
 
     #[test]
