@@ -4,8 +4,9 @@
 //!
 //! Ngữ nghĩa = ĐƯỜNG GÕ của IBus (`adapters/linux-ibus/src/keymap.c`: `textvn_ibus_map_key`,
 //! `textvn_ibus_modifier_kind`, `textvn_ibus_mods`) — Wayland nhận cùng không gian keysym qua libxkbcommon.
-//! Test `session/tests/xkb.rs` ghim từng nhánh của bản C đó. Nợ G22 còn lại (gom qua C ABI ở lát sau): bản C
-//! IBus + `lc_keysym_to_vk_ch` (phím sống trợ lý — Enter/Tab mang `ch`) + Fcitx5 vẫn có mã riêng.
+//! Test `session/tests/xkb.rs` ghim từng nhánh. SF-12 (G22): IBus `textvn_ibus_map_key`, Fcitx5 `mapFcitxKey`
+//! và phím sống Trợ lý Linux đều gọi C ABI `ime_keysym_to_vk_ch` → [`keysym_to_vk_ch_with`] — adapter chỉ
+//! đưa bảng Unicode của toolkit (`ibus_keyval_to_unicode` / `fcitx::Key::keySymToUnicode`).
 
 /// VK chuẩn (P0-2 §1) mà adapter Linux đưa engine/session.
 pub mod vk {
@@ -84,9 +85,18 @@ pub fn keysym_to_unicode(keysym: u32) -> u32 {
     }
 }
 
-/// keysym phím thường → `(vk, ch)` (khớp `textvn_ibus_map_key`). Modifier: dùng [`key`].
+/// keysym phím thường → `(vk, ch)` (đường gõ IBus/Fcitx5/Wayland). Modifier: dùng [`key`].
 #[must_use]
 pub fn keysym_to_vk_ch(keysym: u32) -> (u32, u32) {
+    keysym_to_vk_ch_with(keysym, 0)
+}
+
+/// Như [`keysym_to_vk_ch`] nhưng `ch` lấy từ bảng Unicode của toolkit (`toolkit_ch`, 0 = toolkit không
+/// biết/không sinh ký tự ⇒ bảng dựng sẵn [`keysym_to_unicode`]) — SF-12: luật phím đặc biệt + VK một
+/// nguồn, toolkit chỉ góp bảng keysym cũ (Latin-2…8) mà bảng dựng sẵn chưa có. Phím đặc biệt (Backspace,
+/// Tab/KP_Tab/ISO_Left_Tab, Enter/KP_Enter/ISO_Enter, Escape, KP_Space) bỏ qua `toolkit_ch`.
+#[must_use]
+pub fn keysym_to_vk_ch_with(keysym: u32, toolkit_ch: u32) -> (u32, u32) {
     match keysym {
         0xff08 => return (vk::BACK, 0),
         0xff09 | 0xff89 | 0xfe20 => return (vk::TAB, 0),
@@ -95,7 +105,11 @@ pub fn keysym_to_vk_ch(keysym: u32) -> (u32, u32) {
         0xff80 => return (vk::SPACE, u32::from(b' ')),
         _ => {}
     }
-    let ch = keysym_to_unicode(keysym);
+    let ch = if toolkit_ch != 0 {
+        toolkit_ch
+    } else {
+        keysym_to_unicode(keysym)
+    };
     let vk = if (u32::from(b'a')..=u32::from(b'z')).contains(&keysym) {
         keysym - u32::from(b'a') + u32::from(b'A')
     } else if keysym < 0x80 {

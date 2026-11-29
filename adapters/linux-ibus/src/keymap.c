@@ -5,43 +5,11 @@
 #include "keymap.h"
 
 void textvn_ibus_map_key(guint keyval, uint32_t *vk, uint32_t *ch) {
-    switch (keyval) {
-    case IBUS_KEY_BackSpace:
-        *vk = LC_VK_BACK;
-        *ch = 0;
-        return;
-    case IBUS_KEY_Tab:
-    case IBUS_KEY_KP_Tab:
-    case IBUS_KEY_ISO_Left_Tab:
-        *vk = LC_VK_TAB;
-        *ch = 0;
-        return;
-    case IBUS_KEY_Return:
-    case IBUS_KEY_KP_Enter:
-    case IBUS_KEY_ISO_Enter:
-        *vk = LC_VK_RETURN;
-        *ch = 0;
-        return;
-    case IBUS_KEY_Escape:
-        *vk = LC_VK_ESCAPE;
-        *ch = 0;
-        return;
-    case IBUS_KEY_KP_Space:
-        *vk = LC_VK_SPACE;
-        *ch = ' ';
-        return;
-    default:
-        break;
-    }
-    /* ibus_keyval_to_unicode trả 0 cho phím không sinh ký tự (mũi tên, F-key…). */
-    *ch = ibus_keyval_to_unicode(keyval);
-    if (keyval >= IBUS_KEY_a && keyval <= IBUS_KEY_z) {
-        *vk = keyval - IBUS_KEY_a + 'A';
-    } else if (keyval < 0x80) {
-        *vk = keyval;
-    } else {
-        /* Không có VK Windows tương ứng: engine chỉ dùng `ch`. */
+    /* SF-12 (G22): luật phím đặc biệt + VK một nguồn (`textvn_session::xkb` qua C ABI);
+     * IBus chỉ góp bảng Unicode của nó (ibus_keyval_to_unicode: 0 cho mũi tên, F-key…). */
+    if (ime_keysym_to_vk_ch((uint32_t)keyval, ibus_keyval_to_unicode(keyval), vk, ch) != IME_OK) {
         *vk = 0;
+        *ch = 0;
     }
 }
 

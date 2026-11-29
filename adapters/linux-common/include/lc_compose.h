@@ -332,8 +332,7 @@ int lc_assist_should_display(int assist_mode, int is_sentence_trigger);
 /* Phím nào hẹn lại timer idle (khớp `panel_idle::idle_arms` của Windows): chữ in được, dấu
  * câu, xoá. `is_char`/`is_backspace` do adapter phân loại (lc_key_kind). */
 int lc_assist_idle_arms_key(uint32_t vk, uint32_t ch, uint32_t mods, int vi_enabled);
-/* Keysym X11 → (vk canonical, ch) cho luật phím dùng chung (SF-5). */
-void lc_keysym_to_vk_ch(uint32_t keysym, uint32_t *vk, uint32_t *ch);
+/* Keysym X11 → (vk, ch): dùng C ABI `ime_keysym_to_vk_ch` (SF-12, G22 — một nguồn `session::xkb`). */
 
 /* R2-129: phím khi danh sách gợi ý SỐNG đang hiện (parity Windows `PopupKind::Live`)
  * — danh sách không chiếm phím gõ: chữ/số/cách/dấu câu/Backspace giữ danh sách

@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! WL-1a — `textvn_session::xkb` = đường gõ của IBus (`adapters/linux-ibus/src/keymap.c`): mỗi dòng bảng là một
-//! nhánh/biên của bản C; test thứ hai đọc bản C để đổi một bên mà quên bên kia ⇒ đỏ (tới khi C gọi về Rust).
+//! nhánh/biên của bản C cũ. SF-12 (G22): IBus/Fcitx5/phím sống Trợ lý gọi C ABI `ime_keysym_to_vk_ch` →
+//! [`keysym_to_vk_ch_with`]; test đọc mã C chặn bảng phím bị chép lại vào adapter.
 
 use textvn_core::keymap::{MOD_ALT, MOD_CAPS, MOD_CTRL, MOD_META, MOD_SHIFT, MOD_SUPER};
-use textvn_session::xkb::{key, keysym_to_vk_ch, modifier_kind, vk, ModState, Modifier};
+use textvn_session::xkb::{
+    key, keysym_to_vk_ch, keysym_to_vk_ch_with, modifier_kind, vk, ModState, Modifier,
+};
 
 #[test]
 fn xkb_phim_thuong_khop_textvn_ibus_map_key() {
@@ -100,30 +103,18 @@ fn xkb_ban_c_ibus_con_dung_cac_nhanh_da_chep() {
         let end = c[i..].find("\n}\n").expect("thân hàm");
         c[i..i + end].to_string()
     };
+    // SF-12 (G22): IBus chỉ góp bảng Unicode của nó — luật phím/VK ở `session::xkb`.
     let map = grab("void textvn_ibus_map_key(");
-    for k in [
-        "IBUS_KEY_BackSpace",
-        "IBUS_KEY_Tab",
-        "IBUS_KEY_KP_Tab",
-        "IBUS_KEY_ISO_Left_Tab",
-        "IBUS_KEY_Return",
-        "IBUS_KEY_KP_Enter",
-        "IBUS_KEY_ISO_Enter",
-        "IBUS_KEY_Escape",
-        "IBUS_KEY_KP_Space",
-        "ibus_keyval_to_unicode(keyval)",
-        "keyval - IBUS_KEY_a + 'A'",
-        "keyval < 0x80",
-    ] {
-        assert!(
-            map.contains(k),
-            "keymap.c đổi `{k}` — sửa cả session/src/xkb.rs + bảng test"
-        );
-    }
+    assert!(
+        map.contains(
+            "ime_keysym_to_vk_ch((uint32_t)keyval, ibus_keyval_to_unicode(keyval), vk, ch)"
+        ),
+        "textvn_ibus_map_key phải gọi C ABI một nguồn"
+    );
     assert_eq!(
-        map.matches("case IBUS_KEY_").count(),
-        9,
-        "số nhánh case của textvn_ibus_map_key"
+        map.matches("case ").count() + map.matches("IBUS_KEY_").count(),
+        0,
+        "bảng phím chép lại trong keymap.c (G22 — sửa session/src/xkb.rs)"
     );
     let kind = grab("lc_modifier textvn_ibus_modifier_kind(");
     assert_eq!(
@@ -142,4 +133,55 @@ fn xkb_ban_c_ibus_con_dung_cac_nhanh_da_chep() {
     ] {
         assert!(mods.contains(k), "textvn_ibus_mods đổi `{k}`");
     }
+}
+
+/// SF-12: `ch` theo bảng Unicode của toolkit (bảng keysym cũ Latin-2…8 mà bảng dựng sẵn chưa có), phím đặc
+/// biệt bỏ qua toolkit, 0 = toolkit không biết ⇒ bảng dựng sẵn.
+#[test]
+fn sf12_toolkit_ch_chi_thay_bang_unicode() {
+    // Latin-2 `aogonek` 0x1b1 → ą (U+0105): toolkit biết, bảng dựng sẵn chưa.
+    assert_eq!(keysym_to_vk_ch(0x1b1), (0, 0));
+    assert_eq!(keysym_to_vk_ch_with(0x1b1, 0x105), (0, 0x105));
+    // Phím đặc biệt: gdk trả ''/'	'/0x7f… nhưng luật phím là một nguồn.
+    assert_eq!(keysym_to_vk_ch_with(0xff0d, 0x0d), (vk::RETURN, 0));
+    assert_eq!(keysym_to_vk_ch_with(0xff09, 0x09), (vk::TAB, 0));
+    assert_eq!(keysym_to_vk_ch_with(0xfe20, 0), (vk::TAB, 0));
+    assert_eq!(keysym_to_vk_ch_with(0xff08, 0x08), (vk::BACK, 0));
+    // Chữ ASCII: VK chữ hoa giữ nguyên dù toolkit đưa ch.
+    assert_eq!(
+        keysym_to_vk_ch_with('a' as u32, 'a' as u32),
+        ('A' as u32, 'a' as u32)
+    );
+    // Toolkit 0 ⇒ bảng dựng sẵn (Wayland không có bảng toolkit).
+    assert_eq!(keysym_to_vk_ch_with(0x0100_1ea1, 0), (0, 0x1ea1));
+}
+
+/// SF-12 (G22): Fcitx5 và phím sống Trợ lý Linux không còn bảng phím riêng.
+#[test]
+fn sf12_fcitx5_va_linux_common_goi_c_abi_mot_nguon() {
+    let fx = include_str!("../../adapters/linux-fcitx5/src/engine.cpp");
+    let i = fx
+        .find("void mapFcitxKey(const fcitx::Key &key, uint32_t *vk, uint32_t *ch) {")
+        .expect("còn mapFcitxKey");
+    let body = &fx[i..i + fx[i..]
+        .find(
+            "
+}
+",
+        )
+        .expect("thân hàm")];
+    assert!(
+        body.contains("ime_keysym_to_vk_ch(") && body.contains("keySymToUnicode(sym)"),
+        "mapFcitxKey phải gọi C ABI một nguồn"
+    );
+    assert!(
+        !body.contains("case ") && !body.contains("FcitxKey_"),
+        "bảng phím chép lại trong mapFcitxKey (G22)"
+    );
+    let lc = include_str!("../../adapters/linux-common/src/compose.c");
+    assert!(
+        !lc.contains("lc_keysym_to_vk_ch"),
+        "linux-common có lại bản sao keysym → (vk, ch) (G22)"
+    );
+    assert!(lc.contains("ime_keysym_to_vk_ch(keysym, 0, &vk, &ch)"));
 }

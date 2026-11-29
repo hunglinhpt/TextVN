@@ -517,36 +517,12 @@ int lc_assist_idle_arms_key(uint32_t vk, uint32_t ch, uint32_t mods, int vi_enab
 
 /* Keysym X11 (IBus keyval == FcitxKeySym) → (vk canonical, ch) cho luật phím dùng chung. Chỉ các
  * phím luật trợ lý cần phân biệt; phím khác ⇒ (0, 0) (= không phải phím gõ). */
-void lc_keysym_to_vk_ch(uint32_t keysym, uint32_t *vk, uint32_t *ch) {
-    *vk = 0;
-    *ch = 0;
-    switch (keysym) {
-    case 0xff1b: *vk = 0x1B; return;               /* Escape */
-    case 0xff08: *vk = LC_VK_BACK; return;         /* BackSpace */
-    case 0xff0d: case 0xff8d: *vk = LC_VK_RETURN; *ch = '\n'; return; /* Return, KP_Enter */
-    case 0xff09: *vk = LC_VK_TAB; *ch = '\t'; return;
-    default: break;
-    }
-    if (keysym >= 0x20 && keysym <= 0x7e) {        /* ASCII in được */
-        *ch = keysym;
-        *vk = (keysym >= 'a' && keysym <= 'z') ? keysym - 'a' + 'A' : keysym;
-    } else if (keysym >= 0xa0 && keysym <= 0xff) { /* Latin-1 */
-        *ch = keysym;
-    } else if (keysym >= 0x01000100 && keysym <= 0x0110ffff) { /* keysym Unicode */
-        *ch = keysym - 0x01000000;
-    } else if (keysym >= 0xffb0 && keysym <= 0xffb9) {          /* KP_0..9 */
-        *ch = '0' + (keysym - 0xffb0);
-    } else if (keysym >= 0xffaa && keysym <= 0xffaf) {          /* KP * + , - . / */
-        static const char kp[] = "*+,-./";
-        *ch = (uint32_t)kp[keysym - 0xffaa];
-    }
-}
-
 int lc_assist_live_key(uint32_t keysym, int ctrl, int alt, int super) {
     /* SF-5 (G22): luật R2-129 do session quyết (ime_assist_live_key); Linux chưa có UI gọi lại
      * (Ctrl+Shift+G) ⇒ RECALL coi như đóng rồi đi tiếp. */
     uint32_t vk = 0, ch = 0;
-    lc_keysym_to_vk_ch(keysym, &vk, &ch);
+    /* SF-12 (G22): cùng ánh xạ phím với đường gõ (`textvn_session::xkb`). */
+    (void)ime_keysym_to_vk_ch(keysym, 0, &vk, &ch);
     uint32_t mods = (ctrl ? IME_MOD_CTRL : 0u) | (alt ? IME_MOD_ALT : 0u) | (super ? IME_MOD_SUPER : 0u);
     int32_t r = ime_assist_live_key(vk, ch, mods);
     if (r == IME_ALIVE_CLOSE) return LC_LIVE_CLOSE;

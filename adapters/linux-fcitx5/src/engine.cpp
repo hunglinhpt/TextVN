@@ -306,43 +306,13 @@ static bool performSelectionConvert(TextVNState *st) {
 }
 
 void mapFcitxKey(const fcitx::Key &key, uint32_t *vk, uint32_t *ch) {
+    /* SF-12 (G22): luật phím đặc biệt + VK một nguồn (`textvn_session::xkb` qua C ABI);
+     * Fcitx5 chỉ góp bảng Unicode của nó (keySymToUnicode: 0 cho mũi tên, F-key, Delete…). */
     const fcitx::KeySym sym = key.sym();
-    switch (sym) {
-    case FcitxKey_BackSpace:
-        *vk = LC_VK_BACK;
-        *ch = 0;
-        return;
-    case FcitxKey_Tab:
-    case FcitxKey_KP_Tab:
-    case FcitxKey_ISO_Left_Tab:
-        *vk = LC_VK_TAB;
-        *ch = 0;
-        return;
-    case FcitxKey_Return:
-    case FcitxKey_KP_Enter:
-    case FcitxKey_ISO_Enter:
-        *vk = LC_VK_RETURN;
-        *ch = 0;
-        return;
-    case FcitxKey_Escape:
-        *vk = LC_VK_ESCAPE;
-        *ch = 0;
-        return;
-    case FcitxKey_KP_Space:
-        *vk = LC_VK_SPACE;
-        *ch = ' ';
-        return;
-    default:
-        break;
-    }
-    /* keySymToUnicode trả 0 cho phím không sinh ký tự (mũi tên, F-key, Delete…). */
-    *ch = fcitx::Key::keySymToUnicode(sym);
-    if (sym >= FcitxKey_a && sym <= FcitxKey_z) {
-        *vk = static_cast<uint32_t>(sym - FcitxKey_a + 'A');
-    } else if (static_cast<uint32_t>(sym) < 0x80) {
-        *vk = static_cast<uint32_t>(sym);
-    } else {
+    if (ime_keysym_to_vk_ch(static_cast<uint32_t>(sym), fcitx::Key::keySymToUnicode(sym), vk, ch) !=
+        IME_OK) {
         *vk = 0;
+        *ch = 0;
     }
 }
 

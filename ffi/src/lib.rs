@@ -2031,6 +2031,35 @@ pub extern "C" fn ime_assist_app_disabled(
     assist_policy_abi::ime_assist_app_disabled_impl(cfg, app.to_bytes())
 }
 
+// ---- SF-12 (G22): ánh xạ phím Linux một nguồn (`textvn_session::xkb`) ----
+
+/// keysym X11/XKB → `(vk, ch)` chuẩn của engine (P0-2 §1) cho IBus/Fcitx5/phím sống Trợ lý Linux.
+/// `toolkit_ch` = Unicode theo bảng của toolkit (`ibus_keyval_to_unicode`, `Key::keySymToUnicode`;
+/// 0 = không biết ⇒ bảng dựng sẵn). `vk`/`ch` NULL ⇒ `IME_ERR_INVALID_ARG`; panic nội bộ ⇒ `(0, 0)` + `IME_ERR_INTERNAL`.
+#[no_mangle]
+pub extern "C" fn ime_keysym_to_vk_ch(
+    keysym: u32,
+    toolkit_ch: u32,
+    vk: *mut u32,
+    ch: *mut u32,
+) -> i32 {
+    if vk.is_null() || ch.is_null() {
+        return IME_ERR_INVALID_ARG;
+    }
+    let (rc, (v, c)) = match catch_unwind(AssertUnwindSafe(|| {
+        textvn_session::xkb::keysym_to_vk_ch_with(keysym, toolkit_ch)
+    })) {
+        Ok(pair) => (IME_OK, pair),
+        Err(_) => (IME_ERR_INTERNAL, (0, 0)),
+    };
+    // SAFETY: `vk`/`ch` khác NULL (kiểm ở trên), caller cấp ô u32 hợp lệ (hợp đồng header).
+    unsafe {
+        *vk = v;
+        *ch = c;
+    }
+    rc
+}
+
 // ---- SF-7 (P0-6 §5): bộ chọn Emoji dùng chung — cài đặt ở `emoji_picker_abi` ----
 
 /// Tạo bộ chọn (`IME_EPK_LAYOUT_GRID` / `IME_EPK_LAYOUT_LIST`).
@@ -2388,6 +2417,33 @@ pub extern "C" fn ime_shadow_stats(
 mod tests {
     use super::*;
     use std::mem::{offset_of, size_of};
+
+    /// SF-12 (G22): ánh xạ phím Linux một nguồn qua C ABI — NULL bị từ chối, toolkit chỉ góp `ch`.
+    #[test]
+    fn sf12_keysym_to_vk_ch_abi() {
+        let (mut vk, mut ch) = (7u32, 7u32);
+        assert_eq!(ime_keysym_to_vk_ch(0xff0d, 0x0d, &mut vk, &mut ch), IME_OK);
+        assert_eq!(
+            (vk, ch),
+            (0x0D, 0),
+            "Return: luật phím một nguồn bỏ qua toolkit_ch"
+        );
+        assert_eq!(
+            ime_keysym_to_vk_ch(u32::from(b'a'), 0, &mut vk, &mut ch),
+            IME_OK
+        );
+        assert_eq!((vk, ch), (u32::from(b'A'), u32::from(b'a')));
+        assert_eq!(ime_keysym_to_vk_ch(0x1b1, 0x105, &mut vk, &mut ch), IME_OK);
+        assert_eq!((vk, ch), (0, 0x105), "Latin-2 theo bảng toolkit");
+        assert_eq!(
+            ime_keysym_to_vk_ch(0x61, 0, std::ptr::null_mut(), &mut ch),
+            IME_ERR_INVALID_ARG
+        );
+        assert_eq!(
+            ime_keysym_to_vk_ch(0x61, 0, &mut vk, std::ptr::null_mut()),
+            IME_ERR_INVALID_ARG
+        );
+    }
 
     /// SF-10 mục 2b-1: lọc kết quả kiểm câu theo luật chung qua C ABI (Linux/macOS/TSF dùng chung).
     #[test]

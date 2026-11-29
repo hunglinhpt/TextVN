@@ -543,6 +543,11 @@ int32_t      ime_assist_undo_valid(uint64_t applied_ms, uint64_t now_ms);
  * cả khoá lẫn app id — một luật cho 3 OS). `cfg` = JSON dạng config (đủ hoặc chỉ khối assist);
  * JSON hỏng / NULL ⇒ 0 (fail-open). */
 int32_t      ime_assist_app_disabled(const uint8_t *cfg, size_t len, const char *app_id);
+/* ---- SF-12 (G22): ánh xạ phím Linux một nguồn (`textvn_session::xkb`) ----
+ * keysym X11/XKB → (vk, ch) chuẩn P0-2 §1 cho IBus/Fcitx5/phím sống Trợ lý. `toolkit_ch` = Unicode theo
+ * bảng của toolkit (ibus_keyval_to_unicode / fcitx::Key::keySymToUnicode; 0 = không biết ⇒ bảng dựng
+ * sẵn). Phím đặc biệt (Backspace/Tab/Enter/Escape/KP_Space) bỏ qua toolkit_ch. NULL ⇒ IME_ERR_INVALID_ARG. */
+int32_t      ime_keysym_to_vk_ch(uint32_t keysym, uint32_t toolkit_ch, uint32_t *vk, uint32_t *ch);
 /* ---- SF-7 (P0-6 §5): bộ chọn Emoji DÙNG CHUNG 3 OS (`textvn_session::emoji::EmojiPicker`) ----
  * Adapter chỉ ánh xạ phím ⇒ IME_EPK_KEY_*, vẽ theo ime_emoji_view_v1, chèn glyph khi nhận
  * IME_EPK_COMMIT. Tìm/MRU qua engine của `inst` (MRU chung với `:shortcode:` + Dream RSI G19).
