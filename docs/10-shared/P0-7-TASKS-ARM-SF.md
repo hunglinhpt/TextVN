@@ -209,7 +209,7 @@ soạn (gộp chốt từ + sửa trong một sự kiện, R2-165); (3) **bật 
 chứng IMK = XCTest lái `handle(NSEvent)` trên CI, quyết theo luật 0 lệch trên CI); (4) Fcitx5 e2e gõ thật.
 Acceptance: e2e Xfce/IBus + Notepad/WordPad + `ShadowTests` 0 lệch kể cả trường `assist`; preflight + CI 7/7.
 
-**SF-12 · Ánh xạ phím Linux một nguồn (S, Dep: WL-1a)** — G22: keysym → `(vk, ch)` đang có 4 bản (IBus
+**SF-12 · Ánh xạ phím Linux một nguồn (S, Dep: WL-1)** — G22: keysym → `(vk, ch)` đang có 4 bản (IBus
 `textvn_ibus_map_key`, Fcitx5 `mapFcitxKey`, `lc_keysym_to_vk_ch` của phím sống Trợ lý — Enter/Tab mang `ch`, thiếu
 KP_Tab/ISO_Left_Tab/KP_Space — và `session::xkb` của Wayland). Phạm vi: C ABI `ime_keysym_to_vk_ch(keysym,
 toolkit_ch, &vk, &ch)` trên `session::xkb` (luật phím đặc biệt + VK một nguồn; adapter chỉ đưa bảng Unicode của
