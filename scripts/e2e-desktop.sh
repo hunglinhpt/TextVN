@@ -336,6 +336,8 @@ P
             fi
             kill "$mp_sanity" 2>/dev/null || true
             sleep 1
+            # SF-SO pha 2c: shadow engine trong addon Fcitx5 (cùng env/tệp log như phiên IBus).
+            export TEXTVN_SESSION_SHADOW=1 TEXTVN_SESSION_SHADOW_LOG="$T/shadow.log"
             fcitx5 --replace >"$T/fcitx5.log" 2>&1 &
             for _ in $(seq 1 50); do
                 dbus-send --session --print-reply --dest=org.freedesktop.DBus /org/freedesktop/DBus \
@@ -350,6 +352,7 @@ P
             echo "[e2e-desktop:$DE] fcitx5 IM hiện hành: $(fcitx5-remote -n 2>&1)"
             local rc=0
             run_cases "-" || rc=$?
+            if [[ $rc -eq 0 ]]; then shadow_check "$T/shadow.log" || rc=$?; fi
             if [[ $rc -ne 0 ]]; then
                 echo "--- fcitx5 IM: $(fcitx5-remote -n 2>&1) · sway:"; tail -n 15 "$T/sway.log" || true
                 echo "--- sway app_ids: $(swaymsg -t get_tree 2>&1 | grep -o '"app_id": "[^"]*"' | tr '\n' ' ')"
