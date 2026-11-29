@@ -1791,6 +1791,44 @@ fn best_of_per_quantile<F: FnMut() -> Measurement>(mut run: F) -> Measurement {
     best.expect("ROUNDS >= 1")
 }
 
+/// E97 (tái diễn trên CI, 2026-11-29): số lượt đo lại TÁCH RỜI để xác nhận một hồi quy p50 trước
+/// khi báo đỏ. Runner dùng chung (ubuntu-22.04-arm) có những quãng chậm kéo dài hơn cả `ROUNDS`
+/// vòng liền nhau: `parse_config` +11,7% ở cbf15988 trong khi commit đó không đổi một dòng
+/// config/core nào và job ubuntu-24.04-arm cùng commit xanh.
+const CONFIRM_PASSES: u32 = 2;
+
+/// Gộp hai lượt đo: NHỎ NHẤT của từng phân vị theo tên (nhiễu chỉ làm số tăng — xem
+/// [`best_of_per_quantile`]). Mục chỉ có ở một bên được giữ nguyên.
+fn merge_min(best: &mut [Measurement], fresh: &[Measurement]) {
+    for b in best.iter_mut() {
+        if let Some(f) = fresh.iter().find(|f| f.name == b.name) {
+            b.p50_ns = b.p50_ns.min(f.p50_ns);
+            b.p99_ns = b.p99_ns.min(f.p99_ns);
+            b.mean_ns = b.mean_ns.min(f.mean_ns);
+        }
+    }
+}
+
+/// `check`: so baseline; nếu đỏ thì đo lại tối đa `CONFIRM_PASSES` lượt tách rời (gộp min từng mục)
+/// và chỉ báo đỏ khi hồi quy VẪN còn. Hồi quy thật tồn tại qua mọi lượt; quãng chậm của runner thì
+/// không (E97). Ngân sách tuyệt đối và Dream RSI cũng được so lại trên số đã gộp.
+fn compare_confirmed<F: FnMut(u32) -> Vec<Measurement>>(
+    baseline_json: &str,
+    mut all: Vec<Measurement>,
+    dream: &DreamRsiStat,
+    mut remeasure: F,
+) -> Result<String, Vec<String>> {
+    let mut result = compare(baseline_json, &all, dream);
+    let mut pass = 0;
+    while result.is_err() && pass < CONFIRM_PASSES {
+        pass += 1;
+        eprintln!("perf: nghi hồi quy — đo lại lượt xác nhận {pass}/{CONFIRM_PASSES} (E97)");
+        merge_min(&mut all, &remeasure(pass));
+        result = compare(baseline_json, &all, dream);
+    }
+    result
+}
+
 /// Đo N vòng, giữ vòng có `p50` nhỏ nhất.
 fn best_of<F: FnMut() -> Measurement>(mut run: F) -> Measurement {
     let mut best: Option<Measurement> = None;
@@ -1851,18 +1889,21 @@ fn main() -> std::process::ExitCode {
         return ExitCode::SUCCESS;
     }
 
-    let all = if cmd == "field-switch" {
-        vec![best_of(|| bench_field_switch_resolve(iters))]
-    } else {
-        vec![
-            // Hai số của ngân sách tương đối P0-6 §9 dùng CÙNG cách ước lượng (min từng phân vị);
-            // p50 của `ime_key` không đổi so với `best_of` (đã là min).
-            best_of_per_quantile(|| bench_ime_key(iters)),
-            best_of_per_quantile(|| bench_session_event(iters)),
-            best_of(|| bench_parse_config(iters.clamp(100, 5_000))),
-            best_of(|| bench_resolve(iters)),
-        ]
+    let measure = |cmd: &str| -> Vec<Measurement> {
+        if cmd == "field-switch" {
+            vec![best_of(|| bench_field_switch_resolve(iters))]
+        } else {
+            vec![
+                // Hai số của ngân sách tương đối P0-6 §9 dùng CÙNG cách ước lượng (min từng phân
+                // vị); p50 của `ime_key` không đổi so với `best_of` (đã là min).
+                best_of_per_quantile(|| bench_ime_key(iters)),
+                best_of_per_quantile(|| bench_session_event(iters)),
+                best_of(|| bench_parse_config(iters.clamp(100, 5_000))),
+                best_of(|| bench_resolve(iters)),
+            ]
+        }
     };
+    let all = measure(cmd);
     let dream = dream_rsi_oracle_run(false);
 
     match cmd {
@@ -1929,7 +1970,12 @@ fn main() -> std::process::ExitCode {
                 return ExitCode::FAILURE;
             }
             println!("baseline: {p}");
-            match compare(&old, &all, &dream) {
+            let remeasure = |_pass: u32| {
+                // Tách rời lượt trước: nhường CPU một quãng để quãng chậm của runner qua đi.
+                std::thread::sleep(std::time::Duration::from_secs(2));
+                measure(cmd)
+            };
+            match compare_confirmed(&old, all, &dream, remeasure) {
                 Ok(text) => println!("{text}"),
                 Err(fails) => {
                     eprintln!("REGRESSION >{REGRESSION_PCT}%:");
@@ -1996,6 +2042,34 @@ mod tests {
             .err()
             .unwrap()
             .contains("không ghi"));
+    }
+
+    /// E97 (CI 2026-11-29): hồi quy chỉ ở lượt đầu (runner chậm một quãng) ⇒ lượt xác nhận gộp min
+    /// ⇒ xanh; hồi quy thật (mọi lượt đều chậm) ⇒ vẫn đỏ sau đúng `CONFIRM_PASSES` lượt đo lại.
+    #[test]
+    fn e97_compare_confirmed_retries_noise_but_keeps_real_regression() {
+        let dream = &dream(21, 33);
+        let baseline = r#"{"name":"parse_config","p50_ns":1695,"p99_ns":1866,"mean_ns":1702}"#;
+        let fresh = |p50| vec![m("parse_config", p50)];
+        // Nhiễu: lượt đầu +11,7%, lượt xác nhận bình thường.
+        let mut calls = 0;
+        let r = compare_confirmed(baseline, fresh(1893), dream, |_| {
+            calls += 1;
+            fresh(1700)
+        });
+        assert!(r.is_ok(), "{r:?}");
+        assert_eq!(calls, 1, "xanh ngay sau lượt xác nhận đầu");
+        // Hồi quy thật: mọi lượt đều chậm.
+        let mut calls = 0;
+        let r = compare_confirmed(baseline, fresh(1893), dream, |_| {
+            calls += 1;
+            fresh(1900)
+        });
+        assert!(r.is_err());
+        assert_eq!(calls, CONFIRM_PASSES);
+        // Không hồi quy ⇒ không đo lại.
+        let r = compare_confirmed(baseline, fresh(1690), dream, |_| unreachable!());
+        assert!(r.is_ok());
     }
 
     #[test]
