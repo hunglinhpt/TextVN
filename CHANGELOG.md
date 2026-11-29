@@ -7,6 +7,201 @@ và dự án này tuân thủ [Semantic Versioning](https://semver.org/spec/v2.0
 
 ---
 
+## [0.2.97] — 2026-11-29
+
+> Release candidate — mọi file đã ký GPG + Sigstore; Windows chưa có Authenticode, macOS chưa
+> notarization (`docs/release/signing.md`). Bản gộp (G23) 52 task kể từ 0.2.96 (`coordination/changes/`).
+
+**Nghiệp vụ cũ giữ nguyên — kiểm chứng trước khi phát hành**: cùng một luồng **10,27 triệu phím**
+(corpus văn phòng VI/EN + dữ liệu cụm từ, có/không gợi ý, có Backspace/Esc, fuzz 4 kiểu gõ Telex/VNI/VIQR/
+Simple Telex) chạy qua engine 0.2.96 và 0.2.97 cho kết quả **giống hệt từng byte** (hành động, preedit,
+cờ, con trỏ, văn bản). Luồng có Tab (140 nghìn lần nhận gợi ý): văn bản chèn giống hệt; khác biệt duy nhất là
+22.031 chữ mờ cụm từ tĩnh bị ẩn — 100% ngay sau dấu cách người dùng tự gõ (RSI-4, chủ repo chọn). Không
+test cũ nào bị xoá; preflight 32/32 bước, CI 7/7, chạy thử `release.yml` trước khi tag.
+
+### Thêm / Added
+
+- **Windows ARM64 gốc (ARM-W1…W7, ADR-015)**: bộ cài `TextVN-setup-<ver>-windows-arm64.exe`, portable
+  `TextVN-portable-<ver>-windows-arm64-*.zip`, gói `TextVN-<ver>-windows-arm64.msix` và
+  `TextVN-<ver>-windows.msixbundle` (x64 + arm64 — gói nộp Store). TSF đăng ký đúng trên ARM64
+  (`IsWow64Process2`, ACL cho 4 DLL) với DLL **ARM64X pure forwarder** `textvn-tsf.dll` để app x64 giả lập
+  và app ARM64 gốc cùng nạp được bộ gõ. CI: build + test gốc trên `windows-11-arm`, đầu dò nạp TIP theo
+  kiến trúc tiến trình (runner ARM không chuyển phím gõ — E89, nên gõ thật trên máy ARM chưa kiểm được ở CI),
+  ma trận `windows-2022` + `windows-2025` + `windows-11-arm` (COMPAT-1).
+- **Linux aarch64 (ARM-L1…L5)**: `TextVN-<ver>-linux-aarch64.tar.gz`, `.deb` arm64, `PKGBUILD` cho
+  `aarch64`; E2E 6 distro trên container ARM64 trong `release.yml`; thêm distro vào ma trận E2E (COMPAT-2) và
+  E2E gõ tiếng Việt THẬT trong phiên desktop Linux (COMPAT-3).
+- **macOS**: gate gói universal — mọi Mach-O phải có đủ 2 kiến trúc (ARM-M1); E2E IMK trên runner arm64
+  (ARM-M2, đạt một phần do giới hạn runner).
+- **Một framework dùng chung `textvn-session` (SF-1…SF-10, G22)**: luật phím chuyển Việt/Anh, composition,
+  thời điểm vẽ chữ mờ, luật trợ lý ngữ pháp (trigger, idle 1 s, hoàn tác 5 s), nhận diện ô nhập Linux/macOS,
+  máy trạng thái bộ chọn Emoji (một hành vi 3 OS: ô tìm tối đa 32 ký tự, nhãn/biểu tượng nhóm từ
+  `data/ui/strings.toml`), chữ UI và mô hình cài đặt (`data/ui/settings_model.toml`) — mỗi thứ MỘT nguồn,
+  C ABI `ime_session_*` trong cùng `libtextvn_ffi`. Windows TSF và macOS IMK chạy session có engine ở chế độ
+  **bóng** (chỉ so, không áp — mã cũ vẫn là thứ duy nhất xuất chữ), bộ so dùng chung `session::shadow`; CI
+  chặn mọi lệch. Gate `hygiene-session` cấm thêm nghiệp vụ mới vào `adapters/` (SF-8); `trace-diff` so vết
+  3 adapter (SF-1c…1f).
+- **`textvn doctor` cảnh báo Fcitx5 5.0.x giữ Ctrl+Shift** (R2-175).
+
+### Thay đổi / Changed
+
+- **Dream RSI tiến hoá (P0-8 §6)**:
+  - **RSI-4 — ngưỡng tin cậy chữ mờ**: không còn hiện chữ mờ cụm từ tĩnh ngay sau dấu cách bạn tự gõ (loại
+    này đúng 0/~850 lần đo); chuỗi "nhận gợi ý → Space → cụm kế" và chữ mờ từ hồ sơ cá nhân giữ nguyên; Tab
+    sau dấu cách vẫn chèn cụm như trước. Nhiễu 30,8 → 25,5 trên 100 phím, KSR và số lần nhận không giảm.
+  - **RSI-3 — chấm điểm nội suy base + cá nhân**: tầng cá nhân "yếu" (từ đã dùng ≥ 2 lần) cho tiếng Việt;
+    bench có KPI học cá nhân.
+  - **RSI-3b — hồ sơ từ cá nhân giảm dần theo chu kỳ học** (không lưu ngày giờ): từ lâu không dùng nửa
+    điểm sau mỗi 30.000 đơn vị học, dùng lại là hồi phục.
+  - **RSI-5 — phạt gợi ý bị từ chối có giảm dần theo `(ngữ cảnh, ứng viên)`**, lưu xuống config đủ cả
+    bỏ phạt khi bạn nhận lại gợi ý (ảnh chụp đầy đủ `rejections_full`, một luật cho 3 OS).
+  - **RSI-2** — corpus đánh giá tách tập + gate chống rò rỉ (`eval-leak`); **BIZ-1/2/3** — bảng điểm
+    chất lượng `quality-score`, báo cáo trượt, bảng xu hướng `quality-trend` (bên dưới).
+- **Hiệu năng dự đoán (LOOP-2…5)**: chỉ mục tiền tố top-K + lexicon dùng chung (trả lại khởi động lạnh và
+  bộ nhớ — E90); cache chữ mờ liên tục: `key + peek` 35 µs → **349 ns/phím**; đường nóng không
+  `Engine::clone()`, 0 cấp phát. Baseline perf theo target triple (PERF-1), gate tất định x86_64 ↔ aarch64
+  (PERF-2).
+- **Trợ lý: "dừng gõ bao lâu thì hiện gợi ý" mặc định 1 s trên cả 3 OS** (macOS/Linux trước dùng 0,7 s cố
+  định) và cài đặt `assist.display.idle_ms` nay có tác dụng (E106).
+
+### Sửa / Fixed
+
+- **E105** (Windows): bật Caps Lock thì Ctrl+Z không hoàn tác được lần tự sửa câu — nay giống Linux/macOS.
+- **E108**: tắt Trợ lý riêng theo app (`assist.per_app`) cho kết quả khác nhau trên 3 OS — nay so không phân
+  biệt hoa/thường ở cả khoá lẫn app id, một luật (C ABI `ime_assist_app_disabled`).
+- **E102**: cache chữ mờ phục vụ chữ mờ cũ sau khi nhận gợi ý rồi nhấn Shift/Ctrl (bắt bằng fuzz vi sai
+  trước khi phát hành). **E98/E100/E103/E104**: lệch của session bóng so với 3 adapter (Mode EN khi bật Math,
+  đổi Việt/Anh không chốt từ, giữ Ctrl lâu, cổng chord TSF) — sửa trước khi session được áp.
+- **E101**: bộ đếm Dream RSI chờ ghi của tray là biến tĩnh toàn tiến trình (test chập chờn) — gắn vào
+  dịch vụ. **R2-177**: test ngân sách thời gian v53 chống nhiễu runner. **R2-176**: gỡ 5 baseline perf số liệu giả, baseline thiếu nguồn gốc hoặc sai kiến trúc bị từ chối.
+
+### Nội bộ / Housekeeping
+
+- Sổ hồi quy + gate **REG-1/REG-2**: sổ 257 mã lỗi ↔ test/gate còn tồn tại, nợ 0. **SIM-1**: một bộ mô
+  phỏng văn bản dùng chung thay 12 bản chép trong test. **BOARD-1 + G25**: điều phối nhiều agent qua
+  `cargo board` (báo cáo 30 phút, tối đa 3 block, quá hạn ⇒ tiếp quản). Mã mới: **E107** (gate học cá nhân
+  bỏ qua Tab ≠ chữ mờ), **E109** (giữ chỗ task đã nhả sống lại), **E110** (`board guard` từ chối board có
+  dòng trùng), **R9** (mục `debian/changelog` 0.2.96 thiếu dòng chữ ký — bổ sung + gate trong
+  `check-version-sync`).
+
+**Xu hướng KPI chất lượng (BIZ-3, `cargo xtask quality-trend`)** — corpus đánh giá đổi ở RSI-2 nên các ô
+Dream RSI là baseline mới (`n/a (corpus đổi)`):
+
+| KPI | 0.2.96 | 0.2.97 |
+|---|---|---|
+| KSR tổng — % phím tiết kiệm / phím cơ sở | 7.3% | 7.3% · n/a (corpus đổi) |
+| KSR tiếng Việt | 7.9% | 7.9% · n/a (corpus đổi) |
+| KSR tiếng Anh | 5.7% | 5.7% · n/a (corpus đổi) |
+| Precision chữ mờ — % gợi ý đúng | 15.1% | 17.6% · n/a (corpus đổi) |
+| Nhiễu chữ mờ — đếm (trên 100 phím cơ sở) | 2705 (28.6/100) | 2241 (23.7/100) · n/a (corpus đổi) |
+| Chấp nhận gợi ý — đếm | 395 | 395 · n/a (corpus đổi) |
+| Trợ lý ngữ pháp — recall | 83.7% | 83.7% → |
+| Trợ lý ngữ pháp — FP trên câu sạch | 0 | 0 → |
+| Mã lỗi đã sửa — đếm | 231 | 256 ↑ |
+| Nợ hồi quy — đếm | 0 | 0 → |
+| Rò rỉ tập đánh giá — đếm | 0 | 0 → |
+
+**English** — 0.2.97:
+
+> Release candidate — every file is GPG + Sigstore signed; Windows has no Authenticode yet, macOS is not
+> notarized (`docs/release/signing.md`). One batched release (G23) of 52 tasks since 0.2.96 (`coordination/changes/`).
+
+**Existing behaviour preserved — verified before release**: the same stream of **10.27 million keys**
+(VI/EN office corpora + phrase data, with and without suggestions, with Backspace/Esc, fuzz over the 4 input
+methods Telex/VNI/VIQR/Simple Telex) run through the 0.2.96 and 0.2.97 engines gives **byte-identical**
+results (action, preedit, flags, cursor, text). The stream with Tab (140 thousand suggestion accepts): the
+inserted text is identical; the only difference is 22,031 static phrase ghosts hidden — 100% right after a
+space the user typed (RSI-4, chosen by the repo owner). No old test was deleted; preflight 32/32 steps, CI
+7/7, and a dry run of `release.yml` before tagging.
+
+### Added
+
+- **Native Windows ARM64 (ARM-W1…W7, ADR-015)**: installer `TextVN-setup-<ver>-windows-arm64.exe`, portable
+  `TextVN-portable-<ver>-windows-arm64-*.zip`, package `TextVN-<ver>-windows-arm64.msix` and
+  `TextVN-<ver>-windows.msixbundle` (x64 + arm64 — the Store submission package). TSF registers correctly on
+  ARM64 (`IsWow64Process2`, ACLs for the 4 DLLs) with an **ARM64X pure forwarder** `textvn-tsf.dll`, so
+  emulated x64 apps and native ARM64 apps both load the input method. CI: native build + test on
+  `windows-11-arm`, a TIP-load probe per process architecture (the ARM runner does not route typed input —
+  E89, so real typing on ARM hardware is not yet verified in CI), and a `windows-2022` + `windows-2025` +
+  `windows-11-arm` matrix (COMPAT-1).
+- **Linux aarch64 (ARM-L1…L5)**: `TextVN-<ver>-linux-aarch64.tar.gz`, an arm64 `.deb`, a `PKGBUILD` for
+  `aarch64`; E2E on 6 distros in ARM64 containers in `release.yml`; more distros in the E2E matrix
+  (COMPAT-2) and REAL Vietnamese typing E2E inside a Linux desktop session (COMPAT-3).
+- **macOS**: universal package gate — every Mach-O must carry both architectures (ARM-M1); IMK E2E on an
+  arm64 runner (ARM-M2, partially passed due to runner limits).
+- **One shared `textvn-session` framework (SF-1…SF-10, G22)**: the Vietnamese/English toggle rules,
+  composition, ghost-drawing timing, grammar-assistant rules (trigger, 1 s idle, 5 s undo), Linux/macOS field
+  detection, the Emoji picker state machine (one behaviour on 3 OSes: search box up to 32 characters, category
+  labels/icons from `data/ui/strings.toml`), UI strings and the settings model (`data/ui/settings_model.toml`)
+  — ONE source each, C ABI `ime_session_*` inside the same `libtextvn_ffi`. Windows TSF and macOS IMK run the
+  engine-owning session in **shadow** mode (compare only, never applied — the old code is still the only
+  thing that outputs text), with the shared comparator `session::shadow`; CI blocks any mismatch. The
+  `hygiene-session` gate forbids new business logic in `adapters/` (SF-8); `trace-diff` compares traces of
+  the 3 adapters (SF-1c…1f).
+- **`textvn doctor` warns when Fcitx5 5.0.x holds Ctrl+Shift** (R2-175).
+
+### Changed
+
+- **Dream RSI evolves (P0-8 §6)**:
+  - **RSI-4 — ghost confidence threshold**: static phrase ghosts no longer appear right after a space you
+    typed yourself (this kind was right 0/~850 times measured); the "accept → Space → next phrase" chain and
+    personal-profile ghosts stay; Tab after a space still inserts the phrase as before. Noise 30.8 → 25.5 per
+    100 keys, with no drop in KSR or accepts.
+  - **RSI-3 — interpolated base + personal scoring**: a "weak" personal tier (words used ≥ 2 times) for
+    Vietnamese; the bench gains a personal-learning KPI.
+  - **RSI-3b — the personal word profile decays by learning cycles** (no dates stored): a long-unused word
+    halves its score every 30,000 learning units, and recovers when used again.
+  - **RSI-5 — a decaying rejection penalty per `(context, candidate)`**, persisted to the config including
+    the penalty removal when you accept a suggestion again (full snapshot `rejections_full`, one rule for 3
+    OSes).
+  - **RSI-2** — split evaluation corpus + anti-leak gate (`eval-leak`); **BIZ-1/2/3** — `quality-score`
+    quality scoreboard, miss report and `quality-trend` trend table (below).
+- **Prediction performance (LOOP-2…5)**: a top-K prefix index + shared lexicon (giving back cold start and
+  memory — E90); a continuous ghost cache: `key + peek` 35 µs → **349 ns/key**; a hot path with no
+  `Engine::clone()` and 0 allocations. Per-target-triple perf baselines (PERF-1), x86_64 ↔ aarch64
+  determinism gate (PERF-2).
+- **Assistant: "how long to pause before showing suggestions" defaults to 1 s on all 3 OSes**
+  (macOS/Linux used a fixed 0.7 s before) and the `assist.display.idle_ms` setting now takes effect (E106).
+
+### Fixed
+
+- **E105** (Windows): with Caps Lock on, Ctrl+Z could not undo a sentence auto-fix — now the same as
+  Linux/macOS.
+- **E108**: disabling the Assistant per app (`assist.per_app`) gave different results on the 3 OSes — now
+  case-insensitive on both the key and the app id, one rule (C ABI `ime_assist_app_disabled`).
+- **E102**: the ghost cache served a stale ghost after accepting a suggestion and then pressing Shift/Ctrl
+  (caught by differential fuzzing before release). **E98/E100/E103/E104**: shadow-session deviations from
+  the 3 adapters (EN mode with Math on, toggling Vietnamese/English not committing the word, a long Ctrl hold,
+  the TSF chord gate) — fixed before the session is applied.
+- **E101**: the tray's pending Dream RSI counters were a process-wide static (flaky test) — now attached to
+  the service. **R2-177**: the v53 time-budget test is robust to runner noise. **R2-176**: removed 5 fake perf baselines; a baseline without provenance or for the wrong architecture is rejected.
+
+### Housekeeping
+
+- Regression register + gate **REG-1/REG-2**: a register of 257 error codes ↔ tests/gates that still exist, debt 0.
+  **SIM-1**: one shared text simulator replaces 12 copies in tests. **BOARD-1 + G25**: multi-agent
+  coordination through `cargo board` (30-minute reports, at most 3 blocks, stale ⇒ takeover). New codes:
+  **E107** (the personal-learning gate ignored Tab ≠ ghost), **E109** (reservations of a released task
+  revived), **E110** (`board guard` rejects a board with duplicated lines), **R9** (the 0.2.96
+  `debian/changelog` entry lacked its signature line — added + a gate in `check-version-sync`).
+
+**Quality KPI trend (BIZ-3, `cargo xtask quality-trend`)** — the evaluation corpus changed in RSI-2, so
+the Dream RSI cells are a new baseline (`n/a (corpus đổi)`):
+
+| KPI | 0.2.96 | 0.2.97 |
+|---|---|---|
+| Overall KSR — % keystrokes saved / baseline | 7.3% | 7.3% · n/a (corpus đổi) |
+| Vietnamese KSR | 7.9% | 7.9% · n/a (corpus đổi) |
+| English KSR | 5.7% | 5.7% · n/a (corpus đổi) |
+| Ghost-text precision — % good | 15.1% | 17.6% · n/a (corpus đổi) |
+| Ghost-text noise — count (per 100 baseline keys) | 2705 (28.6/100) | 2241 (23.7/100) · n/a (corpus đổi) |
+| Suggestion accepts — count | 395 | 395 · n/a (corpus đổi) |
+| Grammar assistant — recall | 83.7% | 83.7% → |
+| Grammar assistant — FP on clean sentences | 0 | 0 → |
+| Fixed error codes — count | 231 | 256 ↑ |
+| Regression debt — count | 0 | 0 → |
+| Eval-set leaks — count | 0 | 0 → |
+
 ## [0.2.96] — 2026-11-28
 
 > Release candidate — mọi file đã ký GPG + Sigstore; Windows chưa có Authenticode, macOS chưa
@@ -4394,6 +4589,7 @@ git push origin v0.1.0
 ```
 
 [Unreleased]: https://github.com/hunglinhpt/TextVN/compare/v0.2.91...HEAD
+[0.2.97]: https://github.com/hunglinhpt/TextVN/compare/v0.2.96...v0.2.97
 [0.2.96]: https://github.com/hunglinhpt/TextVN/compare/v0.2.95...v0.2.96
 [0.2.95]: https://github.com/hunglinhpt/TextVN/compare/v0.2.94...v0.2.95
 [0.2.94]: https://github.com/hunglinhpt/TextVN/compare/v0.2.93...v0.2.94

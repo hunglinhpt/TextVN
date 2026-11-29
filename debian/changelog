@@ -1,3 +1,20 @@
+textvn (0.2.97-0ppa1) noble; urgency=medium
+
+  * Native Windows ARM64 (installer, portable, arm64 msix, x64+arm64
+    msixbundle, ARM64X TSF forwarder) and Linux aarch64 (tarball, arm64 deb,
+    aarch64 PKGBUILD) with E2E on 6 distros in ARM64 containers (ARM-W*, ARM-L*).
+  * One shared textvn-session framework for toggle, composition, ghost timing,
+    assistant rules, field detection, Emoji picker, UI strings and settings
+    model; TSF and IMK run it in shadow mode only (SF-1..SF-10).
+  * Ghost text: hide static phrase ghosts right after a self-typed space
+    (RSI-4), interpolated personal scoring (RSI-3), learning-cycle decay of the
+    personal profile (RSI-3b), persisted decaying rejection penalty (RSI-5).
+  * Prediction hot path ~100x faster (349 ns/key, no clone, 0 allocations).
+  * Assistant idle delay defaults to 1 s and honours assist.display.idle_ms on
+    all platforms (E106); one per-app disable rule (E108).
+
+ -- Linh Bui Hung <hunglinhpt@gmail.com>  Sun, 29 Nov 2026 21:00:00 +0700
+
 textvn (0.2.96-0ppa1) noble; urgency=medium
 
   * Ghost language gate: no static English suggestions while the typed prefix can
@@ -9,6 +26,8 @@ textvn (0.2.96-0ppa1) noble; urgency=medium
   * Dream RSI bench measures honest KSR-oracle (overall 8.6%, VI 10.1%, EN 4.4%)
     with noise/precision/chain-depth reporting; CI gate fails on lower savings,
     higher noise, fewer accepts or an R2-173 invariant break (RSI-1).
+
+ -- Linh Bui Hung <hunglinhpt@gmail.com>  Sat, 28 Nov 2026 05:00:00 +0700
 
 textvn (0.2.95-0ppa1) noble; urgency=medium
 

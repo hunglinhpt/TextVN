@@ -33,6 +33,11 @@
   </provides>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.2.97" date="2026-11-29">
+      <description>
+        <p>Native Windows ARM64 and Linux aarch64 packages (tarball, arm64 deb, aarch64 AUR) with end-to-end tests on six distributions in ARM64 containers. One shared session framework now owns the toggle, composition, ghost-text timing, grammar-assistant rules, field detection, Emoji picker and UI strings for all three platforms. Ghost text is quieter: static phrase suggestions no longer appear right after a space you typed yourself (noise 30.8 to 25.5 per 100 keys with no loss in keystroke savings), the personal word profile decays by learning cycles without storing dates, and rejected suggestions carry a decaying penalty that is saved with your settings. Ghost text is about 100 times faster (349 ns per key). The assistant's pause-before-suggesting delay defaults to one second and honours the setting on every platform. Existing typing behaviour was verified identical to 0.2.96 over 10.27 million keystrokes.</p>
+      </description>
+    </release>
     <release version="0.2.96" date="2026-11-28">
       <description>
         <p>Ghost language gate: while typing in Vietnamese mode, if the prefix can still grow into a valid Vietnamese syllable and there is no English context, static English suggestion sources go silent (gu no longer jumps to guys); a preceding English word re-opens the gate so code-switching like "gửi report" still completes. English-infested Vietnamese-syllable data entries (guy, king, thing, my, by, kong, on, po, them) are filtered at read time and by the generator (E84). The Dream RSI bench now simulates an oracle user that accepts only correct ghosts and reports honest keystroke savings (overall 8.6%, Vietnamese 10.1%, English 4.4%) with ghost precision, noise per 100 keys and chained-Tab depth; the CI gate fails on lower savings, higher noise, fewer accepts or a ghost-insert invariant break.</p>
