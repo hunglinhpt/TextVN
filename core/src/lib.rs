@@ -396,6 +396,9 @@ pub struct EngineOptions {
     /// P7: master-switch HỌC (riêng với dùng-dữ-đã-config) — ffi gate theo
     /// `style_profile.enabled`. Mặc định false (G8).
     pub style_learning_enabled: bool,
+    /// RSI-5 Part 2: `config.style_profile.rejections` — cặp `(ngữ cảnh, ứng viên)` đã bị phạt
+    /// (đã lưu cục bộ, G8). Chỉ nạp khi `style_learning_enabled`.
+    pub style_rejections: Vec<(String, String, u16)>,
     /// P11 — cấu hình Math Engine (`config.math`). Mặc định TẮT: hành vi
     /// gõ cũ giữ nguyên 100% khi user không bật.
     pub math: MathConfig,
@@ -433,6 +436,7 @@ impl Default for EngineOptions {
             style_words: Vec::new(),
             style_corrections: Vec::new(),
             style_learning_enabled: false,
+            style_rejections: Vec::new(),
             math: MathConfig::default(),
         }
     }
@@ -560,6 +564,9 @@ pub struct Engine {
     /// Ảnh `dream_rsi` lúc `style_peek_json` xuất gần nhất; `style_clear_pending` chốt nó thành
     /// `rsi_reported` (phím gõ giữa peek và clear không bị mất).
     rsi_peeked: std::cell::Cell<DreamRsi>,
+    /// RSI-5 Part 2: `change_seq` của bảng phạt lúc `style_peek_json` xuất ảnh chụp gần nhất
+    /// (`None` = lượt đó không xuất) — `style_clear_pending` chỉ đánh dấu đã lưu đúng ảnh đó.
+    rejections_peeked: std::cell::Cell<Option<u64>>,
     /// Trạng thái phím Ctrl đơn lẻ (nhấn rồi thả riêng `Ctrl` để khoá từ tiếng Việt hợp lệ
     /// hiện tại và đóng ranh giới từ: `tunx` + `Ctrl` → giữ `tũn`; với âm tiết không hợp lệ
     /// trong tiếng Việt như `sort` → `sỏt`, bấm `Ctrl` sẽ khôi phục về `sort`).
@@ -960,6 +967,12 @@ impl Engine {
     pub fn new(opts: EngineOptions) -> Engine {
         let math_config = opts.math.clone();
         let has_personal_3word_phrases = style_has_3word_phrases(&opts.style_words);
+        // RSI-5 Part 2: bảng phạt đã lưu (`config.style_profile.rejections`) chỉ dùng khi bật tự học.
+        let rejections = if opts.style_learning_enabled {
+            post::rejection::RejectionTable::from_persisted(&opts.style_rejections)
+        } else {
+            post::rejection::RejectionTable::new()
+        };
         Engine {
             opts: Arc::new(opts),
             style_pending: Arc::default(),
@@ -974,6 +987,7 @@ impl Engine {
             dream_rsi: DreamRsi::default(),
             rsi_reported: DreamRsi::default(),
             rsi_peeked: std::cell::Cell::new(DreamRsi::default()),
+            rejections_peeked: std::cell::Cell::new(None),
             ctx: Context::default(),
             word: buffer::Word::default(),
             recent: Vec::new(),
@@ -984,7 +998,7 @@ impl Engine {
             emoji_mru: post::emoji_catalog::EmojiMru::default(),
             ghost_cache: GhostCacheCell::default(),
             has_personal_3word_phrases,
-            rejections: post::rejection::RejectionTable::new(),
+            rejections,
             math: MathEngine::new(math_config),
             math_profile: textvn_math::AppProfile::unknown(),
         }
@@ -1380,15 +1394,39 @@ impl Engine {
                 .chars_saved
                 .saturating_sub(self.rsi_reported.chars_saved),
         };
+        let rejections_dirty = self.rejections.is_dirty();
         if self.style_pending.words.is_empty()
             && self.style_pending.corrections.is_empty()
             && delta.keys_typed == 0
             && delta.accepts == 0
             && delta.chars_saved == 0
+            && !rejections_dirty
         {
             return "{}".to_string();
         }
         self.rsi_peeked.set(self.dream_rsi);
+        // RSI-5 Part 2: bảng phạt đổi ⇒ xuất ẢNH CHỤP ĐẦY ĐỦ (`rejections_full`) để nơi lưu THAY
+        // danh sách — tha thứ/bán rã mới được ghi xuống đĩa (gộp max thì không bao giờ giảm được).
+        // Khoá đã lọc `valid_key` (chữ cái + dấu cách) nên không cần thoát JSON.
+        let rejections_json = if rejections_dirty {
+            self.rejections_peeked
+                .set(Some(self.rejections.change_seq()));
+            let items: Vec<String> = self
+                .rejections
+                .snapshot()
+                .into_iter()
+                .map(|(c, w, p)| {
+                    format!("{{\"context\":\"{c}\",\"candidate\":\"{w}\",\"penalty\":{p}}}")
+                })
+                .collect();
+            format!(
+                ",\"rejections\":[{}],\"rejections_full\":true",
+                items.join(",")
+            )
+        } else {
+            self.rejections_peeked.set(None);
+            String::new()
+        };
         let words: Vec<String> = self
             .drain_words()
             .into_iter()
@@ -1400,7 +1438,7 @@ impl Engine {
             .map(|((f, t), n)| format!("{{\"from\":\"{f}\",\"to\":\"{t}\",\"count\":{n}}}"))
             .collect();
         format!(
-            "{{\"words\":[{}],\"corrections\":[{}],\"rsi\":{{\"keys_typed\":{},\"accepts\":{},\"chars_saved\":{},\"savings_rate_pct\":{}}},\"rsi_delta\":{{\"keys_typed\":{},\"accepts\":{},\"chars_saved\":{}}}}}",
+            "{{\"words\":[{}],\"corrections\":[{}],\"rsi\":{{\"keys_typed\":{},\"accepts\":{},\"chars_saved\":{},\"savings_rate_pct\":{}}},\"rsi_delta\":{{\"keys_typed\":{},\"accepts\":{},\"chars_saved\":{}}}{}}}",
             words.join(","),
             corr.join(","),
             self.dream_rsi.keys_typed,
@@ -1409,7 +1447,8 @@ impl Engine {
             self.dream_rsi.savings_rate_pct(),
             delta.keys_typed,
             delta.accepts,
-            delta.chars_saved
+            delta.chars_saved,
+            rejections_json
         )
     }
 
@@ -1451,6 +1490,10 @@ impl Engine {
         }
         for p in &corr {
             pending.corrections.remove(p);
+        }
+        // RSI-5 Part 2: ảnh chụp bảng phạt đã giao cùng lượt peek ⇒ sạch (nếu không có đổi mới sau đó).
+        if let Some(seq) = self.rejections_peeked.take() {
+            self.rejections.mark_saved(seq);
         }
         // Số đo Dream RSI đã giao cùng lượt peek: lượt sau chỉ xuất phần tăng thêm.
         let peeked = self.rsi_peeked.get();
@@ -1573,6 +1616,11 @@ impl Engine {
         self.record(Tail::Clear);
         if !self.opts.style_learning_enabled {
             self.rejections.clear();
+        } else if !self.opts.style_rejections.is_empty() {
+            // RSI-5 Part 2: nạp lại cấu hình (ConfigReload) — chỉ THÊM cặp đã lưu mà bộ nhớ chưa có
+            // (điểm cục bộ mới hơn giữ nguyên; tha thứ/bán rã cục bộ sẽ được lưu ở lượt drain sau).
+            let opts = Arc::clone(&self.opts);
+            self.rejections.absorb_persisted(&opts.style_rejections);
         }
         self.invalidate_ghost_cache();
     }

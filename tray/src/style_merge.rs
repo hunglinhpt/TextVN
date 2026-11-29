@@ -42,9 +42,10 @@ pub fn merge_at(svc: &SvcManager, json: &str, now: Instant) -> Result<MergeOutco
     }
     let (words, corrections) =
         textvn_config::parse_style_drain(json).ok_or_else(|| "drain JSON hỏng".to_string())?;
-    let rejections = textvn_config::parse_style_rejections(json);
+    // RSI-5 Part 2: luật lưu bảng phạt dùng chung với macOS/Linux (`StyleRejectionsDrain`, G22).
+    let rejections = textvn_config::StyleRejectionsDrain::parse(json);
     let rsi = textvn_config::parse_style_rsi_delta(json);
-    let has_learning = !words.is_empty() || !corrections.is_empty() || !rejections.is_empty();
+    let has_learning = !words.is_empty() || !corrections.is_empty() || rejections.has_change();
     if !has_learning && rsi.is_zero() {
         return Err("drain rỗng".into());
     }
@@ -60,9 +61,7 @@ pub fn merge_at(svc: &SvcManager, json: &str, now: Instant) -> Result<MergeOutco
     pending.1 = None;
     let result = svc.update_config(|c| {
         c.style_profile.merge_deltas(&words, &corrections);
-        if !rejections.is_empty() {
-            c.style_profile.merge_rejections(&rejections);
-        }
+        rejections.apply(&mut c.style_profile);
         c.style_profile.rsi.add(&take);
     });
     match result {

@@ -108,10 +108,15 @@ fn explicit_reject_backspace_and_esc_suppresses_and_respects_r2_147() {
                 && *p >= SUPPRESS_THRESHOLD),
             "phải có ({ctx_lower:?}, {expected_cand:?}) trong snapshot: {snap:?}"
         );
+        let peek = e.style_peek_json().to_lowercase();
+        let learned = peek.split("\"corrections\"").next().unwrap_or(&peek);
         assert!(
-            !e.style_peek_json().to_lowercase().contains(&expected_cand),
-            "R2-147: ứng viên bị từ chối không được lọt vào style_peek_json: {}",
-            e.style_peek_json()
+            !learned.contains(&expected_cand),
+            "R2-147: ứng viên bị từ chối không được HỌC (mảng words): {peek}"
+        );
+        assert!(
+            peek.contains("\"rejections_full\":true") && peek.contains(&expected_cand),
+            "RSI-5 Part 2: bảng phạt đổi ⇒ drain mang ảnh chụp đầy đủ để lưu: {peek}"
         );
 
         // Xoá/tách từ rồi gõ lại đúng tiền tố đó: ứng viên vừa bị từ chối phải biến mất hoặc nhường chỗ.

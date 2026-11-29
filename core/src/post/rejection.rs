@@ -50,6 +50,11 @@ pub struct RejectionTable {
     entries: Vec<RejectionEntry>,
     tick: u32,
     stats: RejectionStats,
+    /// RSI-5 Part 2: đếm thay đổi đáng lưu (cặp mới bị ẩn, tha thứ, bán rã/dọn mục) và mốc đã lưu.
+    /// Dùng số thứ tự (không phải cờ) để thay đổi xảy ra GIỮA lúc xuất ảnh và lúc caller báo đã
+    /// lưu (`style_peek_json` → `style_clear_pending`) không bị xoá nhầm.
+    change_seq: u64,
+    saved_seq: u64,
 }
 
 fn valid_key(s: &str) -> bool {
@@ -124,6 +129,9 @@ impl RejectionTable {
 
     /// Xoá hết mục phạt (giữ nhịp tick); reset `active_entries = 0`.
     pub fn clear(&mut self) {
+        if !self.entries.is_empty() {
+            self.mark_changed();
+        }
         self.entries.clear();
         self.stats.active_entries = 0;
     }
@@ -135,6 +143,8 @@ impl RejectionTable {
         #[allow(clippy::manual_is_multiple_of)]
         if self.tick % DECAY_INTERVAL_TICKS == 0 && !self.entries.is_empty() {
             self.compact_decayed();
+            // Bán rã thật sự đổi điểm phạt ⇒ lưu lại (1 lần mỗi DECAY_INTERVAL_TICKS từ).
+            self.mark_changed();
         }
     }
 
@@ -150,6 +160,9 @@ impl RejectionTable {
             .retain(|e| fold_decay(e.penalty, tick.saturating_sub(e.last_tick)) > 0);
         let removed = before.saturating_sub(self.entries.len()) as u64;
         self.stats.decayed_evictions = self.stats.decayed_evictions.saturating_add(removed);
+        if removed > 0 {
+            self.mark_changed();
+        }
     }
 
     fn enforce_cap(&mut self) {
@@ -226,6 +239,8 @@ impl RejectionTable {
         };
         if new_penalty >= SUPPRESS_THRESHOLD {
             self.stats.suppressions = self.stats.suppressions.saturating_add(1);
+            // Chỉ cặp ĐÃ bị ẩn mới đáng ghi đĩa — vài lần bỏ qua lẻ tẻ không gây ghi file.
+            self.mark_changed();
         }
         true
     }
@@ -256,7 +271,66 @@ impl RejectionTable {
             .retain(|e| !(e.context == ctx && e.candidate == cand));
         if self.entries.len() < before {
             self.stats.forgives = self.stats.forgives.saturating_add(1);
+            self.mark_changed();
         }
+    }
+
+    /// RSI-5 Part 2: lấy ảnh chụp đầy đủ để ghi cấu hình CỤC BỘ nếu có thay đổi đáng lưu kể từ lần
+    /// trước (`None` = không có gì mới). Ảnh rỗng (`Some(vec![])`) = mọi mục đã được tha thứ/bán rã hết.
+    pub fn take_dirty_snapshot(&mut self) -> Option<Vec<(String, String, u16)>> {
+        if !self.is_dirty() {
+            return None;
+        }
+        self.saved_seq = self.change_seq;
+        Some(self.snapshot())
+    }
+
+    fn mark_changed(&mut self) {
+        self.change_seq = self.change_seq.wrapping_add(1);
+    }
+
+    /// RSI-5 Part 2: có thay đổi chưa lưu.
+    pub fn is_dirty(&self) -> bool {
+        self.change_seq != self.saved_seq
+    }
+
+    /// Số thứ tự thay đổi hiện tại (xuất cùng ảnh chụp; báo lại qua [`Self::mark_saved`]).
+    pub fn change_seq(&self) -> u64 {
+        self.change_seq
+    }
+
+    /// Caller đã lưu ảnh chụp xuất ở `seq` — chỉ coi là sạch khi không có thay đổi mới sau đó.
+    pub fn mark_saved(&mut self, seq: u64) {
+        if seq == self.change_seq {
+            self.saved_seq = seq;
+        }
+    }
+
+    /// Hấp thụ mục đã lưu do tiến trình khác/nạp lại cấu hình: chỉ THÊM cặp chưa có trong bộ nhớ
+    /// (không đè điểm cục bộ, không đánh dấu dirty — dữ liệu này đã nằm trên đĩa).
+    pub fn absorb_persisted(&mut self, items: &[(String, String, u16)]) {
+        for (ctx, cand, pen) in items {
+            if *pen == 0 || !valid_key(ctx) || !valid_key(cand) {
+                continue;
+            }
+            let c = normalize(ctx);
+            let w = normalize(cand);
+            if c == w
+                || self
+                    .entries
+                    .iter()
+                    .any(|e| e.context == c && e.candidate == w)
+            {
+                continue;
+            }
+            self.entries.push(RejectionEntry {
+                context: c,
+                candidate: w,
+                penalty: (*pen).min(MAX_PENALTY),
+                last_tick: self.tick,
+            });
+        }
+        self.enforce_cap();
     }
 
     /// Ảnh chụp tất định các mục phạt đang còn hiệu lực (`effective_penalty > 0`).
@@ -365,6 +439,76 @@ mod tests {
         }
         assert!(t.stats().active_entries <= REJECTION_CAP);
         assert!(t.is_suppressed("keep", "priority"));
+    }
+
+    #[test]
+    fn dirty_snapshot_only_for_persistable_changes() {
+        let mut t = RejectionTable::from_persisted(&[("re".into(), "release".into(), 6)]);
+        assert_eq!(
+            t.take_dirty_snapshot(),
+            None,
+            "nạp từ đĩa không phải thay đổi mới"
+        );
+
+        // Bỏ qua lẻ tẻ (dưới ngưỡng) không ghi đĩa.
+        t.record_ignore("co", "cộng hòa");
+        assert_eq!(t.take_dirty_snapshot(), None);
+
+        // Chạm ngưỡng ẩn ⇒ ghi đúng 1 lần.
+        t.record_explicit_reject("ph", "phát triển");
+        let snap = t.take_dirty_snapshot().expect("cặp bị ẩn phải lưu");
+        assert!(snap.iter().any(|(c, w, _)| c == "ph" && w == "phát triển"));
+        assert_eq!(t.take_dirty_snapshot(), None);
+
+        // Tha thứ ⇒ ghi ảnh mới (không còn cặp đó).
+        t.record_accept("ph", "phát triển");
+        let snap = t.take_dirty_snapshot().expect("tha thứ phải lưu");
+        assert!(!snap.iter().any(|(c, _, _)| c == "ph"));
+        assert_eq!(t.take_dirty_snapshot(), None);
+
+        // Bán rã định kỳ ⇒ ghi lại điểm đã giảm.
+        for _ in 0..DECAY_INTERVAL_TICKS {
+            t.tick();
+        }
+        let snap = t.take_dirty_snapshot().expect("bán rã phải lưu");
+        assert!(snap.iter().all(|(_, _, p)| *p < 6));
+    }
+
+    /// RSI-5 Part 2b: thay đổi xảy ra GIỮA lúc xuất ảnh (peek) và lúc caller báo đã lưu (clear) không
+    /// được bị đánh dấu sạch nhầm — lượt drain sau phải xuất lại.
+    #[test]
+    fn mark_saved_only_clears_the_exported_change() {
+        let mut t = RejectionTable::new();
+        assert!(!t.is_dirty());
+        t.record_explicit_reject("re", "release");
+        assert!(t.is_dirty());
+        let exported = t.change_seq();
+        t.record_explicit_reject("ph", "phát triển");
+        t.mark_saved(exported);
+        assert!(t.is_dirty(), "đổi sau lúc xuất phải còn bẩn");
+        t.mark_saved(t.change_seq());
+        assert!(!t.is_dirty());
+    }
+
+    #[test]
+    fn absorb_persisted_adds_missing_without_overwriting_or_dirty() {
+        let mut t = RejectionTable::new();
+        t.record_explicit_reject("re", "release");
+        let _ = t.take_dirty_snapshot();
+        t.absorb_persisted(&[
+            ("re".into(), "release".into(), 1),
+            ("ph".into(), "phát triển".into(), 7),
+            ("bad1".into(), "x".into(), 7),
+        ]);
+        let snap = t.snapshot();
+        assert!(snap
+            .iter()
+            .any(|(c, w, p)| c == "re" && w == "release" && *p == EXPLICIT_REJECT_WEIGHT));
+        assert!(snap
+            .iter()
+            .any(|(c, w, p)| c == "ph" && w == "phát triển" && *p == 7));
+        assert_eq!(snap.len(), 2);
+        assert_eq!(t.take_dirty_snapshot(), None);
     }
 
     #[test]

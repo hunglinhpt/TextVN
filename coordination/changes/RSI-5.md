@@ -33,6 +33,29 @@
 - `cargo test -p textvn-core` (gồm 5 unit test trong `rejection.rs` + 7 test tích hợp trong `core/tests/rsi5_rejection_penalty.rs` dùng `textvn_core::sim` + toàn bộ `audit_r2_140`, `loop3_fuzz_audit`, `r2_173_ghost_equals_real_tab_fuzz`, `loop4_no_clone_zero_alloc`, `dream_rsi_100`).
 - `cargo test -p textvn-core --release --test prediction_perf`, `cargo fmt -p textvn-core -- --check`, `cargo clippy -p textvn-core --all-targets -- -D warnings`, `cargo run --release -p textvn-bench -- dream-rsi`.
 
+### Phần 2b — lưu bảng phạt qua cấu hình (tiếp quản: `claude-opus-7e41b2d9`, 2026-11-29)
+> antigravity hết limit giữa Phần 2b; tiếp quản theo G25 (task quá hạn báo cáo), dùng tiếp WIP còn trong cây chung
+> (`EngineOptions.style_rejections`, cờ bẩn + `take_dirty_snapshot`/`absorb_persisted` trong `rejection.rs`).
+- **Khoảng hở thiết kế được bịt**: Phần 2a gộp `rejections` theo **max** ở nơi lưu ⇒ tha thứ / bán rã KHÔNG BAO GIỜ
+  xuống được đĩa (điểm chỉ tăng). Giờ engine xuất **ảnh chụp đầy đủ** khi bảng đổi (`"rejections":[..],
+  "rejections_full":true`) và nơi lưu **THAY** danh sách (ảnh rỗng = xoá hết phạt); drain cũ không cờ vẫn gộp max.
+- **Một luật cho mọi nơi lưu (G22)**: `textvn_config::StyleRejectionsDrain { items, full }` (`parse`, `has_change`,
+  `apply`) dùng chung bởi tray Windows (`style_merge`), `merge_style_drain` (macOS/Linux qua FFI) và bench.
+- **Engine**: `Engine::new` nạp `opts.style_rejections` khi bật tự học; `set_options` (ConfigReload) chỉ THÊM cặp đã
+  lưu mà bộ nhớ chưa có. Cờ bẩn đổi thành **số thứ tự** (`change_seq`/`saved_seq`, `mark_saved`): `style_peek_json`
+  ghi `change_seq` đã xuất, `style_clear_pending` chỉ đánh dấu sạch đúng ảnh đó — thay đổi xảy ra giữa peek và clear
+  không bị mất.
+- **Ánh xạ**: `session::engine_opts::options_from_config` → `style_rejections` (chỉ khi bật tự học — G8).
+- **R2-147** (ứng viên bị từ chối không được HỌC) giữ nguyên; 3 test soát cả chuỗi JSON nay soát đúng mảng `words`
+  (drain hợp lệ mang ứng viên đó trong `rejections` để ẩn nó lần sau).
+- **E107 (gate)**: `textvn-bench` `learn_run` cộng `invariant_breaks + diverged` của 3 lượt học (trước bỏ qua) — gate đỏ
+  tuyệt đối khi > 0; test `e107_luot_hoc_vi_pham_bat_bien_lam_gate_do`. Lượt học còn lưu bảng phạt qua đúng
+  `StyleRejectionsDrain` và truyền `style_rejections` cho engine "sau khởi động lại".
+- Kiểm thử: `session/tests/rsi5_persist.rs` (vòng thật: từ chối → drain đầy đủ → đĩa → `options_from_config` → vẫn ẩn →
+  bán rã ⇒ **điểm trên đĩa giảm**; drain đầy đủ thay / rỗng xoá / drain cũ gộp max), `mark_saved_only_clears_the_exported_change`.
+  Đột biến 4/4 đỏ: ảnh đầy đủ không thay (gộp max cũ); engine không xuất bảng; `Engine::new` không nạp; không đánh dấu
+  đã lưu. KPI dream-rsi không đổi (KSR 687, accepts 395, bất biến 0, học VI 624/635/754 · EN 223/237/438).
+
 ---
 
 # English
@@ -67,3 +90,28 @@
 ### Part 1 Verification
 - `cargo test -p textvn-core` (5 unit tests in `rejection.rs` + 7 integration tests in `core/tests/rsi5_rejection_penalty.rs` via `textvn_core::sim` + full `audit_r2_140`, `loop3_fuzz_audit`, `r2_173_ghost_equals_real_tab_fuzz`, `loop4_no_clone_zero_alloc`, `dream_rsi_100`).
 - `cargo test -p textvn-core --release --test prediction_perf`, `cargo fmt -p textvn-core -- --check`, `cargo clippy -p textvn-core --all-targets -- -D warnings`, `cargo run --release -p textvn-bench -- dream-rsi`.
+
+### Part 2b — persisting the penalty table through config (taken over by `claude-opus-7e41b2d9`, 2026-11-29)
+> antigravity hit its usage limit mid Part 2b; taken over under G25 (report overdue), continuing the WIP left in the
+> shared tree (`EngineOptions.style_rejections`, dirty flag + `take_dirty_snapshot`/`absorb_persisted` in `rejection.rs`).
+- **Design gap closed**: Part 2a merged `rejections` by **max** where they are stored ⇒ forgiveness / decay could NEVER
+  reach the disk (penalties only grew). The engine now emits a **full snapshot** when the table changes
+  (`"rejections":[..],"rejections_full":true`) and storage **REPLACES** the list (an empty snapshot clears every
+  penalty); old drains without the flag still merge by max.
+- **One rule for every store (G22)**: `textvn_config::StyleRejectionsDrain { items, full }` (`parse`, `has_change`,
+  `apply`) shared by the Windows tray (`style_merge`), `merge_style_drain` (macOS/Linux via FFI) and the bench.
+- **Engine**: `Engine::new` loads `opts.style_rejections` when learning is on; `set_options` (ConfigReload) only ADDS
+  stored pairs missing from memory. The dirty flag became **sequence numbers** (`change_seq`/`saved_seq`,
+  `mark_saved`): `style_peek_json` records the exported `change_seq`, `style_clear_pending` marks exactly that snapshot
+  clean — a change between peek and clear is not lost.
+- **Mapping**: `session::engine_opts::options_from_config` → `style_rejections` (only when learning is on — G8).
+- **R2-147** (a rejected candidate must not be LEARNED) unchanged; 3 tests that checked the whole JSON string now check
+  the `words` array (a valid drain carries that candidate in `rejections` so it stays hidden next time).
+- **E107 (gate)**: `textvn-bench` `learn_run` adds `invariant_breaks + diverged` of the 3 learning passes (previously
+  ignored) — the gate fails outright when > 0; test `e107_luot_hoc_vi_pham_bat_bien_lam_gate_do`. The learning passes
+  also persist the penalty table through `StyleRejectionsDrain` and hand `style_rejections` to the "after restart" engine.
+- Testing: `session/tests/rsi5_persist.rs` (real loop: reject → full drain → disk → `options_from_config` → still hidden →
+  decay ⇒ **penalty on disk drops**; full drain replaces / empty clears / old drain merges by max),
+  `mark_saved_only_clears_the_exported_change`. Mutations 4/4 red: full snapshot not replacing (old max-merge); engine not
+  emitting the table; `Engine::new` not loading; not marking saved. dream-rsi KPIs unchanged (KSR 687, accepts 395,
+  invariant 0, learning VI 624/635/754 · EN 223/237/438).

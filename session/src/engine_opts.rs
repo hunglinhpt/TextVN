@@ -76,6 +76,16 @@ pub fn options_from_config(cfg: Config) -> EngineOptions {
         } else {
             Vec::new()
         },
+        // RSI-5 Part 2: bảng phạt từ chối đã lưu (chỉ khi bật tự học — G8).
+        style_rejections: if cfg.style_profile.effective_enabled() {
+            cfg.style_profile
+                .rejections
+                .iter()
+                .map(|r| (r.context.clone(), r.candidate.clone(), r.penalty))
+                .collect()
+        } else {
+            Vec::new()
+        },
         // P7: master-switch HỌC — chỉ bật khi style_profile.enabled (G8).
         style_learning_enabled: cfg.style_profile.effective_enabled(),
         quick_telex: cfg.quick_telex,

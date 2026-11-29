@@ -822,6 +822,46 @@ pub fn parse_style_rsi_delta(json: &str) -> RsiTotals {
         .unwrap_or_default()
 }
 
+/// RSI-5 Part 2: phần bảng phạt của một drain — MỘT luật áp dụng cho mọi nơi lưu (tray Windows,
+/// `merge_style_drain` macOS/Linux, bench) (G22). `full` (`"rejections_full":true`, engine xuất khi bảng
+/// đổi) ⇒ THAY danh sách đã lưu — tha thứ/bán rã mới xuống được đĩa, kể cả ảnh rỗng (mọi cặp đã hết
+/// phạt). Không có cờ (drain cũ) ⇒ gộp lấy max như trước.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct StyleRejectionsDrain {
+    pub items: Vec<(String, String, u16)>,
+    pub full: bool,
+}
+
+impl StyleRejectionsDrain {
+    pub fn parse(json: &str) -> Self {
+        #[derive(Deserialize)]
+        struct Flag {
+            #[serde(default)]
+            rejections_full: bool,
+        }
+        StyleRejectionsDrain {
+            items: parse_style_rejections(json),
+            full: serde_json::from_str::<Flag>(json)
+                .map(|f| f.rejections_full)
+                .unwrap_or(false),
+        }
+    }
+
+    /// Có gì để lưu (ảnh đầy đủ rỗng vẫn là thay đổi: xoá hết phạt).
+    pub fn has_change(&self) -> bool {
+        self.full || !self.items.is_empty()
+    }
+
+    pub fn apply(&self, profile: &mut StyleProfileSettings) {
+        if self.full {
+            profile.rejections.clear();
+        }
+        if !self.items.is_empty() || self.full {
+            profile.merge_rejections(&self.items);
+        }
+    }
+}
+
 /// RSI-5: tách mảng tuỳ chọn `"rejections"` từ JSON drain (`[{"context":..,"candidate":..,"penalty":N}]`).
 /// Trả mảng rỗng nếu thiếu hoặc JSON hỏng.
 pub fn parse_style_rejections(json: &str) -> Vec<(String, String, u16)> {
@@ -855,15 +895,13 @@ pub fn merge_style_drain(config_json: &str, drain_json: &str) -> Option<String> 
         return None;
     }
     let (words, corrections) = parse_style_drain(drain_json)?;
-    let rejections = parse_style_rejections(drain_json);
+    let rejections = StyleRejectionsDrain::parse(drain_json);
     let rsi = parse_style_rsi_delta(drain_json);
-    if words.is_empty() && corrections.is_empty() && rejections.is_empty() && rsi.is_zero() {
+    if words.is_empty() && corrections.is_empty() && !rejections.has_change() && rsi.is_zero() {
         return None;
     }
     profile.merge_deltas(&words, &corrections);
-    if !rejections.is_empty() {
-        profile.merge_rejections(&rejections);
-    }
+    rejections.apply(&mut profile);
     profile.rsi.add(&rsi);
     let mut doc: serde_json::Value = serde_json::from_str(config_json).ok()?;
     doc.as_object_mut()?

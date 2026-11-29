@@ -1283,6 +1283,7 @@ impl MissReport {
 }
 
 /// Một phép đo Dream RSI (oracle) trên toàn corpus.
+#[derive(Clone)]
 struct DreamRsiStat {
     /// Tổng 3 corpus: phím MÃ không prediction / phím thật (oracle) / tiết kiệm.
     baseline_keys: u64,
@@ -1345,6 +1346,8 @@ struct LearnStat {
     /// Số từ/cụm đã vào hồ sơ sau lượt 1 (đối chiếu: đường lưu thật sự chạy).
     vi_profile_words: u64,
     en_profile_words: u64,
+    /// E107: vi phạm "chữ mờ == Tab chèn" + câu lệch đích trong 3 lượt học (phải = 0).
+    invariant_breaks: u64,
 }
 
 impl DreamRsiStat {
@@ -1439,8 +1442,10 @@ fn dream_rsi_oracle_run(wrong_ghost: bool) -> DreamRsiStat {
         en_stat.add(&sim_run_oracle(&mut e, s, wrong_ghost, None));
     }
     let after = e.dream_rsi_snapshot();
-    let (vi_first, vi_session, vi_restart, vi_profile_words) = learn_run(&vi, wrong_ghost);
-    let (en_first, en_session, en_restart, en_profile_words) = learn_run(&en, wrong_ghost);
+    let (vi_first, vi_session, vi_restart, vi_profile_words, vi_breaks) =
+        learn_run(&vi, wrong_ghost);
+    let (en_first, en_session, en_restart, en_profile_words, en_breaks) =
+        learn_run(&en, wrong_ghost);
     let learn = LearnStat {
         vi_first,
         vi_session,
@@ -1450,6 +1455,7 @@ fn dream_rsi_oracle_run(wrong_ghost: bool) -> DreamRsiStat {
         en_restart,
         vi_profile_words,
         en_profile_words,
+        invariant_breaks: vi_breaks + en_breaks,
     };
     let mut tot = OracleStat::default();
     tot.add(&bench);
@@ -1498,21 +1504,25 @@ fn learn_opts() -> EngineOptions {
     }
 }
 
-fn saved_on(e: &mut Engine, sents: &[Sentence], wrong_ghost: bool) -> u64 {
+/// `(phím tiết kiệm, vi phạm bất biến + câu lệch)` — E107: lượt học cũng phải giữ "chữ mờ == Tab chèn".
+fn saved_on(e: &mut Engine, sents: &[Sentence], wrong_ghost: bool) -> (u64, u64) {
     let mut st = OracleStat::default();
     for s in sents {
         st.add(&sim_run_oracle(e, s, wrong_ghost, None));
     }
-    st.baseline_keys.saturating_sub(st.actual_keys)
+    (
+        st.baseline_keys.saturating_sub(st.actual_keys),
+        st.invariant_breaks + st.diverged,
+    )
 }
 
 /// RSI-3 (P0-8 §4 "Học cá nhân"): `(lượt 1, lượt 2 cùng phiên, lượt 2 sau khởi động lại, số mục
 /// hồ sơ)`. Lượt 1 trên engine mới; phần học được drain như tray (lặp tới `{}` — mỗi lượt drain
 /// có trần) và gộp vào `Config.style_profile` bằng `merge_deltas` (trần + decay thật); engine
 /// "sau khởi động" nhận `style_words` qua `textvn_session::engine_opts::options_from_config`.
-fn learn_run(sents: &[Sentence], wrong_ghost: bool) -> (u64, u64, u64, u64) {
+fn learn_run(sents: &[Sentence], wrong_ghost: bool) -> (u64, u64, u64, u64, u64) {
     let mut e = Engine::new(learn_opts());
-    let first = saved_on(&mut e, sents, wrong_ghost);
+    let (first, b1) = saved_on(&mut e, sents, wrong_ghost);
     let mut cfg = textvn_config::Config::default();
     for _ in 0..64 {
         let json = e.style_drain_json();
@@ -1522,16 +1532,19 @@ fn learn_run(sents: &[Sentence], wrong_ghost: bool) -> (u64, u64, u64, u64) {
         if let Some((words, corrections)) = textvn_config::parse_style_drain(&json) {
             cfg.style_profile.merge_deltas(&words, &corrections);
         }
+        // RSI-5 Part 2: bảng phạt lưu theo đúng luật của tray/macOS/Linux (G22).
+        textvn_config::StyleRejectionsDrain::parse(&json).apply(&mut cfg.style_profile);
     }
-    let session = saved_on(&mut e, sents, wrong_ghost);
-    let style_words = textvn_session::engine_opts::options_from_config(cfg).style_words;
-    let profile_words = style_words.len() as u64;
+    let (session, b2) = saved_on(&mut e, sents, wrong_ghost);
+    let opts = textvn_session::engine_opts::options_from_config(cfg);
+    let profile_words = opts.style_words.len() as u64;
     let mut restarted = Engine::new(EngineOptions {
-        style_words,
+        style_words: opts.style_words,
+        style_rejections: opts.style_rejections,
         ..learn_opts()
     });
-    let restart = saved_on(&mut restarted, sents, wrong_ghost);
-    (first, session, restart, profile_words)
+    let (restart, b3) = saved_on(&mut restarted, sents, wrong_ghost);
+    (first, session, restart, profile_words, b1 + b2 + b3)
 }
 
 /// Báo cáo người đọc (stdout `dream-rsi`): KSR per corpus + chất lượng chữ mờ.
@@ -1740,6 +1753,12 @@ fn check_dream_rsi(
                 ));
             }
         }
+    }
+    if fresh.learn.invariant_breaks > 0 {
+        fails.push(format!(
+            "dream-rsi: lượt học cá nhân vi phạm bất biến chữ mờ≠Tab chèn / lệch đích {} lần (E107, R2-173) — lỗi engine, không được merge",
+            fresh.learn.invariant_breaks
+        ));
     }
     if fresh.diverged > 0 {
         fails.push(format!(
@@ -2258,6 +2277,26 @@ mod tests {
         let (mut lines, mut fails) = (Vec::new(), Vec::new());
         check_dream_rsi(&old, base, &mut lines, &mut fails);
         assert!(fails.is_empty(), "baseline cũ không được đỏ giả: {fails:?}");
+    }
+
+    /// E107: lượt học cá nhân từng bỏ qua `invariant_breaks` (RSI-4 bản nháp: Tab ≠ chữ mờ cá nhân mà
+    /// gate vẫn xanh). Gate giờ đỏ tuyệt đối khi lượt học có vi phạm; số đo thật phải = 0.
+    #[test]
+    fn e107_luot_hoc_vi_pham_bat_bien_lam_gate_do() {
+        let base = base_run();
+        assert_eq!(
+            base.learn.invariant_breaks, 0,
+            "lượt học thật không được vi phạm"
+        );
+        let block = format!("{{\"dream_rsi\":{}}}", base.to_json());
+        let mut broken = base.clone();
+        broken.learn.invariant_breaks = 2;
+        let (mut lines, mut fails) = (Vec::new(), Vec::new());
+        check_dream_rsi(&block, &broken, &mut lines, &mut fails);
+        assert!(
+            fails.iter().any(|f| f.contains("E107")),
+            "vi phạm ở lượt học phải đỏ: {fails:?}"
+        );
     }
 
     #[test]

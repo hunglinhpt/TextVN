@@ -463,6 +463,12 @@ fn r2_147_ung_vien_bi_bo_qua_khong_vao_ho_so() {
     );
 }
 
+/// R2-147 nói về chữ được HỌC (mảng `words` của drain). Từ RSI-5 Part 2 drain còn mang bảng phạt
+/// (`rejections` — chính ứng viên bị từ chối, để ẩn nó lần sau) nên chỉ soát phần `words`.
+fn learned_words(json: &str) -> &str {
+    json.split("\"corrections\"").next().unwrap_or(json)
+}
+
 #[test]
 fn r2_147_xoa_ngay_la_tu_choi() {
     for key in [keymap::vk::BACK, keymap::vk::ESCAPE] {
@@ -481,7 +487,7 @@ fn r2_147_xoa_ngay_la_tu_choi() {
             },
         );
         assert!(
-            !e.style_peek_json().contains("release"),
+            !learned_words(&e.style_peek_json()).contains("release"),
             "từ chối vẫn được học (vk {key})"
         );
     }
@@ -512,7 +518,7 @@ fn r2_147_mot_ung_vien_xoa_ngay_cung_la_tu_choi() {
         ..Default::default()
     };
     press(&mut e, &mut doc, &back);
-    assert!(!e.style_peek_json().contains("zzqtest"));
+    assert!(!learned_words(&e.style_peek_json()).contains("zzqtest"));
     assert_eq!(before.accepts, e.dream_rsi_snapshot().accepts);
 }
 
