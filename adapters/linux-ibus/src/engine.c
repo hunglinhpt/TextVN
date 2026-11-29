@@ -580,8 +580,10 @@ static gboolean hotkey_fix_sentence(TextVNIbusEngine *self) {
     ime_assist_result_v1 res;
     memset(&res, 0, sizeof(res));
     res.abi_version = IME_ABI_VERSION;
-    if (ime_assist_check_instance(self->inst, &res) != IME_OK || res.count == 0) return FALSE;
-    if (lc_assist_filter_auto_capitalize(&res, lc_assist_auto_capitalize_enabled(&self->config)) == 0) {
+    /* SF-10 mục 2b-1: kiểm + lọc MỘT nguồn (Ctrl+Space = ON_DEMAND: D16, dấu phẩy treo). */
+    if (ime_assist_check_instance_ex(self->inst, IME_ACHECK_ON_DEMAND,
+                                     lc_assist_auto_capitalize_enabled(&self->config), &res) != IME_OK ||
+        res.count == 0) {
         return FALSE;
     }
     char sentence[256 * 4 + 1];
@@ -659,23 +661,17 @@ static gboolean check_and_apply_assist(TextVNIbusEngine *self, uint32_t trigger_
     ime_assist_result_v1 res;
     memset(&res, 0, sizeof(res));
     res.abi_version = IME_ABI_VERSION;
-    if (ime_assist_check_instance(self->inst, &res) != IME_OK || res.count == 0) {
+    /* SF-10 mục 2b-1: kiểm + lọc MỘT nguồn (`textvn_session::assist`): D16 tự viết hoa, câu < 3 từ
+     * (D11) ⇒ im lặng — trước đây IBus/Fcitx5 tự đếm từ và tự lọc L6. */
+    if (ime_assist_check_instance_ex(self->inst, IME_ACHECK_TRIGGER,
+                                     lc_assist_auto_capitalize_enabled(&self->config), &res) != IME_OK ||
+        res.count == 0) {
         /* R2-129: câu đã đúng ⇒ ẩn danh sách sống ngay. */
         if (dbg) lc_log(LC_LOG_INFO, "IBus", "assist: engine im lặng (count=0)");
         clear_assist_ui(self);
         return plan_eaten;
     }
     if (dbg) lc_log(LC_LOG_INFO, "IBus", "assist: phát hiện %u lỗi", res.count);
-
-    /* D16 (Fassist-20) — Q-6: crate `assist` luôn trả L6 ("chữ thường đầu
-     * câu"); khi `config.auto_capitalize` bật thì IME đã tự viết hoa ⇒ báo/sửa
-     * L6 là trùng chức năng. Lọc **sau** khi engine đã check (giữ nguyên các
-     * luật khác) và **trước** cả Mode 2 lẫn Mode 1 ⇒ cả hai đều không thấy L6.
-     * Cùng hàm với Fcitx5 (`lc_assist_filter_auto_capitalize`). */
-    if (lc_assist_filter_auto_capitalize(&res, lc_assist_auto_capitalize_enabled(&self->config)) == 0) {
-        clear_assist_ui(self);
-        return plan_eaten;
-    }
 
     const gboolean is_auto_correct_mode =
         lc_assist_should_auto_fix(self->config.assist_mode, self->config.assist_auto_fix,
@@ -688,35 +684,6 @@ static gboolean check_and_apply_assist(TextVNIbusEngine *self, uint32_t trigger_
         return plan_eaten;
     }
     sentence[actual_len] = '\0';
-
-    /* Vòng 32 (audit F-G): parity Windows D11 — câu < 3 từ không popup/không
-     * tự sửa (đoạn ngắn đang gõ dở, thiếu ngữ cảnh; Windows chặn ở
-     * `check_text` còn 2 nền tảng còn lại phải tự chặn như nhau). Đếm từ
-     * trên đuôi đã đọc: byte >= 0x80 là lead/continuation UTF-8 = chữ có dấu. */
-    {
-        int words = 0;
-        gboolean in_word = FALSE;
-        for (size_t wi = 0; wi < actual_len; wi++) {
-            unsigned char c = (unsigned char)sentence[wi];
-            /* A7 (vòng 34): chữ số ĐẾM LÀ TỪ (parity Windows split_whitespace —
-             * "học lớp 12 năm 2024" = 4 từ mọi nền tảng). */
-            gboolean is_word_c = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
-                                 (c >= '0' && c <= '9') || c >= 0x80;
-            if (is_word_c) {
-                if (!in_word) {
-                    words++;
-                    in_word = TRUE;
-                }
-            } else {
-                in_word = FALSE;
-            }
-        }
-        if (words < 3) {
-            if (dbg) lc_log(LC_LOG_INFO, "IBus", "assist skip: câu < 3 từ (D11)");
-            clear_assist_ui(self);
-            return plan_eaten;
-        }
-    }
 
     IBusEngine *engine = (IBusEngine *)self;
 

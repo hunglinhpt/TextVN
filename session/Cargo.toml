@@ -26,3 +26,6 @@ textvn-core = { path = "../core" }
 textvn-strategy = { path = "../strategy" }
 # SF-5: ngữ nghĩa Mode trợ lý (`AssistMode`) lấy đúng enum của cấu hình (P0-6 §2 — một nguồn).
 textvn-config = { path = "../config" }
+# SF-10 mục 2b-1: kiểm câu + luật lọc MỘT nguồn cho 3 OS (crate nội bộ, đã có trong đồ thị qua
+# textvn-core/textvn-ffi; không thêm crate/giấy phép mới).
+textvn-assist = { path = "../assist" }

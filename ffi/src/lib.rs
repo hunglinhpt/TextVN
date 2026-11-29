@@ -1005,6 +1005,166 @@ pub extern "C" fn ime_assist_check_instance(
     }
 }
 
+// ---- SF-10 mục 2b-1: kiểm câu + luật lọc MỘT nguồn (`textvn_session::assist`) ----
+
+/// Loại kiểm câu (`textvn_session::assist::CheckKind`).
+pub const IME_ACHECK_TRIGGER: u32 = 0;
+pub const IME_ACHECK_ON_DEMAND: u32 = 1;
+pub const IME_ACHECK_FRAGMENT: u32 = 2;
+
+fn check_kind(kind: u32) -> Option<textvn_session::assist::CheckKind> {
+    use textvn_session::assist::CheckKind;
+    match kind {
+        IME_ACHECK_TRIGGER => Some(CheckKind::Trigger),
+        IME_ACHECK_ON_DEMAND => Some(CheckKind::OnDemand),
+        IME_ACHECK_FRAGMENT => Some(CheckKind::Fragment),
+        _ => None,
+    }
+}
+
+/// Ngược của `map_issue_kind` (mã wire ⇒ loại lỗi của crate `assist`); mã lạ ⇒ `None`.
+fn issue_kind_from_wire(kind: u32) -> Option<textvn_assist::IssueKind> {
+    use textvn_assist::IssueKind as K;
+    [
+        K::DuplicateWord,
+        K::SpaceBeforePunct,
+        K::SpaceAfterPunct,
+        K::DoubleSpace,
+        K::LowercaseSentenceStart,
+        K::DiacriticTypo,
+        K::SentenceRepeat,
+        K::DoubleNegative,
+        K::CommaAtEnd,
+        K::Spelling,
+        K::ArticleAn,
+        K::WordConfusion,
+        K::LowercasePronoun,
+        K::InvalidDate,
+        K::InvalidMoney,
+    ]
+    .into_iter()
+    .find(|k| map_issue_kind(*k) == kind)
+}
+
+/// Lọc TẠI CHỖ kết quả kiểm câu theo luật chung (D16 tự viết hoa, Ctrl+Space bỏ "dấu phẩy cuối câu"
+/// khi câu dở ở dấu phẩy, đoạn bôi đen bỏ L6 tại 0, câu thiếu từ ⇒ rỗng). `sentence` (UTF-8) = câu đã
+/// kiểm; NULL ⇒ chỉ áp luật không cần câu (D16, L6 tại 0) và KHÔNG xét số từ. Trả số lỗi còn lại
+/// (âm = lỗi tham số). Thứ tự các lỗi được giữ.
+#[no_mangle]
+pub extern "C" fn ime_assist_filter_result(
+    sentence: *const c_char,
+    len: usize,
+    kind: u32,
+    auto_capitalize: i32,
+    result: *mut ime_assist_result_v1,
+) -> i32 {
+    if result.is_null() {
+        return IME_ERR_INVALID_ARG;
+    }
+    let Some(check) = check_kind(kind) else {
+        return IME_ERR_INVALID_ARG;
+    };
+    let res = unsafe { &mut *result };
+    let sentence = if sentence.is_null() {
+        None
+    } else {
+        let bytes = unsafe { slice::from_raw_parts(sentence as *const u8, len) };
+        match std::str::from_utf8(bytes) {
+            Ok(s) => Some(s),
+            Err(_) => return IME_ERR_INVALID_ARG,
+        }
+    };
+    guarded(|| {
+        let n = (res.count as usize).min(res.issues.len());
+        if sentence.is_some_and(|s| !textvn_session::assist::enough_words(s, check)) {
+            let zero = unsafe { std::mem::zeroed::<ime_assist_issue_v1>() };
+            for slot in res.issues.iter_mut().take(n) {
+                *slot = zero;
+            }
+            res.count = 0;
+            return 0;
+        }
+        let mut kept = 0usize;
+        for i in 0..n {
+            let issue = res.issues[i];
+            let keep = issue_kind_from_wire(issue.kind).is_none_or(|k| {
+                textvn_session::assist::keep_issue(
+                    sentence,
+                    k,
+                    issue.start as usize,
+                    check,
+                    auto_capitalize != 0,
+                )
+            });
+            if keep {
+                res.issues[kept] = issue;
+                kept += 1;
+            }
+        }
+        // Fail-safe: xoá phần đuôi không còn dùng (không để lỗi cũ sót lại) — `ime_assist_issue_v1` chỉ
+        // gồm số nguyên + mảng `c_char` ⇒ zero hợp lệ.
+        let zero = unsafe { std::mem::zeroed::<ime_assist_issue_v1>() };
+        for slot in res.issues.iter_mut().take(n).skip(kept) {
+            *slot = zero;
+        }
+        res.count = kept as u32;
+        kept as i32
+    })
+    .unwrap_or(IME_ERR_INTERNAL)
+}
+
+/// Kiểm câu đang gõ của instance (đuôi 256 ký tự, bộ kiểm chính tả của instance hoặc từ điển dựng
+/// sẵn, cặp cá nhân P7) VÀ lọc theo luật chung — MỘT đường cho Linux/macOS (thay
+/// `ime_assist_check_instance` + bộ lọc tự viết của adapter).
+#[no_mangle]
+pub extern "C" fn ime_assist_check_instance_ex(
+    inst: *mut ime_instance,
+    kind: u32,
+    auto_capitalize: i32,
+    out: *mut ime_assist_result_v1,
+) -> i32 {
+    if inst.is_null() || out.is_null() {
+        return IME_ERR_INVALID_ARG;
+    }
+    let Some(check) = check_kind(kind) else {
+        return IME_ERR_INVALID_ARG;
+    };
+    let out = unsafe { &mut *out };
+    if out.abi_version != IME_ABI_VERSION {
+        return IME_ERR_ABI;
+    }
+    let inst = unsafe { &mut *inst };
+    match catch_unwind(AssertUnwindSafe(|| {
+        let text = inst
+            .engine
+            .sentence_tail(textvn_session::assist::SENTENCE_MAX_CHARS);
+        let personal = inst.engine.options_style_corrections();
+        let issues = match inst.spell_provider {
+            Some(ref sp) => textvn_session::assist::check_sentence(
+                &text,
+                &CSpellProvider::new(*sp),
+                &personal,
+                check,
+                auto_capitalize != 0,
+            ),
+            None => textvn_session::assist::check_sentence(
+                &text,
+                builtin_dict(),
+                &personal,
+                check,
+                auto_capitalize != 0,
+            ),
+        };
+        fill_assist_result(&issues, out);
+    })) {
+        Ok(()) => IME_OK,
+        Err(_) => {
+            out.count = 0;
+            IME_ERR_INTERNAL
+        }
+    }
+}
+
 /// Lấy phần đuôi buffer câu của instance dưới dạng chuỗi UTF-8 (Fassist-76).
 ///
 /// Ghi tối đa `buf_len - 1` byte vào `out_buf` kèm byte 0 kết thúc.
@@ -2275,6 +2435,67 @@ pub extern "C" fn ime_shadow_stats(
 mod tests {
     use super::*;
     use std::mem::{offset_of, size_of};
+
+    /// SF-10 mục 2b-1: lọc kết quả kiểm câu theo luật chung qua C ABI (Linux/macOS/TSF dùng chung).
+    #[test]
+    fn sf10_assist_filter_result_one_source() {
+        let mut res: ime_assist_result_v1 = unsafe { std::mem::zeroed() };
+        res.abi_version = IME_ABI_VERSION;
+        let s = "tôi đi học tôi đi học";
+        let c = std::ffi::CString::new(s).unwrap();
+        assert_eq!(ime_assist_check(c.as_ptr(), s.len(), &mut res), IME_OK);
+        let l6 = |r: &ime_assist_result_v1| {
+            r.issues[..r.count as usize]
+                .iter()
+                .any(|i| i.kind == IME_ASSIST_KIND_LOWERCASE_SENTENCE)
+        };
+        assert!(l6(&res), "câu thường đầu phải có L6");
+        let before = res.count as i32;
+        // Tự viết hoa tắt ⇒ giữ nguyên.
+        let mut keep = res;
+        assert_eq!(
+            ime_assist_filter_result(c.as_ptr(), s.len(), IME_ACHECK_TRIGGER, 0, &mut keep),
+            before
+        );
+        // D16 ⇒ bỏ L6 (kể cả khi không truyền câu).
+        let mut d16 = res;
+        let n = ime_assist_filter_result(std::ptr::null(), 0, IME_ACHECK_TRIGGER, 1, &mut d16);
+        assert_eq!(n, before - 1);
+        assert!(!l6(&d16));
+        // Câu thiếu từ ⇒ rỗng ở TRIGGER, giữ ở ON_DEMAND.
+        let short = "tôi đi";
+        let mut t = res;
+        assert_eq!(
+            ime_assist_filter_result(
+                short.as_ptr().cast(),
+                short.len(),
+                IME_ACHECK_TRIGGER,
+                0,
+                &mut t
+            ),
+            0
+        );
+        let mut o = res;
+        assert_eq!(
+            ime_assist_filter_result(
+                short.as_ptr().cast(),
+                short.len(),
+                IME_ACHECK_ON_DEMAND,
+                0,
+                &mut o
+            ),
+            before
+        );
+        // Tham số sai.
+        assert_eq!(
+            ime_assist_filter_result(std::ptr::null(), 0, 9, 0, &mut o),
+            IME_ERR_INVALID_ARG
+        );
+        assert_eq!(
+            ime_assist_filter_result(std::ptr::null(), 0, 0, 0, std::ptr::null_mut()),
+            IME_ERR_INVALID_ARG
+        );
+    }
 
     // ---- P0-2 §6: CI enforce kích thước & thứ tự field ----
     #[test]

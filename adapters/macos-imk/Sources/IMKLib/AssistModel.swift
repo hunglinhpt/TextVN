@@ -198,24 +198,6 @@ public struct AssistCandidate: Equatable {
     }
 }
 
-/// **D16** (Fassist-20) — loại lỗi L6 ("chữ thường đầu câu") khi
-/// `config.auto_capitalize=true`.
-///
-/// Crate `assist` **không** đọc config (0-dep, không I/O) ⇒ nó **luôn** trả lỗi
-/// L6. Khi `auto_capitalize=true` thì IME/app **đã tự viết hoa** ⇒ báo L6 là
-/// **trùng chức năng** ⇒ **lớp adapter** (chỗ đọc được config) phải loại.
-///
-/// Lọc **sau** khi engine đã trả kết quả (không lọc trước khi check) ⇒ các
-/// luật khác giữ nguyên hành vi. Áp dụng cho **cả Mode 1** (gợi ý) và
-/// **Mode 2** (tự sửa) — cùng nguồn `issues` ở `processAssist`.
-public func filterAutoCapitalizeConflicts(
-    _ issues: [AssistIssue],
-    autoCapitalize: Bool
-) -> [AssistIssue] {
-    guard autoCapitalize else { return issues }
-    return issues.filter { $0.kind != FFI.assistKindLowercaseSentence }
-}
-
 /// Tên loại lỗi ổn định (wire format `AssistReport.issues[].kind` — khớp
 /// `IssueKind::as_str()` của crate `assist`, xem `schemas/ipc.v1.md`).
 public func assistKindName(_ kind: UInt32) -> String {

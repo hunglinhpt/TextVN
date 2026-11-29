@@ -233,6 +233,18 @@ int32_t      ime_assist_check(const char *text_utf8, size_t len,
                               ime_assist_result_v1 *out);
 int32_t      ime_assist_check_instance(ime_instance *inst,
                                        ime_assist_result_v1 *out);
+/* SF-10 mục 2b-1: kiểm câu + luật lọc MỘT nguồn (`textvn_session::assist`). Loại kiểm: TRIGGER (≥ 3 từ),
+ * ON_DEMAND (Ctrl+Space: ≥ 1 từ, câu dở ở dấu phẩy ⇒ bỏ "dấu phẩy cuối câu"), FRAGMENT (vùng bôi đen:
+ * ≥ 1 từ, bỏ L6 tại 0); D16: auto_capitalize ⇒ bỏ L6. ime_assist_filter_result lọc TẠI CHỖ (sentence
+ * NULL ⇒ không xét số từ/dấu phẩy), trả số lỗi còn lại; ime_assist_check_instance_ex = kiểm instance
+ * (đuôi 256 ký tự, provider + cặp cá nhân) + lọc. */
+#define IME_ACHECK_TRIGGER   0u
+#define IME_ACHECK_ON_DEMAND 1u
+#define IME_ACHECK_FRAGMENT  2u
+int32_t      ime_assist_filter_result(const char *sentence, size_t len, uint32_t kind,
+                                      int32_t auto_capitalize, ime_assist_result_v1 *result);
+int32_t      ime_assist_check_instance_ex(ime_instance *inst, uint32_t kind, int32_t auto_capitalize,
+                                          ime_assist_result_v1 *out);
 int32_t      ime_assist_sentence_tail(const ime_instance *inst, size_t max_chars,
                                       char *out_buf, size_t buf_len,
                                       size_t *out_len);

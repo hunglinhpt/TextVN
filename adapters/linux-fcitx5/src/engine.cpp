@@ -739,8 +739,10 @@ bool TextVNEngine::hotkeyFixSentence(TextVNState *st) {
     ime_assist_result_v1 res;
     std::memset(&res, 0, sizeof(res));
     res.abi_version = IME_ABI_VERSION;
-    if (ime_assist_check_instance(st->inst, &res) != IME_OK || res.count == 0) return false;
-    if (lc_assist_filter_auto_capitalize(&res, lc_assist_auto_capitalize_enabled(&st->config)) == 0) {
+    /* SF-10 mục 2b-1: kiểm + lọc MỘT nguồn (Ctrl+Space = ON_DEMAND: D16, dấu phẩy treo). */
+    if (ime_assist_check_instance_ex(st->inst, IME_ACHECK_ON_DEMAND,
+                                     lc_assist_auto_capitalize_enabled(&st->config), &res) != IME_OK ||
+        res.count == 0) {
         return false;
     }
     char sentence[256 * 4 + 1];
@@ -945,19 +947,13 @@ bool TextVNEngine::checkAndApplyAssist(TextVNState *st, uint32_t triggerChar,
     ime_assist_result_v1 res;
     std::memset(&res, 0, sizeof(res));
     res.abi_version = IME_ABI_VERSION;
-    if (ime_assist_check_instance(st->inst, &res) != IME_OK || res.count == 0) {
+    /* SF-10 mục 2b-1: kiểm + lọc MỘT nguồn (`textvn_session::assist`): D16 tự viết hoa, câu < 3 từ
+     * (D11) ⇒ im lặng — trước đây IBus/Fcitx5 tự đếm từ và tự lọc L6. */
+    if (ime_assist_check_instance_ex(st->inst, IME_ACHECK_TRIGGER,
+                                     lc_assist_auto_capitalize_enabled(&st->config), &res) != IME_OK ||
+        res.count == 0) {
         /* R2-129: câu đã đúng ⇒ ẩn danh sách sống ngay (parity Windows/IBus). */
         if (dbg) lc_log(LC_LOG_INFO, "Fcitx5", "assist: engine im lặng (count=0)");
-        clearAssistUI(st);
-        return planEaten;
-    }
-
-    /* D16 (Fassist-20) — Q-6: crate `assist` luôn trả L6 ("chữ thường đầu
-     * câu"); khi `config.auto_capitalize` bật thì IME đã tự viết hoa ⇒ báo/sửa
-     * L6 là trùng chức năng. Lọc **sau** khi engine đã check (giữ nguyên các
-     * luật khác) và **trước** cả Mode 2 lẫn Mode 1 ⇒ cả hai đều không thấy L6.
-     * Cùng hàm + cùng đường config với IBus (`lc_config_sync` → `st->config`). */
-    if (lc_assist_filter_auto_capitalize(&res, lc_assist_auto_capitalize_enabled(&st->config)) == 0) {
         clearAssistUI(st);
         return planEaten;
     }
@@ -979,34 +975,6 @@ bool TextVNEngine::checkAndApplyAssist(TextVNState *st, uint32_t triggerChar,
         return planEaten;
     }
     sentence[actual_len] = '\0';
-
-    /* Vòng 32 (audit F-G): parity Windows D11 — câu < 3 từ không popup/không
-     * tự sửa (đoạn ngắn đang gõ dở, thiếu ngữ cảnh; Windows chặn ở
-     * `check_text` còn 2 nền tảng còn lại phải tự chặn như nhau). Đếm từ
-     * trên đuôi đã đọc: byte >= 0x80 là lead/continuation UTF-8 = chữ có dấu. */
-    {
-        int words = 0;
-        bool inWord = false;
-        for (size_t wi = 0; wi < actual_len; wi++) {
-            const unsigned char c = static_cast<unsigned char>(sentence[wi]);
-            /* A7 (vòng 34): parity Windows — chữ số đếm là từ. */
-            const bool isWordC = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
-                                 (c >= '0' && c <= '9') || c >= 0x80;
-            if (isWordC) {
-                if (!inWord) {
-                    words++;
-                    inWord = true;
-                }
-            } else {
-                inWord = false;
-            }
-        }
-        if (words < 3) {
-            if (dbg) lc_log(LC_LOG_INFO, "Fcitx5", "assist skip: câu < 3 từ (D11)");
-            clearAssistUI(st);
-            return planEaten;
-        }
-    }
 
     if (isAutoCorrectMode) {
         const bool surrounding =

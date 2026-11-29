@@ -47,10 +47,10 @@ pub use textvn_session::assist::{
 };
 
 /// Cap câu (D31): buffer câu của core tối đa **256 ký tự Unicode**.
-pub const SENTENCE_MAX_CHARS: usize = 256;
+pub const SENTENCE_MAX_CHARS: usize = textvn_session::assist::SENTENCE_MAX_CHARS;
 
 /// Câu < 3 từ → bỏ qua (D11 "Bỏ qua: câu < 3 từ") — tránh to bật mỗi 2 ký tự.
-pub const MIN_SENTENCE_WORDS: usize = 3;
+pub const MIN_SENTENCE_WORDS: usize = textvn_session::assist::MIN_SENTENCE_WORDS;
 
 /// Ngân sách check trên thread UI của app (P4-0 §3.2).
 /// Vượt → bỏ im lặng. Check câu ≤256 chars thường < 1 ms (`P4-0 §8`, S4a đo
@@ -647,7 +647,7 @@ fn truncate_chars(text: &str, max: usize) -> String {
 
 /// Đếm từ trong câu (chuỗi trắng tách từ) — đủ cho gate "câu < 3 từ" (D11).
 pub fn word_count(sentence: &str) -> usize {
-    sentence.split_whitespace().count()
+    textvn_session::assist::word_count(sentence)
 }
 
 /// Còn trong cửa sổ cooldown báo tray không: `true` ⇒ ĐƯỢC báo (đã cách lần
@@ -773,31 +773,16 @@ pub fn remove_auto_capitalize_conflicts(
     result: &mut textvn_ffi::ime_assist_result_v1,
     auto_capitalize: bool,
 ) -> usize {
-    if !auto_capitalize {
-        return 0;
-    }
-    let reported = (result.count as usize).min(result.issues.len());
-    let mut kept = 0usize;
-    for idx in 0..reported {
-        let issue = result.issues[idx];
-        if issue.kind == ASSIST_KIND_LOWERCASE_SENTENCE {
-            continue; // trùng chức năng với `auto_capitalize` → bỏ
-        }
-        result.issues[kept] = issue;
-        kept += 1;
-    }
-    if kept == reported {
-        return 0;
-    }
-    // Xoá phần đuôi không còn dùng (fail-safe: không để lỗi cũ sót lại).
-    // SAFETY: `ime_assist_issue_v1` chỉ gồm số nguyên + mảng `c_char` ⇒
-    // zero là giá trị hợp lệ (giống `ffi::fill_assist_result`).
-    let zero = unsafe { std::mem::zeroed::<textvn_ffi::ime_assist_issue_v1>() };
-    for slot in result.issues.iter_mut().skip(kept) {
-        *slot = zero;
-    }
-    result.count = kept as u32;
-    reported - kept
+    // SF-10 mục 2b-1: luật D16 MỘT nguồn (`textvn_session::assist::keep_issue` qua C ABI).
+    let before = (result.count as usize).min(result.issues.len());
+    let kept = textvn_ffi::ime_assist_filter_result(
+        std::ptr::null(),
+        0,
+        textvn_ffi::IME_ACHECK_TRIGGER,
+        i32::from(auto_capitalize),
+        result,
+    );
+    before.saturating_sub(usize::try_from(kept).unwrap_or(before))
 }
 
 /// Kiểm tra câu (UTF-8) + lọc D16 — **hàm thuần**, test được mọi OS.
@@ -810,24 +795,18 @@ pub fn remove_auto_capitalize_conflicts(
 /// `ime_assist_sentence_tail_v1` (cắt đuôi tối đa [`SENTENCE_MAX_CHARS`] char,
 /// không chẻ surrogate) và `ime_assist_check_v1` (đếm lỗi).
 pub fn check_text(sentence: &str, auto_capitalize: bool) -> Option<AssistCheck> {
-    check_text_min_words(sentence, auto_capitalize, MIN_SENTENCE_WORDS)
+    check_text_kind(sentence, auto_capitalize, textvn_ffi::IME_ACHECK_TRIGGER)
 }
 
-/// Kiểm tra text với ngưỡng từ tối thiểu tùy biến (dùng cho cả on-demand trigger lẫn selection).
-pub fn check_text_min_words(
-    sentence: &str,
-    auto_capitalize: bool,
-    min_words: usize,
-) -> Option<AssistCheck> {
+/// Kiểm tra text theo loại kiểm (`IME_ACHECK_*` — trigger / Ctrl+Space / vùng bôi đen): luật lọc
+/// MỘT nguồn `textvn_session::assist` (SF-10 mục 2b-1) áp qua `ime_assist_filter_result`.
+pub fn check_text_kind(sentence: &str, auto_capitalize: bool, kind: u32) -> Option<AssistCheck> {
     use textvn_ffi::{
         ime_assist_check_v1_with, ime_assist_sentence_tail_v1, IME_ABI_VERSION,
         IME_MAX_ASSIST_ISSUES, IME_MAX_ASSIST_MSG, IME_MAX_ASSIST_SUGGEST,
     };
 
     let began = std::time::Instant::now();
-    if word_count(sentence) < min_words {
-        return None;
-    }
     let utf16: Vec<u16> = sentence.encode_utf16().collect();
     let mut tail = [0_u16; 2 * SENTENCE_MAX_CHARS + 1];
     let written = ime_assist_sentence_tail_v1(
@@ -875,11 +854,17 @@ pub fn check_text_min_words(
     if issue_count <= 0 {
         return None; // câu sạch / fail-open → im lặng (D11: kết quả im lặng)
     }
-    // D16: L6 ("chữ thường đầu câu") bị loại khi `auto_capitalize=true` —
-    // lọc **sau** khi engine đã trả kết quả ⇒ các luật khác giữ nguyên hành vi.
-    remove_auto_capitalize_conflicts(&mut result, auto_capitalize);
-    if result.count == 0 {
-        return None; // chỉ có L6 ⇒ câu sạch với config hiện tại ⇒ im lặng
+    // SF-10 mục 2b-1: lọc MỘT nguồn trên chính câu đã kiểm — D16, số từ tối thiểu theo loại, dấu phẩy
+    // treo (Ctrl+Space), L6 tại 0 (vùng bôi đen). Hết lỗi ⇒ im lặng (D11).
+    let kept = textvn_ffi::ime_assist_filter_result(
+        checked.as_ptr().cast(),
+        checked.len(),
+        kind,
+        i32::from(auto_capitalize),
+        &mut result,
+    );
+    if kept <= 0 {
+        return None;
     }
     Some(AssistCheck {
         sentence: checked,
@@ -893,48 +878,7 @@ pub fn check_text_min_words(
 /// L6 từ D16). Lọc xong rỗng → `None` (không popup cho lỗi ảo).
 #[cfg(windows)]
 pub fn check_text_fragment(sentence: &str, auto_capitalize: bool) -> Option<AssistCheck> {
-    let check = check_text_min_words(sentence, auto_capitalize, 1)?;
-    retain_issues(check, |slot| {
-        !(slot.kind == textvn_ffi::IME_ASSIST_KIND_LOWERCASE_SENTENCE && slot.start == 0)
-    })
-}
-
-/// Giữ lại các lỗi thoả `keep`, dồn về đầu mảng; rỗng → `None` (không popup cho lỗi ảo).
-#[cfg(windows)]
-fn retain_issues(
-    mut check: AssistCheck,
-    keep: impl Fn(&textvn_ffi::ime_assist_issue_v1) -> bool,
-) -> Option<AssistCheck> {
-    let n = check.result.count as usize;
-    let mut kept = 0usize;
-    for i in 0..n {
-        // `slot` copy-out (struct FFI Copy) — tránh borrow khi ghi đè in-place.
-        let slot = check.result.issues[i];
-        if keep(&slot) {
-            check.result.issues[kept] = slot;
-            kept += 1;
-        }
-    }
-    let zero = unsafe { std::mem::zeroed::<textvn_ffi::ime_assist_issue_v1>() };
-    for slot in check.result.issues.iter_mut().skip(kept) {
-        *slot = zero;
-    }
-    check.result.count = kept as u32;
-    (kept > 0).then_some(check)
-}
-
-/// Câu đang gõ dở kết thúc bằng dấu phẩy (người dùng vừa gõ `,` rồi dừng 1 s): "Dấu phẩy ở
-/// cuối câu" chỉ đúng với câu ĐÃ xong — báo lúc này là popup sai ngay sau mỗi dấu phẩy
-/// (R2-154). Các lỗi khác của câu vẫn giữ.
-#[cfg(windows)]
-fn without_pending_comma(check: AssistCheck) -> Option<AssistCheck> {
-    let pending = check.sentence.trim_end().ends_with(',');
-    if !pending {
-        return Some(check);
-    }
-    retain_issues(check, |slot| {
-        slot.kind != textvn_ffi::IME_ASSIST_KIND_COMMA_AT_END
-    })
+    check_text_kind(sentence, auto_capitalize, textvn_ffi::IME_ACHECK_FRAGMENT)
 }
 
 /// Chạy kiểm tra câu trong ngân sách [`CHECK_BUDGET_MS`] — **không** side effect
@@ -968,7 +912,7 @@ pub fn check_sentence_on_demand(shared: &crate::edit_session::TsfShared) -> Opti
     if began.elapsed().as_millis() > CHECK_BUDGET_MS {
         return None;
     }
-    let check = check_text_min_words(&sentence, auto_capitalize, 1).and_then(without_pending_comma);
+    let check = check_text_kind(&sentence, auto_capitalize, textvn_ffi::IME_ACHECK_ON_DEMAND);
     crate::trace::event(
         shared.tid,
         format_args!(

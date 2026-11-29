@@ -502,6 +502,30 @@ public final class ImeEngine {
         return Self.decodeAssistResult(out)
     }
 
+    /// SF-10 mục 2b-1: kiểm câu đang gõ + lọc theo luật MỘT nguồn (`ime_assist_check_instance_ex`):
+    /// `kind` = `IME_ACHECK_*` (trigger ≥ 3 từ / Ctrl+Space / vùng bôi đen), D16 tự viết hoa.
+    public func assistCheck(kind: UInt32, autoCapitalize: Bool) -> [AssistIssue] {
+        var out = ime_assist_result_v1()
+        out.abi_version = FFI.abiVersion
+        let rc = ime_assist_check_instance_ex(instance, kind, autoCapitalize ? 1 : 0, &out)
+        guard rc == FFI.ok else { return [] }
+        return Self.decodeAssistResult(out)
+    }
+
+    /// Kiểm chuỗi bất kỳ + lọc theo luật MỘT nguồn (`ime_assist_filter_result` trên chính chuỗi đó).
+    public static func assistCheck(text: String, kind: UInt32, autoCapitalize: Bool) -> [AssistIssue] {
+        var out = ime_assist_result_v1()
+        out.abi_version = FFI.abiVersion
+        let utf8 = Array(text.utf8)
+        let rc = utf8.withUnsafeBufferPointer { buf -> Int32 in
+            let p = buf.baseAddress.map { UnsafeRawPointer($0).assumingMemoryBound(to: CChar.self) }
+            guard ime_assist_check(p, buf.count, &out) == FFI.ok else { return -1 }
+            return ime_assist_filter_result(p, buf.count, kind, autoCapitalize ? 1 : 0, &out)
+        }
+        guard rc >= 0 else { return [] }
+        return decodeAssistResult(out)
+    }
+
     /// Kiểm tra ngữ pháp chuỗi UTF-8 bất kỳ (D23).
     public static func assistCheck(text: String) -> [AssistIssue] {
         var out = ime_assist_result_v1()

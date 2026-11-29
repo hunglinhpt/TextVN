@@ -61,18 +61,14 @@ int lc_assist_auto_capitalize_enabled(const lc_config_state *st) {
 
 uint32_t lc_assist_filter_auto_capitalize(ime_assist_result_v1 *result, int auto_capitalize) {
     if (!result) return 0;
-    /* Chống đọc ngoài mảng nếu engine/ABI mới trả count lớn hơn mảng tĩnh. */
-    if (result->count > IME_MAX_ASSIST_ISSUES) result->count = IME_MAX_ASSIST_ISSUES;
-    if (!auto_capitalize) return result->count;
-
-    uint32_t kept = 0;
-    for (uint32_t i = 0; i < result->count; ++i) {
-        if (result->issues[i].kind == IME_ASSIST_KIND_LOWERCASE_SENTENCE) continue;
-        if (kept != i) result->issues[kept] = result->issues[i];
-        kept++;
+    /* SF-10 mục 2b-1: luật D16 MỘT nguồn (`textvn_session::assist::keep_issue` qua C ABI); không truyền
+     * câu ⇒ chỉ luật không cần câu. Lỗi tham số ⇒ chỉ chặn count vượt mảng (fail-safe). */
+    int32_t kept = ime_assist_filter_result(NULL, 0, IME_ACHECK_TRIGGER, auto_capitalize ? 1 : 0, result);
+    if (kept < 0) {
+        if (result->count > IME_MAX_ASSIST_ISSUES) result->count = IME_MAX_ASSIST_ISSUES;
+        return result->count;
     }
-    result->count = kept;
-    return kept;
+    return (uint32_t)kept;
 }
 
 /* ---- Q-14: payload `AssistReport` ---- */

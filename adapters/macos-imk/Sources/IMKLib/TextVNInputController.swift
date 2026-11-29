@@ -1214,8 +1214,10 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
         // **đã tự viết hoa** ⇒ báo L6 là trùng chức năng ⇒ **loại** ở đây
         // (sau khi engine đã check, trước khi hiển thị/tự sửa) ⇒ áp dụng cho
         // **cả Mode 1** và **Mode 2** (cùng mảng `issues`).
-        let issues = filterAutoCapitalizeConflicts(
-            engine.assistCheck(),
+        // SF-10 mục 2b-1: kiểm + lọc MỘT nguồn (`textvn_session::assist`) — D16, câu < 3 từ (D11; Ctrl+Space
+        // ≥ 1 từ + bỏ dấu phẩy treo). Trước đây macOS tự lọc L6 và tự đếm từ.
+        let issues = engine.assistCheck(
+            kind: isOnDemand ? UInt32(IME_ACHECK_ON_DEMAND) : UInt32(IME_ACHECK_TRIGGER),
             autoCapitalize: assistSettings.auto_capitalize
         )
         guard !issues.isEmpty else {
@@ -1234,19 +1236,6 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
         // nên `sentenceTail` phải dùng đúng `maxChars: 256` để offset `issue.start..end`
         // không lệch khi `assistSettings.max_sentence_chars < 256`.
         let sentence = engine.sentenceTail(maxChars: 256)
-
-        // Vòng 32 (audit F-G): parity Windows D11 — câu < 3 từ không popup/không
-        // tự sửa (đoạn ngắn đang gõ dở, thiếu ngữ cảnh; Windows chặn ở
-        // `check_text`, hai nền tảng còn lại phải tự chặn như nhau).
-        // On-demand (Ctrl+Space) cho phép kiểm tra từ cụm ngắn (>= 1 từ).
-        let wordCount = sentence.split(omittingEmptySubsequences: true) { $0.isWhitespace }.count
-        let minWords = isOnDemand ? 1 : 3
-        if wordCount < minWords {
-            // R2-129: không còn đủ ngữ cảnh ⇒ không để bảng gợi ý cũ treo lại.
-            candidatePanel?.hide()
-            currentCandidates.removeAll()
-            return false
-        }
 
         // On-demand (Ctrl+Space — người dùng CHỦ ĐỘNG hỏi): luôn hiện gợi ý để
         // người dùng chọn, không tự sửa im lặng (parity Windows
@@ -1346,8 +1335,8 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
     /// `applyAssistFix` (đuôi document phải khớp đuôi câu engine biết).
     func hotkeyFixSentence(target: TextTarget) -> Bool {
         guard assistKillSwitchOn, let engine = engine else { return false }
-        let issues = filterAutoCapitalizeConflicts(
-            engine.assistCheck(),
+        let issues = engine.assistCheck(
+            kind: UInt32(IME_ACHECK_ON_DEMAND),
             autoCapitalize: assistSettings.auto_capitalize
         )
         guard !issues.isEmpty else { return false }

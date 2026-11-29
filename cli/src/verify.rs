@@ -301,6 +301,9 @@ fn abi_constants() -> Vec<(&'static str, i64)> {
         ("IME_AUNDO_CLEAR", IME_AUNDO_CLEAR as i64),
         ("IME_AUNDO_UNDO", IME_AUNDO_UNDO as i64),
         ("IME_ASSIST_UNDO_WINDOW_MS", IME_ASSIST_UNDO_WINDOW_MS),
+        ("IME_ACHECK_TRIGGER", IME_ACHECK_TRIGGER as i64),
+        ("IME_ACHECK_ON_DEMAND", IME_ACHECK_ON_DEMAND as i64),
+        ("IME_ACHECK_FRAGMENT", IME_ACHECK_FRAGMENT as i64),
         // SF-10: bộ so shadow một nguồn.
         ("IME_SHADOW_POLICY_TSF", IME_SHADOW_POLICY_TSF as i64),
         ("IME_SHADOW_POLICY_LINUX", IME_SHADOW_POLICY_LINUX as i64),
@@ -376,6 +379,9 @@ fn abi_exports() -> Vec<&'static str> {
         "ime_assist_trigger_kind",
         "ime_assist_check",
         "ime_assist_check_instance",
+        // SF-10 mục 2b-1: kiểm câu + luật lọc một nguồn.
+        "ime_assist_filter_result",
+        "ime_assist_check_instance_ex",
         "ime_assist_sentence_tail",
         "ime_assist_glyph_len",
         "ime_assist_set_spell_provider",

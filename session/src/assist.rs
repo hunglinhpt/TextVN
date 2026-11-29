@@ -241,3 +241,96 @@ pub fn undo_key(vk_: u32, mods: u32, mac: bool) -> UndoKey {
 pub fn undo_valid(applied_ms: u64, now_ms: u64) -> bool {
     now_ms.saturating_sub(applied_ms) <= UNDO_WINDOW_MS
 }
+
+// ---------------------------------------------------------------------------
+// SF-10 mục 2b-1: kiểm câu + luật lọc MỘT nguồn (trước đây TSF `check_text*`, Linux
+// `lc_assist_filter_auto_capitalize` + đếm từ tay, macOS `filterAutoCapitalizeConflicts` + đếm từ).
+// ---------------------------------------------------------------------------
+
+/// Đuôi câu tối đa được kiểm (D31 — engine giữ 256 ký tự Unicode).
+pub const SENTENCE_MAX_CHARS: usize = 256;
+/// D11 (vòng 32 audit F-G): câu dưới 3 từ không popup/không tự sửa (thiếu ngữ cảnh).
+pub const MIN_SENTENCE_WORDS: usize = 3;
+
+/// Loại lần kiểm câu — quyết định bộ lọc.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CheckKind {
+    /// Phím trigger / dừng gõ: câu ≥ [`MIN_SENTENCE_WORDS`] từ.
+    Trigger,
+    /// Ctrl+Space (người dùng CHỦ ĐỘNG hỏi — R2-121/R2-131): ≥ 1 từ; câu đang dở ở dấu phẩy thì bỏ lỗi
+    /// "dấu phẩy cuối câu" (chỉ đúng với câu đã xong — R2-154).
+    OnDemand,
+    /// Vùng bôi đen (đoạn giữa câu — vòng 32 audit A7): ≥ 1 từ; bỏ L6 "chữ thường đầu câu" tại vị trí 0
+    /// (token 0 không phải đầu câu thật).
+    Fragment,
+}
+
+impl CheckKind {
+    /// Số từ tối thiểu của loại kiểm này.
+    #[must_use]
+    pub fn min_words(self) -> usize {
+        match self {
+            CheckKind::Trigger => MIN_SENTENCE_WORDS,
+            CheckKind::OnDemand | CheckKind::Fragment => 1,
+        }
+    }
+}
+
+/// Số từ (tách theo khoảng trắng Unicode).
+#[must_use]
+pub fn word_count(sentence: &str) -> usize {
+    sentence.split_whitespace().count()
+}
+
+/// Câu đủ ngữ cảnh để kiểm (theo [`CheckKind::min_words`]).
+#[must_use]
+pub fn enough_words(sentence: &str, kind: CheckKind) -> bool {
+    word_count(sentence) >= kind.min_words()
+}
+
+/// Giữ lỗi này không. `sentence` = câu đã kiểm (`None` = không có — chỉ áp luật không cần câu, như
+/// D16); `start` = vị trí bắt đầu lỗi (ký tự Unicode).
+/// - **D16** (Fassist-20): `auto_capitalize` bật ⇒ bỏ L6 (IME/app đã tự viết hoa — trùng chức năng).
+/// - [`CheckKind::OnDemand`]: câu kết thúc bằng `,` ⇒ bỏ "dấu phẩy cuối câu".
+/// - [`CheckKind::Fragment`]: bỏ L6 tại vị trí 0.
+#[must_use]
+pub fn keep_issue(
+    sentence: Option<&str>,
+    kind: textvn_assist::IssueKind,
+    start: usize,
+    check: CheckKind,
+    auto_capitalize: bool,
+) -> bool {
+    use textvn_assist::IssueKind as K;
+    if kind == K::LowercaseSentenceStart
+        && (auto_capitalize || (check == CheckKind::Fragment && start == 0))
+    {
+        return false;
+    }
+    if check == CheckKind::OnDemand
+        && kind == K::CommaAtEnd
+        && sentence.is_some_and(|s| s.trim_end().ends_with(','))
+    {
+        return false;
+    }
+    true
+}
+
+/// Kiểm câu + lọc (MỘT đường cho 3 OS): câu thiếu từ ⇒ rỗng; còn lại `check_sentence_with_style`
+/// (`dict` = bộ kiểm chính tả của OS hoặc từ điển dựng sẵn, `personal` = cặp sai→đúng cá nhân P7) rồi
+/// [`keep_issue`].
+#[must_use]
+pub fn check_sentence(
+    sentence: &str,
+    dict: &dyn textvn_assist::dict::Dictionary,
+    personal: &[(String, String)],
+    check: CheckKind,
+    auto_capitalize: bool,
+) -> Vec<textvn_assist::Issue> {
+    if !enough_words(sentence, check) {
+        return Vec::new();
+    }
+    let mut issues = textvn_assist::check_sentence_with_style(sentence, dict, personal);
+    issues.retain(|i| keep_issue(Some(sentence), i.kind, i.span.start, check, auto_capitalize));
+    issues
+}

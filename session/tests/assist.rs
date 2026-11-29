@@ -167,3 +167,84 @@ fn e105_undo_rule_shared_and_caps_lock_independent() {
     assert!(!undo_valid(1_000, 1_001 + UNDO_WINDOW_MS));
     assert!(undo_valid(5_000, 4_000), "đồng hồ lùi ⇒ không hết hạn giả");
 }
+
+/// SF-10 mục 2b-1: luật lọc kiểm câu MỘT nguồn (trước đây 3 bản ở TSF/Linux/macOS).
+#[test]
+fn sf10_check_filters_one_source() {
+    use textvn_assist::IssueKind as K;
+    use textvn_session::assist::{
+        check_sentence, enough_words, keep_issue, word_count, CheckKind, MIN_SENTENCE_WORDS,
+    };
+    // Đếm từ + ngưỡng theo loại kiểm.
+    assert_eq!(word_count("  tôi  đi\thọc "), 3);
+    assert_eq!(MIN_SENTENCE_WORDS, 3);
+    assert!(!enough_words("tôi đi", CheckKind::Trigger));
+    assert!(enough_words("tôi", CheckKind::OnDemand));
+    assert!(enough_words("tôi", CheckKind::Fragment));
+    // D16: tự viết hoa bật ⇒ bỏ L6 ở mọi loại kiểm, kể cả khi không có câu.
+    for k in [CheckKind::Trigger, CheckKind::OnDemand, CheckKind::Fragment] {
+        assert!(!keep_issue(None, K::LowercaseSentenceStart, 0, k, true));
+        assert!(keep_issue(None, K::DuplicateWord, 0, k, true));
+    }
+    assert!(keep_issue(
+        None,
+        K::LowercaseSentenceStart,
+        0,
+        CheckKind::Trigger,
+        false
+    ));
+    // Đoạn bôi đen: L6 tại 0 là lỗi ảo; L6 chỗ khác vẫn giữ.
+    assert!(!keep_issue(
+        None,
+        K::LowercaseSentenceStart,
+        0,
+        CheckKind::Fragment,
+        false
+    ));
+    assert!(keep_issue(
+        None,
+        K::LowercaseSentenceStart,
+        5,
+        CheckKind::Fragment,
+        false
+    ));
+    // Ctrl+Space giữa câu dở ở dấu phẩy: "dấu phẩy cuối câu" bỏ; câu đã xong thì giữ.
+    assert!(!keep_issue(
+        Some("tôi đi học, "),
+        K::CommaAtEnd,
+        0,
+        CheckKind::OnDemand,
+        false
+    ));
+    assert!(keep_issue(
+        Some("tôi đi học."),
+        K::CommaAtEnd,
+        0,
+        CheckKind::OnDemand,
+        false
+    ));
+    assert!(keep_issue(
+        Some("tôi đi học,"),
+        K::CommaAtEnd,
+        0,
+        CheckKind::Trigger,
+        false
+    ));
+
+    // Đường kiểm thật (từ điển dựng sẵn): câu chữ thường đầu ⇒ L6 khi tự viết hoa tắt, mất khi bật;
+    // câu 2 từ ⇒ im lặng ở Trigger nhưng vẫn kiểm ở Ctrl+Space.
+    let dict = textvn_assist::syllables::SyllableTones::builtin();
+    let s = "tôi đi học tôi đi học";
+    let off = check_sentence(s, dict, &[], CheckKind::Trigger, false);
+    assert!(
+        off.iter().any(|i| i.kind == K::LowercaseSentenceStart),
+        "{off:?}"
+    );
+    let on = check_sentence(s, dict, &[], CheckKind::Trigger, true);
+    assert!(
+        on.iter().all(|i| i.kind != K::LowercaseSentenceStart),
+        "{on:?}"
+    );
+    assert!(check_sentence("tôi đi", dict, &[], CheckKind::Trigger, false).is_empty());
+    assert!(!check_sentence("tôi tôi", dict, &[], CheckKind::OnDemand, true).is_empty());
+}

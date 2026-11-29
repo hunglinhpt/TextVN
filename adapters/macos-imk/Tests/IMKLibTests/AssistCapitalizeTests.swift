@@ -16,6 +16,7 @@
 import AppKit
 import CoreBridge
 import Foundation
+import CTextVNFFI
 @testable import IMKLib
 import XCTest
 
@@ -107,7 +108,10 @@ final class AssistCapitalizeTests: XCTestCase {
             "engine phải bắt được L6 (corpus vi_basic.ass)"
         )
 
-        let filtered = filterAutoCapitalizeConflicts(issues, autoCapitalize: true)
+        // SF-10 mục 2b-1: luật D16 một nguồn (`ime_assist_filter_result`).
+        let filtered = ImeEngine.assistCheck(
+            text: corpusL6, kind: UInt32(IME_ACHECK_ON_DEMAND), autoCapitalize: true
+        )
         XCTAssertFalse(
             filtered.contains { $0.kind == FFI.assistKindLowercaseSentence },
             "auto_capitalize=true ⇒ L6 phải bị loại (trùng chức năng)"
@@ -119,7 +123,9 @@ final class AssistCapitalizeTests: XCTestCase {
         let issues = ImeEngine.assistCheck(text: corpusL6)
         XCTAssertTrue(issues.contains { $0.kind == FFI.assistKindLowercaseSentence })
 
-        let kept = filterAutoCapitalizeConflicts(issues, autoCapitalize: false)
+        let kept = ImeEngine.assistCheck(
+            text: corpusL6, kind: UInt32(IME_ACHECK_ON_DEMAND), autoCapitalize: false
+        )
         XCTAssertTrue(
             kept.contains { $0.kind == FFI.assistKindLowercaseSentence },
             "auto_capitalize=false ⇒ L6 phải còn (không ai viết hoa giúp)"
@@ -136,7 +142,9 @@ final class AssistCapitalizeTests: XCTestCase {
         XCTAssertTrue(issues.contains { $0.kind == FFI.assistKindLowercaseSentence })
         XCTAssertTrue(issues.contains { $0.kind == FFI.assistKindDuplicateWord })
 
-        let filtered = filterAutoCapitalizeConflicts(issues, autoCapitalize: true)
+        let filtered = ImeEngine.assistCheck(
+            text: "Xin chào. tôi tôi đi học", kind: UInt32(IME_ACHECK_ON_DEMAND), autoCapitalize: true
+        )
         XCTAssertFalse(filtered.contains { $0.kind == FFI.assistKindLowercaseSentence })
         XCTAssertTrue(
             filtered.contains { $0.kind == FFI.assistKindDuplicateWord },
