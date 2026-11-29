@@ -68,9 +68,32 @@
   - session không engine giữ hợp đồng cũ.
 - Preflight 29/30 PASS (homebrew SKIP local), clippy Windows + target Linux.
 
-### Còn lại (pha 2b+)
-- C ABI tạo session có engine (`ime_session_config_v1.config_json` + cờ chính sách) để IBus/Fcitx5/IMK
-  chạy session thật ở chế độ shadow, so lệnh với mã cũ rồi bật mặc định. TSF dùng trực tiếp.
+### Pha 2b — C ABI tạo session có engine — XONG
+- Bit cấu hình session mới:
+  - `IME_SCAP_ENGINE` (0x40): session tự sở hữu engine, đọc `config_json`;
+  - `IME_SCAP_POLICY_LINUX` (0x80): chính sách compose IBus/Fcitx5, không bật thì là TSF.
+- `IME_SMOD_INJECTED` (bit `mods`): phím do phần mềm bơm vào.
+- `IME_SEV_FOCUS_IN`: `ch` = caps ngữ cảnh engine; session có engine đặt ngữ cảnh ô (secure, vai trò ô,
+  caps, app id).
+- `ime_session_new`: config sai vẫn tạo session với mặc định và trả `IME_ERR_CONFIG` (non-fatal, như
+  `ime_instance_new`).
+- `ime_session_reload_config`: áp vào engine; config sai thì giữ cấu hình cũ, trả `IME_ERR_CONFIG`.
+- Session khung (không bit ENGINE) giữ nguyên hành vi, nên shadow toggle SF-2 không đổi.
+- Header, bản sao macOS, `verify` (55 export) đã cập nhật.
+- **Test** ffi (3):
+  - gõ "vieetj " qua ABI: TSF commit "việt " + `EAT_KEY`; Linux commit "việt" + `FORWARD_KEY`;
+  - config sai non-fatal, reload VNI có hiệu lực, reload sai giữ cấu hình cũ;
+  - `FOCUS_IN` secure ⇒ mọi phím đi thẳng.
+
+  Preflight 29/30 PASS.
+
+### Còn lại (pha 2c+)
+- **Shadow thật**: IBus/Fcitx5/IMK tạo session `ENGINE` song song, so lệnh từng phím với mã cũ
+  (`TEXTVN_SESSION_SHADOW`), e2e 0 lệch, rồi bật mặc định; TSF dùng `Session::with_engine` trực tiếp.
+- **Hiệu năng**: `ime_session_event` chụp ảnh session để hoàn nguyên khi tràn bộ đệm. Có engine thì
+  clone engine mỗi phím, phải đo theo ngân sách P0-6 §9 (`session_event` p99 ≤ `ime_key` p99 + 10 µs)
+  trước khi bật mặc định.
+- Sau đó: `Ghost` (SF-4) và trợ lý (SF-5) phát lệnh từ `Session::event`.
 - Trạng thái trợ lý trong session: undo chỉ sống tới phím kế (R-3), Ctrl+Space sửa câu (R2-131), Mode EN
   không sửa câu (R2-143), timer idle qua `TimerStart`/`Timer`. Kèm corpus `corpus/assist` và e2e trợ lý
   3 OS.
@@ -145,10 +168,35 @@
   - a session without an engine keeps the old contract.
 - Preflight 29/30 PASS (homebrew SKIP local), clippy Windows + Linux target.
 
-### Remaining (phase 2b+)
-- A C ABI to create a session with an engine (`ime_session_config_v1.config_json` + a policy flag) so
-  IBus/Fcitx5/IMK run the real session in shadow mode, compare its commands with the old code, then turn
-  it on by default. TSF uses it directly.
+### Phase 2b — C ABI to create a session with an engine — DONE
+- New session config bits:
+  - `IME_SCAP_ENGINE` (0x40): the session owns an engine and reads `config_json`;
+  - `IME_SCAP_POLICY_LINUX` (0x80): the IBus/Fcitx5 compose policy; when off, TSF.
+- `IME_SMOD_INJECTED` (`mods` bit): a key injected by software.
+- `IME_SEV_FOCUS_IN`: `ch` = engine context caps; an engine session sets the field context (secure,
+  field role, caps, app id).
+- `ime_session_new`: a bad config still creates the session with defaults and returns
+  `IME_ERR_CONFIG` (non-fatal, like `ime_instance_new`).
+- `ime_session_reload_config`: applies to the engine; a bad config keeps the old one and returns
+  `IME_ERR_CONFIG`.
+- Skeleton sessions (no ENGINE bit) behave as before, so the SF-2 toggle shadow is unchanged.
+- Header, macOS copy and `verify` (55 exports) updated.
+- **Tests** ffi (3):
+  - typing "vieetj " through the ABI: TSF commits "việt " + `EAT_KEY`; Linux commits "việt" +
+    `FORWARD_KEY`;
+  - a bad config is non-fatal, a VNI reload takes effect, a bad reload keeps the old config;
+  - secure `FOCUS_IN` ⇒ every key passes through.
+
+  Preflight 29/30 PASS.
+
+### Remaining (phase 2c+)
+- **Real shadow**: IBus/Fcitx5/IMK create an `ENGINE` session alongside, compare commands per key with
+  the old code (`TEXTVN_SESSION_SHADOW`), reach 0 mismatches on e2e, then turn it on by default; TSF
+  uses `Session::with_engine` directly.
+- **Performance**: `ime_session_event` snapshots the session to roll back on buffer overflow. With an
+  engine that clones the engine on every key, which must be measured against the P0-6 §9 budget
+  (`session_event` p99 ≤ `ime_key` p99 + 10 µs) before turning it on by default.
+- Then: `Ghost` (SF-4) and assistant (SF-5) commands from `Session::event`.
 - Assistant state in the session: undo lives only until the next key (R-3), Ctrl+Space fixes the
   sentence (R2-131), Mode EN does not fix sentences (R2-143), idle timer via `TimerStart`/`Timer`.
   Plus the `corpus/assist` corpus and 3-OS assistant e2e.

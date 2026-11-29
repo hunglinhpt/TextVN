@@ -314,11 +314,14 @@ int32_t      ime_emoji_record_use(ime_instance *inst,
 #define IME_SCAP_INLINE_GHOST       0x08u
 #define IME_SCAP_KEY_UP_EVENTS      0x10u
 #define IME_SCAP_FORWARD_KEY        0x20u
+#define IME_SCAP_ENGINE             0x40u  /* SF-SO: session tự có engine (đọc config_json), KEYDOWN/KEYUP ra lệnh compose */
+#define IME_SCAP_POLICY_LINUX       0x80u  /* SF-SO: chính sách compose IBus/Fcitx5; không bật = TSF */
+#define IME_SMOD_INJECTED     0x80000000u  /* SF-SO: bit mods KEYDOWN/KEYUP — phím do phần mềm bơm vào */
 
 /* Sự kiện (ime_session_event_v1.kind) */
 #define IME_SEV_KEYDOWN        1u  /* vk, ch, mods, now_ms */
 #define IME_SEV_KEYUP          2u  /* vk, mods, now_ms */
-#define IME_SEV_FOCUS_IN       3u  /* text = app_id, arg = field_role, mods = IME_SFOCUS_* */
+#define IME_SEV_FOCUS_IN       3u  /* text = app_id, arg = field_role, mods = IME_SFOCUS_*, ch = caps ngữ cảnh engine (IME_CAP_*) */
 #define IME_SEV_FOCUS_OUT      4u
 #define IME_SEV_CARET_MOVED    5u
 #define IME_SEV_SURROUNDING    6u  /* text = chữ trước caret */

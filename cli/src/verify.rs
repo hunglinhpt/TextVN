@@ -178,6 +178,10 @@ fn abi_constants() -> Vec<(&'static str, i64)> {
         ("IME_SCAP_INLINE_GHOST", IME_SCAP_INLINE_GHOST as i64),
         ("IME_SCAP_KEY_UP_EVENTS", IME_SCAP_KEY_UP_EVENTS as i64),
         ("IME_SCAP_FORWARD_KEY", IME_SCAP_FORWARD_KEY as i64),
+        // SF-SO: session tự sở hữu engine.
+        ("IME_SCAP_ENGINE", IME_SCAP_ENGINE as i64),
+        ("IME_SCAP_POLICY_LINUX", IME_SCAP_POLICY_LINUX as i64),
+        ("IME_SMOD_INJECTED", IME_SMOD_INJECTED as i64),
         ("IME_SEV_KEYDOWN", IME_SEV_KEYDOWN as i64),
         ("IME_SEV_KEYUP", IME_SEV_KEYUP as i64),
         ("IME_SEV_FOCUS_IN", IME_SEV_FOCUS_IN as i64),

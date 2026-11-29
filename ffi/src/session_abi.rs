@@ -10,7 +10,7 @@
 //! |---|---|
 //! | `IME_SEV_KEYDOWN` | `vk`, `ch`, `mods`, `now_ms` |
 //! | `IME_SEV_KEYUP` | `vk`, `mods`, `now_ms` |
-//! | `IME_SEV_FOCUS_IN` | `text` = app_id, `arg` = field_role, `mods` bit `IME_SFOCUS_SECURE`/`IME_SFOCUS_TERMINAL` |
+//! | `IME_SEV_FOCUS_IN` | `text` = app_id, `arg` = field_role, `mods` bit `IME_SFOCUS_SECURE`/`IME_SFOCUS_TERMINAL`, `ch` = caps ngữ cảnh engine (`IME_CAP_*`, session có engine) |
 //! | `IME_SEV_FOCUS_OUT` / `IME_SEV_CARET_MOVED` | — |
 //! | `IME_SEV_SURROUNDING` | `text` = chữ trước caret |
 //! | `IME_SEV_RESET` | `arg` = `IME_SRESET_*`, `now_ms` |
@@ -30,7 +30,11 @@ use textvn_session::{
     AssistAction, Caps, Commands, ResetKind, Session, SessionCommand, SessionEvent, TimerId,
 };
 
-use crate::{IME_ERR_ABI, IME_ERR_INTERNAL, IME_ERR_INVALID_ARG, IME_OK};
+use textvn_config::{parse_config, Config};
+use textvn_session::compose::ComposePolicy;
+use textvn_session::engine_opts::options_from_config;
+
+use crate::{IME_ERR_ABI, IME_ERR_CONFIG, IME_ERR_INTERNAL, IME_ERR_INVALID_ARG, IME_OK};
 
 pub const IME_SESSION_ABI_VERSION: u32 = 1;
 pub const IME_SESSION_MAX_CMDS: usize = 16;
@@ -45,6 +49,12 @@ pub const IME_SCAP_DELETE_SURROUNDING: u32 = 0x04;
 pub const IME_SCAP_INLINE_GHOST: u32 = 0x08;
 pub const IME_SCAP_KEY_UP_EVENTS: u32 = 0x10;
 pub const IME_SCAP_FORWARD_KEY: u32 = 0x20;
+/// SF-SO: session TỰ sở hữu engine (đọc `config_json`), `KEYDOWN`/`KEYUP` phát lệnh compose đầy đủ.
+pub const IME_SCAP_ENGINE: u32 = 0x40;
+/// SF-SO: chính sách compose IBus/Fcitx5 (`ComposePolicy::LINUX`); không bật = TSF.
+pub const IME_SCAP_POLICY_LINUX: u32 = 0x80;
+/// SF-SO: bit `mods` của `KEYDOWN`/`KEYUP` — phím do phần mềm bơm vào (không biến đổi, không chặn).
+pub const IME_SMOD_INJECTED: u32 = textvn_session::pipeline::MOD_INJECTED;
 
 // Sự kiện.
 pub const IME_SEV_KEYDOWN: u32 = 1;
@@ -326,17 +336,37 @@ pub(crate) fn ime_session_new_impl(
     if cfg.abi_version != IME_SESSION_ABI_VERSION {
         return IME_ERR_ABI;
     }
-    if unsafe { borrow_str(cfg.config_json, cfg.config_len) }.is_none() {
+    let Some(json) = (unsafe { borrow_str(cfg.config_json, cfg.config_len) }) else {
         return IME_ERR_INVALID_ARG;
-    }
+    };
+    let caps = caps_from_bits(cfg.caps);
+    let engine = cfg.caps & IME_SCAP_ENGINE != 0;
+    let policy = if cfg.caps & IME_SCAP_POLICY_LINUX != 0 {
+        ComposePolicy::LINUX
+    } else {
+        ComposePolicy::TSF
+    };
     match catch_unwind(AssertUnwindSafe(|| {
-        Box::into_raw(Box::new(ime_session {
-            session: Session::new(caps_from_bits(cfg.caps)),
-        }))
+        // Config sai ⇒ VẪN tạo session với cấu hình mặc định, trả IME_ERR_CONFIG (như
+        // `ime_instance_new` — F0-015, non-fatal).
+        let (opts, status) = if json.is_empty() {
+            (options_from_config(Config::default()), IME_OK)
+        } else {
+            match parse_config(json) {
+                Ok(c) => (options_from_config(c), IME_OK),
+                Err(_) => (options_from_config(Config::default()), IME_ERR_CONFIG),
+            }
+        };
+        let session = if engine {
+            Session::with_engine(caps, policy, opts)
+        } else {
+            Session::new(caps)
+        };
+        (Box::into_raw(Box::new(ime_session { session })), status)
     })) {
-        Ok(p) => {
+        Ok((p, status)) => {
             unsafe { *out = p };
-            IME_OK
+            status
         }
         Err(_) => IME_ERR_INTERNAL,
     }
@@ -375,6 +405,12 @@ pub(crate) fn ime_session_event_impl(
     #[allow(clippy::clone_on_copy)]
     let before = s.session.clone();
     let res = catch_unwind(AssertUnwindSafe(|| {
+        if ev.kind == IME_SEV_FOCUS_IN {
+            // SF-SO: ngữ cảnh ô cho engine do session sở hữu — `ch` = caps ngữ cảnh (`IME_CAP_*`).
+            if let Some(h) = s.session.host_mut() {
+                h.set_field(ev.mods & IME_SFOCUS_SECURE != 0, ev.arg, ev.ch, -1, text);
+            }
+        }
         let cmds: Commands = s.session.event(event);
         encode_commands(cmds.as_slice(), out)
     }));
@@ -402,16 +438,32 @@ pub(crate) fn ime_session_reload_config_impl(
     if s.is_null() {
         return IME_ERR_INVALID_ARG;
     }
-    match unsafe { borrow_str(json, len) } {
-        Some(_) => IME_OK,
-        None => IME_ERR_INVALID_ARG,
+    let Some(text) = (unsafe { borrow_str(json, len) }) else {
+        return IME_ERR_INVALID_ARG;
+    };
+    let s = unsafe { &mut *s };
+    if s.session.host().is_none() {
+        return IME_OK; // session khung: chưa đọc cấu hình
+    }
+    // Config sai ⇒ giữ cấu hình cũ (P0-3 §1.3).
+    match catch_unwind(AssertUnwindSafe(|| {
+        parse_config(text).map(options_from_config)
+    })) {
+        Ok(Ok(opts)) => {
+            if let Some(h) = s.session.host_mut() {
+                h.set_options(opts);
+            }
+            IME_OK
+        }
+        Ok(Err(_)) => IME_ERR_CONFIG,
+        Err(_) => IME_ERR_INTERNAL,
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{ime_session_event, ime_session_free, ime_session_new};
+    use crate::{ime_session_event, ime_session_free, ime_session_new, ime_session_reload_config};
     use textvn_session::AssistItem;
 
     fn ev(kind: u32) -> ime_session_event_v1 {
@@ -438,6 +490,104 @@ mod tests {
         let mut s = std::ptr::null_mut();
         assert_eq!(ime_session_new(&cfg, &mut s), IME_OK);
         s
+    }
+
+    fn engine_session(caps: u32, json: &str) -> (*mut ime_session, i32) {
+        let cfg = ime_session_config_v1 {
+            abi_version: IME_SESSION_ABI_VERSION,
+            caps: IME_SCAP_ENGINE | caps,
+            config_json: json.as_ptr(),
+            config_len: json.len(),
+        };
+        let mut s = std::ptr::null_mut();
+        let rc = ime_session_new(&cfg, &mut s);
+        (s, rc)
+    }
+
+    /// Gõ `text` (down + up) qua ABI; trả (commit nối lại, lệnh cuối của phím cuối).
+    fn type_abi(s: *mut ime_session, text: &str) -> (String, u32) {
+        let mut commits = String::new();
+        let mut last = 0;
+        for c in text.chars() {
+            let mut e = ev(IME_SEV_KEYDOWN);
+            e.vk = if c == ' ' {
+                0x20
+            } else {
+                c.to_ascii_uppercase() as u32
+            };
+            e.ch = c as u32;
+            for kind in [IME_SEV_KEYDOWN, IME_SEV_KEYUP] {
+                e.kind = kind;
+                let mut out = ime_session_out_v1::new();
+                assert_eq!(ime_session_event(s, &e, &mut out), IME_OK);
+                for cmd in &out.cmds[..out.count as usize] {
+                    if cmd.kind == IME_SCMD_COMMIT {
+                        let b = &out.arena[cmd.text_off as usize..][..cmd.text_len as usize];
+                        commits.push_str(std::str::from_utf8(b).unwrap());
+                    }
+                    if kind == IME_SEV_KEYDOWN {
+                        last = cmd.kind;
+                    }
+                }
+            }
+        }
+        (commits, last)
+    }
+
+    #[test]
+    fn so_engine_session_types_through_abi_tsf_and_linux() {
+        let cfg = r#"{"config_version":1,"auto_capitalize":false}"#;
+        let (s, rc) = engine_session(IME_SCAP_PREEDIT, cfg);
+        assert_eq!(rc, IME_OK);
+        let (commits, last) = type_abi(s, "vieetj ");
+        assert_eq!(commits, "việt ", "TSF: ranh giới commit cùng từ");
+        assert_eq!(last, IME_SCMD_EAT_KEY);
+        ime_session_free(s);
+
+        let (s, rc) = engine_session(IME_SCAP_PREEDIT | IME_SCAP_POLICY_LINUX, cfg);
+        assert_eq!(rc, IME_OK);
+        let (commits, last) = type_abi(s, "vieetj ");
+        assert_eq!(commits, "việt", "Linux: commit từ rồi forward phím");
+        assert_eq!(last, IME_SCMD_FORWARD_KEY);
+        ime_session_free(s);
+    }
+
+    #[test]
+    fn so_engine_session_bad_config_is_non_fatal_and_reload_applies() {
+        let (s, rc) = engine_session(IME_SCAP_PREEDIT, "{not json");
+        assert_eq!(
+            rc, IME_ERR_CONFIG,
+            "config sai: vẫn tạo session với mặc định"
+        );
+        assert!(!s.is_null());
+        let vni = r#"{"config_version":1,"auto_capitalize":false,"method":"vni"}"#;
+        assert_eq!(
+            ime_session_reload_config(s, vni.as_ptr(), vni.len()),
+            IME_OK
+        );
+        let (commits, _) = type_abi(s, "viet65 ");
+        assert_eq!(commits, "việt ", "VNI sau reload");
+        let bad = "{";
+        assert_eq!(
+            ime_session_reload_config(s, bad.as_ptr(), bad.len()),
+            IME_ERR_CONFIG
+        );
+        let (commits, _) = type_abi(s, "viet65 ");
+        assert_eq!(commits, "việt ", "config sai giữ cấu hình cũ");
+        ime_session_free(s);
+    }
+
+    #[test]
+    fn so_focus_in_secure_makes_keys_pass_through() {
+        let (s, _) = engine_session(IME_SCAP_PREEDIT, "");
+        let mut f = ev(IME_SEV_FOCUS_IN);
+        f.mods = IME_SFOCUS_SECURE;
+        let mut out = ime_session_out_v1::new();
+        assert_eq!(ime_session_event(s, &f, &mut out), IME_OK);
+        let (commits, last) = type_abi(s, "aa");
+        assert!(commits.is_empty());
+        assert_eq!(last, IME_SCMD_FORWARD_KEY);
+        ime_session_free(s);
     }
 
     #[test]
