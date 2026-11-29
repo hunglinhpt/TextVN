@@ -568,6 +568,23 @@ int32_t ime_emoji_picker_pick(ime_emoji_picker *p, ime_instance *inst, uint32_t 
                               uint8_t *glyph_out, size_t glyph_cap, size_t *glyph_len);
 int32_t ime_emoji_picker_view(const ime_emoji_picker *p, ime_emoji_view_v1 *out);
 
+/* ---- SF-6 (P0-6 §5 field-detect + ipc) — nhận diện ô nhập & đường dẫn socket dùng chung ---- */
+int32_t ime_field_is_terminal_linux(const char *app_id);
+int32_t ime_field_classify_linux(const char *app_id, const char *role_name, uint64_t state_flags,
+                                 const char *name, const char *description,
+                                 uint32_t *out_role, uint32_t *out_secure, int64_t *out_strategy_hint);
+int32_t ime_field_is_terminal_mac(const char *bundle_id);
+int32_t ime_field_classify_mac(const char *role, const char *subrole, const char *placeholder,
+                               const char *description, const char *title, const char *identifier,
+                               int32_t secure_input_mode, uint32_t *out_role, uint32_t *out_secure);
+int32_t ime_field_normalize_app_id_mac(const char *bundle_id, const char *executable_name,
+                                       uint8_t *out, size_t cap);
+int32_t ime_ipc_resolve_linux_socket_path(const char *custom_path, const char *xdg_runtime_dir,
+                                          const char *xdg_config_home, const char *home,
+                                          uint32_t uid, uint8_t *out, size_t cap);
+int32_t ime_ipc_resolve_macos_socket_path(const char *custom_path, const char *home,
+                                          uint8_t *out, size_t cap);
+
 #ifdef __cplusplus
 }
 #endif

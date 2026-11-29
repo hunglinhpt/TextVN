@@ -384,6 +384,14 @@ fn abi_exports() -> Vec<&'static str> {
         "ime_emoji_picker_key",
         "ime_emoji_picker_pick",
         "ime_emoji_picker_view",
+        // SF-6 (P0-6 §5): nhận diện ô nhập + đường dẫn socket IPC dùng chung 3 OS.
+        "ime_field_is_terminal_linux",
+        "ime_field_classify_linux",
+        "ime_field_is_terminal_mac",
+        "ime_field_classify_mac",
+        "ime_field_normalize_app_id_mac",
+        "ime_ipc_resolve_linux_socket_path",
+        "ime_ipc_resolve_macos_socket_path",
     ]
 }
 

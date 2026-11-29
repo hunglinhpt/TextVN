@@ -21,6 +21,12 @@
    - Nối `tray/src/ipc_server.rs` dùng `textvn_ipc::PIPE_NAME`, `textvn_ipc::client::{sandbox_policy, SandboxPolicy}` (`#[cfg(any(windows, test))]`), và `GLOBAL_APP_ID` / `ASSIST_APP_ID` trong `Visibility::sees`.
 5. **Phần 1.7 — Khoá parity C/Swift tạm thời (`a778953c`)**
    - Thêm `field-detect/tests/parity_c_swift.rs` (`include_str!` khoá 20 terminal Linux khớp 1:1 `field_detect.c`, 10 terminal bundle macOS khớp `TextVNInputController.isTerminalApp`, và `FieldRole` + hằng AX khớp `FieldDetect.swift`) và `ipc/tests/parity_c_swift.rs` (khoá `*`, `assist`, `65_536`, đường dẫn socket Linux kèm guard C9 và macOS khớp `ipc_client.c` / `IpcClient.swift`) cho tới khi Phần 2 xoá bản C/Swift.
+6. **Phần 2a — C ABI `ime_field_*` / `ime_ipc_resolve_*` & cắt chuyển Linux C / macOS Swift**
+   - `ffi/Cargo.toml`: thêm phụ thuộc `textvn-field-detect`.
+   - `ffi/src/{field_detect_abi.rs,ipc_abi.rs,lib.rs}`, `ffi/include/textvn_ffi.h`, `adapters/macos-imk/Sources/CTextVNFFI/include/textvn_ffi.h`, `cli/src/verify.rs`: bổ sung 7 hàm thuần C ABI (48 → 55 export, không thêm struct/define mới) gồm `ime_field_is_terminal_linux`, `ime_field_classify_linux`, `ime_field_is_terminal_mac`, `ime_field_classify_mac`, `ime_field_normalize_app_id_mac`, `ime_ipc_resolve_linux_socket_path`, `ime_ipc_resolve_macos_socket_path`.
+   - Linux C (`adapters/linux-common/src/{field_detect.c,ipc_client.c}`): `lc_is_terminal_app`, `lc_classify_field`, và `lc_ipc_resolve_socket_path` gọi thẳng FFI; xoá `str_contains_icase`, `has_word_icase`, `names[]`, toàn bộ luật R1–R9 và logic chọn socket lặp lại ở C.
+   - macOS Swift (`CoreBridge/FieldDetectCore.swift`, `IMKLib/{FieldDetect.swift,IpcClient.swift}`): `FieldRules.map`, `FieldDetect.normalizeAppID`, và `IpcClient.defaultSocketPath` gọi `FieldDetectCore`; xoá toàn bộ R1–R10, `isTerminalHint`, `firstHint` và chuỗi path viết tay ở Swift.
+   - Cập nhật `field-detect/tests/parity_c_swift.rs` và `ipc/tests/parity_c_swift.rs` để khoá trạng thái đã cắt chuyển sang FFI (không còn bản trùng lặp).
 
 ### Kiểm chứng
 - `cargo fmt -p textvn-field-detect -p textvn-ipc -- --check`: PASS
@@ -30,12 +36,11 @@
 - `cargo test -p textvn-ipc`: 22/22 PASS (21 unit + 1 parity C/Swift)
 - Phần 1.5 (`textvn-ipc` + `textvn-win-tsf`): `cargo fmt -p textvn-ipc -p textvn-win-tsf -- --check`, `cargo clippy` Windows + `--target x86_64-unknown-linux-gnu` (`-D warnings`), `cargo test -p textvn-ipc` (21/21 PASS), `cargo test -p textvn-win-tsf ipc_client` (7/7 PASS)
 - Phần 1.6 (`textvn-ipc` + `textvn-tray`): `cargo fmt -p textvn-ipc -p textvn-tray -- --check`, `cargo clippy -p textvn-ipc -p textvn-tray --all-targets -- -D warnings` (Windows) và `--target x86_64-unknown-linux-gnu` (`-D warnings`), `cargo test -p textvn-ipc` (21/21 PASS), `cargo test -p textvn-tray ipc_server` (10/10 PASS), `cargo test -p textvn-win-tsf ipc_client` (7/7 PASS)
-- `cargo run -q -p xtask -- regression-index --todo-max 0`: 0 lỗi thuộc `SF-6` (trên cây làm việc có WIP `SF-4` chưa commit ở `adapters/windows-tsf/src/edit_session.rs`)
-- `cargo run -q -p xtask -- hygiene-docs`, `hygiene-secrets`, `hygiene-apis`: PASS
+- Phần 2a (`textvn-ffi` + `textvn-cli` + `textvn-field-detect` + `textvn-ipc`): kiểm bởi `cargo fmt --check`, `cargo clippy` Windows `--all-targets` + `--target x86_64-unknown-linux-gnu` (`-D warnings`), `cargo test -p textvn-ffi`, `cargo test -p textvn-cli verify`, `cargo run -q -p textvn-cli -- verify`, so sánh SHA256 hai header `textvn_ffi.h`.
+- `cargo run -q -p xtask -- regression-index --todo-max 0`, `hygiene-docs`, `hygiene-secrets`, `hygiene-apis`: PASS
 
-### Phần còn lại (Phần 2 — mở khi `SF-3` nhả `ffi/`)
-- Xuất C ABI (`textvn-ffi`) + `corebridge` cho `field-detect` và `ipc` client (`FrameBuffer`, `IpcClientState`, socket path, sandbox gate).
-- Nối `adapters/linux-common/src/{field_detect.c,ipc_client.c}`, `adapters/macos-imk/Sources/IMKLib/{FieldDetect.swift,TextVNInputController.swift,IpcClient.swift}`, `adapters/windows-tsf/src/ipc_client.rs` gọi 1 nguồn duy nhất và chạy test 3 OS.
+### Phần còn lại (Phần 2b — khi `SF-7` nhả `TextVNInputController.swift`)
+- Thay 3 dòng danh sách bundle trong `TextVNInputController.swift::isTerminalApp` bằng `FieldDetectCore.isTerminalApp(bundleID)` và chuyển kiểm tra cuối của `parity_c_swift.rs` sang kiểm uỷ quyền hoàn toàn.
 
 ---
 
@@ -58,6 +63,12 @@
    - Wired `tray/src/ipc_server.rs` to `textvn_ipc::PIPE_NAME`, `textvn_ipc::client::{sandbox_policy, SandboxPolicy}` (`#[cfg(any(windows, test))]`), and `GLOBAL_APP_ID` / `ASSIST_APP_ID` in `Visibility::sees`.
 5. **Part 1.7 — Temporary C/Swift parity lock (`a778953c`)**
    - Added `field-detect/tests/parity_c_swift.rs` (`include_str!` locking the 20 Linux terminal names 1:1 against `field_detect.c`, 10 macOS terminal bundles against `TextVNInputController.isTerminalApp`, and `FieldRole` + AX literals against `FieldDetect.swift`) and `ipc/tests/parity_c_swift.rs` (locking `*`, `assist`, `65_536`, Linux C9 socket path rules, and macOS socket path against `ipc_client.c` / `IpcClient.swift`) until Part 2 deletes the C/Swift duplicates.
+6. **Part 2a — C ABI `ime_field_*` / `ime_ipc_resolve_*` & Linux C / macOS Swift cutover**
+   - `ffi/Cargo.toml`: added `textvn-field-detect` dependency.
+   - `ffi/src/{field_detect_abi.rs,ipc_abi.rs,lib.rs}`, `ffi/include/textvn_ffi.h`, `adapters/macos-imk/Sources/CTextVNFFI/include/textvn_ffi.h`, `cli/src/verify.rs`: added 7 pure C ABI exports (48 → 55 exports, no new structs/defines): `ime_field_is_terminal_linux`, `ime_field_classify_linux`, `ime_field_is_terminal_mac`, `ime_field_classify_mac`, `ime_field_normalize_app_id_mac`, `ime_ipc_resolve_linux_socket_path`, `ime_ipc_resolve_macos_socket_path`.
+   - Linux C (`adapters/linux-common/src/{field_detect.c,ipc_client.c}`): `lc_is_terminal_app`, `lc_classify_field`, and `lc_ipc_resolve_socket_path` delegate directly to FFI; deleted `str_contains_icase`, `has_word_icase`, `names[]`, all R1–R9 C rules, and duplicated C socket path resolution.
+   - macOS Swift (`CoreBridge/FieldDetectCore.swift`, `IMKLib/{FieldDetect.swift,IpcClient.swift}`): `FieldRules.map`, `FieldDetect.normalizeAppID`, and `IpcClient.defaultSocketPath` delegate to `FieldDetectCore`; deleted duplicated R1–R10, `isTerminalHint`, `firstHint`, and hardcoded path joining.
+   - Updated `field-detect/tests/parity_c_swift.rs` and `ipc/tests/parity_c_swift.rs` to enforce the FFI cutover and absence of duplicates.
 
 ## Verification
 - `cargo fmt -p textvn-field-detect -p textvn-ipc -- --check`: PASS
@@ -67,9 +78,8 @@
 - `cargo test -p textvn-ipc`: 22/22 PASS (21 unit + 1 C/Swift parity)
 - Part 1.5 (`textvn-ipc` + `textvn-win-tsf`): `cargo fmt -p textvn-ipc -p textvn-win-tsf -- --check`, `cargo clippy` Windows + `--target x86_64-unknown-linux-gnu` (`-D warnings`), `cargo test -p textvn-ipc` (21/21 PASS), `cargo test -p textvn-win-tsf ipc_client` (7/7 PASS)
 - Part 1.6 (`textvn-ipc` + `textvn-tray`): `cargo fmt -p textvn-ipc -p textvn-tray -- --check`, `cargo clippy -p textvn-ipc -p textvn-tray --all-targets -- -D warnings` (Windows) and `--target x86_64-unknown-linux-gnu` (`-D warnings`), `cargo test -p textvn-ipc` (21/21 PASS), `cargo test -p textvn-tray ipc_server` (10/10 PASS), `cargo test -p textvn-win-tsf ipc_client` (7/7 PASS)
-- `cargo run -q -p xtask -- regression-index --todo-max 0`: 0 errors from `SF-6` (working tree contains uncommitted `SF-4` WIP in `adapters/windows-tsf/src/edit_session.rs`)
-- `cargo run -q -p xtask -- hygiene-docs`, `hygiene-secrets`, `hygiene-apis`: PASS
+- Part 2a (`textvn-ffi` + `textvn-cli` + `textvn-field-detect` + `textvn-ipc`): verified via `cargo fmt --check`, `cargo clippy` Windows `--all-targets` + `--target x86_64-unknown-linux-gnu` (`-D warnings`), `cargo test -p textvn-ffi`, `cargo test -p textvn-cli verify`, `cargo run -q -p textvn-cli -- verify`, and SHA256 header byte-equality check.
+- `cargo run -q -p xtask -- regression-index --todo-max 0`, `hygiene-docs`, `hygiene-secrets`, `hygiene-apis`: PASS
 
-## Remaining Scope (Part 2 — once `SF-3` releases `ffi/`)
-- Expose C ABI (`textvn-ffi`) + `corebridge` bindings for `field-detect` and `ipc` client (`FrameBuffer`, `IpcClientState`, socket path resolution, sandbox gate).
-- Wire `adapters/linux-common/src/{field_detect.c,ipc_client.c}`, `adapters/macos-imk/Sources/IMKLib/{FieldDetect.swift,TextVNInputController.swift,IpcClient.swift}`, and `adapters/windows-tsf/src/ipc_client.rs` to this single source of truth and run 3-OS verification.
+## Remaining Scope (Part 2b — once `SF-7` releases `TextVNInputController.swift`)
+- Replace the 3-line bundle list in `TextVNInputController.swift::isTerminalApp` with `FieldDetectCore.isTerminalApp(bundleID)` and flip the final `parity_c_swift.rs` check to full delegation.

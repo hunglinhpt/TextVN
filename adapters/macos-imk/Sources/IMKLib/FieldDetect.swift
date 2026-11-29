@@ -68,72 +68,17 @@ public struct AXSnapshot {
 }
 
 public enum FieldRules {
-    /// R1–R10 (P2-3 §2, ưu tiên giảm dần — match đầu là dừng).
+    /// R1–R10 (P2-3 §2, G22: gọi 1 nguồn trong `textvn-field-detect` qua `FieldDetectCore`).
     public static func map(_ ax: AXSnapshot) -> (role: UInt32, secure: Bool) {
-        // R1 — secure (S3: không override được)
-        if ax.secureInputMode || ax.subrole == "AXSecureTextField" {
-            return (FieldRole.secure, true)
-        }
-
-        // R2 — text field với placeholder/description/title gợi URL/search
-        if ax.role == "AXTextField", let hint = firstHint(ax) {
-            if hint.contains("address") || hint.contains("url") {
-                return (FieldRole.addressBar, false)
-            }
-            if hint.contains("search") {
-                return (FieldRole.search, false)
-            }
-        }
-
-        // R3 — subrole search field
-        if ax.subrole == "AXSearchField" {
-            return (FieldRole.search, false)
-        }
-
-        // R4 — combo / popup
-        if ax.role == "AXComboBox" || ax.role == "AXPopUpButton" {
-            return (FieldRole.combo, false)
-        }
-
-        // R5 — candidate (Excel/Numbers grid cell; bundle do caller check qua preset)
-        if ax.role == "AXTextField", ax.identifier?.lowercased().contains("grid") == true {
-            return (FieldRole.candidate, false)
-        }
-
-        // R6 — terminal (AXTextArea + bundle check do caller; identifier chứa "term")
-        if ax.role == "AXTextArea", isTerminalHint(ax) {
-            return (FieldRole.terminal, false)
-        }
-
-        // R7 — text area
-        if ax.role == "AXTextArea" {
-            return (FieldRole.textarea, false)
-        }
-
-        // R8 — web area (caller điền khi ancestor là AXWebArea)
-        if ax.role == "AXWebArea" {
-            return (FieldRole.web, false)
-        }
-
-        // R9 — text field thường
-        if ax.role == "AXTextField" {
-            return (FieldRole.editbox, false)
-        }
-
-        // R10 — không query được
-        return (FieldRole.unknown, false)
-    }
-
-    /// Heuristic R6 phụ: identifier/title của terminal app.
-    private static func isTerminalHint(_ ax: AXSnapshot) -> Bool {
-        let hints = [ax.identifier, ax.title, ax.description].compactMap { $0?.lowercased() }
-        return hints.contains { $0.contains("term") }
-    }
-
-    private static func firstHint(_ ax: AXSnapshot) -> String? {
-        [ax.placeholder, ax.description, ax.title]
-            .compactMap { $0?.lowercased() }
-            .first(where: { !$0.isEmpty })
+        FieldDetectCore.classify(
+            role: ax.role,
+            subrole: ax.subrole,
+            placeholder: ax.placeholder,
+            description: ax.description,
+            title: ax.title,
+            identifier: ax.identifier,
+            secureInputMode: ax.secureInputMode
+        )
     }
 }
 
@@ -233,14 +178,8 @@ public final class FieldDetect {
         cache = cache.filter { now.timeIntervalSince($0.value.at) < Self.ttl }
     }
 
-    /// Chuẩn hóa app id: bundle id lowercase; nil → executable basename (P2-3 §1).
+    /// Chuẩn hóa app id: bundle id lowercase; nil → executable basename (P2-3 §1, G22 qua Rust).
     public static func normalizeAppID(bundleID: String?, executableName: String?) -> String {
-        if let bundleID, !bundleID.isEmpty {
-            return bundleID.lowercased()
-        }
-        if let executableName, !executableName.isEmpty {
-            return (executableName as NSString).lastPathComponent.lowercased()
-        }
-        return "unknown"
+        FieldDetectCore.normalizeAppID(bundleID: bundleID, executableName: executableName)
     }
 }

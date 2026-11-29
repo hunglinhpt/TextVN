@@ -74,43 +74,27 @@ struct lc_ipc_client {
 int lc_ipc_resolve_socket_path(char *out_path, size_t max_len, const char *custom_path) {
     if (!out_path || max_len == 0) return -1;
 
-    if (custom_path && custom_path[0] != '\0') {
-        snprintf(out_path, max_len, "%s", custom_path);
-        return 0;
-    }
-
-    /* SEC-04/L-02: uu tien $XDG_RUNTIME_DIR (systemd: thu muc rieng cua user,
-     * da 0700, tmpfs) — an toan hon $XDG_CONFIG_HOME va khong bao gio dung
-     * /tmp chung. */
     const char *xdg_runtime = getenv("XDG_RUNTIME_DIR");
-    if (xdg_runtime && xdg_runtime[0] == '/') {
-        snprintf(out_path, max_len, "%s/TextVN/ipc.sock", xdg_runtime);
-        return 0;
-    }
-
     const char *xdg_config = getenv("XDG_CONFIG_HOME");
-    /* C9 (audit): XDG Base Dir spec yeu cau gia tri TUYET DOI. Truoc day chi
-     * kiem tra khac rong nen gia tri tuong doi (vd "cfg") bi dung -> socket
-     * ghi theo CWD. Nay doi hoi bat dau bang '/' giong nhanh XDG_RUNTIME_DIR. */
-    if (xdg_config && xdg_config[0] == '/') {
-        snprintf(out_path, max_len, "%s/TextVN/ipc.sock", xdg_config);
-        return 0;
-    }
-
     const char *home = getenv("HOME");
-    if (home && home[0] != '\0') {
-        snprintf(out_path, max_len, "%s/%s", home, LC_SOCK_DEFAULT_REL);
-        return 0;
-    }
-
-    /* Fallback cuoi: /tmp — nhung trong thu muc RIENG theo uid (server tao
-     * mode 0700) thay vi /tmp/textvn-ipc.sock dung chung cho moi user. */
 #if defined(__linux__) || defined(__unix__)
-    snprintf(out_path, max_len, "/tmp/textvn-%u/ipc.sock", (unsigned)getuid());
+    uint32_t uid = (uint32_t)getuid();
 #else
-    strncpy(out_path, "/tmp/textvn-ipc.sock", max_len - 1);
-    out_path[max_len - 1] = '\0';
+    uint32_t uid = 0u;
 #endif
+    int32_t rc = ime_ipc_resolve_linux_socket_path(
+        custom_path,
+        xdg_runtime,
+        xdg_config,
+        home,
+        uid,
+        (uint8_t *)out_path,
+        max_len
+    );
+    if (rc < 0) {
+        out_path[0] = '\0';
+        return -1;
+    }
     return 0;
 }
 

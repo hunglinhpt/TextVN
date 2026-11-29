@@ -19,8 +19,10 @@
 pub mod assist_policy_abi;
 pub mod compose_abi;
 pub mod emoji_picker_abi;
+pub mod field_detect_abi;
 pub mod ghost_abi;
 pub mod imk_abi;
+pub mod ipc_abi;
 pub mod session_abi;
 pub mod settings;
 pub use assist_policy_abi::*;
@@ -1990,6 +1992,114 @@ pub extern "C" fn ime_emoji_picker_view(
     out: *mut ime_emoji_view_v1,
 ) -> i32 {
     emoji_picker_abi::ime_emoji_picker_view_impl(p, out)
+}
+
+/// Kiểm tra app Linux có phải terminal đã biết hay không (`0` / `1`).
+#[no_mangle]
+pub extern "C" fn ime_field_is_terminal_linux(app_id: *const c_char) -> i32 {
+    field_detect_abi::ime_field_is_terminal_linux_impl(app_id)
+}
+
+/// Phân loại ô nhập Linux AT-SPI (`textvn-field-detect::rules_linux`).
+#[no_mangle]
+#[allow(clippy::too_many_arguments)]
+pub extern "C" fn ime_field_classify_linux(
+    app_id: *const c_char,
+    role_name: *const c_char,
+    state_flags: u64,
+    name: *const c_char,
+    description: *const c_char,
+    out_role: *mut u32,
+    out_secure: *mut u32,
+    out_strategy_hint: *mut i64,
+) -> i32 {
+    field_detect_abi::ime_field_classify_linux_impl(
+        app_id,
+        role_name,
+        state_flags,
+        name,
+        description,
+        out_role,
+        out_secure,
+        out_strategy_hint,
+    )
+}
+
+/// Kiểm tra bundle ID macOS có thuộc danh sách terminal chuẩn hay không (`0` / `1`).
+#[no_mangle]
+pub extern "C" fn ime_field_is_terminal_mac(bundle_id: *const c_char) -> i32 {
+    field_detect_abi::ime_field_is_terminal_mac_impl(bundle_id)
+}
+
+/// Phân loại snapshot Accessibility macOS (`textvn-field-detect::rules_mac`).
+#[no_mangle]
+#[allow(clippy::too_many_arguments)]
+pub extern "C" fn ime_field_classify_mac(
+    role: *const c_char,
+    subrole: *const c_char,
+    placeholder: *const c_char,
+    description: *const c_char,
+    title: *const c_char,
+    identifier: *const c_char,
+    secure_input_mode: i32,
+    out_role: *mut u32,
+    out_secure: *mut u32,
+) -> i32 {
+    field_detect_abi::ime_field_classify_mac_impl(
+        role,
+        subrole,
+        placeholder,
+        description,
+        title,
+        identifier,
+        secure_input_mode,
+        out_role,
+        out_secure,
+    )
+}
+
+/// Chuẩn hoá app ID macOS (`bundle_id` chữ thường → fallback `executable_name` → `"unknown"`).
+#[no_mangle]
+pub extern "C" fn ime_field_normalize_app_id_mac(
+    bundle_id: *const c_char,
+    executable_name: *const c_char,
+    out: *mut u8,
+    cap: usize,
+) -> i32 {
+    field_detect_abi::ime_field_normalize_app_id_mac_impl(bundle_id, executable_name, out, cap)
+}
+
+/// Giải đường dẫn Unix socket IPC trên Linux kèm guard C9 (`XDG_RUNTIME_DIR` → `XDG_CONFIG_HOME` → `HOME` → `/tmp/textvn-<uid>`).
+#[no_mangle]
+pub extern "C" fn ime_ipc_resolve_linux_socket_path(
+    custom_path: *const c_char,
+    xdg_runtime_dir: *const c_char,
+    xdg_config_home: *const c_char,
+    home: *const c_char,
+    uid: u32,
+    out: *mut u8,
+    cap: usize,
+) -> i32 {
+    ipc_abi::ime_ipc_resolve_linux_socket_path_impl(
+        custom_path,
+        xdg_runtime_dir,
+        xdg_config_home,
+        home,
+        uid,
+        out,
+        cap,
+    )
+}
+
+/// Giải đường dẫn Unix socket IPC trên macOS (`custom_path` hoặc `$HOME/Library/Application Support/TextVN/ipc.sock`).
+#[no_mangle]
+pub extern "C" fn ime_ipc_resolve_macos_socket_path(
+    custom_path: *const c_char,
+    home: *const c_char,
+    out: *mut u8,
+    cap: usize,
+) -> i32 {
+    ipc_abi::ime_ipc_resolve_macos_socket_path_impl(custom_path, home, out, cap)
 }
 
 #[cfg(test)]

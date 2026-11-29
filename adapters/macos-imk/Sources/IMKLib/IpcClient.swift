@@ -257,9 +257,12 @@ public final class IpcClient {
     }
 
     public static func defaultSocketPath() -> String {
-        let support = FileManager.default.homeDirectoryForCurrentUser
+        let homeURL = FileManager.default.homeDirectoryForCurrentUser
+        return FieldDetectCore.resolveMacOSSocketPath(home: homeURL.path)
+            ?? homeURL
             .appendingPathComponent("Library/Application Support/TextVN", isDirectory: true)
-        return support.appendingPathComponent("ipc.sock").path
+            .appendingPathComponent("ipc.sock")
+            .path
     }
 
     /// Quy tắc gate `AssistReport` — hàm THUẦN (test được không cần socket):
