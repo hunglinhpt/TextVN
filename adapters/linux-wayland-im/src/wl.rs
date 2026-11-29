@@ -140,6 +140,8 @@ impl State {
                 self.active = true;
                 self.applier = Applier::new();
                 let mut s = Session::with_engine(caps(), ComposePolicy::LINUX, self.opts.clone());
+                // LOOP-1: kiểm câu lúc dừng gõ chạy ở đường chậm (`run_idle`), không trong đường phím.
+                s.set_idle_poll(true);
                 let secure = matches!(p.purpose, Some(PURPOSE_PASSWORD | PURPOSE_PIN));
                 let _ = s.event(SessionEvent::FocusIn {
                     app_id: "",
@@ -201,6 +203,20 @@ impl State {
                 self.vk.key(time, code, 0);
             }
         }
+    }
+
+    /// LOOP-1: đường chậm — chạy việc session đang chờ khi vòng lặp rảnh (sau khi đã xử lý hết sự kiện).
+    fn run_idle(&mut self) {
+        let now_ms = self.now_ms();
+        let Some(s) = self.session.as_mut() else {
+            return;
+        };
+        if !s.idle_pending() {
+            return;
+        }
+        let cmds = s.poll_idle(textvn_session::ASSIST_CHECK_COST_US, now_ms);
+        let reqs = self.applier.apply(cmds.as_slice());
+        self.send(reqs, None);
     }
 
     fn fire_timers(&mut self) {
@@ -301,6 +317,7 @@ pub fn run() -> Result<(), String> {
             .dispatch_pending(&mut state)
             .map_err(|e| format!("dispatch: {e}"))?;
         state.fire_timers();
+        state.run_idle();
     }
     Err("compositor báo bộ gõ không khả dụng (đã có input method khác)".into())
 }

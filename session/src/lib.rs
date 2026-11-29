@@ -409,6 +409,33 @@ pub struct Session {
     reset: reset::ResetTracker,
     /// SF-SO: engine do session sở hữu (`None` = khung cũ, adapter tự gọi engine).
     host: Option<Box<pipeline::EngineHost>>,
+    /// LOOP-1: việc đường chậm chờ `poll_idle` (thế hệ tăng ở mỗi đầu vào — kết quả cũ bị huỷ).
+    idle: idle::IdleQueue<SlowJob>,
+    /// LOOP-1: adapter đã nhận gọi [`Session::poll_idle`] lúc rảnh (mặc định `false` = chạy ngay trong `event`).
+    idle_poll: bool,
+}
+
+/// LOOP-1: chi phí khai báo của một lần kiểm câu trợ lý (ngân sách perf spec trợ lý: p99 ≤ 10 ms / 256 ký tự).
+pub const ASSIST_CHECK_COST_US: u32 = 10_000;
+
+/// LOOP-1 (P0-8 §7): việc tốn kém của session chạy ở đường chậm [`Session::poll_idle`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SlowJob {
+    /// Kiểm câu lúc dừng gõ (Timer `assist::TIMER_IDLE`) ⇒ `AssistShow`/`AssistHide`.
+    AssistIdleCheck,
+}
+
+impl idle::IdleJob for SlowJob {
+    fn cost_us(&self) -> u32 {
+        match self {
+            SlowJob::AssistIdleCheck => ASSIST_CHECK_COST_US,
+        }
+    }
+    fn key(&self) -> u32 {
+        match self {
+            SlowJob::AssistIdleCheck => 1,
+        }
+    }
 }
 
 impl Session {
@@ -423,6 +450,8 @@ impl Session {
             batch: EditBatch::new(),
             reset: reset::ResetTracker::new(),
             host: None,
+            idle: idle::IdleQueue::new(),
+            idle_poll: false,
         }
     }
 
@@ -510,6 +539,45 @@ impl Session {
         &self.toggle
     }
 
+    /// LOOP-1: adapter gọi [`Session::poll_idle`] lúc rảnh ⇒ việc tốn kém (kiểm câu lúc dừng gõ) rời
+    /// đường phím. Mặc định `false`: `Timer` chạy việc ngay trong [`Session::event`] như trước.
+    pub fn set_idle_poll(&mut self, on: bool) {
+        self.idle_poll = on;
+        if !on {
+            self.idle.clear();
+        }
+    }
+
+    /// LOOP-1: còn việc đường chậm chờ chạy (adapter nên hẹn lượt [`Session::poll_idle`]).
+    #[must_use]
+    pub fn idle_pending(&self) -> bool {
+        self.idle.pending() > 0
+    }
+
+    /// LOOP-1: bộ đếm hàng đợi đường chậm (G8: chỉ số đếm).
+    #[must_use]
+    pub fn idle_stats(&self) -> idle::IdleStats {
+        self.idle.stats()
+    }
+
+    /// LOOP-1 (P0-8 §7) — đường chậm hợp tác: chạy việc đang chờ trong `budget_us` (chi phí khai báo), trả lệnh
+    /// để adapter áp như lệnh của một sự kiện. Việc của văn bản cũ đã bị huỷ ở đầu vào mới (thế hệ).
+    pub fn poll_idle(&mut self, budget_us: u32, now_ms: u64) -> Commands {
+        let mut out = Commands::new();
+        let mut due = Vec::new();
+        self.idle.poll(budget_us, |job, _| due.push(job));
+        for job in due {
+            match job {
+                SlowJob::AssistIdleCheck => {
+                    if let Some(h) = self.host.as_deref_mut() {
+                        h.on_timer(assist::TIMER_IDLE, now_ms, &mut out);
+                    }
+                }
+            }
+        }
+        out
+    }
+
     /// Truy cập [`EditBatch`] để gom/xả chỉnh sửa của một sự kiện (SF-2/SF-3).
     pub fn batch_mut(&mut self) -> &mut EditBatch {
         &mut self.batch
@@ -520,6 +588,19 @@ impl Session {
     /// Tất định: cùng event stream ⇒ cùng chuỗi lệnh.
     pub fn event(&mut self, event: SessionEvent<'_>) -> Commands {
         let mut out = Commands::new();
+        // LOOP-1: đầu vào mới ⇒ thế hệ +1, huỷ việc đường chậm phụ thuộc văn bản cũ (O(1) khi rỗng).
+        if matches!(
+            event,
+            SessionEvent::KeyDown { .. }
+                | SessionEvent::FocusIn { .. }
+                | SessionEvent::FocusOut
+                | SessionEvent::CaretMoved
+                | SessionEvent::Surrounding { .. }
+                | SessionEvent::Reset { .. }
+                | SessionEvent::AssistAction { .. }
+        ) {
+            self.idle.bump();
+        }
         match event {
             SessionEvent::KeyDown {
                 vk,
@@ -581,7 +662,11 @@ impl Session {
                 out.push(SessionCommand::EngineReset { line_start });
             }
             SessionEvent::Timer { id, now_ms } => {
-                if let Some(h) = self.host.as_deref_mut() {
+                if self.idle_poll && id == assist::TIMER_IDLE {
+                    // LOOP-1: kiểm câu là việc tốn kém ⇒ đường chậm, chạy ở `poll_idle` lúc adapter rảnh.
+                    self.idle
+                        .schedule(SlowJob::AssistIdleCheck, idle::Lifetime::UntilInput);
+                } else if let Some(h) = self.host.as_deref_mut() {
                     h.on_timer(id, now_ms, &mut out);
                 }
             }
