@@ -467,6 +467,8 @@ case "$DE" in
             textvn_fcitx5_test_profile "$XDG_CONFIG_HOME/fcitx5/profile"
             export GTK_IM_MODULE=fcitx XMODIFIERS=@im=fcitx QT_IM_MODULE=fcitx
             export TEXTVN_SESSION_SHADOW=1 TEXTVN_SESSION_SHADOW_LOG="$T/shadow.log"
+            # Chẩn đoán Trợ lý (chỉ cờ/số đếm — G8): điều kiện tự sửa Mode 2 trên Fcitx5/X11.
+            export TEXTVN_ASSIST_DEBUG=1
             fcitx5 --replace >"$T/fcitx5.log" 2>&1 &
             for _ in $(seq 1 50); do
                 dbus-send --session --print-reply --dest=org.freedesktop.DBus /org/freedesktop/DBus \
@@ -497,6 +499,7 @@ case "$DE" in
                 echo "--- fcitx5 IM: $(fcitx5-remote -n 2>&1) · GTK_IM_MODULE=$GTK_IM_MODULE"
                 local mp; mp="$(pgrep -n mousepad || true)"
                 echo "--- mousepad pid=$mp nạp im-fcitx5: $(grep -c fcitx "/proc/$mp/maps" 2>/dev/null || echo 0)"
+                echo "--- fcitx5.log (assist):"; grep -i "assist" "$T/fcitx5.log" | tail -n 25 || true
                 echo "--- fcitx5.log:"; tail -n 25 "$T/fcitx5.log" || true
             fi
             return $rc

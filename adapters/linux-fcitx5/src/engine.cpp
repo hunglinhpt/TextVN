@@ -991,9 +991,15 @@ bool TextVNEngine::checkAndApplyAssist(TextVNState *st, uint32_t triggerChar,
     sentence[actual_len] = '\0';
 
     if (isAutoCorrectMode) {
-        const bool surrounding =
-            st->ic->capabilityFlags().test(fcitx::CapabilityFlag::SurroundingText) &&
-            st->ic->surroundingText().isValid();
+        const bool capSurrounding =
+            st->ic->capabilityFlags().test(fcitx::CapabilityFlag::SurroundingText);
+        const bool validSurrounding = st->ic->surroundingText().isValid();
+        const bool surrounding = capSurrounding && validSurrounding;
+        if (dbg) {
+            /* G8: chỉ cờ, không chữ. */
+            lc_log(LC_LOG_INFO, "Fcitx5", "assist autofix: cap_surrounding=%d valid=%d issues=%u",
+                   capSurrounding ? 1 : 0, validSurrounding ? 1 : 0, res.count);
+        }
         if (surrounding) {
             lc_sentence_fix_plan fixPlan;
             if (lc_plan_sentence_auto_fix(st->inst, sentence, &res, &fixPlan) && fixPlan.fixed_count > 0) {
@@ -1016,6 +1022,7 @@ bool TextVNEngine::checkAndApplyAssist(TextVNState *st, uint32_t triggerChar,
                     return planEaten; /* không xác minh được ⇒ KHÔNG sửa */
                 }
                 if (!textBeforeCaretMatches(st->ic, expected)) {
+                    if (dbg) lc_log(LC_LOG_INFO, "Fcitx5", "assist autofix: D12 mismatch (no fix)");
                     return planEaten; /* lệch ⇒ KHÔNG sửa (fail-safe, D12) */
                 }
                 /* Precondition đã khớp: commit ký tự trigger (nếu chưa có trong
