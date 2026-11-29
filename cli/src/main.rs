@@ -353,27 +353,8 @@ fn cmd_config(rest: &[String]) -> i32 {
 
 /// Đường dẫn `config.json` per-OS (P0-3 §1 — một nơi duy nhất cho mỗi OS).
 fn config_path() -> Option<PathBuf> {
-    #[cfg(target_os = "windows")]
-    {
-        std::env::var_os("APPDATA").map(|p| {
-            let primary = PathBuf::from(&p).join("TextVN").join("config.json");
-            let legacy = PathBuf::from(&p).join("TextVN").join("config.json");
-            if !primary.exists() && legacy.exists() {
-                legacy
-            } else {
-                primary
-            }
-        })
-    }
-    #[cfg(target_os = "macos")]
-    {
-        std::env::var_os("HOME")
-            .map(|h| PathBuf::from(h).join("Library/Application Support/TextVN/config.json"))
-    }
-    #[cfg(all(unix, not(target_os = "macos")))]
-    {
-        std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config/TextVN/config.json"))
-    }
+    // E114: MỘT nguồn (textvn-config) — bản chép cũ ở đây bỏ qua XDG_CONFIG_HOME (`config init` ghi sai chỗ).
+    textvn_config::config_path()
 }
 
 /// `doctor` — chẩn đoán môi trường, phát hiện xung đột bộ gõ và xuất báo cáo (WIN-058 / E69).

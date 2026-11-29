@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# WL-1 (P0-5 §7.3) — backend Wayland input-method-v2 trực tiếp cho wlroots (Sway, labwc, Hyprland) khi KHÔNG
+# cài IBus/Fcitx5. Adapter mỏng trên textvn-session (G22): chỉ áp lệnh session lên giao thức. Không thay IBus
+# (GNOME) hay Fcitx5 (KDE); không phục vụ app X11/XWayland.
+[package]
+name = "textvn-wayland-im"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[[bin]]
+name = "textvn-wayland-im"
+path = "src/main.rs"
+
+[dependencies]
+textvn-session = { path = "../../session" }
+textvn-core = { path = "../../core" }
+textvn-config = { path = "../../config" }
+
+# Chỉ Linux mới kéo giao thức Wayland + libxkbcommon (có sẵn trên mọi desktop Wayland — không thêm runtime).
+[target.'cfg(target_os = "linux")'.dependencies]
+wayland-client = "0.31"
+wayland-protocols-misc = { version = "0.3", features = ["client"] }
+xkbcommon = "0.9"
+libc = "0.2"

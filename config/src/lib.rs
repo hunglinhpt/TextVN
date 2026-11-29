@@ -917,6 +917,58 @@ pub fn merge_style_drain(config_json: &str, drain_json: &str) -> Option<String> 
 ///
 /// Quy tắc: `config_version` **phải có** và phải bằng 1; các trường còn lại thì tuỳ chọn
 /// (nhận giá trị mặc định) — khoá ngoài schema bị serde bỏ qua (P0-3 §1.1 ghi rõ).
+/// E114 — đường dẫn tệp của TextVN per-OS (P0-3 §1): MỘT nguồn cho CLI (`config init`, doctor), adapter Rust
+/// (Wayland WL-1) — khớp `lc_textvn_file_path` của adapter C Linux (IBus/Fcitx5).
+/// Windows `%APPDATA%\TextVN\<name>` · macOS `~/Library/Application Support/TextVN/<name>` · Linux/BSD
+/// `$XDG_CONFIG_HOME/TextVN/<name>` khi biến là đường dẫn TUYỆT ĐỐI, không thì `~/.config/TextVN/<name>`.
+#[must_use]
+pub fn textvn_file_path(name: &str) -> Option<std::path::PathBuf> {
+    #[cfg(target_os = "windows")]
+    {
+        std::env::var_os("APPDATA").map(|p| std::path::PathBuf::from(p).join("TextVN").join(name))
+    }
+    #[cfg(target_os = "macos")]
+    {
+        std::env::var_os("HOME").map(|h| {
+            std::path::PathBuf::from(h)
+                .join("Library/Application Support/TextVN")
+                .join(name)
+        })
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        linux_file_path(
+            std::env::var_os("XDG_CONFIG_HOME").as_deref(),
+            std::env::var_os("HOME").as_deref(),
+            name,
+        )
+    }
+}
+
+/// `config.json` per-OS — xem [`textvn_file_path`].
+#[must_use]
+pub fn config_path() -> Option<std::path::PathBuf> {
+    textvn_file_path("config.json")
+}
+
+/// Luật Linux/BSD thuần (test được trên mọi OS): XDG tuyệt đối thắng, rỗng/tương đối bỏ qua; thiếu HOME ⇒ `None`.
+#[must_use]
+pub fn linux_file_path(
+    xdg_config_home: Option<&std::ffi::OsStr>,
+    home: Option<&std::ffi::OsStr>,
+    name: &str,
+) -> Option<std::path::PathBuf> {
+    if let Some(x) = xdg_config_home {
+        let p = std::path::Path::new(x);
+        // Như bản C: chỉ chấp nhận XDG bắt đầu bằng '/' (POSIX tuyệt đối) — không phụ thuộc OS đang chạy test.
+        if x.to_string_lossy().starts_with('/') {
+            return Some(p.join("TextVN").join(name));
+        }
+    }
+    let h = home.filter(|h| !h.is_empty())?;
+    Some(std::path::Path::new(h).join(".config/TextVN").join(name))
+}
+
 pub fn parse_config(json: &str) -> Result<Config, ConfigError> {
     let probe: VersionProbe = serde_json::from_str(json).map_err(|_| ConfigError::Schema)?;
     if probe.config_version != 1 {

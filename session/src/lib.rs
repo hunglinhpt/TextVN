@@ -50,6 +50,7 @@ pub mod reset;
 pub mod shadow;
 pub mod toggle;
 pub mod toggle_corpus;
+pub mod xkb;
 
 pub use batch::{EditBatch, EDIT_BATCH_MAX_BYTES};
 pub use toggle::{ToggleOutcome, ToggleState, CTRL_TAP_MAX_MS, TOGGLE_DEBOUNCE_MS};

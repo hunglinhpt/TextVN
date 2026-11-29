@@ -1031,33 +1031,8 @@ fn collect_log_tail(max_lines: usize) -> String {
 
 /// Đường dẫn `config.json` per-OS (P0-3 §1).
 pub fn config_path() -> Option<PathBuf> {
-    #[cfg(target_os = "windows")]
-    {
-        std::env::var_os("APPDATA").map(|p| {
-            let primary = PathBuf::from(&p).join("TextVN").join("config.json");
-            let legacy = PathBuf::from(&p).join("TextVN").join("config.json");
-            if !primary.exists() && legacy.exists() {
-                legacy
-            } else {
-                primary
-            }
-        })
-    }
-    #[cfg(target_os = "macos")]
-    {
-        std::env::var_os("HOME")
-            .map(|h| PathBuf::from(h).join("Library/Application Support/TextVN/config.json"))
-    }
-    #[cfg(all(unix, not(target_os = "macos")))]
-    {
-        if let Some(xdg) = std::env::var_os("XDG_CONFIG_HOME") {
-            let p = PathBuf::from(xdg);
-            if p.is_absolute() {
-                return Some(p.join("TextVN/config.json"));
-            }
-        }
-        std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config/TextVN/config.json"))
-    }
+    // E114: MỘT nguồn (textvn-config) — bản chép cũ ở đây bỏ qua XDG_CONFIG_HOME (`config init` ghi sai chỗ).
+    textvn_config::config_path()
 }
 
 /// Kiểm tra lệch biến môi trường IM Linux so với daemon đang chạy (thuần — dùng chung cho unit test).
