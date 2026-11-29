@@ -27,20 +27,23 @@
    - Linux C (`adapters/linux-common/src/{field_detect.c,ipc_client.c}`): `lc_is_terminal_app`, `lc_classify_field`, và `lc_ipc_resolve_socket_path` gọi thẳng FFI; xoá `str_contains_icase`, `has_word_icase`, `names[]`, toàn bộ luật R1–R9 và logic chọn socket lặp lại ở C.
    - macOS Swift (`CoreBridge/FieldDetectCore.swift`, `IMKLib/{FieldDetect.swift,IpcClient.swift}`): `FieldRules.map`, `FieldDetect.normalizeAppID`, và `IpcClient.defaultSocketPath` gọi `FieldDetectCore`; xoá toàn bộ R1–R10, `isTerminalHint`, `firstHint` và chuỗi path viết tay ở Swift.
    - Cập nhật `field-detect/tests/parity_c_swift.rs` và `ipc/tests/parity_c_swift.rs` để khoá trạng thái đã cắt chuyển sang FFI (không còn bản trùng lặp).
+7. **Phần 2b — Cắt chuyển `TextVNInputController.swift::isTerminalApp`**
+   - Thay danh sách 10 bundle terminal viết lặp trong `adapters/macos-imk/Sources/IMKLib/TextVNInputController.swift` bằng `FieldDetectCore.isTerminalApp(bundleID)` và khoá test `macos_input_controller_delegates_is_terminal_app_to_core_bridge` trong `field-detect/tests/parity_c_swift.rs` (0 bản trùng lặp còn lại trên cả 3 OS).
 
 ### Kiểm chứng
 - `cargo fmt -p textvn-field-detect -p textvn-ipc -- --check`: PASS
 - `cargo clippy -p textvn-field-detect -p textvn-ipc --all-targets -- -D warnings`: PASS (0 warnings)
 - `cargo clippy --target x86_64-unknown-linux-gnu -p textvn-field-detect -p textvn-ipc -- -D warnings`: PASS (0 warnings)
-- `cargo test -p textvn-field-detect`: 28/28 PASS (25 unit + 3 parity C/Swift)
-- `cargo test -p textvn-ipc`: 22/22 PASS (21 unit + 1 parity C/Swift)
+- `cargo test -p textvn-field-detect`: 28/28 PASS (25 unit + 3 C/Swift cutover)
+- `cargo test -p textvn-ipc`: 22/22 PASS (21 unit + 1 C/Swift cutover)
 - Phần 1.5 (`textvn-ipc` + `textvn-win-tsf`): `cargo fmt -p textvn-ipc -p textvn-win-tsf -- --check`, `cargo clippy` Windows + `--target x86_64-unknown-linux-gnu` (`-D warnings`), `cargo test -p textvn-ipc` (21/21 PASS), `cargo test -p textvn-win-tsf ipc_client` (7/7 PASS)
 - Phần 1.6 (`textvn-ipc` + `textvn-tray`): `cargo fmt -p textvn-ipc -p textvn-tray -- --check`, `cargo clippy -p textvn-ipc -p textvn-tray --all-targets -- -D warnings` (Windows) và `--target x86_64-unknown-linux-gnu` (`-D warnings`), `cargo test -p textvn-ipc` (21/21 PASS), `cargo test -p textvn-tray ipc_server` (10/10 PASS), `cargo test -p textvn-win-tsf ipc_client` (7/7 PASS)
 - Phần 2a (`textvn-ffi` + `textvn-cli` + `textvn-field-detect` + `textvn-ipc`): kiểm bởi `cargo fmt --check`, `cargo clippy` Windows `--all-targets` + `--target x86_64-unknown-linux-gnu` (`-D warnings`), `cargo test -p textvn-ffi`, `cargo test -p textvn-cli verify`, `cargo run -q -p textvn-cli -- verify`, so sánh SHA256 hai header `textvn_ffi.h`.
+- Phần 2b: `cargo fmt -p textvn-field-detect -- --check`, `cargo clippy` Windows + `--target x86_64-unknown-linux-gnu` (`-D warnings`), `cargo test -p textvn-field-detect` (28/28 PASS), `cargo test -p textvn-ipc` (22/22 PASS).
 - `cargo run -q -p xtask -- regression-index --todo-max 0`, `hygiene-docs`, `hygiene-secrets`, `hygiene-apis`: PASS
 
-### Phần còn lại (Phần 2b — khi `SF-7` nhả `TextVNInputController.swift`)
-- Thay 3 dòng danh sách bundle trong `TextVNInputController.swift::isTerminalApp` bằng `FieldDetectCore.isTerminalApp(bundleID)` và chuyển kiểm tra cuối của `parity_c_swift.rs` sang kiểm uỷ quyền hoàn toàn.
+### Trạng thái `SF-6`
+- Đã hoàn tất 100% phạm vi mã nguồn `SF-6` trên cả 3 hệ điều hành (chờ `ci-macos` xanh + review cuối để release `done`).
 
 ---
 
@@ -69,17 +72,20 @@
    - Linux C (`adapters/linux-common/src/{field_detect.c,ipc_client.c}`): `lc_is_terminal_app`, `lc_classify_field`, and `lc_ipc_resolve_socket_path` delegate directly to FFI; deleted `str_contains_icase`, `has_word_icase`, `names[]`, all R1–R9 C rules, and duplicated C socket path resolution.
    - macOS Swift (`CoreBridge/FieldDetectCore.swift`, `IMKLib/{FieldDetect.swift,IpcClient.swift}`): `FieldRules.map`, `FieldDetect.normalizeAppID`, and `IpcClient.defaultSocketPath` delegate to `FieldDetectCore`; deleted duplicated R1–R10, `isTerminalHint`, `firstHint`, and hardcoded path joining.
    - Updated `field-detect/tests/parity_c_swift.rs` and `ipc/tests/parity_c_swift.rs` to enforce the FFI cutover and absence of duplicates.
+7. **Part 2b — Cut over `TextVNInputController.swift::isTerminalApp`**
+   - Replaced the duplicated 10-bundle terminal list in `adapters/macos-imk/Sources/IMKLib/TextVNInputController.swift` with `FieldDetectCore.isTerminalApp(bundleID)` and updated `field-detect/tests/parity_c_swift.rs` (`macos_input_controller_delegates_is_terminal_app_to_core_bridge`; zero duplicated lists/rules remaining across all 3 OSes).
 
 ## Verification
 - `cargo fmt -p textvn-field-detect -p textvn-ipc -- --check`: PASS
 - `cargo clippy -p textvn-field-detect -p textvn-ipc --all-targets -- -D warnings`: PASS (0 warnings)
 - `cargo clippy --target x86_64-unknown-linux-gnu -p textvn-field-detect -p textvn-ipc -- -D warnings`: PASS (0 warnings)
-- `cargo test -p textvn-field-detect`: 28/28 PASS (25 unit + 3 C/Swift parity)
-- `cargo test -p textvn-ipc`: 22/22 PASS (21 unit + 1 C/Swift parity)
+- `cargo test -p textvn-field-detect`: 28/28 PASS (25 unit + 3 C/Swift cutover)
+- `cargo test -p textvn-ipc`: 22/22 PASS (21 unit + 1 C/Swift cutover)
 - Part 1.5 (`textvn-ipc` + `textvn-win-tsf`): `cargo fmt -p textvn-ipc -p textvn-win-tsf -- --check`, `cargo clippy` Windows + `--target x86_64-unknown-linux-gnu` (`-D warnings`), `cargo test -p textvn-ipc` (21/21 PASS), `cargo test -p textvn-win-tsf ipc_client` (7/7 PASS)
 - Part 1.6 (`textvn-ipc` + `textvn-tray`): `cargo fmt -p textvn-ipc -p textvn-tray -- --check`, `cargo clippy -p textvn-ipc -p textvn-tray --all-targets -- -D warnings` (Windows) and `--target x86_64-unknown-linux-gnu` (`-D warnings`), `cargo test -p textvn-ipc` (21/21 PASS), `cargo test -p textvn-tray ipc_server` (10/10 PASS), `cargo test -p textvn-win-tsf ipc_client` (7/7 PASS)
 - Part 2a (`textvn-ffi` + `textvn-cli` + `textvn-field-detect` + `textvn-ipc`): verified via `cargo fmt --check`, `cargo clippy` Windows `--all-targets` + `--target x86_64-unknown-linux-gnu` (`-D warnings`), `cargo test -p textvn-ffi`, `cargo test -p textvn-cli verify`, `cargo run -q -p textvn-cli -- verify`, and SHA256 header byte-equality check.
+- Part 2b: `cargo fmt -p textvn-field-detect -- --check`, `cargo clippy` Windows + `--target x86_64-unknown-linux-gnu` (`-D warnings`), `cargo test -p textvn-field-detect` (28/28 PASS), `cargo test -p textvn-ipc` (22/22 PASS).
 - `cargo run -q -p xtask -- regression-index --todo-max 0`, `hygiene-docs`, `hygiene-secrets`, `hygiene-apis`: PASS
 
-## Remaining Scope (Part 2b — once `SF-7` releases `TextVNInputController.swift`)
-- Replace the 3-line bundle list in `TextVNInputController.swift::isTerminalApp` with `FieldDetectCore.isTerminalApp(bundleID)` and flip the final `parity_c_swift.rs` check to full delegation.
+## `SF-6` Status
+- 100% of `SF-6` code scope complete across all 3 OSes (awaiting `ci-macos` green + final review to release `done`).

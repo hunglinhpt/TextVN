@@ -838,14 +838,9 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
             && heldSeconds <= ctrlTapMaxSeconds
     }
 
-    /// App terminal theo bundle ID (so không phân biệt hoa thường).
+    /// App terminal theo bundle ID (so không phân biệt hoa thường, G22: gọi 1 nguồn Rust qua FFI).
     static func isTerminalApp(_ bundleID: String) -> Bool {
-        let terminals: Set<String> = [
-            "com.apple.terminal", "com.googlecode.iterm2", "net.kovidgoyal.kitty",
-            "io.alacritty", "org.alacritty", "com.github.wez.wezterm", "dev.warp.warp-stable",
-            "co.zeit.hyper", "com.mitchellh.ghostty", "org.tabby",
-        ]
-        return terminals.contains(bundleID.lowercased())
+        FieldDetectCore.isTerminalApp(bundleID)
     }
 
     /// Hint gửi engine. Tiếng Việt tắt thì resolver luôn trả Passthrough, nhưng engine hiểu
