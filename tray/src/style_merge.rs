@@ -19,22 +19,10 @@
 //! lỗi parse → `Err`, tray bỏ im lặng (fail-open, không chết config).
 
 use crate::svc::SvcManager;
-use std::sync::Mutex;
 use std::time::{Duration, Instant};
-use textvn_config::RsiTotals;
 
 /// Khoảng tối thiểu giữa hai lần ghi file chỉ vì số đo Dream RSI.
 pub const RSI_FLUSH_EVERY: Duration = Duration::from_secs(60);
-
-/// Số đo đang gom chưa ghi + mốc bắt đầu gom.
-static PENDING_RSI: Mutex<(RsiTotals, Option<Instant>)> = Mutex::new((
-    RsiTotals {
-        keys_typed: 0,
-        accepts: 0,
-        chars_saved: 0,
-    },
-    None,
-));
 
 /// Kết quả gộp: `Some(version)` = config đổi và cần phát `ConfigReload`; `None` = đã gom/ghi số
 /// đo, KHÔNG cần reload.
@@ -60,7 +48,8 @@ pub fn merge_at(svc: &SvcManager, json: &str, now: Instant) -> Result<MergeOutco
         return Err("drain rỗng".into());
     }
 
-    let mut pending = PENDING_RSI.lock().unwrap_or_else(|e| e.into_inner());
+    // E101: bộ gom thuộc `svc` (không phải static toàn tiến trình).
+    let mut pending = svc.rsi_pending();
     pending.0.add(&rsi);
     let started = *pending.1.get_or_insert(now);
     if !has_learning && now.saturating_duration_since(started) < RSI_FLUSH_EVERY {
@@ -98,11 +87,9 @@ mod tests {
     const RSI_ONLY: &str = r#"{"words":[],"corrections":[],"rsi_delta":{"keys_typed":20,"accepts":1,"chars_saved":6}}"#;
     const WITH_WORD: &str = r#"{"words":[{"word":"blorptastic","count":1}],"corrections":[],"rsi_delta":{"keys_typed":10,"accepts":0,"chars_saved":0}}"#;
 
-    /// Các test dùng chung `PENDING_RSI` tĩnh → chạy tuần tự trong MỘT test để không giẫm nhau.
     #[test]
     fn rsi_only_duoc_gom_khong_reload_va_ghi_kem_khi_co_tu_hoc() {
         let (svc, dir) = svc("flow");
-        *PENDING_RSI.lock().unwrap() = (RsiTotals::default(), None);
         let t0 = Instant::now();
 
         // Mặc định BẬT: drain chỉ-có-số-đo được gom, không đổi config, không phát reload.
@@ -145,5 +132,45 @@ mod tests {
         assert!(merge_at(&svc, "{}", t0).is_err());
         assert!(merge_at(&svc, "hỏng", t0).is_err());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// E101: số đo đang gom của MỘT `SvcManager` không được lọt vào file của manager khác
+    /// (trước đây `static` toàn tiến trình: `sandbox_e2e` gửi `keys_typed: 5` song song ⇒ test trên
+    /// đọc 75 thay vì 70 — flaky ci-shared 493a1a9f). "Xoá dữ liệu đã học" bỏ cả số đo chưa ghi.
+    #[test]
+    fn e101_so_do_dang_gom_thuoc_tung_svc_va_xoa_hoc_bo_ca_phan_chua_ghi() {
+        let (a, dir_a) = svc("e101-a");
+        let (b, dir_b) = svc("e101-b");
+        let t0 = Instant::now();
+        // `b` gom 20 phím (chưa ghi) — `a` ghi ngay vì có từ thật: chỉ mang số của chính `a`.
+        assert_eq!(merge_at(&b, RSI_ONLY, t0), Ok(None));
+        assert!(merge_at(&a, WITH_WORD, t0).unwrap().is_some());
+        assert_eq!(
+            a.config().style_profile.rsi.keys_typed,
+            10,
+            "không lẫn số của manager khác"
+        );
+        // `b` vẫn giữ đủ phần của mình tới lúc ghi.
+        assert_eq!(
+            merge_at(&b, RSI_ONLY, t0 + RSI_FLUSH_EVERY + Duration::from_secs(1)),
+            Ok(None)
+        );
+        assert_eq!(b.config().style_profile.rsi.keys_typed, 40);
+        // Xoá dữ liệu học khi đang gom: phần chưa ghi KHÔNG quay lại ở lần ghi kế.
+        assert_eq!(
+            merge_at(&a, RSI_ONLY, t0 + Duration::from_secs(5)),
+            Ok(None)
+        );
+        a.clear_learned_style().unwrap();
+        assert!(merge_at(&a, WITH_WORD, t0 + Duration::from_secs(6))
+            .unwrap()
+            .is_some());
+        assert_eq!(
+            a.config().style_profile.rsi.keys_typed,
+            10,
+            "chỉ lượt sau khi xoá"
+        );
+        let _ = std::fs::remove_dir_all(&dir_a);
+        let _ = std::fs::remove_dir_all(&dir_b);
     }
 }

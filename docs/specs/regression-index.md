@@ -111,6 +111,7 @@
 | E98 | project-common-errors | `test:session/tests/pipeline.rs::e98_vi_off_passthrough_matches_all_adapters` · `test:session/tests/pipeline.rs::e98_math_works_with_vietnamese_off` |
 | E99 | project-common-errors | `test:xtask/src/gen_ui.rs::e99_gate_bat_bieu_tuong_ngan_o_linux_common_va_imk` · `gate:xtask/src/gen_ui.rs` |
 | E100 | project-common-errors | `test:session/tests/pipeline.rs::e100_toggle_commits_composition_before_switching` |
+| E101 | project-common-errors | `test:tray/src/style_merge.rs::e101_so_do_dang_gom_thuoc_tung_svc_va_xoa_hoc_bo_ca_phan_chua_ghi` · `test:tray/src/style_merge.rs::rsi_only_duoc_gom_khong_reload_va_ghi_kem_khi_co_tu_hoc` |
 | R1 | release-process | `process:sự cố phát hành — xử lý theo bảng R ở docs/release/release-process.md` |
 | R2 | release-process | `process:sự cố phát hành — xử lý theo bảng R ở docs/release/release-process.md` |
 | R2-100 | CHANGELOG | `test:cli/src/register.rs::languages_added_by_textvn_are_tracked_and_removed_only_when_unused` |

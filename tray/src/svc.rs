@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, RwLock};
+use std::sync::{Arc, Mutex, RwLock};
 
 use textvn_config::{
     AssistAutoFix, AssistMode, Config, DiacriticStyle, DocError, DocKind, MacroEntry, MacroTrigger,
@@ -55,6 +55,10 @@ pub struct SvcManager {
     /// Tray chưa từng chạy cho tài khoản này (chưa có `state.json`).
     first_run: bool,
     previous_version: Option<String>,
+    /// Số đo Dream RSI đang gom chờ ghi + mốc bắt đầu gom (`style_merge`, ≤ 1 lần ghi / 60 s).
+    /// E101: thuộc ĐÚNG `SvcManager` sẽ ghi nó — trước đây là `static` toàn tiến trình nên một
+    /// `SvcManager` khác (test song song cùng binary) trộn số đo vào file của manager này.
+    rsi_pending: Mutex<(textvn_config::RsiTotals, Option<std::time::Instant>)>,
 }
 
 impl SvcManager {
@@ -147,7 +151,15 @@ impl SvcManager {
             version_migrated: std::sync::atomic::AtomicBool::new(version_migrated),
             first_run,
             previous_version,
+            rsi_pending: Mutex::new((textvn_config::RsiTotals::default(), None)),
         })
+    }
+
+    /// Bộ gom số đo Dream RSI chưa ghi của manager này (chỉ `style_merge` dùng).
+    pub(crate) fn rsi_pending(
+        &self,
+    ) -> std::sync::MutexGuard<'_, (textvn_config::RsiTotals, Option<std::time::Instant>)> {
+        self.rsi_pending.lock().unwrap_or_else(|e| e.into_inner())
     }
 
     /// Lần đầu tray chạy cho tài khoản này (R2-25).
@@ -504,6 +516,8 @@ impl SvcManager {
 
     /// Xoá dữ liệu đã học (từ, cặp sửa, tổng Dream RSI); giữ công tắt tự học.
     pub fn clear_learned_style(&self) -> Result<u64, DocError> {
+        // E101: bỏ luôn số đo đang gom chưa ghi — nếu không, lần ghi kế tiếp đưa số cũ trở lại.
+        *self.rsi_pending() = (textvn_config::RsiTotals::default(), None);
         self.update_config(|c| {
             c.style_profile.words.clear();
             c.style_profile.corrections.clear();
