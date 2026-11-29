@@ -97,7 +97,7 @@
 - Vết vàng không có các ca này nên `trace-diff` vẫn khớp từng byte (136 TSF + 58 Linux); test
   `e98_*`/`e100_*` đỏ khi đột biến luật.
 
-### Pha 2c.1 — shadow ENGINE thật trong IBus + Fcitx5 — XONG (chờ e2e CI)
+### Pha 2c.1 — shadow ENGINE thật trong IBus + Fcitx5 — XONG
 - **`lc_engine_shadow`** (`adapters/linux-common`, cùng env `TEXTVN_SESSION_SHADOW=1`): session CÓ engine
   (`IME_SCAP_ENGINE | IME_SCAP_POLICY_LINUX`) chạy song song mã cũ. Nó nhận đúng những phím adapter sẽ
   đưa session khi session thay mã cũ: mọi key-down/key-up, kể cả modifier và `Ctrl+Shift+Space`.
@@ -117,6 +117,14 @@
 - **Test C** `test_engine_shadow_parity`: vòng lặp mã cũ thu nhỏ (cổng chord/Mode EN, `ime_key` +
   `lc_plan_key`, đổi Việt/Anh) chạy song song, 0 lệch. Khai sai từng trường (ăn phím, commit, chế độ)
   ⇒ đếm lệch; `SKIP`/`RESYNC` không so.
+- **Bằng chứng gõ thật** (ci-linux `d77f6c9b`, Xvfb + xfwm4 + IBus + Mousepad): 6 ca gõ + ca tắt/bật
+  `Ctrl+Shift` PASS; `SF-SO shadow engine: bật, đã so phím, 0 lệch`. 7/7 workflow xanh.
+- **Hai lỗi trên đường đi**:
+  - `a9730f3c` vỡ build C: heredoc biến `\n` trong `fprintf` thành xuống dòng thật. Lớp lỗi E33 tái
+    diễn ⇒ thêm gate `cargo xtask c-literals` (`758dde35`).
+  - Test C giữ đồng hồ đứng yên nên debounce 250 ms của phím chuyển nuốt lần đổi thứ hai. Shadow bắt
+    đúng; test nay cho thời gian trôi (`d77f6c9b`).
+- **Chưa phủ**: shadow Fcitx5 đã nối nhưng e2e desktop hiện chỉ bật shadow ở phiên IBus (Xfce).
 
 ### Còn lại (pha 2c+)
 - **Shadow thật**: IBus/Fcitx5/IMK tạo session `ENGINE` song song, so lệnh từng phím với mã cũ
@@ -230,7 +238,7 @@ Read the key path of ALL 3 old adapters (not just the simulator) before running 
 - The golden traces have no such cases, so `trace-diff` still matches byte-for-byte (136 TSF + 58
   Linux); the `e98_*`/`e100_*` tests fail when the rule is mutated.
 
-### Phase 2c.1 — real ENGINE shadow in IBus + Fcitx5 — DONE (waiting for CI e2e)
+### Phase 2c.1 — real ENGINE shadow in IBus + Fcitx5 — DONE
 - **`lc_engine_shadow`** (`adapters/linux-common`, same env `TEXTVN_SESSION_SHADOW=1`): a session WITH an
   engine (`IME_SCAP_ENGINE | IME_SCAP_POLICY_LINUX`) runs alongside the old code. It gets exactly the keys
   the adapter will give the session once the session replaces the old code: every key-down/key-up,
@@ -254,6 +262,16 @@ Read the key path of ALL 3 old adapters (not just the simulator) before running 
 - **C test** `test_engine_shadow_parity`: a small old-code loop (chord/Mode EN gate, `ime_key` +
   `lc_plan_key`, Vietnamese/English switch) runs alongside with 0 mismatches. A wrong report per field
   (eaten, commit, mode) counts a mismatch; `SKIP`/`RESYNC` are not compared.
+- **Real-typing evidence** (ci-linux `d77f6c9b`, Xvfb + xfwm4 + IBus + Mousepad): 6 typing cases + the
+  `Ctrl+Shift` off/on case PASS; `SF-SO shadow engine: on, keys compared, 0 mismatches`. 7/7 workflows
+  green.
+- **Two errors on the way**:
+  - `a9730f3c` broke the C build: a heredoc turned the `\n` in an `fprintf` into a real newline. Error
+    class E33 recurred ⇒ new gate `cargo xtask c-literals` (`758dde35`).
+  - The C test froze the clock, so the 250 ms toggle debounce swallowed the second switch. The shadow
+    caught it correctly; the test now advances time (`d77f6c9b`).
+- **Not covered yet**: the Fcitx5 shadow is wired, but the desktop e2e only turns the shadow on in the
+  IBus session (Xfce).
 
 ### Remaining (phase 2c+)
 - **Real shadow**: IBus/Fcitx5/IMK create an `ENGINE` session alongside, compare commands per key with
