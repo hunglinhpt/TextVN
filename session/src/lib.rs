@@ -42,6 +42,7 @@ pub mod compose;
 pub mod emoji;
 pub mod engine_opts;
 pub mod ghost;
+pub mod idle;
 pub mod imk;
 pub mod imk_host;
 pub mod pipeline;
