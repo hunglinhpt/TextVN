@@ -133,17 +133,22 @@ impl EngineHost {
         self.assist_dict = dict;
     }
 
-    /// Trợ lý được hiển thị ở ngữ cảnh này: đã giao cài đặt, kill-switch bật, `mode != off` (R-6),
-    /// tiếng Việt bật, ô không secure (S3) và không phải terminal, app không bị tắt riêng (`per_app`
-    /// — E108).
+    /// Trợ lý được hiển thị ở ngữ cảnh này: đã giao cài đặt, kill-switch bật, `mode != off` (R-6), ô
+    /// không secure (S3), không phải terminal, app không bị tắt riêng (`per_app` — E108). Chạy ở CẢ Mode
+    /// EN (chủ repo 2026-11-29: "gợi ý bao gồm cả ở mode tiếng anh" — phím EN đi qua engine, xem
+    /// [`Self::vi_off_passthrough`]; crate `assist` tự chọn bộ luật Việt/Anh theo câu — L0).
     #[must_use]
     pub fn assist_display_active(&self) -> bool {
+        self.assist_configured()
+    }
+
+    /// Trợ lý được bật cho ngữ cảnh này (không phụ thuộc chế độ Việt/Anh).
+    fn assist_configured(&self) -> bool {
         let Some(a) = self.assist.as_ref() else {
             return false;
         };
         self.assist_on
             && crate::assist::mode1_display_enabled(a.mode)
-            && self.ctx.enabled
             && !self.ctx.secure
             && self.ctx.field_role != textvn_strategy::IME_FIELD_TERMINAL
             && !a.is_app_disabled(&self.ctx.app_id)
@@ -161,7 +166,7 @@ impl EngineHost {
     /// R2-154/155 + P9: phím gõ chữ/dấu câu/xoá ẩn bảng đang hiện và hẹn lại timer dừng gõ.
     fn assist_after_down(&mut self, key: KeyKind, out: &mut Commands) {
         use crate::SessionCommand as C;
-        if !(self.assist_display_active() && crate::assist::idle_arms(key, self.ctx.enabled)) {
+        if !(self.assist_display_active() && crate::assist::idle_arms(key, true)) {
             return;
         }
         if self.assist_visible {
@@ -387,10 +392,15 @@ impl EngineHost {
     /// `engine_mode`, IBus/Fcitx5 `passthrough_on`): còn gõ tắt (`allow_macro_when_vi_off`), Math
     /// (`math.enabled`) hoặc dự đoán tiếng Anh (`suggest.enabled`) ngoài terminal (Tab của shell,
     /// R2-144).
+    /// SF-10 (chủ repo 2026-11-29): Trợ lý bật ⇒ phím Mode EN cũng qua engine để engine có câu tiếng
+    /// Anh mà kiểm (chữ EN thành preedit như khi bật dự đoán tiếng Anh).
     fn vi_off_passthrough(&self) -> bool {
         let o = self.engine.options();
         let terminal = self.ctx.field_role == textvn_strategy::IME_FIELD_TERMINAL;
-        o.allow_macro_when_vi_off || o.math.enabled || (o.suggest_vn_complete && !terminal)
+        o.allow_macro_when_vi_off
+            || o.math.enabled
+            || (o.suggest_vn_complete && !terminal)
+            || self.assist_configured()
     }
 
     /// Phím có tới engine không (ngược của cổng adapter) — adapter/shadow dùng để đối chiếu.

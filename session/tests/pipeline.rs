@@ -619,3 +619,65 @@ fn sf10_session_assist_idle_timer_show_hide() {
         .iter()
         .any(|c| matches!(c, SessionCommand::TimerStart { .. })));
 }
+
+/// Chủ repo 2026-11-29: "gợi ý bao gồm cả ở mode tiếng anh" — Trợ lý bật ⇒ phím Mode EN đi qua
+/// engine (kể cả khi dự đoán tiếng Anh tắt) ⇒ hẹn timer và hiện gợi ý (crate `assist` tự chọn luật Anh —
+/// L0); Trợ lý tắt (`mode: off`) ⇒ Mode EN giữ nguyên đường cũ (phím đi thẳng app).
+#[test]
+fn sf10_session_assist_runs_in_english_mode() {
+    use textvn_session::assist::TIMER_IDLE;
+    let run = |json: &str| {
+        let cfg = textvn_config::parse_config(json).unwrap();
+        let mut s = Session::with_engine(
+            Caps::none(),
+            ComposePolicy::TSF,
+            options_from_config(cfg.clone()),
+        );
+        s.host_mut()
+            .unwrap()
+            .set_assist_settings(cfg.assist.clone());
+        s.set_vi_on(false);
+        let typed = type_str(&mut s, "the the cat ");
+        let t = s
+            .event(SessionEvent::Timer {
+                id: TIMER_IDLE,
+                now_ms: 9_000,
+            })
+            .into_vec();
+        (typed, t)
+    };
+    let (typed, t) = run(
+        r#"{"config_version":1,"auto_capitalize":false,"suggest":{"enabled":true},"assist":{"mode":"highlight"}}"#,
+    );
+    assert!(typed
+        .iter()
+        .any(|c| matches!(c, SessionCommand::TimerStart { .. })));
+    let items = t
+        .iter()
+        .find_map(|c| match c {
+            SessionCommand::AssistShow { items } => Some(items.clone()),
+            _ => None,
+        })
+        .expect("Mode EN có dự đoán ⇒ hiện gợi ý");
+    assert!(items.iter().any(|i| i.text.contains("the")), "{items:?}");
+    // Dự đoán tiếng Anh TẮT (mặc định) ⇒ vẫn chạy.
+    let (typed, t) =
+        run(r#"{"config_version":1,"auto_capitalize":false,"assist":{"mode":"highlight"}}"#);
+    assert!(typed
+        .iter()
+        .any(|c| matches!(c, SessionCommand::TimerStart { .. })));
+    assert!(t
+        .iter()
+        .any(|c| matches!(c, SessionCommand::AssistShow { .. })));
+    // Trợ lý tắt ⇒ Mode EN không qua engine, không hẹn timer, phím đi thẳng app.
+    let (typed, t) = run(r#"{"config_version":1,"auto_capitalize":false,"assist":{"mode":"off"}}"#);
+    assert!(!typed
+        .iter()
+        .any(|c| matches!(c, SessionCommand::TimerStart { .. })));
+    assert!(typed
+        .iter()
+        .all(|c| !matches!(c, SessionCommand::SetPreedit { .. })));
+    assert!(!t
+        .iter()
+        .any(|c| matches!(c, SessionCommand::AssistShow { .. })));
+}
