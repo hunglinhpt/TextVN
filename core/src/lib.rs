@@ -565,6 +565,86 @@ pub struct Engine {
     /// P12: danh sách emoji dùng gần đây (MRU giới hạn 32 phần tử, chỉ chứa chỉ số mục trong
     /// `emoji_catalog::CATALOG` — tuân thủ G8 không lưu chuỗi tự do).
     emoji_mru: post::emoji_catalog::EmojiMru,
+    /// LOOP-3: cache chữ mờ liên tục (`peek_completion`) — phím kế trùng ký tự đầu của chữ mờ
+    /// và thoả các bất biến xếp hạng sẽ dịch suffix ngay O(1) thay vì chạy lại `self.clone()`.
+    ghost_cache: GhostCacheCell,
+    /// LOOP-3: nguồn ứng viên thắng trong lượt chạy thử `probe == true` gần nhất.
+    last_probe_source: GhostSource,
+    /// LOOP-3: `opts.style_words` có chứa cụm cá nhân >= 3 từ hay không (để canh ranh giới 2-word next-phrase).
+    has_personal_3word_phrases: bool,
+}
+
+/// LOOP-3: nguồn thắng cuộc của `peek_completion` dùng để xác định dịch 1 ký tự an toàn.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+enum GhostSource {
+    #[default]
+    Unshiftable,
+    EnModeTier0,
+    EnModeStatic,
+    ViModeEnTier0,
+    ViModeEnStatic {
+        en_context: bool,
+    },
+    ViModeVnPersonal,
+    ViModeVnStatic {
+        en_allowed: bool,
+    },
+}
+
+/// LOOP-3: bộ đếm quan sát cache chữ mờ (G8 — chỉ counter, không nội dung phím).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct GhostCacheStats {
+    pub hits: u64,
+    pub misses: u64,
+    pub shifts: u64,
+    pub invalidations: u64,
+}
+
+#[derive(Default)]
+struct GhostCache {
+    valid: bool,
+    ghost: Option<String>,
+    source: GhostSource,
+    stats: GhostCacheStats,
+}
+
+#[derive(Default)]
+struct GhostCacheCell(std::cell::RefCell<GhostCache>);
+
+impl Clone for GhostCacheCell {
+    fn clone(&self) -> Self {
+        Self::default()
+    }
+}
+
+struct ShiftPre {
+    ch: char,
+    source: GhostSource,
+    vi_on: bool,
+    old_recent_len: usize,
+    old_word_active: bool,
+    old_display_len: usize,
+    old_display_hash: u64,
+    old_owned: usize,
+    old_passed_len: usize,
+    old_word_len: usize,
+    old_style_len: usize,
+}
+
+fn fnv1a_chars(chars: &[char]) -> u64 {
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    for &c in chars {
+        let code = c as u32;
+        h ^= u64::from(code);
+        h = h.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    h
+}
+
+fn style_has_3word_phrases(words: &[(String, u32)]) -> bool {
+    words
+        .iter()
+        .any(|(w, _)| w.split_whitespace().nth(2).is_some())
 }
 
 fn valid_style_text(s: &str) -> bool {
@@ -770,6 +850,7 @@ enum Tail<'a> {
 impl Engine {
     pub fn new(opts: EngineOptions) -> Engine {
         let math_config = opts.math.clone();
+        let has_personal_3word_phrases = style_has_3word_phrases(&opts.style_words);
         Engine {
             opts: Arc::new(opts),
             style_pending: Arc::default(),
@@ -792,6 +873,9 @@ impl Engine {
             chain_strict: false,
             ctrl_tap_armed: false,
             emoji_mru: post::emoji_catalog::EmojiMru::default(),
+            ghost_cache: GhostCacheCell::default(),
+            last_probe_source: GhostSource::Unshiftable,
+            has_personal_3word_phrases,
             math: MathEngine::new(math_config),
             math_profile: textvn_math::AppProfile::unknown(),
         }
@@ -844,6 +928,7 @@ impl Engine {
         {
             Arc::make_mut(&mut self.opts).style_corrections.push(pair);
         }
+        self.invalidate_ghost_cache();
     }
 
     /// P7: học từ user gõ xong (gọi tại word-end khi USP bật).
@@ -909,6 +994,8 @@ impl Engine {
                 *c = (*c / 2).max(1);
             }
         }
+        self.has_personal_3word_phrases = style_has_3word_phrases(&self.opts.style_words);
+        self.invalidate_ghost_cache();
     }
 
     /// Học cụm hai từ `<từ trước> <current>` khi từ `current` đóng tại `before_idx` trong
@@ -1343,6 +1430,7 @@ impl Engine {
 
     pub fn set_options(&mut self, opts: EngineOptions) {
         self.settle_predict(true);
+        self.has_personal_3word_phrases = style_has_3word_phrases(&opts.style_words);
         self.opts = Arc::new(opts);
         // F-A1-2 (audit vòng 59): thứ tự `style_words` mới nạp là count-desc
         // (sanitize sort lúc parse) — recency chỉ sống trong phiên cũ ⇒ đếm
@@ -1361,6 +1449,7 @@ impl Engine {
         }
         self.word.clear();
         self.record(Tail::Clear);
+        self.invalidate_ghost_cache();
     }
 
     pub fn options(&self) -> &EngineOptions {
@@ -1447,6 +1536,7 @@ impl Engine {
             self.math.reset_all();
         }
         self.ctx = ctx;
+        self.invalidate_ghost_cache();
     }
 
     pub fn context(&self) -> &Context {
@@ -1466,21 +1556,37 @@ impl Engine {
         self.word.clear();
         self.math.reset_all();
         self.record(Tail::Clear);
+        self.invalidate_ghost_cache();
     }
 
-    /// `ime_peek_completion` (P6-11 · R2-134, chủ repo: "chữ mờ gợi ý sẵn") —
-    /// phần chữ mà Tab **sẽ** nối thêm ngay sau con trỏ, để adapter vẽ mờ (ghost
-    /// text) trước khi người dùng nhấn. Chạy thử Tab trên **bản sao** engine
-    /// (giữ cả vòng duyệt đang dở): trạng thái thật không đổi, kết quả đúng y
-    /// như Tab sẽ làm. `None` khi dự đoán tắt, Tab không khớp gì, hoặc kết quả
-    /// không phải nối thêm thuần (Tab đổi chữ đã gõ — duyệt vòng, khôi phục
-    /// tiếng Anh) ⇒ không vẽ.
-    pub fn peek_completion(&self) -> Option<String> {
+    /// LOOP-3: thống kê hit/miss/shift/invalidation của cache chữ mờ (G8 — chỉ counter).
+    pub fn ghost_cache_stats(&self) -> GhostCacheStats {
+        self.ghost_cache.0.borrow().stats
+    }
+
+    /// LOOP-3 (internal test/bench helper): tính chữ mờ không đọc/ghi `ghost_cache`.
+    #[doc(hidden)]
+    pub fn peek_completion_uncached(&self) -> Option<String> {
         if !self.opts.suggest_vn_complete {
             return None;
         }
+        self.compute_peek_completion().0
+    }
+
+    fn invalidate_ghost_cache(&self) {
+        let mut c = self.ghost_cache.0.borrow_mut();
+        if c.valid {
+            c.valid = false;
+            c.ghost = None;
+            c.source = GhostSource::Unshiftable;
+            c.stats.invalidations = c.stats.invalidations.saturating_add(1);
+        }
+    }
+
+    fn compute_peek_completion(&self) -> (Option<String>, GhostSource) {
         let mut probe = self.clone();
         probe.probe = true;
+        probe.last_probe_source = GhostSource::Unshiftable;
         let tab = KeyEvent {
             vk: keymap::vk::TAB,
             ch: '\t' as u32,
@@ -1492,9 +1598,43 @@ impl Engine {
             insert,
         } = probe.key(&tab).action
         else {
-            return None;
+            return (None, GhostSource::Unshiftable);
         };
-        appended_part(&self.recent, delete_count, &insert)
+        match appended_part(&self.recent, delete_count, &insert) {
+            Some(ghost) => (Some(ghost), probe.last_probe_source),
+            None => (None, GhostSource::Unshiftable),
+        }
+    }
+
+    /// `ime_peek_completion` (P6-11 · R2-134, chủ repo: "chữ mờ gợi ý sẵn") —
+    /// phần chữ mà Tab **sẽ** nối thêm ngay sau con trỏ, để adapter vẽ mờ (ghost
+    /// text) trước khi người dùng nhấn. Chạy thử Tab trên **bản sao** engine
+    /// (giữ cả vòng duyệt đang dở): trạng thái thật không đổi, kết quả đúng y
+    /// như Tab sẽ làm (được memoize + dịch 1 ký tự liên tục theo LOOP-3).
+    /// `None` khi dự đoán tắt, Tab không khớp gì, hoặc kết quả không phải nối
+    /// thêm thuần (Tab đổi chữ đã gõ — duyệt vòng, khôi phục tiếng Anh) ⇒ không vẽ.
+    pub fn peek_completion(&self) -> Option<String> {
+        if !self.opts.suggest_vn_complete {
+            return None;
+        }
+        {
+            let mut c = self.ghost_cache.0.borrow_mut();
+            if c.valid {
+                c.stats.hits = c.stats.hits.saturating_add(1);
+                return c.ghost.clone();
+            }
+        }
+        let (ghost, source) = self.compute_peek_completion();
+        let mut c = self.ghost_cache.0.borrow_mut();
+        c.valid = true;
+        c.ghost = ghost.clone();
+        c.source = if ghost.is_some() {
+            source
+        } else {
+            GhostSource::Unshiftable
+        };
+        c.stats.misses = c.stats.misses.saturating_add(1);
+        ghost
     }
 
     /// R2-173 — **gợi ý nối tiếp gợi ý** (chủ repo: "dùng text prediction xong thì gợi ý
@@ -1553,10 +1693,12 @@ impl Engine {
         // (click, đổi focus) vẫn dùng `ime_reset` — không đoán ngữ cảnh.
         if unicode_tail == "\n" {
             self.recent.push('\n');
+            self.invalidate_ghost_cache();
             return;
         }
         let unicode: Vec<char> = unicode_tail.chars().collect();
         if unicode.is_empty() || unicode.iter().any(|c| c.is_control()) {
+            self.invalidate_ghost_cache();
             return;
         }
         let glyph = self.emit(&unicode);
@@ -1572,6 +1714,7 @@ impl Engine {
             let tail: String = unicode[start..].iter().collect();
             self.math.context_fsm.feed_text(&tail);
         }
+        self.invalidate_ghost_cache();
     }
 
     /// Ghi nhận thay đổi đuôi document vào **cả hai** buffer (`recent` glyph +
@@ -1895,7 +2038,206 @@ impl Engine {
 
 /// Xử lý 1 phím — luôn trả Outcome (fail-open do FFI đảm nhiệm, engine không panic).
 impl Engine {
+    fn prepare_ghost_shift(&self, k: &KeyEvent) -> Option<ShiftPre> {
+        if !k.key_down || k.is_chord() || k.is_injected {
+            return None;
+        }
+        let ch = k.printable().filter(|c| c.is_alphabetic())?;
+        if self.opts.math.enabled
+            || !self.opts.macros.is_empty()
+            || self.last_predict.is_some()
+            || self.prediction_blocked()
+            || self.opts.output_charset != OutputCharset::UnicodePrecomposed
+        {
+            return None;
+        }
+        let c = self.ghost_cache.0.borrow();
+        if !c.valid || c.source == GhostSource::Unshiftable {
+            return None;
+        }
+        let ghost = c.ghost.as_deref()?;
+        let rest = ghost.strip_prefix(ch)?;
+        if rest.trim().is_empty() {
+            return None;
+        }
+        let vi_on = self.opts.enabled && self.ctx.enabled;
+        let old_word_len = if self.word.active {
+            self.word.display.len()
+        } else if vi_on {
+            self.word.passed.len()
+        } else {
+            let mut end = self.sentence.len();
+            while end > 0 && self.sentence[end - 1].is_ascii_alphabetic() {
+                end -= 1;
+            }
+            self.sentence.len() - end
+        };
+        if old_word_len < 2 {
+            return None;
+        }
+        Some(ShiftPre {
+            ch,
+            source: c.source,
+            vi_on,
+            old_recent_len: self.recent.len(),
+            old_word_active: self.word.active,
+            old_display_len: self.word.display.len(),
+            old_display_hash: if self.word.active {
+                fnv1a_chars(&self.word.display)
+            } else {
+                0
+            },
+            old_owned: self.word.owned,
+            old_passed_len: self.word.passed.len(),
+            old_word_len,
+            old_style_len: self.opts.style_words.len(),
+        })
+    }
+
+    fn can_shift_ghost(&self, pre: &ShiftPre, out: &Outcome) -> bool {
+        if out.flags & FLAG_WORD_END != 0
+            || self.last_predict.is_some()
+            || self.prediction_blocked()
+            || self.opts.style_words.len() != pre.old_style_len
+            || self.word.active != pre.old_word_active
+            || (self.opts.enabled && self.ctx.enabled) != pre.vi_on
+        {
+            return false;
+        }
+        if !self.word.active {
+            if !matches!(out.action, Action::Pass)
+                || self.recent.last() != Some(&pre.ch)
+                || self.sentence.last() != Some(&pre.ch)
+                || self.recent.len() != (pre.old_recent_len + 1).min(RECENT_MAX)
+                || self.word.passed.len() != pre.old_passed_len + usize::from(pre.vi_on)
+            {
+                return false;
+            }
+        } else {
+            let Action::Replace {
+                delete_count,
+                ref insert,
+            } = out.action
+            else {
+                return false;
+            };
+            if usize::from(delete_count) != pre.old_owned
+                || insert.len() != pre.old_display_len + 1
+                || self.word.display.len() != pre.old_display_len + 1
+                || self.word.display.last() != Some(&pre.ch)
+                || fnv1a_chars(&self.word.display[..pre.old_display_len]) != pre.old_display_hash
+            {
+                return false;
+            }
+        }
+
+        let (word_chars, word_start_in_sentence): (&[char], usize) = if self.word.active {
+            let len = self.word.display.len();
+            if self.sentence.len() < len {
+                return false;
+            }
+            (&self.word.display, self.sentence.len() - len)
+        } else if pre.vi_on {
+            let len = self.word.passed.len();
+            if self.sentence.len() < len {
+                return false;
+            }
+            (&self.word.passed, self.sentence.len() - len)
+        } else {
+            let mut start = self.sentence.len();
+            while start > 0 && self.sentence[start - 1].is_ascii_alphabetic() {
+                start -= 1;
+            }
+            let len = self.sentence.len() - start;
+            if len != pre.old_word_len + 1 || len > self.recent.len() {
+                return false;
+            }
+            (&self.sentence[start..], start)
+        };
+
+        let tail_start = self.sentence.len().saturating_sub(64);
+        let before_end = word_start_in_sentence.max(tail_start);
+        let has_prev_word = self.sentence[tail_start..before_end]
+            .iter()
+            .any(|c| !c.is_whitespace());
+
+        let new_word_lower: String = word_chars.iter().flat_map(|c| c.to_lowercase()).collect();
+
+        if has_prev_word
+            && (self.has_personal_3word_phrases
+                || post::predict::may_end_two_word_phrase(&new_word_lower))
+        {
+            return false;
+        }
+
+        match pre.source {
+            GhostSource::Unshiftable => false,
+            GhostSource::EnModeTier0 => !pre.vi_on && !self.word_after_id_boundary(),
+            GhostSource::EnModeStatic => {
+                !pre.vi_on
+                    && !self.word_after_id_boundary()
+                    && !post::restore_en::is_en_compound_first_word(&new_word_lower)
+            }
+            GhostSource::ViModeEnTier0 => {
+                pre.vi_on
+                    && !self.word.active
+                    && !self.word_after_id_boundary()
+                    && !post::restore_en::vn_common_contains(&new_word_lower)
+            }
+            GhostSource::ViModeEnStatic { en_context } => {
+                pre.vi_on
+                    && !self.word.active
+                    && !self.word_after_id_boundary()
+                    && !post::restore_en::vn_common_contains(&new_word_lower)
+                    && !post::restore_en::is_en_compound_first_word(&new_word_lower)
+                    && (en_context || !validate::is_valid_word(&self.word.passed))
+            }
+            GhostSource::ViModeVnPersonal => {
+                pre.vi_on
+                    && self.word.active
+                    && !self.restorable()
+                    && !self.word_after_id_boundary()
+                    && !post::predict::is_vn_ext_first_word(&new_word_lower)
+            }
+            GhostSource::ViModeVnStatic { en_allowed } => {
+                pre.vi_on
+                    && self.word.active
+                    && !self.restorable()
+                    && !self.word_after_id_boundary()
+                    && !post::predict::is_vn_ext_first_word(&new_word_lower)
+                    && (en_allowed || post::predict::vn_prefix_possible(&new_word_lower))
+            }
+        }
+    }
+
     pub fn key(&mut self, k: &KeyEvent) -> Outcome {
+        if self.probe {
+            return self.key_inner(k);
+        }
+        let was_ctrl_tap_armed = self.ctrl_tap_armed;
+        if k.is_injected
+            || (!k.key_down && !(k.is_ctrl_key() && was_ctrl_tap_armed))
+            || (k.key_down && k.is_modifier())
+        {
+            return self.key_inner(k);
+        }
+        let pre = self.prepare_ghost_shift(k);
+        let out = self.key_inner(k);
+        if let Some(pre) = pre {
+            if self.can_shift_ghost(&pre, &out) {
+                let mut c = self.ghost_cache.0.borrow_mut();
+                if let Some(ref mut g) = c.ghost {
+                    g.drain(..pre.ch.len_utf8());
+                }
+                c.stats.shifts = c.stats.shifts.saturating_add(1);
+                return out;
+            }
+        }
+        self.invalidate_ghost_cache();
+        out
+    }
+
+    fn key_inner(&mut self, k: &KeyEvent) -> Outcome {
         if let Some(out) = self.try_chain_after_accept(k) {
             return out;
         }
@@ -2496,6 +2838,9 @@ impl Engine {
             glyph: &insert,
             unicode: &unicode,
         });
+        if self.probe {
+            self.last_probe_source = GhostSource::Unshiftable;
+        }
         Some(Outcome {
             action: Action::Replace {
                 delete_count: len as u16,
@@ -2857,7 +3202,7 @@ impl Engine {
         let prefix_char_count = tail.chars().count().saturating_sub(self.word.display.len());
         let before_word: String = tail.chars().take(prefix_char_count).collect();
         let en_context = post::restore_en::has_en_context(&before_word);
-        let candidates = post::predict::predict_prefix_candidates_with_personal(
+        let (candidates, meta) = post::predict::predict_prefix_candidates_with_meta(
             &typed,
             true,
             5,
@@ -2865,11 +3210,30 @@ impl Engine {
             self.style_touches,
             en_context,
         );
-        let candidates = if !candidates.is_empty() {
-            candidates
+        let (candidates, used_fallback) = if !candidates.is_empty() {
+            (candidates, false)
         } else {
-            vec![post::suggest_vn::complete_vn_word(&typed)?]
+            (vec![post::suggest_vn::complete_vn_word(&typed)?], true)
         };
+        if self.probe {
+            self.last_probe_source = if used_fallback
+                || meta.from_unacc
+                || meta.has_ext
+                || self.word.display.iter().all(|c| c.is_ascii())
+            {
+                GhostSource::Unshiftable
+            } else if meta.personal {
+                if meta.personal_hits_len == 1 {
+                    GhostSource::ViModeVnPersonal
+                } else {
+                    GhostSource::Unshiftable
+                }
+            } else {
+                GhostSource::ViModeVnStatic {
+                    en_allowed: meta.en_allowed,
+                }
+            };
+        }
         // Dữ liệu viết kiểu dấu cũ → chèn theo kiểu người dùng chọn (R2-120).
         let all_candidates: Vec<String> = candidates
             .iter()
@@ -2988,6 +3352,9 @@ impl Engine {
             unicode: &insert_chars,
         });
 
+        if self.probe {
+            self.last_probe_source = GhostSource::Unshiftable;
+        }
         // WORD_END: mỗi ứng viên là text đã chốt (adapter commit ngay, như lần
         // hoàn tất đầu) — không để composition mở chứa cả cụm ứng viên.
         Some(Outcome {
@@ -3117,6 +3484,9 @@ impl Engine {
             unicode: &insert,
         });
 
+        if self.probe {
+            self.last_probe_source = GhostSource::Unshiftable;
+        }
         Some(Outcome {
             action: Action::Replace {
                 delete_count: delete as u16,
@@ -3224,8 +3594,8 @@ impl Engine {
             (typed_s.clone(), typed_s, word_len as u16, true)
         };
 
-        let candidates: Vec<String> = if prediction_on {
-            post::restore_en::complete_word_candidates(
+        let (candidates, en_meta) = if prediction_on {
+            post::restore_en::complete_word_candidates_with_meta(
                 &typed.to_lowercase(),
                 &folded.to_lowercase(),
                 &self.opts.english_words,
@@ -3244,14 +3614,40 @@ impl Engine {
                 .map(|(w, _)| w.clone())
                 .collect();
             en_words.extend(self.opts.english_words.iter().cloned());
-            post::restore_en::complete_word(
+            let cands: Vec<String> = post::restore_en::complete_word(
                 &typed.to_lowercase(),
                 &folded.to_lowercase(),
                 &en_words,
             )
             .into_iter()
-            .collect()
+            .collect();
+            (
+                cands,
+                post::restore_en::EnWinnerMeta {
+                    tier: u8::MAX,
+                    allow_full_en: false,
+                },
+            )
         };
+        if self.probe {
+            self.last_probe_source = if !prediction_on {
+                GhostSource::Unshiftable
+            } else if !vi_on {
+                match en_meta.tier {
+                    0 => GhostSource::EnModeTier0,
+                    2 | 3 => GhostSource::EnModeStatic,
+                    _ => GhostSource::Unshiftable,
+                }
+            } else if !self.word.active {
+                match en_meta.tier {
+                    0 => GhostSource::ViModeEnTier0,
+                    2 | 3 if en_meta.allow_full_en => GhostSource::ViModeEnStatic { en_context },
+                    _ => GhostSource::Unshiftable,
+                }
+            } else {
+                GhostSource::Unshiftable
+            };
+        }
         if candidates.is_empty() {
             return None;
         }

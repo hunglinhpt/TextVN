@@ -434,6 +434,17 @@ pub fn predict_prefix_candidates(typed_lower: &str, is_vi: bool, limit: usize) -
     predict_prefix_candidates_with_personal(typed_lower, is_vi, limit, &[], 0, true)
 }
 
+/// LOOP-3: siêu dữ liệu về nguồn thắng cuộc của `predict_prefix_candidates_with_meta`
+/// để cache chữ mờ biết chắc có thể dịch 1 ký tự an toàn hay không.
+#[derive(Debug, Clone, Copy, Default)]
+pub(crate) struct PrefixWinnerMeta {
+    pub personal: bool,
+    pub personal_hits_len: usize,
+    pub has_ext: bool,
+    pub en_allowed: bool,
+    pub from_unacc: bool,
+}
+
 /// P7 (vòng 54): như [`predict_prefix_candidates`] + ứng viên CÁ NHÂN
 /// (`style_profile.words` — (từ, count)) — `personal: true` xếp TOP.
 /// List rỗng → hành vi byte-for-byte cũ (0 hồi quy).
@@ -460,6 +471,91 @@ pub fn predict_prefix_candidates_with_personal(
         style_touches,
         en_context,
     )
+    .0
+}
+
+pub(crate) fn predict_prefix_candidates_with_meta(
+    typed_lower: &str,
+    is_vi: bool,
+    limit: usize,
+    personal: &[(String, u32)],
+    style_touches: usize,
+    en_context: bool,
+) -> (Vec<String>, PrefixWinnerMeta) {
+    predict_impl(
+        typed_lower,
+        is_vi,
+        limit,
+        personal,
+        style_touches,
+        en_context,
+    )
+}
+
+/// LOOP-3: tập O(1) mọi từ cuối của các khoá phrase `>= 2` từ (Việt, Anh, văn phòng).
+/// Nếu từ đang gõ sau khi nối 1 ký tự không thuộc tập này (và hồ sơ không có cụm cá nhân >= 3 từ),
+/// `try_predict_next_phrase(..., min_key_words = 2)` chắc chắn không thể chen ngang đánh bại prefix winner.
+pub(crate) fn may_end_two_word_phrase(word_lower: &str) -> bool {
+    static SET: OnceLock<FnvSet<&'static str>> = OnceLock::new();
+    let set = SET.get_or_init(|| {
+        let mut s: FnvSet<&'static str> = FnvSet::default();
+        for rows in [vn_phrase_rows(), en_phrase_rows(), office_phrase_rows()] {
+            for &(key, _, _) in rows {
+                let mut it = key.split_whitespace();
+                if let (Some(_w1), Some(_w2)) = (it.next(), it.next()) {
+                    if let Some(last) = key.split_whitespace().last() {
+                        let last_lo = last.to_lowercase();
+                        if last_lo == last {
+                            s.insert(last);
+                        } else {
+                            s.insert(Box::leak(last_lo.clone().into_boxed_str()));
+                        }
+                        if !last_lo.is_ascii() {
+                            let old = restyle(&last_lo, DiacriticStyle::Old);
+                            if old != last_lo {
+                                s.insert(Box::leak(old.into_boxed_str()));
+                            }
+                            let new = restyle(&last_lo, DiacriticStyle::New);
+                            if new != last_lo {
+                                s.insert(Box::leak(new.into_boxed_str()));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        s
+    });
+    if set.contains(word_lower) {
+        return true;
+    }
+    if !word_lower.is_ascii() {
+        let old = restyle(word_lower, DiacriticStyle::Old);
+        if set.contains(old.as_str()) {
+            return true;
+        }
+    }
+    false
+}
+
+/// LOOP-3: kiểm tra O(1) xem `word_lower` có phải âm đầu khớp chính xác của một cụm
+/// mở rộng `ext` tĩnh (`lexicon().ext_by_first_word`) hay không.
+pub(crate) fn is_vn_ext_first_word(word_lower: &str) -> bool {
+    let ext = &lexicon().ext_by_first_word;
+    if ext.contains_key(word_lower) {
+        return true;
+    }
+    if !word_lower.is_ascii() {
+        let old = restyle(word_lower, DiacriticStyle::Old);
+        if ext.contains_key(old.as_str()) {
+            return true;
+        }
+        let new = restyle(word_lower, DiacriticStyle::New);
+        if ext.contains_key(new.as_str()) {
+            return true;
+        }
+    }
+    false
 }
 
 /// Ngưỡng số ứng viên tối thiểu trong cùng tiền tố để dựng sẵn bảng top-K.
@@ -917,13 +1013,13 @@ fn predict_impl(
     personal: &[(String, u32)],
     style_touches: usize,
     en_context: bool,
-) -> Vec<String> {
+) -> (Vec<String>, PrefixWinnerMeta) {
     if limit == 0 || typed_lower.len() < 2 {
-        return Vec::new();
+        return (Vec::new(), PrefixWinnerMeta::default());
     }
     let is_ascii = typed_lower.is_ascii();
     if !is_ascii && typed_lower.chars().nth(1).is_none() {
-        return Vec::new();
+        return (Vec::new(), PrefixWinnerMeta::default());
     }
 
     let typed_unaccented: std::borrow::Cow<'_, str> = if is_ascii {
@@ -1040,6 +1136,8 @@ fn predict_impl(
     }
     let has_ext = personal_hits.iter().any(|c| c.ext) || static_has_ext;
 
+    let personal_winner = !personal_hits.is_empty();
+    let personal_hits_len = personal_hits.len();
     let mut out: Vec<String> = Vec::with_capacity(limit.min(64));
     if !personal_hits.is_empty() {
         personal_hits.sort_by(|a, b| compare_prefix_candidates(a, b, has_ext, is_vi));
@@ -1047,7 +1145,16 @@ fn predict_impl(
             out.push(c.word.to_string());
         }
         if out.len() >= limit {
-            return out;
+            return (
+                out,
+                PrefixWinnerMeta {
+                    personal: personal_winner,
+                    personal_hits_len,
+                    has_ext,
+                    en_allowed,
+                    from_unacc: false,
+                },
+            );
         }
     }
 
@@ -1199,6 +1306,7 @@ fn predict_impl(
     }
 
     // 3. Nhánh không dấu của `vn_compounds` (`exact_match = false`) chỉ khi còn slot.
+    let empty_before_unacc = out.is_empty();
     if is_vi && !typed_has_diacritics && out.len() < limit && !typed_unaccented.is_empty() {
         let need = limit - out.len();
         let table = vn_compounds_deacc_sorted();
@@ -1235,8 +1343,18 @@ fn predict_impl(
             out.push(e.word.to_string());
         }
     }
+    let from_unacc = empty_before_unacc && !out.is_empty();
 
-    out
+    (
+        out,
+        PrefixWinnerMeta {
+            personal: personal_winner,
+            personal_hits_len,
+            has_ext,
+            en_allowed,
+            from_unacc,
+        },
+    )
 }
 
 /// Dự đoán cụm từ tiếp theo theo ngữ cảnh (Next-Word / Phrase Prediction).

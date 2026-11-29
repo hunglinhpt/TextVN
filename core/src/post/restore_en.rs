@@ -1021,6 +1021,31 @@ pub fn has_en_context(sentence: &str) -> bool {
     false
 }
 
+/// LOOP-3: tầng (tier) của ứng viên EN đứng đầu từ `complete_word_candidates_with_meta`.
+/// `0` = Tier 0 (cá nhân / exact restore), `1` = Tier 1 (ext compound),
+/// `2` = Tier 2 (từ đơn tĩnh), `3` = Tier 3 (từ ghép không-ext), `u8::MAX` = rỗng.
+#[derive(Debug, Clone, Copy, Default)]
+pub(crate) struct EnWinnerMeta {
+    pub tier: u8,
+    pub allow_full_en: bool,
+}
+
+/// LOOP-3: kiểm tra O(1) xem `word_lower` có phải từ đầu của một từ ghép trong
+/// `en_compounds.txt` hay không (nếu có thì Tier 1 ext có thể bật khi gõ tới đúng từ đó).
+pub(crate) fn is_en_compound_first_word(word_lower: &str) -> bool {
+    static SET: OnceLock<HashSet<&'static str>> = OnceLock::new();
+    let set = SET.get_or_init(|| {
+        let mut s = HashSet::new();
+        for &(comp, _) in crate::post::predict::en_compounds() {
+            if let Some(first) = comp.split(' ').next() {
+                s.insert(first);
+            }
+        }
+        s
+    });
+    set.contains(word_lower)
+}
+
 /// Hoàn tất đa ứng viên tiếng Anh (lên tới `limit` ứng viên cho Tab cycling & Ghost Text),
 /// hoạt động trên cả **Mode EN (`!vi_on`)** và **Mode VI (`vi_on`)**:
 /// - Tier 0: Từ cá nhân học được (`style_words` + `english_words`) xếp theo frecency.
@@ -1042,13 +1067,39 @@ pub fn complete_word_candidates(
     en_context: bool,
     limit: usize,
 ) -> Vec<String> {
+    complete_word_candidates_with_meta(
+        typed_lower,
+        folded_lower,
+        english_words,
+        style_words,
+        style_touches,
+        vi_on,
+        space_mode,
+        en_context,
+        limit,
+    )
+    .0
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn complete_word_candidates_with_meta(
+    typed_lower: &str,
+    folded_lower: &str,
+    english_words: &[String],
+    style_words: &[(String, u32)],
+    style_touches: usize,
+    vi_on: bool,
+    space_mode: bool,
+    en_context: bool,
+    limit: usize,
+) -> (Vec<String>, EnWinnerMeta) {
     if typed_lower.len() < 2 || limit == 0 {
-        return Vec::new();
+        return (Vec::new(), EnWinnerMeta::default());
     }
     // Ở mode VI, bảo vệ tuyệt đối âm tiết tiếng Việt thông dụng (R2-56/R2-57).
     // Ở mode EN (!vi_on), người dùng đã chủ động tắt bộ gõ Việt để gõ tiếng Anh → không chặn!
     if vi_on && vn_common_contains(folded_lower) {
-        return Vec::new();
+        return (Vec::new(), EnWinnerMeta::default());
     }
 
     let folded_chars: Vec<char> = folded_lower.chars().collect();
@@ -1208,12 +1259,21 @@ pub fn complete_word_candidates(
         })
     });
 
+    let top_tier = cands.first().map_or(u8::MAX, |c| c.0);
+
     // Tra dạng viết chuẩn chỉ cho vài ứng viên giữ lại, không cho cả tập khớp tiền tố.
-    cands
+    let out = cands
         .into_iter()
         .take(limit)
         .map(|c| canonicalize(&c.3))
-        .collect()
+        .collect();
+    (
+        out,
+        EnWinnerMeta {
+            tier: top_tier,
+            allow_full_en,
+        },
+    )
 }
 
 #[cfg(test)]

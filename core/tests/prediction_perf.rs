@@ -103,3 +103,78 @@ fn peek_completion_ho_so_day_ngan_sach_moi_phim() {
         "peek_completion mỗi phím quá chậm: {d:?}"
     );
 }
+
+/// LOOP-3 — benchmark gõ liên tục theo chữ mờ (500 mục `style_words` + gõ nối ký tự
+/// khớp tiền tố chữ mờ): đo uncached (~50 µs) vs continuous cached (`<= 3 µs` release).
+#[test]
+fn loop3_peek_completion_continuous_typing_perf() {
+    use textvn_core::{Engine, EngineOptions, KeyEvent};
+
+    let k = if cfg!(debug_assertions) { 100 } else { 1 };
+    let mut style_words: Vec<(String, u32)> = (0..499)
+        .map(|i| (format!("tu{i} ngu{i}"), (i % 50 + 1) as u32))
+        .collect();
+    style_words.push(("congnghiephoa".to_string(), 10));
+
+    let base_opts = EngineOptions {
+        enabled: false,
+        suggest_vn_complete: true,
+        style_learning_enabled: true,
+        auto_capitalize: false,
+        style_words,
+        ..Default::default()
+    };
+
+    let mut e_uncached = Engine::new(base_opts.clone());
+    for c in "cong".chars() {
+        let _ = e_uncached.key(&KeyEvent::char_down(c));
+    }
+    let d_uncached = time_n(|| {
+        std::hint::black_box(e_uncached.peek_completion_uncached());
+    });
+
+    // Mô phỏng gõ liên tục từ dài trên `Engine` có cache (warm-up 1 miss sau clone,
+    // rồi đo thuần 8 phím shift liên tiếp `key() + peek_completion()`).
+    let suffix: Vec<char> = "nghiephoa".chars().collect();
+    let rounds = 400u32;
+    let mut shifted_elapsed = std::time::Duration::ZERO;
+    for _ in 0..rounds {
+        let mut e = e_uncached.clone();
+        let _ = std::hint::black_box(e.peek_completion()); // warm cache cho bản sao
+        let t0 = std::time::Instant::now();
+        for &c in &suffix[..8] {
+            let _ = e.key(&KeyEvent::char_down(c));
+            let _ = std::hint::black_box(e.peek_completion());
+        }
+        shifted_elapsed += t0.elapsed();
+        assert_eq!(e.ghost_cache_stats().shifts, 8);
+    }
+    let per_shifted_key = shifted_elapsed / (rounds * 8);
+
+    // Đo riêng trung bình mỗi lần `peek_completion()` sau shift (chỉ phần peek sau khi đã shift).
+    let mut e_shifted = Engine::new(base_opts);
+    for c in "cong".chars() {
+        let _ = e_shifted.key(&KeyEvent::char_down(c));
+    }
+    let _ = e_shifted.peek_completion();
+    let _ = e_shifted.key(&KeyEvent::char_down('n'));
+    let d_peek_hit = time_n(|| {
+        std::hint::black_box(e_shifted.peek_completion());
+    });
+
+    println!("LOOP-3 uncached (hồ sơ đầy):     {:>10?}", d_uncached);
+    println!("LOOP-3 continuous key+peek/phím: {:>10?}", per_shifted_key);
+    println!("LOOP-3 peek cache-hit đơn lẻ:    {:>10?}", d_peek_hit);
+    assert!(
+        d_peek_hit < std::time::Duration::from_micros(3 * k),
+        "peek cache hit quá ngưỡng 3 µs: {d_peek_hit:?}"
+    );
+    assert!(
+        per_shifted_key < std::time::Duration::from_micros(3 * k),
+        "LOOP-3 continuous key+peek quá ngưỡng 3 µs/phím: {per_shifted_key:?}"
+    );
+    assert!(
+        per_shifted_key < d_uncached / 5 || cfg!(debug_assertions),
+        "LOOP-3 continuous ({per_shifted_key:?}) phải nhanh hơn rõ rệt so uncached ({d_uncached:?})"
+    );
+}
