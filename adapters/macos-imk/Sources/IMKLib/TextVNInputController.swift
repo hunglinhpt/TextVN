@@ -89,14 +89,11 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
     /// P12: Bảng chọn Emoji nhẹ (non-activating NSPanel + Apple Color Emoji).
     private lazy var emojiPickerPanel: EmojiPickerPanel = {
         let panel = EmojiPickerPanel()
-        panel.onSwitchCategory = { [weak self] cat in
-            guard let self = self else { return }
-            let items = self.engine?.emojiSearch(query: "", category: cat, limit: 120) ?? []
-            self.emojiPickerPanel.updateItems(items)
-        }
+        // SF-7: bộ chọn dùng chung tìm/MRU qua engine của controller.
+        panel.engineProvider = { [weak self] in self?.engine }
         panel.onSelectGlyph = { [weak self] glyph in
             guard let self = self else { return }
-            self.engine?.emojiRecordUse(glyph)
+            // MRU + Dream RSI đã ghi trong bộ chọn dùng chung — chỉ chèn (không đếm hai lần).
             if let sender = self.client(), let target = self.clientTarget(sender) {
                 target.insert(glyph, replacementRange: .notFound)
             }
@@ -310,8 +307,7 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
             if emojiPickerPanel.isVisible {
                 emojiPickerPanel.hide()
             } else {
-                let items = engine?.emojiSearch(query: "", category: 0, limit: 120) ?? []
-                emojiPickerPanel.show(at: nil, items: items)
+                emojiPickerPanel.show(at: nil)
             }
             return true
         }
@@ -329,11 +325,8 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
             ) {
             case .redraw, .close:
                 break
-            case let .reload(q, cat):
-                let items = engine?.emojiSearch(query: q, category: cat, limit: 120) ?? []
-                emojiPickerPanel.updateItems(items)
             case let .commit(glyph):
-                engine?.emojiRecordUse(glyph)
+                // MRU + Dream RSI đã ghi trong bộ chọn dùng chung (SF-7) — chỉ chèn.
                 if let target = clientTarget(sender) {
                     target.insert(glyph, replacementRange: .notFound)
                 }

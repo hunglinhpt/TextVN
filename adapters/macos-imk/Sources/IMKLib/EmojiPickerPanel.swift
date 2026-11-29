@@ -3,8 +3,9 @@
 //!
 //! - `NSPanel` nổi với `.nonactivatingPanel` + `NSVisualEffectView` (vật liệu popover chuẩn macOS)
 //!   + Apple Color Emoji gốc — siêu nhẹ, KHÔNG cướp focus của ứng dụng đang gõ.
-//! - Hỗ trợ 8 danh mục quen thuộc (Gần đây MRU + 7 nhóm), lọc trực tiếp VI/EN không dấu,
-//!   điều hướng bằng phím mũi tên / Tab / Enter / Esc hoặc click chuột.
+//! - SF-7 (G22): máy trạng thái (ô tìm VI/EN không dấu, 8 nhóm, mũi tên / Tab / Enter / Esc, chọn
+//!   nhanh 1..9, cuộn) và MRU + Dream RSI là bản DÙNG CHUNG 3 OS (`EmojiPickerCore` ⇒ C ABI
+//!   `ime_emoji_picker_*`); file này chỉ ánh xạ keyCode macOS và vẽ.
 //! - G8: không ghi log từ khóa tìm kiếm hay emoji người dùng chọn.
 
 import AppKit
@@ -19,12 +20,12 @@ public struct EmojiCategoryTab: Equatable {
 
 public enum EmojiPickerAction: Equatable {
     case redraw
-    case reload(query: String, category: UInt8)
+    /// Chèn glyph; MRU + Dream RSI đã ghi ở engine — controller KHÔNG gọi `emojiRecordUse`.
     case commit(String)
     case close
 }
 
-/// Trạng thái thuần của Emoji Picker (test được bằng `swift test` không cần WindowServer).
+/// Model mỏng trên bộ chọn dùng chung (test được bằng `swift test` không cần WindowServer).
 public final class EmojiPickerModel {
     public static let cols = 8
     public static let visibleRows = 5
@@ -39,114 +40,92 @@ public final class EmojiPickerModel {
         EmojiCategoryTab(id: 7, icon: "🎉", label: "Hoạt động"),
     ]
 
-    public private(set) var visible = false
-    public private(set) var query = ""
-    public private(set) var category: UInt8 = 0
-    public private(set) var items: [EmojiItem] = []
-    public private(set) var selected = 0
-    public private(set) var scrollRow = 0
+    private let core = EmojiPickerCore(grid: true)
+    private var snap = EmojiPickerSnapshot()
+
+    public var visible: Bool { snap.open }
+    public var query: String { snap.query }
+    public var category: UInt8 { snap.category }
+    /// Chỉ số mục đang chọn trong toàn bộ kết quả.
+    public var selected: Int { snap.selected }
+    /// Chỉ số (toàn bộ) của `visibleItems[0]`.
+    public var firstVisible: Int { snap.firstVisible }
+    public var total: Int { snap.total }
+    /// Phần đang hiện (≤ `cols × visibleRows`).
+    public var visibleItems: [EmojiItem] { snap.visibleItems }
 
     public init() {}
 
-    public func open() {
-        visible = true
-        query = ""
-        category = 0
-        selected = 0
-        scrollRow = 0
+    public func open(_ engine: ImeEngine) {
+        core?.open(engine)
+        refresh()
     }
 
     public func close() {
-        visible = false
-        query = ""
-        scrollRow = 0
+        core?.close()
+        refresh()
     }
 
-    public func setItems(_ next: [EmojiItem]) {
-        items = next
-        if selected >= items.count { selected = 0 }
-        scrollRow = 0
-        ensureVisible()
-    }
-
-    public func switchCategory(_ cat: UInt8) {
-        category = cat
-        query = ""
-        selected = 0
-        scrollRow = 0
-    }
-
-    public func selectedItem() -> EmojiItem? {
-        guard selected >= 0 && selected < items.count else { return nil }
-        return items[selected]
+    public func switchCategory(_ engine: ImeEngine, _ cat: UInt8) {
+        core?.switchCategory(engine, cat)
+        refresh()
     }
 
     public func scrollBy(_ deltaRows: Int) {
-        let totalRows = (items.count + Self.cols - 1) / Self.cols
-        let maxScroll = max(0, totalRows - Self.visibleRows)
-        scrollRow = min(max(0, scrollRow + deltaRows), maxScroll)
+        core?.scroll(rows: deltaRows)
+        refresh()
     }
 
-    private func ensureVisible() {
-        let row = selected / Self.cols
-        if row < scrollRow {
-            scrollRow = row
-        } else if row >= scrollRow + Self.visibleRows {
-            scrollRow = row + 1 - Self.visibleRows
-        }
+    /// Mục đang chọn nếu nó đang hiện.
+    public func selectedItem() -> EmojiItem? {
+        let k = selected - firstVisible
+        guard k >= 0 && k < visibleItems.count else { return nil }
+        return visibleItems[k]
     }
 
-    /// Xử lý phím theo macOS hardware keyCode (Esc=53, Return=36, Tab=48, Backspace=51,
-    /// Left=123, Right=124, Down=125, Up=126) và ký tự in được.
-    public func handleKey(keyCode: UInt16, chars: String?, shift: Bool) -> EmojiPickerAction {
+    /// Click ô thứ `k` trong phần đang hiện ⇒ glyph (MRU + Dream RSI đã ghi), panel đóng.
+    public func pick(_ engine: ImeEngine, visibleIndex k: Int) -> String? {
+        guard let core = core, k >= 0, k < visibleItems.count else { return nil }
+        let result = core.pick(engine, index: firstVisible + k)
+        refresh()
+        if case let .commit(glyph) = result { return glyph }
+        return nil
+    }
+
+    /// Xử lý phím theo macOS hardware keyCode (Esc=53, Return=36, Keypad Enter=76, Tab=48,
+    /// Backspace=51, Left=123, Right=124, Down=125, Up=126) và ký tự in được.
+    public func handleKey(_ engine: ImeEngine, keyCode: UInt16, chars: String?, shift: Bool) -> EmojiPickerAction {
+        guard let core = core else { return .close }
+        let key: EmojiPickerKey
+        var ch: UInt32 = 0
         switch keyCode {
-        case 53: // Escape
-            close()
-            return .close
-        case 36, 76: // Return / Keypad Enter
-            if let item = selectedItem() {
-                close()
-                return .commit(item.glyph)
-            }
-            close()
-            return .close
-        case 48: // Tab
-            let cur = Self.tabs.firstIndex { $0.id == category } ?? 0
-            let next = shift ? (cur + Self.tabs.count - 1) % Self.tabs.count : (cur + 1) % Self.tabs.count
-            switchCategory(Self.tabs[next].id)
-            return .reload(query: query, category: category)
-        case 51: // Backspace
-            if !query.isEmpty {
-                query.removeLast()
-                selected = 0
-                scrollRow = 0
-                return .reload(query: query, category: category)
-            }
-            return .redraw
-        case 123: // Left
-            if selected > 0 { selected -= 1; ensureVisible() }
-            return .redraw
-        case 124: // Right
-            if selected + 1 < items.count { selected += 1; ensureVisible() }
-            return .redraw
-        case 126: // Up
-            if selected >= Self.cols { selected -= Self.cols; ensureVisible() }
-            return .redraw
-        case 125: // Down
-            if !items.isEmpty {
-                selected = min(selected + Self.cols, items.count - 1)
-                ensureVisible()
-            }
-            return .redraw
+        case 53: key = .escape
+        case 36, 76: key = .enter
+        case 48: key = shift ? .shiftTab : .tab
+        case 51: key = .backspace
+        case 123: key = .left
+        case 124: key = .right
+        case 126: key = .up
+        case 125: key = .down
         default:
-            if let s = chars, let scalar = s.unicodeScalars.first, scalar.value >= 0x20, query.count < 32 {
-                query.append(Character(scalar))
-                selected = 0
-                scrollRow = 0
-                return .reload(query: query, category: category)
+            guard let s = chars, let scalar = s.unicodeScalars.first, scalar.value >= 0x20,
+                  scalar.value != 0x7F else {
+                return .redraw
             }
-            return .redraw
+            key = .char
+            ch = scalar.value
         }
+        let result = core.key(engine, key, ch: ch)
+        refresh()
+        switch result {
+        case let .commit(glyph): return .commit(glyph)
+        case .closed, .notOpen: return .close
+        case .redraw: return .redraw
+        }
+    }
+
+    private func refresh() {
+        snap = core?.snapshot() ?? EmojiPickerSnapshot()
     }
 }
 
@@ -156,8 +135,10 @@ public final class EmojiPickerPanel {
     private static let panelHeight: CGFloat = 316
 
     public let model = EmojiPickerModel()
+    /// Glyph người dùng click chọn (MRU + Dream RSI đã ghi) — controller chỉ chèn.
     public var onSelectGlyph: ((String) -> Void)?
-    public var onSwitchCategory: ((UInt8) -> Void)?
+    /// Engine của controller (nguồn tìm kiếm/MRU của bộ chọn dùng chung).
+    public var engineProvider: (() -> ImeEngine?)?
 
     private var panel: NSPanel?
     private var canvas: EmojiCanvasView?
@@ -166,9 +147,9 @@ public final class EmojiPickerPanel {
 
     public var isVisible: Bool { model.visible }
 
-    public func show(at anchor: NSPoint?, items: [EmojiItem]) {
-        model.open()
-        model.setItems(items)
+    public func show(at anchor: NSPoint?) {
+        guard let engine = engineProvider?() else { return }
+        model.open(engine)
         ensurePanel()
         guard let panel = panel, let canvas = canvas else { return }
         canvas.needsDisplay = true
@@ -182,17 +163,16 @@ public final class EmojiPickerPanel {
         panel?.orderOut(nil)
     }
 
-    public func updateItems(_ items: [EmojiItem]) {
-        model.setItems(items)
-        canvas?.needsDisplay = true
-    }
-
     public func handleKey(keyCode: UInt16, chars: String?, shift: Bool) -> EmojiPickerAction {
-        let action = model.handleKey(keyCode: keyCode, chars: chars, shift: shift)
+        guard let engine = engineProvider?() else {
+            hide()
+            return .close
+        }
+        let action = model.handleKey(engine, keyCode: keyCode, chars: chars, shift: shift)
         switch action {
         case .close, .commit:
             panel?.orderOut(nil)
-        case .redraw, .reload:
+        case .redraw:
             canvas?.needsDisplay = true
         }
         return action
@@ -223,16 +203,16 @@ public final class EmojiPickerPanel {
         fx.layer?.masksToBounds = true
 
         let view = EmojiCanvasView(frame: frame, model: model)
-        view.onPickCell = { [weak self] idx in
-            guard let self = self, idx >= 0 && idx < self.model.items.count else { return }
-            let glyph = self.model.items[idx].glyph
-            self.hide()
+        view.onPickCell = { [weak self] k in
+            guard let self = self, let engine = self.engineProvider?() else { return }
+            guard let glyph = self.model.pick(engine, visibleIndex: k) else { return }
+            self.panel?.orderOut(nil)
             self.onSelectGlyph?(glyph)
         }
         view.onPickTab = { [weak self] cat in
-            guard let self = self else { return }
-            self.model.switchCategory(cat)
-            self.onSwitchCategory?(cat)
+            guard let self = self, let engine = self.engineProvider?() else { return }
+            self.model.switchCategory(engine, cat)
+            self.canvas?.needsDisplay = true
         }
         fx.addSubview(view)
         p.contentView = fx
@@ -254,6 +234,7 @@ public final class EmojiPickerPanel {
 
 private final class EmojiCanvasView: NSView {
     private let model: EmojiPickerModel
+    /// Chỉ số ô trong phần ĐANG HIỆN (0 ..< cols × visibleRows).
     var onPickCell: ((Int) -> Void)?
     var onPickTab: ((UInt8) -> Void)?
 
@@ -300,9 +281,9 @@ private final class EmojiCanvasView: NSView {
         if pt.y >= gridTop && pt.y < gridBottom && pt.x >= padX && pt.x < padX + CGFloat(EmojiPickerModel.cols) * cellW {
             let col = Int((pt.x - padX) / cellW)
             let row = Int((pt.y - gridTop) / cellH)
-            let idx = (model.scrollRow + row) * EmojiPickerModel.cols + col
-            if idx >= 0 && idx < model.items.count {
-                onPickCell?(idx)
+            let k = row * EmojiPickerModel.cols + col
+            if k >= 0 && k < model.visibleItems.count {
+                onPickCell?(k)
             }
         }
     }
@@ -341,7 +322,7 @@ private final class EmojiCanvasView: NSView {
             (tab.icon as NSString).draw(in: tr.offsetBy(dx: 0, dy: 6), withAttributes: tabAttrs)
         }
 
-        // Lưới 8×5 Apple Color Emoji.
+        // Lưới 8×5 Apple Color Emoji — phần ĐANG HIỆN của bộ chọn dùng chung.
         let gridTop = headerH + tabsH + 4
         let emojiStyle = NSMutableParagraphStyle()
         emojiStyle.alignment = .center
@@ -349,26 +330,25 @@ private final class EmojiCanvasView: NSView {
             .font: NSFont.systemFont(ofSize: 22),
             .paragraphStyle: emojiStyle,
         ]
-        let start = model.scrollRow * EmojiPickerModel.cols
-        for row in 0..<EmojiPickerModel.visibleRows {
-            for col in 0..<EmojiPickerModel.cols {
-                let idx = start + row * EmojiPickerModel.cols + col
-                guard idx < model.items.count else { break }
-                let cell = NSRect(
-                    x: padX + CGFloat(col) * cellW + 2,
-                    y: gridTop + CGFloat(row) * cellH + 2,
-                    width: cellW - 4,
-                    height: cellH - 4
-                )
-                if idx == model.selected {
-                    NSColor.controlAccentColor.withAlphaComponent(0.28).setFill()
-                    NSBezierPath(roundedRect: cell, xRadius: 6, yRadius: 6).fill()
-                }
-                (model.items[idx].glyph as NSString).draw(
-                    in: cell.offsetBy(dx: 0, dy: 5),
-                    withAttributes: emojiAttrs
-                )
+        let items = model.visibleItems
+        for (k, item) in items.enumerated() {
+            let row = k / EmojiPickerModel.cols
+            let col = k % EmojiPickerModel.cols
+            guard row < EmojiPickerModel.visibleRows else { break }
+            let cell = NSRect(
+                x: padX + CGFloat(col) * cellW + 2,
+                y: gridTop + CGFloat(row) * cellH + 2,
+                width: cellW - 4,
+                height: cellH - 4
+            )
+            if model.firstVisible + k == model.selected {
+                NSColor.controlAccentColor.withAlphaComponent(0.28).setFill()
+                NSBezierPath(roundedRect: cell, xRadius: 6, yRadius: 6).fill()
             }
+            (item.glyph as NSString).draw(
+                in: cell.offsetBy(dx: 0, dy: 5),
+                withAttributes: emojiAttrs
+            )
         }
 
         // Thanh chân: shortcode + phím tắt.
@@ -376,8 +356,10 @@ private final class EmojiCanvasView: NSView {
         let footerText: String
         if let item = model.selectedItem() {
             footerText = ":\(item.shortcode):  ·  Enter chèn · Tab đổi nhóm · Esc đóng"
-        } else {
+        } else if model.total == 0 {
             footerText = "Không tìm thấy emoji  ·  Esc đóng"
+        } else {
+            footerText = "Enter chèn · 1-9 chọn nhanh · Tab đổi nhóm · Esc đóng"
         }
         let footerAttrs: [NSAttributedString.Key: Any] = [
             .font: NSFont.systemFont(ofSize: 11),

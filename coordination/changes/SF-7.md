@@ -33,8 +33,12 @@
   mũi tên, chọn nhanh, tải kết quả) — chỉ còn ánh xạ phím Linux ⇒ `IME_EPK_KEY_*`, chép view vào `lc_emoji_picker`
   cho IBus/Fcitx5 vẽ (API `lc_emoji_*` giữ nguyên, engine.c/engine.cpp KHÔNG đổi) và dòng aux; bộ chọn dùng chung
   chỉ sống khi bảng mở (giải phóng ở mọi đường đóng). `textvn-cli verify`: 46 export, 20 hằng, 2 struct, sizeof/offset.
-- **Phần 2b (sau)**: macOS `EmojiPickerModel`/`EmojiPickerPanel` gọi C ABI (cần vòng ci-macos — máy dev không có
-  Swift); rồi chuyển nhãn/biểu tượng nhóm vào `data/ui/strings.toml` (SF-9).
+- **Phần 2b — macOS dùng bản chung**: `CoreBridge/EmojiPickerCore.swift` bọc `ime_emoji_picker_*` (đọc view bằng
+  `withUnsafeBytes`); `EmojiPickerModel` chỉ còn ánh xạ keyCode macOS ⇒ `EmojiPickerKey` + giữ ảnh chụp để vẽ; canvas
+  vẽ phần đang hiện (`visibleItems` + `firstVisible`); controller KHÔNG còn gọi `emojiSearch`/`emojiRecordUse` (bộ chọn
+  chung ghi MRU + Dream RSI — tránh đếm hai lần); xoá 2 wrapper cũ khỏi CoreBridge (một đường duy nhất). Hành vi macOS
+  đổi theo luật chung: phím số 1..9 chọn nhanh khi ô tìm rỗng. Test `EmojiPickerSharedTests` (4 ca, engine thật).
+  Còn lại: nhãn/biểu tượng nhóm (`CATEGORY_TABS`, `CATEGORY_NAMES`, `tabs`) vào `data/ui/strings.toml` (SF-9).
 
 ## EN
 - **SF-7 part 1 — ONE shared Emoji picker state machine (P0-6 §5, G22)**: `session/src/emoji.rs`
@@ -73,8 +77,13 @@
   ⇒ `IME_EPK_KEY_*`, copies the view into `lc_emoji_picker` for IBus/Fcitx5 to draw (the `lc_emoji_*` API is unchanged,
   engine.c/engine.cpp NOT touched) and builds the aux line; the shared picker only lives while the panel is open (freed
   on every close path). `textvn-cli verify`: 46 exports, 20 constants, 2 structs, sizeof/offset.
-- **Part 2b (later)**: macOS `EmojiPickerModel`/`EmojiPickerPanel` call the C ABI (needs ci-macos rounds — no Swift on
-  the dev machine); then move the category labels/icons into `data/ui/strings.toml` (SF-9).
+- **Part 2b — macOS uses the shared picker**: `CoreBridge/EmojiPickerCore.swift` wraps `ime_emoji_picker_*` (reads the
+  view with `withUnsafeBytes`); `EmojiPickerModel` only maps macOS keyCodes ⇒ `EmojiPickerKey` and keeps the drawing
+  snapshot; the canvas draws the visible part (`visibleItems` + `firstVisible`); the controller NO longer calls
+  `emojiSearch`/`emojiRecordUse` (the shared picker records MRU + Dream RSI — no double counting); the 2 old wrappers are
+  removed from CoreBridge (one path only). macOS behaviour follows the shared rules: digits 1..9 quick-pick while the
+  search box is empty. Test `EmojiPickerSharedTests` (4 cases, real engine). Remaining: the category labels/icons
+  (`CATEGORY_TABS`, `CATEGORY_NAMES`, `tabs`) into `data/ui/strings.toml` (SF-9).
 
 ## Kiểm thử / Testing
 - `cargo test -p textvn-session` = 72 passed, gồm 14 test `sf7_*` (đóng không xử lý phím; mở nhóm Gần đây; Esc

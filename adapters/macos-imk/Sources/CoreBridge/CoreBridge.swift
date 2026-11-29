@@ -201,7 +201,8 @@ public struct SentenceFixPlan: Equatable {
 
 /// Một instance engine. **Không thread-safe** — chủ thread sở hữu gọi toàn bộ API.
 public final class ImeEngine {
-    private var instance: OpaquePointer?
+    /// `internal` get: `EmojiPickerCore` (cùng module) truyền engine cho C ABI bộ chọn dùng chung.
+    private(set) var instance: OpaquePointer?
     private var spellProviderRef: AnyObject?
 
     /// `configJSON == nil` → engine chạy config mặc định (P0-2 §1: config sai
@@ -318,51 +319,7 @@ public final class ImeEngine {
         return String(cString: buf)
     }
 
-    /// P12: tìm kiếm emoji song ngữ VI/EN không dấu + MRU từ `ime_emoji_search`.
-    public func emojiSearch(query: String, category: UInt8, limit: UInt32 = 120) -> [EmojiItem] {
-        var outBuf = [UInt8](repeating: 0, count: 8192)
-        var outLen: Int = 0
-        let qBytes = Array(query.utf8)
-        let rc: Int32 = qBytes.withUnsafeBufferPointer { qPtr in
-            outBuf.withUnsafeMutableBufferPointer { oPtr in
-                ime_emoji_search(
-                    instance,
-                    qBytes.isEmpty ? nil : qPtr.baseAddress,
-                    qBytes.count,
-                    category,
-                    limit,
-                    oPtr.baseAddress,
-                    oPtr.count,
-                    &outLen
-                )
-            }
-        }
-        guard rc == FFI.ok, outLen > 0,
-              let text = String(bytes: outBuf.prefix(outLen), encoding: .utf8) else {
-            return []
-        }
-        var items: [EmojiItem] = []
-        for line in text.split(separator: "\n") {
-            let cols = line.split(separator: "\t")
-            if cols.count >= 3, let cat = UInt8(cols[2]) {
-                items.append(EmojiItem(
-                    glyph: String(cols[0]),
-                    shortcode: String(cols[1]),
-                    category: cat
-                ))
-            }
-        }
-        return items
-    }
-
-    /// P12 + G19: ghi nhận emoji vừa chọn vào MRU và Dream RSI.
-    public func emojiRecordUse(_ glyph: String) {
-        let bytes = Array(glyph.utf8)
-        guard !bytes.isEmpty else { return }
-        bytes.withUnsafeBufferPointer { ptr in
-            _ = ime_emoji_record_use(instance, ptr.baseAddress, bytes.count)
-        }
-    }
+    // SF-7: tìm + ghi MRU/Dream RSI của bộ chọn Emoji đi qua `EmojiPickerCore` (C ABI dùng chung).
 
     /// OP-007b · R2-139: `ime_convert_selection` — chuyển mã vùng bôi đen theo
     /// kiểu gõ + bảng mã của instance (chữ lạ do đọc nhầm UTF-8, bảng mã cũ →
