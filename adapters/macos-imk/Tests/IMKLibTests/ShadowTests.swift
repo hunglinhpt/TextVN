@@ -152,7 +152,7 @@ final class ShadowTests: XCTestCase {
         let corpus: [(String, String?)] = [
             ("vieejt nam ", "việt nam "),
             ("tieesng vieejt ", "tiếng việt "),
-            ("xin chaof caacs banj.", "xin chào các bạn."),
+            ("xin chaof cacs banj.", "xin chào các bạn."),
             (" dduwowcj khoong ", " được không "),
             ("nguwowif ", "người "),
             ("Hoaf Bifnh ", nil),
@@ -165,7 +165,8 @@ final class ShadowTests: XCTestCase {
                 try type(input, into: c, doc: doc)
                 if let expected {
                     XCTAssertTrue(doc.text.hasSuffix(expected),
-                                  "\(config): gõ \(input.debugDescription) phải ra \(expected.debugDescription)")
+                                  "\(config): gõ \(input.debugDescription) phải ra \(expected.debugDescription), "
+                                  + "được \(String(doc.text.suffix(expected.count + 6)).debugDescription)")
                 }
             }
             let st = shadow.stats
