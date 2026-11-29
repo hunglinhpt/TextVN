@@ -306,6 +306,12 @@ pub fn derive(mut events: Vec<Event>) -> State {
         match field(ev, "kind") {
             "claim" => {
                 st.finished.remove(&task);
+                // E109: tiếp quản ⇒ giữ chỗ của chủ cũ cho task này hết hiệu lực (không chờ lease giờ).
+                if let Some(prev) = st.claims.get(&task).filter(|c| c.agent != agent) {
+                    let prev = prev.agent.clone();
+                    st.reservations
+                        .retain(|r| !(r.agent == prev && r.task == task));
+                }
                 st.claims.insert(
                     task,
                     Claim::task_claim(agent, t, field(ev, "msg").to_string()),
@@ -347,8 +353,9 @@ pub fn derive(mut events: Vec<Event>) -> State {
                         field(ev, "commit").to_string(),
                     ),
                 );
-                st.reservations
-                    .retain(|r| !(r.agent == agent && r.task == task));
+                // E109: task đã nhả ⇒ MỌI giữ chỗ gắn với nó hết hiệu lực (kể cả của chủ cũ trước khi bị
+                // tiếp quản) — trước đây chỉ bỏ của người nhả, phần còn lại "sống lại" theo lease giờ.
+                st.reservations.retain(|r| r.task != task);
             }
             "reserve" => {
                 for p in field(ev, "paths").split(';').filter(|p| !p.is_empty()) {
@@ -1259,6 +1266,51 @@ mod tests {
         assert!(
             validate(&st, a_hb, T0 + 800).is_err(),
             "đã giao thì không còn quyền"
+        );
+    }
+
+    /// E109: tiếp quản rồi nhả task ⇒ giữ chỗ cũ của chủ trước KHÔNG sống lại theo lease giờ.
+    #[test]
+    fn e109_reservations_of_taken_over_or_released_task_stay_dead() {
+        let res_a = e(&[
+            ("kind", "reserve"),
+            ("agent", "a"),
+            ("task", "T"),
+            ("paths", "core/src/lib.rs"),
+            ("epoch", &(T0 + 5).to_string()),
+        ]);
+        let take = e(&[
+            ("kind", "claim"),
+            ("agent", "b"),
+            ("task", "T"),
+            ("epoch", &(T0 + BLOCK_SECS + 1).to_string()),
+        ]);
+        let p = vec!["core/src/lib.rs".to_string()];
+        let st = derive(vec![claim("a", "T", T0), res_a.clone(), take.clone()]);
+        assert!(
+            st.reservations.iter().all(|r| r.agent != "a"),
+            "tiếp quản xoá giữ chỗ chủ cũ"
+        );
+        let rel = e(&[
+            ("kind", "release"),
+            ("agent", "b"),
+            ("task", "T"),
+            ("status", "done"),
+            ("epoch", &(T0 + BLOCK_SECS + 60).to_string()),
+        ]);
+        // Agent thứ ba giữ chỗ dưới cùng nhãn task khi b đang làm ⇒ b nhả task thì cũng hết.
+        let res_c = e(&[
+            ("kind", "reserve"),
+            ("agent", "c"),
+            ("task", "T"),
+            ("paths", "core/src/lib.rs"),
+            ("epoch", &(T0 + BLOCK_SECS + 10).to_string()),
+        ]);
+        let st = derive(vec![claim("a", "T", T0), res_a, take, res_c, rel]);
+        assert!(
+            guard_conflicts(&st, "d", &p, T0 + BLOCK_SECS + 120).is_empty(),
+            "task đã nhả ⇒ không còn giữ chỗ nào sống lại: {:?}",
+            st.reservations
         );
     }
 
