@@ -1,3 +1,15 @@
+textvn (0.2.98-0ppa1) noble; urgency=medium
+
+  * Grammar assistant from one textvn-session source on all platforms; Mode 2
+    auto-fix now works on macOS Preedit (E116) and Fcitx5 (E115); one Linux
+    key-mapping source (SF-10..SF-14).
+  * Personal word profile consolidated within the session with the same rule
+    as the saved config (RSI-6); slow path poll_idle for the session (LOOP-1).
+  * Wayland input-method-v2 backend for wlroots, CI-verified only (WL-1).
+  * textvn config init honours XDG_CONFIG_HOME (E114).
+
+ -- Linh Bui Hung <hunglinhpt@gmail.com>  Mon, 30 Nov 2026 03:00:00 +0700
+
 textvn (0.2.97-0ppa1) noble; urgency=medium
 
   * Native Windows ARM64 (installer, portable, arm64 msix, x64+arm64

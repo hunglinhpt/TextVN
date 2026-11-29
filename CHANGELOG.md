@@ -7,6 +7,109 @@ và dự án này tuân thủ [Semantic Versioning](https://semver.org/spec/v2.0
 
 ---
 
+## [0.2.98] — 2026-11-30
+
+> Release candidate — mọi file đã ký GPG + Sigstore; Windows chưa có Authenticode, macOS chưa
+> notarization (`docs/release/signing.md`). Bản gộp (G23) của mọi thay đổi kể từ 0.2.97 (`coordination/changes/`).
+
+**Nghiệp vụ cũ giữ nguyên — kiểm chứng trước khi phát hành**: cùng luồng phím như lần 0.2.97 (corpus văn phòng
+VI/EN + dữ liệu cụm từ, có/không gợi ý, có Backspace/Esc, fuzz 4 kiểu gõ, có Tab) cộng một luồng bật tự học + drain
+mỗi 2.000 phím — engine 0.2.97 và 0.2.98: **12,3 triệu dòng hành động/preedit/cờ/văn bản giống hệt từng byte**;
+chữ mờ của luồng Tab giống hệt; chỉ luồng tự học có chữ mờ khác (59.254/600.000 phím), bắt đầu đúng sau lần drain
+đầu tiên — là hồ sơ cá nhân được hợp nhất (RSI-6), không phải thay đổi ngoài ý muốn.
+
+### Thêm / Added
+
+- **Backend Wayland input-method-v2 cho wlroots (WL-1, chỉ kiểm trên CI — chưa đóng gói)**: crate
+  `adapters/linux-wayland-im` (Rust, trên `textvn-session`): `zwp_input_method_v2` + keyboard grab + libxkbcommon,
+  bàn phím ảo trả phím không bị ăn; ánh xạ phím một nguồn `session::xkb`. Workflow `ci-wayland`: Sway headless +
+  app thử `text-input-v3` + `wtype` — đối chứng tắt tiếng Việt ra phím thô, 3/3 ca Telex ra đúng.
+- **Ký Developer ID + notarize macOS sẵn sàng (ARM-M3)**: `scripts/macos-signing-keychain.sh` + bước trong
+  `release.yml` (chưa có secret Apple ⇒ cảnh báo, bản phát hành vẫn ra); ci-macos chạy self-test bằng chứng thư tự
+  ký mỗi commit (ký → verify → đột biến 1 byte phải đỏ → thiếu secret phải bỏ qua).
+- **Đường chậm của session (LOOP-1)**: hàng đợi việc có số thế hệ (`session/src/idle.rs`), `Session::poll_idle` —
+  kiểm câu lúc dừng gõ rời đường phím khi adapter bật (mặc định tắt = như cũ); C ABI
+  `ime_session_set_idle_poll` / `ime_session_poll_idle`.
+- **Trợ lý một nguồn cho 3 OS (SF-10…SF-14)**: Trợ lý trong `textvn-session` một nguồn cho 3 OS: shadow so cả kết quả kiểm câu (trường `assist`), loại kiểm `Idle` chung (E112), Ctrl+Space khi đang soạn (chốt từ rồi sửa ở timer), C ABI session nạp `config.assist`; ánh xạ phím Linux một nguồn `ime_keysym_to_vk_ch` (G22, 79 export); sửa E116 (macOS chiến lược Preedit mất ngữ cảnh câu ở mỗi cuối từ ⇒ Trợ lý Mode 2 không tự sửa ở `.`) và E115 (Fcitx5 so D12 trên cache surrounding trước phím ⇒ Mode 2 không tự sửa); e2e Fcitx5 gõ thật trên Xfce/X11 (Mousepad) và XCTest `handle(NSEvent)` cho Trợ lý macOS.
+
+### Thay đổi / Changed
+
+- **Hồ sơ từ cá nhân hợp nhất ngay trong phiên (RSI-6)**: mỗi lần lưu hồ sơ, engine dựng lại danh sách bằng đúng luật
+  hợp nhất của config (một nguồn `core::post::style_consolidate`) — gõ lại cùng nội dung trong phiên tiết kiệm VI
+  9,6% → **11,4%**, EN 9,3% → **17,1%** (bằng mức sau khởi động lại); KSR chung không đổi.
+
+### Sửa / Fixed
+
+- **E114**: `textvn config init` bỏ qua `XDG_CONFIG_HOME` (ghi config vào chỗ bộ gõ không đọc) — một nguồn
+  `textvn_config::config_path` cho CLI, doctor và adapter Rust.
+- **E111 / E113 / E117 (CI)**: baseline hiệu năng ARM ghi lại từ số đo CI; trap của self-test ký macOS; crate
+  Wayland làm `cargo test --workspace` đỏ trên runner Linux thiếu `libxkbcommon-dev` (phần Wayland sau feature
+  `wayland`). **E86** cho ci-macos (nhóm concurrency theo từng commit).
+
+**Xu hướng KPI chất lượng (BIZ-3, `cargo xtask quality-trend`)** — KPI không tụt; corpus đánh giá đổi nên các ô Dream RSI
+là baseline mới (`n/a (corpus đổi)`):
+
+| KPI | 0.2.97 | 0.2.98 |
+|---|---|---|
+| KSR tổng / VI / EN | 7.3% / 7.9% / 5.7% | 7.3% / 7.9% / 5.7% |
+| Precision chữ mờ · nhiễu (trên 100 phím) | 17.6% · 23.7 | 17.6% · 23.7 |
+| Chấp nhận gợi ý | 395 | 395 |
+| Trợ lý ngữ pháp — recall · FP câu sạch | 83.7% · 0 | 83.7% · 0 |
+| Mã lỗi đã sửa · nợ hồi quy · rò rỉ eval | 256 · 0 · 0 | 263 ↑ · 0 · 0 |
+
+**English** — 0.2.98:
+
+> Release candidate — every file is GPG + Sigstore signed; Windows has no Authenticode yet, macOS is not
+> notarized (`docs/release/signing.md`). One batched release (G23) of all changes since 0.2.97 (`coordination/changes/`).
+
+**Existing behaviour preserved — verified before release**: the same key streams as for 0.2.97 (VI/EN office
+corpora + phrase data, with and without suggestions, with Backspace/Esc, fuzz over 4 input methods, with Tab) plus a
+stream with learning on and a drain every 2,000 keys — engines 0.2.97 and 0.2.98: **12.3 million lines of
+action/preedit/flags/text byte-identical**; the Tab stream's ghosts are identical; only the learning stream has
+different ghosts (59,254/600,000 keys), starting exactly after the first drain — the personal profile being
+consolidated (RSI-6), not an unintended change.
+
+### Added
+
+- **Wayland input-method-v2 backend for wlroots (WL-1, CI-verified only — not packaged yet)**: crate
+  `adapters/linux-wayland-im` (Rust, on `textvn-session`): `zwp_input_method_v2` + keyboard grab + libxkbcommon, a
+  virtual keyboard gives unconsumed keys back; key mapping from one source `session::xkb`. Workflow `ci-wayland`:
+  headless Sway + a `text-input-v3` test app + `wtype` — the control with Vietnamese off yields raw keys, 3/3 Telex
+  cases come out right.
+- **macOS Developer ID signing + notarization ready (ARM-M3)**: `scripts/macos-signing-keychain.sh` + a step in
+  `release.yml` (no Apple secrets yet ⇒ a warning, the release still ships); ci-macos runs a self-test with a
+  self-signed certificate on every commit (sign → verify → a 1-byte mutation must fail → missing secrets must skip).
+- **Session slow path (LOOP-1)**: a generation-numbered job queue (`session/src/idle.rs`), `Session::poll_idle` — the
+  stop-typing sentence check leaves the key path when an adapter opts in (default off = as before); C ABI
+  `ime_session_set_idle_poll` / `ime_session_poll_idle`.
+- **One assistant source for 3 OSes (SF-10…SF-14)**: the assistant runs from one `textvn-session` source on all three OSes: the shadow also compares sentence-check results (field `assist`), a shared `Idle` check kind (E112), Ctrl+Space while composing (commit the word, fix at a timer), and the session C ABI loads `config.assist`. Linux key mapping now comes from one source, `ime_keysym_to_vk_ch` (G22, 79 exports). Fixed E116 (on macOS with the Preedit strategy the sentence context was lost at every word end, so assistant Mode 2 never auto-fixed at `.`) and E115 (Fcitx5 checked D12 against the pre-key surrounding cache, so Mode 2 never auto-fixed). Added Fcitx5 real-typing e2e on Xfce/X11 (Mousepad) and an XCTest `handle(NSEvent)` for the macOS assistant.
+
+### Changed
+
+- **Personal word profile consolidated within the session (RSI-6)**: on every profile save the engine rebuilds the
+  list with exactly the config's consolidation rule (one source `core::post::style_consolidate`) — retyping the same
+  content in the same session saves VI 9.6% → **11.4%**, EN 9.3% → **17.1%** (the after-restart level); overall KSR
+  unchanged.
+
+### Fixed
+
+- **E114**: `textvn config init` ignored `XDG_CONFIG_HOME` (wrote the config where the input method does not read it)
+  — one source `textvn_config::config_path` for the CLI, doctor and Rust adapters.
+- **E111 / E113 / E117 (CI)**: ARM perf baseline re-recorded from CI measurements; the macOS signing self-test trap;
+  the Wayland crate broke `cargo test --workspace` on Linux runners without `libxkbcommon-dev` (Wayland part behind
+  feature `wayland`). **E86** for ci-macos (per-commit concurrency group).
+
+**Quality KPI trend (BIZ-3, `cargo xtask quality-trend`)** — no KPI dropped; the evaluation corpus changed, so the Dream RSI
+cells are a new baseline (`n/a (corpus đổi)`):
+
+| KPI | 0.2.97 | 0.2.98 |
+|---|---|---|
+| Overall / VI / EN KSR | 7.3% / 7.9% / 5.7% | 7.3% / 7.9% / 5.7% |
+| Ghost precision · noise (per 100 keys) | 17.6% · 23.7 | 17.6% · 23.7 |
+| Suggestion accepts | 395 | 395 |
+| Grammar assistant — recall · FP on clean sentences | 83.7% · 0 | 83.7% · 0 |
+| Fixed error codes · regression debt · eval leaks | 256 · 0 · 0 | 263 ↑ · 0 · 0 |
+
 ## [0.2.97] — 2026-11-29
 
 > Release candidate — mọi file đã ký GPG + Sigstore; Windows chưa có Authenticode, macOS chưa
@@ -4589,6 +4692,7 @@ git push origin v0.1.0
 ```
 
 [Unreleased]: https://github.com/hunglinhpt/TextVN/compare/v0.2.91...HEAD
+[0.2.98]: https://github.com/hunglinhpt/TextVN/compare/v0.2.97...v0.2.98
 [0.2.97]: https://github.com/hunglinhpt/TextVN/compare/v0.2.96...v0.2.97
 [0.2.96]: https://github.com/hunglinhpt/TextVN/compare/v0.2.95...v0.2.96
 [0.2.95]: https://github.com/hunglinhpt/TextVN/compare/v0.2.94...v0.2.95

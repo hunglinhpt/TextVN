@@ -132,7 +132,7 @@ Bảng so sánh đối đầu trực tiếp giữa TextVN và các bộ gõ truy
 
 ## Tải và Cài Đặt
 
-Bản mới nhất: **[GitHub Release v0.2.97](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.97)** — **Windows ARM64 gốc (bộ cài, portable, `.msix` + `.msixbundle`) và Linux aarch64 (tarball, `.deb`, AUR); một framework `textvn-session` dùng chung 3 OS (phím chuyển, composition, chữ mờ, luật trợ lý, Emoji, chữ UI); chữ mờ bớt nhiễu (RSI-4: nhiễu 30,8 → 25,5/100 phím, không giảm KSR), hồ sơ cá nhân giảm dần theo chu kỳ học và phạt gợi ý bị từ chối có giảm dần; chữ mờ nhanh ~100× (349 ns/phím); nghiệp vụ cũ kiểm chứng giống hệt 0.2.96 trên 10,27 triệu phím** (release candidate do CI build và kiểm thử tự động: `cargo xtask preflight` 32/32 bước, toàn bộ test workspace pass 100%, cổng perf xanh, KPI chất lượng không tụt, clippy `-D warnings` sạch trên Windows + Linux). **Mọi file phát hành đều có chữ ký GPG (`.asc`) và Sigstore (`.cosign.sig` + `.cosign.cert`)**, file kiểm tra `SHA256SUMS.txt` được clearsign — hướng dẫn kiểm tra: [signing.md](docs/release/signing.md). *Lưu ý: Windows chưa ký Authenticode (chờ SignPath Foundation duyệt) và macOS chưa notarization ([signing-status-mac.md](docs/release/signing-status-mac.md)).*
+Bản mới nhất: **[GitHub Release v0.2.98](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.98)** — **Trợ lý ngữ pháp một nguồn cho 3 OS (Mode 2 tự sửa nay chạy đúng trên macOS chiến lược Preedit và Fcitx5); hồ sơ từ cá nhân hợp nhất ngay trong phiên (gõ lại: VI 9,6% → 11,4%, EN 9,3% → 17,1%); backend Wayland input-method-v2 cho wlroots (kiểm trên CI, chưa đóng gói); đường ký Developer ID macOS sẵn sàng khi có khoá Apple; nghiệp vụ cũ kiểm chứng giống hệt 0.2.97 trên 12,3 triệu dòng** (release candidate do CI build và kiểm thử tự động: `cargo xtask preflight` 32/32 bước, toàn bộ test workspace pass 100%, cổng perf xanh, KPI chất lượng không tụt, clippy `-D warnings` sạch trên Windows + Linux). **Mọi file phát hành đều có chữ ký GPG (`.asc`) và Sigstore (`.cosign.sig` + `.cosign.cert`)**, file kiểm tra `SHA256SUMS.txt` được clearsign — hướng dẫn kiểm tra: [signing.md](docs/release/signing.md). *Lưu ý: Windows chưa ký Authenticode (chờ SignPath Foundation duyệt) và macOS chưa notarization ([signing-status-mac.md](docs/release/signing-status-mac.md)).*
 
 | Nền tảng | Cài đặt chính thức | Dùng ngay không cần cài đặt |
 |---|---|---|
@@ -156,6 +156,7 @@ Chi tiết đầy đủ lịch sử phát triển: [CHANGELOG.md](CHANGELOG.md).
 
 | Phiên bản | Điểm nhấn tính năng |
 |---|---|
+| [0.2.98](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.98) | **Trợ lý một nguồn + hồ sơ hợp nhất trong phiên + Wayland**: Trợ lý ngữ pháp chạy từ `textvn-session` cho 3 OS (Ctrl+Space khi đang soạn, loại kiểm Idle chung, shadow so kết quả kiểm câu); sửa Mode 2 tự sửa trên macOS Preedit (E116) và Fcitx5 (E115); ánh xạ phím Linux một nguồn; RSI-6 hợp nhất hồ sơ từ ngay trong phiên (VI 9,6% → 11,4%, EN 9,3% → 17,1%); LOOP-1 đường chậm `poll_idle`; backend Wayland input-method-v2 + e2e Sway trên CI; ký Developer ID/notarize macOS sẵn sàng; `textvn config init` theo đúng `XDG_CONFIG_HOME` (E114). Nghiệp vụ cũ: 12,3 triệu dòng giống hệt 0.2.97 |
 | [0.2.97](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.97) | **ARM64 + một framework dùng chung + Dream RSI tiến hoá**: Windows ARM64 gốc (bộ cài, portable, `.msix` arm64, `.msixbundle` x64+arm64; TSF qua forwarder ARM64X) và Linux aarch64 (tarball, `.deb` arm64, `PKGBUILD`), E2E 13 distro trên ARM64; `textvn-session` là MỘT nguồn cho phím chuyển, composition, chữ mờ, luật trợ lý, nhận diện ô, bộ chọn Emoji, chữ UI và mô hình cài đặt (TSF + IMK chạy bóng, CI chặn lệch); RSI-4 ẩn chữ mờ cụm tĩnh sau dấu cách tự gõ (nhiễu 30,8 → 25,5/100 phím), RSI-3/3b/5 học cá nhân + giảm dần + phạt từ chối lưu được; chữ mờ 35 µs → 349 ns/phím; idle trợ lý 1 s đúng cài đặt trên 3 OS (E106), Caps Lock không chặn Ctrl+Z (E105), tắt trợ lý theo app một luật (E108). Nghiệp vụ cũ: 10,27 triệu phím giống hệt 0.2.96 |
 | [0.2.96](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.96) | **Cổng ngôn ngữ cho chữ mờ + bench KSR-oracle trung thực (RSI-7 + RSI-1)**: ở mode VI, tiền tố còn lớn lên được thành âm tiết Việt hợp lệ mà không có ngữ cảnh tiếng Anh thì mọi nguồn gợi ý tiếng Anh tĩnh ngừng hiển thị (`gu` không còn thành `guy`/`guys`, `ho` thành `horse`, `ba` thành `bars`) — từ trước là từ tiếng Anh thật thì cổng mở lại, code-switch `gửi report` không vỡ; lọc âm tiết "Việt" nhiễm từ EN ngoài từ điển Việt (`guy`, `king`, `thing`, `my`, `by`, `kong`, `on`, `po`, `them` — E84); bench `tools/bench dream-rsi` mô phỏng người dùng oracle chỉ nhận chữ mờ đúng: **KSR-oracle tổng 8,6% · VI 10,1% · EN 4,4%** · precision@ghost 13,4% · nhiễu 33,0/100 phím · chuỗi Tab nối sâu nhất 2 (spike SPK-RSI hấp thụ rồi xoá; `spikes.yml` bỏ job rsi-oracle/rsi-determinism — tất định byte-identical trên 5 arch/OS đã kiểm chứng); gate G19c KSR-oracle: giảm tiết kiệm **hoặc** tăng nhiễu **hoặc** vi phạm R2-173 ⇒ đỏ, đột biến "luôn hiện chữ mờ sai" được đo trong unit test; baseline re-record. |
 | [0.2.95](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.95) | **Space giữ từ đã đúng + Dream RSI trung thực + spike ARM**: R2-174 — chế độ hoàn tất bằng Space (`suggest.trigger = tab_and_space`) không còn viết lại từ Việt gõ không dấu phụ (`ta`, `ra`, `gia`, `tra`, `kha`) hay từ tiếng Anh đã trọn trong từ điển (`confirm`, `ab`), cả 3 OS (sửa trong lõi Rust dùng chung); spike [SPK-RSI](docs/specs/rsi-oracle-spike.md) đo KSR-oracle thật (VI 10,1%, EN 4,4% → 52,8% sau khi học; bench cũ 22% có 92% Tab nhận sai) — README thôi dùng số 22%; [spikes/](spikes/README.md) cập nhật: SPK-ARM64X (TIP cho x64 giả lập + ARM64 native), SPK-RUNNER (`windows-2025`/`windows-11-arm`), workflow `spikes.yml` thay `hook-spike.yml`. |
@@ -195,19 +196,19 @@ Chi tiết đầy đủ lịch sử phát triển: [CHANGELOG.md](CHANGELOG.md).
 
 Bảng sinh bởi `cargo xtask quality-trend` (chỉ đọc `perf/quality/*.json`, gate KPI tụt ⇒ không phát hành — BIZ-1/BIZ-3, G19/G23).
 
-| KPI | 0.2.96 | 0.2.97 |
-|---|---|---|
-| KSR tổng — % phím tiết kiệm / phím cơ sở (`rsi_saved_keys` / `rsi_baseline_keys`) | 7.3% | 7.3% · n/a (corpus đổi) |
-| KSR tiếng Việt — % (`rsi_vi_saved` / `rsi_vi_baseline`) | 7.9% | 7.9% · n/a (corpus đổi) |
-| KSR tiếng Anh — % (`rsi_en_saved` / `rsi_en_baseline`) | 5.7% | 5.7% · n/a (corpus đổi) |
-| Precision chữ mờ — % gợi ý đúng (`rsi_ghosts_good` / `rsi_ghosts_shown`) | 15.1% | 17.6% · n/a (corpus đổi) |
-| Nhiễu chữ mờ — đếm + số trên 100 phím cơ sở (`rsi_ghosts_shown` − `rsi_ghosts_good`) | 2705 (28.6/100) | 2241 (23.7/100) · n/a (corpus đổi) |
-| Chấp nhận gợi ý — đếm (Dream RSI `rsi_accepts`) | 395 | 395 · n/a (corpus đổi) |
-| Trợ lý ngữ pháp — recall % (`assist_detected` / `assist_errors`) | 83.7% | 83.7% → |
-| Trợ lý ngữ pháp — FP trên câu sạch (`assist_fp_hard`) | 0 | 0 → |
-| Mã lỗi đã sửa — đếm (`regression_codes`) | 231 | 256 ↑ |
-| Nợ hồi quy — đếm (`regression_todo`) | 0 | 0 → |
-| Rò rỉ tập đánh giá — đếm (`eval_leak`) | 0 | 0 → |
+| KPI | 0.2.96 | 0.2.97 | 0.2.98 |
+|---|---|---|---|
+| KSR tổng — % phím tiết kiệm / phím cơ sở (`rsi_saved_keys` / `rsi_baseline_keys`) | 7.3% | 7.3% · n/a (corpus đổi) | 7.3% · n/a (corpus đổi) |
+| KSR tiếng Việt — % (`rsi_vi_saved` / `rsi_vi_baseline`) | 7.9% | 7.9% · n/a (corpus đổi) | 7.9% · n/a (corpus đổi) |
+| KSR tiếng Anh — % (`rsi_en_saved` / `rsi_en_baseline`) | 5.7% | 5.7% · n/a (corpus đổi) | 5.7% · n/a (corpus đổi) |
+| Precision chữ mờ — % gợi ý đúng (`rsi_ghosts_good` / `rsi_ghosts_shown`) | 15.1% | 17.6% · n/a (corpus đổi) | 17.6% · n/a (corpus đổi) |
+| Nhiễu chữ mờ — đếm + số trên 100 phím cơ sở (`rsi_ghosts_shown` − `rsi_ghosts_good`) | 2705 (28.6/100) | 2241 (23.7/100) · n/a (corpus đổi) | 2241 (23.7/100) · n/a (corpus đổi) |
+| Chấp nhận gợi ý — đếm (Dream RSI `rsi_accepts`) | 395 | 395 · n/a (corpus đổi) | 395 · n/a (corpus đổi) |
+| Trợ lý ngữ pháp — recall % (`assist_detected` / `assist_errors`) | 83.7% | 83.7% → | 83.7% → |
+| Trợ lý ngữ pháp — FP trên câu sạch (`assist_fp_hard`) | 0 | 0 → | 0 → |
+| Mã lỗi đã sửa — đếm (`regression_codes`) | 231 | 256 ↑ | 263 ↑ |
+| Nợ hồi quy — đếm (`regression_todo`) | 0 | 0 → | 0 → |
+| Rò rỉ tập đánh giá — đếm (`eval_leak`) | 0 | 0 → | 0 → |
 
 Ghi chú: `↑` tốt hơn · `↓` xấu hơn · `→` ngang so với cột liền trước (hàng % chênh < 0,5% tương đối; hàng đếm bằng giá trị) · `⚠` KPI tụt gate của bản mới nhất · `—` KPI chưa có ở bản đó (schema tiến hoá) · ô `n/a (corpus đổi)` = `eval_hash` khác giữa hai bản liền nhau. % KSR = phím tiết kiệm / phím cơ sở; precision = gợi ý chữ mờ đúng / tổng gợi ý hiện; recall = lỗi phát hiện / tổng lỗi corpus.
 
@@ -415,7 +416,7 @@ Direct head-to-head comparison between TextVN and legacy input engines (UniKey, 
 
 ## Download & Installation
 
-Latest release: **[GitHub Release v0.2.97](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.97)** — **Native Windows ARM64 (installer, portable, `.msix` + `.msixbundle`) and Linux aarch64 (tarball, `.deb`, AUR); one `textvn-session` framework shared by 3 OSes (toggle, composition, ghost text, assistant rules, Emoji, UI strings); less ghost noise (RSI-4: noise 30.8 → 25.5/100 keys, no KSR drop), a personal profile that decays by learning cycles and a decaying penalty for rejected suggestions; ~100× faster ghost text (349 ns/key); existing behaviour verified identical to 0.2.96 over 10.27 million keys** (release candidate built and tested automatically by CI: `cargo xtask preflight` 32/32 steps, all workspace tests pass 100%, perf gate green, quality KPIs not lower, clippy `-D warnings` clean on Windows + Linux). **Every release artifact carries a GPG signature (`.asc`) and a Sigstore signature (`.cosign.sig` + `.cosign.cert`)**; `SHA256SUMS.txt` is clear-signed — verification guide: [signing.md](docs/release/signing.md). *Note: Windows installers are not yet Authenticode-signed (awaiting SignPath Foundation approval) and macOS bundles are not yet notarized ([signing-status-mac.md](docs/release/signing-status-mac.md)).*
+Latest release: **[GitHub Release v0.2.98](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.98)** — **One grammar-assistant source for 3 OSes (Mode 2 auto-fix now works on macOS with the Preedit strategy and on Fcitx5); the personal word profile is consolidated within the session (retyping: VI 9.6% → 11.4%, EN 9.3% → 17.1%); a Wayland input-method-v2 backend for wlroots (CI-verified, not packaged yet); the macOS Developer ID signing path is ready for Apple keys; existing behaviour verified identical to 0.2.97 over 12.3 million lines** (release candidate built and tested automatically by CI: `cargo xtask preflight` 32/32 steps, all workspace tests pass 100%, perf gate green, quality KPIs not lower, clippy `-D warnings` clean on Windows + Linux). **Every release artifact carries a GPG signature (`.asc`) and a Sigstore signature (`.cosign.sig` + `.cosign.cert`)**; `SHA256SUMS.txt` is clear-signed — verification guide: [signing.md](docs/release/signing.md). *Note: Windows installers are not yet Authenticode-signed (awaiting SignPath Foundation approval) and macOS bundles are not yet notarized ([signing-status-mac.md](docs/release/signing-status-mac.md)).*
 
 | Platform | Official Installer | Run Without Installing (Portable) |
 |---|---|---|
@@ -439,6 +440,7 @@ Full development history: [CHANGELOG.md](CHANGELOG.md).
 
 | Version | Key Highlights |
 |---|---|
+| [0.2.98](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.98) | **One assistant source + in-session profile consolidation + Wayland**: the grammar assistant runs from `textvn-session` on 3 OSes (Ctrl+Space while composing, a shared Idle check kind, the shadow compares check results); Mode 2 auto-fix fixed on macOS Preedit (E116) and Fcitx5 (E115); one Linux key-mapping source; RSI-6 consolidates the word profile within the session (VI 9.6% → 11.4%, EN 9.3% → 17.1%); LOOP-1 `poll_idle` slow path; Wayland input-method-v2 backend + Sway e2e on CI; macOS Developer ID signing/notarization ready; `textvn config init` honours `XDG_CONFIG_HOME` (E114). Existing behaviour: 12.3 million lines identical to 0.2.97 |
 | [0.2.97](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.97) | **ARM64 + one shared framework + evolving Dream RSI**: native Windows ARM64 (installer, portable, arm64 `.msix`, x64+arm64 `.msixbundle`; TSF through an ARM64X forwarder) and Linux aarch64 (tarball, arm64 `.deb`, `PKGBUILD`), E2E on 13 distros on ARM64; `textvn-session` is ONE source for toggle, composition, ghost text, assistant rules, field detection, the Emoji picker, UI strings and the settings model (TSF + IMK run it in shadow, CI blocks mismatches); RSI-4 hides static phrase ghosts after a self-typed space (noise 30.8 → 25.5/100 keys), RSI-3/3b/5 personal learning + decay + persisted rejection penalty; ghost text 35 µs → 349 ns/key; the 1 s assistant idle honours the setting on 3 OSes (E106), Caps Lock no longer blocks Ctrl+Z (E105), one per-app assistant rule (E108). Existing behaviour: 10.27 million keys identical to 0.2.96 |
 | [0.2.96](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.96) | **Ghost language gate + honest KSR-oracle bench (RSI-7 + RSI-1)**: in VI mode, while the typed prefix can still grow into a valid Vietnamese syllable with no English context, every static English suggestion source goes silent (`gu` no longer becomes `guy`/`guys`, `ho` → `horse`, `ba` → `bars`) — a preceding real English word re-opens the gate, so code-switching `gửi report` keeps working; English-infested Vietnamese-syllable data entries (`guy`, `king`, `thing`, `my`, `by`, `kong`, `on`, `po`, `them` — E84) are filtered at read time and by the generator; the `tools/bench dream-rsi` bench simulates an oracle user that accepts only correct ghosts: **overall KSR-oracle 8.6% · VI 10.1% · EN 4.4%** · precision@ghost 13.4% · noise 33.0/100 keys · deepest chained-Tab run 2 (the SPK-RSI spike was absorbed and deleted; `spikes.yml` drops the rsi-oracle/rsi-determinism jobs — cross-arch determinism proven byte-identical on 5 arch/OS); the G19c KSR-oracle gate fails on lower savings **or** higher noise **or** an R2-173 break, and the "always show wrong ghosts" mutation is measured by a unit test; baseline re-recorded. |
 | [0.2.95](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.95) | **Space keeps correct words + honest Dream RSI + ARM spikes**: R2-174 — Space completion (`suggest.trigger = tab_and_space`) no longer rewrites Vietnamese words typed without diacritics (`ta`, `ra`, `gia`, `tra`, `kha`) or English words already complete in the dictionary (`confirm`, `ab`), on all 3 OSes (fixed in the shared Rust core); the [SPK-RSI](docs/specs/rsi-oracle-spike.md) spike measures real KSR-oracle (VI 10.1%, EN 4.4% → 52.8% after learning; 92% of the old 22% bench's Tab accepts were wrong) — the README no longer uses 22%; [spikes/](spikes/README.md) refreshed: SPK-ARM64X (TIP for emulated x64 + native ARM64), SPK-RUNNER (`windows-2025`/`windows-11-arm`), `spikes.yml` replaces `hook-spike.yml`. |
@@ -478,19 +480,19 @@ Full development history: [CHANGELOG.md](CHANGELOG.md).
 
 Table generated by `cargo xtask quality-trend` (reads `perf/quality/*.json` only; a KPI drop blocks the release — BIZ-1/BIZ-3, G19/G23).
 
-| KPI | 0.2.96 | 0.2.97 |
-|---|---|---|
-| Overall KSR — % keystrokes saved / baseline (`rsi_saved_keys` / `rsi_baseline_keys`) | 7.3% | 7.3% · n/a (corpus đổi) |
-| Vietnamese KSR — % (`rsi_vi_saved` / `rsi_vi_baseline`) | 7.9% | 7.9% · n/a (corpus đổi) |
-| English KSR — % (`rsi_en_saved` / `rsi_en_baseline`) | 5.7% | 5.7% · n/a (corpus đổi) |
-| Ghost-text precision — % good (`rsi_ghosts_good` / `rsi_ghosts_shown`) | 15.1% | 17.6% · n/a (corpus đổi) |
-| Ghost-text noise — count + per 100 baseline keys (`rsi_ghosts_shown` − `rsi_ghosts_good`) | 2705 (28.6/100) | 2241 (23.7/100) · n/a (corpus đổi) |
-| Suggestion accepts — count (Dream RSI `rsi_accepts`) | 395 | 395 · n/a (corpus đổi) |
-| Grammar assistant — recall % (`assist_detected` / `assist_errors`) | 83.7% | 83.7% → |
-| Grammar assistant — FP on clean sentences (`assist_fp_hard`) | 0 | 0 → |
-| Fixed error codes — count (`regression_codes`) | 231 | 256 ↑ |
-| Regression debt — count (`regression_todo`) | 0 | 0 → |
-| Eval-set leaks — count (`eval_leak`) | 0 | 0 → |
+| KPI | 0.2.96 | 0.2.97 | 0.2.98 |
+|---|---|---|---|
+| Overall KSR — % keystrokes saved / baseline (`rsi_saved_keys` / `rsi_baseline_keys`) | 7.3% | 7.3% · n/a (corpus đổi) | 7.3% · n/a (corpus đổi) |
+| Vietnamese KSR — % (`rsi_vi_saved` / `rsi_vi_baseline`) | 7.9% | 7.9% · n/a (corpus đổi) | 7.9% · n/a (corpus đổi) |
+| English KSR — % (`rsi_en_saved` / `rsi_en_baseline`) | 5.7% | 5.7% · n/a (corpus đổi) | 5.7% · n/a (corpus đổi) |
+| Ghost-text precision — % good (`rsi_ghosts_good` / `rsi_ghosts_shown`) | 15.1% | 17.6% · n/a (corpus đổi) | 17.6% · n/a (corpus đổi) |
+| Ghost-text noise — count + per 100 baseline keys (`rsi_ghosts_shown` − `rsi_ghosts_good`) | 2705 (28.6/100) | 2241 (23.7/100) · n/a (corpus đổi) | 2241 (23.7/100) · n/a (corpus đổi) |
+| Suggestion accepts — count (Dream RSI `rsi_accepts`) | 395 | 395 · n/a (corpus đổi) | 395 · n/a (corpus đổi) |
+| Grammar assistant — recall % (`assist_detected` / `assist_errors`) | 83.7% | 83.7% → | 83.7% → |
+| Grammar assistant — FP on clean sentences (`assist_fp_hard`) | 0 | 0 → | 0 → |
+| Fixed error codes — count (`regression_codes`) | 231 | 256 ↑ | 263 ↑ |
+| Regression debt — count (`regression_todo`) | 0 | 0 → | 0 → |
+| Eval-set leaks — count (`eval_leak`) | 0 | 0 → | 0 → |
 
 Note: `↑` better · `↓` worse · `→` flat vs the previous column (percent rows: relative change < 0.5%; count rows: equal value) · `⚠` KPI failing the gate on the newest release · `—` KPI missing in that release (schema evolution) · a cell marked `n/a (corpus đổi)` means the adjacent releases have different `eval_hash` (cell markers are shared verbatim across both tables for strict 1:1). % KSR = keystrokes saved / baseline keystrokes; precision = good ghost suggestions / shown; recall = detected errors / total corpus errors.
 

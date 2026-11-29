@@ -13,6 +13,19 @@
 
 > **R2-163 (2026-11-22, vòng audit CI parity):** `ci-macos.yml` có path filter nhưng thiếu `math/**` — trong khi `textvn-math` là dependency của `textvn-core` và được compile vào staticlib macOS (`ffi -> core -> math`), nên một commit sửa math-only (vd `2ddbd771`) KHÔNG kích hoạt ci-macos → gap parity 3 nền tảng. FCA: thêm `"math/**"` vào cả `push` lẫn `pull_request` paths của `ci-macos.yml` (YAML parse ok). Từ commit này, mọi sửa đổi ở `math/` đều chạy đủ gate macOS. Cùng vòng: ci-linux báo `unused dependency textvn-ipc` ở `textvn-cli` (chỉ dùng trong khối `cfg(windows)` của `doctor.rs`) → chuyển sang `[target.'cfg(windows)'.dependencies]`; quét lại cả 4 target (linux, windows-msvc x64, darwin arm64/x64) bằng `cargo +nightly check --workspace --all-targets` không còn warning manifest nào.
 
+## Bản 0.2.98 — Trợ lý một nguồn 3 OS (SF-10…SF-14) · RSI-6 hợp nhất hồ sơ trong phiên · LOOP-1 · WL-1 Wayland · ARM-M3 (2026-11-30)
+
+| Hạng mục | Bằng chứng |
+|---|---|
+| Nội dung | Bản gộp G23 kể từ 0.2.97: RSI-6 (c83559b7), LOOP-1 (70759742, dbaf17d6, e9f17271), ARM-M3 (c6a7a620, 5ca0f7ad), WL-1 (30083304…0818d54d, 9112748a), E111/E113/E114/E117 (claude-opus-7e41b2d9, rm-lock); SF-10…SF-14 + E112/E115/E116 (claude-opus-c4c5a567, reviewer). Đóng băng main tại 4e87d741 |
+| Nghiệp vụ cũ | Harness vi sai engine 0.2.97 ↔ 0.2.98 (cùng luồng phím của lần 0.2.97 + luồng bật tự học, drain mỗi 2.000 phím): **12.308.822 dòng — mọi dòng hành động/preedit/cờ/con trỏ/văn bản giống hệt**; chữ mờ luồng Tab 0 khác; chữ mờ luồng tự học khác 59.254/600.000 phím (ẩn 15.983 · thêm 6.303 · đổi 36.968), khác biệt đầu tiên ở phím 2020 ngay sau lần drain đầu (phím 1999) ⇒ chỉ do RSI-6. Core không đổi từ lần đo tới commit phát hành |
+| Đo (gate A local) | `cargo xtask preflight` **32/32 PASS exit 0** (worktree sạch tại 4e87d741 + bump): fmt · clippy Windows + check-linux + clippy-linux `-D warnings` · `cargo test --workspace` **2676 pass / 0 fail** (117 binary) · verify-abi (79 export) · sizes · replay win/tsf/mac/linux · trace-diff · check-ui · version-sync 15 chỗ = 0.2.98 · perf · quality · hygiene-session · eval-leak · regression-index · hygiene docs/apis/secrets |
+| KPI (B4c/B4d) | `perf/quality/0.2.98.json`: KSR 7,3% (VI 7,9% · EN 5,7%), precision 17,6%, nhiễu 2241, accepts 395, trợ lý recall 83,7% FP 0, mã lỗi 263, nợ 0, rò rỉ 0 — không KPI nào tụt |
+| CI (B3) | (điền sau CI) |
+| Phát hành | (điền sau tag) |
+| Homebrew / AUR / approved (B7b-d) | (điền sau publish) |
+| Ghi chú giới hạn | Chưa Authenticode/notarization (đường ký macOS sẵn sàng, chờ secret Apple). Backend Wayland chỉ kiểm trên CI, chưa vào gói cài. Windows ARM64 gõ thật chưa kiểm ở CI (E89) |
+
 ## Bản 0.2.97 — Windows ARM64 + Linux aarch64 · một framework `textvn-session` (SF-1…SF-10) · Dream RSI RSI-2/3/3b/4/5 · chữ mờ 349 ns/phím (LOOP-2…5) (2026-11-29)
 
 | Hạng mục | Bằng chứng |

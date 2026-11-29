@@ -33,6 +33,11 @@
   </provides>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.2.98" date="2026-11-30">
+      <description>
+        <p>The grammar assistant now runs from one shared session framework on all three platforms, and its automatic sentence fix works on Fcitx5 and on macOS apps that use the preedit strategy. The personal word profile is consolidated during the session with the same rule used when settings are saved, so retyping familiar text saves more keystrokes right away (Vietnamese 9.6% to 11.4%, English 9.3% to 17.1%). textvn config init now respects XDG_CONFIG_HOME. Existing typing behaviour was verified identical to 0.2.97.</p>
+      </description>
+    </release>
     <release version="0.2.97" date="2026-11-29">
       <description>
         <p>Native Windows ARM64 and Linux aarch64 packages (tarball, arm64 deb, aarch64 AUR) with end-to-end tests on six distributions in ARM64 containers. One shared session framework now owns the toggle, composition, ghost-text timing, grammar-assistant rules, field detection, Emoji picker and UI strings for all three platforms. Ghost text is quieter: static phrase suggestions no longer appear right after a space you typed yourself (noise 30.8 to 25.5 per 100 keys with no loss in keystroke savings), the personal word profile decays by learning cycles without storing dates, and rejected suggestions carry a decaying penalty that is saved with your settings. Ghost text is about 100 times faster (349 ns per key). The assistant's pause-before-suggesting delay defaults to one second and honours the setting on every platform. Existing typing behaviour was verified identical to 0.2.96 over 10.27 million keystrokes.</p>
