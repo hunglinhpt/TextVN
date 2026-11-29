@@ -63,6 +63,11 @@ mod probe {
         xkb_ctx: xkb::Context,
         xkb_state: Option<xkb::State>,
         enabled: bool,
+        /// Chẩn đoán (chỉ đếm — G8): keymap, keyboard enter, phím nhận, `done` của text-input.
+        n_keymap: u32,
+        n_enter: u32,
+        n_keys: u32,
+        n_done: u32,
     }
 
     fn arg_seconds() -> u64 {
@@ -114,6 +119,10 @@ mod probe {
             xkb_ctx: xkb::Context::new(xkb::CONTEXT_NO_FLAGS),
             xkb_state: None,
             enabled: false,
+            n_keymap: 0,
+            n_enter: 0,
+            n_keys: 0,
+            n_done: 0,
         };
         eprintln!("wl-textprobe: sẵn sàng");
         while Instant::now() < deadline {
@@ -138,12 +147,16 @@ mod probe {
                 .map_err(|e| format!("dispatch: {e}"))?;
         }
         eprintln!(
-            "wl-textprobe: text-input {}",
+            "wl-textprobe: text-input {} · keymap {} · keyboard-enter {} · phím {} · done {}",
             if st.enabled {
                 "đã bật"
             } else {
                 "CHƯA bật"
-            }
+            },
+            st.n_keymap,
+            st.n_enter,
+            st.n_keys,
+            st.n_done
         );
         Ok(st.text)
     }
@@ -303,6 +316,7 @@ mod probe {
         ) {
             match event {
                 wl_keyboard::Event::Keymap { format, fd, size } => {
+                    st.n_keymap += 1;
                     if matches!(format, WEnum::Value(wl_keyboard::KeymapFormat::XkbV1)) {
                         // SAFETY: fd/size theo giao thức wl_keyboard.keymap (xkb_v1).
                         let km = unsafe {
@@ -330,7 +344,9 @@ mod probe {
                         s.update_mask(mods_depressed, mods_latched, mods_locked, 0, 0, group);
                     }
                 }
+                wl_keyboard::Event::Enter { .. } => st.n_enter += 1,
                 wl_keyboard::Event::Key { key, state, .. } => {
+                    st.n_keys += 1;
                     if matches!(state, WEnum::Value(wl_keyboard::KeyState::Pressed)) {
                         st.on_key(key);
                     }
@@ -362,7 +378,10 @@ mod probe {
                 Event::DeleteSurroundingText { before_length, .. } => {
                     st.pending.delete_before = before_length
                 }
-                Event::Done { .. } => st.apply_done(),
+                Event::Done { .. } => {
+                    st.n_done += 1;
+                    st.apply_done();
+                }
                 _ => {}
             }
         }

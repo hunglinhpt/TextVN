@@ -29,10 +29,6 @@ trap cleanup EXIT
 export XDG_RUNTIME_DIR="$E2E_WORK/run"
 mkdir -p "$XDG_RUNTIME_DIR"
 chmod 700 "$XDG_RUNTIME_DIR"
-# Config riêng (E114: textvn_config::config_path đọc XDG_CONFIG_HOME): tắt tự viết hoa để kỳ vọng ổn định.
-export XDG_CONFIG_HOME="$E2E_WORK/cfg"
-mkdir -p "$XDG_CONFIG_HOME/TextVN"
-printf '{"config_version":1,"auto_capitalize":false}\n' >"$XDG_CONFIG_HOME/TextVN/config.json"
 printf 'output HEADLESS-1 resolution 800x600\n' >"$E2E_WORK/sway.conf"
 
 WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 WLR_RENDERER=pixman \
@@ -63,7 +59,7 @@ run_case() { # run_case <phím Telex> <kỳ vọng>
     local got
     got="$(cat "$out")"
     if [ "$got" = "$want" ]; then
-        echo "ok   '$keys' → '$got'"
+        echo "ok   '$keys' → '$got' ($(grep -o 'keymap.*' "$E2E_WORK/probe.log" || true))"
     else
         echo "FAIL '$keys' → '$got' (mong đợi '$want')"
         sed 's/^/  probe: /' "$E2E_WORK/probe.log"
@@ -71,17 +67,36 @@ run_case() { # run_case <phím Telex> <kỳ vọng>
     fi
 }
 
-# Đối chứng (E94 — gate phải đỏ được): CHƯA có bộ gõ ⇒ app nhận đúng phím thô; ca sau mới chứng minh biến đổi
-# tiếng Việt là do textvn-wayland-im.
-run_case "tieengs " "tieengs "
+IM_PID=""
+CFG_N=0
+start_im() { # start_im <config.json> — config riêng qua XDG_CONFIG_HOME (E114: textvn_config::config_path)
+    CFG_N=$((CFG_N + 1))
+    export XDG_CONFIG_HOME="$E2E_WORK/cfg$CFG_N"
+    mkdir -p "$XDG_CONFIG_HOME/TextVN"
+    printf '%s\n' "$1" >"$XDG_CONFIG_HOME/TextVN/config.json"
+    "$BIN/textvn-wayland-im" >"$E2E_WORK/im.log" 2>&1 &
+    IM_PID=$!
+    E2E_PIDS="$E2E_PIDS $IM_PID"
+    for _ in $(seq 1 50); do
+        grep -q 'sẵn sàng' "$E2E_WORK/im.log" && break
+        sleep 0.1
+    done
+    grep -q 'sẵn sàng' "$E2E_WORK/im.log" || { echo "FATAL: bộ gõ không khởi động" >&2; cat "$E2E_WORK/im.log" >&2; exit 1; }
+}
+stop_im() {
+    kill "$IM_PID" 2>/dev/null || true
+    wait "$IM_PID" 2>/dev/null || true
+    sleep 0.5
+}
 
-"$BIN/textvn-wayland-im" >"$E2E_WORK/im.log" 2>&1 &
-E2E_PIDS="$E2E_PIDS $!"
-for _ in $(seq 1 50); do
-    grep -q 'sẵn sàng' "$E2E_WORK/im.log" && break
-    sleep 0.1
-done
-grep -q 'sẵn sàng' "$E2E_WORK/im.log" || { echo "FATAL: bộ gõ không khởi động" >&2; cat "$E2E_WORK/im.log" >&2; exit 1; }
+# Đối chứng (E94 — gate phải đỏ được): bộ gõ chạy nhưng TẮT tiếng Việt ⇒ mọi phím đi qua bàn phím ảo của bộ gõ
+# tới app nguyên văn. Ca sau (bật tiếng Việt) mới chứng minh biến đổi do engine/session, không do app thử.
+start_im '{"config_version":1,"enabled":false,"auto_capitalize":false}'
+run_case "tieengs " "tieengs "
+stop_im
+
+# Bật tiếng Việt (mặc định); tắt tự viết hoa để kỳ vọng ổn định.
+start_im '{"config_version":1,"auto_capitalize":false}'
 
 run_case "tieengs vieejt " "tiếng việt "
 run_case "xin chaof cacs banj." "xin chào các bạn."
@@ -93,4 +108,4 @@ if [ "$fail" -ne 0 ]; then
     echo "::error::WL-1 e2e Wayland: $fail ca đỏ"
     exit 1
 fi
-echo "✅ WL-1 e2e Wayland input-method-v2: đối chứng phím thô + 3/3 ca gõ Telex (Sway headless + text-input-v3 + wtype)"
+echo "✅ WL-1 e2e Wayland input-method-v2: đối chứng (tắt tiếng Việt ⇒ phím thô) + 3/3 ca gõ Telex (Sway headless + text-input-v3 + wtype)"
