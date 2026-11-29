@@ -1356,6 +1356,7 @@ static void esh_finish_word(esh_legacy *L) {
 }
 
 static void esh_down(esh_legacy *L, uint32_t vk, uint32_t ch, uint32_t mods) {
+    L->sh.now_override_ms += 100; /* thời gian thật trôi: debounce 250 ms của phím chuyển */
     lc_engine_shadow_begin(&L->sh, L->vi, 0, 0, NULL);
     int eaten = 0;
     const int ctrl_space = (vk == LC_VK_SPACE || ch == ' ') && (mods & ~IME_MOD_CAPS) == IME_MOD_CTRL;
@@ -1393,6 +1394,7 @@ static void esh_down(esh_legacy *L, uint32_t vk, uint32_t ch, uint32_t mods) {
 }
 
 static void esh_up(esh_legacy *L, uint32_t vk) {
+    L->sh.now_override_ms += 100;
     lc_engine_shadow_begin(&L->sh, L->vi, 0, 0, NULL);
     lc_esh_key key = { 0, vk, 0, 0 };
     lc_engine_shadow_end(&L->sh, &key, LC_ESH_FEED, 0, L->comp.text, L->comp.len, L->vi);
