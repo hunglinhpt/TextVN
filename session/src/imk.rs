@@ -102,6 +102,23 @@ pub enum ImkOp {
     ResetEngine,
 }
 
+/// E116 (SF-14): engine trả PASS khi marked còn mở — adapter chốt marked thành text thật; có reset engine
+/// không? Phím SINH CHỮ (space, dấu câu, chữ — `KeyKind::Char`) ⇒ GIỮ engine: app tự chèn đúng ký tự engine
+/// đã ghi vào buffer câu, document khớp ⇒ Trợ lý (Mode 2 ở `.`, Ctrl+Space), dự đoán, viết hoa đầu câu còn
+/// ngữ cảnh (như TSF/Linux). Phím khác (điều hướng, F-key, phím chết…) ⇒ reset như cũ (vòng 43 — app có
+/// thể dời caret mà engine không thấy). Trước E116 mọi PASS có marked đều reset ⇒ chiến lược Preedit mất
+/// câu ở mỗi cuối từ.
+/// Chord (Cmd/Ctrl/Option/Meta + phím — dán, phím tắt app, ký tự Option) ⇒ reset như cũ.
+#[must_use]
+pub fn pass_keeps_sentence(vk: u32, ch: u32, mods: u32) -> bool {
+    use textvn_core::keymap::{MOD_ALT, MOD_CTRL, MOD_META, MOD_SUPER};
+    mods & (MOD_CTRL | MOD_ALT | MOD_SUPER | MOD_META) == 0
+        && matches!(
+            crate::compose::KeyKind::classify_with_mods(vk, ch, mods),
+            crate::compose::KeyKind::Char(_)
+        )
+}
+
 /// Kế hoạch áp `outcome` theo `strategy` (thứ tự quyết định = `ApplyReplace.apply`).
 #[must_use]
 pub fn plan_imk(outcome: &ImkOutcome, strategy: ImkStrategy, st: &ImkState) -> Vec<ImkOp> {

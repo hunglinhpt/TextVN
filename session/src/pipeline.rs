@@ -245,13 +245,9 @@ impl EngineHost {
     /// dựng lại textarea bất đồng bộ sau khi composition đóng — như Windows `schedule_deferred_fix`); bản
     /// sửa áp ở timer qua cùng cổng D12 của Mode 2 ([`Self::apply_pending_fix`]). Engine reset ngay: kế
     /// hoạch đã giữ đủ (đuôi gốc, bản thay, số glyph) và phím gõ tiếp không được nối vào từ đã chốt.
-    /// Câu sạch ⇒ `false` (engine dự đoán như Tab). IMK: chưa — session IMK reset engine ở mỗi cuối từ nên
-    /// câu engine giữ chỉ còn từ đang soạn (kế hoạch sẽ coi nó là đầu câu, viết hoa sai); để engine xử lý.
+    /// Câu sạch ⇒ `false` (engine dự đoán như Tab). IMK chạy được từ E116 (cuối từ giữ buffer câu).
     fn ctrl_space_fix_while_composing(&mut self, out: &mut Commands) -> bool {
         use crate::SessionCommand as C;
-        if self.imk.is_some() {
-            return false;
-        }
         let sentence = self.engine.sentence_tail(crate::assist::SENTENCE_MAX_CHARS);
         let personal = self.engine.options_style_corrections();
         let auto_capitalize = self.engine.options().auto_capitalize;
@@ -859,7 +855,9 @@ impl EngineHost {
         };
         let eaten = if matches!(apply.action, Action::Pass) {
             let consumed = apply.flags & FLAG_CONSUMED != 0;
-            if imk.commit_marked(out) && !consumed {
+            // E116: phím sinh chữ giữ buffer câu (app chèn đúng ký tự engine đã ghi).
+            if imk.commit_marked(out) && !consumed && !crate::imk::pass_keeps_sentence(vk_, ch, raw)
+            {
                 self.engine.reset();
             }
             consumed

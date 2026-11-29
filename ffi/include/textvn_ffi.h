@@ -543,6 +543,10 @@ int32_t      ime_assist_undo_valid(uint64_t applied_ms, uint64_t now_ms);
  * cả khoá lẫn app id — một luật cho 3 OS). `cfg` = JSON dạng config (đủ hoặc chỉ khối assist);
  * JSON hỏng / NULL ⇒ 0 (fail-open). */
 int32_t      ime_assist_app_disabled(const uint8_t *cfg, size_t len, const char *app_id);
+/* ---- E116 (SF-14): IMK — PASS khi marked còn mở: 1 = phím sinh chữ (space, dấu câu, chữ; không chord
+ * Cmd/Ctrl/Option/Meta) ⇒ chốt marked rồi GIỮ engine (buffer câu còn cho Trợ lý/dự đoán); 0 = reset engine
+ * như cũ (điều hướng, F-key, chord). `mods` bit IME_MOD_*. Lỗi nội bộ ⇒ 0. */
+int32_t      ime_imk_pass_keeps_sentence(uint32_t vk, uint32_t ch, uint32_t mods);
 /* ---- SF-12 (G22): ánh xạ phím Linux một nguồn (`textvn_session::xkb`) ----
  * keysym X11/XKB → (vk, ch) chuẩn P0-2 §1 cho IBus/Fcitx5/phím sống Trợ lý. `toolkit_ch` = Unicode theo
  * bảng của toolkit (ibus_keyval_to_unicode / fcitx::Key::keySymToUnicode; 0 = không biết ⇒ bảng dựng

@@ -76,6 +76,12 @@ public enum FFI {
     public static func assistTriggerKind(ch: UInt32) -> UInt32 {
         ime_assist_trigger_kind(ch)
     }
+
+    /// E116 (SF-14): PASS khi marked còn mở — phím sinh chữ giữ buffer câu (luật một nguồn
+    /// `textvn_session::imk::pass_keeps_sentence`); false ⇒ reset engine như cũ.
+    public static func imkPassKeepsSentence(vk: UInt32, ch: UInt32, mods: UInt32) -> Bool {
+        ime_imk_pass_keeps_sentence(vk, ch, mods) == 1
+    }
 }
 
 /// Kết quả 1 phím đã decode sang Swift (P0-2 §2 — adapter phải làm đúng bảng action).

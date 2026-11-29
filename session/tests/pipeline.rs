@@ -920,8 +920,8 @@ fn e112_idle_check_skips_pending_comma_like_windows() {
 
 /// SF-11 mục 2 (R2-131 + R2-165 + R2-135): Ctrl+Space khi từ cuối còn đang soạn — sự kiện phím CHỈ chốt từ
 /// nguyên văn (một commit, không xoá) và hẹn `TIMER_AUTOFIX`; bản sửa áp ở timer qua cổng D12. Phím mới
-/// tới trước timer huỷ bản sửa hẹn (không xoá lệch vị trí); câu sạch ⇒ engine xử lý như cũ. IMK: session
-/// reset engine ở mỗi cuối từ (câu chỉ còn từ đang soạn ⇒ sẽ viết hoa sai "học" → "Học") ⇒ chưa chiếm phím.
+/// tới trước timer huỷ bản sửa hẹn (không xoá lệch vị trí); câu sạch ⇒ engine xử lý như cũ. IMK: xem
+/// `e116_imk_preedit_keeps_sentence_across_word_ends`.
 #[test]
 fn sf11_ctrl_space_while_composing_commits_word_then_fixes_at_timer() {
     use textvn_session::assist::{CTRL_SPACE_FIX_DEFER_MS, TIMER_AUTOFIX};
@@ -953,23 +953,8 @@ fn sf11_ctrl_space_while_composing_commits_word_then_fixes_at_timer() {
         })
         .into_vec()
     };
-    // IMK: Trợ lý không chiếm Ctrl+Space khi đang soạn (thiếu ngữ cảnh câu) — không hẹn sửa.
-    let mut s = mk(true);
-    let _ = type_str(&mut s, "tooi tooi ddi hojc");
-    let c = down(&mut s, 0x20, ' ', CTRL).into_vec();
-    assert!(
-        !c.iter().any(|c| matches!(
-            c,
-            SessionCommand::TimerStart {
-                id: TIMER_AUTOFIX,
-                ..
-            }
-        )),
-        "IMK: {c:?}"
-    );
-    {
-        let imk = false; // TSF (Linux cùng đường composer)
-                         // 1. Lặp từ, từ cuối "học" còn đang soạn ⇒ chốt "học", hẹn timer, ăn phím, chưa xoá gì.
+    for imk in [false, true] {
+        // 1. Lặp từ, từ cuối "học" còn đang soạn ⇒ chốt "học", hẹn timer, ăn phím, chưa xoá gì.
         let mut s = mk(imk);
         let _ = type_str(&mut s, "tooi tooi ddi hojc");
         let c = down(&mut s, 0x20, ' ', CTRL).into_vec();
@@ -1040,4 +1025,100 @@ fn sf11_ctrl_space_while_composing_commits_word_then_fixes_at_timer() {
             "imk={imk}: {c:?}"
         );
     }
+}
+
+/// E116 (SF-14): session IMK chiến lược Preedit — PASS ở cuối từ (space, dấu câu) chốt marked nhưng GIỮ
+/// buffer câu (app chèn đúng ký tự engine đã ghi) ⇒ Trợ lý Mode 2 ở `.` thấy cả câu và tự sửa (trước E116:
+/// mỗi cuối từ `engine.reset()` ⇒ câu chỉ còn "học", không hẹn `TIMER_AUTOFIX`). Phím điều hướng / chord vẫn
+/// reset (vòng 43); Ctrl+Space khi đang soạn nay chạy cả IMK.
+#[test]
+fn e116_imk_preedit_keeps_sentence_across_word_ends() {
+    use textvn_session::assist::{CTRL_SPACE_FIX_DEFER_MS, TIMER_AUTOFIX};
+    use textvn_session::imk::pass_keeps_sentence;
+    let cfg = textvn_config::parse_config(
+        r#"{"config_version":1,"auto_capitalize":false,"assist":{"mode":"autocorrect"}}"#,
+    )
+    .unwrap();
+    let mk = || {
+        let mut s = Session::with_engine_imk(
+            Caps::none(),
+            options_from_config(cfg.clone()),
+            textvn_session::imk::ImkStrategy::Preedit,
+        );
+        s.host_mut()
+            .unwrap()
+            .set_assist_settings(cfg.assist.clone());
+        s
+    };
+    let typed = |s: &mut Session, text: &str| -> Vec<SessionCommand> {
+        let mut all = Vec::new();
+        for c in text.chars() {
+            let vk = match c {
+                ' ' => 0x20,
+                '.' => 0xBE,
+                _ => c.to_ascii_uppercase() as u32,
+            };
+            all.extend(down(s, vk, c, 0).into_vec());
+        }
+        all
+    };
+    // Mode 2 ở `.`: câu đủ "tôi tôi đi học." ⇒ hẹn tự sửa, áp ở timer qua D12.
+    let mut s = mk();
+    let c = typed(&mut s, "tooi tooi ddi hojc.");
+    assert!(
+        c.contains(&SessionCommand::TimerStart {
+            id: TIMER_AUTOFIX,
+            ms: 0
+        }),
+        "IMK Preedit mất câu ở cuối từ (E116): {c:?}"
+    );
+    let _ = s.event(SessionEvent::Surrounding {
+        before: "tôi tôi đi học.",
+    });
+    let t = s
+        .event(SessionEvent::Timer {
+            id: TIMER_AUTOFIX,
+            now_ms: 9_000,
+        })
+        .into_vec();
+    let rep = commits(&t);
+    assert_eq!(rep.len(), 1, "{t:?}");
+    assert!(!rep[0].to_lowercase().contains("tôi tôi"), "{rep:?}");
+
+    // Ctrl+Space khi đang soạn: IMK nay có ngữ cảnh ⇒ chốt từ + hẹn sửa (không viết hoa sai "học").
+    let mut s = mk();
+    let _ = typed(&mut s, "tooi tooi ddi hojc");
+    let c = down(&mut s, 0x20, ' ', 0x2).into_vec();
+    assert!(
+        c.contains(&SessionCommand::TimerStart {
+            id: TIMER_AUTOFIX,
+            ms: CTRL_SPACE_FIX_DEFER_MS,
+        }),
+        "{c:?}"
+    );
+    let _ = s.event(SessionEvent::Surrounding {
+        before: "tôi tôi đi học",
+    });
+    let t = s
+        .event(SessionEvent::Timer {
+            id: TIMER_AUTOFIX,
+            now_ms: 9_000,
+        })
+        .into_vec();
+    let rep = commits(&t);
+    assert_eq!(rep.len(), 1, "{t:?}");
+    let low = rep[0].to_lowercase();
+    assert!(
+        low.contains("tôi đi học") && !low.contains("tôi tôi"),
+        "{rep:?}"
+    );
+
+    // Luật: phím sinh chữ giữ câu; điều hướng / chord / Option reset.
+    assert!(pass_keeps_sentence(0x20, ' ' as u32, 0));
+    assert!(pass_keeps_sentence(0xBE, '.' as u32, 0));
+    assert!(pass_keeps_sentence(0x41, 'A' as u32, 0x1), "Shift + chữ");
+    assert!(!pass_keeps_sentence(0x25, 0, 0), "mũi tên trái");
+    assert!(!pass_keeps_sentence(0x56, 'v' as u32, 0x8), "Cmd+V dán");
+    assert!(!pass_keeps_sentence(0x56, 'v' as u32, 0x2), "Ctrl+V");
+    assert!(!pass_keeps_sentence(0x45, 'e' as u32, 0x4), "Option+e");
 }

@@ -176,6 +176,26 @@ final class ShadowTests: XCTestCase {
         }
     }
 
+    /// E116 (SF-14): chiến lược Preedit — cuối từ (space/dấu câu khi marked còn mở) KHÔNG reset engine ⇒
+    /// Trợ lý Mode 2 thấy cả câu và tự sửa ở `.` qua `handle(NSEvent)` thật (trước E116: mỗi cuối từ
+    /// `ime_reset` ⇒ câu chỉ còn từ cuối, nhánh kiểm câu bị bỏ qua khi marked còn mở). Shadow vẫn 0 lệch.
+    func testE116PreeditKeepsSentenceForAssistMode2() throws {
+        try requireLayout()
+        let cfg = Data((#"{"config_version":1,"enabled":true,"auto_capitalize":false,"#
+            + #""assist":{"mode":"autocorrect","auto_fix":"safe"}}"#).utf8)
+        let c = TextVNInputController(server: nil, delegate: nil, client: nil)
+        let doc = ShadowDoc()
+        c.testTarget = doc
+        c.testAppID = "com.apple.TextEdit"
+        let shadow = try XCTUnwrap(EngineShadow(config: TextVNInputController.engineConfig(cfg)))
+        c.engineShadow = shadow
+        c.applyConfig(cfg)
+        try type("tooi tooi ddi hojc.", into: c, doc: doc)
+        XCTAssertEqual(doc.text, "Tôi đi học.",
+                       "Mode 2 phải tự sửa cả câu ở `.` (E116), được \(doc.text.debugDescription)")
+        XCTAssertEqual(shadow.stats.mismatches, 0, shadow.summaryLine())
+    }
+
     /// Gate có răng: mã cũ "báo" sai (chốt thêm chữ) ⇒ shadow phải lệch `commit`.
     func testEngineShadowDetectsLegacyDivergence() throws {
         let shadow = try XCTUnwrap(EngineShadow(config: Data(#"{"config_version":1}"#.utf8)))

@@ -2031,6 +2031,19 @@ pub extern "C" fn ime_assist_app_disabled(
     assist_policy_abi::ime_assist_app_disabled_impl(cfg, app.to_bytes())
 }
 
+// ---- E116 (SF-14): IMK — PASS khi marked còn mở có giữ buffer câu không (`textvn_session::imk`) ----
+
+/// 1 = phím sinh chữ (space, dấu câu, chữ; không chord Cmd/Ctrl/Option/Meta) ⇒ adapter chốt marked rồi GIỮ
+/// engine (app chèn đúng ký tự engine đã ghi); 0 = reset engine như cũ (điều hướng, F-key, chord). Lỗi
+/// nội bộ ⇒ 0 (fail-safe: reset như trước E116).
+#[no_mangle]
+pub extern "C" fn ime_imk_pass_keeps_sentence(vk: u32, ch: u32, mods: u32) -> i32 {
+    catch_unwind(AssertUnwindSafe(|| {
+        i32::from(textvn_session::imk::pass_keeps_sentence(vk, ch, mods))
+    }))
+    .unwrap_or(0)
+}
+
 // ---- SF-12 (G22): ánh xạ phím Linux một nguồn (`textvn_session::xkb`) ----
 
 /// keysym X11/XKB → `(vk, ch)` chuẩn của engine (P0-2 §1) cho IBus/Fcitx5/phím sống Trợ lý Linux.
@@ -2417,6 +2430,19 @@ pub extern "C" fn ime_shadow_stats(
 mod tests {
     use super::*;
     use std::mem::{offset_of, size_of};
+
+    /// E116 (SF-14): luật giữ buffer câu khi PASS có marked — cùng một nguồn cho session IMK và Swift cũ.
+    #[test]
+    fn e116_imk_pass_keeps_sentence_abi() {
+        assert_eq!(ime_imk_pass_keeps_sentence(0x20, u32::from(b' '), 0), 1);
+        assert_eq!(ime_imk_pass_keeps_sentence(0xBE, u32::from(b'.'), 0), 1);
+        assert_eq!(ime_imk_pass_keeps_sentence(0x25, 0, 0), 0, "mũi tên");
+        assert_eq!(
+            ime_imk_pass_keeps_sentence(0x56, u32::from(b'v'), 0x8),
+            0,
+            "Cmd+V"
+        );
+    }
 
     /// SF-12 (G22): ánh xạ phím Linux một nguồn qua C ABI — NULL bị từ chối, toolkit chỉ góp `ch`.
     #[test]

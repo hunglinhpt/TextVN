@@ -418,6 +418,8 @@ fn abi_exports() -> Vec<&'static str> {
         "ime_assist_undo_valid",
         // SF-10 mục 5 (E108): cổng Trợ lý theo app dùng chung.
         "ime_assist_app_disabled",
+        // E116 (SF-14): IMK PASS có marked giữ buffer câu.
+        "ime_imk_pass_keeps_sentence",
         // SF-12 (G22): ánh xạ phím Linux một nguồn.
         "ime_keysym_to_vk_ch",
         // SF-7: bộ chọn Emoji dùng chung 3 OS.

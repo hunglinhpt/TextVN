@@ -594,7 +594,29 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
             if !marked.text.isEmpty {
                 target.insert(marked.text, replacementRange: .notFound)
                 marked.clear()
-                engine?.reset()
+                // E116 (SF-14): phím sinh chữ (space/dấu câu) — app chèn đúng ký tự engine đã ghi ⇒ GIỮ
+                // buffer câu (Trợ lý Mode 2, Ctrl+Space, dự đoán còn ngữ cảnh); điều hướng/chord reset.
+                if !CoreBridge.FFI.imkPassKeepsSentence(vk: engineKey.vk, ch: engineKey.ch,
+                                                        mods: engineKey.mods) {
+                    engine?.reset()
+                } else if isAssistActive(for: context.appID) {
+                    // E116: phím trigger ngay sau từ đang soạn — như nhánh marked rỗng ở trên: IMK chèn
+                    // phím rồi kiểm câu (Mode 2 tự sửa ở `.`; trước đây chiến lược Preedit bỏ qua kiểm tra).
+                    let triggerKind = CoreBridge.FFI.assistTriggerKind(ch: keyEvent.ch)
+                    if triggerKind != FFI.assistTriggerNone {
+                        engineShadow?.note(.feedResync)
+                        if let scalar = Unicode.Scalar(keyEvent.ch) {
+                            target.insert(String(scalar),
+                                          replacementRange: NSRange(location: NSNotFound, length: 0))
+                        }
+                        if processAssist(triggerKind: triggerKind, target: target, sender: sender,
+                                         allowDisplay: false) {
+                            cancelAssistIdle()
+                        }
+                        updatePredictionPreview()
+                        return true
+                    }
+                }
             }
             updatePredictionPreview()
             return false
