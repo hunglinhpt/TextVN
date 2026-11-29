@@ -30,7 +30,12 @@ chữ mờ của luồng Tab giống hệt; chỉ luồng tự học có chữ m
 - **Đường chậm của session (LOOP-1)**: hàng đợi việc có số thế hệ (`session/src/idle.rs`), `Session::poll_idle` —
   kiểm câu lúc dừng gõ rời đường phím khi adapter bật (mặc định tắt = như cũ); C ABI
   `ime_session_set_idle_poll` / `ime_session_poll_idle`.
-- **Trợ lý một nguồn cho 3 OS (SF-10…SF-14)**: Trợ lý trong `textvn-session` một nguồn cho 3 OS: shadow so cả kết quả kiểm câu (trường `assist`), loại kiểm `Idle` chung (E112), Ctrl+Space khi đang soạn (chốt từ rồi sửa ở timer), C ABI session nạp `config.assist`; ánh xạ phím Linux một nguồn `ime_keysym_to_vk_ch` (G22, 79 export); sửa E116 (macOS chiến lược Preedit mất ngữ cảnh câu ở mỗi cuối từ ⇒ Trợ lý Mode 2 không tự sửa ở `.`) và E115 (Fcitx5 so D12 trên cache surrounding trước phím ⇒ Mode 2 không tự sửa); e2e Fcitx5 gõ thật trên Xfce/X11 (Mousepad) và XCTest `handle(NSEvent)` cho Trợ lý macOS.
+- **Trợ lý một nguồn cho 3 OS (SF-10…SF-14)**: Trợ lý trong `textvn-session` một nguồn cho 3 OS: shadow so cả kết quả
+  kiểm câu (trường `assist`), loại kiểm `Idle` chung (E112), Ctrl+Space khi đang soạn (chốt từ rồi sửa ở timer), C ABI
+  session nạp `config.assist`; ánh xạ phím Linux một nguồn `ime_keysym_to_vk_ch` (G22, 79 export); sửa E116 (macOS
+  chiến lược Preedit mất ngữ cảnh câu ở mỗi cuối từ ⇒ Trợ lý Mode 2 không tự sửa ở `.`) và E115 (Fcitx5 so D12 trên
+  cache surrounding trước phím ⇒ Mode 2 không tự sửa); e2e Fcitx5 gõ thật trên Xfce/X11 (Mousepad) và XCTest
+  `handle(NSEvent)` cho Trợ lý macOS.
 
 ### Thay đổi / Changed
 
@@ -40,6 +45,8 @@ chữ mờ của luồng Tab giống hệt; chỉ luồng tự học có chữ m
 
 ### Sửa / Fixed
 
+- **E115 / E116**: Trợ lý Mode 2 tự sửa ở dấu `.` nay chạy trên Fcitx5 (D12 từng so trên cache surrounding trước
+  phím) và trên macOS chiến lược Preedit (engine từng bị reset ở mỗi cuối từ, mất ngữ cảnh câu).
 - **E114**: `textvn config init` bỏ qua `XDG_CONFIG_HOME` (ghi config vào chỗ bộ gõ không đọc) — một nguồn
   `textvn_config::config_path` cho CLI, doctor và adapter Rust.
 - **E111 / E113 / E117 (CI)**: baseline hiệu năng ARM ghi lại từ số đo CI; trap của self-test ký macOS; crate
@@ -82,7 +89,13 @@ consolidated (RSI-6), not an unintended change.
 - **Session slow path (LOOP-1)**: a generation-numbered job queue (`session/src/idle.rs`), `Session::poll_idle` — the
   stop-typing sentence check leaves the key path when an adapter opts in (default off = as before); C ABI
   `ime_session_set_idle_poll` / `ime_session_poll_idle`.
-- **One assistant source for 3 OSes (SF-10…SF-14)**: the assistant runs from one `textvn-session` source on all three OSes: the shadow also compares sentence-check results (field `assist`), a shared `Idle` check kind (E112), Ctrl+Space while composing (commit the word, fix at a timer), and the session C ABI loads `config.assist`. Linux key mapping now comes from one source, `ime_keysym_to_vk_ch` (G22, 79 exports). Fixed E116 (on macOS with the Preedit strategy the sentence context was lost at every word end, so assistant Mode 2 never auto-fixed at `.`) and E115 (Fcitx5 checked D12 against the pre-key surrounding cache, so Mode 2 never auto-fixed). Added Fcitx5 real-typing e2e on Xfce/X11 (Mousepad) and an XCTest `handle(NSEvent)` for the macOS assistant.
+- **One assistant source for 3 OSes (SF-10…SF-14)**: the assistant runs from one `textvn-session` source on all three
+  OSes: the shadow also compares sentence-check results (field `assist`), a shared `Idle` check kind (E112),
+  Ctrl+Space while composing (commit the word, fix at a timer), and the session C ABI loads `config.assist`. Linux key
+  mapping now comes from one source, `ime_keysym_to_vk_ch` (G22, 79 exports). Fixed E116 (on macOS with the Preedit
+  strategy the sentence context was lost at every word end, so assistant Mode 2 never auto-fixed at `.`) and E115
+  (Fcitx5 checked D12 against the pre-key surrounding cache, so Mode 2 never auto-fixed). Added Fcitx5 real-typing e2e
+  on Xfce/X11 (Mousepad) and an XCTest `handle(NSEvent)` for the macOS assistant.
 
 ### Changed
 
@@ -93,6 +106,8 @@ consolidated (RSI-6), not an unintended change.
 
 ### Fixed
 
+- **E115 / E116**: assistant Mode 2 auto-fix at `.` now works on Fcitx5 (D12 used the pre-key surrounding cache)
+  and on macOS with the Preedit strategy (the engine was reset at every word end, losing the sentence context).
 - **E114**: `textvn config init` ignored `XDG_CONFIG_HOME` (wrote the config where the input method does not read it)
   — one source `textvn_config::config_path` for the CLI, doctor and Rust adapters.
 - **E111 / E113 / E117 (CI)**: ARM perf baseline re-recorded from CI measurements; the macOS signing self-test trap;
