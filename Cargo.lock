@@ -121,6 +121,7 @@ dependencies = [
  "textvn-core",
  "textvn-ffi",
  "textvn-field-detect",
+ "textvn-session",
 ]
 
 [[package]]

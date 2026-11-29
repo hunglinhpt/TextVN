@@ -1231,6 +1231,25 @@ struct DreamRsiStat {
     /// engine_chars_saved đo ký tự/glyph theo hook DreamRsi).
     engine_accepts: u64,
     engine_chars_saved: u64,
+    /// RSI-3 (P0-8 §4 KPI "Học cá nhân"): KSR-oracle tiết kiệm (phím) trên held-out khi "người
+    /// dùng" gõ lại đúng các câu đó — lượt 1 (engine mới, chưa học) · lượt 2 cùng phiên (học
+    /// trong phiên) · lượt 2 sau KHỞI ĐỘNG LẠI (học đã lưu qua drain → `merge_deltas` → config →
+    /// `options_from_config`, đúng đường tray/adapter).
+    learn: LearnStat,
+}
+
+/// Số đo học cá nhân theo ngôn ngữ (phím tiết kiệm; mẫu số = `vi_baseline`/`en_baseline`).
+#[derive(Default, Clone, Copy)]
+struct LearnStat {
+    vi_first: u64,
+    vi_session: u64,
+    vi_restart: u64,
+    en_first: u64,
+    en_session: u64,
+    en_restart: u64,
+    /// Số từ/cụm đã vào hồ sơ sau lượt 1 (đối chiếu: đường lưu thật sự chạy).
+    vi_profile_words: u64,
+    en_profile_words: u64,
 }
 
 impl DreamRsiStat {
@@ -1252,7 +1271,7 @@ impl DreamRsiStat {
     }
     fn to_json(&self) -> String {
         format!(
-            "{{\"baseline_keys\":{},\"actual_keys\":{},\"saved_keys\":{},\"savings_rate_pct\":{},\"bench_baseline\":{},\"bench_saved\":{},\"vi_baseline\":{},\"vi_saved\":{},\"en_baseline\":{},\"en_saved\":{},\"ghosts_shown\":{},\"ghosts_good\":{},\"ghosts_judgeable\":{},\"good_midword\":{},\"vi_ghosts_shown\":{},\"vi_ghosts_good\":{},\"vi_actual\":{},\"en_ghosts_shown\":{},\"en_ghosts_good\":{},\"en_actual\":{},\"max_chain\":{},\"chained_accepts\":{},\"invariant_breaks\":{},\"diverged\":{},\"vi_sentences\":{},\"vi_rejected\":{},\"en_sentences\":{},\"en_rejected\":{},\"accepts\":{},\"engine_chars_saved\":{}}}",
+            "{{\"baseline_keys\":{},\"actual_keys\":{},\"saved_keys\":{},\"savings_rate_pct\":{},\"bench_baseline\":{},\"bench_saved\":{},\"vi_baseline\":{},\"vi_saved\":{},\"en_baseline\":{},\"en_saved\":{},\"ghosts_shown\":{},\"ghosts_good\":{},\"ghosts_judgeable\":{},\"good_midword\":{},\"vi_ghosts_shown\":{},\"vi_ghosts_good\":{},\"vi_actual\":{},\"en_ghosts_shown\":{},\"en_ghosts_good\":{},\"en_actual\":{},\"max_chain\":{},\"chained_accepts\":{},\"invariant_breaks\":{},\"diverged\":{},\"vi_sentences\":{},\"vi_rejected\":{},\"en_sentences\":{},\"en_rejected\":{},\"accepts\":{},\"engine_chars_saved\":{},\"learn_vi_first\":{},\"learn_vi_session\":{},\"learn_vi_restart\":{},\"learn_en_first\":{},\"learn_en_session\":{},\"learn_en_restart\":{},\"learn_vi_profile_words\":{},\"learn_en_profile_words\":{}}}",
             self.baseline_keys,
             self.actual_keys,
             self.saved_keys,
@@ -1282,7 +1301,15 @@ impl DreamRsiStat {
             self.en_sentences,
             self.en_rejected,
             self.engine_accepts,
-            self.engine_chars_saved
+            self.engine_chars_saved,
+            self.learn.vi_first,
+            self.learn.vi_session,
+            self.learn.vi_restart,
+            self.learn.en_first,
+            self.learn.en_session,
+            self.learn.en_restart,
+            self.learn.vi_profile_words,
+            self.learn.en_profile_words
         )
     }
 }
@@ -1317,6 +1344,18 @@ fn dream_rsi_oracle_run(wrong_ghost: bool) -> DreamRsiStat {
         en_stat.add(&sim_run_oracle(&mut e, s, wrong_ghost, None));
     }
     let after = e.dream_rsi_snapshot();
+    let (vi_first, vi_session, vi_restart, vi_profile_words) = learn_run(&vi, wrong_ghost);
+    let (en_first, en_session, en_restart, en_profile_words) = learn_run(&en, wrong_ghost);
+    let learn = LearnStat {
+        vi_first,
+        vi_session,
+        vi_restart,
+        en_first,
+        en_session,
+        en_restart,
+        vi_profile_words,
+        en_profile_words,
+    };
     let mut tot = OracleStat::default();
     tot.add(&bench);
     tot.add(&vi_stat);
@@ -1352,7 +1391,52 @@ fn dream_rsi_oracle_run(wrong_ghost: bool) -> DreamRsiStat {
         en_rejected: rej_en,
         engine_accepts: after.accepts - before.accepts,
         engine_chars_saved: after.chars_saved - before.chars_saved,
+        learn,
     }
+}
+
+/// RSI-3: engine cho đo học — như `sim_opts` nhưng BẬT tự học (adapter bật mặc định từ 0.2.74).
+fn learn_opts() -> EngineOptions {
+    EngineOptions {
+        style_learning_enabled: true,
+        ..sim_opts()
+    }
+}
+
+fn saved_on(e: &mut Engine, sents: &[Sentence], wrong_ghost: bool) -> u64 {
+    let mut st = OracleStat::default();
+    for s in sents {
+        st.add(&sim_run_oracle(e, s, wrong_ghost, None));
+    }
+    st.baseline_keys.saturating_sub(st.actual_keys)
+}
+
+/// RSI-3 (P0-8 §4 "Học cá nhân"): `(lượt 1, lượt 2 cùng phiên, lượt 2 sau khởi động lại, số mục
+/// hồ sơ)`. Lượt 1 trên engine mới; phần học được drain như tray (lặp tới `{}` — mỗi lượt drain
+/// có trần) và gộp vào `Config.style_profile` bằng `merge_deltas` (trần + decay thật); engine
+/// "sau khởi động" nhận `style_words` qua `textvn_session::engine_opts::options_from_config`.
+fn learn_run(sents: &[Sentence], wrong_ghost: bool) -> (u64, u64, u64, u64) {
+    let mut e = Engine::new(learn_opts());
+    let first = saved_on(&mut e, sents, wrong_ghost);
+    let mut cfg = textvn_config::Config::default();
+    for _ in 0..64 {
+        let json = e.style_drain_json();
+        if json == "{}" {
+            break;
+        }
+        if let Some((words, corrections)) = textvn_config::parse_style_drain(&json) {
+            cfg.style_profile.merge_deltas(&words, &corrections);
+        }
+    }
+    let session = saved_on(&mut e, sents, wrong_ghost);
+    let style_words = textvn_session::engine_opts::options_from_config(cfg).style_words;
+    let profile_words = style_words.len() as u64;
+    let mut restarted = Engine::new(EngineOptions {
+        style_words,
+        ..learn_opts()
+    });
+    let restart = saved_on(&mut restarted, sents, wrong_ghost);
+    (first, session, restart, profile_words)
 }
 
 /// Báo cáo người đọc (stdout `dream-rsi`): KSR per corpus + chất lượng chữ mờ.
@@ -1379,6 +1463,18 @@ fn dream_rsi_report(fresh: &DreamRsiStat) -> String {
         fresh.chained_accepts,
         fresh.engine_accepts,
         fresh.engine_chars_saved,
+    );
+    let _ = writeln!(
+        s,
+        "học cá nhân (gõ lại held-out): VI {:.1}% → cùng phiên {:.1}% · sau khởi động lại {:.1}% ({} mục hồ sơ) · EN {:.1}% → {:.1}% · {:.1}% ({} mục)",
+        pct(fresh.learn.vi_first, fresh.vi_baseline),
+        pct(fresh.learn.vi_session, fresh.vi_baseline),
+        pct(fresh.learn.vi_restart, fresh.vi_baseline),
+        fresh.learn.vi_profile_words,
+        pct(fresh.learn.en_first, fresh.en_baseline),
+        pct(fresh.learn.en_session, fresh.en_baseline),
+        pct(fresh.learn.en_restart, fresh.en_baseline),
+        fresh.learn.en_profile_words,
     );
     if fresh.invariant_breaks > 0 {
         let _ = writeln!(
@@ -1445,6 +1541,29 @@ fn check_dream_rsi(
     let old_accepts = parse("\"accepts\":");
     let old_noise = parse("\"ghosts_shown\":").zip(parse("\"ghosts_good\":"));
     let old_invariant = parse("\"invariant_breaks\":");
+    // RSI-3: KPI "Học cá nhân" — chỉ so khi baseline đã có (baseline cũ ⇒ bỏ qua, không đỏ giả).
+    let old_learn: [(&str, Option<u64>, u64); 4] = [
+        (
+            "VI cùng phiên",
+            parse("\"learn_vi_session\":"),
+            fresh.learn.vi_session,
+        ),
+        (
+            "VI sau khởi động lại",
+            parse("\"learn_vi_restart\":"),
+            fresh.learn.vi_restart,
+        ),
+        (
+            "EN cùng phiên",
+            parse("\"learn_en_session\":"),
+            fresh.learn.en_session,
+        ),
+        (
+            "EN sau khởi động lại",
+            parse("\"learn_en_restart\":"),
+            fresh.learn.en_restart,
+        ),
+    ];
     lines.push(format!(
         "  {:<22} KSR-oracle {}/{} phím ({:.1}%) · VI {}/{} · EN {}/{} · nhiễu {:.1}/100 · chuỗi nối {} · accepts {} (G19c)",
         "dream-rsi",
@@ -1506,6 +1625,25 @@ fn check_dream_rsi(
                 "dream-rsi: bất biến chữ mờ≠Tab chèn vi phạm {} lần (R2-173) — lỗi engine, không được merge",
                 fresh.invariant_breaks
             ));
+        }
+    }
+    lines.push(format!(
+        "  {:<22} học cá nhân (phím tiết kiệm lượt 1 / lượt 2 cùng phiên / sau khởi động lại): VI {}/{}/{} · EN {}/{}/{} (RSI-3)",
+        "dream-rsi-learn",
+        fresh.learn.vi_first,
+        fresh.learn.vi_session,
+        fresh.learn.vi_restart,
+        fresh.learn.en_first,
+        fresh.learn.en_session,
+        fresh.learn.en_restart
+    ));
+    for (what, old, now) in old_learn {
+        if let Some(old) = old {
+            if now < old {
+                fails.push(format!(
+                    "dream-rsi: học cá nhân {what} {old} → {now} phím tiết kiệm — Dream không còn tiến hoá bằng bản trước (RSI-3/G19), không được merge"
+                ));
+            }
         }
     }
     if fresh.diverged > 0 {
@@ -1674,6 +1812,13 @@ fn main() -> std::process::ExitCode {
 mod tests {
     use super::*;
 
+    /// Lượt đo KHÔNG đột biến dùng chung giữa các test (tất định — `dream_rsi_sim_deterministic`
+    /// vẫn chạy một lượt mới để so); mỗi lượt gồm cả 3 lượt học RSI-3 nên đắt trong debug.
+    fn base_run() -> &'static DreamRsiStat {
+        static BASE: std::sync::OnceLock<DreamRsiStat> = std::sync::OnceLock::new();
+        BASE.get_or_init(|| dream_rsi_oracle_run(false))
+    }
+
     /// p99 = 2 × p50 (quan hệ đúng thực tế) — `compare` so `p50` nên truyền p50.
     fn m(name: &'static str, p50: u128) -> Measurement {
         Measurement {
@@ -1793,6 +1938,7 @@ mod tests {
             en_rejected: 5,
             engine_accepts: accepts,
             engine_chars_saved: rate * 318 / 100,
+            learn: LearnStat::default(),
         }
     }
 
@@ -1883,17 +2029,65 @@ mod tests {
     /// ĐỘT BIẾN RSI-1: "luôn hiện chữ mờ sai" — KSR không tăng (rơi ~0) và noise
     /// tăng vọt ⇒ gate G19c PHẢI ĐỎ ở cả 2 tiêu chí. Chạy mô phỏng thật trên
     /// corpus thật (không fake số) — harness phải bắt được đột biến này.
+    /// RSI-3: KPI học cá nhân đi đúng đường lưu thật (drain → `merge_deltas` → config →
+    /// `options_from_config`) và gate bắt tụt. Đột biến (D3): bỏ bước gộp hồ sơ ⇒ hồ sơ rỗng và EN
+    /// sau khởi động lại không hơn lượt 1 ⇒ test đỏ.
+    #[test]
+    fn rsi3_hoc_ca_nhan_qua_duong_luu_that_va_gate_bat_tut() {
+        let base = base_run();
+        let l = base.learn;
+        assert!(
+            l.vi_profile_words > 0 && l.en_profile_words > 0,
+            "hồ sơ sau lượt 1 phải có mục: VI {} EN {}",
+            l.vi_profile_words,
+            l.en_profile_words
+        );
+        assert!(
+            l.en_restart > l.en_first,
+            "EN đã học + khởi động lại phải tiết kiệm hơn lượt 1 ({} > {})",
+            l.en_restart,
+            l.en_first
+        );
+        assert!(
+            l.vi_first <= base.vi_baseline && l.en_first <= base.en_baseline,
+            "tiết kiệm không vượt số phím gốc"
+        );
+        // Gate: baseline tự so với chính nó pass; baseline có số học CAO hơn ⇒ đỏ đúng mục.
+        let block = format!("{{\"dream_rsi\":{}}}", base.to_json());
+        let (mut lines, mut fails) = (Vec::new(), Vec::new());
+        check_dream_rsi(&block, base, &mut lines, &mut fails);
+        assert!(fails.is_empty(), "tự so phải pass: {fails:?}");
+        let higher = block.replace(
+            &format!("\"learn_vi_restart\":{}", l.vi_restart),
+            &format!("\"learn_vi_restart\":{}", l.vi_restart + 1),
+        );
+        assert_ne!(higher, block, "khoá learn_vi_restart phải có trong JSON");
+        let (mut lines, mut fails) = (Vec::new(), Vec::new());
+        check_dream_rsi(&higher, base, &mut lines, &mut fails);
+        assert!(
+            fails.iter().any(|f| f.contains("VI sau khởi động lại")),
+            "học cá nhân tụt phải đỏ: {fails:?}"
+        );
+        // Baseline CŨ (chưa có khối learn) ⇒ không đỏ giả.
+        let old = block
+            .split(",\"learn_vi_first\"")
+            .next()
+            .unwrap()
+            .to_string()
+            + "}}";
+        let (mut lines, mut fails) = (Vec::new(), Vec::new());
+        check_dream_rsi(&old, base, &mut lines, &mut fails);
+        assert!(fails.is_empty(), "baseline cũ không được đỏ giả: {fails:?}");
+    }
+
     #[test]
     fn dream_rsi_gate_duot_bien_ghost_sai() {
         // to_json() chỉ là KHỐI trong — bọc `"dream_rsi"` như khối baseline thật.
-        let base_block = format!(
-            "{{\"dream_rsi\":{}}}",
-            dream_rsi_oracle_run(false).to_json()
-        );
-        let base = dream_rsi_oracle_run(false);
+        let base_block = format!("{{\"dream_rsi\":{}}}", base_run().to_json());
+        let base = base_run();
         let mut lines = Vec::new();
         let mut fails = Vec::new();
-        check_dream_rsi(&base_block, &base, &mut lines, &mut fails);
+        check_dream_rsi(&base_block, base, &mut lines, &mut fails);
         assert!(
             fails.is_empty(),
             "baseline tự so với chính nó phải pass: {fails:?}"
@@ -1932,7 +2126,7 @@ mod tests {
     /// không được vi phạm bất biến "chữ mờ == Tab chèn" (R2-173) trên corpus thật.
     #[test]
     fn dream_rsi_sim_khong_lech_dich_va_giu_bat_bien() {
-        let a = dream_rsi_oracle_run(false);
+        let a = base_run();
         assert_eq!(
             a.diverged, 0,
             "oracle chỉ nhận chữ đúng — không được lệch đích"
@@ -1961,7 +2155,7 @@ mod tests {
     /// liên tiếp ra cùng số — điều kiện để gate G19c so tuyệt đối.
     #[test]
     fn dream_rsi_sim_deterministic() {
-        let a = dream_rsi_oracle_run(false);
+        let a = base_run();
         let b = dream_rsi_oracle_run(false);
         assert_eq!(a.baseline_keys, b.baseline_keys);
         assert_eq!(a.actual_keys, b.actual_keys);
@@ -1972,6 +2166,20 @@ mod tests {
         assert_eq!(a.engine_accepts, b.engine_accepts);
         assert_eq!(a.max_chain, b.max_chain);
         assert_eq!(a.savings_rate_pct, b.savings_rate_pct);
+        assert_eq!(
+            (
+                a.learn.vi_session,
+                a.learn.vi_restart,
+                a.learn.en_session,
+                a.learn.en_restart
+            ),
+            (
+                b.learn.vi_session,
+                b.learn.vi_restart,
+                b.learn.en_session,
+                b.learn.en_restart
+            )
+        );
     }
 
     /// JSON của dream_rsi parse được như khối baseline thật (bench string-find):

@@ -13,6 +13,8 @@ publish = false
 textvn-ffi = { path = "../../ffi" }
 textvn-config = { path = "../../config" }
 textvn-core = { path = "../../core" }
+# RSI-3: hồ sơ cá nhân → `EngineOptions` qua đúng ánh xạ adapter dùng (G22, không chép lại).
+textvn-session = { path = "../../session" }
 textvn-field-detect = { path = "../../field-detect" }
 
 [[bin]]
