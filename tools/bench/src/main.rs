@@ -139,6 +139,97 @@ fn bench_ime_key(iters: usize) -> Measurement {
     m
 }
 
+/// P0-6 §9: `ime_session_event` (KeyDown chữ thường) của session CÓ engine (SF-SO) trên ĐÚNG chuỗi
+/// gõ và cách đo của [`bench_ime_key`] — ngân sách tương đối `p99 ≤ ime_key p99 + 10 µs`
+/// ([`SESSION_EVENT_EXTRA_P99_NS`]) kiểm ngay trong cùng lượt đo (không phụ thuộc máy).
+/// Đo cả phần ABI: chụp ảnh session để hoàn nguyên khi tràn bộ đệm (clone engine mỗi phím).
+fn bench_session_event(iters: usize) -> Measurement {
+    let cfg = ime_session_config_v1 {
+        abi_version: IME_SESSION_ABI_VERSION,
+        caps: IME_SCAP_PREEDIT | IME_SCAP_KEY_UP_EVENTS | IME_SCAP_ENGINE,
+        config_json: std::ptr::null(),
+        config_len: 0,
+    };
+    let mut s: *mut ime_session = std::ptr::null_mut();
+    let rc = ime_session_new(&cfg, &mut s);
+    assert_eq!(rc, IME_OK, "session có engine phải tạo được");
+    // Cùng ngữ cảnh ô với bench_ime_key (body, preedit).
+    let focus = ime_session_event_v1 {
+        abi_version: IME_SESSION_ABI_VERSION,
+        kind: IME_SEV_FOCUS_IN,
+        vk: 0,
+        ch: IME_CAP_PREEDIT | IME_CAP_INJECT_VK,
+        mods: 0,
+        now_ms: 0,
+        text: std::ptr::null(),
+        text_len: 0,
+        arg: IME_FIELD_BODY,
+    };
+    // SAFETY: out là struct POD, mọi trường số 0 hợp lệ.
+    let mut out: ime_session_out_v1 = unsafe { std::mem::zeroed() };
+    out.abi_version = IME_SESSION_ABI_VERSION;
+    assert_eq!(ime_session_event(s, &focus, &mut out), IME_OK);
+    let mut now = 1u64;
+    let m = measure("session_event", iters, 8, |i| {
+        let w = TYPE_SAMPLES[i % TYPE_SAMPLES.len()];
+        for ch in w.chars() {
+            now += 30;
+            let ev = ime_session_event_v1 {
+                abi_version: IME_SESSION_ABI_VERSION,
+                kind: IME_SEV_KEYDOWN,
+                vk: ch.to_ascii_uppercase() as u32,
+                ch: ch as u32,
+                mods: 0,
+                now_ms: now,
+                text: std::ptr::null(),
+                text_len: 0,
+                arg: 0,
+            };
+            out.abi_version = IME_SESSION_ABI_VERSION;
+            ime_session_event(s, &ev, &mut out);
+        }
+        // giữa các vòng: reset như bench_ime_key (đo đúng chi phí 1 từ)
+        let reset = ime_session_event_v1 {
+            abi_version: IME_SESSION_ABI_VERSION,
+            kind: IME_SEV_RESET,
+            vk: 0,
+            ch: 0,
+            mods: 0,
+            now_ms: now,
+            text: std::ptr::null(),
+            text_len: 0,
+            arg: IME_SRESET_FOCUS,
+        };
+        out.abi_version = IME_SESSION_ABI_VERSION;
+        ime_session_event(s, &reset, &mut out);
+    });
+    ime_session_free(s);
+    m
+}
+
+/// P0-6 §9: `session_event` p99 được phép hơn `ime_key` p99 tối đa 10 µs.
+const SESSION_EVENT_EXTRA_P99_NS: u128 = 10_000;
+
+/// Ngân sách TƯƠNG ĐỐI của session (P0-6 §9) — so trong cùng lượt đo nên không cần baseline.
+fn check_session_budget(fresh: &[Measurement], lines: &mut Vec<String>, fails: &mut Vec<String>) {
+    let key = fresh.iter().find(|m| m.name == "ime_key");
+    let sess = fresh.iter().find(|m| m.name == "session_event");
+    let (Some(key), Some(sess)) = (key, sess) else {
+        return;
+    };
+    let limit = key.p99_ns + SESSION_EVENT_EXTRA_P99_NS;
+    lines.push(format!(
+        "  {:<22} p50 {:>8} ns · p99 {:>9} ns / ngân sách P0-6 §9: ≤ ime_key p99 + 10 µs = {limit} ns",
+        sess.name, sess.p50_ns, sess.p99_ns
+    ));
+    if sess.p99_ns > limit {
+        fails.push(format!(
+            "session_event: p99 {} ns VƯỢT ngân sách P0-6 §9 ({limit} ns = ime_key p99 {} + 10 µs)",
+            sess.p99_ns, key.p99_ns
+        ));
+    }
+}
+
 fn zero_result() -> ime_result_v1 {
     ime_result_v1 {
         abi_version: 0,
@@ -348,6 +439,9 @@ fn compare(
         platform()
     )];
     for m in fresh {
+        if m.name == "session_event" {
+            continue; // P0-6 §9 — ngân sách tương đối ở check_session_budget
+        }
         let key = format!("\"name\":\"{}\"", m.name);
         let Some(pos) = baseline_json.find(&key) else {
             fails.push(format!("{}: không có trong baseline", m.name));
@@ -399,6 +493,7 @@ fn compare(
             }
         ));
     }
+    check_session_budget(fresh, &mut lines, &mut fails);
     // P10 Dream RSI (G19c): KSR-oracle giảm / nhiễu tăng so baseline = fail.
     check_dream_rsi(baseline_json, dream, &mut lines, &mut fails);
     if fails.is_empty() {
@@ -1719,6 +1814,7 @@ fn main() -> std::process::ExitCode {
     } else {
         vec![
             best_of(|| bench_ime_key(iters)),
+            best_of(|| bench_session_event(iters)),
             best_of(|| bench_parse_config(iters.clamp(100, 5_000))),
             best_of(|| bench_resolve(iters)),
         ]
@@ -1876,6 +1972,43 @@ mod tests {
         let base = r#"{"name":"ime_key","p50_ns":10,"p99_ns":12,"mean_ns":11}"#;
         let err = compare(base, &[m("ime_key", 600_000)], &dream(21, 33)).unwrap_err();
         assert!(err.iter().any(|e| e.contains("VƯỢT ngân sách")), "{err:?}");
+    }
+
+    #[test]
+    fn session_event_ngan_sach_tuong_doi_p0_6_s9() {
+        let m = |name: &'static str, p99: u128| Measurement {
+            name,
+            samples: 1,
+            p50_ns: p99,
+            p99_ns: p99,
+            mean_ns: p99,
+        };
+        let mut lines = Vec::new();
+        let mut fails = Vec::new();
+        // Đúng mép: ime_key p99 1 000 + 10 µs = 11 000 ⇒ đạt.
+        check_session_budget(
+            &[m("ime_key", 1_000), m("session_event", 11_000)],
+            &mut lines,
+            &mut fails,
+        );
+        assert!(fails.is_empty(), "{fails:?}");
+        // Vượt 1 ns ⇒ đỏ.
+        check_session_budget(
+            &[m("ime_key", 1_000), m("session_event", 11_001)],
+            &mut lines,
+            &mut fails,
+        );
+        assert_eq!(fails.len(), 1, "{fails:?}");
+        assert!(fails[0].contains("P0-6 §9"));
+        // Baseline chưa có `session_event` không làm compare đỏ (ngân sách tương đối thay thế).
+        let baseline = r#"{"measurements":[{"name":"ime_key","p50_ns":1000}]}"#;
+        let dream = dream_rsi_oracle_run(false);
+        let _ = compare(
+            baseline,
+            &[m("ime_key", 1_000), m("session_event", 5_000)],
+            &dream,
+        )
+        .map_err(|e| assert!(!e.iter().any(|x| x.contains("session_event")), "{e:?}"));
     }
 
     #[test]

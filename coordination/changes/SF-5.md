@@ -128,22 +128,21 @@
   vẫn dừng ở giới hạn môi trường có sẵn (mã 3: `wtype` không đưa phím tới app ngay cả khi CHƯA có bộ
   gõ). Fcitx5 vì vậy chỉ được phủ bằng mã chung `lc_engine_shadow` + build, chưa có gõ thật.
 
-### Pha 2c.2 — đo hiệu năng `session_event` có engine (P0-6 §9) — ĐO XONG, CHỜ COMMIT
-> Mã bench nằm ở `tools/bench/src/main.rs`, tệp đang được `claude-opus-7e41b2d9` giữ cho RSI-3. Patch
-> để ở `target/sf5-park/session_event_bench.patch`, đã nhắn qua board để gộp hoặc nhả tệp.
+### Pha 2c.2 — đo hiệu năng `session_event` có engine (P0-6 §9) — XONG
+> `tools/bench` được RSI-3 nhả cho SF-5 (`df7ee267`); patch áp sạch lên RSI-3 phần 1.
 
 - `textvn-bench` thêm `session_event`: session có engine, cùng chuỗi gõ và cách đo `ime_key`
   (KeyDown chữ thường, reset mỗi từ).
 - Ngân sách tương đối kiểm ngay trong cùng lượt đo (`check_session_budget`): `p99 ≤ ime_key p99 + 10 µs`.
   Không cần baseline nên không vướng luật "baseline phải ghi từ CI" (R2-176).
-- Số đo máy dev Windows (tải CPU ~31%), mỗi từ:
+- Số đo máy dev Windows, mỗi từ (sau LOOP-4/5 làm `ime_key` nhanh hơn):
 
   | Phép đo | p50 | p99 |
   |---|---|---|
-  | `ime_key` | 0,64 µs | 1,1 µs |
-  | `session_event` | 3,4 µs | 7,6 µs |
+  | `ime_key` | 0,36 µs | 0,84 µs |
+  | `session_event` | 3,2 µs | 3,7 µs |
 
-  Đạt ngân sách (≤ 11,1 µs), nhưng biên không rộng. Chi phí chính là ảnh chụp session để hoàn nguyên
+  Đạt ngân sách (≤ 10,8 µs). Chi phí chính là ảnh chụp session để hoàn nguyên
   khi tràn bộ đệm (clone engine mỗi sự kiện), nên đây là chỗ tối ưu đầu tiên nếu CI ARM sát ngưỡng.
 - Test `session_event_ngan_sach_tuong_doi_p0_6_s9`: đúng mép đạt, vượt 1 ns đỏ, baseline thiếu
   `session_event` không làm `compare` đỏ.
@@ -351,24 +350,22 @@ Read the key path of ALL 3 old adapters (not just the simulator) before running 
   deliver keys to the app even BEFORE any input method). Fcitx5 is therefore covered only by the shared
   `lc_engine_shadow` code + build, not by real typing yet.
 
-### Phase 2c.2 — performance of `session_event` with an engine (P0-6 §9) — MEASURED, WAITING TO COMMIT
-> The bench code is in `tools/bench/src/main.rs`, which `claude-opus-7e41b2d9` holds for RSI-3. The patch
-> is parked at `target/sf5-park/session_event_bench.patch`; the owner was asked via the board to fold it
-> in or release the file.
+### Phase 2c.2 — performance of `session_event` with an engine (P0-6 §9) — DONE
+> RSI-3 released `tools/bench` to SF-5 (`df7ee267`); the patch applied cleanly on RSI-3 part 1.
 
 - `textvn-bench` adds `session_event`: a session with an engine, same typing strings and method as
   `ime_key` (lowercase KeyDown, reset per word).
 - The relative budget is checked within the same run (`check_session_budget`):
   `p99 ≤ ime_key p99 + 10 µs`. It needs no baseline, so it does not hit the "baselines must be recorded
   on CI" rule (R2-176).
-- Windows dev machine numbers (CPU load ~31%), per word:
+- Windows dev machine numbers, per word (after LOOP-4/5 made `ime_key` faster):
 
   | Measurement | p50 | p99 |
   |---|---|---|
-  | `ime_key` | 0.64 µs | 1.1 µs |
-  | `session_event` | 3.4 µs | 7.6 µs |
+  | `ime_key` | 0.36 µs | 0.84 µs |
+  | `session_event` | 3.2 µs | 3.7 µs |
 
-  Within budget (≤ 11.1 µs), but the margin is not wide. Most of the cost is the session snapshot used
+  Within budget (≤ 10.8 µs). Most of the cost is the session snapshot used
   to roll back on buffer overflow (cloning the engine per event), so that is the first thing to optimise
   if the ARM CI gets close to the limit.
 - Test `session_event_ngan_sach_tuong_doi_p0_6_s9`: exactly at the edge passes, 1 ns over fails, a
