@@ -46,42 +46,16 @@ public:
     TextVNState &operator=(const TextVNState &) = delete;
 
     fcitx::InputContext *ic;
-    ime_instance *inst = nullptr;
-    lc_comp comp{};
+    ime_instance *inst = nullptr; /* chỉ cho nhánh riêng adapter: Bảng Emoji, chuyển mã vùng bôi đen */
     lc_config_state config{};
-    lc_modifier_toggle toggle{};
-    lc_session_shadow shadow{}; /* SF-2: TEXTVN_SESSION_SHADOW=1 (CI/dev) */
-    lc_engine_shadow eshadow{}; /* SF-SO 2c: session CÓ engine song song (cùng env) */
-    lc_esh_route eshRoute = LC_ESH_FEED; /* phím hiện tại tới session hay nhánh riêng adapter */
-    int eshEaten = -1; /* quyết định compose của phím (-1 = dùng giá trị trả về) */
-    int ctxEnabled = 1; /* ime_context_v1.enabled đã đẩy vào engine */
-    bool ctxTerminal = false; /* field_role terminal đã đẩy vào engine */
     int terminalApp = -1;     /* -1 = chưa tra ic->program() (không đổi trong đời input context) */
-    /* SF-10 mục 5 (E108): `assist.per_app` cho ic->program() — -1 = chưa tra; tra lại khi config đổi
-     * (`assistAppMtime` khác `config.mtime_ns`). */
-    int assistAppDisabled = -1;
-    long long assistAppMtime = -1;
-    /* R2-155: timer "dừng gõ 1 s" của danh sách gợi ý. Sống cùng input context: huỷ state là
-     * huỷ timer — callback không bao giờ chạm một `st` đã chết. */
-    std::unique_ptr<fcitx::EventSourceTime> assistIdle;
-    bool assistAutofixed = false; /* vừa tự sửa câu — không hẹn timer chồng lên */
-    /* R-4 (AS-050): hoàn tác 1 bước sau tự sửa cả câu (Ctrl+Z trong 5 s).
-     * `assistUndoReplacement` = text ĐÃ gõ lại — dùng để xác minh vùng sắp
-     * xoá trước khi hoàn tác (fail-safe: không xác minh được ⇒ không xoá). */
-    bool assistUndoValid = false;
-    std::string assistUndoOriginalTail; /* UTF-8 */
-    std::string assistUndoReplacement;  /* UTF-8 */
-    uint32_t assistUndoReplacementGlyphs = 0;
-    uint64_t assistUndoTimestampMs = 0;
     /* P12: Bộ chọn Emoji nhẹ qua Fcitx5 CommonCandidateList (X11 + Wayland) */
     lc_emoji_picker emoji{};
     /* R2-165: chỉnh sửa document của phím đang xử lý (tối đa 1 xoá + 1 commit). */
     lc_edit_batch edits{};
     /* R2-167: preedit chỉ được xoá SAU commit đã gom (commit trước, xoá preedit sau). */
     bool clearPreeditAfterCommit = false;
-    /* R2-171: thời điểm (steady_clock, µs) nhấn Enter gần nhất; 0 = không có. */
-    int64_t enterAtUs = 0;
-    /* SF-15b: session điều khiển (TEXTVN_SESSION_DRIVE=1) — `drive.session` NULL = mã cũ. */
+    /* SF-15b / SF-23a: session điều khiển mọi phím — `drive.session` NULL ⇒ phím đi thẳng (fail-open). */
     lc_drive drive{};
     lc_drive_ops driveOps{};
     bool driveTried = false;
@@ -115,11 +89,9 @@ public:
 
 private:
     TextVNState *state(fcitx::InputContext *ic);
-    void finishWord(TextVNState *st);
     void endWord(TextVNState *st, const fcitx::InputContextEvent &event);
-    void commitText(TextVNState *st, const uint32_t *text, size_t len);
-    void showPreedit(TextVNState *st, const uint32_t *text, size_t len);
-    void toggleVietnamese(TextVNState *st);
+    /* Menu đổi chế độ — qua session như phím chuyển. */
+    void toggleMode(TextVNState *st);
     void setVietnamese(TextVNState *st, bool on, bool persist);
     void syncState(TextVNState *st);
     /* Vong 13 (BUG-03): poll IPC + tieu thu broadcast toan cuc "*" cua tray. */
@@ -131,24 +103,11 @@ private:
     /* P12: Bảng chọn Emoji nhẹ (Fcitx5 CommonCandidateList + AuxUp) */
     void renderEmojiUI(TextVNState *st);
     void hideEmojiUI(TextVNState *st);
-    /* R2-134: bản xem trước dự đoán ("⇥ phần mềm") ở dòng phụ của bảng Fcitx5. */
-    void updatePreview(TextVNState *st);
+    /* R2-134: chữ mờ của session ("⇥ phần mềm") ở dòng phụ của bảng Fcitx5. */
     void hidePreview(TextVNState *st);
-    /* R2-131: bước "sửa hết" của phím tắt trợ lý (Ctrl+Space). */
-    bool hotkeyFixSentence(TextVNState *st);
-    /* E115: `committed` = text vừa commit trong phím này (surrounding là cache TRƯỚC phím). */
-    bool checkAndApplyAssist(TextVNState *st, uint32_t triggerChar, bool isSentenceTrigger, bool planEaten,
-                             bool allowDisplay, const std::string &committed = std::string());
-    /* R2-155: dừng gõ đủ LC_ASSIST_IDLE_MS thì mới kiểm tra câu và hiện danh sách. */
-    void assistIdleCancel(TextVNState *st);
-    void assistIdleArm(TextVNState *st);
-    /* R-4: Ctrl+Z hoàn tác tự sửa cả câu (1 bước, 5 s). */
-    bool applyAssistUndo(TextVNState *st);
     void updateModeAction(fcitx::InputContext *ic);
-    /* `key` = phím đã chuẩn hoá (chữ hoa theo Shift/Caps Lock); `rawStates` = trạng thái
-     * gốc — Key::normalize() của Fcitx5 bỏ bit CapsLock nên phải lấy từ rawKey(). */
-    bool handleKey(TextVNState *st, const fcitx::Key &key, fcitx::KeyStates rawStates,
-                   bool isRelease);
+    /* Nhánh riêng adapter: Bảng Emoji + chuyển mã vùng bôi đen. */
+    bool adapterHotkeyKey(TextVNState *st, const fcitx::Key &key);
     /* SF-15b: session điều khiển (lc_drive). */
     bool driveEnsure(TextVNState *st);
     void driveFocus(TextVNState *st);

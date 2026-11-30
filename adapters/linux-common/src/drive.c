@@ -11,17 +11,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-static int env_is_1(const char *name) {
-    const char *v = getenv(name);
-    return (v && strcmp(v, "1") == 0) ? 1 : 0;
-}
-
-int lc_drive_enabled_from_env(void) {
-    if (env_is_1("TEXTVN_SESSION_DRIVE")) return 1;
-    /* SF-15c: mặc định session điều khiển; mã cũ một bản cho người dùng gặp sự cố + bóng so mã cũ (CI). */
-    return (env_is_1("TEXTVN_SESSION_LEGACY") || env_is_1("TEXTVN_SESSION_SHADOW")) ? 0 : 1;
-}
-
 void lc_drive_sync_config(lc_drive *d, const lc_config_state *cfg) {
     if (!d || !d->session || !cfg || !cfg->loaded) return;
     if (d->cfg_seen && d->cfg_mtime_ns == cfg->mtime_ns && d->cfg_size == cfg->size) return;

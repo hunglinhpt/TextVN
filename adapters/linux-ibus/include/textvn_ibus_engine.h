@@ -26,49 +26,24 @@ G_BEGIN_DECLS
 typedef struct _TextVNIbusEngine TextVNIbusEngine;
 typedef struct _TextVNIbusEngineClass TextVNIbusEngineClass;
 
-/* Candidate suggestion for Mode 1 */
-typedef struct _TextVNAssistCandidate {
-    uint32_t delete_glyphs;
-    char     replacement[LC_MAX_SENTENCE_FIX_CHARS];
-    char     original_tail[LC_MAX_SENTENCE_FIX_CHARS];
-} TextVNAssistCandidate;
-
 /* ibus-daemon tạo MỘT engine object cho mỗi input context. */
 struct _TextVNIbusEngine {
     IBusEngine            parent;
-    ime_instance         *inst;
-    lc_comp               comp;        /* preedit đang mở (len == 0: không composing) */
+    ime_instance         *inst;        /* chỉ cho nhánh riêng adapter: Bảng Emoji, chuyển mã vùng bôi đen */
     lc_config_state       config;      /* mtime config.json đã nạp */
-    lc_modifier_toggle    toggle;      /* Ctrl+Shift kiểu UniKey */
-    lc_session_shadow     shadow;      /* SF-2: TEXTVN_SESSION_SHADOW=1 (CI/dev) */
-    lc_engine_shadow      eshadow;     /* SF-SO 2c: session CÓ engine song song (cùng env) */
-    lc_esh_route          esh_route;   /* đường phím hiện tại đi tới session hay nhánh riêng adapter */
-    int                   esh_eaten;   /* quyết định compose của phím (-1 = dùng giá trị trả về) */
     gboolean              secure;      /* input purpose password/PIN */
-    int                   ctx_enabled; /* ime_context_v1.enabled đã đẩy vào engine */
     gboolean              terminal;    /* ô terminal (input purpose) — không dự đoán/học */
     IBusPropList         *props;
     IBusProperty         *mode_prop;
     IBusProperty         *setup_prop;
     IBusProperty         *diag_prop;
 
-    /* Trợ lý ngữ pháp (AS-060 / P4-6) */
+    /* Bảng gợi ý Trợ lý do session phát (`drive_op_assist_show`). */
     IBusLookupTable      *lookup_table;
     gboolean              assist_ui_showing;
-    /* R2-155: timer "dừng gõ 1 s" (g_timeout_add; 0 = không treo) + cờ vừa tự sửa câu. */
-    guint                 assist_idle_id;
-    gboolean              assist_autofixed;
-    /* R2-134: dòng phụ đang hiện bản xem trước dự đoán ("⇥ phần mềm"). */
+    /* R2-134: dòng phụ đang hiện chữ mờ của session ("⇥ phần mềm"). */
     gboolean              preview_showing;
     guint                 assist_candidate_count;
-    TextVNAssistCandidate assist_candidates[3];
-
-    /* Single-step undo (AS-050 / R-4) */
-    gboolean              assist_undo_valid;
-    guint64               assist_undo_timestamp_ms;
-    uint32_t              assist_undo_replacement_glyphs;
-    char                  assist_undo_original_tail[LC_MAX_SENTENCE_FIX_CHARS];
-    char                  assist_undo_replacement[LC_MAX_SENTENCE_FIX_CHARS];
 
     /* P12: Bộ chọn Emoji nhẹ qua IBusLookupTable (X11 + Wayland) */
     lc_emoji_picker       emoji;
@@ -78,9 +53,7 @@ struct _TextVNIbusEngine {
     lc_edit_batch         edits;
     /* R2-167: preedit chỉ được đóng SAU commit đã gom (commit trước, ẩn preedit sau). */
     gboolean              hide_preedit_after_commit;
-    /* R2-171: thời điểm (g_get_monotonic_time, µs) nhấn Enter gần nhất; 0 = không có. */
-    gint64                enter_at_us;
-    /* SF-15: session điều khiển (TEXTVN_SESSION_DRIVE=1) — `drive.session` NULL = mã cũ. */
+    /* SF-15 / SF-23a: session điều khiển mọi phím — `drive.session` NULL ⇒ phím đi thẳng (fail-open). */
     lc_drive              drive;
     guint                 drive_timer[TEXTVN_IBUS_DRIVE_TIMERS]; /* g_source id theo id timer session */
     gboolean              drive_preedit;         /* session đang hiện preedit */

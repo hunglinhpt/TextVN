@@ -9,8 +9,9 @@
 #   de = xfce-x11      Xvfb + xfwm4 (WM của Xfce) + IBus + Mousepad (GTK3, editor của Xfce)
 #   de = sway-wayland  Sway headless (wlroots) + Fcitx5 qua input-method-v2 + Mousepad Wayland gốc
 #   de = xfce-x11-fcitx5  Xvfb + xfwm4 + Fcitx5 (module GTK `fcitx`) + Mousepad — Fcitx5 gõ thật (SF-11)
-#   de = xfce-x11-drive   như xfce-x11 nhưng `textvn-session` điều khiển IBus (TEXTVN_SESSION_DRIVE=1, SF-15)
-#   de = xfce-x11-fcitx5-drive  như xfce-x11-fcitx5 nhưng session điều khiển Fcitx5 (SF-15b)
+#
+# `textvn-session` điều khiển IBus/Fcitx5 ở mọi chế độ (SF-15c mặc định, SF-23a bỏ mã cũ + bóng): mỗi ca kiểm
+# dòng đánh dấu "SF-15: session drives" (drive_check).
 #
 # Gói được cài bằng CHÍNH install.sh của tarball (per-user, HOME cách ly) — kiểm luôn đường cài.
 # Bộ case: tools/e2e/typing-cases.txt (MỘT nguồn với harness macOS smoke-imk.sh, G22).
@@ -19,7 +20,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-DE="${1:?cần môi trường: xfce-x11 | xfce-x11-drive | xfce-x11-fcitx5 | xfce-x11-fcitx5-drive | sway-wayland}"
+DE="${1:?cần môi trường: xfce-x11 | xfce-x11-fcitx5 | sway-wayland}"
 TARBALL="$(realpath "${2:?cần đường dẫn tarball TextVN-*-linux-*.tar.gz}")"
 CASES_FILE="$ROOT/tools/e2e/typing-cases.txt"
 
@@ -95,7 +96,7 @@ run_cases() {
 export -f run_cases
 
 # SF-2: phím chuyển Ctrl+Shift kiểu UniKey (nhấn-thả, X11) — tắt tiếng Việt, gõ thô, bật lại.
-# Hai lần chuyển cách nhau > 250 ms (debounce của textvn-session) để shadow so được 1-1.
+# Hai lần chuyển cách nhau > 250 ms (debounce của textvn-session) để mỗi lần nhấn-thả là một lần chuyển.
 toggle_case() {
     local win="$1" got
     xdotool windowactivate --sync "$win" >/dev/null 2>&1 || true
@@ -126,7 +127,7 @@ export -f toggle_case
 # R2-143 / E103: chỉ nhấn-thả RIÊNG Ctrl ≤ 400 ms mới là Ctrl tap — khoá từ hợp lệ đang gõ (`nga`
 # + tap + `x` ⇒ `x` là từ mới: `ngax`). Giữ Ctrl lâu (Ctrl+click, Ctrl+lăn chuột) rồi nhả KHÔNG khoá
 # (`nga` + giữ Ctrl + `x` ⇒ `ngã`). Dùng nhánh khoá với từ có thật vì âm tiết sai bị tự khôi phục
-# tiếng Anh ở dấu cách, che mất khác biệt. Shadow engine (SF-SO) so session với mã cũ trên đúng đường phụ thuộc thời gian này.
+# tiếng Anh ở dấu cách, che mất khác biệt (đường phụ thuộc thời gian do session quyết — E103).
 ctrl_hold_case() {
     local win="$1" got want="ngax ngã"
     xdotool windowactivate --sync "$win" >/dev/null 2>&1 || true
@@ -207,8 +208,8 @@ assist_log() {
 }
 export -f assist_log
 
-# SF-15: chế độ session điều khiển (TEXTVN_SESSION_DRIVE=1) phải THẬT SỰ bật — engine ghi dòng đánh dấu
-# vào textvn.log; thiếu ⇒ đỏ (không để ca "-drive" xanh giả bằng mã cũ).
+# SF-15 / SF-23a: session điều khiển phải THẬT SỰ bật — engine ghi dòng đánh dấu vào textvn.log; thiếu ⇒ đỏ
+# (session không dựng được thì phím đi thẳng app — ca gõ cũng đỏ, nhưng thông báo này chỉ đúng chỗ hơn).
 drive_check() {
     local f="$HOME/.local/state/TextVN/log/textvn.log"
     [[ "${XDG_STATE_HOME:-}" == /* ]] && f="$XDG_STATE_HOME/TextVN/log/textvn.log"
@@ -216,41 +217,10 @@ drive_check() {
         echo "[e2e-desktop:$DE] SF-15 session điều khiển: bật"
         return 0
     fi
-    echo "FAIL SF-15: không thấy 'SF-15: session drives' trong $f (engine vẫn chạy mã cũ)" >&2
+    echo "FAIL SF-15: không thấy 'SF-15: session drives' trong $f (session không dựng được)" >&2
     return 1
 }
 export -f drive_check
-
-# SF-2: shadow `textvn-session` (TEXTVN_SESSION_SHADOW=1) phải 0 lệch với mã cũ. Engine ghi
-# TEXTVN_SESSION_SHADOW_LOG (G8: chỉ loại phím + số đếm) — stderr của engine IBus KHÔNG tới
-# log của ibus-daemon (run 46146474393), nên dùng tệp riêng và kiểm chặt: thiếu dòng "on" = đỏ.
-shadow_check() {
-    local log="$1"
-    if [[ ! -s "$log" ]] || ! grep -q 'SF2 shadow on' "$log"; then
-        echo "FAIL SF-2 shadow không chạy (không có 'SF2 shadow on' trong $log)" >&2
-        return 1
-    fi
-    if grep -q 'SF2 shadow mismatch' "$log"; then
-        grep 'SF2 shadow' "$log" | head -n 20
-        echo "FAIL SF-2 shadow lệch mã cũ" >&2
-        return 1
-    fi
-    echo "[e2e-desktop:$DE] SF-2 shadow: bật, 0 lệch"
-    # SF-SO pha 2c: session CÓ engine (lc_engine_shadow) so từng phím với mã cũ — phải bật, đã so
-    # được phím, và 0 lệch (G8: log chỉ tên trường lệch + số đếm).
-    if ! grep -q 'SF-SO shadow on' "$log" || ! grep -q 'SF-SO shadow comparing keys' "$log"; then
-        grep 'SF-SO' "$log" | head -n 20
-        echo "FAIL SF-SO shadow engine không chạy/không so phím nào (thiếu 'SF-SO shadow on'/'comparing')" >&2
-        return 1
-    fi
-    if grep -q 'SF-SO shadow mismatch' "$log"; then
-        grep 'SF-SO shadow' "$log" | head -n 40
-        echo "FAIL SF-SO shadow engine lệch mã cũ" >&2
-        return 1
-    fi
-    echo "[e2e-desktop:$DE] SF-SO shadow engine: bật, đã so phím, 0 lệch"
-}
-export -f shadow_check
 
 # Oracle gate: danh sách case phải khớp CHÍNH engine của gói vừa cài (cấu hình mặc định) trước khi
 # gõ GUI — ca sai sẽ đỏ ở đây, không bị đổ cho môi trường desktop (COMPAT-3 bắt 2 dòng sai cũ).
@@ -269,7 +239,7 @@ oracle_cases() {
 export -f oracle_cases
 
 case "$DE" in
-    xfce-x11|xfce-x11-drive)
+    xfce-x11)
         for tool in Xvfb xfwm4 mousepad ibus-daemon xdotool xclip; do
             command -v "$tool" >/dev/null 2>&1 || fail "thiếu $tool"
         done
@@ -296,14 +266,8 @@ case "$DE" in
             set +a
             # Như im-config/phiên Xfce chọn IBus.
             export GTK_IM_MODULE=ibus XMODIFIERS=@im=ibus QT_IM_MODULE=ibus
-            if [[ "$DE" == *-drive ]]; then
-                # SF-15: session điều khiển IBus (mã cũ không chạy) — cùng ca gõ/chuyển/Ctrl/Trợ lý (ca Trợ lý
-                # chặn tái diễn E118: trigger forward bất đồng bộ vs TIMER_AUTOFIX ⇒ "Tôi đi học..").
-                export TEXTVN_SESSION_DRIVE=1
-            else
-                # SF-2: engine (con của ibus-daemon) chạy shadow textvn-session song song mã cũ.
-                export TEXTVN_SESSION_SHADOW=1 TEXTVN_SESSION_SHADOW_LOG="$T/shadow.log"
-            fi
+            # SF-15c / SF-23a: session điều khiển IBus — ca gõ/chuyển/Ctrl/Trợ lý (ca Trợ lý chặn tái diễn E118:
+            # trigger forward bất đồng bộ vs TIMER_AUTOFIX ⇒ "Tôi đi học..").
             ibus-daemon --xim --panel=disable --config=default --cache=refresh --replace --single >"$T/ibus.log" 2>&1 &
             for _ in $(seq 1 50); do ibus list-engine >/dev/null 2>&1 && break; sleep 0.2; done
             ibus list-engine 2>/dev/null | grep -qw textvn || {
@@ -340,11 +304,7 @@ case "$DE" in
             if [[ $rc -eq 0 ]]; then toggle_case "$win" || rc=$?; fi
             if [[ $rc -eq 0 ]]; then ctrl_hold_case "$win" || rc=$?; fi
             if [[ $rc -eq 0 ]]; then assist_case "$win" || rc=$?; fi
-            if [[ "$DE" == *-drive ]]; then
-                drive_check || rc=$?
-            else
-                shadow_check "$T/shadow.log" || rc=$?
-            fi
+            drive_check || rc=$?
             if [[ $rc -ne 0 ]]; then
                 echo "--- textvn.log (assist):"; assist_log
                 echo "--- ibus engine: $(ibus engine 2>&1) ---"
@@ -434,8 +394,6 @@ case "$DE" in
             fi
             kill "$mp_sanity" 2>/dev/null || true
             sleep 1
-            # SF-SO pha 2c: shadow engine trong addon Fcitx5 (cùng env/tệp log như phiên IBus).
-            export TEXTVN_SESSION_SHADOW=1 TEXTVN_SESSION_SHADOW_LOG="$T/shadow.log"
             fcitx5 --replace >"$T/fcitx5.log" 2>&1 &
             for _ in $(seq 1 50); do
                 dbus-send --session --print-reply --dest=org.freedesktop.DBus /org/freedesktop/DBus \
@@ -450,7 +408,7 @@ case "$DE" in
             echo "[e2e-desktop:$DE] fcitx5 IM hiện hành: $(fcitx5-remote -n 2>&1)"
             local rc=0
             run_cases "-" || rc=$?
-            if [[ $rc -eq 0 ]]; then shadow_check "$T/shadow.log" || rc=$?; fi
+            if [[ $rc -eq 0 ]]; then drive_check || rc=$?; fi
             if [[ $rc -ne 0 ]]; then
                 echo "--- fcitx5 IM: $(fcitx5-remote -n 2>&1) · sway:"; tail -n 15 "$T/sway.log" || true
                 echo "--- sway app_ids: $(swaymsg -t get_tree 2>&1 | grep -o '"app_id": "[^"]*"' | tr '\n' ' ')"
@@ -476,7 +434,7 @@ case "$DE" in
         [[ $local_rc == 0 ]] || fail "gõ thật trong Sway/Wayland không đạt"
         say "✅ PASS (Sway headless + Fcitx5 input-method-v2 + Mousepad Wayland)"
         ;;
-    xfce-x11-fcitx5|xfce-x11-fcitx5-drive)
+    xfce-x11-fcitx5)
         # SF-11 mục 4 (COMPAT-3): Fcitx5 gõ THẬT — cùng Xvfb + xfwm4 + Mousepad + xdotool như ca IBus (ca
         # Sway headless dừng ở giới hạn wtype), Fcitx5 vào GTK3 qua module `fcitx` (fcitx5-frontend-gtk3).
         for tool in Xvfb xfwm4 mousepad fcitx5 fcitx5-remote xdotool xclip; do
@@ -506,12 +464,7 @@ case "$DE" in
             textvn_fcitx5_test_hotkeys "$XDG_CONFIG_HOME/fcitx5"
             textvn_fcitx5_test_profile "$XDG_CONFIG_HOME/fcitx5/profile"
             export GTK_IM_MODULE=fcitx XMODIFIERS=@im=fcitx QT_IM_MODULE=fcitx
-            if [[ "$DE" == *-drive ]]; then
-                # SF-15b: session điều khiển Fcitx5 (mã cũ không chạy) — cùng ca gõ/chuyển/Ctrl/Trợ lý.
-                export TEXTVN_SESSION_DRIVE=1
-            else
-                export TEXTVN_SESSION_SHADOW=1 TEXTVN_SESSION_SHADOW_LOG="$T/shadow.log"
-            fi
+            # SF-15b / SF-23a: session điều khiển Fcitx5 — ca gõ/chuyển/Ctrl/Trợ lý.
             # Chẩn đoán Trợ lý (chỉ cờ/số đếm — G8): điều kiện tự sửa Mode 2 trên Fcitx5/X11.
             export TEXTVN_ASSIST_DEBUG=1
             fcitx5 --replace >"$T/fcitx5.log" 2>&1 &
@@ -540,11 +493,7 @@ case "$DE" in
             if [[ $rc -eq 0 ]]; then ctrl_hold_case "$win" || rc=$?; fi
             # E115 (đã sửa — SF-13): D12 của Fcitx5 ghép text vừa chốt vào cache surrounding ⇒ ca Trợ lý CHẶT.
             if [[ $rc -eq 0 ]]; then assist_case "$win" || rc=$?; fi
-            if [[ "$DE" == *-drive ]]; then
-                drive_check || rc=$?
-            else
-                shadow_check "$T/shadow.log" || rc=$?
-            fi
+            drive_check || rc=$?
             if [[ $rc -ne 0 ]]; then
                 echo "--- fcitx5 IM: $(fcitx5-remote -n 2>&1) · GTK_IM_MODULE=$GTK_IM_MODULE"
                 local mp; mp="$(pgrep -n mousepad || true)"
@@ -560,6 +509,6 @@ case "$DE" in
         say "✅ PASS (Xvfb + xfwm4 + Fcitx5 + Mousepad)"
         ;;
     *)
-        fail "môi trường lạ: $DE (hỗ trợ: xfce-x11, xfce-x11-drive, xfce-x11-fcitx5, xfce-x11-fcitx5-drive, sway-wayland)"
+        fail "môi trường lạ: $DE (hỗ trợ: xfce-x11, xfce-x11-fcitx5, sway-wayland)"
         ;;
 esac

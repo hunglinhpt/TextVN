@@ -6,9 +6,7 @@
  * `IME_SCMD_*` session trả về qua bảng callback của toolkit — như `adapters/linux-wayland-im`.
  * Không có nghiệp vụ nào ở đây: gõ/commit/xoá/ăn phím/chữ mờ/trợ lý/timer đều do session quyết.
  *
- * SF-15c: BẬT MẶC ĐỊNH (P0-6 §6 bước 5 — e2e IBus + Fcitx5 xanh ở chế độ này). Mã cũ chạy khi
- * `TEXTVN_SESSION_LEGACY=1` (giữ một bản phát hành rồi xoá) hoặc khi `TEXTVN_SESSION_SHADOW=1` (bóng so mã
- * cũ với session — cần mã cũ chạy). `TEXTVN_SESSION_DRIVE=1` ép bật (ghi đè cả hai).
+ * SF-15c: bật mặc định từ 0.2.99; SF-23a (sau một bản): mã cũ + bóng so mã cũ đã bỏ — session là đường duy nhất.
  * G8: không bao giờ log chữ.
  */
 #ifndef TEXTVN_LC_DRIVE_H
@@ -70,9 +68,6 @@ typedef struct lc_drive {
 #define LC_DRIVE_FORWARDED 0x2u /* có IME_SCMD_FORWARD_KEY */
 #define LC_DRIVE_ERROR     0x4u /* lỗi ABI / tràn ⇒ adapter coi như forward, KHÔNG có lệnh nào được áp */
 
-/* 1 = session điều khiển (mặc định); 0 khi TEXTVN_SESSION_LEGACY=1 hoặc TEXTVN_SESSION_SHADOW=1 (trừ khi
- * TEXTVN_SESSION_DRIVE=1). */
-int  lc_drive_enabled_from_env(void);
 /* Caps session của IBus/Fcitx5 (engine + chính sách Linux + preedit + key-up + forward; surrounding/xoá
  * theo client). */
 uint32_t lc_drive_caps(int surrounding, int delete_surrounding);
