@@ -72,6 +72,7 @@ jobs:
           persist-credentials: false
 
       # makepkg từ chối chạy bằng root → user builder với HOME riêng.
+      # E127: build + LINK adapter IBus/Fcitx5 thật (-Werror) — bắt hàm bị xoá nhầm khi gỡ mã (máy dev Windows không build được).
       - name: Build bằng makepkg (user thường)
         run: |
           useradd -m builder

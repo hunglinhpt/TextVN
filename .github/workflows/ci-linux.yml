@@ -264,6 +264,7 @@ jobs:
             -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
           cmake --build build-asan -j
           ctest --test-dir build-asan --output-on-failure
+      # E127: build + link adapter thật (-Werror) — gate cho phẫu thuật mã C/C++ không build được trên máy dev Windows.
       - name: Build adapter IBus/Fcitx5/settings + ctest + e2e ibus-daemon/fcitx5 thật
         run: scripts/e2e-linux.sh
 
