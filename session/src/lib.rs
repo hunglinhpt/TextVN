@@ -597,6 +597,48 @@ impl Session {
         s
     }
 
+    /// E124: session có engine dựng từ MỘT config — tuỳ chọn engine VÀ cài đặt Trợ lý (`config.assist`) cùng lúc.
+    /// Adapter PHẢI dùng hàm này (hoặc [`Self::with_config_imk`]) thay vì [`Self::with_engine`]: dựng bằng
+    /// `with_engine` rồi quên `set_assist_settings` ⇒ Trợ lý (Mode 2, Ctrl+Space) không bao giờ chạy (Wayland
+    /// WL-1 trước E124). Gate `session/tests/config_single_source.rs`.
+    #[must_use]
+    pub fn with_config(
+        caps: Caps,
+        policy: compose::ComposePolicy,
+        config: textvn_config::Config,
+    ) -> Self {
+        let assist = config.assist.clone();
+        let mut s = Self::with_engine(caps, policy, engine_opts::options_from_config(config));
+        if let Some(h) = s.host.as_deref_mut() {
+            h.set_assist_settings(assist);
+        }
+        s
+    }
+
+    /// E124: như [`Self::with_config`] cho session macOS (IMK).
+    #[must_use]
+    pub fn with_config_imk(
+        caps: Caps,
+        config: textvn_config::Config,
+        strategy: imk::ImkStrategy,
+    ) -> Self {
+        let assist = config.assist.clone();
+        let mut s = Self::with_engine_imk(caps, engine_opts::options_from_config(config), strategy);
+        if let Some(h) = s.host.as_deref_mut() {
+            h.set_assist_settings(assist);
+        }
+        s
+    }
+
+    /// E124: config đổi (khay/IPC/tệp) ⇒ nạp lại tuỳ chọn engine VÀ cài đặt Trợ lý — MỘT chỗ cho mọi adapter.
+    /// Session khung (không engine) bỏ qua.
+    pub fn configure(&mut self, config: textvn_config::Config) {
+        if let Some(h) = self.host.as_deref_mut() {
+            h.set_assist_settings(config.assist.clone());
+            h.set_options(engine_opts::options_from_config(config));
+        }
+    }
+
     /// Engine do session sở hữu (nếu có).
     #[must_use]
     pub fn host(&self) -> Option<&pipeline::EngineHost> {

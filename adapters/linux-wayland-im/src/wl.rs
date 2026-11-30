@@ -73,16 +73,16 @@ struct State {
     timers: Vec<(TimerId, Instant)>,
     /// Keycode đã trả cho app lúc nhấn ⇒ trả cả lúc nhả (và ngược lại: phím bị ăn thì nhả cũng ăn).
     forwarded: Vec<u32>,
-    opts: textvn_core::EngineOptions,
+    /// E124: config đầy đủ (engine + Trợ lý) — trước đây chỉ giữ `EngineOptions` ⇒ Trợ lý không bao giờ chạy.
+    config: textvn_config::Config,
     unavailable: bool,
 }
 
-fn load_options() -> textvn_core::EngineOptions {
-    let cfg = textvn_config::config_path()
+fn load_config() -> textvn_config::Config {
+    textvn_config::config_path()
         .and_then(|p| std::fs::read_to_string(p).ok())
         .and_then(|s| textvn_config::parse_config(&s).ok())
-        .unwrap_or_default();
-    textvn_session::engine_opts::options_from_config(cfg)
+        .unwrap_or_default()
 }
 
 impl State {
@@ -139,7 +139,8 @@ impl State {
             if active && !self.active {
                 self.active = true;
                 self.applier = Applier::new();
-                let mut s = Session::with_engine(caps(), ComposePolicy::LINUX, self.opts.clone());
+                // E124: engine + Trợ lý từ MỘT config (`Session::with_config`) — bật Mode 2 / Ctrl+Space trên Wayland.
+                let mut s = Session::with_config(caps(), ComposePolicy::LINUX, self.config.clone());
                 // LOOP-1: kiểm câu lúc dừng gõ chạy ở đường chậm (`run_idle`), không trong đường phím.
                 s.set_idle_poll(true);
                 // SF-22: `surrounding_text` của input-method-v2 đến bất đồng bộ (sau `done`) ⇒ session giữ mô hình chữ
@@ -296,7 +297,7 @@ pub fn run() -> Result<(), String> {
         start: Instant::now(),
         timers: Vec::new(),
         forwarded: Vec::new(),
-        opts: load_options(),
+        config: load_config(),
         unavailable: false,
     };
     eprintln!("textvn-wayland-im: sẵn sàng (input-method-v2)");

@@ -105,6 +105,8 @@ stop_im
 
 # SF-22: Trợ lý Mode 2 tự sửa ở `.` — D12 cần chữ trước caret: input-method-v2 báo `surrounding_text` bất đồng bộ ⇒ session giữ
 # mô hình (nền client + phần chốt + phím đã forward). Trước SF-22 Wayland không báo gì cho session ⇒ ca này ra "tôi tôi đi học.".
+# E124: Trợ lý chỉ bật khi IM dựng session bằng `Session::with_config` (engine + `config.assist`) — trước đó IM dùng
+# `with_engine` và không có cài đặt Trợ lý ⇒ ca này đỏ dù mô hình đúng.
 start_im '{"config_version":1,"auto_capitalize":false,"assist":{"mode":"autocorrect","auto_fix":"safe"}}'
 run_case "tooi tooi ddi hojc." "Tôi đi học."
 

@@ -38,26 +38,15 @@ impl Drive {
         let cfg = config_json
             .and_then(|j| textvn_config::parse_config(j).ok())
             .unwrap_or_default();
-        let assist = cfg.assist.clone();
-        let mut session = Session::with_engine(
-            Caps::none(),
-            ComposePolicy::TSF,
-            textvn_session::engine_opts::options_from_config(cfg),
-        );
-        if let Some(h) = session.host_mut() {
-            h.set_assist_settings(assist);
-        }
+        // E124: engine + Trợ lý từ MỘT config (`Session::with_config`).
+        let session = Session::with_config(Caps::none(), ComposePolicy::TSF, cfg);
         Self { session }
     }
 
     /// Config đổi (tray/IPC) ⇒ nạp lại engine + Trợ lý; config hỏng ⇒ giữ cũ (P0-3 §1.3).
     pub fn reload_config(&mut self, config_json: &str) {
         if let Ok(cfg) = textvn_config::parse_config(config_json) {
-            let assist = cfg.assist.clone();
-            if let Some(h) = self.session.host_mut() {
-                h.set_options(textvn_session::engine_opts::options_from_config(cfg));
-                h.set_assist_settings(assist);
-            }
+            self.session.configure(cfg);
         }
     }
 }

@@ -32,7 +32,6 @@ use textvn_session::{
 
 use textvn_config::{parse_config, Config};
 use textvn_session::compose::ComposePolicy;
-use textvn_session::engine_opts::options_from_config;
 
 use crate::{IME_ERR_ABI, IME_ERR_CONFIG, IME_ERR_INTERNAL, IME_ERR_INVALID_ARG, IME_OK};
 
@@ -382,20 +381,14 @@ pub(crate) fn ime_session_new_impl(
                 Err(_) => (Config::default(), IME_ERR_CONFIG),
             }
         };
-        // SF-11: session có engine nhận cả cài đặt Trợ lý (`config.assist`) — trước đây chỉ host Rust/test
-        // gọi `set_assist_settings`, adapter đi qua C ABI thì Trợ lý trong session không bao giờ chạy.
-        let assist = config.assist.clone();
-        let opts = options_from_config(config);
+        // SF-11/E124: session có engine nhận engine VÀ cài đặt Trợ lý từ MỘT config (`with_config*`).
         let mut session = if engine && cfg.caps & IME_SCAP_POLICY_IMK != 0 {
-            Session::with_engine_imk(caps, opts, textvn_session::imk::ImkStrategy::Preedit)
+            Session::with_config_imk(caps, config, textvn_session::imk::ImkStrategy::Preedit)
         } else if engine {
-            Session::with_engine(caps, policy, opts)
+            Session::with_config(caps, policy, config)
         } else {
             Session::new(caps)
         };
-        if let Some(h) = session.host_mut() {
-            h.set_assist_settings(assist);
-        }
         session.set_doc_model(cfg.caps & IME_SCAP_DOC_MODEL != 0);
         let imk = engine && cfg.caps & IME_SCAP_POLICY_IMK != 0;
         (
@@ -648,16 +641,10 @@ pub(crate) fn ime_session_reload_config_impl(
     }
     // Config sai ⇒ giữ cấu hình cũ (P0-3 §1.3).
     match catch_unwind(AssertUnwindSafe(|| {
-        parse_config(text).map(|c| (c.assist.clone(), options_from_config(c)))
+        parse_config(text).map(|c| s.session.configure(c))
     })) {
-        Ok(Ok((assist, opts))) => {
-            if let Some(h) = s.session.host_mut() {
-                h.set_options(opts);
-                // SF-11: cài đặt Trợ lý theo config mới.
-                h.set_assist_settings(assist);
-            }
-            IME_OK
-        }
+        // SF-11/E124: engine + Trợ lý theo config mới (`Session::configure`).
+        Ok(Ok(())) => IME_OK,
         Ok(Err(_)) => IME_ERR_CONFIG,
         Err(_) => IME_ERR_INTERNAL,
     }
