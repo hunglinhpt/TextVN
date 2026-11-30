@@ -153,6 +153,40 @@ pub fn plan_from_commands(cmds: &[SessionCommand], composing: bool) -> Applied {
     out
 }
 
+/// `AssistShow` (SF-21: câu + mục có span/kind/độ tin cậy, dựng MỘT chỗ ở `session::assist`) ⇒ `OverlayView`
+/// của TSF. Kind sang mã FFI qua bảng DUY NHẤT `textvn_ffi::map_issue_kind` (Q-2: cách sửa theo kind).
+pub fn overlay_view(
+    sentence: &str,
+    items: &[textvn_session::AssistItem],
+    interactive: bool,
+) -> Option<crate::assist::OverlayView> {
+    let chars: Vec<char> = sentence.chars().collect();
+    let issues: Vec<crate::assist::IssueView> = items
+        .iter()
+        .filter(|it| (it.start as usize) <= (it.end as usize) && (it.end as usize) <= chars.len())
+        .take(crate::assist::MAX_OVERLAY_ISSUES)
+        .map(|it| crate::assist::IssueView {
+            start: it.start as usize,
+            end: it.end as usize,
+            message: it.text.clone(),
+            suggestion: (!it.replace.is_empty()).then(|| it.replace.clone()),
+            auto_fixable: it.auto_fixable,
+            kind: textvn_ffi::map_issue_kind(it.kind),
+            confidence: it.confidence,
+        })
+        .collect();
+    if chars.is_empty() || issues.is_empty() {
+        return None;
+    }
+    Some(crate::assist::OverlayView {
+        sentence: chars,
+        total_issues: items.len(),
+        issues,
+        selected: 0,
+        interactive,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -268,6 +302,41 @@ mod tests {
             false,
         );
         assert_eq!(e.mode, Some(false));
+    }
+
+    /// SF-17b-2: mục `AssistShow` (SF-21) ⇒ `OverlayView` TSF — span ngoài câu bị bỏ (fail-safe), kind qua
+    /// bảng duy nhất `textvn_ffi::map_issue_kind`, gợi ý rỗng = không gợi ý, tối đa `MAX_OVERLAY_ISSUES`.
+    #[test]
+    fn sf17b2_overlay_view_from_session_items() {
+        use textvn_assist::IssueKind;
+        use textvn_session::AssistItem;
+        let item = |start: u32, end: u32, replace: &str, kind: IssueKind| AssistItem {
+            text: "msg".into(),
+            replace: replace.into(),
+            start,
+            end,
+            kind,
+            auto_fixable: true,
+            confidence: 90,
+        };
+        let v = overlay_view(
+            "tôi tôi đi",
+            &[
+                item(0, 4, "", IssueKind::DuplicateWord),
+                item(99, 120, "x", IssueKind::DuplicateWord),
+            ],
+            true,
+        )
+        .expect("view");
+        assert_eq!(v.issues.len(), 1, "span ngoài câu bị bỏ");
+        assert_eq!(v.total_issues, 2);
+        assert_eq!(v.issues[0].suggestion, None);
+        assert_eq!(
+            v.issues[0].kind,
+            textvn_ffi::map_issue_kind(IssueKind::DuplicateWord)
+        );
+        assert!(v.interactive);
+        assert!(overlay_view("", &[item(0, 0, "", IssueKind::DuplicateWord)], false).is_none());
     }
 
     #[test]

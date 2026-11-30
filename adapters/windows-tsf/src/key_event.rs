@@ -474,6 +474,81 @@ fn handle_key_up_legacy(shared: &Rc<TsfShared>, ctx: Option<&ITfContext>, vk: u3
     false
 }
 
+/// SF-17b-2: phím khi bảng Trợ lý của session đang hiện — luật phím MỘT nguồn (`overlay_action_for`); áp/đóng
+/// do session (`AssistAction` trong edit session). `None` = phím đi tiếp như thường.
+#[cfg(windows)]
+fn handle_drive_overlay_key(
+    shared: &Rc<TsfShared>,
+    ctx: Option<&ITfContext>,
+    vk: u32,
+    mods: u32,
+) -> Option<bool> {
+    if is_modifier_vk(vk) || !shared.overlay.is_visible() {
+        return None;
+    }
+    let (interactive, count, selected) = shared
+        .drive_assist
+        .try_borrow()
+        .ok()?
+        .as_ref()
+        .map(|a| (a.view.interactive, a.view.issues.len(), a.view.selected))?;
+    let kind = if interactive {
+        PopupKind::OnDemand
+    } else {
+        PopupKind::Live
+    };
+    let run = |action: textvn_session::AssistAction| -> bool {
+        let Some(ctx) = ctx else {
+            return false;
+        };
+        let session: ITfEditSession =
+            crate::edit_session::DriveAssistActionSession::new(shared.clone(), ctx.clone(), action)
+                .into();
+        crate::edit_session::request_sync_or_async(ctx, shared.tid, &session)
+    };
+    match overlay_action_for(vk, mods, kind) {
+        OverlayAction::Suggestion(n) if n < count => {
+            crate::edit_session::drive_hide_assist(shared);
+            run(textvn_session::AssistAction::Select { index: n as u16 });
+            Some(true)
+        }
+        OverlayAction::Apply if interactive => {
+            crate::edit_session::drive_hide_assist(shared);
+            run(textvn_session::AssistAction::Select {
+                index: selected as u16,
+            });
+            Some(true)
+        }
+        OverlayAction::Next | OverlayAction::Previous if interactive => {
+            // Chọn lỗi khác trong bảng chọn-sửa (Enter áp lỗi đang chọn).
+            if let Ok(mut slot) = shared.drive_assist.try_borrow_mut() {
+                if let Some(a) = slot.as_mut() {
+                    let n = a.view.issues.len().max(1);
+                    a.view.selected =
+                        if matches!(overlay_action_for(vk, mods, kind), OverlayAction::Next) {
+                            (a.view.selected + 1) % n
+                        } else {
+                            (a.view.selected + n - 1) % n
+                        };
+                }
+            }
+            Some(true)
+        }
+        OverlayAction::Close => {
+            crate::edit_session::drive_hide_assist(shared);
+            run(textvn_session::AssistAction::Dismiss);
+            Some(true)
+        }
+        OverlayAction::Keep => None,
+        _ => {
+            // Phím khác (gõ tiếp, điều hướng, chord) ⇒ đóng bảng rồi phím đi tiếp.
+            crate::edit_session::drive_hide_assist(shared);
+            run(textvn_session::AssistAction::Dismiss);
+            None
+        }
+    }
+}
+
 /// SF-17a: key-up khi session điều khiển — Ctrl tap / Ctrl+Shift do session; lệnh đổi document áp trong
 /// edit session đồng bộ (không xin được ⇒ bất đồng bộ). Không bao giờ ăn phím nhả.
 #[cfg(windows)]
@@ -500,6 +575,9 @@ fn handle_key_up_drive(shared: &Rc<TsfShared>, ctx: Option<&ITfContext>, vk: u32
             textvn_session::SessionCommand::TimerStart { .. }
                 | textvn_session::SessionCommand::TimerCancel { .. }
                 | textvn_session::SessionCommand::Ghost { .. }
+                | textvn_session::SessionCommand::AssistShow { .. }
+                | textvn_session::SessionCommand::AssistHide
+                | textvn_session::SessionCommand::Ipc(_)
         )
     });
     if applied.plans.is_empty() && !side {
@@ -802,7 +880,11 @@ fn handle_key_legacy(
     // AS-030/AS-031 (Mode 1 + A2): phím của overlay (↑/↓, Enter, Alt+1..3, Esc,
     // Ctrl+Shift+G). Bản đồ phím là hàm THUẦN `assist::overlay_action`; mọi lời
     // gọi TSF nằm trong edit session, không trong window proc của panel.
-    if let Some(decided) = handle_overlay_key(shared, ctx, vk, mods) {
+    if shared.drive_on() {
+        if let Some(decided) = handle_drive_overlay_key(shared, ctx, vk, mods) {
+            return decided;
+        }
+    } else if let Some(decided) = handle_overlay_key(shared, ctx, vk, mods) {
         shared.with_engine_shadow(|s| s.note(crate::engine_shadow::Route::Skip));
         return decided;
     }

@@ -171,6 +171,8 @@ pub struct TsfShared {
     pub engine_shadow: RefCell<Option<crate::engine_shadow::EngineShadow>>,
     /// SF-17a (`TEXTVN_SESSION_DRIVE=1`): session điều khiển — `None` = mã cũ.
     pub drive: RefCell<Option<crate::drive::Drive>>,
+    /// SF-17b-2: bảng Trợ lý session đang hiện (`None` = không có).
+    pub drive_assist: RefCell<Option<DriveAssist>>,
 }
 
 #[cfg(windows)]
@@ -217,6 +219,7 @@ impl TsfShared {
             shadow_mismatches: Cell::new(0),
             engine_shadow: RefCell::new(engine_shadow),
             drive: RefCell::new(drive),
+            drive_assist: RefCell::new(None),
         }
     }
 
@@ -2895,7 +2898,7 @@ impl DriveKeySession {
         let applied = crate::drive::plan_from_commands(&cmds, comp.is_some());
         match drive_apply_plans(&self.shared, &self.ctx, ec, &sel, comp, &applied) {
             Ok(()) => {
-                drive_side_effects(&self.shared, &self.ctx, ec, &cmds);
+                drive_side_effects(&self.shared, &self.ctx, ec, &cmds, true);
                 applied.eaten.unwrap_or(false)
             }
             Err(_) => {
@@ -2961,7 +2964,7 @@ impl ITfEditSession_Impl for DriveApplySession_Impl {
                 {
                     finish(ec, &mut comp, shared);
                 } else {
-                    drive_side_effects(&self.shared, &self.ctx, ec, &self.cmds);
+                    drive_side_effects(&self.shared, &self.ctx, ec, &self.cmds, false);
                 }
             }
             if let Ok(mut slot) = shared.composition.try_borrow_mut() {
@@ -3099,6 +3102,7 @@ fn drive_side_effects(
     ctx: &ITfContext,
     ec: u32,
     cmds: &[textvn_session::SessionCommand],
+    interactive: bool,
 ) {
     use textvn_session::SessionCommand as C;
     for c in cmds {
@@ -3108,6 +3112,13 @@ fn drive_side_effects(
             C::Ghost { text } => drive_draw_ghost(shared, ctx, ec, text),
             // E79/R2-173: session tự phát `Ghost` ở key-up của phím này (đường key-up ⇒ `DriveApplySession`).
             C::GhostAfterKeyUp => shared.ghost.hide(),
+            // SF-17b-2: bảng Trợ lý — hiện trong phím (Ctrl+Space theo yêu cầu) = chọn-sửa; từ timer = bảng sống.
+            C::AssistShow { items, sentence } => {
+                drive_show_assist(shared, ctx, ec, sentence, items, interactive)
+            }
+            C::AssistHide => drive_hide_assist(shared),
+            // SF-17b-2: báo khay (StyleUpdate, AssistReport…) — luồng riêng, không chặn phím.
+            C::Ipc(msg) => crate::ipc_client::send_command_async(msg.clone()),
             _ => {}
         }
     }
@@ -3167,7 +3178,119 @@ impl ITfEditSession_Impl for DriveTimerSession_Impl {
                     {
                         finish(ec, &mut comp, shared);
                     } else {
-                        drive_side_effects(&self.shared, &self.ctx, ec, &cmds);
+                        drive_side_effects(&self.shared, &self.ctx, ec, &cmds, false);
+                    }
+                }
+            }
+            if let Ok(mut slot) = shared.composition.try_borrow_mut() {
+                *slot = comp;
+            }
+        }));
+        Ok(())
+    }
+}
+
+// ---- SF-17b-2: bảng Trợ lý + IPC từ lệnh session ----
+
+/// Bảng Trợ lý session đang hiện (chế độ session điều khiển): view TSF dựng từ `AssistShow`.
+#[cfg(windows)]
+pub struct DriveAssist {
+    pub view: crate::assist::OverlayView,
+}
+
+#[cfg(windows)]
+fn drive_show_assist(
+    shared: &TsfShared,
+    ctx: &ITfContext,
+    ec: u32,
+    sentence: &str,
+    items: &[textvn_session::AssistItem],
+    interactive: bool,
+) {
+    let Some(view) = crate::drive::overlay_view(sentence, items, interactive) else {
+        return;
+    };
+    let Some(anchor) = caret_anchor(ctx, ec, shared.tid) else {
+        return; // không neo được ⇒ im lặng (như mã cũ)
+    };
+    // SAFETY: chỉ đọc HWND foreground để watchdog tắt khi đổi app.
+    let owner =
+        unsafe { windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow() }.0 as isize;
+    shared.ghost.hide();
+    shared.overlay.show(&view, anchor, owner);
+    if let Ok(mut slot) = shared.drive_assist.try_borrow_mut() {
+        *slot = shared.overlay.is_visible().then_some(DriveAssist { view });
+    }
+}
+
+/// Ẩn bảng Trợ lý của session.
+#[cfg(windows)]
+pub fn drive_hide_assist(shared: &TsfShared) {
+    shared.overlay.hide();
+    if let Ok(mut slot) = shared.drive_assist.try_borrow_mut() {
+        *slot = None;
+    }
+}
+
+/// SF-17b-2: hành động trên bảng Trợ lý (chọn gợi ý / Esc / hoàn tác) — trong edit session: chữ trước caret
+/// (D12) rồi `AssistAction`, áp lệnh như phím.
+#[cfg(windows)]
+#[implement(ITfEditSession)]
+pub struct DriveAssistActionSession {
+    _guard: ObjGuard,
+    shared: Rc<TsfShared>,
+    ctx: ITfContext,
+    action: textvn_session::AssistAction,
+}
+
+#[cfg(windows)]
+impl DriveAssistActionSession {
+    pub fn new(
+        shared: Rc<TsfShared>,
+        ctx: ITfContext,
+        action: textvn_session::AssistAction,
+    ) -> Self {
+        Self {
+            _guard: ObjGuard::new(),
+            shared,
+            ctx,
+            action,
+        }
+    }
+}
+
+#[cfg(windows)]
+impl ITfEditSession_Impl for DriveAssistActionSession_Impl {
+    fn DoEditSession(&self, ec: u32) -> Result<()> {
+        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let shared = &*self.shared;
+            let mut comp = shared
+                .composition
+                .try_borrow_mut()
+                .ok()
+                .and_then(|mut c| c.take());
+            shared.absorb_termination(&mut comp);
+            if let Some(sel) = selection_range(&self.ctx, ec) {
+                drive_feed_surrounding(shared, ec, &sel);
+                let cmds = match shared.drive.try_borrow_mut() {
+                    Ok(mut guard) => guard.as_mut().map(|d| {
+                        d.session
+                            .event(textvn_session::SessionEvent::AssistAction {
+                                action: self.action,
+                                now_ms: drive_now_ms(),
+                            })
+                            .into_vec()
+                    }),
+                    Err(_) => None,
+                };
+                if let Some(cmds) = cmds {
+                    let applied = crate::drive::plan_from_commands(&cmds, comp.is_some());
+                    if drive_apply_plans(&self.shared, &self.ctx, ec, &sel, &mut comp, &applied)
+                        .is_err()
+                    {
+                        finish(ec, &mut comp, shared);
+                    } else {
+                        drive_side_effects(&self.shared, &self.ctx, ec, &cmds, true);
                     }
                 }
             }
