@@ -288,6 +288,13 @@ phím trigger thay vì forward khi hẹn `TIMER_AUTOFIX` — E118; áp tự sử
 adapter khai báo caps "forward bất đồng bộ"; `lc_drive` bỏ hai nhánh riêng; IMK giữ đường timer (forward đồng bộ).
 Acceptance: `test_drive` + e2e `xfce-x11*-drive` xanh, test session corpus cho cả hai caps.
 
+**SF-21 · Session: dữ liệu bảng Trợ lý đủ cho overlay TSF (S, Dep: SF-19)** — SF-17b-2 cần vẽ `OverlayView` (câu +
+span/loại/thông điệp/gợi ý từng lỗi, tô sáng, ↑/↓) từ lệnh session; `AssistShow` chỉ mang `{text, replace}` ⇒ dựng
+lại span ở adapter = trùng nghiệp vụ (G22). Phạm vi: `AssistShow { items, sentence }`, `AssistItem` thêm
+`start/end` (ký tự trong `sentence`) + `kind` (`IssueKind::as_str`), dựng MỘT chỗ (`assist::item_from_issue`) từ đúng
+tập lỗi đã lọc (idle/on-demand ⇒ chỉ số `Select` khớp); mã hoá C ABI giữ `text	replace` (lc_drive/IMK không đổi).
+Acceptance: test session span khớp câu, chỉ số chọn khớp, ô secure không mang câu (S3).
+
 ### Luồng W — Windows ARM64
 
 **ARM-W1 · Build DLL/exe `aarch64-pc-windows-msvc` (M, Dep: —)**

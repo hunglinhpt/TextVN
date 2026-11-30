@@ -348,6 +348,20 @@ pub fn item_from_issue(issue: &textvn_assist::Issue) -> crate::AssistItem {
     crate::AssistItem {
         text: issue.message.clone(),
         replace: issue.suggestions.first().cloned().unwrap_or_default(),
+        start: u32::try_from(issue.span.start).unwrap_or(u32::MAX),
+        end: u32::try_from(issue.span.end).unwrap_or(u32::MAX),
+        kind: issue.kind,
+        auto_fixable: issue.auto_fixable,
+        confidence: issue.confidence,
+    }
+}
+
+/// SF-21: lệnh hiện bảng — MỘT chỗ dựng mục từ đúng tập lỗi đã lọc (idle / on-demand) ⇒ chỉ số `Select` khớp.
+#[must_use]
+pub fn show_command(sentence: &str, issues: &[textvn_assist::Issue]) -> crate::SessionCommand {
+    crate::SessionCommand::AssistShow {
+        items: issues.iter().map(item_from_issue).collect(),
+        sentence: sentence.to_owned(),
     }
 }
 

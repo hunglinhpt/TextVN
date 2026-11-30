@@ -324,7 +324,9 @@ impl ime_assist_result_v1 {
     }
 }
 
-fn map_issue_kind(kind: textvn_assist::IssueKind) -> u32 {
+/// Loại lỗi → mã C `IME_ASSIST_KIND_*` — bảng DUY NHẤT (SF-21: TSF dựng overlay từ `AssistItem.kind` qua đây).
+#[must_use]
+pub fn map_issue_kind(kind: textvn_assist::IssueKind) -> u32 {
     match kind {
         textvn_assist::IssueKind::DuplicateWord => IME_ASSIST_KIND_DUPLICATE_WORD,
         textvn_assist::IssueKind::SpaceBeforePunct => IME_ASSIST_KIND_SPACE_BEFORE_PUNCT,

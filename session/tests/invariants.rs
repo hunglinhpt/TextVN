@@ -424,7 +424,13 @@ fn commands_tieu_thu_bang_iterator() {
         items: vec![AssistItem {
             text: "gợi ý".into(),
             replace: "đề xuất".into(),
+            start: 0,
+            end: 5,
+            kind: textvn_assist::IssueKind::Spelling,
+            auto_fixable: false,
+            confidence: 80,
         }],
+        sentence: "gợi ý".into(),
     });
     cmds.push(SessionCommand::AssistHide);
     let dem: usize = cmds.into_iter().count();

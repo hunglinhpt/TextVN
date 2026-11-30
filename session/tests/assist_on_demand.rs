@@ -90,7 +90,7 @@ fn reports(cmds: &[SessionCommand]) -> Vec<(usize, u32)> {
 
 fn shown(cmds: &[SessionCommand]) -> Option<usize> {
     cmds.iter().find_map(|c| match c {
-        SessionCommand::AssistShow { items } => Some(items.len()),
+        SessionCommand::AssistShow { items, .. } => Some(items.len()),
         _ => None,
     })
 }

@@ -547,13 +547,7 @@ impl EngineHost {
         if self.last_down_action != textvn_core::ACTION_PASS {
             return;
         }
-        out.push(C::AssistShow {
-            items: snap
-                .issues
-                .iter()
-                .map(crate::assist::item_from_issue)
-                .collect(),
-        });
+        out.push(crate::assist::show_command(&snap.sentence, &snap.issues));
         out.push(C::Ipc(textvn_ipc::Message::AssistReport {
             issues: crate::assist::report_issues(&snap.issues),
             auto_fixed: 0,
@@ -631,7 +625,6 @@ impl EngineHost {
     /// Timer adapter cấp đã nhảy: dừng gõ đủ lâu ⇒ kiểm câu (luật chung 2b-1, loại `Idle` — E112:
     /// ≥ 3 từ như D11, câu đang dở ở dấu phẩy không bị báo "dấu phẩy cuối câu" — R2-154) và hiện bảng gợi ý nếu có lỗi.
     pub fn on_timer(&mut self, id: crate::TimerId, now_ms: u64, out: &mut Commands) {
-        use crate::SessionCommand as C;
         if id == crate::assist::TIMER_AUTOFIX {
             self.apply_pending_fix(now_ms, out);
             return;
@@ -645,13 +638,10 @@ impl EngineHost {
             return;
         }
         self.assist_visible = true;
-        out.push(C::AssistShow {
-            items: issues.iter().map(crate::assist::item_from_issue).collect(),
-        });
-        self.shown = Some(ShownAssist {
-            sentence: self.engine.sentence_tail(crate::assist::SENTENCE_MAX_CHARS),
-            issues,
-        });
+        // Cùng câu mà `idle_issues` vừa kiểm (span của mục tính trong chuỗi này).
+        let sentence = self.engine.sentence_tail(crate::assist::SENTENCE_MAX_CHARS);
+        out.push(crate::assist::show_command(&sentence, &issues));
+        self.shown = Some(ShownAssist { sentence, issues });
     }
 
     /// Trợ lý đang hiện / vừa ẩn (cổng chữ mờ `ASSIST_VISIBLE`).

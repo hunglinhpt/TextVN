@@ -553,7 +553,7 @@ fn sf10_session_assist_idle_timer_show_hide() {
     fn shows(c: &[SessionCommand]) -> usize {
         c.iter()
             .filter_map(|c| match c {
-                SessionCommand::AssistShow { items } => Some(items.len()),
+                SessionCommand::AssistShow { items, .. } => Some(items.len()),
                 _ => None,
             })
             .sum()
@@ -655,7 +655,7 @@ fn sf10_session_assist_runs_in_english_mode() {
     let items = t
         .iter()
         .find_map(|c| match c {
-            SessionCommand::AssistShow { items } => Some(items.clone()),
+            SessionCommand::AssistShow { items, .. } => Some(items.clone()),
             _ => None,
         })
         .expect("Mode EN có dự đoán ⇒ hiện gợi ý");
@@ -901,7 +901,7 @@ fn e112_idle_check_skips_pending_comma_like_windows() {
         .into_vec()
         .into_iter()
         .find_map(|c| match c {
-            SessionCommand::AssistShow { items } => Some(items),
+            SessionCommand::AssistShow { items, .. } => Some(items),
             _ => None,
         })
         .unwrap_or_default()

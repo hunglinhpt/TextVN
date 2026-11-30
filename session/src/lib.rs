@@ -128,10 +128,21 @@ pub enum AssistAction {
 /// đầy đủ; panel vẽ ở adapter — G22 dữ liệu dùng chung, vẽ native).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AssistItem {
-    /// Chuỗi hiển thị trên dòng gợi ý.
+    /// Chuỗi hiển thị trên dòng gợi ý (thông điệp lỗi do engine sinh).
     pub text: String,
-    /// Văn bản thay thế khi người dùng áp gợi ý này.
+    /// Văn bản thay thế khi người dùng áp gợi ý này (rỗng = chỉ báo, không có gợi ý).
     pub replace: String,
+    /// SF-21: span lỗi (ký tự Unicode, inclusive–exclusive) trong `AssistShow::sentence` — overlay tô sáng.
+    pub start: u32,
+    /// Cuối span (exclusive).
+    pub end: u32,
+    /// SF-21: loại lỗi (có kiểu, không mất thông tin) — sửa = xoá hay thay quyết theo loại, không đoán theo chữ
+    /// (Q-2). Mã C: `textvn_ffi::map_issue_kind` (một bảng duy nhất).
+    pub kind: textvn_assist::IssueKind,
+    /// Lỗi objective sửa máy móc được (P4-0 D7) — "Sửa tất cả" / Enter / Alt+n của overlay.
+    pub auto_fixable: bool,
+    /// Điểm tin cậy 0–100 (D28; P4-13 `EXPLICIT_MIN_CONFIDENCE`).
+    pub confidence: u8,
 }
 
 /// Sự kiện adapter đưa vào session (P0-6 §3). Thuần dữ liệu — không tham chiếu
@@ -254,8 +265,11 @@ pub enum SessionCommand {
     GhostAfterKeyUp,
     /// Hiện trợ lý với danh sách gợi ý (ô secure ⇒ cấm — S3).
     AssistShow {
-        /// Danh sách mục gợi ý.
+        /// Danh sách mục gợi ý (thứ tự = chỉ số `AssistAction::Select`).
         items: Vec<AssistItem>,
+        /// SF-21: câu đã kiểm (span của từng mục tính trong chuỗi này) — overlay vẽ câu + tô sáng. Ô secure không
+        /// bao giờ có bảng (S3).
+        sentence: String,
     },
     /// Ẩn trợ lý (P9: ẩn ngay khi gõ tiếp).
     AssistHide,

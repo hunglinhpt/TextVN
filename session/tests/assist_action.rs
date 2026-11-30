@@ -75,7 +75,7 @@ fn show_panel_for(s: &mut Session, typed: &str) -> usize {
     shown
         .iter()
         .find_map(|c| match c {
-            SessionCommand::AssistShow { items } => Some(items.len()),
+            SessionCommand::AssistShow { items, .. } => Some(items.len()),
             _ => None,
         })
         .expect("câu có lỗi ⇒ bảng phải hiện")

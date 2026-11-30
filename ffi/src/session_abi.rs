@@ -298,7 +298,7 @@ pub fn encode_commands(cmds: &[SessionCommand], out: &mut ime_session_out_v1) ->
                 (rec.text_off, rec.text_len) = put(out, text)?;
             }
             SessionCommand::GhostAfterKeyUp => rec.kind = IME_SCMD_GHOST_AFTER_KEYUP,
-            SessionCommand::AssistShow { items } => {
+            SessionCommand::AssistShow { items, .. } => {
                 rec.kind = IME_SCMD_ASSIST_SHOW;
                 rec.arg0 = items.len() as u32;
                 let joined: Vec<String> = items
@@ -1142,7 +1142,13 @@ mod tests {
                 items: vec![AssistItem {
                     text: "Sửa".into(),
                     replace: "sửa".into(),
+                    start: 0,
+                    end: 3,
+                    kind: textvn_assist::IssueKind::Spelling,
+                    auto_fixable: false,
+                    confidence: 80,
                 }],
+                sentence: "Sửa".into(),
             },
             SessionCommand::TimerStart {
                 id: TimerId(7),
