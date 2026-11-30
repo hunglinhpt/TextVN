@@ -653,7 +653,8 @@ int main(void) {
     write_textvn_file("config.json", "{\"config_version\":1}");
     pump();
 
-    /* R2-165: bất biến cả phiên — mỗi lần xử lý phím tối đa 1 commit + 1 xoá. */
+    /* R2-165: bất biến cả phiên — mỗi lần xử lý phím tối đa 1 commit + 1 xoá (E120: cả khi session điều
+     * khiển mặc định — Mode 2 hẹn 0 ms phải áp trong lô của phím; config đổi phải tới session). */
     {
         int atomic = g_max_commits_per_key <= 1 && g_max_deletes_per_key <= 1;
         printf("%s per-key edits are atomic for text-input-v3 (max commits=%u deletes=%u)\n",

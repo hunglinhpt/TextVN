@@ -18,6 +18,7 @@
 #include <stdint.h>
 
 #include "textvn_ffi.h"
+#include "lc_compose.h" /* lc_config_state */
 
 #ifdef __cplusplus
 extern "C" {
@@ -65,6 +66,12 @@ typedef struct lc_drive {
     size_t       doc_len;
     int          doc_known;
     int          autofix_started; /* sự kiện vừa xử lý có hẹn TIMER_AUTOFIX */
+    uint32_t     autofix_ms;      /* thời lượng của lần hẹn đó */
+    /* Config đã nạp vào session (mtime/size của config.json) — tách khỏi engine mã cũ: `lc_config_sync`
+     * của mã cũ "nuốt" lần đổi tệp nên không dùng được giá trị trả về của nó (E120). */
+    long long    cfg_mtime_ns;
+    long long    cfg_size;
+    int          cfg_seen;
 } lc_drive;
 
 /* Kết quả một sự kiện (bit). */
@@ -93,6 +100,13 @@ uint32_t lc_drive_event(lc_drive *d, const ime_session_event_v1 *ev, const lc_dr
 /* SF-15c: năng lực client lúc chạy — có surrounding text / xoá được chữ đã commit trước caret (không xoá được ⇒
  * session chốt nguyên văn + phím tới app thay vì xoá, như mã cũ; ô terminal coi như không xoá được — E64). */
 void lc_drive_set_client_caps(lc_drive *d, int surrounding, int delete_surrounding);
+/* E120: đồng bộ config.json vào session theo `cfg` (trạng thái tệp `lc_config_sync` vừa đo) — nạp lại khi
+ * mtime/size khác lần session đã nạp. Gọi SAU mọi `lc_config_sync` của adapter. */
+void lc_drive_sync_config(lc_drive *d, const lc_config_state *cfg);
+/* G19 (SF-15c): lưu hồ sơ học (Dream RSI / Style Profile) của engine do session sở hữu vào config.json của
+ * người dùng (`ime_session_style_persist`) — gọi ở chỗ mã cũ gọi `lc_style_persist` (mất focus). Không gọi ⇒
+ * session điều khiển mặc định làm mất mọi từ/cặp sửa đã học. */
+void lc_drive_style_persist(lc_drive *d);
 /* Client vừa gửi surrounding text: `before` = phần TRƯỚC caret (UTF-8). NULL ⇒ không biết. */
 void lc_drive_client_surrounding(lc_drive *d, const char *before_utf8, size_t len);
 /* Đặt chế độ Việt/Anh từ ngoài phím (state.json, IPC, menu) — session chốt từ đang soạn nếu đổi. */

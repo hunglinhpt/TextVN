@@ -132,19 +132,17 @@ static void test_mode2_autofix_uses_doc_model(void) {
     assert(!(res & LC_DRIVE_ERROR));
     assert(r.timer_started >= 1 && r.timer_id == LC_DRIVE_TIMER_AUTOFIX && r.timer_ms == 0u);
     /* E118: phím `.` vừa hẹn tự sửa ⇒ adapter tự commit `.` (cùng lô với "học") và ăn phím — không để app
-     * chèn bất đồng bộ sau lần xoá ở timer. */
+     * chèn bất đồng bộ. E120: hẹn 0 ms ⇒ bản sửa áp NGAY trong cùng phím (một lô với commit "học."). */
     assert(res & LC_DRIVE_EATEN);
     assert(!(res & LC_DRIVE_FORWARDED));
-    size_t cl = strlen(r.commits);
-    assert(cl > 0 && r.commits[cl - 1] == '.');
-    assert(d.doc_known && d.doc_len > 0 && d.doc[d.doc_len - 1] == '.');
+    assert(r.deleted == 15u); /* "tôi tôi đi học." — đủ cả dấu chấm */
+    assert(strstr(r.commits, "\xc4\x91i h\xe1\xbb\x8d" "c.") != NULL); /* "đi học." */
     (void)lc_drive_key(&d, 0, vk, 0, 0, now + 10, &ops);
+    /* Timer (nếu adapter chưa kịp huỷ) không sửa lần nữa. */
     memset(&r, 0, sizeof(r));
     res = lc_drive_timer(&d, LC_DRIVE_TIMER_AUTOFIX, now + 20, &ops);
     assert(!(res & LC_DRIVE_ERROR));
-    assert(r.deleted == 15u); /* "tôi tôi đi học." — đủ cả dấu chấm */
-    assert(strstr(r.commits, "\xc4\x91i h\xe1\xbb\x8d" "c.") != NULL); /* "đi học." */
-    assert(strstr(r.commits, "t\xc3\xb4i t\xc3\xb4i") == NULL);       /* không còn "tôi tôi" */
+    assert(r.deleted == 0u && r.commits[0] == '\0');
     assert(d.errors == 0);
     lc_drive_free(&d);
 }
@@ -190,9 +188,24 @@ static void test_env_switch(void) {
     lc_drive off;
     memset(&off, 0, sizeof(off));
     lc_drive_set_client_caps(&off, 0, 0);
+    lc_drive_style_persist(&off); /* session tắt ⇒ no-op */
+    lc_drive_style_persist(NULL);
     lc_drive d;
     assert(lc_drive_init(&d, lc_drive_caps(1, 1), NULL, 0) == 0);
     lc_drive_set_client_caps(&d, 1, 0);
+    /* E120: session theo mtime/size của config RIÊNG (không dựa giá trị trả về của lc_config_sync mã cũ). */
+    lc_config_state cfg;
+    memset(&cfg, 0, sizeof(cfg));
+    lc_drive_sync_config(&d, &cfg); /* chưa nạp ⇒ bỏ qua */
+    assert(!d.cfg_seen);
+    cfg.loaded = 1;
+    cfg.mtime_ns = 7;
+    cfg.size = 9;
+    lc_drive_sync_config(&d, &cfg);
+    assert(d.cfg_seen && d.cfg_mtime_ns == 7 && d.cfg_size == 9);
+    cfg.mtime_ns = 8;
+    lc_drive_sync_config(&d, &cfg);
+    assert(d.cfg_mtime_ns == 8);
     lc_drive_free(&d);
 }
 

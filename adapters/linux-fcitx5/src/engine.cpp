@@ -1228,7 +1228,11 @@ void TextVNEngine::deactivate(const fcitx::InputMethodEntry &, fcitx::InputConte
             st->driveSurrValid = false;
         }
         endWord(st, event);
-        if (st) lc_style_persist(st->inst);
+        if (st && st->drive.session) {
+            lc_drive_style_persist(&st->drive); /* G19: hồ sơ học nằm ở engine của session (SF-15c) */
+        } else if (st) {
+            lc_style_persist(st->inst);
+        }
     } catch (...) {
     }
 }
@@ -1488,7 +1492,8 @@ void TextVNEngine::driveSyncVi(TextVNState *st) {
 
 void TextVNEngine::driveFocus(TextVNState *st) {
     if (!st->drive.session || !st->ic) return;
-    if (lc_config_sync(st->inst, &st->config, nullptr)) (void)lc_drive_reload_config_file(&st->drive);
+    (void)lc_config_sync(st->inst, &st->config, nullptr);
+    lc_drive_sync_config(&st->drive, &st->config); /* E120 */
     driveSyncVi(st);
     const bool secure = st->ic->capabilityFlags().testAny(fcitx::CapabilityFlag::PasswordOrSensitive);
     const bool terminal = isTerminalState(st);
@@ -1600,9 +1605,8 @@ bool TextVNEngine::driveKey(TextVNState *st, const fcitx::Key &key, fcitx::KeySt
         }
         /* Config/state.json/IPC đổi ⇒ theo trước phím (như mã cũ ở đầu từ). */
         if (!st->drivePreedit) {
-            if (lc_config_sync(st->inst, &st->config, nullptr)) {
-                (void)lc_drive_reload_config_file(&st->drive);
-            }
+            (void)lc_config_sync(st->inst, &st->config, nullptr);
+            lc_drive_sync_config(&st->drive, &st->config); /* E120 */
             syncState(st);
             consumeGlobalIpc();
             driveSyncVi(st);

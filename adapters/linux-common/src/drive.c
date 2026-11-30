@@ -22,6 +22,21 @@ int lc_drive_enabled_from_env(void) {
     return (env_is_1("TEXTVN_SESSION_LEGACY") || env_is_1("TEXTVN_SESSION_SHADOW")) ? 0 : 1;
 }
 
+void lc_drive_sync_config(lc_drive *d, const lc_config_state *cfg) {
+    if (!d || !d->session || !cfg || !cfg->loaded) return;
+    if (d->cfg_seen && d->cfg_mtime_ns == cfg->mtime_ns && d->cfg_size == cfg->size) return;
+    (void)lc_drive_reload_config_file(d);
+    d->cfg_seen = 1;
+    d->cfg_mtime_ns = cfg->mtime_ns;
+    d->cfg_size = cfg->size;
+}
+
+void lc_drive_style_persist(lc_drive *d) {
+    char path[1024];
+    if (!d || !d->session || lc_config_resolve_path(path, sizeof(path)) != 0) return;
+    (void)ime_session_style_persist(d->session, (const uint8_t *)path, strlen(path));
+}
+
 void lc_drive_set_client_caps(lc_drive *d, int surrounding, int delete_surrounding) {
     if (!d || !d->session) return;
     uint32_t caps = (surrounding ? IME_SCAP_SURROUNDING_TEXT : 0u) |
@@ -183,6 +198,7 @@ uint32_t lc_drive_event(lc_drive *d, const ime_session_event_v1 *ev, const lc_dr
     }
     uint32_t res = 0;
     d->autofix_started = 0;
+    d->autofix_ms = 0;
     static const lc_drive_ops none = {0};
     if (!ops) ops = &none;
     for (uint32_t i = 0; i < out.count; i++) {
@@ -226,7 +242,10 @@ uint32_t lc_drive_event(lc_drive *d, const ime_session_event_v1 *ev, const lc_dr
             if (ops->assist_hide) ops->assist_hide(ops->ctx);
             break;
         case IME_SCMD_TIMER_START:
-            if (c->arg0 == LC_DRIVE_TIMER_AUTOFIX) d->autofix_started = 1;
+            if (c->arg0 == LC_DRIVE_TIMER_AUTOFIX) {
+                d->autofix_started = 1;
+                d->autofix_ms = c->arg1;
+            }
             if (ops->timer_start) ops->timer_start(ops->ctx, c->arg0, c->arg1);
             break;
         case IME_SCMD_TIMER_CANCEL:
@@ -288,6 +307,14 @@ uint32_t lc_drive_key(lc_drive *d, int down, uint32_t vk, uint32_t ch, uint32_t 
                 res = (res & ~LC_DRIVE_FORWARDED) | LC_DRIVE_EATEN;
             }
         }
+    }
+    /* E120: tự sửa Mode 2 hẹn 0 ms ⇒ áp NGAY trong cùng phím (cùng lô R2-165 của adapter: chốt từ + trigger
+     * + xoá + gõ lại gộp thành ≤ 1 xoá + 1 commit, như mã cũ). Chạy qua timer thì vòng lặp sự kiện có thể áp
+     * bản sửa ngay sau phím ⇒ hai commit cho một phím (e2e_ibus "per-key edits are atomic"). Hẹn > 0 ms
+     * (Ctrl+Space khi đang soạn — R2-135) vẫn chạy ở timer. */
+    if (down && d && d->autofix_started && d->autofix_ms == 0 && !(res & LC_DRIVE_ERROR)) {
+        if (ops && ops->timer_cancel) ops->timer_cancel(ops->ctx, LC_DRIVE_TIMER_AUTOFIX);
+        (void)lc_drive_timer(d, LC_DRIVE_TIMER_AUTOFIX, now_ms, ops);
     }
     return res;
 }

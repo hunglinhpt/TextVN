@@ -1193,7 +1193,8 @@ static void drive_sync_vi(TextVNIbusEngine *self) {
 
 static void drive_focus(TextVNIbusEngine *self) {
     if (!self->drive.session) return;
-    if (lc_config_sync(self->inst, &self->config, NULL)) (void)lc_drive_reload_config_file(&self->drive);
+    (void)lc_config_sync(self->inst, &self->config, NULL);
+    lc_drive_sync_config(&self->drive, &self->config); /* E120 */
     drive_sync_vi(self);
     /* SF-15c: client không có surrounding text / ô terminal (E64) ⇒ session không xoá chữ đã commit. */
     {
@@ -1268,9 +1269,8 @@ static gboolean drive_process_key(TextVNIbusEngine *self, guint keyval, guint ke
         }
         /* Config/state.json/IPC đổi ⇒ theo trước phím (như mã cũ ở đầu từ). */
         if (!self->drive_preedit) {
-            if (lc_config_sync(self->inst, &self->config, NULL)) {
-                (void)lc_drive_reload_config_file(&self->drive);
-            }
+            (void)lc_config_sync(self->inst, &self->config, NULL);
+            lc_drive_sync_config(&self->drive, &self->config); /* E120 */
             sync_state(self);
             consume_global_ipc();
             drive_sync_vi(self);
@@ -1373,7 +1373,11 @@ static void engine_focus_out(IBusEngine *engine) {
     lc_modifier_toggle_reset(&self->toggle);
     lc_session_shadow_reset(&self->shadow);
     lc_engine_shadow_reset(&self->eshadow, 1);
-    lc_style_persist(self->inst);
+    if (self->drive.session) {
+        lc_drive_style_persist(&self->drive); /* G19: hồ sơ học nằm ở engine của session (SF-15c) */
+    } else {
+        lc_style_persist(self->inst);
+    }
     IBUS_ENGINE_CLASS(textvn_ibus_engine_parent_class)->focus_out(engine);
 }
 
