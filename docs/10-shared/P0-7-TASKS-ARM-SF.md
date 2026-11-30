@@ -315,6 +315,24 @@ mặc định đã ship ĐỦ một bản thì xoá đường cũ (G22: hết ha
 - **SF-23b · Windows TSF (Dep: v0.2.101 đã phát hành)** — mặc định từ 0.2.100: `adapters/windows-tsf/src/{edit_session,lib}.rs`
   đường cũ, `engine_shadow.rs`, nhánh legacy trong `drive.rs`, `test-typing.ps1` Kịch bản 2b, job legacy trong `ci-windows.yml`.
 - Sau cả hai: `session/src/shadow.rs` (so bóng) xoá nếu không còn adapter nào dùng; CHANGELOG ghi biến môi trường bị bỏ.
+- **Tiến độ + thẻ con (audit dọn mã cũ 2026-11-30, claude-opus-7e41b2d9):**
+  - **SF-23a-1 · Linux adapter — XONG** (c282cf03 + E127 d8009cfb, v0.2.101): IBus `engine.c` 1911⇒1056, Fcitx5
+    `engine.cpp` 2082⇒1212 dòng; e2e/CI bỏ chế độ bóng.
+  - **SF-23a-2 · Thư viện mã cũ `linux-common` (M, Dep: SF-23a-1)** — sau SF-23a-1 không adapter nào gọi 49/63 hàm của
+    `compose.c` (1062 dòng: `lc_comp`/`lc_plan`/`lc_key`, Trợ lý mã cũ, `lc_session_shadow`/`lc_engine_shadow`, phím
+    chuyển/Ctrl tap) + `lc_compose.h` (484) + `test_compose.c` (1543) + `trace_compose.c` (1428, bước CI `ctest -R
+    trace_compose`). Giữ: config/state.json, `lc_selection_slice`, hotkey chuyển mã, `lc_preview_label_gated`,
+    `lc_assist_live_key`, `lc_find_settings_binary`. 10 test được REG-1 tham chiếu (R2-55/121/129/131/134/136/155, E62,
+    E108 …) — mỗi mã còn ≥ 1 bằng chứng khác; bỏ tham chiếu tới test bị xoá. Vết vàng `corpus/traces/linux` giữ (trace-diff
+    so session).
+  - **SF-23a-3 · macOS IMK (L, Dep: v0.2.100)** — `TextVNInputController` nhánh mã cũ + `EngineShadow.swift` (239) +
+    `SessionShadow.swift` (149) + `ShadowTarget.swift`; ~36 XCTest đặt `sessionDriveDefault = false` (AssistTests 27,
+    AssistCapitalizeTests 6, ShadowTests 3) chuyển sang đường session; REG-1: E23, E116, R2-131 trỏ tới test Swift mã cũ ⇒
+    trỏ sang test session tương đương trước khi xoá. Chỉ kiểm được trên CI macOS.
+  - **SF-23c · ABI bóng dùng chung (M, Dep: SF-23a-3 + SF-23b)** — `ffi/src/shadow_abi.rs` (401, C ABI `ime_shadow_*` + header
+    2 bản + `verify`) và `session/src/shadow.rs` (444) khi không còn adapter nào gọi.
+  - **SPK-CLEAN · Spike đã hấp thụ (S)** — `spikes/arm64x-forwarder` đã hấp thụ vào ARM-W2 (`installer/windows/arm64x`) ⇒ xoá
+    theo luật spike 5 nếu `spikes.yml` không còn job dùng (113 KB — ưu tiên thấp).
 Acceptance: `rg "TEXTVN_SESSION_(LEGACY|SHADOW)"` = 0 ở phạm vi OS của thẻ con; e2e IBus/Fcitx5/Wayland/macOS XCTest
 (23a) hoặc ci-windows 2022/2025/ARM64/x86 (23b) xanh; Dream RSI G19 không giảm; REG-1 không mất mã (test của mã cũ
 chuyển sang đường session, không xoá).

@@ -6,10 +6,16 @@
     Inspects Cargo target directory breakdown, verifies no build or IDE processes
     are actively locking files under target/, and safely reclaims disk space via
     cargo-sweep, targeted cleanup, or cargo clean.
+
+    G27 (-Mode Worktrees): lists every git worktree except the main checkout with its
+    size, dirty state and whether its HEAD is already in origin/main; removes ONLY
+    worktrees that are clean AND merged (never the main checkout, never dirty or
+    unmerged work, nothing at all with -DryRun). Run it at the end of every task,
+    review or release (see AGENTS.md G27).
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('All', 'Incremental', 'StaleTriples', 'Sweep', 'DebugBuild')]
+    [ValidateSet('All', 'Incremental', 'StaleTriples', 'Sweep', 'DebugBuild', 'Worktrees')]
     [string]$Mode = 'All',
 
     [ValidateRange(0, 3650)]
@@ -77,6 +83,14 @@ function Get-LockingProcesses {
         try { $procPath = $proc.Path } catch { $procPath = $null }
 
         $isBuildTool = $toolNames -contains $procName.ToLowerInvariant()
+        if ($isBuildTool -and $procName -ieq 'cargo') {
+            # G26: `cargo board watch` runs all session and never touches target artifacts.
+            $cmdLine = $null
+            try {
+                $cmdLine = (Get-CimInstance Win32_Process -Filter ("ProcessId = {0}" -f $proc.Id) -ErrorAction Stop).CommandLine
+            } catch { $cmdLine = $null }
+            if ($cmdLine -and $cmdLine -match '\bboard\b') { $isBuildTool = $false }
+        }
         $insideTarget = $false
         if ($procPath) {
             $fullProcPath = [System.IO.Path]::GetFullPath($procPath)
@@ -115,6 +129,55 @@ $isDryRun = $DryRun.IsPresent
 Write-Host ('Repo root : {0}' -f $RepoRoot)
 Write-Host ('Target dir: {0}' -f $TargetDir)
 Write-Host ('Mode      : {0}{1}' -f $Mode, $(if ($isDryRun) { ' [DRY-RUN]' } else { '' }))
+
+if ($Mode -eq 'Worktrees') {
+    Push-Location $RepoRoot
+    try {
+        & git fetch -q origin 2>$null
+        $porcelain = @(& git worktree list --porcelain)
+        $trees = @()
+        $cur = $null
+        foreach ($line in $porcelain) {
+            if ($line -like 'worktree *') {
+                if ($cur) { $trees += $cur }
+                $cur = [pscustomobject]@{ Path = $line.Substring(9); Head = '' }
+            } elseif ($line -like 'HEAD *' -and $cur) {
+                $cur.Head = $line.Substring(5)
+            }
+        }
+        if ($cur) { $trees += $cur }
+        $mainPath = [System.IO.Path]::GetFullPath($RepoRoot).TrimEnd('\', '/')
+        $removed = 0
+        foreach ($t in $trees) {
+            $full = [System.IO.Path]::GetFullPath($t.Path).TrimEnd('\', '/')
+            if ($full -ieq $mainPath) { continue }
+            if (-not (Test-Path -LiteralPath $full)) {
+                Write-Host ('stale (missing dir): {0} -> git worktree prune' -f $full)
+                continue
+            }
+            $dirty = @(& git -C $full status --porcelain 2>$null | Where-Object { $_ -notlike '??*' }).Count
+            & git merge-base --is-ancestor $t.Head origin/main 2>$null
+            $merged = ($LASTEXITCODE -eq 0)
+            $size = Format-Bytes (Get-DirectoryStats -RootPath $full).Bytes
+            $state = if ($dirty -gt 0) { 'DIRTY' } elseif (-not $merged) { 'UNMERGED' } else { 'clean+merged' }
+            Write-Host ('{0,-14} {1,18}  {2}' -f $state, $size, $full)
+            if ($state -eq 'clean+merged') {
+                if ($isDryRun) {
+                    Write-Host ('[DRY-RUN] Would remove worktree: {0}' -f $full)
+                } else {
+                    & git worktree remove --force $full
+                    if ($LASTEXITCODE -eq 0) { $removed++ }
+                }
+            }
+        }
+        if (-not $isDryRun) { & git worktree prune }
+        Write-Host ('Removed {0} worktree(s). Dirty/unmerged trees are kept: commit/push or ask the owner (G2).' -f $removed)
+        Write-Host 'Also delete any CARGO_TARGET_DIR you created outside the repo target/ (G27).'
+    } finally {
+        Pop-Location
+    }
+    exit 0
+}
 
 if (-not (Test-Path -LiteralPath $TargetDir)) {
     Write-Host 'Target directory does not exist; nothing to clean.'
