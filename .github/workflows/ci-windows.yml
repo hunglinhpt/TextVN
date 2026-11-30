@@ -263,12 +263,13 @@ jobs:
           $zip = Get-ChildItem dist\TextVN-portable-*.zip | Select-Object -First 1
           powershell -NoProfile -ExecutionPolicy Bypass -File installer\windows\tests\test-portable.ps1 -Zip $zip.FullName
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      # SF-17a: cùng kịch bản portable nhưng `textvn-session` điều khiển TSF (TEXTVN_SESSION_DRIVE=1 — app
-      # mở bởi script kế thừa env của bước này nên TIP trong app chạy chế độ session).
-      - name: Kịch bản 2b — portable, session điều khiển TSF (SF-17a)
+      # SF-17c: session điều khiển TSF MẶC ĐỊNH (mọi kịch bản khác kiểm dấu "SF-17 session drives TSF");
+      # mã cũ giữ một bản sau TEXTVN_SESSION_LEGACY=1 — chạy lại portable ở mã cũ + bóng SF-SO (0 lệch) để
+      # đường quay lui không mục (app mở bởi script kế thừa env của bước này).
+      - name: Kịch bản 2b — portable, mã cũ + bóng (TEXTVN_SESSION_LEGACY=1, SF-17c)
         shell: powershell
         run: |
-          $env:TEXTVN_SESSION_DRIVE = '1'
+          $env:TEXTVN_SESSION_LEGACY = '1'
           $zip = Get-ChildItem dist\TextVN-portable-*.zip | Select-Object -First 1
           powershell -NoProfile -ExecutionPolicy Bypass -File installer\windows\tests\test-portable.ps1 -Zip $zip.FullName
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

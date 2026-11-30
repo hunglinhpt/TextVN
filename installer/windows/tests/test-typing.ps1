@@ -464,10 +464,18 @@ $env:TEXTVN_TSF_TRACE = $trace
 # (field names + counts only, no typed text - G8). Strict since the first real run (c8d25e4b:
 # windows-2022/2025, portable + installer, 0 mismatches): the shadow must be on, must compare
 # keys, and any mismatch fails the job.
+# SF-17c: textvn-session drives the TIP BY DEFAULT; the legacy path runs (one release) only with
+# TEXTVN_SESSION_LEGACY=1, and only then is the shadow (legacy vs session) meaningful.
+$legacyRun = ($env:TEXTVN_SESSION_LEGACY -eq '1') -and ($env:TEXTVN_SESSION_DRIVE -ne '1')
 $shadowLog = Join-Path $env:TEMP 'textvn-session-shadow.log'
 Remove-Item $shadowLog -ErrorAction SilentlyContinue
-$env:TEXTVN_SESSION_SHADOW = '1'
+if ($legacyRun) {
+    $env:TEXTVN_SESSION_SHADOW = '1'
+} else {
+    Remove-Item Env:TEXTVN_SESSION_SHADOW -ErrorAction SilentlyContinue
+}
 $env:TEXTVN_SESSION_SHADOW_LOG = $shadowLog
+Write-Host ('TSF path under test: {0}' -f $(if ($legacyRun) { 'legacy + SF-SO shadow (TEXTVN_SESSION_LEGACY=1)' } else { 'textvn-session drives (default, SF-17c)' }))
 
 foreach ($a in $apps) {
     Add-Content -Path $trace -Value ("=== " + $a.Name)
@@ -520,13 +528,16 @@ Write-Host 'typing: OK'
 # SF-SO phase 2c gate (see above). Missing "on"/"comparing" = the shadow did not run = red.
 $shadowLines = @()
 if (Test-Path $shadowLog) { $shadowLines = @(Get-Content $shadowLog) }
-# SF-17a: TEXTVN_SESSION_DRIVE=1 => textvn-session drives the TIP (legacy does not run, the shadow is off).
-# The TIP must write its marker, otherwise the env never reached the app and the green would be legacy's.
-if ($env:TEXTVN_SESSION_DRIVE -eq '1') {
+# SF-17a/c: session mode (default) => legacy does not run, the shadow is off. The TIP must write its marker,
+# otherwise the green would be legacy's (env leak / old DLL loaded).
+if (-not $legacyRun) {
     $drives = @($shadowLines | Where-Object { $_ -match 'SF-17 session drives TSF' }).Count
     Write-Host ('SF-17 session drives TSF: markers={0}' -f $drives)
+    if ($env:GITHUB_STEP_SUMMARY) {
+        Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value ('SF-17 session drives TSF (default): markers={0}' -f $drives)
+    }
     if ($drives -eq 0) {
-        throw 'SF-17: TEXTVN_SESSION_DRIVE=1 but the TIP never logged "SF-17 session drives TSF" (legacy path ran)'
+        throw 'SF-17: the TIP never logged "SF-17 session drives TSF" (legacy path ran in session mode)'
     }
     return
 }

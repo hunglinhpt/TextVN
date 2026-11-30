@@ -169,7 +169,7 @@ pub struct TsfShared {
     pub shadow_mismatches: Cell<u32>,
     /// SF-SO pha 2c (`TEXTVN_SESSION_SHADOW=1`): session CÓ engine chạy bóng, so từng phím.
     pub engine_shadow: RefCell<Option<crate::engine_shadow::EngineShadow>>,
-    /// SF-17a (`TEXTVN_SESSION_DRIVE=1`): session điều khiển — `None` = mã cũ.
+    /// SF-17a/c: session điều khiển (mặc định) — `None` = mã cũ (`TEXTVN_SESSION_LEGACY=1`).
     pub drive: RefCell<Option<crate::drive::Drive>>,
     /// SF-17b-2: bảng Trợ lý session đang hiện (`None` = không có).
     pub drive_assist: RefCell<Option<DriveAssist>>,
@@ -2746,7 +2746,7 @@ fn finish(ec: u32, comp: &mut Option<ITfComposition>, shared: &TsfShared) {
     shared.reset_engine();
 }
 
-// ---- SF-17a: session điều khiển TSF (`TEXTVN_SESSION_DRIVE=1`, `crate::drive`) ----
+// ---- SF-17a/c: session điều khiển TSF (mặc định; `TEXTVN_SESSION_LEGACY=1` = mã cũ, `crate::drive`) ----
 
 #[cfg(windows)]
 fn drive_now_ms() -> u64 {

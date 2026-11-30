@@ -1,17 +1,24 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! SF-17a — TSF chạy bằng `textvn-session` (P0-6 §6 bước 5), sau công tắc `TEXTVN_SESSION_DRIVE=1`
-//! (mặc định TẮT ⇒ mã cũ y nguyên).
+//! SF-17a/b/c — TSF chạy bằng `textvn-session` (P0-6 §6 bước 5), MẶC ĐỊNH từ SF-17c; mã cũ y nguyên một bản
+//! sau `TEXTVN_SESSION_LEGACY=1` (hoặc `TEXTVN_SESSION_SHADOW=1`).
 //!
 //! TSF là Rust ⇒ dùng `textvn_session::Session` trực tiếp (không qua C ABI). Session quyết định MỌI thứ của
 //! phím (biến đổi, chốt, xoá, ăn/forward, chế độ); adapter chỉ đổi chuỗi lệnh của MỘT sự kiện thành
 //! [`CompositionPlan`] rồi áp bằng đúng đường áp đã cứng hoá của mã cũ (`edit_session::apply_plan_inner`:
 //! hoàn tác A9, nới composition R2-128, R2-103). Phần thuần ở đây (không TSF) test được trên mọi OS.
 //!
-//! Lát 17a chưa thực thi chữ mờ / bảng Trợ lý / timer / IPC của session (lát 17b) — xem
+//! Chữ mờ / bảng Trợ lý / timer / IPC của session: lát 17b (`edit_session.rs`) — xem
 //! `coordination/changes/SF-17.md`.
 
 use textvn_session::compose::{ComposePolicy, CompositionPlan};
 use textvn_session::{Caps, Session, SessionCommand};
+
+/// SF-17c: luật bật session — cùng luật `lc_drive_enabled_from_env` (Linux) / `sessionDriveEnabled` (macOS).
+fn enabled_from(get: impl Fn(&str) -> Option<std::ffi::OsString>) -> bool {
+    let is_1 = |k: &str| get(k).is_some_and(|v| v == "1");
+    is_1("TEXTVN_SESSION_DRIVE")
+        || !(is_1("TEXTVN_SESSION_LEGACY") || is_1("TEXTVN_SESSION_SHADOW"))
+}
 
 /// Session điều khiển TSF của một luồng UI.
 pub struct Drive {
@@ -19,11 +26,11 @@ pub struct Drive {
 }
 
 impl Drive {
-    /// Bật khi env `TEXTVN_SESSION_DRIVE=1` (lát 17a, mặc định tắt). `config_json` = config đang nạp của
-    /// engine mã cũ (`None` = mặc định).
+    /// SF-17c: session điều khiển TSF MẶC ĐỊNH (như Linux SF-15c / macOS SF-16c); mã cũ một bản sau
+    /// `TEXTVN_SESSION_LEGACY=1` (hoặc `TEXTVN_SESSION_SHADOW=1` — bóng so mã cũ với session);
+    /// `TEXTVN_SESSION_DRIVE=1` luôn bật. `config_json` = config đang nạp (`None` = mặc định).
     pub fn from_env(config_json: Option<&str>) -> Option<Self> {
-        (std::env::var_os("TEXTVN_SESSION_DRIVE").is_some_and(|v| v == "1"))
-            .then(|| Self::new(config_json))
+        enabled_from(|k| std::env::var_os(k)).then(|| Self::new(config_json))
     }
 
     /// Session có engine, chính sách TSF, cài đặt Trợ lý theo config.
@@ -351,9 +358,22 @@ mod tests {
     }
 
     #[test]
-    fn sf17a_from_env_is_off_by_default() {
-        if std::env::var_os("TEXTVN_SESSION_DRIVE").is_none() {
-            assert!(Drive::from_env(None).is_none());
-        }
+    fn sf17c_session_drives_by_default_legacy_behind_env() {
+        let env = |pairs: &'static [(&'static str, &'static str)]| {
+            move |k: &str| {
+                pairs
+                    .iter()
+                    .find(|(n, _)| *n == k)
+                    .map(|(_, v)| std::ffi::OsString::from(*v))
+            }
+        };
+        assert!(enabled_from(env(&[])), "mặc định = session");
+        assert!(!enabled_from(env(&[("TEXTVN_SESSION_LEGACY", "1")])));
+        assert!(!enabled_from(env(&[("TEXTVN_SESSION_SHADOW", "1")])));
+        assert!(enabled_from(env(&[("TEXTVN_SESSION_LEGACY", "0")])));
+        assert!(enabled_from(env(&[
+            ("TEXTVN_SESSION_LEGACY", "1"),
+            ("TEXTVN_SESSION_DRIVE", "1")
+        ])));
     }
 }
