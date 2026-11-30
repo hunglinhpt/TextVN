@@ -341,6 +341,9 @@ jobs:
           # SF-11 mục 4: Fcitx5 gõ thật trên X11 (ca Sway headless dừng ở giới hạn wtype — COMPAT-3).
           - de: xfce-x11-fcitx5
             pkgs: xvfb xfwm4 mousepad xdotool xclip fcitx5 fcitx5-modules fcitx5-frontend-gtk3 dbus-x11 dbus-user-session
+          # SF-15b: cùng ca Fcitx5 nhưng session điều khiển (TEXTVN_SESSION_DRIVE=1).
+          - de: xfce-x11-fcitx5-drive
+            pkgs: xvfb xfwm4 mousepad xdotool xclip fcitx5 fcitx5-modules fcitx5-frontend-gtk3 dbus-x11 dbus-user-session
     steps:
       - uses: actions/checkout@v4
         with:

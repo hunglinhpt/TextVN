@@ -33,6 +33,9 @@
 
 namespace textvn {
 
+/* SF-15b: đồng hồ ms của session (định nghĩa ở khối "session điều khiển Fcitx5"). */
+static uint64_t driveNowMs();
+
 /* ---- Tiện ích thuần ---- */
 
 /* Số mili giây từ epoch steady (đo hạn 5 s của undo — R-4). */
@@ -468,6 +471,9 @@ TextVNState::TextVNState(fcitx::InputContext *ic_) : ic(ic_) {
 
 TextVNState::~TextVNState() {
     assistIdle.reset();
+    for (auto &t : driveTimer) t.reset();
+    driveRetired.reset();
+    lc_drive_free(&drive);
     if (inst) ime_instance_free(inst);
     lc_session_shadow_free(&shadow);
     lc_engine_shadow_free(&eshadow);
@@ -1164,6 +1170,7 @@ void TextVNEngine::activate(const fcitx::InputMethodEntry &, fcitx::InputContext
         ic->statusArea().addAction(fcitx::StatusGroup::InputMethod, modeAction_.get());
         ic->statusArea().addAction(fcitx::StatusGroup::InputMethod, settingsAction_.get());
         ic->statusArea().addAction(fcitx::StatusGroup::InputMethod, diagAction_.get());
+        if (driveEnsure(st)) driveFocus(st); /* SF-15b */
     } catch (...) {
     }
 }
@@ -1205,6 +1212,21 @@ void TextVNEngine::deactivate(const fcitx::InputMethodEntry &, fcitx::InputConte
         auto *st = state(event.inputContext());
         assistIdleCancel(st);
         if (st) st->enterAtUs = 0; /* R2-171: đổi focus/bộ gõ ⇒ ngữ cảnh mới */
+        if (st && st->drive.session) {
+            /* SF-15b: như reset(): mất focus bỏ commit của session; đổi bộ gõ ⇒ session chốt từ. */
+            const bool focusOut = event.type() == fcitx::EventType::InputContextFocusOut;
+            st->driveDropCommit = focusOut;
+            if (focusOut) {
+                (void)lc_drive_focus_out(&st->drive, &st->driveOps);
+            } else {
+                (void)lc_drive_reset(&st->drive, IME_SRESET_APP, driveNowMs(), &st->driveOps);
+            }
+            st->driveDropCommit = false;
+            st->drivePreedit = false;
+            for (auto &t : st->driveTimer) t.reset();
+            lc_drive_client_surrounding(&st->drive, nullptr, 0);
+            st->driveSurrValid = false;
+        }
         endWord(st, event);
         if (st) lc_style_persist(st->inst);
     } catch (...) {
@@ -1216,6 +1238,377 @@ static int64_t monotonicUs() {
     return std::chrono::duration_cast<std::chrono::microseconds>(
                std::chrono::steady_clock::now().time_since_epoch())
         .count();
+}
+
+/* ---- SF-15b: session điều khiển Fcitx5 (TEXTVN_SESSION_DRIVE=1, lc_drive — G22) ----
+ *
+ * Như IBus (SF-15 1c): mọi quyết định gõ/commit/xoá/ăn phím/chữ mờ/Trợ lý/timer/chế độ đến từ
+ * `textvn-session`; phần dưới chỉ đổi lệnh thành API Fcitx5 và đưa sự kiện vào session. Bảng Emoji và
+ * chuyển mã vùng bôi đen vẫn là nhánh riêng của adapter (chốt từ session trước). */
+
+static uint64_t driveNowMs() {
+    return static_cast<uint64_t>(monotonicUs() / 1000);
+}
+
+/* Caret của session (UTF-16) ⇒ byte UTF-8 trong `s`. */
+static int utf16ToByteOffset(const std::string &s, uint32_t cursorUtf16) {
+    size_t i = 0;
+    uint32_t units = 0;
+    while (i < s.size() && units < cursorUtf16) {
+        const unsigned char c = static_cast<unsigned char>(s[i]);
+        size_t n = c < 0x80 ? 1 : (c >> 5) == 0x6 ? 2 : (c >> 4) == 0xE ? 3 : 4;
+        if (i + n > s.size()) break;
+        units += n == 4 ? 2 : 1;
+        i += n;
+    }
+    return static_cast<int>(i);
+}
+
+/* Bấm chuột vào gợi ý của bảng Trợ lý ⇒ IME_SASSIST_SELECT (session áp bản sửa, D12). */
+class DriveAssistCandidate : public fcitx::CandidateWord {
+public:
+    DriveAssistCandidate(std::string label, std::function<void()> onSelect)
+        : fcitx::CandidateWord(fcitx::Text(std::move(label))), onSelect_(std::move(onSelect)) {}
+    void select(fcitx::InputContext *) const override {
+        try {
+            if (onSelect_) onSelect_();
+        } catch (...) {
+        }
+    }
+
+private:
+    std::function<void()> onSelect_;
+};
+
+void TextVNEngine::driveOpPreedit(void *ctx, const char *utf8, size_t len, uint32_t cursorUtf16) {
+    auto *st = static_cast<TextVNState *>(ctx);
+    if (!st || !st->ic) return;
+    if (len == 0) {
+        st->drivePreedit = false;
+        /* R2-167: lệnh session luôn đặt commit TRƯỚC ẩn preedit; trong phím, xoá sau khi gửi lô. */
+        if (lc_edit_batch_active(&st->edits)) {
+            st->clearPreeditAfterCommit = true;
+        } else {
+            clearPreeditNow(st);
+        }
+        return;
+    }
+    flushEdits(st); /* R2-165: preedit mới tới sau phần commit đã gom */
+    const std::string text(utf8, len);
+    fcitx::Text preedit;
+    preedit.append(text, fcitx::TextFormatFlag::NoFlag);
+    preedit.setCursor(utf16ToByteOffset(text, cursorUtf16));
+    auto &panel = st->ic->inputPanel();
+    if (st->ic->capabilityFlags().test(fcitx::CapabilityFlag::Preedit)) {
+        panel.setClientPreedit(preedit);
+    } else {
+        panel.setPreedit(preedit);
+    }
+    st->drivePreedit = true;
+    st->clearPreeditAfterCommit = false;
+    st->ic->updatePreedit();
+    st->ic->updateUserInterface(fcitx::UserInterfaceComponent::InputPanel);
+}
+
+void TextVNEngine::driveOpRetract(void *ctx) {
+    auto *st = static_cast<TextVNState *>(ctx);
+    if (!st) return;
+    st->drivePreedit = false;
+    clearPreeditNow(st);
+}
+
+void TextVNEngine::driveOpCommit(void *ctx, const char *utf8, size_t len) {
+    auto *st = static_cast<TextVNState *>(ctx);
+    /* Mất focus: core Fcitx5 (hoặc client ClientUnfocusCommit) đã tự chốt preedit — chốt thêm ⇒ lặp chữ. */
+    if (!st || st->driveDropCommit || len == 0) return;
+    sendCommit(st, std::string(utf8, len));
+}
+
+void TextVNEngine::driveOpDelete(void *ctx, uint32_t chars) {
+    sendDeleteBefore(static_cast<TextVNState *>(ctx), chars);
+}
+
+void TextVNEngine::driveOpGhost(void *ctx, const char *utf8, size_t len, int afterKeyup) {
+    (void)afterKeyup; /* dòng phụ của bảng Fcitx5 không vướng thứ tự key-up */
+    auto *st = static_cast<TextVNState *>(ctx);
+    if (!st || !st->ic) return;
+    auto *self = static_cast<TextVNEngine *>(st->driveEngine);
+    if (!self) return;
+    char ghost[512];
+    char label[540];
+    if (len == 0 || len >= sizeof(ghost)) {
+        self->hidePreview(st);
+        return;
+    }
+    std::memcpy(ghost, utf8, len);
+    ghost[len] = '\0';
+    /* Cổng đã do session quyết (ghost rỗng khi bị chặn) ⇒ gates = 0, chỉ dựng nhãn "⇥ …". */
+    if (!lc_preview_label_gated(ghost, 0, label, sizeof(label))) {
+        self->hidePreview(st);
+        return;
+    }
+    try {
+        st->ic->inputPanel().setAuxDown(fcitx::Text(std::string(label)));
+        st->ic->updateUserInterface(fcitx::UserInterfaceComponent::InputPanel);
+        self->previewShowing_ = true;
+    } catch (...) {
+    }
+}
+
+void TextVNEngine::driveOpAssistShow(void *ctx, const char *items, size_t len, uint32_t count) {
+    auto *st = static_cast<TextVNState *>(ctx);
+    if (!st || !st->ic) return;
+    auto *self = static_cast<TextVNEngine *>(st->driveEngine);
+    if (!self) return;
+    try {
+        self->hidePreview(st);
+        auto candList = std::make_unique<fcitx::CommonCandidateList>();
+        candList->setPageSize(3);
+        uint32_t shown = 0;
+        size_t i = 0;
+        while (i < len && shown < count && shown < 3) {
+            size_t end = i;
+            while (end < len && items[end] != '\n') end++;
+            size_t tab = i;
+            while (tab < end && items[tab] != '\t') tab++;
+            const uint32_t index = shown;
+            candList->append(std::make_unique<DriveAssistCandidate>(
+                std::string(items + i, tab - i), [self, st, index]() {
+                    self->driveAssistAction(st, IME_SASSIST_SELECT, index);
+                }));
+            shown++;
+            i = end + 1;
+        }
+        if (shown == 0) {
+            self->clearAssistUI(st);
+            return;
+        }
+        st->ic->inputPanel().setCandidateList(std::move(candList));
+        st->ic->updateUserInterface(fcitx::UserInterfaceComponent::InputPanel);
+        self->assistUiShowing_ = true;
+        st->driveAssistCount = shown;
+    } catch (...) {
+    }
+}
+
+void TextVNEngine::driveOpAssistHide(void *ctx) {
+    auto *st = static_cast<TextVNState *>(ctx);
+    if (!st) return;
+    auto *self = static_cast<TextVNEngine *>(st->driveEngine);
+    if (self) self->clearAssistUI(st);
+}
+
+void TextVNEngine::driveOpTimerCancel(void *ctx, uint32_t id) {
+    auto *st = static_cast<TextVNState *>(ctx);
+    if (!st || id >= TEXTVN_FCITX5_DRIVE_TIMERS) return;
+    st->driveTimer[id].reset();
+}
+
+void TextVNEngine::driveOpTimerStart(void *ctx, uint32_t id, uint32_t ms) {
+    auto *st = static_cast<TextVNState *>(ctx);
+    if (!st || id >= TEXTVN_FCITX5_DRIVE_TIMERS) return;
+    auto *self = static_cast<TextVNEngine *>(st->driveEngine);
+    if (!self) return;
+    st->driveTimer[id] = self->instance_->eventLoop().addTimeEvent(
+        CLOCK_MONOTONIC, fcitx::now(CLOCK_MONOTONIC) + static_cast<uint64_t>(ms) * 1000ULL, 0,
+        [self, st, id](fcitx::EventSourceTime *, uint64_t) {
+            try {
+                /* Nguồn đang chạy KHÔNG được huỷ trong chính callback của nó: chuyển sang khe "đã
+                 * chạy" (huỷ nguồn đã chạy lần trước, không phải nguồn này). */
+                st->driveRetired = std::move(st->driveTimer[id]);
+                self->driveSyncSurrounding(st);
+                editsBegin(st);
+                (void)lc_drive_timer(&st->drive, id, driveNowMs(), &st->driveOps);
+                editsEnd(st);
+            } catch (...) {
+            }
+            return false; /* một lần; unique_ptr giữ nguồn tới lần hẹn/huỷ kế tiếp */
+        });
+}
+
+void TextVNEngine::driveOpMode(void *ctx, int viOn) {
+    auto *st = static_cast<TextVNState *>(ctx);
+    if (!st) return;
+    auto *self = static_cast<TextVNEngine *>(st->driveEngine);
+    if (self) self->driveMode(st, viOn != 0);
+}
+
+/* Session đổi chế độ (phím chuyển) / menu: adapter lưu state.json + báo khay + đổi biểu tượng (như
+ * `setVietnamese(persist)` của mã cũ — session đã chốt từ đang soạn). */
+void TextVNEngine::driveMode(TextVNState *st, bool on) {
+    st->driveVi = on;
+    if (viEnabled_ == on) return;
+    viEnabled_ = on;
+    baseViEnabled_ = on;
+    lc_state_write_enabled(nullptr, on ? 1 : 0);
+    int ignored = on ? 1 : 0;
+    lc_state_sync(&stateWatch_, nullptr, &ignored); /* hấp thụ lần ghi của chính mình */
+    if (ipc_) lc_ipc_client_toggle_vi_en(ipc_, "*", on ? 1 : 0);
+    if (st->ic) {
+        updateModeAction(st->ic);
+        st->ic->updateUserInterface(fcitx::UserInterfaceComponent::StatusArea);
+        instance_->showInputMethodInformation(st->ic);
+    }
+}
+
+bool TextVNEngine::driveEnsure(TextVNState *st) {
+    if (!st) return false;
+    if (!st->driveTried) {
+        st->driveTried = true;
+        if (lc_drive_enabled_from_env() &&
+            lc_drive_init_from_config_file(&st->drive, lc_drive_caps(1, 1)) == 0) {
+            st->driveEngine = this;
+            std::memset(&st->driveOps, 0, sizeof(st->driveOps));
+            st->driveOps.ctx = st;
+            st->driveOps.set_preedit = &TextVNEngine::driveOpPreedit;
+            st->driveOps.retract_preedit = &TextVNEngine::driveOpRetract;
+            st->driveOps.commit = &TextVNEngine::driveOpCommit;
+            st->driveOps.delete_before = &TextVNEngine::driveOpDelete;
+            st->driveOps.ghost = &TextVNEngine::driveOpGhost;
+            st->driveOps.assist_show = &TextVNEngine::driveOpAssistShow;
+            st->driveOps.assist_hide = &TextVNEngine::driveOpAssistHide;
+            st->driveOps.timer_start = &TextVNEngine::driveOpTimerStart;
+            st->driveOps.timer_cancel = &TextVNEngine::driveOpTimerCancel;
+            st->driveOps.mode = &TextVNEngine::driveOpMode;
+            st->driveVi = viEnabled_;
+            (void)lc_drive_set_vi(&st->drive, viEnabled_ ? 1 : 0, nullptr);
+            lc_log(LC_LOG_INFO, "Fcitx5", "SF-15: session drives (TEXTVN_SESSION_DRIVE=1)");
+            driveFocus(st);
+        }
+    }
+    return st->drive.session != nullptr;
+}
+
+/* Chế độ của mã cũ (state.json, IPC khay, override theo app) đổi ngoài phím ⇒ đưa vào session. */
+void TextVNEngine::driveSyncVi(TextVNState *st) {
+    if (!st->drive.session || st->driveVi == viEnabled_) return;
+    st->driveVi = viEnabled_;
+    (void)lc_drive_set_vi(&st->drive, viEnabled_ ? 1 : 0, &st->driveOps);
+}
+
+void TextVNEngine::driveFocus(TextVNState *st) {
+    if (!st->drive.session || !st->ic) return;
+    if (lc_config_sync(st->inst, &st->config, nullptr)) (void)lc_drive_reload_config_file(&st->drive);
+    driveSyncVi(st);
+    const bool secure = st->ic->capabilityFlags().testAny(fcitx::CapabilityFlag::PasswordOrSensitive);
+    const bool terminal = isTerminalState(st);
+    const std::string app = st->ic->program();
+    (void)lc_drive_focus_in(&st->drive, app.c_str(), secure ? 1 : 0, terminal ? 1 : 0,
+                            terminal ? IME_FIELD_TERMINAL : IME_FIELD_BODY,
+                            IME_CAP_PREEDIT | IME_CAP_SELECTION, &st->driveOps);
+}
+
+/* Cache surrounding của client đổi (so text + caret với lần trước) ⇒ làm mới mô hình chữ trước caret. */
+void TextVNEngine::driveSyncSurrounding(TextVNState *st) {
+    if (!st->drive.session || !st->ic) return;
+    const bool cap = st->ic->capabilityFlags().test(fcitx::CapabilityFlag::SurroundingText);
+    const auto &sur = st->ic->surroundingText();
+    if (!cap || !sur.isValid()) {
+        if (st->driveSurrValid) {
+            st->driveSurrValid = false;
+            lc_drive_client_surrounding(&st->drive, nullptr, 0);
+        }
+        return;
+    }
+    const std::string &text = sur.text();
+    const unsigned cursor = sur.cursor();
+    if (st->driveSurrValid && text == st->driveSurrText && cursor == st->driveSurrCursor) return;
+    st->driveSurrValid = true;
+    st->driveSurrText = text;
+    st->driveSurrCursor = cursor;
+    const size_t chars = fcitx::utf8::lengthValidated(text);
+    if (chars == fcitx::utf8::INVALID_LENGTH || cursor > chars) {
+        lc_drive_client_surrounding(&st->drive, nullptr, 0);
+        return;
+    }
+    const ssize_t bytes = fcitx::utf8::ncharByteLength(text.begin(), cursor);
+    if (bytes < 0 || static_cast<size_t>(bytes) > text.size()) {
+        lc_drive_client_surrounding(&st->drive, nullptr, 0);
+        return;
+    }
+    lc_drive_client_surrounding(&st->drive, text.data(), static_cast<size_t>(bytes));
+}
+
+void TextVNEngine::driveAssistAction(TextVNState *st, uint32_t action, uint32_t index) {
+    if (!st || !st->drive.session) return;
+    ime_session_event_v1 ev;
+    std::memset(&ev, 0, sizeof(ev));
+    ev.abi_version = IME_SESSION_ABI_VERSION;
+    ev.kind = IME_SEV_ASSIST_ACTION;
+    ev.arg = action;
+    ev.ch = index;
+    driveSyncSurrounding(st);
+    editsBegin(st);
+    (void)lc_drive_event(&st->drive, &ev, &st->driveOps);
+    editsEnd(st);
+    clearAssistUI(st);
+}
+
+/* Chốt từ session đang soạn (trước nhánh riêng adapter: Emoji, chuyển mã). */
+void TextVNEngine::driveEndComposition(TextVNState *st) {
+    if (!st->drive.session || !st->drivePreedit) return;
+    (void)lc_drive_reset(&st->drive, IME_SRESET_APP, driveNowMs(), &st->driveOps);
+}
+
+bool TextVNEngine::driveKey(TextVNState *st, const fcitx::Key &key, fcitx::KeyStates rawStates,
+                            bool isRelease) {
+    const fcitx::KeyStates states = key.states();
+    const lc_modifier which = fcitxModifierKind(key.sym());
+    uint32_t vk = 0, ch = 0;
+    if (which != LC_MOD_NONE) {
+        vk = lc_modifier_vk(which);
+    } else {
+        mapFcitxKey(key, &vk, &ch);
+    }
+    uint32_t mods = fcitxMods(states);
+    if (rawStates.test(fcitx::KeyState::CapsLock)) mods |= IME_MOD_CAPS;
+    if (isRelease) {
+        (void)lc_drive_key(&st->drive, 0, vk, 0, mods, driveNowMs(), &st->driveOps);
+        return false; /* không bao giờ nuốt phím nhả */
+    }
+    if (which == LC_MOD_NONE) {
+        const bool ctrl = states.test(fcitx::KeyState::Ctrl);
+        const bool alt = states.test(fcitx::KeyState::Alt);
+        const bool shift = states.test(fcitx::KeyState::Shift);
+        const bool super = states.test(fcitx::KeyState::Super);
+        const uint32_t sym = static_cast<uint32_t>(key.sym());
+        const bool secure =
+            st->ic->capabilityFlags().testAny(fcitx::CapabilityFlag::PasswordOrSensitive);
+        /* Nhánh riêng adapter (chưa vào session): Bảng Emoji + chuyển mã vùng bôi đen. */
+        if (st->emoji.active ||
+            (!secure && !isTerminalState(st) && lc_is_emoji_hotkey(sym, ctrl, alt, shift, super)) ||
+            lc_is_transcode_hotkey(sym, ctrl, alt, shift, super)) {
+            driveEndComposition(st);
+            return handleKey(st, key, rawStates, false);
+        }
+        /* Bảng Trợ lý SỐNG đang hiện: luật phím một nguồn (`ime_assist_live_key`); áp/đóng do session. */
+        if (assistUiShowing_) {
+            const int live = lc_assist_live_key(sym, ctrl, alt, super);
+            if (live == LC_LIVE_CLOSE) {
+                driveAssistAction(st, IME_SASSIST_DISMISS, 0);
+                return true;
+            }
+            if (live >= LC_LIVE_APPLY_1 &&
+                static_cast<uint32_t>(live - LC_LIVE_APPLY_1) < st->driveAssistCount) {
+                driveAssistAction(st, IME_SASSIST_SELECT, static_cast<uint32_t>(live - LC_LIVE_APPLY_1));
+                return true;
+            }
+            if (live != LC_LIVE_KEEP) driveAssistAction(st, IME_SASSIST_DISMISS, 0);
+        }
+        /* Config/state.json/IPC đổi ⇒ theo trước phím (như mã cũ ở đầu từ). */
+        if (!st->drivePreedit) {
+            if (lc_config_sync(st->inst, &st->config, nullptr)) {
+                (void)lc_drive_reload_config_file(&st->drive);
+            }
+            syncState(st);
+            consumeGlobalIpc();
+            driveSyncVi(st);
+        }
+    }
+    driveSyncSurrounding(st);
+    const uint32_t res = lc_drive_key(&st->drive, 1, vk, ch, mods, driveNowMs(), &st->driveOps);
+    if (res & LC_DRIVE_ERROR) return false; /* fail-open: phím tới app */
+    return (res & LC_DRIVE_EATEN) != 0;
 }
 
 void TextVNEngine::reset(const fcitx::InputMethodEntry &, fcitx::InputContextEvent &event) {
@@ -1231,6 +1624,21 @@ void TextVNEngine::reset(const fcitx::InputMethodEntry &, fcitx::InputContextEve
         if (st && event.type() == fcitx::EventType::InputContextFocusOut) st->enterAtUs = 0;
         if (st && event.type() == fcitx::EventType::InputContextReset) {
             lc_session_shadow_toolkit_reset(&st->shadow, lineStart); /* SF-3: R2-171 trong session */
+        }
+        if (st && st->drive.session) {
+            /* SF-15b: mất focus ⇒ core đã chốt preedit (bỏ commit của session); reset toolkit ⇒ session
+             * chốt từ (core không chốt) — R2-171 do session tự quyết. */
+            const bool focusOut = event.type() == fcitx::EventType::InputContextFocusOut;
+            st->driveDropCommit = focusOut;
+            if (focusOut) {
+                (void)lc_drive_focus_out(&st->drive, &st->driveOps);
+                lc_drive_client_surrounding(&st->drive, nullptr, 0);
+                st->driveSurrValid = false;
+            } else {
+                (void)lc_drive_reset(&st->drive, IME_SRESET_TOOLKIT, driveNowMs(), &st->driveOps);
+            }
+            st->driveDropCommit = false;
+            st->drivePreedit = false;
         }
         endWord(st, event);
         if (lineStart && st->inst) ime_reset_with_tail(st->inst, LC_LINE_START_TAIL, 1);
@@ -1580,6 +1988,18 @@ void TextVNEngine::keyEvent(const fcitx::InputMethodEntry &, fcitx::KeyEvent &ke
                              sym == FcitxKey_ISO_Enter)
                                 ? monotonicUs()
                                 : 0;
+        }
+        if (driveEnsure(st)) {
+            /* SF-15b: session điều khiển — R2-165: mọi xoá/commit của phím gom thành một lô. */
+            editsBegin(st);
+            bool driven = false;
+            try {
+                driven = driveKey(st, keyEvent.key(), keyEvent.rawKey().states(), keyEvent.isRelease());
+            } catch (...) {
+            }
+            editsEnd(st);
+            if (driven) keyEvent.filterAndAccept();
+            return;
         }
         /* R2-165: mọi chỉnh sửa của phím gom lại, gửi tối đa 1 xoá + 1 commit TRƯỚC khi
          * phím không nuốt đi tiếp tới app (thứ tự như cũ). */

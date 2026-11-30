@@ -19,10 +19,12 @@
 #include <fcitx/instance.h>
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 
 #include "lc_compose.h"
+#include "lc_drive.h"
 #include "lc_edit_batch.h"
 #include "lc_emoji.h"
 #include "linux_common.h"
@@ -33,6 +35,9 @@ namespace textvn {
 class TextVNEngine;
 
 /* State per InputContext: engine riêng + preedit + config đã nạp. */
+/* SF-15b: số khe timer session (id 1 = dừng gõ, 2 = tự sửa Mode 2; id ≥ khe ⇒ bỏ qua). */
+#define TEXTVN_FCITX5_DRIVE_TIMERS 8
+
 class TextVNState : public fcitx::InputContextProperty {
 public:
     explicit TextVNState(fcitx::InputContext *ic);
@@ -76,6 +81,20 @@ public:
     bool clearPreeditAfterCommit = false;
     /* R2-171: thời điểm (steady_clock, µs) nhấn Enter gần nhất; 0 = không có. */
     int64_t enterAtUs = 0;
+    /* SF-15b: session điều khiển (TEXTVN_SESSION_DRIVE=1) — `drive.session` NULL = mã cũ. */
+    lc_drive drive{};
+    lc_drive_ops driveOps{};
+    bool driveTried = false;
+    void *driveEngine = nullptr; /* TextVNEngine* cho callback lc_drive */
+    std::unique_ptr<fcitx::EventSourceTime> driveTimer[TEXTVN_FCITX5_DRIVE_TIMERS];
+    std::unique_ptr<fcitx::EventSourceTime> driveRetired; /* nguồn timer vừa chạy xong */
+    bool drivePreedit = false;
+    bool driveDropCommit = false;
+    bool driveVi = true;
+    uint32_t driveAssistCount = 0;
+    std::string driveSurrText;
+    unsigned driveSurrCursor = 0;
+    bool driveSurrValid = false;
 };
 
 class TextVNEngine : public fcitx::InputMethodEngineV2 {
@@ -129,6 +148,25 @@ private:
      * gốc — Key::normalize() của Fcitx5 bỏ bit CapsLock nên phải lấy từ rawKey(). */
     bool handleKey(TextVNState *st, const fcitx::Key &key, fcitx::KeyStates rawStates,
                    bool isRelease);
+    /* SF-15b: session điều khiển (lc_drive). */
+    bool driveEnsure(TextVNState *st);
+    void driveFocus(TextVNState *st);
+    void driveSyncVi(TextVNState *st);
+    void driveSyncSurrounding(TextVNState *st);
+    void driveMode(TextVNState *st, bool on);
+    void driveAssistAction(TextVNState *st, uint32_t action, uint32_t index);
+    void driveEndComposition(TextVNState *st);
+    bool driveKey(TextVNState *st, const fcitx::Key &key, fcitx::KeyStates rawStates, bool isRelease);
+    static void driveOpPreedit(void *ctx, const char *utf8, size_t len, uint32_t cursorUtf16);
+    static void driveOpRetract(void *ctx);
+    static void driveOpCommit(void *ctx, const char *utf8, size_t len);
+    static void driveOpDelete(void *ctx, uint32_t chars);
+    static void driveOpGhost(void *ctx, const char *utf8, size_t len, int afterKeyup);
+    static void driveOpAssistShow(void *ctx, const char *items, size_t len, uint32_t count);
+    static void driveOpAssistHide(void *ctx);
+    static void driveOpTimerStart(void *ctx, uint32_t id, uint32_t ms);
+    static void driveOpTimerCancel(void *ctx, uint32_t id);
+    static void driveOpMode(void *ctx, int viOn);
 
     fcitx::Instance *instance_;
     lc_ipc_client *ipc_ = nullptr;

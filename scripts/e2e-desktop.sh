@@ -10,6 +10,7 @@
 #   de = sway-wayland  Sway headless (wlroots) + Fcitx5 qua input-method-v2 + Mousepad Wayland gốc
 #   de = xfce-x11-fcitx5  Xvfb + xfwm4 + Fcitx5 (module GTK `fcitx`) + Mousepad — Fcitx5 gõ thật (SF-11)
 #   de = xfce-x11-drive   như xfce-x11 nhưng `textvn-session` điều khiển IBus (TEXTVN_SESSION_DRIVE=1, SF-15)
+#   de = xfce-x11-fcitx5-drive  như xfce-x11-fcitx5 nhưng session điều khiển Fcitx5 (SF-15b)
 #
 # Gói được cài bằng CHÍNH install.sh của tarball (per-user, HOME cách ly) — kiểm luôn đường cài.
 # Bộ case: tools/e2e/typing-cases.txt (MỘT nguồn với harness macOS smoke-imk.sh, G22).
@@ -18,7 +19,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-DE="${1:?cần môi trường: xfce-x11 | xfce-x11-drive | xfce-x11-fcitx5 | sway-wayland}"
+DE="${1:?cần môi trường: xfce-x11 | xfce-x11-drive | xfce-x11-fcitx5 | xfce-x11-fcitx5-drive | sway-wayland}"
 TARBALL="$(realpath "${2:?cần đường dẫn tarball TextVN-*-linux-*.tar.gz}")"
 CASES_FILE="$ROOT/tools/e2e/typing-cases.txt"
 
@@ -475,7 +476,7 @@ case "$DE" in
         [[ $local_rc == 0 ]] || fail "gõ thật trong Sway/Wayland không đạt"
         say "✅ PASS (Sway headless + Fcitx5 input-method-v2 + Mousepad Wayland)"
         ;;
-    xfce-x11-fcitx5)
+    xfce-x11-fcitx5|xfce-x11-fcitx5-drive)
         # SF-11 mục 4 (COMPAT-3): Fcitx5 gõ THẬT — cùng Xvfb + xfwm4 + Mousepad + xdotool như ca IBus (ca
         # Sway headless dừng ở giới hạn wtype), Fcitx5 vào GTK3 qua module `fcitx` (fcitx5-frontend-gtk3).
         for tool in Xvfb xfwm4 mousepad fcitx5 fcitx5-remote xdotool xclip; do
@@ -505,7 +506,12 @@ case "$DE" in
             textvn_fcitx5_test_hotkeys "$XDG_CONFIG_HOME/fcitx5"
             textvn_fcitx5_test_profile "$XDG_CONFIG_HOME/fcitx5/profile"
             export GTK_IM_MODULE=fcitx XMODIFIERS=@im=fcitx QT_IM_MODULE=fcitx
-            export TEXTVN_SESSION_SHADOW=1 TEXTVN_SESSION_SHADOW_LOG="$T/shadow.log"
+            if [[ "$DE" == *-drive ]]; then
+                # SF-15b: session điều khiển Fcitx5 (mã cũ không chạy) — cùng ca gõ/chuyển/Ctrl/Trợ lý.
+                export TEXTVN_SESSION_DRIVE=1
+            else
+                export TEXTVN_SESSION_SHADOW=1 TEXTVN_SESSION_SHADOW_LOG="$T/shadow.log"
+            fi
             # Chẩn đoán Trợ lý (chỉ cờ/số đếm — G8): điều kiện tự sửa Mode 2 trên Fcitx5/X11.
             export TEXTVN_ASSIST_DEBUG=1
             fcitx5 --replace >"$T/fcitx5.log" 2>&1 &
@@ -534,7 +540,11 @@ case "$DE" in
             if [[ $rc -eq 0 ]]; then ctrl_hold_case "$win" || rc=$?; fi
             # E115 (đã sửa — SF-13): D12 của Fcitx5 ghép text vừa chốt vào cache surrounding ⇒ ca Trợ lý CHẶT.
             if [[ $rc -eq 0 ]]; then assist_case "$win" || rc=$?; fi
-            shadow_check "$T/shadow.log" || rc=$?
+            if [[ "$DE" == *-drive ]]; then
+                drive_check || rc=$?
+            else
+                shadow_check "$T/shadow.log" || rc=$?
+            fi
             if [[ $rc -ne 0 ]]; then
                 echo "--- fcitx5 IM: $(fcitx5-remote -n 2>&1) · GTK_IM_MODULE=$GTK_IM_MODULE"
                 local mp; mp="$(pgrep -n mousepad || true)"
@@ -550,6 +560,6 @@ case "$DE" in
         say "✅ PASS (Xvfb + xfwm4 + Fcitx5 + Mousepad)"
         ;;
     *)
-        fail "môi trường lạ: $DE (hỗ trợ: xfce-x11, xfce-x11-drive, xfce-x11-fcitx5, sway-wayland)"
+        fail "môi trường lạ: $DE (hỗ trợ: xfce-x11, xfce-x11-drive, xfce-x11-fcitx5, xfce-x11-fcitx5-drive, sway-wayland)"
         ;;
 esac
