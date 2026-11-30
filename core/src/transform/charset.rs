@@ -90,18 +90,36 @@ pub fn encode_into(text: &[char], charset: OutputCharset, out: &mut Vec<char>) {
     let table = table();
     out.reserve(text.len() * 2);
     for &c in text {
-        match table.binary_search_by_key(&c, |e| e.unicode) {
-            Ok(i) => {
-                let e = &table[i];
-                match charset {
-                    OutputCharset::UnicodePrecomposed => out.push(c),
-                    OutputCharset::UnicodeDecomposed => push_pair(out, e.decomposed),
-                    OutputCharset::Tcvn3 => out.push(e.tcvn3),
-                    OutputCharset::VniWindows => push_pair(out, e.vni),
-                }
+        push_pair(out, glyphs_of(c, charset, table));
+    }
+}
+
+/// LOOP-5c: số glyph của [`encode`] mà không dựng chuỗi (đếm độ dài thay `encode(..).len()`).
+#[must_use]
+pub fn encoded_len(text: &[char], charset: OutputCharset) -> usize {
+    if charset == OutputCharset::UnicodePrecomposed {
+        return text.len();
+    }
+    let table = table();
+    text.iter()
+        .map(|&c| 1 + usize::from(glyphs_of(c, charset, table)[1] != '\0'))
+        .sum()
+}
+
+/// Glyph (1–2; ô thứ hai `'\0'` = không có) của một ký tự Unicode theo bảng mã — MỘT nguồn cho
+/// [`encode_into`] và [`encoded_len`].
+fn glyphs_of(c: char, charset: OutputCharset, table: &[Entry]) -> [char; 2] {
+    match table.binary_search_by_key(&c, |e| e.unicode) {
+        Ok(i) => {
+            let e = &table[i];
+            match charset {
+                OutputCharset::UnicodePrecomposed => [c, '\0'],
+                OutputCharset::UnicodeDecomposed => e.decomposed,
+                OutputCharset::Tcvn3 => [e.tcvn3, '\0'],
+                OutputCharset::VniWindows => e.vni,
             }
-            Err(_) => out.push(c),
         }
+        Err(_) => [c, '\0'],
     }
 }
 

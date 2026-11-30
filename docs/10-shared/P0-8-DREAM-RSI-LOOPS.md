@@ -150,7 +150,8 @@ từ) để bắt được trần tiết kiệm thực tế.
 | LOOP-3 | S | SF-4 | cache chữ mờ liên tục |
 | LOOP-4/5 | M | SF-4 | dự đoán thuần không clone; 0 cấp phát |
 | LOOP-5b | M | LOOP-5 | 0 cấp phát: Backspace trong từ (`method::keys_for`) + ranh giới khôi phục tiếng Anh (`choose_restore_source`/`restore_raw`) — số đo ở `coordination/changes/LOOP-5b.md` |
-| LOOP-5c | M | LOOP-5b | 0 cấp phát phần còn lại: chữ mờ khi bật `suggest.enabled` (tính lại không cache), lớp `textvn-session` (`step_from_outcome` sao chép `insert`, lệnh `Commit { String }`) |
+| LOOP-5c | M | LOOP-5b | 0 cấp phát cho cấu hình mặc định THẬT: học hồ sơ kiểu gõ ở ranh giới từ (`style_note_word`/`style_note_bigram`), đếm glyph không dựng chuỗi, session tái dùng `EngineStep` + trả `Outcome` cả key-up — số đo ở `coordination/changes/LOOP-5c.md` |
+| LOOP-5d | M | LOOP-5c | 0 cấp phát lớp `textvn-session`: mô hình lệnh trả về (`Commands` + `String` trong `SetPreedit`/`Commit`) ⇒ `Session::event_into` tái dùng + pool chuỗi (đổi API mọi adapter + C ABI); composer (`text_after`, `CompositionPlan.text`); chữ mờ khi bật `suggest.enabled` |
 | BIZ-1 | M | RSI-1 | `xtask quality-score` + `perf/quality/` + gọi trong preflight/B4b |
 | BIZ-2 | S | BIZ-1 | miss report |
 | BIZ-3 | S | BIZ-1 | README/CHANGELOG hiển thị xu hướng KPI theo bản (G18) |

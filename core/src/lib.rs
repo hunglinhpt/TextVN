@@ -595,6 +595,8 @@ pub struct Engine {
     ghost_cache: GhostCacheCell,
     /// LOOP-5: bộ đệm đầu ra tái dùng (`recycle`).
     out_pool: OutPool,
+    /// LOOP-5c: bộ đệm học hồ sơ kiểu gõ ở ranh giới từ (không phải trạng thái).
+    style_scratch: StyleScratch,
     /// LOOP-3: `opts.style_words` có chứa cụm cá nhân >= 3 từ hay không (để canh ranh giới 2-word next-phrase).
     has_personal_3word_phrases: bool,
     /// RSI-5 (P0-8 §6 M4): bảng phạt từ chối/bỏ qua `(ngữ cảnh, ứng viên)` có bán rã tất định.
@@ -670,6 +672,14 @@ impl Clone for OutPool {
     fn clone(&self) -> Self {
         Self::default()
     }
+}
+
+/// LOOP-5c: bộ đệm chuỗi tái dùng cho học hồ sơ kiểu gõ (`on_boundary` → `style_note_word`/`style_note_bigram`).
+#[derive(Default, Clone)]
+struct StyleScratch {
+    current: String,
+    tail: String,
+    phrase: String,
 }
 
 /// Đủ cho `insert` + `preedit` của một phím, cộng dư cho người gọi trả trễ.
@@ -835,11 +845,17 @@ fn style_base_of(words: &[(String, u32)]) -> Option<Arc<Vec<(String, u32)>>> {
 }
 
 fn plausible_ascii_word(tok: &str) -> bool {
-    let letters: Vec<char> = tok
-        .chars()
-        .filter(|c| c.is_ascii_alphabetic())
-        .map(|c| c.to_ascii_lowercase())
-        .collect();
+    // LOOP-5c: chữ cái trên stack (`valid_style_text` giới hạn cả mục ≤ 32 ký tự).
+    let mut buf = ['\0'; 32];
+    let letters = chars_into(
+        tok.chars()
+            .filter(|c| c.is_ascii_alphabetic())
+            .map(|c| c.to_ascii_lowercase()),
+        &mut buf,
+    );
+    let Some(letters) = letters else {
+        return false;
+    };
     if letters.windows(3).any(|w| w[0] == w[1] && w[1] == w[2]) {
         return false;
     }
@@ -848,7 +864,7 @@ fn plausible_ascii_word(tok: &str) -> bool {
         return false;
     }
     let mut run = 0usize;
-    for c in &letters {
+    for c in letters {
         run = if is_vowel(c) { 0 } else { run + 1 };
         if run >= 6 {
             return false;
@@ -860,6 +876,17 @@ fn plausible_ascii_word(tok: &str) -> bool {
 /// P7: entry hợp lệ để HỌC vào từ điển cá nhân (`style_words`) — chặn G8 (đoạn văn),
 /// số, dấu câu, điều khiển, và chặn tuyệt đối các âm tiết có dấu nhưng sai cấu trúc
 /// âm vị học tiếng Việt (như `sỏt`, `cútomer`, `fỏwad` bị Telex biến đổi tạm thời).
+/// LOOP-5c: chép ký tự vào mảng stack; `None` khi quá 32 ký tự (mọi chỗ gọi đã giới hạn mục học ≤ 32 ký tự bằng
+/// `valid_style_text` trước — chuỗi dài hơn vốn bị loại).
+fn chars_into(it: impl Iterator<Item = char>, buf: &mut [char; 32]) -> Option<&[char]> {
+    let mut n = 0;
+    for c in it {
+        *buf.get_mut(n)? = c;
+        n += 1;
+    }
+    Some(&buf[..n])
+}
+
 fn valid_style_entry(s: &str) -> bool {
     if !valid_style_text(s) {
         return false;
@@ -870,9 +897,10 @@ fn valid_style_entry(s: &str) -> bool {
         }
         if !tok.is_ascii() {
             for part in tok.split('-').filter(|p| !p.is_empty() && !p.is_ascii()) {
-                let chars: Vec<char> = part.chars().collect();
-                if !validate::is_valid_word(&chars) {
-                    return false;
+                let mut buf = ['\0'; 32];
+                match chars_into(part.chars(), &mut buf) {
+                    Some(chars) if validate::is_valid_word(chars) => {}
+                    _ => return false,
                 }
             }
         }
@@ -1055,6 +1083,7 @@ impl Engine {
             emoji_mru: post::emoji_catalog::EmojiMru::default(),
             ghost_cache: GhostCacheCell::default(),
             out_pool: OutPool::default(),
+            style_scratch: StyleScratch::default(),
             has_personal_3word_phrases,
             rejections,
             math: MathEngine::new(math_config),
@@ -1120,11 +1149,20 @@ impl Engine {
         if !valid_style_entry(word) {
             return;
         }
-        let lower = word.to_lowercase();
+        // LOOP-5c: hạ chữ trên stack; chỉ cấp phát `String` khi THÊM mục mới (từ đã biết: 0 cấp phát). Mục hợp lệ chỉ có
+        // chữ cái Latin/Việt (`valid_style_text`) ⇒ hạ từng ký tự như `to_lowercase`.
+        let mut wchars = ['\0'; 32];
+        let Some(wchars) = chars_into(word.chars(), &mut wchars) else {
+            return;
+        };
+        let (mut lstack, mut lheap) = ([0u8; 96], String::new());
+        let lower = lower_into_buf(wchars, &mut lstack, &mut lheap);
         // Host không drain (chưa nối) thì pending vẫn có trần — không phình theo phiên.
         let pending = Arc::make_mut(&mut self.style_pending);
-        if pending.words.len() < STYLE_PENDING_CAP || pending.words.contains_key(&lower) {
-            *pending.words.entry(lower.clone()).or_insert(0) += 1;
+        if let Some(n) = pending.words.get_mut(lower) {
+            *n += 1;
+        } else if pending.words.len() < STYLE_PENDING_CAP {
+            pending.words.insert(lower.to_owned(), 1);
         }
 
         // Tiến hóa gợi ý thời gian thực trong phiên (in-session continuous learning):
@@ -1132,7 +1170,7 @@ impl Engine {
         // từ mới mà không cần đợi host app drain và nạp lại cấu hình.
         let mut need_decay = false;
         let opts = Arc::make_mut(&mut self.opts);
-        if let Some(pos) = opts.style_words.iter().position(|(w, _)| w == &lower) {
+        if let Some(pos) = opts.style_words.iter().position(|(w, _)| w == lower) {
             // F-P10-1 (recency touch — vòng 59): gõ lại từ cũ phải **làm mới vị trí**
             // (đẩy về cuối danh sách). Thứ tự danh sách = thứ tự dùng gần nhất
             // (mới nhất cuối) — phần CŨ khi hồ sơ đầy luôn là từ LÂU KHÔNG DÙNG,
@@ -1167,7 +1205,7 @@ impl Engine {
                     need_decay = true;
                 }
             }
-            opts.style_words.push((lower, 1));
+            opts.style_words.push((lower.to_owned(), 1));
             self.style_touches = self.style_touches.saturating_add(1);
         }
         if need_decay {
@@ -1183,11 +1221,27 @@ impl Engine {
     /// buffer câu. Phải có **khoảng trắng thật** ngay trước (`abc-def`, tách từ bằng Ctrl
     /// không phải cụm) và từ trước phải là chữ trọn vẹn, không dính dấu câu.
     fn style_note_bigram(&mut self, before_idx: usize, current: &str) {
+        // LOOP-5c: bộ đệm tái dùng (đuôi câu, cụm) — lấy ra rồi trả lại để gọi `style_note_word(&mut self)`.
+        let mut tail = std::mem::take(&mut self.style_scratch.tail);
+        let mut phrase = std::mem::take(&mut self.style_scratch.phrase);
+        self.style_note_bigram_with(before_idx, current, &mut tail, &mut phrase);
+        self.style_scratch.tail = tail;
+        self.style_scratch.phrase = phrase;
+    }
+
+    fn style_note_bigram_with(
+        &mut self,
+        before_idx: usize,
+        current: &str,
+        tail: &mut String,
+        phrase: &mut String,
+    ) {
         if before_idx == 0 || !matches!(self.sentence[before_idx - 1], ' ' | '\t') {
             return;
         }
         let lookback = before_idx.saturating_sub(40);
-        let tail: String = self.sentence[lookback..before_idx].iter().collect();
+        tail.clear();
+        tail.extend(self.sentence[lookback..before_idx].iter());
         // Trim đuôi gồm cả whitespace Unicode (NBSP, U+3000…) — nếu chỉ trim
         // ' '/'\t' thì `split_whitespace().last()` trả token KHÔNG phải suffix
         // của `same_line` ⇒ prev_end rơi lệch, trigram học rác `prev2 == prev`
@@ -1205,9 +1259,12 @@ impl Engine {
             && !prev.starts_with('-')
             && !prev.ends_with('-');
         if word_like {
-            let phrase = format!("{prev} {current}");
-            if valid_style_entry(&phrase) {
-                self.style_note_word(&phrase);
+            phrase.clear();
+            phrase.push_str(prev);
+            phrase.push(' ');
+            phrase.push_str(current);
+            if valid_style_entry(phrase) {
+                self.style_note_word(phrase);
             }
             // F-P10-2 (vòng 59): học **trigram** `<prev2> <prev> <current>` — ngữ
             // cảnh 2 từ dự đoán từ thứ 3 mạnh hơn bigram (next-phrase khớp khoá
@@ -1223,9 +1280,14 @@ impl Engine {
                         && !prev2.starts_with('-')
                         && !prev2.ends_with('-');
                     if word_like2 {
-                        let tri = format!("{prev2} {prev} {current}");
-                        if valid_style_entry(&tri) {
-                            self.style_note_word(&tri);
+                        phrase.clear();
+                        phrase.push_str(prev2);
+                        phrase.push(' ');
+                        phrase.push_str(prev);
+                        phrase.push(' ');
+                        phrase.push_str(current);
+                        if valid_style_entry(phrase) {
+                            self.style_note_word(phrase);
                         }
                     }
                 }
@@ -1395,7 +1457,7 @@ impl Engine {
         if rest.iter().any(|c| c.is_whitespace() || *c == '[') {
             return None;
         }
-        let delete = self.emit(&display).len() + self.emit(&rest).len();
+        let delete = self.glyph_count(&display) + self.glyph_count(&rest);
         if delete > self.recent.len() {
             return None;
         }
@@ -1896,7 +1958,7 @@ impl Engine {
                 if unicode.is_empty() || unicode.len() > MAX_TEXT {
                     return None;
                 }
-                if self.emit(&unicode).len() > MAX_TEXT {
+                if self.glyph_count(&unicode) > MAX_TEXT {
                     return None;
                 }
                 Some(None)
@@ -1919,7 +1981,7 @@ impl Engine {
                 if unicode.is_empty() || unicode.len() > MAX_TEXT {
                     return None;
                 }
-                if self.emit(&unicode).len() > MAX_TEXT {
+                if self.glyph_count(&unicode) > MAX_TEXT {
                     return None;
                 }
                 if delete_chars > 0 {
@@ -2294,7 +2356,7 @@ impl Engine {
                     let w = if glyph.len() == unicode.len() {
                         1
                     } else {
-                        self.emit(&[c]).len() as u8
+                        self.glyph_count(&[c]) as u8
                     };
                     self.sentence.push(c);
                     self.sentence_widths.push(w);
@@ -2316,7 +2378,7 @@ impl Engine {
     /// Adapter cần biết xoá bao nhiêu ký tự trong document khi áp dụng một gợi ý:
     /// trợ lý ngữ pháp trả **char Unicode**, app nhận **glyph** (D27 · ADR-013).
     pub fn glyph_len_of(&self, unicode: &[char]) -> usize {
-        self.emit(unicode).len()
+        self.glyph_count(unicode)
     }
 
     /// Phần cuối buffer câu (Unicode), tối đa `max` ký tự — chỉ phục vụ vỡ câu.
@@ -2344,7 +2406,7 @@ impl Engine {
         let mut out = Vec::new();
         let mut used = 0usize;
         for &c in unicode {
-            let w = self.emit(&[c]).len();
+            let w = self.glyph_count(&[c]);
             if used + w > glyph_len {
                 break;
             }
@@ -2401,7 +2463,7 @@ impl Engine {
 
     fn preedit(&self) -> Vec<char> {
         if self.word.active {
-            self.emit(&self.word.display)
+            self.emit_out(&self.word.display)
         } else {
             Vec::new()
         }
@@ -2409,7 +2471,18 @@ impl Engine {
 
     /// Chữ đi ra document theo bảng mã xuất. `word.owned`/`delete_count`/`recent` luôn
     /// đếm trên chuỗi này (một chữ Việt có thể là 2 ký tự ở VNI Windows/Unicode tổ hợp).
+    /// LOOP-5c: số glyph `emit` sẽ cho (không dựng chuỗi, không lấy bộ đệm pool).
+    fn glyph_count(&self, text: &[char]) -> usize {
+        transform::charset::encoded_len(text, self.opts.output_charset)
+    }
+
     fn emit(&self, text: &[char]) -> Vec<char> {
+        transform::charset::encode(text, self.opts.output_charset)
+    }
+
+    /// LOOP-5c: như [`Self::emit`] nhưng vào bộ đệm pool — CHỈ cho `insert`/`preedit` của `Outcome` (người gọi trả qua
+    /// `recycle`); chỗ dùng xong bỏ (chữ mờ, gợi ý, đếm) dùng `emit` để không rút cạn pool.
+    fn emit_out(&self, text: &[char]) -> Vec<char> {
         let mut out = self.out_buf();
         transform::charset::encode_into(text, self.opts.output_charset, &mut out);
         out
@@ -3295,7 +3368,7 @@ impl Engine {
         // display = raw, nên auto-restore ở ranh giới là no-op).
         if self.word.identifier {
             if self.word.active {
-                let out = self.emit(&self.word.raw);
+                let out = self.emit_out(&self.word.raw);
                 if out.len() > MAX_TEXT {
                     self.word.raw.pop();
                     return self.close_word(c, strategy);
@@ -3347,7 +3420,7 @@ impl Engine {
                 // `delete_count = 0`: chèn `insert` tại con trỏ; `passed` giữ đúng ký tự này
                 // để lần activate sau xoá đúng số ký tự engine đã đưa vào document.
                 let unicode = std::mem::take(&mut self.fold_scratch);
-                let out = self.emit(&unicode);
+                let out = self.emit_out(&unicode);
                 self.record(Tail::Replace {
                     delete: 0,
                     glyph: &out,
@@ -3372,7 +3445,7 @@ impl Engine {
             return Outcome::pass();
         }
 
-        let out = self.emit(&self.fold_scratch);
+        let out = self.emit_out(&self.fold_scratch);
         if out.len() > MAX_TEXT {
             // Bảng mã 2 ký tự/chữ (Unicode tổ hợp, VNI Windows) làm từ ngắn hơn
             // MAX_WORD_KEYS phím vẫn tràn — cùng cách xử lý như trên.
@@ -3501,7 +3574,7 @@ impl Engine {
                     post::number_vn::find_number_shorthand(&self.recent)?
                 };
             let sh_chars: Vec<char> = sh_str.chars().collect();
-            if self.emit(&sh_chars).len() > MAX_TEXT {
+            if self.glyph_count(&sh_chars) > MAX_TEXT {
                 return None;
             }
             (sh_len, sh_chars)
@@ -3553,21 +3626,24 @@ impl Engine {
         // G8: chỉ từ đơn/cụm ngắn <= 4 từ + count (vòng 59); secure check ở caller key()
         // đã chặn ô mật khẩu (đường này không chạy khi secure — engine không nhận context secure).
         if self.style_enabled_for_learning() {
-            let (current, sentence_cur_len) = if will_restore {
-                (
-                    self.restore_source().iter().collect::<String>(),
-                    self.word.display.len(),
-                )
+            // LOOP-5c: `current` dựng trong bộ đệm tái dùng.
+            let mut current = std::mem::take(&mut self.style_scratch.current);
+            current.clear();
+            let sentence_cur_len = if will_restore {
+                let src = self.restore_source_ref();
+                current.extend(src.iter());
+                if let Cow::Owned(v) = src {
+                    self.recycle_buf(v);
+                }
+                self.word.display.len()
             } else if was_active {
-                let s = self.word.display.iter().collect::<String>();
-                let n = self.word.display.len();
-                (s, n)
+                current.extend(self.word.display.iter());
+                self.word.display.len()
             } else if !self.word.passed.is_empty() {
-                let s = self.word.passed.iter().collect::<String>();
-                let n = self.word.passed.len();
-                (s, n)
+                current.extend(self.word.passed.iter());
+                self.word.passed.len()
             } else {
-                (String::new(), 0)
+                0
             };
             if !current.is_empty() {
                 self.style_note_word(&current);
@@ -3575,6 +3651,7 @@ impl Engine {
                     self.style_note_bigram(before_idx, &current);
                 }
             }
+            self.style_scratch.current = current;
         }
 
         // Auto-restore EN (bug B5): kết quả fold không phải âm tiết Việt → trả lại chuỗi gõ.
@@ -4226,7 +4303,7 @@ impl Engine {
             phrase.push(' ');
         }
         phrase.extend(adapted.chars());
-        let phrase_glyphs = self.emit(&phrase).len();
+        let phrase_glyphs = self.glyph_count(&phrase);
 
         // Từ đang mở: chốt nguyên trạng (active → phần hiển thị hoặc raw nếu là từ EN bị fold;
         // chưa biến đổi → ký tự đã PASS) rồi nối cụm vào sau, trong cùng một Replace.
@@ -4690,7 +4767,7 @@ impl Engine {
                     cursor_left: 0,
                 };
             }
-            let out = self.emit(&target);
+            let out = self.emit_out(&target);
             if out.len() > MAX_TEXT {
                 // Dời dấu thanh ở bảng mã tổ hợp không làm từ dài thêm, nhưng giữ lưới an
                 // toàn: không vừa result → thôi sở hữu từ, app tự xoá 1 ký tự như thường.

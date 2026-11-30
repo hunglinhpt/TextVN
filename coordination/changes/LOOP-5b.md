@@ -5,7 +5,7 @@
 
 ## VI
 
-**Vì sao.** Sau LOOP-5 hai đường còn cấp phát ở cấu hình mặc định: Backspace trong từ đang biến đổi (≈ 23 lần cho hai phím —
+**Vì sao.** Sau LOOP-5 hai đường còn cấp phát với `EngineOptions` mặc định: Backspace trong từ đang biến đổi (≈ 23 lần cho hai phím —
 `method::keys_for` dựng lại chuỗi phím bằng nhiều `Vec` nhỏ) và ranh giới từ khôi phục tiếng Anh (`usser,` → `user,`: 18 lần —
 tìm ứng viên hoàn tác UniKey).
 
@@ -20,15 +20,15 @@ tìm ứng viên hoàn tác UniKey).
 - `UndoTracker`: bỏ `mem::take(tone_history)` (làm mất bộ đệm mỗi lần hoàn tác dấu) — đọc tại chỗ rồi xoá; danh sách vị trí của
   `FoldEffective` trả về một pool nhỏ (≤ 4 bộ — nhiều `FoldEffective` có thể sống cùng lúc); dự trữ đủ một từ dài nhất.
 
-**Số đo (CountingAlloc, trạng thái ổn định, mặc định):** câu `Gox file test vaf usser, hello world. Tieengs⌫⌫s vieejt, xoas⌫⌫s ddi.`
+**Số đo (CountingAlloc, trạng thái ổn định, `EngineOptions` mặc định):** câu `Gox file test vaf usser, hello world. Tieengs⌫⌫s vieejt, xoas⌫⌫s ddi.`
 — trước 55 (Backspace ≈ 23, `usser,` 18, rải rác 14) ⇒ **0**. Gate `loop5b_zero_alloc_backspace_va_khoi_phuc_tieng_anh`; đột biến
 `keys_for_into` không trả bộ đệm ⇒ 28 cấp phát (đỏ).
 
-**Còn lại ⇒ LOOP-5c:** chữ mờ khi bật `suggest.enabled` (tuỳ chọn, mặc định tắt) và lớp `textvn-session`.
+**Còn lại ⇒ LOOP-5c (học hồ sơ kiểu gõ, phía engine của session) + LOOP-5d (mô hình lệnh session, chữ mờ khi bật `suggest.enabled`).
 
 ## EN
 
-**Why.** After LOOP-5 two paths still allocated in the default config: Backspace inside a transformed word (≈ 23 for two presses —
+**Why.** After LOOP-5 two paths still allocated with default `EngineOptions`: Backspace inside a transformed word (≈ 23 for two presses —
 `method::keys_for` rebuilt the key sequence with many small `Vec`s) and word boundaries that restore English (`usser,` → `user,`:
 18 — searching UniKey-undo candidates).
 
@@ -44,8 +44,8 @@ tìm ứng viên hoàn tác UniKey).
   `FoldEffective` index lists go back to a small pool (≤ 4 sets — several `FoldEffective` can be alive at once); reserve one
   longest word up front.
 
-**Measurements (CountingAlloc, steady state, default):** sentence `Gox file test vaf usser, hello world. Tieengs⌫⌫s vieejt, xoas⌫⌫s ddi.`
+**Measurements (CountingAlloc, steady state, default `EngineOptions`):** sentence `Gox file test vaf usser, hello world. Tieengs⌫⌫s vieejt, xoas⌫⌫s ddi.`
 — before 55 (Backspace ≈ 23, `usser,` 18, scattered 14) ⇒ **0**. Gate `loop5b_zero_alloc_backspace_va_khoi_phuc_tieng_anh`; mutation
 `keys_for_into` not handing buffers back ⇒ 28 allocations (red).
 
-**Left ⇒ LOOP-5c:** ghost text with `suggest.enabled` (opt-in, off by default) and the `textvn-session` layer.
+**Left ⇒ LOOP-5c (style learning, engine side of the session) + LOOP-5d (session command model, ghost text with `suggest.enabled`).

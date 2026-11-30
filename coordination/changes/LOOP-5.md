@@ -5,7 +5,7 @@
 
 ## VI
 
-**Vì sao.** LOOP-4 khoá 0 cấp phát cho tiếng Anh và chữ Việt chưa biến đổi. Gõ tiếng Việt thật (Telex, cấu hình mặc định) vẫn cấp phát:
+**Vì sao.** LOOP-4 khoá 0 cấp phát cho tiếng Anh và chữ Việt chưa biến đổi. Gõ tiếng Việt thật (Telex, `EngineOptions` mặc định — chưa bật học hồ sơ kiểu gõ, phần đó ở LOOP-5c) vẫn cấp phát:
 câu 73 phím = **332** lần (Space ≈ 20 mỗi từ, phím biến đổi 2, VNI thêm 1 mỗi phím dấu). Đo bằng `CountingAlloc` + backtrace từng chỗ cấp phát.
 
 **Đã sửa (theo nguồn, lớn → nhỏ):**
@@ -24,7 +24,7 @@ câu 73 phím = **332** lần (Space ≈ 20 mỗi từ, phím biến đổi 2, V
   `Vec<u32>` trung gian) và `textvn-session` (`compose_key_down`). Không gọi `recycle` ⇒ như cũ.
 - `sentence` dự trữ `SENTENCE_MAX + MAX_TEXT` (`record` đẩy trước khi cắt ⇒ không nới lại khi câu đầy).
 
-**Số đo (CountingAlloc, trạng thái ổn định, cấu hình mặc định):**
+**Số đo (CountingAlloc, trạng thái ổn định, `EngineOptions` mặc định):**
 
 | Kịch bản | Trước | Sau |
 |---|---|---|
@@ -40,13 +40,13 @@ VNI, câu thật, assert 0), `loop5_recycle_khong_doi_ket_qua` (4 kiểu gõ × 
 có `recycle` và không cho cùng kết quả từng phím), `loop5_bang_thuat_ngu_ascii`. Đột biến: pool không nhận lại ⇒ 118 cấp
 phát (đỏ); `lower_str` cấp phát lại ⇒ 45 (đỏ).
 
-**Còn lại ⇒ thẻ LOOP-5b + LOOP-5c (P0-8 §10):** Backspace trong từ (`method::keys_for` dựng lại chuỗi phím), đường khôi phục tiếng Anh
+**Còn lại ⇒ thẻ LOOP-5b + LOOP-5c + LOOP-5d (P0-8 §10):** Backspace trong từ (`method::keys_for` dựng lại chuỗi phím), đường khôi phục tiếng Anh
 (`choose_restore_source`/`restore_raw`), chữ mờ khi bật `suggest.enabled` (tuỳ chọn, mặc định tắt), lớp `textvn-session`
 (`step_from_outcome` sao chép `insert`, lệnh `Commit { String }`).
 
 ## EN
 
-**Why.** LOOP-4 locked zero allocations for English and untransformed Vietnamese. Real Vietnamese typing (Telex, default config)
+**Why.** LOOP-4 locked zero allocations for English and untransformed Vietnamese. Real Vietnamese typing (Telex, default `EngineOptions` — style learning off; that path is LOOP-5c)
 still allocated: a 73-key sentence = **332** allocations (Space ≈ 20 per word, 2 per transforming key, VNI one more per mark key).
 Measured with `CountingAlloc` plus a backtrace per allocation site.
 
@@ -67,7 +67,7 @@ Measured with `CountingAlloc` plus a backtrace per allocation site.
   no intermediate `Vec<u32>`) and `textvn-session` (`compose_key_down`). Not calling `recycle` ⇒ as before.
 - `sentence` reserves `SENTENCE_MAX + MAX_TEXT` (`record` pushes before trimming ⇒ no regrowth once the sentence is full).
 
-**Measurements (CountingAlloc, steady state, default config):**
+**Measurements (CountingAlloc, steady state, default `EngineOptions`):**
 
 | Scenario | Before | After |
 |---|---|---|
@@ -83,6 +83,6 @@ VNI, real sentences, assert 0), `loop5_recycle_khong_doi_ket_qua` (4 methods × 
 — an engine that recycles and one that does not give the same result for every key), `loop5_bang_thuat_ngu_ascii`. Mutations:
 pool never takes buffers back ⇒ 118 allocations (red); `lower_str` allocating again ⇒ 45 (red).
 
-**Left ⇒ cards LOOP-5b + LOOP-5c (P0-8 §10):** Backspace inside a word (`method::keys_for` rebuilds the key sequence), the English-restore
+**Left ⇒ cards LOOP-5b + LOOP-5c + LOOP-5d (P0-8 §10):** Backspace inside a word (`method::keys_for` rebuilds the key sequence), the English-restore
 path (`choose_restore_source`/`restore_raw`), ghost text with `suggest.enabled` (opt-in, off by default), the `textvn-session`
 layer (`step_from_outcome` copies `insert`, `Commit { String }` commands).

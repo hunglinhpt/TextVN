@@ -36,6 +36,8 @@ pub struct EngineHost {
     /// `ACTION_*` của key-down gần nhất. Không log (G8).
     last_preedit: Vec<char>,
     last_down_action: u32,
+    /// LOOP-5c: `EngineStep` tái dùng cho composer (không sao chép `insert` mới mỗi phím).
+    step: EngineStep,
     /// SF-SO pha 2d: chế độ IMK (macOS) — `Some` thì phím đi đường `plan_imk` thay `Composer`.
     imk: Option<ImkHost>,
     /// SF-10 mục 2 (khối ghost P0-6 §5): Trợ lý đang hiện — cổng `ASSIST_VISIBLE` của chữ mờ (adapter
@@ -81,25 +83,49 @@ impl std::fmt::Debug for EngineHost {
 /// `Outcome` của core → [`EngineStep`] (cùng ngữ nghĩa `ime_result_v1` của FFI, P0-2 §2).
 #[must_use]
 pub fn step_from_outcome(o: &Outcome) -> EngineStep {
-    let (action, delete_count, insert) = match &o.action {
-        Action::Pass => (textvn_core::ACTION_PASS, 0, Vec::new()),
+    let mut step = EngineStep {
+        action: textvn_core::ACTION_PASS,
+        delete_count: 0,
+        insert: Vec::new(),
+        flags: 0,
+        cursor_left: 0,
+    };
+    fill_step(&mut step, o);
+    step
+}
+
+/// `ACTION_*` của một `Outcome` (không sao chép `insert`).
+fn action_code(o: &Outcome) -> u32 {
+    match o.action {
+        Action::Pass => textvn_core::ACTION_PASS,
+        Action::Replace { .. } => textvn_core::ACTION_REPLACE,
+        Action::Commit { .. } => textvn_core::ACTION_COMMIT,
+        Action::Restore { .. } => textvn_core::ACTION_RESTORE,
+    }
+}
+
+/// LOOP-5c: ghi `o` vào `step` có sẵn (giữ dung lượng `insert`) — MỘT nguồn cho [`step_from_outcome`].
+fn fill_step(step: &mut EngineStep, o: &Outcome) {
+    step.action = action_code(o);
+    step.insert.clear();
+    step.delete_count = 0;
+    match &o.action {
+        Action::Pass => {}
         Action::Replace {
             delete_count,
             insert,
-        } => (textvn_core::ACTION_REPLACE, *delete_count, insert.clone()),
-        Action::Commit { insert } => (textvn_core::ACTION_COMMIT, 0, insert.clone()),
-        Action::Restore {
+        }
+        | Action::Restore {
             delete_count,
             insert,
-        } => (textvn_core::ACTION_RESTORE, *delete_count, insert.clone()),
-    };
-    EngineStep {
-        action,
-        delete_count,
-        insert,
-        flags: o.flags,
-        cursor_left: o.cursor_left,
+        } => {
+            step.delete_count = *delete_count;
+            step.insert.extend_from_slice(insert);
+        }
+        Action::Commit { insert } => step.insert.extend_from_slice(insert),
     }
+    step.flags = o.flags;
+    step.cursor_left = o.cursor_left;
 }
 
 fn is_modifier_vk(v: u32) -> bool {
@@ -123,6 +149,12 @@ impl EngineHost {
             },
             last_preedit: Vec::new(),
             last_down_action: textvn_core::ACTION_PASS,
+            step: step_from_outcome(&Outcome {
+                action: Action::Pass,
+                preedit: Vec::new(),
+                flags: 0,
+                cursor_left: 0,
+            }),
             imk: None,
             assist_visible: false,
             ghost_after_up: None,
@@ -911,7 +943,7 @@ impl EngineHost {
             is_injected: injected,
         });
         self.last_preedit.clone_from(&outcome.preedit);
-        self.last_down_action = step_from_outcome(&outcome).action;
+        self.last_down_action = action_code(&outcome);
         if is_modifier_vk(vk_) && matches!(outcome.action, Action::Pass) {
             out.push(C::ForwardKey);
             return;
@@ -929,9 +961,8 @@ impl EngineHost {
             (None, Some(k)) => k,
             (None, None) => KeyKind::classify(vk_, ch),
         };
-        let plan = self
-            .composer
-            .key(key, &step_from_outcome(&outcome), true, out);
+        fill_step(&mut self.step, &outcome);
+        let plan = self.composer.key(key, &self.step, true, out);
         // LOOP-5: trả bộ đệm `insert`/`preedit` cho engine (phím biến đổi kế không cấp phát).
         self.engine.recycle(outcome);
         if plan.reset_engine {
@@ -972,9 +1003,8 @@ impl EngineHost {
                 } else {
                     KeyKind::classify(vk_, ch)
                 };
-                let plan = self
-                    .composer
-                    .key(key, &step_from_outcome(&outcome), false, out);
+                fill_step(&mut self.step, &outcome);
+                let plan = self.composer.key(key, &self.step, false, out);
                 if plan.reset_engine {
                     self.engine.reset();
                 }
@@ -984,6 +1014,8 @@ impl EngineHost {
         } else if outcome.flags & FLAG_WORD_END != 0 {
             self.composer.end(out);
         }
+        // LOOP-5c: key-up cũng mang `preedit` từ pool của engine ⇒ trả lại.
+        self.engine.recycle(outcome);
     }
 
     /// Đóng composition nguyên văn (mất focus, `:reset`) rồi reset engine; `line_start` = giữ mốc đầu
@@ -1023,7 +1055,7 @@ impl EngineHost {
             is_injected: injected,
         });
         self.last_preedit.clone_from(&o.preedit);
-        self.last_down_action = step_from_outcome(&o).action;
+        self.last_down_action = action_code(&o);
         if o.flags & FLAG_ERROR != 0 {
             out.push(C::ForwardKey);
             return;

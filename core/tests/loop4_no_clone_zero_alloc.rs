@@ -603,3 +603,21 @@ fn loop5b_zero_alloc_backspace_va_khoi_phuc_tieng_anh() {
     );
     assert_eq!(total, 0, "{total} cấp phát ở {where_:?}");
 }
+
+/// LOOP-5c: cấu hình MẶC ĐỊNH thật (`config.v1`) BẬT học hồ sơ kiểu gõ (`style_learning_enabled`) — mỗi ranh giới từ học
+/// từ + cụm 2–3 từ (`style_note_word`/`style_note_bigram`). Từ/cụm đã có trong hồ sơ ⇒ 0 cấp phát (chỉ THÊM mục mới mới
+/// cấp phát đúng chuỗi được lưu). Trước LOOP-5c: ≈ 4 cấp phát mỗi ranh giới (hạ chữ, `format!` cụm, đuôi câu, `chars`).
+#[test]
+fn loop5c_zero_alloc_hoc_ho_so_kieu_go() {
+    let text =
+        "Tooi ddi hojc tieengs vieejt vaf laafm vieecj owr coong ty. Hoom nay trowif ddepj quas! ";
+    let (total, where_) = loop5_steady_allocs(
+        EngineOptions {
+            enabled: true,
+            style_learning_enabled: true,
+            ..Default::default()
+        },
+        text,
+    );
+    assert_eq!(total, 0, "{total} cấp phát ở {where_:?}");
+}
