@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! SF-16c (D20): kill-switch Trợ lý từ khay/menu tới session có engine qua IPC — khoá `"assist"` của
 //! `StateUpdate` / `ToggleViEn` / `Snapshot.state` (cùng khoá Windows TSF, macOS, Linux). Tắt ⇒ không hẹn
-//! tự sửa Mode 2, ẩn bảng + huỷ timer; bản sửa đã hẹn không được áp; bật lại ⇒ như cũ. `"*"` vẫn là chế
+//! tự sửa Mode 2, ẩn bảng đang hiện + huỷ timer; bản sửa đã hẹn không được áp; bật lại ⇒ như cũ. `"*"` vẫn là chế
 //! độ Việt/Anh (không lẫn).
 
 use std::collections::BTreeMap;
@@ -73,12 +73,13 @@ fn sf16c_kill_switch_tat_khong_hen_tu_sua_va_bat_lai_nhu_cu() {
         "mặc định Trợ lý bật"
     );
 
-    // Tắt từ khay ⇒ ẩn bảng + huỷ timer; câu mới không hẹn tự sửa.
+    // Tắt từ khay ⇒ huỷ timer (bảng chưa hiện ⇒ không phát AssistHide thừa — SF-18; ca bảng đang hiện ở
+    // `assist_action.rs`); câu mới không hẹn tự sửa.
     let mut s = imk_session();
     let off = s
         .event(SessionEvent::Ipc(state(ASSIST_STATE_KEY, false)))
         .into_vec();
-    assert!(off.contains(&SessionCommand::AssistHide), "{off:?}");
+    assert!(!off.contains(&SessionCommand::AssistHide), "{off:?}");
     assert!(
         off.contains(&SessionCommand::TimerCancel { id: TIMER_AUTOFIX }),
         "{off:?}"

@@ -1263,6 +1263,10 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
 
     /// R2-152: lưu dữ liệu học vào config.json (macOS không có đường tray như Windows).
     private func persistStyleProfile() {
+        // SF-18 (G19): khi session điều khiển, engine HỌC là engine trong session — lưu nó (mã cũ không còn gì chờ).
+        if let drv = sessionDriver, drv.isActive, !drv.stylePersist(path: Self.configURL.path) {
+            Diagnostics.log("session style persist failed")
+        }
         guard engine?.styleProfilePersist(path: Self.configURL.path) == true else {
             Diagnostics.log("style persist failed")
             return

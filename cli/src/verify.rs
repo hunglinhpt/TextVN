@@ -406,6 +406,8 @@ fn abi_exports() -> Vec<&'static str> {
         "ime_session_reload_config",
         // SF-16/SF-15: ngữ cảnh ô mỗi phím cho cutover.
         "ime_session_set_context",
+        // SF-18: lưu hồ sơ học của engine trong session.
+        "ime_session_style_persist",
         // LOOP-1 phần 2b: đường chậm của session.
         "ime_session_set_idle_poll",
         "ime_session_poll_idle",

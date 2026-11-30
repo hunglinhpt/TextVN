@@ -1772,31 +1772,35 @@ pub extern "C" fn ime_style_profile_persist(
     let Ok(path) = std::str::from_utf8(path) else {
         return IME_ERR_INVALID_ARG;
     };
-    let persisted = guarded(|| {
-        let drain = inst.engine.style_peek_json();
-        if !drain.contains("\"word\"") && !drain.contains("\"from\"") {
-            return true;
-        }
-        let path = std::path::Path::new(path);
-        let config = match std::fs::read_to_string(path) {
-            Ok(c) => c,
-            // Chưa có config.json = chưa bật style_profile (mặc định tắt) — không có gì để lưu.
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return true,
-            Err(_) => return false,
-        };
-        let Some(merged) = textvn_config::merge_style_drain(&config, &drain) else {
-            return true;
-        };
-        if textvn_config::doc::atomic_write(path, merged.as_bytes()).is_err() {
-            return false;
-        }
-        inst.engine.style_clear_pending();
-        true
-    });
-    match persisted {
+    match guarded(|| persist_style_profile(&mut inst.engine, path)) {
         Some(true) => IME_OK,
         _ => IME_ERR_INTERNAL,
     }
+}
+
+/// Gộp phần học đang chờ của `engine` vào `config.json` ở `path` (ghi nguyên tử) rồi xoá phần chờ — MỘT thân cho
+/// `ime_style_profile_persist` (engine của instance) và `ime_session_style_persist` (engine trong session, SF-18 —
+/// G22). Không có gì mới / chưa có config ⇒ `true` (không ghi). `false` = lỗi đọc/ghi (phần chờ giữ nguyên).
+pub(crate) fn persist_style_profile(engine: &mut textvn_core::Engine, path: &str) -> bool {
+    let drain = engine.style_peek_json();
+    if !drain.contains("\"word\"") && !drain.contains("\"from\"") {
+        return true;
+    }
+    let path = std::path::Path::new(path);
+    let config = match std::fs::read_to_string(path) {
+        Ok(c) => c,
+        // Chưa có config.json = chưa bật style_profile (mặc định tắt) — không có gì để lưu.
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return true,
+        Err(_) => return false,
+    };
+    let Some(merged) = textvn_config::merge_style_drain(&config, &drain) else {
+        return true;
+    };
+    if textvn_config::doc::atomic_write(path, merged.as_bytes()).is_err() {
+        return false;
+    }
+    engine.style_clear_pending();
+    true
 }
 
 /// P12 — Tìm kiếm emoji nhẹ (song ngữ VI/EN không dấu + nhóm `0` Gần đây, `1..=7` nhóm, `0xFF` tất cả).
@@ -1967,6 +1971,17 @@ pub extern "C" fn ime_session_set_context(
         strategy_hint,
         non_preedit,
     )
+}
+
+/// SF-18 (G19): lưu hồ sơ học của engine do session sở hữu vào `config.json` ở `path` (UTF-8) — adapter cutover
+/// gọi đúng lúc mã cũ gọi `ime_style_profile_persist` (rời ô / định kỳ). Session không có engine ⇒ `IME_OK`.
+#[no_mangle]
+pub extern "C" fn ime_session_style_persist(
+    s: *mut ime_session,
+    path_utf8: *const u8,
+    path_len: usize,
+) -> i32 {
+    session_abi::ime_session_style_persist_impl(s, path_utf8, path_len)
 }
 
 /// LOOP-1 phần 2b: bật/tắt đường chậm của session (adapter gọi `ime_session_poll_idle` lúc rảnh).

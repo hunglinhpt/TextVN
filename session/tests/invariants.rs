@@ -79,6 +79,7 @@ fn make_event(rng: &mut Rng, step: u64) -> SessionEvent<'static> {
                 1 => AssistAction::Dismiss,
                 _ => AssistAction::Undo,
             },
+            now_ms: step * 10,
         },
     }
 }
@@ -174,6 +175,7 @@ fn khung_rong_event_khac_keydown_tra_rong() {
         SessionEvent::Ipc(textvn_ipc::Message::Ping),
         SessionEvent::AssistAction {
             action: AssistAction::Dismiss,
+            now_ms: 3,
         },
     ];
     for ev in events {

@@ -251,6 +251,16 @@ idle poll LOOP-1 trên timer IMK. Acceptance: `ShadowTests`/`TraceTests` chuyể
 thi lệnh session trong edit session (đồng bộ/không đồng bộ, CUAS, x86), trợ lý/`PanelIdleSession` + idle poll
 LOOP-1; mã cũ sau công tắc một bản. Acceptance: e2e Notepad/WordPad/x86 + assist apps + ARM64 probe xanh.
 
+**SF-18 · Session: chọn / bỏ / hoàn tác gợi ý Trợ lý + lưu hồ sơ học của engine trong session (M, Dep: SF-13)** —
+phát hiện ở SF-16c: `SessionEvent::AssistAction` đang bị bỏ qua (`_ => {}`) nên chọn gợi ý qua session (IBus
+Alt+1..3/bấm chuột của SF-15, bảng ứng viên IMK của SF-16) không làm gì; và engine trong session không có đường lưu
+hồ sơ học (`ime_style_profile_persist` chỉ nhận `ime_instance`) ⇒ bật mặc định session sẽ mất dữ liệu học (G19).
+Phạm vi: `Select{index}` áp đúng mục đã hiện (xoá span + chèn thay thế, cổng D12 trên `Surrounding` như
+`apply_fix`), ghi cặp sửa vào hồ sơ học (`style_note_correction`), nạp lại câu; `Dismiss` ⇒ `AssistHide`; `Undo` ⇒
+như hoàn tác bằng Backspace; C ABI `ime_session_style_persist(s, path)` dùng CHUNG thân với
+`ime_style_profile_persist` (G22). Acceptance: test session Select/Dismiss/Undo + persist (đột biến bị bắt), Dream
+RSI không tụt, IBus/IMK gọi được. **Chặn bật mặc định SF-15/SF-16.**
+
 ### Luồng W — Windows ARM64
 
 **ARM-W1 · Build DLL/exe `aarch64-pc-windows-msvc` (M, Dep: —)**

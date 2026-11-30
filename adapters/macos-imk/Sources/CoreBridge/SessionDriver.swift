@@ -129,6 +129,18 @@ public final class SessionDriver {
         event(kind: UInt32(IME_SEV_IPC), nowMs: nowMs, text: String(decoding: json, as: UTF8.self))
     }
 
+    /// SF-18 (G19): lưu hồ sơ học của engine trong session vào `config.json` (`ime_session_style_persist`, cùng
+    /// thân với `ime_style_profile_persist`). `false` = lỗi đọc/ghi (phần chờ giữ cho lần sau).
+    @discardableResult
+    public func stylePersist(path: String) -> Bool {
+        guard let session else { return false }
+        let bytes = Array(path.utf8)
+        let rc: Int32 = bytes.withUnsafeBufferPointer { buf in
+            ime_session_style_persist(session, buf.baseAddress, buf.count)
+        }
+        return rc == IME_OK
+    }
+
     public func reloadConfig(_ json: Data) {
         guard let session else { return }
         let rc = json.withUnsafeBytes { raw in

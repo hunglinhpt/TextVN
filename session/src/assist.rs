@@ -603,8 +603,47 @@ fn plan_fix(
 ) -> Option<PendingFix> {
     let issues = check_sentence(sentence, dict, personal, kind, auto_capitalize);
     let raws: Vec<PlanIssue> = issues.iter().map(PlanIssue::from_issue).collect();
-    let planned = plan_issues(sentence, &raws, explicit);
-    let p = textvn_assist::plan_sentence_fix(sentence, &planned)?;
+    finish_plan(sentence, &plan_issues(sentence, &raws, explicit), glyph_len)
+}
+
+/// SF-18: người dùng CHỌN một mục trong bảng gợi ý (`AssistAction::Select`) — kế hoạch sửa CHỈ lỗi đó, ngữ
+/// nghĩa chủ động (`explicit`, R2-131: gồm cả lỗi chính tả có gợi ý; mơ hồ < 60 không áp — P4-13). Một nguồn
+/// với Mode 2 / Ctrl+Space ([`plan_issues`] → `plan_sentence_fix`). `None` = mục chỉ báo (cần viết lại).
+#[must_use]
+pub fn plan_pick_fix(
+    sentence: &str,
+    issue: &textvn_assist::Issue,
+    glyph_len: impl Fn(&str) -> usize,
+) -> Option<PendingFix> {
+    let raws = [PlanIssue::from_issue(issue)];
+    finish_plan(sentence, &plan_issues(sentence, &raws, true), glyph_len)
+}
+
+/// SF-18 (G19): cặp sửa người dùng vừa chọn để HỌC — mức TỪ (chữ trong span → gợi ý), chỉ lỗi chính tả / dấu
+/// thanh. Đuôi câu nguyên văn (mã cũ macOS/IBus truyền) có dấu cách đầu/cuối nên `style_note_correction` luôn từ
+/// chối; còn lỗi cấu trúc (lặp từ, dấu cách, dấu câu) không phải "từ gõ sai" — học sẽ khiến lần sau báo nhầm câu đúng.
+#[must_use]
+pub fn pick_correction(sentence: &str, issue: &textvn_assist::Issue) -> Option<(String, String)> {
+    use textvn_assist::IssueKind as K;
+    if !matches!(issue.kind, K::Spelling | K::DiacriticTypo) {
+        return None;
+    }
+    let from: String = sentence
+        .chars()
+        .skip(issue.span.start)
+        .take(issue.span.end.saturating_sub(issue.span.start))
+        .collect();
+    let to = issue.suggestions.first()?.clone();
+    (!from.is_empty() && from != to).then_some((from, to))
+}
+
+/// Kế hoạch lỗi đã có `Fix` → bản sửa cả đuôi câu + số glyph xoá lùi (0 ⇒ không sửa — R-11).
+fn finish_plan(
+    sentence: &str,
+    planned: &[textvn_assist::Issue],
+    glyph_len: impl Fn(&str) -> usize,
+) -> Option<PendingFix> {
+    let p = textvn_assist::plan_sentence_fix(sentence, planned)?;
     let glyphs = u32::try_from(glyph_len(&p.original_tail)).ok()?;
     if glyphs == 0 {
         return None;

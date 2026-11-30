@@ -201,6 +201,8 @@ pub enum SessionEvent<'a> {
     AssistAction {
         /// Hành động cụ thể.
         action: AssistAction,
+        /// Mốc thời gian (ms) — SF-18: cửa sổ hoàn tác của bản sửa áp từ lựa chọn này.
+        now_ms: u64,
     },
     /// SF-SO pha 2d (IMK): chiến lược xuất của ô hiện tại do adapter phân giải (appdb đi kèm app):
     /// `hint` = `ime_strategy_resolve` (−1 = không rõ), `non_preedit` = `config.non_preedit`. Session
@@ -735,6 +737,11 @@ impl Session {
             }) if app_id == ASSIST_STATE_KEY => {
                 self.set_assist_enabled(enabled, &mut out);
             }
+            SessionEvent::AssistAction { action, now_ms } => {
+                if let Some(h) = self.host.as_deref_mut() {
+                    h.assist_action(action, now_ms, &mut out);
+                }
+            }
             SessionEvent::Ipc(textvn_ipc::Message::Snapshot { state, .. }) => {
                 if let Some(&on) = state.get(ASSIST_STATE_KEY) {
                     self.set_assist_enabled(on, &mut out);
@@ -753,7 +760,7 @@ impl Session {
         };
         h.set_assist_enabled(on);
         if !on {
-            out.push(SessionCommand::AssistHide);
+            h.hide_assist(out);
             out.push(SessionCommand::TimerCancel {
                 id: assist::TIMER_IDLE,
             });

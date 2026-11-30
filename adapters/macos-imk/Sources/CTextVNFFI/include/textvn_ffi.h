@@ -417,6 +417,9 @@ int32_t      ime_session_reload_config(ime_session *s, const uint8_t *json, size
 int32_t      ime_session_set_context(ime_session *s, int32_t vi_on, int32_t secure, uint32_t role,
                                      uint32_t caps, int64_t engine_hint, const uint8_t *app_id,
                                      size_t app_id_len, int64_t strategy_hint, int32_t non_preedit);
+/* SF-18 (G19): lưu hồ sơ học của engine trong session vào config.json ở path (UTF-8) — cùng thân với
+ * ime_style_profile_persist. Session không có engine ⇒ IME_OK. */
+int32_t      ime_session_style_persist(ime_session *s, const uint8_t *path, size_t path_len);
 /* LOOP-1 (P0-8 §7): đường chậm — bật thì Timer kiểm câu chỉ xếp việc; adapter gọi poll lúc rảnh với
  * ngân sách µs (chi phí khai báo). pending (NULL được) = còn việc chờ. Lệnh ghi vào out như ime_session_event. */
 int32_t      ime_session_set_idle_poll(ime_session *s, int32_t on);

@@ -55,8 +55,17 @@ pub struct EngineHost {
     pending_fix: Option<crate::assist::PendingFix>,
     /// Bản tự sửa vừa áp (hoàn tác 1 bước — mục 2b-4).
     applied_fix: Option<crate::assist::AppliedFix>,
+    /// SF-18: bảng gợi ý đang hiện — câu lúc kiểm + lỗi theo đúng thứ tự mục (`AssistAction::Select{index}`).
+    shown: Option<ShownAssist>,
     /// Mốc thời gian (ms) của sự kiện đang xử lý — session đặt trước `key_down` (cửa sổ hoàn tác).
     now_ms: u64,
+}
+
+/// SF-18: nội dung bảng gợi ý đang hiện (G8: chỉ trong bộ nhớ, không log).
+#[derive(Clone)]
+struct ShownAssist {
+    sentence: String,
+    issues: Vec<textvn_assist::Issue>,
 }
 
 impl std::fmt::Debug for EngineHost {
@@ -123,6 +132,7 @@ impl EngineHost {
             surrounding: None,
             pending_fix: None,
             applied_fix: None,
+            shown: None,
             now_ms: 0,
         }
     }
@@ -158,6 +168,88 @@ impl EngineHost {
         true
     }
 
+    /// R-3/R-4 hoàn tác 1 bước bản sửa vừa áp — MỘT nguồn cho phím hoàn tác (Ctrl+Z / Cmd+Z) và
+    /// `AssistAction::Undo` (SF-18): chỉ khi còn trong cửa sổ, không đang soạn và chữ trước caret kết thúc bằng
+    /// đúng bản đã gõ lại (fail-safe). Trạng thái hoàn tác luôn bị tiêu thụ.
+    fn undo_applied_fix(&mut self, out: &mut Commands) -> bool {
+        use crate::SessionCommand as C;
+        let Some(fix) = self.applied_fix.take() else {
+            return false;
+        };
+        let before = self.surrounding.take();
+        if !(crate::assist::undo_valid(fix.applied_ms, self.now_ms)
+            && !self.composing()
+            && before.is_some_and(|b| b.ends_with(&fix.replacement)))
+        {
+            return false;
+        }
+        let Ok(del) = u16::try_from(fix.replacement_glyphs) else {
+            return false;
+        };
+        out.push(C::DeleteBefore { chars: del });
+        out.push(C::Commit {
+            text: fix.original_tail,
+        });
+        self.engine.reset();
+        true
+    }
+
+    /// SF-18: người dùng thao tác trên bảng gợi ý (P0-6 §5 hàng *assist*).
+    /// - `Select{index}`: áp đúng mục đang hiện ([`crate::assist::plan_pick_fix`], cổng D12 trên chữ trước
+    ///   caret như Mode 2), ghi cặp sửa vào hồ sơ học (R2-131 — như mã cũ macOS/IBus `style_note_correction`),
+    ///   nhớ hoàn tác 1 bước; mục chỉ báo / D12 không khớp ⇒ không sửa (fail-safe). Bảng luôn đóng.
+    /// - `Dismiss`: đóng bảng, không áp gì.
+    /// - `Undo`: hoàn tác bản sửa vừa áp ([`Self::undo_applied_fix`]).
+    pub fn assist_action(&mut self, action: crate::AssistAction, now_ms: u64, out: &mut Commands) {
+        use crate::SessionCommand as C;
+        self.now_ms = now_ms;
+        match action {
+            crate::AssistAction::Select { index } => {
+                let shown = self.shown.take();
+                let visible = self.assist_visible;
+                self.hide_assist(out);
+                let Some(shown) = shown.filter(|_| visible) else {
+                    return;
+                };
+                let Some(issue) = shown.issues.get(usize::from(index)) else {
+                    return;
+                };
+                let before = self.surrounding.take();
+                let engine = &self.engine;
+                let Some(fix) = crate::assist::plan_pick_fix(&shown.sentence, issue, |t| {
+                    engine.glyph_len_of(&t.chars().collect::<Vec<_>>())
+                }) else {
+                    return;
+                };
+                if self.composing() || !before.is_some_and(|b| b.ends_with(&fix.original_tail)) {
+                    return;
+                }
+                let learned = crate::assist::pick_correction(&shown.sentence, issue);
+                if self.apply_fix(fix, out) {
+                    if let Some((from, to)) = learned {
+                        self.engine.style_note_correction(&from, &to);
+                    }
+                    out.push(C::TimerCancel {
+                        id: crate::assist::TIMER_IDLE,
+                    });
+                }
+            }
+            crate::AssistAction::Dismiss => self.hide_assist(out),
+            crate::AssistAction::Undo => {
+                let _ = self.undo_applied_fix(out);
+            }
+        }
+    }
+
+    /// Đóng bảng gợi ý (nếu đang hiện) và quên nội dung của nó.
+    pub fn hide_assist(&mut self, out: &mut Commands) {
+        self.shown = None;
+        if self.assist_visible {
+            self.assist_visible = false;
+            out.push(crate::SessionCommand::AssistHide);
+        }
+    }
+
     /// SF-10 mục 2b-4 — phím của Trợ lý xử lý TRƯỚC engine:
     /// - **R-3/R-4 hoàn tác 1 bước** (E105 `undo_key`, cửa sổ `UNDO_WINDOW_MS`): phím hoàn tác ngay sau
     ///   bản sửa ⇒ CHỈ khi chữ trước caret kết thúc bằng đúng bản đã gõ lại (fail-safe) — xoá bản sửa, gõ
@@ -174,32 +266,20 @@ impl EngineHost {
         mods: u32,
         out: &mut Commands,
     ) -> bool {
-        use crate::assist::{undo_key, undo_valid, UndoKey};
+        use crate::assist::{undo_key, UndoKey};
         use crate::SessionCommand as C;
         let raw = mods & !MOD_INJECTED;
         if mods & MOD_INJECTED != 0 {
             return false;
         }
-        if let Some(fix) = self.applied_fix.clone() {
+        if self.applied_fix.is_some() {
             match undo_key(vk_, raw, self.imk.is_some()) {
                 UndoKey::Keep => {}
                 UndoKey::Clear => self.applied_fix = None,
                 UndoKey::Undo => {
-                    self.applied_fix = None;
-                    let before = self.surrounding.take();
-                    if undo_valid(fix.applied_ms, self.now_ms)
-                        && !self.composing()
-                        && before.is_some_and(|b| b.ends_with(&fix.replacement))
-                    {
-                        if let Ok(del) = u16::try_from(fix.replacement_glyphs) {
-                            out.push(C::DeleteBefore { chars: del });
-                            out.push(C::Commit {
-                                text: fix.original_tail,
-                            });
-                            out.push(C::EatKey);
-                            self.engine.reset();
-                            return true;
-                        }
+                    if self.undo_applied_fix(out) {
+                        out.push(C::EatKey);
+                        return true;
                     }
                 }
             }
@@ -430,10 +510,7 @@ impl EngineHost {
         if !(self.assist_display_active() && crate::assist::idle_arms(key, true)) {
             return;
         }
-        if self.assist_visible {
-            self.assist_visible = false;
-            out.push(C::AssistHide);
-        }
+        self.hide_assist(out);
         let ms = self
             .assist
             .as_ref()
@@ -457,15 +534,16 @@ impl EngineHost {
         }
         let issues = self.idle_issues();
         if issues.is_empty() {
-            if self.assist_visible {
-                self.assist_visible = false;
-                out.push(C::AssistHide);
-            }
+            self.hide_assist(out);
             return;
         }
         self.assist_visible = true;
         out.push(C::AssistShow {
             items: issues.iter().map(crate::assist::item_from_issue).collect(),
+        });
+        self.shown = Some(ShownAssist {
+            sentence: self.engine.sentence_tail(crate::assist::SENTENCE_MAX_CHARS),
+            issues,
         });
     }
 

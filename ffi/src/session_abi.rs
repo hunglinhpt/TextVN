@@ -252,6 +252,7 @@ fn to_event<'a>(ev: &ime_session_event_v1, text: &'a str) -> Option<SessionEvent
                 IME_SASSIST_UNDO => AssistAction::Undo,
                 _ => return None,
             },
+            now_ms: ev.now_ms,
         },
         _ => return None,
     })
@@ -499,6 +500,30 @@ pub(crate) fn ime_session_set_context_impl(
     }
 }
 
+/// SF-18 (G19): lưu hồ sơ học của engine trong session — CÙNG thân với `ime_style_profile_persist`
+/// ([`crate::persist_style_profile`], G22).
+pub(crate) fn ime_session_style_persist_impl(
+    s: *mut ime_session,
+    path_utf8: *const u8,
+    path_len: usize,
+) -> i32 {
+    if s.is_null() || path_utf8.is_null() {
+        return IME_ERR_INVALID_ARG;
+    }
+    let Some(path) = (unsafe { borrow_str(path_utf8, path_len) }) else {
+        return IME_ERR_INVALID_ARG;
+    };
+    let s = unsafe { &mut *s };
+    match catch_unwind(AssertUnwindSafe(|| {
+        s.session
+            .host_mut()
+            .is_none_or(|h| crate::persist_style_profile(h.engine_mut(), path))
+    })) {
+        Ok(true) => IME_OK,
+        _ => IME_ERR_INTERNAL,
+    }
+}
+
 /// LOOP-1 phần 2b: adapter nhận gọi [`ime_session_poll_idle_impl`] lúc rảnh (`on != 0`) — việc tốn kém (kiểm câu
 /// lúc dừng gõ) rời đường phím. Mặc định tắt (hành vi cũ).
 pub(crate) fn ime_session_set_idle_poll_impl(s: *mut ime_session, on: i32) -> i32 {
@@ -592,6 +617,7 @@ mod tests {
     use crate::{
         ime_session_event, ime_session_free, ime_session_new, ime_session_poll_idle,
         ime_session_reload_config, ime_session_set_context, ime_session_set_idle_poll,
+        ime_session_style_persist,
     };
     use textvn_session::AssistItem;
 
@@ -664,6 +690,45 @@ mod tests {
             }
         }
         (commits, last)
+    }
+
+    /// SF-18 (G19): `ime_session_style_persist` — từ đã học của engine TRONG session được gộp vào config.json
+    /// (cùng thân với `ime_style_profile_persist`); lưu xong phần chờ được xoá (lần 2 không ghi lại); chưa có
+    /// config ⇒ OK không tạo tệp; NULL / đường dẫn sai UTF-8 ⇒ lỗi tham số.
+    #[test]
+    fn sf18_abi_style_persist_luu_tu_hoc_cua_session() {
+        let cfg = r#"{"config_version":1,"auto_capitalize":false,"style_profile":{"enabled":true,"decided":true}}"#;
+        let (s, rc) = engine_session(IME_SCAP_PREEDIT, cfg);
+        assert_eq!(rc, IME_OK);
+        let _ = type_abi(s, "vieejt nam xin chaof ");
+        let dir = std::env::temp_dir().join(format!("textvn-sf18-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("config.json");
+        let p = path.to_str().unwrap();
+
+        // Chưa có config ⇒ OK, không tạo tệp (style_profile mặc định chưa bật trên máy).
+        assert_eq!(ime_session_style_persist(s, p.as_ptr(), p.len()), IME_OK);
+        assert!(!path.exists());
+
+        std::fs::write(&path, cfg).unwrap();
+        assert_eq!(ime_session_style_persist(s, p.as_ptr(), p.len()), IME_OK);
+        let saved = std::fs::read_to_string(&path).unwrap();
+        assert!(saved.contains("việt"), "từ đã học phải vào config: {saved}");
+        // Phần chờ đã xoá ⇒ lần lưu kế không đổi tệp.
+        assert_eq!(ime_session_style_persist(s, p.as_ptr(), p.len()), IME_OK);
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), saved);
+
+        let bad = [0xffu8, 0xfe];
+        assert_eq!(
+            ime_session_style_persist(s, bad.as_ptr(), bad.len()),
+            IME_ERR_INVALID_ARG
+        );
+        assert_eq!(
+            ime_session_style_persist(std::ptr::null_mut(), p.as_ptr(), p.len()),
+            IME_ERR_INVALID_ARG
+        );
+        ime_session_free(s);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// SF-16: `ime_session_set_context` — tắt tiếng Việt qua ngữ cảnh ⇒ không biến đổi Telex; bật lại ⇒
