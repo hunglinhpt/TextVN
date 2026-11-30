@@ -2858,6 +2858,8 @@ impl DriveKeySession {
             Err(_) => (false, false),
         };
         let vi_on = shared.ipc.is_enabled();
+        // SF-17b: chữ trước caret cho D12 (hoàn tác, Ctrl+Space sửa câu, tự sửa ở timer).
+        drive_feed_surrounding(shared, ec, &sel);
         let cmds = {
             let Ok(mut guard) = shared.drive.try_borrow_mut() else {
                 return false;
@@ -2892,7 +2894,10 @@ impl DriveKeySession {
         };
         let applied = crate::drive::plan_from_commands(&cmds, comp.is_some());
         match drive_apply_plans(&self.shared, &self.ctx, ec, &sel, comp, &applied) {
-            Ok(()) => applied.eaten.unwrap_or(false),
+            Ok(()) => {
+                drive_side_effects(&self.shared, &self.ctx, ec, &cmds);
+                applied.eaten.unwrap_or(false)
+            }
             Err(_) => {
                 // Áp thất bại giữa chừng: như mã cũ — chốt phần đang có, reset, phím đi thẳng.
                 finish(ec, comp, shared);
@@ -2955,6 +2960,215 @@ impl ITfEditSession_Impl for DriveApplySession_Impl {
                     .is_err()
                 {
                     finish(ec, &mut comp, shared);
+                } else {
+                    drive_side_effects(&self.shared, &self.ctx, ec, &self.cmds);
+                }
+            }
+            if let Ok(mut slot) = shared.composition.try_borrow_mut() {
+                *slot = comp;
+            }
+        }));
+        Ok(())
+    }
+}
+
+// ---- SF-17b: chữ mờ + timer + chữ trước caret từ lệnh session ----
+
+/// Chữ TRƯỚC caret trong document (≤ `max` UTF-16) — `SessionEvent::Surrounding` cho D12 (tự sửa Mode 2,
+/// hoàn tác, Ctrl+Space). Không đọc được ⇒ `None` (session fail-safe, không sửa). Chỉ đưa session (G8).
+#[cfg(windows)]
+fn drive_text_before(ec: u32, sel: &ITfRange, max: usize) -> Option<String> {
+    // SAFETY: trong DoEditSession với `ec` hợp lệ; chỉ đọc.
+    unsafe {
+        let r = sel.Clone().ok()?;
+        r.Collapse(ec, TF_ANCHOR_START).ok()?;
+        let mut shifted = 0i32;
+        r.ShiftStart(ec, -(max as i32), &mut shifted, std::ptr::null())
+            .ok()?;
+        let mut buf = vec![0u16; max + 1];
+        let mut fetched = 0u32;
+        r.GetText(ec, 0, &mut buf[..max], &mut fetched).ok()?;
+        String::from_utf16(&buf[..(fetched as usize).min(max)]).ok()
+    }
+}
+
+/// Đưa chữ trước caret cho session (trước phím / timer).
+#[cfg(windows)]
+fn drive_feed_surrounding(shared: &TsfShared, ec: u32, sel: &ITfRange) {
+    let Some(before) = drive_text_before(ec, sel, 256) else {
+        return;
+    };
+    if let Ok(mut guard) = shared.drive.try_borrow_mut() {
+        if let Some(d) = guard.as_mut() {
+            let _ = d
+                .session
+                .event(textvn_session::SessionEvent::Surrounding { before: &before });
+        }
+    }
+}
+
+/// Vẽ chữ mờ session đưa (rỗng = ẩn). Chữ sau caret / không đo được caret ⇒ ẩn (năng lực OS, như mã cũ).
+#[cfg(windows)]
+fn drive_draw_ghost(shared: &TsfShared, ctx: &ITfContext, ec: u32, text: &str) {
+    if text.is_empty() || text_after_caret(ctx, ec) {
+        shared.ghost.hide();
+        return;
+    }
+    match tsf_caret_anchor(ctx, ec) {
+        Some(anchor) => {
+            let font_px = estimate_font_px(ctx, ec, anchor.bottom - anchor.top);
+            // SAFETY: chỉ đọc HWND foreground để watchdog tắt khi đổi app.
+            let owner = unsafe { windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow() }.0
+                as isize;
+            shared.ghost.show(text, anchor, owner, font_px);
+        }
+        None => shared.ghost.hide(),
+    }
+}
+
+#[cfg(windows)]
+type DriveTimerEntry = (usize, u32, std::rc::Weak<TsfShared>, ITfContext);
+
+#[cfg(windows)]
+thread_local! {
+    /// Timer session đang treo: (id timer OS, id timer session, TIP, context).
+    static DRIVE_TIMERS: RefCell<Vec<DriveTimerEntry>> = const { RefCell::new(Vec::new()) };
+}
+
+#[cfg(windows)]
+unsafe extern "system" fn drive_timer_proc(
+    _hwnd: windows::Win32::Foundation::HWND,
+    _msg: u32,
+    os_id: usize,
+    _time: u32,
+) {
+    // SAFETY: timer của chính thread này; một lần là đủ.
+    unsafe {
+        let _ = windows::Win32::UI::WindowsAndMessaging::KillTimer(None, os_id);
+    }
+    let entry = DRIVE_TIMERS.with(|t| {
+        let mut v = t.borrow_mut();
+        let pos = v.iter().position(|e| e.0 == os_id)?;
+        Some(v.remove(pos))
+    });
+    let Some((_, sid, weak, ctx)) = entry else {
+        return;
+    };
+    let Some(shared) = weak.upgrade() else {
+        return;
+    };
+    let session: ITfEditSession = DriveTimerSession::new(shared.clone(), ctx.clone(), sid).into();
+    let _ = request_sync_or_async(&ctx, shared.tid, &session);
+}
+
+#[cfg(windows)]
+fn drive_timer_cancel(sid: u32) {
+    let gone: Vec<usize> = DRIVE_TIMERS.with(|t| {
+        let mut v = t.borrow_mut();
+        let ids = v.iter().filter(|e| e.1 == sid).map(|e| e.0).collect();
+        v.retain(|e| e.1 != sid);
+        ids
+    });
+    for os_id in gone {
+        // SAFETY: timer thread do chính ta tạo.
+        unsafe {
+            let _ = windows::Win32::UI::WindowsAndMessaging::KillTimer(None, os_id);
+        }
+    }
+}
+
+#[cfg(windows)]
+fn drive_timer_start(shared: &Rc<TsfShared>, ctx: &ITfContext, sid: u32, ms: u32) {
+    drive_timer_cancel(sid);
+    // SAFETY: timer thread (hwnd None) với TIMERPROC của module; vòng lặp tin nhắn của app gọi lại.
+    let os_id = unsafe {
+        windows::Win32::UI::WindowsAndMessaging::SetTimer(None, 0, ms, Some(drive_timer_proc))
+    };
+    if os_id != 0 {
+        DRIVE_TIMERS.with(|t| {
+            t.borrow_mut()
+                .push((os_id, sid, Rc::downgrade(shared), ctx.clone()))
+        });
+    }
+}
+
+/// Lệnh phụ của một sự kiện (không đổi document): timer, chữ mờ. Bảng Trợ lý / IPC: lát 17b-2.
+#[cfg(windows)]
+fn drive_side_effects(
+    shared: &Rc<TsfShared>,
+    ctx: &ITfContext,
+    ec: u32,
+    cmds: &[textvn_session::SessionCommand],
+) {
+    use textvn_session::SessionCommand as C;
+    for c in cmds {
+        match c {
+            C::TimerStart { id, ms } => drive_timer_start(shared, ctx, id.0, *ms),
+            C::TimerCancel { id } => drive_timer_cancel(id.0),
+            C::Ghost { text } => drive_draw_ghost(shared, ctx, ec, text),
+            // E79/R2-173: session tự phát `Ghost` ở key-up của phím này (đường key-up ⇒ `DriveApplySession`).
+            C::GhostAfterKeyUp => shared.ghost.hide(),
+            _ => {}
+        }
+    }
+}
+
+/// SF-17b: timer session nổ (dừng gõ, tự sửa Mode 2, Ctrl+Space hoãn) — trong edit session: đưa chữ trước
+/// caret (D12) rồi `Timer`, áp lệnh như phím.
+#[cfg(windows)]
+#[implement(ITfEditSession)]
+pub struct DriveTimerSession {
+    _guard: ObjGuard,
+    shared: Rc<TsfShared>,
+    ctx: ITfContext,
+    sid: u32,
+}
+
+#[cfg(windows)]
+impl DriveTimerSession {
+    pub fn new(shared: Rc<TsfShared>, ctx: ITfContext, sid: u32) -> Self {
+        Self {
+            _guard: ObjGuard::new(),
+            shared,
+            ctx,
+            sid,
+        }
+    }
+}
+
+#[cfg(windows)]
+impl ITfEditSession_Impl for DriveTimerSession_Impl {
+    fn DoEditSession(&self, ec: u32) -> Result<()> {
+        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let shared = &*self.shared;
+            let mut comp = shared
+                .composition
+                .try_borrow_mut()
+                .ok()
+                .and_then(|mut c| c.take());
+            shared.absorb_termination(&mut comp);
+            if let Some(sel) = selection_range(&self.ctx, ec) {
+                drive_feed_surrounding(shared, ec, &sel);
+                let cmds = match shared.drive.try_borrow_mut() {
+                    Ok(mut guard) => guard.as_mut().map(|d| {
+                        d.session
+                            .event(textvn_session::SessionEvent::Timer {
+                                id: textvn_session::TimerId(self.sid),
+                                now_ms: drive_now_ms(),
+                            })
+                            .into_vec()
+                    }),
+                    Err(_) => None,
+                };
+                if let Some(cmds) = cmds {
+                    let applied = crate::drive::plan_from_commands(&cmds, comp.is_some());
+                    if drive_apply_plans(&self.shared, &self.ctx, ec, &sel, &mut comp, &applied)
+                        .is_err()
+                    {
+                        finish(ec, &mut comp, shared);
+                    } else {
+                        drive_side_effects(&self.shared, &self.ctx, ec, &cmds);
+                    }
                 }
             }
             if let Ok(mut slot) = shared.composition.try_borrow_mut() {

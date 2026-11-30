@@ -493,7 +493,16 @@ fn handle_key_up_drive(shared: &Rc<TsfShared>, ctx: Option<&ITfContext>, vk: u32
         Err(_) => return,
     };
     let applied = crate::drive::plan_from_commands(&cmds, shared.is_composing());
-    if applied.plans.is_empty() {
+    // SF-17b: key-up có thể mang chữ mờ hoãn (R2-173 — session phát `Ghost` ở key-up) hoặc timer.
+    let side = cmds.iter().any(|c| {
+        matches!(
+            c,
+            textvn_session::SessionCommand::TimerStart { .. }
+                | textvn_session::SessionCommand::TimerCancel { .. }
+                | textvn_session::SessionCommand::Ghost { .. }
+        )
+    });
+    if applied.plans.is_empty() && !side {
         if let Some(on) = applied.mode {
             shared.drive_set_mode(on);
         }
