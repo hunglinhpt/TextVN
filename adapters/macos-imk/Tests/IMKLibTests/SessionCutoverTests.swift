@@ -1,0 +1,152 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SF-16 lát 16a (cutover macOS) — `SessionDriver` (session CÓ engine, chính sách IMK) + `SessionExecutor` (lệnh →
+// `TextTarget`) gõ ra ĐÚNG văn bản như controller mã cũ trên cùng chuỗi NSEvent (dịch qua `KeyTranslator` thật).
+// Đây là gate trước khi `handle(NSEvent)` chuyển sang session (lát 16b). G8: chỉ chữ corpus cố định.
+
+import AppKit
+import Carbon.HIToolbox
+@testable import CoreBridge
+import CTextVNFFI
+@testable import IMKLib
+import XCTest
+
+final class SessionCutoverTests: XCTestCase {
+    private static let keyCodes: [UInt32: UInt16] = {
+        var m: [UInt32: UInt16] = [:]
+        for kvk in UInt32(0) ..< 0x80 {
+            if let vk = KeyMapMacGenerated.canonicalVK(kvk), m[vk] == nil {
+                m[vk] = UInt16(kvk)
+            }
+        }
+        return m
+    }()
+
+    private static func vk(of ch: Character) -> UInt32? {
+        switch ch {
+        case "a" ... "z": return UInt32(ch.uppercased().unicodeScalars.first!.value)
+        case "A" ... "Z": return UInt32(ch.unicodeScalars.first!.value)
+        case "0" ... "9": return UInt32(ch.unicodeScalars.first!.value)
+        case " ": return 0x20
+        case ".": return 0xBE
+        case ",": return 0xBC
+        case "\u{8}": return 0x08
+        case "\n": return 0x0D
+        default: return nil
+        }
+    }
+
+    private func event(_ ch: Character, type: NSEvent.EventType = .keyDown) throws -> NSEvent {
+        let vk = try XCTUnwrap(Self.vk(of: ch), "ký tự ngoài bảng test")
+        let code = try XCTUnwrap(Self.keyCodes[vk], "VK \(vk) không có keyCode")
+        let chars = ch == "\u{8}" ? "\u{7F}" : String(ch)
+        return try XCTUnwrap(NSEvent.keyEvent(
+            with: type, location: .zero, modifierFlags: ch.isUppercase ? [.shift] : [],
+            timestamp: 0, windowNumber: 0, context: nil, characters: chars,
+            charactersIgnoringModifiers: chars.lowercased(), isARepeat: false, keyCode: code
+        ))
+    }
+
+    private func requireLayout() throws {
+        let probe = KeyTranslator().translate(try event("a"))
+        try XCTSkipIf(probe?.ch != 0x61, "phiên CI không có layout bàn phím (UCKeyTranslate)")
+    }
+
+    private static let corpus: [(String, String?)] = [
+        ("vieejt nam ", "việt nam "),
+        ("tieesng vieejt ", "tiếng việt "),
+        ("xin chaof cacs banj.", "xin chào các bạn."),
+        (" dduwowcj khoong ", " được không "),
+        ("nguwowif ", "người "),
+        ("Hoaf Bifnh ", nil),
+        ("vieet\u{8}\u{8}jt ", nil),
+        ("tooi ddi hojc\n", "tôi đi học\n"),
+    ]
+
+    private func config(_ extra: String) -> Data {
+        Data((#"{"config_version":1,"enabled":true,"auto_capitalize":false,"assist":{"mode":"off"}"#
+            + extra + "}").utf8)
+    }
+
+    /// Mã cũ: controller thật, không shadow.
+    private func legacyText(_ cfg: Data, input: String) throws -> String {
+        let c = TextVNInputController(server: nil, delegate: nil, client: nil)
+        let doc = ShadowDoc()
+        c.testTarget = doc
+        c.testAppID = "com.apple.TextEdit"
+        c.applyConfig(cfg)
+        for ch in input where !c.handle(try event(ch), client: nil) {
+            doc.appHandles(ch)
+        }
+        return doc.text
+    }
+
+    /// Session: cùng NSEvent → `KeyTranslator` → `SessionDriver` → `SessionExecutor` → tài liệu giả.
+    private func sessionText(_ cfg: Data, nonPreedit: Bool, input: String) throws -> (String, Int) {
+        let driver = try XCTUnwrap(SessionDriver(config: TextVNInputController.engineConfig(cfg)))
+        let exec = SessionExecutor(marked: MarkedState())
+        let doc = ShadowDoc()
+        var t: UInt64 = 1
+        _ = driver.focusIn(appID: "com.apple.TextEdit", role: 0, secure: false, terminal: false, engineCaps: 0, nowMs: t)
+        _ = driver.outputStrategy(hint: -1, nonPreedit: nonPreedit, nowMs: t)
+        var decided = 0
+        let tr = KeyTranslator()
+        for ch in input {
+            t += 30
+            let k = try XCTUnwrap(tr.translate(try event(ch)))
+            let cmds = try XCTUnwrap(driver.key(down: true, vk: k.vk, ch: k.ch, mods: k.mods, nowMs: t))
+            let r = exec.apply(cmds, to: doc)
+            if r.eaten != nil { decided += 1 }
+            if r.eaten != true { doc.appHandles(ch) }
+            t += 10
+            if let up = driver.key(down: false, vk: k.vk, ch: 0, mods: k.mods, nowMs: t) {
+                _ = exec.apply(up, to: doc)
+            }
+        }
+        XCTAssertTrue(driver.isActive, "session không được tự tắt (lỗi ABI)")
+        return (doc.text, decided)
+    }
+
+    /// Gate 16a: đường session gõ ra GIỐNG HỆT mã cũ (và đúng chữ kỳ vọng) trên 3 cấu hình.
+    func testSessionPathMatchesLegacyOnTelexCorpus() throws {
+        try requireLayout()
+        let input = Self.corpus.map(\.0).joined()
+        for (extra, nonPreedit) in [("", false), (#","non_preedit":true"#, true), (#","suggest":{"enabled":true}"#, false)] {
+            let cfg = config(extra)
+            let legacy = try legacyText(cfg, input: input)
+            let (session, decided) = try sessionText(cfg, nonPreedit: nonPreedit, input: input)
+            XCTAssertEqual(decided, input.count, "\(extra): mọi key-down phải có đúng một quyết định")
+            XCTAssertEqual(session, legacy, "\(extra): session phải gõ ra y như mã cũ")
+            var rest = Substring(session)
+            for (chunk, expected) in Self.corpus {
+                guard let expected else { continue }
+                XCTAssertTrue(rest.contains(expected), "\(extra): thiếu \(expected.debugDescription) (từ \(chunk.debugDescription))")
+                if let r = rest.range(of: expected) { rest = rest[r.upperBound...] }
+            }
+        }
+    }
+
+    /// `SessionExecutor` thuần: thứ tự thao tác lên client theo bảng ở đầu tệp.
+    func testExecutorMapsCommandsLikeApplyReplace() {
+        let doc = ShadowDoc()
+        let exec = SessionExecutor(marked: MarkedState())
+        var r = exec.apply([SessionCmd(kind: UInt32(IME_SCMD_SET_PREEDIT), arg0: 3, text: "tiế"),
+                            SessionCmd(kind: UInt32(IME_SCMD_EAT_KEY))], to: doc)
+        XCTAssertEqual(r.eaten, true)
+        XCTAssertEqual(doc.text, "tiế")
+        r = exec.apply([SessionCmd(kind: UInt32(IME_SCMD_COMMIT), text: "tiếng"),
+                        SessionCmd(kind: UInt32(IME_SCMD_SET_PREEDIT), text: ""),
+                        SessionCmd(kind: UInt32(IME_SCMD_FORWARD_KEY))], to: doc)
+        XCTAssertEqual(r.eaten, false)
+        XCTAssertEqual(doc.text, "tiếng", "commit thay marked, không nhân đôi")
+        XCTAssertTrue(exec.marked.isEmpty)
+        r = exec.apply([SessionCmd(kind: UInt32(IME_SCMD_DELETE_BEFORE), arg0: 2),
+                        SessionCmd(kind: UInt32(IME_SCMD_COMMIT), text: "ng."),
+                        SessionCmd(kind: UInt32(IME_SCMD_GHOST), text: "x")], to: doc)
+        XCTAssertNil(r.eaten)
+        XCTAssertEqual(doc.text, "tiếng.")
+        XCTAssertEqual(r.sideEffects.map(\.kind), [UInt32(IME_SCMD_GHOST)], "chữ mờ để controller vẽ")
+        _ = exec.apply([SessionCmd(kind: UInt32(IME_SCMD_SET_PREEDIT), text: "a")], to: doc)
+        _ = exec.apply([SessionCmd(kind: UInt32(IME_SCMD_RETRACT_PREEDIT))], to: doc)
+        XCTAssertEqual(doc.text, "tiếng.", "thu hồi preedit KHÔNG chốt")
+    }
+}

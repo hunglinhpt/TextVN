@@ -1,0 +1,184 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! SessionDriver — SF-16 (P0-6 §6 bước 5, cutover macOS): session CÓ engine, chính sách IMK, là nơi DUY NHẤT
+//! quyết định gõ/chốt/xoá/ăn phím (G22); adapter chỉ đưa sự kiện vào và thực thi lệnh trả về
+//! (`SessionExecutor` ở IMKLib). Bọc C ABI `ime_session_*` (`IME_SCAP_ENGINE | IME_SCAP_POLICY_IMK`).
+//!
+//! Lỗi ABI ⇒ driver tự tắt (`isActive == false`) và controller quay về mã cũ (fail-open). G8: không log chữ.
+
+import CTextVNFFI
+import Foundation
+
+/// Một lệnh session đã giải mã (`IME_SCMD_*`).
+public struct SessionCmd: Equatable {
+    public let kind: UInt32
+    public let arg0: UInt32
+    public let arg1: UInt32
+    public let text: String
+
+    public init(kind: UInt32, arg0: UInt32 = 0, arg1: UInt32 = 0, text: String = "") {
+        self.kind = kind
+        self.arg0 = arg0
+        self.arg1 = arg1
+        self.text = text
+    }
+}
+
+public final class SessionDriver {
+    private var session: OpaquePointer?
+
+    /// Năng lực IMK khai báo cho session: preedit (marked text), đọc chữ trước caret, xoá trước caret,
+    /// key-up, engine trong session, chính sách IMK.
+    public static let caps: UInt32 = UInt32(IME_SCAP_PREEDIT) | UInt32(IME_SCAP_SURROUNDING_TEXT)
+        | UInt32(IME_SCAP_DELETE_SURROUNDING) | UInt32(IME_SCAP_KEY_UP_EVENTS)
+        | UInt32(IME_SCAP_ENGINE) | UInt32(IME_SCAP_POLICY_IMK)
+
+    /// `config` = JSON config engine (cùng dữ liệu mã cũ đưa `CoreBridge`). nil nếu không tạo được session.
+    public init?(config: Data?) {
+        var ptr: OpaquePointer?
+        let rc: Int32 = (config ?? Data()).withUnsafeBytes { raw in
+            var cfg = ime_session_config_v1()
+            cfg.abi_version = UInt32(IME_SESSION_ABI_VERSION)
+            cfg.caps = Self.caps
+            cfg.config_json = raw.bindMemory(to: UInt8.self).baseAddress
+            cfg.config_len = raw.count
+            return ime_session_new(&cfg, &ptr)
+        }
+        // IME_ERR_CONFIG: session vẫn được tạo với cấu hình mặc định (non-fatal, như ime_instance_new).
+        guard rc == IME_OK || rc == IME_ERR_CONFIG, let ptr else { return nil }
+        session = ptr
+    }
+
+    deinit {
+        if let session { ime_session_free(session) }
+    }
+
+    public var isActive: Bool { session != nil }
+
+    // MARK: - sự kiện
+
+    /// Phím xuống/lên (`vk`/`ch`/`mods` canonical — `KeyTranslator`).
+    public func key(down: Bool, vk: UInt32, ch: UInt32, mods: UInt32, nowMs: UInt64) -> [SessionCmd]? {
+        event(kind: UInt32(down ? IME_SEV_KEYDOWN : IME_SEV_KEYUP), vk: vk, ch: down ? ch : 0, mods: mods,
+              nowMs: nowMs)
+    }
+
+    /// Ô nhập mới: app id, vai trò ô (field-detect), ô mật khẩu, terminal, caps ngữ cảnh engine (`IME_CAP_*`).
+    public func focusIn(appID: String, role: UInt32, secure: Bool, terminal: Bool, engineCaps: UInt32,
+                        nowMs: UInt64) -> [SessionCmd]? {
+        var flags: UInt32 = 0
+        if secure { flags |= UInt32(IME_SFOCUS_SECURE) }
+        if terminal { flags |= UInt32(IME_SFOCUS_TERMINAL) }
+        return event(kind: UInt32(IME_SEV_FOCUS_IN), ch: engineCaps, mods: flags, nowMs: nowMs, text: appID,
+                     arg: role)
+    }
+
+    public func focusOut(nowMs: UInt64) -> [SessionCmd]? {
+        event(kind: UInt32(IME_SEV_FOCUS_OUT), nowMs: nowMs)
+    }
+
+    /// Chiến lược xuất của ô hiện tại (`ime_strategy_resolve`, −1 = không rõ) + `config.non_preedit`.
+    public func outputStrategy(hint: Int64, nonPreedit: Bool, nowMs: UInt64) -> [SessionCmd]? {
+        event(kind: UInt32(IME_SEV_OUTPUT_STRATEGY), mods: nonPreedit ? 1 : 0, nowMs: nowMs,
+              arg: UInt32(bitPattern: Int32(truncatingIfNeeded: hint)))
+    }
+
+    /// Reset do toolkit/focus/app (`IME_SRESET_*`).
+    public func reset(kind: UInt32, nowMs: UInt64) -> [SessionCmd]? {
+        event(kind: UInt32(IME_SEV_RESET), nowMs: nowMs, arg: kind)
+    }
+
+    public func caretMoved(nowMs: UInt64) -> [SessionCmd]? {
+        event(kind: UInt32(IME_SEV_CARET_MOVED), nowMs: nowMs)
+    }
+
+    /// Chữ trước caret do adapter đọc được (≤ 256 ký tự).
+    public func surrounding(_ before: String, nowMs: UInt64) -> [SessionCmd]? {
+        event(kind: UInt32(IME_SEV_SURROUNDING), nowMs: nowMs, text: before)
+    }
+
+    /// Timer adapter cấp đã nhảy.
+    public func timer(id: UInt32, nowMs: UInt64) -> [SessionCmd]? {
+        event(kind: UInt32(IME_SEV_TIMER), nowMs: nowMs, arg: id)
+    }
+
+    public func reloadConfig(_ json: Data) {
+        guard let session else { return }
+        let rc = json.withUnsafeBytes { raw in
+            ime_session_reload_config(session, raw.bindMemory(to: UInt8.self).baseAddress, raw.count)
+        }
+        if rc != IME_OK, rc != IME_ERR_CONFIG { shutDown() }
+    }
+
+    // MARK: - LOOP-1 đường chậm
+
+    public func setIdlePoll(_ on: Bool) {
+        guard let session else { return }
+        if ime_session_set_idle_poll(session, on ? 1 : 0) != IME_OK { shutDown() }
+    }
+
+    /// Chạy việc đường chậm trong `budgetUs`; `pending` = còn việc chờ (hẹn lượt kế).
+    public func pollIdle(budgetUs: UInt32, nowMs: UInt64) -> (cmds: [SessionCmd], pending: Bool)? {
+        guard let session else { return nil }
+        var out = ime_session_out_v1()
+        out.abi_version = UInt32(IME_SESSION_ABI_VERSION)
+        var pending: Int32 = 0
+        guard ime_session_poll_idle(session, budgetUs, nowMs, &out, &pending) == IME_OK else {
+            shutDown()
+            return nil
+        }
+        return (Self.decode(&out), pending != 0)
+    }
+
+    // MARK: - private
+
+    private func shutDown() {
+        Diagnostics.log("SF-16 session off (ABI error) — controller falls back to legacy")
+        if let s = session { ime_session_free(s) }
+        session = nil
+    }
+
+    private func event(kind: UInt32, vk: UInt32 = 0, ch: UInt32 = 0, mods: UInt32 = 0, nowMs: UInt64,
+                       text: String = "", arg: UInt32 = 0) -> [SessionCmd]? {
+        guard let session else { return nil }
+        let bytes = Array(text.utf8)
+        var out = ime_session_out_v1()
+        out.abi_version = UInt32(IME_SESSION_ABI_VERSION)
+        let rc: Int32 = bytes.withUnsafeBufferPointer { buf in
+            var ev = ime_session_event_v1()
+            ev.abi_version = UInt32(IME_SESSION_ABI_VERSION)
+            ev.kind = kind
+            ev.vk = vk
+            ev.ch = ch
+            ev.mods = mods
+            ev.now_ms = nowMs
+            ev.text = bytes.isEmpty ? nil : buf.baseAddress
+            ev.text_len = bytes.count
+            ev.arg = arg
+            return ime_session_event(session, &ev, &out)
+        }
+        guard rc == IME_OK else {
+            shutDown()
+            return nil
+        }
+        return Self.decode(&out)
+    }
+
+    static func decode(_ out: inout ime_session_out_v1) -> [SessionCmd] {
+        let count = min(Int(out.count), Int(IME_SESSION_MAX_CMDS))
+        let arena: [UInt8] = withUnsafeBytes(of: &out.arena) { Array($0) }
+        return withUnsafeBytes(of: &out.cmds) { raw -> [SessionCmd] in
+            let cmds = raw.bindMemory(to: ime_session_cmd_v1.self)
+            return cmds.prefix(count).map { c in
+                let off = Int(c.text_off)
+                let len = Int(c.text_len)
+                let text: String
+                if len > 0, off >= 0, off + len <= arena.count {
+                    text = String(decoding: arena[off ..< off + len], as: UTF8.self)
+                } else {
+                    text = ""
+                }
+                return SessionCmd(kind: c.kind, arg0: c.arg0, arg1: c.arg1, text: text)
+            }
+        }
+    }
+}
