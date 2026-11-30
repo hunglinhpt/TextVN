@@ -90,6 +90,70 @@ static void test_types_telex_word(void) {
     assert(d.session == NULL);
 }
 
+typedef struct timers {
+    uint32_t id;
+    uint32_t ms;
+    int      started;
+} timers;
+
+static void on_timer(void *ctx, uint32_t id, uint32_t ms) {
+    timers *t = (timers *)ctx;
+    t->id = id;
+    t->ms = ms;
+    t->started++;
+}
+
+/* Mode 2 qua lc_drive: phím `.` hẹn TIMER_AUTOFIX; ở timer, mô hình chữ trước caret (cache rỗng + commit
+ * từng từ + phím cách/dấu chấm đã forward) khớp D12 ⇒ xoá + gõ lại câu đã sửa. */
+static void test_mode2_autofix_uses_doc_model(void) {
+    static const char cfg[] =
+        "{\"config_version\":1,\"auto_capitalize\":false,"
+        "\"assist\":{\"mode\":\"autocorrect\",\"auto_fix\":\"safe\"}}";
+    lc_drive d;
+    assert(lc_drive_init(&d, lc_drive_caps(1, 1), cfg, sizeof(cfg) - 1) == 0);
+    rec r;
+    memset(&r, 0, sizeof(r));
+    timers t;
+    memset(&t, 0, sizeof(t));
+    lc_drive_ops ops;
+    memset(&ops, 0, sizeof(ops));
+    ops.ctx = &r;
+    ops.set_preedit = on_preedit;
+    ops.commit = on_commit;
+    ops.delete_before = on_delete;
+    lc_drive_ops tops = ops;
+    tops.ctx = &t;
+    tops.set_preedit = NULL;
+    tops.commit = NULL;
+    tops.delete_before = NULL;
+    tops.timer_start = on_timer;
+    (void)lc_drive_focus_in(&d, "mousepad", 0, 0, IME_FIELD_BODY, IME_CAP_PREEDIT | IME_CAP_SELECTION,
+                            &ops);
+    lc_drive_client_surrounding(&d, "", 0); /* ô trống, client có surrounding */
+    uint64_t now = 1000;
+    (void)type_ascii(&d, &ops, "tooi tooi ddi hojc", &now);
+    now += 50;
+    uint32_t vk = 0, ch = 0;
+    assert(ime_keysym_to_vk_ch('.', 0, &vk, &ch) == IME_OK);
+    /* Key-down `.` với bảng callback chỉ ghi timer (ctx riêng) để bắt TIMER_START. */
+    uint32_t res = lc_drive_key(&d, 1, vk, ch, 0, now, &tops);
+    assert(!(res & LC_DRIVE_ERROR));
+    assert(t.started >= 1 && t.id == 2u && t.ms == 0u); /* TIMER_AUTOFIX */
+    /* "tôi tôi đi học." đã có trong mô hình: commit "học" ở `.` đi qua `tops` (không có callback commit)
+     * nhưng mô hình vẫn ghi; `.` được forward nên mô hình tự thêm. */
+    assert(d.doc_known);
+    assert(d.doc_len > 0 && d.doc[d.doc_len - 1] == '.');
+    (void)lc_drive_key(&d, 0, vk, 0, 0, now + 10, &ops);
+    memset(&r, 0, sizeof(r));
+    res = lc_drive_timer(&d, 2u, now + 20, &ops);
+    assert(!(res & LC_DRIVE_ERROR));
+    assert(r.deleted > 0);
+    assert(strstr(r.commits, "\xc4\x91i h\xe1\xbb\x8d" "c") != NULL); /* "đi học" */
+    assert(strstr(r.commits, "t\xc3\xb4i t\xc3\xb4i") == NULL);     /* không còn "tôi tôi" */
+    assert(d.errors == 0);
+    lc_drive_free(&d);
+}
+
 static void test_error_paths(void) {
     rec r;
     memset(&r, 0, sizeof(r));
@@ -114,6 +178,7 @@ static void test_error_paths(void) {
 
 int main(void) {
     test_types_telex_word();
+    test_mode2_autofix_uses_doc_model();
     test_error_paths();
     printf("test_drive: OK\n");
     return 0;

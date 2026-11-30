@@ -46,10 +46,20 @@ typedef struct lc_drive_ops {
     void (*engine_reset)(void *ctx, int line_start);
 } lc_drive_ops;
 
+/* Đuôi văn bản trước caret adapter tự nhớ (byte UTF-8). */
+#define LC_DRIVE_DOC_MAX 1024
+
 typedef struct lc_drive {
     ime_session *session; /* NULL = tắt */
     uint32_t     events;  /* số sự kiện đã đưa (G8: chỉ số đếm) */
     uint32_t     errors;  /* lỗi ABI / tràn bộ đệm (sự kiện bị coi như ForwardKey, không áp gì) */
+    /* Mô hình chữ TRƯỚC caret (điều kiện D12 của tự sửa/hoàn tác/Ctrl+Space): surrounding text của
+     * IBus/Fcitx5 là BẢN CACHE client gửi TRƯỚC phím (E115) ⇒ adapter ghép: cache mới nhất + mọi commit /
+     * phím in được đã forward − mọi lần xoá kể từ đó; gửi session `IME_SEV_SURROUNDING` trước mỗi key-down
+     * và timer. Không biết (client không có surrounding / xoá quá đầu) ⇒ không gửi (session fail-safe). */
+    char         doc[LC_DRIVE_DOC_MAX];
+    size_t       doc_len;
+    int          doc_known;
 } lc_drive;
 
 /* Kết quả một sự kiện (bit). */
@@ -71,7 +81,12 @@ int  lc_drive_reload_config(lc_drive *d, const char *config_json, size_t len);
 /* Đưa một sự kiện rồi thực thi lệnh theo đúng thứ tự session phát. Trả bit LC_DRIVE_*. */
 uint32_t lc_drive_event(lc_drive *d, const ime_session_event_v1 *ev, const lc_drive_ops *ops);
 
-/* Tiện ích dựng sự kiện thường dùng. */
+/* Client vừa gửi surrounding text: `before` = phần TRƯỚC caret (UTF-8). NULL ⇒ không biết. */
+void lc_drive_client_surrounding(lc_drive *d, const char *before_utf8, size_t len);
+/* Đặt chế độ Việt/Anh từ ngoài phím (state.json, IPC, menu) — session chốt từ đang soạn nếu đổi. */
+uint32_t lc_drive_set_vi(lc_drive *d, int vi_on, const lc_drive_ops *ops);
+
+/* Tiện ích dựng sự kiện thường dùng. Key-down/timer tự gửi mô hình chữ trước caret trước. */
 uint32_t lc_drive_key(lc_drive *d, int down, uint32_t vk, uint32_t ch, uint32_t mods, uint64_t now_ms,
                       const lc_drive_ops *ops);
 uint32_t lc_drive_focus_in(lc_drive *d, const char *app_id, int secure, int terminal, uint32_t field_role,

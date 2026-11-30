@@ -4,6 +4,8 @@
 
 #include "lc_drive.h"
 
+#include "linux_common.h" /* lc_utf32_to_utf8 */
+
 #include <stdlib.h>
 #include <string.h>
 
@@ -46,6 +48,56 @@ void lc_drive_free(lc_drive *d) {
 int lc_drive_reload_config(lc_drive *d, const char *config_json, size_t len) {
     if (!d || !d->session || !config_json || len == 0) return -1;
     return ime_session_reload_config(d->session, (const uint8_t *)config_json, len) == IME_OK ? 0 : -1;
+}
+
+/* ---- Mô hình chữ trước caret ---- */
+
+static size_t utf8_cut_to_boundary(const char *s, size_t len, size_t from) {
+    /* Bỏ byte nối (10xxxxxx) ở đầu lát giữ lại ⇒ không cắt giữa ký tự. */
+    while (from < len && ((unsigned char)s[from] & 0xC0u) == 0x80u) from++;
+    return from;
+}
+
+static void doc_append(lc_drive *d, const char *s, size_t n) {
+    if (!d->doc_known || !s || n == 0) return;
+    if (n >= LC_DRIVE_DOC_MAX) {
+        size_t from = utf8_cut_to_boundary(s, n, n - (LC_DRIVE_DOC_MAX - 1));
+        s += from;
+        n -= from;
+        d->doc_len = 0;
+    }
+    if (d->doc_len + n >= LC_DRIVE_DOC_MAX) {
+        size_t drop = utf8_cut_to_boundary(d->doc, d->doc_len, d->doc_len + n - (LC_DRIVE_DOC_MAX - 1));
+        memmove(d->doc, d->doc + drop, d->doc_len - drop);
+        d->doc_len -= drop;
+    }
+    memcpy(d->doc + d->doc_len, s, n);
+    d->doc_len += n;
+}
+
+static void doc_delete_chars(lc_drive *d, uint32_t chars) {
+    if (!d->doc_known) return;
+    while (chars > 0) {
+        if (d->doc_len == 0) {
+            d->doc_known = 0; /* xoá quá đầu phần đã biết ⇒ không còn biết chắc */
+            return;
+        }
+        d->doc_len--;
+        while (d->doc_len > 0 && ((unsigned char)d->doc[d->doc_len] & 0xC0u) == 0x80u) d->doc_len--;
+        chars--;
+    }
+}
+
+void lc_drive_client_surrounding(lc_drive *d, const char *before_utf8, size_t len) {
+    if (!d) return;
+    if (!before_utf8) {
+        d->doc_known = 0;
+        d->doc_len = 0;
+        return;
+    }
+    d->doc_known = 1;
+    d->doc_len = 0;
+    doc_append(d, before_utf8, len);
 }
 
 /* Chữ của lệnh trong arena; kiểm biên (session luôn ghi đúng, nhưng adapter không tin mù — fail-safe). */
@@ -96,10 +148,14 @@ uint32_t lc_drive_event(lc_drive *d, const ime_session_event_v1 *ev, const lc_dr
             if (ops->retract_preedit) ops->retract_preedit(ops->ctx);
             break;
         case IME_SCMD_COMMIT:
+            doc_append(d, p, n);
             if (ops->commit) ops->commit(ops->ctx, p, n);
             break;
         case IME_SCMD_DELETE_BEFORE:
-            if (ops->delete_before && c->arg0 > 0) ops->delete_before(ops->ctx, c->arg0);
+            if (c->arg0 > 0) {
+                doc_delete_chars(d, c->arg0);
+                if (ops->delete_before) ops->delete_before(ops->ctx, c->arg0);
+            }
             break;
         case IME_SCMD_FORWARD_KEY:
             res |= LC_DRIVE_FORWARDED;
@@ -147,13 +203,40 @@ static ime_session_event_v1 ev_init(uint32_t kind) {
     return ev;
 }
 
+static void send_doc(lc_drive *d) {
+    if (!d || !d->session || !d->doc_known) return;
+    ime_session_event_v1 ev = ev_init(IME_SEV_SURROUNDING);
+    ev.text = (const uint8_t *)d->doc;
+    ev.text_len = d->doc_len;
+    (void)lc_drive_event(d, &ev, NULL);
+}
+
 uint32_t lc_drive_key(lc_drive *d, int down, uint32_t vk, uint32_t ch, uint32_t mods, uint64_t now_ms,
                       const lc_drive_ops *ops) {
+    if (down) send_doc(d);
     ime_session_event_v1 ev = ev_init(down ? IME_SEV_KEYDOWN : IME_SEV_KEYUP);
     ev.vk = vk;
     ev.ch = down ? ch : 0;
     ev.mods = mods;
     ev.now_ms = now_ms;
+    uint32_t res = lc_drive_event(d, &ev, ops);
+    /* Phím in được tới app (không chord) ⇒ app tự chèn đúng ký tự đó sau phần đã commit. */
+    if (down && d && (res & LC_DRIVE_FORWARDED) && !(res & LC_DRIVE_ERROR) && ch >= 0x20u &&
+        ch != 0x7Fu && !(mods & (IME_MOD_CTRL | IME_MOD_ALT | IME_MOD_SUPER | IME_MOD_META))) {
+        char buf[8]; /* chữ + NUL */
+        size_t n = lc_utf32_to_utf8(&ch, 1, buf, sizeof(buf));
+        if (n > 0 && n <= sizeof(buf)) doc_append(d, buf, n);
+    }
+    return res;
+}
+
+uint32_t lc_drive_set_vi(lc_drive *d, int vi_on, const lc_drive_ops *ops) {
+    /* = textvn_ipc::Message::ToggleViEn { app_id: "*", enabled } (đặt chế độ chung). */
+    static const char on_json[] = "{\"type\":\"ToggleViEn\",\"app_id\":\"*\",\"enabled\":true}";
+    static const char off_json[] = "{\"type\":\"ToggleViEn\",\"app_id\":\"*\",\"enabled\":false}";
+    ime_session_event_v1 ev = ev_init(IME_SEV_IPC);
+    ev.text = (const uint8_t *)(vi_on ? on_json : off_json);
+    ev.text_len = vi_on ? sizeof(on_json) - 1 : sizeof(off_json) - 1;
     return lc_drive_event(d, &ev, ops);
 }
 
@@ -188,6 +271,7 @@ uint32_t lc_drive_reset(lc_drive *d, uint32_t reset_kind, uint64_t now_ms, const
 }
 
 uint32_t lc_drive_timer(lc_drive *d, uint32_t id, uint64_t now_ms, const lc_drive_ops *ops) {
+    send_doc(d);
     ime_session_event_v1 ev = ev_init(IME_SEV_TIMER);
     ev.arg = id;
     ev.now_ms = now_ms;
