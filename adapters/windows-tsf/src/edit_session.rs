@@ -176,8 +176,15 @@ pub struct TsfShared {
 #[cfg(windows)]
 impl TsfShared {
     pub fn new(tid: u32, ipc: &'static IpcClient, thread: ThreadState) -> Self {
-        let engine_shadow = crate::engine_shadow::EngineShadow::from_env(thread.last_config_json());
         let drive = crate::drive::Drive::from_env(thread.last_config_json());
+        // SF-17a: session điều khiển ⇒ mã cũ không chạy ⇒ bóng (so mã cũ với session) vô nghĩa — tắt, và ghi
+        // dấu vào log bóng để e2e chặn "xanh giả" (env tới app nhưng TIP vẫn chạy mã cũ). G8: không chữ gõ.
+        let engine_shadow = if drive.is_some() {
+            crate::drive::note_drive_on();
+            None
+        } else {
+            crate::engine_shadow::EngineShadow::from_env(thread.last_config_json())
+        };
         let shadow_session = if std::env::var_os("TEXTVN_SESSION_SHADOW").is_some_and(|v| v == "1")
         {
             Some(textvn_session::Session::new(textvn_session::Caps::none()))

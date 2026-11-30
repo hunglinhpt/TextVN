@@ -55,6 +55,20 @@ impl Drive {
     }
 }
 
+/// Ghi dấu "session điều khiển" vào `TEXTVN_SESSION_SHADOW_LOG` (nếu có) — e2e kiểm chế độ thật sự bật.
+pub fn note_drive_on() {
+    use std::io::Write;
+    if let Some(path) = std::env::var_os("TEXTVN_SESSION_SHADOW_LOG") {
+        if let Ok(mut f) = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(path)
+        {
+            let _ = writeln!(f, "textvn: SF-17 session drives TSF");
+        }
+    }
+}
+
 /// Lệnh của MỘT sự kiện session, đổi sang việc TSF phải làm.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Applied {

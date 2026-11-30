@@ -520,6 +520,16 @@ Write-Host 'typing: OK'
 # SF-SO phase 2c gate (see above). Missing "on"/"comparing" = the shadow did not run = red.
 $shadowLines = @()
 if (Test-Path $shadowLog) { $shadowLines = @(Get-Content $shadowLog) }
+# SF-17a: TEXTVN_SESSION_DRIVE=1 => textvn-session drives the TIP (legacy does not run, the shadow is off).
+# The TIP must write its marker, otherwise the env never reached the app and the green would be legacy's.
+if ($env:TEXTVN_SESSION_DRIVE -eq '1') {
+    $drives = @($shadowLines | Where-Object { $_ -match 'SF-17 session drives TSF' }).Count
+    Write-Host ('SF-17 session drives TSF: markers={0}' -f $drives)
+    if ($drives -eq 0) {
+        throw 'SF-17: TEXTVN_SESSION_DRIVE=1 but the TIP never logged "SF-17 session drives TSF" (legacy path ran)'
+    }
+    return
+}
 $shadowOn = @($shadowLines | Where-Object { $_ -match 'SF-SO shadow on' }).Count
 $shadowCmp = @($shadowLines | Where-Object { $_ -match 'SF-SO shadow comparing keys' }).Count
 $shadowMis = @($shadowLines | Where-Object { $_ -match 'SF-SO shadow mismatch' })
