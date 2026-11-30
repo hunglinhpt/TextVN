@@ -15,9 +15,35 @@ on:
       - 'Cargo.lock'
       - '.github/workflows/ci-deb.yml'
       - 'tools/release/prepare-ppa.sh'
+      # E121 (lớp R2-163): crate trong closure phụ thuộc của crate workflow build — gate `cargo xtask check-ci-paths`
+      - 'appdb/**'
+      - 'assist/**'
+      - 'cli/**'
+      - 'config/**'
+      - 'dict/**'
+      - 'ffi/**'
+      - 'field-detect/**'
+      - 'ipc/**'
+      - 'math/**'
+      - 'session/**'
+      - 'strategy/**'
   pull_request:
     paths:
       - 'debian/**'
+      # E121 (lớp R2-163): crate trong closure phụ thuộc của crate workflow build — gate `cargo xtask check-ci-paths`
+      - 'adapters/windows-tsf/**'
+      - 'appdb/**'
+      - 'assist/**'
+      - 'cli/**'
+      - 'config/**'
+      - 'core/**'
+      - 'dict/**'
+      - 'ffi/**'
+      - 'field-detect/**'
+      - 'ipc/**'
+      - 'math/**'
+      - 'session/**'
+      - 'strategy/**'
   workflow_dispatch:
 
 permissions:

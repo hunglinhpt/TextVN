@@ -16,6 +16,9 @@ on:
       - "Cargo.lock"
       - "tools/e2e/wayland-im-e2e.sh"
       - ".github/workflows/ci-wayland.yml"
+      # E121 (lớp R2-163): crate trong closure phụ thuộc của crate workflow build — gate `cargo xtask check-ci-paths`
+      - "assist/**"
+      - "ipc/**"
   pull_request:
     paths:
       - "adapters/linux-wayland-im/**"
@@ -25,6 +28,11 @@ on:
       - "Cargo.lock"
       - "tools/e2e/wayland-im-e2e.sh"
       - ".github/workflows/ci-wayland.yml"
+      # E121 (lớp R2-163): crate trong closure phụ thuộc của crate workflow build — gate `cargo xtask check-ci-paths`
+      - "assist/**"
+      - "ipc/**"
+      - "math/**"
+      - "strategy/**"
   workflow_dispatch:
 
 env:

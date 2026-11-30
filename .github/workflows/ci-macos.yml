@@ -56,6 +56,13 @@ on:
       # job macOS de commit B7b cung co check macOS xanh (chu repo yeu cau 2026-10-03).
       - "packaging/homebrew/**"
       - ".github/workflows/ci-macos.yml"
+      # E121 (lớp R2-163): crate trong closure phụ thuộc của crate workflow build — gate `cargo xtask check-ci-paths`
+      - "adapters/windows-tsf/**"
+      - "appdb/**"
+      - "field-detect/**"
+      - "ipc/**"
+      - "session/**"
+      - "strategy/**"
   pull_request:
     paths:
       - "adapters/macos-imk/**"
@@ -95,6 +102,13 @@ on:
       # job macOS de commit B7b cung co check macOS xanh (chu repo yeu cau 2026-10-03).
       - "packaging/homebrew/**"
       - ".github/workflows/ci-macos.yml"
+      # E121 (lớp R2-163): crate trong closure phụ thuộc của crate workflow build — gate `cargo xtask check-ci-paths`
+      - "adapters/windows-tsf/**"
+      - "appdb/**"
+      - "field-detect/**"
+      - "ipc/**"
+      - "session/**"
+      - "strategy/**"
   workflow_dispatch:
 
 env:

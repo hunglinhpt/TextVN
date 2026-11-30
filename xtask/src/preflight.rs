@@ -280,6 +280,12 @@ const STEPS: &[Step] = &[
         optional: false,
     },
     Step {
+        name: "check-ci-paths",
+        guards: "E121 (lớp R2-163): `paths:` của ci-macos/ci-deb/ci-aur/ci-wayland phủ MỌI crate trong closure phụ thuộc của crate nó build (session/** bị sót sau cutover macOS)",
+        argv: &["cargo", "run", "-q", "-p", "xtask", "--", "check-ci-paths"],
+        optional: false,
+    },
+    Step {
         name: "eval-leak",
         guards: "RSI-2: tập đánh giá Dream RSI (corpus/eval) không trùng ≥6 token với data/*phrases* — chống KSR thổi phồng (bài học số 22%)",
         argv: &["cargo", "run", "-q", "-p", "xtask", "--", "eval-leak"],
