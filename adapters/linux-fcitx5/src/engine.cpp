@@ -580,6 +580,15 @@ void TextVNEngine::consumeGlobalIpc() {
     }
 }
 
+/* Bảng cài đặt vừa đổi state.json → theo ngay (một stat mỗi lần gọi). */
+void TextVNEngine::syncState(TextVNState *st) {
+    int enabled = viEnabled_ ? 1 : 0;
+    if (lc_state_sync(&stateWatch_, nullptr, &enabled)) {
+        baseViEnabled_ = enabled != 0; /* C4: file = nguon cua base */
+        setVietnamese(st, enabled != 0, false);
+    }
+}
+
 void TextVNEngine::clearAssistUI(TextVNState *st) {
     if (!assistUiShowing_) return;
     assistUiShowing_ = false;
