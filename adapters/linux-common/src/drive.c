@@ -234,14 +234,26 @@ uint32_t lc_drive_key(lc_drive *d, int down, uint32_t vk, uint32_t ch, uint32_t 
     return res;
 }
 
-uint32_t lc_drive_set_vi(lc_drive *d, int vi_on, const lc_drive_ops *ops) {
-    /* = textvn_ipc::Message::ToggleViEn { app_id: "*", enabled } (đặt chế độ chung). */
-    static const char on_json[] = "{\"type\":\"ToggleViEn\",\"app_id\":\"*\",\"enabled\":true}";
-    static const char off_json[] = "{\"type\":\"ToggleViEn\",\"app_id\":\"*\",\"enabled\":false}";
+/* = textvn_ipc::Message::ToggleViEn { app_id: key, enabled } — MỘT đường cho mọi công tắc của khay/state.json. */
+static uint32_t send_toggle(lc_drive *d, const char *key, int on, const lc_drive_ops *ops) {
+    char json[96];
+    int n = snprintf(json, sizeof(json), "{\"type\":\"ToggleViEn\",\"app_id\":\"%s\",\"enabled\":%s}", key,
+                     on ? "true" : "false");
+    if (n <= 0 || (size_t)n >= sizeof(json)) return LC_DRIVE_ERROR;
     ime_session_event_v1 ev = ev_init(IME_SEV_IPC);
-    ev.text = (const uint8_t *)(vi_on ? on_json : off_json);
-    ev.text_len = vi_on ? sizeof(on_json) - 1 : sizeof(off_json) - 1;
+    ev.text = (const uint8_t *)json;
+    ev.text_len = (size_t)n;
     return lc_drive_event(d, &ev, ops);
+}
+
+uint32_t lc_drive_set_vi(lc_drive *d, int vi_on, const lc_drive_ops *ops) {
+    return send_toggle(d, "*", vi_on, ops); /* chế độ Việt/Anh chung */
+}
+
+uint32_t lc_drive_set_assist(lc_drive *d, int assist_on, const lc_drive_ops *ops) {
+    /* E125: công tắc Trợ lý của khay (state.json `assist_enabled` / IPC) — khoá `"assist"` như TSF/IMK
+     * (`ASSIST_STATE_KEY` của session). Trước E125 chỉ mã cũ đọc công tắc này ⇒ tắt ở khay mà session vẫn sửa. */
+    return send_toggle(d, "assist", assist_on, ops);
 }
 
 uint32_t lc_drive_focus_in(lc_drive *d, const char *app_id, int secure, int terminal, uint32_t field_role,

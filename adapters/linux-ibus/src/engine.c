@@ -981,6 +981,8 @@ static void textvn_ibus_engine_init(TextVNIbusEngine *self) {
         lc_drive_init_from_config_file(&self->drive, lc_drive_caps(1, 1)) == 0) {
         self->drive_vi = s_vi_enabled;
         (void)lc_drive_set_vi(&self->drive, s_vi_enabled ? 1 : 0, NULL);
+        self->drive_assist = s_assist_enabled;
+        (void)lc_drive_set_assist(&self->drive, s_assist_enabled ? 1 : 0, NULL); /* E125 */
         lc_log(LC_LOG_INFO, "IBus", "SF-15: session drives (default; TEXTVN_SESSION_LEGACY=1 = legacy)");
     }
 }
@@ -1205,11 +1207,19 @@ static void drive_sync_vi(TextVNIbusEngine *self) {
     (void)lc_drive_set_vi(&self->drive, s_vi_enabled ? 1 : 0, drive_ops(self));
 }
 
+/* E125: công tắc Trợ lý của khay (state.json `assist_enabled` / IPC) đổi ngoài phím ⇒ đưa vào session. */
+static void drive_sync_assist(TextVNIbusEngine *self) {
+    if (!self->drive.session || self->drive_assist == s_assist_enabled) return;
+    self->drive_assist = s_assist_enabled;
+    (void)lc_drive_set_assist(&self->drive, s_assist_enabled ? 1 : 0, drive_ops(self));
+}
+
 static void drive_focus(TextVNIbusEngine *self) {
     if (!self->drive.session) return;
     (void)lc_config_sync(self->inst, &self->config, NULL);
     lc_drive_sync_config(&self->drive, &self->config); /* E120 */
     drive_sync_vi(self);
+    drive_sync_assist(self);
     /* SF-15c: client không có surrounding text / ô terminal (E64) ⇒ session không xoá chữ đã commit. */
     {
         const int sur = (((IBusEngine *)self)->client_capabilities & IBUS_CAP_SURROUNDING_TEXT) != 0;
@@ -1288,6 +1298,9 @@ static gboolean drive_process_key(TextVNIbusEngine *self, guint keyval, guint ke
             sync_state(self);
             consume_global_ipc();
             drive_sync_vi(self);
+            sync_assist_state(self); /* E125 */
+            consume_assist_ipc();
+            drive_sync_assist(self);
         }
     }
     uint32_t res = lc_drive_key(&self->drive, 1, vk, ch, mods, drive_now_ms(), drive_ops(self));

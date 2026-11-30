@@ -1491,6 +1491,8 @@ bool TextVNEngine::driveEnsure(TextVNState *st) {
             st->driveOps.caret_left = &TextVNEngine::driveOpCaretLeft;
             st->driveVi = viEnabled_;
             (void)lc_drive_set_vi(&st->drive, viEnabled_ ? 1 : 0, nullptr);
+            st->driveAssist = assistEnabled_;
+            (void)lc_drive_set_assist(&st->drive, assistEnabled_ ? 1 : 0, nullptr); /* E125 */
             lc_log(LC_LOG_INFO, "Fcitx5", "SF-15: session drives (default; TEXTVN_SESSION_LEGACY=1 = legacy)");
             driveFocus(st);
         }
@@ -1505,11 +1507,19 @@ void TextVNEngine::driveSyncVi(TextVNState *st) {
     (void)lc_drive_set_vi(&st->drive, viEnabled_ ? 1 : 0, &st->driveOps);
 }
 
+/* E125: công tắc Trợ lý của khay (state.json `assist_enabled` / IPC) đổi ngoài phím ⇒ đưa vào session. */
+void TextVNEngine::driveSyncAssist(TextVNState *st) {
+    if (!st->drive.session || st->driveAssist == assistEnabled_) return;
+    st->driveAssist = assistEnabled_;
+    (void)lc_drive_set_assist(&st->drive, assistEnabled_ ? 1 : 0, &st->driveOps);
+}
+
 void TextVNEngine::driveFocus(TextVNState *st) {
     if (!st->drive.session || !st->ic) return;
     (void)lc_config_sync(st->inst, &st->config, nullptr);
     lc_drive_sync_config(&st->drive, &st->config); /* E120 */
     driveSyncVi(st);
+    driveSyncAssist(st);
     const bool secure = st->ic->capabilityFlags().testAny(fcitx::CapabilityFlag::PasswordOrSensitive);
     const bool terminal = isTerminalState(st);
     /* SF-15c: client không có surrounding text / ô terminal (E64) ⇒ session không xoá chữ đã commit. */
@@ -1625,6 +1635,9 @@ bool TextVNEngine::driveKey(TextVNState *st, const fcitx::Key &key, fcitx::KeySt
             syncState(st);
             consumeGlobalIpc();
             driveSyncVi(st);
+            syncAssistState(st); /* E125 */
+            consumeAssistIpc();
+            driveSyncAssist(st);
         }
     }
     driveSyncSurrounding(st);

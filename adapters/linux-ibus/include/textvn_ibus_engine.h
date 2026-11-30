@@ -86,6 +86,7 @@ struct _TextVNIbusEngine {
     gboolean              drive_preedit;         /* session đang hiện preedit */
     gboolean              drive_drop_commit;     /* focus-out/reset: daemon tự chốt preedit (PREEDIT_COMMIT) */
     gboolean              drive_vi;              /* chế độ đã đồng bộ vào session */
+    gboolean              drive_assist;          /* E125: công tắc Trợ lý (khay) đã đồng bộ vào session */
 };
 
 struct _TextVNIbusEngineClass {

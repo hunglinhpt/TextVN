@@ -91,6 +91,7 @@ public:
     bool drivePreedit = false;
     bool driveDropCommit = false;
     bool driveVi = true;
+    bool driveAssist = true; /* E125: công tắc Trợ lý (khay) đã đồng bộ vào session */
     uint32_t driveAssistCount = 0;
     std::string driveSurrText;
     unsigned driveSurrCursor = 0;
@@ -152,6 +153,7 @@ private:
     bool driveEnsure(TextVNState *st);
     void driveFocus(TextVNState *st);
     void driveSyncVi(TextVNState *st);
+    void driveSyncAssist(TextVNState *st);
     void driveSyncSurrounding(TextVNState *st);
     void driveMode(TextVNState *st, bool on);
     void driveAssistAction(TextVNState *st, uint32_t action, uint32_t index);

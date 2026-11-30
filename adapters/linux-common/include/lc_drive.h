@@ -103,6 +103,9 @@ void lc_drive_style_persist(lc_drive *d);
 void lc_drive_client_surrounding(lc_drive *d, const char *before_utf8, size_t len);
 /* Đặt chế độ Việt/Anh từ ngoài phím (state.json, IPC, menu) — session chốt từ đang soạn nếu đổi. */
 uint32_t lc_drive_set_vi(lc_drive *d, int vi_on, const lc_drive_ops *ops);
+/* E125: bật/tắt Trợ lý từ ngoài phím (khay: state.json `assist_enabled`, IPC khoá "assist") — tắt ⇒ session không
+ * kiểm câu / tự sửa / hiện bảng; bật lại ⇒ như cũ. Adapter đồng bộ như `lc_drive_set_vi`. */
+uint32_t lc_drive_set_assist(lc_drive *d, int assist_on, const lc_drive_ops *ops);
 
 /* Tiện ích dựng sự kiện thường dùng. Key-down/timer tự gửi mô hình chữ trước caret trước. */
 uint32_t lc_drive_key(lc_drive *d, int down, uint32_t vk, uint32_t ch, uint32_t mods, uint64_t now_ms,

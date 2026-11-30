@@ -147,6 +147,61 @@ static void test_mode2_autofix_uses_doc_model(void) {
     lc_drive_free(&d);
 }
 
+/* E125: công tắc Trợ lý của khay tới session — tắt ⇒ phím `.` không tự sửa (đi thẳng app, không xoá); tắt rồi
+ * bật lại ⇒ sửa như thường (đối chứng trên session mới: câu chưa sửa trước đó ở cùng session là ngữ cảnh khác). */
+static void test_assist_kill_switch_e125(void) {
+    static const char cfg[] =
+        "{\"config_version\":1,\"auto_capitalize\":false,"
+        "\"assist\":{\"mode\":\"autocorrect\",\"auto_fix\":\"safe\"}}";
+    lc_drive d;
+    assert(lc_drive_init(&d, lc_drive_caps(1, 1), cfg, sizeof(cfg) - 1) == 0);
+    rec r;
+    memset(&r, 0, sizeof(r));
+    lc_drive_ops ops;
+    memset(&ops, 0, sizeof(ops));
+    ops.ctx = &r;
+    ops.set_preedit = on_preedit;
+    ops.commit = on_commit;
+    ops.delete_before = on_delete;
+    ops.timer_start = on_timer;
+    assert(!(lc_drive_set_assist(&d, 0, &ops) & LC_DRIVE_ERROR));
+    (void)lc_drive_focus_in(&d, "mousepad", 0, 0, IME_FIELD_BODY, IME_CAP_PREEDIT | IME_CAP_SELECTION,
+                            &ops);
+    lc_drive_client_surrounding(&d, "", 0);
+    uint64_t now = 1000;
+    (void)type_ascii(&d, &ops, "tooi tooi ddi hojc", &now);
+    uint32_t vk = 0, ch = 0;
+    assert(ime_keysym_to_vk_ch('.', 0, &vk, &ch) == IME_OK);
+    now += 50;
+    uint32_t res = lc_drive_key(&d, 1, vk, ch, 0, now, &ops);
+    (void)lc_drive_key(&d, 0, vk, 0, 0, now + 10, &ops);
+    assert(!(res & LC_DRIVE_ERROR));
+    assert(r.deleted == 0u);                  /* Trợ lý tắt ⇒ không sửa */
+    assert(res & LC_DRIVE_FORWARDED);         /* `.` tới app như phím thường */
+    assert(!(r.timer_started && r.timer_id == LC_DRIVE_TIMER_AUTOFIX));
+    assert(d.errors == 0);
+    lc_drive_free(&d);
+    /* Tắt rồi bật lại ⇒ sửa như thường (đối chứng: cùng câu, cùng cấu hình). */
+    assert(lc_drive_init(&d, lc_drive_caps(1, 1), cfg, sizeof(cfg) - 1) == 0);
+    assert(!(lc_drive_set_assist(&d, 0, &ops) & LC_DRIVE_ERROR));
+    assert(!(lc_drive_set_assist(&d, 1, &ops) & LC_DRIVE_ERROR));
+    memset(&r, 0, sizeof(r));
+    (void)lc_drive_focus_in(&d, "mousepad", 0, 0, IME_FIELD_BODY, IME_CAP_PREEDIT | IME_CAP_SELECTION,
+                            &ops);
+    lc_drive_client_surrounding(&d, "", 0);
+    (void)type_ascii(&d, &ops, "tooi tooi ddi hojc", &now);
+    now += 50;
+    res = lc_drive_key(&d, 1, vk, ch, 0, now, &ops);
+    assert(r.deleted == 11u);
+    assert(strstr(r.commits, "\xc4\x91i h\xe1\xbb\x8d" "c.") != NULL); /* "đi học." */
+    assert(d.errors == 0);
+    lc_drive_free(&d);
+    /* Session tắt ⇒ an toàn. */
+    lc_drive off;
+    memset(&off, 0, sizeof(off));
+    assert(lc_drive_set_assist(&off, 0, NULL) == LC_DRIVE_ERROR);
+}
+
 static void test_error_paths(void) {
     rec r;
     memset(&r, 0, sizeof(r));
@@ -212,6 +267,7 @@ static void test_env_switch(void) {
 int main(void) {
     test_types_telex_word();
     test_mode2_autofix_uses_doc_model();
+    test_assist_kill_switch_e125();
     test_error_paths();
     test_env_switch();
     printf("test_drive: OK\n");
