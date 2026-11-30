@@ -20,6 +20,7 @@ use textvn_strategy::{Strategy, IME_FIELD_ADDRESS_BAR, IME_FIELD_BODY, IME_FIELD
 
 pub mod assist;
 pub mod compose;
+pub mod drive;
 pub mod emoji_picker;
 /// SF-SO pha 2c: session có engine chạy bóng mã cũ (`TEXTVN_SESSION_SHADOW=1`).
 pub mod engine_shadow;

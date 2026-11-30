@@ -423,6 +423,10 @@ fn handle_key_up(shared: &Rc<TsfShared>, ctx: Option<&ITfContext>, vk: u32) -> b
 /// Nhả phím: dùng cho phím chuyển Ctrl+Shift và standalone Ctrl tap; không bao giờ ăn phím.
 #[cfg(windows)]
 fn handle_key_up_legacy(shared: &Rc<TsfShared>, ctx: Option<&ITfContext>, vk: u32) -> bool {
+    if shared.drive_on() {
+        handle_key_up_drive(shared, ctx, vk);
+        return false;
+    }
     crate::edit_session::refresh_ghost_after_key_up(shared, ctx, vk);
     let mut toggle = shared.modifier_toggle.get();
     let fire = toggle.on_key_up(vk);
@@ -468,6 +472,39 @@ fn handle_key_up_legacy(shared: &Rc<TsfShared>, ctx: Option<&ITfContext>, vk: u3
         apply_ctrl_tap_in_context(shared, ctx);
     }
     false
+}
+
+/// SF-17a: key-up khi session điều khiển — Ctrl tap / Ctrl+Shift do session; lệnh đổi document áp trong
+/// edit session đồng bộ (không xin được ⇒ bất đồng bộ). Không bao giờ ăn phím nhả.
+#[cfg(windows)]
+fn handle_key_up_drive(shared: &Rc<TsfShared>, ctx: Option<&ITfContext>, vk: u32) {
+    let cmds = match shared.drive.try_borrow_mut() {
+        Ok(mut guard) => match guard.as_mut() {
+            Some(d) => d
+                .session
+                .event(textvn_session::SessionEvent::KeyUp {
+                    vk,
+                    mods: active_modifiers(),
+                    now_ms: shadow_now_ms(shared),
+                })
+                .into_vec(),
+            None => return,
+        },
+        Err(_) => return,
+    };
+    let applied = crate::drive::plan_from_commands(&cmds, shared.is_composing());
+    if applied.plans.is_empty() {
+        if let Some(on) = applied.mode {
+            shared.drive_set_mode(on);
+        }
+        return;
+    }
+    let Some(ctx) = ctx else {
+        return;
+    };
+    let session: ITfEditSession =
+        crate::edit_session::DriveApplySession::new(shared.clone(), ctx.clone(), cmds).into();
+    let _ = crate::edit_session::request_sync_or_async(ctx, shared.tid, &session);
 }
 
 /// Vòng 30: key-up của phím selection (Shift/mũi tên/Home/End, không Ctrl)
@@ -762,6 +799,19 @@ fn handle_key_legacy(
     }
 
     if is_modifier_vk(vk) {
+        if shared.drive_on() {
+            // SF-17a: session cần mọi key-down modifier (phím chuyển Ctrl+Shift, Ctrl tap) — không đổi document.
+            if let Ok(mut guard) = shared.drive.try_borrow_mut() {
+                if let Some(d) = guard.as_mut() {
+                    let _ = d.session.event(textvn_session::SessionEvent::KeyDown {
+                        vk,
+                        ch: 0,
+                        mods,
+                        now_ms: shadow_now_ms(shared),
+                    });
+                }
+            }
+        }
         return false;
     }
 
@@ -958,7 +1008,7 @@ fn handle_key_legacy(
             return false;
         }
     }
-    if !shared.is_composing() && !key.needs_session_when_idle() {
+    if !shared.drive_on() && !shared.is_composing() && !key.needs_session_when_idle() {
         // Backspace/Esc/điều hướng khi không composing: chỉ cho engine dọn trạng thái.
         // E62: nếu engine nuốt phím (vd. Esc huỷ math chord `` ` `` đang arm), trả `true`
         // để Esc không đóng hộp thoại của app.
@@ -979,8 +1029,20 @@ fn handle_key_legacy(
         return false;
     };
     let result = Rc::new(Cell::new(None));
-    let session: ITfEditSession =
-        KeyEditSession::new(shared.clone(), ctx.clone(), vk, mods, key, result.clone()).into();
+    let session: ITfEditSession = if shared.drive_on() {
+        // SF-17a: session điều khiển — phím thô (ký tự theo layout) như bóng session nhận.
+        crate::edit_session::DriveKeySession::new(
+            shared.clone(),
+            ctx.clone(),
+            vk,
+            translate_key(vk, lparam),
+            mods,
+            result.clone(),
+        )
+        .into()
+    } else {
+        KeyEditSession::new(shared.clone(), ctx.clone(), vk, mods, key, result.clone()).into()
+    };
     // SAFETY: ctx hợp lệ; session đồng bộ để biết `eaten` trước khi trả lời TSF.
     let hr = unsafe { ctx.RequestEditSession(shared.tid, &session, TF_ES_SYNC | TF_ES_READWRITE) };
     match (hr, result.get()) {

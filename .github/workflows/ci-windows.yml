@@ -263,6 +263,15 @@ jobs:
           $zip = Get-ChildItem dist\TextVN-portable-*.zip | Select-Object -First 1
           powershell -NoProfile -ExecutionPolicy Bypass -File installer\windows\tests\test-portable.ps1 -Zip $zip.FullName
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      # SF-17a: cùng kịch bản portable nhưng `textvn-session` điều khiển TSF (TEXTVN_SESSION_DRIVE=1 — app
+      # mở bởi script kế thừa env của bước này nên TIP trong app chạy chế độ session).
+      - name: Kịch bản 2b — portable, session điều khiển TSF (SF-17a)
+        shell: powershell
+        run: |
+          $env:TEXTVN_SESSION_DRIVE = '1'
+          $zip = Get-ChildItem dist\TextVN-portable-*.zip | Select-Object -First 1
+          powershell -NoProfile -ExecutionPolicy Bypass -File installer\windows\tests\test-portable.ps1 -Zip $zip.FullName
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Kịch bản 1 — cài đặt (Inno Setup machine + user activation)
         shell: powershell
         run: |

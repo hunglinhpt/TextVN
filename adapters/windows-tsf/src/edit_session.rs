@@ -169,12 +169,15 @@ pub struct TsfShared {
     pub shadow_mismatches: Cell<u32>,
     /// SF-SO pha 2c (`TEXTVN_SESSION_SHADOW=1`): session CÓ engine chạy bóng, so từng phím.
     pub engine_shadow: RefCell<Option<crate::engine_shadow::EngineShadow>>,
+    /// SF-17a (`TEXTVN_SESSION_DRIVE=1`): session điều khiển — `None` = mã cũ.
+    pub drive: RefCell<Option<crate::drive::Drive>>,
 }
 
 #[cfg(windows)]
 impl TsfShared {
     pub fn new(tid: u32, ipc: &'static IpcClient, thread: ThreadState) -> Self {
         let engine_shadow = crate::engine_shadow::EngineShadow::from_env(thread.last_config_json());
+        let drive = crate::drive::Drive::from_env(thread.last_config_json());
         let shadow_session = if std::env::var_os("TEXTVN_SESSION_SHADOW").is_some_and(|v| v == "1")
         {
             Some(textvn_session::Session::new(textvn_session::Caps::none()))
@@ -206,6 +209,7 @@ impl TsfShared {
             shadow_origin: std::time::Instant::now(),
             shadow_mismatches: Cell::new(0),
             engine_shadow: RefCell::new(engine_shadow),
+            drive: RefCell::new(drive),
         }
     }
 
@@ -328,6 +332,30 @@ impl TsfShared {
         if let Ok(mut thread) = self.thread.try_borrow_mut() {
             thread.engine.reset();
         }
+        // SF-17a: composition đã được mã cũ chốt/đóng ⇒ session quên từ đang soạn (bỏ lệnh của nó).
+        if let Ok(mut guard) = self.drive.try_borrow_mut() {
+            if let Some(d) = guard.as_mut() {
+                let _ = d.session.event(textvn_session::SessionEvent::Reset {
+                    kind: textvn_session::ResetKind::App,
+                    now_ms: 0,
+                });
+            }
+        }
+    }
+
+    /// SF-17a: session đang điều khiển TSF.
+    pub fn drive_on(&self) -> bool {
+        self.drive
+            .try_borrow()
+            .map(|g| g.is_some())
+            .unwrap_or(false)
+    }
+
+    /// SF-17a: session đổi chế độ (phím chuyển) ⇒ đổi trạng thái chung + báo khay (như `toggle_vietnamese`).
+    pub fn drive_set_mode(&self, on: bool) {
+        if self.ipc.is_enabled() != on && crate::ipc_client::try_claim_hotkey_toggle() {
+            let _ = self.ipc.toggle_global();
+        }
     }
 
     /// R2-131: sau khi trợ lý sửa câu ngay trong document — reset engine rồi nạp
@@ -367,6 +395,12 @@ impl TsfShared {
                     if let Some(json) = thread.last_config_json() {
                         let json = json.to_owned();
                         self.with_engine_shadow(|s| s.reload_config(&json));
+                        // SF-17a: session điều khiển nạp cùng config.
+                        if let Ok(mut guard) = self.drive.try_borrow_mut() {
+                            if let Some(d) = guard.as_mut() {
+                                d.reload_config(&json);
+                            }
+                        }
                     }
                 }
             }
@@ -2700,6 +2734,228 @@ fn finish(ec: u32, comp: &mut Option<ITfComposition>, shared: &TsfShared) {
         text.clear();
     }
     shared.reset_engine();
+}
+
+// ---- SF-17a: session điều khiển TSF (`TEXTVN_SESSION_DRIVE=1`, `crate::drive`) ----
+
+#[cfg(windows)]
+fn drive_now_ms() -> u64 {
+    use std::time::{SystemTime, UNIX_EPOCH};
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0)
+}
+
+/// Áp các kế hoạch của một sự kiện session; lỗi ⇒ `Err` (caller fail-open như mã cũ).
+#[cfg(windows)]
+fn drive_apply_plans(
+    shared: &Rc<TsfShared>,
+    ctx: &ITfContext,
+    ec: u32,
+    sel: &ITfRange,
+    comp: &mut Option<ITfComposition>,
+    applied: &crate::drive::Applied,
+) -> Result<()> {
+    for plan in &applied.plans {
+        apply_plan_inner(shared, ctx, ec, sel, comp, plan)?;
+    }
+    if let Some(p) = &applied.preedit_after {
+        if let Ok(mut text) = shared.comp_text.try_borrow_mut() {
+            *text = if comp.is_some() {
+                p.clone()
+            } else {
+                Vec::new()
+            };
+        }
+    }
+    if let Some(on) = applied.mode {
+        shared.drive_set_mode(on);
+    }
+    Ok(())
+}
+
+/// SF-17a: phím xuống khi session điều khiển — cùng vị trí `KeyEditSession` của mã cũ (mọi cổng năng lực
+/// OS trước đó giữ nguyên trong `key_event`). Trong edit session: đo ngữ cảnh ô, đưa phím cho session, áp
+/// lệnh bằng đường áp của mã cũ, trả quyết định ăn/forward của session.
+#[cfg(windows)]
+#[implement(ITfEditSession)]
+pub struct DriveKeySession {
+    _guard: ObjGuard,
+    shared: Rc<TsfShared>,
+    ctx: ITfContext,
+    vk: u32,
+    ch: u32,
+    mods: u32,
+    result: Rc<Cell<Option<bool>>>,
+}
+
+#[cfg(windows)]
+impl DriveKeySession {
+    pub fn new(
+        shared: Rc<TsfShared>,
+        ctx: ITfContext,
+        vk: u32,
+        ch: u32,
+        mods: u32,
+        result: Rc<Cell<Option<bool>>>,
+    ) -> Self {
+        Self {
+            _guard: ObjGuard::new(),
+            shared,
+            ctx,
+            vk,
+            ch,
+            mods,
+            result,
+        }
+    }
+
+    fn run(&self, ec: u32) -> bool {
+        let shared = &*self.shared;
+        let mut comp = shared
+            .composition
+            .try_borrow_mut()
+            .ok()
+            .and_then(|mut c| c.take());
+        shared.absorb_termination(&mut comp);
+        let eaten = self.process(ec, &mut comp);
+        shared.absorb_termination(&mut comp);
+        if let Ok(mut slot) = shared.composition.try_borrow_mut() {
+            *slot = comp;
+        }
+        eaten
+    }
+
+    fn process(&self, ec: u32, comp: &mut Option<ITfComposition>) -> bool {
+        let shared = &*self.shared;
+        let Some(sel) = selection_range(&self.ctx, ec) else {
+            finish(ec, comp, shared);
+            return false;
+        };
+        // Self-heal: caret đã rời composition ⇒ chốt nguyên văn (mã cũ), session reset theo.
+        if let Some(c) = comp.as_ref() {
+            if !caret_at_composition_end(ec, c, &sel) {
+                finish(ec, comp, shared);
+            }
+        }
+        // Ngữ cảnh ô (S3 + field-detect): cùng phép đo của mã cũ, đưa cho session.
+        let signals = read_field_signals(&self.ctx, ec, &sel);
+        let (allowed, terminal) = match shared.thread.try_borrow_mut() {
+            Ok(mut thread) => {
+                thread.apply_tsf_probe(classify_tsf_field(&signals));
+                let open =
+                    thread.resolve_strategy_with_state(Some(true), None) != Strategy::Passthrough;
+                (open, thread.engine.is_terminal())
+            }
+            Err(_) => (false, false),
+        };
+        let vi_on = shared.ipc.is_enabled();
+        let cmds = {
+            let Ok(mut guard) = shared.drive.try_borrow_mut() else {
+                return false;
+            };
+            let Some(drive) = guard.as_mut() else {
+                return false;
+            };
+            if drive.session.vi_on() != vi_on {
+                drive.session.set_vi_on(vi_on);
+            }
+            drive.session.set_key_context(textvn_session::KeyContext {
+                secure: !allowed,
+                role: if terminal {
+                    textvn_ffi::IME_FIELD_TERMINAL
+                } else {
+                    textvn_ffi::IME_FIELD_BODY
+                },
+                caps: textvn_ffi::IME_CAP_PREEDIT | textvn_ffi::IME_CAP_SELECTION,
+                hint: -1,
+                app_id: String::new(),
+                imk_strategy: None,
+            });
+            drive
+                .session
+                .event(textvn_session::SessionEvent::KeyDown {
+                    vk: self.vk,
+                    ch: self.ch,
+                    mods: self.mods,
+                    now_ms: drive_now_ms(),
+                })
+                .into_vec()
+        };
+        let applied = crate::drive::plan_from_commands(&cmds, comp.is_some());
+        match drive_apply_plans(&self.shared, &self.ctx, ec, &sel, comp, &applied) {
+            Ok(()) => applied.eaten.unwrap_or(false),
+            Err(_) => {
+                // Áp thất bại giữa chừng: như mã cũ — chốt phần đang có, reset, phím đi thẳng.
+                finish(ec, comp, shared);
+                false
+            }
+        }
+    }
+}
+
+#[cfg(windows)]
+impl ITfEditSession_Impl for DriveKeySession_Impl {
+    fn DoEditSession(&self, ec: u32) -> Result<()> {
+        let eaten = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.run(ec)))
+            .unwrap_or(false);
+        self.result.set(Some(eaten));
+        Ok(())
+    }
+}
+
+/// SF-17a: áp lệnh session đã tính sẵn (key-up: Ctrl tap khôi phục/chốt) trong edit session.
+#[cfg(windows)]
+#[implement(ITfEditSession)]
+pub struct DriveApplySession {
+    _guard: ObjGuard,
+    shared: Rc<TsfShared>,
+    ctx: ITfContext,
+    cmds: Vec<textvn_session::SessionCommand>,
+}
+
+#[cfg(windows)]
+impl DriveApplySession {
+    pub fn new(
+        shared: Rc<TsfShared>,
+        ctx: ITfContext,
+        cmds: Vec<textvn_session::SessionCommand>,
+    ) -> Self {
+        Self {
+            _guard: ObjGuard::new(),
+            shared,
+            ctx,
+            cmds,
+        }
+    }
+}
+
+#[cfg(windows)]
+impl ITfEditSession_Impl for DriveApplySession_Impl {
+    fn DoEditSession(&self, ec: u32) -> Result<()> {
+        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let shared = &*self.shared;
+            let mut comp = shared
+                .composition
+                .try_borrow_mut()
+                .ok()
+                .and_then(|mut c| c.take());
+            shared.absorb_termination(&mut comp);
+            if let Some(sel) = selection_range(&self.ctx, ec) {
+                let applied = crate::drive::plan_from_commands(&self.cmds, comp.is_some());
+                if drive_apply_plans(&self.shared, &self.ctx, ec, &sel, &mut comp, &applied)
+                    .is_err()
+                {
+                    finish(ec, &mut comp, shared);
+                }
+            }
+            if let Ok(mut slot) = shared.composition.try_borrow_mut() {
+                *slot = comp;
+            }
+        }));
+        Ok(())
+    }
 }
 
 /// Áp kế hoạch vào document. Lỗi bất kỳ → `Err` để caller fail-open.
