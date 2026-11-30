@@ -890,6 +890,20 @@ fn read_state() -> Result<State, String> {
 }
 
 /// Đọc–kiểm–ghi dưới MỘT khoá độc quyền (không có cửa sổ tranh chấp giữa hai agent).
+/// E123: hai sự kiện giống hệt nhau trong cùng một giây (vd. `extend` hai lần liền) thành hai DÒNG giống hệt ⇒
+/// vi phạm bất biến E110 (append-only: mỗi dòng một lần) và guard chặn mọi commit board sau đó. Dòng sắp ghi trùng một
+/// dòng đã có ⇒ thêm `seq` = số nhỏ nhất làm nó khác (sự kiện vẫn được ghi, không mất).
+#[must_use]
+pub fn unique_event(mut ev: Event, existing: &str) -> Event {
+    let lines: std::collections::HashSet<&str> = existing.lines().map(str::trim_end).collect();
+    let mut seq = 1u32;
+    while lines.contains(encode(&ev).as_str()) {
+        seq += 1;
+        ev.insert("seq".into(), seq.to_string());
+    }
+    ev
+}
+
 fn append(ev: Event) -> Result<Event, String> {
     let path = board_path();
     if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
@@ -907,7 +921,7 @@ fn append(ev: Event) -> Result<Event, String> {
     f.seek(SeekFrom::Start(0)).map_err(|e| e.to_string())?;
     f.read_to_string(&mut text).map_err(|e| e.to_string())?;
     let st = derive(parse_all(&text));
-    let ev = validate(&st, ev, now_epoch())?;
+    let ev = unique_event(validate(&st, ev, now_epoch())?, &text);
     let mut line = encode(&ev);
     line.push('\n');
     if !text.is_empty() && !text.ends_with('\n') {
@@ -1921,5 +1935,25 @@ mod tests {
         assert!(needs_reply(&t, "a"), "bị tiếp quản task phải biết ngay");
         t.insert("takeover_from".into(), "z".into());
         assert!(!needs_reply(&t, "a"));
+    }
+
+    /// E123: sự kiện giống hệt một dòng đã có ⇒ thêm `seq` cho khác (không mất sự kiện, không sinh dòng trùng E110).
+    #[test]
+    fn e123_append_khong_bao_gio_ghi_dong_trung() {
+        let mut e = Event::new();
+        e.insert("ts".into(), "2026-11-30T07:25:56Z".into());
+        e.insert("agent".into(), "a".into());
+        e.insert("kind".into(), "extend".into());
+        let first = encode(&e);
+        // Chưa có dòng trùng ⇒ giữ nguyên.
+        assert_eq!(unique_event(e.clone(), "khác\n"), e);
+        // Đã có ⇒ seq=2; đã có cả seq=2 ⇒ seq=3.
+        let two = unique_event(e.clone(), &format!("{first}\n"));
+        assert_eq!(field(&two, "seq"), "2");
+        let second = encode(&two);
+        let three = unique_event(e.clone(), &format!("{first}\n{second}\n"));
+        assert_eq!(field(&three, "seq"), "3");
+        let text = format!("{first}\n{second}\n{}\n", encode(&three));
+        assert!(duplicate_lines(&text).is_empty(), "không còn dòng trùng");
     }
 }
