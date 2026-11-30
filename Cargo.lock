@@ -346,6 +346,7 @@ dependencies = [
  "libc",
  "textvn-config",
  "textvn-core",
+ "textvn-ipc",
  "textvn-session",
  "wayland-client",
  "wayland-protocols",

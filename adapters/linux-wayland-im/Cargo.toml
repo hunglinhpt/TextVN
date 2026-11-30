@@ -17,6 +17,8 @@ path = "src/main.rs"
 textvn-session = { path = "../../session" }
 textvn-core = { path = "../../core" }
 textvn-config = { path = "../../config" }
+# WL-2: theo khay (state.json + IPC) bằng CÙNG máy trạng thái `textvn_ipc::client::IpcClientState`.
+textvn-ipc = { path = "../../ipc" }
 
 # E117: phần Wayland thật (giao thức + libxkbcommon — cần `libxkbcommon-dev` lúc LINK) chỉ build khi bật feature
 # `wayland`. Mặc định tắt ⇒ `cargo test --workspace` trên MỌI runner Linux (ci-shared, ci-linux, release, distro E2E)

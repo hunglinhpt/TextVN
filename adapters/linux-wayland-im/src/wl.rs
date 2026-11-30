@@ -4,7 +4,9 @@
 //! keycode → keysym (libxkbcommon) → `(vk, ch, mods)` (`textvn_session::xkb`) → `Session::event` →
 //! `apply::Applier` → request giao thức. G8: không bao giờ log phím/chữ (chỉ trạng thái/lỗi).
 
+use std::io::{Read, Write};
 use std::os::fd::{AsFd, AsRawFd, OwnedFd};
+use std::os::unix::net::UnixStream;
 use std::time::{Duration, Instant};
 
 use textvn_session::compose::ComposePolicy;
@@ -25,6 +27,16 @@ use wayland_protocols_misc::zwp_virtual_keyboard_v1::client::{
 use xkbcommon::xkb;
 
 use crate::apply::{Applier, ImRequest};
+use crate::tray::{self, TraySync};
+
+/// WL-2: chu kỳ kiểm `state.json`/`config.json` (một `stat`) và nối lại khay khi mất kết nối.
+const TRAY_TICK: Duration = Duration::from_secs(1);
+
+/// WL-2: kết nối IPC tới khay (socket Unix, không chặn).
+struct TraySock {
+    stream: UnixStream,
+    frames: textvn_ipc::client::FrameBuffer,
+}
 
 /// `zwp_text_input_v3.content_purpose.password` (8) — ô mật khẩu ⇒ session passthrough (S3).
 const PURPOSE_PASSWORD: u32 = 8;
@@ -76,6 +88,12 @@ struct State {
     /// E124: config đầy đủ (engine + Trợ lý) — trước đây chỉ giữ `EngineOptions` ⇒ Trợ lý không bao giờ chạy.
     config: textvn_config::Config,
     unavailable: bool,
+    /// WL-2: chế độ Việt/Anh + Trợ lý theo khay (`state.json` + IPC), đưa vào session bằng `SessionEvent::Ipc`.
+    tray: TraySync,
+    tray_sock: Option<TraySock>,
+    tray_backoff: textvn_ipc::client::ReconnectBackoff,
+    tray_reconnect_at: Instant,
+    tray_tick_at: Instant,
 }
 
 fn load_config() -> textvn_config::Config {
@@ -119,7 +137,163 @@ impl State {
                         .push((id, Instant::now() + Duration::from_millis(u64::from(ms))));
                 }
                 ImRequest::TimerCancel { id } => self.timers.retain(|(t, _)| *t != id),
+                ImRequest::Ipc(m) => self.tray_send(&m),
+                ImRequest::Mode(vi_on) => self.mode_changed(vi_on),
             }
+        }
+    }
+
+    // ---- WL-2: khay (state.json + IPC) ----
+
+    /// Session đổi chế độ (phím tắt) ⇒ lưu `state.json` (hấp thụ lần ghi của chính mình) + báo khay — như
+    /// `drive_op_mode` của IBus. Trạng thái do session quyết; ở đây chỉ lưu và báo.
+    fn mode_changed(&mut self, vi_on: bool) {
+        self.tray.local_vi(vi_on);
+        if let Some(p) = textvn_config::textvn_file_path("state.json") {
+            if tray::write_state_bool(&p, tray::STATE_KEY_VI, vi_on).is_ok() {
+                self.tray.absorb_state_write(&p);
+            }
+        }
+        self.tray_send(&textvn_ipc::Message::ToggleViEn {
+            app_id: textvn_ipc::client::GLOBAL_APP_ID.to_owned(),
+            enabled: vi_on,
+        });
+    }
+
+    fn tray_send(&mut self, m: &textvn_ipc::Message) {
+        let Some(sock) = self.tray_sock.as_mut() else {
+            return;
+        };
+        let Ok(frame) = textvn_ipc::encode_frame(m) else {
+            return;
+        };
+        if sock.stream.write_all(&frame).is_err() {
+            self.tray_drop();
+        }
+    }
+
+    fn tray_drop(&mut self) {
+        self.tray_sock = None;
+        self.tray_reconnect_at = Instant::now() + self.tray_backoff.next_delay();
+    }
+
+    fn tray_connect(&mut self) {
+        if self.tray_sock.is_some() || Instant::now() < self.tray_reconnect_at {
+            return;
+        }
+        let env = |k: &str| std::env::var(k).ok();
+        // SAFETY: getuid không lỗi, không đụng bộ nhớ.
+        let uid = unsafe { libc::getuid() };
+        let path = textvn_ipc::client::resolve_linux_socket_path(
+            env("TEXTVN_IPC_SOCKET").as_deref(),
+            env("XDG_RUNTIME_DIR").as_deref(),
+            env("XDG_CONFIG_HOME").as_deref(),
+            env("HOME").as_deref(),
+            uid,
+        );
+        let Ok(mut stream) = UnixStream::connect(&path) else {
+            self.tray_reconnect_at = Instant::now() + self.tray_backoff.next_delay();
+            return;
+        };
+        if stream
+            .write_all(&tray::handshake(std::process::id()))
+            .is_err()
+            || stream.set_nonblocking(true).is_err()
+        {
+            self.tray_reconnect_at = Instant::now() + self.tray_backoff.next_delay();
+            return;
+        }
+        self.tray_backoff.reset();
+        self.tray_sock = Some(TraySock {
+            stream,
+            frames: textvn_ipc::client::FrameBuffer::new(),
+        });
+        eprintln!("textvn-wayland-im: đã nối khay (IPC)");
+    }
+
+    /// Đọc mọi frame đang có từ khay; mất kết nối ⇒ hẹn nối lại.
+    fn tray_read(&mut self) {
+        let mut buf = [0u8; 4096];
+        let mut msgs = Vec::new();
+        let mut lost = false;
+        if let Some(sock) = self.tray_sock.as_mut() {
+            loop {
+                match sock.stream.read(&mut buf) {
+                    Ok(0) => {
+                        lost = true;
+                        break;
+                    }
+                    Ok(n) => sock.frames.push(&buf[..n]),
+                    Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => break,
+                    Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
+                    Err(_) => {
+                        lost = true;
+                        break;
+                    }
+                }
+            }
+            loop {
+                match sock.frames.next_frame() {
+                    Ok(Some(m)) => msgs.push(m),
+                    Ok(None) => break,
+                    Err(_) => {
+                        lost = true;
+                        break;
+                    }
+                }
+            }
+        }
+        if lost {
+            self.tray_drop();
+        }
+        let mut reload = false;
+        for m in &msgs {
+            reload |= self.tray.apply_ipc(m);
+        }
+        if reload {
+            self.reload_config();
+        }
+        self.tray_feed();
+    }
+
+    /// Chu kỳ chậm: `state.json` / `config.json` đổi (bảng cài đặt, khay không chạy) + nối lại khay.
+    fn tray_tick(&mut self) {
+        let now = Instant::now();
+        if now < self.tray_tick_at {
+            return;
+        }
+        self.tray_tick_at = now + TRAY_TICK;
+        self.tray_poll_files();
+        self.tray_connect();
+    }
+
+    fn tray_poll_files(&mut self) {
+        if let Some(p) = textvn_config::textvn_file_path("state.json") {
+            self.tray.poll_state(&p);
+        }
+        if let Some(p) = textvn_config::config_path() {
+            if self.tray.poll_config(&p) {
+                self.reload_config();
+            }
+        }
+        self.tray_feed();
+    }
+
+    fn reload_config(&mut self) {
+        self.config = load_config();
+        if let Some(s) = self.session.as_mut() {
+            // E124: engine + Trợ lý từ MỘT config.
+            s.configure(self.config.clone());
+        }
+    }
+
+    /// Đưa phần trạng thái khay ĐỔI vào session (session quyết định chế độ & Trợ lý).
+    fn tray_feed(&mut self) {
+        if self.session.is_none() {
+            return;
+        }
+        for m in self.tray.session_events() {
+            self.feed(SessionEvent::Ipc(m), None);
         }
     }
 
@@ -154,6 +328,9 @@ impl State {
                     terminal: false,
                 });
                 self.session = Some(s);
+                // WL-2: session mới ⇒ theo khay ngay (state.json mới nhất + trạng thái IPC đã biết).
+                self.tray.session_reset();
+                self.tray_poll_files();
                 if self.grab.is_none() {
                     self.grab = Some(self.im.grab_keyboard(qh, ()));
                 }
@@ -246,7 +423,9 @@ impl State {
         let now = Instant::now();
         self.timers
             .iter()
-            .map(|(_, at)| at.saturating_duration_since(now).as_millis().min(60_000) as i32)
+            .map(|(_, at)| *at)
+            .chain(std::iter::once(self.tray_tick_at))
+            .map(|at| at.saturating_duration_since(now).as_millis().min(60_000) as i32)
             .min()
             .unwrap_or(-1)
     }
@@ -299,6 +478,14 @@ pub fn run() -> Result<(), String> {
         forwarded: Vec::new(),
         config: load_config(),
         unavailable: false,
+        tray: TraySync::new(),
+        tray_sock: None,
+        tray_backoff: textvn_ipc::client::ReconnectBackoff::new(
+            Duration::from_millis(500),
+            Duration::from_secs(30),
+        ),
+        tray_reconnect_at: Instant::now(),
+        tray_tick_at: Instant::now(),
     };
     eprintln!("textvn-wayland-im: sẵn sàng (input-method-v2)");
     while !state.unavailable {
@@ -308,23 +495,38 @@ pub fn run() -> Result<(), String> {
             .map_err(|e| format!("dispatch: {e}"))?;
         if let Some(guard) = queue.prepare_read() {
             let fd = guard.connection_fd().as_raw_fd();
-            let mut pfd = libc::pollfd {
-                fd,
-                events: libc::POLLIN,
-                revents: 0,
-            };
-            // SAFETY: một pollfd hợp lệ trên stack, fd sống trong suốt lời gọi (guard giữ kết nối).
-            let n = unsafe { libc::poll(&mut pfd, 1, state.next_timeout_ms()) };
-            if n > 0 {
+            // WL-2: chờ cả socket khay (nếu đang nối) cùng fd Wayland.
+            let tray_fd = state.tray_sock.as_ref().map(|t| t.stream.as_raw_fd());
+            let mut pfds = [
+                libc::pollfd {
+                    fd,
+                    events: libc::POLLIN,
+                    revents: 0,
+                },
+                libc::pollfd {
+                    fd: tray_fd.unwrap_or(-1),
+                    events: libc::POLLIN,
+                    revents: 0,
+                },
+            ];
+            let nfds: libc::nfds_t = if tray_fd.is_some() { 2 } else { 1 };
+            // SAFETY: mảng pollfd hợp lệ trên stack, các fd sống trong suốt lời gọi (guard giữ kết nối Wayland,
+            // `state.tray_sock` giữ socket khay).
+            let n = unsafe { libc::poll(pfds.as_mut_ptr(), nfds, state.next_timeout_ms()) };
+            if n > 0 && pfds[0].revents != 0 {
                 guard.read().map_err(|e| format!("đọc Wayland: {e}"))?;
             } else {
                 drop(guard);
+            }
+            if n > 0 && tray_fd.is_some() && pfds[1].revents != 0 {
+                state.tray_read();
             }
         }
         queue
             .dispatch_pending(&mut state)
             .map_err(|e| format!("dispatch: {e}"))?;
         state.fire_timers();
+        state.tray_tick();
         state.run_idle();
     }
     Err("compositor báo bộ gõ không khả dụng (đã có input method khác)".into())

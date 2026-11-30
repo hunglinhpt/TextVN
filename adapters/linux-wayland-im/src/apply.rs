@@ -52,6 +52,10 @@ pub enum ImRequest {
         /// Định danh timer của session.
         id: TimerId,
     },
+    /// WL-2: message cho khay (vd. `AssistReport`) — gửi qua socket IPC nếu đang nối.
+    Ipc(textvn_ipc::Message),
+    /// WL-2: chế độ Việt/Anh vừa đổi trong session (phím tắt) — lưu `state.json` + báo khay như IBus/Fcitx5.
+    Mode(bool),
 }
 
 /// Trạng thái áp lệnh của một ô nhập (focus).
@@ -191,9 +195,12 @@ impl Applier {
                     out.push(ImRequest::TimerStart { id: *id, ms: *ms })
                 }
                 SessionCommand::TimerCancel { id } => out.push(ImRequest::TimerCancel { id: *id }),
+                // WL-2: khay nhận báo cáo Trợ lý / chế độ như IBus/Fcitx5.
+                SessionCommand::Ipc(m) => out.push(ImRequest::Ipc(m.clone())),
+                SessionCommand::ModeIndicator { vi_on } => out.push(ImRequest::Mode(*vi_on)),
                 // EatKey: không gửi gì (phím bị ăn). Ghost: input-method-v2 không có chữ mờ tại caret
-                // (`Caps::inline_ghost = false`). Trợ lý/IPC/chỉ báo chế độ: chưa có UI trên wlroots
-                // (WL-1 sau) — không được tự suy luận thay session.
+                // (`Caps::inline_ghost = false`). Bảng Trợ lý: chưa có UI trên wlroots — không được tự suy
+                // luận thay session.
                 _ => {}
             }
         }

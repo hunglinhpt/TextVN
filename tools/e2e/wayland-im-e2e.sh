@@ -110,10 +110,18 @@ stop_im
 start_im '{"config_version":1,"auto_capitalize":false,"assist":{"mode":"autocorrect","auto_fix":"safe"}}'
 run_case "tooi tooi ddi hojc." "Tôi đi học."
 
+# WL-2 (E126): IM theo KHAY qua `state.json` (cùng tệp IBus/Fcitx5/khay ghi) — trước WL-2 IM Wayland không đọc khay: tắt Trợ lý /
+# tắt tiếng Việt ở khay không có tác dụng. Mỗi `run_case` mở ô mới ⇒ session mới ⇒ IM đọc lại `state.json`.
+printf '{"global_enabled":true,"assist_enabled":false}\n' >"$XDG_CONFIG_HOME/TextVN/state.json"
+run_case "tooi tooi ddi hojc." "tôi tôi đi học."
+printf '{"global_enabled":false,"assist_enabled":true}\n' >"$XDG_CONFIG_HOME/TextVN/state.json"
+run_case "tieengs " "tieengs "
+stop_im
+
 if [ "$fail" -ne 0 ]; then
     echo "--- im.log"; cat "$E2E_WORK/im.log"
     echo "--- sway.log (cuối)"; tail -40 "$E2E_WORK/sway.log"
     echo "::error::WL-1 e2e Wayland: $fail ca đỏ"
     exit 1
 fi
-echo "✅ WL-1 e2e Wayland input-method-v2: đối chứng (tắt tiếng Việt ⇒ phím thô) + 3/3 ca gõ Telex + Trợ lý Mode 2 tự sửa (SF-22) (Sway headless + text-input-v3 + wtype)"
+echo "✅ WL-1 e2e Wayland input-method-v2: đối chứng (tắt tiếng Việt ⇒ phím thô) + 3/3 ca gõ Telex + Trợ lý Mode 2 tự sửa (SF-22) + theo khay qua state.json: tắt Trợ lý / tắt tiếng Việt (WL-2) (Sway headless + text-input-v3 + wtype)"

@@ -136,6 +136,7 @@
 | E123 | project-common-errors | `test:board/src/lib.rs::e123_append_khong_bao_gio_ghi_dong_trung` · `gate:board/src/lib.rs` |
 | E124 | project-common-errors | `test:session/tests/config_single_source.rs::e124_adapter_khong_dung_session_tach_doi_engine_va_tro_ly` · `test:session/tests/config_single_source.rs::e124_with_config_bat_tro_ly_mode2_nhu_wayland` · `gate:tools/e2e/wayland-im-e2e.sh` |
 | E125 | project-common-errors | `test:adapters/linux-common/tests/test_drive.c::test_assist_kill_switch_e125` · `test:session/tests/assist_kill_switch.rs::sf16c_kill_switch_tat_khong_hen_tu_sua_va_bat_lai_nhu_cu` |
+| E126 | project-common-errors | `test:adapters/linux-wayland-im/src/tray.rs::wl2_poll_state_ghi_doc_va_hap_thu` · `test:adapters/linux-wayland-im/tests/apply.rs::wl2_bao_cao_tro_ly_va_che_do_den_khay` · `gate:tools/e2e/wayland-im-e2e.sh` |
 | R1 | release-process | `process:sự cố phát hành — xử lý theo bảng R ở docs/release/release-process.md` |
 | R2 | release-process | `process:sự cố phát hành — xử lý theo bảng R ở docs/release/release-process.md` |
 | R2-100 | CHANGELOG | `test:cli/src/register.rs::languages_added_by_textvn_are_tracked_and_removed_only_when_unused` |

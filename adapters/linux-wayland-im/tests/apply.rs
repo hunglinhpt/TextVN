@@ -153,3 +153,20 @@ fn wl1_thu_hoi_preedit_va_lenh_khong_doi_van_ban() {
         }]
     );
 }
+
+#[test]
+fn wl2_bao_cao_tro_ly_va_che_do_den_khay() {
+    // WL-2: trước đây `SessionCommand::Ipc` / `ModeIndicator` bị bỏ (`_ => {}`) ⇒ khay Wayland không biết chế độ
+    // đổi bằng phím tắt và không nhận báo cáo Trợ lý.
+    let report = textvn_ipc::Message::AssistReport {
+        issues: Vec::new(),
+        auto_fixed: 1,
+    };
+    let mut a = Applier::new();
+    let out = a.apply(&[
+        SessionCommand::ModeIndicator { vi_on: false },
+        SessionCommand::Ipc(report.clone()),
+        SessionCommand::EatKey,
+    ]);
+    assert_eq!(out, vec![ImRequest::Mode(false), ImRequest::Ipc(report)]);
+}
