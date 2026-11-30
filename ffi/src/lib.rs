@@ -1940,6 +1940,35 @@ pub extern "C" fn ime_session_reload_config(
     session_abi::ime_session_reload_config_impl(s, json, len)
 }
 
+/// SF-16 / SF-15 (cutover): ngữ cảnh ô của phím sắp tới (vi_on < 0 = giữ nguyên chế độ).
+#[no_mangle]
+#[allow(clippy::too_many_arguments)]
+pub extern "C" fn ime_session_set_context(
+    s: *mut ime_session,
+    vi_on: i32,
+    secure: i32,
+    role: u32,
+    caps: u32,
+    engine_hint: i64,
+    app_id: *const u8,
+    app_id_len: usize,
+    strategy_hint: i64,
+    non_preedit: i32,
+) -> i32 {
+    session_abi::ime_session_set_context_impl(
+        s,
+        vi_on,
+        secure,
+        role,
+        caps,
+        engine_hint,
+        app_id,
+        app_id_len,
+        strategy_hint,
+        non_preedit,
+    )
+}
+
 /// LOOP-1 phần 2b: bật/tắt đường chậm của session (adapter gọi `ime_session_poll_idle` lúc rảnh).
 #[no_mangle]
 pub extern "C" fn ime_session_set_idle_poll(s: *mut ime_session, on: i32) -> i32 {

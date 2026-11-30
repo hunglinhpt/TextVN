@@ -94,18 +94,6 @@ pub struct Legacy<'a> {
     pub vi_on_after: bool,
 }
 
-/// Ngữ cảnh ô đã gửi session (đổi ⇒ gửi lại).
-#[derive(Debug, Clone, PartialEq, Eq)]
-struct FieldCtx {
-    secure: bool,
-    role: u32,
-    caps: u32,
-    hint: i64,
-    app_id: String,
-    strategy_hint: i64,
-    non_preedit: bool,
-}
-
 /// Bóng session có engine của một ngữ cảnh nhập (thread TSF, input context Linux, controller IMK).
 pub struct EngineShadow {
     session: Session,
@@ -116,7 +104,6 @@ pub struct EngineShadow {
     pub mismatches: u32,
     pub resyncs: u32,
     vi_on: Option<bool>,
-    field: Option<FieldCtx>,
     preedit: String,
     route: Route,
     legacy_del: u32,
@@ -173,7 +160,6 @@ impl EngineShadow {
             mismatches: 0,
             resyncs: 0,
             vi_on: None,
-            field: None,
             preedit: String::new(),
             route: Route::Feed,
             legacy_del: 0,
@@ -245,26 +231,16 @@ impl EngineShadow {
         strategy_hint: i64,
         non_preedit: bool,
     ) {
-        let ctx = FieldCtx {
+        // SF-16: một nguồn với C ABI `ime_session_set_context` (Session::set_key_context — có khử lặp).
+        let imk = self.policy == ShadowPolicy::Imk;
+        self.session.set_key_context(crate::KeyContext {
             secure,
             role,
             caps,
             hint,
             app_id: app_id.to_owned(),
-            strategy_hint,
-            non_preedit,
-        };
-        if self.field.as_ref() == Some(&ctx) {
-            return;
-        }
-        let imk = self.policy == ShadowPolicy::Imk;
-        if let Some(h) = self.session.host_mut() {
-            h.set_field(secure, role, caps, hint, app_id);
-            if imk {
-                h.set_imk_strategy(output_strategy(strategy_hint, non_preedit));
-            }
-        }
-        self.field = Some(ctx);
+            imk_strategy: imk.then_some((strategy_hint, non_preedit)),
+        });
     }
 
     /// Nhánh của phím hiện tại (chỉ nâng mức).

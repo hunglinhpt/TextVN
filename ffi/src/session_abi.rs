@@ -170,6 +170,8 @@ impl Default for ime_session_out_v1 {
 #[allow(non_camel_case_types)]
 pub struct ime_session {
     session: Session,
+    /// SF-16: session macOS (`IME_SCAP_POLICY_IMK`) ⇒ `ime_session_set_context` áp cả chiến lược xuất.
+    imk: bool,
 }
 
 fn caps_from_bits(b: u32) -> Caps {
@@ -384,7 +386,11 @@ pub(crate) fn ime_session_new_impl(
         if let Some(h) = session.host_mut() {
             h.set_assist_settings(assist);
         }
-        (Box::into_raw(Box::new(ime_session { session })), status)
+        let imk = engine && cfg.caps & IME_SCAP_POLICY_IMK != 0;
+        (
+            Box::into_raw(Box::new(ime_session { session, imk })),
+            status,
+        )
     })) {
         Ok((p, status)) => {
             unsafe { *out = p };
@@ -448,6 +454,48 @@ pub(crate) fn ime_session_event_impl(
             out.count = 0;
             IME_ERR_INTERNAL
         }
+    }
+}
+
+/// SF-16 / SF-15 (cutover): ngữ cảnh ô của phím sắp tới — chế độ Việt/Anh (`vi_on < 0` = giữ nguyên), ô secure,
+/// vai trò, caps engine, hint engine, app id, và (session IMK) chiến lược xuất `(strategy_hint, non_preedit)`.
+/// Một nguồn với bóng (`Session::set_key_context`, G22). Không đổi ⇒ không làm gì.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn ime_session_set_context_impl(
+    s: *mut ime_session,
+    vi_on: i32,
+    secure: i32,
+    role: u32,
+    caps: u32,
+    engine_hint: i64,
+    app_id: *const u8,
+    app_id_len: usize,
+    strategy_hint: i64,
+    non_preedit: i32,
+) -> i32 {
+    if s.is_null() {
+        return IME_ERR_INVALID_ARG;
+    }
+    let Some(app) = (unsafe { borrow_str(app_id, app_id_len) }) else {
+        return IME_ERR_INVALID_ARG;
+    };
+    let s = unsafe { &mut *s };
+    let imk = s.imk;
+    match catch_unwind(AssertUnwindSafe(|| {
+        if vi_on >= 0 && s.session.vi_on() != (vi_on != 0) {
+            s.session.set_vi_on(vi_on != 0);
+        }
+        s.session.set_key_context(textvn_session::KeyContext {
+            secure: secure != 0,
+            role,
+            caps,
+            hint: engine_hint,
+            app_id: app.to_owned(),
+            imk_strategy: imk.then_some((strategy_hint, non_preedit != 0)),
+        });
+    })) {
+        Ok(()) => IME_OK,
+        Err(_) => IME_ERR_INTERNAL,
     }
 }
 
@@ -543,7 +591,7 @@ mod tests {
     use super::*;
     use crate::{
         ime_session_event, ime_session_free, ime_session_new, ime_session_poll_idle,
-        ime_session_reload_config, ime_session_set_idle_poll,
+        ime_session_reload_config, ime_session_set_context, ime_session_set_idle_poll,
     };
     use textvn_session::AssistItem;
 
@@ -616,6 +664,53 @@ mod tests {
             }
         }
         (commits, last)
+    }
+
+    /// SF-16: `ime_session_set_context` — tắt tiếng Việt qua ngữ cảnh ⇒ không biến đổi Telex; bật lại ⇒
+    /// gõ Telex như cũ; `vi_on = -1` giữ nguyên; app id sai UTF-8 / NULL handle ⇒ lỗi tham số.
+    #[test]
+    fn sf16_abi_set_context_vi_on_va_tham_so() {
+        let (s, rc) = engine_session(
+            IME_SCAP_PREEDIT,
+            r#"{"config_version":1,"auto_capitalize":false}"#,
+        );
+        assert_eq!(rc, IME_OK);
+        let app = "com.apple.TextEdit";
+        let set = |s, vi: i32| {
+            ime_session_set_context(s, vi, 0, 0, 0, -1, app.as_ptr(), app.len(), -1, 0)
+        };
+        assert_eq!(set(s, 0), IME_OK);
+        // Tắt tiếng Việt: không biến đổi Telex (phím có thể vẫn qua engine cho dự đoán tiếng Anh — E98).
+        let (commits, _) = type_abi(s, "vieejt ");
+        assert!(
+            !commits.contains("việt"),
+            "tiếng Việt tắt ⇒ không biến đổi Telex: {commits:?}"
+        );
+        assert_eq!(set(s, 1), IME_OK);
+        assert_eq!(set(s, -1), IME_OK, "giữ nguyên chế độ");
+        let (commits, _) = type_abi(s, "vieejt ");
+        assert!(commits.contains("việt"), "bật lại ⇒ gõ Telex: {commits:?}");
+        let bad = [0xffu8, 0xfe];
+        assert_eq!(
+            ime_session_set_context(s, 1, 0, 0, 0, -1, bad.as_ptr(), bad.len(), -1, 0),
+            IME_ERR_INVALID_ARG
+        );
+        assert_eq!(
+            ime_session_set_context(
+                std::ptr::null_mut(),
+                1,
+                0,
+                0,
+                0,
+                -1,
+                app.as_ptr(),
+                app.len(),
+                -1,
+                0
+            ),
+            IME_ERR_INVALID_ARG
+        );
+        ime_session_free(s);
     }
 
     /// LOOP-1 phần 2b: đường ống C ABI — bật đường chậm ⇒ Timer idle chỉ xếp việc (`pending`), phím mới huỷ,

@@ -413,6 +413,26 @@ pub struct Session {
     idle: idle::IdleQueue<SlowJob>,
     /// LOOP-1: adapter đã nhận gọi [`Session::poll_idle`] lúc rảnh (mặc định `false` = chạy ngay trong `event`).
     idle_poll: bool,
+    /// SF-16: ngữ cảnh ô đã áp gần nhất (đổi ⇒ áp lại; không đổi ⇒ bỏ qua).
+    key_ctx: Option<KeyContext>,
+}
+
+/// SF-16 / SF-15 (cutover): ngữ cảnh ô adapter đo ở MỖI phím — MỘT nguồn cho shadow và C ABI
+/// `ime_session_set_context` (G22). Trước cutover chỉ bóng nhận (qua `ime_shadow_set_context`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct KeyContext {
+    /// Ô mật khẩu/secure (S3).
+    pub secure: bool,
+    /// Vai trò ô (field-detect, `IME_FIELD_*`).
+    pub role: u32,
+    /// Năng lực ngữ cảnh engine (`IME_CAP_*`).
+    pub caps: u32,
+    /// Hint engine (`ime_context_v1.hint`, −1 = không rõ).
+    pub hint: i64,
+    /// Định danh app (G8: không phải nội dung gõ).
+    pub app_id: String,
+    /// IMK: `(ime_strategy_resolve, config.non_preedit)` ⇒ chiến lược xuất; `None` = TSF/Linux.
+    pub imk_strategy: Option<(i64, bool)>,
 }
 
 /// LOOP-1: chi phí khai báo của một lần kiểm câu trợ lý (ngân sách perf spec trợ lý: p99 ≤ 10 ms / 256 ký tự).
@@ -452,6 +472,7 @@ impl Session {
             host: None,
             idle: idle::IdleQueue::new(),
             idle_poll: false,
+            key_ctx: None,
         }
     }
 
@@ -537,6 +558,22 @@ impl Session {
     #[must_use]
     pub fn toggle_state(&self) -> &ToggleState {
         &self.toggle
+    }
+
+    /// SF-16: áp ngữ cảnh ô của phím sắp tới cho engine do session sở hữu (`set_field` + chiến lược IMK).
+    /// Ngữ cảnh không đổi ⇒ không làm gì. Trả `true` nếu đã áp. `FocusIn` giữ nguyên hành vi (lc_drive, Wayland).
+    pub fn set_key_context(&mut self, ctx: KeyContext) -> bool {
+        if self.key_ctx.as_ref() == Some(&ctx) {
+            return false;
+        }
+        if let Some(h) = self.host.as_deref_mut() {
+            h.set_field(ctx.secure, ctx.role, ctx.caps, ctx.hint, &ctx.app_id);
+            if let Some((strategy_hint, non_preedit)) = ctx.imk_strategy {
+                h.set_imk_strategy(imk_host::output_strategy(strategy_hint, non_preedit));
+            }
+        }
+        self.key_ctx = Some(ctx);
+        true
     }
 
     /// LOOP-1: adapter gọi [`Session::poll_idle`] lúc rảnh ⇒ việc tốn kém (kiểm câu lúc dừng gõ) rời

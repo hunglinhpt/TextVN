@@ -411,6 +411,12 @@ void         ime_session_free(ime_session *s);
 int32_t      ime_session_event(ime_session *s, const ime_session_event_v1 *ev,
                                ime_session_out_v1 *out);
 int32_t      ime_session_reload_config(ime_session *s, const uint8_t *json, size_t len);
+/* SF-16/SF-15 (cutover): ngữ cảnh ô của phím sắp tới — vi_on (< 0 = giữ nguyên), secure, role (IME_FIELD_*),
+ * caps (IME_CAP_*), engine_hint, app_id; session IMK áp thêm chiến lược xuất (strategy_hint, non_preedit).
+ * Không đổi ⇒ không làm gì. FOCUS_IN giữ nguyên hành vi. */
+int32_t      ime_session_set_context(ime_session *s, int32_t vi_on, int32_t secure, uint32_t role,
+                                     uint32_t caps, int64_t engine_hint, const uint8_t *app_id,
+                                     size_t app_id_len, int64_t strategy_hint, int32_t non_preedit);
 /* LOOP-1 (P0-8 §7): đường chậm — bật thì Timer kiểm câu chỉ xếp việc; adapter gọi poll lúc rảnh với
  * ngân sách µs (chi phí khai báo). pending (NULL được) = còn việc chờ. Lệnh ghi vào out như ime_session_event. */
 int32_t      ime_session_set_idle_poll(ime_session *s, int32_t on);
