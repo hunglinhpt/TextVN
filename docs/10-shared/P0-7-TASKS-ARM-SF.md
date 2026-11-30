@@ -233,6 +233,15 @@ shadow đủ trường, 0 lệch e2e + corpus). Adapter C gọi `ime_session_eve
 `TEXTVN_SESSION_LEGACY=1` một bản rồi xoá (bước 5b); idle poll LOOP-1 (`ime_session_set_idle_poll` + nguồn idle).
 Acceptance: e2e xfce-x11 (IBus) + xfce-x11-fcitx5 + tarball 8 distro xanh ở chế độ session; ASan/UBSan xanh.
 
+**SF-15b · Fcitx5 chạy bằng session (M, Dep: SF-15)** — nối `adapters/linux-fcitx5` vào `lc_drive` sau
+`TEXTVN_SESSION_DRIVE=1` như IBus (SF-15 1c, ca62bb56): phím/focus/reset/timer/Trợ lý/chế độ; cache surrounding của
+Fcitx5 đổi (so text+cursor với lần trước) ⇒ `lc_drive_client_surrounding`; e2e `xfce-x11-fcitx5-drive`.
+Acceptance: e2e Fcitx5 X11 ở chế độ session xanh đủ ca (gõ, chuyển, Ctrl tap, Trợ lý + hoàn tác).
+
+**SF-15c · Linux bật session mặc định (M, Dep: SF-15b)** — đảo công tắc: session điều khiển IBus + Fcitx5 mặc định,
+mã cũ sau `TEXTVN_SESSION_LEGACY=1` một bản (P0-6 §6 bước 5); ngữ cảnh ô qua `ime_session_set_context`; idle poll
+LOOP-1 (`ime_session_set_idle_poll` + timer idle). Acceptance: e2e IBus/Fcitx5 + tarball 8 distro + ASan xanh ở mặc định.
+
 **SF-16 · Cutover macOS IMK — session điều khiển (L, Dep: SF-14)** — `TextVNInputController.handle` thực thi lệnh
 session (chiến lược Preedit/BackspaceType/…, `RetractPreedit`, trợ lý, Ctrl tap); mã cũ sau công tắc một bản;
 idle poll LOOP-1 trên timer IMK. Acceptance: `ShadowTests`/`TraceTests` chuyển sang khẳng định chữ ra từ session,
