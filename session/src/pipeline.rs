@@ -932,6 +932,8 @@ impl EngineHost {
         let plan = self
             .composer
             .key(key, &step_from_outcome(&outcome), true, out);
+        // LOOP-5: trả bộ đệm `insert`/`preedit` cho engine (phím biến đổi kế không cấp phát).
+        self.engine.recycle(outcome);
         if plan.reset_engine {
             self.engine.reset();
         }

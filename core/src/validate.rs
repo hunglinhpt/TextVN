@@ -83,8 +83,57 @@ fn lower(c: char) -> char {
     c.to_lowercase().next().unwrap_or(c)
 }
 
-fn lower_str(cs: &[char]) -> String {
-    cs.iter().copied().map(lower).collect()
+/// LOOP-5: khoá tra bảng (chữ thường, UTF-8) trên STACK — `is_valid_word` chạy ở mỗi ranh giới từ (auto-restore) nên
+/// không cấp phát `String` cho từng phần âm đầu / vần / âm cuối.
+struct Lower {
+    buf: [u8; LOWER_CAP],
+    len: usize,
+    overflow: bool,
+}
+
+/// Mọi mục bảng (`ONSETS`/`NUCLEI`/`CODAS`/`OPEN_NUCLEI`, ≤ 3 ký tự × 3 byte) ngắn hơn nhiều.
+const LOWER_CAP: usize = 48;
+
+impl Lower {
+    fn new(chars: impl Iterator<Item = char>) -> Self {
+        let mut k = Lower {
+            buf: [0; LOWER_CAP],
+            len: 0,
+            overflow: false,
+        };
+        for c in chars {
+            let n = c.len_utf8();
+            if k.len + n > LOWER_CAP {
+                k.overflow = true;
+                break;
+            }
+            c.encode_utf8(&mut k.buf[k.len..]);
+            k.len += n;
+        }
+        k
+    }
+
+    /// Chuỗi tra bảng. Tràn ⇒ một ký tự không thuộc bảng nào: chuỗi thật dài hơn mọi mục nên mọi phép so khớp đều sai —
+    /// cùng kết quả như so chuỗi đầy đủ.
+    fn as_str(&self) -> &str {
+        if self.overflow {
+            return "\u{FFFF}";
+        }
+        std::str::from_utf8(&self.buf[..self.len]).unwrap_or("\u{FFFF}")
+    }
+}
+
+fn lower_str(cs: &[char]) -> Lower {
+    Lower::new(cs.iter().copied().map(lower))
+}
+
+/// Vần đã bỏ dấu thanh, chữ thường (`unmark` rồi `lower`, như trước LOOP-5).
+fn nucleus_key(cs: &[char], st: Structure) -> Lower {
+    Lower::new(
+        cs[st.onset_end..=st.nucleus_end]
+            .iter()
+            .map(|&c| lower(unmark(c))),
+    )
 }
 
 /// Rule 1 — có ít nhất 1 nguyên âm.
@@ -99,11 +148,7 @@ pub fn valid_onset(cs: &[char], st: Structure) -> bool {
 
 /// Rule 3 — vần hợp lệ (bỏ dấu thanh trước khi tra bảng).
 pub fn valid_nucleus(cs: &[char], st: Structure) -> bool {
-    let nucleus: Vec<char> = cs[st.onset_end..=st.nucleus_end]
-        .iter()
-        .map(|&c| unmark(c))
-        .collect();
-    NUCLEI.contains(&lower_str(&nucleus).as_str())
+    NUCLEI.contains(&nucleus_key(cs, st).as_str())
 }
 
 /// Rule 4 — âm cuối hợp lệ.
@@ -116,16 +161,12 @@ pub fn valid_coda(cs: &[char], st: Structure) -> bool {
 /// 3 âm tiết đó — mở rộng `k` thành âm cuối chung sẽ biến từ Anh `hawk`, `dusk`, `tusk`,
 /// `husk` thành âm tiết Việt mà auto-restore không cứu được.
 fn place_name_k_coda(cs: &[char], st: Structure) -> bool {
-    if lower_str(&cs[st.nucleus_end + 1..]) != "k" {
+    if lower_str(&cs[st.nucleus_end + 1..]).as_str() != "k" {
         return false;
     }
     let onset = lower_str(&cs[..st.onset_end]);
-    let nucleus: Vec<char> = cs[st.onset_end..=st.nucleus_end]
-        .iter()
-        .map(|&c| unmark(c))
-        .collect();
     matches!(
-        (onset.as_str(), lower_str(&nucleus).as_str()),
+        (onset.as_str(), nucleus_key(cs, st).as_str()),
         ("đ" | "l", "ă") | ("b", "u")
     )
 }
@@ -142,7 +183,7 @@ pub fn tone_marks_ok(cs: &[char]) -> bool {
 /// `học`, `ích`, `đẹp`); không dấu, huyền, hỏi, ngã đều không có (`sỏt`, `pảt`, `tẽt`, `viêt`).
 pub fn stop_coda_tone_ok(cs: &[char], st: Structure) -> bool {
     let coda = lower_str(&cs[st.nucleus_end + 1..]);
-    if coda == "k" {
+    if coda.as_str() == "k" {
         // R2-172: địa danh viết cả thanh ngang (`Đăk Glei`) lẫn sắc (`Đắk Lắk`, `Búk`).
         return matches!(current_tone(cs), 0 | 1);
     }
@@ -162,11 +203,7 @@ pub fn coda_after_nucleus_ok(cs: &[char], st: Structure) -> bool {
     if st.nucleus_end + 1 >= cs.len() {
         return true;
     }
-    let nucleus: Vec<char> = cs[st.onset_end..=st.nucleus_end]
-        .iter()
-        .map(|&c| unmark(c))
-        .collect();
-    !OPEN_NUCLEI.contains(&lower_str(&nucleus).as_str())
+    !OPEN_NUCLEI.contains(&nucleus_key(cs, st).as_str())
 }
 
 /// Rule 8 — R2-169 (ngosen#959 `booots`, OpenKey#41): vần `oo` chỉ có trong âm tiết vay
@@ -174,11 +211,7 @@ pub fn coda_after_nucleus_ok(cs: &[char], st: Structure) -> bool {
 /// `boót`, `soo`, `toon` không phải âm tiết ⇒ `booots` + ranh giới trả về `boots` như
 /// x-unikey 1.0.4, trong khi mọi từ `oòng/oóc` thật vẫn gõ được.
 pub fn oo_coda_ok(cs: &[char], st: Structure) -> bool {
-    let nucleus: Vec<char> = cs[st.onset_end..=st.nucleus_end]
-        .iter()
-        .map(|&c| unmark(c))
-        .collect();
-    if lower_str(&nucleus) != "oo" {
+    if nucleus_key(cs, st).as_str() != "oo" {
         return true;
     }
     matches!(lower_str(&cs[st.nucleus_end + 1..]).as_str(), "ng" | "c")

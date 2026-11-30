@@ -478,3 +478,111 @@ fn loop5_engine_new_does_not_prealloc_hot_buffers() {
     );
     drop(e);
 }
+
+/// LOOP-5: gõ `text` (mỗi phím xong trả `Outcome` qua `Engine::recycle` như C ABI `ime_key` / `textvn-session`); hai
+/// lượt làm nóng (bảng tĩnh, bộ đệm), đo lượt ba. Trả (tổng cấp phát, phím có cấp phát).
+fn loop5_steady_allocs(opts: EngineOptions, text: &str) -> (usize, Vec<String>) {
+    let mut e = Engine::new(opts);
+    for _ in 0..2 {
+        for c in text.chars() {
+            let o = e.key(&key_down(c));
+            e.recycle(o);
+        }
+    }
+    let mut total = 0;
+    let mut where_ = Vec::new();
+    for (i, c) in text.chars().enumerate() {
+        let (o, n) = measure_allocs(|| e.key(&key_down(c)));
+        e.recycle(o);
+        if n > 0 {
+            where_.push(format!("#{i} {c:?}: {n}"));
+        }
+        total += n;
+    }
+    (total, where_)
+}
+
+/// LOOP-5 (P0-8 §7 "0 alloc/KeyDown"): câu tiếng Việt thật ở cấu hình MẶC ĐỊNH qua 3 kiểu gõ — phím biến đổi (dấu, mũ,
+/// móc, `đ`), ranh giới từ (auto-restore: `validate::is_valid_word`, `fold_effective_caps`, danh sách EN, thuật ngữ),
+/// dấu câu, tự viết hoa đầu câu — 0 cấp phát heap ở trạng thái ổn định. Trước LOOP-5: Telex 332 cấp phát / 73 phím
+/// (Space ~20 mỗi từ, phím biến đổi 2); VNI thêm 1 mỗi phím dấu (`mark_cluster`).
+#[test]
+fn loop5_zero_alloc_go_cau_tieng_viet_mac_dinh() {
+    let cases = [
+        (
+            Method::Telex,
+            "Tooi ddi hojc tieengs vieejt vaf laafm vieecj owr coong ty phaanf meemf. Hoom nay trowif ddepj quas! \
+             Nguwowif Vieejt Nam yeeu nuwowcs, khoong? ",
+        ),
+        (
+            Method::SimpleTelex,
+            "Tooi ddi hojc tieengs vieejt vaf laafm vieecj owr coong ty. Nguwowif dduwowcj khen. ",
+        ),
+        (
+            Method::Vni,
+            "To6i d9i ho5c tie6ng1 vie65t va2 la2m vie65c o73 co6ng ty. Ho6m nay tro7i2 d9e5p qua1! ",
+        ),
+    ];
+    for (method, text) in cases {
+        let (total, where_) = loop5_steady_allocs(
+            EngineOptions {
+                enabled: true,
+                method,
+                ..Default::default()
+            },
+            text,
+        );
+        assert_eq!(total, 0, "{method:?}: {total} cấp phát ở {where_:?}");
+    }
+}
+
+/// LOOP-5: bộ đệm tái dùng không được làm lệch kết quả — engine trả `Outcome` (`recycle`) và engine không trả cho ra
+/// CÙNG kết quả từng phím trên đủ kiểu gõ × bảng mã, gồm Backspace, khôi phục tiếng Anh, dấu câu, Enter.
+#[test]
+fn loop5_recycle_khong_doi_ket_qua() {
+    let texts = [
+        (Method::Telex, "Tooi ddi hojc. Gox file test vaf usser, hello world. Tieengs\u{8}\u{8}s vieejt\nxoas\u{8} ddi. "),
+        (Method::Vni, "To6i d9i ho5c. Tie6ng1\u{8}\u{8}1 vie65t file test\nd9i. "),
+        (Method::Viqr, "To^i ddi ho.c tie^'ng vie^.t. "),
+        (Method::SimpleTelex, "Tooi ddi hojc tieengs vieejt usser. "),
+    ];
+    for (method, text) in texts {
+        for charset in [
+            OutputCharset::UnicodePrecomposed,
+            OutputCharset::UnicodeDecomposed,
+            OutputCharset::Tcvn3,
+            OutputCharset::VniWindows,
+        ] {
+            let opts = EngineOptions {
+                enabled: true,
+                method,
+                output_charset: charset,
+                ..Default::default()
+            };
+            let mut pooled = Engine::new(opts.clone());
+            let mut plain = Engine::new(opts);
+            for _ in 0..2 {
+                for (i, c) in text.chars().enumerate() {
+                    let a = pooled.key(&key_down(c));
+                    let b = plain.key(&key_down(c));
+                    assert_eq!(a, b, "{method:?}/{charset:?} phím #{i} {c:?}");
+                    pooled.recycle(a);
+                }
+            }
+        }
+    }
+}
+
+/// LOOP-5: `is_tech_business_term` so ASCII không phân biệt hoa thường (không cấp phát) — đúng chỉ khi bảng toàn ASCII.
+#[test]
+fn loop5_bang_thuat_ngu_ascii() {
+    for t in textvn_core::post::restore_en::TECH_BUSINESS_TERMS {
+        assert!(
+            t.is_ascii(),
+            "{t:?}: thêm mục không ASCII ⇒ sửa đường so ASCII của is_tech_business_term"
+        );
+    }
+    assert!(textvn_core::post::restore_en::is_tech_business_term(
+        "Async"
+    ));
+}

@@ -75,26 +75,34 @@ fn push_pair(out: &mut Vec<char>, pair: [char; 2]) {
 
 /// Chuyển chuỗi Unicode dựng sẵn sang bảng mã xuất. Ký tự không phải chữ Việt giữ nguyên.
 pub fn encode(text: &[char], charset: OutputCharset) -> Vec<char> {
+    let mut out = Vec::new();
+    encode_into(text, charset, &mut out);
+    out
+}
+
+/// LOOP-5: như [`encode`] nhưng ghi vào `out` (xoá trước) — tái dùng bộ đệm đầu ra của engine.
+pub fn encode_into(text: &[char], charset: OutputCharset, out: &mut Vec<char>) {
+    out.clear();
     if charset == OutputCharset::UnicodePrecomposed {
-        return text.to_vec();
+        out.extend_from_slice(text);
+        return;
     }
     let table = table();
-    let mut out = Vec::with_capacity(text.len() * 2);
+    out.reserve(text.len() * 2);
     for &c in text {
         match table.binary_search_by_key(&c, |e| e.unicode) {
             Ok(i) => {
                 let e = &table[i];
                 match charset {
                     OutputCharset::UnicodePrecomposed => out.push(c),
-                    OutputCharset::UnicodeDecomposed => push_pair(&mut out, e.decomposed),
+                    OutputCharset::UnicodeDecomposed => push_pair(out, e.decomposed),
                     OutputCharset::Tcvn3 => out.push(e.tcvn3),
-                    OutputCharset::VniWindows => push_pair(&mut out, e.vni),
+                    OutputCharset::VniWindows => push_pair(out, e.vni),
                 }
             }
             Err(_) => out.push(c),
         }
     }
-    out
 }
 
 // ===== OP-007 — Bộ chuyển mã văn bản bôi đen (P5, §7.2) ======================

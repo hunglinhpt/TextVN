@@ -62,13 +62,22 @@ pub fn mark_cluster(
 ) -> Option<Marked> {
     let (start, end) = vowel_span(out)?;
     if start < end {
-        let mut trial = out.to_vec();
+        // LOOP-5: bản thử trên stack (một từ ≤ `MAX_TEXT` ký tự) — phím dấu VNI/VIQR không cấp phát.
+        const STACK: usize = 64;
+        let mut stack = ['\0'; STACK];
+        let mut heap: Vec<char>;
+        let trial: &mut [char] = if out.len() <= STACK {
+            &mut stack[..out.len()]
+        } else {
+            heap = out.to_vec();
+            &mut heap
+        };
         for idx in (start..=end).rev() {
             trial.copy_from_slice(out);
-            match apply(&mut trial, idx) {
+            match apply(trial, idx) {
                 Some(Marked::Applied) if !is_nucleus(&trial[start..=end]) => {}
                 Some(m) => {
-                    out.copy_from_slice(&trial);
+                    out.copy_from_slice(trial);
                     return Some(m);
                 }
                 None => {}

@@ -111,6 +111,23 @@ pub(crate) struct FoldEffective {
     pub tone_strip_at_end: bool,
 }
 
+/// LOOP-5: ba danh sách vị trí trả về bộ đệm thread-local khi người gọi dùng xong (lần fold sau tái dùng).
+impl Drop for FoldEffective {
+    fn drop(&mut self) {
+        let unamb = std::mem::take(&mut self.unambiguous_drops);
+        let amb = std::mem::take(&mut self.ambiguous_drops);
+        let over = std::mem::take(&mut self.overwritten_tone_drops);
+        let _ = FOLD_SCRATCH.try_with(|c| {
+            if let Some(mut s) = c.take() {
+                s.unambiguous = unamb;
+                s.ambiguous = amb;
+                s.overwritten = over;
+                c.set(Some(s));
+            }
+        });
+    }
+}
+
 #[derive(Clone, Default)]
 struct VowelMarks {
     circ: Option<usize>,
@@ -132,20 +149,69 @@ struct UndoTracker {
     overwritten_tone_drops: Vec<usize>,
 }
 
+/// LOOP-5: bộ đệm tái dùng của [`fold_effective_caps`] (chạy ở mỗi ranh giới từ — auto-restore). Thread-local vì hàm
+/// gọi từ `&self`; lấy ra bằng `mem::take` (gọi lồng nhau ⇒ bản rỗng mới, vẫn đúng) và trả lại cuối hàm.
+#[derive(Default)]
+struct FoldScratch {
+    marks: Vec<VowelMarks>,
+    strokes: Vec<Option<usize>>,
+    tone_history: Vec<usize>,
+    out: Vec<char>,
+    before: Vec<char>,
+    unambiguous: Vec<usize>,
+    ambiguous: Vec<usize>,
+    overwritten: Vec<usize>,
+}
+
+thread_local! {
+    static FOLD_SCRATCH: std::cell::Cell<Option<FoldScratch>> = const { std::cell::Cell::new(None) };
+}
+
+fn take_fold_scratch() -> FoldScratch {
+    FOLD_SCRATCH
+        .try_with(std::cell::Cell::take)
+        .ok()
+        .flatten()
+        .unwrap_or_default()
+}
+
+fn put_fold_scratch(s: FoldScratch) {
+    let _ = FOLD_SCRATCH.try_with(|c| c.set(Some(s)));
+}
+
 impl UndoTracker {
-    fn new(method: Method, caps_lock: bool, len: usize) -> Self {
+    fn new(method: Method, caps_lock: bool, len: usize, scratch: &mut FoldScratch) -> Self {
+        let mut marks = std::mem::take(&mut scratch.marks);
+        let mut strokes = std::mem::take(&mut scratch.strokes);
+        let mut tone_history = std::mem::take(&mut scratch.tone_history);
+        let mut unambiguous_drops = std::mem::take(&mut scratch.unambiguous);
+        let mut ambiguous_drops = std::mem::take(&mut scratch.ambiguous);
+        let mut overwritten_tone_drops = std::mem::take(&mut scratch.overwritten);
+        for v in [
+            &mut tone_history,
+            &mut unambiguous_drops,
+            &mut ambiguous_drops,
+            &mut overwritten_tone_drops,
+        ] {
+            v.clear();
+            v.reserve(len);
+        }
+        marks.clear();
+        strokes.clear();
+        marks.reserve(len);
+        strokes.reserve(len);
         Self {
             method,
             caps_lock,
-            marks: Vec::with_capacity(len),
-            strokes: Vec::with_capacity(len),
-            tone_history: Vec::new(),
+            marks,
+            strokes,
+            tone_history,
             tone_strip_idx: None,
             uo_confirm_w: None,
             standalone_src: None,
-            unambiguous_drops: Vec::new(),
-            ambiguous_drops: Vec::new(),
-            overwritten_tone_drops: Vec::new(),
+            unambiguous_drops,
+            ambiguous_drops,
+            overwritten_tone_drops,
         }
     }
 
@@ -381,25 +447,35 @@ pub(crate) fn fold_effective_caps(
     caps_lock: bool,
     quick_telex: bool,
 ) -> FoldEffective {
-    let mut tracker = UndoTracker::new(method, caps_lock, raw.len());
-    let mut out = match method {
-        Method::Telex => {
-            telex::fold_with_caps_steps(raw, style, free_marking, true, caps_lock, |i, c, b, a| {
-                tracker.step(i, c, b, a, raw);
-            })
-        }
-        Method::SimpleTelex => {
-            telex::fold_with_caps_steps(raw, style, free_marking, false, caps_lock, |i, c, b, a| {
-                tracker.step(i, c, b, a, raw);
-            })
-        }
-        Method::Vni => vni::fold_steps(raw, style, free_marking, |i, c, b, a| {
-            tracker.step(i, c, b, a, raw);
-        }),
-        Method::Viqr => viqr::fold_steps(raw, style, free_marking, |i, c, b, a| {
-            tracker.step(i, c, b, a, raw);
-        }),
-    };
+    let mut scratch = take_fold_scratch();
+    let mut tracker = UndoTracker::new(method, caps_lock, raw.len(), &mut scratch);
+    let mut out = std::mem::take(&mut scratch.out);
+    let mut before = std::mem::take(&mut scratch.before);
+    let step = |i, c, b: &[char], a: &[char]| tracker.step(i, c, b, a, raw);
+    match method {
+        Method::Telex => telex::fold_with_caps_steps(
+            raw,
+            style,
+            free_marking,
+            true,
+            caps_lock,
+            &mut out,
+            &mut before,
+            step,
+        ),
+        Method::SimpleTelex => telex::fold_with_caps_steps(
+            raw,
+            style,
+            free_marking,
+            false,
+            caps_lock,
+            &mut out,
+            &mut before,
+            step,
+        ),
+        Method::Vni => vni::fold_steps(raw, style, free_marking, &mut out, &mut before, step),
+        Method::Viqr => viqr::fold_steps(raw, style, free_marking, &mut out, &mut before, step),
+    }
     finish(&mut out, style);
     if quick_telex
         && matches!(method, Method::Telex | Method::SimpleTelex)
@@ -416,18 +492,19 @@ pub(crate) fn fold_effective_caps(
             }
         }
     }
-    let mut remaining_ambiguous = Vec::with_capacity(tracker.ambiguous_drops.len());
-    for p in tracker.ambiguous_drops {
+    // Ba phím giống nhau liền nhau ⇒ hoàn tác chắc chắn (giữ thứ tự cũ; lọc tại chỗ, không cấp phát).
+    let unamb = &mut tracker.unambiguous_drops;
+    tracker.ambiguous_drops.retain(|&p| {
         let triple = p + 2 < raw.len()
             && raw[p].is_ascii_alphabetic()
             && raw[p].eq_ignore_ascii_case(&raw[p + 1])
             && raw[p + 1].eq_ignore_ascii_case(&raw[p + 2]);
         if triple {
-            tracker.unambiguous_drops.push(p);
-        } else {
-            remaining_ambiguous.push(p);
+            unamb.push(p);
         }
-    }
+        !triple
+    });
+    let mut remaining_ambiguous = std::mem::take(&mut tracker.ambiguous_drops);
     let tone_strip_at_end = if let Some(strip_idx) = tracker.tone_strip_idx {
         raw[strip_idx + 1..]
             .iter()
@@ -441,10 +518,20 @@ pub(crate) fn fold_effective_caps(
     remaining_ambiguous.dedup();
     tracker.overwritten_tone_drops.sort_unstable();
     tracker.overwritten_tone_drops.dedup();
+    put_fold_scratch(FoldScratch {
+        marks: std::mem::take(&mut tracker.marks),
+        strokes: std::mem::take(&mut tracker.strokes),
+        tone_history: std::mem::take(&mut tracker.tone_history),
+        out,
+        before,
+        unambiguous: Vec::new(),
+        ambiguous: Vec::new(),
+        overwritten: Vec::new(),
+    });
     FoldEffective {
-        unambiguous_drops: tracker.unambiguous_drops,
+        unambiguous_drops: std::mem::take(&mut tracker.unambiguous_drops),
         ambiguous_drops: remaining_ambiguous,
-        overwritten_tone_drops: tracker.overwritten_tone_drops,
+        overwritten_tone_drops: std::mem::take(&mut tracker.overwritten_tone_drops),
         tone_strip_at_end,
     }
 }

@@ -149,6 +149,7 @@ từ) để bắt được trần tiết kiệm thực tế.
 | LOOP-2 | M | — | chỉ mục tiền tố top-k sinh lúc build |
 | LOOP-3 | S | SF-4 | cache chữ mờ liên tục |
 | LOOP-4/5 | M | SF-4 | dự đoán thuần không clone; 0 cấp phát |
+| LOOP-5b | M | LOOP-5 | 0 cấp phát phần còn lại: Backspace trong từ (`method::keys_for`), ranh giới khôi phục tiếng Anh (`choose_restore_source`/`restore_raw`), chữ mờ khi bật `suggest.enabled`, lớp `textvn-session` (`step_from_outcome`, lệnh `Commit { String }`) — số đo gốc ở `coordination/changes/LOOP-5.md` |
 | BIZ-1 | M | RSI-1 | `xtask quality-score` + `perf/quality/` + gọi trong preflight/B4b |
 | BIZ-2 | S | BIZ-1 | miss report |
 | BIZ-3 | S | BIZ-1 | README/CHANGELOG hiển thị xu hướng KPI theo bản (G18) |

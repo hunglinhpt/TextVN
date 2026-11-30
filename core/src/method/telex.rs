@@ -77,31 +77,36 @@ pub(crate) fn fold_with_caps_into(
         w_marker,
         caps_lock,
         out,
+        &mut Vec::new(),
         |_, _, _, _| {},
     );
 }
 
+/// LOOP-5: `out` + `before` do người gọi giữ (tái dùng giữa các lần fold ⇒ 0 cấp phát khi đủ capacity).
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn fold_with_caps_steps(
     raw: &[char],
     style: DiacriticStyle,
     free_marking: bool,
     w_marker: bool,
     caps_lock: bool,
+    out: &mut Vec<char>,
+    before: &mut Vec<char>,
     on_step: impl FnMut(usize, char, &[char], &[char]),
-) -> Vec<char> {
-    let mut out = Vec::with_capacity(raw.len());
+) {
     fold_with_caps_impl::<true>(
         raw,
         style,
         free_marking,
         w_marker,
         caps_lock,
-        &mut out,
+        out,
+        before,
         on_step,
     );
-    out
 }
 
+#[allow(clippy::too_many_arguments)]
 fn fold_with_caps_impl<const TRACK: bool>(
     raw: &[char],
     style: DiacriticStyle,
@@ -109,15 +114,11 @@ fn fold_with_caps_impl<const TRACK: bool>(
     w_marker: bool,
     caps_lock: bool,
     out: &mut Vec<char>,
+    before: &mut Vec<char>,
     mut on_step: impl FnMut(usize, char, &[char], &[char]),
 ) {
     out.clear();
     let mut state = FoldState::default();
-    let mut before: Vec<char> = if TRACK {
-        Vec::with_capacity(raw.len())
-    } else {
-        Vec::new()
-    };
     for (i, &c) in raw.iter().enumerate() {
         if TRACK {
             before.clear();
@@ -125,7 +126,7 @@ fn fold_with_caps_impl<const TRACK: bool>(
         }
         push_key(out, c, style, free_marking, w_marker, caps_lock, &mut state);
         if TRACK {
-            on_step(i, c, &before, out);
+            on_step(i, c, before, out);
         }
     }
     if w_marker && !caps_lock && raw.iter().any(|c| matches!(c, '[' | ']')) {

@@ -208,6 +208,13 @@ pub const TECH_BUSINESS_TERMS: &[&str] = &[
 /// Kiểm tra một chuỗi gõ có phải thuật ngữ kỹ thuật / kinh doanh không
 /// (không phân biệt hoa/thường).
 pub fn is_tech_business_term(word: &str) -> bool {
+    // LOOP-5: chạy ở ranh giới từ (auto-restore) ⇒ từ ASCII so thẳng `eq_ignore_ascii_case` (bảng toàn ASCII — gate
+    // `loop5_bang_thuat_ngu_ascii`), không hạ chữ cấp phát cho từng mục; từ có ký tự khác giữ phép so cũ.
+    if word.is_ascii() {
+        return TECH_BUSINESS_TERMS
+            .iter()
+            .any(|t| t.eq_ignore_ascii_case(word));
+    }
     let lower = word.to_lowercase();
     TECH_BUSINESS_TERMS
         .iter()
@@ -220,8 +227,18 @@ fn listed(raw: &[char], english_words: &[String]) -> bool {
     if english_words.is_empty() {
         return false;
     }
-    let typed: String = raw.iter().collect::<String>().to_lowercase();
-    english_words.iter().any(|w| w.to_lowercase() == typed)
+    // LOOP-5: chạy ở MỌI ranh giới từ ⇒ không cấp phát cho mỗi mục danh sách. Hạ chữ từng ký tự trên stack (khác
+    // `String::to_lowercase` duy nhất ở sigma cuối từ Hy Lạp — không thể bằng một mục ASCII nên kết quả như cũ); mục ASCII so
+    // `eq_ignore_ascii_case`, mục khác giữ phép so cũ.
+    let (mut stack, mut heap) = ([0u8; 96], String::new());
+    let typed = crate::lower_into_buf(raw, &mut stack, &mut heap);
+    english_words.iter().any(|w| {
+        if w.is_ascii() {
+            w.eq_ignore_ascii_case(typed)
+        } else {
+            w.to_lowercase() == raw.iter().collect::<String>().to_lowercase()
+        }
+    })
 }
 
 // Vòng 41 (Pass B PB-1): 3 nguồn tra cứu parse **MỘT LẦN** qua OnceLock —
@@ -883,9 +900,12 @@ pub fn should_restore(raw: &[char], display: &[char], english_words: &[String]) 
     if !is_valid_word(display) {
         return true;
     }
-    let typed: String = raw.iter().collect::<String>().to_lowercase();
-    let folded: String = display.iter().collect::<String>().to_lowercase();
-    en_common_contains(&typed) && !vn_common_contains(&folded)
+    // LOOP-5: hạ chữ trên stack (sigma cuối từ không có trong bảng EN/âm tiết Việt ⇒ kết quả như `to_lowercase`).
+    let (mut ts, mut th) = ([0u8; 96], String::new());
+    let (mut fs, mut fh) = ([0u8; 96], String::new());
+    let typed = crate::lower_into_buf(raw, &mut ts, &mut th);
+    let folded = crate::lower_into_buf(display, &mut fs, &mut fh);
+    en_common_contains(typed) && !vn_common_contains(folded)
 }
 
 /// Parse một data word-list (mỗi dòng 1 từ; `#` và dòng trống là chú thích).

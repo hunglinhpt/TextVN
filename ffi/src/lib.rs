@@ -573,11 +573,18 @@ pub extern "C" fn ime_key(
     };
 
     let failure = match catch_unwind(AssertUnwindSafe(|| inst.engine.key(&key))) {
-        Ok(outcome) if fill_result(result, &outcome) => return IME_OK,
-        // Engine phải tự giữ ≤ IME_MAX_TEXT (P0-2 §2). Cắt bớt `insert` sẽ làm lệch
-        // số ký tự engine tin là đang sở hữu → phím sau xoá lẹm text của người dùng;
-        // thà bỏ từ đang gõ và cho phím đi thẳng.
-        Ok(_) => "internal: result overflow",
+        Ok(outcome) => {
+            let filled = fill_result(result, &outcome);
+            // LOOP-5: trả bộ đệm `insert`/`preedit` cho engine (phím sau không cấp phát).
+            let _ = catch_unwind(AssertUnwindSafe(|| inst.engine.recycle(outcome)));
+            if filled {
+                return IME_OK;
+            }
+            // Engine phải tự giữ ≤ IME_MAX_TEXT (P0-2 §2). Cắt bớt `insert` sẽ làm lệch
+            // số ký tự engine tin là đang sở hữu → phím sau xoá lẹm text của người dùng;
+            // thà bỏ từ đang gõ và cho phím đi thẳng.
+            "internal: result overflow"
+        }
         Err(_) => "internal: panic caught",
     };
     // Fail-open: trạng thái treo → reset, phím đi thẳng (S4)
@@ -592,43 +599,34 @@ pub extern "C" fn ime_key(
 
 /// Ghi `outcome` vào `result`; `false` (không ghi gì) nếu text vượt `IME_MAX_TEXT`.
 fn fill_result(result: &mut ime_result_v1, outcome: &Outcome) -> bool {
-    let mut insert: Vec<u32> = Vec::new();
-    let mut delete_count: u16 = 0;
-    result.action = match &outcome.action {
-        Action::Pass => ACTION_PASS,
+    // LOOP-5: chép thẳng vào mảng cố định của `result` (không qua `Vec<u32>` trung gian).
+    let (action, delete_count, insert): (_, u16, &[char]) = match &outcome.action {
+        Action::Pass => (ACTION_PASS, 0, &[]),
         Action::Replace {
             delete_count: d,
             insert: i,
-        } => {
-            delete_count = *d;
-            insert.extend(i.iter().map(|&c| c as u32));
-            ACTION_REPLACE
-        }
-        Action::Commit { insert: i } => {
-            insert.extend(i.iter().map(|&c| c as u32));
-            ACTION_COMMIT
-        }
+        } => (ACTION_REPLACE, *d, i),
+        Action::Commit { insert: i } => (ACTION_COMMIT, 0, i),
         Action::Restore {
             delete_count: d,
             insert: i,
-        } => {
-            delete_count = *d;
-            insert.extend(i.iter().map(|&c| c as u32));
-            ACTION_RESTORE
-        }
+        } => (ACTION_RESTORE, *d, i),
     };
+    result.action = action;
     if insert.len() > IME_MAX_TEXT || outcome.preedit.len() > IME_MAX_TEXT {
         return false;
     }
-    let preedit: Vec<u32> = outcome.preedit.iter().map(|&c| c as u32).collect();
-
     result.delete_count = delete_count;
     result.insert_len = insert.len() as u16;
-    result.preedit_len = preedit.len() as u16;
+    result.preedit_len = outcome.preedit.len() as u16;
     result.flags = outcome.flags;
     result.cursor_left = outcome.cursor_left;
-    result.insert[..insert.len()].copy_from_slice(&insert);
-    result.preedit[..preedit.len()].copy_from_slice(&preedit);
+    for (dst, &c) in result.insert.iter_mut().zip(insert) {
+        *dst = c as u32;
+    }
+    for (dst, &c) in result.preedit.iter_mut().zip(&outcome.preedit) {
+        *dst = c as u32;
+    }
     true
 }
 

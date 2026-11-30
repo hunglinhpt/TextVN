@@ -46,18 +46,26 @@ pub(crate) fn fold_into(
     free_marking: bool,
     out: &mut Vec<char>,
 ) {
-    fold_impl::<false>(raw, style, free_marking, out, |_, _, _, _| {});
+    fold_impl::<false>(
+        raw,
+        style,
+        free_marking,
+        out,
+        &mut Vec::new(),
+        |_, _, _, _| {},
+    );
 }
 
+/// LOOP-5: `out` + `before` do người gọi giữ (tái dùng giữa các lần fold).
 pub(crate) fn fold_steps(
     raw: &[char],
     style: DiacriticStyle,
     free_marking: bool,
+    out: &mut Vec<char>,
+    before: &mut Vec<char>,
     on_step: impl FnMut(usize, char, &[char], &[char]),
-) -> Vec<char> {
-    let mut out = Vec::with_capacity(raw.len());
-    fold_impl::<true>(raw, style, free_marking, &mut out, on_step);
-    out
+) {
+    fold_impl::<true>(raw, style, free_marking, out, before, on_step);
 }
 
 fn fold_impl<const TRACK: bool>(
@@ -65,15 +73,11 @@ fn fold_impl<const TRACK: bool>(
     style: DiacriticStyle,
     free_marking: bool,
     out: &mut Vec<char>,
+    before: &mut Vec<char>,
     mut on_step: impl FnMut(usize, char, &[char], &[char]),
 ) {
     out.clear();
     let mut state = VniState::default();
-    let mut before: Vec<char> = if TRACK {
-        Vec::with_capacity(raw.len())
-    } else {
-        Vec::new()
-    };
     for (i, &c) in raw.iter().enumerate() {
         if TRACK {
             before.clear();
@@ -81,7 +85,7 @@ fn fold_impl<const TRACK: bool>(
         }
         push_key(out, c, style, free_marking, &mut state);
         if TRACK {
-            on_step(i, c, &before, out);
+            on_step(i, c, before, out);
         }
     }
 }

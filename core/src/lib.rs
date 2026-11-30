@@ -17,6 +17,7 @@ pub mod sim;
 pub mod transform;
 pub mod validate;
 
+use std::borrow::Cow;
 use std::sync::Arc;
 
 use textvn_math::{MathAction as MathActionKind, MathConfig, MathEngine, MathOutputMode};
@@ -64,6 +65,16 @@ pub enum Action {
 }
 
 impl Action {
+    /// Bộ đệm `insert` (rỗng với `Pass`) — LOOP-5 [`Engine::recycle`].
+    fn into_insert(self) -> Vec<char> {
+        match self {
+            Action::Pass => Vec::new(),
+            Action::Replace { insert, .. }
+            | Action::Commit { insert }
+            | Action::Restore { insert, .. } => insert,
+        }
+    }
+
     pub fn kind(&self) -> ActionKind {
         match self {
             Action::Pass => ActionKind::Pass,
@@ -582,6 +593,8 @@ pub struct Engine {
     /// LOOP-3: cache chữ mờ liên tục (`peek_completion`) — phím kế trùng ký tự đầu của chữ mờ
     /// và thoả các bất biến xếp hạng sẽ dịch suffix ngay O(1) thay vì chạy lại `peek`.
     ghost_cache: GhostCacheCell,
+    /// LOOP-5: bộ đệm đầu ra tái dùng (`recycle`).
+    out_pool: OutPool,
     /// LOOP-3: `opts.style_words` có chứa cụm cá nhân >= 3 từ hay không (để canh ranh giới 2-word next-phrase).
     has_personal_3word_phrases: bool,
     /// RSI-5 (P0-8 §6 M4): bảng phạt từ chối/bỏ qua `(ngữ cảnh, ứng viên)` có bán rã tất định.
@@ -648,6 +661,22 @@ struct GhostCache {
 #[derive(Default)]
 struct GhostCacheCell(std::cell::RefCell<GhostCache>);
 
+/// LOOP-5: bộ đệm `Vec<char>` đầu ra (`insert`/`preedit`) người gọi trả lại qua [`Engine::recycle`] ⇒ phím biến đổi ở
+/// trạng thái ổn định không cấp phát. Bản sao engine bắt đầu với pool rỗng (bộ đệm không phải trạng thái).
+#[derive(Default)]
+struct OutPool(std::cell::RefCell<Vec<Vec<char>>>);
+
+impl Clone for OutPool {
+    fn clone(&self) -> Self {
+        Self::default()
+    }
+}
+
+/// Đủ cho `insert` + `preedit` của một phím, cộng dư cho người gọi trả trễ.
+const OUT_POOL_MAX: usize = 4;
+/// Dung lượng bộ đệm đầu ra: một từ tối đa `MAX_TEXT` ký tự, bảng mã tổ hợp/VNI Windows tới 2 ký tự mỗi chữ.
+const OUT_BUF_CAP: usize = MAX_TEXT * 2;
+
 impl Clone for GhostCacheCell {
     fn clone(&self) -> Self {
         ENGINE_CLONE_COUNT.with(|c| c.set(c.get().saturating_add(1)));
@@ -656,7 +685,11 @@ impl Clone for GhostCacheCell {
 }
 
 /// LOOP-5: chuyển slice `char` thành chữ thường vào buffer stack (0 heap alloc cho từ ≤ 96 B).
-fn lower_into_buf<'a>(chars: &[char], stack: &'a mut [u8; 96], heap: &'a mut String) -> &'a str {
+pub(crate) fn lower_into_buf<'a>(
+    chars: &[char],
+    stack: &'a mut [u8; 96],
+    heap: &'a mut String,
+) -> &'a str {
     let mut len = 0usize;
     let mut overflow = false;
     for &c in chars {
@@ -1009,6 +1042,7 @@ impl Engine {
             ctrl_tap_armed: false,
             emoji_mru: post::emoji_catalog::EmojiMru::default(),
             ghost_cache: GhostCacheCell::default(),
+            out_pool: OutPool::default(),
             has_personal_3word_phrases,
             rejections,
             math: MathEngine::new(math_config),
@@ -2359,7 +2393,35 @@ impl Engine {
     /// Chữ đi ra document theo bảng mã xuất. `word.owned`/`delete_count`/`recent` luôn
     /// đếm trên chuỗi này (một chữ Việt có thể là 2 ký tự ở VNI Windows/Unicode tổ hợp).
     fn emit(&self, text: &[char]) -> Vec<char> {
-        transform::charset::encode(text, self.opts.output_charset)
+        let mut out = self.out_buf();
+        transform::charset::encode_into(text, self.opts.output_charset, &mut out);
+        out
+    }
+
+    /// LOOP-5: bộ đệm rỗng từ pool (hoặc mới nếu pool cạn).
+    fn out_buf(&self) -> Vec<char> {
+        self.out_pool
+            .0
+            .borrow_mut()
+            .pop()
+            .unwrap_or_else(|| Vec::with_capacity(OUT_BUF_CAP))
+    }
+
+    /// LOOP-5 (P0-8 §7): trả `Outcome` đã dùng xong để engine tái dùng bộ đệm `insert`/`preedit` — người gọi đường
+    /// nóng (C ABI `ime_key`, `textvn-session`) gọi sau khi đã chép kết quả ⇒ phím biến đổi không cấp phát. Không gọi
+    /// thì engine chỉ cấp phát như trước (không đổi hành vi).
+    pub fn recycle(&self, out: Outcome) {
+        let Outcome {
+            action, preedit, ..
+        } = out;
+        let mut pool = self.out_pool.0.borrow_mut();
+        for mut v in [action.into_insert(), preedit] {
+            // Chỉ giữ bộ đệm đủ lớn cho một từ (bộ đệm nhỏ từ đường hiếm sẽ phải nới ⇒ cấp phát lại).
+            if v.capacity() >= OUT_BUF_CAP && pool.len() < OUT_POOL_MAX {
+                v.clear();
+                pool.push(v);
+            }
+        }
     }
 
     fn fold_current_into(&mut self) {
@@ -2411,17 +2473,18 @@ impl Engine {
     /// (`s`/`f`/`r` sau nguyên âm) cần bỏ để khớp từ EN chuẩn (`Sirr`→`Sir`, `Tassk`→`Task`,
     /// `addrress`→`address`, `proffessional`→`professional`, `exxpress`→`express`), bảo vệ
     /// nguyên vẹn phụ âm đôi hợp lệ cuối từ.
-    fn choose_restore_source(&self, raw: &[char]) -> Vec<char> {
+    /// LOOP-5: không cần bỏ phím nào (đa số từ) ⇒ mượn `raw`, không cấp phát.
+    fn choose_restore_source<'a>(&self, raw: &'a [char]) -> Cow<'a, [char]> {
         let eff = self.fold_effective_keys(raw);
         if eff.unambiguous_drops.is_empty()
             && eff.ambiguous_drops.is_empty()
             && eff.overwritten_tone_drops.is_empty()
         {
-            return raw.to_vec();
+            return Cow::Borrowed(raw);
         }
         let raw_s: String = raw.iter().collect();
         if post::restore_en::is_english_lexicon_word(&raw_s, &self.opts.english_words) {
-            return raw.to_vec();
+            return Cow::Borrowed(raw);
         }
         let build = |amb_mask: usize| -> Vec<char> {
             let mut drop_flags = vec![false; raw.len()];
@@ -2455,7 +2518,7 @@ impl Engine {
                     &cand_s,
                     &self.opts.english_words,
                 ) {
-                    return cand;
+                    return Cow::Owned(cand);
                 }
             }
         }
@@ -2468,11 +2531,12 @@ impl Engine {
             for &idx in &eff.overwritten_tone_drops {
                 drop_flags[idx] = true;
             }
-            return raw
-                .iter()
-                .enumerate()
-                .filter_map(|(i, &c)| (!drop_flags[i]).then_some(c))
-                .collect();
+            return Cow::Owned(
+                raw.iter()
+                    .enumerate()
+                    .filter_map(|(i, &c)| (!drop_flags[i]).then_some(c))
+                    .collect(),
+            );
         }
         // E63: từ không nằm trong từ điển EN (`!is_english_lexicon_word(raw)`), dài >= 5
         // và kết thúc bằng một cặp hoàn tác `-rr` ở cuối từ (`Eulerr`→`Euler`, `Fourierr`→`Fourier`,
@@ -2482,14 +2546,15 @@ impl Engine {
         if raw.len() >= 5 && eff.ambiguous_drops.len() == 1 {
             let idx = eff.ambiguous_drops[0];
             if idx + 2 == raw.len() && raw[idx].eq_ignore_ascii_case(&'r') {
-                return raw
-                    .iter()
-                    .enumerate()
-                    .filter_map(|(i, &c)| (i != idx).then_some(c))
-                    .collect();
+                return Cow::Owned(
+                    raw.iter()
+                        .enumerate()
+                        .filter_map(|(i, &c)| (i != idx).then_some(c))
+                        .collect(),
+                );
             }
         }
-        raw.to_vec()
+        Cow::Borrowed(raw)
     }
 
     fn is_intentional_tone_strip(&self) -> bool {
@@ -2505,11 +2570,16 @@ impl Engine {
     }
 
     fn restore_source(&self) -> Vec<char> {
+        self.restore_source_ref().into_owned()
+    }
+
+    /// Như [`Self::restore_source`] nhưng mượn khi không phải bỏ phím (LOOP-5: ranh giới từ không cấp phát).
+    fn restore_source_ref(&self) -> Cow<'_, [char]> {
         // Khi đã khóa làm identifier (camelCase, `TextVN`…), `self.word.raw` đã được
         // chuẩn hóa thành chuỗi định danh khớp document (`display == raw`) — không chạy
         // lại `fold_effective_keys` kẻo hai lần tách undo làm rớt ký tự trên identifier.
         if self.word.identifier {
-            return self.word.raw.clone();
+            return Cow::Borrowed(&self.word.raw);
         }
         self.choose_restore_source(&self.word.raw)
     }
@@ -2734,8 +2804,9 @@ impl Engine {
         self.word.passed.reserve(MAX_WORD_KEYS);
         self.word.display.reserve(MAX_WORD_KEYS);
         self.recent.reserve(RECENT_MAX);
-        self.sentence.reserve(SENTENCE_MAX);
-        self.sentence_widths.reserve(SENTENCE_MAX);
+        // LOOP-5: `record` đẩy phần mới TRƯỚC khi cắt về `SENTENCE_MAX` ⇒ chừa thêm một từ để không nới lại.
+        self.sentence.reserve(SENTENCE_MAX + MAX_TEXT);
+        self.sentence_widths.reserve(SENTENCE_MAX + MAX_TEXT);
     }
 
     /// Xử lý 1 phím — luôn trả Outcome (fail-open do FFI đảm nhiệm, engine không panic).
@@ -3294,10 +3365,12 @@ impl Engine {
         self.word.display.extend_from_slice(&display);
         self.fold_scratch = display;
         self.word.owned = out.len();
+        let mut insert = self.out_buf();
+        insert.extend_from_slice(&out);
         Outcome {
             action: Action::Replace {
                 delete_count: delete,
-                insert: out.clone(),
+                insert,
             },
             preedit: out,
             flags: FLAG_CONSUMED,
@@ -3534,7 +3607,7 @@ impl Engine {
         {
             return false;
         }
-        let raw = self.restore_source();
+        let raw = self.restore_source_ref();
         post::restore_en::should_restore(&raw, &self.word.display, &self.opts.english_words)
     }
 
