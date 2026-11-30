@@ -149,7 +149,7 @@ final class SessionCutoverTests: XCTestCase {
 
     /// Lát 16b: controller THẬT chạy đường session (`sessionDriver` gắn vào) — `handle(NSEvent)` gõ ra y như
     /// controller mã cũ trên 3 cấu hình; driver không tự tắt (không lỗi ABI).
-    private func sessionControllerText(_ cfg: Data, input: String) throws -> String {
+    private func sessionControllerText(_ cfg: Data, input: String, fireTimers: Bool = false) throws -> String {
         let c = TextVNInputController(server: nil, delegate: nil, client: nil)
         let doc = ShadowDoc()
         c.testTarget = doc
@@ -158,6 +158,9 @@ final class SessionCutoverTests: XCTestCase {
         c.sessionDriver = drv
         c.applyConfig(cfg)
         try typeWithCtrlTaps(c, doc, input)
+        if fireTimers {
+            c.fireSessionTimersForTest()
+        }
         XCTAssertTrue(drv.isActive, "đường session không được tự tắt (lỗi ABI)")
         return doc.text
     }
@@ -182,6 +185,32 @@ final class SessionCutoverTests: XCTestCase {
             XCTAssertEqual(try sessionControllerText(cfg, input: input), try legacyText(cfg, input: input),
                            "\(extra): Ctrl tap qua session phải y như mã cũ")
         }
+    }
+
+    /// Lát 16c: Trợ lý Mode 2 tự sửa ở `.` bằng lệnh session (TIMER_AUTOFIX + D12 trên chữ trước caret) — y như
+    /// mã cũ (E116); kill-switch D20 (khay tắt Trợ lý) ⇒ cả hai đều KHÔNG sửa.
+    func testSessionMode2AutoFixAndKillSwitchMatchLegacy() throws {
+        try requireLayout()
+        let cfg = Data((#"{"config_version":1,"enabled":true,"auto_capitalize":false,"#
+            + #""assist":{"mode":"autocorrect","auto_fix":"safe"}}"#).utf8)
+        let input = "tooi tooi ddi hojc."
+        let legacy = try legacyText(cfg, input: input)
+        XCTAssertEqual(legacy, "Tôi đi học.", "mốc mã cũ (E116)")
+        XCTAssertEqual(try sessionControllerText(cfg, input: input, fireTimers: true), legacy,
+                       "Mode 2 qua session phải sửa như mã cũ")
+        ViStateStore.shared.applyAssistState(false)
+        defer { ViStateStore.shared.applyAssistState(true) }
+        let legacyOff = try legacyText(cfg, input: input)
+        XCTAssertEqual(legacyOff, "tôi tôi đi học.", "mốc mã cũ khi tắt Trợ lý")
+        XCTAssertEqual(try sessionControllerText(cfg, input: input, fireTimers: true), legacyOff,
+                       "tắt Trợ lý (D20) thì session không được sửa")
+    }
+
+    /// `IME_SCMD_ASSIST_SHOW`: "nhãn<TAB>thay thế" mỗi dòng ⇒ nhãn theo đúng thứ tự (chỉ số chọn).
+    func testSessionAssistLabels() {
+        XCTAssertEqual(TextVNInputController.sessionAssistLabels("học → hộc" + "\t" + "hộc" + "\n" + "x" + "\t" + "y"),
+                       ["học → hộc", "x"])
+        XCTAssertEqual(TextVNInputController.sessionAssistLabels(""), [])
     }
 
     /// `SessionExecutor` thuần: thứ tự thao tác lên client theo bảng ở đầu tệp.

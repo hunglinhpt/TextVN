@@ -119,6 +119,16 @@ public final class SessionDriver {
         event(kind: UInt32(IME_SEV_TIMER), nowMs: nowMs, arg: id)
     }
 
+    /// Người dùng chọn / bỏ / hoàn tác gợi ý Trợ lý (`IME_SASSIST_*`, `index` = mục đã chọn).
+    public func assistAction(_ action: UInt32, index: UInt32, nowMs: UInt64) -> [SessionCmd]? {
+        event(kind: UInt32(IME_SEV_ASSIST_ACTION), ch: index, nowMs: nowMs, arg: action)
+    }
+
+    /// Một message IPC v1 (thân JSON, không prefix) cho session — vd. kill-switch Trợ lý `"assist"` (D20).
+    public func ipc(_ json: Data, nowMs: UInt64) -> [SessionCmd]? {
+        event(kind: UInt32(IME_SEV_IPC), nowMs: nowMs, text: String(decoding: json, as: UTF8.self))
+    }
+
     public func reloadConfig(_ json: Data) {
         guard let session else { return }
         let rc = json.withUnsafeBytes { raw in

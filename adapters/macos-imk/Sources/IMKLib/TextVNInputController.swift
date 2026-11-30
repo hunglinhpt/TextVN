@@ -78,6 +78,14 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
     var sessionDriver: SessionDriver?
     /// SF-16: thực thi lệnh session lên client — dùng CHUNG `MarkedState` với mã cũ (nhánh riêng adapter vẫn thấy marked).
     lazy var sessionExec = SessionExecutor(marked: marked)
+    /// SF-16c: timer do session hẹn (`IME_SCMD_TIMER_START` id ⇒ `Timer` native).
+    private var sessionTimers: [UInt32: Timer] = [:]
+    /// SF-16c: mục bảng Trợ lý do session cấp (`IME_SCMD_ASSIST_SHOW`) — chọn ⇒ `IME_SEV_ASSIST_ACTION`.
+    private(set) var sessionAssist: [String] = []
+    /// SF-16c: kill-switch Trợ lý (D20) đã báo session gần nhất (nil = chưa báo).
+    private var sessionAssistOn: Bool?
+    /// Session đang điều khiển gõ (SF-16) — nhánh Trợ lý / chữ mờ của mã cũ nhường cho session.
+    var sessionDrives: Bool { sessionDriver?.isActive == true }
     /// Test (XCTest lái `handle(NSEvent)` thật, không cần IMKServer/TIS): target thay client IMK.
     var testTarget: TextTarget?
     /// Test: app id thay cho tiến trình client (frontmost của runner CI không xác định).
@@ -492,15 +500,18 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
         // nguồn nhập) hoặc Ctrl+Space nếu tới được. Câu có lỗi sửa được ⇒ SỬA HẾT
         // trước; không ⇒ engine dự đoán như Tab (engine luôn thấy Ctrl+Space);
         // không có gì ⇒ phím về app (Option+Space vẫn gõ được dấu cách cứng).
-        hidePredictionPreview()
+        // SF-16c: khi session điều khiển, chữ mờ / bảng / timer dừng gõ / phím tắt Trợ lý là lệnh của session.
+        if !sessionDrives {
+            hidePredictionPreview()
+        }
         // R2-155: mọi phím gõ chữ/dấu câu/xoá ẩn bảng gợi ý đang hiện và hẹn lại timer idle.
-        if !keyEvent.isAssistHotkey(),
+        if !sessionDrives, !keyEvent.isAssistHotkey(),
            Self.assistIdleArms(ch: keyEvent.ch, vk: keyEvent.vk, viEnabled: viEnabled) {
             candidatePanel?.hide()
             currentCandidates.removeAll()
             armAssistIdle()
         }
-        if keyEvent.isAssistHotkey(), isAssistActive(for: context.appID, explicit: true),
+        if !sessionDrives, keyEvent.isAssistHotkey(), isAssistActive(for: context.appID, explicit: true),
            hotkeyFixSentence(target: target) {
             cancelAssistIdle()
             return true
@@ -517,9 +528,13 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
                 appID: context.appID, strategyHint: hint, nonPreedit: nonPreedit
             )
             let now = Self.shadowMs(ProcessInfo.processInfo.systemUptime)
+            syncSessionAssist(drv, target: target, nowMs: now)
+            if engineKey.vk == Self.vkBackspace {
+                // Hoàn tác tự sửa bằng Backspace: session so đuôi văn bản thật (D12) trước khi xoá.
+                sendSurrounding(drv, target: target, nowMs: now)
+            }
             if let cmds = drv.key(down: true, vk: engineKey.vk, ch: engineKey.ch, mods: engineKey.mods, nowMs: now) {
-                let r = sessionExec.apply(cmds, to: target)
-                return r.eaten ?? false
+                return runSession(cmds, target: target) ?? false
             }
         }
         guard let outcome = engine?.key(engineKey) else { return false }
@@ -683,6 +698,106 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
         engine?.reset()
         if let drv = sessionDriver, drv.isActive {
             drv.resetApp(nowMs: Self.shadowMs(ProcessInfo.processInfo.systemUptime))
+        }
+    }
+
+    /// SF-16c: thực thi một lô lệnh session — văn bản qua `SessionExecutor`, phần còn lại bằng UI/timer native.
+    /// Trả quyết định phím (nil = lô không có). G8: không log chữ.
+    @discardableResult
+    func runSession(_ cmds: [SessionCmd], target: TextTarget) -> Bool? {
+        let r = sessionExec.apply(cmds, to: target)
+        for cmd in r.sideEffects {
+            switch cmd.kind {
+            case UInt32(IME_SCMD_GHOST):
+                if cmd.text.isEmpty {
+                    hidePredictionPreview()
+                } else if sessionAssist.isEmpty {
+                    predictionPreview = cmd.text
+                    candidatePanel?.update()
+                    candidatePanel?.show()
+                }
+            case UInt32(IME_SCMD_ASSIST_SHOW):
+                sessionAssist = Self.sessionAssistLabels(cmd.text)
+                if sessionAssist.isEmpty {
+                    hideSessionAssist()
+                } else {
+                    predictionPreview = nil
+                    candidatePanel?.update()
+                    candidatePanel?.show()
+                }
+            case UInt32(IME_SCMD_ASSIST_HIDE):
+                hideSessionAssist()
+            case UInt32(IME_SCMD_TIMER_START):
+                startSessionTimer(id: cmd.arg0, ms: cmd.arg1)
+            case UInt32(IME_SCMD_TIMER_CANCEL):
+                sessionTimers.removeValue(forKey: cmd.arg0)?.invalidate()
+            default:
+                // IPC: session chưa phát message nào macOS cần gửi khay; chỉ báo chế độ: chế độ Việt/Anh của
+                // macOS vẫn do adapter giữ (phím chuyển đi `flagsChanged`); GHOST_AFTER_KEYUP: IMK không có key-up.
+                break
+            }
+        }
+        return r.eaten
+    }
+
+    /// `IME_SCMD_ASSIST_SHOW`: mỗi dòng "nhãn<TAB>thay thế" ⇒ nhãn hiển thị (thứ tự = chỉ số chọn).
+    static func sessionAssistLabels(_ text: String) -> [String] {
+        guard !text.isEmpty else { return [] }
+        return text.split(separator: "\n", omittingEmptySubsequences: false).map { line in
+            String(line.split(separator: "\t", maxSplits: 1, omittingEmptySubsequences: false).first ?? "")
+        }
+    }
+
+    private func hideSessionAssist() {
+        sessionAssist.removeAll()
+        if predictionPreview == nil, currentCandidates.isEmpty { candidatePanel?.hide() }
+    }
+
+    private func startSessionTimer(id: UInt32, ms: UInt32) {
+        sessionTimers.removeValue(forKey: id)?.invalidate()
+        sessionTimers[id] = Timer.scheduledTimer(withTimeInterval: TimeInterval(ms) / 1000, repeats: false) {
+            [weak self] _ in self?.sessionTimerFired(id)
+        }
+    }
+
+    /// Timer session nhảy: báo chữ trước caret (D12 của tự sửa / kiểm câu) rồi `IME_SEV_TIMER`.
+    private func sessionTimerFired(_ id: UInt32) {
+        sessionTimers[id] = nil
+        guard let drv = sessionDriver, drv.isActive, let target = clientTarget(client()) else { return }
+        let now = Self.shadowMs(ProcessInfo.processInfo.systemUptime)
+        syncSessionAssist(drv, target: target, nowMs: now)
+        sendSurrounding(drv, target: target, nowMs: now)
+        if let cmds = drv.timer(id: id, nowMs: now) {
+            runSession(cmds, target: target)
+        }
+    }
+
+    private func sendSurrounding(_ drv: SessionDriver, target: TextTarget, nowMs: UInt64) {
+        guard let before = target.textBeforeCaret() else { return }
+        if let cmds = drv.surrounding(String(before.suffix(256)), nowMs: nowMs) {
+            runSession(cmds, target: target)
+        }
+    }
+
+    /// Kill-switch Trợ lý (khay/menu, `ViStateStore`) ⇒ session qua IPC `StateUpdate{"assist"}` — CÙNG khoá
+    /// Windows/Linux (D20); chỉ gửi khi đổi.
+    private func syncSessionAssist(_ drv: SessionDriver, target: TextTarget, nowMs: UInt64) {
+        let on = assistKillSwitchOn
+        guard sessionAssistOn != on else { return }
+        sessionAssistOn = on
+        let msg = IpcMessage.stateUpdate(appID: IpcMessage.assistAppID, enabled: on, version: 0)
+        if let cmds = drv.ipc(msg.jsonData, nowMs: nowMs) {
+            runSession(cmds, target: target)
+        }
+    }
+
+    /// Test: chạy ngay các timer session đang hẹn theo thứ tự hạn (timer hẹn thêm trong lúc chạy cũng được chạy,
+    /// tối đa 8 lượt) — thay vì chờ runloop.
+    func fireSessionTimersForTest() {
+        for _ in 0 ..< 8 {
+            guard let next = sessionTimers.min(by: { $0.value.fireDate < $1.value.fireDate }) else { return }
+            next.value.invalidate()
+            sessionTimerFired(next.key)
         }
     }
 
@@ -889,6 +1004,7 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
     /// VK canonical (Win) của Enter/Tab — `keymap::vk` trong core.
     static let vkReturn: UInt32 = 0x0D
     static let vkTab: UInt32 = 0x09
+    static let vkBackspace: UInt32 = 0x08
     static let vkBack: UInt32 = 0x08
 
     /// COMMIT/RESTORE kết thúc bằng ranh giới Enter/Tab (`\n` `\r` `\t`) → bản đã
@@ -1019,10 +1135,10 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
             // IMK: Ctrl xuống `mods = 0` ⇒ session chỉ ghi nhận (forward); key-up đưa cặp Ctrl cho engine
             // (`imk_key_up` — như `ImeEngine.ctrlTap` của mã cũ).
             if let down = drv.key(down: true, vk: vkCtrl, ch: 0, mods: 0, nowMs: now) {
-                _ = sessionExec.apply(down, to: target)
+                runSession(down, target: target)
             }
             if let up = drv.key(down: false, vk: vkCtrl, ch: 0, mods: 0, nowMs: now) {
-                _ = sessionExec.apply(up, to: target)
+                runSession(up, target: target)
             }
             return
         }
@@ -1498,7 +1614,7 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
     private func hidePredictionPreview() {
         guard predictionPreview != nil else { return }
         predictionPreview = nil
-        if currentCandidates.isEmpty { candidatePanel?.hide() }
+        if currentCandidates.isEmpty, sessionAssist.isEmpty { candidatePanel?.hide() }
     }
 
     /// Nhãn xem trước trong bảng ứng viên ("⇥ phần mềm").
@@ -1646,6 +1762,9 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
     // ------------------------------------------------------------- IMK candidate panel
 
     public override func candidates(_ sender: Any!) -> [Any]! {
+        if !sessionAssist.isEmpty {
+            return sessionAssist as [Any]
+        }
         if currentCandidates.isEmpty, let ghost = predictionPreview {
             return [Self.previewLabel(ghost)] as [Any]
         }
@@ -1655,6 +1774,10 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
     public override func candidateSelected(_ candidateString: NSAttributedString!) {
         guard let str = candidateString?.string else { return }
         defer { shadowResync() }
+        if let drv = sessionDriver, drv.isActive, let target = clientTarget(client()) {
+            sessionCandidateSelected(str, drv: drv, target: target)
+            return
+        }
         // R2-134: chọn bản xem trước = nhận dự đoán (chốt marked + phần nối thêm).
         // G19 / Dream RSI: route acceptance through synthetic Tab so Dream RSI & style learning update identically.
         if currentCandidates.isEmpty, let ghost = predictionPreview, str == Self.previewLabel(ghost) {
@@ -1722,6 +1845,28 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
         }
         candidatePanel?.hide()
         currentCandidates.removeAll()
+    }
+
+    /// SF-16c: chọn trong bảng khi session điều khiển — bản xem trước = Tab qua session (G19: cùng đường nhận
+    /// dự đoán ⇒ Dream RSI đếm như gõ Tab); mục Trợ lý = `IME_SASSIST_SELECT` (session sửa + học).
+    private func sessionCandidateSelected(_ str: String, drv: SessionDriver, target: TextTarget) {
+        let now = Self.shadowMs(ProcessInfo.processInfo.systemUptime)
+        if sessionAssist.isEmpty, let ghost = predictionPreview, str == Self.previewLabel(ghost) {
+            predictionPreview = nil
+            if let cmds = drv.key(down: true, vk: Self.vkTab, ch: 0x09, mods: 0, nowMs: now) {
+                runSession(cmds, target: target)
+            }
+            if predictionPreview == nil { candidatePanel?.hide() }
+            return
+        }
+        if let idx = sessionAssist.firstIndex(of: str) {
+            Diagnostics.log("assist: candidate selected (len=\(str.count))")
+            sendSurrounding(drv, target: target, nowMs: now)
+            if let cmds = drv.assistAction(UInt32(IME_SASSIST_SELECT), index: UInt32(idx), nowMs: now) {
+                runSession(cmds, target: target)
+            }
+        }
+        hideSessionAssist()
     }
 
     public override func candidateSelectionChanged(_ candidateString: NSAttributedString!) {

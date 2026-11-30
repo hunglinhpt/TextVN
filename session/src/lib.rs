@@ -435,6 +435,9 @@ pub struct KeyContext {
     pub imk_strategy: Option<(i64, bool)>,
 }
 
+/// SF-16c (D20): khoá trạng thái kill-switch Trợ lý trong IPC (`ToggleViEn`/`StateUpdate`/`Snapshot.state`).
+pub const ASSIST_STATE_KEY: &str = "assist";
+
 /// LOOP-1: chi phí khai báo của một lần kiểm câu trợ lý (ngân sách perf spec trợ lý: p99 ≤ 10 ms / 256 ký tự).
 pub const ASSIST_CHECK_COST_US: u32 = 10_000;
 
@@ -724,8 +727,39 @@ impl Session {
             }) if app_id == "*" => {
                 self.change_vi(enabled, &mut out);
             }
+            // SF-16c (D20): kill-switch Trợ lý từ khay/menu — CÙNG khoá `"assist"` với Windows TSF
+            // (`states["assist"]`), macOS (`IpcMessage.assistAppID`) và Linux (state.json `assist_enabled`).
+            SessionEvent::Ipc(textvn_ipc::Message::ToggleViEn { app_id, enabled })
+            | SessionEvent::Ipc(textvn_ipc::Message::StateUpdate {
+                app_id, enabled, ..
+            }) if app_id == ASSIST_STATE_KEY => {
+                self.set_assist_enabled(enabled, &mut out);
+            }
+            SessionEvent::Ipc(textvn_ipc::Message::Snapshot { state, .. }) => {
+                if let Some(&on) = state.get(ASSIST_STATE_KEY) {
+                    self.set_assist_enabled(on, &mut out);
+                }
+            }
             _ => {}
         }
         out
+    }
+
+    /// SF-16c (D20): bật/tắt Trợ lý cho session có engine. Tắt ⇒ ẩn bảng đang hiện + huỷ timer kiểm câu /
+    /// tự sửa đang hẹn (không sửa gì sau khi người dùng đã tắt).
+    fn set_assist_enabled(&mut self, on: bool, out: &mut Commands) {
+        let Some(h) = self.host.as_deref_mut() else {
+            return;
+        };
+        h.set_assist_enabled(on);
+        if !on {
+            out.push(SessionCommand::AssistHide);
+            out.push(SessionCommand::TimerCancel {
+                id: assist::TIMER_IDLE,
+            });
+            out.push(SessionCommand::TimerCancel {
+                id: assist::TIMER_AUTOFIX,
+            });
+        }
     }
 }
