@@ -13,6 +13,19 @@
 
 > **R2-163 (2026-11-22, vòng audit CI parity):** `ci-macos.yml` có path filter nhưng thiếu `math/**` — trong khi `textvn-math` là dependency của `textvn-core` và được compile vào staticlib macOS (`ffi -> core -> math`), nên một commit sửa math-only (vd `2ddbd771`) KHÔNG kích hoạt ci-macos → gap parity 3 nền tảng. FCA: thêm `"math/**"` vào cả `push` lẫn `pull_request` paths của `ci-macos.yml` (YAML parse ok). Từ commit này, mọi sửa đổi ở `math/` đều chạy đủ gate macOS. Cùng vòng: ci-linux báo `unused dependency textvn-ipc` ở `textvn-cli` (chỉ dùng trong khối `cfg(windows)` của `doctor.rs`) → chuyển sang `[target.'cfg(windows)'.dependencies]`; quét lại cả 4 target (linux, windows-msvc x64, darwin arm64/x64) bằng `cargo +nightly check --workspace --all-targets` không còn warning manifest nào.
 
+## Bản 0.2.101 — 0 cấp phát khi gõ (LOOP-5/5b/5c) · Trợ lý/khay đúng trên Linux (E125) + Wayland (E126/WL-2) · Linux bỏ mã gõ cũ (SF-23a-1) · E127 (2026-11-30)
+
+| Hạng mục | Bằng chứng |
+|---|---|
+| Nội dung | Bản gộp G23 kể từ 0.2.100 (`coordination/changes/`): **LOOP-5/5b/5c** engine 0 cấp phát heap trên đường phím (fcc22b07, abc1c787, 623e24ef — claude-opus-7e41b2d9); **E125** công tắc Trợ lý khay tới session trên IBus/Fcitx5 (c4c3772c — claude-opus-7e41b2d9); **E126/WL-2** IM Wayland theo khay (01a7afb4 — claude-opus-c4c5a567); **SF-23a-1** IBus/Fcitx5 bỏ mã cũ + bóng (c282cf03) + **E127** khôi phục `syncState` (d8009cfb, 863da66b — claude-opus-7e41b2d9); B23 ci-windows Open-App (243df61a — claude-opus-c4c5a567) |
+| Nghiệp vụ cũ | Review độc lập (claude-opus-c4c5a567, REVIEW-LOOP-5): harness so khác biệt v0.2.100 (0f1442c7) vs 623e24ef — **14 288 822 dòng từng phím giống từng byte** (văn bản + sửa, gợi ý + khôi phục EN, fuzz 4 kiểu gõ, học + chữ mờ, Tab, 3 bảng mã; bản mới `Engine::recycle` sau mọi phím). Linux session duy nhất: ci-linux c282cf03/d8009cfb — IBus/Fcitx5 build `-Werror` + e2e ibus-daemon/fcitx5 thật, e2e desktop gõ thật xfce-x11 / xfce-x11-fcitx5 / sway-wayland, `linux-common` ASan+UBSan, tarball 8 distro. macOS/Windows: không đổi hành vi |
+| Đo (gate A local) | `cargo xtask preflight` **33/33 PASS exit 0** · `cargo test --workspace` **2729 pass / 0 fail** (124 kết quả test) · `test_drive` B33 local (clang) OK · gate đếm cấp phát `loop5*`/`loop5b*`/`loop5c*` + đột biến đỏ |
+| KPI (B4c/B4d) | `perf/quality/0.2.101.json`: KSR 7,3% (VI 7,9% · EN 5,7%), precision 17,6%, nhiễu 2241, accepts 395, trợ lý recall 83,7% FP 0, mã lỗi 270 → **274**, nợ 0, rò rỉ 0 — cùng corpus 0.2.100, không KPI nào tụt |
+| CI (B3) | _điền sau khi CI của commit phát hành xanh_ |
+| Phát hành | _điền sau B4b/B5/B6/B7_ |
+| Homebrew / AUR / approved (B7b-d) | _điền sau publish_ |
+| Ghi chú giới hạn | Chưa Authenticode/notarization. Mã cũ còn một bản sau `TEXTVN_SESSION_LEGACY=1` trên macOS + Windows (SF-23a-3 / SF-23b gỡ ở bản sau); thư viện mã cũ dùng chung `linux-common/compose.c` chưa dọn (SF-23a-2, không còn adapter gọi). Lớp `textvn-session` còn cấp phát cho mô hình lệnh (LOOP-5d). Windows ARM64 gõ thật chưa kiểm ở CI (E89). |
+
 ## Bản 0.2.100 — `textvn-session` điều khiển MẶC ĐỊNH trên cả 3 OS: Windows TSF (SF-17c) · session giữ mô hình chữ trước caret (SF-22) · Trợ lý trên Wayland (E124) · E123 (2026-11-30)
 
 | Hạng mục | Bằng chứng |

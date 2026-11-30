@@ -33,6 +33,11 @@
   </provides>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.2.101" date="2026-11-30">
+      <description>
+        <p>Turning the grammar assistant off from the tray works again with IBus and Fcitx5, and the Wayland input method now follows the tray (Vietnamese on or off, the assistant, and configuration changes). The old typing code is removed on Linux, so the shared session framework handles every key. Typing no longer allocates memory on each keystroke; what you type is unchanged.</p>
+      </description>
+    </release>
     <release version="0.2.100" date="2026-11-30">
       <description>
         <p>The shared session framework now keeps track of the text before the cursor for IBus and Fcitx5 itself, so the grammar assistant's automatic sentence fix and its undo check the text from one shared model. The grammar assistant now also runs on Wayland compositors such as Sway, labwc and Hyprland. The typing engine itself is unchanged from 0.2.99.</p>

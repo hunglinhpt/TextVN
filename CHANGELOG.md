@@ -7,6 +7,125 @@ và dự án này tuân thủ [Semantic Versioning](https://semver.org/spec/v2.0
 
 ---
 
+## [0.2.101] — 2026-11-30
+
+> Release candidate — mọi file đã ký GPG + Sigstore; Windows chưa có Authenticode, macOS chưa
+> notarization (`docs/release/signing.md`). Bản gộp (G23) của mọi thay đổi kể từ 0.2.100 (`coordination/changes/`).
+
+**Gõ tiếng Việt không còn cấp phát bộ nhớ heap trên đường phím của engine** (LOOP-5/5b/5c, P0-8 §7), **tắt Trợ lý ở khay nay
+có tác dụng trên Linux IBus/Fcitx5** (E125 — hồi quy từ 0.2.99), **IM Wayland theo khay** (E126 — bật/tắt tiếng Việt, Trợ lý,
+nạp lại cấu hình) và **Linux bỏ hẳn mã gõ cũ** — `textvn-session` là đường duy nhất trên IBus/Fcitx5 (SF-23a-1, P0-6 §6 bước 5b).
+
+**Nghiệp vụ cũ giữ nguyên — kiểm chứng trước khi phát hành**:
+
+- Hành vi gõ **giống từng byte** 0.2.100: harness so khác biệt (đánh giá độc lập) 14 288 822 dòng từng phím (hành động, preedit,
+  cờ, dời caret, đuôi văn bản) trên văn bản + sửa (Backspace/Esc), gợi ý + tự khôi phục tiếng Anh, fuzz Telex/VNI/VIQR/Simple
+  Telex, học + xả hồ sơ + chữ mờ, Tab gợi ý, 3 bảng mã — bản mới chạy `Engine::recycle` sau MỌI phím.
+- Linux ở chế độ session duy nhất: e2e gõ thật IBus + Fcitx5 (Xfce/X11) + Sway Wayland, `test_drive` (B33), adapter build
+  `-Werror` + link; e2e tarball 8 dòng distro.
+- macOS, Windows: không đổi hành vi (mã cũ trên hai OS này còn một bản sau `TEXTVN_SESSION_LEGACY=1`, bỏ ở bản sau).
+- KPI chất lượng không tụt (cùng corpus đánh giá với 0.2.100).
+
+### Thay đổi / Changed
+
+- **0 cấp phát heap khi gõ (LOOP-5/5b/5c)**: kiểm âm tiết + khôi phục tiếng Anh ở ranh giới từ hạ chữ trên stack; hoàn tác
+  UniKey (`fold_effective_caps`) + dựng lại phím khi Backspace dùng bộ đệm tái dùng; `Engine::recycle` trả bộ đệm đầu ra (C ABI
+  `ime_key`, `textvn-session`); học hồ sơ kiểu gõ không cấp phát với từ/cụm đã biết; đếm glyph không dựng chuỗi. Câu Telex 73 phím:
+  332 ⇒ 0 cấp phát; qua `textvn-session` 570 ⇒ 250 trên 60 phím (phần còn lại là mô hình lệnh session — thẻ LOOP-5d).
+- **IM Wayland theo khay (E126/WL-2)**: đọc `state.json` (tiếng Việt, Trợ lý) + socket IPC khay + nạp lại `config.json`; đổi
+  chế độ bằng phím tắt ghi `state.json` và báo khay — cùng máy trạng thái với TSF/IMK/C ABI (G22).
+- **Linux bỏ mã gõ cũ (SF-23a-1)**: IBus `engine.c` 1911 ⇒ ~1056 dòng, Fcitx5 `engine.cpp` 2082 ⇒ ~1212 dòng — xử lý phím, Trợ
+  lý, hoàn tác, chữ mờ, Ctrl tap / phím chuyển của mã cũ và hai lớp bóng (SF-2/SF-SO) đã bỏ; Bảng Emoji + chuyển mã vùng bôi đen
+  giữ ở adapter; không dựng được session ⇒ phím đi thẳng app (fail-open). `TEXTVN_SESSION_LEGACY` / `TEXTVN_SESSION_SHADOW` không
+  còn tác dụng trên Linux.
+
+### Sửa / Fixed
+
+- **E125**: trên Linux IBus/Fcitx5 (session mặc định từ 0.2.99), **tắt Trợ lý ở khay không có tác dụng** — chỉ mã cũ đọc công
+  tắc; nay `lc_drive_set_assist` đưa công tắc vào session (khoá `assist` như TSF/IMK). Test `test_drive.c::test_assist_kill_switch_e125`.
+- **E126**: IM Wayland không đọc khay (tắt tiếng Việt / Trợ lý không có tác dụng, phím tắt không lưu, `config.json` đọc một lần).
+- **E127** (trong quá trình làm, bắt trên CI trước khi phát hành): script gỡ mã cũ xoá nhầm `syncState` của Fcitx5 — đã khôi phục;
+  gate link ci-aur/ci-linux.
+
+**Xu hướng KPI chất lượng (BIZ-3, `cargo xtask quality-trend`)** — KPI không tụt, cùng corpus đánh giá với 0.2.100:
+
+| KPI | 0.2.96 | 0.2.97 | 0.2.98 | 0.2.99 | 0.2.100 | 0.2.101 |
+|---|---|---|---|---|---|---|
+| KSR tổng — % phím tiết kiệm / phím cơ sở (`rsi_saved_keys` / `rsi_baseline_keys`) | 7.3% | 7.3% · n/a (corpus đổi) | 7.3% · n/a (corpus đổi) | 7.3% → | 7.3% → | 7.3% → |
+| KSR tiếng Việt — % (`rsi_vi_saved` / `rsi_vi_baseline`) | 7.9% | 7.9% · n/a (corpus đổi) | 7.9% · n/a (corpus đổi) | 7.9% → | 7.9% → | 7.9% → |
+| KSR tiếng Anh — % (`rsi_en_saved` / `rsi_en_baseline`) | 5.7% | 5.7% · n/a (corpus đổi) | 5.7% · n/a (corpus đổi) | 5.7% → | 5.7% → | 5.7% → |
+| Precision chữ mờ — % gợi ý đúng (`rsi_ghosts_good` / `rsi_ghosts_shown`) | 15.1% | 17.6% · n/a (corpus đổi) | 17.6% · n/a (corpus đổi) | 17.6% → | 17.6% → | 17.6% → |
+| Nhiễu chữ mờ — đếm + số trên 100 phím cơ sở (`rsi_ghosts_shown` − `rsi_ghosts_good`) | 2705 (28.6/100) | 2241 (23.7/100) · n/a (corpus đổi) | 2241 (23.7/100) · n/a (corpus đổi) | 2241 (23.7/100) → | 2241 (23.7/100) → | 2241 (23.7/100) → |
+| Chấp nhận gợi ý — đếm (Dream RSI `rsi_accepts`) | 395 | 395 · n/a (corpus đổi) | 395 · n/a (corpus đổi) | 395 → | 395 → | 395 → |
+| Trợ lý ngữ pháp — recall % (`assist_detected` / `assist_errors`) | 83.7% | 83.7% → | 83.7% → | 83.7% → | 83.7% → | 83.7% → |
+| Trợ lý ngữ pháp — FP trên câu sạch (`assist_fp_hard`) | 0 | 0 → | 0 → | 0 → | 0 → | 0 → |
+| Mã lỗi đã sửa — đếm (`regression_codes`) | 231 | 256 ↑ | 263 ↑ | 267 ↑ | 270 ↑ | 274 ↑ |
+| Nợ hồi quy — đếm (`regression_todo`) | 0 | 0 → | 0 → | 0 → | 0 → | 0 → |
+| Rò rỉ tập đánh giá — đếm (`eval_leak`) | 0 | 0 → | 0 → | 0 → | 0 → | 0 → |
+
+**English** — 0.2.101:
+
+> Release candidate — every file is GPG + Sigstore signed; Windows has no Authenticode yet, macOS is not
+> notarized (`docs/release/signing.md`). One batched release (G23) of all changes since 0.2.100 (`coordination/changes/`).
+
+**Typing Vietnamese no longer allocates heap memory on the engine's key path** (LOOP-5/5b/5c, P0-8 §7), **turning the assistant
+off in the tray now works on Linux IBus/Fcitx5** (E125 — a regression since 0.2.99), **the Wayland IM follows the tray** (E126 —
+Vietnamese on/off, assistant, config reload) and **Linux drops the legacy typing code** — `textvn-session` is the only path on
+IBus/Fcitx5 (SF-23a-1, P0-6 §6 step 5b).
+
+**Existing behaviour preserved — verified before release**:
+
+- Typing behaviour is **byte-identical** to 0.2.100: an (independently reviewed) differential harness of 14,288,822 per-key
+  lines (action, preedit, flags, caret moves, text tail) over text + edits (Backspace/Esc), suggestions + English auto-restore,
+  Telex/VNI/VIQR/Simple Telex fuzzing, learning + profile drain + ghost text, Tab suggestions, 3 charsets — the new build runs
+  `Engine::recycle` after EVERY key.
+- Linux in session-only mode: real-typing e2e on IBus + Fcitx5 (Xfce/X11) + Sway Wayland, `test_drive` (B33), adapter build with
+  `-Werror` + link; tarball e2e on 8 distro families.
+- macOS, Windows: behaviour unchanged (their legacy path stays one more release behind `TEXTVN_SESSION_LEGACY=1`, removed next).
+- Quality KPIs not lower (same eval corpus as 0.2.100).
+
+### Changed
+
+- **Zero heap allocations while typing (LOOP-5/5b/5c)**: syllable checks + English restore at word boundaries lowercase on the
+  stack; UniKey undo (`fold_effective_caps`) + Backspace key rebuilding use reused buffers; `Engine::recycle` hands output
+  buffers back (C ABI `ime_key`, `textvn-session`); style learning allocates nothing for known words/phrases; glyph counting
+  builds no string. 73-key Telex sentence: 332 ⇒ 0 allocations; through `textvn-session` 570 ⇒ 250 over 60 keys (the rest is the
+  session's command model — card LOOP-5d).
+- **The Wayland IM follows the tray (E126/WL-2)**: reads `state.json` (Vietnamese, assistant) + the tray IPC socket + reloads
+  `config.json`; hotkey mode changes write `state.json` and notify the tray — the same state machine as TSF/IMK/the C ABI (G22).
+- **Linux drops the legacy typing code (SF-23a-1)**: IBus `engine.c` 1911 ⇒ ~1056 lines, Fcitx5 `engine.cpp` 2082 ⇒ ~1212 lines —
+  the legacy key handling, assistant, undo, ghost text, Ctrl tap / toggle and both shadow layers (SF-2/SF-SO) are gone; the Emoji
+  panel + selection transcoding stay in the adapters; no session ⇒ keys pass through to the app (fail-open).
+  `TEXTVN_SESSION_LEGACY` / `TEXTVN_SESSION_SHADOW` have no effect on Linux any more.
+
+### Fixed
+
+- **E125**: on Linux IBus/Fcitx5 (session by default since 0.2.99) **turning the assistant off in the tray had no effect** — only
+  the legacy path read the switch; `lc_drive_set_assist` now passes it to the session (key `assist`, as on TSF/IMK). Test
+  `test_drive.c::test_assist_kill_switch_e125`.
+- **E126**: the Wayland IM did not read the tray (turning Vietnamese / the assistant off had no effect, hotkeys were not saved,
+  `config.json` was read once).
+- **E127** (during the work, caught on CI before release): the legacy-removal script dropped Fcitx5's `syncState` — restored;
+  ci-aur/ci-linux link gate.
+
+**Quality KPI trend (BIZ-3, `cargo xtask quality-trend`)** — KPIs not lower, same eval corpus as 0.2.100:
+
+| KPI | 0.2.96 | 0.2.97 | 0.2.98 | 0.2.99 | 0.2.100 | 0.2.101 |
+|---|---|---|---|---|---|---|
+| Overall KSR — % keystrokes saved / baseline (`rsi_saved_keys` / `rsi_baseline_keys`) | 7.3% | 7.3% · n/a (corpus đổi) | 7.3% · n/a (corpus đổi) | 7.3% → | 7.3% → | 7.3% → |
+| Vietnamese KSR — % (`rsi_vi_saved` / `rsi_vi_baseline`) | 7.9% | 7.9% · n/a (corpus đổi) | 7.9% · n/a (corpus đổi) | 7.9% → | 7.9% → | 7.9% → |
+| English KSR — % (`rsi_en_saved` / `rsi_en_baseline`) | 5.7% | 5.7% · n/a (corpus đổi) | 5.7% · n/a (corpus đổi) | 5.7% → | 5.7% → | 5.7% → |
+| Ghost-text precision — % good (`rsi_ghosts_good` / `rsi_ghosts_shown`) | 15.1% | 17.6% · n/a (corpus đổi) | 17.6% · n/a (corpus đổi) | 17.6% → | 17.6% → | 17.6% → |
+| Ghost-text noise — count + per 100 baseline keys (`rsi_ghosts_shown` − `rsi_ghosts_good`) | 2705 (28.6/100) | 2241 (23.7/100) · n/a (corpus đổi) | 2241 (23.7/100) · n/a (corpus đổi) | 2241 (23.7/100) → | 2241 (23.7/100) → | 2241 (23.7/100) → |
+| Suggestion accepts — count (Dream RSI `rsi_accepts`) | 395 | 395 · n/a (corpus đổi) | 395 · n/a (corpus đổi) | 395 → | 395 → | 395 → |
+| Grammar assistant — recall % (`assist_detected` / `assist_errors`) | 83.7% | 83.7% → | 83.7% → | 83.7% → | 83.7% → | 83.7% → |
+| Grammar assistant — FP on clean sentences (`assist_fp_hard`) | 0 | 0 → | 0 → | 0 → | 0 → | 0 → |
+| Fixed error codes — count (`regression_codes`) | 231 | 256 ↑ | 263 ↑ | 267 ↑ | 270 ↑ | 274 ↑ |
+| Regression debt — count (`regression_todo`) | 0 | 0 → | 0 → | 0 → | 0 → | 0 → |
+| Eval-set leaks — count (`eval_leak`) | 0 | 0 → | 0 → | 0 → | 0 → | 0 → |
+
+---
+
 ## [0.2.100] — 2026-11-30
 
 > Release candidate — mọi file đã ký GPG + Sigstore; Windows chưa có Authenticode, macOS chưa
@@ -4954,6 +5073,7 @@ git push origin v0.1.0
 ```
 
 [Unreleased]: https://github.com/hunglinhpt/TextVN/compare/v0.2.91...HEAD
+[0.2.101]: https://github.com/hunglinhpt/TextVN/compare/v0.2.100...v0.2.101
 [0.2.100]: https://github.com/hunglinhpt/TextVN/compare/v0.2.99...v0.2.100
 [0.2.99]: https://github.com/hunglinhpt/TextVN/compare/v0.2.98...v0.2.99
 [0.2.98]: https://github.com/hunglinhpt/TextVN/compare/v0.2.97...v0.2.98

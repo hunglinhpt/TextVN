@@ -1,3 +1,15 @@
+textvn (0.2.101-0ppa1) noble; urgency=medium
+
+  * Turning the grammar assistant off in the tray now works on IBus and
+    Fcitx5 again (E125, a regression since 0.2.99): the tray switch is
+    passed to the shared session.
+  * The legacy typing code behind TEXTVN_SESSION_LEGACY is removed from the
+    IBus and Fcitx5 engines; the shared session is the only path (SF-23a).
+  * The engine no longer allocates heap memory on the key path while
+    typing (LOOP-5); typing behaviour is unchanged.
+
+ -- Linh Bui Hung <hunglinhpt@gmail.com>  Mon, 30 Nov 2026 15:40:00 +0000
+
 textvn (0.2.100-0ppa1) noble; urgency=medium
 
   * The session now keeps the text-before-caret model for IBus and Fcitx5
