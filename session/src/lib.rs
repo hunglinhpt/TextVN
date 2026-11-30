@@ -364,6 +364,25 @@ impl Commands {
         self.cmds.is_empty()
     }
 
+    /// SF-19: đổi quyết định phím đã phát (vd. Ctrl+Space theo yêu cầu: bảng gợi ý hiện ⇒ ăn phím). Giữ đúng
+    /// MỘT quyết định cho mỗi KeyDown (P0-6 §3); chưa có quyết định ⇒ thêm.
+    pub fn set_decision(&mut self, eat: bool) {
+        let cmd = if eat {
+            SessionCommand::EatKey
+        } else {
+            SessionCommand::ForwardKey
+        };
+        match self
+            .cmds
+            .iter_mut()
+            .rev()
+            .find(|c| matches!(c, SessionCommand::EatKey | SessionCommand::ForwardKey))
+        {
+            Some(slot) => *slot = cmd,
+            None => self.push(cmd),
+        }
+    }
+
     /// Quyết định phím đã phát: `Some(true)` = `EatKey`, `Some(false)` = `ForwardKey`.
     #[must_use]
     pub fn decision(&self) -> Option<bool> {

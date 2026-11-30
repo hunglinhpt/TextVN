@@ -534,6 +534,30 @@ pub struct PendingFix {
     pub delete_glyphs: u32,
     /// Số lỗi được sửa.
     pub fixed_count: usize,
+    /// SF-19: lỗi báo lên khay (`AssistReport.issues`, ≤ 3) — kết quả kiểm câu đã lập kế hoạch này.
+    pub report: Vec<textvn_ipc::AssistIssue>,
+}
+
+/// SF-19: số lỗi tối đa trong một `AssistReport` (P4-0 §6 — bảng ≤ 3 mục; khay chỉ hiển thị).
+pub const REPORT_MAX_ISSUES: usize = 3;
+
+/// SF-19 (P4-0 §4.3): lỗi engine → wire format `AssistReport` — MỘT nguồn (trước đây macOS `reportIssues`).
+/// Chỉ mã lỗi, span, thông điệp và gợi ý đầu do engine sinh; KHÔNG câu người dùng (D8/S2).
+#[must_use]
+pub fn report_issues(issues: &[textvn_assist::Issue]) -> Vec<textvn_ipc::AssistIssue> {
+    issues
+        .iter()
+        .take(REPORT_MAX_ISSUES)
+        .map(|i| textvn_ipc::AssistIssue {
+            kind: i.kind.as_str().to_owned(),
+            span_start: u32::try_from(i.span.start).unwrap_or(u32::MAX),
+            span_end: u32::try_from(i.span.end).unwrap_or(u32::MAX),
+            message: i.message.clone(),
+            suggestions: i.suggestions.first().cloned().into_iter().collect(),
+            auto_fixable: i.auto_fixable,
+            confidence: i.confidence,
+        })
+        .collect()
 }
 
 /// Bản tự sửa vừa áp — trạng thái hoàn tác 1 bước (R-3/R-4, cửa sổ [`UNDO_WINDOW_MS`]).
@@ -603,7 +627,9 @@ fn plan_fix(
 ) -> Option<PendingFix> {
     let issues = check_sentence(sentence, dict, personal, kind, auto_capitalize);
     let raws: Vec<PlanIssue> = issues.iter().map(PlanIssue::from_issue).collect();
-    finish_plan(sentence, &plan_issues(sentence, &raws, explicit), glyph_len)
+    let mut fix = finish_plan(sentence, &plan_issues(sentence, &raws, explicit), glyph_len)?;
+    fix.report = report_issues(&issues);
+    Some(fix)
 }
 
 /// SF-18: người dùng CHỌN một mục trong bảng gợi ý (`AssistAction::Select`) — kế hoạch sửa CHỈ lỗi đó, ngữ
@@ -653,5 +679,6 @@ fn finish_plan(
         replacement: p.replacement,
         delete_glyphs: glyphs,
         fixed_count: p.fixed_count,
+        report: Vec::new(),
     })
 }

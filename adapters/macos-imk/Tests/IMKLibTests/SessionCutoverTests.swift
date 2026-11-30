@@ -78,6 +78,18 @@ final class SessionCutoverTests: XCTestCase {
 
     private func typeWithCtrlTaps(_ c: TextVNInputController, _ doc: ShadowDoc, _ input: String) throws {
         for ch in input {
+            if ch == "\u{2}" {
+                // Ctrl+Space (phím tắt Trợ lý).
+                let code = try XCTUnwrap(Self.keyCodes[0x20])
+                let ev = try XCTUnwrap(NSEvent.keyEvent(
+                    with: .keyDown, location: .zero, modifierFlags: [.control], timestamp: 0, windowNumber: 0,
+                    context: nil, characters: " ", charactersIgnoringModifiers: " ", isARepeat: false, keyCode: code
+                ))
+                if !c.handle(ev, client: nil) {
+                    doc.appHandles(" ")
+                }
+                continue
+            }
             if ch == "\u{1}" {
                 let down = try XCTUnwrap(flags(.control), "không dựng được flagsChanged")
                 let up = try XCTUnwrap(flags([]), "không dựng được flagsChanged")
@@ -211,6 +223,27 @@ final class SessionCutoverTests: XCTestCase {
         XCTAssertEqual(TextVNInputController.sessionAssistLabels("học → hộc" + "\t" + "hộc" + "\n" + "x" + "\t" + "y"),
                        ["học → hộc", "x"])
         XCTAssertEqual(TextVNInputController.sessionAssistLabels(""), [])
+    }
+
+    /// SF-19: Ctrl+Space sửa cả câu (R2-131) qua session (chữ trước caret gửi trước phím — D12) y như mã cũ.
+    func testCtrlSpaceFixThroughSessionMatchesLegacy() throws {
+        try requireLayout()
+        let cfg = Data((#"{"config_version":1,"enabled":true,"auto_capitalize":false,"#
+            + #""assist":{"mode":"highlight"}}"#).utf8)
+        let input = "tooi tooi ddi hojc \u{2}"
+        let legacy = try legacyText(cfg, input: input)
+        XCTAssertFalse(legacy.contains("tôi tôi"), "mốc mã cũ: Ctrl+Space sửa lặp từ, được \(legacy.debugDescription)")
+        XCTAssertEqual(try sessionControllerText(cfg, input: input, fireTimers: true), legacy)
+    }
+
+    /// SF-19: `AssistReport` do session phát qua `IME_SCMD_IPC` giải mã được ở adapter (transport lên khay).
+    func testIpcDecodesSessionAssistReport() {
+        let msg = IpcMessage.assistReport(issues: [
+            AssistReportIssue(kind: "duplicate_word", spanStart: 4, spanEnd: 12, message: "Lặp từ",
+                              suggestions: ["tôi"], autoFixable: true, confidence: 100),
+        ], autoFixed: 1)
+        XCTAssertEqual(IpcMessage.decode(msg.jsonData), msg)
+        XCTAssertNil(IpcMessage.decode(Data(#"{"type":"AssistReport","issues":[{"kind":1}],"auto_fixed":0}"#.utf8)))
     }
 
     /// `SessionExecutor` thuần: thứ tự thao tác lên client theo bảng ở đầu tệp.

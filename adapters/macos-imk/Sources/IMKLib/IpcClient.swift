@@ -127,6 +127,23 @@ public enum IpcMessage: Equatable {
             return .toggleViEn(appID: appID, enabled: enabled)
         case "Ping":
             return .ping
+        case "AssistReport":
+            // SF-19: session (textvn-session) phát `AssistReport` — adapter chỉ là transport lên khay.
+            guard let raw = obj["issues"] as? [[String: Any]] else { return nil }
+            var issues: [AssistReportIssue] = []
+            for i in raw {
+                guard let kind = i["kind"] as? String, let message = i["message"] as? String,
+                      let start = asUInt64(i["span_start"] ?? 0), start <= UInt32.max,
+                      let end = asUInt64(i["span_end"] ?? 0), end <= UInt32.max,
+                      let conf = asUInt64(i["confidence"] ?? 0), conf <= UInt32.max else { return nil }
+                issues.append(AssistReportIssue(
+                    kind: kind, spanStart: UInt32(start), spanEnd: UInt32(end), message: message,
+                    suggestions: i["suggestions"] as? [String] ?? [],
+                    autoFixable: i["auto_fixable"] as? Bool ?? false, confidence: UInt32(conf)
+                ))
+            }
+            guard let fixed = asUInt64(obj["auto_fixed"] ?? 0), fixed <= UInt32.max else { return nil }
+            return .assistReport(issues: issues, autoFixed: UInt32(fixed))
         case "CrashReport":
             guard let code = asUInt64(obj["code"] ?? 0), code <= UInt32.max,
                   let count = asUInt64(obj["count"] ?? 0), count <= UInt32.max else { return nil }

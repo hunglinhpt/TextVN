@@ -261,6 +261,16 @@ như hoàn tác bằng Backspace; C ABI `ime_session_style_persist(s, path)` dù
 `ime_style_profile_persist` (G22). Acceptance: test session Select/Dismiss/Undo + persist (đột biến bị bắt), Dream
 RSI không tụt, IBus/IMK gọi được. **Chặn bật mặc định SF-15/SF-16.**
 
+**SF-19 · Session: Ctrl+Space theo yêu cầu hiện bảng + báo `AssistReport` lên khay (M, Dep: SF-18)** — phát hiện ở
+SF-16c khi so mã cũ macOS: (1) Ctrl+Space / Option+Space khi câu có lỗi nhưng không sửa máy móc được và engine
+không dự đoán ⇒ mã cũ macOS (`processAssist` on-demand) và TSF (`check_sentence_on_demand` → overlay) HIỆN bảng gợi
+ý và ăn phím; session hiện để phím đi thẳng. (2) Mode 2 tự sửa (toast "Đã sửa N lỗi") và bảng theo yêu cầu gửi
+`AssistReport { issues ≤ 3, auto_fixed }` lên khay (P4-0 §4.3, chỉ mã lỗi/span/thông điệp engine — D8/S2); session
+chưa phát `SessionCommand::Ipc(AssistReport)`. Phạm vi: `pipeline.rs` (on-demand ⇒ `AssistShow` + `EatKey`, nhớ
+mục cho `Select`), báo cáo một nguồn (`assist::report_issues`), ô secure không báo (S3); macOS chuyển `IME_SCMD_IPC`
+tới `IpcClient`. Acceptance: test session (corpus) on-demand + report, Swift gate so mã cũ. **Chặn bật mặc định
+SF-16, cần cho SF-17.**
+
 ### Luồng W — Windows ARM64
 
 **ARM-W1 · Build DLL/exe `aarch64-pc-windows-msvc` (M, Dep: —)**

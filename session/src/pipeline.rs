@@ -448,12 +448,64 @@ impl EngineHost {
             return;
         }
         self.now_ms = now_ms;
+        let (report, fixed) = (fix.report.clone(), fix.fixed_count);
         if self.apply_fix(fix, out) {
             // Không hẹn bảng gợi ý chồng lên câu vừa sửa.
             out.push(C::TimerCancel {
                 id: crate::assist::TIMER_IDLE,
             });
+            // SF-19 (P4-0 §4.3): khay hiện "Đã sửa N lỗi".
+            out.push(C::Ipc(textvn_ipc::Message::AssistReport {
+                issues: report,
+                auto_fixed: u32::try_from(fixed).unwrap_or(u32::MAX),
+            }));
         }
+    }
+
+    /// SF-19: Ctrl+Space theo yêu cầu — câu (kể cả từ đang soạn) TRƯỚC khi engine xử lý phím; `None` = không
+    /// phải Ctrl+Space / Trợ lý không chạy ở ô này / câu sạch.
+    fn on_demand_snapshot(&self, vk_: u32, ch: u32, raw: u32) -> Option<ShownAssist> {
+        let ctrl_space = KeyKind::classify_with_mods(vk_, ch, raw) == KeyKind::CtrlSpace
+            || (self.linux() && linux_ctrl_space(vk_, ch, raw));
+        if !ctrl_space || !self.assist_configured() {
+            return None;
+        }
+        let sentence = self.engine.sentence_tail(crate::assist::SENTENCE_MAX_CHARS);
+        let issues = crate::assist::check_sentence(
+            &sentence,
+            self.dict(),
+            &self.engine.options_style_corrections(),
+            crate::assist::CheckKind::OnDemand,
+            self.engine.options().auto_capitalize,
+        );
+        (!issues.is_empty()).then_some(ShownAssist { sentence, issues })
+    }
+
+    /// SF-19 (R2-121, parity mã cũ macOS `processAssist` on-demand / TSF `check_sentence_on_demand`):
+    /// Ctrl+Space không sửa máy móc được và engine không dự đoán (PASS) ⇒ HIỆN bảng gợi ý của câu, ăn phím, báo
+    /// khay; không có lỗi ⇒ phím đi tiếp như cũ.
+    fn on_demand_show(&mut self, snap: Option<ShownAssist>, out: &mut Commands) {
+        use crate::SessionCommand as C;
+        let Some(snap) = snap else {
+            return;
+        };
+        if self.last_down_action != textvn_core::ACTION_PASS {
+            return;
+        }
+        out.push(C::AssistShow {
+            items: snap
+                .issues
+                .iter()
+                .map(crate::assist::item_from_issue)
+                .collect(),
+        });
+        out.push(C::Ipc(textvn_ipc::Message::AssistReport {
+            issues: crate::assist::report_issues(&snap.issues),
+            auto_fixed: 0,
+        }));
+        self.assist_visible = true;
+        self.shown = Some(snap);
+        out.set_decision(true);
     }
 
     /// SF-10 mục 2b-2: giao cài đặt Trợ lý (`config.assist`) cho session.
@@ -787,8 +839,12 @@ impl EngineHost {
         if self.assist_key_before_engine(vk_, ch, mods, out) {
             return;
         }
+        let on_demand = (mods & MOD_INJECTED == 0)
+            .then(|| self.on_demand_snapshot(vk_, ch, mods))
+            .flatten();
         if self.imk.is_some() {
             self.imk_key_down(vk_, ch, mods, out);
+            self.on_demand_show(on_demand, out);
             return;
         }
         let injected = mods & MOD_INJECTED != 0;
@@ -837,6 +893,7 @@ impl EngineHost {
         self.ghost_after_down(key, vk_, out);
         self.assist_after_down(key, out);
         self.plan_auto_fix_after_down(key, out);
+        self.on_demand_show(on_demand, out);
     }
 
     /// Key-up qua engine (Ctrl tap RESTORE, chốt từ ở key-up).

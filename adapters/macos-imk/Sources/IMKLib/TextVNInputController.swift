@@ -529,8 +529,8 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
             )
             let now = Self.shadowMs(ProcessInfo.processInfo.systemUptime)
             syncSessionAssist(drv, target: target, nowMs: now)
-            if engineKey.vk == Self.vkBackspace {
-                // Hoàn tác tự sửa bằng Backspace: session so đuôi văn bản thật (D12) trước khi xoá.
+            if engineKey.vk == Self.vkBackspace || keyEvent.isAssistHotkey() {
+                // Hoàn tác bằng Backspace / Ctrl+Space–Option+Space sửa câu: session so đuôi văn bản thật (D12).
                 sendSurrounding(drv, target: target, nowMs: now)
             }
             if let cmds = drv.key(down: true, vk: engineKey.vk, ch: engineKey.ch, mods: engineKey.mods, nowMs: now) {
@@ -731,9 +731,14 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
                 startSessionTimer(id: cmd.arg0, ms: cmd.arg1)
             case UInt32(IME_SCMD_TIMER_CANCEL):
                 sessionTimers.removeValue(forKey: cmd.arg0)?.invalidate()
+            case UInt32(IME_SCMD_IPC):
+                // SF-19: session phát message IPC (vd. `AssistReport` — toast "Đã sửa N lỗi"); adapter là transport.
+                if let msg = IpcMessage.decode(Data(cmd.text.utf8)) {
+                    ipc.send(msg)
+                }
             default:
-                // IPC: session chưa phát message nào macOS cần gửi khay; chỉ báo chế độ: chế độ Việt/Anh của
-                // macOS vẫn do adapter giữ (phím chuyển đi `flagsChanged`); GHOST_AFTER_KEYUP: IMK không có key-up.
+                // Chỉ báo chế độ: chế độ Việt/Anh của macOS vẫn do adapter giữ (phím chuyển đi `flagsChanged`);
+                // GHOST_AFTER_KEYUP: IMK không có key-up.
                 break
             }
         }
