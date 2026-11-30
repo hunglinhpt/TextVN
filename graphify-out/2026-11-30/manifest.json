@@ -762,9 +762,9 @@
     "semantic_hash": ""
   },
   "docs/specs/project-common-errors.md": {
-    "mtime": 1796025848.1283267,
-    "seen": 1796028657.326446,
-    "ast_hash": "1c01359cb748ad36f9d007f0fae32391",
+    "mtime": 1796031938.8154564,
+    "seen": 1796033439.8399434,
+    "ast_hash": "39fa0af43c193fbc3b6ef0603d4e2492",
     "semantic_hash": ""
   },
   "docs/specs/uia-spike.md": {
@@ -3708,9 +3708,9 @@
     "semantic_hash": ""
   },
   "ffi/src/session_abi.rs": {
-    "mtime": 1796028626.3349316,
-    "seen": 1796028657.326446,
-    "ast_hash": "90a053622d6daba8d38b7e68bd7e194d",
+    "mtime": 1796031853.0527787,
+    "seen": 1796033439.8023078,
+    "ast_hash": "c00c17af902e13e720fb2bc912de4f36",
     "semantic_hash": ""
   },
   "installer/windows/arm64x/dummy.c": {
@@ -3774,9 +3774,9 @@
     "semantic_hash": ""
   },
   "session/src/lib.rs": {
-    "mtime": 1796028626.3402643,
-    "seen": 1796028657.326446,
-    "ast_hash": "83321153f762e16ffbcc4929e32b8641",
+    "mtime": 1796031836.0361893,
+    "seen": 1796033439.8093233,
+    "ast_hash": "bc915bc2158a1b45f7684c91bf9f386c",
     "semantic_hash": ""
   },
   "session/src/toggle.rs": {
@@ -4140,9 +4140,9 @@
     "semantic_hash": ""
   },
   "docs/specs/regression-index.md": {
-    "mtime": 1796025848.1283267,
-    "seen": 1796028657.326446,
-    "ast_hash": "cb5d5cdf208192068dc7c7aaa2e2ac50",
+    "mtime": 1796031938.8154564,
+    "seen": 1796033439.8399434,
+    "ast_hash": "f8f9e5a13c7a829cade3c5a48c770ecb",
     "semantic_hash": ""
   },
   "tools/e2e/typing-cases.txt": {
@@ -4590,9 +4590,9 @@
     "semantic_hash": ""
   },
   "adapters/linux-wayland-im/src/wl.rs": {
-    "mtime": 1796028626.3287234,
-    "seen": 1796028657.326446,
-    "ast_hash": "48d1186804bb59f9de31820519a2484a",
+    "mtime": 1796031853.0537844,
+    "seen": 1796033439.7822833,
+    "ast_hash": "f5f9d04d45f1511541fcb2f8a3824d40",
     "semantic_hash": ""
   },
   "adapters/linux-wayland-im/tests/apply.rs": {
@@ -4662,9 +4662,9 @@
     "semantic_hash": ""
   },
   "tools/e2e/wayland-im-e2e.sh": {
-    "mtime": 1796028626.3433087,
-    "seen": 1796028657.326446,
-    "ast_hash": "4e74ec8cd680d6bf1351dd75ad279957",
+    "mtime": 1796032113.611042,
+    "seen": 1796033439.8148608,
+    "ast_hash": "652c03c8ef5ee0e50232d59756cee070",
     "semantic_hash": ""
   },
   ".github/workflows/ci-wayland.yml": {
@@ -4764,9 +4764,9 @@
     "semantic_hash": ""
   },
   "adapters/windows-tsf/src/drive.rs": {
-    "mtime": 1796025687.1955082,
-    "seen": 1796028657.326446,
-    "ast_hash": "37a6729c1aac49d8266493d25a30e331",
+    "mtime": 1796031844.5913823,
+    "seen": 1796033439.7882986,
+    "ast_hash": "a690c0df3d8e052540a15751a360a302",
     "semantic_hash": ""
   },
   "perf/quality/0.2.99.json": {
@@ -4878,9 +4878,15 @@
     "semantic_hash": ""
   },
   "coordination/changes/SF-22.md": {
-    "mtime": 1796028626.3312185,
-    "seen": 1796028657.326446,
-    "ast_hash": "7e6aa6043e22154fc9b096c13a597b7a",
+    "mtime": 1796031938.8164575,
+    "seen": 1796033439.8292136,
+    "ast_hash": "f5368c77c6bcd1c5adbf8d4ea87b6ecf",
+    "semantic_hash": ""
+  },
+  "session/tests/config_single_source.rs": {
+    "mtime": 1796031890.1108902,
+    "seen": 1796033439.810847,
+    "ast_hash": "bada892cbb50c4cf5f13ea22a27b68bd",
     "semantic_hash": ""
   }
 }
