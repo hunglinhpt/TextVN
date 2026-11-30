@@ -251,6 +251,17 @@ idle poll LOOP-1 trên timer IMK. Acceptance: `ShadowTests`/`TraceTests` chuyể
 thi lệnh session trong edit session (đồng bộ/không đồng bộ, CUAS, x86), trợ lý/`PanelIdleSession` + idle poll
 LOOP-1; mã cũ sau công tắc một bản. Acceptance: e2e Notepad/WordPad/x86 + assist apps + ARM64 probe xanh.
 
+**SF-17b · TSF: chữ mờ + Trợ lý + timer + IPC từ lệnh session (L, Dep: SF-15c)** — tiếp SF-17a (74179fd3, TSF gõ qua
+session sau `TEXTVN_SESSION_DRIVE=1`): Ghost ⇒ overlay chữ mờ; AssistShow/Hide ⇒ overlay bảng (phím overlay ⇒
+`AssistAction`); TimerStart/Cancel ⇒ `SetTimer` cửa sổ overlay (idle + LOOP-1 poll); Ipc ⇒ khay (StyleUpdate,
+AssistReport); hoàn tác Ctrl+Z + Ctrl+Space theo yêu cầu do session; Math `cursor_left`; TSF có forward bất đồng bộ ⇒
+bật `ComposePolicy::TSF.inline_auto_fix` (SF-20), không vá adapter. Acceptance: e2e assist apps (Notepad/WordPad,
+`e2e-assist-*.ps1`) xanh ở chế độ session.
+
+**SF-17c · Windows bật session mặc định (M, Dep: SF-17b)** — đảo công tắc như Linux (SF-15c)/macOS: mặc định session,
+mã cũ sau `TEXTVN_SESSION_LEGACY=1` một bản; matrix e2e Windows (2022/2025/ARM64, x86, CUAS, Store MSIX) ở chế độ
+session. Acceptance: ci-windows + release dry run xanh ở mặc định.
+
 **SF-18 · Session: chọn / bỏ / hoàn tác gợi ý Trợ lý + lưu hồ sơ học của engine trong session (M, Dep: SF-13)** —
 phát hiện ở SF-16c: `SessionEvent::AssistAction` đang bị bỏ qua (`_ => {}`) nên chọn gợi ý qua session (IBus
 Alt+1..3/bấm chuột của SF-15, bảng ứng viên IMK của SF-16) không làm gì; và engine trong session không có đường lưu
