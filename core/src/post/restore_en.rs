@@ -752,9 +752,47 @@ pub(crate) fn is_english_lexicon_word(word: &str, english_words: &[String]) -> b
     if word.is_empty() {
         return false;
     }
-    let needle = word.to_lowercase();
-    in_base_lexicon_lower(&needle, word, english_words)
-        || is_doubled_consonant_inflection(&needle, word, english_words)
+    // LOOP-5b: hạ chữ trên stack (sigma cuối từ không có trong nguồn EN nào ⇒ như `to_lowercase`).
+    let (mut stack, mut heap) = ([0u8; 96], String::new());
+    let chars = StackChars::of(word);
+    let needle = crate::lower_into_buf(chars.as_slice(), &mut stack, &mut heap);
+    in_base_lexicon_lower(needle, word, english_words)
+        || is_doubled_consonant_inflection(needle, word, english_words)
+}
+
+/// LOOP-5b: `&str` → `[char]` trên stack (một từ ≤ 64 ký tự; dài hơn ⇒ cấp phát như trước).
+struct StackChars {
+    stack: [char; 64],
+    len: usize,
+    heap: Vec<char>,
+}
+
+impl StackChars {
+    fn of(s: &str) -> Self {
+        let mut out = StackChars {
+            stack: ['\0'; 64],
+            len: 0,
+            heap: Vec::new(),
+        };
+        for c in s.chars() {
+            if out.len < out.stack.len() {
+                out.stack[out.len] = c;
+                out.len += 1;
+            } else {
+                out.heap = s.chars().collect();
+                break;
+            }
+        }
+        out
+    }
+
+    fn as_slice(&self) -> &[char] {
+        if self.heap.is_empty() {
+            &self.stack[..self.len]
+        } else {
+            &self.heap
+        }
+    }
 }
 
 fn in_undo_exact_lexicon(lower: &str, orig: &str, english_words: &[String]) -> bool {
@@ -816,18 +854,18 @@ pub(crate) fn is_real_english_word_for_undo(word: &str, english_words: &[String]
     if english_words.iter().any(|w| w.eq_ignore_ascii_case(word)) {
         return true;
     }
-    let needle = word.to_lowercase();
-    if matches!(needle.as_str(), "bufing" | "los" | "les") {
+    // LOOP-5b: hạ chữ trên stack (như `is_english_lexicon_word`).
+    let (mut stack, mut heap) = ([0u8; 96], String::new());
+    let chars = StackChars::of(word);
+    let needle = crate::lower_into_buf(chars.as_slice(), &mut stack, &mut heap);
+    if matches!(needle, "bufing" | "los" | "les") {
         return false;
     }
     if needle.len() == 2 {
-        return matches!(
-            needle.as_str(),
-            "as" | "if" | "is" | "of" | "or" | "os" | "us"
-        );
+        return matches!(needle, "as" | "if" | "is" | "of" | "or" | "os" | "us");
     }
-    if in_undo_exact_lexicon(&needle, word, english_words)
-        || is_doubled_consonant_inflection(&needle, word, english_words)
+    if in_undo_exact_lexicon(needle, word, english_words)
+        || is_doubled_consonant_inflection(needle, word, english_words)
     {
         return true;
     }

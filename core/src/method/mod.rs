@@ -114,19 +114,25 @@ pub(crate) struct FoldEffective {
 /// LOOP-5: ba danh sách vị trí trả về bộ đệm thread-local khi người gọi dùng xong (lần fold sau tái dùng).
 impl Drop for FoldEffective {
     fn drop(&mut self) {
-        let unamb = std::mem::take(&mut self.unambiguous_drops);
-        let amb = std::mem::take(&mut self.ambiguous_drops);
-        let over = std::mem::take(&mut self.overwritten_tone_drops);
+        let set = [
+            std::mem::take(&mut self.unambiguous_drops),
+            std::mem::take(&mut self.ambiguous_drops),
+            std::mem::take(&mut self.overwritten_tone_drops),
+        ];
         let _ = FOLD_SCRATCH.try_with(|c| {
             if let Some(mut s) = c.take() {
-                s.unambiguous = unamb;
-                s.ambiguous = amb;
-                s.overwritten = over;
+                // Nhiều `FoldEffective` có thể sống cùng lúc (gọi lồng) ⇒ giữ vài bộ.
+                if s.drop_sets.len() < DROP_SETS_MAX {
+                    s.drop_sets.push(set);
+                }
                 c.set(Some(s));
             }
         });
     }
 }
+
+/// Số bộ danh sách vị trí giữ lại (đủ cho các `FoldEffective` sống đồng thời trên một ranh giới từ).
+const DROP_SETS_MAX: usize = 4;
 
 #[derive(Clone, Default)]
 struct VowelMarks {
@@ -158,9 +164,12 @@ struct FoldScratch {
     tone_history: Vec<usize>,
     out: Vec<char>,
     before: Vec<char>,
-    unambiguous: Vec<usize>,
-    ambiguous: Vec<usize>,
-    overwritten: Vec<usize>,
+    /// Bộ `[unambiguous, ambiguous, overwritten]` trả lại từ `FoldEffective::drop`.
+    drop_sets: Vec<[Vec<usize>; 3]>,
+    /// LOOP-5b: bộ đệm của [`keys_for_into`] (Backspace trong từ).
+    kf_got: Vec<char>,
+    kf_want: Vec<char>,
+    kf_bare: Vec<char>,
 }
 
 thread_local! {
@@ -184,9 +193,8 @@ impl UndoTracker {
         let mut marks = std::mem::take(&mut scratch.marks);
         let mut strokes = std::mem::take(&mut scratch.strokes);
         let mut tone_history = std::mem::take(&mut scratch.tone_history);
-        let mut unambiguous_drops = std::mem::take(&mut scratch.unambiguous);
-        let mut ambiguous_drops = std::mem::take(&mut scratch.ambiguous);
-        let mut overwritten_tone_drops = std::mem::take(&mut scratch.overwritten);
+        let [mut unambiguous_drops, mut ambiguous_drops, mut overwritten_tone_drops] =
+            scratch.drop_sets.pop().unwrap_or_default();
         for v in [
             &mut tone_history,
             &mut unambiguous_drops,
@@ -194,12 +202,13 @@ impl UndoTracker {
             &mut overwritten_tone_drops,
         ] {
             v.clear();
-            v.reserve(len);
+            v.reserve(len.max(crate::MAX_WORD_KEYS));
         }
         marks.clear();
         strokes.clear();
-        marks.reserve(len);
-        strokes.reserve(len);
+        // Dự trữ đủ một từ dài nhất ngay lần đầu ⇒ từ dài hơn từ trước không phải nới lại.
+        marks.reserve(len.max(crate::MAX_WORD_KEYS));
+        strokes.reserve(len.max(crate::MAX_WORD_KEYS));
         Self {
             method,
             caps_lock,
@@ -268,7 +277,7 @@ impl UndoTracker {
                 self.tone_strip_idx = Some(i);
                 self.tone_history.clear();
             } else if let Some(prev) = self.tone_history.pop() {
-                let earlier = std::mem::take(&mut self.tone_history);
+                // LOOP-5b: đọc phần còn lại tại chỗ rồi xoá cuối khối (trước đây `mem::take` bỏ bộ đệm ⇒ cấp phát lại).
                 if after.len() != before.len()
                     && i == prev + 1
                     && raw[prev].eq_ignore_ascii_case(&c)
@@ -295,7 +304,7 @@ impl UndoTracker {
                     // Chỉ đẩy `s`/`f`/`r` vào `overwritten_tone_drops` khi bản thân `prev` thuộc
                     // `unambiguous_drops`, tránh fallback xoá chữ ở giữa mà vẫn giữ trigger (`userssa` → `usessa`).
                     let mut chain_end = prev;
-                    for &idx in earlier.iter().rev() {
+                    for &idx in self.tone_history.iter().rev() {
                         if idx + 1 != chain_end {
                             break;
                         }
@@ -308,6 +317,7 @@ impl UndoTracker {
                         }
                     }
                 }
+                self.tone_history.clear();
             }
         }
 
@@ -524,9 +534,10 @@ pub(crate) fn fold_effective_caps(
         tone_history: std::mem::take(&mut tracker.tone_history),
         out,
         before,
-        unambiguous: Vec::new(),
-        ambiguous: Vec::new(),
-        overwritten: Vec::new(),
+        drop_sets: std::mem::take(&mut scratch.drop_sets),
+        kf_got: std::mem::take(&mut scratch.kf_got),
+        kf_want: std::mem::take(&mut scratch.kf_want),
+        kf_bare: std::mem::take(&mut scratch.kf_bare),
     });
     FoldEffective {
         unambiguous_drops: std::mem::take(&mut tracker.unambiguous_drops),
@@ -546,7 +557,35 @@ pub fn finish(out: &mut [char], style: DiacriticStyle) {
 /// Phím chuẩn (theo `method`) gõ ra ký tự **không dấu thanh** `ch`: chữ gốc rồi phím dấu phụ
 /// ngay sau (`â` → `aa`/`a6`/`a^`, `ư` → `uw`/`u7`/`u+`, `ă` → `aw`/`a8`/`a(`), `đ` →
 /// `dd`/`d9`. Ký tự khác → chính nó. Bảng lấy từ `keys_generated` (data).
-fn base_keys(ch: char, method: Method) -> Vec<char> {
+/// LOOP-5b: tối đa 3 phím trên stack (phím chuẩn ≤ 2, gõ lặp literal thêm 1).
+#[derive(Clone, Copy)]
+struct SmallKeys {
+    k: [char; 3],
+    n: usize,
+}
+
+impl SmallKeys {
+    fn of(keys: &[char]) -> Self {
+        let mut s = SmallKeys { k: ['\0'; 3], n: 0 };
+        for &c in keys {
+            s.push(c);
+        }
+        s
+    }
+
+    fn push(&mut self, c: char) {
+        if self.n < self.k.len() {
+            self.k[self.n] = c;
+            self.n += 1;
+        }
+    }
+
+    fn as_slice(&self) -> &[char] {
+        &self.k[..self.n]
+    }
+}
+
+fn base_keys(ch: char, method: Method) -> SmallKeys {
     use crate::transform::stroke::is_stroke;
     use crate::transform::vowel_table::{base_entry, form_like, locate};
     use keys_generated as g;
@@ -556,14 +595,14 @@ fn base_keys(ch: char, method: Method) -> Vec<char> {
             Method::Vni => g::vni::STROKE_KEY,
             _ => d,
         };
-        return vec![d, key];
+        return SmallKeys::of(&[d, key]);
     }
     let Some((e, _)) = locate(ch) else {
-        return vec![ch];
+        return SmallKeys::of(&[ch]);
     };
     let base = form_like(ch, base_entry(e), 0);
     if base_entry(e) == e {
-        return vec![base];
+        return SmallKeys::of(&[base]);
     }
     let tables: [&[(char, usize, usize)]; 3] = match method {
         Method::Telex => [&g::telex::CIRCUMFLEX, &g::telex::HORN, &g::telex::BREVE],
@@ -580,9 +619,9 @@ fn base_keys(ch: char, method: Method) -> Vec<char> {
         .flat_map(|t| t.iter())
         .find(|&&(_, _, to)| to == e)
     {
-        Some(&(key, _, _)) => vec![base, key],
+        Some(&(key, _, _)) => SmallKeys::of(&[base, key]),
         // Kiểu gõ không có phím cho dấu phụ này → không gõ ra được bằng phím chuẩn.
-        None => vec![ch],
+        None => SmallKeys::of(&[ch]),
     }
 }
 
@@ -614,44 +653,99 @@ pub fn keys_for(
     style: DiacriticStyle,
     fold: impl Fn(&[char]) -> Vec<char>,
 ) -> Option<Vec<char>> {
+    let mut keys = Vec::with_capacity(target.len() * 2 + 1);
+    let found = keys_for_into(
+        target,
+        method,
+        style,
+        |k, out| {
+            out.clear();
+            out.extend_from_slice(&fold(k));
+        },
+        &mut keys,
+    );
+    found.then_some(keys)
+}
+
+/// LOOP-5b: như [`keys_for`] nhưng ghi vào `keys` (xoá trước) và `fold` ghi vào bộ đệm của người gọi; bộ đệm trung gian
+/// thread-local ⇒ Backspace trong từ không cấp phát. `false` = không dựng được (`keys` khi đó không xác định).
+pub(crate) fn keys_for_into(
+    target: &[char],
+    method: Method,
+    style: DiacriticStyle,
+    mut fold: impl FnMut(&[char], &mut Vec<char>),
+    keys: &mut Vec<char>,
+) -> bool {
+    let mut sc = take_fold_scratch();
+    let mut got = std::mem::take(&mut sc.kf_got);
+    let mut want = std::mem::take(&mut sc.kf_want);
+    let mut bare = std::mem::take(&mut sc.kf_bare);
+    let found = keys_for_impl(
+        target, method, style, &mut fold, keys, &mut got, &mut want, &mut bare,
+    );
+    sc.kf_got = got;
+    sc.kf_want = want;
+    sc.kf_bare = bare;
+    put_fold_scratch(sc);
+    found
+}
+
+#[allow(clippy::too_many_arguments)]
+fn keys_for_impl(
+    target: &[char],
+    method: Method,
+    style: DiacriticStyle,
+    fold: &mut impl FnMut(&[char], &mut Vec<char>),
+    keys: &mut Vec<char>,
+    got: &mut Vec<char>,
+    finished: &mut Vec<char>,
+    bare: &mut Vec<char>,
+) -> bool {
     use crate::transform::tone::{current_tone, is_vowel, strip_tone};
-    let folds_to = |keys: &[char], want: &[char]| -> bool {
-        let got = fold(keys);
-        if got == want {
+    let mut folds_to = |keys: &[char], want: &[char]| -> bool {
+        fold(keys, got);
+        if got.as_slice() == want {
             return true;
         }
-        let mut finished = want.to_vec();
-        finish(&mut finished, style);
-        got == finished
+        finished.clear();
+        finished.extend_from_slice(want);
+        finish(finished, style);
+        *got == *finished
     };
-    let bare: Vec<char> = target.iter().map(|&c| strip_tone(c)).collect();
-    let mut keys: Vec<char> = Vec::with_capacity(target.len() * 2 + 1);
+    bare.clear();
+    bare.extend(target.iter().map(|&c| strip_tone(c)));
+    keys.clear();
+    keys.reserve(target.len() * 2 + 1);
     let mut after_vowel = 0;
-    for (i, &ch) in bare.iter().enumerate() {
+    for i in 0..bare.len() {
+        let ch = bare[i];
         let canon = base_keys(ch, method);
-        let mut literal = canon.clone();
-        literal.push(*canon.last()?);
+        let mut literal = canon;
+        let Some(&last) = canon.as_slice().last() else {
+            return false;
+        };
+        literal.push(last);
         let n = keys.len();
         let mut found = false;
-        let bracket: Option<Vec<char>> = if method == Method::Telex {
+        let bracket: Option<SmallKeys> = if method == Method::Telex {
             match ch {
-                'ơ' | 'Ơ' => Some(vec!['[']),
-                'ư' | 'Ư' => Some(vec![']']),
+                'ơ' | 'Ơ' => Some(SmallKeys::of(&['['])),
+                'ư' | 'Ư' => Some(SmallKeys::of(&[']'])),
                 _ => None,
             }
         } else {
             None
         };
         for cand in [Some(canon), Some(literal), bracket].into_iter().flatten() {
-            keys.extend_from_slice(&cand);
-            if folds_to(&keys, &bare[..=i]) {
+            keys.extend_from_slice(cand.as_slice());
+            if folds_to(keys, &bare[..=i]) {
                 found = true;
                 break;
             }
             keys.truncate(n);
         }
         if !found {
-            return None;
+            return false;
         }
         if is_vowel(ch) {
             after_vowel = keys.len();
@@ -659,17 +753,23 @@ pub fn keys_for(
     }
     let tone = current_tone(target);
     if tone == 0 {
-        return Some(keys);
+        return true;
     }
-    let key = tone_key(method, tone)?;
+    let Some(key) = tone_key(method, tone) else {
+        return false;
+    };
+    // `bare` hết dùng ⇒ làm bản thử.
     for pos in [after_vowel, keys.len()] {
-        let mut trial = keys.clone();
-        trial.insert(pos, key);
-        if folds_to(&trial, target) {
-            return Some(trial);
+        bare.clear();
+        bare.extend_from_slice(keys);
+        bare.insert(pos, key);
+        if folds_to(bare, target) {
+            keys.clear();
+            keys.extend_from_slice(bare);
+            return true;
         }
     }
-    None
+    false
 }
 
 /// Chuẩn hoá cặp `u`/`ư` + `ơ` sau khi fold (mọi kiểu gõ):

@@ -40,7 +40,7 @@ VNI, câu thật, assert 0), `loop5_recycle_khong_doi_ket_qua` (4 kiểu gõ × 
 có `recycle` và không cho cùng kết quả từng phím), `loop5_bang_thuat_ngu_ascii`. Đột biến: pool không nhận lại ⇒ 118 cấp
 phát (đỏ); `lower_str` cấp phát lại ⇒ 45 (đỏ).
 
-**Còn lại ⇒ thẻ LOOP-5b (P0-8 §10):** Backspace trong từ (`method::keys_for` dựng lại chuỗi phím), đường khôi phục tiếng Anh
+**Còn lại ⇒ thẻ LOOP-5b + LOOP-5c (P0-8 §10):** Backspace trong từ (`method::keys_for` dựng lại chuỗi phím), đường khôi phục tiếng Anh
 (`choose_restore_source`/`restore_raw`), chữ mờ khi bật `suggest.enabled` (tuỳ chọn, mặc định tắt), lớp `textvn-session`
 (`step_from_outcome` sao chép `insert`, lệnh `Commit { String }`).
 
@@ -83,6 +83,6 @@ VNI, real sentences, assert 0), `loop5_recycle_khong_doi_ket_qua` (4 methods × 
 — an engine that recycles and one that does not give the same result for every key), `loop5_bang_thuat_ngu_ascii`. Mutations:
 pool never takes buffers back ⇒ 118 allocations (red); `lower_str` allocating again ⇒ 45 (red).
 
-**Left ⇒ card LOOP-5b (P0-8 §10):** Backspace inside a word (`method::keys_for` rebuilds the key sequence), the English-restore
+**Left ⇒ cards LOOP-5b + LOOP-5c (P0-8 §10):** Backspace inside a word (`method::keys_for` rebuilds the key sequence), the English-restore
 path (`choose_restore_source`/`restore_raw`), ghost text with `suggest.enabled` (opt-in, off by default), the `textvn-session`
 layer (`step_from_outcome` copies `insert`, `Commit { String }` commands).

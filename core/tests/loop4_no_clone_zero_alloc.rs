@@ -586,3 +586,20 @@ fn loop5_bang_thuat_ngu_ascii() {
         "Async"
     ));
 }
+
+/// LOOP-5b: Backspace trong từ đang biến đổi (dựng lại chuỗi phím `keys_for`) và ranh giới từ khôi phục tiếng Anh
+/// (`usser,` → `user,`: tìm ứng viên hoàn tác UniKey) — 0 cấp phát ở trạng thái ổn định. Trước LOOP-5b: Backspace ≈ 23,
+/// ranh giới khôi phục 18.
+#[test]
+fn loop5b_zero_alloc_backspace_va_khoi_phuc_tieng_anh() {
+    let text =
+        "Gox file test vaf usser, hello world. Tieengs\u{8}\u{8}s vieejt, xoas\u{8}\u{8}s ddi. ";
+    let (total, where_) = loop5_steady_allocs(
+        EngineOptions {
+            enabled: true,
+            ..Default::default()
+        },
+        text,
+    );
+    assert_eq!(total, 0, "{total} cấp phát ở {where_:?}");
+}

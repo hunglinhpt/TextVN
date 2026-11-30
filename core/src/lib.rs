@@ -685,6 +685,18 @@ impl Clone for GhostCacheCell {
 }
 
 /// LOOP-5: chuyển slice `char` thành chữ thường vào buffer stack (0 heap alloc cho từ ≤ 96 B).
+/// LOOP-5b: `[char]` → `&str` trên stack (từ ≤ `MAX_TEXT` ký tự); dài hơn ⇒ cấp phát như trước.
+fn chars_on_stack<'a>(chars: &[char], buf: &'a mut [u8; 4 * MAX_TEXT]) -> Cow<'a, str> {
+    if chars.len() > MAX_TEXT {
+        return Cow::Owned(chars.iter().collect());
+    }
+    let mut len = 0;
+    for &c in chars {
+        len += c.encode_utf8(&mut buf[len..]).len();
+    }
+    Cow::Borrowed(std::str::from_utf8(&buf[..len]).unwrap_or(""))
+}
+
 pub(crate) fn lower_into_buf<'a>(
     chars: &[char],
     stack: &'a mut [u8; 96],
@@ -1273,7 +1285,12 @@ impl Engine {
     /// tap, Ctrl+Space và ranh giới từ (RESTORE = REPLACE, P0-4 §3).
     fn restore_raw(&mut self, boundary: Option<char>) -> Outcome {
         let delete = self.word.owned as u16;
-        let mut insert = self.restore_source();
+        let mut insert = self.out_buf();
+        let src = self.restore_source_ref();
+        insert.extend_from_slice(&src);
+        if let Cow::Owned(v) = src {
+            self.recycle_buf(v);
+        }
         insert.extend(boundary);
         self.word.clear();
         // Document nhận đúng chuỗi gõ (không encode) → glyph = Unicode.
@@ -2414,46 +2431,47 @@ impl Engine {
         let Outcome {
             action, preedit, ..
         } = out;
+        self.recycle_buf(action.into_insert());
+        self.recycle_buf(preedit);
+    }
+
+    /// Một bộ đệm về pool — chỉ giữ bộ đệm đủ lớn cho một từ (bộ đệm nhỏ từ đường hiếm sẽ phải nới ⇒ cấp phát lại).
+    fn recycle_buf(&self, mut v: Vec<char>) {
         let mut pool = self.out_pool.0.borrow_mut();
-        for mut v in [action.into_insert(), preedit] {
-            // Chỉ giữ bộ đệm đủ lớn cho một từ (bộ đệm nhỏ từ đường hiếm sẽ phải nới ⇒ cấp phát lại).
-            if v.capacity() >= OUT_BUF_CAP && pool.len() < OUT_POOL_MAX {
-                v.clear();
-                pool.push(v);
-            }
+        if v.capacity() >= OUT_BUF_CAP && pool.len() < OUT_POOL_MAX {
+            v.clear();
+            pool.push(v);
         }
     }
 
     fn fold_current_into(&mut self) {
-        method::fold_caps_into(
-            &self.word.raw,
-            self.opts.method,
-            self.opts.diacritic_style,
-            self.opts.free_marking,
-            self.word.caps_lock,
-            &mut self.fold_scratch,
-        );
-        if self.opts.quick_telex && matches!(self.opts.method, Method::Telex | Method::SimpleTelex)
-        {
-            post::quick_telex::apply(&mut self.fold_scratch);
-        }
+        let mut out = std::mem::take(&mut self.fold_scratch);
+        self.fold_keys_into(&self.word.raw, &mut out);
+        self.fold_scratch = out;
     }
 
     /// Fold một chuỗi phím bất kỳ với đúng tuỳ chọn của từ đang gõ (kiểu gõ, kiểu dấu,
     /// đặt dấu tự do, Caps Lock, Quick Telex).
     fn fold_keys(&self, raw: &[char]) -> Vec<char> {
-        let mut display = method::fold_caps(
+        let mut display = Vec::with_capacity(raw.len());
+        self.fold_keys_into(raw, &mut display);
+        display
+    }
+
+    /// Như [`Self::fold_keys`] nhưng ghi vào `out` (xoá trước) — một bản cho mọi đường fold (G22, LOOP-5).
+    fn fold_keys_into(&self, raw: &[char], out: &mut Vec<char>) {
+        method::fold_caps_into(
             raw,
             self.opts.method,
             self.opts.diacritic_style,
             self.opts.free_marking,
             self.word.caps_lock,
+            out,
         );
         if self.opts.quick_telex && matches!(self.opts.method, Method::Telex | Method::SimpleTelex)
         {
-            post::quick_telex::apply(&mut display);
+            post::quick_telex::apply(out);
         }
-        display
     }
 
     fn fold_effective_keys(&self, raw: &[char]) -> method::FoldEffective {
@@ -2482,24 +2500,39 @@ impl Engine {
         {
             return Cow::Borrowed(raw);
         }
-        let raw_s: String = raw.iter().collect();
+        // LOOP-5b: tìm ứng viên trên stack (từ ≤ `MAX_WORD_KEYS` phím ⇒ cờ bỏ vừa `u64`, chuỗi ≤ 4 byte/ký tự).
+        let mut raw_buf = [0u8; 4 * MAX_TEXT];
+        let raw_s = chars_on_stack(raw, &mut raw_buf);
         if post::restore_en::is_english_lexicon_word(&raw_s, &self.opts.english_words) {
             return Cow::Borrowed(raw);
         }
-        let build = |amb_mask: usize| -> Vec<char> {
-            let mut drop_flags = vec![false; raw.len()];
+        debug_assert!(raw.len() <= 64, "raw <= MAX_WORD_KEYS");
+        let build = |amb_mask: usize, out: &mut [u8; 4 * MAX_TEXT]| -> (usize, u64) {
+            let mut drop = 0u64;
             for &idx in &eff.unambiguous_drops {
-                drop_flags[idx] = true;
+                drop |= 1u64 << idx.min(63);
             }
             for (bit, &idx) in eff.ambiguous_drops.iter().enumerate() {
                 if (amb_mask >> bit) & 1 != 0 {
-                    drop_flags[idx] = true;
+                    drop |= 1u64 << idx.min(63);
                 }
             }
-            raw.iter()
-                .enumerate()
-                .filter_map(|(i, &c)| (!drop_flags[i]).then_some(c))
-                .collect()
+            let mut len = 0;
+            for (i, &c) in raw.iter().enumerate() {
+                if drop & (1u64 << i.min(63)) == 0 {
+                    len += c.encode_utf8(&mut out[len..]).len();
+                }
+            }
+            (len, drop)
+        };
+        let kept = |drop: u64| -> Vec<char> {
+            let mut v = self.out_buf();
+            v.extend(
+                raw.iter()
+                    .enumerate()
+                    .filter_map(|(i, &c)| (drop & (1u64 << i.min(63)) == 0).then_some(c)),
+            );
+            v
         };
 
         let amb_n = eff.ambiguous_drops.len().min(4);
@@ -2512,13 +2545,12 @@ impl Engine {
                 if eff.unambiguous_drops.is_empty() && mask == 0 {
                     continue;
                 }
-                let cand = build(mask);
-                let cand_s: String = cand.iter().collect();
-                if post::restore_en::is_real_english_word_for_undo(
-                    &cand_s,
-                    &self.opts.english_words,
-                ) {
-                    return Cow::Owned(cand);
+                let mut cand_buf = [0u8; 4 * MAX_TEXT];
+                let (len, drop) = build(mask, &mut cand_buf);
+                let cand_s = std::str::from_utf8(&cand_buf[..len]).unwrap_or("");
+                if post::restore_en::is_real_english_word_for_undo(cand_s, &self.opts.english_words)
+                {
+                    return Cow::Owned(kept(drop));
                 }
             }
         }
@@ -3608,7 +3640,12 @@ impl Engine {
             return false;
         }
         let raw = self.restore_source_ref();
-        post::restore_en::should_restore(&raw, &self.word.display, &self.opts.english_words)
+        let restore =
+            post::restore_en::should_restore(&raw, &self.word.display, &self.opts.english_words);
+        if let Cow::Owned(v) = raw {
+            self.recycle_buf(v);
+        }
+        restore
     }
 
     /// Gạch nối dài từ hai dấu `-` (R2-141). Chỉ hai dạng văn xuôi: `a--b` (dính liền
@@ -4631,10 +4668,12 @@ impl Engine {
     fn on_backspace(&mut self) -> Outcome {
         if self.word.active {
             let delete = self.word.owned as u16;
-            let mut target = self.word.display.clone();
+            // LOOP-5b: dựng lại trên chính bộ đệm của từ (giữ dung lượng) — Backspace không cấp phát.
+            let mut target = std::mem::take(&mut self.word.display);
             target.pop();
             transform::tone::normalize_tone(&mut target, self.opts.diacritic_style);
             if target.is_empty() {
+                self.word.display = target;
                 self.word.clear();
                 self.record(Tail::Replace {
                     delete: delete as usize,
@@ -4655,32 +4694,40 @@ impl Engine {
             if out.len() > MAX_TEXT {
                 // Dời dấu thanh ở bảng mã tổ hợp không làm từ dài thêm, nhưng giữ lưới an
                 // toàn: không vừa result → thôi sở hữu từ, app tự xoá 1 ký tự như thường.
+                self.word.display = target;
                 self.word.clear();
                 self.record(Tail::Pop);
                 return Outcome::pass();
             }
-            let (keys, rebuilt) = if self.word.identifier {
+            let mut raw = std::mem::take(&mut self.word.raw);
+            let (found, rebuilt) = if self.word.identifier {
                 // E50: trong chế độ định danh không bao giờ dùng `keys_for` tổng hợp
                 // (tránh biến `"TextVN"` sau BS thành `"Texxt"` khi gõ tiếp).
-                (Some(target.clone()), false)
+                raw.clear();
+                raw.extend_from_slice(&target);
+                (true, false)
             } else {
-                (
-                    method::keys_for(&target, self.opts.method, self.opts.diacritic_style, |k| {
-                        self.fold_keys(k)
-                    })
-                    .filter(|k| k.len() <= MAX_WORD_KEYS),
-                    true,
-                )
+                let ok = method::keys_for_into(
+                    &target,
+                    self.opts.method,
+                    self.opts.diacritic_style,
+                    |k, o| self.fold_keys_into(k, o),
+                    &mut raw,
+                );
+                (ok && raw.len() <= MAX_WORD_KEYS, true)
             };
-            let Some(raw) = keys else {
+            if !found {
                 // Không có chuỗi phím nào gõ ra đúng chữ còn lại (chữ literal hiếm như `uo`
                 // sau `uoww`): giữ chữ trong document, thôi sở hữu từ (như bung gõ tắt).
+                self.word.raw = raw;
                 self.word.clear();
                 self.record(Tail::Replace {
                     delete: delete as usize,
                     glyph: &out,
                     unicode: &target,
                 });
+                target.clear();
+                self.word.display = target;
                 return Outcome {
                     action: Action::Replace {
                         delete_count: delete,
@@ -4690,7 +4737,7 @@ impl Engine {
                     flags: FLAG_CONSUMED | FLAG_WORD_END,
                     cursor_left: 0,
                 };
-            };
+            }
             // `target` (Unicode) là nguồn buffer câu; `out` (glyph) là thứ app nhận.
             self.record(Tail::Replace {
                 delete: delete as usize,
@@ -4703,10 +4750,12 @@ impl Engine {
             // E47: raw giờ là chuỗi tổng hợp (keys_for) — cắm cờ để mọi đường
             // restore (`restorable()`, ESC) không đưa chuỗi này vào document.
             self.word.rebuilt = rebuilt;
+            let mut insert = self.out_buf();
+            insert.extend_from_slice(&out);
             return Outcome {
                 action: Action::Replace {
                     delete_count: delete,
-                    insert: out.clone(),
+                    insert,
                 },
                 preedit: out,
                 flags: FLAG_CONSUMED,
