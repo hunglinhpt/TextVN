@@ -565,6 +565,16 @@ impl Session {
         &self.toggle
     }
 
+    /// SF-15c: năng lực client đo lúc chạy (IBus/Fcitx5 đổi theo app/ô): surrounding text + xoá chữ trước
+    /// caret. Không xoá được ⇒ composer không phát `DeleteBefore` (chốt nguyên văn + phím tới app như mã cũ).
+    pub fn set_client_caps(&mut self, surrounding_text: bool, delete_surrounding: bool) {
+        self.caps.surrounding_text = surrounding_text;
+        self.caps.delete_surrounding = delete_surrounding;
+        if let Some(h) = self.host.as_deref_mut() {
+            h.set_can_delete(delete_surrounding);
+        }
+    }
+
     /// SF-16: áp ngữ cảnh ô của phím sắp tới cho engine do session sở hữu (`set_field` + chiến lược IMK).
     /// Ngữ cảnh không đổi ⇒ không làm gì. Trả `true` nếu đã áp. `FocusIn` giữ nguyên hành vi (lc_drive, Wayland).
     pub fn set_key_context(&mut self, ctx: KeyContext) -> bool {

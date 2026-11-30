@@ -1944,6 +1944,12 @@ pub extern "C" fn ime_session_reload_config(
     session_abi::ime_session_reload_config_impl(s, json, len)
 }
 
+/// SF-15c: năng lực client lúc chạy (`IME_SCAP_SURROUNDING_TEXT` / `IME_SCAP_DELETE_SURROUNDING`).
+#[no_mangle]
+pub extern "C" fn ime_session_set_client_caps(s: *mut ime_session, caps: u32) -> i32 {
+    session_abi::ime_session_set_client_caps_impl(s, caps)
+}
+
 /// SF-16 / SF-15 (cutover): ngữ cảnh ô của phím sắp tới (vi_on < 0 = giữ nguyên chế độ).
 #[no_mangle]
 #[allow(clippy::too_many_arguments)]

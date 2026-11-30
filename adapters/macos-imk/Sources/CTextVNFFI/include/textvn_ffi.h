@@ -411,6 +411,9 @@ void         ime_session_free(ime_session *s);
 int32_t      ime_session_event(ime_session *s, const ime_session_event_v1 *ev,
                                ime_session_out_v1 *out);
 int32_t      ime_session_reload_config(ime_session *s, const uint8_t *json, size_t len);
+/* SF-15c: năng lực client đo lúc chạy — bit IME_SCAP_SURROUNDING_TEXT | IME_SCAP_DELETE_SURROUNDING (bit khác
+ * bỏ qua). Không xoá được chữ đã commit ⇒ session chốt nguyên văn + phím tới app thay vì DELETE_BEFORE. */
+int32_t      ime_session_set_client_caps(ime_session *s, uint32_t caps);
 /* SF-16/SF-15 (cutover): ngữ cảnh ô của phím sắp tới — vi_on (< 0 = giữ nguyên), secure, role (IME_FIELD_*),
  * caps (IME_CAP_*), engine_hint, app_id; session IMK áp thêm chiến lược xuất (strategy_hint, non_preedit).
  * Không đổi ⇒ không làm gì. FOCUS_IN giữ nguyên hành vi. */

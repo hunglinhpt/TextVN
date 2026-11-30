@@ -11,9 +11,22 @@
 #include <stdlib.h>
 #include <string.h>
 
-int lc_drive_enabled_from_env(void) {
-    const char *v = getenv("TEXTVN_SESSION_DRIVE");
+static int env_is_1(const char *name) {
+    const char *v = getenv(name);
     return (v && strcmp(v, "1") == 0) ? 1 : 0;
+}
+
+int lc_drive_enabled_from_env(void) {
+    if (env_is_1("TEXTVN_SESSION_DRIVE")) return 1;
+    /* SF-15c: mặc định session điều khiển; mã cũ một bản cho người dùng gặp sự cố + bóng so mã cũ (CI). */
+    return (env_is_1("TEXTVN_SESSION_LEGACY") || env_is_1("TEXTVN_SESSION_SHADOW")) ? 0 : 1;
+}
+
+void lc_drive_set_client_caps(lc_drive *d, int surrounding, int delete_surrounding) {
+    if (!d || !d->session) return;
+    uint32_t caps = (surrounding ? IME_SCAP_SURROUNDING_TEXT : 0u) |
+                    (delete_surrounding ? IME_SCAP_DELETE_SURROUNDING : 0u);
+    (void)ime_session_set_client_caps(d->session, caps);
 }
 
 uint32_t lc_drive_caps(int surrounding, int delete_surrounding) {

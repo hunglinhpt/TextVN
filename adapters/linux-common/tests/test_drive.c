@@ -6,8 +6,11 @@
  * ERROR và không gọi callback nào.
  */
 
+#define _POSIX_C_SOURCE 200809L /* setenv/unsetenv */
+
 #include <assert.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "lc_drive.h"
@@ -168,10 +171,36 @@ static void test_error_paths(void) {
     lc_drive_free(&d); /* hai lần: no-op */
 }
 
+/* SF-15c: mặc định session điều khiển; LEGACY / SHADOW ⇒ mã cũ; DRIVE=1 ép bật. */
+static void test_env_switch(void) {
+    unsetenv("TEXTVN_SESSION_DRIVE");
+    unsetenv("TEXTVN_SESSION_LEGACY");
+    unsetenv("TEXTVN_SESSION_SHADOW");
+    assert(lc_drive_enabled_from_env() == 1);
+    setenv("TEXTVN_SESSION_LEGACY", "1", 1);
+    assert(lc_drive_enabled_from_env() == 0);
+    unsetenv("TEXTVN_SESSION_LEGACY");
+    setenv("TEXTVN_SESSION_SHADOW", "1", 1);
+    assert(lc_drive_enabled_from_env() == 0);
+    setenv("TEXTVN_SESSION_DRIVE", "1", 1);
+    assert(lc_drive_enabled_from_env() == 1);
+    unsetenv("TEXTVN_SESSION_DRIVE");
+    unsetenv("TEXTVN_SESSION_SHADOW");
+    /* Năng lực client lúc chạy: an toàn với session tắt và bật. */
+    lc_drive off;
+    memset(&off, 0, sizeof(off));
+    lc_drive_set_client_caps(&off, 0, 0);
+    lc_drive d;
+    assert(lc_drive_init(&d, lc_drive_caps(1, 1), NULL, 0) == 0);
+    lc_drive_set_client_caps(&d, 1, 0);
+    lc_drive_free(&d);
+}
+
 int main(void) {
     test_types_telex_word();
     test_mode2_autofix_uses_doc_model();
     test_error_paths();
+    test_env_switch();
     printf("test_drive: OK\n");
     return 0;
 }

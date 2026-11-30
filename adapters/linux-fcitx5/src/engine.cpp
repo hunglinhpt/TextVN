@@ -1472,7 +1472,7 @@ bool TextVNEngine::driveEnsure(TextVNState *st) {
             st->driveOps.mode = &TextVNEngine::driveOpMode;
             st->driveVi = viEnabled_;
             (void)lc_drive_set_vi(&st->drive, viEnabled_ ? 1 : 0, nullptr);
-            lc_log(LC_LOG_INFO, "Fcitx5", "SF-15: session drives (TEXTVN_SESSION_DRIVE=1)");
+            lc_log(LC_LOG_INFO, "Fcitx5", "SF-15: session drives (default; TEXTVN_SESSION_LEGACY=1 = legacy)");
             driveFocus(st);
         }
     }
@@ -1492,6 +1492,9 @@ void TextVNEngine::driveFocus(TextVNState *st) {
     driveSyncVi(st);
     const bool secure = st->ic->capabilityFlags().testAny(fcitx::CapabilityFlag::PasswordOrSensitive);
     const bool terminal = isTerminalState(st);
+    /* SF-15c: client không có surrounding text / ô terminal (E64) ⇒ session không xoá chữ đã commit. */
+    const bool sur = st->ic->capabilityFlags().test(fcitx::CapabilityFlag::SurroundingText);
+    lc_drive_set_client_caps(&st->drive, sur ? 1 : 0, (sur && !terminal) ? 1 : 0);
     const std::string app = st->ic->program();
     (void)lc_drive_focus_in(&st->drive, app.c_str(), secure ? 1 : 0, terminal ? 1 : 0,
                             terminal ? IME_FIELD_TERMINAL : IME_FIELD_BODY,

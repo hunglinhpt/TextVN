@@ -698,6 +698,11 @@ impl EngineHost {
         self.engine.set_options(opts);
     }
 
+    /// SF-15c: client xoá được chữ đã commit không ([`Composer::set_can_delete`]).
+    pub fn set_can_delete(&mut self, on: bool) {
+        self.composer.set_can_delete(on);
+    }
+
     /// Ngữ cảnh ô nhập (adapter đo): secure, vai trò ô, caps ứng dụng, hint, app id. `enabled` lấy từ
     /// chế độ Việt/Anh của session.
     pub fn set_field(&mut self, secure: bool, field_role: u32, caps: u32, hint: i64, app_id: &str) {

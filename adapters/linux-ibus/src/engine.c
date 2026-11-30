@@ -971,7 +971,7 @@ static void textvn_ibus_engine_init(TextVNIbusEngine *self) {
     sync_assist_state(self);
     consume_assist_ipc();
 
-    /* SF-15: session điều khiển (TEXTVN_SESSION_DRIVE=1; mặc định TẮT = mã cũ). */
+    /* SF-15c: session điều khiển MẶC ĐỊNH (TEXTVN_SESSION_LEGACY=1 / bóng ⇒ mã cũ). */
     memset(&self->drive, 0, sizeof(self->drive));
     memset(self->drive_timer, 0, sizeof(self->drive_timer));
     self->drive_preedit = FALSE;
@@ -981,7 +981,7 @@ static void textvn_ibus_engine_init(TextVNIbusEngine *self) {
         lc_drive_init_from_config_file(&self->drive, lc_drive_caps(1, 1)) == 0) {
         self->drive_vi = s_vi_enabled;
         (void)lc_drive_set_vi(&self->drive, s_vi_enabled ? 1 : 0, NULL);
-        lc_log(LC_LOG_INFO, "IBus", "SF-15: session drives (TEXTVN_SESSION_DRIVE=1)");
+        lc_log(LC_LOG_INFO, "IBus", "SF-15: session drives (default; TEXTVN_SESSION_LEGACY=1 = legacy)");
     }
 }
 
@@ -1195,6 +1195,11 @@ static void drive_focus(TextVNIbusEngine *self) {
     if (!self->drive.session) return;
     if (lc_config_sync(self->inst, &self->config, NULL)) (void)lc_drive_reload_config_file(&self->drive);
     drive_sync_vi(self);
+    /* SF-15c: client không có surrounding text / ô terminal (E64) ⇒ session không xoá chữ đã commit. */
+    {
+        const int sur = (((IBusEngine *)self)->client_capabilities & IBUS_CAP_SURROUNDING_TEXT) != 0;
+        lc_drive_set_client_caps(&self->drive, sur, sur && !self->terminal);
+    }
     uint32_t role = self->terminal ? IME_FIELD_TERMINAL : IME_FIELD_BODY;
     (void)lc_drive_focus_in(&self->drive, "", self->secure ? 1 : 0, self->terminal ? 1 : 0, role,
                             IME_CAP_PREEDIT | IME_CAP_SELECTION, drive_ops(self));

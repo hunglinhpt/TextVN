@@ -458,6 +458,24 @@ pub(crate) fn ime_session_event_impl(
     }
 }
 
+/// SF-15c: năng lực client đo lúc chạy — bit `IME_SCAP_SURROUNDING_TEXT` / `IME_SCAP_DELETE_SURROUNDING` (bit
+/// khác bỏ qua). Không xoá được ⇒ composer chốt nguyên văn + phím tới app thay vì `DeleteBefore`.
+pub(crate) fn ime_session_set_client_caps_impl(s: *mut ime_session, caps: u32) -> i32 {
+    if s.is_null() {
+        return IME_ERR_INVALID_ARG;
+    }
+    let s = unsafe { &mut *s };
+    match catch_unwind(AssertUnwindSafe(|| {
+        s.session.set_client_caps(
+            caps & IME_SCAP_SURROUNDING_TEXT != 0,
+            caps & IME_SCAP_DELETE_SURROUNDING != 0,
+        );
+    })) {
+        Ok(()) => IME_OK,
+        Err(_) => IME_ERR_INTERNAL,
+    }
+}
+
 /// SF-16 / SF-15 (cutover): ngữ cảnh ô của phím sắp tới — chế độ Việt/Anh (`vi_on < 0` = giữ nguyên), ô secure,
 /// vai trò, caps engine, hint engine, app id, và (session IMK) chiến lược xuất `(strategy_hint, non_preedit)`.
 /// Một nguồn với bóng (`Session::set_key_context`, G22). Không đổi ⇒ không làm gì.
@@ -616,8 +634,8 @@ mod tests {
     use super::*;
     use crate::{
         ime_session_event, ime_session_free, ime_session_new, ime_session_poll_idle,
-        ime_session_reload_config, ime_session_set_context, ime_session_set_idle_poll,
-        ime_session_style_persist,
+        ime_session_reload_config, ime_session_set_client_caps, ime_session_set_context,
+        ime_session_set_idle_poll, ime_session_style_persist,
     };
     use textvn_session::AssistItem;
 
@@ -921,6 +939,30 @@ mod tests {
         );
         let (commits, _) = type_abi(s, "viet65 ");
         assert_eq!(commits, "việt ", "config sai giữ cấu hình cũ");
+        ime_session_free(s);
+    }
+
+    #[test]
+    fn sf15c_set_client_caps_abi() {
+        // SF-15c: năng lực client lúc chạy — NULL bị từ chối; bit khác bỏ qua; luật nằm ở composer
+        // (`session/tests/compose.rs::sf15c_composer_without_delete_commits_verbatim_and_forwards`).
+        assert_eq!(
+            ime_session_set_client_caps(std::ptr::null_mut(), 0),
+            IME_ERR_INVALID_ARG
+        );
+        let (s, rc) = engine_session(IME_SCAP_PREEDIT | IME_SCAP_POLICY_LINUX, "");
+        assert_eq!(rc, IME_OK);
+        assert_eq!(ime_session_set_client_caps(s, 0), IME_OK);
+        assert_eq!(
+            ime_session_set_client_caps(
+                s,
+                IME_SCAP_SURROUNDING_TEXT | IME_SCAP_DELETE_SURROUNDING | 0x8000
+            ),
+            IME_OK
+        );
+        // Gõ vẫn chạy bình thường sau khi đổi năng lực.
+        let (commits, _) = type_abi(s, "vieetj ");
+        assert!(commits.contains("việt"), "{commits:?}");
         ime_session_free(s);
     }
 

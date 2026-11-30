@@ -6,8 +6,9 @@
  * `IME_SCMD_*` session trả về qua bảng callback của toolkit — như `adapters/linux-wayland-im`.
  * Không có nghiệp vụ nào ở đây: gõ/commit/xoá/ăn phím/chữ mờ/trợ lý/timer đều do session quyết.
  *
- * Bật bằng env `TEXTVN_SESSION_DRIVE=1` (lát 1, mặc định TẮT ⇒ mã cũ y nguyên); bật mặc định ở lát sau
- * khi e2e IBus + Fcitx5 + tarball xanh ở chế độ này (mã cũ giữ sau `TEXTVN_SESSION_LEGACY=1` một bản).
+ * SF-15c: BẬT MẶC ĐỊNH (P0-6 §6 bước 5 — e2e IBus + Fcitx5 xanh ở chế độ này). Mã cũ chạy khi
+ * `TEXTVN_SESSION_LEGACY=1` (giữ một bản phát hành rồi xoá) hoặc khi `TEXTVN_SESSION_SHADOW=1` (bóng so mã
+ * cũ với session — cần mã cũ chạy). `TEXTVN_SESSION_DRIVE=1` ép bật (ghi đè cả hai).
  * G8: không bao giờ log chữ.
  */
 #ifndef TEXTVN_LC_DRIVE_H
@@ -71,7 +72,8 @@ typedef struct lc_drive {
 #define LC_DRIVE_FORWARDED 0x2u /* có IME_SCMD_FORWARD_KEY */
 #define LC_DRIVE_ERROR     0x4u /* lỗi ABI / tràn ⇒ adapter coi như forward, KHÔNG có lệnh nào được áp */
 
-/* 1 nếu env TEXTVN_SESSION_DRIVE=1. */
+/* 1 = session điều khiển (mặc định); 0 khi TEXTVN_SESSION_LEGACY=1 hoặc TEXTVN_SESSION_SHADOW=1 (trừ khi
+ * TEXTVN_SESSION_DRIVE=1). */
 int  lc_drive_enabled_from_env(void);
 /* Caps session của IBus/Fcitx5 (engine + chính sách Linux + preedit + key-up + forward; surrounding/xoá
  * theo client). */
@@ -88,6 +90,9 @@ int  lc_drive_reload_config_file(lc_drive *d);
 /* Đưa một sự kiện rồi thực thi lệnh theo đúng thứ tự session phát. Trả bit LC_DRIVE_*. */
 uint32_t lc_drive_event(lc_drive *d, const ime_session_event_v1 *ev, const lc_drive_ops *ops);
 
+/* SF-15c: năng lực client lúc chạy — có surrounding text / xoá được chữ đã commit trước caret (không xoá được ⇒
+ * session chốt nguyên văn + phím tới app thay vì xoá, như mã cũ; ô terminal coi như không xoá được — E64). */
+void lc_drive_set_client_caps(lc_drive *d, int surrounding, int delete_surrounding);
 /* Client vừa gửi surrounding text: `before` = phần TRƯỚC caret (UTF-8). NULL ⇒ không biết. */
 void lc_drive_client_surrounding(lc_drive *d, const char *before_utf8, size_t len);
 /* Đặt chế độ Việt/Anh từ ngoài phím (state.json, IPC, menu) — session chốt từ đang soạn nếu đổi. */

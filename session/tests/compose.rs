@@ -242,3 +242,48 @@ fn classify_rules() {
     assert_eq!(s.insert, vec!['â']);
     assert!(s.word_end() && !s.consumed());
 }
+
+/// SF-15c: client KHÔNG xoá được chữ đã commit (IBus/Fcitx5 không có surrounding text, ô terminal — E64) ⇒
+/// engine muốn xoá quá phần đang soạn thì composer KHÔNG phát `DeleteBefore` (xoá hụt = chữ hỏng): chốt
+/// nguyên văn từ đang soạn, phím tới app — như `finish_word` của mã cũ IBus/Fcitx5. Mặc định vẫn xoá được.
+#[test]
+fn sf15c_composer_without_delete_commits_verbatim_and_forwards() {
+    use textvn_session::compose::Composer;
+    use textvn_session::{Commands, SessionCommand};
+    // "ab" đang soạn; engine thay 4 ký tự (2 ký tự đã commit trước đó + "ab").
+    let replace = step(ACTION_REPLACE, 4, "xyz", 0);
+    let run = |can_delete: bool| {
+        let mut c = Composer::new(ComposePolicy::LINUX);
+        for (ch, st) in [
+            ('a', step(ACTION_REPLACE, 0, "a", 0)),
+            ('b', step(ACTION_REPLACE, 1, "ab", 0)),
+        ] {
+            let mut warm = Commands::new();
+            let _ = c.key(KeyKind::Char(ch), &st, true, &mut warm);
+        }
+        c.set_can_delete(can_delete);
+        let mut out = Commands::new();
+        let plan = c.key(KeyKind::Char('c'), &replace, true, &mut out);
+        (plan, out.into_vec())
+    };
+    let (plan, cmds) = run(true);
+    assert_eq!(plan.delete_before, 2, "mặc định: xoá phần đã commit");
+    assert!(
+        cmds.contains(&SessionCommand::DeleteBefore { chars: 2 }),
+        "{cmds:?}"
+    );
+    let (plan, cmds) = run(false);
+    assert_eq!(plan.delete_before, 0);
+    assert!(plan.reset_engine && !plan.eaten, "{plan:?}");
+    assert!(
+        !cmds
+            .iter()
+            .any(|c| matches!(c, SessionCommand::DeleteBefore { .. })),
+        "không xoá được ⇒ không DeleteBefore: {cmds:?}"
+    );
+    assert!(
+        cmds.contains(&SessionCommand::Commit { text: "ab".into() }),
+        "chốt nguyên văn: {cmds:?}"
+    );
+    assert!(cmds.contains(&SessionCommand::ForwardKey), "{cmds:?}");
+}

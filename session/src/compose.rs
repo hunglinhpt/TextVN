@@ -434,6 +434,8 @@ pub fn text_after(current: &[char], plan: &CompositionPlan) -> Vec<char> {
 pub struct Composer {
     policy: ComposePolicy,
     current: Vec<char>,
+    /// Client xoá được chữ ĐÃ commit trước caret (surrounding text + không phải terminal — E64).
+    can_delete: bool,
 }
 
 impl Composer {
@@ -443,7 +445,14 @@ impl Composer {
         Self {
             policy,
             current: Vec::new(),
+            can_delete: true,
         }
+    }
+
+    /// SF-15c: client có xoá được chữ đã commit không (IBus `IBUS_CAP_SURROUNDING_TEXT`, Fcitx5
+    /// `CapabilityFlag::SurroundingText`, ô terminal thì không — E64). Mặc định `true` (TSF/IMK luôn xoá được).
+    pub fn set_can_delete(&mut self, on: bool) {
+        self.can_delete = on;
     }
 
     /// Chính sách OS của composer.
@@ -489,7 +498,12 @@ impl Composer {
         out: &mut crate::Commands,
     ) -> CompositionPlan {
         use crate::SessionCommand as C;
-        let plan = plan_key_with(self.policy, &self.current, key, step);
+        let mut plan = plan_key_with(self.policy, &self.current, key, step);
+        if plan.delete_before > 0 && !self.can_delete {
+            // SF-15c: client không xoá được chữ đã commit ⇒ như mã cũ IBus/Fcitx5 (`finish_word` + phím tới
+            // app): chốt nguyên văn từ đang soạn, reset engine, KHÔNG áp bản sửa (xoá hụt = chữ hỏng).
+            plan = CompositionPlan::overflow(&self.current);
+        }
         if plan.delete_before > 0 {
             out.push(C::DeleteBefore {
                 chars: plan.delete_before,

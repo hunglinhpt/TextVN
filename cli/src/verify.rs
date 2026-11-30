@@ -405,6 +405,8 @@ fn abi_exports() -> Vec<&'static str> {
         "ime_session_event",
         "ime_session_reload_config",
         // SF-16/SF-15: ngữ cảnh ô mỗi phím cho cutover.
+        // SF-15c: năng lực client lúc chạy (xoá được chữ đã commit không).
+        "ime_session_set_client_caps",
         "ime_session_set_context",
         // SF-18: lưu hồ sơ học của engine trong session.
         "ime_session_style_persist",
