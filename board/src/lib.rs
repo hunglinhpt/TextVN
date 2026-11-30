@@ -426,6 +426,173 @@ pub fn inbox<'a>(st: &'a State, agent: &str) -> Vec<&'a Event> {
         .collect()
 }
 
+/// G26 (pub/sub): sự kiện cần agent PHẢN HỒI — thư gửi riêng mình hoặc `*` (notify, handoff, review-request,
+/// rm-lock/rm-unlock) và tiếp quản task của mình (`claim` có `takeover_from` = mình).
+#[must_use]
+pub fn needs_reply(e: &Event, agent: &str) -> bool {
+    if field(e, "agent") == agent {
+        return false;
+    }
+    let kind = field(e, "kind");
+    let to = field(e, "to");
+    let addressed = to == agent || to == "*" || to.is_empty();
+    (matches!(
+        kind,
+        "notify" | "handoff" | "review-request" | "rm-lock" | "rm-unlock"
+    ) && addressed)
+        || (kind == "claim" && field(e, "takeover_from") == agent)
+}
+
+/// G26: con trỏ của `board watch` — số dòng đã thấy + dòng cuối (phát hiện tệp bị viết lại, vd. `git checkout`).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct WatchCursor {
+    pub seen: usize,
+    pub last: String,
+}
+
+impl WatchCursor {
+    /// Con trỏ ở cuối `lines` (chỉ sự kiện SAU thời điểm này mới đánh thức).
+    #[must_use]
+    pub fn at_end(lines: &[&str]) -> Self {
+        Self {
+            seen: lines.len(),
+            last: lines.last().map(|l| (*l).to_owned()).unwrap_or_default(),
+        }
+    }
+
+    #[must_use]
+    pub fn encode(&self) -> String {
+        format!("{}\n{}\n", self.seen, self.last)
+    }
+
+    #[must_use]
+    pub fn decode(text: &str) -> Option<Self> {
+        let mut it = text.splitn(2, '\n');
+        let seen = it.next()?.trim().parse().ok()?;
+        let last = it
+            .next()
+            .unwrap_or_default()
+            .trim_end_matches('\n')
+            .to_owned();
+        Some(Self { seen, last })
+    }
+}
+
+/// G26: các dòng sự kiện MỚI so với `cursor` (append-only). Tệp bị viết lại (dòng ở vị trí con trỏ khác) ⇒ coi các
+/// sự kiện có `ts` mới hơn dòng cuối đã thấy là mới (không đánh thức lại cả lịch sử).
+#[must_use]
+pub fn new_lines<'a>(lines: &[&'a str], cursor: &WatchCursor) -> Vec<&'a str> {
+    let intact =
+        cursor.seen == 0 || (cursor.seen <= lines.len() && lines[cursor.seen - 1] == cursor.last);
+    if intact {
+        return lines[cursor.seen.min(lines.len())..].to_vec();
+    }
+    let last_ts = decode(&cursor.last)
+        .map(|e| field(&e, "ts").to_owned())
+        .unwrap_or_default();
+    lines
+        .iter()
+        .copied()
+        .filter(|l| decode(l).is_some_and(|e| field(&e, "ts") > last_ts.as_str()))
+        .collect()
+}
+
+/// G26: trong các dòng mới, sự kiện đánh thức `agent`: của agent KHÁC (mọi thay đổi board — pub/sub), hoặc chỉ thư
+/// cần phản hồi khi `inbox_only`.
+#[must_use]
+pub fn wake_events(lines: &[&str], agent: &str, inbox_only: bool) -> Vec<Event> {
+    lines
+        .iter()
+        .filter_map(|l| decode(l))
+        .filter(|e| field(e, "agent") != agent)
+        .filter(|e| !inbox_only || needs_reply(e, agent))
+        .collect()
+}
+
+/// Đường dẫn con trỏ `board watch` của `agent` (ngoài repo — không bao giờ bị commit).
+fn watch_cursor_path(agent: &str) -> PathBuf {
+    let safe: String = agent
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '-' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    std::env::temp_dir()
+        .join("textvn-board-watch")
+        .join(format!("{safe}.cursor"))
+}
+
+fn board_lines_text() -> Result<String, String> {
+    match std::fs::read_to_string(board_path()) {
+        Ok(s) => Ok(s),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(String::new()),
+        Err(e) => Err(format!("đọc {}: {e}", board_path().display())),
+    }
+}
+
+/// `board watch`: chờ (poll `--interval` giây, tối đa `--timeout`) tới khi board có sự kiện mới đánh thức mình, in
+/// chúng (đánh dấu `[CẦN PHẢN HỒI]`), lưu con trỏ, thoát — agent chạy NỀN lệnh này và chạy lại ngay sau khi xử lý.
+fn cmd_watch(agent: &str, a: &Args) -> Result<(), String> {
+    if agent.is_empty() {
+        return Err("board watch: cần --agent <id> (hoặc TEXTVN_AGENT)".into());
+    }
+    let num = |k: &str, d: u64| a.flags.get(k).and_then(|v| v.parse().ok()).unwrap_or(d);
+    let timeout = num("timeout", 1500);
+    let interval = num("interval", 5).max(1);
+    let inbox_only = a.flags.contains_key("inbox");
+    let cpath = watch_cursor_path(agent);
+    let text = board_lines_text()?;
+    let lines: Vec<&str> = text.lines().filter(|l| !l.trim().is_empty()).collect();
+    let mut cursor = std::fs::read_to_string(&cpath)
+        .ok()
+        .and_then(|t| WatchCursor::decode(&t))
+        .filter(|_| !a.flags.contains_key("from-now"))
+        .unwrap_or_else(|| WatchCursor::at_end(&lines));
+    let start = std::time::Instant::now();
+    loop {
+        let text = board_lines_text()?;
+        let lines: Vec<&str> = text.lines().filter(|l| !l.trim().is_empty()).collect();
+        let fresh = new_lines(&lines, &cursor);
+        let wake = wake_events(&fresh, agent, inbox_only);
+        cursor = WatchCursor::at_end(&lines);
+        if !wake.is_empty() {
+            if let Some(dir) = cpath.parent() {
+                let _ = std::fs::create_dir_all(dir);
+            }
+            std::fs::write(&cpath, cursor.encode())
+                .map_err(|e| format!("ghi con trỏ watch: {e}"))?;
+            let replies = wake.iter().filter(|e| needs_reply(e, agent)).count();
+            println!(
+                "== board watch `{agent}`: {} sự kiện mới, {replies} cần phản hồi (G26: ack + trả lời ≤ 10')",
+                wake.len()
+            );
+            for e in &wake {
+                if needs_reply(e, agent) {
+                    print!("[CẦN PHẢN HỒI] ");
+                }
+                print_event(e);
+            }
+            println!("== xử lý xong ⇒ chạy lại: cargo board watch --agent {agent}");
+            return Ok(());
+        }
+        if start.elapsed().as_secs() >= timeout {
+            if let Some(dir) = cpath.parent() {
+                let _ = std::fs::create_dir_all(dir);
+            }
+            let _ = std::fs::write(&cpath, cursor.encode());
+            println!(
+                "== board watch `{agent}`: hết {timeout}s, không có gì mới — báo cáo G25 nếu đang giữ task, rồi chạy lại"
+            );
+            return Ok(());
+        }
+        std::thread::sleep(std::time::Duration::from_secs(interval));
+    }
+}
+
 /// Tệp nào trong `paths` đang được agent KHÁC giữ chỗ (lease còn hạn) tại `now`.
 pub fn guard_conflicts(
     st: &State,
@@ -651,6 +818,7 @@ fn allowed_flags(sub: &str) -> &'static [&'static str] {
         "unreserve" => &["task", "msg"],
         "notify" | "review-request" | "review-done" | "note" => &["to", "msg", "commit", "task"],
         "ack" | "rm-lock" | "rm-unlock" => &["msg", "lease"],
+        "watch" => &["timeout", "interval", "inbox", "from-now"],
         _ => &[],
     }
 }
@@ -1087,6 +1255,7 @@ pub fn cli(args: &[String]) -> Result<(), String> {
             print_event(&written);
             Ok(())
         }
+        "watch" => cmd_watch(&agent, &a),
         "help" | "--help" => {
             print!("{}", usage());
             Ok(())
@@ -1112,7 +1281,9 @@ pub fn usage() -> &'static str {
      guard <path...>              exit 1 nếu tệp đang bị agent khác giữ chỗ (chạy trước commit)\n  \
      notify --to <agent|*> --msg .. [--task T]  gửi thông báo · review-request / review-done tương tự\n  \
      rm-lock --msg vX.Y.Z | rm-unlock          khoá/nhả quyền chạy quy trình phát hành (một agent)\n  \
-     log [--n 30]                 30 sự kiện cuối\n"
+     log [--n 30]                 30 sự kiện cuối\n  \
+     watch [--inbox] [--timeout 1500] [--interval 5] [--from-now]   G26 pub/sub: chạy NỀN, thoát khi board có\n  \
+                                  sự kiện mới của agent khác (--inbox: chỉ thư cần phản hồi); xử lý rồi chạy lại\n"
 }
 
 #[cfg(test)]
@@ -1684,5 +1855,71 @@ mod tests {
         let st = derive(parse_all(&text));
         assert_eq!(st.claims["SF-1a"].agent, "a");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// G26: một dòng sự kiện JSON như `append` ghi.
+    fn g26_line(ts: &str, agent: &str, kind: &str, to: &str) -> String {
+        let mut e = Event::new();
+        e.insert("ts".into(), ts.into());
+        e.insert("agent".into(), agent.into());
+        e.insert("kind".into(), kind.into());
+        if !to.is_empty() {
+            e.insert("to".into(), to.into());
+        }
+        encode(&e)
+    }
+
+    #[test]
+    fn g26_watch_chi_danh_thuc_su_kien_moi_cua_agent_khac() {
+        let l1 = g26_line("2026-11-30T01:00:00Z", "a", "claim", "");
+        let l2 = g26_line("2026-11-30T01:01:00Z", "b", "report", "");
+        let l3 = g26_line("2026-11-30T01:02:00Z", "a", "notify", "b");
+        let all = [l1.as_str(), l2.as_str(), l3.as_str()];
+        // Con trỏ sau dòng 1 ⇒ dòng 2, 3 mới; với `a`: chỉ dòng của b (report) đánh thức, thư a tự gửi thì không.
+        let cur = WatchCursor::at_end(&all[..1]);
+        let fresh = new_lines(&all, &cur);
+        assert_eq!(fresh.len(), 2);
+        let wa = wake_events(&fresh, "a", false);
+        assert_eq!(wa.len(), 1);
+        assert_eq!(field(&wa[0], "kind"), "report");
+        // Với `b`: thư a gửi b cần phản hồi; `--inbox` chỉ giữ thư đó.
+        let wb = wake_events(&fresh, "b", true);
+        assert_eq!(wb.len(), 1);
+        assert!(needs_reply(&wb[0], "b"));
+        // Con trỏ ở cuối ⇒ không có gì mới.
+        assert!(new_lines(&all, &WatchCursor::at_end(&all)).is_empty());
+    }
+
+    #[test]
+    fn g26_tep_bi_viet_lai_thi_dung_ts_khong_danh_thuc_ca_lich_su() {
+        let l1 = g26_line("2026-11-30T01:00:00Z", "a", "claim", "");
+        let l2 = g26_line("2026-11-30T01:01:00Z", "b", "report", "");
+        let l3 = g26_line("2026-11-30T01:05:00Z", "b", "notify", "*");
+        let before = [l1.as_str(), l2.as_str()];
+        let cur = WatchCursor::at_end(&before);
+        // `git checkout` thay tệp: thứ tự khác, có thêm dòng mới hơn ⇒ chỉ dòng có ts mới hơn được coi là mới.
+        let after = [l2.as_str(), l1.as_str(), l3.as_str()];
+        let fresh = new_lines(&after, &cur);
+        assert_eq!(fresh, vec![l3.as_str()]);
+        // Mã hoá / giải mã con trỏ.
+        assert_eq!(WatchCursor::decode(&cur.encode()), Some(cur));
+    }
+
+    #[test]
+    fn g26_can_phan_hoi_gom_thu_rieng_sao_va_tiep_quan() {
+        let mut e = Event::new();
+        e.insert("agent".into(), "b".into());
+        e.insert("kind".into(), "notify".into());
+        e.insert("to".into(), "c".into());
+        assert!(!needs_reply(&e, "a"), "thư gửi người khác");
+        e.insert("to".into(), "*".into());
+        assert!(needs_reply(&e, "a"));
+        let mut t = Event::new();
+        t.insert("agent".into(), "b".into());
+        t.insert("kind".into(), "claim".into());
+        t.insert("takeover_from".into(), "a".into());
+        assert!(needs_reply(&t, "a"), "bị tiếp quản task phải biết ngay");
+        t.insert("takeover_from".into(), "z".into());
+        assert!(!needs_reply(&t, "a"));
     }
 }

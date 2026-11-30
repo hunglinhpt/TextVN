@@ -1,7 +1,7 @@
 # coordination/ — giao nhận việc & thông báo giữa các agent (G21)
 
 > Bắt buộc cho MỌI agent (Claude, ZCode, Codex, WorkBuddy…) và người cùng làm repo này.
-> Danh sách việc: `docs/10-shared/P0-7-TASKS-ARM-SF.md`. Luật chung: `docs/00-WORKFLOW.md` (G1–G25).
+> Danh sách việc: `docs/10-shared/P0-7-TASKS-ARM-SF.md`. Luật chung: `docs/00-WORKFLOW.md` (G1–G26).
 
 ## 1. Một nguồn sự thật: `coordination/board.jsonl`
 
@@ -32,7 +32,7 @@ cargo xtask board help
 `zcode-glm-1a2b3c4d`, `codex-gpt-5e6f7a8b`; người: `human-<github>`. Đặt biến môi trường một lần
 mỗi phiên (hoặc truyền `--agent`). Không dùng chung định danh giữa hai phiên.
 
-## 3. Quy tắc giao nhận việc (R1–R17)
+## 3. Quy tắc giao nhận việc (R1–R20)
 
 | # | Khi | Bắt buộc làm |
 |---|---|---|
@@ -53,6 +53,9 @@ mỗi phiên (hoặc truyền `--agent`). Không dùng chung định danh giữa
 | R15 | Cần thêm thời gian (G25) | TRƯỚC khi hết block: `board extend <TASK> --doing .. --where .. --state .. --msg "<vì sao>"` (block kế; cũng tính là báo cáo). Tối đa **3 block = 90 phút** mỗi lượt nhận |
 | R16 | Hết 3 block (G25) | không gia hạn tiếp: `board release <TASK> --status partial` (còn việc — ghi tiến độ + bước kế) hoặc `blocked`; muốn làm tiếp thì claim lại SAU release (để lại dấu vết) hoặc để agent khác nhận. Chính chủ không `claim` đè để reset block |
 | R17 | Task nhận trước khi G25 có hiệu lực | được ân hạn một block tính từ `G25_EPOCH` (`board/src/lib.rs`) — báo cáo ngay khi đọc luật này |
+| R18 | Nghe board (G26 — sub) | Từ đầu tới cuối phiên chạy NỀN `board watch --agent <id>`: thoát khi `board.jsonl` có sự kiện mới của agent KHÁC (mọi loại — pub/sub), in sự kiện + đánh dấu `[CẦN PHẢN HỒI]`, lưu con trỏ ngoài repo (`%TEMP%/textvn-board-watch/<id>.cursor` — chạy lại không báo trùng). Xử lý xong ⇒ chạy lại NGAY. Hết `--timeout` (1500 s) không có gì ⇒ báo cáo G25 nếu đang giữ task, rồi chạy lại. `--inbox` = chỉ thức khi cần phản hồi; `--from-now` = bỏ con trỏ cũ |
+| R19 | Phản hồi (G26) | `[CẦN PHẢN HỒI]` = notify/handoff/review-request gửi mình hoặc `*`, rm-lock/rm-unlock, `claim` tiếp quản task của mình ⇒ `board ack` + trả lời bằng `board notify --to <người gửi>` **≤ 10 phút** (đồng ý / từ chối / hỏi lại — im lặng không phải đồng ý). Yêu cầu nhả tệp/khoá: trả lời TRƯỚC khi sửa tiếp tệp đó |
+| R20 | Phát (G26 — pub) | Mọi lệnh board đã là sự kiện; agent ở MÁY KHÁC chỉ thấy sau khi push ⇒ commit + push board ngay sau claim/release/notify/rm-lock (thủ tục R1). Agent cùng máy có thể gửi thêm tin nhắn cross-session cho nhanh, nhưng nội dung quyết định phải có trên board |
 
 > **E92 — commit luôn kèm pathspec**: `git commit -- <tệp…>` (cả commit board: `git commit -m … -- coordination/board.jsonl`).
 > Commit không pathspec gói MỌI thay đổi đang stage — kể cả `git rm` dở dang của chính mình hay của agent khác trong cùng checkout.
@@ -78,6 +81,7 @@ Mỗi task đổi hành vi/tính năng viết một mảnh (người phát hành
 ```bash
 export TEXTVN_AGENT=claude-opus-c4c5a567
 git pull --ff-only && cargo xtask board status && cargo xtask board inbox && cargo xtask board ack
+cargo board watch --agent "$TEXTVN_AGENT" &   # G26: chạy nền suốt phiên; thoát ⇒ đọc, phản hồi ≤ 10', chạy lại
 cargo xtask board claim SF-1a --msg "khung crate session + C ABI"
 git add coordination/board.jsonl && git commit -m "board: claim SF-1a (claude-opus-c4c5a567)" && git push
 cargo xtask board reserve session/ ffi/src/lib.rs ffi/include/textvn_ffi.h --task SF-1a
