@@ -1,3 +1,15 @@
+textvn (0.2.99-0ppa1) noble; urgency=medium
+
+  * textvn-session now drives IBus and Fcitx5 by default (one shared command
+    executor lc_drive); the legacy path stays for one release behind
+    TEXTVN_SESSION_LEGACY=1 (SF-15c).
+  * Grammar assistant in the session: pick/dismiss/undo suggestions,
+    on-demand Ctrl+Space panel, learning from picks persisted (SF-18/19/21,
+    E119); Mode 2 auto-fix applied inside the trigger key (SF-20, E118/E120).
+  * CI path filters follow the crate dependency graph (E121).
+
+ -- Linh Bui Hung <hunglinhpt@gmail.com>  Mon, 30 Nov 2026 14:00:00 +0700
+
 textvn (0.2.98-0ppa1) noble; urgency=medium
 
   * Grammar assistant from one textvn-session source on all platforms; Mode 2

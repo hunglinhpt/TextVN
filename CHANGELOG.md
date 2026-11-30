@@ -7,6 +7,134 @@ và dự án này tuân thủ [Semantic Versioning](https://semver.org/spec/v2.0
 
 ---
 
+## [0.2.99] — 2026-11-30
+
+> Release candidate — mọi file đã ký GPG + Sigstore; Windows chưa có Authenticode, macOS chưa
+> notarization (`docs/release/signing.md`). Bản gộp (G23) của mọi thay đổi kể từ 0.2.98 (`coordination/changes/`).
+
+**Bản đầu tiên `textvn-session` điều khiển gõ MẶC ĐỊNH trên Linux (IBus/Fcitx5) và macOS (IMK)** — adapter chỉ đưa sự kiện
+vào và thực thi lệnh; mọi luật gõ / chốt / xoá / chữ mờ / Trợ lý / Ctrl tap là MỘT nguồn trong session (G22). Mã cũ còn
+một bản sau công tắc `TEXTVN_SESSION_LEGACY=1` (hoặc `TEXTVN_SESSION_SHADOW=1`). **Windows giữ đường cũ mặc định** —
+session điều khiển TSF có sau `TEXTVN_SESSION_DRIVE=1` (gõ, bảng Trợ lý, timer, chữ mờ); bật mặc định ở bản sau (SF-17c).
+
+**Nghiệp vụ cũ giữ nguyên — kiểm chứng trước khi phát hành**:
+
+- Engine và mọi crate nghiệp vụ (`core`, `assist`, `config`, `dict`, `math`, `strategy`, `ipc`) **không đổi một byte** so với
+  0.2.98 — đường Windows mặc định chạy đúng mã 0.2.98.
+- Linux ở chế độ session: e2e gõ thật IBus + Fcitx5 trên Xfce/X11 (Telex, chuyển Việt/Anh, Ctrl tap, Trợ lý Mode 2 + hoàn
+  tác), tarball 8 distro, desktop, aarch64 — xanh ở chế độ session; một ca giữ đường cũ.
+- macOS ở chế độ session: 139 XCTest, 0 lỗi (1 bỏ qua có từ trước), trong đó 13 gate so controller THẬT chạy session với mã cũ trên cùng chuỗi
+  NSEvent (corpus Telex 3 cấu hình, Ctrl tap, Mode 2 + kill-switch, Ctrl+Space, controller mặc định).
+- `trace-diff` 136 vết TSF + 58 vết Linux, `replay --adapter mac`, KPI chất lượng không tụt.
+
+### Thêm / Added
+
+- **macOS: session điều khiển IMK mặc định (SF-16)**: `TextVNInputController` chỉ thực thi lệnh session (`SessionDriver` C
+  ABI + `SessionExecutor` → `TextTarget`): preedit/chốt/xoá, Ctrl tap, chữ mờ trong bảng ứng viên, bảng Trợ lý, timer
+  native, Cmd+Z hoàn tác, kill-switch Trợ lý (D20) qua IPC, bộ kiểm chính tả macOS (`ime_session_set_spell_provider`),
+  đường chậm LOOP-1 trên timer IMK.
+- **Linux: session điều khiển IBus/Fcitx5 mặc định (SF-15/15b/15c)**: bộ thực thi lệnh dùng chung `lc_drive` cho IBus và
+  Fcitx5 (mô hình chữ trước caret cho D12, đặt chế độ, đồng bộ config riêng, lưu hồ sơ học của session).
+- **Windows: session điều khiển TSF sau `TEXTVN_SESSION_DRIVE=1` (SF-17a/b, mặc định tắt)**: gõ, chữ trước caret + timer +
+  chữ mờ, bảng Trợ lý (overlay) và IPC từ lệnh session; e2e portable Notepad/WordPad/x86 chạy cả ở chế độ session.
+- **Trợ lý trong session đủ nghiệp vụ (SF-18/19/21)**: chọn / bỏ / hoàn tác gợi ý (`AssistAction`), Ctrl+Space theo yêu
+  cầu hiện bảng khi không sửa máy móc được, `AssistReport` lên khay (toast "Đã sửa N lỗi"), dữ liệu bảng đủ cho overlay
+  (câu + span/loại/độ tin cậy từng lỗi); C ABI `ime_session_style_persist` — học trong session không bị mất (G19).
+- **Luật G26 — pub/sub board cho nhiều agent**: `cargo board watch` chạy nền, thức dậy khi board có sự kiện mới, đánh dấu
+  thư cần phản hồi (≤ 10 phút).
+
+### Thay đổi / Changed
+
+- **E118/E120 vào session (SF-20)**: adapter forward bất đồng bộ (IBus/Fcitx5/Wayland) ⇒ tự sửa Mode 2 áp ngay trong lệnh
+  của phím trigger (≤ 1 xoá + 1 commit, ăn phím) — `lc_drive` không còn nhánh riêng.
+- **CI theo đồ thị phụ thuộc (E121)**: bộ lọc `paths:` của ci-macos / ci-deb / ci-aur / ci-wayland phủ mọi crate mà
+  workflow build; gate `cargo xtask check-ci-paths` (preflight 33 bước).
+
+### Sửa / Fixed
+
+- **E119**: chọn gợi ý chính tả trong bảng Trợ lý (macOS/IBus) sửa đúng chữ nhưng không bao giờ ghi cặp sửa vào hồ sơ học
+  (đuôi câu có dấu cách bị core từ chối) — session học cặp mức từ.
+- **E118 / E120** (chưa từng phát hành): ở chế độ session trên IBus, Mode 2 ra `Tôi đi học..` và một phím ra 2 commit;
+  chữ mờ/Tab không theo config mới.
+- **E121 (CI)**: commit chỉ sửa `session/` không chạy ci-macos sau cutover macOS.
+
+**Xu hướng KPI chất lượng (BIZ-3, `cargo xtask quality-trend`)** — KPI không tụt, cùng corpus đánh giá với 0.2.98:
+
+| KPI | 0.2.98 | 0.2.99 |
+|---|---|---|
+| KSR tổng / VI / EN | 7.3% / 7.9% / 5.7% | 7.3% / 7.9% / 5.7% |
+| Precision chữ mờ · nhiễu (trên 100 phím) | 17.6% · 23.7 | 17.6% · 23.7 |
+| Chấp nhận gợi ý | 395 | 395 |
+| Trợ lý ngữ pháp — recall · FP câu sạch | 83.7% · 0 | 83.7% · 0 |
+| Mã lỗi đã sửa · nợ hồi quy · rò rỉ eval | 263 · 0 · 0 | 267 ↑ · 0 · 0 |
+
+**English** — 0.2.99:
+
+> Release candidate — every file is GPG + Sigstore signed; Windows has no Authenticode yet, macOS is not
+> notarized (`docs/release/signing.md`). One batched release (G23) of all changes since 0.2.98 (`coordination/changes/`).
+
+**First release where `textvn-session` drives typing BY DEFAULT on Linux (IBus/Fcitx5) and macOS (IMK)** — adapters only
+feed events in and execute commands; every typing / commit / delete / ghost / assistant / Ctrl-tap rule is ONE source in
+the session (G22). The legacy path stays for one release behind `TEXTVN_SESSION_LEGACY=1` (or `TEXTVN_SESSION_SHADOW=1`).
+**Windows keeps the legacy path by default** — the session can drive TSF behind `TEXTVN_SESSION_DRIVE=1` (typing,
+assistant panel, timers, ghost); default on in the next release (SF-17c).
+
+**Existing behaviour preserved — verified before release**:
+
+- The engine and every business crate (`core`, `assist`, `config`, `dict`, `math`, `strategy`, `ipc`) are **byte-for-byte
+  unchanged** from 0.2.98 — the default Windows path runs exactly the 0.2.98 code.
+- Linux in session mode: real-typing IBus + Fcitx5 e2e on Xfce/X11 (Telex, Vietnamese/English toggle, Ctrl tap,
+  assistant Mode 2 + undo), 8-distro tarballs, desktop, aarch64 — green in session mode; one case keeps the legacy path.
+- macOS in session mode: 139 XCTests, 0 failures (1 pre-existing skip), including 13 gates comparing the REAL controller running the session with the
+  legacy code on the same NSEvent stream (Telex corpus in 3 configurations, Ctrl tap, Mode 2 + kill switch, Ctrl+Space,
+  the default controller).
+- `trace-diff` 136 TSF + 58 Linux traces, `replay --adapter mac`, quality KPIs not lower.
+
+### Added
+
+- **macOS: the session drives IMK by default (SF-16)**: `TextVNInputController` only executes session commands
+  (`SessionDriver` C ABI + `SessionExecutor` → `TextTarget`): preedit/commit/delete, Ctrl tap, ghost text in the
+  candidate panel, the assistant panel, native timers, Cmd+Z undo, the assistant kill switch (D20) over IPC, the macOS
+  spell checker (`ime_session_set_spell_provider`), the LOOP-1 slow path on an IMK timer.
+- **Linux: the session drives IBus/Fcitx5 by default (SF-15/15b/15c)**: one shared command executor `lc_drive` for IBus
+  and Fcitx5 (text-before-caret model for D12, mode setting, its own config sync, persisting the session's learning).
+- **Windows: the session drives TSF behind `TEXTVN_SESSION_DRIVE=1` (SF-17a/b, off by default)**: typing, text before the
+  caret + timers + ghost, the assistant panel (overlay) and IPC from session commands; the portable e2e
+  (Notepad/WordPad/x86) also runs in session mode.
+- **The assistant in the session is complete (SF-18/19/21)**: pick / dismiss / undo a suggestion (`AssistAction`),
+  on-demand Ctrl+Space shows the panel when nothing can be fixed mechanically, `AssistReport` to the tray (toast "Fixed N
+  issues"), panel data complete for the overlay (sentence + per-issue span/kind/confidence); C ABI
+  `ime_session_style_persist` — learning in the session is not lost (G19).
+- **Rule G26 — board pub/sub for multiple agents**: `cargo board watch` runs in the background, wakes on new board
+  events, marks messages that need a reply (≤ 10 minutes).
+
+### Changed
+
+- **E118/E120 moved into the session (SF-20)**: adapters with an asynchronous forward (IBus/Fcitx5/Wayland) ⇒ Mode 2
+  auto-fix is applied inside the trigger key's own commands (≤ 1 delete + 1 commit, key eaten) — `lc_drive` has no special
+  branches any more.
+- **CI follows the dependency graph (E121)**: the `paths:` filters of ci-macos / ci-deb / ci-aur / ci-wayland cover every
+  crate the workflow builds; gate `cargo xtask check-ci-paths` (preflight 33 steps).
+
+### Fixed
+
+- **E119**: picking a spelling suggestion in the assistant panel (macOS/IBus) fixed the text but never recorded the
+  correction pair in the learning profile (sentence tails with spaces were rejected by core) — the session learns
+  word-level pairs.
+- **E118 / E120** (never released): in session mode on IBus, Mode 2 gave `Tôi đi học..` and one key produced 2 commits;
+  ghost/Tab did not follow the new config.
+- **E121 (CI)**: a session-only commit did not run ci-macos after the macOS cutover.
+
+**Quality KPI trend (BIZ-3, `cargo xtask quality-trend`)** — KPIs not lower, same eval corpus as 0.2.98:
+
+| KPI | 0.2.98 | 0.2.99 |
+|---|---|---|
+| KSR overall / VI / EN | 7.3% / 7.9% / 5.7% | 7.3% / 7.9% / 5.7% |
+| Ghost precision · noise (per 100 keys) | 17.6% · 23.7 | 17.6% · 23.7 |
+| Suggestion accepts | 395 | 395 |
+| Grammar assistant — recall · FP clean sentences | 83.7% · 0 | 83.7% · 0 |
+| Fixed error codes · regression debt · eval leaks | 263 · 0 · 0 | 267 ↑ · 0 · 0 |
+
 ## [0.2.98] — 2026-11-30
 
 > Release candidate — mọi file đã ký GPG + Sigstore; Windows chưa có Authenticode, macOS chưa
@@ -4707,6 +4835,7 @@ git push origin v0.1.0
 ```
 
 [Unreleased]: https://github.com/hunglinhpt/TextVN/compare/v0.2.91...HEAD
+[0.2.99]: https://github.com/hunglinhpt/TextVN/compare/v0.2.98...v0.2.99
 [0.2.98]: https://github.com/hunglinhpt/TextVN/compare/v0.2.97...v0.2.98
 [0.2.97]: https://github.com/hunglinhpt/TextVN/compare/v0.2.96...v0.2.97
 [0.2.96]: https://github.com/hunglinhpt/TextVN/compare/v0.2.95...v0.2.96

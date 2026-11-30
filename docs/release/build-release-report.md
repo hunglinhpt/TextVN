@@ -13,6 +13,19 @@
 
 > **R2-163 (2026-11-22, vòng audit CI parity):** `ci-macos.yml` có path filter nhưng thiếu `math/**` — trong khi `textvn-math` là dependency của `textvn-core` và được compile vào staticlib macOS (`ffi -> core -> math`), nên một commit sửa math-only (vd `2ddbd771`) KHÔNG kích hoạt ci-macos → gap parity 3 nền tảng. FCA: thêm `"math/**"` vào cả `push` lẫn `pull_request` paths của `ci-macos.yml` (YAML parse ok). Từ commit này, mọi sửa đổi ở `math/` đều chạy đủ gate macOS. Cùng vòng: ci-linux báo `unused dependency textvn-ipc` ở `textvn-cli` (chỉ dùng trong khối `cfg(windows)` của `doctor.rs`) → chuyển sang `[target.'cfg(windows)'.dependencies]`; quét lại cả 4 target (linux, windows-msvc x64, darwin arm64/x64) bằng `cargo +nightly check --workspace --all-targets` không còn warning manifest nào.
 
+## Bản 0.2.99 — `textvn-session` điều khiển MẶC ĐỊNH trên Linux (SF-15c) + macOS (SF-16) · TSF sau công tắc (SF-17a/b) · Trợ lý trong session đủ nghiệp vụ (SF-18/19/21) · SF-20 · E118–E121 · G26 (2026-11-30)
+
+| Hạng mục | Bằng chứng |
+|---|---|
+| Nội dung | Bản gộp G23 kể từ 0.2.98 (`coordination/changes/`): SF-16 macOS cutover (444f64e1…a6ad7a79), SF-18 (539ecdf8), SF-19 (09da53ad), SF-20 (538d1036), SF-21 (c5d87c57), E119/E121 (629056dd), G26 pub/sub board (d417175c) — claude-opus-7e41b2d9, rm-lock; SF-15/15b/15c Linux cutover (…8e86fb56, b699c80f) + E118/E120, SF-17a/b TSF sau `TEXTVN_SESSION_DRIVE=1` (…aa29ea46) — claude-opus-c4c5a567 |
+| Nghiệp vụ cũ | `git diff v0.2.98 HEAD -- core/ assist/ config/ dict/ math/ strategy/ ipc/` **rỗng** — engine + mọi crate nghiệp vụ không đổi một byte; Windows mặc định = đường TSF cũ (session chỉ chạy khi đặt `TEXTVN_SESSION_DRIVE=1`). Đường mới mặc định: Linux — ci-linux chạy e2e gõ thật IBus + Fcitx5 trên Xfce/X11, tarball 8 distro, desktop, aarch64 ở chế độ session (giữ một ca mã cũ); macOS — 139 XCTest 0 lỗi (1 bỏ qua có từ trước) ở chế độ session, 13 gate `SessionCutoverTests` so controller THẬT chạy session với mã cũ trên cùng chuỗi NSEvent. Giới hạn: job "IMK E2E gõ thật" xanh nhưng runner macOS không liệt kê IME bên thứ ba qua TIS (ARM-M2) ⇒ chưa có bằng chứng gõ thật end-to-end trên macOS |
+| Đo (gate A local) | `cargo xtask preflight` **33/33 PASS exit 0** (thêm bước `check-ci-paths` — E121): fmt · clippy Windows + check-linux + clippy-linux `-D warnings` · `cargo test --workspace` **2709 pass / 0 fail** (122 kết quả test) · verify-abi (**83 export**: + `ime_session_set_client_caps`, `ime_session_set_spell_provider`, `ime_session_style_persist`) · sizes · replay win/tsf/mac/linux · trace-diff · check-ui · version-sync 15 chỗ = 0.2.99 · perf · quality · hygiene-session · check-ci-paths · eval-leak · regression-index · hygiene docs/apis/secrets |
+| KPI (B4c/B4d) | `perf/quality/0.2.99.json`: KSR 7,3% (VI 7,9% · EN 5,7%), precision 17,6%, nhiễu 2241, accepts 395, trợ lý recall 83,7% FP 0, mã lỗi 263 → **267**, nợ 0, rò rỉ 0 — cùng corpus 0.2.98, không KPI nào tụt |
+| CI (B3) | _(điền sau khi CI commit phát hành xanh)_ |
+| Phát hành | _(điền sau tag: B4b dry run, release-candidate, asset, chữ ký, hash)_ |
+| Homebrew / AUR / approved (B7b-d) | _(điền sau tag)_ |
+| Ghi chú giới hạn | Chưa Authenticode/notarization. Windows: session điều khiển TSF mặc định ở bản sau (SF-17c: e2e assist apps + CUAS/x86/MSIX/ARM64 ở chế độ session, Math `cursor_left`). Wayland chưa gửi chữ trước caret cho session ⇒ Trợ lý Mode 2 không tự sửa trên Wayland (nợ G22, có từ trước). Windows ARM64 gõ thật chưa kiểm ở CI (E89) |
+
 ## Bản 0.2.98 — Trợ lý một nguồn 3 OS (SF-10…SF-14) · RSI-6 hợp nhất hồ sơ trong phiên · LOOP-1 · WL-1 Wayland · ARM-M3 (2026-11-30)
 
 | Hạng mục | Bằng chứng |

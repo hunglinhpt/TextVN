@@ -33,6 +33,11 @@
   </provides>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.2.99" date="2026-11-30">
+      <description>
+        <p>On Linux the shared session framework now drives IBus and Fcitx5 by default: one component decides typing, commits, deletions, ghost text, the grammar assistant and the Ctrl tap for every platform, and the input method only applies its commands (the previous path stays available for one release with TEXTVN_SESSION_LEGACY=1). The grammar assistant can now apply, dismiss and undo a picked suggestion, shows its panel on demand with Ctrl+Space, learns from spelling suggestions you pick, and applies the automatic sentence fix in a single edit. The typing engine itself is unchanged from 0.2.98.</p>
+      </description>
+    </release>
     <release version="0.2.98" date="2026-11-30">
       <description>
         <p>The grammar assistant now runs from one shared session framework on all three platforms, and its automatic sentence fix works on Fcitx5 and on macOS apps that use the preedit strategy. The personal word profile is consolidated during the session with the same rule used when settings are saved, so retyping familiar text saves more keystrokes right away (Vietnamese 9.6% to 11.4%, English 9.3% to 17.1%). textvn config init now respects XDG_CONFIG_HOME. Existing typing behaviour was verified identical to 0.2.97.</p>
