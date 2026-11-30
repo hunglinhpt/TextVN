@@ -46,6 +46,9 @@ typedef struct lc_drive_ops {
     void (*engine_reset)(void *ctx, int line_start);
 } lc_drive_ops;
 
+/* Id timer tự sửa Mode 2 của session (`textvn_session::assist::TIMER_AUTOFIX`; test_drive ghim). */
+#define LC_DRIVE_TIMER_AUTOFIX 2u
+
 /* Đuôi văn bản trước caret adapter tự nhớ (byte UTF-8). */
 #define LC_DRIVE_DOC_MAX 1024
 
@@ -60,6 +63,7 @@ typedef struct lc_drive {
     char         doc[LC_DRIVE_DOC_MAX];
     size_t       doc_len;
     int          doc_known;
+    int          autofix_started; /* sự kiện vừa xử lý có hẹn TIMER_AUTOFIX */
 } lc_drive;
 
 /* Kết quả một sự kiện (bit). */

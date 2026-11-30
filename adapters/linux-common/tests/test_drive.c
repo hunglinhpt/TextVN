@@ -18,6 +18,9 @@ typedef struct rec {
     int      preedit_calls;
     int      calls;
     uint32_t deleted;
+    uint32_t timer_id;
+    uint32_t timer_ms;
+    int      timer_started;
 } rec;
 
 static void on_preedit(void *ctx, const char *s, size_t n, uint32_t cursor) {
@@ -90,17 +93,11 @@ static void test_types_telex_word(void) {
     assert(d.session == NULL);
 }
 
-typedef struct timers {
-    uint32_t id;
-    uint32_t ms;
-    int      started;
-} timers;
-
 static void on_timer(void *ctx, uint32_t id, uint32_t ms) {
-    timers *t = (timers *)ctx;
-    t->id = id;
-    t->ms = ms;
-    t->started++;
+    rec *r = (rec *)ctx;
+    r->timer_id = id;
+    r->timer_ms = ms;
+    r->timer_started++;
 }
 
 /* Mode 2 qua lc_drive: phím `.` hẹn TIMER_AUTOFIX; ở timer, mô hình chữ trước caret (cache rỗng + commit
@@ -113,20 +110,13 @@ static void test_mode2_autofix_uses_doc_model(void) {
     assert(lc_drive_init(&d, lc_drive_caps(1, 1), cfg, sizeof(cfg) - 1) == 0);
     rec r;
     memset(&r, 0, sizeof(r));
-    timers t;
-    memset(&t, 0, sizeof(t));
     lc_drive_ops ops;
     memset(&ops, 0, sizeof(ops));
     ops.ctx = &r;
     ops.set_preedit = on_preedit;
     ops.commit = on_commit;
     ops.delete_before = on_delete;
-    lc_drive_ops tops = ops;
-    tops.ctx = &t;
-    tops.set_preedit = NULL;
-    tops.commit = NULL;
-    tops.delete_before = NULL;
-    tops.timer_start = on_timer;
+    ops.timer_start = on_timer;
     (void)lc_drive_focus_in(&d, "mousepad", 0, 0, IME_FIELD_BODY, IME_CAP_PREEDIT | IME_CAP_SELECTION,
                             &ops);
     lc_drive_client_surrounding(&d, "", 0); /* ô trống, client có surrounding */
@@ -135,21 +125,23 @@ static void test_mode2_autofix_uses_doc_model(void) {
     now += 50;
     uint32_t vk = 0, ch = 0;
     assert(ime_keysym_to_vk_ch('.', 0, &vk, &ch) == IME_OK);
-    /* Key-down `.` với bảng callback chỉ ghi timer (ctx riêng) để bắt TIMER_START. */
-    uint32_t res = lc_drive_key(&d, 1, vk, ch, 0, now, &tops);
+    uint32_t res = lc_drive_key(&d, 1, vk, ch, 0, now, &ops);
     assert(!(res & LC_DRIVE_ERROR));
-    assert(t.started >= 1 && t.id == 2u && t.ms == 0u); /* TIMER_AUTOFIX */
-    /* "tôi tôi đi học." đã có trong mô hình: commit "học" ở `.` đi qua `tops` (không có callback commit)
-     * nhưng mô hình vẫn ghi; `.` được forward nên mô hình tự thêm. */
-    assert(d.doc_known);
-    assert(d.doc_len > 0 && d.doc[d.doc_len - 1] == '.');
+    assert(r.timer_started >= 1 && r.timer_id == LC_DRIVE_TIMER_AUTOFIX && r.timer_ms == 0u);
+    /* E118: phím `.` vừa hẹn tự sửa ⇒ adapter tự commit `.` (cùng lô với "học") và ăn phím — không để app
+     * chèn bất đồng bộ sau lần xoá ở timer. */
+    assert(res & LC_DRIVE_EATEN);
+    assert(!(res & LC_DRIVE_FORWARDED));
+    size_t cl = strlen(r.commits);
+    assert(cl > 0 && r.commits[cl - 1] == '.');
+    assert(d.doc_known && d.doc_len > 0 && d.doc[d.doc_len - 1] == '.');
     (void)lc_drive_key(&d, 0, vk, 0, 0, now + 10, &ops);
     memset(&r, 0, sizeof(r));
-    res = lc_drive_timer(&d, 2u, now + 20, &ops);
+    res = lc_drive_timer(&d, LC_DRIVE_TIMER_AUTOFIX, now + 20, &ops);
     assert(!(res & LC_DRIVE_ERROR));
-    assert(r.deleted > 0);
-    assert(strstr(r.commits, "\xc4\x91i h\xe1\xbb\x8d" "c") != NULL); /* "đi học" */
-    assert(strstr(r.commits, "t\xc3\xb4i t\xc3\xb4i") == NULL);     /* không còn "tôi tôi" */
+    assert(r.deleted == 15u); /* "tôi tôi đi học." — đủ cả dấu chấm */
+    assert(strstr(r.commits, "\xc4\x91i h\xe1\xbb\x8d" "c.") != NULL); /* "đi học." */
+    assert(strstr(r.commits, "t\xc3\xb4i t\xc3\xb4i") == NULL);       /* không còn "tôi tôi" */
     assert(d.errors == 0);
     lc_drive_free(&d);
 }

@@ -169,6 +169,7 @@ uint32_t lc_drive_event(lc_drive *d, const ime_session_event_v1 *ev, const lc_dr
         }
     }
     uint32_t res = 0;
+    d->autofix_started = 0;
     static const lc_drive_ops none = {0};
     if (!ops) ops = &none;
     for (uint32_t i = 0; i < out.count; i++) {
@@ -212,6 +213,7 @@ uint32_t lc_drive_event(lc_drive *d, const ime_session_event_v1 *ev, const lc_dr
             if (ops->assist_hide) ops->assist_hide(ops->ctx);
             break;
         case IME_SCMD_TIMER_START:
+            if (c->arg0 == LC_DRIVE_TIMER_AUTOFIX) d->autofix_started = 1;
             if (ops->timer_start) ops->timer_start(ops->ctx, c->arg0, c->arg1);
             break;
         case IME_SCMD_TIMER_CANCEL:
@@ -261,7 +263,18 @@ uint32_t lc_drive_key(lc_drive *d, int down, uint32_t vk, uint32_t ch, uint32_t 
         ch != 0x7Fu && !(mods & (IME_MOD_CTRL | IME_MOD_ALT | IME_MOD_SUPER | IME_MOD_META))) {
         char buf[8]; /* chữ + NUL */
         size_t n = lc_utf32_to_utf8(&ch, 1, buf, sizeof(buf));
-        if (n > 0 && n <= sizeof(buf)) doc_append(d, buf, n);
+        if (n > 0 && n <= sizeof(buf)) {
+            doc_append(d, buf, n);
+            if (d->autofix_started && ops && ops->commit) {
+                /* E118: phím forward tới app BẤT ĐỒNG BỘ (IBus/Fcitx5 trả "không xử lý", app chèn sau)
+                 * còn TIMER_AUTOFIX 0 ms có thể xoá + gõ lại câu TRƯỚC khi ký tự đó vào document ⇒ xoá
+                 * thiếu một ký tự rồi app chèn thêm ("Tôi đi học.."), hoàn tác lệch. Khi phím này vừa hẹn
+                 * tự sửa: adapter TỰ commit ký tự trigger (đi cùng lô commit của phím — R2-165) và ăn phím,
+                 * như mã cũ IBus/Fcitx5 (commit trigger trước khi sửa). */
+                ops->commit(ops->ctx, buf, n);
+                res = (res & ~LC_DRIVE_FORWARDED) | LC_DRIVE_EATEN;
+            }
+        }
     }
     return res;
 }

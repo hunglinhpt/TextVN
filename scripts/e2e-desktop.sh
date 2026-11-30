@@ -296,7 +296,8 @@ case "$DE" in
             # Như im-config/phiên Xfce chọn IBus.
             export GTK_IM_MODULE=ibus XMODIFIERS=@im=ibus QT_IM_MODULE=ibus
             if [[ "$DE" == *-drive ]]; then
-                # SF-15: session điều khiển IBus (mã cũ không chạy) — cùng ca gõ/chuyển/Ctrl/Trợ lý.
+                # SF-15: session điều khiển IBus (mã cũ không chạy) — cùng ca gõ/chuyển/Ctrl/Trợ lý (ca Trợ lý
+                # chặn tái diễn E118: trigger forward bất đồng bộ vs TIMER_AUTOFIX ⇒ "Tôi đi học..").
                 export TEXTVN_SESSION_DRIVE=1
             else
                 # SF-2: engine (con của ibus-daemon) chạy shadow textvn-session song song mã cũ.
