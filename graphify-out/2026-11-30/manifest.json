@@ -990,9 +990,9 @@
     "semantic_hash": ""
   },
   "CHANGELOG.md": {
-    "mtime": 1796021986.5961666,
-    "seen": 1796028657.326446,
-    "ast_hash": "c751f7b8f5d14ff084a43e1f5bb6dea7",
+    "mtime": 1796033566.4180117,
+    "seen": 1796037477.0151222,
+    "ast_hash": "dc0bf8694bfd2556794f76e9381b5b80",
     "semantic_hash": ""
   },
   "CONTRIBUTING.md": {
@@ -1002,9 +1002,9 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1796019909.4073446,
-    "seen": 1796028657.326446,
-    "ast_hash": "fc66081e64ec29dcf92b8e2ce5098ca1",
+    "mtime": 1796033593.5831554,
+    "seen": 1796037477.0161226,
+    "ast_hash": "eaf314fa44a7951fb6946ccea90c5c99",
     "semantic_hash": ""
   },
   "SECURITY.md": {
@@ -1320,9 +1320,9 @@
     "semantic_hash": ""
   },
   "adapters/macos-app/Sources/TextVNAppLib/AppInfo.swift": {
-    "mtime": 1796019909.4083853,
-    "seen": 1796028657.326446,
-    "ast_hash": "bc1d9d2aa38b6e56fe49a7eab5db8119",
+    "mtime": 1796033496.5601056,
+    "seen": 1796037476.9735317,
+    "ast_hash": "a8e4b42675a802f6ef319f82f1598c05",
     "semantic_hash": ""
   },
   "adapters/macos-app/Sources/TextVNAppLib/AutostartManager.swift": {
@@ -1338,9 +1338,9 @@
     "semantic_hash": ""
   },
   "adapters/macos-app/Sources/TextVNAppLib/IpcServer.swift": {
-    "mtime": 1796019909.4083853,
-    "seen": 1796028657.326446,
-    "ast_hash": "d24b72559a9e921fc52b4a2307fcfd3d",
+    "mtime": 1796033496.5768657,
+    "seen": 1796037476.9735317,
+    "ast_hash": "c9f2aca0ed6caf892bad3806dd7fb2aa",
     "semantic_hash": ""
   },
   "adapters/macos-app/Sources/TextVNAppLib/SettingsView.swift": {
@@ -1416,9 +1416,9 @@
     "semantic_hash": ""
   },
   "adapters/macos-imk/Sources/IMKLib/IpcClient.swift": {
-    "mtime": 1796019909.4093466,
-    "seen": 1796028657.326446,
-    "ast_hash": "75a1b814a323e7fdd4a7c1111fcda95f",
+    "mtime": 1796033496.614862,
+    "seen": 1796037476.9760342,
+    "ast_hash": "77aa5d3b64facd5cba92ad23c05ec87f",
     "semantic_hash": ""
   },
   "adapters/macos-imk/Sources/IMKLib/KeyTranslator.swift": {
@@ -1596,9 +1596,9 @@
     "semantic_hash": ""
   },
   "packaging/homebrew/textvn.rb": {
-    "mtime": 1796025550.9250848,
-    "seen": 1796028657.326446,
-    "ast_hash": "3b58f7eaefc2d627b5a735acc98ddfc1",
+    "mtime": 1796037163.1413944,
+    "seen": 1796037476.9981222,
+    "ast_hash": "4d30acc8cc279259fb2fa1aaa2885da2",
     "semantic_hash": ""
   },
   "packaging/linux/install.sh": {
@@ -1830,9 +1830,9 @@
     "semantic_hash": ""
   },
   "docs/release/build-release-report.md": {
-    "mtime": 1796025550.858978,
-    "seen": 1796028657.326446,
-    "ast_hash": "16130d9975458f8f646af27c98be07b8",
+    "mtime": 1796037449.816427,
+    "seen": 1796037477.030122,
+    "ast_hash": "47fa55e215b535c8d8f061d4dbd68d44",
     "semantic_hash": ""
   },
   "docs/release/cross-platform-audit-2026-09-30.md": {
@@ -3612,9 +3612,9 @@
     "semantic_hash": ""
   },
   "docs/10-shared/P0-7-TASKS-ARM-SF.md": {
-    "mtime": 1796028626.3323684,
-    "seen": 1796028657.326446,
-    "ast_hash": "1884d10636debf9670129ee0ec639255",
+    "mtime": 1796035527.7634094,
+    "seen": 1796037477.0251224,
+    "ast_hash": "76771a39f1ac12d760c43cf89306c07a",
     "semantic_hash": ""
   },
   "docs/10-shared/P0-8-DREAM-RSI-LOOPS.md": {
@@ -4887,6 +4887,12 @@
     "mtime": 1796031890.1108902,
     "seen": 1796033439.810847,
     "ast_hash": "bada892cbb50c4cf5f13ea22a27b68bd",
+    "semantic_hash": ""
+  },
+  "perf/quality/0.2.100.json": {
+    "mtime": 1796033527.7575545,
+    "seen": 1796037476.9991224,
+    "ast_hash": "5eee1a0eca3d06970c199ef7771a2200",
     "semantic_hash": ""
   }
 }
