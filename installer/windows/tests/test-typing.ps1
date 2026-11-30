@@ -425,19 +425,31 @@ function Open-App([string]$name, [string]$exe) {
                 $main = $q.MainWindowHandle
             }
         }
-        if ($main -ne [IntPtr]::Zero) { break }
-        Write-Host "WARN: $name window not found after 30 s (attempt $attempt/2) - slow shared runner (B5)"
+        # B23: tim o soan thao NGAY trong vong thu (truoc day chi cho 5 s ngoai vong lap => runner cham
+        # (x86 duoi WOW64, windows-2025) do "edit control not found" du cua so da co). Doc lai
+        # MainWindowHandle moi lan: cua so chinh co the doi khi app con dang khoi tao.
+        $edit = [IntPtr]::Zero
+        if ($main -ne [IntPtr]::Zero) {
+            for ($i = 0; $i -lt 40 -and $edit -eq [IntPtr]::Zero; $i++) {
+                $edit = [TvKeys]::EditOf($main)
+                if ($edit -ne [IntPtr]::Zero) { break }
+                Start-Sleep -Milliseconds 250
+                $p.Refresh()
+                if (-not $p.HasExited -and $p.MainWindowHandle) { $main = $p.MainWindowHandle }
+            }
+        }
+        if ($edit -ne [IntPtr]::Zero) { break }
+        if ($main -eq [IntPtr]::Zero) {
+            Write-Host "WARN: $name window not found after 30 s (attempt $attempt/2) - slow shared runner (B5)"
+        } else {
+            Write-Host "WARN: $name edit control not found after 10 s (attempt $attempt/2) - slow shared runner (B23)"
+        }
         Get-Process -Name $procName -ErrorAction SilentlyContinue |
             Where-Object { $before -notcontains $_.Id } |
             Stop-Process -Force -ErrorAction SilentlyContinue
     }
     if ($main -eq [IntPtr]::Zero) { throw "$name window not found after 2 x 30 s" }
-    $edit = [IntPtr]::Zero
-    for ($i = 0; $i -lt 20 -and $edit -eq [IntPtr]::Zero; $i++) {
-        $edit = [TvKeys]::EditOf($main)
-        if ($edit -eq [IntPtr]::Zero) { Start-Sleep -Milliseconds 250 }
-    }
-    if ($edit -eq [IntPtr]::Zero) { throw "$name edit control not found" }
+    if ($edit -eq [IntPtr]::Zero) { throw "$name edit control not found after 2 x 10 s (B23)" }
     @{ Name = $name; Proc = $p; Main = $main; Edit = $edit }
 }
 

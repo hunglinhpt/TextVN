@@ -259,6 +259,7 @@
 | win/B20 | win-test-common-errors | `lesson:docs/specs/win-test-common-errors.md` |
 | win/B21 | win-test-common-errors | `lesson:docs/specs/win-test-common-errors.md` |
 | win/B22 | win-test-common-errors | `lesson:docs/specs/win-test-common-errors.md` |
+| win/B23 | win-test-common-errors | `gate:installer/windows/tests/test-typing.ps1` |
 | win/B3 | win-test-common-errors | `lesson:docs/specs/win-test-common-errors.md` |
 | win/B4 | win-test-common-errors | `lesson:docs/specs/win-test-common-errors.md` |
 | win/B5 | win-test-common-errors | `lesson:docs/specs/win-test-common-errors.md` |
