@@ -305,6 +305,20 @@ KeyDown/Timer/AssistAction; `lc_drive` bỏ mô hình riêng (chỉ chuyển cac
 TSF/IMK đọc đồng bộ ⇒ không bật. Acceptance: test session (corpus Mode 2 + hoàn tác + Ctrl+Space qua mô hình),
 `test_drive` + e2e IBus/Fcitx5 drive xanh, ci-wayland có ca Mode 2 tự sửa.
 
+**SF-23 · Gỡ mã cũ sau công tắc (P0-6 §6 bước 5b) (L, Dep: SF-15c, SF-16, SF-17c + bản phát hành)** — session điều khiển
+mặc định đã ship ĐỦ một bản thì xoá đường cũ (G22: hết hai bản nghiệp vụ gõ trong adapter). Chia theo OS vì mốc ship khác:
+- **SF-23a · Linux + macOS (Dep: v0.2.100 đã phát hành)** — mặc định từ 0.2.99. IBus/Fcitx5: bỏ nhánh `TEXTVN_SESSION_LEGACY`
+  / `TEXTVN_SESSION_SHADOW` trong `adapters/linux-ibus/src/engine.c`, `linux-common/src/{compose,drive}.c` + test
+  `test_compose.c`/`test_drive.c` (phần chỉ đường cũ dùng), `scripts/e2e-desktop.sh` (ca legacy); macOS: `TextVNInputController` đường `ime_key` cũ,
+  `EngineShadow.swift`/`SessionShadow.swift`, `ShadowTests`/`SessionShadowTests` (chuyển ca còn giá trị sang
+  `SessionCutoverTests`). Giữ `ime_*` C ABI cho CLI/replay nếu còn người gọi.
+- **SF-23b · Windows TSF (Dep: v0.2.101 đã phát hành)** — mặc định từ 0.2.100: `adapters/windows-tsf/src/{edit_session,lib}.rs`
+  đường cũ, `engine_shadow.rs`, nhánh legacy trong `drive.rs`, `test-typing.ps1` Kịch bản 2b, job legacy trong `ci-windows.yml`.
+- Sau cả hai: `session/src/shadow.rs` (so bóng) xoá nếu không còn adapter nào dùng; CHANGELOG ghi biến môi trường bị bỏ.
+Acceptance: `rg "TEXTVN_SESSION_(LEGACY|SHADOW)"` = 0 ở phạm vi OS của thẻ con; e2e IBus/Fcitx5/Wayland/macOS XCTest
+(23a) hoặc ci-windows 2022/2025/ARM64/x86 (23b) xanh; Dream RSI G19 không giảm; REG-1 không mất mã (test của mã cũ
+chuyển sang đường session, không xoá).
+
 ### Luồng W — Windows ARM64
 
 **ARM-W1 · Build DLL/exe `aarch64-pc-windows-msvc` (M, Dep: —)**
