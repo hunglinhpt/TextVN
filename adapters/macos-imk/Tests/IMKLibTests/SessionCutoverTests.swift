@@ -30,6 +30,8 @@ final class SessionCutoverTests: XCTestCase {
         case ".": return 0xBE
         case ",": return 0xBC
         case "\u{8}": return 0x08
+        case "`": return 0xC0
+        case "/": return 0xBF
         case "\n": return 0x0D
         default: return nil
         }
@@ -105,6 +107,10 @@ final class SessionCutoverTests: XCTestCase {
 
     /// Mã cũ: controller thật, không shadow (SF-16c: session mặc định ⇒ tắt tường minh).
     private func legacyText(_ cfg: Data, input: String) throws -> String {
+        try legacyDoc(cfg, input: input).text
+    }
+
+    private func legacyDoc(_ cfg: Data, input: String) throws -> ShadowDoc {
         TextVNInputController.sessionDriveDefault = false
         defer { TextVNInputController.sessionDriveDefault = true }
         let c = TextVNInputController(server: nil, delegate: nil, client: nil)
@@ -114,7 +120,7 @@ final class SessionCutoverTests: XCTestCase {
         c.testAppID = "com.apple.TextEdit"
         c.applyConfig(cfg)
         try typeWithCtrlTaps(c, doc, input)
-        return doc.text
+        return doc
     }
 
     /// Session: cùng NSEvent → `KeyTranslator` → `SessionDriver` → `SessionExecutor` → tài liệu giả.
@@ -165,6 +171,10 @@ final class SessionCutoverTests: XCTestCase {
     /// Lát 16b: controller THẬT chạy đường session (`sessionDriver` gắn vào) — `handle(NSEvent)` gõ ra y như
     /// controller mã cũ trên 3 cấu hình; driver không tự tắt (không lỗi ABI).
     private func sessionControllerText(_ cfg: Data, input: String, fireTimers: Bool = false) throws -> String {
+        try sessionControllerDoc(cfg, input: input, fireTimers: fireTimers).text
+    }
+
+    private func sessionControllerDoc(_ cfg: Data, input: String, fireTimers: Bool = false) throws -> ShadowDoc {
         let c = TextVNInputController(server: nil, delegate: nil, client: nil)
         let doc = ShadowDoc()
         c.testTarget = doc
@@ -177,7 +187,7 @@ final class SessionCutoverTests: XCTestCase {
             c.fireSessionTimersForTest()
         }
         XCTAssertTrue(drv.isActive, "đường session không được tự tắt (lỗi ABI)")
-        return doc.text
+        return doc
     }
 
     func testControllerDrivenBySessionMatchesLegacy() throws {
@@ -269,6 +279,20 @@ final class SessionCutoverTests: XCTestCase {
         TextVNInputController.sessionDriveDefault = false
         defer { TextVNInputController.sessionDriveDefault = true }
         XCTAssertFalse(TextVNInputController(server: nil, delegate: nil, client: nil).sessionDrives)
+    }
+
+    /// E122: Math template (Latex, `` `/ ``) qua session đặt caret vào trong ngoặc y như mã cũ — cùng văn bản VÀ cùng số bước
+    /// lùi caret (mã cũ: `ApplyReplace` ⇒ `moveLeft`; session: `IME_SCMD_CARET_LEFT`). Mốc mã cũ phải > 0 (gate có răng).
+    func testMathCaretLeftThroughSessionMatchesLegacy() throws {
+        try requireLayout()
+        let cfg = Data((#"{"config_version":1,"enabled":true,"auto_capitalize":false,"assist":{"mode":"off"},"#
+            + #""math":{"enabled":true,"output_mode":"Latex"}}"#).utf8)
+        let input = "`/"
+        let legacy = try legacyDoc(cfg, input: input)
+        XCTAssertGreaterThan(legacy.leftMoves, 0, "mốc mã cũ: template phải dời caret, được \(legacy.text.debugDescription)")
+        let session = try sessionControllerDoc(cfg, input: input)
+        XCTAssertEqual(session.text, legacy.text, "E122: văn bản template")
+        XCTAssertEqual(session.leftMoves, legacy.leftMoves, "E122: caret phải vào trong ngoặc như mã cũ")
     }
 
     /// `SessionExecutor` thuần: thứ tự thao tác lên client theo bảng ở đầu tệp.

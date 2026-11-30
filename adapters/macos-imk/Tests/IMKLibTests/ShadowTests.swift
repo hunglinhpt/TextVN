@@ -62,7 +62,12 @@ final class ShadowDoc: TextTarget {
         return ns.substring(with: range)
     }
 
-    func moveLeft(count: Int) {}
+    /// E122: tổng số bước caret lùi trái (Math template) — gate so session với mã cũ.
+    private(set) var leftMoves = 0
+
+    func moveLeft(count: Int) {
+        leftMoves += count
+    }
 
     /// App nhận phím mà IME KHÔNG nuốt (phím chữ/Backspace/Enter tới app như thật).
     func appHandles(_ ch: Character) {

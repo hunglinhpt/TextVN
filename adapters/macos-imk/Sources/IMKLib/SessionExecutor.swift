@@ -10,6 +10,7 @@
 //! | `COMMIT(text)` | `insert(text, markedRange)` nếu đang có marked, không thì `insert(text, .notFound)` |
 //! | `DELETE_BEFORE(n)` | `deleteBackward(n)` |
 //! | `EAT_KEY` / `FORWARD_KEY` | quyết định phím (trả cho `handle`) |
+//! | `CARET_LEFT(n)` | `moveLeft(n)` — Math template đặt caret vào trong ngoặc (E122, như `ApplyReplace` mã cũ) |
 //!
 //! Lệnh còn lại (chữ mờ, trợ lý, timer, IPC, chỉ báo chế độ) trả về `sideEffects` để controller xử lý bằng
 //! UI/timer native. G8: không log chữ.
@@ -67,6 +68,11 @@ final class SessionExecutor {
                 r.eaten = true
             case UInt32(IME_SCMD_FORWARD_KEY):
                 r.eaten = false
+            case UInt32(IME_SCMD_CARET_LEFT):
+                // E122: Math template (`\frac{}{}`…) — caret vào trong ngoặc SAU khi chữ đã chốt (session phát sau Commit).
+                if cmd.arg0 > 0 {
+                    target.moveLeft(count: Int(cmd.arg0))
+                }
             case UInt32(IME_SCMD_ENGINE_RESET):
                 // Session sở hữu engine và đã tự reset (SF-3 R2-171/E78) — lệnh này chỉ cho adapter còn engine riêng.
                 break
