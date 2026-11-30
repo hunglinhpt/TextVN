@@ -227,6 +227,21 @@ Ctrl+Space khi đang soạn bị chặn (sẽ viết hoa sai). Phạm vi: giữ 
 `reset_with_tail`), bỏ chặn IMK trong `ctrl_space_fix_while_composing`, test Mode 2 + Ctrl+Space cho IMK,
 `ShadowTests` 0 lệch. Điều kiện trước khi bật mặc định session trên macOS.
 
+**SF-15 · Cutover Linux IBus/Fcitx5 — session điều khiển (L, Dep: SF-13)** — P0-6 §6 bước 5 (v0.2.98 = bản đầu có
+shadow đủ trường, 0 lệch e2e + corpus). Adapter C gọi `ime_session_event` và CHỈ thực thi `SessionCommand`
+(commit/preedit/xoá/forward/eat/chữ mờ/timer/trợ lý) như `adapters/linux-wayland-im`; mã cũ giữ sau công tắc
+`TEXTVN_SESSION_LEGACY=1` một bản rồi xoá (bước 5b); idle poll LOOP-1 (`ime_session_set_idle_poll` + nguồn idle).
+Acceptance: e2e xfce-x11 (IBus) + xfce-x11-fcitx5 + tarball 8 distro xanh ở chế độ session; ASan/UBSan xanh.
+
+**SF-16 · Cutover macOS IMK — session điều khiển (L, Dep: SF-14)** — `TextVNInputController.handle` thực thi lệnh
+session (chiến lược Preedit/BackspaceType/…, `RetractPreedit`, trợ lý, Ctrl tap); mã cũ sau công tắc một bản;
+idle poll LOOP-1 trên timer IMK. Acceptance: `ShadowTests`/`TraceTests` chuyển sang khẳng định chữ ra từ session,
+`trace-diff` 58/58, ci-macos xanh.
+
+**SF-17 · Cutover Windows TSF — session điều khiển (XL, Dep: SF-15)** — `KeyEditSession`/`edit_session.rs` thực
+thi lệnh session trong edit session (đồng bộ/không đồng bộ, CUAS, x86), trợ lý/`PanelIdleSession` + idle poll
+LOOP-1; mã cũ sau công tắc một bản. Acceptance: e2e Notepad/WordPad/x86 + assist apps + ARM64 probe xanh.
+
 ### Luồng W — Windows ARM64
 
 **ARM-W1 · Build DLL/exe `aarch64-pc-windows-msvc` (M, Dep: —)**
