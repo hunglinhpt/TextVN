@@ -9,6 +9,7 @@
 #   de = xfce-x11      Xvfb + xfwm4 (WM của Xfce) + IBus + Mousepad (GTK3, editor của Xfce)
 #   de = sway-wayland  Sway headless (wlroots) + Fcitx5 qua input-method-v2 + Mousepad Wayland gốc
 #   de = xfce-x11-fcitx5  Xvfb + xfwm4 + Fcitx5 (module GTK `fcitx`) + Mousepad — Fcitx5 gõ thật (SF-11)
+#   de = xfce-x11-drive   như xfce-x11 nhưng `textvn-session` điều khiển IBus (TEXTVN_SESSION_DRIVE=1, SF-15)
 #
 # Gói được cài bằng CHÍNH install.sh của tarball (per-user, HOME cách ly) — kiểm luôn đường cài.
 # Bộ case: tools/e2e/typing-cases.txt (MỘT nguồn với harness macOS smoke-imk.sh, G22).
@@ -17,7 +18,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-DE="${1:?cần môi trường: xfce-x11 | xfce-x11-fcitx5 | sway-wayland}"
+DE="${1:?cần môi trường: xfce-x11 | xfce-x11-drive | xfce-x11-fcitx5 | sway-wayland}"
 TARBALL="$(realpath "${2:?cần đường dẫn tarball TextVN-*-linux-*.tar.gz}")"
 CASES_FILE="$ROOT/tools/e2e/typing-cases.txt"
 
@@ -205,6 +206,20 @@ assist_log() {
 }
 export -f assist_log
 
+# SF-15: chế độ session điều khiển (TEXTVN_SESSION_DRIVE=1) phải THẬT SỰ bật — engine ghi dòng đánh dấu
+# vào textvn.log; thiếu ⇒ đỏ (không để ca "-drive" xanh giả bằng mã cũ).
+drive_check() {
+    local f="$HOME/.local/state/TextVN/log/textvn.log"
+    [[ "${XDG_STATE_HOME:-}" == /* ]] && f="$XDG_STATE_HOME/TextVN/log/textvn.log"
+    if grep -q "SF-15: session drives" "$f" 2>/dev/null; then
+        echo "[e2e-desktop:$DE] SF-15 session điều khiển: bật"
+        return 0
+    fi
+    echo "FAIL SF-15: không thấy 'SF-15: session drives' trong $f (engine vẫn chạy mã cũ)" >&2
+    return 1
+}
+export -f drive_check
+
 # SF-2: shadow `textvn-session` (TEXTVN_SESSION_SHADOW=1) phải 0 lệch với mã cũ. Engine ghi
 # TEXTVN_SESSION_SHADOW_LOG (G8: chỉ loại phím + số đếm) — stderr của engine IBus KHÔNG tới
 # log của ibus-daemon (run 46146474393), nên dùng tệp riêng và kiểm chặt: thiếu dòng "on" = đỏ.
@@ -253,7 +268,7 @@ oracle_cases() {
 export -f oracle_cases
 
 case "$DE" in
-    xfce-x11)
+    xfce-x11|xfce-x11-drive)
         for tool in Xvfb xfwm4 mousepad ibus-daemon xdotool xclip; do
             command -v "$tool" >/dev/null 2>&1 || fail "thiếu $tool"
         done
@@ -280,8 +295,13 @@ case "$DE" in
             set +a
             # Như im-config/phiên Xfce chọn IBus.
             export GTK_IM_MODULE=ibus XMODIFIERS=@im=ibus QT_IM_MODULE=ibus
-            # SF-2: engine (con của ibus-daemon) chạy shadow textvn-session song song mã cũ.
-            export TEXTVN_SESSION_SHADOW=1 TEXTVN_SESSION_SHADOW_LOG="$T/shadow.log"
+            if [[ "$DE" == *-drive ]]; then
+                # SF-15: session điều khiển IBus (mã cũ không chạy) — cùng ca gõ/chuyển/Ctrl/Trợ lý.
+                export TEXTVN_SESSION_DRIVE=1
+            else
+                # SF-2: engine (con của ibus-daemon) chạy shadow textvn-session song song mã cũ.
+                export TEXTVN_SESSION_SHADOW=1 TEXTVN_SESSION_SHADOW_LOG="$T/shadow.log"
+            fi
             ibus-daemon --xim --panel=disable --config=default --cache=refresh --replace --single >"$T/ibus.log" 2>&1 &
             for _ in $(seq 1 50); do ibus list-engine >/dev/null 2>&1 && break; sleep 0.2; done
             ibus list-engine 2>/dev/null | grep -qw textvn || {
@@ -318,8 +338,13 @@ case "$DE" in
             if [[ $rc -eq 0 ]]; then toggle_case "$win" || rc=$?; fi
             if [[ $rc -eq 0 ]]; then ctrl_hold_case "$win" || rc=$?; fi
             if [[ $rc -eq 0 ]]; then assist_case "$win" || rc=$?; fi
-            shadow_check "$T/shadow.log" || rc=$?
+            if [[ "$DE" == *-drive ]]; then
+                drive_check || rc=$?
+            else
+                shadow_check "$T/shadow.log" || rc=$?
+            fi
             if [[ $rc -ne 0 ]]; then
+                echo "--- textvn.log (assist):"; assist_log
                 echo "--- ibus engine: $(ibus engine 2>&1) ---"
                 tail -n 20 "$T/ibus.log" || true
             fi
@@ -524,6 +549,6 @@ case "$DE" in
         say "✅ PASS (Xvfb + xfwm4 + Fcitx5 + Mousepad)"
         ;;
     *)
-        fail "môi trường lạ: $DE (hỗ trợ: xfce-x11, xfce-x11-fcitx5, sway-wayland)"
+        fail "môi trường lạ: $DE (hỗ trợ: xfce-x11, xfce-x11-drive, xfce-x11-fcitx5, sway-wayland)"
         ;;
 esac

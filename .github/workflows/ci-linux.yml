@@ -333,6 +333,9 @@ jobs:
         include:
           - de: xfce-x11
             pkgs: xvfb xfwm4 mousepad xdotool xclip ibus ibus-gtk3 dbus-x11 dbus-user-session
+          # SF-15: cùng ca IBus nhưng session điều khiển (TEXTVN_SESSION_DRIVE=1).
+          - de: xfce-x11-drive
+            pkgs: xvfb xfwm4 mousepad xdotool xclip ibus ibus-gtk3 dbus-x11 dbus-user-session
           - de: sway-wayland
             pkgs: sway wtype wl-clipboard fcitx5 fcitx5-modules mousepad dbus-user-session
           # SF-11 mục 4: Fcitx5 gõ thật trên X11 (ca Sway headless dừng ở giới hạn wtype — COMPAT-3).

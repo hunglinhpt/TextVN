@@ -14,6 +14,10 @@
 #include "lc_compose.h"
 #include "lc_edit_batch.h"
 #include "lc_emoji.h"
+#include "lc_drive.h"
+
+/* SF-15: số khe timer session (id 1 = dừng gõ, 2 = tự sửa Mode 2; id ≥ khe ⇒ bỏ qua). */
+#define TEXTVN_IBUS_DRIVE_TIMERS 8
 
 G_BEGIN_DECLS
 
@@ -76,6 +80,12 @@ struct _TextVNIbusEngine {
     gboolean              hide_preedit_after_commit;
     /* R2-171: thời điểm (g_get_monotonic_time, µs) nhấn Enter gần nhất; 0 = không có. */
     gint64                enter_at_us;
+    /* SF-15: session điều khiển (TEXTVN_SESSION_DRIVE=1) — `drive.session` NULL = mã cũ. */
+    lc_drive              drive;
+    guint                 drive_timer[TEXTVN_IBUS_DRIVE_TIMERS]; /* g_source id theo id timer session */
+    gboolean              drive_preedit;         /* session đang hiện preedit */
+    gboolean              drive_drop_commit;     /* focus-out/reset: daemon tự chốt preedit (PREEDIT_COMMIT) */
+    gboolean              drive_vi;              /* chế độ đã đồng bộ vào session */
 };
 
 struct _TextVNIbusEngineClass {

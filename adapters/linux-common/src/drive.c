@@ -4,8 +4,10 @@
 
 #include "lc_drive.h"
 
+#include "lc_compose.h"   /* lc_config_resolve_path */
 #include "linux_common.h" /* lc_utf32_to_utf8 */
 
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -48,6 +50,40 @@ void lc_drive_free(lc_drive *d) {
 int lc_drive_reload_config(lc_drive *d, const char *config_json, size_t len) {
     if (!d || !d->session || !config_json || len == 0) return -1;
     return ime_session_reload_config(d->session, (const uint8_t *)config_json, len) == IME_OK ? 0 : -1;
+}
+
+/* Đọc config.json (≤ 1 MiB); NULL nếu thiếu/lỗi. Người gọi free(). */
+static char *read_config_file(size_t *len) {
+    char path[1024];
+    *len = 0;
+    if (lc_config_resolve_path(path, sizeof(path)) != 0) return NULL;
+    FILE *f = fopen(path, "rb");
+    if (!f) return NULL;
+    enum { MAX = 1024 * 1024 };
+    char *buf = (char *)malloc(MAX);
+    if (buf) *len = fread(buf, 1, MAX, f);
+    fclose(f);
+    if (buf && *len == 0) {
+        free(buf);
+        buf = NULL;
+    }
+    return buf;
+}
+
+int lc_drive_init_from_config_file(lc_drive *d, uint32_t caps) {
+    size_t len = 0;
+    char *json = read_config_file(&len);
+    int rc = lc_drive_init(d, caps, json, len);
+    free(json);
+    return rc;
+}
+
+int lc_drive_reload_config_file(lc_drive *d) {
+    size_t len = 0;
+    char *json = read_config_file(&len);
+    int rc = json ? lc_drive_reload_config(d, json, len) : -1;
+    free(json);
+    return rc;
 }
 
 /* ---- Mô hình chữ trước caret ---- */

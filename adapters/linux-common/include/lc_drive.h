@@ -77,6 +77,9 @@ uint32_t lc_drive_caps(int surrounding, int delete_surrounding);
 int  lc_drive_init(lc_drive *d, uint32_t caps, const char *config_json, size_t len);
 void lc_drive_free(lc_drive *d);
 int  lc_drive_reload_config(lc_drive *d, const char *config_json, size_t len);
+/* Như trên nhưng đọc config.json của người dùng (`lc_config_resolve_path`; thiếu tệp ⇒ mặc định). */
+int  lc_drive_init_from_config_file(lc_drive *d, uint32_t caps);
+int  lc_drive_reload_config_file(lc_drive *d);
 
 /* Đưa một sự kiện rồi thực thi lệnh theo đúng thứ tự session phát. Trả bit LC_DRIVE_*. */
 uint32_t lc_drive_event(lc_drive *d, const ime_session_event_v1 *ev, const lc_drive_ops *ops);

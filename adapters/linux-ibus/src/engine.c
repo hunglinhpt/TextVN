@@ -60,6 +60,9 @@ static IBusText *text_from_ucs4(const uint32_t *text, size_t len) {
 }
 
 static void flush_edits(TextVNIbusEngine *self);
+/* SF-15 (định nghĩa ở khối "session điều khiển"). */
+static void drive_cancel_all_timers(TextVNIbusEngine *self);
+static gboolean process_key_inner(IBusEngine *engine, guint keyval, guint keycode, guint state);
 
 static void show_preedit(TextVNIbusEngine *self, const uint32_t *text, size_t len) {
     IBusEngine *engine = (IBusEngine *)self;
@@ -967,11 +970,26 @@ static void textvn_ibus_engine_init(TextVNIbusEngine *self) {
     self->assist_undo_replacement[0] = '\0';
     sync_assist_state(self);
     consume_assist_ipc();
+
+    /* SF-15: session điều khiển (TEXTVN_SESSION_DRIVE=1; mặc định TẮT = mã cũ). */
+    memset(&self->drive, 0, sizeof(self->drive));
+    memset(self->drive_timer, 0, sizeof(self->drive_timer));
+    self->drive_preedit = FALSE;
+    self->drive_drop_commit = FALSE;
+    self->drive_vi = TRUE;
+    if (lc_drive_enabled_from_env() &&
+        lc_drive_init_from_config_file(&self->drive, lc_drive_caps(1, 1)) == 0) {
+        self->drive_vi = s_vi_enabled;
+        (void)lc_drive_set_vi(&self->drive, s_vi_enabled ? 1 : 0, NULL);
+        lc_log(LC_LOG_INFO, "IBus", "SF-15: session drives (TEXTVN_SESSION_DRIVE=1)");
+    }
 }
 
 static void textvn_ibus_engine_finalize(GObject *object) {
     TextVNIbusEngine *self = (TextVNIbusEngine *)object;
     assist_idle_cancel(self);
+    drive_cancel_all_timers(self);
+    lc_drive_free(&self->drive);
     clear_assist_ui(self);
     if (self->lookup_table) {
         g_clear_object(&self->lookup_table);
@@ -987,6 +1005,297 @@ static void textvn_ibus_engine_finalize(GObject *object) {
     g_clear_object(&self->diag_prop);
     g_clear_object(&self->props);
     G_OBJECT_CLASS(textvn_ibus_engine_parent_class)->finalize(object);
+}
+
+/* ---- SF-15: session điều khiển (TEXTVN_SESSION_DRIVE=1, lc_drive — G22) ----
+ *
+ * Mọi quyết định gõ/commit/xoá/ăn phím/chữ mờ/Trợ lý/timer/chế độ đến từ `textvn-session`; phần dưới chỉ
+ * đổi lệnh thành API IBus (năng lực OS) và đưa sự kiện IBus vào session. Bảng Emoji và chuyển mã vùng bôi
+ * đen (Ctrl+Shift+F9) vẫn là nhánh riêng của adapter (chưa vào session) — chốt từ session trước khi chạy. */
+
+static uint64_t drive_now_ms(void) {
+    return (uint64_t)(g_get_monotonic_time() / 1000);
+}
+
+static void drive_op_preedit(void *ctx, const char *utf8, size_t len, uint32_t cursor_utf16) {
+    TextVNIbusEngine *self = (TextVNIbusEngine *)ctx;
+    IBusEngine *engine = (IBusEngine *)self;
+    if (len == 0) {
+        self->drive_preedit = FALSE;
+        /* R2-167: lệnh session luôn đặt commit TRƯỚC ẩn preedit; trong phím, ẩn sau khi gửi lô. */
+        if (lc_edit_batch_active(&self->edits)) {
+            self->hide_preedit_after_commit = TRUE;
+        } else {
+            show_preedit(self, NULL, 0);
+        }
+        return;
+    }
+    flush_edits(self); /* R2-165: preedit mới tới sau phần commit đã gom */
+    gchar *s = g_strndup(utf8, len);
+    IBusText *t = ibus_text_new_from_string(s);
+    glong chars = g_utf8_strlen(s, -1);
+    g_free(s);
+    guint cursor = cursor_utf16 < (uint32_t)chars ? (guint)cursor_utf16 : (guint)chars;
+    self->drive_preedit = TRUE;
+    self->hide_preedit_after_commit = FALSE;
+    ibus_engine_update_preedit_text_with_mode(engine, t, cursor, TRUE, IBUS_ENGINE_PREEDIT_COMMIT);
+}
+
+static void drive_op_retract(void *ctx) {
+    TextVNIbusEngine *self = (TextVNIbusEngine *)ctx;
+    self->drive_preedit = FALSE;
+    show_preedit(self, NULL, 0);
+}
+
+static void drive_op_commit(void *ctx, const char *utf8, size_t len) {
+    TextVNIbusEngine *self = (TextVNIbusEngine *)ctx;
+    /* Focus-out/reset của toolkit: ibus-daemon tự chốt preedit (PREEDIT_COMMIT) — chốt thêm ⇒ lặp chữ. */
+    if (self->drive_drop_commit || len == 0) return;
+    gchar *s = g_strndup(utf8, len);
+    send_commit_utf8(self, s);
+    g_free(s);
+}
+
+static void drive_op_delete(void *ctx, uint32_t chars) {
+    send_delete_before((TextVNIbusEngine *)ctx, chars);
+}
+
+static void drive_op_ghost(void *ctx, const char *utf8, size_t len, int after_keyup) {
+    TextVNIbusEngine *self = (TextVNIbusEngine *)ctx;
+    (void)after_keyup; /* dòng phụ IBus không vướng thứ tự key-up */
+    char ghost[512];
+    char label[540];
+    if (len == 0 || len >= sizeof(ghost)) {
+        hide_preview(self);
+        return;
+    }
+    memcpy(ghost, utf8, len);
+    ghost[len] = '\0';
+    /* Cổng đã do session quyết (ghost rỗng khi bị chặn) ⇒ gates = 0, chỉ dựng nhãn "⇥ …". */
+    if (!lc_preview_label_gated(ghost, 0, label, sizeof(label))) {
+        hide_preview(self);
+        return;
+    }
+    ibus_engine_update_auxiliary_text((IBusEngine *)self, ibus_text_new_from_string(label), TRUE);
+    self->preview_showing = TRUE;
+}
+
+static void drive_op_assist_show(void *ctx, const char *items, size_t len, uint32_t count) {
+    TextVNIbusEngine *self = (TextVNIbusEngine *)ctx;
+    IBusEngine *engine = (IBusEngine *)self;
+    if (!self->lookup_table) return;
+    hide_preview(self);
+    ibus_lookup_table_clear(self->lookup_table);
+    ibus_lookup_table_set_page_size(self->lookup_table, 3);
+    guint shown = 0;
+    size_t i = 0;
+    while (i < len && shown < count && shown < 3) {
+        size_t end = i;
+        while (end < len && items[end] != '\n') end++;
+        size_t tab = i;
+        while (tab < end && items[tab] != '\t') tab++;
+        gchar *label = g_strndup(items + i, tab - i);
+        ibus_lookup_table_append_candidate(self->lookup_table, ibus_text_new_from_string(label));
+        g_free(label);
+        shown++;
+        i = end + 1;
+    }
+    if (shown == 0) {
+        clear_assist_ui(self);
+        return;
+    }
+    self->assist_ui_showing = TRUE;
+    self->assist_candidate_count = shown;
+    ibus_engine_update_lookup_table(engine, self->lookup_table, TRUE);
+}
+
+static void drive_op_assist_hide(void *ctx) {
+    clear_assist_ui((TextVNIbusEngine *)ctx);
+}
+
+static const lc_drive_ops *drive_ops(TextVNIbusEngine *self);
+
+typedef struct drive_timer_ref {
+    TextVNIbusEngine *self;
+    uint32_t          id;
+} drive_timer_ref;
+
+static gboolean drive_timer_fire(gpointer data) {
+    drive_timer_ref *ref = (drive_timer_ref *)data;
+    TextVNIbusEngine *self = ref->self;
+    if (ref->id < TEXTVN_IBUS_DRIVE_TIMERS) self->drive_timer[ref->id] = 0;
+    edits_begin(self);
+    (void)lc_drive_timer(&self->drive, ref->id, drive_now_ms(), drive_ops(self));
+    edits_end(self);
+    return G_SOURCE_REMOVE;
+}
+
+static void drive_op_timer_cancel(void *ctx, uint32_t id) {
+    TextVNIbusEngine *self = (TextVNIbusEngine *)ctx;
+    if (id >= TEXTVN_IBUS_DRIVE_TIMERS || self->drive_timer[id] == 0) return;
+    g_source_remove(self->drive_timer[id]);
+    self->drive_timer[id] = 0;
+}
+
+static void drive_op_timer_start(void *ctx, uint32_t id, uint32_t ms) {
+    TextVNIbusEngine *self = (TextVNIbusEngine *)ctx;
+    if (id >= TEXTVN_IBUS_DRIVE_TIMERS) return;
+    drive_op_timer_cancel(ctx, id);
+    drive_timer_ref *ref = g_new0(drive_timer_ref, 1);
+    ref->self = self;
+    ref->id = id;
+    self->drive_timer[id] =
+        g_timeout_add_full(G_PRIORITY_DEFAULT, ms, drive_timer_fire, ref, g_free);
+}
+
+static void drive_cancel_all_timers(TextVNIbusEngine *self) {
+    for (uint32_t id = 0; id < TEXTVN_IBUS_DRIVE_TIMERS; id++) drive_op_timer_cancel(self, id);
+}
+
+static void drive_op_mode(void *ctx, int vi_on) {
+    TextVNIbusEngine *self = (TextVNIbusEngine *)ctx;
+    /* Session đã chốt từ đang soạn; adapter chỉ lưu state.json + báo khay + đổi biểu tượng (như
+     * `set_vietnamese(persist)` của mã cũ). */
+    self->drive_vi = vi_on ? TRUE : FALSE;
+    if (s_vi_enabled == self->drive_vi) return;
+    s_vi_enabled = self->drive_vi;
+    s_base_vi = self->drive_vi;
+    lc_state_write_enabled(NULL, vi_on ? 1 : 0);
+    int ignored = vi_on;
+    lc_state_sync(&s_state_watch, NULL, &ignored); /* hấp thụ lần ghi của chính mình */
+    if (s_ipc) lc_ipc_client_toggle_vi_en(s_ipc, "*", vi_on ? 1 : 0);
+    update_mode_prop(self);
+}
+
+static const lc_drive_ops *drive_ops(TextVNIbusEngine *self) {
+    static lc_drive_ops ops;
+    memset(&ops, 0, sizeof(ops));
+    ops.ctx = self;
+    ops.set_preedit = drive_op_preedit;
+    ops.retract_preedit = drive_op_retract;
+    ops.commit = drive_op_commit;
+    ops.delete_before = drive_op_delete;
+    ops.ghost = drive_op_ghost;
+    ops.assist_show = drive_op_assist_show;
+    ops.assist_hide = drive_op_assist_hide;
+    ops.timer_start = drive_op_timer_start;
+    ops.timer_cancel = drive_op_timer_cancel;
+    ops.mode = drive_op_mode;
+    return &ops;
+}
+
+/* Chế độ của mã cũ (state.json, IPC khay, override theo app) đổi ngoài phím ⇒ đưa vào session. */
+static void drive_sync_vi(TextVNIbusEngine *self) {
+    if (!self->drive.session || self->drive_vi == s_vi_enabled) return;
+    self->drive_vi = s_vi_enabled;
+    (void)lc_drive_set_vi(&self->drive, s_vi_enabled ? 1 : 0, drive_ops(self));
+}
+
+static void drive_focus(TextVNIbusEngine *self) {
+    if (!self->drive.session) return;
+    if (lc_config_sync(self->inst, &self->config, NULL)) (void)lc_drive_reload_config_file(&self->drive);
+    drive_sync_vi(self);
+    uint32_t role = self->terminal ? IME_FIELD_TERMINAL : IME_FIELD_BODY;
+    (void)lc_drive_focus_in(&self->drive, "", self->secure ? 1 : 0, self->terminal ? 1 : 0, role,
+                            IME_CAP_PREEDIT | IME_CAP_SELECTION, drive_ops(self));
+}
+
+/* Chốt từ session đang soạn (trước nhánh riêng adapter: Emoji, chuyển mã). */
+static void drive_end_composition(TextVNIbusEngine *self) {
+    if (!self->drive.session || !self->drive_preedit) return;
+    (void)lc_drive_reset(&self->drive, IME_SRESET_APP, drive_now_ms(), drive_ops(self));
+}
+
+static gboolean drive_process_key(TextVNIbusEngine *self, guint keyval, guint keycode, guint state) {
+    IBusEngine *engine = (IBusEngine *)self;
+    const int down = (state & IBUS_RELEASE_MASK) == 0;
+    lc_modifier which = textvn_ibus_modifier_kind(keyval);
+    uint32_t vk = 0, ch = 0;
+    if (which != LC_MOD_NONE) {
+        vk = lc_modifier_vk(which);
+    } else {
+        textvn_ibus_map_key(keyval, &vk, &ch);
+    }
+    uint32_t mods = textvn_ibus_mods(state);
+    if (!down) {
+        (void)lc_drive_key(&self->drive, 0, vk, 0, mods, drive_now_ms(), drive_ops(self));
+        return FALSE; /* không bao giờ nuốt phím nhả */
+    }
+    if (which == LC_MOD_NONE) {
+        const int ctrl = (state & IBUS_CONTROL_MASK) != 0;
+        const int alt = (state & IBUS_MOD1_MASK) != 0;
+        const int shift = (state & IBUS_SHIFT_MASK) != 0;
+        const int super = (state & (IBUS_SUPER_MASK | IBUS_MOD4_MASK)) != 0;
+        /* Nhánh riêng adapter (chưa vào session): Bảng Emoji + chuyển mã vùng bôi đen. */
+        if (self->emoji.active ||
+            (!self->secure && !self->terminal &&
+             lc_is_emoji_hotkey((uint32_t)keyval, ctrl, alt, shift, super)) ||
+            lc_is_transcode_hotkey((uint32_t)keyval, ctrl, alt, shift, super)) {
+            drive_end_composition(self);
+            return process_key_inner(engine, keyval, keycode, state);
+        }
+        /* Bảng Trợ lý SỐNG đang hiện: luật phím một nguồn (`ime_assist_live_key`); áp/đóng do session. */
+        if (self->assist_ui_showing) {
+            int live = lc_assist_live_key((uint32_t)keyval, ctrl, alt, super);
+            ime_session_event_v1 ev;
+            memset(&ev, 0, sizeof(ev));
+            ev.abi_version = IME_SESSION_ABI_VERSION;
+            ev.kind = IME_SEV_ASSIST_ACTION;
+            if (live == LC_LIVE_CLOSE) {
+                ev.arg = IME_SASSIST_DISMISS;
+                (void)lc_drive_event(&self->drive, &ev, drive_ops(self));
+                clear_assist_ui(self);
+                return TRUE;
+            }
+            if (live >= LC_LIVE_APPLY_1 &&
+                (guint)(live - LC_LIVE_APPLY_1) < self->assist_candidate_count) {
+                ev.arg = IME_SASSIST_SELECT;
+                ev.ch = (uint32_t)(live - LC_LIVE_APPLY_1);
+                (void)lc_drive_event(&self->drive, &ev, drive_ops(self));
+                clear_assist_ui(self);
+                return TRUE;
+            }
+            if (live != LC_LIVE_KEEP) {
+                ev.arg = IME_SASSIST_DISMISS;
+                (void)lc_drive_event(&self->drive, &ev, drive_ops(self));
+                clear_assist_ui(self);
+            }
+        }
+        /* Config/state.json/IPC đổi ⇒ theo trước phím (như mã cũ ở đầu từ). */
+        if (!self->drive_preedit) {
+            if (lc_config_sync(self->inst, &self->config, NULL)) {
+                (void)lc_drive_reload_config_file(&self->drive);
+            }
+            sync_state(self);
+            consume_global_ipc();
+            drive_sync_vi(self);
+        }
+    }
+    uint32_t res = lc_drive_key(&self->drive, 1, vk, ch, mods, drive_now_ms(), drive_ops(self));
+    if (res & LC_DRIVE_ERROR) return FALSE; /* fail-open: phím tới app */
+    if (res & LC_DRIVE_FORWARDED) flush_edits(self); /* R2-165: chữ đã chốt tới app TRƯỚC phím */
+    return (res & LC_DRIVE_EATEN) ? TRUE : FALSE;
+}
+
+/* IBus nhận surrounding text mới của client ⇒ làm mới mô hình chữ trước caret của lc_drive. */
+static void drive_set_surrounding(TextVNIbusEngine *self, IBusText *text, guint cursor_pos) {
+    if (!self->drive.session) return;
+    const gchar *str = text ? ibus_text_get_text(text) : NULL;
+    if (!str) {
+        lc_drive_client_surrounding(&self->drive, NULL, 0);
+        return;
+    }
+    const gchar *p = str;
+    guint i = 0;
+    while (i < cursor_pos && *p) {
+        p = g_utf8_next_char(p);
+        i++;
+    }
+    if (i != cursor_pos) {
+        lc_drive_client_surrounding(&self->drive, NULL, 0); /* caret ngoài text ⇒ không biết */
+        return;
+    }
+    lc_drive_client_surrounding(&self->drive, str, (size_t)(p - str));
 }
 
 /* ---- IBusEngine vfuncs ---- */
@@ -1039,12 +1348,22 @@ static void engine_focus_in(IBusEngine *engine) {
     request_surrounding_text(engine);
     ibus_engine_register_properties(engine, self->props);
     update_mode_prop(self);
+    drive_focus(self); /* SF-15 */
     IBUS_ENGINE_CLASS(textvn_ibus_engine_parent_class)->focus_in(engine);
 }
 
 static void engine_focus_out(IBusEngine *engine) {
     TextVNIbusEngine *self = (TextVNIbusEngine *)engine;
     self->enter_at_us = 0; /* R2-171: đổi focus ⇒ ngữ cảnh mới */
+    if (self->drive.session) {
+        /* SF-15: daemon tự chốt preedit (PREEDIT_COMMIT) ⇒ bỏ lệnh commit của session ở đây. */
+        self->drive_drop_commit = TRUE;
+        (void)lc_drive_focus_out(&self->drive, drive_ops(self));
+        self->drive_drop_commit = FALSE;
+        self->drive_preedit = FALSE;
+        drive_cancel_all_timers(self);
+        lc_drive_client_surrounding(&self->drive, NULL, 0);
+    }
     forget_word(self);
     lc_modifier_toggle_reset(&self->toggle);
     lc_session_shadow_reset(&self->shadow);
@@ -1061,6 +1380,13 @@ static void engine_reset(IBusEngine *engine) {
         g_get_monotonic_time() - self->enter_at_us < LC_RESET_AFTER_ENTER_US;
     lc_session_shadow_toolkit_reset(&self->shadow, line_start); /* SF-3: R2-171 trong session */
     lc_engine_shadow_reset(&self->eshadow, 0);
+    if (self->drive.session) {
+        /* SF-15: R2-171 (mốc đầu dòng sau Enter) do session tự quyết; daemon tự chốt preedit. */
+        self->drive_drop_commit = TRUE;
+        (void)lc_drive_reset(&self->drive, IME_SRESET_TOOLKIT, drive_now_ms(), drive_ops(self));
+        self->drive_drop_commit = FALSE;
+        self->drive_preedit = FALSE;
+    }
     forget_word(self);
     if (line_start && self->inst) ime_reset_with_tail(self->inst, LC_LINE_START_TAIL, 1);
     IBUS_ENGINE_CLASS(textvn_ibus_engine_parent_class)->reset(engine);
@@ -1093,12 +1419,23 @@ static void engine_set_content_type(IBusEngine *engine, guint purpose, guint hin
         }
         push_context(self, s_vi_enabled);
     }
+    drive_focus(self); /* SF-15: ô secure/terminal mới ⇒ ngữ cảnh session */
     IBUS_ENGINE_CLASS(textvn_ibus_engine_parent_class)->set_content_type(engine, purpose, hints);
 }
 
 static void engine_property_activate(IBusEngine *engine, const gchar *name, guint state) {
     if (g_strcmp0(name, PROP_MODE) == 0) {
-        toggle_vietnamese((TextVNIbusEngine *)engine);
+        TextVNIbusEngine *self = (TextVNIbusEngine *)engine;
+        if (self->drive.session) {
+            /* SF-15: session chốt từ đang soạn rồi đổi chế độ; adapter lưu/báo như phím chuyển. */
+            gboolean on = !s_vi_enabled;
+            edits_begin(self);
+            (void)lc_drive_set_vi(&self->drive, on ? 1 : 0, drive_ops(self));
+            edits_end(self);
+            drive_op_mode(self, on ? 1 : 0);
+            return;
+        }
+        toggle_vietnamese(self);
         return;
     }
     if (g_strcmp0(name, PROP_SETUP) == 0) {
@@ -1130,6 +1467,18 @@ static void candidate_clicked_inner(IBusEngine *engine, guint index, guint butto
         return;
     }
     if (self->assist_ui_showing && index < self->assist_candidate_count) {
+        if (self->drive.session) {
+            /* SF-15: bấm gợi ý = IME_SASSIST_SELECT; session áp bản sửa (D12). */
+            ime_session_event_v1 ev;
+            memset(&ev, 0, sizeof(ev));
+            ev.abi_version = IME_SESSION_ABI_VERSION;
+            ev.kind = IME_SEV_ASSIST_ACTION;
+            ev.arg = IME_SASSIST_SELECT;
+            ev.ch = index;
+            (void)lc_drive_event(&self->drive, &ev, drive_ops(self));
+            clear_assist_ui(self);
+            return;
+        }
         apply_assist_candidate(self, index);
     }
 }
@@ -1459,6 +1808,13 @@ static gboolean engine_process_key_event(IBusEngine *engine, guint keyval, guint
                                 ? g_get_monotonic_time()
                                 : 0;
     }
+    if (self->drive.session) {
+        /* SF-15: session điều khiển — R2-165: mọi xoá/commit của phím gom thành một lô. */
+        edits_begin(self);
+        gboolean driven = drive_process_key(self, keyval, keycode, state);
+        edits_end(self);
+        return driven;
+    }
     /* SF-SO 2c: session có engine chạy song song, so từng phím (chỉ khi TEXTVN_SESSION_SHADOW=1). */
     lc_engine_shadow_begin(&self->eshadow, s_vi_enabled, self->secure, self->terminal,
                            &self->config);
@@ -1485,6 +1841,14 @@ static gboolean engine_process_key_event(IBusEngine *engine, guint keyval, guint
     return eaten;
 }
 
+/* SF-15: cache surrounding mới của client ⇒ mô hình chữ trước caret của session (lc_drive). */
+static void engine_set_surrounding_text(IBusEngine *engine, IBusText *text, guint cursor_index,
+                                        guint anchor_pos) {
+    IBUS_ENGINE_CLASS(textvn_ibus_engine_parent_class)
+        ->set_surrounding_text(engine, text, cursor_index, anchor_pos);
+    drive_set_surrounding((TextVNIbusEngine *)engine, text, cursor_index);
+}
+
 static void engine_candidate_clicked(IBusEngine *engine, guint index, guint button, guint state) {
     TextVNIbusEngine *self = (TextVNIbusEngine *)engine;
     edits_begin(self);
@@ -1507,4 +1871,5 @@ static void textvn_ibus_engine_class_init(TextVNIbusEngineClass *klass) {
     engine_class->set_content_type = engine_set_content_type;
     engine_class->property_activate = engine_property_activate;
     engine_class->candidate_clicked = engine_candidate_clicked;
+    engine_class->set_surrounding_text = engine_set_surrounding_text;
 }
