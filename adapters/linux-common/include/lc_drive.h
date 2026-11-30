@@ -1,0 +1,88 @@
+/* lc_drive.h — SF-15: session điều khiển IBus/Fcitx5 (cutover P0-6 §6 bước 5)
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ *
+ * Bộ thực thi lệnh DÙNG CHUNG cho IBus và Fcitx5 (G22): adapter đưa sự kiện (phím, focus, surrounding,
+ * reset, timer) cho `textvn-session` qua C ABI `ime_session_event`, rồi CHỈ thực thi chuỗi
+ * `IME_SCMD_*` session trả về qua bảng callback của toolkit — như `adapters/linux-wayland-im`.
+ * Không có nghiệp vụ nào ở đây: gõ/commit/xoá/ăn phím/chữ mờ/trợ lý/timer đều do session quyết.
+ *
+ * Bật bằng env `TEXTVN_SESSION_DRIVE=1` (lát 1, mặc định TẮT ⇒ mã cũ y nguyên); bật mặc định ở lát sau
+ * khi e2e IBus + Fcitx5 + tarball xanh ở chế độ này (mã cũ giữ sau `TEXTVN_SESSION_LEGACY=1` một bản).
+ * G8: không bao giờ log chữ.
+ */
+#ifndef TEXTVN_LC_DRIVE_H
+#define TEXTVN_LC_DRIVE_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+#include "textvn_ffi.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* Bảng callback của toolkit. Mọi con trỏ hàm có thể NULL (lệnh đó bị bỏ qua). Chữ là UTF-8 KHÔNG NUL,
+ * chỉ sống trong lời gọi (callback phải tự sao chép nếu giữ). */
+typedef struct lc_drive_ops {
+    void *ctx;
+    /* Preedit mới (len 0 = ẩn); `cursor_utf16` = vị trí caret trong preedit theo UTF-16 như session. */
+    void (*set_preedit)(void *ctx, const char *utf8, size_t len, uint32_t cursor_utf16);
+    /* Thu hồi preedit KHÔNG chốt (IMK; Linux hiếm gặp) — adapter ẩn preedit. */
+    void (*retract_preedit)(void *ctx);
+    void (*commit)(void *ctx, const char *utf8, size_t len);
+    /* Xoá `chars` ký tự Unicode TRƯỚC caret (delete_surrounding_text). */
+    void (*delete_before)(void *ctx, uint32_t chars);
+    /* Chữ mờ (len 0 = ẩn); `after_keyup` = 1 khi chỉ vẽ sau key-up (R2-173). */
+    void (*ghost)(void *ctx, const char *utf8, size_t len, int after_keyup);
+    /* Bảng Trợ lý: `items` = `count` mục "chữ\tthay" cách nhau '\n'. */
+    void (*assist_show)(void *ctx, const char *items, size_t len, uint32_t count);
+    void (*assist_hide)(void *ctx);
+    void (*timer_start)(void *ctx, uint32_t id, uint32_t ms);
+    void (*timer_cancel)(void *ctx, uint32_t id);
+    /* Chế độ Việt/Anh mới (1/0) — adapter đổi biểu tượng + lưu state.json. */
+    void (*mode)(void *ctx, int vi_on);
+    /* Session đã reset engine (`line_start` = giữ mốc đầu dòng) — chỉ để adapter đồng bộ trạng thái UI. */
+    void (*engine_reset)(void *ctx, int line_start);
+} lc_drive_ops;
+
+typedef struct lc_drive {
+    ime_session *session; /* NULL = tắt */
+    uint32_t     events;  /* số sự kiện đã đưa (G8: chỉ số đếm) */
+    uint32_t     errors;  /* lỗi ABI / tràn bộ đệm (sự kiện bị coi như ForwardKey, không áp gì) */
+} lc_drive;
+
+/* Kết quả một sự kiện (bit). */
+#define LC_DRIVE_EATEN     0x1u /* có IME_SCMD_EAT_KEY */
+#define LC_DRIVE_FORWARDED 0x2u /* có IME_SCMD_FORWARD_KEY */
+#define LC_DRIVE_ERROR     0x4u /* lỗi ABI / tràn ⇒ adapter coi như forward, KHÔNG có lệnh nào được áp */
+
+/* 1 nếu env TEXTVN_SESSION_DRIVE=1. */
+int  lc_drive_enabled_from_env(void);
+/* Caps session của IBus/Fcitx5 (engine + chính sách Linux + preedit + key-up + forward; surrounding/xoá
+ * theo client). */
+uint32_t lc_drive_caps(int surrounding, int delete_surrounding);
+/* Tạo session với config JSON (NULL/0 = mặc định). Trả 0 khi tạo được (config hỏng vẫn tạo với mặc
+ * định — IME_ERR_CONFIG không chặn); -1 khi lỗi. */
+int  lc_drive_init(lc_drive *d, uint32_t caps, const char *config_json, size_t len);
+void lc_drive_free(lc_drive *d);
+int  lc_drive_reload_config(lc_drive *d, const char *config_json, size_t len);
+
+/* Đưa một sự kiện rồi thực thi lệnh theo đúng thứ tự session phát. Trả bit LC_DRIVE_*. */
+uint32_t lc_drive_event(lc_drive *d, const ime_session_event_v1 *ev, const lc_drive_ops *ops);
+
+/* Tiện ích dựng sự kiện thường dùng. */
+uint32_t lc_drive_key(lc_drive *d, int down, uint32_t vk, uint32_t ch, uint32_t mods, uint64_t now_ms,
+                      const lc_drive_ops *ops);
+uint32_t lc_drive_focus_in(lc_drive *d, const char *app_id, int secure, int terminal, uint32_t field_role,
+                           uint32_t engine_caps, const lc_drive_ops *ops);
+uint32_t lc_drive_focus_out(lc_drive *d, const lc_drive_ops *ops);
+uint32_t lc_drive_surrounding(lc_drive *d, const char *before_utf8, size_t len, const lc_drive_ops *ops);
+uint32_t lc_drive_reset(lc_drive *d, uint32_t reset_kind, uint64_t now_ms, const lc_drive_ops *ops);
+uint32_t lc_drive_timer(lc_drive *d, uint32_t id, uint64_t now_ms, const lc_drive_ops *ops);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* TEXTVN_LC_DRIVE_H */
