@@ -233,7 +233,7 @@ shadow đủ trường, 0 lệch e2e + corpus). Adapter C gọi `ime_session_eve
 `TEXTVN_SESSION_LEGACY=1` một bản rồi xoá (bước 5b); idle poll LOOP-1 (`ime_session_set_idle_poll` + nguồn idle).
 Acceptance: e2e xfce-x11 (IBus) + xfce-x11-fcitx5 + tarball 8 distro xanh ở chế độ session; ASan/UBSan xanh.
 
-**SF-15b · Fcitx5 chạy bằng session (M, Dep: SF-15)** — nối `adapters/linux-fcitx5` vào `lc_drive` sau
+**SF-15b · Fcitx5 chạy bằng session (M, Dep: SF-13)** — nối `adapters/linux-fcitx5` vào `lc_drive` sau
 `TEXTVN_SESSION_DRIVE=1` như IBus (SF-15 1c, ca62bb56): phím/focus/reset/timer/Trợ lý/chế độ; cache surrounding của
 Fcitx5 đổi (so text+cursor với lần trước) ⇒ `lc_drive_client_surrounding`; e2e `xfce-x11-fcitx5-drive`.
 Acceptance: e2e Fcitx5 X11 ở chế độ session xanh đủ ca (gõ, chuyển, Ctrl tap, Trợ lý + hoàn tác).
