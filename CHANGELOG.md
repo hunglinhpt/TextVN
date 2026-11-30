@@ -7,6 +7,118 @@ và dự án này tuân thủ [Semantic Versioning](https://semver.org/spec/v2.0
 
 ---
 
+## [0.2.100] — 2026-11-30
+
+> Release candidate — mọi file đã ký GPG + Sigstore; Windows chưa có Authenticode, macOS chưa
+> notarization (`docs/release/signing.md`). Bản gộp (G23) của mọi thay đổi kể từ 0.2.99 (`coordination/changes/`).
+
+**`textvn-session` điều khiển gõ MẶC ĐỊNH trên CẢ BA hệ điều hành** — từ bản này Windows (TSF) cũng chạy session như Linux
+(IBus/Fcitx5) và macOS (IMK): mọi luật gõ / chốt / xoá / chữ mờ / Trợ lý / Ctrl tap là MỘT nguồn (G22), adapter chỉ đưa sự
+kiện vào và thực thi lệnh. Mã cũ còn một bản sau `TEXTVN_SESSION_LEGACY=1` (hoặc `TEXTVN_SESSION_SHADOW=1`) trên mọi OS.
+**Trợ lý ngữ pháp lần đầu chạy trên Wayland (wlroots)**: tự sửa Mode 2 và hoàn tác xác minh được chữ trước caret (D12).
+
+**Nghiệp vụ cũ giữ nguyên — kiểm chứng trước khi phát hành**:
+
+- Engine và mọi crate nghiệp vụ (`core`, `assist`, `config`, `dict`, `math`, `strategy`, `ipc`) **không đổi một byte** so với
+  0.2.99.
+- Windows ở chế độ session (mặc định): e2e gõ TSF thật windows-2022 + windows-2025, bộ cài + portable (Notepad qua CUAS,
+  WordPad, editor x64 + x86 WOW64) — mọi app ghi dấu "SF-17 session drives TSF"; một kịch bản chạy lại đường cũ
+  (`TEXTVN_SESSION_LEGACY=1`) với bóng SF-SO so từng phím: 0 lệch.
+- Linux: e2e IBus + Fcitx5 ở chế độ session dùng mô hình chữ trước caret mới của session (`test_drive` B33 giữ nguyên kỳ
+  vọng); Wayland: e2e Sway headless + text-input-v3 thêm ca Trợ lý Mode 2 `tooi tooi ddi hojc.` ⇒ `Tôi đi học.`.
+- macOS: XCTest + gate so controller thật với mã cũ xanh trên C ABI mới.
+- KPI chất lượng không tụt (cùng corpus đánh giá với 0.2.99).
+
+### Thay đổi / Changed
+
+- **Windows: session điều khiển TSF MẶC ĐỊNH (SF-17c)**: cùng luật bật với Linux/macOS (`TEXTVN_SESSION_LEGACY=1` /
+  `TEXTVN_SESSION_SHADOW=1` ⇒ mã cũ một bản, `TEXTVN_SESSION_DRIVE=1` luôn bật); mọi kịch bản e2e Windows (bộ cài, portable,
+  release dry run) chạy ở chế độ session và đòi dấu session; ci-windows giữ một kịch bản mã cũ + bóng.
+- **Session giữ mô hình chữ trước caret (SF-22, G22)**: adapter có surrounding bất đồng bộ (IBus/Fcitx5/Wayland) bật bit
+  `IME_SCAP_DOC_MODEL` — session lấy nền client báo, cộng phần mình chốt + phím in được đã forward, trừ phần xoá; dời caret /
+  chord / Enter / đổi ô ⇒ "không biết" (không sửa — an toàn). `lc_drive` bỏ bản sao C của mô hình; Wayland chuyển
+  `surrounding_text` vào session. TSF/IMK đọc chữ trước caret đồng bộ ⇒ không bật.
+- **Dựng session từ MỘT config (E124)**: `Session::with_config` / `with_config_imk` / `configure` — tuỳ chọn engine VÀ cài
+  đặt Trợ lý cùng lúc; TSF, C ABI (IBus/Fcitx5/macOS) và Wayland dùng chung.
+
+### Sửa / Fixed
+
+- **E124**: trên Wayland (backend input-method-v2 cho Sway/labwc/Hyprland), Trợ lý ngữ pháp (Mode 2 tự sửa, Ctrl+Space)
+  **chưa bao giờ chạy** — IM dựng session chỉ với tuỳ chọn engine, không có cài đặt Trợ lý. Gate
+  `session/tests/config_single_source.rs` cấm adapter dựng session tách đôi engine/Trợ lý.
+- **E123 (board)**: hai sự kiện board giống hệt nhau trong cùng một giây ghi ra hai dòng trùng (vi phạm E110) — append thêm
+  `seq` khi dòng trùng.
+- Sửa ký hiệu `\frac{}{}` bị hỏng (ký tự điều khiển) trong mục E122 của 0.2.99.
+
+**Xu hướng KPI chất lượng (BIZ-3, `cargo xtask quality-trend`)** — KPI không tụt, cùng corpus đánh giá với 0.2.99:
+
+| KPI | 0.2.99 | 0.2.100 |
+|---|---|---|
+| KSR tổng / VI / EN | 7.3% / 7.9% / 5.7% | 7.3% / 7.9% / 5.7% |
+| Precision chữ mờ · nhiễu (trên 100 phím) | 17.6% · 23.7 | 17.6% · 23.7 |
+| Chấp nhận gợi ý | 395 | 395 |
+| Trợ lý ngữ pháp — recall · FP câu sạch | 83.7% · 0 | 83.7% · 0 |
+| Mã lỗi đã sửa · nợ hồi quy · rò rỉ eval | 267 · 0 · 0 | 270 ↑ · 0 · 0 |
+
+**English** — 0.2.100:
+
+> Release candidate — every file is GPG + Sigstore signed; Windows has no Authenticode yet, macOS is not
+> notarized (`docs/release/signing.md`). One batched release (G23) of all changes since 0.2.99 (`coordination/changes/`).
+
+**`textvn-session` drives typing BY DEFAULT on ALL THREE operating systems** — from this release Windows (TSF) also runs the
+session like Linux (IBus/Fcitx5) and macOS (IMK): every typing / commit / delete / ghost / assistant / Ctrl-tap rule is ONE
+source (G22), adapters only feed events in and execute commands. The legacy path stays for one release behind
+`TEXTVN_SESSION_LEGACY=1` (or `TEXTVN_SESSION_SHADOW=1`) on every OS. **The grammar assistant runs on Wayland (wlroots) for
+the first time**: Mode 2 auto-fix and undo can verify the text before the caret (D12).
+
+**Existing behaviour preserved — verified before release**:
+
+- The engine and every business crate (`core`, `assist`, `config`, `dict`, `math`, `strategy`, `ipc`) are **byte-for-byte
+  unchanged** from 0.2.99.
+- Windows in session mode (default): real TSF typing e2e on windows-2022 + windows-2025, installer + portable (Notepad
+  through CUAS, WordPad, x64 + x86 WOW64 editors) — every app logs the "SF-17 session drives TSF" marker; one scenario reruns
+  the legacy path (`TEXTVN_SESSION_LEGACY=1`) with the SF-SO shadow comparing every key: 0 mismatches.
+- Linux: IBus + Fcitx5 e2e in session mode use the session's new text-before-caret model (`test_drive` B33 keeps its
+  expectations); Wayland: the Sway headless + text-input-v3 e2e gains an assistant Mode 2 case `tooi tooi ddi hojc.` ⇒
+  `Tôi đi học.`.
+- macOS: XCTests + the gates comparing the real controller with the legacy code are green on the new C ABI.
+- Quality KPIs not lower (same eval corpus as 0.2.99).
+
+### Changed
+
+- **Windows: the session drives TSF BY DEFAULT (SF-17c)**: the same switch rule as Linux/macOS (`TEXTVN_SESSION_LEGACY=1` /
+  `TEXTVN_SESSION_SHADOW=1` ⇒ legacy for one release, `TEXTVN_SESSION_DRIVE=1` always on); every Windows e2e scenario
+  (installer, portable, release dry run) runs in session mode and requires the session marker; ci-windows keeps
+  one legacy + shadow scenario.
+- **The session owns the text-before-caret model (SF-22, G22)**: adapters with an asynchronous surrounding
+  (IBus/Fcitx5/Wayland) set the `IME_SCAP_DOC_MODEL` bit — the session takes the base the client reports, adds what it
+  commits + forwarded printable keys, subtracts deletes; caret moves / chords / Enter / field change ⇒ "unknown" (no fix —
+  fail-safe). `lc_drive` drops its C copy of the model; Wayland passes `surrounding_text` to the session. TSF/IMK read the
+  text before the caret synchronously ⇒ not enabled.
+- **Session built from ONE config (E124)**: `Session::with_config` / `with_config_imk` / `configure` — engine options AND
+  assistant settings together; TSF, the C ABI (IBus/Fcitx5/macOS) and Wayland share them.
+
+### Fixed
+
+- **E124**: on Wayland (the input-method-v2 backend for Sway/labwc/Hyprland) the grammar assistant (Mode 2 auto-fix,
+  Ctrl+Space) **never ran** — the IM built its session with engine options only, without the assistant settings. Gate
+  `session/tests/config_single_source.rs` bans adapters from building a session with engine and assistant split.
+- **E123 (board)**: two identical board events in the same second wrote two duplicate lines (breaking E110) — append now
+  adds `seq` when a line would repeat.
+- Fixed the broken `\frac{}{}` notation (a control character) in the 0.2.99 E122 entry.
+
+**Quality KPI trend (BIZ-3, `cargo xtask quality-trend`)** — KPIs not lower, same eval corpus as 0.2.99:
+
+| KPI | 0.2.99 | 0.2.100 |
+|---|---|---|
+| KSR overall / VI / EN | 7.3% / 7.9% / 5.7% | 7.3% / 7.9% / 5.7% |
+| Ghost precision · noise (per 100 keys) | 17.6% · 23.7 | 17.6% · 23.7 |
+| Suggestion accepts | 395 | 395 |
+| Grammar assistant — recall · FP clean sentences | 83.7% · 0 | 83.7% · 0 |
+| Fixed error codes · regression debt · eval leaks | 267 · 0 · 0 | 270 ↑ · 0 · 0 |
+
+---
+
 ## [0.2.99] — 2026-11-30
 
 > Release candidate — mọi file đã ký GPG + Sigstore; Windows chưa có Authenticode, macOS chưa
@@ -4842,6 +4954,7 @@ git push origin v0.1.0
 ```
 
 [Unreleased]: https://github.com/hunglinhpt/TextVN/compare/v0.2.91...HEAD
+[0.2.100]: https://github.com/hunglinhpt/TextVN/compare/v0.2.99...v0.2.100
 [0.2.99]: https://github.com/hunglinhpt/TextVN/compare/v0.2.98...v0.2.99
 [0.2.98]: https://github.com/hunglinhpt/TextVN/compare/v0.2.97...v0.2.98
 [0.2.97]: https://github.com/hunglinhpt/TextVN/compare/v0.2.96...v0.2.97

@@ -1,3 +1,15 @@
+textvn (0.2.100-0ppa1) noble; urgency=medium
+
+  * The session now keeps the text-before-caret model for IBus and Fcitx5
+    (SF-22): lc_drive drops its own C copy; Mode 2 auto-fix and undo verify
+    the text before the caret from one shared model.
+  * Sessions are built from one config (engine options and grammar
+    assistant settings together, E124).
+  * Windows and macOS changes in this release do not affect the Linux
+    package; the legacy path stays behind TEXTVN_SESSION_LEGACY=1.
+
+ -- Linh Bui Hung <hunglinhpt@gmail.com>  Mon, 30 Nov 2026 10:13:32 +0000
+
 textvn (0.2.99-0ppa1) noble; urgency=medium
 
   * textvn-session now drives IBus and Fcitx5 by default (one shared command

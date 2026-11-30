@@ -33,6 +33,11 @@
   </provides>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.2.100" date="2026-11-30">
+      <description>
+        <p>The shared session framework now keeps track of the text before the cursor for IBus and Fcitx5 itself, so the grammar assistant's automatic sentence fix and its undo check the text from one shared model. The grammar assistant now also runs on Wayland compositors such as Sway, labwc and Hyprland. The typing engine itself is unchanged from 0.2.99.</p>
+      </description>
+    </release>
     <release version="0.2.99" date="2026-11-30">
       <description>
         <p>On Linux the shared session framework now drives IBus and Fcitx5 by default: one component decides typing, commits, deletions, ghost text, the grammar assistant and the Ctrl tap for every platform, and the input method only applies its commands (the previous path stays available for one release with TEXTVN_SESSION_LEGACY=1). The grammar assistant can now apply, dismiss and undo a picked suggestion, shows its panel on demand with Ctrl+Space, learns from spelling suggestions you pick, and applies the automatic sentence fix in a single edit. The typing engine itself is unchanged from 0.2.98.</p>
