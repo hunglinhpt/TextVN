@@ -1167,6 +1167,19 @@ static void drive_op_mode(void *ctx, int vi_on) {
     update_mode_prop(self);
 }
 
+/* E122: Math template — như mã cũ R2-166: lô chốt tới app TRƯỚC, rồi mỗi bước gửi nhấn LẪN nhả phím Left kèm
+ * keycode evdev thật (chỉ nhấn ⇒ GNOME coi phím đang giữ; keycode 0 ⇒ mutter không dựng được wl_keyboard.key). */
+static void drive_op_caret_left(void *ctx, uint32_t n) {
+    TextVNIbusEngine *self = (TextVNIbusEngine *)ctx;
+    IBusEngine *engine = (IBusEngine *)self;
+    flush_edits(self);
+    uint32_t steps = n > 64u ? 64u : n;
+    for (uint32_t i = 0; i < steps; i++) {
+        ibus_engine_forward_key_event(engine, IBUS_KEY_Left, LC_EVDEV_KEY_LEFT, 0);
+        ibus_engine_forward_key_event(engine, IBUS_KEY_Left, LC_EVDEV_KEY_LEFT, IBUS_RELEASE_MASK);
+    }
+}
+
 static const lc_drive_ops *drive_ops(TextVNIbusEngine *self) {
     static lc_drive_ops ops;
     memset(&ops, 0, sizeof(ops));
@@ -1181,6 +1194,7 @@ static const lc_drive_ops *drive_ops(TextVNIbusEngine *self) {
     ops.timer_start = drive_op_timer_start;
     ops.timer_cancel = drive_op_timer_cancel;
     ops.mode = drive_op_mode;
+    ops.caret_left = drive_op_caret_left;
     return &ops;
 }
 

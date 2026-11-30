@@ -1050,6 +1050,12 @@ impl EngineHost {
             if imk.apply(&apply, out) {
                 self.engine.reset();
             }
+            // E122: Math template (IMK `target.moveLeft` như mã cũ `TextVNInputController`).
+            if apply.cursor_left > 0 {
+                out.push(C::CaretLeft {
+                    n: apply.cursor_left,
+                });
+            }
             !forward
         };
         out.push(if eaten { C::EatKey } else { C::ForwardKey });

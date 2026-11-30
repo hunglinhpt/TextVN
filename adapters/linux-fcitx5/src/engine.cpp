@@ -1430,6 +1430,20 @@ void TextVNEngine::driveOpTimerStart(void *ctx, uint32_t id, uint32_t ms) {
         });
 }
 
+/* E122: Math template — như mã cũ R2-166: lô chốt tới app TRƯỚC, rồi mỗi bước gửi nhấn LẪN nhả Left kèm keycode
+ * XKB thật (chỉ nhấn ⇒ compositor coi phím đang giữ; keycode 0 ⇒ Wayland không dựng được wl_keyboard.key). */
+void TextVNEngine::driveOpCaretLeft(void *ctx, uint32_t n) {
+    auto *st = static_cast<TextVNState *>(ctx);
+    if (!st || !st->ic) return;
+    flushEdits(st);
+    const uint32_t steps = n > 64u ? 64u : n;
+    const fcitx::Key left(FcitxKey_Left, fcitx::KeyStates(), static_cast<int>(LC_XKB_KEY_LEFT));
+    for (uint32_t i = 0; i < steps; ++i) {
+        st->ic->forwardKey(left, false);
+        st->ic->forwardKey(left, true);
+    }
+}
+
 void TextVNEngine::driveOpMode(void *ctx, int viOn) {
     auto *st = static_cast<TextVNState *>(ctx);
     if (!st) return;
@@ -1474,6 +1488,7 @@ bool TextVNEngine::driveEnsure(TextVNState *st) {
             st->driveOps.timer_start = &TextVNEngine::driveOpTimerStart;
             st->driveOps.timer_cancel = &TextVNEngine::driveOpTimerCancel;
             st->driveOps.mode = &TextVNEngine::driveOpMode;
+            st->driveOps.caret_left = &TextVNEngine::driveOpCaretLeft;
             st->driveVi = viEnabled_;
             (void)lc_drive_set_vi(&st->drive, viEnabled_ ? 1 : 0, nullptr);
             lc_log(LC_LOG_INFO, "Fcitx5", "SF-15: session drives (default; TEXTVN_SESSION_LEGACY=1 = legacy)");

@@ -132,6 +132,7 @@
 | E119 | project-common-errors | `test:session/tests/assist_action.rs::sf18_chon_goi_y_chinh_ta_hoc_cap_sua` |
 | E120 | project-common-errors | `test:adapters/linux-common/tests/test_drive.c::test_mode2_autofix_uses_doc_model` · `test:adapters/linux-common/tests/test_drive.c::test_env_switch` · `gate:adapters/linux-ibus/tests/e2e_ibus.c` · `test:session/tests/inline_autofix.rs::sf20_linux_ap_ngay_trong_phim_trigger_mot_lo` · `test:session/tests/inline_autofix.rs::sf20_linux_d12_khong_khop_hoac_khong_do_duoc_thi_khong_sua` |
 | E121 | project-common-errors | `test:xtask/src/check_ci_paths.rs::thieu_thu_muc_bi_bao_theo_tung_su_kien` · `test:xtask/src/check_ci_paths.rs::closure_ffi_that_co_session_va_core` · `gate:xtask/src/check_ci_paths.rs` |
+| E122 | project-common-errors | `test:session/tests/pipeline.rs::e122_math_template_emits_caret_left_after_commit` · `gate:adapters/linux-ibus/tests/e2e_ibus.c` · `gate:adapters/linux-fcitx5/tests/e2e_fcitx5.c` |
 | R1 | release-process | `process:sự cố phát hành — xử lý theo bảng R ở docs/release/release-process.md` |
 | R2 | release-process | `process:sự cố phát hành — xử lý theo bảng R ở docs/release/release-process.md` |
 | R2-100 | CHANGELOG | `test:cli/src/register.rs::languages_added_by_textvn_are_tracked_and_removed_only_when_unused` |

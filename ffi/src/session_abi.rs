@@ -101,6 +101,8 @@ pub const IME_SCMD_MODE_INDICATOR: u32 = 13;
 pub const IME_SCMD_ENGINE_RESET: u32 = 14;
 /// SF-SO pha 2d (IMK): thu hồi preedit KHÔNG chốt (`setMarkedText("")`) — được đứng trước `COMMIT`.
 pub const IME_SCMD_RETRACT_PREEDIT: u32 = 15;
+/// E122: dời caret sang trái `arg0` bước sau phần chốt của cùng sự kiện (Math template).
+pub const IME_SCMD_CARET_LEFT: u32 = 16;
 
 #[repr(C)]
 #[derive(Debug, Clone, Copy)]
@@ -332,6 +334,10 @@ pub fn encode_commands(cmds: &[SessionCommand], out: &mut ime_session_out_v1) ->
                 rec.arg0 = u32::from(*line_start);
             }
             SessionCommand::RetractPreedit => rec.kind = IME_SCMD_RETRACT_PREEDIT,
+            SessionCommand::CaretLeft { n } => {
+                rec.kind = IME_SCMD_CARET_LEFT;
+                rec.arg0 = u32::from(*n);
+            }
         }
         out.cmds[i] = rec;
     }

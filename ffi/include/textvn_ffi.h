@@ -369,6 +369,7 @@ int32_t      ime_emoji_record_use(ime_instance *inst,
 #define IME_SCMD_MODE_INDICATOR    13u  /* arg0 = 1 tiếng Việt / 0 tiếng Anh */
 #define IME_SCMD_ENGINE_RESET      14u  /* SF-3 R2-171/E78: arg0 = 1 giữ mốc đầu dòng (reset_with_tail "\n") / 0 xoá sạch */
 #define IME_SCMD_RETRACT_PREEDIT   15u  /* SF-SO 2d (IMK): thu hồi preedit KHÔNG chốt (setMarkedText("")) — được đứng trước COMMIT */
+#define IME_SCMD_CARET_LEFT        16u  /* E122: arg0 = số bước dời caret sang trái SAU phần chốt cùng sự kiện (Math template) */
 
 typedef struct ime_session ime_session;
 

@@ -538,6 +538,12 @@ impl Composer {
             let cursor = u16::try_from(text.encode_utf16().count()).unwrap_or(u16::MAX);
             out.push(C::SetPreedit { text, cursor });
         }
+        // E122: Math template — caret về trong ngoặc SAU chữ đã chốt (trước đây session bỏ `cursor_left`).
+        if plan.cursor_left > 0 {
+            out.push(C::CaretLeft {
+                n: plan.cursor_left,
+            });
+        }
         if key_down {
             out.push(if plan.eaten { C::EatKey } else { C::ForwardKey });
         }

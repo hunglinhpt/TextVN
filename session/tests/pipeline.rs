@@ -1122,3 +1122,55 @@ fn e116_imk_preedit_keeps_sentence_across_word_ends() {
     assert!(!pass_keeps_sentence(0x56, 'v' as u32, 0x2), "Ctrl+V");
     assert!(!pass_keeps_sentence(0x45, 'e' as u32, 0x4), "Option+e");
 }
+
+/// E122: Math template (LaTeX `\frac{}{}`) — engine đặt caret TRONG ngoặc (`cursor_left`); session phải phát
+/// `CaretLeft { n }` SAU phần chốt của cùng sự kiện cho cả TSF, Linux và IMK (trước đây bị bỏ ⇒ caret ở cuối
+/// khi session điều khiển mặc định).
+#[test]
+fn e122_math_template_emits_caret_left_after_commit() {
+    let cfg = textvn_config::parse_config(
+        r#"{"config_version":1,"auto_capitalize":false,"math":{"enabled":true,"output_mode":"Latex"}}"#,
+    )
+    .unwrap();
+    let mk = |imk: bool, policy: ComposePolicy| {
+        let opts = options_from_config(cfg.clone());
+        if imk {
+            Session::with_engine_imk(
+                Caps::none(),
+                opts,
+                textvn_session::imk::ImkStrategy::Preedit,
+            )
+        } else {
+            Session::with_engine(Caps::none(), policy, opts)
+        }
+    };
+    for (imk, policy, name) in [
+        (false, ComposePolicy::TSF, "TSF"),
+        (false, ComposePolicy::LINUX, "Linux"),
+        (true, ComposePolicy::TSF, "IMK"),
+    ] {
+        let mut s = mk(imk, policy);
+        let mut all = Vec::new();
+        for (vk, c) in [(0xC0u32, '`'), (0xBF, '/')] {
+            all.extend(
+                s.event(SessionEvent::KeyDown {
+                    vk,
+                    ch: c as u32,
+                    mods: 0,
+                    now_ms: 1,
+                })
+                .into_vec(),
+            );
+        }
+        let caret = all
+            .iter()
+            .position(|c| matches!(c, SessionCommand::CaretLeft { n } if *n > 0));
+        assert!(caret.is_some(), "{name}: thiếu CaretLeft: {all:?}");
+        let commit = all
+            .iter()
+            .rposition(|c| matches!(c, SessionCommand::Commit { .. }));
+        if let (Some(cm), Some(ca)) = (commit, caret) {
+            assert!(cm < ca, "{name}: CaretLeft phải SAU Commit: {all:?}");
+        }
+    }
+}

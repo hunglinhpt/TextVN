@@ -643,7 +643,9 @@ int main(void) {
     pump();
     type(ic, "`/");
     {
-        int balanced = g_fwd_press == g_fwd_release && g_fwd_zero_keycode == 0;
+        /* E122: phải THẬT SỰ có phím Left (press > 0) — trước đây 0 phím vẫn "cân" nên xanh giả khi session
+         * bỏ `cursor_left`. */
+        int balanced = g_fwd_press > 0 && g_fwd_press == g_fwd_release && g_fwd_zero_keycode == 0;
         printf("%s math cursor_left: forwarded Left press=%u release=%u zero-keycode=%u doc=\"%s%s\"\n",
                balanced ? "PASS" : "FAIL", g_fwd_press, g_fwd_release, g_fwd_zero_keycode,
                g_doc->str, g_preedit->str);

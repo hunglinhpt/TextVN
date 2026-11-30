@@ -46,6 +46,9 @@ typedef struct lc_drive_ops {
     void (*mode)(void *ctx, int vi_on);
     /* Session đã reset engine (`line_start` = giữ mốc đầu dòng) — chỉ để adapter đồng bộ trạng thái UI. */
     void (*engine_reset)(void *ctx, int line_start);
+    /* E122: dời caret sang trái `n` bước SAU phần đã chốt của sự kiện (Math template) — adapter gửi phím Left có
+     * keycode thật (R2-166). */
+    void (*caret_left)(void *ctx, uint32_t n);
 } lc_drive_ops;
 
 /* Id timer tự sửa Mode 2 của session (`textvn_session::assist::TIMER_AUTOFIX`; test_drive ghim). */

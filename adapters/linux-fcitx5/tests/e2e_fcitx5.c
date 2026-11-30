@@ -856,7 +856,8 @@ int main(void) {
     clear();
     type_string("`/");
     {
-        int balanced = fwd_press == fwd_release;
+        /* E122: phải THẬT SỰ có phím Left (press > 0) — 0 phím vẫn "cân" nên xanh giả khi session bỏ cursor_left. */
+        int balanced = fwd_press > 0 && fwd_press == fwd_release;
         if (!balanced)
             ok = 0;
         printf("%s math cursor_left: ForwardKey press=%u release=%u doc=\"%s%s\"\n",

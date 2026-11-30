@@ -167,6 +167,7 @@ private:
     static void driveOpTimerStart(void *ctx, uint32_t id, uint32_t ms);
     static void driveOpTimerCancel(void *ctx, uint32_t id);
     static void driveOpMode(void *ctx, int viOn);
+    static void driveOpCaretLeft(void *ctx, uint32_t n);
 
     fcitx::Instance *instance_;
     lc_ipc_client *ipc_ = nullptr;

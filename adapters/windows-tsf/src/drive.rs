@@ -104,8 +104,11 @@ pub fn plan_from_commands(cmds: &[SessionCommand], composing: bool) -> Applied {
     let mut delete = 0u16;
     let mut commit: Option<Vec<char>> = None;
     let mut preedit: Option<Vec<char>> = None;
+    let mut caret_left = 0u16;
     for c in cmds {
         match c {
+            // E122: Math template — dời caret sau phần chốt (`apply_plan_inner` dùng `cursor_left` như mã cũ).
+            SessionCommand::CaretLeft { n } => caret_left = caret_left.saturating_add(*n),
             SessionCommand::DeleteBefore { chars } => delete = delete.saturating_add(*chars),
             SessionCommand::Commit { text } => {
                 commit = Some(text.chars().collect());
@@ -120,6 +123,13 @@ pub fn plan_from_commands(cmds: &[SessionCommand], composing: bool) -> Applied {
         }
     }
     let eaten = out.eaten.unwrap_or(false);
+    let fill_caret = |plans: &mut Vec<CompositionPlan>| {
+        if caret_left > 0 {
+            if let Some(first) = plans.first_mut() {
+                first.cursor_left = caret_left;
+            }
+        }
+    };
     match (commit, preedit) {
         (Some(c), p) => {
             out.plans.push(plan(delete, Some(c), true, eaten));
@@ -150,6 +160,7 @@ pub fn plan_from_commands(cmds: &[SessionCommand], composing: bool) -> Applied {
             }
         }
     }
+    fill_caret(&mut out.plans);
     out
 }
 

@@ -251,6 +251,11 @@ uint32_t lc_drive_event(lc_drive *d, const ime_session_event_v1 *ev, const lc_dr
         case IME_SCMD_ENGINE_RESET:
             if (ops->engine_reset) ops->engine_reset(ops->ctx, c->arg0 ? 1 : 0);
             break;
+        case IME_SCMD_CARET_LEFT:
+            /* E122: caret lùi vào trong template ⇒ mô hình chữ trước caret không còn là đuôi document. */
+            d->doc_known = 0;
+            if (ops->caret_left && c->arg0 > 0) ops->caret_left(ops->ctx, c->arg0);
+            break;
         default:
             /* IME_SCMD_IPC: Linux không có khay (tray) — bỏ qua; lệnh lạ của bản mới: bỏ qua. */
             break;

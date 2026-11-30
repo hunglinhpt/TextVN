@@ -288,6 +288,13 @@ pub enum SessionCommand {
     /// Message IPC v1 session muốn gửi đi (adapter là transport, không tự thêm
     /// nội dung — E80/E81 sandbox client).
     Ipc(textvn_ipc::Message),
+    /// E122: dời caret sang trái `n` bước SAU phần chốt/ẩn preedit của cùng sự kiện (Math template —
+    /// `\frac{}{}` đặt caret trong ngoặc). Linux: forward phím Left có keycode (R2-166); IMK: `moveLeft`; TSF:
+    /// dời caret trong edit session.
+    CaretLeft {
+        /// Số bước sang trái.
+        n: u16,
+    },
     /// Cập nhật chỉ báo chế độ VI/EN trên UI adapter.
     ModeIndicator {
         /// `true` = đang chế độ tiếng Việt.
