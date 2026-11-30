@@ -180,7 +180,19 @@ fn sf19_cau_sach_va_o_mat_khau_khong_bang() {
 
 #[test]
 fn sf19_mode2_tu_sua_bao_khay_da_sua() {
-    for os in [Os::Imk, Os::Linux] {
+    // Linux (forward bất đồng bộ — SF-20): bản sửa áp ngay trong phím `.` ⇒ báo khay ở chính phím đó.
+    let mut s = session(Os::Linux, "autocorrect");
+    let _ = typed(&mut s, "tooi tooi ddi hojc");
+    let _ = s.event(SessionEvent::Surrounding {
+        before: "tôi tôi đi ",
+    });
+    let c = down(&mut s, 0xBE, '.', 0, 4_000);
+    let r = reports(&c);
+    assert_eq!(r.len(), 1, "Linux: tự sửa phải báo khay: {c:?}");
+    assert!(r[0].0 >= 1 && r[0].1 >= 1, "Linux: {r:?}");
+    // IMK (forward đồng bộ): hẹn TIMER_AUTOFIX, báo khay khi timer áp.
+    {
+        let os = Os::Imk;
         let mut s = session(os, "autocorrect");
         let c = typed(&mut s, "tooi tooi ddi hojc.");
         assert!(

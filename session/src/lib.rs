@@ -383,6 +383,52 @@ impl Commands {
         }
     }
 
+    /// SF-20: gộp bản tự sửa vào lệnh của chính phím — Commit đã có (chốt từ) được THAY bằng `text`, chèn
+    /// `DeleteBefore{delete}` ngay trước nó; chưa có Commit ⇒ thêm DeleteBefore + Commit trước lệnh ẩn preedit
+    /// (R2-167). Vẫn ≤ 1 xoá + 1 commit (R2-165). Đã có DeleteBefore ⇒ không làm gì, trả `false`.
+    pub fn inline_fix(&mut self, delete: u16, text: String) -> bool {
+        if self.seen_delete {
+            return false;
+        }
+        let at = match self
+            .cmds
+            .iter()
+            .position(|c| matches!(c, SessionCommand::Commit { .. }))
+        {
+            Some(i) => {
+                self.cmds[i] = SessionCommand::Commit { text };
+                i
+            }
+            None => {
+                let i = self
+                    .cmds
+                    .iter()
+                    .position(
+                        |c| matches!(c, SessionCommand::SetPreedit { text, .. } if text.is_empty()),
+                    )
+                    .unwrap_or(self.cmds.len());
+                self.cmds.insert(i, SessionCommand::Commit { text });
+                self.seen_commit = true;
+                i
+            }
+        };
+        if delete > 0 {
+            self.cmds
+                .insert(at, SessionCommand::DeleteBefore { chars: delete });
+            self.seen_delete = true;
+        }
+        true
+    }
+
+    /// Lệnh Commit cuối của chuỗi (chữ đã chốt trong sự kiện này).
+    #[must_use]
+    pub fn committed_text(&self) -> Option<&str> {
+        self.cmds.iter().rev().find_map(|c| match c {
+            SessionCommand::Commit { text } => Some(text.as_str()),
+            _ => None,
+        })
+    }
+
     /// Quyết định phím đã phát: `Some(true)` = `EatKey`, `Some(false)` = `ForwardKey`.
     #[must_use]
     pub fn decision(&self) -> Option<bool> {

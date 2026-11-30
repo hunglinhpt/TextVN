@@ -128,9 +128,9 @@
 | E115 | project-common-errors | `test:adapters/linux-fcitx5/tests/test_surrounding_match.cpp::test_e115_cache_before_key_merges_committed` · `gate:scripts/e2e-desktop.sh` |
 | E116 | project-common-errors | `test:session/tests/pipeline.rs::e116_imk_preedit_keeps_sentence_across_word_ends` · `test:ffi/src/lib.rs::e116_imk_pass_keeps_sentence_abi` · `test:adapters/macos-imk/Tests/IMKLibTests/ShadowTests.swift::testE116PreeditKeepsSentenceForAssistMode2` |
 | E117 | project-common-errors | `gate:adapters/linux-wayland-im/Cargo.toml` · `process:ci-shared cargo test --workspace trên ubuntu không cài libxkbcommon-dev (mỗi commit)` |
-| E118 | project-common-errors | `test:adapters/linux-common/tests/test_drive.c::test_mode2_autofix_uses_doc_model` · `gate:scripts/e2e-desktop.sh` |
+| E118 | project-common-errors | `test:adapters/linux-common/tests/test_drive.c::test_mode2_autofix_uses_doc_model` · `gate:scripts/e2e-desktop.sh` · `test:session/tests/inline_autofix.rs::sf20_linux_ap_ngay_trong_phim_trigger_mot_lo` · `test:session/tests/inline_autofix.rs::sf20_linux_d12_khong_khop_hoac_khong_do_duoc_thi_khong_sua` |
 | E119 | project-common-errors | `test:session/tests/assist_action.rs::sf18_chon_goi_y_chinh_ta_hoc_cap_sua` |
-| E120 | project-common-errors | `test:adapters/linux-common/tests/test_drive.c::test_mode2_autofix_uses_doc_model` · `test:adapters/linux-common/tests/test_drive.c::test_env_switch` · `gate:adapters/linux-ibus/tests/e2e_ibus.c` |
+| E120 | project-common-errors | `test:adapters/linux-common/tests/test_drive.c::test_mode2_autofix_uses_doc_model` · `test:adapters/linux-common/tests/test_drive.c::test_env_switch` · `gate:adapters/linux-ibus/tests/e2e_ibus.c` · `test:session/tests/inline_autofix.rs::sf20_linux_ap_ngay_trong_phim_trigger_mot_lo` · `test:session/tests/inline_autofix.rs::sf20_linux_d12_khong_khop_hoac_khong_do_duoc_thi_khong_sua` |
 | R1 | release-process | `process:sự cố phát hành — xử lý theo bảng R ở docs/release/release-process.md` |
 | R2 | release-process | `process:sự cố phát hành — xử lý theo bảng R ở docs/release/release-process.md` |
 | R2-100 | CHANGELOG | `test:cli/src/register.rs::languages_added_by_textvn_are_tracked_and_removed_only_when_unused` |

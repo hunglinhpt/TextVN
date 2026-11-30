@@ -103,8 +103,8 @@ static void on_timer(void *ctx, uint32_t id, uint32_t ms) {
     r->timer_started++;
 }
 
-/* Mode 2 qua lc_drive: phím `.` hẹn TIMER_AUTOFIX; ở timer, mô hình chữ trước caret (cache rỗng + commit
- * từng từ + phím cách/dấu chấm đã forward) khớp D12 ⇒ xoá + gõ lại câu đã sửa. */
+/* Mode 2 qua lc_drive: mô hình chữ trước caret (cache rỗng + commit từng từ + phím cách đã forward) gửi
+ * session TRƯỚC phím `.` ⇒ session (SF-20, forward bất đồng bộ) áp bản sửa NGAY trong lệnh của phím đó. */
 static void test_mode2_autofix_uses_doc_model(void) {
     static const char cfg[] =
         "{\"config_version\":1,\"auto_capitalize\":false,"
@@ -130,12 +130,12 @@ static void test_mode2_autofix_uses_doc_model(void) {
     assert(ime_keysym_to_vk_ch('.', 0, &vk, &ch) == IME_OK);
     uint32_t res = lc_drive_key(&d, 1, vk, ch, 0, now, &ops);
     assert(!(res & LC_DRIVE_ERROR));
-    assert(r.timer_started >= 1 && r.timer_id == LC_DRIVE_TIMER_AUTOFIX && r.timer_ms == 0u);
-    /* E118: phím `.` vừa hẹn tự sửa ⇒ adapter tự commit `.` (cùng lô với "học") và ăn phím — không để app
-     * chèn bất đồng bộ. E120: hẹn 0 ms ⇒ bản sửa áp NGAY trong cùng phím (một lô với commit "học."). */
+    /* E118/E120 (SF-20): không hẹn TIMER_AUTOFIX — session gộp chốt "học" + `.` + xoá + gõ lại thành MỘT xoá
+     * ("tôi tôi đi " đã có trong document = 11 ký tự) + MỘT commit, ăn phím (app không chèn `.` bất đồng bộ). */
+    assert(!(r.timer_started && r.timer_id == LC_DRIVE_TIMER_AUTOFIX));
     assert(res & LC_DRIVE_EATEN);
     assert(!(res & LC_DRIVE_FORWARDED));
-    assert(r.deleted == 15u); /* "tôi tôi đi học." — đủ cả dấu chấm */
+    assert(r.deleted == 11u);
     assert(strstr(r.commits, "\xc4\x91i h\xe1\xbb\x8d" "c.") != NULL); /* "đi học." */
     (void)lc_drive_key(&d, 0, vk, 0, 0, now + 10, &ops);
     /* Timer (nếu adapter chưa kịp huỷ) không sửa lần nữa. */

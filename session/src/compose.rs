@@ -138,6 +138,11 @@ pub struct ComposePolicy {
     /// Ctrl+Space không khớp (PASS) ⇒ `reset_engine` (R2-121: app có thể chèn dấu cách / dời
     /// caret mà engine không thấy). TSF xử lý ở lớp COM nên tắt ở đây.
     pub reset_on_ctrl_space_pass: bool,
+    /// SF-20 (E118/E120, G22): phím forward tới app BẤT ĐỒNG BỘ (IBus/Fcitx5/Wayland trả "không xử lý", app chèn
+    /// sau) ⇒ tự sửa Mode 2 áp NGAY trong lệnh của chính phím trigger (gộp chốt từ + trigger + xoá + gõ lại thành
+    /// ≤ 1 xoá + 1 commit, ăn phím) thay vì hẹn `TIMER_AUTOFIX` 0 ms — timer có thể chạy trước khi app chèn
+    /// trigger ("Tôi đi học..") hoặc thành commit thứ hai của phím. TSF/IMK forward đồng bộ ⇒ giữ đường timer.
+    pub inline_auto_fix: bool,
 }
 
 impl ComposePolicy {
@@ -146,12 +151,14 @@ impl ComposePolicy {
         boundary: BoundaryPolicy::CommitWithWord,
         max_len: None,
         reset_on_ctrl_space_pass: false,
+        inline_auto_fix: false,
     };
     /// Linux IBus/Fcitx5 (preedit + forward key, `LC_COMP_MAX` = 256).
     pub const LINUX: ComposePolicy = ComposePolicy {
         boundary: BoundaryPolicy::ForwardKey,
         max_len: Some(256),
         reset_on_ctrl_space_pass: true,
+        inline_auto_fix: true,
     };
 }
 

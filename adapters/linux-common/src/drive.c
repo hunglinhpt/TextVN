@@ -197,8 +197,6 @@ uint32_t lc_drive_event(lc_drive *d, const ime_session_event_v1 *ev, const lc_dr
         }
     }
     uint32_t res = 0;
-    d->autofix_started = 0;
-    d->autofix_ms = 0;
     static const lc_drive_ops none = {0};
     if (!ops) ops = &none;
     for (uint32_t i = 0; i < out.count; i++) {
@@ -242,10 +240,6 @@ uint32_t lc_drive_event(lc_drive *d, const ime_session_event_v1 *ev, const lc_dr
             if (ops->assist_hide) ops->assist_hide(ops->ctx);
             break;
         case IME_SCMD_TIMER_START:
-            if (c->arg0 == LC_DRIVE_TIMER_AUTOFIX) {
-                d->autofix_started = 1;
-                d->autofix_ms = c->arg1;
-            }
             if (ops->timer_start) ops->timer_start(ops->ctx, c->arg0, c->arg1);
             break;
         case IME_SCMD_TIMER_CANCEL:
@@ -295,27 +289,11 @@ uint32_t lc_drive_key(lc_drive *d, int down, uint32_t vk, uint32_t ch, uint32_t 
         ch != 0x7Fu && !(mods & (IME_MOD_CTRL | IME_MOD_ALT | IME_MOD_SUPER | IME_MOD_META))) {
         char buf[8]; /* chữ + NUL */
         size_t n = lc_utf32_to_utf8(&ch, 1, buf, sizeof(buf));
-        if (n > 0 && n <= sizeof(buf)) {
-            doc_append(d, buf, n);
-            if (d->autofix_started && ops && ops->commit) {
-                /* E118: phím forward tới app BẤT ĐỒNG BỘ (IBus/Fcitx5 trả "không xử lý", app chèn sau)
-                 * còn TIMER_AUTOFIX 0 ms có thể xoá + gõ lại câu TRƯỚC khi ký tự đó vào document ⇒ xoá
-                 * thiếu một ký tự rồi app chèn thêm ("Tôi đi học.."), hoàn tác lệch. Khi phím này vừa hẹn
-                 * tự sửa: adapter TỰ commit ký tự trigger (đi cùng lô commit của phím — R2-165) và ăn phím,
-                 * như mã cũ IBus/Fcitx5 (commit trigger trước khi sửa). */
-                ops->commit(ops->ctx, buf, n);
-                res = (res & ~LC_DRIVE_FORWARDED) | LC_DRIVE_EATEN;
-            }
-        }
+        if (n > 0 && n <= sizeof(buf)) doc_append(d, buf, n);
     }
-    /* E120: tự sửa Mode 2 hẹn 0 ms ⇒ áp NGAY trong cùng phím (cùng lô R2-165 của adapter: chốt từ + trigger
-     * + xoá + gõ lại gộp thành ≤ 1 xoá + 1 commit, như mã cũ). Chạy qua timer thì vòng lặp sự kiện có thể áp
-     * bản sửa ngay sau phím ⇒ hai commit cho một phím (e2e_ibus "per-key edits are atomic"). Hẹn > 0 ms
-     * (Ctrl+Space khi đang soạn — R2-135) vẫn chạy ở timer. */
-    if (down && d && d->autofix_started && d->autofix_ms == 0 && !(res & LC_DRIVE_ERROR)) {
-        if (ops && ops->timer_cancel) ops->timer_cancel(ops->ctx, LC_DRIVE_TIMER_AUTOFIX);
-        (void)lc_drive_timer(d, LC_DRIVE_TIMER_AUTOFIX, now_ms, ops);
-    }
+    /* E118/E120 (SF-20): tự sửa Mode 2 ở phím trigger do SESSION gộp vào lệnh của chính phím đó
+     * (`ComposePolicy::LINUX.inline_auto_fix` — forward bất đồng bộ): ≤ 1 xoá + 1 commit, ăn phím. lc_drive chỉ
+     * thực thi (G22) — không còn nhánh riêng. */
     return res;
 }
 

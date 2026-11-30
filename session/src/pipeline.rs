@@ -153,6 +153,12 @@ impl EngineHost {
         out.push(C::Commit {
             text: fix.replacement.clone(),
         });
+        self.note_applied_fix(fix);
+        true
+    }
+
+    /// Bản sửa đã vào document: reset engine (câu cũ hết hiệu lực), nhớ hoàn tác 1 bước (R-3/R-4).
+    fn note_applied_fix(&mut self, fix: crate::assist::PendingFix) {
         self.engine.reset();
         let replacement_glyphs = u32::try_from(
             self.engine
@@ -165,7 +171,6 @@ impl EngineHost {
             replacement_glyphs,
             applied_ms: self.now_ms,
         });
-        true
     }
 
     /// R-3/R-4 hoàn tác 1 bước bản sửa vừa áp — MỘT nguồn cho phím hoàn tác (Ctrl+Z / Cmd+Z) và
@@ -425,12 +430,62 @@ impl EngineHost {
                 engine.glyph_len_of(&t.chars().collect::<Vec<_>>())
             });
         if let Some(p) = plan {
+            if self.imk.is_none() && self.composer.policy().inline_auto_fix {
+                self.inline_auto_fix(key, p, out);
+                return;
+            }
             self.pending_fix = Some(p);
             out.push(crate::SessionCommand::TimerStart {
                 id: crate::assist::TIMER_AUTOFIX,
                 ms: 0,
             });
         }
+    }
+
+    /// SF-20 (E118/E120): forward bất đồng bộ ⇒ áp bản tự sửa NGAY trong lệnh của phím trigger. Document
+    /// (chữ trước caret adapter đo TRƯỚC phím — D12) + chữ vừa chốt ở phím này + ký tự trigger phải ghép thành
+    /// đúng đuôi câu engine biết; chỉ xoá phần ĐÃ có trong document, commit bản sửa (gồm trigger), ăn phím.
+    /// Không xác minh được ⇒ không sửa (fail-safe; phím đi như thường).
+    fn inline_auto_fix(
+        &mut self,
+        key: KeyKind,
+        fix: crate::assist::PendingFix,
+        out: &mut Commands,
+    ) {
+        use crate::SessionCommand as C;
+        let KeyKind::Char(trigger) = key else {
+            return;
+        };
+        let Some(before) = self.surrounding.take() else {
+            return;
+        };
+        let mut landed = out.committed_text().unwrap_or_default().to_owned();
+        landed.push(trigger);
+        let Some(in_doc) = fix.original_tail.strip_suffix(landed.as_str()) else {
+            return;
+        };
+        if self.composing() || !before.ends_with(in_doc) {
+            return;
+        }
+        let glyphs = self
+            .engine
+            .glyph_len_of(&in_doc.chars().collect::<Vec<_>>());
+        let Ok(delete) = u16::try_from(glyphs) else {
+            return;
+        };
+        let (report, fixed) = (fix.report.clone(), fix.fixed_count);
+        if !out.inline_fix(delete, fix.replacement.clone()) {
+            return;
+        }
+        out.set_decision(true);
+        self.note_applied_fix(fix);
+        out.push(C::TimerCancel {
+            id: crate::assist::TIMER_IDLE,
+        });
+        out.push(C::Ipc(textvn_ipc::Message::AssistReport {
+            issues: report,
+            auto_fixed: u32::try_from(fixed).unwrap_or(u32::MAX),
+        }));
     }
 
     /// Áp bản tự sửa đang chờ — CHỈ khi chữ trước caret (adapter đo) kết thúc bằng đúng đuôi câu

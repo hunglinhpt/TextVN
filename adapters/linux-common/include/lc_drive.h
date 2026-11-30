@@ -65,8 +65,6 @@ typedef struct lc_drive {
     char         doc[LC_DRIVE_DOC_MAX];
     size_t       doc_len;
     int          doc_known;
-    int          autofix_started; /* sự kiện vừa xử lý có hẹn TIMER_AUTOFIX */
-    uint32_t     autofix_ms;      /* thời lượng của lần hẹn đó */
     /* Config đã nạp vào session (mtime/size của config.json) — tách khỏi engine mã cũ: `lc_config_sync`
      * của mã cũ "nuốt" lần đổi tệp nên không dùng được giá trị trả về của nó (E120). */
     long long    cfg_mtime_ns;
