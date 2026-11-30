@@ -26,11 +26,9 @@ public struct SessionCmd: Equatable {
 public final class SessionDriver {
     private var session: OpaquePointer?
 
-    /// Năng lực IMK khai báo cho session: preedit (marked text), đọc chữ trước caret, xoá trước caret,
-    /// key-up, engine trong session, chính sách IMK.
-    public static let caps: UInt32 = UInt32(IME_SCAP_PREEDIT) | UInt32(IME_SCAP_SURROUNDING_TEXT)
-        | UInt32(IME_SCAP_DELETE_SURROUNDING) | UInt32(IME_SCAP_KEY_UP_EVENTS)
-        | UInt32(IME_SCAP_ENGINE) | UInt32(IME_SCAP_POLICY_IMK)
+    /// Năng lực khai báo cho session: engine trong session + chính sách IMK — đúng cấu hình của bóng IMK
+    /// (`Caps::none()` + `with_engine_imk`) đã chứng minh 0 lệch với mã cũ (SF-10). IMK không có key-up.
+    public static let caps: UInt32 = UInt32(IME_SCAP_ENGINE) | UInt32(IME_SCAP_POLICY_IMK)
 
     /// `config` = JSON config engine (cùng dữ liệu mã cũ đưa `CoreBridge`). nil nếu không tạo được session.
     public init?(config: Data?) {
@@ -82,9 +80,29 @@ public final class SessionDriver {
               arg: UInt32(bitPattern: Int32(truncatingIfNeeded: hint)))
     }
 
+    /// Ngữ cảnh ô của phím sắp tới (`ime_session_set_context`): đúng dữ liệu mã cũ đẩy cho engine
+    /// (`engine.setContext`) + chiến lược xuất (`strategyHint` = `ime_strategy_resolve`, `nonPreedit`).
+    public func setContext(viOn: Bool, secure: Bool, role: UInt32, caps: UInt32, engineHint: Int64,
+                           appID: String, strategyHint: Int64, nonPreedit: Bool) {
+        guard let session else { return }
+        let bytes = Array(appID.utf8)
+        let rc: Int32 = bytes.withUnsafeBufferPointer { buf in
+            ime_session_set_context(session, viOn ? 1 : 0, secure ? 1 : 0, role, caps, engineHint,
+                                    bytes.isEmpty ? nil : buf.baseAddress, bytes.count, strategyHint,
+                                    nonPreedit ? 1 : 0)
+        }
+        if rc != IME_OK { shutDown() }
+    }
+
     /// Reset do toolkit/focus/app (`IME_SRESET_*`).
     public func reset(kind: UInt32, nowMs: UInt64) -> [SessionCmd]? {
         event(kind: UInt32(IME_SEV_RESET), nowMs: nowMs, arg: kind)
+    }
+
+    /// Nhánh riêng của adapter đã chốt/bỏ chữ đang soạn trên client ⇒ session quên từ đó; lệnh của lượt reset
+    /// bị bỏ (chữ đã ở trên client — không chốt lặp).
+    public func resetApp(nowMs: UInt64) {
+        _ = reset(kind: UInt32(IME_SRESET_APP), nowMs: nowMs)
     }
 
     public func caretMoved(nowMs: UInt64) -> [SessionCmd]? {

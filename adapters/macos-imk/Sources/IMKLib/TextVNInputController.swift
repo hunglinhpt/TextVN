@@ -73,6 +73,11 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
     /// `textvn_session::shadow` qua `ime_shadow_*` (G22). nil trừ khi `TEXTVN_SESSION_SHADOW=1`
     /// (CI/dev) hoặc test gắn vào. Mã cũ vẫn là thứ duy nhất được áp.
     var engineShadow: EngineShadow?
+    /// SF-16 (cutover): session CÓ engine điều khiển gõ — nil = mã cũ. Lát 16b: bật bằng
+    /// `TEXTVN_SESSION_DRIVE=1` (hoặc test gán); 16c (đủ chữ mờ/trợ lý) đảo mặc định, `TEXTVN_SESSION_LEGACY=1` về mã cũ.
+    var sessionDriver: SessionDriver?
+    /// SF-16: thực thi lệnh session lên client — dùng CHUNG `MarkedState` với mã cũ (nhánh riêng adapter vẫn thấy marked).
+    lazy var sessionExec = SessionExecutor(marked: marked)
     /// Test (XCTest lái `handle(NSEvent)` thật, không cần IMKServer/TIS): target thay client IMK.
     var testTarget: TextTarget?
     /// Test: app id thay cho tiến trình client (frontmost của runner CI không xác định).
@@ -167,6 +172,9 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
         super.init(server: server, delegate: delegate, client: client)
         engineShadow = EngineShadow.fromEnvironment(config: cfgData.map(Self.engineConfig))
         if let shadow = engineShadow { MacSpellProvider.shared.attach(to: shadow) }
+        if Self.sessionDriveEnabled {
+            sessionDriver = SessionDriver(config: cfgData.map(Self.engineConfig))
+        }
         Diagnostics.log("controller init — caps=\(caps)")
         ipc.delegate = self
         ipc.connect()
@@ -182,7 +190,7 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
     public override func activateServer(_ sender: Any!) {
         super.activateServer(sender)
         marked.clear()
-        engine?.reset()
+        resetEngine()
         // R2-49: config.json có thể đổi lúc TextVN.app không chạy (không có ConfigReload).
         nonPreedit = Self.configNonPreedit(in: Self.loadConfig())
         assistSettings = Self.configAssist(in: Self.loadConfig())
@@ -204,7 +212,7 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
     public override func deactivateServer(_ sender: Any!) {
         cancelAssistIdle()
         commitBeforeHide(sender)
-        engine?.reset()
+        resetEngine()
         engineShadow?.focusOut()
         persistStyleProfile()
         resetModifierTap()
@@ -218,7 +226,7 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
 
     public override func commitComposition(_ sender: Any!) {
         commitBeforeHide(sender)
-        engine?.reset()
+        resetEngine()
         resetModifierTap()
         assistUndo = nil
         candidatePanel?.hide()
@@ -233,7 +241,7 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
     /// — hook đúng là `inputControllerWillClose()` (MAC-032).
     public override func inputControllerWillClose() {
         commitBeforeHide(client())
-        engine?.reset()
+        resetEngine()
         engineShadow?.focusOut()
         resetModifierTap()
         assistUndo = nil
@@ -475,7 +483,7 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
         if marked.text.isEmpty == false, target.markedRange().location == NSNotFound {
             Diagnostics.log("self-heal: marked desync — ime_reset")
             marked.clear()
-            engine?.reset()
+            resetEngine()
             engineShadow?.note(.resync)
         }
 
@@ -501,6 +509,19 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
 
         // 6. Engine quyết định.
         shadowEngineKey = engineKey
+        // SF-16 (cutover): session quyết định, adapter chỉ thực thi (G22). Lỗi ABI ⇒ driver tự tắt ⇒ mã cũ.
+        if let drv = sessionDriver, drv.isActive {
+            drv.setContext(
+                viOn: viEnabled, secure: context.secure || secureMode, role: engineRole, caps: effectiveCaps,
+                engineHint: Self.engineHint(viEnabled: viEnabled, resolved: effectiveHint, appLevel: appLevelHint),
+                appID: context.appID, strategyHint: hint, nonPreedit: nonPreedit
+            )
+            let now = Self.shadowMs(ProcessInfo.processInfo.systemUptime)
+            if let cmds = drv.key(down: true, vk: engineKey.vk, ch: engineKey.ch, mods: engineKey.mods, nowMs: now) {
+                let r = sessionExec.apply(cmds, to: target)
+                return r.eaten ?? false
+            }
+        }
         guard let outcome = engine?.key(engineKey) else { return false }
         if outcome.isError {
             engineShadow?.note(.feedResync)
@@ -558,7 +579,7 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
                                  sender: sender, isOnDemand: true) {
                     return true
                 }
-                engine?.reset()
+                resetEngine()
                 return false
             }
             // Chủ đích (vòng 32, audit F-F — ghi nhận thiết kế): khi trợ lý bật,
@@ -598,7 +619,7 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
                 // buffer câu (Trợ lý Mode 2, Ctrl+Space, dự đoán còn ngữ cảnh); điều hướng/chord reset.
                 if !CoreBridge.FFI.imkPassKeepsSentence(vk: engineKey.vk, ch: engineKey.ch,
                                                         mods: engineKey.mods) {
-                    engine?.reset()
+                    resetEngine()
                 } else if isAssistActive(for: context.appID) {
                     // E116: phím trigger ngay sau từ đang soạn — như nhánh marked rỗng ở trên: IMK chèn
                     // phím rồi kiểm câu (Mode 2 tự sửa ở `.`; trước đây chiến lược Preedit bỏ qua kiểm tra).
@@ -624,7 +645,7 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
             do {
                 try ApplyReplace.apply(toApply, strategy: effectiveStrategy,
                                        target: target, marked: marked,
-                                       onReset: { [weak self] in self?.engine?.reset() })
+                                       onReset: { [weak self] in self?.resetEngine() })
                 if toApply.cursorLeft > 0 {
                     target.moveLeft(count: toApply.cursorLeft)
                 }
@@ -646,7 +667,7 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
             } catch {
                 // 7. Fail-open: forward phím, engine không được treo (S4, P2-1 §12).
                 Diagnostics.log("apply failed (\(error)) — fail-open")
-                engine?.reset()
+                resetEngine()
                 engineShadow?.note(.feedResync)
                 return false
             }
@@ -656,15 +677,29 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
     // ------------------------------------------------------------- commit B13
 
     /// Chord hệ thống: chốt marked (nếu có) thành text thật rồi quên từ đang gõ.
+    /// Reset engine của mã cũ + (SF-16) session: nhánh riêng adapter đã chốt/bỏ chữ đang soạn trên client,
+    /// session phải quên từ đó — lệnh của lượt reset bị bỏ (chữ đã ở trên client, không chốt lặp).
+    private func resetEngine() {
+        engine?.reset()
+        if let drv = sessionDriver, drv.isActive {
+            drv.resetApp(nowMs: Self.shadowMs(ProcessInfo.processInfo.systemUptime))
+        }
+    }
+
+    /// SF-16 lát 16b: `TEXTVN_SESSION_DRIVE=1` bật đường session (mặc định tắt tới 16c).
+    static var sessionDriveEnabled: Bool {
+        ProcessInfo.processInfo.environment["TEXTVN_SESSION_DRIVE"] == "1"
+    }
+
     private func finishWordBeforeChord(_ sender: Any!) {
         commitBeforeHide(sender)
-        engine?.reset()
+        resetEngine()
     }
 
     private func commitBeforeHide(_ sender: Any!) {
         guard !marked.text.isEmpty, let target = clientTarget(sender) else {
             marked.clear()
-            engine?.reset()
+            resetEngine()
             return
         }
         // Vòng 43 (Pass D3 follow-up): guard F9 như ApplyReplace.commit — app
@@ -672,13 +707,13 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
         // markedRange == NSNotFound; chèn thêm marked.text là NHÂN ĐÔI từ.
         if target.markedRange().location == NSNotFound {
             marked.clear()
-            engine?.reset()
+            resetEngine()
             return
         }
         // B13: chữ đang marked trở thành text vĩnh viễn — không mất chữ.
         target.insert(marked.text, replacementRange: .notFound)
         marked.clear()
-        engine?.reset()
+        resetEngine()
     }
 
     /// OP-007 (R2-139): đọc vùng chọn → engine chuyển mã → thay thế bằng IMK
@@ -710,7 +745,7 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
         guard let selected = target.text(in: range) else { return false }
         guard let converted = engine.convertSelection(selected) else { return true }
         target.insert(converted, replacementRange: range)
-        engine.reset()
+        resetEngine()
         assistUndo = nil
         Diagnostics.log("transcode selection applied")
         return true
@@ -812,6 +847,7 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
     func applyConfig(_ cfg: Data) {
         _ = engine?.reloadConfig(Self.engineConfig(cfg))
         engineShadow?.reloadConfig(Self.engineConfig(cfg))
+        sessionDriver?.reloadConfig(Self.engineConfig(cfg))
         nonPreedit = Self.configNonPreedit(in: cfg)
         assistSettings = Self.configAssist(in: cfg)
         // `config.enabled` là nguồn sự thật của toggle toàn cục (macOS
@@ -969,13 +1005,34 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
     }
 
     private func handleCtrlTap(_ sender: Any!) {
+        // SF-16: Ctrl tap là luật của session (E103 ≤ 400 ms, chốt/khôi phục từ) — cặp down/up của Ctrl.
+        if let drv = sessionDriver, drv.isActive, let target = clientTarget(sender) {
+            // Self-heal như mã cũ: app đã tự commit marked ⇒ session quên từ (resetEngine), không áp lệnh cũ.
+            if marked.text.isEmpty == false, target.markedRange().location == NSNotFound {
+                Diagnostics.log("self-heal: marked desync — ime_reset")
+                marked.clear()
+                resetEngine()
+                return
+            }
+            let now = Self.shadowMs(ProcessInfo.processInfo.systemUptime)
+            let vkCtrl = SessionShadow.vkControl
+            // IMK: Ctrl xuống `mods = 0` ⇒ session chỉ ghi nhận (forward); key-up đưa cặp Ctrl cho engine
+            // (`imk_key_up` — như `ImeEngine.ctrlTap` của mã cũ).
+            if let down = drv.key(down: true, vk: vkCtrl, ch: 0, mods: 0, nowMs: now) {
+                _ = sessionExec.apply(down, to: target)
+            }
+            if let up = drv.key(down: false, vk: vkCtrl, ch: 0, mods: 0, nowMs: now) {
+                _ = sessionExec.apply(up, to: target)
+            }
+            return
+        }
         guard let engine, let target = clientTarget(sender) else { return }
         // Self-heal (như handle): app đã tự commit marked (click chuột…) — không áp
         // `delete_count` cũ lên vị trí con trỏ mới.
         if marked.text.isEmpty == false, target.markedRange().location == NSNotFound {
             Diagnostics.log("self-heal: marked desync — ime_reset")
             marked.clear()
-            engine.reset()
+            resetEngine()
             return
         }
         let outcome = engine.ctrlTap()
@@ -997,11 +1054,11 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
             do {
                 try ApplyReplace.apply(outcome, strategy: effectiveStrategy,
                                        target: target, marked: marked,
-                                       onReset: { [weak self] in self?.engine?.reset() })
+                                       onReset: { [weak self] in self?.resetEngine() })
                 logAction(outcome)
             } catch {
                 Diagnostics.log("ctrl tap apply failed (\(error))")
-                engine.reset() // fail-open như handle(): sổ engine không còn khớp document
+                resetEngine() // fail-open như handle(): sổ engine không còn khớp document
             }
         }
         updatePredictionPreview()
@@ -1283,7 +1340,7 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
                             fixedCount: plan.fixedCount
                         )
                     }
-                    engine.reset()
+                    resetEngine()
                     Diagnostics.log("assist auto-fix applied (\(plan.fixedCount) issue(s))")
                     ipc.send(.assistReport(issues: Self.reportIssues(issues), autoFixed: UInt32(plan.fixedCount)))
                     candidatePanel?.hide()
@@ -1385,7 +1442,7 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
         }
         guard applyAssistFix(plan: plan, target: target) else {
             // Đã chốt marked nhưng không sửa được: engine quên từ (không lệch document).
-            engine.reset()
+            resetEngine()
             return false
         }
         let replGlyphs = engine.glyphLen(plan.replacement)
@@ -1411,7 +1468,7 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
         if sentence.hasSuffix(plan.originalTail) {
             engine.resetWithTail(String(sentence.dropLast(plan.originalTail.count)) + plan.replacement)
         } else {
-            engine.reset()
+            resetEngine()
         }
     }
 
@@ -1570,7 +1627,7 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
 
         if validTarget.deleteSurroundingText(before: undo.replacementGlyphs, after: 0) {
             validTarget.insert(undo.originalTail, replacementRange: NSRange(location: NSNotFound, length: 0))
-            engine?.reset()
+            resetEngine()
             assistUndo = nil
             Diagnostics.log("assist undo reverted successfully")
             return true
@@ -1611,7 +1668,7 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
                 matchesGhost = insert.hasSuffix(ghost)
             }
             if let outcome, outcome.action != .pass, !matchesGhost {
-                engine?.reset()
+                resetEngine()
             }
             if let outcome, matchesGhost {
                 let context = gatherContext(from: client(), force: false)
@@ -1625,16 +1682,16 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
                     do {
                         try ApplyReplace.apply(outcome, strategy: effectiveStrategy,
                                                target: target, marked: marked,
-                                               onReset: { [weak self] in self?.engine?.reset() })
+                                               onReset: { [weak self] in self?.resetEngine() })
                     } catch {
                         Diagnostics.log("ghost accept failed (\(error))")
-                        engine?.reset() // fail-open như handle()
+                        resetEngine() // fail-open như handle()
                     }
                 }
             } else if let target = clientTarget(client()) {
                 target.insert(marked.text + ghost, replacementRange: NSRange(location: NSNotFound, length: 0))
                 marked.clear()
-                engine?.reset()
+                resetEngine()
             }
             candidatePanel?.hide()
             return

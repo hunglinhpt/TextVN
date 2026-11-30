@@ -67,6 +67,30 @@ final class SessionCutoverTests: XCTestCase {
             + extra + "}").utf8)
     }
 
+    /// `\u{1}` trong input = Ctrl tap (cặp `flagsChanged` Ctrl xuống/lên như IMK phát).
+    private func flags(_ f: NSEvent.ModifierFlags) -> NSEvent? {
+        NSEvent.keyEvent(
+            with: .flagsChanged, location: .zero, modifierFlags: f, timestamp: 0, windowNumber: 0,
+            context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false,
+            keyCode: UInt16(kVK_Control)
+        )
+    }
+
+    private func typeWithCtrlTaps(_ c: TextVNInputController, _ doc: ShadowDoc, _ input: String) throws {
+        for ch in input {
+            if ch == "\u{1}" {
+                let down = try XCTUnwrap(flags(.control), "không dựng được flagsChanged")
+                let up = try XCTUnwrap(flags([]), "không dựng được flagsChanged")
+                _ = c.handle(down, client: nil)
+                _ = c.handle(up, client: nil)
+                continue
+            }
+            if !c.handle(try event(ch), client: nil) {
+                doc.appHandles(ch)
+            }
+        }
+    }
+
     /// Mã cũ: controller thật, không shadow.
     private func legacyText(_ cfg: Data, input: String) throws -> String {
         let c = TextVNInputController(server: nil, delegate: nil, client: nil)
@@ -74,9 +98,7 @@ final class SessionCutoverTests: XCTestCase {
         c.testTarget = doc
         c.testAppID = "com.apple.TextEdit"
         c.applyConfig(cfg)
-        for ch in input where !c.handle(try event(ch), client: nil) {
-            doc.appHandles(ch)
-        }
+        try typeWithCtrlTaps(c, doc, input)
         return doc.text
     }
 
@@ -122,6 +144,43 @@ final class SessionCutoverTests: XCTestCase {
                 XCTAssertTrue(rest.contains(expected), "\(extra): thiếu \(expected.debugDescription) (từ \(chunk.debugDescription))")
                 if let r = rest.range(of: expected) { rest = rest[r.upperBound...] }
             }
+        }
+    }
+
+    /// Lát 16b: controller THẬT chạy đường session (`sessionDriver` gắn vào) — `handle(NSEvent)` gõ ra y như
+    /// controller mã cũ trên 3 cấu hình; driver không tự tắt (không lỗi ABI).
+    private func sessionControllerText(_ cfg: Data, input: String) throws -> String {
+        let c = TextVNInputController(server: nil, delegate: nil, client: nil)
+        let doc = ShadowDoc()
+        c.testTarget = doc
+        c.testAppID = "com.apple.TextEdit"
+        let drv = try XCTUnwrap(SessionDriver(config: TextVNInputController.engineConfig(cfg)))
+        c.sessionDriver = drv
+        c.applyConfig(cfg)
+        try typeWithCtrlTaps(c, doc, input)
+        XCTAssertTrue(drv.isActive, "đường session không được tự tắt (lỗi ABI)")
+        return doc.text
+    }
+
+    func testControllerDrivenBySessionMatchesLegacy() throws {
+        try requireLayout()
+        let input = Self.corpus.map(\.0).joined()
+        for extra in ["", #","non_preedit":true"#, #","suggest":{"enabled":true}"#] {
+            let cfg = config(extra)
+            XCTAssertEqual(try sessionControllerText(cfg, input: input), try legacyText(cfg, input: input),
+                           "\(extra): handle(NSEvent) qua session phải gõ ra y như mã cũ")
+        }
+    }
+
+    /// Lát 16b: Ctrl tap (E103) chốt từ đúng / khôi phục từ gõ sai — đường session y như mã cũ.
+    func testControllerCtrlTapThroughSessionMatchesLegacy() throws {
+        try requireLayout()
+        try XCTSkipIf(flags(.control) == nil, "phiên không dựng được NSEvent flagsChanged")
+        let input = "vieejt\u{1} nam dduwowcj\u{1} tooi hojcw\u{1} xong "
+        for extra in ["", #","non_preedit":true"#] {
+            let cfg = config(extra)
+            XCTAssertEqual(try sessionControllerText(cfg, input: input), try legacyText(cfg, input: input),
+                           "\(extra): Ctrl tap qua session phải y như mã cũ")
         }
     }
 
