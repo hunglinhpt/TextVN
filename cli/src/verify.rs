@@ -182,6 +182,8 @@ fn abi_constants() -> Vec<(&'static str, i64)> {
         ("IME_SCAP_ENGINE", IME_SCAP_ENGINE as i64),
         ("IME_SCAP_POLICY_LINUX", IME_SCAP_POLICY_LINUX as i64),
         ("IME_SCAP_POLICY_IMK", IME_SCAP_POLICY_IMK as i64),
+        ("IME_SCAP_DOC_MODEL", IME_SCAP_DOC_MODEL as i64),
+        ("IME_SCAP_DOC_MODEL", IME_SCAP_DOC_MODEL as i64),
         ("IME_SMOD_INJECTED", IME_SMOD_INJECTED as i64),
         ("IME_SEV_KEYDOWN", IME_SEV_KEYDOWN as i64),
         ("IME_SEV_KEYUP", IME_SEV_KEYUP as i64),

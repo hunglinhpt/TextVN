@@ -56,6 +56,9 @@ pub const IME_SCAP_POLICY_LINUX: u32 = 0x80;
 /// SF-SO pha 2d: session macOS (IMK) — engine + chế độ IMK (`plan_imk`, `RetractPreedit`). Chiến lược
 /// xuất đặt bằng `IME_SEV_OUTPUT_STRATEGY` sau `FOCUS_IN`.
 pub const IME_SCAP_POLICY_IMK: u32 = 0x100;
+/// SF-22: session giữ mô hình chữ trước caret (adapter có surrounding bất đồng bộ — IBus/Fcitx5/Wayland):
+/// `IME_SEV_SURROUNDING` = nền client báo; session tự cộng/trừ phần chốt/xoá và phím đã forward.
+pub const IME_SCAP_DOC_MODEL: u32 = 0x200;
 /// SF-SO: bit `mods` của `KEYDOWN`/`KEYUP` — phím do phần mềm bơm vào (không biến đổi, không chặn).
 pub const IME_SMOD_INJECTED: u32 = textvn_session::pipeline::MOD_INJECTED;
 
@@ -393,6 +396,7 @@ pub(crate) fn ime_session_new_impl(
         if let Some(h) = session.host_mut() {
             h.set_assist_settings(assist);
         }
+        session.set_doc_model(cfg.caps & IME_SCAP_DOC_MODEL != 0);
         let imk = engine && cfg.caps & IME_SCAP_POLICY_IMK != 0;
         (
             Box::into_raw(Box::new(ime_session { session, imk })),

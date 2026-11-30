@@ -295,6 +295,16 @@ lại span ở adapter = trùng nghiệp vụ (G22). Phạm vi: `AssistShow { it
 tập lỗi đã lọc (idle/on-demand ⇒ chỉ số `Select` khớp); mã hoá C ABI giữ `text	replace` (lc_drive/IMK không đổi).
 Acceptance: test session span khớp câu, chỉ số chọn khớp, ô secure không mang câu (S3).
 
+**SF-22 · Session giữ mô hình chữ trước caret cho adapter surrounding bất đồng bộ (M, Dep: SF-20)** — nợ G22 ghi ở
+SF-15/SF-20: IBus/Fcitx5 nhận surrounding là cache client gửi TRƯỚC phím (E115) nên `lc_drive` (C) tự giữ mô hình chữ
+trước caret (cache + commit + phím in được đã forward − xoá); Wayland (`adapters/linux-wayland-im`) KHÔNG gửi
+`Surrounding` cho session ⇒ Trợ lý Mode 2 / hoàn tác / Ctrl+Space chưa từng xác minh được D12 trên Wayland. Phạm vi: bit
+năng lực `IME_SCAP_DOC_MODEL` — session giữ mô hình (nền = `Surrounding` của client; cộng Commit, phím in được đã
+forward; trừ DeleteBefore; `CaretLeft`/xoá quá phần đã biết ⇒ không biết) và tự dùng làm chữ trước caret trước mỗi
+KeyDown/Timer/AssistAction; `lc_drive` bỏ mô hình riêng (chỉ chuyển cache client); Wayland chuyển `SurroundingText`.
+TSF/IMK đọc đồng bộ ⇒ không bật. Acceptance: test session (corpus Mode 2 + hoàn tác + Ctrl+Space qua mô hình),
+`test_drive` + e2e IBus/Fcitx5 drive xanh, ci-wayland có ca Mode 2 tự sửa.
+
 ### Luồng W — Windows ARM64
 
 **ARM-W1 · Build DLL/exe `aarch64-pc-windows-msvc` (M, Dep: —)**

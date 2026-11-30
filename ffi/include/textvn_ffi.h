@@ -329,6 +329,7 @@ int32_t      ime_emoji_record_use(ime_instance *inst,
 #define IME_SCAP_FORWARD_KEY        0x20u
 #define IME_SCAP_ENGINE             0x40u  /* SF-SO: session tự có engine (đọc config_json), KEYDOWN/KEYUP ra lệnh compose */
 #define IME_SCAP_POLICY_LINUX       0x80u  /* SF-SO: chính sách compose IBus/Fcitx5; không bật = TSF */
+#define IME_SCAP_DOC_MODEL         0x200u  /* SF-22: session giữ mô hình chữ trước caret (surrounding bất đồng bộ: IBus/Fcitx5/Wayland) — IME_SEV_SURROUNDING = nền client */
 #define IME_SCAP_POLICY_IMK        0x100u  /* SF-SO 2d: session macOS (IMK, plan_imk + RETRACT_PREEDIT); chiến lược qua IME_SEV_OUTPUT_STRATEGY */
 #define IME_SMOD_INJECTED     0x80000000u  /* SF-SO: bit mods KEYDOWN/KEYUP — phím do phần mềm bơm vào */
 

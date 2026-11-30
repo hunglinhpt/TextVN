@@ -101,6 +101,12 @@ start_im '{"config_version":1,"auto_capitalize":false}'
 run_case "tieengs vieejt " "tiếng việt "
 run_case "xin chaof cacs banj." "xin chào các bạn."
 run_case "dduowngf phoos " "đường phố "
+stop_im
+
+# SF-22: Trợ lý Mode 2 tự sửa ở `.` — D12 cần chữ trước caret: input-method-v2 báo `surrounding_text` bất đồng bộ ⇒ session giữ
+# mô hình (nền client + phần chốt + phím đã forward). Trước SF-22 Wayland không báo gì cho session ⇒ ca này ra "tôi tôi đi học.".
+start_im '{"config_version":1,"auto_capitalize":false,"assist":{"mode":"autocorrect","auto_fix":"safe"}}'
+run_case "tooi tooi ddi hojc." "Tôi đi học."
 
 if [ "$fail" -ne 0 ]; then
     echo "--- im.log"; cat "$E2E_WORK/im.log"
@@ -108,4 +114,4 @@ if [ "$fail" -ne 0 ]; then
     echo "::error::WL-1 e2e Wayland: $fail ca đỏ"
     exit 1
 fi
-echo "✅ WL-1 e2e Wayland input-method-v2: đối chứng (tắt tiếng Việt ⇒ phím thô) + 3/3 ca gõ Telex (Sway headless + text-input-v3 + wtype)"
+echo "✅ WL-1 e2e Wayland input-method-v2: đối chứng (tắt tiếng Việt ⇒ phím thô) + 3/3 ca gõ Telex + Trợ lý Mode 2 tự sửa (SF-22) (Sway headless + text-input-v3 + wtype)"

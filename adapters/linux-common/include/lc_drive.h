@@ -54,20 +54,10 @@ typedef struct lc_drive_ops {
 /* Id timer tự sửa Mode 2 của session (`textvn_session::assist::TIMER_AUTOFIX`; test_drive ghim). */
 #define LC_DRIVE_TIMER_AUTOFIX 2u
 
-/* Đuôi văn bản trước caret adapter tự nhớ (byte UTF-8). */
-#define LC_DRIVE_DOC_MAX 1024
-
 typedef struct lc_drive {
     ime_session *session; /* NULL = tắt */
     uint32_t     events;  /* số sự kiện đã đưa (G8: chỉ số đếm) */
     uint32_t     errors;  /* lỗi ABI / tràn bộ đệm (sự kiện bị coi như ForwardKey, không áp gì) */
-    /* Mô hình chữ TRƯỚC caret (điều kiện D12 của tự sửa/hoàn tác/Ctrl+Space): surrounding text của
-     * IBus/Fcitx5 là BẢN CACHE client gửi TRƯỚC phím (E115) ⇒ adapter ghép: cache mới nhất + mọi commit /
-     * phím in được đã forward − mọi lần xoá kể từ đó; gửi session `IME_SEV_SURROUNDING` trước mỗi key-down
-     * và timer. Không biết (client không có surrounding / xoá quá đầu) ⇒ không gửi (session fail-safe). */
-    char         doc[LC_DRIVE_DOC_MAX];
-    size_t       doc_len;
-    int          doc_known;
     /* Config đã nạp vào session (mtime/size của config.json) — tách khỏi engine mã cũ: `lc_config_sync`
      * của mã cũ "nuốt" lần đổi tệp nên không dùng được giá trị trả về của nó (E120). */
     long long    cfg_mtime_ns;
@@ -108,7 +98,8 @@ void lc_drive_sync_config(lc_drive *d, const lc_config_state *cfg);
  * người dùng (`ime_session_style_persist`) — gọi ở chỗ mã cũ gọi `lc_style_persist` (mất focus). Không gọi ⇒
  * session điều khiển mặc định làm mất mọi từ/cặp sửa đã học. */
 void lc_drive_style_persist(lc_drive *d);
-/* Client vừa gửi surrounding text: `before` = phần TRƯỚC caret (UTF-8). NULL ⇒ không biết. */
+/* Client vừa gửi surrounding text: `before` = phần TRƯỚC caret (UTF-8) — nền của mô hình chữ trước caret do session giữ
+ * (SF-22, `IME_SCAP_DOC_MODEL`). NULL ⇒ bỏ qua (session đã "không biết" từ FOCUS_IN). */
 void lc_drive_client_surrounding(lc_drive *d, const char *before_utf8, size_t len);
 /* Đặt chế độ Việt/Anh từ ngoài phím (state.json, IPC, menu) — session chốt từ đang soạn nếu đổi. */
 uint32_t lc_drive_set_vi(lc_drive *d, int vi_on, const lc_drive_ops *ops);

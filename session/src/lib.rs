@@ -39,6 +39,7 @@
 pub mod assist;
 pub mod batch;
 pub mod compose;
+pub mod doc;
 pub mod emoji;
 pub mod engine_opts;
 pub mod ghost;
@@ -503,6 +504,8 @@ pub struct Session {
     idle_poll: bool,
     /// SF-16: ngữ cảnh ô đã áp gần nhất (đổi ⇒ áp lại; không đổi ⇒ bỏ qua).
     key_ctx: Option<KeyContext>,
+    /// SF-22: mô hình chữ trước caret do session giữ (adapter surrounding bất đồng bộ); `None` = adapter tự đo.
+    doc: Option<doc::DocModel>,
 }
 
 /// SF-16 / SF-15 (cutover): ngữ cảnh ô adapter đo ở MỖI phím — MỘT nguồn cho shadow và C ABI
@@ -564,6 +567,7 @@ impl Session {
             idle: idle::IdleQueue::new(),
             idle_poll: false,
             key_ctx: None,
+            doc: None,
         }
     }
 
@@ -726,6 +730,28 @@ impl Session {
     /// Tất định: cùng event stream ⇒ cùng chuỗi lệnh.
     pub fn event(&mut self, event: SessionEvent<'_>) -> Commands {
         let mut out = Commands::new();
+        // SF-22: mô hình chữ trước caret — dùng làm D12 trước phím/timer/thao tác Trợ lý; cập nhật sau sự kiện.
+        let forwarded = match event {
+            SessionEvent::KeyDown { vk, ch, mods, .. } => Some((vk, ch, mods)),
+            _ => None,
+        };
+        let doc_base = match &event {
+            SessionEvent::Surrounding { before } => Some((*before).to_owned()),
+            _ => None,
+        };
+        let focus_in = matches!(event, SessionEvent::FocusIn { .. });
+        if let (Some(d), Some(h)) = (self.doc.as_ref(), self.host.as_deref_mut()) {
+            if matches!(
+                event,
+                SessionEvent::KeyDown { .. }
+                    | SessionEvent::Timer { .. }
+                    | SessionEvent::AssistAction { .. }
+            ) {
+                if let Some(t) = d.known() {
+                    h.set_surrounding(t);
+                }
+            }
+        }
         // LOOP-1: đầu vào mới ⇒ thế hệ +1, huỷ việc đường chậm phụ thuộc văn bản cũ (O(1) khi rỗng).
         if matches!(
             event,
@@ -845,7 +871,33 @@ impl Session {
             }
             _ => {}
         }
+        if let Some(d) = self.doc.as_mut() {
+            if focus_in {
+                d.forget();
+            }
+            if let Some(b) = doc_base {
+                d.set_base(&b);
+            }
+            d.apply(out.as_slice());
+            if let Some((vk_, ch, mods)) = forwarded {
+                if out.decision() == Some(false) {
+                    d.on_forwarded_key(vk_, ch, mods);
+                }
+            }
+        }
         out
+    }
+
+    /// SF-22: bật/tắt mô hình chữ trước caret do session giữ (IBus/Fcitx5/Wayland — surrounding bất đồng bộ). Bật ⇒
+    /// `Surrounding` là nền do client báo; session tự cộng/trừ phần mình chốt/xoá và phím đã forward.
+    pub fn set_doc_model(&mut self, on: bool) {
+        self.doc = on.then(doc::DocModel::default);
+    }
+
+    /// SF-22: chữ trước caret session đang biết (chẩn đoán/test; `None` = không biết hoặc mô hình tắt).
+    #[must_use]
+    pub fn doc_known(&self) -> Option<&str> {
+        self.doc.as_ref().and_then(doc::DocModel::known)
     }
 
     /// SF-16c (D20): bật/tắt Trợ lý cho session có engine. Tắt ⇒ ẩn bảng đang hiện + huỷ timer kiểm câu /

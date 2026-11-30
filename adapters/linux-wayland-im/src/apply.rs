@@ -103,6 +103,12 @@ impl Applier {
         self.surrounding_before = Some(text[..cut].to_string());
     }
 
+    /// SF-22: chữ TRƯỚC caret client vừa báo (nền mô hình chữ trước caret do session giữ); `None` = chưa báo.
+    #[must_use]
+    pub fn surrounding_before(&self) -> Option<&str> {
+        self.surrounding_before.as_deref()
+    }
+
     fn before_text(&self) -> &str {
         self.surrounding_before.as_deref().unwrap_or(&self.tail)
     }

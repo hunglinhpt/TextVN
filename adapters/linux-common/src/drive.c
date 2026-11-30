@@ -45,8 +45,9 @@ void lc_drive_set_client_caps(lc_drive *d, int surrounding, int delete_surroundi
 }
 
 uint32_t lc_drive_caps(int surrounding, int delete_surrounding) {
+    /* SF-22: surrounding IBus/Fcitx5 là cache client gửi TRƯỚC phím (E115) ⇒ session giữ mô hình chữ trước caret. */
     uint32_t caps = IME_SCAP_ENGINE | IME_SCAP_POLICY_LINUX | IME_SCAP_PREEDIT |
-                    IME_SCAP_KEY_UP_EVENTS | IME_SCAP_FORWARD_KEY;
+                    IME_SCAP_KEY_UP_EVENTS | IME_SCAP_FORWARD_KEY | IME_SCAP_DOC_MODEL;
     if (surrounding) caps |= IME_SCAP_SURROUNDING_TEXT;
     if (delete_surrounding) caps |= IME_SCAP_DELETE_SURROUNDING;
     return caps;
@@ -114,56 +115,6 @@ int lc_drive_reload_config_file(lc_drive *d) {
     return rc;
 }
 
-/* ---- Mô hình chữ trước caret ---- */
-
-static size_t utf8_cut_to_boundary(const char *s, size_t len, size_t from) {
-    /* Bỏ byte nối (10xxxxxx) ở đầu lát giữ lại ⇒ không cắt giữa ký tự. */
-    while (from < len && ((unsigned char)s[from] & 0xC0u) == 0x80u) from++;
-    return from;
-}
-
-static void doc_append(lc_drive *d, const char *s, size_t n) {
-    if (!d->doc_known || !s || n == 0) return;
-    if (n >= LC_DRIVE_DOC_MAX) {
-        size_t from = utf8_cut_to_boundary(s, n, n - (LC_DRIVE_DOC_MAX - 1));
-        s += from;
-        n -= from;
-        d->doc_len = 0;
-    }
-    if (d->doc_len + n >= LC_DRIVE_DOC_MAX) {
-        size_t drop = utf8_cut_to_boundary(d->doc, d->doc_len, d->doc_len + n - (LC_DRIVE_DOC_MAX - 1));
-        memmove(d->doc, d->doc + drop, d->doc_len - drop);
-        d->doc_len -= drop;
-    }
-    memcpy(d->doc + d->doc_len, s, n);
-    d->doc_len += n;
-}
-
-static void doc_delete_chars(lc_drive *d, uint32_t chars) {
-    if (!d->doc_known) return;
-    while (chars > 0) {
-        if (d->doc_len == 0) {
-            d->doc_known = 0; /* xoá quá đầu phần đã biết ⇒ không còn biết chắc */
-            return;
-        }
-        d->doc_len--;
-        while (d->doc_len > 0 && ((unsigned char)d->doc[d->doc_len] & 0xC0u) == 0x80u) d->doc_len--;
-        chars--;
-    }
-}
-
-void lc_drive_client_surrounding(lc_drive *d, const char *before_utf8, size_t len) {
-    if (!d) return;
-    if (!before_utf8) {
-        d->doc_known = 0;
-        d->doc_len = 0;
-        return;
-    }
-    d->doc_known = 1;
-    d->doc_len = 0;
-    doc_append(d, before_utf8, len);
-}
-
 /* Chữ của lệnh trong arena; kiểm biên (session luôn ghi đúng, nhưng adapter không tin mù — fail-safe). */
 static int cmd_text(const ime_session_out_v1 *out, const ime_session_cmd_v1 *c, const char **p,
                     size_t *len) {
@@ -212,12 +163,10 @@ uint32_t lc_drive_event(lc_drive *d, const ime_session_event_v1 *ev, const lc_dr
             if (ops->retract_preedit) ops->retract_preedit(ops->ctx);
             break;
         case IME_SCMD_COMMIT:
-            doc_append(d, p, n);
             if (ops->commit) ops->commit(ops->ctx, p, n);
             break;
         case IME_SCMD_DELETE_BEFORE:
             if (c->arg0 > 0) {
-                doc_delete_chars(d, c->arg0);
                 if (ops->delete_before) ops->delete_before(ops->ctx, c->arg0);
             }
             break;
@@ -252,8 +201,6 @@ uint32_t lc_drive_event(lc_drive *d, const ime_session_event_v1 *ev, const lc_dr
             if (ops->engine_reset) ops->engine_reset(ops->ctx, c->arg0 ? 1 : 0);
             break;
         case IME_SCMD_CARET_LEFT:
-            /* E122: caret lùi vào trong template ⇒ mô hình chữ trước caret không còn là đuôi document. */
-            d->doc_known = 0;
             if (ops->caret_left && c->arg0 > 0) ops->caret_left(ops->ctx, c->arg0);
             break;
         default:
@@ -272,30 +219,15 @@ static ime_session_event_v1 ev_init(uint32_t kind) {
     return ev;
 }
 
-static void send_doc(lc_drive *d) {
-    if (!d || !d->session || !d->doc_known) return;
-    ime_session_event_v1 ev = ev_init(IME_SEV_SURROUNDING);
-    ev.text = (const uint8_t *)d->doc;
-    ev.text_len = d->doc_len;
-    (void)lc_drive_event(d, &ev, NULL);
-}
-
 uint32_t lc_drive_key(lc_drive *d, int down, uint32_t vk, uint32_t ch, uint32_t mods, uint64_t now_ms,
                       const lc_drive_ops *ops) {
-    if (down) send_doc(d);
     ime_session_event_v1 ev = ev_init(down ? IME_SEV_KEYDOWN : IME_SEV_KEYUP);
     ev.vk = vk;
     ev.ch = down ? ch : 0;
     ev.mods = mods;
     ev.now_ms = now_ms;
     uint32_t res = lc_drive_event(d, &ev, ops);
-    /* Phím in được tới app (không chord) ⇒ app tự chèn đúng ký tự đó sau phần đã commit. */
-    if (down && d && (res & LC_DRIVE_FORWARDED) && !(res & LC_DRIVE_ERROR) && ch >= 0x20u &&
-        ch != 0x7Fu && !(mods & (IME_MOD_CTRL | IME_MOD_ALT | IME_MOD_SUPER | IME_MOD_META))) {
-        char buf[8]; /* chữ + NUL */
-        size_t n = lc_utf32_to_utf8(&ch, 1, buf, sizeof(buf));
-        if (n > 0 && n <= sizeof(buf)) doc_append(d, buf, n);
-    }
+    /* SF-22: phím forward (app tự chèn) được SESSION cộng vào mô hình chữ trước caret — lc_drive không giữ bản riêng. */
     /* E118/E120 (SF-20): tự sửa Mode 2 ở phím trigger do SESSION gộp vào lệnh của chính phím đó
      * (`ComposePolicy::LINUX.inline_auto_fix` — forward bất đồng bộ): ≤ 1 xoá + 1 commit, ăn phím. lc_drive chỉ
      * thực thi (G22) — không còn nhánh riêng. */
@@ -335,6 +267,13 @@ uint32_t lc_drive_surrounding(lc_drive *d, const char *before_utf8, size_t len, 
     return lc_drive_event(d, &ev, ops);
 }
 
+void lc_drive_client_surrounding(lc_drive *d, const char *before_utf8, size_t len) {
+    /* SF-22: cache client = NỀN của mô hình chữ trước caret do session giữ (`IME_SCAP_DOC_MODEL`). Không có
+     * surrounding ⇒ không gửi gì: session đã coi là "không biết" từ lúc FOCUS_IN (fail-safe D12). */
+    if (!d || !before_utf8) return;
+    (void)lc_drive_surrounding(d, before_utf8, len, NULL);
+}
+
 uint32_t lc_drive_reset(lc_drive *d, uint32_t reset_kind, uint64_t now_ms, const lc_drive_ops *ops) {
     ime_session_event_v1 ev = ev_init(IME_SEV_RESET);
     ev.arg = reset_kind;
@@ -343,7 +282,6 @@ uint32_t lc_drive_reset(lc_drive *d, uint32_t reset_kind, uint64_t now_ms, const
 }
 
 uint32_t lc_drive_timer(lc_drive *d, uint32_t id, uint64_t now_ms, const lc_drive_ops *ops) {
-    send_doc(d);
     ime_session_event_v1 ev = ev_init(IME_SEV_TIMER);
     ev.arg = id;
     ev.now_ms = now_ms;

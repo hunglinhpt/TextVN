@@ -142,6 +142,9 @@ impl State {
                 let mut s = Session::with_engine(caps(), ComposePolicy::LINUX, self.opts.clone());
                 // LOOP-1: kiểm câu lúc dừng gõ chạy ở đường chậm (`run_idle`), không trong đường phím.
                 s.set_idle_poll(true);
+                // SF-22: `surrounding_text` của input-method-v2 đến bất đồng bộ (sau `done`) ⇒ session giữ mô hình chữ
+                // trước caret (D12 của Trợ lý Mode 2 / hoàn tác / Ctrl+Space) — trước đây Wayland không báo gì.
+                s.set_doc_model(true);
                 let secure = matches!(p.purpose, Some(PURPOSE_PASSWORD | PURPOSE_PIN));
                 let _ = s.event(SessionEvent::FocusIn {
                     app_id: "",
@@ -165,6 +168,10 @@ impl State {
         }
         if let Some((text, cursor)) = p.surrounding {
             self.applier.set_surrounding(&text, cursor);
+            // SF-22: nền mô hình chữ trước caret của session (cùng chuỗi đã cắt tại caret).
+            if let Some(before) = self.applier.surrounding_before().map(str::to_owned) {
+                self.feed(SessionEvent::Surrounding { before: &before }, None);
+            }
         }
     }
 
