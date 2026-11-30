@@ -247,7 +247,7 @@ session (chiến lược Preedit/BackspaceType/…, `RetractPreedit`, trợ lý,
 idle poll LOOP-1 trên timer IMK. Acceptance: `ShadowTests`/`TraceTests` chuyển sang khẳng định chữ ra từ session,
 `trace-diff` 58/58, ci-macos xanh.
 
-**SF-17 · Cutover Windows TSF — session điều khiển (XL, Dep: SF-15)** — `KeyEditSession`/`edit_session.rs` thực
+**SF-17 · Cutover Windows TSF — session điều khiển (XL, Dep: SF-15c, SF-19)** — `KeyEditSession`/`edit_session.rs` thực
 thi lệnh session trong edit session (đồng bộ/không đồng bộ, CUAS, x86), trợ lý/`PanelIdleSession` + idle poll
 LOOP-1; mã cũ sau công tắc một bản. Acceptance: e2e Notepad/WordPad/x86 + assist apps + ARM64 probe xanh.
 
@@ -270,6 +270,12 @@ chưa phát `SessionCommand::Ipc(AssistReport)`. Phạm vi: `pipeline.rs` (on-de
 mục cho `Select`), báo cáo một nguồn (`assist::report_issues`), ô secure không báo (S3); macOS chuyển `IME_SCMD_IPC`
 tới `IpcClient`. Acceptance: test session (corpus) on-demand + report, Swift gate so mã cũ. **Chặn bật mặc định
 SF-16, cần cho SF-17.**
+
+**SF-20 · Luật E118/E120 vào session (S, Dep: SF-15c)** — G22: hai trường hợp riêng đang nằm trong `lc_drive` (chốt
+phím trigger thay vì forward khi hẹn `TIMER_AUTOFIX` — E118; áp tự sửa Mode 2 0 ms ngay trong lô lệnh của cùng phím
+— E120) là nghiệp vụ chung. Phạm vi: session tự chốt phím trigger + áp bản sửa 0 ms trong lệnh của chính phím đó khi
+adapter khai báo caps "forward bất đồng bộ"; `lc_drive` bỏ hai nhánh riêng; IMK giữ đường timer (forward đồng bộ).
+Acceptance: `test_drive` + e2e `xfce-x11*-drive` xanh, test session corpus cho cả hai caps.
 
 ### Luồng W — Windows ARM64
 

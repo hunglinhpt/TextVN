@@ -141,6 +141,19 @@ public final class SessionDriver {
         return rc == IME_OK
     }
 
+    /// P4-13: bộ kiểm chính tả của OS cho Trợ lý của engine trong session (`ime_session_set_spell_provider`;
+    /// nil = từ điển dựng sẵn) — cùng chuyển đổi với bóng.
+    public func setSpellProvider(_ provider: ime_os_spell_v1?) {
+        guard let session else { return }
+        let rc: Int32
+        if var p = provider {
+            rc = ime_session_set_spell_provider(session, &p)
+        } else {
+            rc = ime_session_set_spell_provider(session, nil)
+        }
+        if rc != IME_OK { Diagnostics.log("SF-16 session spell provider rc=\(rc)") }
+    }
+
     public func reloadConfig(_ json: Data) {
         guard let session else { return }
         let rc = json.withUnsafeBytes { raw in

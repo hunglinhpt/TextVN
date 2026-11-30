@@ -518,6 +518,30 @@ pub(crate) fn ime_session_set_context_impl(
     }
 }
 
+/// SF-16c (P4-13): bộ kiểm chính tả của OS cho Trợ lý trong session — CÙNG chuyển đổi với bóng
+/// ([`crate::spell_dictionary`], G22). Session không có engine ⇒ `IME_OK` (không có Trợ lý).
+pub(crate) fn ime_session_set_spell_provider_impl(
+    s: *mut ime_session,
+    provider: *const crate::ime_os_spell_v1,
+) -> i32 {
+    if s.is_null() {
+        return IME_ERR_INVALID_ARG;
+    }
+    let dict = match crate::spell_dictionary(provider) {
+        Ok(d) => d,
+        Err(rc) => return rc,
+    };
+    let s = unsafe { &mut *s };
+    match catch_unwind(AssertUnwindSafe(|| {
+        if let Some(h) = s.session.host_mut() {
+            h.set_assist_dictionary(dict);
+        }
+    })) {
+        Ok(()) => IME_OK,
+        Err(_) => IME_ERR_INTERNAL,
+    }
+}
+
 /// SF-18 (G19): lưu hồ sơ học của engine trong session — CÙNG thân với `ime_style_profile_persist`
 /// ([`crate::persist_style_profile`], G22).
 pub(crate) fn ime_session_style_persist_impl(
@@ -635,7 +659,7 @@ mod tests {
     use crate::{
         ime_session_event, ime_session_free, ime_session_new, ime_session_poll_idle,
         ime_session_reload_config, ime_session_set_client_caps, ime_session_set_context,
-        ime_session_set_idle_poll, ime_session_style_persist,
+        ime_session_set_idle_poll, ime_session_set_spell_provider, ime_session_style_persist,
     };
     use textvn_session::AssistItem;
 
@@ -708,6 +732,29 @@ mod tests {
             }
         }
         (commits, last)
+    }
+
+    /// SF-16c: `ime_session_set_spell_provider` — NULL = gỡ (từ điển dựng sẵn) OK; sai `abi_version` ⇒ IME_ERR_ABI
+    /// (không đổi gì); NULL handle ⇒ lỗi tham số; session vẫn gõ bình thường sau đó.
+    #[test]
+    fn sf16c_abi_set_spell_provider_hop_dong() {
+        let (s, rc) = engine_session(
+            IME_SCAP_PREEDIT,
+            r#"{"config_version":1,"auto_capitalize":false}"#,
+        );
+        assert_eq!(rc, IME_OK);
+        assert_eq!(ime_session_set_spell_provider(s, std::ptr::null()), IME_OK);
+        // SAFETY: struct POD, mọi trường 0 hợp lệ (con trỏ hàm NULL) — chỉ để kiểm abi_version.
+        let mut bad: crate::ime_os_spell_v1 = unsafe { std::mem::zeroed() };
+        bad.abi_version = crate::IME_ABI_VERSION + 1;
+        assert_eq!(ime_session_set_spell_provider(s, &bad), crate::IME_ERR_ABI);
+        assert_eq!(
+            ime_session_set_spell_provider(std::ptr::null_mut(), std::ptr::null()),
+            IME_ERR_INVALID_ARG
+        );
+        let (commits, _) = type_abi(s, "vieejt ");
+        assert!(commits.contains("việt"), "{commits:?}");
+        ime_session_free(s);
     }
 
     /// SF-18 (G19): `ime_session_style_persist` — từ đã học của engine TRONG session được gộp vào config.json

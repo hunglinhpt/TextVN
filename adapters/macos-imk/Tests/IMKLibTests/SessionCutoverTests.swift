@@ -103,9 +103,12 @@ final class SessionCutoverTests: XCTestCase {
         }
     }
 
-    /// Mã cũ: controller thật, không shadow.
+    /// Mã cũ: controller thật, không shadow (SF-16c: session mặc định ⇒ tắt tường minh).
     private func legacyText(_ cfg: Data, input: String) throws -> String {
+        TextVNInputController.sessionDriveDefault = false
+        defer { TextVNInputController.sessionDriveDefault = true }
         let c = TextVNInputController(server: nil, delegate: nil, client: nil)
+        XCTAssertFalse(c.sessionDrives, "mốc mã cũ phải chạy mã cũ")
         let doc = ShadowDoc()
         c.testTarget = doc
         c.testAppID = "com.apple.TextEdit"
@@ -244,6 +247,28 @@ final class SessionCutoverTests: XCTestCase {
         ], autoFixed: 1)
         XCTAssertEqual(IpcMessage.decode(msg.jsonData), msg)
         XCTAssertNil(IpcMessage.decode(Data(#"{"type":"AssistReport","issues":[{"kind":1}],"auto_fixed":0}"#.utf8)))
+    }
+
+    /// SF-16c: controller tạo mặc định (không gán driver) DO SESSION điều khiển và gõ ra y như mã cũ;
+    /// `sessionDriveDefault = false` (test mã cũ) ⇒ mã cũ.
+    func testDefaultControllerIsSessionDrivenAndMatchesLegacy() throws {
+        try requireLayout()
+        let env = ProcessInfo.processInfo.environment
+        try XCTSkipIf(env["TEXTVN_SESSION_LEGACY"] == "1" || env["TEXTVN_SESSION_SHADOW"] == "1",
+                      "phiên đặt công tắc mã cũ")
+        let cfg = config("")
+        let c = TextVNInputController(server: nil, delegate: nil, client: nil)
+        XCTAssertTrue(c.sessionDrives, "SF-16c: session điều khiển mặc định")
+        let doc = ShadowDoc()
+        c.testTarget = doc
+        c.testAppID = "com.apple.TextEdit"
+        c.applyConfig(cfg)
+        let input = Self.corpus.map(\.0).joined()
+        try typeWithCtrlTaps(c, doc, input)
+        XCTAssertEqual(doc.text, try legacyText(cfg, input: input))
+        TextVNInputController.sessionDriveDefault = false
+        defer { TextVNInputController.sessionDriveDefault = true }
+        XCTAssertFalse(TextVNInputController(server: nil, delegate: nil, client: nil).sessionDrives)
     }
 
     /// `SessionExecutor` thuần: thứ tự thao tác lên client theo bảng ở đầu tệp.

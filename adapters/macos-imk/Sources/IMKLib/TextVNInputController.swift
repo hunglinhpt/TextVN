@@ -73,9 +73,11 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
     /// `textvn_session::shadow` qua `ime_shadow_*` (G22). nil trừ khi `TEXTVN_SESSION_SHADOW=1`
     /// (CI/dev) hoặc test gắn vào. Mã cũ vẫn là thứ duy nhất được áp.
     var engineShadow: EngineShadow?
-    /// SF-16 (cutover): session CÓ engine điều khiển gõ — nil = mã cũ. Lát 16b: bật bằng
-    /// `TEXTVN_SESSION_DRIVE=1` (hoặc test gán); 16c (đủ chữ mờ/trợ lý) đảo mặc định, `TEXTVN_SESSION_LEGACY=1` về mã cũ.
-    var sessionDriver: SessionDriver?
+    /// SF-16 (cutover): session CÓ engine điều khiển gõ — nil = mã cũ. Mặc định bật từ 16c
+    /// (`sessionDriveEnabled`); `TEXTVN_SESSION_LEGACY=1` về mã cũ một bản.
+    var sessionDriver: SessionDriver? {
+        didSet { configureSessionDriver() }
+    }
     /// SF-16: thực thi lệnh session lên client — dùng CHUNG `MarkedState` với mã cũ (nhánh riêng adapter vẫn thấy marked).
     lazy var sessionExec = SessionExecutor(marked: marked)
     /// SF-16c: timer do session hẹn (`IME_SCMD_TIMER_START` id ⇒ `Timer` native).
@@ -183,6 +185,7 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
         if Self.sessionDriveEnabled {
             sessionDriver = SessionDriver(config: cfgData.map(Self.engineConfig))
         }
+        Diagnostics.log(sessionDriver?.isActive == true ? "SF-16: session drives" : "SF-16: legacy path")
         Diagnostics.log("controller init — caps=\(caps)")
         ipc.delegate = self
         ipc.connect()
@@ -353,7 +356,18 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
 
         // 1a. Hỗ trợ Undo 1 bước khi bấm Cmd+Z ngay sau khi auto-fix (AS-060 / P4-6)
         if Self.isCmdZ(mods: mods, keyCode: event.keyCode) {
-            if handleAssistUndo(sender: sender) {
+            if let drv = sessionDriver, drv.isActive {
+                // SF-16c: hoàn tác 1 bước là luật session (`undo_key` Cmd+Z, cửa sổ, D12 trên chữ trước caret).
+                if let target = clientTarget(sender),
+                   let vk = KeyMapMacGenerated.canonicalVK(UInt32(event.keyCode)) {
+                    let now = Self.shadowMs(ProcessInfo.processInfo.systemUptime)
+                    sendSurrounding(drv, target: target, nowMs: now)
+                    if let cmds = drv.key(down: true, vk: vk, ch: 0, mods: mods, nowMs: now),
+                       runSession(cmds, target: target) == true {
+                        return true
+                    }
+                }
+            } else if handleAssistUndo(sender: sender) {
                 return true
             }
         } else {
@@ -775,6 +789,30 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
         if let cmds = drv.timer(id: id, nowMs: now) {
             runSession(cmds, target: target)
         }
+        // LOOP-1: việc tốn kém (kiểm câu lúc dừng gõ) chạy ở lượt runloop kế — phím đang chờ được xử lý trước.
+        DispatchQueue.main.async { [weak self] in self?.pollSessionIdle() }
+    }
+
+    /// LOOP-1 (P0-8 §7): chạy việc đường chậm của session trong ngân sách; còn việc ⇒ hẹn lượt kế.
+    func pollSessionIdle() {
+        guard let drv = sessionDriver, drv.isActive, let target = clientTarget(client()),
+              let r = drv.pollIdle(budgetUs: Self.idleBudgetUs,
+                                   nowMs: Self.shadowMs(ProcessInfo.processInfo.systemUptime)) else { return }
+        runSession(r.cmds, target: target)
+        if r.pending {
+            DispatchQueue.main.async { [weak self] in self?.pollSessionIdle() }
+        }
+    }
+
+    /// Ngân sách một lượt đường chậm (= chi phí khai báo của một lần kiểm câu, `ASSIST_CHECK_COST_US`).
+    static let idleBudgetUs: UInt32 = 10_000
+
+    /// SF-16c: driver mới (init / test gán) — đường chậm LOOP-1, bộ kiểm chính tả của OS, báo lại kill-switch.
+    private func configureSessionDriver() {
+        sessionAssistOn = nil
+        guard let drv = sessionDriver, drv.isActive else { return }
+        drv.setIdlePoll(true)
+        MacSpellProvider.shared.attach(to: drv)
     }
 
     private func sendSurrounding(_ drv: SessionDriver, target: TextTarget, nowMs: UInt64) {
@@ -803,13 +841,19 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
             guard let next = sessionTimers.min(by: { $0.value.fireDate < $1.value.fireDate }) else { return }
             next.value.invalidate()
             sessionTimerFired(next.key)
+            pollSessionIdle()
         }
     }
 
-    /// SF-16 lát 16b: `TEXTVN_SESSION_DRIVE=1` bật đường session (mặc định tắt tới 16c).
+    /// SF-16c: session điều khiển gõ MẶC ĐỊNH; mã cũ một bản sau `TEXTVN_SESSION_LEGACY=1` (hoặc
+    /// `TEXTVN_SESSION_SHADOW=1` — bóng so với mã cũ). `sessionDriveDefault` cho test mã cũ tắt.
     static var sessionDriveEnabled: Bool {
-        ProcessInfo.processInfo.environment["TEXTVN_SESSION_DRIVE"] == "1"
+        let env = ProcessInfo.processInfo.environment
+        return sessionDriveDefault && env["TEXTVN_SESSION_LEGACY"] != "1" && env["TEXTVN_SESSION_SHADOW"] != "1"
     }
+
+    /// Test của nhánh mã cũ (shadow, `processAssist`…) đặt `false` trong `setUp`.
+    static var sessionDriveDefault = true
 
     private func finishWordBeforeChord(_ sender: Any!) {
         commitBeforeHide(sender)

@@ -173,6 +173,11 @@ public final class MacSpellProvider {
         shadow.setSpellProvider(isAvailable ? makeCStruct() : nil)
     }
 
+    /// SF-16c: cùng provider cho engine trong session (như `register(with:)` của engine mã cũ).
+    public func attach(to driver: SessionDriver) {
+        driver.setSpellProvider(isAvailable ? makeCStruct() : nil)
+    }
+
     public func register(with engine: ImeEngine, force: Bool = false) -> Bool {
         guard isAvailable || force else {
             engine.setSpellProvider(nil, retainRef: nil)

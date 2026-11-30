@@ -1979,6 +1979,35 @@ pub extern "C" fn ime_session_set_context(
     )
 }
 
+/// Bộ kiểm chính tả của OS (`ime_os_spell_v1`, NULL = gỡ ⇒ từ điển dựng sẵn) thành từ điển cho Trợ lý — MỘT
+/// nguồn cho bóng (`ime_shadow_set_spell_provider`) và session (`ime_session_set_spell_provider`, SF-16c — G22).
+pub(crate) type SpellDict =
+    Option<std::sync::Arc<dyn textvn_assist::dict::Dictionary + Send + Sync>>;
+
+pub(crate) fn spell_dictionary(provider: *const ime_os_spell_v1) -> Result<SpellDict, i32> {
+    if provider.is_null() {
+        return Ok(None);
+    }
+    // SAFETY: adapter cấp provider hợp lệ trong lời gọi; struct được sao chép.
+    let p = unsafe { *provider };
+    if p.abi_version != IME_ABI_VERSION {
+        return Err(IME_ERR_ABI);
+    }
+    Ok(Some(std::sync::Arc::new(SharedSpellProvider(
+        CSpellProvider::new(p),
+    ))))
+}
+
+/// SF-16c (P4-13): bộ kiểm chính tả của OS cho Trợ lý của engine trong session (NULL = từ điển dựng sẵn) — như
+/// `ime_assist_set_spell_provider` của instance; adapter cutover gọi đúng chỗ mã cũ đăng ký provider.
+#[no_mangle]
+pub extern "C" fn ime_session_set_spell_provider(
+    s: *mut ime_session,
+    provider: *const ime_os_spell_v1,
+) -> i32 {
+    session_abi::ime_session_set_spell_provider_impl(s, provider)
+}
+
 /// SF-18 (G19): lưu hồ sơ học của engine do session sở hữu vào `config.json` ở `path` (UTF-8) — adapter cutover
 /// gọi đúng lúc mã cũ gọi `ime_style_profile_persist` (rời ô / định kỳ). Session không có engine ⇒ `IME_OK`.
 #[no_mangle]

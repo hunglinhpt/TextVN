@@ -420,6 +420,9 @@ int32_t      ime_session_set_client_caps(ime_session *s, uint32_t caps);
 int32_t      ime_session_set_context(ime_session *s, int32_t vi_on, int32_t secure, uint32_t role,
                                      uint32_t caps, int64_t engine_hint, const uint8_t *app_id,
                                      size_t app_id_len, int64_t strategy_hint, int32_t non_preedit);
+/* SF-16c (P4-13): bộ kiểm chính tả của OS cho Trợ lý của engine trong session (NULL = từ điển dựng sẵn) —
+ * cùng chuyển đổi với ime_shadow_set_spell_provider. Session không có engine ⇒ IME_OK. */
+int32_t      ime_session_set_spell_provider(ime_session *s, const ime_os_spell_v1 *provider);
 /* SF-18 (G19): lưu hồ sơ học của engine trong session vào config.json ở path (UTF-8) — cùng thân với
  * ime_style_profile_persist. Session không có engine ⇒ IME_OK. */
 int32_t      ime_session_style_persist(ime_session *s, const uint8_t *path, size_t path_len);

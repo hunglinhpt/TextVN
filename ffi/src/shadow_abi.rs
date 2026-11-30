@@ -251,19 +251,10 @@ pub(crate) fn set_spell_provider_impl(
     s: *mut ime_shadow,
     provider: *const crate::ime_os_spell_v1,
 ) -> i32 {
-    let dict: Option<std::sync::Arc<dyn textvn_assist::dict::Dictionary + Send + Sync>> =
-        if provider.is_null() {
-            None
-        } else {
-            // SAFETY: adapter cấp provider hợp lệ trong lời gọi; struct được sao chép.
-            let p = unsafe { *provider };
-            if p.abi_version != crate::IME_ABI_VERSION {
-                return crate::IME_ERR_ABI;
-            }
-            Some(std::sync::Arc::new(crate::SharedSpellProvider(
-                crate::CSpellProvider::new(p),
-            )))
-        };
+    let dict = match crate::spell_dictionary(provider) {
+        Ok(d) => d,
+        Err(rc) => return rc,
+    };
     with(s, |sh| {
         sh.set_assist_dictionary(dict);
         IME_OK

@@ -408,6 +408,8 @@ fn abi_exports() -> Vec<&'static str> {
         // SF-15c: năng lực client lúc chạy (xoá được chữ đã commit không).
         "ime_session_set_client_caps",
         "ime_session_set_context",
+        // SF-16c: bộ kiểm chính tả của OS cho Trợ lý trong session.
+        "ime_session_set_spell_provider",
         // SF-18: lưu hồ sơ học của engine trong session.
         "ime_session_style_persist",
         // LOOP-1 phần 2b: đường chậm của session.

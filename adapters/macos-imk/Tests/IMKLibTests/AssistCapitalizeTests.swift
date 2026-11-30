@@ -66,6 +66,17 @@ final class CapitalizeMockTarget: TextTarget {
 }
 
 final class AssistCapitalizeTests: XCTestCase {
+    // SF-16c: session điều khiển mặc định — lớp này kiểm nhánh MÃ CŨ (giữ một bản sau TEXTVN_SESSION_LEGACY=1).
+    override func setUp() {
+        super.setUp()
+        TextVNInputController.sessionDriveDefault = false
+    }
+
+    override func tearDown() {
+        TextVNInputController.sessionDriveDefault = true
+        super.tearDown()
+    }
+
 
     /// Câu có sẵn trong `corpus/assist/vi_basic.ass`:
     /// "Xin chào. bạn khỏe không" → `lowercase_sentence_start@10-11`.

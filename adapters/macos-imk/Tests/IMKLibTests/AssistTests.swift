@@ -66,6 +66,17 @@ final class AssistMockTarget: TextTarget {
 }
 
 final class AssistTests: XCTestCase {
+    // SF-16c: session điều khiển mặc định — lớp này kiểm nhánh MÃ CŨ (giữ một bản sau TEXTVN_SESSION_LEGACY=1).
+    override func setUp() {
+        super.setUp()
+        TextVNInputController.sessionDriveDefault = false
+    }
+
+    override func tearDown() {
+        TextVNInputController.sessionDriveDefault = true
+        super.tearDown()
+    }
+
 
     // ------------------------------------------------------------- 1. Config & Model
 
