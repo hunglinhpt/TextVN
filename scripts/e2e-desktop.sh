@@ -121,12 +121,14 @@ toggle_case() {
     xdotool key BackSpace
     sleep 0.3
     xdotool key --clearmodifiers ctrl+a Delete
-    sleep 0.3
+    # Debounce của textvn-session (>250 ms giữa 2 lần nhấn-thả modifier): chờ đủ xa sự kiện
+    # modifier của ctrl+a Delete để lần tap đầu không bị nuốt (GNOME Shell focus muộn).
+    sleep 0.9
     tap_ctrl_shift
-    sleep 0.4
+    sleep 0.6
     xdotool type --delay 90 -- "vieetj"
     xdotool key space
-    sleep 0.4
+    sleep 0.6
     tap_ctrl_shift
     sleep 0.4
     xdotool type --delay 90 -- "vieetj"
@@ -657,7 +659,11 @@ case "$DE" in
             [[ -n "$win" ]] || { cat "$T/editor.log"; echo "FAIL không thấy cửa sổ Kate" >&2; return 1; }
             sleep 1
             xdotool windowactivate --sync "$win" >/dev/null 2>&1 || true
+            # XIM context của Kate chỉ được tạo khi app thật sự nhận phím: gõ thăm probe
+            # rồi mới đổi engine — không có context thì fcitx5-remote -n trả rỗng (COMPAT-3).
             for _ in $(seq 1 10); do
+                xdotool type --delay 60 -- "x"
+                xdotool key BackSpace
                 fcitx5-remote -s textvn >/dev/null 2>&1 || true
                 [[ "$(fcitx5-remote -n 2>/dev/null)" == textvn ]] && break
                 sleep 0.5

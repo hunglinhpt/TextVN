@@ -35,12 +35,14 @@ Name=Default
 Default Layout=us
 DefaultIM=textvn
 
+# Items/0 = textvn: context MỚI (ví dụ XIM trên KDE/X11) nhận ngay textvn làm current IM,
+# không phụ thuộc DefaultIM hay fcitx5-remote -s (COMPAT-3 kde-plasma-x11).
 [Groups/0/Items/0]
-Name=keyboard-us
+Name=textvn
 Layout=
 
 [Groups/0/Items/1]
-Name=textvn
+Name=keyboard-us
 Layout=
 
 [GroupOrder]
