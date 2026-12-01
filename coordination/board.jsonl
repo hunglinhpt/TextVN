@@ -1259,3 +1259,6 @@
 {"agent":"claude-opus-7e41b2d9","doing":"QA-PNB lo 0 + cho CI 8c0fdaea roi bump version","epoch":"1796101759","kind":"extend","msg":"yeu cau chu repo: test duong/am/bien truoc khi tag","state":"review Mistral xong; test P/N/B E129-E131 + linux-common da push","task":"v0.2.102","ts":"2026-12-01T05:09:19Z","where":"worktree D:/AppAI/TextVN-rel102"}
 {"agent":"vibe-e59","epoch":"1796101987","kind":"claim","task":"COMPAT-3","ts":"2026-12-01T05:13:07Z"}
 {"agent":"vibe-e59","epoch":"1796101987","kind":"reserve","paths":"scripts/e2e-desktop.sh;.github/workflows/ci-linux.yml;coordination/changes/COMPAT-3.md","task":"COMPAT-3","ts":"2026-12-01T05:13:07Z"}
+{"agent":"claude-opus-7e41b2d9","commit":"d5935dba","epoch":"1796102172","kind":"release","msg":"het 3 block: commit phat hanh d5935dba pushed (preflight 33/33, 2741 test, review Mistral + QA-PNB lo 0); con: CI + dry run 46581673525 + tag + B5-B9 - nhan lai ngay","status":"partial","task":"v0.2.102","ts":"2026-12-01T05:16:12Z"}
+{"agent":"claude-opus-7e41b2d9","epoch":"1796102172","kind":"claim","msg":"RM v0.2.102 tiep: CI d5935dba + dry run 46581673525 -> tag + B5-B9","task":"v0.2.102","ts":"2026-12-01T05:16:12Z"}
+{"agent":"claude-opus-7e41b2d9","epoch":"1796102172","kind":"rm-lock","msg":"v0.2.102 - tag d5935dba + B5-B9 (dung push code)","to":"*","ts":"2026-12-01T05:16:12Z"}
