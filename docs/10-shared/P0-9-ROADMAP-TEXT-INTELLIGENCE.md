@@ -1,0 +1,134 @@
+# P0-9 — Lộ trình "bộ gõ tốt nhất": review tính năng hiện tại + kế hoạch cải tiến + tính năng mới
+
+> claude-opus-7e41b2d9 · 2026-12-01 · yêu cầu chủ repo: "review lại các tính năng hiện tại, lên plan và solution chi tiết
+> cải thiện hoặc thêm tính năng mới … hoàn thiện plan cũ xong thì làm thêm: bôi đen văn bản → menu chuột phải của hệ thống
+> → gọi kiểm tra chính tả + ngữ pháp, sửa được TOÀN BỘ văn bản, tận dụng tối đa sức mạnh OS + framework nền tảng".
+> Trạng thái: **kế hoạch** — thẻ thực thi ở §4 (nhận qua `cargo board`, G21). Mọi số liệu "hiện tại" lấy từ
+> `perf/quality/0.2.102.json` và mã nguồn tại `d5935dba`.
+
+## 0. Thứ tự (luật của tài liệu này)
+
+1. **Xong plan cũ trước** (§1): phát hành v0.2.102 → SF-23b-2 → LOOP-5d → QA-PNB (theo lô, song song) → COMPAT-3 (vibe-e59,
+   review chặt).
+2. Sau đó mới tính năng mới theo §3, **SEL (văn bản bôi đen + menu chuột phải) là ưu tiên số 1** (chủ repo nêu đích danh).
+3. Mọi thẻ: G22 (nghiệp vụ chỉ trong `core/`/`assist/`/`textvn-session`, adapter chỉ khai thác OS), G19 (Dream RSI không
+   tụt), G8 (không log chữ gõ), QA-PNB (test dương/âm/biên trong cùng commit), G20 (phát hành đủ quy trình).
+
+## 1. Review tính năng hiện tại — đo được gì, yếu ở đâu
+
+| Mảng | Hiện có (0.2.102) | Số đo / bằng chứng | Điểm yếu cần xử lý |
+|---|---|---|---|
+| Gõ tiếng Việt (Telex/VNI/VIQR/Simple Telex, 3 bảng mã) | Một engine Rust, một đường `textvn-session` trên TSF/IMK/IBus/Fcitx5/Wayland; 0 cấp phát ở engine | 14,29 triệu dòng so khác biệt byte-identical (0.2.101); `ime_key` p50 ~0,6 µs (ARM64 Windows) | Lớp session còn cấp phát (LOOP-5d: 570 ⇒ 250 / 60 phím) |
+| Dự đoán chữ mờ (P7) | trie + frecency + sub-word, học hồ sơ | **precision 17,6 %** (2241 gợi ý sai), KSR 7,3 % (VI 7,9 % · EN 5,7 %), 395 chấp nhận | 82 % chữ mờ hiện ra là SAI ⇒ nhiễu thị giác; KSR thấp so với tiềm năng |
+| Trợ lý ngữ pháp/chính tả | Mode 1 (gợi ý), Mode 2 (tự sửa câu an toàn), Ctrl+Space, hoàn tác 5 s, OS spell (Windows `ISpellChecker`, macOS `NSSpellChecker`) | **recall 83,7 %**, FP 0 trên câu sạch | Chỉ theo CÂU đang gõ (≤ 256 ký tự); không sửa được đoạn/toàn văn bản đã có sẵn; Linux không có OS spell provider |
+| Văn bản bôi đen | Windows: bôi đen bằng phím (Shift+mũi tên) 3..256 ký tự ⇒ popup "Sửa tất cả" (`selection_check.rs`); Ctrl+Shift+F9 chuyển mã vùng chọn (3 OS) | e2e `tools/win/e2e-assist-apps.ps1` | Không có trên macOS/Linux; không bôi bằng chuột; trần 256 ký tự; **không có mục menu chuột phải của hệ thống** |
+| Đa nền tảng | Windows x64/ARM64/x86 (TSF), macOS universal (IMK), Linux IBus/Fcitx5/Wayland, 8 họ distro | CI gõ thật Windows/Linux; macOS XCTest | Windows ARM64 chưa gõ thật trên CI (E89); GNOME Shell/KDE chưa có e2e thật (COMPAT-3); chưa Authenticode/notarization (việc của chủ repo) |
+| Chất lượng | 279 mã lỗi có bằng chứng (REG-1), preflight 33 bước | 2741 test workspace | Nhiều mã chỉ có test "đường đúng" ⇒ QA-PNB |
+
+## 2. Cải tiến tính năng hiện có (sau plan cũ)
+
+### PRED-1 · Chữ mờ chỉ hiện khi đủ tự tin (precision 17,6 % ⇒ ≥ 35 %, KSR không tụt)
+- **Vì sao:** chữ mờ sai là nhiễu (mắt phải bỏ qua 2241 lần trên corpus); IME tốt nhất hiện ÍT nhưng ĐÚNG.
+- **Giải pháp:** điểm tin cậy cho từng ứng viên (tần suất frecency, độ dài phần nối, khớp ngữ cảnh 2 từ trước, ngôn ngữ
+  của từ — RSI-7) ⇒ ngưỡng hiện học từ chính bench Dream RSI (`tools/bench dream-rsi`): chọn ngưỡng tối đa hoá
+  `KSR − λ·nhiễu`; ngưỡng là dữ liệu sinh (`cargo xtask gen-*`), không hằng số tay. Người dùng đã từ chối một gợi ý ở ngữ
+  cảnh đó (bảng phạt RSI-5) ⇒ hạ điểm.
+- **Đo / gate:** `quality-score` thêm gate precision ≥ 35 % và KSR không tụt (G19c); test biên ngưỡng (đúng ngưỡng hiện,
+  dưới 1 bậc không hiện).
+
+### PRED-2 · Hoàn tất cụm từ + từ ghép theo hồ sơ (KSR 7,3 % ⇒ ≥ 10 %)
+- Cụm 2–4 từ người dùng hay gõ (đã học trong hồ sơ, `valid_style_text` ≤ 4 từ) được đề xuất NỐI TIẾP sau khi chấp nhận một
+  từ (chuỗi Tab — `max_chain` hiện 2); dự đoán từ kế tiếp (next-word) ở ranh giới từ, chỉ khi điểm tin cậy cao (PRED-1).
+- Gate: KSR + precision trên tập đánh giá tách (RSI-2), không rò rỉ (eval-leak).
+
+### ASSIST-1 · Trợ lý recall 83,7 % ⇒ ≥ 90 %, FP vẫn 0
+- Nhóm lỗi tiếng Việt phổ biến còn sót: s/x, ch/tr, d/gi/r, dấu hỏi/ngã, l/n — dùng n-gram ngữ cảnh + từ điển âm tiết +
+  OS spell (đã có Windows/macOS) để XẾP HẠNG ứng viên, chỉ báo khi chênh lệch điểm vượt ngưỡng (giữ FP 0).
+- Linux: provider chính tả OS qua **Enchant-2** (Hunspell/Nuspell `vi_VN` nếu cài) — cùng C ABI `ime_os_spell_v1` như
+  macOS (G22), fail-open khi không có từ điển.
+- Gate: corpus lỗi có nhãn + corpus câu sạch (FP), mỗi lớp lỗi một bộ test dương/âm/biên.
+
+### PERF-3 · Ngân sách độ trễ đầu-cuối mỗi OS
+- Đo p50/p99 từ sự kiện phím OS ⇒ chữ hiện (TSF edit session, IMK `setMarkedText`, IBus `commit_text`) bằng trace có mốc
+  thời gian (không nội dung — G8); ngân sách p99 ≤ 1 ms phần TextVN; gate trong bench theo target (PERF-1 đã có baseline).
+- LOOP-5d (0 cấp phát session) là bước đầu.
+
+## 3. Tính năng mới
+
+### SEL · Kiểm tra + sửa chính tả/ngữ pháp TOÀN BỘ văn bản bôi đen — menu chuột phải của hệ thống (ưu tiên số 1)
+
+**Mục tiêu người dùng:** bôi đen bất kỳ đoạn/toàn văn bản (chuột hoặc phím, không giới hạn 256 ký tự) trong bất kỳ ứng
+dụng ⇒ chuột phải ⇒ "TextVN: Kiểm tra & sửa chính tả, ngữ pháp" (hoặc phím tắt) ⇒ xem danh sách thay đổi (giữ/bỏ từng mục)
+⇒ "Áp dụng" thay đúng vùng chọn, **hoàn tác một bước** bằng Ctrl+Z/⌘Z của ứng dụng. Offline, không gửi chữ đi đâu (G8).
+
+**SEL-1 · Lõi kiểm tra cả văn bản (Rust, một nguồn — G22) (L)**
+- `assist::document`: tách đoạn/câu (dấu câu tiếng Việt, xuống dòng, danh sách, trích dẫn, URL/email/mã nguồn/số liệu được
+  bỏ qua), chạy pipeline trợ lý hiện có cho từng câu (cùng luật Mode 1/2, OS spell provider), gộp thành danh sách `Edit {span
+  byte+UTF-16, cũ, mới, loại, độ tin cậy, tự sửa an toàn?}` không chồng lấn, ổn định khi áp từng phần.
+- API: `textvn_session::document_check(text, policy) -> DocumentReport` + C ABI `ime_document_check_v1` (Swift/C) — kết quả
+  UTF-8 + bảng offset UTF-16 (IMK/TSF cần UTF-16).
+- Ngân sách: 10 000 ký tự ≤ 50 ms trên x64 (bench + gate PERF), trần cứng 200 000 ký tự (quá ⇒ báo, không treo); chạy ngoài
+  luồng UI.
+- QA-PNB: dương (đoạn nhiều lỗi), âm (văn bản sạch ⇒ 0 sửa, mã nguồn/URL/số không bị đụng, tiếng Anh xen kẽ), biên (0/1 ký
+  tự, đúng trần, emoji 4 byte, CRLF/LF, câu không dấu chấm cuối).
+
+**SEL-2 · macOS — Services menu (chuột phải ▸ Services) (M)**
+- Cơ chế OS: **NSServices** khai trong `Info.plist` của app thanh menu (`packaging/macos/Info-App.plist`): `NSMessage`
+  `fixSpellingAndGrammar`, `NSSendTypes`/`NSReturnTypes` = `public.utf8-plain-text`, `NSMenuItem` "TextVN — Sửa chính tả &
+  ngữ pháp", `NSKeyEquivalent` tuỳ chọn. Mọi ô văn bản Cocoa/WebKit có vùng chọn tự hiện mục này trong menu chuột phải
+  (Services) và menu Ứng dụng ▸ Services; dịch vụ trả chữ đã sửa ⇒ **ứng dụng tự thay vùng chọn** (undo của app).
+- Kèm cửa sổ xem trước (SwiftUI) liệt kê thay đổi; NSSpellChecker làm provider như hiện tại. `NSUpdateDynamicServices()` khi
+  cài; bật mặc định trong System Settings ▸ Keyboard ▸ Shortcuts ▸ Services (hướng dẫn trong app nếu macOS tắt sẵn).
+- Kiểm: XCTest gọi handler service với `NSPasteboard` giả (dương/âm/biên); CI macOS.
+
+**SEL-3 · Windows — đường vùng chọn trong TSF + mục menu chuột phải của Explorer cho tệp (L)**
+- Thực tế nền tảng: Windows **không có** điểm mở rộng menu chuột phải cho VÙNG CHỌN văn bản của mọi ứng dụng. Vì vậy:
+  1. **Trong ứng dụng gõ (TSF)**: mở rộng `selection_check.rs` — bỏ trần 256 ký tự (dùng SEL-1), nhận cả vùng bôi bằng chuột khi
+     người dùng bấm phím tắt **Ctrl+Shift+F7** (mặc định đổi được) hoặc mục "Kiểm tra vùng chọn" trên **menu chuột phải của
+     icon TextVN ở khay / thanh ngôn ngữ (Language Bar `ITfLangBarItemButton::InitMenu`)**; đọc/thay qua `ITfRange` (app
+     TSF-aware: Word, Notepad mới, Edge/Chrome) và đường CUAS hiện có (`cuas.rs`) cho ô EDIT/WinForms/Delphi. Thay vùng chọn
+     bằng MỘT `SetText` ⇒ một bước Ctrl+Z.
+  2. **App không cung cấp vùng chọn qua TSF**: đọc vùng chọn bằng **UI Automation `TextPattern`/`TextPattern2`** (trình duyệt,
+     WPF, UWP) — chỉ đọc + xem trước; áp dụng khi app cho `ValuePattern`/TSF, còn không ⇒ nút "Chép bản đã sửa" (clipboard),
+     không bơm phím giả (chính sách không hook/inject, Farch-3).
+  3. **Menu chuột phải của Explorer** (Windows 11 menu mới, qua `IExplorerCommand` + sparse package/MSIX đã có
+     `.msixbundle`): "TextVN: Kiểm tra chính tả & ngữ pháp" cho tệp `.txt`/`.md`/`.docx` ⇒ báo cáo + bản đã sửa (không ghi đè
+     tệp gốc nếu người dùng không chọn).
+- Kiểm: unit SEL-1 + e2e `tools/win/e2e-assist-apps.ps1` thêm ca bôi chuột + phím tắt (Notepad, WordPad, ô EDIT, trình duyệt
+  qua UIA chỉ đọc); test đăng ký `IExplorerCommand` trong `test-installer.ps1`.
+
+**SEL-4 · Linux — IBus/Fcitx5 vùng chọn + hành động trên vùng chọn của desktop (M)**
+- Trong ứng dụng gõ: IBus/Fcitx5 có **surrounding text kèm anchor** (đã dùng cho Ctrl+Shift+F9 — `lc_selection_slice`) ⇒ cùng
+  phím tắt Ctrl+Shift+F7 ⇒ SEL-1 ⇒ bảng xem trước (cửa sổ cài đặt GTK/Qt hiện có) ⇒ `delete_surrounding_text` + `commit_text`.
+  Wayland (input-method-v2) dùng `surrounding_text` tương tự.
+- Menu chuột phải: KDE — **Dolphin service menu** (`.desktop` trong `kio/servicemenus`) cho tệp văn bản + hành động
+  Klipper cho vùng chọn (X11 PRIMARY); GNOME — Nautilus script/extension cho tệp. Vùng chọn trong mọi app GTK/Qt không có
+  điểm mở rộng chuẩn ⇒ phím tắt là đường chính (ghi rõ trong tài liệu, không hứa điều OS không hỗ trợ).
+- Kiểm: `test_compose.c`/`test_drive.c` (cắt vùng chọn + áp), e2e IBus/Fcitx5 bôi đen + phím tắt.
+
+**SEL-5 · Xem trước + áp dụng an toàn (dùng chung nguyên lý UI — `docs/release/ui-spec.md`) (M)**
+- Danh sách thay đổi (cũ → mới, loại lỗi, độ tin cậy), tick từng mục, "Áp dụng tất cả an toàn", "Bỏ qua"; vùng chọn đổi
+  trong lúc xem ⇒ huỷ (D12: chỉ áp khi chữ trong vùng vẫn đúng như lúc kiểm). Một nguồn chữ UI (`data/ui`, `gen-ui`).
+- Dream RSI: đếm số lỗi được sửa qua SEL (bộ đếm, không nội dung — G8) vào báo cáo khay.
+
+### Ý tưởng tiếp theo (cần chủ repo duyệt trước khi lập thẻ)
+- **Gợi ý viết lại câu cục bộ** (văn phong trang trọng/thân mật) — chỉ khi chạy được offline trong ngân sách bộ nhớ.
+- **Gõ tắt thông minh theo ngữ cảnh ứng dụng** (per-app macro sets).
+- **Đồng bộ hồ sơ học giữa máy** qua tệp xuất/nhập mã hoá (không dịch vụ đám mây).
+
+## 4. Thẻ thực thi (nhận qua `cargo board claim`, báo cáo G25)
+
+| Thẻ | Cỡ | Phụ thuộc | Nghiệm thu |
+|---|---|---|---|
+| SF-23b-2 | M | v0.2.102 | phần thuần mã cũ TSF gỡ; mã REG-1 trỏ sang test session tương đương |
+| LOOP-5d | M | — | 0 cấp phát `textvn-session` trên đường phím (gate đếm cấp phát) |
+| QA-PNB lô 1..N | L | — | mỗi lô 20–30 mã có test dương/âm/biên; `docs/specs/test-matrix-pnb.md` |
+| PRED-1 | M | RSI-7 | precision ≥ 35 %, KSR không tụt, gate trong `quality-score` |
+| PRED-2 | M | PRED-1 | KSR ≥ 10 % trên tập đánh giá tách |
+| ASSIST-1 | L | — | recall ≥ 90 %, FP 0; Linux Enchant provider |
+| PERF-3 | M | LOOP-5d | p99 ≤ 1 ms phần TextVN, gate theo target |
+| SEL-1 | L | QA-PNB lô 0 | `document_check` + C ABI, bench 10 000 ký tự ≤ 50 ms |
+| SEL-2 | M | SEL-1 | Services menu macOS, XCTest + CI |
+| SEL-3 | L | SEL-1 | Windows phím tắt + Language Bar menu + UIA đọc + Explorer `IExplorerCommand`, e2e |
+| SEL-4 | M | SEL-1 | Linux IBus/Fcitx5 phím tắt + KDE/GNOME menu tệp, e2e |
+| SEL-5 | M | SEL-2/3/4 | UI xem trước chung, D12 khi áp, bộ đếm Dream RSI |
