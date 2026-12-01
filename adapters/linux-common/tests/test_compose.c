@@ -173,36 +173,36 @@ static void test_document_fix_selection_pnb(void) {
 
     /* Dương: đoạn dài > 300 byte nhiều lỗi, giữ emoji/CRLF/URL. */
     const char *doc =
-        "\xf0\x9f\x9a\x80 T\xc3\xb4i t\xc3\xb4i \xc4\x91i h\xe1\xbb\x8dc r\xe1\xba\xa5t vui m\xe1\xbb\x97i ng\xc3\xa0y .\r\n"
+        "\xf0\x9f\x9a\x80 T\xc3\xb4i t\xc3\xb4i \xc4\x91i h\xe1\xbb\x8d" "c r\xe1\xba\xa5t vui m\xe1\xbb\x97i ng\xc3\xa0y .\r\n"
         "xem b\xc3\xa1o c\xc3\xa1o t\xe1\xba\xa1i https://example.com/a.b nh\xc3\xa9 .\r\n"
         "h\xc3\xb4m nay tr\xe1\xbb\x9di \xc4\x91\xe1\xba\xb9p l\xe1\xba\xafm v\xc3\xa0 ch\xc3\xbang t\xc3\xb4i c\xc5\xa9ng r\xe1\xba\xa5t vui khi g\xe1\xba\xb7p nhau t\xe1\xba\xa1i th\xc6\xb0 vi\xe1\xbb\x87n .\r\n"
-        "c\xc3\xa1c b\xe1\xba\xa1n c\xe1\xba\xa7n ki\xe1\xbb\x83m tra k\xe1\xbb\xb9 ng\xe1\xbb\xaf ph\xc3\xa1p  v\xc3\xa0 ch\xc3\xadnh t\xe1\xba\xa3 tr\xc6\xb0\xe1\xbb\x9bc khi g\xe1\xbb\xad"
+        "c\xc3\xa1" "c b\xe1\xba\xa1n c\xe1\xba\xa7n ki\xe1\xbb\x83m tra k\xe1\xbb\xb9 ng\xe1\xbb\xaf ph\xc3\xa1p  v\xc3\xa0 ch\xc3\xadnh t\xe1\xba\xa3 tr\xc6\xb0\xe1\xbb\x9b" "c khi g\xe1\xbb\xad"
         "i b\xe1\xba\xa3n cu\xe1\xbb\x91i c\xc3\xb9ng !";
     assert(strlen(doc) > 300u);
     assert(lc_document_fix_selection(inst, doc, strlen(doc), 0, &fixed, &fixed_len) == 1);
     assert(fixed != NULL && fixed_len == strlen(fixed));
-    assert(strstr(fixed, "\xf0\x9f\x9a\x80 T\xc3\xb4i \xc4\x91i h\xe1\xbb\x8dc") != NULL);
+    assert(strstr(fixed, "\xf0\x9f\x9a\x80 T\xc3\xb4i \xc4\x91i h\xe1\xbb\x8d" "c") != NULL);
     assert(strstr(fixed, "https://example.com/a.b") != NULL);
     assert(strstr(fixed, "Xem b\xc3\xa1o c\xc3\xa1o") != NULL);
     free(fixed);
     fixed = NULL;
 
     /* Âm: văn bản sạch + URL + fenced code + tham số NULL/rỗng ⇒ 0, out_utf8 = NULL. */
-    const char *clean = "T\xc3\xb4i \xc4\x91i h\xe1\xbb\x8dc t\xe1\xba\xa1i https://example.com/a.b.\n```\ntoi toi .\n```\n";
+    const char *clean = "T\xc3\xb4i \xc4\x91i h\xe1\xbb\x8d" "c t\xe1\xba\xa1i https://example.com/a.b.\n```\ntoi toi .\n```\n";
     assert(lc_document_fix_selection(inst, clean, strlen(clean), 0, &fixed, &fixed_len) == 0);
     assert(fixed == NULL && fixed_len == 0);
     assert(lc_document_fix_selection(inst, "", 0, 0, &fixed, &fixed_len) == 0);
     assert(lc_document_fix_selection(inst, NULL, 5, 0, &fixed, &fixed_len) == 0);
 
     /* Biên: fragment_start bỏ viết hoa đầu đoạn có khoảng trắng dẫn đầu. */
-    const char *frag = "  \xc4\x91i h\xe1\xbb\x8dc vui.";
+    const char *frag = "  \xc4\x91i h\xe1\xbb\x8d" "c vui.";
     assert(lc_document_fix_selection(inst, frag, strlen(frag), 0, &fixed, &fixed_len) == 0);
     assert(fixed == NULL);
 
     /* Biên: NULL inst vẫn chạy được với từ điển dựng sẵn. */
-    const char *repeat = "t\xc3\xb4i t\xc3\xb4i \xc4\x91i h\xe1\xbb\x8dc .";
+    const char *repeat = "t\xc3\xb4i t\xc3\xb4i \xc4\x91i h\xe1\xbb\x8d" "c .";
     assert(lc_document_fix_selection(NULL, repeat, strlen(repeat), 1, &fixed, &fixed_len) == 1);
-    assert(strcmp(fixed, "t\xc3\xb4i \xc4\x91i h\xe1\xbb\x8dc.") == 0);
+    assert(strcmp(fixed, "t\xc3\xb4i \xc4\x91i h\xe1\xbb\x8d" "c.") == 0);
     free(fixed);
 
     ime_instance_free(inst);
