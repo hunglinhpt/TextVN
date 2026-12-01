@@ -686,9 +686,10 @@ case "$DE" in
             start_kate_probe() { # $1 = giá trị QT_IM_MODULE
                 pkill -f "kate $T/doc.txt" 2>/dev/null || true
                 sleep 0.5
-                QT_IM_MODULE="$1" kate "$T/doc.txt" >>"$T/editor.log" 2>&1 &
+                QT_QPA_PLATFORM=xcb QT_DEBUG_PLUGINS=1 QT_IM_MODULE="$1" kate "$T/doc.txt" >>"$T/editor.log" 2>&1 &
                 local w kp i
                 w="$(timeout 30 xdotool search --sync --onlyvisible --class kate | head -n1 || true)"
+                echo "--- probe QT_IM_MODULE=$1 win=$w kate=$(pgrep -a kate | head -1 || echo none)"
                 [[ -n "$w" ]] || return 1
                 sleep 1
                 xdotool windowactivate --sync "$w" >/dev/null 2>&1 || true
@@ -707,6 +708,8 @@ case "$DE" in
                     fi
                     sleep 0.5
                 done
+                echo "--- probe $1 that bai: activewin=$(xdotool getactivewindow getwindowname 2>/dev/null || echo none) IM=[$(fcitx5-remote -n 2>&1)]"
+                grep -aiE "inputcontext|fcitx|xim" "$T/editor.log" | tail -n 8 || true
                 return 1
             }
             local win
