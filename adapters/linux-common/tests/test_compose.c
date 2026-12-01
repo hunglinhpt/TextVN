@@ -1,0 +1,257 @@
+/* test_compose.c — tiện ích dùng chung IBus/Fcitx5 CÒN SỐNG sau SF-23a-2 (`lc_compose.h`)
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ *
+ * SF-23a-2 gỡ mô hình preedit C cũ (luồng gõ do `textvn_session` quyết qua `lc_drive.h`) nhưng GIỮ các tiện ích mà
+ * engine.c / engine.cpp vẫn gọi mỗi ngày: nạp config.json (`lc_config_sync`), state.json chung với khay
+ * (`lc_state_*`), hotkey + cắt vùng bôi đen chuyển mã (R2-139), nhãn chữ mờ có cổng (R2-134/136), phím của danh sách
+ * gợi ý sống (R2-129), tìm binary cài đặt, VK của modifier. Bản SF-23a-2 đầu tiên xoá cả test của các hàm còn sống
+ * này (review 2026-12-01) ⇒ khôi phục tại đây, chỉ phần còn sống, chạy với engine Rust THẬT (libtextvn_ffi).
+ */
+
+#define _POSIX_C_SOURCE 200809L
+
+#include "lc_compose.h"
+
+#include <assert.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+static ime_instance *engine_with(const char *cfg) {
+    ime_instance *inst = NULL;
+    int32_t rc = ime_instance_new((const uint8_t *)cfg, strlen(cfg), &inst);
+    assert(rc == IME_OK && inst);
+    return inst;
+}
+
+static void write_file(const char *path, const char *text) {
+    FILE *f = fopen(path, "wb");
+    assert(f && fwrite(text, 1, strlen(text), f) == strlen(text));
+    fclose(f);
+}
+
+/* E106 + D16: `lc_config_sync` nạp config.json vào engine + trạng thái adapter (chỉ khi file đổi; file hỏng ⇒ giữ
+ * config cũ — P0-3 §1.3). */
+static void test_config_sync(void) {
+    char path[] = "/tmp/textvn_cfg_XXXXXX";
+    int fd = mkstemp(path);
+    assert(fd >= 0);
+    close(fd);
+    write_file(path, "{\"config_version\":1,\"method\":\"vni\",\"auto_capitalize\":false}");
+
+    ime_instance *inst = engine_with("{\"config_version\":1,\"auto_capitalize\":false}");
+    lc_config_state st;
+    memset(&st, 0, sizeof(st));
+    /* D16: chưa nạp config ⇒ auto_capitalize hiệu lực = mặc định schema (1). */
+    assert(lc_assist_auto_capitalize_enabled(&st) == 1);
+    assert(lc_config_sync(inst, &st, path) == 1);
+    assert(lc_config_sync(inst, &st, path) == 0 && "không đổi → không nạp lại");
+    assert(st.loaded == 1);
+    assert(st.auto_capitalize == 0);
+    assert(lc_assist_auto_capitalize_enabled(&st) == 0);
+    assert(st.allow_macro_when_vi_off == 0);
+    assert(st.assist_idle_ms == 0 && "E106: thiếu khoá idle_ms ⇒ 0 = dùng mặc định chung");
+    assert(lc_config_sync(inst, &st, "/nonexistent/config.json") == 0);
+    assert(lc_config_sync(NULL, &st, path) == 0);
+
+    /* Đổi file (kích thước khác) ⇒ nạp lại; khoá thiếu ⇒ mặc định schema. */
+    write_file(path, "{\"config_version\":1,\"method\":\"vni\",\"allow_macro_when_vi_off\":true,"
+                     "\"math\":{\"enabled\":true},\"assist\":{\"mode\":\"autocorrect\",\"display\":{\"idle_ms\":300}}}");
+    assert(lc_config_sync(inst, &st, path) == 1);
+    assert(st.allow_macro_when_vi_off == 1);
+    assert(st.math_enabled == 1);
+    assert(st.auto_capitalize == 1 && "thiếu khoá ⇒ mặc định schema = bật (D16)");
+    assert(st.assist_mode == LC_ASSIST_MODE_AUTOCORRECT);
+    /* E106: bộ gõ đọc `assist.display.idle_ms` (trước đây cứng 1 s, bỏ qua cài đặt). */
+    assert(st.assist_idle_ms == 300);
+
+    /* Config hỏng: engine giữ config cũ → cờ cũng giữ nguyên. */
+    write_file(path, "{oops");
+    assert(lc_config_sync(inst, &st, path) == 1);
+    assert(st.allow_macro_when_vi_off == 1);
+    assert(st.auto_capitalize == 1);
+    assert(st.assist_idle_ms == 300);
+    ime_instance_free(inst);
+    unlink(path);
+}
+
+/* state.json chung với khay: bật/tắt tiếng Việt — đọc mặc định khi chưa có file, ghi tạo cả thư mục cha, đồng bộ chỉ
+ * khi file đổi, giữ khoá khác (`apps{}` của khay Windows / người dùng). */
+static void test_state_file(void) {
+    char dir[] = "/tmp/textvn_state_XXXXXX";
+    assert(mkdtemp(dir));
+    char path[256];
+    snprintf(path, sizeof(path), "%s/sub/state.json", dir);
+
+    assert(lc_state_read_enabled(path, 1) == 1 && "chưa có file → mặc định");
+    assert(lc_state_read_enabled(path, 0) == 0);
+    lc_config_state st;
+    memset(&st, 0, sizeof(st));
+    int enabled = 1;
+    assert(lc_state_sync(&st, path, &enabled) == 0);
+
+    assert(lc_state_write_enabled(path, 0) == 0 && "tạo cả thư mục cha");
+    assert(lc_state_read_enabled(path, 1) == 0);
+    assert(lc_state_sync(&st, path, &enabled) == 1 && enabled == 0);
+    assert(lc_state_sync(&st, path, &enabled) == 0);
+
+    write_file(path, "{\"global_enabled\":false,\"apps\":{\"x\":true}}");
+    assert(lc_state_write_enabled(path, 1) == 0);
+    FILE *f = fopen(path, "rb");
+    char buf[512] = {0};
+    assert(f && fread(buf, 1, sizeof(buf) - 1, f) > 0);
+    fclose(f);
+    assert(strstr(buf, "\"apps\"") && strstr(buf, "\"global_enabled\": true"));
+    assert(lc_state_sync(&st, path, &enabled) == 1 && enabled == 1);
+
+    char cmd[300];
+    snprintf(cmd, sizeof(cmd), "rm -rf %s", dir);
+    assert(system(cmd) == 0);
+}
+
+/* E125: công tắc Trợ lý của khay nằm trong state.json (`assist_enabled`). */
+static void test_assist_state_file(void) {
+    char dir[] = "/tmp/textvn_state_assist_XXXXXX";
+    assert(mkdtemp(dir));
+    char path[300];
+    snprintf(path, sizeof(path), "%s/state.json", dir);
+
+    assert(lc_state_read_assist_enabled(path, 0) == 0);
+    assert(lc_state_read_assist_enabled(path, 1) == 1);
+    lc_config_state st;
+    memset(&st, 0, sizeof(st));
+    int assist_en = 0;
+    assert(lc_state_sync_assist(&st, path, &assist_en) == 0);
+
+    assert(lc_state_write_assist_enabled(path, 1) == 0);
+    assert(lc_state_read_assist_enabled(path, 0) == 1);
+    assert(lc_state_sync_assist(&st, path, &assist_en) == 1 && assist_en == 1);
+    assert(lc_state_write_assist_enabled(path, 0) == 0);
+    assert(lc_state_read_assist_enabled(path, 1) == 0);
+    /* Hai khoá cùng tệp không ghi đè nhau. */
+    assert(lc_state_write_enabled(path, 0) == 0);
+    assert(lc_state_read_assist_enabled(path, 1) == 0);
+    assert(lc_state_read_enabled(path, 1) == 0);
+
+    char cmd[300];
+    snprintf(cmd, sizeof(cmd), "rm -rf %s", dir);
+    assert(system(cmd) == 0);
+}
+
+/* R2-139: Ctrl+Shift+F9 = chuyển mã vùng bôi đen; Ctrl+F9 / Shift+F9 (Recall) và Ctrl+Shift+Space (toggle) KHÔNG. */
+static void test_transcode_hotkey(void) {
+    assert(lc_is_transcode_hotkey(0xffc6u, 1, 0, 1, 0) == 1); /* Ctrl+Shift+F9 */
+    assert(lc_is_transcode_hotkey(0xffc6u, 1, 1, 1, 0) == 0); /* + Alt */
+    assert(lc_is_transcode_hotkey(0xffc6u, 1, 0, 1, 1) == 0); /* + Super */
+    assert(lc_is_transcode_hotkey(0xffc6u, 1, 0, 0, 0) == 0); /* Ctrl+F9 (Recall) */
+    assert(lc_is_transcode_hotkey(0xffc6u, 0, 0, 1, 0) == 0); /* Shift+F9 (Recall) */
+    assert(lc_is_transcode_hotkey(0xffc6u, 0, 0, 0, 0) == 0); /* F9 trần */
+    assert(lc_is_transcode_hotkey(0xffc7u, 1, 0, 1, 0) == 0); /* F10 ≠ F9 */
+    assert(lc_is_transcode_hotkey(0x20u, 1, 0, 1, 0) == 0);   /* Ctrl+Shift+Space = toggle */
+}
+
+/* R2-139: cắt vùng bôi đen theo ranh giới UTF-8; không bao giờ xoá chữ SAU caret; dữ liệu lệch ⇒ fail-safe. */
+static void test_transcode_selection_slice(void) {
+    lc_selection_info info;
+
+    const char *ascii = "Tieng Viet";
+    assert(lc_selection_slice(ascii, 10, 6, 64000, &info) == 1);
+    assert(info.start_byte == 6 && info.byte_len == 4 && info.char_len == 4);
+    assert(info.del_offset == -4); /* 6 − 10 */
+
+    const char *utf8 = "Di h\xe1\xbb\x99" "c."; /* "Di học." */
+    assert(lc_selection_slice(utf8, 7, 4, 64000, &info) == 1);
+    assert(info.start_byte == 4 && info.byte_len == 5 && info.char_len == 3);
+    assert(info.del_offset == -3);
+
+    /* Chọn ngược (anchor > cursor): start = cursor ⇒ del_offset == 0; luôn ∈ {0, −char_len}. */
+    assert(lc_selection_slice(ascii, 6, 10, 64000, &info) == 1);
+    assert(info.start_byte == 6 && info.char_len == 4 && info.del_offset == 0);
+    assert(info.del_offset == 0 || info.del_offset == -(long)info.char_len);
+
+    assert(lc_selection_slice(ascii, 5, 5, 64000, &info) == 0);  /* không có selection */
+    assert(lc_selection_slice(ascii, 10, 0, 3, &info) == 0);     /* vượt trần */
+    assert(lc_selection_slice(ascii, 99, 6, 64000, &info) == 0); /* cursor ngoài text */
+    assert(lc_selection_slice("ab\xc3", 3, 1, 64000, &info) == 0); /* UTF-8 lỗi */
+    assert(lc_selection_slice(NULL, 1, 0, 64000, &info) == 0);
+}
+
+/* R2-131/R2-134/R2-136 + SF-4: chữ mờ hiện kèm nhãn Tab; mọi cổng do session đặt (bảng Trợ lý, ô mật khẩu,
+ * terminal) ⇒ ẩn; chữ rỗng/khoảng trắng hoặc bộ đệm không đủ ⇒ không vẽ. */
+static void test_preview_label_gated(void) {
+    char out[256];
+    assert(lc_preview_label_gated(" phan mem", 0u, out, sizeof(out)) == 1);
+    assert(strcmp(out, "\xe2\x87\xa5 phan mem") == 0);
+    assert(lc_preview_label_gated("   ", 0u, out, sizeof(out)) == 0);
+    char tiny[4];
+    assert(lc_preview_label_gated("phan mem", 0u, tiny, sizeof(tiny)) == 0);
+    assert(lc_preview_label_gated("phan mem", IME_GHOST_ASSIST_VISIBLE, out, sizeof(out)) == 0);
+    assert(lc_preview_label_gated("phan mem", IME_GHOST_SECURE | IME_GHOST_TERMINAL, out, sizeof(out)) == 0);
+    assert(lc_preview_label_gated(NULL, 0u, out, sizeof(out)) == 0);
+}
+
+/* R2-129: phím khi danh sách gợi ý SỐNG đang hiện — không chiếm phím gõ; Alt+1..3 áp, Esc đóng, phím khác bỏ. */
+static void test_assist_live_key(void) {
+    assert(lc_assist_live_key('a', 0, 0, 0) == LC_LIVE_KEEP);
+    assert(lc_assist_live_key('1', 0, 0, 0) == LC_LIVE_KEEP); /* số trần = gõ số */
+    assert(lc_assist_live_key(' ', 0, 0, 0) == LC_LIVE_KEEP);
+    assert(lc_assist_live_key('.', 0, 0, 0) == LC_LIVE_KEEP);
+    assert(lc_assist_live_key(0xff08, 0, 0, 0) == LC_LIVE_KEEP);     /* BackSpace */
+    assert(lc_assist_live_key(0x01001ea1, 0, 0, 0) == LC_LIVE_KEEP); /* ạ (XKB vn) */
+    assert(lc_assist_live_key(0xff1b, 0, 0, 0) == LC_LIVE_CLOSE);    /* Escape */
+    assert(lc_assist_live_key('1', 0, 1, 0) == LC_LIVE_APPLY_1);
+    assert(lc_assist_live_key('3', 0, 1, 0) == LC_LIVE_APPLY_1 + 2);
+    assert(lc_assist_live_key('4', 0, 1, 0) == LC_LIVE_DISMISS);
+    assert(lc_assist_live_key(0xff0d, 0, 0, 0) == LC_LIVE_DISMISS); /* Return */
+    assert(lc_assist_live_key(0xff09, 0, 0, 0) == LC_LIVE_DISMISS); /* Tab */
+    assert(lc_assist_live_key(0xff52, 0, 0, 0) == LC_LIVE_DISMISS); /* Up */
+    assert(lc_assist_live_key('c', 1, 0, 0) == LC_LIVE_DISMISS);    /* Ctrl+C */
+}
+
+/* VK canonical của phím modifier mà adapter đưa session (phím chuyển Ctrl+Shift, Ctrl tap). */
+static void test_modifier_vk(void) {
+    assert(lc_modifier_vk(LC_MOD_KEY_CTRL) == LC_VK_CONTROL);
+    assert(lc_modifier_vk(LC_MOD_KEY_SHIFT) == LC_VK_SHIFT);
+    assert(lc_modifier_vk(LC_MOD_KEY_OTHER_MODIFIER) == LC_VK_MENU);
+    assert(lc_modifier_vk(LC_MOD_NONE) == 0);
+}
+
+/* Nút Cài đặt của khay/menu tìm `textvn-settings` cạnh binary rồi theo PATH (phải thực thi được). */
+static void test_find_settings_binary(void) {
+    char dir[] = "/tmp/textvn_bin_XXXXXX";
+    assert(mkdtemp(dir));
+    char bin[300], out[512];
+    snprintf(bin, sizeof(bin), "%s/textvn-settings", dir);
+    write_file(bin, "#!/bin/sh\n");
+    assert(lc_find_settings_binary(out, sizeof(out), dir) != 0 || strcmp(out, bin) != 0);
+    assert(chmod(bin, 0755) == 0);
+    assert(lc_find_settings_binary(out, sizeof(out), dir) == 0 && strcmp(out, bin) == 0);
+
+    const char *old = getenv("PATH");
+    char saved[4096];
+    snprintf(saved, sizeof(saved), "%s", old ? old : "");
+    char newpath[4400];
+    snprintf(newpath, sizeof(newpath), ".:%s:%s", dir, saved);
+    setenv("PATH", newpath, 1);
+    assert(lc_find_settings_binary(out, sizeof(out), NULL) == 0 && strcmp(out, bin) == 0);
+    setenv("PATH", saved, 1);
+
+    unlink(bin);
+    rmdir(dir);
+}
+
+int main(void) {
+    test_config_sync();
+    test_state_file();
+    test_assist_state_file();
+    test_transcode_hotkey();
+    test_transcode_selection_slice();
+    test_preview_label_gated();
+    test_assist_live_key();
+    test_modifier_vk();
+    test_find_settings_binary();
+    printf("test_compose: OK\n");
+    return 0;
+}
