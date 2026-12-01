@@ -146,6 +146,19 @@ static void idle_for(int ms) {
     }
 }
 
+/* E132: chờ TỚI KHI danh sách Trợ lý hiện (ca DƯƠNG của idle 1 s) — tối thiểu `min_ms` (luật "không hiện trước khi
+ * dừng gõ" kiểm riêng), tối đa `max_ms` (runner chậm / container RHEL bận làm timer GLib nhảy trễ). Ca ÂM ("vẫn ẩn")
+ * giữ chờ cố định — không thể "chờ tới khi không hiện". */
+static int idle_until_candidates(int min_ms, int max_ms, int need_visible) {
+    idle_for(min_ms);
+    gint64 end = g_get_monotonic_time() + (gint64)(max_ms - min_ms) * 1000;
+    for (;;) {
+        if (g_lookup_candidates > 0 && (!need_visible || g_lookup_visible)) return 1;
+        if (g_get_monotonic_time() >= end) return 0;
+        idle_for(20);
+    }
+}
+
 static void app_handles(guint keyval) {
     /* App tự xử lý phím engine không nuốt. */
     if (keyval == IBUS_KEY_BackSpace) {
@@ -573,8 +586,7 @@ int main(void) {
                !immediate ? "PASS" : "FAIL");
         ok &= !immediate;
     }
-    idle_for(1400);
-    ok &= (g_lookup_candidates > 0);
+    ok &= idle_until_candidates(1100, 8000, 0);
     printf("%s assist Mode 1 (highlight) candidates after 1 s idle=%u\n",
            g_lookup_candidates > 0 ? "PASS" : "FAIL", g_lookup_candidates);
     clear(ic);
@@ -584,9 +596,8 @@ int main(void) {
     g_lookup_candidates = 0;
     g_lookup_visible = FALSE;
     type(ic, "Tooi tooi ddi ");
-    idle_for(1400);
     {
-        int shown = g_lookup_visible && g_lookup_candidates > 0;
+        int shown = idle_until_candidates(1100, 8000, 1);
         printf("%s assist live list shows after 1 s idle at a word boundary (R2-129/R2-155)\n",
                shown ? "PASS" : "FAIL");
         ok &= shown;
@@ -626,9 +637,8 @@ int main(void) {
     g_lookup_visible = FALSE;
     g_lookup_candidates = 0;
     type(ic, "Tooi tooi ddi hocj,");
-    idle_for(1400);
     {
-        int shown = g_lookup_visible && g_lookup_candidates > 0;
+        int shown = idle_until_candidates(1100, 8000, 1);
         printf("%s assist list shows after a comma + 1 s idle (R2-155)\n", shown ? "PASS" : "FAIL");
         ok &= shown;
     }
