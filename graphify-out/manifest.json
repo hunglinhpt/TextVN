@@ -720,9 +720,9 @@
     "semantic_hash": ""
   },
   "adapters/windows-tsf/src/edit_session.rs": {
-    "mtime": 1796108800.9148216,
-    "seen": 1796113193.4077003,
-    "ast_hash": "23bfe1462b0127d87096164b72975791",
+    "mtime": 1796118212.901477,
+    "seen": 1796118247.3174136,
+    "ast_hash": "1feabee5de4f4738bcb433223d2aecaa",
     "semantic_hash": ""
   },
   "adapters/windows-tsf/src/guids.rs": {
@@ -732,9 +732,9 @@
     "semantic_hash": ""
   },
   "adapters/windows-tsf/src/key_event.rs": {
-    "mtime": 1796087129.3946784,
-    "seen": 1796113193.4077003,
-    "ast_hash": "1eab9f088c6421c8d8684e319802771b",
+    "mtime": 1796118212.902516,
+    "seen": 1796118247.3184474,
+    "ast_hash": "14321c3a710ab2ff32d6d9c221a99cb2",
     "semantic_hash": ""
   },
   "adapters/windows-tsf/src/tip.rs": {
@@ -3642,9 +3642,9 @@
     "semantic_hash": ""
   },
   "ffi/src/session_abi.rs": {
-    "mtime": 1796031853.0527787,
-    "seen": 1796113193.4077003,
-    "ast_hash": "c00c17af902e13e720fb2bc912de4f36",
+    "mtime": 1796118212.9030378,
+    "seen": 1796118247.34277,
+    "ast_hash": "8521e7e30e1e0157b140093797bbf839",
     "semantic_hash": ""
   },
   "installer/windows/arm64x/dummy.c": {
@@ -3672,9 +3672,9 @@
     "semantic_hash": ""
   },
   "scripts/e2e-desktop.sh": {
-    "mtime": 1796114473.4990056,
-    "seen": 1796114507.1253867,
-    "ast_hash": "655f7a74c6711bc2ce87a76892cf2b57",
+    "mtime": 1796118176.9612737,
+    "seen": 1796118247.3486533,
+    "ast_hash": "bce68175a379adbbb895488e79028045",
     "semantic_hash": ""
   },
   "scripts/lib/fcitx5-test-env.sh": {
@@ -3708,9 +3708,9 @@
     "semantic_hash": ""
   },
   "session/src/lib.rs": {
-    "mtime": 1796094735.6182897,
-    "seen": 1796113193.4077003,
-    "ast_hash": "f84b91653c9ae2c6a2bb990d0ac89f0e",
+    "mtime": 1796118212.9057026,
+    "seen": 1796118247.3540142,
+    "ast_hash": "9a963d14f60945249ecd6ec87431946d",
     "semantic_hash": ""
   },
   "session/src/toggle.rs": {
@@ -4122,9 +4122,9 @@
     "semantic_hash": ""
   },
   "session/src/compose.rs": {
-    "mtime": 1796020348.2435343,
-    "seen": 1796113193.4077003,
-    "ast_hash": "681654468d38cba01d5355fc19ac01fd",
+    "mtime": 1796118212.903578,
+    "seen": 1796118247.3526487,
+    "ast_hash": "2e994309efd2f7e5ac404bd16e906973",
     "semantic_hash": ""
   },
   "session/src/emoji.rs": {
@@ -4314,21 +4314,21 @@
     "semantic_hash": ""
   },
   "session/src/ghost.rs": {
-    "mtime": 1795877901.844003,
-    "seen": 1796113193.4077003,
-    "ast_hash": "3c0d93dde0a91fb3ab3b0507e05189fb",
+    "mtime": 1796118212.9040952,
+    "seen": 1796118247.3526487,
+    "ast_hash": "231c502d801912a995744918c1d18723",
     "semantic_hash": ""
   },
   "session/src/imk_host.rs": {
-    "mtime": 1795942130.4677572,
-    "seen": 1796113193.4077003,
-    "ast_hash": "ab4a969b6e70a280c572820e35a65cfb",
+    "mtime": 1796118212.9051478,
+    "seen": 1796118247.3540142,
+    "ast_hash": "161bb509a85a232bfd304245cc3d37d0",
     "semantic_hash": ""
   },
   "session/src/pipeline.rs": {
-    "mtime": 1796038741.97159,
-    "seen": 1796113193.4077003,
-    "ast_hash": "42dac99b5b450009a24946fb85217b63",
+    "mtime": 1796118212.906228,
+    "seen": 1796118247.3540142,
+    "ast_hash": "2ff8afc17d9521228c1f12135c717712",
     "semantic_hash": ""
   },
   "session/tests/assist.rs": {
@@ -4644,9 +4644,9 @@
     "semantic_hash": ""
   },
   "adapters/windows-tsf/src/drive.rs": {
-    "mtime": 1796108800.9138074,
-    "seen": 1796113193.4077003,
-    "ast_hash": "9490447f74addeadda9df5c4b298a7fe",
+    "mtime": 1796118212.9009192,
+    "seen": 1796118247.3174136,
+    "ast_hash": "bba678a9ac42e5e1ce7069f4c1899fa6",
     "semantic_hash": ""
   },
   "perf/quality/0.2.99.json": {
@@ -4884,15 +4884,39 @@
     "semantic_hash": ""
   },
   "docs/10-shared/P0-9-ROADMAP-TEXT-INTELLIGENCE.md": {
-    "mtime": 1796103299.0312376,
-    "seen": 1796113193.4077003,
-    "ast_hash": "4c94f66391a734020986421cd06bdf22",
+    "mtime": 1796117801.7210112,
+    "seen": 1796118247.380364,
+    "ast_hash": "d1709a7d74976c0ab404463a17942d23",
     "semantic_hash": ""
   },
   "session/tests/plan_fix_pnb.rs": {
     "mtime": 1796108800.9188213,
     "seen": 1796113193.4077003,
     "ast_hash": "66122d24ce93df4231f47461781f0c67",
+    "semantic_hash": ""
+  },
+  "session/tests/loop5d_alloc.rs": {
+    "mtime": 1796118212.9067473,
+    "seen": 1796118247.3545442,
+    "ast_hash": "bf15c5c90db6cdda6c0479b997fc87b6",
+    "semantic_hash": ""
+  },
+  "coordination/changes/HY-PLAN-2026-12-01.md": {
+    "mtime": 1796117758.051723,
+    "seen": 1796118247.3721876,
+    "ast_hash": "ccf1c90cbbe7712e83bc73ca062fa16e",
+    "semantic_hash": ""
+  },
+  "coordination/changes/LOOP-5d.md": {
+    "mtime": 1796118212.902516,
+    "seen": 1796118247.373188,
+    "ast_hash": "bc1783c220a79387c7eac690cccec9aa",
+    "semantic_hash": ""
+  },
+  "docs/10-shared/P0-10-EXECUTION-PLAN-2026-12-01.md": {
+    "mtime": 1796117746.6273437,
+    "seen": 1796118247.3797174,
+    "ast_hash": "8944246aa27f0813c812759b6fca5c85",
     "semantic_hash": ""
   }
 }
