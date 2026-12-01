@@ -11,6 +11,7 @@
 //! dong hoac chi la goi y. Luat mo ho (ngu phap hoc thuat) de cho v2.
 
 pub mod dict;
+pub mod document;
 pub mod fix;
 pub mod mask;
 pub mod phrases;

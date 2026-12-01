@@ -40,6 +40,7 @@ pub mod assist;
 pub mod batch;
 pub mod compose;
 pub mod doc;
+pub mod document;
 pub mod emoji;
 pub mod engine_opts;
 pub mod ghost;
@@ -53,6 +54,10 @@ pub mod toggle_corpus;
 pub mod xkb;
 
 pub use batch::{EditBatch, EDIT_BATCH_MAX_BYTES};
+pub use document::{
+    document_check, document_check_with, DocumentEdit, DocumentPolicy, DocumentReport,
+    DocumentStatus, DOCUMENT_MAX_CHARS,
+};
 pub use toggle::{ToggleOutcome, ToggleState, CTRL_TAP_MAX_MS, TOGGLE_DEBOUNCE_MS};
 
 /// Năng lực adapter khai báo cho session — session chỉ ra lệnh adapter làm được

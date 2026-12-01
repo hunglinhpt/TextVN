@@ -649,6 +649,62 @@ int32_t ime_ipc_resolve_linux_socket_path(const char *custom_path, const char *x
 int32_t ime_ipc_resolve_macos_socket_path(const char *custom_path, const char *home,
                                           uint8_t *out, size_t cap);
 
+/* ---- SEL-1 (P0-9 §3 / G22): kiểm tra & áp sửa toàn văn bản bôi đen ---- */
+#define IME_DOCUMENT_ABI_VERSION      1u
+#define IME_DOCUMENT_MAX_CHARS      200000u
+#define IME_DOC_FLAG_AUTO_CAPITALIZE 0x01u
+#define IME_DOC_FLAG_FRAGMENT_START  0x02u
+#define IME_DOC_FLAG_INCLUDE_SUGGESTIONS 0x04u
+#define IME_DOC_STATUS_OK            0u
+#define IME_DOC_STATUS_TOO_LONG      1u
+
+typedef struct {
+    uint32_t abi_version;
+    uint32_t flags;
+    uint32_t max_chars;
+} ime_document_policy_v1;
+
+typedef struct {
+    uint32_t abi_version;
+    uint32_t kind;
+    uint32_t confidence;
+    uint32_t auto_fixable;
+    uint32_t has_replacement;
+    uint32_t byte_start;
+    uint32_t byte_end;
+    uint32_t char_start;
+    uint32_t char_end;
+    uint32_t utf16_start;
+    uint32_t utf16_end;
+    uint32_t orig_len;
+    uint32_t repl_len;
+    uint32_t msg_len;
+} ime_document_edit_v1;
+
+typedef struct ime_document_report ime_document_report;
+
+int32_t ime_document_check_v1(const uint8_t *text_utf8, size_t text_len,
+                              const ime_document_policy_v1 *policy,
+                              const ime_os_spell_v1 *provider,
+                              const ime_instance *inst,
+                              ime_document_report **out_report);
+void    ime_document_report_free(ime_document_report *report);
+int32_t ime_document_report_summary(const ime_document_report *report,
+                                    uint32_t *out_status,
+                                    uint32_t *out_total_chars,
+                                    uint32_t *out_edit_count);
+int32_t ime_document_report_get_edit(const ime_document_report *report,
+                                     size_t index,
+                                     ime_document_edit_v1 *out_meta,
+                                     char *orig_buf, size_t orig_cap,
+                                     char *repl_buf, size_t repl_cap,
+                                     char *msg_buf, size_t msg_cap);
+int32_t ime_document_report_apply(const ime_document_report *report,
+                                  const uint8_t *selected_flags, size_t selected_len,
+                                  int32_t safe_only,
+                                  uint8_t *out_buf, size_t out_cap,
+                                  size_t *out_len);
+
 #ifdef __cplusplus
 }
 #endif

@@ -18,6 +18,7 @@
 /// C API bảng cài đặt — header riêng `textvn_settings.h`, ngoài ABI engine P0-2.
 pub mod assist_policy_abi;
 pub mod compose_abi;
+pub mod document_abi;
 pub mod emoji_picker_abi;
 pub mod field_detect_abi;
 pub mod ghost_abi;
@@ -27,6 +28,7 @@ pub mod session_abi;
 pub mod settings;
 pub use assist_policy_abi::*;
 pub use compose_abi::*;
+pub use document_abi::*;
 pub use emoji_picker_abi::*;
 pub use ghost_abi::*;
 pub use imk_abi::*;
@@ -344,7 +346,7 @@ pub fn map_issue_kind(kind: textvn_assist::IssueKind) -> u32 {
     }
 }
 
-fn copy_str_to_c_buf(src: &str, dst: &mut [c_char]) -> usize {
+pub(crate) fn copy_str_to_c_buf(src: &str, dst: &mut [c_char]) -> usize {
     let bytes = src.as_bytes();
     let max = dst.len().saturating_sub(1);
     let mut len = bytes.len().min(max);
@@ -2337,6 +2339,80 @@ pub extern "C" fn ime_ipc_resolve_macos_socket_path(
     cap: usize,
 ) -> i32 {
     ipc_abi::ime_ipc_resolve_macos_socket_path_impl(custom_path, home, out, cap)
+}
+
+/* ---- SEL-1 (P0-9 §3 / G22): kiểm tra & áp sửa toàn văn bản bôi đen ---- */
+
+#[no_mangle]
+pub extern "C" fn ime_document_check_v1(
+    text_utf8: *const u8,
+    text_len: usize,
+    policy: *const ime_document_policy_v1,
+    provider: *const ime_os_spell_v1,
+    inst: *const ime_instance,
+    out_report: *mut *mut ime_document_report,
+) -> i32 {
+    document_abi::ime_document_check_v1_impl(
+        text_utf8, text_len, policy, provider, inst, out_report,
+    )
+}
+
+#[no_mangle]
+pub extern "C" fn ime_document_report_free(report: *mut ime_document_report) {
+    document_abi::ime_document_report_free_impl(report)
+}
+
+#[no_mangle]
+pub extern "C" fn ime_document_report_summary(
+    report: *const ime_document_report,
+    out_status: *mut u32,
+    out_total_chars: *mut u32,
+    out_edit_count: *mut u32,
+) -> i32 {
+    document_abi::ime_document_report_summary_impl(
+        report,
+        out_status,
+        out_total_chars,
+        out_edit_count,
+    )
+}
+
+#[no_mangle]
+pub extern "C" fn ime_document_report_get_edit(
+    report: *const ime_document_report,
+    index: usize,
+    out_meta: *mut ime_document_edit_v1,
+    orig_buf: *mut c_char,
+    orig_cap: usize,
+    repl_buf: *mut c_char,
+    repl_cap: usize,
+    msg_buf: *mut c_char,
+    msg_cap: usize,
+) -> i32 {
+    document_abi::ime_document_report_get_edit_impl(
+        report, index, out_meta, orig_buf, orig_cap, repl_buf, repl_cap, msg_buf, msg_cap,
+    )
+}
+
+#[no_mangle]
+pub extern "C" fn ime_document_report_apply(
+    report: *const ime_document_report,
+    selected_flags: *const u8,
+    selected_len: usize,
+    safe_only: i32,
+    out_buf: *mut u8,
+    out_cap: usize,
+    out_len: *mut usize,
+) -> i32 {
+    document_abi::ime_document_report_apply_impl(
+        report,
+        selected_flags,
+        selected_len,
+        safe_only,
+        out_buf,
+        out_cap,
+        out_len,
+    )
 }
 
 #[cfg(test)]

@@ -183,7 +183,41 @@ fn abi_constants() -> Vec<(&'static str, i64)> {
         ("IME_SCAP_POLICY_LINUX", IME_SCAP_POLICY_LINUX as i64),
         ("IME_SCAP_POLICY_IMK", IME_SCAP_POLICY_IMK as i64),
         ("IME_SCAP_DOC_MODEL", IME_SCAP_DOC_MODEL as i64),
+        // SEL-1 (P0-9 §3): kiểm tra & sửa toàn văn bản bôi đen.
+        ("IME_DOCUMENT_ABI_VERSION", IME_DOCUMENT_ABI_VERSION as i64),
+        ("IME_DOCUMENT_MAX_CHARS", IME_DOCUMENT_MAX_CHARS as i64),
+        (
+            "IME_DOC_FLAG_AUTO_CAPITALIZE",
+            IME_DOC_FLAG_AUTO_CAPITALIZE as i64,
+        ),
+        (
+            "IME_DOC_FLAG_FRAGMENT_START",
+            IME_DOC_FLAG_FRAGMENT_START as i64,
+        ),
+        (
+            "IME_DOC_FLAG_INCLUDE_SUGGESTIONS",
+            IME_DOC_FLAG_INCLUDE_SUGGESTIONS as i64,
+        ),
+        ("IME_DOC_STATUS_OK", IME_DOC_STATUS_OK as i64),
+        ("IME_DOC_STATUS_TOO_LONG", IME_DOC_STATUS_TOO_LONG as i64),
         ("IME_SCAP_DOC_MODEL", IME_SCAP_DOC_MODEL as i64),
+        // SEL-1 (P0-9 §3): kiểm tra & sửa toàn văn bản bôi đen.
+        ("IME_DOCUMENT_ABI_VERSION", IME_DOCUMENT_ABI_VERSION as i64),
+        ("IME_DOCUMENT_MAX_CHARS", IME_DOCUMENT_MAX_CHARS as i64),
+        (
+            "IME_DOC_FLAG_AUTO_CAPITALIZE",
+            IME_DOC_FLAG_AUTO_CAPITALIZE as i64,
+        ),
+        (
+            "IME_DOC_FLAG_FRAGMENT_START",
+            IME_DOC_FLAG_FRAGMENT_START as i64,
+        ),
+        (
+            "IME_DOC_FLAG_INCLUDE_SUGGESTIONS",
+            IME_DOC_FLAG_INCLUDE_SUGGESTIONS as i64,
+        ),
+        ("IME_DOC_STATUS_OK", IME_DOC_STATUS_OK as i64),
+        ("IME_DOC_STATUS_TOO_LONG", IME_DOC_STATUS_TOO_LONG as i64),
         ("IME_SMOD_INJECTED", IME_SMOD_INJECTED as i64),
         ("IME_SEV_KEYDOWN", IME_SEV_KEYDOWN as i64),
         ("IME_SEV_KEYUP", IME_SEV_KEYUP as i64),
@@ -432,6 +466,12 @@ fn abi_exports() -> Vec<&'static str> {
         "ime_field_normalize_app_id_mac",
         "ime_ipc_resolve_linux_socket_path",
         "ime_ipc_resolve_macos_socket_path",
+        // SEL-1 (P0-9 §3).
+        "ime_document_check_v1",
+        "ime_document_report_free",
+        "ime_document_report_summary",
+        "ime_document_report_get_edit",
+        "ime_document_report_apply",
     ]
 }
 
@@ -638,6 +678,33 @@ fn abi_structs() -> Vec<(&'static str, &'static [&'static str])> {
                 items,
             }),
         ),
+        (
+            "ime_document_policy_v1",
+            field_names!(ime_document_policy_v1 {
+                abi_version,
+                flags,
+                max_chars,
+            }),
+        ),
+        (
+            "ime_document_edit_v1",
+            field_names!(ime_document_edit_v1 {
+                abi_version,
+                kind,
+                confidence,
+                auto_fixable,
+                has_replacement,
+                byte_start,
+                byte_end,
+                char_start,
+                char_end,
+                utf16_start,
+                utf16_end,
+                orig_len,
+                repl_len,
+                msg_len,
+            }),
+        ),
     ]
 }
 
@@ -816,6 +883,9 @@ fn is_type_name(name: &str) -> bool {
             | "ime_emoji_picker"
             | "ime_emoji_item_v1"
             | "ime_emoji_view_v1"
+            | "ime_document_report"
+            | "ime_document_policy_v1"
+            | "ime_document_edit_v1"
     )
 }
 

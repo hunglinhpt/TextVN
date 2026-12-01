@@ -1889,6 +1889,41 @@ fn main() -> std::process::ExitCode {
         return ExitCode::SUCCESS;
     }
 
+    if cmd == "document-check" {
+        // SEL-1 (P0-9 §4): 10 000 ký tự thực tế ≤ 50 ms trên release.
+        let sample = concat!(
+            "Hôm nay trời đẹp lắm, tôi tôi đi học ở trường Đại học Bách Khoa.\n",
+            "Báo cáo xem tại https://example.com/a.b và kiểm tra kỹ trước khi gửi .\n",
+            "Chúng tôi cũng rất vui khi được gặp lại bạn trong buổi họp sáng nay.\n"
+        );
+        let mut doc = String::with_capacity(11_000);
+        while doc.chars().count() < 10_000 {
+            doc.push_str(sample);
+        }
+        let policy = textvn_session::DocumentPolicy::default();
+        // Làm nóng OnceLock từ điển trước khi đo.
+        let _ = textvn_session::document_check("Hôm nay trời đẹp.", &policy);
+        let mut samples_ms = [0.0f64; 5];
+        let mut edit_count = 0usize;
+        for slot in &mut samples_ms {
+            let t0 = std::time::Instant::now();
+            let rpt = textvn_session::document_check(&doc, &policy);
+            *slot = t0.elapsed().as_secs_f64() * 1_000.0;
+            edit_count = rpt.edits.len();
+        }
+        samples_ms.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+        let median_ms = samples_ms[2];
+        println!(
+            "SEL-1 document-check ({} chars, {edit_count} edits): median={median_ms:.2} ms (budget <= 50.00 ms)",
+            doc.chars().count()
+        );
+        if median_ms > 50.0 {
+            eprintln!("SEL-1 document-check vuot ngan sach 50 ms: {median_ms:.2} ms");
+            return ExitCode::FAILURE;
+        }
+        return ExitCode::SUCCESS;
+    }
+
     let measure = |cmd: &str| -> Vec<Measurement> {
         if cmd == "field-switch" {
             vec![best_of(|| bench_field_switch_resolve(iters))]
