@@ -11,6 +11,7 @@
 #define _POSIX_C_SOURCE 200809L
 
 #include "lc_compose.h"
+#include "ui_strings_generated.h" /* E106: TV_UI_ASSIST_IDLE_MS_DEFAULT */
 
 #include <assert.h>
 #include <stdio.h>
@@ -52,7 +53,8 @@ static void test_config_sync(void) {
     assert(st.auto_capitalize == 0);
     assert(lc_assist_auto_capitalize_enabled(&st) == 0);
     assert(st.allow_macro_when_vi_off == 0);
-    assert(st.assist_idle_ms == 0 && "E106: thiếu khoá idle_ms ⇒ 0 = dùng mặc định chung");
+    /* E106: thiếu khoá ⇒ mặc định CHUNG của schema/UI (1 s) — không phải 0, không cứng riêng ở C. */
+    assert(st.assist_idle_ms == TV_UI_ASSIST_IDLE_MS_DEFAULT);
     assert(lc_config_sync(inst, &st, "/nonexistent/config.json") == 0);
     assert(lc_config_sync(NULL, &st, path) == 0);
 
