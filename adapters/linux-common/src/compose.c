@@ -189,6 +189,12 @@ int lc_is_transcode_hotkey(uint32_t keysym, int ctrl, int alt, int shift, int su
     return ctrl && shift;
 }
 
+int lc_is_selection_check_hotkey(uint32_t keysym, int ctrl, int alt, int shift, int super) {
+    if (keysym != 0xffc4u) return 0; /* XK_F7 */
+    if (alt || super) return 0;
+    return ctrl && shift;
+}
+
 /* ---- Selection từ surrounding text (OP-007 / R2-139) ---- */
 
 /* Số byte của codeunit UTF-8 bắt đầu tại `p`; 0 nếu byte đầu không hợp lệ. */
@@ -237,6 +243,80 @@ int lc_selection_slice(const char *text, unsigned cursor, unsigned anchor,
     out->char_len = end - start;
     out->del_offset = (long)start - (long)cursor;
     return 1;
+}
+
+static int apply_document_report_alloc(const ime_document_report *rpt, int safe_only,
+                                       char **out_buf, size_t *out_len) {
+    size_t need = 0;
+    int32_t rc = ime_document_report_apply(rpt, NULL, 0, safe_only, NULL, 0, &need);
+    if (rc != IME_ERR_BUFFER || need >= SIZE_MAX) return 0;
+    char *buf = (char *)malloc(need + 1u);
+    if (!buf) return 0;
+    size_t written = 0;
+    rc = ime_document_report_apply(rpt, NULL, 0, safe_only, (uint8_t *)buf, need, &written);
+    if (rc != IME_OK || written > need) {
+        free(buf);
+        return 0;
+    }
+    buf[written] = '\0';
+    *out_buf = buf;
+    *out_len = written;
+    return 1;
+}
+
+int lc_document_fix_selection(const ime_instance *inst, const char *text, size_t len,
+                              int auto_capitalize, char **out_utf8, size_t *out_len) {
+    if (out_utf8) *out_utf8 = NULL;
+    if (out_len) *out_len = 0;
+    if (!text || len == 0 || !out_utf8 || !out_len) return 0;
+
+    ime_document_policy_v1 pol;
+    memset(&pol, 0, sizeof(pol));
+    pol.abi_version = IME_DOCUMENT_ABI_VERSION;
+    pol.flags = IME_DOC_FLAG_FRAGMENT_START | IME_DOC_FLAG_INCLUDE_SUGGESTIONS |
+                (auto_capitalize ? IME_DOC_FLAG_AUTO_CAPITALIZE : 0u);
+    pol.max_chars = (uint32_t)IME_DOCUMENT_MAX_CHARS;
+
+    ime_document_report *rpt = NULL;
+    if (ime_document_check_v1((const uint8_t *)text, len, &pol, NULL, inst, &rpt) != IME_OK || !rpt) {
+        return 0;
+    }
+
+    uint32_t status = IME_DOC_STATUS_TOO_LONG;
+    uint32_t edit_count = 0;
+    if (ime_document_report_summary(rpt, &status, NULL, &edit_count) != IME_OK ||
+        status != IME_DOC_STATUS_OK || edit_count == 0) {
+        ime_document_report_free(rpt);
+        return 0;
+    }
+
+    char *buf = NULL;
+    size_t written = 0;
+    if (apply_document_report_alloc(rpt, 1, &buf, &written)) {
+        if (written != len || memcmp(buf, text, len) != 0) {
+            ime_document_report_free(rpt);
+            *out_utf8 = buf;
+            *out_len = written;
+            return 1;
+        }
+        free(buf);
+        buf = NULL;
+        written = 0;
+    }
+
+    if (apply_document_report_alloc(rpt, 0, &buf, &written)) {
+        ime_document_report_free(rpt);
+        if (written == len && memcmp(buf, text, len) == 0) {
+            free(buf);
+            return 0;
+        }
+        *out_utf8 = buf;
+        *out_len = written;
+        return 1;
+    }
+
+    ime_document_report_free(rpt);
+    return 0;
 }
 
 /* ---- Nhãn chữ mờ (dự đoán) ---- */

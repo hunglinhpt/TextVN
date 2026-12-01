@@ -182,6 +182,11 @@ int lc_state_sync_assist(lc_config_state *st, const char *path, int *assist_enab
  * số (parity ADR-011 — bit Caps không làm chết hotkey). Hàm thuần. */
 int lc_is_transcode_hotkey(uint32_t keysym, int ctrl, int alt, int shift, int super);
 
+/* SEL-4a (P0-9 §3): phím tắt Ctrl+Shift+F7 — kiểm tra & sửa toàn bộ vùng bôi đen
+ * (như Windows `assist::is_selection_check_chord`). Chỉ Ctrl+Shift, KHÔNG Alt/Super;
+ * keysym XK_F7 = 0xffc4. Hàm thuần. */
+int lc_is_selection_check_hotkey(uint32_t keysym, int ctrl, int alt, int shift, int super);
+
 /* OP-007 (R2-139): thẻ thông tin selection láy từ surrounding text của
  * Fcitx5/IBus — `cursor`/`anchor` trừ ibus_engine_get_surrounding_text /
  * fcitx::SurroundingText đều đếm theo KÝ TỰ Unicode (xem surrounding_match.cpp §"QUY ƯỚC OFFSET"); anchor == cursor khi không có
@@ -204,6 +209,15 @@ typedef struct lc_selection_info {
  * thuộc glib (chạy được cả trên Windows test). */
 int lc_selection_slice(const char *text, unsigned cursor, unsigned anchor,
                        unsigned max_chars, lc_selection_info *out);
+
+/* SEL-4a (P0-9 §3 / G22): kiểm tra & áp sửa toàn vùng bôi đen `text[0..len)` qua SEL-1 C ABI
+ * (`ime_document_check_v1` + `ime_document_report_apply`, ưu tiên `safe_only = 1` rồi fall back
+ * `safe_only = 0` khi không có sửa tự động an toàn).
+ * Trả 1 nếu có thay đổi và ghi buffer UTF-8 cấp phát bằng `malloc` (kèm NUL) vào `*out_utf8`
+ * (`*out_len` là số byte không tính NUL — caller PHẢI giải phóng bằng `free()`).
+ * Trả 0 nếu sạch, không đổi, quá `IME_DOCUMENT_MAX_CHARS`, hoặc đầu vào không hợp lệ (`*out_utf8 = NULL`). */
+int lc_document_fix_selection(const ime_instance *inst, const char *text, size_t len,
+                              int auto_capitalize, char **out_utf8, size_t *out_len);
 
 /* SF-4 (G22): nhãn xem trước dự đoán ("⇥ phần mềm") kèm cổng IME_GHOST_* —
  * `textvn_session::ghost` quyết ẩn/hiện (C ABI ime_ghost_label). 0 = rỗng / không vừa. */

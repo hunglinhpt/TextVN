@@ -28,6 +28,7 @@
 #include <dlfcn.h>
 
 #include <chrono>
+#include <cstdlib>
 #include <cstring>
 #include <string>
 
@@ -280,6 +281,52 @@ static bool performSelectionConvert(TextVNState *st) {
                          static_cast<unsigned int>(info.char_len));
     st->ic->commitString(out);
     /* Document đã đổi: buffer câu của engine (Emoji/chuyển mã) không còn đúng. */
+    ime_reset(st->inst);
+    return true;
+}
+
+/* SEL-4a (P0-9 §3): Ctrl+Shift+F7 — kiểm tra & sửa toàn bộ vùng bôi đen qua SEL-1 C ABI + TOCTOU. */
+static bool performSelectionCheck(TextVNState *st, bool assistEnabled) {
+    if (!st || !st->ic || !st->inst || !assistEnabled ||
+        st->config.assist_mode == LC_ASSIST_MODE_OFF) {
+        return false;
+    }
+    if (!st->ic->capabilityFlags().test(fcitx::CapabilityFlag::SurroundingText)) return false;
+    if (st->ic->capabilityFlags().testAny(fcitx::CapabilityFlag::PasswordOrSensitive) ||
+        isTerminalState(st)) {
+        return false;
+    }
+    const fcitx::SurroundingText &surrounding = st->ic->surroundingText();
+    if (!surrounding.isValid()) return false;
+    const unsigned anchor = surrounding.anchor();
+    const unsigned cursor = surrounding.cursor();
+    const std::string text = surrounding.text();
+    lc_selection_info info{};
+    if (!lc_selection_slice(text.c_str(), cursor, anchor, IME_DOCUMENT_MAX_CHARS, &info)) {
+        return false;
+    }
+
+    char *fixed = nullptr;
+    size_t fixed_len = 0;
+    const int auto_cap = lc_assist_auto_capitalize_enabled(&st->config);
+    const int changed = lc_document_fix_selection(
+        st->inst, text.data() + info.start_byte, info.byte_len, auto_cap, &fixed, &fixed_len);
+    if (!changed || !fixed) {
+        return true; /* đọc được selection nhưng sạch — nuốt F7 */
+    }
+    std::string out(fixed, fixed_len);
+    std::free(fixed);
+
+    /* Recheck chống TOCTOU: lệch ⇒ KHÔNG ghi document (D12 / R-2). */
+    const fcitx::SurroundingText &recheck = st->ic->surroundingText();
+    if (!recheck.isValid() || recheck.text() != text || recheck.anchor() != anchor ||
+        recheck.cursor() != cursor) {
+        return true;
+    }
+    flushEdits(st);
+    deleteSelectionRange(st->ic, static_cast<int>(info.del_offset),
+                         static_cast<unsigned int>(info.char_len));
+    st->ic->commitString(out);
     ime_reset(st->inst);
     return true;
 }
@@ -1103,8 +1150,11 @@ bool TextVNEngine::adapterHotkeyKey(TextVNState *st, const fcitx::Key &key) {
         }
         return true;
     }
-    /* Chỉ nuốt khi đã chạy đường convert tới cùng; còn lại phím F9 tới app. */
+    /* Chỉ nuốt phím khi đã chạy đường convert/selection-check tới cùng; còn lại tới app. */
     if (lc_is_transcode_hotkey(sym, ctrl, alt, shift, super)) return performSelectionConvert(st);
+    if (lc_is_selection_check_hotkey(sym, ctrl, alt, shift, super)) {
+        return performSelectionCheck(st, assistEnabled_);
+    }
     return false;
 }
 
@@ -1132,10 +1182,12 @@ bool TextVNEngine::driveKey(TextVNState *st, const fcitx::Key &key, fcitx::KeySt
         const uint32_t sym = static_cast<uint32_t>(key.sym());
         const bool secure =
             st->ic->capabilityFlags().testAny(fcitx::CapabilityFlag::PasswordOrSensitive);
-        /* Nhánh riêng adapter (chưa vào session): Bảng Emoji + chuyển mã vùng bôi đen. */
+        /* Nhánh riêng adapter (chưa vào session): Bảng Emoji + chuyển mã / kiểm tra vùng bôi đen. */
         if (st->emoji.active ||
             (!secure && !isTerminalState(st) && lc_is_emoji_hotkey(sym, ctrl, alt, shift, super)) ||
-            lc_is_transcode_hotkey(sym, ctrl, alt, shift, super)) {
+            lc_is_transcode_hotkey(sym, ctrl, alt, shift, super) ||
+            (assistEnabled_ && st->config.assist_mode != LC_ASSIST_MODE_OFF &&
+             lc_is_selection_check_hotkey(sym, ctrl, alt, shift, super))) {
             driveEndComposition(st);
             return adapterHotkeyKey(st, key);
         }

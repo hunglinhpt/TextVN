@@ -154,6 +154,60 @@ static void test_transcode_hotkey(void) {
     assert(lc_is_transcode_hotkey(0x20u, 1, 0, 1, 0) == 0);   /* Ctrl+Shift+Space = toggle */
 }
 
+/* SEL-4a: Ctrl+Shift+F7 = kiểm tra & sửa toàn vùng bôi đen; mọi phím/tổ hợp khác KHÔNG. */
+static void test_selection_check_hotkey(void) {
+    assert(lc_is_selection_check_hotkey(0xffc4u, 1, 0, 1, 0) == 1); /* Ctrl+Shift+F7 */
+    assert(lc_is_selection_check_hotkey(0xffc4u, 1, 1, 1, 0) == 0); /* + Alt */
+    assert(lc_is_selection_check_hotkey(0xffc4u, 1, 0, 1, 1) == 0); /* + Super */
+    assert(lc_is_selection_check_hotkey(0xffc4u, 1, 0, 0, 0) == 0); /* Ctrl+F7 */
+    assert(lc_is_selection_check_hotkey(0xffc4u, 0, 0, 1, 0) == 0); /* Shift+F7 */
+    assert(lc_is_selection_check_hotkey(0xffc4u, 0, 0, 0, 0) == 0); /* F7 trần */
+    assert(lc_is_selection_check_hotkey(0xffc6u, 1, 0, 1, 0) == 0); /* F9 ≠ F7 */
+}
+
+/* SEL-4a QA-PNB: lc_document_fix_selection qua SEL-1 C ABI (dương > 300B, âm sạch/URL/fence, biên fragment_start). */
+static void test_document_fix_selection_pnb(void) {
+    ime_instance *inst = engine_with("{\"config_version\":1}");
+    char *fixed = NULL;
+    size_t fixed_len = 999;
+
+    /* Dương: đoạn dài > 300 byte nhiều lỗi, giữ emoji/CRLF/URL. */
+    const char *doc =
+        "\xf0\x9f\x9a\x80 T\xc3\xb4i t\xc3\xb4i \xc4\x91i h\xe1\xbb\x8dc r\xe1\xba\xa5t vui m\xe1\xbb\x97i ng\xc3\xa0y .\r\n"
+        "xem b\xc3\xa1o c\xc3\xa1o t\xe1\xba\xa1i https://example.com/a.b nh\xc3\xa9 .\r\n"
+        "h\xc3\xb4m nay tr\xe1\xbb\x9di \xc4\x91\xe1\xba\xb9p l\xe1\xba\xafm v\xc3\xa0 ch\xc3\xbang t\xc3\xb4i c\xc5\xa9ng r\xe1\xba\xa5t vui khi g\xe1\xba\xb7p nhau t\xe1\xba\xa1i th\xc6\xb0 vi\xe1\xbb\x87n .\r\n"
+        "c\xc3\xa1c b\xe1\xba\xa1n c\xe1\xba\xa7n ki\xe1\xbb\x83m tra k\xe1\xbb\xb9 ng\xe1\xbb\xaf ph\xc3\xa1p  v\xc3\xa0 ch\xc3\xadnh t\xe1\xba\xa3 tr\xc6\xb0\xe1\xbb\x9bc khi g\xe1\xbb\xad"
+        "i b\xe1\xba\xa3n cu\xe1\xbb\x91i c\xc3\xb9ng !";
+    assert(strlen(doc) > 300u);
+    assert(lc_document_fix_selection(inst, doc, strlen(doc), 0, &fixed, &fixed_len) == 1);
+    assert(fixed != NULL && fixed_len == strlen(fixed));
+    assert(strstr(fixed, "\xf0\x9f\x9a\x80 T\xc3\xb4i \xc4\x91i h\xe1\xbb\x8dc") != NULL);
+    assert(strstr(fixed, "https://example.com/a.b") != NULL);
+    assert(strstr(fixed, "Xem b\xc3\xa1o c\xc3\xa1o") != NULL);
+    free(fixed);
+    fixed = NULL;
+
+    /* Âm: văn bản sạch + URL + fenced code + tham số NULL/rỗng ⇒ 0, out_utf8 = NULL. */
+    const char *clean = "T\xc3\xb4i \xc4\x91i h\xe1\xbb\x8dc t\xe1\xba\xa1i https://example.com/a.b.\n```\ntoi toi .\n```\n";
+    assert(lc_document_fix_selection(inst, clean, strlen(clean), 0, &fixed, &fixed_len) == 0);
+    assert(fixed == NULL && fixed_len == 0);
+    assert(lc_document_fix_selection(inst, "", 0, 0, &fixed, &fixed_len) == 0);
+    assert(lc_document_fix_selection(inst, NULL, 5, 0, &fixed, &fixed_len) == 0);
+
+    /* Biên: fragment_start bỏ viết hoa đầu đoạn có khoảng trắng dẫn đầu. */
+    const char *frag = "  \xc4\x91i h\xe1\xbb\x8dc vui.";
+    assert(lc_document_fix_selection(inst, frag, strlen(frag), 0, &fixed, &fixed_len) == 0);
+    assert(fixed == NULL);
+
+    /* Biên: NULL inst vẫn chạy được với từ điển dựng sẵn. */
+    const char *repeat = "t\xc3\xb4i t\xc3\xb4i \xc4\x91i h\xe1\xbb\x8dc .";
+    assert(lc_document_fix_selection(NULL, repeat, strlen(repeat), 1, &fixed, &fixed_len) == 1);
+    assert(strcmp(fixed, "t\xc3\xb4i \xc4\x91i h\xe1\xbb\x8dc.") == 0);
+    free(fixed);
+
+    ime_instance_free(inst);
+}
+
 /* R2-139: cắt vùng bôi đen theo ranh giới UTF-8; không bao giờ xoá chữ SAU caret; dữ liệu lệch ⇒ fail-safe. */
 static void test_transcode_selection_slice(void) {
     lc_selection_info info;
@@ -305,6 +359,8 @@ int main(void) {
     test_state_file();
     test_assist_state_file();
     test_transcode_hotkey();
+    test_selection_check_hotkey();
+    test_document_fix_selection_pnb();
     test_transcode_selection_slice();
     test_preview_label_gated();
     test_assist_live_key();

@@ -23,6 +23,7 @@
 
 #include "lc_assist_text.h"
 
+#include <stdlib.h>
 #include <string.h>
 
 G_DEFINE_TYPE(TextVNIbusEngine, textvn_ibus_engine, IBUS_TYPE_ENGINE)
@@ -345,6 +346,51 @@ static gboolean perform_selection_convert(TextVNIbusEngine *self) {
     ibus_engine_commit_text(engine, ibus_text_new_from_string(out));
     g_free(out);
     /* Document đã đổi: buffer câu của engine (Emoji/chuyển mã) không còn đúng. */
+    ime_reset(self->inst);
+    return TRUE;
+}
+
+/* SEL-4a (P0-9 §3): Ctrl+Shift+F7 — kiểm tra & sửa toàn bộ vùng bôi đen qua SEL-1 C ABI. */
+static gboolean perform_selection_check(TextVNIbusEngine *self) {
+    IBusEngine *engine = (IBusEngine *)self;
+    if (!self || !self->inst || !s_assist_enabled ||
+        self->config.assist_mode == LC_ASSIST_MODE_OFF) {
+        return FALSE;
+    }
+    if (!(engine->client_capabilities & IBUS_CAP_SURROUNDING_TEXT)) return FALSE;
+    if (self->secure || self->terminal) return FALSE;
+
+    IBusText *text = NULL;
+    guint cursor_pos = 0;
+    guint anchor_pos = 0;
+    ibus_engine_get_surrounding_text(engine, &text, &cursor_pos, &anchor_pos);
+    if (!text) return FALSE;
+    const gchar *str = ibus_text_get_text(text);
+    if (!str) {
+        g_object_unref(text);
+        return FALSE;
+    }
+
+    lc_selection_info info;
+    if (!lc_selection_slice(str, cursor_pos, anchor_pos, IME_DOCUMENT_MAX_CHARS, &info)) {
+        g_object_unref(text);
+        return FALSE;
+    }
+
+    char *fixed = NULL;
+    size_t fixed_len = 0;
+    const int auto_cap = lc_assist_auto_capitalize_enabled(&self->config);
+    const int changed = lc_document_fix_selection(self->inst, str + info.start_byte,
+                                                  info.byte_len, auto_cap, &fixed, &fixed_len);
+    g_object_unref(text);
+    if (!changed || !fixed) {
+        return TRUE; /* đọc được selection nhưng không có sửa hợp lệ — nuốt F7 */
+    }
+
+    flush_edits(self);
+    ibus_engine_delete_surrounding_text(engine, (gint)info.del_offset, (guint)info.char_len);
+    ibus_engine_commit_text(engine, ibus_text_new_from_string(fixed));
+    free(fixed);
     ime_reset(self->inst);
     return TRUE;
 }
@@ -742,9 +788,12 @@ static gboolean adapter_hotkey_key(TextVNIbusEngine *self, guint keyval, guint s
         }
         return TRUE;
     }
-    /* Chỉ nuốt phím khi đã chạy đường convert tới cùng; còn lại F9 tới app. */
+    /* Chỉ nuốt phím khi đã chạy đường convert/selection-check tới cùng; còn lại tới app. */
     if (lc_is_transcode_hotkey((uint32_t)keyval, ctrl, alt, shift, super)) {
         return perform_selection_convert(self) ? TRUE : FALSE;
+    }
+    if (lc_is_selection_check_hotkey((uint32_t)keyval, ctrl, alt, shift, super)) {
+        return perform_selection_check(self) ? TRUE : FALSE;
     }
     return FALSE;
 }
@@ -769,11 +818,13 @@ static gboolean drive_process_key(TextVNIbusEngine *self, guint keyval, guint ke
         const int alt = (state & IBUS_MOD1_MASK) != 0;
         const int shift = (state & IBUS_SHIFT_MASK) != 0;
         const int super = (state & (IBUS_SUPER_MASK | IBUS_MOD4_MASK)) != 0;
-        /* Nhánh riêng adapter (chưa vào session): Bảng Emoji + chuyển mã vùng bôi đen. */
+        /* Nhánh riêng adapter (chưa vào session): Bảng Emoji + chuyển mã / kiểm tra vùng bôi đen. */
         if (self->emoji.active ||
             (!self->secure && !self->terminal &&
              lc_is_emoji_hotkey((uint32_t)keyval, ctrl, alt, shift, super)) ||
-            lc_is_transcode_hotkey((uint32_t)keyval, ctrl, alt, shift, super)) {
+            lc_is_transcode_hotkey((uint32_t)keyval, ctrl, alt, shift, super) ||
+            (s_assist_enabled && self->config.assist_mode != LC_ASSIST_MODE_OFF &&
+             lc_is_selection_check_hotkey((uint32_t)keyval, ctrl, alt, shift, super))) {
             drive_end_composition(self);
             return adapter_hotkey_key(self, keyval, state);
         }
