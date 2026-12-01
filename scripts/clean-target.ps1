@@ -8,10 +8,11 @@
     cargo-sweep, targeted cleanup, or cargo clean.
 
     G27 (-Mode Worktrees): lists every git worktree except the main checkout with its
-    size, dirty state and whether its HEAD is already in origin/main; removes ONLY
-    worktrees that are clean AND merged (never the main checkout, never dirty or
-    unmerged work, nothing at all with -DryRun). Run it at the end of every task,
-    review or release (see AGENTS.md G27).
+    size, dirty state (including untracked files) and whether its HEAD is already in
+    origin/main; by default lists only (safe across concurrent agents). Pass
+    -WorktreePath <path> to remove ONLY specified worktree(s) that are clean AND
+    merged (never --force, never the main checkout, never dirty or unmerged work,
+    nothing at all with -DryRun).
 #>
 [CmdletBinding()]
 param(
@@ -20,6 +21,8 @@ param(
 
     [ValidateRange(0, 3650)]
     [int]$SweepDays = 0,
+
+    [string[]]$WorktreePath = @(),
 
     [switch]$Force,
 
@@ -131,6 +134,13 @@ Write-Host ('Target dir: {0}' -f $TargetDir)
 Write-Host ('Mode      : {0}{1}' -f $Mode, $(if ($isDryRun) { ' [DRY-RUN]' } else { '' }))
 
 if ($Mode -eq 'Worktrees') {
+    $targetWorktrees = @(
+        foreach ($p in $WorktreePath) {
+            if ($p -and $p.Trim()) {
+                [System.IO.Path]::GetFullPath($p.Trim()).TrimEnd('\', '/')
+            }
+        }
+    )
     Push-Location $RepoRoot
     try {
         & git fetch -q origin 2>$null
@@ -155,23 +165,36 @@ if ($Mode -eq 'Worktrees') {
                 Write-Host ('stale (missing dir): {0} -> git worktree prune' -f $full)
                 continue
             }
-            $dirty = @(& git -C $full status --porcelain 2>$null | Where-Object { $_ -notlike '??*' }).Count
+            # E134: count ALL porcelain entries including untracked ('??') files; fail closed as DIRTY on git error.
+            $statusLines = @(& git -C $full status --porcelain 2>$null)
+            if ($LASTEXITCODE -ne 0) {
+                $dirty = 1
+            } else {
+                $dirty = @($statusLines | Where-Object { $_ -and $_.Trim().Length -gt 0 }).Count
+            }
             & git merge-base --is-ancestor $t.Head origin/main 2>$null
             $merged = ($LASTEXITCODE -eq 0)
             $size = Format-Bytes (Get-DirectoryStats -RootPath $full).Bytes
             $state = if ($dirty -gt 0) { 'DIRTY' } elseif (-not $merged) { 'UNMERGED' } else { 'clean+merged' }
             Write-Host ('{0,-14} {1,18}  {2}' -f $state, $size, $full)
-            if ($state -eq 'clean+merged') {
-                if ($isDryRun) {
+            $selected = @($targetWorktrees | Where-Object { $_ -ieq $full }).Count -gt 0
+            if ($selected) {
+                if ($state -ne 'clean+merged') {
+                    Write-Warning ('Refusing to remove {0} worktree: {1}' -f $state, $full)
+                } elseif ($isDryRun) {
                     Write-Host ('[DRY-RUN] Would remove worktree: {0}' -f $full)
                 } else {
-                    & git worktree remove --force $full
+                    # E134: never pass --force so any concurrent race or untracked state fails safely.
+                    & git worktree remove $full
                     if ($LASTEXITCODE -eq 0) { $removed++ }
                 }
             }
         }
-        if (-not $isDryRun) { & git worktree prune }
-        Write-Host ('Removed {0} worktree(s). Dirty/unmerged trees are kept: commit/push or ask the owner (G2).' -f $removed)
+        if ($targetWorktrees.Count -eq 0) {
+            Write-Host "List-only mode (E134/G2): pass -WorktreePath <your-worktree> or run 'git worktree remove <path>' to remove your own clean+merged worktree."
+        }
+        if ($removed -gt 0 -and -not $isDryRun) { & git worktree prune }
+        Write-Host ('Removed {0} worktree(s). Dirty (incl. untracked) and unmerged trees are kept (E134/G2).' -f $removed)
         Write-Host 'Also delete any CARGO_TARGET_DIR you created outside the repo target/ (G27).'
     } finally {
         Pop-Location
