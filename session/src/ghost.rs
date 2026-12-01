@@ -53,14 +53,20 @@ pub mod gate {
     pub const TEXT_AFTER_CARET: u32 = 0x10;
 }
 
-/// Chữ mờ cần vẽ (nguyên văn `peek`), hoặc `None` = ẩn. `gates` = OR các bit [`gate`].
+/// Chữ mờ cần vẽ (nguyên văn `peek`), hoặc `None` = ẩn (không cấp phát). `gates` = OR các bit [`gate`].
 #[must_use]
-pub fn ghost_text(peek: Option<&str>, gates: u32) -> Option<String> {
+pub fn ghost_str(peek: Option<&str>, gates: u32) -> Option<&str> {
     if gates != 0 {
         return None;
     }
     let p = peek?;
-    (!p.trim().is_empty()).then(|| p.to_string())
+    (!p.trim().is_empty()).then_some(p)
+}
+
+/// Chữ mờ cần vẽ (nguyên văn `peek`), hoặc `None` = ẩn. `gates` = OR các bit [`gate`].
+#[must_use]
+pub fn ghost_text(peek: Option<&str>, gates: u32) -> Option<String> {
+    ghost_str(peek, gates).map(str::to_owned)
 }
 
 /// Nhãn xem trước cho adapter không vẽ được chữ mờ tại caret (IBus aux, Fcitx5 aux-down, IMK bảng

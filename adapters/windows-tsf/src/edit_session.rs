@@ -269,11 +269,15 @@ impl TsfShared {
             thread.engine.reset();
         }
         // SF-17a: composition đã chốt/đóng ⇒ session quên từ đang soạn (bỏ lệnh của nó).
-        if let Ok(mut d) = self.drive.try_borrow_mut() {
-            let _ = d.session.event(textvn_session::SessionEvent::Reset {
-                kind: textvn_session::ResetKind::App,
-                now_ms: 0,
-            });
+        if let Ok(mut guard) = self.drive.try_borrow_mut() {
+            let d = &mut *guard;
+            d.session.event_into(
+                textvn_session::SessionEvent::Reset {
+                    kind: textvn_session::ResetKind::App,
+                    now_ms: 0,
+                },
+                &mut d.cmds,
+            );
         }
     }
 
@@ -1956,7 +1960,7 @@ impl DriveKeySession {
         let vi_on = shared.ipc.is_enabled();
         // SF-17b: chữ trước caret cho D12 (hoàn tác, Ctrl+Space sửa câu, tự sửa ở timer).
         drive_feed_surrounding(shared, ec, &sel);
-        let cmds = {
+        let mut cmds = {
             let Ok(mut guard) = shared.drive.try_borrow_mut() else {
                 return false;
             };
@@ -1976,20 +1980,29 @@ impl DriveKeySession {
                 app_id: String::new(),
                 imk_strategy: None,
             });
-            drive
-                .session
-                .event(textvn_session::SessionEvent::KeyDown {
+            let mut cmds = std::mem::take(&mut drive.cmds);
+            drive.session.event_into(
+                textvn_session::SessionEvent::KeyDown {
                     vk: self.vk,
                     ch: self.ch,
                     mods: self.mods,
                     now_ms: shared.now_ms(),
-                })
-                .into_vec()
+                },
+                &mut cmds,
+            );
+            cmds
         };
-        let applied = crate::drive::plan_from_commands(&cmds, comp.is_some());
-        match drive_apply_plans(&self.shared, &self.ctx, ec, &sel, comp, &applied) {
+        let applied = crate::drive::plan_from_commands(cmds.as_slice(), comp.is_some());
+        let apply_res = drive_apply_plans(&self.shared, &self.ctx, ec, &sel, comp, &applied);
+        if apply_res.is_ok() {
+            drive_side_effects(&self.shared, &self.ctx, ec, cmds.as_slice(), true);
+        }
+        cmds.clear();
+        if let Ok(mut guard) = shared.drive.try_borrow_mut() {
+            guard.cmds = cmds;
+        }
+        match apply_res {
             Ok(()) => {
-                drive_side_effects(&self.shared, &self.ctx, ec, &cmds, true);
                 drive_style_drain(shared, self.vk, self.ch, self.mods);
                 applied.eaten.unwrap_or(false)
             }
@@ -2093,10 +2106,12 @@ fn drive_feed_surrounding(shared: &TsfShared, ec: u32, sel: &ITfRange) {
     let Some(before) = drive_text_before(ec, sel, 256) else {
         return;
     };
-    if let Ok(mut d) = shared.drive.try_borrow_mut() {
-        let _ = d
-            .session
-            .event(textvn_session::SessionEvent::Surrounding { before: &before });
+    if let Ok(mut guard) = shared.drive.try_borrow_mut() {
+        let d = &mut *guard;
+        d.session.event_into(
+            textvn_session::SessionEvent::Surrounding { before: &before },
+            &mut d.cmds,
+        );
     }
 }
 

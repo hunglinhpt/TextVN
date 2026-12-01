@@ -502,13 +502,17 @@ fn observe_key_down(shared: &TsfShared, vk: u32, mods: u32) {
     if !is_modifier_vk(vk) {
         return;
     }
-    if let Ok(mut d) = shared.drive.try_borrow_mut() {
-        let _ = d.session.event(textvn_session::SessionEvent::KeyDown {
-            vk,
-            ch: 0,
-            mods,
-            now_ms: shared.now_ms(),
-        });
+    if let Ok(mut guard) = shared.drive.try_borrow_mut() {
+        let d = &mut *guard;
+        d.session.event_into(
+            textvn_session::SessionEvent::KeyDown {
+                vk,
+                ch: 0,
+                mods,
+                now_ms: shared.now_ms(),
+            },
+            &mut d.cmds,
+        );
     }
 }
 
@@ -516,13 +520,17 @@ fn observe_key_down(shared: &TsfShared, vk: u32, mods: u32) {
 /// debounce (lệnh trả về bỏ qua — chế độ đã đổi qua `toggle_vietnamese`; `vi_on` của session đồng bộ lại ở phím kế).
 #[cfg(windows)]
 fn session_note_toggle_chord(shared: &TsfShared) {
-    if let Ok(mut d) = shared.drive.try_borrow_mut() {
-        let _ = d.session.event(textvn_session::SessionEvent::KeyDown {
-            vk: textvn_session::toggle::VK_SPACE,
-            ch: textvn_session::toggle::VK_SPACE,
-            mods: textvn_session::toggle::MOD_CTRL | textvn_session::toggle::MOD_SHIFT,
-            now_ms: shared.now_ms(),
-        });
+    if let Ok(mut guard) = shared.drive.try_borrow_mut() {
+        let d = &mut *guard;
+        d.session.event_into(
+            textvn_session::SessionEvent::KeyDown {
+                vk: textvn_session::toggle::VK_SPACE,
+                ch: textvn_session::toggle::VK_SPACE,
+                mods: textvn_session::toggle::MOD_CTRL | textvn_session::toggle::MOD_SHIFT,
+                now_ms: shared.now_ms(),
+            },
+            &mut d.cmds,
+        );
     }
 }
 

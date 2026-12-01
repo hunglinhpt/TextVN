@@ -176,6 +176,8 @@ pub struct ime_session {
     session: Session,
     /// SF-16: session macOS (`IME_SCAP_POLICY_IMK`) ⇒ `ime_session_set_context` áp cả chiến lược xuất.
     imk: bool,
+    /// LOOP-5d: bộ đệm lệnh tái dùng qua các lần gọi `ime_session_event`/`poll_idle` (pool chuỗi).
+    cmds_buf: Commands,
 }
 
 fn caps_from_bits(b: u32) -> Caps {
@@ -392,7 +394,11 @@ pub(crate) fn ime_session_new_impl(
         session.set_doc_model(cfg.caps & IME_SCAP_DOC_MODEL != 0);
         let imk = engine && cfg.caps & IME_SCAP_POLICY_IMK != 0;
         (
-            Box::into_raw(Box::new(ime_session { session, imk })),
+            Box::into_raw(Box::new(ime_session {
+                session,
+                imk,
+                cmds_buf: Commands::new(),
+            })),
             status,
         )
     })) {
@@ -436,25 +442,29 @@ pub(crate) fn ime_session_event_impl(
     // phải là bản sao thật, không phụ thuộc việc kiểu đó có `Copy` hay không.
     #[allow(clippy::clone_on_copy)]
     let before = s.session.clone();
+    let ime_session {
+        session, cmds_buf, ..
+    } = s;
     let res = catch_unwind(AssertUnwindSafe(|| {
         if ev.kind == IME_SEV_FOCUS_IN {
             // SF-SO: ngữ cảnh ô cho engine do session sở hữu — `ch` = caps ngữ cảnh (`IME_CAP_*`).
-            if let Some(h) = s.session.host_mut() {
+            if let Some(h) = session.host_mut() {
                 h.set_field(ev.mods & IME_SFOCUS_SECURE != 0, ev.arg, ev.ch, -1, text);
             }
         }
-        let cmds: Commands = s.session.event(event);
-        encode_commands(cmds.as_slice(), out)
+        session.event_into(event, cmds_buf);
+        encode_commands(cmds_buf.as_slice(), out)
     }));
+    cmds_buf.clear();
     match res {
         Ok(Ok(())) => IME_OK,
         Ok(Err(code)) => {
-            s.session = before;
+            *session = before;
             out.count = 0;
             code
         }
         Err(_) => {
-            s.session = before;
+            *session = before;
             out.count = 0;
             IME_ERR_INTERNAL
         }
@@ -600,19 +610,23 @@ pub(crate) fn ime_session_poll_idle_impl(
         return IME_ERR_ABI;
     }
     let before = s.session.clone();
+    let ime_session {
+        session, cmds_buf, ..
+    } = s;
     let res = catch_unwind(AssertUnwindSafe(|| {
-        let cmds: Commands = s.session.poll_idle(budget_us, now_ms);
-        encode_commands(cmds.as_slice(), out)
+        session.poll_idle_into(budget_us, now_ms, cmds_buf);
+        encode_commands(cmds_buf.as_slice(), out)
     }));
+    cmds_buf.clear();
     let rc = match res {
         Ok(Ok(())) => IME_OK,
         Ok(Err(code)) => {
-            s.session = before;
+            *session = before;
             out.count = 0;
             code
         }
         Err(_) => {
-            s.session = before;
+            *session = before;
             out.count = 0;
             IME_ERR_INTERNAL
         }

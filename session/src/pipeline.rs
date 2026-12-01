@@ -394,7 +394,13 @@ impl EngineHost {
 
     /// Chữ trước caret do adapter đo (`SessionEvent::Surrounding`) — điều kiện D12 của bản tự sửa.
     pub fn set_surrounding(&mut self, before: &str) {
-        self.surrounding = Some(before.to_owned());
+        match self.surrounding.as_mut() {
+            Some(buf) => {
+                buf.clear();
+                buf.push_str(before);
+            }
+            None => self.surrounding = Some(before.to_owned()),
+        }
     }
 
     /// Bản tự sửa vừa áp (hoàn tác 1 bước) — `None` khi chưa có / đã hết hiệu lực.
@@ -709,6 +715,15 @@ impl EngineHost {
             .unwrap_or_default()
     }
 
+    /// LOOP-5d: ghi lệnh `Ghost` bằng chuỗi mượn từ `peek_completion_with` + pool của `out` (0 cấp phát).
+    fn push_ghost(&self, out: &mut Commands) {
+        let gates = self.ghost_gates();
+        self.engine.peek_completion_with(|p| {
+            let g = crate::ghost::ghost_str(p, gates).unwrap_or("");
+            out.push_ghost_str(g);
+        });
+    }
+
     /// Sau quyết định của key-down: vẽ chữ mờ ngay, hoãn tới key-up (E79) hoặc giữ nguyên (R2-134).
     fn ghost_after_down(&mut self, key: KeyKind, vk_: u32, out: &mut Commands) {
         use crate::ghost::{ghost_timing, GhostTiming};
@@ -723,9 +738,7 @@ impl EngineHost {
         match timing {
             GhostTiming::Now => {
                 self.ghost_after_up = None;
-                out.push(C::Ghost {
-                    text: self.ghost_now(),
-                });
+                self.push_ghost(out);
             }
             GhostTiming::AfterKeyUp => {
                 self.ghost_after_up = Some(vk_);
@@ -739,9 +752,7 @@ impl EngineHost {
     fn ghost_after_key_up(&mut self, vk_: u32, out: &mut Commands) {
         if self.ghost_after_up == Some(vk_) {
             self.ghost_after_up = None;
-            out.push(crate::SessionCommand::Ghost {
-                text: self.ghost_now(),
-            });
+            self.push_ghost(out);
         }
     }
 
@@ -962,7 +973,7 @@ impl EngineHost {
             (None, None) => KeyKind::classify(vk_, ch),
         };
         fill_step(&mut self.step, &outcome);
-        let plan = self.composer.key(key, &self.step, true, out);
+        let plan = self.composer.key_meta(key, &self.step, true, out);
         // LOOP-5: trả bộ đệm `insert`/`preedit` cho engine (phím biến đổi kế không cấp phát).
         self.engine.recycle(outcome);
         if plan.reset_engine {
@@ -1004,7 +1015,7 @@ impl EngineHost {
                     KeyKind::classify(vk_, ch)
                 };
                 fill_step(&mut self.step, &outcome);
-                let plan = self.composer.key(key, &self.step, false, out);
+                let plan = self.composer.key_meta(key, &self.step, false, out);
                 if plan.reset_engine {
                     self.engine.reset();
                 }
@@ -1057,19 +1068,20 @@ impl EngineHost {
         self.last_preedit.clone_from(&o.preedit);
         self.last_down_action = action_code(&o);
         if o.flags & FLAG_ERROR != 0 {
+            self.engine.recycle(o);
             out.push(C::ForwardKey);
             return;
         }
-        let (apply, forward) =
-            if o.flags & FLAG_WORD_END != 0 && (vk_ == vk::RETURN || vk_ == vk::TAB) {
-                match without_native_boundary(&o) {
-                    Some(t) => (t, true),
-                    None => (o, false),
-                }
-            } else {
-                (o, false)
-            };
+        let mut stripped: Option<Outcome> = None;
+        let forward = if o.flags & FLAG_WORD_END != 0 && (vk_ == vk::RETURN || vk_ == vk::TAB) {
+            stripped = without_native_boundary(&o);
+            stripped.is_some()
+        } else {
+            false
+        };
+        let apply = stripped.as_ref().unwrap_or(&o);
         let Some(imk) = self.imk.as_mut() else {
+            self.engine.recycle(o);
             return;
         };
         let eaten = if matches!(apply.action, Action::Pass) {
@@ -1081,7 +1093,7 @@ impl EngineHost {
             }
             consumed
         } else {
-            if imk.apply(&apply, out) {
+            if imk.apply(apply, out) {
                 self.engine.reset();
             }
             // E122: Math template (IMK `target.moveLeft` như mã cũ `TextVNInputController`).
@@ -1092,6 +1104,7 @@ impl EngineHost {
             }
             !forward
         };
+        self.engine.recycle(o);
         out.push(if eaten { C::EatKey } else { C::ForwardKey });
         let key = KeyKind::classify_with_mods(vk_, ch, raw);
         self.ghost_after_down(key, vk_, out);
@@ -1106,7 +1119,7 @@ impl EngineHost {
         if !(vk_ == vk::CONTROL && ch == 0 && raw == 0) {
             return;
         }
-        let _ = self.engine.key(&KeyEvent {
+        let o_down = self.engine.key(&KeyEvent {
             vk: vk::CONTROL,
             ch: 0,
             mods: MOD_CTRL,
@@ -1114,6 +1127,7 @@ impl EngineHost {
             is_repeat: false,
             is_injected: false,
         });
+        self.engine.recycle(o_down);
         let o = self.engine.key(&KeyEvent {
             vk: vk::CONTROL,
             ch: 0,
@@ -1124,6 +1138,7 @@ impl EngineHost {
         });
         self.last_preedit.clone_from(&o.preedit);
         let Some(imk) = self.imk.as_mut() else {
+            self.engine.recycle(o);
             return;
         };
         if matches!(o.action, Action::Pass) {
@@ -1133,6 +1148,7 @@ impl EngineHost {
         } else if imk.apply(&o, out) {
             self.engine.reset();
         }
+        self.engine.recycle(o);
     }
 }
 

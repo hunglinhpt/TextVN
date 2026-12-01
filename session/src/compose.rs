@@ -273,6 +273,23 @@ pub struct CompositionPlan {
     pub reset_engine: bool,
 }
 
+/// Kết quả siêu dữ liệu cho một phím không cấp phát `Vec<char>` ([`plan_key_into`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PlanMeta {
+    /// Số ký tự đã commit NGAY TRƯỚC composition phải xóa.
+    pub delete_before: u16,
+    /// `true` nếu kết quả sinh text mới vào buffer đích (`CompositionPlan::text = Some(...)`).
+    pub has_text: bool,
+    /// Đóng composition (commit) sau khi áp text.
+    pub end: bool,
+    /// `true` = phím bị ăn; `false` = app nhận phím gốc.
+    pub eaten: bool,
+    /// P11 math: số bước dịch con trỏ trái sau khi commit text.
+    pub cursor_left: u16,
+    /// Commit rồi `ime_reset` (tràn `max_len` hoặc Ctrl+Space tới app).
+    pub reset_engine: bool,
+}
+
 impl CompositionPlan {
     /// Không làm gì với composition, phím đi thẳng (đóng composition nếu đang soạn).
     #[must_use]
@@ -286,18 +303,6 @@ impl CompositionPlan {
             reset_engine: false,
         }
     }
-
-    /// Commit nguyên văn `current` rồi app nhận phím, reset engine (tràn `max_len`).
-    fn overflow(current: &[char]) -> CompositionPlan {
-        CompositionPlan {
-            delete_before: 0,
-            text: Some(current.to_vec()),
-            end: true,
-            eaten: false,
-            cursor_left: 0,
-            reset_engine: true,
-        }
-    }
 }
 
 /// [`plan_key_with`] theo [`ComposePolicy::TSF`] (giữ API cũ của adapter TSF).
@@ -306,34 +311,47 @@ pub fn plan_key(current: &[char], key: KeyKind, step: &EngineStep) -> Compositio
     plan_key_with(ComposePolicy::TSF, current, key, step)
 }
 
-/// Tính kế hoạch cho một phím. `current` = text đang soạn (rỗng = không composing).
-/// Hàm thuần, không đoán text của app.
-#[must_use]
-pub fn plan_key_with(
+/// LOOP-5d: tính kế hoạch cho một phím vào `out_text` tái dùng (0 cấp phát). Nếu `meta.has_text`
+/// là `false`, `out_text` rỗng và tương ứng `CompositionPlan::text = None`.
+pub fn plan_key_into(
     policy: ComposePolicy,
     current: &[char],
     key: KeyKind,
     step: &EngineStep,
-) -> CompositionPlan {
+    out_text: &mut Vec<char>,
+) -> PlanMeta {
     let composing = !current.is_empty();
+    out_text.clear();
     match step.action {
         // E62 (P11 Math): engine nuốt phím im lặng (backtick arm chord, Esc huỷ chord)
         // → KHÔNG chèn vào composition và KHÔNG forward cho app.
-        ACTION_PASS if step.consumed() => CompositionPlan {
+        ACTION_PASS if step.consumed() => PlanMeta {
+            delete_before: 0,
+            has_text: false,
+            end: composing,
             eaten: true,
-            ..CompositionPlan::pass_through(composing)
+            cursor_left: 0,
+            reset_engine: false,
         },
         ACTION_PASS => match key {
             // Engine đã nhận ký tự vào từ nhưng chưa biến đổi → đưa vào composition.
             KeyKind::Char(c) if !step.word_end() => {
                 if policy.max_len.is_some_and(|m| current.len() + 1 >= m) {
-                    return CompositionPlan::overflow(current);
+                    out_text.extend_from_slice(current);
+                    return PlanMeta {
+                        delete_before: 0,
+                        has_text: true,
+                        end: true,
+                        eaten: false,
+                        cursor_left: 0,
+                        reset_engine: true,
+                    };
                 }
-                let mut text = current.to_vec();
-                text.push(c);
-                CompositionPlan {
+                out_text.extend_from_slice(current);
+                out_text.push(c);
+                PlanMeta {
                     delete_before: 0,
-                    text: Some(text),
+                    has_text: true,
                     end: false,
                     eaten: true,
                     cursor_left: 0,
@@ -344,11 +362,11 @@ pub fn plan_key_with(
             // composition rồi commit CÙNG từ, phím bị ăn — một lần commit nguyên khối đúng
             // thứ tự ở mọi loại app.
             KeyKind::Char(c) if composing && policy.boundary == BoundaryPolicy::CommitWithWord => {
-                let mut text = current.to_vec();
-                text.push(c);
-                CompositionPlan {
+                out_text.extend_from_slice(current);
+                out_text.push(c);
+                PlanMeta {
                     delete_before: 0,
-                    text: Some(text),
+                    has_text: true,
                     end: true,
                     eaten: true,
                     cursor_left: 0,
@@ -357,12 +375,12 @@ pub fn plan_key_with(
             }
             // Engine đã bỏ 1 ký tự chưa biến đổi khỏi từ → bỏ khỏi composition.
             KeyKind::Backspace if composing => {
-                let mut text = current.to_vec();
-                text.pop();
-                let end = text.is_empty();
-                CompositionPlan {
+                out_text.extend_from_slice(current);
+                out_text.pop();
+                let end = out_text.is_empty();
+                PlanMeta {
                     delete_before: 0,
-                    text: Some(text),
+                    has_text: true,
                     end,
                     eaten: true,
                     cursor_left: 0,
@@ -371,9 +389,13 @@ pub fn plan_key_with(
             }
             // Ranh giới / điều hướng / Ctrl+Space không khớp: commit nguyên văn rồi app xử lý
             // phím. Ctrl+Space KHÔNG giữ composition mở (R2-121).
-            _ => CompositionPlan {
+            _ => PlanMeta {
+                delete_before: 0,
+                has_text: false,
+                end: composing,
+                eaten: false,
+                cursor_left: 0,
                 reset_engine: key == KeyKind::CtrlSpace && policy.reset_on_ctrl_space_pass,
-                ..CompositionPlan::pass_through(composing)
             },
         },
         ACTION_REPLACE | ACTION_RESTORE | ACTION_COMMIT => {
@@ -388,13 +410,17 @@ pub fn plan_key_with(
                 }
             };
             if policy.max_len.is_some_and(|m| keep + step.insert.len() > m) {
-                return CompositionPlan {
+                return PlanMeta {
+                    delete_before: 0,
+                    has_text: false,
+                    end: composing,
+                    eaten: false,
+                    cursor_left: 0,
                     reset_engine: true,
-                    ..CompositionPlan::pass_through(composing)
                 };
             }
-            let mut text = current[..keep].to_vec();
-            text.extend_from_slice(&step.insert);
+            out_text.extend_from_slice(&current[..keep]);
+            out_text.extend_from_slice(&step.insert);
             let mut eaten = true;
             // RESTORE/COMMIT ở ranh giới: engine đặt ký tự ranh giới cuối `insert`. Enter/Tab
             // (và ký tự in được khi policy ForwardKey) bỏ ra để app nhận phím gốc — Enter phải là
@@ -402,16 +428,16 @@ pub fn plan_key_with(
             // là macro/emoji/math: trigger bị nuốt, riêng `\n` cuối `insert` thì trả phím Enter.
             if step.word_end() {
                 if let Some(b) = key.native_boundary_char(policy.boundary) {
-                    if (step.action != ACTION_REPLACE || b == '\n') && text.last() == Some(&b) {
-                        text.pop();
+                    if (step.action != ACTION_REPLACE || b == '\n') && out_text.last() == Some(&b) {
+                        out_text.pop();
                         eaten = false;
                     }
                 }
             }
-            let end = step.word_end() || text.is_empty() || !eaten;
-            CompositionPlan {
+            let end = step.word_end() || out_text.is_empty() || !eaten;
+            PlanMeta {
                 delete_before,
-                text: Some(text),
+                has_text: true,
                 end,
                 eaten,
                 cursor_left: step.cursor_left,
@@ -419,7 +445,35 @@ pub fn plan_key_with(
             }
         }
         // Action lạ (ABI mới hơn adapter): an toàn nhất là commit và để phím đi thẳng.
-        _ => CompositionPlan::pass_through(composing),
+        _ => PlanMeta {
+            delete_before: 0,
+            has_text: false,
+            end: composing,
+            eaten: false,
+            cursor_left: 0,
+            reset_engine: false,
+        },
+    }
+}
+
+/// Tính kế hoạch cho một phím. `current` = text đang soạn (rỗng = không composing).
+/// Hàm thuần, không đoán text của app (G22: uỷ quyền [`plan_key_into`]).
+#[must_use]
+pub fn plan_key_with(
+    policy: ComposePolicy,
+    current: &[char],
+    key: KeyKind,
+    step: &EngineStep,
+) -> CompositionPlan {
+    let mut text = Vec::new();
+    let meta = plan_key_into(policy, current, key, step, &mut text);
+    CompositionPlan {
+        delete_before: meta.delete_before,
+        text: meta.has_text.then_some(text),
+        end: meta.end,
+        eaten: meta.eaten,
+        cursor_left: meta.cursor_left,
+        reset_engine: meta.reset_engine,
     }
 }
 
@@ -437,13 +491,25 @@ pub fn text_after(current: &[char], plan: &CompositionPlan) -> Vec<char> {
 ///
 /// Thứ tự lệnh mỗi phím (P0-6 §3, R2-165/R2-167): ≤ 1 `DeleteBefore` → `Commit` (nếu đóng) →
 /// `SetPreedit` (ẩn khi đóng, hoặc text mới) → đúng một `EatKey`/`ForwardKey` ở key-down.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 pub struct Composer {
     policy: ComposePolicy,
     current: Vec<char>,
+    /// LOOP-5d: buffer tái dùng cho `plan_key_into` (0 cấp phát trên đường phím).
+    scratch: Vec<char>,
     /// Client xoá được chữ ĐÃ commit trước caret (surrounding text + không phải terminal — E64).
     can_delete: bool,
 }
+
+impl PartialEq for Composer {
+    fn eq(&self, other: &Self) -> bool {
+        self.policy == other.policy
+            && self.current == other.current
+            && self.can_delete == other.can_delete
+    }
+}
+
+impl Eq for Composer {}
 
 impl Composer {
     /// Composer rỗng theo chính sách OS.
@@ -452,6 +518,7 @@ impl Composer {
         Self {
             policy,
             current: Vec::new(),
+            scratch: Vec::new(),
             can_delete: true,
         }
     }
@@ -486,13 +553,71 @@ impl Composer {
         if self.current.is_empty() {
             return;
         }
-        let text: String = self.current.iter().collect();
+        out.push_commit_chars(&self.current);
         self.current.clear();
-        out.push(crate::SessionCommand::Commit { text });
-        out.push(crate::SessionCommand::SetPreedit {
-            text: String::new(),
-            cursor: 0,
-        });
+        out.push_preedit_hide();
+    }
+
+    /// LOOP-5d: một phím đã qua engine vào `out` tái dùng mà không cấp phát `Vec<char>`.
+    /// `key_down = false` (vd. Ctrl tap RESTORE ở key-up) ⇒ không phát `EatKey`/`ForwardKey`.
+    pub fn key_meta(
+        &mut self,
+        key: KeyKind,
+        step: &EngineStep,
+        key_down: bool,
+        out: &mut crate::Commands,
+    ) -> PlanMeta {
+        use crate::SessionCommand as C;
+        let mut meta = plan_key_into(self.policy, &self.current, key, step, &mut self.scratch);
+        if meta.delete_before > 0 && !self.can_delete {
+            // SF-15c: client không xoá được chữ đã commit ⇒ như mã cũ IBus/Fcitx5 (`finish_word` + phím tới
+            // app): chốt nguyên văn từ đang soạn, reset engine, KHÔNG áp bản sửa (xoá hụt = chữ hỏng).
+            self.scratch.clear();
+            self.scratch.extend_from_slice(&self.current);
+            meta = PlanMeta {
+                delete_before: 0,
+                has_text: true,
+                end: true,
+                eaten: false,
+                cursor_left: 0,
+                reset_engine: true,
+            };
+        }
+        if meta.delete_before > 0 {
+            out.push(C::DeleteBefore {
+                chars: meta.delete_before,
+            });
+        }
+        if meta.end || meta.reset_engine {
+            let chars: &[char] = if meta.has_text {
+                &self.scratch
+            } else {
+                &self.current
+            };
+            if !chars.is_empty() {
+                out.push_commit_chars(chars);
+            }
+            if !self.current.is_empty() {
+                out.push_preedit_hide();
+            }
+        } else if meta.has_text && !(self.current.is_empty() && self.scratch.is_empty()) {
+            out.push_preedit_chars(&self.scratch);
+        }
+        // E122: Math template — caret về trong ngoặc SAU chữ đã chốt (trước đây session bỏ `cursor_left`).
+        if meta.cursor_left > 0 {
+            out.push(C::CaretLeft {
+                n: meta.cursor_left,
+            });
+        }
+        if key_down {
+            out.push(if meta.eaten { C::EatKey } else { C::ForwardKey });
+        }
+        if meta.end || meta.reset_engine {
+            self.current.clear();
+        } else if meta.has_text {
+            std::mem::swap(&mut self.current, &mut self.scratch);
+        }
+        meta
     }
 
     /// Một phím đã qua engine. `key_down = false` (vd. Ctrl tap RESTORE ở key-up) ⇒ không phát
@@ -504,50 +629,24 @@ impl Composer {
         key_down: bool,
         out: &mut crate::Commands,
     ) -> CompositionPlan {
-        use crate::SessionCommand as C;
-        let mut plan = plan_key_with(self.policy, &self.current, key, step);
-        if plan.delete_before > 0 && !self.can_delete {
-            // SF-15c: client không xoá được chữ đã commit ⇒ như mã cũ IBus/Fcitx5 (`finish_word` + phím tới
-            // app): chốt nguyên văn từ đang soạn, reset engine, KHÔNG áp bản sửa (xoá hụt = chữ hỏng).
-            plan = CompositionPlan::overflow(&self.current);
+        let meta = self.key_meta(key, step, key_down, out);
+        let text = if meta.has_text {
+            let slice = if meta.end || meta.reset_engine {
+                &self.scratch
+            } else {
+                &self.current
+            };
+            Some(slice.to_vec())
+        } else {
+            None
+        };
+        CompositionPlan {
+            delete_before: meta.delete_before,
+            text,
+            end: meta.end,
+            eaten: meta.eaten,
+            cursor_left: meta.cursor_left,
+            reset_engine: meta.reset_engine,
         }
-        if plan.delete_before > 0 {
-            out.push(C::DeleteBefore {
-                chars: plan.delete_before,
-            });
-        }
-        let next = text_after(&self.current, &plan);
-        if plan.end || plan.reset_engine {
-            let commit: String = plan
-                .text
-                .as_deref()
-                .unwrap_or(&self.current)
-                .iter()
-                .collect();
-            if !commit.is_empty() {
-                out.push(C::Commit { text: commit });
-            }
-            if !self.current.is_empty() {
-                out.push(C::SetPreedit {
-                    text: String::new(),
-                    cursor: 0,
-                });
-            }
-        } else if plan.text.is_some() && !(self.current.is_empty() && next.is_empty()) {
-            let text: String = next.iter().collect();
-            let cursor = u16::try_from(text.encode_utf16().count()).unwrap_or(u16::MAX);
-            out.push(C::SetPreedit { text, cursor });
-        }
-        // E122: Math template — caret về trong ngoặc SAU chữ đã chốt (trước đây session bỏ `cursor_left`).
-        if plan.cursor_left > 0 {
-            out.push(C::CaretLeft {
-                n: plan.cursor_left,
-            });
-        }
-        if key_down {
-            out.push(if plan.eaten { C::EatKey } else { C::ForwardKey });
-        }
-        self.current = next;
-        plan
     }
 }

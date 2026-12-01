@@ -312,6 +312,9 @@ pub enum SessionCommand {
     RetractPreedit,
 }
 
+const POOL_MAX_STRINGS: usize = 8;
+const POOL_MAX_CAP: usize = 1024;
+
 /// Chuỗi lệnh trả về cho MỘT sự kiện, chặn luật đầu ra P0-6 §3 ngay lúc dựng
 /// (`debug_assert` + test thuộc tính): tối đa 1 xoá, tối đa 1 commit, commit
 /// trước ẩn preedit, đúng một quyết định phím.
@@ -321,6 +324,7 @@ pub enum SessionCommand {
 #[derive(Debug, Clone, Default)]
 pub struct Commands {
     cmds: Vec<SessionCommand>,
+    string_pool: Vec<String>,
     seen_commit: bool,
     seen_delete: bool,
     seen_key_decision: bool,
@@ -332,6 +336,105 @@ impl Commands {
     #[must_use]
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// LOOP-5d: xoá sạch chuỗi lệnh cho sự kiện kế tiếp, giữ lại dung lượng `Vec` và hoàn
+    /// trả `String` đã cấp phát (tối đa [`POOL_MAX_STRINGS`], capacity ≤ [`POOL_MAX_CAP`])
+    /// vào pool để tái dùng với 0 cấp phát heap.
+    pub fn clear(&mut self) {
+        let mut drained = std::mem::take(&mut self.cmds);
+        for cmd in drained.drain(..) {
+            match cmd {
+                SessionCommand::SetPreedit { text, .. }
+                | SessionCommand::Commit { text }
+                | SessionCommand::Ghost { text } => self.recycle_string(text),
+                SessionCommand::AssistShow { items, sentence } => {
+                    self.recycle_string(sentence);
+                    for it in items {
+                        self.recycle_string(it.text);
+                        self.recycle_string(it.replace);
+                    }
+                }
+                _ => {}
+            }
+        }
+        self.cmds = drained;
+        self.seen_commit = false;
+        self.seen_delete = false;
+        self.seen_key_decision = false;
+        self.hidden_preedit = false;
+    }
+
+    fn recycle_string(&mut self, mut s: String) {
+        if s.capacity() > 0
+            && s.capacity() <= POOL_MAX_CAP
+            && self.string_pool.len() < POOL_MAX_STRINGS
+        {
+            s.clear();
+            self.string_pool.push(s);
+        }
+    }
+
+    fn take_string(&mut self) -> String {
+        self.string_pool.pop().unwrap_or_default()
+    }
+
+    /// LOOP-5d: thêm `Commit` từ `&[char]` bằng buffer tái dùng từ pool.
+    pub fn push_commit_chars(&mut self, chars: &[char]) {
+        let mut text = self.take_string();
+        text.extend(chars.iter().copied());
+        self.push(SessionCommand::Commit { text });
+    }
+
+    /// LOOP-5d: thêm `Commit` từ `&str` bằng buffer tái dùng từ pool.
+    pub fn push_commit_str(&mut self, s: &str) {
+        let mut text = self.take_string();
+        text.push_str(s);
+        self.push(SessionCommand::Commit { text });
+    }
+
+    /// LOOP-5d: thêm `SetPreedit` từ `&[char]` bằng buffer tái dùng từ pool (1 vòng đếm UTF-16).
+    pub fn push_preedit_chars(&mut self, chars: &[char]) {
+        let mut text = self.take_string();
+        let mut utf16 = 0usize;
+        for &c in chars {
+            text.push(c);
+            utf16 = utf16.saturating_add(c.len_utf16());
+        }
+        let cursor = u16::try_from(utf16).unwrap_or(u16::MAX);
+        self.push(SessionCommand::SetPreedit { text, cursor });
+    }
+
+    /// LOOP-5d: ẩn preedit (`SetPreedit { text: "", cursor: 0 }` — không cấp phát).
+    pub fn push_preedit_hide(&mut self) {
+        self.push(SessionCommand::SetPreedit {
+            text: String::new(),
+            cursor: 0,
+        });
+    }
+
+    /// LOOP-5d: thêm `SetPreedit` từ `&str` bằng buffer tái dùng từ pool.
+    pub fn push_preedit_str(&mut self, s: &str, cursor: u16) {
+        let text = if s.is_empty() {
+            String::new()
+        } else {
+            let mut buf = self.take_string();
+            buf.push_str(s);
+            buf
+        };
+        self.push(SessionCommand::SetPreedit { text, cursor });
+    }
+
+    /// LOOP-5d: thêm `Ghost` từ `&str` (`""` không cấp phát; khác rỗng lấy từ pool).
+    pub fn push_ghost_str(&mut self, s: &str) {
+        let text = if s.is_empty() {
+            String::new()
+        } else {
+            let mut buf = self.take_string();
+            buf.push_str(s);
+            buf
+        };
+        self.push(SessionCommand::Ghost { text });
     }
 
     /// Thêm một lệnh. Vi phạm luật P0-6 §3 ⇒ `debug_assert` chết ngay lúc viết
@@ -747,18 +850,24 @@ impl Session {
     /// để adapter áp như lệnh của một sự kiện. Việc của văn bản cũ đã bị huỷ ở đầu vào mới (thế hệ).
     pub fn poll_idle(&mut self, budget_us: u32, now_ms: u64) -> Commands {
         let mut out = Commands::new();
+        self.poll_idle_into(budget_us, now_ms, &mut out);
+        out
+    }
+
+    /// LOOP-5d: chạy việc đường chậm vào `out` tái dùng ([`Self::poll_idle`] uỷ quyền — G22).
+    pub fn poll_idle_into(&mut self, budget_us: u32, now_ms: u64, out: &mut Commands) {
+        out.clear();
         let mut due = Vec::new();
         self.idle.poll(budget_us, |job, _| due.push(job));
         for job in due {
             match job {
                 SlowJob::AssistIdleCheck => {
                     if let Some(h) = self.host.as_deref_mut() {
-                        h.on_timer(assist::TIMER_IDLE, now_ms, &mut out);
+                        h.on_timer(assist::TIMER_IDLE, now_ms, out);
                     }
                 }
             }
         }
-        out
     }
 
     /// Truy cập [`EditBatch`] để gom/xả chỉnh sửa của một sự kiện (SF-2/SF-3).
@@ -768,16 +877,24 @@ impl Session {
 
     /// Đưa một sự kiện vào session, nhận chuỗi lệnh để adapter áp.
     ///
-    /// Tất định: cùng event stream ⇒ cùng chuỗi lệnh.
+    /// Tất định: cùng event stream ⇒ cùng chuỗi lệnh (G22: uỷ quyền [`Self::event_into`]).
     pub fn event(&mut self, event: SessionEvent<'_>) -> Commands {
         let mut out = Commands::new();
+        self.event_into(event, &mut out);
+        out
+    }
+
+    /// LOOP-5d: đưa một sự kiện vào session, ghi chuỗi lệnh vào `out` tái dùng (xoá `out` và hoàn
+    /// trả buffer chuỗi cũ vào pool trước khi chạy — 0 cấp phát ở trạng thái ổn định).
+    pub fn event_into(&mut self, event: SessionEvent<'_>, out: &mut Commands) {
+        out.clear();
         // SF-22: mô hình chữ trước caret — dùng làm D12 trước phím/timer/thao tác Trợ lý; cập nhật sau sự kiện.
         let forwarded = match event {
             SessionEvent::KeyDown { vk, ch, mods, .. } => Some((vk, ch, mods)),
             _ => None,
         };
         let doc_base = match &event {
-            SessionEvent::Surrounding { before } => Some((*before).to_owned()),
+            SessionEvent::Surrounding { before } => Some(*before),
             _ => None,
         };
         let focus_in = matches!(event, SessionEvent::FocusIn { .. });
@@ -819,13 +936,13 @@ impl Session {
                 self.last_toggle_outcome = outcome;
                 if toggle::is_toggle_chord(vk, mods) {
                     if outcome == ToggleOutcome::ToggleViEn {
-                        self.change_vi(!self.vi_on, &mut out);
+                        self.change_vi(!self.vi_on, out);
                         out.push(SessionCommand::ModeIndicator { vi_on: self.vi_on });
                     }
                     out.push(SessionCommand::EatKey);
                 } else if let Some(h) = self.host.as_deref_mut() {
                     h.set_now_ms(now_ms);
-                    h.key_down(vk, ch, mods, &mut out);
+                    h.key_down(vk, ch, mods, out);
                 } else {
                     out.push(SessionCommand::ForwardKey);
                 }
@@ -841,11 +958,11 @@ impl Session {
                 let ctrl_not_tap = toggle::is_ctrl_vk(vk) && outcome != ToggleOutcome::CtrlTap;
                 if let Some(h) = self.host.as_deref_mut() {
                     if !ctrl_not_tap {
-                        h.key_up(vk, 0, mods, &mut out);
+                        h.key_up(vk, 0, mods, out);
                     }
                 }
                 if outcome == ToggleOutcome::ToggleViEn {
-                    self.change_vi(!self.vi_on, &mut out);
+                    self.change_vi(!self.vi_on, out);
                     out.push(SessionCommand::ModeIndicator { vi_on: self.vi_on });
                 }
             }
@@ -854,7 +971,7 @@ impl Session {
                 self.last_toggle_outcome = ToggleOutcome::None;
                 self.reset.on_context_change();
                 if let Some(h) = self.host.as_deref_mut() {
-                    h.reset(false, &mut out);
+                    h.reset(false, out);
                 }
             }
             SessionEvent::Reset { kind, now_ms } => {
@@ -862,7 +979,7 @@ impl Session {
                 self.last_toggle_outcome = ToggleOutcome::None;
                 let line_start = self.reset.on_reset(kind, now_ms);
                 if let Some(h) = self.host.as_deref_mut() {
-                    h.reset(line_start, &mut out);
+                    h.reset(line_start, out);
                 }
                 out.push(SessionCommand::EngineReset { line_start });
             }
@@ -872,7 +989,7 @@ impl Session {
                     self.idle
                         .schedule(SlowJob::AssistIdleCheck, idle::Lifetime::UntilInput);
                 } else if let Some(h) = self.host.as_deref_mut() {
-                    h.on_timer(id, now_ms, &mut out);
+                    h.on_timer(id, now_ms, out);
                 }
             }
             SessionEvent::Surrounding { before } => {
@@ -890,7 +1007,7 @@ impl Session {
             | SessionEvent::Ipc(textvn_ipc::Message::StateUpdate {
                 app_id, enabled, ..
             }) if app_id == "*" => {
-                self.change_vi(enabled, &mut out);
+                self.change_vi(enabled, out);
             }
             // SF-16c (D20): kill-switch Trợ lý từ khay/menu — CÙNG khoá `"assist"` với Windows TSF
             // (`states["assist"]`), macOS (`IpcMessage.assistAppID`) và Linux (state.json `assist_enabled`).
@@ -898,16 +1015,16 @@ impl Session {
             | SessionEvent::Ipc(textvn_ipc::Message::StateUpdate {
                 app_id, enabled, ..
             }) if app_id == ASSIST_STATE_KEY => {
-                self.set_assist_enabled(enabled, &mut out);
+                self.set_assist_enabled(enabled, out);
             }
             SessionEvent::AssistAction { action, now_ms } => {
                 if let Some(h) = self.host.as_deref_mut() {
-                    h.assist_action(action, now_ms, &mut out);
+                    h.assist_action(action, now_ms, out);
                 }
             }
             SessionEvent::Ipc(textvn_ipc::Message::Snapshot { state, .. }) => {
                 if let Some(&on) = state.get(ASSIST_STATE_KEY) {
-                    self.set_assist_enabled(on, &mut out);
+                    self.set_assist_enabled(on, out);
                 }
             }
             _ => {}
@@ -917,7 +1034,7 @@ impl Session {
                 d.forget();
             }
             if let Some(b) = doc_base {
-                d.set_base(&b);
+                d.set_base(b);
             }
             d.apply(out.as_slice());
             if let Some((vk_, ch, mods)) = forwarded {
@@ -926,7 +1043,6 @@ impl Session {
                 }
             }
         }
-        out
     }
 
     /// SF-22: bật/tắt mô hình chữ trước caret do session giữ (IBus/Fcitx5/Wayland — surrounding bất đồng bộ). Bật ⇒

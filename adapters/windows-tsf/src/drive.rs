@@ -16,6 +16,8 @@ use textvn_session::{Caps, Session, SessionCommand};
 /// Session điều khiển TSF của một luồng UI.
 pub struct Drive {
     pub session: Session,
+    /// LOOP-5d: bộ đệm lệnh tái dùng qua các sự kiện TSF (`event_into` + pool chuỗi).
+    pub cmds: textvn_session::Commands,
 }
 
 impl Drive {
@@ -26,7 +28,10 @@ impl Drive {
             .unwrap_or_default();
         // E124: engine + Trợ lý từ MỘT config (`Session::with_config`).
         let session = Session::with_config(Caps::none(), ComposePolicy::TSF, cfg);
-        Self { session }
+        Self {
+            session,
+            cmds: textvn_session::Commands::new(),
+        }
     }
 
     /// Config đổi (tray/IPC) ⇒ nạp lại engine + Trợ lý; config hỏng ⇒ giữ cũ (P0-3 §1.3).

@@ -86,26 +86,19 @@ impl ImkHost {
                 out.push(SessionCommand::RetractPreedit);
             }
         } else {
-            out.push(SessionCommand::SetPreedit {
-                text: text.to_owned(),
-                cursor: u16::try_from(text.chars().count()).unwrap_or(u16::MAX),
-            });
+            let cursor = u16::try_from(text.chars().count()).unwrap_or(u16::MAX);
+            out.push_preedit_str(text, cursor);
         }
         text.clone_into(&mut self.app_marked);
     }
 
     fn insert_app(&mut self, text: &str, out: &mut Commands) {
         if !text.is_empty() {
-            out.push(SessionCommand::Commit {
-                text: text.to_owned(),
-            });
+            out.push_commit_str(text);
         }
         if !self.app_marked.is_empty() {
             self.app_marked.clear();
-            out.push(SessionCommand::SetPreedit {
-                text: String::new(),
-                cursor: 0,
-            });
+            out.push_preedit_hide();
         }
     }
 
