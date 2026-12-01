@@ -281,7 +281,7 @@ const STEPS: &[Step] = &[
     },
     Step {
         name: "apt-retry",
-        guards: "E137: apt-get update/install trong workflow CI + scripts/*.sh phải có `-o Acquire::Retries=N` — mirror Ubuntu rớt mạng làm đỏ 4 run ci-linux liên tiếp (2026-12-01)",
+        guards: "E137: apt-get update/install trong workflow CI + scripts/*.sh phải có `-o Acquire::Retries=N` + `Acquire::http(s)::Timeout` 1..=60 s (E137-TO) — mirror Ubuntu rớt mạng làm đỏ 4 run ci-linux liên tiếp (2026-12-01)",
         argv: &["cargo", "run", "-q", "-p", "xtask", "--", "apt-retry"],
         optional: false,
     },
