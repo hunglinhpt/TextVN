@@ -145,3 +145,17 @@ fn e131_session_la_may_trang_thai_ctrl_shift_duy_nhat_ke_ca_key_trace() {
     );
     assert!(KEY_EVENT.contains("session_note_toggle_chord(&self.shared);"));
 }
+
+#[test]
+fn e129_now_ms_tang_theo_thoi_gian_that_khong_nhay() {
+    let ipc = textvn_win_tsf::ipc_client::IpcClient::global("sf23b-clock.test.exe");
+    let thread = textvn_win_tsf::ThreadState::new("sf23b-clock.test.exe", 0).expect("engine");
+    let shared = textvn_win_tsf::edit_session::TsfShared::new(0, ipc, thread);
+    let a = shared.now_ms();
+    std::thread::sleep(std::time::Duration::from_millis(60));
+    let b = shared.now_ms();
+    // Biên dưới: debounce 250 ms / Ctrl tap 400 ms / hoàn tác 5 s đo đúng chỉ khi đồng hồ chạy theo thời gian thật.
+    assert!(b - a >= 50, "đồng hồ phải tăng ~60 ms: {a} → {b}");
+    // Biên trên: không nhảy (đồng hồ đơn điệu, không theo giờ hệ thống bị chỉnh).
+    assert!(b - a < 10_000, "đồng hồ nhảy bất thường: {a} → {b}");
+}

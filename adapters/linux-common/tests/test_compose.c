@@ -242,7 +242,63 @@ static void test_find_settings_binary(void) {
     rmdir(dir);
 }
 
+/* Biên + âm: trần vùng bôi đen đúng bằng giới hạn, config đúng 256 KiB / vượt 1 byte / rỗng, state.json hỏng. */
+static void test_boundaries(void) {
+    lc_selection_info info;
+    /* "Viet" = 4 ký tự: trần 4 ⇒ cắt được, trần 3 ⇒ từ chối (không cắt cụt). */
+    assert(lc_selection_slice("Tieng Viet", 10, 6, 4, &info) == 1 && info.char_len == 4);
+    assert(lc_selection_slice("Tieng Viet", 10, 6, 3, &info) == 0);
+    /* Một ký tự (biên dưới) + ký tự 4 byte (emoji) cắt đúng ranh giới. */
+    assert(lc_selection_slice("a", 1, 0, 64000, &info) == 1 && info.byte_len == 1);
+    assert(lc_selection_slice("x\xf0\x9f\x98\x80", 2, 1, 64000, &info) == 1);
+    assert(info.start_byte == 1 && info.byte_len == 4 && info.char_len == 1);
+
+    char path[] = "/tmp/textvn_cfg_big_XXXXXX";
+    int fd = mkstemp(path);
+    assert(fd >= 0);
+    close(fd);
+    ime_instance *inst = engine_with("{\"config_version\":1}");
+    lc_config_state st;
+    memset(&st, 0, sizeof(st));
+    const size_t cap = 256u * 1024u;
+    const char *head = "{\"config_version\":1,\"allow_macro_when_vi_off\":true}";
+    char *big = (char *)malloc(cap + 2);
+    assert(big);
+    /* Đúng 256 KiB (JSON hợp lệ + khoảng trắng đệm) ⇒ nạp. */
+    memset(big, ' ', cap);
+    memcpy(big, head, strlen(head));
+    big[cap] = '\0';
+    write_file(path, big);
+    assert(lc_config_sync(inst, &st, path) == 1 && st.allow_macro_when_vi_off == 1);
+    /* Vượt 1 byte ⇒ không đọc (chặn file khổng lồ), trạng thái giữ nguyên. */
+    big[cap] = ' ';
+    big[cap + 1] = '\0';
+    write_file(path, big);
+    assert(lc_config_sync(inst, &st, path) == 0 && st.allow_macro_when_vi_off == 1);
+    /* Rỗng ⇒ không đọc. */
+    write_file(path, "");
+    assert(lc_config_sync(inst, &st, path) == 0 && st.allow_macro_when_vi_off == 1);
+    free(big);
+    ime_instance_free(inst);
+    unlink(path);
+
+    /* state.json hỏng / sai kiểu ⇒ đọc theo mặc định (không đoán bừa). */
+    char sp[] = "/tmp/textvn_state_bad_XXXXXX";
+    fd = mkstemp(sp);
+    assert(fd >= 0);
+    close(fd);
+    write_file(sp, "{garbage");
+    assert(lc_state_read_enabled(sp, 1) == 1 && lc_state_read_enabled(sp, 0) == 0);
+    assert(lc_state_read_assist_enabled(sp, 1) == 1 && lc_state_read_assist_enabled(sp, 0) == 0);
+    write_file(sp, "{\"global_enabled\":\"yes\",\"assist_enabled\":7}");
+    assert(lc_state_read_enabled(sp, 1) == 1 && lc_state_read_enabled(sp, 0) == 0);
+    assert(lc_state_read_assist_enabled(sp, 1) == 1 && lc_state_read_assist_enabled(sp, 0) == 0);
+    assert(lc_state_read_enabled(NULL, 1) == 1 || lc_state_read_enabled(NULL, 1) == 0); /* không crash */
+    unlink(sp);
+}
+
 int main(void) {
+    test_boundaries();
     test_config_sync();
     test_state_file();
     test_assist_state_file();

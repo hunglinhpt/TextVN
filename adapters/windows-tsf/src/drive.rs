@@ -284,6 +284,298 @@ mod tests {
         assert!(!counts_for_style_drain(0x10, 0, 0), "Shift");
     }
 
+    // ---- E131: Ctrl+Shift / Ctrl tap — máy trạng thái DUY NHẤT trong session, đúng dạng sự kiện TSF gửi ----
+    // (`observe_key_down` từ key sink + key trace ⇒ key-down modifier có thể tới 2 lần; preserved Ctrl+Shift+Space ⇒
+    // `session_note_toggle_chord`; chord Ctrl+Shift+<phím> ⇒ `reset_engine` ⇒ `Reset`.)
+
+    use textvn_session::toggle::{
+        CTRL_TAP_MAX_MS, MOD_ALT, MOD_CTRL, MOD_SHIFT, TOGGLE_DEBOUNCE_MS, VK_CONTROL, VK_MENU,
+        VK_SHIFT, VK_SPACE,
+    };
+    use textvn_session::{ResetKind, ToggleOutcome};
+
+    fn down(d: &mut Drive, vk: u32, mods: u32, t: u64) -> Vec<SessionCommand> {
+        d.session
+            .event(SessionEvent::KeyDown {
+                vk,
+                ch: 0,
+                mods,
+                now_ms: t,
+            })
+            .into_vec()
+    }
+
+    fn up(d: &mut Drive, vk: u32, mods: u32, t: u64) -> Vec<SessionCommand> {
+        d.session
+            .event(SessionEvent::KeyUp {
+                vk,
+                mods,
+                now_ms: t,
+            })
+            .into_vec()
+    }
+
+    fn toggles(cmds: &[SessionCommand]) -> usize {
+        cmds.iter()
+            .filter(|c| matches!(c, SessionCommand::ModeIndicator { .. }))
+            .count()
+    }
+
+    /// Ctrl+Shift nhấn rồi nhả ở `t` (key-down đã tới `dup` lần mỗi phím — key sink + key trace + auto-repeat).
+    fn ctrl_shift(d: &mut Drive, t: u64, dup: usize) -> usize {
+        for _ in 0..dup {
+            let _ = down(d, VK_CONTROL, MOD_CTRL, t);
+        }
+        for _ in 0..dup {
+            let _ = down(d, VK_SHIFT, MOD_CTRL | MOD_SHIFT, t);
+        }
+        let n = toggles(&up(d, VK_SHIFT, MOD_CTRL, t));
+        n + toggles(&up(d, VK_CONTROL, 0, t))
+    }
+
+    #[test]
+    fn e131_duong_dung_ctrl_shift_chuyen_che_do_dung_mot_lan() {
+        let mut d = drive();
+        let vi = d.session.vi_on();
+        assert_eq!(
+            ctrl_shift(&mut d, 1_000, 1),
+            1,
+            "Ctrl+Shift nhả ⇒ chuyển đúng 1 lần"
+        );
+        assert_eq!(d.session.vi_on(), !vi);
+        assert_eq!(ctrl_shift(&mut d, 5_000, 1), 1);
+        assert_eq!(d.session.vi_on(), vi, "lần hai chuyển về");
+    }
+
+    #[test]
+    fn e131_key_down_trung_tu_hai_sink_va_auto_repeat_khong_nhan_doi() {
+        let mut d = drive();
+        let vi = d.session.vi_on();
+        assert_eq!(
+            ctrl_shift(&mut d, 1_000, 2),
+            1,
+            "key sink + key trace ⇒ vẫn 1 lần"
+        );
+        assert_eq!(
+            ctrl_shift(&mut d, 5_000, 30),
+            1,
+            "giữ lâu (auto-repeat 30 lần) ⇒ vẫn 1 lần"
+        );
+        assert_eq!(d.session.vi_on(), vi);
+    }
+
+    #[test]
+    fn e131_chi_key_trace_thay_shift_van_chuyen() {
+        // R17: Windows nuốt Shift trước key sink ⇒ chỉ MỘT key-down Shift (từ key trace) — phải đủ để arm.
+        let mut d = drive();
+        let _ = down(&mut d, VK_CONTROL, MOD_CTRL, 100);
+        let _ = down(&mut d, VK_SHIFT, MOD_CTRL | MOD_SHIFT, 110);
+        assert_eq!(
+            toggles(&up(&mut d, VK_CONTROL, MOD_SHIFT, 150)),
+            1,
+            "nhả Ctrl trước cũng chuyển"
+        );
+        assert_eq!(
+            toggles(&up(&mut d, VK_SHIFT, 0, 160)),
+            0,
+            "nhả phím còn lại không chuyển lần hai"
+        );
+    }
+
+    #[test]
+    fn e131_am_chord_ctrl_shift_phim_khac_khong_chuyen() {
+        let mut d = drive();
+        let vi = d.session.vi_on();
+        let _ = down(&mut d, VK_CONTROL, MOD_CTRL, 100);
+        let _ = down(&mut d, VK_SHIFT, MOD_CTRL | MOD_SHIFT, 110);
+        // Ctrl+Shift+A: nhánh chord của TSF ⇒ `reset_engine` ⇒ Reset.
+        let _ = d.session.event(SessionEvent::Reset {
+            kind: ResetKind::App,
+            now_ms: 0,
+        });
+        assert_eq!(toggles(&up(&mut d, VK_SHIFT, MOD_CTRL, 150)), 0);
+        assert_eq!(toggles(&up(&mut d, VK_CONTROL, 0, 160)), 0);
+        assert_eq!(d.session.vi_on(), vi);
+        // Có Alt ⇒ không arm (Ctrl+Alt+Shift là phím tắt khác).
+        let _ = down(&mut d, VK_CONTROL, MOD_CTRL, 1_000);
+        let _ = down(&mut d, VK_MENU, MOD_CTRL | MOD_ALT, 1_005);
+        let _ = down(&mut d, VK_SHIFT, MOD_CTRL | MOD_ALT | MOD_SHIFT, 1_010);
+        assert_eq!(toggles(&up(&mut d, VK_SHIFT, MOD_CTRL | MOD_ALT, 1_050)), 0);
+        assert_eq!(d.session.vi_on(), vi);
+    }
+
+    #[test]
+    fn e131_preserved_ctrl_shift_space_khong_chuyen_lan_hai_khi_nha() {
+        let mut d = drive();
+        let _ = down(&mut d, VK_CONTROL, MOD_CTRL, 100);
+        let _ = down(&mut d, VK_SHIFT, MOD_CTRL | MOD_SHIFT, 110);
+        // `session_note_toggle_chord`: preserved key đã chuyển chế độ (qua khay) — session nhận cùng hợp âm.
+        let _ = d.session.event(SessionEvent::KeyDown {
+            vk: VK_SPACE,
+            ch: VK_SPACE,
+            mods: MOD_CTRL | MOD_SHIFT,
+            now_ms: 120,
+        });
+        assert_eq!(
+            toggles(&up(&mut d, VK_SHIFT, MOD_CTRL, 400)),
+            0,
+            "nhả Shift sau hợp âm: KHÔNG chuyển lần hai"
+        );
+        assert_eq!(toggles(&up(&mut d, VK_CONTROL, 0, 410)), 0);
+    }
+
+    #[test]
+    fn e131_bien_debounce_phim_chuyen() {
+        let mut d = drive();
+        let t0 = 10_000;
+        assert_eq!(ctrl_shift(&mut d, t0, 1), 1);
+        assert_eq!(
+            ctrl_shift(&mut d, t0 + TOGGLE_DEBOUNCE_MS - 1, 1),
+            0,
+            "trong cửa sổ debounce ⇒ bỏ"
+        );
+        assert_eq!(
+            ctrl_shift(&mut d, t0 + TOGGLE_DEBOUNCE_MS, 1),
+            1,
+            "đúng biên debounce ⇒ chuyển"
+        );
+    }
+
+    #[test]
+    fn e131_bien_ctrl_tap() {
+        let mut d = drive();
+        let _ = down(&mut d, VK_CONTROL, MOD_CTRL, 1_000);
+        let _ = up(&mut d, VK_CONTROL, 0, 1_000 + CTRL_TAP_MAX_MS);
+        assert_eq!(
+            d.session.last_toggle_outcome(),
+            ToggleOutcome::CtrlTap,
+            "đúng biên 400 ms ⇒ Ctrl tap"
+        );
+        let _ = down(&mut d, VK_CONTROL, MOD_CTRL, 5_000);
+        let _ = up(&mut d, VK_CONTROL, 0, 5_000 + CTRL_TAP_MAX_MS + 1);
+        assert_eq!(
+            d.session.last_toggle_outcome(),
+            ToggleOutcome::None,
+            "giữ quá 400 ms ⇒ không phải tap"
+        );
+        // Ctrl tap không bao giờ đổi chế độ.
+        let vi = d.session.vi_on();
+        let _ = down(&mut d, VK_CONTROL, MOD_CTRL, 9_000);
+        assert_eq!(toggles(&up(&mut d, VK_CONTROL, 0, 9_010)), 0);
+        assert_eq!(d.session.vi_on(), vi);
+    }
+
+    // ---- E130: nhịp + nội dung drain hồ sơ học (G19, G8) ----
+
+    #[test]
+    fn e130_ma_tran_phim_dem_drain() {
+        use textvn_ffi::{MOD_ALT, MOD_CAPS, MOD_CTRL, MOD_SHIFT, MOD_SUPER};
+        // Dương: chữ thường/hoa (Shift, Caps Lock), số, dấu câu, Space, Backspace.
+        for (vk, ch, mods) in [
+            (0x41, 'a' as u32, 0),
+            (0x41, 'A' as u32, MOD_SHIFT),
+            (0x41, 'A' as u32, MOD_CAPS),
+            (0x31, '1' as u32, 0),
+            (0xBE, '.' as u32, 0),
+            (0x20, ' ' as u32, 0),
+            (0x08, 0, 0),
+            (0x08, 0, MOD_SHIFT),
+        ] {
+            assert!(
+                counts_for_style_drain(vk, ch, mods),
+                "phải đếm: vk={vk:#x} mods={mods:#x}"
+            );
+        }
+        // Âm: chord Ctrl/Alt/Win, AltGr (Ctrl+Alt), Ctrl+Space, Ctrl+Backspace, điều hướng, Delete, Enter, Tab, Esc,
+        // modifier đứng một mình, phím không có ký tự.
+        for (vk, ch, mods) in [
+            (0x41, 'a' as u32, MOD_CTRL),
+            (0x41, 'a' as u32, MOD_ALT),
+            (0x41, 'a' as u32, MOD_SUPER),
+            (0x51, '@' as u32, MOD_CTRL | MOD_ALT),
+            (0x20, ' ' as u32, MOD_CTRL),
+            (0x08, 0, MOD_CTRL),
+            (0x25, 0, 0),
+            (0x2E, 0, 0),
+            (0x0D, '\r' as u32, 0),
+            (0x09, '\t' as u32, 0),
+            (0x1B, 0x1B, 0),
+            (0x10, 0, MOD_SHIFT),
+            (0x11, 0, MOD_CTRL),
+            (0x70, 0, 0),
+        ] {
+            assert!(
+                !counts_for_style_drain(vk, ch, mods),
+                "không được đếm: vk={vk:#x} mods={mods:#x}"
+            );
+        }
+    }
+
+    #[test]
+    fn e130_tat_hoc_thi_khong_luu_chu_chi_con_bo_dem_rsi() {
+        let mut d = Drive::new(Some(
+            r#"{"config_version":1,"auto_capitalize":false,"style_profile":{"enabled":false,"decided":true}}"#,
+        ));
+        for c in "vieetj nam vieetj nam ".chars() {
+            let _ = key(&mut d, c);
+        }
+        let json = d.style_drain_json();
+        // Người dùng tắt Tự học ⇒ KHÔNG chữ nào được lưu; chỉ còn bộ đếm Dream RSI (G19 — đếm phím, không nội dung, G8).
+        assert!(
+            json.contains("\"words\":[]") && json.contains("\"corrections\":[]"),
+            "{json}"
+        );
+        assert!(
+            !json.contains("vi\u{1ec7}t") && !json.contains("nam\""),
+            "{json}"
+        );
+        assert!(
+            json.contains("\"keys_typed\":22"),
+            "bộ đếm RSI vẫn tăng đúng số phím chữ: {json}"
+        );
+    }
+
+    #[test]
+    fn e130_o_mat_khau_khong_hoc_g8() {
+        let mut d = drive();
+        let _ = d.session.set_key_context(textvn_session::KeyContext {
+            secure: true,
+            role: textvn_ffi::IME_FIELD_BODY,
+            caps: textvn_ffi::IME_CAP_PREEDIT | textvn_ffi::IME_CAP_SELECTION,
+            hint: -1,
+            app_id: String::new(),
+            imk_strategy: None,
+        });
+        for c in "matkhau bimat matkhau bimat ".chars() {
+            let _ = key(&mut d, c);
+        }
+        let json = d.style_drain_json();
+        assert!(
+            !json.contains("matkhau") && !json.contains("bimat"),
+            "ô mật khẩu (S3/G8) không được học chữ gõ: {json}"
+        );
+    }
+
+    #[test]
+    fn e130_drain_sau_cau_hoc_lai_tu_dau() {
+        let mut d = drive();
+        for c in "vieetj nam ".chars() {
+            let _ = key(&mut d, c);
+        }
+        let first = d.style_drain_json();
+        assert!(first.contains("\"words\""), "{first}");
+        assert_eq!(
+            d.style_drain_json(),
+            "{}",
+            "drain hai lần liền ⇒ lần hai rỗng (không gửi trùng)"
+        );
+        for c in "hoaf binhf ".chars() {
+            let _ = key(&mut d, c);
+        }
+        let second = d.style_drain_json();
+        assert!(second.contains("\"words\""), "học tiếp sau drain: {second}");
+    }
+
     #[test]
     fn sf17a_plan_shapes() {
         // Xoá trước + chốt (bản sửa Trợ lý ngoài composition).

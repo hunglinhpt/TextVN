@@ -350,6 +350,26 @@ Acceptance: `rg "TEXTVN_SESSION_(LEGACY|SHADOW)"` = 0 ở phạm vi OS của th�
 (23a) hoặc ci-windows 2022/2025/ARM64/x86 (23b) xanh; Dream RSI G19 không giảm; REG-1 không mất mã (test của mã cũ
 chuyển sang đường session, không xoá).
 
+**QA-PNB · Test dương / âm / biên cho MỌI nghiệp vụ + MỌI mã lỗi đã sửa (L, chủ repo 2026-12-01, chia lô)** — yêu cầu chủ
+repo: viết lại test phủ **dương** (đúng việc), **âm** (không làm khi không được phép — ô mật khẩu, tắt tính năng, chord, dữ
+liệu hỏng, fail-open) và **biên** (đúng ngưỡng / ±1: thời gian debounce 250 ms, Ctrl tap 400 ms, hoàn tác 5 s, idle 1 s,
+nhịp drain 20 phím, trần config 256 KiB, trần selection, độ dài từ/câu, UTF-8/UTF-16 4 byte, tràn số) cho:
+(1) nghiệp vụ lõi `core/` (Telex/VNI/VIQR/Simple Telex, dấu, khôi phục EN, gõ tắt, Math, dự đoán, học hồ sơ, Dream RSI),
+(2) `textvn-session` (phím chuyển, Ctrl tap, Reset, preedit/commit theo chính sách TSF/IMK/Linux, Trợ lý Mode 1/2, hoàn tác,
+D12, timer, doc model), (3) `assist/` (ngữ pháp, chính tả, FP), (4) `config/` + state.json (schema, mặc định, hỏng, per-app),
+(5) adapter (TSF/IMK/IBus/Fcitx5/Wayland: cổng ô không nhập chữ, terminal, secure, sink phụ), (6) IPC/khay, (7) cài đặt +
+đóng gói. **Mỗi mã trong `regression-index.md`** phải có ≥ 1 test tái hiện đúng kịch bản lỗi (âm) + ca đúng (dương) + biên nếu
+lỗi phụ thuộc ngưỡng; mã chỉ có `gate:`/`process:` ⇒ xét bổ sung test đơn vị. Cách làm: theo lô 20–30 mã/lô (E1→E131,
+R2-*, R*), mỗi lô một commit + CI xanh; bảng theo dõi `docs/specs/test-matrix-pnb.md` (mã/nghiệp vụ → test P/N/B → trạng
+thái). Không đổi hành vi khi viết test — test đỏ = lỗi thật ⇒ mã lỗi mới (G3). Đo: đột biến (mutation) chọn lọc trên luật
+then chốt — test phải đỏ khi đảo điều kiện.
+  - **Lô 0 — XONG cùng v0.2.102** (claude-opus-7e41b2d9): E129 (đồng hồ: đơn điệu, tăng theo thời gian thật, không nhảy),
+    E130 (ma trận phím đếm drain 8 dương / 14 âm, tắt Tự học ⇒ không lưu chữ — chỉ bộ đếm RSI, ô mật khẩu không học, drain
+    lặp rỗng + học tiếp), E131 (Ctrl+Shift đúng 1 lần, key-down trùng từ 2 sink + auto-repeat 30 lần, chỉ key trace thấy
+    Shift, chord Ctrl+Shift+phím / có Alt không chuyển, preserved Ctrl+Shift+Space không chuyển lần hai, biên debounce
+    249/250 ms, biên Ctrl tap 400/401 ms), tiện ích Linux `test_compose.c` (trần selection đúng/±1, emoji 4 byte, config
+    đúng 256 KiB / +1 byte / rỗng, state.json hỏng / sai kiểu ⇒ mặc định).
+
 ### Luồng W — Windows ARM64
 
 **ARM-W1 · Build DLL/exe `aarch64-pc-windows-msvc` (M, Dep: —)**
