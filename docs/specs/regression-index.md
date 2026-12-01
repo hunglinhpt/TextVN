@@ -26,7 +26,7 @@
 | E20 | project-common-errors | `process:biến PowerShell trong chuỗi phải $($env:X) trước ký tự đặc biệt — đã quét toàn bộ .ps1/workflow` |
 | E21 | project-common-errors | `gate:.github/workflows/store-publish.yml` |
 | E22 | project-common-errors | `gate:.github/workflows/store-publish.yml` |
-| E23 | project-common-errors | `test:adapters/macos-imk/Tests/IMKLibTests/AssistTests.swift::testAssistFixPreconditionUnavailableSkips` |
+| E23 | project-common-errors | `test:adapters/macos-imk/Tests/IMKLibTests/SessionCutoverTests.swift::testCtrlSpaceFixThroughSession` · `test:adapters/macos-imk/Tests/IMKLibTests/SessionCutoverTests.swift::testSessionMode2AutoFixAndKillSwitch` (D12 precondition nay do session tu kiem — SF-23a-3) |
 | E24 | project-common-errors | `file:adapters/linux-fcitx5/tests/test_delete_surrounding.cpp` |
 | E25 | project-common-errors | `file:adapters/linux-fcitx5/tests/test_surrounding_match.cpp` |
 | E26 | project-common-errors | `test:adapters/windows-tsf/src/assist.rs::a2_lap_tu_xoa_dung_lan_lap` · `test:adapters/windows-tsf/src/assist.rs::plan_sentence_auto_fix_nhieu_loi_objective` |
@@ -126,7 +126,7 @@
 | E113 | project-common-errors | `gate:scripts/macos-signing-keychain.sh` · `process:ci-macos packaging-lint chạy --self-test mỗi commit (exit code thật của cả script)` |
 | E114 | project-common-errors | `test:config/tests/e114_config_path.rs::e114_xdg_tuyet_doi_thang_home` · `test:config/tests/e114_config_path.rs::e114_cli_dung_mot_nguon` · `test:config/tests/e114_config_path.rs::e114_ban_c_cung_luat` |
 | E115 | project-common-errors | `test:adapters/linux-fcitx5/tests/test_surrounding_match.cpp::test_e115_cache_before_key_merges_committed` · `gate:scripts/e2e-desktop.sh` |
-| E116 | project-common-errors | `test:session/tests/pipeline.rs::e116_imk_preedit_keeps_sentence_across_word_ends` · `test:ffi/src/lib.rs::e116_imk_pass_keeps_sentence_abi` · `test:adapters/macos-imk/Tests/IMKLibTests/ShadowTests.swift::testE116PreeditKeepsSentenceForAssistMode2` |
+| E116 | project-common-errors | `test:session/tests/pipeline.rs::e116_imk_preedit_keeps_sentence_across_word_ends` · `test:ffi/src/lib.rs::e116_imk_pass_keeps_sentence_abi` · `test:adapters/macos-imk/Tests/IMKLibTests/SessionCutoverTests.swift::testSessionMode2AutoFixAndKillSwitch` |
 | E117 | project-common-errors | `gate:adapters/linux-wayland-im/Cargo.toml` · `process:ci-shared cargo test --workspace trên ubuntu không cài libxkbcommon-dev (mỗi commit)` |
 | E118 | project-common-errors | `test:adapters/linux-common/tests/test_drive.c::test_mode2_autofix_uses_doc_model` · `gate:scripts/e2e-desktop.sh` · `test:session/tests/inline_autofix.rs::sf20_linux_ap_ngay_trong_phim_trigger_mot_lo` · `test:session/tests/inline_autofix.rs::sf20_linux_d12_khong_khop_hoac_khong_do_duoc_thi_khong_sua` |
 | E119 | project-common-errors | `test:session/tests/assist_action.rs::sf18_chon_goi_y_chinh_ta_hoc_cap_sua` |

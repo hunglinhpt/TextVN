@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// SF-1e — ghi VẾT VÀNG của adapter macOS (P0-6 §6.1): chạy engine THẬT (CoreBridge) +
-// `ApplyReplace`/`MarkedState` của IMKLib trên luồng phím do Rust xuất
+// SF-1e — ghi VẾT VÀNG của adapter macOS (P0-6 §6.1): chạy session THẬT (`SessionDriver` +
+// `SessionExecutor` của CoreBridge/IMKLib — SF-23a-3 đã xoá engine mã cũ) trên luồng phím do Rust xuất
 // (`textvn-cli replay … --emit-keys <dir>`, SF-1c) — KHÔNG viết lại bộ đọc `.keys` bằng Swift (G22).
 // Mỗi thao tác lên `TextTarget` được chuẩn hoá thành đúng 5 lệnh của SF-1c/SF-1d:
 // `delete_before` · `commit` · `set_preedit` · `forward_key` · `eat_key`, một dòng JSONL
@@ -15,6 +15,7 @@
 // G8: chỉ ghi chữ của corpus cố định, không nội dung người dùng.
 
 import CoreBridge
+import CTextVNFFI
 import Foundation
 import XCTest
 
@@ -115,21 +116,21 @@ struct EmittedCase: Decodable {
 }
 
 enum MacTrace {
-    /// Chạy một ca, trả các dòng JSONL (tất định).
+    /// Chạy một ca qua session THẬT (`SessionDriver` + `SessionExecutor` — SF-23a-3: đường gõ duy nhất,
+    /// engine mã cũ/`ApplyReplace` đã xoá), trả các dòng JSONL (tất định) để SF-1f so 3 adapter.
     static func run(_ c: EmittedCase) throws -> [String] {
-        let engine = try ImeEngine(
-            configJSON: TextVNInputController.engineConfig(Data(c.config_json.utf8)))
+        let driver = try XCTUnwrap(
+            SessionDriver(config: TextVNInputController.engineConfig(Data(c.config_json.utf8))),
+            "session phải tạo được từ config của ca")
         let caps = c.app.caps != 0 ? c.app.caps : TextVNInputController.imkCaps
         let appID = c.app.bundle.isEmpty ? "com.apple.textedit" : c.app.bundle
         let hint = StrategyResolver(appdb: nil, caps: caps).strategy(
             appID: appID, role: c.app.field_role, enabled: c.app.enabled, secure: c.app.secure)
-        engine.setContext(
-            enabled: c.app.enabled, secure: c.app.secure, fieldRole: c.app.field_role,
-            caps: caps, appId: appID, elementName: nil, hint: hint)
         var nonPreedit = TextVNInputController.configNonPreedit(in: Data(c.config_json.utf8))
         let target = TraceRecordingTarget()
-        let marked = MarkedState()
+        let exec = SessionExecutor(marked: MarkedState())
         var lines: [String] = []
+        var t: UInt64 = 1
 
         func flush(step: Int) {
             for cmd in target.take() {
@@ -137,99 +138,43 @@ enum MacTrace {
             }
         }
 
+        _ = driver.focusIn(appID: appID, role: c.app.field_role, secure: c.app.secure,
+                           terminal: false, engineCaps: caps, nowMs: t)
+        _ = driver.outputStrategy(hint: hint, nonPreedit: nonPreedit, nowMs: t)
+
         for ev in c.events {
             let step = ev.step ?? 0
             switch ev.kind {
             case "config":
                 if let json = ev.config_json {
-                    _ = engine.reloadConfig(TextVNInputController.engineConfig(Data(json.utf8)))
+                    driver.reloadConfig(TextVNInputController.engineConfig(Data(json.utf8)))
                     nonPreedit = TextVNInputController.configNonPreedit(in: Data(json.utf8))
+                    _ = driver.outputStrategy(hint: hint, nonPreedit: nonPreedit, nowMs: t)
                 }
             case "reset":
-                if !marked.text.isEmpty {
-                    target.insert(marked.text, replacementRange: .notFound)
-                    marked.clear()
+                if let cmds = driver.reset(kind: UInt32(IME_SRESET_TOOLKIT), nowMs: t) {
+                    _ = exec.apply(cmds, to: target)
                 }
-                engine.reset()
                 flush(step: step)
             case "key":
                 let down = (ev.down ?? 1) == 1
                 let vk = ev.vk ?? 0
                 let ch = ev.ch ?? 0
                 let mods = ev.mods ?? 0
-                if vk == 0x11 && ch == 0 && mods == 0 {
-                    if down {
-                        target.emit("forward_key")
-                        flush(step: step)
-                        continue
+                t += 30
+                if let cmds = driver.key(down: down, vk: vk, ch: down ? ch : 0, mods: mods, nowMs: t) {
+                    let r = exec.apply(cmds, to: target)
+                    if down, let eaten = r.eaten {
+                        target.emit(eaten ? "eat_key" : "forward_key")
                     }
-                    let outcome = engine.ctrlTap()
-                    switch outcome.action {
-                    case .pass:
-                        if outcome.isWordEnd && !marked.text.isEmpty {
-                            target.insert(marked.text, replacementRange: .notFound)
-                            marked.clear()
-                        }
-                    case .replace, .commit, .restore:
-                        let strategy = TextVNInputController.outputStrategy(
-                            hint: hint, nonPreedit: nonPreedit)
-                        try ApplyReplace.apply(
-                            outcome, strategy: strategy, target: target, marked: marked,
-                            onReset: { engine.reset() })
-                    }
-                    flush(step: step)
-                    continue
                 }
-                guard down else { continue }
-                let key = KeyEvent(
-                    vk: vk, ch: ch, mods: mods,
-                    keyDown: true, isInjected: ev.injected ?? false)
-                let outcome = engine.key(key)
-                let eaten = try applyOutcome(
-                    outcome, key: key, hint: hint, nonPreedit: nonPreedit,
-                    engine: engine, target: target, marked: marked)
-                target.emit(eaten ? "eat_key" : "forward_key")
                 flush(step: step)
+                t += 10
             default:
                 continue // expect / expect_preedit / mods / context: không đổi thao tác áp
             }
         }
         return lines
-    }
-
-    /// Phản chiếu nhánh áp outcome của `TextVNInputController.handle` (trợ lý TẮT). Trả `true` = nuốt.
-    static func applyOutcome(
-        _ outcome: KeyOutcome, key: KeyEvent, hint: Int64, nonPreedit: Bool,
-        engine: ImeEngine, target: TraceRecordingTarget, marked: MarkedState
-    ) throws -> Bool {
-        if outcome.isError {
-            return false
-        }
-        let strategy = TextVNInputController.outputStrategy(hint: hint, nonPreedit: nonPreedit)
-        var toApply = outcome
-        var forwardKey = false
-        if outcome.isWordEnd,
-           key.vk == TextVNInputController.vkReturn || key.vk == TextVNInputController.vkTab,
-           let trimmed = TextVNInputController.withoutNativeBoundary(outcome) {
-            toApply = trimmed
-            forwardKey = true
-        }
-        switch toApply.action {
-        case .pass:
-            if !marked.text.isEmpty {
-                target.insert(marked.text, replacementRange: .notFound)
-                marked.clear()
-                if !toApply.isConsumed {
-                    engine.reset()
-                }
-            }
-            return toApply.isConsumed
-        case .replace, .commit, .restore:
-            try ApplyReplace.apply(
-                toApply, strategy: strategy, target: target, marked: marked,
-                onReset: { engine.reset() })
-            return !forwardKey
-        }
     }
 
     static func line(_ c: String, _ step: Int, _ cmd: String, _ text: String, _ n: Int) -> String {

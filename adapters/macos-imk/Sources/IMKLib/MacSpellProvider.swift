@@ -167,12 +167,6 @@ public final class MacSpellProvider {
     /// `ImeEngine` sẽ giữ tham chiếu tới provider này để bảo vệ vòng đời.
     ///
     /// - Parameter force: đăng ký ngay cả khi `isAvailable == false` (dùng cho test C-ABI callback).
-    @discardableResult
-    /// SF-11 (2b-5): đưa CÙNG provider cho bóng session (kiểm câu bằng một từ điển ở hai phía).
-    public func attach(to shadow: EngineShadow) {
-        shadow.setSpellProvider(isAvailable ? makeCStruct() : nil)
-    }
-
     /// SF-16c: cùng provider cho engine trong session (như `register(with:)` của engine mã cũ).
     public func attach(to driver: SessionDriver) {
         driver.setSpellProvider(isAvailable ? makeCStruct() : nil)

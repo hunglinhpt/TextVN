@@ -66,17 +66,6 @@ final class CapitalizeMockTarget: TextTarget {
 }
 
 final class AssistCapitalizeTests: XCTestCase {
-    // SF-16c: session điều khiển mặc định — lớp này kiểm nhánh MÃ CŨ (giữ một bản sau TEXTVN_SESSION_LEGACY=1).
-    override func setUp() {
-        super.setUp()
-        TextVNInputController.sessionDriveDefault = false
-    }
-
-    override func tearDown() {
-        TextVNInputController.sessionDriveDefault = true
-        super.tearDown()
-    }
-
 
     /// Câu có sẵn trong `corpus/assist/vi_basic.ass`:
     /// "Xin chào. bạn khỏe không" → `lowercase_sentence_start@10-11`.
@@ -164,59 +153,4 @@ final class AssistCapitalizeTests: XCTestCase {
     }
 
     // ------------------------------------------------------------- 3. Q-8 selection
-
-    /// Q-8: người dùng đang **bôi đen** text ⇒ không được xoá/ghi đè selection.
-    func testSelectionNotEmptySkipsFix() {
-        let controller = TextVNInputController(server: nil, delegate: nil, client: nil)
-        let sentence = "Tôi đi học ."
-        let issue = AssistIssue(
-            kind: FFI.assistKindSpaceBeforePunct,
-            start: 10,
-            end: 11,
-            autoFixable: true,
-            confidence: 90,
-            message: "Thừa khoảng trắng",
-            suggest: "."
-        )
-        let plan = planSentenceAutoFix(sentence: sentence, issues: [issue], glyphLen: { $0.count })
-        XCTAssertNotNil(plan)
-        guard let p = plan else { return }
-
-        let target = CapitalizeMockTarget(
-            initialText: sentence,
-            selection: NSRange(location: 4, length: 5)
-        )
-        XCTAssertFalse(
-            controller.applyAssistFix(plan: p, target: target),
-            "selection không rỗng ⇒ không được sửa"
-        )
-        XCTAssertEqual(target.deletedCount, 0, "không được xoá gì")
-        XCTAssertTrue(target.inserted.isEmpty, "không được chèn gì")
-        XCTAssertEqual(target.documentText, sentence, "document không bị đụng")
-    }
-
-    /// Q-8: selection rỗng (caret) ⇒ sửa vẫn chạy bình thường (không phá vỡ).
-    func testEmptySelectionAppliesFix() {
-        let controller = TextVNInputController(server: nil, delegate: nil, client: nil)
-        let sentence = "Tôi đi học ."
-        let issue = AssistIssue(
-            kind: FFI.assistKindSpaceBeforePunct,
-            start: 10,
-            end: 11,
-            autoFixable: true,
-            confidence: 90,
-            message: "Thừa khoảng trắng",
-            suggest: "."
-        )
-        let plan = planSentenceAutoFix(sentence: sentence, issues: [issue], glyphLen: { $0.count })
-        XCTAssertNotNil(plan)
-        guard let p = plan else { return }
-
-        let target = CapitalizeMockTarget(
-            initialText: sentence,
-            selection: NSRange(location: 11, length: 0)
-        )
-        XCTAssertTrue(controller.applyAssistFix(plan: p, target: target))
-        XCTAssertEqual(target.documentText, "Tôi đi học.")
-    }
 }

@@ -66,17 +66,6 @@ final class AssistMockTarget: TextTarget {
 }
 
 final class AssistTests: XCTestCase {
-    // SF-16c: session điều khiển mặc định — lớp này kiểm nhánh MÃ CŨ (giữ một bản sau TEXTVN_SESSION_LEGACY=1).
-    override func setUp() {
-        super.setUp()
-        TextVNInputController.sessionDriveDefault = false
-    }
-
-    override func tearDown() {
-        TextVNInputController.sessionDriveDefault = true
-        super.tearDown()
-    }
-
 
     // ------------------------------------------------------------- 1. Config & Model
 
@@ -444,101 +433,6 @@ final class AssistTests: XCTestCase {
 
     // ------------------------------------------------------------- 5. Controller flow
 
-    func testControllerProcessAssistAutoFixMode() throws {
-        let _ = try ImeEngine(configJSON: nil)
-        let controller = TextVNInputController(server: nil, delegate: nil, client: nil)
-        controller.currentAssistSettings = AssistSettings(
-            mode: "highlight",
-            auto_fix: "safe",
-            language: "vi"
-        )
-
-        let target = AssistMockTarget(initialText: "Tôi đi học .")
-        // Giả lập engine có lỗi space before punct (span = khoảng trắng thừa)
-        let issue = AssistIssue(
-            kind: FFI.assistKindSpaceBeforePunct,
-            start: 10,
-            end: 11,
-            autoFixable: true,
-            confidence: 90,
-            message: "Thừa khoảng trắng",
-            suggest: "."
-        )
-
-        let plan = planSentenceAutoFix(sentence: "Tôi đi học .", issues: [issue], glyphLen: { $0.count })
-        XCTAssertNotNil(plan)
-        guard let p = plan else { return }
-
-        // R-2/R-7: áp sửa qua precondition (text trước caret phải khớp đuôi câu).
-        let applied = controller.applyAssistFix(plan: p, target: target)
-        XCTAssertTrue(applied)
-        XCTAssertEqual(target.documentText, "Tôi đi học.")
-
-        // Lưu undo
-        controller.currentAssistUndo = AssistUndoState(
-            timestamp: Date(),
-            originalTail: p.originalTail,
-            replacement: p.replacement,
-            replacementGlyphs: p.replacement.count,
-            fixedCount: p.fixedCount
-        )
-
-        // Kiểm tra Undo với Cmd+Z
-        let reverted = controller.handleAssistUndo(target: target)
-        XCTAssertTrue(reverted)
-        XCTAssertEqual(target.documentText, "Tôi đi học .")
-        XCTAssertNil(controller.currentAssistUndo)
-    }
-
-    /// R-2/R-7 (fail-safe): caret ở chỗ khác ⇒ vùng sắp xoá KHÔNG khớp đuôi câu
-    /// engine biết ⇒ **không sửa** (không xoá text lạ của người dùng).
-    func testAssistFixPreconditionMismatchSkips() {
-        let controller = TextVNInputController(server: nil, delegate: nil, client: nil)
-        let target = AssistMockTarget(initialText: "Tôi đi học .")
-        // App đang chứa text KHÁC (user đã bấm chuột đặt caret chỗ khác).
-        target.textBeforeCaretValue = "chỗ khác hoàn toàn"
-
-        let issue = AssistIssue(
-            kind: FFI.assistKindSpaceBeforePunct,
-            start: 10,
-            end: 11,
-            autoFixable: true,
-            confidence: 90,
-            message: "Thừa khoảng trắng",
-            suggest: "."
-        )
-        let plan = planSentenceAutoFix(sentence: "Tôi đi học .", issues: [issue], glyphLen: { $0.count })
-        XCTAssertNotNil(plan)
-        guard let p = plan else { return }
-
-        XCTAssertFalse(controller.applyAssistFix(plan: p, target: target))
-        XCTAssertEqual(target.documentText, "Tôi đi học .", "document không bị đụng")
-        XCTAssertEqual(target.deletedCount, 0, "không được xoá gì")
-    }
-
-    /// R-2: không đọc được text trước caret ⇒ không sửa (fail-safe).
-    func testAssistFixPreconditionUnavailableSkips() {
-        let controller = TextVNInputController(server: nil, delegate: nil, client: nil)
-        let target = AssistMockTarget(initialText: "Tôi đi học .")
-        target.textBeforeCaretUnavailable = true
-
-        let issue = AssistIssue(
-            kind: FFI.assistKindSpaceBeforePunct,
-            start: 10,
-            end: 11,
-            autoFixable: true,
-            confidence: 90,
-            message: "Thừa khoảng trắng",
-            suggest: "."
-        )
-        let plan = planSentenceAutoFix(sentence: "Tôi đi học .", issues: [issue], glyphLen: { $0.count })
-        XCTAssertNotNil(plan)
-        guard let p = plan else { return }
-
-        XCTAssertFalse(controller.applyAssistFix(plan: p, target: target))
-        XCTAssertEqual(target.deletedCount, 0)
-    }
-
     /// R-5 (0.2.75): Mode 2 chỉ phụ thuộc mode "autocorrect"; `auto_fix` không còn quyết định.
     func testMode2RequiresAutocorrectAndSafe() {
         let highlightSafe = AssistSettings(mode: "highlight", auto_fix: "safe")
@@ -601,43 +495,5 @@ final class AssistTests: XCTestCase {
         // E105: Caps Lock không làm mất Cmd+Z (luật chung với Windows/Linux).
         XCTAssertTrue(TextVNInputController.isCmdZ(mods: FFI.modMeta | FFI.modCaps, keyCode: 0x06))
         XCTAssertEqual(AssistPolicy.undoWindowSeconds, 5.0)
-    }
-
-    func testControllerAssistUndoExpiresAfterTimeout() {
-        let controller = TextVNInputController(server: nil, delegate: nil, client: nil)
-        let target = AssistMockTarget(initialText: "Hôm nay tôi đi học.")
-
-        controller.currentAssistUndo = AssistUndoState(
-            timestamp: Date().addingTimeInterval(-6.0), // Quá 5 giây
-            originalTail: "hôm nay tôi tôi đi  học .",
-            replacement: "Hôm nay tôi đi học.",
-            replacementGlyphs: 19,
-            fixedCount: 3
-        )
-
-        let reverted = controller.handleAssistUndo(target: target)
-        XCTAssertFalse(reverted, "Undo đã hết hạn 5 giây không được áp dụng")
-        XCTAssertEqual(target.documentText, "Hôm nay tôi đi học.", "Document không bị đổi")
-        XCTAssertNil(controller.currentAssistUndo)
-    }
-
-    /// R-3: hoàn tác chỉ khi vùng sắp xoá **đúng** là text đã gõ lại sau khi
-    /// sửa (user gõ thêm ⇒ không xoá nhầm chữ của họ).
-    func testAssistUndoRequiresMatchingReplacement() {
-        let controller = TextVNInputController(server: nil, delegate: nil, client: nil)
-        let target = AssistMockTarget(initialText: "Hôm nay tôi đi học.")
-        target.textBeforeCaretValue = "Hôm nay tôi đi học. và thêm nữa"
-
-        controller.currentAssistUndo = AssistUndoState(
-            timestamp: Date(),
-            originalTail: "hôm nay tôi tôi đi học .",
-            replacement: "Hôm nay tôi đi học.",
-            replacementGlyphs: 19,
-            fixedCount: 1
-        )
-
-        let reverted = controller.handleAssistUndo(target: target)
-        XCTAssertFalse(reverted, "text trước caret không khớp ⇒ không xoá")
-        XCTAssertEqual(target.deletedCount, 0, "không được xoá gì")
     }
 }

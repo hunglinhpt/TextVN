@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// SF-16 lát 16a (cutover macOS) — `SessionDriver` (session CÓ engine, chính sách IMK) + `SessionExecutor` (lệnh →
-// `TextTarget`) gõ ra ĐÚNG văn bản như controller mã cũ trên cùng chuỗi NSEvent (dịch qua `KeyTranslator` thật).
-// Đây là gate trước khi `handle(NSEvent)` chuyển sang session (lát 16b). G8: chỉ chữ corpus cố định.
+// SF-23a-3 — sau khi xoá mã gõ cũ, `SessionDriver` (session CÓ engine, chính sách IMK) + `SessionExecutor`
+// là đường DUY NHẤT của adapter macOS: XCTest lái `handle(NSEvent)` THẬT của `TextVNInputController`
+// (dịch phím UCKeyTranslate thật) trên tài liệu giả hành xử như NSTextInputClient, kiểm văn bản gõ ra
+// đúng kỳ vọng corpus Telex + các kịch bản Ctrl tap / Trợ lý Mode 2 / Ctrl+Space / Math caret.
+// G8: chỉ chữ corpus cố định.
 
 import AppKit
 import Carbon.HIToolbox
@@ -9,6 +11,75 @@ import Carbon.HIToolbox
 import CTextVNFFI
 @testable import IMKLib
 import XCTest
+
+/// Tài liệu giả: chữ đã chốt + marked ở cuối, caret ở cuối (như NSTextView khi gõ liên tục).
+final class ShadowDoc: TextTarget {
+    private(set) var committed = ""
+    private(set) var markedNow = ""
+
+    var text: String { committed + markedNow }
+
+    func insert(_ text: String, replacementRange: NSRange) {
+        // NSTextInput: insertText thay marked range nếu có, không thì chèn tại caret.
+        markedNow = ""
+        committed += text
+    }
+
+    func setMarked(_ text: String, selectionRange: NSRange) {
+        markedNow = text
+    }
+
+    func unmark() {
+        committed += markedNow
+        markedNow = ""
+    }
+
+    func markedRange() -> NSRange {
+        markedNow.isEmpty
+            ? NSRange(location: NSNotFound, length: 0)
+            : NSRange(location: (committed as NSString).length, length: (markedNow as NSString).length)
+    }
+
+    func selectionRange() -> NSRange {
+        NSRange(location: (text as NSString).length, length: 0)
+    }
+
+    func deleteBackward(count: Int) -> Bool {
+        for _ in 0 ..< count where !committed.isEmpty {
+            committed.removeLast()
+        }
+        return true
+    }
+
+    func textBeforeCaret() -> String? { committed }
+
+    func text(in range: NSRange) -> String? {
+        let ns = text as NSString
+        guard range.location != NSNotFound, NSMaxRange(range) <= ns.length else { return nil }
+        return ns.substring(with: range)
+    }
+
+    /// E122: tổng số bước caret lùi trái (Math template).
+    private(set) var leftMoves = 0
+
+    func moveLeft(count: Int) {
+        leftMoves += count
+    }
+
+    /// App nhận phím mà IME KHÔNG nuốt (phím chữ/Backspace/Enter tới app như thật).
+    func appHandles(_ ch: Character) {
+        if !markedNow.isEmpty {
+            // Phím tới app khi còn marked: app chốt marked trước (NSTextInputClient).
+            committed += markedNow
+            markedNow = ""
+        }
+        if ch == "\u{8}" {
+            if !committed.isEmpty { committed.removeLast() }
+        } else {
+            committed.append(ch)
+        }
+    }
+}
 
 final class SessionCutoverTests: XCTestCase {
     private static let keyCodes: [UInt32: UInt16] = {
@@ -64,6 +135,9 @@ final class SessionCutoverTests: XCTestCase {
         ("tooi ddi hojc\n", "tôi đi học\n"),
     ]
 
+    /// Chuỗi kết quả kỳ vọng của cả corpus (các ca có expected).
+    private static let corpusExpected: String = corpus.compactMap(\.1).joined()
+
     private func config(_ extra: String) -> Data {
         Data((#"{"config_version":1,"enabled":true,"auto_capitalize":false,"assist":{"mode":"off"}"#
             + extra + "}").utf8)
@@ -105,25 +179,7 @@ final class SessionCutoverTests: XCTestCase {
         }
     }
 
-    /// Mã cũ: controller thật, không shadow (SF-16c: session mặc định ⇒ tắt tường minh).
-    private func legacyText(_ cfg: Data, input: String) throws -> String {
-        try legacyDoc(cfg, input: input).text
-    }
-
-    private func legacyDoc(_ cfg: Data, input: String) throws -> ShadowDoc {
-        TextVNInputController.sessionDriveDefault = false
-        defer { TextVNInputController.sessionDriveDefault = true }
-        let c = TextVNInputController(server: nil, delegate: nil, client: nil)
-        XCTAssertFalse(c.sessionDrives, "mốc mã cũ phải chạy mã cũ")
-        let doc = ShadowDoc()
-        c.testTarget = doc
-        c.testAppID = "com.apple.TextEdit"
-        c.applyConfig(cfg)
-        try typeWithCtrlTaps(c, doc, input)
-        return doc
-    }
-
-    /// Session: cùng NSEvent → `KeyTranslator` → `SessionDriver` → `SessionExecutor` → tài liệu giả.
+    /// Session thuần: cùng NSEvent → `KeyTranslator` → `SessionDriver` → `SessionExecutor` → tài liệu giả.
     private func sessionText(_ cfg: Data, nonPreedit: Bool, input: String) throws -> (String, Int) {
         let driver = try XCTUnwrap(SessionDriver(config: TextVNInputController.engineConfig(cfg)))
         let exec = SessionExecutor(marked: MarkedState())
@@ -149,31 +205,7 @@ final class SessionCutoverTests: XCTestCase {
         return (doc.text, decided)
     }
 
-    /// Gate 16a: đường session gõ ra GIỐNG HỆT mã cũ (và đúng chữ kỳ vọng) trên 3 cấu hình.
-    func testSessionPathMatchesLegacyOnTelexCorpus() throws {
-        try requireLayout()
-        let input = Self.corpus.map(\.0).joined()
-        for (extra, nonPreedit) in [("", false), (#","non_preedit":true"#, true), (#","suggest":{"enabled":true}"#, false)] {
-            let cfg = config(extra)
-            let legacy = try legacyText(cfg, input: input)
-            let (session, decided) = try sessionText(cfg, nonPreedit: nonPreedit, input: input)
-            XCTAssertEqual(decided, input.count, "\(extra): mọi key-down phải có đúng một quyết định")
-            XCTAssertEqual(session, legacy, "\(extra): session phải gõ ra y như mã cũ")
-            var rest = Substring(session)
-            for (chunk, expected) in Self.corpus {
-                guard let expected else { continue }
-                XCTAssertTrue(rest.contains(expected), "\(extra): thiếu \(expected.debugDescription) (từ \(chunk.debugDescription))")
-                if let r = rest.range(of: expected) { rest = rest[r.upperBound...] }
-            }
-        }
-    }
-
-    /// Lát 16b: controller THẬT chạy đường session (`sessionDriver` gắn vào) — `handle(NSEvent)` gõ ra y như
-    /// controller mã cũ trên 3 cấu hình; driver không tự tắt (không lỗi ABI).
-    private func sessionControllerText(_ cfg: Data, input: String, fireTimers: Bool = false) throws -> String {
-        try sessionControllerDoc(cfg, input: input, fireTimers: fireTimers).text
-    }
-
+    /// Controller THẬT chạy đường session (`handle(NSEvent)` gõ thật qua `sessionDriver`).
     private func sessionControllerDoc(_ cfg: Data, input: String, fireTimers: Bool = false) throws -> ShadowDoc {
         let c = TextVNInputController(server: nil, delegate: nil, client: nil)
         let doc = ShadowDoc()
@@ -190,44 +222,60 @@ final class SessionCutoverTests: XCTestCase {
         return doc
     }
 
-    func testControllerDrivenBySessionMatchesLegacy() throws {
+    private func sessionControllerText(_ cfg: Data, input: String, fireTimers: Bool = false) throws -> String {
+        try sessionControllerDoc(cfg, input: input, fireTimers: fireTimers).text
+    }
+
+    /// Gate: đường session gõ ra ĐÚNG chữ kỳ vọng trên 3 cấu hình (preedit / non-preedit / suggest).
+    func testSessionPathOnTelexCorpus() throws {
+        try requireLayout()
+        let input = Self.corpus.map(\.0).joined()
+        for (extra, nonPreedit) in [("", false), (#","non_preedit":true"#, true), (#","suggest":{"enabled":true}"#, false)] {
+            let cfg = config(extra)
+            let (session, decided) = try sessionText(cfg, nonPreedit: nonPreedit, input: input)
+            XCTAssertEqual(decided, input.count, "\(extra): mọi key-down phải có đúng một quyết định")
+            XCTAssertEqual(session, Self.corpusExpected, "\(extra): session phải gõ ra đúng chữ kỳ vọng")
+        }
+    }
+
+    /// Controller thật qua `handle(NSEvent)` phải gõ ra y hệt session thuần (driver + executor).
+    func testControllerDrivenBySessionMatchesDriver() throws {
         try requireLayout()
         let input = Self.corpus.map(\.0).joined()
         for extra in ["", #","non_preedit":true"#, #","suggest":{"enabled":true}"#] {
             let cfg = config(extra)
-            XCTAssertEqual(try sessionControllerText(cfg, input: input), try legacyText(cfg, input: input),
-                           "\(extra): handle(NSEvent) qua session phải gõ ra y như mã cũ")
+            let (driverText, _) = try sessionText(cfg, nonPreedit: false, input: input)
+            XCTAssertEqual(try sessionControllerText(cfg, input: input), driverText,
+                           "\(extra): handle(NSEvent) qua session phải y như driver thuần")
         }
     }
 
-    /// Lát 16b: Ctrl tap (E103) chốt từ đúng / khôi phục từ gõ sai — đường session y như mã cũ.
-    func testControllerCtrlTapThroughSessionMatchesLegacy() throws {
+    /// Ctrl tap (E103) chốt từ đúng / khôi phục từ gõ sai qua session — controller y như driver thuần.
+    func testControllerCtrlTapThroughSession() throws {
         try requireLayout()
         try XCTSkipIf(flags(.control) == nil, "phiên không dựng được NSEvent flagsChanged")
         let input = "vieejt\u{1} nam dduwowcj\u{1} tooi hojcw\u{1} xong "
         for extra in ["", #","non_preedit":true"#] {
             let cfg = config(extra)
-            XCTAssertEqual(try sessionControllerText(cfg, input: input), try legacyText(cfg, input: input),
-                           "\(extra): Ctrl tap qua session phải y như mã cũ")
+            let (driverText, _) = try sessionText(cfg, nonPreedit: false, input: input)
+            XCTAssertEqual(try sessionControllerText(cfg, input: input), driverText,
+                           "\(extra): Ctrl tap qua session phải y như driver thuần")
+            XCTAssertTrue(driverText.contains("việt nam"), "Ctrl tap phải khôi phục 'vieejt' → 'việt': \(driverText)")
         }
     }
 
-    /// Lát 16c: Trợ lý Mode 2 tự sửa ở `.` bằng lệnh session (TIMER_AUTOFIX + D12 trên chữ trước caret) — y như
-    /// mã cũ (E116); kill-switch D20 (khay tắt Trợ lý) ⇒ cả hai đều KHÔNG sửa.
-    func testSessionMode2AutoFixAndKillSwitchMatchLegacy() throws {
+    /// Trợ lý Mode 2 tự sửa ở `.` bằng lệnh session (TIMER_AUTOFIX + D12 trên chữ trước caret) — E116;
+    /// kill-switch D20 (khay tắt Trợ lý) ⇒ session KHÔNG sửa.
+    func testSessionMode2AutoFixAndKillSwitch() throws {
         try requireLayout()
         let cfg = Data((#"{"config_version":1,"enabled":true,"auto_capitalize":false,"#
             + #""assist":{"mode":"autocorrect","auto_fix":"safe"}}"#).utf8)
         let input = "tooi tooi ddi hojc."
-        let legacy = try legacyText(cfg, input: input)
-        XCTAssertEqual(legacy, "Tôi đi học.", "mốc mã cũ (E116)")
-        XCTAssertEqual(try sessionControllerText(cfg, input: input, fireTimers: true), legacy,
-                       "Mode 2 qua session phải sửa như mã cũ")
+        XCTAssertEqual(try sessionControllerText(cfg, input: input, fireTimers: true), "Tôi đi học.",
+                       "Mode 2 qua session phải tự sửa lặp từ + viết hoa đầu câu (E116)")
         ViStateStore.shared.applyAssistState(false)
         defer { ViStateStore.shared.applyAssistState(true) }
-        let legacyOff = try legacyText(cfg, input: input)
-        XCTAssertEqual(legacyOff, "tôi tôi đi học.", "mốc mã cũ khi tắt Trợ lý")
-        XCTAssertEqual(try sessionControllerText(cfg, input: input, fireTimers: true), legacyOff,
+        XCTAssertEqual(try sessionControllerText(cfg, input: input, fireTimers: true), "tôi tôi đi học.",
                        "tắt Trợ lý (D20) thì session không được sửa")
     }
 
@@ -238,15 +286,14 @@ final class SessionCutoverTests: XCTestCase {
         XCTAssertEqual(TextVNInputController.sessionAssistLabels(""), [])
     }
 
-    /// SF-19: Ctrl+Space sửa cả câu (R2-131) qua session (chữ trước caret gửi trước phím — D12) y như mã cũ.
-    func testCtrlSpaceFixThroughSessionMatchesLegacy() throws {
+    /// SF-19: Ctrl+Space sửa cả câu (R2-131) qua session (chữ trước caret gửi trước phím — D12).
+    func testCtrlSpaceFixThroughSession() throws {
         try requireLayout()
         let cfg = Data((#"{"config_version":1,"enabled":true,"auto_capitalize":false,"#
             + #""assist":{"mode":"highlight"}}"#).utf8)
         let input = "tooi tooi ddi hojc \u{2}"
-        let legacy = try legacyText(cfg, input: input)
-        XCTAssertFalse(legacy.contains("tôi tôi"), "mốc mã cũ: Ctrl+Space sửa lặp từ, được \(legacy.debugDescription)")
-        XCTAssertEqual(try sessionControllerText(cfg, input: input, fireTimers: true), legacy)
+        let text = try sessionControllerText(cfg, input: input, fireTimers: true)
+        XCTAssertFalse(text.contains("tôi tôi"), "Ctrl+Space phải sửa lặp từ, được \(text.debugDescription)")
     }
 
     /// SF-19: `AssistReport` do session phát qua `IME_SCMD_IPC` giải mã được ở adapter (transport lên khay).
@@ -259,44 +306,36 @@ final class SessionCutoverTests: XCTestCase {
         XCTAssertNil(IpcMessage.decode(Data(#"{"type":"AssistReport","issues":[{"kind":1}],"auto_fixed":0}"#.utf8)))
     }
 
-    /// SF-16c: controller tạo mặc định (không gán driver) DO SESSION điều khiển và gõ ra y như mã cũ;
-    /// `sessionDriveDefault = false` (test mã cũ) ⇒ mã cũ.
-    func testDefaultControllerIsSessionDrivenAndMatchesLegacy() throws {
+    /// Controller tạo mặc định DO SESSION điều khiển và gõ ra đúng chữ kỳ vọng corpus.
+    func testDefaultControllerIsSessionDriven() throws {
         try requireLayout()
-        let env = ProcessInfo.processInfo.environment
-        try XCTSkipIf(env["TEXTVN_SESSION_LEGACY"] == "1" || env["TEXTVN_SESSION_SHADOW"] == "1",
-                      "phiên đặt công tắc mã cũ")
         let cfg = config("")
         let c = TextVNInputController(server: nil, delegate: nil, client: nil)
-        XCTAssertTrue(c.sessionDrives, "SF-16c: session điều khiển mặc định")
+        XCTAssertTrue(c.sessionDrives, "SF-23a-3: session là đường gõ duy nhất")
         let doc = ShadowDoc()
         c.testTarget = doc
         c.testAppID = "com.apple.TextEdit"
         c.applyConfig(cfg)
         let input = Self.corpus.map(\.0).joined()
         try typeWithCtrlTaps(c, doc, input)
-        XCTAssertEqual(doc.text, try legacyText(cfg, input: input))
-        TextVNInputController.sessionDriveDefault = false
-        defer { TextVNInputController.sessionDriveDefault = true }
-        XCTAssertFalse(TextVNInputController(server: nil, delegate: nil, client: nil).sessionDrives)
+        XCTAssertEqual(doc.text, Self.corpusExpected)
     }
 
-    /// E122: Math template (Latex, `` `/ ``) qua session đặt caret vào trong ngoặc y như mã cũ — cùng văn bản VÀ cùng số bước
-    /// lùi caret (mã cũ: `ApplyReplace` ⇒ `moveLeft`; session: `IME_SCMD_CARET_LEFT`). Mốc mã cũ phải > 0 (gate có răng).
-    func testMathCaretLeftThroughSessionMatchesLegacy() throws {
+    /// E122: Math template (Latex, `` `/ ``) qua session đặt caret vào trong ngoặc (IME_SCMD_CARET_LEFT).
+    func testMathCaretLeftThroughSession() throws {
         try requireLayout()
         let cfg = Data((#"{"config_version":1,"enabled":true,"auto_capitalize":false,"assist":{"mode":"off"},"#
             + #""math":{"enabled":true,"output_mode":"Latex"}}"#).utf8)
         let input = "`/"
-        let legacy = try legacyDoc(cfg, input: input)
-        XCTAssertGreaterThan(legacy.leftMoves, 0, "mốc mã cũ: template phải dời caret, được \(legacy.text.debugDescription)")
         let session = try sessionControllerDoc(cfg, input: input)
-        XCTAssertEqual(session.text, legacy.text, "E122: văn bản template")
-        XCTAssertEqual(session.leftMoves, legacy.leftMoves, "E122: caret phải vào trong ngoặc như mã cũ")
+        XCTAssertGreaterThan(session.leftMoves, 0, "template phải dời caret vào trong ngoặc")
+        XCTAssertTrue(session.text.contains("frac"), "phải chèn template \\frac: \(session.text)")
+        let (driverText, _) = try sessionText(cfg, nonPreedit: false, input: input)
+        XCTAssertEqual(session.text, driverText, "E122: controller phải y như driver thuần")
     }
 
     /// `SessionExecutor` thuần: thứ tự thao tác lên client theo bảng ở đầu tệp.
-    func testExecutorMapsCommandsLikeApplyReplace() {
+    func testExecutorMapsCommands() {
         let doc = ShadowDoc()
         let exec = SessionExecutor(marked: MarkedState())
         var r = exec.apply([SessionCmd(kind: UInt32(IME_SCMD_SET_PREEDIT), arg0: 3, text: "tiế"),
