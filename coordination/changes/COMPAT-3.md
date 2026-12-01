@@ -38,3 +38,33 @@ exit code 3 uniformly across the matrix. Existing cases untouched.
 
 Verification: `bash -n` OK; the `ci-linux` jobs `E2E desktop gõ thật (gnome-x11)` /
 `(kde-plasma-wayland)` are the gate (truly green, or a measured environment-limit warning).
+
+---
+
+## Vòng 2 (sau review RM v0.2.102, 2026-12-01): các ca phải GÕ THẬT, không chỉ xanh ma trận
+
+Review phát hiện: `gnome-x11` bản đầu chỉ là Xvfb+openbox+gedit (không có GNOME Shell) và
+`kde-plasma-wayland` xanh nhưng chưa gõ được phím nào (exit 3 giới hạn). Sửa:
+
+- `gnome-x11`: chạy **GNOME Shell thật** trên Xvfb (`LIBGL_ALWAYS_SOFTWARE=1 gnome-shell --x11`),
+  nếu shell headless không lên trong 60s thì fallback openbox và ghi rõ ở log; IBus + gedit.
+- `kde-plasma-wayland` → **`kde-plasma-x11`**: Xvfb + `kwin_x11` + Fcitx5 (module fcitx cho
+  GTK/Qt) + Kate, phím THẬT qua xdotool (X11 nhận phím ảo ổn định hơn Wayland headless) — cùng
+  đủ bộ case gõ/chuyển/Ctrl/Trợ lý/drive_check như các ca X11 khác.
+
+Ma trận pkgs cập nhật (`gnome-shell`, `kwin-x11`, `kate`, `fcitx5-frontend-qt6` — tên gói
+đã đối chiếu packages.ubuntu.com noble).
+
+## Round 2 (after the RM v0.2.102 review, 2026-12-01): cases must TYPE FOR REAL, not just be green
+
+Review found: the first `gnome-x11` was only Xvfb+openbox+gedit (no GNOME Shell) and
+`kde-plasma-wayland` was green but never received a single keystroke (exit 3 limit). Fixed:
+
+- `gnome-x11`: runs **real GNOME Shell** on Xvfb (`LIBGL_ALWAYS_SOFTWARE=1 gnome-shell --x11`),
+  falling back to openbox (logged) if the headless shell does not come up in 60 s; IBus + gedit.
+- `kde-plasma-wayland` → **`kde-plasma-x11`**: Xvfb + `kwin_x11` + Fcitx5 (fcitx IM module for
+  GTK/Qt) + Kate, REAL keys via xdotool (X11 accepts virtual keys reliably, unlike headless
+  Wayland) — same full case suite (typing/toggle/Ctrl/assist/drive_check) as the other X11 cases.
+
+Package list updated (`gnome-shell`, `kwin-x11`, `kate`, `fcitx5-frontend-qt6` — names verified
+against packages.ubuntu.com noble).
