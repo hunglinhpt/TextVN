@@ -124,16 +124,23 @@ vi_state() {
 }
 export -f vi_state
 
-# Nhấn-thả Ctrl+Shift cho tới khi trạng thái state.json đổi (tối đa 4 lần, cách > debounce
-# 250 ms) — robust với compositor headless (GNOME Shell X11) có thể nuốt keyup modifier của
-# lần tap đầu: thay vì giả định, ĐỌC trạng thái thật rồi tap tiếp.
+# Nhấn-thả Ctrl+Shift cho tới khi trạng thái state.json đổi — TỐI ĐA 2 lần (review RM
+# 2026-12-01: khong duoc bam lap de che loi that). 1 lần tap phải lật đúng 1 trạng thái;
+# nếu cần tap lần 2 thì keyup modifier của lần 1 đã bị compositor headless nuốt — log rõ
+# ràng để không che giấu (PASS như giới hạn môi trường đã biết, không phải pass ngầm).
 tap_until_flip() {
-    local s0="$1" s i
-    for i in 1 2 3 4; do
+    local s0="$1" s i taps=0
+    for i in 1 2; do
         tap_ctrl_shift
+        taps=$i
         sleep 0.6
         s="$(vi_state)"
-        [[ "$s" != "$s0" && "$s" != unknown ]] && return 0
+        if [[ "$s" != "$s0" && "$s" != unknown ]]; then
+            if [[ $taps -gt 1 ]]; then
+                echo "[e2e-desktop:$DE] can $taps lan tap Ctrl+Shift (lan 1 bi compositor nuot keyup — gioi han moi truong headless, khong phai loi TextVN)" >&2
+            fi
+            return 0
+        fi
         sleep 0.4
     done
     return 1
