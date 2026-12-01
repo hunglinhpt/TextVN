@@ -133,10 +133,12 @@ pub(crate) fn ime_document_check_v1_impl(
             Some(ref p) => document_check_with(text, &pol, p),
             None => document_check_with(text, &pol, builtin_dict()),
         };
-        Box::into_raw(Box::new(ime_document_report {
-            original: text.to_owned(),
-            report,
-        }))
+        let original = if report.status == DocumentStatus::TooLong {
+            String::new()
+        } else {
+            text.to_owned()
+        };
+        Box::into_raw(Box::new(ime_document_report { original, report }))
     })) {
         Ok(ptr) => {
             unsafe { *out_report = ptr };
@@ -264,6 +266,9 @@ pub(crate) fn ime_document_report_apply_impl(
         return IME_ERR_INVALID_ARG;
     }
     let r = unsafe { &*report };
+    if r.report.status == DocumentStatus::TooLong {
+        return IME_ERR_INVALID_ARG;
+    }
     let flags_slice = if selected_flags.is_null() {
         &[]
     } else {
@@ -525,6 +530,19 @@ mod tests {
                 0,
                 std::ptr::null_mut(),
                 0,
+            ),
+            IME_ERR_INVALID_ARG
+        );
+        let mut dummy_len = 0usize;
+        assert_eq!(
+            ime_document_report_apply(
+                rpt,
+                std::ptr::null(),
+                0,
+                1,
+                std::ptr::null_mut(),
+                0,
+                &mut dummy_len,
             ),
             IME_ERR_INVALID_ARG
         );

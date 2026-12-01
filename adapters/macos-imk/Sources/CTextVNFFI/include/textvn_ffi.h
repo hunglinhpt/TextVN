@@ -684,22 +684,45 @@ typedef struct {
 
 typedef struct ime_document_report ime_document_report;
 
+/*
+ * Kiểm tra toàn bộ `text_utf8` (`text_len` byte UTF-8 hợp lệ) và trả báo cáo qua `out_report`.
+ * Caller sở hữu `*out_report` và PHẢI giải phóng bằng `ime_document_report_free`.
+ * - `policy == NULL` dùng mặc định (`max_chars = IME_DOCUMENT_MAX_CHARS`, `include_suggestions = true`).
+ * - `provider == NULL` dùng bộ kiểm OS gắn trên `inst` (nếu có) hoặc từ điển dựng sẵn.
+ * - Hợp đồng luồng `inst`: khi `inst != NULL`, caller PHẢI tuần tự hoá trên đúng luồng sở hữu
+ *   `inst` (hoặc giữ mutex); nếu gọi từ luồng khác hãy truyền `inst = NULL`.
+ */
 int32_t ime_document_check_v1(const uint8_t *text_utf8, size_t text_len,
                               const ime_document_policy_v1 *policy,
                               const ime_os_spell_v1 *provider,
                               const ime_instance *inst,
                               ime_document_report **out_report);
+/* Giải phóng báo cáo từ `ime_document_check_v1` (chấp nhận NULL). */
 void    ime_document_report_free(ime_document_report *report);
+/* Lấy `out_status` (`IME_DOC_STATUS_*`), `out_total_chars` và `out_edit_count` (mỗi con trỏ có thể NULL). */
 int32_t ime_document_report_summary(const ime_document_report *report,
                                     uint32_t *out_status,
                                     uint32_t *out_total_chars,
                                     uint32_t *out_edit_count);
+/*
+ * Đọc mục sửa thứ `index` vào `out_meta` (`abi_version` phải bằng `IME_DOCUMENT_ABI_VERSION`).
+ * Các buffer chuỗi (`orig_buf`, `repl_buf`, `msg_buf`) được cắt an toàn theo ranh giới UTF-8 + NUL
+ * nếu nhỏ hơn `orig_len`/`repl_len`/`msg_len` (bằng 0 byte nội dung thực được trả trong `out_meta`).
+ */
 int32_t ime_document_report_get_edit(const ime_document_report *report,
                                      size_t index,
                                      ime_document_edit_v1 *out_meta,
                                      char *orig_buf, size_t orig_cap,
                                      char *repl_buf, size_t repl_cap,
                                      char *msg_buf, size_t msg_cap);
+/*
+ * Áp sửa theo mẫu 2 bước: truyền `out_buf == NULL` hoặc `out_cap < *out_len` trả `IME_ERR_BUFFER`
+ * và ghi số byte UTF-8 (không NUL) cần thiết vào `*out_len`. Trả `IME_ERR_INVALID_ARG` nếu report là `TooLong`.
+ * 3 chế độ chọn:
+ * - `safe_only != 0`: áp mọi mục `auto_fixable`.
+ * - `safe_only == 0 && selected_flags == NULL` (`selected_len == 0`): áp mọi mục có `replacement`.
+ * - `safe_only == 0 && selected_flags != NULL`: áp các mục `selected_flags[i] != 0` (len == 0 ⇒ không sửa gì).
+ */
 int32_t ime_document_report_apply(const ime_document_report *report,
                                   const uint8_t *selected_flags, size_t selected_len,
                                   int32_t safe_only,

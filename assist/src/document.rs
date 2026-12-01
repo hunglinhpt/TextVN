@@ -12,6 +12,7 @@
 //! - Trần cứng [`DOCUMENT_MAX_CHARS`] = 200 000 ký tự để tránh treo UI.
 
 use std::cmp::Reverse;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::{dict, mask, Fix, Issue, IssueKind};
 
@@ -201,6 +202,7 @@ pub fn check_document(
     let mut line_utf16_off = 0usize;
     let mut fence: Option<(char, usize)> = None;
     let mut prev_ended_sentence = true;
+    let mut seen_prose = false;
 
     let bytes = text.as_bytes();
     while line_byte_off < bytes.len() {
@@ -235,8 +237,12 @@ pub fn check_document(
                 let prose_byte_off = line_byte_off + prefix_bytes;
                 let prose_char_off = line_char_off + prefix_str.chars().count();
                 let prose_utf16_off = line_utf16_off + utf16_len(prefix_str);
-                let line_start_sentence = (prev_ended_sentence || has_list_or_quote)
-                    && !(opts.fragment_start && prose_char_off == 0);
+                let is_first_prose = !seen_prose;
+                seen_prose = true;
+                let suppress_first_cap =
+                    opts.fragment_start && is_first_prose && !has_list_or_quote;
+                let line_start_sentence =
+                    (prev_ended_sentence || has_list_or_quote) && !suppress_first_cap;
 
                 check_prose_slice(
                     prose,
@@ -244,6 +250,7 @@ pub fn check_document(
                     prose_char_off,
                     prose_utf16_off,
                     line_start_sentence,
+                    suppress_first_cap,
                     dict,
                     personal,
                     opts,
@@ -402,6 +409,7 @@ fn check_prose_slice(
     base_char: usize,
     base_utf16: usize,
     mut start_of_sentence: bool,
+    suppress_first_cap: bool,
     dict: &dyn dict::Dictionary,
     personal: &[(String, String)],
     opts: DocumentOptions,
@@ -435,7 +443,7 @@ fn check_prose_slice(
 
         let issues = crate::check_with_style(sub_str, start_of_sentence, dict, personal);
         for issue in issues {
-            if !keep_doc_issue(&issue, c_start, &code_spans, base_char, opts) {
+            if !keep_doc_issue(&issue, c_start, &code_spans, suppress_first_cap, opts) {
                 continue;
             }
             if let Some(edit) = build_edit(
@@ -482,12 +490,12 @@ fn keep_doc_issue(
     issue: &Issue,
     chunk_char_start: usize,
     code_spans: &[(usize, usize)],
-    base_char: usize,
+    suppress_first_cap: bool,
     opts: DocumentOptions,
 ) -> bool {
-    let g_char_start = base_char + chunk_char_start + issue.span.start;
     if issue.kind == IssueKind::LowercaseSentenceStart
-        && (opts.auto_capitalize || (opts.fragment_start && g_char_start == 0))
+        && (opts.auto_capitalize
+            || (suppress_first_cap && chunk_char_start == 0 && issue.span.start == 0))
     {
         return false;
     }
@@ -593,7 +601,7 @@ fn split_chunks(chars: &[char], soft_max: usize) -> Vec<(usize, usize)> {
             if !matches!(chars[i], '.' | '!' | '?') {
                 continue;
             }
-            if masked.iter().any(|&(ms, me)| i >= ms && i < me) {
+            if in_sorted_ranges(i, &masked) {
                 continue;
             }
             if chars[i] == '.' && is_safe_split_abbrev(chars, i) {
@@ -615,9 +623,7 @@ fn split_chunks(chars: &[char], soft_max: usize) -> Vec<(usize, usize)> {
             let mut j = hard_end;
             while j > start {
                 j -= 1;
-                if chars[j].is_whitespace()
-                    && !masked.iter().any(|&(ms, me)| j >= ms && j < me)
-                    && j + 1 < chars.len()
+                if chars[j].is_whitespace() && !in_sorted_ranges(j, &masked) && j + 1 < chars.len()
                 {
                     split_at = Some(j + 1);
                     break;
@@ -629,6 +635,12 @@ fn split_chunks(chars: &[char], soft_max: usize) -> Vec<(usize, usize)> {
         start = end;
     }
     out
+}
+
+/// Kiểm tra vị trí ký tự có nằm trong danh sách khoảng che đã sắp theo `start` không (O(log U)).
+fn in_sorted_ranges(pos: usize, ranges: &[(usize, usize)]) -> bool {
+    let idx = ranges.partition_point(|&(ms, _)| ms <= pos);
+    idx > 0 && pos < ranges[idx - 1].1
 }
 
 /// Từ viết tắt / số thập phân trước dấu `.` ở vị trí `dot` — tránh cắt giữa câu.
@@ -662,30 +674,96 @@ fn is_safe_split_abbrev(chars: &[char], dot: usize) -> bool {
     )
 }
 
-/// Giữ thứ tự tăng dần, ưu tiên lỗi `auto_fixable` và độ tin cậy cao hơn khi chồng lấn.
+/// Chọn tập sửa không chồng lấn: ưu tiên `auto_fixable` trước, sau đó độ tin cậy cao hơn,
+/// rồi trả về theo thứ tự tăng dần trong tài liệu.
 fn resolve_overlaps(edits: &mut Vec<DocumentEdit>) {
+    if edits.len() <= 1 {
+        return;
+    }
     edits.sort_by_key(|e| {
         (
-            e.byte_start,
-            e.byte_end,
             !e.auto_fixable,
             Reverse(e.confidence),
+            e.byte_start,
+            e.byte_end,
             e.kind,
         )
     });
+    let mut ranges: BTreeMap<usize, usize> = BTreeMap::new();
+    let mut inserts: BTreeSet<usize> = BTreeSet::new();
     let mut kept: Vec<DocumentEdit> = Vec::with_capacity(edits.len());
+
     for e in edits.drain(..) {
-        if let Some(prev) = kept.last() {
-            let overlap = if e.byte_start == e.byte_end && prev.byte_start == prev.byte_end {
-                e.byte_start == prev.byte_start
-            } else {
-                e.byte_start < prev.byte_end
-            };
-            if overlap {
-                continue;
-            }
+        let s = e.byte_start;
+        let end = e.byte_end;
+        let overlaps = if s == end {
+            inserts.contains(&s)
+                || ranges
+                    .range(..=s)
+                    .next_back()
+                    .is_some_and(|(&_, &pe)| pe > s)
+        } else {
+            ranges
+                .range(..end)
+                .next_back()
+                .is_some_and(|(&_, &pe)| pe > s)
+                || inserts.range(s..end).next().is_some()
+        };
+        if overlaps {
+            continue;
+        }
+        if s == end {
+            inserts.insert(s);
+        } else {
+            ranges.insert(s, end);
         }
         kept.push(e);
     }
+
+    kept.sort_by_key(|e| (e.byte_start, e.byte_end));
     *edits = kept;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn dummy_edit(
+        start: usize,
+        end: usize,
+        auto_fixable: bool,
+        confidence: u8,
+        kind: IssueKind,
+    ) -> DocumentEdit {
+        DocumentEdit {
+            byte_start: start,
+            byte_end: end,
+            char_start: start,
+            char_end: end,
+            utf16_start: start,
+            utf16_end: end,
+            original: "x".repeat(end.saturating_sub(start)),
+            replacement: Some("y".to_string()),
+            message: String::new(),
+            kind,
+            confidence,
+            auto_fixable,
+        }
+    }
+
+    #[test]
+    fn sel1_resolve_overlaps_prefers_auto_fixable_and_higher_confidence_over_earlier_start() {
+        let mut edits = vec![
+            dummy_edit(0, 8, false, 60, IssueKind::Spelling),
+            dummy_edit(4, 10, true, 95, IssueKind::DuplicateWord),
+            dummy_edit(12, 16, true, 80, IssueKind::DoubleSpace),
+            dummy_edit(12, 16, false, 99, IssueKind::CommaAtEnd),
+        ];
+        resolve_overlaps(&mut edits);
+        assert_eq!(edits.len(), 2);
+        assert_eq!((edits[0].byte_start, edits[0].byte_end), (4, 10));
+        assert_eq!(edits[0].kind, IssueKind::DuplicateWord);
+        assert_eq!((edits[1].byte_start, edits[1].byte_end), (12, 16));
+        assert_eq!(edits[1].kind, IssueKind::DoubleSpace);
+    }
 }

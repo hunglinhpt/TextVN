@@ -9,8 +9,8 @@
 - **Một điểm vào session (`textvn-session`, `session/src/document.rs`)**:
   - Xuất `DocumentPolicy`, `document_check`, `document_check_with` và re-export các kiểu `assist::document` phục vụ TSF/Windows và làm lõi chung cho C ABI (G22).
 - **C ABI dùng chung (`textvn-ffi`, `ffi/src/document_abi.rs` + `ffi/include/textvn_ffi.h` + `adapters/macos-imk/Sources/CTextVNFFI/include/textvn_ffi.h`)**:
-  - Xuất 5 hàm `ime_document_check_v1`, `ime_document_report_free`, `ime_document_report_summary`, `ime_document_report_get_edit`, `ime_document_report_apply`, các hằng `IME_DOCUMENT_ABI_VERSION`, `IME_DOCUMENT_MAX_CHARS`, `IME_DOC_STATUS_*`, `IME_DOC_FLAG_*`, `IME_DOC_EDIT_FLAG_*` và struct `ime_document_policy_v1`, `ime_document_edit_v1`, `ime_document_report`.
-  - Áp mẫu hai bước `IME_ERR_BUFFER` + `out_len` cho văn bản sau sửa để các adapter macOS IMK / Linux IBus / Fcitx5 lấy kích thước chính xác không giới hạn bộ đệm cố định.
+  - Xuất 5 hàm `ime_document_check_v1`, `ime_document_report_free`, `ime_document_report_summary`, `ime_document_report_get_edit`, `ime_document_report_apply`, các hằng `IME_DOCUMENT_ABI_VERSION`, `IME_DOCUMENT_MAX_CHARS`, `IME_DOC_STATUS_*`, `IME_DOC_FLAG_*` và struct `ime_document_policy_v1`, `ime_document_edit_v1`, `ime_document_report` (kèm hợp đồng giải phóng/3 chế độ `apply`/luồng `inst` và không sao chép buffer khi `TooLong`).
+  - Áp mẫu hai bước `IME_ERR_BUFFER` + `out_len` cho văn bản sau sửa để các adapter macOS IMK / Linux IBus / Fcitx5 lấy kích thước chính xác không giới hạn bộ đệm cố định (trả `IME_ERR_INVALID_ARG` khi `TooLong`).
 - **Kiểm chứng & hiệu năng (`textvn-cli`, `textvn-bench`, QA-PNB)**:
   - `cargo run -q -p textvn-cli -- verify` cập nhật đủ các hằng, struct và 5 export mới (tổng 197 hằng `IME_*`, 73 hàm export).
   - `cargo run --release -p textvn-bench -- document-check`: văn bản 10.045 ký tự (98 lỗi) đạt trung vị **`8.16 ms`** (ngân sách `<= 50.00 ms`).
@@ -25,8 +25,8 @@
 - **Single session entry point (`textvn-session`, `session/src/document.rs`)**:
   - Exposed `DocumentPolicy`, `document_check`, `document_check_with` plus re-exports of `assist::document` types for TSF/Windows and C ABI sharing (G22).
 - **Shared C ABI (`textvn-ffi`, `ffi/src/document_abi.rs` + `ffi/include/textvn_ffi.h` + `adapters/macos-imk/Sources/CTextVNFFI/include/textvn_ffi.h`)**:
-  - Exported `ime_document_check_v1`, `ime_document_report_free`, `ime_document_report_summary`, `ime_document_report_get_edit`, `ime_document_report_apply`, constants `IME_DOCUMENT_ABI_VERSION`, `IME_DOCUMENT_MAX_CHARS`, `IME_DOC_STATUS_*`, `IME_DOC_FLAG_*`, `IME_DOC_EDIT_FLAG_*`, and structs `ime_document_policy_v1`, `ime_document_edit_v1`, `ime_document_report`.
-  - Uses the two-step `IME_ERR_BUFFER` + `out_len` pattern when applying edits so macOS IMK and Linux IBus/Fcitx5 adapters can allocate exact output buffers without fixed size caps.
+  - Exported `ime_document_check_v1`, `ime_document_report_free`, `ime_document_report_summary`, `ime_document_report_get_edit`, `ime_document_report_apply`, constants `IME_DOCUMENT_ABI_VERSION`, `IME_DOCUMENT_MAX_CHARS`, `IME_DOC_STATUS_*`, `IME_DOC_FLAG_*`, and structs `ime_document_policy_v1`, `ime_document_edit_v1`, `ime_document_report` (with ownership/3-mode `apply`/`inst` thread-safety docs and zero-copy input on `TooLong`).
+  - Uses the two-step `IME_ERR_BUFFER` + `out_len` pattern when applying edits so macOS IMK and Linux IBus/Fcitx5 adapters can allocate exact output buffers without fixed size caps (returning `IME_ERR_INVALID_ARG` on `TooLong`).
 - **Verification & performance (`textvn-cli`, `textvn-bench`, QA-PNB)**:
   - `cargo run -q -p textvn-cli -- verify` validates all new constants, structs, and 5 exports (197 `IME_*` constants, 73 exported functions total).
   - `cargo run --release -p textvn-bench -- document-check`: 10,045-char document (98 edits) completes in **`8.16 ms` median** (budget `<= 50.00 ms`).

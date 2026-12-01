@@ -189,6 +189,44 @@ fn sel1_boundary_empty_single_max_chars_too_long_emoji_crlf_and_d12() {
     // D12 fail-safe: apply lên văn bản đã bị chỉnh sửa lệch => không áp nhầm.
     let tampered = "XX Tôi tôi đi học .";
     assert_eq!(rpt.apply_safe(tampered), tampered);
+
+    // fragment_start với khoảng trắng/xuống dòng dẫn đầu (P1-review #1):
+    // chỉ bỏ viết hoa đầu câu cho đoạn văn xuôi ĐẦU TIÊN, câu kế vẫn kiểm tra.
+    let lead_spaces = "  đi học vui.";
+    let r_frag = check_document(
+        lead_spaces,
+        &NoDictionary,
+        &[],
+        DocumentOptions {
+            fragment_start: true,
+            ..Default::default()
+        },
+    );
+    assert!(
+        !r_frag
+            .edits
+            .iter()
+            .any(|e| e.kind == IssueKind::LowercaseSentenceStart),
+        "fragment_start must suppress LowercaseSentenceStart after leading spaces: {:?}",
+        r_frag.edits
+    );
+    let r_full = check_document(lead_spaces, &NoDictionary, &[], DocumentOptions::default());
+    assert_eq!(r_full.apply_safe(lead_spaces), "  Đi học vui.");
+
+    let lead_newlines = "\n\n  đi học vui. hôm nay trời đẹp.";
+    let r_nl = check_document(
+        lead_newlines,
+        &NoDictionary,
+        &[],
+        DocumentOptions {
+            fragment_start: true,
+            ..Default::default()
+        },
+    );
+    assert_eq!(
+        r_nl.apply_safe(lead_newlines),
+        "\n\n  đi học vui. Hôm nay trời đẹp."
+    );
 }
 
 #[test]
