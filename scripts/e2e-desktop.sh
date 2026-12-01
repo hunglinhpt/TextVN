@@ -658,14 +658,24 @@ case "$DE" in
         gnome_wl_session() {
             set -euo pipefail
             trap 'echo "FAIL [e2e-desktop:$DE] dòng $LINENO: $BASH_COMMAND" >&2; for f in install ibus mutter editor; do [[ -s "$T/$f.log" ]] && { echo "--- $f.log"; tail -n 25 "$T/$f.log"; }; done' ERR
-            mutter --headless --backend=headless >"$T/mutter.log" 2>&1 &
-            local sock=""
-            for _ in $(seq 1 50); do
-                sock="$(cd "$XDG_RUNTIME_DIR" && ls wayland-* 2>/dev/null | grep -v '\.lock$' | head -n1 || true)"
+            # mutter headless: tuỳ phiên bản, cú pháp là `--headless` (GNOME 46+) hoặc
+            # `--backend=headless` — thử lần lượt, cái nào tạo socket wayland-* thì dùng.
+            local sock="" try
+            for try in "--headless" "--backend=headless --headless" "--wayland --backend=headless"; do
+                mutter $try >"$T/mutter.log" 2>&1 &
+                local mpid=$!
+                for _ in $(seq 1 50); do
+                    sock="$(cd "$XDG_RUNTIME_DIR" && ls wayland-* 2>/dev/null | grep -v '\.lock$' | head -n1 || true)"
+                    [[ -n "$sock" ]] && break
+                    kill -0 "$mpid" 2>/dev/null || break
+                    sleep 0.2
+                done
                 [[ -n "$sock" ]] && break
-                sleep 0.2
+                kill "$mpid" 2>/dev/null || true
+                sleep 1
+                sock=""
             done
-            [[ -n "$sock" ]] || { cat "$T/mutter.log"; echo "FAIL mutter headless không tạo socket Wayland" >&2; return 1; }
+            [[ -n "$sock" ]] || { cat "$T/mutter.log"; echo "FAIL mutter headless không tạo socket Wayland (đã thử --headless / --backend=headless)" >&2; return 1; }
             export WAYLAND_DISPLAY="$sock"
             echo "[e2e-desktop:$DE] mutter headless, WAYLAND_DISPLAY=$WAYLAND_DISPLAY"
             # Giữ MỘT bàn phím ảo sống suốt phiên TRƯỚC khi mở app (như ca Sway headless).
