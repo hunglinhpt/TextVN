@@ -190,7 +190,7 @@ fn category_of(s: &str) -> u8 {
     let Some(c) = s.chars().next() else { return 3 };
     match c as u32 {
         0x1F600..=0x1F64F | 0x2600..=0x26FF => 1, // smileys
-        0x1F44D..=0x1F5FF => 2,                   // gestures/people
+        0x1F44D..=0x1F4FF => 2,                   // gestures/people
         0x2190..=0x21FF | 0x2B00..=0x2BFF | 0x1F500..=0x1F5FF => 3, // symbols
         0x1F300..=0x1F33F => 4,                   // nature/animals
         0x1F340..=0x1F3FF => 5,                   // food
@@ -310,14 +310,13 @@ fn shortcode(glyph: &str, en_text: &str, used: &mut std::collections::HashSet<St
     if let Some((_, sc)) = OVERRIDES.iter().find(|(g, _)| *g == glyph) {
         return sc.to_string(); // đã reserve sẵn trong `used`
     }
+    // ghép cả cụm đầu, bỏ dấu cách: "thumbs up" -> "thumbsup", "fire fighter" -> "firefighter"
+    // (khớp SHORTCODE_ALIASES và không đụng shortcode của cụm ngắn hơn: "fire" của 🔥)
     let first = en_text
         .split('|')
         .map(|p| p.trim())
         .find(|p| p.chars().any(|c| c.is_ascii_alphabetic()))
         .unwrap_or("emoji");
-    let first = en_text.split('|').next().unwrap_or("").trim();
-    // ghép cả cụm đầu, bỏ dấu cách: "thumbs up" -> "thumbsup", "fire fighter" -> "firefighter"
-    // (khớp SHORTCODE_ALIASES và không đụng shortcode của cụm ngắn hơn: "fire" của 🔥)
     let base: String = first
         .to_lowercase()
         .chars()

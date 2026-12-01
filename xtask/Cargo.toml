@@ -5,6 +5,7 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 publish = false
+default-run = "xtask"
 
 # Vòng 53: dep `textvn-core` PATH (core + strategy đều 0 crate ngoài) để gen-vocab
 # dùng đúng một nguồn sự thật `is_valid_word` / `normalize_tone` (thay script Python
