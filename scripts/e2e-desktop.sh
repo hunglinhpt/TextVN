@@ -99,6 +99,19 @@ export -f run_cases
 
 # SF-2: phím chuyển Ctrl+Shift kiểu UniKey (nhấn-thả, X11) — tắt tiếng Việt, gõ thô, bật lại.
 # Hai lần chuyển cách nhau > 250 ms (debounce của textvn-session) để mỗi lần nhấn-thả là một lần chuyển.
+# tap_ctrl_shift: nhấn-thả RIÊNG từng phím (keydown/keyup rõ ràng) — một số compositor/headless
+# (GNOME Shell trên Xvfb) nuốt tổ hợp `xdotool key ctrl+shift` nguyên khối.
+tap_ctrl_shift() {
+    xdotool keydown ctrl
+    sleep 0.12
+    xdotool keydown shift
+    sleep 0.12
+    xdotool keyup shift
+    sleep 0.12
+    xdotool keyup ctrl
+}
+export -f tap_ctrl_shift
+
 toggle_case() {
     local win="$1" got
     xdotool windowactivate --sync "$win" >/dev/null 2>&1 || true
@@ -109,12 +122,12 @@ toggle_case() {
     sleep 0.3
     xdotool key --clearmodifiers ctrl+a Delete
     sleep 0.3
-    xdotool key ctrl+shift
+    tap_ctrl_shift
     sleep 0.4
     xdotool type --delay 90 -- "vieetj"
     xdotool key space
     sleep 0.4
-    xdotool key ctrl+shift
+    tap_ctrl_shift
     sleep 0.4
     xdotool type --delay 90 -- "vieetj"
     xdotool key space
@@ -623,8 +636,13 @@ case "$DE" in
             set +a
             textvn_fcitx5_test_hotkeys "$XDG_CONFIG_HOME/fcitx5"
             textvn_fcitx5_test_profile "$XDG_CONFIG_HOME/fcitx5/profile"
-            export GTK_IM_MODULE=fcitx XMODIFIERS=@im=fcitx5 QT_IM_MODULE=fcitx5
+            # Kate (Qt6 app của KDE) trên X11 headless: module platforminputcontext `fcitx5` của Qt6
+            # không phải lúc nào cũng được nạp (plugin qt6/kimpanel) — đường XIM kinh điển qua
+            # XMODIFIERS=@im=fcitx5 ổn định hơn hẳn cho mọi app Qt/GTK trên Xvfb.
+            export GTK_IM_MODULE=fcitx XMODIFIERS=@im=fcitx5 QT_IM_MODULE=xim
             export TEXTVN_ASSIST_DEBUG=1
+            echo "--- plugin inputcontext của Qt6: $(ls /usr/lib/x86_64-linux-gnu/qt6/plugins/platforminputcontexts/ 2>/dev/null | tr '\n' ' ')"
+            dpkg -L fcitx5-frontend-qt6 2>/dev/null | grep -i 'platforminputcontexts' || true
             fcitx5 --replace >"$T/fcitx5.log" 2>&1 &
             for _ in $(seq 1 50); do
                 dbus-send --session --print-reply --dest=org.freedesktop.DBus /org/freedesktop/DBus \
@@ -654,7 +672,8 @@ case "$DE" in
             if [[ $rc -ne 0 ]]; then
                 echo "--- fcitx5 IM: $(fcitx5-remote -n 2>&1) · GTK_IM_MODULE=$GTK_IM_MODULE"
                 local kp; kp="$(pgrep -n kate || true)"
-                echo "--- kate pid=$kp nạp im-fcitx5: $(grep -c fcitx "/proc/$kp/maps" 2>/dev/null || echo 0)"
+                echo "--- kate pid=$kp nạp im (fcitx/xim/inputcontext): $(grep -ciE 'fcitx|xim|inputcontext' "/proc/$kp/maps" 2>/dev/null || echo 0)"
+                echo "--- XIM server fcitx5: $(pgrep -a fcitx5 | head -2 || true)"
                 echo "--- textvn.log (assist):"; assist_log
                 echo "--- fcitx5.log:"; tail -n 25 "$T/fcitx5.log" || true
             fi
