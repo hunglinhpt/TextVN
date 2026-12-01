@@ -26,7 +26,7 @@
 | E20 | project-common-errors | `process:biến PowerShell trong chuỗi phải $($env:X) trước ký tự đặc biệt — đã quét toàn bộ .ps1/workflow` |
 | E21 | project-common-errors | `gate:.github/workflows/store-publish.yml` |
 | E22 | project-common-errors | `gate:.github/workflows/store-publish.yml` |
-| E23 | project-common-errors | `test:adapters/macos-imk/Tests/IMKLibTests/SessionCutoverTests.swift::testCtrlSpaceFixThroughSession` · `test:adapters/macos-imk/Tests/IMKLibTests/SessionCutoverTests.swift::testSessionMode2AutoFixAndKillSwitch` (D12 precondition nay do session tu kiem — SF-23a-3) |
+| E23 | project-common-errors | `test:adapters/macos-imk/Tests/IMKLibTests/SessionCutoverTests.swift::testCtrlSpaceFixThroughSession` · `test:adapters/macos-imk/Tests/IMKLibTests/SessionCutoverTests.swift::testSessionMode2AutoFixAndKillSwitch` |
 | E24 | project-common-errors | `file:adapters/linux-fcitx5/tests/test_delete_surrounding.cpp` |
 | E25 | project-common-errors | `file:adapters/linux-fcitx5/tests/test_surrounding_match.cpp` |
 | E26 | project-common-errors | `test:adapters/windows-tsf/src/assist.rs::a2_lap_tu_xoa_dung_lan_lap` · `test:adapters/windows-tsf/src/assist.rs::plan_sentence_auto_fix_nhieu_loi_objective` |
