@@ -1,3 +1,13 @@
+textvn (0.2.102-0ppa1) noble; urgency=medium
+
+  * The legacy typing code is removed from the shared Linux library as well;
+    the shared session is the only typing path on IBus and Fcitx5 (SF-23).
+  * TEXTVN_SESSION_LEGACY and TEXTVN_SESSION_SHADOW have no effect any more.
+  * New positive, negative and boundary tests for the Linux helpers
+    (configuration and state files, selection transcoding, hotkeys).
+
+ -- Linh Bui Hung <hunglinhpt@gmail.com>  Tue, 01 Dec 2026 06:00:00 +0000
+
 textvn (0.2.101-0ppa1) noble; urgency=medium
 
   * Turning the grammar assistant off in the tray now works on IBus and

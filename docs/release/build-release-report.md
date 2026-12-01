@@ -13,6 +13,20 @@
 
 > **R2-163 (2026-11-22, vòng audit CI parity):** `ci-macos.yml` có path filter nhưng thiếu `math/**` — trong khi `textvn-math` là dependency của `textvn-core` và được compile vào staticlib macOS (`ffi -> core -> math`), nên một commit sửa math-only (vd `2ddbd771`) KHÔNG kích hoạt ci-macos → gap parity 3 nền tảng. FCA: thêm `"math/**"` vào cả `push` lẫn `pull_request` paths của `ci-macos.yml` (YAML parse ok). Từ commit này, mọi sửa đổi ở `math/` đều chạy đủ gate macOS. Cùng vòng: ci-linux báo `unused dependency textvn-ipc` ở `textvn-cli` (chỉ dùng trong khối `cfg(windows)` của `doctor.rs`) → chuyển sang `[target.'cfg(windows)'.dependencies]`; quét lại cả 4 target (linux, windows-msvc x64, darwin arm64/x64) bằng `cargo +nightly check --workspace --all-targets` không còn warning manifest nào.
 
+## Bản 0.2.102 — Một đường gõ trên 3 OS (SF-23b/SF-23a-2/SF-23a-3/SF-23c) · E130 Windows lưu hồ sơ học (G19) · E131 Ctrl+Shift ở app TSF-aware · E129 · QA-PNB lô 0 (2026-12-01)
+
+| Hạng mục | Bằng chứng |
+|---|---|
+| Nội dung | Bản gộp G23 kể từ 0.2.101 (`coordination/changes/`): **SF-23b-1** TSF chỉ còn session + E129/E130/E131 (fae8dfff, bc11810a — claude-opus-7e41b2d9); **SF-23a-2** thư viện Linux (c26a0d4d), **SF-23a-3** macOS IMK (3e549765, b4a961b5, bb11bde9), **SF-23c** C ABI bóng (7b214563), COMPAT-3 (d29e3a34, chưa đạt — xem ghi chú), SPK-CLEAN (07e75e07), LOOP-6 (ffb54cd0) — vibe-e59 (Mistral Vibe); review chặt + sửa: 2e0df6f2, bf8e4ecb; QA-PNB lô 0: 8c0fdaea (claude-opus-7e41b2d9, rm-lock) |
+| Review chặt (chủ repo — agent Mistral) | SF-23c sạch (đúng 15 export `ime_shadow_*`, CI 8/8); SPK-CLEAN, LOOP-6 sạch; SF-23a-3 code sạch (2 lần đỏ macOS tự sửa ở bb11bde9). **Sửa**: SF-23a-2 xoá cả test của hàm Linux còn chạy (state.json, config sync E106, transcode R2-139, live key R2-129, nhãn chữ mờ R2-134, tìm binary cài đặt) ⇒ khôi phục + trả bằng chứng REG-1; E23 thêm test fail-safe session; COMPAT-3 giữ mở (gnome-x11 = openbox + gedit, KDE xanh mà không gõ được phím). vibe-e59 push 11 commit trong lúc rm-lock (ghi board) |
+| Nghiệp vụ cũ | Engine `core/` + crate nghiệp vụ không đổi hành vi; mọi OS chạy đường session (mặc định từ 0.2.99/0.2.100) — CI gõ thật Windows TSF (2022/2025, portable + cài đặt, ARM64, x86), macOS XCTest `SessionCutoverTests`, Linux IBus/Fcitx5/Sway e2e |
+| Đo (gate A local) | `cargo xtask preflight` **33/33 PASS exit 0** · `cargo test --workspace` **2741 pass / 0 fail** (124 kết quả test) · verify-abi **68 export** (−15 `ime_shadow_*`, SF-23c) · version-sync 15 chỗ = 0.2.102 |
+| KPI (B4c/B4d) | `perf/quality/0.2.102.json`: KSR 7,3% (VI 7,9% · EN 5,7%), precision 17,6%, nhiễu 2241, accepts 395, trợ lý recall 83,7% FP 0, mã lỗi 274 → **278**, nợ 0, rò rỉ 0 — cùng corpus 0.2.101, không KPI nào tụt |
+| CI (B3) | _điền sau khi CI của commit phát hành xanh_ |
+| Phát hành | _điền sau B4b/B5/B6/B7_ |
+| Homebrew / AUR / approved (B7b-d) | _điền sau publish_ |
+| Ghi chú giới hạn | Chưa Authenticode/notarization. COMPAT-3 chưa đạt: chưa có e2e trên GNOME Shell thật và KDE Plasma (ca KDE headless dừng ở giới hạn phím ảo). Phần thuần mã cũ TSF còn vì REG-1 (SF-23b-2). Lớp session còn cấp phát cho mô hình lệnh (LOOP-5d). Windows ARM64 gõ thật chưa kiểm ở CI (E89) |
+
 ## Bản 0.2.101 — 0 cấp phát khi gõ (LOOP-5/5b/5c) · Trợ lý/khay đúng trên Linux (E125) + Wayland (E126/WL-2) · Linux bỏ mã gõ cũ (SF-23a-1) · E127 (2026-11-30)
 
 | Hạng mục | Bằng chứng |

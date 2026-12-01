@@ -7,6 +7,127 @@ và dự án này tuân thủ [Semantic Versioning](https://semver.org/spec/v2.0
 
 ---
 
+## [0.2.102] — 2026-12-01
+
+> Release candidate — mọi file đã ký GPG + Sigstore; Windows chưa có Authenticode, macOS chưa
+> notarization (`docs/release/signing.md`). Bản gộp (G23) của mọi thay đổi kể từ 0.2.101 (`coordination/changes/`).
+
+**Một đường gõ duy nhất trên cả 3 hệ điều hành** — mã gõ cũ và hai lớp bóng đã gỡ khỏi Windows TSF, macOS IMK và thư viện
+Linux; `textvn-session` (Rust) quyết mọi phím (SF-23, P0-6 §6 bước 5b). Kèm ba lỗi tìm ra khi gỡ: **Windows không lưu từ đã
+học từ 0.2.100** (E130, G19), **Ctrl+Shift không chuyển Việt/Anh ở Word/WordPad khi Windows nuốt Shift** (E131, tái diễn
+R17) và hai gốc đồng hồ trong sự kiện session TSF (E129).
+
+**Nghiệp vụ giữ nguyên — kiểm chứng trước khi phát hành**:
+
+- Engine (`core/`) và mọi crate nghiệp vụ không đổi hành vi; KPI chất lượng không tụt (cùng corpus đánh giá với 0.2.101).
+- Windows: ci-windows gõ thật qua TSF (windows-2022/2025, portable + cài đặt, ARM64, x86) chỉ còn đường session; macOS:
+  XCTest `SessionCutoverTests` so controller thật với `SessionDriver`; Linux: e2e IBus + Fcitx5 + Sway, `test_drive`,
+  `test_compose`.
+- Review chặt (yêu cầu chủ repo) mọi commit của agent Mistral Vibe trong bản: khôi phục test các tiện ích Linux còn sống bị
+  xoá nhầm + bằng chứng REG-1; E23 trỏ thêm test fail-safe của session.
+
+### Thay đổi / Changed
+
+- **SF-23 — gỡ mã gõ cũ (đã ship song song hai bản)**: Windows TSF (SF-23b-1: `KeyEditSession`, Ctrl tap / chữ mờ / bảng
+  Trợ lý mã cũ, `engine_shadow.rs`; −1800 dòng), macOS IMK (SF-23a-3: nhánh `ime_key` cũ, `ApplyReplace`, `EngineShadow`,
+  `SessionShadow`), thư viện Linux `linux-common` (SF-23a-2: 49 hàm `lc_comp`/`lc_plan`/bóng, `trace_compose`), C ABI bóng
+  `ime_shadow_*` 15 hàm + `session::shadow` (SF-23c). Biến `TEXTVN_SESSION_LEGACY`, `TEXTVN_SESSION_SHADOW`,
+  `TEXTVN_SESSION_SHADOW_LOG`, `TEXTVN_SESSION_DRIVE` không còn tác dụng trên mọi OS.
+- **QA-PNB (lô 0)**: test dương / âm / biên cho mọi thay đổi của bản (Ctrl+Shift, Ctrl tap, debounce 249/250 ms, Ctrl tap
+  400/401 ms, ma trận phím drain, ô mật khẩu không học, config đúng 256 KiB / +1 byte, state.json hỏng, selection đúng trần).
+- **Linux e2e**: thêm ca IBus + gedit trên X11 (openbox); ca KDE Plasma Wayland headless chưa gõ được phím ảo (giới hạn môi
+  trường — COMPAT-3 còn mở). **Hiệu năng**: baseline perf Windows ARM64 từ số đo CI (LOOP-6). Dọn spike ARM64X đã hấp thụ.
+
+### Sửa / Fixed
+
+- **E130 (G19)**: từ 0.2.100 (session điều khiển TSF), **Windows học nhưng không lưu hồ sơ kiểu gõ** — bước drain mỗi 20 phím
+  chỉ có ở mã cũ và đọc engine riêng của luồng; nay drain engine trong session lên khay (nhịp R2-120h, sandbox chỉ gửi bộ
+  đếm RSI — G8).
+- **E131**: Ctrl+Shift không chuyển Việt/Anh ở app TSF-aware (Word, WordPad) khi người dùng chưa "Dành Ctrl+Shift cho
+  TextVN" — session chỉ nghe key sink, mà Windows nuốt Shift trước key sink; nay session nghe cả key trace sink và
+  Ctrl+Shift+Space báo session hợp âm.
+- **E129**: phím xuống/timer đưa session giờ hệ thống còn phím nhả đưa đồng hồ từ lúc dựng TIP — một đồng hồ đơn điệu.
+
+**Xu hướng KPI chất lượng (BIZ-3, `cargo xtask quality-trend`)** — KPI không tụt, cùng corpus đánh giá với 0.2.101:
+
+| KPI | 0.2.96 | 0.2.97 | 0.2.98 | 0.2.99 | 0.2.100 | 0.2.101 | 0.2.102 |
+|---|---|---|---|---|---|---|---|
+| KSR tổng — % phím tiết kiệm / phím cơ sở (`rsi_saved_keys` / `rsi_baseline_keys`) | 7.3% | 7.3% · n/a (corpus đổi) | 7.3% · n/a (corpus đổi) | 7.3% → | 7.3% → | 7.3% → | 7.3% → |
+| KSR tiếng Việt — % (`rsi_vi_saved` / `rsi_vi_baseline`) | 7.9% | 7.9% · n/a (corpus đổi) | 7.9% · n/a (corpus đổi) | 7.9% → | 7.9% → | 7.9% → | 7.9% → |
+| KSR tiếng Anh — % (`rsi_en_saved` / `rsi_en_baseline`) | 5.7% | 5.7% · n/a (corpus đổi) | 5.7% · n/a (corpus đổi) | 5.7% → | 5.7% → | 5.7% → | 5.7% → |
+| Precision chữ mờ — % gợi ý đúng (`rsi_ghosts_good` / `rsi_ghosts_shown`) | 15.1% | 17.6% · n/a (corpus đổi) | 17.6% · n/a (corpus đổi) | 17.6% → | 17.6% → | 17.6% → | 17.6% → |
+| Nhiễu chữ mờ — đếm + số trên 100 phím cơ sở (`rsi_ghosts_shown` − `rsi_ghosts_good`) | 2705 (28.6/100) | 2241 (23.7/100) · n/a (corpus đổi) | 2241 (23.7/100) · n/a (corpus đổi) | 2241 (23.7/100) → | 2241 (23.7/100) → | 2241 (23.7/100) → | 2241 (23.7/100) → |
+| Chấp nhận gợi ý — đếm (Dream RSI `rsi_accepts`) | 395 | 395 · n/a (corpus đổi) | 395 · n/a (corpus đổi) | 395 → | 395 → | 395 → | 395 → |
+| Trợ lý ngữ pháp — recall % (`assist_detected` / `assist_errors`) | 83.7% | 83.7% → | 83.7% → | 83.7% → | 83.7% → | 83.7% → | 83.7% → |
+| Trợ lý ngữ pháp — FP trên câu sạch (`assist_fp_hard`) | 0 | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → |
+| Mã lỗi đã sửa — đếm (`regression_codes`) | 231 | 256 ↑ | 263 ↑ | 267 ↑ | 270 ↑ | 274 ↑ | 278 ↑ |
+| Nợ hồi quy — đếm (`regression_todo`) | 0 | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → |
+| Rò rỉ tập đánh giá — đếm (`eval_leak`) | 0 | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → |
+
+**English** — 0.2.102:
+
+> Release candidate — every file is GPG + Sigstore signed; Windows has no Authenticode yet, macOS is not
+> notarized (`docs/release/signing.md`). One batched release (G23) of all changes since 0.2.101 (`coordination/changes/`).
+
+**One typing path on all 3 operating systems** — the legacy typing code and both shadow layers are gone from Windows TSF,
+macOS IMK and the Linux library; `textvn-session` (Rust) decides every key (SF-23, P0-6 §6 step 5b). With three bugs found
+while removing it: **Windows did not save learned words since 0.2.100** (E130, G19), **Ctrl+Shift did not switch
+Vietnamese/English in Word/WordPad when Windows swallowed Shift** (E131, R17 again) and two clock origins in TSF session
+events (E129).
+
+**Existing behaviour preserved — verified before release**:
+
+- The engine (`core/`) and every business crate keep their behaviour; quality KPIs not lower (same eval corpus as 0.2.101).
+- Windows: ci-windows real TSF typing (windows-2022/2025, portable + installer, ARM64, x86) on the session path only; macOS:
+  `SessionCutoverTests` XCTest compares the real controller with `SessionDriver`; Linux: IBus + Fcitx5 + Sway e2e,
+  `test_drive`, `test_compose`.
+- Strict review (owner request) of every Mistral Vibe agent commit in the release: restored the tests of live Linux helpers
+  deleted by mistake + their REG-1 evidence; E23 also points at the session fail-safe test.
+
+### Changed
+
+- **SF-23 — legacy typing code removed (shipped side by side for two releases)**: Windows TSF (SF-23b-1: `KeyEditSession`,
+  legacy Ctrl tap / ghost text / assistant panel, `engine_shadow.rs`; −1800 lines), macOS IMK (SF-23a-3: legacy `ime_key`
+  branch, `ApplyReplace`, `EngineShadow`, `SessionShadow`), the Linux `linux-common` library (SF-23a-2: 49 `lc_comp`/`lc_plan`/
+  shadow functions, `trace_compose`), the shadow C ABI `ime_shadow_*` (15 functions) + `session::shadow` (SF-23c).
+  `TEXTVN_SESSION_LEGACY`, `TEXTVN_SESSION_SHADOW`, `TEXTVN_SESSION_SHADOW_LOG`, `TEXTVN_SESSION_DRIVE` have no effect on any
+  OS any more.
+- **QA-PNB (lot 0)**: positive / negative / boundary tests for every change in the release (Ctrl+Shift, Ctrl tap, debounce
+  249/250 ms, Ctrl tap 400/401 ms, drain key matrix, secure fields learn nothing, config exactly 256 KiB / +1 byte, corrupt
+  state.json, selection at the cap).
+- **Linux e2e**: new IBus + gedit case on X11 (openbox); the headless KDE Plasma Wayland case cannot type virtual keys yet
+  (environment limit — COMPAT-3 stays open). **Performance**: Windows ARM64 perf baseline from CI measurements (LOOP-6).
+  The absorbed ARM64X spike is removed.
+
+### Fixed
+
+- **E130 (G19)**: since 0.2.100 (session driving TSF), **Windows learned but did not save the typing-style profile** — the
+  every-20-keys drain lived only in the legacy path and read the thread's own engine; the engine inside the session is now
+  drained to the tray (R2-120h cadence, sandboxed connections send only RSI counters — G8).
+- **E131**: Ctrl+Shift did not switch Vietnamese/English in TSF-aware apps (Word, WordPad) when the user had not chosen
+  "Reserve Ctrl+Shift for TextVN" — the session only heard the key sink, and Windows swallows Shift before it; the session
+  now also hears the key trace sink and Ctrl+Shift+Space tells the session about the chord.
+- **E129**: key-down/timers gave the session wall-clock time while key-up gave a clock counted from TIP creation — one
+  monotonic clock.
+
+**Quality KPI trend (BIZ-3, `cargo xtask quality-trend`)** — KPIs not lower, same eval corpus as 0.2.101:
+
+| KPI | 0.2.96 | 0.2.97 | 0.2.98 | 0.2.99 | 0.2.100 | 0.2.101 | 0.2.102 |
+|---|---|---|---|---|---|---|---|
+| Overall KSR — % keystrokes saved / baseline (`rsi_saved_keys` / `rsi_baseline_keys`) | 7.3% | 7.3% · n/a (corpus đổi) | 7.3% · n/a (corpus đổi) | 7.3% → | 7.3% → | 7.3% → | 7.3% → |
+| Vietnamese KSR — % (`rsi_vi_saved` / `rsi_vi_baseline`) | 7.9% | 7.9% · n/a (corpus đổi) | 7.9% · n/a (corpus đổi) | 7.9% → | 7.9% → | 7.9% → | 7.9% → |
+| English KSR — % (`rsi_en_saved` / `rsi_en_baseline`) | 5.7% | 5.7% · n/a (corpus đổi) | 5.7% · n/a (corpus đổi) | 5.7% → | 5.7% → | 5.7% → | 5.7% → |
+| Ghost-text precision — % good (`rsi_ghosts_good` / `rsi_ghosts_shown`) | 15.1% | 17.6% · n/a (corpus đổi) | 17.6% · n/a (corpus đổi) | 17.6% → | 17.6% → | 17.6% → | 17.6% → |
+| Ghost-text noise — count + per 100 baseline keys (`rsi_ghosts_shown` − `rsi_ghosts_good`) | 2705 (28.6/100) | 2241 (23.7/100) · n/a (corpus đổi) | 2241 (23.7/100) · n/a (corpus đổi) | 2241 (23.7/100) → | 2241 (23.7/100) → | 2241 (23.7/100) → | 2241 (23.7/100) → |
+| Suggestion accepts — count (Dream RSI `rsi_accepts`) | 395 | 395 · n/a (corpus đổi) | 395 · n/a (corpus đổi) | 395 → | 395 → | 395 → | 395 → |
+| Grammar assistant — recall % (`assist_detected` / `assist_errors`) | 83.7% | 83.7% → | 83.7% → | 83.7% → | 83.7% → | 83.7% → | 83.7% → |
+| Grammar assistant — FP on clean sentences (`assist_fp_hard`) | 0 | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → |
+| Fixed error codes — count (`regression_codes`) | 231 | 256 ↑ | 263 ↑ | 267 ↑ | 270 ↑ | 274 ↑ | 278 ↑ |
+| Regression debt — count (`regression_todo`) | 0 | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → |
+| Eval-set leaks — count (`eval_leak`) | 0 | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → |
+
+---
+
 ## [0.2.101] — 2026-11-30
 
 > Release candidate — mọi file đã ký GPG + Sigstore; Windows chưa có Authenticode, macOS chưa
@@ -5073,6 +5194,7 @@ git push origin v0.1.0
 ```
 
 [Unreleased]: https://github.com/hunglinhpt/TextVN/compare/v0.2.91...HEAD
+[0.2.102]: https://github.com/hunglinhpt/TextVN/compare/v0.2.101...v0.2.102
 [0.2.101]: https://github.com/hunglinhpt/TextVN/compare/v0.2.100...v0.2.101
 [0.2.100]: https://github.com/hunglinhpt/TextVN/compare/v0.2.99...v0.2.100
 [0.2.99]: https://github.com/hunglinhpt/TextVN/compare/v0.2.98...v0.2.99
