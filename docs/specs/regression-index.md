@@ -139,6 +139,9 @@
 | E126 | project-common-errors | `test:adapters/linux-wayland-im/src/tray.rs::wl2_poll_state_ghi_doc_va_hap_thu` · `test:adapters/linux-wayland-im/tests/apply.rs::wl2_bao_cao_tro_ly_va_che_do_den_khay` · `gate:tools/e2e/wayland-im-e2e.sh` |
 | E127 | project-common-errors | `gate:.github/workflows/ci-aur.yml` · `gate:.github/workflows/ci-linux.yml` |
 | E128 | project-common-errors | `process:job macOS bị huỷ không runner (runner_name rỗng, 0 step) — gh run rerun --failed tới khi xanh, không sửa mã, không tag khi ci-macos chưa xanh (G16)` |
+| E129 | project-common-errors | `test:adapters/windows-tsf/tests/sf23b_session_only.rs::e129_now_ms_la_dong_ho_don_dieu_tu_luc_dung_tip` · `test:adapters/windows-tsf/tests/sf23b_session_only.rs::e129_moi_su_kien_session_dung_mot_dong_ho` |
+| E130 | project-common-errors | `test:adapters/windows-tsf/src/drive.rs::e130_session_drain_ho_so_hoc_cua_engine_trong_session` · `test:adapters/windows-tsf/src/drive.rs::e130_phim_dem_cho_nhip_drain` · `test:adapters/windows-tsf/tests/sf23b_session_only.rs::e130_phim_qua_session_drain_ho_so_hoc_len_khay` |
+| E131 | project-common-errors | `test:adapters/windows-tsf/tests/sf23b_session_only.rs::e131_session_la_may_trang_thai_ctrl_shift_duy_nhat_ke_ca_key_trace` |
 | R1 | release-process | `process:sự cố phát hành — xử lý theo bảng R ở docs/release/release-process.md` |
 | R2 | release-process | `process:sự cố phát hành — xử lý theo bảng R ở docs/release/release-process.md` |
 | R2-100 | CHANGELOG | `test:cli/src/register.rs::languages_added_by_textvn_are_tracked_and_removed_only_when_unused` |
