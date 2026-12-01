@@ -108,3 +108,12 @@ chỉ đảm bảo thẻ trên board ở trạng thái done và không ai claim 
 - `docs/10-shared/P0-9-ROADMAP-TEXT-INTELLIGENCE.md` §0: thêm dòng tham chiếu P0-10 (đã chốt
   HY-PLAN-2026-12-01 → A).
 - `coordination/changes/HY-PLAN-2026-12-01.md`: biên bản hội ý + chốt (VI + EN 1:1).
+
+## Cập nhật 2026-12-01 (sau vòng 1): HY-GNOME-WL đã lên main ở trạng thái "giới hạn môi trường"
+
+Ca `gnome-wayland` (mutter `--headless` + IBus + gedit native Wayland + wtype) đã thêm vào
+ci-linux và xanh (run 46623192914, main `64ef375e`) nhưng qua cơ chế **exit 3**: mutter
+headless tạo socket nhưng không nhận phím ảo even khi chưa có IM (sanity 'abc' → 0 byte).
+Đây là giới hạn môi trường thật, không phải lỗi TextVN — job xanh kèm warning COMPAT-3.
+Việc tiếp theo nếu muốn gõ thật trên GNOME Wayland: tìm cách set keyboard focus trong mutter
+headless (vd. `busctl --user call org.gnome.Shell … Eval` khi đủ gnome-shell headless) rồi bỏ exit 3.

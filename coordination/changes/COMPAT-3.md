@@ -86,3 +86,14 @@ against packages.ubuntu.com noble).
   `fcitx5-remote -s`).
 - `type_and_read` X11: click chuot that vao vung soan truoc khi go (kwin_x11 tren Xvfb chi set
   X-focus that sau click).
+
+## HY-GNOME-WL (2026-12-01, nhánh vibe/gnome-wayland → main 64ef375e, run 46623192914)
+
+Thêm ca `gnome-wayland` (mutter headless + IBus + gedit native Wayland + wtype + đọc file sau
+Ctrl+S). Kết quả: mutter headless tạo socket wayland-0 OK, engine textvn lên OK, nhưng **wtype
+không đưa phím tới gedit even khi CHƯA có IM** (sanity 'abc' → doc 0 byte) ⇒ đúng cơ chế exit 3
++ warning "giới hạn môi trường" (job 142565308031 xanh nhờ exit 3, KHÔNG phải pass gõ thật).
+Ghi chú trung thực: GNOME Wayland headless hiện CHƯA gõ thật được phím ảo (mutter headless
+không set keyboard focus cho app duy nhất qua wtype). Đề xuất tiếp: thử focus qua
+`busctl org.gnome.Shell Eval` nếu chạy đủ gnome-shell headless, hoặc chờ GNOME hỗ trợ headless
+tốt hơn; lúc đó xoá exit 3 ở ca này.
