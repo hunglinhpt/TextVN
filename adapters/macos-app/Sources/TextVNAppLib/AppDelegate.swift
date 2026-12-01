@@ -19,6 +19,11 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, IpcServerDelega
     private var lastFrontAppName: String = "app hiện tại"
     /// Số crash report IMK gửi qua IPC → badge `error` (P2-4 §1).
     private var crashCount: UInt32 = 0
+    /// SEL-2: macOS Services provider cho menu chuột phải ▸ Services.
+    private lazy var servicesProvider = TextVNServicesProvider(
+        spellProvider: AppSpellProvider.shared,
+        previewHandler: { edits in DocumentPreviewSheet.present(edits: edits) }
+    )
 
     private var isVietnameseMode: Bool = true {
         didSet {
@@ -98,8 +103,10 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, IpcServerDelega
         watcher.start()
         configWatcher = watcher
 
-        // 3. Initialize Status Item & Menu
+        // 3. Initialize Status Item & Menu + NSServices (SEL-2)
         setupStatusItem()
+        NSApp.servicesProvider = servicesProvider
+        NSUpdateDynamicServices()
 
         // 4. Initial Launch Behavior
         if Self.shouldShowSettingsOnLaunch(

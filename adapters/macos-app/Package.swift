@@ -5,6 +5,16 @@
 
 import PackageDescription
 
+// Tính absolute path tới `adapters/macos-imk/lib` từ `#filePath` (= Package.swift).
+// Chỉ dùng stdlib vì PackageDescription scope không có Foundation (MAC-031/MAC-032).
+let imkLibDir: String = {
+    let filePath = "\(#filePath)"
+    guard let pkgSlash = filePath.lastIndex(of: "/") else { return "../macos-imk/lib" }
+    let pkgDir = filePath[..<pkgSlash]
+    guard let adaptersSlash = pkgDir.lastIndex(of: "/") else { return "../macos-imk/lib" }
+    return String(pkgDir[..<adaptersSlash]) + "/macos-imk/lib"
+}()
+
 let package = Package(
     name: "textvn-app",
     platforms: [.macOS(.v13)],
@@ -15,9 +25,20 @@ let package = Package(
     dependencies: [],
     targets: [
         .target(
+            name: "CTextVNFFI",
+            path: "Sources/CTextVNFFI",
+            publicHeadersPath: "include"
+        ),
+        .target(
             name: "TextVNAppLib",
-            dependencies: [],
-            path: "Sources/TextVNAppLib"
+            dependencies: ["CTextVNFFI"],
+            path: "Sources/TextVNAppLib",
+            linkerSettings: [
+                .unsafeFlags(
+                    ["-L\(imkLibDir)", "-ltextvn_ffi"],
+                    .when(platforms: [.macOS])
+                ),
+            ]
         ),
         .executableTarget(
             name: "TextVNApp",

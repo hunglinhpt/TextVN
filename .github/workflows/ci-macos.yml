@@ -227,11 +227,16 @@ jobs:
       - name: header C-ABI trong module Swift không được lệch ffi/include/
         run: |
           cp ffi/include/textvn_ffi.h adapters/macos-imk/Sources/CTextVNFFI/include/
-          if ! git diff --quiet -- adapters/macos-imk/Sources/CTextVNFFI/include/textvn_ffi.h; then
-            echo "::error::header C-ABI stale — copy lại từ ffi/include/textvn_ffi.h rồi commit"
-            git --no-pager diff --stat -- adapters/macos-imk/Sources/CTextVNFFI/include/textvn_ffi.h
-            exit 1
-          fi
+          cp ffi/include/textvn_ffi.h adapters/macos-app/Sources/CTextVNFFI/include/
+          for hdr in \
+            adapters/macos-imk/Sources/CTextVNFFI/include/textvn_ffi.h \
+            adapters/macos-app/Sources/CTextVNFFI/include/textvn_ffi.h; do
+            if ! git diff --quiet -- "$hdr"; then
+              echo "::error::header C-ABI stale — copy lại từ ffi/include/textvn_ffi.h rồi commit: $hdr"
+              git --no-pager diff --stat -- "$hdr"
+              exit 1
+            fi
+          done
           echo "ok  header C-ABI khớp ffi/include/"
 
   engine-static:

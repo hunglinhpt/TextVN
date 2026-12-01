@@ -30,5 +30,28 @@
 	<string>Copyright © 2026 Bui Hung Linh - LinhBH.CoM. GPL-3.0.</string>
 	<key>CFBundleIconFile</key>
 	<string>TextVN</string>
+	<!-- SEL-2: macOS Services menu (chuột phải ▸ Services) cho vùng bôi đen -->
+	<key>NSServices</key>
+	<array>
+		<dict>
+			<key>NSMenuItem</key>
+			<dict>
+				<key>default</key>
+				<string>TextVN — Sửa chính tả &amp; ngữ pháp</string>
+			</dict>
+			<key>NSMessage</key>
+			<string>fixSpellingAndGrammar</string>
+			<key>NSPortName</key>
+			<string>TextVN</string>
+			<key>NSSendTypes</key>
+			<array>
+				<string>public.utf8-plain-text</string>
+			</array>
+			<key>NSReturnTypes</key>
+			<array>
+				<string>public.utf8-plain-text</string>
+			</array>
+		</dict>
+	</array>
 </dict>
 </plist>

@@ -36,6 +36,22 @@ if [ -x "$LSREGISTER" ] && [ -d "$IM_BUNDLE" ]; then
     echo "[TextVN postinstall] đã đăng ký: $IM_BUNDLE"
 fi
 
+APP_BUNDLE="$TARGET_HOME/Applications/TextVN.app"
+if [ ! -d "$APP_BUNDLE" ]; then
+    APP_BUNDLE="/Applications/TextVN.app"
+fi
+if [ -x "$LSREGISTER" ] && [ -d "$APP_BUNDLE" ]; then
+    "$LSREGISTER" -f "$APP_BUNDLE" || true
+    echo "[TextVN postinstall] đã đăng ký: $APP_BUNDLE"
+fi
+
+# SEL-2: làm mới danh mục NSServices để mục Services hiện trong menu chuột phải.
+PBS="/System/Library/CoreServices/pbs"
+if [ -x "$PBS" ]; then
+    "$PBS" -flush || true
+    "$PBS" -update || true
+fi
+
 echo ""
 echo "✅ TextVN đã được cài. Còn 1 bước để gõ được tiếng Việt:"
 echo "   System Settings → Keyboard → Input Sources → Edit… → (+) → Vietnamese → TextVN"

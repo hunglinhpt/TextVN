@@ -130,9 +130,11 @@ rm -rf "$STAGE_DIR/TextVN.app" "$STAGE_DIR/TextVN-IM.app" "$STAGE_DIR/TextVN.ico
 mkdir -p "$DIST_DIR" "$STAGE_DIR"
 mkdir -p "$ROOT/adapters/macos-imk/lib"
 mkdir -p "$ROOT/adapters/macos-imk/Sources/CTextVNFFI/include"
+mkdir -p "$ROOT/adapters/macos-app/Sources/CTextVNFFI/include"
 
 # Copy C-ABI header
 cp "$ROOT/ffi/include/textvn_ffi.h" "$ROOT/adapters/macos-imk/Sources/CTextVNFFI/include/"
+cp "$ROOT/ffi/include/textvn_ffi.h" "$ROOT/adapters/macos-app/Sources/CTextVNFFI/include/"
 
 # 3. Build Rust FFI static library (Universal or Host)
 echo "Building textvn-ffi Rust static library..."
