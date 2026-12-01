@@ -97,3 +97,13 @@ Ghi chú trung thực: GNOME Wayland headless hiện CHƯA gõ thật được p
 không set keyboard focus cho app duy nhất qua wtype). Đề xuất tiếp: thử focus qua
 `busctl org.gnome.Shell Eval` nếu chạy đủ gnome-shell headless, hoặc chờ GNOME hỗ trợ headless
 tốt hơn; lúc đó xoá exit 3 ở ca này.
+
+## HY-KDE-WL (2026-12-01, nhánh vibe/kde-wayland → main 40c8571b, run 46669989305)
+
+Thêm ca `kde-plasma-wayland` (kwin_wayland headless + Fcitx5 waylandim + mousepad native Wayland +
+wtype + đọc file sau Ctrl+S). Kết quả: **exit 3 — giới hạn môi trường thật**: kwin_wayland
+(Plasma 5.27 trên noble) không tạo được socket Wayland headless ở cả 3 cú pháp
+(`--headless`, `--backend=headless`, `--wayland --backend=headless`) — job 142762186827 xanh
+nhờ cơ chế exit 3 + warning, KHÔNG phải pass gõ thật. Ghi chú: cần Plasma 6+ (kwin headless
+backend) hoặc chạy trong VM có DRM thật mới kiểm được KDE Wayland; hiện tại KDE Plasma đã
+được kiểm gõ thật qua X11 (kde-plasma-x11 PASS thật).

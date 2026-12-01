@@ -127,3 +127,11 @@ xanh (workflow_run), hoặc mỗi 6 h (schedule), hoặc thủ công (dispatch).
 Đã kiểm chứng thật: dispatch run 46652917451 xanh — phát hiện baseline đã mới nhất nên
 không làm gì (đúng thiết kế). Lưu ý khi debug workflow mới: dùng actionlint (bản Windows)
 vì lỗi parse block scalar (`git commit -m` nhiều dòng) không hiện trong YAML thường.
+
+## Cập nhật 2026-12-01 (HY-KDE-WL): giới hạn môi trường thật, đã lên main (40c8571b)
+
+Ca `kde-plasma-wayland` (kwin_wayland headless + Fcitx5 + mousepad Wayland + wtype) đã xanh
+(run 46669989305, job 142762186827) nhưng qua **exit 3**: kwin_wayland Plasma 5.27 (noble) không
+tạo socket headless ở cả 3 cú pháp. Kết luận: cần Plasma 6+/VM có DRM thật mới kiểm được KDE
+Wayland; KDE Plasma hiện đã được kiểm gõ THẬT qua X11 (kde-plasma-x11). Task KDE-WL coi như
+đã thăm dò xong — kết quả âm tính được ghi nhận trung thực, không pass ngầm.
