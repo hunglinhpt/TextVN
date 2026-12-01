@@ -131,12 +131,11 @@ fn loop5e_c_abi_khong_anh_chup_cap_phat_on_dinh() {
         let c = type_sentence(s, &mut out, &mut now);
         eprintln!("LOOP-5e C ABI {name}: {a} / {b} / {c}");
         // Gate (CHỐT HY-LOOP5D-SNAPSHOT → B): trước LOOP-5e cả hai ≈ 2 940–3 000 cấp phát / câu 60 phím (ảnh chụp
-        // `Session::clone()` mỗi sự kiện). Linux: 0. IMK: chốt trần 91 (bộ lập kế hoạch `plan_imk` còn chuỗi riêng —
-        // LOOP-5f); không được tăng.
-        let limit = if name == "linux" { 0 } else { 91 };
-        assert!(
-            c <= limit,
-            "{name}: {c} cấp phát / câu ở trạng thái ổn định (trần {limit})"
+        // `Session::clone()` mỗi sự kiện). LOOP-5e: Linux 0, IMK 91 (bộ lập kế hoạch `plan_imk` chép chuỗi).
+        // LOOP-5f: IMK 0 (`plan_imk_ref` mượn chữ + kế hoạch cỡ cố định + bộ đệm dùng lại). Cả hai PHẢI = 0.
+        assert_eq!(
+            c, 0,
+            "{name}: {c} cấp phát / câu ở trạng thái ổn định (phải = 0 — LOOP-5e/5f)"
         );
         ime_session_free(s);
     }

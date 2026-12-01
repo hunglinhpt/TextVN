@@ -394,8 +394,14 @@ impl Commands {
 
     /// LOOP-5d: thêm `Commit` từ `&str` bằng buffer tái dùng từ pool.
     pub fn push_commit_str(&mut self, s: &str) {
+        self.push_commit_parts(s, "");
+    }
+
+    /// LOOP-5f: thêm MỘT `Commit` = `head` + `tail` bằng buffer tái dùng từ pool (IMK: marked + ranh giới).
+    pub fn push_commit_parts(&mut self, head: &str, tail: &str) {
         let mut text = self.take_string();
-        text.push_str(s);
+        text.push_str(head);
+        text.push_str(tail);
         self.push(SessionCommand::Commit { text });
     }
 
