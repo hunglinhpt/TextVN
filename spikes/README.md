@@ -12,7 +12,7 @@
 | [`tsf-min/`](tsf-min/) (WIN-002) | TSF viết bằng Rust thuần được không? | P1-1 TSF | **Đóng** 10/10 (2026-09-27) — nay là DLL TIP mẫu cho SPK-ARM64X | [`tsf-spike.md`](../docs/specs/tsf-spike.md), [`tsf-registration-spike.md`](../docs/specs/tsf-registration-spike.md) |
 | [`uia-probe/`](uia-probe/) (WIN-004) | Độ trễ UIA + `IsPassword` xuyên tiến trình | nhận diện ô (field-detect) | **Đóng** (2026-09-27) | [`uia-spike.md`](../docs/specs/uia-spike.md) |
 | [`hook-probe/`](hook-probe/) (WIN-005 → **SPK-RUNNER**) | Runner GHA có phiên desktop, SendInput, UIA không? Nay hỏi lại cho **`windows-2025` và `windows-11-arm`** | COMPAT-1, ARM-W5 (e2e Windows ARM64) | **Đóng — một phần** (đính chính 2026-11-28, E89): x64 `windows-2022`/`windows-2025` focus + SendInput tới Notepad được; **`windows-11-arm` focus KHÔNG tới cửa sổ đích** (kết luận ĐẠT ban đầu sai — probe không đỏ khi focus hỏng, nay fail-closed) | [`hook-spike.md`](../docs/specs/hook-spike.md) |
-| [`arm64x-forwarder/`](arm64x-forwarder/) (**SPK-ARM64X**, mới) | MỘT CLSID TIP nạp được từ tiến trình **x64 giả lập** và **ARM64 native** qua DLL ARM64X pure forwarder đặt ở thư mục per-user (không System32)? | ARM-W2, ARM-W3 | **Đóng ĐẠT** 2026-11-27 — run [#46029470340](https://github.com/hunglinhpt/TextVN/actions/runs/46029470340): x64 giả lập → `_x64`, ARM64 → `_arm64`, đối chứng âm đúng | [`arm64x-spike.md`](../docs/specs/arm64x-spike.md) |
+| ~~`arm64x-forwarder/`~~ (**SPK-ARM64X**) | MỘT CLSID TIP nạp được từ tiến trình **x64 giả lập** và **ARM64 native** qua DLL ARM64X pure forwarder? | ARM-W2, ARM-W3 | **Đóng ĐẠT 2026-11-27 — hấp thụ vào `installer/windows/arm64x` (ARM-W2) rồi XOÁ spike** (SPK-CLEAN 2026-12-01, luật 5); kết quả run [#46029470340](https://github.com/hunglinhpt/TextVN/actions/runs/46029470340) | [`arm64x-spike.md`](../docs/specs/arm64x-spike.md) (lịch sử) |
 | ~~`rsi-oracle/`~~ (**SPK-RSI**, đã xoá sau hấp thụ) | Số Dream RSI 22% có thật không? KSR-oracle, precision@ghost, nhiễu là bao nhiêu? | RSI-1, RSI-2, RSI-4, RSI-7, PERF-2, SIM-1 | **Đóng ĐẠT 2026-11-28 — hấp thụ vào `tools/bench dream-rsi`** (RSI-1: gate G19c KSR-oracle, corpus held-out dời `tools/bench/eval/`); kết quả 2026-11-27: bench 22,9% thổi phồng — oracle 5,7%, VI 10,1%; bắt được R2-174; đầu ra **giống hệt từng byte** trên Linux x86_64/aarch64, Windows x64/ARM64, macOS arm64 (run #46029470340) | [`rsi-oracle-spike.md`](../docs/specs/rsi-oracle-spike.md) |
 
 ## Luật spike (bổ sung G1–G23)
@@ -33,7 +33,7 @@
 # SPK-RSI đã hấp thụ — số KSR-oracle giờ nằm ở bench (máy dev, vài giây)
 cargo run -p textvn-bench --release -- dream-rsi
 
-# Toàn bộ trên CI (SPK-RUNNER ×3 runner, SPK-ARM64X)
+# Toàn bộ trên CI (chỉ còn SPK-RUNNER ×3 runner; SPK-ARM64X đã hấp thụ và xoá)
 gh workflow run spikes.yml && gh run watch --exit-status
 ```
 
@@ -45,8 +45,8 @@ gh workflow run spikes.yml && gh run watch --exit-status
 Every crate is a detached workspace (never part of `cargo test --workspace` or the installers); CI is the
 dispatch-only `spikes.yml`. Current spikes: `tsf-min` (WIN-002, closed — now the sample TIP DLL),
 `uia-probe` (WIN-004, closed), `hook-probe` (WIN-005, re-opened as **SPK-RUNNER** for `windows-2025` and
-`windows-11-arm`), **SPK-ARM64X** (`arm64x-forwarder`: one TIP CLSID loaded by emulated x64 and native
-ARM64 processes through an ARM64X pure forwarder in a per-user folder — ARM-W2/W3). **SPK-RSI** was
+`windows-11-arm`). **SPK-ARM64X** was absorbed into `installer/windows/arm64x` (ARM-W2) on 2026-11-27 and
+deleted (SPK-CLEAN); **SPK-RSI** was
 absorbed into `tools/bench dream-rsi` on 2026-11-28 (real KSR-oracle / precision / noise gate G19c;
 it had found bug R2-174 and disproved the 22% figure — honest oracle KSR is 5.7% bench / 10.1% VI) and
 deleted per the spike rules. Rules: one question and exit criterion per spike, detached workspace, no

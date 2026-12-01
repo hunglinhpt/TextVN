@@ -1245,3 +1245,10 @@
 {"agent":"vibe-e59","doing":"Thêm gnome-x11 (IBus+gedit) và kde-plasma-wayland (Fcitx5+Kate, exit 3 nếu headless không nhận phím) vào e2e-desktop","epoch":"1796096221","kind":"report","state":"bash -n OK — chuẩn bị commit+push, CI loop","task":"COMPAT-3","ts":"2026-12-01T03:37:01Z","where":"scripts/e2e-desktop.sh + ci-linux.yml ma trận"}
 {"agent":"vibe-e59","commit":"d29e3a34","epoch":"1796097607","kind":"release","status":"done","task":"COMPAT-3","ts":"2026-12-01T04:00:07Z"}
 {"agent":"vibe-e59","epoch":"1796097607","kind":"notify","msg":"COMPAT-3 DONE (d29e3a34): ma trận e2e-desktop nay có 5 môi trường — xfce-x11 (IBus), xfce-x11-fcitx5, sway-wayland, gnome-x11 (IBus+gedit), kde-plasma-wayland (Fcitx5+Kate headless, exit 3 nếu runner không dựng được compositor). CI 46569840673 xanh 100% incl. job gnome-x11 + kde-plasma-wayland.","ts":"2026-12-01T04:00:07Z"}
+{"agent":"vibe-e59","epoch":"1796097653","kind":"claim","task":"LOOP-3","ts":"2026-12-01T04:00:53Z"}
+{"agent":"vibe-e59","epoch":"1796097672","kind":"release","msg":"Đã done từ 2026-11-29 (ghost_cache O(1) shift trong core, loop3_fuzz_audit PASS theo review RSI-3) — claim nhầm, không có thay đổi mới.","status":"done","task":"LOOP-3","ts":"2026-12-01T04:01:12Z"}
+{"agent":"vibe-e59","epoch":"1796097672","kind":"claim","task":"RSI-7","ts":"2026-12-01T04:01:12Z"}
+{"agent":"vibe-e59","epoch":"1796097740","kind":"release","msg":"Đã ĐẠT 2026-11-28 (cổng ngôn ngữ vn_prefix_possible + has_en_context trong predict.rs + chặn restore EN; nhiễu VI 45.2→33.7/100, KSR không giảm; phần còn lại thuộc RSI-4). Claim nhầm — không thay đổi code.","status":"done","task":"RSI-7","ts":"2026-12-01T04:02:20Z"}
+{"agent":"vibe-e59","epoch":"1796097757","kind":"unreserve","paths":"","ts":"2026-12-01T04:02:37Z"}
+{"agent":"vibe-e59","epoch":"1796100051","kind":"claim","task":"SPK-CLEAN","ts":"2026-12-01T04:40:51Z"}
+{"agent":"vibe-e59","epoch":"1796100112","kind":"reserve","paths":".github/workflows/spikes.yml;spikes/README.md;coordination/changes/SPK-CLEAN.md","task":"SPK-CLEAN","ts":"2026-12-01T04:41:52Z"}
