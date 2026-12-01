@@ -10,6 +10,8 @@
 #   de = sway-wayland  Sway headless (wlroots) + Fcitx5 qua input-method-v2 + Mousepad Wayland gốc
 #   de = xfce-x11-fcitx5  Xvfb + xfwm4 + Fcitx5 (module GTK `fcitx`) + Mousepad — Fcitx5 gõ thật (SF-11)
 #   de = gnome-x11     Xvfb + GNOME Shell thật (software GL, fallback openbox) + IBus + gedit — COMPAT-3
+#   de = gnome-wayland mutter --headless (backend headless) + IBus (text-input-v3) + gedit native
+#                      Wayland, phím qua wtype, đọc kết quả qua Ctrl+S + đọc file — HY-GNOME-WL
 #   de = kde-plasma-x11  Xvfb + kwin_x11 + Fcitx5 (module fcitx) + Kate, phím thật qua xdotool — COMPAT-3
 #
 # `textvn-session` điều khiển IBus/Fcitx5 ở mọi chế độ (SF-15c mặc định, SF-23a bỏ mã cũ + bóng): mỗi ca kiểm
@@ -22,7 +24,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-DE="${1:?cần môi trường: xfce-x11 | xfce-x11-fcitx5 | sway-wayland | gnome-x11 | kde-plasma-x11}"
+DE="${1:?cần môi trường: xfce-x11 | xfce-x11-fcitx5 | sway-wayland | gnome-x11 | gnome-wayland | kde-plasma-x11}"
 TARBALL="$(realpath "${2:?cần đường dẫn tarball TextVN-*-linux-*.tar.gz}")"
 CASES_FILE="$ROOT/tools/e2e/typing-cases.txt"
 
@@ -643,6 +645,95 @@ case "$DE" in
         dbus-run-session -- bash -c gnome_session || fail "gõ thật trong GNOME/X11 (IBus + gedit) không đạt"
         say "✅ PASS (Xvfb + GNOME Shell/openbox + IBus + gedit)"
         ;;
+    gnome-wayland)
+        # HY-GNOME-WL: GNOME Wayland THẬT — mutter headless backend + IBus (text-input-v3 qua
+        # portal/wayland) + gedit native Wayland; phím qua wtype (giữ 1 bàn phím ảo sống suốt
+        # phiên như ca Sway), đọc kết quả bằng Ctrl+S rồi đọc $T/doc.txt (clipboard Wayland
+        # headless không ổn định). Nếu phím ảo không tới app even khi CHƯA có IM → exit 3.
+        for tool in mutter ibus-daemon gedit wtype wl-paste; do
+            command -v "$tool" >/dev/null 2>&1 || fail "thiếu $tool"
+        done
+        unset DISPLAY
+        export LIBGL_ALWAYS_SOFTWARE=1 MUTTER_DEBUG_DISABLE_KMS=1
+        gnome_wl_session() {
+            set -euo pipefail
+            trap 'echo "FAIL [e2e-desktop:$DE] dòng $LINENO: $BASH_COMMAND" >&2; for f in install ibus mutter editor; do [[ -s "$T/$f.log" ]] && { echo "--- $f.log"; tail -n 25 "$T/$f.log"; }; done' ERR
+            mutter --headless --backend=headless >"$T/mutter.log" 2>&1 &
+            local sock=""
+            for _ in $(seq 1 50); do
+                sock="$(cd "$XDG_RUNTIME_DIR" && ls wayland-* 2>/dev/null | grep -v '\.lock$' | head -n1 || true)"
+                [[ -n "$sock" ]] && break
+                sleep 0.2
+            done
+            [[ -n "$sock" ]] || { cat "$T/mutter.log"; echo "FAIL mutter headless không tạo socket Wayland" >&2; return 1; }
+            export WAYLAND_DISPLAY="$sock"
+            echo "[e2e-desktop:$DE] mutter headless, WAYLAND_DISPLAY=$WAYLAND_DISPLAY"
+            # Giữ MỘT bàn phím ảo sống suốt phiên TRƯỚC khi mở app (như ca Sway headless).
+            wtype -s 1200000 >/dev/null 2>&1 &
+            local kb_keeper=$!
+            sleep 1
+            mkdir -p "$T/x"
+            tar -C "$T/x" -xzf "$TARBALL"
+            local pkg
+            pkg="$(echo "$T"/x/TextVN-*)"
+            "$pkg/install.sh" --no-restart >"$T/install.log" 2>&1 || { cat "$T/install.log"; echo "FAIL install.sh" >&2; return 1; }
+            oracle_cases
+            set -a
+            # shellcheck disable=SC1091
+            . "$XDG_CONFIG_HOME/environment.d/60-textvn.conf"
+            set +a
+            export GDK_BACKEND=wayland GTK_IM_MODULE=ibus QT_IM_MODULE=ibus
+            unset XMODIFIERS
+            dbus-update-activation-environment WAYLAND_DISPLAY XDG_RUNTIME_DIR GDK_BACKEND \
+                GTK_IM_MODULE QT_IM_MODULE XDG_CONFIG_HOME XDG_DATA_HOME HOME
+            ibus-daemon --panel=disable --config=default --cache=refresh --replace --single >"$T/ibus.log" 2>&1 &
+            for _ in $(seq 1 50); do ibus list-engine >/dev/null 2>&1 && break; sleep 0.2; done
+            ibus list-engine 2>/dev/null | grep -qw textvn || {
+                cat "$T/ibus.log"; echo "FAIL engine textvn không có trong ibus list-engine" >&2; return 1; }
+            : > "$T/doc.txt"
+            gedit "$T/doc.txt" >"$T/editor.log" 2>&1 &
+            sleep 3
+            local ok=0
+            for _ in $(seq 1 10); do
+                ibus engine textvn >/dev/null 2>&1 || true
+                [[ "$(ibus engine 2>/dev/null)" == textvn ]] && { ok=1; break; }
+                sleep 0.5
+            done
+            [[ $ok == 1 ]] || { echo "FAIL không đặt được engine textvn ($(ibus engine 2>&1))" >&2; return 1; }
+            echo "[e2e-desktop:$DE] engine hiện hành: $(ibus engine)"
+            # Kiểm môi trường TRƯỚC khi có IM: wtype thô 'abc' → Ctrl+S → đọc file.
+            local sanity
+            sanity="$(type_and_read - abc)"
+            echo "[e2e-desktop:$DE] kiểm môi trường (chưa IM): wtype 'abc' → '$sanity'"
+            if [[ "$sanity" != abc ]]; then
+                echo "LIMIT môi trường: wtype không đưa phím tới gedit trong mutter headless (chưa có IM; doc=$(wc -c <"$T/doc.txt" 2>/dev/null) byte)" >&2
+                kill "$kb_keeper" 2>/dev/null || true
+                return 3
+            fi
+            local rc=0
+            run_cases "-" || rc=$?
+            if [[ $rc -eq 0 ]]; then drive_check || rc=$?; fi
+            if [[ $rc -ne 0 ]]; then
+                echo "--- ibus engine: $(ibus engine 2>&1)"
+                tail -n 20 "$T/ibus.log" || true
+                echo "--- mutter.log:"; tail -n 15 "$T/mutter.log" || true
+                echo "--- editor.log:"; tail -n 15 "$T/editor.log" 2>/dev/null || true
+            fi
+            kill "$kb_keeper" 2>/dev/null || true
+            ibus exit >/dev/null 2>&1 || true
+            return $rc
+        }
+        export -f gnome_wl_session
+        export ROOT
+        local_rc=0
+        dbus-run-session -- bash -c gnome_wl_session || local_rc=$?
+        if [[ $local_rc == 3 ]]; then
+            say "GIỚI HẠN: mutter headless + wtype không đưa phím tới app (trước khi có IM)"
+            exit 3
+        fi
+        [[ $local_rc == 0 ]] || fail "gõ thật trong GNOME/Wayland (mutter headless + IBus + gedit) không đạt"
+        say "✅ PASS (mutter headless + IBus text-input-v3 + gedit Wayland native)"
+        ;;
     kde-plasma-x11)
         # COMPAT-3: KDE Plasma trên X11 — Xvfb + kwin_x11 (WM của KDE) + Fcitx5 (module Qt/GTK
         # `fcitx`) + Kate, phím thật qua xdotool (X11 nhận phím ảo ổn định hơn Wayland headless).
@@ -778,6 +869,6 @@ case "$DE" in
         say "✅ PASS (Xvfb + kwin_x11 + Fcitx5 + editor: Kate neu nap duoc module, khong thi mousepad GTK3)"
         ;;
     *)
-        fail "môi trường lạ: $DE (hỗ trợ: xfce-x11, xfce-x11-fcitx5, sway-wayland, gnome-x11, kde-plasma-x11)"
+        fail "môi trường lạ: $DE (hỗ trợ: xfce-x11, xfce-x11-fcitx5, sway-wayland, gnome-x11, gnome-wayland, kde-plasma-x11)"
         ;;
 esac

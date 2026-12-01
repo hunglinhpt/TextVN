@@ -315,9 +315,13 @@ jobs:
           - de: xfce-x11-fcitx5
             pkgs: xvfb xfwm4 mousepad xdotool xclip fcitx5 fcitx5-modules fcitx5-frontend-gtk3 dbus-x11 dbus-user-session
           # COMPAT-3: GNOME X11 (GNOME Shell thật trên Xvfb nếu lên được, fallback openbox;
-          # IBus + gedit) và KDE Plasma X11 (kwin_x11 + Fcitx5 + Kate, phím thật qua xdotool).
+          # IBus + gedit), GNOME Wayland thật (mutter headless + IBus + gedit native, wtype —
+          # HY-GNOME-WL) và KDE Plasma X11 (kwin_x11 + Fcitx5 + Kate, phím thật qua xdotool).
           - de: gnome-x11
             pkgs: xvfb gnome-shell openbox gedit xdotool xclip ibus ibus-gtk3 ibus-gtk4 dbus-x11 dbus-user-session
+          # HY-GNOME-WL: GNOME Wayland that — mutter headless + IBus + gedit native Wayland, phim wtype.
+          - de: gnome-wayland
+            pkgs: mutter gnome-shell gedit wtype wl-clipboard ibus ibus-gtk3 ibus-gtk4 dbus-x11 dbus-user-session
           - de: kde-plasma-x11
             pkgs: xvfb kwin-x11 kate mousepad xdotool xclip fcitx5 fcitx5-modules fcitx5-frontend-gtk3 fcitx5-frontend-qt6 dbus-x11 dbus-user-session
     steps:
