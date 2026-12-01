@@ -55,8 +55,8 @@ pub mod xkb;
 
 pub use batch::{EditBatch, EDIT_BATCH_MAX_BYTES};
 pub use document::{
-    document_check, document_check_with, DocumentEdit, DocumentPolicy, DocumentReport,
-    DocumentStatus, DOCUMENT_MAX_CHARS,
+    document_apply_safe, document_check, document_check_with, DocumentEdit, DocumentPolicy,
+    DocumentReport, DocumentStatus, DOCUMENT_MAX_CHARS,
 };
 pub use toggle::{ToggleOutcome, ToggleState, CTRL_TAP_MAX_MS, TOGGLE_DEBOUNCE_MS};
 

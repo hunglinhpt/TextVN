@@ -934,21 +934,14 @@ pub fn document_report_to_overlay(
     OverlayView::from_parts(snippet, issues, report.edits.len())
 }
 
-/// Áp dụng toàn bộ sửa cho vùng bôi đen SEL-1: ưu tiên sửa an toàn (`apply_safe`),
-/// nếu toàn bộ các mục đều là gợi ý explicit có độ tin cậy đủ cao thì áp `apply_all_fixable`.
+/// Áp dụng mọi sửa an toàn (`auto_fixable`) cho vùng bôi đen qua một nguồn
+/// [`textvn_session::document_apply_safe`] (D7/G22 — không tự áp gợi ý mơ hồ; gợi ý
+/// mơ hồ chỉ áp khi người dùng chọn từng mục qua [`apply_document_selection_single`]).
 pub fn apply_document_selection_fix_all(
     original: &str,
     report: &textvn_session::DocumentReport,
 ) -> Option<String> {
-    if report.status != textvn_session::DocumentStatus::Ok || report.edits.is_empty() {
-        return None;
-    }
-    let safe = report.apply_safe(original);
-    if safe != original {
-        return Some(safe);
-    }
-    let all = report.apply_all_fixable(original);
-    (all != original).then_some(all)
+    textvn_session::document_apply_safe(original, report)
 }
 
 /// Áp dụng riêng mục sửa thứ `index` trong [`textvn_session::DocumentReport`].
@@ -973,13 +966,8 @@ pub fn check_document_selection(
     auto_capitalize: bool,
     personal_corrections: Vec<(String, String)>,
 ) -> Option<DocumentSelectionCheck> {
-    let policy = textvn_session::DocumentPolicy {
-        auto_capitalize,
-        fragment_start: true,
-        include_suggestions: true,
-        max_chars: textvn_session::DOCUMENT_MAX_CHARS,
-        personal_corrections,
-    };
+    let mut policy = textvn_session::DocumentPolicy::for_selection(auto_capitalize);
+    policy.personal_corrections = personal_corrections;
     #[cfg(windows)]
     let report = match crate::os_spell::WinSpell::get() {
         Some(spell) => textvn_session::document_check_with(text, &policy, spell),
@@ -1151,6 +1139,9 @@ mod tests {
         // Âm: văn bản sạch + URL + fenced code block ⇒ im lặng (None).
         let clean = "Tôi đi học ở https://example.com/a.b rất vui.\n```\ntoi toi sai  .\n```\nHôm nay trời đẹp.";
         assert!(check_document_selection(clean, false, Vec::new()).is_none());
+
+        // Âm (D7): gợi ý mơ hồ (dấu phẩy cuối câu) KHÔNG tự áp ở đường không xem trước.
+        assert!(fix_document_selection_text("Tôi đi học,", false, Vec::new()).is_none());
 
         // Biên: rỗng, 1 ký tự, fragment_start sau khoảng trắng đầu câu, và quá trần 200k.
         assert!(check_document_selection("", false, Vec::new()).is_none());

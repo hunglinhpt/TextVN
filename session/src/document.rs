@@ -34,6 +34,32 @@ impl Default for DocumentPolicy {
     }
 }
 
+impl DocumentPolicy {
+    /// Chính sách chuẩn cho kiểm tra vùng bôi đen (có thể bắt đầu giữa câu, giữ mọi gợi ý).
+    #[must_use]
+    pub fn for_selection(auto_capitalize: bool) -> Self {
+        Self {
+            auto_capitalize,
+            fragment_start: true,
+            include_suggestions: true,
+            max_chars: DOCUMENT_MAX_CHARS,
+            personal_corrections: Vec::new(),
+        }
+    }
+}
+
+/// Một nguồn (G22 / P4-0 D7): áp sửa tự động **chỉ** các mục an toàn (`auto_fixable`)
+/// cho đường kiểm tra toàn vùng chọn không qua bảng xem trước; gợi ý mơ hồ chỉ áp khi
+/// người dùng chọn trong xem trước (`None` nếu tài liệu sạch hoặc không có sửa an toàn).
+#[must_use]
+pub fn document_apply_safe(original: &str, report: &DocumentReport) -> Option<String> {
+    if report.status != DocumentStatus::Ok || report.edits.is_empty() {
+        return None;
+    }
+    let fixed = report.apply_safe(original);
+    (fixed != original).then_some(fixed)
+}
+
 /// Kiểm tra toàn bộ `text` với từ điển dấu thanh dựng sẵn của TextVN.
 #[must_use]
 pub fn document_check(text: &str, policy: &DocumentPolicy) -> DocumentReport {
@@ -63,4 +89,37 @@ pub fn document_check_with(
             max_chars: policy.max_chars,
         },
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sel_document_apply_safe_d7_pnb() {
+        let pol = DocumentPolicy::for_selection(false);
+
+        // Dương: sửa an toàn được áp một nguồn.
+        let safe_doc = "Tôi tôi đi học .";
+        let r_safe = document_check(safe_doc, &pol);
+        assert_eq!(
+            document_apply_safe(safe_doc, &r_safe).as_deref(),
+            Some("Tôi đi học.")
+        );
+
+        // Âm (D7): gợi ý mơ hồ (dấu phẩy cuối câu) KHÔNG tự áp ở đường không xem trước.
+        let ambig = "Tôi đi học,";
+        let r_ambig = document_check(ambig, &pol);
+        assert!(
+            !r_ambig.edits.is_empty(),
+            "phải phát hiện gợi ý mơ hồ để hiện xem trước"
+        );
+        assert!(document_apply_safe(ambig, &r_ambig).is_none());
+
+        // Biên: vùng chọn bắt đầu giữa câu sau khoảng trắng bỏ qua L6.
+        let frag = "  đi học vui.";
+        let r_frag = document_check(frag, &pol);
+        assert!(r_frag.edits.is_empty());
+        assert!(document_apply_safe(frag, &r_frag).is_none());
+    }
 }

@@ -277,7 +277,8 @@ pub(crate) fn ime_document_report_apply_impl(
 
     match catch_unwind(AssertUnwindSafe(|| {
         let applied = if safe_only != 0 {
-            r.report.apply_safe(&r.original)
+            textvn_session::document_apply_safe(&r.original, &r.report)
+                .unwrap_or_else(|| r.original.clone())
         } else if flags_slice.is_empty() && selected_flags.is_null() {
             r.report.apply_all_fixable(&r.original)
         } else {

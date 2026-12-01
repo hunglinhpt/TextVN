@@ -221,7 +221,7 @@ public struct DocumentEditItem: Identifiable, Equatable {
 public enum DocumentCheckOutcome: Equatable {
     case clean
     case tooLong(totalChars: UInt32, limit: UInt32)
-    case hasEdits(edits: [DocumentEditItem], safeFixed: String?, allFixed: String?)
+    case hasEdits(edits: [DocumentEditItem], safeFixed: String?)
     case failed(code: Int32)
 }
 
@@ -290,8 +290,7 @@ public enum DocumentCheckEngine {
         }
 
         let safeFixed = applyReport(report: report, selectedFlags: nil, safeOnly: true)
-        let allFixed = applyReport(report: report, selectedFlags: nil, safeOnly: false)
-        return .hasEdits(edits: edits, safeFixed: safeFixed, allFixed: allFixed)
+        return .hasEdits(edits: edits, safeFixed: safeFixed)
     }
 
     public static func applySelected(
@@ -446,11 +445,7 @@ private final class DocumentPreviewState: ObservableObject {
 
     init(edits: [DocumentEditItem], onComplete: @escaping ([Bool]?) -> Void) {
         self.edits = edits
-        let hasAuto = edits.contains { $0.autoFixable && $0.hasReplacement }
-        self.selected = edits.map { item in
-            guard item.hasReplacement else { return false }
-            return hasAuto ? item.autoFixable : true
-        }
+        self.selected = edits.map { $0.autoFixable && $0.hasReplacement }
         self.onComplete = onComplete
     }
 
@@ -626,7 +621,7 @@ public final class TextVNServicesProvider: NSObject {
         let outcome = DocumentCheckEngine.check(
             text,
             autoCapitalize: false,
-            fragmentStart: false,
+            fragmentStart: true,
             includeSuggestions: true,
             maxChars: maxChars,
             spellProvider: spellProvider
@@ -638,7 +633,7 @@ public final class TextVNServicesProvider: NSObject {
         case let .tooLong(_, limit):
             error.pointee = "Văn bản vượt quá giới hạn \(limit) ký tự của TextVN." as NSString
             return
-        case let .hasEdits(edits, safeFixed, allFixed):
+        case let .hasEdits(edits, safeFixed):
             let fixedText: String?
             if let handler = previewHandler {
                 guard let flags = handler(edits) else {
@@ -648,15 +643,14 @@ public final class TextVNServicesProvider: NSObject {
                     text,
                     selectedFlags: flags,
                     autoCapitalize: false,
-                    fragmentStart: false,
+                    fragmentStart: true,
                     includeSuggestions: true,
                     maxChars: maxChars,
                     spellProvider: spellProvider
                 )
-            } else if let safe = safeFixed, safe != text {
-                fixedText = safe
             } else {
-                fixedText = allFixed
+                // D7 + G22: không có xem trước CHỈ áp mục an toàn (cùng nguồn `document_apply_safe`).
+                fixedText = safeFixed
             }
 
             guard let updated = fixedText, updated != text else {

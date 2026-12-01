@@ -304,17 +304,7 @@ int lc_document_fix_selection(const ime_instance *inst, const char *text, size_t
         written = 0;
     }
 
-    if (apply_document_report_alloc(rpt, 0, &buf, &written)) {
-        ime_document_report_free(rpt);
-        if (written == len && memcmp(buf, text, len) == 0) {
-            free(buf);
-            return 0;
-        }
-        *out_utf8 = buf;
-        *out_len = written;
-        return 1;
-    }
-
+    /* D7 + G22: đường áp thẳng không có bảng xem trước CHỈ áp mục auto_fixable. */
     ime_document_report_free(rpt);
     return 0;
 }

@@ -113,6 +113,20 @@ final class DocumentCheckServiceTests: XCTestCase {
         cancelProvider.fixSpellingAndGrammar(cancelBoard, userData: nil, error: &err)
         XCTAssertNil(err)
         XCTAssertEqual(cancelBoard.string(forType: .string), dirty)
+
+        // D7: gợi ý mơ hồ (dấu phẩy cuối câu) KHÔNG tự áp khi không có xem trước.
+        let ambig = "Tôi đi học,"
+        let ambigBoard = makeTestPasteboard(initial: ambig)
+        provider.fixSpellingAndGrammar(ambigBoard, userData: nil, error: &err)
+        XCTAssertNil(err)
+        XCTAssertEqual(ambigBoard.string(forType: .string), ambig)
+
+        // Parity: vùng chọn giữa câu có khoảng trắng dẫn đầu bỏ L6 qua NSServices.
+        let frag = "  đi học vui."
+        let fragBoard = makeTestPasteboard(initial: frag)
+        provider.fixSpellingAndGrammar(fragBoard, userData: nil, error: &err)
+        XCTAssertNil(err)
+        XCTAssertEqual(fragBoard.string(forType: .string), frag)
     }
 
     // MARK: - Biên (Boundary) & Fail-Open

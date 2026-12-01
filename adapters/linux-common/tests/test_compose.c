@@ -196,6 +196,11 @@ static void test_document_fix_selection_pnb(void) {
     assert(lc_document_fix_selection(inst, "", 0, 0, &fixed, &fixed_len) == 0);
     assert(lc_document_fix_selection(inst, NULL, 5, 0, &fixed, &fixed_len) == 0);
 
+    /* Âm (D7): gợi ý mơ hồ (dấu phẩy cuối câu) không tự áp khi chưa có bảng xem trước. */
+    const char *ambig = "T\xc3\xb4i \xc4\x91i h\xe1\xbb\x8d" "c,";
+    assert(lc_document_fix_selection(inst, ambig, strlen(ambig), 0, &fixed, &fixed_len) == 0);
+    assert(fixed == NULL);
+
     /* Biên: fragment_start bỏ viết hoa đầu đoạn có khoảng trắng dẫn đầu. */
     const char *frag = "  \xc4\x91i h\xe1\xbb\x8d" "c vui.";
     assert(lc_document_fix_selection(inst, frag, strlen(frag), 0, &fixed, &fixed_len) == 0);
