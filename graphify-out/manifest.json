@@ -684,9 +684,9 @@
     "semantic_hash": ""
   },
   "docs/specs/verified-ops.md": {
-    "mtime": 1796025687.2601435,
-    "seen": 1796088057.424109,
-    "ast_hash": "1889efada01055ab34f81f07ea7ac600",
+    "mtime": 1796089021.0836291,
+    "seen": 1796091881.8544512,
+    "ast_hash": "0296b702668413001efd192552889121",
     "semantic_hash": ""
   },
   "adapters/windows-hook/Cargo.toml": {
@@ -762,9 +762,9 @@
     "semantic_hash": ""
   },
   "docs/specs/project-common-errors.md": {
-    "mtime": 1796085629.0278049,
-    "seen": 1796088057.424109,
-    "ast_hash": "fc3276cb84d6b78f0701505ffbf78305",
+    "mtime": 1796088076.7553968,
+    "seen": 1796091881.8477786,
+    "ast_hash": "5abc0ceb84d3c53c8e9c5dfac2dfc6d7",
     "semantic_hash": ""
   },
   "docs/specs/uia-spike.md": {
@@ -1391,12 +1391,6 @@
     "ast_hash": "2d56c872b883b3a134cf2f6c100e27fc",
     "semantic_hash": ""
   },
-  "adapters/macos-imk/Sources/IMKLib/ApplyReplace.swift": {
-    "mtime": 1795873493.6794667,
-    "seen": 1796088057.4231184,
-    "ast_hash": "812addf73e3fc004794cfe80bff43ba1",
-    "semantic_hash": ""
-  },
   "adapters/macos-imk/Sources/IMKLib/FieldDetect.swift": {
     "mtime": 1795916354.537264,
     "seen": 1796088057.4231184,
@@ -1428,15 +1422,15 @@
     "semantic_hash": ""
   },
   "adapters/macos-imk/Sources/IMKLib/TextVNInputController.swift": {
-    "mtime": 1796005527.1508195,
-    "seen": 1796088057.4231184,
-    "ast_hash": "d38babaf00bf374f98c35a9861f2e9bc",
+    "mtime": 1796089753.019919,
+    "seen": 1796091881.5332127,
+    "ast_hash": "1a861a293b57447cca02320212eb6341",
     "semantic_hash": ""
   },
   "adapters/macos-imk/Tests/IMKLibTests/IMKLibTests.swift": {
-    "mtime": 1795313933.6852672,
-    "seen": 1796088057.4231184,
-    "ast_hash": "f8ca9e77024a2448e885ea10fdf71de4",
+    "mtime": 1796088812.1299748,
+    "seen": 1796091881.5347447,
+    "ast_hash": "f6bb6c608020a389c490d0edd660b0f6",
     "semantic_hash": ""
   },
   "adapters/macos-imk/build-rust.sh": {
@@ -1998,9 +1992,9 @@
     "semantic_hash": ""
   },
   "adapters/macos-imk/Sources/IMKLib/StrategyResolver.swift": {
-    "mtime": 1795313933.6802542,
-    "seen": 1796088057.4231184,
-    "ast_hash": "abe8c74ddf580f2ef5cebb7241c26ba0",
+    "mtime": 1796089736.2084625,
+    "seen": 1796091881.5332127,
+    "ast_hash": "c56f5b5aa33dbbf28124595489e53412",
     "semantic_hash": ""
   },
   "core/tests/invariants.rs": {
@@ -2562,9 +2556,9 @@
     "semantic_hash": ""
   },
   "adapters/macos-imk/Sources/IMKLib/MacSpellProvider.swift": {
-    "mtime": 1796005527.1492386,
-    "seen": 1796088057.4231184,
-    "ast_hash": "b902cc33cd49f96fe2abb1710c571519",
+    "mtime": 1796088812.1309738,
+    "seen": 1796091881.5312119,
+    "ast_hash": "cf8f137134d17010bf1fb963cfdb06c2",
     "semantic_hash": ""
   },
   "adapters/macos-imk/Tests/IMKLibTests/MacSpellProviderTests.swift": {
@@ -2586,9 +2580,9 @@
     "semantic_hash": ""
   },
   "adapters/macos-imk/Tests/IMKLibTests/AssistTests.swift": {
-    "mtime": 1796005527.1508195,
-    "seen": 1796088057.4231184,
-    "ast_hash": "08a06c9033e0480d19fb5a5fadd29de0",
+    "mtime": 1796088857.92477,
+    "seen": 1796091881.5342124,
+    "ast_hash": "46fdf381127cfeee28ea2d9f412bc193",
     "semantic_hash": ""
   },
   "docs/50-assist/P4-REVIEW-LOG.md": {
@@ -2652,9 +2646,9 @@
     "semantic_hash": ""
   },
   "adapters/macos-imk/Tests/IMKLibTests/AssistCapitalizeTests.swift": {
-    "mtime": 1796005527.1508195,
-    "seen": 1796088057.4231184,
-    "ast_hash": "1432e84187e726fa598b1dbba66485e6",
+    "mtime": 1796088884.8647487,
+    "seen": 1796091881.5342124,
+    "ast_hash": "cc87006ae8bbf9f72def97be127c9abd",
     "semantic_hash": ""
   },
   "LICENSES/LicenseRef-Tatoeba.txt": {
@@ -3647,28 +3641,16 @@
     "ast_hash": "41730479581819bda2e0caa977522173",
     "semantic_hash": ""
   },
-  "adapters/macos-imk/Sources/CoreBridge/SessionShadow.swift": {
-    "mtime": 1795869941.3103125,
-    "seen": 1796088057.4231184,
-    "ast_hash": "e5ea1682154a6aa01a980653791cb1bb",
-    "semantic_hash": ""
-  },
   "adapters/macos-imk/Sources/IMKLib/ModifierTap.swift": {
     "mtime": 1795869495.365952,
     "seen": 1796088057.4231184,
     "ast_hash": "bf2883c60b944e2ea442bb03550dc389",
     "semantic_hash": ""
   },
-  "adapters/macos-imk/Tests/IMKLibTests/SessionShadowTests.swift": {
-    "mtime": 1795869946.1901872,
-    "seen": 1796088057.4231184,
-    "ast_hash": "cde3c6f1a1d1a7be475f89c231fc82c0",
-    "semantic_hash": ""
-  },
   "adapters/macos-imk/Tests/IMKLibTests/TraceTests.swift": {
-    "mtime": 1795867192.9316485,
-    "seen": 1796088057.4231184,
-    "ast_hash": "72bdaf03f9a9e16b3800918caba24411",
+    "mtime": 1796088649.366935,
+    "seen": 1796091881.5347447,
+    "ast_hash": "d2546ec3e33ed9a3a4d03550ce92091b",
     "semantic_hash": ""
   },
   "board/Cargo.toml": {
@@ -4128,9 +4110,9 @@
     "semantic_hash": ""
   },
   "docs/specs/regression-index.md": {
-    "mtime": 1796086491.262002,
-    "seen": 1796088057.424109,
-    "ast_hash": "bb98dbbe2d8f9442bb4b0243b20ee78d",
+    "mtime": 1796089314.4551923,
+    "seen": 1796091881.8493018,
+    "ast_hash": "6a2485f9ab2d7a87354f0d5666fb4a34",
     "semantic_hash": ""
   },
   "tools/e2e/typing-cases.txt": {
@@ -4143,18 +4125,6 @@
     "mtime": 1795873461.4842582,
     "seen": 1796088057.4231184,
     "ast_hash": "78c2132cd3a221ecc41e4bb87b7e8f17",
-    "semantic_hash": ""
-  },
-  "adapters/macos-imk/Tests/IMKLibTests/ApplyReplaceParityTests.swift": {
-    "mtime": 1795873515.644729,
-    "seen": 1796088057.4231184,
-    "ast_hash": "ab269e4b6357c5167e87ef241afefb33",
-    "semantic_hash": ""
-  },
-  "adapters/macos-imk/Tests/IMKLibTests/LegacyApplyReplace.swift": {
-    "mtime": 1795873493.6794667,
-    "seen": 1796088057.4231184,
-    "ast_hash": "e293c4fbab5da11569cf627294a33a69",
     "semantic_hash": ""
   },
   "ffi/src/compose_abi.rs": {
@@ -4493,24 +4463,6 @@
     "ast_hash": "c087988b97a453e9228bcf4e1897f0ea",
     "semantic_hash": ""
   },
-  "adapters/macos-imk/Sources/CoreBridge/EngineShadow.swift": {
-    "mtime": 1795971678.85267,
-    "seen": 1796088057.4231184,
-    "ast_hash": "ac9a9cf3000c65a0c087d3b24659a9c0",
-    "semantic_hash": ""
-  },
-  "adapters/macos-imk/Sources/IMKLib/ShadowTarget.swift": {
-    "mtime": 1795955935.0212286,
-    "seen": 1796088057.4231184,
-    "ast_hash": "484483af050b724756a4fd45d58a8b94",
-    "semantic_hash": ""
-  },
-  "adapters/macos-imk/Tests/IMKLibTests/ShadowTests.swift": {
-    "mtime": 1796021986.5986817,
-    "seen": 1796088057.4231184,
-    "ast_hash": "ceccc21f9f4790f25174436fecf12be9",
-    "semantic_hash": ""
-  },
   "ffi/src/shadow_abi.rs": {
     "mtime": 1796005527.1551757,
     "seen": 1796088057.4231184,
@@ -4740,9 +4692,9 @@
     "semantic_hash": ""
   },
   "adapters/macos-imk/Tests/IMKLibTests/SessionCutoverTests.swift": {
-    "mtime": 1796021986.5976765,
-    "seen": 1796088057.4231184,
-    "ast_hash": "4ab0f527e9e30f946250542ceb28cde3",
+    "mtime": 1796090407.7852108,
+    "seen": 1796091881.5347447,
+    "ast_hash": "a554288d98ca30e3dd0847de71f917e2",
     "semantic_hash": ""
   },
   "adapters/windows-tsf/src/drive.rs": {
@@ -4941,6 +4893,12 @@
     "mtime": 1796087129.3976781,
     "seen": 1796088057.4231184,
     "ast_hash": "60779885c55cc31a7de3a750f1717e7b",
+    "semantic_hash": ""
+  },
+  "coordination/changes/SF-23a-3.md": {
+    "mtime": 1796089073.4115407,
+    "seen": 1796091881.7868433,
+    "ast_hash": "dbcd9573255fc9d9e9aba155446d27e0",
     "semantic_hash": ""
   }
 }
