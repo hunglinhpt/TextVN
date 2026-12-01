@@ -683,13 +683,16 @@ case "$DE" in
             # Kate (Qt6) trên X11 headless: thử module platforminputcontext `fcitx5` trước,
             # nếu không được nạp (maps không có libfcitx5platforminputcontext) thì fallback XIM
             # (XMODIFIERS=@im=fcitx5). IM context chỉ có khi app focus thật: click + gõ probe.
+            # Kết quả trả qua biến toàn cục KATE_WIN (KHÔNG echo ra stdout — command
+            # substitution `$(...)` sẽ nuốt hết, debug phải ra stderr).
+            KATE_WIN=""
             start_kate_probe() { # $1 = giá trị QT_IM_MODULE
                 pkill -f "kate $T/doc.txt" 2>/dev/null || true
                 sleep 0.5
                 QT_QPA_PLATFORM=xcb QT_DEBUG_PLUGINS=1 QT_IM_MODULE="$1" kate "$T/doc.txt" >>"$T/editor.log" 2>&1 &
                 local w kp i
                 w="$(timeout 30 xdotool search --sync --onlyvisible --class kate | head -n1 || true)"
-                echo "--- probe QT_IM_MODULE=$1 win=$w kate=$(pgrep -a kate | head -1 || echo none)"
+                echo "--- probe QT_IM_MODULE=$1 win=$w kate=$(pgrep -a kate | head -1 || echo none)" >&2
                 [[ -n "$w" ]] || return 1
                 sleep 1
                 xdotool windowactivate --sync "$w" >/dev/null 2>&1 || true
@@ -701,24 +704,26 @@ case "$DE" in
                     xdotool key BackSpace
                     kp="$(pgrep -n kate || true)"
                     if [[ -n "$kp" ]] && grep -q "fcitx5platforminputcontext" "/proc/$kp/maps" 2>/dev/null; then
-                        echo "$w"; return 0   # module Qt fcitx5 đã nạp
+                        KATE_WIN="$w"; return 0   # module Qt fcitx5 đã nạp
                     fi
                     if [[ "$(fcitx5-remote -n 2>/dev/null)" == textvn ]]; then
-                        echo "$w"; return 0   # XIM context đã có, engine textvn
+                        KATE_WIN="$w"; return 0   # XIM context đã có, engine textvn
                     fi
                     sleep 0.5
                 done
-                echo "--- probe $1 that bai: activewin=$(xdotool getactivewindow getwindowname 2>/dev/null || echo none) IM=[$(fcitx5-remote -n 2>&1)]"
-                grep -aiE "inputcontext|fcitx|xim" "$T/editor.log" | tail -n 8 || true
+                echo "--- probe $1 that bai: activewin=$(xdotool getactivewindow getwindowname 2>/dev/null || echo none) IM=[$(fcitx5-remote -n 2>&1)]" >&2
+                grep -aiE "inputcontext|fcitx|xim" "$T/editor.log" | tail -n 8 >&2 || true
                 return 1
             }
             local win
-            if win="$(start_kate_probe fcitx5)"; then
+            if start_kate_probe fcitx5; then
+                win="$KATE_WIN"
                 echo "[e2e-desktop:$DE] Kate nạp module Qt fcitx5"
-            elif win="$(start_kate_probe xim)"; then
+            elif start_kate_probe xim; then
+                win="$KATE_WIN"
                 echo "[e2e-desktop:$DE] Kate fallback XIM (XMODIFIERS=@im=fcitx5)"
             else
-                cat "$T/editor.log" 2>/dev/null | tail -n 15
+                tail -n 15 "$T/editor.log" 2>/dev/null >&2 || true
                 echo "FAIL Kate không nạp được module fcitx5 lẫn XIM" >&2
                 return 1
             fi
