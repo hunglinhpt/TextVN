@@ -7811,7 +7811,7 @@
       "file_type": "code",
       "norm_label": "main()",
       "source_file": "adapters/linux-common/tests/test_compose.c",
-      "source_location": "L357"
+      "source_location": "L358"
     },
     {
       "id": "adapters_linux_common_tests_test_compose_test_assist_live_key",
@@ -7823,7 +7823,7 @@
       "file_type": "code",
       "norm_label": "test_assist_live_key()",
       "source_file": "adapters/linux-common/tests/test_compose.c",
-      "source_location": "L253"
+      "source_location": "L254"
     },
     {
       "id": "adapters_linux_common_tests_test_compose_test_assist_state_file",
@@ -7847,7 +7847,7 @@
       "file_type": "code",
       "norm_label": "test_boundaries()",
       "source_file": "adapters/linux-common/tests/test_compose.c",
-      "source_location": "L303"
+      "source_location": "L304"
     },
     {
       "id": "adapters_linux_common_tests_test_compose_test_config_sync",
@@ -7883,7 +7883,7 @@
       "file_type": "code",
       "norm_label": "test_find_settings_binary()",
       "source_file": "adapters/linux-common/tests/test_compose.c",
-      "source_location": "L279"
+      "source_location": "L280"
     },
     {
       "id": "adapters_linux_common_tests_test_compose_test_modifier_vk",
@@ -7895,7 +7895,7 @@
       "file_type": "code",
       "norm_label": "test_modifier_vk()",
       "source_file": "adapters/linux-common/tests/test_compose.c",
-      "source_location": "L271"
+      "source_location": "L272"
     },
     {
       "id": "adapters_linux_common_tests_test_compose_test_preview_label_gated",
@@ -7907,7 +7907,7 @@
       "file_type": "code",
       "norm_label": "test_preview_label_gated()",
       "source_file": "adapters/linux-common/tests/test_compose.c",
-      "source_location": "L240"
+      "source_location": "L241"
     },
     {
       "id": "adapters_linux_common_tests_test_compose_test_selection_check_hotkey",
@@ -7955,7 +7955,7 @@
       "file_type": "code",
       "norm_label": "test_transcode_selection_slice()",
       "source_file": "adapters/linux-common/tests/test_compose.c",
-      "source_location": "L213"
+      "source_location": "L214"
     },
     {
       "id": "adapters_linux_common_tests_test_compose_write_file",
@@ -181734,7 +181734,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "adapters/linux-common/tests/test_compose.c",
-      "source_location": "L358",
+      "source_location": "L359",
       "weight": 1.0
     },
     {
@@ -181746,7 +181746,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "adapters/linux-common/tests/test_compose.c",
-      "source_location": "L359",
+      "source_location": "L360",
       "weight": 1.0
     },
     {
@@ -181758,7 +181758,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "adapters/linux-common/tests/test_compose.c",
-      "source_location": "L360",
+      "source_location": "L361",
       "weight": 1.0
     },
     {
@@ -181770,7 +181770,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "adapters/linux-common/tests/test_compose.c",
-      "source_location": "L361",
+      "source_location": "L362",
       "weight": 1.0
     },
     {
@@ -181782,7 +181782,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "adapters/linux-common/tests/test_compose.c",
-      "source_location": "L362",
+      "source_location": "L363",
       "weight": 1.0
     },
     {
@@ -181794,7 +181794,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "adapters/linux-common/tests/test_compose.c",
-      "source_location": "L363",
+      "source_location": "L364",
       "weight": 1.0
     },
     {
@@ -181806,7 +181806,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "adapters/linux-common/tests/test_compose.c",
-      "source_location": "L364",
+      "source_location": "L365",
       "weight": 1.0
     },
     {
@@ -181818,7 +181818,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "adapters/linux-common/tests/test_compose.c",
-      "source_location": "L365",
+      "source_location": "L366",
       "weight": 1.0
     },
     {
@@ -181830,7 +181830,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "adapters/linux-common/tests/test_compose.c",
-      "source_location": "L366",
+      "source_location": "L367",
       "weight": 1.0
     },
     {
@@ -181842,7 +181842,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "adapters/linux-common/tests/test_compose.c",
-      "source_location": "L367",
+      "source_location": "L368",
       "weight": 1.0
     },
     {
@@ -181854,7 +181854,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "adapters/linux-common/tests/test_compose.c",
-      "source_location": "L368",
+      "source_location": "L369",
       "weight": 1.0
     },
     {
@@ -181866,7 +181866,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "adapters/linux-common/tests/test_compose.c",
-      "source_location": "L369",
+      "source_location": "L370",
       "weight": 1.0
     },
     {
@@ -181878,7 +181878,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "adapters/linux-common/tests/test_compose.c",
-      "source_location": "L317",
+      "source_location": "L318",
       "weight": 1.0
     },
     {
@@ -181890,7 +181890,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "adapters/linux-common/tests/test_compose.c",
-      "source_location": "L328",
+      "source_location": "L329",
       "weight": 1.0
     },
     {
@@ -181938,7 +181938,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "adapters/linux-common/tests/test_compose.c",
-      "source_location": "L284",
+      "source_location": "L285",
       "weight": 1.0
     },
     {
@@ -384521,7 +384521,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "adapters/linux-common/tests/test_compose.c",
-      "source_location": "L213",
+      "source_location": "L214",
       "weight": 1.0
     },
     {
@@ -384543,7 +384543,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "adapters/linux-common/tests/test_compose.c",
-      "source_location": "L240",
+      "source_location": "L241",
       "weight": 1.0
     },
     {
@@ -384554,7 +384554,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "adapters/linux-common/tests/test_compose.c",
-      "source_location": "L253",
+      "source_location": "L254",
       "weight": 1.0
     },
     {
@@ -384565,7 +384565,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "adapters/linux-common/tests/test_compose.c",
-      "source_location": "L271",
+      "source_location": "L272",
       "weight": 1.0
     },
     {
@@ -384576,7 +384576,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "adapters/linux-common/tests/test_compose.c",
-      "source_location": "L279",
+      "source_location": "L280",
       "weight": 1.0
     },
     {
@@ -384598,7 +384598,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "adapters/linux-common/tests/test_compose.c",
-      "source_location": "L303",
+      "source_location": "L304",
       "weight": 1.0
     },
     {
@@ -384609,7 +384609,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "adapters/linux-common/tests/test_compose.c",
-      "source_location": "L357",
+      "source_location": "L358",
       "weight": 1.0
     },
     {
@@ -527477,7 +527477,7 @@
       "confidence_score": 0.85,
       "context": "call",
       "source_file": "adapters/linux-common/tests/test_compose.c",
-      "source_location": "L254",
+      "source_location": "L255",
       "weight": 1.0
     },
     {
@@ -527549,7 +527549,7 @@
       "confidence_score": 0.85,
       "context": "call",
       "source_file": "adapters/linux-common/tests/test_compose.c",
-      "source_location": "L306",
+      "source_location": "L307",
       "weight": 1.0
     },
     {
@@ -527561,7 +527561,7 @@
       "confidence_score": 0.85,
       "context": "call",
       "source_file": "adapters/linux-common/tests/test_compose.c",
-      "source_location": "L329",
+      "source_location": "L330",
       "weight": 1.0
     },
     {
@@ -527573,7 +527573,7 @@
       "confidence_score": 0.85,
       "context": "call",
       "source_file": "adapters/linux-common/tests/test_compose.c",
-      "source_location": "L348",
+      "source_location": "L349",
       "weight": 1.0
     },
     {
@@ -527585,7 +527585,7 @@
       "confidence_score": 0.85,
       "context": "call",
       "source_file": "adapters/linux-common/tests/test_compose.c",
-      "source_location": "L349",
+      "source_location": "L350",
       "weight": 1.0
     },
     {
@@ -527633,7 +527633,7 @@
       "confidence_score": 0.85,
       "context": "call",
       "source_file": "adapters/linux-common/tests/test_compose.c",
-      "source_location": "L285",
+      "source_location": "L286",
       "weight": 1.0
     },
     {
@@ -527645,7 +527645,7 @@
       "confidence_score": 0.85,
       "context": "call",
       "source_file": "adapters/linux-common/tests/test_compose.c",
-      "source_location": "L272",
+      "source_location": "L273",
       "weight": 1.0
     },
     {
@@ -527657,7 +527657,7 @@
       "confidence_score": 0.85,
       "context": "call",
       "source_file": "adapters/linux-common/tests/test_compose.c",
-      "source_location": "L242",
+      "source_location": "L243",
       "weight": 1.0
     },
     {
@@ -527729,7 +527729,7 @@
       "confidence_score": 0.85,
       "context": "call",
       "source_file": "adapters/linux-common/tests/test_compose.c",
-      "source_location": "L217",
+      "source_location": "L218",
       "weight": 1.0
     },
     {
@@ -550066,5 +550066,5 @@
     }
   ],
   "hyperedges": [],
-  "built_at_commit": "3c9314621bfd3a4eb728cf1d5354b14a52ccd5c3"
+  "built_at_commit": "fb3b003f6fb0e8f80ea996c9920c64f07dcc5f62"
 }
