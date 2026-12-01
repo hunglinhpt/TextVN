@@ -249,6 +249,16 @@ impl WinSpell {
     }
 }
 
+impl textvn_assist::dict::Dictionary for WinSpell {
+    fn contains(&self, word: &str) -> bool {
+        WinSpell::contains(self, word)
+    }
+
+    fn suggest(&self, word: &str, limit: usize) -> Vec<String> {
+        WinSpell::suggest(self, word, limit)
+    }
+}
+
 fn millis_now() -> u64 {
     // A11 (vòng 34): mono clock (Instant) thay wall clock — người dùng lùi giờ
     // hệ thống không làm breaker "hết cooldown" sớm.

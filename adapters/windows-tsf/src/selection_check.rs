@@ -23,7 +23,7 @@ use windows::core::{implement, Result};
 use windows::Win32::Foundation::RECT;
 use windows::Win32::UI::TextServices::{
     ITfContext, ITfEditSession, ITfEditSession_Impl, ITfRange, TF_ES_ASYNCDONTCARE, TF_ES_READ,
-    TF_ES_READWRITE,
+    TF_ES_READWRITE, TF_TF_MOVESTART,
 };
 use windows::Win32::UI::WindowsAndMessaging::{KillTimer, SetTimer};
 
@@ -33,11 +33,11 @@ use crate::overlay::Anchor;
 /// Timer ID của panel (không đụng TIMER_WATCHDOG của overlay).
 /// Debounce sau phím selection cuối.
 const DEBOUNCE_MS: u32 = 500;
-/// Giới hạn vùng check (ký tự UTF-16). Bằng `SENTENCE_MAX_CHARS` của engine
-/// (256 — audit v30 F1: check_text cắt đuôi 256 nên vùng dài hơn luôn làm
-/// nút "Sửa tất cả" chết vì precondition đọc-đầu ≠ expect-đuôi).
+/// Giới hạn vùng check (ký tự Unicode / UTF-16) dùng chung từ SEL-1 (`DOCUMENT_MAX_CHARS`).
 const MIN_SELECTION_CHARS: usize = 3;
-pub const MAX_SELECTION_CHARS: usize = 256;
+const MIN_EXPLICIT_SELECTION_CHARS: usize = 2;
+pub const MAX_SELECTION_CHARS: usize = textvn_session::DOCUMENT_MAX_CHARS;
+const READ_CHUNK_UNITS: usize = 4096;
 /// Timer ID — overlay WndProc so khớp hằng này (audit F7: không hardcode 2 chỗ).
 pub(crate) const TIMER_SELECTION_CHECK: usize = 0x5EC1;
 
@@ -175,13 +175,45 @@ pub fn on_timer() {
     let _ = hr;
 }
 
-/// Session đọc selection + check + hiện popup (vòng 30).
+/// Đọc toàn bộ UTF-16 từ `sel` theo từng chunk `READ_CHUNK_UNITS` bằng `Clone` +
+/// `TF_TF_MOVESTART` (không sửa anchor của `sel`). Trả `None` nếu lỗi COM hoặc
+/// vùng chọn vượt quá `max_units`.
+#[cfg(windows)]
+unsafe fn read_range_utf16(sel: &ITfRange, ec: u32, max_units: usize) -> Option<Vec<u16>> {
+    let cur = sel.Clone().ok()?;
+    let mut out = Vec::new();
+    let mut chunk = vec![0u16; READ_CHUNK_UNITS];
+    loop {
+        let mut fetched = 0u32;
+        if cur
+            .GetText(ec, TF_TF_MOVESTART, &mut chunk, &mut fetched)
+            .is_err()
+        {
+            return None;
+        }
+        let n = (fetched as usize).min(chunk.len());
+        if n == 0 {
+            break;
+        }
+        if out.len().saturating_add(n) > max_units {
+            return None;
+        }
+        out.extend_from_slice(&chunk[..n]);
+        if n < READ_CHUNK_UNITS {
+            break;
+        }
+    }
+    Some(out)
+}
+
+/// Session đọc selection + check + hiện popup (SEL-3a: hỗ trợ toàn văn bản tới `DOCUMENT_MAX_CHARS`).
 #[cfg(windows)]
 #[implement(ITfEditSession)]
 pub struct SelectionCheckSession {
     _guard: crate::class::ObjGuard,
     shared: Rc<TsfShared>,
     ctx: ITfContext,
+    explicit: bool,
 }
 
 #[cfg(windows)]
@@ -191,6 +223,16 @@ impl SelectionCheckSession {
             _guard: crate::class::ObjGuard::new(),
             shared,
             ctx,
+            explicit: false,
+        }
+    }
+
+    pub fn new_explicit(shared: Rc<TsfShared>, ctx: ITfContext) -> Self {
+        Self {
+            _guard: crate::class::ObjGuard::new(),
+            shared,
+            ctx,
+            explicit: true,
         }
     }
 }
@@ -206,7 +248,12 @@ impl ITfEditSession_Impl for SelectionCheckSession_Impl {
 #[cfg(windows)]
 impl SelectionCheckSession {
     fn run(&self, ec: u32) -> bool {
-        if !self.shared.is_assist_display_enabled() {
+        let allowed = if self.explicit {
+            self.shared.is_assist_enabled()
+        } else {
+            self.shared.is_assist_display_enabled()
+        };
+        if !allowed {
             return false;
         }
         let (auto_cap, app_disabled) = self
@@ -243,21 +290,15 @@ impl SelectionCheckSession {
             {
                 return false;
             }
-            // Đọc text vùng chọn với buffer chừa 2 slot dự phòng: nếu
-            // `fetched` chạm hết buffer ⇒ vùng DÀI HƠN MAX — check nửa câu
-            // là sai ngữ nghĩa → bỏ (guard cắt cụt, audit v30).
-            let cap = MAX_SELECTION_CHARS + 2;
-            let mut buf = vec![0u16; cap];
-            let mut fetched = 0u32;
-            if sel.GetText(ec, 0, &mut buf, &mut fetched).is_err() || fetched == 0 {
+            let Some(units) = read_range_utf16(&sel, ec, MAX_SELECTION_CHARS) else {
                 return false;
-            }
-            let n = (fetched as usize).min(buf.len());
-            if n > MAX_SELECTION_CHARS {
-                return false; // vùng vượt MAX — không popup nửa câu
-            }
-            let units: Vec<u16> = buf[..n].to_vec();
-            if units.len() < MIN_SELECTION_CHARS {
+            };
+            let min_len = if self.explicit {
+                MIN_EXPLICIT_SELECTION_CHARS
+            } else {
+                MIN_SELECTION_CHARS
+            };
+            if units.len() < min_len {
                 return false; // quá ngắn
             }
             let Some(text) = String::from_utf16(&units).ok() else {
@@ -266,23 +307,22 @@ impl SelectionCheckSession {
             if !text.chars().any(|c| c.is_alphabetic()) {
                 return false; // toàn số/ký hiệu — không phải câu
             }
-            // Check với ngữ nghĩa FRAGMENT (vòng 32, audit A7): vùng chọn là
-            // đoạn giữa câu — token 0 không phải đầu câu ⇒ L6 tại span 0 là FP.
-            let Some(check) = crate::assist::check_text_fragment(&text, auto_cap) else {
-                // Vòng 32: vùng chọn sạch mà vẫn còn popup cũ (neo theo caret/
-                // câu đã qua) = popup treo sai ngữ cảnh — ẩn cho đồng bộ.
+            let Some(doc_check) =
+                crate::assist::check_document_selection(&text, auto_cap, Vec::new())
+            else {
                 crate::edit_session::hide_assist_overlay(&self.shared);
                 return false; // câu sạch — không popup (D11)
             };
             // Neo popup cạnh VÙNG CHỌN (GetTextExt trên range chọn).
             let anchor = self.selection_anchor(&sel, ec);
-            crate::edit_session::show_assist_overlay_for_selection(
+            crate::edit_session::show_assist_overlay_for_document_selection(
                 &self.shared,
                 &self.ctx,
                 ec,
-                &check,
+                doc_check,
                 sel.clone(),
                 anchor,
+                self.explicit,
             );
             true
         }
@@ -368,30 +408,21 @@ impl ApplySelectionFixSession {
             {
                 return false;
             }
-            if !self.shared.is_assist_display_enabled() {
+            if !self.shared.is_assist_enabled() {
                 return false;
             }
-            // Precondition: selection vẫn còn và text vẫn là câu đã check
-            // (người dùng chưa gõ xen/đổi vùng chọn giữa lúc popup hiện và
-            // lúc bấm nút — fail-safe không ghi đè gì khác).
+            // Precondition: selection vẫn còn và text vẫn khớp toàn văn bản đã check
+            // (D12 TOCTOU fail-safe).
             let Ok(empty) = self.range.IsEmpty(_ec) else {
                 return false;
             };
             if empty.as_bool() {
                 return false;
             }
-            // Guard cắt cụt: vùng dài hơn MAX ⇒ đã đổi so với câu đã check.
-            let cap = MAX_SELECTION_CHARS + 2;
-            let mut buf = vec![0u16; cap];
-            let mut fetched = 0u32;
-            if self.range.GetText(_ec, 0, &mut buf, &mut fetched).is_err() {
+            let Some(units) = read_range_utf16(&self.range, _ec, MAX_SELECTION_CHARS) else {
                 return false;
-            }
-            let n = (fetched as usize).min(buf.len());
-            if n > MAX_SELECTION_CHARS {
-                return false;
-            }
-            let cur = String::from_utf16(&buf[..n]).unwrap_or_default();
+            };
+            let cur = String::from_utf16(&units).unwrap_or_default();
             if cur != self.expect {
                 return false;
             }
@@ -409,33 +440,20 @@ impl ApplySelectionFixSession {
                     .try_borrow()
                     .map(|t| t.auto_capitalize())
                     .unwrap_or(true);
-                // Sau fix re-check câu đã sửa: còn lỗi thì cập nhật lại popup
-                // ngay trên vùng chọn để người dùng bấm sửa tiếp được; sạch thì
-                // thu gọn selection về cuối câu.
-                if let Some(new_check) = crate::assist::check_text_fragment(&self.fixed, auto_cap) {
-                    let anchor = if let Ok(view) = self.ctx.GetActiveView() {
-                        let mut rc = RECT::default();
-                        let mut clipped = windows::core::BOOL::default();
-                        if view
-                            .GetTextExt(_ec, &self.range, &mut rc, &mut clipped)
-                            .is_ok()
-                            && rc.right > rc.left
-                            && rc.bottom > rc.top
-                        {
-                            Some(Anchor::new(rc.left, rc.top, rc.right, rc.bottom))
-                        } else {
-                            None
-                        }
-                    } else {
-                        None
-                    };
-                    crate::edit_session::show_assist_overlay_for_selection(
+                // Sau fix re-check vùng đã sửa qua SEL-1: còn lỗi thì cập nhật popup,
+                // sạch thì thu gọn selection về cuối vùng chọn.
+                if let Some(doc_check) =
+                    crate::assist::check_document_selection(&self.fixed, auto_cap, Vec::new())
+                {
+                    let anchor = get_selection_anchor(&self.ctx, &self.range, _ec);
+                    crate::edit_session::show_assist_overlay_for_document_selection(
                         &self.shared,
                         &self.ctx,
                         _ec,
-                        &new_check,
+                        doc_check,
                         self.range.clone(),
                         anchor,
+                        true,
                     );
                 } else {
                     crate::edit_session::set_caret_after(&self.ctx, _ec, &self.range);
@@ -444,6 +462,17 @@ impl ApplySelectionFixSession {
             ok
         }
     }
+}
+
+/// Yêu cầu kiểm tra toàn bộ vùng bôi đen ngay lập tức (Ctrl+Shift+F7, cả bôi chuột lẫn phím).
+#[cfg(windows)]
+pub fn request_selection_check(shared: &Rc<TsfShared>, ctx: &ITfContext) -> bool {
+    let session: ITfEditSession =
+        SelectionCheckSession::new_explicit(shared.clone(), ctx.clone()).into();
+    // SAFETY: ctx hợp lệ trong callback của TSF trên thread UI.
+    let hr =
+        unsafe { ctx.RequestEditSession(shared.tid, &session, TF_ES_ASYNCDONTCARE | TF_ES_READ) };
+    matches!(hr, Ok(code) if code.is_ok())
 }
 
 /// Yêu cầu áp sửa vùng chọn (gọi từ FixAll khi popup đến từ selection-check).

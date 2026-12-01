@@ -103,8 +103,19 @@ pub const VK_TAB: u32 = 0x09;
 pub const VK_RETURN: u32 = 0x0D;
 pub const VK_ESCAPE: u32 = 0x1B;
 pub const VK_G: u32 = 0x47;
+/// `F7` — chord `Ctrl+Shift+F7` kiểm tra & sửa toàn vùng bôi đen (SEL-3a · P0-9 §3).
+pub const VK_F7: u32 = 0x76;
 /// `F9` — chord `Ctrl+Shift+F9` chuyển mã vùng bôi đen (OP-007 · P5 §7.4).
 pub const VK_F9: u32 = 0x78;
+
+/// SEL-3a: `Ctrl+Shift+F7` (không Alt/Win) — chord kiểm tra & sửa vùng bôi đen.
+/// Hàm THUẦN để test được trên mọi OS.
+pub fn is_selection_check_chord(vk: u32, mods: u32) -> bool {
+    use textvn_ffi::{MOD_ALT, MOD_CTRL, MOD_SHIFT, MOD_SUPER};
+    vk == VK_F7
+        && mods & (MOD_CTRL | MOD_SHIFT) == (MOD_CTRL | MOD_SHIFT)
+        && mods & (MOD_ALT | MOD_SUPER) == 0
+}
 
 /// OP-007: `Ctrl+Shift+F9` (không Alt/Win) — chord chuyển mã vùng bôi đen.
 /// Hàm THUẦN để test được (nhánh xử lý thật cần TSF context).
@@ -673,6 +684,29 @@ pub struct AssistCheck {
     pub result: textvn_ffi::ime_assist_result_v1,
 }
 
+impl AssistCheck {
+    /// Tạo giá trị rỗng (dùng cho đường SEL-3a khi mang [`textvn_session::DocumentReport`]).
+    pub fn empty() -> Self {
+        Self {
+            sentence: String::new(),
+            result: textvn_ffi::ime_assist_result_v1 {
+                abi_version: textvn_ffi::IME_ABI_VERSION,
+                count: 0,
+                issues: [textvn_ffi::ime_assist_issue_v1 {
+                    kind: 0,
+                    start: 0,
+                    end: 0,
+                    auto_fixable: 0,
+                    confidence: 0,
+                    message: [0; textvn_ffi::IME_MAX_ASSIST_MSG],
+                    suggest_len: 0,
+                    suggest: [0; textvn_ffi::IME_MAX_ASSIST_SUGGEST],
+                }; textvn_ffi::IME_MAX_ASSIST_ISSUES],
+            },
+        }
+    }
+}
+
 /// Trích danh sách `IssueView` hợp lệ từ `ime_assist_result_v1` (tối đa 8 lỗi,
 /// không cắt ở `MAX_OVERLAY_ISSUES`).
 fn issues_from_ffi(res: &textvn_ffi::ime_assist_result_v1, chars: &[char]) -> Vec<IssueView> {
@@ -826,6 +860,152 @@ pub fn check_text_fragment(sentence: &str, auto_capitalize: bool) -> Option<Assi
     check_text_kind(sentence, auto_capitalize, textvn_ffi::IME_ACHECK_FRAGMENT)
 }
 
+/// Kết quả kiểm tra toàn bộ vùng bôi đen qua SEL-1 (`textvn-session::document_check_with`).
+#[derive(Debug, Clone)]
+pub struct DocumentSelectionCheck {
+    pub original: String,
+    pub report: textvn_session::DocumentReport,
+    pub view: OverlayView,
+}
+
+/// Chuyển [`textvn_session::DocumentReport`] (đến `MAX_OVERLAY_ISSUES` mục đầu +
+/// tổng số lỗi toàn tài liệu) thành [`OverlayView`] hiển thị trên overlay TSF.
+pub fn document_report_to_overlay(
+    text: &str,
+    report: &textvn_session::DocumentReport,
+) -> Option<OverlayView> {
+    if report.status != textvn_session::DocumentStatus::Ok || report.edits.is_empty() {
+        return None;
+    }
+    let all_chars: Vec<char> = text.chars().collect();
+    if all_chars.is_empty() {
+        return None;
+    }
+    let first = &report.edits[0];
+    let anchor_char = first.char_start.min(all_chars.len().saturating_sub(1));
+    let mut win_start = anchor_char;
+    while win_start > 0
+        && anchor_char - win_start < 16
+        && all_chars[win_start - 1] != '\n'
+        && all_chars[win_start - 1] != '\r'
+    {
+        win_start -= 1;
+    }
+    let win_end = (win_start + MAX_OVERLAY_SENTENCE_CHARS).min(all_chars.len());
+    let mut snippet: Vec<char> = Vec::with_capacity(win_end - win_start);
+    for &c in &all_chars[win_start..win_end] {
+        snippet.push(if c == '\n' || c == '\r' || c == '\t' {
+            ' '
+        } else {
+            c
+        });
+    }
+    if snippet.is_empty() {
+        return None;
+    }
+
+    let mut issues = Vec::with_capacity(report.edits.len().min(MAX_OVERLAY_ISSUES));
+    for e in report.edits.iter().take(MAX_OVERLAY_ISSUES) {
+        let (start, end) = if e.char_start >= win_start && e.char_start < win_end {
+            let s = e.char_start - win_start;
+            let raw_e = e.char_end.saturating_sub(win_start).min(snippet.len());
+            if raw_e > s {
+                (s, raw_e)
+            } else {
+                (s.min(snippet.len() - 1), (s + 1).min(snippet.len()))
+            }
+        } else {
+            (0, 1.min(snippet.len()))
+        };
+        issues.push(IssueView {
+            start,
+            end,
+            message: if e.message.is_empty() {
+                "Lỗi chính tả / ngữ pháp".to_string()
+            } else {
+                e.message.clone()
+            },
+            suggestion: e.replacement.clone(),
+            auto_fixable: e.auto_fixable,
+            kind: textvn_ffi::map_issue_kind(e.kind),
+            confidence: e.confidence.min(100),
+        });
+    }
+    OverlayView::from_parts(snippet, issues, report.edits.len())
+}
+
+/// Áp dụng toàn bộ sửa cho vùng bôi đen SEL-1: ưu tiên sửa an toàn (`apply_safe`),
+/// nếu toàn bộ các mục đều là gợi ý explicit có độ tin cậy đủ cao thì áp `apply_all_fixable`.
+pub fn apply_document_selection_fix_all(
+    original: &str,
+    report: &textvn_session::DocumentReport,
+) -> Option<String> {
+    if report.status != textvn_session::DocumentStatus::Ok || report.edits.is_empty() {
+        return None;
+    }
+    let safe = report.apply_safe(original);
+    if safe != original {
+        return Some(safe);
+    }
+    let all = report.apply_all_fixable(original);
+    (all != original).then_some(all)
+}
+
+/// Áp dụng riêng mục sửa thứ `index` trong [`textvn_session::DocumentReport`].
+pub fn apply_document_selection_single(
+    original: &str,
+    report: &textvn_session::DocumentReport,
+    index: usize,
+) -> Option<String> {
+    if report.status != textvn_session::DocumentStatus::Ok || index >= report.edits.len() {
+        return None;
+    }
+    let mut flags = vec![false; report.edits.len()];
+    flags[index] = true;
+    let fixed = report.apply_selected(original, &flags);
+    (fixed != original).then_some(fixed)
+}
+
+/// SEL-3a: kiểm tra toàn văn bản bôi đen qua `textvn_session::document_check_with`
+/// (không giới hạn 256 ký tự, dùng `WinSpell` khi khả dụng hoặc từ điển dựng sẵn).
+pub fn check_document_selection(
+    text: &str,
+    auto_capitalize: bool,
+    personal_corrections: Vec<(String, String)>,
+) -> Option<DocumentSelectionCheck> {
+    let policy = textvn_session::DocumentPolicy {
+        auto_capitalize,
+        fragment_start: true,
+        include_suggestions: true,
+        max_chars: textvn_session::DOCUMENT_MAX_CHARS,
+        personal_corrections,
+    };
+    #[cfg(windows)]
+    let report = match crate::os_spell::WinSpell::get() {
+        Some(spell) => textvn_session::document_check_with(text, &policy, spell),
+        None => textvn_session::document_check(text, &policy),
+    };
+    #[cfg(not(windows))]
+    let report = textvn_session::document_check(text, &policy);
+
+    let view = document_report_to_overlay(text, &report)?;
+    Some(DocumentSelectionCheck {
+        original: text.to_owned(),
+        report,
+        view,
+    })
+}
+
+/// Trả bản đã sửa toàn bộ vùng chọn dùng cho CUAS / `Ctrl+Shift+F7` (`None` khi sạch/không áp được).
+pub fn fix_document_selection_text(
+    text: &str,
+    auto_capitalize: bool,
+    personal_corrections: Vec<(String, String)>,
+) -> Option<String> {
+    let checked = check_document_selection(text, auto_capitalize, personal_corrections)?;
+    apply_document_selection_fix_all(&checked.original, &checked.report)
+}
+
 #[cfg(windows)]
 pub fn check_sentence(shared: &crate::edit_session::TsfShared) -> Option<AssistCheck> {
     // D20 kill-switch + `assist.mode` (mode=off ⇒ tắt hoàn toàn, không check,
@@ -899,6 +1079,85 @@ mod tests {
         assert!(!is_transcode_chord(VK_F9, MOD_CTRL | MOD_SHIFT | MOD_SUPER));
         assert!(!is_transcode_chord(VK_F9, 0));
         assert!(!is_transcode_chord(VK_G, MOD_CTRL | MOD_SHIFT)); // Ctrl+Shift+G là Recall
+    }
+
+    /// SEL-3a (P0-9 §3): chord `Ctrl+Shift+F7` kiểm tra toàn bộ vùng bôi đen —
+    /// chỉ đúng Ctrl+Shift+F7 (bỏ qua CapsLock), không dính phím bổ trợ khác.
+    #[test]
+    fn sel3a_selection_check_chord_pnb() {
+        use textvn_ffi::{MOD_CAPS, MOD_CTRL, MOD_SHIFT, MOD_SUPER};
+        assert!(is_selection_check_chord(VK_F7, MOD_CTRL | MOD_SHIFT));
+        assert!(is_selection_check_chord(
+            VK_F7,
+            MOD_CTRL | MOD_SHIFT | MOD_CAPS
+        ));
+        assert!(!is_selection_check_chord(VK_F7, MOD_CTRL));
+        assert!(!is_selection_check_chord(VK_F7, MOD_SHIFT));
+        assert!(!is_selection_check_chord(
+            VK_F7,
+            MOD_CTRL | MOD_SHIFT | MOD_ALT
+        ));
+        assert!(!is_selection_check_chord(
+            VK_F7,
+            MOD_CTRL | MOD_SHIFT | MOD_SUPER
+        ));
+        assert!(!is_selection_check_chord(VK_F7, 0));
+        assert!(!is_selection_check_chord(VK_F9, MOD_CTRL | MOD_SHIFT));
+    }
+
+    /// SEL-3a QA-PNB: vùng bôi đen dài > 256 ký tự nhiều đoạn (dương), văn bản sạch
+    /// + URL/code (âm), và các biên fragment_start / rỗng / > 200k / single-edit.
+    #[test]
+    fn sel3a_document_selection_check_pnb() {
+        // Dương: > 500 ký tự (vượt hẳn trần 256 cũ) với nhiều lỗi qua nhiều dòng + CRLF + emoji.
+        let mut multi = String::from(
+            "🚀 Tôi tôi đi học rất vui mỗi ngày ở trường đại học Bách Khoa Hà Nội .\r\n",
+        );
+        multi.push_str(
+            "Hôm nay thời tiết rất đẹp nên chúng tôi cùng nhau ôn bài tại thư viện trường và đọc tài liệu tại https://example.com/a.b mỗi buổi sáng.\r\n",
+        );
+        multi.push_str(
+            "buổi chiều tôi tôi lại quay về nhà nghỉ ngơi để chuẩn bị cho ngày hôm sau làm việc .\r\n",
+        );
+        multi.push_str(
+            "ngoài ra các bạn còn kiểm tra kỹ ngữ pháp  và chính tả của toàn bộ báo cáo cuối kỳ ,",
+        );
+        assert!(multi.chars().count() > 256);
+
+        let checked =
+            check_document_selection(&multi, false, Vec::new()).expect("multi-paragraph errors");
+        assert!(
+            checked.report.edits.len() >= 4,
+            "edits: {:?}",
+            checked.report.edits
+        );
+        assert_eq!(checked.view.issues.len(), MAX_OVERLAY_ISSUES);
+        assert_eq!(checked.view.total_issues, checked.report.edits.len());
+        assert!(checked.view.hidden_count() >= 1);
+
+        let fixed_all =
+            apply_document_selection_fix_all(&checked.original, &checked.report).expect("fix all");
+        assert!(fixed_all.contains("🚀 Tôi đi học rất vui"));
+        assert!(fixed_all.contains("Buổi chiều tôi lại quay về"));
+        assert!(fixed_all.contains("https://example.com/a.b"));
+
+        // Áp từng mục (index 0) chỉ sửa lỗi 0, giữ nguyên lỗi ở đoạn sau.
+        let fixed_one = apply_document_selection_single(&checked.original, &checked.report, 0)
+            .expect("fix single");
+        assert!(fixed_one.contains("🚀 Tôi đi học rất vui"));
+        assert!(fixed_one.contains("buổi chiều tôi tôi"));
+        assert!(apply_document_selection_single(&checked.original, &checked.report, 999).is_none());
+
+        // Âm: văn bản sạch + URL + fenced code block ⇒ im lặng (None).
+        let clean = "Tôi đi học ở https://example.com/a.b rất vui.\n```\ntoi toi sai  .\n```\nHôm nay trời đẹp.";
+        assert!(check_document_selection(clean, false, Vec::new()).is_none());
+
+        // Biên: rỗng, 1 ký tự, fragment_start sau khoảng trắng đầu câu, và quá trần 200k.
+        assert!(check_document_selection("", false, Vec::new()).is_none());
+        assert!(check_document_selection("a", false, Vec::new()).is_none());
+        assert!(check_document_selection("  đi học vui.", false, Vec::new()).is_none());
+        let too_long = "a ".repeat(100_005);
+        assert!(check_document_selection(&too_long, false, Vec::new()).is_none());
     }
 
     /// W4-audit (2026-10-23): `config.assist.per_app` — app bị tắt riêng trong

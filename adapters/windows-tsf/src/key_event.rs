@@ -688,6 +688,31 @@ fn handle_key(shared: &Rc<TsfShared>, ctx: Option<&ITfContext>, vk: u32, lparam:
         }
     }
 
+    // SEL-3a (P0-9 §3): Ctrl+Shift+F7 — kiểm tra & sửa chính tả/ngữ pháp toàn bộ vùng bôi đen
+    // (cả bôi bằng chuột lẫn bàn phím, không giới hạn 256 ký tự).
+    if crate::assist::is_selection_check_chord(vk, mods) && shared.is_assist_enabled() {
+        if let Some(ctx) = ctx {
+            end_composition(shared, Some(ctx));
+            if crate::cuas::is_transitory(ctx) {
+                let auto_cap = shared
+                    .thread
+                    .try_borrow()
+                    .map(|t| t.auto_capitalize())
+                    .unwrap_or(true);
+                let handled =
+                    crate::cuas::schedule_selection_convert(shared.tid, ctx, move |text| {
+                        crate::assist::fix_document_selection_text(text, auto_cap, Vec::new())
+                    });
+                if handled {
+                    shared.reset_engine();
+                    return true;
+                }
+            } else if crate::selection_check::request_selection_check(shared, ctx) {
+                return true;
+            }
+        }
+    }
+
     // P11/E62: Ctrl+Shift+M bật/tắt nhanh Math & Science; Ctrl+Alt+M xoay vòng định dạng công thức.
     // P12: Ctrl+Alt+E mở/đóng Bảng Emoji nhẹ (tìm kiếm không mất focus app).
     let mods_no_caps = mods & !MOD_CAPS;

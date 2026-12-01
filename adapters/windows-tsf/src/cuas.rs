@@ -47,8 +47,8 @@ const EM_GETSELTEXT: u32 = 0x0400 + 62;
 const SCI_GETCODEPAGE: u32 = 2137;
 const SCI_GETSELTEXT: u32 = 2161;
 const SCI_REPLACESEL: u32 = 2170;
-/// Trần vùng chọn chuyển đổi (khớp `selection_check::MAX_TRANSCODE_CHARS` cỡ).
-const MAX_SELECTION_UNITS: usize = 8 * 1024;
+/// Trần vùng chọn chuyển đổi / kiểm tra ngữ pháp toàn văn bản (khớp `MAX_TRANSCODE_CHARS`).
+const MAX_SELECTION_UNITS: usize = 64 * 1024;
 /// Trần kích thước document feed (một dòng): quá thì không sửa.
 const MAX_FEED_BYTES: usize = 64 * 1024;
 /// Trần số Backspace một lần sửa (câu trợ lý ≤ 256 ký tự).

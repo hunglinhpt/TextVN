@@ -72,6 +72,9 @@ pub struct ActiveAssist {
     /// (`None` = popup thường theo luồng gõ). FixAll từ chuột rẽ nhánh
     /// SetText-vùng-chọn thay vì Backspace+Type.
     pub selection: Option<windows::Win32::UI::TextServices::ITfRange>,
+    /// SEL-3a: báo cáo toàn văn bản từ `textvn-session::document_check_with`
+    /// (`Some` ⇒ dùng SEL-1 apply từng mục / tất cả thay cho `plan_sentence_user_fix`).
+    pub document_report: Option<textvn_session::DocumentReport>,
     /// Popup được dựng từ `recheck_after_fix` (sau khi sửa lần 1, buffer engine
     /// đã `reset()` nhưng document tại caret vẫn khớp `sentence`).
     pub from_recheck: bool,
@@ -790,6 +793,7 @@ pub(crate) fn show_assist_overlay_with_recheck(
         ctx: ctx.clone(),
         check: check.clone(),
         selection: None,
+        document_report: None,
         from_recheck,
         on_demand: false,
     };
@@ -853,6 +857,7 @@ pub fn show_assist_overlay_for_selection(
         ctx: ctx.clone(),
         check: check.clone(),
         selection: Some(range),
+        document_report: None,
         from_recheck: false,
         on_demand: false,
     };
@@ -863,6 +868,64 @@ pub fn show_assist_overlay_for_selection(
         *slot = Some(model);
     }
     // Anchor: ưu tiên rect vùng chọn; không có thì fallback caret-anchor thường.
+    let anchor = anchor.or_else(|| caret_anchor(ctx, ec, shared.tid));
+    let Some(anchor) = anchor else {
+        if let Ok(mut s) = shared.assist.try_borrow_mut() {
+            *s = None;
+        }
+        return false;
+    };
+    shared.overlay.show(&view, anchor, owner);
+    if !shared.overlay.is_visible() {
+        hide_assist_overlay(shared);
+        return false;
+    }
+    true
+}
+
+/// SEL-3a: hiện popup cho **toàn bộ vùng bôi đen** từ `SEL-1` (`DocumentSelectionCheck`).
+#[cfg(windows)]
+pub fn show_assist_overlay_for_document_selection(
+    shared: &Rc<TsfShared>,
+    ctx: &ITfContext,
+    ec: u32,
+    doc_check: crate::assist::DocumentSelectionCheck,
+    range: windows::Win32::UI::TextServices::ITfRange,
+    anchor: Option<crate::overlay::Anchor>,
+    explicit: bool,
+) -> bool {
+    let allowed = if explicit {
+        shared.is_assist_enabled()
+    } else {
+        shared.is_assist_display_enabled()
+    };
+    if !allowed {
+        return false;
+    }
+    let mut view = doc_check.view;
+    view.interactive = true;
+    let owner =
+        unsafe { windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow() }.0 as isize;
+    let Some(caret) = selection_range(ctx, ec) else {
+        return false;
+    };
+    let model = ActiveAssist {
+        view: view.clone(),
+        sentence: doc_check.original,
+        caret,
+        ctx: ctx.clone(),
+        check: AssistCheck::empty(),
+        selection: Some(range),
+        document_report: Some(doc_check.report),
+        from_recheck: false,
+        on_demand: explicit,
+    };
+    {
+        let Ok(mut slot) = shared.assist.try_borrow_mut() else {
+            return false;
+        };
+        *slot = Some(model);
+    }
     let anchor = anchor.or_else(|| caret_anchor(ctx, ec, shared.tid));
     let Some(anchor) = anchor else {
         if let Ok(mut s) = shared.assist.try_borrow_mut() {
@@ -899,6 +962,33 @@ pub fn apply_assist_suggestion(
     let Some(ctx) = ctx else {
         return false;
     };
+    if let (Some(range), Some(doc_rpt)) =
+        (active.selection.as_ref(), active.document_report.as_ref())
+    {
+        let Some(fixed) =
+            crate::assist::apply_document_selection_single(&active.sentence, doc_rpt, issue_index)
+        else {
+            return false;
+        };
+        if let Some(edit) = doc_rpt.edits.get(issue_index) {
+            if let Some(repl) = edit
+                .replacement
+                .as_deref()
+                .filter(|s| !s.is_empty() && *s != edit.original)
+            {
+                if let Ok(mut thread) = shared.thread.try_borrow_mut() {
+                    thread.engine.style_note_correction(&edit.original, repl);
+                }
+            }
+        }
+        return crate::selection_check::request_apply_selection_fix(
+            shared,
+            &active.ctx,
+            range,
+            &active.sentence,
+            &fixed,
+        );
+    }
     // Số glyph cần xoá do **core** tính trên câu của ta (D27) — không tự đổi
     // char → glyph ở adapter.
     let plan = {
@@ -2968,6 +3058,20 @@ pub(crate) fn apply_sentence_fix_all(shared: &Rc<TsfShared>) {
     // Vòng 30: popup đến từ bôi đen → sửa bằng SetText đúng vùng chọn
     // (precondition: text vùng chọn vẫn bằng câu đã check — session tự kiểm).
     if let Some(range) = active.selection.clone() {
+        if let Some(doc_rpt) = active.document_report.as_ref() {
+            if let Some(fixed) =
+                crate::assist::apply_document_selection_fix_all(&active.sentence, doc_rpt)
+            {
+                crate::selection_check::request_apply_selection_fix(
+                    shared,
+                    &active.ctx,
+                    &range,
+                    &active.sentence,
+                    &fixed,
+                );
+            }
+            return;
+        }
         let fixed = {
             let Ok(thread) = shared.thread.try_borrow() else {
                 return;
