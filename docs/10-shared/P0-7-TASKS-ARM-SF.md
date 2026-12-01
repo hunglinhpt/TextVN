@@ -329,7 +329,20 @@ mặc định đã ship ĐỦ một bản thì xoá đường cũ (G22: hết ha
     `SessionShadow.swift` (149) + `ShadowTarget.swift`; ~36 XCTest đặt `sessionDriveDefault = false` (AssistTests 27,
     AssistCapitalizeTests 6, ShadowTests 3) chuyển sang đường session; REG-1: E23, E116, R2-131 trỏ tới test Swift mã cũ ⇒
     trỏ sang test session tương đương trước khi xoá. Chỉ kiểm được trên CI macOS.
-  - **SF-23c · ABI bóng dùng chung (M, Dep: SF-23a-3 + SF-23b)** — `ffi/src/shadow_abi.rs` (401, C ABI `ime_shadow_*` + header
+  - **SF-23b-1 · Windows TSF adapter — XONG** (claude-opus-7e41b2d9, 2026-12-01; `coordination/changes/SF-23b.md`):
+    gỡ `engine_shadow.rs` + móc bóng, `KeyEditSession`/`CtrlTapSession`/`GhostRefreshSession`, bảng Trợ lý + key-up mã cũ;
+    `TsfShared::drive` luôn có; `edit_session.rs` 4213⇒3371, `key_event.rs` 1477⇒1172 (−1800 dòng); e2e/CI bỏ Kịch bản 2b +
+    chế độ bóng. Kèm **E129** (một đồng hồ `now_ms` cho mọi sự kiện session) + **E130** (G19: TSF học mà không lưu từ
+    0.2.100 — drain engine trong session lên khay mỗi 20 phím) + **E131** (session nghe cả key trace sink — Ctrl+Shift ở app
+    TSF-aware, tái diễn R17).
+  - **SF-23b-2 · Phần thuần mã cũ TSF (M, Dep: SF-23b-1)** — còn vì test REG-1 neo vào: `panel_idle`
+    (`schedule`/`idle_arms`/`on_timer` + `PanelIdleSession`; `tests/idle_popup_routing.rs`, `tests/panel_idle_1000.rs` — E38,
+    E106, R2-154), pipeline câu Trợ lý mã cũ trong `assist.rs` (`after_trigger`, `check_sentence_on_demand`,
+    `plan_sentence_auto_fix` + `apply_sentence_auto_fix`/`ApplySentenceFixSession`, `ActiveAssist`/`shared.assist` — E26, E29,
+    R2-122/129/131), test `compose.rs` qua re-export session (R2-55, E62, R2-121, R2-128 — chuyển sang `session/tests`).
+    Trỏ mã REG-1 sang test session tương đương rồi xoá. Sau đó: `ThreadState::engine` (engine riêng của luồng — Emoji,
+    chuyển mã vùng bôi đen, cờ Math) dời vào session (G22).
+  - **SF-23c · ABI bóng dùng chung (M, Dep: SF-23a-3; Windows hết dùng từ SF-23b-1)** — `ffi/src/shadow_abi.rs` (401, C ABI `ime_shadow_*` + header
     2 bản + `verify`) và `session/src/shadow.rs` (444) khi không còn adapter nào gọi.
   - **SPK-CLEAN · Spike đã hấp thụ (S)** — `spikes/arm64x-forwarder` đã hấp thụ vào ARM-W2 (`installer/windows/arm64x`) ⇒ xoá
     theo luật spike 5 nếu `spikes.yml` không còn job dùng (113 KB — ưu tiên thấp).

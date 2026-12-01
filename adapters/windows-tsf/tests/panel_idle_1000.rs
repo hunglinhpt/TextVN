@@ -234,15 +234,16 @@ fn p0_source_contract_10_case() {
         overlay.contains("panel_idle::on_timer()"),
         "P0-9: WM_TIMER phải gọi panel_idle::on_timer()"
     );
-    // (10) call-site re-arm tồn tại + marker P9 vòng 55 trong edit_session.
+    // (10) SF-23b: re-arm idle mỗi phím do SESSION lên lịch (`TimerStart` ⇒ `drive_timer_start`, nhảy ⇒
+    // `DriveTimerSession` xin edit session thật) — đường `panel_idle::schedule` của mã cũ đã gỡ.
     let es = include_str!("../src/edit_session.rs");
     assert!(
-        es.contains("panel_idle::schedule("),
-        "P0-10: thiếu call-site panel_idle::schedule trong edit_session"
+        es.contains("C::TimerStart { id, ms } => drive_timer_start("),
+        "P0-10: thiếu call-site lên lịch timer session (TimerStart ⇒ drive_timer_start) trong edit_session"
     );
     assert!(
-        es.contains("P9 (vòng 55)"),
-        "P0-10: thiếu marker 'P9 (vòng 55)' trong edit_session"
+        es.contains("DriveTimerSession::new("),
+        "P0-10: timer session phải xin edit session thật (DriveTimerSession)"
     );
 }
 

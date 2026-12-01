@@ -42,8 +42,3 @@ windows = { version = "0.61", features = [
     "Win32_UI_WindowsAndMessaging",
     "Win32_UI_HiDpi",
 ] }
-
-[dev-dependencies]
-# SF-SO pha 2c: test engine_shadow dựng vòng lặp "TSF cũ" thu nhỏ trên engine core (crate nội bộ,
-# đã có trong đồ thị qua textvn-session).
-textvn-core = { path = "../../core" }

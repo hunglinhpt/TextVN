@@ -30,22 +30,20 @@ use windows::Win32::UI::WindowsAndMessaging::{
 
 #[cfg(windows)]
 use crate::assist::{
-    can_apply_fix, plan_fix, plan_sentence_auto_fix, plan_sentence_user_fix,
-    should_auto_fix_sentence, AssistCheck, AssistTrigger, AssistUndoState, FixPlan,
-    FixPrecondition, OverlayView, SentenceFixPlan, SENTENCE_MAX_CHARS,
+    can_apply_fix, plan_fix, plan_sentence_auto_fix, plan_sentence_user_fix, AssistCheck,
+    AssistTrigger, AssistUndoState, FixPlan, FixPrecondition, OverlayView, SentenceFixPlan,
+    SENTENCE_MAX_CHARS,
 };
 #[cfg(windows)]
 use crate::class::ObjGuard;
 #[cfg(windows)]
-use crate::compose::{plan_key, text_after, CompositionPlan, EngineStep, KeyKind, ModifierToggle};
+use crate::compose::CompositionPlan;
 #[cfg(windows)]
 use crate::ipc_client::IpcClient;
 #[cfg(windows)]
 use crate::overlay::Anchor;
 #[cfg(windows)]
 use crate::{classify_tsf_field, ThreadState, TsfFieldSignals};
-#[cfg(windows)]
-use textvn_ffi::IME_FLAG_ERROR;
 #[cfg(windows)]
 use textvn_strategy::Strategy;
 
@@ -87,7 +85,6 @@ pub struct ActiveAssist {
 /// Đánh dấu popup đang hiện là popup on-demand (Ctrl+Space) — R2-122.
 #[cfg(windows)]
 fn mark_assist_on_demand(shared: &TsfShared) {
-    shared.with_engine_shadow(|s| s.note(crate::engine_shadow::Route::FeedResync));
     let view = match shared.assist.try_borrow_mut() {
         Ok(mut slot) => slot.as_mut().map(|active| {
             active.on_demand = true;
@@ -100,19 +97,6 @@ fn mark_assist_on_demand(shared: &TsfShared) {
     if let Some(view) = view {
         shared.overlay.set_view(&view);
     }
-}
-
-/// Popup đang hiện có phải popup **sống** (R2-129: tự hiện theo câu, không
-/// phải Ctrl+Space / bôi đen) không.
-#[cfg(windows)]
-fn live_popup_visible(shared: &TsfShared) -> bool {
-    shared.overlay.is_visible()
-        && shared
-            .assist
-            .try_borrow()
-            .ok()
-            .and_then(|slot| slot.as_ref().map(|a| !a.on_demand && a.selection.is_none()))
-            .unwrap_or(false)
 }
 
 /// State của TIP trên MỘT thread UI. Chia sẻ (Rc) giữa Tip, KeySink, CompSink và
@@ -144,8 +128,6 @@ pub struct TsfShared {
     pub config_seen: Cell<u64>,
     /// App/TSF kết thúc composition của ta (OnCompositionTerminated).
     pub terminated: Cell<bool>,
-    /// Phím chuyển Ctrl+Shift kiểu UniKey.
-    pub modifier_toggle: Cell<ModifierToggle>,
     /// Overlay hiển thị gợi ý trợ lý ngữ pháp (AS-030 · Mode 1).
     pub overlay: crate::overlay::CandidateOverlay,
     /// R2-134: chữ mờ gợi ý sẵn (ghost text) sau con trỏ.
@@ -162,15 +144,10 @@ pub struct TsfShared {
     pub assist: RefCell<Option<ActiveAssist>>,
     /// Trạng thái hoàn tác tự sửa cả câu (AS-050 · Mode 2 / A3). `None` = không có undo hoặc đã hết hạn.
     pub assist_undo: RefCell<Option<crate::assist::AssistUndoState>>,
-    /// SF-2 shadow mode (`TEXTVN_SESSION_SHADOW=1`): chạy `textvn-session` song song
-    /// với `ModifierToggle`, chỉ áp mã cũ và đếm/log mã lệch (không log chữ — G8).
-    pub shadow_session: RefCell<Option<textvn_session::Session>>,
-    pub shadow_origin: std::time::Instant,
-    pub shadow_mismatches: Cell<u32>,
-    /// SF-SO pha 2c (`TEXTVN_SESSION_SHADOW=1`): session CÓ engine chạy bóng, so từng phím.
-    pub engine_shadow: RefCell<Option<crate::engine_shadow::EngineShadow>>,
-    /// SF-17a/c: session điều khiển (mặc định) — `None` = mã cũ (`TEXTVN_SESSION_LEGACY=1`).
-    pub drive: RefCell<Option<crate::drive::Drive>>,
+    /// Gốc đồng hồ `now_ms` của sự kiện session (timer Trợ lý / phím chuyển).
+    pub clock_origin: std::time::Instant,
+    /// SF-17/SF-23b: `textvn-session` điều khiển gõ — đường DUY NHẤT (mã cũ đã gỡ).
+    pub drive: RefCell<crate::drive::Drive>,
     /// SF-17b-2: bảng Trợ lý session đang hiện (`None` = không có).
     pub drive_assist: RefCell<Option<DriveAssist>>,
 }
@@ -178,21 +155,7 @@ pub struct TsfShared {
 #[cfg(windows)]
 impl TsfShared {
     pub fn new(tid: u32, ipc: &'static IpcClient, thread: ThreadState) -> Self {
-        let drive = crate::drive::Drive::from_env(thread.last_config_json());
-        // SF-17a: session điều khiển ⇒ mã cũ không chạy ⇒ bóng (so mã cũ với session) vô nghĩa — tắt, và ghi
-        // dấu vào log bóng để e2e chặn "xanh giả" (env tới app nhưng TIP vẫn chạy mã cũ). G8: không chữ gõ.
-        let engine_shadow = if drive.is_some() {
-            crate::drive::note_drive_on();
-            None
-        } else {
-            crate::engine_shadow::EngineShadow::from_env(thread.last_config_json())
-        };
-        let shadow_session = if std::env::var_os("TEXTVN_SESSION_SHADOW").is_some_and(|v| v == "1")
-        {
-            Some(textvn_session::Session::new(textvn_session::Caps::none()))
-        } else {
-            None
-        };
+        let drive = crate::drive::Drive::new(thread.last_config_json());
         Self {
             tid,
             ipc,
@@ -206,7 +169,6 @@ impl TsfShared {
             hook_owned: Cell::new(false),
             config_seen: Cell::new(0),
             terminated: Cell::new(false),
-            modifier_toggle: Cell::new(ModifierToggle::default()),
             overlay: crate::overlay::CandidateOverlay::new(),
             ghost: crate::ghost::GhostText::new(),
             ghost_on_key_up: Cell::new(None),
@@ -214,41 +176,9 @@ impl TsfShared {
             emoji_ctx: RefCell::new(None),
             assist: RefCell::new(None),
             assist_undo: RefCell::new(None),
-            shadow_session: RefCell::new(shadow_session),
-            shadow_origin: std::time::Instant::now(),
-            shadow_mismatches: Cell::new(0),
-            engine_shadow: RefCell::new(engine_shadow),
+            clock_origin: std::time::Instant::now(),
             drive: RefCell::new(drive),
             drive_assist: RefCell::new(None),
-        }
-    }
-
-    /// SF-SO pha 2c: chạy `f` trên shadow engine nếu đang bật (no-op khi tắt / đang mượn).
-    pub fn with_engine_shadow(&self, f: impl FnOnce(&mut crate::engine_shadow::EngineShadow)) {
-        if let Ok(mut g) = self.engine_shadow.try_borrow_mut() {
-            if let Some(s) = g.as_mut() {
-                f(s);
-            }
-        }
-    }
-
-    /// SF-SO pha 2c: chữ đang soạn của mã cũ (để ghi "đã chốt" khi composition kết thúc).
-    fn shadow_note_commit_current(&self) {
-        if self
-            .engine_shadow
-            .try_borrow()
-            .map(|g| g.is_none())
-            .unwrap_or(true)
-        {
-            return;
-        }
-        let text: String = self
-            .comp_text
-            .try_borrow()
-            .map(|t| t.iter().collect())
-            .unwrap_or_default();
-        if !text.is_empty() {
-            self.with_engine_shadow(|s| s.legacy_sent(0, &text));
         }
     }
 
@@ -342,23 +272,20 @@ impl TsfShared {
         if let Ok(mut thread) = self.thread.try_borrow_mut() {
             thread.engine.reset();
         }
-        // SF-17a: composition đã được mã cũ chốt/đóng ⇒ session quên từ đang soạn (bỏ lệnh của nó).
-        if let Ok(mut guard) = self.drive.try_borrow_mut() {
-            if let Some(d) = guard.as_mut() {
-                let _ = d.session.event(textvn_session::SessionEvent::Reset {
-                    kind: textvn_session::ResetKind::App,
-                    now_ms: 0,
-                });
-            }
+        // SF-17a: composition đã chốt/đóng ⇒ session quên từ đang soạn (bỏ lệnh của nó).
+        if let Ok(mut d) = self.drive.try_borrow_mut() {
+            let _ = d.session.event(textvn_session::SessionEvent::Reset {
+                kind: textvn_session::ResetKind::App,
+                now_ms: 0,
+            });
         }
     }
 
-    /// SF-17a: session đang điều khiển TSF.
-    pub fn drive_on(&self) -> bool {
-        self.drive
-            .try_borrow()
-            .map(|g| g.is_some())
-            .unwrap_or(false)
+    /// Đồng hồ DUY NHẤT của sự kiện session (phím xuống/nhả, timer, hành động Trợ lý): mili-giây đơn điệu
+    /// từ lúc dựng TIP. Trước SF-23b phím xuống/timer dùng giờ hệ thống còn phím nhả dùng đồng hồ này —
+    /// so mốc chéo (debounce phím chuyển, hạn hoàn tác) giữa hai gốc là sai (E129).
+    pub fn now_ms(&self) -> u64 {
+        u64::try_from(self.clock_origin.elapsed().as_millis()).unwrap_or(u64::MAX)
     }
 
     /// SF-17a: session đổi chế độ (phím chuyển) ⇒ đổi trạng thái chung + báo khay (như `toggle_vietnamese`).
@@ -378,14 +305,6 @@ impl TsfShared {
 
     /// Bỏ composition khỏi state; trả về object để caller kết thúc nó trong session.
     pub fn take_composition(&self) -> Option<ITfComposition> {
-        if self
-            .composition
-            .try_borrow()
-            .map(|c| c.is_some())
-            .unwrap_or(false)
-        {
-            self.shadow_note_commit_current();
-        }
         if let Ok(mut text) = self.comp_text.try_borrow_mut() {
             text.clear();
         }
@@ -404,12 +323,9 @@ impl TsfShared {
                     self.config_seen.set(latest);
                     if let Some(json) = thread.last_config_json() {
                         let json = json.to_owned();
-                        self.with_engine_shadow(|s| s.reload_config(&json));
                         // SF-17a: session điều khiển nạp cùng config.
-                        if let Ok(mut guard) = self.drive.try_borrow_mut() {
-                            if let Some(d) = guard.as_mut() {
-                                d.reload_config(&json);
-                            }
+                        if let Ok(mut d) = self.drive.try_borrow_mut() {
+                            d.reload_config(&json);
                         }
                     }
                 }
@@ -421,7 +337,6 @@ impl TsfShared {
     fn absorb_termination(&self, comp: &mut Option<ITfComposition>) {
         if self.terminated.take() {
             *comp = None;
-            self.with_engine_shadow(|s| s.resync());
             if let Ok(mut text) = self.comp_text.try_borrow_mut() {
                 text.clear();
             }
@@ -468,494 +383,6 @@ impl ITfCompositionSink_Impl for CompSink_Impl {
             }
         }
         Ok(())
-    }
-}
-
-/// Session xử lý MỘT phím: kết quả `eaten` ghi vào `result`.
-#[cfg(windows)]
-#[implement(ITfEditSession)]
-pub struct KeyEditSession {
-    _guard: ObjGuard,
-    shared: Rc<TsfShared>,
-    ctx: ITfContext,
-    vk: u32,
-    mods: u32,
-    key: KeyKind,
-    result: Rc<Cell<Option<bool>>>,
-}
-
-#[cfg(windows)]
-impl KeyEditSession {
-    pub fn new(
-        shared: Rc<TsfShared>,
-        ctx: ITfContext,
-        vk: u32,
-        mods: u32,
-        key: KeyKind,
-        result: Rc<Cell<Option<bool>>>,
-    ) -> Self {
-        Self {
-            _guard: ObjGuard::new(),
-            shared,
-            ctx,
-            vk,
-            mods,
-            key,
-            result,
-        }
-    }
-}
-
-#[cfg(windows)]
-impl ITfEditSession_Impl for KeyEditSession_Impl {
-    fn DoEditSession(&self, ec: u32) -> Result<()> {
-        let eaten = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.run(ec)))
-            .unwrap_or(false);
-        self.result.set(Some(eaten));
-        Ok(())
-    }
-}
-
-#[cfg(windows)]
-impl KeyEditSession {
-    fn run(&self, ec: u32) -> bool {
-        let shared = &*self.shared;
-        let mut comp = shared
-            .composition
-            .try_borrow_mut()
-            .ok()
-            .and_then(|mut c| c.take());
-        shared.absorb_termination(&mut comp);
-
-        let eaten = self.process(ec, &mut comp);
-
-        shared.absorb_termination(&mut comp);
-        if let Ok(mut slot) = shared.composition.try_borrow_mut() {
-            *slot = comp;
-        }
-        eaten
-    }
-
-    fn process(&self, ec: u32, comp: &mut Option<ITfComposition>) -> bool {
-        let shared = &*self.shared;
-        let Some(sel) = selection_range(&self.ctx, ec) else {
-            // Không có selection = không biết chèn vào đâu → không đoán.
-            finish(ec, comp, shared);
-            return false;
-        };
-
-        // Self-heal: caret đã rời composition (click chuột, app tự sửa text) →
-        // commit nguyên văn, bắt đầu từ mới tại vị trí caret hiện tại.
-        if let Some(c) = comp.as_ref() {
-            if !caret_at_composition_end(ec, c, &sel) {
-                finish(ec, comp, shared);
-            }
-        }
-
-        // Security gate S3, đọc lại ở mỗi phím (context có thể dùng chung nhiều field).
-        let signals = read_field_signals(&self.ctx, ec, &sel);
-        let mode = shared.engine_mode();
-        let allowed = match (mode, shared.thread.try_borrow_mut()) {
-            (Some(vi_on), Ok(mut thread)) => {
-                thread.apply_tsf_probe(classify_tsf_field(&signals));
-                // Gate bảo mật luôn xét như đang bật: ô mật khẩu không bao giờ qua engine,
-                // kể cả khi chỉ để bung gõ tắt.
-                let open =
-                    thread.resolve_strategy_with_state(Some(true), None) != Strategy::Passthrough;
-                if open {
-                    thread.engine.set_enabled(vi_on);
-                }
-                open
-            }
-            _ => false,
-        };
-        if !allowed {
-            let terminal = shared
-                .thread
-                .try_borrow()
-                .map(|t| t.engine.is_terminal())
-                .unwrap_or(false);
-            shared.with_engine_shadow(|s| s.set_field(true, terminal));
-            finish(ec, comp, shared);
-            return false;
-        }
-
-        // R2-131 (chủ repo: "Ctrl+Space phải xác định từ lỗi trong câu để sửa hết
-        // cùng với text prediction"): phím tắt trợ lý Ctrl+Space (R2-136: chỉ Ctrl+Space) —
-        // câu có lỗi người dùng sửa được ⇒ SỬA HẾT trước (kể cả chính tả); câu
-        // sạch ⇒ engine dự đoán như Tab (bấm tiếp = duyệt vòng); không có gì ⇒
-        // phím về app (IntelliSense, menu hệ thống… không bị chiếm vô ích).
-        if self.key == KeyKind::CtrlSpace {
-            let has_sel = unsafe { sel.IsEmpty(ec) }
-                .map(|empty| !empty.as_bool())
-                .unwrap_or(false);
-            if !has_sel {
-                if let Some(eaten) = hotkey_fix_sentence(&self.shared, &self.ctx, ec, comp) {
-                    // SF-SO: trợ lý (SF-5 chưa vào session) sửa câu ⇒ nhánh riêng adapter.
-                    shared.with_engine_shadow(|s| s.note(crate::engine_shadow::Route::Resync));
-                    return eaten;
-                }
-            }
-        }
-
-        let step = match shared.thread.try_borrow_mut() {
-            Ok(mut thread) => {
-                match thread
-                    .engine
-                    .key_event_raw(self.vk, self.key.engine_ch(), self.mods)
-                {
-                    Ok(r) if r.flags & IME_FLAG_ERROR == 0 => EngineStep::from_result(&r),
-                    _ => {
-                        thread.engine.reset();
-                        drop(thread);
-                        shared.with_engine_shadow(|s| {
-                            s.note(crate::engine_shadow::Route::FeedResync);
-                        });
-                        finish(ec, comp, shared);
-                        return false;
-                    }
-                }
-            }
-            Err(_) => return false,
-        };
-
-        let current = match shared.comp_text.try_borrow() {
-            Ok(t) => t.clone(),
-            Err(_) => return false,
-        };
-        // P8 (vòng 55 — dead-key parity UniKey/OS): dead key (`Ctrl+'`, `Ctrl+``,
-        // `Ctrl+^`, `Ctrl+~`, `Ctrl+_`… trên layout EN) đi qua TIP với hành vi Pass
-        // — TIP ARM chờ phím letter kế. Letter kế khi ARM phải **forward** (không
-        // ăn) để OS dead-key dựng dấu (`é`, `ê`, `ñ`…) — trước đây `plan_key`
-        // ăn phím letter Pass vào composition ⇒ OS không bao giờ thấy ⇒ dấu mũ/
-        // huyền kiểu Windows dead-key không bao giờ xuất hiện (bug chủ repo).
-        if step.action == textvn_ffi::ACTION_PASS {
-            let armed = shared.dead_key_armed.get();
-            if armed {
-                // SF-SO: dead key của layout Windows — năng lực OS, session chưa mô hình.
-                shared.with_engine_shadow(|s| s.note(crate::engine_shadow::Route::FeedResync));
-            }
-            let is_oem_or_ctrl_char = match self.key {
-                KeyKind::Char(_) => self.mods & (0x2 | 0x4) != 0, // Ctrl/Alt combo
-                KeyKind::Other => self.mods == 0 || self.mods & 0x1 != 0, // OEM phím đặc biệt
-                _ => false,
-            };
-            if !armed && is_oem_or_ctrl_char && self.vk >= 0xBA && self.vk <= 0xE2 {
-                shared.dead_key_armed.set(true);
-            } else if armed {
-                shared.dead_key_armed.set(false);
-                // Letter kế: KHÔNG ăn — commit composition hiện có (nếu đang
-                // compose) và forward phím cho OS dead-key xử lý.
-                if matches!(self.key, KeyKind::Char(_)) {
-                    if current.is_empty() {
-                        return false;
-                    }
-                    let plan = CompositionPlan {
-                        delete_before: 0,
-                        text: Some(current.clone()),
-                        end: true,
-                        eaten: false,
-                        cursor_left: 0,
-                        reset_engine: false,
-                    };
-                    match apply_plan(&self.shared, &self.ctx, ec, &sel, comp, &plan) {
-                        Ok(()) => {
-                            if let Ok(mut text) = shared.comp_text.try_borrow_mut() {
-                                *text = Vec::new();
-                            }
-                            return false;
-                        }
-                        Err(_) => return false,
-                    }
-                }
-            }
-        }
-        let plan = plan_key(&current, self.key, &step);
-        match apply_plan(&self.shared, &self.ctx, ec, &sel, comp, &plan) {
-            Ok(()) => {
-                if let Ok(mut text) = shared.comp_text.try_borrow_mut() {
-                    *text = if comp.is_some() {
-                        text_after(&current, &plan)
-                    } else {
-                        Vec::new()
-                    };
-                }
-                // AS-022 (D11): điểm kiểm tra silent — MỌI phím trigger
-                // space/,/./!/... SAU khi phím đã commit xong (apply_plan thành
-                // công ở trên, composition đã đóng ⇒ không đang compose).
-                // Lấy câu từ buffer câu của core rồi `ime_assist_check_v1`
-                // (UTF-16, D29); lỗi ⇒ toast tray qua IPC. Fail-open + ngân
-                // sách (`assist::CHECK_BUDGET_MS`) — không chặn luồng gõ.
-                if comp.is_none() {
-                    let trigger = super::assist::assist_trigger(self.key);
-                    // P9 (vòng 55 — chủ repo: "panel chỉ hiện khi dừng ~1s"):
-                    // Word-trigger cũng chỉ SCHEDULE — `refresh_live_popup` cũ
-                    // hiện popup NGAY khi space/,/; (chính tình trạng "hiện
-                    // liên tiếp che vùng gõ"); giờ mọi điểm đều qua idle timer.
-                    // Popup sống gõ tiếp → ẨN NGAY ở block Char/Backspace dưới.
-                    // Trợ lý chỉ chạy khi tiếng Việt bật — dự đoán Mode EN không kéo theo sửa
-                    // câu; Linux/macOS cùng luật (R2-143).
-                    let assist_on = shared.ipc.is_enabled();
-                    let sentence_check = assist_on
-                        .then(|| super::assist::after_trigger(shared, trigger))
-                        .flatten();
-                    if trigger == AssistTrigger::Sentence
-                        && sentence_check.is_none()
-                        && live_popup_visible(shared)
-                    {
-                        hide_assist_overlay(shared); // câu kết thúc đã đúng → ẩn ngay
-                    }
-                    if let Some(check) = sentence_check {
-                        // AS-030 / AS-050: auto-fix KHÔNG qua idle — hành động
-                        // tự động chạy như cũ; chỉ PANEL hiển thị là debounce.
-                        if trigger == AssistTrigger::Sentence {
-                            let mut auto_fixed = false;
-                            if should_auto_fix_sentence(
-                                trigger,
-                                shared.ipc.is_assist_enabled(),
-                                shared.is_assist_auto_fix_enabled(),
-                            ) {
-                                auto_fixed =
-                                    apply_sentence_auto_fix(&self.shared, &self.ctx, ec, &check);
-                            }
-                            if auto_fixed {
-                                // Mode 2 đã tự sửa (và tự hiện phần còn lại theo cấu hình) —
-                                // không để timer idle hiện lại chồng lên.
-                                super::panel_idle::cancel();
-                            }
-                        }
-                    }
-                }
-                // R2-154 (chủ repo: "dừng 1 s phải detect từ và câu"): MỌI phím gõ chữ/dấu/xoá
-                // — kể cả khi đang composing, kể cả `.` `,` — lên lịch lại timer idle. Trước
-                // đây chỉ phím Space/`,`/`;`/`:` lên lịch, nên dừng giữa từ hay sau chữ
-                // cuối chưa có dấu cách thì không bao giờ có popup; và timer hẹn từ phím
-                // trigger vẫn nổ giữa lúc đang gõ tiếp.
-                if super::panel_idle::idle_arms(self.key, shared.ipc.is_enabled()) {
-                    super::panel_idle::schedule(&self.shared, &self.ctx);
-                }
-                // R2-134: chữ mờ gợi ý sẵn sau mỗi phím gõ (Tab/phím tắt sẽ chèn đúng nó).
-                // R2-173: phím đi thẳng cho app (Space sau cụm vừa nhận bằng Tab…) — app chưa
-                // chèn ký tự, con trỏ còn ở chỗ cũ ⇒ hoãn tới key-up (`refresh_ghost`).
-                // SF-4: thời điểm vẽ là luật dùng chung `textvn_session::ghost::ghost_timing`.
-                match textvn_session::ghost::ghost_timing(self.key, plan.eaten) {
-                    textvn_session::ghost::GhostTiming::AfterKeyUp => {
-                        shared.ghost_on_key_up.set(Some(self.vk));
-                    }
-                    textvn_session::ghost::GhostTiming::Now => {
-                        update_ghost(&self.shared, &self.ctx, ec);
-                    }
-                    textvn_session::ghost::GhostTiming::Keep => {}
-                }
-                // P9 (vòng 55): gõ tiếp khi popup sống → ẨN NGAY (không che
-                // vùng gõ); điểm check đã lên lịch sẽ tự re-arm dừng 1s.
-                if matches!(self.key, KeyKind::Char(_) | KeyKind::Backspace)
-                    && live_popup_visible(shared)
-                {
-                    hide_assist_overlay(shared);
-                }
-                // P7 (vòng 57): drain dữ liệu HỌC pending → IPC StyleUpdate.
-                // THROTTLE 20 phím (R2-120h): drain mỗi phím sẽ spawn thread
-                // IPC liên tục khi gõ nhanh — đếm phím ranh giới, chỉ drain
-                // mỗi 20. Tray offline → JSON bỏ im lặng (mất count học 1
-                // lần — không mất text user; G8 nhẹ).
-                if matches!(self.key, KeyKind::Char(_) | KeyKind::Backspace) {
-                    // R2-120a: is_multiple_of chưa có trên rustc Debian trixie —
-                    // counter reset khi chạm 20 (không dùng %).
-                    let (next, drain_now) = style_drain_due(shared.style_key_counter.get());
-                    shared.style_key_counter.set(next);
-                    if drain_now {
-                        let json = shared
-                            .thread
-                            .try_borrow_mut()
-                            .map(|mut t| t.engine.style_drain_json())
-                            .unwrap_or_default();
-                        crate::ipc_client::send_style_update_async(json);
-                    }
-                }
-                if self.key == KeyKind::CtrlSpace && step.action == textvn_ffi::ACTION_PASS {
-                    // Ctrl+Space không khớp prediction: kích hoạt Trợ lý ngữ pháp (Text Correct) cho từ và câu
-                    let has_sel = unsafe { sel.IsEmpty(ec) }
-                        .map(|empty| !empty.as_bool())
-                        .unwrap_or(false);
-                    if has_sel {
-                        let auto_cap = shared
-                            .thread
-                            .try_borrow()
-                            .map(|t| t.auto_capitalize())
-                            .unwrap_or(true);
-                        let cap = crate::selection_check::MAX_SELECTION_CHARS + 2;
-                        let mut buf = vec![0u16; cap];
-                        let mut fetched = 0u32;
-                        if (unsafe { sel.GetText(ec, 0, &mut buf, &mut fetched) }).is_ok()
-                            && fetched > 0
-                        {
-                            let n = (fetched as usize).min(buf.len());
-                            if n <= crate::selection_check::MAX_SELECTION_CHARS {
-                                if let Ok(text) = String::from_utf16(&buf[..n]) {
-                                    if text.chars().any(|c| c.is_alphabetic()) {
-                                        if let Some(check) =
-                                            crate::assist::check_text_fragment(&text, auto_cap)
-                                        {
-                                            let anchor = unsafe {
-                                                crate::selection_check::get_selection_anchor(
-                                                    &self.ctx, &sel, ec,
-                                                )
-                                            };
-                                            // Chỉ ăn phím khi popup THẬT SỰ hiện
-                                            // (display tắt / không dựng được view
-                                            // → phím về app như thường).
-                                            if show_assist_overlay_for_selection(
-                                                &self.shared,
-                                                &self.ctx,
-                                                ec,
-                                                &check,
-                                                sel.clone(),
-                                                anchor,
-                                            ) {
-                                                mark_assist_on_demand(shared);
-                                                return true;
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    } else {
-                        // Không bôi đen: kiểm tra từ / câu ở vị trí con trỏ (on-demand)
-                        // Chỉ ăn phím khi panel THẬT SỰ hiện (R2-126: không toast
-                        // thay thế, không nuốt Ctrl+Space của app một cách vô ích).
-                        if let Some(check) = crate::assist::check_sentence_on_demand(shared) {
-                            if show_assist_overlay(&self.shared, &self.ctx, ec, &check) {
-                                mark_assist_on_demand(shared);
-                                return true;
-                            }
-                        }
-                    }
-                    // R2-121: Ctrl+Space tới app (không dự đoán, không lỗi) — như
-                    // chord B6: app có thể chèn dấu cách (Win32 Edit sinh WM_CHAR
-                    // 0x20 cho Ctrl+Space) hay dời caret mà engine không thấy →
-                    // quên đuôi text, nếu không buffer câu/gõ tắt lệch document.
-                    shared.reset_engine();
-                    return false;
-                }
-                plan.eaten
-            }
-            Err(_) => {
-                // Áp thất bại giữa chừng: commit phần đang có, reset, phím đi thẳng.
-                shared.reset_engine();
-                finish(ec, comp, shared);
-                false
-            }
-        }
-    }
-}
-
-/// R2-173: key-up của phím đã đi thẳng cho app (`ghost_on_key_up`) — app đã chèn/xoá ký tự,
-/// vẽ chữ mờ ở vị trí con trỏ MỚI. Session đọc đồng bộ; lỗi = không vẽ (fail-open).
-#[cfg(windows)]
-pub fn refresh_ghost_after_key_up(shared: &Rc<TsfShared>, ctx: Option<&ITfContext>, vk: u32) {
-    if shared.ghost_on_key_up.get() != Some(vk) {
-        return;
-    }
-    shared.ghost_on_key_up.set(None);
-    let Some(ctx) = ctx else { return };
-    let session: ITfEditSession = GhostRefreshSession {
-        _guard: ObjGuard::new(),
-        shared: shared.clone(),
-        ctx: ctx.clone(),
-    }
-    .into();
-    // SAFETY: ctx hợp lệ do TSF cấp trong callback phím; session chỉ đọc.
-    let _ = unsafe {
-        ctx.RequestEditSession(
-            shared.tid,
-            &session,
-            windows::Win32::UI::TextServices::TF_ES_SYNC
-                | windows::Win32::UI::TextServices::TF_ES_READ,
-        )
-    };
-}
-
-#[cfg(windows)]
-#[implement(ITfEditSession)]
-struct GhostRefreshSession {
-    _guard: ObjGuard,
-    shared: Rc<TsfShared>,
-    ctx: ITfContext,
-}
-
-#[cfg(windows)]
-impl ITfEditSession_Impl for GhostRefreshSession_Impl {
-    fn DoEditSession(&self, ec: u32) -> Result<()> {
-        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            update_ghost(&self.shared, &self.ctx, ec);
-        }));
-        Ok(())
-    }
-}
-
-/// R2-134: vẽ (hoặc ẩn) chữ mờ gợi ý theo `peek_completion` của engine. Chỉ vẽ
-/// khi đo được caret CHÍNH XÁC (`GetTextExt` — không dùng neo dự phòng của panel)
-/// và sau caret không còn chữ trên dòng (không đè lên chữ thật).
-#[cfg(windows)]
-fn update_ghost(shared: &Rc<TsfShared>, ctx: &ITfContext, ec: u32) {
-    use textvn_session::ghost::{gate, ghost_text};
-    // SF-4: cổng P0-6 §5 dùng chung (terminal / trợ lý đang hiện / tiếng Việt + gợi ý cùng tắt);
-    // ô secure không tới đây (key path passthrough).
-    let (peek, mut gates) = shared
-        .thread
-        .try_borrow()
-        .ok()
-        .map(|thread| {
-            let mut g = 0;
-            if thread.engine.is_terminal() {
-                g |= gate::TERMINAL;
-            }
-            if !(shared.ipc.is_enabled() || thread.suggest_enabled()) {
-                g |= gate::SUGGEST_OFF;
-            }
-            (thread.engine.peek_completion(), g)
-        })
-        .unwrap_or((None, 0));
-    if live_popup_visible(shared) {
-        gates |= gate::ASSIST_VISIBLE;
-    }
-    // SF-10 mục 2: shadow so chữ mờ session với mã cũ (trước phép đo chữ sau caret của OS).
-    shared.with_engine_shadow(|s| s.legacy_ghost(peek.as_deref(), gates));
-    let mut ghost = ghost_text(peek.as_deref(), gates);
-    let after = ghost.is_some() && text_after_caret(ctx, ec);
-    if after {
-        gates |= gate::TEXT_AFTER_CARET;
-        ghost = ghost_text(peek.as_deref(), gates);
-    }
-    let anchor = ghost
-        .as_ref()
-        .filter(|_| !after)
-        .and_then(|_| tsf_caret_anchor(ctx, ec));
-    if ghost.is_some() && anchor.is_none() {
-        // Chỉ lý do, không chữ (S2).
-        crate::trace::event(
-            shared.tid,
-            format_args!(
-                "ghost skip: {}",
-                if after {
-                    "text after caret"
-                } else {
-                    "no caret rect"
-                }
-            ),
-        );
-    }
-    match (ghost, anchor) {
-        (Some(text), Some(anchor)) => {
-            let font_px = estimate_font_px(ctx, ec, anchor.bottom - anchor.top);
-            // SAFETY: chỉ đọc HWND foreground để watchdog tắt khi đổi app.
-            let owner = unsafe { windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow() }.0
-                as isize;
-            shared.ghost.show(&text, anchor, owner, font_px);
-        }
-        _ => shared.ghost.hide(),
     }
 }
 
@@ -1036,68 +463,6 @@ fn text_after_caret(ctx: &ITfContext, ec: u32) -> bool {
             .iter()
             .take_while(|&&u| !matches!(u, 0x0D | 0x0A | 0x0B))
             .any(|&u| !matches!(u, 0x20 | 0x09 | 0xA0))
-    }
-}
-
-/// R2-131: bước "sửa hết" của phím tắt trợ lý. `None` = câu không có lỗi người
-/// dùng sửa được (đi tiếp sang dự đoán); `Some(eaten)` = đã quyết định.
-#[cfg(windows)]
-fn hotkey_fix_sentence(
-    shared: &Rc<TsfShared>,
-    ctx: &ITfContext,
-    ec: u32,
-    comp: &mut Option<ITfComposition>,
-) -> Option<bool> {
-    let check = crate::assist::check_sentence_on_demand(shared)?;
-    let plan = {
-        let thread = shared.thread.try_borrow().ok()?;
-        let glyph_len = |text: &str| thread.engine.glyph_len_of(text);
-        plan_sentence_user_fix(&check.sentence, &check.all_issue_views(), glyph_len)?
-    };
-    // Chốt từ đang gõ để chữ thật nằm trong document trước khi lùi — KHÔNG reset
-    // engine (`finish`) vì precondition `buffer_is_ours` so buffer câu của engine.
-    let was_composing = comp.is_some();
-    if let Some(c) = comp.take() {
-        // SAFETY: trong DoEditSession với ec hợp lệ; composition của TIP.
-        let _ = unsafe { c.EndComposition(ec) };
-    }
-    if let Ok(mut text) = shared.comp_text.try_borrow_mut() {
-        text.clear();
-    }
-    hide_assist_overlay(shared);
-    let session =
-        ApplySentenceFixSession::new(shared.clone(), ctx.clone(), check, plan, false, false);
-    if was_composing {
-        // R2-135: VS Code/Monaco (Electron) dựng lại thay đổi từ trạng thái
-        // textarea và vẽ lại textarea BẤT ĐỒNG BỘ sau khi composition kết thúc —
-        // sửa câu ngay (cùng session, hay session async kế tiếp) bị gộp thành một
-        // thay đổi sai (đo thật: "tôi tôi đi học" → "tôiiot phần đi học"). Hẹn
-        // sửa sau `DEFERRED_FIX_MS` như một cú click "Sửa tất cả" (đường đó đúng
-        // trên VS Code); gõ phím khác trong lúc chờ ⇒ buffer câu đổi ⇒ session tự
-        // bỏ (precondition `buffer_is_ours`).
-        let scheduled = schedule_deferred_fix(shared, ctx, session);
-        crate::trace::event(
-            shared.tid,
-            format_args!("assist hotkey fix: deferred scheduled={scheduled}"),
-        );
-        if !scheduled {
-            shared.reset_engine();
-        }
-        return Some(scheduled);
-    }
-    let outcome = session.apply_outcome(ec);
-    crate::trace::event(shared.tid, format_args!("assist hotkey fix: {outcome:?}"));
-    match outcome {
-        FixOutcome::Applied => {
-            recheck_after_fix(shared, ctx, ec, &session.fixed_sentence, false);
-            Some(true)
-        }
-        FixOutcome::Scheduled => Some(true),
-        FixOutcome::Skipped => {
-            // Composition đã đóng mà engine còn giữ từ: quên đuôi rồi để phím đi.
-            shared.reset_engine();
-            Some(false)
-        }
     }
 }
 
@@ -1186,118 +551,6 @@ impl ITfEditSession_Impl for EndCompositionSession_Impl {
         // SAFETY: composition thuộc TIP này, ec do TSF cấp cho session hiện hành.
         unsafe { self.composition.EndComposition(ec) }
     }
-}
-
-/// Session xử lý bấm rồi thả riêng phím Ctrl (standalone Ctrl tap):
-/// - Nếu âm tiết đang gõ không hợp lệ về ngữ âm Việt (ví dụ `sort` -> `sỏt`), engine
-///   trả `Action::Restore` -> thay composition bằng `sort` rồi đóng composition.
-/// - Nếu âm tiết hợp lệ (ví dụ `tunx` -> `tũn`), engine trả `Action::Pass` + `FLAG_WORD_END`
-///   -> đóng composition và giữ nguyên `tũn`.
-#[cfg(windows)]
-#[implement(ITfEditSession)]
-pub struct CtrlTapSession {
-    _guard: ObjGuard,
-    shared: Rc<TsfShared>,
-    ctx: ITfContext,
-}
-
-#[cfg(windows)]
-impl CtrlTapSession {
-    pub fn new(shared: Rc<TsfShared>, ctx: ITfContext) -> Self {
-        Self {
-            _guard: ObjGuard::new(),
-            shared,
-            ctx,
-        }
-    }
-}
-
-#[cfg(windows)]
-impl ITfEditSession_Impl for CtrlTapSession_Impl {
-    fn DoEditSession(&self, ec: u32) -> Result<()> {
-        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            let shared = &*self.shared;
-            shared.ghost.hide();
-            let mut comp = shared
-                .composition
-                .try_borrow_mut()
-                .ok()
-                .and_then(|mut c| c.take());
-            shared.absorb_termination(&mut comp);
-            let Some(sel) = selection_range(&self.ctx, ec) else {
-                finish(ec, &mut comp, shared);
-                return;
-            };
-            // Self-heal như KeyEditSession: caret đã rời composition — commit nguyên văn,
-            // không áp RESTORE của từ cũ lên vị trí mới.
-            if comp
-                .as_ref()
-                .is_some_and(|c| !caret_at_composition_end(ec, c, &sel))
-            {
-                finish(ec, &mut comp, shared);
-                shared.reset_engine();
-                return;
-            }
-            let current: Vec<char> = shared
-                .comp_text
-                .try_borrow()
-                .map(|t| t.clone())
-                .unwrap_or_default();
-            if current.is_empty() && comp.is_none() {
-                return;
-            }
-            let outcome = shared
-                .thread
-                .try_borrow_mut()
-                .ok()
-                .and_then(|mut t| t.engine.ctrl_tap().ok());
-            let Some(raw) = outcome else {
-                finish(ec, &mut comp, shared);
-                return;
-            };
-            let step = EngineStep::from_result(&raw);
-            let plan = plan_key(&current, KeyKind::Other, &step);
-            if apply_plan(&self.shared, &self.ctx, ec, &sel, &mut comp, &plan).is_ok() {
-                if let Ok(mut text) = shared.comp_text.try_borrow_mut() {
-                    *text = if comp.is_some() {
-                        text_after(&current, &plan)
-                    } else {
-                        Vec::new()
-                    };
-                }
-            } else {
-                finish(ec, &mut comp, shared);
-            }
-            shared.absorb_termination(&mut comp);
-            if let Ok(mut slot) = shared.composition.try_borrow_mut() {
-                *slot = comp;
-            }
-        }));
-        Ok(())
-    }
-}
-
-/// Chạy `CtrlTapSession` khi người dùng bấm rồi nhả riêng phím Ctrl trong lúc đang composing.
-#[cfg(windows)]
-pub fn apply_ctrl_tap_in_context(shared: &Rc<TsfShared>, fallback_ctx: Option<&ITfContext>) {
-    if !shared.is_composing() {
-        return;
-    }
-    let ctx = shared
-        .composition
-        .try_borrow()
-        .ok()
-        .and_then(|slot| {
-            slot.as_ref()
-                .and_then(|comp| unsafe { comp.GetRange().and_then(|r| r.GetContext()).ok() })
-        })
-        .or_else(|| fallback_ctx.cloned());
-    let Some(ctx) = ctx else {
-        shared.reset_engine();
-        return;
-    };
-    let session: ITfEditSession = CtrlTapSession::new(shared.clone(), ctx.clone()).into();
-    let _ = request_sync_or_async(&ctx, shared.tid, &session);
 }
 
 // ---------------------------------------------------------------------------
@@ -1418,10 +671,6 @@ pub fn commit_emoji_glyph(shared: &Rc<TsfShared>, ctx: Option<&ITfContext>, glyp
     if glyph.is_empty() {
         return;
     }
-    shared.with_engine_shadow(|s| {
-        s.note(crate::engine_shadow::Route::Resync);
-        s.resync_if_idle();
-    });
     if let Ok(mut thread) = shared.thread.try_borrow_mut() {
         thread.engine.emoji_record_use(glyph);
     }
@@ -1480,34 +729,6 @@ impl ITfEditSession_Impl for EmojiCommitSession_Impl {
         }
         Ok(())
     }
-}
-
-/// `↑`/`↓`: đổi lỗi đang chọn (vòng tròn, chỉ khi overlay đang hiện).
-#[cfg(windows)]
-pub fn select_assist_issue(shared: &TsfShared, delta: isize) {
-    let mut updated = None;
-    if let Ok(mut slot) = shared.assist.try_borrow_mut() {
-        if let Some(active) = slot.as_mut() {
-            if active.view.select(delta) {
-                updated = Some(active.view.clone());
-            }
-        }
-    }
-    // `set_view` gọi Win32 — chỉ sau khi đã trả borrow (không mượn chéo callback).
-    if let Some(view) = updated {
-        shared.overlay.set_view(&view);
-    }
-}
-
-/// Lỗi đang chọn của overlay (0 = không có overlay) — cho `Enter`.
-#[cfg(windows)]
-pub fn selected_assist_issue(shared: &TsfShared) -> usize {
-    shared
-        .assist
-        .try_borrow()
-        .ok()
-        .and_then(|slot| slot.as_ref().map(|a| a.view.selected))
-        .unwrap_or(0)
 }
 
 /// Hiện overlay cho kết quả kiểm tra vừa có (chỉ **điểm hiển thị** — D11/D38).
@@ -1665,10 +886,6 @@ pub fn apply_assist_suggestion(
     ctx: Option<&ITfContext>,
     issue_index: usize,
 ) -> bool {
-    shared.with_engine_shadow(|s| {
-        s.note(crate::engine_shadow::Route::Resync);
-        s.resync_if_idle();
-    });
     let taken = shared
         .assist
         .try_borrow_mut()
@@ -2070,8 +1287,6 @@ pub fn apply_sentence_auto_fix(
 ) -> bool {
     // SF-SO: tự sửa câu (SF-5 chưa vào session): trong phím ⇒ không so phím đó; ngoài phím
     // (timer idle) ⇒ resync ngay.
-    shared.with_engine_shadow(|s| s.note(crate::engine_shadow::Route::FeedResync));
-    shared.with_engine_shadow(|s| s.resync_if_idle());
     // R-11: khi core không đếm được glyph (borrow lỗi / engine lỗi) ⇒ **fail-safe**
     // trả 0 ⇒ `plan_sentence_auto_fix` trả `None` ⇒ **không sửa**. Tuyệt đối
     // KHÔNG fallback `chars().count()`: số char ≠ số glyph ở VNI/TCVN3 ⇒ xoá
@@ -2578,28 +1793,6 @@ impl ITfEditSession_Impl for PanelIdleSession_Impl {
             if on_demand_open {
                 return;
             }
-            // SF-11 (2b-5): shadow so kết quả kiểm câu lúc dừng gõ (pipeline mã cũ vs session).
-            if shared.engine_shadow.try_borrow().is_ok_and(|s| s.is_some()) {
-                let legacy = shared.thread.try_borrow().ok().map(|t| {
-                    let sentence = t.engine.sentence_tail(crate::assist::SENTENCE_MAX_CHARS);
-                    crate::assist::check_text_kind(
-                        &sentence,
-                        t.auto_capitalize(),
-                        textvn_ffi::IME_ACHECK_IDLE,
-                    )
-                    .map(|c| {
-                        let n = c.issue_count();
-                        c.result.issues[..n]
-                            .iter()
-                            .map(|i| (i.kind, i.start as usize, i.end as usize))
-                            .collect::<Vec<_>>()
-                    })
-                    .unwrap_or_default()
-                });
-                if let Some(legacy) = legacy {
-                    shared.with_engine_shadow(|s| s.assist_idle(&legacy));
-                }
-            }
             let Some(check) = crate::assist::check_sentence_idle(shared) else {
                 return;
             };
@@ -2733,9 +1926,6 @@ fn finish(ec: u32, comp: &mut Option<ITfComposition>, shared: &TsfShared) {
     // composition kết thúc/focus đổi phải disarm để letter kế không bị
     // forward nhầm (OS dead-key đã hủy theo context).
     shared.dead_key_armed.set(false);
-    if comp.is_some() {
-        shared.shadow_note_commit_current();
-    }
     if let Some(c) = comp.take() {
         // SAFETY: đang ở trong DoEditSession với ec hợp lệ.
         let _ = unsafe { c.EndComposition(ec) };
@@ -2746,15 +1936,25 @@ fn finish(ec: u32, comp: &mut Option<ITfComposition>, shared: &TsfShared) {
     shared.reset_engine();
 }
 
-// ---- SF-17a/c: session điều khiển TSF (mặc định; `TEXTVN_SESSION_LEGACY=1` = mã cũ, `crate::drive`) ----
+// ---- SF-17a/c + SF-23b: session điều khiển TSF (đường gõ duy nhất, `crate::drive`) ----
 
+/// E130 (G19): dữ liệu học của engine trong session lên khay mỗi 20 phím chữ/Backspace (R2-120h — không spawn
+/// IPC mỗi phím; khay gộp vào `config.json`, kết nối sandbox chỉ gửi bộ đếm RSI — G8).
 #[cfg(windows)]
-fn drive_now_ms() -> u64 {
-    use std::time::{SystemTime, UNIX_EPOCH};
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_millis() as u64)
-        .unwrap_or(0)
+fn drive_style_drain(shared: &TsfShared, vk: u32, ch: u32, mods: u32) {
+    if !crate::drive::counts_for_style_drain(vk, ch, mods) {
+        return;
+    }
+    let (next, due) = style_drain_due(shared.style_key_counter.get());
+    shared.style_key_counter.set(next);
+    if due {
+        let json = shared
+            .drive
+            .try_borrow_mut()
+            .map(|mut d| d.style_drain_json())
+            .unwrap_or_default();
+        crate::ipc_client::send_style_update_async(json);
+    }
 }
 
 /// Áp các kế hoạch của một sự kiện session; lỗi ⇒ `Err` (caller fail-open như mã cũ).
@@ -2867,9 +2067,7 @@ impl DriveKeySession {
             let Ok(mut guard) = shared.drive.try_borrow_mut() else {
                 return false;
             };
-            let Some(drive) = guard.as_mut() else {
-                return false;
-            };
+            let drive = &mut *guard;
             if drive.session.vi_on() != vi_on {
                 drive.session.set_vi_on(vi_on);
             }
@@ -2891,7 +2089,7 @@ impl DriveKeySession {
                     vk: self.vk,
                     ch: self.ch,
                     mods: self.mods,
-                    now_ms: drive_now_ms(),
+                    now_ms: shared.now_ms(),
                 })
                 .into_vec()
         };
@@ -2899,6 +2097,7 @@ impl DriveKeySession {
         match drive_apply_plans(&self.shared, &self.ctx, ec, &sel, comp, &applied) {
             Ok(()) => {
                 drive_side_effects(&self.shared, &self.ctx, ec, &cmds, true);
+                drive_style_drain(shared, self.vk, self.ch, self.mods);
                 applied.eaten.unwrap_or(false)
             }
             Err(_) => {
@@ -3001,12 +2200,10 @@ fn drive_feed_surrounding(shared: &TsfShared, ec: u32, sel: &ITfRange) {
     let Some(before) = drive_text_before(ec, sel, 256) else {
         return;
     };
-    if let Ok(mut guard) = shared.drive.try_borrow_mut() {
-        if let Some(d) = guard.as_mut() {
-            let _ = d
-                .session
-                .event(textvn_session::SessionEvent::Surrounding { before: &before });
-        }
+    if let Ok(mut d) = shared.drive.try_borrow_mut() {
+        let _ = d
+            .session
+            .event(textvn_session::SessionEvent::Surrounding { before: &before });
     }
 }
 
@@ -3161,11 +2358,11 @@ impl ITfEditSession_Impl for DriveTimerSession_Impl {
             if let Some(sel) = selection_range(&self.ctx, ec) {
                 drive_feed_surrounding(shared, ec, &sel);
                 let cmds = match shared.drive.try_borrow_mut() {
-                    Ok(mut guard) => guard.as_mut().map(|d| {
+                    Ok(mut d) => Some({
                         d.session
                             .event(textvn_session::SessionEvent::Timer {
                                 id: textvn_session::TimerId(self.sid),
-                                now_ms: drive_now_ms(),
+                                now_ms: shared.now_ms(),
                             })
                             .into_vec()
                     }),
@@ -3273,11 +2470,11 @@ impl ITfEditSession_Impl for DriveAssistActionSession_Impl {
             if let Some(sel) = selection_range(&self.ctx, ec) {
                 drive_feed_surrounding(shared, ec, &sel);
                 let cmds = match shared.drive.try_borrow_mut() {
-                    Ok(mut guard) => guard.as_mut().map(|d| {
+                    Ok(mut d) => Some({
                         d.session
                             .event(textvn_session::SessionEvent::AssistAction {
                                 action: self.action,
-                                now_ms: drive_now_ms(),
+                                now_ms: shared.now_ms(),
                             })
                             .into_vec()
                     }),
@@ -3300,41 +2497,6 @@ impl ITfEditSession_Impl for DriveAssistActionSession_Impl {
         }));
         Ok(())
     }
-}
-
-/// Áp kế hoạch vào document. Lỗi bất kỳ → `Err` để caller fail-open.
-#[cfg(windows)]
-fn apply_plan(
-    shared: &Rc<TsfShared>,
-    ctx: &ITfContext,
-    ec: u32,
-    sel: &ITfRange,
-    comp: &mut Option<ITfComposition>,
-    plan: &CompositionPlan,
-) -> Result<()> {
-    apply_plan_inner(shared, ctx, ec, sel, comp, plan)?;
-    // SF-SO pha 2c: kết quả mã cũ của phím — xoá trước composition + chữ được chốt.
-    if shared
-        .engine_shadow
-        .try_borrow()
-        .map(|g| g.is_some())
-        .unwrap_or(false)
-    {
-        let committed: String = if plan.end {
-            match &plan.text {
-                Some(t) => t.iter().collect(),
-                None => shared
-                    .comp_text
-                    .try_borrow()
-                    .map(|t| t.iter().collect())
-                    .unwrap_or_default(),
-            }
-        } else {
-            String::new()
-        };
-        shared.with_engine_shadow(|s| s.legacy_sent(u32::from(plan.delete_before), &committed));
-    }
-    Ok(())
 }
 
 #[cfg(windows)]
@@ -3853,13 +3015,6 @@ pub(crate) fn handle_overlay_mouse_action(
             apply_sentence_fix_all(shared);
         }
     }
-}
-
-/// Vòng 31 (audit v30 F6): Enter trên popup từ BÔI ĐEN = Sửa-tất-cả vùng
-/// chọn — cùng đường với nút chuột (precondition session tự kiểm).
-#[cfg(windows)]
-pub(crate) fn selection_fix_all_from_keyboard(shared: &Rc<TsfShared>) {
-    apply_sentence_fix_all(shared);
 }
 
 /// "Sửa tất cả" — nút chuột lẫn Enter trên popup (Vòng 31): tính kế hoạch A3

@@ -192,11 +192,3 @@ fn timer_idle_xin_session_that() {
     );
     assert!(src.contains("request_sync_or_async"));
 }
-
-#[test]
-fn moi_phim_go_deu_di_qua_idle_arms() {
-    let src = include_str!("../src/edit_session.rs");
-    assert!(src.contains("panel_idle::idle_arms("));
-    // Không còn điều kiện lên lịch tự chế rải rác (trước đây chỉ Space/`,`/`;`/`:`).
-    assert!(!src.contains("trigger == AssistTrigger::Word\n                        ||"));
-}

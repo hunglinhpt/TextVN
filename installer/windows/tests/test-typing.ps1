@@ -472,23 +472,6 @@ $trace = Join-Path $env:TEMP 'textvn-tsf-trace.log'
 Remove-Item $trace -ErrorAction SilentlyContinue
 $env:TEXTVN_TSF_TRACE = $trace
 
-# SF-SO phase 2c: engine-owning session runs as a shadow of the TIP and compares every key
-# (field names + counts only, no typed text - G8). Strict since the first real run (c8d25e4b:
-# windows-2022/2025, portable + installer, 0 mismatches): the shadow must be on, must compare
-# keys, and any mismatch fails the job.
-# SF-17c: textvn-session drives the TIP BY DEFAULT; the legacy path runs (one release) only with
-# TEXTVN_SESSION_LEGACY=1, and only then is the shadow (legacy vs session) meaningful.
-$legacyRun = ($env:TEXTVN_SESSION_LEGACY -eq '1') -and ($env:TEXTVN_SESSION_DRIVE -ne '1')
-$shadowLog = Join-Path $env:TEMP 'textvn-session-shadow.log'
-Remove-Item $shadowLog -ErrorAction SilentlyContinue
-if ($legacyRun) {
-    $env:TEXTVN_SESSION_SHADOW = '1'
-} else {
-    Remove-Item Env:TEXTVN_SESSION_SHADOW -ErrorAction SilentlyContinue
-}
-$env:TEXTVN_SESSION_SHADOW_LOG = $shadowLog
-Write-Host ('TSF path under test: {0}' -f $(if ($legacyRun) { 'legacy + SF-SO shadow (TEXTVN_SESSION_LEGACY=1)' } else { 'textvn-session drives (default, SF-17c)' }))
-
 foreach ($a in $apps) {
     Add-Content -Path $trace -Value ("=== " + $a.Name)
     $app = Open-App $a.Name $a.Exe
@@ -537,37 +520,6 @@ if ($script:fail -gt 0) {
 }
 Write-Host 'typing: OK'
 
-# SF-SO phase 2c gate (see above). Missing "on"/"comparing" = the shadow did not run = red.
-$shadowLines = @()
-if (Test-Path $shadowLog) { $shadowLines = @(Get-Content $shadowLog) }
-# SF-17a/c: session mode (default) => legacy does not run, the shadow is off. The TIP must write its marker,
-# otherwise the green would be legacy's (env leak / old DLL loaded).
-if (-not $legacyRun) {
-    $drives = @($shadowLines | Where-Object { $_ -match 'SF-17 session drives TSF' }).Count
-    Write-Host ('SF-17 session drives TSF: markers={0}' -f $drives)
-    if ($env:GITHUB_STEP_SUMMARY) {
-        Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value ('SF-17 session drives TSF (default): markers={0}' -f $drives)
-    }
-    if ($drives -eq 0) {
-        throw 'SF-17: the TIP never logged "SF-17 session drives TSF" (legacy path ran in session mode)'
-    }
-    return
-}
-$shadowOn = @($shadowLines | Where-Object { $_ -match 'SF-SO shadow on' }).Count
-$shadowCmp = @($shadowLines | Where-Object { $_ -match 'SF-SO shadow comparing keys' }).Count
-$shadowMis = @($shadowLines | Where-Object { $_ -match 'SF-SO shadow mismatch' })
-Write-Host ('SF-SO shadow (TSF): on={0} comparing={1} mismatches={2}' -f $shadowOn, $shadowCmp, $shadowMis.Count)
-$shadowMis | Select-Object -First 40 | Out-Host
-$shadowLines | Where-Object { $_ -match 'SF-SO shadow summary' } | Out-Host
-if ($env:GITHUB_STEP_SUMMARY) {
-    Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value ('SF-SO shadow (TSF): on={0} comparing={1} mismatches={2}' -f $shadowOn, $shadowCmp, $shadowMis.Count)
-}
-if ($shadowOn -eq 0 -or $shadowCmp -eq 0) {
-    throw 'SF-SO shadow (TSF) did not run (no "SF-SO shadow on" / "comparing keys" in the shadow log)'
-}
-if ($shadowMis.Count -gt 0) {
-    throw "SF-SO shadow (TSF): $($shadowMis.Count) mismatch(es) between the session and the TIP"
-}
 } finally {
     if ($script:ownedEditor) {
         Stop-Process -Id $script:ownedEditor.Id -Force -ErrorAction SilentlyContinue

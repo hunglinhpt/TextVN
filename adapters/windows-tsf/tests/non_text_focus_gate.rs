@@ -13,9 +13,9 @@ fn handle_key_gates_non_text_focus_before_requesting_an_edit_session() {
         .find("should_yield_when_idle")
         .expect("handle_key phải gọi should_yield_when_idle");
     let session = KEY_EVENT[gate..]
-        .find("KeyEditSession::new(")
+        .find("DriveKeySession::new(")
         .map(|i| gate + i)
-        .expect("KeyEditSession::new phải đứng SAU cổng");
+        .expect("DriveKeySession::new (edit session của phím, SF-23b) phải đứng SAU cổng");
     assert!(gate < session);
     // Hợp đồng cấu tạo `should_yield_when_idle` phải phủ đủ lớp không nhập văn bản + terminal/X11 + root.
     assert!(COMPOSE.contains("is_non_text_window_class"));
@@ -58,7 +58,7 @@ fn hook_owned_and_taskbar_root_are_gated_before_the_edit_session() {
         .find("should_yield_when_idle")
         .expect("handle_key phải gọi should_yield_when_idle");
     let session = KEY_EVENT
-        .find("KeyEditSession::new(")
-        .expect("KeyEditSession::new");
+        .find("DriveKeySession::new(")
+        .expect("DriveKeySession::new (SF-23b)");
     assert!(hook < session && ctx < session && yield_fn < session);
 }

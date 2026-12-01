@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! SF-17a/b/c — TSF chạy bằng `textvn-session` (P0-6 §6 bước 5), MẶC ĐỊNH từ SF-17c; mã cũ y nguyên một bản
-//! sau `TEXTVN_SESSION_LEGACY=1` (hoặc `TEXTVN_SESSION_SHADOW=1`).
+//! SF-17a/b/c — TSF chạy bằng `textvn-session` (P0-6 §6 bước 5), mặc định từ 0.2.100; SF-23b gỡ mã cũ +
+//! bóng ⇒ đây là đường gõ DUY NHẤT (biến `TEXTVN_SESSION_LEGACY`/`_SHADOW`/`_DRIVE` không còn tác dụng).
 //!
 //! TSF là Rust ⇒ dùng `textvn_session::Session` trực tiếp (không qua C ABI). Session quyết định MỌI thứ của
 //! phím (biến đổi, chốt, xoá, ăn/forward, chế độ); adapter chỉ đổi chuỗi lệnh của MỘT sự kiện thành
-//! [`CompositionPlan`] rồi áp bằng đúng đường áp đã cứng hoá của mã cũ (`edit_session::apply_plan_inner`:
+//! [`CompositionPlan`] rồi áp bằng đường áp đã cứng hoá (`edit_session::apply_plan_inner`:
 //! hoàn tác A9, nới composition R2-128, R2-103). Phần thuần ở đây (không TSF) test được trên mọi OS.
 //!
 //! Chữ mờ / bảng Trợ lý / timer / IPC của session: lát 17b (`edit_session.rs`) — xem
@@ -13,26 +13,12 @@
 use textvn_session::compose::{ComposePolicy, CompositionPlan};
 use textvn_session::{Caps, Session, SessionCommand};
 
-/// SF-17c: luật bật session — cùng luật `lc_drive_enabled_from_env` (Linux) / `sessionDriveEnabled` (macOS).
-fn enabled_from(get: impl Fn(&str) -> Option<std::ffi::OsString>) -> bool {
-    let is_1 = |k: &str| get(k).is_some_and(|v| v == "1");
-    is_1("TEXTVN_SESSION_DRIVE")
-        || !(is_1("TEXTVN_SESSION_LEGACY") || is_1("TEXTVN_SESSION_SHADOW"))
-}
-
 /// Session điều khiển TSF của một luồng UI.
 pub struct Drive {
     pub session: Session,
 }
 
 impl Drive {
-    /// SF-17c: session điều khiển TSF MẶC ĐỊNH (như Linux SF-15c / macOS SF-16c); mã cũ một bản sau
-    /// `TEXTVN_SESSION_LEGACY=1` (hoặc `TEXTVN_SESSION_SHADOW=1` — bóng so mã cũ với session);
-    /// `TEXTVN_SESSION_DRIVE=1` luôn bật. `config_json` = config đang nạp (`None` = mặc định).
-    pub fn from_env(config_json: Option<&str>) -> Option<Self> {
-        enabled_from(|k| std::env::var_os(k)).then(|| Self::new(config_json))
-    }
-
     /// Session có engine, chính sách TSF, cài đặt Trợ lý theo config.
     pub fn new(config_json: Option<&str>) -> Self {
         let cfg = config_json
@@ -49,20 +35,30 @@ impl Drive {
             self.session.configure(cfg);
         }
     }
+
+    /// E130 (G19): drain hồ sơ học của engine TRONG session (`{"words":..,"corrections":..}`, `"{}"` = không có gì
+    /// mới) — TSF gửi lên khay (`StyleUpdate`, khay gộp vào `config.json`), như Linux/macOS lưu qua
+    /// `ime_session_style_persist`. Trước SF-23b chỉ mã cũ drain (engine riêng của luồng) ⇒ session điều khiển
+    /// (mặc định từ 0.2.100) học mà không bao giờ lưu.
+    pub fn style_drain_json(&mut self) -> String {
+        self.session
+            .host_mut()
+            .map_or_else(|| "{}".to_owned(), |h| h.engine_mut().style_drain_json())
+    }
 }
 
-/// Ghi dấu "session điều khiển" vào `TEXTVN_SESSION_SHADOW_LOG` (nếu có) — e2e kiểm chế độ thật sự bật.
-pub fn note_drive_on() {
-    use std::io::Write;
-    if let Some(path) = std::env::var_os("TEXTVN_SESSION_SHADOW_LOG") {
-        if let Ok(mut f) = std::fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(path)
-        {
-            let _ = writeln!(f, "textvn: SF-17 session drives TSF");
-        }
-    }
+/// R2-120h/E130: phím nào được đếm cho nhịp drain dữ liệu học (mỗi 20 phím) — chữ in được và Backspace không kèm
+/// Ctrl/Alt/Win, như mã cũ (`KeyKind::Char | Backspace`; chord không bao giờ tới edit session — một nguồn phân
+/// loại `textvn_session::compose::KeyKind`).
+#[must_use]
+pub fn counts_for_style_drain(vk: u32, ch: u32, mods: u32) -> bool {
+    use textvn_ffi::{MOD_ALT, MOD_CTRL, MOD_SUPER};
+    use textvn_session::compose::KeyKind;
+    mods & (MOD_CTRL | MOD_ALT | MOD_SUPER) == 0
+        && matches!(
+            KeyKind::classify_with_mods(vk, ch, mods),
+            KeyKind::Char(_) | KeyKind::Backspace
+        )
 }
 
 /// Lệnh của MỘT sự kiện session, đổi sang việc TSF phải làm.
@@ -254,6 +250,40 @@ mod tests {
         assert_eq!(sp.preedit_after, Some(Vec::new()));
     }
 
+    /// E130 (G19): từ gõ qua session phải tới được hàng chờ lưu (drain) — trước SF-23b TSF chỉ drain engine của
+    /// mã cũ nên session điều khiển học mà không lưu. Drain xong thì xoá (lần sau `"{}"`).
+    #[test]
+    fn e130_session_drain_ho_so_hoc_cua_engine_trong_session() {
+        let mut d = drive();
+        assert_eq!(
+            d.style_drain_json(),
+            "{}",
+            "chưa gõ gì ⇒ không có gì để lưu"
+        );
+        for c in "vieetj nam vieetj nam ".chars() {
+            let _ = key(&mut d, c);
+        }
+        let json = d.style_drain_json();
+        assert!(
+            json.contains("\"words\""),
+            "từ đã gõ phải vào hàng chờ lưu: {json}"
+        );
+        assert_eq!(d.style_drain_json(), "{}", "drain xong phải xoá phần chờ");
+    }
+
+    /// R2-120h/E130: nhịp drain đếm chữ + Backspace; phím chord / điều hướng / modifier không đếm.
+    #[test]
+    fn e130_phim_dem_cho_nhip_drain() {
+        assert!(counts_for_style_drain(0x41, u32::from('a'), 0));
+        assert!(counts_for_style_drain(0x08, 0, 0), "Backspace");
+        assert!(
+            !counts_for_style_drain(0x41, u32::from('a'), textvn_ffi::MOD_CTRL),
+            "Ctrl+A"
+        );
+        assert!(!counts_for_style_drain(0x25, 0, 0), "mũi tên trái");
+        assert!(!counts_for_style_drain(0x10, 0, 0), "Shift");
+    }
+
     #[test]
     fn sf17a_plan_shapes() {
         // Xoá trước + chốt (bản sửa Trợ lý ngoài composition).
@@ -344,25 +374,5 @@ mod tests {
         );
         assert!(v.interactive);
         assert!(overlay_view("", &[item(0, 0, "", IssueKind::DuplicateWord)], false).is_none());
-    }
-
-    #[test]
-    fn sf17c_session_drives_by_default_legacy_behind_env() {
-        let env = |pairs: &'static [(&'static str, &'static str)]| {
-            move |k: &str| {
-                pairs
-                    .iter()
-                    .find(|(n, _)| *n == k)
-                    .map(|(_, v)| std::ffi::OsString::from(*v))
-            }
-        };
-        assert!(enabled_from(env(&[])), "mặc định = session");
-        assert!(!enabled_from(env(&[("TEXTVN_SESSION_LEGACY", "1")])));
-        assert!(!enabled_from(env(&[("TEXTVN_SESSION_SHADOW", "1")])));
-        assert!(enabled_from(env(&[("TEXTVN_SESSION_LEGACY", "0")])));
-        assert!(enabled_from(env(&[
-            ("TEXTVN_SESSION_LEGACY", "1"),
-            ("TEXTVN_SESSION_DRIVE", "1")
-        ])));
     }
 }

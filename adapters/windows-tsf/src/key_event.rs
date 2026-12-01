@@ -29,16 +29,13 @@ use crate::class::ObjGuard;
 use crate::compose::{is_modifier_vk, vk as vkc, KeyKind};
 #[cfg(windows)]
 use crate::edit_session::{
-    apply_assist_suggestion, apply_ctrl_tap_in_context, commit_emoji_glyph, hide_assist_overlay,
-    open_emoji_picker, request_sync_or_async, select_assist_issue, selected_assist_issue,
-    AssistRecallSession, EndCompositionSession, KeyEditSession, TsfShared,
+    apply_assist_suggestion, commit_emoji_glyph, hide_assist_overlay, open_emoji_picker,
+    EndCompositionSession, TsfShared,
 };
 #[cfg(windows)]
 use crate::trace;
 #[cfg(windows)]
-use textvn_ffi::{
-    ACTION_PASS, IME_FLAG_CONSUMED, MOD_ALT, MOD_CAPS, MOD_CTRL, MOD_SHIFT, MOD_SUPER,
-};
+use textvn_ffi::{MOD_ALT, MOD_CAPS, MOD_CTRL, MOD_SHIFT, MOD_SUPER};
 
 #[cfg(windows)]
 #[implement(ITfKeyEventSink)]
@@ -224,12 +221,9 @@ impl ITfKeyEventSink_Impl for KeySink_Impl {
             return Ok(false.into());
         }
         // WIN-015: chỉ xử lý ở đây (không xử lý lại trong OnKeyDown → không toggle 2 lần).
-        // Space của Ctrl+Shift+Space không tới key sink → hủy Ctrl+Shift đang chờ,
-        // nếu không nhả Ctrl/Shift sẽ toggle lần nữa.
-        let mut pending = self.shared.modifier_toggle.get();
-        pending.reset();
-        self.shared.modifier_toggle.set(pending);
-        shadow_toggle_chord(&self.shared);
+        // Space của Ctrl+Shift+Space không tới key sink → báo session hợp âm (huỷ Ctrl+Shift đang chờ + mốc
+        // debounce), nếu không nhả Ctrl/Shift sẽ toggle lần nữa (E131).
+        session_note_toggle_chord(&self.shared);
         trace::event(self.shared.tid, format_args!("preserved toggle"));
         guarded(|| {
             toggle_vietnamese(&self.shared, pic.ok().ok());
@@ -360,117 +354,10 @@ fn defer_to_key_down(
         .flatten()
 }
 
-#[cfg(windows)]
-fn shadow_now_ms(shared: &TsfShared) -> u64 {
-    shared.shadow_origin.elapsed().as_millis() as u64
-}
-
-#[cfg(windows)]
-fn shadow_toggle_chord(shared: &TsfShared) {
-    if let Ok(mut guard) = shared.shadow_session.try_borrow_mut() {
-        if let Some(sess) = guard.as_mut() {
-            let _ = sess.event(textvn_session::SessionEvent::KeyDown {
-                vk: textvn_session::toggle::VK_SPACE,
-                ch: textvn_session::toggle::VK_SPACE,
-                mods: textvn_session::toggle::MOD_CTRL | textvn_session::toggle::MOD_SHIFT,
-                now_ms: shadow_now_ms(shared),
-            });
-        }
-    }
-}
-
-/// SF-SO pha 2c: bọc [`handle_key_up_legacy`] — shadow session nhận cùng key-up rồi so.
+/// Nhả phím: phím chuyển Ctrl+Shift và Ctrl tap do session quyết; không bao giờ ăn phím.
 #[cfg(windows)]
 fn handle_key_up(shared: &Rc<TsfShared>, ctx: Option<&ITfContext>, vk: u32) -> bool {
-    let on = shared
-        .engine_shadow
-        .try_borrow()
-        .map(|g| g.is_some())
-        .unwrap_or(false);
-    if on {
-        let vi = shared.ipc.is_enabled();
-        let terminal = shared
-            .thread
-            .try_borrow()
-            .map(|t| t.engine.is_terminal())
-            .unwrap_or(false);
-        shared.with_engine_shadow(|s| s.begin(vi, terminal));
-    }
-    let r = handle_key_up_legacy(shared, ctx, vk);
-    if on {
-        let mods = active_modifiers();
-        let comp: Vec<char> = shared
-            .comp_text
-            .try_borrow()
-            .map(|t| t.clone())
-            .unwrap_or_default();
-        let vi = shared.ipc.is_enabled();
-        shared.with_engine_shadow(|s| {
-            s.key_up(
-                vk,
-                mods,
-                &crate::engine_shadow::Legacy {
-                    eaten: false,
-                    comp_after: &comp,
-                    vi_on_after: vi,
-                },
-            );
-        });
-    }
-    r
-}
-
-/// Nhả phím: dùng cho phím chuyển Ctrl+Shift và standalone Ctrl tap; không bao giờ ăn phím.
-#[cfg(windows)]
-fn handle_key_up_legacy(shared: &Rc<TsfShared>, ctx: Option<&ITfContext>, vk: u32) -> bool {
-    if shared.drive_on() {
-        handle_key_up_drive(shared, ctx, vk);
-        return false;
-    }
-    crate::edit_session::refresh_ghost_after_key_up(shared, ctx, vk);
-    let mut toggle = shared.modifier_toggle.get();
-    let fire = toggle.on_key_up(vk);
-    let held_too_long = toggle.ctrl_held_too_long(std::time::Instant::now());
-    let ctrl_tap = !fire && toggle.on_ctrl_tap_up(vk) && !held_too_long;
-    shared.modifier_toggle.set(toggle);
-    if let Ok(mut guard) = shared.shadow_session.try_borrow_mut() {
-        if let Some(sess) = guard.as_mut() {
-            let cmds = sess.event(textvn_session::SessionEvent::KeyUp {
-                vk,
-                mods: active_modifiers(),
-                now_ms: shadow_now_ms(shared),
-            });
-            let shadow_fire = cmds
-                .as_slice()
-                .iter()
-                .any(|c| matches!(c, textvn_session::SessionCommand::ModeIndicator { .. }));
-            let shadow_ctrl_tap =
-                sess.last_toggle_outcome() == textvn_session::ToggleOutcome::CtrlTap;
-            if shadow_ctrl_tap != ctrl_tap || (shadow_fire && !fire) {
-                shared
-                    .shadow_mismatches
-                    .set(shared.shadow_mismatches.get().saturating_add(1));
-                // G8: chỉ in mã VK khi là phím MODIFIER (Ctrl/Shift/Alt/Win/Caps) — mã phím
-                // chữ/số mà lọt vào log là keylog; lệch ở phím khác chỉ ghi "non-modifier".
-                let key = if textvn_session::toggle::is_modifier_vk(vk) {
-                    format!("{vk:#x}")
-                } else {
-                    "non-modifier".to_string()
-                };
-                trace::event(
-                    shared.tid,
-                    format_args!(
-                        "SF2 shadow mismatch keyup key={key} legacy=({fire},{ctrl_tap}) session=({shadow_fire},{shadow_ctrl_tap})"
-                    ),
-                );
-            }
-        }
-    }
-    if fire {
-        toggle_vietnamese(shared, ctx);
-    } else if ctrl_tap {
-        apply_ctrl_tap_in_context(shared, ctx);
-    }
+    handle_key_up_drive(shared, ctx, vk);
     false
 }
 
@@ -554,17 +441,14 @@ fn handle_drive_overlay_key(
 #[cfg(windows)]
 fn handle_key_up_drive(shared: &Rc<TsfShared>, ctx: Option<&ITfContext>, vk: u32) {
     let cmds = match shared.drive.try_borrow_mut() {
-        Ok(mut guard) => match guard.as_mut() {
-            Some(d) => d
-                .session
-                .event(textvn_session::SessionEvent::KeyUp {
-                    vk,
-                    mods: active_modifiers(),
-                    now_ms: shadow_now_ms(shared),
-                })
-                .into_vec(),
-            None => return,
-        },
+        Ok(mut d) => d
+            .session
+            .event(textvn_session::SessionEvent::KeyUp {
+                vk,
+                mods: active_modifiers(),
+                now_ms: shared.now_ms(),
+            })
+            .into_vec(),
         Err(_) => return,
     };
     let applied = crate::drive::plan_from_commands(&cmds, shared.is_composing());
@@ -610,119 +494,35 @@ pub(crate) fn maybe_schedule_selection_check(
     false
 }
 
-/// Phím của overlay đang hiện (P4-0 §4.2): `Some(eaten)` = đã quyết định xong
-/// (trả ngay cho TSF); `None` = phím đi tiếp luồng gõ bình thường.
+/// Nhấn phím (key sink VÀ key trace sink): phím modifier tới session — máy trạng thái Ctrl+Shift / Ctrl tap DUY
+/// NHẤT (R17/E131: ở app TSF-aware phím tắt đổi bố cục của Windows nuốt Shift trước key sink, chỉ key trace thấy).
+/// Gọi lại cùng phím không đổi kết quả (như auto-repeat của modifier); phím khác do `DriveKeySession` đưa session.
 #[cfg(windows)]
-fn handle_overlay_key(
-    shared: &Rc<TsfShared>,
-    ctx: Option<&ITfContext>,
-    vk: u32,
-    mods: u32,
-) -> Option<bool> {
-    if is_modifier_vk(vk) {
-        return None; // Ctrl/Shift của Ctrl+Shift+G vẫn đi qua đây
+fn observe_key_down(shared: &TsfShared, vk: u32, mods: u32) {
+    if !is_modifier_vk(vk) {
+        return;
     }
-    let visible = shared.overlay.is_visible();
-    if !visible {
-        // Panel có thể đã tự tắt (8 s / click chuột / app đổi foreground) mà
-        // watchdog không đụng được state của TIP: dọn phần còn lại để không giữ
-        // câu người dùng trong RAM và không dùng caret range cũ (S2/D12).
-        let stale = shared
-            .assist
-            .try_borrow()
-            .map(|slot| slot.is_some())
-            .unwrap_or(false);
-        if stale {
-            hide_assist_overlay(shared);
-        }
-    }
-    // Vòng 31/32: popup đến từ BÔI ĐEN (selection) — áp đơn-từ (A2 cần
-    // selection rỗng) vô nghĩa trên popup này; Enter/Alt+1..3 đều phải đi
-    // Sửa-tất-cả vùng chọn (cùng đường nút chuột), không nuốt phím oan.
-    let (selection_popup, on_demand) = shared
-        .assist
-        .try_borrow()
-        .ok()
-        .and_then(|slot| slot.as_ref().map(|a| (a.selection.is_some(), a.on_demand)))
-        .unwrap_or((false, false));
-    let kind = if on_demand {
-        PopupKind::OnDemand
-    } else if selection_popup {
-        PopupKind::Selection
-    } else {
-        PopupKind::Live
-    };
-    match overlay_action_for(vk, mods, kind) {
-        // Ctrl+Shift+G: kiểm tra lại câu + hiện overlay (không phụ thuộc overlay).
-        OverlayAction::Recall => {
-            let ctx = ctx?; // không có ctx = không xin được session → để phím đi
-            let session: ITfEditSession =
-                AssistRecallSession::new(shared.clone(), ctx.clone()).into();
-            request_sync_or_async(ctx, shared.tid, &session);
-            Some(true)
-        }
-        _ if !visible => None,
-        // ↑/↓: đổi lỗi đang chọn. Ăn phím để mũi tên không dời caret của app
-        // trong lúc panel còn neo ở vị trí cũ.
-        OverlayAction::Previous => {
-            select_assist_issue(shared, -1);
-            Some(true)
-        }
-        OverlayAction::Next => {
-            select_assist_issue(shared, 1);
-            Some(true)
-        }
-        // Enter: áp gợi ý của lỗi đang chọn (A2 — Backspace+Type, D22).
-        OverlayAction::Apply => {
-            if selection_popup {
-                super::edit_session::selection_fix_all_from_keyboard(shared);
-            } else {
-                apply_assist_suggestion(shared, ctx, selected_assist_issue(shared));
-            }
-            Some(true)
-        }
-        // Alt+1..3: áp gợi ý của lỗi thứ n (hỗ trợ cả popup thường lẫn popup selection).
-        OverlayAction::Suggestion(index) => {
-            apply_assist_suggestion(shared, ctx, index);
-            Some(true)
-        }
-        // Esc: đóng, không sửa (không để app nhận Esc).
-        OverlayAction::Close => {
-            hide_assist_overlay(shared);
-            Some(true)
-        }
-        // Gõ tiếp / chord khác: đóng panel rồi để phím đi bình thường.
-        OverlayAction::Dismiss => {
-            hide_assist_overlay(shared);
-            None
-        }
-        // R2-129: popup sống — phím gõ đi thẳng, popup giữ nguyên (lần kiểm
-        // tra kế tiếp ở ranh giới từ/Backspace cập nhật hoặc ẩn theo câu).
-        OverlayAction::Keep => None,
+    if let Ok(mut d) = shared.drive.try_borrow_mut() {
+        let _ = d.session.event(textvn_session::SessionEvent::KeyDown {
+            vk,
+            ch: 0,
+            mods,
+            now_ms: shared.now_ms(),
+        });
     }
 }
 
-/// Nhấn phím: cập nhật máy trạng thái Ctrl+Shift (gọi lại cùng phím không đổi kết quả).
+/// Ctrl+Shift+Space (preserved key) đã chuyển chế độ: session nhận cùng hợp âm để huỷ Ctrl+Shift đang chờ và ghi mốc
+/// debounce (lệnh trả về bỏ qua — chế độ đã đổi qua `toggle_vietnamese`; `vi_on` của session đồng bộ lại ở phím kế).
 #[cfg(windows)]
-fn observe_key_down(shared: &TsfShared, vk: u32, mods: u32) {
-    let mut toggle = shared.modifier_toggle.get();
-    toggle.on_key_down(
-        vk,
-        mods & MOD_CTRL != 0,
-        mods & MOD_SHIFT != 0,
-        mods & (MOD_ALT | MOD_SUPER) != 0,
-    );
-    toggle.mark_ctrl_down(std::time::Instant::now());
-    shared.modifier_toggle.set(toggle);
-    if let Ok(mut guard) = shared.shadow_session.try_borrow_mut() {
-        if let Some(sess) = guard.as_mut() {
-            let _ = sess.event(textvn_session::SessionEvent::KeyDown {
-                vk,
-                ch: 0,
-                mods,
-                now_ms: shadow_now_ms(shared),
-            });
-        }
+fn session_note_toggle_chord(shared: &TsfShared) {
+    if let Ok(mut d) = shared.drive.try_borrow_mut() {
+        let _ = d.session.event(textvn_session::SessionEvent::KeyDown {
+            vk: textvn_session::toggle::VK_SPACE,
+            ch: textvn_session::toggle::VK_SPACE,
+            mods: textvn_session::toggle::MOD_CTRL | textvn_session::toggle::MOD_SHIFT,
+            now_ms: shared.now_ms(),
+        });
     }
 }
 
@@ -804,57 +604,9 @@ fn update_assist_undo_state(shared: &TsfShared, vk: u32, mods: u32) {
     }
 }
 
-/// SF-SO pha 2c: bọc [`handle_key_legacy`] — shadow session có engine nhận cùng phím rồi so.
-#[cfg(windows)]
-fn handle_key(shared: &Rc<TsfShared>, ctx: Option<&ITfContext>, vk: u32, lparam: LPARAM) -> bool {
-    let on = shared
-        .engine_shadow
-        .try_borrow()
-        .map(|g| g.is_some())
-        .unwrap_or(false);
-    if on {
-        let vi = shared.ipc.is_enabled();
-        let terminal = shared
-            .thread
-            .try_borrow()
-            .map(|t| t.engine.is_terminal())
-            .unwrap_or(false);
-        shared.with_engine_shadow(|s| s.begin(vi, terminal));
-    }
-    let eaten = handle_key_legacy(shared, ctx, vk, lparam);
-    if on {
-        let mods = active_modifiers();
-        let ch = translate_key(vk, lparam);
-        let comp: Vec<char> = shared
-            .comp_text
-            .try_borrow()
-            .map(|t| t.clone())
-            .unwrap_or_default();
-        let vi = shared.ipc.is_enabled();
-        shared.with_engine_shadow(|s| {
-            s.key_down(
-                vk,
-                ch,
-                mods,
-                &crate::engine_shadow::Legacy {
-                    eaten,
-                    comp_after: &comp,
-                    vi_on_after: vi,
-                },
-            );
-        });
-    }
-    eaten
-}
-
 /// Xử lý 1 phím, trả `eaten`. Mọi nhánh lỗi → `false` (phím tới app nguyên vẹn).
 #[cfg(windows)]
-fn handle_key_legacy(
-    shared: &Rc<TsfShared>,
-    ctx: Option<&ITfContext>,
-    vk: u32,
-    lparam: LPARAM,
-) -> bool {
+fn handle_key(shared: &Rc<TsfShared>, ctx: Option<&ITfContext>, vk: u32, lparam: LPARAM) -> bool {
     let mods = active_modifiers();
     observe_key_down(shared, vk, mods);
 
@@ -880,29 +632,12 @@ fn handle_key_legacy(
     // AS-030/AS-031 (Mode 1 + A2): phím của overlay (↑/↓, Enter, Alt+1..3, Esc,
     // Ctrl+Shift+G). Bản đồ phím là hàm THUẦN `assist::overlay_action`; mọi lời
     // gọi TSF nằm trong edit session, không trong window proc của panel.
-    if shared.drive_on() {
-        if let Some(decided) = handle_drive_overlay_key(shared, ctx, vk, mods) {
-            return decided;
-        }
-    } else if let Some(decided) = handle_overlay_key(shared, ctx, vk, mods) {
-        shared.with_engine_shadow(|s| s.note(crate::engine_shadow::Route::Skip));
+    if let Some(decided) = handle_drive_overlay_key(shared, ctx, vk, mods) {
         return decided;
     }
 
     if is_modifier_vk(vk) {
-        if shared.drive_on() {
-            // SF-17a: session cần mọi key-down modifier (phím chuyển Ctrl+Shift, Ctrl tap) — không đổi document.
-            if let Ok(mut guard) = shared.drive.try_borrow_mut() {
-                if let Some(d) = guard.as_mut() {
-                    let _ = d.session.event(textvn_session::SessionEvent::KeyDown {
-                        vk,
-                        ch: 0,
-                        mods,
-                        now_ms: shadow_now_ms(shared),
-                    });
-                }
-            }
-        }
+        // SF-17a/E131: key-down modifier đã tới session ở `observe_key_down` (đầu hàm) — không đổi document.
         return false;
     }
 
@@ -913,7 +648,6 @@ fn handle_key_legacy(
     if is_assist_undo_chord {
         if let Some(ctx) = ctx {
             if crate::edit_session::apply_assist_undo(shared, ctx) {
-                shared.with_engine_shadow(|s| s.note(crate::engine_shadow::Route::Resync));
                 return true;
             }
         }
@@ -924,7 +658,6 @@ fn handle_key_legacy(
     // hệ thống (nhánh đó chỉ kết thúc composition rồi để app nhận phím).
     // Chỉ nuốt phím khi xin được edit session — không thì phím tới app như cũ.
     if crate::assist::is_transcode_chord(vk, mods) {
-        shared.with_engine_shadow(|s| s.note(crate::engine_shadow::Route::Resync));
         if let Some(ctx) = ctx {
             end_composition(shared, Some(ctx));
             // R2-139: app CUAS (Notepad++, ô EDIT/WinForms/Delphi) — text store
@@ -951,7 +684,6 @@ fn handle_key_legacy(
     // P12: Ctrl+Alt+E mở/đóng Bảng Emoji nhẹ (tìm kiếm không mất focus app).
     let mods_no_caps = mods & !MOD_CAPS;
     if vk == 0x45 && mods_no_caps == (MOD_CTRL | MOD_ALT) {
-        shared.with_engine_shadow(|s| s.note(crate::engine_shadow::Route::Resync));
         shared.dead_key_armed.set(false);
         end_composition(shared, ctx);
         shared.reset_engine();
@@ -959,7 +691,6 @@ fn handle_key_legacy(
         return true;
     }
     if shared.emoji_picker.is_visible() {
-        shared.with_engine_shadow(|s| s.note(crate::engine_shadow::Route::Skip));
         // Phím tắt hệ thống (Alt+Tab, Ctrl+C, Win+D...): đóng bảng Emoji và nhả phím cho OS/app.
         if (mods & (MOD_CTRL | MOD_ALT | MOD_SUPER)) != 0 {
             shared.emoji_picker.hide();
@@ -993,7 +724,6 @@ fn handle_key_legacy(
         return true;
     }
     if vk == 0x4D && mods_no_caps == (MOD_CTRL | MOD_SHIFT) {
-        shared.with_engine_shadow(|s| s.note(crate::engine_shadow::Route::Resync));
         shared.dead_key_armed.set(false);
         end_composition(shared, ctx);
         shared.reset_engine();
@@ -1001,7 +731,6 @@ fn handle_key_legacy(
         return true;
     }
     if vk == 0x4D && mods_no_caps == (MOD_CTRL | MOD_ALT) {
-        shared.with_engine_shadow(|s| s.note(crate::engine_shadow::Route::Resync));
         shared.dead_key_armed.set(false);
         end_composition(shared, ctx);
         shared.reset_engine();
@@ -1037,12 +766,12 @@ fn handle_key_legacy(
         return false;
     }
 
-    let Some(vi_on) = shared.engine_mode() else {
+    if shared.engine_mode().is_none() {
         shared.dead_key_armed.set(false);
         end_composition(shared, ctx);
         shared.reset_engine();
         return false;
-    };
+    }
 
     let ch = if is_math_altgr {
         let direct = translate_key(vk, lparam);
@@ -1065,7 +794,6 @@ fn handle_key_legacy(
         // R2-161: terminal do hook sở hữu theo exe (MobaXterm, MoTTY, PuTTY…) không có composition inline → nhường.
         if shared.hook_owned.get() {
             // SF-SO: ô do hook sở hữu — năng lực OS, phím không tới session.
-            shared.with_engine_shadow(|s| s.note(crate::engine_shadow::Route::Resync));
             if trace::enabled() {
                 trace::event(shared.tid, format_args!("skip hook-owned app"));
             }
@@ -1082,7 +810,6 @@ fn handle_key_legacy(
             ctx_blocked,
         ) {
             // SF-SO: focus không phải ô nhập văn bản — năng lực OS, phím không tới session.
-            shared.with_engine_shadow(|s| s.note(crate::engine_shadow::Route::Resync));
             if trace::enabled() {
                 // S2/G8: chỉ ghi tên lớp cửa sổ và cờ context (không bao giờ ghi nội dung gõ).
                 trace::event(
@@ -1099,50 +826,26 @@ fn handle_key_legacy(
             return false;
         }
     }
-    if !shared.drive_on() && !shared.is_composing() && !key.needs_session_when_idle() {
-        // Backspace/Esc/điều hướng khi không composing: chỉ cho engine dọn trạng thái.
-        // E62: nếu engine nuốt phím (vd. Esc huỷ math chord `` ` `` đang arm), trả `true`
-        // để Esc không đóng hộp thoại của app.
-        if let Ok(mut thread) = shared.thread.try_borrow_mut() {
-            thread.engine.set_enabled(vi_on);
-            match thread.engine.key_event_raw(vk, key.engine_ch(), mods) {
-                Ok(r) if r.action == ACTION_PASS && (r.flags & IME_FLAG_CONSUMED) != 0 => {
-                    return true;
-                }
-                Ok(r) if r.action == ACTION_PASS => {}
-                _ => thread.engine.reset(),
-            }
-        }
-        return false;
-    }
-
     let Some(ctx) = ctx else {
         return false;
     };
     let result = Rc::new(Cell::new(None));
-    let session: ITfEditSession = if shared.drive_on() {
-        // SF-17a: session điều khiển — phím thô (ký tự theo layout) như bóng session nhận.
-        crate::edit_session::DriveKeySession::new(
-            shared.clone(),
-            ctx.clone(),
-            vk,
-            translate_key(vk, lparam),
-            mods,
-            result.clone(),
-        )
-        .into()
-    } else {
-        KeyEditSession::new(shared.clone(), ctx.clone(), vk, mods, key, result.clone()).into()
-    };
+    // SF-17a: session điều khiển — phím thô (ký tự theo layout).
+    let session: ITfEditSession = crate::edit_session::DriveKeySession::new(
+        shared.clone(),
+        ctx.clone(),
+        vk,
+        translate_key(vk, lparam),
+        mods,
+        result.clone(),
+    )
+    .into();
     // SAFETY: ctx hợp lệ; session đồng bộ để biết `eaten` trước khi trả lời TSF.
     let hr = unsafe { ctx.RequestEditSession(shared.tid, &session, TF_ES_SYNC | TF_ES_READWRITE) };
     match (hr, result.get()) {
         (Ok(code), Some(eaten)) if code.is_ok() => eaten,
         // Không được cấp lock đồng bộ: engine chưa thấy phím → không lệch buffer.
-        _ => {
-            shared.with_engine_shadow(|s| s.note(crate::engine_shadow::Route::Resync));
-            false
-        }
+        _ => false,
     }
 }
 
