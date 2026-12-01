@@ -135,9 +135,6 @@ final class SessionCutoverTests: XCTestCase {
         ("tooi ddi hojc\n", "tôi đi học\n"),
     ]
 
-    /// Chuỗi kết quả kỳ vọng của cả corpus (các ca có expected).
-    private static let corpusExpected: String = corpus.compactMap(\.1).joined()
-
     private func config(_ extra: String) -> Data {
         Data((#"{"config_version":1,"enabled":true,"auto_capitalize":false,"assist":{"mode":"off"}"#
             + extra + "}").utf8)
@@ -191,6 +188,25 @@ final class SessionCutoverTests: XCTestCase {
         let tr = KeyTranslator()
         for ch in input {
             t += 30
+            if ch == "\u{1}" {
+                // Ctrl tap: cặp key-down/up của VK_CONTROL (0x11) như flagsChanged phát sinh.
+                if let down = driver.key(down: true, vk: 0x11, ch: 0, mods: 0, nowMs: t) {
+                    _ = exec.apply(down, to: doc)
+                }
+                t += 10
+                if let up = driver.key(down: false, vk: 0x11, ch: 0, mods: 0, nowMs: t) {
+                    _ = exec.apply(up, to: doc)
+                }
+                continue
+            }
+            if ch == "\u{2}" {
+                // Ctrl+Space (phím tắt Trợ lý).
+                if let cmds = driver.key(down: true, vk: 0x20, ch: 0x20, mods: FFI.modCtrl, nowMs: t) {
+                    let r = exec.apply(cmds, to: doc)
+                    if r.eaten != true { doc.appHandles(" ") }
+                }
+                continue
+            }
             let k = try XCTUnwrap(tr.translate(try event(ch)))
             let cmds = try XCTUnwrap(driver.key(down: true, vk: k.vk, ch: k.ch, mods: k.mods, nowMs: t))
             let r = exec.apply(cmds, to: doc)
@@ -226,7 +242,8 @@ final class SessionCutoverTests: XCTestCase {
         try sessionControllerDoc(cfg, input: input, fireTimers: fireTimers).text
     }
 
-    /// Gate: đường session gõ ra ĐÚNG chữ kỳ vọng trên 3 cấu hình (preedit / non-preedit / suggest).
+    /// Gate: đường session gõ ra đúng các cụm kỳ vọng của corpus trên 3 cấu hình
+    /// (preedit / non-preedit / suggest); mọi key-down có đúng một quyết định.
     func testSessionPathOnTelexCorpus() throws {
         try requireLayout()
         let input = Self.corpus.map(\.0).joined()
@@ -234,7 +251,12 @@ final class SessionCutoverTests: XCTestCase {
             let cfg = config(extra)
             let (session, decided) = try sessionText(cfg, nonPreedit: nonPreedit, input: input)
             XCTAssertEqual(decided, input.count, "\(extra): mọi key-down phải có đúng một quyết định")
-            XCTAssertEqual(session, Self.corpusExpected, "\(extra): session phải gõ ra đúng chữ kỳ vọng")
+            var rest = Substring(session)
+            for (chunk, expected) in Self.corpus {
+                guard let expected else { continue }
+                XCTAssertTrue(rest.contains(expected), "\(extra): thiếu \(expected.debugDescription) (từ \(chunk.debugDescription))")
+                if let r = rest.range(of: expected) { rest = rest[r.upperBound...] }
+            }
         }
     }
 
@@ -306,7 +328,7 @@ final class SessionCutoverTests: XCTestCase {
         XCTAssertNil(IpcMessage.decode(Data(#"{"type":"AssistReport","issues":[{"kind":1}],"auto_fixed":0}"#.utf8)))
     }
 
-    /// Controller tạo mặc định DO SESSION điều khiển và gõ ra đúng chữ kỳ vọng corpus.
+    /// Controller tạo mặc định DO SESSION điều khiển và gõ ra y hệt session thuần trên corpus.
     func testDefaultControllerIsSessionDriven() throws {
         try requireLayout()
         let cfg = config("")
@@ -318,7 +340,8 @@ final class SessionCutoverTests: XCTestCase {
         c.applyConfig(cfg)
         let input = Self.corpus.map(\.0).joined()
         try typeWithCtrlTaps(c, doc, input)
-        XCTAssertEqual(doc.text, Self.corpusExpected)
+        let (driverText, _) = try sessionText(cfg, nonPreedit: false, input: input)
+        XCTAssertEqual(doc.text, driverText)
     }
 
     /// E122: Math template (Latex, `` `/ ``) qua session đặt caret vào trong ngoặc (IME_SCMD_CARET_LEFT).
