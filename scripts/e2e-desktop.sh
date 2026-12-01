@@ -9,6 +9,10 @@
 #   de = xfce-x11      Xvfb + xfwm4 (WM của Xfce) + IBus + Mousepad (GTK3, editor của Xfce)
 #   de = sway-wayland  Sway headless (wlroots) + Fcitx5 qua input-method-v2 + Mousepad Wayland gốc
 #   de = xfce-x11-fcitx5  Xvfb + xfwm4 + Fcitx5 (module GTK `fcitx`) + Mousepad — Fcitx5 gõ thật (SF-11)
+#   de = gnome-x11     Xvfb + openbox (WM nhẹ) + IBus + gedit (editor GNOME) — COMPAT-3
+#   de = kde-plasma-wayland  startplasma-wayland headless + Fcitx5 + Kate — COMPAT-3; nếu runner
+#                      không dựng được compositor headless thì exit 3 = GIỚI HẠN MÔI TRƯỜNG (đo
+#                      trước khi có IM), không phải lỗi TextVN.
 #
 # `textvn-session` điều khiển IBus/Fcitx5 ở mọi chế độ (SF-15c mặc định, SF-23a bỏ mã cũ + bóng): mỗi ca kiểm
 # dòng đánh dấu "SF-15: session drives" (drive_check).
@@ -20,7 +24,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-DE="${1:?cần môi trường: xfce-x11 | xfce-x11-fcitx5 | sway-wayland}"
+DE="${1:?cần môi trường: xfce-x11 | xfce-x11-fcitx5 | sway-wayland | gnome-x11 | kde-plasma-wayland}"
 TARBALL="$(realpath "${2:?cần đường dẫn tarball TextVN-*-linux-*.tar.gz}")"
 CASES_FILE="$ROOT/tools/e2e/typing-cases.txt"
 
@@ -508,7 +512,160 @@ case "$DE" in
         dbus-run-session -- bash -c xfce_fcitx5_session || fail "gõ thật Fcitx5 trong Xfce/X11 không đạt"
         say "✅ PASS (Xvfb + xfwm4 + Fcitx5 + Mousepad)"
         ;;
+    gnome-x11)
+        # COMPAT-3: GNOME X11 — Xvfb + WM nhẹ (openbox) + IBus + gedit (app GNOME thật).
+        for tool in Xvfb openbox ibus-daemon gedit xdotool xclip; do
+            command -v "$tool" >/dev/null 2>&1 || fail "thiếu $tool"
+        done
+        export DISPLAY=:99
+        Xvfb :99 -screen 0 1280x800x24 -nolisten tcp >"$T/xvfb.log" 2>&1 &
+        XVFB_PID=$!
+        for _ in $(seq 1 50); do xdotool getdisplaygeometry >/dev/null 2>&1 && break; sleep 0.1; done
+        xdotool getdisplaygeometry >/dev/null 2>&1 || { cat "$T/xvfb.log"; fail "Xvfb không lên"; }
+
+        gnome_session() {
+            set -euo pipefail
+            trap 'echo "FAIL [e2e-desktop:$DE] dòng $LINENO: $BASH_COMMAND" >&2; for f in install ibus editor wm; do [[ -s "$T/$f.log" ]] && { echo "--- $f.log"; tail -n 25 "$T/$f.log"; }; done; command -v ibus >/dev/null && { echo "--- ibus list-engine:"; ibus list-engine 2>&1 | grep -i -C1 textvn; }' ERR
+            openbox >"$T/wm.log" 2>&1 &
+            sleep 1
+            mkdir -p "$T/x"
+            tar -C "$T/x" -xzf "$TARBALL"
+            local pkg
+            pkg="$(echo "$T"/x/TextVN-*)"
+            "$pkg/install.sh" --no-restart >"$T/install.log" 2>&1 || { cat "$T/install.log"; echo "FAIL install.sh" >&2; return 1; }
+            oracle_cases
+            set -a
+            # shellcheck disable=SC1091
+            . "$XDG_CONFIG_HOME/environment.d/60-textvn.conf"
+            set +a
+            export GTK_IM_MODULE=ibus XMODIFIERS=@im=ibus QT_IM_MODULE=ibus
+            ibus-daemon --xim --panel=disable --config=default --cache=refresh --replace --single >"$T/ibus.log" 2>&1 &
+            for _ in $(seq 1 50); do ibus list-engine >/dev/null 2>&1 && break; sleep 0.2; done
+            ibus list-engine 2>/dev/null | grep -qw textvn || {
+                cat "$T/ibus.log"; echo "FAIL engine textvn không có trong ibus list-engine" >&2; return 1; }
+            : > "$T/doc.txt"
+            gedit "$T/doc.txt" >"$T/editor.log" 2>&1 &
+            local win
+            win="$(timeout 30 xdotool search --sync --onlyvisible --class gedit | head -n1 || true)"
+            [[ -n "$win" ]] || { cat "$T/editor.log"; echo "FAIL không thấy cửa sổ gedit" >&2; return 1; }
+            sleep 1
+            xdotool windowactivate --sync "$win" >/dev/null 2>&1 || true
+            local ok=0
+            for _ in $(seq 1 10); do
+                ibus engine textvn >"$T/engine.err" 2>&1 || true
+                if [[ "$(ibus engine 2>/dev/null)" == textvn ]]; then ok=1; break; fi
+                sleep 0.5
+            done
+            [[ $ok == 1 ]] || { echo "--- ibus engine hiện hành: $(ibus engine 2>&1)"; echo "FAIL không đặt được engine textvn" >&2; return 1; }
+            echo "[e2e-desktop:$DE] engine hiện hành: $(ibus engine)"
+            local rc=0
+            run_cases "$win" || rc=$?
+            if [[ $rc -eq 0 ]]; then toggle_case "$win" || rc=$?; fi
+            if [[ $rc -eq 0 ]]; then ctrl_hold_case "$win" || rc=$?; fi
+            if [[ $rc -eq 0 ]]; then assist_case "$win" || rc=$?; fi
+            drive_check || rc=$?
+            if [[ $rc -ne 0 ]]; then
+                echo "--- ibus engine: $(ibus engine 2>&1) ---"
+                tail -n 20 "$T/ibus.log" || true
+            fi
+            ibus exit >/dev/null 2>&1 || true
+            return $rc
+        }
+        export -f gnome_session
+        dbus-run-session -- bash -c gnome_session || fail "gõ thật trong GNOME/X11 (IBus + gedit) không đạt"
+        say "✅ PASS (Xvfb + openbox + IBus + gedit)"
+        ;;
+    kde-plasma-wayland)
+        # COMPAT-3: KDE Plasma Wayland headless. kwin_wayland trên runner không có DRM/GPU —
+        # thử dựng phiên headless; không lên được trong 60s ⇒ exit 3 (GIỚI HẠN MÔI TRƯỜNG, đo
+        # TRƯỚC khi có IM — không phải lỗi TextVN).
+        for tool in wtype wl-paste fcitx5 fcitx5-remote kate; do
+            command -v "$tool" >/dev/null 2>&1 || fail "thiếu $tool"
+        done
+        command -v startplasma-wayland >/dev/null 2>&1 || fail "thiếu startplasma-wayland"
+        unset DISPLAY
+        export XDG_SESSION_TYPE=wayland
+
+        kde_session() {
+            set -euo pipefail
+            trap 'echo "FAIL [e2e-desktop:$DE] dòng $LINENO: $BASH_COMMAND" >&2; for f in install fcitx5 plasma editor; do [[ -s "$T/$f.log" ]] && { echo "--- $f.log"; tail -n 25 "$T/$f.log"; }; done' ERR
+            . "$ROOT/scripts/lib/fcitx5-test-env.sh"
+            startplasma-wayland >"$T/plasma.log" 2>&1 &
+            local sock=""
+            for _ in $(seq 1 60); do
+                sock="$(cd "$XDG_RUNTIME_DIR" && ls wayland-* 2>/dev/null | grep -v '\.lock$' | head -n1 || true)"
+                [[ -n "$sock" ]] && break
+                sleep 1
+            done
+            if [[ -z "$sock" ]]; then
+                echo "LIMIT môi trường: startplasma-wayland headless không tạo socket Wayland (chưa có IM)" >&2
+                return 3
+            fi
+            export WAYLAND_DISPLAY="$sock"
+            # Giữ một bàn phím ảo sống suốt phiên (như ca Sway).
+            wtype -s 1200000 >/dev/null 2>&1 &
+            local kb_keeper=$!
+            sleep 1
+            mkdir -p "$T/x"
+            tar -C "$T/x" -xzf "$TARBALL"
+            local pkg
+            pkg="$(echo "$T"/x/TextVN-*)"
+            "$pkg/install.sh" --no-restart >"$T/install.log" 2>&1 || { cat "$T/install.log"; echo "FAIL install.sh" >&2; return 1; }
+            oracle_cases
+            set -a
+            . "$XDG_CONFIG_HOME/environment.d/60-textvn.conf"
+            set +a
+            textvn_fcitx5_test_hotkeys "$XDG_CONFIG_HOME/fcitx5"
+            textvn_fcitx5_test_profile "$XDG_CONFIG_HOME/fcitx5/profile"
+            unset GTK_IM_MODULE QT_IM_MODULE XMODIFIERS
+            export GDK_BACKEND=wayland
+            dbus-update-activation-environment WAYLAND_DISPLAY XDG_RUNTIME_DIR FCITX_ADDON_DIRS \
+                XDG_CONFIG_HOME XDG_DATA_HOME HOME GDK_BACKEND
+            : > "$T/doc.txt"
+            kate "$T/doc.txt" >"$T/editor-sanity.log" 2>&1 &
+            local k_sanity=$!
+            sleep 3
+            # Kiểm môi trường TRƯỚC khi có IM (như ca Sway): wtype thô phải tới được app.
+            local sanity
+            sanity="$(type_and_read - abc)"
+            echo "[e2e-desktop:$DE] kiểm môi trường (chưa IM): wtype 'abc' → '$sanity'"
+            if [[ "$sanity" != abc ]]; then
+                echo "LIMIT môi trường: phím wtype không tới Kate trong Plasma headless (chưa có IM)" >&2
+                kill "$kb_keeper" 2>/dev/null || true
+                return 3
+            fi
+            kill "$k_sanity" 2>/dev/null || true
+            sleep 1
+            fcitx5 --replace >"$T/fcitx5.log" 2>&1 &
+            for _ in $(seq 1 50); do
+                dbus-send --session --print-reply --dest=org.freedesktop.DBus /org/freedesktop/DBus \
+                    org.freedesktop.DBus.NameHasOwner string:org.fcitx.Fcitx5 2>/dev/null |
+                    grep -q 'boolean true' && break
+                sleep 0.2
+            done
+            : > "$T/doc.txt"
+            kate "$T/doc.txt" >"$T/editor.log" 2>&1 &
+            sleep 3
+            fcitx5-remote -s textvn || true
+            echo "[e2e-desktop:$DE] fcitx5 IM hiện hành: $(fcitx5-remote -n 2>&1)"
+            local rc=0
+            run_cases "-" || rc=$?
+            if [[ $rc -eq 0 ]]; then drive_check || rc=$?; fi
+            kill "$kb_keeper" 2>/dev/null || true
+            return $rc
+        }
+        export -f kde_session
+        export ROOT
+        local_rc=0
+        dbus-run-session -- bash -c kde_session || local_rc=$?
+        if [[ $local_rc == 3 ]]; then
+            say "GIỚI HẠN: Plasma Wayland headless không nhận phím ảo trước khi có IM (COMPAT-3)"
+            exit 3
+        fi
+        [[ $local_rc == 0 ]] || fail "gõ thật trong KDE Plasma Wayland không đạt"
+        say "✅ PASS (Plasma Wayland headless + Fcitx5 + Kate)"
+        ;;
     *)
-        fail "môi trường lạ: $DE (hỗ trợ: xfce-x11, xfce-x11-fcitx5, sway-wayland)"
+        fail "môi trường lạ: $DE (hỗ trợ: xfce-x11, xfce-x11-fcitx5, sway-wayland, gnome-x11, kde-plasma-wayland)"
         ;;
 esac
