@@ -4944,9 +4944,9 @@
     "semantic_hash": ""
   },
   "assist/src/document.rs": {
-    "mtime": 1796131344.4308486,
-    "seen": 1796131409.059109,
-    "ast_hash": "c1cfc2f91d6b70bf16a006b60c71d89e",
+    "mtime": 1796131873.2926123,
+    "seen": 1796131965.1884077,
+    "ast_hash": "246dfd1ff90ea6db9bbc05d1baa1af31",
     "semantic_hash": ""
   },
   "assist/tests/sel1_document.rs": {

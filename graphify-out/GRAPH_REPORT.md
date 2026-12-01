@@ -1,7 +1,7 @@
 # Graph Report - TextVN-sel1-work  (2026-12-01)
 
 ## Corpus Check
-- 768 files · ~1,535,917 words
+- 768 files · ~1,535,911 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 587 file(s) not represented in the graph (top: .jsonl 254, .keys 250, (none) 18)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `42fe8c79`
+- Built from commit: `d3fde8d2`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
