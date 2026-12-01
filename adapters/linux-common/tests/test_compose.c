@@ -184,7 +184,8 @@ static void test_document_fix_selection_pnb(void) {
     assert(fixed != NULL && fixed_len == strlen(fixed));
     assert(strstr(fixed, "\xf0\x9f\x9a\x80 T\xc3\xb4i \xc4\x91i h\xe1\xbb\x8d" "c") != NULL);
     assert(strstr(fixed, "https://example.com/a.b") != NULL);
-    assert(strstr(fixed, "Xem b\xc3\xa1o c\xc3\xa1o") != NULL);
+    assert(strstr(fixed, "H\xc3\xb4m nay tr\xe1\xbb\x9di") != NULL);
+    assert(strstr(fixed, "ph\xc3\xa1p v\xc3\xa0") != NULL);
     free(fixed);
     fixed = NULL;
 
