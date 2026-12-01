@@ -672,9 +672,9 @@
     "semantic_hash": ""
   },
   "docs/00-WORKFLOW.md": {
-    "mtime": 1796106548.020033,
-    "seen": 1796113193.4077003,
-    "ast_hash": "658f3a6f732a1c1de1c588e5a5f0a697",
+    "mtime": 1796130585.6153405,
+    "seen": 1796130752.813243,
+    "ast_hash": "987a68558e447bfbb362c2dd574c16e7",
     "semantic_hash": ""
   },
   "docs/compliance/naming-check.md": {
@@ -762,9 +762,9 @@
     "semantic_hash": ""
   },
   "docs/specs/project-common-errors.md": {
-    "mtime": 1796106548.0240316,
-    "seen": 1796113193.4077003,
-    "ast_hash": "978ace191f11f20297c4d32f3a3a4a6f",
+    "mtime": 1796130585.6185815,
+    "seen": 1796130752.8212788,
+    "ast_hash": "9ac390972c2bd8dc2ef9f082a5bf1be8",
     "semantic_hash": ""
   },
   "docs/specs/uia-spike.md": {
@@ -822,9 +822,9 @@
     "semantic_hash": ""
   },
   "tray/src/lib.rs": {
-    "mtime": 1795861232.8205101,
-    "seen": 1796113193.4077003,
-    "ast_hash": "548a6ec2d772ddea3857534ab0f64453",
+    "mtime": 1796130585.644325,
+    "seen": 1796130752.7965636,
+    "ast_hash": "8273c8f321c4d9a1c4385a43c578d011",
     "semantic_hash": ""
   },
   "tray/src/main.rs": {
@@ -1476,9 +1476,9 @@
     "semantic_hash": ""
   },
   "adapters/windows-tsf/src/compose.rs": {
-    "mtime": 1796108800.9138074,
-    "seen": 1796113193.4077003,
-    "ast_hash": "636ef4f85a7872a529849ddbbdb9f47a",
+    "mtime": 1796130585.6123083,
+    "seen": 1796130752.7630694,
+    "ast_hash": "a3d4a51c5c895464f9bdbe6f3e5c4c9e",
     "semantic_hash": ""
   },
   "adapters/windows-tsf/src/replay.rs": {
@@ -2232,9 +2232,9 @@
     "semantic_hash": ""
   },
   "AGENTS.md": {
-    "mtime": 1796106548.016065,
-    "seen": 1796113193.4077003,
-    "ast_hash": "7aa5f0d91f02950cb6960bc8d54040a9",
+    "mtime": 1796130585.6098466,
+    "seen": 1796130752.800656,
+    "ast_hash": "c20273aa00c2d8f389c7330c71ca88c7",
     "semantic_hash": ""
   },
   "tools/release/publish-aur.sh": {
@@ -3114,9 +3114,9 @@
     "semantic_hash": ""
   },
   "scripts/clean-target.ps1": {
-    "mtime": 1796085629.10921,
-    "seen": 1796113193.4077003,
-    "ast_hash": "6c8267dce06cbba0e9312f589bbbeaa9",
+    "mtime": 1796130585.6230867,
+    "seen": 1796130752.7851353,
+    "ast_hash": "db0cff5fe6e44c41ff5712fe3842db78",
     "semantic_hash": ""
   },
   "config/tests/dream_consolidation.rs": {
@@ -3714,9 +3714,9 @@
     "semantic_hash": ""
   },
   "session/src/toggle.rs": {
-    "mtime": 1795870003.5277705,
-    "seen": 1796113193.4077003,
-    "ast_hash": "8704604f782b1e29c3a48a8f7b4a4d95",
+    "mtime": 1796130585.6255412,
+    "seen": 1796130752.7877746,
+    "ast_hash": "b458e95c85e4a6a1c3b00ba5d95938f4",
     "semantic_hash": ""
   },
   "session/src/toggle_corpus.rs": {
@@ -4074,9 +4074,9 @@
     "semantic_hash": ""
   },
   "docs/specs/regression-index.md": {
-    "mtime": 1796108800.9178224,
-    "seen": 1796113193.4077003,
-    "ast_hash": "9b5b02771659a30d851657124657eec5",
+    "mtime": 1796130585.6209269,
+    "seen": 1796130752.8212788,
+    "ast_hash": "af92a812ecae1fe2eb82e0a12ecb8a07",
     "semantic_hash": ""
   },
   "tools/e2e/typing-cases.txt": {
@@ -4914,9 +4914,33 @@
     "semantic_hash": ""
   },
   "docs/10-shared/P0-10-EXECUTION-PLAN-2026-12-01.md": {
-    "mtime": 1796128701.0835805,
-    "seen": 1796128818.8008866,
-    "ast_hash": "daecf30df9fe08113c9c88831dcfd3f3",
+    "mtime": 1796130712.0081732,
+    "seen": 1796130752.813243,
+    "ast_hash": "58f428d012c2d968b1bcd226ca397ee5",
+    "semantic_hash": ""
+  },
+  "session/tests/toggle_debounce_pnb.rs": {
+    "mtime": 1796130585.6395614,
+    "seen": 1796130752.7898757,
+    "ast_hash": "f36462901c383ca99b7b7287134e3c27",
+    "semantic_hash": ""
+  },
+  ".github/workflows/perf-baseline-sync.yml": {
+    "mtime": 1796130691.0108066,
+    "seen": 1796130752.800656,
+    "ast_hash": "64ec520a91269ff555408a79c062fcd7",
+    "semantic_hash": ""
+  },
+  "coordination/changes/AUTOBASE.md": {
+    "mtime": 1796130712.0251865,
+    "seen": 1796130752.804925,
+    "ast_hash": "ebc01a3c1c371c559f2500e6ad54a4f1",
+    "semantic_hash": ""
+  },
+  "docs/specs/test-matrix-pnb.md": {
+    "mtime": 1796130585.6209269,
+    "seen": 1796130752.8212788,
+    "ast_hash": "bee170cf69b276a3912bc7d8cdabb053",
     "semantic_hash": ""
   }
 }
