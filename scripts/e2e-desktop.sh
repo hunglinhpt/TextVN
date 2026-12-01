@@ -102,6 +102,11 @@ export -f run_cases
 toggle_case() {
     local win="$1" got
     xdotool windowactivate --sync "$win" >/dev/null 2>&1 || true
+    sleep 1
+    # Đánh thức input context (GNOME Shell/headless có thể focus muộn): gõ rồi xoá 1 ký tự.
+    xdotool type --delay 90 -- "x"
+    xdotool key BackSpace
+    sleep 0.3
     xdotool key --clearmodifiers ctrl+a Delete
     sleep 0.3
     xdotool key ctrl+shift
@@ -618,7 +623,7 @@ case "$DE" in
             set +a
             textvn_fcitx5_test_hotkeys "$XDG_CONFIG_HOME/fcitx5"
             textvn_fcitx5_test_profile "$XDG_CONFIG_HOME/fcitx5/profile"
-            export GTK_IM_MODULE=fcitx XMODIFIERS=@im=fcitx QT_IM_MODULE=fcitx
+            export GTK_IM_MODULE=fcitx XMODIFIERS=@im=fcitx5 QT_IM_MODULE=fcitx5
             export TEXTVN_ASSIST_DEBUG=1
             fcitx5 --replace >"$T/fcitx5.log" 2>&1 &
             for _ in $(seq 1 50); do
