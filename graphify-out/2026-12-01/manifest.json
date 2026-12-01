@@ -2202,9 +2202,9 @@
     "semantic_hash": ""
   },
   ".github/workflows/ci-linux.yml": {
-    "mtime": 1796086402.395073,
-    "seen": 1796088057.4231184,
-    "ast_hash": "4dcbc736df780cc19aff33847a0a2879",
+    "mtime": 1796096151.118559,
+    "seen": 1796097629.0102034,
+    "ast_hash": "ae1b1794d655ddb3e85eba257814c3aa",
     "semantic_hash": ""
   },
   ".github/workflows/ci-windows.yml": {
@@ -3708,9 +3708,9 @@
     "semantic_hash": ""
   },
   "scripts/e2e-desktop.sh": {
-    "mtime": 1796040505.1559484,
-    "seen": 1796088057.4231184,
-    "ast_hash": "7528d418d9f0de0145723c461f695f82",
+    "mtime": 1796096140.5251143,
+    "seen": 1796097628.9940164,
+    "ast_hash": "842163576346bbfa6891644b2bd3d765",
     "semantic_hash": ""
   },
   "scripts/lib/fcitx5-test-env.sh": {
@@ -3960,9 +3960,9 @@
     "semantic_hash": ""
   },
   "coordination/changes/COMPAT-3.md": {
-    "mtime": 1795864216.2555363,
-    "seen": 1796088057.4231184,
-    "ast_hash": "ec874755423cdd40cf5d3b62eda4bb77",
+    "mtime": 1796096170.026267,
+    "seen": 1796097629.0153525,
+    "ast_hash": "3e0ae1d54c47a7793216a0a510e7d899",
     "semantic_hash": ""
   },
   "coordination/changes/FIX-V53.md": {
