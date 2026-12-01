@@ -138,6 +138,7 @@
 | E125 | project-common-errors | `test:adapters/linux-common/tests/test_drive.c::test_assist_kill_switch_e125` · `test:session/tests/assist_kill_switch.rs::sf16c_kill_switch_tat_khong_hen_tu_sua_va_bat_lai_nhu_cu` |
 | E126 | project-common-errors | `test:adapters/linux-wayland-im/src/tray.rs::wl2_poll_state_ghi_doc_va_hap_thu` · `test:adapters/linux-wayland-im/tests/apply.rs::wl2_bao_cao_tro_ly_va_che_do_den_khay` · `gate:tools/e2e/wayland-im-e2e.sh` |
 | E127 | project-common-errors | `gate:.github/workflows/ci-aur.yml` · `gate:.github/workflows/ci-linux.yml` |
+| E128 | project-common-errors | `process:job macOS bị huỷ không runner (runner_name rỗng, 0 step) — gh run rerun --failed tới khi xanh, không sửa mã, không tag khi ci-macos chưa xanh (G16)` |
 | R1 | release-process | `process:sự cố phát hành — xử lý theo bảng R ở docs/release/release-process.md` |
 | R2 | release-process | `process:sự cố phát hành — xử lý theo bảng R ở docs/release/release-process.md` |
 | R2-100 | CHANGELOG | `test:cli/src/register.rs::languages_added_by_textvn_are_tracked_and_removed_only_when_unused` |
