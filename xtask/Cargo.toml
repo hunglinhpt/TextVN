@@ -26,3 +26,8 @@ textvn-board = { path = "../board" }
 [[bin]]
 name = "xtask"
 path = "src/main.rs"
+
+# EMOJI-3: sinh danh mục emoji đầy đủ từ CLDR (vi+en) — chạy riêng để không đụng main.rs.
+[[bin]]
+name = "gen-emoji"
+path = "src/bin/gen_emoji.rs"

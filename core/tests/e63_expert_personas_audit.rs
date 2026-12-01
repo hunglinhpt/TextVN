@@ -562,6 +562,7 @@ fn view4_cross_feature_math_emoji_and_bilingual_mix() {
         &mut e,
         "Chaof Sirr :smile: :fire: :firre: :star: :starr: x`^2 + \\alpha = =2+3= ",
     );
+    // EMOJI-3: shortcode `smile` giữ 😄 (API công khai p12: `:smile:` -> 😄)
     assert_eq!(out, "Chào Sir 😄 🔥 🔥 ⭐ ⭐ x² + α = 5 ");
 
     // Trong math span `$...$`, dấu `:` KHÔNG mở emoji shortcode
