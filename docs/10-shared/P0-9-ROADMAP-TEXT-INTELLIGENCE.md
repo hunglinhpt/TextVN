@@ -11,6 +11,8 @@
 1. **Xong plan cũ trước** (§1): phát hành v0.2.102 → SF-23b-2 → LOOP-5d → QA-PNB (theo lô, song song) → COMPAT-3 (vibe-e59,
    review chặt).
 2. Sau đó mới tính năng mới theo §3, **SEL (văn bản bôi đen + menu chuột phải) là ưu tiên số 1** (chủ repo nêu đích danh).
+3. **Đã chốt** (HY-PLAN-2026-12-01 → A, G28, phiếu 2/3): plan thực thi chi tiết cho 5 đề xuất
+   (HY-P0-9, HY-GNOME-WL, HY-AUTOBASE, HY-KDE-WL, HY-B23) ở `docs/10-shared/P0-10-EXECUTION-PLAN-2026-12-01.md`.
 3. Mọi thẻ: G22 (nghiệp vụ chỉ trong `core/`/`assist/`/`textvn-session`, adapter chỉ khai thác OS), G19 (Dream RSI không
    tụt), G8 (không log chữ gõ), QA-PNB (test dương/âm/biên trong cùng commit), G20 (phát hành đủ quy trình).
 
