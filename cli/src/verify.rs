@@ -308,25 +308,6 @@ fn abi_constants() -> Vec<(&'static str, i64)> {
         ("IME_ACHECK_ON_DEMAND", IME_ACHECK_ON_DEMAND as i64),
         ("IME_ACHECK_FRAGMENT", IME_ACHECK_FRAGMENT as i64),
         ("IME_ACHECK_IDLE", IME_ACHECK_IDLE as i64),
-        // SF-10: bộ so shadow một nguồn.
-        ("IME_SHADOW_POLICY_TSF", IME_SHADOW_POLICY_TSF as i64),
-        ("IME_SHADOW_POLICY_LINUX", IME_SHADOW_POLICY_LINUX as i64),
-        ("IME_SHADOW_POLICY_IMK", IME_SHADOW_POLICY_IMK as i64),
-        ("IME_SHADOW_ROUTE_FEED", IME_SHADOW_ROUTE_FEED as i64),
-        (
-            "IME_SHADOW_ROUTE_FEED_RESYNC",
-            IME_SHADOW_ROUTE_FEED_RESYNC as i64,
-        ),
-        ("IME_SHADOW_ROUTE_SKIP", IME_SHADOW_ROUTE_SKIP as i64),
-        ("IME_SHADOW_ROUTE_RESYNC", IME_SHADOW_ROUTE_RESYNC as i64),
-        ("IME_SHADOW_F_EATEN", IME_SHADOW_F_EATEN as i64),
-        ("IME_SHADOW_F_DELETE", IME_SHADOW_F_DELETE as i64),
-        ("IME_SHADOW_F_COMMIT", IME_SHADOW_F_COMMIT as i64),
-        ("IME_SHADOW_F_PREEDIT", IME_SHADOW_F_PREEDIT as i64),
-        ("IME_SHADOW_F_MODE", IME_SHADOW_F_MODE as i64),
-        ("IME_SHADOW_F_GHOST", IME_SHADOW_F_GHOST as i64),
-        ("IME_SHADOW_F_ASSIST", IME_SHADOW_F_ASSIST as i64),
-        ("IME_SHADOW_NOT_COMPARED", IME_SHADOW_NOT_COMPARED as i64),
         // SF-7: bộ chọn Emoji dùng chung.
         (
             "IME_EMOJI_PICKER_ABI_VERSION",
@@ -451,22 +432,6 @@ fn abi_exports() -> Vec<&'static str> {
         "ime_field_normalize_app_id_mac",
         "ime_ipc_resolve_linux_socket_path",
         "ime_ipc_resolve_macos_socket_path",
-        // SF-10: bộ so shadow một nguồn.
-        "ime_shadow_new",
-        "ime_shadow_free",
-        "ime_shadow_reload_config",
-        "ime_shadow_begin",
-        "ime_shadow_set_context",
-        "ime_shadow_note",
-        "ime_shadow_legacy_sent",
-        "ime_shadow_legacy_ghost",
-        "ime_shadow_resync",
-        "ime_shadow_focus_out",
-        "ime_shadow_key",
-        "ime_shadow_toolkit_reset",
-        "ime_shadow_set_spell_provider",
-        "ime_shadow_assist_idle",
-        "ime_shadow_stats",
     ]
 }
 

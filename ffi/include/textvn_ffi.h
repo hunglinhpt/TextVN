@@ -423,7 +423,7 @@ int32_t      ime_session_set_context(ime_session *s, int32_t vi_on, int32_t secu
                                      uint32_t caps, int64_t engine_hint, const uint8_t *app_id,
                                      size_t app_id_len, int64_t strategy_hint, int32_t non_preedit);
 /* SF-16c (P4-13): bộ kiểm chính tả của OS cho Trợ lý của engine trong session (NULL = từ điển dựng sẵn) —
- * cùng chuyển đổi với ime_shadow_set_spell_provider. Session không có engine ⇒ IME_OK. */
+ * Session không có engine ⇒ IME_OK. */
 int32_t      ime_session_set_spell_provider(ime_session *s, const ime_os_spell_v1 *provider);
 /* SF-18 (G19): lưu hồ sơ học của engine trong session vào config.json ở path (UTF-8) — cùng thân với
  * ime_style_profile_persist. Session không có engine ⇒ IME_OK. */
@@ -648,48 +648,6 @@ int32_t ime_ipc_resolve_linux_socket_path(const char *custom_path, const char *x
                                           uint32_t uid, uint8_t *out, size_t cap);
 int32_t ime_ipc_resolve_macos_socket_path(const char *custom_path, const char *home,
                                           uint8_t *out, size_t cap);
-
-/* ---- SF-10 (P0-6 §6 bước 4, G22): bộ so SHADOW một nguồn (`textvn_session::shadow`) ----
- * Session có engine chạy song song mã cũ (TEXTVN_SESSION_SHADOW=1); mỗi phím: ime_shadow_begin →
- * (mã cũ chạy, móc ime_shadow_legacy_sent ở chỗ gửi lên app; ime_shadow_note nếu rẽ nhánh riêng) →
- * ime_shadow_key. Trả mặt nạ IME_SHADOW_F_* (0 = khớp) — adapter ghi TÊN trường (G8: không chữ). */
-typedef struct ime_shadow ime_shadow;
-#define IME_SHADOW_POLICY_TSF   0u
-#define IME_SHADOW_POLICY_LINUX 1u
-#define IME_SHADOW_POLICY_IMK   2u
-#define IME_SHADOW_ROUTE_FEED        0u
-#define IME_SHADOW_ROUTE_FEED_RESYNC 1u
-#define IME_SHADOW_ROUTE_SKIP        2u
-#define IME_SHADOW_ROUTE_RESYNC      3u
-#define IME_SHADOW_F_EATEN   1u
-#define IME_SHADOW_F_DELETE  2u
-#define IME_SHADOW_F_COMMIT  4u
-#define IME_SHADOW_F_PREEDIT 8u
-#define IME_SHADOW_F_MODE    16u
-#define IME_SHADOW_F_ASSIST  64u  /* SF-11 2b-5: kết quả kiểm câu lúc dừng gõ (loại, span) */
-#define IME_SHADOW_F_GHOST   32u  /* SF-10 mục 2: chữ mờ (chỉ so khi cả hai cùng vẽ lại trong phím) */
-#define IME_SHADOW_NOT_COMPARED -100
-int32_t ime_shadow_new(uint32_t policy, const uint8_t *cfg, size_t len, ime_shadow **out);
-void    ime_shadow_free(ime_shadow *s);
-int32_t ime_shadow_reload_config(ime_shadow *s, const uint8_t *cfg, size_t len);
-int32_t ime_shadow_begin(ime_shadow *s, int32_t vi_on, uint64_t now_ms);
-int32_t ime_shadow_set_context(ime_shadow *s, int32_t secure, uint32_t role, uint32_t caps,
-                               int64_t hint, const char *app_id, int64_t strategy_hint,
-                               int32_t non_preedit);
-int32_t ime_shadow_note(ime_shadow *s, uint32_t route);
-int32_t ime_shadow_legacy_sent(ime_shadow *s, uint32_t del, const uint8_t *text, size_t len);
-int32_t ime_shadow_legacy_ghost(ime_shadow *s, const uint8_t *peek, size_t len, uint32_t gates);
-int32_t ime_shadow_resync(ime_shadow *s, int32_t only_if_idle, uint64_t now_ms);
-int32_t ime_shadow_focus_out(ime_shadow *s);
-int32_t ime_shadow_key(ime_shadow *s, int32_t down, uint32_t vk, uint32_t ch, uint32_t mods,
-                       uint64_t now_ms, int32_t legacy_eaten, const uint8_t *legacy_preedit,
-                       size_t len, int32_t legacy_vi_on);
-int32_t ime_shadow_toolkit_reset(ime_shadow *s, uint64_t now_ms);
-int32_t ime_shadow_set_spell_provider(ime_shadow *s, const ime_os_spell_v1 *provider);
-int32_t ime_shadow_assist_idle(ime_shadow *s, const uint32_t *kinds, const uint32_t *starts,
-                               const uint32_t *ends, size_t n);
-int32_t ime_shadow_stats(const ime_shadow *s, uint32_t *keys, uint32_t *mismatches,
-                         uint32_t *resyncs);
 
 #ifdef __cplusplus
 }

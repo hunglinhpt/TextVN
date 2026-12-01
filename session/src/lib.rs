@@ -48,7 +48,6 @@ pub mod imk;
 pub mod imk_host;
 pub mod pipeline;
 pub mod reset;
-pub mod shadow;
 pub mod toggle;
 pub mod toggle_corpus;
 pub mod xkb;
@@ -509,7 +508,7 @@ pub struct Session {
 }
 
 /// SF-16 / SF-15 (cutover): ngữ cảnh ô adapter đo ở MỖI phím — MỘT nguồn cho shadow và C ABI
-/// `ime_session_set_context` (G22). Trước cutover chỉ bóng nhận (qua `ime_shadow_set_context`).
+/// `ime_session_set_context` (G22).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct KeyContext {
     /// Ô mật khẩu/secure (S3).
