@@ -144,8 +144,9 @@
 | E131 | project-common-errors | `test:adapters/windows-tsf/tests/sf23b_session_only.rs::e131_session_la_may_trang_thai_ctrl_shift_duy_nhat_ke_ca_key_trace` · `test:adapters/windows-tsf/src/drive.rs::e131_chi_key_trace_thay_shift_van_chuyen` · `test:adapters/windows-tsf/src/drive.rs::e131_key_down_trung_tu_hai_sink_va_auto_repeat_khong_nhan_doi` · `test:adapters/windows-tsf/src/drive.rs::e131_am_chord_ctrl_shift_phim_khac_khong_chuyen` · `test:adapters/windows-tsf/src/drive.rs::e131_preserved_ctrl_shift_space_khong_chuyen_lan_hai_khi_nha` · `test:adapters/windows-tsf/src/drive.rs::e131_bien_debounce_phim_chuyen` · `test:adapters/windows-tsf/src/drive.rs::e131_bien_ctrl_tap` |
 | E132 | project-common-errors | `gate:adapters/linux-ibus/tests/e2e_ibus.c` |
 | E133 | project-common-errors | `test:session/tests/toggle_debounce_pnb.rs::e133_dong_ho_lui_khong_chan_bat_tat` · `test:session/tests/toggle_debounce_pnb.rs::e133_session_ctrl_shift_dong_ho_lui` |
-| E134 | project-common-errors | `process:chỉ xoá worktree của mình bằng git worktree remove (không --force/rm -rf); worktree agent khác chỉ khi sạch + đã merge + board notify; WIP dài push nhánh riêng sớm` |
+| E134 | project-common-errors | `gate:scripts/clean-target.ps1` |
 | E135 | project-common-errors | `process:perf local đỏ cả trên commit đã xanh = trạng thái máy — đối chứng commit xanh, chạy riêng các bước sau perf, CI A/B là gate (không nới ngân sách)` |
+| E136 | project-common-errors | `test:ffi/tests/loop5e_abi_alloc.rs::loop5e_c_abi_khong_anh_chup_cap_phat_on_dinh` · `test:ffi/tests/loop5e_degrade.rs::loop5e_tran_bo_dan_khong_thiet_yeu_theo_thu_tu` · `test:ffi/tests/loop5e_degrade.rs::loop5e_am_lenh_thiet_yeu_khong_vua_thi_loi_khong_bo` · `test:ffi/tests/loop5e_degrade.rs::loop5e_bien_arena_va_so_lenh` |
 | R1 | release-process | `process:sự cố phát hành — xử lý theo bảng R ở docs/release/release-process.md` |
 | R2 | release-process | `process:sự cố phát hành — xử lý theo bảng R ở docs/release/release-process.md` |
 | R2-100 | CHANGELOG | `test:cli/src/register.rs::languages_added_by_textvn_are_tracked_and_removed_only_when_unused` |

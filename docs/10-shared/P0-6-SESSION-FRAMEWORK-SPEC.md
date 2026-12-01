@@ -163,8 +163,13 @@ int32_t ime_session_reload_config(ime_session *s, const char *json, size_t len);
 ```
 
 - Không callback, không cấp phát chéo: adapter cấp `ime_session_out_v1` (stack), session ghi vào.
-- Tràn `IME_SESSION_MAX_CMDS`/`ARENA` ⇒ `IME_ERR_BUFFER` + session không đổi trạng thái (adapter
-  coi như `ForwardKey`) — có test.
+- Tràn `IME_SESSION_MAX_CMDS`/`ARENA` (LOOP-5e, CHỐT HY-LOOP5D-SNAPSHOT → B, 2026-12-01 — thay hợp đồng cũ "session
+  không đổi trạng thái" vốn cần ảnh chụp `Session::clone()` mỗi sự kiện, ≈ 47 cấp phát/phím + chép engine trên
+  Linux/macOS): bỏ dần lệnh KHÔNG thiết yếu theo thứ tự `Ipc` → `AssistShow` → `Ghost` (tái tạo được) rồi trả `IME_OK`;
+  lệnh thiết yếu (Commit/SetPreedit/DeleteBefore/Eat/Forward/CaretLeft/Timer/Mode/Reset) không bao giờ bị bỏ. Chỉ khi
+  lệnh thiết yếu cũng không vừa, hoặc panic ⇒ `IME_ERR_BUFFER`/`IME_ERR_INTERNAL`, `out.count = 0`, session `Reset App`
+  (bỏ từ đang soạn, không đoán chữ của app) — adapter coi như `ForwardKey`. Test: `ffi/tests/loop5e_degrade.rs`
+  (dương/âm/biên), `ffi/tests/loop5e_abi_alloc.rs` (gate cấp phát).
 - Header Swift `adapters/macos-imk/Sources/CTextVNFFI/include/textvn_ffi.h` tiếp tục được CI
   `ci-macos.yml` so với `ffi/include/` (gate đã có).
 - `textvn-cli verify` mở rộng: kiểm sizeof/offset 4 struct mới trên MỌI target (x86_64, i686,

@@ -20,8 +20,10 @@
 //!
 //! Lệnh ra: `kind` = `IME_SCMD_*`; `arg0`/`arg1` = cursor·chars·timer id·ms·vi_on; chữ (preedit,
 //! commit, ghost, JSON IPC, mục trợ lý `text\treplace` cách nhau `\n`) nằm ở `arena[text_off..+len]`.
-//! Tràn `IME_SESSION_MAX_CMDS` hoặc `IME_SESSION_ARENA` ⇒ `IME_ERR_BUFFER`, `out.count = 0` và
-//! session KHÔNG đổi trạng thái (adapter coi như `ForwardKey`).
+//! Tràn `IME_SESSION_MAX_CMDS` hoặc `IME_SESSION_ARENA` (LOOP-5e, CHỐT HY-LOOP5D-SNAPSHOT → B): bỏ dần lệnh KHÔNG
+//! thiết yếu (Ipc → AssistShow → Ghost) rồi trả `IME_OK`; chỉ khi lệnh thiết yếu cũng không vừa (hoặc panic) ⇒
+//! `IME_ERR_BUFFER`/`IME_ERR_INTERNAL`, `out.count = 0`, session được reset (`Reset App`) — adapter coi như
+//! `ForwardKey`. Không còn ảnh chụp `Session::clone()` mỗi sự kiện (≈ 47 cấp phát/phím + chép engine).
 
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::slice;
@@ -178,6 +180,10 @@ pub struct ime_session {
     imk: bool,
     /// LOOP-5d: bộ đệm lệnh tái dùng qua các lần gọi `ime_session_event`/`poll_idle` (pool chuỗi).
     cmds_buf: Commands,
+    /// LOOP-5e: số lần sự kiện phải hạ cấp (bỏ lệnh không thiết yếu vì tràn) hoặc lỗi (tràn lệnh thiết yếu / panic ⇒
+    /// reset session, fail-open). Chỉ bộ đếm — G8.
+    degraded: u32,
+    faults: u32,
 }
 
 fn caps_from_bits(b: u32) -> Caps {
@@ -266,8 +272,48 @@ fn to_event<'a>(ev: &ime_session_event_v1, text: &'a str) -> Option<SessionEvent
 
 /// Ghi chuỗi lệnh vào bộ đệm C. Tràn ⇒ `Err(IME_ERR_BUFFER)` và `out.count = 0`.
 pub fn encode_commands(cmds: &[SessionCommand], out: &mut ime_session_out_v1) -> Result<(), i32> {
+    encode_filtered(cmds, 0, out)
+}
+
+/// LOOP-5e: lệnh KHÔNG thiết yếu theo thứ tự bỏ khi tràn bộ đệm (tái tạo được: báo cáo khay, bảng gợi ý, chữ mờ).
+/// Lệnh thiết yếu (Commit/SetPreedit/DeleteBefore/Eat/Forward/CaretLeft/Timer/Mode/Reset…) không bao giờ bị bỏ.
+const DEGRADE_ORDER: [u32; 3] = [IME_SCMD_IPC, IME_SCMD_ASSIST_SHOW, IME_SCMD_GHOST];
+
+fn cmd_kind(c: &SessionCommand) -> u32 {
+    match c {
+        SessionCommand::Ipc(_) => IME_SCMD_IPC,
+        SessionCommand::AssistShow { .. } => IME_SCMD_ASSIST_SHOW,
+        SessionCommand::Ghost { .. } => IME_SCMD_GHOST,
+        _ => 0,
+    }
+}
+
+/// LOOP-5e (CHỐT HY-LOOP5D-SNAPSHOT → B): mã hoá, tràn ⇒ bỏ dần nhóm lệnh không thiết yếu theo [`DEGRADE_ORDER`] rồi
+/// thử lại. Trả số nhóm đã bỏ (0 = đủ chỗ). `Err(IME_ERR_BUFFER)` chỉ khi CẢ lệnh thiết yếu cũng không vừa.
+pub fn encode_commands_degrading(
+    cmds: &[SessionCommand],
+    out: &mut ime_session_out_v1,
+) -> Result<u32, i32> {
+    for level in 0..=DEGRADE_ORDER.len() {
+        match encode_filtered(cmds, level, out) {
+            Ok(()) => return Ok(level as u32),
+            Err(IME_ERR_BUFFER) => {}
+            Err(e) => return Err(e),
+        }
+    }
+    Err(IME_ERR_BUFFER)
+}
+
+/// Mã hoá bỏ qua `skip` nhóm đầu của [`DEGRADE_ORDER`]. Không cấp phát với lệnh gõ phím (chữ chép thẳng vào arena).
+fn encode_filtered(
+    cmds: &[SessionCommand],
+    skip: usize,
+    out: &mut ime_session_out_v1,
+) -> Result<(), i32> {
     out.count = 0;
-    if cmds.len() > IME_SESSION_MAX_CMDS {
+    let dropped = &DEGRADE_ORDER[..skip.min(DEGRADE_ORDER.len())];
+    let keep = |c: &&SessionCommand| !dropped.contains(&cmd_kind(c));
+    if cmds.iter().filter(keep).count() > IME_SESSION_MAX_CMDS {
         return Err(IME_ERR_BUFFER);
     }
     let mut used = 0usize;
@@ -281,7 +327,7 @@ pub fn encode_commands(cmds: &[SessionCommand], out: &mut ime_session_out_v1) ->
         used += b.len();
         Ok((off, b.len() as u32))
     };
-    for (i, c) in cmds.iter().enumerate() {
+    for (i, c) in cmds.iter().filter(keep).enumerate() {
         let mut rec = ime_session_cmd_v1::default();
         match c {
             SessionCommand::SetPreedit { text, cursor } => {
@@ -344,9 +390,45 @@ pub fn encode_commands(cmds: &[SessionCommand], out: &mut ime_session_out_v1) ->
             }
         }
         out.cmds[i] = rec;
+        out.count = (i + 1) as u32;
     }
-    out.count = cmds.len() as u32;
     Ok(())
+}
+
+/// LOOP-5e: kết quả của một sự kiện C ABI không còn ảnh chụp. Tràn chỉ-lệnh-không-thiết-yếu ⇒ hạ cấp (IME_OK). Tràn lệnh
+/// thiết yếu hoặc panic ⇒ session đã đổi trạng thái mà app không nhận lệnh ⇒ reset (`Reset App` — bỏ từ đang soạn,
+/// không đoán chữ của app) rồi trả lỗi để adapter fail-open (phím tới app).
+fn finish_event(
+    session: &mut Session,
+    cmds_buf: &mut Commands,
+    degraded: &mut u32,
+    faults: &mut u32,
+    res: std::thread::Result<Result<u32, i32>>,
+    out: &mut ime_session_out_v1,
+) -> i32 {
+    cmds_buf.clear();
+    let code = match res {
+        Ok(Ok(0)) => return IME_OK,
+        Ok(Ok(_)) => {
+            *degraded = degraded.saturating_add(1);
+            return IME_OK;
+        }
+        Ok(Err(code)) => code,
+        Err(_) => IME_ERR_INTERNAL,
+    };
+    out.count = 0;
+    *faults = faults.saturating_add(1);
+    let _ = catch_unwind(AssertUnwindSafe(|| {
+        session.event_into(
+            SessionEvent::Reset {
+                kind: textvn_session::ResetKind::App,
+                now_ms: 0,
+            },
+            cmds_buf,
+        );
+    }));
+    cmds_buf.clear();
+    code
 }
 
 /// Tạo session. `cfg->config_json` dành cho SF-2+ (session khung chưa đọc cấu hình).
@@ -398,6 +480,8 @@ pub(crate) fn ime_session_new_impl(
                 session,
                 imk,
                 cmds_buf: Commands::new(),
+                degraded: 0,
+                faults: 0,
             })),
             status,
         )
@@ -437,13 +521,14 @@ pub(crate) fn ime_session_event_impl(
     let Some(event) = to_event(ev, text) else {
         return IME_ERR_INVALID_ARG;
     };
-    // Ảnh chụp để hoàn nguyên khi tràn bộ đệm hoặc panic (P0-6 §4: session không đổi trạng thái).
-    // `Session` còn `Copy` khi là khung rỗng (SF-1a); SF-2+ thêm trạng thái sẽ bỏ `Copy` — ảnh chụp
-    // phải là bản sao thật, không phụ thuộc việc kiểu đó có `Copy` hay không.
-    #[allow(clippy::clone_on_copy)]
-    let before = s.session.clone();
+    // LOOP-5e (CHỐT HY-LOOP5D-SNAPSHOT → B, P0-6 §4 bản mới): KHÔNG còn ảnh chụp `Session::clone()` mỗi sự kiện (≈ 47
+    // cấp phát/phím + chép cả engine trên Linux/macOS). Tràn ⇒ hạ cấp mềm; lỗi thật ⇒ reset + fail-open (`finish_event`).
     let ime_session {
-        session, cmds_buf, ..
+        session,
+        cmds_buf,
+        degraded,
+        faults,
+        ..
     } = s;
     let res = catch_unwind(AssertUnwindSafe(|| {
         if ev.kind == IME_SEV_FOCUS_IN {
@@ -453,22 +538,9 @@ pub(crate) fn ime_session_event_impl(
             }
         }
         session.event_into(event, cmds_buf);
-        encode_commands(cmds_buf.as_slice(), out)
+        encode_commands_degrading(cmds_buf.as_slice(), out)
     }));
-    cmds_buf.clear();
-    match res {
-        Ok(Ok(())) => IME_OK,
-        Ok(Err(code)) => {
-            *session = before;
-            out.count = 0;
-            code
-        }
-        Err(_) => {
-            *session = before;
-            out.count = 0;
-            IME_ERR_INTERNAL
-        }
-    }
+    finish_event(session, cmds_buf, degraded, faults, res, out)
 }
 
 /// SF-15c: năng lực client đo lúc chạy — bit `IME_SCAP_SURROUNDING_TEXT` / `IME_SCAP_DELETE_SURROUNDING` (bit
@@ -609,28 +681,19 @@ pub(crate) fn ime_session_poll_idle_impl(
     if out.abi_version != IME_SESSION_ABI_VERSION {
         return IME_ERR_ABI;
     }
-    let before = s.session.clone();
+    // LOOP-5e: như `ime_session_event` — không ảnh chụp, tràn ⇒ hạ cấp, lỗi thật ⇒ reset + fail-open.
     let ime_session {
-        session, cmds_buf, ..
+        session,
+        cmds_buf,
+        degraded,
+        faults,
+        ..
     } = s;
     let res = catch_unwind(AssertUnwindSafe(|| {
         session.poll_idle_into(budget_us, now_ms, cmds_buf);
-        encode_commands(cmds_buf.as_slice(), out)
+        encode_commands_degrading(cmds_buf.as_slice(), out)
     }));
-    cmds_buf.clear();
-    let rc = match res {
-        Ok(Ok(())) => IME_OK,
-        Ok(Err(code)) => {
-            *session = before;
-            out.count = 0;
-            code
-        }
-        Err(_) => {
-            *session = before;
-            out.count = 0;
-            IME_ERR_INTERNAL
-        }
-    };
+    let rc = finish_event(session, cmds_buf, degraded, faults, res, out);
     if !pending.is_null() {
         unsafe { *pending = i32::from(s.session.idle_pending()) };
     }

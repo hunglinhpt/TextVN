@@ -152,6 +152,8 @@ từ) để bắt được trần tiết kiệm thực tế.
 | LOOP-5b | M | LOOP-5 | 0 cấp phát: Backspace trong từ (`method::keys_for`) + ranh giới khôi phục tiếng Anh (`choose_restore_source`/`restore_raw`) — số đo ở `coordination/changes/LOOP-5b.md` |
 | LOOP-5c | M | LOOP-5b | 0 cấp phát cho cấu hình mặc định THẬT: học hồ sơ kiểu gõ ở ranh giới từ (`style_note_word`/`style_note_bigram`), đếm glyph không dựng chuỗi, session tái dùng `EngineStep` + trả `Outcome` cả key-up — số đo ở `coordination/changes/LOOP-5c.md` |
 | LOOP-5d | M | LOOP-5c | 0 cấp phát lớp `textvn-session`: mô hình lệnh trả về (`Commands` + `String` trong `SetPreedit`/`Commit`) ⇒ `Session::event_into` tái dùng + pool chuỗi (đổi API mọi adapter + C ABI); composer (`text_after`, `CompositionPlan.text`); chữ mờ khi bật `suggest.enabled` |
+| LOOP-5e | M | LOOP-5d | C ABI không còn ảnh chụp `Session::clone()` mỗi sự kiện (CHỐT HY-LOOP5D-SNAPSHOT → B): tràn ⇒ bỏ dần lệnh không thiết yếu, lỗi thật ⇒ reset + fail-open; Linux qua C ABI 0 cấp phát (trước 2 937 / câu 60 phím), IMK 91 (trước 2 997) — E136, `coordination/changes/LOOP-5e.md` |
+| LOOP-5f | M | LOOP-5e | 0 cấp phát đường IMK (macOS): `ImkHost::apply` / `plan_imk` / `preedit_replace` dựng `String` + `Vec<ImkOp>` mỗi phím — mượn chữ của engine + bộ đệm thao tác dùng lại; gate `ffi/tests/loop5e_abi_alloc.rs` hạ trần IMK 91 ⇒ 0 |
 | BIZ-1 | M | RSI-1 | `xtask quality-score` + `perf/quality/` + gọi trong preflight/B4b |
 | BIZ-2 | S | BIZ-1 | miss report |
 | BIZ-3 | S | BIZ-1 | README/CHANGELOG hiển thị xu hướng KPI theo bản (G18) |

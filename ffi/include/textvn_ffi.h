@@ -312,13 +312,14 @@ int32_t      ime_emoji_record_use(ime_instance *inst,
                                   const uint8_t *glyph_utf8, size_t glyph_len);
 /* ---- SF-1b (P0-6 §4) — session nghiệp vụ dùng chung 3 OS (`textvn-session`) ----
  * Không callback, không cấp phát chéo: adapter cấp ime_session_out_v1 (stack), session ghi vào.
- * Tràn IME_SESSION_MAX_CMDS/ARENA ⇒ IME_ERR_BUFFER, out->count = 0, session KHÔNG đổi trạng thái
- * (adapter coi như ForwardKey). Chữ (preedit/commit/ghost/JSON IPC/mục trợ lý "text\treplace"
+ * Tràn IME_SESSION_MAX_CMDS/ARENA (LOOP-5e): bỏ dần lệnh không thiết yếu (IPC → ASSIST_SHOW → GHOST) rồi
+ * trả IME_OK; chỉ khi lệnh thiết yếu cũng không vừa (hoặc lỗi nội bộ) ⇒ IME_ERR_BUFFER/IME_ERR_INTERNAL,
+ * out->count = 0, session được reset (adapter coi như ForwardKey). Chữ (preedit/commit/ghost/JSON IPC/mục trợ lý "text\treplace"
  * cách nhau '\n') nằm ở arena[text_off .. text_off+text_len], UTF-8, không NUL. */
 #define IME_SESSION_ABI_VERSION 1u
 #define IME_SESSION_MAX_CMDS 16
 #define IME_SESSION_ARENA 2048
-#define IME_ERR_BUFFER       -5      /* SF-1b: ime_session_out_v1 không đủ chỗ; session không đổi */
+#define IME_ERR_BUFFER       -5      /* SF-1b/LOOP-5e: lệnh thiết yếu không vừa ime_session_out_v1; session đã reset */
 
 /* Caps (bit) */
 #define IME_SCAP_PREEDIT            0x01u
