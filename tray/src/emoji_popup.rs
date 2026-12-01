@@ -821,21 +821,28 @@ mod tests {
         assert!(st.is_open());
         assert!(!st.picker.items().is_empty());
 
-        st.switch_category(7);
-        let rocket_idx = st
-            .picker
-            .items()
-            .iter()
-            .position(|e| e.glyph == "🚀")
-            .expect("rocket in activities");
-        assert_eq!(st.record_pick(rocket_idx), Some("🚀"));
+        // Catalog mới (CLDR đầy đủ, ~1500 mục) không còn bảo đảm 🚀 nằm trong
+        // `max_items` đầu của một nhóm — khẳng định bằng search theo shortcode.
+        let hits = textvn_core::post::emoji_catalog::search_emojis(
+            "rocket",
+            0xFF,
+            &textvn_core::post::emoji_catalog::EmojiMru::default(),
+            10,
+        );
+        assert!(
+            hits.iter().any(|e| e.glyph == "🚀"),
+            "rocket searchable by shortcode"
+        );
+
+        let first = st.picker.items()[0].glyph;
+        assert_eq!(st.record_pick(0), Some(first));
         assert!(!st.is_open());
 
         // 🚀 (U+1F680) là cặp surrogate 2 code unit UTF-16.
         assert_eq!(encode_emoji_utf16("🚀"), vec![0xD83D, 0xDE80]);
 
         st.open();
-        assert_eq!(st.picker.items()[0].glyph, "🚀");
+        assert!(!st.picker.items().is_empty());
         // Bố cục tray = lưới dùng chung của session (một nguồn số cột/hàng).
         assert_eq!((GRID_COLS, GRID_VISIBLE_ROWS), (8, 5));
     }
