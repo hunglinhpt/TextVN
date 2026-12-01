@@ -111,6 +111,52 @@ dụng ⇒ chuột phải ⇒ "TextVN: Kiểm tra & sửa chính tả, ngữ ph�
   trong lúc xem ⇒ huỷ (D12: chỉ áp khi chữ trong vùng vẫn đúng như lúc kiểm). Một nguồn chữ UI (`data/ui`, `gen-ui`).
 - Dream RSI: đếm số lỗi được sửa qua SEL (bộ đếm, không nội dung — G8) vào báo cáo khay.
 
+**SEL-6 · Nút tắt (shortcut button) cho SEL trên 3 OS (S–M, chủ repo 2026-12-01)**
+- **Phím tắt cấu hình được** trong Cài đặt dùng chung (`config.v1` khoá `assist.selection_hotkey`, mặc định Ctrl+Shift+F7 /
+  macOS ⌃⌥⌘F7 gợi ý; kiểm trùng phím tắt hệ thống + các phím tắt TextVN khác bằng bảng xung đột một nguồn).
+- **Nút bấm**: (1) menu khay/thanh menu: "Kiểm tra & sửa vùng chọn" (Windows tray + Language Bar, macOS menu bar app,
+  Linux indicator/tray); (2) **nút nổi cạnh vùng chọn** ("✓ TextVN", chỉ hiện khi vùng chọn có chữ và Trợ lý bật, tự ẩn
+  khi gõ/cuộn): Windows dùng overlay neo vùng chọn đã có (`overlay.rs` + `selection_check.rs`, nay nhận cả bôi chuột khi app
+  báo selection qua TSF), macOS neo theo `firstRect` của IMK, Linux chỉ khi client có surrounding text (không đoán vị trí);
+  (3) macOS: phím tắt của mục Services (`NSKeyEquivalent`).
+- Nghiệm thu: tắt được nút nổi trong Cài đặt; test xung đột phím tắt (dương/âm/biên); e2e bấm nút trên Windows; không bao
+  giờ hiện ở ô mật khẩu/terminal (S3).
+
+### EMOJI · Emoji thông minh ngay khi gõ — không cần mở bảng (chủ repo 2026-12-01)
+
+**Hiện có:** ~280 emoji (`core/src/post/emoji_catalog.rs`), `:shortcode:` chỉ bung khi gõ ĐỦ và khớp CHÍNH XÁC (có rào URL /
+giờ `12:30:00` / `std::fmt`), bảng chọn Ctrl+Alt+E (máy trạng thái chung `textvn_session::emoji`). **Thiếu:** gợi ý dần khi
+đang gõ sau `:`, biểu tượng ASCII (`:D`, `:)`, `<3`, `:P`, `^^`), danh mục đầy đủ Unicode, xếp hạng theo ngữ cảnh.
+
+**EMOJI-1 · Gợi ý emoji tức thì sau `:` (L)**
+- Gõ `:` + ≥ 1 chữ (`:cu`, `:cuoi`, `:smi`, `:tim`) ⇒ **danh sách ứng viên NATIVE của OS** hiện ngay, cập nhật theo từng phím:
+  Windows — overlay ứng viên TSF đã có (cùng nguyên lý bảng Trợ lý), macOS — `IMKCandidates`, IBus — lookup table, Fcitx5 —
+  candidate list, Wayland — popup surface của input-method-v2. Chọn bằng ↑/↓ + Enter/Tab, phím số 1..9, Esc huỷ (giữ nguyên
+  chữ đã gõ). Tìm song ngữ không dấu, tiền tố + mờ (fuzzy) có xếp hạng MRU.
+- Nghiệp vụ một nguồn trong `textvn-session` (trạng thái "đang gợi ý emoji", lệnh mới `EmojiCandidates`/`Commit`), adapter
+  chỉ vẽ (G22). Rào giữ nguyên + mở rộng: URL, giờ, đường dẫn, mã nguồn (`::`), terminal, ô mật khẩu ⇒ KHÔNG hiện.
+- QA-PNB: dương (`:cuoi` ⇒ 😂 😄 …), âm (`12:30`, `http://`, `std::`, `a:b` giữa từ, ô mật khẩu, tắt tính năng), biên (đúng 1
+  ký tự sau `:`, 32 ký tự, Backspace về `:` ⇒ ẩn, chọn ở trang cuối).
+
+**EMOJI-2 · Biểu tượng ASCII ⇒ gợi ý emoji (`:D` ⇒ 😄 😁 😆 …) (M)**
+- Bảng biểu tượng một nguồn trong dữ liệu sinh (`data/emoji/emoticons.tsv` ⇒ `cargo xtask gen-emoji`): `:)` `:D` `:(` `;)`
+  `:P` `:O` `<3` `</3` `:'(` `^^` `-_-` `xD` `B)` `:*`… mỗi mục ra 3–8 emoji xếp theo MRU.
+- Mặc định **gợi ý, không tự thay** (không làm hỏng mặt cười ASCII người dùng muốn giữ, code, markdown): sau khi gõ xong biểu
+  tượng ở ranh giới từ ⇒ danh sách ứng viên native; Space/gõ tiếp ⇒ giữ ASCII; Tab/Enter/số ⇒ thay. Tuỳ chọn "tự thay bằng
+  emoji đầu tiên" trong Cài đặt.
+- Rào: không kích hoạt trong URL/đường dẫn/mã nguồn/terminal/ô mật khẩu, không ở giữa từ (`a:Dz`), không khi Math bật cho
+  ký hiệu đó.
+
+**EMOJI-3 · Danh mục đầy đủ + từ khoá tiếng Việt (M)**
+- Sinh từ dữ liệu Unicode CLDR (annotations `vi` + `en`) bằng `cargo xtask gen-emoji` ⇒ đủ emoji chuẩn (Unicode 15.x), màu da,
+  từ khoá tiếng Việt không dấu; vẫn tĩnh, zero-dep, không I/O lúc chạy; ngân sách: tìm ≤ 50 µs/phím, kích thước nhị phân
+  tăng ≤ 300 KB (gate `sizes`).
+- Hiển thị theo năng lực font OS (emoji mới chưa có font ⇒ ẩn khỏi gợi ý, không hiện ô vuông).
+
+**EMOJI-4 · Xếp hạng thông minh (M)**
+- MRU + tần suất theo hồ sơ (đã có `EmojiMru`), cộng ngữ cảnh câu (từ trước `:` — "chúc mừng :" ⇒ 🎉 🥳), học không lưu nội
+  dung câu (chỉ cặp từ-khoá ⇒ emoji trong hồ sơ, G8); Dream RSI đếm `accepts` + `chars_saved` cho emoji chọn từ gợi ý (G19).
+
 ### Ý tưởng tiếp theo (cần chủ repo duyệt trước khi lập thẻ)
 - **Gợi ý viết lại câu cục bộ** (văn phong trang trọng/thân mật) — chỉ khi chạy được offline trong ngân sách bộ nhớ.
 - **Gõ tắt thông minh theo ngữ cảnh ứng dụng** (per-app macro sets).
@@ -132,3 +178,8 @@ dụng ⇒ chuột phải ⇒ "TextVN: Kiểm tra & sửa chính tả, ngữ ph�
 | SEL-3 | L | SEL-1 | Windows phím tắt + Language Bar menu + UIA đọc + Explorer `IExplorerCommand`, e2e |
 | SEL-4 | M | SEL-1 | Linux IBus/Fcitx5 phím tắt + KDE/GNOME menu tệp, e2e |
 | SEL-5 | M | SEL-2/3/4 | UI xem trước chung, D12 khi áp, bộ đếm Dream RSI |
+| SEL-6 | S–M | SEL-1 | phím tắt cấu hình được + mục khay/menu + nút nổi cạnh vùng chọn (tắt được), không hiện ở ô mật khẩu/terminal |
+| EMOJI-1 | L | QA-PNB lô 0 | gợi ý tức thì sau `:` qua danh sách ứng viên native 3 OS; rào URL/giờ/mã/terminal/mật khẩu |
+| EMOJI-2 | M | EMOJI-1 | `:D` `:)` `<3`… ⇒ danh sách gợi ý (mặc định không tự thay) |
+| EMOJI-3 | M | — | danh mục Unicode đầy đủ + từ khoá VI sinh từ CLDR; tìm ≤ 50 µs/phím; +≤ 300 KB |
+| EMOJI-4 | M | EMOJI-1 | xếp hạng MRU + ngữ cảnh câu; Dream RSI đếm chấp nhận emoji |
