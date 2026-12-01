@@ -324,6 +324,10 @@ jobs:
             pkgs: mutter gnome-shell gedit wtype wl-clipboard ibus ibus-gtk3 ibus-gtk4 dbus-x11 dbus-user-session
           - de: kde-plasma-x11
             pkgs: xvfb kwin-x11 kate mousepad xdotool xclip fcitx5 fcitx5-modules fcitx5-frontend-gtk3 fcitx5-frontend-qt6 dbus-x11 dbus-user-session
+          # HY-KDE-WL: KDE Plasma Wayland thật — kwin_wayland headless + Fcitx5 waylandim + mousepad native, wtype.
+          # (không kate/qt6: apt cài quá 20p gây timeout job — dùng mousepad GTK3 như ca sway)
+          - de: kde-plasma-wayland
+            pkgs: kwin-wayland mousepad wtype wl-clipboard fcitx5 fcitx5-modules fcitx5-frontend-gtk3 dbus-x11 dbus-user-session
     steps:
       - uses: actions/checkout@v4
         with:
