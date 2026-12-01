@@ -67,6 +67,10 @@ type_and_read() {
         sed 's/[[:space:]]*$//' "$T/doc.txt" 2>/dev/null | tr -d '\n' || true
     else
         xdotool windowactivate --sync "$win" >/dev/null 2>&1 || true
+        # Click thật vào vùng soạn: một số WM headless (kwin_x11 trên Xvfb) chỉ set focus thật
+        # sau click — thiếu thì phím XTest không vào được app (COMPAT-3).
+        xdotool mousemove --window "$win" 400 300 click 1 2>/dev/null || true
+        sleep 0.2
         xdotool key --clearmodifiers ctrl+a Delete
         sleep 0.3
         xdotool type --delay 90 -- "$keys"
@@ -112,8 +116,31 @@ tap_ctrl_shift() {
 }
 export -f tap_ctrl_shift
 
+# Trạng thái Việt/Anh hiện hành từ state.json của session (`"enabled": true/false`).
+vi_state() {
+    grep -o '"enabled"[[:space:]]*:[[:space:]]*\(true\|false\)' "$XDG_CONFIG_HOME/TextVN/state.json" 2>/dev/null \
+        | head -n1 | grep -o 'true\|false' || echo unknown
+}
+export -f vi_state
+
+# Nhấn-thả Ctrl+Shift cho tới khi trạng thái state.json đổi (tối đa 4 lần, cách > debounce
+# 250 ms) — robust với compositor headless (GNOME Shell X11) có thể nuốt keyup modifier của
+# lần tap đầu: thay vì giả định, ĐỌC trạng thái thật rồi tap tiếp.
+tap_until_flip() {
+    local s0="$1" s i
+    for i in 1 2 3 4; do
+        tap_ctrl_shift
+        sleep 0.6
+        s="$(vi_state)"
+        [[ "$s" != "$s0" && "$s" != unknown ]] && return 0
+        sleep 0.4
+    done
+    return 1
+}
+export -f tap_until_flip
+
 toggle_case() {
-    local win="$1" got
+    local win="$1" got s0
     xdotool windowactivate --sync "$win" >/dev/null 2>&1 || true
     sleep 1
     # Đánh thức input context (GNOME Shell/headless có thể focus muộn): gõ rồi xoá 1 ký tự.
@@ -121,15 +148,14 @@ toggle_case() {
     xdotool key BackSpace
     sleep 0.3
     xdotool key --clearmodifiers ctrl+a Delete
-    # Debounce của textvn-session (>250 ms giữa 2 lần nhấn-thả modifier): chờ đủ xa sự kiện
-    # modifier của ctrl+a Delete để lần tap đầu không bị nuốt (GNOME Shell focus muộn).
-    sleep 0.9
-    tap_ctrl_shift
-    sleep 0.6
+    sleep 0.3
+    s0="$(vi_state)"
+    tap_until_flip "$s0" || { echo "FAIL  Ctrl+Shift không đổi được trạng thái (state=$s0)"; return 1; }
     xdotool type --delay 90 -- "vieetj"
     xdotool key space
     sleep 0.6
-    tap_ctrl_shift
+    s0="$(vi_state)"
+    tap_until_flip "$s0" || { echo "FAIL  Ctrl+Shift không đổi được trạng thái lần 2 (state=$s0)"; return 1; }
     sleep 0.4
     xdotool type --delay 90 -- "vieetj"
     xdotool key space
@@ -659,9 +685,11 @@ case "$DE" in
             [[ -n "$win" ]] || { cat "$T/editor.log"; echo "FAIL không thấy cửa sổ Kate" >&2; return 1; }
             sleep 1
             xdotool windowactivate --sync "$win" >/dev/null 2>&1 || true
-            # XIM context của Kate chỉ được tạo khi app thật sự nhận phím: gõ thăm probe
-            # rồi mới đổi engine — không có context thì fcitx5-remote -n trả rỗng (COMPAT-3).
+            # XIM context của Kate chỉ được tạo khi app thật sự focus + nhận phím: click chuột
+            # thật vào vùng soạn thảo rồi gõ probe — không có context thì fcitx5-remote -n rỗng.
             for _ in $(seq 1 10); do
+                xdotool mousemove --window "$win" 400 300 click 1
+                sleep 0.3
                 xdotool type --delay 60 -- "x"
                 xdotool key BackSpace
                 fcitx5-remote -s textvn >/dev/null 2>&1 || true
