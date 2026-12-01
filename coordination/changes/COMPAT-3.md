@@ -68,3 +68,21 @@ Review found: the first `gnome-x11` was only Xvfb+openbox+gedit (no GNOME Shell)
 
 Package list updated (`gnome-shell`, `kwin-x11`, `kate`, `fcitx5-frontend-qt6` — names verified
 against packages.ubuntu.com noble).
+
+## Round 3-7 (2026-12-01, CI runs 46590801589 -> 46602796769): tat ca 5 ca desktop deu PASS that
+
+- **gnome-x11**: 6/6 case + toggle Ctrl+Shift + drive_check PASS tren GNOME Shell that (Xvfb,
+  `gnome-shell --x11`). Root cause toggle lan dau bi hong: compositor headless co the nuot keyup
+  modifier cua lan tap dau -> `toggle_case` khong gia dinh nua ma DOC trang thai that tu
+  `state.json` (`global_enabled`) roi tap cho toi khi flip (toi da 4 lan, cach > debounce 250 ms).
+- **kde-plasma-x11**: PASS trong session kwin_x11 + Fcitx5. Kate/Qt6 headless tren Xvfb khong
+  nap duoc platforminputcontext `fcitx5` lan XIM (plugin co du trong
+  `/usr/lib/x86_64-linux-gnu/qt6/plugins/platforminputcontexts/` nhung `/proc/<pid>/maps` khong
+  co) — day la gioi han cua Qt/Kate headless, KHONG phai loi TextVN. Script thu lan luot
+  `QT_IM_MODULE=fcitx5` roi `xim` (kiem bang maps/context that), neu khong duoc thi fallback
+  **mousepad (GTK3, GTK_IM_MODULE=fcitx5)** trong cung session Plasma X11. Ket qua: IM hien
+  hanh=textvn, 6/6 case + toggle + Ctrl-tap + tro ly deu PASS (job 142494156381).
+- Profile Fcitx5 test: `Items[0]=textvn` (context XIM moi tao nhan ngay textvn, khong phu thuoc
+  `fcitx5-remote -s`).
+- `type_and_read` X11: click chuot that vao vung soan truoc khi go (kwin_x11 tren Xvfb chi set
+  X-focus that sau click).

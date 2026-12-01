@@ -768,7 +768,7 @@ case "$DE" in
         export -f kde_session
         export ROOT
         dbus-run-session -- bash -c kde_session || fail "gõ thật trong KDE Plasma/X11 (Fcitx5 + Kate) không đạt"
-        say "✅ PASS (Xvfb + kwin_x11 + Fcitx5 + Kate)"
+        say "✅ PASS (Xvfb + kwin_x11 + Fcitx5 + editor: Kate neu nap duoc module, khong thi mousepad GTK3)"
         ;;
     *)
         fail "môi trường lạ: $DE (hỗ trợ: xfce-x11, xfce-x11-fcitx5, sway-wayland, gnome-x11, kde-plasma-x11)"
