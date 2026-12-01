@@ -13,7 +13,7 @@
 #   de = gnome-wayland mutter --headless (backend headless) + IBus (text-input-v3) + gedit native
 #                      Wayland, phím qua wtype, đọc kết quả qua Ctrl+S + đọc file — HY-GNOME-WL
 #   de = kde-plasma-x11  Xvfb + kwin_x11 + Fcitx5 (module fcitx) + Kate, phím thật qua xdotool — COMPAT-3
-#   de = kde-plasma-wayland  kwin_wayland headless + Fcitx5 (waylandim/input-method-v2) + Kate native
+#   de = kde-plasma-wayland  kwin_wayland headless + Fcitx5 (waylandim/input-method-v2) + Mousepad native
 #                      Wayland, phím qua wtype, đọc file sau Ctrl+S — HY-KDE-WL (nếu compositor
 #                      headless không nhận phím ảo even khi chưa có IM → exit 3 giới hạn)
 #
@@ -749,9 +749,9 @@ case "$DE" in
         ;;
     kde-plasma-wayland)
         # HY-KDE-WL: KDE Plasma Wayland THẬT — kwin_wayland headless + Fcitx5 (waylandim qua
-        # input-method-v2) + Kate native Wayland; phím qua wtype (giữ 1 bàn phím ảo sống suốt
+        # input-method-v2) + Mousepad native Wayland; phím qua wtype (giữ 1 bàn phím ảo sống suốt
         # phiên như ca Sway), đọc kết quả bằng Ctrl+S rồi đọc $T/doc.txt.
-        for tool in kwin_wayland kate wtype wl-paste fcitx5 fcitx5-remote; do
+        for tool in kwin_wayland mousepad wtype wl-paste fcitx5 fcitx5-remote; do
             command -v "$tool" >/dev/null 2>&1 || fail "thiếu $tool"
         done
         unset DISPLAY
@@ -794,10 +794,10 @@ case "$DE" in
             . "$ROOT/scripts/lib/fcitx5-test-env.sh"
             textvn_fcitx5_test_hotkeys "$XDG_CONFIG_HOME/fcitx5"
             textvn_fcitx5_test_profile "$XDG_CONFIG_HOME/fcitx5/profile"
-            unset GTK_IM_MODULE XMODIFIERS
-            export QT_QPA_PLATFORM=wayland QT_IM_MODULE=fcitx5 GDK_BACKEND=wayland
-            dbus-update-activation-environment WAYLAND_DISPLAY XDG_RUNTIME_DIR QT_QPA_PLATFORM \
-                QT_IM_MODULE GDK_BACKEND XDG_CONFIG_HOME XDG_DATA_HOME HOME
+            unset QT_IM_MODULE XMODIFIERS
+            export GTK_IM_MODULE=fcitx5 GDK_BACKEND=wayland
+            dbus-update-activation-environment WAYLAND_DISPLAY XDG_RUNTIME_DIR GDK_BACKEND \
+                GTK_IM_MODULE XDG_CONFIG_HOME XDG_DATA_HOME HOME
             fcitx5 --replace >"$T/fcitx5.log" 2>&1 &
             for _ in $(seq 1 50); do
                 dbus-send --session --print-reply --dest=org.freedesktop.DBus /org/freedesktop/DBus \
@@ -806,7 +806,7 @@ case "$DE" in
                 sleep 0.2
             done
             : > "$T/doc.txt"
-            kate "$T/doc.txt" >"$T/editor.log" 2>&1 &
+            mousepad "$T/doc.txt" >"$T/editor.log" 2>&1 &
             sleep 4
             fcitx5-remote -s textvn >/dev/null 2>&1 || true
             echo "[e2e-desktop:$DE] fcitx5 IM hiện hành: $(fcitx5-remote -n 2>&1)"
@@ -838,8 +838,8 @@ case "$DE" in
             say "GIỚI HẠN: kwin_wayland headless không tạo socket/nhận phím ảo (trước khi có IM)"
             exit 3
         fi
-        [[ $local_rc == 0 ]] || fail "gõ thật trong KDE Plasma/Wayland (kwin_wayland headless + Fcitx5 + Kate) không đạt"
-        say "✅ PASS (kwin_wayland headless + Fcitx5 input-method-v2 + Kate Wayland native)"
+        [[ $local_rc == 0 ]] || fail "gõ thật trong KDE Plasma/Wayland (kwin_wayland headless + Fcitx5 + Mousepad) không đạt"
+        say "✅ PASS (kwin_wayland headless + Fcitx5 input-method-v2 + Mousepad Wayland native)"
         ;;
     kde-plasma-x11)
         # COMPAT-3: KDE Plasma trên X11 — Xvfb + kwin_x11 (WM của KDE) + Fcitx5 (module Qt/GTK
