@@ -2156,6 +2156,37 @@ impl Engine {
         (None, GhostSource::Unshiftable, None)
     }
 
+    /// EMOJI-5: gợi ý emoji HIỂN THỊ THÊM khi từ đang gõ là prefix của từ khoá emoji.
+    /// KHÔNG đè chữ mờ dự đoán từ (`peek_completion` không đổi) — adapter hiển thị glyph
+    /// này bên cạnh chữ mờ chính. Trả `None` khi secure / passthrough / terminal /
+    /// math span / đang duyệt vòng dự đoán / từ < 2 ký tự.
+    pub fn emoji_ghost_hint(&self) -> Option<&'static str> {
+        if self.secure()
+            || self.last_predict.is_some()
+            || self.ctx.hint == strategy::IME_STRATEGY_PASSTHROUGH
+            || self.ctx.field_role == strategy::IME_FIELD_TERMINAL
+            || self.math.context_fsm.vietnamese_suspended()
+        {
+            return None;
+        }
+        let w = self.current_typed_word();
+        post::emoji_catalog::emoji_ghost_for_prefix(&w)
+    }
+
+    /// EMOJI-5: từ đang gõ ở dạng RAW (chưa fold Telex/VNI — "fire" không thành "fỉe")
+    /// để khớp từ khoá emoji tiếng Anh. Word đang active ⇒ lấy `word.raw`; ngược lại lấy
+    /// đuôi `recent` gồm ký tự chữ/số ASCII.
+    fn current_typed_word(&self) -> String {
+        if self.word.active && !self.word.raw.is_empty() {
+            return self.word.raw.iter().collect();
+        }
+        let mut end = self.recent.len();
+        while end > 0 && self.recent[end - 1].is_ascii_alphanumeric() {
+            end -= 1;
+        }
+        self.recent[end..].iter().collect()
+    }
+
     /// LOOP-4/5: đọc chữ mờ qua callback `Option<&str>` — 0 cấp phát chuỗi khi cache hit.
     pub fn peek_completion_with<R>(&self, f: impl FnOnce(Option<&str>) -> R) -> R {
         if !self.opts.suggest_vn_complete {

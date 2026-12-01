@@ -159,6 +159,18 @@ giờ `12:30:00` / `std::fmt`), bảng chọn Ctrl+Alt+E (máy trạng thái chu
 - MRU + tần suất theo hồ sơ (đã có `EmojiMru`), cộng ngữ cảnh câu (từ trước `:` — "chúc mừng :" ⇒ 🎉 🥳), học không lưu nội
   dung câu (chỉ cặp từ-khoá ⇒ emoji trong hồ sơ, G8); Dream RSI đếm `accepts` + `chars_saved` cho emoji chọn từ gợi ý (G19).
 
+**EMOJI-5 · Chữ mờ (ghost) gợi ý emoji khi gõ cụm từ khớp từ khoá emoji (M, chủ repo 2026-12-01)**
+- Khi từ đang gõ (độ dài ≥ 2, đã fold không dấu) là **prefix của một từ khoá emoji** (trong `CATALOG.hay`), engine cung cấp
+  thêm **gợi ý emoji hiển thị bên cạnh** qua `Engine::emoji_ghost_hint()` (vd gõ `cuoi` ⇒ hint `🥰`, gõ `fire` ⇒ `🔥`);
+  adapter (candidate popup/ghost) hiển thị glyph này THÊM vào, **không đè chữ mờ dự đoán từ** (`peek_completion` không đổi —
+  R2-173 an toàn, Tab không bị emoji chiếm chỗ).
+- Một nguồn ở `core` (`emoji_catalog::emoji_ghost_for_prefix` + `Engine::emoji_ghost_hint`), adapter chỉ đọc thêm hint (G22).
+- Rào: không hiện trong math span, ô mật khẩu (secure), terminal, passthrough, đang duyệt vòng dự đoán (`last_predict`),
+  khi từ đang gõ là một phần của URL/đường dẫn/mã (`::`, `http`).
+- QA-PNB: dương (`cuoi`⇒🥰, `fire`⇒🔥, `ok`⇒👌), âm (từ không khớp, 1 ký tự, secure, math, URL, terminal), biên (đúng 2 ký tự;
+  prefix khớp nhiều emoji thì chọn deterministic: exact word trước, shortcode prefix trước, rồi entry đầu CATALOG);
+  kiểm tra `peek_completion` không đổi khi có hint.
+
 ### Ý tưởng tiếp theo (cần chủ repo duyệt trước khi lập thẻ)
 - **Gợi ý viết lại câu cục bộ** (văn phong trang trọng/thân mật) — chỉ khi chạy được offline trong ngân sách bộ nhớ.
 - **Gõ tắt thông minh theo ngữ cảnh ứng dụng** (per-app macro sets).

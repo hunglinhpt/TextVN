@@ -1667,6 +1667,65 @@ pub fn fold_search_key(input: &str) -> String {
     out.trim().to_string()
 }
 
+/// EMOJI-5 — chữ mờ (ghost) emoji khi từ đang gõ là **prefix của một từ khoá emoji**.
+///
+/// - `typed` fold không dấu; cần tối thiểu 2 ký tự (1 ký tự quá nhiễu).
+/// - Rào âm: từ có chứa `:` hoặc bắt đầu bằng `http` (URL/đường dẫn/mã) ⇒ `None`.
+/// - Duyệt bucket index theo từ (`hay`): từ khoá `w` nào `starts_with(typed)` thì `typed`
+///   là prefix của `w`. Kết quả deterministic: gom chỉ số, sort, ưu tiên entry có
+///   `shortcode` cũng là prefix của `typed`, ngược lại lấy entry nhỏ nhất (đầu CATALOG).
+///
+/// Trả glyph của ứng viên đầu — engine hiển thị chữ mờ, Tab chèn glyph.
+pub fn emoji_ghost_for_prefix(typed: &str) -> Option<&'static str> {
+    // Rào trên chuỗi GỐC (fold_search_key drop ':' nên kiểm tra sau fold là vô nghĩa):
+    // URL/đường dẫn/mã (`::`, có `:`) hoặc tiền tố `http` ⇒ không ghost.
+    if typed.contains(':')
+        || typed.len() >= 4 && typed.as_bytes()[..4].eq_ignore_ascii_case(b"http")
+    {
+        return None;
+    }
+    let q = fold_search_key(typed);
+    let first = q.split_whitespace().next().unwrap_or("");
+    if first.chars().count() < 2 {
+        return None;
+    }
+    // Hai nhóm: từ khớp ĐÚNG bằng `first` (exact) và từ có `first` làm prefix.
+    // Exact được ưu tiên hơn prefix (gõ "lua" trúng từ "lua" hơn là "luau...").
+    let mut exact: Vec<u32> = Vec::new();
+    let mut pref: Vec<u32> = Vec::new();
+    // chỉ duyệt bucket của 2 ký tự đầu — các từ khoá dài hơn 2 ký tự mà có prefix `first`
+    // đều nằm trong bucket p2 này
+    let mut it = first.chars();
+    let (Some(c1), Some(c2)) = (it.next(), it.next()) else {
+        return None;
+    };
+    let p2 = format!("{c1}{c2}");
+    if let Some(v) = p2_index().get(&p2) {
+        for &(w, i) in v {
+            if w == first {
+                exact.push(i);
+            } else if w.len() > first.len() && w.starts_with(first) {
+                pref.push(i);
+            }
+        }
+    }
+    let pick = |cands: &mut Vec<u32>| -> Option<&'static str> {
+        if cands.is_empty() {
+            return None;
+        }
+        cands.sort_unstable();
+        cands.dedup();
+        for &i in cands.iter() {
+            let e = &CATALOG[i as usize];
+            if e.shortcode.starts_with(first) {
+                return Some(e.glyph);
+            }
+        }
+        Some(CATALOG[cands[0] as usize].glyph)
+    };
+    pick(&mut exact).or_else(|| pick(&mut pref))
+}
+
 /// Tra shortcode chính xác (không có dấu `:`), hỗ trợ cả bí danh VI/EN phổ biến.
 pub fn lookup_shortcode(code: &str) -> Option<&'static EmojiEntry> {
     let key = fold_search_key(code);
@@ -1754,6 +1813,29 @@ fn bucket_index() -> &'static std::collections::HashMap<String, Vec<u32>> {
     })
 }
 
+/// Index thứ cấp theo 2 ký tự đầu: `p2 -> [(từ khoá, chỉ số CATALOG)]` — prefix search chỉ
+/// duyệt đúng bucket của cặp ký tự đầu (vài chục mục), lọc `word.starts_with(prefix)` trực
+/// tiếp trên từ đã lưu, không phải split lại `hay` của từng entry.
+fn p2_index() -> &'static std::collections::HashMap<String, Vec<(&'static str, u32)>> {
+    static P2: std::sync::OnceLock<std::collections::HashMap<String, Vec<(&'static str, u32)>>> =
+        std::sync::OnceLock::new();
+    P2.get_or_init(|| {
+        let mut m: std::collections::HashMap<String, Vec<(&'static str, u32)>> =
+            std::collections::HashMap::new();
+        for (w, v) in bucket_index().iter() {
+            let mut it = w.chars();
+            let (Some(c1), Some(c2)) = (it.next(), it.next()) else {
+                continue;
+            };
+            let e = m.entry(format!("{c1}{c2}")).or_default();
+            for &i in v {
+                e.push((w.as_str(), i));
+            }
+        }
+        m
+    })
+}
+
 /// Bucket ứng với token đầu tiên của query: index key là từng từ riêng trong shortcode/en/vi,
 /// nên `idx[token]` trả đúng các entry có từ đó. Token 1 ký tự thì quét toàn bộ (ít gặp).
 fn bucket_for(q: &str) -> Vec<u32> {
@@ -1763,19 +1845,24 @@ fn bucket_for(q: &str) -> Vec<u32> {
     if first.chars().count() < 2 {
         return Vec::new();
     }
-    // hỗ trợ cả prefix: nếu không có bucket đúng từ, gom các từ có cùng 2 ký tự đầu
-    if let Some(v) = bucket_index().get(first) {
-        return v.clone();
-    }
+    // Gom theo 2 ký tự đầu (p2 index) rồi lọc starts_with(first) — hỗ trợ cả prefix mà
+    // không phải duyệt toàn bộ từ khoá (bench EMOJI-3: < 50 µs release).
     let mut it = first.chars();
     let (Some(c1), Some(c2)) = (it.next(), it.next()) else {
         return Vec::new();
     };
+    // Ưu tiên bucket khớp ĐÚNG từ (nhỏ nhất, nhanh nhất); chỉ khi không có mới gom theo p2.
+    if let Some(v) = bucket_index().get(first) {
+        return v.clone();
+    }
     let p2 = format!("{c1}{c2}");
-    let mut out = Vec::new();
-    for (w, v) in bucket_index().iter() {
-        if w.starts_with(&p2) && w.starts_with(first) {
-            out.extend_from_slice(v);
+    let mut out: Vec<u32> = Vec::new();
+    // lọc ngay trong bucket p2 (vài chục mục): giữ entry có từ khoá starts_with(first)
+    if let Some(v) = p2_index().get(&p2) {
+        for &(w, i) in v {
+            if w.starts_with(first) && !out.contains(&i) {
+                out.push(i);
+            }
         }
     }
     out
