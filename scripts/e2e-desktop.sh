@@ -13,6 +13,9 @@
 #   de = gnome-wayland mutter --headless (backend headless) + IBus (text-input-v3) + gedit native
 #                      Wayland, phím qua wtype, đọc kết quả qua Ctrl+S + đọc file — HY-GNOME-WL
 #   de = kde-plasma-x11  Xvfb + kwin_x11 + Fcitx5 (module fcitx) + Kate, phím thật qua xdotool — COMPAT-3
+#   de = kde-plasma-wayland  kwin_wayland headless + Fcitx5 (waylandim/input-method-v2) + Kate native
+#                      Wayland, phím qua wtype, đọc file sau Ctrl+S — HY-KDE-WL (nếu compositor
+#                      headless không nhận phím ảo even khi chưa có IM → exit 3 giới hạn)
 #
 # `textvn-session` điều khiển IBus/Fcitx5 ở mọi chế độ (SF-15c mặc định, SF-23a bỏ mã cũ + bóng): mỗi ca kiểm
 # dòng đánh dấu "SF-15: session drives" (drive_check).
@@ -24,7 +27,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-DE="${1:?cần môi trường: xfce-x11 | xfce-x11-fcitx5 | sway-wayland | gnome-x11 | gnome-wayland | kde-plasma-x11}"
+DE="${1:?cần môi trường: xfce-x11 | xfce-x11-fcitx5 | sway-wayland | gnome-x11 | gnome-wayland | kde-plasma-x11 | kde-plasma-wayland}"
 TARBALL="$(realpath "${2:?cần đường dẫn tarball TextVN-*-linux-*.tar.gz}")"
 CASES_FILE="$ROOT/tools/e2e/typing-cases.txt"
 
@@ -744,6 +747,100 @@ case "$DE" in
         [[ $local_rc == 0 ]] || fail "gõ thật trong GNOME/Wayland (mutter headless + IBus + gedit) không đạt"
         say "✅ PASS (mutter headless + IBus text-input-v3 + gedit Wayland native)"
         ;;
+    kde-plasma-wayland)
+        # HY-KDE-WL: KDE Plasma Wayland THẬT — kwin_wayland headless + Fcitx5 (waylandim qua
+        # input-method-v2) + Kate native Wayland; phím qua wtype (giữ 1 bàn phím ảo sống suốt
+        # phiên như ca Sway), đọc kết quả bằng Ctrl+S rồi đọc $T/doc.txt.
+        for tool in kwin_wayland kate wtype wl-paste fcitx5 fcitx5-remote; do
+            command -v "$tool" >/dev/null 2>&1 || fail "thiếu $tool"
+        done
+        unset DISPLAY
+        export LIBGL_ALWAYS_SOFTWARE=1
+        kde_wl_session() {
+            set -euo pipefail
+            trap 'echo "FAIL [e2e-desktop:$DE] dòng $LINENO: $BASH_COMMAND" >&2; for f in install fcitx5 kwin editor; do [[ -s "$T/$f.log" ]] && { echo "--- $f.log"; tail -n 25 "$T/$f.log"; }; done' ERR
+            # kwin_wayland headless: thử lần lượt --headless (Plasma 6) rồi --backend=headless.
+            local sock="" try mpid
+            for try in "--headless" "--backend=headless" "--wayland --backend=headless"; do
+                kwin_wayland $try >"$T/kwin.log" 2>&1 &
+                mpid=$!
+                for _ in $(seq 1 50); do
+                    sock="$(cd "$XDG_RUNTIME_DIR" && ls wayland-* 2>/dev/null | grep -v '\.lock$' | head -n1 || true)"
+                    [[ -n "$sock" ]] && break
+                    kill -0 "$mpid" 2>/dev/null || break
+                    sleep 0.2
+                done
+                [[ -n "$sock" ]] && break
+                kill "$mpid" 2>/dev/null || true
+                sleep 1
+                sock=""
+            done
+            [[ -n "$sock" ]] || { cat "$T/kwin.log"; echo "FAIL kwin_wayland headless không tạo socket (đã thử --headless/--backend=headless) — giới hạn môi trường" >&2; return 3; }
+            export WAYLAND_DISPLAY="$sock"
+            echo "[e2e-desktop:$DE] kwin_wayland headless, WAYLAND_DISPLAY=$WAYLAND_DISPLAY"
+            wtype -s 1200000 >/dev/null 2>&1 &
+            local kb_keeper=$!
+            sleep 1
+            mkdir -p "$T/x"
+            tar -C "$T/x" -xzf "$TARBALL"
+            local pkg
+            pkg="$(echo "$T"/x/TextVN-*)"
+            "$pkg/install.sh" --no-restart >"$T/install.log" 2>&1 || { cat "$T/install.log"; echo "FAIL install.sh" >&2; return 1; }
+            oracle_cases
+            set -a
+            # shellcheck disable=SC1091
+            . "$XDG_CONFIG_HOME/environment.d/60-textvn.conf"
+            set +a
+            . "$ROOT/scripts/lib/fcitx5-test-env.sh"
+            textvn_fcitx5_test_hotkeys "$XDG_CONFIG_HOME/fcitx5"
+            textvn_fcitx5_test_profile "$XDG_CONFIG_HOME/fcitx5/profile"
+            unset GTK_IM_MODULE XMODIFIERS
+            export QT_QPA_PLATFORM=wayland QT_IM_MODULE=fcitx5 GDK_BACKEND=wayland
+            dbus-update-activation-environment WAYLAND_DISPLAY XDG_RUNTIME_DIR QT_QPA_PLATFORM \
+                QT_IM_MODULE GDK_BACKEND XDG_CONFIG_HOME XDG_DATA_HOME HOME
+            fcitx5 --replace >"$T/fcitx5.log" 2>&1 &
+            for _ in $(seq 1 50); do
+                dbus-send --session --print-reply --dest=org.freedesktop.DBus /org/freedesktop/DBus \
+                    org.freedesktop.DBus.NameHasOwner string:org.fcitx.Fcitx5 2>/dev/null |
+                    grep -q 'boolean true' && break
+                sleep 0.2
+            done
+            : > "$T/doc.txt"
+            kate "$T/doc.txt" >"$T/editor.log" 2>&1 &
+            sleep 4
+            fcitx5-remote -s textvn >/dev/null 2>&1 || true
+            echo "[e2e-desktop:$DE] fcitx5 IM hiện hành: $(fcitx5-remote -n 2>&1)"
+            local sanity
+            sanity="$(type_and_read - abc)"
+            echo "[e2e-desktop:$DE] kiểm môi trường (chưa IM): wtype 'abc' → '$sanity'"
+            if [[ "$sanity" != abc ]]; then
+                echo "LIMIT môi trường: wtype không đưa phím tới Kate trong kwin_wayland headless (chưa có IM; doc=$(wc -c <"$T/doc.txt" 2>/dev/null) byte)" >&2
+                kill "$kb_keeper" 2>/dev/null || true
+                return 3
+            fi
+            local rc=0
+            run_cases "-" || rc=$?
+            if [[ $rc -eq 0 ]]; then drive_check || rc=$?; fi
+            if [[ $rc -ne 0 ]]; then
+                echo "--- fcitx5 IM: $(fcitx5-remote -n 2>&1)"
+                echo "--- kwin.log:"; tail -n 15 "$T/kwin.log" || true
+                echo "--- editor.log:"; tail -n 15 "$T/editor.log" 2>/dev/null || true
+                echo "--- fcitx5.log:"; tail -n 20 "$T/fcitx5.log" || true
+            fi
+            kill "$kb_keeper" 2>/dev/null || true
+            return $rc
+        }
+        export -f kde_wl_session
+        export ROOT
+        local_rc=0
+        dbus-run-session -- bash -c kde_wl_session || local_rc=$?
+        if [[ $local_rc == 3 ]]; then
+            say "GIỚI HẠN: kwin_wayland headless không tạo socket/nhận phím ảo (trước khi có IM)"
+            exit 3
+        fi
+        [[ $local_rc == 0 ]] || fail "gõ thật trong KDE Plasma/Wayland (kwin_wayland headless + Fcitx5 + Kate) không đạt"
+        say "✅ PASS (kwin_wayland headless + Fcitx5 input-method-v2 + Kate Wayland native)"
+        ;;
     kde-plasma-x11)
         # COMPAT-3: KDE Plasma trên X11 — Xvfb + kwin_x11 (WM của KDE) + Fcitx5 (module Qt/GTK
         # `fcitx`) + Kate, phím thật qua xdotool (X11 nhận phím ảo ổn định hơn Wayland headless).
@@ -879,6 +976,6 @@ case "$DE" in
         say "✅ PASS (Xvfb + kwin_x11 + Fcitx5 + editor: Kate neu nap duoc module, khong thi mousepad GTK3)"
         ;;
     *)
-        fail "môi trường lạ: $DE (hỗ trợ: xfce-x11, xfce-x11-fcitx5, sway-wayland, gnome-x11, gnome-wayland, kde-plasma-x11)"
+        fail "môi trường lạ: $DE (hỗ trợ: xfce-x11, xfce-x11-fcitx5, sway-wayland, gnome-x11, gnome-wayland, kde-plasma-x11, kde-plasma-wayland)"
         ;;
 esac
