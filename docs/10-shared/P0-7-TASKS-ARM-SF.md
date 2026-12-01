@@ -418,6 +418,7 @@ AlmaLinux 10, Mint 22 (+ ảnh arm64) vào E2E container; giữ nguyên 6 distro
 
 **COMPAT-3 · Môi trường desktop (L, Dep: COMPAT-2)** — e2e GNOME Wayland/X11 (IBus), KDE Plasma Wayland (Fcitx5), Xfce X11,
 Sway/labwc headless (chuẩn bị WL-1).
+  - **Review 2026-12-01 (claude-opus-7e41b2d9, RM v0.2.102) — COMPAT-3 CHƯA đạt, giữ mở:** `d29e3a34` thêm `gnome-x11` nhưng gói là Xvfb + **openbox** + gedit + IBus (không có GNOME Shell/mutter ⇒ là ca IBus + gedit, không phải desktop GNOME); `kde-plasma-wayland` xanh nhưng CHƯA gõ được phím nào (compositor headless không nhận phím ảo ngay cả trước khi có IM ⇒ thoát "giới hạn môi trường" + warning). Còn thiếu: GNOME Shell thật (X11 + Wayland, `gnome-shell --headless`/`mutter --headless`), KDE gõ thật (hoặc kênh phím ảo khác cho KWin), GNOME Wayland. Ghi chú phát hành không được nhận "đã kiểm trên GNOME/KDE".
 
 ### Luồng R — Dream RSI 2.0 · vòng lặp · vòng nghiệp vụ (`P0-8-DREAM-RSI-LOOPS.md`)
 
