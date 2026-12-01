@@ -231,15 +231,9 @@ pub const HOTKEY_TOGGLE_DEBOUNCE_MS: u64 = 250;
 
 /// Chiếm lượt bật/tắt: `true` khi cách lần trước trong `cell` ≥ [`HOTKEY_TOGGLE_DEBOUNCE_MS`].
 /// Lõi thuần của `ipc_client::try_claim_hotkey_toggle` (đồng hồ do caller đưa vào — harness SF-2).
-/// Cùng cốt lõi với tray (`textvn_tray::claim_debounced`) — giữ đồng bộ hành vi hai bên.
+/// E133 (G22): MỘT luật với khay — `textvn_session::toggle::claim_debounced` (đồng hồ lùi không chặn).
 pub fn claim_hotkey_toggle_at(cell: &std::sync::atomic::AtomicU64, now_ms: u64) -> bool {
-    use std::sync::atomic::Ordering;
-    let last = cell.load(Ordering::Acquire);
-    if now_ms.saturating_sub(last) < HOTKEY_TOGGLE_DEBOUNCE_MS {
-        return false;
-    }
-    cell.compare_exchange(last, now_ms, Ordering::AcqRel, Ordering::Acquire)
-        .is_ok()
+    textvn_session::toggle::claim_debounced(cell, now_ms, HOTKEY_TOGGLE_DEBOUNCE_MS)
 }
 
 #[cfg(test)]

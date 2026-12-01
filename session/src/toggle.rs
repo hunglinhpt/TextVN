@@ -204,15 +204,36 @@ impl ToggleState {
             .is_some_and(|t| now_ms.saturating_sub(t) > CTRL_TAP_MAX_MS)
     }
 
-    /// Cho phép bật/tắt nếu cách lần gần nhất ít nhất [`TOGGLE_DEBOUNCE_MS`].
+    /// Cho phép bật/tắt nếu cách lần gần nhất ít nhất [`TOGGLE_DEBOUNCE_MS`] (đồng hồ lùi ⇒ cho phép — E133).
     pub fn try_fire_toggle(&mut self, now_ms: u64) -> bool {
         if self
             .last_toggle_ms
-            .is_some_and(|t| now_ms.saturating_sub(t) < TOGGLE_DEBOUNCE_MS)
+            .is_some_and(|t| within_debounce(t, now_ms, TOGGLE_DEBOUNCE_MS))
         {
             return false;
         }
         self.last_toggle_ms = Some(now_ms);
         true
     }
+}
+
+/// E133: `now_ms` còn trong cửa sổ debounce `window_ms` tính từ `last_ms` (cùng đồng hồ)? Đồng hồ LÙI (`now < last` —
+/// người dùng chỉnh giờ hệ thống, đồng bộ NTP) ⇒ KHÔNG chặn: chặn theo `saturating_sub` cũ làm MỌI lần bật/tắt bị bỏ tới
+/// khi đồng hồ vượt mốc cũ (lùi 1 giờ ⇒ 1 giờ không chuyển được Việt/Anh).
+#[must_use]
+pub const fn within_debounce(last_ms: u64, now_ms: u64, window_ms: u64) -> bool {
+    now_ms >= last_ms && now_ms - last_ms < window_ms
+}
+
+/// E133 (G22): chốt lượt bật/tắt dùng chung khay + TSF (nhiều luồng, đồng hồ do caller đưa): `true` khi ngoài cửa sổ
+/// debounce — đồng thời ghi mốc bằng compare-exchange (hai luồng cùng lúc chỉ MỘT thắng). `cell == 0` = chưa chốt lần
+/// nào (lần đầu luôn được).
+pub fn claim_debounced(cell: &std::sync::atomic::AtomicU64, now_ms: u64, window_ms: u64) -> bool {
+    use std::sync::atomic::Ordering;
+    let last = cell.load(Ordering::Acquire);
+    if last != 0 && within_debounce(last, now_ms, window_ms) {
+        return false;
+    }
+    cell.compare_exchange(last, now_ms, Ordering::AcqRel, Ordering::Acquire)
+        .is_ok()
 }

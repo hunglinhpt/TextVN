@@ -13,7 +13,7 @@
 |---|---|---|
 | E1 | project-common-errors | `process:môi trường dev Windows — đặt PYTHONUTF8=1/PYTHONIOENCODING=utf-8 trước reuse lint (E59: tool Python đã gỡ khỏi repo)` |
 | E10 | project-common-errors | `process:commit message nhiều dòng viết ra tệp rồi git commit -F (không inline backtick trong -m)` |
-| E11 | project-common-errors | `test:tray/src/lib.rs::global_toggle_claim_debounces_within_window` · `gate:xtask/src/preflight.rs` |
+| E11 | project-common-errors | `test:tray/src/lib.rs::global_toggle_claim_debounces_within_window` · `gate:xtask/src/preflight.rs` · `test:session/tests/toggle_debounce_pnb.rs::e11_duong_lan_dau_va_sau_cua_so_duoc_chot` · `test:session/tests/toggle_debounce_pnb.rs::e11_am_trong_cua_so_bi_chan` · `test:session/tests/toggle_debounce_pnb.rs::e11_bien_cua_so` · `test:session/tests/toggle_debounce_pnb.rs::e11_nhieu_luong_cung_luc_chi_mot_thang` |
 | E12 | project-common-errors | `process:API Swift macOS — CI ci-macos build hai kiến trúc + annotation compiler error` |
 | E13 | project-common-errors | `gate:xtask/src/hygiene.rs` |
 | E14 | project-common-errors | `gate:xtask/src/preflight.rs` |
@@ -143,6 +143,9 @@
 | E130 | project-common-errors | `test:adapters/windows-tsf/src/drive.rs::e130_session_drain_ho_so_hoc_cua_engine_trong_session` · `test:adapters/windows-tsf/src/drive.rs::e130_phim_dem_cho_nhip_drain` · `test:adapters/windows-tsf/tests/sf23b_session_only.rs::e130_phim_qua_session_drain_ho_so_hoc_len_khay` · `test:adapters/windows-tsf/src/drive.rs::e130_ma_tran_phim_dem_drain` · `test:adapters/windows-tsf/src/drive.rs::e130_tat_hoc_thi_khong_luu_chu_chi_con_bo_dem_rsi` · `test:adapters/windows-tsf/src/drive.rs::e130_o_mat_khau_khong_hoc_g8` |
 | E131 | project-common-errors | `test:adapters/windows-tsf/tests/sf23b_session_only.rs::e131_session_la_may_trang_thai_ctrl_shift_duy_nhat_ke_ca_key_trace` · `test:adapters/windows-tsf/src/drive.rs::e131_chi_key_trace_thay_shift_van_chuyen` · `test:adapters/windows-tsf/src/drive.rs::e131_key_down_trung_tu_hai_sink_va_auto_repeat_khong_nhan_doi` · `test:adapters/windows-tsf/src/drive.rs::e131_am_chord_ctrl_shift_phim_khac_khong_chuyen` · `test:adapters/windows-tsf/src/drive.rs::e131_preserved_ctrl_shift_space_khong_chuyen_lan_hai_khi_nha` · `test:adapters/windows-tsf/src/drive.rs::e131_bien_debounce_phim_chuyen` · `test:adapters/windows-tsf/src/drive.rs::e131_bien_ctrl_tap` |
 | E132 | project-common-errors | `gate:adapters/linux-ibus/tests/e2e_ibus.c` |
+| E133 | project-common-errors | `test:session/tests/toggle_debounce_pnb.rs::e133_dong_ho_lui_khong_chan_bat_tat` · `test:session/tests/toggle_debounce_pnb.rs::e133_session_ctrl_shift_dong_ho_lui` |
+| E134 | project-common-errors | `process:chỉ xoá worktree của mình bằng git worktree remove (không --force/rm -rf); worktree agent khác chỉ khi sạch + đã merge + board notify; WIP dài push nhánh riêng sớm` |
+| E135 | project-common-errors | `process:perf local đỏ cả trên commit đã xanh = trạng thái máy — đối chứng commit xanh, chạy riêng các bước sau perf, CI A/B là gate (không nới ngân sách)` |
 | R1 | release-process | `process:sự cố phát hành — xử lý theo bảng R ở docs/release/release-process.md` |
 | R2 | release-process | `process:sự cố phát hành — xử lý theo bảng R ở docs/release/release-process.md` |
 | R2-100 | CHANGELOG | `test:cli/src/register.rs::languages_added_by_textvn_are_tracked_and_removed_only_when_unused` |

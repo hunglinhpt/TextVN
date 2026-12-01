@@ -151,14 +151,8 @@ pub(crate) fn claim_debounced(
     now: u64,
     window_ms: u64,
 ) -> bool {
-    use std::sync::atomic::Ordering;
-    let last = cell.load(Ordering::Acquire);
-    if now.saturating_sub(last) < window_ms {
-        return false;
-    }
-    // Thread khác vừa claim trong cùng thời điểm = trùng lần bấm → bỏ.
-    cell.compare_exchange(last, now, Ordering::AcqRel, Ordering::Acquire)
-        .is_ok()
+    // E133 (G22): MỘT luật với TSF — đồng hồ lùi không chặn; thread khác vừa claim cùng lúc = trùng lần bấm → bỏ.
+    textvn_session::toggle::claim_debounced(cell, now, window_ms)
 }
 
 /// `exe` nằm **dưới** một trong `roots` — so tiền tố theo ranh giới thư mục, không
