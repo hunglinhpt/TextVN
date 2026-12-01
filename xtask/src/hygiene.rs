@@ -892,6 +892,100 @@ pub fn no_python() -> Result<(), String> {
     }
 }
 
+// ---------------------------------------------------------------------------
+// apt-retry — E137: mirror Ubuntu rớt kết nối làm đỏ CI Linux hàng loạt
+// ---------------------------------------------------------------------------
+
+/// Số dòng (1-based) gọi `apt-get update|install` mà KHÔNG có `-o Acquire::Retries=N` (N ≥ 1)
+/// trước lệnh con. E137 (2026-12-01): 4 run ci-linux liên tiếp đỏ vì `E: Failed to fetch …
+/// Connection failed` / `no installation candidate` — apt mặc định không thử lại, một gói rớt
+/// mạng là cả job đỏ. Bỏ qua dòng chú thích `#` và phần sau `echo` (chỉ là gợi ý in cho người
+/// dùng). Chỉ xét trong cùng một lệnh: dừng ở `&&`, `||`, `;`, `|`.
+fn find_apt_without_retries(text: &str) -> Vec<usize> {
+    let mut out = Vec::new();
+    for (i, line) in text.lines().enumerate() {
+        let trimmed = line.trim_start();
+        if trimmed.starts_with('#') {
+            continue;
+        }
+        let toks: Vec<&str> = trimmed.split_whitespace().collect();
+        let mut bad = false;
+        let mut k = 0;
+        while k < toks.len() {
+            if toks[k] == "echo" {
+                break; // phần sau là chữ in ra, không phải lệnh
+            }
+            if toks[k] != "apt-get" && !toks[k].ends_with("/apt-get") {
+                k += 1;
+                continue;
+            }
+            let mut retries = false;
+            let mut j = k + 1;
+            while j < toks.len() && !matches!(toks[j], "&&" | "||" | ";" | "|") {
+                let t = toks[j].trim_end_matches(';');
+                if let Some(n) = t.strip_prefix("Acquire::Retries=") {
+                    retries = n
+                        .trim_matches(|c| c == '"' || c == '\'')
+                        .parse::<u32>()
+                        .is_ok_and(|n| n >= 1);
+                }
+                if t == "update" || t == "install" {
+                    if !retries {
+                        bad = true;
+                    }
+                    break;
+                }
+                j += 1;
+            }
+            k = j + 1;
+        }
+        if bad {
+            out.push(i + 1);
+        }
+    }
+    out
+}
+
+/// Gate `cargo xtask apt-retry` (E137): mọi `apt-get update|install` trong workflow CI và script
+/// `scripts/*.sh` phải có `-o Acquire::Retries=N` để mirror chập chờn không làm đỏ CI.
+pub fn apt_retry() -> Result<(), String> {
+    let root = repo_root();
+    let files = git_list(&[
+        ".github/workflows/*.yml",
+        ".github/workflows/*.yaml",
+        "scripts/*.sh",
+    ])?;
+    let mut bad = Vec::new();
+    let mut calls = 0usize;
+    for path in &files {
+        let full = root.join(path);
+        if !full.is_file() {
+            continue;
+        }
+        let text = fs::read_to_string(&full)
+            .map_err(|e| format!("apt-retry: không đọc được `{path}`: {e}"))?;
+        calls += text.matches("Acquire::Retries=").count();
+        for n in find_apt_without_retries(&text) {
+            bad.push(format!("{path}:{n}"));
+        }
+    }
+    if bad.is_empty() {
+        println!(
+            "apt-retry: OK ({} tệp, {calls} lệnh apt-get có Acquire::Retries)",
+            files.len()
+        );
+        Ok(())
+    } else {
+        let mut msg = String::from(
+            "apt-retry (E137): `apt-get update|install` thiếu `-o Acquire::Retries=5` — mirror rớt mạng sẽ làm đỏ CI:",
+        );
+        for b in &bad {
+            msg.push_str(&format!("\n  {b}"));
+        }
+        Err(msg)
+    }
+}
+
 /// E93: trong `cmd`, `echo X=1>>file` là CHUYỂN HƯỚNG handle 1 (`1>>`) — file nhận `X=` rỗng
 /// (bước ARM-W5b bị bỏ qua im lặng). Trả số dòng (1-based) có `echo` mà ngay trước `>`/`>>` là
 /// một chữ số dính sau ký tự không phải khoảng trắng/chữ số. Viết đúng: `(echo X=1)>>file`.
@@ -920,6 +1014,50 @@ fn find_cmd_digit_redirect(text: &str) -> Vec<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn e137_apt_retry_duong_co_retries_qua() {
+        let ok = "sudo apt-get -o Acquire::Retries=5 update -q\n\
+                  apt-get -o Acquire::Retries=5 install -y -qq foo \\\n  bar\n\
+                  sudo apt-get -o Acquire::Retries=3 update && sudo apt-get -o Acquire::Retries=3 install -y x\n\
+                  /usr/bin/apt-get -o Acquire::Retries=1 install x\n";
+        assert!(find_apt_without_retries(ok).is_empty());
+    }
+
+    #[test]
+    fn e137_apt_retry_am_thieu_retries_bi_bat() {
+        let text = "sudo apt-get update\n\
+                    apt-get install -y -qq --no-install-recommends \\\n\
+                    sudo apt-get -o Acquire::Retries=5 update && sudo apt-get install -y x\n\
+                    /usr/bin/apt-get install x\n";
+        assert_eq!(find_apt_without_retries(text), vec![1, 2, 3, 4]);
+    }
+
+    #[test]
+    fn e137_apt_retry_bien() {
+        // Retries=0 hoặc không phải số = không thử lại.
+        assert_eq!(
+            find_apt_without_retries("apt-get -o Acquire::Retries=0 update\n"),
+            vec![1]
+        );
+        assert_eq!(
+            find_apt_without_retries("apt-get -o Acquire::Retries=x update\n"),
+            vec![1]
+        );
+        // Có trích dẫn vẫn đọc được số.
+        assert!(find_apt_without_retries("apt-get -o Acquire::Retries=\"5\" update\n").is_empty());
+        // Chú thích, chữ gợi ý in ra, và lệnh con khác không bị xét.
+        assert!(find_apt_without_retries("  # sudo apt-get install foo\n").is_empty());
+        assert!(
+            find_apt_without_retries("echo \"sudo apt-get install -y cmake\" >&2\n").is_empty()
+        );
+        assert!(find_apt_without_retries("apt-get clean\napt-get-foo install\n").is_empty());
+        // Retries của lệnh trước không phủ sang lệnh sau `&&`.
+        assert_eq!(
+            find_apt_without_retries("apt-get -o Acquire::Retries=5 clean && apt-get update\n"),
+            vec![1]
+        );
+    }
 
     #[test]
     fn doc_links_bat_ca_dang_target() {

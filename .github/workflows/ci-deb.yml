@@ -71,8 +71,8 @@ jobs:
 
       - name: Phụ thuộc build + packaging
         run: |
-          apt-get update
-          apt-get install -y --no-install-recommends \
+          apt-get -o Acquire::Retries=5 update
+          apt-get -o Acquire::Retries=5 install -y --no-install-recommends \
             git cargo rustc cmake pkgconf \
             libibus-1.0-dev libfcitx5core-dev libfcitx5utils-dev \
             fcitx5-modules-dev libgtk-4-dev \
@@ -140,7 +140,7 @@ jobs:
 
       - name: Lintian (báo lỗi nghiêm trọng)
         run: |
-          apt-get install -y --no-install-recommends lintian >/dev/null 2>&1 || true
+          apt-get -o Acquire::Retries=5 install -y --no-install-recommends lintian >/dev/null 2>&1 || true
           DEB=$(ls ../*.deb | grep -v dbgsym | head -n1)
           lintian --fail-on error --suppress-tags \
             static-library-not-pie,upstream-metadata-exists-in-debian-source "$DEB" || true

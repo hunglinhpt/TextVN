@@ -71,8 +71,8 @@ docker run --rm \
         ;;
       ubuntu-22-04|ubuntu-24-04|ubuntu-26-04|mint-22|debian-12|debian-13)
         export DEBIAN_FRONTEND=noninteractive
-        apt-get update -qq
-        apt-get install -y -qq --no-install-recommends \
+        apt-get -o Acquire::Retries=5 update -qq
+        apt-get -o Acquire::Retries=5 install -y -qq --no-install-recommends \
           ibus fcitx5 fcitx5-modules libgtk-4-1 dbus dbus-x11 procps gawk dconf-cli xkb-data diffutils findutils tar gzip libdbus-1-3 >/dev/null
         ;;
       *)

@@ -280,6 +280,12 @@ const STEPS: &[Step] = &[
         optional: false,
     },
     Step {
+        name: "apt-retry",
+        guards: "E137: apt-get update/install trong workflow CI + scripts/*.sh phải có `-o Acquire::Retries=N` — mirror Ubuntu rớt mạng làm đỏ 4 run ci-linux liên tiếp (2026-12-01)",
+        argv: &["cargo", "run", "-q", "-p", "xtask", "--", "apt-retry"],
+        optional: false,
+    },
+    Step {
         name: "check-ci-paths",
         guards: "E121 (lớp R2-163): `paths:` của ci-macos/ci-deb/ci-aur/ci-wayland phủ MỌI crate trong closure phụ thuộc của crate nó build (session/** bị sót sau cutover macOS)",
         argv: &["cargo", "run", "-q", "-p", "xtask", "--", "check-ci-paths"],

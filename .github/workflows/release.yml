@@ -354,8 +354,8 @@ jobs:
       - uses: dtolnay/rust-toolchain@686976e191b89faba57d3206551f0f330d8cb249 # stable
       - name: Install adapter dependencies
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends cmake pkg-config \
+          sudo apt-get -o Acquire::Retries=5 update
+          sudo apt-get -o Acquire::Retries=5 install -y --no-install-recommends cmake pkg-config \
             libibus-1.0-dev libfcitx5core-dev libfcitx5utils-dev fcitx5-modules-dev \
             libgtk-4-dev ibus fcitx5 fcitx5-modules dbus libdbus-1-dev
       - name: Build and test host adapters (Ubuntu 24.04)
@@ -402,8 +402,8 @@ jobs:
             -e HOST_GID="$HOST_GID" \
             ubuntu:22.04 bash -euo pipefail -c '
               export DEBIAN_FRONTEND=noninteractive
-              apt-get update -qq
-              apt-get install -y -qq --no-install-recommends \
+              apt-get -o Acquire::Retries=5 update -qq
+              apt-get -o Acquire::Retries=5 install -y -qq --no-install-recommends \
                 build-essential cmake pkg-config libgtk-4-dev \
                 libfcitx5core-dev libfcitx5utils-dev fcitx5-modules-dev libdbus-1-dev >/dev/null
               groupadd -f -g "$HOST_GID" builder || true
@@ -450,8 +450,8 @@ jobs:
       - uses: dtolnay/rust-toolchain@686976e191b89faba57d3206551f0f330d8cb249 # stable
       - name: Install adapter dependencies
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends cmake pkg-config \
+          sudo apt-get -o Acquire::Retries=5 update
+          sudo apt-get -o Acquire::Retries=5 install -y --no-install-recommends cmake pkg-config \
             libibus-1.0-dev libfcitx5core-dev libfcitx5utils-dev fcitx5-modules-dev \
             libgtk-4-dev ibus fcitx5 fcitx5-modules dbus libdbus-1-dev file
       - name: Build and test host adapters (Ubuntu 24.04 ARM64)
@@ -498,8 +498,8 @@ jobs:
             -e HOST_GID="$HOST_GID" \
             ubuntu:22.04 bash -euo pipefail -c '
               export DEBIAN_FRONTEND=noninteractive
-              apt-get update -qq
-              apt-get install -y -qq --no-install-recommends \
+              apt-get -o Acquire::Retries=5 update -qq
+              apt-get -o Acquire::Retries=5 install -y -qq --no-install-recommends \
                 build-essential cmake pkg-config libgtk-4-dev \
                 libfcitx5core-dev libfcitx5utils-dev fcitx5-modules-dev libdbus-1-dev >/dev/null
               groupadd -f -g "$HOST_GID" builder || true
