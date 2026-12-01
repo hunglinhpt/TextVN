@@ -41,6 +41,21 @@
 - **Kiểm:** `cargo clippy -p textvn-win-tsf --all-targets -D warnings`; `cargo test -p textvn-win-tsf` 136 unit + 25 tích hợp xanh;
   preflight; CI ci-windows (2022/2025, portable + cài đặt, ARM64, x86 — gõ thật ở đường session).
 
+### SF-23b-2 — phần thuần mã cũ TSF (claude-opus-7e41b2d9, 2026-12-01)
+- **Gỡ:** lịch dừng gõ của mã cũ `panel_idle.rs` (timer `TIMER_PANEL_IDLE`, `PanelIdleSession`, `register_timer_hwnd`) —
+  session tự hẹn `TIMER_IDLE`, TSF nhảy qua `DriveTimerSession`; pipeline câu Trợ lý mã cũ trong `assist.rs`
+  (`plan_sentence_auto_fix`, `check_sentence_on_demand`/`_idle`/`_kind`, `after_trigger`, `word_count`,
+  `notification_payload`, `remove_auto_capitalize_conflicts`), `edit_session::apply_sentence_auto_fix`; máy trạng thái
+  `ModifierToggle` trong `compose.rs` (Ctrl+Shift / Ctrl tap chỉ còn trong session — E131). Bỏ `tests/panel_idle_1000.rs`
+  (kiểm một MÔ HÌNH trong tệp test, không phải mã chạy) và các test chỉ phủ mã đã gỡ.
+- **Không mất luật (QA-PNB):** luật lập kế hoạch sửa câu chuyển sang nguồn duy nhất — `session/tests/plan_fix_pnb.rs`
+  (E26 nhiều lỗi một lần, chỉ sửa phần đuôi, lỗi chỉ-gợi-ý / người dùng chủ động R2-131 kèm gợi ý rỗng / ký tự điều khiển,
+  Q-2 L6 giữa đoạn thay không xoá, Q-5 glyph 0, L3 xoá không chèn, biên câu rỗng / lỗi ở ký tự cuối / span vượt câu); E106
+  thành test hành vi trong `drive.rs` (session hẹn timer đúng mặc định chung / giá trị cấu hình / không hẹn khi Trợ lý tắt);
+  test TSF của mã còn chạy (bảng overlay, hoàn tác 5 s, D12, giữ > 3 lỗi cho "Sửa tất cả") chuyển sang
+  `plan_sentence_user_fix` (đường người dùng chủ động còn chạy). REG-1: E26 → session; E38 + R2-154 → luật `idle_arms` một
+  nguồn (`session/tests/assist.rs`, `ffi/src/assist_policy_abi.rs`); E106 → `drive.rs`.
+
 ## EN
 
 ### SF-23b-1 — Windows TSF (adapter) + E129 + E130 + E131
@@ -84,3 +99,20 @@
   thread's own engine) still serves the Emoji panel, selection transcoding and Math flags — G22 split later.
 - **Checked:** `cargo clippy -p textvn-win-tsf --all-targets -D warnings`; `cargo test -p textvn-win-tsf` 136 unit + 25 integration
   green; preflight; ci-windows CI (2022/2025, portable + installer, ARM64, x86 — real typing on the session path).
+
+### SF-23b-2 — pure leftovers of the legacy TSF path (claude-opus-7e41b2d9, 2026-12-01)
+- **Removed:** the legacy idle schedule `panel_idle.rs` (timer `TIMER_PANEL_IDLE`, `PanelIdleSession`,
+  `register_timer_hwnd`) — the session arms `TIMER_IDLE` itself and TSF fires it through `DriveTimerSession`; the legacy
+  assistant sentence pipeline in `assist.rs` (`plan_sentence_auto_fix`, `check_sentence_on_demand`/`_idle`/`_kind`,
+  `after_trigger`, `word_count`, `notification_payload`, `remove_auto_capitalize_conflicts`),
+  `edit_session::apply_sentence_auto_fix`; the `ModifierToggle` state machine in `compose.rs` (Ctrl+Shift / Ctrl tap live only
+  in the session now — E131). `tests/panel_idle_1000.rs` is gone (it tested a MODEL inside the test file, not running code),
+  as are tests that only covered removed code.
+- **No rule lost (QA-PNB):** the sentence-fix planning rules moved to the single source — `session/tests/plan_fix_pnb.rs`
+  (E26 several errors at once, only the tail is retyped, suggestion-only errors / explicit user action R2-131 with empty /
+  control-character suggestions, Q-2 a mid-text L6 is replaced not deleted, Q-5 zero glyphs, L3 deletes without inserting,
+  boundaries: empty sentence / error on the last character / span past the sentence); E106 became a behaviour test in
+  `drive.rs` (the session arms the timer with the shared default / the configured value / not at all when the assistant is
+  off); TSF tests of live code (overlay text, 5 s undo, D12, keeping > 3 errors for "Fix all") now use `plan_sentence_user_fix`
+  (the live explicit path). REG-1: E26 → session; E38 + R2-154 → the single-source `idle_arms` rule
+  (`session/tests/assist.rs`, `ffi/src/assist_policy_abi.rs`); E106 → `drive.rs`.

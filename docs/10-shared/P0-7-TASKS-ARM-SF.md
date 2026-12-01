@@ -335,7 +335,7 @@ mặc định đã ship ĐỦ một bản thì xoá đường cũ (G22: hết ha
     chế độ bóng. Kèm **E129** (một đồng hồ `now_ms` cho mọi sự kiện session) + **E130** (G19: TSF học mà không lưu từ
     0.2.100 — drain engine trong session lên khay mỗi 20 phím) + **E131** (session nghe cả key trace sink — Ctrl+Shift ở app
     TSF-aware, tái diễn R17).
-  - **SF-23b-2 · Phần thuần mã cũ TSF (M, Dep: SF-23b-1)** — còn vì test REG-1 neo vào: `panel_idle`
+  - **SF-23b-2 · Phần thuần mã cũ TSF — XONG** (claude-opus-7e41b2d9, 2026-12-01; `coordination/changes/SF-23b.md`: luật lập kế hoạch sửa câu chuyển sang `session/tests/plan_fix_pnb.rs`, E106 thành test hành vi). Phạm vi ban đầu: `panel_idle`
     (`schedule`/`idle_arms`/`on_timer` + `PanelIdleSession`; `tests/idle_popup_routing.rs`, `tests/panel_idle_1000.rs` — E38,
     E106, R2-154), pipeline câu Trợ lý mã cũ trong `assist.rs` (`after_trigger`, `check_sentence_on_demand`,
     `plan_sentence_auto_fix` + `apply_sentence_auto_fix`/`ApplySentenceFixSession`, `ActiveAssist`/`shared.assist` — E26, E29,

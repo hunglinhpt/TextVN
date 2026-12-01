@@ -576,6 +576,46 @@ mod tests {
         assert!(second.contains("\"words\""), "học tiếp sau drain: {second}");
     }
 
+    /// E106: thời gian dừng gõ của Trợ lý trên TSF = mặc định CHUNG của config/UI (không hằng riêng adapter) — phím
+    /// gõ qua session hẹn `TIMER_IDLE` đúng `ASSIST_IDLE_MS_DEFAULT` khi config không đặt, đúng giá trị khi đặt.
+    #[test]
+    fn e106_idle_default_matches_config_and_ui() {
+        use textvn_session::assist::TIMER_IDLE;
+        assert_eq!(
+            textvn_config::Config::default().assist.display.idle_ms,
+            textvn_config::ASSIST_IDLE_MS_DEFAULT
+        );
+        let armed = |cfg: &str| -> Vec<u32> {
+            let mut d = Drive::new(Some(cfg));
+            "tooi tooi ddi "
+                .chars()
+                .flat_map(|c| key(&mut d, c))
+                .filter_map(|c| match c {
+                    SessionCommand::TimerStart { id, ms } if id == TIMER_IDLE => Some(ms),
+                    _ => None,
+                })
+                .collect()
+        };
+        let default_ms =
+            armed(r#"{"config_version":1,"auto_capitalize":false,"assist":{"mode":"highlight"}}"#);
+        assert!(!default_ms.is_empty(), "phím gõ phải hẹn timer dừng gõ");
+        assert!(
+            default_ms
+                .iter()
+                .all(|&m| m == textvn_config::ASSIST_IDLE_MS_DEFAULT),
+            "{default_ms:?}"
+        );
+        let custom = armed(
+            r#"{"config_version":1,"auto_capitalize":false,"assist":{"mode":"highlight","display":{"idle_ms":300}}}"#,
+        );
+        assert!(
+            !custom.is_empty() && custom.iter().all(|&m| m == 300),
+            "{custom:?}"
+        );
+        let off = armed(r#"{"config_version":1,"auto_capitalize":false,"assist":{"mode":"off"}}"#);
+        assert!(off.is_empty(), "Trợ lý tắt ⇒ không hẹn timer: {off:?}");
+    }
+
     #[test]
     fn sf17a_plan_shapes() {
         // Xoá trước + chốt (bản sửa Trợ lý ngoài composition).

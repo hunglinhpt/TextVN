@@ -501,22 +501,6 @@ pub struct SentenceFixPlan {
     pub original_tail: String,
 }
 
-/// Tính kế hoạch sửa cả câu cho các lỗi objective (A3 — Mode 2).
-///
-/// `sentence`: chuỗi câu gốc từ buffer core (UTF-8).
-/// `issues`: danh sách lỗi từ engine.
-/// `glyph_len`: hàm tính độ dài glyph của chuỗi (từ `Engine::glyph_len_of`).
-pub fn plan_sentence_auto_fix<F>(
-    sentence: &str,
-    issues: &[IssueView],
-    glyph_len: F,
-) -> Option<SentenceFixPlan>
-where
-    F: Fn(&str) -> usize,
-{
-    plan_sentence_fix_with(sentence, issues, glyph_len, false)
-}
-
 /// Kế hoạch "Sửa tất cả" do **người dùng chủ động** (nút, Ctrl+Space —
 /// R2-131): như [`plan_sentence_auto_fix`] nhưng gồm cả lỗi chỉ-gợi-ý có cách
 /// sửa máy móc (`textvn_ffi::explicit_fix_text`).
@@ -645,23 +629,10 @@ fn truncate_chars(text: &str, max: usize) -> String {
     out
 }
 
-/// Đếm từ trong câu (chuỗi trắng tách từ) — đủ cho gate "câu < 3 từ" (D11).
-pub fn word_count(sentence: &str) -> usize {
-    textvn_session::assist::word_count(sentence)
-}
-
 /// Còn trong cửa sổ cooldown báo tray không: `true` ⇒ ĐƯỢC báo (đã cách lần
 /// trước ≥ `NOTIFY_COOLDOWN_MS`). Hàm thuần, không đụng state toàn cục.
 pub fn notify_allowed(now_ms: u64, last_ms: u64) -> bool {
     now_ms.saturating_sub(last_ms) >= NOTIFY_COOLDOWN_MS
-}
-
-/// Nội dung toast tray — **chỉ mang đếm** (S2/R21: không chứa câu người dùng).
-pub fn notification_payload(issue_count: usize) -> (String, String) {
-    (
-        "Trợ lý ngữ pháp".to_string(),
-        format!("Phát hiện {issue_count} lỗi ngữ pháp trong câu vừa gõ."),
-    )
 }
 
 #[cfg(windows)]
@@ -759,32 +730,6 @@ impl AssistCheck {
 // D16 — lỗi L6 ("chữ thường đầu câu") vs `config.auto_capitalize`
 // ---------------------------------------------------------------------------
 
-/// Kind FFI của L6 (`IME_ASSIST_KIND_LOWERCASE_SENTENCE`).
-pub const ASSIST_KIND_LOWERCASE_SENTENCE: u32 = textvn_ffi::IME_ASSIST_KIND_LOWERCASE_SENTENCE;
-
-/// **D16** (Fassist-20) — crate `assist` **không** đọc config (0-dep, không I/O)
-/// ⇒ nó **luôn** trả về lỗi L6 ("chữ thường đầu câu"). Lớp **adapter** (chỗ
-/// đọc được config) phải **loại** L6 khi `config.auto_capitalize=true`: khi đó
-/// IME/app **đã tự viết hoa** ⇒ báo L6 là **trùng chức năng**.
-///
-/// Lọc **sau** khi engine đã trả kết quả (không lọc trước khi check) ⇒ mọi
-/// luật khác giữ nguyên hành vi. Trả về **số lỗi đã loại**.
-pub fn remove_auto_capitalize_conflicts(
-    result: &mut textvn_ffi::ime_assist_result_v1,
-    auto_capitalize: bool,
-) -> usize {
-    // SF-10 mục 2b-1: luật D16 MỘT nguồn (`textvn_session::assist::keep_issue` qua C ABI).
-    let before = (result.count as usize).min(result.issues.len());
-    let kept = textvn_ffi::ime_assist_filter_result(
-        std::ptr::null(),
-        0,
-        textvn_ffi::IME_ACHECK_TRIGGER,
-        i32::from(auto_capitalize),
-        result,
-    );
-    before.saturating_sub(usize::try_from(kept).unwrap_or(before))
-}
-
 /// Kiểm tra câu (UTF-8) + lọc D16 — **hàm thuần**, test được mọi OS.
 ///
 /// - `auto_capitalize`: `config.auto_capitalize` (D16) — bật ⇒ lỗi L6 bị loại.
@@ -881,61 +826,6 @@ pub fn check_text_fragment(sentence: &str, auto_capitalize: bool) -> Option<Assi
     check_text_kind(sentence, auto_capitalize, textvn_ffi::IME_ACHECK_FRAGMENT)
 }
 
-/// Chạy kiểm tra câu trong ngân sách [`CHECK_BUDGET_MS`] — **không** side effect
-/// UI. `None` = tắt assist / câu ngắn / câu sạch / vượt ngân sách (bỏ im lặng).
-#[cfg(windows)]
-/// Kiểm tra câu hoặc từ theo yêu cầu tức thì (on-demand qua Ctrl+Space).
-/// Hỗ trợ cả từ đơn và câu ngắn (tối thiểu 1 từ).
-#[cfg(windows)]
-pub fn check_sentence_on_demand(shared: &crate::edit_session::TsfShared) -> Option<AssistCheck> {
-    check_sentence_kind(shared, textvn_ffi::IME_ACHECK_ON_DEMAND)
-}
-
-/// E112: kiểm câu lúc DỪNG GÕ (timer idle R2-154/155) — loại `IDLE`: ≥ 3 từ như D11 (trước đây dùng đường
-/// Ctrl+Space ≥ 1 từ ⇒ popup cho câu một từ, che chữ mờ) + bỏ "dấu phẩy cuối câu" khi câu dở ở dấu phẩy.
-#[cfg(windows)]
-pub fn check_sentence_idle(shared: &crate::edit_session::TsfShared) -> Option<AssistCheck> {
-    check_sentence_kind(shared, textvn_ffi::IME_ACHECK_IDLE)
-}
-
-#[cfg(windows)]
-fn check_sentence_kind(shared: &crate::edit_session::TsfShared, kind: u32) -> Option<AssistCheck> {
-    if !shared.is_assist_enabled() {
-        crate::trace::event(shared.tid, format_args!("assist on-demand: assist off"));
-        return None;
-    }
-    let began = std::time::Instant::now();
-    let (sentence, auto_capitalize, assist_app_disabled) = {
-        let thread = shared.thread.try_borrow().ok()?;
-        let disabled = thread.assist_app_disabled(&thread.field_context().app_id);
-        (
-            thread.engine.sentence_tail(SENTENCE_MAX_CHARS),
-            thread.auto_capitalize(),
-            disabled,
-        )
-    };
-    if assist_app_disabled || sentence.trim().is_empty() {
-        crate::trace::event(
-            shared.tid,
-            format_args!("assist on-demand: no sentence/app off"),
-        );
-        return None;
-    }
-    if began.elapsed().as_millis() > CHECK_BUDGET_MS {
-        return None;
-    }
-    let check = check_text_kind(&sentence, auto_capitalize, kind);
-    crate::trace::event(
-        shared.tid,
-        format_args!(
-            "assist on-demand: chars={} issues={}",
-            sentence.chars().count(),
-            check.as_ref().map_or(0, |c| c.issue_count())
-        ),
-    );
-    check
-}
-
 #[cfg(windows)]
 pub fn check_sentence(shared: &crate::edit_session::TsfShared) -> Option<AssistCheck> {
     // D20 kill-switch + `assist.mode` (mode=off ⇒ tắt hoàn toàn, không check,
@@ -969,20 +859,6 @@ pub fn check_sentence(shared: &crate::edit_session::TsfShared) -> Option<AssistC
         return None; // ngân sách: bỏ im lặng
     }
     check_text(&sentence, auto_capitalize)
-}
-
-/// Điểm kiểm tra sau mỗi phím trigger kết thúc câu: check câu + trả kết quả để
-/// caller hiện overlay hoặc tự sửa ở điểm hiển thị (D11/D38).
-#[cfg(windows)]
-pub fn after_trigger(
-    shared: &crate::edit_session::TsfShared,
-    trigger: AssistTrigger,
-) -> Option<AssistCheck> {
-    if trigger != AssistTrigger::Sentence {
-        return None;
-    }
-    let check = check_sentence(shared)?;
-    Some(check)
 }
 
 /// Toast "Đã tự sửa" (Mode 2): người dùng phải biết text đã đổi + hoàn tác.
@@ -1088,16 +964,6 @@ mod tests {
     }
 
     #[test]
-    fn word_count_gate_cau_qua_ngan() {
-        assert_eq!(word_count(""), 0);
-        assert_eq!(word_count("   "), 0);
-        assert_eq!(word_count("tôi tôi"), 2);
-        assert_eq!(word_count("tôi tôi đi học"), 4);
-        assert_eq!(word_count("Xin chào 😀 của của nhé"), 6);
-        assert!(word_count("tôi tôi") < MIN_SENTENCE_WORDS);
-    }
-
-    #[test]
     fn notify_cooldown_chong_spam_tray() {
         // Vòng 26: cooldown 60 s — toast chỉ cho Mode 2 tự sửa.
         let now = 120_000_u64;
@@ -1107,14 +973,6 @@ mod tests {
             now.saturating_sub(NOTIFY_COOLDOWN_MS - 1)
         ));
         assert!(notify_allowed(now + NOTIFY_COOLDOWN_MS, now));
-    }
-
-    /// S2/R21: toast chỉ mang ĐẾM — không chứa câu người dùng.
-    #[test]
-    fn payload_chua_dem_khong_chua_cau() {
-        let (title, msg) = notification_payload(2);
-        assert_eq!(title, "Trợ lý ngữ pháp");
-        assert_eq!(msg, "Phát hiện 2 lỗi ngữ pháp trong câu vừa gõ.");
     }
 
     // -- Mode 1: hiển thị -------------------------------------------------
@@ -1473,59 +1331,6 @@ mod tests {
     }
 
     #[test]
-    fn plan_sentence_auto_fix_nhieu_loi_objective() {
-        let sentence = "hôm nay tôi tôi đi  học .";
-        let issues = vec![
-            issue(K_LOWER, 0, 3, "Chữ thường đầu câu", Some("Hôm")),
-            issue(K_DUP, 12, 15, "Lặp từ: \"tôi\"", Some("tôi")),
-            issue(K_DOUBLE_SPACE, 18, 20, "Khoảng trắng kép", Some(" ")),
-            issue(
-                K_SPACE_BEFORE,
-                23,
-                24,
-                "Thừa khoảng trắng trước dấu câu",
-                Some(""),
-            ),
-        ];
-        let plan = plan_sentence_auto_fix(sentence, &issues, |tail| tail.chars().count())
-            .expect("plan sentence");
-
-        assert_eq!(plan.fixed_count, 4);
-        assert_eq!(plan.delete_from, 0);
-        assert_eq!(plan.original_tail, sentence);
-        let rep_str: String = plan.replacement.iter().collect();
-        assert_eq!(rep_str, "Hôm nay tôi đi học.");
-    }
-
-    #[test]
-    fn plan_sentence_auto_fix_chi_sua_phan_duoi() {
-        let sentence = "Tôi nghĩ rằng nghiã là đúng.";
-        let issues = vec![issue(K_DIACRITIC, 14, 19, "Sai vị trí dấu", Some("nghĩa"))];
-        let plan = plan_sentence_auto_fix(sentence, &issues, |tail| tail.chars().count())
-            .expect("plan sentence");
-
-        assert_eq!(plan.fixed_count, 1);
-        assert_eq!(plan.delete_from, 14);
-        assert_eq!(plan.original_tail, "nghiã là đúng.");
-        let rep_str: String = plan.replacement.iter().collect();
-        assert_eq!(rep_str, "nghĩa là đúng.");
-    }
-
-    #[test]
-    fn plan_sentence_auto_fix_bo_qua_loi_chi_goi_y() {
-        let sentence = "Hôm nay tôi thấy môt con mèo.";
-        let mut sp_issue = issue(K_SPELLING, 17, 20, "Không có trong từ điển", Some("một"));
-        sp_issue.auto_fixable = false;
-        let plan =
-            plan_sentence_auto_fix(sentence, &[sp_issue.clone()], |tail| tail.chars().count());
-        assert_eq!(plan, None);
-        // R2-131: "Sửa tất cả" do người dùng bấm thì sửa cả lỗi chính tả.
-        let user = plan_sentence_user_fix(sentence, &[sp_issue], |tail| tail.chars().count())
-            .expect("plan người dùng");
-        assert_eq!(user.replacement.iter().collect::<String>(), "một con mèo.");
-    }
-
-    #[test]
     fn assist_undo_state_hieu_luc_va_het_han() {
         let state = AssistUndoState {
             timestamp: std::time::Instant::now(),
@@ -1547,14 +1352,14 @@ mod tests {
     fn acceptance_dod_scenarios_1_to_7() {
         // Scenario 1: Câu tiếng Việt hợp lệ -> không lỗi, không tự sửa
         let s1 = "Hôm nay trời đẹp.";
-        assert_eq!(plan_sentence_auto_fix(s1, &[], |t| t.chars().count()), None);
+        assert_eq!(plan_sentence_user_fix(s1, &[], |t| t.chars().count()), None);
         assert!(!should_show_overlay(AssistTrigger::Sentence, true, 0));
 
         // Scenario 2: Lặp từ ("tôi tôi đi học.") -> Mode 1 hiện gợi ý; Mode 2 tự sửa
         let s2 = "tôi tôi đi học.";
         let v2 = view(s2, vec![issue(K_DUP, 4, 7, "Lặp từ: \"tôi\"", Some("tôi"))]);
         assert!(v2.render_plain().contains("1. Lặp từ: \"tôi\"  -> tôi"));
-        let plan2 = plan_sentence_auto_fix(s2, &v2.issues, |t| t.chars().count()).expect("plan2");
+        let plan2 = plan_sentence_user_fix(s2, &v2.issues, |t| t.chars().count()).expect("plan2");
         assert_eq!(plan2.delete_from, 3);
         assert_eq!(plan2.original_tail, " tôi đi học.");
         assert_eq!(plan2.replacement.iter().collect::<String>(), " đi học.");
@@ -1569,7 +1374,7 @@ mod tests {
             s3,
             vec![issue(K_SPACE_BEFORE, 6, 7, "Thừa khoảng trắng", Some(""))],
         );
-        let plan3 = plan_sentence_auto_fix(s3, &v3.issues, |t| t.chars().count()).expect("plan3");
+        let plan3 = plan_sentence_user_fix(s3, &v3.issues, |t| t.chars().count()).expect("plan3");
         assert_eq!(plan3.delete_from, 6);
         assert_eq!(plan3.original_tail, " .");
         assert_eq!(plan3.replacement.iter().collect::<String>(), ".");
@@ -1587,7 +1392,7 @@ mod tests {
             s4,
             vec![issue(K_LOWER, 0, 1, "Chữ thường ở đầu câu", Some("H"))],
         );
-        let plan4 = plan_sentence_auto_fix(s4, &v4.issues, |t| t.chars().count()).expect("plan4");
+        let plan4 = plan_sentence_user_fix(s4, &v4.issues, |t| t.chars().count()).expect("plan4");
         assert_eq!(
             plan4.replacement.iter().collect::<String>(),
             "Hôm nay tôi đi học."
@@ -1662,38 +1467,6 @@ mod tests {
         OverlayView::from_ffi(&result, sentence).expect("view")
     }
 
-    /// Q-2 (BLOCKER): lỗi L6 ("chữ thường đầu câu") nằm ở vị trí **> 0** ⇒
-    /// adapter **XOÁ nhầm** 1 ký tự nếu quyết định "xoá span" bằng so sánh
-    /// **text** (`span.to_lowercase() == suggest.to_lowercase()` ⇒ `"b" == "B"`).
-    ///
-    /// Hồi quy (case có sẵn trong `corpus/assist/vi_basic.ass`): "Xin chào. bạn
-    /// khỏe không" → span `@10-11` ⇒ kết quả phải là **"Xin chào. Bạn khỏe
-    /// không"**, KHÔNG phải "Xin chào. ạn khỏe không" (mất 1 ký tự).
-    #[test]
-    fn q2_l6_o_vi_tri_0_khong_xoa_nham_ky_tu() {
-        let sentence = "Xin chào. bạn khỏe không";
-        let view = check_via_engine(sentence);
-
-        // Lỗi L6 của engine: kind = LOWERCASE_SENTENCE, span 10..11, gợi ý "B".
-        let l6 = view
-            .issues
-            .iter()
-            .find(|i| i.kind == textvn_ffi::IME_ASSIST_KIND_LOWERCASE_SENTENCE)
-            .expect("L6");
-        assert_eq!((l6.start, l6.end), (10, 11));
-        assert_eq!(l6.suggestion.as_deref(), Some("B"));
-
-        let plan =
-            plan_sentence_auto_fix(sentence, &view.issues, |t| t.chars().count()).expect("plan");
-        let prefix: String = sentence.chars().take(plan.delete_from).collect();
-        let fixed = format!("{prefix}{}", plan.replacement.iter().collect::<String>());
-        assert_eq!(
-            fixed, "Xin chào. Bạn khỏe không",
-            "L6 ở vị trí > 0 phải THAY ký tự, không được XOÁ (Q-2)"
-        );
-        assert_eq!(plan.delete_from, 10);
-    }
-
     /// Q-2: cùng lỗi nhưng qua **A2** (sửa 1 lỗi) cũng phải **thay** span.
     #[test]
     fn q2_a2_thay_span_cho_l6_khong_xoa() {
@@ -1742,131 +1515,20 @@ mod tests {
     /// fallback `chars().count()` (VNI/TCVN3: 1 chữ = nhiều code unit ⇒ xoá lệch).
     #[test]
     fn q5_khong_dem_duoc_glyph_thi_khong_sua() {
+        // Mode 2 (tự sửa cả câu) ⇒ `session/tests/plan_fix_pnb.rs::q5_khong_dem_duoc_glyph_thi_khong_sua` (SF-23b-2).
         let sentence = "hôm nay tôi tôi đi học.";
         let issues = vec![issue(K_DUP, 12, 15, "Lặp từ: \"tôi\"", Some("tôi"))];
-        assert_eq!(
-            plan_sentence_auto_fix(sentence, &issues, |_| 0),
-            None,
-            "glyph = 0 ⇒ không sửa (fail-safe Q-5)"
-        );
         let view = view(sentence, issues);
         assert_eq!(plan_fix(&view, 0, |_| 0), None, "A2: glyph = 0 ⇒ không sửa");
+        assert!(
+            plan_fix(&view, 0, |t| t.chars().count()).is_some(),
+            "A2: đếm được glyph ⇒ sửa"
+        );
     }
 
     // ------------------------------------------------------------------
     // D16 (Fassist-20) — L6 ("chữ thường đầu câu") vs `auto_capitalize`
     // ------------------------------------------------------------------
-
-    /// Câu có sẵn trong corpus `corpus/assist/vi_basic.ass`:
-    /// "Xin chào. bạn khỏe không" → `lowercase_sentence_start@10-11`.
-    const CORPUS_L6_SENTENCE: &str = "Xin chào. bạn khỏe không";
-
-    fn kinds_of(check: &AssistCheck) -> Vec<u32> {
-        check
-            .result
-            .issues
-            .iter()
-            .take(check.issue_count())
-            .map(|i| i.kind)
-            .collect()
-    }
-
-    /// D16: `auto_capitalize=true` ⇒ **không** còn lỗi L6 (IME/app đã tự viết
-    /// hoa ⇒ báo L6 là **trùng chức năng**). Câu này chỉ có lỗi L6 ⇒ sau khi
-    /// lọc, adapter phải **im lặng** (D11: kết quả im lặng).
-    #[test]
-    fn d16_auto_capitalize_bat_thi_khong_con_loi_l6() {
-        // Trước khi lọc: engine (crate `assist`, không đọc config) **luôn** trả L6.
-        let raw = check_text(CORPUS_L6_SENTENCE, false).expect("engine phải bắt được lỗi");
-        assert!(
-            kinds_of(&raw).contains(&ASSIST_KIND_LOWERCASE_SENTENCE),
-            "crate assist luôn trả L6 (không đọc config)"
-        );
-
-        // Sau khi lọc (auto_capitalize=true): không còn lỗi nào ⇒ im lặng.
-        assert!(
-            check_text(CORPUS_L6_SENTENCE, true).is_none(),
-            "auto_capitalize=true ⇒ L6 bị loại ⇒ câu sạch ⇒ im lặng"
-        );
-    }
-
-    /// D16: `auto_capitalize=false` ⇒ lỗi L6 **vẫn còn** (engine không tự viết
-    /// hoa ⇒ không ai loại giúp ⇒ trợ lý ngữ pháp phải báo).
-    #[test]
-    fn d16_auto_capitalize_tat_thi_van_con_loi_l6() {
-        let check = check_text(CORPUS_L6_SENTENCE, false).expect("engine phải bắt được lỗi");
-        assert!(
-            kinds_of(&check).contains(&ASSIST_KIND_LOWERCASE_SENTENCE),
-            "auto_capitalize=false ⇒ L6 phải còn"
-        );
-        // Span L6 = 10..11 (char Unicode) — chữ "b" trong "bạn".
-        let l6 = check
-            .result
-            .issues
-            .iter()
-            .take(check.issue_count())
-            .find(|i| i.kind == ASSIST_KIND_LOWERCASE_SENTENCE)
-            .expect("L6");
-        assert_eq!((l6.start, l6.end), (10, 11));
-        // Còn hiện được trong overlay (Mode 1) — lọc L6 không phá view.
-        assert!(check.view().is_some());
-    }
-
-    /// D16: cờ `auto_capitalize` **chỉ** loại L6 — các luật khác giữ nguyên
-    /// (lọc **sau** khi engine đã check ⇒ không đổi hành vi luật khác).
-    #[test]
-    fn d16_chi_loai_l6_luat_khac_giu_nguyen() {
-        let sentence = "Xin chào. tôi tôi đi học";
-        let raw = check_text(sentence, false).expect("engine phải bắt được lỗi");
-        assert!(kinds_of(&raw).contains(&ASSIST_KIND_LOWERCASE_SENTENCE));
-        assert!(kinds_of(&raw).contains(&textvn_ffi::IME_ASSIST_KIND_DUPLICATE_WORD));
-
-        let filtered = check_text(sentence, true).expect("còn lỗi lặp từ");
-        assert!(
-            !kinds_of(&filtered).contains(&ASSIST_KIND_LOWERCASE_SENTENCE),
-            "L6 phải bị loại"
-        );
-        assert!(
-            kinds_of(&filtered).contains(&textvn_ffi::IME_ASSIST_KIND_DUPLICATE_WORD),
-            "lặp từ phải còn (chỉ L6 bị loại)"
-        );
-    }
-
-    /// D16: hàm lọc thuần — `auto_capitalize=false` ⇒ **không** đụng gì.
-    #[test]
-    fn d16_loc_thuan_khi_tat_capitalize_thi_giu_nguyen() {
-        let mut result = textvn_ffi::ime_assist_result_v1 {
-            abi_version: textvn_ffi::IME_ABI_VERSION,
-            count: 0,
-            issues: [textvn_ffi::ime_assist_issue_v1 {
-                kind: 0,
-                start: 0,
-                end: 0,
-                auto_fixable: 0,
-                confidence: 0,
-                message: [0; textvn_ffi::IME_MAX_ASSIST_MSG],
-                suggest_len: 0,
-                suggest: [0; textvn_ffi::IME_MAX_ASSIST_SUGGEST],
-            }; textvn_ffi::IME_MAX_ASSIST_ISSUES],
-        };
-        result.count = 2;
-        result.issues[0].kind = ASSIST_KIND_LOWERCASE_SENTENCE;
-        result.issues[1].kind = textvn_ffi::IME_ASSIST_KIND_DUPLICATE_WORD;
-
-        assert_eq!(remove_auto_capitalize_conflicts(&mut result, false), 0);
-        assert_eq!(result.count, 2, "tắt auto_capitalize ⇒ giữ nguyên mọi lỗi");
-
-        assert_eq!(remove_auto_capitalize_conflicts(&mut result, true), 1);
-        assert_eq!(result.count, 1, "chỉ còn lỗi lặp từ");
-        assert_eq!(
-            result.issues[0].kind,
-            textvn_ffi::IME_ASSIST_KIND_DUPLICATE_WORD
-        );
-        assert_eq!(
-            result.issues[1].kind, 0,
-            "phần đuôi không dùng phải được xoá (fail-safe)"
-        );
-    }
 
     #[test]
     fn a2_double_space_va_space_after_punct_sua_dung() {
@@ -1908,7 +1570,7 @@ mod tests {
         assert!(all.len() > MAX_OVERLAY_ISSUES);
         assert_eq!(view.issues.len(), MAX_OVERLAY_ISSUES);
         let plan =
-            plan_sentence_auto_fix(&check.sentence, &all, |t| t.chars().count()).expect("plan");
+            plan_sentence_user_fix(&check.sentence, &all, |t| t.chars().count()).expect("plan");
         let head: String = check.sentence.chars().take(plan.delete_from).collect();
         let fixed = format!("{head}{}", plan.replacement.iter().collect::<String>());
         assert_eq!(fixed, "Hôm nay tôi đi học, vậy.");

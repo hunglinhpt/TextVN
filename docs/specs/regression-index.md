@@ -29,7 +29,7 @@
 | E23 | project-common-errors | `test:adapters/macos-imk/Tests/IMKLibTests/SessionCutoverTests.swift::testCtrlSpaceFixThroughSession` · `test:adapters/macos-imk/Tests/IMKLibTests/SessionCutoverTests.swift::testSessionMode2AutoFixAndKillSwitch` · `test:session/tests/inline_autofix.rs::sf20_linux_d12_khong_khop_hoac_khong_do_duoc_thi_khong_sua` |
 | E24 | project-common-errors | `file:adapters/linux-fcitx5/tests/test_delete_surrounding.cpp` |
 | E25 | project-common-errors | `file:adapters/linux-fcitx5/tests/test_surrounding_match.cpp` |
-| E26 | project-common-errors | `test:adapters/windows-tsf/src/assist.rs::a2_lap_tu_xoa_dung_lan_lap` · `test:adapters/windows-tsf/src/assist.rs::plan_sentence_auto_fix_nhieu_loi_objective` |
+| E26 | project-common-errors | `test:adapters/windows-tsf/src/assist.rs::a2_lap_tu_xoa_dung_lan_lap` · `test:session/tests/plan_fix_pnb.rs::e26_nhieu_loi_objective_sua_het_mot_lan` |
 | E27 | project-common-errors | `gate:tools/win/e2e-assist-p6.ps1` |
 | E28 | project-common-errors | `test:core/src/method/viqr.rs::freeze_marker_lap` |
 | E29 | project-common-errors | `test:adapters/windows-tsf/src/assist.rs::a2_double_space_va_space_after_punct_sua_dung` · `test:ffi/src/lib.rs::plan_issues_from_raw_double_space_va_space_after_punct` |
@@ -42,7 +42,7 @@
 | E35 | project-common-errors | `gate:.gitattributes` |
 | E36 | project-common-errors | `process:C -Werror (unused variable) — CI ci-linux/ci-deb/ci-aur build C với -Werror chặn` |
 | E37 | project-common-errors | `gate:xtask/src/preflight.rs` |
-| E38 | project-common-errors | `test:adapters/windows-tsf/tests/idle_popup_routing.rs::moi_phim_go_chu_dau_cau_xoa_deu_lap_lich` · `test:adapters/windows-tsf/tests/idle_popup_routing.rs::phim_khong_doi_cau_khong_lap_lich` |
+| E38 | project-common-errors | `test:session/tests/assist.rs::r2_154_idle_arms_on_every_text_or_delete_key_when_vi_on` · `test:ffi/src/assist_policy_abi.rs::sf5_abi_idle_arms` |
 | E39 | project-common-errors | `process:script vá nhiều tệp phải all-or-nothing/idempotent; version-sync + AppStream gate kiểm bản trùng` |
 | E4 | project-common-errors | `process:API windows 0.61 (BOOL ở windows::core) — chặn bởi preflight clippy/check-linux` |
 | E40 | project-common-errors | `test:core/tests/readme_numbers.rs::readme_corpora_numbers_match_data_files` |
@@ -116,7 +116,7 @@
 | E103 | project-common-errors | `test:session/tests/pipeline.rs::r2_143_long_ctrl_hold_does_not_restore` · `test:session/tests/pipeline.rs::e103_ctrl_tap_locks_word_but_long_hold_does_not` · `gate:scripts/e2e-desktop.sh` |
 | E104 | project-common-errors | `test:session/tests/pipeline.rs::e104_tsf_gate_keeps_ctrl_space_and_math_altgr` |
 | E105 | project-common-errors | `test:session/tests/assist.rs::e105_undo_rule_shared_and_caps_lock_independent` · `test:adapters/windows-tsf/src/key_event.rs::q3_bang_quyet_dinh_huy_state_hoan_tac` · `test:ffi/src/assist_policy_abi.rs::sf5_abi_undo_rule` |
-| E106 | project-common-errors | `test:adapters/windows-tsf/src/panel_idle.rs::e106_idle_default_matches_config_and_ui` · `test:adapters/linux-common/tests/test_compose.c::test_config_sync` |
+| E106 | project-common-errors | `test:adapters/windows-tsf/src/drive.rs::e106_idle_default_matches_config_and_ui` · `test:adapters/linux-common/tests/test_compose.c::test_config_sync` |
 | E107 | project-common-errors | `test:tools/bench/src/main.rs::e107_luot_hoc_vi_pham_bat_bien_lam_gate_do` · `gate:tools/bench/src/main.rs` |
 | E108 | project-common-errors | `test:config/src/lib.rs::e108_per_app_case_insensitive_both_sides_and_lenient_json` · `test:ffi/src/assist_policy_abi.rs::e108_abi_app_disabled` |
 | E109 | project-common-errors | `test:board/src/lib.rs::e109_reservations_of_taken_over_or_released_task_stay_dead` · `gate:board/src/lib.rs` |
@@ -196,7 +196,7 @@
 | R2-151 | CHANGELOG | `test:core/tests/audit_r2_140.rs::r2_144_terminal_giu_tab_cho_shell` · `test:core/tests/audit_r2_140.rs::r2_145_terminal_khong_hoc_chu_nao` · `test:adapters/windows-tsf/src/compose.rs::e49_tsf_focus_terminal_state_machine_528` |
 | R2-152 | CHANGELOG | `test:config/tests/style_merge.rs::gop_va_giu_nguyen_khoa_khac` · `test:ffi/src/lib.rs::r2_152_persist_ghi_file_giu_khoa_khac_va_xoa_pending` · `test:ffi/src/lib.rs::r2_152_persist_loi_giu_pending_va_tham_so_hong` |
 | R2-153 | CHANGELOG | `process:audit DFMEA/DRBFM 0.2.69 — docs/release/AUDIT-0.2.69-DFMEA-DRBFM.md (các lỗi con có mã riêng R2-140…R2-152)` |
-| R2-154 | CHANGELOG | `test:adapters/windows-tsf/tests/idle_popup_routing.rs::moi_phim_go_chu_dau_cau_xoa_deu_lap_lich` · `test:adapters/windows-tsf/tests/idle_popup_routing.rs::khong_co_edit_cookie_gia_trong_ma_nguon` · `gate:tools/win/e2e-assist-apps.ps1` |
+| R2-154 | CHANGELOG | `test:adapters/windows-tsf/tests/idle_popup_routing.rs::khong_co_edit_cookie_gia_trong_ma_nguon` · `gate:tools/win/e2e-assist-apps.ps1` · `test:session/tests/assist.rs::r2_154_idle_arms_on_every_text_or_delete_key_when_vi_on` |
 | R2-155 | CHANGELOG | `test:adapters/macos-imk/Tests/IMKLibTests/IMKLibTests.swift::testAssistIdleArmsBangPhim` |
 | R2-156 | CHANGELOG | `test:tray/src/settings_dialog.rs::button_row_has_icons_hints_and_no_tsf_button` |
 | R2-157 | CHANGELOG | `test:assist/tests/syllable_spelling.rs::injected_tone_errors_are_caught` · `test:assist/tests/syllable_spelling.rs::clean_corpus_fpr_at_most_half_percent` |

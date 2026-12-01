@@ -30,9 +30,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
 
 #[cfg(windows)]
 use crate::assist::{
-    can_apply_fix, plan_fix, plan_sentence_auto_fix, plan_sentence_user_fix, AssistCheck,
-    AssistTrigger, AssistUndoState, FixPlan, FixPrecondition, OverlayView, SentenceFixPlan,
-    SENTENCE_MAX_CHARS,
+    can_apply_fix, plan_fix, plan_sentence_user_fix, AssistCheck, AssistTrigger, AssistUndoState,
+    FixPlan, FixPrecondition, OverlayView, SentenceFixPlan, SENTENCE_MAX_CHARS,
 };
 #[cfg(windows)]
 use crate::class::ObjGuard;
@@ -266,9 +265,6 @@ impl TsfShared {
                 std::panic::Location::caller().line()
             ),
         );
-        // Engine reset = focus đổi / chord / câu bị bỏ: timer idle còn treo sẽ check nhầm
-        // ngữ cảnh cũ (chưa từng có chỗ nào huỷ nó — R2-154).
-        super::panel_idle::cancel();
         if let Ok(mut thread) = self.thread.try_borrow_mut() {
             thread.engine.reset();
         }
@@ -1276,56 +1272,6 @@ fn verify_delete_range(snapshot: &[u16], expected: &str, delete_glyphs: u32) -> 
 // AS-050 (A3) — tự sửa cả câu bằng Backspace+Type (Mode 2 / Precondition D12)
 // ---------------------------------------------------------------------------
 
-/// Áp dụng tự sửa cả câu (AS-050 · Mode 2 / A3) bằng Backspace+Type.
-/// Trả `true` = đã sửa thành công; `false` = không sửa (fail-safe).
-#[cfg(windows)]
-pub fn apply_sentence_auto_fix(
-    shared: &Rc<TsfShared>,
-    ctx: &ITfContext,
-    ec: u32,
-    check: &AssistCheck,
-) -> bool {
-    // SF-SO: tự sửa câu (SF-5 chưa vào session): trong phím ⇒ không so phím đó; ngoài phím
-    // (timer idle) ⇒ resync ngay.
-    // R-11: khi core không đếm được glyph (borrow lỗi / engine lỗi) ⇒ **fail-safe**
-    // trả 0 ⇒ `plan_sentence_auto_fix` trả `None` ⇒ **không sửa**. Tuyệt đối
-    // KHÔNG fallback `chars().count()`: số char ≠ số glyph ở VNI/TCVN3 ⇒ xoá
-    // lệch vị trí (mất dữ liệu).
-    let glyph_len = |text: &str| {
-        shared
-            .thread
-            .try_borrow()
-            .map(|t| t.engine.glyph_len_of(text))
-            .unwrap_or(0)
-    };
-    let issues = check.all_issue_views();
-    if issues.is_empty() {
-        return false;
-    }
-    // Ngữ nghĩa `Fix` theo **kind** (L3 `Fix::Delete` ⇒ xoá span, không chèn
-    // `suggest` — chèn ⇒ nhân đôi dấu câu "chào bạn,,") đã nằm trong
-    // `plan_sentence_auto_fix` (khớp mô hình Rust + `linux-common`).
-    let Some(plan) = plan_sentence_auto_fix(&check.sentence, &issues, glyph_len) else {
-        return false;
-    };
-    let session = ApplySentenceFixSession::new(
-        shared.clone(),
-        ctx.clone(),
-        check.clone(),
-        plan,
-        false,
-        true,
-    );
-    let applied = session.apply(ec);
-    if applied {
-        // Vòng 28: Mode 2 tự sửa xong — re-check câu đã sửa. Còn lỗi chỉ-gợi ý
-        // → panel hiện phần còn lại (trừ khi người dùng chọn
-        // `hide_on_auto_fix`); sạch → không panel (như cũ).
-        recheck_after_fix(shared, ctx, ec, &session.fixed_sentence, true);
-    }
-    applied
-}
-
 /// Session áp dụng tự sửa cả câu (AS-050 · Mode 2 / A3).
 #[cfg(windows)]
 #[implement(ITfEditSession)]
@@ -1751,57 +1697,6 @@ impl ApplyAssistUndoSession {
     }
 }
 
-/// Panel trợ lý khi người dùng DỪNG gõ ~1 s (`panel_idle::on_timer`). Timer không có edit
-/// cookie nên phải xin session: trước đây gọi thẳng với `ec = 0` ⇒ `GetSelection` luôn lỗi
-/// ⇒ "no selection" ⇒ popup KHÔNG BAO GIỜ hiện từ đường idle (R2-154).
-#[cfg(windows)]
-#[implement(ITfEditSession)]
-pub struct PanelIdleSession {
-    _guard: ObjGuard,
-    shared: Rc<TsfShared>,
-    ctx: ITfContext,
-}
-
-#[cfg(windows)]
-impl PanelIdleSession {
-    pub fn new(shared: Rc<TsfShared>, ctx: ITfContext) -> Self {
-        Self {
-            _guard: ObjGuard::new(),
-            shared,
-            ctx,
-        }
-    }
-}
-
-#[cfg(windows)]
-impl ITfEditSession_Impl for PanelIdleSession_Impl {
-    fn DoEditSession(&self, ec: u32) -> Result<()> {
-        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            let shared = &self.shared;
-            if !shared.is_assist_display_enabled() {
-                return;
-            }
-            // Popup chọn-sửa bằng phím (Ctrl+Shift+G) đang mở: không được thay bằng popup
-            // idle không tương tác — Tab/↑↓/Enter của người dùng sẽ rơi vào app.
-            let on_demand_open = shared.overlay.is_visible()
-                && shared
-                    .assist
-                    .try_borrow()
-                    .ok()
-                    .and_then(|slot| slot.as_ref().map(|a| a.on_demand))
-                    .unwrap_or(false);
-            if on_demand_open {
-                return;
-            }
-            let Some(check) = crate::assist::check_sentence_idle(shared) else {
-                return;
-            };
-            let _ = show_assist_overlay_with_recheck(shared, &self.ctx, ec, &check, true);
-        }));
-        Ok(())
-    }
-}
-
 /// Chốt composition đang mở (nguyên văn, KHÔNG reset engine) rồi hẹn chạy `then` sau
 /// `DEFERRED_FIX_MS` — đường chung cho click "Sửa tất cả"/áp một gợi ý khi popup hiện
 /// giữa từ đang gõ. Cùng lý do với `hotkey_fix_sentence` (R2-135: Monaco vẽ lại textarea
@@ -1895,8 +1790,6 @@ impl AssistRecallSession {
 impl ITfEditSession_Impl for AssistRecallSession_Impl {
     fn DoEditSession(&self, ec: u32) -> Result<()> {
         let shared = &self.shared;
-        // Người dùng chủ động mở popup: timer idle còn treo không được chen vào.
-        crate::panel_idle::cancel();
         let showed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             let Some(check) = crate::assist::check_sentence(shared) else {
                 return false;
@@ -3310,7 +3203,7 @@ mod tests {
 
         // Mode 2 (A3): theo kind ⇒ kế hoạch XOÁ span (không chèn `suggest`).
         let plan =
-            crate::assist::plan_sentence_auto_fix(sentence, &view.issues, |t| t.chars().count())
+            crate::assist::plan_sentence_user_fix(sentence, &view.issues, |t| t.chars().count())
                 .expect("plan");
         assert_eq!(plan.delete_from, 8);
         assert_eq!(plan.original_tail, " , bạn");
