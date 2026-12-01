@@ -7,6 +7,112 @@ và dự án này tuân thủ [Semantic Versioning](https://semver.org/spec/v2.0
 
 ---
 
+## [0.2.103] — 2026-12-02
+
+> Release candidate — mọi file đã ký GPG + Sigstore; Windows chưa có Authenticode, macOS chưa
+> notarization (`docs/release/signing.md`). Bản gộp (G23) của mọi thay đổi kể từ 0.2.102 (`coordination/changes/`).
+
+**Kiểm tra & sửa chính tả/ngữ pháp TOÀN BỘ văn bản bôi đen trên cả 3 hệ điều hành (SEL-1 / SEL-2 / SEL-3a / SEL-4a)** —
+lõi kiểm tra tài liệu `assist::document` + `textvn_session::document_check` + C ABI `ime_document_*` xử lý tới
+200 000 ký tự (10 000 ký tự ≤ 50 ms trên x64; bỏ qua URL/email/code fence/inline code, giải quyết chồng lấn theo ưu
+tiên, hỗ trợ offset UTF-16 cho TSF/Cocoa), không ghi log chữ gõ (G8). Đồng thời **0 cấp phát bộ nhớ ổn định trên
+đường phím trong `textvn-session` (LOOP-5d)** và loại bỏ snapshot toàn `Session` mỗi sự kiện C ABI (LOOP-5e).
+
+### Thêm / Added
+
+- **SEL-1 (lõi một nguồn, G22)**: `assist::document::document_check` + `textvn_session::document_check` + C ABI
+  `ime_document_check_v1` / `report_summary` / `report_get_edit` / `report_apply` / `report_free` (73 export FFI,
+  197 hằng `IME_*`); bộ test QA-PNB và bench 10 000 ký tự (22,24 ms / 8,16 ms ≤ 50 ms).
+- **SEL-3a (Windows TSF + CUAS)**: gỡ trần 256 ký tự sang 200 000 ký tự cho kiểm tra vùng bôi đen (`Ctrl+Shift+F7`
+  gồm cả vùng bôi bằng chuột), gắn `WinSpell` qua trait `Dictionary`.
+- **SEL-4a (Linux IBus & Fcitx5)**: `lc_is_selection_check_hotkey` (`Ctrl+Shift+F7`) + `lc_document_fix_selection`
+  trong `linux-common`; IBus/Fcitx5 giữ cổng mật khẩu/terminal (S3/E64), kiểm tra lại `surroundingText` chống TOCTOU
+  (D12/R-2), kiểm ASan + UBSan và `-funsigned-char`.
+- **SEL-2 (macOS `NSServices`)**: khai báo `NSServices` (`TextVN — Sửa chính tả & ngữ pháp`) trong `Info-App.plist`,
+  `postinstall` đăng ký `TextVN.app` + làm mới `pbs`, `TextVNServicesProvider` + `AppSpellProvider` (`NSSpellChecker`
+  fail-open) + bảng xem trước SwiftUI `DocumentPreviewView` + bộ XCTest QA-PNB.
+- **HY-AUTOBASE & COMPAT-3 / Wayland**: workflow `perf-baseline-sync.yml` tự động đồng bộ `perf/baseline-*.json` từ
+  artifact CI xanh; 5 ca desktop E2E X11 thật xanh (`xfce-x11`, `xfce-x11-fcitx5`, `gnome-x11`, `kde-plasma-x11`,
+  `sway-wayland`) và ghi nhận trung thực exit 3 giới hạn compositor headless ở `gnome-wayland` / `kde-plasma-wayland`.
+
+### Thay đổi & Sửa / Changed & Fixed
+
+- **LOOP-5d / LOOP-5e (E136)**: 0 cấp phát heap ở trạng thái ổn định khi gõ phím trong `textvn-session` (`plan_buf` tái
+  sử dụng); C ABI không còn snapshot toàn bộ `Session` trên mỗi sự kiện.
+- **SF-23b-2**: xoá phần dư thuần của mã TSF cũ; giữ một nguồn luật planner trong `session`.
+- **E133 / E134 / E137**: thống nhất luật debounce bật/tắt Việt-Anh (đồng hồ đơn điệu); siết an toàn dọn worktree trong
+  `clean-target.ps1` (G27); thêm `-o Acquire::Retries=5` cho mọi lệnh `apt-get` trong CI + gate `cargo xtask apt-retry`.
+
+**Xu hướng KPI chất lượng (BIZ-3, `cargo xtask quality-trend`)** — KPI không tụt (mã lỗi đã sửa tăng 278 → 284):
+
+| KPI | 0.2.96 | 0.2.97 | 0.2.98 | 0.2.99 | 0.2.100 | 0.2.101 | 0.2.102 | 0.2.103 |
+|---|---|---|---|---|---|---|---|---|
+| KSR tổng — % phím tiết kiệm / phím cơ sở (`rsi_saved_keys` / `rsi_baseline_keys`) | 7.3% | 7.3% · n/a (corpus đổi) | 7.3% · n/a (corpus đổi) | 7.3% → | 7.3% → | 7.3% → | 7.3% → | 7.3% · n/a (corpus đổi) |
+| KSR tiếng Việt — % (`rsi_vi_saved` / `rsi_vi_baseline`) | 7.9% | 7.9% · n/a (corpus đổi) | 7.9% · n/a (corpus đổi) | 7.9% → | 7.9% → | 7.9% → | 7.9% → | 7.9% · n/a (corpus đổi) |
+| KSR tiếng Anh — % (`rsi_en_saved` / `rsi_en_baseline`) | 5.7% | 5.7% · n/a (corpus đổi) | 5.7% · n/a (corpus đổi) | 5.7% → | 5.7% → | 5.7% → | 5.7% → | 5.7% · n/a (corpus đổi) |
+| Precision chữ mờ — % gợi ý đúng (`rsi_ghosts_good` / `rsi_ghosts_shown`) | 15.1% | 17.6% · n/a (corpus đổi) | 17.6% · n/a (corpus đổi) | 17.6% → | 17.6% → | 17.6% → | 17.6% → | 17.6% · n/a (corpus đổi) |
+| Nhiễu chữ mờ — đếm + số trên 100 phím cơ sở (`rsi_ghosts_shown` − `rsi_ghosts_good`) | 2705 (28.6/100) | 2241 (23.7/100) · n/a (corpus đổi) | 2241 (23.7/100) · n/a (corpus đổi) | 2241 (23.7/100) → | 2241 (23.7/100) → | 2241 (23.7/100) → | 2241 (23.7/100) → | 2241 (23.7/100) · n/a (corpus đổi) |
+| Chấp nhận gợi ý — đếm (Dream RSI `rsi_accepts`) | 395 | 395 · n/a (corpus đổi) | 395 · n/a (corpus đổi) | 395 → | 395 → | 395 → | 395 → | 395 · n/a (corpus đổi) |
+| Trợ lý ngữ pháp — recall % (`assist_detected` / `assist_errors`) | 83.7% | 83.7% → | 83.7% → | 83.7% → | 83.7% → | 83.7% → | 83.7% → | 83.7% → |
+| Trợ lý ngữ pháp — FP trên câu sạch (`assist_fp_hard`) | 0 | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → |
+| Mã lỗi đã sửa — đếm (`regression_codes`) | 231 | 256 ↑ | 263 ↑ | 267 ↑ | 270 ↑ | 274 ↑ | 278 ↑ | 284 ↑ |
+| Nợ hồi quy — đếm (`regression_todo`) | 0 | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → |
+| Rò rỉ tập đánh giá — đếm (`eval_leak`) | 0 | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → |
+
+**English** — 0.2.103:
+
+> Release candidate — every file is GPG + Sigstore signed; Windows has no Authenticode yet, macOS is not
+> notarized (`docs/release/signing.md`). One batched release (G23) of all changes since 0.2.102 (`coordination/changes/`).
+
+**Whole-document spelling & grammar checking for selected text on all 3 operating systems (SEL-1 / SEL-2 / SEL-3a / SEL-4a)** —
+the single Rust document engine `assist::document` + `textvn_session::document_check` + C ABI `ime_document_*` handles up
+to 200,000 characters (10,000 chars ≤ 50 ms on x64; skips URLs, emails, fenced and inline code, resolves overlaps by priority,
+provides UTF-16 offsets for TSF/Cocoa), with zero text logging (G8). Also brings **zero steady-state keystroke heap allocations
+in `textvn-session` (LOOP-5d)** and removes full-`Session` snapshots per C ABI event (LOOP-5e).
+
+### Added
+
+- **SEL-1 (single core source, G22)**: `assist::document::document_check` + `textvn_session::document_check` + C ABI
+  `ime_document_check_v1` / `report_summary` / `report_get_edit` / `report_apply` / `report_free` (73 FFI exports,
+  197 `IME_*` constants); QA-PNB tests and 10,000-char benchmarks (22.24 ms / 8.16 ms ≤ 50 ms).
+- **SEL-3a (Windows TSF + CUAS)**: lifts the 256-char limit to 200,000 chars for selection checking (`Ctrl+Shift+F7`
+  including mouse selections) and wires `WinSpell` through the `Dictionary` trait.
+- **SEL-4a (Linux IBus & Fcitx5)**: `lc_is_selection_check_hotkey` (`Ctrl+Shift+F7`) + `lc_document_fix_selection` in
+  `linux-common`; IBus/Fcitx5 preserve password/terminal gates (S3/E64), re-verify `surroundingText` against TOCTOU
+  (D12/R-2), tested under ASan + UBSan and `-funsigned-char`.
+- **SEL-2 (macOS `NSServices`)**: registers `NSServices` (`TextVN — Sửa chính tả & ngữ pháp`) in `Info-App.plist`,
+  `postinstall` registers `TextVN.app` + refreshes `pbs`, adds `TextVNServicesProvider` + fail-open `AppSpellProvider`
+  (`NSSpellChecker`) + SwiftUI `DocumentPreviewView` + QA-PNB XCTests.
+- **HY-AUTOBASE & COMPAT-3 / Wayland**: `perf-baseline-sync.yml` automatically syncs `perf/baseline-*.json` from green CI
+  artifacts; 5 real X11 desktop E2E cases pass (`xfce-x11`, `xfce-x11-fcitx5`, `gnome-x11`, `kde-plasma-x11`,
+  `sway-wayland`) alongside honest exit-3 reporting for headless Wayland compositor limits (`gnome-wayland`, `kde-plasma-wayland`).
+
+### Changed & Fixed
+
+- **LOOP-5d / LOOP-5e (E136)**: zero steady-state keystroke heap allocations in `textvn-session` (reusable `plan_buf`);
+  the C ABI no longer snapshots the entire `Session` on every event.
+- **SF-23b-2**: removed pure leftovers of legacy TSF code; planner rules remain single-sourced in `session`.
+- **E133 / E134 / E137**: unified VI/EN toggle debounce with a monotonic clock; hardened worktree cleanup in
+  `clean-target.ps1` (G27); added `-o Acquire::Retries=5` to all CI `apt-get` commands + the `cargo xtask apt-retry` gate.
+
+**Quality KPI trend (BIZ-3, `cargo xtask quality-trend`)** — no KPI regression (`regression_codes` rose 278 → 284):
+
+| KPI | 0.2.96 | 0.2.97 | 0.2.98 | 0.2.99 | 0.2.100 | 0.2.101 | 0.2.102 | 0.2.103 |
+|---|---|---|---|---|---|---|---|---|
+| Overall KSR — % keystrokes saved / baseline (`rsi_saved_keys` / `rsi_baseline_keys`) | 7.3% | 7.3% · n/a (corpus đổi) | 7.3% · n/a (corpus đổi) | 7.3% → | 7.3% → | 7.3% → | 7.3% → | 7.3% · n/a (corpus đổi) |
+| Vietnamese KSR — % (`rsi_vi_saved` / `rsi_vi_baseline`) | 7.9% | 7.9% · n/a (corpus đổi) | 7.9% · n/a (corpus đổi) | 7.9% → | 7.9% → | 7.9% → | 7.9% → | 7.9% · n/a (corpus đổi) |
+| English KSR — % (`rsi_en_saved` / `rsi_en_baseline`) | 5.7% | 5.7% · n/a (corpus đổi) | 5.7% · n/a (corpus đổi) | 5.7% → | 5.7% → | 5.7% → | 5.7% → | 5.7% · n/a (corpus đổi) |
+| Ghost-text precision — % good (`rsi_ghosts_good` / `rsi_ghosts_shown`) | 15.1% | 17.6% · n/a (corpus đổi) | 17.6% · n/a (corpus đổi) | 17.6% → | 17.6% → | 17.6% → | 17.6% → | 17.6% · n/a (corpus đổi) |
+| Ghost-text noise — count + per 100 baseline keys (`rsi_ghosts_shown` − `rsi_ghosts_good`) | 2705 (28.6/100) | 2241 (23.7/100) · n/a (corpus đổi) | 2241 (23.7/100) · n/a (corpus đổi) | 2241 (23.7/100) → | 2241 (23.7/100) → | 2241 (23.7/100) → | 2241 (23.7/100) → | 2241 (23.7/100) · n/a (corpus đổi) |
+| Suggestion accepts — count (Dream RSI `rsi_accepts`) | 395 | 395 · n/a (corpus đổi) | 395 · n/a (corpus đổi) | 395 → | 395 → | 395 → | 395 → | 395 · n/a (corpus đổi) |
+| Grammar assistant — recall % (`assist_detected` / `assist_errors`) | 83.7% | 83.7% → | 83.7% → | 83.7% → | 83.7% → | 83.7% → | 83.7% → | 83.7% → |
+| Grammar assistant — FP on clean sentences (`assist_fp_hard`) | 0 | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → |
+| Fixed error codes — count (`regression_codes`) | 231 | 256 ↑ | 263 ↑ | 267 ↑ | 270 ↑ | 274 ↑ | 278 ↑ | 284 ↑ |
+| Regression debt — count (`regression_todo`) | 0 | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → |
+| Eval-set leaks — count (`eval_leak`) | 0 | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → |
+
+---
+
 ## [0.2.102] — 2026-12-01
 
 > Release candidate — mọi file đã ký GPG + Sigstore; Windows chưa có Authenticode, macOS chưa
@@ -5194,6 +5300,7 @@ git push origin v0.1.0
 ```
 
 [Unreleased]: https://github.com/hunglinhpt/TextVN/compare/v0.2.91...HEAD
+[0.2.103]: https://github.com/hunglinhpt/TextVN/compare/v0.2.102...v0.2.103
 [0.2.102]: https://github.com/hunglinhpt/TextVN/compare/v0.2.101...v0.2.102
 [0.2.101]: https://github.com/hunglinhpt/TextVN/compare/v0.2.100...v0.2.101
 [0.2.100]: https://github.com/hunglinhpt/TextVN/compare/v0.2.99...v0.2.100

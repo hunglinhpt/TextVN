@@ -1,3 +1,15 @@
+textvn (0.2.103-0ppa1) noble; urgency=medium
+
+  * SEL-1/4a: Check and fix spelling and grammar across the entire selected
+    text (up to 200,000 characters, preserving URLs, fenced code and emojis)
+    via Ctrl+Shift+F7 on IBus and Fcitx5 with UTF-8 TOCTOU guards.
+  * LOOP-5d/5e: Zero steady-state heap allocations on keystrokes in
+    textvn-session and no full session snapshots per C ABI event.
+  * E133/E137: One unified VI/EN toggle debounce with monotonic clock and
+    apt-get retry hardening across CI workflows.
+
+ -- Linh Bui Hung <hunglinhpt@gmail.com>  Wed, 02 Dec 2026 00:00:00 +0000
+
 textvn (0.2.102-0ppa1) noble; urgency=medium
 
   * The legacy typing code is removed from the shared Linux library as well;

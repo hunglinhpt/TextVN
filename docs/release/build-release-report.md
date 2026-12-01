@@ -13,6 +13,19 @@
 
 > **R2-163 (2026-11-22, vòng audit CI parity):** `ci-macos.yml` có path filter nhưng thiếu `math/**` — trong khi `textvn-math` là dependency của `textvn-core` và được compile vào staticlib macOS (`ffi -> core -> math`), nên một commit sửa math-only (vd `2ddbd771`) KHÔNG kích hoạt ci-macos → gap parity 3 nền tảng. FCA: thêm `"math/**"` vào cả `push` lẫn `pull_request` paths của `ci-macos.yml` (YAML parse ok). Từ commit này, mọi sửa đổi ở `math/` đều chạy đủ gate macOS. Cùng vòng: ci-linux báo `unused dependency textvn-ipc` ở `textvn-cli` (chỉ dùng trong khối `cfg(windows)` của `doctor.rs`) → chuyển sang `[target.'cfg(windows)'.dependencies]`; quét lại cả 4 target (linux, windows-msvc x64, darwin arm64/x64) bằng `cargo +nightly check --workspace --all-targets` không còn warning manifest nào.
 
+## Bản 0.2.103 — Kiểm tra & sửa toàn văn bản bôi đen trên 3 OS (SEL-1/2/3a/4a) · 0 cấp phát session (LOOP-5d/5e) · E133/E134/E137 · AUTOBASE · COMPAT-3 (2026-12-02)
+
+| Hạng mục | Bằng chứng |
+|---|---|
+| Nội dung | Bản gộp G23 kể từ 0.2.102 (`coordination/changes/`): **SEL-1** lõi kiểm tra toàn văn bản bôi đen tới 200k ký tự + C ABI `ime_document_*` (`42fe8c79`, `b8578480`), **SEL-3a** Windows TSF/CUAS + `Ctrl+Shift+F7` + `WinSpell` (`7f770aec`), **SEL-4a** Linux `linux-common`/IBus/Fcitx5 + TOCTOU D12 + ASan/UBSan (`b2e07f61`, `fb3b003f`), **SEL-2** macOS `NSServices` + `NSSpellChecker` + SwiftUI preview (`db2fe565`) — antigravity-gemini-37c7c6bc; **LOOP-5d/5e** 0 cấp phát session & bỏ snapshot C ABI (`24cd85ca`, `38a8f7e1`), **E133/QA-PNB-1** debounce Việt/Anh thống nhất (`38ea0508`), **E137** apt retry + gate (`821335ca`), **SF-23b-2** (`2eb2915`) — claude-opus-7e41b2d9; **E134** (`6147b38c`); **AUTOBASE** (`1f308534`), **COMPAT-3 / GNOME-WL / KDE-WL** (`6463eadc`, `b6a22c55`, `e740e3ae`) — vibe-e59 |
+| Nghiệp vụ gõ & hiệu năng | `cargo xtask preflight` kiểm chứng đủ 4 corpus replay (`headless`/`win`/`tsf`/`mac`) + `trace-diff` + `perf` không tụt; `SEL-1` bench 10k ký tự = 22,24 ms / 8,16 ms ≤ 50 ms |
+| Đo (gate A local) | `cargo xtask preflight` **34/34 PASS exit 0** · `cargo test --workspace` **2744 pass / 0 fail** (127 kết quả test) · `verify-abi` PASS (73 export, +5 `ime_document_*` từ `SEL-1`) · version-sync 15 chỗ = 0.2.103 |
+| KPI (B4c/B4d) | `perf/quality/0.2.103.json`: KSR 7,3% (VI 7,9% · EN 5,7%), precision 17,6%, nhiễu 2241, accepts 395, trợ lý recall 83,7% FP 0, mã lỗi 278 → **284**, nợ 0, rò rỉ 0 — không KPI nào tụt |
+| CI (B3) | _điền sau khi CI của commit phát hành xanh_ |
+| Phát hành | _điền sau B4b/B5/B6/B7_ |
+| Homebrew / AUR / approved (B7b-d) | _điền sau publish_ |
+| Ghi chú giới hạn | Chưa Authenticode/notarization. Wayland headless (`gnome-wayland`, `kde-plasma-wayland`) chưa gửi được phím ảo từ compositor headless nên exit 3 ghi giới hạn (5 ca X11/Sway desktop E2E PASS). Windows ARM64 gõ thật chưa kiểm ở CI (E89). `SEL-5`/`SEL-6` thực hiện ở đợt kế tiếp |
+
 ## Bản 0.2.102 — Một đường gõ trên 3 OS (SF-23b/SF-23a-2/SF-23a-3/SF-23c) · E130 Windows lưu hồ sơ học (G19) · E131 Ctrl+Shift ở app TSF-aware · E129 · QA-PNB lô 0 (2026-12-01)
 
 | Hạng mục | Bằng chứng |

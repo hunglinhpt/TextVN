@@ -33,6 +33,11 @@
   </provides>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.2.103" date="2026-12-02">
+      <description>
+        <p>Check and fix spelling and grammar across the entire selected text (up to 200,000 characters, preserving URLs, inline code and emojis) with Ctrl+Shift+F7 in IBus and Fcitx5, with UTF-8 TOCTOU guards. Typing no longer allocates on steady-state keystrokes in the shared session or snapshots the session per C ABI event.</p>
+      </description>
+    </release>
     <release version="0.2.102" date="2026-12-01">
       <description>
         <p>The old typing code is now removed everywhere, so one shared session framework handles every key on Linux, Windows and macOS. Typing behaviour on Linux is unchanged; this release adds stronger tests for the Linux configuration, state file and hotkey helpers.</p>
