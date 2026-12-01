@@ -319,7 +319,7 @@ jobs:
           - de: gnome-x11
             pkgs: xvfb gnome-shell openbox gedit xdotool xclip ibus ibus-gtk3 ibus-gtk4 dbus-x11 dbus-user-session
           - de: kde-plasma-x11
-            pkgs: xvfb kwin-x11 kate xdotool xclip fcitx5 fcitx5-modules fcitx5-frontend-gtk3 fcitx5-frontend-qt6 dbus-x11 dbus-user-session
+            pkgs: xvfb kwin-x11 kate mousepad xdotool xclip fcitx5 fcitx5-modules fcitx5-frontend-gtk3 fcitx5-frontend-qt6 dbus-x11 dbus-user-session
     steps:
       - uses: actions/checkout@v4
         with:

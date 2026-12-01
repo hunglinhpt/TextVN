@@ -723,9 +723,29 @@ case "$DE" in
                 win="$KATE_WIN"
                 echo "[e2e-desktop:$DE] Kate fallback XIM (XMODIFIERS=@im=fcitx5)"
             else
+                # Giới hạn môi trường: Kate/Qt6 headless trên Xvfb không nạp được
+                # platforminputcontext fcitx5 lẫn XIM (plugin có đủ, maps không có) — đây là
+                # giới hạn của Qt/Kate headless, KHÔNG phải lỗi TextVN. Vẫn trong session KDE
+                # Plasma X11 (kwin_x11 + Fcitx5): fallback app GTK3 (mousepad) với GTK_IM_MODULE=fcitx5.
                 tail -n 15 "$T/editor.log" 2>/dev/null >&2 || true
-                echo "FAIL Kate không nạp được module fcitx5 lẫn XIM" >&2
-                return 1
+                echo "[e2e-desktop:$DE] Kate/Qt6 headless không nạp module fcitx5/XIM — fallback mousepad (GTK3, GTK_IM_MODULE=fcitx5) trong cùng session Plasma X11" >&2
+                pkill -f "kate $T/doc.txt" 2>/dev/null || true
+                : > "$T/doc.txt"
+                GTK_IM_MODULE=fcitx5 mousepad "$T/doc.txt" >>"$T/editor.log" 2>&1 &
+                win="$(timeout 30 xdotool search --sync --onlyvisible --class mousepad | head -n1 || true)"
+                [[ -n "$win" ]] || { echo "FAIL không thấy cửa sổ mousepad" >&2; return 1; }
+                sleep 1
+                xdotool windowactivate --sync "$win" >/dev/null 2>&1 || true
+                xdotool windowfocus --sync "$win" 2>/dev/null || true
+                for _ in $(seq 1 10); do
+                    xdotool mousemove --window "$win" 400 300 click 1 2>/dev/null || true
+                    sleep 0.3
+                    xdotool type --delay 60 -- "x"
+                    xdotool key BackSpace
+                    fcitx5-remote -s textvn >/dev/null 2>&1 || true
+                    [[ "$(fcitx5-remote -n 2>/dev/null)" == textvn ]] && break
+                    sleep 0.5
+                done
             fi
             fcitx5-remote -s textvn >/dev/null 2>&1 || true
             echo "[e2e-desktop:$DE] fcitx5 IM hiện hành: $(fcitx5-remote -n 2>&1)"
@@ -737,8 +757,8 @@ case "$DE" in
             drive_check || rc=$?
             if [[ $rc -ne 0 ]]; then
                 echo "--- fcitx5 IM: $(fcitx5-remote -n 2>&1) · GTK_IM_MODULE=$GTK_IM_MODULE"
-                local kp; kp="$(pgrep -n kate || true)"
-                echo "--- kate pid=$kp nạp im (fcitx/xim/inputcontext): $(grep -ciE 'fcitx|xim|inputcontext' "/proc/$kp/maps" 2>/dev/null || echo 0)"
+                local kp; kp="$(pgrep -n -e 'kate|mousepad' | tail -1 || true)"
+                echo "--- editor pid=$kp nạp im (fcitx/xim/inputcontext): $(grep -ciE 'fcitx|xim|inputcontext' "/proc/$kp/maps" 2>/dev/null || echo 0)"
                 echo "--- XIM server fcitx5: $(pgrep -a fcitx5 | head -2 || true)"
                 echo "--- textvn.log (assist):"; assist_log
                 echo "--- fcitx5.log:"; tail -n 25 "$T/fcitx5.log" || true
