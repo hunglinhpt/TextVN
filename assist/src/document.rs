@@ -493,10 +493,7 @@ fn keep_doc_issue(
     }
     let local_start = chunk_char_start + issue.span.start;
     let local_end = chunk_char_start + issue.span.end;
-    if overlaps_any(local_start, local_end, code_spans) {
-        return false;
-    }
-    true
+    !overlaps_any(local_start, local_end, code_spans)
 }
 
 #[allow(clippy::too_many_arguments)]
