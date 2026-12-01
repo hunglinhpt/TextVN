@@ -3672,9 +3672,9 @@
     "semantic_hash": ""
   },
   "scripts/e2e-desktop.sh": {
-    "mtime": 1796113083.4404154,
-    "seen": 1796113193.4077003,
-    "ast_hash": "b0f927c84e085c532d4ab0ba4d5bcda2",
+    "mtime": 1796114473.4990056,
+    "seen": 1796114507.1253867,
+    "ast_hash": "655f7a74c6711bc2ce87a76892cf2b57",
     "semantic_hash": ""
   },
   "scripts/lib/fcitx5-test-env.sh": {
