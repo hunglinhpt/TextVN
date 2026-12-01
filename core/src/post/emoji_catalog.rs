@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Danh mục Emoji nhẹ (P12) — bộ ~280 emoji quen thuộc chuẩn hệ điều hành / MS Teams / iOS.
 //!
 //! Thiết kế nhẹ & sạch tuyệt đối (zero-dep, không I/O, không tải bộ dữ liệu MB):
 //! - Mảng hằng `CATALOG` biên dịch tĩnh (~22 KB), phủ đủ 7 nhóm quen thuộc + nhóm 0 "Gần đây".
@@ -51,44 +50,6 @@ macro_rules! em {
         }
     };
 }
-
-/// ~280 emoji quen thuộc nhất trên iOS / Windows / MS Teams / Zalo / Slack.
-/// Danh mục emoji ĐẦY ĐỦ sinh từ CLDR annotations vi+en (Unicode 15.x) — `cargo run -p xtask --bin gen-emoji`.
-/// 0 mục (giới hạn ngân sách +300 KB so bản 22 KB cũ — assert trong test).
-/// Danh mục emoji ĐẦY ĐỦ sinh từ CLDR annotations vi+en (Unicode 15.x) — `cargo run -p xtask --bin gen-emoji`.
-/// 1662 mục (giới hạn ngân sách +300 KB so bản 22 KB cũ — assert trong test).
-/// Danh mục emoji ĐẦY ĐỦ sinh từ CLDR annotations vi+en (Unicode 15.x) — `cargo run -p xtask --bin gen-emoji`.
-/// 1662 mục (giới hạn ngân sách +300 KB so bản 22 KB cũ — assert trong test).
-/// Danh mục emoji ĐẦY ĐỦ sinh từ CLDR annotations vi+en (Unicode 15.x) — `cargo run -p xtask --bin gen-emoji`.
-/// 1662 mục (giới hạn ngân sách +300 KB so bản 22 KB cũ — assert trong test).
-/// Danh mục emoji ĐẦY ĐỦ sinh từ CLDR annotations vi+en (Unicode 15.x) — `cargo run -p xtask --bin gen-emoji`.
-/// 1662 mục (giới hạn ngân sách +300 KB so bản 22 KB cũ — assert trong test).
-/// Danh mục emoji ĐẦY ĐỦ sinh từ CLDR annotations vi+en (Unicode 15.x) — `cargo run -p xtask --bin gen-emoji`.
-/// 1662 mục (giới hạn ngân sách +300 KB so bản 22 KB cũ — assert trong test).
-/// Danh mục emoji ĐẦY ĐỦ sinh từ CLDR annotations vi+en (Unicode 15.x) — `cargo run -p xtask --bin gen-emoji`.
-/// 1662 mục (giới hạn ngân sách +300 KB so bản 22 KB cũ — assert trong test).
-/// Danh mục emoji ĐẦY ĐỦ sinh từ CLDR annotations vi+en (Unicode 15.x) — `cargo run -p xtask --bin gen-emoji`.
-/// 1665 mục (giới hạn ngân sách +300 KB so bản 22 KB cũ — assert trong test).
-/// Danh mục emoji ĐẦY ĐỦ sinh từ CLDR annotations vi+en (Unicode 15.x) — `cargo run -p xtask --bin gen-emoji`.
-/// 1665 mục (giới hạn ngân sách +300 KB so bản 22 KB cũ — assert trong test).
-/// Danh mục emoji ĐẦY ĐỦ sinh từ CLDR annotations vi+en (Unicode 15.x) — `cargo run -p xtask --bin gen-emoji`.
-/// 1665 mục (giới hạn ngân sách +300 KB so bản 22 KB cũ — assert trong test).
-/// Danh mục emoji ĐẦY ĐỦ sinh từ CLDR annotations vi+en (Unicode 15.x) — `cargo run -p xtask --bin gen-emoji`.
-/// 1665 mục (giới hạn ngân sách +300 KB so bản 22 KB cũ — assert trong test).
-/// Danh mục emoji ĐẦY ĐỦ sinh từ CLDR annotations vi+en (Unicode 15.x) — `cargo run -p xtask --bin gen-emoji`.
-/// 1665 mục (giới hạn ngân sách +300 KB so bản 22 KB cũ — assert trong test).
-/// Danh mục emoji ĐẦY ĐỦ sinh từ CLDR annotations vi+en (Unicode 15.x) — `cargo run -p xtask --bin gen-emoji`.
-/// 1665 mục (giới hạn ngân sách +300 KB so bản 22 KB cũ — assert trong test).
-/// Danh mục emoji ĐẦY ĐỦ sinh từ CLDR annotations vi+en (Unicode 15.x) — `cargo run -p xtask --bin gen-emoji`.
-/// 1665 mục (giới hạn ngân sách +300 KB so bản 22 KB cũ — assert trong test).
-/// Danh mục emoji ĐẦY ĐỦ sinh từ CLDR annotations vi+en (Unicode 15.x) — `cargo run -p xtask --bin gen-emoji`.
-/// 1477 mục (giới hạn ngân sách +300 KB so bản 22 KB cũ — assert trong test).
-/// Danh mục emoji ĐẦY ĐỦ sinh từ CLDR annotations vi+en (Unicode 15.x) — `cargo run -p xtask --bin gen-emoji`.
-/// 1477 mục (giới hạn ngân sách +300 KB so bản 22 KB cũ — assert trong test).
-/// Danh mục emoji ĐẦY ĐỦ sinh từ CLDR annotations vi+en (Unicode 15.x) — `cargo run -p xtask --bin gen-emoji`.
-/// 1477 mục (giới hạn ngân sách +300 KB so bản 22 KB cũ — assert trong test).
-/// Danh mục emoji ĐẦY ĐỦ sinh từ CLDR annotations vi+en (Unicode 15.x) — `cargo run -p xtask --bin gen-emoji`.
-/// 1477 mục (giới hạn ngân sách +300 KB so bản 22 KB cũ — assert trong test).
 pub static CATALOG: &[EmojiEntry] = &[
     em!("💯", "100", 2, "100 điểm một trăm toàn bộ 100 diem mot tram", "100 a+ agree", "100 100 a+ agree 100 diem mot tram toan bo 100 die"),
     em!("🥇", "1st", 6, "huy chương huy chương vàng nhất vàng huy chuong huy chuong vang nhat", "1st first gold", "1st 1st first gold huy chuong huy chuong vang nhat"),

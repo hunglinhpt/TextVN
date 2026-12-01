@@ -492,11 +492,6 @@ fn gen_catalog(
         );
     }
     let mut out = String::new();
-    out.push_str("/// Danh mục emoji ĐẦY ĐỦ sinh từ CLDR annotations vi+en (Unicode 15.x) — `cargo run -p xtask --bin gen-emoji`.\n");
-    out.push_str(&format!(
-        "/// {} mục (giới hạn ngân sách +300 KB so bản 22 KB cũ — assert trong test).\n",
-        rows.len()
-    ));
     out.push_str("pub static CATALOG: &[EmojiEntry] = &[\n");
     for (glyph, sc, cat, vi, en, hay) in &rows {
         let esc = |s: &str| s.replace('\\', "\\\\").replace('"', "\\\"");
@@ -526,16 +521,35 @@ fn main() {
 
     let target = root.join("core/src/post/emoji_catalog.rs");
     let cur = fs::read_to_string(&target).unwrap_or_else(|e| panic!("đọc {:?}: {e}", target));
-    let start = cur
+    let marker = cur
         .find("pub static CATALOG: &[EmojiEntry] = &[")
         .expect("không thấy CATALOG");
+    // cắt hết khối comment /// ngay trước CATALOG (tránh lặp header mỗi lần gen)
+    let head = cur[..marker].trim_end();
+    let mut cut = head.len();
+    loop {
+        let nl = head[..cut].rfind('\n').map(|i| i + 1).unwrap_or(0);
+        if head[nl..cut].trim_start().starts_with("///") && nl < cut {
+            cut = nl;
+        } else {
+            break;
+        }
+    }
+    let start = cut;
     let end_marker = "\n];\n";
     let end = cur[start..]
         .find(end_marker)
         .expect("không thấy hết CATALOG")
         + start
         + end_marker.len();
-    let new_file = format!("{}{}{}", &cur[..start], catalog, &cur[end..]);
+    let new_file = format!(
+        "{}
+{}
+{}",
+        cur[..start].trim_end(),
+        catalog.trim_end(),
+        &cur[end..]
+    );
 
     // Ngân sách kích thước: phần CATALOG mới không quá 300 KB.
     const MAX_CATALOG_BYTES: usize = 300 * 1024;

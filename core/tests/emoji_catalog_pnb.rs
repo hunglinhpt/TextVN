@@ -80,8 +80,13 @@ fn bench_tim_moi_phim_duoi_50us() {
         }
     }
     let avg = total / n;
+    // Ngân sách EMOJI-3 là 50 µs ở bản release; bản debug (CI chạy cả hai) cho phép 200 µs.
+    #[cfg(not(debug_assertions))]
+    let budget_us = 50u128;
+    #[cfg(debug_assertions)]
+    let budget_us = 200u128;
     assert!(
-        avg.as_micros() < 50,
-        "tìm trung bình {avg:?} >= 50 µs (ngân sách EMOJI-3)"
+        avg.as_micros() < budget_us,
+        "tìm trung bình {avg:?} >= {budget_us} µs (ngân sách EMOJI-3)"
     );
 }
