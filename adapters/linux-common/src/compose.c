@@ -1,21 +1,23 @@
-/* compose.c — Mô hình preedit dùng chung (port của windows-tsf/src/compose.rs)
+/* lc_compose — phần còn lại sau SF-23a-2 (dọn mã gõ legacy C sang textvn-session Rust):
+ * nạp config.json/state.json, cắt selection từ surrounding text, hotkey chuyển mã,
+ * nhãn chữ mờ (gated), phím danh sách gợi ý đang sống, phân loại phím (test keymap)
+ * và tìm binary bảng cài đặt. Logic preedit/compose/shadow/modifier-toggle cũ đã xoá —
+ * luồng gõ do `textvn_session` (Rust) quyết qua lc_drive.h.
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
 #define _POSIX_C_SOURCE 200809L
 
 #include "lc_compose.h"
-#include "linux_common.h"
 #include "textvn_settings.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
-#include <time.h>
 #include <unistd.h>
 
-/* ---- Phân loại phím ---- */
+/* ---- Phân loại phím (test keymap của IBus/Fcitx5 kiểm trực tiếp) ---- */
 
 lc_key lc_key_classify(uint32_t vk, uint32_t ch) {
     lc_key k = { LC_KEY_OTHER, 0 };
@@ -42,322 +44,7 @@ lc_key lc_key_classify(uint32_t vk, uint32_t ch) {
     return k;
 }
 
-lc_key lc_key_classify_with_mods(uint32_t vk, uint32_t ch, uint32_t mods) {
-    if ((vk == LC_VK_SPACE || ch == ' ') && ((mods & ~IME_MOD_CAPS) == IME_MOD_CTRL)) {
-        return (lc_key){ LC_KEY_CTRL_SPACE, 0 };
-    }
-    return lc_key_classify(vk, ch);
-}
-
-uint32_t lc_key_engine_ch(lc_key key) {
-    return key.kind == LC_KEY_CHAR ? key.ch : 0;
-}
-
-void lc_key_to_ime(lc_key key, uint32_t vk, uint32_t mods, ime_key_v1 *out) {
-    memset(out, 0, sizeof(*out));
-    out->abi_version = IME_ABI_VERSION;
-    switch (key.kind) {
-    case LC_KEY_BACKSPACE:  out->vk = LC_VK_BACK;   break;
-    case LC_KEY_TAB:        out->vk = LC_VK_TAB;    break;
-    case LC_KEY_ENTER:      out->vk = LC_VK_RETURN; break;
-    case LC_KEY_ESCAPE:     out->vk = LC_VK_ESCAPE; break;
-    case LC_KEY_CTRL_SPACE: out->vk = LC_VK_SPACE;  break;
-    case LC_KEY_CHAR:       out->vk = key.ch == ' ' ? LC_VK_SPACE : vk; break;
-    case LC_KEY_OTHER:      out->vk = vk; break;
-    }
-    out->ch = lc_key_engine_ch(key);
-    out->mods = mods;
-    out->key_down = 1;
-}
-
-/* ---- Kế hoạch ---- */
-
-static void plan_zero(lc_plan *p) {
-    memset(p, 0, sizeof(*p));
-}
-
-void lc_plan_pass_through(const lc_comp *cur, lc_plan *out) {
-    plan_zero(out);
-    out->end = cur->len > 0;
-    out->eaten = 0;
-}
-
-/* SF-3 (P0-6 §5 compose, G22): kế hoạch do planner DÙNG CHUNG `textvn_session::compose` tính
- * (C ABI `ime_compose_plan`, chính sách IME_COMPOSE_POLICY_LINUX: ranh giới in được commit từ
- * rồi forward phím, tối đa LC_COMP_MAX, Ctrl+Space reset). Bản C cũ chỉ còn làm oracle trong
- * tests/test_compose.c (parity tạm, xoá khi session thành mặc định). Lỗi ABI ⇒ fail-open:
- * commit nguyên văn, phím đi thẳng. */
-void lc_plan_key(const lc_comp *cur, lc_key key, const ime_result_v1 *r, lc_plan *out) {
-    ime_compose_plan_v1 p;
-    p.abi_version = IME_COMPOSE_ABI_VERSION;
-    plan_zero(out);
-    if (ime_compose_plan(IME_COMPOSE_POLICY_LINUX, cur->text, cur->len, (uint32_t)key.kind,
-                         key.ch, r, &p) != IME_OK ||
-        p.text_len > LC_COMP_MAX) {
-        lc_plan_pass_through(cur, out);
-        return;
-    }
-    out->delete_before = (uint16_t)p.delete_before;
-    out->cursor_left = (uint16_t)p.cursor_left;
-    out->has_text = p.has_text != 0;
-    out->end = p.end != 0;
-    out->eaten = p.eaten != 0;
-    out->reset_engine = p.reset_engine != 0;
-    out->text_len = p.text_len;
-    memcpy(out->text, p.text, (size_t)p.text_len * sizeof(uint32_t));
-}
-
-void lc_comp_apply(lc_comp *cur, const lc_plan *plan) {
-    if (plan->end || plan->reset_engine) {
-        cur->len = 0;
-        return;
-    }
-    if (plan->has_text) {
-        memcpy(cur->text, plan->text, plan->text_len * sizeof(uint32_t));
-        cur->len = plan->text_len;
-    }
-}
-
-const uint32_t *lc_plan_commit_text(const lc_comp *cur, const lc_plan *plan, size_t *out_len) {
-    if (plan->has_text) {
-        *out_len = plan->text_len;
-        return plan->text;
-    }
-    *out_len = cur->len;
-    return cur->text;
-}
-
-/* ---- Ctrl+Shift ---- */
-
-static int64_t monotonic_us(void) {
-    struct timespec ts;
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-    return (int64_t)ts.tv_sec * 1000000 + ts.tv_nsec / 1000;
-}
-
-void lc_modifier_toggle_down(lc_modifier_toggle *t, lc_modifier which,
-                             int ctrl_down, int shift_down, int alt_or_super) {
-    int was_ctrl_armed = t->ctrl_armed;
-    if (which == LC_MOD_KEY_CTRL) {
-        t->armed = shift_down && !alt_or_super;
-    } else if (which == LC_MOD_KEY_SHIFT) {
-        t->armed = ctrl_down && !alt_or_super;
-    } else {
-        t->armed = 0;
-    }
-    t->ctrl_armed = (which == LC_MOD_KEY_CTRL) && !shift_down && !alt_or_super;
-    if (t->ctrl_armed && !was_ctrl_armed) {
-        t->ctrl_down_us = monotonic_us();
-    }
-}
-
-int lc_modifier_toggle_up(lc_modifier_toggle *t, lc_modifier which) {
-    if ((which == LC_MOD_KEY_CTRL || which == LC_MOD_KEY_SHIFT) && t->armed) {
-        t->armed = 0;
-        t->ctrl_armed = 0;
-        return 1;
-    }
-    return 0;
-}
-
-int lc_modifier_ctrl_tap_up(lc_modifier_toggle *t, lc_modifier which) {
-    if (which == LC_MOD_KEY_CTRL && t->ctrl_armed) {
-        t->ctrl_armed = 0;
-        return monotonic_us() - t->ctrl_down_us <= LC_CTRL_TAP_MAX_US;
-    }
-    if (which != LC_MOD_NONE) {
-        t->ctrl_armed = 0;
-    }
-    return 0;
-}
-
-void lc_modifier_toggle_reset(lc_modifier_toggle *t) {
-    t->armed = 0;
-    t->ctrl_armed = 0;
-}
-
-/* ---- SF-2 shadow: lc_modifier_toggle vs textvn-session ---- */
-
-static uint32_t shadow_vk(lc_modifier which, int is_space, int is_enter) {
-    switch (which) {
-    case LC_MOD_KEY_CTRL: return LC_VK_CONTROL;
-    case LC_MOD_KEY_SHIFT: return LC_VK_SHIFT;
-    case LC_MOD_KEY_OTHER_MODIFIER: return LC_VK_MENU; /* Alt/Super/Lock: đều huỷ */
-    default:
-        /* phím thường: chỉ Space (chord ADR-011) và Enter (R2-171) cần mã thật */
-        return is_space ? LC_VK_SPACE : (is_enter ? LC_VK_RETURN : 0u);
-    }
-}
-
-/* G8: chỉ loại phím, không bao giờ ký tự. */
-static const char *shadow_key_kind(lc_modifier which, int is_space) {
-    switch (which) {
-    case LC_MOD_KEY_CTRL: return "ctrl";
-    case LC_MOD_KEY_SHIFT: return "shift";
-    case LC_MOD_KEY_OTHER_MODIFIER: return "other-modifier";
-    default: return is_space ? "space" : "non-modifier";
-    }
-}
-
-/* Đích log shadow: TEXTVN_SESSION_SHADOW_LOG=<tệp> (CI/dev — stderr của engine IBus không tới
- * log của ibus-daemon), mặc định stderr. Chỉ dòng đếm, không chữ (G8). */
-static FILE *shadow_log(void) {
-    static FILE *fp;
-    static int init;
-    if (!init) {
-        init = 1;
-        const char *path = getenv("TEXTVN_SESSION_SHADOW_LOG");
-        if (path && *path) {
-            fp = fopen(path, "a");
-            if (fp) setvbuf(fp, NULL, _IOLBF, 0);
-        }
-    }
-    return fp ? fp : stderr;
-}
-
-static uint64_t shadow_now_ms(const lc_session_shadow *s) {
-    if (s->now_override_ms) return s->now_override_ms;
-    return (uint64_t)(monotonic_us() / 1000);
-}
-
-/* Đẩy 1 sự kiện vào session; trả số lệnh `want` (IME_SCMD_*) session phát — với
- * IME_SCMD_ENGINE_RESET trả 1 + arg0 (1 = xoá sạch, 2 = giữ mốc đầu dòng) — 0 nếu không có,
- * -1 nếu lỗi ABI (khi đó shadow tự tắt — không bao giờ ảnh hưởng mã cũ). */
-static int shadow_feed_cmd(lc_session_shadow *s, uint32_t kind, uint32_t vk, uint32_t mods,
-                           uint32_t arg, uint32_t want) {
-    ime_session_event_v1 ev;
-    memset(&ev, 0, sizeof(ev));
-    ev.abi_version = IME_SESSION_ABI_VERSION;
-    ev.kind = kind;
-    ev.vk = vk;
-    ev.mods = mods;
-    ev.arg = arg;
-    ev.now_ms = shadow_now_ms(s);
-    ime_session_out_v1 out;
-    memset(&out, 0, sizeof(out));
-    out.abi_version = IME_SESSION_ABI_VERSION;
-    if (ime_session_event(s->session, &ev, &out) != IME_OK) {
-        lc_session_shadow_free(s);
-        return -1;
-    }
-    for (uint32_t i = 0; i < out.count && i < IME_SESSION_MAX_CMDS; i++) {
-        if (out.cmds[i].kind == want) {
-            return want == IME_SCMD_ENGINE_RESET ? 1 + (int)(out.cmds[i].arg0 != 0) : 1;
-        }
-    }
-    return 0;
-}
-
-/* Bật/tắt Việt–Anh (MODE_INDICATOR) ở sự kiện này? */
-static int shadow_feed(lc_session_shadow *s, uint32_t kind, uint32_t vk, uint32_t mods,
-                       uint32_t arg) {
-    return shadow_feed_cmd(s, kind, vk, mods, arg, IME_SCMD_MODE_INDICATOR);
-}
-
-static void shadow_compare(lc_session_shadow *s, const char *phase, lc_modifier which,
-                           int is_space, int legacy, int session) {
-    if (session < 0) return;
-    if (legacy) s->toggles++;
-    if (session) s->session_toggles++;
-    if ((legacy != 0) == (session != 0)) return;
-    s->mismatches++;
-    fprintf(shadow_log(), "textvn: SF2 shadow mismatch %s key=%s legacy=%d session=%d (total %u)\n",
-            phase, shadow_key_kind(which, is_space), legacy != 0, session != 0,
-            (unsigned)s->mismatches);
-}
-
-void lc_session_shadow_init(lc_session_shadow *s) {
-    if (!s) return;
-    memset(s, 0, sizeof(*s));
-    const char *v = getenv("TEXTVN_SESSION_SHADOW");
-    if (v && strcmp(v, "1") == 0 && lc_session_shadow_init_force(s) == 0) {
-        fprintf(shadow_log(), "textvn: SF2 shadow on (textvn-session toggle)\n");
-    }
-}
-
-int lc_session_shadow_init_force(lc_session_shadow *s) {
-    if (!s) return -1;
-    if (s->session) return 0;
-    ime_session_config_v1 cfg;
-    memset(&cfg, 0, sizeof(cfg));
-    cfg.abi_version = IME_SESSION_ABI_VERSION;
-    cfg.caps = IME_SCAP_PREEDIT | IME_SCAP_SURROUNDING_TEXT | IME_SCAP_DELETE_SURROUNDING |
-               IME_SCAP_KEY_UP_EVENTS | IME_SCAP_FORWARD_KEY;
-    ime_session *ss = NULL;
-    if (ime_session_new(&cfg, &ss) != IME_OK || !ss) return -1;
-    s->session = ss;
-    return 0;
-}
-
-void lc_session_shadow_free(lc_session_shadow *s) {
-    if (!s || !s->session) return;
-    ime_session_free(s->session);
-    s->session = NULL;
-}
-
-void lc_session_shadow_reset(lc_session_shadow *s) {
-    if (!s || !s->session) return;
-    (void)shadow_feed(s, IME_SEV_RESET, 0, 0, IME_SRESET_FOCUS);
-}
-
-void lc_session_shadow_toolkit_reset(lc_session_shadow *s, int legacy_line_start) {
-    if (!s || !s->session) return;
-    int got = shadow_feed_cmd(s, IME_SEV_RESET, 0, 0, IME_SRESET_TOOLKIT, IME_SCMD_ENGINE_RESET);
-    if (got < 0) return;
-    int session_line_start = got == 2;
-    if (got == 0 || (legacy_line_start != 0) != session_line_start) {
-        s->mismatches++;
-        fprintf(shadow_log(),
-                "textvn: SF2 shadow mismatch reset line_start legacy=%d session=%d (total %u)\n",
-                legacy_line_start != 0, session_line_start, (unsigned)s->mismatches);
-    }
-}
-
-void lc_session_shadow_key_down(lc_session_shadow *s, lc_modifier which, int is_space,
-                                int is_enter, int ctrl_down, int shift_down, int alt_or_super,
-                                int legacy_toggled) {
-    if (!s || !s->session) return;
-    uint32_t mods = 0;
-    if (ctrl_down) mods |= IME_MOD_CTRL;
-    if (shift_down) mods |= IME_MOD_SHIFT;
-    if (alt_or_super) mods |= IME_MOD_ALT;
-    int got = shadow_feed(s, IME_SEV_KEYDOWN, shadow_vk(which, is_space, is_enter), mods, 0);
-    shadow_compare(s, "keydown", which, is_space, legacy_toggled, got);
-}
-
-void lc_session_shadow_key_up(lc_session_shadow *s, lc_modifier which, int legacy_toggled) {
-    if (!s || !s->session) return;
-    int got = shadow_feed(s, IME_SEV_KEYUP, shadow_vk(which, 0, 0), 0, 0);
-    shadow_compare(s, "keyup", which, 0, legacy_toggled, got);
-}
-
-/* R2-152: lưu dữ liệu học vào config.json (Linux không có tray; gọi lúc mất focus). */
-void lc_style_persist(ime_instance *inst) {
-    char path[1024];
-    if (inst && lc_config_resolve_path(path, sizeof(path)) == 0) {
-        (void)ime_style_profile_persist(inst, (const uint8_t *)path, strlen(path));
-    }
-}
-
-int lc_engine_ctrl_tap(ime_instance *inst, ime_result_v1 *out) {
-    if (!inst || !out) return IME_ERR_INVALID_ARG;
-    ime_key_v1 k;
-    ime_result_v1 dummy;
-    memset(&k, 0, sizeof(k));
-    memset(&dummy, 0, sizeof(dummy));
-    k.abi_version = IME_ABI_VERSION;
-    k.vk = 0x11u; /* VK_CONTROL */
-    k.mods = IME_MOD_CTRL;
-    k.key_down = 1;
-    int32_t rc = ime_key(inst, &k, &dummy);
-    if (rc != IME_OK) return rc;
-    k.mods = 0;
-    k.key_down = 0;
-    memset(out, 0, sizeof(*out));
-    return ime_key(inst, &k, out);
-}
-
-/* ---- config.json ---- */
+/* ---- config.json / state.json ---- */
 
 int lc_textvn_file_path(char *out, size_t max_len, const char *name) {
     if (!out || max_len == 0 || !name) return -1;
@@ -478,48 +165,10 @@ int lc_state_sync_assist(lc_config_state *st, const char *path, int *assist_enab
     return 1;
 }
 
-/* TEXTVN_ASSIST_DEBUG=1 — log lý do các gate trợ lý mở/đóng (chẩn đoán máy
- * người dùng; S2: KHÔNG bao giờ log nội dung câu/phím — chỉ cờ và số đếm). */
-int lc_assist_debug_enabled(void) {
-    static int cached = -1;
-    if (cached < 0) {
-        const char *v = getenv("TEXTVN_ASSIST_DEBUG");
-        cached = (v && *v && strcmp(v, "0") != 0) ? 1 : 0;
-    }
-    return cached;
-}
-
-int lc_assist_is_active(int assist_enabled, int assist_mode) {
-    return (assist_enabled != 0) && (assist_mode != LC_ASSIST_MODE_OFF);
-}
-
-int lc_assist_should_auto_fix(int assist_mode, int assist_auto_fix, int is_sentence_trigger) {
-    /* R-5 · P4-0 §4.3 (đổi 0.2.75): Mode 2 = mode "autocorrect" (luôn mức an toàn), chỉ khi
-     * trigger KẾT THÚC CÂU (không phải space/,). `assist_auto_fix` còn trong chữ ký cho tương thích
-     * nhưng không còn quyết định gì (UI chỉ còn lựa chọn Chế độ). */
-    (void)assist_auto_fix;
-    return (assist_mode == LC_ASSIST_MODE_AUTOCORRECT) && (is_sentence_trigger != 0);
-}
-
-int lc_assist_should_display(int assist_mode, int is_sentence_trigger) {
-    /* R2-129 (chủ repo 2026-10-26: "popup cần hiện nhanh nhất hoặc ẩn đi nhanh
-     * nhất theo tình trạng câu đúng sai") — parity Windows: danh sách gợi ý
-     * SỐNG, hiện ở MỌI điểm kiểm tra (ranh giới từ lẫn kết thúc câu) khi
-     * mode != off; câu sạch thì adapter ẩn. Thay R-6/D11 cũ (chỉ kết thúc câu). */
-    (void)is_sentence_trigger;
-    return assist_mode != LC_ASSIST_MODE_OFF;
-}
-
-/* SF-5 (G22): luật idle do session quyết (ime_assist_idle_arms). */
-int lc_assist_idle_arms_key(uint32_t vk, uint32_t ch, uint32_t mods, int vi_enabled) {
-    return ime_assist_idle_arms(vk, ch, mods, vi_enabled ? 1 : 0) == 1;
-}
-
-/* Keysym X11 (IBus keyval == FcitxKeySym) → (vk canonical, ch) cho luật phím dùng chung. Chỉ các
- * phím luật trợ lý cần phân biệt; phím khác ⇒ (0, 0) (= không phải phím gõ). */
+/* R2-129: phím khi danh sách gợi ý SỐNG đang hiện (parity Windows `PopupKind::Live`) —
+ * SF-5 (G22): luật do session quyết (ime_assist_live_key); Linux chưa có UI gọi lại
+ * (Ctrl+Shift+G) ⇒ RECALL coi như đóng rồi đi tiếp. */
 int lc_assist_live_key(uint32_t keysym, int ctrl, int alt, int super) {
-    /* SF-5 (G22): luật R2-129 do session quyết (ime_assist_live_key); Linux chưa có UI gọi lại
-     * (Ctrl+Shift+G) ⇒ RECALL coi như đóng rồi đi tiếp. */
     uint32_t vk = 0, ch = 0;
     /* SF-12 (G22): cùng ánh xạ phím với đường gõ (`textvn_session::xkb`). */
     (void)ime_keysym_to_vk_ch(keysym, 0, &vk, &ch);
@@ -531,76 +180,16 @@ int lc_assist_live_key(uint32_t keysym, int ctrl, int alt, int super) {
     return LC_LIVE_DISMISS;
 }
 
-int lc_config_read_assist_mode(const char *path, int default_mode) {
-    char buf[1024];
-    if (!path) {
-        if (lc_config_resolve_path(buf, sizeof(buf)) != 0) return default_mode;
-        path = buf;
-    }
-    ime_settings *s = ime_settings_load(path, IME_SETTINGS_CONFIG);
-    if (!s) return default_mode;
-    char *mode = ime_settings_get_str(s, "assist.mode");
-    int res = default_mode;
-    if (mode) {
-        if (strcmp(mode, "highlight") == 0) res = LC_ASSIST_MODE_HIGHLIGHT;
-        else if (strcmp(mode, "autocorrect") == 0) res = LC_ASSIST_MODE_AUTOCORRECT;
-        else if (strcmp(mode, "off") == 0) res = LC_ASSIST_MODE_OFF;
-        ime_settings_string_free(mode);
-    }
-    ime_settings_free(s);
-    return res;
-}
-
-int lc_config_read_assist_auto_fix(const char *path, int default_auto_fix) {
-    char buf[1024];
-    if (!path) {
-        if (lc_config_resolve_path(buf, sizeof(buf)) != 0) return default_auto_fix;
-        path = buf;
-    }
-    ime_settings *s = ime_settings_load(path, IME_SETTINGS_CONFIG);
-    if (!s) return default_auto_fix;
-    char *af = ime_settings_get_str(s, "assist.auto_fix");
-    int res = default_auto_fix;
-    if (af) {
-        if (strcmp(af, "safe") == 0) res = LC_ASSIST_AUTO_FIX_SAFE;
-        else if (strcmp(af, "off") == 0) res = LC_ASSIST_AUTO_FIX_OFF;
-        ime_settings_string_free(af);
-    }
-    ime_settings_free(s);
-    return res;
-}
-
-static size_t lc_strlcpy(char *dst, const char *src, size_t siz) {
-    if (!dst || siz == 0) return 0;
-    if (!src) {
-        dst[0] = '\0';
-        return 0;
-    }
-    size_t slen = strlen(src);
-    size_t n = (slen < siz - 1) ? slen : siz - 1;
-    memcpy(dst, src, n);
-    dst[n] = '\0';
-    return slen;
-}
-
-int lc_plan_sentence_auto_fix(const ime_instance *inst,
-                              const char *sentence_utf8,
-                              const ime_assist_result_v1 *result,
-                              lc_sentence_fix_plan *out_plan) {
-    return lc_plan_sentence_fix_ex(inst, sentence_utf8, result, 0, out_plan);
-}
-
-int lc_is_assist_hotkey(uint32_t keysym, int ctrl, int alt, int shift, int super) {
-    if (keysym != 0x20 && keysym != 0xff80) return 0; /* space / KP_Space */
-    if (shift || super || alt) return 0;
-    return ctrl != 0;
-}
-
+/* OP-007 (P5 §7.4) · R2-139: phím tắt Ctrl+Shift+F9 — chuyển mã vùng bôi đen
+ * (như Windows `assist::is_transcode_chord`, macOS `isTranscodeChord`). Chỉ
+ * Ctrl+Shift, KHÔNG Alt/Super; keysym XK_F9 = 0xffc6. Hàm thuần. */
 int lc_is_transcode_hotkey(uint32_t keysym, int ctrl, int alt, int shift, int super) {
     if (keysym != 0xffc6u) return 0; /* XK_F9 */
     if (alt || super) return 0;      /* Alt/Super thuộc phím tắt app khác */
     return ctrl && shift;
 }
+
+/* ---- Selection từ surrounding text (OP-007 / R2-139) ---- */
 
 /* Số byte của codeunit UTF-8 bắt đầu tại `p`; 0 nếu byte đầu không hợp lệ. */
 static int utf8_char_len(const unsigned char *p) {
@@ -650,28 +239,7 @@ int lc_selection_slice(const char *text, unsigned cursor, unsigned anchor,
     return 1;
 }
 
-int lc_strip_suffix(const char *tail, const char *suffix, char *out, size_t cap) {
-    if (!tail || !suffix || !out || cap == 0) return 0;
-    size_t tl = strlen(tail), sl = strlen(suffix);
-    if (sl > tl || memcmp(tail + (tl - sl), suffix, sl) != 0) return 0;
-    if (tl - sl + 1 > cap) return 0;
-    memcpy(out, tail, tl - sl);
-    out[tl - sl] = '\0';
-    return 1;
-}
-
-int lc_fixed_sentence(const char *sentence, const char *original_tail,
-                      const char *replacement, char *out, size_t cap) {
-    if (!replacement) return 0;
-    char head[LC_MAX_SENTENCE_FIX_CHARS * 2];
-    if (!lc_strip_suffix(sentence, original_tail, head, sizeof(head))) return 0;
-    size_t hl = strlen(head), rl = strlen(replacement);
-    if (hl + rl + 1 > cap) return 0;
-    memcpy(out, head, hl);
-    memcpy(out + hl, replacement, rl);
-    out[hl + rl] = '\0';
-    return 1;
-}
+/* ---- Nhãn chữ mờ (dự đoán) ---- */
 
 /* SF-4 (G22): cổng + nhãn chữ mờ do `textvn_session::ghost` quyết (C ABI ime_ghost_label). */
 int lc_preview_label_gated(const char *ghost, uint32_t gates, char *out, size_t cap) {
@@ -683,62 +251,9 @@ int lc_preview_label_gated(const char *ghost, uint32_t gates, char *out, size_t 
     return 1;
 }
 
-int lc_preview_label(const char *ghost, char *out, size_t cap) {
-    return lc_preview_label_gated(ghost, 0u, out, cap);
-}
-
-int lc_plan_sentence_fix_ex(const ime_instance *inst,
-                            const char *sentence_utf8,
-                            const ime_assist_result_v1 *result,
-                            int explicit_fix,
-                            lc_sentence_fix_plan *out_plan) {
-    if (!out_plan || !sentence_utf8 || !result) return 0;
-    memset(out_plan, 0, sizeof(*out_plan));
-    if (result->abi_version != IME_ABI_VERSION || result->count == 0) return 0;
-
-    ime_assist_plan_v1 ffi_plan;
-    memset(&ffi_plan, 0, sizeof(ffi_plan));
-    ffi_plan.abi_version = IME_ABI_VERSION;
-
-    int32_t rc = ime_assist_plan_sentence_fix_ex(inst, sentence_utf8, result,
-                                                 explicit_fix ? IME_ASSIST_PLAN_EXPLICIT : 0u,
-                                                 &ffi_plan);
-    if (rc != 1 || ffi_plan.fixed_count == 0) {
-        return 0;
-    }
-
-    out_plan->fixed_count = ffi_plan.fixed_count;
-    out_plan->delete_glyphs = ffi_plan.delete_glyphs;
-    lc_strlcpy(out_plan->replacement, ffi_plan.replacement, sizeof(out_plan->replacement));
-    lc_strlcpy(out_plan->original_tail, ffi_plan.original_tail, sizeof(out_plan->original_tail));
-    return 1;
-}
+/* ---- Nạp lại config vào engine khi file đổi ---- */
 
 #define LC_CONFIG_MAX_BYTES (256 * 1024)
-
-int lc_config_read_assist_app_disabled(const char *path, const char *app_id) {
-    if (!app_id || !app_id[0]) return 0;
-    char buf_path[1024];
-    if (!path) {
-        if (lc_config_resolve_path(buf_path, sizeof(buf_path)) != 0) return 0;
-        path = buf_path;
-    }
-    long long mtime_ns = 0, size = 0;
-    if (file_stamp(path, &mtime_ns, &size) != 0) return 0;
-    if (size <= 0 || size > LC_CONFIG_MAX_BYTES) return 0;
-    FILE *f = fopen(path, "rb");
-    if (!f) return 0;
-    char *data = (char *)malloc((size_t)size);
-    if (!data) {
-        fclose(f);
-        return 0;
-    }
-    size_t got = fread(data, 1, (size_t)size, f);
-    fclose(f);
-    int res = ime_assist_app_disabled((const uint8_t *)data, got, app_id) == 1 ? 1 : 0;
-    free(data);
-    return res;
-}
 
 int lc_config_sync(ime_instance *inst, lc_config_state *st, const char *path) {
     if (!inst || !st) return 0;
@@ -864,199 +379,12 @@ int lc_find_settings_binary(char *out, size_t max_len, const char *self_dir) {
     return -1;
 }
 
-uint32_t lc_assist_idle_ms(const lc_config_state *st) {
-    if (!st || !st->loaded || st->assist_idle_ms == 0) return LC_ASSIST_IDLE_MS;
-    return st->assist_idle_ms;
-}
-
-/* ---- SF-SO pha 2c: shadow ENGINE (session có engine) vs mã cũ ---- */
-
+/* LC_VK_* của phím modifier (Ctrl/Shift/Alt-Super-Lock); 0 = phím thường. */
 uint32_t lc_modifier_vk(lc_modifier which) {
-    return which == LC_MOD_NONE ? 0u : shadow_vk(which, 0, 0);
-}
-
-static uint64_t esh_now_ms(const lc_engine_shadow *s) {
-    if (s->now_override_ms) return s->now_override_ms;
-    return (uint64_t)(monotonic_us() / 1000);
-}
-
-/* SF-10 (G22): bộ so là MỘT nguồn — `textvn_session::shadow` qua C ABI `ime_shadow_*` (TSF, macOS
- * dùng chung); phần dưới chỉ đưa dữ liệu IBus/Fcitx5, đọc config và ghi log (G8: tên trường + số). */
-
-/* Đọc lại bộ đếm của bóng; lỗi ABI ⇒ shadow tự tắt (không bao giờ ảnh hưởng mã cũ). */
-static int esh_check(lc_engine_shadow *s, int32_t rc) {
-    if (rc >= 0 || rc == IME_SHADOW_NOT_COMPARED) {
-        (void)ime_shadow_stats(s->shadow, &s->keys, &s->mismatches, &s->resyncs);
-        return 0;
+    switch (which) {
+    case LC_MOD_KEY_CTRL: return LC_VK_CONTROL;
+    case LC_MOD_KEY_SHIFT: return LC_VK_SHIFT;
+    case LC_MOD_KEY_OTHER_MODIFIER: return LC_VK_MENU; /* Alt/Super/Lock */
+    default: return 0u;
     }
-    fprintf(shadow_log(), "textvn: SF-SO shadow off (session ABI error)\n");
-    lc_engine_shadow_free(s);
-    return -1;
-}
-
-static char *esh_read_config(size_t *len) {
-    char path[1024];
-    *len = 0;
-    if (lc_config_resolve_path(path, sizeof(path)) != 0) return NULL;
-    FILE *f = fopen(path, "rb");
-    if (!f) return NULL;
-    char *buf = (char *)malloc(LC_CONFIG_MAX_BYTES);
-    if (buf) *len = fread(buf, 1, LC_CONFIG_MAX_BYTES, f);
-    fclose(f);
-    return buf;
-}
-
-int lc_engine_shadow_init_force(lc_engine_shadow *s, const char *config_json, size_t len) {
-    if (!s) return -1;
-    if (s->shadow) return 0;
-    memset(s, 0, sizeof(*s));
-    s->field = -1;
-    ime_shadow *sh = NULL;
-    if (ime_shadow_new(IME_SHADOW_POLICY_LINUX, (const uint8_t *)config_json,
-                       config_json ? len : 0, &sh) != IME_OK || !sh) {
-        return -1;
-    }
-    s->shadow = sh;
-    return 0;
-}
-
-void lc_engine_shadow_init(lc_engine_shadow *s) {
-    if (!s) return;
-    memset(s, 0, sizeof(*s));
-    const char *v = getenv("TEXTVN_SESSION_SHADOW");
-    if (!v || strcmp(v, "1") != 0) return;
-    size_t len = 0;
-    char *json = esh_read_config(&len);
-    if (lc_engine_shadow_init_force(s, json, len) == 0) {
-        fprintf(shadow_log(), "textvn: SF-SO shadow on (session engine)\n");
-    }
-    free(json);
-}
-
-void lc_engine_shadow_free(lc_engine_shadow *s) {
-    if (!s || !s->shadow) return;
-    ime_shadow *sh = s->shadow;
-    s->shadow = NULL;
-    (void)ime_shadow_stats(sh, &s->keys, &s->mismatches, &s->resyncs);
-    fprintf(shadow_log(), "textvn: SF-SO shadow summary keys=%u mismatches=%u resyncs=%u\n",
-            (unsigned)s->keys, (unsigned)s->mismatches, (unsigned)s->resyncs);
-    ime_shadow_free(sh);
-}
-
-void lc_engine_shadow_begin(lc_engine_shadow *s, int vi_on, int secure, int terminal,
-                            const lc_config_state *cfg) {
-    if (!s || !s->shadow) return;
-    s->cfg = cfg;
-    int field = (secure ? 1 : 0) | (terminal ? 2 : 0);
-    if (field != s->field) {
-        /* = IME_SEV_FOCUS_IN của session: ngữ cảnh ô cho engine (caps preedit + selection). */
-        uint32_t role = terminal ? IME_FIELD_TERMINAL : IME_FIELD_BODY;
-        if (esh_check(s, ime_shadow_set_context(s->shadow, secure ? 1 : 0, role,
-                                                IME_CAP_PREEDIT | IME_CAP_SELECTION, -1, "", -1,
-                                                0)) != 0) {
-            return;
-        }
-        s->field = field;
-    }
-    (void)esh_check(s, ime_shadow_begin(s->shadow, vi_on ? 1 : 0, esh_now_ms(s)));
-}
-
-void lc_engine_shadow_legacy_sent(lc_engine_shadow *s, uint32_t del, const char *utf8, size_t len) {
-    if (!s || !s->shadow) return;
-    (void)esh_check(s, ime_shadow_legacy_sent(s->shadow, del, (const uint8_t *)utf8,
-                                              utf8 ? len : 0));
-}
-
-void lc_engine_shadow_legacy_ghost(lc_engine_shadow *s, const char *peek, uint32_t gates) {
-    if (!s || !s->shadow) return;
-    (void)esh_check(s, ime_shadow_legacy_ghost(s->shadow, (const uint8_t *)peek,
-                                               peek ? strlen(peek) : 0, gates));
-}
-
-void lc_engine_shadow_assist_idle(lc_engine_shadow *s, const ime_assist_result_v1 *legacy) {
-    if (!s || !s->shadow || !legacy) return;
-    uint32_t kinds[IME_MAX_ASSIST_ISSUES], starts[IME_MAX_ASSIST_ISSUES], ends[IME_MAX_ASSIST_ISSUES];
-    size_t n = legacy->count < IME_MAX_ASSIST_ISSUES ? legacy->count : IME_MAX_ASSIST_ISSUES;
-    for (size_t i = 0; i < n; i++) {
-        kinds[i] = legacy->issues[i].kind;
-        starts[i] = legacy->issues[i].start;
-        ends[i] = legacy->issues[i].end;
-    }
-    int32_t rc = ime_shadow_assist_idle(s->shadow, kinds, starts, ends, n);
-    if (esh_check(s, rc) != 0 || rc <= 0) return;
-    /* G8: chỉ tên trường + số đếm. */
-    fprintf(shadow_log(), "textvn: SF-SO shadow mismatch idle fields=assist (keys %u, total %u)\n",
-            (unsigned)s->keys, (unsigned)s->mismatches);
-}
-
-/* Config mã cũ vừa nạp lại (cùng tệp) ⇒ nạp vào session. */
-static void esh_sync_config(lc_engine_shadow *s) {
-    const lc_config_state *st = s->cfg;
-    if (!st || !st->loaded) return;
-    if (st->mtime_ns == s->cfg_mtime_ns && st->size == s->cfg_size) return;
-    s->cfg_mtime_ns = st->mtime_ns;
-    s->cfg_size = st->size;
-    size_t len = 0;
-    char *json = esh_read_config(&len);
-    if (json) (void)ime_shadow_reload_config(s->shadow, (const uint8_t *)json, len);
-    free(json);
-}
-
-void lc_engine_shadow_resync(lc_engine_shadow *s) {
-    if (!s || !s->shadow) return;
-    (void)esh_check(s, ime_shadow_resync(s->shadow, 0, esh_now_ms(s)));
-}
-
-void lc_engine_shadow_reset(lc_engine_shadow *s, int focus_out) {
-    if (!s || !s->shadow) return;
-    if (focus_out) {
-        (void)esh_check(s, ime_shadow_focus_out(s->shadow));
-    } else {
-        (void)esh_check(s, ime_shadow_toolkit_reset(s->shadow, esh_now_ms(s)));
-    }
-}
-
-static uint32_t esh_route(lc_esh_route route) {
-    switch (route) {
-    case LC_ESH_SKIP: return IME_SHADOW_ROUTE_SKIP;
-    case LC_ESH_RESYNC: return IME_SHADOW_ROUTE_RESYNC;
-    case LC_ESH_FEED_RESYNC: return IME_SHADOW_ROUTE_FEED_RESYNC;
-    case LC_ESH_FEED:
-    default: return IME_SHADOW_ROUTE_FEED;
-    }
-}
-
-void lc_engine_shadow_end(lc_engine_shadow *s, const lc_esh_key *key, lc_esh_route route,
-                          int eaten, const uint32_t *comp, size_t comp_len, int vi_on) {
-    if (!s || !s->shadow || !key) return;
-    if (route == LC_ESH_FEED || route == LC_ESH_FEED_RESYNC) esh_sync_config(s);
-    if (esh_check(s, ime_shadow_note(s->shadow, esh_route(route))) != 0) return;
-    char comp8[LC_COMP_MAX * 4 + 1];
-    size_t comp8_len = 0;
-    if (comp && comp_len > 0) {
-        comp8_len = lc_utf32_to_utf8(comp, comp_len > LC_COMP_MAX ? LC_COMP_MAX : comp_len, comp8,
-                                     sizeof(comp8));
-    }
-    uint32_t keys_before = s->keys;
-    int32_t rc = ime_shadow_key(s->shadow, key->down ? 1 : 0, key->vk, key->ch, key->mods,
-                                esh_now_ms(s), eaten ? 1 : 0, (const uint8_t *)comp8, comp8_len,
-                                vi_on ? 1 : 0);
-    if (esh_check(s, rc) != 0 || rc == IME_SHADOW_NOT_COMPARED) return;
-    if (keys_before == 0 && s->keys == 1) {
-        fprintf(shadow_log(), "textvn: SF-SO shadow comparing keys\n");
-    }
-    if (rc == 0) return;
-    /* G8: chỉ tên trường, không chữ — cùng thứ tự `textvn_session::shadow::field_names`. */
-    char fields[96];
-    fields[0] = '\0';
-    if (rc & IME_SHADOW_F_EATEN) strcat(fields, ",eaten");
-    if (rc & IME_SHADOW_F_DELETE) strcat(fields, ",delete");
-    if (rc & IME_SHADOW_F_COMMIT) strcat(fields, ",commit");
-    if (rc & IME_SHADOW_F_PREEDIT) strcat(fields, ",preedit");
-    if (rc & IME_SHADOW_F_MODE) strcat(fields, ",mode");
-    if (rc & IME_SHADOW_F_GHOST) strcat(fields, ",ghost");
-    if (rc & IME_SHADOW_F_ASSIST) strcat(fields, ",assist");
-    fprintf(shadow_log(), "textvn: SF-SO shadow mismatch %s fields=%s (keys %u, total %u)\n",
-            key->down ? "keydown" : "keyup", fields[0] ? fields + 1 : "", (unsigned)s->keys,
-            (unsigned)s->mismatches);
 }

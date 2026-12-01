@@ -43,7 +43,7 @@ int lc_text_ends_with(const char *before, size_t before_len,
 
 /* Đuôi document PHẢI có trước caret để adapter được phép tự sửa (D12).
  *
- * - `engine_tail`: đuôi câu engine biết (UTF-8, lấy từ `lc_plan_sentence_auto_fix`
+ * - `engine_tail`: đuôi câu engine biết (UTF-8, lấy từ kế hoạch sửa câu của session
  *   → `original_tail`). Buffer câu của core **luôn kết thúc bằng ký tự trigger**
  *   (core ghi ký tự ranh giới vào buffer câu trước khi adapter áp kế hoạch).
  * - `trigger_char`: ký tự trigger (Unicode) — dùng khi trigger **chưa** nằm

@@ -90,7 +90,7 @@ void lc_drive_set_client_caps(lc_drive *d, int surrounding, int delete_surroundi
  * mtime/size khác lần session đã nạp. Gọi SAU mọi `lc_config_sync` của adapter. */
 void lc_drive_sync_config(lc_drive *d, const lc_config_state *cfg);
 /* G19 (SF-15c): lưu hồ sơ học (Dream RSI / Style Profile) của engine do session sở hữu vào config.json của
- * người dùng (`ime_session_style_persist`) — gọi ở chỗ mã cũ gọi `lc_style_persist` (mất focus). Không gọi ⇒
+ * người dùng (`ime_session_style_persist`) — gọi ở mất focus. Không gọi ⇒
  * session điều khiển mặc định làm mất mọi từ/cặp sửa đã học. */
 void lc_drive_style_persist(lc_drive *d);
 /* Client vừa gửi surrounding text: `before` = phần TRƯỚC caret (UTF-8) — nền của mô hình chữ trước caret do session giữ

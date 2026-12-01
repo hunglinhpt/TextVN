@@ -69,7 +69,7 @@
 | E6 | project-common-errors | `process:API windows 0.61 (Ref<T> trả Result) — chặn bởi preflight clippy` |
 | E60 | project-common-errors | `test:core/tests/e50_unikey_restore.rs::e50_unikey_task_space_no_restore` · `test:core/tests/e50_unikey_restore.rs::e60_sir_and_r_undo_matrix` · `test:core/tests/e50_unikey_restore.rs::e60_s_and_f_undo_matrix` |
 | E61 | project-common-errors | `test:core/src/post/restore_en.rs::e61_extra_and_tech_tables_strictly_sorted` · `test:core/tests/dual_mode_matrix.rs::suite_d_undo_tone_and_double_key_golden` · `test:core/tests/e50_unikey_restore.rs::e61_tone_strip_z_and_vni_0_matrix` |
-| E62 | project-common-errors | `test:adapters/linux-common/tests/test_compose.c::test_e62_math_plan` · `test:adapters/windows-hook/tests/ime_conflict_1000.rs::e62_hook_math_consumed_and_cursor_left` · `test:adapters/windows-tsf/src/compose.rs::e62_math_consumed_pass_altgr_and_enter_replace` |
+| E62 | project-common-errors | `test:adapters/windows-hook/tests/ime_conflict_1000.rs::e62_hook_math_consumed_and_cursor_left` · `test:adapters/windows-tsf/src/compose.rs::e62_math_consumed_pass_altgr_and_enter_replace` |
 | E63 | project-common-errors | `test:core/tests/e63_expert_personas_audit.rs::view1_math_researcher_latex_paper_and_delimiters` · `test:core/tests/e63_expert_personas_audit.rs::view3_scientific_dev_terms_continuations_and_unikey_habits` |
 | E64 | project-common-errors | `gate:scripts/test-linux-package.sh` |
 | E65 | project-common-errors | `test:cli/src/register.rs::e65_layout_install_accepts_en_or_vi_only` · `test:tray/src/settings_dialog.rs::button_row_has_icons_hints_and_no_tsf_button` · `test:tray/src/settings_dialog.rs::register_log_tail_reads_last_lines` |
@@ -116,9 +116,9 @@
 | E103 | project-common-errors | `test:session/tests/pipeline.rs::r2_143_long_ctrl_hold_does_not_restore` · `test:session/tests/pipeline.rs::e103_ctrl_tap_locks_word_but_long_hold_does_not` · `gate:scripts/e2e-desktop.sh` |
 | E104 | project-common-errors | `test:session/tests/pipeline.rs::e104_tsf_gate_keeps_ctrl_space_and_math_altgr` |
 | E105 | project-common-errors | `test:session/tests/assist.rs::e105_undo_rule_shared_and_caps_lock_independent` · `test:adapters/windows-tsf/src/key_event.rs::q3_bang_quyet_dinh_huy_state_hoan_tac` · `test:ffi/src/assist_policy_abi.rs::sf5_abi_undo_rule` |
-| E106 | project-common-errors | `test:adapters/windows-tsf/src/panel_idle.rs::e106_idle_default_matches_config_and_ui` · `test:adapters/linux-common/tests/test_compose.c::test_config_sync` |
+| E106 | project-common-errors | `test:adapters/windows-tsf/src/panel_idle.rs::e106_idle_default_matches_config_and_ui` |
 | E107 | project-common-errors | `test:tools/bench/src/main.rs::e107_luot_hoc_vi_pham_bat_bien_lam_gate_do` · `gate:tools/bench/src/main.rs` |
-| E108 | project-common-errors | `test:config/src/lib.rs::e108_per_app_case_insensitive_both_sides_and_lenient_json` · `test:ffi/src/assist_policy_abi.rs::e108_abi_app_disabled` · `test:adapters/linux-common/tests/test_compose.c::test_e108_assist_per_app` |
+| E108 | project-common-errors | `test:config/src/lib.rs::e108_per_app_case_insensitive_both_sides_and_lenient_json` · `test:ffi/src/assist_policy_abi.rs::e108_abi_app_disabled` |
 | E109 | project-common-errors | `test:board/src/lib.rs::e109_reservations_of_taken_over_or_released_task_stay_dead` · `gate:board/src/lib.rs` |
 | E110 | project-common-errors | `test:board/src/lib.rs::e110_duplicate_board_lines_are_detected` · `gate:board/src/lib.rs` |
 | E111 | project-common-errors | `process:baseline perf re-record từ artifact CI có provenance (R2-176) — perf/baseline-aarch64-unknown-linux-gnu.json run 46265093246` |
@@ -164,7 +164,7 @@
 | R2-120a | CHANGELOG | `process:perf baseline re-record từ run CI (không từ máy dev) — gate preflight bước perf so perf/baseline-win.json` |
 | R2-120g | CHANGELOG | `process:perf baseline compact + re-record khi runner image đổi — gate preflight bước perf` |
 | R2-120h | CHANGELOG | `test:adapters/windows-tsf/src/edit_session.rs::r2_120h_drain_hoc_moi_20_phim` |
-| R2-121 | CHANGELOG | `test:adapters/linux-common/tests/test_compose.c::test_plan_edge_cases` · `test:adapters/windows-tsf/src/compose.rs::ctrl_space_plan_never_inserts_space_on_pass` · `test:core/tests/text_prediction.rs::r2_121_ctrl_space_khong_khop_nha_tu_giu_cau` · `gate:tools/win/e2e-assist-p6.ps1` |
+| R2-121 | CHANGELOG | `test:adapters/windows-tsf/src/compose.rs::ctrl_space_plan_never_inserts_space_on_pass` · `test:core/tests/text_prediction.rs::r2_121_ctrl_space_khong_khop_nha_tu_giu_cau` · `gate:tools/win/e2e-assist-p6.ps1` |
 | R2-122 | CHANGELOG | `test:adapters/windows-tsf/src/assist.rs::phim_overlay_theo_p4_0_4_2` · `gate:tools/win/e2e-assist-apps.ps1` · `gate:tools/win/e2e-assist-p6.ps1` |
 | R2-123 | CHANGELOG | `test:adapters/windows-tsf/src/key_event.rs::r2_123_phim_tip_da_an_khong_replay_cho_app_cuas` |
 | R2-124 | CHANGELOG | `gate:installer/windows/tests/test-installer.ps1` |
@@ -172,17 +172,17 @@
 | R2-126 | CHANGELOG | `test:tray/src/assist.rs::mode_off_never_notifies` · `test:tray/src/assist.rs::only_auto_fix_shows_a_toast` |
 | R2-127 | CHANGELOG | `test:adapters/windows-tsf/src/overlay.rs::r2_127_panel_chu_to_va_scale_theo_dpi` |
 | R2-128 | CHANGELOG | `test:core/src/post/number_vn.rs::doc_so_chuan_ke_toan` · `test:adapters/windows-tsf/src/compose.rs::op003_money_shorthand_through_adapter` |
-| R2-129 | CHANGELOG | `test:adapters/linux-common/tests/test_compose.c::test_assist_mode_semantics` · `test:adapters/windows-tsf/src/assist.rs::phim_overlay_theo_p4_0_4_2` · `gate:tools/win/e2e-assist-p6.ps1` |
+| R2-129 | CHANGELOG | `test:adapters/windows-tsf/src/assist.rs::phim_overlay_theo_p4_0_4_2` · `gate:tools/win/e2e-assist-p6.ps1` |
 | R2-130 | CHANGELOG | `gate:installer/windows/tests/test-installer.ps1` |
-| R2-131 | CHANGELOG | `test:adapters/linux-common/tests/test_compose.c::test_assist_hotkey_explicit_preview` · `test:adapters/macos-imk/Tests/IMKLibTests/AssistTests.swift::testPlanSentenceAutoFixSkipsNonAutoFixableSpelling` · `test:adapters/windows-tsf/src/assist.rs::r2_131_a2_sua_loi_chinh_ta_khi_nguoi_dung_chon` · `gate:tools/win/e2e-assist-apps.ps1` · `gate:tools/win/e2e-assist-p6.ps1` |
+| R2-131 | CHANGELOG | `test:adapters/macos-imk/Tests/IMKLibTests/AssistTests.swift::testPlanSentenceAutoFixSkipsNonAutoFixableSpelling` · `test:adapters/windows-tsf/src/assist.rs::r2_131_a2_sua_loi_chinh_ta_khi_nguoi_dung_chon` · `gate:tools/win/e2e-assist-apps.ps1` · `gate:tools/win/e2e-assist-p6.ps1` |
 | R2-132 | CHANGELOG | `gate:tools/win/e2e-assist-apps.ps1` |
 | R2-133 | CHANGELOG | `test:adapters/macos-imk/Tests/IMKLibTests/IMKLibTests.swift::testCtrlSpaceExclusionFromChord` |
-| R2-134 | CHANGELOG | `test:adapters/linux-common/tests/test_compose.c::test_assist_hotkey_explicit_preview` · `test:core/tests/text_prediction.rs::r2_134_peek_completion_xem_truoc_dung_phan_tab_noi_them` · `gate:tools/win/e2e-assist-apps.ps1` |
+| R2-134 | CHANGELOG | `test:core/tests/text_prediction.rs::r2_134_peek_completion_xem_truoc_dung_phan_tab_noi_them` · `gate:tools/win/e2e-assist-apps.ps1` |
 | R2-135 | CHANGELOG | `gate:tools/win/e2e-assist-apps.ps1` |
-| R2-136 | CHANGELOG | `test:adapters/linux-common/tests/test_compose.c::test_assist_hotkey_explicit_preview` · `gate:tools/win/e2e-assist-apps.ps1` |
+| R2-136 | CHANGELOG | `gate:tools/win/e2e-assist-apps.ps1` |
 | R2-137 | CHANGELOG | `gate:tools/win/e2e-assist-apps.ps1` |
 | R2-138 | CHANGELOG | `test:tray/src/lib.rs::r2_138_nhac_mo_lai_ung_dung_sau_nang_cap` |
-| R2-139 | CHANGELOG | `test:adapters/linux-common/tests/test_compose.c::test_transcode_hotkey` · `test:adapters/linux-common/tests/test_compose.c::test_transcode_selection_slice` · `test:adapters/macos-imk/Tests/IMKLibTests/TranscodeSelectionTests.swift::testTranscodeChordChiCtrlShiftF9` · `gate:tools/win/e2e-assist-apps.ps1` |
+| R2-139 | CHANGELOG | `test:adapters/macos-imk/Tests/IMKLibTests/TranscodeSelectionTests.swift::testTranscodeChordChiCtrlShiftF9` · `gate:tools/win/e2e-assist-apps.ps1` |
 | R2-140 | CHANGELOG | `test:core/src/lib.rs::telex_bracket_keys_and_double_bracket_escape_in_engine` · `test:core/tests/audit_r2_140.rs::r2_140_code_va_markdown_giu_nguyen_ngoac` · `test:core/tests/audit_r2_140.rs::r2_140_chu_viet_trong_ngoac_van_go_duoc` |
 | R2-141 | CHANGELOG | `test:core/tests/audit_r2_140.rs::r2_141_code_cli_markdown_khong_bi_doi` · `test:core/tests/audit_r2_140.rs::r2_141_tra_lai_giu_enter_tab_la_phim_that` · `test:core/tests/audit_r2_140.rs::r2_141_co_het_han_sau_mot_phim` |
 | R2-142 | CHANGELOG | `test:assist/tests/audit_r2_142.rs::cau_dung_khong_bi_sua` · `test:assist/tests/audit_r2_142.rs::cap_lien_tu_tuyen_tinh_tren_cau_dai` |
@@ -193,7 +193,7 @@
 | R2-152 | CHANGELOG | `test:config/tests/style_merge.rs::gop_va_giu_nguyen_khoa_khac` · `test:ffi/src/lib.rs::r2_152_persist_ghi_file_giu_khoa_khac_va_xoa_pending` · `test:ffi/src/lib.rs::r2_152_persist_loi_giu_pending_va_tham_so_hong` |
 | R2-153 | CHANGELOG | `process:audit DFMEA/DRBFM 0.2.69 — docs/release/AUDIT-0.2.69-DFMEA-DRBFM.md (các lỗi con có mã riêng R2-140…R2-152)` |
 | R2-154 | CHANGELOG | `test:adapters/windows-tsf/tests/idle_popup_routing.rs::moi_phim_go_chu_dau_cau_xoa_deu_lap_lich` · `test:adapters/windows-tsf/tests/idle_popup_routing.rs::khong_co_edit_cookie_gia_trong_ma_nguon` · `gate:tools/win/e2e-assist-apps.ps1` |
-| R2-155 | CHANGELOG | `test:adapters/linux-common/tests/test_compose.c::test_assist_idle_arms` · `test:adapters/macos-imk/Tests/IMKLibTests/IMKLibTests.swift::testAssistIdleArmsBangPhim` |
+| R2-155 | CHANGELOG | `test:adapters/macos-imk/Tests/IMKLibTests/IMKLibTests.swift::testAssistIdleArmsBangPhim` |
 | R2-156 | CHANGELOG | `test:tray/src/settings_dialog.rs::button_row_has_icons_hints_and_no_tsf_button` |
 | R2-157 | CHANGELOG | `test:assist/tests/syllable_spelling.rs::injected_tone_errors_are_caught` · `test:assist/tests/syllable_spelling.rs::clean_corpus_fpr_at_most_half_percent` |
 | R2-158 | CHANGELOG | `test:core/tests/learning_curve.rs::tu_rieng_duoc_hoc_roi_tab_hoan_tat_va_tiet_kiem_tang` · `test:tray/src/settings_dialog.rs::labels_match_linux_settings_panel` |
@@ -217,7 +217,7 @@
 | R2-177 | CHANGELOG | `test:assist/tests/office_mixed_work_v53.rs::v53_nfr_check_câu_văn_phòng_dưới_1ms` · `test:assist/tests/office_mixed_work_v53.rs::v53_abnormal_mo_rong_khong_panic_khong_treo` |
 | R2-26 | CHANGELOG | `test:cli/src/doctor.rs::r2_26_sandbox_mirror_verdict` · `test:config/src/sandbox.rs::sandbox_keys_cover_schema_and_code` · `test:tray/src/ipc_server.rs::sandbox_policy_allows_only_minimal_commands` |
 | R2-28 | CHANGELOG | `test:adapters/macos-imk/Tests/IMKLibTests/IMKLibTests.swift::testViStateSnapshotAndPerAppOverrides` · `test:tray/src/svc.rs::effective_enabled_matches_tip_rule` |
-| R2-55 | CHANGELOG | `test:adapters/linux-common/tests/test_compose.c::test_typing` · `test:adapters/windows-tsf/src/compose.rs::backspace_inside_word_refolds_and_empty_word_ends_composition` · `test:adapters/windows-tsf/src/compose.rs::backspace_in_composition_matrix` · `file:corpus/mac/imk_preedit_telex_backspace_fold_21.keys` · `file:corpus/mac/mac_bs_type_telex_backspace_19.keys` · `gate:xtask/src/mac_corpus_cases.rs` |
+| R2-55 | CHANGELOG | `test:adapters/windows-tsf/src/compose.rs::backspace_inside_word_refolds_and_empty_word_ends_composition` · `test:adapters/windows-tsf/src/compose.rs::backspace_in_composition_matrix` · `file:corpus/mac/imk_preedit_telex_backspace_fold_21.keys` · `file:corpus/mac/mac_bs_type_telex_backspace_19.keys` · `gate:xtask/src/mac_corpus_cases.rs` |
 | R2-56 | CHANGELOG | `test:core/src/lib.rs::vn_tab_complete` · `test:core/src/post/restore_en.rs::r2_4_vn_ascii_prefix_not_completed_to_en` · `test:core/src/post/restore_en.rs::am_tiet_viet_that_khong_bi_restore` · `file:corpus/shared/r2_restore_vn_syllables_01.keys` |
 | R2-88 | CHANGELOG | `process:nhãn nhóm R2-88…R2-98 (kiểm trên Windows 11 thật) — chi tiết + bằng chứng: docs/release/code-review-2026-10-09-round2.md §3.7` |
 | R2-95 | CHANGELOG | `test:xtask/src/win_tools.rs::verify_msix_bat_loi_tung_luat` · `gate:tools/win/build-msix.ps1` · `gate:xtask/src/win_tools.rs` |
