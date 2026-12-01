@@ -1099,6 +1099,12 @@ private func clientTarget(_ sender: Any!) -> TextTarget? {
         GhostPolicy.label(ghost, gates: 0) ?? ""
     }
 
+    private func hidePredictionPreview() {
+        guard predictionPreview != nil else { return }
+        predictionPreview = nil
+        if sessionAssist.isEmpty { candidatePanel?.hide() }
+    }
+
     public override func candidates(_ sender: Any!) -> [Any]! {
         if !sessionAssist.isEmpty {
             return sessionAssist as [Any]

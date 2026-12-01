@@ -19,6 +19,21 @@ import CoreBridge
 import CTextVNFFI
 import Foundation
 
+/// Chiến lược xuất text của ô nhập (rawValue khớp `ime_strategy_resolve` FFI — P2-3 §5).
+/// SF-23a-3: định nghĩa chuyển từ `ApplyReplace.swift` (đã xoá) về đây — session tự áp lệnh,
+/// adapter chỉ còn resolve chiến lược để báo session (`outputStrategy`).
+public enum OutputStrategy: Int64 {
+    case preedit = 0
+    case backspaceType = 1
+    case selectionReplace = 2
+    case forwardAsCommit = 3
+    case passthrough = 4
+
+    public init?(raw: Int64) {
+        self.init(rawValue: raw)
+    }
+}
+
 public final class StrategyResolver {
     struct Key: Hashable {
         let appID: String
