@@ -117,3 +117,13 @@ headless tạo socket nhưng không nhận phím ảo even khi chưa có IM (san
 Đây là giới hạn môi trường thật, không phải lỗi TextVN — job xanh kèm warning COMPAT-3.
 Việc tiếp theo nếu muốn gõ thật trên GNOME Wayland: tìm cách set keyboard focus trong mutter
 headless (vd. `busctl --user call org.gnome.Shell … Eval` khi đủ gnome-shell headless) rồi bỏ exit 3.
+
+## Cập nhật 2026-12-01: HY-AUTOBASE DONE (main 1f308534)
+
+Workflow `.github/workflows/perf-baseline-sync.yml` đã lên main: chạy sau ci-linux/ci-windows
+xanh (workflow_run), hoặc mỗi 6 h (schedule), hoặc thủ công (dispatch). Nó tải artifact
+`baseline-*` của run xanh gần nhất, so sánh với `perf/baseline-*.json`, nếu khác thì cập nhật
+`provenance.run` (jq), commit vào nhánh `perf/baseline-auto-*` và mở PR về main tự động.
+Đã kiểm chứng thật: dispatch run 46652917451 xanh — phát hiện baseline đã mới nhất nên
+không làm gì (đúng thiết kế). Lưu ý khi debug workflow mới: dùng actionlint (bản Windows)
+vì lỗi parse block scalar (`git commit -m` nhiều dòng) không hiện trong YAML thường.
