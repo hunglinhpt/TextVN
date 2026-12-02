@@ -2169,22 +2169,34 @@ impl Engine {
         {
             return None;
         }
-        let w = self.current_typed_word();
-        post::emoji_catalog::emoji_ghost_for_prefix(&w)
+        self.emoji_ghost_hint_inner()
     }
 
-    /// EMOJI-5: từ đang gõ ở dạng RAW (chưa fold Telex/VNI — "fire" không thành "fỉe")
-    /// để khớp từ khoá emoji tiếng Anh. Word đang active ⇒ lấy `word.raw`; ngược lại lấy
-    /// đuôi `recent` gồm ký tự chữ/số ASCII.
-    fn current_typed_word(&self) -> String {
+    /// EMOJI-5b/CHAN-1: thử lần lượt từ RAW (phím thật — "fire" không thành "fỉe"),
+    /// rồi chữ ĐANG HIỂN THỊ đã fold (gõ Telex "cuowif" hiển thị "cười" ⇒ fold "cuoi"),
+    /// rồi đuôi `recent`. Trả glyph đầu tiên khớp — không cấp phát (dùng &[char]).
+    fn emoji_ghost_hint_inner(&self) -> Option<&'static str> {
+        // CHAN-1: thử cả raw (phím thật) lẫn display (đã fold) rồi tới recent.
         if self.word.active && !self.word.raw.is_empty() {
-            return self.word.raw.iter().collect();
+            if let Some(g) = post::emoji_catalog::emoji_ghost_for_chars(&self.word.raw) {
+                return Some(g);
+            }
+            if !self.word.display.is_empty() {
+                if let Some(g) = post::emoji_catalog::emoji_ghost_for_chars(&self.word.display) {
+                    return Some(g);
+                }
+            }
         }
+        self.recent_tail_word_hint()
+    }
+
+    /// Chỉ đọc `recent` (ổn định giữa các lần compute — cache == uncached, LOOP-3/4).
+    fn recent_tail_word_hint(&self) -> Option<&'static str> {
         let mut end = self.recent.len();
         while end > 0 && self.recent[end - 1].is_ascii_alphanumeric() {
             end -= 1;
         }
-        self.recent[end..].iter().collect()
+        post::emoji_catalog::emoji_ghost_for_chars(&self.recent[end..])
     }
 
     /// LOOP-4/5: đọc chữ mờ qua callback `Option<&str>` — 0 cấp phát chuỗi khi cache hit.

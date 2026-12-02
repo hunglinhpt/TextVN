@@ -1641,28 +1641,35 @@ impl EmojiMru {
 }
 
 /// Đưa chuỗi tìm kiếm về ASCII chữ thường không dấu (tiếng Việt + Latin) để so khớp mềm.
+/// Fold 1 ký tự sang không dấu ASCII (dùng chung cho cả bản cấp phát và bản stack zero-alloc).
+fn fold_char(ch: char) -> Option<char> {
+    let folded = match ch {
+        'A'..='Z' => (ch as u8 + 32) as char,
+        'a'..='z' | '0'..='9' | '_' | '-' | '+' | ' ' => ch,
+        'á' | 'à' | 'ả' | 'ã' | 'ạ' | 'ă' | 'ắ' | 'ằ' | 'ẳ' | 'ẵ' | 'ặ' | 'â' | 'ấ' | 'ầ' | 'ẩ'
+        | 'ẫ' | 'ậ' | 'Á' | 'À' | 'Ả' | 'Ã' | 'Ạ' | 'Ă' | 'Ắ' | 'Ằ' | 'Ẳ' | 'Ẵ' | 'Ặ' | 'Â'
+        | 'Ấ' | 'Ầ' | 'Ẩ' | 'Ẫ' | 'Ậ' => 'a',
+        'đ' | 'Đ' => 'd',
+        'é' | 'è' | 'ẻ' | 'ẽ' | 'ẹ' | 'ê' | 'ế' | 'ề' | 'ể' | 'ễ' | 'ệ' | 'É' | 'È' | 'Ẻ' | 'Ẽ'
+        | 'Ẹ' | 'Ê' | 'Ế' | 'Ề' | 'Ể' | 'Ễ' | 'Ệ' => 'e',
+        'í' | 'ì' | 'ỉ' | 'ĩ' | 'ị' | 'Í' | 'Ì' | 'Ỉ' | 'Ĩ' | 'Ị' => 'i',
+        'ó' | 'ò' | 'ỏ' | 'õ' | 'ọ' | 'ô' | 'ố' | 'ồ' | 'ổ' | 'ỗ' | 'ộ' | 'ơ' | 'ớ' | 'ờ' | 'ở'
+        | 'ỡ' | 'ợ' | 'Ó' | 'Ò' | 'Ỏ' | 'Õ' | 'Ọ' | 'Ô' | 'Ố' | 'Ồ' | 'Ổ' | 'Ỗ' | 'Ộ' | 'Ơ'
+        | 'Ớ' | 'Ờ' | 'Ở' | 'Ỡ' | 'Ợ' => 'o',
+        'ú' | 'ù' | 'ủ' | 'ũ' | 'ụ' | 'ư' | 'ứ' | 'ừ' | 'ử' | 'ữ' | 'ự' | 'Ú' | 'Ù' | 'Ủ' | 'Ũ'
+        | 'Ụ' | 'Ư' | 'Ứ' | 'Ừ' | 'Ử' | 'Ữ' | 'Ự' => 'u',
+        'ý' | 'ỳ' | 'ỷ' | 'ỹ' | 'ỵ' | 'Ý' | 'Ỳ' | 'Ỷ' | 'Ỹ' | 'Ỵ' => 'y',
+        _ => return None,
+    };
+    Some(folded)
+}
+
 pub fn fold_search_key(input: &str) -> String {
     let mut out = String::with_capacity(input.len());
     for ch in input.chars() {
-        let folded = match ch {
-            'A'..='Z' => (ch as u8 + 32) as char,
-            'a'..='z' | '0'..='9' | '_' | '-' | '+' | ' ' => ch,
-            'á' | 'à' | 'ả' | 'ã' | 'ạ' | 'ă' | 'ắ' | 'ằ' | 'ẳ' | 'ẵ' | 'ặ' | 'â' | 'ấ' | 'ầ'
-            | 'ẩ' | 'ẫ' | 'ậ' | 'Á' | 'À' | 'Ả' | 'Ã' | 'Ạ' | 'Ă' | 'Ắ' | 'Ằ' | 'Ẳ' | 'Ẵ' | 'Ặ'
-            | 'Â' | 'Ấ' | 'Ầ' | 'Ẩ' | 'Ẫ' | 'Ậ' => 'a',
-            'đ' | 'Đ' => 'd',
-            'é' | 'è' | 'ẻ' | 'ẽ' | 'ẹ' | 'ê' | 'ế' | 'ề' | 'ể' | 'ễ' | 'ệ' | 'É' | 'È' | 'Ẻ'
-            | 'Ẽ' | 'Ẹ' | 'Ê' | 'Ế' | 'Ề' | 'Ể' | 'Ễ' | 'Ệ' => 'e',
-            'í' | 'ì' | 'ỉ' | 'ĩ' | 'ị' | 'Í' | 'Ì' | 'Ỉ' | 'Ĩ' | 'Ị' => 'i',
-            'ó' | 'ò' | 'ỏ' | 'õ' | 'ọ' | 'ô' | 'ố' | 'ồ' | 'ổ' | 'ỗ' | 'ộ' | 'ơ' | 'ớ' | 'ờ'
-            | 'ở' | 'ỡ' | 'ợ' | 'Ó' | 'Ò' | 'Ỏ' | 'Õ' | 'Ọ' | 'Ô' | 'Ố' | 'Ồ' | 'Ổ' | 'Ỗ' | 'Ộ'
-            | 'Ơ' | 'Ớ' | 'Ờ' | 'Ở' | 'Ỡ' | 'Ợ' => 'o',
-            'ú' | 'ù' | 'ủ' | 'ũ' | 'ụ' | 'ư' | 'ứ' | 'ừ' | 'ử' | 'ữ' | 'ự' | 'Ú' | 'Ù' | 'Ủ'
-            | 'Ũ' | 'Ụ' | 'Ư' | 'Ứ' | 'Ừ' | 'Ử' | 'Ữ' | 'Ự' => 'u',
-            'ý' | 'ỳ' | 'ỷ' | 'ỹ' | 'ỵ' | 'Ý' | 'Ỳ' | 'Ỷ' | 'Ỹ' | 'Ỵ' => 'y',
-            _ => continue,
-        };
-        out.push(folded);
+        if let Some(folded) = fold_char(ch) {
+            out.push(folded);
+        }
     }
     out.trim().to_string()
 }
@@ -1670,60 +1677,96 @@ pub fn fold_search_key(input: &str) -> String {
 /// EMOJI-5 — chữ mờ (ghost) emoji khi từ đang gõ là **prefix của một từ khoá emoji**.
 ///
 /// - `typed` fold không dấu; cần tối thiểu 2 ký tự (1 ký tự quá nhiễu).
-/// - Rào âm: từ có chứa `:` hoặc bắt đầu bằng `http` (URL/đường dẫn/mã) ⇒ `None`.
-/// - Duyệt bucket index theo từ (`hay`): từ khoá `w` nào `starts_with(typed)` thì `typed`
-///   là prefix của `w`. Kết quả deterministic: gom chỉ số, sort, ưu tiên entry có
-///   `shortcode` cũng là prefix của `typed`, ngược lại lấy entry nhỏ nhất (đầu CATALOG).
+/// - Rào âm trên chuỗi GỐC: có `:` hoặc bắt đầu bằng `http` (URL/đường dẫn/mã) ⇒ `None`.
+/// - Chỉ duyệt bucket của 2 ký tự đầu (`p2_index`, key `[char; 2]` — không cấp phát).
+/// - Kết quả deterministic: ưu tiên entry có `shortcode` là prefix của từ đang gõ, rồi từ
+///   khớp ĐÚNG (exact), rồi prefix; trong mỗi nhóm lấy entry đầu CATALOG.
 ///
 /// Trả glyph của ứng viên đầu — engine hiển thị chữ mờ, Tab chèn glyph.
 pub fn emoji_ghost_for_prefix(typed: &str) -> Option<&'static str> {
-    // Rào trên chuỗi GỐC (fold_search_key drop ':' nên kiểm tra sau fold là vô nghĩa):
-    // URL/đường dẫn/mã (`::`, có `:`) hoặc tiền tố `http` ⇒ không ghost.
-    if typed.contains(':')
-        || typed.len() >= 4 && typed.as_bytes()[..4].eq_ignore_ascii_case(b"http")
+    let mut buf = [' '; 40];
+    let n = typed.chars().count().min(buf.len());
+    for (k, c) in typed.chars().enumerate().take(buf.len()) {
+        buf[k] = c;
+    }
+    emoji_ghost_for_chars(&buf[..n])
+}
+
+/// Bản nhận `&[char]` — ZERO heap allocation (CHAN-3 / gate LOOP-5 0-alloc): fold vào buffer
+/// stack, p2 là `[char; 2]`, không tạo String/Vec nào.
+pub fn emoji_ghost_for_chars(typed: &[char]) -> Option<&'static str> {
+    if typed.len() < 2 {
+        return None;
+    }
+    // Rào trên chuỗi GỐC: có ':' hoặc bắt đầu bằng "http" (URL/đường dẫn/mã) ⇒ None.
+    if typed.contains(&':') {
+        return None;
+    }
+    if typed.len() >= 4
+        && typed[0].eq_ignore_ascii_case(&'h')
+        && typed[1].eq_ignore_ascii_case(&'t')
+        && typed[2].eq_ignore_ascii_case(&'t')
+        && typed[3].eq_ignore_ascii_case(&'p')
     {
         return None;
     }
-    let q = fold_search_key(typed);
-    let first = q.split_whitespace().next().unwrap_or("");
-    if first.chars().count() < 2 {
+    // fold không dấu vào buffer stack; chỉ lấy từ đầu tiên (dừng ở whitespace)
+    let mut fbuf = [' '; 32];
+    let mut flen = 0usize;
+    for &c in typed {
+        if c.is_whitespace() || flen >= fbuf.len() {
+            break;
+        }
+        if let Some(f) = fold_char(c) {
+            fbuf[flen] = f;
+            flen += 1;
+        }
+    }
+    let first: &[char] = &fbuf[..flen];
+    if first.len() < 2 {
         return None;
     }
-    // Hai nhóm: từ khớp ĐÚNG bằng `first` (exact) và từ có `first` làm prefix.
-    // Exact được ưu tiên hơn prefix (gõ "lua" trúng từ "lua" hơn là "luau...").
-    let mut exact: Vec<u32> = Vec::new();
-    let mut pref: Vec<u32> = Vec::new();
-    // chỉ duyệt bucket của 2 ký tự đầu — các từ khoá dài hơn 2 ký tự mà có prefix `first`
-    // đều nằm trong bucket p2 này
-    let mut it = first.chars();
-    let (Some(c1), Some(c2)) = (it.next(), it.next()) else {
-        return None;
+    let p2 = [first[0], first[1]];
+    // so sánh trên từng char (không cần chuỗi liên tiếp)
+    let chars_eq = |w: &str| -> bool {
+        w.chars().count() == first.len() && w.chars().zip(first.iter()).all(|(a, &b)| a == b)
     };
-    let p2 = format!("{c1}{c2}");
+    let chars_starts = |w: &str| -> bool {
+        w.chars().count() > first.len() && w.chars().zip(first.iter()).all(|(a, &b)| a == b)
+    };
+    // gom 2 nhóm không cấp phát: mỗi nhóm giữ (best_any, best_sc) — chỉ số nhỏ nhất,
+    // trong đó best_sc là entry có shortcode khớp prefix/đúng (ưu tiên trong nhóm)
+    let mut exact_any: Option<u32> = None;
+    let mut exact_sc: Option<u32> = None;
+    let mut pref_any: Option<u32> = None;
+    let mut pref_sc: Option<u32> = None;
     if let Some(v) = p2_index().get(&p2) {
         for &(w, i) in v {
-            if w == first {
-                exact.push(i);
-            } else if w.len() > first.len() && w.starts_with(first) {
-                pref.push(i);
+            let e = &CATALOG[i as usize];
+            let sc_pref = chars_starts(e.shortcode) || chars_eq(e.shortcode);
+            if chars_eq(w) {
+                if exact_any.is_none_or(|x| i < x) {
+                    exact_any = Some(i);
+                }
+                if sc_pref && exact_sc.is_none_or(|x| i < x) {
+                    exact_sc = Some(i);
+                }
+            } else if chars_starts(w) {
+                if pref_any.is_none_or(|x| i < x) {
+                    pref_any = Some(i);
+                }
+                if sc_pref && pref_sc.is_none_or(|x| i < x) {
+                    pref_sc = Some(i);
+                }
             }
         }
     }
-    let pick = |cands: &mut Vec<u32>| -> Option<&'static str> {
-        if cands.is_empty() {
-            return None;
-        }
-        cands.sort_unstable();
-        cands.dedup();
-        for &i in cands.iter() {
-            let e = &CATALOG[i as usize];
-            if e.shortcode.starts_with(first) {
-                return Some(e.glyph);
-            }
-        }
-        Some(CATALOG[cands[0] as usize].glyph)
-    };
-    pick(&mut exact).or_else(|| pick(&mut pref))
+    // thứ tự: exact (shortcode trước) → pref (shortcode trước)
+    exact_sc
+        .or(exact_any)
+        .or(pref_sc)
+        .or(pref_any)
+        .map(|i| CATALOG[i as usize].glyph)
 }
 
 /// Tra shortcode chính xác (không có dấu `:`), hỗ trợ cả bí danh VI/EN phổ biến.
@@ -1816,18 +1859,18 @@ fn bucket_index() -> &'static std::collections::HashMap<String, Vec<u32>> {
 /// Index thứ cấp theo 2 ký tự đầu: `p2 -> [(từ khoá, chỉ số CATALOG)]` — prefix search chỉ
 /// duyệt đúng bucket của cặp ký tự đầu (vài chục mục), lọc `word.starts_with(prefix)` trực
 /// tiếp trên từ đã lưu, không phải split lại `hay` của từng entry.
-fn p2_index() -> &'static std::collections::HashMap<String, Vec<(&'static str, u32)>> {
-    static P2: std::sync::OnceLock<std::collections::HashMap<String, Vec<(&'static str, u32)>>> =
-        std::sync::OnceLock::new();
+type P2Index = std::collections::HashMap<[char; 2], Vec<(&'static str, u32)>>;
+
+fn p2_index() -> &'static P2Index {
+    static P2: std::sync::OnceLock<P2Index> = std::sync::OnceLock::new();
     P2.get_or_init(|| {
-        let mut m: std::collections::HashMap<String, Vec<(&'static str, u32)>> =
-            std::collections::HashMap::new();
+        let mut m: P2Index = std::collections::HashMap::new();
         for (w, v) in bucket_index().iter() {
             let mut it = w.chars();
             let (Some(c1), Some(c2)) = (it.next(), it.next()) else {
                 continue;
             };
-            let e = m.entry(format!("{c1}{c2}")).or_default();
+            let e = m.entry([c1, c2]).or_default();
             for &i in v {
                 e.push((w.as_str(), i));
             }
@@ -1855,7 +1898,7 @@ fn bucket_for(q: &str) -> Vec<u32> {
     if let Some(v) = bucket_index().get(first) {
         return v.clone();
     }
-    let p2 = format!("{c1}{c2}");
+    let p2 = [c1, c2];
     let mut out: Vec<u32> = Vec::new();
     // lọc ngay trong bucket p2 (vài chục mục): giữ entry có từ khoá starts_with(first)
     if let Some(v) = p2_index().get(&p2) {

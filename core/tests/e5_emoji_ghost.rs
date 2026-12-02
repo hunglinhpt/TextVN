@@ -115,26 +115,33 @@ fn n_url_path_ma_khong_hint() {
 // ---------- Engine end-to-end: hint riêng, KHÔNG đè peek ----------
 
 #[test]
-fn e2e_hint_hien_thi_nhung_peek_khong_doi() {
+fn e2e_hint_hien_thi_them_peek_khong_doi() {
+    // EMOJI-5b: hint là kênh RIÊNG hiển thị thêm — peek_completion không đổi, Tab không chèn emoji.
     let mut e = engine();
     let mut buf: Vec<char> = Vec::new();
-    type_str(&mut e, &mut buf, "fire");
-    // hint emoji có...
-    assert_eq!(e.emoji_ghost_hint(), Some("🔥"));
-    // ...nhưng peek_completion KHÔNG bị emoji chiếm chỗ (có thể là ghost từ hoặc None)
+    type_str(&mut e, &mut buf, "cuoi");
+    assert_eq!(e.emoji_ghost_hint(), Some("🥰"));
     let peek = e.peek_completion();
     assert_ne!(
         peek.as_deref(),
-        Some("🔥"),
-        "emoji không được đè chữ mờ: {peek:?}"
+        Some("🥰"),
+        "emoji không đè chữ mờ: {peek:?}"
     );
-    // Tab không chèn emoji thay cho dự đoán
-    let before = text(&buf);
     let a = tab(&mut e, &mut buf);
-    let after = text(&buf);
-    assert!(
-        !after.contains('🔥'),
-        "Tab không chèn emoji khi peek không phải emoji: before={before:?} after={after:?} action={a:?}"
+    assert!(!text(&buf).contains('🥰'), "Tab không chèn emoji: {a:?}");
+}
+
+#[test]
+fn e2e_telex_co_dau_vua_raw_vua_display() {
+    // CHAN-1: gõ Telex "cười" = raw "cuowif" (không khớp), display "cười" fold = "cuoi" (khớp)
+    let mut e = engine();
+    let mut buf: Vec<char> = Vec::new();
+    type_str(&mut e, &mut buf, "cuowif"); // Telex của "cười"
+    assert_eq!(text(&buf), "cười");
+    assert_eq!(
+        e.emoji_ghost_hint(),
+        Some("🥰"),
+        "phải khớp qua chữ hiển thị đã fold"
     );
 }
 
@@ -208,6 +215,9 @@ fn e2e_peek_van_hoat_dong_binh_thuong_khi_co_hint() {
     assert_eq!(
         e.peek_completion().as_deref(),
         Some("at"),
-        "peek vẫn là chữ mờ dự đoán từ, không bị emoji đè"
+        "peek ưu tiên chữ mờ dự đoán từ khi có ghost khác, không bị emoji đè"
     );
+    // Tab vẫn nhận đúng chữ mờ dự đoán từ ("at" → "phat"), emoji không can thiệp
+    let a = tab(&mut e, &mut buf);
+    assert_eq!(text(&buf), "phat", "Tab phải nhận ghost từ: {a:?}");
 }
