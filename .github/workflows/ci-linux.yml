@@ -303,7 +303,7 @@ jobs:
     name: E2E desktop gõ thật (${{ matrix.de }})
     needs: linux-adapters
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
@@ -321,9 +321,9 @@ jobs:
           # HY-GNOME-WL) và KDE Plasma X11 (kwin_x11 + Fcitx5 + Kate, phím thật qua xdotool).
           - de: gnome-x11
             pkgs: xvfb gnome-shell openbox gedit xdotool xclip ibus ibus-gtk3 ibus-gtk4 dbus-x11 dbus-user-session
-          # HY-GNOME-WL: GNOME Wayland that — mutter headless + IBus + gedit native Wayland, phim wtype.
+          # HY-GNOME-WL: GNOME Wayland that — mutter headless + IBus + gedit native Wayland, phim wtype (khong can gnome-shell).
           - de: gnome-wayland
-            pkgs: mutter gnome-shell gedit wtype wl-clipboard ibus ibus-gtk3 ibus-gtk4 dbus-x11 dbus-user-session
+            pkgs: mutter gedit wtype wl-clipboard ibus ibus-gtk3 ibus-gtk4 dbus-x11 dbus-user-session
           - de: kde-plasma-x11
             pkgs: xvfb kwin-x11 kate mousepad xdotool xclip fcitx5 fcitx5-modules fcitx5-frontend-gtk3 fcitx5-frontend-qt6 dbus-x11 dbus-user-session
           # HY-KDE-WL: KDE Plasma Wayland thật — kwin_wayland headless + Fcitx5 waylandim + mousepad native, wtype.
@@ -338,17 +338,27 @@ jobs:
         with:
           name: textvn-linux-x86_64
           path: dist
+      - name: Cache gói apt desktop (${{ matrix.de }})
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/apt-desktop
+          key: apt-desktop-${{ runner.os }}-${{ matrix.de }}-${{ hashFiles('.github/workflows/ci-linux.yml') }}
+          restore-keys: |
+            apt-desktop-${{ runner.os }}-${{ matrix.de }}-
       - name: Cài môi trường desktop (${{ matrix.de }})
-        # E137-OBS: bước này từng treo hết 20 phút của job mà log trống (`-qq` + `>/dev/null`) dù đã có
-        # Retries + timeout 30 s (E137/E137-TO). Giờ: in tiến trình apt (`-q`: dòng Get/Ign/Err + giờ của
-        # runner) và trần riêng 12 phút cho bước — lần treo sau báo ĐÚNG bước + gói/mirror đang chậm.
-        timeout-minutes: 12
+        # E137-OBS / E137-FIX: in tiến trình apt (-q), bỏ gnome-shell thừa ở gnome-wayland, cache .deb
+        # ở ~/.cache/apt-desktop, ép ForceIPv4 + Pipeline-Depth=0 chống mirror EC2 kẹt pipeline/IPv6.
+        timeout-minutes: 15
         run: |
+          mkdir -p "$HOME/.cache/apt-desktop/partial"
+          sudo chown -R _apt:root "$HOME/.cache/apt-desktop/partial"
           date -u +'apt update bat dau %H:%M:%S'
-          sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update -q
+          sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o Acquire::ForceIPv4=true -o Acquire::http::Pipeline-Depth=0 update -q
           date -u +'apt install bat dau %H:%M:%S'
           # Không lọc/không `|| …`: lỗi apt phải làm đỏ bước (bài học E139 — không nuốt lỗi).
-          sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y -q --no-install-recommends ${{ matrix.pkgs }}
+          sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o Acquire::ForceIPv4=true -o Acquire::http::Pipeline-Depth=0 -o Dir::Cache::archives="$HOME/.cache/apt-desktop" -o APT::Keep-Downloaded-Packages=true install -y -q --no-install-recommends ${{ matrix.pkgs }}
+          sudo rm -rf "$HOME/.cache/apt-desktop/partial" "$HOME/.cache/apt-desktop/lock"
+          sudo chown -R "$(id -u):$(id -g)" "$HOME/.cache/apt-desktop"
           date -u +'apt install xong %H:%M:%S'
       - name: Gõ thật (${{ matrix.de }})
         run: |
