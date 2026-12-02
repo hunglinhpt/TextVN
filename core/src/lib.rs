@@ -608,7 +608,9 @@ pub struct Engine {
     /// `emoji_catalog::CATALOG` — tuân thủ G8 không lưu chuỗi tự do).
     emoji_mru: post::emoji_catalog::EmojiMru,
     /// EMOJI-4: ngữ cảnh câu học được (cặp từ-khoá ⇒ emoji, không lưu câu — G8).
-    emoji_ctx: post::emoji_catalog::EmojiContext,
+    /// `Option<Arc<..>>` = None lúc khởi tạo (zero-prealloc gate LOOP-5); `Arc` để `Clone`
+    /// của Engine (peek_completion mỗi phím) chỉ tăng refcount, không deep-clone Vec.
+    emoji_ctx: Option<std::sync::Arc<post::emoji_catalog::EmojiContext>>,
     /// LOOP-3: cache chữ mờ liên tục (`peek_completion`) — phím kế trùng ký tự đầu của chữ mờ
     /// và thoả các bất biến xếp hạng sẽ dịch suffix ngay O(1) thay vì chạy lại `peek`.
     ghost_cache: GhostCacheCell,
@@ -1135,7 +1137,7 @@ impl Engine {
             last_predict: None,
             ctrl_tap_armed: false,
             emoji_mru: post::emoji_catalog::EmojiMru::default(),
-            emoji_ctx: post::emoji_catalog::EmojiContext::default(),
+            emoji_ctx: None,
             ghost_cache: GhostCacheCell::default(),
             out_pool: OutPool::default(),
             style_scratch: StyleScratch::default(),
@@ -1839,7 +1841,11 @@ impl Engine {
             }
         });
         if let Some(w) = word {
-            self.emoji_ctx.record(&w, glyph);
+            // ghi qua clone-on-write; tạo lười khi học lần đầu — Engine::new không cấp phát (LOOP-5)
+            let ctx = self.emoji_ctx.get_or_insert_with(|| {
+                std::sync::Arc::new(post::emoji_catalog::EmojiContext::default())
+            });
+            std::sync::Arc::make_mut(ctx).record(&w, glyph);
         }
     }
 
@@ -1912,7 +1918,9 @@ impl Engine {
         post::emoji_catalog::apply_context_boost(
             base,
             self.last_word_before_colon().as_deref(),
-            &self.emoji_ctx,
+            self.emoji_ctx
+                .as_deref()
+                .unwrap_or(&post::emoji_catalog::EMPTY_EMOJI_CTX),
         )
     }
 
@@ -2896,6 +2904,20 @@ impl Engine {
         });
     }
 
+    /// EMOJI-2 perf gate: chỉ chạy `refresh_emoticon_suggest` khi ký tự CUỐI `recent` là ký tự
+    /// kết thúc emoticon (match jump-table, không duyệt bảng) — hot path gõ thường ~vài ns.
+    fn refresh_emoticon_suggest_gated(&mut self) {
+        if self
+            .recent
+            .last()
+            .is_some_and(|c| post::emoji_catalog::EMOTICON_END_CHARS.contains(c))
+        {
+            self.refresh_emoticon_suggest();
+        } else {
+            self.emoticon_suggest = None;
+        }
+    }
+
     /// EMOJI-2: danh sách glyph ứng viên đang gợi ý cho emoticon (adapter vẽ bảng native).
     pub fn emoticon_suggestions(&self) -> Option<&'static [&'static str]> {
         self.emoticon_suggest.as_ref().map(|s| s.glyphs)
@@ -3606,6 +3628,7 @@ impl Engine {
             // không có vòng thì giữ (tối ưu LOOP-3: Shift trước chữ hoa không tính lại chữ mờ).
             let had_predict = self.last_predict.is_some();
             let out = self.key_inner(k);
+            self.refresh_emoticon_suggest_gated();
             if had_predict {
                 self.invalidate_ghost_cache();
             }
@@ -3629,6 +3652,7 @@ impl Engine {
         let accepts_before = self.dream_rsi.accepts;
         let pre = self.prepare_ghost_shift(k);
         let out = self.key_inner(k);
+        self.refresh_emoticon_suggest_gated();
         if (out.flags & FLAG_WORD_END != 0) && !self.rejections.is_empty() {
             self.rejections.tick();
         }
@@ -3664,22 +3688,7 @@ impl Engine {
                 return out;
             }
         }
-        let out = self.key_inner_impl(k);
-        // EMOJI-2 perf gate: chỉ khi ký tự CUỐI `recent` là ký tự kết thúc emoticon mới
-        // chạy refresh (O(1) check) — hot path gõ thường không tốn gì thêm.
-        if self
-            .recent
-            .last()
-            .is_some_and(|c| post::emoji_catalog::EMOTICON_END_CHARS.contains(c))
-        {
-            self.refresh_emoticon_suggest();
-        } else {
-            self.emoticon_suggest = None;
-        }
-        out
-    }
 
-    fn key_inner_impl(&mut self, k: &KeyEvent) -> Outcome {
         if let Some(out) = self.try_chain_after_accept(k) {
             return out;
         }

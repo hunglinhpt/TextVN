@@ -29,3 +29,11 @@
   (gen-emoji resolve shortcode→glyph từ CATALOG bằng parser `em!("glyph", "shortcode", ...)`),
   `EmoticonSuggest` thành `Copy` với `glyphs: &'static [&'static str]` (16 byte) — clone không đổi giá.
 - Test e6 cập nhật theo glyph. Local: 42 suite ok, clippy 0, fmt clean, gen-emoji --check khớp.
+
+## Perf fix lan 2 (CI arm64 van +11.8% sau lan 1)
+- RCA: `peek_completion` clone Engine mỗi phím; `emoji_ctx: EmojiContext` (Vec) bị deep-clone ⇒ tốn ~75ns/phím trên arm64.
+  Fix: `emoji_ctx: Option<Arc<EmojiContext>>` = None lúc new (giữ zero-prealloc gate LOOP-5),
+  clone chỉ tăng refcount; đọc hot path dùng `EMPTY_EMOJI_CTX` static (const, không alloc).
+- Đồng thời gộp wrapper key_inner về một hàm duy nhất; gate refresh nằm trong key() sau key_inner.
+- Fix kèm: sync header C-ABI bản macos-app (stale sau SEL-5).
+- Local: 42 suite ok, clippy 0, fmt clean, bench ime_key p50 425ns (-27.6% so baseline 587).

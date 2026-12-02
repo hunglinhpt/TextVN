@@ -1697,11 +1697,21 @@ impl EmojiMru {
 #[derive(Debug, Clone, Default)]
 pub struct EmojiContext {
     /// Danh sách MRU các cặp (từ khoá fold, chỉ số CATALOG), mới nhất ở đầu.
-    pairs: Vec<(String, usize)>,
+    pub(crate) pairs: Vec<(String, usize)>,
+}
+
+impl EmojiContext {
+    /// Hàm dựng const cho static rỗng (hot path đọc không cần cấp phát).
+    pub const fn empty() -> Self {
+        EmojiContext { pairs: Vec::new() }
+    }
 }
 
 /// Số cặp ngữ cảnh tối đa (bounded — không lớn theo thời gian).
 pub const EMOJI_CTX_CAP: usize = 64;
+
+/// EmojiContext rỗng dùng khi engine chưa học gì — tránh cấp phát ở hot path đọc.
+pub static EMPTY_EMOJI_CTX: EmojiContext = EmojiContext::empty();
 
 impl EmojiContext {
     /// Học 1 cặp (từ khoá trước `:`/emoticon, glyph vừa chọn). Trả `true` nếu hợp lệ.
