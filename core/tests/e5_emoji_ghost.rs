@@ -146,6 +146,24 @@ fn e2e_telex_co_dau_vua_raw_vua_display() {
 }
 
 #[test]
+fn e2e_vni_co_dau_vua_raw_vua_display() {
+    // NIT review (claude-opus): thêm e2e VNI — gõ VNI "cuo7i2" = "cười", fold "cuoi" phải khớp
+    let mut e = Engine::new(EngineOptions {
+        method: Method::Vni,
+        suggest_vn_complete: true,
+        ..Default::default()
+    });
+    let mut buf: Vec<char> = Vec::new();
+    type_str(&mut e, &mut buf, "cuo7i2"); // VNI của "cười"
+    assert_eq!(text(&buf), "cười");
+    assert_eq!(
+        e.emoji_ghost_hint(),
+        Some("🥰"),
+        "VNI: phải khớp qua chữ hiển thị đã fold"
+    );
+}
+
+#[test]
 fn e2e_hint_cho_cuoi() {
     let mut e = engine();
     let mut buf: Vec<char> = Vec::new();
