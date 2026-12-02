@@ -290,3 +290,19 @@ fn e2e_typing_binh_thuong_khong_bi_anh_huong() {
     assert!(e.emoticon_suggestions().is_none());
     assert_eq!(text(&buf), "hello world 123 :)abc");
 }
+
+#[test]
+fn e2e_phim_so_0_khong_panic_giu_ascii() {
+    // Regression fuzz smoke CI: bấm số 0 khi gợi ý emoticon đang mở — không overflow, không chọn.
+    let mut e = engine();
+    let mut buf: Vec<char> = Vec::new();
+    type_str(&mut e, &mut buf, ":D");
+    assert!(e.emoticon_suggestions().is_some());
+    char_key(&mut e, &mut buf, '0');
+    assert_eq!(
+        text(&buf),
+        ":D0",
+        "phím 0 phải giữ nguyên chữ ASCII, không panic"
+    );
+    assert!(e.emoticon_suggestions().is_none());
+}

@@ -16,3 +16,9 @@
 - `last_word_before_colon` nhận diện đúng dấu `:` MỞ (bỏ qua cặp `:shortcode:` đã đóng; chặn từ 1 ký tự/toàn số như `12:30`).
 - Perf gate O(1) `EMOTICON_END_CHARS` (sinh từ TSV, gen idempotent) — fix CI perf regression ime_key p50 487→825ns (+69%); hot path giờ chỉ 1 phép contains trên ký tự cuối.
 - Test mới `core/tests/e7_emoji_context.rs` 8 case. Local: 41 suite ok, clippy 0, fmt clean, gen-emoji --check khớp.
+
+## EMOJI-1 (core) + fix fuzz/perf từ CI
+- `Engine::emoji_picker_query()` / `emoji_picker_suggestions(limit)` — picker sau `:` (query + gợi ý đã boost ngữ cảnh EMOJI-4). Rào: secure/terminal/passthrough/math-span, `a:b`, `12:30`, `std::`, `http:`, `:word:` đã đóng.
+- Fix fuzz smoke CI: `d as usize - 1` overflow khi bấm số `0` lúc gợi ý emoticon mở → match với guard (thêm regression test e6).
+- Perf gate dời ra wrapper `key_inner`: chỉ gọi refresh khi ký tự cuối `recent` ∈ EMOTICON_END_CHARS (fix ime_key p50 +10.3% còn lại).
+- Test mới `core/tests/e8_emoji_picker.rs` 11 case. Local: 42 suite ok, clippy 0, fmt clean.

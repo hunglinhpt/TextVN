@@ -1843,6 +1843,63 @@ impl Engine {
         }
     }
 
+    /// EMOJI-1 (core): trạng thái picker emoji sau dấu `:` — trả `Some(query)` nếu đang mở,
+    /// trong đó `query` là chuỗi đang gõ sau dấu `:` mở (vd gõ `:fi` ⇒ Some("fi")).
+    /// Rào: ô mật khẩu / terminal / passthrough / math span; `:` dính chữ hai bên (`a:b`,
+    /// `12:30` — giờ), `::` (C++/URL), và `http:` không mở picker.
+    pub fn emoji_picker_query(&self) -> Option<String> {
+        if self.secure()
+            || self.ctx.hint == strategy::IME_STRATEGY_PASSTHROUGH
+            || self.ctx.field_role == strategy::IME_FIELD_TERMINAL
+            || self.math.context_fsm.vietnamese_suspended()
+        {
+            return None;
+        }
+        let r: &[char] = &self.recent;
+        // dấu `:` mở hợp lệ: ký tự TRƯỚC nó không phải chữ/số (hoặc ở đầu buffer)
+        let colon = r.iter().rposition(|&c| c == ':')?;
+        if colon + 1 < r.len() {
+            // có gì đó sau `:` — nếu toàn số thì là giờ (12:30) ⇒ không mở
+            if r[colon + 1..].iter().all(|c| c.is_ascii_digit()) && r[colon + 1..].len() >= 2 {
+                return None;
+            }
+        }
+        if colon > 0 && r[colon - 1].is_alphanumeric() {
+            return None; // a:b, 12:30, std::fmt
+        }
+        if colon > 0 && r[colon - 1] == ':' {
+            return None; // :: (C++ scope / URL)
+        }
+        if colon >= 5 && r[colon - 5..colon].iter().collect::<String>() == "http" {
+            return None;
+        }
+        // dấu `:` này đã bị đóng thành cặp :word: (có `:` khác sau nó, giữa toàn word char) ⇒ đã inline
+        if r[colon + 1..]
+            .iter()
+            .position(|&c| c == ':')
+            .is_some_and(|off| {
+                r[colon + 1..colon + 1 + off]
+                    .iter()
+                    .all(|c| c.is_alphanumeric() || *c == '_' || *c == '-')
+            })
+        {
+            return None;
+        }
+        Some(r[colon + 1..].iter().collect())
+    }
+
+    /// EMOJI-1 (core): danh sách gợi ý emoji cho picker đang mở (query = chuỗi sau `:`),
+    /// đã boost theo ngữ cảnh câu (EMOJI-4). Trả rỗng nếu picker không mở.
+    pub fn emoji_picker_suggestions(
+        &self,
+        limit: usize,
+    ) -> Vec<&'static post::emoji_catalog::EmojiEntry> {
+        match self.emoji_picker_query() {
+            Some(q) => self.emoji_search_smart(&q, 0xFF, limit),
+            None => Vec::new(),
+        }
+    }
+
     /// EMOJI-4: tìm kiếm emoji có boost theo ngữ cảnh câu hiện tại (từ trước `:` cuối trong
     /// `recent`). Giống `emoji_search` nhưng emoji đã học với từ ngữ cảnh được đưa lên đầu.
     pub fn emoji_search_smart(
@@ -2862,8 +2919,10 @@ impl Engine {
         let pick_idx: Option<usize> = if k.vk == keymap::vk::TAB || k.vk == keymap::vk::RETURN {
             Some(0)
         } else if let Some(c) = k.printable() {
-            c.to_digit(10)
-                .and_then(|d| (d >= 1).then_some(d as usize - 1))
+            match c.to_digit(10) {
+                Some(d) if d >= 1 => Some(d as usize - 1),
+                _ => None,
+            }
         } else {
             None
         };
@@ -3610,8 +3669,17 @@ impl Engine {
             }
         }
         let out = self.key_inner_impl(k);
-        // EMOJI-2: sau mỗi phím, nếu đuôi `recent` khớp emoticon ở ranh giới thì mở gợi ý.
-        self.refresh_emoticon_suggest();
+        // EMOJI-2 perf gate: chỉ khi ký tự CUỐI `recent` là ký tự kết thúc emoticon mới
+        // chạy refresh (O(1) check) — hot path gõ thường không tốn gì thêm.
+        if self
+            .recent
+            .last()
+            .is_some_and(|c| post::emoji_catalog::EMOTICON_END_CHARS.contains(c))
+        {
+            self.refresh_emoticon_suggest();
+        } else {
+            self.emoticon_suggest = None;
+        }
         out
     }
 
