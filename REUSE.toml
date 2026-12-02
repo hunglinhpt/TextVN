@@ -63,3 +63,11 @@ SPDX-FileCopyrightText = [
     "2026 Bui Hung Linh - LinhBH.CoM — tập lọc/chọn mẫu (đạo hình thức)",
 ]
 SPDX-License-Identifier = "LicenseRef-Tatoeba"
+
+# Dữ liệu CLDR (data/emoji/cldr-*.xml) — nguồn Unicode CLDR, giấy phép Unicode-3.0,
+# giữ nguyên giấy phép gốc của Unicode (không phải GPL của TextVN).
+[[annotations]]
+path = ["data/emoji/*.xml"]
+precedence = "override"
+SPDX-FileCopyrightText = "© 1991-2026 Unicode, Inc."
+SPDX-License-Identifier = "Unicode-3.0"
