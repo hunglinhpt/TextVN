@@ -1576,6 +1576,64 @@ static SHORTCODE_ALIASES: &[(&str, &str)] = &[
     ("100", "100"),
 ];
 
+/// EMOJI-2 — bảng emoticon ASCII ⇒ danh sách shortcode (sinh từ `data/emoji/emoticons.tsv`
+/// bằng `cargo xtask --bin gen-emoji`). Sắp theo độ dài giảm dần để khớp chuỗi dài trước.
+pub static EMOTICONS: &[(&str, &[&str])] = &[
+    ("-_-", &["😶", "🤖"]),
+    (":'(", &["😢", "😭"]),
+    (":-(", &["🤢", "😢"]),
+    (":-)", &["😄", "😁"]),
+    (":-*", &["😘"]),
+    (":-D", &["😁", "😄"]),
+    (":-P", &["😜"]),
+    (":o)", &["😎"]),
+    (";-)", &["😉"]),
+    (";o)", &["😄", "😇"]),
+    ("</3", &["💔"]),
+    (">:(", &["😡", "😠"]),
+    (":(", &["🤢", "🫤", "😢"]),
+    (":)", &["😄", "😁", "😂"]),
+    (":*", &["😘"]),
+    (":D", &["😁", "😄", "😂"]),
+    (":O", &["😲"]),
+    (":P", &["😜", "🤪"]),
+    (":o", &["😮", "😲"]),
+    (":p", &["😜"]),
+    (";)", &["😉"]),
+    ("<3", &["❤️", "😍"]),
+    ("B)", &["😎", "🤓"]),
+    ("XD", &["😁", "😂"]),
+    ("^^", &["😄", "😁"]),
+    ("xD", &["😁", "😂"]),
+];
+/// EMOJI-2: cac ky tu co the la ky tu CUOI cua mot emoticon (perf gate cho hot path).
+pub static EMOTICON_END_CHARS: &[char] = &['(', ')', '*', '-', '3', 'D', 'O', 'P', '^', 'o', 'p'];
+/// EMOJI-2: gate O(1) cho hot path — `matches!` biên dịch thành jump-table.
+pub const fn is_emoticon_end_char(c: char) -> bool {
+    matches!(
+        c,
+        '(' | ')' | '*' | '-' | '3' | 'D' | 'O' | 'P' | '^' | 'o' | 'p'
+    )
+}
+/// Tra emoticon khớp với đuôi `text` (so sánh theo char, dài nhất trước) — trả danh sách shortcode.
+/// An toàn với emoji nhiều byte trong `text` (không cắt byte giữa glyph).
+pub fn emoticon_lookup(text: &str) -> Option<&'static [&'static str]> {
+    for (emo, scs) in EMOTICONS {
+        let n = emo.chars().count();
+        if text.chars().count() >= n
+            && text
+                .chars()
+                .rev()
+                .take(n)
+                .zip(emo.chars().rev())
+                .all(|(a, b)| a == b)
+        {
+            return Some(scs);
+        }
+    }
+    None
+}
+
 /// Bộ emoji phổ biến mặc định khi danh sách MRU "Gần đây" còn trống.
 static DEFAULT_RECENT_SHORTCODES: &[&str] = &[
     "joy",
@@ -1638,6 +1696,83 @@ impl EmojiMru {
     pub fn entries(&self) -> impl Iterator<Item = &'static EmojiEntry> + '_ {
         self.indices.iter().map(|&i| &CATALOG[i])
     }
+}
+
+/// EMOJI-4: ngữ cảnh câu cho emoji — chỉ lưu **cặp (từ khoá đã fold, chỉ số CATALOG)**,
+/// KHÔNG bao giờ lưu nội dung câu (G8). Dùng để boost emoji từng được chọn sau một từ
+/// (vd "chúc mừng :" rồi chọn 🎉 ⇒ về sau gõ "chúc mừng :" thì 🎉 lên đầu danh sách).
+#[derive(Debug, Clone, Default)]
+pub struct EmojiContext {
+    /// Danh sách MRU các cặp (từ khoá fold, chỉ số CATALOG), mới nhất ở đầu.
+    pub(crate) pairs: Vec<(String, usize)>,
+}
+
+impl EmojiContext {
+    /// Hàm dựng const cho static rỗng (hot path đọc không cần cấp phát).
+    pub const fn empty() -> Self {
+        EmojiContext { pairs: Vec::new() }
+    }
+}
+
+/// Số cặp ngữ cảnh tối đa (bounded — không lớn theo thời gian).
+pub const EMOJI_CTX_CAP: usize = 64;
+
+/// EmojiContext rỗng dùng khi engine chưa học gì — tránh cấp phát ở hot path đọc.
+pub static EMPTY_EMOJI_CTX: EmojiContext = EmojiContext::empty();
+
+impl EmojiContext {
+    /// Học 1 cặp (từ khoá trước `:`/emoticon, glyph vừa chọn). Trả `true` nếu hợp lệ.
+    pub fn record(&mut self, word: &str, glyph: &str) -> bool {
+        let w = fold_search_key(word);
+        if w.len() < 2 {
+            return false;
+        }
+        let Some(idx) = CATALOG.iter().position(|e| e.glyph == glyph) else {
+            return false;
+        };
+        if let Some(pos) = self.pairs.iter().position(|(x, _)| *x == w) {
+            self.pairs.remove(pos);
+        }
+        self.pairs.insert(0, (w, idx));
+        if self.pairs.len() > EMOJI_CTX_CAP {
+            self.pairs.truncate(EMOJI_CTX_CAP);
+        }
+        true
+    }
+
+    /// Tra emoji đã được học cho một từ khoá (đã fold hoặc raw — ở đây fold lại cho an toàn).
+    pub fn lookup(&self, word: &str) -> Option<usize> {
+        let w = fold_search_key(word);
+        self.pairs.iter().find(|(x, _)| *x == w).map(|(_, i)| *i)
+    }
+
+    pub fn len(&self) -> usize {
+        self.pairs.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.pairs.is_empty()
+    }
+}
+
+/// EMOJI-4: boost kết quả tìm kiếm theo ngữ cảnh câu — nếu `ctx_word` (từ ngay trước `:`)
+/// đã được học đi với một emoji thì emoji đó được đưa lên **đầu** danh sách.
+/// `out` giữ nguyên thứ tự tương đối các mục còn lại.
+pub fn apply_context_boost(
+    mut out: Vec<&'static EmojiEntry>,
+    ctx_word: Option<&str>,
+    ctx: &EmojiContext,
+) -> Vec<&'static EmojiEntry> {
+    let Some(w) = ctx_word else { return out };
+    let Some(idx) = ctx.lookup(w) else { return out };
+    let entry = &CATALOG[idx];
+    if let Some(pos) = out.iter().position(|x| x.glyph == entry.glyph) {
+        let e = out.remove(pos);
+        out.insert(0, e);
+    } else if !out.is_empty() {
+        out.insert(0, entry);
+    }
+    out
 }
 
 /// Đưa chuỗi tìm kiếm về ASCII chữ thường không dấu (tiếng Việt + Latin) để so khớp mềm.

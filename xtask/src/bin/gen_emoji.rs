@@ -508,6 +508,83 @@ fn gen_catalog(
     out
 }
 
+/// Đọc `data/emoji/emoticons.tsv` (emoticon<TAB>shortcode1,shortcode2,...), validate mọi
+/// shortcode có trong CATALOG vừa sinh, sinh khối EMOTICONS (sắp độ dài giảm dần).
+fn gen_emoticons(root: &Path, catalog_src: &str) -> String {
+    let tsv = root.join("data/emoji/emoticons.tsv");
+    let content = fs::read_to_string(&tsv).unwrap_or_else(|e| panic!("đọc {:?}: {e}", tsv));
+    let mut rows: Vec<(String, Vec<String>)> = Vec::new();
+    for line in content.lines() {
+        let line = line.trim_end();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let (emo, scs) = line
+            .split_once("	")
+            .unwrap_or_else(|| panic!("dòng TSV sai: {line:?}"));
+        let emo = emo.trim();
+        if emo.len() < 2 {
+            panic!("emoticon quá ngắn: {emo:?}");
+        }
+        let scs: Vec<String> = scs
+            .split(',')
+            .map(|x| x.trim().to_string())
+            .filter(|x| !x.is_empty())
+            .collect();
+        assert!(!scs.is_empty(), "emoticon {emo:?} không có shortcode");
+        let mut glyphs: Vec<String> = Vec::new();
+        // CATALOG dùng macro em!("glyph", "shortcode", ...) — build map shortcode -> glyph
+        let mut sc2glyph: Vec<(String, String)> = Vec::new();
+        let mut rest = catalog_src;
+        while let Some(p) = rest.find("em!(\"") {
+            let after = &rest[p + 5..]; // bắt đầu bằng glyph (đã mở ngoặc kép)
+            let gend = after.find('"').expect("glyph không đóng");
+            let glyph = &after[..gend];
+            let mut tail = after[gend + 1..].trim_start(); // `, "shortcode", ...`
+            tail = tail.strip_prefix(',').unwrap_or(tail).trim_start();
+            tail = tail.strip_prefix('"').expect("mở shortcode");
+            let send = tail.find('"').expect("đóng shortcode");
+            let sc = &tail[..send];
+            sc2glyph.push((sc.to_string(), glyph.to_string()));
+            rest = &tail[send + 1..];
+        }
+        for sc in &scs {
+            let Some((_, glyph)) = sc2glyph.iter().find(|(x, _)| x == sc) else {
+                panic!("shortcode `{sc}` (emoticon {emo:?}) không có trong CATALOG");
+            };
+            glyphs.push(glyph.clone());
+        }
+        rows.push((emo.to_string(), glyphs));
+    }
+    // độ dài giảm dần để lookup khớp chuỗi dài trước
+    rows.sort_by(|a, b| b.0.len().cmp(&a.0.len()).then(a.0.cmp(&b.0)));
+    let mut out = String::from("pub static EMOTICONS: &[(&str, &[&str])] = &[");
+    for (emo, glyphs) in &rows {
+        let lits: Vec<String> = glyphs.iter().map(|g| format!("\"{g}\"")).collect();
+        out.push_str(&format!(
+            "
+    (\"{emo}\", &[{}],),",
+            lits.join(", ")
+        ));
+    }
+    out.push_str("\n];\n");
+    // EMOJI-2 perf gate: tap ky tu KET THUC cua moi emoticon — hot path chi can 1 phep
+    // `contains` tren ky tu cuoi `recent` truoc khi duyet so khop suffix.
+    let mut ends: Vec<char> = rows.iter().filter_map(|(e, _)| e.chars().last()).collect();
+    ends.sort();
+    ends.dedup();
+    let ends_lit: Vec<String> = ends.iter().map(|c| format!("'{c}'")).collect();
+    out.push_str(&format!(
+        "/// EMOJI-2: cac ky tu co the la ky tu CUOI cua mot emoticon (perf gate cho hot path).\npub static EMOTICON_END_CHARS: &[char] = &[{}];\n",
+        ends_lit.join(", ")
+    ));
+    out.push_str(&format!(
+        "/// EMOJI-2: gate O(1) cho hot path — `matches!` biên dịch thành jump-table.\npub const fn is_emoticon_end_char(c: char) -> bool {{\n    matches!(c, {})\n}}\n",
+        ends_lit.join(" | ")
+    ));
+    out
+}
+
 fn main() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent()
@@ -559,6 +636,46 @@ fn main() {
         catalog.len(),
         MAX_CATALOG_BYTES
     );
+
+    // EMOJI-2: sinh bảng EMOTICONS từ data/emoji/emoticons.tsv
+    let emoticons = gen_emoticons(&root, &catalog);
+    let mut new_file = new_file;
+    let emo_marker = "pub static EMOTICONS: &[(&str, &[&str])] = &[";
+    if let Some(mi) = new_file.find(emo_marker) {
+        // cắt từ đầu EMOTICONS tới hết khối: nếu đã có EMOTICON_END_CHARS thì tới dấu `;`
+        // của nó, còn không thì tới hết `];` của EMOTICONS.
+        let ei = match new_file[mi..].find("pub static EMOTICON_END_CHARS") {
+            Some(off) => {
+                let p = mi + off;
+                let mut e = p
+                    + new_file[p..]
+                        .find(';')
+                        .expect("không thấy hết EMOTICON_END_CHARS")
+                    + 1;
+                // khối mới có thêm const fn is_emoticon_end_char — cắt tới ';' thứ 2
+                if let Some(off) = new_file[e..].find("pub const fn is_emoticon_end_char") {
+                    e += off
+                        + new_file[e + off..]
+                            .find('}')
+                            .expect("không thấy hết is_emoticon_end_char")
+                        + 1;
+                }
+                // bỏ các newline thừa sau khối để gen idempotent (block mới đã kết thúc bằng \n)
+                while new_file[e..].starts_with('\n') {
+                    e += 1;
+                }
+                e
+            }
+            None => {
+                let end_m = "\n];\n";
+                mi + new_file[mi..]
+                    .find(end_m)
+                    .expect("không thấy hết EMOTICONS")
+                    + end_m.len()
+            }
+        };
+        new_file = format!("{}{}{}", &new_file[..mi], emoticons, &new_file[ei..]);
+    }
 
     if std::env::args().any(|a| a == "--check") {
         if new_file == cur {
