@@ -4394,6 +4394,28 @@ mod tests {
     }
 
     #[test]
+    fn e29_am_end_bang_len_hop_le_con_end_len1_bi_bo() {
+        // Biên E29: end == số ký tự câu là HỢP LỆ (được nhận), end == len+1 bị bỏ.
+        let sentence = "Tôi  đi,học."; // 12 ký tự
+        let len = sentence.chars().count();
+        assert_eq!(len, 12);
+        let mk = |end| PlanIssueRaw {
+            kind: IME_ASSIST_KIND_SPACE_AFTER_PUNCT,
+            start: 11, // dấu "." cuối câu
+            end,
+            auto_fixable: true,
+            confidence: 100,
+            suggest: String::new(),
+        };
+        // end == len: hợp lệ -> issue được sinh (Insert " " tại end)
+        let ok = plan_issues_from_raw(sentence, &[mk(len)]);
+        assert_eq!(ok.len(), 1, "end == len phải hợp lệ: {ok:?}");
+        // end == len+1: vượt -> bị bỏ êm
+        let bad = plan_issues_from_raw(sentence, &[mk(len + 1)]);
+        assert!(bad.is_empty(), "end == len+1 phải bị bỏ: {bad:?}");
+    }
+
+    #[test]
     fn copy_str_to_c_buf_khong_cat_giua_codepoint_utf8() {
         // "đ" (2 byte) + "ể" (3 byte): tổng 5 byte. Buffer 5 byte (max 4 byte)
         // không được cắt giữa "ể" ở byte 4 mà phải lùi về ranh giới byte 2.

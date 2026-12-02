@@ -32,7 +32,7 @@
 | E26 | project-common-errors | `test:adapters/windows-tsf/src/assist.rs::a2_lap_tu_xoa_dung_lan_lap` · `test:session/tests/plan_fix_pnb.rs::e26_nhieu_loi_objective_sua_het_mot_lan` |
 | E27 | project-common-errors | `gate:tools/win/e2e-assist-p6.ps1` |
 | E28 | project-common-errors | `test:core/src/method/viqr.rs::freeze_marker_lap` |
-| E29 | project-common-errors | `test:adapters/windows-tsf/src/assist.rs::a2_double_space_va_space_after_punct_sua_dung` · `test:ffi/src/lib.rs::plan_issues_from_raw_double_space_va_space_after_punct` |
+| E29 | project-common-errors | `test:adapters/windows-tsf/src/assist.rs::a2_double_space_va_space_after_punct_sua_dung` · `test:ffi/src/lib.rs::plan_issues_from_raw_double_space_va_space_after_punct` · `test:ffi/src/lib.rs::e29_am_plan_issues_bo_raw_hong_khong_panic` · `test:ffi/src/lib.rs::e29_am_double_space_auto_fixable_moi_vao_plan` · `test:ffi/src/lib.rs::e29_am_end_bang_len_hop_le_con_end_len1_bi_bo` |
 | E3 | project-common-errors | `process:lỗi cú pháp Rust — chặn bởi preflight fmt/clippy/test trước commit` |
 | E30 | project-common-errors | `test:adapters/windows-tsf/src/edit_session.rs::e30_recheck_van_sua_tiep_khi_buffer_da_doi` |
 | E31 | project-common-errors | `gate:.gitattributes` |
