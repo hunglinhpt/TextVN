@@ -42,14 +42,29 @@ use std::sync::OnceLock;
 // ---------------------------------------------------------------------------
 
 /// Âm tiết VN đã sắp alphabet (binary search 3 biến thể dấu).
-/// E84: corpus tần suất (OpenSubtitles) nhiễm tiếng Anh — mục là từ EN đã biết
-/// VÀ không có trong từ điển Việt `vi-DauMoi.dic` ("guy", "king", "thing",
-/// "my", "by", "kong", "on", "po", "them") bị loại tại điểm đọc. Từ Việt ASCII
-/// thật ("em", "con", "do", "an", "song", "than"…) đều có trong dic — giữ nguyên.
-/// `data/vn_syllables.txt` chưa regen (số corpora README chốt theo tệp) —
-/// `cargo xtask gen-vocab` đã có cùng luật để regen ở lần bump số liệu kế.
-fn vn_syllables_sorted() -> &'static [&'static str] {
-    static CACHE: OnceLock<Vec<&'static str>> = OnceLock::new();
+/// PRED-1: bậc trọng số tần suất từ `data/vn_syllables.txt` (giữ nguyên thứ tự OPUS FrequencyWords
+/// cho 3000 mục đầu; phần từ điển bổ sung sau 3000 xếp bậc thấp 40 để tránh từ hiếm thắng âm tiết
+/// thông dụng chỉ vì ngắn hơn/đứng trước theo bảng chữ cái).
+fn vn_syllable_weight_for_rank(rank: usize) -> u32 {
+    match rank {
+        0..30 => 100,
+        30..80 => 99,
+        80..150 => 98,
+        150..250 => 97,
+        250..400 => 96,
+        400..600 => 95,
+        600..900 => 93,
+        900..1300 => 91,
+        1300..1800 => 88,
+        1800..2400 => 85,
+        2400..3000 => 82,
+        _ => 40,
+    }
+}
+
+/// Âm tiết VN giữ **thứ tự tần suất** kèm weight (đã lọc E84 — dùng một nguồn cho lexicon & reference).
+fn vn_syllables_ranked() -> &'static [(&'static str, u32)] {
+    static CACHE: OnceLock<Vec<(&'static str, u32)>> = OnceLock::new();
     CACHE.get_or_init(|| {
         let dic_set: std::collections::HashSet<&str> =
             VN_DIC_DAUMOI_DATA.lines().map(str::trim).collect();
@@ -57,7 +72,7 @@ fn vn_syllables_sorted() -> &'static [&'static str] {
             let old = restyle(w, DiacriticStyle::Old);
             dic_set.contains(w) || dic_set.contains(old.as_str())
         };
-        let mut v: Vec<&'static str> = VN_SYLLABLES_DATA
+        VN_SYLLABLES_DATA
             .lines()
             .map(str::trim)
             .filter(|l| {
@@ -67,7 +82,17 @@ fn vn_syllables_sorted() -> &'static [&'static str] {
                     && !l.starts_with('#')
                     && (!l.is_ascii() || !is_known_en_word(l) || dic_has(l))
             })
-            .collect();
+            .enumerate()
+            .map(|(idx, s)| (s, vn_syllable_weight_for_rank(idx)))
+            .collect()
+    })
+}
+
+/// Âm tiết VN đã sắp alphabet (binary search 3 biến thể dấu).
+fn vn_syllables_sorted() -> &'static [&'static str] {
+    static CACHE: OnceLock<Vec<&'static str>> = OnceLock::new();
+    CACHE.get_or_init(|| {
+        let mut v: Vec<&'static str> = vn_syllables_ranked().iter().map(|&(s, _)| s).collect();
         v.sort_unstable();
         v
     })
@@ -440,9 +465,303 @@ pub fn predict_prefix_candidates(typed_lower: &str, is_vi: bool, limit: usize) -
 pub(crate) struct PrefixWinnerMeta {
     pub personal: bool,
     pub personal_hits_len: usize,
+    pub personal_count: u32,
+    pub winner_weight: u32,
+    pub second_weight: u32,
     pub has_ext: bool,
     pub en_allowed: bool,
     pub from_unacc: bool,
+}
+
+/// PRED-1: loại nguồn chữ mờ để tính điểm tin cậy trước khi hiển thị (P0-9 §2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GhostKind {
+    /// Cụm nhiều từ cá nhân/nối tiếp hoặc khoá ngữ cảnh `>= 2` từ.
+    PhraseMultiWord,
+    /// Cụm khoá 1 từ sau dấu cách / ranh giới từ.
+    PhraseOneWord,
+    /// Hoàn tất tiền tố từ cá nhân mạnh (`count >= PERSONAL_STRONG_MIN_COUNT`).
+    VnPersonalStrong,
+    /// Hoàn tất tiền tố từ cá nhân yếu (`count == 1`).
+    VnPersonalWeak,
+    /// Hoàn tất tiền tố tiếng Việt tĩnh (đơn hoặc ghép).
+    VnStaticPrefix,
+    /// Khôi phục / hoàn tất tiền tố tiếng Anh (Mode EN hoặc Mode VI).
+    EnPrefix,
+}
+
+/// PRED-1: đặc trưng ngữ cảnh hoàn toàn tất định, không cấp phát heap, dùng làm một
+/// nguồn sự thật duy nhất (`ghost_confidence_score`) cho mọi nhánh chữ mờ.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct GhostConfidenceInput {
+    pub kind: GhostKind,
+    pub typed_chars: usize,
+    pub suffix_chars: usize,
+    pub suffix_starts_with_space: bool,
+    pub suffix_is_ascii: bool,
+    pub suffix_words: usize,
+    pub has_diacritic: bool,
+    pub typed_is_valid_vn_syllable: bool,
+    pub typed_is_complete_en_word: bool,
+    pub candidate_count: usize,
+    pub personal_count: u32,
+    pub winner_weight: u32,
+    pub second_weight: u32,
+    pub key_words: usize,
+    pub is_chained: bool,
+    pub vi_on: bool,
+    pub en_context: bool,
+    pub rejection_penalty: u16,
+}
+
+/// PRED-1: tính điểm tin cậy `[0..=1000]` cho một ứng viên chữ mờ (0 cấp phát heap).
+///
+/// Kết hợp tần suất ứng viên (`winner_weight`, chênh lệch với ứng viên #2), độ dài tiền tố/phần
+/// nối, ngữ cảnh cụm 2+ từ (`PhraseMultiWord`/`is_chained`), ngữ cảnh ngôn ngữ (RSI-7), tần suất
+/// hồ sơ cá nhân (`personal_count`), lọc cụm tĩnh dài/hậu tố 1 chữ trên từ đã hoàn chỉnh,
+/// và điểm phạt từ chối RSI-5 (`rejection_penalty`).
+pub fn ghost_confidence_score(input: &GhostConfidenceInput) -> u16 {
+    let mut score: i32 = match input.kind {
+        GhostKind::PhraseMultiWord => {
+            if input.is_chained {
+                760 + if input.personal_count >= 2 { 40 } else { 0 }
+            } else if input.personal_count >= 2 {
+                720 + if input.key_words >= 3 { 40 } else { 0 }
+            } else if input.personal_count == 1 {
+                if input.key_words >= 2 && input.suffix_words <= 4 {
+                    560
+                } else {
+                    260
+                }
+            } else if input.suffix_words >= 4 {
+                // Cụm câu dài thuộc lòng từ bảng tĩnh: tỉ lệ đúng rất thấp ở gõ tự do.
+                140
+            } else {
+                let mut s = 260;
+                if input.winner_weight >= 92 {
+                    s += 280;
+                } else if input.winner_weight >= 88 && input.key_words >= 3 {
+                    s += 240;
+                }
+                if input.candidate_count == 1 {
+                    s += 40;
+                }
+                s
+            }
+        }
+        GhostKind::PhraseOneWord => {
+            if input.personal_count >= 2 {
+                560 + if input.typed_chars >= 4 { 80 } else { 0 }
+                    + if input.has_diacritic { 60 } else { 0 }
+            } else if input.personal_count == 1 {
+                if input.typed_chars >= 5 && input.suffix_words <= 3 {
+                    520
+                } else {
+                    240
+                }
+            } else if input.suffix_words >= 4 {
+                120
+            } else {
+                let mut s = 220;
+                if input.typed_chars >= 6 && input.winner_weight >= 90 {
+                    s += 320;
+                }
+                s
+            }
+        }
+        GhostKind::VnPersonalStrong => {
+            if input.typed_is_valid_vn_syllable
+                && input.suffix_chars == 1
+                && input.suffix_is_ascii
+                && input.typed_chars <= 2
+            {
+                180
+            } else {
+                let mut s = 680;
+                if input.typed_chars >= 4 {
+                    s += 80;
+                } else if input.typed_chars >= 3 {
+                    s += 40;
+                }
+                if input.personal_count >= 3 {
+                    s += 50;
+                }
+                s
+            }
+        }
+        GhostKind::VnPersonalWeak => {
+            if input.typed_is_valid_vn_syllable
+                && input.suffix_chars == 1
+                && input.suffix_is_ascii
+                && (input.typed_chars <= 2 || input.candidate_count == 1)
+            {
+                180
+            } else if input.typed_chars >= 3
+                && (input.suffix_chars >= 2 || input.has_diacritic || input.candidate_count == 1)
+            {
+                560 + if input.typed_chars >= 4 { 60 } else { 0 }
+                    + if input.candidate_count == 1 { 40 } else { 0 }
+            } else {
+                340 + if input.has_diacritic { 40 } else { 0 }
+            }
+        }
+        GhostKind::VnStaticPrefix => {
+            if input.suffix_starts_with_space {
+                let mut s = 335;
+                if input.winner_weight >= 95 {
+                    s += 170;
+                } else if input.winner_weight >= 90 {
+                    s += 150;
+                } else if input.winner_weight >= 84 {
+                    s += 70;
+                } else if input.winner_weight >= 80 {
+                    s += 30;
+                }
+                let margin = input.winner_weight.saturating_sub(input.second_weight);
+                if input.candidate_count == 1 {
+                    if input.winner_weight >= 94
+                        || (input.winner_weight >= 85 && input.typed_chars >= 3)
+                    {
+                        s += 80;
+                    } else if input.typed_is_valid_vn_syllable {
+                        s -= 110;
+                    } else {
+                        s += 100;
+                    }
+                } else if margin >= 6 {
+                    s += 100;
+                } else if margin >= 3 {
+                    s += 70;
+                } else if margin <= 2 && input.winner_weight < 90 {
+                    s -= 80;
+                }
+                if input.typed_chars >= 4 {
+                    s += 40;
+                }
+                if input.has_diacritic {
+                    s += 50;
+                }
+                s
+            } else if input.typed_is_valid_vn_syllable
+                && input.suffix_chars == 1
+                && input.suffix_is_ascii
+                && (input.typed_chars <= 2
+                    || input.candidate_count == 1
+                    || input.winner_weight < 93)
+            {
+                // Hậu tố 1 chữ ASCII trên âm tiết Việt đã hoàn chỉnh: giữ cho nhóm tần suất cao `tc>=3 && cand>1`, chặn phần còn lại.
+                180
+            } else {
+                let mut s = match input.winner_weight {
+                    98..=u32::MAX => 500,
+                    95..=97 => 450,
+                    91..=94 => 420,
+                    82..=90 => 310,
+                    _ => 140,
+                };
+                if input.winner_weight > input.second_weight.saturating_add(3) {
+                    s += 70;
+                }
+                if !input.typed_is_valid_vn_syllable {
+                    s += 120;
+                }
+                if input.typed_chars >= 3 && input.suffix_chars >= 2 {
+                    s += 80;
+                }
+                if input.typed_chars >= 4 {
+                    s += 110;
+                } else if input.typed_chars == 3 {
+                    s += 60;
+                } else if !input.typed_is_valid_vn_syllable && input.has_diacritic {
+                    s += 30;
+                } else if input.suffix_chars <= 1 {
+                    s -= 140;
+                }
+                if input.has_diacritic {
+                    s += 30;
+                }
+                if input.candidate_count == 1 {
+                    if !input.typed_is_valid_vn_syllable {
+                        s += 60;
+                    } else {
+                        s -= 80;
+                    }
+                }
+                s
+            }
+        }
+        GhostKind::EnPrefix => {
+            if !input.suffix_starts_with_space
+                && input.typed_chars >= 5
+                && input.typed_is_complete_en_word
+                && input.suffix_chars == 1
+                && input.suffix_is_ascii
+            {
+                // Hậu tố 1 chữ ASCII (`-s`/`-d`) trên từ EN >= 5 chữ đã hoàn chỉnh: tiết kiệm 0 phím.
+                180
+            } else if input.personal_count >= 2 {
+                660 + if input.typed_chars >= 4 { 70 } else { 0 }
+            } else if input.personal_count == 1 {
+                if input.typed_chars >= 3 && (input.suffix_chars >= 2 || input.candidate_count == 1)
+                {
+                    560 + if input.en_context || !input.vi_on {
+                        40
+                    } else {
+                        0
+                    }
+                } else {
+                    360
+                }
+            } else if input.suffix_starts_with_space {
+                if !input.vi_on && input.typed_chars >= 6 && input.winner_weight >= 90 {
+                    580
+                } else {
+                    200
+                }
+            } else {
+                let mut s = match input.winner_weight {
+                    95..=u32::MAX => 420,
+                    90..=94 => 380,
+                    84..=89 => 340,
+                    _ => 280,
+                };
+                if input.typed_chars >= 4 {
+                    s += 200;
+                } else if input.typed_chars == 3 {
+                    s += 110;
+                } else if input.typed_chars == 2
+                    && input.suffix_chars == 1
+                    && input.winner_weight >= 92
+                {
+                    s += 120;
+                } else if input.suffix_chars >= 2 {
+                    s -= 80;
+                }
+                if input.en_context || !input.vi_on {
+                    s += 50;
+                }
+                if input.winner_weight > input.second_weight.saturating_add(3) {
+                    s += 50;
+                }
+                if input.candidate_count == 1 {
+                    s += 60;
+                }
+                s
+            }
+        }
+    };
+
+    let penalty_deduct = i32::from(input.rejection_penalty).saturating_mul(i32::from(
+        crate::post::predict_confidence_generated::REJECTION_PENALTY_STEP,
+    ));
+    score -= penalty_deduct;
+    score.clamp(0, 1000) as u16
+}
+
+/// PRED-1: `true` khi điểm tin cậy đạt ngưỡng sinh từ `cargo xtask gen-predict-confidence`.
+pub fn ghost_meets_confidence(input: &GhostConfidenceInput) -> bool {
+    ghost_confidence_score(input)
+        >= crate::post::predict_confidence_generated::PREDICT_MIN_CONFIDENCE
 }
 
 /// P7 (vòng 54): như [`predict_prefix_candidates`] + ứng viên CÁ NHÂN
@@ -645,9 +964,9 @@ struct UnaccCompoundEntry {
 type StaticRankCmp = fn(&StaticEntry, &StaticEntry) -> std::cmp::Ordering;
 
 fn rank_single_vi(a: &StaticEntry, b: &StaticEntry) -> std::cmp::Ordering {
-    a.char_count
-        .cmp(&b.char_count)
-        .then_with(|| b.weight.cmp(&a.weight))
+    b.weight
+        .cmp(&a.weight)
+        .then_with(|| a.char_count.cmp(&b.char_count))
         .then_with(|| a.word.cmp(b.word))
 }
 
@@ -758,12 +1077,12 @@ fn lexicon() -> &'static Lexicon {
             }
         };
 
-        // Nguồn Việt: first-writer-wins trong tập Việt.
+        // Nguồn Việt: first-writer-wins trong tập Việt (giữ bậc tần suất OPUS từ vn_syllables_ranked).
         let mut vn_seen: FnvSet<&'static str> =
             FnvSet::with_capacity_and_hasher(vn_syll.len() + vn_comp.len(), FnvBuild::default());
-        for &syll in vn_syll {
+        for &(syll, weight) in vn_syllables_ranked() {
             if vn_seen.insert(syll) {
-                push(syll, syll, 90, ENTRY_FROM_VN);
+                push(syll, syll, weight, ENTRY_FROM_VN);
             }
         }
         for &(word, _, weight) in vn_comp {
@@ -964,7 +1283,7 @@ fn compare_prefix_candidates(
     a: &PrefixCandidate,
     b: &PrefixCandidate,
     has_ext: bool,
-    is_vi: bool,
+    _is_vi: bool,
 ) -> std::cmp::Ordering {
     let a_single = !a.word.contains(' ');
     let b_single = !b.word.contains(' ');
@@ -988,15 +1307,9 @@ fn compare_prefix_candidates(
         })
         .then_with(|| {
             if a_single && b_single {
-                if !is_vi {
-                    b.weight
-                        .cmp(&a.weight)
-                        .then_with(|| a.char_count.cmp(&b.char_count))
-                } else {
-                    a.char_count
-                        .cmp(&b.char_count)
-                        .then_with(|| b.weight.cmp(&a.weight))
-                }
+                b.weight
+                    .cmp(&a.weight)
+                    .then_with(|| a.char_count.cmp(&b.char_count))
             } else {
                 b.weight
                     .cmp(&a.weight)
@@ -1153,17 +1466,27 @@ fn predict_impl(
     let personal_winner = !personal_hits.is_empty();
     let personal_hits_len = personal_hits.len();
     let mut out: Vec<String> = Vec::with_capacity(limit.min(64));
+    let mut out_weights: Vec<u32> = Vec::with_capacity(limit.min(64));
     if !personal_hits.is_empty() {
         personal_hits.sort_by(|a, b| compare_prefix_candidates(a, b, has_ext, is_vi));
         for c in personal_hits.iter().take(limit) {
             out.push(c.word.to_string());
+            out_weights.push(c.weight);
         }
         if out.len() >= limit {
+            let pcount = out
+                .first()
+                .and_then(|w| personal.iter().find(|(pw, _)| pw == w))
+                .map(|(_, c)| *c)
+                .unwrap_or(PERSONAL_STRONG_MIN_COUNT);
             return (
                 out,
                 PrefixWinnerMeta {
                     personal: personal_winner,
                     personal_hits_len,
+                    personal_count: pcount,
+                    winner_weight: out_weights.first().copied().unwrap_or(0),
+                    second_weight: out_weights.get(1).copied().unwrap_or(0),
                     has_ext,
                     en_allowed,
                     from_unacc: false,
@@ -1229,7 +1552,8 @@ fn predict_impl(
                       heavy: &'static HeavyIndex,
                       skip_ext: bool,
                       rank_cmp: StaticRankCmp,
-                      out: &mut Vec<String>| {
+                      out: &mut Vec<String>,
+                      weights: &mut Vec<u32>| {
         let need = limit - out.len();
         if need == 0 {
             return;
@@ -1245,10 +1569,11 @@ fn predict_impl(
         merged.sort_unstable_by(|a, b| rank_cmp(a, b));
         for e in merged {
             out.push(e.word.to_string());
+            weights.push(e.weight);
         }
     };
 
-    let take_ext = |out: &mut Vec<String>| {
+    let take_ext = |out: &mut Vec<String>, weights: &mut Vec<u32>| {
         let need = limit - out.len();
         if need == 0 || !static_has_ext {
             return;
@@ -1275,13 +1600,14 @@ fn predict_impl(
         merged.sort_unstable_by(|a, b| rank_weight_first(a, b));
         for e in merged {
             out.push(e.word.to_string());
+            weights.push(e.weight);
         }
     };
 
     let single_rank_cmp = mode.single_rank();
 
     if has_ext {
-        take_ext(&mut out);
+        take_ext(&mut out, &mut out_weights);
         if out.len() < limit {
             take_table(
                 &lex.compounds,
@@ -1289,6 +1615,7 @@ fn predict_impl(
                 true,
                 rank_weight_first,
                 &mut out,
+                &mut out_weights,
             );
         }
         if out.len() < limit {
@@ -1298,6 +1625,7 @@ fn predict_impl(
                 false,
                 single_rank_cmp,
                 &mut out,
+                &mut out_weights,
             );
         }
     } else {
@@ -1307,6 +1635,7 @@ fn predict_impl(
             false,
             single_rank_cmp,
             &mut out,
+            &mut out_weights,
         );
         if out.len() < limit {
             take_table(
@@ -1315,6 +1644,7 @@ fn predict_impl(
                 false,
                 rank_weight_first,
                 &mut out,
+                &mut out_weights,
             );
         }
     }
@@ -1337,9 +1667,9 @@ fn predict_impl(
                 .cmp(&a_pri)
                 .then_with(|| {
                     if a.is_single && b.is_single {
-                        a.char_count
-                            .cmp(&b.char_count)
-                            .then_with(|| b.weight.cmp(&a.weight))
+                        b.weight
+                            .cmp(&a.weight)
+                            .then_with(|| a.char_count.cmp(&b.char_count))
                     } else {
                         b.weight
                             .cmp(&a.weight)
@@ -1355,6 +1685,7 @@ fn predict_impl(
         unacc.sort_unstable_by(cmp_unacc);
         for e in unacc {
             out.push(e.word.to_string());
+            out_weights.push(e.weight);
         }
     }
     let from_unacc = empty_before_unacc && !out.is_empty();
@@ -1364,6 +1695,7 @@ fn predict_impl(
     //    `ViModeVnPersonal` cần `personal_hits_len` của tầng đang thắng; `has_ext` thận trọng).
     let (mut personal_winner, mut personal_hits_len, mut has_ext_meta) =
         (personal_winner, personal_hits_len, has_ext);
+    let mut personal_strong = personal_winner;
     if out.len() < limit && !weak_hits.is_empty() {
         let weak_won = out.is_empty();
         weak_hits.sort_by(|a, b| compare_prefix_candidates(a, b, has_ext, is_vi));
@@ -1374,21 +1706,39 @@ fn predict_impl(
             }
             if !out.iter().any(|w| w == c.word.as_ref()) {
                 out.push(c.word.to_string());
+                out_weights.push(c.weight);
                 pushed += 1;
             }
         }
         if weak_won && pushed > 0 {
             personal_winner = true;
+            personal_strong = false;
             personal_hits_len = weak_hits.len();
             has_ext_meta = has_ext_meta || weak_hits.iter().any(|c| c.ext);
         }
     }
+
+    let personal_count = if personal_winner {
+        out.first()
+            .and_then(|w| personal.iter().find(|(pw, _)| pw == w))
+            .map(|(_, c)| *c)
+            .unwrap_or(if personal_strong {
+                PERSONAL_STRONG_MIN_COUNT
+            } else {
+                1
+            })
+    } else {
+        0
+    };
 
     (
         out,
         PrefixWinnerMeta {
             personal: personal_winner,
             personal_hits_len,
+            personal_count,
+            winner_weight: out_weights.first().copied().unwrap_or(0),
+            second_weight: out_weights.get(1).copied().unwrap_or(0),
             has_ext: has_ext_meta,
             en_allowed,
             from_unacc,
@@ -1419,6 +1769,10 @@ pub struct PhraseMatch {
     pub key_words: usize,
     /// RSI-4: cụm từ hồ sơ cá nhân (người dùng đã gõ), không phải bảng tĩnh.
     pub personal: bool,
+    /// PRED-1: tần suất trong hồ sơ (`0` nếu từ bảng tĩnh).
+    pub personal_count: u32,
+    /// PRED-1: trọng số nguồn tĩnh / hồ sơ của ứng viên thắng.
+    pub weight: u32,
 }
 
 /// Như [`predict_next_phrase_candidates`] nhưng trả kèm số từ của khoá khớp.
@@ -1465,8 +1819,9 @@ fn next_phrase_matches_impl(
     // Khoá dữ liệu viết kiểu dấu cũ — "cộng hoà" (kiểu mới) vẫn khớp "cộng hòa".
     let context_lower = restyle(&trimmed.to_lowercase(), DiacriticStyle::Old);
 
-    // (độ dài khoá, trọng số, dự đoán, số từ của khoá)
-    let mut matches: Vec<(usize, u32, std::borrow::Cow<'static, str>, usize, bool)> = Vec::new();
+    // (độ dài khoá, trọng số, dự đoán, số từ của khoá, personal, personal_count)
+    let mut matches: Vec<(usize, u32, std::borrow::Cow<'static, str>, usize, bool, u32)> =
+        Vec::new();
 
     // 1. Khớp cụm từ CÁ NHÂN (P7 / Dream RSI evolution):
     // Cụm từ cá nhân (2-4 từ) khớp tiền tố đuôi ngữ cảnh -> dự đoán phần còn lại với boost weight >= 100
@@ -1546,6 +1901,7 @@ fn next_phrase_matches_impl(
                             std::borrow::Cow::Owned(cont),
                             k,
                             true,
+                            (*pcount).max(1),
                         ));
                         break;
                     }
@@ -1583,12 +1939,14 @@ fn next_phrase_matches_impl(
     // call site cứng 5 nhưng đề phòng API công khai).
     let mut out: Vec<PhraseMatch> = Vec::with_capacity(limit.min(64));
     if limit <= 32 {
-        for (_, _, pred, key_words, personal) in matches {
+        for (_, weight, pred, key_words, personal, personal_count) in matches {
             if !out.iter().any(|m| m.prediction.as_ref() == pred.as_ref()) {
                 out.push(PhraseMatch {
                     prediction: pred,
                     key_words,
                     personal,
+                    personal_count,
+                    weight,
                 });
                 if out.len() >= limit {
                     break;
@@ -1597,12 +1955,14 @@ fn next_phrase_matches_impl(
         }
     } else {
         let mut seen = std::collections::HashSet::new();
-        for (_, _, pred, key_words, personal) in matches {
+        for (_, weight, pred, key_words, personal, personal_count) in matches {
             if seen.insert(pred.to_string()) {
                 out.push(PhraseMatch {
                     prediction: pred,
                     key_words,
                     personal,
+                    personal_count,
+                    weight,
                 });
                 if out.len() >= limit {
                     break;
@@ -1613,16 +1973,14 @@ fn next_phrase_matches_impl(
     out
 }
 
+type RefPrefixTuple = (usize, u32, std::borrow::Cow<'static, str>, usize, bool, u32);
+
 /// So khoá khớp đuôi ngữ cảnh **trọn từ** (trước khoá là đầu chuỗi / khoảng
 /// trắng / dấu câu). Vòng 41 (perf): nhận hàng ĐÃ parse từ OnceLock —
 /// split/parse TSV chạy một lần lúc khởi động, phần per-call chỉ còn
 /// `ends_with` + kiểm ranh giới từ. Vòng 52: gọi trên **bucket** byte-cuối
 /// (xem [`phrase_buckets`]) nên số hàng quét giảm ~20-30×.
-fn collect_phrase_matches(
-    rows: &[PhraseRow],
-    context_lower: &str,
-    out: &mut Vec<(usize, u32, std::borrow::Cow<'static, str>, usize, bool)>,
-) {
+fn collect_phrase_matches(rows: &[PhraseRow], context_lower: &str, out: &mut Vec<RefPrefixTuple>) {
     for &(key, pred, weight) in rows {
         if !context_lower.ends_with(key) {
             continue;
@@ -1642,6 +2000,7 @@ fn collect_phrase_matches(
                 std::borrow::Cow::Borrowed(pred),
                 key.split_whitespace().count(),
                 false,
+                0,
             ));
         }
     }
@@ -2005,6 +2364,7 @@ mod tests {
 
         if is_vi {
             let push_syll = |syll: &'static str,
+                             weight: u32,
                              ranked: &mut Vec<PrefixCandidate>,
                              seen: &mut std::collections::HashSet<
                 std::borrow::Cow<'static, str>,
@@ -2016,20 +2376,24 @@ mod tests {
                     word: std::borrow::Cow::Borrowed(syll),
                     exact_match: true,
                     char_count: syll.chars().count(),
-                    weight: 90,
+                    weight,
                     ext: false,
                     personal: false,
                 });
             };
+            let sorted_ranked: Vec<(&'static str, u32)> = {
+                let mut v = vn_syllables_ranked().to_vec();
+                v.sort_unstable_by(|a, b| a.0.cmp(b.0));
+                v
+            };
             for variant in [typed_lower, typed_old.as_str(), typed_new.as_str()] {
-                let sorted = vn_syllables_sorted();
-                let start = sorted.partition_point(|w| *w < variant);
-                for &syll in &sorted[start..] {
+                let start = sorted_ranked.partition_point(|w| w.0 < variant);
+                for &(syll, weight) in &sorted_ranked[start..] {
                     if !syll.starts_with(variant) {
                         break;
                     }
                     if starts(syll) {
-                        push_syll(syll, &mut ranked, &mut seen);
+                        push_syll(syll, weight, &mut ranked, &mut seen);
                     }
                 }
             }

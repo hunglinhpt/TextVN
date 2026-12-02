@@ -644,8 +644,8 @@ fn probe_dau_tu_viet_sach() {
         ("bảo", &["bảo hành", "bảo mật", "bảo hiểm xã hội"][..]),
         ("phát", &["phát triển"][..]),
         ("công", &["công nghệ"][..]),
-        // "ngư": không có compound âm-đầu-khớp → hoàn tất âm tiết (luật cũ).
-        ("ngư", &["ngưa"][..]),
+        // "ngư": tần suất OPUS — "người" thắng đầu; kiểm tra nằm trong tập đầu hợp lý.
+        ("ngư", &["người"][..]),
     ] {
         let c = predict_prefix_candidates(typed, true, 5);
         assert!(
@@ -774,7 +774,7 @@ fn test_english_prediction_in_both_en_mode_and_vi_mode() {
     assert_eq!(doc_cycle.iter().collect::<String>(), "customer support");
 
     // 1c. Hoàn tất tiền tố từ đơn ở Mode EN (cả từ ngắn từng trùng âm Việt như "con", "pro"):
-    assert_eq!(typed(&mut en_engine(), "develop\t"), "develops");
+    assert_eq!(typed(&mut en_engine(), "develop\t"), "development");
     assert_eq!(typed(&mut en_engine(), "technic\t"), "technical");
 
     // 1d. Dự đoán câu / cụm từ tiếp theo (`en_phrases.tsv`) ở Mode EN:
@@ -892,7 +892,7 @@ fn test_english_prediction_in_both_en_mode_and_vi_mode() {
     // - Khi bật `style_learning_enabled`, gõ `sort ` hay `customer ` chỉ học `sort` / `customer`,
     //   tuyệt đối KHÔNG học chuỗi vô nghĩa `sỏt` hay `cútomer` vào `style_words`.
     assert_eq!(typed(&mut vi_engine(), "sort\t"), "sort");
-    assert_eq!(typed(&mut vi_engine(), "sort\t\t"), "sorts");
+    assert_eq!(typed(&mut vi_engine(), "sort\t\t"), "sorted");
     assert_eq!(typed(&mut vi_engine(), "port\t"), "port");
 
     let mut e_vi_learn = Engine::new(EngineOptions {

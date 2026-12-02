@@ -128,6 +128,9 @@ pub fn needs_same_eval(key: &str) -> bool {
     key.starts_with("rsi_")
 }
 
+/// Ngưỡng tối thiểu cho độ chính xác chữ mờ P0-9 PRED-1 (`ghosts_good / ghosts_shown`).
+pub const MIN_GHOST_PRECISION_PCT: f64 = 35.0;
+
 /// So với bản trước: danh sách KPI tụt (rỗng = đạt).
 pub fn regressions(prev: &Kpis, prev_eval: &str, cur: &Kpis, cur_eval: &str) -> Vec<String> {
     let mut out = Vec::new();
@@ -154,6 +157,20 @@ pub fn regressions(prev: &Kpis, prev_eval: &str, cur: &Kpis, cur_eval: &str) -> 
     ] {
         if cur.get(k).copied().unwrap_or(0.0) > 0.0 {
             out.push(format!("{k} = {} (phải = 0)", cur[k]));
+        }
+    }
+    // PRED-1 (P0-9 §2): độ chính xác chữ mờ (`ghosts_good / ghosts_shown`) tối thiểu 35.0%
+    // khi cùng corpus đánh giá (hoặc đo độc lập `prev_eval` rỗng).
+    if prev_eval.is_empty() || prev_eval == cur_eval {
+        let shown = cur.get("rsi_ghosts_shown").copied().unwrap_or(0.0);
+        let good = cur.get("rsi_ghosts_good").copied().unwrap_or(0.0);
+        if shown > 0.0 {
+            let prec = 100.0 * good / shown;
+            if prec + 1e-9 < MIN_GHOST_PRECISION_PCT {
+                out.push(format!(
+                    "rsi_ghost_precision = {prec:.1}% ({good:.0}/{shown:.0}, phải >= {MIN_GHOST_PRECISION_PCT:.1}%)"
+                ));
+            }
         }
     }
     out
@@ -485,5 +502,27 @@ mod tests {
             Some("0.2.98".to_string())
         );
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn pred1_ghost_precision_gate_qa_pnb() {
+        let prev = Kpis::new();
+        // Biên đúng 35.0% (35/100) -> đạt.
+        let at_edge = k(&[("rsi_ghosts_shown", 100.0), ("rsi_ghosts_good", 35.0)]);
+        assert!(regressions(&prev, "h", &at_edge, "h").is_empty());
+
+        // Dương 40.0% (40/100) -> đạt.
+        let above = k(&[("rsi_ghosts_shown", 100.0), ("rsi_ghosts_good", 40.0)]);
+        assert!(regressions(&prev, "h", &above, "h").is_empty());
+
+        // Âm 34.9% (349/1000) -> trượt gate.
+        let below = k(&[("rsi_ghosts_shown", 1000.0), ("rsi_ghosts_good", 349.0)]);
+        let errs = regressions(&prev, "h", &below, "h");
+        assert_eq!(errs.len(), 1);
+        assert!(errs[0].contains("rsi_ghost_precision"));
+
+        // Biên 0/0 (không hiện chữ mờ nào) -> không chia 0, không trượt gate.
+        let zero = k(&[("rsi_ghosts_shown", 0.0), ("rsi_ghosts_good", 0.0)]);
+        assert!(regressions(&prev, "h", &zero, "h").is_empty());
     }
 }

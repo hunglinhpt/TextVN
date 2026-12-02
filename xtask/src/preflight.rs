@@ -213,6 +213,12 @@ const STEPS: &[Step] = &[
         optional: false,
     },
     Step {
+        name: "check-predict-confidence",
+        guards: "PRED-1 (G22): ngưỡng/trọng số trong predict_confidence_generated.rs phải khớp bản sinh từ corpus/dev (`cargo xtask gen-predict-confidence`)",
+        argv: &["cargo", "run", "-q", "-p", "xtask", "--", "check-predict-confidence"],
+        optional: false,
+    },
+    Step {
         name: "perf",
         guards: "hồi quy hiệu năng so baseline (baseline phải re-record từ CI)",
         argv: &[

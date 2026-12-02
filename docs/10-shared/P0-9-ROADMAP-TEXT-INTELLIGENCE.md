@@ -29,14 +29,10 @@
 
 ## 2. Cải tiến tính năng hiện có (sau plan cũ)
 
-### PRED-1 · Chữ mờ chỉ hiện khi đủ tự tin (precision 17,6 % ⇒ ≥ 35 %, KSR không tụt)
+### PRED-1 · Chữ mờ chỉ hiện khi đủ tự tin (precision 17,6 % ⇒ ≥ 35 %, KSR không tụt) (DONE)
 - **Vì sao:** chữ mờ sai là nhiễu (mắt phải bỏ qua 2241 lần trên corpus); IME tốt nhất hiện ÍT nhưng ĐÚNG.
-- **Giải pháp:** điểm tin cậy cho từng ứng viên (tần suất frecency, độ dài phần nối, khớp ngữ cảnh 2 từ trước, ngôn ngữ
-  của từ — RSI-7) ⇒ ngưỡng hiện học từ chính bench Dream RSI (`tools/bench dream-rsi`): chọn ngưỡng tối đa hoá
-  `KSR − λ·nhiễu`; ngưỡng là dữ liệu sinh (`cargo xtask gen-*`), không hằng số tay. Người dùng đã từ chối một gợi ý ở ngữ
-  cảnh đó (bảng phạt RSI-5) ⇒ hạ điểm.
-- **Đo / gate:** `quality-score` thêm gate precision ≥ 35 % và KSR không tụt (G19c); test biên ngưỡng (đúng ngưỡng hiện,
-  dưới 1 bậc không hiện).
+- **Giải pháp đã cài (`core/src/post/predict.rs`, `restore_en.rs`, `xtask/src/gen_predict_confidence.rs`):** điểm tin cậy `[0..=1000]` trên 0 cấp phát heap (`ghost_confidence_score`: bậc tần suất OPUS/EN corpus + chênh lệch `winner_weight - second_weight` + độ dài tiền tố/phần nối + ngưỡng cụm từ + phạt từ chối RSI-5 `REJECTION_PENALTY_STEP=25`, chặn hậu tố 1 chữ ASCII vô nghĩa và cụm câu tĩnh dài) ⇒ ngưỡng sinh tự động `PREDICT_MIN_CONFIDENCE = 530` từ `cargo xtask gen-predict-confidence` trên `corpus/dev/*.txt` (không đụng `corpus/eval/`); `check-predict-confidence` trong preflight; giữ Tab chủ động R2-120/RSI-4.
+- **Đo / gate (`dream-rsi`, `quality-score` G19c `MIN_GHOST_PRECISION_PCT = 35.0`):** `precision@ghost` **17,6 % ⇒ 36,7 %** (`452/1231`), nhiễu **2241 ⇒ 779 (-65 %)**, `saved_keys` **687 ⇒ 786** (VI **524 ⇒ 568**, EN **145 ⇒ 197**, bench **18 ⇒ 21**), `accepts` **395 ⇒ 403**, học cá nhân `learn_vi` **403→491 ⇒ 598→698**, `learn_en` **142→359 ⇒ 230→430**, `invariant_breaks = 0`, `diverged = 0`; QA-PNB trong `core/tests/pred_1_confidence.rs`.
 
 ### PRED-2 · Hoàn tất cụm từ + từ ghép theo hồ sơ (KSR 7,3 % ⇒ ≥ 10 %)
 - Cụm 2–4 từ người dùng hay gõ (đã học trong hồ sơ, `valid_style_text` ≤ 4 từ) được đề xuất NỐI TIẾP sau khi chấp nhận một

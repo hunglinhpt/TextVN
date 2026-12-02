@@ -11,6 +11,7 @@ pub mod emoji_catalog;
 pub mod r#macro;
 pub mod number_vn;
 pub mod predict;
+pub mod predict_confidence_generated;
 pub mod quick_telex;
 pub mod rejection;
 pub mod restore_en;

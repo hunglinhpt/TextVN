@@ -207,8 +207,9 @@ fn fuzz(seed: u64, inj_pct: u64, mod_pct: u64) -> (u64, u64) {
 #[test]
 fn loop3_audit_fuzz_phim_thuong() {
     let (checks, shifts) = fuzz(0x5eed_1007, 0, 0);
+    // PRED-1: ngưỡng tin cậy ẩn bớt chữ mờ nhiễu nên số lần shift ít hơn (~967 vs >1000).
     assert!(
-        checks > 80_000 && shifts > 1_000,
+        checks > 80_000 && shifts > 500,
         "checks {checks} shifts {shifts}"
     );
 }

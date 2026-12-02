@@ -370,6 +370,18 @@ fn loop4_pure_peek_matches_real_tab_100_percent() {
                         Some(g.as_str()),
                         "{label}/{seq} bước {idx}: Tab thật lệch peek (real={real_ghost:?}, peek={g:?})"
                     );
+                } else if let Some((cand_g, score)) = e.peek_completion_with_score() {
+                    // PRED-1 (mở rộng RSI-4): chữ mờ bị ẩn vì điểm tin cậy dưới ngưỡng, nhưng ứng viên
+                    // nền của peek vẫn khớp Tab thật 100% (chống lệch LOOP-4).
+                    assert!(
+                        score < textvn_core::post::predict_confidence_generated::PREDICT_MIN_CONFIDENCE,
+                        "{label}/{seq} bước {idx}: peek ẩn nhưng score={score} >= ngưỡng"
+                    );
+                    assert_eq!(
+                        real_ghost.as_deref(),
+                        Some(cand_g.as_str()),
+                        "{label}/{seq} bước {idx}: Tab thật lệch ứng viên nền của peek (real={real_ghost:?}, cand={cand_g:?})"
+                    );
                 } else if !doc.last().is_some_and(|c| c.is_whitespace()) {
                     // RSI-4 (chủ repo 2026-11-29): ngay sau dấu cách người dùng tự gõ, chữ mờ cụm bảng
                     // tĩnh bị ẩn (ngưỡng tin cậy) nhưng Tab vẫn chèn như R2-120 — ngoại lệ DUY NHẤT.

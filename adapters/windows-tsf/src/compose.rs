@@ -632,9 +632,9 @@ mod tests {
         let mut doc = Doc::default();
         type_str(&mut doc, &mut eng, "devel");
         assert_eq!(doc.text(), "devel");
-        assert_eq!(eng.peek_completion().as_deref(), Some("op"));
+        assert_eq!(eng.peek_completion().as_deref(), Some("opment"));
         press(&mut doc, &mut eng, vk::TAB, 0);
-        assert_eq!(doc.text(), "develop");
+        assert_eq!(doc.text(), "development");
     }
 
     // ====================================================================

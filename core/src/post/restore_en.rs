@@ -295,6 +295,11 @@ pub(crate) fn en_words10k_contains(word: &str) -> bool {
     en_words10k_sorted().binary_search(&word).is_ok()
 }
 
+/// Từ có phải từ tiếng Anh đã hoàn chỉnh (en_common / en_freq / en_words10k) không.
+pub(crate) fn is_complete_en_word(lower: &str) -> bool {
+    is_known_en_word(lower) || en_words10k_contains(lower)
+}
+
 /// Bản đã sắp của `en_common`/`en_freq3000`: `complete_word_candidates` chạy mỗi phím
 /// qua `peek_completion` nên tìm theo tiền tố thay vì quét cả danh sách (R2-150).
 fn en_common_sorted() -> &'static [&'static str] {
@@ -302,9 +307,61 @@ fn en_common_sorted() -> &'static [&'static str] {
     CACHE.get_or_init(|| sorted_copy(en_common_lines()))
 }
 
-fn en_freq_sorted() -> &'static [&'static str] {
-    static CACHE: OnceLock<Vec<&'static str>> = OnceLock::new();
-    CACHE.get_or_init(|| sorted_copy(en_freq_lines()))
+fn en_freq_ranked() -> &'static [(&'static str, u32)] {
+    static CACHE: OnceLock<Vec<(&'static str, u32)>> = OnceLock::new();
+    CACHE.get_or_init(|| {
+        let mut v: Vec<(&'static str, u32)> = en_freq_lines()
+            .iter()
+            .enumerate()
+            .map(|(rank, &w)| {
+                let weight = match rank {
+                    0..150 => 98,
+                    150..500 => 95,
+                    500..1200 => 92,
+                    1200..2200 => 88,
+                    _ => 84,
+                };
+                (w, weight)
+            })
+            .collect();
+        v.sort_unstable_by(|a, b| a.0.cmp(b.0));
+        v
+    })
+}
+
+fn en_words10k_ranked() -> &'static [(&'static str, u32)] {
+    static CACHE: OnceLock<Vec<(&'static str, u32)>> = OnceLock::new();
+    CACHE.get_or_init(|| {
+        let mut v: Vec<(&'static str, u32)> = EN_WORDS_10K_DATA
+            .lines()
+            .map(str::trim)
+            .filter(|l| !l.is_empty() && !l.starts_with('#'))
+            .enumerate()
+            .map(|(rank, w)| {
+                let weight = match rank {
+                    0..500 => 94,
+                    500..1500 => 90,
+                    1500..3500 => 84,
+                    3500..6500 => 76,
+                    _ => 68,
+                };
+                (w, weight)
+            })
+            .collect();
+        v.sort_unstable_by(|a, b| a.0.cmp(b.0));
+        v
+    })
+}
+
+fn with_prefix_ranked<'a>(
+    sorted: &'a [(&'static str, u32)],
+    prefix: &'a str,
+) -> impl Iterator<Item = (&'static str, u32)> + 'a {
+    let start = sorted.partition_point(|&(w, _)| w < prefix);
+    sorted[start..]
+        .iter()
+        .copied()
+        .take_while(move |&(w, _)| w.starts_with(prefix))
 }
 
 fn sorted_copy(lines: &[&'static str]) -> Vec<&'static str> {
@@ -1095,6 +1152,9 @@ pub fn has_en_context(sentence: &str) -> bool {
 pub(crate) struct EnWinnerMeta {
     pub tier: u8,
     pub allow_full_en: bool,
+    pub winner_weight: u32,
+    pub second_weight: u32,
+    pub personal_count: u32,
 }
 
 /// LOOP-3: kiểm tra O(1) xem `word_lower` có phải từ đầu của một từ ghép trong
@@ -1187,8 +1247,8 @@ pub(crate) fn complete_word_candidates_with_meta(
             || (en_context && folded_lower == typed_lower && !space_mode)
     };
 
-    // (tier, primary_ord, neg_weight, canon_word)
-    let mut cands: Vec<(u8, usize, i32, String)> = Vec::new();
+    // (tier, primary_ord, neg_weight, personal_count, canon_word)
+    let mut cands: Vec<(u8, usize, i32, u32, String)> = Vec::new();
     let mut seen: HashSet<String> = HashSet::new();
 
     let canonicalize = |w: &str| -> String {
@@ -1212,7 +1272,7 @@ pub(crate) fn complete_word_candidates_with_meta(
         && (is_known_en_word(typed_lower) || en_words10k_contains(typed_lower))
         && seen.insert(typed_lower.to_string())
     {
-        cands.push((0, 0, i32::MIN, typed_lower.to_string()));
+        cands.push((0, 0, i32::MIN, 0, typed_lower.to_string()));
     }
 
     // Tier 0: Từ cá nhân học được (Dream RSI style_words + english_words).
@@ -1248,7 +1308,13 @@ pub(crate) fn complete_word_candidates_with_meta(
             0
         };
         if seen.insert(w.clone()) {
-            cands.push((0, w.len(), -((*count).min(1000) as i32) - recency, w));
+            cands.push((
+                0,
+                w.len(),
+                -((*count).min(1000) as i32) - recency,
+                *count,
+                w,
+            ));
         }
     }
     for ew in english_words {
@@ -1263,7 +1329,7 @@ pub(crate) fn complete_word_candidates_with_meta(
         }
         let w = trimmed.to_lowercase();
         if w.len() > typed_lower.len() && w.starts_with(typed_lower) && seen.insert(w.clone()) {
-            cands.push((0, w.len(), -1, w));
+            cands.push((0, w.len(), -1, 1, w));
         }
     }
 
@@ -1280,32 +1346,20 @@ pub(crate) fn complete_word_candidates_with_meta(
                     let is_ext = comp.split(' ').next() == Some(typed_lower);
                     let tier = if is_ext { 1 } else { 3 };
                     if seen.insert(comp.to_string()) {
-                        cands.push((tier, comp.len(), -(weight as i32), comp.to_string()));
+                        cands.push((tier, comp.len(), -(weight as i32), 0, comp.to_string()));
                     }
                 }
             }
         }
     }
 
-    // Tier 2: Từ đơn tiếng Anh (giữ nguyên thứ tự ngắn nhất trước của `complete_word`).
+    // Tier 2: Từ đơn tiếng Anh — xếp hạng theo tần suất corpus (`en_freq3000`/`en_words10k`) rồi ngắn hơn trước.
     // RSI-7: en_common cũng thuộc cổng ngôn ngữ — chính danh sách ~153 từ restore
     // này sinh phần lớn nhiễu VI ("guys", "horse", "bars", "law", "town" đều ở đây).
-    if !vn_only_prefix {
-        for l in with_prefix(en_common_sorted(), typed_lower) {
-            if l.len() > typed_lower.len() && seen.insert(l.to_string()) {
-                cands.push((2, l.len(), -70, l.to_string()));
-            }
-        }
-    }
     if allow_full_en {
-        for l in with_prefix(en_freq_sorted(), typed_lower) {
+        for (l, w) in with_prefix_ranked(en_freq_ranked(), typed_lower) {
             if l.len() > typed_lower.len() && seen.insert(l.to_string()) {
-                cands.push((2, l.len(), -60, l.to_string()));
-            }
-        }
-        for l in with_prefix(en_words10k_sorted(), typed_lower) {
-            if l.len() > typed_lower.len() && seen.insert(l.to_string()) {
-                cands.push((2, l.len(), -55, l.to_string()));
+                cands.push((2, l.len(), -(w as i32), 0, l.to_string()));
             }
         }
         for t in TECH_BUSINESS_TERMS {
@@ -1314,7 +1368,21 @@ pub(crate) fn complete_word_candidates_with_meta(
                 .get(..typed_lower.len())
                 .is_some_and(|head| head.eq_ignore_ascii_case(typed_lower.as_bytes()));
             if starts && t.len() > typed_lower.len() && seen.insert(t.to_lowercase()) {
-                cands.push((2, t.len(), -85, (*t).to_string()));
+                cands.push((2, t.len(), -86, 0, (*t).to_string()));
+            }
+        }
+    }
+    if !vn_only_prefix {
+        for l in with_prefix(en_common_sorted(), typed_lower) {
+            if l.len() > typed_lower.len() && seen.insert(l.to_string()) {
+                cands.push((2, l.len(), -80, 0, l.to_string()));
+            }
+        }
+    }
+    if allow_full_en {
+        for (l, w) in with_prefix_ranked(en_words10k_ranked(), typed_lower) {
+            if l.len() > typed_lower.len() && seen.insert(l.to_string()) {
+                cands.push((2, l.len(), -(w as i32), 0, l.to_string()));
             }
         }
     }
@@ -1330,30 +1398,43 @@ pub(crate) fn complete_word_candidates_with_meta(
             0 | 1 | 3 => {
                 a.2.cmp(&b.2)
                     .then_with(|| a.1.cmp(&b.1))
-                    .then_with(|| lex(&a.3, &b.3))
+                    .then_with(|| lex(&a.4, &b.4))
             }
-            // Tier 2 (từ đơn): ngắn hơn trước, rồi weight
+            // Tier 2 (từ đơn): weight tần suất cao hơn trước, rồi ngắn hơn trước
             _ => {
-                a.1.cmp(&b.1)
-                    .then_with(|| a.2.cmp(&b.2))
-                    .then_with(|| lex(&a.3, &b.3))
+                a.2.cmp(&b.2)
+                    .then_with(|| a.1.cmp(&b.1))
+                    .then_with(|| lex(&a.4, &b.4))
             }
         })
     });
 
     let top_tier = cands.first().map_or(u8::MAX, |c| c.0);
+    let weight_of = |c: &(u8, usize, i32, u32, String)| -> u32 {
+        if c.2 == i32::MIN {
+            100
+        } else {
+            (-c.2).max(0) as u32
+        }
+    };
+    let winner_weight = cands.first().map_or(0, weight_of);
+    let second_weight = cands.get(1).map_or(0, weight_of);
+    let personal_count = cands.first().map_or(0, |c| c.3);
 
     // Tra dạng viết chuẩn chỉ cho vài ứng viên giữ lại, không cho cả tập khớp tiền tố.
     let out = cands
         .into_iter()
         .take(limit)
-        .map(|c| canonicalize(&c.3))
+        .map(|c| canonicalize(&c.4))
         .collect();
     (
         out,
         EnWinnerMeta {
             tier: top_tier,
             allow_full_en,
+            winner_weight,
+            second_weight,
+            personal_count,
         },
     )
 }

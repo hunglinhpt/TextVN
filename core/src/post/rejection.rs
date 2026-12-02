@@ -207,6 +207,30 @@ impl RejectionTable {
         })
     }
 
+    /// PRED-1: trả điểm phạt hiệu dụng hiện tại (`0..=MAX_PENALTY`, đã cộng dồn decay)
+    /// cho cặp `(context_lower, candidate_lower)` mà không cấp phát bộ nhớ.
+    pub fn penalty_for(&self, context_lower: &str, candidate_lower: &str) -> u16 {
+        if self.entries.is_empty() {
+            return 0;
+        }
+        self.entries
+            .iter()
+            .find(|e| e.context == context_lower && e.candidate == candidate_lower)
+            .map(|e| self.effective_penalty(e))
+            .unwrap_or(0)
+    }
+
+    /// PRED-1 + LOOP-3: trả `true` nếu `candidate_lower` còn bất kỳ điểm phạt hiệu dụng `> 0`
+    /// ở ngữ cảnh nào — giúp `try_shift_ghost` không bỏ sót khấu trừ điểm tin cậy RSI-5.
+    pub fn has_any_penalty_for_candidate(&self, candidate_lower: &str) -> bool {
+        if self.entries.is_empty() {
+            return false;
+        }
+        self.entries
+            .iter()
+            .any(|e| e.candidate == candidate_lower && self.effective_penalty(e) > 0)
+    }
+
     fn record_penalty(&mut self, context: &str, candidate: &str, weight: u16) -> bool {
         if weight == 0 || !valid_key(context) || !valid_key(candidate) {
             return false;
@@ -522,5 +546,23 @@ mod tests {
         ]);
         assert!(loaded.is_suppressed("re", "release"));
         assert_eq!(loaded.snapshot(), vec![("re".into(), "release".into(), 6)]);
+    }
+
+    #[test]
+    fn pred1_penalty_for_tracks_ignore_and_decay() {
+        let mut t = RejectionTable::new();
+        assert_eq!(t.penalty_for("re", "release"), 0);
+        assert!(!t.has_any_penalty_for_candidate("release"));
+
+        t.record_ignore("re", "release");
+        t.record_ignore("re", "release");
+        assert_eq!(t.penalty_for("re", "release"), 2);
+        assert!(t.has_any_penalty_for_candidate("release"));
+        assert_eq!(t.penalty_for("other", "release"), 0);
+
+        for _ in 0..DECAY_INTERVAL_TICKS {
+            t.tick();
+        }
+        assert_eq!(t.penalty_for("re", "release"), 1);
     }
 }

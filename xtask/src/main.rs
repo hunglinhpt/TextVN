@@ -24,6 +24,7 @@ mod eval_leak;
 mod gen_en_office_data;
 mod gen_en_phrases;
 mod gen_mac_corpus;
+mod gen_predict_confidence;
 mod gen_ui;
 mod gen_vn_phrases;
 mod gen_vocab;
@@ -105,6 +106,10 @@ fn main() -> ExitCode {
         "check-win-corpus" => gen_win_corpus::run(false),
         "gen-mac-corpus" => gen_mac_corpus::run(true),
         "check-mac-corpus" => gen_mac_corpus::run(false),
+        "gen-predict-confidence" => {
+            gen_predict_confidence::run(true, args.iter().any(|a| a == "--report"))
+        }
+        "check-predict-confidence" => gen_predict_confidence::run(false, false),
         "check-mac-targets" => check_mac_targets::run(),
         "check-version-sync" => check_version_sync::run(),
         // Gate hygiene — bản Rust thay .github/scripts/*.py (E59).
@@ -174,6 +179,8 @@ fn usage() -> &'static str {
      cargo xtask check-win-corpus   # kiểm tra corpus/win/*.keys có khớp chuẩn\n  \
      cargo xtask gen-mac-corpus     # sinh corpus/mac/*.keys (MAC-006)\n  \
      cargo xtask check-mac-corpus   # kiểm tra corpus/mac/*.keys có khớp chuẩn\n  \
+     cargo xtask gen-predict-confidence [--report] # PRED-1: tối ưu ngưỡng chữ mờ trên corpus/dev\n  \
+     cargo xtask check-predict-confidence # PRED-1: kiểm tra bản sinh ngưỡng chữ mờ khớp nguồn\n  \
      cargo xtask check-mac-targets  # kiểm tra tools/mac/targets/*.json (MAC-061)\n  \
      cargo xtask trace-diff         # SF-1f: so 3 vết (tsf/linux/mac) + gate drift TSF\n  \
      cargo xtask check-version-sync # mọi chỗ ghi version tay khớp Cargo.toml\n  \

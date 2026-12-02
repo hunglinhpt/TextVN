@@ -108,6 +108,14 @@ impl Outcome {
     }
 }
 
+type PeekCandidateFull = (
+    Option<String>,
+    GhostSource,
+    Option<(String, String)>,
+    u16,
+    Option<post::predict::GhostConfidenceInput>,
+);
+
 // ============================================================
 // P11 — Math Engine hook (logic thuần nằm ở textvn-math; core chỉ
 // nối pipeline: treo tiếng Việt trong math span, commit tail, Dream RSI).
@@ -601,6 +609,8 @@ pub struct Engine {
     has_personal_3word_phrases: bool,
     /// RSI-5 (P0-8 §6 M4): bảng phạt từ chối/bỏ qua `(ngữ cảnh, ứng viên)` có bán rã tất định.
     rejections: post::rejection::RejectionTable,
+    /// PRED-1: ngưỡng tin cậy hiệu lực cho chữ mờ & plain `Tab` (mặc định `PREDICT_MIN_CONFIDENCE`).
+    predict_min_confidence: u16,
 }
 
 thread_local! {
@@ -629,9 +639,13 @@ enum PhraseAsk {
 enum GhostSource {
     #[default]
     Unshiftable,
-    EnModeTier0,
+    EnModeTier0 {
+        weak: bool,
+    },
     EnModeStatic,
-    ViModeEnTier0,
+    ViModeEnTier0 {
+        weak: bool,
+    },
     ViModeEnStatic {
         en_context: bool,
     },
@@ -765,6 +779,9 @@ struct NextPhrasePlan {
     last_word: String,
     reject_context: String,
     had_leading_space: bool,
+    key_words: usize,
+    personal_count: u32,
+    winner_weight: u32,
 }
 
 struct VnCompletePlan {
@@ -777,6 +794,10 @@ struct VnCompletePlan {
     reject_context: String,
     typed_char_len: usize,
     ghost_source: GhostSource,
+    personal_count: u32,
+    winner_weight: u32,
+    second_weight: u32,
+    en_context: bool,
 }
 
 struct EnCompletePlan {
@@ -789,12 +810,19 @@ struct EnCompletePlan {
     reject_context: String,
     saved: usize,
     ghost_source: GhostSource,
+    personal_count: u32,
+    winner_weight: u32,
+    second_weight: u32,
+    typed_is_complete_en_word: bool,
+    en_context: bool,
 }
 
 struct ShiftPre {
     ch: char,
     source: GhostSource,
     vi_on: bool,
+    rest_chars_1: bool,
+    rest_ascii: bool,
     old_recent_len: usize,
     old_word_active: bool,
     old_display_len: usize,
@@ -1086,6 +1114,7 @@ impl Engine {
             style_scratch: StyleScratch::default(),
             has_personal_3word_phrases,
             rejections,
+            predict_min_confidence: post::predict_confidence_generated::PREDICT_MIN_CONFIDENCE,
             math: MathEngine::new(math_config),
             math_profile: textvn_math::AppProfile::unknown(),
         }
@@ -1922,6 +1951,29 @@ impl Engine {
         self.compute_peek_completion().0
     }
 
+    /// PRED-1 (cho `xtask gen-predict-confidence` / `textvn-core` test): trả `(ghost, score)`
+    /// trước khi cắt theo `PREDICT_MIN_CONFIDENCE` — cùng nguồn sự thật với `peek_completion`.
+    #[doc(hidden)]
+    pub fn peek_completion_with_score(&self) -> Option<(String, u16)> {
+        if !self.opts.suggest_vn_complete {
+            return None;
+        }
+        let (ghost, _, _, score) = self.compute_peek_candidate();
+        ghost.map(|g| (g, score))
+    }
+
+    /// PRED-1: trả đầy đủ `(ghost, Option<GhostConfidenceInput>, score)` cho phân tích trên `corpus/dev/`.
+    #[doc(hidden)]
+    pub fn peek_confidence_debug(
+        &self,
+    ) -> Option<(String, Option<post::predict::GhostConfidenceInput>, u16)> {
+        if !self.opts.suggest_vn_complete {
+            return None;
+        }
+        let (ghost, _, _, score, input) = self.compute_peek_candidate_full();
+        ghost.map(|g| (g, input, score))
+    }
+
     fn invalidate_ghost_cache(&self) {
         let mut c = self.ghost_cache.0.borrow_mut();
         if c.valid {
@@ -2050,7 +2102,144 @@ impl Engine {
         None
     }
 
+    /// PRED-1: cho phép `xtask gen-predict-confidence` quét ngưỡng trên tập dev qua đúng luật `Tab == peek`.
+    #[doc(hidden)]
+    pub fn set_predict_min_confidence_override(&mut self, min: u16) {
+        self.predict_min_confidence = min;
+        self.invalidate_ghost_cache();
+    }
+
     fn compute_peek_completion(&self) -> (Option<String>, GhostSource, Option<(String, String)>) {
+        let (ghost, source, shown, score) = self.compute_peek_candidate();
+        if score >= self.predict_min_confidence {
+            (ghost, source, shown)
+        } else {
+            (None, GhostSource::Unshiftable, None)
+        }
+    }
+
+    fn compute_peek_candidate(
+        &self,
+    ) -> (Option<String>, GhostSource, Option<(String, String)>, u16) {
+        let (g, s, sh, sc, _) = self.compute_peek_candidate_full();
+        (g, s, sh, sc)
+    }
+
+    fn confidence_for_next_phrase(
+        &self,
+        plan: &NextPhrasePlan,
+        ghost: &str,
+        is_chained: bool,
+        vi_on: bool,
+    ) -> (u16, post::predict::GhostConfidenceInput, String) {
+        let cand_lower = plan.candidates[0].to_lowercase();
+        let penalty = self
+            .rejections
+            .penalty_for(&plan.reject_context, &cand_lower);
+        let input = post::predict::GhostConfidenceInput {
+            kind: if plan.key_words >= 2 {
+                post::predict::GhostKind::PhraseMultiWord
+            } else {
+                post::predict::GhostKind::PhraseOneWord
+            },
+            typed_chars: plan.last_word.chars().count(),
+            suffix_chars: ghost.chars().count(),
+            suffix_starts_with_space: ghost.starts_with(' '),
+            suffix_is_ascii: ghost.is_ascii(),
+            suffix_words: ghost.split_whitespace().count(),
+            has_diacritic: !plan.last_word.is_ascii(),
+            typed_is_valid_vn_syllable: false,
+            typed_is_complete_en_word: false,
+            candidate_count: plan.candidates.len(),
+            personal_count: plan.personal_count,
+            winner_weight: plan.winner_weight,
+            second_weight: 0,
+            key_words: plan.key_words,
+            is_chained,
+            vi_on,
+            en_context: false,
+            rejection_penalty: penalty,
+        };
+        let score = post::predict::ghost_confidence_score(&input);
+        (score, input, cand_lower)
+    }
+
+    fn confidence_for_vn_complete(
+        &self,
+        plan: &VnCompletePlan,
+        ghost: &str,
+        vi_on: bool,
+    ) -> (u16, post::predict::GhostConfidenceInput, String) {
+        let cand_lower = plan.completion.to_lowercase();
+        let penalty = self
+            .rejections
+            .penalty_for(&plan.reject_context, &cand_lower);
+        let kind = if plan.personal_count >= post::predict::PERSONAL_STRONG_MIN_COUNT {
+            post::predict::GhostKind::VnPersonalStrong
+        } else if plan.personal_count == 1 {
+            post::predict::GhostKind::VnPersonalWeak
+        } else {
+            post::predict::GhostKind::VnStaticPrefix
+        };
+        let input = post::predict::GhostConfidenceInput {
+            kind,
+            typed_chars: plan.typed_char_len,
+            suffix_chars: ghost.chars().count(),
+            suffix_starts_with_space: ghost.starts_with(' '),
+            suffix_is_ascii: ghost.is_ascii(),
+            suffix_words: ghost.split_whitespace().count(),
+            has_diacritic: !plan.reject_context.is_ascii(),
+            typed_is_valid_vn_syllable: validate::is_valid_word(&self.word.display),
+            typed_is_complete_en_word: false,
+            candidate_count: plan.all_candidates.len(),
+            personal_count: plan.personal_count,
+            winner_weight: plan.winner_weight,
+            second_weight: plan.second_weight,
+            key_words: 1,
+            is_chained: false,
+            vi_on,
+            en_context: plan.en_context,
+            rejection_penalty: penalty,
+        };
+        let score = post::predict::ghost_confidence_score(&input);
+        (score, input, cand_lower)
+    }
+
+    fn confidence_for_en_complete(
+        &self,
+        plan: &EnCompletePlan,
+        ghost: &str,
+        vi_on: bool,
+    ) -> (u16, post::predict::GhostConfidenceInput, String) {
+        let cand_lower = plan.completion.to_lowercase();
+        let penalty = self
+            .rejections
+            .penalty_for(&plan.reject_context, &cand_lower);
+        let input = post::predict::GhostConfidenceInput {
+            kind: post::predict::GhostKind::EnPrefix,
+            typed_chars: plan.typed.chars().count(),
+            suffix_chars: ghost.chars().count(),
+            suffix_starts_with_space: ghost.starts_with(' '),
+            suffix_is_ascii: ghost.is_ascii(),
+            suffix_words: ghost.split_whitespace().count(),
+            has_diacritic: false,
+            typed_is_valid_vn_syllable: false,
+            typed_is_complete_en_word: plan.typed_is_complete_en_word,
+            candidate_count: plan.candidates.len(),
+            personal_count: plan.personal_count,
+            winner_weight: plan.winner_weight,
+            second_weight: plan.second_weight,
+            key_words: 1,
+            is_chained: false,
+            vi_on,
+            en_context: plan.en_context,
+            rejection_penalty: penalty,
+        };
+        let score = post::predict::ghost_confidence_score(&input);
+        (score, input, cand_lower)
+    }
+
+    fn compute_peek_candidate_full(&self) -> PeekCandidateFull {
         let tab = KeyEvent {
             vk: keymap::vk::TAB,
             ch: '\t' as u32,
@@ -2059,7 +2248,7 @@ impl Engine {
         };
         if self.opts.math.enabled {
             if let Some(ghost) = self.peek_math_tab(&tab) {
-                return (ghost, GhostSource::Unshiftable, None);
+                return (ghost, GhostSource::Unshiftable, None, 1000, None);
             }
         }
         let strategy = self.strategy();
@@ -2086,25 +2275,30 @@ impl Engine {
         if self.last_predict.is_some() {
             if let Some((del, insert, _)) = self.resolve_macro(&tab, strategy, vi_on) {
                 if let Some(ghost) = appended_part(&self.recent, del as u16, &insert) {
-                    return (Some(ghost), GhostSource::Unshiftable, None);
+                    return (Some(ghost), GhostSource::Unshiftable, None, 1000, None);
                 }
             }
             if !passthrough_only {
                 if let Some(plan) = format_pm(&mut cached_pm, 2) {
                     if let Some(ghost) = appended_part(&self.recent, plan.delete, &plan.out) {
-                        let shown = track_ignore.then(|| {
-                            (
-                                plan.reject_context.clone(),
-                                plan.candidates[0].to_lowercase(),
-                            )
-                        });
-                        return (Some(ghost), GhostSource::Unshiftable, shown);
+                        let (score, input, cand_lower) =
+                            self.confidence_for_next_phrase(&plan, &ghost, true, vi_on);
+                        let shown = track_ignore.then(|| (plan.reject_context.clone(), cand_lower));
+                        return (
+                            Some(ghost),
+                            GhostSource::Unshiftable,
+                            shown,
+                            score,
+                            Some(input),
+                        );
                     }
                 }
                 if let Some(cycle) = self.resolve_cycle_predict() {
                     return (
                         appended_part(&self.recent, cycle.delete, &cycle.out),
                         GhostSource::Unshiftable,
+                        None,
+                        1000,
                         None,
                     );
                 }
@@ -2117,43 +2311,81 @@ impl Engine {
                 appended_part(&self.recent, del as u16, &insert),
                 GhostSource::Unshiftable,
                 None,
+                1000,
+                None,
             );
         }
 
         // Bước C: đường dự đoán thuần (`&self`, 0 `Engine::clone`).
         if passthrough_only {
-            return (None, GhostSource::Unshiftable, None);
+            return (None, GhostSource::Unshiftable, None, 0, None);
         }
         if let Some(plan) = format_pm(&mut cached_pm, 2) {
             let ghost = appended_part(&self.recent, plan.delete, &plan.out);
-            let shown = (track_ignore && ghost.is_some())
-                .then(|| (plan.reject_context, plan.candidates[0].to_lowercase()));
-            return (ghost, GhostSource::Unshiftable, shown);
+            let Some(ghost) = ghost else {
+                return (None, GhostSource::Unshiftable, None, 0, None);
+            };
+            let (score, input, cand_lower) =
+                self.confidence_for_next_phrase(&plan, &ghost, false, vi_on);
+            let shown = track_ignore.then_some((plan.reject_context, cand_lower));
+            return (
+                Some(ghost),
+                GhostSource::Unshiftable,
+                shown,
+                score,
+                Some(input),
+            );
         }
         if !word_cleared {
             if let Some(plan) = self.resolve_vn_complete(&tab, vi_on, None) {
-                let ghost = appended_part(&self.recent, plan.delete, &plan.out);
-                let shown =
-                    (track_ignore && ghost.is_some() && plan.reject_context.chars().count() >= 3)
-                        .then(|| (plan.reject_context, plan.completion.to_lowercase()));
-                return (ghost, plan.ghost_source, shown);
+                let Some(ghost) = appended_part(&self.recent, plan.delete, &plan.out) else {
+                    return (None, GhostSource::Unshiftable, None, 0, None);
+                };
+                let (score, input, cand_lower) =
+                    self.confidence_for_vn_complete(&plan, &ghost, vi_on);
+                let mut source = plan.ghost_source;
+                if !self.rejections.is_empty()
+                    && self.rejections.has_any_penalty_for_candidate(&cand_lower)
+                {
+                    source = GhostSource::Unshiftable;
+                }
+                let shown = (track_ignore && plan.reject_context.chars().count() >= 3)
+                    .then_some((plan.reject_context, cand_lower));
+                return (Some(ghost), source, shown, score, Some(input));
             }
         }
         if let Some(plan) = self.resolve_english_complete(&tab, vi_on, None) {
-            let ghost = appended_part(&self.recent, plan.delete, &plan.out);
-            let shown =
-                (track_ignore && ghost.is_some() && plan.reject_context.chars().count() >= 3)
-                    .then(|| (plan.reject_context, plan.completion.to_lowercase()));
-            return (ghost, plan.ghost_source, shown);
+            let Some(ghost) = appended_part(&self.recent, plan.delete, &plan.out) else {
+                return (None, GhostSource::Unshiftable, None, 0, None);
+            };
+            let (score, input, cand_lower) = self.confidence_for_en_complete(&plan, &ghost, vi_on);
+            let mut source = plan.ghost_source;
+            if !self.rejections.is_empty()
+                && self.rejections.has_any_penalty_for_candidate(&cand_lower)
+            {
+                source = GhostSource::Unshiftable;
+            }
+            let shown = (track_ignore && plan.reject_context.chars().count() >= 3)
+                .then_some((plan.reject_context, cand_lower));
+            return (Some(ghost), source, shown, score, Some(input));
         }
         if let Some(plan) = format_pm(&mut cached_pm, 1) {
-            let ghost = appended_part(&self.recent, plan.delete, &plan.out);
-            let shown =
-                (track_ignore && ghost.is_some() && plan.reject_context.chars().count() >= 4)
-                    .then(|| (plan.reject_context, plan.candidates[0].to_lowercase()));
-            return (ghost, GhostSource::Unshiftable, shown);
+            let Some(ghost) = appended_part(&self.recent, plan.delete, &plan.out) else {
+                return (None, GhostSource::Unshiftable, None, 0, None);
+            };
+            let (score, input, cand_lower) =
+                self.confidence_for_next_phrase(&plan, &ghost, false, vi_on);
+            let shown = (track_ignore && plan.reject_context.chars().count() >= 4)
+                .then_some((plan.reject_context, cand_lower));
+            return (
+                Some(ghost),
+                GhostSource::Unshiftable,
+                shown,
+                score,
+                Some(input),
+            );
         }
-        (None, GhostSource::Unshiftable, None)
+        (None, GhostSource::Unshiftable, None, 0, None)
     }
 
     /// EMOJI-5: gợi ý emoji HIỂN THỊ THÊM khi từ đang gõ là prefix của từ khoá emoji.
@@ -2788,10 +3020,14 @@ impl Engine {
         if old_word_len < 2 {
             return None;
         }
+        let rest_chars_1 = rest.chars().count() == 1;
+        let rest_ascii = rest.is_ascii();
         Some(ShiftPre {
             ch,
             source: c.source,
             vi_on,
+            rest_chars_1,
+            rest_ascii,
             old_recent_len: self.recent.len(),
             old_word_active: self.word.active,
             old_display_len: self.word.display.len(),
@@ -2888,17 +3124,34 @@ impl Engine {
 
         match pre.source {
             GhostSource::Unshiftable => false,
-            GhostSource::EnModeTier0 => !pre.vi_on && !self.word_after_id_boundary(),
+            GhostSource::EnModeTier0 { weak } => {
+                !pre.vi_on
+                    && !self.word_after_id_boundary()
+                    && !(pre.rest_chars_1 && weak)
+                    && !(pre.rest_chars_1
+                        && pre.rest_ascii
+                        && new_word_lower.len() >= 5
+                        && post::restore_en::is_complete_en_word(new_word_lower))
+            }
             GhostSource::EnModeStatic => {
                 !pre.vi_on
                     && !self.word_after_id_boundary()
                     && !post::restore_en::is_en_compound_first_word(new_word_lower)
+                    && !(pre.rest_chars_1
+                        && pre.rest_ascii
+                        && new_word_lower.len() >= 5
+                        && post::restore_en::is_complete_en_word(new_word_lower))
             }
-            GhostSource::ViModeEnTier0 => {
+            GhostSource::ViModeEnTier0 { weak } => {
                 pre.vi_on
                     && !self.word.active
                     && !self.word_after_id_boundary()
                     && !post::restore_en::vn_common_contains(new_word_lower)
+                    && !(pre.rest_chars_1 && weak)
+                    && !(pre.rest_chars_1
+                        && pre.rest_ascii
+                        && new_word_lower.len() >= 5
+                        && post::restore_en::is_complete_en_word(new_word_lower))
             }
             GhostSource::ViModeEnStatic { en_context } => {
                 pre.vi_on
@@ -2907,6 +3160,10 @@ impl Engine {
                     && !post::restore_en::vn_common_contains(new_word_lower)
                     && !post::restore_en::is_en_compound_first_word(new_word_lower)
                     && (en_context || !validate::is_valid_word(&self.word.passed))
+                    && !(pre.rest_chars_1
+                        && pre.rest_ascii
+                        && new_word_lower.len() >= 5
+                        && post::restore_en::is_complete_en_word(new_word_lower))
             }
             GhostSource::ViModeVnPersonal => {
                 pre.vi_on
@@ -2914,6 +3171,7 @@ impl Engine {
                     && !self.restorable()
                     && !self.word_after_id_boundary()
                     && !post::predict::is_vn_ext_first_word(new_word_lower)
+                    && !pre.rest_chars_1
             }
             GhostSource::ViModeVnStatic { en_allowed } => {
                 pre.vi_on
@@ -2921,6 +3179,7 @@ impl Engine {
                     && !self.restorable()
                     && !self.word_after_id_boundary()
                     && !post::predict::is_vn_ext_first_word(new_word_lower)
+                    && !validate::is_valid_word(word_chars)
                     && (en_allowed || post::predict::vn_prefix_possible(new_word_lower))
             }
         }
@@ -4075,6 +4334,10 @@ impl Engine {
             reject_context,
             typed_char_len: typed.chars().count(),
             ghost_source,
+            personal_count: meta.personal_count,
+            winner_weight: meta.winner_weight,
+            second_weight: meta.second_weight,
+            en_context,
         })
     }
 
@@ -4357,6 +4620,18 @@ impl Engine {
         if out.len() > MAX_TEXT {
             return None;
         }
+        let (personal_count, key_words, winner_weight) = pm
+            .matches
+            .iter()
+            .find(|m| {
+                post::predict::restyle(&m.prediction, self.opts.diacritic_style) == candidates[0]
+            })
+            .map(|m| (m.personal_count, m.key_words, m.weight))
+            .unwrap_or((
+                pm.matches[0].personal_count,
+                matched_kw,
+                pm.matches[0].weight,
+            ));
         Some(NextPhrasePlan {
             delete: delete as u16,
             out,
@@ -4366,6 +4641,9 @@ impl Engine {
             last_word: last_word.to_string(),
             reject_context,
             had_leading_space,
+            key_words,
+            personal_count,
+            winner_weight,
         })
     }
 
@@ -4577,27 +4855,56 @@ impl Engine {
                 post::restore_en::EnWinnerMeta {
                     tier: u8::MAX,
                     allow_full_en: false,
+                    winner_weight: 0,
+                    second_weight: 0,
+                    personal_count: 0,
                 },
             )
         };
+        let mut candidates = candidates;
+        if candidates.is_empty() {
+            return None;
+        }
+        let completion_pre = &candidates[0];
+        let personal_count = if en_meta.tier == 0 {
+            if en_meta.personal_count > 1 {
+                en_meta.personal_count
+            } else if en_meta.personal_count == 1
+                && self
+                    .opts
+                    .english_words
+                    .iter()
+                    .any(|w| w.eq_ignore_ascii_case(completion_pre))
+            {
+                post::predict::PERSONAL_STRONG_MIN_COUNT
+            } else {
+                en_meta.personal_count
+            }
+        } else {
+            0
+        };
+        let weak_personal = personal_count < post::predict::PERSONAL_STRONG_MIN_COUNT;
         let ghost_source = if !prediction_on {
             GhostSource::Unshiftable
         } else if !vi_on {
             match en_meta.tier {
-                0 => GhostSource::EnModeTier0,
+                0 => GhostSource::EnModeTier0 {
+                    weak: weak_personal,
+                },
                 2 | 3 => GhostSource::EnModeStatic,
                 _ => GhostSource::Unshiftable,
             }
         } else if !self.word.active {
             match en_meta.tier {
-                0 => GhostSource::ViModeEnTier0,
+                0 => GhostSource::ViModeEnTier0 {
+                    weak: weak_personal,
+                },
                 2 | 3 if en_meta.allow_full_en => GhostSource::ViModeEnStatic { en_context },
                 _ => GhostSource::Unshiftable,
             }
         } else {
             GhostSource::Unshiftable
         };
-        let mut candidates = candidates;
         let reject_context = typed.to_lowercase();
         let mut ghost_source = ghost_source;
         if prediction_on
@@ -4647,6 +4954,8 @@ impl Engine {
             .chars()
             .count()
             .saturating_sub(typed.chars().count());
+        let typed_is_complete_en_word =
+            post::restore_en::is_complete_en_word(&typed.to_lowercase());
         Some(EnCompletePlan {
             delete,
             out,
@@ -4657,6 +4966,11 @@ impl Engine {
             reject_context,
             saved,
             ghost_source,
+            personal_count,
+            winner_weight: en_meta.winner_weight,
+            second_weight: en_meta.second_weight,
+            typed_is_complete_en_word,
+            en_context,
         })
     }
 
@@ -5283,29 +5597,28 @@ mod tests {
         assert_eq!(text(&buf), "ngư\t", "suggest tắt → Tab đi qua");
         assert!(!e.word.active, "Tab đóng từ");
 
-        // Bật: "nguw" → `ngư` + Tab → `ngưa` (vòng 52: pool mở rộng từ dic —
-        // âm tiết ngắn nhất theo (độ dài, bảng chữ), trước đây là "ngưng").
+        // Bật: "nguw" → `ngư` + Tab → `người` (tần suất OPUS trong pool mở rộng).
         let mut e = Engine::new(EngineOptions {
             suggest_vn_complete: true,
             ..Default::default()
         });
         let mut buf = type_buf(&mut e, "nguw");
         let action = press(&mut e, &mut buf, keymap::vk::TAB);
-        assert_eq!(text(&buf), "ngưa");
+        assert_eq!(text(&buf), "người");
         assert!(
             matches!(action, Action::Replace { .. }),
             "phải REPLACE toàn bộ từ"
         );
         assert!(!e.word.active, "hoàn tất xong phải đóng từ");
 
-        // Hoa đầu từ được giữ: "Nguw" + Tab → "Ngưa".
+        // Hoa đầu từ được giữ: "Nguw" + Tab → "Người".
         let mut e = Engine::new(EngineOptions {
             suggest_vn_complete: true,
             ..Default::default()
         });
         let mut buf = type_buf(&mut e, "Nguw");
         press(&mut e, &mut buf, keymap::vk::TAB);
-        assert_eq!(text(&buf), "Ngưa");
+        assert_eq!(text(&buf), "Người");
 
         // Tiền tố không khớp ứng viên nào → Tab đi qua (indent/chuyển ô).
         let mut e = Engine::new(EngineOptions {
@@ -5396,7 +5709,7 @@ mod tests {
         });
         let mut buf = type_buf(&mut e, "nguw");
         press(&mut e, &mut buf, keymap::vk::TAB);
-        assert_eq!(text(&buf), "ngưa", "Tab vẫn hoàn tất");
+        assert_eq!(text(&buf), "người", "Tab vẫn hoàn tất");
 
         // Bảo vệ từ tiếng Việt hợp lệ ("em", "con", "cho", "cá", "nó", "chó")
         // khỏi bị biến thành từ tiếng Anh trong EN_FREQ_DATA ("email", "confirm",
