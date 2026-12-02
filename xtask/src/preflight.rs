@@ -286,6 +286,12 @@ const STEPS: &[Step] = &[
         optional: false,
     },
     Step {
+        name: "bot-branches",
+        guards: "E139: workflow CI + scripts/*.sh không tạo nhánh / mở PR / git push ngoài main-approved-tag — repo cấm Actions tạo PR ⇒ perf-baseline-sync để 41 nhánh mồ côi (2026-12-02); luật R22/G27",
+        argv: &["cargo", "run", "-q", "-p", "xtask", "--", "bot-branches"],
+        optional: false,
+    },
+    Step {
         name: "check-ci-paths",
         guards: "E121 (lớp R2-163): `paths:` của ci-macos/ci-deb/ci-aur/ci-wayland phủ MỌI crate trong closure phụ thuộc của crate nó build (session/** bị sót sau cutover macOS)",
         argv: &["cargo", "run", "-q", "-p", "xtask", "--", "check-ci-paths"],

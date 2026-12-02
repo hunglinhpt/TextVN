@@ -1001,6 +1001,88 @@ pub fn apt_retry() -> Result<(), String> {
     }
 }
 
+// ---------------------------------------------------------------------------
+// bot-branches — E139: workflow tạo nhánh + PR ⇒ nhánh mồ côi (repo cấm Actions tạo PR)
+// ---------------------------------------------------------------------------
+
+/// Số dòng (1-based) mà workflow/script TẠO nhánh (`git checkout -b`, `git switch -c`), mở PR
+/// (`gh pr create`) hoặc `git push` tới đích không phải `main` / `approved` / tag. E139 (2026-12-02):
+/// `perf-baseline-sync` đẩy `perf/baseline-auto-<thời gian>` mỗi run CI xanh rồi `gh pr create` thất bại
+/// (repo không cho GitHub Actions tạo PR) ⇒ 41 nhánh mồ côi. Luật R22/G27: mọi nhánh ngoài
+/// `main`/`approved` phải được NGƯỜI khai báo — bot không khai báo được nên không được tạo nhánh.
+/// Bỏ qua dòng chú thích `#` và phần sau `echo` (chữ in ra, vd. lệnh hướng dẫn trong job summary).
+fn find_bot_branch_ops(text: &str) -> Vec<usize> {
+    const ALLOWED_PUSH: [&str; 5] = ["main", "approved", "HEAD:main", "HEAD:approved", "--tags"];
+    let mut out = Vec::new();
+    for (i, line) in text.lines().enumerate() {
+        let trimmed = line.trim_start();
+        if trimmed.starts_with('#') {
+            continue;
+        }
+        let code = trimmed.split(" echo ").next().unwrap_or(trimmed);
+        if code.starts_with("echo ") {
+            continue;
+        }
+        let toks: Vec<&str> = code
+            .split_whitespace()
+            .map(|t| t.trim_matches(|c| c == '"' || c == '\''))
+            .collect();
+        let has = |a: &str, b: &str| toks.windows(2).any(|w| w[0] == a && w[1] == b);
+        let creates = has("checkout", "-b")
+            || has("checkout", "-B")
+            || has("switch", "-c")
+            || has("switch", "-C")
+            || has("pr", "create");
+        let bad_push = toks.windows(2).any(|w| w[0] == "git" && w[1] == "push")
+            && !toks
+                .iter()
+                .any(|t| ALLOWED_PUSH.contains(t) || t.starts_with("refs/tags/"));
+        if creates || bad_push {
+            out.push(i + 1);
+        }
+    }
+    out
+}
+
+/// Gate `cargo xtask bot-branches` (E139): workflow CI và `scripts/*.sh` không được tạo nhánh, mở PR
+/// hay đẩy lên nhánh ngoài `main`/`approved`/tag — kết quả cho người duyệt đi qua artifact + job summary.
+pub fn bot_branches() -> Result<(), String> {
+    let root = repo_root();
+    let files = git_list(&[
+        ".github/workflows/*.yml",
+        ".github/workflows/*.yaml",
+        "scripts/*.sh",
+    ])?;
+    let mut bad = Vec::new();
+    for path in &files {
+        let full = root.join(path);
+        if !full.is_file() {
+            continue;
+        }
+        let text = fs::read_to_string(&full)
+            .map_err(|e| format!("bot-branches: không đọc được `{path}`: {e}"))?;
+        for n in find_bot_branch_ops(&text) {
+            bad.push(format!("{path}:{n}"));
+        }
+    }
+    if bad.is_empty() {
+        println!(
+            "bot-branches: OK ({} tệp — không workflow/script nào tạo nhánh, mở PR hay đẩy ngoài main/approved/tag)",
+            files.len()
+        );
+        Ok(())
+    } else {
+        let mut msg = String::from(
+            "bot-branches (E139/R22): workflow/script tạo nhánh, mở PR hoặc `git push` ngoài main/approved/tag — \
+             repo không cho Actions tạo PR nên nhánh thành mồ côi; đưa kết quả qua artifact + job summary:",
+        );
+        for b in &bad {
+            msg.push_str(&format!("\n  {b}"));
+        }
+        Err(msg)
+    }
+}
+
 /// E93: trong `cmd`, `echo X=1>>file` là CHUYỂN HƯỚNG handle 1 (`1>>`) — file nhận `X=` rỗng
 /// (bước ARM-W5b bị bỏ qua im lặng). Trả số dòng (1-based) có `echo` mà ngay trước `>`/`>>` là
 /// một chữ số dính sau ký tự không phải khoảng trắng/chữ số. Viết đúng: `(echo X=1)>>file`.
@@ -1029,6 +1111,45 @@ fn find_cmd_digit_redirect(text: &str) -> Vec<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// E139 dương: đẩy main/approved/tag, xoá nhánh trên dòng echo, chú thích ⇒ không bắt.
+    #[test]
+    fn e139_bot_branches_duong_hop_le() {
+        let ok = "git push origin HEAD:main\n\
+                  git push origin approved\n\
+                  git push origin --tags\n\
+                  git push origin refs/tags/v1.2.3\n\
+                  # git checkout -b perf/x\n\
+                  echo \"gh pr create ...\" >> \"$GITHUB_STEP_SUMMARY\"\n\
+                  gh run download 1 --name perf-baseline-sync --dir .\n";
+        assert!(find_bot_branch_ops(ok).is_empty());
+    }
+
+    /// E139 âm: đúng mẫu cũ của perf-baseline-sync bị bắt từng dòng.
+    #[test]
+    fn e139_bot_branches_am_mau_cu_bi_bat() {
+        let old = "branch=\"perf/baseline-auto-$(date -u +%Y%m%dT%H%M%SZ)\"\n\
+                   git checkout -b \"$branch\"\n\
+                   git add perf/baseline-*.json\n\
+                   git push -u origin \"$branch\"\n\
+                   gh pr create --title t --base main --head \"$branch\" \\\n\
+                   git switch -c feat\n";
+        assert_eq!(find_bot_branch_ops(old), vec![2, 4, 5, 6]);
+    }
+
+    /// E139 biên: `-B` / `-C` (ép tạo) cũng là tạo nhánh; `git push` không đích là đỏ; chữ "main"
+    /// chỉ hợp lệ khi là đích đẩy riêng (không phải một phần tên nhánh).
+    #[test]
+    fn e139_bot_branches_bien() {
+        assert_eq!(find_bot_branch_ops("git checkout -B x\n"), vec![1]);
+        assert_eq!(find_bot_branch_ops("git switch -C x\n"), vec![1]);
+        assert_eq!(find_bot_branch_ops("git push\n"), vec![1]);
+        assert_eq!(
+            find_bot_branch_ops("git push origin main-backup\n"),
+            vec![1]
+        );
+        assert!(find_bot_branch_ops("git checkout main\n").is_empty());
+    }
 
     /// E137/E137-TO: cờ đủ của một lệnh apt-get trong CI (retry + timeout http/https).
     const OK: &str =
