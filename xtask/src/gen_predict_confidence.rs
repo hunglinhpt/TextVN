@@ -13,8 +13,8 @@ const DEV_VI_PATH: &str = "corpus/dev/vi_office_dev.txt";
 const DEV_EN_PATH: &str = "corpus/dev/en_office_dev.txt";
 
 const LAMBDA_NUM: u64 = 1;
-const LAMBDA_DEN: u64 = 6;
-const MIN_DEV_PRECISION_PCT: f64 = 35.0;
+const LAMBDA_DEN: u64 = 3;
+const MIN_DEV_PRECISION_PCT: f64 = 41.5;
 const REJECTION_PENALTY_STEP: u16 = 25;
 
 const SIM_VOWELS: [(&str, &str); 12] = [

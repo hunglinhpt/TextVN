@@ -817,6 +817,17 @@ struct EnCompletePlan {
     en_context: bool,
 }
 
+struct ContextPrefixPlan {
+    delete: u16,
+    out: Vec<char>,
+    insert: Vec<char>,
+    candidates: Vec<String>,
+    completion: String,
+    sample: String,
+    reject_context: String,
+    typed_char_len: usize,
+}
+
 struct ShiftPre {
     ch: char,
     source: GhostSource,
@@ -1321,6 +1332,31 @@ impl Engine {
                         if valid_style_entry(phrase) {
                             self.style_note_word(phrase);
                         }
+                        // PRED-2: học 4-gram `<prev3> <prev2> <prev> <current>` (cùng rào
+                        // single-space và <= 32 ký tự trong `valid_style_entry`).
+                        let prev2_end = head.len() - prev2.len();
+                        if prev2_end >= 2 && head.as_bytes()[prev2_end - 1] == b' ' {
+                            let head3 = head[..prev2_end - 1].trim_end_matches(' ');
+                            if let Some(prev3) = head3.split_whitespace().last() {
+                                let word_like3 =
+                                    prev3.chars().all(|ch| ch.is_alphabetic() || ch == '-')
+                                        && !prev3.starts_with('-')
+                                        && !prev3.ends_with('-');
+                                if word_like3 {
+                                    phrase.clear();
+                                    phrase.push_str(prev3);
+                                    phrase.push(' ');
+                                    phrase.push_str(prev2);
+                                    phrase.push(' ');
+                                    phrase.push_str(prev);
+                                    phrase.push(' ');
+                                    phrase.push_str(current);
+                                    if valid_style_entry(phrase) {
+                                        self.style_note_word(phrase);
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -1362,16 +1398,29 @@ impl Engine {
         self.accepted_just_now = true;
         self.ghost_cache.0.borrow_mut().shown = None;
         self.last_accepted = Some(cand.to_string());
+        let cand_lower = cand.to_lowercase();
         if continuation {
             let full_phrase = format!("{sample} {cand}");
             if valid_style_entry(&full_phrase) {
                 self.style_note_word(&full_phrase.to_lowercase());
             }
             if valid_style_entry(cand) {
-                self.style_note_word(&cand.to_lowercase());
+                self.style_note_word(&cand_lower);
             }
         } else {
-            self.style_note_word(&cand.to_lowercase());
+            self.style_note_word(&cand_lower);
+            // PRED-2: nối từ vừa nhận với 1..=3 từ đứng trước để học cụm 2..=4 từ khi Tab/Space.
+            let cur_len = if self.word.active {
+                self.word.display.len()
+            } else if !self.word.passed.is_empty() {
+                self.word.passed.len()
+            } else {
+                cand.chars().count()
+            };
+            let before_idx = self.sentence.len().saturating_sub(cur_len);
+            if before_idx > 0 {
+                self.style_note_bigram(before_idx, &cand_lower);
+            }
         }
     }
 
@@ -2176,6 +2225,7 @@ impl Engine {
             is_chained,
             vi_on,
             en_context: false,
+            at_word_boundary: self.sentence.last().is_some_and(|c| c.is_whitespace()),
             rejection_penalty: penalty,
         };
         let score = post::predict::ghost_confidence_score(&input);
@@ -2217,6 +2267,7 @@ impl Engine {
             is_chained: false,
             vi_on,
             en_context: plan.en_context,
+            at_word_boundary: false,
             rejection_penalty: penalty,
         };
         let score = post::predict::ghost_confidence_score(&input);
@@ -2251,6 +2302,7 @@ impl Engine {
             is_chained: false,
             vi_on,
             en_context: plan.en_context,
+            at_word_boundary: false,
             rejection_penalty: penalty,
         };
         let score = post::predict::ghost_confidence_score(&input);
@@ -2297,7 +2349,19 @@ impl Engine {
                 }
             }
             if !passthrough_only {
-                if let Some(plan) = format_pm(&mut cached_pm, 2) {
+                let chained = format_pm(&mut cached_pm, 2).or_else(|| {
+                    if self.opts.style_words.is_empty() {
+                        return None;
+                    }
+                    let p = format_pm(&mut cached_pm, 1)?;
+                    if p.personal_count == 0 {
+                        return None;
+                    }
+                    let ghost = appended_part(&self.recent, p.delete, &p.out)?;
+                    let (score, _, _) = self.confidence_for_next_phrase(&p, &ghost, true, vi_on);
+                    (score >= self.predict_min_confidence).then_some(p)
+                });
+                if let Some(plan) = chained {
                     if let Some(ghost) = appended_part(&self.recent, plan.delete, &plan.out) {
                         let (score, input, cand_lower) =
                             self.confidence_for_next_phrase(&plan, &ghost, true, vi_on);
@@ -2354,25 +2418,51 @@ impl Engine {
                 Some(input),
             );
         }
-        if !word_cleared {
-            if let Some(plan) = self.resolve_vn_complete(&tab, vi_on, None) {
-                let Some(ghost) = appended_part(&self.recent, plan.delete, &plan.out) else {
-                    return (None, GhostSource::Unshiftable, None, 0, None);
-                };
-                let (score, input, cand_lower) =
-                    self.confidence_for_vn_complete(&plan, &ghost, vi_on);
-                let mut source = plan.ghost_source;
-                if !self.rejections.is_empty()
-                    && self.rejections.has_any_penalty_for_candidate(&cand_lower)
-                {
-                    source = GhostSource::Unshiftable;
-                }
+        let ctx_prefix = self.resolve_context_prefix(&tab, vi_on);
+        let ctx_personal = ctx_prefix
+            .as_ref()
+            .is_some_and(|(_, _, _, input, _)| input.personal_count >= 1);
+        let vn_plan = if !ctx_personal && !word_cleared {
+            self.resolve_vn_complete(&tab, vi_on, None)
+        } else {
+            None
+        };
+        let en_plan = if !ctx_personal && vn_plan.is_none() {
+            self.resolve_english_complete(&tab, vi_on, None)
+        } else {
+            None
+        };
+        let has_personal_word = vn_plan.as_ref().is_some_and(|p| p.personal_count >= 1)
+            || en_plan.as_ref().is_some_and(|p| p.personal_count >= 1);
+        if ctx_personal || !has_personal_word {
+            if let Some((plan, ghost, score, input, cand_lower)) = ctx_prefix {
                 let shown = (track_ignore && plan.reject_context.chars().count() >= 3)
                     .then_some((plan.reject_context, cand_lower));
-                return (Some(ghost), source, shown, score, Some(input));
+                return (
+                    Some(ghost),
+                    GhostSource::Unshiftable,
+                    shown,
+                    score,
+                    Some(input),
+                );
             }
         }
-        if let Some(plan) = self.resolve_english_complete(&tab, vi_on, None) {
+        if let Some(plan) = vn_plan {
+            let Some(ghost) = appended_part(&self.recent, plan.delete, &plan.out) else {
+                return (None, GhostSource::Unshiftable, None, 0, None);
+            };
+            let (score, input, cand_lower) = self.confidence_for_vn_complete(&plan, &ghost, vi_on);
+            let mut source = plan.ghost_source;
+            if !self.rejections.is_empty()
+                && self.rejections.has_any_penalty_for_candidate(&cand_lower)
+            {
+                source = GhostSource::Unshiftable;
+            }
+            let shown = (track_ignore && plan.reject_context.chars().count() >= 3)
+                .then_some((plan.reject_context, cand_lower));
+            return (Some(ghost), source, shown, score, Some(input));
+        }
+        if let Some(plan) = en_plan {
             let Some(ghost) = appended_part(&self.recent, plan.delete, &plan.out) else {
                 return (None, GhostSource::Unshiftable, None, 0, None);
             };
@@ -2537,11 +2627,28 @@ impl Engine {
             return Some(self.apply_macro_plan(len, insert, unicode));
         }
 
-        if passthrough_only || !self.sentence_has_two_words() {
+        if passthrough_only || (!self.sentence_has_two_words() && self.opts.style_words.is_empty())
+        {
             return None;
         }
         let pm = self.resolve_next_phrase_matches(vi_on, word_cleared, PhraseAsk::Tab)?;
-        let plan = self.format_next_phrase(&pm, 2, word_cleared)?;
+        let plan = if self.sentence_has_two_words() {
+            self.format_next_phrase(&pm, 2, word_cleared)
+        } else {
+            None
+        }
+        .or_else(|| {
+            if self.opts.style_words.is_empty() {
+                return None;
+            }
+            let p = self.format_next_phrase(&pm, 1, word_cleared)?;
+            if p.personal_count == 0 {
+                return None;
+            }
+            let ghost = appended_part(&self.recent, p.delete, &p.out)?;
+            let (score, _, _) = self.confidence_for_next_phrase(&p, &ghost, true, vi_on);
+            (score >= self.predict_min_confidence).then_some(p)
+        })?;
         appended_part(&self.recent, plan.delete, &plan.out)?;
         self.em_dash_tentative = std::mem::take(&mut self.em_dash_next);
         self.settle_predict(true);
@@ -3152,6 +3259,10 @@ impl Engine {
             return false;
         }
 
+        if has_prev_word && self.has_context_prefix_key(pre.vi_on) {
+            return false;
+        }
+
         match pre.source {
             GhostSource::Unshiftable => false,
             GhostSource::EnModeTier0 { weak } => {
@@ -3442,14 +3553,14 @@ impl Engine {
                         if let Some(out) = self.try_predict_next_phrase(k, vi_on, 2) {
                             return out;
                         }
-                    }
-                    if let Some(out) = self.try_english_complete(k, vi_on, append) {
-                        return out;
-                    }
-                    if is_tab_or_ctrl_space {
+                        if let Some(out) = self.try_tab_word_or_context_complete(k, vi_on) {
+                            return out;
+                        }
                         if let Some(out) = self.try_predict_next_phrase(k, vi_on, 1) {
                             return out;
                         }
+                    } else if let Some(out) = self.try_english_complete(k, vi_on, append) {
+                        return out;
                     }
                 }
             }
@@ -3520,16 +3631,18 @@ impl Engine {
                         if let Some(out) = self.try_predict_next_phrase(k, vi_on, 2) {
                             return out;
                         }
-                    }
-                    if let Some(out) = self.try_vn_complete(k, vi_on, append) {
-                        return out;
-                    }
-                    if let Some(out) = self.try_english_complete(k, vi_on, append) {
-                        return out;
-                    }
-                    // P6 Text Prediction: cụm nối tiếp theo khoá một từ ("xin" → "chào").
-                    if is_tab_or_ctrl_space {
+                        if let Some(out) = self.try_tab_word_or_context_complete(k, vi_on) {
+                            return out;
+                        }
+                        // P6 Text Prediction: cụm nối tiếp theo khoá một từ ("xin" → "chào").
                         if let Some(out) = self.try_predict_next_phrase(k, vi_on, 1) {
+                            return out;
+                        }
+                    } else {
+                        if let Some(out) = self.try_vn_complete(k, vi_on, append) {
+                            return out;
+                        }
+                        if let Some(out) = self.try_english_complete(k, vi_on, append) {
                             return out;
                         }
                     }
@@ -4437,6 +4550,314 @@ impl Engine {
         Some(self.apply_vn_complete_plan(plan, append))
     }
 
+    fn resolve_context_prefix(
+        &self,
+        k: &KeyEvent,
+        vi_on: bool,
+    ) -> Option<(
+        ContextPrefixPlan,
+        String,
+        u16,
+        post::predict::GhostConfidenceInput,
+        String,
+    )> {
+        if !self.opts.suggest_vn_complete
+            || self.prediction_blocked()
+            || (k.mods & keymap::MOD_SHIFT != 0)
+            || self.word_after_id_boundary()
+        {
+            return None;
+        }
+        let (typed, sample, delete, cur_unicode_len) = if vi_on {
+            if self.word.is_empty() {
+                return None;
+            }
+            let del = if self.word.active {
+                self.word.owned as u16
+            } else {
+                self.word.pending_delete()
+            };
+            let restore_src = self.restore_source();
+            let raw_sample: String = restore_src.iter().collect();
+            let cur_len = if self.word.active {
+                self.word.display.len()
+            } else {
+                self.word.passed.len()
+            };
+            let typed_s = if self.word.active {
+                if self.restorable() {
+                    raw_sample.clone()
+                } else {
+                    self.word.display.iter().collect()
+                }
+            } else {
+                self.word.passed.iter().collect()
+            };
+            (typed_s, raw_sample, del, cur_len)
+        } else {
+            let mut end = self.sentence.len();
+            while end > 0 && self.sentence[end - 1].is_ascii_alphabetic() {
+                end -= 1;
+            }
+            let cur_len = self.sentence.len() - end;
+            if cur_len == 0 || cur_len > self.recent.len() {
+                return None;
+            }
+            let typed_s: String = self.sentence[end..].iter().collect();
+            (typed_s.clone(), typed_s, cur_len as u16, cur_len)
+        };
+        let typed_char_len = typed.chars().count();
+        if typed_char_len == 0 || cur_unicode_len == 0 {
+            return None;
+        }
+        let word_start = self.sentence.len().checked_sub(cur_unicode_len)?;
+        if word_start == 0 || !matches!(self.sentence[word_start - 1], ' ' | '\t') {
+            return None;
+        }
+        let tail_start = word_start.saturating_sub(64);
+        let prev_tail: String = self.sentence[tail_start..word_start].iter().collect();
+        let meta = post::predict::complete_context_prefix_with_meta(
+            &prev_tail,
+            &typed,
+            &self.opts.style_words,
+            5,
+        )?;
+        let prev1_lower = prev_tail
+            .split_whitespace()
+            .last()
+            .unwrap_or("")
+            .to_lowercase();
+        let typed_lower = typed.to_lowercase();
+        let reject_context = format!("{prev1_lower} {typed_lower}");
+        let mut candidates: Vec<String> = meta
+            .candidates
+            .iter()
+            .map(|c| post::predict::restyle(c, self.opts.diacritic_style))
+            .collect();
+        if !self.rejections.is_empty() {
+            candidates.retain(|c| {
+                !self
+                    .rejections
+                    .is_suppressed(&reject_context, &c.to_lowercase())
+            });
+            if candidates.is_empty() {
+                return None;
+            }
+        }
+        let completion = candidates[0].clone();
+        let adapted = post::predict::adapt_capitalization(&sample, &completion);
+        let insert: Vec<char> = adapted.chars().collect();
+        let out = self.emit(&insert);
+        if out.len() > MAX_TEXT {
+            return None;
+        }
+        let ghost = appended_part(&self.recent, delete, &out)?;
+        let cand_lower = completion.to_lowercase();
+        let penalty = self.rejections.penalty_for(&reject_context, &cand_lower);
+        let typed_is_complete_en_word = post::restore_en::is_complete_en_word(&typed_lower);
+        let input = post::predict::GhostConfidenceInput {
+            kind: post::predict::GhostKind::ContextPrefix,
+            typed_chars: typed_char_len,
+            suffix_chars: ghost.chars().count(),
+            suffix_starts_with_space: ghost.starts_with(' '),
+            suffix_is_ascii: ghost.is_ascii(),
+            suffix_words: ghost.split_whitespace().count(),
+            has_diacritic: !typed.is_ascii() || !cand_lower.is_ascii(),
+            typed_is_valid_vn_syllable: self.word.active
+                && validate::is_valid_word(&self.word.display),
+            typed_is_complete_en_word,
+            candidate_count: meta.candidate_count,
+            personal_count: meta.personal_count,
+            winner_weight: meta.winner_weight,
+            second_weight: meta.second_weight,
+            key_words: meta.key_words,
+            is_chained: false,
+            vi_on,
+            en_context: post::restore_en::has_en_context(&prev_tail),
+            at_word_boundary: false,
+            rejection_penalty: penalty,
+        };
+        let score = post::predict::ghost_confidence_score(&input);
+        if score < self.predict_min_confidence {
+            return None;
+        }
+        let plan = ContextPrefixPlan {
+            delete,
+            out,
+            insert,
+            candidates,
+            completion,
+            sample,
+            reject_context,
+            typed_char_len,
+        };
+        Some((plan, ghost, score, input, cand_lower))
+    }
+
+    fn apply_context_prefix_plan(&mut self, plan: ContextPrefixPlan) -> Outcome {
+        let saved = plan
+            .completion
+            .chars()
+            .count()
+            .saturating_sub(plan.typed_char_len) as u64;
+        self.dream_rsi.accepts = self.dream_rsi.accepts.saturating_add(1);
+        self.dream_rsi.chars_saved = self.dream_rsi.chars_saved.saturating_add(saved);
+        self.word.clear();
+        self.last_predict = Some(PredictCycle {
+            inserted_glyphs: plan.out.len(),
+            candidates: plan.candidates,
+            current_index: 0,
+            sample: plan.sample,
+            had_leading_space: false,
+            continuation: false,
+            rsi_accepts: 1,
+            rsi_saved: saved,
+            peak_glyphs: plan.out.len(),
+            reject_context: plan.reject_context,
+        });
+        self.record(Tail::Replace {
+            delete: plan.delete as usize,
+            glyph: &plan.out,
+            unicode: &plan.insert,
+        });
+        Outcome {
+            action: Action::Replace {
+                delete_count: plan.delete,
+                insert: plan.out,
+            },
+            preedit: Vec::new(),
+            flags: FLAG_CONSUMED | FLAG_WORD_END,
+            cursor_left: 0,
+        }
+    }
+
+    fn try_tab_word_or_context_complete(&mut self, k: &KeyEvent, vi_on: bool) -> Option<Outcome> {
+        let ctx_prefix = self.resolve_context_prefix(k, vi_on);
+        let ctx_personal = ctx_prefix
+            .as_ref()
+            .is_some_and(|(_, _, _, input, _)| input.personal_count >= 1);
+        if ctx_personal {
+            if let Some((plan, _, _, _, _)) = ctx_prefix {
+                return Some(self.apply_context_prefix_plan(plan));
+            }
+        }
+        let word_cleared = self.strategy() == Strategy::Passthrough;
+        let vn_plan = if !word_cleared {
+            self.resolve_vn_complete(k, vi_on, None)
+        } else {
+            None
+        };
+        let en_plan = if vn_plan.is_none() {
+            self.resolve_english_complete(k, vi_on, None)
+        } else {
+            None
+        };
+        let has_personal_word = vn_plan.as_ref().is_some_and(|p| p.personal_count >= 1)
+            || en_plan.as_ref().is_some_and(|p| p.personal_count >= 1);
+        if !has_personal_word {
+            if let Some((plan, _, _, _, _)) = ctx_prefix {
+                return Some(self.apply_context_prefix_plan(plan));
+            }
+        }
+        if let Some(plan) = vn_plan {
+            return Some(self.apply_vn_complete_plan(plan, None));
+        }
+        if let Some(plan) = en_plan {
+            return Some(self.apply_en_complete_plan(plan, None));
+        }
+        None
+    }
+
+    fn has_context_prefix_key(&self, vi_on: bool) -> bool {
+        let cur_len = if vi_on {
+            if self.word.active {
+                self.word.display.len()
+            } else {
+                self.word.passed.len()
+            }
+        } else {
+            let mut end = self.sentence.len();
+            while end > 0 && self.sentence[end - 1].is_ascii_alphabetic() {
+                end -= 1;
+            }
+            self.sentence.len() - end
+        };
+        let Some(word_start) = self.sentence.len().checked_sub(cur_len) else {
+            return false;
+        };
+        if cur_len == 0 || word_start == 0 || !matches!(self.sentence[word_start - 1], ' ' | '\t') {
+            return false;
+        }
+        let tab = KeyEvent {
+            vk: keymap::vk::TAB,
+            ch: '\t' as u32,
+            key_down: true,
+            ..KeyEvent::default()
+        };
+        if !self.opts.style_words.is_empty() {
+            return self.resolve_context_prefix(&tab, vi_on).is_some();
+        }
+        let mut p1_end = word_start;
+        while p1_end > 0 && matches!(self.sentence[p1_end - 1], ' ' | '\t') {
+            p1_end -= 1;
+        }
+        if p1_end == 0 || matches!(self.sentence[p1_end - 1], '\n' | '\r') {
+            return false;
+        }
+        let mut p1_start = p1_end;
+        while p1_start > 0 && !self.sentence[p1_start - 1].is_whitespace() {
+            p1_start -= 1;
+        }
+        let mut b1 = [0u8; 64];
+        let mut n1 = 0usize;
+        for &ch in &self.sentence[p1_start..p1_end] {
+            if !ch.is_ascii() || n1 >= b1.len() {
+                return self.resolve_context_prefix(&tab, vi_on).is_some();
+            }
+            b1[n1] = (ch as u8).to_ascii_lowercase();
+            n1 += 1;
+        }
+        let prev1 = std::str::from_utf8(&b1[..n1]).unwrap_or("");
+        let has1 = post::predict::context1_next_words().contains_key(prev1);
+        let has2 = if p1_start > 0 && self.sentence[p1_start - 1] == ' ' {
+            let mut p2_end = p1_start - 1;
+            while p2_end > 0 && matches!(self.sentence[p2_end - 1], ' ' | '\t') {
+                p2_end -= 1;
+            }
+            let mut p2_start = p2_end;
+            while p2_start > 0 && !self.sentence[p2_start - 1].is_whitespace() {
+                p2_start -= 1;
+            }
+            let p2_len = p2_end - p2_start;
+            let mut b2 = [0u8; 128];
+            if p2_len > 0 && p2_len + 1 + n1 <= b2.len() {
+                let mut n2 = 0usize;
+                for &ch in &self.sentence[p2_start..p2_end] {
+                    if !ch.is_ascii() {
+                        return self.resolve_context_prefix(&tab, vi_on).is_some();
+                    }
+                    b2[n2] = (ch as u8).to_ascii_lowercase();
+                    n2 += 1;
+                }
+                b2[n2] = b' ';
+                n2 += 1;
+                b2[n2..n2 + n1].copy_from_slice(&b1[..n1]);
+                n2 += n1;
+                let prev2 = std::str::from_utf8(&b2[..n2]).unwrap_or("");
+                post::predict::context2_next_words().contains_key(prev2)
+            } else {
+                false
+            }
+        } else {
+            false
+        };
+        if has1 || has2 {
+            self.resolve_context_prefix(&tab, vi_on).is_some()
+        } else {
+            false
+        }
+    }
+
     fn resolve_cycle_predict(&self) -> Option<CyclePlan> {
         let cycle = self.last_predict.as_ref()?;
         if cycle.candidates.len() <= 1 {
@@ -4564,9 +4985,6 @@ impl Engine {
                 )
             })
             .filter(|m| !m.is_empty());
-        if word_start_gate && personal_only.is_none() && ask == PhraseAsk::Peek {
-            return None;
-        }
         let matches = if let Some(m) = personal_only {
             m
         } else {

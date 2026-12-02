@@ -78,6 +78,7 @@ fn sample_input(kind: GhostKind) -> GhostConfidenceInput {
         is_chained: false,
         vi_on: true,
         en_context: false,
+        at_word_boundary: false,
         rejection_penalty: 0,
     }
 }

@@ -131,6 +131,9 @@ pub fn needs_same_eval(key: &str) -> bool {
 /// Ngưỡng tối thiểu cho độ chính xác chữ mờ P0-9 PRED-1 (`ghosts_good / ghosts_shown`).
 pub const MIN_GHOST_PRECISION_PCT: f64 = 35.0;
 
+/// Ngưỡng tối thiểu cho tỷ lệ tiết kiệm phím P0-9 PRED-2 (`saved_keys / baseline_keys`).
+pub const MIN_KSR_PCT: f64 = 10.0;
+
 /// So với bản trước: danh sách KPI tụt (rỗng = đạt).
 pub fn regressions(prev: &Kpis, prev_eval: &str, cur: &Kpis, cur_eval: &str) -> Vec<String> {
     let mut out = Vec::new();
@@ -160,16 +163,30 @@ pub fn regressions(prev: &Kpis, prev_eval: &str, cur: &Kpis, cur_eval: &str) -> 
         }
     }
     // PRED-1 (P0-9 §2): độ chính xác chữ mờ (`ghosts_good / ghosts_shown`) tối thiểu 35.0%
-    // khi cùng corpus đánh giá (hoặc đo độc lập `prev_eval` rỗng).
+    // và PRED-2 (P0-9 §2): KSR tối thiểu 10.0% khi cùng corpus đánh giá (hoặc đo độc lập `prev_eval` rỗng).
     if prev_eval.is_empty() || prev_eval == cur_eval {
-        let shown = cur.get("rsi_ghosts_shown").copied().unwrap_or(0.0);
-        let good = cur.get("rsi_ghosts_good").copied().unwrap_or(0.0);
-        if shown > 0.0 {
-            let prec = 100.0 * good / shown;
-            if prec + 1e-9 < MIN_GHOST_PRECISION_PCT {
-                out.push(format!(
-                    "rsi_ghost_precision = {prec:.1}% ({good:.0}/{shown:.0}, phải >= {MIN_GHOST_PRECISION_PCT:.1}%)"
-                ));
+        if let (Some(&shown), Some(&good)) =
+            (cur.get("rsi_ghosts_shown"), cur.get("rsi_ghosts_good"))
+        {
+            if shown > 0.0 {
+                let prec = 100.0 * good / shown;
+                if prec + 1e-9 < MIN_GHOST_PRECISION_PCT {
+                    out.push(format!(
+                        "rsi_ghost_precision = {prec:.1}% ({good:.0}/{shown:.0}, phải >= {MIN_GHOST_PRECISION_PCT:.1}%)"
+                    ));
+                }
+            }
+        }
+        if let (Some(&base_keys), Some(&saved_keys)) =
+            (cur.get("rsi_baseline_keys"), cur.get("rsi_saved_keys"))
+        {
+            if base_keys > 0.0 {
+                let ksr = 100.0 * saved_keys / base_keys;
+                if ksr + 1e-9 < MIN_KSR_PCT {
+                    out.push(format!(
+                        "rsi_ksr_pct = {ksr:.1}% ({saved_keys:.0}/{base_keys:.0}, phải >= {MIN_KSR_PCT:.1}%)"
+                    ));
+                }
             }
         }
     }
@@ -523,6 +540,28 @@ mod tests {
 
         // Biên 0/0 (không hiện chữ mờ nào) -> không chia 0, không trượt gate.
         let zero = k(&[("rsi_ghosts_shown", 0.0), ("rsi_ghosts_good", 0.0)]);
+        assert!(regressions(&prev, "h", &zero, "h").is_empty());
+    }
+
+    #[test]
+    fn pred2_ksr_gate_qa_pnb() {
+        let prev = Kpis::new();
+        // Biên đúng 10.0% (100/1000) -> đạt.
+        let at_edge = k(&[("rsi_baseline_keys", 1000.0), ("rsi_saved_keys", 100.0)]);
+        assert!(regressions(&prev, "h", &at_edge, "h").is_empty());
+
+        // Dương 12.5% (125/1000) -> đạt.
+        let above = k(&[("rsi_baseline_keys", 1000.0), ("rsi_saved_keys", 125.0)]);
+        assert!(regressions(&prev, "h", &above, "h").is_empty());
+
+        // Âm 9.9% (99/1000) -> trượt gate.
+        let below = k(&[("rsi_baseline_keys", 1000.0), ("rsi_saved_keys", 99.0)]);
+        let errs = regressions(&prev, "h", &below, "h");
+        assert_eq!(errs.len(), 1);
+        assert!(errs[0].contains("rsi_ksr_pct"));
+
+        // Biên 0/0 -> không chia 0, không trượt gate.
+        let zero = k(&[("rsi_baseline_keys", 0.0), ("rsi_saved_keys", 0.0)]);
         assert!(regressions(&prev, "h", &zero, "h").is_empty());
     }
 }

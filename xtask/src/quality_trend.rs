@@ -604,9 +604,9 @@ mod tests {
     fn biz_3_kpi_thieu_o_ban_cu() {
         let root = tmp("thieu");
         let dir = root.join("perf/quality");
-        let v1 = kp(&[("rsi_saved_keys", 687.0), ("rsi_baseline_keys", 9469.0)]); // bản cũ chưa có KPI trợ lý
+        let v1 = kp(&[("rsi_saved_keys", 1183.0), ("rsi_baseline_keys", 9469.0)]); // bản cũ chưa có KPI trợ lý
         let v2 = kp(&[
-            ("rsi_saved_keys", 687.0),
+            ("rsi_saved_keys", 1183.0),
             ("rsi_baseline_keys", 9469.0),
             ("assist_detected", 41.0),
             ("assist_errors", 49.0),

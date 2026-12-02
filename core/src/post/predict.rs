@@ -480,6 +480,8 @@ pub enum GhostKind {
     PhraseMultiWord,
     /// Cụm khoá 1 từ sau dấu cách / ranh giới từ.
     PhraseOneWord,
+    /// PRED-2: hoàn tất tiền tố có điều kiện ngữ cảnh 1..=2 từ đứng trước.
+    ContextPrefix,
     /// Hoàn tất tiền tố từ cá nhân mạnh (`count >= PERSONAL_STRONG_MIN_COUNT`).
     VnPersonalStrong,
     /// Hoàn tất tiền tố từ cá nhân yếu (`count == 1`).
@@ -511,6 +513,7 @@ pub struct GhostConfidenceInput {
     pub is_chained: bool,
     pub vi_on: bool,
     pub en_context: bool,
+    pub at_word_boundary: bool,
     pub rejection_penalty: u16,
 }
 
@@ -532,6 +535,12 @@ pub fn ghost_confidence_score(input: &GhostConfidenceInput) -> u16 {
                     620
                 } else {
                     540
+                }
+            } else if input.at_word_boundary {
+                if input.winner_weight >= 94 && input.suffix_words <= 2 {
+                    560
+                } else {
+                    200
                 }
             } else if input.suffix_words >= 4 {
                 // Cụm câu dài thuộc lòng từ bảng tĩnh: tỉ lệ đúng rất thấp ở gõ tự do.
@@ -559,6 +568,8 @@ pub fn ghost_confidence_score(input: &GhostConfidenceInput) -> u16 {
                 } else {
                     340
                 }
+            } else if input.at_word_boundary {
+                200
             } else if input.suffix_words >= 4 {
                 120
             } else {
@@ -567,6 +578,70 @@ pub fn ghost_confidence_score(input: &GhostConfidenceInput) -> u16 {
                     s += 320;
                 }
                 s
+            }
+        }
+        GhostKind::ContextPrefix => {
+            if input.personal_count >= 1 {
+                640 + if input.key_words >= 2 { 40 } else { 0 }
+                    + if input.typed_chars >= 2 { 40 } else { 0 }
+            } else if input.typed_chars >= 5
+                && input.typed_is_complete_en_word
+                && input.suffix_chars == 1
+                && input.suffix_is_ascii
+            {
+                180
+            } else if input.key_words >= 2 {
+                if input.candidate_count == 1 && input.winner_weight >= 84 {
+                    560 + if input.typed_chars >= 2 { 60 } else { 0 }
+                } else if input.winner_weight >= 92
+                    && input.winner_weight > input.second_weight.saturating_add(6)
+                {
+                    540 + if input.typed_chars >= 2 { 40 } else { 0 }
+                } else {
+                    320
+                }
+            } else if input.candidate_count == 1 {
+                let mut s = if input.winner_weight >= 94 {
+                    560
+                } else if input.winner_weight >= 88 {
+                    510
+                } else if input.winner_weight >= 82 {
+                    450
+                } else {
+                    280
+                };
+                if input.typed_chars >= 2 {
+                    s += 70;
+                }
+                if input.typed_chars >= 3 {
+                    s += 50;
+                }
+                if input.has_diacritic {
+                    s += 30;
+                }
+                if input.typed_chars == 1 && input.suffix_chars == 1 && input.suffix_is_ascii {
+                    s -= 80;
+                }
+                s
+            } else if input.winner_weight >= 96
+                && input.winner_weight > input.second_weight.saturating_add(8)
+            {
+                500 + if input.typed_chars >= 2 { 60 } else { 0 }
+                    + if input.typed_chars >= 3 { 40 } else { 0 }
+                    + if input.has_diacritic { 30 } else { 0 }
+                    - if input.typed_chars == 1 && input.suffix_chars == 1 && input.suffix_is_ascii
+                    {
+                        80
+                    } else {
+                        0
+                    }
+            } else if input.typed_chars >= 3
+                && input.winner_weight >= 92
+                && input.winner_weight > input.second_weight.saturating_add(4)
+            {
+                540
+            } else {
+                280
             }
         }
         GhostKind::VnPersonalStrong => {
@@ -2010,6 +2085,271 @@ fn collect_phrase_matches(rows: &[PhraseRow], context_lower: &str, out: &mut Vec
             ));
         }
     }
+}
+
+type ContextWordMap = std::collections::HashMap<String, Vec<(&'static str, u32)>>;
+
+fn context_next_word_tables() -> (&'static ContextWordMap, &'static ContextWordMap) {
+    static TABLES: OnceLock<(ContextWordMap, ContextWordMap)> = OnceLock::new();
+    let (ctx1, ctx2) = TABLES.get_or_init(|| {
+        let mut c1: ContextWordMap = std::collections::HashMap::new();
+        let mut c2: ContextWordMap = std::collections::HashMap::new();
+
+        let push_entry = |map: &mut ContextWordMap, key: String, next_w: &'static str, w: u32| {
+            if !next_w.chars().any(char::is_alphabetic) {
+                return;
+            }
+            let vec = map.entry(key).or_default();
+            if let Some(existing) = vec
+                .iter_mut()
+                .find(|(pw, _)| pw.eq_ignore_ascii_case(next_w))
+            {
+                existing.1 = existing.1.max(w);
+            } else {
+                vec.push((next_w, w));
+            }
+        };
+
+        let ingest_compound = |c1: &mut ContextWordMap,
+                               c2: &mut ContextWordMap,
+                               phrase: &'static str,
+                               weight: u32| {
+            let mut ws = phrase.split_whitespace();
+            let (Some(w0), Some(w1)) = (ws.next(), ws.next()) else {
+                return;
+            };
+            let k1 = restyle(&w0.to_lowercase(), DiacriticStyle::Old);
+            push_entry(c1, k1, w1, (weight + 6).min(100));
+            if let Some(w2) = ws.next() {
+                let k2 = restyle(&format!("{w0} {w1}").to_lowercase(), DiacriticStyle::Old);
+                push_entry(c2, k2, w2, (weight + 8).min(100));
+            }
+        };
+
+        for &(word, _, weight) in vn_compounds() {
+            ingest_compound(&mut c1, &mut c2, word, weight);
+        }
+        for &(word, weight) in en_compounds() {
+            ingest_compound(&mut c1, &mut c2, word, weight);
+        }
+        for rows in [vn_phrase_rows(), en_phrase_rows(), office_phrase_rows()] {
+            for &(key, pred, weight) in rows {
+                let Some(next_w) = pred.split_whitespace().next() else {
+                    continue;
+                };
+                if !next_w
+                    .chars()
+                    .all(|c| c.is_alphabetic() || c == '-' || c == '\'')
+                {
+                    continue;
+                }
+                let mut ws = key.split_whitespace();
+                let Some(w0) = ws.next() else {
+                    continue;
+                };
+                if let Some(w1) = ws.next() {
+                    if ws.next().is_none() {
+                        let k2 = restyle(&format!("{w0} {w1}").to_lowercase(), DiacriticStyle::Old);
+                        push_entry(&mut c2, k2, next_w, weight);
+                    }
+                } else {
+                    let k1 = restyle(&w0.to_lowercase(), DiacriticStyle::Old);
+                    push_entry(&mut c1, k1, next_w, weight);
+                }
+            }
+        }
+
+        for map in [&mut c1, &mut c2] {
+            for vec in map.values_mut() {
+                vec.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(b.0)));
+            }
+        }
+        (c1, c2)
+    });
+    (ctx1, ctx2)
+}
+
+#[inline]
+pub(crate) fn context1_next_words() -> &'static ContextWordMap {
+    context_next_word_tables().0
+}
+
+#[inline]
+pub(crate) fn context2_next_words() -> &'static ContextWordMap {
+    context_next_word_tables().1
+}
+
+/// PRED-2: kết quả hoàn tất tiền tố có điều kiện từ 1..=2 từ đứng trước.
+#[derive(Debug, Clone)]
+pub(crate) struct ContextPrefixMatch {
+    pub candidates: Vec<String>,
+    pub winner_weight: u32,
+    pub second_weight: u32,
+    pub candidate_count: usize,
+    pub key_words: usize,
+    pub personal_count: u32,
+}
+
+fn is_context_word(w: &str) -> bool {
+    !w.is_empty()
+        && w.chars()
+            .all(|c| c.is_alphabetic() || c == '-' || c == '\'')
+}
+
+pub(crate) fn complete_context_prefix_with_meta(
+    prev_tail: &str,
+    typed: &str,
+    personal: &[(String, u32)],
+    limit: usize,
+) -> Option<ContextPrefixMatch> {
+    let typed_chars = typed.chars().count();
+    if typed_chars == 0 || prev_tail.is_empty() || limit == 0 {
+        return None;
+    }
+    if !prev_tail.ends_with([' ', '\t']) {
+        return None;
+    }
+    let trimmed_end = prev_tail.trim_end_matches([' ', '\t']);
+    if trimmed_end.is_empty() || trimmed_end.ends_with(['\n', '\r']) {
+        return None;
+    }
+    let line = trimmed_end
+        .rsplit(['\n', '\r'])
+        .next()
+        .unwrap_or(trimmed_end);
+    let mut rev = line.split_whitespace().rev();
+    let raw_prev1 = rev.next().filter(|w| is_context_word(w))?;
+    let prev1 = restyle(&raw_prev1.to_lowercase(), DiacriticStyle::Old);
+    let prev2 = rev
+        .next()
+        .filter(|w| is_context_word(w))
+        .map(|w| restyle(&w.to_lowercase(), DiacriticStyle::Old));
+
+    let typed_norm = restyle(&typed.to_lowercase(), DiacriticStyle::Old);
+    let matches_typed = |w: &str| {
+        w.chars().count() > typed_chars
+            && restyle(&w.to_lowercase(), DiacriticStyle::Old).starts_with(&typed_norm)
+    };
+
+    // (cand, is_personal, key_words, weight, personal_count)
+    let mut cands: Vec<(String, bool, usize, u32, u32)> = Vec::new();
+    let mut push_cand =
+        |cand: String, is_personal: bool, key_words: usize, weight: u32, pcount: u32| {
+            let cand_norm = restyle(&cand.to_lowercase(), DiacriticStyle::Old);
+            if let Some(ex) = cands.iter_mut().find(|(c, _, _, _, _)| {
+                restyle(&c.to_lowercase(), DiacriticStyle::Old) == cand_norm
+            }) {
+                let ex_key = (ex.1, ex.2, ex.3);
+                let new_key = (is_personal, key_words, weight);
+                if new_key > ex_key {
+                    *ex = (cand, is_personal, key_words, weight, pcount);
+                }
+            } else {
+                cands.push((cand, is_personal, key_words, weight, pcount));
+            }
+        };
+
+    // 1. Cụm cá nhân 2..=4 từ trong `style_words`
+    for &(ref entry, pcount) in personal {
+        if !entry.contains(' ') {
+            continue;
+        }
+        let words: Vec<&str> = entry.split_whitespace().collect();
+        if !(2..=4).contains(&words.len()) {
+            continue;
+        }
+        for k in (1..words.len()).rev() {
+            let Some(last_key_w) = words.get(k - 1) else {
+                continue;
+            };
+            if restyle(&last_key_w.to_lowercase(), DiacriticStyle::Old) != prev1 {
+                continue;
+            }
+            if k >= 2 {
+                let mut line_rev = line.split_whitespace().rev();
+                let mut ok = true;
+                for kw in words[..k].iter().rev() {
+                    let Some(lw) = line_rev.next() else {
+                        ok = false;
+                        break;
+                    };
+                    if !is_context_word(lw)
+                        || restyle(&lw.to_lowercase(), DiacriticStyle::Old)
+                            != restyle(&kw.to_lowercase(), DiacriticStyle::Old)
+                    {
+                        ok = false;
+                        break;
+                    }
+                }
+                if !ok {
+                    continue;
+                }
+            }
+            if matches_typed(words[k]) {
+                let rest_words = words.len() - k;
+                let cand = if pcount >= 2 && rest_words <= 2 {
+                    words[k..].join(" ")
+                } else {
+                    words[k].to_string()
+                };
+                let w = 110 + (k as u32) * 10 + pcount.min(20);
+                push_cand(cand, true, k, w, pcount);
+                break;
+            }
+        }
+    }
+
+    // 2. Ngữ cảnh tĩnh 2 từ (weight + key_words = 2)
+    if let Some(ref p2) = prev2 {
+        let key2 = format!("{p2} {prev1}");
+        if let Some(list) = context2_next_words().get(&key2) {
+            for &(next_w, w) in list {
+                if matches_typed(next_w) {
+                    push_cand(next_w.to_string(), false, 2, w, 0);
+                }
+            }
+        }
+    }
+
+    // 3. Ngữ cảnh tĩnh 1 từ
+    if let Some(list) = context1_next_words().get(&prev1) {
+        for &(next_w, w) in list {
+            if matches_typed(next_w) {
+                push_cand(next_w.to_string(), false, 1, w, 0);
+            }
+        }
+    }
+
+    if cands.is_empty() {
+        return None;
+    }
+    cands.sort_by(|a, b| {
+        b.1.cmp(&a.1)
+            .then_with(|| b.2.cmp(&a.2))
+            .then_with(|| b.3.cmp(&a.3))
+            .then_with(|| a.0.cmp(&b.0))
+    });
+
+    let candidate_count = cands.len();
+    let winner = &cands[0];
+    let second_weight = cands.get(1).map_or(0, |c| c.3);
+    let key_words = winner.2;
+    let personal_count = winner.4;
+    let winner_weight = winner.3;
+    let candidates: Vec<String> = cands
+        .into_iter()
+        .take(limit.min(5))
+        .map(|(c, _, _, _, _)| c)
+        .collect();
+
+    Some(ContextPrefixMatch {
+        candidates,
+        winner_weight,
+        second_weight,
+        candidate_count,
+        key_words,
+        personal_count,
+    })
 }
 
 /// Chữ hoa/thường của **cụm nối tiếp** (next-phrase) theo từ đứng trước.

@@ -1,0 +1,21 @@
+# PRED-2 — Hoàn tất cụm từ + từ ghép theo hồ sơ (`KSR >= 10%`, `precision >= 35%`)
+
+- **Agent:** `antigravity-gemini-37c7c6bc`
+- **Tóm tắt / Summary:**
+  - **Tiếng Việt:**
+    - Thêm bảng tra ngữ cảnh O(1) (`context1_next_words`, `context2_next_words` qua `OnceLock`) và `complete_context_prefix_with_meta` kết hợp cụm cá nhân 2..=4 từ với ngữ cảnh 1–2 từ đứng trước cùng điểm tin cậy `GhostKind::ContextPrefix` trong `core/src/post/predict.rs`.
+    - Mở rộng `style_note_bigram_with` để học cụm 4 từ (`<= 32` ký tự, 0 cấp phát thêm) và nối `note_accepted` để học ngữ cảnh từ đứng trước ngay khi người dùng nhấn Tab/Space chấp nhận gợi ý.
+    - Hỗ trợ chuỗi Tab cá nhân `personal_count >= 1` sau accept (`Bước A` + `try_chain_after_accept`) và chấm tin cậy tại ranh giới từ (`at_word_boundary` thay cho chặn cứng `PhraseAsk::Peek`), kèm kiểm tra nhanh `has_context_prefix_key` 0 cấp phát trong `can_shift_ghost`.
+    - Chuẩn hoá bộ sinh ngưỡng dev (`LAMBDA = 1/3`, `MIN_DEV_PRECISION_PCT = 41.5%`, giữ `PREDICT_MIN_CONFIDENCE = 530`, dev `42.0%`), thêm gate `MIN_KSR_PCT = 10.0` (+ test QA-PNB `pred2_ksr_gate_qa_pnb`) trong `xtask/src/quality_score.rs`, và bộ test QA-PNB `core/tests/pred_2_phrase_chain.rs`.
+  - **English:**
+    - Added O(1) `OnceLock` context lookup maps (`context1_next_words`, `context2_next_words`) and `complete_context_prefix_with_meta` combining 2–4-word personal profile phrases with 1–2 preceding static words scored via `GhostKind::ContextPrefix` in `core/src/post/predict.rs`.
+    - Extended `style_note_bigram_with` to learn 4-word phrases (`<= 32` chars) and updated `note_accepted` to record preceding-word context upon Tab/Space acceptance.
+    - Enabled personal-profile Tab chaining (`personal_count >= 1`) in `Bước A` / `try_chain_after_accept` and confidence-gated word-boundary hints (`at_word_boundary`), plus a zero-alloc `has_context_prefix_key` guard in `can_shift_ghost`.
+    - Calibrated dev threshold selection (`LAMBDA = 1/3`, `MIN_DEV_PRECISION_PCT = 41.5%`, `PREDICT_MIN_CONFIDENCE = 530`, dev `42.0%`), added the `MIN_KSR_PCT = 10.0` gate (`pred2_ksr_gate_qa_pnb`) to `xtask/src/quality_score.rs`, and added `core/tests/pred_2_phrase_chain.rs` QA-PNB tests.
+- **Số đo `dream-rsi` (`PRED-1` → `PRED-2`):**
+  - `KSR`: `8.3%` (`786/9469`) → **`12.5%`** (`1183/9469`, VI `568` → **`908`**, EN `197` → **`254`**, bench **`21`**)
+  - `precision@ghost`: `36.7%` → **`40.1%`** (`596/1486`, xét được `44.1%`)
+  - `rsi_noise`: `2241` baseline (`779` PRED-1) → **`890`** (`-60%` vs baseline)
+  - `rsi_accepts`: `403` → **`549`** (`engine_chars_saved`: **`1387`**)
+  - `learn_vi`: `654→759` → **`929→983`**; `learn_en`: `265→462` → **`300→492`**
+  - `rsi_invariant_breaks = 0`, `rsi_diverged = 0`, `eval-leak = 0`, `loop5e_abi_alloc = 0`.

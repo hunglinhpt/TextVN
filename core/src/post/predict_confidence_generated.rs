@@ -13,7 +13,7 @@ pub const REJECTION_PENALTY_STEP: u16 = 25;
 
 /// Tham số đánh giá dùng lúc sinh `PREDICT_MIN_CONFIDENCE` trên dev (ghi provenance).
 pub const PREDICT_LAMBDA_NUM: u64 = 1;
-pub const PREDICT_LAMBDA_DEN: u64 = 6;
-pub const DEV_TUNED_PRECISION_TENTHS: u64 = 353;
-pub const DEV_TUNED_SAVED_KEYS: u64 = 253;
-pub const DEV_TUNED_NOISE: u64 = 280;
+pub const PREDICT_LAMBDA_DEN: u64 = 3;
+pub const DEV_TUNED_PRECISION_TENTHS: u64 = 420;
+pub const DEV_TUNED_SAVED_KEYS: u64 = 431;
+pub const DEV_TUNED_NOISE: u64 = 297;

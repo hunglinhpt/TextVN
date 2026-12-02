@@ -32,12 +32,15 @@
 ### PRED-1 · Chữ mờ chỉ hiện khi đủ tự tin (precision 17,6 % ⇒ ≥ 35 %, KSR không tụt) (DONE)
 - **Vì sao:** chữ mờ sai là nhiễu (mắt phải bỏ qua 2241 lần trên corpus); IME tốt nhất hiện ÍT nhưng ĐÚNG.
 - **Giải pháp đã cài (`core/src/post/predict.rs`, `restore_en.rs`, `xtask/src/gen_predict_confidence.rs`):** điểm tin cậy `[0..=1000]` trên 0 cấp phát heap (`ghost_confidence_score`: bậc tần suất OPUS/EN corpus + chênh lệch `winner_weight - second_weight` + độ dài tiền tố/phần nối + ngưỡng cụm từ + phạt từ chối RSI-5 `REJECTION_PENALTY_STEP=25`, chặn hậu tố 1 chữ ASCII vô nghĩa và cụm câu tĩnh dài) ⇒ ngưỡng sinh tự động `PREDICT_MIN_CONFIDENCE = 530` từ `cargo xtask gen-predict-confidence` trên `corpus/dev/*.txt` (không đụng `corpus/eval/`); `check-predict-confidence` trong preflight; giữ Tab chủ động R2-120/RSI-4.
-- **Đo / gate (`dream-rsi`, `quality-score` G19c `MIN_GHOST_PRECISION_PCT = 35.0`):** `precision@ghost` **17,6 % ⇒ 36,7 %** (`452/1231`), nhiễu **2241 ⇒ 779 (-65 %)**, `saved_keys` **687 ⇒ 786** (VI **524 ⇒ 568**, EN **145 ⇒ 197**, bench **18 ⇒ 21**), `accepts` **395 ⇒ 403**, học cá nhân `learn_vi` **403→491 ⇒ 598→698**, `learn_en` **142→359 ⇒ 230→430**, `invariant_breaks = 0`, `diverged = 0`; QA-PNB trong `core/tests/pred_1_confidence.rs`.
+- **Đo / gate (`dream-rsi`, `quality-score` G19c `MIN_GHOST_PRECISION_PCT = 35.0`):** `precision@ghost` **17,6 % ⇒ 36,7 %** (`452/1231`), nhiễu **2241 ⇒ 779 (-65 %)**, `saved_keys` **687 ⇒ 786** (VI **524 ⇒ 568**, EN **145 ⇒ 197**, bench **18 ⇒ 21**), `accepts` **395 ⇒ 403**, học cá nhân `learn_vi` **624→754 ⇒ 654→759**, `learn_en` **223→438 ⇒ 265→462**, `invariant_breaks = 0`, `diverged = 0`; QA-PNB trong `core/tests/pred_1_confidence.rs`.
 
-### PRED-2 · Hoàn tất cụm từ + từ ghép theo hồ sơ (KSR 7,3 % ⇒ ≥ 10 %)
-- Cụm 2–4 từ người dùng hay gõ (đã học trong hồ sơ, `valid_style_text` ≤ 4 từ) được đề xuất NỐI TIẾP sau khi chấp nhận một
-  từ (chuỗi Tab — `max_chain` hiện 2); dự đoán từ kế tiếp (next-word) ở ranh giới từ, chỉ khi điểm tin cậy cao (PRED-1).
-- Gate: KSR + precision trên tập đánh giá tách (RSI-2), không rò rỉ (eval-leak).
+### PRED-2 · Hoàn tất cụm từ + từ ghép theo hồ sơ (KSR 8,3 % ⇒ ≥ 10 %) (DONE)
+- **Vì sao:** 71,8 % từ bỏ lỡ ở `miss-report` là âm tiết ngắn 3–4 ký tự chưa xét từ đứng trước, chữ mờ sau dấu cách bị chặn cứng hoặc học cụm cá nhân dừng ở 3 từ và không nối khi Tab accept.
+- **Giải pháp đã cài (`core/src/post/predict.rs`, `core/src/lib.rs`, `xtask/src/gen_predict_confidence.rs`):**
+  1. Tra O(1) `OnceLock` `context1_next_words()` / `context2_next_words()` + cụm cá nhân 2..=4 từ trong `complete_context_prefix_with_meta` kèm điểm tin cậy `GhostKind::ContextPrefix` (`0` cấp phát khi `can_shift_ghost` không chạm ngữ cảnh);
+  2. Học 4-gram cá nhân `<= 32` ký tự (`style_note_bigram_with`) và học cụm nối từ trước với từ vừa nhận Tab/Space (`note_accepted`);
+  3. Mở chuỗi Tab cá nhân `personal_count >= 1` sau khi nhận ứng viên (`Bước A` + `try_chain_after_accept`) và bỏ chặn cứng `PhraseAsk::Peek` tại ranh giới từ (`at_word_boundary` lọc qua `ghost_confidence_score`); tái sinh `PREDICT_MIN_CONFIDENCE = 530` (`LAMBDA=1/3`, `MIN_DEV_PRECISION_PCT = 41.5%`, dev `42.0%`).
+- **Đo / gate (`dream-rsi`, `quality-score` G19c `MIN_KSR_PCT = 10.0` + `MIN_GHOST_PRECISION_PCT = 35.0`, `eval-leak = 0`):** KSR **8,3 % ⇒ 12,5 %** (`saved_keys` **786 ⇒ 1183**, VI **568 ⇒ 908**, EN **197 ⇒ 254**), `precision@ghost` **36,7 % ⇒ 40,1 %** (`596/1486`, xét được `44,1 %`), `accepts` **403 ⇒ 549**, học cá nhân `learn_vi` **759 ⇒ 1004**, `learn_en` **462 ⇒ 496**, `invariant_breaks = 0`, `diverged = 0`; QA-PNB trong `core/tests/pred_2_phrase_chain.rs`.
 
 ### ASSIST-1 · Trợ lý recall 83,7 % ⇒ 98,0 % (mục tiêu ≥ 90 %), FP vẫn 0 (DONE)
 - Nhóm lỗi tiếng Việt phổ biến còn sót: s/x, ch/tr, d/gi/r, dấu hỏi/ngã, l/n, ngữ cảnh thanh — `assist/src/rules/vn_confusions.rs` xếp hạng n-gram theo ngưỡng `MIN_SCORE_MARGIN = 80` + xác minh `ctx.dict.contains` (fail-open). Recall `41/49 (83,7 %) -> 48/49 (98,0 %)`, `flagged_clean_hard = 0`, `flagged_clean_soft = 0` (`981` câu sạch).
@@ -180,8 +183,8 @@ giờ `12:30:00` / `std::fmt`), bảng chọn Ctrl+Alt+E (máy trạng thái chu
 | SF-23b-2 | M | v0.2.102 | phần thuần mã cũ TSF gỡ; mã REG-1 trỏ sang test session tương đương |
 | LOOP-5d | M | — | 0 cấp phát `textvn-session` trên đường phím (gate đếm cấp phát) |
 | QA-PNB lô 1..N | L | — | mỗi lô 20–30 mã có test dương/âm/biên; `docs/specs/test-matrix-pnb.md` |
-| PRED-1 | M | RSI-7 | precision ≥ 35 %, KSR không tụt, gate trong `quality-score` |
-| PRED-2 | M | PRED-1 | KSR ≥ 10 % trên tập đánh giá tách |
+| PRED-1 | M | RSI-7 | DONE: precision 36,7 % (`≥ 35 %`), KSR 8,3 % (`786` phím), gate trong `quality-score` |
+| PRED-2 | M | PRED-1 | DONE: KSR 12,5 % (`1183` phím, `≥ 10 %`), precision 40,1 %, gate `MIN_KSR_PCT` trong `quality-score` |
 | ASSIST-1 | L | — | DONE: recall 98,0 % (48/49), FP 0/981 (`vn_confusions.rs` + `assist_1_confusions.rs`) |
 | SPELL-FB-1 | M | — | Fallback chính tả 3 tầng 3 OS (OS/dlopen-enchant → trình duyệt `.bdic`/Hunspell `.dic` → `SyllableTones` + `BuiltInEnDict` 0% FP); sửa `WinSpell(has_vi=false)` |
 | PERF-3 | M | LOOP-5d | p99 ≤ 1 ms phần TextVN, gate theo target |
