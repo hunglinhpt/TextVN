@@ -518,10 +518,10 @@ const DRAIN_MAX_CORR: usize = 50;
 /// Engine — 1 instance = 1 thread (P0-2 §3). `Clone` cho `peek_completion`
 /// (chạy thử Tab trên bản sao — trạng thái thật không đổi).
 /// EMOJI-2: trạng thái gợi ý emoticon ASCII (`:D` ⇒ 😄 …) sau khi gõ xong ở ranh giới từ.
-#[derive(Clone)]
+#[derive(Clone, Copy)]
 struct EmoticonSuggest {
     len: u16,
-    glyphs: Vec<&'static str>,
+    glyphs: &'static [&'static str],
 }
 
 #[derive(Clone)]
@@ -2870,7 +2870,7 @@ impl Engine {
         if !post::emoji_catalog::EMOTICON_END_CHARS.contains(&recent[recent.len() - 1]) {
             return;
         }
-        let Some(&(emo, scs)) = post::emoji_catalog::EMOTICONS.iter().find(|(e, _)| {
+        let Some(&(emo, glyphs)) = post::emoji_catalog::EMOTICONS.iter().find(|(e, _)| {
             let n = e.chars().count();
             !e.is_empty()
                 && recent.len() >= n
@@ -2886,14 +2886,10 @@ impl Engine {
         if recent.len() > n && recent[recent.len() - n - 1].is_alphanumeric() {
             return;
         }
-        // Chỉ khi khớp emoticon mới cấp phát danh sách glyph (không phải hot path thường).
-        let glyphs: Vec<&'static str> = scs
-            .iter()
-            .filter_map(|sc| post::emoji_catalog::lookup_shortcode(sc).map(|e| e.glyph))
-            .collect();
         if glyphs.is_empty() {
             return;
         }
+        // Copy thuần (16 byte) — không cấp phát, không làm Engine clone ở peek_completion đắt hơn.
         self.emoticon_suggest = Some(EmoticonSuggest {
             len: n.min(u16::MAX as usize) as u16,
             glyphs,
@@ -2901,8 +2897,8 @@ impl Engine {
     }
 
     /// EMOJI-2: danh sách glyph ứng viên đang gợi ý cho emoticon (adapter vẽ bảng native).
-    pub fn emoticon_suggestions(&self) -> Option<&[&'static str]> {
-        self.emoticon_suggest.as_ref().map(|s| s.glyphs.as_slice())
+    pub fn emoticon_suggestions(&self) -> Option<&'static [&'static str]> {
+        self.emoticon_suggest.as_ref().map(|s| s.glyphs)
     }
 
     /// EMOJI-2: số glyph của emoticon trong document (để thay thế khi chọn).

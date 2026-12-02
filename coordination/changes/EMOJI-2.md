@@ -22,3 +22,10 @@
 - Fix fuzz smoke CI: `d as usize - 1` overflow khi bấm số `0` lúc gợi ý emoticon mở → match với guard (thêm regression test e6).
 - Perf gate dời ra wrapper `key_inner`: chỉ gọi refresh khi ký tự cuối `recent` ∈ EMOTICON_END_CHARS (fix ime_key p50 +10.3% còn lại).
 - Test mới `core/tests/e8_emoji_picker.rs` 11 case. Local: 42 suite ok, clippy 0, fmt clean.
+
+## Perf fix triet de (CI windows-arm64 ime_key +11.8%)
+- Root cause: `peek_completion` clone Engine mỗi phím; field `emoticon_suggest: Option<EmoticonSuggest>`
+  chứa `Vec` làm clone đắt thêm ~75ns/phím. Fix: `EMOTICONS` giờ lưu **glyph trực tiếp**
+  (gen-emoji resolve shortcode→glyph từ CATALOG bằng parser `em!("glyph", "shortcode", ...)`),
+  `EmoticonSuggest` thành `Copy` với `glyphs: &'static [&'static str]` (16 byte) — clone không đổi giá.
+- Test e6 cập nhật theo glyph. Local: 42 suite ok, clippy 0, fmt clean, gen-emoji --check khớp.

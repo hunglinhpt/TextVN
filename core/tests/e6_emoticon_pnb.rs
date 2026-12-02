@@ -6,7 +6,7 @@
 //! đang duyệt vòng dự đoán — không gợi ý; phím thường khác huỷ gợi ý và giữ nguyên chữ ASCII.
 
 use strategy::{IME_FIELD_SECURE, IME_FIELD_TERMINAL};
-use textvn_core::post::emoji_catalog::{emoticon_lookup, lookup_shortcode, EMOTICONS};
+use textvn_core::post::emoji_catalog::{emoticon_lookup, lookup_shortcode, CATALOG, EMOTICONS};
 use textvn_core::{keymap, Action, Context, Engine, EngineOptions, KeyEvent, Method};
 
 fn engine() -> Engine {
@@ -80,13 +80,13 @@ fn glyph_of(shortcode: &str) -> String {
 fn p_catalog_emoticon_hop_le() {
     // Mọi emoticon trong EMOTICONS đều tồn tại trong CATALOG qua shortcode.
     assert!(EMOTICONS.len() >= 20);
-    for (emo, scs) in EMOTICONS {
+    for (emo, glyphs) in EMOTICONS {
         assert!(!emo.is_empty());
-        assert!(!scs.is_empty());
-        for sc in *scs {
+        assert!(!glyphs.is_empty());
+        for g in *glyphs {
             assert!(
-                lookup_shortcode(sc).is_some(),
-                "shortcode {sc} của {emo} phải có trong CATALOG"
+                CATALOG.iter().any(|e| e.glyph == *g),
+                "glyph {g} của {emo} phải có trong CATALOG"
             );
         }
     }
@@ -99,11 +99,12 @@ fn p_catalog_emoticon_hop_le() {
 
 #[test]
 fn p_emoticon_lookup_duoi_chuoi() {
+    // EMOTICONS giờ lưu glyph trực tiếp (perf: Copy, không clone Vec)
     assert_eq!(emoticon_lookup(":D").unwrap().len(), 3);
-    assert_eq!(emoticon_lookup("smile :D").unwrap()[0], "beaming");
-    // khớp dài nhất: ":-D" phải trả về bộ của :-D, không phải :D
+    assert_eq!(emoticon_lookup(":D").unwrap()[0], glyph_of("beaming"));
+    assert_eq!(emoticon_lookup("smile :D").unwrap()[0], glyph_of("beaming"));
     let scs = emoticon_lookup(":-D").unwrap();
-    assert_eq!(scs[0], "beaming");
+    assert_eq!(scs[0], glyph_of("beaming"));
     assert!(emoticon_lookup("abc").is_none());
     assert!(emoticon_lookup("").is_none());
 }

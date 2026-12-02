@@ -532,23 +532,39 @@ fn gen_emoticons(root: &Path, catalog_src: &str) -> String {
             .filter(|x| !x.is_empty())
             .collect();
         assert!(!scs.is_empty(), "emoticon {emo:?} không có shortcode");
-        for sc in &scs {
-            assert!(
-                catalog_src.contains(&format!("\"{sc}\"")),
-                "shortcode `{sc}` (emoticon {emo:?}) không có trong CATALOG"
-            );
+        let mut glyphs: Vec<String> = Vec::new();
+        // CATALOG dùng macro em!("glyph", "shortcode", ...) — build map shortcode -> glyph
+        let mut sc2glyph: Vec<(String, String)> = Vec::new();
+        let mut rest = catalog_src;
+        while let Some(p) = rest.find("em!(\"") {
+            let after = &rest[p + 5..]; // bắt đầu bằng glyph (đã mở ngoặc kép)
+            let gend = after.find('"').expect("glyph không đóng");
+            let glyph = &after[..gend];
+            let mut tail = after[gend + 1..].trim_start(); // `, "shortcode", ...`
+            tail = tail.strip_prefix(',').unwrap_or(tail).trim_start();
+            tail = tail.strip_prefix('"').expect("mở shortcode");
+            let send = tail.find('"').expect("đóng shortcode");
+            let sc = &tail[..send];
+            sc2glyph.push((sc.to_string(), glyph.to_string()));
+            rest = &tail[send + 1..];
         }
-        rows.push((emo.to_string(), scs));
+        for sc in &scs {
+            let Some((_, glyph)) = sc2glyph.iter().find(|(x, _)| x == sc) else {
+                panic!("shortcode `{sc}` (emoticon {emo:?}) không có trong CATALOG");
+            };
+            glyphs.push(glyph.clone());
+        }
+        rows.push((emo.to_string(), glyphs));
     }
     // độ dài giảm dần để lookup khớp chuỗi dài trước
     rows.sort_by(|a, b| b.0.len().cmp(&a.0.len()).then(a.0.cmp(&b.0)));
     let mut out = String::from("pub static EMOTICONS: &[(&str, &[&str])] = &[");
-    for (emo, scs) in &rows {
-        let scs_lit: Vec<String> = scs.iter().map(|s| format!("\"{s}\"")).collect();
+    for (emo, glyphs) in &rows {
+        let lits: Vec<String> = glyphs.iter().map(|g| format!("\"{g}\"")).collect();
         out.push_str(&format!(
             "
     (\"{emo}\", &[{}],),",
-            scs_lit.join(", ")
+            lits.join(", ")
         ));
     }
     out.push_str("\n];\n");
