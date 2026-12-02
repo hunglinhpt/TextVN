@@ -4290,6 +4290,110 @@ mod tests {
     }
 
     #[test]
+    fn e29_am_plan_issues_bo_raw_hong_khong_panic() {
+        // QA-PNB lô sau — âm E29: raw lỗi (kind lạ, span vượt câu, start>end,
+        // auto_fixable=false khi không explicit) phải bị bỏ êm, không panic, không issue rác.
+        let sentence = "Tôi  đi,học.";
+        let raws = vec![
+            PlanIssueRaw {
+                kind: 999, // kind lạ — mã wire không biết
+                start: 0,
+                end: 1,
+                auto_fixable: true,
+                confidence: 100,
+                suggest: "x".to_string(),
+            },
+            PlanIssueRaw {
+                kind: IME_ASSIST_KIND_DOUBLE_SPACE,
+                start: 100, // vượt độ dài câu
+                end: 200,
+                auto_fixable: true,
+                confidence: 100,
+                suggest: " ".to_string(),
+            },
+            PlanIssueRaw {
+                kind: IME_ASSIST_KIND_DOUBLE_SPACE,
+                start: 5,
+                end: 2, // start > end
+                auto_fixable: true,
+                confidence: 100,
+                suggest: " ".to_string(),
+            },
+            PlanIssueRaw {
+                kind: IME_ASSIST_KIND_DOUBLE_SPACE,
+                start: 4,
+                end: 5,
+                auto_fixable: false, // chỉ-gợi-ý: không vào plan tự động
+                confidence: 100,
+                suggest: " ".to_string(),
+            },
+        ];
+        let issues = plan_issues_from_raw(sentence, &raws);
+        assert!(
+            issues.is_empty(),
+            "raw hỏng / không auto-fixable phải không sinh issue ở mode tự động: {issues:?}"
+        );
+        // chế độ explicit: lỗi auto_fixable=false với span hợp lệ vẫn không tự thêm
+        // (DOUBLE_SPACE không phải lỗi chỉ-gợi-ý có explicit_fix_text)
+        let issues_ex = plan_issues_from_raw_ex(sentence, &raws, true);
+        assert!(
+            issues_ex.is_empty(),
+            "explicit không được nở thêm từ raw hỏng: {issues_ex:?}"
+        );
+        // chuỗi rỗng + raw hợp lệ: không panic
+        let issues_empty = plan_issues_from_raw(
+            "",
+            &[PlanIssueRaw {
+                kind: IME_ASSIST_KIND_DOUBLE_SPACE,
+                start: 0,
+                end: 1,
+                auto_fixable: true,
+                confidence: 100,
+                suggest: " ".to_string(),
+            }],
+        );
+        assert!(issues_empty.is_empty());
+    }
+
+    #[test]
+    fn e29_am_double_space_auto_fixable_moi_vao_plan() {
+        // Âm: DOUBLE_SPACE với auto_fixable=false không tự sửa ở mode 2.
+        let sentence = "Tôi  đi,học.";
+        let mk = |auto| PlanIssueRaw {
+            kind: IME_ASSIST_KIND_DOUBLE_SPACE,
+            start: 4,
+            end: 5,
+            auto_fixable: auto,
+            confidence: 100,
+            suggest: " ".to_string(),
+        };
+        let off = plan_issues_from_raw(sentence, &[mk(false)]);
+        assert!(
+            off.is_empty(),
+            "auto_fixable=false phải không vào plan tự động"
+        );
+        // Dương kiểm chứng: đủ 2 lỗi auto_fixable thì plan có cả 2 (double space + space after punct)
+        let on = plan_issues_from_raw(
+            sentence,
+            &[
+                mk(true),
+                PlanIssueRaw {
+                    kind: IME_ASSIST_KIND_SPACE_AFTER_PUNCT,
+                    start: 7,
+                    end: 8,
+                    auto_fixable: true,
+                    confidence: 100,
+                    suggest: ", ".to_string(),
+                },
+            ],
+        );
+        assert_eq!(on.len(), 2);
+        let plan = textvn_assist::plan_sentence_fix(sentence, &on).expect("plan");
+        assert_eq!(plan.fixed_count, 2);
+        assert_eq!(plan.replacement, "đi, học.");
+    }
+
+    #[test]
     fn copy_str_to_c_buf_khong_cat_giua_codepoint_utf8() {
         // "đ" (2 byte) + "ể" (3 byte): tổng 5 byte. Buffer 5 byte (max 4 byte)
         // không được cắt giữa "ể" ở byte 4 mà phải lùi về ranh giới byte 2.
