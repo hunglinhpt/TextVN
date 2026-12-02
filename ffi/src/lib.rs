@@ -715,18 +715,27 @@ pub extern "C" fn ime_emoji_ghost_hint(
         return IME_ERR_INVALID_ARG;
     }
     let inst = unsafe { &*inst };
-    // SAFETY: caller cấp `cap` byte ghi được tại `out`.
-    let buf = unsafe { std::slice::from_raw_parts_mut(out.cast::<u8>(), cap) };
-    buf[0] = 0;
     let hint = catch_unwind(AssertUnwindSafe(|| inst.engine.emoji_ghost_hint()))
         .ok()
         .flatten();
+    // SAFETY: đã kiểm `out` khác NULL và `cap > 0`; caller cấp `cap` byte ghi được.
+    unsafe { write_emoji_hint(out, cap, hint) }
+}
+
+/// EMOJI-5c/5d (G22 — một thân cho bản `ime_instance` và `ime_session`): ghi `hint` + NUL vào `out`.
+/// Trả số byte (không tính NUL); 0 = không có hint / không vừa `cap` (không cắt giữa ký tự UTF-8).
+///
+/// # Safety
+/// `out` khác NULL, ghi được `cap > 0` byte.
+pub(crate) unsafe fn write_emoji_hint(out: *mut c_char, cap: usize, hint: Option<&str>) -> i32 {
+    let buf = unsafe { std::slice::from_raw_parts_mut(out.cast::<u8>(), cap) };
+    buf[0] = 0;
     let Some(hint) = hint else {
         return 0;
     };
     let bytes = hint.as_bytes();
     if bytes.len() + 1 > cap {
-        return 0; // không cắt giữa ký tự UTF-8
+        return 0;
     }
     buf[..bytes.len()].copy_from_slice(bytes);
     buf[bytes.len()] = 0;
@@ -2112,6 +2121,18 @@ pub extern "C" fn ime_note_sel_fixes(inst: *mut ime_instance, n: u64) -> i32 {
         Some(()) => IME_OK,
         None => IME_ERR_INTERNAL,
     }
+}
+
+/// EMOJI-5d: [`ime_emoji_ghost_hint`] cho adapter dùng `ime_session` (mọi adapter từ SF-23) — hint emoji
+/// "hiển thị thêm" cạnh chữ mờ (EMOJI-5b), KHÔNG phải chữ Tab sẽ nối. Ghi glyph UTF-8 + NUL vào `out`;
+/// trả số byte, 0 = không có hint / không vừa `cap` / session không có engine. Chỉ đọc, không log (G8).
+#[no_mangle]
+pub extern "C" fn ime_session_emoji_ghost_hint(
+    s: *const ime_session,
+    out: *mut c_char,
+    cap: usize,
+) -> i32 {
+    session_abi::ime_session_emoji_ghost_hint_impl(s, out, cap)
 }
 
 /// LOOP-1 phần 2b: bật/tắt đường chậm của session (adapter gọi `ime_session_poll_idle` lúc rảnh).

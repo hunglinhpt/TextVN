@@ -444,6 +444,10 @@ int32_t      ime_session_style_persist(ime_session *s, const uint8_t *path, size
  * Session không có engine ⇒ IME_OK. Bản _note_sel_fixes cho adapter còn dùng ime_instance. */
 int32_t      ime_session_note_sel_fixes(ime_session *s, uint64_t n);
 int32_t      ime_note_sel_fixes(ime_instance *inst, uint64_t n);
+/* EMOJI-5d: ime_emoji_ghost_hint cho adapter dùng ime_session — hint emoji "hiển thị thêm" cạnh chữ mờ
+ * (KHÔNG phải chữ Tab sẽ nối). Ghi glyph UTF-8 + NUL vào out (cap byte); trả số byte, 0 = không có hint /
+ * không vừa cap / không có engine; NULL hoặc cap 0 ⇒ IME_ERR_INVALID_ARG. Chỉ đọc. */
+int32_t      ime_session_emoji_ghost_hint(const ime_session *s, char *out, size_t cap);
 /* LOOP-1 (P0-8 §7): đường chậm — bật thì Timer kiểm câu chỉ xếp việc; adapter gọi poll lúc rảnh với
  * ngân sách µs (chi phí khai báo). pending (NULL được) = còn việc chờ. Lệnh ghi vào out như ime_session_event. */
 int32_t      ime_session_set_idle_poll(ime_session *s, int32_t on);

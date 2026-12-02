@@ -437,6 +437,7 @@ fn abi_exports() -> Vec<&'static str> {
         // SEL-5b: đếm lỗi đã sửa từ kiểm tra vùng chọn (Dream RSI sel_fixes).
         "ime_session_note_sel_fixes",
         "ime_note_sel_fixes",
+        "ime_session_emoji_ghost_hint",
         // LOOP-1 phần 2b: đường chậm của session.
         "ime_session_set_idle_poll",
         "ime_session_poll_idle",

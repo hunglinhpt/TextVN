@@ -671,6 +671,26 @@ pub(crate) fn ime_session_note_sel_fixes_impl(s: *mut ime_session, n: u64) -> i3
     }
 }
 
+/// EMOJI-5d: hint emoji của engine trong session (`EngineHost::emoji_ghost_hint` — rào secure/terminal/URL
+/// nằm trong core). NULL / `cap == 0` ⇒ `IME_ERR_INVALID_ARG`; không có engine ⇒ 0.
+pub(crate) fn ime_session_emoji_ghost_hint_impl(
+    s: *const ime_session,
+    out: *mut std::ffi::c_char,
+    cap: usize,
+) -> i32 {
+    if s.is_null() || out.is_null() || cap == 0 {
+        return IME_ERR_INVALID_ARG;
+    }
+    let s = unsafe { &*s };
+    let hint = catch_unwind(AssertUnwindSafe(|| {
+        s.session.host().and_then(|h| h.emoji_ghost_hint())
+    }))
+    .ok()
+    .flatten();
+    // SAFETY: đã kiểm `out` khác NULL và `cap > 0`; caller cấp `cap` byte ghi được.
+    unsafe { crate::write_emoji_hint(out, cap, hint) }
+}
+
 /// LOOP-1 phần 2b: adapter nhận gọi [`ime_session_poll_idle_impl`] lúc rảnh (`on != 0`) — việc tốn kém (kiểm câu
 /// lúc dừng gõ) rời đường phím. Mặc định tắt (hành vi cũ).
 pub(crate) fn ime_session_set_idle_poll_impl(s: *mut ime_session, on: i32) -> i32 {
