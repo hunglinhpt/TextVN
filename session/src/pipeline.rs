@@ -708,6 +708,14 @@ impl EngineHost {
         g
     }
 
+    /// EMOJI-5c: hint emoji "hiển thị thêm" bên cạnh chữ mờ (EMOJI-5b, KHÔNG đè `ghost_now`).
+    /// Adapter vẽ glyph này cạnh chữ mờ nếu muốn; Tab vẫn chèn đúng chữ mờ (R2-173).
+    /// Rào (secure/terminal/math/URL/đang duyệt vòng) đã nằm trong `Engine::emoji_ghost_hint`.
+    #[must_use]
+    pub fn emoji_ghost_hint(&self) -> Option<&'static str> {
+        self.engine.emoji_ghost_hint()
+    }
+
     /// Chữ mờ hiện tại (R2-173: đúng phần Tab sẽ nối) sau cổng; rỗng = ẩn.
     #[must_use]
     pub fn ghost_now(&self) -> String {

@@ -208,6 +208,10 @@ int32_t      ime_reset_with_tail(ime_instance *inst, const char *utf8, size_t le
 /* P6-11 · R2-134: ghost text — phần chữ Tab SẼ nối thêm sau con trỏ (UTF-8 + NUL,
  * tối đa cap byte). Trả số byte (0 = không có gợi ý); không đổi trạng thái engine. */
 int32_t      ime_peek_completion(const ime_instance *inst, char *out, size_t cap);
+/* EMOJI-5c: hint emoji "hien thi them" ben canh chu mo (KHONG phai chu Tab se noi).
+ * Ghi glyph UTF-8 + NUL vao out (cap byte). Tra so byte da ghi; 0 = khong co hint. */
+int32_t      ime_emoji_ghost_hint(const ime_instance *inst, char *out, size_t cap);
+
 /* OP-007b · R2-139: chuyển đổi vùng bôi đen (chữ lạ do đọc nhầm UTF-8, bảng mã cũ →
  * bảng mã đang dùng, chữ ASCII gõ nhầm chế độ E → gõ lại theo kiểu gõ). UTF-8 vào/ra
  * (+ NUL, tối đa cap byte). Trả số byte; 0 = không đổi gì. */

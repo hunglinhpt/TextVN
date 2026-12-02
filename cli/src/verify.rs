@@ -391,6 +391,7 @@ fn abi_exports() -> Vec<&'static str> {
         "ime_reset",
         "ime_reset_with_tail",
         "ime_peek_completion",
+        "ime_emoji_ghost_hint",
         "ime_convert_selection",
         "ime_reload_config",
         "ime_suggest",
