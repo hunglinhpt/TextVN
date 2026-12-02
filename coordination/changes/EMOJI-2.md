@@ -46,3 +46,10 @@
 - NIT: guard `http:` so đúng 4 ký tự (trước đây so 5 — dead code); thêm `picker_query_range()` trả range không cấp phát.
 - CHAN-2 rút lại bởi reviewer (LOOP-4/5e đã bỏ clone khỏi peek) — giữ Option<Arc<EmojiContext>> vì an toàn thêm.
 - Local: 42 suite ok, clippy 0, fmt clean.
+
+## Pull model (perf arm64 con +12%)
+- Hot path `key()` không còn đụng gì của EMOJI-2: bỏ field `emoticon_suggest` và mọi lời gọi trong `key()`;
+  adapter hỏi `emoticon_suggestions()` mới tính on-demand (gate O(1) `is_emoticon_end_char`).
+  `try_emoticon_pick` nhận `sug` tính on-demand, chỉ khi `emoticon_panel_visible`.
+- Local: 43 suite ok, clippy 0, fmt clean. (Máy local đang nhiễu nặng nên số bench local chưa so được;
+  CI sẽ xác nhận; dream-rsi-learn = 759/759 như main sau rebase đủ PRED-1 fix.)
