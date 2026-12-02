@@ -474,6 +474,9 @@ pub(crate) fn ime_session_new_impl(
             Session::new(caps)
         };
         session.set_doc_model(cfg.caps & IME_SCAP_DOC_MODEL != 0);
+        if let Some(h) = session.host_mut() {
+            h.set_assist_dictionary(Some(textvn_dict::FallbackSpellChain::shared_arc()));
+        }
         let imk = engine && cfg.caps & IME_SCAP_POLICY_IMK != 0;
         (
             Box::into_raw(Box::new(ime_session {

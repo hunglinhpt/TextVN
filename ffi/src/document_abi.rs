@@ -13,7 +13,8 @@ use textvn_session::{
 
 use crate::{
     builtin_dict, copy_str_to_c_buf, ime_instance, ime_os_spell_v1, map_issue_kind, CSpellProvider,
-    IME_ABI_VERSION, IME_ERR_ABI, IME_ERR_BUFFER, IME_ERR_INTERNAL, IME_ERR_INVALID_ARG, IME_OK,
+    IME_ABI_VERSION, IME_ERR_ABI, IME_ERR_BUFFER, IME_ERR_INTERNAL, IME_ERR_INVALID_ARG,
+    IME_ERR_STALE_SELECTION, IME_OK,
 };
 
 /// Phiên bản ABI tài liệu toàn văn bản (P0-9 SEL-1).
@@ -285,6 +286,87 @@ pub(crate) fn ime_document_report_apply_impl(
             let sel: Vec<bool> = flags_slice.iter().map(|&b| b != 0).collect();
             r.report.apply_selected(&r.original, &sel)
         };
+        let bytes = applied.as_bytes();
+        unsafe { *out_len = bytes.len() };
+        if out_buf.is_null() || out_cap < bytes.len() {
+            return IME_ERR_BUFFER;
+        }
+        let dst = unsafe { slice::from_raw_parts_mut(out_buf, out_cap) };
+        dst[..bytes.len()].copy_from_slice(bytes);
+        IME_OK
+    })) {
+        Ok(rc) => rc,
+        Err(_) => IME_ERR_INTERNAL,
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn ime_document_report_apply_checked_impl(
+    report: *const ime_document_report,
+    current_utf8: *const u8,
+    current_len: usize,
+    selected_flags: *const u8,
+    selected_len: usize,
+    safe_only: i32,
+    out_buf: *mut u8,
+    out_cap: usize,
+    out_len: *mut usize,
+    out_fixes_applied: *mut u64,
+) -> i32 {
+    if !out_fixes_applied.is_null() {
+        unsafe { *out_fixes_applied = 0 };
+    }
+    if report.is_null() || out_len.is_null() {
+        return IME_ERR_INVALID_ARG;
+    }
+    if selected_flags.is_null() && selected_len > 0 {
+        return IME_ERR_INVALID_ARG;
+    }
+    let Some(current) = (unsafe { borrow_utf8(current_utf8, current_len) }) else {
+        return IME_ERR_INVALID_ARG;
+    };
+    let r = unsafe { &*report };
+    if r.report.status == DocumentStatus::TooLong {
+        return IME_ERR_INVALID_ARG;
+    }
+    let flags_slice = if selected_flags.is_null() {
+        &[]
+    } else {
+        unsafe { slice::from_raw_parts(selected_flags, selected_len) }
+    };
+
+    match catch_unwind(AssertUnwindSafe(|| {
+        let sel: Vec<bool> = if safe_only != 0 {
+            r.report
+                .edits
+                .iter()
+                .map(|e| e.auto_fixable && e.replacement.is_some())
+                .collect()
+        } else if flags_slice.is_empty() && selected_flags.is_null() {
+            r.report
+                .edits
+                .iter()
+                .map(|e| e.replacement.is_some())
+                .collect()
+        } else {
+            flags_slice.iter().map(|&b| b != 0).collect()
+        };
+
+        let (applied, fixes) =
+            match textvn_session::apply_checked_with_mask(&r.original, &r.report, current, &sel) {
+                Ok(res) => (res.text, res.fixes_applied),
+                Err(textvn_session::ApplyPreviewError::StaleSelection) => {
+                    return IME_ERR_STALE_SELECTION;
+                }
+                Err(textvn_session::ApplyPreviewError::TooLong) => {
+                    return IME_ERR_INVALID_ARG;
+                }
+                Err(textvn_session::ApplyPreviewError::NothingSelected) => (r.original.clone(), 0),
+            };
+
+        if !out_fixes_applied.is_null() {
+            unsafe { *out_fixes_applied = fixes };
+        }
         let bytes = applied.as_bytes();
         unsafe { *out_len = bytes.len() };
         if out_buf.is_null() || out_cap < bytes.len() {
@@ -592,6 +674,110 @@ mod tests {
             IME_OK
         );
         assert_eq!(meta.kind, IME_ASSIST_KIND_SPELLING);
+        ime_document_report_free(rpt);
+    }
+
+    #[test]
+    fn sel5_abi_checked_apply_enforces_d12_and_counts_fixes() {
+        let doc = "😀 Tôi tôi đi học .";
+        let pol = ime_document_policy_v1 {
+            abi_version: IME_DOCUMENT_ABI_VERSION,
+            flags: IME_DOC_FLAG_INCLUDE_SUGGESTIONS,
+            max_chars: 0,
+        };
+        let mut rpt: *mut ime_document_report = std::ptr::null_mut();
+        assert_eq!(
+            crate::ime_document_check_v1(
+                doc.as_ptr(),
+                doc.len(),
+                &pol,
+                std::ptr::null(),
+                std::ptr::null(),
+                &mut rpt,
+            ),
+            IME_OK
+        );
+
+        // Âm (D12): vùng chọn hiện tại khác bản gốc -> IME_ERR_STALE_SELECTION, fixes = 0.
+        let stale = "😀 Tôi tôi đi chơi .";
+        let mut out_len: usize = 0;
+        let mut fixes: u64 = 99;
+        assert_eq!(
+            crate::ime_document_report_apply_checked(
+                rpt,
+                stale.as_ptr(),
+                stale.len(),
+                std::ptr::null(),
+                0,
+                1,
+                std::ptr::null_mut(),
+                0,
+                &mut out_len,
+                &mut fixes,
+            ),
+            IME_ERR_STALE_SELECTION
+        );
+        assert_eq!(fixes, 0);
+
+        // Dương: cùng vùng chọn gốc, bước 1 hỏi kích thước (IME_ERR_BUFFER) -> bước 2 ghi đầy đủ.
+        assert_eq!(
+            crate::ime_document_report_apply_checked(
+                rpt,
+                doc.as_ptr(),
+                doc.len(),
+                std::ptr::null(),
+                0,
+                1,
+                std::ptr::null_mut(),
+                0,
+                &mut out_len,
+                &mut fixes,
+            ),
+            IME_ERR_BUFFER
+        );
+        assert!(fixes >= 1);
+        let mut buf = vec![0u8; out_len];
+        fixes = 0;
+        assert_eq!(
+            crate::ime_document_report_apply_checked(
+                rpt,
+                doc.as_ptr(),
+                doc.len(),
+                std::ptr::null(),
+                0,
+                1,
+                buf.as_mut_ptr(),
+                buf.len(),
+                &mut out_len,
+                &mut fixes,
+            ),
+            IME_OK
+        );
+        let applied = std::str::from_utf8(&buf[..out_len]).unwrap();
+        assert_eq!(applied, "😀 Tôi đi học.");
+        assert!(fixes >= 2);
+
+        // Biên: chọn cờ toàn 0 -> áp giữ nguyên gốc, fixes = 0.
+        let zeros = [0u8; 4];
+        let mut buf2 = vec![0u8; doc.len() + 8];
+        assert_eq!(
+            crate::ime_document_report_apply_checked(
+                rpt,
+                doc.as_ptr(),
+                doc.len(),
+                zeros.as_ptr(),
+                zeros.len(),
+                0,
+                buf2.as_mut_ptr(),
+                buf2.len(),
+                &mut out_len,
+                &mut fixes,
+            ),
+            IME_OK
+        );
+        assert_eq!(fixes, 0);
+        assert_eq!(std::str::from_utf8(&buf2[..out_len]).unwrap(), doc);
+
         ime_document_report_free(rpt);
     }
 }

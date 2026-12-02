@@ -90,6 +90,7 @@ typedef struct tv_snapshot {
     uint32_t style_corrections;
     uint32_t rsi_rate_pct;
     uint32_t rsi_chars_saved;
+    uint32_t rsi_sel_fixes;
     /* P11 Math Engine (opt-in — math.enabled, mặc định TẮT như schema):
      * parity 3 OS — panel Linux phải đọc được state math của người dùng. */
     int math_enabled;

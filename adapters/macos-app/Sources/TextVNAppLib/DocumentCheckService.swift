@@ -465,10 +465,10 @@ public struct DocumentPreviewView: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("TextVN — Kiểm tra chính tả & ngữ pháp")
+            Text(UiStrings.selPreviewTitle)
                 .font(.headline)
 
-            Text("Chọn các thay đổi muốn áp dụng cho vùng bôi đen:")
+            Text(UiStrings.selPreviewPrompt)
                 .font(.subheadline)
                 .foregroundColor(.secondary)
 
@@ -510,19 +510,19 @@ public struct DocumentPreviewView: View {
             .frame(minHeight: 160, maxHeight: 320)
 
             HStack {
-                Button("Huỷ") {
+                Button(UiStrings.selIgnore) {
                     state.finish(nil)
                 }
                 .keyboardShortcut(.cancelAction)
 
                 Spacer()
 
-                Button("Áp dụng tất cả an toàn") {
+                Button(UiStrings.selApplySafe) {
                     let safeFlags = state.edits.map { $0.autoFixable && $0.hasReplacement }
                     state.finish(safeFlags)
                 }
 
-                Button("Áp dụng mục đã chọn") {
+                Button(UiStrings.selApplySelected) {
                     state.finish(state.selected)
                 }
                 .keyboardShortcut(.defaultAction)

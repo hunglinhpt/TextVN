@@ -39,6 +39,12 @@ pub const G25_EPOCH: u64 = 1795950391;
 pub const REPORT_MIN_CHARS: usize = 8;
 /// Kế hoạch có thẻ task `**<TASK> · … (…, Dep: A, B)**` — nguồn DoR cho `claim` (E95).
 pub const PLAN_PATH: &str = "docs/10-shared/P0-7-TASKS-ARM-SF.md";
+/// G27 mở rộng (chủ repo 2026-12-02): nhánh dài hạn — KHÔNG cần khai báo, không bao giờ dọn.
+/// Mọi nhánh khác (remote + local, kể cả nhánh bot tạo) muốn tồn tại phải `branch-keep` (lý do · giữ
+/// tới khi nào · khi nào kiểm lại); xong / hết việc ⇒ xoá nhánh + `branch-drop`.
+pub const PROTECTED_BRANCHES: [&str; 2] = ["main", "approved"];
+/// Một khai báo giữ nhánh tối đa 7 ngày — cần lâu hơn thì khai báo lại (để lại dấu vết, buộc xem lại).
+pub const BRANCH_KEEP_MAX_SECS: u64 = 7 * 86_400;
 
 pub type Event = BTreeMap<String, String>;
 
@@ -192,7 +198,71 @@ pub fn iso_utc(epoch: u64) -> String {
     )
 }
 
+/// Khoảng thời gian `30m` / `6h` / `2d` ⇒ giây (> 0). Thiếu đơn vị, số 0, số âm, chữ lạ ⇒ `None`.
+#[must_use]
+pub fn parse_span(s: &str) -> Option<u64> {
+    let s = s.trim();
+    let unit = s.chars().last()?;
+    let num = &s[..s.len() - unit.len_utf8()];
+    if num.is_empty() || !num.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    let mul = match unit {
+        'm' => 60,
+        'h' => 3600,
+        'd' => 86_400,
+        _ => return None,
+    };
+    num.parse::<u64>().ok()?.checked_mul(mul).filter(|&v| v > 0)
+}
+
 // ---------------------------------------------------------------- trạng thái tính từ sự kiện
+
+/// G27 mở rộng: khai báo giữ một nhánh — ai, vì sao, giữ tới khi nào, khi nào kiểm lại.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BranchKeep {
+    pub agent: String,
+    pub task: String,
+    pub reason: String,
+    pub since: u64,
+    /// Hết hạn giữ — qua mốc này nhánh phải đã xoá hoặc được khai báo lại.
+    pub until: u64,
+    /// Mốc kiểm lại (≤ `until`): người khai báo xem nhánh đã xong để xoá / chốt chưa.
+    pub recheck: u64,
+}
+
+/// Phân loại một nhánh khi soát dọn (G27 mở rộng). Hàm thuần — test được không cần git.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BranchVerdict {
+    /// `main` / `approved`.
+    Protected,
+    /// Đã nằm trọn trong `origin/main` ⇒ xoá nhánh (+ `branch-drop` nếu có khai báo).
+    Merged,
+    /// Chưa khai báo giữ ⇒ khai báo (`branch-keep`) hoặc xoá.
+    Undeclared,
+    /// Khai báo đã hết hạn ⇒ xoá hoặc khai báo lại.
+    Expired,
+    /// Tới mốc kiểm lại ⇒ người khai báo xem xoá / chốt được chưa, hoặc khai báo lại.
+    RecheckDue,
+    /// Còn hạn, chưa tới mốc kiểm lại.
+    Kept,
+}
+
+#[must_use]
+pub fn branch_verdict(st: &State, branch: &str, merged: bool, now: u64) -> BranchVerdict {
+    if PROTECTED_BRANCHES.contains(&branch) {
+        return BranchVerdict::Protected;
+    }
+    if merged {
+        return BranchVerdict::Merged;
+    }
+    match st.branch_keeps.get(branch) {
+        None => BranchVerdict::Undeclared,
+        Some(k) if now >= k.until => BranchVerdict::Expired,
+        Some(k) if now >= k.recheck => BranchVerdict::RecheckDue,
+        Some(_) => BranchVerdict::Kept,
+    }
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Claim {
@@ -258,6 +328,8 @@ pub struct State {
     /// agent → vị trí (trong `events` đã sắp) của lần `ack` cuối — thư đứng SAU mới là chưa đọc
     /// (so theo vị trí, không theo giây: thư tới cùng giây sau `ack` vẫn hiện).
     pub last_ack: BTreeMap<String, usize>,
+    /// G27 mở rộng: nhánh → khai báo giữ lại còn ghi nhận (kể cả đã quá hạn — `until` cho biết).
+    pub branch_keeps: BTreeMap<String, BranchKeep>,
     pub events: Vec<Event>,
 }
 
@@ -398,6 +470,25 @@ pub fn derive(mut events: Vec<Event>) -> State {
             }
             "ack" => {
                 st.last_ack.insert(agent, idx);
+            }
+            "branch-keep" => {
+                let branch = field(ev, "branch");
+                if !branch.is_empty() {
+                    st.branch_keeps.insert(
+                        branch.to_string(),
+                        BranchKeep {
+                            agent,
+                            task,
+                            reason: field(ev, "msg").to_string(),
+                            since: t,
+                            until: field(ev, "until_epoch").parse().unwrap_or(t),
+                            recheck: field(ev, "recheck_epoch").parse().unwrap_or(t),
+                        },
+                    );
+                }
+            }
+            "branch-drop" => {
+                st.branch_keeps.remove(field(ev, "branch"));
             }
             _ => {}
         }
@@ -763,6 +854,67 @@ pub fn validate(st: &State, mut ev: Event, now: u64) -> Result<Event, String> {
             }
         }
         "unreserve" | "ack" | "rm-unlock" | "note" | "review-done" => {}
+        "branch-keep" => {
+            let branch = field(&ev, "branch").to_string();
+            if branch.is_empty() {
+                return Err("branch-keep cần tên nhánh: board branch-keep <nhánh> --msg .. --until .. --recheck ..".into());
+            }
+            if PROTECTED_BRANCHES.contains(&branch.as_str()) {
+                return Err(format!(
+                    "`{branch}` là nhánh dài hạn ({}) — không cần khai báo",
+                    PROTECTED_BRANCHES.join(", ")
+                ));
+            }
+            if field(&ev, "msg").trim().chars().count() < REPORT_MIN_CHARS {
+                return Err(format!(
+                    "G27: branch-keep cần --msg \"<lý do còn giữ nhánh>\" (≥ {REPORT_MIN_CHARS} ký tự)"
+                ));
+            }
+            let until = parse_span(field(&ev, "until")).ok_or(
+                "G27: branch-keep cần --until <30m|6h|2d> — giữ nhánh thêm bao lâu (tối đa 7d)",
+            )?;
+            if until > BRANCH_KEEP_MAX_SECS {
+                return Err(format!(
+                    "G27: --until tối đa {}d mỗi lần khai báo — cần lâu hơn thì khai báo lại khi gần hết hạn",
+                    BRANCH_KEEP_MAX_SECS / 86_400
+                ));
+            }
+            let recheck = parse_span(field(&ev, "recheck")).ok_or(
+                "G27: branch-keep cần --recheck <30m|6h|2d> — khi nào kiểm lại để xoá / chốt nhánh",
+            )?;
+            if recheck > until {
+                return Err(
+                    "G27: --recheck phải ≤ --until (kiểm lại trước khi hết hạn giữ)".into(),
+                );
+            }
+            if let Some(k) = st.branch_keeps.get(&branch) {
+                if k.agent != agent && k.until > now {
+                    return Err(format!(
+                        "nhánh `{branch}` đang do `{}` khai báo giữ tới {} ({}) — `board notify --to {}` xin giao lại",
+                        k.agent,
+                        iso_utc(k.until),
+                        k.reason,
+                        k.agent
+                    ));
+                }
+            }
+            ev.insert("until_epoch".into(), (now + until).to_string());
+            ev.insert("recheck_epoch".into(), (now + recheck).to_string());
+        }
+        "branch-drop" => {
+            let branch = field(&ev, "branch").to_string();
+            match st.branch_keeps.get(&branch) {
+                None => return Err(format!("nhánh `{branch}` không có khai báo giữ")),
+                Some(k) if k.agent != agent && k.until > now => {
+                    return Err(format!(
+                        "khai báo giữ `{branch}` của `{}` còn hạn tới {} — chỉ người khai báo bỏ được (hoặc chờ quá hạn)",
+                        k.agent,
+                        iso_utc(k.until)
+                    ));
+                }
+                Some(_) => {}
+            }
+        }
         other => return Err(format!("loại sự kiện lạ `{other}`")),
     }
     ev.insert("epoch".into(), now.to_string());
@@ -819,6 +971,9 @@ fn allowed_flags(sub: &str) -> &'static [&'static str] {
         "notify" | "review-request" | "review-done" | "note" => &["to", "msg", "commit", "task"],
         "ack" | "rm-lock" | "rm-unlock" => &["msg", "lease"],
         "watch" => &["timeout", "interval", "inbox", "from-now"],
+        "branch-keep" => &["task", "msg", "until", "recheck"],
+        "branch-drop" => &["msg"],
+        "branches" => &["local", "no-fetch"],
         _ => &[],
     }
 }
@@ -1026,10 +1181,20 @@ fn print_event(e: &Event) {
 fn event_line(e: &Event) -> String {
     let kind = field(e, "kind");
     let mut line = format!("{}  {:<14} {:<10}", field(e, "ts"), field(e, "agent"), kind);
-    for k in ["task", "to", "status", "commit", "paths"] {
+    for k in ["task", "to", "status", "commit", "paths", "branch"] {
         if !field(e, k).is_empty() {
             line.push_str(&format!(" {k}={}", field(e, k)));
         }
+    }
+    if let (Ok(u), Ok(r)) = (
+        field(e, "until_epoch").parse::<u64>(),
+        field(e, "recheck_epoch").parse::<u64>(),
+    ) {
+        line.push_str(&format!(
+            " giữ tới {} · kiểm lại {}",
+            iso_utc(u),
+            iso_utc(r)
+        ));
     }
     if !field(e, "takeover_from").is_empty() {
         line.push_str(&format!(
@@ -1104,6 +1269,25 @@ fn print_status(st: &State, now: u64) {
             r.agent,
             r.task,
             iso_utc(r.expires)
+        );
+    }
+    println!("== Nhánh khai báo giữ lại (G27 — ngoài main/approved)");
+    if st.branch_keeps.is_empty() {
+        println!("  (không có)");
+    }
+    for (branch, k) in &st.branch_keeps {
+        let flag = match branch_verdict(st, branch, false, now) {
+            BranchVerdict::Expired => " [QUÁ HẠN — xoá nhánh hoặc khai báo lại]",
+            BranchVerdict::RecheckDue => " [TỚI HẠN KIỂM LẠI — xoá/chốt hoặc khai báo lại]",
+            _ => "",
+        };
+        println!(
+            "  {branch:<28} `{}` task {} · giữ tới {} · kiểm lại {}{flag} — {}",
+            k.agent,
+            if k.task.is_empty() { "-" } else { &k.task },
+            iso_utc(k.until),
+            iso_utc(k.recheck),
+            k.reason
         );
     }
     println!("== Task đã nhả gần đây");
@@ -1270,12 +1454,135 @@ pub fn cli(args: &[String]) -> Result<(), String> {
             Ok(())
         }
         "watch" => cmd_watch(&agent, &a),
+        "branch-keep" | "branch-drop" => {
+            let mut e = ev(sub, &agent);
+            e.insert(
+                "branch".into(),
+                a.positional.first().cloned().unwrap_or_default(),
+            );
+            copy_flags(&mut e, &a, &["msg", "until", "recheck"]);
+            if let Some(t) = a.flags.get("task") {
+                e.insert("task".into(), t.clone());
+            }
+            let written = append(e)?;
+            print_event(&written);
+            Ok(())
+        }
+        "branches" => cmd_branches(&a, now),
         "help" | "--help" => {
             print!("{}", usage());
             Ok(())
         }
         other => Err(format!("board: lệnh con lạ `{other}`\n\n{}", usage())),
     }
+}
+
+/// Chạy `git <args>`; trả stdout khi thành công.
+fn git_out(args: &[&str]) -> Option<String> {
+    let out = std::process::Command::new("git").args(args).output().ok()?;
+    out.status
+        .success()
+        .then(|| String::from_utf8_lossy(&out.stdout).into_owned())
+}
+
+/// `board branches [--local] [--no-fetch]` — G27 mở rộng: soát mọi nhánh ngoài `main`/`approved`.
+/// Chỉ ĐỌC + gợi ý — không tự xoá (xoá nhánh là thao tác ra ngoài, người làm tự chạy sau khi kiểm).
+fn cmd_branches(a: &Args, now: u64) -> Result<(), String> {
+    if !a.flags.contains_key("no-fetch") {
+        let _ = git_out(&["fetch", "-q", "--prune", "origin"]);
+    }
+    let st = read_state()?;
+    let mut refs: Vec<(String, String)> = Vec::new(); // (nhãn hiển thị, ref git)
+    let list = git_out(&[
+        "for-each-ref",
+        "--format=%(refname:short)",
+        "refs/remotes/origin/",
+    ])
+    .ok_or("không đọc được nhánh remote (git for-each-ref)")?;
+    for r in list.lines().map(str::trim).filter(|r| !r.is_empty()) {
+        let name = r.trim_start_matches("origin/");
+        if name == "HEAD" || name == "origin" {
+            continue;
+        }
+        refs.push((name.to_string(), r.to_string()));
+    }
+    if a.flags.contains_key("local") {
+        let local = git_out(&["for-each-ref", "--format=%(refname:short)", "refs/heads/"])
+            .unwrap_or_default();
+        for r in local.lines().map(str::trim).filter(|r| !r.is_empty()) {
+            refs.push((format!("(local) {r}"), r.to_string()));
+        }
+    }
+    // Nhánh local đang checkout ở worktree nào (nhánh mới 0 commit trông như "đã vào main").
+    let mut checked_out: BTreeMap<String, String> = BTreeMap::new();
+    let mut cur_path = String::new();
+    for l in git_out(&["worktree", "list", "--porcelain"])
+        .unwrap_or_default()
+        .lines()
+    {
+        if let Some(p) = l.strip_prefix("worktree ") {
+            cur_path = p.to_string();
+        } else if let Some(b) = l.strip_prefix("branch refs/heads/") {
+            checked_out.insert(b.to_string(), cur_path.clone());
+        }
+    }
+    let mut need = 0usize;
+    let mut seen = std::collections::BTreeSet::new();
+    println!("== Nhánh ngoài main/approved (G27): khai báo giữ · đã vào main · việc cần làm");
+    for (label, git_ref) in &refs {
+        let name = label.trim_start_matches("(local) ");
+        seen.insert(name.to_string());
+        let merged = git_out(&["merge-base", "--is-ancestor", git_ref, "origin/main"]).is_some();
+        let verdict = branch_verdict(&st, name, merged, now);
+        let in_wt = label
+            .starts_with("(local) ")
+            .then(|| checked_out.get(name))
+            .flatten();
+        let action = match verdict {
+            BranchVerdict::Protected => continue,
+            BranchVerdict::Merged if in_wt.is_some() => {
+                "ĐANG CHECKOUT, chưa có commit riêng ⇒ còn làm: branch-keep; xong: gỡ worktree + xoá nhánh"
+            }
+            BranchVerdict::Merged => "ĐÃ VÀO MAIN ⇒ xoá nhánh (+ branch-drop nếu có khai báo)",
+            BranchVerdict::Undeclared => {
+                "CHƯA KHAI BÁO ⇒ branch-keep (lý do · --until · --recheck) hoặc xoá nếu đã xong"
+            }
+            BranchVerdict::Expired => "QUÁ HẠN GIỮ ⇒ xoá nhánh hoặc khai báo lại",
+            BranchVerdict::RecheckDue => "TỚI HẠN KIỂM LẠI ⇒ xoá/chốt hoặc khai báo lại",
+            BranchVerdict::Kept => "giữ (còn hạn)",
+        };
+        if verdict != BranchVerdict::Kept {
+            need += 1;
+        }
+        let keep = st
+            .branch_keeps
+            .get(name)
+            .map(|k| {
+                format!(
+                    " · `{}` giữ tới {} kiểm lại {} — {}",
+                    k.agent,
+                    iso_utc(k.until),
+                    iso_utc(k.recheck),
+                    k.reason
+                )
+            })
+            .unwrap_or_default();
+        let wt = in_wt
+            .map(|p| format!(" [worktree {p}]"))
+            .unwrap_or_default();
+        println!("  {label:<40} {action}{keep}{wt}");
+    }
+    for (branch, k) in &st.branch_keeps {
+        if !seen.contains(branch) {
+            need += 1;
+            println!(
+                "  {branch:<40} KHAI BÁO MỒ CÔI (nhánh không còn) ⇒ `board branch-drop {branch}` (`{}`)",
+                k.agent
+            );
+        }
+    }
+    println!("== {need} nhánh cần xử lý");
+    Ok(())
 }
 
 pub fn usage() -> &'static str {
@@ -1296,6 +1603,10 @@ pub fn usage() -> &'static str {
      notify --to <agent|*> --msg .. [--task T]  gửi thông báo · review-request / review-done tương tự\n  \
      rm-lock --msg vX.Y.Z | rm-unlock          khoá/nhả quyền chạy quy trình phát hành (một agent)\n  \
      log [--n 30]                 30 sự kiện cuối\n  \
+     branch-keep <nhánh> --msg <lý do> --until <6h|2d> --recheck <2h|1d> [--task T]   G27: giữ nhánh\n  \
+                                  ngoài main/approved (tối đa 7d mỗi lần; recheck ≤ until); khai báo lại = gia hạn\n  \
+     branch-drop <nhánh>          bỏ khai báo (đã xoá / đã xong nhánh)\n  \
+     branches [--local] [--no-fetch]   soát nhánh: chưa khai báo / quá hạn / tới hạn kiểm lại / đã vào main\n  \
      watch [--inbox] [--timeout 1500] [--interval 5] [--from-now]   G26 pub/sub: chạy NỀN, thoát khi board có\n  \
                                   sự kiện mới của agent khác (--inbox: chỉ thư cần phản hồi); xử lý rồi chạy lại\n"
 }
@@ -1955,5 +2266,155 @@ mod tests {
         assert_eq!(field(&three, "seq"), "3");
         let text = format!("{first}\n{second}\n{}\n", encode(&three));
         assert!(duplicate_lines(&text).is_empty(), "không còn dòng trùng");
+    }
+
+    fn keep_ev(agent: &str, branch: &str, msg: &str, until: &str, recheck: &str) -> Event {
+        e(&[
+            ("kind", "branch-keep"),
+            ("agent", agent),
+            ("branch", branch),
+            ("msg", msg),
+            ("until", until),
+            ("recheck", recheck),
+        ])
+    }
+
+    /// G27 mở rộng — đọc khoảng thời gian: dương / âm / biên.
+    #[test]
+    fn g27_parse_span_pnb() {
+        assert_eq!(parse_span("30m"), Some(1800));
+        assert_eq!(parse_span("6h"), Some(21_600));
+        assert_eq!(parse_span(" 2d "), Some(172_800));
+        for bad in ["", "d", "0h", "-1d", "1.5h", "2w", "12", "h2", "1 d", "1đ"] {
+            assert_eq!(parse_span(bad), None, "{bad:?}");
+        }
+        assert_eq!(parse_span("1m"), Some(60), "biên dưới");
+        assert_eq!(parse_span("99999999999999999999d"), None, "tràn số");
+    }
+
+    /// G27 mở rộng — khai báo giữ nhánh: dương (ghi đủ mốc), âm (thiếu lý do / hạn / mốc kiểm lại,
+    /// nhánh dài hạn, recheck > until, quá 7 ngày, chiếm khai báo người khác), biên (đúng 7d, recheck = until).
+    #[test]
+    fn g27_branch_keep_validate_pnb() {
+        let st = derive(Vec::new());
+        let now = 1_000_000;
+        let ok = validate(
+            &st,
+            keep_ev("a", "loop-5f", "cho rm-unlock de push", "6h", "2h"),
+            now,
+        )
+        .unwrap();
+        assert_eq!(field(&ok, "until_epoch"), (now + 21_600).to_string());
+        assert_eq!(field(&ok, "recheck_epoch"), (now + 7200).to_string());
+        // Âm.
+        for (bad, why) in [
+            (keep_ev("a", "x", "ngan", "6h", "2h"), "lý do < 8 ký tự"),
+            (keep_ev("a", "x", "ly do day du", "", "2h"), "thiếu --until"),
+            (
+                keep_ev("a", "x", "ly do day du", "6h", ""),
+                "thiếu --recheck",
+            ),
+            (
+                keep_ev("a", "x", "ly do day du", "6h", "7h"),
+                "recheck > until",
+            ),
+            (keep_ev("a", "x", "ly do day du", "8d", "1d"), "quá 7 ngày"),
+            (
+                keep_ev("a", "main", "ly do day du", "6h", "2h"),
+                "nhánh dài hạn",
+            ),
+            (
+                keep_ev("a", "approved", "ly do day du", "6h", "2h"),
+                "nhánh dài hạn",
+            ),
+            (
+                keep_ev("a", "", "ly do day du", "6h", "2h"),
+                "thiếu tên nhánh",
+            ),
+        ] {
+            assert!(validate(&st, bad, now).is_err(), "{why}");
+        }
+        // Biên: đúng 7 ngày và recheck = until hợp lệ.
+        assert!(validate(&st, keep_ev("a", "x", "ly do day du", "7d", "7d"), now).is_ok());
+        // Người khác đang giữ (còn hạn) ⇒ không chiếm được; chính mình khai báo lại (gia hạn) được.
+        let mut held = ok.clone();
+        held.insert("epoch".into(), now.to_string());
+        let st = derive(vec![held]);
+        let steal = keep_ev("b", "loop-5f", "toi muon giu nhanh", "1h", "1h");
+        assert!(validate(&st, steal.clone(), now + 60).is_err());
+        assert!(
+            validate(&st, steal, now + 21_600).is_ok(),
+            "quá hạn ⇒ người khác khai báo được"
+        );
+        assert!(validate(
+            &st,
+            keep_ev("a", "loop-5f", "gia han them 1 ngay", "1d", "6h"),
+            now + 60
+        )
+        .is_ok());
+    }
+
+    /// G27 mở rộng — phân loại nhánh: mọi trạng thái + biên đúng mốc kiểm lại / hết hạn; `branch-drop`.
+    #[test]
+    fn g27_branch_verdict_and_drop_pnb() {
+        let now = 2_000_000;
+        let mut k = validate(
+            &derive(Vec::new()),
+            keep_ev("a", "feat", "dang review", "6h", "2h"),
+            now,
+        )
+        .unwrap();
+        k.insert("epoch".into(), now.to_string());
+        let st = derive(vec![k]);
+        assert_eq!(
+            branch_verdict(&st, "main", false, now),
+            BranchVerdict::Protected
+        );
+        assert_eq!(
+            branch_verdict(&st, "approved", true, now),
+            BranchVerdict::Protected
+        );
+        assert_eq!(
+            branch_verdict(&st, "feat", true, now),
+            BranchVerdict::Merged,
+            "đã vào main thắng khai báo"
+        );
+        assert_eq!(
+            branch_verdict(&st, "khac", false, now),
+            BranchVerdict::Undeclared
+        );
+        assert_eq!(
+            branch_verdict(&st, "feat", false, now + 7199),
+            BranchVerdict::Kept
+        );
+        assert_eq!(
+            branch_verdict(&st, "feat", false, now + 7200),
+            BranchVerdict::RecheckDue,
+            "đúng mốc kiểm lại"
+        );
+        assert_eq!(
+            branch_verdict(&st, "feat", false, now + 21_600),
+            BranchVerdict::Expired,
+            "đúng mốc hết hạn"
+        );
+        // branch-drop: người khác không bỏ được khi còn hạn; chính chủ bỏ được; nhánh lạ ⇒ lỗi.
+        let drop =
+            |agent: &str, b: &str| e(&[("kind", "branch-drop"), ("agent", agent), ("branch", b)]);
+        assert!(validate(&st, drop("b", "feat"), now + 60).is_err());
+        assert!(
+            validate(&st, drop("b", "feat"), now + 21_600).is_ok(),
+            "quá hạn ⇒ ai cũng dọn được"
+        );
+        assert!(validate(&st, drop("a", "khac"), now).is_err());
+        let mut d = validate(&st, drop("a", "feat"), now + 60).unwrap();
+        d.insert("epoch".into(), (now + 60).to_string());
+        let mut events = st.events.clone();
+        events.push(d);
+        let st2 = derive(events);
+        assert!(st2.branch_keeps.is_empty());
+        assert_eq!(
+            branch_verdict(&st2, "feat", false, now + 120),
+            BranchVerdict::Undeclared
+        );
     }
 }

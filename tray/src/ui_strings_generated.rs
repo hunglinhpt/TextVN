@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // == GENERATED FILE — KHÔNG SỬA TAY ==
-// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0xf8f8ca736c3334d2) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
+// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0xaaf50b55d9e58883) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
 // Đổi chữ/cài đặt: sửa nguồn TOML rồi chạy lại `cargo xtask gen-ui`; `cargo xtask check-ui` (CI) fail nếu lệch.
 //! Chữ UI & mô hình cài đặt dùng chung Windows/Linux/macOS (G22) — chỉ NỘI DUNG; vẽ UI vẫn native.
 #![allow(dead_code)]
@@ -49,6 +49,20 @@ pub const EMOJI_CATEGORY_LABELS: [&str; 8] = [
     "Công việc",
     "Hoạt động",
 ];
+
+pub const SEL_PREVIEW_TITLE: &str = "TextVN — Kiểm tra & sửa văn bản bôi đen";
+
+pub const SEL_PREVIEW_PROMPT: &str = "Chọn các thay đổi muốn áp dụng cho vùng bôi đen:";
+
+pub const SEL_APPLY_SAFE: &str = "Áp dụng tất cả an toàn";
+
+pub const SEL_APPLY_SELECTED: &str = "Áp dụng mục đã chọn";
+
+pub const SEL_IGNORE: &str = "Bỏ qua thay đổi";
+
+pub const SEL_STALE_CANCEL: &str = "Vùng chọn đã thay đổi — đã huỷ để an toàn";
+
+pub const SEL_NO_ISSUES: &str = "Không phát hiện lỗi chính tả hay ngữ pháp";
 
 pub const METHOD_VALUES: [&str; 4] = ["telex", "vni", "viqr", "simple_telex"];
 

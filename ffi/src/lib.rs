@@ -74,6 +74,8 @@ pub const IME_ERR_INVALID_ARG: i32 = -1;
 pub const IME_ERR_CONFIG: i32 = -2;
 pub const IME_ERR_ABI: i32 = -3;
 pub const IME_ERR_INTERNAL: i32 = -4;
+/// SEL-5 (D12): vùng bôi đen thay đổi trong lúc xem trước ⇒ huỷ áp để an toàn.
+pub const IME_ERR_STALE_SELECTION: i32 = -6;
 
 pub const IME_FLAG_CONSUMED: u32 = 0x1;
 pub const IME_FLAG_WORD_END: u32 = 0x2;
@@ -939,11 +941,11 @@ pub extern "C" fn ime_assist_trigger_kind(ch: u32) -> u32 {
     }
 }
 
-/// Từ điển dấu thanh dựng sẵn (P4-13) — dùng khi KHÔNG có provider OS: sản phẩm không còn im
-/// lặng hoàn toàn với lỗi dấu (`quẩn`→`quân`…). Chỉ bắt lỗi dấu thanh trên khoá âm tiết đã biết,
-/// từ lạ/từ mượn im lặng (FPR 0,4 % trên corpus sạch). `&'static`, nạp một lần.
-fn builtin_dict() -> &'static textvn_assist::syllables::SyllableTones {
-    textvn_assist::syllables::SyllableTones::builtin()
+/// Tu dien du phong mac dinh 3 tang (OS/runtime-enchant -> tu dien trinh duyet
+/// .bdic / Hunspell .dic -> SyllableTones + BuiltInEnDict) — khoi tao luoi qua
+/// OnceLock o lan kiem tra dau tien (0 I/O / 0 cap phat luc tao session hay go phim).
+fn builtin_dict() -> &'static dyn textvn_assist::dict::Dictionary {
+    textvn_dict::FallbackSpellChain::shared()
 }
 
 /// Kiểm tra ngữ pháp chuỗi UTF-8 bất kỳ (D23).
@@ -1986,7 +1988,7 @@ pub(crate) type SpellDict =
 
 pub(crate) fn spell_dictionary(provider: *const ime_os_spell_v1) -> Result<SpellDict, i32> {
     if provider.is_null() {
-        return Ok(None);
+        return Ok(Some(textvn_dict::FallbackSpellChain::shared_arc()));
     }
     // SAFETY: adapter cấp provider hợp lệ trong lời gọi; struct được sao chép.
     let p = unsafe { *provider };
@@ -2412,6 +2414,33 @@ pub extern "C" fn ime_document_report_apply(
         out_buf,
         out_cap,
         out_len,
+    )
+}
+
+#[no_mangle]
+pub extern "C" fn ime_document_report_apply_checked(
+    report: *const ime_document_report,
+    current_utf8: *const u8,
+    current_len: usize,
+    selected_flags: *const u8,
+    selected_len: usize,
+    safe_only: i32,
+    out_buf: *mut u8,
+    out_cap: usize,
+    out_len: *mut usize,
+    out_fixes_applied: *mut u64,
+) -> i32 {
+    document_abi::ime_document_report_apply_checked_impl(
+        report,
+        current_utf8,
+        current_len,
+        selected_flags,
+        selected_len,
+        safe_only,
+        out_buf,
+        out_cap,
+        out_len,
+        out_fixes_applied,
     )
 }
 

@@ -86,6 +86,7 @@ pub fn style_drain_rsi_only(json: &str) -> Option<String> {
     rsi.keys_typed = rsi.keys_typed.min(SANDBOX_RSI_DELTA_CAP);
     rsi.accepts = rsi.accepts.min(SANDBOX_RSI_DELTA_CAP);
     rsi.chars_saved = rsi.chars_saved.min(SANDBOX_RSI_DELTA_CAP);
+    rsi.sel_fixes = rsi.sel_fixes.min(SANDBOX_RSI_DELTA_CAP);
     if rsi.is_zero() {
         return None;
     }

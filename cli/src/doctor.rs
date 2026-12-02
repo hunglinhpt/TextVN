@@ -372,6 +372,12 @@ impl DoctorReport {
                 .unwrap_or_else(|| "(không xác định)".into())
         );
         println!("  config      : {}", self.config_status);
+        let (vi_src, en_src) = textvn_dict::FallbackSpellChain::shared().diagnostics();
+        println!(
+            "  spell dict  : VI={} · EN={} (SPELL-FB-1 fallback chain)",
+            vi_src.as_str(),
+            en_src.as_str()
+        );
         #[cfg(target_os = "windows")]
         {
             let win = collect_windows_env_summary();

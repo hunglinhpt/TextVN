@@ -92,12 +92,13 @@ static void test_style_learning_default_on_and_decided(tv_paths *p) {
                "{\"config_version\":1,\"style_profile\":{\"enabled\":false,"
                "\"words\":[{\"word\":\"kubernetes\",\"count\":3}],"
                "\"corrections\":[{\"from\":\"nghanh\",\"to\":\"ngành\",\"count\":1}],"
-               "\"rsi\":{\"keys_typed\":60,\"accepts\":4,\"chars_saved\":40}}}");
+               "\"rsi\":{\"keys_typed\":60,\"accepts\":4,\"chars_saved\":40,\"sel_fixes\":3}}}");
     tv_snapshot s;
     tv_snapshot_load(&s, p);
     assert(s.style_profile_enabled);               /* chưa decided → bật */
     assert(s.style_words == 1 && s.style_corrections == 1);
     assert(s.rsi_rate_pct == 40 && s.rsi_chars_saved == 40); /* 40 / (40 + 60) */
+    assert(s.rsi_sel_fixes == 3);
 
     assert(tv_config_set_bool(p, "style_profile.enabled", 0) == 0); /* người dùng tắt */
     tv_snapshot_load(&s, p);

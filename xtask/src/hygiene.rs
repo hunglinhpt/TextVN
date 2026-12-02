@@ -896,11 +896,19 @@ pub fn no_python() -> Result<(), String> {
 // apt-retry — E137: mirror Ubuntu rớt kết nối làm đỏ CI Linux hàng loạt
 // ---------------------------------------------------------------------------
 
+/// E137-TO: trần timeout mỗi lần kết nối apt (giây) — đủ cho mirror chậm, đủ ngắn để
+/// (Retries + 1) lần thử không vượt `timeout-minutes` của job.
+const APT_MAX_TIMEOUT_S: u32 = 60;
+
 /// Số dòng (1-based) gọi `apt-get update|install` mà KHÔNG có `-o Acquire::Retries=N` (N ≥ 1)
 /// trước lệnh con. E137 (2026-12-01): 4 run ci-linux liên tiếp đỏ vì `E: Failed to fetch …
 /// Connection failed` / `no installation candidate` — apt mặc định không thử lại, một gói rớt
 /// mạng là cả job đỏ. Bỏ qua dòng chú thích `#` và phần sau `echo` (chỉ là gợi ý in cho người
 /// dùng). Chỉ xét trong cùng một lệnh: dừng ở `&&`, `||`, `;`, `|`.
+///
+/// E137-TO (2026-12-01): thêm bắt buộc `-o Acquire::http::Timeout=N` và `-o Acquire::https::Timeout=N`
+/// với `1 ≤ N ≤ APT_MAX_TIMEOUT_S` — timeout mặc định 120 s × (Retries + 1) làm job gnome-x11 treo
+/// 19,5 phút tới hết giờ khi mirror TREO (không từ chối) thay vì đỏ nhanh.
 fn find_apt_without_retries(text: &str) -> Vec<usize> {
     let mut out = Vec::new();
     for (i, line) in text.lines().enumerate() {
@@ -919,18 +927,24 @@ fn find_apt_without_retries(text: &str) -> Vec<usize> {
                 k += 1;
                 continue;
             }
-            let mut retries = false;
+            let num = |v: &str| {
+                v.trim_matches(|c| c == '"' || c == '\'')
+                    .parse::<u32>()
+                    .ok()
+            };
+            let (mut retries, mut http_to, mut https_to) = (false, false, false);
             let mut j = k + 1;
             while j < toks.len() && !matches!(toks[j], "&&" | "||" | ";" | "|") {
                 let t = toks[j].trim_end_matches(';');
                 if let Some(n) = t.strip_prefix("Acquire::Retries=") {
-                    retries = n
-                        .trim_matches(|c| c == '"' || c == '\'')
-                        .parse::<u32>()
-                        .is_ok_and(|n| n >= 1);
+                    retries = num(n).is_some_and(|n| n >= 1);
+                } else if let Some(n) = t.strip_prefix("Acquire::http::Timeout=") {
+                    http_to = num(n).is_some_and(|n| (1..=APT_MAX_TIMEOUT_S).contains(&n));
+                } else if let Some(n) = t.strip_prefix("Acquire::https::Timeout=") {
+                    https_to = num(n).is_some_and(|n| (1..=APT_MAX_TIMEOUT_S).contains(&n));
                 }
                 if t == "update" || t == "install" {
-                    if !retries {
+                    if !(retries && http_to && https_to) {
                         bad = true;
                     }
                     break;
@@ -971,13 +985,14 @@ pub fn apt_retry() -> Result<(), String> {
     }
     if bad.is_empty() {
         println!(
-            "apt-retry: OK ({} tệp, {calls} lệnh apt-get có Acquire::Retries)",
+            "apt-retry: OK ({} tệp, {calls} lệnh apt-get có Acquire::Retries + timeout http/https ≤ {APT_MAX_TIMEOUT_S}s)",
             files.len()
         );
         Ok(())
     } else {
-        let mut msg = String::from(
-            "apt-retry (E137): `apt-get update|install` thiếu `-o Acquire::Retries=5` — mirror rớt mạng sẽ làm đỏ CI:",
+        let mut msg = format!(
+            "apt-retry (E137/E137-TO): `apt-get update|install` thiếu `-o Acquire::Retries=5 -o Acquire::http::Timeout=30 \
+             -o Acquire::https::Timeout=30` (timeout 1..={APT_MAX_TIMEOUT_S}s) — mirror rớt mạng làm đỏ CI, mirror treo làm job chạy tới hết giờ:"
         );
         for b in &bad {
             msg.push_str(&format!("\n  {b}"));
@@ -1015,48 +1030,83 @@ fn find_cmd_digit_redirect(text: &str) -> Vec<usize> {
 mod tests {
     use super::*;
 
+    /// E137/E137-TO: cờ đủ của một lệnh apt-get trong CI (retry + timeout http/https).
+    const OK: &str =
+        "-o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30";
+
     #[test]
     fn e137_apt_retry_duong_co_retries_qua() {
-        let ok = "sudo apt-get -o Acquire::Retries=5 update -q\n\
-                  apt-get -o Acquire::Retries=5 install -y -qq foo \\\n  bar\n\
-                  sudo apt-get -o Acquire::Retries=3 update && sudo apt-get -o Acquire::Retries=3 install -y x\n\
-                  /usr/bin/apt-get -o Acquire::Retries=1 install x\n";
-        assert!(find_apt_without_retries(ok).is_empty());
+        let ok = format!(
+            "sudo apt-get {OK} update -q\n\
+             apt-get {OK} install -y -qq foo \\\n  bar\n\
+             sudo apt-get {OK} update && sudo apt-get {OK} install -y x\n\
+             /usr/bin/apt-get -o Acquire::Retries=1 -o Acquire::http::Timeout=1 -o Acquire::https::Timeout=60 install x\n"
+        );
+        assert!(find_apt_without_retries(&ok).is_empty());
     }
 
     #[test]
     fn e137_apt_retry_am_thieu_retries_bi_bat() {
-        let text = "sudo apt-get update\n\
-                    apt-get install -y -qq --no-install-recommends \\\n\
-                    sudo apt-get -o Acquire::Retries=5 update && sudo apt-get install -y x\n\
-                    /usr/bin/apt-get install x\n";
-        assert_eq!(find_apt_without_retries(text), vec![1, 2, 3, 4]);
+        let text = format!(
+            "sudo apt-get update\n\
+             apt-get install -y -qq --no-install-recommends \\\n\
+             sudo apt-get {OK} update && sudo apt-get install -y x\n\
+             /usr/bin/apt-get install x\n\
+             apt-get -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update\n"
+        );
+        assert_eq!(find_apt_without_retries(&text), vec![1, 2, 3, 4, 5]);
     }
 
     #[test]
     fn e137_apt_retry_bien() {
+        let to = "-o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30";
         // Retries=0 hoặc không phải số = không thử lại.
         assert_eq!(
-            find_apt_without_retries("apt-get -o Acquire::Retries=0 update\n"),
+            find_apt_without_retries(&format!("apt-get -o Acquire::Retries=0 {to} update\n")),
             vec![1]
         );
         assert_eq!(
-            find_apt_without_retries("apt-get -o Acquire::Retries=x update\n"),
+            find_apt_without_retries(&format!("apt-get -o Acquire::Retries=x {to} update\n")),
             vec![1]
         );
         // Có trích dẫn vẫn đọc được số.
-        assert!(find_apt_without_retries("apt-get -o Acquire::Retries=\"5\" update\n").is_empty());
+        assert!(find_apt_without_retries(&format!(
+            "apt-get -o Acquire::Retries=\"5\" {to} update\n"
+        ))
+        .is_empty());
         // Chú thích, chữ gợi ý in ra, và lệnh con khác không bị xét.
         assert!(find_apt_without_retries("  # sudo apt-get install foo\n").is_empty());
         assert!(
             find_apt_without_retries("echo \"sudo apt-get install -y cmake\" >&2\n").is_empty()
         );
         assert!(find_apt_without_retries("apt-get clean\napt-get-foo install\n").is_empty());
-        // Retries của lệnh trước không phủ sang lệnh sau `&&`.
+        // Cờ của lệnh trước không phủ sang lệnh sau `&&`.
         assert_eq!(
-            find_apt_without_retries("apt-get -o Acquire::Retries=5 clean && apt-get update\n"),
+            find_apt_without_retries(&format!("apt-get {OK} clean && apt-get update\n")),
             vec![1]
         );
+    }
+
+    /// E137-TO âm/biên: thiếu một trong hai timeout, timeout 0 hoặc > 60 s (treo tới hết giờ job) ⇒ đỏ;
+    /// 1 s và 60 s là biên hợp lệ.
+    #[test]
+    fn e137to_apt_timeout_am_bien() {
+        let r = "-o Acquire::Retries=5";
+        for bad in [
+            format!("apt-get {r} -o Acquire::http::Timeout=30 update\n"),
+            format!("apt-get {r} -o Acquire::https::Timeout=30 update\n"),
+            format!("apt-get {r} -o Acquire::http::Timeout=0 -o Acquire::https::Timeout=30 update\n"),
+            format!("apt-get {r} -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=61 update\n"),
+            format!("apt-get {r} -o Acquire::http::Timeout=120 -o Acquire::https::Timeout=120 install x\n"),
+        ] {
+            assert_eq!(find_apt_without_retries(&bad), vec![1], "{bad}");
+        }
+        for good in [
+            format!("apt-get {r} -o Acquire::http::Timeout=1 -o Acquire::https::Timeout=1 update\n"),
+            format!("apt-get {r} -o Acquire::https::Timeout=60 -o Acquire::http::Timeout=60 install x\n"),
+        ] {
+            assert!(find_apt_without_retries(&good).is_empty(), "{good}");
+        }
     }
 
     #[test]

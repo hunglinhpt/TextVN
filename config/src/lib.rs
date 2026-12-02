@@ -434,6 +434,8 @@ pub struct RsiTotals {
     pub accepts: u64,
     /// Ký tự không phải gõ nhờ gợi ý.
     pub chars_saved: u64,
+    /// SEL-5 (Dream RSI): số lỗi đã sửa qua đường kiểm tra vùng chọn.
+    pub sel_fixes: u64,
 }
 
 impl RsiTotals {
@@ -451,11 +453,12 @@ impl RsiTotals {
         self.keys_typed = self.keys_typed.saturating_add(delta.keys_typed);
         self.accepts = self.accepts.saturating_add(delta.accepts);
         self.chars_saved = self.chars_saved.saturating_add(delta.chars_saved);
+        self.sel_fixes = self.sel_fixes.saturating_add(delta.sel_fixes);
     }
 
     /// Có số liệu nào chưa.
     pub fn is_zero(&self) -> bool {
-        self.keys_typed == 0 && self.accepts == 0 && self.chars_saved == 0
+        self.keys_typed == 0 && self.accepts == 0 && self.chars_saved == 0 && self.sel_fixes == 0
     }
 }
 

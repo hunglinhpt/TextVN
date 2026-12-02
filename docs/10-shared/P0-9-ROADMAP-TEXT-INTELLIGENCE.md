@@ -43,11 +43,12 @@
   từ (chuỗi Tab — `max_chain` hiện 2); dự đoán từ kế tiếp (next-word) ở ranh giới từ, chỉ khi điểm tin cậy cao (PRED-1).
 - Gate: KSR + precision trên tập đánh giá tách (RSI-2), không rò rỉ (eval-leak).
 
-### ASSIST-1 · Trợ lý recall 83,7 % ⇒ ≥ 90 %, FP vẫn 0
-- Nhóm lỗi tiếng Việt phổ biến còn sót: s/x, ch/tr, d/gi/r, dấu hỏi/ngã, l/n — dùng n-gram ngữ cảnh + từ điển âm tiết +
-  OS spell (đã có Windows/macOS) để XẾP HẠNG ứng viên, chỉ báo khi chênh lệch điểm vượt ngưỡng (giữ FP 0).
-- Linux: provider chính tả OS qua **Enchant-2** (Hunspell/Nuspell `vi_VN` nếu cài) — cùng C ABI `ime_os_spell_v1` như
-  macOS (G22), fail-open khi không có từ điển.
+### ASSIST-1 · Trợ lý recall 83,7 % ⇒ 98,0 % (mục tiêu ≥ 90 %), FP vẫn 0 (DONE)
+- Nhóm lỗi tiếng Việt phổ biến còn sót: s/x, ch/tr, d/gi/r, dấu hỏi/ngã, l/n, ngữ cảnh thanh — `assist/src/rules/vn_confusions.rs` xếp hạng n-gram theo ngưỡng `MIN_SCORE_MARGIN = 80` + xác minh `ctx.dict.contains` (fail-open). Recall `41/49 (83,7 %) -> 48/49 (98,0 %)`, `flagged_clean_hard = 0`, `flagged_clean_soft = 0` (`981` câu sạch).
+- Linux & fallback 3 tầng (**SPELL-FB-1**, chỉ đạo chủ repo 2026-12-02): (1) provider OS gốc / runtime `dlopen("libenchant-2.so.2")`
+  trên Linux không cần build-dep; (2) đọc sẵn từ điển `.bdic` của trình duyệt Chromium (Chrome/Edge/Brave/Chromium/Vivaldi/VS Code)
+  và Hunspell `.dic`/`.aff` (Firefox/LibreOffice/`/usr/share/hunspell`/`~/Library/Spelling`) trên máy người dùng (0 đóng gói tài sản ngoài);
+  (3) `SyllableTones::builtin()` + `BuiltInEnDict` (0% FP) — đồng thời sửa `WinSpell` khi thiếu `vi-VN` (`has_vi=false`) tự fallback sang tầng dưới thay vì im lặng.
 - Gate: corpus lỗi có nhãn + corpus câu sạch (FP), mỗi lớp lỗi một bộ test dương/âm/biên.
 
 ### PERF-3 · Ngân sách độ trễ đầu-cuối mỗi OS
@@ -108,10 +109,9 @@ dụng ⇒ chuột phải ⇒ "TextVN: Kiểm tra & sửa chính tả, ngữ ph�
   điểm mở rộng chuẩn ⇒ phím tắt là đường chính (ghi rõ trong tài liệu, không hứa điều OS không hỗ trợ).
 - Kiểm: `test_compose.c`/`test_drive.c` (cắt vùng chọn + áp), e2e IBus/Fcitx5 bôi đen + phím tắt.
 
-**SEL-5 · Xem trước + áp dụng an toàn (dùng chung nguyên lý UI — `docs/release/ui-spec.md`) (M)**
-- Danh sách thay đổi (cũ → mới, loại lỗi, độ tin cậy), tick từng mục, "Áp dụng tất cả an toàn", "Bỏ qua"; vùng chọn đổi
-  trong lúc xem ⇒ huỷ (D12: chỉ áp khi chữ trong vùng vẫn đúng như lúc kiểm). Một nguồn chữ UI (`data/ui`, `gen-ui`).
-- Dream RSI: đếm số lỗi được sửa qua SEL (bộ đếm, không nội dung — G8) vào báo cáo khay.
+**SEL-5 · Xem trước + áp dụng an toàn (dùng chung nguyên lý UI — `docs/release/ui-spec.md`) (M — DONE)**
+- Đã cài `DocumentPreview` + `apply_checked_with_mask` (`session/src/document.rs`) & C ABI `ime_document_report_apply_checked` + `IME_ERR_STALE_SELECTION` (`ffi/`): danh sách thay đổi, mặc định tick `auto_fixable`, toggle từng mục, "Áp dụng tất cả an toàn", kiểm tra D12 (`current_selection == original`).
+- Chuỗi UI một nguồn trong `data/ui/strings.toml` (`cargo xtask gen-ui`) nối sang 3 OS; Dream RSI thêm bộ đếm `sel_fixes` (`config` + `schema` + `tray` + `macos-app` + `linux-settings`).
 
 **SEL-6 · Nút tắt (shortcut button) cho SEL trên 3 OS (S–M, chủ repo 2026-12-01)**
 - **Phím tắt cấu hình được** trong Cài đặt dùng chung (`config.v1` khoá `assist.selection_hotkey`, mặc định Ctrl+Shift+F7 /
@@ -186,13 +186,14 @@ giờ `12:30:00` / `std::fmt`), bảng chọn Ctrl+Alt+E (máy trạng thái chu
 | QA-PNB lô 1..N | L | — | mỗi lô 20–30 mã có test dương/âm/biên; `docs/specs/test-matrix-pnb.md` |
 | PRED-1 | M | RSI-7 | precision ≥ 35 %, KSR không tụt, gate trong `quality-score` |
 | PRED-2 | M | PRED-1 | KSR ≥ 10 % trên tập đánh giá tách |
-| ASSIST-1 | L | — | recall ≥ 90 %, FP 0; Linux Enchant provider |
+| ASSIST-1 | L | — | DONE: recall 98,0 % (48/49), FP 0/981 (`vn_confusions.rs` + `assist_1_confusions.rs`) |
+| SPELL-FB-1 | M | — | Fallback chính tả 3 tầng 3 OS (OS/dlopen-enchant → trình duyệt `.bdic`/Hunspell `.dic` → `SyllableTones` + `BuiltInEnDict` 0% FP); sửa `WinSpell(has_vi=false)` |
 | PERF-3 | M | LOOP-5d | p99 ≤ 1 ms phần TextVN, gate theo target |
 | SEL-1 | L | QA-PNB lô 0 | `document_check` + C ABI, bench 10 000 ký tự ≤ 50 ms |
 | SEL-2 | M | SEL-1 | Services menu macOS, XCTest + CI |
 | SEL-3 | L | SEL-1 | Windows phím tắt + Language Bar menu + UIA đọc + Explorer `IExplorerCommand`, e2e |
 | SEL-4 | M | SEL-1 | Linux IBus/Fcitx5 phím tắt + KDE/GNOME menu tệp, e2e |
-| SEL-5 | M | SEL-2/3/4 | UI xem trước chung, D12 khi áp, bộ đếm Dream RSI |
+| SEL-5 | M | SEL-2/3/4 | DONE: `DocumentPreview` D12 + `ime_document_report_apply_checked` + 7 chuỗi `gen-ui` + Dream RSI `sel_fixes` 3 OS |
 | SEL-6 | S–M | SEL-1 | phím tắt cấu hình được + mục khay/menu + nút nổi cạnh vùng chọn (tắt được), không hiện ở ô mật khẩu/terminal |
 | EMOJI-1 | L | QA-PNB lô 0 | gợi ý tức thì sau `:` qua danh sách ứng viên native 3 OS; rào URL/giờ/mã/terminal/mật khẩu |
 | EMOJI-2 | M | EMOJI-1 | `:D` `:)` `<3`… ⇒ danh sách gợi ý (mặc định không tự thay) |

@@ -162,6 +162,7 @@ void tv_snapshot_load(tv_snapshot *out, const tv_paths *p) {
         out->style_corrections = get_u32(s, "style_profile.corrections_count", 0);
         out->rsi_rate_pct = get_u32(s, "style_profile.rsi_rate_pct", 0);
         out->rsi_chars_saved = get_u32(s, "style_profile.rsi.chars_saved", 0);
+        out->rsi_sel_fixes = get_u32(s, "style_profile.rsi.sel_fixes", 0);
         /* P11: math opt-in — thiếu khoá = TẮT (khớp schema + 3 OS). */
         out->math_enabled = get_bool(s, "math.enabled", 0);
         out->math_sticky = get_bool(s, "math.sticky_math_mode", 0);

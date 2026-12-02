@@ -92,12 +92,15 @@ fn bat_mac_dinh_ke_ca_file_cu_ghi_enabled_false() {
 
 #[test]
 fn rsi_delta_cong_don_khong_dem_dup() {
-    const D1: &str = r#"{"words":[],"corrections":[],"rsi":{"keys_typed":999},"rsi_delta":{"keys_typed":10,"accepts":2,"chars_saved":7}}"#;
+    const D1: &str = r#"{"words":[],"corrections":[],"rsi":{"keys_typed":999},"rsi_delta":{"keys_typed":10,"accepts":2,"chars_saved":7,"sel_fixes":3}}"#;
     let once = merge_style_drain(ON, D1).expect("chỉ có số đo vẫn phải ghi");
     let twice = merge_style_drain(&once, D1).unwrap();
     let rsi = parse_config(&twice).unwrap().style_profile.rsi;
     // Cộng dồn từ `rsi_delta`, KHÔNG lấy khối `rsi` (cộng dồn trong phiên — sẽ đếm đúp).
-    assert_eq!((rsi.keys_typed, rsi.accepts, rsi.chars_saved), (20, 4, 14));
+    assert_eq!(
+        (rsi.keys_typed, rsi.accepts, rsi.chars_saved, rsi.sel_fixes),
+        (20, 4, 14, 6)
+    );
     assert_eq!(rsi.savings_rate_pct(), 41); // 14 / (14 + 20)
                                             // Drain cũ không có `rsi_delta` → 0, không hỏng việc gộp từ.
     assert!(textvn_config::parse_style_rsi_delta(DRAIN).is_zero());
@@ -110,13 +113,16 @@ fn rsi_khong_tran_so() {
         keys_typed: u64::MAX,
         accepts: u64::MAX,
         chars_saved: u64::MAX,
+        sel_fixes: u64::MAX,
     };
     t.add(&textvn_config::RsiTotals {
         keys_typed: 5,
         accepts: 5,
         chars_saved: 5,
+        sel_fixes: 5,
     });
     assert_eq!(t.keys_typed, u64::MAX);
+    assert_eq!(t.sel_fixes, u64::MAX);
     assert_eq!(t.savings_rate_pct(), 50);
     assert_eq!(textvn_config::RsiTotals::default().savings_rate_pct(), 0);
 }

@@ -20,6 +20,8 @@ textvn-strategy = { path = "../../strategy" }
 serde_json = { workspace = true }
 
 [target.'cfg(windows)'.dependencies]
+# SPELL-FB-1: fallback 3 tang khi WinSpell thieu vi-VN / en-US (chi target Windows, R2-162).
+textvn-dict = { path = "../../dict" }
 textvn-ipc = { path = "../../ipc" }
 windows-core = "0.61"
 windows = { version = "0.61", features = [

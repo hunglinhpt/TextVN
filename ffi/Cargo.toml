@@ -18,6 +18,8 @@ textvn-config = { path = "../config" }
 textvn-strategy = { path = "../strategy" }
 textvn-appdb = { path = "../appdb" }
 textvn-assist = { path = "../assist" }
+# SPELL-FB-1: chuoi du phong chinh ta 3 tang (OS/Enchant -> browser .bdic/Hunspell -> builtin).
+textvn-dict = { path = "../dict" }
 # SF-1b: C ABI ime_session_* cho crate session dùng chung (P0-6 §4).
 textvn-session = { path = "../session" }
 textvn-ipc = { path = "../ipc" }
