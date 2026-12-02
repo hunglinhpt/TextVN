@@ -691,6 +691,169 @@ pub(crate) fn ime_session_emoji_ghost_hint_impl(
     unsafe { crate::write_emoji_hint(out, cap, hint) }
 }
 
+/// EMOJI-2b: danh sách glyph emoticon đang gợi ý — ghi vào `out` các glyph cách nhau bằng
+/// U+001F + NUL; trả số glyph; 0 = bảng ẩn / không có engine / không vừa `cap`.
+pub(crate) fn ime_session_emoticon_suggestions_impl(
+    s: *const ime_session,
+    out: *mut std::ffi::c_char,
+    cap: usize,
+) -> i32 {
+    if s.is_null() || out.is_null() || cap == 0 {
+        return IME_ERR_INVALID_ARG;
+    }
+    let s = unsafe { &*s };
+    let glyphs = catch_unwind(AssertUnwindSafe(|| {
+        s.session
+            .host()
+            .and_then(|h| h.emoticon_suggestions().map(<[_]>::to_vec))
+    }))
+    .ok()
+    .flatten();
+    let Some(glyphs) = glyphs else { return 0 };
+    let joined = glyphs.join("\u{1F}");
+    // SAFETY: đã kiểm out/cap; ghi chuỗi + NUL, không cắt giữa ký tự UTF-8.
+    let n = unsafe { crate::write_emoji_hint(out, cap, Some(&joined)) };
+    if n > 0 {
+        glyphs.len() as i32
+    } else {
+        0
+    }
+}
+
+/// EMOJI-2b: số ký tự của emoticon trong document; 0 = không có gợi ý / không có engine.
+pub(crate) fn ime_session_emoticon_suggest_len_impl(s: *const ime_session) -> i32 {
+    if s.is_null() {
+        return IME_ERR_INVALID_ARG;
+    }
+    let s = unsafe { &*s };
+    catch_unwind(AssertUnwindSafe(|| {
+        i32::from(s.session.host().map_or(0, |h| h.emoticon_suggest_len()))
+    }))
+    .unwrap_or(0)
+}
+
+/// EMOJI-2b: accept glyph thứ `idx` (adapter đã tự chặn Tab/số khi bảng hiện).
+/// Trả 1 nếu accept thành công (ghi `*out_delete` = số ký tự cần xoá và `out_text` = glyph UTF-8 + NUL;
+/// nếu `cap` quá nhỏ thì `out_text` rỗng nhưng vẫn trả 1 — engine đã đổi state), 0 = không có gợi ý
+/// hoặc idx ngoài range. NULL / idx < 0 / cap 0 ⇒ IME_ERR_INVALID_ARG.
+pub(crate) fn ime_session_emoji_accept_suggestion_impl(
+    s: *mut ime_session,
+    idx: i32,
+    out_delete: *mut u32,
+    out_text: *mut std::ffi::c_char,
+    cap: usize,
+) -> i32 {
+    if s.is_null() || out_text.is_null() || cap == 0 || idx < 0 {
+        return IME_ERR_INVALID_ARG;
+    }
+    let s = unsafe { &mut *s };
+    let r = catch_unwind(AssertUnwindSafe(|| {
+        s.session
+            .host_mut()
+            .and_then(|h| h.emoji_accept_suggestion(idx as usize))
+    }))
+    .ok()
+    .flatten();
+    match r {
+        Some((del, text)) => {
+            if !out_delete.is_null() {
+                // SAFETY: caller cấp con trỏ hợp lệ.
+                unsafe { *out_delete = del };
+            }
+            // SAFETY: đã kiểm out_text/cap.
+            unsafe { crate::write_emoji_hint(out_text, cap, Some(&text)) };
+            1
+        }
+        None => 0,
+    }
+}
+
+/// EMOJI-2b: query picker hiện tại (word sau `:`) — ghi UTF-8 + NUL, trả số byte;
+/// 0 = picker đang đóng / không có engine / không vừa `cap`.
+pub(crate) fn ime_session_emoji_picker_query_impl(
+    s: *const ime_session,
+    out: *mut std::ffi::c_char,
+    cap: usize,
+) -> i32 {
+    if s.is_null() || out.is_null() || cap == 0 {
+        return IME_ERR_INVALID_ARG;
+    }
+    let s = unsafe { &*s };
+    let q = catch_unwind(AssertUnwindSafe(|| {
+        s.session.host().and_then(|h| h.emoji_picker_query())
+    }))
+    .ok()
+    .flatten();
+    // SAFETY: đã kiểm out/cap.
+    unsafe { crate::write_emoji_hint(out, cap, q.as_deref()) }
+}
+
+/// EMOJI-2b: range (start, end) của query picker trong document; 1 = có, 0 = picker đóng.
+pub(crate) fn ime_session_picker_query_range_impl(
+    s: *const ime_session,
+    out_start: *mut u32,
+    out_end: *mut u32,
+) -> i32 {
+    if s.is_null() {
+        return IME_ERR_INVALID_ARG;
+    }
+    let s = unsafe { &*s };
+    let r = catch_unwind(AssertUnwindSafe(|| {
+        s.session.host().and_then(|h| h.picker_query_range())
+    }))
+    .ok()
+    .flatten();
+    match r {
+        Some((a, b)) => {
+            if !out_start.is_null() {
+                // SAFETY: caller cấp con trỏ hợp lệ.
+                unsafe { *out_start = a as u32 };
+            }
+            if !out_end.is_null() {
+                // SAFETY: caller cấp con trỏ hợp lệ.
+                unsafe { *out_end = b as u32 };
+            }
+            1
+        }
+        None => 0,
+    }
+}
+
+/// EMOJI-2b: gợi ý picker — mỗi mục `glyph U+001F shortcode`, các mục cách nhau U+001E + NUL;
+/// trả số mục; 0 = picker đóng / không vừa `cap`. `limit <= 0` ⇒ 0.
+pub(crate) fn ime_session_emoji_picker_suggestions_impl(
+    s: *const ime_session,
+    limit: i32,
+    out: *mut std::ffi::c_char,
+    cap: usize,
+) -> i32 {
+    if s.is_null() || out.is_null() || cap == 0 || limit <= 0 {
+        return IME_ERR_INVALID_ARG;
+    }
+    let s = unsafe { &*s };
+    let items = catch_unwind(AssertUnwindSafe(|| {
+        s.session
+            .host()
+            .map_or_else(Vec::new, |h| h.emoji_picker_suggestions(limit as usize))
+    }))
+    .unwrap_or_default();
+    if items.is_empty() {
+        return 0;
+    }
+    let joined = items
+        .iter()
+        .map(|(g, sc)| format!("{g}\u{1F}{sc}"))
+        .collect::<Vec<_>>()
+        .join("\u{1E}");
+    // SAFETY: đã kiểm out/cap.
+    let n = unsafe { crate::write_emoji_hint(out, cap, Some(&joined)) };
+    if n > 0 {
+        items.len() as i32
+    } else {
+        0
+    }
+}
+
 /// LOOP-1 phần 2b: adapter nhận gọi [`ime_session_poll_idle_impl`] lúc rảnh (`on != 0`) — việc tốn kém (kiểm câu
 /// lúc dừng gõ) rời đường phím. Mặc định tắt (hành vi cũ).
 pub(crate) fn ime_session_set_idle_poll_impl(s: *mut ime_session, on: i32) -> i32 {

@@ -764,6 +764,43 @@ impl Session {
         self.host.as_deref_mut()
     }
 
+    /// EMOJI-2b: glyph emoticon đang gợi ý (adapter vẽ bảng); `None` = ẩn / không có engine.
+    #[must_use]
+    pub fn emoticon_suggestions(&self) -> Option<&'static [&'static str]> {
+        self.host().and_then(|h| h.emoticon_suggestions())
+    }
+
+    /// EMOJI-2b: số ký tự emoticon trong document; 0 = không có gợi ý / không có engine.
+    #[must_use]
+    pub fn emoticon_suggest_len(&self) -> u16 {
+        self.host().map_or(0, |h| h.emoticon_suggest_len())
+    }
+
+    /// EMOJI-2b: accept glyph thứ `idx` (adapter đã tự chặn Tab/số khi bảng hiện);
+    /// trả `Some((delete_count, insert_text))` nếu thành công.
+    pub fn emoji_accept_suggestion(&mut self, idx: usize) -> Option<(u32, String)> {
+        self.host_mut().and_then(|h| h.emoji_accept_suggestion(idx))
+    }
+
+    /// EMOJI-2b: query picker hiện tại (word sau `:`); `None` = picker đóng / không có engine.
+    #[must_use]
+    pub fn emoji_picker_query(&self) -> Option<String> {
+        self.host().and_then(|h| h.emoji_picker_query())
+    }
+
+    /// EMOJI-2b: range (start, end) của query picker trong document.
+    #[must_use]
+    pub fn picker_query_range(&self) -> Option<(usize, usize)> {
+        self.host().and_then(|h| h.picker_query_range())
+    }
+
+    /// EMOJI-2b: gợi ý picker dạng (glyph, shortcode), tối đa `limit` mục.
+    #[must_use]
+    pub fn emoji_picker_suggestions(&self, limit: usize) -> Vec<(&'static str, &'static str)> {
+        self.host()
+            .map_or_else(Vec::new, |h| h.emoji_picker_suggestions(limit))
+    }
+
     /// Đặt chế độ tiếng Việt (IPC, `:enabled`, khay) — đồng bộ engine.
     pub fn set_vi_on(&mut self, on: bool) {
         self.vi_on = on;

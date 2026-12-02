@@ -438,6 +438,12 @@ fn abi_exports() -> Vec<&'static str> {
         "ime_session_note_sel_fixes",
         "ime_note_sel_fixes",
         "ime_session_emoji_ghost_hint",
+        "ime_session_emoticon_suggestions",
+        "ime_session_emoticon_suggest_len",
+        "ime_session_emoji_accept_suggestion",
+        "ime_session_emoji_picker_query",
+        "ime_session_picker_query_range",
+        "ime_session_emoji_picker_suggestions",
         // LOOP-1 phần 2b: đường chậm của session.
         "ime_session_set_idle_poll",
         "ime_session_poll_idle",

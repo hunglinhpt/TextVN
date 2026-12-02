@@ -716,6 +716,53 @@ impl EngineHost {
         self.engine.emoji_ghost_hint()
     }
 
+    /// EMOJI-2b: danh sách glyph emoticon đang gợi ý cho adapter vẽ bảng; `None` = bảng ẩn.
+    #[must_use]
+    pub fn emoticon_suggestions(&self) -> Option<&'static [&'static str]> {
+        self.engine.emoticon_suggestions()
+    }
+
+    /// EMOJI-2b: số ký tự của emoticon đang nằm trong document (để Replace khi accept).
+    #[must_use]
+    pub fn emoticon_suggest_len(&self) -> u16 {
+        self.engine.emoticon_suggest_len()
+    }
+
+    /// EMOJI-2b: adapter tự chặn Tab/số khi bảng emoticon đang hiện rồi gọi hàm này.
+    /// Trả `Some((delete_count, insert_text))` của `Outcome::Replace` nếu accept thành công.
+    pub fn emoji_accept_suggestion(&mut self, idx: usize) -> Option<(u32, String)> {
+        let out = self.engine.emoji_accept_suggestion(idx)?;
+        match out.action {
+            Action::Replace {
+                delete_count,
+                insert,
+            } => Some((u32::from(delete_count), insert.into_iter().collect())),
+            _ => None,
+        }
+    }
+
+    /// EMOJI-2b: query của emoji picker (word sau `:`); `None` = picker đang đóng.
+    #[must_use]
+    pub fn emoji_picker_query(&self) -> Option<String> {
+        self.engine.emoji_picker_query()
+    }
+
+    /// EMOJI-2b: range (start, end) của query picker trong document.
+    #[must_use]
+    pub fn picker_query_range(&self) -> Option<(usize, usize)> {
+        self.engine.picker_query_range()
+    }
+
+    /// EMOJI-2b: gợi ý picker dạng (glyph, shortcode), tối đa `limit` mục.
+    #[must_use]
+    pub fn emoji_picker_suggestions(&self, limit: usize) -> Vec<(&'static str, &'static str)> {
+        self.engine
+            .emoji_picker_suggestions(limit)
+            .into_iter()
+            .map(|e| (e.glyph, e.shortcode))
+            .collect()
+    }
+
     /// Chữ mờ hiện tại (R2-173: đúng phần Tab sẽ nối) sau cổng; rỗng = ẩn.
     #[must_use]
     pub fn ghost_now(&self) -> String {
