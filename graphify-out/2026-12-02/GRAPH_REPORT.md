@@ -1,17 +1,17 @@
 # Graph Report - TextVN-spellfb1  (2026-12-02)
 
 ## Corpus Check
-- 790 files · ~1,616,527 words
+- 790 files · ~1,616,667 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 589 file(s) not represented in the graph (top: .jsonl 254, .keys 250, (none) 18)
 
 ## Summary
-- 16156 nodes · 32809 edges · 831 communities (712 shown, 119 thin omitted)
-- Extraction: 94% EXTRACTED · 6% INFERRED · 0% AMBIGUOUS · INFERRED: 2116 edges (avg confidence: 0.88)
+- 16156 nodes · 32811 edges · 829 communities (709 shown, 120 thin omitted)
+- Extraction: 94% EXTRACTED · 6% INFERRED · 0% AMBIGUOUS · INFERRED: 2115 edges (avg confidence: 0.88)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `6e34f077`
+- Built from commit: `dee88652`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -73,17 +73,17 @@
 - A1 — IMK core (tuần 3–6) — dep: MAC-002/003/004
 - ipc_client.rs
 - doctor.rs
-- AssistSettings
+- IpcClient
 - P3-5 — TRAY, CONFIG, IPC, PACKAGING & RELEASE (Linux) — Solution chi tiết
 - windows-tsf/src/replay.rs
 - T1 — IBus core (tuần 3–6) — dep: LNX-002/003/004
 - settings_dialog.rs
-- Issue
+- assist/src/lib.rs
 - appdb/src/lib.rs
 - M4 — Tray / Settings / Packaging (tuần 11–14) — dep: WIN-016 (IPC contract đã chốt từ P0)
 - A0 — Spike & môi trường (tuần 1–2)
 - A3 — Menu bar / Settings / Packaging (tuần 11–14)
-- AppDb
+- preset_matrix.rs
 - Id
 - textvn-ffi
 - type
@@ -100,8 +100,8 @@
 - M5 — Test automation & hardening (tuần 15–18, kéo dài đến RC)
 - A4 — Test & hardening (tuần 15–18)
 - IpcServerAssistTests
-- textvn_ffi
-- EN
+- string
+- B. macOS
 - 2. Cách lấy oracle
 - png.rs
 - textvn-common.sh
@@ -138,7 +138,7 @@
 - office_productivity.rs
 - ime_assist_result_v1
 - style_profile.rs
-- .apply_outcome
+- ITfEditSession_Impl
 - session_abi.rs
 - ARM-W4 — Bộ cài Inno Setup + portable ZIP Windows ARM64 (ADR-015)
 - tsf-min
@@ -148,7 +148,7 @@
 - emoji_picker.rs
 - method/mod.rs
 - Antivirus false positive (RW3) — Kaspersky flag build production
-- ime_session_out_v1
+- fix.rs
 - win_tools.rs
 - bool
 - store_win.rs
@@ -208,7 +208,7 @@
 - cli/src/main.rs
 - Equatable
 - Đóng góp cho TextVN
-- sentence_grammar.rs
+- Issue
 - dict/src/lib.rs
 - compose.c
 - macro_text.rs
@@ -218,7 +218,7 @@
 - phrases.rs
 - field-detect/src/lib.rs
 - e2e_ibus.c
-- ime_session_free
+- .new
 - ipc_server.rs
 - e2e-assist-p6.ps1
 - e2e_fcitx5.c
@@ -231,21 +231,21 @@
 - build-linux.sh
 - fromrawhandle
 - English
-- IpcClient
+- IpcMessage
 - .new
 - settings_window.c
-- EngineOptions
+- e63_expert_personas_audit.rs
 - Ctx
 - foreground.rs
 - settings_window_gtk3.c
 - Foundation
-- core
+- .new
 - Path
 - Ref
 - P4-8 — Baseline chất lượng engine `assist` (đo được) + công cụ `assist score`
 - Quy trình phát hành TextVN — bắt buộc cho mọi agent và contributor
 - properties
-- EmojiPickerPanel
+- os_spell.rs
 - keymap_mac.rs
 - linux_tools.rs
 - windows-tsf/src/ghost.rs
@@ -256,7 +256,7 @@
 - Dictionary
 - ime_conflict_1000.rs
 - ViState
-- FieldDetect
+- AXSnapshot
 - smoke-imk.sh
 - templates.rs
 - Kế hoạch ký số (code signing) — TextVN
@@ -303,11 +303,11 @@
 - P4-6 — Handoff AS-021 (FFI) + AS-022 (trigger): bản đồ & recipe để thi công
 - properties
 - tone_inject_one
-- ComposePolicy
-- .OnKeyDown
+- KeyKind
+- log
 - rules_mac.rs
 - Message
-- EN
+- DocumentReport
 - Nộp TextVN lên Microsoft Store (bản cài .exe — silent install)
 - verify-store-package.sh
 - cuas.rs
@@ -324,7 +324,7 @@
 - settings_model.c
 - src/style_merge.rs
 - SessionDriver
-- dual_mode_matrix.rs
+- EngineOptions
 - complete_word_candidates_with_meta
 - config/src/sandbox.rs
 - BÁO CÁO KIỂM TOÁN CHUYÊN SÂU & LỘ TRÌNH ĐẠT CHUẨN PRODUCTION VÀ KÝ SỐ TOÀN DIỆN (v0.2.19)
@@ -332,21 +332,21 @@
 - P0-6 — Solution spec: `textvn-session` (một nghiệp vụ cho 3 OS) + build ARM
 - viqr.rs
 - username_identity_1000.rs
-- tip.rs
+- core
 - P0-9 — Lộ trình "bộ gõ tốt nhất": review tính năng hiện tại + kế hoạch cải tiến + tính năng mới
 - diacritic_typo.rs
 - argparse
 - c_void
-- imk_host.rs
+- ComposePolicy
 - loop5d_alloc.rs
 - 3.4. Điều tra chuyên sâu: Giải mã 3 lỗi từ chối của Microsoft Store (Silent Install, Add/Remove Programs, Bundleware) & Thiết kế bài test CI chuẩn xác theo kỳ vọng của Microsoft
-- EmojiPickerModel
+- P4 — REVIEW LOG (Phần 4: Trợ lý ngữ pháp — Assist)
 - dual_mode_rapid.rs
 - trace.rs
 - default
 - rsi
 - package_family_full_names
-- EmojiPickerKey
+- Hướng dẫn sử dụng TextVN
 - readme_numbers.rs
 - TextVN — Bộ gõ tiếng Việt thế hệ mới cho Windows, macOS và Linux
 - sandbox_mirror.rs
@@ -354,15 +354,15 @@
 - tv_snapshot
 - main
 - ThreadState
-- read_msix_bytes
+- Problem
 - Microsoft Store Policy 10.2.9 — Ký số bắt buộc cho gói EXE/MSI
 - in_base_lexicon_lower
 - prepare-ppa.sh
 - predict_impl_reference
-- EN
+- session/src/ghost.rs
 - ime_context
-- ime_key
-- assist_overlay.rs
+- abi_invariants.rs
+- SuggestBudget
 - 3. Chính sách Quyền riêng tư & Luồng Dữ liệu (Privacy & Data Flow)
 - src/xkb.rs
 - e57_word_sync_fca.rs
@@ -409,11 +409,11 @@
 - session/tests/invariants.rs
 - .new
 - publish-aur.sh
-- en_confusions.rs
-- doc_model.rs
+- PendingFix
+- .can_shift_ghost
 - Option
 - src/emoji.rs
-- AXSnapshot
+- ◻ Đề xuất tính năng (ưu tiên theo giá trị user)
 - gen_emoji.rs
 - per_app
 - sim_run_oracle
@@ -447,7 +447,7 @@
 - default
 - macos-app/Sources/CTextVNFFI/include/textvn_ffi.h
 - EditBatch
-- HookEngine
+- [0.2.0] — 2026-09-30
 - math
 - English
 - x86probe
@@ -464,12 +464,12 @@
 - EngineSession
 - dream_rsi_100.rs
 - tis-select.swift
-- .get
+- overlay_action_for
 - eval_leak.rs
 - Vec
 - display
 - Chi tiết từng mục
-- string
+- test_field_detect.c
 - tests/pipeline.rs
 - Option
 - vn_freq_data
@@ -483,21 +483,21 @@
 - tests/reset.rs
 - idle_ms
 - items
-- EmojiPickerCore
+- EmojiPickerModel
 - max_sentence_chars
 - windows-hook/src/lib.rs
 - Bản 0.2.3 — icon đủ 3 nền tảng + audit sâu 2 vòng (code/CI/icon)
 - HY-PLAN-2026-12-01 — Biên bản hội ý & chốt 5 đề xuất sau COMPAT-3 (VI)
 - plan_fix_pnb.rs
 - P4-7 — Review độc lập AS-021/AS-022 (code của agent song song) — vòng 15
-- MathOutputMode
+- .new
 - suggest_vn.rs
 - EmojiPicker
 - number_vn.rs
 - Vec
 - ime_result
 - office_mixed_work.rs
-- macro.rs
+- AGENTS.md — luật bắt buộc cho MỌI agent làm việc trong repo TextVN
 - mode
 - CachedFormulaStore
 - 4.1. Module Windows (TSF, Hook, Tray, CLI Register, Installer & MSIX)
@@ -512,33 +512,33 @@
 - cli
 - collect_windows_env_summary
 - P0 — REVIEW LOG (Phần 0: Nền tảng chung)
-- .handleKey
+- check_sentence
 - leader_key
 - collect_report
 - Json
 - plan_key_with
 - cmd_watch
 - test-linux-smoke.sh
-- rca_v57_adversarial.rs
+- apply
 - A. WINDOWS
 - ffi_key.rs
 - Khắc phục sự cố TextVN (Troubleshooting)
 - English
 - diag_summary.rs
 - FallbackSpellChain
-- worker_main
+- ctrl_shift_marker_path
 - build-linux-compat.sh
 - textvn-settings-launcher.sh
 - fs
 - apply
-- save
+- Spike SPK-ARM64X — một TIP cho tiến trình x64 giả lập và ARM64 native (`spikes/arm64x-forwarder`)
 - ui_strings_generated.rs
 - vowel_table.rs
 - Option
 - [0.2.69] — 2026-11-08
 - ensure_build_deps
 - phrase_repeat.rs
-- P0-3 — Config schema · Preset (appdb) · Strategy model · IPC
+- .testAssistIdleArmsBangPhim
 - bz2
 - dbus_mainloop_glib
 - 3.4.2. Bốn điểm nghẽn cốt lõi (Root Causes) khiến TextVN v0.2.20 tiếp tục bị từ chối
@@ -561,14 +561,14 @@
 - xml_etree_elementtree
 - zipfile
 - coordination/ — giao nhận việc & thông báo giữa các agent (G21)
-- syllable_spelling.rs
+- [0.2.10] — 2026-10-03
 - rsi5_rejection_penalty.rs
-- config_single_source.rs
+- doc_model.rs
 - EN
 - 3.4.7. Bước ngoặt lịch sử trên v0.2.24: Vượt qua hoàn toàn 3 bài kiểm tra Silent/ARP/Bundleware & Giải phẫu Thông báo Chính sách 10.2.9 (Security - Package Submissions)
 - loop5e_abi_alloc.rs
 - ime_imk_input
-- emoji_picker.c
+- [0.2.63] — 2026-11-04
 - BdictDict
 - DictError
 - getdpiforwindow
@@ -597,18 +597,18 @@
 - ARM-L4 — E2E 6 distro Linux trên container ARM64 (`release.yml`)
 - R2-26 — TextVN trong tiến trình sandbox Windows (AppContainer / LPAC)
 - SPK-CLEAN — Xoá spike SPK-ARM64X đã hấp thụ (luật spike 5)
-- loop5e_degrade.rs
+- [0.2.64] — 2026-11-04
 - error_pipe_busy
-- os_spell.rs
+- WinSpell
 - worker_main
-- e50_audit_edge.rs
-- [0.2.96] — 2026-11-28
+- textvn_core
+- [0.2.74] — 2026-11-08
 - sf23b_session_only.rs
 - run_tray_app
 - ime_compose_plan
 - mac_trace.rs
 - COMPAT-1 — Ma trận Windows `windows-2022` + `windows-2025` + `windows-11-arm`
-- textvn_core
+- keymap
 - ffi/include/textvn_ffi.h
 - .push
 - [0.2.94] — 2026-11-27
@@ -616,7 +616,7 @@
 - preflight.rs
 - style_learning_v59.rs
 - ime_compose_plan
-- ime_session
+- [0.2.81] — 2026-11-18
 - [0.2.75] — 2026-11-08
 - ime_assist_plan
 - parse_ctrl_shift_marker
@@ -643,7 +643,7 @@
 - wl.rs
 - ime_imk_op
 - textvn_assist
-- BIZ-1 — `cargo xtask quality-score`: bảng điểm chất lượng chung
+- .OnCompositionTerminated
 - ime_suggest
 - windowsandmessaging
 - ime_imk_plan
@@ -656,10 +656,10 @@
 - RSI-2 — Corpus đánh giá Dream RSI tách tập + gate chống rò rỉ (claude-opus-c4c5a567)
 - SF-1b.md
 - State
-- apply
+- loop3_ghost_cache.rs
 - 2. Kết quả kiểm thử
 - Bản 0.2.4 — hoàn tất code gate, chờ workflow phát hành
-- PERF-1 — Baseline hiệu năng theo target triple (`perf/baseline-<triple>.json`)
+- [0.2.35] — 2026-10-23
 - test-macos-universal-gate.sh
 - Dict
 - Verified Ops — sổ thao tác / tool đã kiểm chứng
@@ -676,7 +676,7 @@
 - scan_run_key_for_conflicts
 - ARM-W7.md
 - Vec
-- P1-3 — STRATEGY ENGINE & APP PRESET trên Windows (WS4)
+- [0.2.42] — 2026-10-24
 - HKEY
 - SF-8 — Gate "nghiệp vụ chỉ trong session" / "Business logic only in the session" gate
 - mask.rs
@@ -701,7 +701,7 @@
 - SF-23c — Gỡ ABI bóng `ime_shadow_*` và `session::shadow` (không còn adapter nào gọi)
 - SEL-1 — Kiểm tra chính tả/ngữ pháp toàn văn bản & C ABI dùng chung (`antigravity-gemini-37c7c6bc`)
 - ime_compose_plan
-- tests/apply.rs
+- [0.2.50] — 2026-10-28
 - hmodule
 - english_words
 - SEL-3a — Windows TSF + CUAS kiểm tra toàn bộ vùng bôi đen qua SEL-1 (`antigravity-gemini-37c7c6bc`)
@@ -714,7 +714,7 @@
 - itftextinputprocessor
 - ime_session_event
 - 3. ĐIỀU TRA GỐC RỄ (ROOT-CAUSE ANALYSIS) CÁC LỖI TRỌNG YẾU ĐƯỢC NÊU
-- P2-3 — AX FIELD DETECT & APP PRESET (macOS) — Solution chi tiết
+- [0.2.55] — 2026-10-30
 - macos-signing-keychain.sh
 - G26 — Pub/sub board: mọi agent nghe mọi thay đổi và phản hồi nhanh / Board pub/sub: every agent hears every change and replies fast
 - macSpellContainsCallback
@@ -732,28 +732,28 @@
 - hud_pause_ms
 - AUTOBASE.md
 - ime_key
-- Targets JSON — `tools/appcomptest/targets/` (WIN-061)
+- [0.2.67] — 2026-11-07
 - Spike WIN-004 — UIA latency & IsPassword (`spikes/uia-probe`)
 - LOOP-5 — 0 cấp phát heap khi gõ tiếng Việt (đường nóng `KeyDown`) / Zero heap allocations while typing Vietnamese
 - LOOP-5b — 0 cấp phát cho Backspace trong từ và ranh giới khôi phục tiếng Anh / Zero allocations for in-word Backspace and English-restore boundaries
 - ime_assist_plan
 - IMPLEMENTATION STATUS — adapter macOS (Farch-4)
 - .new
-- FieldContext
-- valid_style_entry
+- [0.2.77] — 2026-11-12
+- .style_note_word
 - ime_assist_issue
-- e49_tsf_focus_terminal_state_machine_528
+- [0.2.78] — 2026-11-14
 - ARM-M3 — ký Developer ID + notarize trong release.yml, kiểm trên CI (claude-opus-7e41b2d9) · Developer ID signing + notarization wired into release.yml, proven on CI
 - LOOP-1 phần 1 — hàng đợi đường chậm của session (P0-8 §7) · Part 1 — the session's slow-path queue
 - RSI-6 phần 1 — "giấc mơ" hợp nhất hồ sơ trong phiên (P0-8 §6 M5) · Part 1 — in-session dream consolidation
 - WL-1 — backend Wayland input-method-v2 cho wlroots (P0-5 §7.3) · Wayland input-method-v2 backend for wlroots
 - Trạng thái ký số macOS — Developer ID, notarization, stapling
 - ime_assist_plan
-- Báo cáo audit 3 nền tảng — TextVN v0.2.29 (HEAD `2fa6103`)
+- C. LINUX + SHARED
 - main
 - Xác định ngôn ngữ khi gõ — ma trận xung đột và thứ tự ưu tiên
 - tv_config_set_str
-- T4 — X11 fallback opt-in (tuần 8–11, song song) — dep: LNX-007
+- P3-7 — TASKS LINUX (WBS) — Nhận việc từng task
 - Claim
 - TSF typing overhaul — sửa lỗi "không gõ được tiếng Việt" + giảm heuristic AV
 - check_sentence_on_demand
@@ -763,7 +763,7 @@
 - 4.1. Module Windows (TSF, Hook, Tray, CLI Register, Installer & MSIX)
 - e2e-linux.sh
 - EmojiEntry
-- .draw
+- .choose_restore_source
 - E137 — apt-get trong CI có thử lại / CI apt-get retries
 - LOOP-5e — C ABI không còn ảnh chụp `Session` mỗi sự kiện / The C ABI no longer snapshots the `Session` on every event
 - [0.2.9] — 2026-10-02
@@ -771,7 +771,7 @@
 - ime_flag_error
 - Common errors khi test spike Windows (WIN-002/003) — đừng lặp lại
 - ime_imk_op
-- P3-7 — TASKS LINUX (WBS) — Nhận việc từng task
+- DreamRsi
 - ime_imk_plan
 - ime_session_cmd
 - ime_session_out
@@ -785,7 +785,7 @@
 - [0.2.13] — 2026-10-03
 - [0.2.14] — 2026-10-03
 - [0.2.33] — 2026-10-18
-- [0.2.34] — 2026-10-18
+- Bản 0.2.12 — hết lỗi nâng cấp DLL khoá + Win+Space store + xác minh máy thật gõ lại được
 - [0.2.8] — 2026-10-02
 - Bản 0.2.10 + 0.2.11 — toggle = activate bộ gõ, migration nâng cấp, publish hardening
 - Bản 0.2.8 — tự xác định EN/VI + Tab gợi ý + DPI đa màn hình + Store silent
@@ -795,10 +795,10 @@
 - [0.2.29] — 2026-10-10
 - SPELL-FB-1 — Chuỗi dự phòng kiểm tra chính tả 3 tầng đa nền tảng (`antigravity-gemini-37c7c6bc`)
 - [0.2.46] — 2026-10-26
-- ALLOWED_DIFF — Khác biệt hợp lệ giữa 3 adapter (`SF-1f`, P0-6 §6.2)
-- .flagsChanged
+- Bản 0.2.5 — vá bản portable (gạch chân) + pipeline ký SignPath
+- P0-8 — Dream RSI 2.0 · kiến trúc vòng lặp · vòng nghiệp vụ (hiệu năng + chất lượng mọi tính năng)
 - [0.2.68] — 2026-11-07
-- [0.2.83] — 2026-11-21
+- Bản 0.2.7 — Ctrl+Shift đổi mode + icon toàn cục
 - P6 — Dự đoán văn bản song ngữ (Tab / Ctrl + Space): nghiệp vụ & audit
 - ime_imk_op
 - with_prefix
@@ -807,12 +807,10 @@
 - ime_suggest
 - claim_debounced
 - .OnCompositionTerminated
-- [0.2.66] — 2026-11-07
+- trusted_install_roots
 - Security Policy
 - [0.2.49] — 2026-10-26
-- .axSnapshot
 - GLOBAL_TOGGLE_TEST_LOCK
-- [0.2.61] — 2026-11-03
 - [0.2.65] — 2026-11-06
 - [0.2.70] — 2026-11-08
 - needs_reopen_notice
@@ -846,17 +844,18 @@
   coordination/changes/SF-16.md → adapters/linux-common/include/lc_drive.h
 
 ## Import Cycles
+- 1-file cycle: `dict/src/os_linux.rs -> dict/src/os_linux.rs`
 - 1-file cycle: `dict/src/mmap.rs -> dict/src/mmap.rs`
 - 2-file cycle: `core/src/transform/vowel_table.rs -> core/src/transform/vowel_table_generated.rs -> core/src/transform/vowel_table.rs`
 - 2-file cycle: `dict/src/lib.rs -> dict/src/os_linux.rs -> dict/src/lib.rs`
 - 2-file cycle: `dict/src/lib.rs -> dict/src/os_windows.rs -> dict/src/lib.rs`
 - 3-file cycle: `dict/src/discover.rs -> dict/src/os_linux.rs -> dict/src/lib.rs -> dict/src/discover.rs`
 
-## Communities (831 total, 119 thin omitted)
+## Communities (829 total, 120 thin omitted)
 
 ### Community 0 - "SessionCutoverTests"
-Cohesion: 0.07
-Nodes (26): KeyTranslator, Data, KeyEvent, NSEvent, TISInputSource, UInt16, UInt32, SessionCutoverTests (+18 more)
+Cohesion: 0.04
+Nodes (44): KeyTranslator, Data, KeyEvent, NSEvent, TISInputSource, UInt16, UInt32, MarkedState (+36 more)
 
 ### Community 1 - "board/src/lib.rs"
 Cohesion: 0.09
@@ -871,16 +870,16 @@ Cohesion: 0.04
 Nodes (59): assist_defaults_match_p4_0_section_7(), assist_full_block_parses(), ASSIST_IDLE_MS_DEFAULT, ASSIST_TRIGGER_KEYS, AssistDisplay, AssistLanguage, AssistSettings, Config (+51 more)
 
 ### Community 4 - "TsfShared"
-Cohesion: 0.06
-Nodes (91): ActiveAssist, apply_assist_suggestion(), apply_assist_undo(), apply_display_attribute(), apply_plan_inner(), apply_sentence_fix_all(), ApplyAssistFixSession, ApplyAssistUndoSession (+83 more)
+Cohesion: 0.05
+Nodes (96): ActiveAssist, apply_assist_suggestion(), apply_assist_undo(), apply_display_attribute(), apply_plan_inner(), apply_sentence_fix_all(), ApplyAssistFixSession, ApplyAssistUndoSession (+88 more)
 
 ### Community 5 - "abnormal_1000.rs"
 Cohesion: 0.07
 Nodes (29): a1000_builder_deterministic_va_id_stable(), a1000_tat_ca_case_qua_4_rao_chan(), assert_utf8(), budget_for(), build_cases(), Case, clip(), DECOMP (+21 more)
 
 ### Community 6 - "windows-hook/src/main.rs"
-Cohesion: 0.07
-Nodes (47): CAPS_HELD, caps_lock_bit(), CAPS_TOGGLED, CTRL_DOWN, empty_ime_result(), FocusProbe, get_active_modifiers(), get_process_name_for_window() (+39 more)
+Cohesion: 0.08
+Nodes (46): CAPS_HELD, caps_lock_bit(), CAPS_TOGGLED, CTRL_DOWN, empty_ime_result(), FocusProbe, get_active_modifiers(), get_process_name_for_window() (+38 more)
 
 ### Community 7 - "Value"
 Cohesion: 0.13
@@ -892,7 +891,7 @@ Nodes (35): banner(), emit(), format_rust(), gen_tables(), index_of(), key_char(
 
 ### Community 9 - "ffi/src/lib.rs"
 Cohesion: 0.03
-Nodes (70): assist_check_v1_fail_open_on_empty_null_and_bad_utf16(), assist_check_v1_matches_utf8_path(), assist_check_v1_utf16_offset_is_char_not_utf16(), assist_sentence_tail_v1_caps_in_chars_and_keeps_astral(), builtin_dictionary_flags_tone_errors_without_os_provider(), builtin_dictionary_is_silent_on_clean_and_abnormal_input(), check_v1_issues(), EXPLICIT_MIN_CONFIDENCE (+62 more)
+Nodes (72): assist_check_v1_fail_open_on_empty_null_and_bad_utf16(), assist_check_v1_matches_utf8_path(), assist_check_v1_utf16_offset_is_char_not_utf16(), assist_sentence_tail_v1_caps_in_chars_and_keeps_astral(), builtin_dictionary_flags_tone_errors_without_os_provider(), builtin_dictionary_is_silent_on_clean_and_abnormal_input(), check_v1_issues(), EXPLICIT_MIN_CONFIDENCE (+64 more)
 
 ### Community 10 - "strategy/src/lib.rs"
 Cohesion: 0.05
@@ -999,8 +998,8 @@ Cohesion: 0.10
 Nodes (32): current_user_sid_string(), full_pipe_sddl_unchanged_and_has_no_appcontainer_access(), image_is_textvn_exe(), open_tray_pipe(), open_tray_pipe_from(), path_dacl_sddl(), pipe_sddl(), PipeOpen (+24 more)
 
 ### Community 36 - "EngineHost"
-Cohesion: 0.06
-Nodes (26): compose, IntoIter, AppliedFix, Commands, IntoIterator, Vec, action_code(), EngineHost (+18 more)
+Cohesion: 0.07
+Nodes (17): IntoIter, AppliedFix, Commands, IntoIterator, EngineHost, linux_ctrl_space(), linux_key_to_engine(), Arc (+9 more)
 
 ### Community 37 - "merge_style_drain"
 Cohesion: 0.09
@@ -1082,9 +1081,9 @@ Nodes (35): assist_state_update_and_snapshot(), CLIENT, connect_tray(), GLOBAL_K
 Cohesion: 0.08
 Nodes (18): BUILD_GIT_SHA, build_pkzip(), BUILD_TARGET, classify_distribution(), crc32(), current_distribution(), export_config_never_contains_user_authored_content(), MS_VI_IME_CLSID (+10 more)
 
-### Community 57 - "AssistSettings"
-Cohesion: 0.07
-Nodes (29): AssistPolicy, Bool, TimeInterval, UInt32, UndoKey, clear, keep, undo (+21 more)
+### Community 57 - "IpcClient"
+Cohesion: 0.11
+Nodes (17): Frame, frame, needMore, violation, IpcClient, IpcClientDelegate, Data, DispatchSourceRead (+9 more)
 
 ### Community 58 - "P3-5 — TRAY, CONFIG, IPC, PACKAGING & RELEASE (Linux) — Solution chi tiết"
 Cohesion: 0.18
@@ -1102,13 +1101,13 @@ Nodes (11): LNX-010 · Component XML + engine rỗng (M) — `P3-1 §8`, LNX-011
 Cohesion: 0.02
 Nodes (115): assist_mode_hints, MacroCtl, normalize_word_list, about_text(), about_text_matches_every_platform(), BM_GETCHECK, BM_SETCHECK, BS_AUTOCHECKBOX (+107 more)
 
-### Community 62 - "Issue"
-Cohesion: 0.07
-Nodes (34): apply_auto_fixes(), chi_giu_loi_can_sua(), Fix, plan_sentence_fix(), Option, Vec, select_non_overlapping_fixes(), SentenceFixPlan (+26 more)
+### Community 62 - "assist/src/lib.rs"
+Cohesion: 0.08
+Nodes (33): check_sentence_with(), check_sentence_with_kiem_tra_ca_dau_cau_va_spelling(), check_sentence_with_style(), check_with(), check_with_bao_tu_la_theo_tu_dien(), check_with_internal(), check_with_style(), check_with_style_internal() (+25 more)
 
 ### Community 63 - "appdb/src/lib.rs"
 Cohesion: 0.09
-Nodes (32): AppDbError, DB, documented_metadata_and_match_clause_parse(), engine_version_is_supported(), EngineOwner, Entry, FieldRoles, first_matching_entry_and_role_win() (+24 more)
+Nodes (33): AppDb, AppDbError, DB, documented_metadata_and_match_clause_parse(), engine_version_is_supported(), EngineOwner, Entry, FieldRoles (+25 more)
 
 ### Community 64 - "M4 — Tray / Settings / Packaging (tuần 11–14) — dep: WIN-016 (IPC contract đã chốt từ P0)"
 Cohesion: 0.20
@@ -1122,9 +1121,9 @@ Nodes (10): A0 — Spike & môi trường (tuần 1–2), MAC-001 · Môi trư�
 Cohesion: 0.20
 Nodes (10): A3 — Menu bar / Settings / Packaging (tuần 11–14), MAC-050 · TextVN.app skeleton + status menu 9 mục (M) — `P2-4 §1`, MAC-051 · IPC server unix socket + watcher + health (L) — `P2-4 §2/§6`, MAC-052 · Settings SwiftUI 6 tab + parity checklist (L) — `P2-4 §3`, MAC-053 · Login item + config init + hot-reload (M), MAC-054 · `.pkg` cài/gỡ sạch (L) — `P2-4 §4`, dep: MAC-007, MAC-055 · Developer ID + hardened runtime + notarization (M, dep: MAC-008) — **RM3**, MAC-056 · Updater Ed25519 + rollback (L) — `P2-4 §7` (+2 more)
 
-### Community 67 - "AppDb"
-Cohesion: 0.21
-Nodes (15): AppDb, b1_url_search_selection_replace(), body_preedit(), candidate_selection_replace(), caps_missing_downgrades(), db(), disabled_app_passthrough(), finder_rename_editbox() (+7 more)
+### Community 67 - "preset_matrix.rs"
+Cohesion: 0.26
+Nodes (13): b1_url_search_selection_replace(), body_preedit(), candidate_selection_replace(), caps_missing_downgrades(), db(), disabled_app_passthrough(), finder_rename_editbox(), MAC_CAPS (+5 more)
 
 ### Community 68 - "Id"
 Cohesion: 0.21
@@ -1139,8 +1138,8 @@ Cohesion: 0.11
 Nodes (25): items, default, items, type, items, items, additionalProperties, pattern (+17 more)
 
 ### Community 71 - "windows-tsf/src/compose.rs"
-Cohesion: 0.05
-Nodes (44): BACK, backspace_in_composition_matrix(), backspace_inside_word_refolds_and_empty_word_ends_composition(), CAPITAL, claim_hotkey_toggle_at(), composition_holds_whole_word_until_boundary(), CONTROL, ctrl_space_plan_never_inserts_space_on_pass() (+36 more)
+Cohesion: 0.04
+Nodes (48): BACK, backspace_in_composition_matrix(), backspace_inside_word_refolds_and_empty_word_ends_composition(), CAPITAL, claim_hotkey_toggle_at(), composition_holds_whole_word_until_boundary(), CONTROL, ctrl_space_plan_never_inserts_space_on_pass() (+40 more)
 
 ### Community 72 - "P1-0 — WINDOWS MASTER PLAN (Phần 1)"
 Cohesion: 0.22
@@ -1148,7 +1147,7 @@ Nodes (8): 1. Mục tiêu phần Windows (exit condition của Phần 1), 2. Ki�
 
 ### Community 73 - "tray/src/lib.rs"
 Cohesion: 0.06
-Nodes (25): ipcserver, settings, show_settings_dialog, copy_to_wide_buf(), CTRL_SHIFT_MARKER, CTRL_SHIFT_MARKER_DECLINED, CTRL_SHIFT_MARKER_FREED, CTRL_SHIFT_MARKER_RECORD (+17 more)
+Nodes (23): ipcserver, settings, show_settings_dialog, copy_to_wide_buf(), CTRL_SHIFT_MARKER, CTRL_SHIFT_MARKER_DECLINED, CTRL_SHIFT_MARKER_FREED, CTRL_SHIFT_MARKER_RECORD (+15 more)
 
 ### Community 74 - "M0 — Spike & nền (tuần 1–2)"
 Cohesion: 0.22
@@ -1167,8 +1166,8 @@ Cohesion: 0.22
 Nodes (8): 1. Mục tiêu phần Linux (exit condition), 2. Kiến trúc process (nhất quán `P1-0 §2` / `P2-0 §2`), 3. Workstream & file solution, 4. Lộ trình (slice Linux; tuần tính từ khi bắt đầu Phần 3), 5. Dependency graph, 6. Rủi ro & mitigation (riêng Linux), 7. Definition of Done cho PHẦN 3, P3-0 — LINUX MASTER PLAN (Phần 3)
 
 ### Community 78 - "TextVNInputController"
-Cohesion: 0.04
-Nodes (53): KeyEvent, UInt32, MarkedState, .graphemeCount, .isEmpty, .scalarCount, .utf16Count, Bool (+45 more)
+Cohesion: 0.03
+Nodes (61): KeyEvent, KeyMapMacGenerated, UInt32, TextTarget, MacModifierTap, Bool, TimeInterval, Any (+53 more)
 
 ### Community 79 - "predict.rs"
 Cohesion: 0.06
@@ -1187,32 +1186,32 @@ Cohesion: 0.25
 Nodes (8): A4 — Test & hardening (tuần 15–18), MAC-060 · AX harness `tools/mac/ax-driver` (L) — `P2-5 §4`, MAC-061 · Targets JSON 12 app (cùng format Windows) (M), MAC-062 · Perf bench + `perf/baseline-mac.json` (M) — `P2-5 §5`, MAC-063 · Soak 24h script (M), MAC-064 · CI jobs macos (M) — `P2-5 §8`, MAC-065 · Fuzz + ASan job mac (S), MAC-066 · Security + license checklist Phần 2 (M) — Handbook §8 + audit tap (P2-2 §7)
 
 ### Community 83 - "IpcServerAssistTests"
-Cohesion: 0.08
-Nodes (17): ConflictScan, IpcServerAssistTests, Any, Int, Int32, IpcServer, URL, ack (+9 more)
+Cohesion: 0.09
+Nodes (16): ConflictScan, IpcServerAssistTests, Any, Int, Int32, IpcServer, ack, pong (+8 more)
 
-### Community 84 - "textvn_ffi"
-Cohesion: 0.05
-Nodes (41): lc_assist_expected_document_tail(), lc_text_ends_with(), utf8_last_char_len(), main(), test_ends_with(), test_expected_tail_committed(), test_expected_tail_fail_safe(), Instance (+33 more)
+### Community 84 - "string"
+Cohesion: 0.06
+Nodes (49): lc_assist_expected_document_tail(), utf8_last_char_len(), ime_instance, lc_emoji_picker, drop_core(), lc_emoji_close(), lc_emoji_format_aux(), lc_emoji_handle_key() (+41 more)
 
-### Community 85 - "EN"
-Cohesion: 0.07
-Nodes (29): EN, Kết luận SF-5 — acceptance và phần chuyển sang SF-10, Pha 1a — luật quyết định MỘT nguồn; TSF dùng lại — XONG trong commit này, Pha 1b — Linux + macOS dùng cùng luật qua C ABI — XONG, Pha 2a — session TỰ sở hữu engine (chủ repo chọn "Session owns engine") — XONG, Pha 2b — C ABI tạo session có engine — XONG, Pha 2c.0 — hai lệch session/adapter tìm ra khi thiết kế shadow — XONG, Pha 2c.1 — shadow ENGINE thật trong IBus + Fcitx5 — XONG (+21 more)
+### Community 85 - "B. macOS"
+Cohesion: 0.04
+Nodes (50): AssistPolicy, Bool, TimeInterval, UInt32, UndoKey, clear, keep, undo (+42 more)
 
 ### Community 86 - "2. Cách lấy oracle"
 Cohesion: 0.18
 Nodes (10): 1. Kết quả kiểm tra môi trường Windows (WIN-007), 2. Cách lấy oracle, 3. Quy tắc chung, 4. Coverage yêu cầu & Tiến độ, Cách A (khuyến nghị cho CI/Linux): x-unikey CLI, Cách B: UniKey Windows trên VM/Desktop (Áp dụng cho WIN-007), Cách C (dự phòng): Bảng Unicode chuẩn + quy tắc chính tả tiếng Việt, Cách D (đã kiểm chứng 2026-11-27, máy dev Windows): build `ukengine` x-unikey 1.0.4 bằng MSVC (+2 more)
 
 ### Community 87 - "png.rs"
-Cohesion: 0.14
-Nodes (26): adler32(), BitWriter, CL_ORDER, crc32_update(), decode_png_rgba(), deflate_fixed(), DIST_BASE, DIST_EXTRA (+18 more)
+Cohesion: 0.12
+Nodes (30): ico_eight_frames_header(), adler32(), BitWriter, CL_ORDER, crc32(), crc32_update(), decode_png_rgba(), deflate_fixed() (+22 more)
 
 ### Community 88 - "textvn-common.sh"
 Cohesion: 0.12
 Nodes (41): put(), install.sh script, usage(), textvn-common.sh script, tv_check_ime_conflicts(), tv_check_package(), tv_desktop_quote(), tv_diag_log() (+33 more)
 
 ### Community 89 - "art_icons.rs"
-Cohesion: 0.11
-Nodes (35): encode_rgba, APP_E, APP_V, apply_rounded(), art_compose_layout_and_png_size_under_hygiene_limit(), ART_SHADOW, ART_WHITE, badge_png_valid_structure() (+27 more)
+Cohesion: 0.09
+Nodes (43): encode_rgba, APP_E, APP_V, apply_rounded(), art_compose_layout_and_png_size_under_hygiene_limit(), ART_SHADOW, ART_WHITE, badge_png_valid_structure() (+35 more)
 
 ### Community 90 - "config.v1.schema.json"
 Cohesion: 0.25
@@ -1223,8 +1222,8 @@ Cohesion: 0.10
 Nodes (30): copy_str_to_c_buf(), copy_str_to_c_buf_khong_cat_giua_codepoint_utf8(), ime_assist_app_disabled(), ime_assist_glyph_len(), ime_assist_plan_sentence_fix(), ime_assist_plan_sentence_fix_ex(), ime_assist_plan_v1, ime_assist_sentence_tail() (+22 more)
 
 ### Community 92 - "super"
-Cohesion: 0.05
-Nodes (41): span_len(), Span, bat_dau_cau_thuong(), check(), is_sentence_start(), looks_like_code_or_list(), Vec, bat_cum_sai_va_giu_hoa_thuong() (+33 more)
+Cohesion: 0.06
+Nodes (39): span_len(), Span, bat_dau_cau_thuong(), check(), is_sentence_start(), Vec, bat_cum_sai_va_giu_hoa_thuong(), check() (+31 more)
 
 ### Community 93 - "M2 — Field detect + AppDB (tuần 7–10) — dep: WIN-004, WIN-006"
 Cohesion: 0.29
@@ -1239,24 +1238,24 @@ Cohesion: 0.29
 Nodes (7): A2 — Field detect + AppDB (tuần 7–10) — dep: MAC-005/006, MAC-030 · FieldDetect rules R1–R10 + mock tests (M) — `P2-3 §2`, MAC-031 · Cache + AXObserver + budget (M), MAC-032 · Preset 20 app + corpus ≥ 40 case (M) — `P2-3 §3`, MAC-033 · Appdb loader + Ed25519 (S) — dùng `textvn-appdb`, không viết lại, MAC-034 · Override chain `P2-3 §4` (path mac) (M), MAC-035 · Settings "thêm app đang chạy" (S, dep: MAC-052)
 
 ### Community 96 - "Engine"
-Cohesion: 0.06
-Nodes (21): appended_part(), chars_on_stack(), DreamRsi, EnCompletePlan, Engine, fnv1a_chars(), GhostCache, GhostCacheStats (+13 more)
+Cohesion: 0.09
+Nodes (10): appended_part(), Engine, NextPhraseMatches, Outcome, Cell, EmojiMru, FnOnce, KeyEvent (+2 more)
 
 ### Community 97 - "config.rs"
-Cohesion: 0.07
-Nodes (31): hud_chords(), combo_signature(), ConfigError, custom_output_strips_backslash(), default_config_backward_compatible(), default_hotkeys(), e70_protected_hotkeys_case_insensitive(), HotkeySpec (+23 more)
+Cohesion: 0.08
+Nodes (26): combo_signature(), ConfigError, custom_output_strips_backslash(), default_config_backward_compatible(), default_hotkeys(), e70_protected_hotkeys_case_insensitive(), HotkeySpec, MOD_ALT (+18 more)
 
 ### Community 98 - "lc_drive"
 Cohesion: 0.05
-Nodes (84): ime_session, lc_drive, cfg_mtime_ns, cfg_seen, cfg_size, errors, events, lc_drive_ops (+76 more)
+Nodes (87): ime_session, lc_drive, cfg_mtime_ns, cfg_seen, cfg_size, errors, events, lc_drive_ops (+79 more)
 
 ### Community 99 - "P3-REVIEW-LOG — Phần 3 (Linux)"
 Cohesion: 0.22
 Nodes (8): Code Review Round 1 — Đúng & Đủ (Mã nguồn C/C++), Code Review Round 2 — Nhất quán & Sẵn sàng (Mã nguồn & Kiểm thử), Kiểm chứng sau fix (Review 2 cuối), Kết quả tổng, P3-REVIEW-LOG — Phần 3 (Linux), Review 1 — Đúng & Đủ, Review 2 — Nhất quán & Sẵn sàng, Rủi ro còn mở của Phần 3 (theo dõi, không phải finding)
 
 ### Community 100 - "spikes/README.md"
-Cohesion: 0.06
-Nodes (28): 1. Câu hỏi và tiêu chí đóng, 2. Thiết kế, 3. Kết quả CI, Spike SPK-ARM64X — một TIP cho tiến trình x64 giả lập và ARM64 native (`spikes/arm64x-forwarder`), 1. Bảng kết quả — Local vs GHA (n=1 mỗi dòng, 3 lần dispatch GHA), 2026-11-27 — mở lại thành SPK-RUNNER (ma trận runner hiện tại), 2. Findings `S5-{n}` (không xóa), 3. Quyết định nightly (acceptance `P1-5 §1/§5`) (+20 more)
+Cohesion: 0.07
+Nodes (24): 1. Bảng kết quả — Local vs GHA (n=1 mỗi dòng, 3 lần dispatch GHA), 2026-11-27 — mở lại thành SPK-RUNNER (ma trận runner hiện tại), 2. Findings `S5-{n}` (không xóa), 3. Quyết định nightly (acceptance `P1-5 §1/§5`), 4. Reproduce, Spike WIN-005 — WH_KEYBOARD_LL + SendInput + UIA trên GHA (`spikes/hook-probe`), 1. Câu hỏi và tiêu chí đóng, 2. Phương pháp (+16 more)
 
 ### Community 101 - "SvcManager"
 Cohesion: 0.05
@@ -1264,7 +1263,7 @@ Nodes (38): DocError, MutexGuard, apply_option_checkbox(), atomic_write_file(), 
 
 ### Community 102 - "document_abi.rs"
 Cohesion: 0.09
-Nodes (31): borrow_utf8(), IME_DOC_FLAG_AUTO_CAPITALIZE, IME_DOC_FLAG_FRAGMENT_START, IME_DOC_FLAG_INCLUDE_SUGGESTIONS, IME_DOC_STATUS_OK, IME_DOC_STATUS_TOO_LONG, IME_DOCUMENT_ABI_VERSION, ime_document_check_v1_impl() (+23 more)
+Nodes (30): borrow_utf8(), IME_DOC_FLAG_AUTO_CAPITALIZE, IME_DOC_FLAG_FRAGMENT_START, IME_DOC_FLAG_INCLUDE_SUGGESTIONS, IME_DOC_STATUS_OK, IME_DOC_STATUS_TOO_LONG, IME_DOCUMENT_ABI_VERSION, ime_document_check_v1_impl() (+22 more)
 
 ### Community 103 - "env.md — Môi trường build Windows (WIN-001)"
 Cohesion: 0.33
@@ -1284,7 +1283,7 @@ Nodes (3): ByteCursor<'a>, Option, Self
 
 ### Community 107 - "ImeEngine"
 Cohesion: 0.03
-Nodes (52): Action, commit, pass, replace, restore, AssistIssue, FFI, ImeEngine (+44 more)
+Nodes (69): Action, commit, pass, replace, restore, AssistIssue, FFI, ImeEngine (+61 more)
 
 ### Community 108 - "when"
 Cohesion: 0.33
@@ -1295,8 +1294,8 @@ Cohesion: 0.40
 Nodes (4): Cross-check checklist (Review 2) — kết quả, P1 — REVIEW LOG (Phần 1: Windows), REVIEW 1 — *Đúng & Đủ* (2026-09-27), REVIEW 2 — *Nhất quán & Sẵn sàng* (2026-09-27)
 
 ### Community 110 - "atomic"
-Cohesion: 0.16
-Nodes (13): ClassFactory, HR_CLASS_E_NOAGGREGATION, HR_E_POINTER, HR_S_OK, OBJECT_COUNT, ObjGuard, AtomicI32, Default (+5 more)
+Cohesion: 0.15
+Nodes (14): ClassFactory, HR_CLASS_E_NOAGGREGATION, HR_E_POINTER, HR_S_OK, OBJECT_COUNT, ObjGuard, AtomicI32, Default (+6 more)
 
 ### Community 111 - "entry"
 Cohesion: 0.50
@@ -1311,8 +1310,8 @@ Cohesion: 0.10
 Nodes (16): A_DESPITE_VOWEL_LETTER, an_despite_consonant_letter(), bat_a_an_sai(), BOTH_OK, check(), en_issues(), expected_article(), NON_NOUN_FOLLOWERS (+8 more)
 
 ### Community 114 - "windows-tsf/src/lib.rs"
-Cohesion: 0.08
-Nodes (33): after_request_edit_session(), DllCanUnloadNow(), DllGetClassObject(), EditSessionResult, engine_session_sentence_tail_and_glyph_len(), external_edit_clears_ownership_before_next_replace(), focus_generation_rejects_old_uia_result_and_stays_fail_safe(), HR_CLASSNOTAVAILABLE (+25 more)
+Cohesion: 0.09
+Nodes (25): after_request_edit_session(), classify_tsf_field(), DllCanUnloadNow(), DllGetClassObject(), EditSessionResult, glyph_len_from_status(), HR_CLASSNOTAVAILABLE, HR_E_POINTER (+17 more)
 
 ### Community 115 - "AffixRules"
 Cohesion: 0.11
@@ -1323,8 +1322,8 @@ Cohesion: 0.15
 Nodes (35): assist_nested_paths_round_trip(), c(), c_api_round_trip(), cstr(), doc_err(), english_words_text_round_trip(), HEADER, ime_settings (+27 more)
 
 ### Community 119 - "office_productivity.rs"
-Cohesion: 0.13
-Nodes (15): apply_outcome(), hd_cty_macros(), key_for_char(), office_auto_capitalize_across_sentences_and_newlines(), office_backspace_mid_word_and_continue_typing(), office_bilingual_sentences_auto_restore_cleanly(), office_custom_english_words_and_escape_restore(), office_legacy_charsets_keep_sentence_tail_and_glyph_len_synced() (+7 more)
+Cohesion: 0.07
+Nodes (30): Emoji, emoji_glyph_is_multi_char(), apply_macro_case(), def(), emoji_tail_matches(), eq_ignore_case(), find(), macro_tail_matches() (+22 more)
 
 ### Community 120 - "ime_assist_result_v1"
 Cohesion: 0.12
@@ -1334,13 +1333,13 @@ Nodes (24): EmojiItem, assist_check_finds_vietnamese_issue(), builtin_dict(), ch
 Cohesion: 0.14
 Nodes (21): c(), correction_for_linear(), CorrectionLookup, MAX_CORRECTIONS, MAX_ENTRY_CHARS, MAX_TOTAL_BYTES, MAX_WORDS, p7_bytes_cap_16kb() (+13 more)
 
-### Community 122 - ".apply_outcome"
-Cohesion: 0.08
-Nodes (19): can_apply_fix(), FixPrecondition, ApplyAssistFixSession_Impl, ApplyAssistUndoSession_Impl, ApplySentenceFixSession_Impl, AssistRecallSession_Impl, backspace_shift(), DriveApplySession_Impl (+11 more)
+### Community 122 - "ITfEditSession_Impl"
+Cohesion: 0.12
+Nodes (11): ApplyAssistFixSession_Impl, ApplyAssistUndoSession_Impl, ApplySentenceFixSession_Impl, AssistRecallSession_Impl, DriveApplySession_Impl, DriveAssistActionSession_Impl, DriveKeySession_Impl, DriveTimerSession_Impl (+3 more)
 
 ### Community 123 - "session_abi.rs"
 Cohesion: 0.04
-Nodes (52): assistitem, DEGRADE_ORDER, IME_ERR_BUFFER, IME_SASSIST_DISMISS, IME_SASSIST_SELECT, IME_SASSIST_UNDO, IME_SCAP_DELETE_SURROUNDING, IME_SCAP_DOC_MODEL (+44 more)
+Nodes (103): assistitem, ime_session_event(), ime_session_free(), ime_session_new(), ime_session_poll_idle(), borrow_str(), caps_from_bits(), cmd_kind() (+95 more)
 
 ### Community 124 - "ARM-W4 — Bộ cài Inno Setup + portable ZIP Windows ARM64 (ADR-015)"
 Cohesion: 0.06
@@ -1370,13 +1369,13 @@ Nodes (30): DROP_SETS_MAX, f(), finish(), fix_uo(), fold(), fold_caps(), fold_ca
 Cohesion: 0.12
 Nodes (17): 10. Sự cố 2026-10-11 — Kaspersky cách ly bản cài từ Microsoft Store (MSIX 1.2.29.0), 1. Sự việc, 2. Bang trigger — đã xác minh trên code/installer, 3. SHA256 artifacts hiện tại (dùng cho AV-1 submit), 4.1. Các phương án đã cân nhắc và lý do KHÔNG làm, 4. Ke hoach xu ly (task), 5. Runbook submit Kaspersky (AV-1), 6. Ke hoach ky so (AV-2) — theo P1-4 §5 (+9 more)
 
-### Community 134 - "ime_session_out_v1"
-Cohesion: 0.20
-Nodes (15): ime_session_event(), cmd_kind(), encode_commands(), encode_commands_degrading(), encode_filtered(), finish_event(), ime_session_cmd_v1, ime_session_event_impl() (+7 more)
+### Community 134 - "fix.rs"
+Cohesion: 0.11
+Nodes (17): apply_auto_fixes(), chi_giu_loi_can_sua(), Fix, plan_sentence_fix(), Option, Vec, select_non_overlapping_fixes(), SentenceFixPlan (+9 more)
 
 ### Community 135 - "win_tools.rs"
-Cohesion: 0.07
-Nodes (31): deflate_fixed, arm_w1_pe_machine_doc_dung_kien_truc(), arm_w2_def_files_va_args_hop_le(), arm_w2_pe_is_arm64x_phan_biet_arm64x_voi_arm64_thuong_va_x64(), build_synthetic_arm64x_pe(), build_synthetic_pe(), BuildArm64xArgs, EXPECTED_DISPLAY_NAME (+23 more)
+Cohesion: 0.06
+Nodes (52): deflate_fixed, arm_w1_pe_machine_doc_dung_kien_truc(), arm_w2_def_files_va_args_hop_le(), arm_w2_pe_is_arm64x_phan_biet_arm64x_voi_arm64_thuong_va_x64(), arm_w6_msixbundle_x64_arm64(), build_arm64x_cli(), build_synthetic_arm64x_pe(), build_synthetic_pe() (+44 more)
 
 ### Community 138 - "store_win.rs"
 Cohesion: 0.12
@@ -1407,7 +1406,7 @@ Cohesion: 0.18
 Nodes (16): build_heavy_index(), compare_prefix_candidates(), is_ext_of(), loop2b_prefix_index_footprint_budget(), mode_index(), ModeIndex, PoolMode, predict_impl() (+8 more)
 
 ### Community 147 - "Luồng SF — `textvn-session`"
-Cohesion: 0.09
+Cohesion: 0.10
 Nodes (20): lc_key, ch, kind, mapFcitxKey(), classify(), KeySym, guint, lc_modifier (+12 more)
 
 ### Community 149 - "autostart.rs"
@@ -1420,7 +1419,7 @@ Nodes (20): clamp_to_monitor(), create_popup_window(), EmojiItem, EmojiPicker, h
 
 ### Community 151 - "Changelog"
 Cohesion: 0.02
-Nodes (119): [0.2.10] — 2026-10-03, [0.2.11] — 2026-10-03, [0.2.16] — 2026-10-03, [0.2.17] — 2026-10-03, [0.2.18] — 2026-10-03, [0.2.19] — 2026-10-04, [0.2.1] — 2026-09-30, [0.2.21] — 2026-10-04 (+111 more)
+Nodes (98): [0.2.11] — 2026-10-03, [0.2.16] — 2026-10-03, [0.2.17] — 2026-10-03, [0.2.18] — 2026-10-03, [0.2.19] — 2026-10-04, [0.2.1] — 2026-09-30, [0.2.21] — 2026-10-04, [0.2.22] — 2026-10-04 (+90 more)
 
 ### Community 153 - "tray/src/main.rs"
 Cohesion: 0.08
@@ -1439,8 +1438,8 @@ Cohesion: 0.11
 Nodes (16): bilingual_phan_luong_dung_vi_va_en(), BridgeDict, Budgeted, Budgeted<'a, D>, budgeted_boc_no_dictionary_fail_open(), fallback_dict_dung_primary_hoac_du_phong(), FallbackDict, NoDictionary (+8 more)
 
 ### Community 157 - "ipc_client.c"
-Cohesion: 0.09
-Nodes (54): lc_ipc_client, client_disconnect(), get_time_ms(), handle_ipc_message(), ipc_debug_enabled(), lc_ipc_client_check_config_reload(), lc_ipc_client_free(), lc_ipc_client_get_app_override() (+46 more)
+Cohesion: 0.08
+Nodes (62): lc_ipc_client, client_disconnect(), get_time_ms(), handle_ipc_message(), ipc_debug_enabled(), lc_ipc_client_check_config_reload(), lc_ipc_client_free(), lc_ipc_client_get_app_override() (+54 more)
 
 ### Community 158 - "P4-4 — Tận dụng năng lực check ngôn ngữ **có sẵn của OS/app** (OS-first) — nghiên cứu & thiết kế"
 Cohesion: 0.18
@@ -1476,7 +1475,7 @@ Nodes (17): Pending, Connection, Dispatch, GlobalListContents, Option, QueueHand
 
 ### Community 167 - "engine.cpp"
 Cohesion: 0.03
-Nodes (141): lc_assist_auto_capitalize_enabled(), lc_is_selection_check_hotkey(), lc_is_emoji_hotkey(), applyAssistCandidate(), clearPreeditNow(), InputContext, KeyEvent, KeySym (+133 more)
+Nodes (139): lc_is_selection_check_hotkey(), applyAssistCandidate(), clearPreeditNow(), InputContext, Instance, KeyEvent, KeySym, lc_modifier (+131 more)
 
 ### Community 168 - "_"
 Cohesion: 0.07
@@ -1531,7 +1530,7 @@ Cohesion: 0.10
 Nodes (19): 0. Quyết định (TL;DR), 10. Liên kết, 1. Harper là gì — facts (đã xác minh, không suy đoán), 2. Kiến trúc `harper-core` (master, 2026-10-20) — bản đồ module, 3. Khoảng cách tiếng Việt — bảng "mượn được gì", 4.1 PO (Product Owner), 4.2 BA (Business Analyst), 4.3 SA (Solution Architect) (+11 more)
 
 ### Community 185 - "rules_win.rs"
-Cohesion: 0.17
+Cohesion: 0.16
 Nodes (12): address_or_search(), classify(), contains(), ControlType, known(), lower(), ProbeResult, role() (+4 more)
 
 ### Community 186 - "P3-3 — X11 FALLBACK (Linux, opt-in) — Solution chi tiết"
@@ -1539,8 +1538,8 @@ Cohesion: 0.11
 Nodes (17): 10. Task (chi tiết `P3-7-TASKS.md`), 1. Quyết định & phạm vi, 2. Kiến trúc, 3. Bắt phím & callback (mirror `P1-2 §3`, `P2-2 §3`), 4. Feature detect (mirror `PLAN §5.3` — weak detection), 5.1 `BackspaceType`, 5.2 `SelectionReplace` (B1 — app không qua framework), 5.3 `ForwardAsCommit` — chèn không xóa (terminal X11 hiếm khi cần). (+9 more)
 
 ### Community 188 - "session/src/assist.rs"
-Cohesion: 0.07
-Nodes (50): AssistMode, ime_assist_live_key_impl(), ime_assist_undo_key_impl(), assist_trigger(), AssistTrigger, check_sentence(), CheckKind, CTRL_SPACE_FIX_DEFER_MS (+42 more)
+Cohesion: 0.10
+Nodes (22): AssistMode, ime_assist_undo_key_impl(), assist_trigger(), AssistTrigger, CTRL_SPACE_FIX_DEFER_MS, explicit_fix_text(), EXPLICIT_MIN_CONFIDENCE, item_from_issue() (+14 more)
 
 ### Community 189 - "dictionary_budget.rs"
 Cohesion: 0.18
@@ -1564,35 +1563,35 @@ Nodes (11): 10. Failure modes, 1. Quyết định & capability, 2. Cấu trúc m
 
 ### Community 194 - ".strategy"
 Cohesion: 0.05
-Nodes (49): Key, OutputStrategy, backspaceType, forwardAsCommit, passthrough, preedit, selectionReplace, StrategyResolver (+41 more)
+Nodes (46): Key, OutputStrategy, backspaceType, forwardAsCommit, passthrough, preedit, selectionReplace, StrategyResolver (+38 more)
 
 ### Community 195 - "windows-tsf/src/assist.rs"
 Cohesion: 0.04
-Nodes (80): a2_double_space_va_space_after_punct_sua_dung(), a2_lap_tu_xoa_dung_lan_lap(), acceptance_dod_scenarios_1_to_7(), all_issue_views_giu_du_hon_3_loi_cho_mode2_va_fix_all(), apply_document_selection_fix_all(), apply_document_selection_single(), AssistCheck, AssistUndoState (+72 more)
+Nodes (81): a2_double_space_va_space_after_punct_sua_dung(), a2_lap_tu_xoa_dung_lan_lap(), acceptance_dod_scenarios_1_to_7(), all_issue_views_giu_du_hon_3_loi_cho_mode2_va_fix_all(), apply_document_selection_fix_all(), AssistCheck, AssistUndoState, c_buf_to_string() (+73 more)
 
 ### Community 196 - "apply"
-Cohesion: 0.17
-Nodes (17): apply(), e2e_hint_cho_cuoi(), e2e_hint_hien_thi_nhung_peek_khong_doi(), e2e_khong_hint_khi_tu_khong_khop(), e2e_khong_hint_o_mat_khau(), e2e_khong_hint_o_terminal(), e2e_khong_hint_trong_math_span(), e2e_peek_van_hoat_dong_binh_thuong_khi_co_hint() (+9 more)
+Cohesion: 0.18
+Nodes (16): apply(), e2e_hint_cho_cuoi(), e2e_hint_hien_thi_nhung_peek_khong_doi(), e2e_khong_hint_khi_tu_khong_khop(), e2e_khong_hint_o_mat_khau(), e2e_khong_hint_o_terminal(), e2e_khong_hint_trong_math_span(), e2e_peek_van_hoat_dong_binh_thuong_khi_co_hint() (+8 more)
 
 ### Community 197 - "imk_abi.rs"
 Cohesion: 0.07
 Nodes (38): borrow_utf8(), IME_IMK_ABI_VERSION, IME_IMK_ARENA, IME_IMK_AT_CARET, IME_IMK_AT_MARKED_RANGE, IME_IMK_AT_SELECTION, IME_IMK_COMMIT, ime_imk_input_v1 (+30 more)
 
 ### Community 198 - "cli/src/main.rs"
-Cohesion: 0.11
-Nodes (18): abi_sizes(), cmd_config(), cmd_doctor(), cmd_register(), cmd_replay(), cmd_sizes(), cmd_unregister(), cmd_verify() (+10 more)
+Cohesion: 0.10
+Nodes (21): abi_sizes(), cmd_check_dlopen(), cmd_config(), cmd_doctor(), cmd_register(), cmd_replay(), cmd_sizes(), cmd_unregister() (+13 more)
 
 ### Community 199 - "Equatable"
-Cohesion: 0.02
-Nodes (118): AssistDisplay, AssistSettings, .isOn, CodingKeys, accepts, chars_saved, corrections, count (+110 more)
+Cohesion: 0.03
+Nodes (87): AssistDisplay, AssistSettings, .isOn, CodingKeys, accepts, chars_saved, corrections, count (+79 more)
 
 ### Community 200 - "Đóng góp cho TextVN"
 Cohesion: 0.11
 Nodes (19): 1. Fork & Clone, 2. Tạo branch, 3. Phát triển, 4. Commit message, 5. Pull Request, 6. Phát hành version mới, Cách báo cáo lỗi (Bug Report), Cấu trúc dự án & ownership (+11 more)
 
-### Community 201 - "sentence_grammar.rs"
-Cohesion: 0.13
-Nodes (15): check_comma_after_conjunction(), check_en(), check_en_agreement(), check_vi(), EnCorrelativeClause, merge_contractions(), preserve_case(), push_delete_issue() (+7 more)
+### Community 201 - "Issue"
+Cohesion: 0.12
+Nodes (23): Issue, check(), Vec, check(), check_dates(), check_money(), days_in_month(), is_digit() (+15 more)
 
 ### Community 202 - "dict/src/lib.rs"
 Cohesion: 0.12
@@ -1600,15 +1599,15 @@ Nodes (32): AsRef, builder, checksum_phat_hien_hong_data(), data_assist(), dic_d
 
 ### Community 203 - "compose.c"
 Cohesion: 0.05
-Nodes (84): lc_config_state, allow_macro_when_vi_off, assist_auto_fix, assist_idle_ms, assist_mode, auto_capitalize, loaded, math_enabled (+76 more)
+Nodes (76): lc_config_state, allow_macro_when_vi_off, assist_auto_fix, assist_idle_ms, assist_mode, auto_capitalize, loaded, math_enabled (+68 more)
 
 ### Community 204 - "macro_text.rs"
 Cohesion: 0.13
 Nodes (17): blank_comment_and_crlf_lines_are_ignored(), entry(), error_codes_are_distinct_and_messages_non_empty(), escape(), EXPAND_MAX, format(), MacroLineError, MacroLineErrorKind (+9 more)
 
 ### Community 205 - "assist/src/document.rs"
-Cohesion: 0.06
-Nodes (51): build_edit(), check_document(), check_prose_slice(), CHUNK_SOFT_MAX_CHARS, DOCUMENT_MAX_CHARS, DocumentEdit, DocumentOptions, DocumentReport (+43 more)
+Cohesion: 0.08
+Nodes (39): build_edit(), check_document(), check_prose_slice(), CHUNK_SOFT_MAX_CHARS, DOCUMENT_MAX_CHARS, DocumentEdit, DocumentOptions, dummy_edit() (+31 more)
 
 ### Community 206 - "trigger"
 Cohesion: 0.13
@@ -1623,16 +1622,16 @@ Cohesion: 0.16
 Nodes (18): drop_issues_in_protected(), EN_DATA, en_set(), is_fixed_phrase(), is_fixed_phrase_for(), is_lexical(), load(), MAX_PHRASE_WORDS (+10 more)
 
 ### Community 209 - "field-detect/src/lib.rs"
-Cohesion: 0.12
-Nodes (20): K, CachedProbe, current_nonsecure_probe_can_use_capability_and_preset(), FieldContext, linux_and_macos_probes_respect_generation_and_security_gate(), normalize_app_id(), pending_or_secure_context_never_transforms(), probe_cache_expires_and_can_be_invalidated() (+12 more)
+Cohesion: 0.11
+Nodes (21): probe_focused_element(), K, CachedProbe, current_nonsecure_probe_can_use_capability_and_preset(), FieldContext, linux_and_macos_probes_respect_generation_and_security_gate(), normalize_app_id(), pending_or_secure_context_never_transforms() (+13 more)
 
 ### Community 210 - "e2e_ibus.c"
 Cohesion: 0.16
 Nodes (33): app_handles(), gboolean, gchar, gpointer, guint, IBusText, check(), clear() (+25 more)
 
-### Community 211 - "ime_session_free"
-Cohesion: 0.23
-Nodes (20): ime_session_free(), engine_session(), ev(), loop1_abi_poll_idle_xep_huy_chay(), new_session(), sf15c_set_client_caps_abi(), sf16_abi_set_context_vi_on_va_tham_so(), sf16c_abi_set_spell_provider_hop_dong() (+12 more)
+### Community 211 - ".new"
+Cohesion: 0.13
+Nodes (15): engine_session_sentence_tail_and_glyph_len(), external_edit_clears_ownership_before_next_replace(), focus_generation_rejects_old_uia_result_and_stays_fail_safe(), preset_default_is_used_only_without_a_user_choice(), rejected_edit_session_resets_real_engine_buffer(), FieldContext, Into, Self (+7 more)
 
 ### Community 212 - "ipc_server.rs"
 Cohesion: 0.08
@@ -1644,7 +1643,7 @@ Nodes (6): Get-ViEnabled(), Norm(), NP-Case(), Report(), Set-ViEnabled(), W-Case
 
 ### Community 214 - "e2e_fcitx5.c"
 Cohesion: 0.10
-Nodes (47): app_handles(), build_config_dir(), check(), clear(), ctrl_current_im(), ctrl_set_current_im(), ctrl_shift_tap(), ctrl_tap() (+39 more)
+Nodes (48): app_handles(), build_config_dir(), check(), clear(), ctrl_current_im(), ctrl_set_current_im(), ctrl_shift_tap(), ctrl_tap() (+40 more)
 
 ### Community 215 - "_"
 Cohesion: 0.05
@@ -1655,24 +1654,24 @@ Cohesion: 0.10
 Nodes (48): is_modifier_vk(), active_modifiers(), clears_assist_undo(), compartment_i32(), context_blocks_typing(), defer_to_key_down(), deferred_key_disposition(), DeferredKey (+40 more)
 
 ### Community 217 - "chords.rs"
-Cohesion: 0.10
-Nodes (33): all_symbol_chords_three_modes(), altgr_chord(), altgr_layer_full(), armed(), double_leader_literal(), dream_rsi_delta(), dream_rsi_delta_counts(), emit() (+25 more)
+Cohesion: 0.08
+Nodes (50): all_symbol_chords_three_modes(), altgr_chord(), altgr_layer_full(), armed(), ChordFsm, ChordState, double_leader_literal(), dream_rsi_delta() (+42 more)
 
 ### Community 218 - "client.rs"
 Cohesion: 0.06
 Nodes (28): ASSIST_APP_ID, backoff_doubles_to_cap_and_resets(), ClientEffect, DEFAULT_BACKOFF_INITIAL_MS, DEFAULT_BACKOFF_MAX_MS, frame_buffer_handles_short_reads_coalesced_frames_and_oversize(), FrameBuffer, GLOBAL_APP_ID (+20 more)
 
 ### Community 219 - "textvn_session"
-Cohesion: 0.18
-Nodes (8): Applier, Option, Self, Vec, tail_bytes(), TAIL_MAX_CHARS, utf16_to_byte(), textvn_session
+Cohesion: 0.11
+Nodes (14): Applier, Option, Self, Vec, tail_bytes(), TAIL_MAX_CHARS, utf16_to_byte(), commit() (+6 more)
 
 ### Community 223 - "English"
 Cohesion: 0.17
 Nodes (11): 1. Summary of Changes, 1. Tổng quan thay đổi, 2. Kiểm chứng & Bất biến, 2. Verification & Invariants, 3. Post-Comparison Bug Fix (during SF-1f), 3. Sửa bổ sung sau đối chiếu chéo (SF-1f), 4. Giới hạn phạm vi, 4. Scope Limits (+3 more)
 
-### Community 224 - "IpcClient"
-Cohesion: 0.03
-Nodes (71): AppInfo, .aboutMessage, .aboutTitle, AssistReportIssue, .json, Frame, frame, needMore (+63 more)
+### Community 224 - "IpcMessage"
+Cohesion: 0.07
+Nodes (28): AssistReportIssue, .json, IpcMessage, assistReport, configReload, crashReport, getSnapshot, hello (+20 more)
 
 ### Community 225 - ".new"
 Cohesion: 0.13
@@ -1682,13 +1681,13 @@ Nodes (17): contains_giua_cua_so_khong_reset_bo_dem(), en_us_neu_may_co_thi_prov
 Cohesion: 0.11
 Nodes (50): add_escape_closes(), button(), gboolean, GCallback, GFile, GFileMonitor, GFileMonitorEvent, gpointer (+42 more)
 
-### Community 227 - "EngineOptions"
-Cohesion: 0.13
-Nodes (18): Context, EngineOptions, Default, DiacriticStyle, MacroTrigger, Method, OutputCharset, opts_math() (+10 more)
+### Community 227 - "e63_expert_personas_audit.rs"
+Cohesion: 0.42
+Nodes (9): opts_math(), opts_plain(), type_stream(), type_stream_with_strategy(), view1_math_researcher_latex_paper_and_delimiters(), view2_student_math_physics_chemistry_normal_mode(), view3_bilingual_vi_default_wins_vs_unikey_undo_en_wins(), view3_scientific_dev_terms_continuations_and_unikey_habits() (+1 more)
 
 ### Community 228 - "Ctx"
-Cohesion: 0.09
-Nodes (35): check(), Vec, check(), check_dates(), check_money(), days_in_month(), is_digit(), Vec (+27 more)
+Cohesion: 0.07
+Nodes (38): check_confusions(), check_pronoun(), check_redundant_mix(), COMPARATIVES, COPULAS, in_quotes_span(), push_replace(), REDUNDANT_MIX_PAIRS (+30 more)
 
 ### Community 229 - "foreground.rs"
 Cohesion: 0.13
@@ -1700,19 +1699,19 @@ Nodes (53): add_escape_closes(), button(), gboolean, GCallback, GFile, GFileMoni
 
 ### Community 231 - "Foundation"
 Cohesion: 0.06
-Nodes (32): ImeError, invalidArg, Data, GhostPolicy, UInt32, KeyTranslatorError, noChar, noLayout (+24 more)
+Nodes (31): ImeError, invalidArg, Data, GhostPolicy, UInt32, KeyTranslatorError, noChar, noLayout (+23 more)
 
-### Community 232 - "core"
-Cohesion: 0.10
-Nodes (19): Cell, Default, GUID, IEnumTfDisplayAttributeInfo, ITfDisplayAttributeInfo, ITfDisplayAttributeProvider_Impl, ObjGuard, Option (+11 more)
+### Community 232 - ".new"
+Cohesion: 0.12
+Nodes (16): Cell, Default, IEnumTfDisplayAttributeInfo, ITfDisplayAttributeInfo, ITfDisplayAttributeProvider_Impl, ObjGuard, Option, Self (+8 more)
 
 ### Community 233 - "Path"
 Cohesion: 0.14
 Nodes (23): append_log_line(), arm_w3_companion_dlls_for_acl_du_4_dll_tren_arm64(), arm_w3_select_inproc_dll_uu_tien_forwarder_tren_arm64(), companion_dlls_for_acl(), fresh_test_dir(), host_is_arm64(), is_arm64_host(), is_arm64_native_machine() (+15 more)
 
 ### Community 234 - "Ref"
-Cohesion: 0.14
-Nodes (14): F, ITfContext, ITfDisplayAttributeProvider_Impl, ITfTextInputProcessor_Impl, ITfThreadMgr, run_guarded(), Tip_Impl, ITfDocumentMgr (+6 more)
+Cohesion: 0.17
+Nodes (12): current_exe_name(), F, ITfContext, ITfDisplayAttributeProvider_Impl, ITfTextInputProcessor_Impl, ITfThreadMgr, run_guarded(), Tip_Impl (+4 more)
 
 ### Community 235 - "P4-8 — Baseline chất lượng engine `assist` (đo được) + công cụ `assist score`"
 Cohesion: 0.12
@@ -1726,9 +1725,9 @@ Nodes (9): 0. Nguyên tắc (đã xác minh qua 3 lần phát hành), 0b. Một 
 Cohesion: 0.22
 Nodes (9): properties, $comment, default, enum, $comment, default, enum, auto_fix (+1 more)
 
-### Community 238 - "EmojiPickerPanel"
-Cohesion: 0.16
-Nodes (12): EmojiCanvasView, .isFlipped, EmojiPickerPanel, .isVisible, Bool, NSEvent, UInt8, Void (+4 more)
+### Community 238 - "os_spell.rs"
+Cohesion: 0.11
+Nodes (20): BREAKER_COOLDOWN_MS, breaker_trip_va_phuc_hoi(), CALL_TIMEOUT_MS, ComApartment, EN_LANG_TAGS, LANG_TAG, os_contains(), OS_PROVIDER (+12 more)
 
 ### Community 239 - "keymap_mac.rs"
 Cohesion: 0.20
@@ -1748,7 +1747,7 @@ Nodes (18): add(), add_filters_non_word_keys(), base_w(), body_matches_committed
 
 ### Community 243 - "Báo cáo dựng & kiểm thử — TextVN"
 Cohesion: 0.02
-Nodes (97): 1. Gói phát hành, 3. Lỗi tìm ra nhờ kiểm thử thật (đã sửa trong bản này), 4. Phạm vi chưa kiểm tự động, 5. Hiệu năng, 6. Tái lập, Báo cáo dựng & kiểm thử — TextVN, Bản 0.2.100 — `textvn-session` điều khiển MẶC ĐỊNH trên cả 3 OS: Windows TSF (SF-17c) · session giữ mô hình chữ trước caret (SF-22) · Trợ lý trên Wayland (E124) · E123 (2026-11-30), Bản 0.2.101 — 0 cấp phát khi gõ (LOOP-5/5b/5c) · Trợ lý/khay đúng trên Linux (E125) + Wayland (E126/WL-2) · Linux bỏ mã gõ cũ (SF-23a-1) · E127 (2026-11-30) (+89 more)
+Nodes (93): 1. Gói phát hành, 3. Lỗi tìm ra nhờ kiểm thử thật (đã sửa trong bản này), 4. Phạm vi chưa kiểm tự động, 5. Hiệu năng, 6. Tái lập, Báo cáo dựng & kiểm thử — TextVN, Bản 0.2.100 — `textvn-session` điều khiển MẶC ĐỊNH trên cả 3 OS: Windows TSF (SF-17c) · session giữ mô hình chữ trước caret (SF-22) · Trợ lý trên Wayland (E124) · E123 (2026-11-30), Bản 0.2.101 — 0 cấp phát khi gõ (LOOP-5/5b/5c) · Trợ lý/khay đúng trên Linux (E125) + Wayland (E126/WL-2) · Linux bỏ mã gõ cũ (SF-23a-1) · E127 (2026-11-30) (+85 more)
 
 ### Community 244 - "Option"
 Cohesion: 0.21
@@ -1767,12 +1766,12 @@ Cohesion: 0.14
 Nodes (22): caps_toggle_step(), e48_classify_origin_and_keyboard_state_truth_table(), keyboard_state_for(), vk_to_unicode(), b300_engine_pass_mapping(), build_plain_matrix(), build_sequences(), c200_inject_shape() (+14 more)
 
 ### Community 248 - "ViState"
-Cohesion: 0.08
-Nodes (18): Bool, ViState, ViStateStore, AssistIpcTests, [0.2.71] — 2026-11-08, Changed, Tests, Bản 0.2.69 — audit toàn bộ tính năng mới, đồng bộ 3 OS (R2-140…R2-153, 2026-11-08) (+10 more)
+Cohesion: 0.05
+Nodes (35): Bool, ViState, ViStateStore, AssistIpcTests, 1.1 Bảng trường (bắt buộc đánh số version để migrate), 1.2 Ví dụ đầy đủ, 1. Config người dùng — đường dẫn per-OS (1 nơi duy nhất cho mỗi OS), 2.1 Cấu trúc (+27 more)
 
-### Community 249 - "FieldDetect"
-Cohesion: 0.16
-Nodes (10): Entry, FieldDetect, Date, pid_t, Set, TimeInterval, FieldContext, [0.2.31] — 2026-10-11 (+2 more)
+### Community 249 - "AXSnapshot"
+Cohesion: 0.05
+Nodes (38): AXSnapshot, Entry, FieldContext, FieldDetect, FieldRole, FieldRules, Bool, Date (+30 more)
 
 ### Community 250 - "smoke-imk.sh"
 Cohesion: 0.48
@@ -1815,8 +1814,8 @@ Cohesion: 0.11
 Nodes (23): absorb_persisted_adds_missing_without_overwriting_or_dirty(), cap_evicts_lowest_penalty_and_g8_sanitizes(), DECAY_INTERVAL_TICKS, dirty_snapshot_only_for_persistable_changes(), explicit_reject_suppresses_immediately_and_forgive_clears(), EXPLICIT_REJECT_WEIGHT, fold_decay(), from_persisted_empty_or_roundtrip() (+15 more)
 
 ### Community 260 - "tsf-min/src/lib.rs"
-Cohesion: 0.07
-Nodes (36): ITfKeyEventSink, ClassFactory, CLSID_TEXTVN_TIP, CompSink, DllCanUnloadNow(), DllGetClassObject(), EditSession, EditSession_Impl (+28 more)
+Cohesion: 0.13
+Nodes (21): ITfKeyEventSink, ClassFactory, CompSink, DllCanUnloadNow(), HR_CLASSNOTAVAILABLE, HR_E_NOTIMPL, HR_E_POINTER, HR_S_FALSE (+13 more)
 
 ### Community 262 - "text_prediction.rs"
 Cohesion: 0.16
@@ -1871,8 +1870,8 @@ Cohesion: 0.09
 Nodes (25): call(), IME_CKEY_ALTGR, IME_CKEY_BACKSPACE, IME_CKEY_CHAR, IME_CKEY_CTRL_SPACE, IME_CKEY_ENTER, IME_CKEY_ESCAPE, IME_CKEY_OTHER (+17 more)
 
 ### Community 291 - "ConfigWatcher"
-Cohesion: 0.13
-Nodes (14): ConfigWatcher, TimeInterval, URL, Void, EN, SF-23b-1 — Windows TSF (adapter) + E129 + E130 + E131, SF-23b-1 — Windows TSF (adapter) + E129 + E130 + E131, SF-23b-2 — phần thuần mã cũ TSF (claude-opus-7e41b2d9, 2026-12-01) (+6 more)
+Cohesion: 0.07
+Nodes (30): on_timer(), ConfigWatcher, TimeInterval, URL, Void, 2b-5 — the shadow compares the assistant's sentence-check result, Còn lại, E112 — kiểm câu lúc dừng gõ: một loại kiểm cho 3 OS (+22 more)
 
 ### Community 292 - "r2_173_prediction_chain.rs"
 Cohesion: 0.14
@@ -1906,25 +1905,25 @@ Nodes (13): properties, $comment, default, type, hide_on_auto_fix, show_on_comma
 Cohesion: 0.26
 Nodes (10): &T, is_combining_mark(), Rng, rng_deterministic_and_sample_distinct(), Option, strip_tone(), tone_inject_one(), tone_tables() (+2 more)
 
-### Community 301 - "ComposePolicy"
+### Community 301 - "KeyKind"
 Cohesion: 0.08
-Nodes (18): Eq, PartialEq, BoundaryPolicy, ComposePolicy, .LINUX, .TSF, Composer, CompositionPlan (+10 more)
+Nodes (15): Eq, PartialEq, BoundaryPolicy, Composer, CompositionPlan, EngineStep, KeyKind, plan_key_into() (+7 more)
 
-### Community 302 - ".OnKeyDown"
-Cohesion: 0.28
-Nodes (8): ClassFactory_Impl, KeySink_Impl, BOOL, IClassFactory_Impl, ITfContext, ITfKeyEventSink_Impl, LPARAM, WPARAM
+### Community 302 - "log"
+Cohesion: 0.10
+Nodes (23): ClassFactory_Impl, CLSID_TEXTVN_TIP, DllGetClassObject(), EditSession, EditSession_Impl, KeySink_Impl, log(), PROFILE_GUID (+15 more)
 
 ### Community 303 - "rules_mac.rs"
-Cohesion: 0.26
-Nodes (10): AxSnapshot, classify(), first_hint(), is_terminal_hint(), MacProbeResult, none_ax_snapshot_is_fail_safe_unknown(), normalize_mac_app_id(), r1_through_r10_matrix_matches_swift() (+2 more)
+Cohesion: 0.24
+Nodes (11): AxSnapshot, classify(), first_hint(), is_terminal_hint(), MacProbeResult, none_ax_snapshot_is_fail_safe_unknown(), normalize_mac_app_id(), r1_through_r10_matrix_matches_swift() (+3 more)
 
 ### Community 304 - "Message"
 Cohesion: 0.11
 Nodes (25): read_next_message(), encode_outgoing(), Vec, assist_messages_round_trip(), assist_report_decodes_minimal_payload(), assist_report_round_trip_has_no_sentence_text(), AssistIssue, candidate_pipe_names() (+17 more)
 
-### Community 305 - "EN"
-Cohesion: 0.15
-Nodes (13): 2b-5 — the shadow compares the assistant's sentence-check result, Còn lại, EN, Fcitx5 e2e gõ thật (`xfce-x11-fcitx5`) + E115, Fcitx5 real-typing e2e (`xfce-x11-fcitx5`) + E115, Item 2 — Ctrl+Space while the last word is composing (R2-131 + R2-165 + R2-135), Mục 2 — Ctrl+Space khi từ cuối còn đang soạn (R2-131 + R2-165 + R2-135), Remaining (+5 more)
+### Community 305 - "DocumentReport"
+Cohesion: 0.14
+Nodes (14): apply_document_selection_single(), DocumentSelectionCheck, DocumentReport, DocumentStatus, document_apply_safe(), document_check(), document_check_with(), DocumentPolicy (+6 more)
 
 ### Community 306 - "Nộp TextVN lên Microsoft Store (bản cài .exe — silent install)"
 Cohesion: 0.08
@@ -1939,12 +1938,12 @@ Cohesion: 0.09
 Nodes (55): class_name(), edit_selection(), edit_text_before_caret(), EM_GETSEL, EM_GETSELTEXT, EM_REPLACESEL, EM_SETSEL, give_up() (+47 more)
 
 ### Community 309 - "Diagnostics"
-Cohesion: 0.06
-Nodes (27): AutostartManager, Bool, URL, Diagnostics, .crashCount, Date, DispatchSourceTimer, Int (+19 more)
+Cohesion: 0.04
+Nodes (46): AppInfo, .aboutMessage, .aboutTitle, AutostartManager, Bool, URL, Diagnostics, .crashCount (+38 more)
 
 ### Community 310 - "e50_unikey_restore.rs"
-Cohesion: 0.17
-Nodes (21): assert_matrix(), e50_after_restore_skip_further_restore(), e50_daat_space_no_duplicate(), e50_dat_space_no_duplicate(), e50_unikey_task_space_no_restore(), e60_ambiguous_vn_preserved_and_space_complete_guard(), e60_contrast_double_letters_and_triple_undo(), e60_freq3000_unikey_undo_sweep() (+13 more)
+Cohesion: 0.16
+Nodes (22): assert_matrix(), e50_after_restore_skip_further_restore(), e50_daat_space_no_duplicate(), e50_dat_space_no_duplicate(), e50_unikey_task_space_no_restore(), e60_ambiguous_vn_preserved_and_space_complete_guard(), e60_contrast_double_letters_and_triple_undo(), e60_freq3000_unikey_undo_sweep() (+14 more)
 
 ### Community 311 - "os_windows.rs"
 Cohesion: 0.10
@@ -1971,8 +1970,8 @@ Cohesion: 0.09
 Nodes (31): bilingual_diacritic_insensitive_search(), bucket_for(), bucket_index(), CAT_ACTIVITIES, CAT_FOOD, CAT_GESTURES, CAT_NATURE, CAT_RECENT (+23 more)
 
 ### Community 318 - "bench/src/main.rs"
-Cohesion: 0.07
-Nodes (27): black_box, best_of_per_quantile(), best_of_per_quantile_lay_min_tung_phan_vi(), CONFIRM_PASSES, DEV_EN, DEV_VI, HELDOUT_EN, HELDOUT_VI (+19 more)
+Cohesion: 0.08
+Nodes (25): black_box, CONFIRM_PASSES, DEV_EN, DEV_VI, HELDOUT_EN, HELDOUT_VI, host_target_triple(), json_str() (+17 more)
 
 ### Community 319 - "drive.rs"
 Cohesion: 0.12
@@ -1988,11 +1987,11 @@ Nodes (14): MergeOutcome, e101_so_do_dang_gom_thuoc_tung_svc_va_xoa_hoc_bo_ca_ph
 
 ### Community 322 - "SessionDriver"
 Cohesion: 0.09
-Nodes (24): SessionCmd, SessionDriver, .isActive, Bool, Data, Int64, OpaquePointer, UInt32 (+16 more)
+Nodes (27): SessionCmd, SessionDriver, .isActive, Bool, Data, Int64, OpaquePointer, UInt32 (+19 more)
 
-### Community 323 - "dual_mode_matrix.rs"
-Cohesion: 0.18
-Nodes (28): boundary_expect(), BS, CASES, count_case(), en_common_corpus(), en_freq_corpus(), ESC, gate_total_case_count_at_least_1000() (+20 more)
+### Community 323 - "EngineOptions"
+Cohesion: 0.11
+Nodes (36): EngineOptions, Default, DiacriticStyle, MacroTrigger, Method, OutputCharset, boundary_expect(), BS (+28 more)
 
 ### Community 324 - "complete_word_candidates_with_meta"
 Cohesion: 0.22
@@ -2018,33 +2017,33 @@ Nodes (15): apply_key, fold(), fold_impl(), fold_into(), fold_steps(), freeze_ma
 Cohesion: 0.22
 Nodes (18): a1000_builder_deterministic_va_id_stable(), a1000_username_giu_nguyen_byte_identical(), apply_outcome(), build_cases(), cap(), Case, dd(), Expect (+10 more)
 
-### Community 331 - "tip.rs"
-Cohesion: 0.11
-Nodes (20): ASSIST_KEYS, current_exe_name(), Default, GUID, IEnumTfDisplayAttributeInfo, ITfDisplayAttributeInfo, ITfKeystrokeMgr, ObjGuard (+12 more)
+### Community 331 - "core"
+Cohesion: 0.15
+Nodes (17): ASSIST_KEYS, Default, GUID, ITfKeystrokeMgr, ObjGuard, Option, Rc, RefCell (+9 more)
 
 ### Community 332 - "P0-9 — Lộ trình "bộ gõ tốt nhất": review tính năng hiện tại + kế hoạch cải tiến + tính năng mới"
-Cohesion: 0.08
-Nodes (22): 0. Thứ tự (luật của tài liệu này), 1. Review tính năng hiện tại — đo được gì, yếu ở đâu, 2. Cải tiến tính năng hiện có (sau plan cũ), 3. Tính năng mới, 4. Thẻ thực thi (nhận qua `cargo board claim`, báo cáo G25), ASSIST-1 · Trợ lý recall 83,7 % ⇒ ≥ 90 %, FP vẫn 0, EMOJI · Emoji thông minh ngay khi gõ — không cần mở bảng (chủ repo 2026-12-01), P0-9 — Lộ trình "bộ gõ tốt nhất": review tính năng hiện tại + kế hoạch cải tiến + tính năng mới (+14 more)
+Cohesion: 0.14
+Nodes (13): 0. Thứ tự (luật của tài liệu này), 1. Review tính năng hiện tại — đo được gì, yếu ở đâu, 2. Cải tiến tính năng hiện có (sau plan cũ), 3. Tính năng mới, 4. Thẻ thực thi (nhận qua `cargo board claim`, báo cáo G25), ASSIST-1 · Trợ lý recall 83,7 % ⇒ ≥ 90 %, FP vẫn 0, EMOJI · Emoji thông minh ngay khi gõ — không cần mở bảng (chủ repo 2026-12-01), P0-9 — Lộ trình "bộ gõ tốt nhất": review tính năng hiện tại + kế hoạch cải tiến + tính năng mới (+5 more)
 
 ### Community 333 - "diacritic_typo.rs"
-Cohesion: 0.16
-Nodes (15): base_group(), bat_ca_cau_corpus_that_moi_nhat(), bat_sai_dau(), check(), giu_hoa_thuong(), has_diacritic(), khong_beu_tu_hop_le_tung_o_bang_typos(), MAX_UNKNOWN_TOKENS (+7 more)
+Cohesion: 0.12
+Nodes (18): base_group(), bat_ca_cau_corpus_that_moi_nhat(), bat_sai_dau(), check(), giu_hoa_thuong(), has_diacritic(), khong_beu_tu_hop_le_tung_o_bang_typos(), MAX_UNKNOWN_TOKENS (+10 more)
 
-### Community 336 - "imk_host.rs"
-Cohesion: 0.13
-Nodes (7): ImkHost, MAX_MARKED_GRAPHEMES, output_strategy(), Option, Outcome, Self, without_native_boundary()
+### Community 336 - "ComposePolicy"
+Cohesion: 0.07
+Nodes (22): compose, ComposePolicy, .LINUX, .TSF, ImkHost, MAX_MARKED_GRAPHEMES, output_strategy(), Option (+14 more)
 
 ### Community 337 - "loop5d_alloc.rs"
-Cohesion: 0.14
-Nodes (22): alloc, hashmap, CountingAlloc, GLOBAL_ALLOC, Guard, loop5d_event_into_parity_and_pool_bounds(), loop5d_linux_and_tsf_steady_zero_allocs(), loop5d_noi_cap_phat() (+14 more)
+Cohesion: 0.15
+Nodes (21): cell, hashmap, CountingAlloc, GLOBAL_ALLOC, Guard, loop5d_event_into_parity_and_pool_bounds(), loop5d_linux_and_tsf_steady_zero_allocs(), loop5d_noi_cap_phat() (+13 more)
 
 ### Community 338 - "3.4. Điều tra chuyên sâu: Giải mã 3 lỗi từ chối của Microsoft Store (Silent Install, Add/Remove Programs, Bundleware) & Thiết kế bài test CI chuẩn xác theo kỳ vọng của Microsoft"
 Cohesion: 0.17
 Nodes (12): 1. Bằng chứng mã nguồn: Gói nộp lên Partner Center THỰC CHẤT VẪN LÀ GÓI PER-USER (Chỉ ghi vào HKCU), 2. Cơ chế thực tế của Microsoft Store Validator: Tại sao HKCU luôn bị mù trong Sandbox?, 3.4.1. Giải phẫu bản chất chuỗi lỗi (Dependency Chain) trong bộ thẩm định tự động của Microsoft, 3.4.3. Thiết kế bài test trên CI mô phỏng đúng 100% kỳ vọng của Microsoft Store, 3.4.4. Kế hoạch hành động dứt điểm để vượt qua Store Validation, 3.4.5. Điều tra chuyên sâu lần nộp v0.2.21: Vì sao Store vẫn tiếp tục từ chối ở 3 bài kiểm tra dù đã sửa Publisher và nâng phiên bản?, 3.4. Điều tra chuyên sâu: Giải mã 3 lỗi từ chối của Microsoft Store (Silent Install, Add/Remove Programs, Bundleware) & Thiết kế bài test CI chuẩn xác theo kỳ vọng của Microsoft, 3. Lỗ hổng định danh ký tự: Nguy cơ lệch Codepoint nghiêm trọng giữa "Linh βùi" và Partner Center (+4 more)
 
-### Community 339 - "EmojiPickerModel"
-Cohesion: 0.16
-Nodes (10): EmojiPickerSnapshot, EmojiItem, EmojiPickerModel, .category, .firstVisible, .query, .selected, .total (+2 more)
+### Community 339 - "P4 — REVIEW LOG (Phần 4: Trợ lý ngữ pháp — Assist)"
+Cohesion: 0.11
+Nodes (17): P4 — REVIEW LOG (Phần 4: Trợ lý ngữ pháp — Assist), Tổng hợp finding theo trạng thái, VIỆC CỒN MỞ — bàn giao người đọc sau, VÒNG 12–14 — Nghiên cứu OS-first (P4-4-OS-NATIVE-ASSIST) — 2026-10-21, VÒNG 1 — Đánh giá Harper (vòng "Đúng & Đủ") — 2026-10-20, VÒNG 2 — Master plan "Nhất quán & Sẵn sàng" — 2026-10-20 (`P4-0` §11.1), VÒNG 35 — R1/R2/R3 (2026-10-27): audit 2 agent song song + đối kháng diff, VÒNG 39-40 — audit persona + đối kháng + 3 OS từng dòng (2026-10-29 → 2026-10-30) (+9 more)
 
 ### Community 340 - "dual_mode_rapid.rs"
 Cohesion: 0.15
@@ -2066,9 +2065,9 @@ Nodes (18): minimum, type, minimum, type, accepts, chars_saved, keys_typed, mini
 Cohesion: 0.24
 Nodes (10): MESSAGEBOX_RESULT, MESSAGEBOX_STYLE, message_box(), open_apps_settings(), package_family_full_names(), report_error(), PWSTR, Vec (+2 more)
 
-### Community 345 - "EmojiPickerKey"
-Cohesion: 0.13
-Nodes (15): EmojiPickerKey, backspace, char, down, enter, escape, left, right (+7 more)
+### Community 345 - "Hướng dẫn sử dụng TextVN"
+Cohesion: 0.12
+Nodes (17): 1. Cài đặt, 2. Bật/tắt tiếng Việt, 3. Kiểu gõ, 4. Bảng điều khiển, 5. Gõ tắt, 6. Cấu hình, 7. Xử lý sự cố, Chẩn đoán trợ lý trên Linux (nếu gợi ý không hiện) (+9 more)
 
 ### Community 346 - "readme_numbers.rs"
 Cohesion: 0.42
@@ -2095,12 +2094,12 @@ Cohesion: 0.27
 Nodes (16): lc_edit_batch, is_cont(), lc_edit_batch_active(), lc_edit_batch_begin(), lc_edit_batch_commit(), lc_edit_batch_delete(), lc_edit_batch_end(), lc_edit_batch_take() (+8 more)
 
 ### Community 352 - "ThreadState"
-Cohesion: 0.09
-Nodes (8): config_file_path(), d16_auto_capitalize_theo_config(), hotkey_toggle_switches_enabled_state_and_resets_buffer(), AssistSettings, Option, PathBuf, ThreadState, AssistAutoFix
+Cohesion: 0.10
+Nodes (7): config_file_path(), d16_auto_capitalize_theo_config(), AssistSettings, Option, PathBuf, ThreadState, AssistAutoFix
 
-### Community 353 - "read_msix_bytes"
-Cohesion: 0.16
-Nodes (20): crc32(), arm_w6_msixbundle_x64_arm64(), build_zip(), fake_msix_archive(), fake_msix_zip_bytes(), fake_pe(), fake_png(), find_eocd() (+12 more)
+### Community 353 - "Problem"
+Cohesion: 0.13
+Nodes (12): Problem, emptyExpansion, emptyTrigger, expansionTooLong, .message, triggerHasSpace, triggerTooLong, 0. Baseline (trước khi sửa) (+4 more)
 
 ### Community 354 - "Microsoft Store Policy 10.2.9 — Ký số bắt buộc cho gói EXE/MSI"
 Cohesion: 0.25
@@ -2114,21 +2113,21 @@ Nodes (15): en_common_set(), en_freq_set(), in_base_lexicon_lower(), in_undo_exa
 Cohesion: 0.11
 Nodes (27): char_prefix(), en_common_lines(), en_compounds(), en_compounds_buckets(), en_freq_sorted(), en_words10k_sorted(), is_known_vn_syllable(), is_vn_ext_first_word() (+19 more)
 
-### Community 358 - "EN"
-Cohesion: 0.11
-Nodes (19): Còn lại, EN, Item 1b — Linux on the shared comparator (owner approved 2026-11-29), Item 2a — ghost text emitted from `Session::event` (2026-11-29), Item 2b-2 — idle timer + show/hide of the suggestion panel in the session (DONE 2026-11-29), Item 2b-3 — Mode 2 whole-sentence auto-fix in the session (DONE 2026-11-29), Item 2b-4 — one-step undo + Ctrl+Space fix-then-predict in the session (DONE 2026-11-29), Kế hoạch mục 2b — Trợ lý trong session (khảo sát 2026-11-29) (+11 more)
+### Community 358 - "session/src/ghost.rs"
+Cohesion: 0.20
+Nodes (13): call(), ime_ghost_label_impl(), ASSIST_VISIBLE, ghost_str(), ghost_text(), ghost_timing(), GhostTiming, preview_label() (+5 more)
 
 ### Community 359 - "ime_context"
 Cohesion: 0.22
 Nodes (9): ime_context, abi_version, app_id, caps, element_name, enabled, field_role, hint (+1 more)
 
-### Community 360 - "ime_key"
-Cohesion: 0.15
-Nodes (20): cstr, fill_result(), ime_key(), ime_key_v1, Outcome, abi_invariants_giu_duoi_input_ngau_nhien(), apply_doc(), assert_sane() (+12 more)
+### Community 360 - "abi_invariants.rs"
+Cohesion: 0.16
+Nodes (18): cstr, ime_suggest(), ime_suggest_v1, abi_invariants_giu_duoi_input_ngau_nhien(), apply_doc(), assert_sane(), config_paths_fail_open_va_khong_echo_text(), new_result() (+10 more)
 
-### Community 361 - "assist_overlay.rs"
-Cohesion: 0.24
-Nodes (13): AssistItem, CFG, check_items(), DOC, idle(), on_demand(), Option, Vec (+5 more)
+### Community 361 - "SuggestBudget"
+Cohesion: 0.20
+Nodes (8): contains_khong_reset_cua_so_con_han(), EnchantSpellChecker, AtomicUsize, Instant, Job, suggest_bi_cap_so_lan_goi(), suggest_het_ngan_sach_thoi_gian(), SuggestBudget
 
 ### Community 362 - "3. Chính sách Quyền riêng tư & Luồng Dữ liệu (Privacy & Data Flow)"
 Cohesion: 0.20
@@ -2243,12 +2242,12 @@ Cohesion: 0.04
 Nodes (46): 0. Executive Summary, 1.1 Bảng tổng hợp, 1.2 Kế thừa & from-scratch — quyết định rõ ràng, 1.3 Ma trận bug kinh niên → kế hoạch xử lý (Đây là "bài toán thật" của dự án), 1. Phân tích 7 nguồn tham chiếu (Audit of sources), 2.1 Tầm nhìn & USP, 2.2 Personas & Jobs-to-be-done, 2.3 Backlog ưu tiên (MoSCoW) (+38 more)
 
 ### Community 401 - "tests/assist.rs"
-Cohesion: 0.07
-Nodes (22): assistmode, call(), ime_ghost_label_impl(), ghost, keykind, ASSIST_VISIBLE, ghost_str(), ghost_text() (+14 more)
+Cohesion: 0.10
+Nodes (10): assist, assistmode, ghost, keykind, MOD_ALT, MOD_CTRL, MOD_SHIFT, r2_173_ghost_equals_what_tab_inserts_on_real_engine() (+2 more)
 
 ### Community 402 - "verify_full"
-Cohesion: 0.19
-Nodes (19): asset_size(), contains_vietnamese(), decode_entities(), find(), find_tag_end(), is_valid_xml_char(), manifest_mojibake(), map_version() (+11 more)
+Cohesion: 0.11
+Nodes (32): asset_size(), check_pe_imports_cli(), contains_vietnamese(), decode_entities(), find(), find_tag_end(), is_crt_runtime_dll(), is_forbidden_eager_graphics_dll() (+24 more)
 
 ### Community 403 - "display"
 Cohesion: 0.25
@@ -2279,20 +2278,20 @@ Cohesion: 0.07
 Nodes (29): AFF_HEADER_LEN, BDIC_MAJOR_V2, BDIC_SIGNATURE, build_test_bdict(), FIRST_AFFIX_IS_UNUSED, HEADER_LEN, LEAF_FOLLOWING_TERMINATOR, LEAF_NODE_ADDITIONAL_MASK (+21 more)
 
 ### Community 410 - "session/tests/invariants.rs"
-Cohesion: 0.11
-Nodes (15): APP_IDS, BEFORE_TEXTS, count_cmds(), is_commit(), is_delete(), is_hide_preedit(), is_key_decision(), is_text_output() (+7 more)
+Cohesion: 0.10
+Nodes (19): TIMER_AUTOFIX, TIMER_IDLE, TimerId, APP_IDS, BEFORE_TEXTS, count_cmds(), is_commit(), is_delete() (+11 more)
 
 ### Community 411 - ".new"
-Cohesion: 0.13
-Nodes (17): contains_khong_reset_cua_so_con_han(), en_us_neu_may_co_thi_provider_hoat_dong(), EnchantSpellChecker, feature_tat_thi_fail_open_toan_phan(), AtomicUsize, Instant, Job, Self (+9 more)
+Cohesion: 0.14
+Nodes (25): dl_worker_main(), DlCmd, en_us_neu_may_co_thi_provider_hoat_dong(), feature_tat_thi_fail_open_toan_phan(), handle_job(), Job, Dictionary, Option (+17 more)
 
-### Community 413 - "en_confusions.rs"
-Cohesion: 0.09
-Nodes (17): IssueKind, kinds_sentence(), Option, Self, check_confusions(), check_pronoun(), check_redundant_mix(), COMPARATIVES (+9 more)
+### Community 413 - "PendingFix"
+Cohesion: 0.41
+Nodes (12): finish_plan(), PendingFix, plan_auto_fix(), plan_fix(), plan_pick_fix(), plan_user_fix(), report_issues(), AssistIssue (+4 more)
 
-### Community 414 - "doc_model.rs"
-Cohesion: 0.40
-Nodes (9): apply(), CFG, down(), linux(), Session, Vec, sf22_khong_biet_thi_khong_sua(), sf22_mo_hinh_cung_cap_d12_cho_mode2_va_hoan_tac() (+1 more)
+### Community 414 - ".can_shift_ghost"
+Cohesion: 0.20
+Nodes (8): EnCompletePlan, fnv1a_chars(), GhostCache, GhostCacheStats, GhostSource, lower_into_buf(), ShiftPre, VnCompletePlan
 
 ### Community 415 - "Option"
 Cohesion: 0.30
@@ -2302,9 +2301,9 @@ Nodes (10): guard_decision(), GuardAction, is_valid_pfn(), parse_install_args(),
 Cohesion: 0.14
 Nodes (22): CATEGORY_COUNT, EmojiMru, opened(), opened_custom(), PickerKey, PickerLayout, .GRID, .LIST (+14 more)
 
-### Community 417 - "AXSnapshot"
-Cohesion: 0.30
-Nodes (3): AXSnapshot, FieldRules, FieldRulesTests
+### Community 417 - "◻ Đề xuất tính năng (ưu tiên theo giá trị user)"
+Cohesion: 0.20
+Nodes (9): A. Hoàn thiện User Style Profile (P7) — vòng tiếp theo, B. Prediction chất lượng cao hơn, C. Ổn định hệ thống, D. Trải nghiệm văn phòng (persona tiếp theo), E. Chất lượng nội bộ, Thứ tự đề xuất (nếu duyệt), ✅ Đã thực hiện (0.2.65 + vòng 56), ◻ Đề xuất tính năng (ưu tiên theo giá trị user) (+1 more)
 
 ### Community 418 - "gen_emoji.rs"
 Cohesion: 0.21
@@ -2315,8 +2314,8 @@ Cohesion: 0.33
 Nodes (6): type, additionalProperties, $comment, default, type, per_app
 
 ### Community 420 - "sim_run_oracle"
-Cohesion: 0.17
-Nodes (19): build_sentence(), enter_key(), learn_run(), len_bucket(), OracleStat, KeyEvent, Self, saved_on() (+11 more)
+Cohesion: 0.15
+Nodes (20): build_sentence(), enter_key(), learn_run(), len_bucket(), MissReason, OracleStat, KeyEvent, Self (+12 more)
 
 ### Community 422 - "ime_assist_issue"
 Cohesion: 0.22
@@ -2383,8 +2382,8 @@ Cohesion: 0.31
 Nodes (4): is_closer(), is_sentence_end(), sentence_start(), starts()
 
 ### Community 440 - "Measurement"
-Cohesion: 0.16
-Nodes (17): bench_field_switch_resolve(), bench_ime_key(), bench_resolve(), bench_session_event(), best_of(), best_of_giu_vong_nhanh_nhat(), compare_confirmed(), e97_compare_confirmed_retries_noise_but_keeps_real_regression() (+9 more)
+Cohesion: 0.14
+Nodes (20): bench_field_switch_resolve(), bench_ime_key(), bench_parse_config(), bench_resolve(), bench_session_event(), best_of(), best_of_giu_vong_nhanh_nhat(), best_of_per_quantile() (+12 more)
 
 ### Community 441 - "diacritic_style.rs"
 Cohesion: 0.24
@@ -2422,9 +2421,9 @@ Nodes (16): ime_assist_result, abi_version, count, issues, ime_document_report, 
 Cohesion: 0.15
 Nodes (4): EDIT_BATCH_MAX_BYTES, EditBatch, Option, Self
 
-### Community 452 - "HookEngine"
-Cohesion: 0.16
-Nodes (10): HookEngine, Drop, ime_instance, Self, ime_context_v1, ime_reload_config(), ime_set_context(), ime_strategy_resolve() (+2 more)
+### Community 452 - "[0.2.0] — 2026-09-30"
+Cohesion: 0.22
+Nodes (9): [0.2.0] — 2026-09-30, Added, Added (macOS — Farch-4), Added (trước đó), Changed, Fixed, Fixed, Fixed (review vòng 3 — trước tag v0.2.0) (+1 more)
 
 ### Community 454 - "English"
 Cohesion: 0.10
@@ -2435,8 +2434,8 @@ Cohesion: 0.56
 Nodes (8): cleanup(), el8_install(), el8_portable(), el8_system_install(), el8_wayland_live_portable(), fail(), new_el8_home(), test-linux-el8-package.sh script
 
 ### Community 458 - "os_linux.rs"
-Cohesion: 0.19
-Nodes (11): BACKEND_ORDERING, DL_PROBE_TIMEOUT, DL_WORK_TIMEOUT, MAX_SUGGEST_RESULTS, PROBE_TIMEOUT, Duration, Mutex, SUGGEST_BUDGET (+3 more)
+Cohesion: 0.16
+Nodes (15): BACKEND_ORDERING, DL_INIT_TIMEOUT, DL_PROBE_TIMEOUT, DL_WORK_TIMEOUT, dlsym(), MAX_SUGGEST_RESULTS, PROBE_TIMEOUT, c_void (+7 more)
 
 ### Community 459 - "r2_171_caps_after_enter_reset.rs"
 Cohesion: 0.29
@@ -2452,23 +2451,23 @@ Nodes (12): balloon_text(), ConflictSummary, e70_balloon_text_fits_shell_limit()
 
 ### Community 462 - "test_delete_surrounding.cpp"
 Cohesion: 0.06
-Nodes (35): lc_log(), InputContext, InputContext, string, surroundingTextBeforeCaretMatches(), textBeforeCaretMatches(), DeleteCall, offset (+27 more)
+Nodes (35): lc_text_ends_with(), lc_log(), InputContext, string, surroundingTextBeforeCaretMatches(), textBeforeCaretMatches(), DeleteCall, offset (+27 more)
 
 ### Community 463 - "rules_linux.rs"
 Cohesion: 0.25
 Nodes (16): ATSPI_FLAG_PASSWORD, AtspiSnapshot, chat_apps_and_elements_select_backspace_type(), classify(), has_word_icase(), is_terminal_app(), LinuxProbeResult, none_snapshot_is_fail_safe_unknown() (+8 more)
 
 ### Community 464 - "MathEngine"
-Cohesion: 0.14
-Nodes (8): AppGuard, is_math_boundary(), is_non_text_latex_cmd(), is_word_boundary(), MathEngine, MAX_WORD_BUF, Option, Self
+Cohesion: 0.11
+Nodes (11): AppGuard, MathConfig, Default, Option, is_math_boundary(), is_non_text_latex_cmd(), is_word_boundary(), MathEngine (+3 more)
 
 ### Community 465 - "reg_read_string"
 Cohesion: 0.21
 Nodes (14): ctf_category_keys(), ctf_layout_matches_tsf_registry_schema(), ctf_profile_key(), do_status(), machine_profile_metadata_ok(), profile_metadata_ok(), reg_key_exists(), reg_read_dword() (+6 more)
 
 ### Community 466 - "EngineSession"
-Cohesion: 0.12
-Nodes (9): EngineSession, glyph_len_from_status(), macro_when_vi_off_runs_engine_in_passthrough(), Drop, ime_instance, ime_result_v1, runtime_config_reload_updates_engine_method(), should_bypass_engine() (+1 more)
+Cohesion: 0.13
+Nodes (9): EngineSession, hotkey_toggle_switches_enabled_state_and_resets_buffer(), macro_when_vi_off_runs_engine_in_passthrough(), Drop, ime_instance, ime_result_v1, runtime_config_reload_updates_engine_method(), should_bypass_engine() (+1 more)
 
 ### Community 467 - "dream_rsi_100.rs"
 Cohesion: 0.29
@@ -2478,17 +2477,17 @@ Nodes (20): ctrl_space(), d100_sweep_tab_accept_tich_luy(), d_drain_json_words_v
 Cohesion: 0.16
 Nodes (15): Carbon, CFString, Never, 1. Targets JSON — cùng schema với `tools/appcomptest/targets/` (WIN-061), 2. `ax-driver` (MAC-060) — thiết kế, chưa code, 3. Việc còn lại trên máy thật (cập nhật 2026-10-09), tools/mac — harness macOS (MAC-060…063, P2-5 §4/§5/§6), allSources() (+7 more)
 
-### Community 469 - ".get"
-Cohesion: 0.24
-Nodes (15): build_arm64x_cli(), check_pe_imports_cli(), is_crt_runtime_dll(), is_forbidden_eager_graphics_dll(), machine_code(), parse_build_arm64x_args(), pe_forwarded_exports(), pe_imports_bytes() (+7 more)
+### Community 469 - "overlay_action_for"
+Cohesion: 0.32
+Nodes (8): ime_assist_live_key_impl(), is_typing_key(), live_action_vk_ch(), overlay_action(), overlay_action_for(), OverlayAction, PopupKind, r2_129_live_popup_never_takes_typing_keys()
 
 ### Community 470 - "eval_leak.rs"
 Cohesion: 0.23
 Nodes (18): biz2_eval_leak_quet_ca_corpus_dev(), biz_1_scan_quet_cay_dem_dung_ro_ri_va_loi_khi_mat_tap_danh_gia(), cli(), content_lines(), data_ngrams(), LEAK_N, leak_sources(), leaks() (+10 more)
 
 ### Community 471 - "Vec"
-Cohesion: 0.15
-Nodes (15): biz2_dot_bien_ghost_sai_moi_tu_bo_lo(), biz2_miss_report_tat_dinh_va_heldout_chi_co_so(), biz2_tap_dev_tai_lap_duoc(), build_bench_corpus(), build_heldout(), dream_rsi_json_co_dinh_dang(), miss_report_run(), MissAgg (+7 more)
+Cohesion: 0.17
+Nodes (14): biz2_dot_bien_ghost_sai_moi_tu_bo_lo(), biz2_miss_report_tat_dinh_va_heldout_chi_co_so(), biz2_tap_dev_tai_lap_duoc(), build_bench_corpus(), build_heldout(), dream_rsi_json_co_dinh_dang(), miss_report_run(), MissAgg (+6 more)
 
 ### Community 472 - "display"
 Cohesion: 0.40
@@ -2498,13 +2497,13 @@ Nodes (5): display, hide_on_auto_fix, idle_ms, show_on_comma, show_on_sentence_e
 Cohesion: 0.13
 Nodes (14): #10 — SendInput đến app elevated (UIPI), #1 — `CoCreateInstance` trong DLL, #2 — `ITfKeystrokeMgr::AdviseKeyEventSink`, #3 — `GetStart` / `GetSelection` (+ finding), #4 — `StartComposition` → `SetText` → `EndComposition`, #5 — Bảng `OnTestKeyDown` vs `OnKeyDown`, #6 — Đăng ký scope=user không admin, #7 — Win+Space + `ActivateProfile` (+6 more)
 
-### Community 474 - "string"
-Cohesion: 0.04
-Nodes (63): lc_detect_active_framework(), lc_env_check(), get_time_ms(), lc_classify_field(), lc_field_detect(), lc_is_terminal_app(), ensure_parent_dirs(), lc_log_close() (+55 more)
+### Community 474 - "test_field_detect.c"
+Cohesion: 0.08
+Nodes (33): get_time_ms(), lc_classify_field(), lc_field_detect(), lc_is_terminal_app(), main(), test_address_bar_field(), test_candidate_field(), test_chat_field() (+25 more)
 
 ### Community 475 - "tests/pipeline.rs"
-Cohesion: 0.20
-Nodes (30): mod_injected, options_from_config(), chord_secure_and_injected_close_composition_and_forward(), commits(), down(), e100_toggle_commits_composition_before_switching(), e103_ctrl_tap_locks_word_but_long_hold_does_not(), e104_tsf_gate_keeps_ctrl_space_and_math_altgr() (+22 more)
+Cohesion: 0.10
+Nodes (48): Còn lại, EN, Item 1b — Linux on the shared comparator (owner approved 2026-11-29), Item 2a — ghost text emitted from `Session::event` (2026-11-29), Item 2b-2 — idle timer + show/hide of the suggestion panel in the session (DONE 2026-11-29), Item 2b-3 — Mode 2 whole-sentence auto-fix in the session (DONE 2026-11-29), Item 2b-4 — one-step undo + Ctrl+Space fix-then-predict in the session (DONE 2026-11-29), Kế hoạch mục 2b — Trợ lý trong session (khảo sát 2026-11-29) (+40 more)
 
 ### Community 476 - "Option"
 Cohesion: 0.33
@@ -2535,8 +2534,8 @@ Cohesion: 0.13
 Nodes (17): cstring, ffi, write_cstr(), IME_GHOST_ASSIST_VISIBLE, IME_GHOST_SECURE, IME_GHOST_SUGGEST_OFF, IME_GHOST_TERMINAL, IME_GHOST_TEXT_AFTER_CARET (+9 more)
 
 ### Community 485 - "tests/reset.rs"
-Cohesion: 0.22
-Nodes (13): reset_after_enter_ms, down(), e78_app_and_plain_resets_clear(), ENTER, KEY_A, r2_171_any_key_in_between_clears_even_modifier(), r2_171_enter_mark_survives_toolkit_reset_like_legacy(), r2_171_focus_change_clears() (+5 more)
+Cohesion: 0.11
+Nodes (18): reset_after_enter_ms, ResetKind, RESET_AFTER_ENTER_MS, ResetTracker, Option, Self, down(), e78_app_and_plain_resets_clear() (+10 more)
 
 ### Community 486 - "idle_ms"
 Cohesion: 0.40
@@ -2546,37 +2545,37 @@ Nodes (5): $comment, default, minimum, type, idle_ms
 Cohesion: 0.25
 Nodes (8): $comment, default, items, type, items, maxItems, minItems, custom_keybindings
 
-### Community 488 - "EmojiPickerCore"
-Cohesion: 0.12
-Nodes (12): EmojiPickerCore, EmojiPickerResult, closed, commit, notOpen, redraw, Bool, Int (+4 more)
+### Community 488 - "EmojiPickerModel"
+Cohesion: 0.04
+Nodes (59): EmojiPickerCore, EmojiPickerKey, backspace, char, down, enter, escape, left (+51 more)
 
 ### Community 489 - "max_sentence_chars"
 Cohesion: 0.40
 Nodes (5): $comment, default, minimum, type, max_sentence_chars
 
 ### Community 490 - "windows-hook/src/lib.rs"
-Cohesion: 0.08
-Nodes (37): a_fast_callback_resets_slow_streak(), auto_only_processes_hook_owned_nonsecure_focus(), callback_budget_matrix(), CallbackDecision, classify_origin(), decide_full_truth_table(), empty_result(), engine_never_transforms_when_policy_says_pass() (+29 more)
+Cohesion: 0.07
+Nodes (41): a_fast_callback_resets_slow_streak(), auto_only_processes_hook_owned_nonsecure_focus(), callback_budget_matrix(), CallbackDecision, classify_origin(), decide_full_truth_table(), empty_result(), engine_never_transforms_when_policy_says_pass() (+33 more)
 
 ### Community 491 - "Bản 0.2.3 — icon đủ 3 nền tảng + audit sâu 2 vòng (code/CI/icon)"
-Cohesion: 0.33
-Nodes (6): Bản 0.2.3 — icon đủ 3 nền tảng + audit sâu 2 vòng (code/CI/icon), Icon — trả lời câu hỏi "Linux/macOS đã có icon như Windows chưa?", Kiểm chứng chạy trên host Windows (2026-10-01, sau toàn bộ thay đổi), Phát hành — v0.2.3 đã publish (release candidate, chưa ký số), Quy trình phát hành mới, Sửa theo audit vòng 1 — GitHub Actions (5 major + minors)
+Cohesion: 0.29
+Nodes (7): Bản 0.2.3 — icon đủ 3 nền tảng + audit sâu 2 vòng (code/CI/icon), Icon — trả lời câu hỏi "Linux/macOS đã có icon như Windows chưa?", Kiểm chứng chạy trên host Windows (2026-10-01, sau toàn bộ thay đổi), Phát hành — v0.2.3 đã publish (release candidate, chưa ký số), Quy trình phát hành mới, Sửa theo audit vòng 1 — GitHub Actions (5 major + minors), Sửa theo audit vòng 1 — đăng ký TSF (3 major + 7 minor)
 
 ### Community 492 - "HY-PLAN-2026-12-01 — Biên bản hội ý & chốt 5 đề xuất sau COMPAT-3 (VI)"
 Cohesion: 0.15
 Nodes (12): Bằng chứng, Các phương án, Evidence, HY-PLAN-2026-12-01 — Biên bản hội ý & chốt 5 đề xuất sau COMPAT-3 (VI), HY-PLAN-2026-12-01 — Minutes of the consultation & decision on 5 post-COMPAT-3 proposals (EN), Hành động tiếp theo, Kết quả biểu quyết (hạn 2026-12-01T10:30:00Z), Next actions (+4 more)
 
 ### Community 493 - "plan_fix_pnb.rs"
-Cohesion: 0.31
-Nodes (11): assist, issuekind_as_k, apply(), bien_cau_rong_khong_loi_loi_o_cuoi(), chi_sua_phan_duoi_tu_loi_dau_tien(), e26_nhieu_loi_objective_sua_het_mot_lan(), l3_xoa_khoang_trang_khong_chen_goi_y_khong_nhan_doi_dau_cau(), loi_chi_goi_y_khong_tu_sua_nhung_nguoi_dung_chu_dong_thi_sua() (+3 more)
+Cohesion: 0.24
+Nodes (13): issuekind_as_k, plan_issues(), PlanIssue, Self, apply(), bien_cau_rong_khong_loi_loi_o_cuoi(), chi_sua_phan_duoi_tu_loi_dau_tien(), e26_nhieu_loi_objective_sua_het_mot_lan() (+5 more)
 
 ### Community 494 - "P4-7 — Review độc lập AS-021/AS-022 (code của agent song song) — vòng 15"
 Cohesion: 0.25
 Nodes (7): 0. Kết quả đối chiếu với handoff, 1. Vòng 16 — SA/QA, 2. Vòng 17 — Audit (license/privacy/AV), 3. Vòng 18 — PO/UX, 4.1 Bổ sung (2026-10-21, sau khi CI báo đỏ), 4. Kết luận, P4-7 — Review độc lập AS-021/AS-022 (code của agent song song) — vòng 15
 
-### Community 495 - "MathOutputMode"
-Cohesion: 0.21
-Nodes (15): ChordFsm, ChordState, frac_cursor_latex(), fsm(), hud_due_after_pause(), latex_mode_no_chain(), Default, Self (+7 more)
+### Community 495 - ".new"
+Cohesion: 0.33
+Nodes (3): IEnumTfDisplayAttributeInfo, ITfDisplayAttributeInfo, Self
 
 ### Community 496 - "suggest_vn.rs"
 Cohesion: 0.22
@@ -2602,9 +2601,9 @@ Nodes (10): ime_result, abi_version, action, cursor_left, delete_count, flags, i
 Cohesion: 0.09
 Nodes (3): qa_coding_với_comment_có_lỗi_không_bao_giờ_bêu(), qa_email_lỗi_thật(), qa_nfr_perf_câu_thường_dưới_1ms()
 
-### Community 502 - "macro.rs"
-Cohesion: 0.15
-Nodes (15): Emoji, emoji_glyph_is_multi_char(), apply_macro_case(), def(), emoji_tail_matches(), eq_ignore_case(), find(), macro_tail_matches() (+7 more)
+### Community 502 - "AGENTS.md — luật bắt buộc cho MỌI agent làm việc trong repo TextVN"
+Cohesion: 0.33
+Nodes (5): 0. Đọc trước khi làm bất cứ việc gì (trình tự), 1. Luật không được phá (vi phạm = task chưa xong), 2. Chiến lược phát hành — các mốc bắt buộc theo thứ tự, 3. Kiến trúc & ràng buộc kỹ thuật cốt lõi, AGENTS.md — luật bắt buộc cho MỌI agent làm việc trong repo TextVN
 
 ### Community 503 - "mode"
 Cohesion: 0.50
@@ -2620,19 +2619,19 @@ Nodes (6): 4.1. Module Windows (TSF, Hook, Tray, CLI Register, Installer & MSIX)
 
 ### Community 506 - ".run"
 Cohesion: 0.03
-Nodes (62): Data, ViStateAndHotkeyTests, App, EmittedCase, Event, MacTrace, Bool, Int (+54 more)
+Nodes (81): App, EmittedCase, Event, MacTrace, Bool, Int, UInt32, URL (+73 more)
 
 ### Community 507 - "src/toggle_corpus.rs"
 Cohesion: 0.13
 Nodes (17): CorpusEvent, CorpusKey, CorpusStep, DEFAULT_GAP_MS, events(), parse(), parse_step(), Option (+9 more)
 
 ### Community 508 - "SessionCommand"
-Cohesion: 0.26
-Nodes (18): message, SessionCommand, ctrl_space(), decisions(), down(), MOD_CTRL, Os, reports() (+10 more)
+Cohesion: 0.14
+Nodes (28): assist_show(), commit(), ipc(), kinds(), loop5e_am_lenh_thiet_yeu_khong_vua_thi_loi_khong_bo(), loop5e_bien_arena_va_so_lenh(), loop5e_duong_vua_cho_khong_bo_gi(), loop5e_tran_bo_dan_khong_thiet_yeu_theo_thu_tu() (+20 more)
 
 ### Community 509 - "assist_kill_switch.rs"
-Cohesion: 0.22
-Nodes (13): imkstrategy, options_from_config, autofix_armed(), imk_session(), Session, Vec, SENTENCE, sf16c_khoa_sao_van_la_che_do_viet_anh() (+5 more)
+Cohesion: 0.27
+Nodes (11): autofix_armed(), imk_session(), Session, Vec, SENTENCE, sf16c_khoa_sao_van_la_che_do_viet_anh(), sf16c_kill_switch_tat_khong_hen_tu_sua_va_bat_lai_nhu_cu(), sf16c_tat_sau_khi_hen_thi_timer_khong_sua() (+3 more)
 
 ### Community 510 - "[0.2.3] — 2026-10-01"
 Cohesion: 0.33
@@ -2658,9 +2657,9 @@ Nodes (11): collect_macos_env_summary(), collect_windows_env_summary(), DoctorRe
 Cohesion: 0.33
 Nodes (5): Cross-check checklist (Review 2) — kết quả, P0 — REVIEW LOG (Phần 0: Nền tảng chung), REVIEW 1 — *Đúng & Đủ* (2026-09-27), REVIEW 2 — *Nhất quán & Sẵn sàng* (2026-09-27), Review tổng thể đợt 3 (full sweep 34 file docs + tiếp nhận scaffold) — 2026-09-27
 
-### Community 518 - ".handleKey"
-Cohesion: 0.20
-Nodes (7): EmojiPickerAction, close, commit, redraw, .visibleItems, EmojiItem, UInt16
+### Community 518 - "check_sentence"
+Cohesion: 0.53
+Nodes (5): check_sentence(), CheckKind, enough_words(), keep_issue(), word_count()
 
 ### Community 519 - "leader_key"
 Cohesion: 0.33
@@ -2682,17 +2681,17 @@ Nodes (17): plan_key_with(), backspace_shrinks_and_ends_when_empty(), chars(), c
 Cohesion: 0.20
 Nodes (15): append(), board_lines_text(), cmd_watch(), e123_append_khong_bao_gio_ghi_dong_trung(), g26_line(), g26_tep_bi_viet_lai_thi_dung_ts_khong_danh_thuc_ca_lich_su(), g26_watch_chi_danh_thuc_su_kien_moi_cua_agent_khac(), json_roundtrip_with_vietnamese_quotes_and_control_chars() (+7 more)
 
-### Community 525 - "rca_v57_adversarial.rs"
-Cohesion: 0.41
-Nodes (12): adv1_peek_khong_hoc(), adv2_tab_accept_count_1(), adv3_drain_shape_json_chuan(), adv4_cycle_hoc_dung_candidate(), adv5_drain_2_lan_chi_pending_moi(), engine(), letter(), press() (+4 more)
+### Community 525 - "apply"
+Cohesion: 0.17
+Nodes (19): apply, apply(), apply_with_undo(), expansion(), q(), Option, Vec, adv1_peek_khong_hoc() (+11 more)
 
 ### Community 526 - "A. WINDOWS"
 Cohesion: 0.11
 Nodes (18): A10. [TRUNG] COM callback `ActivateEx`/`Deactivate`/`OnSetFocus` không bọc `catch_unwind` (tip.rs:90-124,174-183) — panic thoát qua ABI = abort host (Notepad/Chrome). Nhánh `try_borrow_mut` fail tại ActivateEx: Advise đã thực hiện nhưng cookie không lưu → Deactivate không Unadvise (leak tới hết thread). **Fix:** catch_unwind như `DoEditSession`; borrow-fail trả `Err(E_FAIL)`., A11. [TRUNG] `svc.rs:135-235` — `RwLock.write().unwrap()`: poison → panic dây chuyền trong `wnd_proc`. **Fix:** `unwrap_or_else(|e| e.into_inner())`., A12. [TRUNG] Uninstaller per-user non-elevated: `schedule-delete` (PFO) luôn ACCESS_DENIED → `.old-*` sót vĩnh viễn (register.rs:793-834). **Fix:** RunOnce như uninstall.ps1 portable đã làm., A13. [THẤP] Đa user với bản máy: user B còn per-user override trỏ DLL đã xoá; CLI cũng bị xoá → không tự lành (main.rs:601-603 return sớm). Fix dài hạn: marker machine-level yêu cầu tray user B tự unregister khi thấy path chết., A14. [THẤP] `reg_value_names` buffer 512 u16 — value dài hơn 511 ký tự, A15. [THẤP] `show_activation_refused_notice_once` (main.rs:337-351) ghi marker, A16. [THẤP] `compose`/`replay` — (đã soát, chỉ ghi nhận) replay post đúng, A1. [CAO] ILOT spec cho bàn phím Windows tự gắn thiếu tiền tố `0x` (R2-100) 🔎 (+10 more)
 
 ### Community 527 - "ffi_key.rs"
-Cohesion: 0.17
-Nodes (11): STRATEGY_MAX_ID, apply_doc(), assert_result_sane(), ByteCursor, MAX_KEYS, ime_result_v1, VK_BACK, VK_RETURN (+3 more)
+Cohesion: 0.15
+Nodes (12): ime_key_v1, STRATEGY_MAX_ID, apply_doc(), assert_result_sane(), ByteCursor, MAX_KEYS, ime_result_v1, VK_BACK (+4 more)
 
 ### Community 528 - "Khắc phục sự cố TextVN (Troubleshooting)"
 Cohesion: 0.20
@@ -2710,21 +2709,21 @@ Nodes (8): build_issue_summary(), current_user_tokens(), e70_redact_handles_unic
 Cohesion: 0.14
 Nodes (7): DictBackend, FallbackSpellChain, Arc, Dictionary, Send, Sync, Vec
 
-### Community 532 - "worker_main"
-Cohesion: 0.21
-Nodes (15): dl_worker_main(), DlJob, handle_job(), Job, raw_broker_init(), Dictionary, Option, Receiver (+7 more)
+### Community 532 - "ctrl_shift_marker_path"
+Cohesion: 0.40
+Nodes (6): compatibility_hook_path(), ctrl_shift_marker_path(), legacy_freed_layout_hotkey(), restore_ctrl_shift_if_we_freed(), Option, PathBuf
 
 ### Community 536 - "fs"
 Cohesion: 0.11
 Nodes (13): all_cases, btreeset, fs, linux_file_path, osstr, path, add_splits_from(), FnMut (+5 more)
 
 ### Community 537 - "apply"
-Cohesion: 0.47
-Nodes (9): apply(), apply_from(), key(), Action, KeyEvent, Vec, sim1_pass_backspace_ctrl_space_va_ky_tu_dieu_khien(), sim1_replace_commit() (+1 more)
+Cohesion: 0.40
+Nodes (10): escape_restores_raw(), apply(), apply_from(), key(), Action, KeyEvent, Vec, sim1_pass_backspace_ctrl_space_va_ky_tu_dieu_khien() (+2 more)
 
-### Community 538 - "save"
-Cohesion: 0.20
-Nodes (11): gen_app_icons_cli(), gen_store_art_cli(), gen_tray_icons_cli(), ico_eight_frames_header(), out_dir(), repo_root(), Path, PathBuf (+3 more)
+### Community 538 - "Spike SPK-ARM64X — một TIP cho tiến trình x64 giả lập và ARM64 native (`spikes/arm64x-forwarder`)"
+Cohesion: 0.40
+Nodes (4): 1. Câu hỏi và tiêu chí đóng, 2. Thiết kế, 3. Kết quả CI, Spike SPK-ARM64X — một TIP cho tiến trình x64 giả lập và ARM64 native (`spikes/arm64x-forwarder`)
 
 ### Community 539 - "ui_strings_generated.rs"
 Cohesion: 0.11
@@ -2747,20 +2746,20 @@ Cohesion: 0.33
 Nodes (6): tv_detect_pkg_mgr(), tv_distro_family(), tv_format_pkg_install_cmd(), tv_run_pkg_install(), ensure_build_deps(), install_linux.sh script
 
 ### Community 544 - "phrase_repeat.rs"
-Cohesion: 0.11
-Nodes (9): bat_lap_cum_2_tu_suggestion_only(), check(), check_window(), EN_SKIP_WORDS, IMPERATIVE_AFTER, PHRASE_WHITELIST, Vec, VI_SKIP_WORDS (+1 more)
+Cohesion: 0.10
+Nodes (10): looks_like_code_or_list(), bat_lap_cum_2_tu_suggestion_only(), check(), check_window(), EN_SKIP_WORDS, IMPERATIVE_AFTER, PHRASE_WHITELIST, Vec (+2 more)
 
-### Community 545 - "P0-3 — Config schema · Preset (appdb) · Strategy model · IPC"
-Cohesion: 0.12
-Nodes (15): 1.1 Bảng trường (bắt buộc đánh số version để migrate), 1.2 Ví dụ đầy đủ, 1. Config người dùng — đường dẫn per-OS (1 nơi duy nhất cho mỗi OS), 2.1 Cấu trúc, 2.2 Ký số & cập nhật, 2. Preset theo ứng dụng — `appdb` (`schemas/appdb.v1.schema.json`), 3.1 Quy tắc phân quyền (đọc từ trên xuống, match là dừng), 3.2 Bảng lỗi đã biết → strategy kỳ vọng (dùng làm test oracle) (+7 more)
+### Community 545 - ".testAssistIdleArmsBangPhim"
+Cohesion: 0.50
+Nodes (3): [0.2.71] — 2026-11-08, Changed, Tests
 
 ### Community 548 - "3.4.2. Bốn điểm nghẽn cốt lõi (Root Causes) khiến TextVN v0.2.20 tiếp tục bị từ chối"
 Cohesion: 0.40
 Nodes (5): 3.4.2. Bốn điểm nghẽn cốt lõi (Root Causes) khiến TextVN v0.2.20 tiếp tục bị từ chối, Gốc rễ 1: Sự ngộ nhận tai hại về HKCU (Per-User) vs HKLM (Per-Machine) trong môi trường tự động của Store, Gốc rễ 2: Lệch chuỗi định danh tuyệt đối (Exact String Mismatch) giữa Partner Center và Registry, Gốc rễ 3: Điểm mù của CI Test Harness hiện tại (`validate-store-package.ps1` & `simulate-store-validation.ps1`), Gốc rễ 4: Bẫy lưu đệm (Caching Trap B13g) của Partner Center
 
 ### Community 549 - "assist_action.rs"
-Cohesion: 0.27
-Nodes (16): act(), apply(), CFG, DOC, edits(), key(), Os, Vec (+8 more)
+Cohesion: 0.12
+Nodes (31): imkstrategy, options_from_config, AssistItem, act(), apply(), CFG, DOC, edits() (+23 more)
 
 ### Community 556 - "DreamRsiStat"
 Cohesion: 0.19
@@ -2775,24 +2774,24 @@ Cohesion: 0.29
 Nodes (15): fail(), fcitx_profile(), new_home(), run_xtask(), scenario_install(), scenario_portable(), test-linux-package.sh script, stop_session_daemon() (+7 more)
 
 ### Community 559 - "Session"
-Cohesion: 0.05
-Nodes (23): document, TIMER_AUTOFIX, TIMER_IDLE, ImkStrategy, ASSIST_CHECK_COST_US, ASSIST_STATE_KEY, Caps, KeyContext (+15 more)
+Cohesion: 0.07
+Nodes (11): document, ASSIST_CHECK_COST_US, ASSIST_STATE_KEY, KeyContext, POOL_MAX_CAP, POOL_MAX_STRINGS, Box, Option (+3 more)
 
 ### Community 567 - "coordination/ — giao nhận việc & thông báo giữa các agent (G21)"
 Cohesion: 0.33
 Nodes (6): 1. Một nguồn sự thật: `coordination/board.jsonl`, 2. Định danh agent, 3. Quy tắc giao nhận việc (R1–R20), 4. Mảnh ghi chú phát hành `coordination/changes/<TASK>.md`, 5. Ví dụ một vòng, coordination/ — giao nhận việc & thông báo giữa các agent (G21)
 
-### Community 568 - "syllable_spelling.rs"
-Cohesion: 0.23
-Nodes (12): CLEAN, clean_corpus_fpr_at_most_half_percent(), clean_sentences(), EXTRA, injected_tone_errors_are_caught(), key_and_tone(), ROWS, Vec (+4 more)
+### Community 568 - "[0.2.10] — 2026-10-03"
+Cohesion: 0.50
+Nodes (4): [0.2.10] — 2026-10-03, Documented, Fixed, Tests
 
 ### Community 569 - "rsi5_rejection_penalty.rs"
 Cohesion: 0.39
 Nodes (14): accept_forgives_existing_penalty(), deterministic_integer_decay_releases_suppression(), explicit_reject_backspace_and_esc_suppresses_and_respects_r2_147(), find_prefix_with_ghost(), g8_privacy_blocks_recording_in_secure_terminal_passthrough_and_learning_off(), next_phrase_rejection_and_r2_173_ghost_equals_real_tab_parity(), opts_learning(), persistence_round_trip_via_snapshot_and_with_rejections() (+6 more)
 
-### Community 570 - "config_single_source.rs"
-Cohesion: 0.23
-Nodes (11): composepolicy, e124_adapter_khong_dung_session_tach_doi_engine_va_tro_ly(), e124_with_config_bat_tro_ly_mode2_nhu_wayland(), MODE2, rs_files(), Path, PathBuf, Session (+3 more)
+### Community 570 - "doc_model.rs"
+Cohesion: 0.14
+Nodes (21): composepolicy, e124_adapter_khong_dung_session_tach_doi_engine_va_tro_ly(), e124_with_config_bat_tro_ly_mode2_nhu_wayland(), MODE2, rs_files(), Path, PathBuf, Session (+13 more)
 
 ### Community 571 - "EN"
 Cohesion: 0.14
@@ -2804,15 +2803,15 @@ Nodes (6): 1. Đánh giá thành quả: Đập tan hoàn toàn 3 lỗi kiểm du
 
 ### Community 573 - "loop5e_abi_alloc.rs"
 Cohesion: 0.20
-Nodes (12): cell, CountingAlloc, GLOBAL_ALLOC, loop5e_c_abi_khong_anh_chup_cap_phat_on_dinh(), loop5e_noi_cap_phat_imk(), note_site(), GlobalAlloc, ime_session (+4 more)
+Nodes (12): alloc, CountingAlloc, GLOBAL_ALLOC, loop5e_c_abi_khong_anh_chup_cap_phat_on_dinh(), loop5e_noi_cap_phat_imk(), note_site(), GlobalAlloc, ime_session (+4 more)
 
 ### Community 574 - "ime_imk_input"
 Cohesion: 0.17
 Nodes (12): ime_imk_input, abi_version, action, delete_count, insert, insert_len, marked, marked_len (+4 more)
 
-### Community 575 - "emoji_picker.c"
-Cohesion: 0.36
-Nodes (13): ime_instance, lc_emoji_picker, drop_core(), lc_emoji_close(), lc_emoji_format_aux(), lc_emoji_handle_key(), lc_emoji_init(), lc_emoji_open() (+5 more)
+### Community 575 - "[0.2.63] — 2026-11-04"
+Cohesion: 0.50
+Nodes (4): [0.2.63] — 2026-11-04, Added, Changed, Fixed
 
 ### Community 576 - "BdictDict"
 Cohesion: 0.23
@@ -2827,8 +2826,8 @@ Cohesion: 0.14
 Nodes (13): BIZ-3 — `cargo xtask quality-trend`: bảng xu hướng KPI theo bản cho README/CHANGELOG, Conservative decisions when the spec was open (recorded as required), EN, Kiểm thử / Testing, Làm gì, Một nguồn sự thật (G22 — không sao chép logic), Quyết định conservative khi spec không chốt (ghi rõ theo yêu cầu), Single source of truth (G22 — no copied logic) (+5 more)
 
 ### Community 581 - "EnchantVtable"
-Cohesion: 0.14
-Nodes (17): cmd_check_dlopen(), probe_dlopen(), dlclose(), dlopen(), dlsym(), EnchantVtable, c_void, sym() (+9 more)
+Cohesion: 0.22
+Nodes (9): EnchantVtable, FnBrokerFree, FnBrokerInit, FnDictCheck, FnDictExists, FnDictSuggest, FnFreeList, FnRequestDict (+1 more)
 
 ### Community 582 - "EN"
 Cohesion: 0.14
@@ -2918,25 +2917,25 @@ Nodes (9): 1. Vấn đề, 2. Số đo thật (spike 2026-11-27, Windows 11 2630
 Cohesion: 0.50
 Nodes (3): English, SPK-CLEAN — Xoá spike SPK-ARM64X đã hấp thụ (luật spike 5), Tiếng Việt
 
-### Community 604 - "loop5e_degrade.rs"
-Cohesion: 0.29
-Nodes (10): assist_show(), commit(), ipc(), kinds(), loop5e_am_lenh_thiet_yeu_khong_vua_thi_loi_khong_bo(), loop5e_bien_arena_va_so_lenh(), loop5e_duong_vua_cho_khong_bo_gi(), loop5e_tran_bo_dan_khong_thiet_yeu_theo_thu_tu() (+2 more)
+### Community 604 - "[0.2.64] — 2026-11-04"
+Cohesion: 0.50
+Nodes (4): [0.2.64] — 2026-11-04, Added, Changed, Fixed
 
-### Community 606 - "os_spell.rs"
-Cohesion: 0.07
-Nodes (40): BREAKER_COOLDOWN_MS, breaker_trip_va_phuc_hoi(), CALL_TIMEOUT_MS, ComApartment, create_checkers(), EN_LANG_TAGS, first_error_start(), handle_job() (+32 more)
+### Community 606 - "WinSpell"
+Cohesion: 0.13
+Nodes (20): create_checkers(), first_error_start(), handle_job(), Job, Lang, millis_now(), provider_init_khong_panic_va_nhat_quan(), AtomicU64 (+12 more)
 
 ### Community 607 - "worker_main"
 Cohesion: 0.17
 Nodes (17): cached_support(), ComApartment, create_checker(), create_factory(), is_supported_by(), Job, open_factory_and_probe(), Drop (+9 more)
 
-### Community 608 - "e50_audit_edge.rs"
-Cohesion: 0.36
-Nodes (9): e50_multiple_en_words_in_sequence(), e50_no_restore_when_not_needed(), e50_restore_then_another_en_word(), e50_restore_then_immediate_typing(), e50_unikey_dd_after_restore(), e50_vietnamese_after_restore(), Vec, type_and_get() (+1 more)
+### Community 608 - "textvn_core"
+Cohesion: 0.13
+Nodes (18): e50_multiple_en_words_in_sequence(), e50_no_restore_when_not_needed(), e50_restore_then_another_en_word(), e50_restore_then_immediate_typing(), e50_unikey_dd_after_restore(), e50_vietnamese_after_restore(), Vec, type_and_get() (+10 more)
 
-### Community 609 - "[0.2.96] — 2026-11-28"
-Cohesion: 0.40
-Nodes (5): [0.2.96] — 2026-11-28, Added, Changed, Thay đổi / Changed, Thêm / Added
+### Community 609 - "[0.2.74] — 2026-11-08"
+Cohesion: 0.50
+Nodes (4): [0.2.74] — 2026-11-08, Added, Changed, Fixed
 
 ### Community 610 - "sf23b_session_only.rs"
 Cohesion: 0.18
@@ -2958,9 +2957,9 @@ Nodes (9): engine_options(), IMK_CAPS, non_preedit(), resolve_hint(), Vec, run_e
 Cohesion: 0.20
 Nodes (9): COMPAT-1 — Ma trận Windows `windows-2022` + `windows-2025` + `windows-11-arm`, English, English — Post-review fixes (2026-11-28), Kiểm chứng, Summary of Changes, Tiếng Việt, Tóm tắt thay đổi, Verification (+1 more)
 
-### Community 615 - "textvn_core"
-Cohesion: 0.09
-Nodes (18): ambiguous_pairs_keep_vietnamese(), en_words_auto_restore_on_space(), top_3000_english_words_type_correctly(), type_word(), type_stream(), CASES, r2_168_170_matches_unikey_oracle_or_documented_policy(), run() (+10 more)
+### Community 615 - "keymap"
+Cohesion: 0.16
+Nodes (9): type_stream(), down(), Lcg, LETTERS, opts_variant(), r2_173_chu_mo_bang_tab_that_o_moi_phim_fuzz(), KeyEvent, SEEDS (+1 more)
 
 ### Community 616 - "ffi/include/textvn_ffi.h"
 Cohesion: 0.12
@@ -2990,9 +2989,9 @@ Nodes (13): learning_opts(), letter(), recency_khong_boost_danh_sach_count_desc_
 Cohesion: 0.20
 Nodes (10): ime_compose_plan, abi_version, cursor_left, delete_before, eaten, end, has_text, reset_engine (+2 more)
 
-### Community 623 - "ime_session"
-Cohesion: 0.18
-Nodes (14): ime_session_new(), borrow_str(), caps_from_bits(), ime_session, ime_session_config_v1, ime_session_free_impl(), ime_session_new_impl(), ime_session_reload_config_impl() (+6 more)
+### Community 623 - "[0.2.81] — 2026-11-18"
+Cohesion: 0.50
+Nodes (4): [0.2.81] — 2026-11-18, Sửa lỗi / Fixed, Thay đổi / Changed, Thêm mới / Added
 
 ### Community 624 - "[0.2.75] — 2026-11-08"
 Cohesion: 0.50
@@ -3003,8 +3002,8 @@ Cohesion: 0.25
 Nodes (8): ime_assist_plan, abi_version, delete_chars, delete_from, delete_glyphs, fixed_count, original_tail, replacement
 
 ### Community 626 - "parse_ctrl_shift_marker"
-Cohesion: 0.21
-Nodes (17): compatibility_hook_path(), ctrl_shift_marker_path(), ctrl_shift_marker_record_round_trip(), ctrl_shift_marker_says_freed(), format_ctrl_shift_marker(), give_ctrl_shift_back_to_windows(), legacy_freed_layout_hotkey(), merge_ctrl_shift_record() (+9 more)
+Cohesion: 0.35
+Nodes (11): ctrl_shift_marker_record_round_trip(), ctrl_shift_marker_says_freed(), format_ctrl_shift_marker(), give_ctrl_shift_back_to_windows(), merge_ctrl_shift_record(), parse_ctrl_shift_marker(), read_ctrl_shift_record(), record_ctrl_shift_freed() (+3 more)
 
 ### Community 627 - "ARM-L3 — Phát hành gói `TextVN-<v>-linux-aarch64.tar.gz` trong `release.yml`"
 Cohesion: 0.25
@@ -3098,9 +3097,9 @@ Nodes (5): ime_imk_op, arg, kind, text_len, text_off
 Cohesion: 0.21
 Nodes (9): corpus_co_du_lop_hieu_biet(), corpus_files(), corpus_vi_basic_passes(), parse_corpus(), Path, PathBuf, Vec, assert_issues_valid() (+1 more)
 
-### Community 650 - "BIZ-1 — `cargo xtask quality-score`: bảng điểm chất lượng chung"
-Cohesion: 0.17
-Nodes (11): BIZ-1 — `cargo xtask quality-score`: bảng điểm chất lượng chung, Bằng chứng, EN, English — Post-review fixes (2026-11-28), Evidence, Làm gì, Sửa kèm, Touched files (+3 more)
+### Community 650 - ".OnCompositionTerminated"
+Cohesion: 0.50
+Nodes (3): CompSink_Impl, ITfComposition, ITfCompositionSink_Impl
 
 ### Community 651 - "ime_suggest"
 Cohesion: 0.40
@@ -3150,9 +3149,9 @@ Nodes (4): EN, Kiểm thử / Testing, Tài liệu / Docs, VI
 Cohesion: 0.27
 Nodes (11): branch_verdict(), BranchKeep, BranchVerdict, guard_conflicts(), norm_path(), path_matches(), print_status(), Reservation (+3 more)
 
-### Community 663 - "apply"
-Cohesion: 0.15
-Nodes (17): apply, apply(), apply_with_undo(), expansion(), q(), Option, Vec, check_parity_sequence() (+9 more)
+### Community 663 - "loop3_ghost_cache.rs"
+Cohesion: 0.36
+Nodes (10): check_parity_sequence(), full_profile_words(), key_down_char(), key_up_char(), loop3_continuous_shift_fires_en_and_vi_personal_and_vn_accented(), loop3_differential_parity_corpus_and_follow_ghost_chains(), loop3_invalidation_paths_never_serve_stale_ghost(), loop3_keyup_and_modifiers_do_not_invalidate_cache() (+2 more)
 
 ### Community 664 - "2. Kết quả kiểm thử"
 Cohesion: 0.50
@@ -3162,17 +3161,17 @@ Nodes (4): 2. Kết quả kiểm thử, Gõ thật trên Windows (mỗi kịch b
 Cohesion: 0.50
 Nodes (4): Bản 0.2.4 — hoàn tất code gate, chờ workflow phát hành, Gate trước tag 0.2.4, Tiếp tục audit ZCode — engine (2026-10-01), Tiếp tục audit ZCode — runtime chưa có bằng chứng production
 
-### Community 666 - "PERF-1 — Baseline hiệu năng theo target triple (`perf/baseline-<triple>.json`)"
-Cohesion: 0.17
-Nodes (11): English, English — Follow-up: real numbers from CI (2026-11-28), English — Post-review fix (R2-176, 2026-11-28), Kiểm chứng, PERF-1 — Baseline hiệu năng theo target triple (`perf/baseline-<triple>.json`), Summary of Changes, Tiếng Việt, Tóm tắt thay đổi (+3 more)
+### Community 666 - "[0.2.35] — 2026-10-23"
+Cohesion: 0.67
+Nodes (3): [0.2.35] — 2026-10-23, Added, Fixed
 
 ### Community 667 - "test-macos-universal-gate.sh"
 Cohesion: 0.60
 Nodes (4): ng(), ok(), test-macos-universal-gate.sh script, TEXTVN_UNI_LIPO
 
 ### Community 668 - "Dict"
-Cohesion: 0.15
-Nodes (18): Broker, Dict, EnchantBroker, EnchantDict, raw_broker_free(), raw_dict_check(), raw_dict_exists(), raw_dict_suggest() (+10 more)
+Cohesion: 0.13
+Nodes (19): Broker, Dict, EnchantBroker, EnchantDict, raw_broker_free(), raw_broker_init(), raw_dict_check(), raw_dict_exists() (+11 more)
 
 ### Community 669 - "Verified Ops — sổ thao tác / tool đã kiểm chứng"
 Cohesion: 0.29
@@ -3210,10 +3209,6 @@ Nodes (10): 1. Ma trận test, 2. Corpus Linux — `corpus/linux/` (mục tiêu 
 Cohesion: 0.40
 Nodes (5): ime_session_out, abi_version, arena, cmds, count
 
-### Community 678 - "TextRange"
-Cohesion: 0.25
-Nodes (4): Into, Self, TextOwnership, TextRange
-
 ### Community 679 - "ime_imk_input"
 Cohesion: 0.17
 Nodes (12): ime_imk_input, abi_version, action, delete_count, insert, insert_len, marked, marked_len (+4 more)
@@ -3224,11 +3219,11 @@ Nodes (3): detect_windows_conflict_name(), HKEY, scan_run_key_for_conflicts()
 
 ### Community 682 - "Vec"
 Cohesion: 0.11
-Nodes (14): Clone, Action, CyclePlan, GhostCacheCell, NextPhrasePlan, OutPool, PredictCycle, retype_chunk() (+6 more)
+Nodes (11): Clone, Action, CyclePlan, GhostCacheCell, NextPhrasePlan, OutPool, PredictCycle, retype_chunk() (+3 more)
 
-### Community 683 - "P1-3 — STRATEGY ENGINE & APP PRESET trên Windows (WS4)"
-Cohesion: 0.22
-Nodes (8): 1. Nguồn `FieldContext` trên Windows, 2. Bảng UIA → `IME_FIELD_*` (rules_engine: `field-detect/src/rules_win.rs`), 3. App preset mặc định — `data/appdb.default.json` (phần Windows), 4. Override & state người dùng (nhắc lại P0-3 §3.1 + §4), 5. Tích hợp với adapter — API nội bộ chung, 6. Test & bằng chứng, 7. Mapping task, P1-3 — STRATEGY ENGINE & APP PRESET trên Windows (WS4)
+### Community 683 - "[0.2.42] — 2026-10-24"
+Cohesion: 0.67
+Nodes (3): [0.2.42] — 2026-10-24, Added, Fixed
 
 ### Community 684 - "HKEY"
 Cohesion: 0.18
@@ -3279,8 +3274,8 @@ Cohesion: 0.67
 Nodes (5): e62_en_mode_winword_autobyapp_esc_and_altgr(), e62_immediate_chords_aliases_and_eval_without_sticky(), e62_math_spans_and_text_exit_preserve_vietnamese(), opts_math(), type_stream()
 
 ### Community 700 - "ime_instance_free"
-Cohesion: 0.13
-Nodes (33): assist_check_ignores_clean_or_english_text(), assist_check_instance_reads_sentence_buffer(), assist_plan_sentence_fix_happy_path(), assist_plan_sentence_fix_no_issues_and_rejects_bad_args(), assist_plan_sentence_fix_space_before_punct(), assist_plan_sentence_fix_tail_only_and_null_inst(), assist_rejects_bad_args(), assist_sentence_tail_and_glyph_len() (+25 more)
+Cohesion: 0.11
+Nodes (37): assist_check_ignores_clean_or_english_text(), assist_check_instance_reads_sentence_buffer(), assist_plan_sentence_fix_happy_path(), assist_plan_sentence_fix_no_issues_and_rejects_bad_args(), assist_plan_sentence_fix_space_before_punct(), assist_plan_sentence_fix_tail_only_and_null_inst(), assist_rejects_bad_args(), assist_sentence_tail_and_glyph_len() (+29 more)
 
 ### Community 701 - "WndProc"
 Cohesion: 0.09
@@ -3318,9 +3313,9 @@ Nodes (4): EN, Kiểm thử / Testing, SEL-1 — Kiểm tra chính tả/ngữ ph
 Cohesion: 0.20
 Nodes (10): ime_compose_plan, abi_version, cursor_left, delete_before, eaten, end, has_text, reset_engine (+2 more)
 
-### Community 710 - "tests/apply.rs"
-Cohesion: 0.31
-Nodes (6): commit(), pre(), wl1_preedit_byte_offset_va_commit_cuoi_lo(), wl1_ranh_gioi_commit_chu_roi_moi_forward_phim(), wl1_thu_hoi_preedit_va_lenh_khong_doi_van_ban(), wl1_xoa_truoc_caret_doi_ky_tu_sang_byte_theo_van_ban_da_biet()
+### Community 710 - "[0.2.50] — 2026-10-28"
+Cohesion: 0.67
+Nodes (3): [0.2.50] — 2026-10-28, Added, Fixed
 
 ### Community 712 - "english_words"
 Cohesion: 0.50
@@ -3350,9 +3345,9 @@ Nodes (10): ime_session_event, abi_version, arg, ch, kind, mods, now_ms, text (+
 Cohesion: 0.33
 Nodes (6): 3.2. Lỗi gõ chữ bị gạch chân (Underline / Preedit Artifacts) trên Windows, macOS và Linux, 3.3. Vấn đề phải chạy bằng quyền Administrator mới đăng ký được TSF trên Windows 11, 3. ĐIỀU TRA GỐC RỄ (ROOT-CAUSE ANALYSIS) CÁC LỖI TRỌNG YẾU ĐƯỢC NÊU, A. Trên Windows: Thiếu sót đăng ký Display Attribute Provider với Category Manager, B. Trên macOS: Cấu hình `non_preedit` bị bỏ quên trong IMK, C. Trên Linux: Chỉ sử dụng Client Preedit tiêu chuẩn
 
-### Community 724 - "P2-3 — AX FIELD DETECT & APP PRESET (macOS) — Solution chi tiết"
-Cohesion: 0.22
-Nodes (8): 1. Nguồn `FieldContext` trên macOS, 2. Bảng AX → `IME_FIELD_*` (module `FieldDetect.swift`, mirror `P1-3 §2`), 3. App preset mặc định — `data/appdb.default.json` (phần macOS), 4. Override & state (khớm `P0-3 §3.1` — cùng bảng với `P1-3 §4`, khác path macOS), 5. API nội bộ (dùng chung IMK + tap), 6. Test, 7. Task, P2-3 — AX FIELD DETECT & APP PRESET (macOS) — Solution chi tiết
+### Community 724 - "[0.2.55] — 2026-10-30"
+Cohesion: 0.67
+Nodes (3): [0.2.55] — 2026-10-30, Added, Fixed
 
 ### Community 725 - "macos-signing-keychain.sh"
 Cohesion: 0.53
@@ -3372,7 +3367,7 @@ Nodes (9): ime_assist_issue, auto_fixable, confidence, end, kind, message, start
 
 ### Community 729 - "AppSpellProvider"
 Cohesion: 0.06
-Nodes (47): appSpellContainsCallback(), AppSpellProvider, appSpellSuggestCallback(), DocumentCheckEngine, DocumentCheckOutcome, clean, failed, hasEdits (+39 more)
+Nodes (55): apply_document_report_alloc(), ime_document_report, ime_instance, lc_document_fix_selection(), appSpellContainsCallback(), AppSpellProvider, appSpellSuggestCallback(), DocumentCheckEngine (+47 more)
 
 ### Community 730 - ".run"
 Cohesion: 0.32
@@ -3395,8 +3390,8 @@ Cohesion: 0.31
 Nodes (8): key(), learning(), penalty(), persist(), KeyEvent, Option, rsi5_tu_choi_luu_xuong_dia_nap_lai_va_ban_ra_ha_diem_tren_dia(), typ()
 
 ### Community 735 - "TextVNDisplayAttributeInfo_Impl"
-Cohesion: 0.29
-Nodes (4): TextVNDisplayAttributeInfo_Impl, BSTR, ITfDisplayAttributeInfo_Impl, TF_DISPLAYATTRIBUTE
+Cohesion: 0.22
+Nodes (5): GUID, TextVNDisplayAttributeInfo_Impl, BSTR, ITfDisplayAttributeInfo_Impl, TF_DISPLAYATTRIBUTE
 
 ### Community 736 - "ime_key"
 Cohesion: 0.22
@@ -3418,9 +3413,9 @@ Nodes (6): $comment, default, maximum, minimum, type, hud_pause_ms
 Cohesion: 0.22
 Nodes (9): ime_key, abi_version, ch, is_injected, is_repeat, key_down, mods, _reserved (+1 more)
 
-### Community 742 - "Targets JSON — `tools/appcomptest/targets/` (WIN-061)"
-Cohesion: 0.25
-Nodes (7): 1. File & schema, 2. Cách chạy, 3. Acceptance (WIN-061), 4. Findings, 5. Limitation / follow-up, Locator keys (AND trong 1 locator, OR = thứ tự mảng), Targets JSON — `tools/appcomptest/targets/` (WIN-061)
+### Community 742 - "[0.2.67] — 2026-11-07"
+Cohesion: 0.67
+Nodes (3): [0.2.67] — 2026-11-07, Added, Fixed
 
 ### Community 743 - "Spike WIN-004 — UIA latency & IsPassword (`spikes/uia-probe`)"
 Cohesion: 0.22
@@ -3446,21 +3441,21 @@ Nodes (5): Còn mở (2026-10-09), IMPLEMENTATION STATUS — adapter macOS (Farc
 Cohesion: 0.14
 Nodes (29): build_candidates_cli(), cli(), comma_sorted_join(), en_adjacent_words(), en_clean_sentence(), en_is_mechanically_clean(), en_lone_i(), en_missing_space_after() (+21 more)
 
-### Community 749 - "FieldContext"
-Cohesion: 0.43
-Nodes (4): FieldContext, FieldRole, Bool, UInt32
+### Community 749 - "[0.2.77] — 2026-11-12"
+Cohesion: 0.67
+Nodes (3): [0.2.77] — 2026-11-12, Added, Fixed
 
-### Community 750 - "valid_style_entry"
-Cohesion: 0.38
-Nodes (6): chars_into(), plausible_ascii_word(), Item, Iterator, valid_style_entry(), valid_style_text()
+### Community 750 - ".style_note_word"
+Cohesion: 0.15
+Nodes (9): chars_into(), plausible_ascii_word(), Arc, Item, Iterator, style_base_of(), style_has_3word_phrases(), valid_style_entry() (+1 more)
 
 ### Community 751 - "ime_assist_issue"
 Cohesion: 0.22
 Nodes (9): ime_assist_issue, auto_fixable, confidence, end, kind, message, start, suggest (+1 more)
 
-### Community 752 - "e49_tsf_focus_terminal_state_machine_528"
-Cohesion: 0.29
-Nodes (8): e49_tsf_focus_terminal_state_machine_528(), is_context_disabled_or_empty(), Option, should_yield_when_idle(), classify_tsf_field(), Vec, tsf_signals_close_gate_for_password_and_read_only_fields(), TsfFieldSignals
+### Community 752 - "[0.2.78] — 2026-11-14"
+Cohesion: 0.67
+Nodes (3): [0.2.78] — 2026-11-14, Added, Fixed
 
 ### Community 753 - "ARM-M3 — ký Developer ID + notarize trong release.yml, kiểm trên CI (claude-opus-7e41b2d9) · Developer ID signing + notarization wired into release.yml, proven on CI"
 Cohesion: 0.50
@@ -3486,9 +3481,9 @@ Nodes (5): 1. Tóm tắt, 2. Ảnh hưởng tới người dùng, 3. Tooling đ�
 Cohesion: 0.25
 Nodes (8): ime_assist_plan, abi_version, delete_chars, delete_from, delete_glyphs, fixed_count, original_tail, replacement
 
-### Community 759 - "Báo cáo audit 3 nền tảng — TextVN v0.2.29 (HEAD `2fa6103`)"
-Cohesion: 0.33
-Nodes (5): Báo cáo audit 3 nền tảng — TextVN v0.2.29 (HEAD `2fa6103`), D. ƯU TIÊN XỬ LÝ ĐỀ XUẤT (top 10, ghép 3 platform), E. Ghi chú quy trình, F. Rà lại các bản sửa sau 0.2.31 (2026-10-11) — sửa ở 0.2.32, Tổng quan
+### Community 759 - "C. LINUX + SHARED"
+Cohesion: 0.13
+Nodes (14): Báo cáo audit 3 nền tảng — TextVN v0.2.29 (HEAD `2fa6103`), C2. [TRUNG] Parser IPC dispatch bằng `strstr` toàn JSON → nhầm nhánh khi, C3. [TRUNG — kiến trúc] IPC Linux là dead path: không tồn tại server, C4. [TRUNG — latent] Override per-app "dính" sang app kế tiếp (ibus, C5. [THẤP] compose.c:92-94 — `cur->len == LC_COMP_MAX` → ghi, C7. [THẤP] GTK settings (settings_window.c:483,214-250) — `TvWin` free, C8. [THẤP] `tv_activate_fcitx5` (textvn-common.sh:355-363) thêm TextVN, C9. [THẤP] Phụ: settings_model.c:58-63 (`--config` không `/` → ghi CWD); (+6 more)
 
 ### Community 761 - "Xác định ngôn ngữ khi gõ — ma trận xung đột và thứ tự ưu tiên"
 Cohesion: 0.40
@@ -3498,9 +3493,9 @@ Nodes (5): 1. Thứ tự xử lý mỗi phím (engine `core/src/lib.rs`), 2. Th�
 Cohesion: 0.38
 Nodes (7): tv_config_set_assist_mode(), tv_config_set_str(), on_dropdown(), on_dropdown(), GParamSpec, GtkComboBox, GtkDropDown
 
-### Community 763 - "T4 — X11 fallback opt-in (tuần 8–11, song song) — dep: LNX-007"
-Cohesion: 0.33
-Nodes (6): LNX-040 · Process skeleton + focus watch + grab per-app (M) — `P3-3 §2/§4`, LNX-041 · Callback + self-disable (M) — `P3-3 §3`, LNX-042 · Injection theo spike LNX-007 + marker (L) — `P3-3 §5/§6`, LNX-043 · Watchdog + ipc + health (M) — `P3-5 §4`, LNX-044 · Wayland guard + `docs/security/x11-grant.md` (S), T4 — X11 fallback opt-in (tuần 8–11, song song) — dep: LNX-007
+### Community 763 - "P3-7 — TASKS LINUX (WBS) — Nhận việc từng task"
+Cohesion: 0.22
+Nodes (8): LNX-040 · Process skeleton + focus watch + grab per-app (M) — `P3-3 §2/§4`, LNX-041 · Callback + self-disable (M) — `P3-3 §3`, LNX-042 · Injection theo spike LNX-007 + marker (L) — `P3-3 §5/§6`, LNX-043 · Watchdog + ipc + health (M) — `P3-5 §4`, LNX-044 · Wayland guard + `docs/security/x11-grant.md` (S), P3-7 — TASKS LINUX (WBS) — Nhận việc từng task, T4 — X11 fallback opt-in (tuần 8–11, song song) — dep: LNX-007, Thứ tự khuyến nghị
 
 ### Community 765 - "TSF typing overhaul — sửa lỗi "không gõ được tiếng Việt" + giảm heuristic AV"
 Cohesion: 0.40
@@ -3598,9 +3593,9 @@ Nodes (4): [0.2.14] — 2026-10-03, Changed — UI thống nhất 3 nền tảng
 Cohesion: 0.50
 Nodes (4): [0.2.33] — 2026-10-18, Added, Changed, Fixed
 
-### Community 796 - "[0.2.34] — 2026-10-18"
-Cohesion: 0.50
-Nodes (4): [0.2.34] — 2026-10-18, Added, Docs, Fixed
+### Community 796 - "Bản 0.2.12 — hết lỗi nâng cấp DLL khoá + Win+Space store + xác minh máy thật gõ lại được"
+Cohesion: 0.67
+Nodes (3): Ba nguyên nhân gốc, ba fixes, xác minh máy thật, Bản 0.2.12 — hết lỗi nâng cấp DLL khoá + Win+Space store + xác minh máy thật gõ lại được, Phát hành — v0.2.12 đã publish
 
 ### Community 797 - "[0.2.8] — 2026-10-02"
 Cohesion: 0.50
@@ -3619,8 +3614,8 @@ Cohesion: 0.40
 Nodes (3): EmptyDict, Dictionary, Vec
 
 ### Community 802 - ".register"
-Cohesion: 0.08
-Nodes (29): MacSpellProvider, Bool, Int, NSSpellChecker, MacSpellProviderTests, [0.2.12] — 2026-10-03, [0.2.15] — 2026-10-03, [0.2.26] — 2026-10-05 (+21 more)
+Cohesion: 0.10
+Nodes (22): MacSpellProvider, Bool, Int, NSSpellChecker, MacSpellProviderTests, [0.2.12] — 2026-10-03, [0.2.15] — 2026-10-03, [0.2.26] — 2026-10-05 (+14 more)
 
 ### Community 803 - "[0.2.29] — 2026-10-10"
 Cohesion: 0.67
@@ -3634,21 +3629,21 @@ Nodes (4): EN, Kiểm thử / Verification, SPELL-FB-1 — Chuỗi dự phòng k
 Cohesion: 0.67
 Nodes (3): [0.2.46] — 2026-10-26, Added, Fixed
 
-### Community 806 - "ALLOWED_DIFF — Khác biệt hợp lệ giữa 3 adapter (`SF-1f`, P0-6 §6.2)"
-Cohesion: 0.40
-Nodes (4): ALLOWED_DIFF — Khác biệt hợp lệ giữa 3 adapter (`SF-1f`, P0-6 §6.2), Bảng quy tắc được duyệt / Approved Diff Rules, Ghi chú / Notes, SF-2 · corpus phím chuyển `corpus/toggle/toggle.cases` / SF-2 · toggle corpus
+### Community 806 - "Bản 0.2.5 — vá bản portable (gạch chân) + pipeline ký SignPath"
+Cohesion: 0.67
+Nodes (3): Bản 0.2.5 — vá bản portable (gạch chân) + pipeline ký SignPath, Ký số — SignPath opt-in, Phát hành — v0.2.5 đã publish (release candidate, chưa ký số)
 
-### Community 807 - ".flagsChanged"
-Cohesion: 0.03
-Nodes (59): KeyMapMacGenerated, MacModifierTap, Outcome, ctrlTap, none, toggle, Bool, TimeInterval (+51 more)
+### Community 807 - "P0-8 — Dream RSI 2.0 · kiến trúc vòng lặp · vòng nghiệp vụ (hiệu năng + chất lượng mọi tính năng)"
+Cohesion: 0.09
+Nodes (21): Outcome, ctrlTap, none, toggle, EN, LOOP-5c — 0 cấp phát khi học hồ sơ kiểu gõ + phía engine của session / Zero allocations for style learning + the engine side of the session, VI, EN (+13 more)
 
 ### Community 808 - "[0.2.68] — 2026-11-07"
 Cohesion: 0.67
 Nodes (3): [0.2.68] — 2026-11-07, Added, Fixed
 
-### Community 809 - "[0.2.83] — 2026-11-21"
+### Community 809 - "Bản 0.2.7 — Ctrl+Shift đổi mode + icon toàn cục"
 Cohesion: 0.67
-Nodes (3): [0.2.83] — 2026-11-21, Sửa lỗi / Fixed, Thêm mới / Added
+Nodes (3): Bản 0.2.7 — Ctrl+Shift đổi mode + icon toàn cục, Kiểm chứng E2E trên máy thật (2026-10-02, sau khi publish), Phát hành — v0.2.7 đã publish (release candidate, chưa ký số)
 
 ### Community 810 - "P6 — Dự đoán văn bản song ngữ (Tab / Ctrl + Space): nghiệp vụ & audit"
 Cohesion: 0.40
@@ -3678,10 +3673,6 @@ Nodes (5): ime_suggest, abi_version, count, items, lens
 Cohesion: 0.40
 Nodes (5): claim_debounced(), LAST_GLOBAL_TOGGLE_MS, AtomicU64, system_millis(), try_claim_global_toggle()
 
-### Community 818 - "[0.2.66] — 2026-11-07"
-Cohesion: 0.50
-Nodes (4): [0.2.66] — 2026-11-07, Added, Changed, Fixed
-
 ### Community 819 - "Security Policy"
 Cohesion: 0.50
 Nodes (4): Báo cáo lỗ hổng bảo mật, Các phiên bản được hỗ trợ, Security Design, Security Policy
@@ -3689,10 +3680,6 @@ Nodes (4): Báo cáo lỗ hổng bảo mật, Các phiên bản được hỗ tr
 ### Community 820 - "[0.2.49] — 2026-10-26"
 Cohesion: 0.67
 Nodes (3): [0.2.49] — 2026-10-26, Added, Fixed
-
-### Community 823 - "[0.2.61] — 2026-11-03"
-Cohesion: 0.67
-Nodes (3): [0.2.61] — 2026-11-03, Added, Fixed
 
 ### Community 824 - "[0.2.65] — 2026-11-06"
 Cohesion: 0.67
@@ -3704,23 +3691,23 @@ Nodes (3): [0.2.70] — 2026-11-08, Fixed, Tests
 
 ## Knowledge Gaps
 - **3890 isolated node(s):** `kind`, `ch`, `mtime_ns`, `size`, `loaded` (+3885 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 6104 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **119 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 6102 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **120 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `1. Danh sách lỗi (E-IDs)` connect `lc_drive` to `collect_report`, `cmd_watch`, `cli/src/assist.rs`, `trace_diff.rs`, `engine.c`, `String`, `.register`, `assist_action.rs`, `engine.cpp`, `NSRange`, `syllable_spelling.rs`, `AssistSettings`, `drive.rs`, `tone.rs`, `dual_mode_matrix.rs`, `cli/src/main.rs`, `Equatable`, `compose.c`, `test_delete_surrounding.cpp`, `TextVNInputController`, `e2e_ibus.c`, `IpcServerAssistTests`, `e2e_fcitx5.c`, `config.rs`, `sf23b_session_only.rs`, `.push`, `ImeEngine`, `.run`?**
-  _High betweenness centrality (0.164) - this node is a cross-community bridge._
-- **Why does `String` connect `String` to `SessionCutoverTests`, `.handleKey`, `AXSnapshot`, `.register`, `ConfigWatcher`, `NSRange`, `Diagnostics`, `AppDelegate`, `AssistSettings`, `EventTapController`, `SessionDriver`, `.strategy`, `Equatable`, `Op`, `TextVNInputController`, `IpcServerAssistTests`, `EmojiPickerModel`, `tis-select.swift`, `AppSpellProvider`, `EmojiPickerKey`, `IpcClient`, `Foundation`, `EmojiPickerCore`, `.push`, `ImeEngine`, `FieldContext`, `EmojiPickerPanel`, `ViState`, `FieldDetect`, `.run`?**
-  _High betweenness centrality (0.063) - this node is a cross-community bridge._
-- **Why does `TextVNInputController` connect `TextVNInputController` to `SessionCutoverTests`, `3.2. Lỗi gõ chữ bị gạch chân (Underline / Preedit Artifacts) trên Windows, macOS và Linux`, `Luồng SF — `textvn-session``, `String`, `.flagsChanged`, `.axSnapshot`, `Diagnostics`, `AssistSettings`, `SessionDriver`, `.strategy`, `Equatable`, `3. ĐIỀU TRA GỐC RỄ (ROOT-CAUSE ANALYSIS) CÁC LỖI TRỌNG YẾU ĐƯỢC NÊU`, `EN`, `IpcClient`, `lc_drive`, `Foundation`, `ImeEngine`, `EmojiPickerPanel`, `ViState`, `FieldDetect`, `.run`?**
+- **Why does `1. Danh sách lỗi (E-IDs)` connect `lc_drive` to `collect_report`, `cmd_watch`, `cli/src/assist.rs`, `trace_diff.rs`, `engine.c`, `String`, `.register`, `ConfigWatcher`, `assist_action.rs`, `engine.cpp`, `NSRange`, `assist/src/lib.rs`, `drive.rs`, `tone.rs`, `EngineOptions`, `cli/src/main.rs`, `Equatable`, `compose.c`, `test_delete_surrounding.cpp`, `TextVNInputController`, `e2e_ibus.c`, `IpcServerAssistTests`, `B. macOS`, `e2e_fcitx5.c`, `Problem`, `sf23b_session_only.rs`, `config.rs`, `.push`, `ImeEngine`, `.run`?**
+  _High betweenness centrality (0.163) - this node is a cross-community bridge._
+- **Why does `String` connect `String` to `SessionCutoverTests`, `.register`, `ConfigWatcher`, `NSRange`, `Diagnostics`, `AppDelegate`, `IpcClient`, `EventTapController`, `SessionDriver`, `.strategy`, `Equatable`, `Op`, `TextVNInputController`, `IpcServerAssistTests`, `tis-select.swift`, `B. macOS`, `AppSpellProvider`, `IpcMessage`, `Problem`, `Foundation`, `EmojiPickerModel`, `.push`, `ImeEngine`, `ViState`, `AXSnapshot`, `.run`?**
+  _High betweenness centrality (0.062) - this node is a cross-community bridge._
+- **Why does `TextVNInputController` connect `TextVNInputController` to `SessionCutoverTests`, `SessionDriver`, `.strategy`, `[0.2.0] — 2026-09-30`, `AXSnapshot`, `lc_drive`, `Foundation`, `EmojiPickerModel`, `ImeEngine`, `3.2. Lỗi gõ chữ bị gạch chân (Underline / Preedit Artifacts) trên Windows, macOS và Linux`, `Luồng SF — `textvn-session``, `3. ĐIỀU TRA GỐC RỄ (ROOT-CAUSE ANALYSIS) CÁC LỖI TRỌNG YẾU ĐƯỢC NÊU`, `B. macOS`, `Diagnostics`, `ViState`, `IpcClient`, `.run`, `String`?**
   _High betweenness centrality (0.060) - this node is a cross-community bridge._
 - **Are the 21 inferred relationships involving `TextVNInputController` (e.g. with `KeyTranslator` and `MarkedState`) actually correct?**
   _`TextVNInputController` has 21 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `kind`, `ch`, `mtime_ns` to the rest of the system?**
   _3890 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `SessionCutoverTests` be split into smaller, more focused modules?**
-  _Cohesion score 0.06836055656382335 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.04453781512605042 - nodes in this community are weakly interconnected._
 - **Should `board/src/lib.rs` be split into smaller, more focused modules?**
   _Cohesion score 0.08547008547008547 - nodes in this community are weakly interconnected._
