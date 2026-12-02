@@ -8,6 +8,7 @@ use std::fs;
 use textvn_core::{Action, Engine, EngineOptions, KeyEvent, Method};
 
 const OUT_PATH: &str = "core/src/post/predict_confidence_generated.rs";
+const SPDX_KEY: &str = "SPDX-License-Identifier";
 const DEV_VI_PATH: &str = "corpus/dev/vi_office_dev.txt";
 const DEV_EN_PATH: &str = "corpus/dev/en_office_dev.txt";
 
@@ -313,7 +314,7 @@ fn eval_threshold_with_breakdown(
 fn format_generated(threshold: u16, stats: EvalStats) -> String {
     let precision_tenths = (stats.precision_pct() * 10.0).round() as u64;
     format!(
-        "// SPDX-License-Identifier: GPL-3.0-or-later\n\
+        "// {SPDX_KEY}: GPL-3.0-or-later\n\
          //! PRED-1 — Ngưỡng & trọng số tin cậy cho chữ mờ (ghost text), sinh tự động từ\n\
          //! `cargo xtask gen-predict-confidence` (P0-9 §2 PRED-1, G22 — không hằng số tay rời rạc).\n\
          //!\n\
@@ -436,4 +437,22 @@ pub fn run(write: bool, report: bool) -> Result<(), String> {
         );
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn generated_spdx_header_and_reuse_safe_template() {
+        let out = format_generated(530, EvalStats::default());
+        assert!(out.starts_with(&format!("// {SPDX_KEY}: GPL-3.0-or-later\n")));
+        let tag = format!("{SPDX_KEY}:");
+        let lines: Vec<usize> = include_str!("gen_predict_confidence.rs")
+            .lines()
+            .enumerate()
+            .filter_map(|(idx, line)| line.contains(&tag).then_some(idx + 1))
+            .collect();
+        assert_eq!(lines, vec![1]);
+    }
 }

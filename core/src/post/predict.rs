@@ -528,10 +528,10 @@ pub fn ghost_confidence_score(input: &GhostConfidenceInput) -> u16 {
             } else if input.personal_count >= 2 {
                 720 + if input.key_words >= 3 { 40 } else { 0 }
             } else if input.personal_count == 1 {
-                if input.key_words >= 2 && input.suffix_words <= 4 {
-                    560
+                if input.key_words >= 2 && input.suffix_words <= 5 {
+                    620
                 } else {
-                    260
+                    540
                 }
             } else if input.suffix_words >= 4 {
                 // Cụm câu dài thuộc lòng từ bảng tĩnh: tỉ lệ đúng rất thấp ở gõ tự do.
@@ -554,10 +554,10 @@ pub fn ghost_confidence_score(input: &GhostConfidenceInput) -> u16 {
                 560 + if input.typed_chars >= 4 { 80 } else { 0 }
                     + if input.has_diacritic { 60 } else { 0 }
             } else if input.personal_count == 1 {
-                if input.typed_chars >= 5 && input.suffix_words <= 3 {
-                    520
+                if input.suffix_words <= 4 {
+                    580 + if input.typed_chars >= 4 { 40 } else { 0 }
                 } else {
-                    240
+                    340
                 }
             } else if input.suffix_words >= 4 {
                 120
@@ -593,16 +593,19 @@ pub fn ghost_confidence_score(input: &GhostConfidenceInput) -> u16 {
             if input.typed_is_valid_vn_syllable
                 && input.suffix_chars == 1
                 && input.suffix_is_ascii
-                && (input.typed_chars <= 2 || input.candidate_count == 1)
+                && input.typed_chars <= 2
+                && !input.suffix_starts_with_space
             {
-                180
-            } else if input.typed_chars >= 3
-                && (input.suffix_chars >= 2 || input.has_diacritic || input.candidate_count == 1)
-            {
-                560 + if input.typed_chars >= 4 { 60 } else { 0 }
-                    + if input.candidate_count == 1 { 40 } else { 0 }
+                260
             } else {
-                340 + if input.has_diacritic { 40 } else { 0 }
+                560 + if input.typed_chars >= 4 {
+                    80
+                } else if input.typed_chars >= 3 {
+                    40
+                } else {
+                    0
+                } + if input.candidate_count == 1 { 40 } else { 0 }
+                    + if input.has_diacritic { 30 } else { 0 }
             }
         }
         GhostKind::VnStaticPrefix => {
@@ -702,15 +705,18 @@ pub fn ghost_confidence_score(input: &GhostConfidenceInput) -> u16 {
             } else if input.personal_count >= 2 {
                 660 + if input.typed_chars >= 4 { 70 } else { 0 }
             } else if input.personal_count == 1 {
-                if input.typed_chars >= 3 && (input.suffix_chars >= 2 || input.candidate_count == 1)
+                if input.typed_chars >= 2
+                    && (input.suffix_chars >= 2
+                        || input.suffix_starts_with_space
+                        || input.candidate_count == 1)
                 {
-                    560 + if input.en_context || !input.vi_on {
+                    580 + if input.en_context || !input.vi_on {
                         40
                     } else {
                         0
                     }
                 } else {
-                    360
+                    540
                 }
             } else if input.suffix_starts_with_space {
                 if !input.vi_on && input.typed_chars >= 6 && input.winner_weight >= 90 {
