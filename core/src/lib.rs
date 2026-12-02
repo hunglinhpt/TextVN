@@ -536,8 +536,6 @@ pub struct Engine {
     ///
     /// Đây là buffer **glyph** (đã encode theo `output_charset`) — khác `sentence`.
     recent: Vec<char>,
-    /// EMOJI-2: gợi ý emoticon đang mở (None = không có).
-    emoticon_suggest: Option<EmoticonSuggest>,
     /// Đuôi text **Unicode** của document (ADR-013): buffer câu cho trợ lý ngữ pháp.
     ///
     /// Cap `SENTENCE_MAX` (256 ký tự Unicode). Luôn bật (D31) — chỉ đọc, không I/O.
@@ -628,9 +626,6 @@ pub struct Engine {
 /// EMOJI-2/4: trạng thái phụ của emoji (panel visible + ngữ cảnh câu đã học).
 #[derive(Clone, Default)]
 struct EmojiUiState {
-    /// CHAN-1 review: adapter báo bảng gợi ý emoticon đang HIỂN THỊ (mặc định false —
-    /// engine không chiếm Tab/số/Enter vô hình; Enter luôn pass-through).
-    panel_visible: bool,
     /// EMOJI-4: cặp (từ khoá ⇒ emoji) đã học — `Option<Arc<..>>` = None lúc mới tạo
     /// (zero-prealloc LOOP-5); `Arc` để clone Engine chỉ tăng refcount.
     ctx: Option<std::sync::Arc<post::emoji_catalog::EmojiContext>>,
@@ -1141,7 +1136,6 @@ impl Engine {
             ctx: Context::default(),
             word: buffer::Word::default(),
             recent: Vec::new(),
-            emoticon_suggest: None,
             sentence: Vec::new(),
             sentence_widths: Vec::new(),
             last_predict: None,
@@ -2877,26 +2871,25 @@ impl Engine {
     /// EMOJI-2: nếu đuôi `recent` khớp một emoticon ở ranh giới từ (ký tự ngay trước không
     /// phải chữ/số — chặn `a:D`, `12:30`) thì mở gợi ý. Rào: secure/terminal/passthrough/
     /// math span/đang duyệt vòng dự đoán. Mặc định CHỈ gợi ý, không tự thay.
-    fn refresh_emoticon_suggest(&mut self) {
-        self.emoticon_suggest = None;
+    fn refresh_emoticon_suggest(&self) -> Option<EmoticonSuggest> {
         if self.secure()
             || self.ctx.hint == strategy::IME_STRATEGY_PASSTHROUGH
             || self.ctx.field_role == strategy::IME_FIELD_TERMINAL
             || self.math.context_fsm.vietnamese_suspended()
             || self.last_predict.is_some()
         {
-            return;
+            return None;
         }
         // Zero-alloc hot path + perf gate O(1): nếu ký tự CUỐI không phải là ký tự kết thúc
         // của bất kỳ emoticon nào thì return ngay — không duyệt bảng, không cấp phát.
         let recent: &[char] = &self.recent;
         if recent.len() < 2 {
-            return;
+            return None;
         }
         if !post::emoji_catalog::EMOTICON_END_CHARS.contains(&recent[recent.len() - 1]) {
-            return;
+            return None;
         }
-        let Some(&(emo, glyphs)) = post::emoji_catalog::EMOTICONS.iter().find(|(e, _)| {
+        let &(emo, glyphs) = post::emoji_catalog::EMOTICONS.iter().find(|(e, _)| {
             let n = e.chars().count();
             !e.is_empty()
                 && recent.len() >= n
@@ -2905,81 +2898,52 @@ impl Engine {
                     .copied()
                     .zip(e.chars())
                     .all(|(a, b)| a == b)
-        }) else {
-            return;
-        };
+        })?;
         let n = emo.chars().count();
         if recent.len() > n && recent[recent.len() - n - 1].is_alphanumeric() {
-            return;
+            return None;
         }
         if glyphs.is_empty() {
-            return;
+            return None;
         }
         // Copy thuần (16 byte) — không cấp phát, không làm Engine clone ở peek_completion đắt hơn.
-        self.emoticon_suggest = Some(EmoticonSuggest {
+        Some(EmoticonSuggest {
             len: n.min(u16::MAX as usize) as u16,
             glyphs,
-        });
+        })
     }
 
-    /// EMOJI-2 perf gate: chỉ chạy `refresh_emoticon_suggest` khi ký tự CUỐI `recent` là ký tự
-    /// kết thúc emoticon (match jump-table, không duyệt bảng) — hot path gõ thường ~vài ns.
+    /// EMOJI-2 pull model: tính gợi ý on-demand (adapter hỏi mới tính) — hot path `key()`
+    /// không đụng gì. Gate O(1) bằng const fn `is_emoticon_end_char` (jump-table).
     #[inline]
-    fn refresh_emoticon_suggest_gated(&mut self) {
-        if self
+    fn compute_emoticon_suggest(&self) -> Option<EmoticonSuggest> {
+        if !self
             .recent
             .last()
             .is_some_and(|c| post::emoji_catalog::is_emoticon_end_char(*c))
         {
-            self.refresh_emoticon_suggest();
-        } else {
-            self.emoticon_suggest = None;
+            return None;
         }
+        self.refresh_emoticon_suggest()
     }
 
     /// EMOJI-2: danh sách glyph ứng viên đang gợi ý cho emoticon (adapter vẽ bảng native).
     pub fn emoticon_suggestions(&self) -> Option<&'static [&'static str]> {
-        self.emoticon_suggest.as_ref().map(|s| s.glyphs)
+        self.compute_emoticon_suggest().map(|s| s.glyphs)
     }
 
     /// EMOJI-2: số glyph của emoticon trong document (để thay thế khi chọn).
     pub fn emoticon_suggest_len(&self) -> u16 {
-        self.emoticon_suggest.as_ref().map_or(0, |s| s.len)
-    }
-
-    /// EMOJI-2 (CHAN-1 review): adapter gọi khi bảng gợi ý emoticon hiện/ẩn.
-    /// Khi `false` (mặc định) engine không chiếm phím Tab/số — Tab/Enter/1-9 đi thẳng.
-    pub fn set_emoticon_panel_visible(&mut self, visible: bool) {
-        self.emoji_ui.panel_visible = visible;
+        self.compute_emoticon_suggest().map_or(0, |s| s.len)
     }
 
     /// EMOJI-2: Tab/Enter chọn glyph đầu; phím số 1..=9 chọn glyph tương ứng — thay emoticon
     /// trong document bằng emoji (Replace). Phím khác ⇒ huỷ gợi ý, giữ nguyên chữ ASCII.
-    fn try_emoticon_pick(&mut self, k: &KeyEvent) -> Option<Outcome> {
-        if !k.key_down || k.is_injected {
-            return None;
-        }
-        // CHAN-1 (review): KHÔNG chiếm phím vô hình — Enter luôn pass-through;
-        // chỉ Tab (glyph đầu) và số 1..9, và chỉ khi adapter đã mở bảng gợi ý.
-        if !self.emoji_ui.panel_visible {
-            self.emoticon_suggest = None;
-            return None;
-        }
-        let pick_idx: Option<usize> = if k.vk == keymap::vk::TAB {
-            Some(0)
-        } else if let Some(c) = k.printable() {
-            match c.to_digit(10) {
-                Some(d) if d >= 1 => Some(d as usize - 1),
-                _ => None,
-            }
-        } else {
-            None
-        };
-        let Some(idx) = pick_idx else {
-            self.emoticon_suggest = None;
-            return None;
-        };
-        let sug = self.emoticon_suggest.take()?;
+    /// EMOJI-2 (adapter-pick model, CHAN-1 review): adapter tự chặn Tab/số khi bảng gợi ý
+    /// đang HIỆN rồi gọi hàm này để nhận `Outcome` thay emoticon bằng glyph thứ `idx`.
+    /// Engine KHÔNG bao giờ tự chặn phím trong hot path — Tab/Enter/1-9 luôn đi thẳng.
+    pub fn emoji_accept_suggestion(&mut self, idx: usize) -> Option<Outcome> {
+        let sug = self.compute_emoticon_suggest()?;
         let &glyph = sug.glyphs.get(idx)?;
         let glyph_chars: Vec<char> = glyph.chars().collect();
         if glyph_chars.is_empty() || glyph_chars.len() > MAX_TEXT || sug.len == 0 {
@@ -2995,7 +2959,7 @@ impl Engine {
         self.learn_emoji_context(glyph);
         self.dream_rsi.accepts = self.dream_rsi.accepts.saturating_add(1);
         // G19/CHAN-3: đúng công thức §2 (đường accept mới #7):
-        // chars_saved += emoticon.chars − glyph.chars (saturating, không max(1) thổi phồng)
+        // chars_saved += emoticon.chars − glyph.chars (saturating, không max(1))
         self.dream_rsi.chars_saved = self
             .dream_rsi
             .chars_saved
@@ -3660,7 +3624,6 @@ impl Engine {
             // không có vòng thì giữ (tối ưu LOOP-3: Shift trước chữ hoa không tính lại chữ mờ).
             let had_predict = self.last_predict.is_some();
             let out = self.key_inner(k);
-            self.refresh_emoticon_suggest_gated();
             if had_predict {
                 self.invalidate_ghost_cache();
             }
@@ -3684,7 +3647,6 @@ impl Engine {
         let accepts_before = self.dream_rsi.accepts;
         let pre = self.prepare_ghost_shift(k);
         let out = self.key_inner(k);
-        self.refresh_emoticon_suggest_gated();
         if (out.flags & FLAG_WORD_END != 0) && !self.rejections.is_empty() {
             self.rejections.tick();
         }
@@ -3713,14 +3675,6 @@ impl Engine {
     }
 
     fn key_inner(&mut self, k: &KeyEvent) -> Outcome {
-        // EMOJI-2: đang có gợi ý emoticon — Tab/Enter/số 1..9 chọn (thay bằng emoji),
-        // phím khác huỷ gợi ý và xử lý bình thường (giữ nguyên chữ ASCII).
-        if self.emoticon_suggest.is_some() {
-            if let Some(out) = self.try_emoticon_pick(k) {
-                return out;
-            }
-        }
-
         if let Some(out) = self.try_chain_after_accept(k) {
             return out;
         }
