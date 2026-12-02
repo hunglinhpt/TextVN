@@ -222,9 +222,206 @@ impl<T: Dictionary + ?Sized> Dictionary for &T {
     }
 }
 
+/// `true` khi `word` mang ky tu chu khong phai ASCII (tin hieu tieng Viet co dau).
+///
+/// Dung cho phan luong tu dien song ngu (`BilingualDict`, `WinSpell`, `FallbackSpellChain`):
+/// tu khong-ASCII di vao tu dien tieng Viet, tu thuan ASCII di vao tu dien tieng Anh.
+pub fn is_vietnamese_word_hint(word: &str) -> bool {
+    word.chars().any(|c| c.is_alphabetic() && !c.is_ascii())
+}
+
+/// Tu dien song ngu: phan luong tu co dau sang `vi` va tu thuan ASCII sang `en`.
+///
+/// Tuyet doi khong cho checker tieng Anh kiem tu tieng Viet (FPR ~3/8 o P4-10 §2.5).
+#[derive(Debug, Clone, Copy)]
+pub struct BilingualDict<V, E> {
+    vi: V,
+    en: E,
+}
+
+impl<V, E> BilingualDict<V, E> {
+    /// Ghep bo kiem tieng Viet (`vi`) va tieng Anh (`en`).
+    pub fn new(vi: V, en: E) -> Self {
+        Self { vi, en }
+    }
+
+    /// Tham chieu bo kiem tieng Viet.
+    pub fn vi(&self) -> &V {
+        &self.vi
+    }
+
+    /// Tham chieu bo kiem tieng Anh.
+    pub fn en(&self) -> &E {
+        &self.en
+    }
+}
+
+impl<V: Dictionary, E: Dictionary> Dictionary for BilingualDict<V, E> {
+    fn contains(&self, word: &str) -> bool {
+        if is_vietnamese_word_hint(word) {
+            self.vi.contains(word)
+        } else {
+            self.en.contains(word)
+        }
+    }
+
+    fn suggest(&self, word: &str, limit: usize) -> Vec<String> {
+        if is_vietnamese_word_hint(word) {
+            self.vi.suggest(word, limit)
+        } else {
+            self.en.suggest(word, limit)
+        }
+    }
+
+    fn confidence(&self, word: &str, suggestions: &[String]) -> u8 {
+        if is_vietnamese_word_hint(word) {
+            self.vi.confidence(word, suggestions)
+        } else {
+            self.en.confidence(word, suggestions)
+        }
+    }
+
+    fn cheap_suggest(&self) -> bool {
+        self.vi.cheap_suggest() && self.en.cheap_suggest()
+    }
+}
+
+/// Tu dien co du phong: uu tien `primary` neu co, khong co thi dung `fallback`.
+#[derive(Debug, Clone, Copy)]
+pub struct FallbackDict<P, F> {
+    primary: Option<P>,
+    fallback: F,
+}
+
+impl<P, F> FallbackDict<P, F> {
+    /// Tao chuoi uu tien `primary -> fallback`.
+    pub fn new(primary: Option<P>, fallback: F) -> Self {
+        Self { primary, fallback }
+    }
+
+    /// `true` neu dang dung nguon chinh (`primary`).
+    pub fn has_primary(&self) -> bool {
+        self.primary.is_some()
+    }
+}
+
+impl<P: Dictionary, F: Dictionary> Dictionary for FallbackDict<P, F> {
+    fn contains(&self, word: &str) -> bool {
+        match &self.primary {
+            Some(p) => p.contains(word),
+            None => self.fallback.contains(word),
+        }
+    }
+
+    fn suggest(&self, word: &str, limit: usize) -> Vec<String> {
+        match &self.primary {
+            Some(p) => p.suggest(word, limit),
+            None => self.fallback.suggest(word, limit),
+        }
+    }
+
+    fn confidence(&self, word: &str, suggestions: &[String]) -> u8 {
+        match &self.primary {
+            Some(p) => p.confidence(word, suggestions),
+            None => self.fallback.confidence(word, suggestions),
+        }
+    }
+
+    fn cheap_suggest(&self) -> bool {
+        match &self.primary {
+            Some(p) => p.cheap_suggest(),
+            None => self.fallback.cheap_suggest(),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    struct StubDict {
+        valid_word: &'static str,
+        hint: &'static str,
+        conf: u8,
+        cheap: bool,
+    }
+
+    impl Dictionary for StubDict {
+        fn contains(&self, word: &str) -> bool {
+            word == self.valid_word
+        }
+
+        fn suggest(&self, _word: &str, limit: usize) -> Vec<String> {
+            if limit == 0 {
+                Vec::new()
+            } else {
+                vec![self.hint.to_string()]
+            }
+        }
+
+        fn confidence(&self, _word: &str, _suggestions: &[String]) -> u8 {
+            self.conf
+        }
+
+        fn cheap_suggest(&self) -> bool {
+            self.cheap
+        }
+    }
+
+    #[test]
+    fn bilingual_phan_luong_dung_vi_va_en() {
+        let vi = StubDict {
+            valid_word: "tiếng",
+            hint: "tiếng",
+            conf: 80,
+            cheap: true,
+        };
+        let en = StubDict {
+            valid_word: "hello",
+            hint: "hello",
+            conf: 75,
+            cheap: true,
+        };
+        let bi = BilingualDict::new(vi, en);
+        assert!(is_vietnamese_word_hint("tiếng"));
+        assert!(!is_vietnamese_word_hint("hello"));
+        assert!(bi.contains("tiếng"));
+        assert!(!bi.contains("tiểng"));
+        assert!(bi.contains("hello"));
+        assert!(!bi.contains("helo"));
+        assert_eq!(bi.suggest("tiểng", 3), vec!["tiếng"]);
+        assert_eq!(bi.suggest("helo", 3), vec!["hello"]);
+        assert_eq!(bi.confidence("tiểng", &[]), 80);
+        assert_eq!(bi.confidence("helo", &[]), 75);
+        assert!(bi.cheap_suggest());
+    }
+
+    #[test]
+    fn fallback_dict_dung_primary_hoac_du_phong() {
+        let primary = StubDict {
+            valid_word: "alpha",
+            hint: "alpha",
+            conf: 70,
+            cheap: false,
+        };
+        let fb = StubDict {
+            valid_word: "beta",
+            hint: "beta",
+            conf: 65,
+            cheap: true,
+        };
+        let with_primary = FallbackDict::new(Some(primary), &fb);
+        assert!(with_primary.has_primary());
+        assert!(with_primary.contains("alpha"));
+        assert!(!with_primary.contains("beta"));
+        assert!(!with_primary.cheap_suggest());
+
+        let without_primary: FallbackDict<StubDict, &StubDict> = FallbackDict::new(None, &fb);
+        assert!(!without_primary.has_primary());
+        assert!(without_primary.contains("beta"));
+        assert!(!without_primary.contains("alpha"));
+        assert!(without_primary.cheap_suggest());
+    }
 
     #[test]
     fn tu_dien_rong_khong_bao_loi() {

@@ -56,11 +56,9 @@ enum Lang {
 }
 
 impl Lang {
-    /// Từ có chữ alphabetic KHÔNG phải ASCII → tiếng Việt (chữ có dấu);
-    /// thuần ASCII → tiếng Anh. Luật VI chỉ kiểm từ có chữ Việt có dấu nên
-    /// giao diện dispatch trùng khớp tuyệt đối với hai luật.
+    /// Luật VI chỉ kiểm từ có chữ Việt có dấu; dùng chung một nguồn từ `assist::dict`.
     fn of(word: &str) -> Self {
-        if word.chars().any(|c| c.is_alphabetic() && !c.is_ascii()) {
+        if textvn_assist::dict::is_vietnamese_word_hint(word) {
             Lang::Vi
         } else {
             Lang::En
@@ -199,12 +197,16 @@ impl WinSpell {
         matches!(self.tx.try_send(job), Ok(()) | Err(TrySendError::Full(_)))
     }
 
-    /// `true` = từ ĐÚNG (có trong từ điển) — fail-open đúng chiều "thà im
-    /// lặng còn hơn báo sai": lỗi/timeout/thiếu checker ngôn ngữ ⇒ coi như đúng.
+    /// `true` = từ ĐÚNG (có trong từ điển) — fallback sang `FallbackSpellChain`
+    /// (trình duyệt `.bdic`/Hunspell/`SyllableTones`/`BuiltInEnDict`) nếu WinSpell
+    /// thiếu từ điển ngôn ngữ đó (`has_vi = false`) hoặc cầu chì đang hở.
     pub fn contains(&self, word: &str) -> bool {
         let lang = Lang::of(word);
         if !self.healthy() || !self.available(lang) {
-            return true;
+            return match lang {
+                Lang::Vi => textvn_dict::FallbackSpellChain::shared().contains_vi(word),
+                Lang::En => textvn_dict::FallbackSpellChain::shared().contains_en(word),
+            };
         }
         let (tx, rx) = sync_channel(1);
         if !self.send_job(Job::Contains {
@@ -226,8 +228,14 @@ impl WinSpell {
 
     pub fn suggest(&self, word: &str, limit: usize) -> Vec<String> {
         let lang = Lang::of(word);
-        if !self.healthy() || !self.available(lang) || limit == 0 {
+        if limit == 0 {
             return Vec::new();
+        }
+        if !self.healthy() || !self.available(lang) {
+            return match lang {
+                Lang::Vi => textvn_dict::FallbackSpellChain::shared().suggest_vi(word, limit),
+                Lang::En => textvn_dict::FallbackSpellChain::shared().suggest_en(word, limit),
+            };
         }
         let (tx, rx) = sync_channel(1);
         if !self.send_job(Job::Suggest {
@@ -537,5 +545,26 @@ mod tests {
         // Cooldown trôi (giả lập: đặt mốc về 0 — mono clock luôn >= 0 ⇒ healthy).
         spell.breaker_until.store(0, Ordering::Release);
         assert!(spell.healthy());
+    }
+
+    #[test]
+    fn spell_fb1_winspell_thieu_vi_hoac_ho_cau_chi_van_fallback_viet_va_en() {
+        let spell = WinSpell {
+            tx: sync_channel(1).0,
+            breaker_until: AtomicU64::new(0),
+            has_vi: false,
+            has_en: false,
+        };
+        // Duong: thieu WinSpell vi-VN van bat loi dau thanh qua FallbackSpellChain.
+        assert!(spell.contains("trường"));
+        assert!(!spell.contains("chềt"));
+        assert!(!spell.suggest("chềt", 3).is_empty());
+
+        // Duong EN: fallback BuiltInEnDict / browser dict bat loi EN ro rang, 0% FP.
+        assert!(spell.contains("receive"));
+        assert!(spell.contains("kubernetes"));
+        assert!(!spell.contains("recieve"));
+        assert_eq!(spell.suggest("recieve", 3), vec!["receive".to_string()]);
+        assert!(spell.suggest("recieve", 0).is_empty());
     }
 }

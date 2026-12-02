@@ -60,8 +60,11 @@
 #![forbid(unsafe_op_in_unsafe_fn)]
 #![warn(missing_docs)]
 
+pub mod bdict;
 pub mod build;
+pub mod discover;
 pub mod fst;
+pub mod hunspell;
 pub mod mmap;
 #[cfg(target_os = "linux")]
 pub mod os_linux;
@@ -73,13 +76,16 @@ pub mod reader;
 use std::path::Path;
 use std::sync::{Arc, OnceLock};
 
+pub use bdict::BdictDict;
 pub use build::Builder;
+pub use discover::{FallbackSpellChain, SpellSource};
+pub use hunspell::HunspellDict;
 pub use mmap::{MapError, Mapping};
 pub use os_macos::MacSpellChecker;
 pub use reader::{base_char, base_skeleton, Reader};
 
 #[cfg(target_os = "linux")]
-pub use os_linux::EnchantSpellChecker;
+pub use os_linux::{EnchantSpellChecker, RuntimeEnchantChecker};
 #[cfg(all(windows, feature = "os-spell"))]
 pub use os_windows::{SpellIssue, WindowsSpellChecker};
 

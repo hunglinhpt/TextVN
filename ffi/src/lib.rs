@@ -939,11 +939,11 @@ pub extern "C" fn ime_assist_trigger_kind(ch: u32) -> u32 {
     }
 }
 
-/// Từ điển dấu thanh dựng sẵn (P4-13) — dùng khi KHÔNG có provider OS: sản phẩm không còn im
-/// lặng hoàn toàn với lỗi dấu (`quẩn`→`quân`…). Chỉ bắt lỗi dấu thanh trên khoá âm tiết đã biết,
-/// từ lạ/từ mượn im lặng (FPR 0,4 % trên corpus sạch). `&'static`, nạp một lần.
-fn builtin_dict() -> &'static textvn_assist::syllables::SyllableTones {
-    textvn_assist::syllables::SyllableTones::builtin()
+/// Tu dien du phong mac dinh 3 tang (OS/runtime-enchant -> tu dien trinh duyet
+/// .bdic / Hunspell .dic -> SyllableTones + BuiltInEnDict) — khoi tao luoi qua
+/// OnceLock o lan kiem tra dau tien (0 I/O / 0 cap phat luc tao session hay go phim).
+fn builtin_dict() -> &'static dyn textvn_assist::dict::Dictionary {
+    textvn_dict::FallbackSpellChain::shared()
 }
 
 /// Kiểm tra ngữ pháp chuỗi UTF-8 bất kỳ (D23).
@@ -1986,7 +1986,7 @@ pub(crate) type SpellDict =
 
 pub(crate) fn spell_dictionary(provider: *const ime_os_spell_v1) -> Result<SpellDict, i32> {
     if provider.is_null() {
-        return Ok(None);
+        return Ok(Some(textvn_dict::FallbackSpellChain::shared_arc()));
     }
     // SAFETY: adapter cấp provider hợp lệ trong lời gọi; struct được sao chép.
     let p = unsafe { *provider };

@@ -46,8 +46,10 @@
 ### ASSIST-1 · Trợ lý recall 83,7 % ⇒ ≥ 90 %, FP vẫn 0
 - Nhóm lỗi tiếng Việt phổ biến còn sót: s/x, ch/tr, d/gi/r, dấu hỏi/ngã, l/n — dùng n-gram ngữ cảnh + từ điển âm tiết +
   OS spell (đã có Windows/macOS) để XẾP HẠNG ứng viên, chỉ báo khi chênh lệch điểm vượt ngưỡng (giữ FP 0).
-- Linux: provider chính tả OS qua **Enchant-2** (Hunspell/Nuspell `vi_VN` nếu cài) — cùng C ABI `ime_os_spell_v1` như
-  macOS (G22), fail-open khi không có từ điển.
+- Linux & fallback 3 tầng (**SPELL-FB-1**, chỉ đạo chủ repo 2026-12-02): (1) provider OS gốc / runtime `dlopen("libenchant-2.so.2")`
+  trên Linux không cần build-dep; (2) đọc sẵn từ điển `.bdic` của trình duyệt Chromium (Chrome/Edge/Brave/Chromium/Vivaldi/VS Code)
+  và Hunspell `.dic`/`.aff` (Firefox/LibreOffice/`/usr/share/hunspell`/`~/Library/Spelling`) trên máy người dùng (0 đóng gói tài sản ngoài);
+  (3) `SyllableTones::builtin()` + `BuiltInEnDict` (0% FP) — đồng thời sửa `WinSpell` khi thiếu `vi-VN` (`has_vi=false`) tự fallback sang tầng dưới thay vì im lặng.
 - Gate: corpus lỗi có nhãn + corpus câu sạch (FP), mỗi lớp lỗi một bộ test dương/âm/biên.
 
 ### PERF-3 · Ngân sách độ trễ đầu-cuối mỗi OS
@@ -186,6 +188,7 @@ giờ `12:30:00` / `std::fmt`), bảng chọn Ctrl+Alt+E (máy trạng thái chu
 | PRED-1 | M | RSI-7 | precision ≥ 35 %, KSR không tụt, gate trong `quality-score` |
 | PRED-2 | M | PRED-1 | KSR ≥ 10 % trên tập đánh giá tách |
 | ASSIST-1 | L | — | recall ≥ 90 %, FP 0; Linux Enchant provider |
+| SPELL-FB-1 | M | — | Fallback chính tả 3 tầng 3 OS (OS/dlopen-enchant → trình duyệt `.bdic`/Hunspell `.dic` → `SyllableTones` + `BuiltInEnDict` 0% FP); sửa `WinSpell(has_vi=false)` |
 | PERF-3 | M | LOOP-5d | p99 ≤ 1 ms phần TextVN, gate theo target |
 | SEL-1 | L | QA-PNB lô 0 | `document_check` + C ABI, bench 10 000 ký tự ≤ 50 ms |
 | SEL-2 | M | SEL-1 | Services menu macOS, XCTest + CI |

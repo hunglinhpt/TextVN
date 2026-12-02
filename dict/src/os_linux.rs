@@ -90,6 +90,44 @@ use std::time::{Duration, Instant};
 
 use crate::DictError;
 
+/// Doi BCP-47 (`vi-VN`, `zh-Hant-TW`) sang dinh dang tag cua enchant
+/// (`xx_YY`: ngon ngu thuong, script Titlecase, vung UPPERCASE), tra kem
+/// bien the ngon ngu goc (`vi_VN` -> `vi`). Dung chung cho ca feature
+/// `os-enchant` va [`RuntimeEnchantChecker`].
+pub(crate) fn tag_variants(language_tag: &str) -> Vec<String> {
+    let tag = language_tag.trim();
+    if tag.is_empty() {
+        return Vec::new();
+    }
+    let parts: Vec<&str> = tag.split(['-', '_']).filter(|p| !p.is_empty()).collect();
+    let Some((lang, rest)) = parts.split_first() else {
+        return Vec::new();
+    };
+    let mut normalized = String::with_capacity(tag.len());
+    normalized.push_str(&lang.to_lowercase());
+    for (i, part) in rest.iter().enumerate() {
+        normalized.push('_');
+        match i {
+            1 => {
+                let mut chars = part.chars();
+                if let Some(first) = chars.next() {
+                    normalized.extend(first.to_uppercase());
+                    normalized.push_str(&chars.as_str().to_lowercase());
+                }
+            }
+            _ => normalized.push_str(&part.to_uppercase()),
+        }
+    }
+    let mut out = vec![normalized.clone()];
+    if let Some((lang, _rest)) = normalized.split_once('_') {
+        let base = lang.to_owned();
+        if !out.contains(&base) {
+            out.push(base);
+        }
+    }
+    out
+}
+
 /// Ngan sach thoi gian cho `suggest` (P4-0 D36: `<= 50 ms`, het gio = tra rong).
 pub const SUGGEST_BUDGET: Duration = Duration::from_millis(50);
 
@@ -625,44 +663,9 @@ mod backend {
         }
     }
 
-    /// Doi BCP-47 (`vi-VN`, `zh-Hant-TW`) sang dinh dang tag cua enchant
-    /// (`xx_YY`: ngon ngu thuong, script Titlecase, vung UPPERCASE), tra kem
-    /// bien the ngon ngu goc (`vi_VN` → `vi`) vi distro dat tu dien hunspell
-    /// theo ca hai kieu (P4-10 §4.5 thu "vi" truoc, roi "vi_VN").
+    /// Doi BCP-47 (`vi-VN`, `zh-Hant-TW`) sang danh sach tag enchant (dung helper chung).
     fn tag_variants(language_tag: &str) -> Vec<String> {
-        let tag = language_tag.trim();
-        if tag.is_empty() {
-            return Vec::new();
-        }
-        let parts: Vec<&str> = tag.split(['-', '_']).filter(|p| !p.is_empty()).collect();
-        let Some((lang, rest)) = parts.split_first() else {
-            return Vec::new();
-        };
-        let mut normalized = String::with_capacity(tag.len());
-        normalized.push_str(&lang.to_lowercase());
-        for (i, part) in rest.iter().enumerate() {
-            normalized.push('_');
-            match i {
-                // vi tri 1 = subtag script (BCP-47 `Hant`, `Latn`) → Titlecase.
-                1 => {
-                    let mut chars = part.chars();
-                    if let Some(first) = chars.next() {
-                        normalized.extend(first.to_uppercase());
-                        normalized.push_str(&chars.as_str().to_lowercase());
-                    }
-                }
-                // vi tri >= 2 = vung / phan mo rong → UPPERCASE.
-                _ => normalized.push_str(&part.to_uppercase()),
-            }
-        }
-        let mut out = vec![normalized.clone()];
-        if let Some((lang, _rest)) = normalized.split_once('_') {
-            let base = lang.to_owned();
-            if !out.contains(&base) {
-                out.push(base);
-            }
-        }
-        out
+        super::tag_variants(language_tag)
     }
 
     /// Chon bien the tag dau tien ma broker co tu dien.
@@ -753,6 +756,314 @@ mod backend {
     #[cfg(test)]
     pub(super) fn tag_variants_for_test(language_tag: &str) -> Vec<String> {
         tag_variants(language_tag)
+    }
+}
+
+/// Provider enchant-2 nap dong luc chay (`dlopen("libenchant-2.so.2")`) — khong
+/// can feature `os-enchant` hay `libenchant-2-dev` luc bien dich. Tra `None` an
+/// toan neu may Linux khong cai `libenchant-2` hoac thieu tu dien cho `language_tag`.
+pub struct RuntimeEnchantChecker {
+    tx: std::sync::mpsc::SyncSender<dl_backend::DlJob>,
+    budget: SuggestBudget,
+}
+
+impl RuntimeEnchantChecker {
+    /// Thu mo `libenchant-2` qua `dlopen` va nap tu dien cho `language_tag`.
+    #[must_use]
+    pub fn try_new(language_tag: &str) -> Option<Self> {
+        if language_tag.trim().is_empty() {
+            return None;
+        }
+        let tx = dl_backend::spawn_dl_worker(language_tag)?;
+        Some(Self {
+            tx,
+            budget: SuggestBudget::new(),
+        })
+    }
+
+    /// Kiem tra tu qua worker thread (timeout 50 ms, fail-open = `true`).
+    #[must_use]
+    pub fn contains(&self, word: &str) -> bool {
+        self.budget.anchor();
+        if word.is_empty() {
+            return true;
+        }
+        let (reply, rx) = std::sync::mpsc::sync_channel(1);
+        if self
+            .tx
+            .try_send(dl_backend::DlJob::Contains {
+                word: word.to_owned(),
+                reply,
+            })
+            .is_err()
+        {
+            return true;
+        }
+        rx.recv_timeout(dl_backend::DL_WORK_TIMEOUT).unwrap_or(true)
+    }
+
+    /// Goi y thay the qua worker thread (co ngan sach 50 ms + cap 3 lan).
+    #[must_use]
+    pub fn suggest(&self, word: &str, limit: usize) -> Vec<String> {
+        let limit = limit.min(8);
+        if limit == 0 || word.is_empty() || !self.budget.allow() {
+            return Vec::new();
+        }
+        let (reply, rx) = std::sync::mpsc::sync_channel(1);
+        if self
+            .tx
+            .try_send(dl_backend::DlJob::Suggest {
+                word: word.to_owned(),
+                limit,
+                reply,
+            })
+            .is_err()
+        {
+            return Vec::new();
+        }
+        rx.recv_timeout(dl_backend::DL_WORK_TIMEOUT)
+            .unwrap_or_default()
+    }
+}
+
+impl textvn_assist::dict::Dictionary for RuntimeEnchantChecker {
+    fn contains(&self, word: &str) -> bool {
+        Self::contains(self, word)
+    }
+
+    fn suggest(&self, word: &str, limit: usize) -> Vec<String> {
+        Self::suggest(self, word, limit)
+    }
+}
+
+mod dl_backend {
+    use std::ffi::{CStr, CString};
+    use std::os::raw::{c_char, c_int, c_void};
+    use std::ptr;
+    use std::sync::mpsc::{sync_channel, Receiver, SyncSender};
+    use std::time::Duration;
+
+    pub(super) const DL_WORK_TIMEOUT: Duration = Duration::from_millis(50);
+    const DL_PROBE_TIMEOUT: Duration = Duration::from_millis(80);
+    const RTLD_LAZY: c_int = 1;
+    const BACKEND_ORDERING: &str = "hunspell,nuspell,aspell";
+
+    #[repr(C)]
+    pub(super) struct EnchantBroker {
+        _private: [u8; 0],
+    }
+
+    #[repr(C)]
+    pub(super) struct EnchantDict {
+        _private: [u8; 0],
+    }
+
+    #[derive(Debug)]
+    pub(super) enum DlJob {
+        Contains {
+            word: String,
+            reply: SyncSender<bool>,
+        },
+        Suggest {
+            word: String,
+            limit: usize,
+            reply: SyncSender<Vec<String>>,
+        },
+    }
+
+    type FnBrokerInit = unsafe extern "C" fn() -> *mut EnchantBroker;
+    type FnBrokerFree = unsafe extern "C" fn(*mut EnchantBroker);
+    type FnDictExists = unsafe extern "C" fn(*mut EnchantBroker, *const c_char) -> c_int;
+    type FnSetOrdering = unsafe extern "C" fn(*mut EnchantBroker, *const c_char, *const c_char);
+    type FnRequestDict =
+        unsafe extern "C" fn(*mut EnchantBroker, *const c_char) -> *mut EnchantDict;
+    type FnFreeDict = unsafe extern "C" fn(*mut EnchantBroker, *mut EnchantDict);
+    type FnDictCheck = unsafe extern "C" fn(*mut EnchantDict, *const c_char, isize) -> c_int;
+    type FnDictSuggest = unsafe extern "C" fn(
+        *mut EnchantDict,
+        *const c_char,
+        isize,
+        *mut usize,
+    ) -> *mut *mut c_char;
+    type FnFreeList = unsafe extern "C" fn(*mut EnchantDict, *mut *mut c_char);
+
+    #[link(name = "dl")]
+    extern "C" {
+        fn dlopen(filename: *const c_char, flags: c_int) -> *mut c_void;
+        fn dlsym(handle: *mut c_void, symbol: *const c_char) -> *mut c_void;
+        fn dlclose(handle: *mut c_void) -> c_int;
+    }
+
+    struct EnchantVtable {
+        handle: *mut c_void,
+        broker_init: FnBrokerInit,
+        broker_free: FnBrokerFree,
+        dict_exists: FnDictExists,
+        set_ordering: Option<FnSetOrdering>,
+        request_dict: FnRequestDict,
+        free_dict: FnFreeDict,
+        dict_check: FnDictCheck,
+        dict_suggest: FnDictSuggest,
+        free_list: FnFreeList,
+    }
+
+    unsafe fn sym<T: Copy>(handle: *mut c_void, name: &[u8]) -> Option<T> {
+        let p = unsafe { dlsym(handle, name.as_ptr().cast()) };
+        if p.is_null() {
+            return None;
+        }
+        // SAFETY: `T` la `unsafe extern "C" fn` cung kich thuoc `*mut c_void`.
+        Some(unsafe { std::mem::transmute_copy(&p) })
+    }
+
+    impl EnchantVtable {
+        fn load() -> Option<Self> {
+            let candidates: [&[u8]; 2] = [b"libenchant-2.so.2\0", b"libenchant-2.so\0"];
+            let mut handle = ptr::null_mut();
+            for lib in candidates {
+                // SAFETY: ten CString ket thuc NUL, RTLD_LAZY | RTLD_LOCAL = 1.
+                handle = unsafe { dlopen(lib.as_ptr().cast(), RTLD_LAZY) };
+                if !handle.is_null() {
+                    break;
+                }
+            }
+            if handle.is_null() {
+                return None;
+            }
+            let loaded = unsafe {
+                Some(Self {
+                    handle,
+                    broker_init: sym(handle, b"enchant_broker_init\0")?,
+                    broker_free: sym(handle, b"enchant_broker_free\0")?,
+                    dict_exists: sym(handle, b"enchant_broker_dict_exists\0")?,
+                    set_ordering: sym(handle, b"enchant_broker_set_ordering\0"),
+                    request_dict: sym(handle, b"enchant_broker_request_dict\0")?,
+                    free_dict: sym(handle, b"enchant_broker_free_dict\0")?,
+                    dict_check: sym(handle, b"enchant_dict_check\0")?,
+                    dict_suggest: sym(handle, b"enchant_dict_suggest\0")?,
+                    free_list: sym(handle, b"enchant_dict_free_string_list\0")?,
+                })
+            };
+            if loaded.is_none() {
+                unsafe { dlclose(handle) };
+            }
+            loaded
+        }
+    }
+
+    impl Drop for EnchantVtable {
+        fn drop(&mut self) {
+            if !self.handle.is_null() {
+                unsafe { dlclose(self.handle) };
+            }
+        }
+    }
+
+    pub(super) fn spawn_dl_worker(language_tag: &str) -> Option<SyncSender<DlJob>> {
+        let tag = language_tag.to_owned();
+        let (tx, rx) = sync_channel::<DlJob>(1);
+        let (ready_tx, ready_rx) = sync_channel::<bool>(1);
+        std::thread::Builder::new()
+            .name("textvn-dl-enchant".to_owned())
+            .spawn(move || dl_worker_main(&tag, rx, ready_tx))
+            .ok()?;
+        let ready = ready_rx.recv_timeout(DL_PROBE_TIMEOUT).ok()?;
+        ready.then_some(tx)
+    }
+
+    fn dl_worker_main(language_tag: &str, jobs: Receiver<DlJob>, ready: SyncSender<bool>) {
+        let Some(vt) = EnchantVtable::load() else {
+            let _ = ready.send(false);
+            return;
+        };
+        let broker = unsafe { (vt.broker_init)() };
+        if broker.is_null() {
+            let _ = ready.send(false);
+            return;
+        }
+        let mut resolved = None;
+        for variant in super::tag_variants(language_tag) {
+            if let Ok(c_tag) = CString::new(variant.as_str()) {
+                if unsafe { (vt.dict_exists)(broker, c_tag.as_ptr()) == 1 } {
+                    resolved = Some(variant);
+                    break;
+                }
+            }
+        }
+        let Some(tag) = resolved else {
+            unsafe { (vt.broker_free)(broker) };
+            let _ = ready.send(false);
+            return;
+        };
+        if let (Some(set_ord), Ok(c_tag), Ok(c_ord)) = (
+            vt.set_ordering,
+            CString::new(tag.as_str()),
+            CString::new(BACKEND_ORDERING),
+        ) {
+            unsafe { set_ord(broker, c_tag.as_ptr(), c_ord.as_ptr()) };
+        }
+        let dict = match CString::new(tag.as_str()) {
+            Ok(c_tag) => unsafe { (vt.request_dict)(broker, c_tag.as_ptr()) },
+            Err(_) => ptr::null_mut(),
+        };
+        if dict.is_null() {
+            unsafe { (vt.broker_free)(broker) };
+            let _ = ready.send(false);
+            return;
+        }
+        if ready.send(true).is_err() {
+            unsafe {
+                (vt.free_dict)(broker, dict);
+                (vt.broker_free)(broker);
+            }
+            return;
+        }
+        while let Ok(job) = jobs.recv() {
+            match job {
+                DlJob::Contains { word, reply } => {
+                    let ok = if word.is_empty() {
+                        true
+                    } else {
+                        unsafe {
+                            (vt.dict_check)(dict, word.as_ptr().cast(), word.len() as isize) <= 0
+                        }
+                    };
+                    let _ = reply.send(ok);
+                }
+                DlJob::Suggest { word, limit, reply } => {
+                    let mut out = Vec::new();
+                    if !word.is_empty() && limit > 0 {
+                        let list = unsafe {
+                            (vt.dict_suggest)(
+                                dict,
+                                word.as_ptr().cast(),
+                                word.len() as isize,
+                                ptr::null_mut(),
+                            )
+                        };
+                        if !list.is_null() {
+                            let mut i = 0usize;
+                            while out.len() < limit {
+                                let item = unsafe { list.add(i).read() };
+                                if item.is_null() {
+                                    break;
+                                }
+                                if let Ok(s) = unsafe { CStr::from_ptr(item) }.to_str() {
+                                    out.push(s.to_owned());
+                                }
+                                i += 1;
+                            }
+                            unsafe { (vt.free_list)(dict, list) };
+                        }
+                    }
+                    let _ = reply.send(out);
+                }
+            }
+        }
+        unsafe {
+            (vt.free_dict)(broker, dict);
+            (vt.broker_free)(broker);
+        }
     }
 }
 

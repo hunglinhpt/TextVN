@@ -12,6 +12,7 @@
 
 pub mod dict;
 pub mod document;
+pub mod en_dict;
 pub mod fix;
 pub mod mask;
 pub mod phrases;
@@ -21,6 +22,17 @@ pub mod tokenize;
 
 pub use fix::{apply_auto_fixes, plan_sentence_fix, Fix, SentenceFixPlan};
 pub use tokenize::{tokenize, Token, TokenKind};
+
+/// Bo kiem chinh ta song ngu mac dinh (0 phu thuoc, 0% bao dong gia):
+/// tu co dau tieng Viet dung [`syllables::SyllableTones::builtin`], tu thuan
+/// ASCII dung [`en_dict::BuiltInEnDict::builtin`].
+pub fn default_bilingual_builtin(
+) -> dict::BilingualDict<&'static syllables::SyllableTones, &'static en_dict::BuiltInEnDict> {
+    dict::BilingualDict::new(
+        syllables::SyllableTones::builtin(),
+        en_dict::BuiltInEnDict::builtin(),
+    )
+}
 
 /// Loai loi - id on dinh dung cho corpus / CLI / JSON.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
