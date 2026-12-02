@@ -538,10 +538,6 @@ pub struct Engine {
     recent: Vec<char>,
     /// EMOJI-2: gợi ý emoticon đang mở (None = không có).
     emoticon_suggest: Option<EmoticonSuggest>,
-    /// EMOJI-2 (CHAN-1 review): adapter báo bảng gợi ý emoticon đang HIỂN THỊ.
-    /// Mặc định `false` — khi không có adapter nào mở bảng thì engine KHÔNG chiếm
-    /// Tab/số/Enter vô hình; chỉ Tab khi bảng đang hiện, Enter luôn pass-through.
-    emoticon_panel_visible: bool,
     /// Đuôi text **Unicode** của document (ADR-013): buffer câu cho trợ lý ngữ pháp.
     ///
     /// Cap `SENTENCE_MAX` (256 ký tự Unicode). Luôn bật (D31) — chỉ đọc, không I/O.
@@ -611,10 +607,6 @@ pub struct Engine {
     /// P12: danh sách emoji dùng gần đây (MRU giới hạn 32 phần tử, chỉ chứa chỉ số mục trong
     /// `emoji_catalog::CATALOG` — tuân thủ G8 không lưu chuỗi tự do).
     emoji_mru: post::emoji_catalog::EmojiMru,
-    /// EMOJI-4: ngữ cảnh câu học được (cặp từ-khoá ⇒ emoji, không lưu câu — G8).
-    /// `Option<Arc<..>>` = None lúc khởi tạo (zero-prealloc gate LOOP-5); `Arc` để `Clone`
-    /// của Engine (peek_completion mỗi phím) chỉ tăng refcount, không deep-clone Vec.
-    emoji_ctx: Option<std::sync::Arc<post::emoji_catalog::EmojiContext>>,
     /// LOOP-3: cache chữ mờ liên tục (`peek_completion`) — phím kế trùng ký tự đầu của chữ mờ
     /// và thoả các bất biến xếp hạng sẽ dịch suffix ngay O(1) thay vì chạy lại `peek`.
     ghost_cache: GhostCacheCell,
@@ -628,6 +620,20 @@ pub struct Engine {
     rejections: post::rejection::RejectionTable,
     /// PRED-1: ngưỡng tin cậy hiệu lực cho chữ mờ & plain `Tab` (mặc định `PREDICT_MIN_CONFIDENCE`).
     predict_min_confidence: u16,
+    /// EMOJI-2/4: trạng thái UI/ngữ cảnh emoji — gom vào MỘT struct đặt CUỐI Engine để
+    /// không làm lệch layout các field hot (recent/word/...) ở đầu struct (perf ime_key).
+    emoji_ui: EmojiUiState,
+}
+
+/// EMOJI-2/4: trạng thái phụ của emoji (panel visible + ngữ cảnh câu đã học).
+#[derive(Clone, Default)]
+struct EmojiUiState {
+    /// CHAN-1 review: adapter báo bảng gợi ý emoticon đang HIỂN THỊ (mặc định false —
+    /// engine không chiếm Tab/số/Enter vô hình; Enter luôn pass-through).
+    panel_visible: bool,
+    /// EMOJI-4: cặp (từ khoá ⇒ emoji) đã học — `Option<Arc<..>>` = None lúc mới tạo
+    /// (zero-prealloc LOOP-5); `Arc` để clone Engine chỉ tăng refcount.
+    ctx: Option<std::sync::Arc<post::emoji_catalog::EmojiContext>>,
 }
 
 thread_local! {
@@ -1136,13 +1142,12 @@ impl Engine {
             word: buffer::Word::default(),
             recent: Vec::new(),
             emoticon_suggest: None,
-            emoticon_panel_visible: false,
             sentence: Vec::new(),
             sentence_widths: Vec::new(),
             last_predict: None,
             ctrl_tap_armed: false,
             emoji_mru: post::emoji_catalog::EmojiMru::default(),
-            emoji_ctx: None,
+            emoji_ui: EmojiUiState::default(),
             ghost_cache: GhostCacheCell::default(),
             out_pool: OutPool::default(),
             style_scratch: StyleScratch::default(),
@@ -1847,7 +1852,7 @@ impl Engine {
         });
         if let Some(w) = word {
             // ghi qua clone-on-write; tạo lười khi học lần đầu — Engine::new không cấp phát (LOOP-5)
-            let ctx = self.emoji_ctx.get_or_insert_with(|| {
+            let ctx = self.emoji_ui.ctx.get_or_insert_with(|| {
                 std::sync::Arc::new(post::emoji_catalog::EmojiContext::default())
             });
             std::sync::Arc::make_mut(ctx).record(&w, glyph);
@@ -1930,7 +1935,8 @@ impl Engine {
         post::emoji_catalog::apply_context_boost(
             base,
             self.last_word_before_colon().as_deref(),
-            self.emoji_ctx
+            self.emoji_ui
+                .ctx
                 .as_deref()
                 .unwrap_or(&post::emoji_catalog::EMPTY_EMOJI_CTX),
         )
@@ -2944,7 +2950,7 @@ impl Engine {
     /// EMOJI-2 (CHAN-1 review): adapter gọi khi bảng gợi ý emoticon hiện/ẩn.
     /// Khi `false` (mặc định) engine không chiếm phím Tab/số — Tab/Enter/1-9 đi thẳng.
     pub fn set_emoticon_panel_visible(&mut self, visible: bool) {
-        self.emoticon_panel_visible = visible;
+        self.emoji_ui.panel_visible = visible;
     }
 
     /// EMOJI-2: Tab/Enter chọn glyph đầu; phím số 1..=9 chọn glyph tương ứng — thay emoticon
@@ -2955,7 +2961,7 @@ impl Engine {
         }
         // CHAN-1 (review): KHÔNG chiếm phím vô hình — Enter luôn pass-through;
         // chỉ Tab (glyph đầu) và số 1..9, và chỉ khi adapter đã mở bảng gợi ý.
-        if !self.emoticon_panel_visible {
+        if !self.emoji_ui.panel_visible {
             self.emoticon_suggest = None;
             return None;
         }
