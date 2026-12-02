@@ -508,6 +508,52 @@ fn gen_catalog(
     out
 }
 
+/// Đọc `data/emoji/emoticons.tsv` (emoticon<TAB>shortcode1,shortcode2,...), validate mọi
+/// shortcode có trong CATALOG vừa sinh, sinh khối EMOTICONS (sắp độ dài giảm dần).
+fn gen_emoticons(root: &Path, catalog_src: &str) -> String {
+    let tsv = root.join("data/emoji/emoticons.tsv");
+    let content = fs::read_to_string(&tsv).unwrap_or_else(|e| panic!("đọc {:?}: {e}", tsv));
+    let mut rows: Vec<(String, Vec<String>)> = Vec::new();
+    for line in content.lines() {
+        let line = line.trim_end();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let (emo, scs) = line
+            .split_once("	")
+            .unwrap_or_else(|| panic!("dòng TSV sai: {line:?}"));
+        let emo = emo.trim();
+        if emo.len() < 2 {
+            panic!("emoticon quá ngắn: {emo:?}");
+        }
+        let scs: Vec<String> = scs
+            .split(',')
+            .map(|x| x.trim().to_string())
+            .filter(|x| !x.is_empty())
+            .collect();
+        assert!(!scs.is_empty(), "emoticon {emo:?} không có shortcode");
+        for sc in &scs {
+            assert!(
+                catalog_src.contains(&format!("\"{sc}\"")),
+                "shortcode `{sc}` (emoticon {emo:?}) không có trong CATALOG"
+            );
+        }
+        rows.push((emo.to_string(), scs));
+    }
+    // độ dài giảm dần để lookup khớp chuỗi dài trước
+    rows.sort_by(|a, b| b.0.len().cmp(&a.0.len()).then(a.0.cmp(&b.0)));
+    let mut out = String::from("pub static EMOTICONS: &[(&str, &[&str])] = &[");
+    for (emo, scs) in &rows {
+        let scs_lit: Vec<String> = scs.iter().map(|s| format!("\"{s}\"")).collect();
+        out.push_str(&format!("
+    (\"{emo}\", &[{}],),", scs_lit.join(", ")));
+    }
+    out.push_str("
+];
+");
+    out
+}
+
 fn main() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent()
@@ -559,6 +605,27 @@ fn main() {
         catalog.len(),
         MAX_CATALOG_BYTES
     );
+
+    // EMOJI-2: sinh bảng EMOTICONS từ data/emoji/emoticons.tsv
+    let emoticons = gen_emoticons(&root, &catalog);
+    let mut new_file = new_file;
+    let emo_marker = "pub static EMOTICONS: &[(&str, &[&str])] = &[";
+    if let Some(mi) = new_file.find(emo_marker) {
+        let end_m = "
+];
+";
+        let ei = new_file[mi..]
+            .find(end_m)
+            .expect("không thấy hết EMOTICONS")
+            + mi
+            + end_m.len();
+        new_file = format!(
+            "{}{}{}",
+            &new_file[..mi],
+            emoticons,
+            &new_file[ei..]
+        );
+    }
 
     if std::env::args().any(|a| a == "--check") {
         if new_file == cur {

@@ -1576,6 +1576,56 @@ static SHORTCODE_ALIASES: &[(&str, &str)] = &[
     ("100", "100"),
 ];
 
+/// EMOJI-2 — bảng emoticon ASCII ⇒ danh sách shortcode (sinh từ `data/emoji/emoticons.tsv`
+/// bằng `cargo xtask --bin gen-emoji`). Sắp theo độ dài giảm dần để khớp chuỗi dài trước.
+pub static EMOTICONS: &[(&str, &[&str])] = &[
+    ("-_-", &["awkward2", "face21"]),
+    (":'(", &["cry", "bawling"]),
+    (":-(", &["face10", "cry"]),
+    (":-)", &["smile", "beaming"]),
+    (":-*", &["adorbs4"]),
+    (":-D", &["beaming", "smile"]),
+    (":-P", &["crazy2"]),
+    (":o)", &["sunglasses"]),
+    (";-)", &["face3"]),
+    (";o)", &["smile", "angel"]),
+    ("</3", &["break"]),
+    (">:(", &["anger3", "angry"]),
+    (":(", &["face10", "confused", "cry"]),
+    (":)", &["smile", "beaming", "joy"]),
+    (":*", &["adorbs4"]),
+    (":D", &["beaming", "smile", "joy"]),
+    (":O", &["astonished2"]),
+    (":P", &["crazy2", "crazy3"]),
+    (":o", &["astonished", "astonished2"]),
+    (":p", &["crazy2"]),
+    (";)", &["face3"]),
+    ("<3", &["heart", "heart_eyes"]),
+    ("B)", &["sunglasses", "brainy"]),
+    ("XD", &["beaming", "joy"]),
+    ("^^", &["smile", "beaming"]),
+    ("xD", &["beaming", "joy"]),
+];
+
+/// Tra emoticon khớp với đuôi `text` (so sánh theo char, dài nhất trước) — trả danh sách shortcode.
+/// An toàn với emoji nhiều byte trong `text` (không cắt byte giữa glyph).
+pub fn emoticon_lookup(text: &str) -> Option<&'static [&'static str]> {
+    for (emo, scs) in EMOTICONS {
+        let n = emo.chars().count();
+        if text.chars().count() >= n
+            && text
+                .chars()
+                .rev()
+                .take(n)
+                .zip(emo.chars().rev())
+                .all(|(a, b)| a == b)
+        {
+            return Some(scs);
+        }
+    }
+    None
+}
+
 /// Bộ emoji phổ biến mặc định khi danh sách MRU "Gần đây" còn trống.
 static DEFAULT_RECENT_SHORTCODES: &[&str] = &[
     "joy",

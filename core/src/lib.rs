@@ -517,6 +517,13 @@ const DRAIN_MAX_CORR: usize = 50;
 
 /// Engine — 1 instance = 1 thread (P0-2 §3). `Clone` cho `peek_completion`
 /// (chạy thử Tab trên bản sao — trạng thái thật không đổi).
+/// EMOJI-2: trạng thái gợi ý emoticon ASCII (`:D` ⇒ 😄 …) sau khi gõ xong ở ranh giới từ.
+#[derive(Clone)]
+struct EmoticonSuggest {
+    len: u16,
+    glyphs: Vec<&'static str>,
+}
+
 #[derive(Clone)]
 pub struct Engine {
     /// `Arc`: `peek_completion` sao chép engine MỖI PHÍM — hồ sơ cá nhân/macro không
@@ -529,6 +536,8 @@ pub struct Engine {
     ///
     /// Đây là buffer **glyph** (đã encode theo `output_charset`) — khác `sentence`.
     recent: Vec<char>,
+    /// EMOJI-2: gợi ý emoticon đang mở (None = không có).
+    emoticon_suggest: Option<EmoticonSuggest>,
     /// Đuôi text **Unicode** của document (ADR-013): buffer câu cho trợ lý ngữ pháp.
     ///
     /// Cap `SENTENCE_MAX` (256 ký tự Unicode). Luôn bật (D31) — chỉ đọc, không I/O.
@@ -1118,6 +1127,7 @@ impl Engine {
             ctx: Context::default(),
             word: buffer::Word::default(),
             recent: Vec::new(),
+            emoticon_suggest: None,
             sentence: Vec::new(),
             sentence_widths: Vec::new(),
             last_predict: None,
@@ -2708,6 +2718,110 @@ impl Engine {
     /// Hai buffer **tách bạch**: 1 chữ có thể là 2 glyph (VNI Windows / Unicode tổ hợp)
     /// nên số ký tự xoá của `sentence` không suy ra được từ số glyph của `recent`
     /// → giữ chiều rộng từng ký tự trong `sentence_widths`.
+    /// EMOJI-2: nếu đuôi `recent` khớp một emoticon ở ranh giới từ (ký tự ngay trước không
+    /// phải chữ/số — chặn `a:D`, `12:30`) thì mở gợi ý. Rào: secure/terminal/passthrough/
+    /// math span/đang duyệt vòng dự đoán. Mặc định CHỈ gợi ý, không tự thay.
+    fn refresh_emoticon_suggest(&mut self) {
+        self.emoticon_suggest = None;
+        if self.secure()
+            || self.ctx.hint == strategy::IME_STRATEGY_PASSTHROUGH
+            || self.ctx.field_role == strategy::IME_FIELD_TERMINAL
+            || self.math.context_fsm.vietnamese_suspended()
+            || self.last_predict.is_some()
+        {
+            return;
+        }
+        // Zero-alloc hot path: so khớp đuôi trực tiếp trên `recent: Vec<char>`,
+        // KHÔNG collect String — gõ thường không khớp emoticon thì không cấp phát gì.
+        let recent: &[char] = &self.recent;
+        let Some(&(emo, scs)) = post::emoji_catalog::EMOTICONS.iter().find(|(e, _)| {
+            let n = e.chars().count();
+            !e.is_empty()
+                && recent.len() >= n
+                && recent[recent.len() - n..]
+                    .iter()
+                    .copied()
+                    .zip(e.chars())
+                    .all(|(a, b)| a == b)
+        }) else {
+            return;
+        };
+        let n = emo.chars().count();
+        if recent.len() > n && recent[recent.len() - n - 1].is_alphanumeric() {
+            return;
+        }
+        // Chỉ khi khớp emoticon mới cấp phát danh sách glyph (không phải hot path thường).
+        let glyphs: Vec<&'static str> = scs
+            .iter()
+            .filter_map(|sc| post::emoji_catalog::lookup_shortcode(sc).map(|e| e.glyph))
+            .collect();
+        if glyphs.is_empty() {
+            return;
+        }
+        self.emoticon_suggest = Some(EmoticonSuggest {
+            len: n.min(u16::MAX as usize) as u16,
+            glyphs,
+        });
+    }
+
+    /// EMOJI-2: danh sách glyph ứng viên đang gợi ý cho emoticon (adapter vẽ bảng native).
+    pub fn emoticon_suggestions(&self) -> Option<&[&'static str]> {
+        self.emoticon_suggest.as_ref().map(|s| s.glyphs.as_slice())
+    }
+
+    /// EMOJI-2: số glyph của emoticon trong document (để thay thế khi chọn).
+    pub fn emoticon_suggest_len(&self) -> u16 {
+        self.emoticon_suggest.as_ref().map_or(0, |s| s.len)
+    }
+
+    /// EMOJI-2: Tab/Enter chọn glyph đầu; phím số 1..=9 chọn glyph tương ứng — thay emoticon
+    /// trong document bằng emoji (Replace). Phím khác ⇒ huỷ gợi ý, giữ nguyên chữ ASCII.
+    fn try_emoticon_pick(&mut self, k: &KeyEvent) -> Option<Outcome> {
+        if !k.key_down || k.is_injected {
+            return None;
+        }
+        let pick_idx: Option<usize> = if k.vk == keymap::vk::TAB || k.vk == keymap::vk::RETURN {
+            Some(0)
+        } else if let Some(c) = k.printable() {
+            c.to_digit(10)
+                .and_then(|d| (d >= 1).then_some(d as usize - 1))
+        } else {
+            None
+        };
+        let Some(idx) = pick_idx else {
+            self.emoticon_suggest = None;
+            return None;
+        };
+        let sug = self.emoticon_suggest.take()?;
+        let &glyph = sug.glyphs.get(idx)?;
+        let glyph_chars: Vec<char> = glyph.chars().collect();
+        if glyph_chars.is_empty() || glyph_chars.len() > MAX_TEXT || sug.len == 0 {
+            return None;
+        }
+        self.word.clear();
+        self.record(Tail::Replace {
+            delete: 0,
+            glyph: &glyph_chars,
+            unicode: &glyph_chars,
+        });
+        self.emoji_mru.record(glyph);
+        self.dream_rsi.accepts = self.dream_rsi.accepts.saturating_add(1);
+        self.dream_rsi.chars_saved = self.dream_rsi.chars_saved.saturating_add(
+            (sug.len as u64)
+                .saturating_sub(glyph_chars.len() as u64)
+                .max(1),
+        );
+        Some(Outcome {
+            action: Action::Replace {
+                delete_count: sug.len,
+                insert: glyph_chars,
+            },
+            preedit: Vec::new(),
+            flags: FLAG_CONSUMED | FLAG_WORD_END,
+            cursor_left: 0,
+        })
+    }
+
     fn record(&mut self, edit: Tail<'_>) {
         match edit {
             Tail::Clear => {
@@ -3408,6 +3522,20 @@ impl Engine {
     }
 
     fn key_inner(&mut self, k: &KeyEvent) -> Outcome {
+        // EMOJI-2: đang có gợi ý emoticon — Tab/Enter/số 1..9 chọn (thay bằng emoji),
+        // phím khác huỷ gợi ý và xử lý bình thường (giữ nguyên chữ ASCII).
+        if self.emoticon_suggest.is_some() {
+            if let Some(out) = self.try_emoticon_pick(k) {
+                return out;
+            }
+        }
+        let out = self.key_inner_impl(k);
+        // EMOJI-2: sau mỗi phím, nếu đuôi `recent` khớp emoticon ở ranh giới thì mở gợi ý.
+        self.refresh_emoticon_suggest();
+        out
+    }
+
+    fn key_inner_impl(&mut self, k: &KeyEvent) -> Outcome {
         if let Some(out) = self.try_chain_after_accept(k) {
             return out;
         }

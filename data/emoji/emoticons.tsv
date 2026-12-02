@@ -1,0 +1,27 @@
+# emoticon<TAB>shortcode1,shortcode2,... (shortcode phải tồn tại trong CATALOG)
+:)	smile,beaming,joy
+:-)	smile,beaming
+:D	beaming,smile,joy
+:-D	beaming,smile
+xD	beaming,joy
+XD	beaming,joy
+:P	crazy2,crazy3
+:-P	crazy2
+:p	crazy2
+;)	face3
+;-)	face3
+:(	face10,confused,cry
+:-(	face10,cry
+:'(	cry,bawling
+>:(	anger3,angry
+<3	heart,heart_eyes
+</3	break
+B)	sunglasses,brainy
+^^	smile,beaming
+-_-	awkward2,face21
+:o	astonished,astonished2
+:O	astonished2
+:*	adorbs4
+:-*	adorbs4
+;o)	smile,angel
+:o)	sunglasses
