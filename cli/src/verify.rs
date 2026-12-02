@@ -414,6 +414,8 @@ fn abi_exports() -> Vec<&'static str> {
         // P7 (vòng 54): User Style Profile — học (note) + drain JSON.
         "ime_style_note_correction",
         "ime_style_profile_drain",
+        // SEL-5b: app macOS (không engine) cộng sel_fixes thẳng vào config.json.
+        "ime_style_add_sel_fixes",
         "ime_style_profile_persist",
         // P12: Emoji Picker nhẹ — tìm kiếm VI/EN không dấu + ghi nhận MRU/Dream RSI.
         "ime_emoji_search",
@@ -431,6 +433,9 @@ fn abi_exports() -> Vec<&'static str> {
         "ime_session_set_spell_provider",
         // SF-18: lưu hồ sơ học của engine trong session.
         "ime_session_style_persist",
+        // SEL-5b: đếm lỗi đã sửa từ kiểm tra vùng chọn (Dream RSI sel_fixes).
+        "ime_session_note_sel_fixes",
+        "ime_note_sel_fixes",
         // LOOP-1 phần 2b: đường chậm của session.
         "ime_session_set_idle_poll",
         "ime_session_poll_idle",

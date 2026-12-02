@@ -211,6 +211,28 @@ static void test_document_fix_selection_pnb(void) {
     assert(lc_document_fix_selection(NULL, repeat, strlen(repeat), 1, &fixed, &fixed_len) == 1);
     assert(strcmp(fixed, "t\xc3\xb4i \xc4\x91i h\xe1\xbb\x8d" "c.") == 0);
     free(fixed);
+    fixed = NULL;
+
+    /* SEL-5b (G19a) — bản _counted trả số lỗi thực áp cho Dream RSI sel_fixes.
+     * Dương: "tôi tôi đi học ." ⇒ 2 lỗi an toàn (lặp từ + dấu cách trước dấu chấm). */
+    uint64_t fixes = 999;
+    assert(lc_document_fix_selection_counted(NULL, repeat, strlen(repeat), 1, &fixed, &fixed_len,
+                                             &fixes) == 1);
+    assert(fixes == 2);
+    free(fixed);
+    fixed = NULL;
+    /* Âm: sạch / mơ hồ ⇒ 0 lỗi; out_fixes NULL được. */
+    fixes = 999;
+    assert(lc_document_fix_selection_counted(inst, clean, strlen(clean), 0, &fixed, &fixed_len,
+                                             &fixes) == 0);
+    assert(fixes == 0 && fixed == NULL);
+    fixes = 999;
+    assert(lc_document_fix_selection_counted(inst, ambig, strlen(ambig), 0, &fixed, &fixed_len,
+                                             &fixes) == 0);
+    assert(fixes == 0);
+    assert(lc_document_fix_selection_counted(NULL, repeat, strlen(repeat), 1, &fixed, &fixed_len,
+                                             NULL) == 1);
+    free(fixed);
 
     ime_instance_free(inst);
 }

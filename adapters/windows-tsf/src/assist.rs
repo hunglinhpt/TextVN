@@ -934,29 +934,40 @@ pub fn document_report_to_overlay(
     OverlayView::from_parts(snippet, issues, report.edits.len())
 }
 
-/// Áp dụng mọi sửa an toàn (`auto_fixable`) cho vùng bôi đen qua một nguồn
-/// [`textvn_session::document_apply_safe`] (D7/G22 — không tự áp gợi ý mơ hồ; gợi ý
-/// mơ hồ chỉ áp khi người dùng chọn từng mục qua [`apply_document_selection_single`]).
+/// Áp dụng mọi sửa an toàn (`auto_fixable`) cho vùng bôi đen qua MỘT nguồn
+/// [`textvn_session::apply_checked_with_mask`] (SEL-5/SEL-5b, D7/G22 — không tự áp gợi ý mơ hồ;
+/// gợi ý mơ hồ chỉ áp khi người dùng chọn từng mục qua [`apply_document_selection_single`]).
+/// Trả `(văn bản đã sửa, số lỗi thực áp)` — số lỗi cho Dream RSI `sel_fixes` (G19a).
+/// D12 (vùng chọn còn đúng như lúc kiểm) do edit session kiểm lại trong edit lock ngay trước `SetText`.
 pub fn apply_document_selection_fix_all(
     original: &str,
     report: &textvn_session::DocumentReport,
-) -> Option<String> {
-    textvn_session::document_apply_safe(original, report)
+) -> Option<(String, u64)> {
+    let mask: Vec<bool> = report
+        .edits
+        .iter()
+        .map(|e| e.auto_fixable && e.replacement.is_some())
+        .collect();
+    textvn_session::apply_checked_with_mask(original, report, original, &mask)
+        .ok()
+        .map(|r| (r.text, r.fixes_applied))
 }
 
-/// Áp dụng riêng mục sửa thứ `index` trong [`textvn_session::DocumentReport`].
+/// Áp dụng riêng mục sửa thứ `index` (một nguồn [`textvn_session::apply_checked_with_mask`]);
+/// trả `(văn bản đã sửa, số lỗi thực áp)`.
 pub fn apply_document_selection_single(
     original: &str,
     report: &textvn_session::DocumentReport,
     index: usize,
-) -> Option<String> {
-    if report.status != textvn_session::DocumentStatus::Ok || index >= report.edits.len() {
+) -> Option<(String, u64)> {
+    if index >= report.edits.len() {
         return None;
     }
-    let mut flags = vec![false; report.edits.len()];
-    flags[index] = true;
-    let fixed = report.apply_selected(original, &flags);
-    (fixed != original).then_some(fixed)
+    let mut mask = vec![false; report.edits.len()];
+    mask[index] = true;
+    textvn_session::apply_checked_with_mask(original, report, original, &mask)
+        .ok()
+        .map(|r| (r.text, r.fixes_applied))
 }
 
 /// SEL-3a: kiểm tra toàn văn bản bôi đen qua `textvn_session::document_check_with`
@@ -991,7 +1002,8 @@ pub fn fix_document_selection_text(
     personal_corrections: Vec<(String, String)>,
 ) -> Option<String> {
     let checked = check_document_selection(text, auto_capitalize, personal_corrections)?;
-    apply_document_selection_fix_all(&checked.original, &checked.report)
+    // CUAS ghi qua job bất đồng bộ (không biết chắc đã ghi) ⇒ chưa đếm `sel_fixes` ở đường này (SEL-5b).
+    apply_document_selection_fix_all(&checked.original, &checked.report).map(|(text, _)| text)
 }
 
 #[cfg(windows)]
@@ -1123,15 +1135,26 @@ mod tests {
         assert_eq!(checked.view.total_issues, checked.report.edits.len());
         assert!(checked.view.hidden_count() >= 1);
 
-        let fixed_all =
+        let (fixed_all, n_all) =
             apply_document_selection_fix_all(&checked.original, &checked.report).expect("fix all");
         assert!(fixed_all.contains("🚀 Tôi đi học rất vui"));
         assert!(fixed_all.contains("Buổi chiều tôi lại quay về"));
         assert!(fixed_all.contains("https://example.com/a.b"));
+        // SEL-5b: số lỗi thực áp = số mục an toàn có thay thế khác bản gốc (một nguồn session).
+        let safe_n = checked
+            .report
+            .edits
+            .iter()
+            .filter(|e| e.auto_fixable && e.replacement.as_deref().is_some_and(|r| r != e.original))
+            .count() as u64;
+        assert_eq!(n_all, safe_n);
+        assert!(n_all >= 2);
 
         // Áp từng mục (index 0) chỉ sửa lỗi 0, giữ nguyên lỗi ở đoạn sau.
-        let fixed_one = apply_document_selection_single(&checked.original, &checked.report, 0)
-            .expect("fix single");
+        let (fixed_one, n_one) =
+            apply_document_selection_single(&checked.original, &checked.report, 0)
+                .expect("fix single");
+        assert_eq!(n_one, 1, "SEL-5b: một mục ⇒ đếm đúng 1");
         assert!(fixed_one.contains("🚀 Tôi đi học rất vui"));
         assert!(fixed_one.contains("buổi chiều tôi tôi"));
         assert!(apply_document_selection_single(&checked.original, &checked.report, 999).is_none());

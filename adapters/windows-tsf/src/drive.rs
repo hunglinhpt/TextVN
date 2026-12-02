@@ -50,6 +50,24 @@ impl Drive {
             .host_mut()
             .map_or_else(|| "{}".to_owned(), |h| h.engine_mut().style_drain_json())
     }
+
+    /// SEL-5b (G19a): cộng `n` lỗi vừa áp từ kiểm tra vùng chọn vào Dream RSI của engine TRONG session —
+    /// đi ra khay qua cùng drain (`rsi_delta.sel_fixes`) như mọi bộ đếm (cùng thân với
+    /// `ime_session_note_sel_fixes` của Linux/macOS — G22).
+    pub fn note_sel_fixes(&mut self, n: u64) {
+        if let Some(h) = self.session.host_mut() {
+            h.engine_mut().note_sel_fixes(n);
+        }
+    }
+
+    /// E142 (G19): ghi cặp sai→đúng người dùng vừa CHẤP NHẬN (Trợ lý / kiểm tra vùng chọn) vào engine
+    /// TRONG session — engine duy nhất được drain lên khay (E130). Trước đây ghi vào engine cũ
+    /// (`EngineSession`, không còn drain) ⇒ cặp sửa bị mất.
+    pub fn style_note_correction(&mut self, from: &str, to: &str) {
+        if let Some(h) = self.session.host_mut() {
+            h.engine_mut().style_note_correction(from, to);
+        }
+    }
 }
 
 /// R2-120h/E130: phím nào được đếm cho nhịp drain dữ liệu học (mỗi 20 phím) — chữ in được và Backspace không kèm
@@ -253,6 +271,28 @@ mod tests {
             .collect();
         assert!(text.starts_with("việt"), "{sp:?}");
         assert_eq!(sp.preedit_after, Some(Vec::new()));
+    }
+
+    /// SEL-5b + E142 (G19): lỗi đã sửa qua kiểm tra vùng chọn và cặp sai→đúng người dùng chấp nhận phải
+    /// tới drain của engine TRONG session (engine duy nhất lên khay). Dương: đếm + cặp có trong drain;
+    /// âm: n = 0 / chuỗi rỗng không tạo drain; biên: drain xong thì sạch.
+    #[test]
+    fn sel5b_e142_sel_fixes_va_cap_sua_toi_drain_session() {
+        let mut d = drive();
+        d.note_sel_fixes(0);
+        assert_eq!(d.style_drain_json(), "{}", "n = 0 không tạo drain");
+        d.note_sel_fixes(2);
+        d.style_note_correction("toi", "tôi");
+        let json = d.style_drain_json();
+        assert!(
+            json.contains("\"rsi_delta\":{") && json.contains("\"sel_fixes\":2"),
+            "{json}"
+        );
+        assert!(
+            json.contains("\"from\":\"toi\"") && json.contains("\"to\":\"tôi\""),
+            "E142: cặp sửa phải vào drain của session: {json}"
+        );
+        assert_eq!(d.style_drain_json(), "{}", "drain xong phải sạch");
     }
 
     /// E130 (G19): từ gõ qua session phải tới được hàng chờ lưu (drain) — trước SF-23b TSF chỉ drain engine của

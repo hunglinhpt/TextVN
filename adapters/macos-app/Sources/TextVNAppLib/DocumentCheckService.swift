@@ -221,7 +221,8 @@ public struct DocumentEditItem: Identifiable, Equatable {
 public enum DocumentCheckOutcome: Equatable {
     case clean
     case tooLong(totalChars: UInt32, limit: UInt32)
-    case hasEdits(edits: [DocumentEditItem], safeFixed: String?)
+    /// `safeFixes` (SEL-5b): số lỗi `safeFixed` thực áp (`fixes_applied` của C ABI) — Dream RSI `sel_fixes`.
+    case hasEdits(edits: [DocumentEditItem], safeFixed: String?, safeFixes: UInt64)
     case failed(code: Int32)
 }
 
@@ -289,8 +290,8 @@ public enum DocumentCheckEngine {
             return .clean
         }
 
-        let safeFixed = applyReport(report: report, selectedFlags: nil, safeOnly: true)
-        return .hasEdits(edits: edits, safeFixed: safeFixed)
+        let safe = applyReport(report: report, current: utf8, selectedFlags: nil, safeOnly: true)
+        return .hasEdits(edits: edits, safeFixed: safe?.text, safeFixes: safe?.fixes ?? 0)
     }
 
     public static func applySelected(
@@ -302,9 +303,30 @@ public enum DocumentCheckEngine {
         maxChars: UInt32 = UInt32(IME_DOCUMENT_MAX_CHARS),
         spellProvider: AppSpellProvider? = nil
     ) -> String? {
+        applySelectedCounted(
+            text,
+            selectedFlags: selectedFlags,
+            autoCapitalize: autoCapitalize,
+            fragmentStart: fragmentStart,
+            includeSuggestions: includeSuggestions,
+            maxChars: maxChars,
+            spellProvider: spellProvider
+        )?.text
+    }
+
+    /// SEL-5b: như `applySelected`, kèm số lỗi thực áp (`fixes_applied` của C ABI SEL-5) cho Dream RSI.
+    public static func applySelectedCounted(
+        _ text: String,
+        selectedFlags: [Bool],
+        autoCapitalize: Bool = false,
+        fragmentStart: Bool = false,
+        includeSuggestions: Bool = true,
+        maxChars: UInt32 = UInt32(IME_DOCUMENT_MAX_CHARS),
+        spellProvider: AppSpellProvider? = nil
+    ) -> (text: String, fixes: UInt64)? {
         let utf8 = Array(text.utf8)
         if utf8.isEmpty || selectedFlags.isEmpty || selectedFlags.allSatisfy({ !$0 }) {
-            return text
+            return (text, 0)
         }
 
         var flags: UInt32 = 0
@@ -331,7 +353,7 @@ public enum DocumentCheckEngine {
         defer { ime_document_report_free(report) }
 
         let bytes = selectedFlags.map { UInt8($0 ? 1 : 0) }
-        return applyReport(report: report, selectedFlags: bytes, safeOnly: false)
+        return applyReport(report: report, current: utf8, selectedFlags: bytes, safeOnly: false)
     }
 
     private static func withOptionalSpellStruct<R>(
@@ -388,50 +410,52 @@ public enum DocumentCheckEngine {
         )
     }
 
+    /// SEL-5/SEL-5b: áp qua MỘT nguồn `ime_document_report_apply_checked` — đối chiếu D12 `current` với bản đã
+    /// kiểm (Services: chính chữ trên pasteboard) và trả số lỗi thực áp (`fixes_applied`) cho Dream RSI.
     private static func applyReport(
         report: OpaquePointer,
+        current: [UInt8],
         selectedFlags: [UInt8]?,
         safeOnly: Bool
-    ) -> String? {
+    ) -> (text: String, fixes: UInt64)? {
         let safeInt: Int32 = safeOnly ? 1 : 0
         var needed = 0
+        var fixes: UInt64 = 0
 
-        let rc1: Int32 = {
-            if let selectedFlags, !selectedFlags.isEmpty {
-                return selectedFlags.withUnsafeBufferPointer { flagsPtr in
-                    ime_document_report_apply(
-                        report, flagsPtr.baseAddress, selectedFlags.count, safeInt, nil, 0, &needed
-                    )
+        func call(_ out: UnsafeMutablePointer<UInt8>?, _ cap: Int, _ outLen: inout Int) -> Int32 {
+            current.withUnsafeBufferPointer { cur in
+                if let selectedFlags, !selectedFlags.isEmpty {
+                    return selectedFlags.withUnsafeBufferPointer { flagsPtr in
+                        ime_document_report_apply_checked(
+                            report,
+                            cur.baseAddress, cur.count,
+                            flagsPtr.baseAddress, selectedFlags.count,
+                            safeInt,
+                            out, cap,
+                            &outLen,
+                            &fixes
+                        )
+                    }
                 }
+                return ime_document_report_apply_checked(
+                    report, cur.baseAddress, cur.count, nil, 0, safeInt, out, cap, &outLen, &fixes
+                )
             }
-            return ime_document_report_apply(report, nil, 0, safeInt, nil, 0, &needed)
-        }()
+        }
 
+        let rc1 = call(nil, 0, &needed)
         guard rc1 == IME_ERR_BUFFER else { return nil }
         if needed == 0 {
-            return ""
+            return ("", fixes)
         }
 
         var outBuf = [UInt8](repeating: 0, count: needed)
         var written = 0
         let rc2: Int32 = outBuf.withUnsafeMutableBufferPointer { outPtr in
-            if let selectedFlags, !selectedFlags.isEmpty {
-                return selectedFlags.withUnsafeBufferPointer { flagsPtr in
-                    ime_document_report_apply(
-                        report,
-                        flagsPtr.baseAddress, selectedFlags.count,
-                        safeInt,
-                        outPtr.baseAddress, outPtr.count,
-                        &written
-                    )
-                }
-            }
-            return ime_document_report_apply(
-                report, nil, 0, safeInt, outPtr.baseAddress, outPtr.count, &written
-            )
+            call(outPtr.baseAddress, outPtr.count, &written)
         }
         guard rc2 == IME_OK, written <= outBuf.count else { return nil }
-        return String(decoding: outBuf[..<written], as: UTF8.self)
+        return (String(decoding: outBuf[..<written], as: UTF8.self), fixes)
     }
 }
 
@@ -595,15 +619,19 @@ public final class TextVNServicesProvider: NSObject {
     private let spellProvider: AppSpellProvider?
     private let maxChars: UInt32
     private let previewHandler: PreviewHandler?
+    /// SEL-5b: `config.json` nhận Dream RSI `sel_fixes` (`ime_style_add_sel_fixes`). `nil` = không đếm (test).
+    private let statsURL: URL?
 
     public init(
         spellProvider: AppSpellProvider? = nil,
         maxChars: UInt32 = UInt32(IME_DOCUMENT_MAX_CHARS),
-        previewHandler: PreviewHandler? = nil
+        previewHandler: PreviewHandler? = nil,
+        statsURL: URL? = nil
     ) {
         self.spellProvider = spellProvider
         self.maxChars = maxChars
         self.previewHandler = previewHandler
+        self.statsURL = statsURL
         super.init()
     }
 
@@ -633,13 +661,13 @@ public final class TextVNServicesProvider: NSObject {
         case let .tooLong(_, limit):
             error.pointee = "Văn bản vượt quá giới hạn \(limit) ký tự của TextVN." as NSString
             return
-        case let .hasEdits(edits, safeFixed):
-            let fixedText: String?
+        case let .hasEdits(edits, safeFixed, safeFixes):
+            let result: (text: String, fixes: UInt64)?
             if let handler = previewHandler {
                 guard let flags = handler(edits) else {
                     return
                 }
-                fixedText = DocumentCheckEngine.applySelected(
+                result = DocumentCheckEngine.applySelectedCounted(
                     text,
                     selectedFlags: flags,
                     autoCapitalize: false,
@@ -649,15 +677,28 @@ public final class TextVNServicesProvider: NSObject {
                     spellProvider: spellProvider
                 )
             } else {
-                // D7 + G22: không có xem trước CHỈ áp mục an toàn (cùng nguồn `document_apply_safe`).
-                fixedText = safeFixed
+                // D7 + G22: không có xem trước CHỈ áp mục an toàn (cùng nguồn `apply_checked`).
+                result = safeFixed.map { ($0, safeFixes) }
             }
 
-            guard let updated = fixedText, updated != text else {
+            guard let result, result.text != text else {
                 return
             }
             pboard.clearContents()
-            pboard.setString(updated, forType: .string)
+            pboard.setString(result.text, forType: .string)
+            noteSelFixes(result.fixes)
+        }
+    }
+
+    /// SEL-5b (G19a): đếm lỗi đã sửa SAU khi văn bản đã sửa được trả về app — cộng thẳng vào `config.json`
+    /// (app không có engine) bằng cùng luật gộp drain của engine.
+    private func noteSelFixes(_ n: UInt64) {
+        guard n > 0, let statsURL else {
+            return
+        }
+        let path = Array(statsURL.path.utf8)
+        _ = path.withUnsafeBufferPointer { buf in
+            ime_style_add_sel_fixes(buf.baseAddress, buf.count, n)
         }
     }
 }

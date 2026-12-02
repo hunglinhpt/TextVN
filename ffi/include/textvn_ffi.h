@@ -297,6 +297,10 @@ int32_t      ime_style_note_correction(ime_instance *inst,
 int32_t      ime_style_profile_drain(ime_instance *inst,
                                      uint8_t *out_buf, size_t buf_len,
                                      size_t *out_len);
+/* SEL-5b (G19a) — nơi KHÔNG có engine (app macOS, Services menu) cộng n lỗi vừa sửa qua kiểm tra vùng
+ * chọn vào style_profile.rsi.sel_fixes của config.json ở path_utf8: đọc bản trên đĩa, gộp bằng cùng
+ * luật drain của engine, ghi nguyên tử. n = 0 / chưa có config / tự học tắt ⇒ IME_OK, không ghi. */
+int32_t      ime_style_add_sel_fixes(const uint8_t *path_utf8, size_t path_len, uint64_t n);
 /* R2-152 — lưu pending vào file config.json (macOS/Linux, không có tray): ghi nguyên tử,
  * 0600; pending chỉ xoá sau khi ghi xong. Không có gì để lưu cũng trả IME_OK. */
 int32_t      ime_style_profile_persist(ime_instance *inst,
@@ -430,6 +434,12 @@ int32_t      ime_session_set_spell_provider(ime_session *s, const ime_os_spell_v
 /* SF-18 (G19): lưu hồ sơ học của engine trong session vào config.json ở path (UTF-8) — cùng thân với
  * ime_style_profile_persist. Session không có engine ⇒ IME_OK. */
 int32_t      ime_session_style_persist(ime_session *s, const uint8_t *path, size_t path_len);
+/* SEL-5b (G19a): cộng n lỗi vừa áp từ kiểm tra vùng chọn (xem trước SEL-5 / sửa an toàn) vào Dream RSI
+ * của engine — gọi SAU khi chèn văn bản đã sửa thành công, n = *out_fixes_applied của
+ * ime_document_report_apply_checked. Xuất qua drain (rsi_delta.sel_fixes); chỉ đếm (G8).
+ * Session không có engine ⇒ IME_OK. Bản _note_sel_fixes cho adapter còn dùng ime_instance. */
+int32_t      ime_session_note_sel_fixes(ime_session *s, uint64_t n);
+int32_t      ime_note_sel_fixes(ime_instance *inst, uint64_t n);
 /* LOOP-1 (P0-8 §7): đường chậm — bật thì Timer kiểm câu chỉ xếp việc; adapter gọi poll lúc rảnh với
  * ngân sách µs (chi phí khai báo). pending (NULL được) = còn việc chờ. Lệnh ghi vào out như ime_session_event. */
 int32_t      ime_session_set_idle_poll(ime_session *s, int32_t on);

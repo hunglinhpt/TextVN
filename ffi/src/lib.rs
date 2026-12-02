@@ -1756,6 +1756,42 @@ pub extern "C" fn ime_style_profile_drain(
     IME_OK
 }
 
+/// SEL-5b (G19a) — nơi KHÔNG có engine (app macOS: Services menu chạy trong tiến trình app) cộng `n` lỗi vừa
+/// sửa qua kiểm tra vùng chọn thẳng vào `style_profile.rsi.sel_fixes` của `config.json` ở `path_utf8`: đọc
+/// bản đang có trên đĩa rồi gộp bằng ĐÚNG `merge_style_drain` (drain `{"rsi_delta":{"sel_fixes":n}}` — G22,
+/// cùng luật với engine), ghi nguyên tử — không ghi đè phần học IMK vừa lưu. `n = 0`, chưa có config, tự học
+/// đang tắt hoặc config hỏng ⇒ `IME_OK`, không ghi. Lỗi ghi ⇒ `IME_ERR_INTERNAL`.
+#[no_mangle]
+pub extern "C" fn ime_style_add_sel_fixes(path_utf8: *const u8, path_len: usize, n: u64) -> i32 {
+    if path_utf8.is_null() {
+        return IME_ERR_INVALID_ARG;
+    }
+    let path = unsafe { slice::from_raw_parts(path_utf8, path_len) };
+    let Ok(path) = std::str::from_utf8(path) else {
+        return IME_ERR_INVALID_ARG;
+    };
+    if n == 0 {
+        return IME_OK;
+    }
+    let ok = guarded(|| {
+        let path = std::path::Path::new(path);
+        let config = match std::fs::read_to_string(path) {
+            Ok(c) => c,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return true,
+            Err(_) => return false,
+        };
+        let drain = format!("{{\"rsi_delta\":{{\"sel_fixes\":{n}}}}}");
+        let Some(merged) = textvn_config::merge_style_drain(&config, &drain) else {
+            return true;
+        };
+        textvn_config::doc::atomic_write(path, merged.as_bytes()).is_ok()
+    });
+    match ok {
+        Some(true) => IME_OK,
+        _ => IME_ERR_INTERNAL,
+    }
+}
+
 /// R2-152 — lưu dữ liệu học pending vào file `config.json` ở `path_utf8`: đường lưu của
 /// macOS/Linux (Windows gộp ở tray). Ghi nguyên tử, quyền 0600 (`config::doc::atomic_write`);
 /// pending chỉ bị xoá **sau khi** ghi xong, ghi lỗi thì lần sau thử lại.
@@ -1785,7 +1821,12 @@ pub extern "C" fn ime_style_profile_persist(
 /// G22). Không có gì mới / chưa có config ⇒ `true` (không ghi). `false` = lỗi đọc/ghi (phần chờ giữ nguyên).
 pub(crate) fn persist_style_profile(engine: &mut textvn_core::Engine, path: &str) -> bool {
     let drain = engine.style_peek_json();
-    if !drain.contains("\"word\"") && !drain.contains("\"from\"") {
+    // SEL-5b: lỗi vừa sửa từ kiểm tra vùng chọn (sự kiện hiếm) cũng đủ lý do ghi — nếu không,
+    // `sel_fixes` chỉ xuống đĩa khi tình cờ có từ học được cùng lượt.
+    if !drain.contains("\"word\"")
+        && !drain.contains("\"from\"")
+        && textvn_config::parse_style_rsi_delta(&drain).sel_fixes == 0
+    {
         return true;
     }
     let path = std::path::Path::new(path);
@@ -2019,6 +2060,27 @@ pub extern "C" fn ime_session_style_persist(
     path_len: usize,
 ) -> i32 {
     session_abi::ime_session_style_persist_impl(s, path_utf8, path_len)
+}
+
+/// SEL-5b (G19a): cộng `n` lỗi vừa áp từ kiểm tra vùng chọn (bảng xem trước SEL-5 / sửa an toàn) vào
+/// Dream RSI của engine trong session — adapter gọi ngay sau khi chèn văn bản đã sửa thành công, với
+/// `fixes_applied` do `ime_document_report_apply_checked` trả. Chỉ đếm (G8).
+#[no_mangle]
+pub extern "C" fn ime_session_note_sel_fixes(s: *mut ime_session, n: u64) -> i32 {
+    session_abi::ime_session_note_sel_fixes_impl(s, n)
+}
+
+/// SEL-5b (G19a): như [`ime_session_note_sel_fixes`] cho adapter còn dùng `ime_instance`.
+#[no_mangle]
+pub extern "C" fn ime_note_sel_fixes(inst: *mut ime_instance, n: u64) -> i32 {
+    if inst.is_null() {
+        return IME_ERR_INVALID_ARG;
+    }
+    let inst = unsafe { &mut *inst };
+    match guarded(|| inst.engine.note_sel_fixes(n)) {
+        Some(()) => IME_OK,
+        None => IME_ERR_INTERNAL,
+    }
 }
 
 /// LOOP-1 phần 2b: bật/tắt đường chậm của session (adapter gọi `ime_session_poll_idle` lúc rảnh).
@@ -3577,6 +3639,96 @@ mod tests {
         std::fs::write(&path, cfg).unwrap();
         assert_eq!(ime_style_profile_persist(inst, p.as_ptr(), p.len()), 0);
         assert_eq!(std::fs::read_to_string(&path).unwrap(), cfg);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// SEL-5b (G19a) — `ime_note_sel_fixes` tới tận `config.json`: dương (chỉ có `sel_fixes`, không từ
+    /// học nào, vẫn được ghi và cộng dồn), âm (người dùng đã tắt tự học ⇒ không ghi; NULL ⇒ lỗi tham
+    /// số), biên (`n = 0` ⇒ không đụng tệp).
+    #[test]
+    fn sel5b_note_sel_fixes_toi_config_pnb() {
+        let dir = std::env::temp_dir().join(format!("textvn-sel5b-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("config.json");
+        let p = path.to_str().unwrap();
+        let read_sel = || {
+            textvn_config::parse_config(&std::fs::read_to_string(&path).unwrap())
+                .unwrap()
+                .style_profile
+                .rsi
+                .sel_fixes
+        };
+
+        // Dương: chỉ sel_fixes (không gõ chữ nào) vẫn xuống đĩa, lần sau cộng dồn.
+        let cfg = r#"{"config_version":1}"#;
+        std::fs::write(&path, cfg).unwrap();
+        let inst = new_default();
+        assert_eq!(ime_reload_config(inst, cfg.as_ptr(), cfg.len()), 0);
+        assert_eq!(ime_note_sel_fixes(inst, 2), IME_OK);
+        assert_eq!(ime_style_profile_persist(inst, p.as_ptr(), p.len()), 0);
+        assert_eq!(read_sel(), 2);
+        assert_eq!(ime_note_sel_fixes(inst, 3), IME_OK);
+        assert_eq!(ime_style_profile_persist(inst, p.as_ptr(), p.len()), 0);
+        assert_eq!(read_sel(), 5, "cộng dồn delta, không đếm đúp");
+
+        // Biên: n = 0 ⇒ không có gì mới ⇒ tệp giữ nguyên byte.
+        let before = std::fs::read(&path).unwrap();
+        assert_eq!(ime_note_sel_fixes(inst, 0), IME_OK);
+        assert_eq!(ime_style_profile_persist(inst, p.as_ptr(), p.len()), 0);
+        assert_eq!(std::fs::read(&path).unwrap(), before);
+        ime_instance_free(inst);
+
+        // Âm: người dùng đã tắt tự học (decided) ⇒ không ghi; NULL ⇒ IME_ERR_INVALID_ARG.
+        let off = r#"{"config_version":1,"style_profile":{"enabled":false,"decided":true}}"#;
+        std::fs::write(&path, off).unwrap();
+        let inst = new_default();
+        assert_eq!(ime_reload_config(inst, off.as_ptr(), off.len()), 0);
+        assert_eq!(ime_note_sel_fixes(inst, 4), IME_OK);
+        assert_eq!(ime_style_profile_persist(inst, p.as_ptr(), p.len()), 0);
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), off);
+        ime_instance_free(inst);
+        assert_eq!(
+            ime_note_sel_fixes(std::ptr::null_mut(), 1),
+            IME_ERR_INVALID_ARG
+        );
+        assert_eq!(
+            ime_session_note_sel_fixes(std::ptr::null_mut(), 1),
+            IME_ERR_INVALID_ARG
+        );
+
+        // ime_style_add_sel_fixes (app macOS, không engine): dương cộng dồn vào tệp, giữ khoá khác.
+        let with_word = r#"{"config_version":1,"method":"vni","style_profile":{"words":[{"word":"blorp","count":3}]}}"#;
+        std::fs::write(&path, with_word).unwrap();
+        assert_eq!(ime_style_add_sel_fixes(p.as_ptr(), p.len(), 3), IME_OK);
+        assert_eq!(ime_style_add_sel_fixes(p.as_ptr(), p.len(), 2), IME_OK);
+        let cfg = textvn_config::parse_config(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(cfg.style_profile.rsi.sel_fixes, 5);
+        assert_eq!(
+            cfg.style_profile.words[0].word, "blorp",
+            "không mất phần học có sẵn"
+        );
+        assert_eq!(cfg.method, textvn_config::Method::Vni, "giữ khoá khác");
+        // Biên: n = 0 ⇒ không đụng tệp; chưa có config ⇒ OK, không tạo tệp.
+        let before = std::fs::read(&path).unwrap();
+        assert_eq!(ime_style_add_sel_fixes(p.as_ptr(), p.len(), 0), IME_OK);
+        assert_eq!(std::fs::read(&path).unwrap(), before);
+        let missing = dir.join("khong-co.json");
+        let m = missing.to_str().unwrap();
+        assert_eq!(ime_style_add_sel_fixes(m.as_ptr(), m.len(), 1), IME_OK);
+        assert!(!missing.exists());
+        // Âm: tự học tắt ⇒ không ghi; NULL / UTF-8 hỏng ⇒ lỗi tham số.
+        std::fs::write(&path, off).unwrap();
+        assert_eq!(ime_style_add_sel_fixes(p.as_ptr(), p.len(), 1), IME_OK);
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), off);
+        assert_eq!(
+            ime_style_add_sel_fixes(std::ptr::null(), 0, 1),
+            IME_ERR_INVALID_ARG
+        );
+        let bad = [0xffu8, 0xfe];
+        assert_eq!(
+            ime_style_add_sel_fixes(bad.as_ptr(), bad.len(), 1),
+            IME_ERR_INVALID_ARG
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 

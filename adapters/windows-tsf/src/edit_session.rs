@@ -965,7 +965,7 @@ pub fn apply_assist_suggestion(
     if let (Some(range), Some(doc_rpt)) =
         (active.selection.as_ref(), active.document_report.as_ref())
     {
-        let Some(fixed) =
+        let Some((fixed, fixes)) =
             crate::assist::apply_document_selection_single(&active.sentence, doc_rpt, issue_index)
         else {
             return false;
@@ -976,8 +976,8 @@ pub fn apply_assist_suggestion(
                 .as_deref()
                 .filter(|s| !s.is_empty() && *s != edit.original)
             {
-                if let Ok(mut thread) = shared.thread.try_borrow_mut() {
-                    thread.engine.style_note_correction(&edit.original, repl);
+                if let Ok(mut drive) = shared.drive.try_borrow_mut() {
+                    drive.style_note_correction(&edit.original, repl);
                 }
             }
         }
@@ -987,6 +987,7 @@ pub fn apply_assist_suggestion(
             range,
             &active.sentence,
             &fixed,
+            fixes,
         );
     }
     // Số glyph cần xoá do **core** tính trên câu của ta (D27) — không tự đổi
@@ -1022,8 +1023,8 @@ pub fn apply_assist_suggestion(
             )
             .collect();
         let to: String = plan.replacement.iter().collect();
-        if let Ok(mut thread) = shared.thread.try_borrow_mut() {
-            thread.engine.style_note_correction(&from, &to);
+        if let Ok(mut drive) = shared.drive.try_borrow_mut() {
+            drive.style_note_correction(&from, &to);
         }
     }
     if let Some(range) = active.selection.clone() {
@@ -1034,12 +1035,14 @@ pub fn apply_assist_suggestion(
             .saturating_sub(plan.delete_chars);
         let head: String = active.sentence.chars().take(head_len).collect();
         let fixed = head + &plan.replacement.iter().collect::<String>();
+        // Đường cũ (vùng chọn ngắn, không qua SEL-1): đúng MỘT lỗi được áp.
         return crate::selection_check::request_apply_selection_fix(
             shared,
             &active.ctx,
             &range,
             &active.sentence,
             &fixed,
+            1,
         );
     }
     let session: ITfEditSession =
@@ -3059,7 +3062,7 @@ pub(crate) fn apply_sentence_fix_all(shared: &Rc<TsfShared>) {
     // (precondition: text vùng chọn vẫn bằng câu đã check — session tự kiểm).
     if let Some(range) = active.selection.clone() {
         if let Some(doc_rpt) = active.document_report.as_ref() {
-            if let Some(fixed) =
+            if let Some((fixed, fixes)) =
                 crate::assist::apply_document_selection_fix_all(&active.sentence, doc_rpt)
             {
                 crate::selection_check::request_apply_selection_fix(
@@ -3068,10 +3071,13 @@ pub(crate) fn apply_sentence_fix_all(shared: &Rc<TsfShared>) {
                     &range,
                     &active.sentence,
                     &fixed,
+                    fixes,
                 );
             }
             return;
         }
+        // Đường cũ (không qua SEL-1): sửa cả câu ⇒ không biết chính xác số lỗi đã áp ⇒ 0 (không thổi
+        // phồng `sel_fixes`, G19c); sửa một mục ⇒ đúng 1.
         let fixed = {
             let Ok(thread) = shared.thread.try_borrow() else {
                 return;
@@ -3079,7 +3085,7 @@ pub(crate) fn apply_sentence_fix_all(shared: &Rc<TsfShared>) {
             let glyph_len = |text: &str| thread.engine.glyph_len_of(text);
             if let Some(plan) = plan_sentence_user_fix(&active.sentence, &all_issues, glyph_len) {
                 let head: String = active.sentence.chars().take(plan.delete_from).collect();
-                Some(head + &plan.replacement.iter().collect::<String>())
+                Some((head + &plan.replacement.iter().collect::<String>(), 0))
             } else {
                 plan_fix(&active.view, active.view.selected, glyph_len).map(|plan| {
                     let head_len = active
@@ -3088,11 +3094,11 @@ pub(crate) fn apply_sentence_fix_all(shared: &Rc<TsfShared>) {
                         .count()
                         .saturating_sub(plan.delete_chars);
                     let head: String = active.sentence.chars().take(head_len).collect();
-                    head + &plan.replacement.iter().collect::<String>()
+                    (head + &plan.replacement.iter().collect::<String>(), 1)
                 })
             }
         };
-        let Some(fixed) = fixed else {
+        let Some((fixed, fixes)) = fixed else {
             return;
         };
         crate::selection_check::request_apply_selection_fix(
@@ -3101,6 +3107,7 @@ pub(crate) fn apply_sentence_fix_all(shared: &Rc<TsfShared>) {
             &range,
             &active.sentence,
             &fixed,
+            fixes,
         );
         return;
     }

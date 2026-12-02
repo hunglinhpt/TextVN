@@ -365,6 +365,8 @@ pub struct ApplySelectionFixSession {
     range: ITfRange,
     expect: String,
     fixed: String,
+    /// SEL-5b: số lỗi `fixed` chứa (Dream RSI `sel_fixes`, đếm khi `SetText` thành công; 0 = không đếm).
+    fixes: u64,
 }
 
 #[cfg(windows)]
@@ -375,6 +377,7 @@ impl ApplySelectionFixSession {
         range: ITfRange,
         expect: String,
         fixed: String,
+        fixes: u64,
     ) -> Self {
         Self {
             _guard: crate::class::ObjGuard::new(),
@@ -383,6 +386,7 @@ impl ApplySelectionFixSession {
             range,
             expect,
             fixed,
+            fixes,
         }
     }
 }
@@ -430,6 +434,12 @@ impl ApplySelectionFixSession {
             let wide: Vec<u16> = self.fixed.encode_utf16().collect();
             let ok = self.range.SetText(_ec, 0, &wide).is_ok();
             if ok {
+                // SEL-5b (G19a): chỉ đếm SAU khi văn bản đã sửa thật sự vào tài liệu.
+                if self.fixes > 0 {
+                    if let Ok(mut drive) = self.shared.drive.try_borrow_mut() {
+                        drive.note_sel_fixes(self.fixes);
+                    }
+                }
                 // F3 (audit v30): document đã đổi — buffer câu engine stale
                 // nếu vùng chọn đè lên phần engine tự gõ; reset như A2/A3.
                 self.shared.reset_engine();
@@ -475,7 +485,8 @@ pub fn request_selection_check(shared: &Rc<TsfShared>, ctx: &ITfContext) -> bool
     matches!(hr, Ok(code) if code.is_ok())
 }
 
-/// Yêu cầu áp sửa vùng chọn (gọi từ FixAll khi popup đến từ selection-check).
+/// Yêu cầu áp sửa vùng chọn (gọi từ FixAll khi popup đến từ selection-check). `fixes` = số lỗi
+/// `fixed` chứa — đếm vào Dream RSI `sel_fixes` khi `SetText` thành công (SEL-5b; 0 = không đếm).
 #[cfg(windows)]
 pub fn request_apply_selection_fix(
     shared: &Rc<TsfShared>,
@@ -483,6 +494,7 @@ pub fn request_apply_selection_fix(
     range: &ITfRange,
     expect: &str,
     fixed: &str,
+    fixes: u64,
 ) -> bool {
     let session: ITfEditSession = ApplySelectionFixSession::new(
         shared.clone(),
@@ -490,6 +502,7 @@ pub fn request_apply_selection_fix(
         range.clone(),
         expect.to_string(),
         fixed.to_string(),
+        fixes,
     )
     .into();
     // SAFETY: ctx hợp lệ trên thread UI.

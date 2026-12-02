@@ -156,4 +156,47 @@ final class DocumentCheckServiceTests: XCTestCase {
         XCTAssertNotNil(err)
         XCTAssertEqual(pboard.string(forType: .string), tooLongText)
     }
+
+    // MARK: - SEL-5b: Dream RSI `sel_fixes` (đếm lỗi đã sửa qua Services)
+
+    private func selFixes(in url: URL) -> UInt64? {
+        guard let data = try? Data(contentsOf: url),
+              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let profile = obj["style_profile"] as? [String: Any],
+              let rsi = profile["rsi"] as? [String: Any],
+              let n = rsi["sel_fixes"] as? NSNumber
+        else { return nil }
+        return n.uint64Value
+    }
+
+    func testServiceCountsSelFixesIntoConfigPNB() throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("textvn-sel5b-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let cfgURL = dir.appendingPathComponent("config.json")
+        let base = "{\"config_version\":1}"
+        try base.write(to: cfgURL, atomically: true, encoding: .utf8)
+        let spell = AppSpellProvider(isAvailableOverride: false)
+        let provider = TextVNServicesProvider(spellProvider: spell, previewHandler: nil, statsURL: cfgURL)
+        var err: NSString?
+
+        // Dương: lặp từ + dấu cách trước dấu chấm ⇒ 2 lỗi an toàn được áp và đếm.
+        let pboard = makeTestPasteboard(initial: "Tôi tôi đi học .")
+        provider.fixSpellingAndGrammar(pboard, userData: nil, error: &err)
+        XCTAssertEqual(pboard.string(forType: .string), "Tôi đi học.")
+        XCTAssertEqual(selFixes(in: cfgURL), 2)
+
+        // Âm: văn bản sạch ⇒ không áp, không đếm (giá trị giữ nguyên).
+        let clean = makeTestPasteboard(initial: "Tôi đi học.")
+        provider.fixSpellingAndGrammar(clean, userData: nil, error: &err)
+        XCTAssertEqual(selFixes(in: cfgURL), 2)
+
+        // Biên: không có statsURL ⇒ vẫn sửa nhưng không ghi tệp nào.
+        let noStats = TextVNServicesProvider(spellProvider: spell, previewHandler: nil)
+        let again = makeTestPasteboard(initial: "Tôi tôi đi học .")
+        noStats.fixSpellingAndGrammar(again, userData: nil, error: &err)
+        XCTAssertEqual(again.string(forType: .string), "Tôi đi học.")
+        XCTAssertEqual(selFixes(in: cfgURL), 2)
+    }
 }

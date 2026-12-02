@@ -308,9 +308,11 @@ static bool performSelectionCheck(TextVNState *st, bool assistEnabled) {
 
     char *fixed = nullptr;
     size_t fixed_len = 0;
+    uint64_t fixes = 0;
     const int auto_cap = lc_assist_auto_capitalize_enabled(&st->config);
-    const int changed = lc_document_fix_selection(
-        st->inst, text.data() + info.start_byte, info.byte_len, auto_cap, &fixed, &fixed_len);
+    const int changed = lc_document_fix_selection_counted(st->inst, text.data() + info.start_byte,
+                                                          info.byte_len, auto_cap, &fixed,
+                                                          &fixed_len, &fixes);
     if (!changed || !fixed) {
         return true; /* đọc được selection nhưng sạch — nuốt F7 */
     }
@@ -327,6 +329,10 @@ static bool performSelectionCheck(TextVNState *st, bool assistEnabled) {
     deleteSelectionRange(st->ic, static_cast<int>(info.del_offset),
                          static_cast<unsigned int>(info.char_len));
     st->ic->commitString(out);
+    /* SEL-5b (G19a): đếm lỗi đã sửa vào engine của SESSION (engine được lưu — cùng lớp E142). */
+    if (fixes > 0 && st->drive.session) {
+        (void)ime_session_note_sel_fixes(st->drive.session, fixes);
+    }
     ime_reset(st->inst);
     return true;
 }

@@ -379,9 +379,11 @@ static gboolean perform_selection_check(TextVNIbusEngine *self) {
 
     char *fixed = NULL;
     size_t fixed_len = 0;
+    uint64_t fixes = 0;
     const int auto_cap = lc_assist_auto_capitalize_enabled(&self->config);
-    const int changed = lc_document_fix_selection(self->inst, str + info.start_byte,
-                                                  info.byte_len, auto_cap, &fixed, &fixed_len);
+    const int changed = lc_document_fix_selection_counted(self->inst, str + info.start_byte,
+                                                          info.byte_len, auto_cap, &fixed,
+                                                          &fixed_len, &fixes);
     g_object_unref(text);
     if (!changed || !fixed) {
         return TRUE; /* đọc được selection nhưng không có sửa hợp lệ — nuốt F7 */
@@ -391,6 +393,11 @@ static gboolean perform_selection_check(TextVNIbusEngine *self) {
     ibus_engine_delete_surrounding_text(engine, (gint)info.del_offset, (guint)info.char_len);
     ibus_engine_commit_text(engine, ibus_text_new_from_string(fixed));
     free(fixed);
+    /* SEL-5b (G19a): đếm lỗi đã sửa vào engine của SESSION (engine duy nhất được lưu qua
+     * ime_session_style_persist — cùng lớp E142). */
+    if (fixes > 0 && self->drive.session) {
+        (void)ime_session_note_sel_fixes(self->drive.session, fixes);
+    }
     ime_reset(self->inst);
     return TRUE;
 }

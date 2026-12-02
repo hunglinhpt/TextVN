@@ -654,6 +654,23 @@ pub(crate) fn ime_session_style_persist_impl(
     }
 }
 
+/// SEL-5b (G19a): cộng `n` lỗi vừa áp từ kiểm tra vùng chọn vào Dream RSI của engine trong session —
+/// xuất qua drain (`rsi_delta.sel_fixes`) như mọi bộ đếm. Session không có engine ⇒ `IME_OK` (không làm gì).
+pub(crate) fn ime_session_note_sel_fixes_impl(s: *mut ime_session, n: u64) -> i32 {
+    if s.is_null() {
+        return IME_ERR_INVALID_ARG;
+    }
+    let s = unsafe { &mut *s };
+    match catch_unwind(AssertUnwindSafe(|| {
+        if let Some(h) = s.session.host_mut() {
+            h.engine_mut().note_sel_fixes(n);
+        }
+    })) {
+        Ok(()) => IME_OK,
+        Err(_) => IME_ERR_INTERNAL,
+    }
+}
+
 /// LOOP-1 phần 2b: adapter nhận gọi [`ime_session_poll_idle_impl`] lúc rảnh (`on != 0`) — việc tốn kém (kiểm câu
 /// lúc dừng gõ) rời đường phím. Mặc định tắt (hành vi cũ).
 pub(crate) fn ime_session_set_idle_poll_impl(s: *mut ime_session, on: i32) -> i32 {

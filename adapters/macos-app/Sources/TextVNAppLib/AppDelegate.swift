@@ -22,7 +22,9 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, IpcServerDelega
     /// SEL-2: macOS Services provider cho menu chuột phải ▸ Services.
     private lazy var servicesProvider = TextVNServicesProvider(
         spellProvider: AppSpellProvider.shared,
-        previewHandler: { edits in DocumentPreviewSheet.present(edits: edits) }
+        previewHandler: { edits in DocumentPreviewSheet.present(edits: edits) },
+        // SEL-5b (G19a): lỗi sửa qua Services cộng vào Dream RSI `sel_fixes` của config.json.
+        statsURL: TextVNConfig.defaultConfigURL()
     )
 
     private var isVietnameseMode: Bool = true {

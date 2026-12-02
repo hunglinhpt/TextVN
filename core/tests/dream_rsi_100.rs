@@ -115,11 +115,12 @@ fn d100_sweep_tab_accept_tich_luy() {
     // Drain JSON mang khối rsi khớp snapshot (adapter persist qua tray).
     let json = e.style_drain_json();
     let want = format!(
-        "\"rsi\":{{\"keys_typed\":{},\"accepts\":{},\"chars_saved\":{},\"savings_rate_pct\":{}}}",
+        "\"rsi\":{{\"keys_typed\":{},\"accepts\":{},\"chars_saved\":{},\"savings_rate_pct\":{},\"sel_fixes\":{}}}",
         s.keys_typed,
         s.accepts,
         s.chars_saved,
-        s.savings_rate_pct()
+        s.savings_rate_pct(),
+        s.sel_fixes
     );
     assert!(json.contains(&want), "drain thiếu/khớp khối rsi: {json}");
 }
@@ -348,7 +349,8 @@ fn d_savings_rate_cong_thuc() {
         DreamRsi {
             keys_typed: 100,
             accepts: 0,
-            chars_saved: 0
+            chars_saved: 0,
+            sel_fixes: 0
         }
         .savings_rate_pct(),
         0
@@ -357,7 +359,8 @@ fn d_savings_rate_cong_thuc() {
         DreamRsi {
             keys_typed: 90,
             accepts: 10,
-            chars_saved: 10
+            chars_saved: 10,
+            sel_fixes: 0
         }
         .savings_rate_pct(),
         10
@@ -366,7 +369,8 @@ fn d_savings_rate_cong_thuc() {
         DreamRsi {
             keys_typed: 0,
             accepts: 1,
-            chars_saved: 25
+            chars_saved: 25,
+            sel_fixes: 0
         }
         .savings_rate_pct(),
         100
@@ -376,6 +380,7 @@ fn d_savings_rate_cong_thuc() {
         keys_typed: u64::MAX,
         accepts: 1,
         chars_saved: u64::MAX,
+        sel_fixes: u64::MAX,
     };
     assert_eq!(big.savings_rate_pct(), 1);
 }

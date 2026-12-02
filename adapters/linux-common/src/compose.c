@@ -245,15 +245,22 @@ int lc_selection_slice(const char *text, unsigned cursor, unsigned anchor,
     return 1;
 }
 
-static int apply_document_report_alloc(const ime_document_report *rpt, int safe_only,
-                                       char **out_buf, size_t *out_len) {
+/* SEL-5b: áp qua MỘT nguồn `ime_document_report_apply_checked` (SEL-5 — D12 so `current` với bản đã kiểm,
+ * trả số lỗi thực áp cho Dream RSI `sel_fixes`). `current` = đúng đoạn chữ vừa kiểm (đọc lại trước khi ghi là
+ * việc của adapter — Fcitx5 recheck surrounding; xem lc_compose.h). */
+static int apply_document_report_alloc(const ime_document_report *rpt, const char *current,
+                                       size_t current_len, int safe_only, char **out_buf,
+                                       size_t *out_len, uint64_t *out_fixes) {
     size_t need = 0;
-    int32_t rc = ime_document_report_apply(rpt, NULL, 0, safe_only, NULL, 0, &need);
+    uint64_t fixes = 0;
+    int32_t rc = ime_document_report_apply_checked(rpt, (const uint8_t *)current, current_len, NULL,
+                                                   0, safe_only, NULL, 0, &need, &fixes);
     if (rc != IME_ERR_BUFFER || need >= SIZE_MAX) return 0;
     char *buf = (char *)malloc(need + 1u);
     if (!buf) return 0;
     size_t written = 0;
-    rc = ime_document_report_apply(rpt, NULL, 0, safe_only, (uint8_t *)buf, need, &written);
+    rc = ime_document_report_apply_checked(rpt, (const uint8_t *)current, current_len, NULL, 0,
+                                           safe_only, (uint8_t *)buf, need, &written, &fixes);
     if (rc != IME_OK || written > need) {
         free(buf);
         return 0;
@@ -261,13 +268,22 @@ static int apply_document_report_alloc(const ime_document_report *rpt, int safe_
     buf[written] = '\0';
     *out_buf = buf;
     *out_len = written;
+    if (out_fixes) *out_fixes = fixes;
     return 1;
 }
 
 int lc_document_fix_selection(const ime_instance *inst, const char *text, size_t len,
                               int auto_capitalize, char **out_utf8, size_t *out_len) {
+    return lc_document_fix_selection_counted(inst, text, len, auto_capitalize, out_utf8, out_len,
+                                             NULL);
+}
+
+int lc_document_fix_selection_counted(const ime_instance *inst, const char *text, size_t len,
+                                      int auto_capitalize, char **out_utf8, size_t *out_len,
+                                      uint64_t *out_fixes) {
     if (out_utf8) *out_utf8 = NULL;
     if (out_len) *out_len = 0;
+    if (out_fixes) *out_fixes = 0;
     if (!text || len == 0 || !out_utf8 || !out_len) return 0;
 
     ime_document_policy_v1 pol;
@@ -292,11 +308,13 @@ int lc_document_fix_selection(const ime_instance *inst, const char *text, size_t
 
     char *buf = NULL;
     size_t written = 0;
-    if (apply_document_report_alloc(rpt, 1, &buf, &written)) {
+    uint64_t fixes = 0;
+    if (apply_document_report_alloc(rpt, text, len, 1, &buf, &written, &fixes)) {
         if (written != len || memcmp(buf, text, len) != 0) {
             ime_document_report_free(rpt);
             *out_utf8 = buf;
             *out_len = written;
+            if (out_fixes) *out_fixes = fixes;
             return 1;
         }
         free(buf);

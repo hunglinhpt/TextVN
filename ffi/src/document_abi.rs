@@ -389,6 +389,68 @@ mod tests {
         ime_document_report_get_edit, ime_document_report_summary, IME_ASSIST_KIND_SPELLING,
     };
 
+    /// SEL-5b: đúng chuỗi lệnh `lc_document_fix_selection_counted` (Linux) dùng — check với chính sách vùng
+    /// chọn rồi `ime_document_report_apply_checked(safe_only=1)` — trả đúng số lỗi thực áp (dương 2, âm
+    /// mơ hồ 0, biên vùng chọn đổi ⇒ STALE + 0).
+    #[test]
+    fn sel5b_apply_checked_tra_so_loi_cho_linux() {
+        let pol = ime_document_policy_v1 {
+            abi_version: IME_DOCUMENT_ABI_VERSION,
+            flags: IME_DOC_FLAG_FRAGMENT_START
+                | IME_DOC_FLAG_INCLUDE_SUGGESTIONS
+                | IME_DOC_FLAG_AUTO_CAPITALIZE,
+            max_chars: 0,
+        };
+        let check = |text: &str| {
+            let mut rpt: *mut ime_document_report = std::ptr::null_mut();
+            assert_eq!(
+                crate::ime_document_check_v1(
+                    text.as_ptr(),
+                    text.len(),
+                    &pol,
+                    std::ptr::null(),
+                    std::ptr::null(),
+                    &mut rpt
+                ),
+                IME_OK
+            );
+            rpt
+        };
+        let apply = |rpt, current: &str| {
+            let mut buf = vec![0u8; 256];
+            let (mut len, mut fixes) = (0usize, 999u64);
+            let rc = crate::ime_document_report_apply_checked(
+                rpt,
+                current.as_ptr(),
+                current.len(),
+                std::ptr::null(),
+                0,
+                1,
+                buf.as_mut_ptr(),
+                buf.len(),
+                &mut len,
+                &mut fixes,
+            );
+            buf.truncate(len);
+            (rc, String::from_utf8(buf).unwrap_or_default(), fixes)
+        };
+        // Dương: lặp từ + dấu cách trước dấu chấm ⇒ 2 lỗi an toàn.
+        let doc = "tôi tôi đi học .";
+        let rpt = check(doc);
+        let (rc, out, fixes) = apply(rpt, doc);
+        assert_eq!((rc, out.as_str(), fixes), (IME_OK, "tôi đi học.", 2));
+        // Biên: vùng chọn đổi lúc xem trước ⇒ STALE, không áp, 0 lỗi.
+        let (rc, _, fixes) = apply(rpt, "tôi tôi đi học");
+        assert_eq!((rc, fixes), (crate::IME_ERR_STALE_SELECTION, 0));
+        ime_document_report_free(rpt);
+        // Âm: chỉ có gợi ý mơ hồ (dấu phẩy cuối) ⇒ an toàn không áp gì ⇒ 0 lỗi.
+        let amb = "Tôi đi học,";
+        let rpt = check(amb);
+        let (rc, out, fixes) = apply(rpt, amb);
+        assert_eq!((rc, out.as_str(), fixes), (IME_OK, amb, 0));
+        ime_document_report_free(rpt);
+    }
+
     unsafe extern "C" fn test_spell_contains(
         _ctx: *mut std::ffi::c_void,
         word_utf8: *const c_char,

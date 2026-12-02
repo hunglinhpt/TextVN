@@ -18,6 +18,7 @@ biến sứ mệnh đó thành **số đo kiểm chứng được**:
 | `accepts` | Số lần user **nhận** prediction | Mỗi accept-point (bảng §2) |
 | `chars_saved` | Tổng ký tự user **không phải gõ** | Công thức theo từng đường accept (bảng §2) |
 | `savings_rate_pct()` | `chars_saved / (chars_saved + keys_typed) × 100` | Tính suy ra, saturating (không panic, không chia 0) |
+| `sel_fixes` (SEL-5b) | Số lỗi user **đã sửa** qua kiểm tra vùng chọn (SEL-1/SEL-5) | `Engine::note_sel_fixes(n)` — adapter gọi `ime_session_note_sel_fixes` / `ime_note_sel_fixes` SAU khi chèn văn bản đã sửa thành công, `n` = `fixes_applied` của `ime_document_report_apply_checked` (mục có `replacement ≠ original` thực áp). Bộ đếm **riêng**: không vào `accepts`/`chars_saved`/savings-rate (sửa lỗi ≠ tiết kiệm phím). Xuất qua drain `rsi_delta.sel_fixes`; lưu ở `style_profile.rsi.sel_fixes` |
 
 **"Dream"** = mục tiêu tiến hóa: bộ gõ tự học (P7) ngày càng đoán đúng ⇒
 savings-rate trên corpus **tăng dần qua các version**. Một tính năng mới

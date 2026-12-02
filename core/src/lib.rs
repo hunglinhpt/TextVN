@@ -956,6 +956,9 @@ pub struct DreamRsi {
     pub accepts: u64,
     /// Tổng ký tự không phải gõ nhờ prediction hoàn tất.
     pub chars_saved: u64,
+    /// SEL-5b: số lỗi người dùng đã sửa qua kiểm tra vùng chọn (SEL-1/SEL-5 — áp từ bảng xem
+    /// trước hoặc đường sửa an toàn). Chỉ đếm (G8); KHÔNG tính vào `savings_rate_pct`.
+    pub sel_fixes: u64,
 }
 
 impl DreamRsi {
@@ -1547,10 +1550,15 @@ impl Engine {
                 .dream_rsi
                 .chars_saved
                 .saturating_sub(self.rsi_reported.chars_saved),
+            sel_fixes: self
+                .dream_rsi
+                .sel_fixes
+                .saturating_sub(self.rsi_reported.sel_fixes),
         };
         let rejections_dirty = self.rejections.is_dirty();
         if self.style_pending.words.is_empty()
             && self.style_pending.corrections.is_empty()
+            && delta.sel_fixes == 0
             && delta.keys_typed == 0
             && delta.accepts == 0
             && delta.chars_saved == 0
@@ -1592,16 +1600,18 @@ impl Engine {
             .map(|((f, t), n)| format!("{{\"from\":\"{f}\",\"to\":\"{t}\",\"count\":{n}}}"))
             .collect();
         format!(
-            "{{\"words\":[{}],\"corrections\":[{}],\"rsi\":{{\"keys_typed\":{},\"accepts\":{},\"chars_saved\":{},\"savings_rate_pct\":{}}},\"rsi_delta\":{{\"keys_typed\":{},\"accepts\":{},\"chars_saved\":{}}}{}}}",
+            "{{\"words\":[{}],\"corrections\":[{}],\"rsi\":{{\"keys_typed\":{},\"accepts\":{},\"chars_saved\":{},\"savings_rate_pct\":{},\"sel_fixes\":{}}},\"rsi_delta\":{{\"keys_typed\":{},\"accepts\":{},\"chars_saved\":{},\"sel_fixes\":{}}}{}}}",
             words.join(","),
             corr.join(","),
             self.dream_rsi.keys_typed,
             self.dream_rsi.accepts,
             self.dream_rsi.chars_saved,
             self.dream_rsi.savings_rate_pct(),
+            self.dream_rsi.sel_fixes,
             delta.keys_typed,
             delta.accepts,
             delta.chars_saved,
+            delta.sel_fixes,
             rejections_json
         )
     }
@@ -1655,6 +1665,7 @@ impl Engine {
             keys_typed: self.rsi_reported.keys_typed.max(peeked.keys_typed),
             accepts: self.rsi_reported.accepts.max(peeked.accepts),
             chars_saved: self.rsi_reported.chars_saved.max(peeked.chars_saved),
+            sel_fixes: self.rsi_reported.sel_fixes.max(peeked.sel_fixes),
         };
         self.style_dream_consolidate(&words);
     }
@@ -1698,6 +1709,13 @@ impl Engine {
     /// P10 — Dream RSI: snapshot counters (không xóa — vĩnh viễn theo engine).
     pub fn dream_rsi_snapshot(&self) -> DreamRsi {
         self.dream_rsi
+    }
+
+    /// SEL-5b (G19a): ghi nhận `n` lỗi vừa được áp từ kiểm tra vùng chọn (bảng xem trước SEL-5 hoặc
+    /// đường sửa an toàn) — xuất qua `rsi_delta.sel_fixes` của drain như mọi bộ đếm Dream RSI, nơi
+    /// lưu (tray / `merge_style_drain`) cộng vào `style_profile.rsi.sel_fixes`. Chỉ đếm (G8).
+    pub fn note_sel_fixes(&mut self, n: u64) {
+        self.dream_rsi.sel_fixes = self.dream_rsi.sel_fixes.saturating_add(n);
     }
 
     /// P12: tìm kiếm emoji theo từ khóa song ngữ VI/EN không dấu và nhóm (`0` = Gần đây,
