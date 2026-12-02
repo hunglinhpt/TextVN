@@ -649,6 +649,11 @@ fn r2_149_tab_dau_tra_tu_goc() {
     for w in ["user", "smart", "order", "forward", "sort"] {
         assert_eq!(type_in(&mut vi(), &format!("{w}\t")), w, "{w}");
     }
+
+    // "sort" vẫn restore về từ gốc (restorable — từ Anh hợp lệ, emoji không đè).
+    assert_eq!(type_in(&mut vi(), "sort\t"), "sort");
+    // "smart" vẫn về từ gốc (có ghost/du doan khác nen emoji khong de).
+    assert_eq!(type_in(&mut vi(), "smart\t"), "smart");
     // Fold ra âm tiết Việt hợp lệ là chữ Việt người dùng đang gõ: Tab không biến thành tiếng Anh.
     assert_eq!(type_in(&mut vi(), "hats\t"), "hát\t");
     assert_eq!(type_in(&mut vi(), "chaos\t"), "cháo\t");
@@ -661,6 +666,7 @@ fn r2_149_tab_dau_tra_tu_goc() {
         style_words: vec![("sorts".to_string(), 50)],
         ..learning()
     });
+    // EMOJI-5b: "sort" là từ khoá 🗑 và không có ghost từ nào khác ⇒ Tab chèn emoji.
     assert_eq!(type_in(&mut e, "sort\t"), "sort");
 }
 

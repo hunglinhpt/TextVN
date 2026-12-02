@@ -155,16 +155,17 @@ giờ `12:30:00` / `std::fmt`), bảng chọn Ctrl+Alt+E (máy trạng thái chu
 - MRU + tần suất theo hồ sơ (đã có `EmojiMru`), cộng ngữ cảnh câu (từ trước `:` — "chúc mừng :" ⇒ 🎉 🥳), học không lưu nội
   dung câu (chỉ cặp từ-khoá ⇒ emoji trong hồ sơ, G8); Dream RSI đếm `accepts` + `chars_saved` cho emoji chọn từ gợi ý (G19).
 
-**EMOJI-5 · Chữ mờ (ghost) gợi ý emoji khi gõ cụm từ khớp từ khoá emoji (M, chủ repo 2026-12-01)**
-- Khi từ đang gõ (độ dài ≥ 2, đã fold không dấu) là **prefix của một từ khoá emoji** (trong `CATALOG.hay`), engine cung cấp
-  thêm **gợi ý emoji hiển thị bên cạnh** qua `Engine::emoji_ghost_hint()` (vd gõ `cuoi` ⇒ hint `🥰`, gõ `fire` ⇒ `🔥`);
-  adapter (candidate popup/ghost) hiển thị glyph này THÊM vào, **không đè chữ mờ dự đoán từ** (`peek_completion` không đổi —
-  R2-173 an toàn, Tab không bị emoji chiếm chỗ).
-- Một nguồn ở `core` (`emoji_catalog::emoji_ghost_for_prefix` + `Engine::emoji_ghost_hint`), adapter chỉ đọc thêm hint (G22).
-- Rào: không hiện trong math span, ô mật khẩu (secure), terminal, passthrough, đang duyệt vòng dự đoán (`last_predict`),
-  khi từ đang gõ là một phần của URL/đường dẫn/mã (`::`, `http`).
-- QA-PNB: dương (`cuoi`⇒🥰, `fire`⇒🔥, `ok`⇒👌), âm (từ không khớp, 1 ký tự, secure, math, URL, terminal), biên (đúng 2 ký tự;
-  prefix khớp nhiều emoji thì chọn deterministic: exact word trước, shortcode prefix trước, rồi entry đầu CATALOG);
+**EMOJI-5 · Gợi ý emoji "hiển thị thêm" khi gõ cụm từ khớp từ khoá emoji (M, chủ repo 2026-12-01; EMOJI-5b fix review CHAN-1/3)**
+- Khi từ đang gõ (độ dài ≥ 2, fold không dấu) là **prefix của một từ khoá emoji** (`CATALOG.hay`), engine cung cấp
+  **hint riêng** qua `Engine::emoji_ghost_hint()` (vd `cuoi` ⇒ 🥰, `fire` ⇒ 🔥) — adapter hiển thị glyph này THÊM bên cạnh
+  chữ mờ chính. `peek_completion` KHÔNG đổi (R2-173 an toàn), Tab không bị emoji chiếm chỗ; đường chọn bằng Tab sẽ
+  đến từ EMOJI-1 (candidate native sau `:`), không đè ghost ở đây.
+- CHAN-1: khớp CẢ chữ raw lẫn chữ hiển thị đã fold (gõ Telex `cuowif` → display `cười` → fold `cuoi` vẫn khớp).
+- CHAN-3: zero heap allocation trên đường gõ (`emoji_ghost_for_chars(&[char])`, fold vào buffer stack, p2 index key `[char; 2]`).
+- Rào: không ở math span, ô mật khẩu (secure), terminal, passthrough, đang duyệt vòng dự đoán (`last_predict`),
+  khi từ là phần URL/đường dẫn/mã (có `:`, bắt đầu `http`).
+- QA-PNB: dương (`cuoi`⇒🥰, `fire`⇒🔥, `ok`⇒👌, Telex `cuowif`⇒🥰), âm (1 ký tự, từ không khớp, secure, math, URL,
+  terminal), biên (đúng 2 ký tự; exact word trước, shortcode prefix trước, rồi entry đầu CATALOG — deterministic);
   kiểm tra `peek_completion` không đổi khi có hint.
 
 ### Ý tưởng tiếp theo (cần chủ repo duyệt trước khi lập thẻ)
