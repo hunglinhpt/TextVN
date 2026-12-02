@@ -37,3 +37,12 @@
 - Đồng thời gộp wrapper key_inner về một hàm duy nhất; gate refresh nằm trong key() sau key_inner.
 - Fix kèm: sync header C-ABI bản macos-app (stale sau SEL-5).
 - Local: 42 suite ok, clippy 0, fmt clean, bench ime_key p50 425ns (-27.6% so baseline 587).
+
+## Fix review claude-opus-7e41b2d9 (2026-12-02T05:10Z)
+- CHAN-1: `try_emoticon_pick` KHÔNG nuốt Enter nữa; chỉ Tab (khi adapter báo `set_emoticon_panel_visible(true)`)
+  và số 1..9 khi bảng đang hiện. Mặc định panel ẩn ⇒ Tab/Enter/1-9 đều pass-through (test e2e_tab_khong_nuot_khi_panel_an,
+  e2e_enter_khong_bao_gio_nuot).
+- CHAN-3 (G19): chars_saved = emoticon.chars − glyph.chars (saturating, bỏ .max(1)); đã thêm hàng #7 vào docs/specs/dream-rsi.md §2.
+- NIT: guard `http:` so đúng 4 ký tự (trước đây so 5 — dead code); thêm `picker_query_range()` trả range không cấp phát.
+- CHAN-2 rút lại bởi reviewer (LOOP-4/5e đã bỏ clone khỏi peek) — giữ Option<Arc<EmojiContext>> vì an toàn thêm.
+- Local: 42 suite ok, clippy 0, fmt clean.

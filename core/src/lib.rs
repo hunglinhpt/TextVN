@@ -538,6 +538,10 @@ pub struct Engine {
     recent: Vec<char>,
     /// EMOJI-2: gợi ý emoticon đang mở (None = không có).
     emoticon_suggest: Option<EmoticonSuggest>,
+    /// EMOJI-2 (CHAN-1 review): adapter báo bảng gợi ý emoticon đang HIỂN THỊ.
+    /// Mặc định `false` — khi không có adapter nào mở bảng thì engine KHÔNG chiếm
+    /// Tab/số/Enter vô hình; chỉ Tab khi bảng đang hiện, Enter luôn pass-through.
+    emoticon_panel_visible: bool,
     /// Đuôi text **Unicode** của document (ADR-013): buffer câu cho trợ lý ngữ pháp.
     ///
     /// Cap `SENTENCE_MAX` (256 ký tự Unicode). Luôn bật (D31) — chỉ đọc, không I/O.
@@ -1132,6 +1136,7 @@ impl Engine {
             word: buffer::Word::default(),
             recent: Vec::new(),
             emoticon_suggest: None,
+            emoticon_panel_visible: false,
             sentence: Vec::new(),
             sentence_widths: Vec::new(),
             last_predict: None,
@@ -1854,6 +1859,13 @@ impl Engine {
     /// Rào: ô mật khẩu / terminal / passthrough / math span; `:` dính chữ hai bên (`a:b`,
     /// `12:30` — giờ), `::` (C++/URL), và `http:` không mở picker.
     pub fn emoji_picker_query(&self) -> Option<String> {
+        let (a, b) = self.picker_query_range()?;
+        Some(self.recent[a..b].iter().collect())
+    }
+
+    /// EMOJI-1: range (start, end) của query picker trong `recent` — không cấp phát,
+    /// adapter đọc trực tiếp slice. Trả `None` nếu picker không mở.
+    pub fn picker_query_range(&self) -> Option<(usize, usize)> {
         if self.secure()
             || self.ctx.hint == strategy::IME_STRATEGY_PASSTHROUGH
             || self.ctx.field_role == strategy::IME_FIELD_TERMINAL
@@ -1876,8 +1888,8 @@ impl Engine {
         if colon > 0 && r[colon - 1] == ':' {
             return None; // :: (C++ scope / URL)
         }
-        if colon >= 5 && r[colon - 5..colon].iter().collect::<String>() == "http" {
-            return None;
+        if colon >= 4 && r[colon - 4..colon] == ['h', 't', 't', 'p'] {
+            return None; // http: / https: — URL
         }
         // dấu `:` này đã bị đóng thành cặp :word: (có `:` khác sau nó, giữa toàn word char) ⇒ đã inline
         if r[colon + 1..]
@@ -1891,7 +1903,7 @@ impl Engine {
         {
             return None;
         }
-        Some(r[colon + 1..].iter().collect())
+        Some((colon + 1, r.len()))
     }
 
     /// EMOJI-1 (core): danh sách gợi ý emoji cho picker đang mở (query = chuỗi sau `:`),
@@ -2928,13 +2940,25 @@ impl Engine {
         self.emoticon_suggest.as_ref().map_or(0, |s| s.len)
     }
 
+    /// EMOJI-2 (CHAN-1 review): adapter gọi khi bảng gợi ý emoticon hiện/ẩn.
+    /// Khi `false` (mặc định) engine không chiếm phím Tab/số — Tab/Enter/1-9 đi thẳng.
+    pub fn set_emoticon_panel_visible(&mut self, visible: bool) {
+        self.emoticon_panel_visible = visible;
+    }
+
     /// EMOJI-2: Tab/Enter chọn glyph đầu; phím số 1..=9 chọn glyph tương ứng — thay emoticon
     /// trong document bằng emoji (Replace). Phím khác ⇒ huỷ gợi ý, giữ nguyên chữ ASCII.
     fn try_emoticon_pick(&mut self, k: &KeyEvent) -> Option<Outcome> {
         if !k.key_down || k.is_injected {
             return None;
         }
-        let pick_idx: Option<usize> = if k.vk == keymap::vk::TAB || k.vk == keymap::vk::RETURN {
+        // CHAN-1 (review): KHÔNG chiếm phím vô hình — Enter luôn pass-through;
+        // chỉ Tab (glyph đầu) và số 1..9, và chỉ khi adapter đã mở bảng gợi ý.
+        if !self.emoticon_panel_visible {
+            self.emoticon_suggest = None;
+            return None;
+        }
+        let pick_idx: Option<usize> = if k.vk == keymap::vk::TAB {
             Some(0)
         } else if let Some(c) = k.printable() {
             match c.to_digit(10) {
@@ -2963,11 +2987,12 @@ impl Engine {
         self.emoji_mru.record(glyph);
         self.learn_emoji_context(glyph);
         self.dream_rsi.accepts = self.dream_rsi.accepts.saturating_add(1);
-        self.dream_rsi.chars_saved = self.dream_rsi.chars_saved.saturating_add(
-            (sug.len as u64)
-                .saturating_sub(glyph_chars.len() as u64)
-                .max(1),
-        );
+        // G19/CHAN-3: đúng công thức §2 (đường accept mới #7):
+        // chars_saved += emoticon.chars − glyph.chars (saturating, không max(1) thổi phồng)
+        self.dream_rsi.chars_saved = self
+            .dream_rsi
+            .chars_saved
+            .saturating_add((sug.len as u64).saturating_sub(glyph_chars.len() as u64));
         Some(Outcome {
             action: Action::Replace {
                 delete_count: sug.len,

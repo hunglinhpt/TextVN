@@ -186,6 +186,7 @@ fn e2e_emoticon_cung_hoc_ngu_canh() {
     let mut e = engine();
     let mut buf: Vec<char> = Vec::new();
     type_str(&mut e, &mut buf, "vui :D");
+    e.set_emoticon_panel_visible(true); // CHAN-1: chi pick khi adapter mo bang
     let k = KeyEvent::key_down(keymap::vk::TAB);
     let o = e.key(&k);
     apply(&mut buf, &o.action, &k);

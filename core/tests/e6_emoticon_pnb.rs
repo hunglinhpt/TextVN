@@ -126,6 +126,7 @@ fn e2e_go_xong_emoticon_mo_goi_y() {
 fn e2e_tab_thay_bang_glyph_dau() {
     let mut e = engine();
     let mut buf: Vec<char> = Vec::new();
+    e.set_emoticon_panel_visible(true); // CHAN-1: chi pick khi adapter mo bang
     type_str(&mut e, &mut buf, ":D");
     let a = press(&mut e, &mut buf, keymap::vk::TAB);
     assert!(
@@ -146,18 +147,40 @@ fn e2e_tab_thay_bang_glyph_dau() {
 }
 
 #[test]
-fn e2e_enter_chon_glyph_dau() {
+fn e2e_enter_khong_bao_gio_nuot() {
+    // CHAN-1 review: Enter trong app chat phai gui tin nhan — du panel dang hien
+    let mut e = engine();
+    e.set_emoticon_panel_visible(true);
+    let mut buf: Vec<char> = Vec::new();
+    type_str(&mut e, &mut buf, ":D");
+    let a = press(&mut e, &mut buf, keymap::vk::RETURN);
+    assert!(
+        matches!(a, Action::Pass),
+        "Enter phai pass-through khi co goi y emoticon: {a:?}"
+    );
+    assert_eq!(text(&buf), ":D", "Enter khong duoc thay bang emoji");
+}
+
+#[test]
+fn e2e_tab_khong_nuot_khi_panel_an() {
+    // CHAN-1: mac dinh panel an — Tab phai di thang, khong thay ':D'
     let mut e = engine();
     let mut buf: Vec<char> = Vec::new();
     type_str(&mut e, &mut buf, ":D");
-    press(&mut e, &mut buf, keymap::vk::RETURN);
-    assert_eq!(text(&buf), glyph_of("beaming"));
+    assert!(e.emoticon_suggestions().is_some());
+    let a = press(&mut e, &mut buf, keymap::vk::TAB);
+    assert!(
+        matches!(a, Action::Pass),
+        "Tab khi panel an phai pass-through: {a:?}"
+    );
+    assert_eq!(text(&buf), ":D");
 }
 
 #[test]
 fn e2e_so_chon_glyph_thu_n() {
     let mut e = engine();
     let mut buf: Vec<char> = Vec::new();
+    e.set_emoticon_panel_visible(true); // CHAN-1: chi pick khi adapter mo bang
     type_str(&mut e, &mut buf, ":D");
     char_key(&mut e, &mut buf, '3'); // glyph thứ 3 = joy
     assert_eq!(text(&buf), glyph_of("joy"));
@@ -168,6 +191,7 @@ fn e2e_emoticon_dai_hon_khop_truoc() {
     // gõ ":-)" — phải khớp ":-)" (dài 3) chứ không phải ":)" (dài 2)
     let mut e = engine();
     let mut buf: Vec<char> = Vec::new();
+    e.set_emoticon_panel_visible(true); // CHAN-1: chi pick khi adapter mo bang
     type_str(&mut e, &mut buf, ":-)");
     assert_eq!(e.emoticon_suggest_len(), 3);
     let sug = e.emoticon_suggestions().unwrap();
@@ -180,6 +204,7 @@ fn e2e_emoticon_dai_hon_khop_truoc() {
 fn e2e_goi_y_sau_ranh_gioi_co_dau_cach() {
     let mut e = engine();
     let mut buf: Vec<char> = Vec::new();
+    e.set_emoticon_panel_visible(true); // CHAN-1: chi pick khi adapter mo bang
     type_str(&mut e, &mut buf, "hello :D");
     assert!(e.emoticon_suggestions().is_some());
     press(&mut e, &mut buf, keymap::vk::TAB);

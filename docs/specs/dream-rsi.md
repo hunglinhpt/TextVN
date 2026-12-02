@@ -36,6 +36,7 @@ làm rate giảm = hồi quy chất lượng gợi ý = **không merge** (G19c).
 | 4 | Cycle candidate (không cộng `accepts` — cả vòng là một lượt nhận) | Tab/Ctrl+Space khi `last_predict` mở | `cand_mới.chars − max(glyphs_cand_cũ, glyphs_dài_nhất_đã_chèn)` (saturating — duyệt dài → ngắn → dài không tính hai lần) | `try_cycle_predict` |
 | 5 | Next-phrase | Ctrl+Space/Space sau ngữ cảnh nhiều từ | nguyên số glyph cụm engine chèn (`phrase_glyphs`) | `try_predict_next_phrase` |
 | 6 | **Chuỗi gợi ý (R2-173)** — Tab ngay sau khi nhận, còn cụm nối tiếp khoá ≥ 2 từ | Tab khi `last_predict` mở | ứng viên cũ chốt `accepted`; cụm mới cộng như #5 (`+1 accepts`, `+phrase_glyphs`) — Backspace ngay sau chỉ gỡ cụm mới | `try_chain_after_accept` → `try_predict_next_phrase` |
+| 7 | **Emoticon accept (EMOJI-2)** — Tab chọn glyph khi adapter đã mở bảng gợi ý emoticon (`emoticon_panel_visible`); Enter và số không bao giờ bị chiếm khi bảng ẩn | Tab (bảng emoticon đang hiện) | `emoticon.chars − glyph.chars` (saturating, KHÔNG max(1)) | `try_emoticon_pick` |
 
 **RSI-4 (ngưỡng tin cậy, 2026-11-29):** chữ mờ của #5 từ BẢNG TĨNH không vẽ ngay sau dấu cách người dùng tự gõ (đúng 0/~850 lần trên corpus) — trừ ngay sau khi nhận + một dấu cách (#6) và cụm CÁ NHÂN. Đường accept không đổi: Tab / Ctrl+Space vẫn nhận cụm theo yêu cầu (R2-120) và cộng Dream RSI như #5; chữ mờ đang hiện thì Tab chèn đúng nó (R2-173). Xem `coordination/changes/RSI-4.md`.
 
