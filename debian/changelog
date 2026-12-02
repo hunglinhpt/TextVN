@@ -1,3 +1,18 @@
+textvn (0.2.104-0ppa1) noble; urgency=medium
+
+  * SEL-5/5b: Selection check (Ctrl+Shift+F7) applies only safe fixes and
+    refuses when the selection changed meanwhile; applied fixes are counted
+    in Dream RSI (sel_fixes) on all three platforms.
+  * PRED-1/2: Ghost text shows only when confident (precision >= 35%) and
+    completes personal 2-4 word phrases from context (KSR gate >= 10%).
+  * ASSIST-1/SPELL-FB-1: Six-class Vietnamese confusion ranker and a
+    3-tier spell-check fallback chain (Hunspell/enchant/built-in).
+  * EMOJI-3/5: Full CLDR emoji catalog with Vietnamese keywords and an
+    emoji hint beside the ghost text (session C ABI).
+  * LOOP-5f: Zero allocations on the macOS IMK keystroke path.
+
+ -- Linh Bui Hung <hunglinhpt@gmail.com>  Wed, 02 Dec 2026 00:00:00 +0000
+
 textvn (0.2.103-0ppa1) noble; urgency=medium
 
   * SEL-1/4a: Check and fix spelling and grammar across the entire selected

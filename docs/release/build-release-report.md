@@ -13,6 +13,20 @@
 
 > **R2-163 (2026-11-22, vòng audit CI parity):** `ci-macos.yml` có path filter nhưng thiếu `math/**` — trong khi `textvn-math` là dependency của `textvn-core` và được compile vào staticlib macOS (`ffi -> core -> math`), nên một commit sửa math-only (vd `2ddbd771`) KHÔNG kích hoạt ci-macos → gap parity 3 nền tảng. FCA: thêm `"math/**"` vào cả `push` lẫn `pull_request` paths của `ci-macos.yml` (YAML parse ok). Từ commit này, mọi sửa đổi ở `math/` đều chạy đủ gate macOS. Cùng vòng: ci-linux báo `unused dependency textvn-ipc` ở `textvn-cli` (chỉ dùng trong khối `cfg(windows)` của `doctor.rs`) → chuyển sang `[target.'cfg(windows)'.dependencies]`; quét lại cả 4 target (linux, windows-msvc x64, darwin arm64/x64) bằng `cargo +nightly check --workspace --all-targets` không còn warning manifest nào.
 
+## Bản 0.2.104 — Gợi ý theo độ tự tin + cụm từ cá nhân (PRED-1/2) · 6 nhóm nhầm lẫn tiếng Việt (ASSIST-1) · chính tả dự phòng 3 tầng (SPELL-FB-1) · sửa vùng chọn an toàn được đếm 3 OS (SEL-5/5b, E142) · IMK 0 cấp phát (LOOP-5f) · emoji CLDR (EMOJI-3/5b-5d) · E137-E142 · BOARD-BAK (2026-12-02)
+
+| Hạng mục | Bằng chứng |
+|---|---|
+| Nội dung | Bản gộp G23 kể từ 0.2.103 (`coordination/changes/`): **PRED-1** (`687125a9`, `8ec2bb5b`), **PRED-2** (`2a6c8239`), **ASSIST-1** (`ee968498`), **SPELL-FB-1** (`6e34f077`, `dee88652`), **SEL-5** (`e5303588`), **E137-FIX** (`ce4585e8`) — antigravity-gemini-37c7c6bc; **SEL-5b + E142** (`cb0aa98b`), **LOOP-5f** (`dda0be0b`), **E139** (`7fba969b`), **BR-KEEP/R22** (`39740ad5`), **E137-TO/OBS** (`599c07c1`, `6b42ac0d`), **BOARD-BAK/R23 (E141)** (`0ad96b4f`), **EMOJI-5d** (`5459b403`), **E138-SCALE** (`2da31c9e`) — claude-opus-7e41b2d9; **EMOJI-3** (`a6109e30` …), **EMOJI-5/5b** (`2044e1cd`, `8ecac726`), **EMOJI-5c** (`4b276126`) — vibe-e59 |
+| Review chặt (`claude-opus-7e41b2d9`) | SEL-5: `[CHẶN G19a]` bộ đếm `sel_fixes` không nơi nào tăng + xem trước/`apply_checked` chưa OS nào dùng ⇒ sửa ở SEL-5b (3 OS) + phát hiện E142. EMOJI-5b: CHẶN-1/3 đạt sau 2 vòng. EMOJI-5c merge 0 review (E140 cùng lớp) — CHẶN còn lại (ABI chỉ trên `ime_instance`, adapter SF-23 không gọi được) ⇒ sửa ở EMOJI-5d. EMOJI-2/4 chưa duyệt — KHÔNG vào bản này |
+| Nghiệp vụ gõ & hiệu năng | `cargo xtask preflight` kiểm chứng đủ 4 corpus replay (`headless`/`win`/`tsf`/`mac`) + `trace-diff` (58 vết mac + 136 vết TSF) + `perf` không tụt; `loop5e_abi_alloc` 0 cấp phát Linux/IMK; tìm emoji < 50 µs |
+| Đo (gate A local) | `cargo xtask preflight` **36/36 PASS exit 0** (store-validate/homebrew SKIP local như mọi bản) · `cargo test --workspace` **2824 pass / 0 fail** (138 kết quả test) · `verify-abi` PASS (**79 export**, 198 hằng `IME_*`) · version-sync 15 chỗ = 0.2.104 |
+| KPI (B4c/B4d) | `perf/quality/0.2.104.json` (cùng corpus đánh giá 0.2.103): KSR 7,3 % → **12,5 %** (VI 13,8 % · EN 9,9 %), precision 17,6 % → **40,1 %**, nhiễu 2241 → **890**, accepts 395 → **549**, trợ lý recall 83,7 % → **98,0 %** FP 0, mã lỗi 284 → **289**, nợ 0, rò rỉ 0 — mọi KPI tăng hoặc giữ |
+| CI (B3) | (điền sau khi CI commit phát hành xanh) |
+| Phát hành | (điền sau B4b/B5/B6/B7) |
+| Homebrew / AUR / approved (B7b-d) | (điền sau publish) |
+| Ghi chú giới hạn | Chưa Authenticode/notarization. Hint emoji (EMOJI-5x) mới tới session/C ABI — adapter vẽ glyph ở bản sau. Bảng xem trước tick từng mục chỉ có trên macOS; Windows CUAS chưa đếm `sel_fixes`. Wayland headless (`gnome-wayland`, `kde-plasma-wayland`) vẫn exit 3 giới hạn phím ảo. Windows ARM64 gõ thật chưa kiểm ở CI (E89) |
+
 ## Bản 0.2.103 — Kiểm tra & sửa toàn văn bản bôi đen trên 3 OS (SEL-1/2/3a/4a) · 0 cấp phát session (LOOP-5d/5e) · E133/E134/E137 · AUTOBASE · COMPAT-3 (2026-12-02)
 
 | Hạng mục | Bằng chứng |

@@ -7,6 +7,190 @@ và dự án này tuân thủ [Semantic Versioning](https://semver.org/spec/v2.0
 
 ---
 
+## [0.2.104] — 2026-12-02
+
+> Release candidate — mọi file đã ký GPG + Sigstore; Windows chưa có Authenticode, macOS chưa
+> notarization (`docs/release/signing.md`). Bản gộp (G23) của mọi thay đổi kể từ 0.2.103 (`coordination/changes/`).
+
+**Gợi ý thông minh hơn hẳn, đo được bằng số: KSR 7,3 % → 12,5 %, precision chữ mờ 17,6 % → 40,1 %, nhiễu chữ mờ 2241 → 890,
+recall trợ lý tiếng Việt 83,7 % → 98,0 % với 0 báo nhầm** — chữ mờ chỉ hiện khi đủ tự tin (`PRED-1`), hoàn tất cụm từ cá
+nhân 2–4 từ theo ngữ cảnh (`PRED-2`), bộ xếp hạng 6 nhóm nhầm lẫn tiếng Việt (`ASSIST-1`), chuỗi kiểm chính tả dự phòng 3
+tầng (`SPELL-FB-1`). Kiểm tra vùng bôi đen áp sửa an toàn có chặn vùng chọn đã đổi và được đếm vào Dream RSI trên cả 3 OS
+(`SEL-5` / `SEL-5b`); đường IMK macOS 0 cấp phát khi gõ (`LOOP-5f`); danh mục emoji đầy đủ CLDR (`EMOJI-3`).
+
+### Thêm / Added
+
+- **PRED-1 — chữ mờ theo độ tự tin**: điểm tin cậy 0 cấp phát `ghost_confidence_score` (tần suất corpus thật, chênh top 1 –
+  top 2, độ dài tiền tố, cụm tĩnh/cá nhân, ngữ cảnh VI/EN, phạt từ chối RSI-5); ngưỡng `PREDICT_MIN_CONFIDENCE = 530` sinh từ
+  `corpus/dev/` (không chạm `corpus/eval/` — RSI-2) bằng `cargo xtask gen-predict-confidence`; gate `quality-score`
+  precision ≥ 35 %.
+- **PRED-2 — cụm từ theo ngữ cảnh + chuỗi Tab cá nhân**: hoàn tất cụm cá nhân 2–4 từ ghép với 1–2 từ đứng trước
+  (`GhostKind::ContextPrefix`, bảng tra O(1)), học cụm 4 từ khi chấp nhận gợi ý, chuỗi Tab sau khi nhận; gate KSR ≥ 10 %.
+- **ASSIST-1 — 6 nhóm nhầm lẫn tiếng Việt**: `s/x`, `ch/tr`, `d/gi/r`, `hỏi/ngã`, `l/n` và nhầm thanh theo ngữ cảnh (> 130
+  luật n-gram, tra nhị phân, 0 cấp phát khi không khớp, chỉ phát khi từ điển xác nhận chữ đúng) — recall 98,0 %, FP 0 trên
+  981 câu sạch.
+- **SPELL-FB-1 — chuỗi kiểm chính tả dự phòng 3 tầng trên 3 OS**: bộ kiểm bản địa của OS → từ điển Hunspell tìm thấy trên
+  máy lúc chạy (hệ thống, Firefox, LibreOffice, `~/Library/Spelling`, `%APPDATA%\TextVN\dicts`, `TEXTVN_DICT_DIR`; đọc
+  `.dic`/`.aff` bằng Rust thuần, 0 `unsafe`) → bộ dự phòng tích hợp; `BilingualDict` định tuyến chữ có dấu Việt sang nhánh
+  VI, không bao giờ kiểm chữ Việt bằng bộ EN. Sửa `dlopen(libenchant-2)` giữ trong worker riêng (GLib GType SIGABRT).
+- **SEL-5 / SEL-5b — áp sửa an toàn + đếm lỗi đã sửa**: máy trạng thái xem trước một nguồn `DocumentPreview` +
+  `apply_checked_with_mask` trong `textvn-session`, C ABI `ime_document_report_apply_checked` (trả
+  `IME_ERR_STALE_SELECTION = -6` khi vùng chọn đổi giữa chừng — D12) và 7 chuỗi giao diện dùng chung. Windows TSF, Linux
+  IBus/Fcitx5 và macOS Services áp sửa qua đúng hàm này và cộng số lỗi đã áp vào Dream RSI `sel_fixes`
+  (`ime_session_note_sel_fixes`, `ime_style_add_sel_fixes` cho app macOS); bảng xem trước tick từng mục có trên macOS.
+- **EMOJI-3 — danh mục emoji đầy đủ CLDR**: 1 477 emoji (CLDR vi + en) thay ~280 mục cũ, từ khoá tiếng Việt không dấu, tìm
+  < 50 µs; `cargo xtask` bin `gen-emoji` tái sinh danh mục.
+- **EMOJI-5 / 5b / 5c / 5d — hint emoji cạnh chữ mờ (nền tảng)**: `Engine::emoji_ghost_hint` (không đè chữ mờ, Tab vẫn chỉ
+  nối chữ mờ — R2-173; rào ô mật khẩu/terminal/URL/công thức), qua `textvn-session` và C ABI `ime_emoji_ghost_hint` +
+  `ime_session_emoji_ghost_hint`. Adapter vẽ glyph ở bản sau.
+
+### Thay đổi & Sửa / Changed & Fixed
+
+- **LOOP-5f (E136)**: đường IMK macOS 0 cấp phát ở trạng thái ổn định (91 → 0 cho một câu Telex 60 phím) — một nguồn quyết
+  định `plan_imk_ref` trên dữ liệu mượn, kế hoạch cỡ cố định trên ngăn xếp.
+- **E142 (Windows)**: cặp sửa sai → đúng người dùng chấp nhận nay được ghi vào engine trong session (trước bị ghi vào engine
+  cũ không còn drain từ E130 nên mất).
+- **CI (E137-TO / E137-OBS / E137-FIX, E139)**: `apt-get` có timeout kết nối 30 s + gate `cargo xtask apt-retry` kiểm cả
+  timeout; bước cài desktop in tiến trình và có trần riêng; bỏ `gnome-shell` thừa + cache `.deb` ⇒ ci-linux 19/19 xanh;
+  `perf-baseline-sync` không còn tạo nhánh/PR (41 nhánh mồ côi) — chỉ artifact + tóm tắt, gate `cargo xtask bot-branches`.
+- **Điều phối nhiều agent**: nhánh ngoài `main`/`approved` phải khai báo lý do + hạn + mốc kiểm lại (`board branch-keep`,
+  R22); board giữ bản sao trong `.git` và tự khôi phục dòng bị `stash`/`checkout`/`reset` gỡ (`BOARD-BAK`, R23, E141).
+- **Mã sự cố mới**: E138 (test `abnormal_1000` đỏ giả khi máy dev tải nặng — CI giữ 60 s, máy dev nhân `TEXTVN_TEST_TIME_SCALE`, preflight tự đặt 2), E139, E140 (việc chưa duyệt vào
+  main), E141, E142. FFI: 79 export (thêm `ime_document_report_apply_checked`, `ime_session_note_sel_fixes`,
+  `ime_note_sel_fixes`, `ime_style_add_sel_fixes`, `ime_emoji_ghost_hint`, `ime_session_emoji_ghost_hint`).
+
+**Xu hướng KPI chất lượng (BIZ-3, `cargo xtask quality-trend`)** — mọi KPI tăng hoặc giữ (KSR 7,3 % → 12,5 %, precision
+17,6 % → 40,1 %, nhiễu 2241 → 890, chấp nhận 395 → 549, recall 83,7 % → 98,0 %, mã lỗi đã sửa 284 → 289):
+
+| KPI | 0.2.96 | 0.2.97 | 0.2.98 | 0.2.99 | 0.2.100 | 0.2.101 | 0.2.102 | 0.2.103 | 0.2.104 |
+|---|---|---|---|---|---|---|---|---|---|
+| KSR tổng — % phím tiết kiệm / phím cơ sở (`rsi_saved_keys` / `rsi_baseline_keys`) | 7.3% | 7.3% · n/a (corpus đổi) | 7.3% · n/a (corpus đổi) | 7.3% → | 7.3% → | 7.3% → | 7.3% → | 7.3% · n/a (corpus đổi) | 12.5% ↑ |
+| KSR tiếng Việt — % (`rsi_vi_saved` / `rsi_vi_baseline`) | 7.9% | 7.9% · n/a (corpus đổi) | 7.9% · n/a (corpus đổi) | 7.9% → | 7.9% → | 7.9% → | 7.9% → | 7.9% · n/a (corpus đổi) | 13.8% ↑ |
+| KSR tiếng Anh — % (`rsi_en_saved` / `rsi_en_baseline`) | 5.7% | 5.7% · n/a (corpus đổi) | 5.7% · n/a (corpus đổi) | 5.7% → | 5.7% → | 5.7% → | 5.7% → | 5.7% · n/a (corpus đổi) | 9.9% ↑ |
+| Precision chữ mờ — % gợi ý đúng (`rsi_ghosts_good` / `rsi_ghosts_shown`) | 15.1% | 17.6% · n/a (corpus đổi) | 17.6% · n/a (corpus đổi) | 17.6% → | 17.6% → | 17.6% → | 17.6% → | 17.6% · n/a (corpus đổi) | 40.1% ↑ |
+| Nhiễu chữ mờ — đếm + số trên 100 phím cơ sở (`rsi_ghosts_shown` − `rsi_ghosts_good`) | 2705 (28.6/100) | 2241 (23.7/100) · n/a (corpus đổi) | 2241 (23.7/100) · n/a (corpus đổi) | 2241 (23.7/100) → | 2241 (23.7/100) → | 2241 (23.7/100) → | 2241 (23.7/100) → | 2241 (23.7/100) · n/a (corpus đổi) | 890 (9.4/100) ↑ |
+| Chấp nhận gợi ý — đếm (Dream RSI `rsi_accepts`) | 395 | 395 · n/a (corpus đổi) | 395 · n/a (corpus đổi) | 395 → | 395 → | 395 → | 395 → | 395 · n/a (corpus đổi) | 549 ↑ |
+| Trợ lý ngữ pháp — recall % (`assist_detected` / `assist_errors`) | 83.7% | 83.7% → | 83.7% → | 83.7% → | 83.7% → | 83.7% → | 83.7% → | 83.7% → | 98.0% ↑ |
+| Trợ lý ngữ pháp — FP trên câu sạch (`assist_fp_hard`) | 0 | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → |
+| Mã lỗi đã sửa — đếm (`regression_codes`) | 231 | 256 ↑ | 263 ↑ | 267 ↑ | 270 ↑ | 274 ↑ | 278 ↑ | 284 ↑ | 289 ↑ |
+| Nợ hồi quy — đếm (`regression_todo`) | 0 | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → |
+| Rò rỉ tập đánh giá — đếm (`eval_leak`) | 0 | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → |
+
+**English** — 0.2.104:
+
+> Release candidate — every file is GPG + Sigstore signed; Windows has no Authenticode yet, macOS is not
+> notarized (`docs/release/signing.md`). One batched release (G23) of all changes since 0.2.103 (`coordination/changes/`).
+
+**Much smarter suggestions, measured: KSR 7.3% → 12.5%, ghost-text precision 17.6% → 40.1%, ghost-text noise 2241 → 890,
+Vietnamese assistant recall 83.7% → 98.0% with 0 false positives**. Ghost text appears only when confident (`PRED-1`) and
+completes your own 2–4-word phrases from context (`PRED-2`); a six-class Vietnamese confusion ranker (`ASSIST-1`) and a
+3-tier spell-check fallback chain (`SPELL-FB-1`) are added. Selection checking applies safe fixes, refuses stale
+selections and counts the fixes in Dream RSI on all 3 OSes (`SEL-5` / `SEL-5b`). The macOS IMK keystroke path makes zero
+allocations (`LOOP-5f`), and the emoji catalog is the full CLDR set (`EMOJI-3`).
+
+### Added
+
+- **PRED-1 — confidence-gated ghost text**:
+  - a zero-allocation `ghost_confidence_score` built from:
+    - real-corpus frequency;
+    - the top-1/top-2 margin;
+    - prefix length;
+    - static/personal phrases;
+    - VI/EN context;
+    - an RSI-5 rejection penalty;
+  - the threshold `PREDICT_MIN_CONFIDENCE = 530` is generated from `corpus/dev/` by `cargo xtask gen-predict-confidence`.
+    It never touches `corpus/eval/` (RSI-2);
+  - a `quality-score` gate requires precision ≥ 35%.
+- **PRED-2 — contextual phrases + personal Tab chains**:
+  - completes personal 2–4-word phrases joined with the 1–2 preceding words (`GhostKind::ContextPrefix`, O(1) lookup
+    tables);
+  - learns 4-word phrases when a suggestion is accepted;
+  - chains Tab after an accept;
+  - a KSR ≥ 10% gate.
+- **ASSIST-1 — six Vietnamese confusion classes**: `s/x`, `ch/tr`, `d/gi/r`, `hỏi/ngã`, `l/n` and contextual tone
+  confusion.
+  - It uses more than 130 n-gram rules with binary search, and allocates nothing for words that don't match.
+  - A suggestion is emitted only when the dictionary confirms the corrected word.
+  - Recall is 98.0%, with 0 false positives on 981 clean sentences.
+- **SPELL-FB-1 — a 3-tier spell-check fallback chain on all 3 OSes**:
+  - the tiers, in order:
+    1. the OS's native checker;
+    2. Hunspell dictionaries found on the machine at run time (system, Firefox, LibreOffice, `~/Library/Spelling`,
+       `%APPDATA%\TextVN\dicts`, `TEXTVN_DICT_DIR`), with `.dic`/`.aff` parsed in pure Rust with 0 `unsafe`;
+    3. the built-in fallback;
+  - `BilingualDict` routes Vietnamese words with diacritics to the VI branch and never checks Vietnamese with the English
+    checker;
+  - `dlopen(libenchant-2)` is now kept in a dedicated worker (fixes a GLib GType SIGABRT).
+- **SEL-5 / SEL-5b — safe apply + fix counting**:
+  - one preview state machine in `textvn-session`: `DocumentPreview` + `apply_checked_with_mask`;
+  - the C ABI `ime_document_report_apply_checked` returns `IME_ERR_STALE_SELECTION = -6` when the selection changed in the
+    meantime (D12);
+  - 7 shared UI strings;
+  - Windows TSF, Linux IBus/Fcitx5 and macOS Services all apply fixes through this one function, then add the number of
+    applied fixes to Dream RSI `sel_fixes` (`ime_session_note_sel_fixes`, plus `ime_style_add_sel_fixes` for the macOS app);
+  - the per-item tick preview panel is on macOS.
+- **EMOJI-3 — the full CLDR emoji catalog**:
+  - 1,477 emojis (CLDR vi + en) replace the ~280 old entries;
+  - diacritic-free Vietnamese keywords;
+  - search under 50 µs;
+  - the `gen-emoji` xtask binary regenerates the catalog.
+- **EMOJI-5 / 5b / 5c / 5d — emoji hint beside the ghost text (groundwork)**:
+  - `Engine::emoji_ghost_hint` never replaces the ghost text, and Tab still inserts only the ghost text (R2-173);
+  - it is blocked in password fields, terminals, URLs and formulas;
+  - it is exposed through `textvn-session` and the C ABI `ime_emoji_ghost_hint` + `ime_session_emoji_ghost_hint`;
+  - adapters will draw the glyph in a later release.
+
+### Changed & Fixed
+
+- **LOOP-5f (E136)**: the macOS IMK path makes zero steady-state allocations, down from 91 for a 60-key Telex sentence.
+  There is now one decision source, `plan_imk_ref`, which works on borrowed data and returns a fixed-size plan on the stack.
+- **E142 (Windows)**: accepted wrong → right correction pairs are now written into the session's engine. They used to go to
+  the old engine, which nothing has drained since E130, so they were lost.
+- **CI (E137-TO / E137-OBS / E137-FIX, E139)**:
+  - `apt-get` has 30 s connection timeouts, and the `cargo xtask apt-retry` gate now checks the timeouts too;
+  - the desktop install step prints progress and has its own time cap;
+  - dropping an unused `gnome-shell` and caching the `.deb` files made ci-linux 19/19 green;
+  - `perf-baseline-sync` no longer creates branches or PRs (it had left 41 orphan branches). It now publishes only an
+    artifact and a summary, guarded by `cargo xtask bot-branches`.
+- **Multi-agent coordination**:
+  - branches other than `main`/`approved` must declare a reason, a keep-until date and a recheck date
+    (`board branch-keep`, R22);
+  - the board keeps a mirror inside `.git` and restores lines removed by `stash`/`checkout`/`reset` (`BOARD-BAK`, R23,
+    E141).
+- **New incident codes**:
+  - E138: false failures of `abnormal_1000` on a loaded dev machine. CI keeps 60 s, dev machines multiply the cap by
+    `TEXTVN_TEST_TIME_SCALE`, and preflight sets it to 2;
+  - E139;
+  - E140: unreviewed work merged into main;
+  - E141;
+  - E142.
+- **FFI**: 79 exports. The new ones are `ime_document_report_apply_checked`, `ime_session_note_sel_fixes`,
+  `ime_note_sel_fixes`, `ime_style_add_sel_fixes`, `ime_emoji_ghost_hint` and `ime_session_emoji_ghost_hint`.
+
+**Quality KPI trend (BIZ-3, `cargo xtask quality-trend`)**: every KPI rose or held:
+- KSR 7.3% → 12.5%;
+- precision 17.6% → 40.1%;
+- noise 2241 → 890;
+- accepts 395 → 549;
+- recall 83.7% → 98.0%;
+- fixed error codes 284 → 289.
+
+| KPI | 0.2.96 | 0.2.97 | 0.2.98 | 0.2.99 | 0.2.100 | 0.2.101 | 0.2.102 | 0.2.103 | 0.2.104 |
+|---|---|---|---|---|---|---|---|---|---|
+| Overall KSR — % keystrokes saved / baseline (`rsi_saved_keys` / `rsi_baseline_keys`) | 7.3% | 7.3% · n/a (corpus đổi) | 7.3% · n/a (corpus đổi) | 7.3% → | 7.3% → | 7.3% → | 7.3% → | 7.3% · n/a (corpus đổi) | 12.5% ↑ |
+| Vietnamese KSR — % (`rsi_vi_saved` / `rsi_vi_baseline`) | 7.9% | 7.9% · n/a (corpus đổi) | 7.9% · n/a (corpus đổi) | 7.9% → | 7.9% → | 7.9% → | 7.9% → | 7.9% · n/a (corpus đổi) | 13.8% ↑ |
+| English KSR — % (`rsi_en_saved` / `rsi_en_baseline`) | 5.7% | 5.7% · n/a (corpus đổi) | 5.7% · n/a (corpus đổi) | 5.7% → | 5.7% → | 5.7% → | 5.7% → | 5.7% · n/a (corpus đổi) | 9.9% ↑ |
+| Ghost-text precision — % good (`rsi_ghosts_good` / `rsi_ghosts_shown`) | 15.1% | 17.6% · n/a (corpus đổi) | 17.6% · n/a (corpus đổi) | 17.6% → | 17.6% → | 17.6% → | 17.6% → | 17.6% · n/a (corpus đổi) | 40.1% ↑ |
+| Ghost-text noise — count + per 100 baseline keys (`rsi_ghosts_shown` − `rsi_ghosts_good`) | 2705 (28.6/100) | 2241 (23.7/100) · n/a (corpus đổi) | 2241 (23.7/100) · n/a (corpus đổi) | 2241 (23.7/100) → | 2241 (23.7/100) → | 2241 (23.7/100) → | 2241 (23.7/100) → | 2241 (23.7/100) · n/a (corpus đổi) | 890 (9.4/100) ↑ |
+| Suggestion accepts — count (Dream RSI `rsi_accepts`) | 395 | 395 · n/a (corpus đổi) | 395 · n/a (corpus đổi) | 395 → | 395 → | 395 → | 395 → | 395 · n/a (corpus đổi) | 549 ↑ |
+| Grammar assistant — recall % (`assist_detected` / `assist_errors`) | 83.7% | 83.7% → | 83.7% → | 83.7% → | 83.7% → | 83.7% → | 83.7% → | 83.7% → | 98.0% ↑ |
+| Grammar assistant — FP on clean sentences (`assist_fp_hard`) | 0 | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → |
+| Fixed error codes — count (`regression_codes`) | 231 | 256 ↑ | 263 ↑ | 267 ↑ | 270 ↑ | 274 ↑ | 278 ↑ | 284 ↑ | 289 ↑ |
+| Regression debt — count (`regression_todo`) | 0 | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → |
+| Eval-set leaks — count (`eval_leak`) | 0 | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → |
+
+---
+
 ## [0.2.103] — 2026-12-02
 
 > Release candidate — mọi file đã ký GPG + Sigstore; Windows chưa có Authenticode, macOS chưa
@@ -5300,6 +5484,7 @@ git push origin v0.1.0
 ```
 
 [Unreleased]: https://github.com/hunglinhpt/TextVN/compare/v0.2.91...HEAD
+[0.2.104]: https://github.com/hunglinhpt/TextVN/compare/v0.2.103...v0.2.104
 [0.2.103]: https://github.com/hunglinhpt/TextVN/compare/v0.2.102...v0.2.103
 [0.2.102]: https://github.com/hunglinhpt/TextVN/compare/v0.2.101...v0.2.102
 [0.2.101]: https://github.com/hunglinhpt/TextVN/compare/v0.2.100...v0.2.101
