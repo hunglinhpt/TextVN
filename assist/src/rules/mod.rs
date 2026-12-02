@@ -24,6 +24,7 @@ pub mod sentence_repeat;
 pub mod space_after_punct;
 pub mod space_before_punct;
 pub mod spelling;
+pub mod vn_confusions;
 
 use crate::dict::{Dictionary, NoDictionary};
 use crate::tokenize::{Token, TokenKind};
@@ -409,6 +410,24 @@ pub(crate) fn vn_neighbor_hint(ctx: &Ctx, start: usize) -> bool {
         .find(|t| t.kind == TokenKind::Word)
         .is_some_and(vn_word);
     prev || next
+}
+
+/// Giữ chữ hoa đầu hoặc hoa toàn bộ của bản gốc khi thay thế.
+pub(crate) fn preserve_case(orig: &str, replacement: &str) -> String {
+    let chars: Vec<char> = orig.chars().collect();
+    if chars.len() > 1 && chars.iter().all(|c| c.is_uppercase()) {
+        return replacement.to_uppercase();
+    }
+    if chars.first().is_some_and(|c| c.is_uppercase()) {
+        let mut out: Vec<char> = replacement.chars().collect();
+        if let Some(first) = out.first_mut() {
+            if let Some(up) = first.to_uppercase().next() {
+                *first = up;
+            }
+        }
+        return out.into_iter().collect();
+    }
+    replacement.to_string()
 }
 
 /// Token lai chu / so de rule khong phai tu tach lai.

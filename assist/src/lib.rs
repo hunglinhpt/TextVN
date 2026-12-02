@@ -272,6 +272,9 @@ fn check_with_style_internal(
     // OP-004 (P5): cụm từ hành chính sai chính tả ("bổ xung" → "bổ sung")
     // — chạy SAU diacritic_typo để guard overlap của rule thấy lỗi đã có.
     rules::collocation_typo::check(&ctx, &mut issues);
+    // ASSIST-1: xếp hạng n-gram cho 6 nhóm nhầm lẫn tiếng Việt (s/x, ch/tr,
+    // d/gi/r, hỏi/ngã, l/n, ngữ cảnh thanh), xác minh qua `ctx.dict`.
+    rules::vn_confusions::check(&ctx, &mut issues);
     rules::sentence_repeat::check(&ctx, &mut issues);
     rules::double_negative::check(&ctx, &mut issues);
     rules::comma_at_end::check(&ctx, &mut issues);

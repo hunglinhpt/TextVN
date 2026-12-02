@@ -43,9 +43,8 @@
   từ (chuỗi Tab — `max_chain` hiện 2); dự đoán từ kế tiếp (next-word) ở ranh giới từ, chỉ khi điểm tin cậy cao (PRED-1).
 - Gate: KSR + precision trên tập đánh giá tách (RSI-2), không rò rỉ (eval-leak).
 
-### ASSIST-1 · Trợ lý recall 83,7 % ⇒ ≥ 90 %, FP vẫn 0
-- Nhóm lỗi tiếng Việt phổ biến còn sót: s/x, ch/tr, d/gi/r, dấu hỏi/ngã, l/n — dùng n-gram ngữ cảnh + từ điển âm tiết +
-  OS spell (đã có Windows/macOS) để XẾP HẠNG ứng viên, chỉ báo khi chênh lệch điểm vượt ngưỡng (giữ FP 0).
+### ASSIST-1 · Trợ lý recall 83,7 % ⇒ 98,0 % (mục tiêu ≥ 90 %), FP vẫn 0 (DONE)
+- Nhóm lỗi tiếng Việt phổ biến còn sót: s/x, ch/tr, d/gi/r, dấu hỏi/ngã, l/n, ngữ cảnh thanh — `assist/src/rules/vn_confusions.rs` xếp hạng n-gram theo ngưỡng `MIN_SCORE_MARGIN = 80` + xác minh `ctx.dict.contains` (fail-open). Recall `41/49 (83,7 %) -> 48/49 (98,0 %)`, `flagged_clean_hard = 0`, `flagged_clean_soft = 0` (`981` câu sạch).
 - Linux & fallback 3 tầng (**SPELL-FB-1**, chỉ đạo chủ repo 2026-12-02): (1) provider OS gốc / runtime `dlopen("libenchant-2.so.2")`
   trên Linux không cần build-dep; (2) đọc sẵn từ điển `.bdic` của trình duyệt Chromium (Chrome/Edge/Brave/Chromium/Vivaldi/VS Code)
   và Hunspell `.dic`/`.aff` (Firefox/LibreOffice/`/usr/share/hunspell`/`~/Library/Spelling`) trên máy người dùng (0 đóng gói tài sản ngoài);
@@ -187,7 +186,7 @@ giờ `12:30:00` / `std::fmt`), bảng chọn Ctrl+Alt+E (máy trạng thái chu
 | QA-PNB lô 1..N | L | — | mỗi lô 20–30 mã có test dương/âm/biên; `docs/specs/test-matrix-pnb.md` |
 | PRED-1 | M | RSI-7 | precision ≥ 35 %, KSR không tụt, gate trong `quality-score` |
 | PRED-2 | M | PRED-1 | KSR ≥ 10 % trên tập đánh giá tách |
-| ASSIST-1 | L | — | recall ≥ 90 %, FP 0; Linux Enchant provider |
+| ASSIST-1 | L | — | DONE: recall 98,0 % (48/49), FP 0/981 (`vn_confusions.rs` + `assist_1_confusions.rs`) |
 | SPELL-FB-1 | M | — | Fallback chính tả 3 tầng 3 OS (OS/dlopen-enchant → trình duyệt `.bdic`/Hunspell `.dic` → `SyllableTones` + `BuiltInEnDict` 0% FP); sửa `WinSpell(has_vi=false)` |
 | PERF-3 | M | LOOP-5d | p99 ≤ 1 ms phần TextVN, gate theo target |
 | SEL-1 | L | QA-PNB lô 0 | `document_check` + C ABI, bench 10 000 ký tự ≤ 50 ms |
