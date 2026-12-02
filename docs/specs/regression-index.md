@@ -153,6 +153,7 @@
 | E140 | project-common-errors | `process:việc của vibe-e59 phải review-request + chờ duyệt trước khi vào main; không push main khi rm-lock của agent khác còn hạn (G20/G21)` |
 | E141 | project-common-errors | `test:board/src/lib.rs::board_bak_duong_khoi_phuc_dong_bi_reset_go_dung_thu_tu` · `test:board/src/lib.rs::board_bak_am_khong_thieu_dong_thi_giu_nguyen_tung_byte` · `test:board/src/lib.rs::board_bak_bien_tep_rong_dau_tep_trung_dong_va_crlf` · `test:board/src/lib.rs::board_bak_io_pnb_append_tu_khoi_phuc_va_ban_sao_la_tap_cha` · `process:không git stash/checkout/reset trong checkout dùng chung D:/AppAI/TextVN — làm việc trong worktree riêng (G27)` |
 | E142 | project-common-errors | `test:adapters/windows-tsf/src/drive.rs::sel5b_e142_sel_fixes_va_cap_sua_toi_drain_session` |
+| E143 | project-common-errors | `process:tap hunglinhpt/homebrew-tap sync-cask.yml (bef169d3) lấy version cao nhất (sort -V) + không tự hạ version; release-process B7d kiểm raw cask sau sync` |
 | R1 | release-process | `process:sự cố phát hành — xử lý theo bảng R ở docs/release/release-process.md` |
 | R2 | release-process | `process:sự cố phát hành — xử lý theo bảng R ở docs/release/release-process.md` |
 | R2-100 | CHANGELOG | `test:cli/src/register.rs::languages_added_by_textvn_are_tracked_and_removed_only_when_unused` |
