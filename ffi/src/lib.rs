@@ -702,6 +702,37 @@ pub extern "C" fn ime_peek_completion(
     bytes.len() as i32
 }
 
+/// EMOJI-5c: hint emoji "hiển thị thêm" (EMOJI-5b) — KHÔNG phải chữ mờ Tab sẽ nối.
+/// Ghi glyph UTF-8 + NUL vào `out` (`cap` byte). Trả số byte đã ghi; 0 = không có hint /
+/// không vừa `cap`. Không đổi trạng thái engine, không log (S2/G8).
+#[no_mangle]
+pub extern "C" fn ime_emoji_ghost_hint(
+    inst: *const ime_instance,
+    out: *mut c_char,
+    cap: usize,
+) -> i32 {
+    if inst.is_null() || out.is_null() || cap == 0 {
+        return IME_ERR_INVALID_ARG;
+    }
+    let inst = unsafe { &*inst };
+    // SAFETY: caller cấp `cap` byte ghi được tại `out`.
+    let buf = unsafe { std::slice::from_raw_parts_mut(out.cast::<u8>(), cap) };
+    buf[0] = 0;
+    let hint = catch_unwind(AssertUnwindSafe(|| inst.engine.emoji_ghost_hint()))
+        .ok()
+        .flatten();
+    let Some(hint) = hint else {
+        return 0;
+    };
+    let bytes = hint.as_bytes();
+    if bytes.len() + 1 > cap {
+        return 0; // không cắt giữa ký tự UTF-8
+    }
+    buf[..bytes.len()].copy_from_slice(bytes);
+    buf[bytes.len()] = 0;
+    bytes.len() as i32
+}
+
 /// OP-007b · R2-139: chuyển đổi vùng bôi đen theo kiểu gõ + bảng mã của instance
 /// (`Engine::convert_selection` — chữ lạ do đọc nhầm UTF-8, bảng mã cũ → bảng mã
 /// đang dùng, từ ASCII gõ nhầm chế độ E → gõ lại). Vào/ra UTF-8; ghi kèm NUL vào
