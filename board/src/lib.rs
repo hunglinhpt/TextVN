@@ -1059,32 +1059,201 @@ pub fn unique_event(mut ev: Event, existing: &str) -> Event {
     ev
 }
 
-fn append(ev: Event) -> Result<Event, String> {
-    let path = board_path();
+/// BOARD-BAK (E141): hợp các dòng của bản sao `mirror` mà `file` đang THIẾU (board bị `git stash` /
+/// `checkout` / `reset --hard` gỡ dòng chưa commit) vào lại `file`, GIỮ thứ tự của cả hai: dòng thiếu
+/// đứng ngay sau dòng gần nhất phía trước nó (theo bản sao) mà `file` còn giữ — nên board khôi phục
+/// = bản trước khi mất + các dòng ghi sau đó (so với bản đã commit vẫn chỉ là nối thêm).
+/// Trả `(văn bản, số dòng khôi phục)`; không thiếu dòng nào ⇒ trả NGUYÊN `file` (không ghi lại tệp).
+#[must_use]
+pub fn merge_mirror(file: &str, mirror: &str) -> (String, usize) {
+    let file_lines: Vec<&str> = file
+        .lines()
+        .map(str::trim_end)
+        .filter(|l| !l.is_empty())
+        .collect();
+    let mut pos: std::collections::HashMap<&str, usize> = std::collections::HashMap::new();
+    for (i, l) in file_lines.iter().enumerate() {
+        pos.entry(l).or_insert(i);
+    }
+    // anchor (None = đầu tệp) → các dòng thiếu theo thứ tự bản sao.
+    let mut groups: BTreeMap<Option<usize>, Vec<&str>> = BTreeMap::new();
+    let mut taken = std::collections::HashSet::new();
+    let mut anchor = None;
+    let mut restored = 0usize;
+    for l in mirror.lines().map(str::trim_end).filter(|l| !l.is_empty()) {
+        if let Some(&i) = pos.get(l) {
+            anchor = Some(i);
+        } else if taken.insert(l) {
+            groups.entry(anchor).or_default().push(l);
+            restored += 1;
+        }
+    }
+    if restored == 0 {
+        return (file.to_owned(), 0);
+    }
+    let mut out = String::with_capacity(file.len() + mirror.len());
+    let mut put = |l: &str| {
+        out.push_str(l);
+        out.push('\n');
+    };
+    groups.get(&None).into_iter().flatten().for_each(|l| put(l));
+    for (i, l) in file_lines.iter().enumerate() {
+        put(l);
+        groups
+            .get(&Some(i))
+            .into_iter()
+            .flatten()
+            .for_each(|m| put(m));
+    }
+    (out, restored)
+}
+
+/// BOARD-BAK: bản sao board nằm trong thư mục git chung (`git rev-parse --git-common-dir`) — `stash` /
+/// `checkout` / `reset --hard` của BẤT KỲ worktree nào không đụng tới, mọi worktree cùng dùng một bản.
+/// `TEXTVN_BOARD_MIRROR` đặt đường dẫn khác (rỗng = tắt); `TEXTVN_BOARD` (board khác/test) ⇒ tắt.
+fn mirror_path() -> Option<PathBuf> {
+    if let Some(p) = std::env::var_os("TEXTVN_BOARD_MIRROR") {
+        return (!p.is_empty()).then(|| PathBuf::from(p));
+    }
+    if std::env::var_os("TEXTVN_BOARD").is_some() {
+        return None;
+    }
+    let dir = git_out(&["rev-parse", "--git-common-dir"])?;
+    Some(
+        PathBuf::from(dir.trim())
+            .join("textvn-board")
+            .join("board.jsonl"),
+    )
+}
+
+/// Board đã khoá ghi + văn bản ĐÃ HỢP bản sao (+ bản sao đã khoá, nếu có).
+struct LockedBoard {
+    file: std::fs::File,
+    text: String,
+    mirror: Option<std::fs::File>,
+    restored: usize,
+}
+
+fn open_locked(path: &std::path::Path) -> Result<std::fs::File, String> {
     if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
         std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     }
-    let mut f = OpenOptions::new()
+    // KHÔNG `append(true)`: Windows mở chế độ append thiếu FILE_WRITE_DATA ⇒ `set_len` (khôi phục) bị từ chối.
+    let f = OpenOptions::new()
         .read(true)
-        .append(true)
+        .write(true)
         .create(true)
-        .open(&path)
+        .truncate(false)
+        .open(path)
         .map_err(|e| format!("mở {}: {e}", path.display()))?;
     f.lock()
         .map_err(|e| format!("khoá ghi {}: {e}", path.display()))?;
-    let mut text = String::new();
+    Ok(f)
+}
+
+fn read_all(f: &mut std::fs::File) -> Result<String, String> {
+    let mut s = String::new();
     f.seek(SeekFrom::Start(0)).map_err(|e| e.to_string())?;
-    f.read_to_string(&mut text).map_err(|e| e.to_string())?;
-    let st = derive(parse_all(&text));
-    let ev = unique_event(validate(&st, ev, now_epoch())?, &text);
+    f.read_to_string(&mut s).map_err(|e| e.to_string())?;
+    Ok(s)
+}
+
+/// Khoá board (rồi bản sao — luôn đúng thứ tự này ⇒ không deadlock), hợp dòng thiếu và ghi lại board
+/// nếu có dòng được khôi phục. Bản sao hỏng/không mở được ⇒ chạy như trước (chỉ cảnh báo).
+fn lock_board_merged(
+    path: &std::path::Path,
+    mirror: Option<&std::path::Path>,
+) -> Result<LockedBoard, String> {
+    let mut file = open_locked(path)?;
+    let text = read_all(&mut file)?;
+    let mut mirror = mirror.and_then(|p| match open_locked(p) {
+        Ok(f) => Some(f),
+        Err(e) => {
+            eprintln!("board: BOARD-BAK bỏ qua bản sao ({e})");
+            None
+        }
+    });
+    let mirror_text = match mirror.as_mut().map(read_all) {
+        Some(Ok(s)) => s,
+        _ => String::new(),
+    };
+    let (text, restored) = merge_mirror(&text, &mirror_text);
+    if restored > 0 {
+        file.set_len(0).map_err(|e| e.to_string())?;
+        file.seek(SeekFrom::Start(0)).map_err(|e| e.to_string())?;
+        file.write_all(text.as_bytes()).map_err(|e| e.to_string())?;
+        file.flush().map_err(|e| e.to_string())?;
+        eprintln!(
+            "board: BOARD-BAK khôi phục {restored} dòng sự kiện bị gỡ khỏi {} (E141 — stash/checkout/reset \
+             trong checkout dùng chung?) — nhớ commit board",
+            path.display()
+        );
+    }
+    Ok(LockedBoard {
+        file,
+        text,
+        mirror,
+        restored,
+    })
+}
+
+/// Ghi đè bản sao bằng `full` (luôn là tập cha của bản sao cũ: board đã hợp + dòng mới).
+fn save_mirror(mirror: &mut Option<std::fs::File>, full: &str) {
+    let Some(m) = mirror.as_mut() else {
+        return;
+    };
+    let r = m
+        .set_len(0)
+        .and_then(|()| m.seek(SeekFrom::Start(0)).map(|_| ()))
+        .and_then(|()| m.write_all(full.as_bytes()))
+        .and_then(|()| m.flush());
+    if let Err(e) = r {
+        eprintln!("board: BOARD-BAK không ghi được bản sao ({e}) — sự kiện vẫn đã ghi vào board");
+    }
+}
+
+fn append_at(
+    path: &std::path::Path,
+    mirror: Option<&std::path::Path>,
+    ev: Event,
+    now: u64,
+) -> Result<Event, String> {
+    let mut b = lock_board_merged(path, mirror)?;
+    let st = derive(parse_all(&b.text));
+    let ev = unique_event(validate(&st, ev, now)?, &b.text);
     let mut line = encode(&ev);
     line.push('\n');
-    if !text.is_empty() && !text.ends_with('\n') {
+    if !b.text.is_empty() && !b.text.ends_with('\n') {
         line.insert(0, '\n');
     }
-    f.write_all(line.as_bytes()).map_err(|e| e.to_string())?;
-    f.flush().map_err(|e| e.to_string())?;
+    b.file.seek(SeekFrom::End(0)).map_err(|e| e.to_string())?;
+    b.file
+        .write_all(line.as_bytes())
+        .map_err(|e| e.to_string())?;
+    b.file.flush().map_err(|e| e.to_string())?;
+    save_mirror(&mut b.mirror, &format!("{}{line}", b.text));
     Ok(ev)
+}
+
+fn append(ev: Event) -> Result<Event, String> {
+    append_at(&board_path(), mirror_path().as_deref(), ev, now_epoch())
+}
+
+/// `board restore`: hợp bản sao vào board ngay (không ghi sự kiện) + làm mới bản sao. Trả số dòng khôi phục.
+fn restore_at(path: &std::path::Path, mirror: Option<&std::path::Path>) -> Result<usize, String> {
+    let mut b = lock_board_merged(path, mirror)?;
+    save_mirror(&mut b.mirror, &b.text);
+    Ok(b.restored)
+}
+
+/// Số dòng bản sao có mà board đang thiếu (chỉ đọc — `status` cảnh báo).
+fn missing_vs_mirror() -> usize {
+    let (Some(m), Ok(text)) = (mirror_path(), board_lines_text()) else {
+        return 0;
+    };
+    std::fs::read_to_string(m)
+        .map(|mt| merge_mirror(&text, &mt).1)
+        .unwrap_or(0)
 }
 
 struct Args {
@@ -1340,6 +1509,13 @@ pub fn cli(args: &[String]) -> Result<(), String> {
     };
     match sub {
         "status" => {
+            let lost = missing_vs_mirror();
+            if lost > 0 {
+                println!(
+                    "!! BOARD-BAK: board THIẾU {lost} dòng so với bản sao (E141 — stash/checkout/reset?) \
+                     ⇒ `board restore` (lệnh ghi kế tiếp cũng tự khôi phục), rồi commit board"
+                );
+            }
             print_status(&read_state()?, now);
             if !agent.is_empty() {
                 let st = read_state()?;
@@ -1469,6 +1645,14 @@ pub fn cli(args: &[String]) -> Result<(), String> {
             Ok(())
         }
         "branches" => cmd_branches(&a, now),
+        "restore" => {
+            let n = restore_at(&board_path(), mirror_path().as_deref())?;
+            println!(
+                "board restore: khôi phục {n} dòng từ bản sao BOARD-BAK{}",
+                if n > 0 { " — nhớ commit board" } else { "" }
+            );
+            Ok(())
+        }
         "help" | "--help" => {
             print!("{}", usage());
             Ok(())
@@ -1607,6 +1791,8 @@ pub fn usage() -> &'static str {
                                   ngoài main/approved (tối đa 7d mỗi lần; recheck ≤ until); khai báo lại = gia hạn\n  \
      branch-drop <nhánh>          bỏ khai báo (đã xoá / đã xong nhánh)\n  \
      branches [--local] [--no-fetch]   soát nhánh: chưa khai báo / quá hạn / tới hạn kiểm lại / đã vào main\n  \
+     restore                      BOARD-BAK (E141): hợp lại dòng bị stash/checkout/reset gỡ khỏi board từ\n  \
+                                  bản sao trong .git (mọi lệnh ghi cũng tự làm; `status` cảnh báo khi thiếu)\n  \
      watch [--inbox] [--timeout 1500] [--interval 5] [--from-now]   G26 pub/sub: chạy NỀN, thoát khi board có\n  \
                                   sự kiện mới của agent khác (--inbox: chỉ thư cần phản hồi); xử lý rồi chạy lại\n"
 }
@@ -2416,5 +2602,116 @@ mod tests {
             branch_verdict(&st2, "feat", false, now + 120),
             BranchVerdict::Undeclared
         );
+    }
+
+    // ------------------------------------------------ BOARD-BAK (E141): bản sao + tự khôi phục
+
+    const L_A: &str = r#"{"agent":"a","epoch":"1","kind":"note","msg":"A"}"#;
+    const L_B: &str = r#"{"agent":"a","epoch":"2","kind":"note","msg":"B"}"#;
+    const L_L1: &str = r#"{"agent":"b","epoch":"3","kind":"note","msg":"mat 1"}"#;
+    const L_L2: &str = r#"{"agent":"b","epoch":"4","kind":"note","msg":"mat 2"}"#;
+    const L_X: &str = r#"{"agent":"a","epoch":"9","kind":"note","msg":"X"}"#;
+
+    fn lines(ls: &[&str]) -> String {
+        ls.iter().map(|l| format!("{l}\n")).collect()
+    }
+
+    #[test]
+    fn board_bak_duong_khoi_phuc_dong_bi_reset_go_dung_thu_tu() {
+        // Dương: board ĐÃ commit = A B; checkout có thêm L1 L2 (chưa commit) — bản sao giữ cả bốn.
+        // `reset --hard` gỡ L1 L2, rồi có sự kiện mới X ⇒ hợp = A B L1 L2 X (vẫn là nối thêm so với A B).
+        let file = lines(&[L_A, L_B, L_X]);
+        let mirror = lines(&[L_A, L_B, L_L1, L_L2]);
+        let (out, n) = merge_mirror(&file, &mirror);
+        assert_eq!(n, 2);
+        assert_eq!(out, lines(&[L_A, L_B, L_L1, L_L2, L_X]));
+        // Dòng mất kẹp giữa hai dòng còn giữ ⇒ đúng vị trí giữa.
+        let (out, n) = merge_mirror(&lines(&[L_A, L_B, L_X]), &lines(&[L_A, L_L1, L_B]));
+        assert_eq!(n, 1);
+        assert_eq!(out, lines(&[L_A, L_L1, L_B, L_X]));
+        assert!(
+            duplicate_lines(&out).is_empty(),
+            "E110: không sinh dòng trùng"
+        );
+    }
+
+    #[test]
+    fn board_bak_am_khong_thieu_dong_thi_giu_nguyen_tung_byte() {
+        // Âm: bản sao là tập con / rỗng ⇒ 0 dòng, trả NGUYÊN văn bản (kể cả thiếu '\n' cuối) — không ghi lại tệp.
+        let file = format!("{L_A}\n{L_B}\n{L_X}");
+        for mirror in [String::new(), lines(&[L_A, L_B]), lines(&[L_A, L_B, L_X])] {
+            let (out, n) = merge_mirror(&file, &mirror);
+            assert_eq!(n, 0);
+            assert_eq!(out, file);
+        }
+    }
+
+    #[test]
+    fn board_bak_bien_tep_rong_dau_tep_trung_dong_va_crlf() {
+        // Biên: board bị xoá sạch ⇒ lấy lại toàn bộ bản sao.
+        let (out, n) = merge_mirror("", &lines(&[L_A, L_B]));
+        assert_eq!((out.as_str(), n), (lines(&[L_A, L_B]).as_str(), 2));
+        // Dòng mất ĐỨNG ĐẦU (chưa có mốc nào) ⇒ đặt ở đầu tệp.
+        let (out, n) = merge_mirror(&lines(&[L_B]), &lines(&[L_A, L_B]));
+        assert_eq!((out, n), (lines(&[L_A, L_B]), 1));
+        // Bản sao có dòng trùng + dòng trống + CRLF ⇒ mỗi dòng mất chỉ khôi phục MỘT lần.
+        let mirror = format!("{L_A}\r\n\r\n{L_L1}\r\n{L_L1}\r\n{L_B}\r\n");
+        let (out, n) = merge_mirror(&lines(&[L_A, L_B]), &mirror);
+        assert_eq!((out, n), (lines(&[L_A, L_L1, L_B]), 1));
+    }
+
+    fn tmp_dir(tag: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!(
+            "textvn-board-bak-{tag}-{}-{}",
+            std::process::id(),
+            now_epoch()
+        ));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    fn note(msg: &str) -> Event {
+        e(&[("agent", "a"), ("kind", "note"), ("msg", msg)])
+    }
+
+    #[test]
+    fn board_bak_io_pnb_append_tu_khoi_phuc_va_ban_sao_la_tap_cha() {
+        let d = tmp_dir("io");
+        let board = d.join("coordination").join("board.jsonl");
+        let mirror = d.join("git").join("textvn-board").join("board.jsonl");
+        // Dương: hai lần ghi ⇒ bản sao có cả hai; "reset" gỡ dòng 2 ⇒ lần ghi thứ ba tự khôi phục dòng 2.
+        append_at(&board, Some(&mirror), note("mot"), 100).unwrap();
+        append_at(&board, Some(&mirror), note("hai"), 101).unwrap();
+        let full = std::fs::read_to_string(&board).unwrap();
+        assert_eq!(std::fs::read_to_string(&mirror).unwrap(), full);
+        let first = full.lines().next().unwrap().to_owned();
+        std::fs::write(&board, format!("{first}\n")).unwrap();
+        append_at(&board, Some(&mirror), note("ba"), 102).unwrap();
+        let after = std::fs::read_to_string(&board).unwrap();
+        let msgs: Vec<String> = parse_all(&after)
+            .iter()
+            .map(|ev| field(ev, "msg").to_owned())
+            .collect();
+        assert_eq!(msgs, ["mot", "hai", "ba"]);
+        assert_eq!(std::fs::read_to_string(&mirror).unwrap(), after);
+        // `restore` khi đủ ⇒ 0; gỡ hết ⇒ khôi phục 3.
+        assert_eq!(restore_at(&board, Some(&mirror)).unwrap(), 0);
+        std::fs::write(&board, "").unwrap();
+        assert_eq!(restore_at(&board, Some(&mirror)).unwrap(), 3);
+        assert_eq!(std::fs::read_to_string(&board).unwrap(), after);
+
+        // Âm: không có bản sao ⇒ ghi như trước, không tạo tệp nào khác.
+        let b2 = d.join("khong-ban-sao.jsonl");
+        append_at(&b2, None, note("x"), 103).unwrap();
+        assert_eq!(parse_all(&std::fs::read_to_string(&b2).unwrap()).len(), 1);
+
+        // Biên: bản sao không mở được (cha là một TỆP) ⇒ chỉ cảnh báo, sự kiện vẫn ghi vào board.
+        let blocker = d.join("la-tep");
+        std::fs::write(&blocker, "x").unwrap();
+        let b3 = d.join("b3.jsonl");
+        append_at(&b3, Some(&blocker.join("board.jsonl")), note("y"), 104).unwrap();
+        assert_eq!(parse_all(&std::fs::read_to_string(&b3).unwrap()).len(), 1);
+        let _ = std::fs::remove_dir_all(&d);
     }
 }
