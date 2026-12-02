@@ -1025,16 +1025,48 @@ fn a1000_tat_ca_case_qua_4_rao_chan() {
     }
     if only.is_none() {
         assert_eq!(ran, 1000, "phai chay du 1000 case");
+        // E138 ([CHỐT] HY-E138-A1000 → A): CI giữ nguyên trần (hệ số 1); máy dev đang tải nặng (nhiều agent
+        // cùng build) được nới qua TEXTVN_TEST_TIME_SCALE — `cargo xtask preflight` tự đặt 2 khi không chạy trên CI.
+        let scale = time_scale_from(std::env::var("TEXTVN_TEST_TIME_SCALE").ok().as_deref());
         let max_suite = if cfg!(debug_assertions) {
             Duration::from_secs(60)
         } else {
             Duration::from_secs(15)
-        };
+        } * scale;
         assert!(
             total < max_suite,
             "toan suite 1000 case ton {total:?} > {max_suite:?}"
         );
     }
+}
+
+/// E138: hệ số thời gian của trần toàn suite — chỉ nhận số nguyên 1..=10; thiếu / sai / ngoài khoảng ⇒ 1 (trần
+/// gốc, không bao giờ nới vô hạn hay thu về 0).
+fn time_scale_from(v: Option<&str>) -> u32 {
+    v.and_then(|s| s.trim().parse::<u32>().ok())
+        .filter(|s| (1..=10).contains(s))
+        .unwrap_or(1)
+}
+
+#[test]
+fn e138_time_scale_duong_am_bien() {
+    // Dương: preflight local đặt 2.
+    assert_eq!(time_scale_from(Some("2")), 2);
+    // Âm: CI không đặt gì / giá trị rác / 0 / âm ⇒ trần gốc.
+    for v in [
+        None,
+        Some(""),
+        Some("abc"),
+        Some("0"),
+        Some("-2"),
+        Some("1.5"),
+    ] {
+        assert_eq!(time_scale_from(v), 1, "{v:?}");
+    }
+    // Biên: 1 và 10 nhận; 11 ⇒ trần gốc (không nới quá 10×).
+    assert_eq!(time_scale_from(Some("1")), 1);
+    assert_eq!(time_scale_from(Some(" 10 ")), 10);
+    assert_eq!(time_scale_from(Some("11")), 1);
 }
 
 /// Meta-test: builder pure, deterministic, id stable A0001..A1000.

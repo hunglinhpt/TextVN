@@ -370,6 +370,15 @@ pub fn baseline_path_for(root: &std::path::Path, arch: &str, os: &str) -> Option
 /// Số lần đo lại trước khi kết luận hồi quy hiệu năng (E97).
 pub const PERF_ATTEMPTS: usize = 3;
 
+/// E138 ([CHỐT] HY-E138-A1000 → A): trên máy dev (không có biến `CI`) preflight nới trần thời gian của test nặng
+/// (`assist/tests/abnormal_1000.rs`) ×2 — máy chung nhiều agent build song song làm suite 1000 case vượt 60 s dù
+/// không hồi quy. CI (biến `CI` khác rỗng) giữ trần gốc; người dùng tự đặt `TEXTVN_TEST_TIME_SCALE` ⇒ giữ nguyên.
+#[must_use]
+pub fn local_time_scale(ci: Option<&str>, existing: Option<&str>) -> Option<&'static str> {
+    let on_ci = ci.is_some_and(|v| !v.trim().is_empty() && v.trim() != "0" && v.trim() != "false");
+    (!on_ci && existing.is_none()).then_some("2")
+}
+
 /// E97: bước perf build bench rồi chạy THẲNG binary (không qua `cargo run` — trên máy dev Windows,
 /// cùng một binary chạy qua `cargo run` đo `ime_key` p50 725–750 ns, chạy thẳng 587 ns; commit chỉ
 /// sửa board.jsonl cũng nhảy 587 → 1412 ns). Nhiễu chỉ làm số TĂNG, hồi quy thật thì lần đo nào cũng
@@ -445,6 +454,12 @@ pub fn run() -> Result<(), String> {
         }
         let mut cmd = Command::new(step.argv[0]);
         cmd.args(&step.argv[1..]);
+        if let Some(scale) = local_time_scale(
+            std::env::var("CI").ok().as_deref(),
+            std::env::var("TEXTVN_TEST_TIME_SCALE").ok().as_deref(),
+        ) {
+            cmd.env("TEXTVN_TEST_TIME_SCALE", scale);
+        }
         let status = cmd.status();
         match status {
             Ok(s) if s.success() => println!("PASS"),
@@ -488,6 +503,20 @@ pub fn run() -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn e138_preflight_noi_tran_thoi_gian_chi_khi_khong_ci() {
+        // Dương: máy dev, chưa đặt gì ⇒ 2.
+        assert_eq!(local_time_scale(None, None), Some("2"));
+        assert_eq!(local_time_scale(Some(""), None), Some("2"));
+        // Âm: GitHub Actions (CI=true) ⇒ giữ trần gốc; người dùng đã tự đặt ⇒ không ghi đè.
+        assert_eq!(local_time_scale(Some("true"), None), None);
+        assert_eq!(local_time_scale(None, Some("5")), None);
+        // Biên: CI=0 / CI=false coi như không phải CI; CI=1 là CI.
+        assert_eq!(local_time_scale(Some("0"), None), Some("2"));
+        assert_eq!(local_time_scale(Some("false"), None), Some("2"));
+        assert_eq!(local_time_scale(Some("1"), None), None);
+    }
 
     /// E97: gate perf local chỉ FAIL khi MỌI lần đo đều vượt ngưỡng (≥ 3 lần) và chạy thẳng binary
     /// bench (không `cargo run`) — một lần đo nhiễu không được làm đỏ preflight.
