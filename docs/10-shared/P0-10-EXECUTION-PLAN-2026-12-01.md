@@ -128,6 +128,16 @@ xanh (workflow_run), hoặc mỗi 6 h (schedule), hoặc thủ công (dispatch).
 không làm gì (đúng thiết kế). Lưu ý khi debug workflow mới: dùng actionlint (bản Windows)
 vì lỗi parse block scalar (`git commit -m` nhiều dòng) không hiện trong YAML thường.
 
+**Cập nhật 2026-12-02 (E139):** cơ chế "nhánh `perf/baseline-auto-*` + PR" không chạy được — repo
+không cho GitHub Actions tạo PR (`GitHub Actions is not permitted to create or approve pull
+requests`), lỗi bị `|| gh pr list` nuốt nên mỗi run CI xanh để lại một nhánh mồ côi (41 nhánh,
+đã dọn). Nay workflow **không tạo nhánh / không đẩy / không mở PR**: baseline mới (nếu khác) được
+đóng gói thành artifact `perf-baseline-sync` + job summary (bảng tệp khác và lệnh
+`gh run download <run> --name perf-baseline-sync --dir .`); người duyệt áp dụng trên nhánh làm việc
+của mình rồi commit (G2/G21). Quyền workflow hạ xuống `contents: read`, `actions: read`. Gate
+`cargo xtask bot-branches` (preflight + repo-hygiene 3e) chặn mọi workflow/script tạo nhánh, mở PR
+hay đẩy ngoài `main`/`approved`/tag (luật R22/G27).
+
 ## Cập nhật 2026-12-01 (HY-KDE-WL): giới hạn môi trường thật, đã lên main (40c8571b)
 
 Ca `kde-plasma-wayland` (kwin_wayland headless + Fcitx5 + mousepad Wayland + wtype) đã xanh

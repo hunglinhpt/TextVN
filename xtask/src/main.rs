@@ -117,6 +117,7 @@ fn main() -> ExitCode {
         "hygiene-session" => hygiene_session::run(args.iter().any(|a| a == "--write-baseline")),
         "no-python" => hygiene::no_python(),
         "apt-retry" => hygiene::apt_retry(),
+        "bot-branches" => hygiene::bot_branches(),
         "check-ci-paths" => check_ci_paths::run(),
         // Công cụ kiểm Windows release — thay tools/win/*.py (E59).
         "check-pe-imports" => win_tools::check_pe_imports_cli(&args[1..]),
@@ -189,6 +190,7 @@ fn usage() -> &'static str {
      cargo xtask hygiene-session [--write-baseline] # SF-8: nghiep vu moi chi trong session\n  \
      cargo xtask no-python          # E59: không được thêm file Python vào repo\n  \
      cargo xtask apt-retry          # E137: apt-get update/install trong CI phải có Acquire::Retries\n  \
+     cargo xtask bot-branches       # E139: workflow/script không tạo nhánh, mở PR, đẩy ngoài main/approved/tag\n  \
      cargo xtask check-ci-paths     # E121/R2-163: paths: của workflow có lọc phủ mọi crate nó build\n  \
      cargo xtask check-pe-imports [--machine x64|x86|arm64|arm64x] <file...> # PE không phụ thuộc VC++ runtime (R2-18)\n  \
      cargo xtask build-arm64x [--out <dll>] [--def-dir <dir>] # ARM-W2: build ARM64X pure forwarder\n  \

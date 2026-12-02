@@ -8,9 +8,18 @@
 //! `setMarkedText("")` gỡ glyph của app KHÔNG chốt ⇒ [`SessionCommand::RetractPreedit`] (khác
 //! `SetPreedit{""}` = ẩn sau khi chốt), `insertText` khi app còn marked ⇒ `Commit` rồi ẩn.
 
-use crate::imk::{plan_imk, ImkOp, ImkOutcome, ImkState, ImkStrategy};
+use crate::imk::{plan_imk_ref, ImkOpRef, ImkOutcomeRef, ImkStateRef, ImkStrategy};
 use crate::{Commands, SessionCommand};
 use textvn_core::{Action, Outcome};
+
+/// LOOP-5f: thay đổi marked của adapter dồn lại tới cuối kế hoạch (kế hoạch còn mượn `marked`).
+#[derive(Clone, Copy)]
+enum MarkedChange {
+    Keep,
+    Clear,
+    /// `SetMarked` — kế hoạch chỉ phát `SetMarked(preedit)` (`preedit_replace`) ⇒ chép `scratch_preedit`.
+    SetPreedit,
+}
 
 /// Giới hạn preedit B11 (P2-1 §7): tối đa 8 grapheme trong marked text.
 pub const MAX_MARKED_GRAPHEMES: usize = 8;
@@ -23,6 +32,10 @@ pub struct ImkHost {
     marked: String,
     /// Marked range thật của app.
     app_marked: String,
+    /// LOOP-5f: bộ đệm dùng lại cho `insert` của outcome (`Vec<char>` ⇒ `&str`).
+    scratch_insert: String,
+    /// LOOP-5f: bộ đệm dùng lại cho `preedit` của outcome.
+    scratch_preedit: String,
 }
 
 /// Số grapheme theo cách Swift `String.count` đếm cho chữ Việt: ký tự kết hợp (dấu rời Unicode,
@@ -60,6 +73,8 @@ impl ImkHost {
             strategy,
             marked: String::new(),
             app_marked: String::new(),
+            scratch_insert: String::new(),
+            scratch_preedit: String::new(),
         }
     }
 
@@ -80,24 +95,27 @@ impl ImkHost {
         &self.marked
     }
 
-    fn set_marked_app(&mut self, text: &str, out: &mut Commands) {
+    /// `setMarkedText` của app (LOOP-5f: hàm tự do trên trường `app_marked` để mượn tách trường).
+    fn set_marked_app(app_marked: &mut String, text: &str, out: &mut Commands) {
         if text.is_empty() {
-            if !self.app_marked.is_empty() {
+            if !app_marked.is_empty() {
                 out.push(SessionCommand::RetractPreedit);
             }
         } else {
             let cursor = u16::try_from(text.chars().count()).unwrap_or(u16::MAX);
             out.push_preedit_str(text, cursor);
         }
-        text.clone_into(&mut self.app_marked);
+        app_marked.clear();
+        app_marked.push_str(text);
     }
 
-    fn insert_app(&mut self, text: &str, out: &mut Commands) {
-        if !text.is_empty() {
-            out.push_commit_str(text);
+    /// `insertText` của app: chèn `head` + `tail` như MỘT `Commit` (R2-165), rồi ẩn marked của app.
+    fn insert_app(app_marked: &mut String, head: &str, tail: &str, out: &mut Commands) {
+        if !head.is_empty() || !tail.is_empty() {
+            out.push_commit_parts(head, tail);
         }
-        if !self.app_marked.is_empty() {
-            self.app_marked.clear();
+        if !app_marked.is_empty() {
+            app_marked.clear();
             out.push_preedit_hide();
         }
     }
@@ -107,69 +125,110 @@ impl ImkHost {
         if self.marked.is_empty() {
             return false;
         }
-        let text = std::mem::take(&mut self.marked);
-        self.insert_app(&text, out);
+        Self::insert_app(&mut self.app_marked, &self.marked, "", out);
+        // LOOP-5f: giữ dung lượng bộ đệm (trước đây `mem::take` ⇒ lần marked sau cấp phát lại).
+        self.marked.clear();
         true
     }
 
     /// `ApplyReplace.apply`: REPLACE/COMMIT/RESTORE ⇒ thao tác IMK ⇒ lệnh. Trả `true` nếu kế hoạch đòi
     /// reset engine (B11 commit-early).
     pub fn apply(&mut self, outcome: &Outcome, out: &mut Commands) -> bool {
+        // LOOP-5f: mượn tách trường — kế hoạch mượn `marked`/bộ đệm, lệnh ghi `app_marked`/`out`.
+        let Self {
+            strategy,
+            marked,
+            app_marked,
+            scratch_insert,
+            scratch_preedit,
+        } = self;
+        let strategy = *strategy;
+        let fill = |buf: &mut String, chars: &[char]| {
+            buf.clear();
+            buf.extend(chars.iter().copied());
+        };
         let imk = match &outcome.action {
             Action::Pass => return false,
             Action::Replace {
                 delete_count,
                 insert,
-            } => ImkOutcome::Replace {
-                delete_count: usize::from(*delete_count),
-                insert: insert.iter().collect(),
-                preedit: outcome.preedit.iter().collect(),
-            },
-            Action::Commit { insert } => ImkOutcome::Commit {
-                insert: insert.iter().collect(),
-            },
+            } => {
+                fill(scratch_insert, insert);
+                fill(scratch_preedit, &outcome.preedit);
+                ImkOutcomeRef::Replace {
+                    delete_count: usize::from(*delete_count),
+                    insert: scratch_insert,
+                    preedit: scratch_preedit,
+                }
+            }
+            Action::Commit { insert } => {
+                fill(scratch_insert, insert);
+                ImkOutcomeRef::Commit {
+                    insert: scratch_insert,
+                }
+            }
             Action::Restore {
                 delete_count,
                 insert,
-            } => ImkOutcome::Restore {
-                delete_count: usize::from(*delete_count),
-                insert: insert.iter().collect(),
-            },
+            } => {
+                fill(scratch_insert, insert);
+                ImkOutcomeRef::Restore {
+                    delete_count: usize::from(*delete_count),
+                    insert: scratch_insert,
+                }
+            }
         };
-        let over_limit = matches!(&imk, ImkOutcome::Replace { preedit, .. }
-            if self.strategy == ImkStrategy::Preedit
+        let over_limit = matches!(imk, ImkOutcomeRef::Replace { preedit, .. }
+            if strategy == ImkStrategy::Preedit
                 && !preedit.is_empty()
                 && grapheme_count(preedit) > MAX_MARKED_GRAPHEMES);
-        let marked_range_present = matches!(imk, ImkOutcome::Commit { .. })
-            && !self.marked.is_empty()
-            && !self.app_marked.is_empty();
-        let state = ImkState {
-            marked: self.marked.clone(),
+        let marked_range_present = matches!(imk, ImkOutcomeRef::Commit { .. })
+            && !marked.is_empty()
+            && !app_marked.is_empty();
+        let state = ImkStateRef {
+            marked,
             marked_range_present,
             selection_nonempty: false,
             preedit_exceeds_limit: over_limit,
         };
+        let state_preedit: &str = scratch_preedit;
+        let plan = plan_imk_ref(imk, strategy, state);
         let mut reset = false;
-        for op in plan_imk(&imk, self.strategy, &state) {
-            match op {
-                ImkOp::RetractMarked => {
-                    self.set_marked_app("", out);
-                    self.marked.clear();
+        let mut change = MarkedChange::Keep;
+        for op in plan.ops() {
+            match *op {
+                ImkOpRef::RetractMarked => {
+                    Self::set_marked_app(app_marked, "", out);
+                    change = MarkedChange::Clear;
                 }
-                ImkOp::DeleteBackward(n) => {
+                ImkOpRef::DeleteBackward(n) => {
                     if n > 0 {
                         out.push(SessionCommand::DeleteBefore {
                             chars: u16::try_from(n).unwrap_or(u16::MAX),
                         });
                     }
                 }
-                ImkOp::SetMarked(text) => {
-                    self.set_marked_app(&text, out);
-                    self.marked = text;
+                ImkOpRef::SetMarked(text) => {
+                    debug_assert!(std::ptr::eq(text, state_preedit));
+                    Self::set_marked_app(app_marked, text, out);
+                    change = MarkedChange::SetPreedit;
                 }
-                ImkOp::Insert { text, .. } => self.insert_app(&text, out),
-                ImkOp::ClearMarkedState => self.marked.clear(),
-                ImkOp::ResetEngine => reset = true,
+                ImkOpRef::Insert { head, tail, .. } => {
+                    Self::insert_app(app_marked, head, tail, out);
+                }
+                ImkOpRef::ClearMarkedState => change = MarkedChange::Clear,
+                ImkOpRef::ResetEngine => reset = true,
+            }
+        }
+        // Áp thay đổi marked SAU kế hoạch: không thao tác nào đọc `marked` giữa chừng (insert/set
+        // chỉ chạm `app_marked`), và `SetMarked` chỉ mượn bộ đệm preedit — tương đương thứ tự cũ.
+        match change {
+            MarkedChange::Keep => {}
+            MarkedChange::Clear => marked.clear(),
+            MarkedChange::SetPreedit => {
+                // Chép vào dung lượng sẵn có của `marked` (không cấp phát ở trạng thái ổn định).
+                marked.clear();
+                marked.push_str(scratch_preedit);
             }
         }
         reset

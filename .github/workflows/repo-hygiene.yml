@@ -72,6 +72,9 @@ jobs:
       - name: "3d. apt-get trong CI có Acquire::Retries (E137 — mirror Ubuntu rớt mạng)"
         run: cargo run -q -p xtask -- apt-retry
 
+      - name: "3e. Workflow không tạo nhánh / PR / đẩy ngoài main-approved-tag (E139 — nhánh bot mồ côi)"
+        run: cargo run -q -p xtask -- bot-branches
+
       - name: 4. secret / token / private key
         run: cargo run -q -p xtask -- hygiene-secrets
 
