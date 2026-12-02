@@ -339,9 +339,17 @@ jobs:
           name: textvn-linux-x86_64
           path: dist
       - name: Cài môi trường desktop (${{ matrix.de }})
+        # E137-OBS: bước này từng treo hết 20 phút của job mà log trống (`-qq` + `>/dev/null`) dù đã có
+        # Retries + timeout 30 s (E137/E137-TO). Giờ: in tiến trình apt (`-q`: dòng Get/Ign/Err + giờ của
+        # runner) và trần riêng 12 phút cho bước — lần treo sau báo ĐÚNG bước + gói/mirror đang chậm.
+        timeout-minutes: 12
         run: |
-          sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update -qq
-          sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y -qq --no-install-recommends ${{ matrix.pkgs }} >/dev/null
+          date -u +'apt update bat dau %H:%M:%S'
+          sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update -q
+          date -u +'apt install bat dau %H:%M:%S'
+          # Không lọc/không `|| …`: lỗi apt phải làm đỏ bước (bài học E139 — không nuốt lỗi).
+          sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y -q --no-install-recommends ${{ matrix.pkgs }}
+          date -u +'apt install xong %H:%M:%S'
       - name: Gõ thật (${{ matrix.de }})
         run: |
           set +e
