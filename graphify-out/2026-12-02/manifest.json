@@ -1362,9 +1362,9 @@
     "semantic_hash": ""
   },
   "adapters/macos-imk/Sources/CTextVNFFI/include/textvn_ffi.h": {
-    "mtime": 1796182873.5179236,
-    "seen": 1796183810.249917,
-    "ast_hash": "7fe22877f24f1eb915020f8cecad048d",
+    "mtime": 1796183034.1347532,
+    "seen": 1796184614.2202024,
+    "ast_hash": "50e5a0c8ce8b93b10501abf73c00cb7a",
     "semantic_hash": ""
   },
   "adapters/macos-imk/Sources/CoreBridge/CoreBridge.swift": {
@@ -5010,9 +5010,9 @@
     "semantic_hash": ""
   },
   "adapters/macos-app/Sources/CTextVNFFI/include/textvn_ffi.h": {
-    "mtime": 1796182873.5076277,
-    "seen": 1796183810.249917,
-    "ast_hash": "7fe22877f24f1eb915020f8cecad048d",
+    "mtime": 1796183034.1347532,
+    "seen": 1796184614.2191536,
+    "ast_hash": "50e5a0c8ce8b93b10501abf73c00cb7a",
     "semantic_hash": ""
   },
   "adapters/macos-app/Sources/CTextVNFFI/shim.c": {
