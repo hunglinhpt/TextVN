@@ -1608,6 +1608,13 @@ pub static EMOTICONS: &[(&str, &[&str])] = &[
 ];
 /// EMOJI-2: cac ky tu co the la ky tu CUOI cua mot emoticon (perf gate cho hot path).
 pub static EMOTICON_END_CHARS: &[char] = &['(', ')', '*', '-', '3', 'D', 'O', 'P', '^', 'o', 'p'];
+/// EMOJI-2: gate O(1) cho hot path — `matches!` biên dịch thành jump-table.
+pub const fn is_emoticon_end_char(c: char) -> bool {
+    matches!(
+        c,
+        '(' | ')' | '*' | '-' | '3' | 'D' | 'O' | 'P' | '^' | 'o' | 'p'
+    )
+}
 /// Tra emoticon khớp với đuôi `text` (so sánh theo char, dài nhất trước) — trả danh sách shortcode.
 /// An toàn với emoji nhiều byte trong `text` (không cắt byte giữa glyph).
 pub fn emoticon_lookup(text: &str) -> Option<&'static [&'static str]> {

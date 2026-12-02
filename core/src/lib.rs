@@ -2918,11 +2918,12 @@ impl Engine {
 
     /// EMOJI-2 perf gate: chỉ chạy `refresh_emoticon_suggest` khi ký tự CUỐI `recent` là ký tự
     /// kết thúc emoticon (match jump-table, không duyệt bảng) — hot path gõ thường ~vài ns.
+    #[inline]
     fn refresh_emoticon_suggest_gated(&mut self) {
         if self
             .recent
             .last()
-            .is_some_and(|c| post::emoji_catalog::EMOTICON_END_CHARS.contains(c))
+            .is_some_and(|c| post::emoji_catalog::is_emoticon_end_char(*c))
         {
             self.refresh_emoticon_suggest();
         } else {

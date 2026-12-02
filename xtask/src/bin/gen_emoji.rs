@@ -578,6 +578,10 @@ fn gen_emoticons(root: &Path, catalog_src: &str) -> String {
         "/// EMOJI-2: cac ky tu co the la ky tu CUOI cua mot emoticon (perf gate cho hot path).\npub static EMOTICON_END_CHARS: &[char] = &[{}];\n",
         ends_lit.join(", ")
     ));
+    out.push_str(&format!(
+        "/// EMOJI-2: gate O(1) cho hot path — `matches!` biên dịch thành jump-table.\npub const fn is_emoticon_end_char(c: char) -> bool {{\n    matches!(c, {})\n}}\n",
+        ends_lit.join(" | ")
+    ));
     out
 }
 
@@ -648,6 +652,14 @@ fn main() {
                         .find(';')
                         .expect("không thấy hết EMOTICON_END_CHARS")
                     + 1;
+                // khối mới có thêm const fn is_emoticon_end_char — cắt tới ';' thứ 2
+                if let Some(off) = new_file[e..].find("pub const fn is_emoticon_end_char") {
+                    e += off
+                        + new_file[e + off..]
+                            .find('}')
+                            .expect("không thấy hết is_emoticon_end_char")
+                        + 1;
+                }
                 // bỏ các newline thừa sau khối để gen idempotent (block mới đã kết thúc bằng \n)
                 while new_file[e..].starts_with('\n') {
                     e += 1;
