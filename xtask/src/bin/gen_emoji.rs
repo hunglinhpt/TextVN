@@ -545,12 +545,23 @@ fn gen_emoticons(root: &Path, catalog_src: &str) -> String {
     let mut out = String::from("pub static EMOTICONS: &[(&str, &[&str])] = &[");
     for (emo, scs) in &rows {
         let scs_lit: Vec<String> = scs.iter().map(|s| format!("\"{s}\"")).collect();
-        out.push_str(&format!("
-    (\"{emo}\", &[{}],),", scs_lit.join(", ")));
+        out.push_str(&format!(
+            "
+    (\"{emo}\", &[{}],),",
+            scs_lit.join(", ")
+        ));
     }
-    out.push_str("
-];
-");
+    out.push_str("\n];\n");
+    // EMOJI-2 perf gate: tap ky tu KET THUC cua moi emoticon — hot path chi can 1 phep
+    // `contains` tren ky tu cuoi `recent` truoc khi duyet so khop suffix.
+    let mut ends: Vec<char> = rows.iter().filter_map(|(e, _)| e.chars().last()).collect();
+    ends.sort();
+    ends.dedup();
+    let ends_lit: Vec<String> = ends.iter().map(|c| format!("'{c}'")).collect();
+    out.push_str(&format!(
+        "/// EMOJI-2: cac ky tu co the la ky tu CUOI cua mot emoticon (perf gate cho hot path).\npub static EMOTICON_END_CHARS: &[char] = &[{}];\n",
+        ends_lit.join(", ")
+    ));
     out
 }
 
@@ -611,20 +622,31 @@ fn main() {
     let mut new_file = new_file;
     let emo_marker = "pub static EMOTICONS: &[(&str, &[&str])] = &[";
     if let Some(mi) = new_file.find(emo_marker) {
-        let end_m = "
-];
-";
-        let ei = new_file[mi..]
-            .find(end_m)
-            .expect("không thấy hết EMOTICONS")
-            + mi
-            + end_m.len();
-        new_file = format!(
-            "{}{}{}",
-            &new_file[..mi],
-            emoticons,
-            &new_file[ei..]
-        );
+        // cắt từ đầu EMOTICONS tới hết khối: nếu đã có EMOTICON_END_CHARS thì tới dấu `;`
+        // của nó, còn không thì tới hết `];` của EMOTICONS.
+        let ei = match new_file[mi..].find("pub static EMOTICON_END_CHARS") {
+            Some(off) => {
+                let p = mi + off;
+                let mut e = p
+                    + new_file[p..]
+                        .find(';')
+                        .expect("không thấy hết EMOTICON_END_CHARS")
+                    + 1;
+                // bỏ các newline thừa sau khối để gen idempotent (block mới đã kết thúc bằng \n)
+                while new_file[e..].starts_with('\n') {
+                    e += 1;
+                }
+                e
+            }
+            None => {
+                let end_m = "\n];\n";
+                mi + new_file[mi..]
+                    .find(end_m)
+                    .expect("không thấy hết EMOTICONS")
+                    + end_m.len()
+            }
+        };
+        new_file = format!("{}{}{}", &new_file[..mi], emoticons, &new_file[ei..]);
     }
 
     if std::env::args().any(|a| a == "--check") {

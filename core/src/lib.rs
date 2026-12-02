@@ -607,6 +607,8 @@ pub struct Engine {
     /// P12: danh sách emoji dùng gần đây (MRU giới hạn 32 phần tử, chỉ chứa chỉ số mục trong
     /// `emoji_catalog::CATALOG` — tuân thủ G8 không lưu chuỗi tự do).
     emoji_mru: post::emoji_catalog::EmojiMru,
+    /// EMOJI-4: ngữ cảnh câu học được (cặp từ-khoá ⇒ emoji, không lưu câu — G8).
+    emoji_ctx: post::emoji_catalog::EmojiContext,
     /// LOOP-3: cache chữ mờ liên tục (`peek_completion`) — phím kế trùng ký tự đầu của chữ mờ
     /// và thoả các bất biến xếp hạng sẽ dịch suffix ngay O(1) thay vì chạy lại `peek`.
     ghost_cache: GhostCacheCell,
@@ -1133,6 +1135,7 @@ impl Engine {
             last_predict: None,
             ctrl_tap_armed: false,
             emoji_mru: post::emoji_catalog::EmojiMru::default(),
+            emoji_ctx: post::emoji_catalog::EmojiContext::default(),
             ghost_cache: GhostCacheCell::default(),
             out_pool: OutPool::default(),
             style_scratch: StyleScratch::default(),
@@ -1788,9 +1791,78 @@ impl Engine {
         post::emoji_catalog::search_emojis(query, category, &self.emoji_mru, limit)
     }
 
+    /// EMOJI-4: từ khoá (đã có trong `recent`) đứng ngay trước dấu `:` cuối cùng — ngữ cảnh câu
+    /// để boost emoji ("chúc mừng :" ⇒ 🎉). Trả về chuỗi raw (chưa fold).
+    fn last_word_before_colon(&self) -> Option<String> {
+        let r: &[char] = &self.recent;
+        let mut end = r.len();
+        loop {
+            let p = r[..end].iter().rposition(|&c| c == ':')?;
+            // p là dấu `:` ĐÓNG của cặp `:word:` nếu có dấu `:` mở q < p và giữa q..p
+            // toàn ký tự của một từ — lùi qua để tìm dấu `:` mở thật sự.
+            let is_close = r[..p].iter().rposition(|&c| c == ':').is_some_and(|q| {
+                q + 1 < p
+                    && r[q + 1..p]
+                        .iter()
+                        .all(|c| c.is_alphanumeric() || *c == '_' || *c == '-')
+            });
+            if is_close {
+                end = p;
+                continue;
+            }
+            // p là dấu `:` MỞ (picker/emoticon) — lấy từ ngay trước p.
+            if p == 0 {
+                return None;
+            }
+            let word: Vec<char> = r[..p]
+                .iter()
+                .rev()
+                .take_while(|&&c| c.is_alphanumeric() || c == '_' || c == '-')
+                .copied()
+                .collect();
+            // cần >= 2 ký tự và có ít nhất 1 chữ cái (chặn "12:30" học ngữ cảnh số)
+            if word.len() < 2 || !word.iter().any(|c| c.is_alphabetic()) {
+                return None;
+            }
+            return Some(word.iter().rev().collect());
+        }
+    }
+
+    /// EMOJI-4: học cặp (từ trước `:`/emoticon, emoji vừa chọn) — chỉ lưu cặp từ-khoá ⇒ emoji (G8).
+    fn learn_emoji_context(&mut self, glyph: &str) {
+        let word = self.last_word_before_colon().or_else(|| {
+            // fallback: từ hiện tại đang gõ (trường hợp emoticon `:D`)
+            if self.word.active && self.word.raw.len() >= 2 {
+                Some(self.word.raw.iter().collect::<String>())
+            } else {
+                None
+            }
+        });
+        if let Some(w) = word {
+            self.emoji_ctx.record(&w, glyph);
+        }
+    }
+
+    /// EMOJI-4: tìm kiếm emoji có boost theo ngữ cảnh câu hiện tại (từ trước `:` cuối trong
+    /// `recent`). Giống `emoji_search` nhưng emoji đã học với từ ngữ cảnh được đưa lên đầu.
+    pub fn emoji_search_smart(
+        &self,
+        query: &str,
+        category: u8,
+        limit: usize,
+    ) -> Vec<&'static post::emoji_catalog::EmojiEntry> {
+        let base = post::emoji_catalog::search_emojis(query, category, &self.emoji_mru, limit);
+        post::emoji_catalog::apply_context_boost(
+            base,
+            self.last_word_before_colon().as_deref(),
+            &self.emoji_ctx,
+        )
+    }
+
     /// P12 + G19: ghi nhận 1 emoji vừa được chọn từ Emoji Picker (cập nhật MRU + Dream RSI).
     /// Trả `true` nếu glyph nằm trong danh mục chuẩn.
     pub fn emoji_record_use(&mut self, glyph: &str) -> bool {
+        self.learn_emoji_context(glyph);
         if self.emoji_mru.record(glyph) {
             self.dream_rsi.accepts = self.dream_rsi.accepts.saturating_add(1);
             self.dream_rsi.chars_saved = self.dream_rsi.chars_saved.saturating_add(1);
@@ -1838,6 +1910,7 @@ impl Engine {
             unicode: &glyph_chars,
         });
         self.emoji_mru.record(entry.glyph);
+        self.learn_emoji_context(entry.glyph);
         self.dream_rsi.accepts = self.dream_rsi.accepts.saturating_add(1);
         self.dream_rsi.chars_saved = self.dream_rsi.chars_saved.saturating_add(1);
         Some(Outcome {
@@ -2731,9 +2804,15 @@ impl Engine {
         {
             return;
         }
-        // Zero-alloc hot path: so khớp đuôi trực tiếp trên `recent: Vec<char>`,
-        // KHÔNG collect String — gõ thường không khớp emoticon thì không cấp phát gì.
+        // Zero-alloc hot path + perf gate O(1): nếu ký tự CUỐI không phải là ký tự kết thúc
+        // của bất kỳ emoticon nào thì return ngay — không duyệt bảng, không cấp phát.
         let recent: &[char] = &self.recent;
+        if recent.len() < 2 {
+            return;
+        }
+        if !post::emoji_catalog::EMOTICON_END_CHARS.contains(&recent[recent.len() - 1]) {
+            return;
+        }
         let Some(&(emo, scs)) = post::emoji_catalog::EMOTICONS.iter().find(|(e, _)| {
             let n = e.chars().count();
             !e.is_empty()
@@ -2805,6 +2884,7 @@ impl Engine {
             unicode: &glyph_chars,
         });
         self.emoji_mru.record(glyph);
+        self.learn_emoji_context(glyph);
         self.dream_rsi.accepts = self.dream_rsi.accepts.saturating_add(1);
         self.dream_rsi.chars_saved = self.dream_rsi.chars_saved.saturating_add(
             (sug.len as u64)

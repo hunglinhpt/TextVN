@@ -10,3 +10,9 @@
 ## Kết quả local
 - `cargo test -p textvn-core`: 40 suite ok (EXIT=0), trong đó e6 16/16.
 - `cargo clippy -p textvn-core --all-targets`: 0 warning. `cargo fmt --check`: clean.
+
+## EMOJI-4 (cùng nhánh) + perf gate
+- `EmojiContext` (học cặp từ-khoá⇒emoji, cap 64, KHÔNG lưu câu — G8) + `apply_context_boost` + `Engine::emoji_search_smart`; học ở mọi đường accept (picker/inline shortcode/emoticon).
+- `last_word_before_colon` nhận diện đúng dấu `:` MỞ (bỏ qua cặp `:shortcode:` đã đóng; chặn từ 1 ký tự/toàn số như `12:30`).
+- Perf gate O(1) `EMOTICON_END_CHARS` (sinh từ TSV, gen idempotent) — fix CI perf regression ime_key p50 487→825ns (+69%); hot path giờ chỉ 1 phép contains trên ký tự cuối.
+- Test mới `core/tests/e7_emoji_context.rs` 8 case. Local: 41 suite ok, clippy 0, fmt clean, gen-emoji --check khớp.
