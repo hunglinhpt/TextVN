@@ -162,6 +162,51 @@ fn e2e_accept_theo_so() {
 }
 
 #[test]
+fn e2e_accept_roi_backspace_thi_mat_goi_y() {
+    // CHAN-1 review: sau accept, record phải xoá ':D' khỏi recent/sentence.
+    // Nếu delete: 0 thì Backspace chỉ xoá glyph, ':D' còn lại -> gợi ý quay lại -> accept lần 2 xoá nhầm chữ.
+    let mut e = engine();
+    let mut buf: Vec<char> = Vec::new();
+    type_str(&mut e, &mut buf, "vui :D");
+    assert!(e.emoticon_suggestions().is_some());
+    accept(&mut e, &mut buf, 0);
+    assert_eq!(text(&buf), format!("vui {}", glyph_of("beaming")));
+    let a = press(&mut e, &mut buf, keymap::vk::BACK); // user xoá emoji vừa chèn
+    if matches!(a, Action::Pass) {
+        buf.pop(); // app tự xoá 1 ký tự khi engine trả Pass
+    }
+    assert_eq!(text(&buf), "vui ");
+    assert!(
+        e.emoticon_suggestions().is_none(),
+        "sau accept+Backspace phải hết gợi ý (recent đã mất ':D')"
+    );
+    assert!(e.emoji_accept_suggestion(0).is_none());
+}
+
+#[test]
+fn e2e_accept_lan_2_tra_none_khong_xoa_nham() {
+    let mut e = engine();
+    let mut buf: Vec<char> = Vec::new();
+    type_str(&mut e, &mut buf, ":D");
+    accept(&mut e, &mut buf, 0);
+    assert!(
+        e.emoji_accept_suggestion(0).is_none(),
+        "accept lần 2 phải None vì đã hết gợi ý"
+    );
+    assert_eq!(text(&buf), glyph_of("beaming"));
+}
+
+#[test]
+fn e2e_accept_roi_go_tiep_khong_mat_chu() {
+    let mut e = engine();
+    let mut buf: Vec<char> = Vec::new();
+    type_str(&mut e, &mut buf, ":D");
+    accept(&mut e, &mut buf, 0);
+    char_key(&mut e, &mut buf, 'x');
+    assert_eq!(text(&buf), format!("{}x", glyph_of("beaming")));
+}
+
+#[test]
 fn e2e_emoticon_dai_hon_khop_truoc() {
     // gõ ":-)" — phải khớp ":-)" (dài 3) chứ không phải ":)" (dài 2)
     let mut e = engine();

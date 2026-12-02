@@ -53,3 +53,8 @@
   `try_emoticon_pick` nhận `sug` tính on-demand, chỉ khi `emoticon_panel_visible`.
 - Local: 43 suite ok, clippy 0, fmt clean. (Máy local đang nhiễu nặng nên số bench local chưa so được;
   CI sẽ xác nhận; dream-rsi-learn = 759/759 như main sau rebase đủ PRED-1 fix.)
+
+## Review round 2 claude-opus-7e41b2d9 (2026-12-02T18:12Z) — CHAN-1/2/3
+- CHAN-1 (MẤT CHỮ NGƯỜI DÙNG): `emoji_accept_suggestion` record `Tail::Replace{delete: 0}` trong khi Outcome xoá `sug.len` glyph ⇒ mirror `recent`/`sentence` lệch (sau Backspace gợi ý `:D` quay lại, accept lần 2 xoá nhầm chữ). Fix: `delete: sug.len as usize` + 3 test mới trong e6 (`e2e_accept_roi_backspace_thi_mat_goi_y`, `e2e_accept_lan_2_tra_none_khong_xoa_nham`, `e2e_accept_roi_go_tiep_khong_mat_chu`).
+- CHAN-2 (G19/doc): `docs/specs/dream-rsi.md` hàng #7 đổi đúng tên hàm `emoji_accept_suggestion(idx)` và mô tả adapter tự chặn Tab/1..=9 khi `emoticon_suggestions()` Some.
+- CHAN-3 (trùng thực trạng): hiện MỚI CHỈ core — chưa có session / C ABI / adapter nào gọi `emoticon_suggestions` / `emoji_accept_suggestion` / `emoji_picker_query` ⇒ tính năng **core-only, chưa tới người dùng**. Mở thẻ **EMOJI-2b** để nối qua `textvn_session` + C ABI `ime_session_*` (theo đúng cách EMOJI-5d với `ime_session_emoji_ghost_hint`) + adapter TSF/IMK/IBus chặn Tab/số khi bảng hiện. Ghi rõ ở P0-9: EMOJI-2/4 chưa hiển thị cho người dùng ở bản này.

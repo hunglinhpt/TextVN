@@ -2950,8 +2950,11 @@ impl Engine {
             return None;
         }
         self.word.clear();
+        // CHAN-1 (review EMOJI-2): phải xoá đúng `sug.len` glyph của emoticon khỏi
+        // recent/sentence — nếu delete: 0 thì sau Backspace gợi ý ':D' quay lại, mirror lệch
+        // (accept lần 2 xoá nhầm ký tự người dùng gõ thật).
         self.record(Tail::Replace {
-            delete: 0,
+            delete: sug.len as usize,
             glyph: &glyph_chars,
             unicode: &glyph_chars,
         });
