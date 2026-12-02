@@ -398,13 +398,21 @@ static void populate(TvWin *w) {
     set_active(w->chk_style, s.style_profile_enabled);
     {
         /* Cùng định dạng với Windows (`style_stats_text`) và macOS. */
-        char stats[256];
-        g_snprintf(stats, sizeof(stats),
-                   "Đã học: %u từ · %u cặp sửa  |  Dream RSI: tiết kiệm %u%% số phím (%u ký tự)",
-                   s.style_words, s.style_corrections, s.rsi_rate_pct, s.rsi_chars_saved);
+        char stats[320];
+        if (s.rsi_sel_fixes > 0) {
+            g_snprintf(stats, sizeof(stats),
+                       "Đã học: %u từ · %u cặp sửa  |  Dream RSI: tiết kiệm %u%% số phím (%u ký tự) · SEL: %u lỗi đã sửa",
+                       s.style_words, s.style_corrections, s.rsi_rate_pct, s.rsi_chars_saved,
+                       s.rsi_sel_fixes);
+        } else {
+            g_snprintf(stats, sizeof(stats),
+                       "Đã học: %u từ · %u cặp sửa  |  Dream RSI: tiết kiệm %u%% số phím (%u ký tự)",
+                       s.style_words, s.style_corrections, s.rsi_rate_pct, s.rsi_chars_saved);
+        }
         gtk_label_set_text(GTK_LABEL(w->lbl_style_stats), stats);
         gtk_widget_set_sensitive(w->btn_style_clear, s.style_words || s.style_corrections ||
-                                                         s.rsi_chars_saved || s.rsi_rate_pct);
+                                                         s.rsi_chars_saved || s.rsi_rate_pct ||
+                                                         s.rsi_sel_fixes);
     }
     w->updating = FALSE;
 }

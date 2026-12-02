@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // == GENERATED FILE — KHÔNG SỬA TAY ==
-// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0xf8f8ca736c3334d2) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
+// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0xaaf50b55d9e58883) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
 // Đổi chữ/cài đặt: sửa nguồn TOML rồi chạy lại `cargo xtask gen-ui`; `cargo xtask check-ui` (CI) fail nếu lệch.
 
 /// Chữ UI & mô hình cài đặt dùng chung Windows/Linux/macOS (G22) — chỉ NỘI DUNG; vẽ UI vẫn native.
@@ -66,6 +66,20 @@ enum UiStrings {
         "Công việc",
         "Hoạt động",
     ]
+
+    static let selPreviewTitle = "TextVN — Kiểm tra & sửa văn bản bôi đen"
+
+    static let selPreviewPrompt = "Chọn các thay đổi muốn áp dụng cho vùng bôi đen:"
+
+    static let selApplySafe = "Áp dụng tất cả an toàn"
+
+    static let selApplySelected = "Áp dụng mục đã chọn"
+
+    static let selIgnore = "Bỏ qua thay đổi"
+
+    static let selStaleCancel = "Vùng chọn đã thay đổi — đã huỷ để an toàn"
+
+    static let selNoIssues = "Không phát hiện lỗi chính tả hay ngữ pháp"
 }
 
 struct UiSettingSpec: Equatable {

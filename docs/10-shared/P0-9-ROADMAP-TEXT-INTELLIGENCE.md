@@ -109,10 +109,9 @@ dụng ⇒ chuột phải ⇒ "TextVN: Kiểm tra & sửa chính tả, ngữ ph�
   điểm mở rộng chuẩn ⇒ phím tắt là đường chính (ghi rõ trong tài liệu, không hứa điều OS không hỗ trợ).
 - Kiểm: `test_compose.c`/`test_drive.c` (cắt vùng chọn + áp), e2e IBus/Fcitx5 bôi đen + phím tắt.
 
-**SEL-5 · Xem trước + áp dụng an toàn (dùng chung nguyên lý UI — `docs/release/ui-spec.md`) (M)**
-- Danh sách thay đổi (cũ → mới, loại lỗi, độ tin cậy), tick từng mục, "Áp dụng tất cả an toàn", "Bỏ qua"; vùng chọn đổi
-  trong lúc xem ⇒ huỷ (D12: chỉ áp khi chữ trong vùng vẫn đúng như lúc kiểm). Một nguồn chữ UI (`data/ui`, `gen-ui`).
-- Dream RSI: đếm số lỗi được sửa qua SEL (bộ đếm, không nội dung — G8) vào báo cáo khay.
+**SEL-5 · Xem trước + áp dụng an toàn (dùng chung nguyên lý UI — `docs/release/ui-spec.md`) (M — DONE)**
+- Đã cài `DocumentPreview` + `apply_checked_with_mask` (`session/src/document.rs`) & C ABI `ime_document_report_apply_checked` + `IME_ERR_STALE_SELECTION` (`ffi/`): danh sách thay đổi, mặc định tick `auto_fixable`, toggle từng mục, "Áp dụng tất cả an toàn", kiểm tra D12 (`current_selection == original`).
+- Chuỗi UI một nguồn trong `data/ui/strings.toml` (`cargo xtask gen-ui`) nối sang 3 OS; Dream RSI thêm bộ đếm `sel_fixes` (`config` + `schema` + `tray` + `macos-app` + `linux-settings`).
 
 **SEL-6 · Nút tắt (shortcut button) cho SEL trên 3 OS (S–M, chủ repo 2026-12-01)**
 - **Phím tắt cấu hình được** trong Cài đặt dùng chung (`config.v1` khoá `assist.selection_hotkey`, mặc định Ctrl+Shift+F7 /
@@ -193,7 +192,7 @@ giờ `12:30:00` / `std::fmt`), bảng chọn Ctrl+Alt+E (máy trạng thái chu
 | SEL-2 | M | SEL-1 | Services menu macOS, XCTest + CI |
 | SEL-3 | L | SEL-1 | Windows phím tắt + Language Bar menu + UIA đọc + Explorer `IExplorerCommand`, e2e |
 | SEL-4 | M | SEL-1 | Linux IBus/Fcitx5 phím tắt + KDE/GNOME menu tệp, e2e |
-| SEL-5 | M | SEL-2/3/4 | UI xem trước chung, D12 khi áp, bộ đếm Dream RSI |
+| SEL-5 | M | SEL-2/3/4 | DONE: `DocumentPreview` D12 + `ime_document_report_apply_checked` + 7 chuỗi `gen-ui` + Dream RSI `sel_fixes` 3 OS |
 | SEL-6 | S–M | SEL-1 | phím tắt cấu hình được + mục khay/menu + nút nổi cạnh vùng chọn (tắt được), không hiện ở ô mật khẩu/terminal |
 | EMOJI-1 | L | QA-PNB lô 0 | gợi ý tức thì sau `:` qua danh sách ứng viên native 3 OS; rào URL/giờ/mã/terminal/mật khẩu |
 | EMOJI-2 | M | EMOJI-1 | `:D` `:)` `<3`… ⇒ danh sách gợi ý (mặc định không tự thay) |

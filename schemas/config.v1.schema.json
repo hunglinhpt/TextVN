@@ -73,11 +73,12 @@
         "rsi": {
           "type": "object",
           "additionalProperties": false,
-          "default": { "keys_typed": 0, "accepts": 0, "chars_saved": 0 },
+          "default": { "keys_typed": 0, "accepts": 0, "chars_saved": 0, "sel_fixes": 0 },
           "properties": {
             "keys_typed": { "type": "integer", "minimum": 0 },
             "accepts": { "type": "integer", "minimum": 0 },
-            "chars_saved": { "type": "integer", "minimum": 0 }
+            "chars_saved": { "type": "integer", "minimum": 0 },
+            "sel_fixes": { "type": "integer", "minimum": 0, "default": 0 }
           },
           "$comment": "Dream RSI (P10) cong don qua cac phien - chi BO DEM (G8: khong phim, khong chu). Cong tu `rsi_delta` cua moi lan drain."
         },

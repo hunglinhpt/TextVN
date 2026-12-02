@@ -171,20 +171,28 @@ public struct RsiTotals: Codable, Equatable {
     public var keys_typed: UInt64
     public var accepts: UInt64
     public var chars_saved: UInt64
+    public var sel_fixes: UInt64
 
-    public init(keys_typed: UInt64 = 0, accepts: UInt64 = 0, chars_saved: UInt64 = 0) {
+    public init(
+        keys_typed: UInt64 = 0,
+        accepts: UInt64 = 0,
+        chars_saved: UInt64 = 0,
+        sel_fixes: UInt64 = 0
+    ) {
         self.keys_typed = keys_typed
         self.accepts = accepts
         self.chars_saved = chars_saved
+        self.sel_fixes = sel_fixes
     }
 
-    private enum CodingKeys: String, CodingKey { case keys_typed, accepts, chars_saved }
+    private enum CodingKeys: String, CodingKey { case keys_typed, accepts, chars_saved, sel_fixes }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         keys_typed = try c.decodeIfPresent(UInt64.self, forKey: .keys_typed) ?? 0
         accepts = try c.decodeIfPresent(UInt64.self, forKey: .accepts) ?? 0
         chars_saved = try c.decodeIfPresent(UInt64.self, forKey: .chars_saved) ?? 0
+        sel_fixes = try c.decodeIfPresent(UInt64.self, forKey: .sel_fixes) ?? 0
     }
 
     /// `chars_saved / (chars_saved + keys_typed)` (%), 0 khi chưa có số liệu — như Rust.
@@ -193,7 +201,9 @@ public struct RsiTotals: Codable, Equatable {
         return total == 0 ? 0 : Int(Double(chars_saved) * 100.0 / total)
     }
 
-    public var isZero: Bool { keys_typed == 0 && accepts == 0 && chars_saved == 0 }
+    public var isZero: Bool {
+        keys_typed == 0 && accepts == 0 && chars_saved == 0 && sel_fixes == 0
+    }
 }
 
 /// RSI-5 (M4): điểm phạt từ chối/bỏ qua theo cặp `(ngữ cảnh, ứng viên)` lưu cục bộ (G8).
@@ -283,8 +293,9 @@ public struct StyleProfileSettings: Codable, Equatable {
 
     /// Dòng số liệu dưới công tắt — CÙNG định dạng Windows (`style_stats_text`) và Linux.
     public var statsText: String {
-        "Đã học: \(words.count) từ · \(corrections.count) cặp sửa  |  "
+        let base = "Đã học: \(words.count) từ · \(corrections.count) cặp sửa  |  "
             + "Dream RSI: tiết kiệm \(rsi.savingsRatePct)% số phím (\(rsi.chars_saved) ký tự)"
+        return rsi.sel_fixes > 0 ? base + " · SEL: \(rsi.sel_fixes) lỗi đã sửa" : base
     }
 
     public var hasLearnedData: Bool { !words.isEmpty || !corrections.isEmpty || !rsi.isZero }

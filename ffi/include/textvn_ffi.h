@@ -24,6 +24,7 @@ extern "C" {
 #define IME_ERR_CONFIG       -2
 #define IME_ERR_ABI          -3
 #define IME_ERR_INTERNAL     -4      /* đã nuốt panic; engine ở trạng thái fail-open */
+#define IME_ERR_STALE_SELECTION -6   /* SEL-5 (D12): vùng chọn đổi lúc xem trước ⇒ huỷ áp */
 
 /* ---- action ---- */
 #define IME_ACTION_PASS     0u  /* không biến đổi: cho app xử lý phím bình thường      */
@@ -728,6 +729,19 @@ int32_t ime_document_report_apply(const ime_document_report *report,
                                   int32_t safe_only,
                                   uint8_t *out_buf, size_t out_cap,
                                   size_t *out_len);
+/*
+ * SEL-5 (D12 + Dream RSI): giống `ime_document_report_apply` nhưng đối chiếu thêm
+ * `current_utf8[..current_len]` với văn bản gốc lúc kiểm. Khác ⇒ trả `IME_ERR_STALE_SELECTION`
+ * (`*out_fixes_applied = 0`). Khi khớp, ghi số lỗi thực sự được sửa vào `*out_fixes_applied`
+ * (nếu khác NULL) theo đúng mẫu 2 bước `IME_ERR_BUFFER` / `IME_OK`.
+ */
+int32_t ime_document_report_apply_checked(const ime_document_report *report,
+                                          const uint8_t *current_utf8, size_t current_len,
+                                          const uint8_t *selected_flags, size_t selected_len,
+                                          int32_t safe_only,
+                                          uint8_t *out_buf, size_t out_cap,
+                                          size_t *out_len,
+                                          uint64_t *out_fixes_applied);
 
 #ifdef __cplusplus
 }

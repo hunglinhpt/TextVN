@@ -200,3 +200,32 @@ vi = "Công việc"
 id = "emoji_category_labels"
 index = 7
 vi = "Hoạt động"
+
+# ---- SEL-5: Kiểm tra & xem trước sửa vùng bôi đen (3 OS) ----
+[[string]]
+id = "sel_preview_title"
+vi = "TextVN — Kiểm tra & sửa văn bản bôi đen"
+
+[[string]]
+id = "sel_preview_prompt"
+vi = "Chọn các thay đổi muốn áp dụng cho vùng bôi đen:"
+
+[[string]]
+id = "sel_apply_safe"
+vi = "Áp dụng tất cả an toàn"
+
+[[string]]
+id = "sel_apply_selected"
+vi = "Áp dụng mục đã chọn"
+
+[[string]]
+id = "sel_ignore"
+vi = "Bỏ qua thay đổi"
+
+[[string]]
+id = "sel_stale_cancel"
+vi = "Vùng chọn đã thay đổi — đã huỷ để an toàn"
+
+[[string]]
+id = "sel_no_issues"
+vi = "Không phát hiện lỗi chính tả hay ngữ pháp"

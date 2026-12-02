@@ -42,6 +42,7 @@ fn abi_constants() -> Vec<(&'static str, i64)> {
         ("IME_ERR_CONFIG", IME_ERR_CONFIG as i64),
         ("IME_ERR_ABI", IME_ERR_ABI as i64),
         ("IME_ERR_INTERNAL", IME_ERR_INTERNAL as i64),
+        ("IME_ERR_STALE_SELECTION", IME_ERR_STALE_SELECTION as i64),
         // action
         ("IME_ACTION_PASS", ACTION_PASS as i64),
         ("IME_ACTION_REPLACE", ACTION_REPLACE as i64),
@@ -472,6 +473,7 @@ fn abi_exports() -> Vec<&'static str> {
         "ime_document_report_summary",
         "ime_document_report_get_edit",
         "ime_document_report_apply",
+        "ime_document_report_apply_checked",
     ]
 }
 

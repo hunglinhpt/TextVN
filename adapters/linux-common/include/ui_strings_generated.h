@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // == GENERATED FILE — KHÔNG SỬA TAY ==
-// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0xf8f8ca736c3334d2) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
+// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0xaaf50b55d9e58883) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
 // Đổi chữ/cài đặt: sửa nguồn TOML rồi chạy lại `cargo xtask gen-ui`; `cargo xtask check-ui` (CI) fail nếu lệch.
 /* Chữ UI & mô hình cài đặt dùng chung Windows/Linux/macOS (G22). Macro chuỗi/giá trị
  * (vd `TV_UI_ABOUT_TAGLINE "\n\n" TV_UI_ABOUT_DETAILS_0`) — không thêm tệp .c vào build. */
@@ -61,6 +61,20 @@
 #define TV_UI_EMOJI_CATEGORY_LABELS_5 "Đồ ăn"
 #define TV_UI_EMOJI_CATEGORY_LABELS_6 "Công việc"
 #define TV_UI_EMOJI_CATEGORY_LABELS_7 "Hoạt động"
+
+#define TV_UI_SEL_PREVIEW_TITLE "TextVN — Kiểm tra & sửa văn bản bôi đen"
+
+#define TV_UI_SEL_PREVIEW_PROMPT "Chọn các thay đổi muốn áp dụng cho vùng bôi đen:"
+
+#define TV_UI_SEL_APPLY_SAFE "Áp dụng tất cả an toàn"
+
+#define TV_UI_SEL_APPLY_SELECTED "Áp dụng mục đã chọn"
+
+#define TV_UI_SEL_IGNORE "Bỏ qua thay đổi"
+
+#define TV_UI_SEL_STALE_CANCEL "Vùng chọn đã thay đổi — đã huỷ để an toàn"
+
+#define TV_UI_SEL_NO_ISSUES "Không phát hiện lỗi chính tả hay ngữ pháp"
 
 #define TV_UI_METHOD_VALUES_COUNT 4
 #define TV_UI_METHOD_VALUES_0 "telex"

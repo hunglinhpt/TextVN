@@ -1995,11 +1995,15 @@ pub fn style_stats_text(
     corrections: usize,
     rsi: &textvn_config::RsiTotals,
 ) -> String {
-    format!(
+    let mut base = format!(
         "Đã học: {words} từ · {corrections} cặp sửa  |  Dream RSI: tiết kiệm {}% số phím ({} ký tự)",
         rsi.savings_rate_pct(),
         rsi.chars_saved
-    )
+    );
+    if rsi.sel_fixes > 0 {
+        base.push_str(&format!(" · SEL: {} lỗi đã sửa", rsi.sel_fixes));
+    }
+    base
 }
 
 /// Dòng mô tả dưới ô Chế độ theo chế độ đang chọn (0 = Tắt, 1 = Chỉ gợi ý, 2 = Tự sửa lỗi an toàn).
@@ -3033,10 +3037,19 @@ mod tests {
             keys_typed: 60,
             accepts: 4,
             chars_saved: 40,
+            sel_fixes: 0,
         };
         assert_eq!(
             style_stats_text(1, 0, &rsi),
             "Đã học: 1 từ · 0 cặp sửa  |  Dream RSI: tiết kiệm 40% số phím (40 ký tự)"
+        );
+        let rsi_sel = textvn_config::RsiTotals {
+            sel_fixes: 3,
+            ..rsi
+        };
+        assert_eq!(
+            style_stats_text(1, 0, &rsi_sel),
+            "Đã học: 1 từ · 0 cặp sửa  |  Dream RSI: tiết kiệm 40% số phím (40 ký tự) · SEL: 3 lỗi đã sửa"
         );
         assert_eq!(
             style_stats_text(0, 0, &textvn_config::RsiTotals::default()),

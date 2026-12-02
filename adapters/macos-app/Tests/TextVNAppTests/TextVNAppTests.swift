@@ -575,10 +575,16 @@ final class TextVNAppTests: XCTestCase {
         XCTAssertFalse(profile.effectiveEnabled, "đã chọn tắt → tôn trọng")
 
         profile.rsi = RsiTotals(keys_typed: 60, accepts: 4, chars_saved: 40)
+        XCTAssertEqual(profile.rsi.sel_fixes, 0)
         XCTAssertEqual(profile.rsi.savingsRatePct, 40)
         XCTAssertEqual(
             profile.statsText,
             "Đã học: 1 từ · 0 cặp sửa  |  Dream RSI: tiết kiệm 40% số phím (40 ký tự)")
+        profile.rsi.sel_fixes = 3
+        XCTAssertEqual(
+            profile.statsText,
+            "Đã học: 1 từ · 0 cặp sửa  |  Dream RSI: tiết kiệm 40% số phím (40 ký tự) · SEL: 3 lỗi đã sửa")
+        profile.rsi.sel_fixes = 0
         XCTAssertEqual(RsiTotals().savingsRatePct, 0)
 
         let tempDir = FileManager.default.temporaryDirectory

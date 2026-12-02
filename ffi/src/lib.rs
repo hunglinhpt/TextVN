@@ -74,6 +74,8 @@ pub const IME_ERR_INVALID_ARG: i32 = -1;
 pub const IME_ERR_CONFIG: i32 = -2;
 pub const IME_ERR_ABI: i32 = -3;
 pub const IME_ERR_INTERNAL: i32 = -4;
+/// SEL-5 (D12): vùng bôi đen thay đổi trong lúc xem trước ⇒ huỷ áp để an toàn.
+pub const IME_ERR_STALE_SELECTION: i32 = -6;
 
 pub const IME_FLAG_CONSUMED: u32 = 0x1;
 pub const IME_FLAG_WORD_END: u32 = 0x2;
@@ -2412,6 +2414,33 @@ pub extern "C" fn ime_document_report_apply(
         out_buf,
         out_cap,
         out_len,
+    )
+}
+
+#[no_mangle]
+pub extern "C" fn ime_document_report_apply_checked(
+    report: *const ime_document_report,
+    current_utf8: *const u8,
+    current_len: usize,
+    selected_flags: *const u8,
+    selected_len: usize,
+    safe_only: i32,
+    out_buf: *mut u8,
+    out_cap: usize,
+    out_len: *mut usize,
+    out_fixes_applied: *mut u64,
+) -> i32 {
+    document_abi::ime_document_report_apply_checked_impl(
+        report,
+        current_utf8,
+        current_len,
+        selected_flags,
+        selected_len,
+        safe_only,
+        out_buf,
+        out_cap,
+        out_len,
+        out_fixes_applied,
     )
 }
 
