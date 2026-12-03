@@ -100,8 +100,9 @@ final class EmojiBrowserModel: ObservableObject {
             var d = ime_emoji_detail_v1()
             d.abi_version = IME_EMOJI_PICKER_ABI_VERSION
             let g = e.glyph
-            let rc = g.withCString { ptr in
-                ime_emoji_entry_detail(UnsafePointer(ptr), g.utf8.count, &d)
+            let bytes = Array(g.utf8)
+            let rc = bytes.withUnsafeBufferPointer { buf in
+                ime_emoji_entry_detail(buf.baseAddress, bytes.count, &d)
             }
             if rc == IME_OK {
                 detail = cstrDetail(&d)
