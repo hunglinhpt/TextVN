@@ -2607,6 +2607,7 @@ mod tests {
 
     #[test]
     fn control_ids_are_distinct() {
+        #[cfg_attr(not(windows), allow(unused_mut))]
         let mut ids = vec![
             ID_COMBO_CHARSET,
             ID_COMBO_METHOD,
