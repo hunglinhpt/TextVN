@@ -105,12 +105,13 @@ const CBN_SELCHANGE: u32 = 1;
 
 // SF-9 (P0-6 §5b, G22): nhãn bảng mã, phương thức, trợ lý ngữ pháp, About & URL dùng chung từ `data/ui/strings.toml`.
 pub use crate::ui_strings_generated::ASSIST_MODE_HINTS;
-use crate::ui_strings_generated::{
-    ABOUT_DETAILS, ABOUT_TAGLINE, BTN_WORDS, BTN_WORDS_HINT, TAB_ENGLISH_WORDS, TAB_MACROS,
-    WORDS_WINDOW_TITLE,
-};
+use crate::ui_strings_generated::{ABOUT_DETAILS, ABOUT_TAGLINE};
+// pub use: dùng ở code cfg(windows) VÀ test mọi OS — không được báo unused trên Linux/macOS.
 #[cfg(any(windows, test))]
 use crate::ui_strings_generated::{ASSIST_MODE_LABELS, CHARSET_LABELS, METHOD_LABELS};
+pub use crate::ui_strings_generated::{
+    BTN_WORDS, BTN_WORDS_HINT, TAB_ENGLISH_WORDS, TAB_MACROS, WORDS_WINDOW_TITLE,
+};
 
 fn about_text(version: &str) -> String {
     format!(
@@ -2826,6 +2827,7 @@ mod tests {
         assert!(
             linux_all.contains(crate::ui_strings_generated::CHK_EMOJI_INLINE),
             "ui_strings_generated.h phải chứa đúng chuỗi nhãn"
+        );
         // UI-MERGE: nhãn nút "Gõ tắt & Từ điển..." phải đi qua hằng sinh từ strings.toml ở cả
         // Linux (TV_UI_BTN_WORDS) và macOS (UiStrings.btnWords) — không chép tay literal.
         assert!(
@@ -3261,7 +3263,11 @@ mod tests {
     #[test]
     fn uimerge_button_row_merged_words_button() {
         let ids: Vec<isize> = DIALOG_LAYOUT.iter().map(|c| c.id).collect();
-        assert_eq!(ids.len(), 35, "36 control cũ − 1 nút gộp");
+        assert_eq!(
+            ids.len(),
+            36,
+            "37 control moi(main co them checkbox emoji inline) − 1 nut gop"
+        );
         assert!(
             !ids.contains(&2022),
             "ID 2022 (Từ điển EN cũ) phải được giải phóng"
