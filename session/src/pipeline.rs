@@ -716,6 +716,131 @@ impl EngineHost {
         self.engine.emoji_ghost_hint()
     }
 
+    /// EMOJI-2b: danh sách glyph emoticon đang gợi ý cho adapter vẽ bảng; `None` = bảng ẩn.
+    #[must_use]
+    pub fn emoticon_suggestions(&self) -> Option<&'static [&'static str]> {
+        self.engine.emoticon_suggestions()
+    }
+
+    /// EMOJI-2b: số ký tự của emoticon đang nằm trong document (để Replace khi accept).
+    #[must_use]
+    pub fn emoticon_suggest_len(&self) -> u16 {
+        self.engine.emoticon_suggest_len()
+    }
+
+    /// EMOJI-2b (review round 3, CHAN-1): accept emoticon/picker như một SỰ KIỆN session —
+    /// hủy preedit, chỉ xoá phần ĐÃ COMMIT trong document, rồi commit glyph (đúng pipeline,
+    /// adapter áp qua SessionCommand như mọi event khác). Ưu tiên emoticon đang khớp, nếu
+    /// không thì tới picker đang mở.
+    pub fn emoji_accept_cmd(&mut self, idx: u32, now_ms: u64, out: &mut Commands) {
+        use crate::SessionCommand as C;
+        self.set_now_ms(now_ms);
+        let emo_text = self.engine.emoticon_text();
+        let (tail, glyph) = if let Some(emo) = emo_text {
+            let Some(o) = self.engine.emoji_accept_suggestion(idx as usize) else {
+                return;
+            };
+            let Action::Replace { insert, .. } = o.action else {
+                return;
+            };
+            (
+                emo.chars().collect::<Vec<char>>(),
+                insert.into_iter().collect::<String>(),
+            )
+        } else {
+            let Some(q) = self.engine.emoji_picker_query() else {
+                return;
+            };
+            let Some(o) = self.engine.emoji_picker_accept(idx as usize) else {
+                return;
+            };
+            let Action::Replace { insert, .. } = o.action else {
+                return;
+            };
+            // Cụm bị thay là cả dấu ':' mở picker ⇒ tail = ':' + query
+            let mut tail: Vec<char> = Vec::with_capacity(q.len() + 1);
+            tail.push(':');
+            tail.extend(q.chars());
+            (tail, insert.into_iter().collect::<String>())
+        };
+        // Phần đang preedit = overlap của đuôi chuỗi với preedit hiện tại (xem preedit_overlap);
+        // chỉ phần CÒN LẠI (đã commit vào document) mới được DeleteBefore.
+        let committed = u16::try_from(tail.len() - self.preedit_overlap(&tail)).unwrap_or(u16::MAX);
+        self.last_preedit.clear();
+        self.composer.cancel(); // hủy phần đang preedit — glyph thay toàn bộ, không commit chữ thô
+        self.surrounding = None; // NIT review: D12 không dùng chữ trước caret cũ sau khi đã sửa tài liệu
+                                 // R2-167: Commit phải đúng TRƯỚC khi ẩn preedit.
+        if committed > 0 {
+            out.push(C::DeleteBefore { chars: committed });
+        }
+        out.push(C::Commit { text: glyph });
+        out.push(C::SetPreedit {
+            text: String::new(),
+            cursor: 0,
+        });
+    }
+
+    /// EMOJI-2b: overlap của đuôi `tail` với phần đang preedit (Composer và last_preedit —
+    /// IMK theo last_preedit, LINUX/TSF theo Composer; lấy max để không bỏ sót).
+    fn preedit_overlap(&self, tail: &[char]) -> usize {
+        let imk_marked: Vec<char> = self
+            .imk()
+            .map(|i| i.marked().chars().collect())
+            .unwrap_or_default();
+        let mut k = 0usize;
+        for pre in [
+            self.composer.current(),
+            &self.last_preedit[..],
+            &imk_marked[..],
+        ] {
+            let mut kk = 0usize;
+            while kk < tail.len()
+                && kk < pre.len()
+                && tail[tail.len() - 1 - kk] == pre[pre.len() - 1 - kk]
+            {
+                kk += 1;
+            }
+            k = k.max(kk);
+        }
+        k
+    }
+
+    /// EMOJI-2b (CHAN-3): số ký tự của query picker đã commit trong document
+    /// (= độ dài query trừ phần đang nằm trong preedit). 0 = picker đóng.
+    #[must_use]
+    pub fn emoji_picker_committed_len(&self) -> i32 {
+        let Some(q) = self.engine.emoji_picker_query() else {
+            return 0;
+        };
+        let mut tail: Vec<char> = Vec::with_capacity(q.len() + 1);
+        tail.push(':');
+        tail.extend(q.chars());
+        (tail.len() - self.preedit_overlap(&tail)) as i32
+    }
+
+    /// EMOJI-2b: query của emoji picker (word sau `:`); `None` = picker đang đóng.
+    #[must_use]
+    pub fn emoji_picker_query(&self) -> Option<String> {
+        self.engine.emoji_picker_query()
+    }
+
+    /// EMOJI-2b: range (start, end) của query picker trong buffer `recent` của engine
+    /// (nội bộ — KHÔNG phải offset tài liệu; adapter dùng [`EngineHost::emoji_picker_committed_len`]).
+    #[must_use]
+    pub fn picker_query_range(&self) -> Option<(usize, usize)> {
+        self.engine.picker_query_range()
+    }
+
+    /// EMOJI-2b: gợi ý picker dạng (glyph, shortcode), tối đa `limit` mục.
+    #[must_use]
+    pub fn emoji_picker_suggestions(&self, limit: usize) -> Vec<(&'static str, &'static str)> {
+        self.engine
+            .emoji_picker_suggestions(limit)
+            .into_iter()
+            .map(|e| (e.glyph, e.shortcode))
+            .collect()
+    }
+
     /// Chữ mờ hiện tại (R2-173: đúng phần Tab sẽ nối) sau cổng; rỗng = ẩn.
     #[must_use]
     pub fn ghost_now(&self) -> String {

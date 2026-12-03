@@ -547,6 +547,12 @@ impl Composer {
         !self.current.is_empty()
     }
 
+    /// EMOJI-2b: hủy composition đang soạn mà KHÔNG commit (accept emoticon/picker thay toàn bộ
+    /// bằng glyph — phần preedit bị ẩn, không commit chữ thô đang soạn).
+    pub fn cancel(&mut self) {
+        self.current.clear();
+    }
+
     /// Đóng composition nguyên văn (chord, ô secure, tắt tiếng Việt, mất focus…): commit chữ
     /// đang soạn TRƯỚC khi ẩn preedit (R2-167).
     pub fn end(&mut self, out: &mut crate::Commands) {

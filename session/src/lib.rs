@@ -221,6 +221,14 @@ pub enum SessionEvent<'a> {
         /// Mốc thời gian (ms) — SF-18: cửa sổ hoàn tác của bản sửa áp từ lựa chọn này.
         now_ms: u64,
     },
+    /// EMOJI-2b: adapter tự chặn Tab/số khi bảng emoticon/picker đang hiện rồi báo chọn mục `idx`.
+    /// Session xử lý như một sự kiện chuẩn (hủy preedit, DeleteBefore phần đã commit, Commit glyph).
+    EmojiAccept {
+        /// Chỉ số mục trong bảng đang hiện (0 = Tab/phím đầu).
+        idx: u32,
+        /// Mốc thời gian do adapter cung cấp (ms).
+        now_ms: u64,
+    },
     /// SF-SO pha 2d (IMK): chiến lược xuất của ô hiện tại do adapter phân giải (appdb đi kèm app):
     /// `hint` = `ime_strategy_resolve` (−1 = không rõ), `non_preedit` = `config.non_preedit`. Session
     /// tự tính chiến lược hiệu lực ([`imk_host::output_strategy`]).
@@ -764,6 +772,44 @@ impl Session {
         self.host.as_deref_mut()
     }
 
+    /// EMOJI-2b: glyph emoticon đang gợi ý (adapter vẽ bảng); `None` = ẩn / không có engine.
+    #[must_use]
+    pub fn emoticon_suggestions(&self) -> Option<&'static [&'static str]> {
+        self.host().and_then(|h| h.emoticon_suggestions())
+    }
+
+    /// EMOJI-2b: số ký tự emoticon trong document; 0 = không có gợi ý / không có engine.
+    #[must_use]
+    pub fn emoticon_suggest_len(&self) -> u16 {
+        self.host().map_or(0, |h| h.emoticon_suggest_len())
+    }
+
+    /// EMOJI-2b (CHAN-1 round 3): accept glyph thứ `idx` qua sự kiện session chuẩn —
+    /// kết quả (SetPreedit rỗng / DeleteBefore / Commit) ghi vào `out` như mọi event.
+    pub fn emoji_accept_suggestion(&mut self, idx: u32, out: &mut Commands) {
+        self.event_into(SessionEvent::EmojiAccept { idx, now_ms: 0 }, out);
+    }
+
+    /// EMOJI-2b: query picker hiện tại (word sau `:`); `None` = picker đóng / không có engine.
+    #[must_use]
+    pub fn emoji_picker_query(&self) -> Option<String> {
+        self.host().and_then(|h| h.emoji_picker_query())
+    }
+
+    /// EMOJI-2b (CHAN-3): số ký tự của query picker đã commit trong document
+    /// (để adapter DeleteBefore trước khi commit glyph). 0 = picker đóng.
+    #[must_use]
+    pub fn emoji_picker_committed_len(&self) -> i32 {
+        self.host().map_or(0, |h| h.emoji_picker_committed_len())
+    }
+
+    /// EMOJI-2b: gợi ý picker dạng (glyph, shortcode), tối đa `limit` mục.
+    #[must_use]
+    pub fn emoji_picker_suggestions(&self, limit: usize) -> Vec<(&'static str, &'static str)> {
+        self.host()
+            .map_or_else(Vec::new, |h| h.emoji_picker_suggestions(limit))
+    }
+
     /// Đặt chế độ tiếng Việt (IPC, `:enabled`, khay) — đồng bộ engine.
     pub fn set_vi_on(&mut self, on: bool) {
         self.vi_on = on;
@@ -916,6 +962,7 @@ impl Session {
                 SessionEvent::KeyDown { .. }
                     | SessionEvent::Timer { .. }
                     | SessionEvent::AssistAction { .. }
+                    | SessionEvent::EmojiAccept { .. }
             ) {
                 if let Some(t) = d.known() {
                     h.set_surrounding(t);
@@ -932,6 +979,7 @@ impl Session {
                 | SessionEvent::Surrounding { .. }
                 | SessionEvent::Reset { .. }
                 | SessionEvent::AssistAction { .. }
+                | SessionEvent::EmojiAccept { .. }
         ) {
             self.idle.bump();
         }
@@ -1032,6 +1080,11 @@ impl Session {
             SessionEvent::AssistAction { action, now_ms } => {
                 if let Some(h) = self.host.as_deref_mut() {
                     h.assist_action(action, now_ms, out);
+                }
+            }
+            SessionEvent::EmojiAccept { idx, now_ms } => {
+                if let Some(h) = self.host.as_deref_mut() {
+                    h.emoji_accept_cmd(idx, now_ms, out);
                 }
             }
             SessionEvent::Ipc(textvn_ipc::Message::Snapshot { state, .. }) => {
