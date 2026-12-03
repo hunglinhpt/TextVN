@@ -34,6 +34,7 @@ typedef struct TvWin {
     GtkWidget *chk_quick;
     GtkWidget *chk_macro_off;
     GtkWidget *chk_suggest;
+    GtkWidget *chk_emoji_inline; /* EMOJI-6a: suggest.emoji_inline */
     GtkWidget *chk_math; /* P11: Math & Science (\"math.enabled\") */
     GtkWidget *chk_style;        /* P7 tự học (bật mặc định từ 0.2.74) */
     GtkWidget *btn_style_clear;  /* xoá dữ liệu đã học */
@@ -402,6 +403,7 @@ static void populate(TvWin *w) {
     set_active(w->chk_quick, s.quick_telex);
     set_active(w->chk_macro_off, s.allow_macro_when_vi_off);
     set_active(w->chk_suggest, s.suggest_enabled);
+    set_active(w->chk_emoji_inline, s.suggest_emoji_inline);
     set_active(w->chk_math, s.math_enabled);
     set_active(w->chk_style, s.style_profile_enabled);
     {
@@ -904,6 +906,9 @@ GtkWidget *textvn_settings_window_create(GtkApplication *app, const char *custom
         option(w, g2, "Gợi ý hoàn tất từ (Tab / Ctrl+Space)", "suggest.enabled", 0, 4);
     /* P11: Math & Science — cột phải cùng hàng với "Gợi ý hoàn tất từ" (parity Windows). */
     w->chk_math = option(w, g2, "Math & Science", "math.enabled", 1, 4);
+    /* EMOJI-6a: gợi ý emoji inline khi gõ ':' — nhãn chung 3 OS (strings.toml), mặc định BẬT. */
+    w->chk_emoji_inline =
+        option(w, g2, TV_UI_CHK_EMOJI_INLINE, "suggest.emoji_inline", 0, 5);
 
     /* 3. Trợ lý ngữ pháp (AS-060) — cùng nhãn/thứ tự với Windows & macOS */
     GtkWidget *g3 = framed_grid(main_box, "Trợ lý ngữ pháp");

@@ -396,6 +396,11 @@ impl SvcManager {
         self.update_config(|c| c.suggest.enabled = enable)
     }
 
+    /// EMOJI-6a (P0-11): bật/tắt gợi ý emoji inline khi gõ `:` (`suggest.emoji_inline`, mặc định BẬT).
+    pub fn set_suggest_emoji_inline(&self, enable: bool) -> Result<u64, DocError> {
+        self.update_config(|c| c.suggest.emoji_inline = enable)
+    }
+
     /// P11: bật/tắt Math & Science (`math.enabled` — opt-in, mặc định TẮT).
     /// Nguồn sự thật duy nhất: lưu config → broadcast ConfigReload để TSF/hook
     /// nạp lại; UI (checkbox + tray) đọc từ đây nên không bao giờ lệch.

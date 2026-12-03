@@ -28,6 +28,7 @@ final class TextVNAppTests: XCTestCase {
         XCTAssertEqual(config.switch_key, "ctrl_shift")
         XCTAssertTrue(config.macros.isEmpty)
         XCTAssertFalse(config.suggest.enabled, "mặc định tắt — Tab giữ hành vi cũ (0.2.33)")
+        XCTAssertTrue(config.suggest.emojiInline, "EMOJI-6a: mặc định BẬT")
         XCTAssertEqual(config.assist, AssistSettings(), "P4-0 §7: assist mặc định tắt hoàn toàn")
         // P7: tự học BẬT mặc định từ 0.2.74 (chưa quyết định), dữ liệu học rỗng.
         XCTAssertTrue(config.style_profile.enabled, "tự học bật mặc định")

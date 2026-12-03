@@ -86,6 +86,8 @@ typedef struct tv_snapshot {
     /* P6 dự đoán văn bản (opt-in — suggest.enabled, mặc định TẮT như Windows/
      * macOS): thiếu toggle này trên Linux làm dự đoán KHÔNG THỂ bật (parity). */
     int suggest_enabled;
+    /* EMOJI-6a (P0-11): suggest.emoji_inline — mặc định BẬT (khớp schema + Windows/macOS). */
+    int suggest_emoji_inline;
     /* P7 tự học: BẬT mặc định từ 0.2.74 (người dùng tắt bằng nút; file cũ ghi enabled:false khi
      * chưa từng chọn vẫn tính là bật). Đọc khoá ảo style_profile.effective_enabled. */
     int style_profile_enabled;

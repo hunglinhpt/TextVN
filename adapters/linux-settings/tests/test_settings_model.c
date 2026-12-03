@@ -77,6 +77,7 @@ static void test_defaults_when_missing(tv_paths *p) {
     assert(s.assist_mode == 1 && s.assist_idle_ms == TV_ASSIST_DEFAULT_IDLE_MS);
     /* P6: dự đoán văn bản opt-in — mặc định TẮT (khớp schema Windows/macOS). */
     assert(!s.suggest_enabled);
+    assert(s.suggest_emoji_inline); /* EMOJI-6a: mặc định BẬT */
     /* P7: tự học BẬT mặc định từ 0.2.74 (khớp schema/config), chưa học gì. */
     assert(s.style_profile_enabled);
     assert(s.style_words == 0 && s.style_corrections == 0 && s.rsi_rate_pct == 0);

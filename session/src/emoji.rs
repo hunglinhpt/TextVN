@@ -816,13 +816,23 @@ impl InlineEmoji {
                 self.force_hide();
                 InlineKey::Eat
             }
-            vk::RETURN | vk::TAB => {
-                // `:` + Enter ngay (chưa gõ query, chưa điều hướng) ⇒ KHÔNG nuốt (xuống dòng).
-                if self.query.is_empty() && !self.navigated {
+            vk::RETURN => {
+                // REVIEW-6a CHAN-2: Enter chỉ chấp nhận khi ĐÃ điều hướng (↑/↓) — chat 'hay qua :D'
+                // + Enter phải gửi tin (xuống dòng), không chèn emoji.
+                if self.navigated {
+                    InlineKey::Accept
+                } else {
                     self.force_hide();
                     InlineKey::Pass
-                } else {
+                }
+            }
+            vk::TAB => {
+                // Tab chấp nhận khi có query hoặc đã điều hướng.
+                if !self.query.is_empty() || self.navigated {
                     InlineKey::Accept
+                } else {
+                    self.force_hide();
+                    InlineKey::Pass
                 }
             }
             _ => InlineKey::Pass, // ←/→/phím chữ… đi tiếp

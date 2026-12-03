@@ -161,6 +161,7 @@ void tv_snapshot_load(tv_snapshot *out, const tv_paths *p) {
         out->assist_idle_ms = get_u32(s, "assist.display.idle_ms", TV_ASSIST_DEFAULT_IDLE_MS);
         /* P6: dự đoán văn bản opt-in — thiếu khoá = TẮT (khớp schema). */
         out->suggest_enabled = get_bool(s, "suggest.enabled", 0);
+        out->suggest_emoji_inline = get_bool(s, "suggest.emoji_inline", 1);
         /* P7: tự học bật mặc định (0.2.74) — khoá ảo tính cả `decided`. */
         out->style_profile_enabled = get_bool(s, "style_profile.effective_enabled", 1);
         out->style_words = get_u32(s, "style_profile.words_count", 0);
@@ -186,6 +187,7 @@ void tv_snapshot_load(tv_snapshot *out, const tv_paths *p) {
         out->free_marking = 1;
         out->auto_capitalize = 1;
         out->suggest_enabled = 0;      /* dự đoán opt-in — TẮT mặc định */
+        out->suggest_emoji_inline = 1; /* EMOJI-6a: mặc định BẬT */
         out->style_profile_enabled = 1; /* tự học BẬT mặc định (0.2.74) */
         out->math_enabled = 0;         /* P11: math opt-in — TẮT mặc định */
         out->math_sticky = 0;
