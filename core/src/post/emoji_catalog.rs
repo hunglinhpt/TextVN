@@ -1799,6 +1799,27 @@ fn fold_char(ch: char) -> Option<char> {
     Some(folded)
 }
 
+/// EMOJI-6e: một nguồn duy nhất cho khung chi tiết của bảng Emoji đầy đủ (cả tài liệu sinh tự động lẫn UI 3 OS).
+/// Phần từ khoá có dấu: trường `vi` = "<có dấu> <bản bỏ dấu>" ⇒ chỉ giữ nửa có dấu cho dễ đọc. Nửa bỏ dấu bắt đầu ở từ
+/// ASCII đầu tiên bằng bản bỏ dấu của TỪ ĐẦU, khi mọi từ từ đó trở đi đều ASCII và nửa đầu có ít nhất một từ có dấu;
+/// không tìm được ⇒ giữ nguyên chuỗi.
+pub fn vi_display_keywords(vi: &str) -> String {
+    let t: Vec<&str> = vi.split_whitespace().collect();
+    let Some(first) = t.first().map(|w| fold_search_key(w)) else {
+        return String::new();
+    };
+    for k in 1..t.len() {
+        if t[k].is_ascii()
+            && fold_search_key(t[k]) == first
+            && t[..k].iter().any(|w| !w.is_ascii())
+            && t[k..].iter().all(|w| w.is_ascii())
+        {
+            return t[..k].join(" ");
+        }
+    }
+    vi.to_string()
+}
+
 pub fn fold_search_key(input: &str) -> String {
     let mut out = String::with_capacity(input.len());
     for ch in input.chars() {

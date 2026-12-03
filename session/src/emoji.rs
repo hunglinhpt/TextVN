@@ -85,6 +85,14 @@ impl PickerLayout {
         max_items: 36,
         paged: true,
     };
+    /// EMOJI-6e: "Bảng Emoji đầy đủ" mở từ khay/menu bar/menu IBus-Fcitx5 — lưới 10×7, nạp TOÀN
+    /// nhóm (không cắt ở 36 như LIST), adapter tự cuộn trang trong cửa sổ lớn.
+    pub const BROWSER: Self = Self {
+        cols: 10,
+        visible_rows: 7,
+        max_items: usize::MAX,
+        paged: false,
+    };
 
     fn sane(self) -> Self {
         Self {
@@ -379,6 +387,42 @@ mod tests {
         let mut p = EmojiPicker::new(layout);
         p.open(m);
         p
+    }
+
+    #[test]
+    fn e6e_browser_toan_nhom_khong_cat_36_va_dieu_huong_10_cot() {
+        use textvn_core::post::emoji_catalog::{CATALOG, CAT_SMILEYS};
+        let m = EmojiMru::default();
+        let mut p = opened(PickerLayout::BROWSER, &m);
+        // Mở nhóm 1 (Smileys): số mục = đúng số emoji nhóm đó trong CATALOG, KHÔNG bị cắt ở 36.
+        p.switch_category(&m, CAT_SMILEYS);
+        let full = CATALOG.iter().filter(|e| e.category == CAT_SMILEYS).count();
+        assert_eq!(p.items().len(), full, "BROWSER phải nạp toàn nhóm");
+        assert!(p.layout().max_items > 36);
+        // Khung 10×7 ⇒ hiện tối đa 70 mục từ hàng đầu.
+        assert_eq!(p.visible_items().len(), 70.min(full));
+        // ↓ nhảy đúng 10 mục (1 hàng), kẹp ở cuối.
+        let n = p.items().len();
+        assert_eq!(
+            p.handle_key(&mut m.clone(), PickerKey::Down),
+            PickerOutcome::Redraw
+        );
+        assert_eq!(p.selected(), 10.min(n.saturating_sub(1)));
+        // Tìm không bị cắt: query "a" có thể > 36 kết quả với BROWSER.
+        let mut p2 = EmojiPicker::new(PickerLayout::BROWSER);
+        p2.open(&m);
+        for c in "fire".chars() {
+            let _ = p2.handle_key(&mut m.clone(), PickerKey::Char(c));
+        }
+        assert!(!p2.items().is_empty());
+        assert!(p2.items().len() <= CATALOG.len());
+        // LIST vẫn cắt 36 (hành vi cũ không đổi).
+        let mut pl = EmojiPicker::new(PickerLayout::LIST);
+        pl.open(&m);
+        for c in "a".chars() {
+            let _ = pl.handle_key(&mut m.clone(), PickerKey::Char(c));
+        }
+        assert!(pl.items().len() <= 36, "LIST giữ nguyên max 36");
     }
 
     #[test]

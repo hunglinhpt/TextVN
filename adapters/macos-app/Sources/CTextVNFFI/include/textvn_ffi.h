@@ -611,6 +611,7 @@ int32_t      ime_keysym_to_vk_ch(uint32_t keysym, uint32_t toolkit_ch, uint32_t 
 #define IME_EMOJI_PICKER_ABI_VERSION 1u
 #define IME_EPK_LAYOUT_GRID 0u  /* lưới 8×5, 120 mục, cuộn trượt (macOS / Windows) */
 #define IME_EPK_LAYOUT_LIST 1u  /* danh sách 9/trang, 36 mục, nhảy theo trang (IBus/Fcitx5) */
+#define IME_EPK_LAYOUT_BROWSER 2u /* EMOJI-6e: lưới 10x7, toàn nhóm — Bảng Emoji đầy đủ */
 
 #define IME_EPK_KEY_ESCAPE    1u
 #define IME_EPK_KEY_ENTER     2u
@@ -629,7 +630,7 @@ int32_t      ime_keysym_to_vk_ch(uint32_t keysym, uint32_t toolkit_ch, uint32_t 
 #define IME_EPK_COMMIT   2
 #define IME_EPK_CLOSED   3
 
-#define IME_EPK_VIEW_MAX  64
+#define IME_EPK_VIEW_MAX  70  /* GRID 40, LIST 9, BROWSER 10x7 */
 #define IME_EPK_TEXT_MAX  32   /* byte glyph / shortcode kể cả NUL */
 #define IME_EPK_QUERY_MAX 132  /* 32 ký tự × 4 byte + NUL, làm tròn bội 4 */
 
@@ -666,6 +667,16 @@ int32_t ime_emoji_picker_key(ime_emoji_picker *p, ime_instance *inst, uint32_t k
 int32_t ime_emoji_picker_pick(ime_emoji_picker *p, ime_instance *inst, uint32_t idx,
                               uint8_t *glyph_out, size_t glyph_cap, size_t *glyph_len);
 int32_t ime_emoji_picker_view(const ime_emoji_picker *p, ime_emoji_view_v1 *out);
+
+/* EMOJI-6e: khung chi tiết một glyph cho Bảng Emoji đầy đủ (shortcode + từ khoá VI/EN, một nguồn với tài liệu). */
+#define IME_EPK_DETAIL_TEXT_MAX 512
+typedef struct {
+    uint32_t abi_version; /* = IME_EMOJI_PICKER_ABI_VERSION */
+    uint8_t shortcode[IME_EPK_TEXT_MAX];        /* ASCII + NUL, rỗng nếu không có mục */
+    uint8_t vi[IME_EPK_DETAIL_TEXT_MAX];         /* UTF-8 + NUL (nửa có dấu) */
+    uint8_t en[IME_EPK_DETAIL_TEXT_MAX];         /* UTF-8 + NUL */
+} ime_emoji_detail_v1;
+int32_t ime_emoji_entry_detail(const uint8_t *glyph, size_t glyph_len, ime_emoji_detail_v1 *out);
 
 /* ---- SF-6 (P0-6 §5 field-detect + ipc) — nhận diện ô nhập & đường dẫn socket dùng chung ---- */
 int32_t ime_field_is_terminal_linux(const char *app_id);

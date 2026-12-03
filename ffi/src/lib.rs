@@ -2327,10 +2327,20 @@ pub extern "C" fn ime_keysym_to_vk_ch(
 
 // ---- SF-7 (P0-6 §5): bộ chọn Emoji dùng chung — cài đặt ở `emoji_picker_abi` ----
 
-/// Tạo bộ chọn (`IME_EPK_LAYOUT_GRID` / `IME_EPK_LAYOUT_LIST`).
+/// Tạo bộ chọn (`IME_EPK_LAYOUT_GRID` / `IME_EPK_LAYOUT_LIST` / `IME_EPK_LAYOUT_BROWSER`).
 #[no_mangle]
 pub extern "C" fn ime_emoji_picker_new(layout: u32, out: *mut *mut ime_emoji_picker) -> i32 {
     emoji_picker_abi::ime_emoji_picker_new_impl(layout, out)
+}
+
+/// EMOJI-6e: chi tiết một glyph (shortcode + từ khoá VI/EN) cho khung chi tiết của Bảng Emoji đầy đủ.
+#[no_mangle]
+pub extern "C" fn ime_emoji_entry_detail(
+    glyph: *const u8,
+    glyph_len: usize,
+    out: *mut emoji_picker_abi::ime_emoji_detail_v1,
+) -> i32 {
+    emoji_picker_abi::ime_emoji_entry_detail_impl(glyph, glyph_len, out)
 }
 
 /// Giải phóng (NULL = bỏ qua).
