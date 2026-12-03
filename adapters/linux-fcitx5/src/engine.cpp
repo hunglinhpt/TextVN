@@ -925,8 +925,7 @@ class DriveEmojiInlineCandidate : public fcitx::CandidateWord {
 public:
     DriveEmojiInlineCandidate(std::string label, std::function<void()> onSelect)
         : CandidateWord(fcitx::Text(std::move(label))), onSelect_(std::move(onSelect)) {}
-    void select(fcitx::InputContext *ic) override {
-        (void)ic;
+    void select(fcitx::InputContext *) const override {
         if (onSelect_) onSelect_();
     }
 private:
@@ -974,7 +973,7 @@ void TextVNEngine::driveOpEmojiInlineShow(void *ctx, const char *items, size_t l
             return;
         }
         if (sel >= shown) sel = shown - 1;
-        candList->setCursorIndex(sel);
+        candList->setGlobalCursorIndex(static_cast<int>(sel));
         st->ic->inputPanel().setCandidateList(std::move(candList));
         st->ic->updateUserInterface(fcitx::UserInterfaceComponent::InputPanel);
         self->emojiInlineShowing_ = true;
@@ -995,7 +994,6 @@ void TextVNEngine::driveOpEmojiInlineHide(void *ctx) {
         st->ic->updateUserInterface(fcitx::UserInterfaceComponent::InputPanel);
     } catch (...) {
     }
-}
 }
 
 void TextVNEngine::driveOpTimerCancel(void *ctx, uint32_t id) {
