@@ -434,6 +434,7 @@ jobs:
     # PERF-3 (P0-9): gate TUYỆT ĐỐI đầu-cuối phần TextVN — session_event p99 <= 1 ms.
     # Job CHẶN riêng trên cả 3 OS (khong continue-on-error, khong phu thuoc baseline may).
     name: PERF-3 abs p99 budget
+    timeout-minutes: 20  # E137-OBS: moi job deu co tran tran treo runner
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
