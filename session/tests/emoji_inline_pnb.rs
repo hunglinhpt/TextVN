@@ -265,3 +265,114 @@ fn bien_xoay_vong_backspace_xoa_dau_phay_hide() {
         "xoá ':' phải Hide: {cmds:?} {cmds2:?}"
     );
 }
+
+/// REVIEW-6a CHAN-2: Enter chỉ chấp nhận khi ĐÃ điều hướng (↑/↓); Tab chấp nhận khi có query
+/// hoặc đã điều hướng. Chat 'hay qua :D' + Enter phải gửi tin (không chèn emoji).
+#[test]
+fn am_review6a_enter_chi_chap_nhan_khi_dieu_huong_tab_khi_co_query() {
+    fn is_emoji_glyph(t: &str) -> bool {
+        t.chars().count() <= 2
+            && t.chars().any(|c| {
+                ('\u{1F000}'..='\u{1FAFF}').contains(&c)
+                    || ('\u{2600}'..='\u{27BF}').contains(&c)
+                    || c == '\u{2764}'
+            })
+    }
+    for os in [Os::Tsf, Os::Linux, Os::Imk] {
+        // (a) ':' + query + Enter (chưa bấm ↑/↓) ⇒ Enter ĐI TIẾP, không chèn emoji.
+        let mut s = session(os);
+        let mut now = 1_000u64;
+        now = type_str(&mut s, ":fi", now);
+        let cmds = key_vk(&mut s, 0x0D, now + 50); // RETURN
+        assert!(
+            has_forward(&cmds) && !has_eat(&cmds),
+            "{os:?}: ':fi' + Enter chưa điều hướng phải đi tiếp: {cmds:?}"
+        );
+        assert!(
+            !commit_of(&cmds)
+                .map(|c| is_emoji_glyph(&c))
+                .unwrap_or(false),
+            "{os:?}: Enter chưa điều hướng không được chèn emoji: {cmds:?}"
+        );
+
+        // (b) ':' + query + Tab ⇒ chấp nhận (có query) ⇒ chèn emoji.
+        let mut s = session(os);
+        let mut now = 1_000u64;
+        now = type_str(&mut s, ":fi", now);
+        let cmds = key_vk(&mut s, 0x09, now + 50); // TAB
+        assert!(
+            has_eat(&cmds),
+            "{os:?}: ':fi' + Tab phải nuốt phím: {cmds:?}"
+        );
+        assert!(
+            commit_of(&cmds)
+                .map(|c| is_emoji_glyph(&c))
+                .unwrap_or(false),
+            "{os:?}: ':fi' + Tab phải chèn emoji đang chọn: {cmds:?}"
+        );
+
+        // (c) ':' + ↓ + Enter ⇒ chấp nhận (đã điều hướng) ⇒ chèn emoji.
+        let mut s = session(os);
+        let mut now = 1_000u64;
+        now = type_str(&mut s, ":", now);
+        let cmds = key_vk(&mut s, 0x28, now + 50); // DOWN
+        assert!(
+            has_eat(&cmds) && show_of(&cmds).is_some(),
+            "{os:?}: ↓ phải đổi mục chọn"
+        );
+        let cmds = key_vk(&mut s, 0x0D, now + 100); // RETURN
+        assert!(
+            has_eat(&cmds),
+            "{os:?}: ':' + ↓ + Enter phải nuốt: {cmds:?}"
+        );
+        assert!(
+            commit_of(&cmds)
+                .map(|c| is_emoji_glyph(&c))
+                .unwrap_or(false),
+            "{os:?}: ':' + ↓ + Enter phải chèn emoji: {cmds:?}"
+        );
+
+        // (d) ':' + Enter ngay (query rỗng, chưa điều hướng) ⇒ Enter đi tiếp.
+        let mut s = session(os);
+        let mut now = 1_000u64;
+        now = type_str(&mut s, ":", now);
+        let cmds = key_vk(&mut s, 0x0D, now + 50);
+        assert!(
+            has_forward(&cmds) && !has_eat(&cmds),
+            "{os:?}: ':' + Enter ngay phải đi tiếp: {cmds:?}"
+        );
+    }
+}
+
+/// REVIEW-6a CHAN-1: hiện ≠ chèn — glyph chèn phải ĐÚNG mục đang chọn của bảng picker
+/// (không rơi vào đường emoticon, vd ':D' không được chèn 😁 khi bảng đang hiện mục khác).
+#[test]
+fn am_review6a_hien_bang_picker_chen_dung_glyph() {
+    for os in [Os::Tsf, Os::Linux, Os::Imk] {
+        let mut s = session(os);
+        let mut now = 1_000u64;
+        let mut cmds: Vec<SessionCommand> = Vec::new();
+        for c in ":fi".chars() {
+            now += 50;
+            cmds = key(&mut s, c, now);
+        }
+        // lấy danh sách mục đang hiện từ lệnh Show cuối
+        let items = cmds.iter().find_map(|c| match c {
+            SessionCommand::EmojiInlineShow { items, .. } => Some(items.clone()),
+            _ => None,
+        });
+        let Some(items) = items else {
+            panic!("{os:?}: phải có Show khi gõ ':fi'");
+        };
+        assert!(!items.is_empty());
+        // ↓ rồi Enter: chèn đúng glyph của mục mới chọn
+        let cmds = key_vk(&mut s, 0x28, now + 60); // DOWN
+        let sel = show_of(&cmds).map(|(_, s)| s as usize).unwrap_or(0);
+        let cmds = key_vk(&mut s, 0x0D, now + 110); // RETURN
+        let Some(glyph) = commit_of(&cmds) else {
+            panic!("{os:?}: phải chèn glyph sau ↓+Enter: {cmds:?}");
+        };
+        let want = items.get(sel).map(|(g, _)| *g).unwrap_or(items[0].0);
+        assert_eq!(glyph, want, "{os:?}: chèn phải đúng glyph mục đang chọn");
+    }
+}

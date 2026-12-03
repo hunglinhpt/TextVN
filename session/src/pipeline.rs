@@ -51,8 +51,8 @@ pub struct EngineHost {
     assist_on: bool,
     /// EMOJI-6a (P0-11): máy trạng thái bảng gợi ý emoji inline khi gõ `:`.
     inline: crate::emoji::InlineEmoji,
-    /// Chữ ký lần Show cuối (tránh phát lại khi không đổi).
-    last_inline_sig: Option<(usize, u8, &'static str)>,
+    /// Chữ ký lần Show cuối (toàn bộ danh sách glyph + selected — tránh phát lại khi không đổi).
+    last_inline_sig: Option<(Vec<&'static str>, u8)>,
     /// Bộ kiểm chính tả của OS (`None` = từ điển dấu thanh dựng sẵn — P4-13).
     assist_dict: Option<std::sync::Arc<dyn textvn_assist::dict::Dictionary + Send + Sync>>,
     /// SF-10 mục 2b-3: chữ trước caret adapter vừa đo (`SessionEvent::Surrounding`) — điều kiện D12.
@@ -208,12 +208,9 @@ impl EngineHost {
             crate::emoji::InlineRefresh::Show => {
                 let items = self.inline.items().to_vec();
                 let selected = self.inline.selected() as u8;
-                let sig = (
-                    items.len(),
-                    selected,
-                    items.first().map(|(g, _)| *g).unwrap_or(""),
-                );
-                if self.last_inline_sig == Some(sig) {
+                // CHAN-3: so sánh CẢ danh sách glyph + selected, không chỉ (len, glyph đầu).
+                let sig = (items.iter().map(|(g, _)| *g).collect::<Vec<_>>(), selected);
+                if self.last_inline_sig.as_ref() == Some(&sig) {
                     return;
                 }
                 self.last_inline_sig = Some(sig);
@@ -793,9 +790,29 @@ impl EngineHost {
     /// adapter áp qua SessionCommand như mọi event khác). Ưu tiên emoticon đang khớp, nếu
     /// không thì tới picker đang mở.
     pub fn emoji_accept_cmd(&mut self, idx: u32, now_ms: u64, out: &mut Commands) {
+        self.emoji_accept_inner(idx, now_ms, false, out);
+    }
+
+    /// REVIEW-6a CHAN-1: chấp nhận mục bảng inline — `force_picker = true` ⇒ LUÔN đi đường picker
+    /// (glyph đúng mục đang hiện), không qua đường emoticon (có thể chèn glyph khác, vd `:D`).
+    pub fn emoji_inline_accept_cmd(&mut self, idx: u32, now_ms: u64, out: &mut Commands) {
+        self.emoji_accept_inner(idx, now_ms, true, out);
+    }
+
+    fn emoji_accept_inner(
+        &mut self,
+        idx: u32,
+        now_ms: u64,
+        force_picker: bool,
+        out: &mut Commands,
+    ) {
         use crate::SessionCommand as C;
         self.set_now_ms(now_ms);
-        let emo_text = self.engine.emoticon_text();
+        let emo_text = if force_picker {
+            None
+        } else {
+            self.engine.emoticon_text()
+        };
         let (tail, glyph) = if let Some(emo) = emo_text {
             let Some(o) = self.engine.emoji_accept_suggestion(idx as usize) else {
                 return;
@@ -1135,7 +1152,8 @@ impl EngineHost {
                     let idx = self.inline.selected() as u32;
                     self.inline.after_accept();
                     out.push(C::EmojiInlineHide);
-                    self.emoji_accept_cmd(idx, self.now_ms, out);
+                    // CHAN-1: đi đường picker tường minh — chèn đúng glyph mục đang hiện.
+                    self.emoji_inline_accept_cmd(idx, self.now_ms, out);
                     out.push(C::EatKey);
                     return;
                 }

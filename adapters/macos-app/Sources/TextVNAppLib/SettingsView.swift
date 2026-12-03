@@ -399,6 +399,7 @@ public struct SettingsView: View {
                             // P6 (parity Windows/Linux): dự đoán văn bản opt-in —
                             // trước 0.2.50 thiếu toggle này làm dự đoán KHÔNG THỂ bật.
                             Toggle("Gợi ý hoàn tất từ (Tab / Ctrl+Space)", isOn: $store.config.suggest.enabled)
+                            Toggle(UiStrings.chkEmojiInline, isOn: $store.config.suggest.emojiInline)
                                 .onChange(of: store.config.suggest.enabled) { _ in persistAndNotify() }
                             // P11: Math & Science (mặc định TẮT — math.enabled). Cùng nguồn với
                             // menu bar (configStore.config.math.enabled) nên 2 UI luôn khớp.
