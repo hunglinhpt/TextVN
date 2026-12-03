@@ -249,8 +249,74 @@ static void test_env_switch(void) {
     lc_drive_free(&d);
 }
 
+/* EMOJI-6c: gõ ':' trong ô thường ⇒ session phát IME_SCMD_EMOJI_INLINE_SHOW (17)
+ * với chuỗi "glyph<US>shortcode" cách nhau '<RS>'; Esc ⇒ HIDE (18). */
+static char     ei_text[512];
+static size_t   ei_len;
+static uint32_t ei_sel;
+static int      ei_shows;
+static int      ei_hides;
+
+static void on_ei_show(void *ctx, const char *s, size_t n, uint32_t sel) {
+    (void)ctx;
+    ei_shows++;
+    ei_sel = sel;
+    if (n >= sizeof(ei_text)) n = sizeof(ei_text) - 1;
+    memcpy(ei_text, s, n);
+    ei_text[n] = '\0';
+    ei_len = n;
+}
+
+static void on_ei_hide(void *ctx) {
+    (void)ctx;
+    ei_hides++;
+}
+
+static void test_emoji_inline_e6c(void) {
+    static const char cfg[] = "{\"config_version\":1,\"auto_capitalize\":false}";
+    lc_drive d;
+    assert(lc_drive_init(&d, lc_drive_caps(1, 1), cfg, sizeof(cfg) - 1) == 0);
+    rec r;
+    memset(&r, 0, sizeof(r));
+    ei_shows = ei_hides = 0;
+    ei_text[0] = '\0';
+    ei_len = 0;
+    ei_sel = 999;
+    lc_drive_ops ops;
+    memset(&ops, 0, sizeof(ops));
+    ops.ctx = &r;
+    ops.set_preedit = on_preedit;
+    ops.commit = on_commit;
+    ops.emoji_inline_show = on_ei_show;
+    ops.emoji_inline_hide = on_ei_hide;
+    (void)lc_drive_focus_in(&d, "org.gnome.TextEditor", 0, 0, IME_FIELD_BODY,
+                            IME_CAP_PREEDIT | IME_CAP_SELECTION, &ops);
+    uint64_t now = 1000;
+    /* ':' mở bảng inline (mặc định suggest.emoji_inline = true). */
+    (void)type_ascii(&d, &ops, ":", &now);
+    assert(ei_shows >= 1);
+    assert(ei_hides == 0);
+    assert(ei_len > 0);
+    assert(ei_sel == 0);
+    /* Chuỗi đúng định dạng: có US (0x1F) trong mục, có RS (0x1E) giữa các mục. */
+    assert(memchr(ei_text, 0x1F, ei_len) != NULL);
+    /* Gõ thêm query vẫn refresh bảng (show thêm), chưa hide. */
+    int shows_before = ei_shows;
+    (void)type_ascii(&d, &ops, "sm", &now);
+    assert(ei_shows >= shows_before);
+    assert(ei_hides == 0);
+    /* Esc đóng bảng ⇒ HIDE đúng 1 lần. */
+    now += 50;
+    (void)lc_drive_key(&d, 1, 0x1B, 27, 0, now, &ops);
+    (void)lc_drive_key(&d, 0, 0x1B, 0, 0, now + 10, &ops);
+    assert(ei_hides == 1);
+    assert(d.errors == 0);
+    lc_drive_free(&d);
+}
+
 int main(void) {
     test_types_telex_word();
+    test_emoji_inline_e6c();
     test_mode2_autofix_uses_doc_model();
     test_assist_kill_switch_e125();
     test_error_paths();

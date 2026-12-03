@@ -38,6 +38,10 @@ typedef struct lc_drive_ops {
     /* Bảng Trợ lý: `items` = `count` mục "chữ\tthay" cách nhau '\n'. */
     void (*assist_show)(void *ctx, const char *items, size_t len, uint32_t count);
     void (*assist_hide)(void *ctx);
+    /* EMOJI-6c (P0-11): bảng emoji inline khi gõ ':' — `items` = các mục
+     * "glyph<US>shortcode" cách nhau '<RS>', `sel` = mục đang chọn (arg0 của SCMD 17). */
+    void (*emoji_inline_show)(void *ctx, const char *items, size_t len, uint32_t sel);
+    void (*emoji_inline_hide)(void *ctx);
     void (*timer_start)(void *ctx, uint32_t id, uint32_t ms);
     void (*timer_cancel)(void *ctx, uint32_t id);
     /* Chế độ Việt/Anh mới (1/0) — adapter đổi biểu tượng + lưu state.json. */

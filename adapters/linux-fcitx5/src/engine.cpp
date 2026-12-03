@@ -643,6 +643,7 @@ void TextVNEngine::syncState(TextVNState *st) {
 }
 
 void TextVNEngine::clearAssistUI(TextVNState *st) {
+    driveOpEmojiInlineHide(st);
     if (!assistUiShowing_) return;
     assistUiShowing_ = false;
     if (!st || !st->ic) return;
@@ -848,6 +849,7 @@ void TextVNEngine::driveOpGhost(void *ctx, const char *utf8, size_t len, int aft
     if (!st || !st->ic) return;
     auto *self = static_cast<TextVNEngine *>(st->driveEngine);
     if (!self) return;
+    self->driveOpEmojiInlineHide(st);
     char ghost[512];
     char label[540];
     if (len == 0 || len >= sizeof(ghost)) {
@@ -910,6 +912,65 @@ void TextVNEngine::driveOpAssistHide(void *ctx) {
     if (!st) return;
     auto *self = static_cast<TextVNEngine *>(st->driveEngine);
     if (self) self->clearAssistUI(st);
+}
+
+/* EMOJI-6c: bảng emoji inline qua AuxDown (chỉ hiển thị — session đã nuốt phím
+ * điều hướng; tránh xung phím số với candidate list). Mục chọn bọc 【】.
+ * Chuỗi vào: "glyph<US>shortcode" cách nhau '<RS>'. */
+static constexpr unsigned char EMOJI_INLINE_RS = 0x1E;
+static constexpr unsigned char EMOJI_INLINE_US = 0x1F;
+static constexpr uint32_t EMOJI_INLINE_MAX = 9;
+
+void TextVNEngine::driveOpEmojiInlineShow(void *ctx, const char *items, size_t len, uint32_t sel) {
+    auto *st = static_cast<TextVNState *>(ctx);
+    if (!st || !st->ic) return;
+    auto *self = static_cast<TextVNEngine *>(st->driveEngine);
+    if (!self) return;
+    try {
+        self->clearAssistUI(st);
+        self->hidePreview(st);
+        std::string label;
+        uint32_t shown = 0;
+        size_t i = 0;
+        while (i < len && shown < EMOJI_INLINE_MAX) {
+            size_t end = i;
+            while (end < len && static_cast<unsigned char>(items[end]) != EMOJI_INLINE_RS) end++;
+            size_t us = i;
+            while (us < end && static_cast<unsigned char>(items[us]) != EMOJI_INLINE_US) us++;
+            if (us > i && us < end) {
+                if (!label.empty()) label += "   ";
+                if (shown == sel) label += "ã"; /* 【 */
+                label.append(items + i, us - i);
+                label += ' ';
+                label.append(items + us + 1, end - us - 1);
+                if (shown == sel) label += "ã"; /* 】 */
+                shown++;
+            }
+            i = end + 1;
+        }
+        if (shown == 0) {
+            self->driveOpEmojiInlineHide(st);
+            return;
+        }
+        st->ic->inputPanel().setAuxDown(fcitx::Text(label));
+        st->ic->updateUserInterface(fcitx::UserInterfaceComponent::InputPanel);
+        self->emojiInlineShowing_ = true;
+    } catch (...) {
+    }
+}
+
+void TextVNEngine::driveOpEmojiInlineHide(void *ctx) {
+    auto *st = static_cast<TextVNState *>(ctx);
+    if (!st) return;
+    auto *self = static_cast<TextVNEngine *>(st->driveEngine);
+    if (!self || !self->emojiInlineShowing_) return;
+    self->emojiInlineShowing_ = false;
+    if (!st->ic || self->assistUiShowing_ || self->previewShowing_) return;
+    try {
+        st->ic->inputPanel().setAuxDown(fcitx::Text());
+        st->ic->updateUserInterface(fcitx::UserInterfaceComponent::InputPanel);
+    } catch (...) {
+    }
 }
 
 void TextVNEngine::driveOpTimerCancel(void *ctx, uint32_t id) {
@@ -1007,6 +1068,8 @@ bool TextVNEngine::driveEnsure(TextVNState *st) {
             st->driveOps.ghost = &TextVNEngine::driveOpGhost;
             st->driveOps.assist_show = &TextVNEngine::driveOpAssistShow;
             st->driveOps.assist_hide = &TextVNEngine::driveOpAssistHide;
+            st->driveOps.emoji_inline_show = &TextVNEngine::driveOpEmojiInlineShow;
+            st->driveOps.emoji_inline_hide = &TextVNEngine::driveOpEmojiInlineHide;
             st->driveOps.timer_start = &TextVNEngine::driveOpTimerStart;
             st->driveOps.timer_cancel = &TextVNEngine::driveOpTimerCancel;
             st->driveOps.mode = &TextVNEngine::driveOpMode;

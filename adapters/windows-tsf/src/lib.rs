@@ -21,6 +21,7 @@ use textvn_strategy::{Strategy, IME_FIELD_ADDRESS_BAR, IME_FIELD_BODY, IME_FIELD
 pub mod assist;
 pub mod compose;
 pub mod drive;
+pub mod emoji_inline;
 pub mod emoji_picker;
 #[cfg(windows)]
 pub mod os_spell;
