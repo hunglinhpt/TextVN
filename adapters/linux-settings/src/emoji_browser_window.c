@@ -204,6 +204,9 @@ static void eb_on_destroy(GtkWidget *w, gpointer ud) {
 }
 
 void textvn_settings_show_emoji_browser(GtkApplication *app) {
+#if GTK_MAJOR_VERSION < 4
+    (void)app; /* GTK3 tao window thuong, khong can GtkApplication */
+#endif
     EmojiBrowser *eb = g_new0(EmojiBrowser, 1);
     if (ime_instance_new(NULL, 0, &eb->inst) != IME_OK) eb->inst = NULL;
     if (!eb->inst || ime_emoji_picker_new(IME_EPK_LAYOUT_BROWSER, &eb->picker) != IME_OK) {
@@ -281,7 +284,11 @@ void textvn_settings_show_emoji_browser(GtkApplication *app) {
 #else
     gtk_box_pack_start(GTK_BOX(root), body, TRUE, TRUE, 0);
 #endif
+#if GTK_MAJOR_VERSION >= 4
     GtkWidget *scroll = gtk_scrolled_window_new();
+#else
+    GtkWidget *scroll = gtk_scrolled_window_new(NULL, NULL);
+#endif
     gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scroll), GTK_POLICY_AUTOMATIC, GTK_POLICY_AUTOMATIC);
     eb->flow = gtk_flow_box_new();
     gtk_flow_box_set_selection_mode(GTK_FLOW_BOX(eb->flow), GTK_SELECTION_NONE);

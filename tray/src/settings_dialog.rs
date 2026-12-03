@@ -34,6 +34,7 @@ use windows::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress};
 use windows::Win32::UI::Controls::{NMHDR, TCS_TABS};
 #[cfg(windows)]
 use windows::Win32::UI::Input::KeyboardAndMouse::EnableWindow;
+#[cfg(windows)]
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 const SETTINGS_CLASS_NAME: &str = "TextVNSettingsDialogClass";
