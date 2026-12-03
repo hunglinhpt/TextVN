@@ -521,6 +521,7 @@ const DRAIN_MAX_CORR: usize = 50;
 #[derive(Clone, Copy)]
 struct EmoticonSuggest {
     len: u16,
+    text: &'static str,
     glyphs: &'static [&'static str],
 }
 
@@ -1917,6 +1918,42 @@ impl Engine {
         }
     }
 
+    /// EMOJI-2b: accept mục picker thứ `idx` — thay query (chuỗi sau `:`) bằng glyph.
+    /// Trả `Outcome::Replace` với `delete_count` = độ dài query (ký tự trong `recent`).
+    pub fn emoji_picker_accept(&mut self, idx: usize) -> Option<Outcome> {
+        let (a, b) = self.picker_query_range()?;
+        let item = self.emoji_picker_suggestions(idx + 1).get(idx).copied()?;
+        let glyph_chars: Vec<char> = item.glyph.chars().collect();
+        // Xoá CẢ dấu ':' mở picker (a = vị trí sau ':' ⇒ cụm cần xoá là [a-1, b) = qlen+1 ký tự)
+        let qlen = u16::try_from(b - a + 1).ok()?;
+        if glyph_chars.is_empty() || glyph_chars.len() > MAX_TEXT || qlen == 0 {
+            return None;
+        }
+        self.word.clear();
+        self.record(Tail::Replace {
+            delete: qlen as usize,
+            glyph: &glyph_chars,
+            unicode: &glyph_chars,
+        });
+        self.emoji_mru.record(item.glyph);
+        self.learn_emoji_context(item.glyph);
+        self.dream_rsi.accepts = self.dream_rsi.accepts.saturating_add(1);
+        // G19 đường #7: chars_saved += query.chars − glyph.chars (saturating, không max(1))
+        self.dream_rsi.chars_saved = self
+            .dream_rsi
+            .chars_saved
+            .saturating_add((qlen as u64).saturating_sub(glyph_chars.len() as u64));
+        Some(Outcome {
+            action: Action::Replace {
+                delete_count: qlen,
+                insert: glyph_chars,
+            },
+            preedit: Vec::new(),
+            flags: FLAG_CONSUMED | FLAG_WORD_END,
+            cursor_left: 0,
+        })
+    }
+
     /// EMOJI-4: tìm kiếm emoji có boost theo ngữ cảnh câu hiện tại (từ trước `:` cuối trong
     /// `recent`). Giống `emoji_search` nhưng emoji đã học với từ ngữ cảnh được đưa lên đầu.
     pub fn emoji_search_smart(
@@ -2909,6 +2946,7 @@ impl Engine {
         // Copy thuần (16 byte) — không cấp phát, không làm Engine clone ở peek_completion đắt hơn.
         Some(EmoticonSuggest {
             len: n.min(u16::MAX as usize) as u16,
+            text: emo,
             glyphs,
         })
     }
@@ -2935,6 +2973,11 @@ impl Engine {
     /// EMOJI-2: số glyph của emoticon trong document (để thay thế khi chọn).
     pub fn emoticon_suggest_len(&self) -> u16 {
         self.compute_emoticon_suggest().map_or(0, |s| s.len)
+    }
+
+    /// EMOJI-2b: chuỗi emoticon đang khớp trong document (vd ":D"); `None` = không có gợi ý.
+    pub fn emoticon_text(&self) -> Option<&'static str> {
+        self.compute_emoticon_suggest().map(|s| s.text)
     }
 
     /// EMOJI-2: Tab/Enter chọn glyph đầu; phím số 1..=9 chọn glyph tương ứng — thay emoticon

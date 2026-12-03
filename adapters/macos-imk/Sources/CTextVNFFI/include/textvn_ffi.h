@@ -354,7 +354,8 @@ int32_t      ime_emoji_record_use(ime_instance *inst,
 #define IME_SEV_TIMER          8u  /* arg = timer id, now_ms */
 #define IME_SEV_IPC            9u  /* text = JSON một message IPC v1 (thân frame, không prefix) */
 #define IME_SEV_ASSIST_ACTION 10u  /* arg = IME_SASSIST_*, ch = chỉ số gợi ý (Select) */
-#define IME_SEV_OUTPUT_STRATEGY 11u /* SF-SO 2d (IMK): arg = hint ime_strategy_resolve (int32, -1 = không rõ), mods bit0 = config.non_preedit */
+#define IME_SEV_OUTPUT_STRATEGY 11u
+#define IME_SEV_EMOJI_ACCEPT   12u /* EMOJI-2b: arg = chỉ số mục trong bảng emoticon/picker đang hiện */ /* SF-SO 2d (IMK): arg = hint ime_strategy_resolve (int32, -1 = không rõ), mods bit0 = config.non_preedit */
 #define IME_SFOCUS_SECURE   0x1u
 #define IME_SFOCUS_TERMINAL 0x2u
 #define IME_SRESET_TOOLKIT 0u
@@ -450,16 +451,17 @@ int32_t      ime_note_sel_fixes(ime_instance *inst, uint64_t n);
 int32_t      ime_session_emoji_ghost_hint(const ime_session *s, char *out, size_t cap);
 /* EMOJI-2b: glyph emoticon đang gợi ý (adapter vẽ bảng), cách nhau U+001F + NUL; trả số glyph, 0 = ẩn.
  * ime_session_emoticon_suggest_len: số ký tự emoticon trong document (để Replace), 0 = không có.
- * ime_session_emoji_accept_suggestion: adapter tự chặn Tab/số khi bảng hiện rồi gọi; trả 1 nếu thành công
- *   (out_delete = số ký tự xoá, out_text = glyph UTF-8 + NUL), 0 = không có gợi ý / idx sai.
+ * ime_session_emoji_accept_suggestion: adapter tự chặn Tab/số khi bảng hiện rồi gọi; đi qua pipeline
+ *   như sự kiện IME_SEV_EMOJI_ACCEPT — kết quả ghi vào out chuẩn ime_session_out_v1 (SetPreedit rỗng +
+ *   DeleteBefore phần đã commit + Commit glyph); trả 1 nếu có Commit/DeleteBefore, 0 = không có gợi ý / idx sai.
  * ime_session_emoji_picker_query: query picker (word sau ':') ghi UTF-8 + NUL, trả byte, 0 = đóng.
- * ime_session_picker_query_range: range (start,end) của query trong document; 1 = có, 0 = đóng.
+ * ime_session_emoji_picker_committed_len: số ký tự query đã commit trong document (để DeleteBefore), 0 = đóng.
  * ime_session_emoji_picker_suggestions: mục 'glyph U+001F shortcode' cách nhau U+001E + NUL; trả số mục. */
 int32_t      ime_session_emoticon_suggestions(const ime_session *s, char *out, size_t cap);
 int32_t      ime_session_emoticon_suggest_len(const ime_session *s);
-int32_t      ime_session_emoji_accept_suggestion(ime_session *s, int32_t idx, uint32_t *out_delete, char *out_text, size_t cap);
+int32_t      ime_session_emoji_accept_suggestion(ime_session *s, int32_t idx, ime_session_out_v1 *out);
 int32_t      ime_session_emoji_picker_query(const ime_session *s, char *out, size_t cap);
-int32_t      ime_session_picker_query_range(const ime_session *s, uint32_t *out_start, uint32_t *out_end);
+int32_t      ime_session_emoji_picker_committed_len(const ime_session *s);
 int32_t      ime_session_emoji_picker_suggestions(const ime_session *s, int32_t limit, char *out, size_t cap);
 /* LOOP-1 (P0-8 §7): đường chậm — bật thì Timer kiểm câu chỉ xếp việc; adapter gọi poll lúc rảnh với
  * ngân sách µs (chi phí khai báo). pending (NULL được) = còn việc chờ. Lệnh ghi vào out như ime_session_event. */

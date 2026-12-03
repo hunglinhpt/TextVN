@@ -29,3 +29,20 @@ Closes review blocker CHAN-3 of PR #20: EMOJI-2/4 APIs now reach adapters throug
 `ime_session` (emoticon suggestions/len/accept + picker query/range/suggestions), all
 `catch_unwind`-guarded, NULL/cap checked, UTF-8 safe, no logging (G8). Headers synced in 3 places,
 `abi_exports()` updated, P/N/B ABI tests in `ffi/tests/e10_emoji_session_abi.rs`.
+
+## Review round 3 claude-opus-7e41b2d9 (CHAN-1/2/3) — accept đi qua pipeline như sự kiện session
+
+- CHAN-1: thêm `SessionEvent::EmojiAccept { idx, now_ms }` + `EngineHost::emoji_accept_cmd` — hủy preedit
+  (`Composer::cancel` mới + `last_preedit.clear`), chỉ `DeleteBefore` phần ĐÃ COMMIT (overlap với
+  `composer.current()` / `last_preedit` / `imk.marked()`, lấy max — `preedit_overlap`), rồi `Commit`
+  glyph đúng thứ tự R2-167 (Commit trước SetPreedit rỗng). C ABI đổi chữ ký:
+  `ime_session_emoji_accept_suggestion(s, idx, out: *mut ime_session_out_v1) -> i32` đi qua
+  `IME_SEV_EMOJI_ACCEPT` (12) như `ime_session_event`, trả 1 nếu có Commit/DeleteBefore.
+- CHAN-2: không còn out_text/cap ⇒ không thể "accept nhưng adapter không có chữ"; idx sai ⇒ 0, không đổi state.
+- CHAN-3: `ime_session_picker_query_range` (offset trong buffer recent — sai ngữ nghĩa) thay bằng
+  `ime_session_emoji_picker_committed_len` = số ký tự cụm `:query` đã commit trong document.
+  Core thêm `emoticon_text()` + `emoji_picker_accept(idx)` (xoá CẢ dấu `:` — cụm `:query` được thay bằng glyph).
+- Test: `session/tests/emoji_accept.rs` 3 P/N/B (Linux lẫn IMK: emoticon DeleteBefore đúng phần đã commit,
+  picker committed theo OS, không gợi ý/idx sai ⇒ không đổi state, sau accept gõ tiếp không dính preedit cũ);
+  `ffi/tests/e10_emoji_session_abi.rs` 3 P/N/B; `session/tests/invariants.rs` cover variant mới;
+  verify header 2 chiều (IME_SEV_EMOJI_ACCEPT=12). Local: 79 suite ok, clippy 0, fmt clean.

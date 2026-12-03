@@ -231,6 +231,7 @@ fn abi_constants() -> Vec<(&'static str, i64)> {
         ("IME_SEV_IPC", IME_SEV_IPC as i64),
         ("IME_SEV_ASSIST_ACTION", IME_SEV_ASSIST_ACTION as i64),
         ("IME_SEV_OUTPUT_STRATEGY", IME_SEV_OUTPUT_STRATEGY as i64),
+        ("IME_SEV_EMOJI_ACCEPT", IME_SEV_EMOJI_ACCEPT as i64),
         ("IME_SFOCUS_SECURE", IME_SFOCUS_SECURE as i64),
         ("IME_SFOCUS_TERMINAL", IME_SFOCUS_TERMINAL as i64),
         ("IME_SRESET_TOOLKIT", IME_SRESET_TOOLKIT as i64),
@@ -442,7 +443,7 @@ fn abi_exports() -> Vec<&'static str> {
         "ime_session_emoticon_suggest_len",
         "ime_session_emoji_accept_suggestion",
         "ime_session_emoji_picker_query",
-        "ime_session_picker_query_range",
+        "ime_session_emoji_picker_committed_len",
         "ime_session_emoji_picker_suggestions",
         // LOOP-1 phần 2b: đường chậm của session.
         "ime_session_set_idle_poll",

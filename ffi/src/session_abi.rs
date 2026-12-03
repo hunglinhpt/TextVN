@@ -74,6 +74,7 @@ pub const IME_SEV_RESET: u32 = 7;
 pub const IME_SEV_TIMER: u32 = 8;
 pub const IME_SEV_IPC: u32 = 9;
 pub const IME_SEV_ASSIST_ACTION: u32 = 10;
+pub const IME_SEV_EMOJI_ACCEPT: u32 = 12;
 /// SF-SO pha 2d (IMK): `arg` = hint chiến lược (`i32` bit pattern, −1 = không rõ), `mods` bit 0 =
 /// `config.non_preedit`.
 pub const IME_SEV_OUTPUT_STRATEGY: u32 = 11;
@@ -254,6 +255,10 @@ fn to_event<'a>(ev: &ime_session_event_v1, text: &'a str) -> Option<SessionEvent
         IME_SEV_OUTPUT_STRATEGY => SessionEvent::OutputStrategy {
             hint: i64::from(ev.arg as i32),
             non_preedit: ev.mods & 1 != 0,
+        },
+        IME_SEV_EMOJI_ACCEPT => SessionEvent::EmojiAccept {
+            idx: ev.arg,
+            now_ms: ev.now_ms,
         },
         IME_SEV_ASSIST_ACTION => SessionEvent::AssistAction {
             action: match ev.arg {
@@ -732,40 +737,38 @@ pub(crate) fn ime_session_emoticon_suggest_len_impl(s: *const ime_session) -> i3
     .unwrap_or(0)
 }
 
-/// EMOJI-2b: accept glyph thứ `idx` (adapter đã tự chặn Tab/số khi bảng hiện).
-/// Trả 1 nếu accept thành công (ghi `*out_delete` = số ký tự cần xoá và `out_text` = glyph UTF-8 + NUL;
-/// nếu `cap` quá nhỏ thì `out_text` rỗng nhưng vẫn trả 1 — engine đã đổi state), 0 = không có gợi ý
-/// hoặc idx ngoài range. NULL / idx < 0 / cap 0 ⇒ IME_ERR_INVALID_ARG.
+/// EMOJI-2b (CHAN-1/2 round 3): accept glyph thứ `idx` đi qua pipeline như một sự kiện session
+/// (`IME_SEV_EMOJI_ACCEPT`) — kết quả ghi vào `out` đúng chuẩn `ime_session_out_v1`
+/// (SetPreedit rỗng + DeleteBefore phần đã commit + Commit glyph). Trả 1 nếu có Commit/DeleteBefore,
+/// 0 = không có gợi ý / idx ngoài range (không đổi state). NULL / idx < 0 ⇒ IME_ERR_INVALID_ARG.
 pub(crate) fn ime_session_emoji_accept_suggestion_impl(
     s: *mut ime_session,
     idx: i32,
-    out_delete: *mut u32,
-    out_text: *mut std::ffi::c_char,
-    cap: usize,
+    out: *mut ime_session_out_v1,
 ) -> i32 {
-    if s.is_null() || out_text.is_null() || cap == 0 || idx < 0 {
+    if s.is_null() || out.is_null() || idx < 0 {
         return IME_ERR_INVALID_ARG;
     }
-    let s = unsafe { &mut *s };
-    let r = catch_unwind(AssertUnwindSafe(|| {
-        s.session
-            .host_mut()
-            .and_then(|h| h.emoji_accept_suggestion(idx as usize))
-    }))
-    .ok()
-    .flatten();
-    match r {
-        Some((del, text)) => {
-            if !out_delete.is_null() {
-                // SAFETY: caller cấp con trỏ hợp lệ.
-                unsafe { *out_delete = del };
-            }
-            // SAFETY: đã kiểm out_text/cap.
-            unsafe { crate::write_emoji_hint(out_text, cap, Some(&text)) };
-            1
-        }
-        None => 0,
+    let ev = ime_session_event_v1 {
+        abi_version: IME_SESSION_ABI_VERSION,
+        kind: IME_SEV_EMOJI_ACCEPT,
+        vk: 0,
+        ch: 0,
+        mods: 0,
+        now_ms: 0,
+        text: std::ptr::null(),
+        text_len: 0,
+        arg: idx as u32,
+    };
+    let rc = ime_session_event_impl(s, &ev, out);
+    if rc != IME_OK {
+        return rc;
     }
+    let out_ref = unsafe { &*out };
+    let has_edit = out_ref.cmds[..out_ref.count as usize]
+        .iter()
+        .any(|c| matches!(c.kind, IME_SCMD_COMMIT | IME_SCMD_DELETE_BEFORE));
+    i32::from(has_edit)
 }
 
 /// EMOJI-2b: query picker hiện tại (word sau `:`) — ghi UTF-8 + NUL, trả số byte;
@@ -788,35 +791,19 @@ pub(crate) fn ime_session_emoji_picker_query_impl(
     unsafe { crate::write_emoji_hint(out, cap, q.as_deref()) }
 }
 
-/// EMOJI-2b: range (start, end) của query picker trong document; 1 = có, 0 = picker đóng.
-pub(crate) fn ime_session_picker_query_range_impl(
-    s: *const ime_session,
-    out_start: *mut u32,
-    out_end: *mut u32,
-) -> i32 {
+/// EMOJI-2b (CHAN-3): số ký tự của query picker đã commit trong document
+/// (để adapter DeleteBefore trước khi commit glyph). 0 = picker đóng / không có engine.
+pub(crate) fn ime_session_emoji_picker_committed_len_impl(s: *const ime_session) -> i32 {
     if s.is_null() {
         return IME_ERR_INVALID_ARG;
     }
     let s = unsafe { &*s };
-    let r = catch_unwind(AssertUnwindSafe(|| {
-        s.session.host().and_then(|h| h.picker_query_range())
+    catch_unwind(AssertUnwindSafe(|| {
+        s.session
+            .host()
+            .map_or(0, |h| h.emoji_picker_committed_len())
     }))
-    .ok()
-    .flatten();
-    match r {
-        Some((a, b)) => {
-            if !out_start.is_null() {
-                // SAFETY: caller cấp con trỏ hợp lệ.
-                unsafe { *out_start = a as u32 };
-            }
-            if !out_end.is_null() {
-                // SAFETY: caller cấp con trỏ hợp lệ.
-                unsafe { *out_end = b as u32 };
-            }
-            1
-        }
-        None => 0,
-    }
+    .unwrap_or(0)
 }
 
 /// EMOJI-2b: gợi ý picker — mỗi mục `glyph U+001F shortcode`, các mục cách nhau U+001E + NUL;

@@ -2152,17 +2152,16 @@ pub extern "C" fn ime_session_emoticon_suggest_len(s: *const ime_session) -> i32
     session_abi::ime_session_emoticon_suggest_len_impl(s)
 }
 
-/// EMOJI-2b: accept glyph thứ `idx` (adapter đã tự chặn Tab/số khi bảng hiện); trả 1 nếu thành công
-/// (out_delete = số ký tự xoá, out_text = glyph UTF-8 + NUL), 0 = không có gợi ý / idx sai.
+/// EMOJI-2b: accept glyph thứ `idx` qua pipeline session (sự kiện IME_SEV_EMOJI_ACCEPT) — kết quả
+/// ghi vào `out` chuẩn `ime_session_out_v1` (SetPreedit rỗng + DeleteBefore phần đã commit + Commit).
+/// Trả 1 nếu có Commit/DeleteBefore, 0 = không có gợi ý / idx sai.
 #[no_mangle]
 pub extern "C" fn ime_session_emoji_accept_suggestion(
     s: *mut ime_session,
     idx: i32,
-    out_delete: *mut u32,
-    out_text: *mut c_char,
-    cap: usize,
+    out: *mut ime_session_out_v1,
 ) -> i32 {
-    session_abi::ime_session_emoji_accept_suggestion_impl(s, idx, out_delete, out_text, cap)
+    session_abi::ime_session_emoji_accept_suggestion_impl(s, idx, out)
 }
 
 /// EMOJI-2b: query picker hiện tại (word sau `:`); trả số byte ghi vào out, 0 = picker đóng.
@@ -2175,14 +2174,11 @@ pub extern "C" fn ime_session_emoji_picker_query(
     session_abi::ime_session_emoji_picker_query_impl(s, out, cap)
 }
 
-/// EMOJI-2b: range (start, end) của query picker trong document; 1 = có, 0 = picker đóng.
+/// EMOJI-2b: số ký tự của query picker đã commit trong document (để DeleteBefore khi accept);
+/// 0 = picker đóng.
 #[no_mangle]
-pub extern "C" fn ime_session_picker_query_range(
-    s: *const ime_session,
-    out_start: *mut u32,
-    out_end: *mut u32,
-) -> i32 {
-    session_abi::ime_session_picker_query_range_impl(s, out_start, out_end)
+pub extern "C" fn ime_session_emoji_picker_committed_len(s: *const ime_session) -> i32 {
+    session_abi::ime_session_emoji_picker_committed_len_impl(s)
 }
 
 /// EMOJI-2b: gợi ý picker — mỗi mục `glyph U+001F shortcode`, cách nhau U+001E + NUL; trả số mục.

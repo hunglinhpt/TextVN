@@ -231,6 +231,8 @@ fn thuoc_tinh_moi_event_toi_da_1_xoa_1_commit() {
                 SessionEvent::AssistAction { .. } => 9,
                 // SF-SO 2d: chỉ adapter IMK gửi (make_event không sinh) — gộp vào ô của FocusIn.
                 SessionEvent::OutputStrategy { .. } => 2,
+                // EMOJI-2b: chỉ adapter gửi khi bảng emoticon/picker hiện — gộp vào ô của AssistAction.
+                SessionEvent::EmojiAccept { .. } => 9,
             };
             so_loai_event[loai] += 1;
             let out = session.event(ev);
