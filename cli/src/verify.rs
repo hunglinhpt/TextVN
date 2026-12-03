@@ -259,6 +259,14 @@ fn abi_constants() -> Vec<(&'static str, i64)> {
         ("IME_SCMD_ENGINE_RESET", IME_SCMD_ENGINE_RESET as i64),
         ("IME_SCMD_RETRACT_PREEDIT", IME_SCMD_RETRACT_PREEDIT as i64),
         ("IME_SCMD_CARET_LEFT", IME_SCMD_CARET_LEFT as i64),
+        (
+            "IME_SCMD_EMOJI_INLINE_SHOW",
+            IME_SCMD_EMOJI_INLINE_SHOW as i64,
+        ),
+        (
+            "IME_SCMD_EMOJI_INLINE_HIDE",
+            IME_SCMD_EMOJI_INLINE_HIDE as i64,
+        ),
         // SF-3 (P0-6 §5 compose): planner dùng chung.
         ("IME_COMPOSE_ABI_VERSION", IME_COMPOSE_ABI_VERSION as i64),
         ("IME_COMPOSE_MAX", IME_COMPOSE_MAX as i64),

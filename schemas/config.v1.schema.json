@@ -151,6 +151,11 @@
           "default": false,
           "$comment": "Tab hoan tat tu tieng Viet tu 3000 am tiet tan suat cao (0.2.33). Mac dinh TAT - Tab di qua app nhu cu. Cac truong khac (provider, ollama - spec P0-3) chua dung."
         },
+        "emoji_inline": {
+          "type": "boolean",
+          "default": true,
+          "$comment": "EMOJI-6a (P0-11): bang goi y emoji inline khi go ':' — mac dinh BAT."
+        },
         "trigger": {
           "type": "string",
           "enum": ["tab", "tab_and_space"],

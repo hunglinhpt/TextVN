@@ -116,7 +116,14 @@ fn duong_emoticon_suggestions_va_accept_qua_pipeline() {
     let mut out2 = ime_session_out_v1::new();
     let rc2 = ime_session_emoji_accept_suggestion(s, 99, &mut out2);
     assert_eq!(rc2, 0);
-    assert_eq!(out2.count, 0, "idx sai không được sinh command");
+    // EMOJI-6a: gõ ":D" có thể sinh lệnh inline Show (kind 17/18) — idx sai không được
+    // sinh command accept/commit nào khác ngoài Show/Hide.
+    let cmds = &out2.cmds[..out2.count as usize];
+    assert!(
+        cmds.iter()
+            .all(|c| c.kind == IME_SCMD_EMOJI_INLINE_SHOW || c.kind == IME_SCMD_EMOJI_INLINE_HIDE),
+        "idx sai không được sinh command khác inline Show/Hide: {cmds:?}"
+    );
 }
 
 #[test]

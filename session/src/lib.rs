@@ -324,6 +324,16 @@ pub enum SessionCommand {
     /// của macOS). Khác `SetPreedit{""}` (ẩn SAU khi chốt, R2-167): được đứng trước `Commit` (IMK thu
     /// hồi marked rồi mới chèn chữ thật — `ALLOWED_DIFF` `MAC_IMK_PREEDIT_LIFECYCLE`).
     RetractPreedit,
+    /// EMOJI-6a (P0-11): HIỆN bảng gợi ý emoji inline (dưới caret) — phát khi trạng thái đổi.
+    /// Adapter chỉ vẽ; chọn bằng ↑↓/Enter/Tab/Esc do session nuốt, click gửi `EmojiAccept`.
+    EmojiInlineShow {
+        /// Danh sách mục (glyph, shortcode) — tối đa [`crate::emoji::INLINE_MAX`].
+        items: Vec<(&'static str, &'static str)>,
+        /// Mục đang chọn (chỉ số trong `items`).
+        selected: u8,
+    },
+    /// EMOJI-6a: ẨN bảng gợi ý emoji inline — phát MỘT lần khi chuyển từ hiện sang ẩn.
+    EmojiInlineHide,
 }
 
 const POOL_MAX_STRINGS: usize = 8;
@@ -730,9 +740,11 @@ impl Session {
         config: textvn_config::Config,
     ) -> Self {
         let assist = config.assist.clone();
+        let inline = config.suggest.emoji_inline;
         let mut s = Self::with_engine(caps, policy, engine_opts::options_from_config(config));
         if let Some(h) = s.host.as_deref_mut() {
             h.set_assist_settings(assist);
+            h.set_inline_enabled(inline); // EMOJI-6a
         }
         s
     }
@@ -745,9 +757,11 @@ impl Session {
         strategy: imk::ImkStrategy,
     ) -> Self {
         let assist = config.assist.clone();
+        let inline = config.suggest.emoji_inline;
         let mut s = Self::with_engine_imk(caps, engine_opts::options_from_config(config), strategy);
         if let Some(h) = s.host.as_deref_mut() {
             h.set_assist_settings(assist);
+            h.set_inline_enabled(inline); // EMOJI-6a
         }
         s
     }
@@ -757,6 +771,7 @@ impl Session {
     pub fn configure(&mut self, config: textvn_config::Config) {
         if let Some(h) = self.host.as_deref_mut() {
             h.set_assist_settings(config.assist.clone());
+            h.set_inline_enabled(config.suggest.emoji_inline);
             h.set_options(engine_opts::options_from_config(config));
         }
     }
@@ -1085,6 +1100,7 @@ impl Session {
             SessionEvent::EmojiAccept { idx, now_ms } => {
                 if let Some(h) = self.host.as_deref_mut() {
                     h.emoji_accept_cmd(idx, now_ms, out);
+                    h.inline_after_accept();
                 }
             }
             SessionEvent::Ipc(textvn_ipc::Message::Snapshot { state, .. }) => {
@@ -1093,6 +1109,10 @@ impl Session {
                 }
             }
             _ => {}
+        }
+        // EMOJI-6a: cập nhật bảng gợi ý inline sau MỌI sự kiện (kể cả phím bị nuốt ở trên).
+        if let Some(h) = self.host.as_deref_mut() {
+            h.refresh_inline(out);
         }
         if let Some(d) = self.doc.as_mut() {
             if focus_in {
