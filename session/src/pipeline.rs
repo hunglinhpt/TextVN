@@ -1264,6 +1264,13 @@ impl EngineHost {
     /// Đóng composition nguyên văn (mất focus, `:reset`) rồi reset engine; `line_start` = giữ mốc đầu
     /// dòng (R2-171).
     pub fn reset(&mut self, line_start: bool, out: &mut Commands) {
+        // REVIEW-6bcd CHAN-4: focus out / reset phải ẩn bảng inline QUA session (adapter chỉ vẽ theo
+        // lệnh Hide) — nếu không, phím ↑↓/Enter/Esc vẫn bị nuốt trong khi bảng đã mất.
+        if self.inline.visible() {
+            self.inline.force_hide();
+            self.last_inline_sig = None;
+            out.push(crate::SessionCommand::EmojiInlineHide);
+        }
         if let Some(imk) = self.imk.as_mut() {
             imk.commit_marked(out);
         } else {

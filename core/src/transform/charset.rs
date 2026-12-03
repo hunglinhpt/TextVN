@@ -444,7 +444,7 @@ fn repair_mojibake_once(input: &[char]) -> Option<Vec<char>> {
 
 /// R2-139 (chủ repo: "mở file lên nhưng chữ bị biến thành ký tự lạ") — khôi phục
 /// văn bản tiếng Việt UTF-8 bị app giải mã nhầm theo bảng mã ANSI: cp1252
-/// (`Tiáº¿ng Viá»‡t`) hoặc cp1258 trên Windows tiếng Việt; mã hoá đôi thì thêm một
+/// (`Tiáº¿ng Viá»‡t`) hoặc cp1258 trên Windows tiếng Việt; mã hoá đôi thì thêm một // E145-FIXTURE
 /// vòng. `None` = không phải loại chữ lạ này (không có chuỗi UTF-8 nào giải ra chữ
 /// Việt, hoặc giải ra ký tự ngoài văn bản Việt) ⇒ caller không đụng văn bản.
 pub fn repair_mojibake(input: &[char]) -> Option<Vec<char>> {

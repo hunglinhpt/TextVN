@@ -119,6 +119,7 @@ fn main() -> ExitCode {
         "iss-tabs" => hygiene::iss_tabs(),
         "ascii-ps1" => hygiene::ascii_ps1(),
         "c-literals" => hygiene::c_literals(),
+        "mojibake" => hygiene::mojibake(),
         "hygiene-session" => hygiene_session::run(args.iter().any(|a| a == "--write-baseline")),
         "no-python" => hygiene::no_python(),
         "apt-retry" => hygiene::apt_retry(),

@@ -123,14 +123,29 @@ mod imp {
     use std::cell::{Cell, RefCell};
     use std::sync::atomic::{AtomicBool, Ordering};
     use windows::core::w;
-    use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
+    use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
+    use windows::Win32::Graphics::Direct2D::Common::{
+        D2D1_ALPHA_MODE_PREMULTIPLIED, D2D1_COLOR_F, D2D1_PIXEL_FORMAT, D2D_RECT_F,
+    };
+    use windows::Win32::Graphics::Direct2D::{
+        ID2D1DCRenderTarget, ID2D1Factory, D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT,
+        D2D1_FEATURE_LEVEL_DEFAULT, D2D1_RENDER_TARGET_PROPERTIES, D2D1_RENDER_TARGET_TYPE_DEFAULT,
+        D2D1_RENDER_TARGET_USAGE_NONE, D2D1_ROUNDED_RECT,
+    };
+    use windows::Win32::Graphics::DirectWrite::{
+        IDWriteFactory, IDWriteTextFormat, DWRITE_FONT_STRETCH_NORMAL, DWRITE_FONT_STYLE_NORMAL,
+        DWRITE_FONT_WEIGHT_NORMAL, DWRITE_MEASURING_MODE_NATURAL,
+        DWRITE_PARAGRAPH_ALIGNMENT_CENTER, DWRITE_TEXT_ALIGNMENT_CENTER,
+        DWRITE_TEXT_ALIGNMENT_LEADING,
+    };
+    use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM;
     use windows::Win32::Graphics::Gdi::{
-        BeginPaint, EndPaint, FillRect, GetSysColorBrush, InvalidateRect, SetBkMode, SetTextColor,
-        ValidateRect, PAINTSTRUCT, TRANSPARENT,
+        BeginPaint, CreateFontW, DeleteObject, DrawTextW, EndPaint, FillRect, GetSysColorBrush,
+        InvalidateRect, SelectObject, SetBkMode, SetTextColor, ValidateRect, DEFAULT_CHARSET,
+        DT_LEFT, DT_SINGLELINE, DT_VCENTER, PAINTSTRUCT, TRANSPARENT,
     };
     use windows::Win32::Graphics::Gdi::{
-        CreateFontW, DeleteObject, DrawTextW, SelectObject, DEFAULT_CHARSET, DT_LEFT,
-        DT_SINGLELINE, DT_VCENTER,
+        GetMonitorInfoW, MonitorFromPoint, MONITORINFO, MONITOR_DEFAULTTONEAREST,
     };
     use windows::Win32::System::LibraryLoader::GetModuleHandleW;
     use windows::Win32::UI::WindowsAndMessaging::{
@@ -251,7 +266,207 @@ mod imp {
         }
     }
 
+    /// Tài nguyên D2D/DWrite dùng chung cho popup inline (tạo một lần mỗi process).
+    struct InlineD2d {
+        rt: ID2D1DCRenderTarget,
+        emoji_fmt: IDWriteTextFormat,
+        ui_fmt: IDWriteTextFormat,
+    }
+
+    fn lazy_inline_d2d() -> Option<&'static InlineD2d> {
+        static CELL: std::sync::OnceLock<Option<InlineD2d>> = std::sync::OnceLock::new();
+        CELL.get_or_init(|| unsafe {
+            let d2d: ID2D1Factory = crate::emoji_picker::win::lazy_d2d1_create_factory()?;
+            let props = D2D1_RENDER_TARGET_PROPERTIES {
+                r#type: D2D1_RENDER_TARGET_TYPE_DEFAULT,
+                pixelFormat: D2D1_PIXEL_FORMAT {
+                    format: DXGI_FORMAT_B8G8R8A8_UNORM,
+                    alphaMode: D2D1_ALPHA_MODE_PREMULTIPLIED,
+                },
+                dpiX: 96.0,
+                dpiY: 96.0,
+                usage: D2D1_RENDER_TARGET_USAGE_NONE,
+                minLevel: D2D1_FEATURE_LEVEL_DEFAULT,
+            };
+            let rt = d2d.CreateDCRenderTarget(&props).ok()?;
+            let dwrite: IDWriteFactory = crate::emoji_picker::win::lazy_dwrite_create_factory()?;
+            let mk_fmt = |face: &str,
+                          size: f32,
+                          align: windows::Win32::Graphics::DirectWrite::DWRITE_TEXT_ALIGNMENT| {
+                let f = dwrite
+                    .CreateTextFormat(
+                        &windows::core::HSTRING::from(face),
+                        None,
+                        DWRITE_FONT_WEIGHT_NORMAL,
+                        DWRITE_FONT_STYLE_NORMAL,
+                        DWRITE_FONT_STRETCH_NORMAL,
+                        size,
+                        windows::core::w!(""),
+                    )
+                    .ok()?;
+                let _ = f.SetTextAlignment(align);
+                let _ = f.SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
+                Some(f)
+            };
+            let emoji_fmt = mk_fmt("Segoe UI Emoji", 16.0, DWRITE_TEXT_ALIGNMENT_CENTER)?;
+            let ui_fmt = mk_fmt("Segoe UI", 12.0, DWRITE_TEXT_ALIGNMENT_LEADING)?;
+            Some(InlineD2d {
+                rt,
+                emoji_fmt,
+                ui_fmt,
+            })
+        })
+        .as_ref()
+    }
+
+    /// Vẽ bảng inline: nền + từng mục "glyph shortcode" (mục chọn nền xanh bo góc). Emoji màu
+    /// thật qua D2D (`ENABLE_COLOR_FONT`); thiếu D2D thì fallback GDI (emoji đơn sắc).
     unsafe fn paint(hwnd: HWND, hdc: windows::Win32::Graphics::Gdi::HDC) {
+        let d2d = lazy_inline_d2d();
+        if let Some(d2d) = d2d {
+            if unsafe { paint_d2d(hwnd, hdc, d2d) } {
+                let _ = ValidateRect(Some(hwnd), None);
+                return;
+            }
+        }
+        unsafe { paint_gdi(hwnd, hdc) };
+        let _ = ValidateRect(Some(hwnd), None);
+    }
+
+    /// Trả true nếu đã vẽ xong bằng D2D.
+    unsafe fn paint_d2d(
+        hwnd: HWND,
+        hdc: windows::Win32::Graphics::Gdi::HDC,
+        d2d: &InlineD2d,
+    ) -> bool {
+        let mut rc: RECT = RECT::default();
+        let _ = windows::Win32::UI::WindowsAndMessaging::GetClientRect(hwnd, &mut rc);
+        unsafe {
+            if d2d.rt.BindDC(hdc, &rc).is_err() {
+                return false;
+            }
+            d2d.rt.BeginDraw();
+            if let Ok(bg) = d2d.rt.CreateSolidColorBrush(
+                &D2D1_COLOR_F {
+                    r: 0.98,
+                    g: 0.98,
+                    b: 0.98,
+                    a: 1.0,
+                },
+                None,
+            ) {
+                d2d.rt.FillRectangle(
+                    &D2D_RECT_F {
+                        left: rc.left as f32,
+                        top: rc.top as f32,
+                        right: rc.right as f32,
+                        bottom: rc.bottom as f32,
+                    },
+                    &bg,
+                );
+            }
+            SHOWN.with(|c| {
+                let borrowed = c.borrow();
+                let Some(shown) = borrowed.as_ref() else {
+                    return;
+                };
+                let mut x = CELL_PAD_X as f32;
+                for (i, (glyph, sc)) in shown.view.items.iter().enumerate() {
+                    let w = shown.widths.get(i).copied().unwrap_or(60) as f32;
+                    if i == shown.view.selected {
+                        if let Ok(sel_brush) = d2d.rt.CreateSolidColorBrush(
+                            &D2D1_COLOR_F {
+                                r: 0.0,
+                                g: 0.47,
+                                b: 0.84,
+                                a: 1.0,
+                            },
+                            None,
+                        ) {
+                            d2d.rt.FillRoundedRectangle(
+                                &D2D1_ROUNDED_RECT {
+                                    rect: D2D_RECT_F {
+                                        left: x,
+                                        top: 3.0,
+                                        right: x + w,
+                                        bottom: ROW_H as f32 - 3.0,
+                                    },
+                                    radiusX: 5.0,
+                                    radiusY: 5.0,
+                                },
+                                &sel_brush,
+                            );
+                        }
+                    }
+                    let glyph_u16: Vec<u16> =
+                        glyph.encode_utf16().chain(std::iter::once(0)).collect();
+                    if let Ok(brush) = d2d.rt.CreateSolidColorBrush(
+                        &D2D1_COLOR_F {
+                            r: 1.0,
+                            g: 1.0,
+                            b: 1.0,
+                            a: 1.0,
+                        },
+                        None,
+                    ) {
+                        d2d.rt.DrawText(
+                            &glyph_u16,
+                            &d2d.emoji_fmt,
+                            &D2D_RECT_F {
+                                left: x,
+                                top: 0.0,
+                                right: x + 24.0,
+                                bottom: ROW_H as f32,
+                            },
+                            &brush,
+                            D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT,
+                            DWRITE_MEASURING_MODE_NATURAL,
+                        );
+                    }
+                    let sc_u16: Vec<u16> = sc.encode_utf16().chain(std::iter::once(0)).collect();
+                    let text_col = if i == shown.view.selected {
+                        D2D1_COLOR_F {
+                            r: 1.0,
+                            g: 1.0,
+                            b: 1.0,
+                            a: 1.0,
+                        }
+                    } else {
+                        D2D1_COLOR_F {
+                            r: 0.12,
+                            g: 0.12,
+                            b: 0.12,
+                            a: 1.0,
+                        }
+                    };
+                    if let Ok(brush) = d2d.rt.CreateSolidColorBrush(&text_col, None) {
+                        d2d.rt.DrawText(
+                            &sc_u16,
+                            &d2d.ui_fmt,
+                            &D2D_RECT_F {
+                                left: x + 26.0,
+                                top: 0.0,
+                                right: x + w,
+                                bottom: ROW_H as f32,
+                            },
+                            &brush,
+                            D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT,
+                            DWRITE_MEASURING_MODE_NATURAL,
+                        );
+                    }
+                    x += w + CELL_GAP as f32;
+                }
+            });
+            let end = d2d.rt.EndDraw(None, None);
+            let _ = d2d
+                .rt
+                .BindDC(windows::Win32::Graphics::Gdi::HDC::default(), &rc);
+            end.is_ok()
+        }
+    }
+
+    /// Fallback GDI (khi không có D2D): emoji đơn sắc.
+    unsafe fn paint_gdi(hwnd: HWND, hdc: windows::Win32::Graphics::Gdi::HDC) {
         SHOWN.with(|c| {
             let borrowed = c.borrow();
             let Some(shown) = borrowed.as_ref() else {
@@ -259,7 +474,6 @@ mod imp {
             };
             let mut rc: RECT = RECT::default();
             let _ = windows::Win32::UI::WindowsAndMessaging::GetClientRect(hwnd, &mut rc);
-            // Nền panel.
             unsafe {
                 let brush = GetSysColorBrush(windows::Win32::Graphics::Gdi::SYS_COLOR_INDEX(15));
                 FillRect(hdc, &rc, brush);
@@ -298,7 +512,7 @@ mod imp {
                 if i == shown.view.selected {
                     unsafe {
                         let brush = windows::Win32::Graphics::Gdi::CreateSolidBrush(
-                            windows::Win32::Foundation::COLORREF(0x00D77800), // xanh chọn kiểu Fluent (BGR)
+                            windows::Win32::Foundation::COLORREF(0x00D77800),
                         );
                         FillRect(hdc, &cell, brush);
                         let _ = DeleteObject(brush.into());
@@ -326,7 +540,6 @@ mod imp {
                 let _ = DeleteObject(font.into());
             }
         });
-        let _ = ValidateRect(Some(hwnd), None);
     }
 
     /// Panel inline của MỘT thread UI.
@@ -394,8 +607,29 @@ mod imp {
                 .map(|i| cell_width(&view.label(i)))
                 .collect();
             let (xs, total) = layout(&widths);
-            let sw = unsafe { GetSystemMetrics(SM_CXSCREEN) };
-            let sh = unsafe { GetSystemMetrics(SM_CYSCREEN) };
+            // REVIEW-6bcd CHAN-3: neo theo VÙNG LÀM VIỆC của monitor chứa caret (đa màn hình),
+            // không phải màn hình chính (SM_CXSCREEN).
+            let (sw, sh) = unsafe {
+                let mon = MonitorFromPoint(
+                    POINT {
+                        x: anchor.0 + (anchor.2 - anchor.0) / 2,
+                        y: anchor.1,
+                    },
+                    MONITOR_DEFAULTTONEAREST,
+                );
+                let mut mi = MONITORINFO {
+                    cbSize: std::mem::size_of::<MONITORINFO>() as u32,
+                    ..Default::default()
+                };
+                if GetMonitorInfoW(mon, &mut mi).as_bool() {
+                    (
+                        mi.rcWork.right - mi.rcWork.left,
+                        mi.rcWork.bottom - mi.rcWork.top,
+                    )
+                } else {
+                    (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN))
+                }
+            };
             let (x, y) = super::place(anchor, total, ROW_H, sw, sh);
             let owner = unsafe { windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow() }.0
                 as isize;

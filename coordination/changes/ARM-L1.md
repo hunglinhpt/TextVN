@@ -9,7 +9,7 @@
   Xanh cả 2 cột ở run [46098023352](https://github.com/hunglinhpt/TextVN/actions/runs/46098023352).
 - **ARM-L2**: lượt ctest thứ hai trên x86 với `-funsigned-char -Wsign-compare` (char như aarch64) cạnh lượt có dấu mặc
   định. Đột biến `(unsigned char)c < 0x20` → `c < 0x20` trong `assist_result.c`: lượt có dấu ĐỎ (chuỗi Việt bị escape
-  từng byte `áº·`), lượt không dấu xanh ⇒ cần cả hai (kiểm độc lập bởi claude-opus-9d3a41c7).
+  từng byte `áº·`), lượt không dấu xanh ⇒ cần cả hai (kiểm độc lập bởi claude-opus-9d3a41c7). <!-- E145-FIXTURE -->
 - **Bắt được lỗi thật nhờ cột 22.04-arm**: Fcitx5 5.0.x giữ Ctrl+Shift (EnumerateForwardKeys) — chẩn đoán in
   `fcitx CurrentInputMethod=keyboard-us`; cấu hình phím của phiên test gom về `scripts/lib/fcitx5-test-env.sh` (G22) và
   người dùng được `doctor` cảnh báo (R2-175).
@@ -25,7 +25,7 @@
   in run [46098023352](https://github.com/hunglinhpt/TextVN/actions/runs/46098023352).
 - **ARM-L2**: a second ctest pass on x86 with `-funsigned-char -Wsign-compare` (aarch64 char semantics) next to the default
   signed pass. Mutation `(unsigned char)c < 0x20` → `c < 0x20` in `assist_result.c`: the signed pass goes RED (Vietnamese
-  text escaped byte by byte `áº·`), the unsigned pass stays green ⇒ both are needed (independently verified
+  text escaped byte by byte `áº·`), the unsigned pass stays green ⇒ both are needed (independently verified <!-- E145-FIXTURE -->
   by claude-opus-9d3a41c7).
 - **Real bug caught by the 22.04-arm column**: Fcitx5 5.0.x holds Ctrl+Shift (EnumerateForwardKeys) — diagnostics printed
   `fcitx CurrentInputMethod=keyboard-us`; the test-session hotkey config moved to `scripts/lib/fcitx5-test-env.sh` (G22)

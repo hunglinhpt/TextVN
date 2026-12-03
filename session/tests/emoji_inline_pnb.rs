@@ -376,3 +376,45 @@ fn am_review6a_hien_bang_picker_chen_dung_glyph() {
         assert_eq!(glyph, want, "{os:?}: chèn phải đúng glyph mục đang chọn");
     }
 }
+
+/// REVIEW-6bcd CHAN-4: focus out khi bảng inline đang hiện phải phát EmojiInlineHide và
+/// các phím sau (Enter/↓/Esc) KHÔNG bị nuốt nữa (bảng đã mất ⇒ pass-through).
+#[test]
+fn focus_out_an_bang_inline_va_phim_sau_khong_bi_nuot_3_os() {
+    for os in [Os::Tsf, Os::Linux, Os::Imk] {
+        let mut s = session(os);
+        let mut now = 1_000u64;
+        now = type_str(&mut s, "vui ", now);
+        now += 50;
+        let cmds = key(&mut s, ':', now);
+        assert!(show_of(&cmds).is_some(), "{os:?}: phải có Show sau ':'");
+        now += 50;
+        let _ = key(&mut s, 'f', now);
+        let cmds = key(&mut s, 'i', now + 50);
+        assert!(
+            show_of(&cmds).is_some(),
+            "{os:?}: phải có Show với query 'fi'"
+        );
+
+        // FocusOut ⇒ phải có EmojiInlineHide
+        let cmds = s.event(SessionEvent::FocusOut).as_slice().to_vec();
+        assert!(
+            has_hide(&cmds),
+            "{os:?}: FocusOut phải phát EmojiInlineHide: {cmds:?}"
+        );
+
+        // Phím Enter sau focus out: KHÔNG EatKey (bảng đã ẩn), phải ForwardKey
+        let now = now + 200;
+        let cmds = key_vk(&mut s, 0x0D, now); // RETURN
+        assert!(
+            !has_eat(&cmds) && has_forward(&cmds),
+            "{os:?}: Enter sau FocusOut không được bị nuốt: {cmds:?}"
+        );
+        // ↓ cũng phải đi tiếp
+        let cmds = key_vk(&mut s, 0x28, now + 50); // DOWN
+        assert!(
+            !has_eat(&cmds) && has_forward(&cmds),
+            "{os:?}: ↓ sau FocusOut không được bị nuốt: {cmds:?}"
+        );
+    }
+}
