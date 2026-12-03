@@ -49,6 +49,10 @@ pub struct EngineHost {
     assist: Option<textvn_config::AssistSettings>,
     /// Kill-switch D20 (khay/menu) — mặc định bật.
     assist_on: bool,
+    /// EMOJI-6a (P0-11): máy trạng thái bảng gợi ý emoji inline khi gõ `:`.
+    inline: crate::emoji::InlineEmoji,
+    /// Chữ ký lần Show cuối (tránh phát lại khi không đổi).
+    last_inline_sig: Option<(usize, u8, &'static str)>,
     /// Bộ kiểm chính tả của OS (`None` = từ điển dấu thanh dựng sẵn — P4-13).
     assist_dict: Option<std::sync::Arc<dyn textvn_assist::dict::Dictionary + Send + Sync>>,
     /// SF-10 mục 2b-3: chữ trước caret adapter vừa đo (`SessionEvent::Surrounding`) — điều kiện D12.
@@ -160,6 +164,8 @@ impl EngineHost {
             ghost_after_up: None,
             assist: None,
             assist_on: true,
+            inline: crate::emoji::InlineEmoji::new(true),
+            last_inline_sig: None,
             assist_dict: None,
             surrounding: None,
             pending_fix: None,
@@ -170,6 +176,54 @@ impl EngineHost {
     }
 
     /// Mốc thời gian (ms) của sự kiện đang xử lý (session đặt trước `key_down`).
+    /// EMOJI-6a: bật/tắt bảng inline theo `config.suggest.emoji_inline`.
+    pub fn set_inline_enabled(&mut self, on: bool) {
+        self.inline.set_enabled(on);
+    }
+
+    /// EMOJI-6a: sau EmojiAccept (click chuột từ adapter) — ẩn bảng inline nếu đang hiện.
+    pub fn inline_after_accept(&mut self) {
+        self.inline.after_accept();
+        self.last_inline_sig = None;
+    }
+
+    /// EMOJI-6a: đọc picker của engine và cập nhật máy inline; phát Show/Hide khi đổi.
+    /// Không phát lại nếu chữ ký (số mục, selected, glyph đầu) y hệt lần trước.
+    pub fn refresh_inline(&mut self, out: &mut Commands) {
+        use crate::SessionCommand as C;
+        let picker = self.engine.picker_query_range();
+        let query = self.engine.emoji_picker_query();
+        let items: Vec<(&'static str, &'static str)> = self
+            .engine
+            .emoji_picker_suggestions(crate::emoji::INLINE_MAX)
+            .into_iter()
+            .map(|e| (e.glyph, e.shortcode))
+            .collect();
+        let picker_ref = picker.map(|(a, _)| (a.saturating_sub(1), query.as_deref().unwrap_or("")));
+        let r = self.inline.refresh(picker_ref, items);
+        match r {
+            crate::emoji::InlineRefresh::Show => {
+                let items = self.inline.items().to_vec();
+                let selected = self.inline.selected() as u8;
+                let sig = (
+                    items.len(),
+                    selected,
+                    items.first().map(|(g, _)| *g).unwrap_or(""),
+                );
+                if self.last_inline_sig == Some(sig) {
+                    return;
+                }
+                self.last_inline_sig = Some(sig);
+                out.push(C::EmojiInlineShow { items, selected });
+            }
+            crate::emoji::InlineRefresh::Hide => {
+                self.last_inline_sig = None;
+                out.push(C::EmojiInlineHide);
+            }
+            crate::emoji::InlineRefresh::Same => {}
+        }
+    }
+
     pub fn set_now_ms(&mut self, now_ms: u64) {
         self.now_ms = now_ms;
     }
@@ -1059,6 +1113,33 @@ impl EngineHost {
         }
         if self.assist_key_before_engine(vk_, ch, mods, out) {
             return;
+        }
+        // EMOJI-6a: bảng inline đang hiện ⇒ session tự nuốt phím điều hướng/chọn/đóng.
+        if self.inline.visible() {
+            match self.inline.on_key(vk_) {
+                crate::emoji::InlineKey::Eat => {
+                    // Esc (đóng bảng) cũng cần báo adapter ẩn ⇒ phát Hide nếu vừa ẩn.
+                    if !self.inline.visible() {
+                        out.push(C::EmojiInlineHide);
+                    }
+                    out.push(C::EatKey);
+                    return;
+                }
+                crate::emoji::InlineKey::Accept => {
+                    let idx = self.inline.selected() as u32;
+                    self.inline.after_accept();
+                    out.push(C::EmojiInlineHide);
+                    self.emoji_accept_cmd(idx, self.now_ms, out);
+                    out.push(C::EatKey);
+                    return;
+                }
+                crate::emoji::InlineKey::Pass => {
+                    // Enter với query rỗng: bảng vừa ẩn để phím đi tiếp ⇒ báo adapter ẩn.
+                    if !self.inline.visible() {
+                        out.push(C::EmojiInlineHide);
+                    }
+                }
+            }
         }
         let on_demand = (mods & MOD_INJECTED == 0)
             .then(|| self.on_demand_snapshot(vk_, ch, mods))

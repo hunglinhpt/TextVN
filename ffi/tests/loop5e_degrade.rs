@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! LOOP-5e (CHỐT HY-LOOP5D-SNAPSHOT → B, P0-6 §4 bản mới) — mã hoá lệnh C ABI khi tràn bộ đệm: bỏ dần lệnh KHÔNG thiết
-//! yếu (Ipc → AssistShow → Ghost), không bao giờ bỏ lệnh thiết yếu; chỉ lỗi khi chính lệnh thiết yếu không vừa.
+//! LOOP-5e (CHỐT HY-LOOP5D-SNAPSHOT → B, P0-6 §4 bản mới; EMOJI-6a: thêm nhóm EmojiInlineShow) — mã hoá lệnh
+//! C ABI khi tràn bộ đệm: bỏ dần lệnh KHÔNG thiết yếu (Ipc → AssistShow → EmojiInlineShow → Ghost), không bao giờ
+//! bỏ lệnh thiết yếu; chỉ lỗi khi chính lệnh thiết yếu không vừa.
 //! Dương / âm / biên (16 lệnh, arena 2048 byte).
 
 use textvn_ffi::{
@@ -47,6 +48,14 @@ fn ipc(bytes: usize) -> SessionCommand {
     SessionCommand::Ipc(textvn_ipc::Message::StyleUpdate {
         json: "z".repeat(bytes),
     })
+}
+
+/// EMOJI-6a: lệnh inline Show với payload ~6 byte/mục (glyph 4B + 0x1F + shortcode).
+fn inline_show(items: usize) -> SessionCommand {
+    SessionCommand::EmojiInlineShow {
+        items: vec![("\u{1F600}", "a"); items],
+        selected: 0,
+    }
 }
 
 #[test]
@@ -99,15 +108,19 @@ fn loop5e_tran_bo_dan_khong_thiet_yeu_theo_thu_tu() {
         kinds(&out),
         [IME_SCMD_COMMIT, IME_SCMD_GHOST, IME_SCMD_EAT_KEY]
     );
-    // Chữ mờ cũng quá lớn ⇒ bỏ cả ba, lệnh thiết yếu nguyên vẹn + đúng thứ tự.
+    // Bảng inline + chữ mờ cũng quá lớn ⇒ bỏ cả bốn nhóm không thiết yếu (Ipc → AssistShow →
+    // EmojiInlineShow → Ghost), lệnh thiết yếu nguyên vẹn + đúng thứ tự.
     let cmds = [
         commit(100),
+        assist_show(5_000),
+        inline_show(500),
         SessionCommand::Ghost {
             text: "g".repeat(5_000),
         },
+        ipc(5_000),
         SessionCommand::EatKey,
     ];
-    assert_eq!(encode_commands_degrading(&cmds, &mut out), Ok(3));
+    assert_eq!(encode_commands_degrading(&cmds, &mut out), Ok(4));
     assert_eq!(kinds(&out), [IME_SCMD_COMMIT, IME_SCMD_EAT_KEY]);
     assert_eq!(text_of(&out, 0), "x".repeat(100));
 }
@@ -159,11 +172,12 @@ fn loop5e_bien_arena_va_so_lenh() {
         .map(|_| SessionCommand::EatKey)
         .collect();
     assert_eq!(encode_commands_degrading(&sixteen, &mut out), Ok(0));
+    sixteen.push(inline_show(1));
     sixteen.push(SessionCommand::Ghost { text: "g".into() });
     assert_eq!(
         encode_commands_degrading(&sixteen, &mut out),
-        Ok(3),
-        "bỏ nhóm tới khi số lệnh vừa"
+        Ok(4),
+        "phải qua đủ 4 cấp degrade (Ipc, AssistShow, InlineShow, Ghost) tới khi số lệnh vừa"
     );
     assert_eq!(out.count as usize, IME_SESSION_MAX_CMDS);
     sixteen.pop();

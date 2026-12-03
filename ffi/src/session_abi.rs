@@ -108,6 +108,11 @@ pub const IME_SCMD_ENGINE_RESET: u32 = 14;
 pub const IME_SCMD_RETRACT_PREEDIT: u32 = 15;
 /// E122: dời caret sang trái `arg0` bước sau phần chốt của cùng sự kiện (Math template).
 pub const IME_SCMD_CARET_LEFT: u32 = 16;
+/// EMOJI-6a (P0-11): arg0 = selected; text = các mục `glyph U+001F shortcode` cách nhau U+001E
+/// (đúng định dạng `ime_session_emoji_picker_suggestions` của EMOJI-2b — một bộ mã hoá).
+pub const IME_SCMD_EMOJI_INLINE_SHOW: u32 = 17;
+/// EMOJI-6a: ẩn bảng gợi ý emoji inline.
+pub const IME_SCMD_EMOJI_INLINE_HIDE: u32 = 18;
 
 #[repr(C)]
 #[derive(Debug, Clone, Copy)]
@@ -282,12 +287,18 @@ pub fn encode_commands(cmds: &[SessionCommand], out: &mut ime_session_out_v1) ->
 
 /// LOOP-5e: lệnh KHÔNG thiết yếu theo thứ tự bỏ khi tràn bộ đệm (tái tạo được: báo cáo khay, bảng gợi ý, chữ mờ).
 /// Lệnh thiết yếu (Commit/SetPreedit/DeleteBefore/Eat/Forward/CaretLeft/Timer/Mode/Reset…) không bao giờ bị bỏ.
-const DEGRADE_ORDER: [u32; 3] = [IME_SCMD_IPC, IME_SCMD_ASSIST_SHOW, IME_SCMD_GHOST];
+const DEGRADE_ORDER: [u32; 4] = [
+    IME_SCMD_IPC,
+    IME_SCMD_ASSIST_SHOW,
+    IME_SCMD_EMOJI_INLINE_SHOW,
+    IME_SCMD_GHOST,
+];
 
 fn cmd_kind(c: &SessionCommand) -> u32 {
     match c {
         SessionCommand::Ipc(_) => IME_SCMD_IPC,
         SessionCommand::AssistShow { .. } => IME_SCMD_ASSIST_SHOW,
+        SessionCommand::EmojiInlineShow { .. } => IME_SCMD_EMOJI_INLINE_SHOW,
         SessionCommand::Ghost { .. } => IME_SCMD_GHOST,
         _ => 0,
     }
@@ -365,6 +376,17 @@ fn encode_filtered(
                 (rec.text_off, rec.text_len) = put(out, &joined.join("\n"))?;
             }
             SessionCommand::AssistHide => rec.kind = IME_SCMD_ASSIST_HIDE,
+            SessionCommand::EmojiInlineShow { items, selected } => {
+                rec.kind = IME_SCMD_EMOJI_INLINE_SHOW;
+                rec.arg0 = *selected as u32;
+                let joined = items
+                    .iter()
+                    .map(|(g, sc)| format!("{g}\u{1F}{sc}"))
+                    .collect::<Vec<_>>()
+                    .join("\u{1E}");
+                (rec.text_off, rec.text_len) = put(out, &joined)?;
+            }
+            SessionCommand::EmojiInlineHide => rec.kind = IME_SCMD_EMOJI_INLINE_HIDE,
             SessionCommand::TimerStart { id, ms } => {
                 rec.kind = IME_SCMD_TIMER_START;
                 rec.arg0 = id.0;
