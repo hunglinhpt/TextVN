@@ -47,7 +47,8 @@
 |---|---|---|
 | ↑ / ↓ | `selected` ∓1 (xoay vòng), `navigated = true`, `EatKey` | Danh sách dọc 1 cột trên mọi OS (đơn giản, khớp danh sách ứng viên native Linux) |
 | ← / → | **KHÔNG** nuốt (di chuyển caret bình thường ⇒ query đổi/đóng theo 1.1) | tránh chiếm phím soạn thảo |
-| Enter / Tab | Nếu `query` ≠ "" **hoặc** `navigated` ⇒ chấp nhận mục `selected` (đi đúng đường `EmojiAccept{idx}` sẵn có), `EatKey`. Ngược lại (vừa gõ `:` rồi Enter ngay) ⇒ **không** nuốt, ẩn bảng, phím đi tiếp | chặn ca "Lưu ý :" + Enter xuống dòng bị biến thành emoji |
+| Enter | **SỬA 2026-12-03 (review EMOJI-6a)**: chỉ chấp nhận khi người dùng ĐÃ bấm ↑/↓ (`navigated`); chưa điều hướng ⇒ **không** nuốt, ẩn bảng, Enter đi tiếp | chat: `hay quá :D` + Enter, `ok :v` + Enter phải GỬI tin, không bị thay bằng emoji |
+| Tab | Chấp nhận khi `query` ≠ "" **hoặc** `navigated`; ngược lại không nuốt | Tab hiếm dùng để gửi tin |
 | Esc | Ẩn + dismissed (1.1), `EatKey` | |
 | Chuột click mục *i* (adapter) | Adapter gửi `SessionEvent::EmojiAccept { idx: i }` | đã có |
 | Phím chữ/số/Backspace | Đi bình thường vào engine ⇒ query đổi ⇒ cập nhật (1.1) | không có chọn nhanh 1..9 (xung đột gõ số `:1`) |
@@ -74,6 +75,7 @@
 
 - **Dương**: `vui :` ⇒ Show (≤ 9 mục, selected 0); `vui :fi` ⇒ Show có 🔥, ↓ ⇒ selected 1, Enter ⇒ `DeleteBefore`/`Commit` đúng (dùng lại khẳng định
   của `emoji_accept.rs`: chỉ xoá phần đã commit) + Hide; Tab tương đương Enter; click (EmojiAccept idx) tương đương.
+- **Âm (bổ sung 2026-12-03)**: `hay quá :D` + Enter và `ok :v` + Enter ⇒ Enter KHÔNG bị nuốt, không có `Commit` emoji; danh sách hiện và mục được chèn luôn là MỘT nguồn (emoticon khớp ⇒ bảng hiện glyph emoticon và chấp nhận đúng glyph đó; còn lại ⇒ danh sách picker và chấp nhận đúng mục picker).
 - **Âm**: ô secure / terminal / math / `a:b` / `12:30` / `http:` / `std::` ⇒ không bao giờ Show; `:xyzq` ⇒ Hide; `:fi ` (space) ⇒ Hide và
   space đi tiếp; Esc ⇒ Hide, gõ tiếp `r` ở cùng `:` vẫn ẩn, `:` mới ⇒ hiện lại; `:` + Enter (chưa điều hướng) ⇒ Enter KHÔNG bị nuốt;
   ← / → không bị nuốt; `inline_suggest = false` ⇒ không Show.
