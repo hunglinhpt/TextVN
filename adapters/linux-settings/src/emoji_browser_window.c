@@ -71,8 +71,10 @@ static void eb_refresh(EmojiBrowser *eb) {
 
     /* Xoá con cũ của flow rồi đổ trang hiện (tối đa 70 mục = 10×7). */
 #if GTK_MAJOR_VERSION >= 4
-    while (gtk_flow_box_get_child_at_index(GTK_FLOW_BOX(eb->flow), 0) != NULL)
-        gtk_flow_box_remove(GTK_FLOW_BOX(eb->flow), gtk_flow_box_get_child_at_index(GTK_FLOW_BOX(eb->flow), 0));
+    while (gtk_flow_box_get_child_at_index(GTK_FLOW_BOX(eb->flow), 0) != NULL) {
+        GtkWidget *old_child = GTK_WIDGET(gtk_flow_box_get_child_at_index(GTK_FLOW_BOX(eb->flow), 0));
+        gtk_flow_box_remove(GTK_FLOW_BOX(eb->flow), old_child);
+    }
 #else
     GList *children = gtk_container_get_children(GTK_CONTAINER(eb->flow));
     for (GList *l = children; l; l = l->next) gtk_widget_destroy(GTK_WIDGET(l->data));
@@ -190,6 +192,8 @@ static gboolean eb_on_close(GtkWindow *w, gpointer ud) {
     return TRUE; /* đã tự đóng */
 }
 #endif
+
+static void eb_on_destroy(GtkWidget *w, gpointer ud);
 
 static void eb_on_destroy(GtkWidget *w, gpointer ud) {
     (void)w;
