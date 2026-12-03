@@ -18,3 +18,13 @@
 | 1 | E30 sửa tiếp sau re-check | ✓ | ✓ buffer lệch | — | `adapters/windows-tsf/src/edit_session.rs` | đủ sẵn |
 | 1 | E24/E25 Fcitx5 xoá/khớp surrounding | ✓ | ✓ | ✓ | `adapters/linux-fcitx5/tests/*.cpp` | đủ sẵn (CI Linux) |
 | 1 | E1–E10, E12–E22, E27 | — | — | — | `process:` / `gate:` (preflight, CI, công cụ phát hành) | không áp P/N/B đơn vị |
+| 2 | E34 bigram bảng đóng sửa oan cụm hợp lệ | ✓ | ✓ nghĩa sống không báo | — (không có ngưỡng số) | `assist/tests/abnormal.rs::v41_*` | đủ sẵn |
+| 2 | E38 hẹn timer dừng gõ (Trợ lý) | ✓ | ✓ Enter/Esc/mũi tên, tắt tiếng Việt, ô mật khẩu | ✓ `idle_ms` 1 / `u32::MAX` / thiếu ⇒ 1000 tới đúng `TimerStart` | `session/tests/assist.rs::r2_154_*` + `session/tests/e38_idle_ms_pnb.rs` | xong (lô 2). **Chủ repo chốt 2026-12-03**: dừng gõ **1 giây** là đúng (không làm phiền; ≥ 2 giây là quá xa); người dùng không có giao diện để đổi nên ca `idle_ms = 0` không xảy ra — giữ nguyên, không sửa |
+| 2 | E42 recall dấu thanh không tự chứng minh | ✓ | ✓ FPR câu sạch | ✓ trần 0,5 % | `assist/tests/syllable_spelling.rs` | đủ sẵn |
+| 2 | E43 tự học P7 chạy thật | ✓ | ✓ tắt học thì không ghi | ✓ rác bàn phím, peek không tiêu thụ | `core/tests/learning_curve.rs` | đủ sẵn |
+| 2 | E45/E46/E49 TSF nhường ô không nhập / hook / X11 | ✓ | ✓ | ✓ ma trận 528 trạng thái | `adapters/windows-tsf/src/compose.rs`, `tests/non_text_focus_gate.rs` | đủ sẵn (Windows) |
+| 2 | E47/E50/E60 Backspace / hoàn tác / khôi phục EN | ✓ | ✓ | ✓ ma trận | `core/tests/dual_mode_*.rs`, `core/tests/e50_unikey_restore.rs` | đủ sẵn |
+| 2 | E48 hook nhân đôi phím | ✓ | ✓ | ✓ ma trận 140 | `adapters/windows-hook` | đủ sẵn (Windows) |
+| 2 | E55 `keys_typed` khi bật Math (G19b) | ✓ | ✓ không nhân đôi; key-up / phím bơm / Ctrl+V / mũi tên / Shift không đếm | ✓ leader bị nuốt = 1 phím; auto-repeat | `core/tests/p11_math_toggle.rs` + `core/tests/e55_math_keys_typed_pnb.rs` | xong (lô 2) |
+| 2 | E56/E57 Math boundary / đồng bộ word | ✓ | ✓ lệnh lạ, chia 0, eval hỏng không dính | ✓ | `math/tests/*`, `core/tests/e57_math_sync.rs` | đủ sẵn |
+| 2 | E31–E33, E35–E37, E39–E41, E44, E51–E54, E58, E59 | — | — | — | `process:` / `gate:` (gitattributes, preflight, README/UI gate, `-Werror`, fuzz, test `#[ignore]`) | không áp P/N/B đơn vị |

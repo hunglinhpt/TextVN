@@ -305,7 +305,9 @@ static void present_info_dialog(GtkWindow *parent, const char *title, const char
     gtk_widget_set_margin_bottom(box, 12);
     GtkWidget *label = gtk_label_new(body);
     gtk_label_set_line_wrap(GTK_LABEL(label), TRUE);
-    gtk_label_set_max_width_chars(GTK_LABEL(label), 70);
+    /* UI-HELP-2 (chủ repo 2026-12-03): cửa sổ Hướng dẫn RỘNG thay vì cao — ~2 000 ký tự ở 70 ký tự/dòng thành
+     * cột cao mất cân đối; hộp thông báo thường giữ 70. */
+    gtk_label_set_max_width_chars(GTK_LABEL(label), with_help_links ? TV_HELP_MAX_WIDTH_CHARS : 70);
     gtk_label_set_xalign(GTK_LABEL(label), 0.0f);
     gtk_box_pack_start(GTK_BOX(box), label, FALSE, FALSE, 0);
 
@@ -331,6 +333,12 @@ static void present_info_dialog(GtkWindow *parent, const char *title, const char
         g_object_set_data_full(G_OBJECT(math), "help-url", g_strdup(tv_math_guide_url), g_free);
         g_signal_connect(math, "clicked", G_CALLBACK(on_help_link), GTK_WINDOW(dlg));
         gtk_box_pack_start(GTK_BOX(row), math, FALSE, FALSE, 0);
+        /* UI-HELP-2: tài liệu toàn bộ emoji + shortcode (sinh từ danh mục), ngay sau Math & Science. */
+        GtkWidget *emoji = gtk_button_new_with_label("Emoji");
+        gtk_widget_set_tooltip_text(emoji, "Xem toàn bộ emoji và shortcode (bảng chọn Ctrl+Alt+E, gõ :smile:)");
+        g_object_set_data_full(G_OBJECT(emoji), "help-url", g_strdup(tv_emoji_guide_url), g_free);
+        g_signal_connect(emoji, "clicked", G_CALLBACK(on_help_link), GTK_WINDOW(dlg));
+        gtk_box_pack_start(GTK_BOX(row), emoji, FALSE, FALSE, 0);
         GtkWidget *discuss = gtk_button_new_with_label("Thảo luận");
         gtk_widget_set_tooltip_text(discuss, "Mở trang Thảo luận trên GitHub");
         g_object_set_data_full(G_OBJECT(discuss), "help-url", g_strdup(tv_discussions_url), g_free);

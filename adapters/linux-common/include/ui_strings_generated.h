@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // == GENERATED FILE — KHÔNG SỬA TAY ==
-// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0xaaf50b55d9e58883) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
+// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0xce9517b39f8a116d) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
 // Đổi chữ/cài đặt: sửa nguồn TOML rồi chạy lại `cargo xtask gen-ui`; `cargo xtask check-ui` (CI) fail nếu lệch.
 /* Chữ UI & mô hình cài đặt dùng chung Windows/Linux/macOS (G22). Macro chuỗi/giá trị
  * (vd `TV_UI_ABOUT_TAGLINE "\n\n" TV_UI_ABOUT_DETAILS_0`) — không thêm tệp .c vào build. */
@@ -19,6 +19,8 @@
 #define TV_UI_URL_ISSUES "https://github.com/hunglinhpt/TextVN/issues"
 
 #define TV_UI_URL_MATH_GUIDE "https://github.com/hunglinhpt/TextVN/blob/main/docs/MATH_SCIENCE_GUIDE.md"
+
+#define TV_UI_URL_EMOJI_GUIDE "https://github.com/hunglinhpt/TextVN/blob/main/docs/EMOJI_GUIDE.md"
 
 #define TV_UI_METHOD_LABELS_COUNT 4
 #define TV_UI_METHOD_LABELS_0 "Telex"

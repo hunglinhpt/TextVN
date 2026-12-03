@@ -429,3 +429,18 @@ jobs:
               useradd -m -u "$HOST_UID" -g "$HOST_GID" -o tester
               su -s /bin/bash tester -c "LC_ALL=C.UTF-8 LANG=C.UTF-8 bash /src/scripts/test-linux-smoke.sh /src/dist/$TARBALL_NAME"
             '
+
+  perf-3-abs:
+    # PERF-3 (P0-9): gate TUYỆT ĐỐI đầu-cuối phần TextVN — session_event p99 <= 1 ms.
+    # Job CHẶN riêng trên cả 3 OS (khong continue-on-error, khong phu thuoc baseline may).
+    name: PERF-3 abs p99 budget
+    timeout-minutes: 20  # E137-OBS: moi job deu co tran tran treo runner
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@686976e191b89faba57d3206551f0f330d8cb249 # stable
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+      - name: Gate tuyet doi p99 (textvn-bench abs)
+        run: cargo run -q --release -p textvn-bench -- abs --iters 2000

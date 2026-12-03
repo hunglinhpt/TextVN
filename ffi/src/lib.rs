@@ -2135,6 +2135,63 @@ pub extern "C" fn ime_session_emoji_ghost_hint(
     session_abi::ime_session_emoji_ghost_hint_impl(s, out, cap)
 }
 
+/// EMOJI-2b: danh sách glyph emoticon đang gợi ý (adapter vẽ bảng), cách nhau U+001F + NUL;
+/// trả số glyph, 0 = bảng ẩn. Chỉ đọc, không log (G8).
+#[no_mangle]
+pub extern "C" fn ime_session_emoticon_suggestions(
+    s: *const ime_session,
+    out: *mut c_char,
+    cap: usize,
+) -> i32 {
+    session_abi::ime_session_emoticon_suggestions_impl(s, out, cap)
+}
+
+/// EMOJI-2b: số ký tự của emoticon trong document (để Replace khi accept); 0 = không có gợi ý.
+#[no_mangle]
+pub extern "C" fn ime_session_emoticon_suggest_len(s: *const ime_session) -> i32 {
+    session_abi::ime_session_emoticon_suggest_len_impl(s)
+}
+
+/// EMOJI-2b: accept glyph thứ `idx` qua pipeline session (sự kiện IME_SEV_EMOJI_ACCEPT) — kết quả
+/// ghi vào `out` chuẩn `ime_session_out_v1` (SetPreedit rỗng + DeleteBefore phần đã commit + Commit).
+/// Trả 1 nếu có Commit/DeleteBefore, 0 = không có gợi ý / idx sai.
+#[no_mangle]
+pub extern "C" fn ime_session_emoji_accept_suggestion(
+    s: *mut ime_session,
+    idx: i32,
+    out: *mut ime_session_out_v1,
+) -> i32 {
+    session_abi::ime_session_emoji_accept_suggestion_impl(s, idx, out)
+}
+
+/// EMOJI-2b: query picker hiện tại (word sau `:`); trả số byte ghi vào out, 0 = picker đóng.
+#[no_mangle]
+pub extern "C" fn ime_session_emoji_picker_query(
+    s: *const ime_session,
+    out: *mut c_char,
+    cap: usize,
+) -> i32 {
+    session_abi::ime_session_emoji_picker_query_impl(s, out, cap)
+}
+
+/// EMOJI-2b: số ký tự của query picker đã commit trong document (để DeleteBefore khi accept);
+/// 0 = picker đóng.
+#[no_mangle]
+pub extern "C" fn ime_session_emoji_picker_committed_len(s: *const ime_session) -> i32 {
+    session_abi::ime_session_emoji_picker_committed_len_impl(s)
+}
+
+/// EMOJI-2b: gợi ý picker — mỗi mục `glyph U+001F shortcode`, cách nhau U+001E + NUL; trả số mục.
+#[no_mangle]
+pub extern "C" fn ime_session_emoji_picker_suggestions(
+    s: *const ime_session,
+    limit: i32,
+    out: *mut c_char,
+    cap: usize,
+) -> i32 {
+    session_abi::ime_session_emoji_picker_suggestions_impl(s, limit, out, cap)
+}
+
 /// LOOP-1 phần 2b: bật/tắt đường chậm của session (adapter gọi `ime_session_poll_idle` lúc rảnh).
 #[no_mangle]
 pub extern "C" fn ime_session_set_idle_poll(s: *mut ime_session, on: i32) -> i32 {

@@ -293,8 +293,8 @@ fn render_cell(
 /// Một bảng markdown (VI hoặc EN): cột = các version (mới nhất bên phải), hàng = `ROWS`.
 fn render_table(
     label: fn(&Row) -> &'static str,
-    cols: &[Col],
-    disps: &[BTreeMap<&'static str, f64>],
+    cols: &[&Col],
+    disps: &[&BTreeMap<&'static str, f64>],
     warn_keys: &HashSet<String>,
 ) -> String {
     let mut s = String::from("| KPI");
@@ -307,7 +307,7 @@ fn render_table(
         s.push_str(&format!("| {} ", label(row)));
         for (i, col) in cols.iter().enumerate() {
             let prev = if i > 0 {
-                Some((&cols[i - 1], &disps[i - 1]))
+                Some((cols[i - 1], disps[i - 1]))
             } else {
                 None
             };
@@ -315,12 +315,71 @@ fn render_table(
             let warn = i + 1 == cols.len() && warn_keys.contains(row.dir_key);
             s.push_str(&format!(
                 "| {} ",
-                render_cell(col, &disps[i], row, prev, warn)
+                render_cell(col, disps[i], row, prev, warn)
             ));
         }
         s.push_str("|\n");
     }
     s
+}
+
+/// BIZ-4 (chủ repo 2026-12-03): bảng xu hướng chỉ hiện các bản có khác biệt **vượt trội** — bản không đổi
+/// đáng kể bị ẩn (luôn giữ bản đầu + bản mới nhất). Ngưỡng: hàng % chênh ≥ 1 điểm phần trăm; hàng đếm
+/// (nhiễu, accepts) chênh ≥ 10% tương đối; hàng bất biến phải = 0 (FP, nợ, rò rỉ) đổi bất kỳ; KPI xuất
+/// hiện/mất (schema tiến hoá); bản đổi corpus đánh giá (`eval_hash`). Hàng "mã lỗi đã sửa" KHÔNG tính (tăng đều mỗi bản — không phải khác biệt chất lượng).
+pub const SIG_PCT_POINTS: f64 = 1.0;
+/// BIZ-4: ngưỡng tương đối cho hàng đếm (xem [`SIG_PCT_POINTS`]).
+pub const SIG_COUNT_REL: f64 = 0.10;
+
+/// BIZ-4: `cur` khác `prev` (cột hiện liền trước) đủ vượt trội để hiện thành cột riêng?
+fn significant(
+    prev: (&Col, &BTreeMap<&'static str, f64>),
+    cur: (&Col, &BTreeMap<&'static str, f64>),
+) -> bool {
+    // Corpus đánh giá đổi = baseline Dream RSI mới ⇒ luôn hiện (không thì bản sau chỉ còn ô `n/a`).
+    if prev.0.eval != cur.0.eval {
+        return true;
+    }
+    ROWS.iter()
+        .filter(|row| row.dir_key != "regression_codes")
+        .any(
+            |row| match (row_value(prev.0, prev.1, row), row_value(cur.0, cur.1, row)) {
+                (Some(a), Some(b)) => {
+                    if matches!(
+                        row.dir_key,
+                        "assist_fp_hard" | "regression_todo" | "eval_leak"
+                    ) {
+                        a != b
+                    } else if row.pct {
+                        (b - a).abs() >= SIG_PCT_POINTS
+                    } else if a == 0.0 {
+                        b != 0.0
+                    } else {
+                        ((b - a) / a).abs() >= SIG_COUNT_REL
+                    }
+                }
+                (None, Some(_)) | (Some(_), None) => true,
+                (None, None) => false,
+            },
+        )
+}
+
+/// BIZ-4: chỉ số các cột được hiện — bản đầu, mọi bản khác biệt vượt trội so với cột hiện liền trước, bản
+/// mới nhất. `all = true` (`--all`) ⇒ mọi bản (như BIZ-3 cũ).
+fn select_columns(cols: &[Col], disps: &[BTreeMap<&'static str, f64>], all: bool) -> Vec<usize> {
+    let n = cols.len();
+    if all || n <= 2 {
+        return (0..n).collect();
+    }
+    let mut keep = vec![0];
+    for i in 1..n - 1 {
+        let k = *keep.last().unwrap_or(&0);
+        if significant((&cols[k], &disps[k]), (&cols[i], &disps[i])) {
+            keep.push(i);
+        }
+    }
+    keep.push(n - 1);
+    keep
 }
 
 /// Trích khoá KPI từ một dòng của `regressions()` (định dạng `"k: old → new"` hoặc
@@ -331,7 +390,13 @@ fn regression_key(entry: &str) -> &str {
 
 /// Toàn bộ đầu ra markdown: hai bảng `## VI` / `## EN` 1:1 (cùng số hàng, cùng ô giá
 /// trị — chỉ nhãn và dòng ghi chú khác ngôn ngữ), bản mới nhất ở cột phải.
+#[cfg(test)]
 fn render(cols: &[Col]) -> String {
+    render_sel(cols, false)
+}
+
+/// BIZ-4: như [`render`] với lựa chọn cột: `all = false` ẩn bản không khác biệt vượt trội ([`select_columns`]).
+fn render_sel(cols: &[Col], all: bool) -> String {
     let disps: Vec<BTreeMap<&'static str, f64>> = cols
         .iter()
         .map(|c| derived_display(&c.k).into_iter().collect())
@@ -347,31 +412,60 @@ fn render(cols: &[Col]) -> String {
     } else {
         HashSet::new()
     };
-    let corpus_doi = cols.windows(2).any(|w| w[0].eval != w[1].eval);
+    let keep = select_columns(cols, &disps, all);
+    let shown: Vec<&Col> = keep.iter().map(|&i| &cols[i]).collect();
+    let shown_disps: Vec<&BTreeMap<&'static str, f64>> = keep.iter().map(|&i| &disps[i]).collect();
+    let hidden: Vec<&str> = (0..cols.len())
+        .filter(|i| !keep.contains(i))
+        .map(|i| cols[i].ver.as_str())
+        .collect();
+    let corpus_doi = shown.windows(2).any(|w| w[0].eval != w[1].eval);
     let mut s = String::from(
         "# Xu hướng KPI chất lượng theo bản phát hành / Quality KPI trend per release\n\n\
          Nguồn: `perf/quality/*.json` (lệnh chỉ đọc, không ghi file — BIZ-3).\n\n",
     );
     s.push_str("## VI\n\n");
-    s.push_str(&render_table(|r| r.vi, cols, &disps, &warn_keys));
+    s.push_str(&render_table(|r| r.vi, &shown, &shown_disps, &warn_keys));
     s.push_str("\nGhi chú: `↑` tốt hơn · `↓` xấu hơn · `→` ngang so với cột liền trước (hàng % chênh < 0,5% tương đối; hàng đếm bằng giá trị) · `⚠` KPI tụt gate của bản mới nhất · `—` KPI chưa có ở bản đó (schema tiến hoá) · ô `n/a (corpus đổi)` = `eval_hash` khác giữa hai bản liền nhau. % KSR = phím tiết kiệm / phím cơ sở; precision = gợi ý chữ mờ đúng / tổng gợi ý hiện; recall = lỗi phát hiện / tổng lỗi corpus.\n");
     if corpus_doi {
         s.push_str("\nLưu ý corpus: `eval_hash` khác giữa các bản liền nhau — các ô `n/a (corpus đổi)` không so được (corpus đánh giá mới = baseline mới cho Dream RSI).\n");
     }
+    if !hidden.is_empty() {
+        s.push_str(&format!(
+            "\nẨn {} bản không khác biệt vượt trội (BIZ-4 — hàng % chênh < {SIG_PCT_POINTS} điểm, hàng đếm chênh < {:.0}%, FP/nợ/rò rỉ và corpus đánh giá không đổi; `cargo xtask quality-trend --all` để xem đủ): {}. Mũi tên so với cột hiện liền trước.\n",
+            hidden.len(),
+            SIG_COUNT_REL * 100.0,
+            hidden.join(", ")
+        ));
+    }
     s.push_str("\n## EN\n\n");
-    s.push_str(&render_table(|r| r.en, cols, &disps, &warn_keys));
+    s.push_str(&render_table(|r| r.en, &shown, &shown_disps, &warn_keys));
     s.push_str("\nNote: `↑` better · `↓` worse · `→` flat vs the previous column (percent rows: relative change < 0.5%; count rows: equal value) · `⚠` KPI failing the gate on the newest release · `—` KPI missing in that release (schema evolution) · a cell marked `n/a (corpus đổi)` means the adjacent releases have different `eval_hash` (cell markers are shared verbatim across both tables for strict 1:1). % KSR = keystrokes saved / baseline keystrokes; precision = good ghost suggestions / shown; recall = detected errors / total corpus errors.\n");
     if corpus_doi {
         s.push_str("\nCorpus note: `eval_hash` differs between adjacent releases — cells marked `n/a (corpus đổi)` are not comparable (a new eval corpus means a new Dream RSI baseline).\n");
+    }
+    if !hidden.is_empty() {
+        s.push_str(&format!(
+            "\nHidden {} releases without an outstanding difference (BIZ-4 — percent rows changed < {SIG_PCT_POINTS} point, count rows < {:.0}%, FP/debt/leaks and eval corpus unchanged; `cargo xtask quality-trend --all` shows every release): {}. Arrows compare with the previous shown column.\n",
+            hidden.len(),
+            SIG_COUNT_REL * 100.0,
+            hidden.join(", ")
+        ));
     }
     s
 }
 
 /// Điểm vào kiểm thử được: đọc cột, in bảng (stdout), rồi gate bản mới nhất —
 /// `regressions()` khác rỗng ⇒ trả `Err` kèm DANH SÁCH tụt (main in ra stderr, exit ≠ 0).
+#[cfg(test)]
 fn run(root: &Path) -> Result<(), String> {
+    run_sel(root, false)
+}
+
+/// BIZ-4: như [`run`]; `all` = in đủ mọi bản (cờ `--all`). Gate KHÔNG đổi (bản mới nhất vs bản liền trước thật).
+fn run_sel(root: &Path, all: bool) -> Result<(), String> {
     let cols = load_columns(root)?;
-    println!("{}", render(&cols));
+    println!("{}", render_sel(&cols, all));
     let bad = match cols.as_slice() {
         // `load_columns` đảm bảo không rỗng.
         [] => unreachable!("load_columns luôn trả về ít nhất 1 cột hoặc Err"),
@@ -394,9 +488,10 @@ fn run(root: &Path) -> Result<(), String> {
     }
 }
 
-/// CLI `cargo xtask quality-trend` — không cờ nào (chỉ đọc `perf/quality` + in stdout).
-pub fn cli(_args: &[String]) -> Result<(), String> {
-    run(&repo_root())
+/// CLI `cargo xtask quality-trend [--all]` — chỉ đọc `perf/quality` + in stdout; mặc định ẩn bản không
+/// khác biệt vượt trội (BIZ-4), `--all` in đủ.
+pub fn cli(args: &[String]) -> Result<(), String> {
+    run_sel(&repo_root(), args.iter().any(|a| a == "--all"))
 }
 
 #[cfg(test)]
@@ -720,5 +815,128 @@ mod tests {
             "9 hàng không đo được (KSR VI/EN, nhiễu-baseline-0, accepts, recall, FP, mã, nợ, rò rỉ) × 2 bảng = 18 ô —; không sinh inf/NaN"
         );
         let _ = fs::remove_dir_all(&root);
+    }
+
+    // ------------------------------------------------ BIZ-4: chỉ hiện bản khác biệt vượt trội
+
+    fn col(ver: &str, eval: &str, k: Kpis) -> Col {
+        Col {
+            ver: ver.into(),
+            eval: eval.into(),
+            k,
+        }
+    }
+
+    /// Chọn cột cho chuỗi bản (đầu, giữa…, cuối) — trả về tên các bản được hiện.
+    fn shown(cols: &[Col], all: bool) -> Vec<String> {
+        let disps: Vec<BTreeMap<&'static str, f64>> = cols
+            .iter()
+            .map(|c| derived_display(&c.k).into_iter().collect())
+            .collect();
+        select_columns(cols, &disps, all)
+            .into_iter()
+            .map(|i| cols[i].ver.clone())
+            .collect()
+    }
+
+    fn with(base: &Kpis, pairs: &[(&str, f64)]) -> Kpis {
+        let mut k = base.clone();
+        for (n, v) in pairs {
+            k.insert((*n).to_string(), *v);
+        }
+        k
+    }
+
+    #[test]
+    fn biz_4_duong_ban_khac_biet_vuot_troi_duoc_hien() {
+        let b = with(
+            &kpi_day_du(),
+            &[("assist_detected", 800.0), ("assist_errors", 1000.0)],
+        );
+        // recall 80.0% → 81.0% (đúng +1 điểm) ở bản giữa ⇒ hiện; cùng corpus.
+        let cols = [
+            col("0.1.0", "h", b.clone()),
+            col("0.1.1", "h", with(&b, &[("assist_detected", 810.0)])),
+            col("0.1.2", "h", with(&b, &[("assist_detected", 810.0)])),
+        ];
+        assert_eq!(shown(&cols, false), ["0.1.0", "0.1.1", "0.1.2"]);
+        // Đổi corpus đánh giá (baseline Dream RSI mới) ⇒ hiện dù số không đổi.
+        let cols = [
+            col("0.1.0", "h1", b.clone()),
+            col("0.1.1", "h2", b.clone()),
+            col("0.1.2", "h2", b.clone()),
+        ];
+        assert_eq!(shown(&cols, false), ["0.1.0", "0.1.1", "0.1.2"]);
+        // FP bất biến 0 → 1 ⇒ hiện.
+        let cols = [
+            col("0.1.0", "h", b.clone()),
+            col("0.1.1", "h", with(&b, &[("assist_fp_hard", 1.0)])),
+            col("0.1.2", "h", with(&b, &[("assist_fp_hard", 1.0)])),
+        ];
+        assert_eq!(shown(&cols, false), ["0.1.0", "0.1.1", "0.1.2"]);
+    }
+
+    #[test]
+    fn biz_4_am_ban_khong_doi_dang_ke_bi_an_va_gate_khong_doi() {
+        let b = kpi_day_du();
+        // Chỉ "mã lỗi đã sửa" tăng (đều mỗi bản) ⇒ không phải khác biệt chất lượng ⇒ ẩn.
+        let cols = [
+            col("0.1.0", "h", b.clone()),
+            col("0.1.1", "h", with(&b, &[("regression_codes", 240.0)])),
+            col("0.1.2", "h", with(&b, &[("regression_codes", 250.0)])),
+            col("0.1.3", "h", with(&b, &[("regression_codes", 260.0)])),
+        ];
+        assert_eq!(
+            shown(&cols, false),
+            ["0.1.0", "0.1.3"],
+            "giữ bản đầu + mới nhất"
+        );
+        assert_eq!(shown(&cols, true).len(), 4, "--all in đủ");
+        // Gate KHÔNG đổi: bản mới nhất tụt so với bản liền trước THẬT (bị ẩn) vẫn đỏ + ⚠.
+        let root = tmp("biz4-gate");
+        let dir = root.join("perf/quality");
+        ghi_file(&dir, "0.1.0", "h", &b);
+        ghi_file(&dir, "0.1.1", "h", &b);
+        ghi_file(&dir, "0.1.2", "h", &with(&b, &[("rsi_noise", 2800.0)]));
+        let out = render(&load_columns(&root).unwrap());
+        assert!(
+            out.contains("Ẩn 1 bản") && out.contains("Hidden 1 releases"),
+            "{out}"
+        );
+        assert!(out.contains("⚠"));
+        assert!(
+            run(&root).is_err(),
+            "gate bản mới nhất vs bản liền trước thật"
+        );
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn biz_4_bien_dung_nguong() {
+        let b = with(
+            &kpi_day_du(),
+            &[
+                ("assist_detected", 800.0),
+                ("assist_errors", 1000.0),
+                ("rsi_accepts", 400.0),
+            ],
+        );
+        let mid = |pairs: &[(&str, f64)]| {
+            let cols = [
+                col("0.1.0", "h", b.clone()),
+                col("0.1.1", "h", with(&b, pairs)),
+                col("0.1.2", "h", with(&b, pairs)),
+            ];
+            shown(&cols, false).len() == 3
+        };
+        // Hàng %: +0.9 điểm ẩn, +1.0 điểm hiện.
+        assert!(!mid(&[("assist_detected", 809.0)]));
+        assert!(mid(&[("assist_detected", 810.0)]));
+        // Hàng đếm: +9.75% ẩn, +10% hiện.
+        assert!(!mid(&[("rsi_accepts", 439.0)]));
+        assert!(mid(&[("rsi_accepts", 440.0)]));
+        // ≤ 2 bản: luôn hiện đủ (không có gì để ẩn).
+        let two = [col("0.1.0", "h", b.clone()), col("0.1.1", "h", b.clone())];
+        assert_eq!(shown(&two, false).len(), 2);
     }
 }

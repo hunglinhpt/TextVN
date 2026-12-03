@@ -1,0 +1,171 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! UI-HELP-2 (chủ repo 2026-12-03): tài liệu `docs/EMOJI_GUIDE.md` liệt kê TOÀN BỘ ký hiệu emoji (danh mục CLDR + emoticon
+//! ASCII) — nút "Emoji" trong cửa sổ Hướng dẫn 3 OS mở tài liệu này. Một nguồn (G22): tài liệu SINH từ
+//! `emoji_catalog::CATALOG` / `EMOTICONS` + nhãn nhóm trong `data/ui/strings.toml`; test này so từng byte với bản đã
+//! commit ⇒ đổi danh mục mà quên sinh lại tài liệu = đỏ. Sinh lại: `TEXTVN_REGEN_EMOJI_GUIDE=1 cargo test -p textvn-core
+//! --test emoji_guide_doc`.
+
+use std::fmt::Write as _;
+use std::path::PathBuf;
+
+use textvn_core::post::emoji_catalog::{fold_search_key, CATALOG, EMOTICONS};
+
+fn repo_root() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..")
+}
+
+/// Nhãn nhóm (index 1..=7) từ `data/ui/strings.toml` (`emoji_category_labels`) — không chép tay (G22).
+fn category_labels() -> Vec<(u8, String)> {
+    let toml = std::fs::read_to_string(repo_root().join("data/ui/strings.toml")).unwrap();
+    let mut out = Vec::new();
+    for block in toml.split("[[string]]") {
+        if !block.contains("id = \"emoji_category_labels\"") {
+            continue;
+        }
+        let field = |k: &str| {
+            block
+                .lines()
+                .find_map(|l| l.trim().strip_prefix(k))
+                .map(|v| {
+                    v.trim()
+                        .trim_start_matches('=')
+                        .trim()
+                        .trim_matches('"')
+                        .to_string()
+                })
+        };
+        if let (Some(i), Some(vi)) = (field("index"), field("vi")) {
+            out.push((i.parse().unwrap(), vi));
+        }
+    }
+    out.sort();
+    out
+}
+
+/// Phần từ khoá có dấu: trường `vi` = "<có dấu> <bản bỏ dấu (có thể bỏ từ lặp / bị cắt ngắn)>" ⇒ chỉ giữ nửa có dấu cho dễ
+/// đọc. Nửa bỏ dấu bắt đầu ở từ ASCII đầu tiên bằng bản bỏ dấu của TỪ ĐẦU, khi mọi từ từ đó trở đi đều ASCII và nửa đầu có
+/// ít nhất một từ có dấu; không tìm được ⇒ giữ nguyên chuỗi.
+fn vi_display(vi: &str) -> String {
+    let t: Vec<&str> = vi.split_whitespace().collect();
+    let Some(first) = t.first().map(|w| fold_search_key(w)) else {
+        return String::new();
+    };
+    for k in 1..t.len() {
+        if t[k].is_ascii()
+            && fold_search_key(t[k]) == first
+            && t[..k].iter().any(|w| !w.is_ascii())
+            && t[k..].iter().all(|w| w.is_ascii())
+        {
+            return t[..k].join(" ");
+        }
+    }
+    vi.to_string()
+}
+
+fn cell(s: &str) -> String {
+    s.replace('|', "\\|")
+}
+
+fn render() -> String {
+    let mut s = String::new();
+    let labels = category_labels();
+    s.push_str("<!-- Tệp SINH TỰ ĐỘNG từ core/src/post/emoji_catalog.rs — KHÔNG sửa tay. Sinh lại: TEXTVN_REGEN_EMOJI_GUIDE=1 cargo test -p textvn-core --test emoji_guide_doc -->\n\n");
+    s.push_str("# Hướng dẫn Emoji & ký hiệu TextVN / TextVN Emoji & symbol guide\n\n");
+    let _ = write!(
+        s,
+        "## VI\n\n\
+TextVN có sẵn **{n} emoji** (danh mục CLDR tiếng Việt + tiếng Anh) và **{m} emoticon ASCII**. Mọi tính năng emoji chạy \
+offline, không ghi chữ bạn gõ, tự tắt trong ô mật khẩu, terminal, URL và công thức toán.\n\n\
+| Cách gõ | Ví dụ | Ghi chú |\n|---|---|---|\n\
+| Bảng chọn Emoji | `Ctrl+Alt+E` (macOS: `Control+Option+E`) | Tìm bằng tiếng Việt có/không dấu hoặc tiếng Anh (`cười`, `cuoi`, `fire`); 8 nhóm, nhóm \"Gần đây\" nhớ emoji vừa dùng |\n\
+| Gõ nhanh `:shortcode:` | `:smile:` → 😄 · `:fire:` → 🔥 | Gõ dấu `:` đóng là thay ngay — chạy cả ở chế độ Telex và EN; shortcode ở cột thứ hai của bảng dưới |\n\
+| Emoticon ASCII | `:D`, `<3`, `:)` | Gợi ý emoji tương ứng (bảng emoticon bên dưới); giao diện gợi ý đang được nối vào từng hệ điều hành (EMOJI-2b) |\n\n\
+## EN\n\n\
+TextVN ships **{n} emojis** (CLDR Vietnamese + English catalog) and **{m} ASCII emoticons**. Every emoji feature works \
+offline, never records what you type, and turns itself off in password fields, terminals, URLs and math formulas.\n\n\
+| How to type | Example | Notes |\n|---|---|---|\n\
+| Emoji picker | `Ctrl+Alt+E` (macOS: `Control+Option+E`) | Search in Vietnamese with or without diacritics, or in English (`cười`, `cuoi`, `fire`); 8 groups, \"Recent\" remembers what you used |\n\
+| Quick `:shortcode:` | `:smile:` → 😄 · `:fire:` → 🔥 | Typing the closing `:` replaces it right away — works in Telex and EN modes; shortcodes are in the second column below |\n\
+| ASCII emoticons | `:D`, `<3`, `:)` | Suggests the matching emojis (emoticon table below); the suggestion UI is being wired into each OS (EMOJI-2b) |\n\n",
+        n = CATALOG.len(),
+        m = EMOTICONS.len()
+    );
+    s.push_str("## Emoticon ASCII / ASCII emoticons\n\n| Emoticon | Emoji |\n|---|---|\n");
+    let mut emo: Vec<_> = EMOTICONS.iter().collect();
+    emo.sort_by_key(|(e, _)| *e);
+    for (e, glyphs) in emo {
+        let _ = writeln!(s, "| `{}` | {} |", cell(e), glyphs.join(" "));
+    }
+    s.push('\n');
+    for (cat, label) in labels.iter().filter(|(c, _)| *c > 0) {
+        let entries: Vec<_> = CATALOG.iter().filter(|e| e.category == *cat).collect();
+        if entries.is_empty() {
+            continue;
+        }
+        let _ = write!(
+            s,
+            "## {label} ({})\n\n| Emoji | Shortcode | Từ khoá tiếng Việt / Vietnamese keywords | English keywords |\n|---|---|---|---|\n",
+            entries.len()
+        );
+        for e in entries {
+            let _ = writeln!(
+                s,
+                "| {} | `:{}:` | {} | {} |",
+                e.glyph,
+                cell(e.shortcode),
+                cell(&vi_display(e.vi)),
+                cell(e.en)
+            );
+        }
+        s.push('\n');
+    }
+    s
+}
+
+#[test]
+fn emoji_guide_doc_khop_danh_muc() {
+    let path = repo_root().join("docs/EMOJI_GUIDE.md");
+    let want = render();
+    if std::env::var_os("TEXTVN_REGEN_EMOJI_GUIDE").is_some() {
+        std::fs::write(&path, &want).unwrap();
+    }
+    let have = std::fs::read_to_string(&path).unwrap_or_default();
+    assert!(
+        have == want,
+        "docs/EMOJI_GUIDE.md lệch danh mục emoji — sinh lại: TEXTVN_REGEN_EMOJI_GUIDE=1 cargo test -p textvn-core --test emoji_guide_doc"
+    );
+}
+
+#[test]
+fn emoji_guide_doc_pnb() {
+    let doc = render();
+    // Dương: đủ mọi emoji của danh mục (mỗi shortcode đúng 1 dòng bảng) + mọi emoticon.
+    for e in CATALOG {
+        assert!(
+            doc.contains(&format!("| `:{}:` |", e.shortcode)),
+            "thiếu {}",
+            e.shortcode
+        );
+    }
+    let rows = doc
+        .lines()
+        .filter(|l| {
+            l.split(" | ")
+                .nth(1)
+                .is_some_and(|c| c.starts_with("`:") && c.ends_with(":`"))
+        })
+        .count();
+    assert_eq!(rows, CATALOG.len());
+    // Âm: không nhóm 0 "Gần đây" (MRU là của từng máy, không phải danh mục).
+    let labels = category_labels();
+    assert!(!doc.contains(&format!("## {} (", labels[0].1)));
+    // Biên: từ khoá chỉ hiện nửa có dấu; chuỗi không có bản bỏ dấu giữ nguyên.
+    assert_eq!(vi_display("cười vui cuoi vui"), "cười vui");
+    assert_eq!(
+        vi_display("xe lăn lối xe lăn xe lan loi"),
+        "xe lăn lối xe lăn"
+    );
+    assert_eq!(vi_display("100 điểm 100 diem"), "100 điểm");
+    assert_eq!(vi_display("fire lửa"), "fire lửa");
+    assert_eq!(vi_display(""), "");
+}

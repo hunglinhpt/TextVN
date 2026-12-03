@@ -46,6 +46,10 @@ vi = "https://github.com/hunglinhpt/TextVN/issues"
 id = "url_math_guide"
 vi = "https://github.com/hunglinhpt/TextVN/blob/main/docs/MATH_SCIENCE_GUIDE.md"
 
+[[string]]
+id = "url_emoji_guide"
+vi = "https://github.com/hunglinhpt/TextVN/blob/main/docs/EMOJI_GUIDE.md"
+
 # ---- Kiểu gõ — values: telex, vni, viqr, simple_telex ----
 [[string]]
 id = "method_labels"

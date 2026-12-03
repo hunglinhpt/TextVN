@@ -8,6 +8,7 @@
 //! ```
 //!
 //! Ngân sách (P0-3 §3.3 / PLAN §3.3): `ime_key` p99 < 0.5 ms, `resolve` p99 < 2 ms.
+//! PERF-3 (P0-9): `session_event` (phím OS ⇒ commands — phần TextVN đầu-cuối) p99 ≤ 1 ms tuyệt đối.
 //! Số đo bằng `std::time::Instant`, lấy **p50/p99** (không trung bình — tail mới quan trọng).
 //! Không dùng criterion để giữ 0 dependency (`cargo deny` + CI 3 OS).
 
@@ -25,6 +26,10 @@ const REGRESSION_PCT: f64 = 10.0;
 /// Dưới mức này (ns/lời gọi) thì phép so % là đo nhiễu timer, không phải hồi quy thật.
 const NOISE_FLOOR_NS: f64 = 100.0;
 
+/// PERF-3 (P0-9): ngân sách TUYỆT ĐỐI đầu-cuối phần TextVN — sự kiện phím OS ⇒ commands của
+/// session: p99 ≤ 1 ms (1_000_000 ns), gate theo mọi target (không phụ thuộc máy).
+const SESSION_EVENT_P99_ABS_NS: u128 = 1_000_000;
+
 /// Một phép đo: tên, số mẫu, p50/p99 (micro-giây).
 struct Measurement {
     name: &'static str,
@@ -38,9 +43,10 @@ impl Measurement {
     /// p99 có đạt ngân sách không (0 = không đặt ngân sách).
     fn budget_ns(&self) -> u128 {
         match self.name {
-            "ime_key" => 500_000,                // 0.5 ms (P0-3 §3.3)
-            "ime_strategy_resolve" => 2_000_000, // 2 ms (P0-3 §3.3)
-            "field_switch_resolve" => 2_000_000, // WIN-031: 200 app/hwnd cache
+            "ime_key" => 500_000,                        // 0.5 ms (P0-3 §3.3)
+            "ime_strategy_resolve" => 2_000_000,         // 2 ms (P0-3 §3.3)
+            "field_switch_resolve" => 2_000_000,         // WIN-031: 200 app/hwnd cache
+            "session_event" => SESSION_EVENT_P99_ABS_NS, // PERF-3: đầu-cuối phần TextVN p99 ≤ 1 ms
             _ => 0,
         }
     }
@@ -218,14 +224,22 @@ fn check_session_budget(fresh: &[Measurement], lines: &mut Vec<String>, fails: &
         return;
     };
     let limit = key.p99_ns + SESSION_EVENT_EXTRA_P99_NS;
+    let abs = SESSION_EVENT_P99_ABS_NS;
     lines.push(format!(
-        "  {:<22} p50 {:>8} ns · p99 {:>9} ns / ngân sách P0-6 §9: ≤ ime_key p99 + 10 µs = {limit} ns",
+        "  {:<22} p50 {:>8} ns · p99 {:>9} ns / ngân sách P0-6 §9: ≤ ime_key p99 + 10 µs = {limit} ns · PERF-3: ≤ 1 ms = {abs} ns",
         sess.name, sess.p50_ns, sess.p99_ns
     ));
     if sess.p99_ns > limit {
         fails.push(format!(
             "session_event: p99 {} ns VƯỢT ngân sách P0-6 §9 ({limit} ns = ime_key p99 {} + 10 µs)",
             sess.p99_ns, key.p99_ns
+        ));
+    }
+    // PERF-3: gate tuyệt đối đầu-cuối phần TextVN (mọi OS/target).
+    if sess.p99_ns > abs {
+        fails.push(format!(
+            "session_event: p99 {} ns VƯỢT ngân sách TUYỆT ĐỐI PERF-3 {abs} ns (1 ms)",
+            sess.p99_ns
         ));
     }
 }
@@ -1924,6 +1938,43 @@ fn main() -> std::process::ExitCode {
         return ExitCode::SUCCESS;
     }
 
+    if cmd == "abs" {
+        // PERF-3: chỉ kiểm ngân sách TUYỆT ĐỐI (p99 ≤ budget từng phép đo), chạy nhanh với
+        // iters nhỏ — job CHẶN riêng trên cả 3 OS trong CI (không continue-on-error).
+        let iters = args
+            .iter()
+            .position(|a| a == "--iters")
+            .and_then(|i| args.get(i + 1))
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(2_000);
+        let all = vec![
+            best_of_per_quantile(|| bench_ime_key(iters)),
+            best_of_per_quantile(|| bench_session_event(iters)),
+            best_of(|| bench_parse_config(iters.clamp(100, 5_000))),
+            best_of(|| bench_resolve(iters)),
+        ];
+        let mut fails = Vec::new();
+        for m in &all {
+            let b = m.budget_ns();
+            if b > 0 && m.p99_ns > b {
+                fails.push(format!(
+                    "{}: p99 {} ns VƯỢT ngân sách tuyệt đối {b} ns",
+                    m.name, m.p99_ns
+                ));
+            }
+        }
+        for m in &all {
+            println!("{}", m.to_json());
+        }
+        if fails.is_empty() {
+            return ExitCode::SUCCESS;
+        }
+        for f in &fails {
+            eprintln!("{f}");
+        }
+        return ExitCode::FAILURE;
+    }
+
     let measure = |cmd: &str| -> Vec<Measurement> {
         if cmd == "field-switch" {
             vec![best_of(|| bench_field_switch_resolve(iters))]
@@ -2184,6 +2235,40 @@ mod tests {
             &dream,
         )
         .map_err(|e| assert!(!e.iter().any(|x| x.contains("session_event")), "{e:?}"));
+    }
+
+    #[test]
+    fn session_event_ngan_sach_tuyet_doi_perf3() {
+        let m = |name: &'static str, p99: u128| Measurement {
+            name,
+            samples: 1,
+            p50_ns: p99,
+            p99_ns: p99,
+            mean_ns: p99,
+        };
+        // budget tuyệt đối của session_event = 1 ms (PERF-3)
+        assert_eq!(m("session_event", 0).budget_ns(), 1_000_000);
+        let mut lines = Vec::new();
+        let mut fails = Vec::new();
+        // ime_key p99 CỐ Ý lớn (2 ms) để chỉ gate TUYỆT ĐỐI có tác dụng; session đúng mép 1_000_000 ⇒ xanh
+        check_session_budget(
+            &[m("ime_key", 2_000_000), m("session_event", 1_000_000)],
+            &mut lines,
+            &mut fails,
+        );
+        assert!(fails.is_empty(), "đúng mép phải xanh: {fails:?}");
+        // Vượt 1 ns ⇒ đúng 1 lỗi chứa PERF-3
+        check_session_budget(
+            &[m("ime_key", 2_000_000), m("session_event", 1_000_001)],
+            &mut lines,
+            &mut fails,
+        );
+        assert_eq!(fails.len(), 1, "{fails:?}");
+        assert!(fails[0].contains("PERF-3"), "{fails:?}");
+        // Thiếu measurement session_event ⇒ không kiểm (âm, không panic)
+        let mut fails2 = Vec::new();
+        check_session_budget(&[m("ime_key", 1_000)], &mut Vec::new(), &mut fails2);
+        assert!(fails2.is_empty());
     }
 
     #[test]
