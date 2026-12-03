@@ -138,6 +138,8 @@ Gõ tắt: bấm [Gõ tắt...], mỗi dòng ghi  gõ tắt = nội dung; khi g�
 Ẩn vào khay: đóng cửa sổ này nhưng TextVN vẫn chạy nền (bộ gõ vẫn hoạt động); mở lại từ biểu \
 tượng ở khay. Thoát: tắt hẳn TextVN.\r\n\r\n\
 Math & Science (mặc định TẮT): bật/tắt ở Tùy chọn gõ hoặc chuột phải icon khay → mục \"Math & Science\". Khi TẮT: gõ Việt/Anh thường 100% không đổi. Khi BẬT: phím leader ` gõ ký hiệu/công thức (`a = α, `/` = phân số), lệnh gõ tắt `\\can` `\\ps` `\\tp`; trong `$...$` hoặc `\\text{...}` tiếng Việt tự treo. Hotkeys: Ctrl+Alt+M (đổi chế độ xuất), Ctrl+Shift+M (sticky math), Ctrl+Alt+V (Smart Paste công thức), Ctrl+Alt+Space (palette). Chi tiết: nút [Math & Science].\r\n\r\n\
+Emoji: Ctrl + Alt + E mở bảng chọn emoji (tìm bằng tiếng Việt có/không dấu hoặc tiếng Anh); gõ :smile: thành 😄. \
+Danh sách đầy đủ mọi emoji và shortcode: nút [Emoji].\r\n\r\n\
 Nếu chưa gõ được tiếng Việt (nhất là bản portable hoặc trên Windows 11 Enterprise 23H2/24H2+): \
 bấm nút [Cài & bật TSF] ngay bên dưới để đăng ký lại, kích hoạt bộ gõ và xem nguyên nhân chi tiết \
 từ register.log; sau đó chọn TextVN trong danh sách bộ gõ (Win + Space).\r\n\r\n\
@@ -147,8 +149,8 @@ bên dưới — TextVN tự kiểm tra máy và lưu sẵn tệp ZIP an toàn (
 /// Trang Thảo luận / Báo lỗi / Math & Science — CÙNG URL trên Windows/macOS/Linux (sinh từ `data/ui/strings.toml`).
 #[cfg(windows)]
 use crate::ui_strings_generated::{
-    URL_DISCUSSIONS as DISCUSSIONS_URL, URL_ISSUES as REPORT_ISSUE_URL,
-    URL_MATH_GUIDE as MATH_GUIDE_URL,
+    URL_DISCUSSIONS as DISCUSSIONS_URL, URL_EMOJI_GUIDE as EMOJI_GUIDE_URL,
+    URL_ISSUES as REPORT_ISSUE_URL, URL_MATH_GUIDE as MATH_GUIDE_URL,
 };
 
 static SETTINGS_HWND: AtomicIsize = AtomicIsize::new(0);
@@ -2083,6 +2085,12 @@ const HELP_BTN_DISCUSS: i32 = 1001;
 const HELP_BTN_REPORT: i32 = 1002;
 #[cfg(windows)]
 const HELP_BTN_DIAG: i32 = 1004;
+#[cfg(windows)]
+const HELP_BTN_EMOJI: i32 = 1005;
+/// UI-HELP-2 (chủ repo 2026-12-03): cửa sổ Hướng dẫn RỘNG thay vì cao — bề rộng vùng nội dung TaskDialog (DLU, ~630 px ở
+/// 100 %). `TDF_SIZE_TO_CONTENT` cũ co hẹp hộp theo nút ⇒ ~2 000 ký tự hướng dẫn thành cột cao, mất cân đối.
+#[cfg(windows)]
+const HELP_DIALOG_WIDTH_DLU: u32 = 420;
 
 #[cfg(windows)]
 enum TsfSetupOutcome {
@@ -2126,6 +2134,7 @@ fn show_help(owner: HWND) {
     let b_tsf =
         w("Cài & bật TSF\nĐăng ký lại và kích hoạt bộ gõ tiếng Việt trên Windows (dùng khi chưa gõ được)");
     let b_math = w("Math & Science — Xem hướng dẫn gõ ký hiệu & công thức");
+    let b_emoji = w("Emoji — Xem toàn bộ emoji & shortcode (bảng chọn Ctrl+Alt+E, gõ :smile:)");
     let b_discuss = w("Thảo luận — Mở diễn đàn hỏi đáp trên GitHub");
     let b_report = w("Báo lỗi — Mở trang gửi báo cáo sự cố trên GitHub");
     // Đặt [Chẩn đoán & xuất log] nổi bật đầu tiên; giữ Math & Science ngay trước Thảo luận (P11).
@@ -2143,6 +2152,10 @@ fn show_help(owner: HWND) {
             pszButtonText: PCWSTR(b_math.as_ptr()),
         },
         TASKDIALOG_BUTTON {
+            nButtonID: HELP_BTN_EMOJI,
+            pszButtonText: PCWSTR(b_emoji.as_ptr()),
+        },
+        TASKDIALOG_BUTTON {
             nButtonID: HELP_BTN_DISCUSS,
             pszButtonText: PCWSTR(b_discuss.as_ptr()),
         },
@@ -2154,7 +2167,10 @@ fn show_help(owner: HWND) {
     let cfg = TASKDIALOGCONFIG {
         cbSize: std::mem::size_of::<TASKDIALOGCONFIG>() as u32,
         hwndParent: owner,
+        // cxWidth ≠ 0 ⇒ Windows bỏ qua TDF_SIZE_TO_CONTENT (tài liệu TASKDIALOGCONFIG) — giữ cờ làm dự phòng nếu
+        // cxWidth = 0; Command Links tự xuống dòng nên không cắt nút ở DPI cao.
         dwFlags: TDF_USE_COMMAND_LINKS | TDF_ALLOW_DIALOG_CANCELLATION | TDF_SIZE_TO_CONTENT,
+        cxWidth: HELP_DIALOG_WIDTH_DLU,
         dwCommonButtons: TDCBF_CLOSE_BUTTON,
         pszWindowTitle: PCWSTR(title.as_ptr()),
         pszContent: PCWSTR(content.as_ptr()),
@@ -2174,6 +2190,7 @@ fn show_help(owner: HWND) {
         HELP_BTN_DIAG => start_diag_export(owner),
         HELP_BTN_SETUP_TSF => start_tsf_setup(owner),
         HELP_BTN_MATH => open_url(MATH_GUIDE_URL),
+        HELP_BTN_EMOJI => open_url(EMOJI_GUIDE_URL),
         HELP_BTN_DISCUSS => open_url(DISCUSSIONS_URL),
         HELP_BTN_REPORT => open_url(REPORT_ISSUE_URL),
         _ => {}
@@ -3117,17 +3134,26 @@ mod tests {
     /// Cửa sổ "Hướng dẫn" có nút Thảo luận + Báo lỗi trên CẢ 3 nền tảng, cùng URL từ `data/ui/strings.toml` (SF-9).
     #[test]
     fn help_window_links_match_every_platform() {
-        use crate::ui_strings_generated::{URL_DISCUSSIONS, URL_ISSUES, URL_MATH_GUIDE};
+        use crate::ui_strings_generated::{
+            URL_DISCUSSIONS, URL_EMOJI_GUIDE, URL_ISSUES, URL_MATH_GUIDE,
+        };
         assert!(URL_DISCUSSIONS.ends_with("/discussions"));
         assert!(URL_ISSUES.ends_with("/issues"));
         assert!(URL_MATH_GUIDE.ends_with("/MATH_SCIENCE_GUIDE.md"));
+        // UI-HELP-2: tài liệu toàn bộ emoji (sinh từ danh mục — core/tests/emoji_guide_doc.rs).
+        assert!(URL_EMOJI_GUIDE.ends_with("/docs/EMOJI_GUIDE.md"));
         let windows = include_str!("settings_dialog.rs");
         let linux_model = include_str!("../../adapters/linux-settings/src/settings_model.c");
         let linux_win = include_str!("../../adapters/linux-settings/src/settings_window.c");
         let mac_info = include_str!("../../adapters/macos-app/Sources/TextVNAppLib/AppInfo.swift");
         let mac_view =
             include_str!("../../adapters/macos-app/Sources/TextVNAppLib/SettingsView.swift");
-        for sym in ["URL_DISCUSSIONS", "URL_ISSUES", "URL_MATH_GUIDE"] {
+        for sym in [
+            "URL_DISCUSSIONS",
+            "URL_ISSUES",
+            "URL_MATH_GUIDE",
+            "URL_EMOJI_GUIDE",
+        ] {
             assert!(windows.contains(sym), "Windows thiếu `{sym}`");
             let c_sym = format!("TV_UI_{sym}");
             assert!(linux_model.contains(&c_sym), "Linux thiếu `{c_sym}`");
@@ -3136,6 +3162,7 @@ mod tests {
             "UiStrings.urlDiscussions",
             "UiStrings.urlIssues",
             "UiStrings.urlMathGuide",
+            "UiStrings.urlEmojiGuide",
         ] {
             assert!(mac_info.contains(sym), "macOS thiếu `{sym}`");
         }
@@ -3168,6 +3195,9 @@ mod tests {
             windows.contains("TDF_SIZE_TO_CONTENT"),
             "Windows Hướng dẫn phải bật TDF_SIZE_TO_CONTENT"
         );
+        // UI-HELP-2: Hướng dẫn RỘNG thay vì cao (chủ repo 2026-12-03) — bề rộng cố định đủ lớn.
+        assert!(windows.contains("cxWidth: HELP_DIALOG_WIDTH_DLU"));
+        const { assert!(HELP_DIALOG_WIDTH_DLU >= 400) };
         assert!(
             windows.contains("Mở thư mục tệp ZIP"),
             "Windows kết quả chẩn đoán phải có nút Mở thư mục tệp ZIP"

@@ -85,8 +85,11 @@ public struct SettingsView: View {
     private func showHelp() {
         let alert = NSAlert()
         alert.messageText = AppInfo.helpTitle
-        alert.informativeText = AppInfo.helpText
         alert.alertStyle = .informational
+        // UI-HELP-2 (chủ repo 2026-12-03): cửa sổ Hướng dẫn RỘNG thay vì cao. `informativeText` của NSAlert bị ép
+        // ~300 pt ⇒ ~2 000 ký tự thành cột cao và các nút xếp dọc. Đặt nội dung vào accessoryView rộng (cuộn được)
+        // ⇒ alert rộng theo accessory, các nút nằm một hàng ngang.
+        alert.accessoryView = Self.helpAccessory(AppInfo.helpText)
         alert.addButton(withTitle: "Đóng")
         alert.addButton(withTitle: "Thảo luận")
         // P11: nút Math & Science — NSAlert hiển thị theo thứ tự ngược mã nguồn nên
@@ -95,6 +98,8 @@ public struct SettingsView: View {
         alert.addButton(withTitle: "Báo lỗi")
         // E69/E72: nút Chẩn đoán & xuất log (rawValue 1004) — kiểm tra xung đột & xuất file chẩn đoán ẩn PII (G8).
         alert.addButton(withTitle: "Chẩn đoán & xuất log")
+        // UI-HELP-2: tài liệu toàn bộ emoji + shortcode (rawValue 1005).
+        alert.addButton(withTitle: "Emoji")
         let response = alert.runModal()
         // Thảo luận mở Discussions; Math & Science mở tài liệu guide; Báo lỗi mở issues URL.
         let target: String
@@ -106,11 +111,33 @@ public struct SettingsView: View {
         case NSApplication.ModalResponse(rawValue: 1004):
             Self.exportDiagnosticsReport()
             return
+        case NSApplication.ModalResponse(rawValue: 1005): target = AppInfo.emojiGuideUrl
         default: return
         }
         if let url = URL(string: target) {
             NSWorkspace.shared.open(url)
         }
+    }
+
+    /// UI-HELP-2: bề rộng nội dung cửa sổ Hướng dẫn (pt) — đủ cho 6 nút một hàng và ~2 000 ký tự không thành cột cao.
+    static let helpContentWidth: CGFloat = 700
+
+    /// UI-HELP-2: khung cuộn chỉ-đọc chứa nội dung Hướng dẫn, rộng `helpContentWidth`.
+    static func helpAccessory(_ text: String) -> NSView {
+        let height: CGFloat = 300
+        let scroll = NSScrollView(frame: NSRect(x: 0, y: 0, width: helpContentWidth, height: height))
+        scroll.hasVerticalScroller = true
+        scroll.borderType = .noBorder
+        scroll.drawsBackground = false
+        let textView = NSTextView(frame: NSRect(x: 0, y: 0, width: helpContentWidth, height: height))
+        textView.isEditable = false
+        textView.isSelectable = true
+        textView.drawsBackground = false
+        textView.font = NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)
+        textView.string = text
+        textView.textContainer?.widthTracksTextView = true
+        scroll.documentView = textView
+        return scroll
     }
 
     /// E69/E72: Chẩn đoán xung đột & xuất báo cáo chẩn đoán ẩn danh tính (G8/S2 — không chứa nội dung gõ hay từ vựng cá nhân)

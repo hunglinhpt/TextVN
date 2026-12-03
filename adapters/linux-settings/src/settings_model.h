@@ -49,6 +49,10 @@ extern const char *const tv_discussions_url;
 extern const char *const tv_issues_url;
 /* P11 — URL tài liệu Math & Science cho nút trong cửa sổ Hướng dẫn (cùng URL 3 OS). */
 extern const char *const tv_math_guide_url;
+/* UI-HELP-2 — URL tài liệu toàn bộ emoji + shortcode (nút [Emoji] trong cửa sổ Hướng dẫn; cùng URL 3 OS). */
+extern const char *const tv_emoji_guide_url;
+/* UI-HELP-2 — cửa sổ Hướng dẫn rộng thay vì cao: số ký tự tối đa mỗi dòng (hộp thông báo thường giữ 70). */
+#define TV_HELP_MAX_WIDTH_CHARS 110
 
 /* Chỉ số của `value` trong `values`; không có → 0 (mặc định). */
 int tv_index_of(const char *const *values, int n, const char *value);
