@@ -13,6 +13,16 @@
 
 > **R2-163 (2026-11-22, vòng audit CI parity):** `ci-macos.yml` có path filter nhưng thiếu `math/**` — trong khi `textvn-math` là dependency của `textvn-core` và được compile vào staticlib macOS (`ffi -> core -> math`), nên một commit sửa math-only (vd `2ddbd771`) KHÔNG kích hoạt ci-macos → gap parity 3 nền tảng. FCA: thêm `"math/**"` vào cả `push` lẫn `pull_request` paths của `ci-macos.yml` (YAML parse ok). Từ commit này, mọi sửa đổi ở `math/` đều chạy đủ gate macOS. Cùng vòng: ci-linux báo `unused dependency textvn-ipc` ở `textvn-cli` (chỉ dùng trong khối `cfg(windows)` của `doctor.rs`) → chuyển sang `[target.'cfg(windows)'.dependencies]`; quét lại cả 4 target (linux, windows-msvc x64, darwin arm64/x64) bằng `cargo +nightly check --workspace --all-targets` không còn warning manifest nào.
 
+## Bản 0.2.105 — Emoji inline khi gõ `:` (EMOJI-6a + adapter 6b/c/d 3 OS) · Bảng Emoji đầy đủ 3 OS (EMOJI-6e) · Gộp nút "Gõ tắt & Từ điển" thành cửa sổ 2 tab (UI-MERGE) (2026-12-03, P0-11)
+
+| Hạng mục | Bằng chứng |
+|---|---|
+| Nội dung | Bản gộp G23 của 4 PR P0-11 (review claude-opus-7e41b2d9, CI 4/4 xanh mỗi PR): **EMOJI-6a** PR #23 `27eba5f4` (session `InlineEmoji` + C ABI SCMD 17/18, config `suggest.emoji_inline`, test `emoji_inline_pnb`/`e11_emoji_inline_abi`) · **EMOJI-6b/c/d** PR #26 (`c9c25832`, adapter Windows popup không cướp focus + click `EmojiAccept`, Linux aux text IBus/Fcitx5, macOS IMK panel; test C `test_emoji_inline_e6c` + unit test hình học popup) · **EMOJI-6e** PR #24 (`03e4616b`, layout `IME_EPK_LAYOUT_BROWSER` 10×7 + `ime_emoji_entry_detail`, Windows tray browser 560×460, macOS `EmojiBrowserView`, Linux `textvn-settings --emoji` GTK3+4 + IBus prop + Fcitx5 action) · **UI-MERGE** PR #25 (`59e2bf22`, 1 nút "Gõ tắt & Từ điển..." mở cửa sổ 2 tab 3 OS, một lần Lưu ghi cả `macros` + `english_words` qua 1 `update_config` + 1 broadcast) |
+| Audit trước review | Audit tay riêng 4 PR: phát hiện thiếu `KillTimer` khi ẩn popup Windows → fix `c9c25832`; kiểm FFI buffer (`put_cstr` chặn tràn + char-boundary), `VIEW_MAX=70` khớp 10×7, `refresh_inline` sau mọi sự kiện, `wordstabs_save` ghi đủ 2 bảng — 3 PR còn lại sạch |
+| Đo (gate A local) | `cargo xtask preflight` 36/36 · `cargo test --workspace` xanh · `verify-abi` PASS · version-sync 15 chỗ = 0.2.105 (sau bump) |
+| CI (B3) | 4 PR × 4 workflow (ci-shared/ci-linux/ci-macos/ci-windows) đều xanh; job E2E gnome-x11 flaky 1 lần → rerun xanh (đã biết) |
+| Phát hành | tag `v0.2.105` git-signed sau khi CI của commit tag xanh; release-candidate 34 asset + GPG/Sigstore; approved `v0.2.105/`; Homebrew cask + AUR hash cập nhật từ `SHA256SUMS.txt` |
+
 ## Bản 0.2.104 — Gợi ý theo độ tự tin + cụm từ cá nhân (PRED-1/2) · 6 nhóm nhầm lẫn tiếng Việt (ASSIST-1) · chính tả dự phòng 3 tầng (SPELL-FB-1) · sửa vùng chọn an toàn được đếm 3 OS (SEL-5/5b, E142) · IMK 0 cấp phát (LOOP-5f) · emoji CLDR (EMOJI-3/5b-5d) · E137-E142 · BOARD-BAK (2026-12-02)
 
 | Hạng mục | Bằng chứng |

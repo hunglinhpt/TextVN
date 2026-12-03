@@ -7,6 +7,92 @@ và dự án này tuân thủ [Semantic Versioning](https://semver.org/spec/v2.0
 
 ---
 
+## [0.2.105] — 2026-12-03
+
+> Release candidate — mọi file ký GPG + Sigstore; Windows chưa có Authenticode, macOS chưa notarization
+> (`docs/release/signing.md`). Bản gộp (G23) 4 thay đổi của P0-11: bảng gợi ý emoji inline khi gõ `:`
+> (EMOJI-6a + adapter 3 OS 6b/c/d), Bảng Emoji đầy đủ trên cả 3 OS (EMOJI-6e), và gộp nút "Gõ tắt..." +
+> "Từ điển EN..." thành một cửa sổ 2 tab (UI-MERGE).
+
+**Gõ `:` là có emoji ngay dưới con trỏ** — bảng inline tối đa 9 mục, điều hướng `↑`/`↓`, chọn bằng
+`Enter`/`Tab`, `Esc` đóng đúng tại vị trí `:` đó (gõ `:` mới thì hiện lại), `Enter` khi chưa gõ query thì
+không nuốt phím; chọn bằng chuột trên Windows/macOS gửi đúng một `EmojiAccept` vào session. Đi kèm là
+**Bảng Emoji đầy đủ** (lưới 10×7 toàn bộ danh mục, tìm song ngữ Việt–Anh, khung chi tiết với shortcode +
+từ khoá VI/EN, nút chép vào clipboard) mở từ khay Windows / menu bar macOS / menu IBus-Fcitx5 Linux. Trên
+màn hình cài đặt, "Gõ tắt" và "Từ điển EN" nay là MỘT nút duy nhất mở cửa sổ 2 tab — một lần Lưu ghi cả hai.
+
+### Thêm / Added
+
+- **EMOJI-6a — gợi ý emoji inline khi gõ `:`** trong `textvn-session` (MỘT nguồn cho 3 OS): máy trạng thái
+  `InlineEmoji` (tối đa 9 mục, giữ mục đang chọn theo glyph khi query đổi, `Esc` dismiss đúng vị trí `:`,
+  `:` + Enter với query rỗng không nuốt), phát lệnh mới `EmojiInlineShow`/`EmojiInlineHide` qua C ABI
+  (`IME_SCMD_EMOJI_INLINE_SHOW/HIDE = 17/18`, chuỗi mục `glyph<US>shortcode` cách nhau `<RS>`, arg0 =
+  mục chọn) và sự kiện `IME_SEV_EMOJI_ACCEPT` cho click chuột; bật/tắt bằng `suggest.emoji_inline`
+  (mặc định bật, có trong schema `config.v1.schema.json`); có trong `DEGRADE_ORDER` để không chặn phím
+  khi tràn bộ đệm.
+- **EMOJI-6b/c/d — adapter vẽ bảng inline trên 3 OS**: Windows popup `WS_EX_NOACTIVATE|WS_EX_TOPMOST`
+  neo dưới caret (tự lật mép màn hình, watchdog ẩn khi đổi app, click chọn → `EmojiAccept` qua
+  `DriveApplySession`); Linux hiển thị bằng auxiliary text của IBus (`ibus_engine_update_auxiliary_text`)
+  và Fcitx5 (`inputPanel().setAuxDown`) — không đụng lookup table nên không xung phím số; macOS hiện qua
+  `IMKCandidates` của IMK, chọn trong panel gửi `emojiAccept`. Test: `session/tests/emoji_inline_pnb.rs`,
+  `ffi/tests/e11_emoji_inline_abi.rs`, `test_drive.c::test_emoji_inline_e6c`, unit test hình học popup Windows.
+- **EMOJI-6e — Bảng Emoji đầy đủ 3 OS**: layout mới `IME_EPK_LAYOUT_BROWSER` (10×7, tối đa 70 mục) +
+  `ime_emoji_entry_detail` (shortcode + từ khoá VI/EN, buffer 512B an toàn qua `put_cstr`); Windows: cửa sổ
+  browser 560×460 với khung chi tiết + footer hướng dẫn + nút tài liệu, menu khay `ID_OPEN_EMOJI_BROWSER`;
+  macOS: `EmojiBrowserView` (NSPanel) + menu item; Linux: `textvn-settings --emoji` (GTK3+GTK4, FlowBox 10
+  cột) + property IBus `TextVN.EmojiBrowser` + action Fcitx5 `textvn-emoji-browser`; chuỗi UI sinh từ
+  `data/ui/strings.toml` cho cả 4 adapter.
+- **UI-MERGE — một nút "Gõ tắt & Từ điển..." thay cho hai nút cũ, trên cả 3 OS**: Windows mở cửa sổ
+  `WORDSTABS` 720×540 với `SysTabControl32` 2 tab, một lần Lưu ghi cả `config.macros` và
+  `config.english_words` qua đúng một `update_config` + một `broadcast_config_reload`; macOS
+  `WordsTabsSheet` (SwiftUI `TabView` tái dùng hai sheet cũ); Linux `GtkNotebook` 2 trang cho cả GTK4 và
+  GTK3. ID 2022 cũ được giải phóng; test parity nhãn cập nhật theo nhãn mới.
+
+### Fixed / Sửa lỗi
+
+- CI đỏ nhiều vòng do thiếu `#[cfg(windows)]` sau khi vá tay (use `WindowsAndMessaging`,
+  `read_window_text`), test dùng hằng `cfg(windows)` trên Linux/macOS, và API GTK3-only trong file GTK4
+  (`gtk_container_get_children`, `gtk_scrolled_window_new()` không tham số, `scroll-event`) — tất cả đã vá
+  và có gate test giữ không tái diễn.
+
+### Added
+
+- **EMOJI-6a — inline emoji suggestions when typing `:`** in `textvn-session` (ONE source for all 3 OSes):
+  `InlineEmoji` state machine (max 9 items, keeps the selected item by glyph when the query changes, `Esc`
+  dismisses exactly at that `:`, `:` + Enter with an empty query does not swallow the key), new C ABI commands
+  `EmojiInlineShow`/`EmojiInlineHide` (`IME_SCMD_EMOJI_INLINE_SHOW/HIDE = 17/18`, item string
+  `glyph<US>shortcode` separated by `<RS>`, arg0 = selected index) and the `IME_SEV_EMOJI_ACCEPT` event for
+  mouse clicks; toggle via `suggest.emoji_inline` (default on, in `config.v1.schema.json`); included in
+  `DEGRADE_ORDER` so keys are never blocked on buffer overflow.
+- **EMOJI-6b/c/d — inline table rendering adapters on 3 OSes**: Windows `WS_EX_NOACTIVATE|WS_EX_TOPMOST`
+  popup anchored below the caret (auto-flips at screen edges, watchdog hides it on app switch, click to
+  select → `EmojiAccept` via `DriveApplySession`); Linux renders through IBus auxiliary text
+  (`ibus_engine_update_auxiliary_text`) and Fcitx5 (`inputPanel().setAuxDown`) — never touches the lookup
+  table, so number keys cannot conflict; macOS shows it in the IMK `IMKCandidates` panel, selecting there
+  sends `emojiAccept`. Tests: `session/tests/emoji_inline_pnb.rs`, `ffi/tests/e11_emoji_inline_abi.rs`,
+  `test_drive.c::test_emoji_inline_e6c`, Windows popup geometry unit tests.
+- **EMOJI-6e — full Emoji browser on 3 OSes**: new `IME_EPK_LAYOUT_BROWSER` layout (10×7, up to 70 items)
+  + `ime_emoji_entry_detail` (shortcode + VI/EN keywords, 512-byte buffers made safe by `put_cstr`); Windows:
+  560×460 browser window with detail pane + usage footer + documentation button, tray menu
+  `ID_OPEN_EMOJI_BROWSER`; macOS: `EmojiBrowserView` (NSPanel) + menu item; Linux: `textvn-settings --emoji`
+  (GTK3+GTK4, 10-column FlowBox) + IBus property `TextVN.EmojiBrowser` + Fcitx5 action
+  `textvn-emoji-browser`; UI strings generated from `data/ui/strings.toml` for all 4 adapters.
+- **UI-MERGE — one "Shortcuts & Dictionary..." button instead of two, on all 3 OSes**: Windows opens a
+  720×540 `WORDSTABS` window with a 2-tab `SysTabControl32`, one Save writes both `config.macros` and
+  `config.english_words` through exactly one `update_config` + one `broadcast_config_reload`; macOS
+  `WordsTabsSheet` (SwiftUI `TabView` reusing the two old sheets); Linux `GtkNotebook` 2 pages for both GTK4
+  and GTK3. Old ID 2022 released; parity tests updated to the new label.
+
+### Fixed
+
+- Several red CI rounds caused by missing `#[cfg(windows)]` after manual patching (use
+  `WindowsAndMessaging`, `read_window_text`), tests referencing `cfg(windows)` constants on Linux/macOS, and
+  GTK3-only APIs in the GTK4 build (`gtk_container_get_children`, argument-less `gtk_scrolled_window_new`,
+  `scroll-event`) — all fixed, with tests gating against regressions.
+
+
+---
+
 ## [0.2.104] — 2026-12-02
 
 > Release candidate — mọi file đã ký GPG + Sigstore; Windows chưa có Authenticode, macOS chưa
@@ -5484,6 +5570,7 @@ git push origin v0.1.0
 ```
 
 [Unreleased]: https://github.com/hunglinhpt/TextVN/compare/v0.2.91...HEAD
+[0.2.105]: https://github.com/hunglinhpt/TextVN/compare/v0.2.104...v0.2.105
 [0.2.104]: https://github.com/hunglinhpt/TextVN/compare/v0.2.103...v0.2.104
 [0.2.103]: https://github.com/hunglinhpt/TextVN/compare/v0.2.102...v0.2.103
 [0.2.102]: https://github.com/hunglinhpt/TextVN/compare/v0.2.101...v0.2.102
