@@ -121,7 +121,7 @@ trên CI (Windows TSF gõ thật `:fi` + ↓ + Enter ⇒ có 🔥 ở Notepad �
 
 | PA | Mô tả | Ưu | Nhược |
 |---|---|---|---|
-| **A (chọn)** | MỘT nút **"Gõ tắt & Từ điển..."** mở MỘT cửa sổ 2 tab: **Gõ tắt** (trình sửa hiện có) · **Từ điển EN** (trình sửa hiện có) | Hàng 7 → 6 nút; hai danh sách "từ của tôi" ở một chỗ; tái dùng nguyên 2 trình sửa, dữ liệu giữ nguyên `config.macros` / `config.english_words` | Phải dựng khung tab 3 OS |
+| **A (chọn — chủ repo xác nhận 2026-12-03)** | MỘT nút **"Gõ tắt & Từ điển..."** mở MỘT cửa sổ 2 tab: **Gõ tắt** (trình sửa hiện có) · **Từ điển EN** (trình sửa hiện có) | Hàng 7 → 6 nút; hai danh sách "từ của tôi" ở một chỗ; tái dùng nguyên 2 trình sửa, dữ liệu giữ nguyên `config.macros` / `config.english_words` | Phải dựng khung tab 3 OS |
 | B | Nút menu thả xuống "Từ của tôi ▾" → 2 mục mở 2 cửa sổ cũ | Ít mã nhất | Ẩn chức năng sau menu, khó thấy; Windows cần BS_SPLITBUTTON |
 | C | Một bảng duy nhất cột "Loại" (gõ tắt / giữ nguyên EN) | Một khái niệm | Hai nghiệp vụ khác hẳn (có/không nội dung bung) ⇒ dễ nhầm, kiểm hợp lệ rối |
 
