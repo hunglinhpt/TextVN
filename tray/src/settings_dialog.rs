@@ -3197,6 +3197,8 @@ mod tests {
         );
         // UI-HELP-2: Hướng dẫn RỘNG thay vì cao (chủ repo 2026-12-03) — bề rộng cố định đủ lớn.
         assert!(windows.contains("cxWidth: HELP_DIALOG_WIDTH_DLU"));
+        // Hằng chỉ tồn tại trên Windows (TaskDialog) — test này còn chạy trên Linux/macOS CI (E11).
+        #[cfg(windows)]
         const { assert!(HELP_DIALOG_WIDTH_DLU >= 400) };
         assert!(
             windows.contains("Mở thư mục tệp ZIP"),
