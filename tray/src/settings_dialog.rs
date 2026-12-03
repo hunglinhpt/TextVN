@@ -2607,7 +2607,7 @@ mod tests {
 
     #[test]
     fn control_ids_are_distinct() {
-        let ids = [
+        let mut ids = vec![
             ID_COMBO_CHARSET,
             ID_COMBO_METHOD,
             ID_CHK_AUTO_RESTORE,
@@ -2634,14 +2634,17 @@ mod tests {
             ID_CHK_EMOJI_INLINE,
             ID_BTN_STYLE_CLEAR,
             ID_LBL_STYLE_STATS,
+            ID_RAD_TRIGGER_TAB,
+            ID_RAD_TRIGGER_SPACE,
+        ];
+        #[cfg(windows)]
+        ids.extend([
             ID_TAB_WORDS,
             ID_EDIT_WORDS,
             ID_LBL_WORDS_HINT,
-            ID_RAD_TRIGGER_TAB,
-            ID_RAD_TRIGGER_SPACE,
             ID_BTN_WORDS_SAVE,
             ID_BTN_WORDS_CANCEL,
-        ];
+        ]);
         let mut set = std::collections::HashSet::new();
         for id in ids {
             assert!(set.insert(id), "Duplicate dialog control ID: {id}");
