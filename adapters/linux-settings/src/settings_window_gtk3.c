@@ -12,6 +12,7 @@
 #include <string.h>
 
 #include "textvn_settings.h"
+#include "ui_strings_generated.h"
 
 #ifndef TEXTVN_VERSION
 #define TEXTVN_VERSION "dev"
