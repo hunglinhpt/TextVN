@@ -185,6 +185,8 @@ static gboolean eb_scroll(GtkWidget *w, GdkEventScroll *ev, gpointer ud) {
 }
 #endif
 
+static void eb_on_destroy(GtkWidget *w, gpointer ud);
+
 #if GTK_MAJOR_VERSION >= 4
 static gboolean eb_on_close(GtkWindow *w, gpointer ud) {
     eb_on_destroy(GTK_WIDGET(w), ud);
@@ -192,8 +194,6 @@ static gboolean eb_on_close(GtkWindow *w, gpointer ud) {
     return TRUE; /* đã tự đóng */
 }
 #endif
-
-static void eb_on_destroy(GtkWidget *w, gpointer ud);
 
 static void eb_on_destroy(GtkWidget *w, gpointer ud) {
     (void)w;

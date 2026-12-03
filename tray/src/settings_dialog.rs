@@ -31,8 +31,9 @@ use windows::Win32::Graphics::Gdi::*;
 #[cfg(windows)]
 use windows::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress};
 #[cfg(windows)]
-use windows::Win32::UI::Input::KeyboardAndMouse::{EnableWindow, SetFocus};
+use windows::Win32::UI::Controls::{NMHDR, TCS_TABS};
 #[cfg(windows)]
+use windows::Win32::UI::Input::KeyboardAndMouse::EnableWindow;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 const SETTINGS_CLASS_NAME: &str = "TextVNSettingsDialogClass";
@@ -43,8 +44,6 @@ const SETTINGS_CLASS_NAME: &str = "TextVNSettingsDialogClass";
 /// để thanh tiêu đề dày/mỏng (theme, DPI) không cắt mất hàng nút cuối.
 const CLIENT_DESIGN_WIDTH: i32 = 900;
 const CLIENT_DESIGN_HEIGHT: i32 = 798;
-const MACRO_DESIGN_WIDTH: i32 = 720;
-const MACRO_DESIGN_HEIGHT: i32 = 560;
 const COMPACT_SCALE: f64 = 2.0 / 3.0;
 
 // Control IDs — bảng điều khiển
@@ -68,10 +67,9 @@ const ID_CHK_SUGGEST: isize = 2025;
 const ID_CHK_SHOW_ON_STARTUP: isize = 2019;
 const ID_BTN_MACROS: isize = 2020;
 const ID_CHK_CTRL_SHIFT: isize = 2021;
-const ID_BTN_ENGLISH: isize = 2022;
+// ID 2022 bỏ trống sau UI-MERGE (từng là nút "Từ điển EN...").
 const ID_COMBO_ASSIST_MODE: isize = 2023;
 const ID_LBL_ASSIST_HINT: isize = 4103;
-const ID_LBL_WORDLIST_HINT: isize = 4101;
 // P7/P10 (0.2.74): tự học + Dream RSI nằm trong khung Trợ lý ngữ pháp.
 const ID_CHK_STYLE: isize = 2026;
 const ID_CHK_MATH: isize = 2028;
@@ -80,13 +78,8 @@ const ID_LBL_STYLE_STATS: isize = 4102;
 // ID cho STATIC/GROUPBOX (không tương tác) — cần để re-layout theo DPI (WM_DPICHANGED).
 const ID_LBL_BASE: isize = 3000;
 // Control IDs — cửa sổ Gõ tắt
-const ID_EDIT_MACROS: isize = 2101;
-const ID_LBL_MACRO_HINT: isize = 4001;
-const ID_LBL_MACRO_TRIGGER: isize = 4002;
 const ID_RAD_TRIGGER_TAB: isize = 2102;
 const ID_RAD_TRIGGER_SPACE: isize = 2103;
-const ID_BTN_MACRO_SAVE: isize = 2104;
-const ID_BTN_MACRO_CANCEL: isize = 2105;
 /// IsDialogMessage gửi IDCANCEL khi nhấn Esc.
 const IDCANCEL_CMD: isize = 2;
 
@@ -99,8 +92,6 @@ const BS_PUSHBUTTON: u32 = 0x00000000;
 const CBS_DROPDOWNLIST: u32 = 0x00000003;
 const ES_MULTILINE: u32 = 0x0004;
 const ES_AUTOVSCROLL: u32 = 0x0040;
-const ES_NOHIDESEL: u32 = 0x0100;
-const ES_WANTRETURN: u32 = 0x1000;
 const BM_SETCHECK: u32 = 0x00F1;
 const BM_GETCHECK: u32 = 0x00F0;
 const BST_CHECKED: usize = 1;
@@ -109,11 +100,6 @@ const CB_ADDSTRING: u32 = 0x0143;
 const CB_SETCURSEL: u32 = 0x014E;
 const CB_GETCURSEL: u32 = 0x0147;
 const CBN_SELCHANGE: u32 = 1;
-const EM_SETSEL: u32 = 0x00B1;
-const EM_SCROLLCARET: u32 = 0x00B7;
-const EM_LINEINDEX: u32 = 0x00BB;
-const EM_LINELENGTH: u32 = 0x00C1;
-const EM_SETLIMITTEXT: u32 = 0x00C5;
 
 // SF-9 (P0-6 §5b, G22): nhãn bảng mã, phương thức, trợ lý ngữ pháp, About & URL dùng chung từ `data/ui/strings.toml`.
 pub use crate::ui_strings_generated::ASSIST_MODE_HINTS;
@@ -584,7 +570,7 @@ const CW: i32 = 420; // bề rộng một ô trong cột
 /// Dùng ở MỌI lần tạo control VÀ khi re-layout sau WM_DPICHANGED — sửa một chỗ.
 /// Thứ tự trong mảng = thứ tự Tab; WS_GROUP mở nhóm radio mới.
 #[cfg(windows)]
-const DIALOG_LAYOUT: [Ctl; 36] = [
+const DIALOG_LAYOUT: [Ctl; 35] = [
     // 1. Điều khiển
     ctl(
         "BUTTON",
@@ -789,26 +775,20 @@ const DIALOG_LAYOUT: [Ctl; 36] = [
         (139, 735, 112, 48),
         ID_BTN_ABOUT,
     ),
+    // UI-MERGE (P0-11 §4 phương án A): một nút "Gõ tắt & Từ điển..." thay cho hai nút
+    // "Gõ tắt..." + "Từ điển EN..."; 6 nút giãn đều trên cùng một hàng (3 OS thống nhất).
     ctl(
         "BUTTON",
-        "\u{2328}  Gõ tắt...",
+        "\u{2328}  Gõ tắt & Từ điển...",
         BTN,
-        (257, 735, 112, 48),
+        (303, 735, 176, 48),
         ID_BTN_MACROS,
-    ),
-    // Cùng vị trí tương đối như Linux (hàng nút, sau "Gõ tắt...") — 3 nền tảng thống nhất.
-    ctl(
-        "BUTTON",
-        "\u{270E}  Từ điển EN...",
-        BTN,
-        (375, 735, 140, 48),
-        ID_BTN_ENGLISH,
     ),
     ctl(
         "BUTTON",
         "\u{21BA}  Mặc định",
         BTN,
-        (521, 735, 100, 48),
+        (485, 735, 100, 48),
         ID_BTN_DEFAULT,
     ),
     // Ẩn vào khay đưa cửa sổ về khay (bộ gõ vẫn chạy); Thoát tắt hẳn ứng dụng.
@@ -816,14 +796,14 @@ const DIALOG_LAYOUT: [Ctl; 36] = [
         "BUTTON",
         "\u{2B07}  Ẩn vào khay",
         BS_DEFPUSHBUTTON | WS_TABSTOP.0,
-        (632, 735, 150, 48),
+        (591, 735, 150, 48),
         ID_BTN_CLOSE,
     ),
     ctl(
         "BUTTON",
         "\u{23FB}  Thoát",
         BTN,
-        (788, 735, 98, 48),
+        (747, 735, 98, 48),
         ID_BTN_EXIT,
     ),
 ];
@@ -855,13 +835,12 @@ fn layout_dialog_controls(parent: HWND, dpi: i32) {
 
 /// Gợiý (tooltip) của hàng nút — người dùng phải phân biệt được "Ẩn vào khay" và "Thoát".
 #[cfg(windows)]
-const BUTTON_HINTS: [(isize, &str); 7] = [
+const BUTTON_HINTS: [(isize, &str); 6] = [
     (ID_BTN_HELP, "Cách gõ Telex/VNI, gõ tắt và các phím tắt"),
     (ID_BTN_ABOUT, "Phiên bản và thông tin TextVN"),
-    (ID_BTN_MACROS, "Thêm/sửa gõ tắt (ví dụ hd = hợp đồng)"),
     (
-        ID_BTN_ENGLISH,
-        "Từ tiếng Anh luôn giữ nguyên khi gõ (ví dụ text, cow)",
+        ID_BTN_MACROS,
+        "Gõ tắt (hd = hợp đồng) và từ tiếng Anh luôn giữ nguyên (text, cow) — 2 tab",
     ),
     (
         ID_BTN_DEFAULT,
@@ -1055,7 +1034,7 @@ pub fn refresh_if_open() {}
 pub fn pre_translate_message(msg: &MSG) -> bool {
     // R2-38: cả cửa sổ "Từ điển EN" — thiếu nó thì Tab chèn ký tự Tab vào ô soạn (từ đó
     // bị bỏ khi chuẩn hoá lúc lưu) và Esc không đóng cửa sổ.
-    for slot in [&WORDLIST_HWND, &MACRO_HWND, &SETTINGS_HWND] {
+    for slot in [&WORDSTABS_HWND, &SETTINGS_HWND] {
         let raw = slot.load(Ordering::Acquire);
         if raw == 0 {
             continue;
@@ -1165,8 +1144,7 @@ unsafe extern "system" fn dialog_wnd_proc(
                     "Thông tin TextVN",
                     &about_text(env!("CARGO_PKG_VERSION")),
                 ),
-                ID_BTN_MACROS => show_macro_editor(hwnd),
-                ID_BTN_ENGLISH => show_word_list_editor(hwnd),
+                ID_BTN_MACROS => show_words_tabs_dialog(hwnd),
                 ID_BTN_STYLE_CLEAR => {
                     // Xoá không hoàn tác được → hỏi lại (mặc định "Không").
                     let title = w("Xóa dữ liệu đã học?");
@@ -1328,129 +1306,280 @@ unsafe extern "system" fn dialog_wnd_proc(
 // Cửa sổ Gõ tắt — cùng định dạng với bảng cài đặt Linux (`textvn_config::macro_text`).
 // ---------------------------------------------------------------------------
 
-#[cfg(windows)]
-const MACRO_CLASS_NAME: &str = "TextVNMacroEditorClass";
-#[cfg(windows)]
-static MACRO_HWND: AtomicIsize = AtomicIsize::new(0);
+// ---------------------------------------------------------------------------
+// UI-MERGE (P0-11 §4, phương án A — chủ repo xác nhận 2026-12-03): MỘT nút
+// "Gõ tắt & Từ điển..." mở MỘT cửa sổ có 2 tab — "Gõ tắt" (`config.macros`) và
+// "Từ điển EN" (`config.english_words`). Lưu ghi CẢ HAI danh sách một lần qua
+// một lần `update_config` + một broadcast IPC (không ghi file 2 lần).
+// ---------------------------------------------------------------------------
 
-/// Text của EDIT nhiều dòng dùng CRLF; bảng gõ tắt lưu LF.
-fn to_crlf(s: &str) -> String {
-    s.replace('\n', "\r\n")
+#[cfg(windows)]
+const WORDSTABS_CLASS_NAME: &str = "TextVNWordsTabsClass";
+#[cfg(windows)]
+static WORDSTABS_HWND: AtomicIsize = AtomicIsize::new(0);
+#[cfg(windows)]
+const WORDSTABS_DESIGN_WIDTH: i32 = 720;
+#[cfg(windows)]
+const WORDSTABS_DESIGN_HEIGHT: i32 = 540;
+#[cfg(windows)]
+const ID_TAB_WORDS: isize = 2030;
+#[cfg(windows)]
+const ID_EDIT_WORDS: isize = 2031;
+#[cfg(windows)]
+const ID_BTN_WORDS_SAVE: isize = 2032;
+#[cfg(windows)]
+const ID_BTN_WORDS_CANCEL: isize = 2033;
+#[cfg(windows)]
+const ID_LBL_WORDS_HINT: isize = 2034;
+// Tái dùng ID_RAD_TRIGGER_TAB (2102) / ID_RAD_TRIGGER_SPACE (2103) — chỉ hiện ở tab "Gõ tắt".
+
+/// Trạng thái runtime của cửa sổ 2 tab (giữ nội dung cả hai tab khi chuyển qua lại).
+#[cfg(windows)]
+struct WordsTabsState {
+    tab: usize,          // 0 = Gõ tắt, 1 = Từ điển EN
+    macros_text: String, // nội dung tab Gõ tắt (chuẩn hoá LF)
+    words_text: String,  // nội dung tab Từ điển EN (CRLF như EDIT)
+    trigger: MacroTrigger,
 }
 
-/// Bảng layout cửa sổ Gõ tắt — label: `Some` (text tĩnh) | `None` (EDIT nội
-/// dung động). Dùng cả lúc tạo lẫn re-layout sau WM_DPICHANGED.
 #[cfg(windows)]
-const MACRO_EX_NONE: WINDOW_EX_STYLE = WINDOW_EX_STYLE(0);
-/// Một control của cửa sổ Gõ tắt: (ex-style, class, label tĩnh, style, rect, id).
-#[cfg(windows)]
-type MacroCtl = (
-    WINDOW_EX_STYLE,
-    &'static str,
-    Option<&'static str>,
-    u32,
-    (i32, i32, i32, i32),
-    isize,
-);
+fn wordstabs_hint(tab: usize) -> &'static str {
+    if tab == 0 {
+        "Mỗi dòng:  gõ tắt = nội dung bung  (ví dụ: hd = hợp đồng). Gõ chữ tắt rồi nhấn phím kết thúc (Tab hoặc Space)."
+    } else {
+        "Mỗi dòng một từ tiếng Anh luôn GIỮ NGUYÊN khi gõ (ví dụ: text, cow, API)."
+    }
+}
 
-/// Bảng layout cửa sổ Gõ tắt — label: `Some` (text tĩnh) | `None` (EDIT nội
-/// dung động). Dùng cả lúc tạo lẫn re-layout sau WM_DPICHANGED.
+/// Toạ độ thiết kế (lưới 720×540) của một control — nhân DPI khi tạo/scale.
 #[cfg(windows)]
-const MACRO_LAYOUT: [MacroCtl; 7] = [
-    (
-        MACRO_EX_NONE,
-        "STATIC",
-        Some(
-            "Mỗi dòng một mục:   gõ tắt = nội dung      (ví dụ:  vn = Việt Nam)\r\n\
-         Dòng bắt đầu bằng # là ghi chú.  \\n trong nội dung = xuống dòng.  Tối đa 64 ký tự.",
-        ),
-        0,
-        (20, 12, 680, 64),
-        ID_LBL_MACRO_HINT,
-    ),
-    (
-        WS_EX_CLIENTEDGE,
-        "EDIT",
-        None,
-        ES_MULTILINE
-            | ES_AUTOVSCROLL
-            | ES_WANTRETURN
-            | ES_NOHIDESEL
-            | WS_VSCROLL.0
-            | WS_TABSTOP.0
-            | WS_GROUP.0,
-        (20, 84, 680, 370),
-        ID_EDIT_MACROS,
-    ),
-    (
-        MACRO_EX_NONE,
-        "STATIC",
-        Some("Bung gõ tắt bằng phím:"),
-        0,
-        (20, 474, 230, 30),
-        ID_LBL_MACRO_TRIGGER,
-    ),
-    (
-        MACRO_EX_NONE,
-        "BUTTON",
-        Some("Tab"),
-        BS_AUTORADIOBUTTON | WS_TABSTOP.0 | WS_GROUP.0,
-        (255, 470, 90, 32),
-        ID_RAD_TRIGGER_TAB,
-    ),
-    (
-        MACRO_EX_NONE,
-        "BUTTON",
-        Some("Space"),
-        BS_AUTORADIOBUTTON,
-        (350, 470, 110, 32),
-        ID_RAD_TRIGGER_SPACE,
-    ),
-    (
-        MACRO_EX_NONE,
-        "BUTTON",
-        Some("Lưu"),
-        BS_DEFPUSHBUTTON | WS_TABSTOP.0 | WS_GROUP.0,
-        (480, 500, 105, 46),
-        ID_BTN_MACRO_SAVE,
-    ),
-    (
-        MACRO_EX_NONE,
-        "BUTTON",
-        Some("Hủy"),
-        BS_PUSHBUTTON | WS_TABSTOP.0,
-        (595, 500, 105, 46),
-        ID_BTN_MACRO_CANCEL,
-    ),
-];
-
-/// Re-layout cửa sổ Gõ tắt theo DPI (WM_DPICHANGED — đa màn hình).
-#[cfg(windows)]
-fn layout_macro_controls(parent: HWND, dpi: i32) {
-    let scale = COMPACT_SCALE * dpi as f64 / 96.0;
-    let k = |v: i32| -> i32 { ((v as f64) * scale).round() as i32 };
-    for (_, _, _, _, rect, id) in MACRO_LAYOUT {
-        let Ok(h) = (unsafe { GetDlgItem(Some(parent), id as i32) }) else {
-            continue;
-        };
-        let _ = unsafe {
-            SetWindowPos(
-                h,
-                None,
-                k(rect.0),
-                k(rect.1),
-                k(rect.2),
-                k(rect.3),
-                SWP_NOZORDER | SWP_NOACTIVATE,
-            )
-        };
-        set_font(h, scaled_gui_font(dpi));
+fn wordstabs_rect(id: isize, dpi: i32) -> (i32, i32, i32, i32) {
+    let d = |x: i32, y: i32, w: i32, h: i32| {
+        (
+            (x * dpi) / 96,
+            (y * dpi) / 96,
+            (w * dpi) / 96,
+            (h * dpi) / 96,
+        )
+    };
+    match id {
+        ID_TAB_WORDS => d(10, 10, 700, 26),
+        ID_LBL_WORDS_HINT => d(10, 42, 700, 20),
+        ID_EDIT_WORDS => d(10, 66, 700, 380),
+        ID_RAD_TRIGGER_TAB => d(10, 456, 130, 22),
+        ID_RAD_TRIGGER_SPACE => d(150, 456, 150, 22),
+        ID_BTN_WORDS_SAVE => d(500, 486, 100, 32),
+        ID_BTN_WORDS_CANCEL => d(610, 486, 100, 32),
+        _ => d(0, 0, 0, 0),
     }
 }
 
 #[cfg(windows)]
-fn show_macro_editor(owner: HWND) {
-    let existing = MACRO_HWND.load(Ordering::Acquire);
+fn wordstabs_create_controls(hwnd: HWND, dpi: i32) {
+    use windows::Win32::UI::Controls::{TCIF_TEXT, TCITEMW, TCM_INSERTITEMW, WC_TABCONTROLW};
+    let h_instance: HINSTANCE = unsafe { GetModuleHandleW(None).unwrap_or_default() }.into();
+    let mk = |class: PCWSTR, label: PCWSTR, style: u32, id: isize| -> HWND {
+        let (x, y, w, h) = wordstabs_rect(id, dpi);
+        unsafe {
+            CreateWindowExW(
+                WINDOW_EX_STYLE::default(),
+                class,
+                label,
+                WINDOW_STYLE(style | WS_CHILD.0),
+                x,
+                y,
+                w,
+                h,
+                Some(hwnd),
+                Some(HMENU(id as *mut std::ffi::c_void)),
+                Some(h_instance),
+                None,
+            )
+            .unwrap_or_default()
+        }
+    };
+    let tab = mk(
+        WC_TABCONTROLW,
+        PCWSTR::null(),
+        TCS_TABS | WS_TABSTOP.0,
+        ID_TAB_WORDS,
+    );
+    if !tab.0.is_null() {
+        let mut item = TCITEMW {
+            mask: TCIF_TEXT,
+            ..Default::default()
+        };
+        let t0 = w!("Gõ tắt");
+        item.pszText = PWSTR(t0.as_ptr() as *mut u16);
+        unsafe {
+            SendMessageW(
+                tab,
+                TCM_INSERTITEMW,
+                Some(WPARAM(0)),
+                Some(LPARAM(&item as *const _ as isize)),
+            )
+        };
+        let t1 = w!("Từ điển EN");
+        item.pszText = PWSTR(t1.as_ptr() as *mut u16);
+        unsafe {
+            SendMessageW(
+                tab,
+                TCM_INSERTITEMW,
+                Some(WPARAM(1)),
+                Some(LPARAM(&item as *const _ as isize)),
+            )
+        };
+    }
+    mk(
+        PCWSTR(w!("STATIC").as_ptr()),
+        PCWSTR({
+            let h0: Vec<u16> = wordstabs_hint(0)
+                .encode_utf16()
+                .chain(std::iter::once(0))
+                .collect();
+            h0.as_ptr()
+        }),
+        0u32, /* SS_LEFT */
+        ID_LBL_WORDS_HINT,
+    );
+    mk(
+        PCWSTR(w!("EDIT").as_ptr()),
+        PCWSTR::null(),
+        WS_BORDER.0 | WS_VSCROLL.0 | ES_MULTILINE | ES_AUTOVSCROLL | WS_TABSTOP.0,
+        ID_EDIT_WORDS,
+    );
+    mk(
+        PCWSTR(w!("BUTTON").as_ptr()),
+        PCWSTR(w!("Kết thúc bằng Tab").as_ptr()),
+        BS_AUTORADIOBUTTON | WS_TABSTOP.0,
+        ID_RAD_TRIGGER_TAB,
+    );
+    mk(
+        PCWSTR(w!("BUTTON").as_ptr()),
+        PCWSTR(w!("Kết thúc bằng Space").as_ptr()),
+        BS_AUTORADIOBUTTON | WS_TABSTOP.0,
+        ID_RAD_TRIGGER_SPACE,
+    );
+    mk(
+        PCWSTR(w!("BUTTON").as_ptr()),
+        PCWSTR(w!("Lưu").as_ptr()),
+        BS_DEFPUSHBUTTON | WS_TABSTOP.0,
+        ID_BTN_WORDS_SAVE,
+    );
+    mk(
+        PCWSTR(w!("BUTTON").as_ptr()),
+        PCWSTR(w!("Hủy").as_ptr()),
+        BTN | WS_TABSTOP.0,
+        ID_BTN_WORDS_CANCEL,
+    );
+}
+
+#[cfg(windows)]
+fn wordstabs_current_tab(hwnd: HWND) -> usize {
+    use windows::Win32::UI::Controls::TCM_GETCURSEL;
+    let tab = unsafe { GetDlgItem(Some(hwnd), ID_TAB_WORDS as i32) }.unwrap_or_default();
+    if tab.0.is_null() {
+        return 0;
+    }
+    unsafe { SendMessageW(tab, TCM_GETCURSEL, Some(WPARAM(0)), Some(LPARAM(0))).0 as usize }
+}
+
+/// Nạp nội dung tab vào EDIT + radio + hint; hiện/ẩn radio theo tab.
+#[cfg(windows)]
+fn wordstabs_load_tab(hwnd: HWND, st: &WordsTabsState) {
+    let edit = unsafe { GetDlgItem(Some(hwnd), ID_EDIT_WORDS as i32) }.unwrap_or_default();
+    let text = if st.tab == 0 {
+        to_crlf(&st.macros_text)
+    } else {
+        st.words_text.clone()
+    };
+    let wide: Vec<u16> = text.encode_utf16().chain(std::iter::once(0)).collect();
+    unsafe {
+        let _ = SetWindowTextW(edit, PCWSTR(wide.as_ptr()));
+    };
+    let hw: Vec<u16> = wordstabs_hint(st.tab)
+        .encode_utf16()
+        .chain(std::iter::once(0))
+        .collect();
+    if let Ok(lbl) = unsafe { GetDlgItem(Some(hwnd), ID_LBL_WORDS_HINT as i32) } {
+        unsafe {
+            let _ = SetWindowTextW(lbl, PCWSTR(hw.as_ptr()));
+        };
+    }
+    let show_radios = st.tab == 0;
+    for id in [ID_RAD_TRIGGER_TAB, ID_RAD_TRIGGER_SPACE] {
+        if let Ok(c) = unsafe { GetDlgItem(Some(hwnd), id as i32) } {
+            unsafe {
+                let _ = ShowWindow(c, if show_radios { SW_SHOW } else { SW_HIDE });
+            };
+        }
+    }
+    if st.tab == 0 {
+        set_chk(hwnd, ID_RAD_TRIGGER_TAB, st.trigger == MacroTrigger::Tab);
+        set_chk(
+            hwnd,
+            ID_RAD_TRIGGER_SPACE,
+            st.trigger == MacroTrigger::Space,
+        );
+    }
+}
+
+/// Đọc EDIT hiện tại vào state theo tab đang mở.
+#[cfg(windows)]
+fn wordstabs_capture_edit(hwnd: HWND, st: &mut WordsTabsState) {
+    let edit = unsafe { GetDlgItem(Some(hwnd), ID_EDIT_WORDS as i32) }.unwrap_or_default();
+    let text = read_window_text(edit);
+    if st.tab == 0 {
+        st.macros_text = text.replace("\r\n", "\n");
+    } else {
+        st.words_text = text;
+    }
+}
+
+/// Lưu CẢ hai danh sách một lần (một `update_config` + một broadcast).
+#[cfg(windows)]
+fn wordstabs_save(hwnd: HWND, st: &WordsTabsState) -> bool {
+    let trigger = if get_chk(hwnd, ID_RAD_TRIGGER_SPACE) {
+        MacroTrigger::Space
+    } else {
+        MacroTrigger::Tab
+    };
+    let result = with_ctx(|ctx| {
+        let previous = ctx.svc.config().macros;
+        let macros = match textvn_config::macro_text::parse(&st.macros_text, &previous) {
+            Ok(m) => m,
+            Err(e) => return Err(Some(e)),
+        };
+        let words = normalize_word_list(&st.words_text);
+        ctx.svc
+            .update_config(|c| {
+                c.macros = macros;
+                c.macro_trigger = trigger;
+                c.english_words = words;
+            })
+            .map(|ver| ctx.ipc.broadcast_config_reload(ver))
+            .map_err(|_| None)
+    });
+    match result {
+        Some(Ok(())) => true,
+        Some(Err(Some(e))) => {
+            show_information(hwnd, "Gõ tắt không hợp lệ", &e.message_vi());
+            false
+        }
+        _ => {
+            show_information(
+                hwnd,
+                "Không thể lưu cấu hình TextVN",
+                "Thay đổi chưa được áp dụng. Kiểm tra dung lượng đĩa và quyền thư mục AppData rồi thử lại.",
+            );
+            false
+        }
+    }
+}
+
+#[cfg(windows)]
+fn show_words_tabs_dialog(owner: HWND) {
+    let existing = WORDSTABS_HWND.load(Ordering::Acquire);
     if existing != 0 {
         let hwnd = HWND(existing as *mut std::ffi::c_void);
         if unsafe { IsWindow(Some(hwnd)) }.as_bool() {
@@ -1461,25 +1590,24 @@ fn show_macro_editor(owner: HWND) {
             return;
         }
     }
-    let Some((text, trigger)) = with_ctx(|ctx| {
+    let Some((macros_text, words_text, trigger)) = with_ctx(|ctx| {
         let cfg = ctx.svc.config();
         (
             textvn_config::macro_text::format(&cfg.macros),
+            cfg.english_words.join("\r\n"),
             cfg.macro_trigger,
         )
     }) else {
         return;
     };
-
-    let class_name = w(MACRO_CLASS_NAME);
-    let title = w("TextVN - Gõ tắt");
+    let class_name = w(WORDSTABS_CLASS_NAME);
+    let title = w("TextVN - Gõ tắt & Từ điển");
     let h_instance: HINSTANCE = unsafe { GetModuleHandleW(None).unwrap_or_default() }.into();
-    register_class(&class_name, Some(macro_wnd_proc), h_instance);
-
+    register_class(&class_name, Some(wordstabs_wnd_proc), h_instance);
     let dpi = system_dpi();
     let style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU;
     let (width, height) =
-        window_size_for_client(MACRO_DESIGN_WIDTH, MACRO_DESIGN_HEIGHT, dpi, style);
+        window_size_for_client(WORDSTABS_DESIGN_WIDTH, WORDSTABS_DESIGN_HEIGHT, dpi, style);
     let (x, y) = center_on_work_area(width, height);
     let Ok(hwnd) = (unsafe {
         CreateWindowExW(
@@ -1499,17 +1627,24 @@ fn show_macro_editor(owner: HWND) {
     }) else {
         return;
     };
-    MACRO_HWND.store(hwnd.0 as isize, Ordering::Release);
-
-    // DPI theo monitor thật (B9/B10) — resize lại đúng cỡ trước khi layout.
-    let dpi = window_dpi(hwnd);
-    if dpi != system_dpi() {
+    WORDSTABS_HWND.store(hwnd.0 as isize, Ordering::Release);
+    let st = Box::new(WordsTabsState {
+        tab: 0,
+        macros_text,
+        words_text,
+        trigger,
+    });
+    unsafe {
+        SetWindowLongPtrW(hwnd, GWLP_USERDATA, Box::into_raw(st) as isize);
+    }
+    let dpi2 = window_dpi(hwnd);
+    if dpi2 != system_dpi() {
         let (width, height) =
-            window_size_for_client(MACRO_DESIGN_WIDTH, MACRO_DESIGN_HEIGHT, dpi, style);
+            window_size_for_client(WORDSTABS_DESIGN_WIDTH, WORDSTABS_DESIGN_HEIGHT, dpi2, style);
         let (x, y) = center_on_work_area(width, height);
         let _ = unsafe {
             SetWindowPos(
-                HWND(hwnd.0),
+                hwnd,
                 None,
                 x,
                 y,
@@ -1519,54 +1654,116 @@ fn show_macro_editor(owner: HWND) {
             )
         };
     }
-    let scale = COMPACT_SCALE * dpi as f64 / 96.0;
-    let k = |v: i32| -> i32 { ((v as f64) * scale).round() as i32 };
-    let font = scaled_gui_font(dpi);
-    for (ex, class, label, style, rect, id) in MACRO_LAYOUT {
-        // EDIT: nội dung động nạp sau; label None → chuỗi rỗng.
-        let content = label.map(to_crlf).unwrap_or_default();
-        let c = create_control_ex(
-            ex,
-            class,
-            &content,
-            style,
-            (k(rect.0), k(rect.1), k(rect.2), k(rect.3)),
-            hwnd,
-            id,
-            h_instance,
-        );
-        set_font(c, font);
+    wordstabs_create_controls(hwnd, window_dpi(hwnd));
+    if let Some(st) =
+        unsafe { (GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut WordsTabsState).as_mut() }
+    {
+        wordstabs_load_tab(hwnd, st);
     }
-    let edit = (unsafe { GetDlgItem(Some(hwnd), ID_EDIT_MACROS as i32) }).unwrap_or_default();
-    // Nội dung động của EDIT nạp sau khi tạo (MACRO_LAYOUT chỉ khai khung).
-    let content_w = w(&to_crlf(&text));
     unsafe {
-        let _ = SendMessageW(
-            edit,
-            WM_SETTEXT,
-            Some(WPARAM(0)),
-            Some(LPARAM(content_w.as_ptr() as isize)),
-        );
-        // Mặc định EDIT giới hạn 32K ký tự — đủ, nhưng nâng lên để không cắt bảng lớn.
-        let _ = SendMessageW(
-            edit,
-            EM_SETLIMITTEXT,
-            Some(WPARAM(1 << 20)),
-            Some(LPARAM(0)),
-        );
-    }
-    let is_tab = trigger == MacroTrigger::Tab;
-    set_chk(hwnd, ID_RAD_TRIGGER_TAB, is_tab);
-    set_chk(hwnd, ID_RAD_TRIGGER_SPACE, !is_tab);
-
-    unsafe {
-        // Cửa sổ con kiểu modal: khoá bảng điều khiển tới khi Lưu/Hủy.
-        let _ = EnableWindow(owner, false);
         let _ = ShowWindow(hwnd, SW_SHOW);
-        let _ = SetForegroundWindow(hwnd);
-        let _ = SetFocus(Some(edit));
     }
 }
+
+/// Re-layout control theo DPI mới (SetWindowPos, không tạo lại — EDIT giữ nội dung).
+#[cfg(windows)]
+fn wordstabs_relayout(hwnd: HWND, dpi: i32) {
+    for id in [
+        ID_TAB_WORDS,
+        ID_LBL_WORDS_HINT,
+        ID_EDIT_WORDS,
+        ID_RAD_TRIGGER_TAB,
+        ID_RAD_TRIGGER_SPACE,
+        ID_BTN_WORDS_SAVE,
+        ID_BTN_WORDS_CANCEL,
+    ] {
+        if let Ok(c) = unsafe { GetDlgItem(Some(hwnd), id as i32) } {
+            let (x, y, w, h) = wordstabs_rect(id, dpi);
+            unsafe {
+                let _ = SetWindowPos(c, None, x, y, w, h, SWP_NOZORDER | SWP_NOACTIVATE);
+            }
+        }
+    }
+}
+
+#[cfg(windows)]
+unsafe extern "system" fn wordstabs_wnd_proc(
+    hwnd: HWND,
+    msg: u32,
+    wparam: WPARAM,
+    lparam: LPARAM,
+) -> LRESULT {
+    use windows::Win32::UI::Controls::TCN_SELCHANGE;
+    match msg {
+        WM_NOTIFY => {
+            let nmhdr = unsafe { &*(lparam.0 as *const NMHDR) };
+            if nmhdr.idFrom as isize == ID_TAB_WORDS && nmhdr.code == TCN_SELCHANGE {
+                let st_ptr =
+                    unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut WordsTabsState };
+                if let Some(st) = unsafe { st_ptr.as_mut() } {
+                    wordstabs_capture_edit(hwnd, st);
+                    st.tab = wordstabs_current_tab(hwnd);
+                    wordstabs_load_tab(hwnd, st);
+                }
+            }
+            LRESULT(0)
+        }
+        WM_COMMAND => {
+            let id = (wparam.0 & 0xFFFF) as isize;
+            match id {
+                ID_BTN_WORDS_SAVE => {
+                    let st_ptr =
+                        unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut WordsTabsState };
+                    if let Some(st) = unsafe { st_ptr.as_mut() } {
+                        wordstabs_capture_edit(hwnd, st);
+                        if wordstabs_save(hwnd, st) {
+                            unsafe {
+                                let _ = DestroyWindow(hwnd);
+                            };
+                        }
+                    }
+                    LRESULT(0)
+                }
+                ID_BTN_WORDS_CANCEL => {
+                    unsafe {
+                        let _ = DestroyWindow(hwnd);
+                    };
+                    LRESULT(0)
+                }
+                _ => LRESULT(0),
+            }
+        }
+        WM_DPICHANGED => {
+            let dpi = (wparam.0 >> 16) as u32 as i32;
+            wordstabs_relayout(hwnd, dpi);
+            LRESULT(0)
+        }
+        WM_CLOSE | WM_DESTROY => {
+            WORDSTABS_HWND.store(0, Ordering::Release);
+            let st_ptr = unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut WordsTabsState };
+            if !st_ptr.is_null() {
+                unsafe { drop(Box::from_raw(st_ptr)) };
+                unsafe { SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0) };
+            }
+            if msg == WM_CLOSE {
+                unsafe {
+                    let _ = DestroyWindow(hwnd);
+                };
+            }
+            LRESULT(0)
+        }
+        _ => unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) },
+    }
+}
+
+/// Nhãn công tắt tự học — CÙNG chữ trên Windows/Linux/macOS (test `labels_match_linux_settings_panel`).
+pub const STYLE_CHECKBOX_LABEL: &str = "Tự học từ và cách sửa bạn hay dùng (chỉ trên máy này)";
+
+/// Nhãn nút xoá dữ liệu học — cùng chữ 3 nền tảng.
+pub const STYLE_CLEAR_LABEL: &str = "Xóa dữ liệu đã học";
+
+/// Hộp thoại xác nhận xoá — cùng nội dung 3 nền tảng.
+pub const STYLE_CLEAR_CONFIRM: &str = "Xóa toàn bộ từ, cặp sửa và số liệu Dream RSI đã học trên máy này? Việc này không hoàn tác được. Gõ tắt và từ điển EN của bạn được giữ nguyên.";
 
 #[cfg(windows)]
 fn read_window_text(hwnd: HWND) -> String {
@@ -1577,419 +1774,6 @@ fn read_window_text(hwnd: HWND) -> String {
         String::from_utf16_lossy(&buf[..got.min(len)])
     }
 }
-
-/// Lưu bảng gõ tắt; lỗi → báo dòng sai và bôi đen dòng đó, cửa sổ vẫn mở.
-#[cfg(windows)]
-fn save_macros(hwnd: HWND) -> bool {
-    let edit = unsafe { GetDlgItem(Some(hwnd), ID_EDIT_MACROS as i32) }.unwrap_or_default();
-    let text = read_window_text(edit).replace("\r\n", "\n");
-    let trigger = if get_chk(hwnd, ID_RAD_TRIGGER_SPACE) {
-        MacroTrigger::Space
-    } else {
-        MacroTrigger::Tab
-    };
-    let result = with_ctx(|ctx| {
-        let previous = ctx.svc.config().macros;
-        match textvn_config::macro_text::parse(&text, &previous) {
-            Ok(macros) => match ctx.svc.set_macros(macros, trigger) {
-                Ok(ver) => {
-                    ctx.ipc.broadcast_config_reload(ver);
-                    Ok(())
-                }
-                Err(_) => Err(None),
-            },
-            Err(e) => Err(Some(e)),
-        }
-    });
-    match result {
-        Some(Ok(())) => true,
-        // `None` = không lấy được ctx (khóa nội bộ poisoned) — KHÔNG coi là
-        // thành công: trước đây cửa sổ đóng mà bảng gõ tắt vừa sửa bị vứt
-        // im lặng (audit 2026-10-01 m8).
-        None => {
-            show_information(
-                hwnd,
-                "Không thể lưu bảng gõ tắt TextVN",
-                "Không truy cập được trạng thái ứng dụng (khóa nội bộ bị lỗi).\r\n\
-                 Đóng rồi mở lại TextVN, sau đó thử lưu lại.",
-            );
-            false
-        }
-        Some(Err(None)) => {
-            show_information(
-                hwnd,
-                "Không thể lưu bảng gõ tắt TextVN",
-                "Bảng gõ tắt chưa được áp dụng. Kiểm tra dung lượng đĩa và quyền thư mục AppData rồi thử lại.",
-            );
-            false
-        }
-        Some(Err(Some(e))) => {
-            unsafe {
-                let line = e.line.saturating_sub(1);
-                let start = SendMessageW(edit, EM_LINEINDEX, Some(WPARAM(line)), Some(LPARAM(0))).0;
-                let len = SendMessageW(
-                    edit,
-                    EM_LINELENGTH,
-                    Some(WPARAM(start as usize)),
-                    Some(LPARAM(0)),
-                )
-                .0;
-                let _ = SendMessageW(
-                    edit,
-                    EM_SETSEL,
-                    Some(WPARAM(start as usize)),
-                    Some(LPARAM(start + len)),
-                );
-                let _ = SendMessageW(edit, EM_SCROLLCARET, Some(WPARAM(0)), Some(LPARAM(0)));
-                let _ = SetFocus(Some(edit));
-            }
-            show_information(hwnd, "Bảng gõ tắt chưa hợp lệ", &e.message_vi());
-            false
-        }
-    }
-}
-
-#[cfg(windows)]
-fn close_macro_editor(hwnd: HWND) {
-    unsafe {
-        if let Ok(owner) = GetWindow(hwnd, GW_OWNER) {
-            let _ = EnableWindow(owner, true);
-            let _ = SetForegroundWindow(owner);
-        }
-        let _ = DestroyWindow(hwnd);
-    }
-}
-
-// ---------------------------------------------------------------------------
-// Cửa sổ Từ điển EN — danh sách từ tiếng Anh bổ sung của người dùng
-// (`config.english_words`). Đây là "quyết định tường minh": mọi từ trong danh
-// sách được restore/gợi ý bất kể fold có trùng âm tiết Việt thông dụng hay không.
-// ---------------------------------------------------------------------------
-
-#[cfg(windows)]
-const WORDLIST_CLASS_NAME: &str = "TextVNWordListEditorClass";
-#[cfg(windows)]
-static WORDLIST_HWND: AtomicIsize = AtomicIsize::new(0);
-#[cfg(windows)]
-const WORDLIST_DESIGN_WIDTH: i32 = 720;
-#[cfg(windows)]
-const WORDLIST_DESIGN_HEIGHT: i32 = 520;
-#[cfg(windows)]
-const ID_EDIT_WORDLIST: isize = 2102;
-#[cfg(windows)]
-const ID_BTN_WORDLIST_SAVE: isize = 2106;
-#[cfg(windows)]
-const ID_BTN_WORDLIST_CANCEL: isize = 2107;
-
-/// Một control của cửa sổ Từ điển EN — cùng dạng `MacroCtl`.
-#[cfg(windows)]
-type WordListCtl = (
-    WINDOW_EX_STYLE,
-    &'static str,
-    Option<&'static str>,
-    u32,
-    (i32, i32, i32, i32),
-    isize,
-);
-
-/// Layout cửa sổ Từ điển EN (DPI đích = lưới thiết kế 720 đơn vị).
-#[cfg(windows)]
-const WORDLIST_LAYOUT: [WordListCtl; 4] = [
-    (
-        MACRO_EX_NONE,
-        "STATIC",
-        Some(
-            "Mỗi dòng một từ tiếng Anh bạn muốn TextVN GIỮ NGUYÊN (không tự nhận là từ Việt).\r\n\
-         Ví dụ: text, test, list, download, cowork… Chữ thường, không dấu cách, tối đa 15 ký tự.",
-        ),
-        0,
-        (20, 12, 680, 44),
-        ID_LBL_WORDLIST_HINT,
-    ),
-    (
-        WS_EX_CLIENTEDGE,
-        "EDIT",
-        None,
-        ES_MULTILINE
-            | ES_AUTOVSCROLL
-            | ES_WANTRETURN
-            | ES_NOHIDESEL
-            | WS_VSCROLL.0
-            | WS_TABSTOP.0
-            | WS_GROUP.0,
-        (20, 64, 680, 396),
-        ID_EDIT_WORDLIST,
-    ),
-    (
-        MACRO_EX_NONE,
-        "BUTTON",
-        Some("Lưu"),
-        BS_DEFPUSHBUTTON | WS_TABSTOP.0 | WS_GROUP.0,
-        (480, 470, 105, 42),
-        ID_BTN_WORDLIST_SAVE,
-    ),
-    (
-        MACRO_EX_NONE,
-        "BUTTON",
-        Some("Hủy"),
-        BS_PUSHBUTTON | WS_TABSTOP.0,
-        (595, 470, 105, 42),
-        ID_BTN_WORDLIST_CANCEL,
-    ),
-];
-
-/// Re-layout cửa sổ Từ điển EN theo DPI (WM_DPICHANGED).
-#[cfg(windows)]
-fn layout_wordlist_controls(parent: HWND, dpi: i32) {
-    let scale = COMPACT_SCALE * dpi as f64 / 96.0;
-    let k = |v: i32| -> i32 { ((v as f64) * scale).round() as i32 };
-    for (_, _, _, _, rect, id) in WORDLIST_LAYOUT {
-        let Ok(h) = (unsafe { GetDlgItem(Some(parent), id as i32) }) else {
-            continue;
-        };
-        let _ = unsafe {
-            SetWindowPos(
-                h,
-                None,
-                k(rect.0),
-                k(rect.1),
-                k(rect.2),
-                k(rect.3),
-                SWP_NOZORDER | SWP_NOACTIVATE,
-            )
-        };
-        set_font(h, scaled_gui_font(dpi));
-    }
-}
-
-#[cfg(windows)]
-fn show_word_list_editor(owner: HWND) {
-    let existing = WORDLIST_HWND.load(Ordering::Acquire);
-    if existing != 0 {
-        let hwnd = HWND(existing as *mut std::ffi::c_void);
-        if unsafe { IsWindow(Some(hwnd)) }.as_bool() {
-            unsafe {
-                let _ = ShowWindow(hwnd, SW_SHOW);
-                let _ = SetForegroundWindow(hwnd);
-            }
-            return;
-        }
-    }
-    let Some(words) = with_ctx(|ctx| ctx.svc.config().english_words) else {
-        return;
-    };
-    let text = words.join("\r\n");
-
-    let class_name = w(WORDLIST_CLASS_NAME);
-    let title = w("TextVN - Từ điển tiếng Anh");
-    let h_instance: HINSTANCE = unsafe { GetModuleHandleW(None).unwrap_or_default() }.into();
-    register_class(&class_name, Some(wordlist_wnd_proc), h_instance);
-
-    let dpi = system_dpi();
-    let style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU;
-    let (width, height) =
-        window_size_for_client(WORDLIST_DESIGN_WIDTH, WORDLIST_DESIGN_HEIGHT, dpi, style);
-    let (x, y) = center_on_work_area(width, height);
-    let Ok(hwnd) = (unsafe {
-        CreateWindowExW(
-            WINDOW_EX_STYLE::default(),
-            PCWSTR(class_name.as_ptr()),
-            PCWSTR(title.as_ptr()),
-            style,
-            x,
-            y,
-            width,
-            height,
-            Some(owner),
-            None,
-            Some(h_instance),
-            None,
-        )
-    }) else {
-        return;
-    };
-    WORDLIST_HWND.store(hwnd.0 as isize, Ordering::Release);
-
-    // DPI theo monitor thật (B9/B10).
-    let dpi = window_dpi(hwnd);
-    if dpi != system_dpi() {
-        let (width, height) =
-            window_size_for_client(WORDLIST_DESIGN_WIDTH, WORDLIST_DESIGN_HEIGHT, dpi, style);
-        let (x, y) = center_on_work_area(width, height);
-        let _ = unsafe {
-            SetWindowPos(
-                HWND(hwnd.0),
-                None,
-                x,
-                y,
-                width,
-                height,
-                SWP_NOZORDER | SWP_NOACTIVATE,
-            )
-        };
-    }
-    let scale = COMPACT_SCALE * dpi as f64 / 96.0;
-    let k = |v: i32| -> i32 { ((v as f64) * scale).round() as i32 };
-    let font = scaled_gui_font(dpi);
-    for (ex, class, label, style, rect, id) in WORDLIST_LAYOUT {
-        let content = label.map(to_crlf).unwrap_or_default();
-        let c = create_control_ex(
-            ex,
-            class,
-            &content,
-            style,
-            (k(rect.0), k(rect.1), k(rect.2), k(rect.3)),
-            hwnd,
-            id,
-            h_instance,
-        );
-        set_font(c, font);
-    }
-    let edit = (unsafe { GetDlgItem(Some(hwnd), ID_EDIT_WORDLIST as i32) }).unwrap_or_default();
-    let content_w = w(&text);
-    unsafe {
-        let _ = SendMessageW(
-            edit,
-            WM_SETTEXT,
-            Some(WPARAM(0)),
-            Some(LPARAM(content_w.as_ptr() as isize)),
-        );
-        let _ = EnableWindow(owner, false);
-        let _ = ShowWindow(hwnd, SW_SHOW);
-        let _ = SetForegroundWindow(hwnd);
-        let _ = SetFocus(Some(edit));
-    }
-}
-
-/// Chuẩn hoá danh sách từ người dùng nhập: trim, bỏ dòng trống/`#`, lowercase,
-/// chỉ giữ chữ cái ASCII, khử trùng lặp (giữ thứ tự nhập).
-fn normalize_word_list(text: &str) -> Vec<String> {
-    textvn_config::doc::normalize_english_words(text)
-}
-
-/// Lưu từ điển EN; luôn thành công nếu persist OK (danh sách không có cú pháp sai).
-#[cfg(windows)]
-fn save_word_list(hwnd: HWND) -> bool {
-    let edit = unsafe { GetDlgItem(Some(hwnd), ID_EDIT_WORDLIST as i32) }.unwrap_or_default();
-    let text = read_window_text(edit);
-    let words = normalize_word_list(&text);
-    let result = with_ctx(|ctx| {
-        ctx.svc
-            .set_english_words(words)
-            .map(|ver| ctx.ipc.broadcast_config_reload(ver))
-            .map_err(|_| ())
-    });
-    match result {
-        Some(Ok(())) => true,
-        Some(Err(())) => {
-            show_information(
-                hwnd,
-                "Không thể lưu từ điển TextVN",
-                "Từ điển chưa được áp dụng. Kiểm tra dung lượng đĩa và quyền thư mục AppData rồi thử lại.",
-            );
-            false
-        }
-        None => {
-            show_information(
-                hwnd,
-                "Không thể lưu từ điển TextVN",
-                "Không truy cập được trạng thái ứng dụng (khóa nội bộ bị lỗi).\r\n\
-                 Đóng rồi mở lại TextVN, sau đó thử lưu lại.",
-            );
-            false
-        }
-    }
-}
-
-#[cfg(windows)]
-fn close_word_list_editor(hwnd: HWND) {
-    unsafe {
-        if let Ok(owner) = GetWindow(hwnd, GW_OWNER) {
-            let _ = EnableWindow(owner, true);
-            let _ = SetForegroundWindow(owner);
-        }
-        let _ = DestroyWindow(hwnd);
-    }
-}
-
-#[cfg(windows)]
-unsafe extern "system" fn wordlist_wnd_proc(
-    hwnd: HWND,
-    msg: u32,
-    wparam: WPARAM,
-    lparam: LPARAM,
-) -> LRESULT {
-    match msg {
-        WM_DPICHANGED => {
-            apply_dpi_change(hwnd, wparam, lparam, layout_wordlist_controls);
-            LRESULT(0)
-        }
-        WM_COMMAND => {
-            match (wparam.0 & 0xffff) as isize {
-                ID_BTN_WORDLIST_SAVE => {
-                    if save_word_list(hwnd) {
-                        close_word_list_editor(hwnd);
-                    }
-                }
-                ID_BTN_WORDLIST_CANCEL | IDCANCEL_CMD => close_word_list_editor(hwnd),
-                _ => {}
-            }
-            LRESULT(0)
-        }
-        WM_CLOSE => {
-            close_word_list_editor(hwnd);
-            LRESULT(0)
-        }
-        WM_DESTROY => {
-            WORDLIST_HWND.store(0, Ordering::Release);
-            LRESULT(0)
-        }
-        _ => DefWindowProcW(hwnd, msg, wparam, lparam),
-    }
-}
-
-#[cfg(windows)]
-unsafe extern "system" fn macro_wnd_proc(
-    hwnd: HWND,
-    msg: u32,
-    wparam: WPARAM,
-    lparam: LPARAM,
-) -> LRESULT {
-    match msg {
-        WM_DPICHANGED => {
-            apply_dpi_change(hwnd, wparam, lparam, layout_macro_controls);
-            LRESULT(0)
-        }
-        WM_COMMAND => {
-            match (wparam.0 & 0xffff) as isize {
-                ID_BTN_MACRO_SAVE => {
-                    if save_macros(hwnd) {
-                        close_macro_editor(hwnd);
-                    }
-                }
-                ID_BTN_MACRO_CANCEL | IDCANCEL_CMD => close_macro_editor(hwnd),
-                _ => {}
-            }
-            LRESULT(0)
-        }
-        WM_CLOSE => {
-            close_macro_editor(hwnd);
-            LRESULT(0)
-        }
-        WM_DESTROY => {
-            MACRO_HWND.store(0, Ordering::Release);
-            LRESULT(0)
-        }
-        _ => DefWindowProcW(hwnd, msg, wparam, lparam),
-    }
-}
-
-/// Nhãn công tắt tự học — CÙNG chữ trên Windows/Linux/macOS (test `labels_match_linux_settings_panel`).
-pub const STYLE_CHECKBOX_LABEL: &str = "Tự học từ và cách sửa bạn hay dùng (chỉ trên máy này)";
-/// Nhãn nút xoá dữ liệu học — cùng chữ 3 nền tảng.
-pub const STYLE_CLEAR_LABEL: &str = "Xóa dữ liệu đã học";
-/// Hộp thoại xác nhận xoá — cùng nội dung 3 nền tảng.
-pub const STYLE_CLEAR_CONFIRM: &str = "Xóa toàn bộ từ, cặp sửa và số liệu Dream RSI đã học trên máy này? Việc này không hoàn tác được. Gõ tắt và từ điển EN của bạn được giữ nguyên.";
 
 /// Dòng số liệu dưới công tắt tự học (cùng định dạng 3 nền tảng): số mục đã học + Dream RSI.
 pub fn style_stats_text(
@@ -2006,6 +1790,17 @@ pub fn style_stats_text(
         base.push_str(&format!(" · SEL: {} lỗi đã sửa", rsi.sel_fixes));
     }
     base
+}
+
+/// Text của EDIT nhiều dòng dùng CRLF; bảng gõ tắt lưu LF.
+fn to_crlf(s: &str) -> String {
+    s.replace('\n', "\r\n")
+}
+
+/// Chuẩn hoá danh sách từ người dùng nhập: trim, bỏ dòng trống/`#`, lowercase,
+/// chỉ giữ chữ cái ASCII, khử trùng lặp (giữ thứ tự nhập).
+fn normalize_word_list(text: &str) -> Vec<String> {
+    textvn_config::doc::normalize_english_words(text)
 }
 
 /// Dòng mô tả dưới ô Chế độ theo chế độ đang chọn (0 = Tắt, 1 = Chỉ gợi ý, 2 = Tự sửa lỗi an toàn).
@@ -2826,11 +2621,13 @@ mod tests {
             ID_CHK_MATH,
             ID_BTN_STYLE_CLEAR,
             ID_LBL_STYLE_STATS,
-            ID_EDIT_MACROS,
+            ID_TAB_WORDS,
+            ID_EDIT_WORDS,
+            ID_LBL_WORDS_HINT,
             ID_RAD_TRIGGER_TAB,
             ID_RAD_TRIGGER_SPACE,
-            ID_BTN_MACRO_SAVE,
-            ID_BTN_MACRO_CANCEL,
+            ID_BTN_WORDS_SAVE,
+            ID_BTN_WORDS_CANCEL,
         ];
         let mut set = std::collections::HashSet::new();
         for id in ids {
@@ -3197,7 +2994,10 @@ mod tests {
         );
         // UI-HELP-2: Hướng dẫn RỘNG thay vì cao (chủ repo 2026-12-03) — bề rộng cố định đủ lớn.
         assert!(windows.contains("cxWidth: HELP_DIALOG_WIDTH_DLU"));
-        const { assert!(HELP_DIALOG_WIDTH_DLU >= 400) };
+        #[cfg(windows)]
+        const {
+            assert!(HELP_DIALOG_WIDTH_DLU >= 400)
+        };
         assert!(
             windows.contains("Mở thư mục tệp ZIP"),
             "Windows kết quả chẩn đoán phải có nút Mở thư mục tệp ZIP"
@@ -3272,8 +3072,7 @@ mod tests {
         let row = [
             (ID_BTN_HELP, "Hướng dẫn"),
             (ID_BTN_ABOUT, "Thông tin"),
-            (ID_BTN_MACROS, "Gõ tắt..."),
-            (ID_BTN_ENGLISH, "Từ điển EN..."),
+            (ID_BTN_MACROS, "Gõ tắt & Từ điển..."),
             (ID_BTN_DEFAULT, "Mặc định"),
             (ID_BTN_CLOSE, "Ẩn vào khay"),
             (ID_BTN_EXIT, "Thoát"),
