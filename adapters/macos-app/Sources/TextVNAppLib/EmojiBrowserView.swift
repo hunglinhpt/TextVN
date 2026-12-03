@@ -60,13 +60,15 @@ final class EmojiBrowserModel: ObservableObject {
     private func cstrItemGlyph(_ v: inout ime_emoji_view_v1, _ k: Int) -> String {
         withUnsafeBytes(of: v.items) { raw in
             let items = raw.bindMemory(to: ime_emoji_item_v1.self)
-            withUnsafeBytes(of: items[k].glyph) { cstrBytes($0) }
+            let g = items[k].glyph
+            return withUnsafeBytes(of: g) { cstrBytes($0) }
         }
     }
     private func cstrItemShort(_ v: inout ime_emoji_view_v1, _ k: Int) -> String {
         withUnsafeBytes(of: v.items) { raw in
             let items = raw.bindMemory(to: ime_emoji_item_v1.self)
-            withUnsafeBytes(of: items[k].shortcode) { cstrBytes($0) }
+            let s = items[k].shortcode
+            return withUnsafeBytes(of: s) { cstrBytes($0) }
         }
     }
     private func cstrDetail(_ d: inout ime_emoji_detail_v1) -> (String, String, String) {
