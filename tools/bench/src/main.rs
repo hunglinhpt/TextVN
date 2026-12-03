@@ -8,6 +8,7 @@
 //! ```
 //!
 //! Ngân sách (P0-3 §3.3 / PLAN §3.3): `ime_key` p99 < 0.5 ms, `resolve` p99 < 2 ms.
+//! PERF-3 (P0-9): `session_event` (phím OS ⇒ commands — phần TextVN đầu-cuối) p99 ≤ 1 ms tuyệt đối.
 //! Số đo bằng `std::time::Instant`, lấy **p50/p99** (không trung bình — tail mới quan trọng).
 //! Không dùng criterion để giữ 0 dependency (`cargo deny` + CI 3 OS).
 
@@ -209,6 +210,9 @@ fn bench_session_event(iters: usize) -> Measurement {
 
 /// P0-6 §9: `session_event` p99 được phép hơn `ime_key` p99 tối đa 10 µs.
 const SESSION_EVENT_EXTRA_P99_NS: u128 = 10_000;
+/// PERF-3 (P0-9): ngân sách TUYỆT ĐỐI đầu-cuối phần TextVN — sự kiện phím OS ⇒ commands của
+/// session: p99 ≤ 1 ms (1_000_000 ns), gate theo mọi target (không phụ thuộc máy).
+const SESSION_EVENT_P99_ABS_NS: u128 = 1_000_000;
 
 /// Ngân sách TƯƠNG ĐỐI của session (P0-6 §9) — so trong cùng lượt đo nên không cần baseline.
 fn check_session_budget(fresh: &[Measurement], lines: &mut Vec<String>, fails: &mut Vec<String>) {
@@ -218,14 +222,22 @@ fn check_session_budget(fresh: &[Measurement], lines: &mut Vec<String>, fails: &
         return;
     };
     let limit = key.p99_ns + SESSION_EVENT_EXTRA_P99_NS;
+    let abs = SESSION_EVENT_P99_ABS_NS;
     lines.push(format!(
-        "  {:<22} p50 {:>8} ns · p99 {:>9} ns / ngân sách P0-6 §9: ≤ ime_key p99 + 10 µs = {limit} ns",
+        "  {:<22} p50 {:>8} ns · p99 {:>9} ns / ngân sách P0-6 §9: ≤ ime_key p99 + 10 µs = {limit} ns · PERF-3: ≤ 1 ms = {abs} ns",
         sess.name, sess.p50_ns, sess.p99_ns
     ));
     if sess.p99_ns > limit {
         fails.push(format!(
             "session_event: p99 {} ns VƯỢT ngân sách P0-6 §9 ({limit} ns = ime_key p99 {} + 10 µs)",
             sess.p99_ns, key.p99_ns
+        ));
+    }
+    // PERF-3: gate tuyệt đối đầu-cuối phần TextVN (mọi OS/target).
+    if sess.p99_ns > abs {
+        fails.push(format!(
+            "session_event: p99 {} ns VƯỢT ngân sách TUYỆT ĐỐI PERF-3 {abs} ns (1 ms)",
+            sess.p99_ns
         ));
     }
 }
