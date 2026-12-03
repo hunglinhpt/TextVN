@@ -125,6 +125,9 @@ private:
     static void driveOpGhost(void *ctx, const char *utf8, size_t len, int afterKeyup);
     static void driveOpAssistShow(void *ctx, const char *items, size_t len, uint32_t count);
     static void driveOpAssistHide(void *ctx);
+    /* EMOJI-6c: bảng emoji inline (gõ ':') qua AuxDown — chỉ hiển thị, không tương tác. */
+    static void driveOpEmojiInlineShow(void *ctx, const char *items, size_t len, uint32_t sel);
+    static void driveOpEmojiInlineHide(void *ctx);
     static void driveOpTimerStart(void *ctx, uint32_t id, uint32_t ms);
     static void driveOpTimerCancel(void *ctx, uint32_t id);
     static void driveOpMode(void *ctx, int viOn);
@@ -147,6 +150,7 @@ private:
     lc_config_state assistStateWatch_{};
     bool assistUiShowing_ = false;
     bool previewShowing_ = false;
+    bool emojiInlineShowing_ = false;
     fcitx::FactoryFor<TextVNState> factory_;
     std::unique_ptr<fcitx::SimpleAction> modeAction_;
     std::unique_ptr<fcitx::SimpleAction> settingsAction_;

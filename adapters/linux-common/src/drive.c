@@ -177,6 +177,12 @@ uint32_t lc_drive_event(lc_drive *d, const ime_session_event_v1 *ev, const lc_dr
         case IME_SCMD_ASSIST_HIDE:
             if (ops->assist_hide) ops->assist_hide(ops->ctx);
             break;
+        case IME_SCMD_EMOJI_INLINE_SHOW:
+            if (ops->emoji_inline_show) ops->emoji_inline_show(ops->ctx, p, n, c->arg0);
+            break;
+        case IME_SCMD_EMOJI_INLINE_HIDE:
+            if (ops->emoji_inline_hide) ops->emoji_inline_hide(ops->ctx);
+            break;
         case IME_SCMD_TIMER_START:
             if (ops->timer_start) ops->timer_start(ops->ctx, c->arg0, c->arg1);
             break;

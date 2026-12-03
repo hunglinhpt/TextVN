@@ -227,6 +227,15 @@ impl Tip_Impl {
                 }
             }));
         }
+        // EMOJI-6b: click chọn mục trên bảng emoji inline → EmojiAccept vào session.
+        {
+            let weak = Rc::downgrade(&shared);
+            shared.emoji_inline.set_accept_sink(Box::new(move |idx| {
+                if let Some(shared) = weak.upgrade() {
+                    crate::edit_session::handle_emoji_inline_accept(&shared, idx);
+                }
+            }));
+        }
         shared.config_seen.set(ipc.config_version());
 
         let sink: ITfKeyEventSink = KeySink::new(shared.clone()).into();

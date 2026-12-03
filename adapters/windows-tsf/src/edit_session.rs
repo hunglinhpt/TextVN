@@ -140,6 +140,8 @@ pub struct TsfShared {
     pub ghost_on_key_up: Cell<Option<u32>>,
     /// P12: Bảng chọn Emoji nhẹ (Direct2D/DirectWrite màu thật, không cướp focus).
     pub emoji_picker: crate::emoji_picker::EmojiPicker,
+    /// EMOJI-6b: bảng gợi ý emoji inline khi gõ `:` (vẽ từ SessionCommand 17/18).
+    pub emoji_inline: crate::emoji_inline::InlineEmojiPopup,
     /// Ngữ cảnh TSF khi mở Emoji Picker (dùng cho callback click chuột).
     pub emoji_ctx: RefCell<Option<ITfContext>>,
     /// Lỗi/câu/caret của overlay đang hiện (AS-031 · A2). `None` = overlay tắt.
@@ -175,6 +177,7 @@ impl TsfShared {
             ghost: crate::ghost::GhostText::new(),
             ghost_on_key_up: Cell::new(None),
             emoji_picker: crate::emoji_picker::EmojiPicker::new(),
+            emoji_inline: crate::emoji_inline::InlineEmojiPopup::new(),
             emoji_ctx: RefCell::new(None),
             assist: RefCell::new(None),
             assist_undo: RefCell::new(None),
@@ -582,6 +585,7 @@ impl ITfEditSession_Impl for EndCompositionSession_Impl {
 pub fn hide_assist_overlay(shared: &TsfShared) {
     shared.overlay.hide();
     shared.emoji_picker.hide();
+    shared.emoji_inline.hide();
     if let Ok(mut slot) = shared.emoji_ctx.try_borrow_mut() {
         *slot = None;
     }
@@ -2315,6 +2319,11 @@ fn drive_side_effects(
                 drive_show_assist(shared, ctx, ec, sentence, items, interactive)
             }
             C::AssistHide => drive_hide_assist(shared),
+            // EMOJI-6b: bảng emoji inline — session là nguồn, adapter chỉ vẽ/ẩn.
+            C::EmojiInlineShow { items, selected } => {
+                drive_show_emoji_inline(shared, ctx, ec, items, *selected)
+            }
+            C::EmojiInlineHide => shared.emoji_inline.hide(),
             // SF-17b-2: báo khay (StyleUpdate, AssistReport…) — luồng riêng, không chặn phím.
             C::Ipc(msg) => crate::ipc_client::send_command_async(msg.clone()),
             _ => {}
@@ -2428,6 +2437,53 @@ pub fn drive_hide_assist(shared: &TsfShared) {
     if let Ok(mut slot) = shared.drive_assist.try_borrow_mut() {
         *slot = None;
     }
+}
+
+/// EMOJI-6b: hiện/cập nhật bảng emoji inline dưới caret (neo bằng caret rect của ctx).
+#[cfg(windows)]
+fn drive_show_emoji_inline(
+    shared: &TsfShared,
+    ctx: &ITfContext,
+    ec: u32,
+    items: &[(&'static str, &'static str)],
+    selected: u8,
+) {
+    let Some(view) = crate::emoji_inline::InlineEmojiView::from_cmd(items, selected) else {
+        shared.emoji_inline.hide();
+        return;
+    };
+    let Some(anchor) = caret_anchor(ctx, ec, shared.tid) else {
+        shared.emoji_inline.hide();
+        return;
+    };
+    let a = (anchor.left, anchor.top, anchor.right, anchor.bottom);
+    // Click chuột không có edit cookie từ TSF — nhớ ctx để xin session khi accept.
+    *shared.emoji_ctx.borrow_mut() = Some(ctx.clone());
+    if shared.emoji_inline.is_visible() {
+        shared.emoji_inline.set_view(&view);
+    } else {
+        shared.emoji_inline.show(&view, a);
+    }
+}
+
+/// EMOJI-6b: click chọn một mục trên bảng inline — đưa `EmojiAccept` vào session
+/// rồi áp lệnh như một phím (chuột không có edit cookie nên tự xin session).
+#[cfg(windows)]
+pub(crate) fn handle_emoji_inline_accept(shared: &Rc<TsfShared>, idx: u32) {
+    let ctx = shared.emoji_ctx.borrow().clone();
+    let Some(ctx) = ctx else { return };
+    let cmds = match shared.drive.try_borrow_mut() {
+        Ok(mut d) => d
+            .session
+            .event(textvn_session::SessionEvent::EmojiAccept {
+                idx,
+                now_ms: shared.now_ms(),
+            })
+            .into_vec(),
+        Err(_) => return,
+    };
+    let session: ITfEditSession = DriveApplySession::new(shared.clone(), ctx.clone(), cmds).into();
+    let _ = request_sync_or_async(&ctx, shared.tid, &session);
 }
 
 /// SF-17b-2: hành động trên bảng Trợ lý (chọn gợi ý / Esc / hoàn tác) — trong edit session: chữ trước caret

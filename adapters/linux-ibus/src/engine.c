@@ -126,10 +126,14 @@ static void send_commit_utf8(TextVNIbusEngine *self, const char *utf8) {
 }
 
 /* Ẩn giao diện gợi ý Mode 1 */
+static void drive_op_emoji_inline_hide(void *ctx);
+
 static void clear_assist_ui(TextVNIbusEngine *self) {
+    drive_op_emoji_inline_hide(self);
     if (!self->assist_ui_showing) return;
     self->assist_ui_showing = FALSE;
     self->assist_candidate_count = 0;
+    self->emoji_inline_showing = FALSE;
     IBusEngine *engine = (IBusEngine *)self;
     if (self->lookup_table) {
         ibus_lookup_table_clear(self->lookup_table);
@@ -476,6 +480,7 @@ static void textvn_ibus_engine_init(TextVNIbusEngine *self) {
     g_object_ref_sink(self->lookup_table);
     self->assist_ui_showing = FALSE;
     self->assist_candidate_count = 0;
+    self->emoji_inline_showing = FALSE;
     sync_assist_state(self);
     consume_assist_ipc();
 
@@ -593,6 +598,7 @@ static void drive_op_assist_show(void *ctx, const char *items, size_t len, uint3
     IBusEngine *engine = (IBusEngine *)self;
     if (!self->lookup_table) return;
     hide_preview(self);
+    drive_op_emoji_inline_hide(self);
     ibus_lookup_table_clear(self->lookup_table);
     ibus_lookup_table_set_page_size(self->lookup_table, 3);
     guint shown = 0;
@@ -622,6 +628,54 @@ static void drive_op_assist_hide(void *ctx) {
 }
 
 static const lc_drive_ops *drive_ops(TextVNIbusEngine *self);
+
+/* EMOJI-6c: hiện bảng emoji inline qua AUXILIARY TEXT (chỉ hiển thị, không tương
+ * tác — session đã nuốt ↑↓/Enter/Tab/Esc; tránh xung phím số với lookup table).
+ * Mục đang chọn bọc 【】. Chuỗi vào: "glyph<US>shortcode" cách nhau '<RS>'. */
+#define EMOJI_INLINE_RS 0x1E
+#define EMOJI_INLINE_US 0x1F
+#define EMOJI_INLINE_MAX 9u
+
+static void drive_op_emoji_inline_show(void *ctx, const char *items, size_t len, uint32_t sel) {
+    TextVNIbusEngine *self = (TextVNIbusEngine *)ctx;
+    IBusEngine *engine = (IBusEngine *)self;
+    clear_assist_ui(self);
+    hide_preview(self);
+    GString *buf = g_string_new(NULL);
+    guint shown = 0;
+    size_t i = 0;
+    while (i < len && shown < EMOJI_INLINE_MAX) {
+        size_t end = i;
+        while (end < len && (unsigned char)items[end] != EMOJI_INLINE_RS) end++;
+        size_t us = i;
+        while (us < end && (unsigned char)items[us] != EMOJI_INLINE_US) us++;
+        if (us > i && us < end) {
+            if (buf->len > 0) g_string_append(buf, "   ");
+            if (shown == sel) g_string_append(buf, "ã"); /* 【 */
+            g_string_append_len(buf, items + i, (gssize)(us - i));
+            g_string_append_c(buf, ' ');
+            g_string_append_len(buf, items + us + 1, (gssize)(end - us - 1));
+            if (shown == sel) g_string_append(buf, "ã"); /* 】 */
+            shown++;
+        }
+        i = end + 1;
+    }
+    if (shown == 0) {
+        g_string_free(buf, TRUE);
+        drive_op_emoji_inline_hide(self);
+        return;
+    }
+    ibus_engine_update_auxiliary_text(engine, ibus_text_new_from_string(buf->str), TRUE);
+    g_string_free(buf, TRUE);
+    self->emoji_inline_showing = TRUE;
+}
+
+static void drive_op_emoji_inline_hide(void *ctx) {
+    TextVNIbusEngine *self = (TextVNIbusEngine *)ctx;
+    if (!self->emoji_inline_showing) return;
+    self->emoji_inline_showing = FALSE;
+    ibus_engine_hide_auxiliary_text((IBusEngine *)self);
+}
 
 typedef struct drive_timer_ref {
     TextVNIbusEngine *self;
@@ -699,6 +753,8 @@ static const lc_drive_ops *drive_ops(TextVNIbusEngine *self) {
     ops.ghost = drive_op_ghost;
     ops.assist_show = drive_op_assist_show;
     ops.assist_hide = drive_op_assist_hide;
+    ops.emoji_inline_show = drive_op_emoji_inline_show;
+    ops.emoji_inline_hide = drive_op_emoji_inline_hide;
     ops.timer_start = drive_op_timer_start;
     ops.timer_cancel = drive_op_timer_cancel;
     ops.mode = drive_op_mode;

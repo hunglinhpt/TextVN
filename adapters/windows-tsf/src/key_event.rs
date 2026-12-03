@@ -461,6 +461,8 @@ fn handle_key_up_drive(shared: &Rc<TsfShared>, ctx: Option<&ITfContext>, vk: u32
                 | textvn_session::SessionCommand::Ghost { .. }
                 | textvn_session::SessionCommand::AssistShow { .. }
                 | textvn_session::SessionCommand::AssistHide
+                | textvn_session::SessionCommand::EmojiInlineShow { .. }
+                | textvn_session::SessionCommand::EmojiInlineHide
                 | textvn_session::SessionCommand::Ipc(_)
         )
     });
