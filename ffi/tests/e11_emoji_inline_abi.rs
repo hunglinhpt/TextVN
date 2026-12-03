@@ -125,20 +125,57 @@ fn duong_esc_hide_va_enter_accept_qua_abi() {
         "Esc không được đi tiếp"
     );
 
-    // Mở lại bằng cụm mới (space rồi ':') rồi Enter (đã có query) ⇒ Commit glyph + HIDE + EatKey.
+    // Mở lại bằng cụm mới (space rồi ':'). REVIEW-6a CHAN-2: Enter CHƯA điều hướng thì
+    // KHÔNG nuốt (chat ':D' + Enter phải gửi tin nhắn) — Enter đi tiếp như phím thường.
     let mut out = type_str(s, " :fi", 6_000);
     assert!(
         has_kind(&out, IME_SCMD_EMOJI_INLINE_SHOW),
         "cụm ':' mới phải Show lại"
     );
     out = ime_session_out_v1::new();
-    key(s, 0x0D, 0, 9_000, &mut out); // VK_RETURN
-    assert!(has_kind(&out, IME_SCMD_COMMIT), "Enter phải Commit glyph");
+    key(s, 0x0D, 0, 9_000, &mut out); // VK_RETURN, chưa điều hướng
+    assert!(
+        !has_kind(&out, IME_SCMD_EAT_KEY) && has_kind(&out, IME_SCMD_FORWARD_KEY),
+        "Enter chưa điều hướng phải đi tiếp (không nuốt): {:?}",
+        cmds_of(&out).iter().map(|c| c.kind).collect::<Vec<_>>()
+    );
+    // Enter đi tiếp xuống engine: chữ ":fi" đang soạn được commit nguyên văn như gõ thường
+    // (chat gửi tin nhắn kèm ':fi'), KHÔNG chèn glyph emoji.
+    let commit_texts: Vec<String> = cmds_of(&out)
+        .iter()
+        .filter(|c| c.kind == IME_SCMD_COMMIT)
+        .map(|c| cmd_text(&out, c).to_string())
+        .collect();
+    assert!(
+        commit_texts
+            .iter()
+            .all(|t| !t.chars().any(|c| c > '\u{FFFF}')),
+        "Enter chưa điều hướng không được commit glyph emoji: {commit_texts:?}"
+    );
+
+    // Mở lại bằng cụm ':' mới (Enter trước đã ẩn bảng), rồi ↓ điều hướng ⇒ nuốt, Enter ⇒ Commit.
+    out = type_str(s, " :fi", 9_200);
+    assert!(
+        has_kind(&out, IME_SCMD_EMOJI_INLINE_SHOW),
+        "cụm ':' mới phải Show lại lần nữa"
+    );
+    out = ime_session_out_v1::new();
+    key(s, 0x28, 0, 9_500, &mut out); // VK_DOWN
+    assert!(has_kind(&out, IME_SCMD_EAT_KEY), "↓ phải nuốt");
+    out = ime_session_out_v1::new();
+    key(s, 0x0D, 0, 10_000, &mut out); // VK_RETURN sau điều hướng
+    assert!(
+        has_kind(&out, IME_SCMD_COMMIT),
+        "Enter sau điều hướng phải Commit glyph"
+    );
     assert!(
         has_kind(&out, IME_SCMD_EMOJI_INLINE_HIDE),
         "sau accept phải Hide"
     );
-    assert!(has_kind(&out, IME_SCMD_EAT_KEY), "Enter phải bị nuốt");
+    assert!(
+        has_kind(&out, IME_SCMD_EAT_KEY),
+        "Enter sau điều hướng phải bị nuốt"
+    );
 }
 
 #[test]
