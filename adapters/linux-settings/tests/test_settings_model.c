@@ -271,7 +271,7 @@ static void test_english_words_pnb(tv_paths *p) {
     ime_settings_string_free(text);
 
     /* P: macros vẫn còn nguyên sau khi lưu words (cùng một file config). */
-    assert(strstr(read_file(p->config), "\\\"macros\\\"") && "lưu words không được mất macros");
+    assert(strstr(read_file(p->config), "\"macros\"") && "lưu words không được mất macros");
     int space = -1;
     text = tv_macros_load(p, &space);
     assert(text && strstr(text, "cty = ") && "macros vẫn còn sau lưu words");
