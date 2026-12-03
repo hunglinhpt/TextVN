@@ -34,6 +34,7 @@ use windows::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress};
 use windows::Win32::UI::Controls::{NMHDR, TCS_TABS};
 #[cfg(windows)]
 use windows::Win32::UI::Input::KeyboardAndMouse::EnableWindow;
+#[cfg(windows)]
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 const SETTINGS_CLASS_NAME: &str = "TextVNSettingsDialogClass";
@@ -2795,8 +2796,7 @@ mod tests {
             "Quick Telex (cc→ch, nn→ng…)",
             "Gợi ý hoàn tất từ (Tab / Ctrl+Space)",
             "Gõ tắt cả khi tắt tiếng Việt",
-            "Gõ tắt...",
-            "Từ điển EN...",
+            "Gõ tắt & Từ điển...",
             STYLE_CHECKBOX_LABEL,
             STYLE_CLEAR_LABEL,
         ] {
