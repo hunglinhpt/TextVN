@@ -46,3 +46,10 @@ Closes review blocker CHAN-3 of PR #20: EMOJI-2/4 APIs now reach adapters throug
   picker committed theo OS, không gợi ý/idx sai ⇒ không đổi state, sau accept gõ tiếp không dính preedit cũ);
   `ffi/tests/e10_emoji_session_abi.rs` 3 P/N/B; `session/tests/invariants.rs` cover variant mới;
   verify header 2 chiều (IME_SEV_EMOJI_ACCEPT=12). Local: 79 suite ok, clippy 0, fmt clean.
+
+## Review round 4 (CHAN-4 + NIT)
+
+- CHAN-4: `picker_query_range` (core) — khoảng trắng/xuống dòng sau `:` ⇒ picker đóng ngay
+  (`: fi`, `:fi `, `vui :D ` đều đóng; `:` cuối và `:fi` vẫn mở). Test P/N/B mới
+  `core/tests/e8_emoji_picker.rs::chan4_khoang_trang_sau_colon_dong_picker`.
+- NIT: `emoji_accept_cmd` set `surrounding = None` sau khi sửa tài liệu (D12 không dùng chữ trước caret cũ).

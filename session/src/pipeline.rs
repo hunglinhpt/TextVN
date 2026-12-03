@@ -768,7 +768,8 @@ impl EngineHost {
         let committed = u16::try_from(tail.len() - self.preedit_overlap(&tail)).unwrap_or(u16::MAX);
         self.last_preedit.clear();
         self.composer.cancel(); // hủy phần đang preedit — glyph thay toàn bộ, không commit chữ thô
-                                // R2-167: Commit phải đúng TRƯỚC khi ẩn preedit.
+        self.surrounding = None; // NIT review: D12 không dùng chữ trước caret cũ sau khi đã sửa tài liệu
+                                 // R2-167: Commit phải đúng TRƯỚC khi ẩn preedit.
         if committed > 0 {
             out.push(C::DeleteBefore { chars: committed });
         }

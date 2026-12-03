@@ -1881,6 +1881,11 @@ impl Engine {
             if r[colon + 1..].iter().all(|c| c.is_ascii_digit()) && r[colon + 1..].len() >= 2 {
                 return None;
             }
+            // CHAN-4 (review EMOJI-2b): khoảng trắng/xuống dòng sau ':' ⇒ picker đóng ngay,
+            // không nuốt cả cụm " hom nay troi dep" thành query.
+            if r[colon + 1..].iter().any(|c| c.is_whitespace()) {
+                return None;
+            }
         }
         if colon > 0 && r[colon - 1].is_alphanumeric() {
             return None; // a:b, 12:30, std::fmt

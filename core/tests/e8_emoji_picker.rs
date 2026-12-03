@@ -203,3 +203,47 @@ fn bien_1_ky_tu_sau_colon_van_mo() {
     type_str(&mut e, &mut buf, ":f");
     assert_eq!(e.emoji_picker_query().as_deref(), Some("f"));
 }
+
+// ---------- CHAN-4 (review EMOJI-2b round 3): khoảng trắng sau ':' ⇒ picker đóng ----------
+
+#[test]
+fn chan4_khoang_trang_sau_colon_dong_picker() {
+    let mut e = engine();
+    let mut buf: Vec<char> = Vec::new();
+    type_str(&mut e, &mut buf, ": fi");
+    assert_eq!(
+        e.emoji_picker_query(),
+        None,
+        "': fi' (khoảng trắng sau :) phải đóng picker"
+    );
+
+    let mut e = engine();
+    let mut buf: Vec<char> = Vec::new();
+    type_str(&mut e, &mut buf, ":fi ");
+    assert_eq!(
+        e.emoji_picker_query(),
+        None,
+        "':fi ' (dấu cách cuối) phải đóng picker"
+    );
+
+    let mut e = engine();
+    let mut buf: Vec<char> = Vec::new();
+    type_str(&mut e, &mut buf, "vui :D ");
+    assert_eq!(
+        e.emoji_picker_query(),
+        None,
+        "':D ' (dấu cách sau emoticon) phải đóng picker, không để query 'D '"
+    );
+
+    // ':' cuối câu vẫn mở picker với query rỗng
+    let mut e = engine();
+    let mut buf: Vec<char> = Vec::new();
+    type_str(&mut e, &mut buf, "ghi :");
+    assert_eq!(e.emoji_picker_query().as_deref(), Some(""));
+
+    // ':fi' vẫn mở bình thường
+    let mut e = engine();
+    let mut buf: Vec<char> = Vec::new();
+    type_str(&mut e, &mut buf, ":fi");
+    assert_eq!(e.emoji_picker_query().as_deref(), Some("fi"));
+}
