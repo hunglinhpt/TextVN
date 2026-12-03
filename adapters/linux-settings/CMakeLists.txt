@@ -71,7 +71,7 @@ target_compile_options(textvn-settings-model PRIVATE ${TEXTVN_SETTINGS_WARN})
 target_link_libraries(textvn-settings-model PUBLIC textvn-linux-common ${TEXTVN_FFI_LIB} pthread dl m)
 
 if(TEXTVN_GTK_SRC)
-    add_executable(textvn-settings src/main.c ${TEXTVN_GTK_SRC})
+    add_executable(textvn-settings src/main.c src/emoji_browser_window.c ${TEXTVN_GTK_SRC})
     target_include_directories(textvn-settings PRIVATE ${TEXTVN_GTK_INCLUDE_DIRS})
     target_compile_definitions(textvn-settings PRIVATE TEXTVN_VERSION="${TEXTVN_VERSION}")
     target_compile_options(textvn-settings PRIVATE ${TEXTVN_SETTINGS_WARN} ${TEXTVN_GTK_CFLAGS_OTHER})

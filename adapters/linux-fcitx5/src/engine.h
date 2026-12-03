@@ -151,6 +151,7 @@ private:
     std::unique_ptr<fcitx::SimpleAction> modeAction_;
     std::unique_ptr<fcitx::SimpleAction> settingsAction_;
     std::unique_ptr<fcitx::SimpleAction> diagAction_;
+    std::unique_ptr<fcitx::SimpleAction> emojiAction_; // EMOJI-6e
 };
 
 class TextVNEngineFactory : public fcitx::AddonFactory {

@@ -11,6 +11,7 @@
 #include <string.h>
 
 #include "settings_window.h"
+#include "emoji_browser_window.h"
 
 #ifndef TEXTVN_VERSION
 #define TEXTVN_VERSION "dev"
@@ -30,8 +31,15 @@ static void on_action_diagnose(GSimpleAction *action, GVariant *param, gpointer 
     }
 }
 
+static gboolean g_run_emoji_browser = FALSE;
+
 static void on_app_activate(GtkApplication *app, gpointer user_data) {
     (void)user_data;
+    if (g_run_emoji_browser) {
+        /* EMOJI-6e: `textvn-settings --emoji` — mở Bảng Emoji đầy đủ thay vì bảng cài đặt. */
+        textvn_settings_show_emoji_browser(app);
+        return;
+    }
     GtkWidget *win = textvn_settings_window_create(app, g_custom_config);
     if (win) {
         gtk_window_present(GTK_WINDOW(win));
@@ -57,8 +65,11 @@ int main(int argc, char *argv[]) {
         } else if ((strcmp(argv[i], "--config") == 0 || strcmp(argv[i], "-c") == 0) &&
                    i + 1 < argc) {
             g_custom_config = argv[++i];
+        } else if (strcmp(argv[i], "--emoji") == 0) {
+            /* EMOJI-6e: Bảng Emoji đầy đủ (cũng là lệnh menu IBus/Fcitx5 gọi). */
+            g_run_emoji_browser = TRUE;
         } else if (strcmp(argv[i], "--help") == 0 || strcmp(argv[i], "-h") == 0) {
-            g_print("Cách dùng: textvn-settings [--config <config.json>] [--diagnose]\n");
+            g_print("Cách dùng: textvn-settings [--config <config.json>] [--diagnose] [--emoji]\n");
             return 0;
         }
     }
