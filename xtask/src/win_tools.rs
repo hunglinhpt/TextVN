@@ -1273,10 +1273,10 @@ fn manifest_mojibake(text: &str) -> bool {
             return true;
         }
     }
-    text.contains("á»") || text.contains("áº") || text.contains("Æ°")
+    text.contains("á»") || text.contains("áº") || text.contains("Æ°") // E145-FIXTURE: chuỗi đã-mojibake cố ý để phát hiện
 }
 
-/// Mô tả còn giữ dấu tiếng Việt? — port regex `[ăâđêôơưẠ-ỹ]` IGNORECASE.
+/// Mô tả còn giữ dấu tiếng Việt? — port regex `[ăâđêôơưẠ-ỹ]` IGNORECASE. // E145-FIXTURE
 fn contains_vietnamese(text: &str) -> bool {
     text.chars().any(|c| {
         let lc = c.to_lowercase().next().unwrap_or(c);

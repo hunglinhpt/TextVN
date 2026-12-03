@@ -40,7 +40,7 @@ Tiếng Việt · English (mục [English](#english) cuối trang)
 ### 4. Di sản Chuẩn UniKey 20 Năm & Tiện ích Văn phòng Hiện đại
 - **Chuẩn mực gõ dấu UniKey**: Đầy đủ các kiểu gõ Telex, VNI, VIQR, Simple Telex; hỗ trợ lựa chọn dấu cũ (`hòa`, `thủy`) hoặc dấu mới (`hoà`, `thuỷ`); chuẩn vần `uo` (`luong`/`uong` giữ nguyên, gõ `w` hoặc dấu mới thành `ươ`).
 - **Tiện ích Telex thông minh**: Gõ nhanh `[` / `]` thành `ơ` / `ư` nhưng bảo vệ tuyệt đối dấu ngoặc vuông trong lập trình (`arr[0]`, Markdown `- [ ] task`); gõ `a--b` thành gạch nối dài `a—b` nhưng giữ nguyên cờ lệnh code `--force`; gõ hoa thông minh `DD` → `Đ`; dead-key passthrough (`Ctrl+'`+`e` → `é`).
-- **Phím tắt chuyển mã thông minh Ctrl+Shift+F9**: Tự động chuyển đổi qua lại giữa Unicode, TCVN3, VNI, Unicode tổ hợp; tự động nhận diện bảng mã nguồn bị lỗi hiển thị (`Tiáº¿ng Viá»‡t` → `Tiếng Việt`); tự động sửa chuỗi gõ nhầm khi quên bật tiếng Việt (`tooi ddi hocj` → `tôi đi học`) trên cả 3 hệ điều hành.
+- **Phím tắt chuyển mã thông minh Ctrl+Shift+F9**: Tự động chuyển đổi qua lại giữa Unicode, TCVN3, VNI, Unicode tổ hợp; tự động nhận diện bảng mã nguồn bị lỗi hiển thị (`Tiáº¿ng Viá»‡t` → `Tiếng Việt`); tự động sửa chuỗi gõ nhầm khi quên bật tiếng Việt (`tooi ddi hocj` → `tôi đi học`) trên cả 3 hệ điều hành. <!-- E145-FIXTURE -->
 - **Bảng điều khiển đồng bộ 3 OS**: 100% nút bấm có biểu tượng và tooltip gợi ý; nút "Ẩn vào khay" và "Thoát" phân định rõ ràng; cửa sổ *Hướng dẫn* tích hợp nút **Thảo luận** (Discussions) và **Báo lỗi** (issue tracker `https://github.com/hunglinhpt/TextVN/issues`); tray tự động đăng ký TSF cho tài khoản mà không cần quyền quản trị (Admin/UAC).
 
 ---
@@ -62,7 +62,7 @@ Bảng so sánh đối đầu trực tiếp giữa TextVN và các bộ gõ truy
 | **Escape khôi phục nguyên phím đã gõ** | Nhấn Escape trả lại đúng chuỗi ký tự gốc tức thì | Không có hoặc chỉ hỗ trợ xoá cả câu |
 | **Chuyển đổi V/E toàn cục (Ctrl+Shift)** | Bộ dò tap chỉ quan sát (không ăn phím) + debounce chống lật đôi giữa tray và engine | Dễ xung đột lật đôi trạng thái hoặc bị Antivirus chặn |
 | **Tiện ích lập trình & soạn thảo** | Phím `[` `]` thành `ơ`/`ư` thông minh (bảo vệ `arr[0]`); `a--b` thành `a—b` (bảo vệ `--flag`); `DD` → `Đ` | Biến đổi mù quáng làm hỏng mã nguồn và cú pháp Markdown |
-| **Chuyển mã thông minh (Ctrl+Shift+F9)** | Tự động đoán mã nguồn lỗi (`Tiáº¿ng Viá»‡t` → `Tiếng Việt`), sửa lỗi gõ sai khi tắt IME (`tooi ddi hocj` → `tôi đi học`) | Chỉ chuyển mã clipboard thủ công cơ bản |
+| **Chuyển mã thông minh (Ctrl+Shift+F9)** | Tự động đoán mã nguồn lỗi (`Tiáº¿ng Viá»‡t` → `Tiếng Việt`), sửa lỗi gõ sai khi tắt IME (`tooi ddi hocj` → `tôi đi học`) | Chỉ chuyển mã clipboard thủ công cơ bản | <!-- E145-FIXTURE -->
 | **Quyền cài đặt & UAC** | Per-user HKCU, portable giải nén chạy ngay, không cần Admin/UAC | Đa số yêu cầu quyền Admin hoặc cài đặt vào Program Files |
 | **Tự sửa lỗi đăng ký (Ghost Registration)** | Tự phát hiện và cập nhật đường dẫn khi di chuyển thư mục | Báo lỗi hoặc phải gỡ ra cài lại thủ công |
 | **Chính sách riêng tư (G8)** | **100% Offline**, zero keylogging, không telemetry; tự tắt ở ô mật khẩu; mã nguồn mở minh bạch | Nhiều bộ gõ đóng mã nguồn, không có cam kết riêng tư minh bạch |
@@ -122,7 +122,7 @@ Bảng so sánh đối đầu trực tiếp giữa TextVN và các bộ gõ truy
 - Tuỳ chọn tắt riêng từng ứng dụng (per-app); tự tắt ở ô mật khẩu; 0% báo nhầm (FPR) trên tập kiểm thử 2.739 câu chuẩn mực.
 
 ### 5. Tiện Ích Chuyển Mã & Văn Phòng Đột Phá (P5)
-- Ctrl+Shift+F9 chuyển mã vùng bôi đen: TCVN3/VNI/Unicode tổ hợp → Unicode dựng sẵn, tự nhận diện bảng mã (`Tiáº¿ng Viá»‡t` → `Tiếng Việt`), gõ lại chữ gõ nhầm khi quên bật (`tooi ddi hocj` → `tôi đi học`) trên cả 3 hệ điều hành.
+- Ctrl+Shift+F9 chuyển mã vùng bôi đen: TCVN3/VNI/Unicode tổ hợp → Unicode dựng sẵn, tự nhận diện bảng mã (`Tiáº¿ng Viá»‡t` → `Tiếng Việt`), gõ lại chữ gõ nhầm khi quên bật (`tooi ddi hocj` → `tôi đi học`) trên cả 3 hệ điều hành. <!-- E145-FIXTURE -->
 - Khôi phục tiếng Anh thông minh: luật ngữ âm Việt + 103 từ Anh dễ nhầm + 116 thuật ngữ EN chuyên ngành + từ điển cá nhân.
 - Cơ chế bảo vệ: bảo vệ định danh camelCase, chuỗi nguyên văn trong ngoặc kép.
 
@@ -334,7 +334,7 @@ Tiếng Việt · English
 ### 4. 20-Year UniKey Heritage Standard & Modern Office Utilities
 - **UniKey Standard Tone Placement**: Comprehensive support for Telex, VNI, VIQR, and Simple Telex; old-style (`hòa`, `thủy`) vs new-style (`hoà`, `thuỷ`) diacritics; standard `uo` rhyme (`luong`/`uong` plain by default, explicit `w` produces `ươ`).
 - **Smart Telex Conveniences**: Fast `[` / `]` for `ơ` / `ư` with full protection for programming code brackets (`arr[0]`, Markdown `- [ ] task`); fast `a--b` for em-dash `a—b` while preserving CLI flags (`--force`); smart uppercase `DD` → `Đ`; dead-key passthrough (`Ctrl+'`+`e` → `é`).
-- **Smart Transcoding Shortcut Ctrl+Shift+F9**: Lossless bidirectional conversion between Unicode, TCVN3, VNI, and decomposed Unicode; automatic source charset detection (`Tiáº¿ng Viá»‡t` → `Tiếng Việt`); automatic retyping of mistyped text when the IME was off (`tooi ddi hocj` → `tôi đi học`) across all 3 platforms.
+- **Smart Transcoding Shortcut Ctrl+Shift+F9**: Lossless bidirectional conversion between Unicode, TCVN3, VNI, and decomposed Unicode; automatic source charset detection (`Tiáº¿ng Viá»‡t` → `Tiếng Việt`); automatic retyping of mistyped text when the IME was off (`tooi ddi hocj` → `tôi đi học`) across all 3 platforms. <!-- E145-FIXTURE -->
 - **Unified 3-OS Settings Panel**: Every button features an icon + hint tooltip; explicit "Hide to tray" vs "Quit" options; the *Help ("Hướng dẫn")* dialog integrates **Thảo luận** (Discussions) and **Báo lỗi** (Report Issue → issue tracker `https://github.com/hunglinhpt/TextVN/issues`); tray automatically self-registers TSF without requiring administrator privileges (Admin/UAC).
 
 ---
@@ -356,7 +356,7 @@ Direct head-to-head comparison between TextVN and legacy input engines (UniKey, 
 | **Raw Keystroke Restore (Escape)** | Pressing Escape immediately restores raw original keystrokes | Not supported or limited to full-sentence deletion |
 | **Global Mode Toggle (Ctrl+Shift)** | Observer-only modifier tap detector + debounce prevents double-toggling between tray and engine | Prone to double-toggle glitches or antivirus interception |
 | **Coding & Markdown Conveniences** | Smart `[` `]` for `ơ`/`ư` (protects `arr[0]`); `a--b` for `a—b` (protects `--flag`); `DD` → `Đ` | Blind transformation corrupts source code and Markdown syntax |
-| **Smart Transcoding (Ctrl+Shift+F9)** | Auto-detects broken charsets (`Tiáº¿ng Viá»‡t` → `Tiếng Việt`), fixes text typed with IME off (`tooi ddi hocj` → `tôi đi học`) | Basic manual clipboard transcoding only |
+| **Smart Transcoding (Ctrl+Shift+F9)** | Auto-detects broken charsets (`Tiáº¿ng Viá»‡t` → `Tiếng Việt`), fixes text typed with IME off (`tooi ddi hocj` → `tôi đi học`) | Basic manual clipboard transcoding only | <!-- E145-FIXTURE -->
 | **Installation Permissions & UAC** | Per-user HKCU, portable extract-and-run, zero Admin/UAC required | Mostly requires Admin privileges or Program Files installer |
 | **Ghost Registration Auto-Repair** | Automatically repairs registry paths when the executable folder is moved | Crashes, fails silently, or requires manual reinstall |
 | **Privacy Policy & Telemetry (G8)** | **100% Offline**, zero keylogging, zero telemetry; auto-off in password fields; transparent open-source code | Many closed-source tools lack clear, verifiable privacy audits |
@@ -416,7 +416,7 @@ Direct head-to-head comparison between TextVN and legacy input engines (UniKey, 
 - Per-application disable list; auto-off in password fields; verified 0% false alarms (FPR) on 2,739 clean benchmark sentences.
 
 ### 5. Smart Transcoding & Office Utilities (P5)
-- Ctrl+Shift+F9 selection transcoding: converts TCVN3/VNI/decomposed Unicode → Pre-composed Unicode with automatic source charset detection (`Tiáº¿ng Viá»‡t` → `Tiếng Việt`), re-types text typed with IME off (`tooi ddi hocj` → `tôi đi học`) across all 3 platforms.
+- Ctrl+Shift+F9 selection transcoding: converts TCVN3/VNI/decomposed Unicode → Pre-composed Unicode with automatic source charset detection (`Tiáº¿ng Viá»‡t` → `Tiếng Việt`), re-types text typed with IME off (`tooi ddi hocj` → `tôi đi học`) across all 3 platforms. <!-- E145-FIXTURE -->
 - Smart English restore: Vietnamese phonotactics + 103 confused English words + 116 technical terms + personal dictionary.
 - Protection mechanisms: camelCase identifiers, quoted strings preserved verbatim.
 

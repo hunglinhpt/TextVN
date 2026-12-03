@@ -914,12 +914,24 @@ void TextVNEngine::driveOpAssistHide(void *ctx) {
     if (self) self->clearAssistUI(st);
 }
 
-/* EMOJI-6c: bảng emoji inline qua AuxDown (chỉ hiển thị — session đã nuốt phím
- * điều hướng; tránh xung phím số với candidate list). Mục chọn bọc 【】.
+/* EMOJI-6c (REVIEW CHAN-2): bảng emoji inline qua CommonCandidateList DỌC native —
+ * session đã nuốt ↑↓/Enter/Tab/Esc và phím số nên không xung; click ứng viên => EmojiAccept.
  * Chuỗi vào: "glyph<US>shortcode" cách nhau '<RS>'. */
 static constexpr unsigned char EMOJI_INLINE_RS = 0x1E;
 static constexpr unsigned char EMOJI_INLINE_US = 0x1F;
 static constexpr uint32_t EMOJI_INLINE_MAX = 9;
+
+class DriveEmojiInlineCandidate : public fcitx::CandidateWord {
+public:
+    DriveEmojiInlineCandidate(std::string label, std::function<void()> onSelect)
+        : CandidateWord(fcitx::Text(std::move(label))), onSelect_(std::move(onSelect)) {}
+    void select(fcitx::InputContext *ic) override {
+        (void)ic;
+        if (onSelect_) onSelect_();
+    }
+private:
+    std::function<void()> onSelect_;
+};
 
 void TextVNEngine::driveOpEmojiInlineShow(void *ctx, const char *items, size_t len, uint32_t sel) {
     auto *st = static_cast<TextVNState *>(ctx);
@@ -929,7 +941,8 @@ void TextVNEngine::driveOpEmojiInlineShow(void *ctx, const char *items, size_t l
     try {
         self->clearAssistUI(st);
         self->hidePreview(st);
-        std::string label;
+        auto candList = std::make_unique<fcitx::CommonCandidateList>();
+        candList->setPageSize(EMOJI_INLINE_MAX);
         uint32_t shown = 0;
         size_t i = 0;
         while (i < len && shown < EMOJI_INLINE_MAX) {
@@ -938,12 +951,20 @@ void TextVNEngine::driveOpEmojiInlineShow(void *ctx, const char *items, size_t l
             size_t us = i;
             while (us < end && static_cast<unsigned char>(items[us]) != EMOJI_INLINE_US) us++;
             if (us > i && us < end) {
-                if (!label.empty()) label += "   ";
-                if (shown == sel) label += "ã"; /* 【 */
-                label.append(items + i, us - i);
-                label += ' ';
+                const uint32_t index = shown;
+                std::string label(items + i, us - i);
+                label += " :";
                 label.append(items + us + 1, end - us - 1);
-                if (shown == sel) label += "ã"; /* 】 */
+                label += ":";
+                candList->append(std::make_unique<DriveEmojiInlineCandidate>(
+                    std::move(label), [self, st, index]() {
+                        ime_session_event_v1 ev{};
+                        ev.abi_version = IME_SESSION_ABI_VERSION;
+                        ev.kind = IME_SEV_EMOJI_ACCEPT;
+                        ev.arg = index;
+                        lc_drive_event(&st->drive, &ev, &st->driveOps);
+                        self->driveOpEmojiInlineHide(st);
+                    }));
                 shown++;
             }
             i = end + 1;
@@ -952,7 +973,9 @@ void TextVNEngine::driveOpEmojiInlineShow(void *ctx, const char *items, size_t l
             self->driveOpEmojiInlineHide(st);
             return;
         }
-        st->ic->inputPanel().setAuxDown(fcitx::Text(label));
+        if (sel >= shown) sel = shown - 1;
+        candList->setCursorIndex(sel);
+        st->ic->inputPanel().setCandidateList(std::move(candList));
         st->ic->updateUserInterface(fcitx::UserInterfaceComponent::InputPanel);
         self->emojiInlineShowing_ = true;
     } catch (...) {
@@ -967,10 +990,12 @@ void TextVNEngine::driveOpEmojiInlineHide(void *ctx) {
     self->emojiInlineShowing_ = false;
     if (!st->ic || self->assistUiShowing_ || self->previewShowing_) return;
     try {
+        st->ic->inputPanel().setCandidateList(nullptr);
         st->ic->inputPanel().setAuxDown(fcitx::Text());
         st->ic->updateUserInterface(fcitx::UserInterfaceComponent::InputPanel);
     } catch (...) {
     }
+}
 }
 
 void TextVNEngine::driveOpTimerCancel(void *ctx, uint32_t id) {
