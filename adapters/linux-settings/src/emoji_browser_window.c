@@ -70,9 +70,14 @@ static void eb_refresh(EmojiBrowser *eb) {
     if (ime_emoji_picker_view(eb->picker, &v) != IME_OK || !v.open) return;
 
     /* Xoá con cũ của flow rồi đổ trang hiện (tối đa 70 mục = 10×7). */
+#if GTK_MAJOR_VERSION >= 4
+    while (gtk_flow_box_get_child_at_index(GTK_FLOW_BOX(eb->flow), 0) != NULL)
+        gtk_flow_box_remove(GTK_FLOW_BOX(eb->flow), gtk_flow_box_get_child_at_index(GTK_FLOW_BOX(eb->flow), 0));
+#else
     GList *children = gtk_container_get_children(GTK_CONTAINER(eb->flow));
     for (GList *l = children; l; l = l->next) gtk_widget_destroy(GTK_WIDGET(l->data));
     g_list_free(children);
+#endif
 
     for (uint32_t k = 0; k < v.count; ++k) {
         uint32_t idx = v.first_visible + k;
@@ -84,9 +89,13 @@ static void eb_refresh(EmojiBrowser *eb) {
         gtk_widget_set_tooltip_text(btn, short_);
         g_object_set_data(G_OBJECT(btn), "eb-idx", GUINT_TO_POINTER(idx));
         g_signal_connect(btn, "clicked", G_CALLBACK(eb_on_pick), eb);
+#if GTK_MAJOR_VERSION >= 4
+        gtk_flow_box_insert(GTK_FLOW_BOX(eb->flow), btn, -1); /* GTK4 tự bọc FlowBoxChild */
+#else
         GtkWidget *child = gtk_flow_box_child_new();
         gtk_container_add(GTK_CONTAINER(child), btn);
         gtk_flow_box_insert(GTK_FLOW_BOX(eb->flow), child, -1);
+#endif
     }
 
     /* Khung chi tiết mục đang chọn (nếu nằm trong trang hiện). */
@@ -112,9 +121,14 @@ static void eb_refresh(EmojiBrowser *eb) {
 
     /* Trạng thái tab đang chọn. */
     for (int i = 0; i < EB_CATS; ++i) {
+#if GTK_MAJOR_VERSION >= 4
+        if ((uint32_t)i == v.category) gtk_widget_add_css_class(eb->tabs[i], "suggested-action");
+        else gtk_widget_remove_css_class(eb->tabs[i], "suggested-action");
+#else
         GtkStyleContext *ctx = gtk_widget_get_style_context(eb->tabs[i]);
         if ((uint32_t)i == v.category) gtk_style_context_add_class(ctx, "suggested-action");
         else gtk_style_context_remove_class(ctx, "suggested-action");
+#endif
     }
 }
 
@@ -127,7 +141,11 @@ static void eb_switch_category(GtkButton *b, gpointer ud) {
 
 static void eb_search_changed(GtkSearchEntry *entry, gpointer ud) {
     EmojiBrowser *eb = ud;
+#if GTK_MAJOR_VERSION >= 4
+    const gchar *text = gtk_editable_get_text(GTK_EDITABLE(entry));
+#else
     const gchar *text = gtk_entry_get_text(GTK_ENTRY(entry));
+#endif
     if (!eb->picker || !eb->inst) return;
     /* Đồng bộ ô tìm qua ABI: xoá hết rồi gõ lại (một nguồn với mọi adapter). */
     while (eb->query[0]) {
@@ -144,6 +162,17 @@ static void eb_search_changed(GtkSearchEntry *entry, gpointer ud) {
     eb_refresh(eb);
 }
 
+#if GTK_MAJOR_VERSION >= 4
+static gboolean eb_scroll(GtkEventControllerScroll *c, double dx, double dy, gpointer ud) {
+    (void)c;
+    (void)dx;
+    EmojiBrowser *eb = ud;
+    int32_t rows = dy < 0 ? -1 : 1;
+    if (eb->picker) ime_emoji_picker_scroll(eb->picker, rows);
+    eb_refresh(eb);
+    return TRUE;
+}
+#else
 static gboolean eb_scroll(GtkWidget *w, GdkEventScroll *ev, gpointer ud) {
     (void)w;
     EmojiBrowser *eb = ud;
@@ -152,6 +181,15 @@ static gboolean eb_scroll(GtkWidget *w, GdkEventScroll *ev, gpointer ud) {
     eb_refresh(eb);
     return TRUE;
 }
+#endif
+
+#if GTK_MAJOR_VERSION >= 4
+static gboolean eb_on_close(GtkWindow *w, gpointer ud) {
+    eb_on_destroy(GTK_WIDGET(w), ud);
+    gtk_window_destroy(w);
+    return TRUE; /* đã tự đóng */
+}
+#endif
 
 static void eb_on_destroy(GtkWidget *w, gpointer ud) {
     (void)w;
@@ -183,7 +221,14 @@ void textvn_settings_show_emoji_browser(GtkApplication *app) {
     GtkWidget *root = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6);
     gtk_container_add(GTK_CONTAINER(eb->window), root);
 #endif
+#if GTK_MAJOR_VERSION >= 4
+    gtk_widget_set_margin_top(root, 8);
+    gtk_widget_set_margin_bottom(root, 8);
+    gtk_widget_set_margin_start(root, 8);
+    gtk_widget_set_margin_end(root, 8);
+#else
     gtk_container_set_border_width(GTK_CONTAINER(root), 8);
+#endif
 
     /* Tabs 8 nhóm — nhãn/icon sinh từ strings.toml (giống hệt Windows/macOS). */
     GtkWidget *tabbar = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 4);
@@ -239,8 +284,15 @@ void textvn_settings_show_emoji_browser(GtkApplication *app) {
     gtk_flow_box_set_max_children_per_line(GTK_FLOW_BOX(eb->flow), EB_COLS);
     gtk_flow_box_set_row_spacing(GTK_FLOW_BOX(eb->flow), 4);
     gtk_flow_box_set_column_spacing(GTK_FLOW_BOX(eb->flow), 4);
+#if GTK_MAJOR_VERSION >= 4
+    gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scroll), eb->flow);
+    GtkEventController *sc = gtk_event_controller_scroll_new(GTK_EVENT_CONTROLLER_SCROLL_VERTICAL);
+    g_signal_connect(sc, "scroll", G_CALLBACK(eb_scroll), eb);
+    gtk_widget_add_controller(scroll, sc);
+#else
     gtk_container_add(GTK_CONTAINER(scroll), eb->flow);
     g_signal_connect(scroll, "scroll-event", G_CALLBACK(eb_scroll), eb);
+#endif
     gtk_widget_set_size_request(scroll, 460, 340);
 #if GTK_MAJOR_VERSION >= 4
     gtk_box_append(GTK_BOX(body), scroll);
@@ -281,7 +333,11 @@ void textvn_settings_show_emoji_browser(GtkApplication *app) {
     gtk_box_pack_end(GTK_BOX(footer), doc, FALSE, FALSE, 0);
 #endif
 
+#if GTK_MAJOR_VERSION >= 4
+    g_signal_connect(eb->window, "close-request", G_CALLBACK(eb_on_close), eb);
+#else
     g_signal_connect(eb->window, "destroy", G_CALLBACK(eb_on_destroy), eb);
+#endif
 
     eb_refresh(eb);
 #if GTK_MAJOR_VERSION >= 4
