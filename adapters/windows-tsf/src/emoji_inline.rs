@@ -134,10 +134,10 @@ mod imp {
     };
     use windows::Win32::System::LibraryLoader::GetModuleHandleW;
     use windows::Win32::UI::WindowsAndMessaging::{
-        CreateWindowExW, DefWindowProcW, IsWindow, IsWindowVisible, LoadCursorW, RegisterClassExW,
-        SetTimer, SetWindowPos, ShowWindow, CS_HREDRAW, CS_VREDRAW, HWND_TOPMOST, IDC_ARROW,
-        MA_NOACTIVATE, SWP_NOACTIVATE, SWP_SHOWWINDOW, SW_HIDE, WM_DESTROY, WM_LBUTTONDOWN,
-        WM_MOUSEACTIVATE, WM_NCDESTROY, WM_PAINT, WM_TIMER, WNDCLASSEXW, WS_BORDER,
+        CreateWindowExW, DefWindowProcW, IsWindow, IsWindowVisible, KillTimer, LoadCursorW,
+        RegisterClassExW, SetTimer, SetWindowPos, ShowWindow, CS_HREDRAW, CS_VREDRAW, HWND_TOPMOST,
+        IDC_ARROW, MA_NOACTIVATE, SWP_NOACTIVATE, SWP_SHOWWINDOW, SW_HIDE, WM_DESTROY,
+        WM_LBUTTONDOWN, WM_MOUSEACTIVATE, WM_NCDESTROY, WM_PAINT, WM_TIMER, WNDCLASSEXW, WS_BORDER,
         WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
     };
     use windows::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_CXSCREEN, SM_CYSCREEN};
@@ -443,6 +443,7 @@ mod imp {
             let hwnd = self.hwnd.get();
             if !hwnd.0.is_null() && unsafe { IsWindow(Some(hwnd)).as_bool() } {
                 unsafe {
+                    let _ = KillTimer(Some(hwnd), TIMER_WATCHDOG);
                     let _ = ShowWindow(hwnd, SW_HIDE);
                 }
             }
