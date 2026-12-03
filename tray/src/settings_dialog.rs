@@ -1799,6 +1799,7 @@ fn to_crlf(s: &str) -> String {
     s.replace('\n', "\r\n")
 }
 
+#[cfg(windows)]
 fn read_window_text(hwnd: HWND) -> String {
     unsafe {
         let len = GetWindowTextLengthW(hwnd).max(0) as usize;
