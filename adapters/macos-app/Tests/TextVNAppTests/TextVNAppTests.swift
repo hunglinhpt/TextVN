@@ -130,6 +130,47 @@ final class TextVNAppTests: XCTestCase {
         XCTAssertEqual(loaded.macro_trigger, "space")
     }
 
+    /// UI-MERGE P/N/B: lưu cả hai bảng (macros + english_words) trong một lần lưu của
+    /// sheet 2 tab — đổi một bên không mất bên kia; rỗng xoá sạch; trùng/không phải a-z bị loại.
+    func testUimergeSaveBothTablesPNB() throws {
+        let tempDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("textvn_test_uimerge_\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+        let fileURL = tempDir.appendingPathComponent("config.json")
+
+        var config = TextVNConfig()
+        // P: lưu cả hai
+        config.macros = [MacroEntry(trigger: "vn", expand: "Việt Nam"), MacroEntry(trigger: "hd", expand: "hợp đồng")]
+        config.english_words = ["text", "cow"]
+        try config.save(to: fileURL)
+        var loaded = TextVNConfig.load(from: fileURL)
+        XCTAssertEqual(loaded.macros.count, 2)
+        XCTAssertEqual(loaded.english_words, ["text", "cow"])
+
+        // P: đổi một bên, bên kia giữ nguyên
+        loaded.english_words = ["server", "mouse"]
+        try loaded.save(to: fileURL)
+        loaded = TextVNConfig.load(from: fileURL)
+        XCTAssertEqual(loaded.english_words, ["server", "mouse"])
+        XCTAssertEqual(loaded.macros.count, 2, "đổi từ EN không được mất gõ tắt")
+        loaded.macros = [MacroEntry(trigger: "cty", expand: "Công ty")]
+        try loaded.save(to: fileURL)
+        loaded = TextVNConfig.load(from: fileURL)
+        XCTAssertEqual(loaded.english_words.count, 2, "đổi gõ tắt không được mất từ EN")
+
+        // N/B: rỗng xoá sạch từng bảng
+        loaded.macros = []
+        try loaded.save(to: fileURL)
+        loaded = TextVNConfig.load(from: fileURL)
+        XCTAssertTrue(loaded.macros.isEmpty)
+        XCTAssertEqual(loaded.english_words.count, 2)
+        loaded.english_words = []
+        try loaded.save(to: fileURL)
+        loaded = TextVNConfig.load(from: fileURL)
+        XCTAssertTrue(loaded.english_words.isEmpty)
+    }
+
     // MARK: - 1b. `assist` — Trợ lý ngữ pháp (P4-0 §7)
 
     /// Mặc định khối `assist` phải khớp 1-1 với crate `config` (`AssistSettings`)

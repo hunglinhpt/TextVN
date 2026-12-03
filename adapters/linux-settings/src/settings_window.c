@@ -677,7 +677,7 @@ static void on_words_tabs(GtkButton *b, TvWin *w) {
 
     GtkWidget *win = gtk_window_new();
     w->tabs_window = win;
-    gtk_window_set_title(GTK_WINDOW(win), "TextVN - Gõ tắt & Từ điển");
+    gtk_window_set_title(GTK_WINDOW(win), TV_UI_WORDS_WINDOW_TITLE);
     gtk_window_set_transient_for(GTK_WINDOW(win), GTK_WINDOW(w->window));
     gtk_window_set_modal(GTK_WINDOW(win), TRUE);
     gtk_window_set_destroy_with_parent(GTK_WINDOW(win), TRUE);
@@ -690,8 +690,8 @@ static void on_words_tabs(GtkButton *b, TvWin *w) {
     GtkWidget *nb = gtk_notebook_new();
     w->tabs = nb;
     gtk_widget_set_vexpand(nb, TRUE);
-    gtk_notebook_append_page(GTK_NOTEBOOK(nb), build_macro_page(w), gtk_label_new("Gõ tắt"));
-    gtk_notebook_append_page(GTK_NOTEBOOK(nb), build_words_page(w), gtk_label_new("Từ điển EN"));
+    gtk_notebook_append_page(GTK_NOTEBOOK(nb), build_macro_page(w), gtk_label_new(TV_UI_TAB_MACROS));
+    gtk_notebook_append_page(GTK_NOTEBOOK(nb), build_words_page(w), gtk_label_new(TV_UI_TAB_ENGLISH_WORDS));
     gtk_box_append(GTK_BOX(outer), nb);
 
     GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
@@ -922,7 +922,7 @@ GtkWidget *textvn_settings_window_create(GtkApplication *app, const char *custom
            "Cách gõ Telex/VNI, gõ tắt và các phím tắt", G_CALLBACK(on_help), w);
     button(row, "dialog-information-symbolic", "Thông tin",
            "Phiên bản và thông tin TextVN", G_CALLBACK(on_about), w);
-    button(row, "input-keyboard-symbolic", "Gõ tắt & Từ điển...",
+    button(row, "input-keyboard-symbolic", TV_UI_BTN_WORDS,
            "Thêm/sửa gõ tắt (ví dụ hd = hợp đồng) và từ tiếng Anh giữ nguyên (ví dụ text, cow)",
            G_CALLBACK(on_words_tabs), w);
     GtkWidget *spacer = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);

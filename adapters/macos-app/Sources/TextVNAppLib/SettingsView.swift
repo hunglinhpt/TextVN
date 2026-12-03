@@ -413,10 +413,10 @@ public struct SettingsView: View {
                                 Button {
                                     showWordsSheet = true
                                 } label: {
-                                    Label("Gõ tắt & Từ điển...", systemImage: "keyboard")
+                                    Label(UiStrings.btnWords, systemImage: "keyboard")
                                 }
                                 .font(.system(size: 11))
-                                .help("Gõ tắt (hd = hợp đồng) và từ tiếng Anh luôn giữ nguyên (text, cow) — 2 tab")
+                                .help(UiStrings.btnWordsHint)
                             }
                             // Nhãn khớp ui-spec §2 + Linux/Windows (F3-8; thay toggle
                             // "Bỏ dấu kiểu mới" cũ gây nghĩa ngược).
@@ -592,10 +592,10 @@ public struct WordsTabsSheet: View {
     public var body: some View {
         TabView(selection: $tab) {
             MacroEditorSheet(store: store)
-                .tabItem { Label("Gõ tắt", systemImage: "keyboard") }
+                .tabItem { Label(UiStrings.tabMacros, systemImage: "keyboard") }
                 .tag(0)
             EnglishWordsSheet(store: store)
-                .tabItem { Label("Từ điển EN", systemImage: "character.book.closed") }
+                .tabItem { Label(UiStrings.tabEnglishWords, systemImage: "character.book.closed") }
                 .tag(1)
         }
         .frame(width: 560, height: 480)

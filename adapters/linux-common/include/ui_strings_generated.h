@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // == GENERATED FILE — KHÔNG SỬA TAY ==
-// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0x94545a3c38e3b0d7) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
+// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0x091c9b7bf3c3f993) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
 // Đổi chữ/cài đặt: sửa nguồn TOML rồi chạy lại `cargo xtask gen-ui`; `cargo xtask check-ui` (CI) fail nếu lệch.
 /* Chữ UI & mô hình cài đặt dùng chung Windows/Linux/macOS (G22). Macro chuỗi/giá trị
  * (vd `TV_UI_ABOUT_TAGLINE "\n\n" TV_UI_ABOUT_DETAILS_0`) — không thêm tệp .c vào build. */
@@ -81,6 +81,16 @@
 #define TV_UI_SEL_NO_ISSUES "Không phát hiện lỗi chính tả hay ngữ pháp"
 
 #define TV_UI_CHK_EMOJI_INLINE "Gợi ý emoji khi gõ :"
+
+#define TV_UI_BTN_WORDS "Gõ tắt & Từ điển..."
+
+#define TV_UI_BTN_WORDS_HINT "Gõ tắt (hd = hợp đồng) và từ tiếng Anh luôn giữ nguyên (text, cow) — 2 tab"
+
+#define TV_UI_TAB_MACROS "Gõ tắt"
+
+#define TV_UI_TAB_ENGLISH_WORDS "Từ điển EN"
+
+#define TV_UI_WORDS_WINDOW_TITLE "TextVN - Gõ tắt & Từ điển"
 
 #define TV_UI_METHOD_VALUES_COUNT 4
 #define TV_UI_METHOD_VALUES_0 "telex"

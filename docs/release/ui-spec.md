@@ -26,7 +26,7 @@
 │ │ [ ] Khởi động cùng Windows            [x] Bật hội thoại này khi khởi động │
 │ │ [x] Dành Ctrl + Shift cho TextVN (tắt phím đổi bàn phím của Windows)  │ │
 │ └───────────────────────────────────────────────────────────────────┘ │
-│ [?Hướng dẫn] [ℹThông tin] [⌨Gõ tắt...] [✎Từ điển EN...] [↺Mặc định] [⬇Ẩn vào khay]¹ [⏻Thoát]¹ │
+│ [?Hướng dẫn] [ℹThông tin] [⌨Gõ tắt & Từ điển...] [↺Mặc định] [⬇Ẩn vào khay]¹ [⏻Thoát]¹ │
 └───────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -42,7 +42,7 @@ tuỳ chọn**; các hàng riêng của macOS (`Khởi động cùng OS`, `Gõ k
 
 > Quy tắc cứng cho nhãn dài (sự cố "gõ sa" 2026-10-03): **nhãn checkbox/radio luôn
 > chiếm trọn bề rộng cột** — không bao giờ thu hẹp để nhét thêm nút cùng hàng, vì ở
-> màn hình DPI nhỏ chữ sẽ bị cắt. Nút phụ (Từ điển EN...) đặt ở HÀNG NÚT dưới.
+> màn hình DPI nhỏ chữ sẽ bị cắt. (UI-MERGE 0.2.105: hai nút "Gõ tắt..." + "Từ điển EN..." đã gộp thành MỘT nút "Gõ tắt & Từ điển..." mở cửa sổ 2 tab — hàng nút chính còn 6 nút.)
 
 ## 2. Tuỳ chọn ↔ khoá cấu hình
 
@@ -61,8 +61,7 @@ tuỳ chọn**; các hàng riêng của macOS (`Khởi động cùng OS`, `Gõ k
 | Khởi động cùng Windows | `HKCU\…\Run\TextVN` | tắt |
 | Bật hội thoại này khi khởi động | `config.show_dialog_on_startup` | bật |
 | Dành Ctrl + Shift cho TextVN | `HKCU\Keyboard Layout\Toggle` (`Layout Hotkey`/`Language Hotkey` ≠ Ctrl + Shift) — cài đặt của Windows, không nằm trong config | bộ cài chọn sẵn |
-| Gõ tắt... | `config.macros[]`, `config.macro_trigger` (`tab`/`space`) | trống, Tab |
-| Từ điển EN... | `config.english_words[]` (chuẩn hoá trim/lowercase/a–z/dedupe — CÙNG quy tắc 3 nền tảng) | trống |
+| Gõ tắt & Từ điển... (UI-MERGE: 1 nút mở cửa sổ 2 tab) | tab 1 `config.macros[]`, `config.macro_trigger` (`tab`/`space`); tab 2 `config.english_words[]` (chuẩn hoá trim/lowercase/a–z/dedupe — CÙNG quy tắc 3 nền tảng) | trống, Tab |
 
 File: Windows `%APPDATA%\TextVN\`, macOS `~/Library/Application Support/TextVN/`, Linux `$XDG_CONFIG_HOME/TextVN/` (mặc định `~/.config/TextVN/`).
 
@@ -95,7 +94,9 @@ File: Windows `%APPDATA%\TextVN\`, macOS `~/Library/Application Support/TextVN/`
   About của menu bar cùng đọc `AppInfo.aboutMessage`).
 - **Cửa sổ "Hướng dẫn"** — tích hợp nút **[Chẩn đoán & xuất log]** nổi bật đầu tiên (Windows dùng `TaskDialogIndirect` dạng Command Links + `TDF_SIZE_TO_CONTENT` không bao giờ cắt nút ở mọi mức DPI; Linux GTK4/GTK3 tách hàng 1 `suggested-action`; macOS `NSAlert`), nút **[Cài & bật TSF]** (riêng Windows), **[Math & Science]**, **[Emoji]** (UI-HELP-2: mở `docs/EMOJI_GUIDE.md` — toàn bộ emoji + shortcode + emoticon, SINH từ danh mục, test `emoji_guide_doc` giữ đồng bộ), **[Thảo luận]** (`https://github.com/hunglinhpt/TextVN/discussions`) và **[Báo lỗi]** (`https://github.com/hunglinhpt/TextVN/issues`) trên cả 3 nền tảng (test `help_window_links_match_every_platform` đối chiếu đồng bộ). **Bố cục rộng thay vì cao** (UI-HELP-2, chủ repo 2026-12-03): Windows đặt `cxWidth` = `HELP_DIALOG_WIDTH_DLU` (420 DLU ≈ 630 px), macOS đưa nội dung vào `accessoryView` cuộn rộng 700 pt (các nút một hàng ngang), Linux GTK4/GTK3 cho nhãn tới `TV_HELP_MAX_WIDTH_CHARS` = 110 ký tự/dòng (hộp thông báo thường giữ 70). Sau khi chẩn đoán, hộp thoại kết quả hiển thị ngay phát hiện chính kèm **[Mở thư mục tệp ZIP]** (Windows/Linux; macOS tự mở Finder chọn sẵn tệp), **[Copy tóm tắt lỗi]** (Windows/macOS) và **[Mở trang báo lỗi]**.
 
-## 4. Cửa sổ Gõ tắt
+## 4. Cửa sổ "Gõ tắt & Từ điển" (UI-MERGE: 2 tab — tab 0 "Gõ tắt", tab 1 "Từ điển EN"; nhãn nút/tab từ `data/ui/strings.toml` qua `cargo xtask gen-ui` cho cả 3 OS)
+
+### 4.1 Tab Gõ tắt
 
 - Ô văn bản, mỗi dòng `gõ tắt = nội dung`; dòng trống / bắt đầu bằng `#` bỏ qua;
   `\n` = xuống dòng, `\\` = dấu `\`. Định dạng dùng chung: `config/src/macro_text.rs`.
@@ -108,15 +109,14 @@ File: Windows `%APPDATA%\TextVN\`, macOS `~/Library/Application Support/TextVN/`
 - "Gõ tắt cả khi tắt tiếng Việt": khi tắt VN, chữ đang gõ được giữ trong vùng soạn (gạch
   chân) tới hết từ để có thể bung gõ tắt — không xoá lùi chữ đã nằm trong ứng dụng.
 
-## 5. Cửa sổ Từ điển EN (cả 3 nền tảng, 0.2.13+)
+### 4.2 Tab Từ điển EN (cả 3 nền tảng, 0.2.13+)
 
 - Mỗi dòng một từ tiếng Anh; chỉ chữ a–z; `#` = ghi chú; chuẩn hoá lowercase + khử
   trùng lặp khi lưu (cùng quy tắc ở `tray::normalize_word_list`,
   `config::SettingsDoc::set_english_words_text` — một hành vi cho cả 3 UI).
 - Từ trong danh sách thắng mọi phỏng đoán engine (kể cả `cow`→`cơ`) — xem
   `docs/specs/language-detection.md` §2 cấp 6c.
-- Windows: nút hàng dưới → hộp thoại; Linux: nút hàng dưới → cửa sổ GTK; macOS:
-  nút cạnh "Gõ tắt..." → sheet. Lưu → broadcast reload ngay.
+- Lưu CẢ HAI tab một lần (một lần ghi `config.json`), đổi một tab không mất tab kia; hủy/lỗi không đổi gì (test P/N/B: `uimerge_save_both_tables_pnb` Rust + `test_english_words_pnb` C). Windows: nút hàng chính → hộp thoại 2 tab; Linux: nút hàng chính → cửa sổ GTK notebook; macOS: nút hàng chính → sheet TabView. Mở đúng tab đã chọn trước đó. Lưu → broadcast reload ngay.
 
 ## 6. Nhận diện EN/VI (không có UI riêng — hành vi engine)
 

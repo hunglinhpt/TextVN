@@ -105,7 +105,10 @@ const CBN_SELCHANGE: u32 = 1;
 
 // SF-9 (P0-6 §5b, G22): nhãn bảng mã, phương thức, trợ lý ngữ pháp, About & URL dùng chung từ `data/ui/strings.toml`.
 pub use crate::ui_strings_generated::ASSIST_MODE_HINTS;
-use crate::ui_strings_generated::{ABOUT_DETAILS, ABOUT_TAGLINE};
+use crate::ui_strings_generated::{
+    ABOUT_DETAILS, ABOUT_TAGLINE, BTN_WORDS, BTN_WORDS_HINT, TAB_ENGLISH_WORDS, TAB_MACROS,
+    WORDS_WINDOW_TITLE,
+};
 #[cfg(any(windows, test))]
 use crate::ui_strings_generated::{ASSIST_MODE_LABELS, CHARSET_LABELS, METHOD_LABELS};
 
@@ -121,7 +124,7 @@ hoặc Ctrl + Shift + Space, hoặc bấm biểu tượng V/E ở khay hệ th�
 Telex: aa=â  aw=ă  ee=ê  oo=ô  ow=ơ  uw=ư  dd=đ;  s f r x j = sắc huyền hỏi ngã nặng;  z = xoá dấu.\r\n\
 VNI: 1-5 = sắc huyền hỏi ngã nặng;  6 = mũ (â ê ô);  7 = móc (ơ ư);  8 = trăng (ă);  9 = đ;  0 = xoá dấu.\r\n\
 Quick Telex: cc=ch  gg=gi  kk=kh  nn=ng  qq=qu  pp=ph  tt=th.\r\n\r\n\
-Gõ tắt: bấm [Gõ tắt...], mỗi dòng ghi  gõ tắt = nội dung; khi gõ, nhập chữ tắt rồi nhấn Tab \
+Gõ tắt: bấm [Gõ tắt & Từ điển...], mỗi dòng ghi  gõ tắt = nội dung; khi gõ, nhập chữ tắt rồi nhấn Tab \
 (hoặc Space) để bung ra.\r\n\r\n\
 Ẩn vào khay: đóng cửa sổ này nhưng TextVN vẫn chạy nền (bộ gõ vẫn hoạt động); mở lại từ biểu \
 tượng ở khay. Thoát: tắt hẳn TextVN.\r\n\r\n\
@@ -787,13 +790,7 @@ const DIALOG_LAYOUT: [Ctl; 36] = [
     ),
     // UI-MERGE (P0-11 §4 phương án A): một nút "Gõ tắt & Từ điển..." thay cho hai nút
     // "Gõ tắt..." + "Từ điển EN..."; 6 nút giãn đều trên cùng một hàng (3 OS thống nhất).
-    ctl(
-        "BUTTON",
-        "\u{2328}  Gõ tắt & Từ điển...",
-        BTN,
-        (303, 735, 176, 48),
-        ID_BTN_MACROS,
-    ),
+    ctl("BUTTON", BTN_WORDS, BTN, (303, 735, 176, 48), ID_BTN_MACROS),
     ctl(
         "BUTTON",
         "\u{21BA}  Mặc định",
@@ -848,10 +845,7 @@ fn layout_dialog_controls(parent: HWND, dpi: i32) {
 const BUTTON_HINTS: [(isize, &str); 6] = [
     (ID_BTN_HELP, "Cách gõ Telex/VNI, gõ tắt và các phím tắt"),
     (ID_BTN_ABOUT, "Phiên bản và thông tin TextVN"),
-    (
-        ID_BTN_MACROS,
-        "Gõ tắt (hd = hợp đồng) và từ tiếng Anh luôn giữ nguyên (text, cow) — 2 tab",
-    ),
+    (ID_BTN_MACROS, BTN_WORDS_HINT),
     (
         ID_BTN_DEFAULT,
         "Đặt mọi tuỳ chọn về mặc định (không xoá gõ tắt)",
@@ -1421,7 +1415,7 @@ fn wordstabs_create_controls(hwnd: HWND, dpi: i32) {
             mask: TCIF_TEXT,
             ..Default::default()
         };
-        let t0 = w!("Gõ tắt");
+        let t0 = w(TAB_MACROS);
         item.pszText = PWSTR(t0.as_ptr() as *mut u16);
         unsafe {
             SendMessageW(
@@ -1431,7 +1425,7 @@ fn wordstabs_create_controls(hwnd: HWND, dpi: i32) {
                 Some(LPARAM(&item as *const _ as isize)),
             )
         };
-        let t1 = w!("Từ điển EN");
+        let t1 = w(TAB_ENGLISH_WORDS);
         item.pszText = PWSTR(t1.as_ptr() as *mut u16);
         unsafe {
             SendMessageW(
@@ -1613,7 +1607,7 @@ fn show_words_tabs_dialog(owner: HWND) {
         return;
     };
     let class_name = w(WORDSTABS_CLASS_NAME);
-    let title = w("TextVN - Gõ tắt & Từ điển");
+    let title = w(WORDS_WINDOW_TITLE);
     let h_instance: HINSTANCE = unsafe { GetModuleHandleW(None).unwrap_or_default() }.into();
     register_class(&class_name, Some(wordstabs_wnd_proc), h_instance);
     let dpi = system_dpi();
@@ -2801,7 +2795,6 @@ mod tests {
             "Quick Telex (cc→ch, nn→ng…)",
             "Gợi ý hoàn tất từ (Tab / Ctrl+Space)",
             "Gõ tắt cả khi tắt tiếng Việt",
-            "Gõ tắt & Từ điển...",
             STYLE_CHECKBOX_LABEL,
             STYLE_CLEAR_LABEL,
         ] {
@@ -2833,6 +2826,23 @@ mod tests {
         assert!(
             linux_all.contains(crate::ui_strings_generated::CHK_EMOJI_INLINE),
             "ui_strings_generated.h phải chứa đúng chuỗi nhãn"
+        // UI-MERGE: nhãn nút "Gõ tắt & Từ điển..." phải đi qua hằng sinh từ strings.toml ở cả
+        // Linux (TV_UI_BTN_WORDS) và macOS (UiStrings.btnWords) — không chép tay literal.
+        assert!(
+            linux.contains("TV_UI_BTN_WORDS"),
+            "Linux thiếu hằng TV_UI_BTN_WORDS"
+        );
+        assert!(
+            macos.contains("UiStrings.btnWords"),
+            "macOS thiếu hằng UiStrings.btnWords"
+        );
+        assert!(
+            linux.contains("TV_UI_TAB_MACROS") && linux.contains("TV_UI_TAB_ENGLISH_WORDS"),
+            "Linux thiếu hằng nhãn 2 tab"
+        );
+        assert!(
+            macos.contains("UiStrings.tabMacros") && macos.contains("UiStrings.tabEnglishWords"),
+            "macOS thiếu hằng nhãn 2 tab"
         );
     }
 
@@ -3098,7 +3108,7 @@ mod tests {
         assert!(!linux_win.contains("internet-discussion-symbolic"));
         assert!(!linux_win.contains("on_discuss"));
         // Hàng nút Windows vẫn đủ "Gõ tắt..." (hồi quy da4cdfe0).
-        assert!(windows.contains("Gõ tắt..."));
+        assert!(windows.contains(BTN_WORDS));
     }
 
     /// Hàng nút (0.2.72): mỗi nút có biểu tượng + gợi ý; "Ẩn vào khay" và "Thoát" không còn dễ
@@ -3109,7 +3119,7 @@ mod tests {
         let row = [
             (ID_BTN_HELP, "Hướng dẫn"),
             (ID_BTN_ABOUT, "Thông tin"),
-            (ID_BTN_MACROS, "Gõ tắt & Từ điển..."),
+            (ID_BTN_MACROS, BTN_WORDS),
             (ID_BTN_DEFAULT, "Mặc định"),
             (ID_BTN_CLOSE, "Ẩn vào khay"),
             (ID_BTN_EXIT, "Thoát"),
@@ -3122,12 +3132,18 @@ mod tests {
         };
         for (id, label) in row {
             let text = find(id).text;
-            let first = text.chars().next().unwrap();
-            assert!(!first.is_ascii(), "`{text}` thiếu biểu tượng đầu nhãn");
-            assert!(
-                text.split_once("  ").is_some_and(|(_, rest)| rest == label),
-                "{text}"
-            );
+            if id == ID_BTN_MACROS {
+                // UI-MERGE: nhãn nút đi qua hằng BTN_WORDS (strings.toml) — icon hiển thị
+                // riêng theo OS (Linux/Swift có icon native), Windows không hardcode icon.
+                assert_eq!(text, BTN_WORDS, "nút phải dùng hằng BTN_WORDS");
+            } else {
+                let first = text.chars().next().unwrap();
+                assert!(!first.is_ascii(), "`{text}` thiếu biểu tượng đầu nhãn");
+                assert!(
+                    text.split_once("  ").is_some_and(|(_, rest)| rest == label),
+                    "{text}"
+                );
+            }
             let hint = BUTTON_HINTS.iter().find(|(h, _)| *h == id).map(|(_, t)| *t);
             assert!(
                 hint.is_some_and(|t| t.chars().count() > 15),
@@ -3265,7 +3281,7 @@ mod tests {
             .iter()
             .find(|c| c.id == ID_BTN_MACROS)
             .unwrap();
-        assert!(words.text.contains("Gõ tắt & Từ điển"));
+        assert!(words.text.contains(BTN_WORDS));
     }
 }
 
