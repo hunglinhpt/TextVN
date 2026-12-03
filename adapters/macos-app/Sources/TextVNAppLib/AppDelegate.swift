@@ -9,6 +9,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, IpcServerDelega
 
     private var statusItem: NSStatusItem?
     private var settingsWindow: NSWindow?
+    /// EMOJI-6e: cửa sổ "Bảng Emoji đầy đủ".
+    private var emojiBrowserWindow: NSWindow?
     private let configStore = ConfigStore.shared
     private let ipcServer = IpcServer.shared
     private let autostartManager = AutostartManager.shared
@@ -327,6 +329,15 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, IpcServerDelega
         mathItem.state = configStore.config.math.enabled ? .on : .off
         menu.addItem(mathItem)
 
+        // 6c. EMOJI-6e: Bảng Emoji đầy đủ (toàn bộ nhóm + khung chi tiết + tài liệu).
+        let emojiBrowserItem = NSMenuItem(
+            title: "Bảng Emoji đầy đủ...",
+            action: #selector(openEmojiBrowser),
+            keyEquivalent: ""
+        )
+        emojiBrowserItem.target = self
+        menu.addItem(emojiBrowserItem)
+
         // 7. Cài đặt...
         let settingsItem = NSMenuItem(title: "Cài đặt...", action: #selector(openSettings), keyEquivalent: ",")
         settingsItem.target = self
@@ -494,6 +505,26 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, IpcServerDelega
 
     @objc public func openSettings() {
         showSettingsWindow()
+    }
+
+    /// EMOJI-6e: mở cửa sổ "Bảng Emoji đầy đủ" (SwiftUI `EmojiBrowserView` qua C ABI dùng chung).
+    @objc public func openEmojiBrowser() {
+        if emojiBrowserWindow == nil {
+            let hosting = NSHostingView(rootView: EmojiBrowserView())
+            let win = NSWindow(
+                contentRect: NSRect(origin: .zero, size: NSSize(width: 600, height: 480)),
+                styleMask: [.titled, .closable, .miniaturizable],
+                backing: .buffered,
+                defer: false
+            )
+            win.center()
+            win.title = "TextVN - Bảng Emoji đầy đủ"
+            win.contentView = hosting
+            win.isReleasedWhenClosed = false
+            emojiBrowserWindow = win
+        }
+        emojiBrowserWindow?.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
     }
 
     public func showSettingsWindow() {

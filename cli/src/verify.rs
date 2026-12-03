@@ -359,6 +359,7 @@ fn abi_constants() -> Vec<(&'static str, i64)> {
         ),
         ("IME_EPK_LAYOUT_GRID", IME_EPK_LAYOUT_GRID as i64),
         ("IME_EPK_LAYOUT_LIST", IME_EPK_LAYOUT_LIST as i64),
+        ("IME_EPK_LAYOUT_BROWSER", IME_EPK_LAYOUT_BROWSER as i64), // EMOJI-6e
         ("IME_EPK_KEY_ESCAPE", IME_EPK_KEY_ESCAPE as i64),
         ("IME_EPK_KEY_ENTER", IME_EPK_KEY_ENTER as i64),
         ("IME_EPK_KEY_TAB", IME_EPK_KEY_TAB as i64),
@@ -376,6 +377,7 @@ fn abi_constants() -> Vec<(&'static str, i64)> {
         ("IME_EPK_VIEW_MAX", IME_EPK_VIEW_MAX as i64),
         ("IME_EPK_TEXT_MAX", IME_EPK_TEXT_MAX as i64),
         ("IME_EPK_QUERY_MAX", IME_EPK_QUERY_MAX as i64),
+        ("IME_EPK_DETAIL_TEXT_MAX", IME_EPK_DETAIL_TEXT_MAX as i64), // EMOJI-6e
     ]
 }
 
@@ -481,6 +483,7 @@ fn abi_exports() -> Vec<&'static str> {
         "ime_emoji_picker_key",
         "ime_emoji_picker_pick",
         "ime_emoji_picker_view",
+        "ime_emoji_entry_detail", // EMOJI-6e
         // SF-6 (P0-6 §5): nhận diện ô nhập + đường dẫn socket IPC dùng chung 3 OS.
         "ime_field_is_terminal_linux",
         "ime_field_classify_linux",
@@ -1026,7 +1029,7 @@ pub fn run(header_path: &str, as_json: bool) -> Result<String, Vec<String>> {
         (
             "sizeof(ime_emoji_view_v1)",
             size_of::<ime_emoji_view_v1>(),
-            32 + 132 + 64 * 64,
+            32 + 132 + IME_EPK_VIEW_MAX * 64, // EMOJI-6e: VIEW_MAX = 70 (BROWSER 10×7)
         ),
         (
             "offsetof(ime_emoji_view_v1, query)",

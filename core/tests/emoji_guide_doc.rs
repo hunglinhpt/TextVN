@@ -8,7 +8,7 @@
 use std::fmt::Write as _;
 use std::path::PathBuf;
 
-use textvn_core::post::emoji_catalog::{fold_search_key, CATALOG, EMOTICONS};
+use textvn_core::post::emoji_catalog::{vi_display_keywords, CATALOG, EMOTICONS};
 
 fn repo_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..")
@@ -45,23 +45,6 @@ fn category_labels() -> Vec<(u8, String)> {
 /// Phần từ khoá có dấu: trường `vi` = "<có dấu> <bản bỏ dấu (có thể bỏ từ lặp / bị cắt ngắn)>" ⇒ chỉ giữ nửa có dấu cho dễ
 /// đọc. Nửa bỏ dấu bắt đầu ở từ ASCII đầu tiên bằng bản bỏ dấu của TỪ ĐẦU, khi mọi từ từ đó trở đi đều ASCII và nửa đầu có
 /// ít nhất một từ có dấu; không tìm được ⇒ giữ nguyên chuỗi.
-fn vi_display(vi: &str) -> String {
-    let t: Vec<&str> = vi.split_whitespace().collect();
-    let Some(first) = t.first().map(|w| fold_search_key(w)) else {
-        return String::new();
-    };
-    for k in 1..t.len() {
-        if t[k].is_ascii()
-            && fold_search_key(t[k]) == first
-            && t[..k].iter().any(|w| !w.is_ascii())
-            && t[k..].iter().all(|w| w.is_ascii())
-        {
-            return t[..k].join(" ");
-        }
-    }
-    vi.to_string()
-}
-
 fn cell(s: &str) -> String {
     s.replace('|', "\\|")
 }
@@ -113,7 +96,7 @@ offline, never records what you type, and turns itself off in password fields, t
                 "| {} | `:{}:` | {} | {} |",
                 e.glyph,
                 cell(e.shortcode),
-                cell(&vi_display(e.vi)),
+                cell(&vi_display_keywords(e.vi)),
                 cell(e.en)
             );
         }
@@ -160,12 +143,12 @@ fn emoji_guide_doc_pnb() {
     let labels = category_labels();
     assert!(!doc.contains(&format!("## {} (", labels[0].1)));
     // Biên: từ khoá chỉ hiện nửa có dấu; chuỗi không có bản bỏ dấu giữ nguyên.
-    assert_eq!(vi_display("cười vui cuoi vui"), "cười vui");
+    assert_eq!(vi_display_keywords("cười vui cuoi vui"), "cười vui");
     assert_eq!(
-        vi_display("xe lăn lối xe lăn xe lan loi"),
+        vi_display_keywords("xe lăn lối xe lăn xe lan loi"),
         "xe lăn lối xe lăn"
     );
-    assert_eq!(vi_display("100 điểm 100 diem"), "100 điểm");
-    assert_eq!(vi_display("fire lửa"), "fire lửa");
-    assert_eq!(vi_display(""), "");
+    assert_eq!(vi_display_keywords("100 điểm 100 diem"), "100 điểm");
+    assert_eq!(vi_display_keywords("fire lửa"), "fire lửa");
+    assert_eq!(vi_display_keywords(""), "");
 }

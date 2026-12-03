@@ -46,6 +46,7 @@ static int             s_base_assist = FALSE;
 #define PROP_MODE  "TextVN.InputMode"
 #define PROP_SETUP "TextVN.Setup"
 #define PROP_DIAG  "TextVN.Diagnose"
+#define PROP_EMOJI "TextVN.EmojiBrowser"  /* EMOJI-6e */
 
 /* ---- Tiện ích text ---- */
 
@@ -473,6 +474,15 @@ static void textvn_ibus_engine_init(TextVNIbusEngine *self) {
                                         TRUE, TRUE, PROP_STATE_UNCHECKED, NULL);
     g_object_ref_sink(self->diag_prop);
     ibus_prop_list_append(self->props, self->diag_prop);
+    /* EMOJI-6e: mục "Bảng Emoji đầy đủ" trong menu IBus property. */
+    self->emoji_prop = ibus_property_new(PROP_EMOJI, PROP_TYPE_NORMAL,
+                                         ibus_text_new_from_static_string("Bảng Emoji đầy đủ…"),
+                                         "face-smile",
+                                         ibus_text_new_from_static_string(
+                                             "Mở toàn bộ emoji theo nhóm (10×7) + khung chi tiết"),
+                                         TRUE, TRUE, PROP_STATE_UNCHECKED, NULL);
+    g_object_ref_sink(self->emoji_prop);
+    ibus_prop_list_append(self->props, self->emoji_prop);
 
     /* Trợ lý ngữ pháp (AS-060 / P4-6) */
     self->lookup_table = ibus_lookup_table_new(3, 0, TRUE, TRUE);
@@ -1095,6 +1105,10 @@ static void engine_property_activate(IBusEngine *engine, const gchar *name, guin
     }
     if (g_strcmp0(name, PROP_DIAG) == 0) {
         launch_settings_arg("--diagnose");
+        return;
+    }
+    if (g_strcmp0(name, PROP_EMOJI) == 0) {
+        launch_settings_arg("--emoji");
         return;
     }
     IBUS_ENGINE_CLASS(textvn_ibus_engine_parent_class)->property_activate(engine, name, state);

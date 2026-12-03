@@ -37,6 +37,7 @@ struct _TextVNIbusEngine {
     IBusProperty         *mode_prop;
     IBusProperty         *setup_prop;
     IBusProperty         *diag_prop;
+    IBusProperty         *emoji_prop; /* EMOJI-6e */
 
     /* Bảng gợi ý Trợ lý do session phát (`drive_op_assist_show`). */
     IBusLookupTable      *lookup_table;
