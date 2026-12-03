@@ -243,6 +243,73 @@ pub fn undo_valid(applied_ms: u64, now_ms: u64) -> bool {
 }
 
 // ---------------------------------------------------------------------------
+// ASSIST-IDLE-2 (chủ repo 2026-12-03): "người gõ nhanh có thể ở mức nửa giây" — thời gian dừng gõ trước khi hiện
+// gợi ý theo NHỊP GÕ của chính người dùng. Một nguồn cho 3 OS (session phát `TimerStart`). Chỉ đo khoảng thời gian
+// giữa các phím (không nội dung — G8), chỉ trong bộ nhớ.
+// ---------------------------------------------------------------------------
+
+/// Thời gian dừng gõ ngắn nhất (người gõ nhanh): nửa giây.
+pub const IDLE_MS_FAST: u32 = 500;
+/// Số khoảng cách phím gần nhất dùng để đo nhịp.
+pub const RHYTHM_GAPS: usize = 16;
+/// Cần ít nhất chừng này khoảng cách mới tin nhịp (trước đó dùng mức cấu hình — 1 s).
+pub const RHYTHM_MIN_SAMPLES: usize = 8;
+/// Khoảng nghỉ dài hơn mức này là lúc suy nghĩ, không phải nhịp gõ — bỏ qua.
+pub const RHYTHM_PAUSE_IGNORE_MS: u64 = 1_500;
+/// Dừng gõ = `RHYTHM_FACTOR` × khoảng cách phím điển hình (≈ 4 phím "bỏ lỡ").
+pub const RHYTHM_FACTOR: u32 = 4;
+
+/// Nhịp gõ: vòng tròn `RHYTHM_GAPS` khoảng cách gần nhất (ms), không cấp phát.
+#[derive(Debug, Clone, Default)]
+pub struct TypingRhythm {
+    gaps: [u32; RHYTHM_GAPS],
+    len: usize,
+    next: usize,
+    last_ms: Option<u64>,
+}
+
+impl TypingRhythm {
+    /// Ghi nhận một phím gõ chữ/xoá lúc `now_ms`. Khoảng nghỉ dài (suy nghĩ) và đồng hồ lùi / trùng mốc bị bỏ qua.
+    pub fn note(&mut self, now_ms: u64) {
+        if let Some(last) = self.last_ms {
+            if now_ms > last {
+                let gap = now_ms - last;
+                if gap <= RHYTHM_PAUSE_IGNORE_MS {
+                    self.gaps[self.next] = gap as u32;
+                    self.next = (self.next + 1) % RHYTHM_GAPS;
+                    self.len = (self.len + 1).min(RHYTHM_GAPS);
+                }
+            }
+        }
+        self.last_ms = Some(now_ms);
+    }
+
+    /// Khoảng cách phím điển hình (trung vị) — `None` khi chưa đủ mẫu.
+    #[must_use]
+    pub fn median_gap(&self) -> Option<u32> {
+        if self.len < RHYTHM_MIN_SAMPLES {
+            return None;
+        }
+        let mut buf = self.gaps;
+        let s = &mut buf[..self.len];
+        s.sort_unstable();
+        Some(s[self.len / 2])
+    }
+}
+
+/// Thời gian dừng gõ trước khi hiện gợi ý: `RHYTHM_FACTOR` × nhịp điển hình, kẹp trong [`IDLE_MS_FAST`, `configured`].
+/// Chưa đủ mẫu ⇒ `configured` (mặc định 1 s). `configured` ≤ `IDLE_MS_FAST` ⇒ giữ nguyên `configured`.
+#[must_use]
+pub fn adaptive_idle_ms(configured: u32, median_gap: Option<u32>) -> u32 {
+    match median_gap {
+        Some(g) if configured > IDLE_MS_FAST => g
+            .saturating_mul(RHYTHM_FACTOR)
+            .clamp(IDLE_MS_FAST, configured),
+        _ => configured,
+    }
+}
+
+// ---------------------------------------------------------------------------
 // SF-10 mục 2b-1: kiểm câu + luật lọc MỘT nguồn (trước đây TSF `check_text*`, Linux
 // `lc_assist_filter_auto_capitalize` + đếm từ tay, macOS `filterAutoCapitalizeConflicts` + đếm từ).
 // ---------------------------------------------------------------------------

@@ -3199,7 +3199,9 @@ mod tests {
         assert!(windows.contains("cxWidth: HELP_DIALOG_WIDTH_DLU"));
         // Hằng chỉ tồn tại trên Windows (TaskDialog) — test này còn chạy trên Linux/macOS CI (E11).
         #[cfg(windows)]
-        const { assert!(HELP_DIALOG_WIDTH_DLU >= 400) };
+        const {
+            assert!(HELP_DIALOG_WIDTH_DLU >= 400)
+        };
         assert!(
             windows.contains("Mở thư mục tệp ZIP"),
             "Windows kết quả chẩn đoán phải có nút Mở thư mục tệp ZIP"

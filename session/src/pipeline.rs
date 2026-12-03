@@ -57,6 +57,8 @@ pub struct EngineHost {
     pending_fix: Option<crate::assist::PendingFix>,
     /// Bản tự sửa vừa áp (hoàn tác 1 bước — mục 2b-4).
     applied_fix: Option<crate::assist::AppliedFix>,
+    /// ASSIST-IDLE-2: nhịp gõ (khoảng cách giữa các phím, không nội dung — G8) để rút thời gian dừng gõ còn 0,5–1 s.
+    rhythm: crate::assist::TypingRhythm,
     /// SF-18: bảng gợi ý đang hiện — câu lúc kiểm + lỗi theo đúng thứ tự mục (`AssistAction::Select{index}`).
     shown: Option<ShownAssist>,
     /// Mốc thời gian (ms) của sự kiện đang xử lý — session đặt trước `key_down` (cửa sổ hoàn tác).
@@ -164,6 +166,7 @@ impl EngineHost {
             surrounding: None,
             pending_fix: None,
             applied_fix: None,
+            rhythm: crate::assist::TypingRhythm::default(),
             shown: None,
             now_ms: 0,
         }
@@ -650,10 +653,13 @@ impl EngineHost {
             return;
         }
         self.hide_assist(out);
-        let ms = self
+        // ASSIST-IDLE-2: người gõ nhanh đợi ngắn hơn (tới nửa giây) — nhịp đo từ chính các phím này (G8: chỉ mốc thời gian).
+        self.rhythm.note(self.now_ms);
+        let configured = self
             .assist
             .as_ref()
             .map_or(textvn_config::ASSIST_IDLE_MS_DEFAULT, |a| a.display.idle_ms);
+        let ms = crate::assist::adaptive_idle_ms(configured, self.rhythm.median_gap());
         out.push(C::TimerStart {
             id: crate::assist::TIMER_IDLE,
             ms,
