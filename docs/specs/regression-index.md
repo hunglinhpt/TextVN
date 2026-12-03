@@ -42,13 +42,13 @@
 | E35 | project-common-errors | `gate:.gitattributes` |
 | E36 | project-common-errors | `process:C -Werror (unused variable) — CI ci-linux/ci-deb/ci-aur build C với -Werror chặn` |
 | E37 | project-common-errors | `gate:xtask/src/preflight.rs` |
-| E38 | project-common-errors | `test:session/tests/assist.rs::r2_154_idle_arms_on_every_text_or_delete_key_when_vi_on` · `test:ffi/src/assist_policy_abi.rs::sf5_abi_idle_arms` |
+| E38 | project-common-errors | `test:session/tests/assist.rs::r2_154_idle_arms_on_every_text_or_delete_key_when_vi_on` · `test:ffi/src/assist_policy_abi.rs::sf5_abi_idle_arms` · `test:session/tests/e38_idle_ms_pnb.rs::e38_duong_va_bien_idle_ms_toi_timer_dung_gia_tri` · `test:session/tests/e38_idle_ms_pnb.rs::e38_am_phim_khong_go_chu_va_o_mat_khau_khong_hen_timer` |
 | E39 | project-common-errors | `process:script vá nhiều tệp phải all-or-nothing/idempotent; version-sync + AppStream gate kiểm bản trùng` |
 | E4 | project-common-errors | `process:API windows 0.61 (BOOL ở windows::core) — chặn bởi preflight clippy/check-linux` |
 | E40 | project-common-errors | `test:core/tests/readme_numbers.rs::readme_corpora_numbers_match_data_files` |
 | E41 | project-common-errors | `test:tray/src/settings_dialog.rs::button_row_has_icons_hints_and_no_tsf_button` |
 | E42 | project-common-errors | `test:assist/tests/syllable_spelling.rs::injected_tone_errors_are_caught` · `test:assist/tests/syllable_spelling.rs::clean_corpus_fpr_at_most_half_percent` |
-| E43 | project-common-errors | `test:tray/src/settings_dialog.rs::labels_match_linux_settings_panel` · `test:core/tests/learning_curve.rs::tu_rieng_duoc_hoc_roi_tab_hoan_tat_va_tiet_kiem_tang` |
+| E43 | project-common-errors | `test:tray/src/settings_dialog.rs::labels_match_linux_settings_panel` · `test:core/tests/learning_curve.rs::tu_rieng_duoc_hoc_roi_tab_hoan_tat_va_tiet_kiem_tang` · `test:core/tests/learning_curve.rs::tat_tu_hoc_thi_khong_ghi_tu_nao` |
 | E44 | project-common-errors | `gate:xtask/src/assist_tools.rs` |
 | E45 | project-common-errors | `test:adapters/windows-tsf/tests/non_text_focus_gate.rs::handle_key_gates_non_text_focus_before_requesting_an_edit_session` · `test:adapters/windows-tsf/src/compose.rs::non_text_window_classes_are_recognised` |
 | E46 | project-common-errors | `test:adapters/windows-tsf/src/compose.rs::hook_owned_yield_covers_whole_appdb_and_is_terminal` |
@@ -61,7 +61,7 @@
 | E52 | project-common-errors | `gate:xtask/src/preflight.rs` |
 | E53 | project-common-errors | `process:đổi struct FFI ⇒ cargo check --manifest-path fuzz/Cargo.toml; ci-shared fuzz job chặn` |
 | E54 | project-common-errors | `gate:.github/workflows/repo-hygiene.yml` |
-| E55 | project-common-errors | `test:core/tests/p11_math_toggle.rs::math_default_off_normal_typing_unchanged` |
+| E55 | project-common-errors | `test:core/tests/p11_math_toggle.rs::math_default_off_normal_typing_unchanged` · `test:core/tests/e55_math_keys_typed_pnb.rs::e55_duong_va_am_math_tat_hay_bat_deu_dem_mot_lan` · `test:core/tests/e55_math_keys_typed_pnb.rs::e55_am_khong_dem_key_up_phim_bom_chord_dieu_huong_khi_math_bat` · `test:core/tests/e55_math_keys_typed_pnb.rs::e55_bien_leader_bi_nuot_van_la_mot_phim_that` |
 | E56 | project-common-errors | `test:math/tests/engine_boundary_fca.rs::boundary_expands_vn_alias_can` · `test:core/tests/p11_math_toggle.rs::math_default_off_normal_typing_unchanged` |
 | E57 | project-common-errors | `test:core/tests/e57_math_sync.rs::e57a_backspace_syncs_math_word` · `test:math/tests/e57_word_sync_fca.rs::backspace_pops_word_buf` |
 | E58 | project-common-errors | `test:math/src/lexicon.rs::elements_symbols_resolve_as_alias` · `test:math/src/templates.rs::hpt_and_cases` |
