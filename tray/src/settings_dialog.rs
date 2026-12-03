@@ -2089,7 +2089,7 @@ const HELP_BTN_DIAG: i32 = 1004;
 const HELP_BTN_EMOJI: i32 = 1005;
 /// UI-HELP-2 (chủ repo 2026-12-03): cửa sổ Hướng dẫn RỘNG thay vì cao — bề rộng vùng nội dung TaskDialog (DLU, ~630 px ở
 /// 100 %). `TDF_SIZE_TO_CONTENT` cũ co hẹp hộp theo nút ⇒ ~2 000 ký tự hướng dẫn thành cột cao, mất cân đối.
-#[cfg(windows)]
+// Không cfg(windows): test kiểm tra ở mọi OS (E0425 trên macOS/Linux khi const chỉ có ở Windows).
 const HELP_DIALOG_WIDTH_DLU: u32 = 420;
 
 #[cfg(windows)]
