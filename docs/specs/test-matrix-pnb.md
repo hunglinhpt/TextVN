@@ -19,7 +19,7 @@
 | 1 | E24/E25 Fcitx5 xoá/khớp surrounding | ✓ | ✓ | ✓ | `adapters/linux-fcitx5/tests/*.cpp` | đủ sẵn (CI Linux) |
 | 1 | E1–E10, E12–E22, E27 | — | — | — | `process:` / `gate:` (preflight, CI, công cụ phát hành) | không áp P/N/B đơn vị |
 | 2 | E34 bigram bảng đóng sửa oan cụm hợp lệ | ✓ | ✓ nghĩa sống không báo | — (không có ngưỡng số) | `assist/tests/abnormal.rs::v41_*` | đủ sẵn |
-| 2 | E38 hẹn timer dừng gõ (Trợ lý) | ✓ | ✓ Enter/Esc/mũi tên, tắt tiếng Việt, ô mật khẩu | ✓ `idle_ms` 1 / `u32::MAX` / thiếu ⇒ 1000 tới đúng `TimerStart` | `session/tests/assist.rs::r2_154_*` + `session/tests/e38_idle_ms_pnb.rs` | xong (lô 2). **Câu hỏi mở**: `idle_ms = 0` (schema `minimum: 0`) ⇒ `TimerStart` 0 ms MỖI phím (kiểm + hiện ngay khi đang gõ, trái P9) — chủ repo chốt: 0 = tắt hay kiểm ngay |
+| 2 | E38 hẹn timer dừng gõ (Trợ lý) | ✓ | ✓ Enter/Esc/mũi tên, tắt tiếng Việt, ô mật khẩu | ✓ `idle_ms` 1 / `u32::MAX` / thiếu ⇒ 1000 tới đúng `TimerStart` | `session/tests/assist.rs::r2_154_*` + `session/tests/e38_idle_ms_pnb.rs` | xong (lô 2). **Chủ repo chốt 2026-12-03**: dừng gõ **1 giây** là đúng (không làm phiền; ≥ 2 giây là quá xa); người dùng không có giao diện để đổi nên ca `idle_ms = 0` không xảy ra — giữ nguyên, không sửa |
 | 2 | E42 recall dấu thanh không tự chứng minh | ✓ | ✓ FPR câu sạch | ✓ trần 0,5 % | `assist/tests/syllable_spelling.rs` | đủ sẵn |
 | 2 | E43 tự học P7 chạy thật | ✓ | ✓ tắt học thì không ghi | ✓ rác bàn phím, peek không tiêu thụ | `core/tests/learning_curve.rs` | đủ sẵn |
 | 2 | E45/E46/E49 TSF nhường ô không nhập / hook / X11 | ✓ | ✓ | ✓ ma trận 528 trạng thái | `adapters/windows-tsf/src/compose.rs`, `tests/non_text_focus_gate.rs` | đủ sẵn (Windows) |
