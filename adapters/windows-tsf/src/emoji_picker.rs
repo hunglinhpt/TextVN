@@ -290,7 +290,7 @@ impl EmojiPickerState {
 // =========================================================================
 
 #[cfg(windows)]
-mod win {
+pub(crate) mod win {
     use super::*;
     use std::cell::RefCell;
     use std::rc::Rc;
@@ -354,7 +354,7 @@ mod win {
 
     /// E66: nạp lười `d2d1.dll` từ System32 chỉ khi mở Emoji Picker — `textvn-tsf.dll`
     /// không kéo `d2d1.dll` vào mọi tiến trình host (an toàn cho Win10/11 Enterprise/VDI/sandbox).
-    fn lazy_d2d1_create_factory() -> Option<ID2D1Factory> {
+    pub(crate) fn lazy_d2d1_create_factory() -> Option<ID2D1Factory> {
         type FnType = unsafe extern "system" fn(
             D2D1_FACTORY_TYPE,
             *const GUID,
@@ -387,7 +387,7 @@ mod win {
     }
 
     /// E66: nạp lười `dwrite.dll` từ System32 chỉ khi mở Emoji Picker.
-    fn lazy_dwrite_create_factory() -> Option<IDWriteFactory> {
+    pub(crate) fn lazy_dwrite_create_factory() -> Option<IDWriteFactory> {
         type FnType = unsafe extern "system" fn(
             DWRITE_FACTORY_TYPE,
             *const GUID,

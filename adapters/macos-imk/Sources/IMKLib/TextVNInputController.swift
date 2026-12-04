@@ -78,6 +78,9 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
     private var sessionTimers: [UInt32: Timer] = [:]
     /// SF-16c: mục bảng Trợ lý do session cấp (`IME_SCMD_ASSIST_SHOW`) — chọn ⇒ `IME_SEV_ASSIST_ACTION`.
     private(set) var sessionAssist: [String] = []
+    /// EMOJI-6d: bảng emoji inline do session cấp (`IME_SCMD_EMOJI_INLINE_SHOW`) — chọn ⇒ `IME_SEV_EMOJI_ACCEPT`.
+    private(set) var sessionEmojiInline: [String] = []
+    private var sessionEmojiSelected: Int = 0
     /// SF-16c: kill-switch Trợ lý (D20) đã báo session gần nhất (nil = chưa báo).
     private var sessionAssistOn: Bool?
     /// Session đang điều khiển gõ (SF-16) — nhánh Trợ lý / chữ mờ của mã cũ nhường cho session.
@@ -479,6 +482,19 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
                 }
             case UInt32(IME_SCMD_ASSIST_HIDE):
                 hideSessionAssist()
+            case UInt32(IME_SCMD_EMOJI_INLINE_SHOW):
+                sessionEmojiInline = Self.emojiInlineLabels(cmd.text)
+                sessionEmojiSelected = Int(cmd.arg0)
+                if sessionEmojiInline.isEmpty {
+                    hideSessionEmojiInline()
+                } else {
+                    predictionPreview = nil
+                    sessionAssist.removeAll()
+                    candidatePanel?.update()
+                    candidatePanel?.show()
+                }
+            case UInt32(IME_SCMD_EMOJI_INLINE_HIDE):
+                hideSessionEmojiInline()
             case UInt32(IME_SCMD_TIMER_START):
                 startSessionTimer(id: cmd.arg0, ms: cmd.arg1)
             case UInt32(IME_SCMD_TIMER_CANCEL):
@@ -507,7 +523,23 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
 
     private func hideSessionAssist() {
         sessionAssist.removeAll()
-        if predictionPreview == nil { candidatePanel?.hide() }
+        hideSessionEmojiInline()
+    }
+
+    /// `IME_SCMD_EMOJI_INLINE_SHOW`: mỗi mục "glyph<US>shortcode" (cách nhau '<RS>') ⇒ nhãn "glyph shortcode".
+    static func emojiInlineLabels(_ text: String) -> [String] {
+        guard !text.isEmpty else { return [] }
+        return text.split(separator: "\u{1E}", omittingEmptySubsequences: true).map { item in
+            let parts = item.split(separator: "\u{1F}", maxSplits: 1, omittingEmptySubsequences: false)
+            if parts.count == 2 { return "\(parts[0]) \(parts[1])" }
+            return String(item)
+        }
+    }
+
+    private func hideSessionEmojiInline() {
+        sessionEmojiInline.removeAll()
+        sessionEmojiSelected = 0
+        if predictionPreview == nil && sessionAssist.isEmpty { candidatePanel?.hide() }
     }
 
     private func startSessionTimer(id: UInt32, ms: UInt32) {
@@ -1106,6 +1138,9 @@ private func clientTarget(_ sender: Any!) -> TextTarget? {
     }
 
     public override func candidates(_ sender: Any!) -> [Any]! {
+        if !sessionEmojiInline.isEmpty {
+            return sessionEmojiInline as [Any]
+        }
         if !sessionAssist.isEmpty {
             return sessionAssist as [Any]
         }
@@ -1126,6 +1161,14 @@ private func clientTarget(_ sender: Any!) -> TextTarget? {
     /// dự đoán ⇒ Dream RSI đếm như gõ Tab); mục Trợ lý = `IME_SASSIST_SELECT` (session sửa + học).
     private func sessionCandidateSelected(_ str: String, drv: SessionDriver, target: TextTarget) {
         let now = Self.nowMs(ProcessInfo.processInfo.systemUptime)
+        if !sessionEmojiInline.isEmpty, let idx = sessionEmojiInline.firstIndex(of: str) {
+            sendSurrounding(drv, target: target, nowMs: now)
+            if let cmds = drv.emojiAccept(index: UInt32(idx), nowMs: now) {
+                runSession(cmds, target: target)
+            }
+            hideSessionEmojiInline()
+            return
+        }
         if sessionAssist.isEmpty, let ghost = predictionPreview, str == Self.previewLabel(ghost) {
             predictionPreview = nil
             if let cmds = drv.key(down: true, vk: Self.vkTab, ch: 0x09, mods: 0, nowMs: now) {

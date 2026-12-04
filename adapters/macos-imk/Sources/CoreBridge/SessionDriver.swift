@@ -124,6 +124,11 @@ public final class SessionDriver {
         event(kind: UInt32(IME_SEV_ASSIST_ACTION), ch: index, nowMs: nowMs, arg: action)
     }
 
+    /// EMOJI-6d: chọn mục bảng emoji inline (chuột trong IMK candidate panel) ⇒ `IME_SEV_EMOJI_ACCEPT`.
+    public func emojiAccept(index: UInt32, nowMs: UInt64) -> [SessionCmd]? {
+        event(kind: UInt32(IME_SEV_EMOJI_ACCEPT), ch: index, nowMs: nowMs, arg: index)
+    }
+
     /// Một message IPC v1 (thân JSON, không prefix) cho session — vd. kill-switch Trợ lý `"assist"` (D20).
     public func ipc(_ json: Data, nowMs: UInt64) -> [SessionCmd]? {
         event(kind: UInt32(IME_SEV_IPC), nowMs: nowMs, text: String(decoding: json, as: UTF8.self))

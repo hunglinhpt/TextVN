@@ -41,6 +41,8 @@ struct _TextVNIbusEngine {
     /* Bảng gợi ý Trợ lý do session phát (`drive_op_assist_show`). */
     IBusLookupTable      *lookup_table;
     gboolean              assist_ui_showing;
+    /* EMOJI-6c: bảng emoji inline (gõ ':') đang hiện qua lookup table. */
+    gboolean              emoji_inline_showing;
     /* R2-134: dòng phụ đang hiện chữ mờ của session ("⇥ phần mềm"). */
     gboolean              preview_showing;
     guint                 assist_candidate_count;

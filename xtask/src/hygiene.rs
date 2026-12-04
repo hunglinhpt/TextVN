@@ -645,7 +645,7 @@ fn find_broken_c_literals(bytes: &[u8], cpp: bool) -> Vec<usize> {
                 if cpp && b == b'R' && i + 1 < n && bytes[i + 1] == b'"' && !prev_ident {
                     // R"delim( … )delim"
                     let start = i + 2;
-                    if let Some(p) = bytes[start..].iter().position(|&c| c == b'(') {
+                    if let Some(p) = bytes[start..].iter().position(|&c| c == b'\n') {
                         raw_end = Vec::with_capacity(p + 2);
                         raw_end.push(b')');
                         raw_end.extend_from_slice(&bytes[start..start + p]);
@@ -755,6 +755,141 @@ pub fn c_literals() -> Result<(), String> {
             msg.push_str(&format!("\n  {loc}"));
         }
         Err(msg)
+    }
+}
+
+/// Gate E145: phát hiện chuỗi UTF-8 bị double-encode (mojibake) trong mã nguồn —
+/// pattern 2+ cặp liên tiếp `(0xC2|0xC3)(0x80..0xBF)` (vd `【` = E3 80 90 bị encode lần 2
+/// thành C3 A3 C2 80 C2 90). Ký tự Latin-1 đơn lẻ (C3 A9 = é) không khớp vì chỉ có 1 cặp.
+fn find_mojibake_lines(bytes: &[u8]) -> Vec<usize> {
+    // Trả về (line, có phải fixture không) cho mỗi cụm nghi mojibake.
+    let mut bad = Vec::new();
+    let mut line = 1usize;
+    let mut i = 0usize;
+    let n = bytes.len();
+    let mut line_start = 0usize;
+    while i < n {
+        let b = bytes[i];
+        if b == b'\n' {
+            line += 1;
+            line_start = i + 1;
+            i += 1;
+            continue;
+        }
+        let is_lead = b == 0xC2 || b == 0xC3;
+        let next_ok = i + 1 < n && (0x80..=0xBF).contains(&bytes[i + 1]);
+        if is_lead && next_ok {
+            // cụm các cặp (C2|C3)(80..BF) liên tiếp; decode mỗi cặp ra giá trị Latin-1
+            let mut j = i;
+            let mut pairs = 0usize;
+            let mut all_latin1_sup = true;
+            let mut has_continuation_range = false;
+            while j + 1 < n
+                && (bytes[j] == 0xC2 || bytes[j] == 0xC3)
+                && (0x80..=0xBF).contains(&bytes[j + 1])
+            {
+                let val = if bytes[j] == 0xC2 {
+                    bytes[j + 1]
+                } else {
+                    bytes[j + 1] + 0x40
+                };
+                if !(0x80..=0xFF).contains(&val) {
+                    all_latin1_sup = false;
+                }
+                if (0x80..=0xBF).contains(&val) {
+                    has_continuation_range = true;
+                }
+                pairs += 1;
+                j += 2;
+            }
+            // Double-encode của chuỗi UTF-8 hợp lệ: mọi byte gốc (80..FF) biến thành cặp
+            // C2/C3 + continuation, decode ra TOÀN ký tự U+0080..U+00FF, trong đó luôn có
+            // ít nhất một continuation (U+0080..U+00BF). Chuỗi UTF-8 hợp lệ không bao giờ
+            // decode ra cụm >= 2 ký tự toàn Latin-1Supplement (lead byte >= C2 => >= U+00C2
+            // vẫn thuộc, nhưng phải kèm continuation U+0080..U+00BF — tiếng Việt thuần
+            // như "ôô" decode ra U+00F4 U+00F4 không có continuation nên pass).
+            if pairs >= 2 && all_latin1_sup && has_continuation_range && bad.last() != Some(&line) {
+                // whitelist fixture test: dòng chứa marker E145-FIXTURE
+                let eol = bytes[line_start..]
+                    .iter()
+                    .position(|&c| c == b'\n')
+                    .map(|p| line_start + p)
+                    .unwrap_or(n);
+                let line_bytes = &bytes[line_start..eol];
+                let is_fixture = line_bytes.windows(12).any(|w| w == b"E145-FIXTURE");
+                if !is_fixture {
+                    bad.push(line);
+                }
+            }
+            i = if pairs >= 2 { j } else { i + 2 };
+            continue;
+        }
+        i += 1;
+    }
+    bad
+}
+
+/// Gate E145: không có chuỗi UTF-8 double-encoded (mojibake) trong .rs/.c/.cpp/.h/.hpp/.swift/.toml/.md/.yml/.yaml/.json/.xml. Dòng chứa marker `E145-FIXTURE` được bỏ qua (fixture test).
+pub fn mojibake() -> Result<(), String> {
+    let root = repo_root();
+    let files = git_list(&[
+        "*.rs", "*.c", "*.h", "*.cpp", "*.hpp", "*.swift", "*.toml", "*.md", "*.yml", "*.yaml",
+        "*.json", "*.xml",
+    ])?;
+    let mut bad = Vec::new();
+    let mut scanned = 0usize;
+    for path in &files {
+        let full = root.join(path);
+        if !full.is_file() {
+            continue;
+        }
+        scanned += 1;
+        let bytes = fs::read(&full).map_err(|e| format!("không đọc được `{path}`: {e}"))?;
+        // Bỏ qua file nhị phân (PNG/lock v.v. không vào list, nhưng guard thêm).
+        if bytes.contains(&0) {
+            continue;
+        }
+        for lineno in find_mojibake_lines(&bytes) {
+            bad.push(format!("{path}:{lineno}"));
+        }
+    }
+    if bad.is_empty() {
+        println!("check_mojibake: OK ({scanned} file, khong co chuoi UTF-8 double-encoded)");
+        Ok(())
+    } else {
+        let mut msg = String::from(
+            "E145: phat hien chuoi UTF-8 bi double-encode (mojibake, vd C3 A3 C2 80 C2 90 thay vi E3 80 90) — dung escape ASCII backslash-x-H-H trong C hoac sua lai UTF-8 thuan:",
+        );
+        for loc in &bad {
+            msg.push_str(&format!("\n  {loc}"));
+        }
+        Err(msg)
+    }
+}
+
+#[cfg(test)]
+mod mojibake_tests {
+    use super::find_mojibake_lines;
+
+    #[test]
+    fn e145_double_encoded_catch() {
+        // 【 = E3 80 90; double-encode -> C3 A3 C2 80 C2 90
+        let bad = b"const char *s = \"\xC3\x83\xC2\x80\xC2\x90\";"; // E145-FIXTURE
+        assert_eq!(find_mojibake_lines(bad), vec![1]);
+    }
+
+    #[test]
+    fn e145_clean_utf8_and_latin1_pass() {
+        // UTF-8 hợp lệ: 【 (E3 80 90), đất (C4 91 ...)
+        assert!(find_mojibake_lines("「【」đất」".as_bytes()).is_empty());
+        // Latin-1 đơn: é = C3 A9 (chỉ 1 cặp, không liên tiếp)
+        assert!(find_mojibake_lines(b"caf\xC3\xA9").is_empty());
+        // emoji hợp lệ 4 byte
+        assert!(find_mojibake_lines("\u{1F600}".as_bytes()).is_empty());
+        // cụm Latin-1Supplement toàn dải C0..FF (vd "ôô", "á»") không phải mojibake // E145-FIXTURE
+        assert!(find_mojibake_lines("ôô êê aă".as_bytes()).is_empty());
+        // chuỗi C1 control double-encode của 1 byte đơn (vd U+0090 -> C2 90) chỉ 1 cặp: pass
+        assert!(find_mojibake_lines(b"\xC2\x90").is_empty());
     }
 }
 

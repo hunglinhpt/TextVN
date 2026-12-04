@@ -280,6 +280,12 @@ const STEPS: &[Step] = &[
         optional: false,
     },
     Step {
+        name: "mojibake",
+        guards: "E145: không có chuỗi UTF-8 double-encoded (C3/C2 lặp liên tiếp) trong mã nguồn — double-encode làm hỏng glyph 【】 trên IBus/Fcitx5 (sự cố PR emoji 2026-12-03)",
+        argv: &["cargo", "run", "-q", "-p", "xtask", "--", "mojibake"],
+        optional: false,
+    },
+    Step {
         name: "no-python",
         guards: "E59: repo không được chứa file .py (AGENTS.md language policy — mọi tool đã port sang cargo xtask)",
         argv: &["cargo", "run", "-q", "-p", "xtask", "--", "no-python"],

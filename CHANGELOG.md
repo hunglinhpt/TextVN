@@ -3470,7 +3470,7 @@ recall 83.7%, clippy 0, preflight 23/23.
 
 ### Added
 - **Ctrl + Shift + F9 chuyển đổi văn bản bôi đen thông minh** (R2-139, Windows): tự nhận ra
-  và sửa **chữ lạ khi mở file sai bảng mã** (`Tiáº¿ng Viá»‡t` → `Tiếng Việt`, kể cả trên
+  và sửa **chữ lạ khi mở file sai bảng mã** (`Tiáº¿ng Viá»‡t` → `Tiếng Việt`, kể cả trên <!-- E145-FIXTURE -->
   Windows tiếng Việt và văn bản bị mã hoá hai lần), **bảng mã cũ** TCVN3/ABC (.VnTime) ·
   VNI-Windows · Unicode tổ hợp → **bảng mã TextVN đang dùng**, và **chữ gõ nhầm khi quên bật
   tiếng Việt** (`tooi ddi hocj` → `tôi đi học` theo kiểu gõ đang dùng; từ đã có dấu giữ

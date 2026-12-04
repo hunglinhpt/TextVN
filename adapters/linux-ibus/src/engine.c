@@ -126,10 +126,14 @@ static void send_commit_utf8(TextVNIbusEngine *self, const char *utf8) {
 }
 
 /* Ẩn giao diện gợi ý Mode 1 */
+static void drive_op_emoji_inline_hide(void *ctx);
+
 static void clear_assist_ui(TextVNIbusEngine *self) {
+    drive_op_emoji_inline_hide(self);
     if (!self->assist_ui_showing) return;
     self->assist_ui_showing = FALSE;
     self->assist_candidate_count = 0;
+    self->emoji_inline_showing = FALSE;
     IBusEngine *engine = (IBusEngine *)self;
     if (self->lookup_table) {
         ibus_lookup_table_clear(self->lookup_table);
@@ -476,6 +480,7 @@ static void textvn_ibus_engine_init(TextVNIbusEngine *self) {
     g_object_ref_sink(self->lookup_table);
     self->assist_ui_showing = FALSE;
     self->assist_candidate_count = 0;
+    self->emoji_inline_showing = FALSE;
     sync_assist_state(self);
     consume_assist_ipc();
 
@@ -593,6 +598,7 @@ static void drive_op_assist_show(void *ctx, const char *items, size_t len, uint3
     IBusEngine *engine = (IBusEngine *)self;
     if (!self->lookup_table) return;
     hide_preview(self);
+    drive_op_emoji_inline_hide(self);
     ibus_lookup_table_clear(self->lookup_table);
     ibus_lookup_table_set_page_size(self->lookup_table, 3);
     guint shown = 0;
@@ -622,6 +628,62 @@ static void drive_op_assist_hide(void *ctx) {
 }
 
 static const lc_drive_ops *drive_ops(TextVNIbusEngine *self);
+
+/* EMOJI-6c (REVIEW CHAN-2): hiện bảng emoji inline qua LOOKUP TABLE DỌC native
+ * (bố cục đồng nhất Windows/macOS; session đã nuốt ↑↓/Enter/Tab/Esc và phím số nên
+ * không xung; chuột click ứng viên => IME_SEV_EMOJI_ACCEPT ở candidate_clicked_inner).
+ * Chuỗi vào: "glyph<US>shortcode" cách nhau '<RS>'. */
+#define EMOJI_INLINE_RS 0x1E
+#define EMOJI_INLINE_US 0x1F
+#define EMOJI_INLINE_MAX 9u
+
+static void drive_op_emoji_inline_show(void *ctx, const char *items, size_t len, uint32_t sel) {
+    TextVNIbusEngine *self = (TextVNIbusEngine *)ctx;
+    IBusEngine *engine = (IBusEngine *)self;
+    if (!self->lookup_table) return;
+    clear_assist_ui(self);
+    hide_preview(self);
+    ibus_lookup_table_clear(self->lookup_table);
+    ibus_lookup_table_set_page_size(self->lookup_table, EMOJI_INLINE_MAX);
+    ibus_lookup_table_set_orientation(self->lookup_table, IBUS_ORIENTATION_VERTICAL);
+    guint shown = 0;
+    size_t i = 0;
+    while (i < len && shown < EMOJI_INLINE_MAX) {
+        size_t end = i;
+        while (end < len && (unsigned char)items[end] != EMOJI_INLINE_RS) end++;
+        size_t us = i;
+        while (us < end && (unsigned char)items[us] != EMOJI_INLINE_US) us++;
+        if (us > i && us < end) {
+            gchar *glyph = g_strndup(items + i, us - i);
+            gchar *label = g_strconcat(glyph, " :", items + us + 1, ":", NULL);
+            g_free(glyph);
+            ibus_lookup_table_append_candidate(self->lookup_table, ibus_text_new_from_string(label));
+            g_free(label);
+            shown++;
+        }
+        i = end + 1;
+    }
+    if (shown == 0) {
+        drive_op_emoji_inline_hide(self);
+        return;
+    }
+    if (sel >= shown) sel = shown - 1;
+    ibus_lookup_table_set_cursor_pos(self->lookup_table, sel);
+    ibus_engine_update_lookup_table(engine, self->lookup_table, TRUE);
+    self->emoji_inline_showing = TRUE;
+}
+
+static void drive_op_emoji_inline_hide(void *ctx) {
+    TextVNIbusEngine *self = (TextVNIbusEngine *)ctx;
+    if (!self->emoji_inline_showing) return;
+    self->emoji_inline_showing = FALSE;
+    IBusEngine *engine = (IBusEngine *)self;
+    if (self->lookup_table) {
+        ibus_lookup_table_clear(self->lookup_table);
+        ibus_engine_hide_lookup_table(engine);
+    }
+    ibus_engine_hide_auxiliary_text(engine);
+}
 
 typedef struct drive_timer_ref {
     TextVNIbusEngine *self;
@@ -699,6 +761,8 @@ static const lc_drive_ops *drive_ops(TextVNIbusEngine *self) {
     ops.ghost = drive_op_ghost;
     ops.assist_show = drive_op_assist_show;
     ops.assist_hide = drive_op_assist_hide;
+    ops.emoji_inline_show = drive_op_emoji_inline_show;
+    ops.emoji_inline_hide = drive_op_emoji_inline_hide;
     ops.timer_start = drive_op_timer_start;
     ops.timer_cancel = drive_op_timer_cancel;
     ops.mode = drive_op_mode;
@@ -1051,6 +1115,18 @@ static void candidate_clicked_inner(IBusEngine *engine, guint index, guint butto
             ibus_engine_hide_auxiliary_text(engine);
             send_commit_utf8(self, glyph);
         }
+        return;
+    }
+    if (self->emoji_inline_showing && index < EMOJI_INLINE_MAX) {
+        if (self->drive.session) {
+            ime_session_event_v1 ev;
+            memset(&ev, 0, sizeof(ev));
+            ev.abi_version = IME_SESSION_ABI_VERSION;
+            ev.kind = IME_SEV_EMOJI_ACCEPT;
+            ev.arg = index;
+            (void)lc_drive_event(&self->drive, &ev, drive_ops(self));
+        }
+        drive_op_emoji_inline_hide(self);
         return;
     }
     if (self->assist_ui_showing && index < self->assist_candidate_count) {
