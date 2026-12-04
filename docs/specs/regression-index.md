@@ -304,4 +304,4 @@
 | win/F3 | win-test-common-errors | `lesson:docs/specs/win-test-common-errors.md` |
 | E145 | project-common-errors | `gate:xtask/src/hygiene.rs` · `gate:xtask/src/preflight.rs` · `test:xtask/src/hygiene.rs::e145_double_encoded_catch` · `test:xtask/src/hygiene.rs::e145_clean_utf8_and_latin1_pass` |
 | E146 | project-common-errors | `process: flake E2E container (portal.IBus spawn fail) — rerun job qua gh api; không chặn merge khi run cùng commit ở event khác xanh` |
-| E144 | project-common-errors | `process: e2e-desktop gnome-x11 cho IBus san sang + retry gioi han khi doc trang thai truoc FAIL; flake thi rerun job, khong doi code` |
+| E144 | project-common-errors | `gate:scripts/e2e-desktop.sh` |
