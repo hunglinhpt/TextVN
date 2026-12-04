@@ -7,16 +7,17 @@ và dự án này tuân thủ [Semantic Versioning](https://semver.org/spec/v2.0
 
 ---
 
-## [0.2.105] — 2026-12-03
+## [0.2.105] — 2026-12-04
 
 > Release candidate — mọi file ký GPG + Sigstore; Windows chưa có Authenticode, macOS chưa notarization
 > (`docs/release/signing.md`). Bản gộp (G23) 4 thay đổi của P0-11: bảng gợi ý emoji inline khi gõ `:`
 > (EMOJI-6a + adapter 3 OS 6b/c/d), Bảng Emoji đầy đủ trên cả 3 OS (EMOJI-6e), và gộp nút "Gõ tắt..." +
 > "Từ điển EN..." thành một cửa sổ 2 tab (UI-MERGE).
 
-**Gõ `:` là có emoji ngay dưới con trỏ** — bảng inline tối đa 9 mục, điều hướng `↑`/`↓`, chọn bằng
-`Enter`/`Tab`, `Esc` đóng đúng tại vị trí `:` đó (gõ `:` mới thì hiện lại), `Enter` khi chưa gõ query thì
-không nuốt phím; chọn bằng chuột trên Windows/macOS gửi đúng một `EmojiAccept` vào session. Đi kèm là
+**Gõ `:` là có emoji ngay dưới con trỏ** — bảng inline tối đa 9 mục, điều hướng `↑`/`↓`; `Enter` chọn
+chỉ sau khi đã điều hướng (chưa điều hướng thì đi tiếp), `Tab` chọn khi có query hoặc đã điều hướng;
+`Esc` đóng đúng tại vị trí `:` đó (gõ `:` mới thì hiện lại); chọn bằng chuột trên Windows/macOS gửi đúng
+một `EmojiAccept` vào session. Đi kèm là
 **Bảng Emoji đầy đủ** (lưới 10×7 toàn bộ danh mục, tìm song ngữ Việt–Anh, khung chi tiết với shortcode +
 từ khoá VI/EN, nút chép vào clipboard) mở từ khay Windows / menu bar macOS / menu IBus-Fcitx5 Linux. Trên
 màn hình cài đặt, "Gõ tắt" và "Từ điển EN" nay là MỘT nút duy nhất mở cửa sổ 2 tab — một lần Lưu ghi cả hai.
@@ -32,8 +33,8 @@ màn hình cài đặt, "Gõ tắt" và "Từ điển EN" nay là MỘT nút duy
   khi tràn bộ đệm.
 - **EMOJI-6b/c/d — adapter vẽ bảng inline trên 3 OS**: Windows popup `WS_EX_NOACTIVATE|WS_EX_TOPMOST`
   neo dưới caret (tự lật mép màn hình, watchdog ẩn khi đổi app, click chọn → `EmojiAccept` qua
-  `DriveApplySession`); Linux hiển thị bằng auxiliary text của IBus (`ibus_engine_update_auxiliary_text`)
-  và Fcitx5 (`inputPanel().setAuxDown`) — không đụng lookup table nên không xung phím số; macOS hiện qua
+  `DriveApplySession`); Linux hiển thị bằng lookup table đọc native của IBus (`engine.c:161`) và
+  CommonCandidateList của Fcitx5 (`engine.cpp:897`); macOS hiện qua
   `IMKCandidates` của IMK, chọn trong panel gửi `emojiAccept`. Test: `session/tests/emoji_inline_pnb.rs`,
   `ffi/tests/e11_emoji_inline_abi.rs`, `test_drive.c::test_emoji_inline_e6c`, unit test hình học popup Windows.
 - **EMOJI-6e — Bảng Emoji đầy đủ 3 OS**: layout mới `IME_EPK_LAYOUT_BROWSER` (10×7, tối đa 70 mục) +
@@ -47,13 +48,27 @@ màn hình cài đặt, "Gõ tắt" và "Từ điển EN" nay là MỘT nút duy
   `config.english_words` qua đúng một `update_config` + một `broadcast_config_reload`; macOS
   `WordsTabsSheet` (SwiftUI `TabView` tái dùng hai sheet cũ); Linux `GtkNotebook` 2 trang cho cả GTK4 và
   GTK3. ID 2022 cũ được giải phóng; test parity nhãn cập nhật theo nhãn mới.
+- **BIZ-4 — bảng xu hướng KPI (`cargo xtask quality-trend`) chỉ giữ các cột có khác biệt vượt trội**: luôn
+  giữ bản đầu và bản mới nhất, plus bản đổi corpus đánh giá (`eval_hash`); bản không đổi nhiều thì không
+  còn hiện trong bảng.
+- **UI-HELP-2 — cửa sổ Hướng dẫn rộng thay vì quá cao (3 OS) + tài liệu emoji đầy đủ trong Hướng dẫn**:
+  Windows `TaskDialog` rộng 420 DLU; macOS panel rộng hơn; Linux cửa sổ rộng hơn — và thêm nút/link mở
+  `docs/EMOJI_GUIDE.md` (toàn bộ danh mục emoji, test vàng giữ đồng bộ).
+- **ASSIST-IDLE-2 — Trợ lý hiện gợi ý theo nhịp gõ của chính người dùng**: thời gian dừng trước khi hiện
+  gợi ý = 4 × khoảng cách phím điển hình, kẹp trong **0,5–1 s** (gõ nhanh ~8 phím/s ⇒ 0,5 s; gõ chậm ~4
+  phím/s ⇒ 1 s như cũ); chỉ đo khoảng cách giữa các phím trong bộ nhớ, không ghi nội dung gõ (G8).
+- **BOARD-BAK — bản sao board tự khôi phục (chặn E141)**: `board status` báo `board THIẾU N dòng` thì lệnh
+  mới `board restore` khôi phục ngay từ bản sao và làm mới nó.
 
 ### Fixed / Sửa lỗi
 
-- CI đỏ nhiều vòng do thiếu `#[cfg(windows)]` sau khi vá tay (use `WindowsAndMessaging`,
-  `read_window_text`), test dùng hằng `cfg(windows)` trên Linux/macOS, và API GTK3-only trong file GTK4
-  (`gtk_container_get_children`, `gtk_scrolled_window_new()` không tham số, `scroll-event`) — tất cả đã vá
-  và có gate test giữ không tái diễn.
+- **E145 — glyph `【】` hiển thị hỏng (mojibake double-encode) trên IBus/Fcitx5**: chuỗi UTF-8 literal trong
+  mã C/C++ (`engine.c`/`engine.cpp`) bị ghi sai encoding (`E3 80 90` thành `C3 83 C2 80 C2 90`); đã sửa
+  bằng escape ASCII và thêm gate `cargo xtask mojibake` (đăng ký trong `preflight` + `ci-shared`) quét toàn
+  repo để không tái diễn.
+- **E144 — E2E desktop không còn fail oan khi IBus chưa sẵn sàng**: probe gõ lại `dd` (tối đa 5 lần, đọc
+  clipboard) chạy trước `run_cases` ở cả 2 nhánh DE; khi toggle fail thì in chẩn đoán (state.json, engine,
+  tail `textvn.log` đúng đường `$XDG_STATE_HOME/TextVN/log/textvn.log`).
 
 ### Added
 
@@ -66,9 +81,8 @@ màn hình cài đặt, "Gõ tắt" và "Từ điển EN" nay là MỘT nút duy
   `DEGRADE_ORDER` so keys are never blocked on buffer overflow.
 - **EMOJI-6b/c/d — inline table rendering adapters on 3 OSes**: Windows `WS_EX_NOACTIVATE|WS_EX_TOPMOST`
   popup anchored below the caret (auto-flips at screen edges, watchdog hides it on app switch, click to
-  select → `EmojiAccept` via `DriveApplySession`); Linux renders through IBus auxiliary text
-  (`ibus_engine_update_auxiliary_text`) and Fcitx5 (`inputPanel().setAuxDown`) — never touches the lookup
-  table, so number keys cannot conflict; macOS shows it in the IMK `IMKCandidates` panel, selecting there
+  select → `EmojiAccept` via `DriveApplySession`); Linux renders through the native IBus lookup table
+  (`engine.c:161`) and the Fcitx5 CommonCandidateList (`engine.cpp:897`); macOS shows it in the IMK `IMKCandidates` panel, selecting there
   sends `emojiAccept`. Tests: `session/tests/emoji_inline_pnb.rs`, `ffi/tests/e11_emoji_inline_abi.rs`,
   `test_drive.c::test_emoji_inline_e6c`, Windows popup geometry unit tests.
 - **EMOJI-6e — full Emoji browser on 3 OSes**: new `IME_EPK_LAYOUT_BROWSER` layout (10×7, up to 70 items)
@@ -82,13 +96,28 @@ màn hình cài đặt, "Gõ tắt" và "Từ điển EN" nay là MỘT nút duy
   `config.english_words` through exactly one `update_config` + one `broadcast_config_reload`; macOS
   `WordsTabsSheet` (SwiftUI `TabView` reusing the two old sheets); Linux `GtkNotebook` 2 pages for both GTK4
   and GTK3. Old ID 2022 released; parity tests updated to the new label.
+- **BIZ-4 — KPI trend table (`cargo xtask quality-trend`) keeps only standout releases**: always keeps the
+  first and the latest release plus releases that changed the eval corpus (`eval_hash`); releases without an
+  outstanding difference no longer appear as columns.
+- **UI-HELP-2 — wider (not taller) Help window on 3 OSes + full emoji guide in Help**: Windows `TaskDialog`
+  width 420 DLU; wider panel on macOS and Linux — plus a button/link opening `docs/EMOJI_GUIDE.md` (the full
+  emoji catalog, kept in sync by a golden test).
+- **ASSIST-IDLE-2 — assistant suggestions follow your own typing rhythm**: idle time before suggestions =
+  4 × your typical inter-key interval, clamped to **0.5–1 s** (fast ~8 keys/s ⇒ 0.5 s; slow ~4 keys/s ⇒
+  1 s as before); only inter-key intervals are measured in memory, no typed content is recorded (G8).
+- **BOARD-BAK — self-healing board mirror (E141 guard)**: when `board status` reports `board THIẾU N dòng`
+  the new `board restore` command restores it from the mirror immediately and refreshes the mirror.
 
 ### Fixed
 
-- Several red CI rounds caused by missing `#[cfg(windows)]` after manual patching (use
-  `WindowsAndMessaging`, `read_window_text`), tests referencing `cfg(windows)` constants on Linux/macOS, and
-  GTK3-only APIs in the GTK4 build (`gtk_container_get_children`, argument-less `gtk_scrolled_window_new`,
-  `scroll-event`) — all fixed, with tests gating against regressions.
+- **E145 — `【】` glyphs rendered as mojibake on IBus/Fcitx5**: UTF-8 literals in the C/C++ sources
+  (`engine.c`/`engine.cpp`) were written with the wrong encoding (`E3 80 90` became `C3 83 C2 80 C2 90`);
+  fixed with ASCII escapes plus a new `cargo xtask mojibake` gate (registered in `preflight` + `ci-shared`)
+  scanning the whole repo against regressions.
+- **E144 — desktop E2E no longer fails spuriously while IBus is still starting**: a readiness probe (retype
+  `dd` up to 5 times, read back via clipboard) runs before `run_cases` on both DE branches; when the toggle
+  fails it prints a diagnosis (state.json, engine, tail of `textvn.log` at the correct
+  `$XDG_STATE_HOME/TextVN/log/textvn.log` path).
 
 
 ---

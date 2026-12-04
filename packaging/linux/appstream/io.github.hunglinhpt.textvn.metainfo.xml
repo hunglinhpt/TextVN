@@ -33,7 +33,12 @@
   </provides>
   <content_rating type="oars-1.1"/>
   <releases>
-    <release version="0.2.105" date="2026-12-02">
+    <release version="0.2.105" date="2026-12-04">
+      <description>
+        <p>Inline emoji suggestions while typing `:` (max 9 items, arrow keys/Enter/Tab/Esc and mouse selection, driven by the single session with adapters on Windows, Linux IBus/Fcitx5 and macOS IMK), a full 10x7 Emoji browser with bilingual Vietnamese/English search from the tray and menus on all 3 OSes, and a single "Shortcuts &amp; Dictionary..." button opening a 2-tab window whose one Save writes both on all 3 OSes.</p>
+      </description>
+    </release>
+    <release version="0.2.104" date="2026-12-02">
       <description>
         <p>Checking selected text (Ctrl+Shift+F7) applies only safe fixes and refuses to write when the selection changed in the meantime. Ghost-text suggestions now appear only when confident and can complete your own 2-4 word phrases. A six-class Vietnamese confusion checker, a spell-check fallback chain that finds Hunspell dictionaries on the system, and a full emoji catalog with Vietnamese keywords.</p>
       </description>
