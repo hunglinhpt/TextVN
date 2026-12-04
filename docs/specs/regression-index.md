@@ -311,3 +311,4 @@
 | E150 | project-common-errors | `test:tray/src/emoji_popup.rs::qa106_khoa_anh_luoi_chi_doi_khi_noi_dung_doi` · `test:tray/src/emoji_popup.rs::qa106_dong_chu_thich_duoi_luoi_het_be_rong` · `test:tray/src/emoji_popup.rs::qa106_noi_dung_dong_chu_thich` · `test:tray/src/emoji_popup.rs::qa106_parity_mac_linux_khong_con_khung_ben_phai` · `test:tray/src/menu.rs::qa106_menu_chi_mot_muc_emoji_mo_bang_day_du` |
 | E151 | project-common-errors | `test:xtask/src/quality_score.rs::e151_ban_phat_hanh_thieu_anh_kpi_bi_bat` · `gate:xtask/src/quality_score.rs` |
 | E152 | project-common-errors | `test:board/src/lib.rs::e152_note_chu_vi_tri_la_noi_dung_va_note_rong_bi_tu_choi` |
+| E153 | project-common-errors | `test:xtask/src/hygiene.rs::e153_cargo_net_retry_cap_workflow` · `gate:xtask/src/hygiene.rs` · `gate:.github/workflows/ci-macos.yml` |

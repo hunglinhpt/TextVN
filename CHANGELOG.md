@@ -40,6 +40,8 @@ rộng, không còn cắt chữ) trên cả 3 OS; bảng gợi ý `:` bấm ch�
   (preflight + CI) nay đỏ khi `CHANGELOG.md` có bản mà thiếu ảnh KPI.
 - **E152 — `cargo board note "<nội dung>"` ghi sự kiện rỗng**: chữ vị trí nay là nội dung ghi chú; ghi chú rỗng
   bị từ chối.
+- **E153 — CI đỏ khi DNS runner chập chờn (`Could not resolve host: static.crates.io`)**: mọi workflow chạy cargo
+  đặt `CARGO_NET_RETRY=10` + `CARGO_HTTP_TIMEOUT=60` ở cấp workflow; gate `apt-retry` chặn workflow mới thiếu.
 
 ### Added / Thêm
 
@@ -90,6 +92,9 @@ list closes as soon as you click and inserts the right emoji.
   KPI snapshot.
 - **E152 — `cargo board note "<text>"` wrote an empty event**: the positional text is now the note body; empty
   notes are rejected.
+- **E153 — CI failed on runner DNS blips (`Could not resolve host: static.crates.io`)**: every workflow running
+  cargo sets `CARGO_NET_RETRY=10` + `CARGO_HTTP_TIMEOUT=60` at workflow level; the `apt-retry` gate blocks new
+  workflows without it.
 
 ### Added
 
@@ -105,7 +110,7 @@ list closes as soon as you click and inserts the right emoji.
 ### Quality per release / Chất lượng theo bản
 
 `cargo xtask quality-score --write` → `perf/quality/0.2.106.json`: KSR 12.5 % (VI 13.8 % · EN 9.9 %), precision
-40.1 %, nhiễu / noise 890, trợ lý / assistant recall 98.0 % FP 0, mã lỗi / error codes 293 → 299, nợ / debt 0,
+40.1 %, nhiễu / noise 890, trợ lý / assistant recall 98.0 % FP 0, mã lỗi / error codes 293 → 300, nợ / debt 0,
 rò rỉ eval / eval leaks 0 — KPI không tụt / no KPI drop (bảng đầy đủ / full table: README "Chất lượng theo bản").
 
 ---
