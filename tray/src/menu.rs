@@ -40,6 +40,8 @@ pub const ID_HOOK_COMPAT_MODE: u32 = 1040;
 pub const ID_TOGGLE_ASSIST: u32 = 1045;
 pub const ID_TOGGLE_MATH: u32 = 1046;
 pub const ID_OPEN_EMOJI_PICKER: u32 = 1047;
+/// EMOJI-6e: Bảng Emoji đầy đủ (lưới 10×7 + chi tiết) từ menu khay.
+pub const ID_OPEN_EMOJI_BROWSER: u32 = 1048;
 pub const ID_OPEN_SETTINGS: u32 = 1050;
 pub const ID_HEALTH_STATUS: u32 = 1060;
 /// E70: Sức khỏe › Xuất log chẩn đoán (cùng luồng nút trong Hướng dẫn).
@@ -235,6 +237,14 @@ impl TrayMenu {
                 PCWSTR(w("Bảng Emoji (Ctrl+Alt+E)").as_ptr()),
             );
 
+            // 5e. EMOJI-6e: Bảng Emoji đầy đủ (toàn bộ nhóm + khung chi tiết + tài liệu).
+            let _ = AppendMenuW(
+                menu,
+                MF_STRING,
+                ID_OPEN_EMOJI_BROWSER as usize,
+                PCWSTR(w("Bảng Emoji đầy đủ...").as_ptr()),
+            );
+
             let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
 
             // 6. Cài đặt...
@@ -399,6 +409,9 @@ impl TrayMenu {
             }
             ID_OPEN_EMOJI_PICKER => {
                 crate::emoji_popup::toggle_tray_emoji_popup();
+            }
+            ID_OPEN_EMOJI_BROWSER => {
+                crate::emoji_popup::toggle_tray_emoji_popup_browser();
             }
             ID_OPEN_SETTINGS => {
                 crate::settings_dialog::show_settings_dialog(self.svc.clone(), self.ipc.clone());

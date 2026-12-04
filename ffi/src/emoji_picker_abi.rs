@@ -18,6 +18,8 @@ pub const IME_EMOJI_PICKER_ABI_VERSION: u32 = 1;
 /// Bố cục (năng lực adapter).
 pub const IME_EPK_LAYOUT_GRID: u32 = 0;
 pub const IME_EPK_LAYOUT_LIST: u32 = 1;
+/// EMOJI-6e: lưới 10×7, toàn nhóm (bảng Emoji đầy đủ từ khay/menu bar/menu IBus-Fcitx5).
+pub const IME_EPK_LAYOUT_BROWSER: u32 = 2;
 
 /// Phím đã chuẩn hoá.
 pub const IME_EPK_KEY_ESCAPE: u32 = 1;
@@ -38,8 +40,8 @@ pub const IME_EPK_REDRAW: i32 = 1;
 pub const IME_EPK_COMMIT: i32 = 2;
 pub const IME_EPK_CLOSED: i32 = 3;
 
-/// Số mục tối đa trong một view (lưới 8×5 = 40, danh sách 9).
-pub const IME_EPK_VIEW_MAX: usize = 64;
+/// Số mục tối đa trong một view (lưới 8×5 = 40, danh sách 9, EMOJI-6e BROWSER 10×7 = 70).
+pub const IME_EPK_VIEW_MAX: usize = 70;
 /// Byte tối đa của glyph / shortcode kể cả NUL (catalog hiện ≤ 11 / ≤ 19 byte — test khoá).
 pub const IME_EPK_TEXT_MAX: usize = 32;
 /// Byte ô tìm kể cả NUL: `QUERY_MAX_CHARS` (32) × 4 byte UTF-8 + NUL, làm tròn bội 4.
@@ -51,6 +53,8 @@ const _: () =
     assert!(PickerLayout::GRID.cols * PickerLayout::GRID.visible_rows <= IME_EPK_VIEW_MAX);
 const _: () =
     assert!(PickerLayout::LIST.cols * PickerLayout::LIST.visible_rows <= IME_EPK_VIEW_MAX);
+const _: () =
+    assert!(PickerLayout::BROWSER.cols * PickerLayout::BROWSER.visible_rows <= IME_EPK_VIEW_MAX);
 
 /// Opaque.
 #[allow(non_camel_case_types)]
@@ -178,6 +182,7 @@ pub(crate) fn ime_emoji_picker_new_impl(layout: u32, out: *mut *mut ime_emoji_pi
     let layout = match layout {
         IME_EPK_LAYOUT_GRID => PickerLayout::GRID,
         IME_EPK_LAYOUT_LIST => PickerLayout::LIST,
+        IME_EPK_LAYOUT_BROWSER => PickerLayout::BROWSER,
         _ => return IME_ERR_INVALID_ARG,
     };
     match guarded(|| {
@@ -342,10 +347,135 @@ pub(crate) fn ime_emoji_picker_view_impl(
     IME_OK
 }
 
+/// EMOJI-6e: byte tối đa của một trường chi tiết (vi keywords có thể dài ~200 byte) kể cả NUL.
+pub const IME_EPK_DETAIL_TEXT_MAX: usize = 512;
+
+/// EMOJI-6e: khung chi tiết một mục cho "Bảng Emoji đầy đủ" (glyph lớn + `:shortcode:` + từ khoá VI/EN).
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
+pub struct ime_emoji_detail_v1 {
+    pub abi_version: u32,
+    /// ASCII, kết thúc NUL — rỗng nếu không tìm thấy glyph.
+    pub shortcode: [u8; IME_EPK_TEXT_MAX],
+    /// UTF-8 (nửa có dấu nhờ `vi_display_keywords`), kết thúc NUL.
+    pub vi: [u8; IME_EPK_DETAIL_TEXT_MAX],
+    /// UTF-8 (từ khoá EN), kết thúc NUL.
+    pub en: [u8; IME_EPK_DETAIL_TEXT_MAX],
+}
+
+impl ime_emoji_detail_v1 {
+    #[must_use]
+    pub fn new() -> Self {
+        Self {
+            abi_version: IME_EMOJI_PICKER_ABI_VERSION,
+            shortcode: [0; IME_EPK_TEXT_MAX],
+            vi: [0; IME_EPK_DETAIL_TEXT_MAX],
+            en: [0; IME_EPK_DETAIL_TEXT_MAX],
+        }
+    }
+}
+
+impl Default for ime_emoji_detail_v1 {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// EMOJI-6e: chi tiết một glyph trong `CATALOG` (một nguồn với tài liệu và mọi adapter).
+/// Trả `IME_OK` (kể cả khi không có mục — các trường rỗng) hoặc `IME_ERR_*`.
+pub(crate) fn ime_emoji_entry_detail_impl(
+    glyph: *const u8,
+    glyph_len: usize,
+    out: *mut ime_emoji_detail_v1,
+) -> i32 {
+    if out.is_null() {
+        return IME_ERR_INVALID_ARG;
+    }
+    let out = unsafe { &mut *out };
+    if out.abi_version != IME_EMOJI_PICKER_ABI_VERSION {
+        return IME_ERR_ABI;
+    }
+    out.shortcode = [0; IME_EPK_TEXT_MAX];
+    out.vi = [0; IME_EPK_DETAIL_TEXT_MAX];
+    out.en = [0; IME_EPK_DETAIL_TEXT_MAX];
+    // REVIEW-6e CHAN: glyph NULL + len 0 là hợp lệ (chuỗi rỗng) — KHÔNG được
+    // from_raw_parts(NULL, 0) (UB). NULL + len > 0 là đối số sai.
+    let g = if glyph.is_null() {
+        if glyph_len > 0 {
+            return IME_ERR_INVALID_ARG;
+        }
+        ""
+    } else {
+        let bytes = unsafe { std::slice::from_raw_parts(glyph, glyph_len) };
+        match std::str::from_utf8(bytes) {
+            Ok(g) => g,
+            Err(_) => return IME_ERR_INVALID_ARG,
+        }
+    };
+    match textvn_core::post::emoji_catalog::CATALOG
+        .iter()
+        .find(|e| e.glyph == g)
+    {
+        Some(e) => {
+            put_cstr(&mut out.shortcode, e.shortcode);
+            let vi = textvn_core::post::emoji_catalog::vi_display_keywords(e.vi);
+            put_cstr(&mut out.vi, &vi);
+            put_cstr(&mut out.en, e.en);
+            IME_OK
+        }
+        None => IME_OK, // không có mục: trường rỗng, vẫn OK
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::{ime_instance_free, ime_instance_new};
+
+    /// REVIEW-6e CHAN: ime_emoji_entry_detail_impl với glyph NULL / sai UTF-8 / hợp lệ.
+    #[test]
+    fn entry_detail_null_glyph_khong_ub_va_tra_ok_rong() {
+        let mut d = ime_emoji_detail_v1::new();
+        // NULL + len 0: hợp lệ, trường rỗng, KHÔNG UB
+        assert_eq!(
+            ime_emoji_entry_detail_impl(std::ptr::null(), 0, &mut d),
+            IME_OK
+        );
+        assert_eq!(d.shortcode[0], 0);
+        // NULL + len > 0: INVALID_ARG
+        assert_eq!(
+            ime_emoji_entry_detail_impl(std::ptr::null(), 3, &mut d),
+            IME_ERR_INVALID_ARG
+        );
+        // byte không phải UTF-8: INVALID_ARG
+        let bad = [0xFFu8, 0xFE];
+        assert_eq!(
+            ime_emoji_entry_detail_impl(bad.as_ptr(), bad.len(), &mut d),
+            IME_ERR_INVALID_ARG
+        );
+        // out NULL: INVALID_ARG
+        assert_eq!(
+            ime_emoji_entry_detail_impl(b"x".as_ptr(), 1, std::ptr::null_mut()),
+            IME_ERR_INVALID_ARG
+        );
+    }
+
+    #[test]
+    fn entry_detail_glyph_hop_le_tra_shortcode() {
+        let mut d = ime_emoji_detail_v1::new();
+        let Some(first) = textvn_core::post::emoji_catalog::CATALOG.first() else {
+            return;
+        };
+        assert_eq!(
+            ime_emoji_entry_detail_impl(first.glyph.as_ptr(), first.glyph.len(), &mut d),
+            IME_OK
+        );
+        let sc = std::str::from_utf8(&d.shortcode[..])
+            .unwrap()
+            .trim_end_matches(' ');
+        assert_eq!(sc, first.shortcode);
+    }
 
     fn inst() -> *mut ime_instance {
         let mut i = std::ptr::null_mut();
@@ -472,6 +602,61 @@ mod tests {
         assert_eq!(view(p).open, 1, "vẫn mở");
         ime_emoji_picker_free_impl(p);
         ime_emoji_picker_free_impl(std::ptr::null_mut());
+        ime_instance_free(i);
+    }
+
+    #[test]
+    fn e6e_browser_layout_va_entry_detail() {
+        use textvn_core::post::emoji_catalog::{CATALOG, CAT_SMILEYS};
+        let (i, p) = (inst(), picker(IME_EPK_LAYOUT_BROWSER));
+        assert_eq!(ime_emoji_picker_open_impl(p, i), IME_OK);
+        // Nhóm 1 với BROWSER: nạp TOÀN nhóm, view = 70 mục đầu (10×7).
+        assert_eq!(
+            ime_emoji_picker_switch_category_impl(p, i, CAT_SMILEYS as u32),
+            IME_OK
+        );
+        let v = view(p);
+        let full = CATALOG.iter().filter(|e| e.category == CAT_SMILEYS).count() as u32;
+        assert_eq!(v.total, full, "BROWSER không cắt ở 36/64");
+        assert_eq!(v.count, full.min(70));
+        // Cuộn 1 hàng = 10 mục.
+        assert_eq!(ime_emoji_picker_scroll_impl(p, 1), IME_OK);
+        assert_eq!(view(p).first_visible, 10);
+        // Sai layout ⇒ lỗi.
+        let mut bad = std::ptr::null_mut();
+        assert_eq!(ime_emoji_picker_new_impl(99, &mut bad), IME_ERR_INVALID_ARG);
+
+        // entry_detail: glyph thật ⇒ shortcode/vi/en; glyph lạ ⇒ trường rỗng vẫn OK; NULL/ABI sai ⇒ lỗi.
+        let fire = "\u{1F525}";
+        let mut d = ime_emoji_detail_v1::new();
+        assert_eq!(
+            ime_emoji_entry_detail_impl(fire.as_ptr(), fire.len(), &mut d),
+            IME_OK
+        );
+        assert_eq!(cstr(&d.shortcode), "fire");
+        assert!(!cstr(&d.vi).is_empty() && !cstr(&d.en).is_empty());
+        let mut d2 = ime_emoji_detail_v1::new();
+        let x = "🦄";
+        assert_eq!(
+            ime_emoji_entry_detail_impl(x.as_ptr(), x.len(), &mut d2),
+            IME_OK
+        );
+        // glyph không có trong catalog ⇒ shortcode rỗng
+        let zz = "\u{0}"; // chuỗi rỗng
+        let mut d3 = ime_emoji_detail_v1::new();
+        assert_eq!(ime_emoji_entry_detail_impl(zz.as_ptr(), 0, &mut d3), IME_OK);
+        assert_eq!(cstr(&d3.shortcode), "");
+        assert_eq!(
+            ime_emoji_entry_detail_impl(std::ptr::null(), 3, &mut d3),
+            IME_ERR_INVALID_ARG
+        );
+        let mut d4 = ime_emoji_detail_v1::new();
+        d4.abi_version = 999;
+        assert_eq!(
+            ime_emoji_entry_detail_impl(fire.as_ptr(), fire.len(), &mut d4),
+            IME_ERR_ABI
+        );
+        ime_emoji_picker_free_impl(p);
         ime_instance_free(i);
     }
 

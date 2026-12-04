@@ -509,6 +509,18 @@ TextVNEngine::TextVNEngine(fcitx::Instance *instance)
         }
     });
     instance_->userInterfaceManager().registerAction("textvn-diagnose", diagAction_.get());
+
+    /* EMOJI-6e: mục "Bảng Emoji đầy đủ" trong menu Fcitx5. */
+    emojiAction_ = std::make_unique<fcitx::SimpleAction>();
+    emojiAction_->setShortText("Bảng Emoji đầy đủ…");
+    emojiAction_->setIcon("face-smile");
+    emojiAction_->connect<fcitx::SimpleAction::Activated>([](fcitx::InputContext *) {
+        try {
+            launchSettings("--emoji");
+        } catch (...) {
+        }
+    });
+    instance_->userInterfaceManager().registerAction("textvn-emoji-browser", emojiAction_.get());
     updateModeAction(nullptr);
 }
 
@@ -529,10 +541,14 @@ TextVNEngine::~TextVNEngine() {
         if (diagAction_) {
             instance_->userInterfaceManager().unregisterAction(diagAction_.get());
         }
+        if (emojiAction_) {
+            instance_->userInterfaceManager().unregisterAction(emojiAction_.get());
+        }
     }
     modeAction_.reset();
     settingsAction_.reset();
     diagAction_.reset();
+    emojiAction_.reset();
     if (ipc_) lc_ipc_client_free(ipc_);
     lc_log_close();
 }
