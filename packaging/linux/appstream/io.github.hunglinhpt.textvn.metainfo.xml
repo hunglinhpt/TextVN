@@ -33,6 +33,11 @@
   </provides>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.2.106" date="2026-12-04">
+      <description>
+        <p>Quality fix release for 0.2.105: the emoji table now shows its details in a full-width row under the grid instead of a cramped side panel (no more cut-off names), and the inline ":" emoji list closes as soon as you click an item and inserts the right emoji. On Windows the settings buttons are evenly sized with their full labels, the "Shortcuts &amp; Dictionary" window shows both tabs with their content, the emoji suggestion checkbox is visible at every DPI, the emoji table scrolls and hovers smoothly, and the tray menu has a single Emoji entry.</p>
+      </description>
+    </release>
     <release version="0.2.105" date="2026-12-04">
       <description>
         <p>Inline emoji suggestions while typing ":" (max 9 items, arrow keys/Enter/Tab/Esc and mouse selection, driven by the single session with adapters on Windows, Linux IBus/Fcitx5 native lookup table and macOS IMK), a full 10x7 Emoji browser with bilingual Vietnamese/English search from the tray and menus on all 3 OSes, and a single "Shortcuts &amp; Dictionary..." button opening a 2-tab window whose one Save writes both on all 3 OSes. Also: a wider Help window with a full emoji guide link (UI-HELP-2), assistant suggestions that follow your own typing rhythm with a 0.5-1 s idle delay (ASSIST-IDLE-2), and a KPI trend table that only shows standout releases (BIZ-4).</p>

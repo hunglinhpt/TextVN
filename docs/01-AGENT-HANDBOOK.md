@@ -82,6 +82,10 @@ Mọi quyết định kiến trúc → **ADR** (template trong §7), không vi�
 
 ## 4. Definition of Done (DoD) cho một TASK
 
+> **G29 (2026-12-04):** DoD/DoR/checklist review đầy đủ, có ưu tiên cao hơn mục này:
+> `docs/10-shared/QUALITY-GATES.md` (thêm D15–D19: bản ghi review có bằng chứng, ảnh UI ≥ 2 DPI,
+> số đo hiệu năng, review độc lập, audit 5 góc nhìn).
+
 Một task (WIN-xxx / MAC-xxx / LNX-xxx / P0-xxx) được đóng khi **đủ 8 mục**:
 
 1. Code + unit test xanh trên máy bạn (`cargo test --workspace`).
@@ -94,6 +98,9 @@ Một task (WIN-xxx / MAC-xxx / LNX-xxx / P0-xxx) được đóng khi **đủ 8 
 8. **Đo lường và bảo toàn chỉ số Dream RSI (P10 & G19)**: Mọi thay đổi liên quan đến engine gõ, bộ từ điển, dự đoán từ/cụm (Tab, Space, candidate cycling, next-phrase), hoặc pipeline học cá nhân (P7) PHẢI tích hợp và kiểm tra `DreamRsi`. Không được làm giảm tỷ lệ tiết kiệm phím (`savings_rate_pct`) so với baseline trên benchmark corpus (`dream_rsi_snapshot()`); mọi đường accept mới đều phải gắn hook tăng `accepts` và `chars_saved` chuẩn xác; chỉ số phải đo đếm được bằng số liệu định lượng khách quan.
 
 ## 5. Checklist Review (dùng cho cả 2 lượt — chi tiết hóa theo lượt)
+
+> Checklist dưới đây là cho **tài liệu kế hoạch**. Review MÃ/TÍNH NĂNG dùng checklist chuyên gia 9
+> nhóm ở `docs/10-shared/QUALITY-GATES.md §3` (G29).
 
 **Review 1 — Đúng & Đủ**
 - [ ] Mọi API/COM interface/đường dẫn file nhắc tới có **thật** và đúng phiên bản?

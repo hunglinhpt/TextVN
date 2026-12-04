@@ -1,3 +1,17 @@
+textvn (0.2.106-0ppa1) noble; urgency=medium
+
+  * QA-106: sua 8 loi giao dien ban 0.2.105 (E147-E150) — hang nut Bang dieu khien
+    deu, nut "Go tat & Tu dien" khong mat chu '&', o "Goi y emoji khi go" hien du,
+    cua so "Go tat & Tu dien" hien du 2 tab + o nhap + Luu/Huy.
+  * Bang Emoji: dong chu thich duoi luoi het be rong (thay khung phai bi cat chu)
+    tren ca 3 OS; Windows cache anh luoi nen re chuot muot; menu khay con 1 muc Emoji.
+  * Bang goi y ':' : bam chon thi an bang va chen dung emoji (session, 3 OS); go nhanh
+    hien du muc theo chu dang go.
+  * G29: chuan kiem dinh chuyen gia (DoR/DoD/checklist review/audit) + lenh
+    TextVN.exe --ui-snapshot chup giao dien de review bang mat.
+
+ -- Bui Hung Linh <hunglinhpt@users.noreply.github.com>  Fri, 04 Dec 2026 20:00:00 +0700
+
 textvn (0.2.105-0ppa1) noble; urgency=medium
 
   * P0-11: bang goi y emoji inline khi go ':' (EMOJI-6a/6b/c/d) — Enter chi chap nhan

@@ -13,6 +13,20 @@
 
 > **R2-163 (2026-11-22, vòng audit CI parity):** `ci-macos.yml` có path filter nhưng thiếu `math/**` — trong khi `textvn-math` là dependency của `textvn-core` và được compile vào staticlib macOS (`ffi -> core -> math`), nên một commit sửa math-only (vd `2ddbd771`) KHÔNG kích hoạt ci-macos → gap parity 3 nền tảng. FCA: thêm `"math/**"` vào cả `push` lẫn `pull_request` paths của `ci-macos.yml` (YAML parse ok). Từ commit này, mọi sửa đổi ở `math/` đều chạy đủ gate macOS. Cùng vòng: ci-linux báo `unused dependency textvn-ipc` ở `textvn-cli` (chỉ dùng trong khối `cfg(windows)` của `doctor.rs`) → chuyển sang `[target.'cfg(windows)'.dependencies]`; quét lại cả 4 target (linux, windows-msvc x64, darwin arm64/x64) bằng `cargo +nightly check --workspace --all-targets` không còn warning manifest nào.
 
+## Bản 0.2.106 — Sửa 8 lỗi giao diện 0.2.105 (QA-106, E147–E150) · chuẩn kiểm định chuyên gia G29 · `--ui-snapshot` · E151 ảnh KPI 0.2.105 · E152 board note (2026-12-04)
+
+| Hạng mục | Bằng chứng |
+|---|---|
+| Nội dung | **QA-106** PR #32 `7ca33b81` (claude-opus-7e41b2d9): chủ repo báo 8 lỗi giao diện sau 0.2.105 — hàng nút Bảng điều khiển không đều + nút "Gõ tắt & Từ điển" mất `&` + ô "Gợi ý emoji khi gõ" bị che (**E148**), cửa sổ "Gõ tắt & Từ điển" trống (**E149**), Bảng Emoji chậm + khung chú thích phải cắt chữ + menu khay 2 mục Emoji (**E150**), bảng `:` thiếu mục khi gõ nhanh + treo sau khi bấm chọn (**E147**). Kèm **G29** `docs/10-shared/QUALITY-GATES.md` (DoR/DoD/checklist review 9 nhóm/audit 5 góc nhìn) và lệnh `TextVN.exe --ui-snapshot`. Commit phát hành thêm **E151** (backfill `perf/quality/0.2.105.json` từ tag + gate) **E152** (`board note` rỗng) và **E153** (CI đỏ vì DNS runner — `CARGO_NET_RETRY=10` ở 11 workflow + gate) |
+| Kiểm bằng mắt (G29) | `TextVN.exe --ui-snapshot` ở 200 % DPI: `settings`, `words-tab0-macros`, `words-tab1-english`, `emoji-browser` — mọi nút đủ chữ, hàng nút đều, 2 tab có nội dung, dòng chú thích dưới lưới; cây UIA (`agent-desktop find --role button`) có "✎  Gõ tắt & Từ điển...", 2 tab, Lưu/Hủy. macOS/Linux: chỉ đổi bố cục dòng chú thích — kiểm qua build CI + test parity nguồn (không có máy hai OS này) |
+| Review (G29 §5) | Tự review §6 (ma trận truy vết 8 lỗi) + review đúng-sai riêng `/code-review` trên toàn diff PR #32 @ `1b129df5`: 2 MAJOR (bảng `:` ẩn trước khi click tới session; nhánh accept ngoài bảng bỏ reset) + 4 MINOR đã sửa, 2 mục chuyển thẻ QA-107 — chi tiết `coordination/changes/QA-106.md`. Không agent khác hoạt động trong phiên (vibe-e59/antigravity-gemini im lặng từ 10:42Z) ⇒ D18 review độc lập bởi agent khác còn nợ, ghi trên board |
+| Đo (gate A local) | `cargo xtask preflight` 37/37 PASS (store-validate/homebrew SKIP local như mọi bản) · clippy `-D warnings` sạch Windows + `x86_64-unknown-linux-gnu` · test P/N/B mới: 6 session ×3 OS, 7 TSF, 7 Bảng điều khiển, 4 Bảng Emoji, 1 menu, E151, E152, E153 · version-sync 15 chỗ = 0.2.106 |
+| KPI (B4c/B4d) | `perf/quality/0.2.106.json` (cùng corpus đánh giá với 0.2.105 đã backfill): KSR 12,5 % (VI 13,8 % · EN 9,9 %), precision 40,1 %, nhiễu 890, accepts 549, trợ lý recall 98,0 % FP 0, mã lỗi 293 → **300**, nợ 0, rò rỉ 0 — không KPI nào tụt (bản sửa giao diện, không đổi nghiệp vụ gợi ý) |
+| CI (B3) | _điền sau khi CI commit phát hành xanh_ |
+| Phát hành | _điền sau tag + release-candidate_ |
+| Homebrew / AUR / approved (B7b-d) | _điền sau publish_ |
+| Ghi chú giới hạn | Chưa Authenticode/notarization. Ảnh chụp kiểm bằng mắt mới có trên Windows; macOS/Linux dựa CI. Vài emoji có từ khoá VI lặp trong dữ liệu (vd "cười cười") — thẻ riêng, không do bản này |
+
 ## Bản 0.2.105 — Emoji inline khi gõ `:` (EMOJI-6a + adapter 6b/c/d 3 OS) · Bảng Emoji đầy đủ 3 OS (EMOJI-6e) · Gộp nút "Gõ tắt & Từ điển" thành cửa sổ 2 tab (UI-MERGE) · BIZ-4 · UI-HELP-2 · ASSIST-IDLE-2 (2026-12-04, P0-11)
 
 | Hạng mục | Bằng chứng |

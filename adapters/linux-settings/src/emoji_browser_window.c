@@ -114,7 +114,12 @@ static void eb_refresh(EmojiBrowser *eb) {
                 eb_copy(sc, sizeof sc, d.shortcode, IME_EPK_TEXT_MAX);
                 eb_copy(vi, sizeof vi, d.vi, IME_EPK_DETAIL_TEXT_MAX);
                 eb_copy(en, sizeof en, d.en, IME_EPK_DETAIL_TEXT_MAX);
-                g_snprintf(buf, sizeof buf, "%s\n:%s:\n%s\n%s", g, sc, vi, en);
+                /* QA-106 (E150): dòng chú thích DƯỚI lưới, hết bề rộng — glyph + :shortcode: rồi
+                 * VI · EN (bỏ khung 130 px bên phải: cắt chữ, tốn chỗ). */
+                if (vi[0] && en[0])
+                    g_snprintf(buf, sizeof buf, "%s   :%s:   %s  \u00b7  %s", g, sc, vi, en);
+                else
+                    g_snprintf(buf, sizeof buf, "%s   :%s:   %s", g, sc, vi[0] ? vi : en);
                 gtk_label_set_text(GTK_LABEL(eb->detail), buf);
             }
             break;
@@ -217,13 +222,13 @@ void textvn_settings_show_emoji_browser(GtkApplication *app) {
 
 #if GTK_MAJOR_VERSION >= 4
     eb->window = gtk_application_window_new(app);
-    gtk_window_set_default_size(GTK_WINDOW(eb->window), 600, 480);
+    gtk_window_set_default_size(GTK_WINDOW(eb->window), 500, 500);
     gtk_window_set_title(GTK_WINDOW(eb->window), "TextVN - Bảng Emoji đầy đủ");
     GtkWidget *root = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6);
     gtk_window_set_child(GTK_WINDOW(eb->window), root);
 #else
     eb->window = gtk_window_new(GTK_WINDOW_TOPLEVEL);
-    gtk_window_set_default_size(GTK_WINDOW(eb->window), 600, 480);
+    gtk_window_set_default_size(GTK_WINDOW(eb->window), 500, 500);
     gtk_window_set_title(GTK_WINDOW(eb->window), "TextVN - Bảng Emoji đầy đủ");
     GtkWidget *root = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6);
     gtk_container_add(GTK_CONTAINER(eb->window), root);
@@ -277,7 +282,7 @@ void textvn_settings_show_emoji_browser(GtkApplication *app) {
     gtk_box_pack_start(GTK_BOX(root), eb->search, FALSE, FALSE, 0);
 #endif
 
-    /* Thân: lưới (trái) + chi tiết (phải). */
+    /* Thân: lưới hết bề rộng; dòng chú thích nằm dưới (QA-106). */
     GtkWidget *body = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
 #if GTK_MAJOR_VERSION >= 4
     gtk_box_append(GTK_BOX(root), body);
@@ -305,20 +310,19 @@ void textvn_settings_show_emoji_browser(GtkApplication *app) {
     g_signal_connect(scroll, "scroll-event", G_CALLBACK(eb_scroll), eb);
 #endif
     gtk_widget_set_size_request(scroll, 460, 340);
+    gtk_widget_set_hexpand(scroll, TRUE);
 #if GTK_MAJOR_VERSION >= 4
     gtk_box_append(GTK_BOX(body), scroll);
 #else
     gtk_box_pack_start(GTK_BOX(body), scroll, TRUE, TRUE, 0);
 #endif
     eb->detail = gtk_label_new("");
-    gtk_widget_set_size_request(eb->detail, 130, 340);
     gtk_label_set_xalign(GTK_LABEL(eb->detail), 0.0f);
+    gtk_label_set_ellipsize(GTK_LABEL(eb->detail), PANGO_ELLIPSIZE_END);
 #if GTK_MAJOR_VERSION >= 4
-    gtk_label_set_wrap(GTK_LABEL(eb->detail), TRUE);
-    gtk_box_append(GTK_BOX(body), eb->detail);
+    gtk_box_append(GTK_BOX(root), eb->detail);
 #else
-    gtk_label_set_line_wrap(GTK_LABEL(eb->detail), TRUE);
-    gtk_box_pack_start(GTK_BOX(body), eb->detail, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(root), eb->detail, FALSE, FALSE, 0);
 #endif
 
     /* Footer: usage + trạng thái + nút tài liệu. */

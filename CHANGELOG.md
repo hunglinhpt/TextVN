@@ -7,6 +7,114 @@ và dự án này tuân thủ [Semantic Versioning](https://semver.org/spec/v2.0
 
 ---
 
+## [0.2.106] — 2026-12-04
+
+> Release candidate — mọi file ký GPG + Sigstore; Windows chưa có Authenticode, macOS chưa notarization
+> (`docs/release/signing.md`). Bản sửa chất lượng (QA-106) cho 8 lỗi giao diện chủ repo báo ở 0.2.105
+> (E147–E150), kèm chuẩn kiểm định chuyên gia G29 để lỗi nhìn thấy được không lọt review nữa.
+
+**Mọi nút, cửa sổ và Bảng Emoji hiện đủ chữ, cân đối, mượt** — hàng nút Bảng điều khiển rộng đều và không
+mất chữ `&`; cửa sổ "Gõ tắt & Từ điển" hiện đủ 2 tab; Bảng Emoji đưa chú thích xuống dòng dưới lưới (hết bề
+rộng, không còn cắt chữ) trên cả 3 OS; bảng gợi ý `:` bấm chọn là tắt ngay và chèn đúng emoji.
+
+### Fixed / Sửa lỗi
+
+- **E147 — bảng gợi ý `:` không tắt sau khi bấm chọn + thiếu mục khi gõ nhanh**: đường bấm chuột
+  (`SessionEvent::EmojiAccept`) nay đi cùng một đường với Enter/Tab trong `textvn-session` (`emoji_accept_event`:
+  ẩn bảng + chèn đúng glyph trên cả 3 OS; chỉ số ngoài bảng không đổi gì). Popup Windows là danh sách dọc D2D
+  theo DPI, đo lại và đổi cỡ ở mỗi lần cập nhật (đủ mục theo chữ đang gõ), giữ neo khi caret cùng dòng, đặt
+  đúng màn hình kể cả toạ độ âm, bấm ⇒ ẩn ngay. Test P/N/B `session/tests/emoji_inline_click_qa106.rs` (×TSF/Linux/IMK).
+- **E148 — Bảng điều khiển: nút mất chữ `&`, hàng nút không đều, ô "Gợi ý emoji khi gõ" bị che**: `win_label`
+  nhân đôi `&` cho mọi nhãn BUTTON/STATIC/TaskDialog (Win32 coi `&` là phím tắt); hàng nút chia "rót nước" đo
+  bằng `DrawTextW` font thật theo DPI (mọi nút cùng rộng, nút chữ dài không bị cắt, chạm đủ hai mép); nhóm
+  "Tùy chọn gõ" cao thêm để ô emoji hiện ở mọi DPI. Test: mọi control nằm trong khung, không chồng nhau.
+- **E149 — cửa sổ "Gõ tắt & Từ điển" hiện trống**: control con thiếu `WS_VISIBLE`/font/`InitCommonControlsEx`
+  và lệch tỉ lệ `COMPACT_SCALE`; nay 2 tab "Gõ tắt" / "Từ tiếng Anh" đều hiện hướng dẫn, ô nhập, chọn chế độ,
+  Lưu/Hủy, nền đồng màu tab, theo DPI khi kéo sang màn hình khác.
+- **E150 — Bảng Emoji chậm, khung chú thích bên phải cắt chữ, menu khay 2 mục Emoji**: ảnh lưới (nền + tab +
+  emoji màu) được cache, rê chuột chỉ vẽ lớp phủ; chú thích thành dòng dưới lưới hết bề rộng
+  (`:shortcode:  ·  tên EN` + từ khoá VI, cắt bằng "…") trên Windows (D2D), macOS (SwiftUI) và Linux (GTK);
+  menu khay còn MỘT mục "Bảng Emoji (Ctrl+Alt+E)" mở bảng đầy đủ.
+- **E151 — bản 0.2.105 thiếu ảnh KPI `perf/quality/0.2.105.json`** (bỏ bước B4c): đã tính lại từ đúng tag
+  `v0.2.105` (mã lỗi 293, cùng corpus đánh giá) nên bảng "Chất lượng theo bản" liền mạch; gate `quality-score`
+  (preflight + CI) nay đỏ khi `CHANGELOG.md` có bản mà thiếu ảnh KPI.
+- **E152 — `cargo board note "<nội dung>"` ghi sự kiện rỗng**: chữ vị trí nay là nội dung ghi chú; ghi chú rỗng
+  bị từ chối.
+- **E153 — CI đỏ khi DNS runner chập chờn (`Could not resolve host: static.crates.io`)**: mọi workflow chạy cargo
+  đặt `CARGO_NET_RETRY=10` + `CARGO_HTTP_TIMEOUT=60` ở cấp workflow; gate `apt-retry` chặn workflow mới thiếu.
+
+### Added / Thêm
+
+- **`TextVN.exe --ui-snapshot <thư mục>`** — chụp Bảng điều khiển, cửa sổ "Gõ tắt & Từ điển" (2 tab) và Bảng
+  Emoji ra ảnh với cấu hình TẠM (không đụng cấu hình người dùng, không mở IPC, chạy được khi khay đang chạy);
+  `TEXTVN_UI_SNAPSHOT_HOLD_MS` giữ cửa sổ để đọc cây trợ năng (`docs/specs/verified-ops.md` C16).
+- **G29 — `docs/10-shared/QUALITY-GATES.md`**: DoR R1–R7, checklist review chuyên gia 9 nhóm (nghiệp vụ, đúng,
+  UI, UX, hiệu năng, bảo mật, test, mã, tài liệu), DoD D15–D19, mẫu biên bản review có ma trận truy vết, audit
+  phát hành 5 góc nhìn; thay đổi UI phải có ảnh chụp + cây trợ năng trước khi DUYỆT.
+
+**English** —
+
+> Release candidate — every file signed with GPG + Sigstore; Windows not yet Authenticode-signed, macOS not
+> yet notarized (`docs/release/signing.md`). A quality release (QA-106) fixing the 8 UI defects the owner
+> reported in 0.2.105 (E147–E150), plus the G29 expert quality gates so visible defects no longer slip
+> through review.
+
+**Every button, window and the Emoji browser shows full labels, balanced and smooth** — the Settings button
+row is evenly sized and keeps its `&`; the "Shortcuts & Dictionary" window shows both tabs; the Emoji browser
+moves its details to a full-width row under the grid (no more cut-off text) on all 3 OSes; the `:` suggestion
+list closes as soon as you click and inserts the right emoji.
+
+### Fixed
+
+- **E147 — the `:` suggestion list did not close after a click + missed items while typing fast**: the click
+  path (`SessionEvent::EmojiAccept`) now goes through the same path as Enter/Tab in `textvn-session`
+  (`emoji_accept_event`: hide the list + insert the right glyph on all 3 OSes; an out-of-range index changes
+  nothing). The Windows popup is a DPI-aware D2D vertical list, re-measured and resized on every update (all
+  matches for the typed text), keeps its anchor while the caret stays on the same line, lands on the right
+  monitor including negative coordinates, and hides immediately on click. P/N/B tests
+  `session/tests/emoji_inline_click_qa106.rs` (×TSF/Linux/IMK).
+- **E148 — Settings: lost `&` in a button, uneven button row, hidden "Emoji suggestions while typing"
+  checkbox**: `win_label` doubles `&` for every BUTTON/STATIC/TaskDialog label (Win32 treats `&` as a mnemonic);
+  the button row uses "water-filling" measured with `DrawTextW` and the real DPI font (equal widths, long labels
+  never cut, row touches both edges); the "Typing options" group is taller so the emoji checkbox shows at every
+  DPI. Tests: every control inside its frame, no overlaps.
+- **E149 — the "Shortcuts & Dictionary" window was empty**: child controls lacked `WS_VISIBLE`/font/
+  `InitCommonControlsEx` and used a different scale than `COMPACT_SCALE`; both tabs "Shortcuts" / "English
+  words" now show their hint, edit box, mode choice, Save/Cancel, a background matching the tab, and follow
+  DPI when moved to another monitor.
+- **E150 — slow Emoji browser, truncating right-hand detail panel, 2 Emoji items in the tray menu**: the grid
+  bitmap (background + tabs + color emoji) is cached and hover only paints an overlay; the detail becomes a
+  full-width row under the grid (`:shortcode:  ·  EN name` + VI keywords, trimmed with "…") on Windows (D2D),
+  macOS (SwiftUI) and Linux (GTK); the tray menu has ONE "Bảng Emoji (Ctrl+Alt+E)" item opening the full browser.
+- **E151 — release 0.2.105 lacked its KPI snapshot `perf/quality/0.2.105.json`** (step B4c skipped): recomputed
+  from the exact `v0.2.105` tag (293 error codes, same eval corpus) so the "Quality per release" table is
+  continuous; the `quality-score` gate (preflight + CI) now fails when `CHANGELOG.md` lists a release without a
+  KPI snapshot.
+- **E152 — `cargo board note "<text>"` wrote an empty event**: the positional text is now the note body; empty
+  notes are rejected.
+- **E153 — CI failed on runner DNS blips (`Could not resolve host: static.crates.io`)**: every workflow running
+  cargo sets `CARGO_NET_RETRY=10` + `CARGO_HTTP_TIMEOUT=60` at workflow level; the `apt-retry` gate blocks new
+  workflows without it.
+
+### Added
+
+- **`TextVN.exe --ui-snapshot <dir>`** — captures Settings, the "Shortcuts & Dictionary" window (2 tabs) and the
+  Emoji browser to images with a TEMPORARY config (never touches the user's config, opens no IPC, works while
+  the tray is running); `TEXTVN_UI_SNAPSHOT_HOLD_MS` keeps the windows open for reading the accessibility tree
+  (`docs/specs/verified-ops.md` C16).
+- **G29 — `docs/10-shared/QUALITY-GATES.md`**: DoR R1–R7, a 9-group expert review checklist (business,
+  correctness, UI, UX, performance, security, tests, code, docs), DoD D15–D19, a review record template with a
+  traceability matrix, a 5-view release audit; UI changes need screenshots + the accessibility tree before
+  approval.
+
+### Quality per release / Chất lượng theo bản
+
+`cargo xtask quality-score --write` → `perf/quality/0.2.106.json`: KSR 12.5 % (VI 13.8 % · EN 9.9 %), precision
+40.1 %, nhiễu / noise 890, trợ lý / assistant recall 98.0 % FP 0, mã lỗi / error codes 293 → 300, nợ / debt 0,
+rò rỉ eval / eval leaks 0 — KPI không tụt / no KPI drop (bảng đầy đủ / full table: README "Chất lượng theo bản").
+
+---
+
 ## [0.2.105] — 2026-12-04
 
 > Release candidate — mọi file ký GPG + Sigstore; Windows chưa có Authenticode, macOS chưa notarization
@@ -5599,6 +5707,7 @@ git push origin v0.1.0
 ```
 
 [Unreleased]: https://github.com/hunglinhpt/TextVN/compare/v0.2.91...HEAD
+[0.2.106]: https://github.com/hunglinhpt/TextVN/compare/v0.2.105...v0.2.106
 [0.2.105]: https://github.com/hunglinhpt/TextVN/compare/v0.2.104...v0.2.105
 [0.2.104]: https://github.com/hunglinhpt/TextVN/compare/v0.2.103...v0.2.104
 [0.2.103]: https://github.com/hunglinhpt/TextVN/compare/v0.2.102...v0.2.103

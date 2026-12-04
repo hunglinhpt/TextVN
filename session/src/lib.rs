@@ -1099,8 +1099,7 @@ impl Session {
             }
             SessionEvent::EmojiAccept { idx, now_ms } => {
                 if let Some(h) = self.host.as_deref_mut() {
-                    h.emoji_accept_cmd(idx, now_ms, out);
-                    h.inline_after_accept();
+                    h.emoji_accept_event(idx, now_ms, out);
                 }
             }
             SessionEvent::Ipc(textvn_ipc::Message::Snapshot { state, .. }) => {

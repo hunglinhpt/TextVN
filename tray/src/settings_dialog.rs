@@ -44,7 +44,7 @@ const SETTINGS_CLASS_NAME: &str = "TextVNSettingsDialogClass";
 /// Kích thước dưới đây là **vùng client**; khung cửa sổ tính bằng AdjustWindowRectEx
 /// để thanh tiêu đề dày/mỏng (theme, DPI) không cắt mất hàng nút cuối.
 const CLIENT_DESIGN_WIDTH: i32 = 900;
-const CLIENT_DESIGN_HEIGHT: i32 = 798;
+const CLIENT_DESIGN_HEIGHT: i32 = 840;
 const COMPACT_SCALE: f64 = 2.0 / 3.0;
 
 // Control IDs — bảng điều khiển
@@ -178,6 +178,37 @@ pub fn show_settings_dialog(svc: Arc<SvcManager>, ipc: Arc<IpcServer>) {
     }
 
     create_and_show_window();
+}
+
+/// QA-106 `--ui-snapshot`: HWND Bảng điều khiển đang mở.
+#[cfg(windows)]
+pub(crate) fn snapshot_settings_hwnd() -> HWND {
+    HWND(SETTINGS_HWND.load(Ordering::Acquire) as *mut std::ffi::c_void)
+}
+
+/// QA-106 `--ui-snapshot`: mở cửa sổ "Gõ tắt & Từ điển" như bấm nút, trả HWND.
+#[cfg(windows)]
+pub(crate) fn snapshot_open_words(owner: HWND) -> HWND {
+    show_words_tabs_dialog(owner);
+    HWND(WORDSTABS_HWND.load(Ordering::Acquire) as *mut std::ffi::c_void)
+}
+
+/// QA-106 `--ui-snapshot`: chuyển tab như người dùng bấm (cùng đường TCN_SELCHANGE).
+#[cfg(windows)]
+pub(crate) fn snapshot_words_select_tab(hwnd: HWND, tab: usize) {
+    use windows::Win32::UI::Controls::TCM_SETCURSEL;
+    let Ok(t) = (unsafe { GetDlgItem(Some(hwnd), ID_TAB_WORDS as i32) }) else {
+        return;
+    };
+    unsafe {
+        SendMessageW(t, TCM_SETCURSEL, Some(WPARAM(tab)), Some(LPARAM(0)));
+    }
+    let st_ptr = unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut WordsTabsState };
+    if let Some(st) = unsafe { st_ptr.as_mut() } {
+        wordstabs_capture_edit(hwnd, st);
+        st.tab = wordstabs_current_tab(hwnd);
+        wordstabs_load_tab(hwnd, st);
+    }
 }
 
 #[cfg(not(windows))]
@@ -429,7 +460,12 @@ fn create_control_ex(
     h_instance: HINSTANCE,
 ) -> HWND {
     let class_w = self::w(class);
-    let text_w = self::w(text);
+    // QA-106 (E148): BUTTON/STATIC coi `&` là phím tắt ⇒ nhân đôi để hiện đúng chữ.
+    let text_w = if class.eq_ignore_ascii_case("BUTTON") || class.eq_ignore_ascii_case("STATIC") {
+        self::w(&win_label(text))
+    } else {
+        self::w(text)
+    };
     unsafe {
         CreateWindowExW(
             ex_style,
@@ -534,6 +570,150 @@ fn set_font(ctrl: HWND, font: HGDIOBJ) {
     }
 }
 
+/// QA-106 (E148): control Win32 BUTTON/STATIC (và nút TaskDialog) coi `&` là dấu phím tắt —
+/// `"Gõ tắt & Từ điển..."` hiện thành `"Gõ tắt _Từ điển..."` (mất chữ `&`), `"Math & Science"`
+/// cũng vậy. Chuỗi chung (strings.toml) giữ `&` tự nhiên cho GTK/AppKit; riêng Windows nhân đôi
+/// `&` ở MỘT chỗ khi tạo control. Không dùng phím tắt `&x` ở đâu trong tray.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn win_label(text: &str) -> String {
+    text.replace('&', "&&")
+}
+
+/// Hàng nút cuối Bảng điều khiển — thứ tự trái → phải.
+#[cfg(windows)]
+const BUTTON_ROW_IDS: [isize; 6] = [
+    ID_BTN_HELP,
+    ID_BTN_ABOUT,
+    ID_BTN_MACROS,
+    ID_BTN_DEFAULT,
+    ID_BTN_CLOSE,
+    ID_BTN_EXIT,
+];
+
+/// Biểu tượng đầu nhãn nút "Gõ tắt & Từ điển..." — nhãn chữ là hằng chung 3 OS (strings.toml),
+/// biểu tượng như 5 nút còn lại thêm ở lớp Windows (Linux/macOS dùng icon native).
+#[cfg(windows)]
+const BTN_WORDS_ICON: &str = "\u{270E}  ";
+
+/// Chữ hiển thị thật của control (trước khi nhân đôi `&`).
+#[cfg(windows)]
+fn display_text(c: &Ctl) -> String {
+    if c.id == ID_BTN_MACROS {
+        format!("{BTN_WORDS_ICON}{}", c.text)
+    } else {
+        c.text.to_string()
+    }
+}
+
+/// QA-106: xếp hàng nút từ `left` tới `right` (px), khoảng cách bằng nhau, CÀNG ĐỀU CÀNG TỐT:
+/// mọi nút cùng một bề rộng `W`; chỉ nút có chữ (+ 2·`pad`) rộng hơn `W` mới được đúng phần cần
+/// (chia kiểu "rót nước"). Không nút nào cắt chữ, hàng chạm đủ hai mép. Chữ quá dài so với cả hàng
+/// ⇒ thu theo tỉ lệ (vẫn nằm trọn trong hàng). Trả `(x, rộng)` theo thứ tự đầu vào.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn button_row_layout(text_w: &[i32], left: i32, right: i32, gap: i32, pad: i32) -> Vec<(i32, i32)> {
+    let n = text_w.len();
+    if n == 0 {
+        return Vec::new();
+    }
+    let avail = (right - left - gap * (n as i32 - 1)).max(n as i32);
+    let need: Vec<i32> = text_w.iter().map(|t| t + 2 * pad).collect();
+    let total: i32 = need.iter().sum();
+    let widths: Vec<i32> = if total <= avail {
+        // Rót nước: tìm W để Σ max(need_i, W) = avail.
+        let mut order: Vec<usize> = (0..n).collect();
+        order.sort_by_key(|&i| std::cmp::Reverse(need[i]));
+        let mut fixed_sum = 0;
+        let mut k = 0; // số nút giữ đúng `need` (rộng nhất trước)
+        let w_eq = loop {
+            let w = (avail - fixed_sum) / (n - k) as i32;
+            if k < n && need[order[k]] > w {
+                fixed_sum += need[order[k]];
+                k += 1;
+            } else {
+                break w;
+            }
+        };
+        let mut ws: Vec<i32> = (0..n)
+            .map(|i| {
+                if order[..k].contains(&i) {
+                    need[i]
+                } else {
+                    w_eq
+                }
+            })
+            .collect();
+        // Phần lẻ (< số nút đều) chia từ trái sang cho các nút đều.
+        let mut rest = avail - ws.iter().sum::<i32>();
+        for (i, w) in ws.iter_mut().enumerate() {
+            if rest == 0 {
+                break;
+            }
+            if !order[..k].contains(&i) {
+                *w += 1;
+                rest -= 1;
+            }
+        }
+        ws
+    } else {
+        let mut ws: Vec<i32> = need
+            .iter()
+            .map(|w| ((*w as i64 * avail as i64) / total as i64) as i32)
+            .collect();
+        let short = avail - ws.iter().sum::<i32>();
+        if let Some(last) = ws.last_mut() {
+            *last += short;
+        }
+        ws
+    };
+    let mut x = left;
+    widths
+        .into_iter()
+        .map(|w| {
+            let r = (x, w);
+            x += w + gap;
+            r
+        })
+        .collect()
+}
+
+/// Đo chữ từng nút bằng font thật của nút rồi xếp lại hàng nút (lúc tạo + mỗi lần đổi DPI).
+#[cfg(windows)]
+fn layout_button_row(parent: HWND, dpi: i32) {
+    use windows::Win32::Graphics::Gdi::{GetDC, ReleaseDC};
+    let scale = COMPACT_SCALE * dpi as f64 / 96.0;
+    let k = |v: i32| -> i32 { ((v as f64) * scale).round() as i32 };
+    let mut hwnds = Vec::with_capacity(BUTTON_ROW_IDS.len());
+    let mut text_w = Vec::with_capacity(BUTTON_ROW_IDS.len());
+    let font = scaled_gui_font(dpi);
+    unsafe {
+        let hdc = GetDC(Some(parent));
+        let old = SelectObject(hdc, font);
+        for id in BUTTON_ROW_IDS {
+            let Ok(h) = GetDlgItem(Some(parent), id as i32) else {
+                continue;
+            };
+            let Some(c) = DIALOG_LAYOUT.iter().find(|c| c.id == id) else {
+                continue;
+            };
+            // Đo bằng DrawText(DT_CALCRECT) — CÙNG đường vẽ của nút (có font fallback cho biểu
+            // tượng); GetTextExtentPoint32 không fallback nên đo biểu tượng quá rộng.
+            let mut wide: Vec<u16> = win_label(&display_text(c)).encode_utf16().collect();
+            let mut rc = RECT::default();
+            let _ = DrawTextW(hdc, &mut wide, &mut rc, DT_CALCRECT | DT_SINGLELINE);
+            hwnds.push((h, c.rect));
+            text_w.push(rc.right - rc.left);
+        }
+        SelectObject(hdc, old);
+        ReleaseDC(Some(parent), hdc);
+    }
+    let first = DIALOG_LAYOUT[0].rect; // groupbox "Điều khiển": mép trái/phải chuẩn
+                                       // Đệm 12 đơn vị mỗi bên (≈ 8 px ở 100 %): đủ thoáng mà vẫn để phần dư chia đều cho các nút.
+    let slots = button_row_layout(&text_w, k(first.0), k(first.0 + first.2), k(8), k(12));
+    for ((h, (_, y, _, ch)), (x, w)) in hwnds.into_iter().zip(slots) {
+        let _ = unsafe { SetWindowPos(h, None, x, k(y), w, k(ch), SWP_NOZORDER | SWP_NOACTIVATE) };
+    }
+}
+
 /// Một control trong bảng layout (tọa độ theo lưới thiết kế 900 đơn vị).
 #[cfg(windows)]
 struct Ctl {
@@ -620,7 +800,7 @@ const DIALOG_LAYOUT: [Ctl; 36] = [
         "BUTTON",
         "Tùy chọn gõ",
         BS_GROUPBOX,
-        (15, 142, 870, 247),
+        (15, 142, 870, 289),
         ID_LBL_BASE + 5,
     ),
     ctl(
@@ -713,63 +893,63 @@ const DIALOG_LAYOUT: [Ctl; 36] = [
         "BUTTON",
         "Trợ lý ngữ pháp",
         BS_GROUPBOX,
-        (15, 399, 870, 192),
+        (15, 441, 870, 192),
         ID_LBL_BASE + 7,
     ),
-    ctl("STATIC", "Chế độ:", 0, (L, 437, 95, 30), ID_LBL_BASE + 8),
+    ctl("STATIC", "Chế độ:", 0, (L, 479, 95, 30), ID_LBL_BASE + 8),
     ctl(
         "COMBOBOX",
         "",
         CBS_DROPDOWNLIST | WS_VSCROLL.0 | WS_TABSTOP.0 | WS_GROUP.0,
-        (135, 434, 735, 200),
+        (135, 476, 735, 200),
         ID_COMBO_ASSIST_MODE,
     ),
     // Một lựa chọn duy nhất ở trên; dòng này giải thích chế độ đang chọn (đổi theo lựa chọn).
-    ctl("STATIC", "", 0, (L, 474, 838, 30), ID_LBL_ASSIST_HINT),
+    ctl("STATIC", "", 0, (L, 516, 838, 30), ID_LBL_ASSIST_HINT),
     // Tự học (P7) + Dream RSI (P10): công tắt, nút xoá dữ liệu, dòng số liệu. Bật mặc định
     // (0.2.74); chỉ học trên máy này, không học ở ô mật khẩu/terminal.
     ctl(
         "BUTTON",
         STYLE_CHECKBOX_LABEL,
         CHK,
-        (L, 517, 600, 32),
+        (L, 559, 600, 32),
         ID_CHK_STYLE,
     ),
     ctl(
         "BUTTON",
         STYLE_CLEAR_LABEL,
         BTN,
-        (650, 513, 220, 38),
+        (650, 555, 220, 38),
         ID_BTN_STYLE_CLEAR,
     ),
-    ctl("STATIC", "", 0, (L, 557, 838, 28), ID_LBL_STYLE_STATS),
+    ctl("STATIC", "", 0, (L, 599, 838, 28), ID_LBL_STYLE_STATS),
     // 4. Hệ thống (chỉ Windows — Linux do IBus/Fcitx5 tự khởi động)
     ctl(
         "BUTTON",
         "Hệ thống",
         BS_GROUPBOX,
-        (15, 601, 870, 124),
+        (15, 643, 870, 124),
         ID_LBL_BASE + 6,
     ),
     ctl(
         "BUTTON",
         "Khởi động cùng Windows",
         CHK,
-        (L, 635, CW, 32),
+        (L, 677, CW, 32),
         ID_CHK_AUTOSTART,
     ),
     ctl(
         "BUTTON",
         "Bật hội thoại này khi khởi động",
         CHK,
-        (R, 635, 400, 32),
+        (R, 677, 400, 32),
         ID_CHK_SHOW_ON_STARTUP,
     ),
     ctl(
         "BUTTON",
         "Dành Ctrl + Shift cho TextVN (tắt phím đổi bàn phím của Windows)",
         CHK,
-        (L, 677, 830, 32),
+        (L, 719, 830, 32),
         ID_CHK_CTRL_SHIFT,
     ),
     // 5. Hàng nút: thông tin/công cụ (trái) · thao tác (phải). Mỗi nút có biểu tượng + gợi ý
@@ -779,24 +959,24 @@ const DIALOG_LAYOUT: [Ctl; 36] = [
         "BUTTON",
         "\u{2753}  Hướng dẫn",
         BTN,
-        (15, 735, 118, 48),
+        (15, 777, 138, 48),
         ID_BTN_HELP,
     ),
     ctl(
         "BUTTON",
         "\u{2139}  Thông tin",
         BTN,
-        (139, 735, 112, 48),
+        (161, 777, 138, 48),
         ID_BTN_ABOUT,
     ),
     // UI-MERGE (P0-11 §4 phương án A): một nút "Gõ tắt & Từ điển..." thay cho hai nút
     // "Gõ tắt..." + "Từ điển EN..."; 6 nút giãn đều trên cùng một hàng (3 OS thống nhất).
-    ctl("BUTTON", BTN_WORDS, BTN, (303, 735, 176, 48), ID_BTN_MACROS),
+    ctl("BUTTON", BTN_WORDS, BTN, (307, 777, 138, 48), ID_BTN_MACROS),
     ctl(
         "BUTTON",
         "\u{21BA}  Mặc định",
         BTN,
-        (485, 735, 100, 48),
+        (453, 777, 138, 48),
         ID_BTN_DEFAULT,
     ),
     // Ẩn vào khay đưa cửa sổ về khay (bộ gõ vẫn chạy); Thoát tắt hẳn ứng dụng.
@@ -804,14 +984,14 @@ const DIALOG_LAYOUT: [Ctl; 36] = [
         "BUTTON",
         "\u{2B07}  Ẩn vào khay",
         BS_DEFPUSHBUTTON | WS_TABSTOP.0,
-        (591, 735, 150, 48),
+        (599, 777, 138, 48),
         ID_BTN_CLOSE,
     ),
     ctl(
         "BUTTON",
         "\u{23FB}  Thoát",
         BTN,
-        (747, 735, 98, 48),
+        (745, 777, 138, 48),
         ID_BTN_EXIT,
     ),
 ];
@@ -839,6 +1019,7 @@ fn layout_dialog_controls(parent: HWND, dpi: i32) {
             )
         };
     }
+    layout_button_row(parent, dpi);
 }
 
 /// Gợiý (tooltip) của hàng nút — người dùng phải phân biệt được "Ẩn vào khay" và "Thoát".
@@ -932,7 +1113,7 @@ fn create_dialog_controls(parent: HWND, h_instance: HINSTANCE, dpi: i32) {
         let (x, y, cw, ch) = c.rect;
         let hwnd = create_control(
             c.class,
-            c.text,
+            &display_text(c),
             c.style,
             k(x),
             k(y),
@@ -944,6 +1125,7 @@ fn create_dialog_controls(parent: HWND, h_instance: HINSTANCE, dpi: i32) {
         );
         set_font(hwnd, font);
     }
+    layout_button_row(parent, dpi);
     add_button_tooltips(parent, h_instance);
 
     for (id, labels) in [
@@ -1324,20 +1506,22 @@ unsafe extern "system" fn dialog_wnd_proc(
 const WORDSTABS_CLASS_NAME: &str = "TextVNWordsTabsClass";
 #[cfg(windows)]
 static WORDSTABS_HWND: AtomicIsize = AtomicIsize::new(0);
+// QA-106 (E149): cùng lưới thiết kế + `COMPACT_SCALE` với Bảng điều khiển — bản 0.2.105 đặt cửa sổ
+// theo `COMPACT_SCALE` nhưng control theo `dpi/96` (lớn hơn 1,5 lần) ⇒ tràn ra ngoài cửa sổ.
 #[cfg(windows)]
-const WORDSTABS_DESIGN_WIDTH: i32 = 720;
+const WORDSTABS_DESIGN_WIDTH: i32 = 900;
 #[cfg(windows)]
-const WORDSTABS_DESIGN_HEIGHT: i32 = 540;
+const WORDSTABS_DESIGN_HEIGHT: i32 = 690;
 #[cfg(windows)]
-const ID_TAB_WORDS: isize = 2030;
+const ID_TAB_WORDS: isize = WORDSTABS_ID_TAB;
 #[cfg(windows)]
-const ID_EDIT_WORDS: isize = 2031;
+const ID_EDIT_WORDS: isize = WORDSTABS_ID_EDIT;
 #[cfg(windows)]
-const ID_BTN_WORDS_SAVE: isize = 2032;
+const ID_BTN_WORDS_SAVE: isize = WORDSTABS_ID_SAVE;
 #[cfg(windows)]
-const ID_BTN_WORDS_CANCEL: isize = 2033;
+const ID_BTN_WORDS_CANCEL: isize = WORDSTABS_ID_CANCEL;
 #[cfg(windows)]
-const ID_LBL_WORDS_HINT: isize = 2034;
+const ID_LBL_WORDS_HINT: isize = WORDSTABS_ID_HINT;
 // Tái dùng ID_RAD_TRIGGER_TAB (2102) / ID_RAD_TRIGGER_SPACE (2103) — chỉ hiện ở tab "Gõ tắt".
 
 /// Trạng thái runtime của cửa sổ 2 tab (giữ nội dung cả hai tab khi chuyển qua lại).
@@ -1358,127 +1542,148 @@ fn wordstabs_hint(tab: usize) -> &'static str {
     }
 }
 
-/// Toạ độ thiết kế (lưới 720×540) của một control — nhân DPI khi tạo/scale.
-#[cfg(windows)]
-fn wordstabs_rect(id: isize, dpi: i32) -> (i32, i32, i32, i32) {
-    let d = |x: i32, y: i32, w: i32, h: i32| {
-        (
-            (x * dpi) / 96,
-            (y * dpi) / 96,
-            (w * dpi) / 96,
-            (h * dpi) / 96,
-        )
-    };
+/// Toạ độ thiết kế (lưới 900×690, cùng thang `COMPACT_SCALE` với Bảng điều khiển) của một control.
+/// Khung tab bao trọn phần nội dung của tab (gợi ý + ô soạn + phím kết thúc); Lưu/Hủy ở dưới khung.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn wordstabs_design_rect(id: isize) -> (i32, i32, i32, i32) {
     match id {
-        ID_TAB_WORDS => d(10, 10, 700, 26),
-        ID_LBL_WORDS_HINT => d(10, 42, 700, 20),
-        ID_EDIT_WORDS => d(10, 66, 700, 380),
-        ID_RAD_TRIGGER_TAB => d(10, 456, 130, 22),
-        ID_RAD_TRIGGER_SPACE => d(150, 456, 150, 22),
-        ID_BTN_WORDS_SAVE => d(500, 486, 100, 32),
-        ID_BTN_WORDS_CANCEL => d(610, 486, 100, 32),
-        _ => d(0, 0, 0, 0),
+        WORDSTABS_ID_TAB => (15, 12, 870, 600),
+        WORDSTABS_ID_HINT => (35, 62, 830, 56),
+        WORDSTABS_ID_EDIT => (35, 124, 830, 416),
+        WORDSTABS_ID_RAD_TAB => (35, 556, 280, 36),
+        WORDSTABS_ID_RAD_SPACE => (330, 556, 300, 36),
+        WORDSTABS_ID_SAVE => (585, 628, 145, 48),
+        WORDSTABS_ID_CANCEL => (740, 628, 145, 48),
+        _ => (0, 0, 0, 0),
     }
 }
 
+/// ID control cửa sổ 2 tab (thuần — test hình học chạy mọi OS).
+#[cfg_attr(not(windows), allow(dead_code))]
+const WORDSTABS_ID_TAB: isize = 2030;
+#[cfg_attr(not(windows), allow(dead_code))]
+const WORDSTABS_ID_EDIT: isize = 2031;
+#[cfg_attr(not(windows), allow(dead_code))]
+const WORDSTABS_ID_SAVE: isize = 2032;
+#[cfg_attr(not(windows), allow(dead_code))]
+const WORDSTABS_ID_CANCEL: isize = 2033;
+#[cfg_attr(not(windows), allow(dead_code))]
+const WORDSTABS_ID_HINT: isize = 2034;
+#[cfg_attr(not(windows), allow(dead_code))]
+const WORDSTABS_ID_RAD_TAB: isize = 2102;
+#[cfg_attr(not(windows), allow(dead_code))]
+const WORDSTABS_ID_RAD_SPACE: isize = 2103;
+/// Thứ tự = thứ tự Tab của bàn phím; khung tab đứng ĐẦU để nằm DƯỚI cùng theo z-order.
+#[cfg_attr(not(windows), allow(dead_code))]
+const WORDSTABS_IDS: [isize; 7] = [
+    WORDSTABS_ID_TAB,
+    WORDSTABS_ID_HINT,
+    WORDSTABS_ID_EDIT,
+    WORDSTABS_ID_RAD_TAB,
+    WORDSTABS_ID_RAD_SPACE,
+    WORDSTABS_ID_SAVE,
+    WORDSTABS_ID_CANCEL,
+];
+
+#[cfg(windows)]
+fn wordstabs_rect(id: isize, dpi: i32) -> (i32, i32, i32, i32) {
+    let scale = COMPACT_SCALE * dpi as f64 / 96.0;
+    let k = |v: i32| -> i32 { ((v as f64) * scale).round() as i32 };
+    let (x, y, w, h) = wordstabs_design_rect(id);
+    (k(x), k(y), k(w), k(h))
+}
+
+/// QA-106 (E149): mọi control tạo qua `create_control` (CÓ `WS_VISIBLE`, nhân đôi `&`) và gắn
+/// font GUI theo DPI — bản 0.2.105 thiếu `WS_VISIBLE` + font + đăng ký lớp tab ⇒ cửa sổ trống.
 #[cfg(windows)]
 fn wordstabs_create_controls(hwnd: HWND, dpi: i32) {
-    use windows::Win32::UI::Controls::{TCIF_TEXT, TCITEMW, TCM_INSERTITEMW, WC_TABCONTROLW};
+    use windows::Win32::UI::Controls::{
+        InitCommonControlsEx, ICC_BAR_CLASSES, ICC_STANDARD_CLASSES, ICC_TAB_CLASSES,
+        INITCOMMONCONTROLSEX, TCIF_TEXT, TCITEMW, TCM_INSERTITEMW,
+    };
+    let icc = INITCOMMONCONTROLSEX {
+        dwSize: std::mem::size_of::<INITCOMMONCONTROLSEX>() as u32,
+        dwICC: ICC_TAB_CLASSES | ICC_BAR_CLASSES | ICC_STANDARD_CLASSES,
+    };
+    let _ = unsafe { InitCommonControlsEx(&icc) };
     let h_instance: HINSTANCE = unsafe { GetModuleHandleW(None).unwrap_or_default() }.into();
-    let mk = |class: PCWSTR, label: PCWSTR, style: u32, id: isize| -> HWND {
+    let font = scaled_gui_font(dpi);
+    let mk = |class: &str, label: &str, style: u32, id: isize| -> HWND {
         let (x, y, w, h) = wordstabs_rect(id, dpi);
-        unsafe {
-            CreateWindowExW(
-                WINDOW_EX_STYLE::default(),
-                class,
-                label,
-                WINDOW_STYLE(style | WS_CHILD.0),
-                x,
-                y,
-                w,
-                h,
-                Some(hwnd),
-                Some(HMENU(id as *mut std::ffi::c_void)),
-                Some(h_instance),
-                None,
-            )
-            .unwrap_or_default()
-        }
+        let c = create_control(class, label, style, x, y, w, h, hwnd, id, h_instance);
+        set_font(c, font);
+        c
     };
     let tab = mk(
-        WC_TABCONTROLW,
-        PCWSTR::null(),
-        TCS_TABS | WS_TABSTOP.0,
-        ID_TAB_WORDS,
+        "SysTabControl32",
+        "",
+        TCS_TABS | WS_TABSTOP.0 | WS_CLIPSIBLINGS.0,
+        WORDSTABS_ID_TAB,
     );
     if !tab.0.is_null() {
-        let mut item = TCITEMW {
-            mask: TCIF_TEXT,
-            ..Default::default()
-        };
-        let t0 = w(TAB_MACROS);
-        item.pszText = PWSTR(t0.as_ptr() as *mut u16);
-        unsafe {
-            SendMessageW(
+        for (i, label) in [TAB_MACROS, TAB_ENGLISH_WORDS].into_iter().enumerate() {
+            let text = w(&win_label(label));
+            let item = TCITEMW {
+                mask: TCIF_TEXT,
+                pszText: PWSTR(text.as_ptr() as *mut u16),
+                ..Default::default()
+            };
+            // TCM_INSERTITEM chép chuỗi — `text` chỉ cần sống tới hết lời gọi.
+            unsafe {
+                SendMessageW(
+                    tab,
+                    TCM_INSERTITEMW,
+                    Some(WPARAM(i)),
+                    Some(LPARAM(&item as *const _ as isize)),
+                )
+            };
+        }
+    }
+    mk("STATIC", wordstabs_hint(0), 0, WORDSTABS_ID_HINT);
+    mk(
+        "EDIT",
+        "",
+        WS_BORDER.0
+            | WS_VSCROLL.0
+            | ES_MULTILINE
+            | ES_AUTOVSCROLL
+            | ES_WANTRETURN as u32
+            | WS_TABSTOP.0,
+        WORDSTABS_ID_EDIT,
+    );
+    mk(
+        "BUTTON",
+        "Kết thúc bằng Tab",
+        BS_AUTORADIOBUTTON | WS_TABSTOP.0 | WS_GROUP.0,
+        WORDSTABS_ID_RAD_TAB,
+    );
+    mk(
+        "BUTTON",
+        "Kết thúc bằng Space",
+        BS_AUTORADIOBUTTON,
+        WORDSTABS_ID_RAD_SPACE,
+    );
+    mk(
+        "BUTTON",
+        "Lưu",
+        BS_DEFPUSHBUTTON | WS_TABSTOP.0 | WS_GROUP.0,
+        WORDSTABS_ID_SAVE,
+    );
+    mk("BUTTON", "Hủy", BTN, WORDSTABS_ID_CANCEL);
+    // Khung tab nằm DƯỚI nội dung (z-order) — nội dung không bị khung vẽ đè.
+    if !tab.0.is_null() {
+        let _ = unsafe {
+            SetWindowPos(
                 tab,
-                TCM_INSERTITEMW,
-                Some(WPARAM(0)),
-                Some(LPARAM(&item as *const _ as isize)),
-            )
-        };
-        let t1 = w(TAB_ENGLISH_WORDS);
-        item.pszText = PWSTR(t1.as_ptr() as *mut u16);
-        unsafe {
-            SendMessageW(
-                tab,
-                TCM_INSERTITEMW,
-                Some(WPARAM(1)),
-                Some(LPARAM(&item as *const _ as isize)),
+                Some(HWND_BOTTOM),
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
             )
         };
     }
-    mk(
-        PCWSTR(w!("STATIC").as_ptr()),
-        PCWSTR({
-            let h0: Vec<u16> = wordstabs_hint(0)
-                .encode_utf16()
-                .chain(std::iter::once(0))
-                .collect();
-            h0.as_ptr()
-        }),
-        0u32, /* SS_LEFT */
-        ID_LBL_WORDS_HINT,
-    );
-    mk(
-        PCWSTR(w!("EDIT").as_ptr()),
-        PCWSTR::null(),
-        WS_BORDER.0 | WS_VSCROLL.0 | ES_MULTILINE | ES_AUTOVSCROLL | WS_TABSTOP.0,
-        ID_EDIT_WORDS,
-    );
-    mk(
-        PCWSTR(w!("BUTTON").as_ptr()),
-        PCWSTR(w!("Kết thúc bằng Tab").as_ptr()),
-        BS_AUTORADIOBUTTON | WS_TABSTOP.0,
-        ID_RAD_TRIGGER_TAB,
-    );
-    mk(
-        PCWSTR(w!("BUTTON").as_ptr()),
-        PCWSTR(w!("Kết thúc bằng Space").as_ptr()),
-        BS_AUTORADIOBUTTON | WS_TABSTOP.0,
-        ID_RAD_TRIGGER_SPACE,
-    );
-    mk(
-        PCWSTR(w!("BUTTON").as_ptr()),
-        PCWSTR(w!("Lưu").as_ptr()),
-        BS_DEFPUSHBUTTON | WS_TABSTOP.0,
-        ID_BTN_WORDS_SAVE,
-    );
-    mk(
-        PCWSTR(w!("BUTTON").as_ptr()),
-        PCWSTR(w!("Hủy").as_ptr()),
-        BTN | WS_TABSTOP.0,
-        ID_BTN_WORDS_CANCEL,
-    );
 }
 
 #[cfg(windows)]
@@ -1504,7 +1709,8 @@ fn wordstabs_load_tab(hwnd: HWND, st: &WordsTabsState) {
     unsafe {
         let _ = SetWindowTextW(edit, PCWSTR(wide.as_ptr()));
     };
-    let hw: Vec<u16> = wordstabs_hint(st.tab)
+    // STATIC ⇒ `win_label` như lúc tạo (E148: `&` không bị nuốt khi đổi tab); ô EDIT ở trên giữ nguyên.
+    let hw: Vec<u16> = win_label(wordstabs_hint(st.tab))
         .encode_utf16()
         .chain(std::iter::once(0))
         .collect();
@@ -1675,20 +1881,14 @@ fn show_words_tabs_dialog(owner: HWND) {
 /// Re-layout control theo DPI mới (SetWindowPos, không tạo lại — EDIT giữ nội dung).
 #[cfg(windows)]
 fn wordstabs_relayout(hwnd: HWND, dpi: i32) {
-    for id in [
-        ID_TAB_WORDS,
-        ID_LBL_WORDS_HINT,
-        ID_EDIT_WORDS,
-        ID_RAD_TRIGGER_TAB,
-        ID_RAD_TRIGGER_SPACE,
-        ID_BTN_WORDS_SAVE,
-        ID_BTN_WORDS_CANCEL,
-    ] {
+    let font = scaled_gui_font(dpi);
+    for id in WORDSTABS_IDS {
         if let Ok(c) = unsafe { GetDlgItem(Some(hwnd), id as i32) } {
             let (x, y, w, h) = wordstabs_rect(id, dpi);
             unsafe {
                 let _ = SetWindowPos(c, None, x, y, w, h, SWP_NOZORDER | SWP_NOACTIVATE);
             }
+            set_font(c, font);
         }
     }
 }
@@ -1740,9 +1940,18 @@ unsafe extern "system" fn wordstabs_wnd_proc(
                 _ => LRESULT(0),
             }
         }
+        // QA-106: nhãn gợi ý + radio nằm trên trang tab (nền sáng) — tô cùng màu nền trang thay vì
+        // nền xám mặc định của cửa sổ (bản đầu QA-106 hiện các ô xám lệch màu).
+        WM_CTLCOLORSTATIC | WM_CTLCOLORBTN => {
+            let hdc = HDC(wparam.0 as *mut std::ffi::c_void);
+            unsafe {
+                let _ = SetBkColor(hdc, COLORREF(GetSysColor(COLOR_WINDOW)));
+            }
+            LRESULT(unsafe { GetSysColorBrush(COLOR_WINDOW) }.0 as isize)
+        }
         WM_DPICHANGED => {
-            let dpi = (wparam.0 >> 16) as u32 as i32;
-            wordstabs_relayout(hwnd, dpi);
+            // QA-106: đổi cả KÍCH THƯỚC cửa sổ theo RECT đề xuất (không chỉ xếp lại control).
+            unsafe { apply_dpi_change(hwnd, wparam, lparam, wordstabs_relayout) };
             LRESULT(0)
         }
         WM_CLOSE | WM_DESTROY => {
@@ -1813,7 +2022,9 @@ fn normalize_word_list(text: &str) -> Vec<String> {
 /// Dòng mô tả dưới ô Chế độ theo chế độ đang chọn (0 = Tắt, 1 = Chỉ gợi ý, 2 = Tự sửa lỗi an toàn).
 #[cfg(windows)]
 fn set_assist_hint(hwnd: HWND, mode_idx: usize) {
-    let text = w(ASSIST_MODE_HINTS[mode_idx.min(ASSIST_MODE_HINTS.len() - 1)]);
+    let text = w(&win_label(
+        ASSIST_MODE_HINTS[mode_idx.min(ASSIST_MODE_HINTS.len() - 1)],
+    ));
     if let Ok(h) = unsafe { GetDlgItem(Some(hwnd), ID_LBL_ASSIST_HINT as i32) } {
         let _ = unsafe { SetWindowTextW(h, PCWSTR(text.as_ptr())) };
     }
@@ -1822,11 +2033,11 @@ fn set_assist_hint(hwnd: HWND, mode_idx: usize) {
 /// Cập nhật dòng số liệu + trạng thái nút xoá theo hồ sơ hiện tại.
 #[cfg(windows)]
 fn refresh_style_stats(hwnd: HWND, profile: &textvn_config::StyleProfileSettings) {
-    let text = w(&style_stats_text(
+    let text = w(&win_label(&style_stats_text(
         profile.words.len(),
         profile.corrections.len(),
         &profile.rsi,
-    ));
+    )));
     if let Ok(h) = unsafe { GetDlgItem(Some(hwnd), ID_LBL_STYLE_STATS as i32) } {
         let _ = unsafe { SetWindowTextW(h, PCWSTR(text.as_ptr())) };
     }
@@ -1930,13 +2141,19 @@ fn show_help(owner: HWND) {
     };
     let title = w("Hướng dẫn TextVN");
     let content = w(&HELP_TEXT.replace("\r\n", "\n"));
-    let b_diag = w(
+    // QA-106 (E148): nút TaskDialog cũng coi `&` là phím tắt ⇒ `win_label`.
+    let b_diag = w(&win_label(
         "Chẩn đoán & xuất log\nKiểm tra lỗi, xung đột bộ gõ và lưu sẵn tệp ZIP an toàn (không chứa chữ bạn gõ)",
-    );
-    let b_tsf =
-        w("Cài & bật TSF\nĐăng ký lại và kích hoạt bộ gõ tiếng Việt trên Windows (dùng khi chưa gõ được)");
-    let b_math = w("Math & Science — Xem hướng dẫn gõ ký hiệu & công thức");
-    let b_emoji = w("Emoji — Xem toàn bộ emoji & shortcode (bảng chọn Ctrl+Alt+E, gõ :smile:)");
+    ));
+    let b_tsf = w(&win_label(
+        "Cài & bật TSF\nĐăng ký lại và kích hoạt bộ gõ tiếng Việt trên Windows (dùng khi chưa gõ được)",
+    ));
+    let b_math = w(&win_label(
+        "Math & Science — Xem hướng dẫn gõ ký hiệu & công thức",
+    ));
+    let b_emoji = w(&win_label(
+        "Emoji — Xem toàn bộ emoji & shortcode (bảng chọn Ctrl+Alt+E, gõ :smile:)",
+    ));
     let b_discuss = w("Thảo luận — Mở diễn đàn hỏi đáp trên GitHub");
     let b_report = w("Báo lỗi — Mở trang gửi báo cáo sự cố trên GitHub");
     // Đặt [Chẩn đoán & xuất log] nổi bật đầu tiên; giữ Math & Science ngay trước Thảo luận (P11).
@@ -3339,5 +3556,272 @@ cow2
 "
         )
         .is_empty());
+    }
+}
+
+/// QA-106 (E148/E149): cổng chống tái diễn lỗi bố cục bản 0.2.105 — nút mất chữ `&`, hàng nút
+/// lệch/lỗ hổng, ô "Gợi ý emoji khi gõ :" tràn khỏi khung, cửa sổ "Gõ tắt & Từ điển" trống.
+#[cfg(test)]
+mod qa106_layout_tests {
+    use super::*;
+
+    #[test]
+    fn win_label_nhan_doi_dau_va() {
+        // Dương: "&" hiện đúng trên Win32 (không thành gạch chân phím tắt).
+        assert_eq!(
+            win_label(crate::ui_strings_generated::BTN_WORDS),
+            crate::ui_strings_generated::BTN_WORDS.replace('&', "&&")
+        );
+        assert!(win_label(crate::ui_strings_generated::BTN_WORDS).contains("&&"));
+        assert_eq!(win_label("Math & Science"), "Math && Science");
+        // Âm: không có "&" ⇒ giữ nguyên.
+        assert_eq!(win_label("Hướng dẫn"), "Hướng dẫn");
+        // Biên: chuỗi rỗng, "&" cuối chuỗi, nhiều "&".
+        assert_eq!(win_label(""), "");
+        assert_eq!(win_label("a&"), "a&&");
+        assert_eq!(win_label("&&"), "&&&&");
+    }
+
+    /// Hàng nút: lấp kín [left, right], khoảng cách đều, mỗi nút ≥ chữ + đệm, phần dư chia đều.
+    #[test]
+    fn button_row_deu_va_khong_cat_chu() {
+        let text = [70, 64, 120, 66, 82, 46];
+        let (left, right, gap, pad) = (10, 640, 5, 11);
+        let row = button_row_layout(&text, left, right, gap, pad);
+        assert_eq!(row.len(), 6);
+        assert_eq!(row[0].0, left);
+        let last = row.last().unwrap();
+        assert_eq!(
+            last.0 + last.1,
+            right,
+            "hàng nút phải chạm mép phải (không lỗ hổng)"
+        );
+        for (i, pair) in row.windows(2).enumerate() {
+            assert_eq!(
+                pair[0].0 + pair[0].1 + gap,
+                pair[1].0,
+                "khoảng cách {i} không đều"
+            );
+        }
+        for ((_, w), t) in row.iter().zip(text) {
+            assert!(*w >= t + 2 * pad, "nút bị cắt chữ: {row:?}");
+        }
+        // Đều nhất có thể: nút được nới (rộng hơn phần chữ cần) đều CÙNG bề rộng W (±1 px lẻ);
+        // nút không nới chỉ vì chữ của nó cần hơn W (đúng bằng phần cần).
+        let stretched: Vec<i32> = row
+            .iter()
+            .zip(text)
+            .filter(|((_, w), t)| *w > t + 2 * pad)
+            .map(|((_, w), _)| *w)
+            .collect();
+        assert!(!stretched.is_empty());
+        let (mn, mx) = (
+            stretched.iter().min().unwrap(),
+            stretched.iter().max().unwrap(),
+        );
+        assert!(mx - mn <= 1, "các nút được nới phải bằng nhau: {row:?}");
+        for ((_, w), t) in row.iter().zip(text) {
+            if *w == t + 2 * pad {
+                assert!(*w >= mn - 1, "nút giữ đúng phần cần phải ≥ W: {row:?}");
+            }
+        }
+        // Đủ chỗ cho tất cả ⇒ cả 6 nút bằng nhau.
+        let roomy = button_row_layout(&[40, 40, 60, 40, 50, 30], 0, 1000, 10, 10);
+        let ws: Vec<i32> = roomy.iter().map(|(_, w)| *w).collect();
+        assert!(
+            ws.iter().max().unwrap() - ws.iter().min().unwrap() <= 1,
+            "{ws:?}"
+        );
+    }
+
+    /// Biên: chữ quá dài so với hàng ⇒ thu theo tỉ lệ, vẫn nằm trọn trong hàng; hàng rỗng.
+    #[test]
+    fn button_row_bien_tran_va_rong() {
+        let row = button_row_layout(&[400, 400, 400], 0, 600, 10, 10);
+        let last = row.last().unwrap();
+        assert_eq!(last.0 + last.1, 600);
+        assert!(row.iter().all(|(_, w)| *w > 0));
+        assert!(button_row_layout(&[], 0, 600, 10, 10).is_empty());
+        let one = button_row_layout(&[50], 0, 600, 10, 10);
+        assert_eq!(one, vec![(0, 600)]);
+    }
+
+    #[cfg(windows)]
+    fn overlap(a: (i32, i32, i32, i32), b: (i32, i32, i32, i32)) -> bool {
+        a.0 < b.0 + b.2 && b.0 < a.0 + a.2 && a.1 < b.1 + b.3 && b.1 < a.1 + a.3
+    }
+
+    /// Cửa sổ "Gõ tắt & Từ điển": nội dung tab nằm TRONG khung tab (dưới dải tiêu đề tab),
+    /// Lưu/Hủy dưới khung, mọi control trong cửa sổ, không chồng nhau.
+    #[cfg(windows)]
+    #[test]
+    fn wordstabs_hinh_hoc_trong_khung() {
+        let tab = wordstabs_design_rect(WORDSTABS_ID_TAB);
+        let inside = [
+            WORDSTABS_ID_HINT,
+            WORDSTABS_ID_EDIT,
+            WORDSTABS_ID_RAD_TAB,
+            WORDSTABS_ID_RAD_SPACE,
+        ];
+        for id in inside {
+            let r = wordstabs_design_rect(id);
+            assert!(r.2 > 0 && r.3 > 0, "control {id} không có kích thước");
+            assert!(
+                r.0 >= tab.0 + 8 && r.0 + r.2 <= tab.0 + tab.2 - 8,
+                "{id} tràn ngang khung tab"
+            );
+            assert!(r.1 >= tab.1 + 40, "{id} đè dải tiêu đề tab");
+            assert!(r.1 + r.3 <= tab.1 + tab.3 - 4, "{id} tràn đáy khung tab");
+        }
+        for id in [WORDSTABS_ID_SAVE, WORDSTABS_ID_CANCEL] {
+            let r = wordstabs_design_rect(id);
+            assert!(r.1 >= tab.1 + tab.3, "{id} phải nằm dưới khung tab");
+        }
+        for id in WORDSTABS_IDS {
+            let r = wordstabs_design_rect(id);
+            assert!(r.0 + r.2 <= WORDSTABS_DESIGN_WIDTH && r.1 + r.3 <= WORDSTABS_DESIGN_HEIGHT);
+        }
+        let others: Vec<_> = WORDSTABS_IDS[1..]
+            .iter()
+            .map(|id| wordstabs_design_rect(*id))
+            .collect();
+        for (i, a) in others.iter().enumerate() {
+            for b in &others[i + 1..] {
+                assert!(!overlap(*a, *b), "chồng nhau: {a:?} {b:?}");
+            }
+        }
+        // Gợi ý đủ cao cho 2 dòng (chữ dài không bị cắt).
+        assert!(wordstabs_design_rect(WORDSTABS_ID_HINT).3 >= 50);
+    }
+
+    /// E149: control con PHẢI có WS_VISIBLE + font — mọi control đi qua `create_control_ex`
+    /// (đặt `WS_VISIBLE`); cửa sổ 2 tab không tự gọi `CreateWindowExW` và có gắn font.
+    #[cfg(windows)]
+    #[test]
+    fn wordstabs_control_hien_va_co_font() {
+        let src = include_str!("settings_dialog.rs");
+        let start = src.find("fn wordstabs_create_controls").unwrap();
+        let body = &src[start..];
+        let body = &body[..body.find("\nfn ").unwrap_or(body.len())];
+        assert!(
+            !body.contains("CreateWindowExW"),
+            "phải tạo qua create_control (WS_VISIBLE)"
+        );
+        assert!(body.contains("set_font("), "control phải có font GUI");
+        assert!(
+            body.contains("InitCommonControlsEx"),
+            "phải đăng ký lớp tab"
+        );
+        let prod = &src[..src.find("mod qa106_layout_tests").unwrap()];
+        assert_eq!(
+            prod.matches("| WS_CHILD.0").count(),
+            1,
+            "chỉ một chỗ tạo control con"
+        );
+        // Chỉ soát mã sản phẩm (review QA-106 #5: `src` chứa cả chính chuỗi trong test ⇒ luôn qua).
+        assert!(prod.contains("WINDOW_STYLE(style | WS_CHILD.0 | WS_VISIBLE.0)"));
+        // E148 (review QA-106 #4): nhãn STATIC cập nhật lúc chạy cũng phải qua `win_label`.
+        assert!(prod.contains("win_label(wordstabs_hint("));
+        assert!(prod.contains("win_label(&style_stats_text("));
+        let i = prod
+            .find("ASSIST_MODE_HINTS[mode_idx")
+            .expect("set_assist_hint");
+        assert!(
+            prod[i.saturating_sub(40)..i].contains("win_label("),
+            "gợi ý chế độ Trợ lý phải qua win_label"
+        );
+    }
+
+    #[cfg(windows)]
+    fn is_group(c: &Ctl) -> bool {
+        c.class == "BUTTON" && (c.style & 0xF) == BS_GROUPBOX
+    }
+
+    /// E148/E150-class: mọi control nằm trọn trong MỘT khung nhóm (dưới tiêu đề khung), hoặc ở
+    /// hàng nút dưới cùng; không control nào chồng control khác; mọi thứ nằm trong vùng client.
+    #[cfg(windows)]
+    #[test]
+    fn bang_dieu_khien_moi_control_trong_khung_khong_chong() {
+        let groups: Vec<&Ctl> = DIALOG_LAYOUT.iter().filter(|c| is_group(c)).collect();
+        assert_eq!(groups.len(), 4);
+        let eff = |c: &Ctl| {
+            let (x, y, w, h) = c.rect;
+            // COMBOBOX: h = chiều cao danh sách thả xuống; ô hiển thị ~30.
+            (x, y, w, if c.class == "COMBOBOX" { 30 } else { h })
+        };
+        let last_group_bottom = groups.iter().map(|g| g.rect.1 + g.rect.3).max().unwrap();
+        let items: Vec<&Ctl> = DIALOG_LAYOUT.iter().filter(|c| !is_group(c)).collect();
+        for c in &items {
+            let r = eff(c);
+            assert!(
+                r.0 >= 0 && r.0 + r.2 <= CLIENT_DESIGN_WIDTH && r.1 + r.3 <= CLIENT_DESIGN_HEIGHT,
+                "`{}` tràn vùng client",
+                c.text
+            );
+            if BUTTON_ROW_IDS.contains(&c.id) {
+                assert!(r.1 >= last_group_bottom, "nút `{}` đè khung nhóm", c.text);
+                continue;
+            }
+            let owner = groups.iter().find(|g| {
+                let (gx, gy, gw, gh) = g.rect;
+                r.0 >= gx + 8
+                    && r.0 + r.2 <= gx + gw - 8
+                    && r.1 >= gy + 20
+                    && r.1 + r.3 <= gy + gh - 2
+            });
+            assert!(
+                owner.is_some(),
+                "`{}` {:?} không nằm trọn trong khung nhóm nào",
+                c.text,
+                r
+            );
+        }
+        for (i, a) in items.iter().enumerate() {
+            for b in &items[i + 1..] {
+                assert!(
+                    !overlap(eff(a), eff(b)),
+                    "chồng nhau: `{}` {:?} và `{}` {:?}",
+                    a.text,
+                    eff(a),
+                    b.text,
+                    eff(b)
+                );
+            }
+        }
+        // Ô "Gợi ý emoji khi gõ :" (lỗi 0.2.105) nằm trong khung "Tùy chọn gõ".
+        let emoji = DIALOG_LAYOUT
+            .iter()
+            .find(|c| c.id == ID_CHK_EMOJI_INLINE)
+            .unwrap();
+        let typing = groups.iter().find(|g| g.text == "Tùy chọn gõ").unwrap();
+        assert!(emoji.rect.1 + emoji.rect.3 <= typing.rect.1 + typing.rect.3 - 2);
+    }
+
+    /// Hàng nút: đủ 6 nút cùng hàng, cùng cao; nút "Gõ tắt & Từ điển" có biểu tượng như 5 nút kia.
+    #[cfg(windows)]
+    #[test]
+    fn hang_nut_cung_hang_va_co_bieu_tuong() {
+        let row: Vec<&Ctl> = BUTTON_ROW_IDS
+            .iter()
+            .map(|id| DIALOG_LAYOUT.iter().find(|c| c.id == *id).unwrap())
+            .collect();
+        assert!(row
+            .windows(2)
+            .all(|p| p[0].rect.1 == p[1].rect.1 && p[0].rect.3 == p[1].rect.3));
+        for c in row {
+            let t = display_text(c);
+            assert!(
+                !t.chars().next().unwrap().is_ascii(),
+                "`{t}` thiếu biểu tượng"
+            );
+            assert!(t.contains("  "), "`{t}`: biểu tượng + 2 khoảng trắng + chữ");
+        }
+        assert!(display_text(
+            DIALOG_LAYOUT
+                .iter()
+                .find(|c| c.id == ID_BTN_MACROS)
+                .unwrap()
+        )
+        .ends_with(BTN_WORDS));
     }
 }

@@ -1095,6 +1095,35 @@ fn find_apt_without_retries(text: &str) -> Vec<usize> {
     out
 }
 
+/// E153: số lần thử lại tối thiểu cho cargo tải crate trên CI (mặc định cargo chỉ 3 lần trong vài giây —
+/// run PR #32 2026-12-04 đỏ job macOS vì `Could not resolve host: static.crates.io`).
+const CARGO_MIN_NET_RETRY: u32 = 5;
+
+/// E153: workflow có chạy `cargo ` thì `env:` cấp workflow (cột 0) phải đặt `CARGO_NET_RETRY` ≥
+/// [`CARGO_MIN_NET_RETRY`] — áp cho MỌI job/bước (kể cả container) thay vì vá từng job. Trả `true` khi thiếu.
+fn cargo_net_retry_missing(text: &str) -> bool {
+    if !text
+        .lines()
+        .any(|l| !l.trim_start().starts_with('#') && l.contains("cargo "))
+    {
+        return false;
+    }
+    let mut in_env = false;
+    for l in text.lines() {
+        if !l.starts_with(' ') && !l.starts_with('#') && !l.trim().is_empty() {
+            in_env = l.trim_end() == "env:";
+            continue;
+        }
+        if in_env {
+            if let Some(v) = l.trim().strip_prefix("CARGO_NET_RETRY:") {
+                let n: u32 = v.trim().trim_matches(['"', '\'']).parse().unwrap_or(0);
+                return n < CARGO_MIN_NET_RETRY;
+            }
+        }
+    }
+    true
+}
+
 /// Gate `cargo xtask apt-retry` (E137): mọi `apt-get update|install` trong workflow CI và script
 /// `scripts/*.sh` phải có `-o Acquire::Retries=N` để mirror chập chờn không làm đỏ CI.
 pub fn apt_retry() -> Result<(), String> {
@@ -1116,6 +1145,11 @@ pub fn apt_retry() -> Result<(), String> {
         calls += text.matches("Acquire::Retries=").count();
         for n in find_apt_without_retries(&text) {
             bad.push(format!("{path}:{n}"));
+        }
+        if path.starts_with(".github/workflows/") && cargo_net_retry_missing(&text) {
+            bad.push(format!(
+                "{path}: E153 — có `cargo` nhưng `env:` cấp workflow thiếu `CARGO_NET_RETRY: \"10\"` (≥ {CARGO_MIN_NET_RETRY}) + `CARGO_HTTP_TIMEOUT: \"60\"`"
+            ));
         }
     }
     if bad.is_empty() {
@@ -1284,6 +1318,53 @@ mod tests {
             vec![1]
         );
         assert!(find_bot_branch_ops("git checkout main\n").is_empty());
+    }
+
+    /// E153 P/N/B: workflow chạy cargo phải có CARGO_NET_RETRY ≥ 5 ở env cấp workflow.
+    #[test]
+    fn e153_cargo_net_retry_cap_workflow() {
+        // Dương: env cột 0 có retry 10 (có/không nháy).
+        let ok = "name: x
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_NET_RETRY: \"10\"
+jobs:
+  a:
+    steps:
+      - run: cargo test
+";
+        assert!(!cargo_net_retry_missing(ok));
+        assert!(!cargo_net_retry_missing(&ok.replace("\"10\"", "5")));
+        // Âm: thiếu hẳn; chỉ đặt ở env của JOB (thụt lề) không tính; giá trị quá thấp.
+        assert!(cargo_net_retry_missing(
+            "name: x
+jobs:
+  a:
+    steps:
+      - run: cargo build
+"
+        ));
+        let job_only = "name: x
+jobs:
+  a:
+    env:
+      CARGO_NET_RETRY: \"10\"
+    steps:
+      - run: cargo build
+";
+        assert!(cargo_net_retry_missing(job_only));
+        assert!(cargo_net_retry_missing(&ok.replace("\"10\"", "\"3\"")));
+        // Biên: workflow không chạy cargo (chỉ nhắc trong chú thích) ⇒ không đòi; ngưỡng đúng 5 qua.
+        assert!(!cargo_net_retry_missing(
+            "name: x
+# cargo build ở workflow khác
+jobs:
+  a:
+    steps:
+      - run: echo hi
+"
+        ));
+        assert!(!cargo_net_retry_missing(&ok.replace("\"10\"", "\"5\"")));
     }
 
     /// E137/E137-TO: cờ đủ của một lệnh apt-get trong CI (retry + timeout http/https).

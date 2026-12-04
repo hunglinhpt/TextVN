@@ -361,6 +361,26 @@ pub fn derived_display(k: &Kpis) -> Vec<(&'static str, f64)> {
     ]
 }
 
+/// E151: mọi bản có entry `## [X.Y.Z]` trong `CHANGELOG.md` — kể từ bản SỚM NHẤT đã có trong
+/// `perf/quality/` — phải có `perf/quality/X.Y.Z.json`. v0.2.105 bỏ bước B4c (`--write`) ⇒ bảng xu hướng
+/// README nhảy từ 0.2.104 sang bản sau, gate so-bản-trước so nhầm bản. Trả các bản còn thiếu (tăng dần).
+pub fn missing_snapshots(changelog: &str, have: &[String]) -> Vec<String> {
+    let Some(min) = have.iter().map(|v| ver_key(v)).min() else {
+        return Vec::new();
+    };
+    let mut out: Vec<String> = changelog
+        .lines()
+        .filter_map(|l| l.strip_prefix("## ["))
+        .filter_map(|r| r.split(']').next())
+        .filter(|v| !v.is_empty() && v.chars().all(|c| c.is_ascii_digit() || c == '.'))
+        .filter(|v| ver_key(v) >= min && !have.iter().any(|h| h == v))
+        .map(str::to_string)
+        .collect();
+    out.sort_by_key(|v| ver_key(v));
+    out.dedup();
+    out
+}
+
 pub fn cli(args: &[String]) -> Result<(), String> {
     let root = repo_root();
     let write = args.iter().any(|a| a == "--write");
@@ -416,6 +436,22 @@ pub fn cli(args: &[String]) -> Result<(), String> {
         }
         println!("  đã ghi perf/quality/{version}.json + history.jsonl");
     }
+    let have: Vec<String> = fs::read_dir(&dir)
+        .map(|rd| {
+            rd.filter_map(|e| e.ok())
+                .filter_map(|e| {
+                    let n = e.file_name().to_string_lossy().into_owned();
+                    n.strip_suffix(".json").map(str::to_string)
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    let changelog = fs::read_to_string(root.join("CHANGELOG.md")).unwrap_or_default();
+    for v in missing_snapshots(&changelog, &have) {
+        bad.push(format!(
+            "E151: CHANGELOG có bản {v} nhưng thiếu perf/quality/{v}.json — chạy `cargo xtask quality-score --write` (B4c) trong cùng commit phát hành"
+        ));
+    }
     if bad.is_empty() {
         Ok(())
     } else {
@@ -432,6 +468,41 @@ pub fn cli(args: &[String]) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// E151 P/N/B: bản phát hành nào cũng phải có ảnh KPI.
+    #[test]
+    fn e151_ban_phat_hanh_thieu_anh_kpi_bi_bat() {
+        let cl = "# Changelog
+## [Unreleased]
+## [0.2.106] — x
+## [0.2.105] — x
+## [0.2.104] — x
+## [0.2.3] — cũ
+";
+        let have = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        // Dương: đủ ảnh ⇒ không thiếu.
+        assert!(missing_snapshots(cl, &have(&["0.2.104", "0.2.105", "0.2.106"])).is_empty());
+        // Âm: thiếu bản giữa (sự cố 0.2.105) và bản mới chưa `--write` ⇒ liệt kê tăng dần.
+        assert_eq!(
+            missing_snapshots(cl, &have(&["0.2.104"])),
+            vec!["0.2.105".to_string(), "0.2.106".to_string()]
+        );
+        // Biên: bản cũ hơn ảnh sớm nhất và `[Unreleased]` bỏ qua; chưa có ảnh nào ⇒ không đòi.
+        assert!(
+            missing_snapshots(cl, &have(&["0.2.104", "0.2.105", "0.2.106"]))
+                .iter()
+                .all(|v| v != "0.2.3")
+        );
+        assert!(missing_snapshots(cl, &[]).is_empty());
+        // Biên: so theo số (0.2.10 > 0.2.9), không theo chuỗi.
+        let cl2 = "## [0.2.10]
+## [0.2.9]
+";
+        assert_eq!(
+            missing_snapshots(cl2, &have(&["0.2.9"])),
+            vec!["0.2.10".to_string()]
+        );
+    }
 
     fn k(pairs: &[(&str, f64)]) -> Kpis {
         pairs.iter().map(|(n, v)| (n.to_string(), *v)).collect()

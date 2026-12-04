@@ -18,6 +18,11 @@ on:
         required: false
         default: ""
 
+env:
+  # E153: DNS/mạng của runner chập chờn (static.crates.io) — cargo mặc định chỉ thử lại 3 lần trong vài giây.
+  CARGO_NET_RETRY: "10"
+  CARGO_HTTP_TIMEOUT: "60"
+
 permissions:
   contents: read
 
