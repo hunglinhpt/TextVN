@@ -1,3 +1,16 @@
+textvn (0.2.105-0ppa1) noble; urgency=medium
+
+  * P0-11: bang goi y emoji inline khi go ':' (EMOJI-6a/6b/c/d) — Enter chi chap nhan
+    khi da dieu huong, Tab khi co query; popup Windows D2D mau, IBus/Fcitx5 lookup table doc.
+  * EMOJI-6e: bang Emoji day du (BROWSER) 3 OS tu tray/menu bar/IBus/Fcitx5.
+  * UI-MERGE: 1 nut "Go tat & Tu dien" mo cua so 2 tab (3 OS), nhan tu strings.toml.
+  * Gate moi E145 (mojibake double-encode) trong xtask; E144/E146 ghi so loi.
+  * BIZ-4: bang KPI chi giu cac cot khac biet vuot troi; UI-HELP-2: cua so Huong dan
+    rong hon + link tai lieu emoji; ASSIST-IDLE-2: goi y theo nhip go 0.5-1 s;
+    BOARD-BAK: board restore tu dong khoi phuc ban sao.
+
+ -- Bui Hung Linh <hunglinhpt@users.noreply.github.com>  Fri, 04 Dec 2026 12:00:00 +0700
+
 textvn (0.2.104-0ppa1) noble; urgency=medium
 
   * SEL-5/5b: Selection check (Ctrl+Shift+F7) applies only safe fixes and
