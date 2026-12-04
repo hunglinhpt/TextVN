@@ -1105,6 +1105,20 @@ mod win {
         let state = &p.state;
         d2d.rt.BindDC(hdc, rc)?;
         d2d.rt.SetDpi(dpi as f32, dpi as f32);
+        // Tạo brush TRƯỚC BeginDraw: lỗi `?` sau BeginDraw bỏ quên EndDraw ⇒ mọi lần vẽ sau rơi về GDI
+        // (review QA-106 #3).
+        let hover = d2d
+            .rt
+            .CreateSolidColorBrush(&rgba(255, 255, 255, 0.14), None)?;
+        let text = d2d
+            .rt
+            .CreateSolidColorBrush(&rgba(238, 241, 246, 1.0), None)?;
+        let muted = d2d
+            .rt
+            .CreateSolidColorBrush(&rgba(154, 162, 178, 1.0), None)?;
+        let link = d2d
+            .rt
+            .CreateSolidColorBrush(&rgba(88, 166, 255, 1.0), None)?;
         d2d.rt.BeginDraw();
         let key = state.grid_cache_key();
         let cached = {
@@ -1126,7 +1140,7 @@ mod win {
                 }
             },
         };
-        let (cols, _, width, height) = state.grid_geometry_pub();
+        let (cols, rows, width, height) = state.grid_geometry_pub();
         d2d.rt.DrawBitmap(
             &bitmap,
             Some(&D2D_RECT_F {
@@ -1140,21 +1154,10 @@ mod win {
             None,
         );
         // Lớp phủ động: ô đang trỏ (chỉ vẽ 1 khung mờ, không vẽ lại emoji).
-        let hover = d2d
-            .rt
-            .CreateSolidColorBrush(&rgba(255, 255, 255, 0.14), None)?;
-        let text = d2d
-            .rt
-            .CreateSolidColorBrush(&rgba(238, 241, 246, 1.0), None)?;
-        let muted = d2d
-            .rt
-            .CreateSolidColorBrush(&rgba(154, 162, 178, 1.0), None)?;
-        let link = d2d
-            .rt
-            .CreateSolidColorBrush(&rgba(88, 166, 255, 1.0), None)?;
         if let Some(h) = state.hovered {
             let start = state.picker.scroll_row() * cols;
-            if h >= start {
+            // Chỉ ô thuộc hàng đang hiện — chỉ số trỏ cũ sau cuộn/đổi tab không vẽ đè dòng chú thích.
+            if h >= start && (h - start) / cols.max(1) < rows {
                 let rel = h - start;
                 d2d.rt.FillRoundedRectangle(
                     &D2D1_ROUNDED_RECT {

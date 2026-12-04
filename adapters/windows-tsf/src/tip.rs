@@ -231,9 +231,9 @@ impl Tip_Impl {
         {
             let weak = Rc::downgrade(&shared);
             shared.emoji_inline.set_accept_sink(Box::new(move |idx| {
-                if let Some(shared) = weak.upgrade() {
-                    crate::edit_session::handle_emoji_inline_accept(&shared, idx);
-                }
+                weak.upgrade().is_some_and(|shared| {
+                    crate::edit_session::handle_emoji_inline_accept(&shared, idx)
+                })
             }));
         }
         shared.config_seen.set(ipc.config_version());

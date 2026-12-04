@@ -202,3 +202,24 @@ fn bien_chi_so_ngoai_bang_khong_doi_gi() {
         );
     }
 }
+
+/// Review QA-106 #2 (P/N/B): accept KHÔNG qua bảng inline (bảng đã Esc, chọn bằng đường picker/emoticon)
+/// vẫn phải reset máy inline — gõ `:fi` lần nữa với CÙNG danh sách phải hiện lại bảng.
+#[test]
+fn duong_accept_ngoai_bang_inline_go_lai_hai_cham_hien_lai_bang() {
+    for os in ALL {
+        let mut s = session(os);
+        let (cmds, now) = type_fast(&mut s, "vui :fi", 1_000);
+        let first = last_show(&cmds).unwrap_or_else(|| panic!("{os:?}: phải có Show"));
+        // Esc ⇒ bảng inline ẩn (dismiss tại `:` này).
+        let esc = key(&mut s, 0x1B, 0, now + 10);
+        assert!(has_hide(&esc), "{os:?}: Esc phải ẩn bảng: {esc:?}");
+        // Click/accept đi đường thường (bảng inline không hiện) — có thể chèn hoặc không, tuỳ picker.
+        let _ = click(&mut s, 0, now + 20);
+        // Gõ lại `:fi` ⇒ bảng PHẢI hiện lại với cùng danh sách (không bị khoá bởi chữ ký cũ / dismiss cũ).
+        let (again, _) = type_fast(&mut s, " :fi", now + 40);
+        let second = last_show(&again)
+            .unwrap_or_else(|| panic!("{os:?}: gõ lại `:fi` phải hiện lại bảng: {again:?}"));
+        assert_eq!(second, first, "{os:?}: cùng query ⇒ cùng danh sách");
+    }
+}

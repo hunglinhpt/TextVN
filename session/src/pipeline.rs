@@ -199,6 +199,10 @@ impl EngineHost {
             out.push(crate::SessionCommand::EmojiInlineHide);
             self.emoji_inline_accept_cmd(idx, now_ms, out);
         } else {
+            // Như trước QA-106: MỌI accept đều reset máy inline + chữ ký đã phát — không reset thì bảng
+            // `:` gõ sau có cùng danh sách bị coi là "đã phát" và không hiện lại (review QA-106 #2).
+            self.inline.after_accept();
+            self.last_inline_sig = None;
             self.emoji_accept_cmd(idx, now_ms, out);
         }
     }

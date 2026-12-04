@@ -173,8 +173,9 @@ mod imp {
     const TIMER_WATCHDOG: usize = 0x6E69; // 'in'
     const WATCHDOG_MS: u32 = 500; // hygiene-session: os (watchdog Win32 doi app foreground — TSF khong bao doi app)
 
-    /// Callback click chọn mục — adapter đăng ký từ tip.rs (giữ Weak<TsfShared>).
-    pub type AcceptSink = Box<dyn Fn(u32)>;
+    /// Callback click chọn mục — adapter đăng ký từ tip.rs (giữ Weak<TsfShared>). Trả `true` khi sự
+    /// kiện `EmojiAccept` ĐÃ tới session (session sẽ ẩn bảng + chèn glyph).
+    pub type AcceptSink = Box<dyn Fn(u32) -> bool>;
 
     thread_local! {
         static SHOWN: RefCell<Option<Shown>> = const { RefCell::new(None) };
@@ -193,12 +194,8 @@ mod imp {
         owner: isize,
     }
 
-    fn dispatch_accept(idx: u32) {
-        ACCEPT_SINK.with(|cell| {
-            if let Some(sink) = cell.borrow().as_ref() {
-                sink(idx);
-            }
-        });
+    fn dispatch_accept(idx: u32) -> bool {
+        ACCEPT_SINK.with(|cell| cell.borrow().as_ref().is_some_and(|sink| sink(idx)))
     }
 
     /// Đăng ký class một lần/process.
@@ -255,10 +252,13 @@ mod imp {
                     })
                 });
                 if let Some(idx) = hit {
-                    // QA-106: ẩn NGAY cho phản hồi tức thì (edit session có thể chạy bất đồng bộ);
-                    // session vẫn là nguồn trạng thái và cũng phát EmojiInlineHide.
-                    hide_hwnd(hwnd);
-                    dispatch_accept(idx);
+                    // QA-106: session đã nhận click ⇒ ẩn NGAY cho phản hồi tức thì (edit session có thể
+                    // chạy bất đồng bộ; session cũng phát EmojiInlineHide). Click KHÔNG tới được session
+                    // (mất ngữ cảnh / đang bận) ⇒ GIỮ bảng — ẩn cục bộ lúc đó làm session vẫn tưởng bảng
+                    // hiện và nuốt Enter/Tab/↑↓ vô hình (review QA-106 #1).
+                    if dispatch_accept(idx) {
+                        hide_hwnd(hwnd);
+                    }
                 }
                 LRESULT(0)
             }

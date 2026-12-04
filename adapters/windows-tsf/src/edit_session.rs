@@ -2466,9 +2466,11 @@ fn drive_show_emoji_inline(
 /// EMOJI-6b: click chọn một mục trên bảng inline — đưa `EmojiAccept` vào session
 /// rồi áp lệnh như một phím (chuột không có edit cookie nên tự xin session).
 #[cfg(windows)]
-pub(crate) fn handle_emoji_inline_accept(shared: &Rc<TsfShared>, idx: u32) {
+/// Trả `true` khi `EmojiAccept` đã vào session (bảng inline sẽ được session ẩn) — `false` (mất ngữ
+/// cảnh / drive đang bận) ⇒ adapter GIỮ bảng để hai bên cùng trạng thái (review QA-106 #1).
+pub(crate) fn handle_emoji_inline_accept(shared: &Rc<TsfShared>, idx: u32) -> bool {
     let ctx = shared.emoji_ctx.borrow().clone();
-    let Some(ctx) = ctx else { return };
+    let Some(ctx) = ctx else { return false };
     let cmds = match shared.drive.try_borrow_mut() {
         Ok(mut d) => d
             .session
@@ -2477,10 +2479,11 @@ pub(crate) fn handle_emoji_inline_accept(shared: &Rc<TsfShared>, idx: u32) {
                 now_ms: shared.now_ms(),
             })
             .into_vec(),
-        Err(_) => return,
+        Err(_) => return false,
     };
     let session: ITfEditSession = DriveApplySession::new(shared.clone(), ctx.clone(), cmds).into();
     let _ = request_sync_or_async(&ctx, shared.tid, &session);
+    true
 }
 
 /// SF-17b-2: hành động trên bảng Trợ lý (chọn gợi ý / Esc / hoàn tác) — trong edit session: chữ trước caret

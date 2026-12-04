@@ -1709,7 +1709,8 @@ fn wordstabs_load_tab(hwnd: HWND, st: &WordsTabsState) {
     unsafe {
         let _ = SetWindowTextW(edit, PCWSTR(wide.as_ptr()));
     };
-    let hw: Vec<u16> = wordstabs_hint(st.tab)
+    // STATIC ⇒ `win_label` như lúc tạo (E148: `&` không bị nuốt khi đổi tab); ô EDIT ở trên giữ nguyên.
+    let hw: Vec<u16> = win_label(wordstabs_hint(st.tab))
         .encode_utf16()
         .chain(std::iter::once(0))
         .collect();
@@ -2021,7 +2022,9 @@ fn normalize_word_list(text: &str) -> Vec<String> {
 /// Dòng mô tả dưới ô Chế độ theo chế độ đang chọn (0 = Tắt, 1 = Chỉ gợi ý, 2 = Tự sửa lỗi an toàn).
 #[cfg(windows)]
 fn set_assist_hint(hwnd: HWND, mode_idx: usize) {
-    let text = w(ASSIST_MODE_HINTS[mode_idx.min(ASSIST_MODE_HINTS.len() - 1)]);
+    let text = w(&win_label(
+        ASSIST_MODE_HINTS[mode_idx.min(ASSIST_MODE_HINTS.len() - 1)],
+    ));
     if let Ok(h) = unsafe { GetDlgItem(Some(hwnd), ID_LBL_ASSIST_HINT as i32) } {
         let _ = unsafe { SetWindowTextW(h, PCWSTR(text.as_ptr())) };
     }
@@ -2030,11 +2033,11 @@ fn set_assist_hint(hwnd: HWND, mode_idx: usize) {
 /// Cập nhật dòng số liệu + trạng thái nút xoá theo hồ sơ hiện tại.
 #[cfg(windows)]
 fn refresh_style_stats(hwnd: HWND, profile: &textvn_config::StyleProfileSettings) {
-    let text = w(&style_stats_text(
+    let text = w(&win_label(&style_stats_text(
         profile.words.len(),
         profile.corrections.len(),
         &profile.rsi,
-    ));
+    )));
     if let Ok(h) = unsafe { GetDlgItem(Some(hwnd), ID_LBL_STYLE_STATS as i32) } {
         let _ = unsafe { SetWindowTextW(h, PCWSTR(text.as_ptr())) };
     }
@@ -3715,7 +3718,18 @@ mod qa106_layout_tests {
             1,
             "chỉ một chỗ tạo control con"
         );
-        assert!(src.contains("WINDOW_STYLE(style | WS_CHILD.0 | WS_VISIBLE.0)"));
+        // Chỉ soát mã sản phẩm (review QA-106 #5: `src` chứa cả chính chuỗi trong test ⇒ luôn qua).
+        assert!(prod.contains("WINDOW_STYLE(style | WS_CHILD.0 | WS_VISIBLE.0)"));
+        // E148 (review QA-106 #4): nhãn STATIC cập nhật lúc chạy cũng phải qua `win_label`.
+        assert!(prod.contains("win_label(wordstabs_hint("));
+        assert!(prod.contains("win_label(&style_stats_text("));
+        let i = prod
+            .find("ASSIST_MODE_HINTS[mode_idx")
+            .expect("set_assist_hint");
+        assert!(
+            prod[i.saturating_sub(40)..i].contains("win_label("),
+            "gợi ý chế độ Trợ lý phải qua win_label"
+        );
     }
 
     #[cfg(windows)]
