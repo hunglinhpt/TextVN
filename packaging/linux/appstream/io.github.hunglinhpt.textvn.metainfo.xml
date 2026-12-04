@@ -35,7 +35,7 @@
   <releases>
     <release version="0.2.105" date="2026-12-04">
       <description>
-        <p>Inline emoji suggestions while typing `:` (max 9 items, arrow keys/Enter/Tab/Esc and mouse selection, driven by the single session with adapters on Windows, Linux IBus/Fcitx5 and macOS IMK), a full 10x7 Emoji browser with bilingual Vietnamese/English search from the tray and menus on all 3 OSes, and a single "Shortcuts &amp; Dictionary..." button opening a 2-tab window whose one Save writes both on all 3 OSes.</p>
+        <p>Inline emoji suggestions while typing ":" (max 9 items, arrow keys/Enter/Tab/Esc and mouse selection, driven by the single session with adapters on Windows, Linux IBus/Fcitx5 native lookup table and macOS IMK), a full 10x7 Emoji browser with bilingual Vietnamese/English search from the tray and menus on all 3 OSes, and a single "Shortcuts &amp; Dictionary..." button opening a 2-tab window whose one Save writes both on all 3 OSes. Also: a wider Help window with a full emoji guide link (UI-HELP-2), assistant suggestions that follow your own typing rhythm with a 0.5-1 s idle delay (ASSIST-IDLE-2), and a KPI trend table that only shows standout releases (BIZ-4).</p>
       </description>
     </release>
     <release version="0.2.104" date="2026-12-02">
