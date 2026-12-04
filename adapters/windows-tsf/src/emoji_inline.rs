@@ -159,7 +159,7 @@ mod imp {
 
     pub const INLINE_CLASS: windows::core::PCWSTR = w!("TextVNInlineEmojiWnd");
     const TIMER_WATCHDOG: usize = 0x6E69; // 'in'
-    const WATCHDOG_MS: u32 = 500;
+    const WATCHDOG_MS: u32 = 500; // hygiene-session: os (watchdog Win32 doi app foreground — TSF khong bao doi app)
 
     /// Callback click chọn mục — adapter đăng ký từ tip.rs (giữ Weak<TsfShared>).
     pub type AcceptSink = Box<dyn Fn(u32)>;
