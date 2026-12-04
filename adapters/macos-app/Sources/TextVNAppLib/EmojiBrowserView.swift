@@ -178,7 +178,7 @@ final class EmojiBrowserModel: ObservableObject {
     }
 }
 
-/// Cửa sổ "Bảng Emoji đầy đủ" — lưới 10×7 + 8 tab nhóm + ô tìm + khung chi tiết + footer.
+/// Cửa sổ "Bảng Emoji đầy đủ" — lưới 10×7 + 8 tab nhóm + ô tìm + dòng chú thích dưới lưới + footer.
 public struct EmojiBrowserView: View {
     @StateObject private var model = EmojiBrowserModel()
     @Environment(\.dismiss) private var dismiss
@@ -210,52 +210,54 @@ public struct EmojiBrowserView: View {
             .textFieldStyle(.roundedBorder)
             .padding(.horizontal, 8)
 
-            HStack(alignment: .top, spacing: 8) {
-                // Lưới 10 cột, cuộn bằng bánh chuột.
-                ScrollView {
-                    LazyVGrid(columns: Array(repeating: GridItem(.fixed(40), spacing: 4), count: cols), spacing: 4) {
-                        ForEach(model.items) { item in
-                            Button(action: { model.pick(item) }) {
-                                Text(item.glyph).font(.system(size: 22))
-                                    .frame(width: 40, height: 40)
-                                    .background(model.selected == UInt32(item.id) ? Color.accentColor.opacity(0.3) : Color.clear)
-                                    .cornerRadius(6)
-                            }
-                            .buttonStyle(.plain)
-                            .help(":\(item.shortcode):")
+            // Lưới 10 cột hết bề rộng, cuộn bằng bánh chuột.
+            ScrollView {
+                LazyVGrid(columns: Array(repeating: GridItem(.fixed(40), spacing: 4), count: cols), spacing: 4) {
+                    ForEach(model.items) { item in
+                        Button(action: { model.pick(item) }) {
+                            Text(item.glyph).font(.system(size: 22))
+                                .frame(width: 40, height: 40)
+                                .background(model.selected == UInt32(item.id) ? Color.accentColor.opacity(0.3) : Color.clear)
+                                .cornerRadius(6)
                         }
+                        .buttonStyle(.plain)
+                        .help(":\(item.shortcode):")
                     }
-                    .padding(6)
                 }
-                .frame(width: 440)
-                .onScrollWheel { delta in model.scrollBy(delta > 0 ? 1 : -1) }
-
-                // Khung chi tiết.
-                VStack(alignment: .leading, spacing: 6) {
-                    if let d = model.detail {
-                        Text(d.shortcode.isEmpty ? "" : ":\(d.shortcode):")
-                            .font(.system(size: 15, weight: .semibold))
-                        if !d.vi.isEmpty {
-                            Text(d.vi).font(.system(size: 12)).foregroundColor(.secondary)
-                        }
-                        if !d.en.isEmpty {
-                            Text(d.en).font(.system(size: 11)).foregroundColor(.secondary)
-                        }
-                    }
-                    Spacer()
-                }
-                .frame(width: 130)
                 .padding(6)
-                .background(Color.secondary.opacity(0.08))
-                .cornerRadius(6)
             }
+            .onScrollWheel { delta in model.scrollBy(delta > 0 ? 1 : -1) }
+
+            // QA-106 (E150): dòng chú thích DƯỚI lưới, hết bề rộng (thay khung 130 pt bên phải —
+            // cắt chữ, tốn chỗ): `:shortcode:` rồi VI · EN, quá dài thì "…".
+            HStack(alignment: .center, spacing: 10) {
+                if let d = model.detail {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(d.shortcode.isEmpty ? "" : ":\(d.shortcode):")
+                            .font(.system(size: 14, weight: .semibold))
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                        Text([d.vi, d.en].filter { !$0.isEmpty }.joined(separator: "  ·  "))
+                            .font(.system(size: 12))
+                            .foregroundColor(.secondary)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+            .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
+            .padding(.horizontal, 8)
+            .background(Color.secondary.opacity(0.08))
+            .cornerRadius(6)
 
             // Footer: dòng cách dùng + nút tài liệu + trạng thái.
             HStack {
                 Text(UiStrings.emojiBrowserUsage)
                     .font(.system(size: 11))
                     .foregroundColor(.secondary)
-                    .lineLimit(1)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
                 Spacer()
                 if !model.status.isEmpty {
                     Text(model.status).font(.system(size: 11)).foregroundColor(.green)
@@ -271,7 +273,7 @@ public struct EmojiBrowserView: View {
             .padding(.horizontal, 8)
         }
         .padding(8)
-        .frame(width: 600, height: 480)
+        .frame(width: 480, height: 520)
         .onAppear { model.refresh() }
     }
 }

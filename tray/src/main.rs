@@ -883,6 +883,15 @@ fn main() {
                     stop_running_instance(image_under.as_deref().map(std::path::Path::new), force);
                 std::process::exit(if stopped { 0 } else { 1 });
             }
+            "--ui-snapshot" => {
+                // QA-106: chụp Bảng điều khiển / "Gõ tắt & Từ điển" / Bảng Emoji ra BMP để review
+                // bằng mắt (cấu hình tạm, không pipe IPC, không cần tắt tray đang chạy).
+                let dir = args.get(2).map_or_else(
+                    || std::env::temp_dir().join("textvn-ui-snapshot"),
+                    std::path::PathBuf::from,
+                );
+                std::process::exit(textvn_tray::ui_snapshot::run(&dir));
+            }
             "--free-ctrl-shift" => {
                 // Dành Ctrl + Shift cho TextVN: gỡ phím tắt đổi bố cục/ngôn ngữ của Windows
                 // (installer gọi khi người dùng chọn; `hotkey.rs`).

@@ -184,10 +184,23 @@ impl EngineHost {
         self.inline.set_enabled(on);
     }
 
-    /// EMOJI-6a: sau EmojiAccept (click chuột từ adapter) — ẩn bảng inline nếu đang hiện.
-    pub fn inline_after_accept(&mut self) {
-        self.inline.after_accept();
-        self.last_inline_sig = None;
+    /// EMOJI-6a + QA-106 (E147): `SessionEvent::EmojiAccept` (click chuột từ adapter). Bảng inline
+    /// đang hiện ⇒ chọn ĐÚNG mục đang hiện (đường picker, giống Enter/Tab) VÀ phát
+    /// `EmojiInlineHide` — trước QA-106 chỉ đổi trạng thái mà không báo adapter nên bảng treo
+    /// trên màn hình sau khi chọn. Không có bảng inline ⇒ đường accept chuẩn (emoticon/picker).
+    pub fn emoji_accept_event(&mut self, idx: u32, now_ms: u64, out: &mut Commands) {
+        if self.inline.visible() {
+            // Biên: chỉ số ngoài bảng (click lệch / bảng vừa đổi) ⇒ không làm gì, bảng giữ nguyên.
+            if idx as usize >= self.inline.items().len() {
+                return;
+            }
+            self.inline.after_accept();
+            self.last_inline_sig = None;
+            out.push(crate::SessionCommand::EmojiInlineHide);
+            self.emoji_inline_accept_cmd(idx, now_ms, out);
+        } else {
+            self.emoji_accept_cmd(idx, now_ms, out);
+        }
     }
 
     /// EMOJI-6a: đọc picker của engine và cập nhật máy inline; phát Show/Hide khi đổi.

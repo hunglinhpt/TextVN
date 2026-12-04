@@ -43,6 +43,18 @@ tuỳ chọn**; các hàng riêng của macOS (`Khởi động cùng OS`, `Gõ k
 > Quy tắc cứng cho nhãn dài (sự cố "gõ sa" 2026-10-03): **nhãn checkbox/radio luôn
 > chiếm trọn bề rộng cột** — không bao giờ thu hẹp để nhét thêm nút cùng hàng, vì ở
 > màn hình DPI nhỏ chữ sẽ bị cắt. (UI-MERGE 0.2.105: hai nút "Gõ tắt..." + "Từ điển EN..." đã gộp thành MỘT nút "Gõ tắt & Từ điển..." mở cửa sổ 2 tab — hàng nút chính còn 6 nút.)
+>
+> **Quy tắc cứng bố cục (QA-106, sau lỗi 0.2.105 — gate `qa106_layout_tests`):**
+> 1. Mọi control nằm TRỌN trong một khung nhóm (dưới tiêu đề khung) hoặc ở hàng nút cuối; không
+>    control nào chồng control khác hay tràn vùng client. Thêm tuỳ chọn ⇒ nới khung + chiều cao
+>    cửa sổ, KHÔNG nhét vào khoảng trống sát mép (lỗi "Gợi ý emoji khi gõ :" bị che, E148).
+> 2. Hàng nút: Windows ĐO chữ thật bằng font của nút rồi chia hàng từ mép trái tới mép phải,
+>    khoảng cách bằng nhau, phần dư chia đều (`button_row_layout`) — không nút nào cắt chữ, không
+>    lỗ hổng; cả 6 nút có biểu tượng đầu nhãn.
+> 3. Windows: `&` trong nhãn BUTTON/STATIC/nút TaskDialog là dấu phím tắt ⇒ luôn qua
+>    `win_label` (nhân đôi `&`) — nhãn chung giữ `&` tự nhiên cho GTK/AppKit (E148).
+> 4. Control con Win32 chỉ tạo qua `create_control_ex` (`WS_CHILD | WS_VISIBLE`) + font GUI theo
+>    DPI; cửa sổ phụ dùng CÙNG lưới thiết kế + `COMPACT_SCALE` với Bảng điều khiển (E149).
 
 ## 2. Tuỳ chọn ↔ khoá cấu hình
 
@@ -117,6 +129,21 @@ File: Windows `%APPDATA%\TextVN\`, macOS `~/Library/Application Support/TextVN/`
 - Từ trong danh sách thắng mọi phỏng đoán engine (kể cả `cow`→`cơ`) — xem
   `docs/specs/language-detection.md` §2 cấp 6c.
 - Lưu CẢ HAI tab một lần (một lần ghi `config.json`), đổi một tab không mất tab kia; hủy/lỗi không đổi gì (test P/N/B: `uimerge_save_both_tables_pnb` Rust + `test_english_words_pnb` C). Windows: nút hàng chính → hộp thoại 2 tab; Linux: nút hàng chính → cửa sổ GTK notebook; macOS: nút hàng chính → sheet TabView. Mở đúng tab đã chọn trước đó. Lưu → broadcast reload ngay.
+
+## 5. Emoji — bảng đầy đủ + bảng gợi ý `:` (QA-106)
+
+- **Một mục menu** trên khay Windows / menu bar macOS / menu IBus–Fcitx5 mở **Bảng Emoji đầy
+  đủ** (Windows: "Bảng Emoji (Ctrl+Alt+E)"; Ctrl+Alt+E từ hook terminal cũng mở bảng này). Không
+  có mục thứ hai "bảng nhẹ" (bản 0.2.105 có 2 mục trên Windows — gây rối).
+- **Bảng đầy đủ:** 8 tab nhóm · lưới 10×7 hết bề rộng · **dòng chú thích dưới lưới, hết bề rộng**
+  (glyph lớn + `:shortcode:` / từ khoá VI · EN, quá dài thì "…") · footer cách dùng (tự xuống
+  dòng) + "Tài liệu đầy đủ". Không có khung chi tiết bên phải (cũ 130 px: cắt chữ, tốn chỗ — E150).
+  Hiệu năng (Windows): lưới đã vẽ được giữ thành ảnh, rê chuột chỉ vẽ lớp phủ ô trỏ + dòng chú
+  thích; đổi nhóm/cuộn mới vẽ lại lưới.
+- **Bảng gợi ý `:`** (session là nguồn trạng thái): danh sách DỌC dưới caret (↑/↓ khớp hướng),
+  mỗi hàng "glyph  `:shortcode:`"; MỖI lần cập nhật đo lại chữ và đổi kích thước theo danh sách
+  mới (gõ nhanh `:smile` luôn thấy đúng kết quả cho chữ vừa gõ); bảng đứng yên khi caret chạy
+  cùng dòng; click chọn ⇒ chèn đúng mục đang hiện VÀ đóng bảng ngay (E147).
 
 ## 6. Nhận diện EN/VI (không có UI riêng — hành vi engine)
 

@@ -40,8 +40,8 @@ pub const ID_HOOK_COMPAT_MODE: u32 = 1040;
 pub const ID_TOGGLE_ASSIST: u32 = 1045;
 pub const ID_TOGGLE_MATH: u32 = 1046;
 pub const ID_OPEN_EMOJI_PICKER: u32 = 1047;
-/// EMOJI-6e: Bảng Emoji đầy đủ (lưới 10×7 + chi tiết) từ menu khay.
-pub const ID_OPEN_EMOJI_BROWSER: u32 = 1048;
+/// QA-106: nhãn MỘT mục Emoji trên menu khay (mở bảng đầy đủ).
+pub const EMOJI_MENU_LABEL: &str = "Bảng Emoji (Ctrl+Alt+E)";
 pub const ID_OPEN_SETTINGS: u32 = 1050;
 pub const ID_HEALTH_STATUS: u32 = 1060;
 /// E70: Sức khỏe › Xuất log chẩn đoán (cùng luồng nút trong Hướng dẫn).
@@ -229,20 +229,13 @@ impl TrayMenu {
                 PCWSTR(w(math_label).as_ptr()),
             );
 
-            // 5d. P12: Bảng chọn Emoji nhẹ (Ctrl+Alt+E) — không cướp focus.
+            // 5d. QA-106: MỘT mục Emoji (như trước 0.2.105) — mở BẢNG ĐẦY ĐỦ (mọi nhóm, dòng chú
+            // thích, tài liệu); không cướp focus. Bản 0.2.105 có 2 mục (bảng nhẹ + bảng đầy đủ).
             let _ = AppendMenuW(
                 menu,
                 MF_STRING,
                 ID_OPEN_EMOJI_PICKER as usize,
-                PCWSTR(w("Bảng Emoji (Ctrl+Alt+E)").as_ptr()),
-            );
-
-            // 5e. EMOJI-6e: Bảng Emoji đầy đủ (toàn bộ nhóm + khung chi tiết + tài liệu).
-            let _ = AppendMenuW(
-                menu,
-                MF_STRING,
-                ID_OPEN_EMOJI_BROWSER as usize,
-                PCWSTR(w("Bảng Emoji đầy đủ...").as_ptr()),
+                PCWSTR(w(EMOJI_MENU_LABEL).as_ptr()),
             );
 
             let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
@@ -409,9 +402,6 @@ impl TrayMenu {
             }
             ID_OPEN_EMOJI_PICKER => {
                 crate::emoji_popup::toggle_tray_emoji_popup();
-            }
-            ID_OPEN_EMOJI_BROWSER => {
-                crate::emoji_popup::toggle_tray_emoji_popup_browser();
             }
             ID_OPEN_SETTINGS => {
                 crate::settings_dialog::show_settings_dialog(self.svc.clone(), self.ipc.clone());
@@ -583,5 +573,27 @@ mod tests {
             assert!(set.insert(id), "Duplicate menu ID: {id}");
         }
         assert_eq!(ids.len(), 16);
+    }
+
+    /// QA-106 (E150): menu chuột phải chỉ có MỘT mục Emoji (0.2.105 có 2 mục gây rối) và mục đó mở
+    /// Bảng Emoji ĐẦY ĐỦ. Dương: đúng 1 lần thêm mục emoji; âm: không còn id/handler bảng thứ hai;
+    /// biên: nhãn có phím tắt để người dùng biết gọi nhanh.
+    #[test]
+    fn qa106_menu_chi_mot_muc_emoji_mo_bang_day_du() {
+        let src = include_str!("menu.rs");
+        let prod = &src[..src.find("#[cfg(test)]").expect("có mod test")];
+        assert_eq!(
+            prod.matches("ID_OPEN_EMOJI_PICKER as usize").count(),
+            1,
+            "đúng một mục Emoji trong menu"
+        );
+        assert!(
+            !prod.contains("ID_OPEN_EMOJI_BROWSER"),
+            "không còn mục thứ hai"
+        );
+        assert!(!prod.contains("toggle_tray_emoji_popup_browser"));
+        assert!(prod.contains("crate::emoji_popup::toggle_tray_emoji_popup();"));
+        assert!(EMOJI_MENU_LABEL.contains("Ctrl+Alt+E"));
+        assert!(!EMOJI_MENU_LABEL.contains('&'), "nhãn menu không nuốt chữ");
     }
 }

@@ -2459,11 +2459,8 @@ fn drive_show_emoji_inline(
     let a = (anchor.left, anchor.top, anchor.right, anchor.bottom);
     // Click chuột không có edit cookie từ TSF — nhớ ctx để xin session khi accept.
     *shared.emoji_ctx.borrow_mut() = Some(ctx.clone());
-    if shared.emoji_inline.is_visible() {
-        shared.emoji_inline.set_view(&view);
-    } else {
-        shared.emoji_inline.show(&view, a);
-    }
+    // QA-106: `show` vừa hiện vừa cập nhật — luôn đo lại + đổi kích thước theo danh sách mới.
+    shared.emoji_inline.show(&view, a);
 }
 
 /// EMOJI-6b: click chọn một mục trên bảng inline — đưa `EmojiAccept` vào session

@@ -36,90 +36,103 @@ impl InlineEmojiView {
         })
     }
 
-    /// Nhãn một mục: `"😀 smile"`.
+    /// Nhãn chữ một mục (cột phải, cạnh glyph): `":smile:"` — đúng dạng người dùng đang gõ.
     #[must_use]
     pub fn label(&self, idx: usize) -> String {
         match self.items.get(idx) {
-            Some((g, s)) => format!("{g} {s}"),
+            Some((_, s)) => format!(":{s}:"),
             None => String::new(),
         }
     }
 }
 
-// ---- Hình học thuần (test được) ----
+// ---- Hình học thuần (test được) — đơn vị DIP (96 DPI), Win32 nhân theo DPI cửa sổ ----
+//
+// QA-106 (E147): bảng là DANH SÁCH DỌC (mỗi mục một hàng, ↑/↓ khớp hướng điều hướng) và được
+// ĐO LẠI + ĐỔI KÍCH THƯỚC ở MỌI lần cập nhật. Bản 0.2.105 là dải ngang giữ nguyên kích thước lần
+// hiện đầu ⇒ gõ nhanh `:smile` các mục mới bị cắt mất, trông như bảng không theo chữ vừa gõ.
 
-/// Chiều cao một hàng của bảng inline (px).
-pub const ROW_H: i32 = 30;
-/// Đệm ngang mỗi ô (px).
-pub const CELL_PAD_X: i32 = 10;
-/// Khoảng cách giữa các ô (px).
-pub const CELL_GAP: i32 = 4;
-/// Bề rộng ô glyph ước lượng (px) — glyph emoji ~ 2 lần ký tự thường.
-pub const GLYPH_W: i32 = 22;
+/// Chiều cao một hàng (DIP).
+pub const ROW_H: i32 = 28;
+/// Đệm quanh danh sách (DIP).
+pub const PAD: i32 = 4;
+/// Cột glyph (DIP).
+pub const GLYPH_COL: i32 = 32;
+/// Đệm phải sau chữ (DIP).
+pub const TEXT_PAD_R: i32 = 14;
+/// Bề rộng tối thiểu / tối đa của bảng (DIP).
+pub const MIN_W: i32 = 150;
+pub const MAX_W: i32 = 420;
 
-/// Ước lượng bề rộng từng ô theo nhãn (phần thuần; bản Win32 đo chính xác bằng GDI).
+/// Ước lượng bề rộng chữ (DIP) khi không đo được bằng DirectWrite (Segoe UI 12: ~7 DIP/ký tự).
 #[must_use]
-pub fn cell_width(label: &str) -> i32 {
-    // glyph (1 ký tự, tính 2 đơn vị) + khoảng trắng + shortcode + đệm.
-    let units = 2 + 1 + label.chars().count().saturating_sub(1) as i32;
-    CELL_PAD_X * 2 + GLYPH_W / 2 + units * 7
+pub fn estimate_text_w(label: &str) -> i32 {
+    label.chars().count() as i32 * 7
 }
 
-/// Danh sách toạ độ x bắt đầu từng ô + tổng bề rộng bảng.
+/// Kích thước bảng (DIP) cho các bề rộng chữ đã đo: `(rộng, cao)`.
 #[must_use]
-pub fn layout(widths: &[i32]) -> (Vec<i32>, i32) {
-    let mut xs = Vec::with_capacity(widths.len());
-    let mut x = CELL_PAD_X;
-    for w in widths {
-        xs.push(x);
-        x += w + CELL_GAP;
-    }
-    let total = if widths.is_empty() {
-        CELL_PAD_X * 2
-    } else {
-        x - CELL_GAP + CELL_PAD_X
-    };
-    (xs, total)
+pub fn list_size(text_widths: &[i32]) -> (i32, i32) {
+    let widest = text_widths.iter().copied().max().unwrap_or(0);
+    let w = (PAD * 2 + GLYPH_COL + widest + TEXT_PAD_R).clamp(MIN_W, MAX_W);
+    let h = PAD * 2 + ROW_H * text_widths.len().max(1) as i32;
+    (w, h)
 }
 
-/// Hit-test thuần: trả chỉ số ô tại `(x, y)` với `xs` và `widths` từ [`layout`].
+/// Đỉnh hàng `i` (DIP).
 #[must_use]
-pub fn hit_test(xs: &[i32], widths: &[i32], x: i32, y: i32) -> Option<usize> {
-    if !(0..=ROW_H).contains(&y) {
+pub fn row_top(i: usize) -> i32 {
+    PAD + ROW_H * i as i32
+}
+
+/// Hit-test thuần (DIP): chỉ số hàng tại `(x, y)` trong bảng `n` mục rộng `w`.
+#[must_use]
+pub fn hit_test(n: usize, w: i32, x: i32, y: i32) -> Option<usize> {
+    if x < 0 || x >= w || y < PAD {
         return None;
     }
-    xs.iter()
-        .zip(widths.iter())
-        .position(|(&cx, &w)| x >= cx && x < cx + w)
+    let i = ((y - PAD) / ROW_H) as usize;
+    (i < n).then_some(i)
 }
 
-/// Vị trí đặt bảng so với caret rect: ưu tiên DƯỚI-trái caret; tràn phải ⇒ dịch
-/// sang trái; tràn dưới ⇒ hiện TRÊN caret. Trả `(x, y)`.
+/// Vị trí đặt bảng so với caret rect trong vùng làm việc `work = (l, t, r, b)` của monitor chứa
+/// caret (toạ độ màn hình tuyệt đối — đa màn hình có thể âm): ưu tiên DƯỚI-trái caret; tràn phải ⇒
+/// dịch trái; tràn dưới ⇒ hiện TRÊN caret. Trả `(x, y)`.
 #[must_use]
 pub fn place(
     anchor: (i32, i32, i32, i32),
     width: i32,
     height: i32,
-    screen_w: i32,
-    screen_h: i32,
+    work: (i32, i32, i32, i32),
 ) -> (i32, i32) {
-    let (left, top, right, bottom) = anchor;
+    let (left, top, _right, bottom) = anchor;
+    let (wl, wt, wr, wb) = work;
     let mut x = left;
-    if x + width > screen_w {
-        x = (right - width).max(0);
+    if x + width > wr {
+        x = wr - width;
     }
+    x = x.max(wl);
     let mut y = bottom + 2;
-    if y + height > screen_h {
-        y = (top - height - 2).max(0);
+    if y + height > wb {
+        y = (top - height - 2).max(wt);
     }
     (x, y)
+}
+
+/// Quy đổi DIP → pixel theo DPI (làm tròn).
+#[must_use]
+pub fn scale(v: i32, dpi: i32) -> i32 {
+    ((v as i64 * dpi as i64 + 48) / 96) as i32
 }
 
 // ================= Win32 popup =================
 
 #[cfg(windows)]
 mod imp {
-    use super::{cell_width, hit_test, layout, InlineEmojiView, CELL_GAP, CELL_PAD_X, ROW_H};
+    use super::{
+        estimate_text_w, hit_test, list_size, place, row_top, scale, InlineEmojiView, GLYPH_COL,
+        PAD, ROW_H,
+    };
     use std::cell::{Cell, RefCell};
     use std::sync::atomic::{AtomicBool, Ordering};
     use windows::core::w;
@@ -128,34 +141,33 @@ mod imp {
         D2D1_ALPHA_MODE_PREMULTIPLIED, D2D1_COLOR_F, D2D1_PIXEL_FORMAT, D2D_RECT_F,
     };
     use windows::Win32::Graphics::Direct2D::{
-        ID2D1DCRenderTarget, ID2D1Factory, D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT,
-        D2D1_FEATURE_LEVEL_DEFAULT, D2D1_RENDER_TARGET_PROPERTIES, D2D1_RENDER_TARGET_TYPE_DEFAULT,
+        ID2D1DCRenderTarget, ID2D1Factory, D2D1_DRAW_TEXT_OPTIONS_CLIP,
+        D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT, D2D1_FEATURE_LEVEL_DEFAULT,
+        D2D1_RENDER_TARGET_PROPERTIES, D2D1_RENDER_TARGET_TYPE_DEFAULT,
         D2D1_RENDER_TARGET_USAGE_NONE, D2D1_ROUNDED_RECT,
     };
     use windows::Win32::Graphics::DirectWrite::{
         IDWriteFactory, IDWriteTextFormat, DWRITE_FONT_STRETCH_NORMAL, DWRITE_FONT_STYLE_NORMAL,
         DWRITE_FONT_WEIGHT_NORMAL, DWRITE_MEASURING_MODE_NATURAL,
         DWRITE_PARAGRAPH_ALIGNMENT_CENTER, DWRITE_TEXT_ALIGNMENT_CENTER,
-        DWRITE_TEXT_ALIGNMENT_LEADING,
+        DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_TEXT_METRICS, DWRITE_WORD_WRAPPING_NO_WRAP,
     };
     use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM;
     use windows::Win32::Graphics::Gdi::{
-        BeginPaint, CreateFontW, DeleteObject, DrawTextW, EndPaint, FillRect, GetSysColorBrush,
-        InvalidateRect, SelectObject, SetBkMode, SetTextColor, ValidateRect, DEFAULT_CHARSET,
-        DT_LEFT, DT_SINGLELINE, DT_VCENTER, PAINTSTRUCT, TRANSPARENT,
-    };
-    use windows::Win32::Graphics::Gdi::{
-        GetMonitorInfoW, MonitorFromPoint, MONITORINFO, MONITOR_DEFAULTTONEAREST,
+        BeginPaint, CreateFontW, CreateSolidBrush, DeleteObject, DrawTextW, EndPaint, FillRect,
+        GetMonitorInfoW, GetSysColorBrush, InvalidateRect, MonitorFromPoint, SelectObject,
+        SetBkMode, SetTextColor, ValidateRect, DEFAULT_CHARSET, DT_END_ELLIPSIS, DT_LEFT,
+        DT_SINGLELINE, DT_VCENTER, MONITORINFO, MONITOR_DEFAULTTONEAREST, PAINTSTRUCT, TRANSPARENT,
     };
     use windows::Win32::System::LibraryLoader::GetModuleHandleW;
     use windows::Win32::UI::WindowsAndMessaging::{
-        CreateWindowExW, DefWindowProcW, IsWindow, IsWindowVisible, KillTimer, LoadCursorW,
-        RegisterClassExW, SetTimer, SetWindowPos, ShowWindow, CS_HREDRAW, CS_VREDRAW, HWND_TOPMOST,
-        IDC_ARROW, MA_NOACTIVATE, SWP_NOACTIVATE, SWP_SHOWWINDOW, SW_HIDE, WM_DESTROY,
-        WM_LBUTTONDOWN, WM_MOUSEACTIVATE, WM_NCDESTROY, WM_PAINT, WM_TIMER, WNDCLASSEXW, WS_BORDER,
-        WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
+        CreateWindowExW, DefWindowProcW, GetClientRect, GetForegroundWindow, GetSystemMetrics,
+        IsWindow, IsWindowVisible, KillTimer, LoadCursorW, RegisterClassExW, SetTimer,
+        SetWindowPos, ShowWindow, CS_HREDRAW, CS_VREDRAW, HWND_TOPMOST, IDC_ARROW, MA_NOACTIVATE,
+        SM_CXSCREEN, SM_CYSCREEN, SWP_NOACTIVATE, SWP_SHOWWINDOW, SW_HIDE, WM_DESTROY,
+        WM_ERASEBKGND, WM_LBUTTONDOWN, WM_MOUSEACTIVATE, WM_NCDESTROY, WM_PAINT, WM_TIMER,
+        WNDCLASSEXW, WS_BORDER, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
     };
-    use windows::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_CXSCREEN, SM_CYSCREEN};
 
     pub const INLINE_CLASS: windows::core::PCWSTR = w!("TextVNInlineEmojiWnd");
     const TIMER_WATCHDOG: usize = 0x6E69; // 'in'
@@ -171,9 +183,12 @@ mod imp {
 
     struct Shown {
         view: InlineEmojiView,
-        /// Toạ độ x từng ô + bề rộng từng ô (để hit-test chuột).
-        xs: Vec<i32>,
-        widths: Vec<i32>,
+        /// Bề rộng bảng (DIP) — để hit-test chuột.
+        w_dip: i32,
+        /// DPI cửa sổ lúc đặt kích thước.
+        dpi: i32,
+        /// Caret rect lần hiện đầu ở dòng này — giữ bảng đứng yên khi caret chạy theo chữ gõ.
+        anchor: (i32, i32, i32, i32),
         /// HWND app đang foreground lúc hiện — đổi app thì ẩn (watchdog).
         owner: isize,
     }
@@ -226,15 +241,23 @@ mod imp {
                 let _ = EndPaint(hwnd, &ps);
                 LRESULT(0)
             }
+            // Nền vẽ trọn trong WM_PAINT — bỏ xoá nền để không nháy khi đổi kích thước.
+            WM_ERASEBKGND => LRESULT(1),
             WM_LBUTTONDOWN => {
                 let x = (lparam.0 & 0xFFFF) as i16 as i32;
                 let y = ((lparam.0 >> 16) & 0xFFFF) as i16 as i32;
                 let hit = SHOWN.with(|c| {
-                    c.borrow()
-                        .as_ref()
-                        .and_then(|s| hit_test(&s.xs, &s.widths, x, y).map(|i| i as u32))
+                    c.borrow().as_ref().and_then(|s| {
+                        // pixel → DIP
+                        let xd = x * 96 / s.dpi.max(96);
+                        let yd = y * 96 / s.dpi.max(96);
+                        hit_test(s.view.items.len(), s.w_dip, xd, yd).map(|i| i as u32)
+                    })
                 });
                 if let Some(idx) = hit {
+                    // QA-106: ẩn NGAY cho phản hồi tức thì (edit session có thể chạy bất đồng bộ);
+                    // session vẫn là nguồn trạng thái và cũng phát EmojiInlineHide.
+                    hide_hwnd(hwnd);
                     dispatch_accept(idx);
                 }
                 LRESULT(0)
@@ -243,8 +266,7 @@ mod imp {
             WM_TIMER => {
                 if wparam.0 == TIMER_WATCHDOG {
                     // Đổi app foreground ⇒ ẩn (giống overlay).
-                    let fg =
-                        unsafe { windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow() };
+                    let fg = unsafe { GetForegroundWindow() };
                     let owner = SHOWN.with(|c| c.borrow().as_ref().map(|s| s.owner));
                     if let Some(owner) = owner {
                         if owner != 0 && fg.0 as isize != owner {
@@ -262,6 +284,7 @@ mod imp {
     fn hide_hwnd(hwnd: HWND) {
         SHOWN.with(|c| *c.borrow_mut() = None);
         unsafe {
+            let _ = KillTimer(Some(hwnd), TIMER_WATCHDOG);
             let _ = ShowWindow(hwnd, SW_HIDE);
         }
     }
@@ -269,6 +292,7 @@ mod imp {
     /// Tài nguyên D2D/DWrite dùng chung cho popup inline (tạo một lần mỗi process).
     struct InlineD2d {
         rt: ID2D1DCRenderTarget,
+        dwrite: IDWriteFactory,
         emoji_fmt: IDWriteTextFormat,
         ui_fmt: IDWriteTextFormat,
     }
@@ -306,12 +330,14 @@ mod imp {
                     .ok()?;
                 let _ = f.SetTextAlignment(align);
                 let _ = f.SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
+                let _ = f.SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
                 Some(f)
             };
             let emoji_fmt = mk_fmt("Segoe UI Emoji", 16.0, DWRITE_TEXT_ALIGNMENT_CENTER)?;
             let ui_fmt = mk_fmt("Segoe UI", 12.0, DWRITE_TEXT_ALIGNMENT_LEADING)?;
             Some(InlineD2d {
                 rt,
+                dwrite,
                 emoji_fmt,
                 ui_fmt,
             })
@@ -319,11 +345,31 @@ mod imp {
         .as_ref()
     }
 
-    /// Vẽ bảng inline: nền + từng mục "glyph shortcode" (mục chọn nền xanh bo góc). Emoji màu
+    /// Bề rộng chữ (DIP) đo thật bằng DirectWrite; không có D2D ⇒ ước lượng.
+    fn measure_label(label: &str) -> i32 {
+        let Some(d2d) = lazy_inline_d2d() else {
+            return estimate_text_w(label);
+        };
+        let wide: Vec<u16> = label.encode_utf16().collect();
+        unsafe {
+            let Ok(layout) = d2d
+                .dwrite
+                .CreateTextLayout(&wide, &d2d.ui_fmt, 2000.0, ROW_H as f32)
+            else {
+                return estimate_text_w(label);
+            };
+            let mut m = DWRITE_TEXT_METRICS::default();
+            if layout.GetMetrics(&mut m).is_err() {
+                return estimate_text_w(label);
+            }
+            m.widthIncludingTrailingWhitespace.ceil() as i32
+        }
+    }
+
+    /// Vẽ bảng inline: nền + mỗi hàng "glyph  :shortcode:" (hàng chọn nền xanh bo góc). Emoji màu
     /// thật qua D2D (`ENABLE_COLOR_FONT`); thiếu D2D thì fallback GDI (emoji đơn sắc).
     unsafe fn paint(hwnd: HWND, hdc: windows::Win32::Graphics::Gdi::HDC) {
-        let d2d = lazy_inline_d2d();
-        if let Some(d2d) = d2d {
+        if let Some(d2d) = lazy_inline_d2d() {
             if unsafe { paint_d2d(hwnd, hdc, d2d) } {
                 let _ = ValidateRect(Some(hwnd), None);
                 return;
@@ -333,6 +379,10 @@ mod imp {
         let _ = ValidateRect(Some(hwnd), None);
     }
 
+    const fn rgb(r: f32, g: f32, b: f32) -> D2D1_COLOR_F {
+        D2D1_COLOR_F { r, g, b, a: 1.0 }
+    }
+
     /// Trả true nếu đã vẽ xong bằng D2D.
     unsafe fn paint_d2d(
         hwnd: HWND,
@@ -340,147 +390,113 @@ mod imp {
         d2d: &InlineD2d,
     ) -> bool {
         let mut rc: RECT = RECT::default();
-        let _ = windows::Win32::UI::WindowsAndMessaging::GetClientRect(hwnd, &mut rc);
-        unsafe {
-            if d2d.rt.BindDC(hdc, &rc).is_err() {
+        let _ = unsafe { GetClientRect(hwnd, &mut rc) };
+        SHOWN.with(|c| {
+            let borrowed = c.borrow();
+            let Some(shown) = borrowed.as_ref() else {
                 return false;
-            }
-            d2d.rt.BeginDraw();
-            if let Ok(bg) = d2d.rt.CreateSolidColorBrush(
-                &D2D1_COLOR_F {
-                    r: 0.98,
-                    g: 0.98,
-                    b: 0.98,
-                    a: 1.0,
-                },
-                None,
-            ) {
+            };
+            unsafe {
+                // Toạ độ vẽ theo DIP; render target nhân DPI ⇒ sắc nét ở 125/150/200 %.
+                d2d.rt.SetDpi(shown.dpi as f32, shown.dpi as f32);
+                if d2d.rt.BindDC(hdc, &rc).is_err() {
+                    return false;
+                }
+                d2d.rt.BeginDraw();
+                let (Ok(bg), Ok(sel), Ok(fg), Ok(white)) = (
+                    d2d.rt.CreateSolidColorBrush(&rgb(0.98, 0.98, 0.98), None),
+                    d2d.rt.CreateSolidColorBrush(&rgb(0.0, 0.47, 0.84), None),
+                    d2d.rt.CreateSolidColorBrush(&rgb(0.12, 0.12, 0.12), None),
+                    d2d.rt.CreateSolidColorBrush(&rgb(1.0, 1.0, 1.0), None),
+                ) else {
+                    let _ = d2d.rt.EndDraw(None, None);
+                    return false;
+                };
+                let w = shown.w_dip as f32;
+                let h = list_size(&vec![0; shown.view.items.len()]).1 as f32;
                 d2d.rt.FillRectangle(
                     &D2D_RECT_F {
-                        left: rc.left as f32,
-                        top: rc.top as f32,
-                        right: rc.right as f32,
-                        bottom: rc.bottom as f32,
+                        left: 0.0,
+                        top: 0.0,
+                        right: w,
+                        bottom: h,
                     },
                     &bg,
                 );
-            }
-            SHOWN.with(|c| {
-                let borrowed = c.borrow();
-                let Some(shown) = borrowed.as_ref() else {
-                    return;
-                };
-                let mut x = CELL_PAD_X as f32;
-                for (i, (glyph, sc)) in shown.view.items.iter().enumerate() {
-                    let w = shown.widths.get(i).copied().unwrap_or(60) as f32;
-                    if i == shown.view.selected {
-                        if let Ok(sel_brush) = d2d.rt.CreateSolidColorBrush(
-                            &D2D1_COLOR_F {
-                                r: 0.0,
-                                g: 0.47,
-                                b: 0.84,
-                                a: 1.0,
-                            },
-                            None,
-                        ) {
-                            d2d.rt.FillRoundedRectangle(
-                                &D2D1_ROUNDED_RECT {
-                                    rect: D2D_RECT_F {
-                                        left: x,
-                                        top: 3.0,
-                                        right: x + w,
-                                        bottom: ROW_H as f32 - 3.0,
-                                    },
-                                    radiusX: 5.0,
-                                    radiusY: 5.0,
+                for (i, (glyph, _)) in shown.view.items.iter().enumerate() {
+                    let top = row_top(i) as f32;
+                    let bottom = top + ROW_H as f32;
+                    let selected = i == shown.view.selected;
+                    if selected {
+                        d2d.rt.FillRoundedRectangle(
+                            &D2D1_ROUNDED_RECT {
+                                rect: D2D_RECT_F {
+                                    left: PAD as f32,
+                                    top: top + 1.0,
+                                    right: w - PAD as f32,
+                                    bottom: bottom - 1.0,
                                 },
-                                &sel_brush,
-                            );
-                        }
+                                radiusX: 5.0,
+                                radiusY: 5.0,
+                            },
+                            &sel,
+                        );
                     }
-                    let glyph_u16: Vec<u16> =
-                        glyph.encode_utf16().chain(std::iter::once(0)).collect();
-                    if let Ok(brush) = d2d.rt.CreateSolidColorBrush(
-                        &D2D1_COLOR_F {
-                            r: 1.0,
-                            g: 1.0,
-                            b: 1.0,
-                            a: 1.0,
+                    let glyph_u16: Vec<u16> = glyph.encode_utf16().collect();
+                    d2d.rt.DrawText(
+                        &glyph_u16,
+                        &d2d.emoji_fmt,
+                        &D2D_RECT_F {
+                            left: PAD as f32,
+                            top,
+                            right: (PAD + GLYPH_COL) as f32,
+                            bottom,
                         },
-                        None,
-                    ) {
-                        d2d.rt.DrawText(
-                            &glyph_u16,
-                            &d2d.emoji_fmt,
-                            &D2D_RECT_F {
-                                left: x,
-                                top: 0.0,
-                                right: x + 24.0,
-                                bottom: ROW_H as f32,
-                            },
-                            &brush,
-                            D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT,
-                            DWRITE_MEASURING_MODE_NATURAL,
-                        );
-                    }
-                    let sc_u16: Vec<u16> = sc.encode_utf16().chain(std::iter::once(0)).collect();
-                    let text_col = if i == shown.view.selected {
-                        D2D1_COLOR_F {
-                            r: 1.0,
-                            g: 1.0,
-                            b: 1.0,
-                            a: 1.0,
-                        }
-                    } else {
-                        D2D1_COLOR_F {
-                            r: 0.12,
-                            g: 0.12,
-                            b: 0.12,
-                            a: 1.0,
-                        }
-                    };
-                    if let Ok(brush) = d2d.rt.CreateSolidColorBrush(&text_col, None) {
-                        d2d.rt.DrawText(
-                            &sc_u16,
-                            &d2d.ui_fmt,
-                            &D2D_RECT_F {
-                                left: x + 26.0,
-                                top: 0.0,
-                                right: x + w,
-                                bottom: ROW_H as f32,
-                            },
-                            &brush,
-                            D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT,
-                            DWRITE_MEASURING_MODE_NATURAL,
-                        );
-                    }
-                    x += w + CELL_GAP as f32;
+                        &white,
+                        D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT,
+                        DWRITE_MEASURING_MODE_NATURAL,
+                    );
+                    let label_u16: Vec<u16> = shown.view.label(i).encode_utf16().collect();
+                    d2d.rt.DrawText(
+                        &label_u16,
+                        &d2d.ui_fmt,
+                        &D2D_RECT_F {
+                            left: (PAD + GLYPH_COL) as f32,
+                            top,
+                            right: w - PAD as f32,
+                            bottom,
+                        },
+                        if selected { &white } else { &fg },
+                        D2D1_DRAW_TEXT_OPTIONS_CLIP,
+                        DWRITE_MEASURING_MODE_NATURAL,
+                    );
                 }
-            });
-            let end = d2d.rt.EndDraw(None, None);
-            let _ = d2d
-                .rt
-                .BindDC(windows::Win32::Graphics::Gdi::HDC::default(), &rc);
-            end.is_ok()
-        }
+                let end = d2d.rt.EndDraw(None, None);
+                let _ = d2d
+                    .rt
+                    .BindDC(windows::Win32::Graphics::Gdi::HDC::default(), &rc);
+                end.is_ok()
+            }
+        })
     }
 
-    /// Fallback GDI (khi không có D2D): emoji đơn sắc.
+    /// Fallback GDI (khi không có D2D): emoji đơn sắc, cùng bố cục dọc.
     unsafe fn paint_gdi(hwnd: HWND, hdc: windows::Win32::Graphics::Gdi::HDC) {
         SHOWN.with(|c| {
             let borrowed = c.borrow();
             let Some(shown) = borrowed.as_ref() else {
                 return;
             };
+            let dpi = shown.dpi;
             let mut rc: RECT = RECT::default();
-            let _ = windows::Win32::UI::WindowsAndMessaging::GetClientRect(hwnd, &mut rc);
             unsafe {
+                let _ = GetClientRect(hwnd, &mut rc);
                 let brush = GetSysColorBrush(windows::Win32::Graphics::Gdi::SYS_COLOR_INDEX(15));
                 FillRect(hdc, &rc, brush);
             }
             let font = unsafe {
                 CreateFontW(
-                    -13,
+                    -scale(13, dpi),
                     0,
                     0,
                     0,
@@ -500,46 +516,64 @@ mod imp {
             unsafe {
                 SetBkMode(hdc, TRANSPARENT);
             }
-            let mut x = CELL_PAD_X;
-            for (i, (glyph, sc)) in shown.view.items.iter().enumerate() {
-                let w = shown.widths.get(i).copied().unwrap_or(60);
+            for (i, (glyph, _)) in shown.view.items.iter().enumerate() {
+                let top = scale(row_top(i), dpi);
                 let mut cell = RECT {
-                    left: x,
-                    top: 0,
-                    right: x + w,
-                    bottom: ROW_H,
+                    left: scale(PAD, dpi),
+                    top,
+                    right: rc.right - scale(PAD, dpi),
+                    bottom: top + scale(ROW_H, dpi),
                 };
-                if i == shown.view.selected {
-                    unsafe {
-                        let brush = windows::Win32::Graphics::Gdi::CreateSolidBrush(
-                            windows::Win32::Foundation::COLORREF(0x00D77800),
-                        );
+                unsafe {
+                    if i == shown.view.selected {
+                        let brush =
+                            CreateSolidBrush(windows::Win32::Foundation::COLORREF(0x00D77800));
                         FillRect(hdc, &cell, brush);
                         let _ = DeleteObject(brush.into());
                         SetTextColor(hdc, windows::Win32::Foundation::COLORREF(0x00FFFFFF));
-                    }
-                } else {
-                    unsafe {
+                    } else {
                         SetTextColor(hdc, windows::Win32::Foundation::COLORREF(0x00201F1E));
                     }
                 }
-                let label = format!("{glyph} {sc}");
-                let mut wide: Vec<u16> = label.encode_utf16().chain(std::iter::once(0)).collect();
+                let text = format!("{glyph}  {}", shown.view.label(i));
+                let mut wide: Vec<u16> = text.encode_utf16().collect();
+                cell.left += scale(4, dpi);
                 unsafe {
                     DrawTextW(
                         hdc,
                         &mut wide,
                         &mut cell,
-                        DT_LEFT | DT_SINGLELINE | DT_VCENTER,
+                        DT_LEFT | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS,
                     );
                 }
-                x += w + CELL_GAP;
             }
             unsafe {
                 SelectObject(hdc, old);
                 let _ = DeleteObject(font.into());
             }
         });
+    }
+
+    /// Vùng làm việc của monitor chứa điểm (toạ độ tuyệt đối, đa màn hình).
+    fn work_area(x: i32, y: i32) -> (i32, i32, i32, i32) {
+        unsafe {
+            let mon = MonitorFromPoint(POINT { x, y }, MONITOR_DEFAULTTONEAREST);
+            let mut mi = MONITORINFO {
+                cbSize: std::mem::size_of::<MONITORINFO>() as u32,
+                ..Default::default()
+            };
+            if GetMonitorInfoW(mon, &mut mi).as_bool() {
+                let r = mi.rcWork;
+                (r.left, r.top, r.right, r.bottom)
+            } else {
+                (
+                    0,
+                    0,
+                    GetSystemMetrics(SM_CXSCREEN),
+                    GetSystemMetrics(SM_CYSCREEN),
+                )
+            }
+        }
     }
 
     /// Panel inline của MỘT thread UI.
@@ -597,47 +631,35 @@ mod imp {
             }
         }
 
-        /// Hiện/cập nhật bảng tại `anchor` (rect caret, screen coords).
+        /// Hiện HOẶC cập nhật bảng tại `anchor` (rect caret, screen coords). QA-106: mọi lần cập
+        /// nhật đều đo lại chữ và đổi kích thước cửa sổ theo đúng danh sách mới (không giữ kích
+        /// thước cũ); bảng đứng yên theo caret của lần hiện đầu khi vẫn cùng dòng.
         pub fn show(&self, view: &InlineEmojiView, anchor: (i32, i32, i32, i32)) {
             let hwnd = self.get_or_create_hwnd();
             if hwnd.0.is_null() {
                 return;
             }
+            let dpi = crate::emoji_picker::win::window_dpi_safe(hwnd);
             let widths: Vec<i32> = (0..view.items.len())
-                .map(|i| cell_width(&view.label(i)))
+                .map(|i| measure_label(&view.label(i)))
                 .collect();
-            let (xs, total) = layout(&widths);
-            // REVIEW-6bcd CHAN-3: neo theo VÙNG LÀM VIỆC của monitor chứa caret (đa màn hình),
-            // không phải màn hình chính (SM_CXSCREEN).
-            let (sw, sh) = unsafe {
-                let mon = MonitorFromPoint(
-                    POINT {
-                        x: anchor.0 + (anchor.2 - anchor.0) / 2,
-                        y: anchor.1,
-                    },
-                    MONITOR_DEFAULTTONEAREST,
-                );
-                let mut mi = MONITORINFO {
-                    cbSize: std::mem::size_of::<MONITORINFO>() as u32,
-                    ..Default::default()
-                };
-                if GetMonitorInfoW(mon, &mut mi).as_bool() {
-                    (
-                        mi.rcWork.right - mi.rcWork.left,
-                        mi.rcWork.bottom - mi.rcWork.top,
-                    )
-                } else {
-                    (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN))
-                }
+            let (w_dip, h_dip) = list_size(&widths);
+            // WS_BORDER: thêm 1 px mỗi cạnh để vùng client đúng kích thước DIP.
+            let (w_px, h_px) = (scale(w_dip, dpi) + 2, scale(h_dip, dpi) + 2);
+            let visible = unsafe { IsWindowVisible(hwnd).as_bool() };
+            let prev = SHOWN.with(|c| c.borrow().as_ref().map(|s| (s.anchor, s.owner)));
+            let (anchor, owner) = match prev {
+                Some((a, owner)) if visible && a.1 == anchor.1 => (a, owner),
+                _ => (anchor, unsafe { GetForegroundWindow() }.0 as isize),
             };
-            let (x, y) = super::place(anchor, total, ROW_H, sw, sh);
-            let owner = unsafe { windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow() }.0
-                as isize;
+            let work = work_area(anchor.0 + (anchor.2 - anchor.0) / 2, anchor.1);
+            let (x, y) = place(anchor, w_px, h_px, work);
             SHOWN.with(|c| {
                 *c.borrow_mut() = Some(Shown {
                     view: view.clone(),
-                    xs,
-                    widths,
+                    w_dip,
+                    dpi,
+                    anchor,
                     owner,
                 })
             });
@@ -647,28 +669,14 @@ mod imp {
                     Some(HWND_TOPMOST),
                     x,
                     y,
-                    total,
-                    ROW_H,
+                    w_px,
+                    h_px,
                     SWP_NOACTIVATE | SWP_SHOWWINDOW,
                 );
-                let _ = InvalidateRect(Some(hwnd), None, true);
-                let _ = SetTimer(Some(hwnd), TIMER_WATCHDOG, WATCHDOG_MS, None);
-            }
-        }
-
-        /// Cập nhật mục chọn (session đổi selected) — vẽ lại, giữ vị trí.
-        pub fn set_view(&self, view: &InlineEmojiView) {
-            let hwnd = self.hwnd.get();
-            if hwnd.0.is_null() || !unsafe { IsWindowVisible(hwnd).as_bool() } {
-                return;
-            }
-            SHOWN.with(|c| {
-                if let Some(shown) = c.borrow_mut().as_mut() {
-                    shown.view = view.clone();
+                let _ = InvalidateRect(Some(hwnd), None, false);
+                if !visible {
+                    let _ = SetTimer(Some(hwnd), TIMER_WATCHDOG, WATCHDOG_MS, None);
                 }
-            });
-            unsafe {
-                let _ = InvalidateRect(Some(hwnd), None, true);
             }
         }
 
@@ -711,7 +719,6 @@ mod imp {
         }
         pub fn set_accept_sink(&self, _sink: AcceptSink) {}
         pub fn show(&self, _view: &InlineEmojiView, _anchor: (i32, i32, i32, i32)) {}
-        pub fn set_view(&self, _view: &InlineEmojiView) {}
         pub fn hide(&self) {}
         pub fn is_visible(&self) -> bool {
             false
@@ -735,39 +742,73 @@ mod tests {
         let v = InlineEmojiView::from_cmd(&cmd_items(), 9).expect("view");
         assert_eq!(v.items.len(), 3);
         assert_eq!(v.selected, 2);
-        assert_eq!(v.label(0), "😀 smile");
+        assert_eq!(v.label(0), ":smile:");
+        assert_eq!(v.label(7), "");
         assert!(InlineEmojiView::from_cmd(&[], 0).is_none());
     }
 
+    /// QA-106 dương: kích thước đổi theo danh sách MỚI — thêm mục ⇒ cao hơn, nhãn dài ⇒ rộng hơn.
     #[test]
-    fn layout_and_hit_test_are_consistent() {
-        let widths = vec![cell_width("😀 smile"), cell_width("😂 joy")];
-        let (xs, total) = layout(&widths);
-        assert_eq!(xs.len(), 2);
-        assert!(total > xs[1]);
-        assert_eq!(hit_test(&xs, &widths, xs[0] + 1, ROW_H / 2), Some(0));
-        assert_eq!(hit_test(&xs, &widths, xs[1] + 1, 5), Some(1));
-        assert_eq!(hit_test(&xs, &widths, xs[1] + widths[1] + 1, 5), None);
-        assert_eq!(hit_test(&xs, &widths, xs[0], -1), None);
-        assert_eq!(hit_test(&xs, &widths, xs[0], ROW_H + 1), None);
+    fn qa106_kich_thuoc_theo_danh_sach_moi() {
+        let short = vec![estimate_text_w(":joy:"); 3];
+        let more = vec![estimate_text_w(":joy:"); 9];
+        let long = vec![estimate_text_w(":smiling_face_with_heart_eyes:"); 3];
+        let (w3, h3) = list_size(&short);
+        let (w9, h9) = list_size(&more);
+        let (wl, hl) = list_size(&long);
+        assert_eq!(h3, PAD * 2 + ROW_H * 3);
+        assert_eq!(h9, PAD * 2 + ROW_H * 9);
+        assert_eq!(w3, w9, "cùng nhãn ⇒ cùng rộng");
+        assert!(wl > w3, "nhãn dài hơn ⇒ bảng rộng hơn (không cắt chữ)");
+        assert_eq!(hl, h3);
+        // Nhãn dài nhất vừa trong vùng chữ.
+        assert!(wl - PAD * 2 - GLYPH_COL >= estimate_text_w(":smiling_face_with_heart_eyes:"));
+    }
+
+    /// QA-106 biên: rộng bị kẹp [MIN_W, MAX_W]; 0 mục vẫn cao tối thiểu 1 hàng.
+    #[test]
+    fn qa106_bien_kep_rong_va_cao() {
+        assert_eq!(list_size(&[1]).0, MIN_W);
+        assert_eq!(list_size(&[10_000]).0, MAX_W);
+        assert_eq!(list_size(&[]).1, PAD * 2 + ROW_H);
+    }
+
+    /// Hit-test dọc: dương từng hàng; âm ngoài bảng / đệm trên / dưới hàng cuối.
+    #[test]
+    fn hit_test_doc_theo_hang() {
+        let (w, _) = list_size(&[60, 60, 60]);
+        assert_eq!(hit_test(3, w, 10, row_top(0) + 1), Some(0));
+        assert_eq!(hit_test(3, w, 10, row_top(1) + ROW_H / 2), Some(1));
+        assert_eq!(hit_test(3, w, w - 1, row_top(2) + ROW_H - 1), Some(2));
+        assert_eq!(hit_test(3, w, 10, row_top(3) + 1), None, "dưới hàng cuối");
+        assert_eq!(hit_test(3, w, 10, PAD - 1), None, "đệm trên");
+        assert_eq!(hit_test(3, w, -1, row_top(0) + 1), None);
+        assert_eq!(hit_test(3, w, w, row_top(0) + 1), None);
     }
 
     #[test]
     fn place_prefers_below_caret_and_flips_on_overflow() {
+        let work = (0, 0, 1920, 1040);
         // Đủ chỗ: dưới caret.
-        assert_eq!(
-            place((100, 100, 110, 120), 200, ROW_H, 1920, 1080),
-            (100, 122)
-        );
-        // Tràn phải: dời sang trái theo right edge.
-        assert_eq!(
-            place((1800, 100, 1810, 120), 200, ROW_H, 1920, 1080),
-            (1610, 122)
-        );
+        assert_eq!(place((100, 100, 110, 120), 200, 100, work), (100, 122));
+        // Tràn phải: dời sang trái, vẫn trong vùng làm việc.
+        assert_eq!(place((1800, 100, 1810, 120), 200, 100, work), (1720, 122));
         // Tràn dưới: hiện trên caret.
-        assert_eq!(
-            place((100, 1040, 110, 1060), 200, ROW_H, 1920, 1080),
-            (100, 1008)
-        );
+        assert_eq!(place((100, 1000, 110, 1020), 200, 100, work), (100, 898));
+    }
+
+    /// Biên đa màn hình: monitor trái có toạ độ âm — bảng không bị kéo về x = 0 của màn hình chính.
+    #[test]
+    fn place_monitor_toa_do_am() {
+        let work = (-1920, 0, 0, 1040);
+        assert_eq!(place((-500, 100, -490, 120), 200, 100, work), (-500, 122));
+        assert_eq!(place((-50, 100, -40, 120), 200, 100, work), (-200, 122));
+    }
+
+    #[test]
+    fn scale_theo_dpi() {
+        assert_eq!(scale(ROW_H, 96), ROW_H);
+        assert_eq!(scale(ROW_H, 144), 42);
+        assert_eq!(scale(ROW_H, 192), 56);
     }
 }

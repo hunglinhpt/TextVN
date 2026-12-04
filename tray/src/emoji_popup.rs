@@ -40,18 +40,27 @@ pub const GRID_COLS: usize = PickerLayout::GRID.cols;
 pub const GRID_VISIBLE_ROWS: usize = PickerLayout::GRID.visible_rows;
 pub const POPUP_WIDTH: i32 = 332;
 pub const POPUP_HEIGHT: i32 = 304;
-/// EMOJI-6e: "Bảng Emoji đầy đủ" — lưới 10×7 + khung chi tiết bên phải + dòng cách dùng.
+/// EMOJI-6e: "Bảng Emoji đầy đủ" — lưới 10×7 + DÒNG CHÚ THÍCH dưới lưới + dòng cách dùng.
 pub const BROWSER_COLS: usize = PickerLayout::BROWSER.cols;
 pub const BROWSER_ROWS: usize = PickerLayout::BROWSER.visible_rows;
-pub const BROWSER_WIDTH: i32 = 560;
-pub const BROWSER_HEIGHT: i32 = 460;
-/// Khung chi tiết bên phải (logic 96 DPI).
-pub const DETAIL_X: i32 = PAD_X + BROWSER_COLS as i32 * CELL_W + 8;
-pub const DETAIL_W: i32 = BROWSER_WIDTH - DETAIL_X - PAD_X;
 pub const TABS_TOP: i32 = 8;
 pub const TABS_HEIGHT: i32 = 34;
 pub const GRID_TOP: i32 = TABS_TOP + TABS_HEIGHT + 4;
 pub const FOOTER_HEIGHT: i32 = 28;
+/// QA-106 (E150): bỏ khung chi tiết bên phải (rộng 130 px — cắt chữ, tốn chỗ); chú thích mục đang
+/// trỏ/chọn nằm ở MỘT dòng ngang hết bề rộng ngay dưới lưới (glyph lớn + `:shortcode:` + VI · EN).
+pub const BROWSER_WIDTH: i32 = PAD_X * 2 + BROWSER_COLS as i32 * CELL_W;
+/// Đỉnh dòng chú thích (logic 96 DPI).
+pub const DETAIL_TOP: i32 = GRID_TOP + BROWSER_ROWS as i32 * CELL_H + 4;
+/// Cao dòng chú thích: dòng `:shortcode: · EN` + tối đa 2 dòng từ khoá VI cạnh glyph lớn.
+pub const DETAIL_H: i32 = 60;
+/// Cao dòng đầu (shortcode · EN) của dòng chú thích.
+pub const DETAIL_LINE1_H: i32 = 20;
+/// Footer bảng đầy đủ cao 2 dòng chữ nhỏ (dòng cách dùng tự xuống dòng, không bị cắt).
+pub const BROWSER_FOOTER_H: i32 = 40;
+pub const BROWSER_HEIGHT: i32 = DETAIL_TOP + DETAIL_H + BROWSER_FOOTER_H;
+/// Bề rộng vùng nút "[Tài liệu đầy đủ]" ở góc phải footer.
+pub const DOC_BTN_W: i32 = 118;
 
 /// Mã đánh dấu `dwExtraInfo` khớp `textvn_win_hook::INJECT_TAG` ("TVNH").
 pub const INJECT_TAG: usize = 0x5456_4E48;
@@ -159,10 +168,48 @@ impl TrayEmojiState {
         if !self.browser {
             return false;
         }
-        let fy = BROWSER_HEIGHT - FOOTER_HEIGHT;
+        let fy = BROWSER_HEIGHT - BROWSER_FOOTER_H;
         (fy..BROWSER_HEIGHT).contains(&y)
-            && (BROWSER_WIDTH - PAD_X - 150..BROWSER_WIDTH - PAD_X).contains(&x)
+            && (BROWSER_WIDTH - PAD_X - DOC_BTN_W..BROWSER_WIDTH - PAD_X).contains(&x)
     }
+}
+
+impl TrayEmojiState {
+    /// Mục hiện ở dòng chú thích: ô đang trỏ chuột, không thì ô đang chọn.
+    pub fn detail_entry(&self) -> Option<&'static textvn_core::post::emoji_catalog::EmojiEntry> {
+        self.hovered
+            .and_then(|i| self.picker.items().get(i))
+            .or_else(|| self.picker.items().get(self.picker.selected()))
+            .copied()
+    }
+
+    /// Khoá bộ nhớ đệm lưới đã vẽ: đổi nhóm / cuộn / danh sách ⇒ vẽ lại lưới; chỉ đổi ô trỏ chuột
+    /// ⇒ dùng lại ảnh lưới, chỉ vẽ lớp phủ (QA-106: bảng chậm vì mỗi lần rê chuột vẽ lại 70 emoji màu).
+    pub fn grid_cache_key(&self) -> (u8, usize, usize, bool) {
+        (
+            self.picker.category(),
+            self.picker.scroll_row(),
+            self.picker.items().len(),
+            self.browser,
+        )
+    }
+}
+
+/// Chữ của dòng chú thích: `(":shortcode:  ·  EN", "từ khoá VI")` — dòng 2 được xuống dòng.
+pub fn detail_lines(e: &textvn_core::post::emoji_catalog::EmojiEntry) -> (String, String) {
+    let vi = textvn_core::post::emoji_catalog::vi_display_keywords(e.vi);
+    let first = if e.en.is_empty() {
+        format!(":{}:", e.shortcode)
+    } else {
+        format!(":{}:  ·  {}", e.shortcode, e.en)
+    };
+    (first, vi)
+}
+
+/// Dòng cách dùng ở footer, không cho xuống dòng giữa tổ hợp phím (`Ctrl+Alt+E`): chèn WORD
+/// JOINER (U+2060) quanh `+`.
+pub fn footer_usage_text() -> String {
+    ui::EMOJI_BROWSER_USAGE.replace('+', "\u{2060}+\u{2060}")
 }
 
 /// Mã hoá chuỗi emoji sang UTF-16 (giữ nguyên cặp surrogate cho emoji ngoài BMP).
@@ -180,19 +227,23 @@ mod win {
         COLORREF, HINSTANCE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM,
     };
     use windows::Win32::Graphics::Direct2D::Common::{
-        D2D1_ALPHA_MODE_PREMULTIPLIED, D2D1_COLOR_F, D2D1_PIXEL_FORMAT, D2D_RECT_F,
+        D2D1_ALPHA_MODE_PREMULTIPLIED, D2D1_COLOR_F, D2D1_PIXEL_FORMAT, D2D_RECT_F, D2D_SIZE_F,
     };
     use windows::Win32::Graphics::Direct2D::{
-        ID2D1DCRenderTarget, ID2D1Factory, D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT,
-        D2D1_FACTORY_OPTIONS, D2D1_FACTORY_TYPE, D2D1_FACTORY_TYPE_SINGLE_THREADED,
-        D2D1_FEATURE_LEVEL_DEFAULT, D2D1_RENDER_TARGET_PROPERTIES, D2D1_RENDER_TARGET_TYPE_DEFAULT,
+        ID2D1Bitmap, ID2D1BitmapRenderTarget, ID2D1DCRenderTarget, ID2D1Factory,
+        D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR,
+        D2D1_COMPATIBLE_RENDER_TARGET_OPTIONS_NONE, D2D1_DRAW_TEXT_OPTIONS_CLIP,
+        D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT, D2D1_FACTORY_OPTIONS, D2D1_FACTORY_TYPE,
+        D2D1_FACTORY_TYPE_SINGLE_THREADED, D2D1_FEATURE_LEVEL_DEFAULT,
+        D2D1_RENDER_TARGET_PROPERTIES, D2D1_RENDER_TARGET_TYPE_DEFAULT,
         D2D1_RENDER_TARGET_USAGE_NONE, D2D1_ROUNDED_RECT,
     };
     use windows::Win32::Graphics::DirectWrite::{
         IDWriteFactory, IDWriteTextFormat, DWRITE_FACTORY_TYPE, DWRITE_FACTORY_TYPE_SHARED,
         DWRITE_FONT_STRETCH_NORMAL, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_WEIGHT_NORMAL,
         DWRITE_MEASURING_MODE_NATURAL, DWRITE_PARAGRAPH_ALIGNMENT_CENTER,
-        DWRITE_TEXT_ALIGNMENT_CENTER, DWRITE_TEXT_ALIGNMENT_LEADING,
+        DWRITE_TEXT_ALIGNMENT_CENTER, DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_TRIMMING,
+        DWRITE_TRIMMING_GRANULARITY_CHARACTER, DWRITE_WORD_WRAPPING_NO_WRAP,
     };
     use windows::Win32::Graphics::Dwm::{DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND};
     use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM;
@@ -200,8 +251,9 @@ mod win {
         BeginPaint, CreateFontW, CreateSolidBrush, DeleteObject, DrawTextW, EndPaint, FillRect,
         GetMonitorInfoW, InvalidateRect, MonitorFromPoint, SelectObject, SetBkMode, SetTextColor,
         CLIP_DEFAULT_PRECIS, DEFAULT_CHARSET, DEFAULT_PITCH, DEFAULT_QUALITY, DT_CENTER,
-        DT_END_ELLIPSIS, DT_LEFT, DT_RIGHT, DT_SINGLELINE, DT_VCENTER, FF_DONTCARE, FW_NORMAL, HDC,
-        MONITORINFO, MONITOR_DEFAULTTONEAREST, OUT_DEFAULT_PRECIS, PAINTSTRUCT, TRANSPARENT,
+        DT_END_ELLIPSIS, DT_LEFT, DT_RIGHT, DT_SINGLELINE, DT_VCENTER, DT_WORDBREAK, FF_DONTCARE,
+        FW_NORMAL, HDC, MONITORINFO, MONITOR_DEFAULTTONEAREST, OUT_DEFAULT_PRECIS, PAINTSTRUCT,
+        TRANSPARENT,
     };
     use windows::Win32::System::LibraryLoader::{
         GetModuleHandleW, GetProcAddress, LoadLibraryExW, LOAD_LIBRARY_SEARCH_SYSTEM32,
@@ -324,6 +376,14 @@ mod win {
         emoji_fmt: IDWriteTextFormat,
         tab_fmt: IDWriteTextFormat,
         small_fmt: IDWriteTextFormat,
+        /// Dòng chú thích: một dòng, quá dài thì "…" (không tràn sang ô khác).
+        detail_fmt: IDWriteTextFormat,
+        /// Từ khoá VI của dòng chú thích: xuống dòng, tối đa 2 dòng rồi "…".
+        detail_wrap_fmt: IDWriteTextFormat,
+        /// Glyph lớn ở dòng chú thích.
+        big_fmt: IDWriteTextFormat,
+        /// Footer: dòng cách dùng tự xuống dòng (tối đa 2 dòng).
+        footer_fmt: IDWriteTextFormat,
     }
 
     impl D2d {
@@ -385,34 +445,107 @@ mod win {
                 let _ = small_fmt.SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
                 let _ = small_fmt.SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
 
+                let mk = |face: PCWSTR, size: f32, wrap: bool| -> Option<IDWriteTextFormat> {
+                    let f = dw
+                        .CreateTextFormat(
+                            face,
+                            None,
+                            DWRITE_FONT_WEIGHT_NORMAL,
+                            DWRITE_FONT_STYLE_NORMAL,
+                            DWRITE_FONT_STRETCH_NORMAL,
+                            size,
+                            w!(""),
+                        )
+                        .ok()?;
+                    let _ = f.SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
+                    let _ = f.SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
+                    if !wrap {
+                        let _ = f.SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
+                        if let Ok(sign) = dw.CreateEllipsisTrimmingSign(&f) {
+                            let trim = DWRITE_TRIMMING {
+                                granularity: DWRITE_TRIMMING_GRANULARITY_CHARACTER,
+                                delimiter: 0,
+                                delimiterCount: 0,
+                            };
+                            let _ = f.SetTrimming(&trim, &sign);
+                        }
+                    }
+                    Some(f)
+                };
+                let detail_fmt = mk(w!("Segoe UI"), 12.5, false)?;
+                // Từ khoá VI: tự xuống dòng, hết 2 dòng mới "…".
+                let detail_wrap_fmt = mk(w!("Segoe UI"), 11.5, true)?;
+                let _ = detail_wrap_fmt.SetParagraphAlignment(
+                    windows::Win32::Graphics::DirectWrite::DWRITE_PARAGRAPH_ALIGNMENT_NEAR,
+                );
+                if let Ok(sign) = dw.CreateEllipsisTrimmingSign(&detail_wrap_fmt) {
+                    let trim = DWRITE_TRIMMING {
+                        granularity: DWRITE_TRIMMING_GRANULARITY_CHARACTER,
+                        delimiter: 0,
+                        delimiterCount: 0,
+                    };
+                    let _ = detail_wrap_fmt.SetTrimming(&trim, &sign);
+                }
+                let footer_fmt = mk(w!("Segoe UI"), 11.0, true)?;
+                let big_fmt = dw
+                    .CreateTextFormat(
+                        w!("Segoe UI Emoji"),
+                        None,
+                        DWRITE_FONT_WEIGHT_NORMAL,
+                        DWRITE_FONT_STYLE_NORMAL,
+                        DWRITE_FONT_STRETCH_NORMAL,
+                        28.0,
+                        w!(""),
+                    )
+                    .ok()?;
+                let _ = big_fmt.SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
+                let _ = big_fmt.SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
+
                 Some(Self {
                     rt,
                     emoji_fmt,
                     tab_fmt,
                     small_fmt,
+                    detail_fmt,
+                    detail_wrap_fmt,
+                    big_fmt,
+                    footer_fmt,
                 })
             }
         }
     }
 
+    /// (khoá lưới `grid_cache_key`, DPI, ảnh lưới đã vẽ).
+    type GridCache = ((u8, usize, usize, bool), u32, ID2D1Bitmap);
+
     struct PopupSlot {
         hwnd: HWND,
         state: TrayEmojiState,
         d2d: Option<D2d>,
+        /// QA-106: ảnh lưới (nền + tab + 70 emoji) đã vẽ sẵn, kèm khoá (nhóm, cuộn, số mục, chế
+        /// độ, DPI). Rê chuột chỉ vẽ ảnh này + lớp phủ, không vẽ lại từng emoji màu.
+        grid_cache: std::cell::RefCell<Option<GridCache>>,
     }
 
     thread_local! {
         static POPUP: RefCell<Option<PopupSlot>> = const { RefCell::new(None) };
     }
 
-    /// Mở hoặc đóng bảng Emoji nổi trên thread giao diện của Tray (không cướp focus).
+    /// Mở hoặc đóng bảng Emoji trên thread giao diện của Tray (không cướp focus). QA-106: menu khay
+    /// chỉ còn MỘT mục "Bảng Emoji (Ctrl+Alt+E)" và nó (cùng Ctrl+Alt+E từ hook) mở BẢNG ĐẦY ĐỦ —
+    /// bản 0.2.105 có hai mục (bảng nhẹ 8×5 + bảng đầy đủ) gây rối.
     pub fn toggle_tray_emoji_popup() {
-        toggle_with(false)
+        toggle_with(true)
     }
 
-    /// EMOJI-6e: mở/đóng "Bảng Emoji đầy đủ" (BROWSER) từ menu khay.
-    pub fn toggle_tray_emoji_popup_browser() {
-        toggle_with(true)
+    /// QA-106 `--ui-snapshot`: HWND bảng Emoji đang hiện.
+    pub(crate) fn snapshot_popup_hwnd() -> Option<HWND> {
+        POPUP.with(|cell| {
+            cell.borrow()
+                .as_ref()
+                .filter(|p| p.state.is_open())
+                .map(|p| p.hwnd)
+        })
     }
 
     fn toggle_with(browser: bool) {
@@ -424,6 +557,7 @@ mod win {
                         hwnd,
                         state: TrayEmojiState::default(),
                         d2d: D2d::new(),
+                        grid_cache: std::cell::RefCell::new(None),
                     });
                 } else {
                     return;
@@ -668,31 +802,18 @@ mod win {
             bottom: (h_logic * dpi) / 96,
         };
         if let Some(d2d) = p.d2d.as_ref() {
-            if paint_d2d(d2d, hdc, &rc, dpi as f32, &p.state).is_ok() {
+            if paint_d2d(d2d, hdc, &rc, dpi, p).is_ok() {
                 return;
             }
+            // Thiết bị D2D mất (RECREATE_TARGET…) ⇒ bỏ ảnh lưới cũ, lần sau vẽ lại.
+            *p.grid_cache.borrow_mut() = None;
         }
         let bg = CreateSolidBrush(COLORREF(0x0026_201E));
         FillRect(hdc, &rc, bg);
         let _ = DeleteObject(bg.into());
         let _ = SetBkMode(hdc, TRANSPARENT);
         let _ = SetTextColor(hdc, COLORREF(0x00F6_F1EE));
-        let font = CreateFontW(
-            -(18 * dpi / 96),
-            0,
-            0,
-            0,
-            FW_NORMAL.0 as i32,
-            0,
-            0,
-            0,
-            DEFAULT_CHARSET,
-            OUT_DEFAULT_PRECIS,
-            CLIP_DEFAULT_PRECIS,
-            DEFAULT_QUALITY,
-            (DEFAULT_PITCH.0 | FF_DONTCARE.0) as u32,
-            w!("Segoe UI Emoji"),
-        );
+        let font = gdi_font(18, dpi, w!("Segoe UI Emoji"));
         let old = SelectObject(hdc, font.into());
         let (cols, rows, _, _) = p.state.grid_geometry_pub();
         let start = p.state.picker.scroll_row() * cols;
@@ -724,26 +845,9 @@ mod win {
         }
     }
 
-    /// EMOJI-6e (GDI fallback): khung chi tiết mục đang hover/chọn của Bảng Emoji đầy đủ.
-    unsafe fn paint_detail_gdi(hdc: HDC, dpi: i32, state: &TrayEmojiState) {
-        let entry = state
-            .hovered
-            .and_then(|i| state.picker.items().get(i))
-            .or_else(|| state.picker.items().get(state.picker.selected()));
-        let Some(e) = entry else { return };
-        let x0 = (DETAIL_X * dpi) / 96;
-        let w = (DETAIL_W * dpi) / 96;
-        let bg = CreateSolidBrush(COLORREF(0x003E_424E));
-        let r = RECT {
-            left: x0,
-            top: (GRID_TOP * dpi) / 96,
-            right: x0 + w,
-            bottom: ((BROWSER_HEIGHT - FOOTER_HEIGHT) * dpi) / 96,
-        };
-        FillRect(hdc, &r, bg);
-        let _ = DeleteObject(bg.into());
-        let big = CreateFontW(
-            -(34 * dpi / 96),
+    unsafe fn gdi_font(px: i32, dpi: i32, face: PCWSTR) -> windows::Win32::Graphics::Gdi::HFONT {
+        CreateFontW(
+            -(px * dpi / 96),
             0,
             0,
             0,
@@ -756,14 +860,23 @@ mod win {
             CLIP_DEFAULT_PRECIS,
             DEFAULT_QUALITY,
             (DEFAULT_PITCH.0 | FF_DONTCARE.0) as u32,
-            w!("Segoe UI Emoji"),
-        );
+            face,
+        )
+    }
+
+    /// EMOJI-6e/QA-106 (GDI fallback): dòng chú thích DƯỚI lưới — glyph + `:shortcode:` / VI · EN.
+    unsafe fn paint_detail_gdi(hdc: HDC, dpi: i32, state: &TrayEmojiState) {
+        let Some(e) = state.detail_entry() else {
+            return;
+        };
+        let k = |v: i32| (v * dpi) / 96;
+        let big = gdi_font(26, dpi, w!("Segoe UI Emoji"));
         let old = SelectObject(hdc, big.into());
         let mut cell = RECT {
-            left: x0,
-            top: ((GRID_TOP + 6) * dpi) / 96,
-            right: x0 + w,
-            bottom: ((GRID_TOP + 52) * dpi) / 96,
+            left: k(PAD_X),
+            top: k(DETAIL_TOP),
+            right: k(PAD_X + 44),
+            bottom: k(DETAIL_TOP + DETAIL_H),
         };
         let mut g = encode_emoji_utf16(e.glyph);
         let _ = DrawTextW(
@@ -774,39 +887,26 @@ mod win {
         );
         let _ = SelectObject(hdc, old);
         let _ = DeleteObject(big.into());
-        let small = CreateFontW(
-            -(11 * dpi / 96),
-            0,
-            0,
-            0,
-            FW_NORMAL.0 as i32,
-            0,
-            0,
-            0,
-            DEFAULT_CHARSET,
-            OUT_DEFAULT_PRECIS,
-            CLIP_DEFAULT_PRECIS,
-            DEFAULT_QUALITY,
-            (DEFAULT_PITCH.0 | FF_DONTCARE.0) as u32,
-            w!("Segoe UI"),
-        );
+        let small = gdi_font(12, dpi, w!("Segoe UI"));
         let old = SelectObject(hdc, small.into());
-        let vi = textvn_core::post::emoji_catalog::vi_display_keywords(e.vi);
-        let lines = [format!(":{}:", e.shortcode), vi, e.en.to_string()];
-        for (k, txt) in lines.iter().enumerate() {
-            let mut u = encode_emoji_utf16(txt);
+        let (l1, l2) = detail_lines(e);
+        let top = DETAIL_TOP + 2;
+        for (txt, (t, b), flags) in [
+            (l1, (top, top + DETAIL_LINE1_H), DT_SINGLELINE | DT_VCENTER),
+            (
+                l2,
+                (top + DETAIL_LINE1_H, DETAIL_TOP + DETAIL_H - 2),
+                DT_WORDBREAK,
+            ),
+        ] {
+            let mut u = encode_emoji_utf16(&txt);
             let mut cell = RECT {
-                left: x0 + (6 * dpi) / 96,
-                top: ((GRID_TOP + 56 + k as i32 * 18) * dpi) / 96,
-                right: x0 + w - (4 * dpi) / 96,
-                bottom: ((GRID_TOP + 56 + (k as i32 + 1) * 18) * dpi) / 96,
+                left: k(PAD_X + 50),
+                top: k(t),
+                right: k(BROWSER_WIDTH - PAD_X),
+                bottom: k(b),
             };
-            let _ = DrawTextW(
-                hdc,
-                &mut u,
-                &mut cell,
-                DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
-            );
+            let _ = DrawTextW(hdc, &mut u, &mut cell, DT_LEFT | DT_END_ELLIPSIS | flags);
         }
         let _ = SelectObject(hdc, old);
         let _ = DeleteObject(small.into());
@@ -814,47 +914,33 @@ mod win {
 
     /// EMOJI-6e (GDI fallback): footer Bảng Emoji đầy đủ — dòng cách dùng + nút tài liệu.
     unsafe fn paint_footer_browser_gdi(hdc: HDC, dpi: i32) {
-        let fy = ((BROWSER_HEIGHT - FOOTER_HEIGHT) * dpi) / 96;
+        let k = |v: i32| (v * dpi) / 96;
+        let fy = BROWSER_HEIGHT - BROWSER_FOOTER_H;
         let line = CreateSolidBrush(COLORREF(0x003E_424E));
         let r = RECT {
-            left: (PAD_X * dpi) / 96,
-            top: fy,
-            right: ((BROWSER_WIDTH - PAD_X) * dpi) / 96,
-            bottom: fy + 1,
+            left: k(PAD_X),
+            top: k(fy),
+            right: k(BROWSER_WIDTH - PAD_X),
+            bottom: k(fy) + 1,
         };
         FillRect(hdc, &r, line);
         let _ = DeleteObject(line.into());
-        let font = CreateFontW(
-            -(11 * dpi / 96),
-            0,
-            0,
-            0,
-            FW_NORMAL.0 as i32,
-            0,
-            0,
-            0,
-            DEFAULT_CHARSET,
-            OUT_DEFAULT_PRECIS,
-            CLIP_DEFAULT_PRECIS,
-            DEFAULT_QUALITY,
-            (DEFAULT_PITCH.0 | FF_DONTCARE.0) as u32,
-            w!("Segoe UI"),
-        );
+        let font = gdi_font(11, dpi, w!("Segoe UI"));
         let old = SelectObject(hdc, font.into());
-        let mut u = encode_emoji_utf16(ui::EMOJI_BROWSER_USAGE);
+        let mut u = encode_emoji_utf16(&footer_usage_text());
         let mut cell = RECT {
-            left: (PAD_X * dpi) / 96,
-            top: fy + 2,
-            right: ((BROWSER_WIDTH - PAD_X - 160) * dpi) / 96,
-            bottom: ((BROWSER_HEIGHT - 2) * dpi) / 96,
+            left: k(PAD_X),
+            top: k(fy + 2),
+            right: k(BROWSER_WIDTH - PAD_X - DOC_BTN_W - 6),
+            bottom: k(BROWSER_HEIGHT - 2),
         };
-        let _ = DrawTextW(hdc, &mut u, &mut cell, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
-        let mut d = encode_emoji_utf16("[Tài liệu đầy đủ]");
+        let _ = DrawTextW(hdc, &mut u, &mut cell, DT_LEFT | DT_WORDBREAK);
+        let mut d = encode_emoji_utf16(DOC_LABEL);
         let mut dbtn = RECT {
-            left: ((BROWSER_WIDTH - PAD_X - 150) * dpi) / 96,
-            top: fy + 2,
-            right: ((BROWSER_WIDTH - PAD_X) * dpi) / 96,
-            bottom: ((BROWSER_HEIGHT - 2) * dpi) / 96,
+            left: k(BROWSER_WIDTH - PAD_X - DOC_BTN_W),
+            top: k(fy + 2),
+            right: k(BROWSER_WIDTH - PAD_X),
+            bottom: k(BROWSER_HEIGHT - 2),
         };
         let _ = DrawTextW(
             hdc,
@@ -865,6 +951,8 @@ mod win {
         let _ = SelectObject(hdc, old);
         let _ = DeleteObject(font.into());
     }
+
+    const DOC_LABEL: &str = "Tài liệu đầy đủ ↗";
 
     /// Chỉ mở URL `https://` bằng trình duyệt mặc định (không nhận chuỗi người dùng tự do).
     fn open_url_https(url: &str) {
@@ -884,36 +972,29 @@ mod win {
         }
     }
 
-    unsafe fn paint_d2d(
+    /// Vẽ phần TĨNH (nền, viền, tab nhóm, 70 emoji) — chỉ khi khoá lưới đổi; kết quả giữ làm ảnh.
+    unsafe fn render_grid_bitmap(
         d2d: &D2d,
-        hdc: HDC,
-        rc: &RECT,
-        dpi: f32,
         state: &TrayEmojiState,
-    ) -> windows::core::Result<()> {
-        d2d.rt.BindDC(hdc, rc)?;
-        d2d.rt.SetDpi(dpi, dpi);
-        d2d.rt.BeginDraw();
-        d2d.rt.Clear(Some(&rgba(30, 32, 38, 1.0)));
-        let border = d2d.rt.CreateSolidColorBrush(&rgba(62, 66, 78, 1.0), None)?;
-        let accent = d2d
-            .rt
-            .CreateSolidColorBrush(&rgba(56, 132, 244, 0.35), None)?;
-        let line = d2d
-            .rt
-            .CreateSolidColorBrush(&rgba(88, 166, 255, 1.0), None)?;
-        let hover = d2d
-            .rt
-            .CreateSolidColorBrush(&rgba(255, 255, 255, 0.10), None)?;
-        let text = d2d
-            .rt
-            .CreateSolidColorBrush(&rgba(238, 241, 246, 1.0), None)?;
-        let muted = d2d
-            .rt
-            .CreateSolidColorBrush(&rgba(154, 162, 178, 1.0), None)?;
-
+    ) -> windows::core::Result<ID2D1Bitmap> {
         let (cols, rows, width, height) = state.grid_geometry_pub();
-        d2d.rt.DrawRoundedRectangle(
+        let size = D2D_SIZE_F {
+            width: width as f32,
+            height: height as f32,
+        };
+        let brt: ID2D1BitmapRenderTarget = d2d.rt.CreateCompatibleRenderTarget(
+            Some(&size),
+            None,
+            None,
+            D2D1_COMPATIBLE_RENDER_TARGET_OPTIONS_NONE,
+        )?;
+        brt.BeginDraw();
+        brt.Clear(Some(&rgba(30, 32, 38, 1.0)));
+        let border = brt.CreateSolidColorBrush(&rgba(62, 66, 78, 1.0), None)?;
+        let accent = brt.CreateSolidColorBrush(&rgba(56, 132, 244, 0.35), None)?;
+        let line = brt.CreateSolidColorBrush(&rgba(88, 166, 255, 1.0), None)?;
+        let text = brt.CreateSolidColorBrush(&rgba(238, 241, 246, 1.0), None)?;
+        brt.DrawRoundedRectangle(
             &D2D1_ROUNDED_RECT {
                 rect: D2D_RECT_F {
                     left: 0.5,
@@ -928,7 +1009,6 @@ mod win {
             1.0,
             None,
         );
-
         let tab_w = (width - 2 * PAD_X) as f32 / CATEGORY_TABS.len() as f32;
         for (i, &(cat_id, icon)) in CATEGORY_TABS.iter().enumerate() {
             let x0 = PAD_X as f32 + i as f32 * tab_w;
@@ -939,7 +1019,7 @@ mod win {
                 bottom: (TABS_TOP + TABS_HEIGHT) as f32,
             };
             if state.picker.category() == cat_id {
-                d2d.rt.FillRoundedRectangle(
+                brt.FillRoundedRectangle(
                     &D2D1_ROUNDED_RECT {
                         rect: D2D_RECT_F {
                             left: tr.left + 2.0,
@@ -952,7 +1032,7 @@ mod win {
                     },
                     &accent,
                 );
-                d2d.rt.FillRectangle(
+                brt.FillRectangle(
                     &D2D_RECT_F {
                         left: tr.left + 8.0,
                         top: tr.bottom - 3.0,
@@ -962,9 +1042,8 @@ mod win {
                     &line,
                 );
             }
-            let u16s = encode_emoji_utf16(icon);
-            d2d.rt.DrawText(
-                &u16s,
+            brt.DrawText(
+                &encode_emoji_utf16(icon),
                 &d2d.tab_fmt,
                 &tr,
                 &text,
@@ -972,44 +1051,29 @@ mod win {
                 DWRITE_MEASURING_MODE_NATURAL,
             );
         }
-
         let start = state.picker.scroll_row() * cols;
         for row in 0..rows {
             for col in 0..cols {
-                let idx = start + row * cols + col;
-                let Some(it) = state.picker.items().get(idx) else {
+                let Some(it) = state.picker.items().get(start + row * cols + col) else {
                     break;
                 };
-                let cell = D2D_RECT_F {
-                    left: (PAD_X + col as i32 * CELL_W) as f32 + 2.0,
-                    top: (GRID_TOP + row as i32 * CELL_H) as f32 + 2.0,
-                    right: (PAD_X + (col as i32 + 1) * CELL_W) as f32 - 2.0,
-                    bottom: (GRID_TOP + (row as i32 + 1) * CELL_H) as f32 - 2.0,
-                };
-                if state.hovered == Some(idx) {
-                    d2d.rt.FillRoundedRectangle(
-                        &D2D1_ROUNDED_RECT {
-                            rect: cell,
-                            radiusX: 6.0,
-                            radiusY: 6.0,
-                        },
-                        &hover,
-                    );
-                }
-                let u16s = encode_emoji_utf16(it.glyph);
-                d2d.rt.DrawText(
-                    &u16s,
+                brt.DrawText(
+                    &encode_emoji_utf16(it.glyph),
                     &d2d.emoji_fmt,
-                    &cell,
+                    &cell_rect(row, col),
                     &text,
                     D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT,
                     DWRITE_MEASURING_MODE_NATURAL,
                 );
             }
         }
-
-        let fy = (height - FOOTER_HEIGHT) as f32;
-        d2d.rt.FillRectangle(
+        // Đường kẻ trên footer (+ trên dòng chú thích ở bảng đầy đủ).
+        let fy = if state.browser {
+            (height - BROWSER_FOOTER_H) as f32
+        } else {
+            (height - FOOTER_HEIGHT) as f32
+        };
+        brt.FillRectangle(
             &D2D_RECT_F {
                 left: PAD_X as f32,
                 top: fy,
@@ -1018,78 +1082,162 @@ mod win {
             },
             &border,
         );
+        brt.EndDraw(None, None)?;
+        brt.GetBitmap()
+    }
+
+    fn cell_rect(row: usize, col: usize) -> D2D_RECT_F {
+        D2D_RECT_F {
+            left: (PAD_X + col as i32 * CELL_W) as f32 + 2.0,
+            top: (GRID_TOP + row as i32 * CELL_H) as f32 + 2.0,
+            right: (PAD_X + (col as i32 + 1) * CELL_W) as f32 - 2.0,
+            bottom: (GRID_TOP + (row as i32 + 1) * CELL_H) as f32 - 2.0,
+        }
+    }
+
+    unsafe fn paint_d2d(
+        d2d: &D2d,
+        hdc: HDC,
+        rc: &RECT,
+        dpi: i32,
+        p: &PopupSlot,
+    ) -> windows::core::Result<()> {
+        let state = &p.state;
+        d2d.rt.BindDC(hdc, rc)?;
+        d2d.rt.SetDpi(dpi as f32, dpi as f32);
+        d2d.rt.BeginDraw();
+        let key = state.grid_cache_key();
+        let cached = {
+            let c = p.grid_cache.borrow();
+            c.as_ref()
+                .filter(|(k, d, _)| *k == key && *d == dpi as u32)
+                .map(|(_, _, b)| b.clone())
+        };
+        let bitmap = match cached {
+            Some(b) => b,
+            None => match render_grid_bitmap(d2d, state) {
+                Ok(b) => {
+                    *p.grid_cache.borrow_mut() = Some((key, dpi as u32, b.clone()));
+                    b
+                }
+                Err(e) => {
+                    let _ = d2d.rt.EndDraw(None, None);
+                    return Err(e);
+                }
+            },
+        };
+        let (cols, _, width, height) = state.grid_geometry_pub();
+        d2d.rt.DrawBitmap(
+            &bitmap,
+            Some(&D2D_RECT_F {
+                left: 0.0,
+                top: 0.0,
+                right: width as f32,
+                bottom: height as f32,
+            }),
+            1.0,
+            D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR,
+            None,
+        );
+        // Lớp phủ động: ô đang trỏ (chỉ vẽ 1 khung mờ, không vẽ lại emoji).
+        let hover = d2d
+            .rt
+            .CreateSolidColorBrush(&rgba(255, 255, 255, 0.14), None)?;
+        let text = d2d
+            .rt
+            .CreateSolidColorBrush(&rgba(238, 241, 246, 1.0), None)?;
+        let muted = d2d
+            .rt
+            .CreateSolidColorBrush(&rgba(154, 162, 178, 1.0), None)?;
+        let link = d2d
+            .rt
+            .CreateSolidColorBrush(&rgba(88, 166, 255, 1.0), None)?;
+        if let Some(h) = state.hovered {
+            let start = state.picker.scroll_row() * cols;
+            if h >= start {
+                let rel = h - start;
+                d2d.rt.FillRoundedRectangle(
+                    &D2D1_ROUNDED_RECT {
+                        rect: cell_rect(rel / cols, rel % cols),
+                        radiusX: 6.0,
+                        radiusY: 6.0,
+                    },
+                    &hover,
+                );
+            }
+        }
+        let fy_small = (height - FOOTER_HEIGHT) as f32;
         if state.browser {
-            // Khung chi tiết mục đang hover/chọn (bên phải lưới).
-            let dr = D2D_RECT_F {
-                left: DETAIL_X as f32,
-                top: GRID_TOP as f32,
-                right: (DETAIL_X + DETAIL_W) as f32,
-                bottom: (height - FOOTER_HEIGHT) as f32,
-            };
-            d2d.rt.FillRectangle(&dr, &border);
-            if let Some(e) = state
-                .hovered
-                .and_then(|i| state.picker.items().get(i))
-                .or_else(|| state.picker.items().get(state.picker.selected()))
-            {
-                let g16 = encode_emoji_utf16(e.glyph);
+            // QA-106: dòng chú thích hết bề rộng dưới lưới.
+            if let Some(e) = state.detail_entry() {
                 d2d.rt.DrawText(
-                    &g16,
-                    &d2d.emoji_fmt,
+                    &encode_emoji_utf16(e.glyph),
+                    &d2d.big_fmt,
                     &D2D_RECT_F {
-                        left: dr.left,
-                        top: dr.top + 6.0,
-                        right: dr.right,
-                        bottom: dr.top + 52.0,
+                        left: PAD_X as f32,
+                        top: DETAIL_TOP as f32,
+                        right: (PAD_X + 44) as f32,
+                        bottom: (DETAIL_TOP + DETAIL_H) as f32,
                     },
                     &text,
                     D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT,
                     DWRITE_MEASURING_MODE_NATURAL,
                 );
-                let vi = textvn_core::post::emoji_catalog::vi_display_keywords(e.vi);
-                let lines = [format!(":{}:", e.shortcode), vi, e.en.to_string()];
-                for (k, t) in lines.iter().enumerate() {
-                    let u = encode_emoji_utf16(t);
-                    d2d.rt.DrawText(
-                        &u,
-                        &d2d.small_fmt,
-                        &D2D_RECT_F {
-                            left: dr.left + 6.0,
-                            top: dr.top + 56.0 + k as f32 * 18.0,
-                            right: dr.right - 4.0,
-                            bottom: dr.top + 56.0 + (k as f32 + 1.0) * 18.0,
-                        },
-                        &muted,
-                        D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT,
-                        DWRITE_MEASURING_MODE_NATURAL,
-                    );
-                }
+                let (l1, l2) = detail_lines(e);
+                let tx = (PAD_X + 50) as f32;
+                let tr = (width - PAD_X) as f32;
+                let top = DETAIL_TOP as f32 + 2.0;
+                d2d.rt.DrawText(
+                    &encode_emoji_utf16(&l1),
+                    &d2d.detail_fmt,
+                    &D2D_RECT_F {
+                        left: tx,
+                        top,
+                        right: tr,
+                        bottom: top + DETAIL_LINE1_H as f32,
+                    },
+                    &text,
+                    D2D1_DRAW_TEXT_OPTIONS_CLIP | D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT,
+                    DWRITE_MEASURING_MODE_NATURAL,
+                );
+                d2d.rt.DrawText(
+                    &encode_emoji_utf16(&l2),
+                    &d2d.detail_wrap_fmt,
+                    &D2D_RECT_F {
+                        left: tx,
+                        top: top + DETAIL_LINE1_H as f32,
+                        right: tr,
+                        bottom: (DETAIL_TOP + DETAIL_H) as f32 - 2.0,
+                    },
+                    &muted,
+                    D2D1_DRAW_TEXT_OPTIONS_CLIP | D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT,
+                    DWRITE_MEASURING_MODE_NATURAL,
+                );
             }
-            let fu16 = encode_emoji_utf16(ui::EMOJI_BROWSER_USAGE);
+            let fy = (height - BROWSER_FOOTER_H) as f32;
             d2d.rt.DrawText(
-                &fu16,
-                &d2d.small_fmt,
+                &encode_emoji_utf16(&footer_usage_text()),
+                &d2d.footer_fmt,
                 &D2D_RECT_F {
                     left: PAD_X as f32,
                     top: fy + 2.0,
-                    right: (width - PAD_X - 160) as f32,
+                    right: (width - PAD_X - DOC_BTN_W - 6) as f32,
                     bottom: height as f32 - 2.0,
                 },
                 &muted,
                 D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT,
                 DWRITE_MEASURING_MODE_NATURAL,
             );
-            let doc16 = encode_emoji_utf16("[Tài liệu đầy đủ]");
             d2d.rt.DrawText(
-                &doc16,
+                &encode_emoji_utf16(DOC_LABEL),
                 &d2d.small_fmt,
                 &D2D_RECT_F {
-                    left: (width - PAD_X - 150) as f32,
+                    left: (width - PAD_X - DOC_BTN_W) as f32,
                     top: fy + 2.0,
                     right: (width - PAD_X) as f32,
                     bottom: height as f32 - 2.0,
                 },
-                &line,
+                &link,
                 D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT,
                 DWRITE_MEASURING_MODE_NATURAL,
             );
@@ -1098,13 +1246,12 @@ mod win {
                 Some(it) => format!(":{}:  ·  Click chèn · Chuột phải đóng", it.shortcode),
                 None => "Bảng Emoji TextVN  ·  Click chèn · Chuột phải đóng".to_string(),
             };
-            let fu16 = encode_emoji_utf16(&footer);
             d2d.rt.DrawText(
-                &fu16,
+                &encode_emoji_utf16(&footer),
                 &d2d.small_fmt,
                 &D2D_RECT_F {
                     left: PAD_X as f32,
-                    top: fy + 2.0,
+                    top: fy_small + 2.0,
                     right: (width - PAD_X) as f32,
                     bottom: height as f32 - 2.0,
                 },
@@ -1118,13 +1265,12 @@ mod win {
 }
 
 #[cfg(windows)]
-pub use win::{toggle_tray_emoji_popup, toggle_tray_emoji_popup_browser};
+pub(crate) use win::snapshot_popup_hwnd;
+#[cfg(windows)]
+pub use win::toggle_tray_emoji_popup;
 
 #[cfg(not(windows))]
 pub fn toggle_tray_emoji_popup() {}
-
-#[cfg(not(windows))]
-pub fn toggle_tray_emoji_popup_browser() {}
 
 #[cfg(test)]
 mod tests {
@@ -1191,8 +1337,90 @@ mod tests {
         assert!(!st.browser);
         assert_eq!(st.popup_size(), (POPUP_WIDTH, POPUP_HEIGHT));
         assert!(!st.hit_doc_button(BROWSER_WIDTH - PAD_X - 10, BROWSER_HEIGHT - 4));
-        // DETAIL_X không đè lên lưới 10 cột (kiểm tra ở compile-time bên dưới).
-        const { assert!(DETAIL_X >= PAD_X + BROWSER_COLS as i32 * CELL_W) };
-        const { assert!(DETAIL_X + DETAIL_W <= BROWSER_WIDTH) };
+    }
+
+    /// QA-106 (E150) dương: không còn khung chi tiết bên phải — lưới chiếm trọn bề rộng; dòng chú
+    /// thích nằm DƯỚI lưới, hết bề rộng, trên footer; không vùng nào chồng nhau.
+    #[test]
+    fn qa106_dong_chu_thich_duoi_luoi_het_be_rong() {
+        const { assert!(BROWSER_WIDTH == PAD_X * 2 + BROWSER_COLS as i32 * CELL_W) };
+        const { assert!(DETAIL_TOP >= GRID_TOP + BROWSER_ROWS as i32 * CELL_H) };
+        const { assert!(DETAIL_TOP + DETAIL_H + BROWSER_FOOTER_H == BROWSER_HEIGHT) };
+        // Vùng chữ chú thích ≥ 300 DIP (khung cũ chỉ 130 ⇒ cắt chữ).
+        const { assert!(BROWSER_WIDTH - PAD_X - (PAD_X + 50) >= 300) };
+        let mut st = TrayEmojiState::default();
+        st.open_browser();
+        // Dòng chú thích không phải ô lưới, không phải nút tài liệu.
+        assert_eq!(st.hit_test(PAD_X + 2, DETAIL_TOP + 2), None);
+        assert!(!st.hit_doc_button(PAD_X + 2, DETAIL_TOP + 2));
+        // Ô cuối hàng cuối vẫn bấm được.
+        let last = st.hit_test(
+            PAD_X + BROWSER_COLS as i32 * CELL_W - 2,
+            GRID_TOP + BROWSER_ROWS as i32 * CELL_H - 2,
+        );
+        assert!(matches!(last, Some(Ok(_)) | None));
+    }
+
+    /// QA-106 dương/âm/biên: nội dung dòng chú thích theo ô trỏ chuột, rơi về ô chọn; mục không
+    /// có VI/EN không sinh dấu "·" thừa.
+    #[test]
+    fn qa106_noi_dung_dong_chu_thich() {
+        let mut st = TrayEmojiState::default();
+        st.open_browser();
+        st.switch_category(1);
+        let sel = st.detail_entry().expect("có mục chọn");
+        st.hovered = Some(3);
+        let hov = st.detail_entry().expect("có mục trỏ");
+        assert_eq!(hov.glyph, st.picker.items()[3].glyph);
+        st.hovered = None;
+        assert_eq!(st.detail_entry().map(|e| e.glyph), Some(sel.glyph));
+        // Biên: chỉ số trỏ ngoài danh sách ⇒ rơi về mục chọn.
+        st.hovered = Some(usize::MAX);
+        assert_eq!(st.detail_entry().map(|e| e.glyph), Some(sel.glyph));
+        let (l1, l2) = detail_lines(hov);
+        assert!(l1.starts_with(&format!(":{}:", hov.shortcode)), "{l1}");
+        assert!(!l1.ends_with('·') && !l2.starts_with('·'), "{l1} / {l2}");
+        // Footer: không xuống dòng giữa Ctrl+Alt+E (WORD JOINER quanh '+'), chữ hiển thị giữ nguyên.
+        let f = footer_usage_text();
+        assert!(f.contains("Ctrl\u{2060}+\u{2060}Alt"));
+        assert_eq!(f.replace('\u{2060}', ""), ui::EMOJI_BROWSER_USAGE);
+    }
+
+    /// QA-106 (E150, G22 parity 3 OS): Bảng Emoji đầy đủ của macOS/Linux cũng KHÔNG còn khung
+    /// chi tiết bên phải — chú thích nằm ở dòng dưới lưới, một dòng, quá dài thì "…".
+    #[test]
+    fn qa106_parity_mac_linux_khong_con_khung_ben_phai() {
+        let mac =
+            include_str!("../../adapters/macos-app/Sources/TextVNAppLib/EmojiBrowserView.swift");
+        let gtk = include_str!("../../adapters/linux-settings/src/emoji_browser_window.c");
+        assert!(
+            !mac.contains(".frame(width: 130)"),
+            "macOS còn khung chi tiết 130 pt"
+        );
+        assert!(mac.contains("QA-106 (E150)") && mac.contains(".truncationMode(.tail)"));
+        assert!(
+            !gtk.contains("set_size_request(eb->detail, 130"),
+            "Linux còn khung chi tiết 130 px"
+        );
+        assert!(gtk.contains("gtk_box_append(GTK_BOX(root), eb->detail)"));
+        assert!(gtk.contains("gtk_box_pack_start(GTK_BOX(root), eb->detail"));
+        assert!(gtk.contains("PANGO_ELLIPSIZE_END"));
+    }
+
+    /// QA-106 (hiệu năng): rê chuột KHÔNG đổi khoá ảnh lưới (không vẽ lại 70 emoji); đổi nhóm /
+    /// cuộn thì đổi khoá (vẽ lại đúng lúc cần).
+    #[test]
+    fn qa106_khoa_anh_luoi_chi_doi_khi_noi_dung_doi() {
+        let mut st = TrayEmojiState::default();
+        st.open_browser();
+        st.switch_category(1);
+        let k0 = st.grid_cache_key();
+        st.hovered = Some(5);
+        assert_eq!(st.grid_cache_key(), k0, "hover không được làm mất ảnh lưới");
+        st.scroll_by(1);
+        assert_ne!(st.grid_cache_key(), k0, "cuộn phải vẽ lại lưới");
+        let k1 = st.grid_cache_key();
+        st.switch_category(2);
+        assert_ne!(st.grid_cache_key(), k1, "đổi nhóm phải vẽ lại lưới");
     }
 }

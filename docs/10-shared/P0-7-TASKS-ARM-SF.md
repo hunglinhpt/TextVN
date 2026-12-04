@@ -18,6 +18,8 @@
 
 ## 2. Definition of Ready (DoR) — chỉ `claim` khi ĐỦ
 
+> G29: cộng thêm mục tương ứng ở `QUALITY-GATES.md` (R1–R7 · D15–D19 · checklist chuyên gia §3 · audit §7).
+
 - [ ] Mọi `Dep` của task có trạng thái `done` trên board (`cargo xtask board status`), commit `done` đã ở `main`.
 - [ ] Đã đọc P0-5, P0-6 (mục liên quan) và thẻ task; hiểu mục **Acceptance**.
 - [ ] Các tệp trong **Phạm vi** không bị agent khác giữ chỗ (`board guard <tệp…>` OK) và có thể `reserve`.
@@ -27,6 +29,8 @@
 - [ ] Đã `board inbox` + `ack`; không còn thư chưa xử lý liên quan task.
 
 ## 3. Definition of Done (DoD) — task chỉ `release --status done` khi ĐỦ
+
+> G29: cộng thêm mục tương ứng ở `QUALITY-GATES.md` (R1–R7 · D15–D19 · checklist chuyên gia §3 · audit §7).
 
 Gồm **DoD 8 mục** của `../01-AGENT-HANDBOOK.md §4`, cộng:
 
@@ -51,6 +55,8 @@ Gồm **DoD 8 mục** của `../01-AGENT-HANDBOOK.md §4`, cộng:
       nằm trong `core/`/`textvn-session`/dữ liệu sinh mã; nếu task chạm vào bản sao cũ thì ghi task hợp nhất.
 
 ## 4. Audit checklist (agent review chạy ĐỘC LẬP; agent task tự chạy trước)
+
+> G29: cộng thêm mục tương ứng ở `QUALITY-GATES.md` (R1–R7 · D15–D19 · checklist chuyên gia §3 · audit §7).
 
 ### 4.1 Đúng (correctness)
 - [ ] Mọi luật/ID trong bảng P0-6 §5 của khối liên quan có test và test xanh (liệt kê tên test).

@@ -338,7 +338,7 @@ pub(crate) mod win {
     const CLASS_NAME: PCWSTR = w!("TextVNEmojiPickerWnd");
 
     /// E66: nạp động `GetDpiForWindow` (Win10 1607+) — Win10 1507/LTSB 2015 rơi về 96 DPI.
-    fn window_dpi_safe(hwnd: HWND) -> i32 {
+    pub(crate) fn window_dpi_safe(hwnd: HWND) -> i32 {
         type FnType = unsafe extern "system" fn(HWND) -> u32;
         static FN: std::sync::OnceLock<Option<FnType>> = std::sync::OnceLock::new();
         let f = *FN.get_or_init(|| unsafe {
