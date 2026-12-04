@@ -145,7 +145,7 @@ pub struct Config {
 
 /// Phần `"suggest"` của `config.v1.json` (P0-3 §1.1). Các trường khác trong
 /// spec (`provider`, `ollama`…) là tương lai — serde bỏ qua khoá lạ.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct SuggestSettings {
     /// Bật Tab hoàn tất từ tiếng Việt. Mặc định `false`.
@@ -154,6 +154,20 @@ pub struct SuggestSettings {
     /// `tab_and_space` — Space CŨNG hoàn tất từ (kèm space) khi từ đang gõ
     /// CHƯA phải từ đúng hoàn chỉnh (không bao giờ viết lại từ đã đúng).
     pub trigger: SuggestTrigger,
+    /// EMOJI-6a (P0-11): hiện bảng gợi ý emoji inline khi gõ `:` trong ô thường.
+    /// Mặc định `true` (bật sau cài); ô secure/terminal/passthrough/math không bao giờ hiện.
+    #[serde(default = "default_true")]
+    pub emoji_inline: bool,
+}
+
+impl Default for SuggestSettings {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            trigger: SuggestTrigger::default(),
+            emoji_inline: true,
+        }
+    }
 }
 
 /// Phím kích hoạt hoàn tất từ (`suggest.trigger`, vòng 24).

@@ -355,7 +355,7 @@ int32_t      ime_emoji_record_use(ime_instance *inst,
 #define IME_SEV_IPC            9u  /* text = JSON một message IPC v1 (thân frame, không prefix) */
 #define IME_SEV_ASSIST_ACTION 10u  /* arg = IME_SASSIST_*, ch = chỉ số gợi ý (Select) */
 #define IME_SEV_OUTPUT_STRATEGY 11u
-#define IME_SEV_EMOJI_ACCEPT   12u /* EMOJI-2b: arg = chỉ số mục trong bảng emoticon/picker đang hiện */ /* SF-SO 2d (IMK): arg = hint ime_strategy_resolve (int32, -1 = không rõ), mods bit0 = config.non_preedit */
+#define IME_SEV_EMOJI_ACCEPT   12u /* EMOJI-2b: arg = chi so muc trong bang emoticon/picker dang hien */
 #define IME_SFOCUS_SECURE   0x1u
 #define IME_SFOCUS_TERMINAL 0x2u
 #define IME_SRESET_TOOLKIT 0u
@@ -382,6 +382,8 @@ int32_t      ime_emoji_record_use(ime_instance *inst,
 #define IME_SCMD_ENGINE_RESET      14u  /* SF-3 R2-171/E78: arg0 = 1 giữ mốc đầu dòng (reset_with_tail "\n") / 0 xoá sạch */
 #define IME_SCMD_RETRACT_PREEDIT   15u  /* SF-SO 2d (IMK): thu hồi preedit KHÔNG chốt (setMarkedText("")) — được đứng trước COMMIT */
 #define IME_SCMD_CARET_LEFT        16u  /* E122: arg0 = số bước dời caret sang trái SAU phần chốt cùng sự kiện (Math template) */
+#define IME_SCMD_EMOJI_INLINE_SHOW 17u  /* EMOJI-6a: arg0 = selected; text = muc `glyph U+001F shortcode` cach nhau U+001E */
+#define IME_SCMD_EMOJI_INLINE_HIDE 18u  /* EMOJI-6a: an bang goi y emoji inline */
 
 typedef struct ime_session ime_session;
 

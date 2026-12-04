@@ -652,3 +652,196 @@ mod tests {
         );
     }
 }
+
+// ---------- EMOJI-6a (P0-11): InlineEmoji — bảng gợi ý emoji inline khi gõ `:` ----------
+
+use textvn_core::keymap::vk;
+
+/// Số mục tối đa của bảng inline (khớp danh sách ứng viên native Linux 9 mục/trang).
+pub const INLINE_MAX: usize = 9;
+
+/// Kết quả xử lý một phím khi bảng inline đang hiện.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InlineKey {
+    /// Không phải phím của bảng — pipeline xử lý tiếp (phím đi thẳng app).
+    Pass,
+    /// Ăn phím (đã đổi `selected` hoặc đã ẩn bảng) — adapter không làm gì thêm.
+    Eat,
+    /// Ăn phím và CHẤP NHẬN mục đang chọn (đi đường `EmojiAccept{idx}` — EMOJI-2b).
+    Accept,
+}
+
+/// Kết quả `refresh` — có phát lệnh Show/Hide ra adapter không.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InlineRefresh {
+    /// Không đổi trạng thái hiển thị.
+    Same,
+    /// Chuyển sang HIỆN (danh sách trong `items`).
+    Show,
+    /// Chuyển sang ẨN.
+    Hide,
+}
+
+/// Máy trạng thái bảng gợi ý inline khi gõ `:` (MỘT nguồn cho 3 OS — G22).
+/// Adapter chỉ vẽ theo `items`/`selected` và gửi phím/EmojiAccept vào session.
+#[derive(Debug, Clone)]
+pub struct InlineEmoji {
+    enabled: bool,
+    visible: bool,
+    items: Vec<(&'static str, &'static str)>,
+    selected: usize,
+    navigated: bool,
+    query: String,
+    colon_pos: usize,
+    /// Vị trí `:` bị Esc dismiss — ở cùng `:` đó không hiện lại; `:` mới (vị trí khác) thì hết.
+    dismissed: Option<usize>,
+}
+
+impl InlineEmoji {
+    /// Bộ inline, bật/tắt theo `config.suggest.emoji_inline` (mặc định true).
+    #[must_use]
+    pub fn new(enabled: bool) -> Self {
+        Self {
+            enabled,
+            visible: false,
+            items: Vec::new(),
+            selected: 0,
+            navigated: false,
+            query: String::new(),
+            colon_pos: 0,
+            dismissed: None,
+        }
+    }
+
+    pub fn set_enabled(&mut self, on: bool) {
+        self.enabled = on;
+        if !on {
+            self.force_hide();
+        }
+    }
+
+    #[must_use]
+    pub fn visible(&self) -> bool {
+        self.visible
+    }
+    #[must_use]
+    pub fn items(&self) -> &[(&'static str, &'static str)] {
+        &self.items
+    }
+    #[must_use]
+    pub fn selected(&self) -> usize {
+        self.selected
+    }
+
+    /// Ẩn vô điều kiện (focus out / reset / đổi VI) — không set dismissed.
+    pub fn force_hide(&mut self) {
+        self.visible = false;
+        self.items.clear();
+        self.selected = 0;
+        self.navigated = false;
+        self.query.clear();
+    }
+
+    /// Cập nhật sau MỖI sự kiện đổi văn bản. `picker` = `picker_query_range` + query của engine
+    /// (`None` = picker đóng: secure/terminal/math/khoảng trắng/`a:b`… — rào ở core).
+    /// `items` = `emoji_picker_suggestions(INLINE_MAX)` (đúng nguồn với bộ chọn lớn).
+    pub fn refresh(
+        &mut self,
+        picker: Option<(usize, &str)>,
+        items: Vec<(&'static str, &'static str)>,
+    ) -> InlineRefresh {
+        // Hiện khi picker mở, chưa dismiss đúng ':' đó, và có mục.
+        let (colon, q) = match picker {
+            Some((c, q)) => (c, q),
+            None => {
+                return if self.visible {
+                    self.force_hide();
+                    InlineRefresh::Hide
+                } else {
+                    InlineRefresh::Same
+                };
+            }
+        };
+        if !self.enabled || self.dismissed == Some(colon) || items.is_empty() {
+            return if self.visible {
+                self.force_hide();
+                InlineRefresh::Hide
+            } else {
+                InlineRefresh::Same
+            };
+        }
+        // Giữ mục đang chọn nếu glyph cũ còn trong danh sách mới (so theo glyph).
+        let old_glyph = self.items.get(self.selected).map(|(g, _)| *g);
+        self.colon_pos = colon;
+        self.query = q.to_string();
+        self.items = items;
+        self.selected = old_glyph
+            .and_then(|g| self.items.iter().position(|(ig, _)| *ig == g))
+            .unwrap_or(0);
+        if self.selected >= self.items.len() {
+            self.selected = 0;
+        }
+        if self.visible {
+            InlineRefresh::Show // cập nhật lại (danh sách/selected có thể đổi)
+        } else {
+            self.visible = true;
+            InlineRefresh::Show
+        }
+    }
+
+    /// Xử lý phím khi bảng đang HIỆN. Trả `Accept` ⇒ pipeline đi đường `EmojiAccept{selected}`.
+    pub fn on_key(&mut self, vk_: u32) -> InlineKey {
+        if !self.visible {
+            return InlineKey::Pass;
+        }
+        match vk_ {
+            vk::UP => {
+                let n = self.items.len();
+                self.selected = if n == 0 {
+                    0
+                } else {
+                    (self.selected + n - 1) % n
+                };
+                self.navigated = true;
+                InlineKey::Eat
+            }
+            vk::DOWN => {
+                let n = self.items.len();
+                self.selected = if n == 0 { 0 } else { (self.selected + 1) % n };
+                self.navigated = true;
+                InlineKey::Eat
+            }
+            vk::ESCAPE => {
+                self.dismissed = Some(self.colon_pos);
+                self.force_hide();
+                InlineKey::Eat
+            }
+            vk::RETURN => {
+                // REVIEW-6a CHAN-2: Enter chỉ chấp nhận khi ĐÃ điều hướng (↑/↓) — chat 'hay qua :D'
+                // + Enter phải gửi tin (xuống dòng), không chèn emoji.
+                if self.navigated {
+                    InlineKey::Accept
+                } else {
+                    self.force_hide();
+                    InlineKey::Pass
+                }
+            }
+            vk::TAB => {
+                // Tab chấp nhận khi có query hoặc đã điều hướng.
+                if !self.query.is_empty() || self.navigated {
+                    InlineKey::Accept
+                } else {
+                    self.force_hide();
+                    InlineKey::Pass
+                }
+            }
+            _ => InlineKey::Pass, // ←/→/phím chữ… đi tiếp
+        }
+    }
+
+    /// Sau khi accept thành công: ẩn bảng, xoá trạng thái điều hướng.
+    pub fn after_accept(&mut self) {
+        self.force_hide();
+        self.dismissed = None;
+    }
+}

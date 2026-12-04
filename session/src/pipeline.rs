@@ -49,6 +49,10 @@ pub struct EngineHost {
     assist: Option<textvn_config::AssistSettings>,
     /// Kill-switch D20 (khay/menu) — mặc định bật.
     assist_on: bool,
+    /// EMOJI-6a (P0-11): máy trạng thái bảng gợi ý emoji inline khi gõ `:`.
+    inline: crate::emoji::InlineEmoji,
+    /// Chữ ký lần Show cuối (toàn bộ danh sách glyph + selected — tránh phát lại khi không đổi).
+    last_inline_sig: Option<(Vec<&'static str>, u8)>,
     /// Bộ kiểm chính tả của OS (`None` = từ điển dấu thanh dựng sẵn — P4-13).
     assist_dict: Option<std::sync::Arc<dyn textvn_assist::dict::Dictionary + Send + Sync>>,
     /// SF-10 mục 2b-3: chữ trước caret adapter vừa đo (`SessionEvent::Surrounding`) — điều kiện D12.
@@ -162,6 +166,8 @@ impl EngineHost {
             ghost_after_up: None,
             assist: None,
             assist_on: true,
+            inline: crate::emoji::InlineEmoji::new(true),
+            last_inline_sig: None,
             assist_dict: None,
             surrounding: None,
             pending_fix: None,
@@ -173,6 +179,51 @@ impl EngineHost {
     }
 
     /// Mốc thời gian (ms) của sự kiện đang xử lý (session đặt trước `key_down`).
+    /// EMOJI-6a: bật/tắt bảng inline theo `config.suggest.emoji_inline`.
+    pub fn set_inline_enabled(&mut self, on: bool) {
+        self.inline.set_enabled(on);
+    }
+
+    /// EMOJI-6a: sau EmojiAccept (click chuột từ adapter) — ẩn bảng inline nếu đang hiện.
+    pub fn inline_after_accept(&mut self) {
+        self.inline.after_accept();
+        self.last_inline_sig = None;
+    }
+
+    /// EMOJI-6a: đọc picker của engine và cập nhật máy inline; phát Show/Hide khi đổi.
+    /// Không phát lại nếu chữ ký (số mục, selected, glyph đầu) y hệt lần trước.
+    pub fn refresh_inline(&mut self, out: &mut Commands) {
+        use crate::SessionCommand as C;
+        let picker = self.engine.picker_query_range();
+        let query = self.engine.emoji_picker_query();
+        let items: Vec<(&'static str, &'static str)> = self
+            .engine
+            .emoji_picker_suggestions(crate::emoji::INLINE_MAX)
+            .into_iter()
+            .map(|e| (e.glyph, e.shortcode))
+            .collect();
+        let picker_ref = picker.map(|(a, _)| (a.saturating_sub(1), query.as_deref().unwrap_or("")));
+        let r = self.inline.refresh(picker_ref, items);
+        match r {
+            crate::emoji::InlineRefresh::Show => {
+                let items = self.inline.items().to_vec();
+                let selected = self.inline.selected() as u8;
+                // CHAN-3: so sánh CẢ danh sách glyph + selected, không chỉ (len, glyph đầu).
+                let sig = (items.iter().map(|(g, _)| *g).collect::<Vec<_>>(), selected);
+                if self.last_inline_sig.as_ref() == Some(&sig) {
+                    return;
+                }
+                self.last_inline_sig = Some(sig);
+                out.push(C::EmojiInlineShow { items, selected });
+            }
+            crate::emoji::InlineRefresh::Hide => {
+                self.last_inline_sig = None;
+                out.push(C::EmojiInlineHide);
+            }
+            crate::emoji::InlineRefresh::Same => {}
+        }
+    }
+
     pub fn set_now_ms(&mut self, now_ms: u64) {
         self.now_ms = now_ms;
     }
@@ -739,9 +790,29 @@ impl EngineHost {
     /// adapter áp qua SessionCommand như mọi event khác). Ưu tiên emoticon đang khớp, nếu
     /// không thì tới picker đang mở.
     pub fn emoji_accept_cmd(&mut self, idx: u32, now_ms: u64, out: &mut Commands) {
+        self.emoji_accept_inner(idx, now_ms, false, out);
+    }
+
+    /// REVIEW-6a CHAN-1: chấp nhận mục bảng inline — `force_picker = true` ⇒ LUÔN đi đường picker
+    /// (glyph đúng mục đang hiện), không qua đường emoticon (có thể chèn glyph khác, vd `:D`).
+    pub fn emoji_inline_accept_cmd(&mut self, idx: u32, now_ms: u64, out: &mut Commands) {
+        self.emoji_accept_inner(idx, now_ms, true, out);
+    }
+
+    fn emoji_accept_inner(
+        &mut self,
+        idx: u32,
+        now_ms: u64,
+        force_picker: bool,
+        out: &mut Commands,
+    ) {
         use crate::SessionCommand as C;
         self.set_now_ms(now_ms);
-        let emo_text = self.engine.emoticon_text();
+        let emo_text = if force_picker {
+            None
+        } else {
+            self.engine.emoticon_text()
+        };
         let (tail, glyph) = if let Some(emo) = emo_text {
             let Some(o) = self.engine.emoji_accept_suggestion(idx as usize) else {
                 return;
@@ -1065,6 +1136,34 @@ impl EngineHost {
         }
         if self.assist_key_before_engine(vk_, ch, mods, out) {
             return;
+        }
+        // EMOJI-6a: bảng inline đang hiện ⇒ session tự nuốt phím điều hướng/chọn/đóng.
+        if self.inline.visible() {
+            match self.inline.on_key(vk_) {
+                crate::emoji::InlineKey::Eat => {
+                    // Esc (đóng bảng) cũng cần báo adapter ẩn ⇒ phát Hide nếu vừa ẩn.
+                    if !self.inline.visible() {
+                        out.push(C::EmojiInlineHide);
+                    }
+                    out.push(C::EatKey);
+                    return;
+                }
+                crate::emoji::InlineKey::Accept => {
+                    let idx = self.inline.selected() as u32;
+                    self.inline.after_accept();
+                    out.push(C::EmojiInlineHide);
+                    // CHAN-1: đi đường picker tường minh — chèn đúng glyph mục đang hiện.
+                    self.emoji_inline_accept_cmd(idx, self.now_ms, out);
+                    out.push(C::EatKey);
+                    return;
+                }
+                crate::emoji::InlineKey::Pass => {
+                    // Enter với query rỗng: bảng vừa ẩn để phím đi tiếp ⇒ báo adapter ẩn.
+                    if !self.inline.visible() {
+                        out.push(C::EmojiInlineHide);
+                    }
+                }
+            }
         }
         let on_demand = (mods & MOD_INJECTED == 0)
             .then(|| self.on_demand_snapshot(vk_, ch, mods))

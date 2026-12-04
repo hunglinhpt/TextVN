@@ -144,10 +144,13 @@ public struct SuggestSettings: Codable, Equatable {
     public var enabled: Bool
     /// Phím kích hoạt (vòng 24): "tab" (mặc định) | "tab_and_space".
     public var trigger: String
+    /// EMOJI-6a (P0-11): hiện bảng gợi ý emoji inline khi gõ `:`. Mặc định `true`.
+    public var emojiInline: Bool
 
-    public init(enabled: Bool = false, trigger: String = "tab") {
+    public init(enabled: Bool = false, trigger: String = "tab", emojiInline: Bool = true) {
         self.enabled = enabled
         self.trigger = trigger
+        self.emojiInline = emojiInline
     }
 
     /// Decode khoan dung: thiếu trường lấy mặc định (cùng quy ước `TextVNConfig`).
@@ -157,11 +160,13 @@ public struct SuggestSettings: Codable, Equatable {
         // Giá trị lạ → "tab" (mặc định) — không giữ giá trị không hợp lệ.
         let t = try c.decodeIfPresent(String.self, forKey: .trigger) ?? "tab"
         trigger = (t == "tab_and_space") ? "tab_and_space" : "tab"
+        emojiInline = try c.decodeIfPresent(Bool.self, forKey: .emojiInline) ?? true
     }
 
     private enum CodingKeys: String, CodingKey {
         case enabled
         case trigger
+        case emojiInline = "emoji_inline"
     }
 }
 

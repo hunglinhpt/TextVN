@@ -75,6 +75,7 @@ const ID_LBL_WORDLIST_HINT: isize = 4101;
 // P7/P10 (0.2.74): tự học + Dream RSI nằm trong khung Trợ lý ngữ pháp.
 const ID_CHK_STYLE: isize = 2026;
 const ID_CHK_MATH: isize = 2028;
+const ID_CHK_EMOJI_INLINE: isize = 2035;
 const ID_BTN_STYLE_CLEAR: isize = 2027;
 const ID_LBL_STYLE_STATS: isize = 4102;
 // ID cho STATIC/GROUPBOX (không tương tác) — cần để re-layout theo DPI (WM_DPICHANGED).
@@ -584,7 +585,7 @@ const CW: i32 = 420; // bề rộng một ô trong cột
 /// Dùng ở MỌI lần tạo control VÀ khi re-layout sau WM_DPICHANGED — sửa một chỗ.
 /// Thứ tự trong mảng = thứ tự Tab; WS_GROUP mở nhóm radio mới.
 #[cfg(windows)]
-const DIALOG_LAYOUT: [Ctl; 36] = [
+const DIALOG_LAYOUT: [Ctl; 37] = [
     // 1. Điều khiển
     ctl(
         "BUTTON",
@@ -707,6 +708,14 @@ const DIALOG_LAYOUT: [Ctl; 36] = [
         CHK,
         (R, 344, 400, 32),
         ID_CHK_MATH,
+    ),
+    // EMOJI-6a: gợi ý emoji inline khi gõ `:` — nhãn chung 3 OS từ strings.toml.
+    ctl(
+        "BUTTON",
+        crate::ui_strings_generated::CHK_EMOJI_INLINE,
+        CHK,
+        (L, 386, CW, 32),
+        ID_CHK_EMOJI_INLINE,
     ),
     // 3. Trợ lý ngữ pháp
     ctl(
@@ -1002,6 +1011,7 @@ fn populate_controls_from_config(hwnd: HWND) {
         set_chk(hwnd, ID_CHK_QUICK_TELEX, cfg.quick_telex);
         set_chk(hwnd, ID_CHK_MACRO_WHEN_OFF, cfg.allow_macro_when_vi_off);
         set_chk(hwnd, ID_CHK_SUGGEST, cfg.suggest.enabled);
+        set_chk(hwnd, ID_CHK_EMOJI_INLINE, cfg.suggest.emoji_inline);
         set_chk(hwnd, ID_CHK_MATH, cfg.math.enabled);
         set_chk(hwnd, ID_CHK_STYLE, cfg.style_profile.effective_enabled());
         refresh_style_stats(hwnd, &cfg.style_profile);
@@ -1107,6 +1117,7 @@ fn apply_option_checkbox(
         ID_CHK_AUTO_CAPITALIZE => svc.set_auto_capitalize(checked),
         ID_CHK_QUICK_TELEX => svc.set_quick_telex(checked),
         ID_CHK_SUGGEST => svc.set_suggest_enabled(checked),
+        ID_CHK_EMOJI_INLINE => svc.set_suggest_emoji_inline(checked),
         ID_CHK_MATH => svc.set_math_enabled(checked),
         ID_CHK_STYLE => svc.set_style_learning(checked),
         ID_CHK_MACRO_WHEN_OFF => svc.set_allow_macro_when_vi_off(checked),
@@ -2089,7 +2100,7 @@ const HELP_BTN_DIAG: i32 = 1004;
 const HELP_BTN_EMOJI: i32 = 1005;
 /// UI-HELP-2 (chủ repo 2026-12-03): cửa sổ Hướng dẫn RỘNG thay vì cao — bề rộng vùng nội dung TaskDialog (DLU, ~630 px ở
 /// 100 %). `TDF_SIZE_TO_CONTENT` cũ co hẹp hộp theo nút ⇒ ~2 000 ký tự hướng dẫn thành cột cao, mất cân đối.
-#[cfg(windows)]
+// Không cfg(windows): test kiểm tra ở mọi OS (E0425 trên macOS/Linux khi const chỉ có ở Windows).
 const HELP_DIALOG_WIDTH_DLU: u32 = 420;
 
 #[cfg(windows)]
@@ -2824,6 +2835,7 @@ mod tests {
             ID_LBL_ASSIST_HINT,
             ID_CHK_STYLE,
             ID_CHK_MATH,
+            ID_CHK_EMOJI_INLINE,
             ID_BTN_STYLE_CLEAR,
             ID_LBL_STYLE_STATS,
             ID_EDIT_MACROS,
@@ -3001,6 +3013,26 @@ mod tests {
                 "nhãn `{label}` thiếu trong bảng cài đặt macOS"
             );
         }
+        // EMOJI-6a: nhãn checkbox emoji inline đi qua hằng sinh từ strings.toml — kiểm theo TÊN hằng.
+        let linux_all = [
+            include_str!("../../adapters/linux-settings/src/settings_model.c"),
+            include_str!("../../adapters/linux-settings/src/settings_window.c"),
+            include_str!("../../adapters/linux-settings/src/settings_window_gtk3.c"),
+            include_str!("../../adapters/linux-common/include/ui_strings_generated.h"),
+        ]
+        .concat();
+        assert!(
+            linux_all.contains("TV_UI_CHK_EMOJI_INLINE"),
+            "Linux thiếu hằng TV_UI_CHK_EMOJI_INLINE"
+        );
+        assert!(
+            macos.contains("UiStrings.chkEmojiInline"),
+            "macOS thiếu UiStrings.chkEmojiInline"
+        );
+        assert!(
+            linux_all.contains(crate::ui_strings_generated::CHK_EMOJI_INLINE),
+            "ui_strings_generated.h phải chứa đúng chuỗi nhãn"
+        );
     }
 
     /// 0.2.75: không còn ô "Tự động sửa" — ba chế độ dùng chung `assist_mode_hints` trên 3 OS (SF-9) và không OS nào còn nhãn cũ.

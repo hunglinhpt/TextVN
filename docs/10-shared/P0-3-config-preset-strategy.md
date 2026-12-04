@@ -36,8 +36,8 @@
 | `secure_fields` | `"always_pass"` | `"always_pass"` | **không cho đổi** (giữ S3) |
 | `diagnostics` | `{log_level:"error"\|"warn"\|"info"\|"debug", export_repro:false}` | `warn` | `export_repro` chỉ bật khi user bấm "Báo lỗi" — ghi **chuỗi phím đã ẩn danh hoá** |
 | `updates` | `{channel:"stable"\|"beta", auto:bool}` | stable, `true` | |
-| `suggest` | `{enabled:false, provider:"local_ngram", ollama:null}` | tắt hoàn toàn | opt-in, tắt mặc định; `enabled` = Tab hoàn tất từ tiếng Việt (0.2.33, `post/suggest_vn.rs`) |
-| `assist` | `{mode:"off"\|"highlight"\|"autocorrect", auto_fix:"off"\|"safe", language:"vi"\|"en"\|"auto", trigger_keys[], display{show_on_sentence_end, idle_ms, show_on_comma}, max_sentence_chars, per_app{}}` | **tắt hoàn toàn**: `mode:"off"`, `auto_fix:"off"` | Trợ lý ngữ pháp (P4-0 §7, crate `assist/`). `trigger_keys` ∈ `space , . ! ? ; :`, mặc định `["space", ",", "."]`; `display.idle_ms=1000` (E106: chủ repo chọn ~1 s — R2-154/155; 3 bộ gõ đọc cài đặt này; **ASSIST-IDLE-2** 2026-12-03: là TRẦN — người gõ nhanh tự rút còn tới 0,5 s theo nhịp gõ `4 × khoảng cách phím trung vị`, kẹp [500 ms, idle_ms], chỉ đo thời gian — G8); `max_sentence_chars=500`; `per_app` rỗng. Bật là lựa chọn **rõ ràng** của người dùng (D20 kill-switch) |
+| `suggest` | `{enabled:false, emoji_inline:true, provider:"local_ngram", ollama:null}` | tắt hoàn toàn | opt-in, tắt mặc định; `enabled` = Tab hoàn tất từ tiếng Việt (0.2.33); `emoji_inline` (mặc định `true`, EMOJI-6a/P0-11) = bảng gợi ý emoji inline khi gõ `:` |
+| `assist` | `{mode:"off"\|"highlight"\|"autocorrect", auto_fix:"off"\|"safe", language:"vi"\|"en"\|"auto", trigger_keys[], display{show_on_sentence_end, idle_ms, show_on_comma}, max_sentence_chars, per_app{}}` | **tắt hoàn toàn**: `mode:"off"`, `auto_fix:"off"` | Trợ lý ngữ pháp (P4-0 §7, crate `assist/`). `trigger_keys` ∈ `space , . ! ? ; :`, mặc định `["space", ",", "."]`; `display.idle_ms=1000` (E106: chủ repo chọn ~1 s — R2-154/155; 3 bộ gõ đọc cài đặt này); `max_sentence_chars=500`; `per_app` rỗng. Bật là lựa chọn **rõ ràng** của người dùng (D20 kill-switch) |
 | `style_profile.rsi` | `{keys_typed, accepts, chars_saved, sel_fixes}` (u64) | tất cả `0` | **Do bộ gõ tự ghi** (không phải cài đặt người dùng): tổng Dream RSI cộng dồn từ `rsi_delta` của drain (tray Windows / `merge_style_drain` macOS-Linux, G22), chỉ khi tự học bật. `sel_fixes` (SEL-5/SEL-5b) = số lỗi đã sửa qua kiểm tra vùng chọn — hiện "· SEL: N lỗi đã sửa" ở thống kê 3 OS khi N > 0; KHÔNG tính vào savings-rate. Chỉ số đếm, không nội dung (G8) — xem `docs/specs/dream-rsi.md` |
 
 `hotkeys` mặc định:
@@ -75,7 +75,7 @@
   "secure_fields": "always_pass",
   "diagnostics": { "log_level": "warn", "export_repro": false },
   "updates": { "channel": "stable", "auto": true },
-  "suggest": { "enabled": false, "provider": "local_ngram", "ollama": null },
+  "suggest": { "enabled": false, "emoji_inline": true, "provider": "local_ngram", "ollama": null },
   "assist": {
     "mode": "off",
     "auto_fix": "off",

@@ -233,3 +233,8 @@ vi = "Vùng chọn đã thay đổi — đã huỷ để an toàn"
 [[string]]
 id = "sel_no_issues"
 vi = "Không phát hiện lỗi chính tả hay ngữ pháp"
+
+# ---- EMOJI-6a (P0-11): checkbox "Gợi ý emoji khi gõ :" trong Tùy chọn gõ (3 OS) ----
+[[string]]
+id = "chk_emoji_inline"
+vi = "Gợi ý emoji khi gõ :"
