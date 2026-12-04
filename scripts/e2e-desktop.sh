@@ -152,27 +152,20 @@ tap_until_flip() {
 }
 export -f tap_until_flip
 
-# E144 (chan tai dien): probe san sang IBus truoc khi test nghiep vu — go "dd" phai doi thanh
-# "đ" trong ~5 s. Neu khong: input context chua kip (startup race gnome-x11 / state.json chua co)
-# => fail ro "IBus chua san sang", KHONG ket luan FAIL nghiep vu Ctrl+Shift. Khong tang so lan tap.
+# E144 (chan tai dien): probe san sang IBus — moi lan thu xoa + go lai "dd" (type_and_read, co
+# click focus that COMPAT-3) roi doc clipboard; "dd" phai doi thanh "đ" trong toi da 5 lan (~5 s).
+# Neu khong: fail ro "IBus chua san sang" thay vi FAIL nghiep vu. KHONG tang so lan tap Ctrl+Shift.
 probe_ibus_ready() {
     local win="$1" i got=""
-    xdotool windowactivate --sync "$win" >/dev/null 2>&1 || true
-    sleep 0.5
-    xdotool key --clearmodifiers ctrl+a Delete
-    sleep 0.2
-    xdotool type --delay 90 -- "dd"
-    for i in $(seq 1 10); do
-        sleep 0.5
-        xdotool key --clearmodifiers ctrl+a ctrl+c
-        sleep 0.2
-        got="$(xclip -selection clipboard -o 2>/dev/null | sed 's/[[:space:]]*$//')"
+    for i in 1 2 3 4 5; do
+        got="$(type_and_read "$win" "dd")"
         if [[ "$got" == *"đ"* ]]; then
-            echo "[e2e-desktop:$DE] IBus san sang (dd -> đ sau ~$((i / 2))s)"
+            echo "[e2e-desktop:$DE] IBus san sang (dd -> đ o lan thu $i, ~${i}s)"
             return 0
         fi
+        sleep 1
     done
-    echo "FAIL  IBus chua san sang: go 'dd' khong doi thanh 'đ' trong 5s (clipboard='$got') — input context chua kip, khong phai loi toggle" >&2
+    echo "FAIL  IBus chua san sang: go lai 'dd' 5 lan khong doi thanh 'đ' (lan cuoi='$got') — input context chua kip" >&2
     return 1
 }
 export -f probe_ibus_ready
@@ -189,7 +182,13 @@ toggle_case() {
     xdotool key --clearmodifiers ctrl+a Delete
     sleep 0.3
     s0="$(vi_state)"
-    tap_until_flip "$s0" || { echo "FAIL  Ctrl+Shift không đổi được trạng thái (state=$s0)"; return 1; }
+    if ! tap_until_flip "$s0"; then
+        echo "[e2e-desktop:$DE] chan doan: state.json: $(ls -l "$XDG_CONFIG_HOME/TextVN/state.json" 2>&1)" >&2
+        echo "[e2e-desktop:$DE] chan doan: ibus engine: $(ibus engine 2>&1)" >&2
+        echo "[e2e-desktop:$DE] chan doan: tail textvn.log (chi su kien/ma phim, khong noi dung go):" >&2
+        tail -n 20 "$XDG_CONFIG_HOME/TextVN/textvn.log" 2>/dev/null | sed 's/\(text\|payload\)=[^ ]*/=***/' >&2
+        echo "FAIL  Ctrl+Shift khong doi duoc trang thai (state=$s0, chua ro nguyen nhan — xem chan doan tren)"; return 1
+    fi
     xdotool type --delay 90 -- "vieetj"
     xdotool key space
     sleep 0.6
@@ -387,7 +386,9 @@ case "$DE" in
             fi
             echo "[e2e-desktop:$DE] engine hiện hành: $(ibus engine)"
             local rc=0
-            run_cases "$win" || rc=$?
+            # E144: probe san sang TRUOC run_cases (trieu chung goc E144(a) '2 tu dau rong' o run_cases).
+            probe_ibus_ready "$win" || rc=$?
+            if [[ $rc -eq 0 ]]; then run_cases "$win" || rc=$?; fi
             if [[ $rc -eq 0 ]]; then toggle_case "$win" || rc=$?; fi
             if [[ $rc -eq 0 ]]; then ctrl_hold_case "$win" || rc=$?; fi
             if [[ $rc -eq 0 ]]; then assist_case "$win" || rc=$?; fi
@@ -658,7 +659,9 @@ case "$DE" in
             [[ $ok == 1 ]] || { echo "--- ibus engine hiện hành: $(ibus engine 2>&1)"; echo "FAIL không đặt được engine textvn" >&2; return 1; }
             echo "[e2e-desktop:$DE] engine hiện hành: $(ibus engine)"
             local rc=0
-            run_cases "$win" || rc=$?
+            # E144: probe san sang TRUOC run_cases (trieu chung goc E144(a) '2 tu dau rong' o run_cases).
+            probe_ibus_ready "$win" || rc=$?
+            if [[ $rc -eq 0 ]]; then run_cases "$win" || rc=$?; fi
             if [[ $rc -eq 0 ]]; then toggle_case "$win" || rc=$?; fi
             if [[ $rc -eq 0 ]]; then ctrl_hold_case "$win" || rc=$?; fi
             if [[ $rc -eq 0 ]]; then assist_case "$win" || rc=$?; fi
