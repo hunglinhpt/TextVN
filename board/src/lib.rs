@@ -853,7 +853,16 @@ pub fn validate(st: &State, mut ev: Event, now: u64) -> Result<Event, String> {
                 return Err("cần --msg".into());
             }
         }
-        "unreserve" | "ack" | "rm-unlock" | "note" | "review-done" => {}
+        // E152: `board note "alloc E.."` (cách AGENTS.md/R21 hướng dẫn) từng ghi một sự kiện RỖNG — chữ
+        // vị trí bị bỏ âm thầm. Ghi chú không nội dung là vô nghĩa ⇒ từ chối.
+        "note" => {
+            if field(&ev, "msg").trim().is_empty() {
+                return Err(
+                    "note cần nội dung: board note \"<nội dung>\" hoặc --msg \"<nội dung>\"".into(),
+                );
+            }
+        }
+        "unreserve" | "ack" | "rm-unlock" | "review-done" => {}
         "branch-keep" => {
             let branch = field(&ev, "branch").to_string();
             if branch.is_empty() {
@@ -1326,6 +1335,13 @@ fn check_dor(task: &str, a: &Args, e: &mut Event) -> Result<(), String> {
     ))
 }
 
+/// E152: `board note "<nội dung>"` — chữ vị trí là nội dung ghi chú khi không có `--msg`.
+fn note_positional_msg(sub: &str, e: &mut Event, positional: &[String]) {
+    if sub == "note" && !e.contains_key("msg") && !positional.is_empty() {
+        e.insert("msg".into(), positional.join(" "));
+    }
+}
+
 fn ev(kind: &str, agent: &str) -> Event {
     let mut e = Event::new();
     e.insert("kind".into(), kind.into());
@@ -1615,6 +1631,7 @@ pub fn cli(args: &[String]) -> Result<(), String> {
             if let Some(t) = a.flags.get("task") {
                 e.insert("task".into(), t.clone());
             }
+            note_positional_msg(sub, &mut e, &a.positional);
             let written = append(e)?;
             print_event(&written);
             Ok(())
@@ -1948,6 +1965,28 @@ mod tests {
             ("msg", "cần thêm block để viết docs"),
             ("epoch", &t.to_string()),
         ])
+    }
+
+    /// E152 P/N/B: ghi chú phải có nội dung; chữ vị trí được nhận làm nội dung.
+    #[test]
+    fn e152_note_chu_vi_tri_la_noi_dung_va_note_rong_bi_tu_choi() {
+        let st = derive(vec![]);
+        // Dương: `board note "alloc E151"` ⇒ msg = chữ vị trí.
+        let mut n = ev("note", "a");
+        note_positional_msg("note", &mut n, &["alloc".into(), "E151".into()]);
+        assert_eq!(field(&n, "msg"), "alloc E151");
+        assert!(validate(&st, n, T0).is_ok());
+        // Âm: không nội dung (sự cố 11:59:24Z) ⇒ từ chối, không ghi sự kiện rỗng.
+        assert!(validate(&st, ev("note", "a"), T0).is_err());
+        let blank = e(&[("kind", "note"), ("agent", "a"), ("msg", "   ")]);
+        assert!(validate(&st, blank, T0).is_err());
+        // Biên: có --msg thì chữ vị trí KHÔNG ghi đè; lệnh khác không bị đổi.
+        let mut m = e(&[("kind", "note"), ("agent", "a"), ("msg", "từ --msg")]);
+        note_positional_msg("note", &mut m, &["khác".into()]);
+        assert_eq!(field(&m, "msg"), "từ --msg");
+        let mut other = ev("notify", "a");
+        note_positional_msg("notify", &mut other, &["x".into()]);
+        assert_eq!(field(&other, "msg"), "");
     }
 
     #[test]
