@@ -160,7 +160,7 @@ probe_ibus_ready() {
     for i in 1 2 3 4 5; do
         got="$(type_and_read "$win" "dd")"
         if [[ "$got" == *"đ"* ]]; then
-            echo "[e2e-desktop:$DE] IBus san sang (dd -> đ o lan thu $i, ~${i}s)"
+            echo "[e2e-desktop:$DE] IBus san sang (dd -> đ o lan thu $i)"
             return 0
         fi
         sleep 1
@@ -172,7 +172,6 @@ export -f probe_ibus_ready
 
 toggle_case() {
     local win="$1" got s0
-    probe_ibus_ready "$win" || return 1
     xdotool windowactivate --sync "$win" >/dev/null 2>&1 || true
     sleep 1
     # Đánh thức input context (GNOME Shell/headless có thể focus muộn): gõ rồi xoá 1 ký tự.
@@ -186,7 +185,7 @@ toggle_case() {
         echo "[e2e-desktop:$DE] chan doan: state.json: $(ls -l "$XDG_CONFIG_HOME/TextVN/state.json" 2>&1)" >&2
         echo "[e2e-desktop:$DE] chan doan: ibus engine: $(ibus engine 2>&1)" >&2
         echo "[e2e-desktop:$DE] chan doan: tail textvn.log (chi su kien/ma phim, khong noi dung go):" >&2
-        tail -n 20 "$XDG_CONFIG_HOME/TextVN/textvn.log" 2>/dev/null | sed 's/\(text\|payload\)=[^ ]*/=***/' >&2
+        tail -n 20 "$(textvn_log_path)" 2>/dev/null | sed 's/\(text\|payload\)=[^ ]*/=***/' >&2
         echo "FAIL  Ctrl+Shift khong doi duoc trang thai (state=$s0, chua ro nguyen nhan — xem chan doan tren)"; return 1
     fi
     xdotool type --delay 90 -- "vieetj"
@@ -283,9 +282,18 @@ export -f assist_case
 
 # E115: log chẩn đoán Trợ lý của adapter (`lc_log`, TEXTVN_ASSIST_DEBUG=1 — G8: chỉ cờ/số đếm) nằm ở
 # `$XDG_STATE_HOME/TextVN/log/textvn.log` (tuyệt đối) hoặc `~/.local/state/…` — KHÔNG ở stderr của daemon.
+# Đường log runtime duy nhat: $XDG_STATE_HOME/TextVN/log/textvn.log (tuyet doi) hoac ~/.local/state/…
+textvn_log_path() {
+    if [[ "${XDG_STATE_HOME:-}" == /* ]]; then
+        echo "$XDG_STATE_HOME/TextVN/log/textvn.log"
+    else
+        echo "$HOME/.local/state/TextVN/log/textvn.log"
+    fi
+}
+export -f textvn_log_path
+
 assist_log() {
-    local f="$HOME/.local/state/TextVN/log/textvn.log"
-    [[ "${XDG_STATE_HOME:-}" == /* ]] && f="$XDG_STATE_HOME/TextVN/log/textvn.log"
+    local f; f="$(textvn_log_path)"
     if [[ -s "$f" ]]; then
         grep -i "assist" "$f" | tail -n 40 || echo "(textvn.log không có dòng assist)"
     else
