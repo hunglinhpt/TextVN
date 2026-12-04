@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // == GENERATED FILE — KHÔNG SỬA TAY ==
-// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0x94545a3c38e3b0d7) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
+// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0x091c9b7bf3c3f993) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
 // Đổi chữ/cài đặt: sửa nguồn TOML rồi chạy lại `cargo xtask gen-ui`; `cargo xtask check-ui` (CI) fail nếu lệch.
 //! Chữ UI & mô hình cài đặt dùng chung Windows/Linux/macOS (G22) — chỉ NỘI DUNG; vẽ UI vẫn native.
 #![allow(dead_code)]
@@ -71,6 +71,17 @@ pub const SEL_STALE_CANCEL: &str = "Vùng chọn đã thay đổi — đã huỷ
 pub const SEL_NO_ISSUES: &str = "Không phát hiện lỗi chính tả hay ngữ pháp";
 
 pub const CHK_EMOJI_INLINE: &str = "Gợi ý emoji khi gõ :";
+
+pub const BTN_WORDS: &str = "Gõ tắt & Từ điển...";
+
+pub const BTN_WORDS_HINT: &str =
+    "Gõ tắt (hd = hợp đồng) và từ tiếng Anh luôn giữ nguyên (text, cow) — 2 tab";
+
+pub const TAB_MACROS: &str = "Gõ tắt";
+
+pub const TAB_ENGLISH_WORDS: &str = "Từ điển EN";
+
+pub const WORDS_WINDOW_TITLE: &str = "TextVN - Gõ tắt & Từ điển";
 
 pub const METHOD_VALUES: [&str; 4] = ["telex", "vni", "viqr", "simple_telex"];
 

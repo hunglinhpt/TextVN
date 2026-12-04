@@ -262,6 +262,37 @@ static void test_macros(tv_paths *p) {
     assert(strstr(read_file(p->config), "\"vi_on\"") && "giữ `when` của trigger cũ");
 }
 
+/* UI-MERGE P/N/B: lưu english_words không đè macros và ngược lại; rỗng xoá sạch;
+   trùng/viết hoa/ký tự đặc biệt được chuẩn hoá một nguồn (giống Windows/macOS). */
+static void test_english_words_pnb(tv_paths *p) {
+    assert(tv_english_words_save(p, "Text\nCow\n") == 0);
+    char *text = tv_english_words_load(p);
+    assert(text && strcmp(text, "text\ncow\n") == 0 && "lowercase + trim");
+    ime_settings_string_free(text);
+
+    /* P: macros vẫn còn nguyên sau khi lưu words (cùng một file config). */
+    assert(strstr(read_file(p->config), "\"macros\"") && "lưu words không được mất macros");
+    int space = -1;
+    text = tv_macros_load(p, &space);
+    assert(text && strstr(text, "cty = ") && "macros vẫn còn sau lưu words");
+    ime_settings_string_free(text);
+
+    /* B: rỗng/comment/trùng/ký tự đặc biệt -> chỉ giữ từ ASCII hợp lệ, khử trùng. */
+    assert(tv_english_words_save(p, "\n# ghi chu\nHouse\nhouse\nHOUSE\nho use\n123\nok\n") == 0);
+    text = tv_english_words_load(p);
+    assert(text && strcmp(text, "house\nok\n") == 0);
+    ime_settings_string_free(text);
+
+    /* N: xoá sạch bằng ô rỗng, macros vẫn giữ nguyên. */
+    assert(tv_english_words_save(p, "") == 0);
+    text = tv_english_words_load(p);
+    assert(text && strcmp(text, "") == 0);
+    ime_settings_string_free(text);
+    text = tv_macros_load(p, &space);
+    assert(text && strstr(text, "cty = ") && "xoá words không được mất macros");
+    ime_settings_string_free(text);
+}
+
 static void test_reset_defaults(tv_paths *p) {
     assert(tv_config_reset_defaults(p) == 0);
     tv_snapshot s;
@@ -304,6 +335,7 @@ int main(void) {
     test_style_learning_default_on_and_decided(&p);
     test_patch_keeps_user_data(&p);
     test_macros(&p);
+    test_english_words_pnb(&p);
     test_reset_defaults(&p);
     test_corrupt_file(&p);
     test_assist(&p);

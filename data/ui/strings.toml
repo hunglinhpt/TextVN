@@ -244,3 +244,23 @@ vi = "Không phát hiện lỗi chính tả hay ngữ pháp"
 [[string]]
 id = "chk_emoji_inline"
 vi = "Gợi ý emoji khi gõ :"
+# ---- UI-MERGE (P0-11 §4): nút + 2 tab của cửa sổ "Gõ tắt & Từ điển" (1 nút mở 2 tab, 3 OS) ----
+[[string]]
+id = "btn_words"
+vi = "Gõ tắt & Từ điển..."
+
+[[string]]
+id = "btn_words_hint"
+vi = "Gõ tắt (hd = hợp đồng) và từ tiếng Anh luôn giữ nguyên (text, cow) — 2 tab"
+
+[[string]]
+id = "tab_macros"
+vi = "Gõ tắt"
+
+[[string]]
+id = "tab_english_words"
+vi = "Từ điển EN"
+
+[[string]]
+id = "words_window_title"
+vi = "TextVN - Gõ tắt & Từ điển"

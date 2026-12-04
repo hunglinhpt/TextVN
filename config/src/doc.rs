@@ -702,6 +702,64 @@ mod tests {
         assert_eq!(cfg.macros[0].expand, "Việt Nam");
     }
 
+    /// UI-MERGE P/N/B: lưu CẢ HAI danh sách (macros + english_words) trong một lần lưu của
+    /// cửa sổ 2 tab — đổi một bên không mất bên kia, hủy/lỗi không đổi gì, rỗng xoá sạch,
+    /// trùng lặp và ký tự đặc biệt được chuẩn hoá đúng một nguồn (3 OS lưu y hệt nhau).
+    #[test]
+    fn uimerge_save_both_tables_pnb() {
+        let mut doc = SettingsDoc::new(DocKind::Config);
+        // P: lưu cả hai
+        doc.set_macros_text("vn = Việt Nam\nhd = hợp đồng").unwrap();
+        doc.set_english_words_text("Text\nCow\n").unwrap();
+        assert_eq!(doc.macros().len(), 2);
+        assert_eq!(
+            doc.english_words(),
+            vec!["text".to_string(), "cow".to_string()]
+        );
+
+        // P: đổi một bên, bên kia giữ nguyên
+        doc.set_english_words_text("server\nmouse\n").unwrap();
+        assert_eq!(doc.macros().len(), 2, "đổi từ EN không được mất gõ tắt");
+        assert_eq!(
+            doc.english_words(),
+            vec!["server".to_string(), "mouse".to_string()]
+        );
+        doc.set_macros_text("cty = Công ty").unwrap();
+        assert_eq!(
+            doc.english_words().len(),
+            2,
+            "đổi gõ tắt không được mất từ EN"
+        );
+
+        // N: ô soạn lỗi (macro sai cú pháp) không đổi gì cả
+        let before_m = doc.macros_text();
+        let before_w = doc.english_words_text();
+        assert!(doc.set_macros_text("khong co dau bang").is_err());
+        assert_eq!(doc.macros_text(), before_m, "lỗi macro không được đè bảng");
+        assert_eq!(doc.english_words_text(), before_w);
+
+        // N/B: rỗng ⇒ xoá sạch danh sách tương ứng, bên kia giữ nguyên
+        doc.set_macros_text("").unwrap();
+        assert!(doc.macros().is_empty());
+        assert_eq!(doc.english_words().len(), 2);
+        doc.set_english_words_text("\n  \n# comment\n").unwrap();
+        assert!(doc.english_words().is_empty());
+
+        // B: trùng lặp + viết hoa + ký tự đặc biệt ở từ EN bị loại/khử, giữ thứ tự
+        doc.set_english_words_text("House\nhouse\nHOUSE\nho use\nte xt\n123\nok\n")
+            .unwrap();
+        assert_eq!(
+            doc.english_words(),
+            vec!["house".to_string(), "ok".to_string()]
+        );
+
+        // B: macro có ký tự đặc biệt trong nội dung bung ra vẫn hợp lệ
+        doc.set_macros_text("bd = Ban dirección — 100% (OK)\n")
+            .unwrap();
+        assert_eq!(doc.macros().len(), 1);
+        assert_eq!(doc.macros()[0].expand, "Ban dirección — 100% (OK)");
+    }
+
     #[test]
     fn reset_defaults_keeps_user_tables() {
         let src = r#"{"config_version":1,"method":"vni","quick_telex":true,

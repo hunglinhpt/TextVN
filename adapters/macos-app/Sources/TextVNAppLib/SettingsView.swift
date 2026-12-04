@@ -8,8 +8,7 @@ public struct SettingsView: View {
     @ObservedObject public var store: ConfigStore
     @State private var isExpanded: Bool = false
     @State private var activeAlert: ActiveAlert?
-    @State private var showMacroSheet: Bool = false
-    @State private var showEnglishSheet: Bool = false
+    @State private var showWordsSheet: Bool = false // UI-MERGE: 1 sheet 2 tab
     /// Khi lỗi autostart, ta set `store.config.autostart` về giá trị cũ — cờ này
     /// chặn `onChange` chạy lại vòng 2 (F4-03).
     @State private var suppressAutostartChange = false
@@ -410,20 +409,14 @@ public struct SettingsView: View {
                                 Toggle("Gõ tắt cả khi tắt tiếng Việt", isOn: $store.config.allow_macro_when_vi_off)
                                     .onChange(of: store.config.allow_macro_when_vi_off) { _ in persistAndNotify() }
                                 Spacer()
+                                // UI-MERGE (P0-11 §4 phương án A): MỘT nút mở MỘT sheet 2 tab.
                                 Button {
-                                    showMacroSheet = true
+                                    showWordsSheet = true
                                 } label: {
-                                    Label("Gõ tắt...", systemImage: "keyboard")
+                                    Label(UiStrings.btnWords, systemImage: "keyboard")
                                 }
                                 .font(.system(size: 11))
-                                .help("Thêm/sửa gõ tắt (ví dụ hd = hợp đồng)")
-                                Button {
-                                    showEnglishSheet = true
-                                } label: {
-                                    Label("Từ điển EN...", systemImage: "character.book.closed")
-                                }
-                                .font(.system(size: 11))
-                                .help("Từ tiếng Anh luôn giữ nguyên khi gõ (ví dụ text, cow)")
+                                .help(UiStrings.btnWordsHint)
                             }
                             // Nhãn khớp ui-spec §2 + Linux/Windows (F3-8; thay toggle
                             // "Bỏ dấu kiểu mới" cũ gây nghĩa ngược).
@@ -541,11 +534,8 @@ public struct SettingsView: View {
         )
         .onChange(of: isExpanded) { expanded in onExpandedChange?(expanded) }
         .alert(item: $activeAlert) { $0.alert(store: store) }
-        .sheet(isPresented: $showMacroSheet) {
-            MacroEditorSheet(store: store)
-        }
-        .sheet(isPresented: $showEnglishSheet) {
-            EnglishWordsSheet(store: store)
+        .sheet(isPresented: $showWordsSheet) {
+            WordsTabsSheet(store: store)
         }
     }
 
@@ -586,6 +576,29 @@ public struct RadioButton: View {
             }
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// UI-MERGE (P0-11 §4 phương án A): một sheet với `TabView` 2 tab — "Gõ tắt" và "Từ điển EN"
+/// (tái nguyên 2 trình sửa hiện có, dữ liệu giữ nguyên `config.macros` / `config.english_words`).
+public struct WordsTabsSheet: View {
+    @ObservedObject public var store: ConfigStore
+    @State private var tab: Int = 0
+
+    public init(store: ConfigStore) {
+        self.store = store
+    }
+
+    public var body: some View {
+        TabView(selection: $tab) {
+            MacroEditorSheet(store: store)
+                .tabItem { Label(UiStrings.tabMacros, systemImage: "keyboard") }
+                .tag(0)
+            EnglishWordsSheet(store: store)
+                .tabItem { Label(UiStrings.tabEnglishWords, systemImage: "character.book.closed") }
+                .tag(1)
+        }
+        .frame(width: 560, height: 480)
     }
 }
 

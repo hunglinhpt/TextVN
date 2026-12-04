@@ -41,16 +41,15 @@ typedef struct TvWin {
     GtkWidget *btn_style_clear;  /* xoá dữ liệu đã học */
     GtkWidget *lbl_style_stats;  /* "Đã học: … | Dream RSI: …" */
 
-    GtkWidget *words_window;
-    GtkWidget *words_view;
-    GtkWidget *macro_window;
+    GtkWidget *tabs_window;  /* cửa sổ gộp Gõ tắt & Từ điển (2 tab) */
+    GtkWidget *tabs;         /* GtkNotebook bên trong tabs_window */
     GtkWidget *macro_view;
     GtkWidget *rad_tab;
+    GtkWidget *words_view;
     /* C7 (audit): id của handler "destroy" tren tung cua so con. Cua so con giu con
      * tro TvWin lam user-data; khi cua so chinh bi huy, thu tu destroy khong dam bao
      * chay truoc khi TvWin duoc free -> UAF. Luu id de ngat handler trong tv_win_free. */
-    gulong words_destroy_id;
-    gulong macro_destroy_id;
+    gulong tabs_destroy_id;
 
     GFileMonitor *monitor;
     tv_paths paths;
@@ -534,14 +533,23 @@ static void on_close(GtkButton *b, TvWin *w) {
     gtk_window_close(GTK_WINDOW(w->window));
 }
 
-/* ---- Cửa sổ Gõ tắt ---- */
+/* ---- Cửa sổ Gõ tắt & Từ điển (gộp 2 tab — đồng nhất Windows/macOS) ---- */
 
-static void on_macro_save(GtkButton *b, TvWin *w) {
-    (void)b;
-    GtkTextBuffer *buf = gtk_text_view_get_buffer(GTK_TEXT_VIEW(w->macro_view));
+static void on_tabs_destroy(GtkWidget *win, TvWin *w) {
+    (void)win;
+    w->tabs_window = NULL;
+    w->tabs = NULL;
+    w->macro_view = NULL;
+    w->rad_tab = NULL;
+    w->words_view = NULL;
+}
+
+/* Lưu cả hai bảng; TRUE nếu cả hai đều ổn. */
+static gboolean tabs_save_all(TvWin *w) {
+    GtkTextBuffer *mbuf = gtk_text_view_get_buffer(GTK_TEXT_VIEW(w->macro_view));
     GtkTextIter start, end;
-    gtk_text_buffer_get_bounds(buf, &start, &end);
-    char *text = gtk_text_buffer_get_text(buf, &start, &end, FALSE);
+    gtk_text_buffer_get_bounds(mbuf, &start, &end);
+    char *text = gtk_text_buffer_get_text(mbuf, &start, &end, FALSE);
     const gboolean space = !gtk_check_button_get_active(GTK_CHECK_BUTTON(w->rad_tab));
     uint32_t line = 0;
     const char *msg = NULL;
@@ -551,158 +559,66 @@ static void on_macro_save(GtkButton *b, TvWin *w) {
         /* Bôi đen dòng sai để sửa ngay. */
         GtkTextIter ls, le;
         if (line > 0) {
-            gtk_text_buffer_get_iter_at_line(buf, &ls, (int)line - 1);
+            gtk_text_buffer_get_iter_at_line(mbuf, &ls, (int)line - 1);
             le = ls;
             if (!gtk_text_iter_ends_line(&le)) gtk_text_iter_forward_to_line_end(&le);
-            gtk_text_buffer_select_range(buf, &ls, &le);
+            gtk_text_buffer_select_range(mbuf, &ls, &le);
             gtk_text_view_scroll_to_iter(GTK_TEXT_VIEW(w->macro_view), &ls, 0.1, FALSE, 0, 0);
         }
         char body[512];
         g_snprintf(body, sizeof(body), "Dòng %u: %s.", line, msg ? msg : "không hợp lệ");
-        show_message(GTK_WINDOW(w->macro_window), "Bảng gõ tắt chưa hợp lệ", body);
+        show_message(GTK_WINDOW(w->tabs_window), "Bảng gõ tắt chưa hợp lệ", body);
+        if (w->tabs) gtk_notebook_set_current_page(GTK_NOTEBOOK(w->tabs), 0);
         gtk_widget_grab_focus(w->macro_view);
-        return;
+        return FALSE;
     }
     if (rc < 0) {
         save_failed(w);
-        return;
+        return FALSE;
     }
-    gtk_window_destroy(GTK_WINDOW(w->macro_window));
-}
-
-static void on_macro_cancel(GtkButton *b, TvWin *w) {
-    (void)b;
-    gtk_window_destroy(GTK_WINDOW(w->macro_window));
-}
-
-static void on_macro_destroy(GtkWidget *win, TvWin *w) {
-    (void)win;
-    /* Chi xoa con tro cua CHINH cua so go tat — cua so Tu dien EN co
-     * on_words_destroy rieng (truoc day dong nham ca words_* o day). */
-    w->macro_window = NULL;
-    w->macro_view = NULL;
-    w->rad_tab = NULL;
-}
-
-/* Tu dien EN (0.2.13) — parity Windows "Tu dien EN...": tu trong danh sach
- * duoc engine giu nguyen khi go ke ca khi fold trung am tiet Viet thong dung. */
-static void on_words_save(GtkButton *b, TvWin *w) {
-    (void)b;
-    GtkTextBuffer *buf = gtk_text_view_get_buffer(GTK_TEXT_VIEW(w->words_view));
-    GtkTextIter start, end;
-    gtk_text_buffer_get_bounds(buf, &start, &end);
-    char *text = gtk_text_buffer_get_text(buf, &start, &end, FALSE);
-    int rc = tv_english_words_save(&w->paths, text);
-    g_free(text);
-    if (rc == 0) {
-        gtk_window_destroy(GTK_WINDOW(w->words_window));
-    } else {
-        show_message(GTK_WINDOW(w->words_window), "Lưu từ điển thất bại",
+    GtkTextBuffer *wbuf = gtk_text_view_get_buffer(GTK_TEXT_VIEW(w->words_view));
+    gtk_text_buffer_get_bounds(wbuf, &start, &end);
+    char *wtext = gtk_text_buffer_get_text(wbuf, &start, &end, FALSE);
+    int wrc = tv_english_words_save(&w->paths, wtext);
+    g_free(wtext);
+    if (wrc != 0) {
+        show_message(GTK_WINDOW(w->tabs_window), "Lưu từ điển thất bại",
                      "Không thể lưu từ điển. Kiểm tra quyền thư mục cấu hình rồi thử lại.");
+        if (w->tabs) gtk_notebook_set_current_page(GTK_NOTEBOOK(w->tabs), 1);
+        return FALSE;
     }
+    return TRUE;
 }
 
-static void on_words_cancel(GtkButton *b, TvWin *w) {
+static void on_tabs_save(GtkButton *b, TvWin *w) {
     (void)b;
-    gtk_window_destroy(GTK_WINDOW(w->words_window));
+    if (tabs_save_all(w)) gtk_window_destroy(GTK_WINDOW(w->tabs_window));
 }
 
-static void on_words_destroy(GtkWidget *win, TvWin *w) {
-    (void)win;
-    w->words_window = NULL;
-    w->words_view = NULL;
-}
-
-static void on_words(GtkButton *b, TvWin *w) {
+static void on_tabs_cancel(GtkButton *b, TvWin *w) {
     (void)b;
-    if (w->words_window) {
-        gtk_window_present(GTK_WINDOW(w->words_window));
-        return;
-    }
-    char *text = tv_english_words_load(&w->paths);
-
-    GtkWidget *win = gtk_window_new();
-    w->words_window = win;
-    gtk_window_set_title(GTK_WINDOW(win), "TextVN - Từ điển tiếng Anh");
-    gtk_window_set_transient_for(GTK_WINDOW(win), GTK_WINDOW(w->window));
-    gtk_window_set_modal(GTK_WINDOW(win), TRUE);
-    gtk_window_set_destroy_with_parent(GTK_WINDOW(win), TRUE);
-    gtk_window_set_default_size(GTK_WINDOW(win), 560, 420);
-    w->words_destroy_id = g_signal_connect(win, "destroy", G_CALLBACK(on_words_destroy), w);
-    add_escape_closes(win);
-
-    GtkWidget *box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
-    gtk_widget_set_margin_start(box, 12);
-    gtk_widget_set_margin_end(box, 12);
-    gtk_widget_set_margin_top(box, 12);
-    gtk_widget_set_margin_bottom(box, 12);
-
-    GtkWidget *hint = gtk_label_new(
-        "Mỗi dòng một từ tiếng Anh bạn muốn TextVN GIỮ NGUYÊN (ví dụ: text, list, cowork).\n"
-        "Dòng bắt đầu bằng # là ghi chú. Chỉ chữ cái a–z, tối đa 15 ký tự.");
-    gtk_label_set_xalign(GTK_LABEL(hint), 0.0f);
-    gtk_box_append(GTK_BOX(box), hint);
-
-    GtkWidget *scroll = gtk_scrolled_window_new();
-    gtk_widget_set_vexpand(scroll, TRUE);
-    gtk_scrolled_window_set_has_frame(GTK_SCROLLED_WINDOW(scroll), TRUE);
-    w->words_view = gtk_text_view_new();
-    gtk_text_view_set_monospace(GTK_TEXT_VIEW(w->words_view), TRUE);
-    gtk_text_buffer_set_text(gtk_text_view_get_buffer(GTK_TEXT_VIEW(w->words_view)),
-                             text ? text : "", -1);
-    ime_settings_string_free(text);
-    gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scroll), w->words_view);
-    gtk_box_append(GTK_BOX(box), scroll);
-
-    GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
-    GtkWidget *spacer = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
-    gtk_widget_set_hexpand(spacer, TRUE);
-    gtk_box_append(GTK_BOX(row), spacer);
-    /* Tao truc tiep (button() dinh nghia sau trong file — tranh implicit declaration). */
-    GtkWidget *cancel = gtk_button_new_with_label("Hủy");
-    g_signal_connect(cancel, "clicked", G_CALLBACK(on_words_cancel), w);
-    gtk_widget_add_css_class(cancel, "flat");
-    gtk_box_append(GTK_BOX(row), cancel);
-    GtkWidget *save = gtk_button_new_with_label("Lưu");
-    g_signal_connect(save, "clicked", G_CALLBACK(on_words_save), w);
-    gtk_widget_add_css_class(save, "suggested-action");
-    gtk_box_append(GTK_BOX(row), save);
-    gtk_box_append(GTK_BOX(box), row);
-
-    gtk_window_set_child(GTK_WINDOW(win), box);
-    gtk_window_present(GTK_WINDOW(win));
+    gtk_window_destroy(GTK_WINDOW(w->tabs_window));
 }
 
-static void on_macros(GtkButton *b, TvWin *w) {
-    (void)b;
-    if (w->macro_window) {
-        gtk_window_present(GTK_WINDOW(w->macro_window));
-        return;
-    }
+static void tabs_page_margins(GtkWidget *page) {
+    gtk_widget_set_margin_start(page, 12);
+    gtk_widget_set_margin_end(page, 12);
+    gtk_widget_set_margin_top(page, 12);
+    gtk_widget_set_margin_bottom(page, 12);
+}
+
+static GtkWidget *build_macro_page(TvWin *w) {
     int space = 0;
     char *text = tv_macros_load(&w->paths, &space);
 
-    GtkWidget *win = gtk_window_new();
-    w->macro_window = win;
-    gtk_window_set_title(GTK_WINDOW(win), "TextVN - Gõ tắt");
-    gtk_window_set_transient_for(GTK_WINDOW(win), GTK_WINDOW(w->window));
-    gtk_window_set_modal(GTK_WINDOW(win), TRUE);
-    gtk_window_set_destroy_with_parent(GTK_WINDOW(win), TRUE);
-    gtk_window_set_default_size(GTK_WINDOW(win), 560, 440);
-    w->macro_destroy_id = g_signal_connect(win, "destroy", G_CALLBACK(on_macro_destroy), w);
-    add_escape_closes(win);
-
-    GtkWidget *box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
-    gtk_widget_set_margin_start(box, 12);
-    gtk_widget_set_margin_end(box, 12);
-    gtk_widget_set_margin_top(box, 12);
-    gtk_widget_set_margin_bottom(box, 12);
+    GtkWidget *page = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
+    tabs_page_margins(page);
 
     GtkWidget *hint = gtk_label_new(
         "Mỗi dòng một mục:   gõ tắt = nội dung      (ví dụ:  vn = Việt Nam)\n"
         "Dòng bắt đầu bằng # là ghi chú.  \\n trong nội dung = xuống dòng.  Tối đa 64 ký tự.");
     gtk_label_set_xalign(GTK_LABEL(hint), 0.0f);
-    gtk_box_append(GTK_BOX(box), hint);
+    gtk_box_append(GTK_BOX(page), hint);
 
     GtkWidget *scroll = gtk_scrolled_window_new();
     gtk_widget_set_vexpand(scroll, TRUE);
@@ -713,7 +629,7 @@ static void on_macros(GtkButton *b, TvWin *w) {
                              text ? text : "", -1);
     ime_settings_string_free(text);
     gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scroll), w->macro_view);
-    gtk_box_append(GTK_BOX(box), scroll);
+    gtk_box_append(GTK_BOX(page), scroll);
 
     GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     gtk_box_append(GTK_BOX(row), gtk_label_new("Bung gõ tắt bằng phím:"));
@@ -723,18 +639,80 @@ static void on_macros(GtkButton *b, TvWin *w) {
     gtk_check_button_set_active(GTK_CHECK_BUTTON(space ? rad_space : w->rad_tab), TRUE);
     gtk_box_append(GTK_BOX(row), w->rad_tab);
     gtk_box_append(GTK_BOX(row), rad_space);
+    gtk_box_append(GTK_BOX(page), row);
+    return page;
+}
+
+static GtkWidget *build_words_page(TvWin *w) {
+    char *text = tv_english_words_load(&w->paths);
+
+    GtkWidget *page = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
+    tabs_page_margins(page);
+
+    GtkWidget *hint = gtk_label_new(
+        "Mỗi dòng một từ tiếng Anh bạn muốn TextVN GIỮ NGUYÊN (ví dụ: text, list, cowork).\n"
+        "Dòng bắt đầu bằng # là ghi chú. Chỉ chữ cái a–z, tối đa 15 ký tự.");
+    gtk_label_set_xalign(GTK_LABEL(hint), 0.0f);
+    gtk_box_append(GTK_BOX(page), hint);
+
+    GtkWidget *scroll = gtk_scrolled_window_new();
+    gtk_widget_set_vexpand(scroll, TRUE);
+    gtk_scrolled_window_set_has_frame(GTK_SCROLLED_WINDOW(scroll), TRUE);
+    w->words_view = gtk_text_view_new();
+    gtk_text_view_set_monospace(GTK_TEXT_VIEW(w->words_view), TRUE);
+    gtk_text_buffer_set_text(gtk_text_view_get_buffer(GTK_TEXT_VIEW(w->words_view)),
+                             text ? text : "", -1);
+    ime_settings_string_free(text);
+    gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scroll), w->words_view);
+    gtk_box_append(GTK_BOX(page), scroll);
+    return page;
+}
+
+static void on_words_tabs(GtkButton *b, TvWin *w) {
+    (void)b;
+    if (w->tabs_window) {
+        gtk_window_present(GTK_WINDOW(w->tabs_window));
+        return;
+    }
+
+    GtkWidget *win = gtk_window_new();
+    w->tabs_window = win;
+    gtk_window_set_title(GTK_WINDOW(win), TV_UI_WORDS_WINDOW_TITLE);
+    gtk_window_set_transient_for(GTK_WINDOW(win), GTK_WINDOW(w->window));
+    gtk_window_set_modal(GTK_WINDOW(win), TRUE);
+    gtk_window_set_destroy_with_parent(GTK_WINDOW(win), TRUE);
+    gtk_window_set_default_size(GTK_WINDOW(win), 640, 480);
+    w->tabs_destroy_id = g_signal_connect(win, "destroy", G_CALLBACK(on_tabs_destroy), w);
+    add_escape_closes(win);
+
+    GtkWidget *outer = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+
+    GtkWidget *nb = gtk_notebook_new();
+    w->tabs = nb;
+    gtk_widget_set_vexpand(nb, TRUE);
+    gtk_notebook_append_page(GTK_NOTEBOOK(nb), build_macro_page(w), gtk_label_new(TV_UI_TAB_MACROS));
+    gtk_notebook_append_page(GTK_NOTEBOOK(nb), build_words_page(w), gtk_label_new(TV_UI_TAB_ENGLISH_WORDS));
+    gtk_box_append(GTK_BOX(outer), nb);
+
+    GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+    gtk_widget_set_margin_start(row, 12);
+    gtk_widget_set_margin_end(row, 12);
+    gtk_widget_set_margin_top(row, 8);
+    gtk_widget_set_margin_bottom(row, 12);
     GtkWidget *spacer = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
     gtk_widget_set_hexpand(spacer, TRUE);
     gtk_box_append(GTK_BOX(row), spacer);
-    GtkWidget *save = gtk_button_new_with_label("Lưu");
     GtkWidget *cancel = gtk_button_new_with_label("Hủy");
-    g_signal_connect(save, "clicked", G_CALLBACK(on_macro_save), w);
-    g_signal_connect(cancel, "clicked", G_CALLBACK(on_macro_cancel), w);
-    gtk_box_append(GTK_BOX(row), save);
+    g_signal_connect(cancel, "clicked", G_CALLBACK(on_tabs_cancel), w);
+    gtk_widget_add_css_class(cancel, "flat");
     gtk_box_append(GTK_BOX(row), cancel);
-    gtk_box_append(GTK_BOX(box), row);
+    GtkWidget *save = gtk_button_new_with_label("Lưu");
+    g_signal_connect(save, "clicked", G_CALLBACK(on_tabs_save), w);
+    gtk_widget_add_css_class(save, "suggested-action");
+    gtk_box_append(GTK_BOX(row), save);
+    gtk_box_append(GTK_BOX(outer), row);
 
-    gtk_window_set_child(GTK_WINDOW(win), box);
+    gtk_window_set_child(GTK_WINDOW(win), outer);
     gtk_window_present(GTK_WINDOW(win));
     gtk_widget_grab_focus(w->macro_view);
 }
@@ -779,21 +757,13 @@ static void tv_win_free(gpointer data) {
     /* C7 (audit): cua so con (Tu dien EN / Go tat) giu con tro w va ghi vao w khi
      * "destroy" phat ra. Ngat handler + huy cua so con TRUOC khi free TvWin de
      * khong con callback nao cham vao vung nho da giai phong. */
-    if (w->words_window) {
-        if (w->words_destroy_id) {
-            g_signal_handler_disconnect(w->words_window, w->words_destroy_id);
-            w->words_destroy_id = 0;
+    if (w->tabs_window) {
+        if (w->tabs_destroy_id) {
+            g_signal_handler_disconnect(w->tabs_window, w->tabs_destroy_id);
+            w->tabs_destroy_id = 0;
         }
-        gtk_window_destroy(GTK_WINDOW(w->words_window));
-        w->words_window = NULL;
-    }
-    if (w->macro_window) {
-        if (w->macro_destroy_id) {
-            g_signal_handler_disconnect(w->macro_window, w->macro_destroy_id);
-            w->macro_destroy_id = 0;
-        }
-        gtk_window_destroy(GTK_WINDOW(w->macro_window));
-        w->macro_window = NULL;
+        gtk_window_destroy(GTK_WINDOW(w->tabs_window));
+        w->tabs_window = NULL;
     }
     if (w->monitor) {
         g_signal_handlers_disconnect_by_data(w->monitor, w);
@@ -952,10 +922,9 @@ GtkWidget *textvn_settings_window_create(GtkApplication *app, const char *custom
            "Cách gõ Telex/VNI, gõ tắt và các phím tắt", G_CALLBACK(on_help), w);
     button(row, "dialog-information-symbolic", "Thông tin",
            "Phiên bản và thông tin TextVN", G_CALLBACK(on_about), w);
-    button(row, "input-keyboard-symbolic", "Gõ tắt...",
-           "Thêm/sửa gõ tắt (ví dụ hd = hợp đồng)", G_CALLBACK(on_macros), w);
-    button(row, "accessories-dictionary-symbolic", "Từ điển EN...",
-           "Từ tiếng Anh luôn giữ nguyên khi gõ (ví dụ text, cow)", G_CALLBACK(on_words), w);
+    button(row, "input-keyboard-symbolic", TV_UI_BTN_WORDS,
+           "Thêm/sửa gõ tắt (ví dụ hd = hợp đồng) và từ tiếng Anh giữ nguyên (ví dụ text, cow)",
+           G_CALLBACK(on_words_tabs), w);
     GtkWidget *spacer = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
     gtk_widget_set_hexpand(spacer, TRUE);
     gtk_box_append(GTK_BOX(row), spacer);
