@@ -272,7 +272,9 @@ final class TextVNAppTests: XCTestCase {
         XCTAssertEqual(obj["enabled"] as? Bool, true)
         // Vòng 24: `trigger` (tab | tab_and_space) tham gia schema + round-trip.
         XCTAssertEqual(obj["trigger"] as? String, "tab")
-        XCTAssertEqual(obj.count, 2, "enabled + trigger")
+        // EMOJI-6a: khoá `emoji_inline` (mặc định bật) tham gia round-trip.
+        XCTAssertEqual(obj["emoji_inline"] as? Bool, true)
+        XCTAssertEqual(obj.count, 3, "enabled + trigger + emoji_inline")
 
         XCTAssertEqual(try JSONDecoder().decode(SuggestSettings.self, from: encoded), parsed)
         XCTAssertEqual(try JSONDecoder().decode(SuggestSettings.self, from: Data("{}".utf8)),
