@@ -152,8 +152,34 @@ tap_until_flip() {
 }
 export -f tap_until_flip
 
+# E144 (chan tai dien): probe san sang IBus truoc khi test nghiep vu — go "dd" phai doi thanh
+# "đ" trong ~5 s. Neu khong: input context chua kip (startup race gnome-x11 / state.json chua co)
+# => fail ro "IBus chua san sang", KHONG ket luan FAIL nghiep vu Ctrl+Shift. Khong tang so lan tap.
+probe_ibus_ready() {
+    local win="$1" i got=""
+    xdotool windowactivate --sync "$win" >/dev/null 2>&1 || true
+    sleep 0.5
+    xdotool key --clearmodifiers ctrl+a Delete
+    sleep 0.2
+    xdotool type --delay 90 -- "dd"
+    for i in $(seq 1 10); do
+        sleep 0.5
+        xdotool key --clearmodifiers ctrl+a ctrl+c
+        sleep 0.2
+        got="$(xclip -selection clipboard -o 2>/dev/null | sed 's/[[:space:]]*$//')"
+        if [[ "$got" == *"đ"* ]]; then
+            echo "[e2e-desktop:$DE] IBus san sang (dd -> đ sau ~$((i / 2))s)"
+            return 0
+        fi
+    done
+    echo "FAIL  IBus chua san sang: go 'dd' khong doi thanh 'đ' trong 5s (clipboard='$got') — input context chua kip, khong phai loi toggle" >&2
+    return 1
+}
+export -f probe_ibus_ready
+
 toggle_case() {
     local win="$1" got s0
+    probe_ibus_ready "$win" || return 1
     xdotool windowactivate --sync "$win" >/dev/null 2>&1 || true
     sleep 1
     # Đánh thức input context (GNOME Shell/headless có thể focus muộn): gõ rồi xoá 1 ký tự.
