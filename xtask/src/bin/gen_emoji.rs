@@ -344,6 +344,29 @@ fn slug_underscore(s: &str) -> String {
         .join("_")
 }
 
+/// Cắt slug `a_b_c` theo ranh giới `_` để dài tối đa `max` byte (từ đầu dài hơn `max` ⇒ cắt cứng).
+fn fit_words(s: &str, max: usize) -> String {
+    if s.len() <= max {
+        return s.to_string();
+    }
+    let mut out = String::new();
+    for w in s.split('_') {
+        let extra = if out.is_empty() { w.len() } else { w.len() + 1 };
+        if out.len() + extra > max {
+            break;
+        }
+        if !out.is_empty() {
+            out.push('_');
+        }
+        out.push_str(w);
+    }
+    if out.is_empty() {
+        s.chars().take(max).collect()
+    } else {
+        out
+    }
+}
+
 /// Slug của cụm tiếng Anh đầu tiên có chữ cái trong danh sách từ khoá CLDR.
 fn first_keyword_slug(en_text: &str) -> String {
     let first = en_text
@@ -370,7 +393,10 @@ fn shortcode(
     // QA-108: chỉ khi từ khoá đầu ĐÃ có chủ (trước đây ⇒ `animal101`) mới dùng tên chính thức;
     // shortcode cũ không đánh số giữ nguyên để không phá thói quen `:angel:`, `:confused:`.
     if used.contains(&first_slug) {
-        let tts_slug = tts.map(slug_underscore).unwrap_or_default();
+        // C ABI `IME_EPK_TEXT_MAX` = 32 byte (kể cả NUL) ⇒ tối đa 31: cắt theo ranh giới từ.
+        let tts_slug = tts
+            .map(|n| fit_words(&slug_underscore(n), 31))
+            .unwrap_or_default();
         if !tts_slug.is_empty()
             && tts_slug.chars().any(|c| c.is_ascii_alphabetic())
             && !used.contains(&tts_slug)

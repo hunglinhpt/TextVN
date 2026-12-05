@@ -19,6 +19,79 @@ releases 0.2.96 and older keep their original technical format.*
 ---
 
 
+## [0.2.107] — 2026-12-05
+
+Danh sách emoji khi gõ `:` không còn nhảy ra xa chỗ bạn đang gõ, shortcode emoji có tên đọc được, và toàn bộ
+tài liệu cho người dùng được viết lại cho dễ đọc, đúng với bản hiện tại.
+
+### Sửa lỗi
+
+- Trong Teams, Edge và các ứng dụng Electron, danh sách emoji khi gõ `:` thỉnh thoảng hiện ở mép trái cửa sổ
+  trong khi bạn gõ ở góc phải. Nguyên nhân: khi gõ nhanh, các ứng dụng này đôi lúc chưa trả được vị trí con
+  trỏ, và TextVN đặt danh sách vào góc cả cửa sổ. Nay danh sách chỉ theo con trỏ thật, hoặc vị trí đúng gần
+  nhất trong cùng cửa sổ; nếu không có, danh sách tạm ẩn thay vì hiện sai chỗ. (E154)
+- Một nửa danh mục emoji (758 mục) có shortcode đánh số vô nghĩa như `:animal101:`, `:bae2:`, `:face10:`. Nay
+  chúng mang tên thật: `:giraffe:`, `:bison:`, `:water_buffalo:`, `:face_blowing_a_kiss:`. Các shortcode cũ
+  không đánh số như `:smile:`, `:angel:`, `:confused:` giữ nguyên. Khi nhiều emoji cùng khớp chữ bạn gõ,
+  emoji hay dùng đứng trước: `:pa` ra 🎉 trước `:paperclip:`.
+- Vài shortcode trỏ nhầm emoji: `:dog:` từng ra 🌭, `:bear:` ra 🧸. Nay `:dog:` là 🐕, `:bear:` là 🐻; 🌭 là
+  `:hot_dog:`, 🧸 là `:teddy_bear:`.
+- Gõ `:(` hoặc `:-(` từng gợi ý 🤢 (buồn nôn) đầu tiên; nay là 🙁. `-_-` gợi ý 😑, `:o)` gợi ý 🙂.
+
+### Thay đổi
+
+- README, CHANGELOG, hướng dẫn sử dụng và tài liệu khắc phục sự cố được viết lại theo cách người dùng thấy:
+  bấm gì, ra gì, bật ở đâu, mặc định bật hay tắt. Hướng dẫn sử dụng bổ sung các tính năng mới (gợi ý emoji
+  khi gõ `:`, Bảng Emoji, cửa sổ Gõ tắt & Từ điển, kiểm tra vùng bôi đen, Math & Science). Các mục
+  CHANGELOG từ 0.2.97 tới 0.2.106 được viết lại; bản kỹ thuật gốc chuyển sang
+  [nhật ký kỹ thuật](docs/release/changelog-technical.md).
+
+### Dành cho người phát triển
+
+- Chuẩn văn phong cho tài liệu người dùng: [DOC-STYLE.md](docs/10-shared/DOC-STYLE.md), được nhắc trong
+  AGENTS.md và bước B4 của quy trình phát hành.
+- Bộ sinh `gen-emoji` dùng tên chính thức CLDR khi từ khoá đầu đã có chủ; `emoticons.tsv` nhận cả ký tự
+  emoji. Test chặn tái diễn: `core/tests/emoji_shortcode_qa108.rs`.
+
+**English**
+
+The `:` emoji list no longer jumps away from where you are typing, emoji shortcodes have readable names, and
+all user documentation was rewritten to be easier to read and accurate for the current release.
+
+### Fixed
+
+- In Teams, Edge and Electron apps, the `:` emoji list sometimes appeared at the left edge of the window while
+  you were typing on the right. Cause: when typing fast, these apps occasionally cannot report the cursor
+  position yet, and TextVN fell back to a corner of the whole window. The list now follows only the real
+  cursor, or the last correct position in the same window; if neither is available it stays hidden instead
+  of showing in the wrong place. (E154)
+- Half of the emoji catalogue (758 entries) had meaningless numbered shortcodes such as `:animal101:`,
+  `:bae2:` and `:face10:`. They now have real names: `:giraffe:`, `:bison:`, `:water_buffalo:`,
+  `:face_blowing_a_kiss:`. Existing non-numbered shortcodes such as `:smile:`, `:angel:` and `:confused:`
+  are unchanged. When several emoji match what you type, popular ones come first: `:pa` gives 🎉 before
+  `:paperclip:`.
+- A few shortcodes pointed to the wrong emoji: `:dog:` gave 🌭 and `:bear:` gave 🧸. Now `:dog:` is 🐕 and
+  `:bear:` is 🐻; 🌭 is `:hot_dog:` and 🧸 is `:teddy_bear:`.
+- Typing `:(` or `:-(` suggested 🤢 (nauseated) first; it now suggests 🙁. `-_-` suggests 😑 and `:o)`
+  suggests 🙂.
+
+### Changed
+
+- The README, CHANGELOG, user guide and troubleshooting guide were rewritten from the user's point of view:
+  what to press, what you get, where to turn it on, and whether it is on by default. The user guide now
+  covers the newer features (emoji suggestions on `:`, the Emoji panel, the Shortcuts & Dictionary window,
+  selection checking, Math & Science). The CHANGELOG entries for 0.2.97 to 0.2.106 were rewritten; the
+  original technical text moved to the [technical log](docs/release/changelog-technical.md).
+
+### For developers
+
+- A writing standard for user documentation: [DOC-STYLE.md](docs/10-shared/DOC-STYLE.md), referenced from
+  AGENTS.md and release step B4.
+- The `gen-emoji` generator uses the official CLDR name when the first keyword is already taken;
+  `emoticons.tsv` accepts emoji characters as well. Regression test: `core/tests/emoji_shortcode_qa108.rs`.
+
+---
+
 ## [0.2.106] — 2026-12-04
 
 Bản sửa chất lượng cho 0.2.105: tám lỗi giao diện bạn có thể thấy ngay khi mở Bảng điều khiển, cửa sổ
@@ -4902,6 +4975,7 @@ git push origin v0.1.0
 ```
 
 [Unreleased]: https://github.com/hunglinhpt/TextVN/compare/v0.2.91...HEAD
+[0.2.107]: https://github.com/hunglinhpt/TextVN/compare/v0.2.106...v0.2.107
 [0.2.106]: https://github.com/hunglinhpt/TextVN/compare/v0.2.105...v0.2.106
 [0.2.105]: https://github.com/hunglinhpt/TextVN/compare/v0.2.104...v0.2.105
 [0.2.104]: https://github.com/hunglinhpt/TextVN/compare/v0.2.103...v0.2.104

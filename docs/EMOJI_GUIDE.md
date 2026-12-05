@@ -297,7 +297,7 @@ TextVN ships **1477 emojis** (CLDR Vietnamese + English catalog) and **26 ASCII 
 | 👏 | `:clap:` | hai bàn tay đang vỗ tay vỗ tay | applause approval awesome |
 | 📋 | `:clipboard:` | bảng ghi nhớ ghi chú việc cần làm | clipboard do list |
 | 📕 | `:closed_book:` | đóng giáo dục sách | book closed education |
-| 📪 | `:closed_mailbox_with_lowered_flag:` | đóng hòm thư hộp thư hộp thư được đóng với lá cờ nằm ngang nằm ngang thư | closed flag lowered |
+| 📪 | `:closed_mailbox_with_lowered:` | đóng hòm thư hộp thư hộp thư được đóng với lá cờ nằm ngang nằm ngang thư | closed flag lowered |
 | 📫 | `:closed_mailbox_with_raised_flag:` | đóng hòm thư hộp thư hộp thư được đóng với lá cờ đứng thư | closed communication flag |
 | 👛 | `:clothes:` | đồng tiền quần áo tiền xu ví | clothes clothing coin |
 | 👘 | `:clothing:` | kimono quần áo | clothing comfortable kimono |
@@ -1238,7 +1238,7 @@ TextVN ships **1477 emojis** (CLDR Vietnamese + English catalog) and **26 ASCII 
 | ◒ | `:circle_lower_half_filled:` | hình tròn nửa dưới đặc | circle filled half |
 | ◑ | `:circle_right_half_filled:` | hình tròn nửa phải đặc | circle filled half |
 | ◓ | `:circle_upper_half_filled:` | hình tròn nửa trên đặc | circle filled half |
-| ◔ | `:circle_upper_right_quadrant_filled:` | hình tròn góc phần tư phía trên bên phải đặc | circle filled quadrant |
+| ◔ | `:circle_upper_right_quadrant:` | hình tròn góc phần tư phía trên bên phải đặc | circle filled quadrant |
 | ◍ | `:circle_with_vertical_fill:` | hình tròn có sọc dọc | circle fill vertical |
 | 🪭 | `:clack:` | e thẹn làm mát múa nóng quạt quạt giấy tán tỉnh vỗ cánh | clack clap cool |
 | ✊ | `:clenched:` | cú đấm đoàn kết nắm đấm giơ lên nắm tay siết chặt tay | clenched fist hand |
@@ -1312,14 +1312,14 @@ TextVN ships **1477 emojis** (CLDR Vietnamese + English catalog) and **26 ASCII 
 | ◆ | `:filled_diamond:` | hình kim cương đặc | diamond filled |
 | ▼ | `:filled_down_pointing_triangle:` | kín mũi tên tam giác tam giác hướng xuống xuống | arrow down down-pointing |
 | ◄ | `:filled_left_pointing_pointer:` | con trỏ đặc hướng sang trái | filled left-pointing pointer |
-| ◂ | `:filled_left_pointing_small_triangle:` | hình tam giác nhỏ đặc hướng sang trái | filled left-pointing small |
+| ◂ | `:filled_left_pointing_small:` | hình tam giác nhỏ đặc hướng sang trái | filled left-pointing small |
 | ◢ | `:filled_lower_right_triangle:` | hình tam giác phía dưới bên phải đặc | filled lower right |
 | ▰ | `:filled_parallelogram:` | hình bình hành đặc | filled parallelogram |
 | ▬ | `:filled_rectangle:` | hình chữ nhật đặc | filled rectangle |
 | ► | `:filled_right_pointing_pointer:` | con trỏ đặc hướng sang phải | filled pointer right-pointing |
-| ▸ | `:filled_right_pointing_small_triangle:` | hình tam giác nhỏ đặc hướng sang phải | filled right-pointing small |
-| ◙ | `:filled_square_containing_hollow_circle:` | hình tròn rỗng ngược hình vuông đặc chứa hình tròn rỗng | circle containing filled |
-| ▴ | `:filled_up_pointing_small_triangle:` | hình tam giác nhỏ đặc hướng lên | filled small triangle |
+| ▸ | `:filled_right_pointing_small:` | hình tam giác nhỏ đặc hướng sang phải | filled right-pointing small |
+| ◙ | `:filled_square_containing_hollow:` | hình tròn rỗng ngược hình vuông đặc chứa hình tròn rỗng | circle containing filled |
+| ▴ | `:filled_up_pointing_small:` | hình tam giác nhỏ đặc hướng lên | filled small triangle |
 | ▲ | `:filled_up_pointing_triangle:` | kín lên mũi tên tam giác tam giác hướng lên | arrow filled triangle |
 | ◤ | `:filled_upper_left_triangle:` | hình tam giác phía trên bên trái đặc | filled left triangle |
 | ◥ | `:filled_upper_right_triangle:` | hình tam giác phía trên bên phải đặc | filled right triangle |
@@ -1355,18 +1355,18 @@ TextVN ships **1477 emojis** (CLDR Vietnamese + English catalog) and **26 ASCII 
 | ◅ | `:hollow:` | con trỏ rỗng hướng sang trái | hollow left-pointing pointer |
 | ◦ | `:hollow_bullet:` | dấu đầu dòng rỗng | bullet hollow |
 | ○ | `:hollow_circle:` | chấm rỗng hình tròn vòng tròn | circle hollow ring |
-| ◷ | `:hollow_circle_with_upper_right_quadrant:` | hình tròn rỗng với góc phần tư phía trên bên phải | circle hollow quadrant |
+| ◷ | `:hollow_circle_with_upper_right:` | hình tròn rỗng với góc phần tư phía trên bên phải | circle hollow quadrant |
 | ◇ | `:hollow_diamond:` | hình kim cương rỗng | diamond hollow |
-| ▿ | `:hollow_down_pointing_small_triangle:` | hình tam giác nhỏ rỗng hướng xuống | down-pointing hollow small |
+| ▿ | `:hollow_down_pointing_small:` | hình tam giác nhỏ rỗng hướng xuống | down-pointing hollow small |
 | ▽ | `:hollow_down_pointing_triangle:` | hình tam giác rỗng hướng xuống | down-pointing hollow triangle |
-| ◃ | `:hollow_left_pointing_small_triangle:` | hình tam giác nhỏ rỗng hướng sang trái | hollow left-pointing small |
+| ◃ | `:hollow_left_pointing_small:` | hình tam giác nhỏ rỗng hướng sang trái | hollow left-pointing small |
 | ◁ | `:hollow_left_pointing_triangle:` | hình tam giác rỗng hướng sang trái | hollow left-pointing triangle |
 | ▭ | `:hollow_rectangle:` | hình chữ nhật rỗng | hollow rectangle |
 | ▻ | `:hollow_right_pointing_pointer:` | con trỏ rỗng hướng sang phải | hollow pointer right-pointing |
-| ▹ | `:hollow_right_pointing_small_triangle:` | hình tam giác nhỏ rỗng hướng sang phải | hollow right-pointing small |
+| ▹ | `:hollow_right_pointing_small:` | hình tam giác nhỏ rỗng hướng sang phải | hollow right-pointing small |
 | ▷ | `:hollow_right_pointing_triangle:` | hình tam giác rỗng hướng sang phải | hollow right-pointing triangle |
-| ◳ | `:hollow_square_upper_right_quadrant:` | hình vuông rỗng góc phần tư phía trên bên phải | hollow quadrant right |
-| ▵ | `:hollow_up_pointing_small_triangle:` | hình tam giác nhỏ rỗng hướng lên | hollow small triangle |
+| ◳ | `:hollow_square_upper_right:` | hình vuông rỗng góc phần tư phía trên bên phải | hollow quadrant right |
+| ▵ | `:hollow_up_pointing_small:` | hình tam giác nhỏ rỗng hướng lên | hollow small triangle |
 | △ | `:hollow_up_pointing_triangle:` | hình tam giác rỗng hướng lên | hollow triangle up-pointing |
 | 🛖 | `:home:` | lều tròn nhà nhà tròn túp lều | home house hut |
 | 🐝 | `:honeybee:` | con ong côn trùng động vật mùa xuân ong mật | animal bee bumblebee |
@@ -1385,7 +1385,7 @@ TextVN ships **1477 emojis** (CLDR Vietnamese + English catalog) and **26 ASCII 
 | 🈁 | `:japanese_here_button:` | “tại đây” katakana nút tiếng nhật “tại đây” tiếng nhật “tai day” katakana nut tieng nhat “tai day” | button here japanese |
 | 🈷 | `:japanese_monthly_amount_button:` | “số tiền hàng tháng” chữ tượng hình nút tiếng nhật “số tiền hàng tháng” tiếng nhật “so tien hang thang” chu tuong hinh nut tieng nhat “so tien hang thang” | amount button ideograph |
 | 🈵 | `:japanese_no_vacancy_button:` | “hết phòng” chữ tượng hình nút &quot;hết phòng&quot; bằng tiếng nhật nút tiếng nhật “hết phòng” tiếng nhật “het phong” chu tuong hinh nut &quot;het phong&quot; bang tieng nhat | button ideograph japanese |
-| 🈶 | `:japanese_not_free_of_charge_button:` | “không miễn phí” chữ tượng hình nút tiếng nhật “không miễn phí” tiếng nhật “khong mien phi” chu tuong hinh nut tieng nhat “khong mien phi” | button charge free |
+| 🈶 | `:japanese_not_free_of_charge:` | “không miễn phí” chữ tượng hình nút tiếng nhật “không miễn phí” tiếng nhật “khong mien phi” chu tuong hinh nut tieng nhat “khong mien phi” | button charge free |
 | 🈴 | `:japanese_passing_grade_button:` | “vượt cấp” chữ tượng hình nút tiếng nhật “vượt cấp” tiếng nhật “vuot cap” chu tuong hinh nut tieng nhat “vuot cap” | button grade ideograph |
 | 🈲 | `:japanese_prohibited_button:` | “bị cấm” chữ tượng hình nút tiếng nhật “bị cấm” tiếng nhật “bi cam” chu tuong hinh nut tieng nhat “bi cam” | button ideograph japanese |
 | 🈯 | `:japanese_reserved_button:` | “đặt trước” chữ tượng hình nút tiếng nhật “đặt trước” tiếng nhật “dat truoc” chu tuong hinh nut tieng nhat “dat truoc” | button ideograph japanese |
@@ -1409,7 +1409,7 @@ TextVN ships **1477 emojis** (CLDR Vietnamese + English catalog) and **26 ASCII 
 | 🪵 | `:log:` | gỗ gỗ xẻ khúc gỗ | log lumber timber |
 | 🪫 | `:low_battery:` | điện tử năng lượng thấp pin yếu | battery drained electronic |
 | ◡ | `:lower_half_circle:` | nửa hình tròn dưới | circle half lower |
-| ◞ | `:lower_right_quadrant_circular_arc:` | cung tròn góc phần tư phía dưới bên phải | arc circular lower |
+| ◞ | `:lower_right_quadrant_circular:` | cung tròn góc phần tư phía dưới bên phải | arc circular lower |
 | ◊ | `:lozenge:` | hình quả trám hình thoi kim cương | diamond lozenge rhombus |
 | 🫰 | `:lt3:` | bàn tay với ngón trỏ và ngón cái bắt chéo búng tay đắt tiền tiền bạc tình yêu trái tim | &lt;3 crossed expensive |
 | 🛷 | `:luge:` | đi xe trượt tuyết tuyết xe trượt tuyết | luge sled sledge |
@@ -1543,8 +1543,8 @@ TextVN ships **1477 emojis** (CLDR Vietnamese + English catalog) and **26 ASCII 
 | 🐫 | `:two_hump_camel:` | cái bướu con lạc đà động vật lạc đà bactrian lạc đà hai bướu sa mạc | animal bactrian camel |
 | 🆙 | `:up_button:` | dấu nút up! up | button mark up |
 | ◠ | `:upper_half_circle:` | nửa hình tròn trên | circle half upper |
-| ◜ | `:upper_left_quadrant_circular_arc:` | cung tròn góc phần tư phía trên bên trái | arc circular left |
-| ◝ | `:upper_right_quadrant_circular_arc:` | cung tròn góc phần tư phía trên bên phải | arc circular quadrant |
+| ◜ | `:upper_left_quadrant_circular:` | cung tròn góc phần tư phía trên bên trái | arc circular left |
+| ◝ | `:upper_right_quadrant_circular:` | cung tròn góc phần tư phía trên bên phải | arc circular quadrant |
 | ✌ | `:victory_hand:` | chiến thắng chữ v tay tay chiến thắng v | hand peace v |
 | 🇻🇳 | `:vn:` | vietnam co vn quoc ky vietnam co vn quoc ky | vietnam flag vn |
 | 🆚 | `:vs_button:` | đấu với nút vs vs | button versus vs |

@@ -89,7 +89,7 @@ fn qa108_am_emoticon_dung_nghia() {
     assert!(!emoticon_lookup(":o)").unwrap().contains(&"😎"));
 }
 
-/// Biên: shortcode là duy nhất, ASCII thường/số/`_`, độ dài hợp lý để gõ (≤ 40).
+/// Biên: shortcode là duy nhất, ASCII thường/số/`_`, vừa bộ đệm C ABI 32 byte (≤ 31).
 #[test]
 fn qa108_bien_shortcode_hop_le() {
     let mut seen = std::collections::HashSet::new();
@@ -105,10 +105,28 @@ fn qa108_bien_shortcode_hop_le() {
             e.shortcode
         );
         assert!(
-            (1..=40).contains(&e.shortcode.len()),
+            (1..=31).contains(&e.shortcode.len()),
             "độ dài `{}` = {}",
             e.shortcode,
             e.shortcode.len()
         );
     }
+}
+
+/// Dương: emoji phổ biến đứng đầu khi cùng kiểu khớp với nhiều mục khác (`pa` ⇒ 🎉 trước `paperclip`);
+/// âm: khớp đúng toàn bộ shortcode vẫn thắng mục phổ biến (`panda` ⇒ 🐼).
+#[test]
+fn qa108_xep_hang_uu_tien_emoji_pho_bien() {
+    use textvn_core::post::emoji_catalog::search_emojis;
+    let mru = Default::default();
+    assert_eq!(
+        search_emojis("pa", 0xFF, &mru, 9).first().map(|e| e.glyph),
+        Some("🎉")
+    );
+    assert_eq!(
+        search_emojis("panda", 0xFF, &mru, 9)
+            .first()
+            .map(|e| e.glyph),
+        Some("🐼")
+    );
 }

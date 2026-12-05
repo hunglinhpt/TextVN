@@ -13,6 +13,18 @@
 
 > **R2-163 (2026-11-22, vòng audit CI parity):** `ci-macos.yml` có path filter nhưng thiếu `math/**` — trong khi `textvn-math` là dependency của `textvn-core` và được compile vào staticlib macOS (`ffi -> core -> math`), nên một commit sửa math-only (vd `2ddbd771`) KHÔNG kích hoạt ci-macos → gap parity 3 nền tảng. FCA: thêm `"math/**"` vào cả `push` lẫn `pull_request` paths của `ci-macos.yml` (YAML parse ok). Từ commit này, mọi sửa đổi ở `math/` đều chạy đủ gate macOS. Cùng vòng: ci-linux báo `unused dependency textvn-ipc` ở `textvn-cli` (chỉ dùng trong khối `cfg(windows)` của `doctor.rs`) → chuyển sang `[target.'cfg(windows)'.dependencies]`; quét lại cả 4 target (linux, windows-msvc x64, darwin arm64/x64) bằng `cargo +nightly check --workspace --all-targets` không còn warning manifest nào.
 
+## Bản 0.2.107 — Bảng `:` không hiện xa chỗ gõ (QA-108, E154) · shortcode emoji có tên thật · tài liệu người dùng viết lại (DOC-HUMAN-1) (2026-12-05)
+
+| Hạng mục | Bằng chứng |
+|---|---|
+| Nội dung | **QA-108** (claude-opus-7e41b2d9): ảnh chủ repo trong Teams — caret góc dưới-phải ô chat, bảng `:` ở mép trái cửa sổ, đáy bảng trùng đáy cửa sổ ⇒ đúng bước 4 của `caret_anchor` (góc dưới-trái control focus = cả vùng nội dung Chromium) khi `GetTextExt` trả `TS_E_NOLAYOUT` lúc gõ nhanh. Sửa: `emoji_caret_anchor` (caret TSF → caret hệ thống → caret đúng gần nhất cùng cửa sổ ≤ 15 s → ẩn), quyết định ở hàm thuần `emoji_inline::pick_anchor`; bảng Trợ lý giữ `caret_anchor` (R2-125). Kèm: `gen-emoji` dùng tên `tts` CLDR khi từ khoá đầu đã có chủ ⇒ shortcode đánh số 758 → 18, 18 shortcode đổi sang đúng emoji (`:dog:` 🐕, `:bear:` 🐻), shortcode cũ không đánh số giữ nguyên; `emoticons.tsv` nhận glyph; `:(`/`:-(` → 🙁, `-_-` → 😑, `:o)` → 🙂. **DOC-HUMAN-1**: README VI+EN, `docs/user-guide.md`, `docs/TROUBLESHOOTING.md`, 10 mục CHANGELOG 0.2.97–0.2.106 viết lại theo hành vi người dùng (bản gốc: `docs/release/changelog-technical.md`); chuẩn `docs/10-shared/DOC-STYLE.md` + AGENTS.md + B4/B4d |
+| Kiểm chứng | Test P/N/B: `emoji_inline::tests::e154_*` (4), `core/tests/emoji_shortcode_qa108.rs` (5); `readme_numbers` 2/2, `emoji_guide_doc` (EMOJI_GUIDE sinh lại), `mojibake`, `hygiene-docs`, `regression-index` (302 mã), `check-version-sync` 15/15; clippy `-D warnings` sạch `textvn-win-tsf`/`textvn-core`/`xtask`. Không gõ thử trong Teams (luật máy chủ repo: không gõ vào Teams/Zalo) — vị trí bảng kiểm bằng test hàm quyết định; chủ repo xác nhận lại trên máy thật sau khi cài |
+| KPI (B4c/B4d) | `perf/quality/0.2.107.json` (cùng corpus đánh giá với 0.2.106): KSR 12,5 % (VI 13,8 % · EN 9,9 %), precision 40,1 %, nhiễu 890, trợ lý recall 98,0 % FP 0, mã lỗi 300 → 302 (E154, E155), nợ 0, rò rỉ 0 — không KPI nào tụt |
+| CI (B3) | _điền sau_ |
+| Phát hành | _điền sau_ |
+| Homebrew / AUR / approved (B7b-d) | _điền sau_ |
+| Ghi chú giới hạn | Chưa Authenticode/notarization. 18 emoji vẫn mang số (tên `tts` cũng đã có chủ, vd `alien2`). CHANGELOG ≤ 0.2.96 giữ dạng nhật ký kỹ thuật cũ |
+
 ## Bản 0.2.106 — Sửa 8 lỗi giao diện 0.2.105 (QA-106, E147–E150) · chuẩn kiểm định chuyên gia G29 · `--ui-snapshot` · E151 ảnh KPI 0.2.105 · E152 board note (2026-12-04)
 
 | Hạng mục | Bằng chứng |

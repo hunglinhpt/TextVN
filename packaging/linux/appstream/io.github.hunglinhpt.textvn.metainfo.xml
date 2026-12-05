@@ -33,6 +33,11 @@
   </provides>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.2.107" date="2026-12-05">
+      <description>
+        <p>The inline ":" emoji list no longer appears far away from where you are typing in Teams, Edge and other Chromium-based apps: it now follows the real cursor, or the last correct cursor position in the same window, and stays hidden rather than showing in the wrong place. Emoji shortcodes are readable: 758 numbered codes such as ":animal101:" now use real names like ":giraffe:" and ":water_buffalo:", ":dog:" is the dog, and ":(" suggests a sad face. The README, changelog, user guide and troubleshooting guide were rewritten in plain language and brought up to date.</p>
+      </description>
+    </release>
     <release version="0.2.106" date="2026-12-04">
       <description>
         <p>Quality fix release for 0.2.105: the emoji table now shows its details in a full-width row under the grid instead of a cramped side panel (no more cut-off names), and the inline ":" emoji list closes as soon as you click an item and inserts the right emoji. On Windows the settings buttons are evenly sized with their full labels, the "Shortcuts &amp; Dictionary" window shows both tabs with their content, the emoji suggestion checkbox is visible at every DPI, the emoji table scrolls and hovers smoothly, and the tray menu has a single Emoji entry.</p>

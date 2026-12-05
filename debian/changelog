@@ -1,3 +1,14 @@
+textvn (0.2.107-0ppa1) noble; urgency=medium
+
+  * QA-108 (E154): bang goi y emoji ':' khong con hien xa cho go (Teams, Edge,
+    ung dung Electron) — chi neo theo con tro that hoac vi tri dung gan nhat.
+  * Shortcode emoji doc duoc: 758 ma danh so kieu ':animal101:' doi sang ten that
+    (':giraffe:', ':water_buffalo:'); ':dog:' la con cho; ':(' goi y mat buon.
+  * Tai lieu viet lai cho nguoi dung: README, CHANGELOG, huong dan su dung,
+    xu ly su co (VI + EN), kem chuan van phong docs/10-shared/DOC-STYLE.md.
+
+ -- Bui Hung Linh <hunglinhpt@users.noreply.github.com>  Sat, 05 Dec 2026 10:00:00 +0700
+
 textvn (0.2.106-0ppa1) noble; urgency=medium
 
   * QA-106: sua 8 loi giao dien ban 0.2.105 (E147-E150) — hang nut Bang dieu khien

@@ -119,37 +119,9 @@ pub fn place(
     (x, y)
 }
 
-/// Rect màn hình `(left, top, right, bottom)`.
-pub type ScreenRect = (i32, i32, i32, i32);
-/// QA-108 (E154): caret đúng gần nhất — `(hwnd focus, rect, tuổi ms)`.
-pub type CachedAnchor = (isize, ScreenRect, u64);
-
-/// QA-108 (E154): nhớ caret đo được tối đa bao lâu để dùng lại khi ứng dụng tạm không trả vị trí.
-pub const ANCHOR_CACHE_MS: u64 = 15_000;
-
-/// QA-108 (E154): chọn chỗ neo bảng `:`. Chromium/WebView2 (Teams, Edge, Electron) hay trả
-/// "chưa có layout" khi gõ nhanh; trước đây khi đó bảng neo vào góc dưới-trái CẢ cửa sổ ứng dụng
-/// (với Teams là toàn vùng nội dung) nên hiện xa chỗ gõ. Thứ tự: caret vừa đo được → caret đúng
-/// gần nhất của CÙNG cửa sổ focus trong `ANCHOR_CACHE_MS` → không có (adapter ẩn bảng — thà không
-/// hiện còn hơn hiện sai chỗ). `cached = (hwnd focus, anchor, tuổi ms)`; `focus = 0` = không rõ.
-#[must_use]
-pub fn pick_anchor(
-    measured: Option<ScreenRect>,
-    cached: Option<CachedAnchor>,
-    focus: isize,
-) -> Option<ScreenRect> {
-    if measured.is_some() {
-        return measured;
-    }
-    match cached {
-        Some((hwnd, anchor, age_ms))
-            if focus != 0 && hwnd == focus && age_ms <= ANCHOR_CACHE_MS =>
-        {
-            Some(anchor)
-        }
-        _ => None,
-    }
-}
+// QA-108 (E154): quyết định chỗ neo bảng `:` là nguyên lý popup dùng chung (G22) — một nguồn ở
+// `textvn_session::emoji::{pick_anchor, ANCHOR_CACHE_MS}`; adapter chỉ đo caret và gọi.
+pub use textvn_session::emoji::{pick_anchor, CachedAnchor, ScreenRect};
 
 /// Quy đổi DIP → pixel theo DPI (làm tròn).
 #[must_use]
@@ -835,58 +807,6 @@ mod tests {
         let work = (-1920, 0, 0, 1040);
         assert_eq!(place((-500, 100, -490, 120), 200, 100, work), (-500, 122));
         assert_eq!(place((-50, 100, -40, 120), 200, 100, work), (-200, 122));
-    }
-
-    /// QA-108 (E154) dương: đo được caret ⇒ dùng đúng caret đó, bỏ qua bản nhớ cũ (kể cả cùng cửa sổ).
-    #[test]
-    fn e154_duong_caret_do_duoc_luon_thang() {
-        let caret = (950, 440, 951, 470);
-        let old = (10, 300, 11, 330);
-        assert_eq!(pick_anchor(Some(caret), None, 0x10), Some(caret));
-        assert_eq!(
-            pick_anchor(Some(caret), Some((0x10, old, 0)), 0x10),
-            Some(caret)
-        );
-    }
-
-    /// QA-108 (E154) dương: Teams/WebView2 tạm báo "chưa có layout" ⇒ dùng caret đúng gần nhất của
-    /// CÙNG cửa sổ — không neo vào góc dưới-trái cả cửa sổ ứng dụng như trước.
-    #[test]
-    fn e154_duong_app_tam_khong_tra_caret_dung_caret_gan_nhat() {
-        let last = (950, 440, 951, 470);
-        assert_eq!(pick_anchor(None, Some((0x10, last, 120)), 0x10), Some(last));
-    }
-
-    /// QA-108 (E154) âm: không đo được và không có bản nhớ hợp lệ ⇒ KHÔNG hiện (thà không hiện còn
-    /// hơn hiện xa chỗ gõ): khác cửa sổ, không rõ cửa sổ, chưa từng đo.
-    #[test]
-    fn e154_am_khong_co_caret_tin_cay_thi_khong_hien() {
-        let last = (950, 440, 951, 470);
-        assert_eq!(pick_anchor(None, None, 0x10), None);
-        assert_eq!(
-            pick_anchor(None, Some((0x20, last, 10)), 0x10),
-            None,
-            "khác cửa sổ"
-        );
-        assert_eq!(
-            pick_anchor(None, Some((0, last, 10)), 0),
-            None,
-            "không rõ cửa sổ"
-        );
-    }
-
-    /// QA-108 (E154) biên: đúng hạn nhớ vẫn dùng, quá 1 ms là bỏ.
-    #[test]
-    fn e154_bien_han_nho_caret() {
-        let last = (950, 440, 951, 470);
-        assert_eq!(
-            pick_anchor(None, Some((0x10, last, ANCHOR_CACHE_MS)), 0x10),
-            Some(last)
-        );
-        assert_eq!(
-            pick_anchor(None, Some((0x10, last, ANCHOR_CACHE_MS + 1)), 0x10),
-            None
-        );
     }
 
     #[test]

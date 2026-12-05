@@ -15,10 +15,10 @@ hay VNI như với UniKey. Ngoài ra TextVN còn tự nhận ra khi bạn gõ ti
 phím Tab, bắt lỗi chính tả và ngữ pháp ngay khi bạn ngừng tay, và chèn emoji khi bạn gõ dấu `:`.
 Mọi thứ chạy trên máy bạn. Không gửi gì lên mạng, không ghi lại chữ bạn gõ.
 
-Bản mới nhất: **[v0.2.106](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.106)** — sửa 8 lỗi giao diện của
-bản 0.2.105: nút trên Bảng điều khiển đều nhau và không mất chữ, cửa sổ "Gõ tắt & Từ điển" hiện đủ
-hai tab, Bảng Emoji mở nhanh hơn, danh sách emoji khi gõ `:` tắt ngay sau khi chọn. Mọi tệp phát
-hành đều có chữ ký GPG và Sigstore.
+Bản mới nhất: **[v0.2.107](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.107)** — danh sách emoji khi gõ `:`
+không còn hiện xa chỗ gõ trong Teams, Edge và các ứng dụng Electron; shortcode emoji có tên thật
+(`:giraffe:` thay cho `:animal101:`); tài liệu được viết lại cho dễ đọc. Mọi tệp phát hành đều có chữ ký
+GPG và Sigstore.
 
 ---
 
@@ -303,14 +303,14 @@ Chi tiết: [MATH_SCIENCE_GUIDE.md](docs/MATH_SCIENCE_GUIDE.md).
 ## Chất lượng đo được
 
 Mỗi bản phát hành được đo trên cùng một bộ câu kiểm thử. Bản nào làm tụt chỉ số thì không được phát
-hành. Ở bản 0.2.106: gợi ý giúp bớt **12,5 %** số phím (13,8 % với tiếng Việt, 9,9 % với tiếng Anh);
+hành. Ở bản 0.2.107: gợi ý giúp bớt **12,5 %** số phím (13,8 % với tiếng Việt, 9,9 % với tiếng Anh);
 **40,1 %** chữ mờ hiện ra là đúng; Trợ lý phát hiện **98,0 %** lỗi trong bộ lỗi mẫu và báo nhầm
 **0** câu đúng.
 
 <details>
 <summary>Bảng số liệu theo từng bản (sinh tự động bằng <code>cargo xtask quality-trend</code>)</summary>
 
-| KPI | 0.2.96 | 0.2.97 | 0.2.98 | 0.2.103 | 0.2.104 | 0.2.105 | 0.2.106 |
+| KPI | 0.2.96 | 0.2.97 | 0.2.98 | 0.2.103 | 0.2.104 | 0.2.105 | 0.2.107 |
 |---|---|---|---|---|---|---|---|
 | KSR tổng — % phím tiết kiệm / phím cơ sở (`rsi_saved_keys` / `rsi_baseline_keys`) | 7.3% | 7.3% · n/a (corpus đổi) | 7.3% · n/a (corpus đổi) | 7.3% · n/a (corpus đổi) | 12.5% ↑ | 12.5% · n/a (corpus đổi) | 12.5% → |
 | KSR tiếng Việt — % (`rsi_vi_saved` / `rsi_vi_baseline`) | 7.9% | 7.9% · n/a (corpus đổi) | 7.9% · n/a (corpus đổi) | 7.9% · n/a (corpus đổi) | 13.8% ↑ | 13.8% · n/a (corpus đổi) | 13.8% → |
@@ -320,7 +320,7 @@ hành. Ở bản 0.2.106: gợi ý giúp bớt **12,5 %** số phím (13,8 % v�
 | Chấp nhận gợi ý — đếm (Dream RSI `rsi_accepts`) | 395 | 395 · n/a (corpus đổi) | 395 · n/a (corpus đổi) | 395 · n/a (corpus đổi) | 549 ↑ | 549 · n/a (corpus đổi) | 549 → |
 | Trợ lý ngữ pháp — recall % (`assist_detected` / `assist_errors`) | 83.7% | 83.7% → | 83.7% → | 83.7% → | 98.0% ↑ | 98.0% → | 98.0% → |
 | Trợ lý ngữ pháp — FP trên câu sạch (`assist_fp_hard`) | 0 | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → |
-| Mã lỗi đã sửa — đếm (`regression_codes`) | 231 | 256 ↑ | 263 ↑ | 284 ↑ | 289 ↑ | 293 ↑ | 300 ↑ |
+| Mã lỗi đã sửa — đếm (`regression_codes`) | 231 | 256 ↑ | 263 ↑ | 284 ↑ | 289 ↑ | 293 ↑ | 302 ↑ |
 | Nợ hồi quy — đếm (`regression_todo`) | 0 | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → |
 | Rò rỉ tập đánh giá — đếm (`eval_leak`) | 0 | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → |
 
@@ -328,7 +328,7 @@ Ghi chú: `↑` tốt hơn · `↓` xấu hơn · `→` ngang so với cột li�
 
 Lưu ý corpus: `eval_hash` khác giữa các bản liền nhau — các ô `n/a (corpus đổi)` không so được (corpus đánh giá mới = baseline mới cho Dream RSI).
 
-Ẩn 4 bản không khác biệt vượt trội (BIZ-4 — hàng % chênh < 1 điểm, hàng đếm chênh < 10%, FP/nợ/rò rỉ và corpus đánh giá không đổi; `cargo xtask quality-trend --all` để xem đủ): 0.2.99, 0.2.100, 0.2.101, 0.2.102. Mũi tên so với cột hiện liền trước.
+Ẩn 5 bản không khác biệt vượt trội (BIZ-4 — hàng % chênh < 1 điểm, hàng đếm chênh < 10%, FP/nợ/rò rỉ và corpus đánh giá không đổi; `cargo xtask quality-trend --all` để xem đủ): 0.2.99, 0.2.100, 0.2.101, 0.2.102, 0.2.106. Mũi tên so với cột hiện liền trước.
 
 </details>
 
@@ -352,6 +352,7 @@ Kết quả kiểm thử của từng bản: [build-release-report.md](docs/rele
 
 | Phiên bản | Có gì mới |
 |---|---|
+| [0.2.107](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.107) | Danh sách emoji khi gõ `:` không còn hiện xa chỗ gõ trong Teams, Edge và ứng dụng Electron. 758 shortcode đánh số như `:animal101:` có tên thật (`:giraffe:`, `:water_buffalo:`); `:dog:` là 🐕; `:(` gợi ý mặt buồn. README, CHANGELOG, hướng dẫn sử dụng và tài liệu khắc phục sự cố được viết lại. |
 | [0.2.106](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.106) | Sửa 8 lỗi giao diện của 0.2.105: nút trên Bảng điều khiển đều nhau và không còn mất chữ "&"; cửa sổ "Gõ tắt & Từ điển" hiện đủ hai tab; Bảng Emoji mở nhanh hơn, phần chú thích chuyển xuống dòng dưới để không bị cắt chữ; menu khay chỉ còn một mục Bảng Emoji; bấm chọn emoji trong danh sách `:` thì danh sách tắt ngay. |
 | [0.2.105](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.105) | Gõ `:` là có danh sách emoji dưới con trỏ. Bảng Emoji đầy đủ trên cả ba hệ điều hành. Gõ tắt và Từ điển EN gộp vào một cửa sổ hai tab. Trợ lý hiện gợi ý theo nhịp gõ của bạn. |
 | [0.2.104](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.104) | Gợi ý chính xác hơn nhiều: 40 % chữ mờ đúng (trước là 18 %), học cụm 2–4 từ bạn hay gõ, số phím tiết kiệm từ 7,3 % lên 12,5 %. Trợ lý nhận biết thêm các cặp nhầm `s/x`, `ch/tr`, `d/gi/r`, `hỏi/ngã`, `l/n` và phát hiện 98 % lỗi mẫu. Dùng được từ điển Hunspell có sẵn trên máy. Danh mục emoji tăng lên 1.477. |
@@ -436,10 +437,10 @@ whole phrases with the Tab key, flags spelling and grammar mistakes the moment y
 inserts emoji when you type a colon. Everything runs on your computer. Nothing is sent over the
 network and nothing you type is recorded.
 
-Latest release: **[v0.2.106](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.106)** — fixes eight UI
-problems in 0.2.105: Control Panel buttons are evenly sized and no longer lose text, the "Gõ tắt & Từ
-điển" window shows both tabs, the Emoji panel opens faster, and the `:` emoji list closes as soon as you
-pick one. Every release file is signed with GPG and Sigstore.
+Latest release: **[v0.2.107](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.107)** — the `:` emoji list no
+longer appears far from where you type in Teams, Edge and Electron apps; emoji shortcodes have real names
+(`:giraffe:` instead of `:animal101:`); the documentation was rewritten to be easier to read. Every
+release file is signed with GPG and Sigstore.
 
 ---
 
@@ -739,14 +740,14 @@ Details: [MATH_SCIENCE_GUIDE.md](docs/MATH_SCIENCE_GUIDE.md).
 ## Measured quality
 
 Every release is measured on the same set of test sentences, and a release that makes a number worse is
-not shipped. In 0.2.106: suggestions save **12.5%** of keystrokes (13.8% for Vietnamese, 9.9% for
+not shipped. In 0.2.107: suggestions save **12.5%** of keystrokes (13.8% for Vietnamese, 9.9% for
 English); **40.1%** of the ghost text shown is correct; the assistant catches **98.0%** of the sample
 mistakes and flags **0** correct sentences.
 
 <details>
 <summary>Per-release numbers (generated by <code>cargo xtask quality-trend</code>)</summary>
 
-| KPI | 0.2.96 | 0.2.97 | 0.2.98 | 0.2.103 | 0.2.104 | 0.2.105 | 0.2.106 |
+| KPI | 0.2.96 | 0.2.97 | 0.2.98 | 0.2.103 | 0.2.104 | 0.2.105 | 0.2.107 |
 |---|---|---|---|---|---|---|---|
 | Overall KSR — % keystrokes saved / baseline (`rsi_saved_keys` / `rsi_baseline_keys`) | 7.3% | 7.3% · n/a (corpus đổi) | 7.3% · n/a (corpus đổi) | 7.3% · n/a (corpus đổi) | 12.5% ↑ | 12.5% · n/a (corpus đổi) | 12.5% → |
 | Vietnamese KSR — % (`rsi_vi_saved` / `rsi_vi_baseline`) | 7.9% | 7.9% · n/a (corpus đổi) | 7.9% · n/a (corpus đổi) | 7.9% · n/a (corpus đổi) | 13.8% ↑ | 13.8% · n/a (corpus đổi) | 13.8% → |
@@ -756,7 +757,7 @@ mistakes and flags **0** correct sentences.
 | Suggestion accepts — count (Dream RSI `rsi_accepts`) | 395 | 395 · n/a (corpus đổi) | 395 · n/a (corpus đổi) | 395 · n/a (corpus đổi) | 549 ↑ | 549 · n/a (corpus đổi) | 549 → |
 | Grammar assistant — recall % (`assist_detected` / `assist_errors`) | 83.7% | 83.7% → | 83.7% → | 83.7% → | 98.0% ↑ | 98.0% → | 98.0% → |
 | Grammar assistant — FP on clean sentences (`assist_fp_hard`) | 0 | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → |
-| Fixed error codes — count (`regression_codes`) | 231 | 256 ↑ | 263 ↑ | 284 ↑ | 289 ↑ | 293 ↑ | 300 ↑ |
+| Fixed error codes — count (`regression_codes`) | 231 | 256 ↑ | 263 ↑ | 284 ↑ | 289 ↑ | 293 ↑ | 302 ↑ |
 | Regression debt — count (`regression_todo`) | 0 | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → |
 | Eval-set leaks — count (`eval_leak`) | 0 | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → |
 
@@ -764,7 +765,7 @@ Note: `↑` better · `↓` worse · `→` flat vs the previous column (percent 
 
 Corpus note: `eval_hash` differs between adjacent releases — cells marked `n/a (corpus đổi)` are not comparable (a new eval corpus means a new Dream RSI baseline).
 
-Hidden 4 releases without an outstanding difference (BIZ-4 — percent rows changed < 1 point, count rows < 10%, FP/debt/leaks and eval corpus unchanged; `cargo xtask quality-trend --all` shows every release): 0.2.99, 0.2.100, 0.2.101, 0.2.102. Arrows compare with the previous shown column.
+Hidden 5 releases without an outstanding difference (BIZ-4 — percent rows changed < 1 point, count rows < 10%, FP/debt/leaks and eval corpus unchanged; `cargo xtask quality-trend --all` shows every release): 0.2.99, 0.2.100, 0.2.101, 0.2.102, 0.2.106. Arrows compare with the previous shown column.
 
 </details>
 
@@ -788,6 +789,7 @@ Test results for each release: [build-release-report.md](docs/release/build-rele
 
 | Version | What's new |
 |---|---|
+| [0.2.107](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.107) | The `:` emoji list no longer appears far from where you type in Teams, Edge and Electron apps. 758 numbered shortcodes such as `:animal101:` now have real names (`:giraffe:`, `:water_buffalo:`); `:dog:` is 🐕; `:(` suggests a sad face. The README, CHANGELOG, user guide and troubleshooting guide were rewritten. |
 | [0.2.106](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.106) | Fixes eight UI problems in 0.2.105: Control Panel buttons are evenly sized and no longer lose the "&" character; the "Gõ tắt & Từ điển" window shows both tabs; the Emoji panel opens faster and its caption moved to a line below the grid so it is no longer cut off; the tray menu has a single Emoji panel entry; picking an emoji in the `:` list closes the list right away. |
 | [0.2.105](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.105) | Typing `:` shows a list of emoji under the cursor. The full Emoji panel is available on all three systems. Text shortcuts and the English dictionary share one window with two tabs. The assistant shows suggestions at the pace you type. |
 | [0.2.104](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.104) | Much more accurate suggestions: 40% of ghost text is correct (was 18%), the 2–4 word phrases you use are learned, keystroke savings rise from 7.3% to 12.5%. The assistant now recognises `s/x`, `ch/tr`, `d/gi/r`, `hỏi/ngã` and `l/n` mix-ups and catches 98% of sample mistakes. Hunspell dictionaries already on your machine are used. The emoji catalogue grows to 1,477. |

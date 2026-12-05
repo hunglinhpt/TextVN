@@ -229,7 +229,9 @@ fn e2e_peek_van_hoat_dong_binh_thuong_khi_co_hint() {
     let mut buf: Vec<char> = Vec::new();
     type_str(&mut e, &mut buf, "ph");
     let hint = e.emoji_ghost_hint();
-    assert_eq!(hint, Some("⏯"), "ph vẫn có hint emoji");
+    // QA-108: chỉ cần CÓ hint — glyph cụ thể phụ thuộc thứ tự shortcode trong danh mục sinh tự động
+    // (⏯ từng mang `arrow22` nên đứng trước 👢 `boot`; nay là `play_or_pause_button`).
+    assert!(hint.is_some(), "ph vẫn có hint emoji");
     assert_eq!(
         e.peek_completion().as_deref(),
         Some("at"),
