@@ -62,7 +62,15 @@ fn walk(dir: &Path, out: &mut usize) {
                 .any(|ext| name.ends_with(&format!(".{ext}")))
         {
             if let Ok(s) = fs::read_to_string(&p) {
-                *out += count_vi_literals(&s);
+                // Chỉ mã chạy thật: bỏ module test nội tuyến của Rust (thông báo assert không phải chữ giao diện).
+                let prod = if name.ends_with(".rs") {
+                    s.find("#[cfg(test)]\nmod tests")
+                        .or_else(|| s.find("#[cfg(test)]\r\nmod tests"))
+                        .map_or(s.as_str(), |i| &s[..i])
+                } else {
+                    s.as_str()
+                };
+                *out += count_vi_literals(prod);
             }
         }
     }

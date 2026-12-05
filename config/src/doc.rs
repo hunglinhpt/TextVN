@@ -125,6 +125,21 @@ fn insert_nested(map: &mut Map<String, Value>, segs: &[&str], value: Value) {
     }
 }
 
+/// Xoá khoá tại `segs` (không có thì thôi) — AUDIT-110 `apply_changes`.
+fn remove_nested(map: &mut Map<String, Value>, segs: &[&str]) {
+    match segs {
+        [] => {}
+        [last] => {
+            map.remove(*last);
+        }
+        [first, rest @ ..] => {
+            if let Some(Value::Object(m)) = map.get_mut(*first) {
+                remove_nested(m, rest);
+            }
+        }
+    }
+}
+
 impl SettingsDoc {
     /// Tài liệu rỗng (mọi khoá lấy mặc định).
     /// Tài liệu cấu hình (`config.json`) — không phải trạng thái (`state.json`).
@@ -437,7 +452,8 @@ impl SettingsDoc {
     /// AUDIT-110: ghi CHỈ những khoá có giá trị khác giữa `old` và `new` (so tới lá, ở mức JSON nên giữ được
     /// khoá riêng của từng OS). Trước đây khay Windows và app macOS ghi lại TOÀN BỘ cấu hình ở mỗi lần lưu ⇒
     /// tệp người dùng có đủ mọi khoá ⇒ "mặc định của công ty" (`policy.defaults`, chỉ áp khi người dùng chưa
-    /// đặt) không bao giờ có tác dụng. Khoá có trong `old` mà mất ở `new` không bị xoá.
+    /// đặt) không bao giờ có tác dụng. Khoá có trong `old` mà MẤT ở `new` (UI bỏ trường — vd Swift không mã hoá số
+    /// đếm bằng 0 sau "Xóa dữ liệu đã học") ⇒ xoá khỏi tệp.
     pub fn apply_changes(&mut self, old: &Value, new: &Value) {
         fn walk(map: &mut Map<String, Value>, prefix: &mut Vec<String>, old: &Value, new: &Value) {
             match (old, new) {
@@ -446,6 +462,12 @@ impl SettingsDoc {
                         let ov = o.get(k).unwrap_or(&Value::Null);
                         prefix.push(k.clone());
                         walk(map, prefix, ov, nv);
+                        prefix.pop();
+                    }
+                    for k in o.keys().filter(|k| !n.contains_key(*k)) {
+                        prefix.push(k.clone());
+                        let segs: Vec<&str> = prefix.iter().map(String::as_str).collect();
+                        remove_nested(map, &segs);
                         prefix.pop();
                     }
                 }
@@ -585,7 +607,9 @@ mod tests {
         assert!(v.get("macros").is_none());
         assert_eq!(v["config_version"], 1);
         // Biên: lần lưu sau giữ khoá cũ của tệp, chỉ thêm khoá mới đổi.
-        let newer = serde_json::json!({"method":"vni","suggest":{"enabled":true}});
+        // UI luôn truyền bản ĐẦY ĐỦ (cùng bộ khoá) — chỉ `method` đổi.
+        let newer = serde_json::json!({"method":"vni","suggest":{"enabled":true,"emoji_inline":true},
+                                       "non_preedit":true,"macros":[]});
         write_config_changes(&path, &new.to_string(), &newer.to_string()).unwrap();
         let v: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
         assert_eq!(v["method"], "vni");
@@ -596,6 +620,22 @@ mod tests {
         let v2: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
         assert_eq!(v2["method"], "vni");
         assert!(write_config_changes(&path, "{oops", "{}").is_err());
+        // Biên: trường có ở bản cũ mà mất ở bản mới (Swift bỏ số đếm = 0 sau "Xóa dữ liệu đã học") ⇒ xoá khỏi tệp.
+        let with_rsi = serde_json::json!({"style_profile":{"rsi":{"chars_saved":99,"accepts":3}}});
+        let cleared = serde_json::json!({"style_profile":{"rsi":{}}});
+        write_config_changes(
+            &path,
+            &serde_json::json!({}).to_string(),
+            &with_rsi.to_string(),
+        )
+        .unwrap();
+        write_config_changes(&path, &with_rsi.to_string(), &cleared.to_string()).unwrap();
+        let v3: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        assert!(
+            v3["style_profile"]["rsi"].get("chars_saved").is_none(),
+            "{v3}"
+        );
+        assert_eq!(v3["method"], "vni", "khoá khác giữ nguyên");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

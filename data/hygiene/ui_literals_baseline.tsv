@@ -7,5 +7,5 @@ adapters/linux-ibus/src	7
 adapters/linux-settings/src	171
 adapters/macos-app/Sources	162
 adapters/macos-imk/Sources	9
-adapters/windows-tsf/src	312
-tray/src	493
+adapters/windows-tsf/src	62
+tray/src	265

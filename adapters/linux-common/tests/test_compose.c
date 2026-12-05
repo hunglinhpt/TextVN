@@ -97,7 +97,7 @@ static void test_config_sync(void) {
     assert(lc_config_sync(inst, &st, path) == 1);
     assert(st.allow_macro_when_vi_off == 1);
     assert(st.auto_capitalize == 1);
-    assert(st.assist_idle_ms == 300);
+    assert(st.assist_idle_ms == 400 && "giữ giá trị của lần nạp hợp lệ gần nhất (ca E146 đặt 400)");
     ime_instance_free(inst);
     unlink(path);
 }
