@@ -315,3 +315,4 @@
 | E154 | project-common-errors | `test:session/src/emoji.rs::e154_duong_app_tam_khong_tra_caret_dung_caret_gan_nhat` · `test:session/src/emoji.rs::e154_am_khong_co_caret_tin_cay_thi_khong_hien` · `test:core/tests/emoji_shortcode_qa108.rs::qa108_am_khong_con_shortcode_danh_so_hang_loat` · `test:core/tests/emoji_shortcode_qa108.rs::qa108_am_emoticon_dung_nghia` |
 | E155 | project-common-errors | `test:xtask/src/preflight.rs::e155_preflight_gioi_han_luong_bien_dich_tren_may_dev` · `gate:xtask/src/preflight.rs` |
 | E156 | project-common-errors | `test:core/tests/emoji_search_vi_e156.rs::e156_duong_moi_emoji_tim_duoc_bang_tu_khoa_viet_dau_tien` · `test:core/tests/emoji_search_vi_e156.rs::e156_am_chu_thich_khong_lap_cum_khong_thuc_the_xml` · `test:core/tests/emoji_search_vi_e156.rs::e156_bien_chuoi_tim_kiem_co_tran` |
+| E157 | project-common-errors | `test:xtask/src/preflight.rs::e157_preflight_chan_target_dung_chung_giua_worktree` · `gate:xtask/src/preflight.rs` |
