@@ -38,7 +38,7 @@ use std::ffi::{c_char, c_void, CStr, CString};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::slice;
 
-use textvn_config::{parse_config, Config};
+use textvn_config::Config;
 use textvn_core::{Action, Context, Engine, EngineOptions, KeyEvent, Outcome};
 use textvn_strategy::{ResolveInput, Strategy};
 
@@ -440,14 +440,19 @@ pub extern "C" fn ime_instance_new(
 
     let cfg_result: Result<Config, ()> = if config_utf8.is_null() {
         if len == 0 {
-            Ok(Config::default())
+            // ENT-POLICY-1: máy mới (chưa có tệp) vẫn nhận `defaults` + `locked` của chính sách.
+            Ok(guarded(|| textvn_config::policy::effective_config(None))
+                .and_then(Result::ok)
+                .unwrap_or_default())
         } else {
             return IME_ERR_INVALID_ARG;
         }
     } else {
         let bytes = unsafe { slice::from_raw_parts(config_utf8, len) };
         match std::str::from_utf8(bytes) {
-            Ok(s) => guarded(|| parse_config(s)).and_then(Result::ok).ok_or(()),
+            Ok(s) => guarded(|| textvn_config::policy::effective_config(Some(s)))
+                .and_then(Result::ok)
+                .ok_or(()),
             Err(_) => Err(()),
         }
     };
@@ -786,6 +791,32 @@ pub extern "C" fn ime_convert_selection(
     bytes.len() as i32
 }
 
+/// ENT-POLICY-1: các khoá bị chính sách quản trị toàn máy khoá (`a.b\nc`) — Swift/GTK làm mờ mục tương
+/// ứng. Trả số byte (0 = không khoá gì); `IME_ERR_INVALID_ARG` khi `out` NULL / `cap` 0 / không đủ chỗ.
+#[no_mangle]
+pub extern "C" fn ime_policy_locked_keys(out: *mut std::ffi::c_char, cap: usize) -> i32 {
+    if out.is_null() || cap == 0 {
+        return IME_ERR_INVALID_ARG;
+    }
+    // SAFETY: caller cấp `cap` byte ghi được tại `out`.
+    let buf = unsafe { std::slice::from_raw_parts_mut(out.cast::<u8>(), cap) };
+    buf[0] = 0;
+    let Some(text) =
+        guarded(
+            || textvn_config::policy::locked_keys_text(textvn_config::policy::machine_policy()),
+        )
+    else {
+        return IME_ERR_INTERNAL;
+    };
+    let bytes = text.as_bytes();
+    if bytes.len() + 1 > cap {
+        return IME_ERR_INVALID_ARG;
+    }
+    buf[..bytes.len()].copy_from_slice(bytes);
+    buf[bytes.len()] = 0;
+    bytes.len() as i32
+}
+
 /// Config mới không hợp lệ → **giữ config đang chạy** + `IME_ERR_CONFIG`
 /// (P0-3 §1.3 "sai schema → giữ config cũ"; WIN-053).
 #[no_mangle]
@@ -803,7 +834,7 @@ pub extern "C" fn ime_reload_config(inst: *mut ime_instance, cfg: *const u8, len
     let inst = unsafe { &mut *inst };
     let bytes = unsafe { slice::from_raw_parts(cfg, len) };
     let parsed = match std::str::from_utf8(bytes) {
-        Ok(s) => match guarded(|| parse_config(s)) {
+        Ok(s) => match guarded(|| textvn_config::policy::effective_config(Some(s))) {
             Some(r) => r,
             None => return IME_ERR_INTERNAL,
         },
@@ -2632,6 +2663,19 @@ pub extern "C" fn ime_document_report_apply_checked(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// ENT-POLICY-1 âm/biên: đối số rỗng ⇒ IME_ERR_INVALID_ARG; máy không có chính sách ⇒ 0 byte,
+    /// chuỗi rỗng kết thúc NUL (bộ đệm 1 byte vẫn đủ).
+    #[test]
+    fn ent_policy_locked_keys_abi() {
+        assert_eq!(ime_policy_locked_keys(std::ptr::null_mut(), 16), IME_ERR_INVALID_ARG);
+        let mut one = [7 as std::ffi::c_char; 1];
+        assert_eq!(ime_policy_locked_keys(one.as_mut_ptr(), 0), IME_ERR_INVALID_ARG);
+        if textvn_config::policy::machine_policy().locked.is_empty() {
+            assert_eq!(ime_policy_locked_keys(one.as_mut_ptr(), 1), 0);
+            assert_eq!(one[0], 0);
+        }
+    }
     use std::mem::{offset_of, size_of};
 
     /// E116 (SF-14): luật giữ buffer câu khi PASS có marked — cùng một nguồn cho session IMK và Swift cũ.

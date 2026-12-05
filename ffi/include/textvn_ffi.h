@@ -218,6 +218,11 @@ int32_t      ime_emoji_ghost_hint(const ime_instance *inst, char *out, size_t ca
 int32_t      ime_convert_selection(const ime_instance *inst, const char *text_utf8, size_t len,
                                    char *out, size_t cap);
 int32_t      ime_reload_config(ime_instance *inst, const uint8_t *cfg, size_t len);
+/* ENT-POLICY-1: các khoá cấu hình bị chính sách quản trị toàn máy khoá, dạng đường chấm
+ * ("method", "style_profile.enabled"), cách nhau '\n' (+ NUL, tối đa cap byte). Trả số byte;
+ * 0 = máy không có chính sách khoá; IME_ERR_INVALID_ARG khi out NULL/cap 0 hoặc không đủ chỗ.
+ * Bảng cài đặt làm mờ mục tương ứng (bộ gõ luôn áp chính sách khi nạp cấu hình). */
+int32_t      ime_policy_locked_keys(char *out, size_t cap);
 int32_t      ime_suggest(ime_instance *inst, const uint32_t *word, uint32_t word_len,
                          ime_suggest_v1 *out);          /* trả IME_ERR_INTERNAL nếu feature tắt */
 /* Chỉ trả IME_OK khi Ed25519 hợp lệ với data/preset.pub của release. Bản chưa

@@ -97,9 +97,10 @@ struct State {
 }
 
 fn load_config() -> textvn_config::Config {
-    textvn_config::config_path()
-        .and_then(|p| std::fs::read_to_string(p).ok())
-        .and_then(|s| textvn_config::parse_config(&s).ok())
+    // ENT-POLICY-1: người dùng + chính sách quản trị toàn máy (chưa có tệp ⇒ mặc định công ty).
+    let user = textvn_config::config_path().and_then(|p| std::fs::read_to_string(p).ok());
+    textvn_config::policy::effective_config(user.as_deref())
+        .or_else(|_| textvn_config::policy::effective_config(None))
         .unwrap_or_default()
 }
 

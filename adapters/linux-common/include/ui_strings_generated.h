@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // == GENERATED FILE — KHÔNG SỬA TAY ==
-// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0x091c9b7bf3c3f993) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
+// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0x9ca32666695f7529) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
 // Đổi chữ/cài đặt: sửa nguồn TOML rồi chạy lại `cargo xtask gen-ui`; `cargo xtask check-ui` (CI) fail nếu lệch.
 /* Chữ UI & mô hình cài đặt dùng chung Windows/Linux/macOS (G22). Macro chuỗi/giá trị
  * (vd `TV_UI_ABOUT_TAGLINE "\n\n" TV_UI_ABOUT_DETAILS_0`) — không thêm tệp .c vào build. */
@@ -91,6 +91,10 @@
 #define TV_UI_TAB_ENGLISH_WORDS "Từ điển EN"
 
 #define TV_UI_WORDS_WINDOW_TITLE "TextVN - Gõ tắt & Từ điển"
+
+#define TV_UI_POLICY_LOCKED_NOTE "Một số tuỳ chọn do quản trị viên của tổ chức thiết lập và không đổi được."
+
+#define TV_UI_POLICY_LOCKED_TOOLTIP "Do quản trị viên thiết lập"
 
 #define TV_UI_METHOD_VALUES_COUNT 4
 #define TV_UI_METHOD_VALUES_0 "telex"

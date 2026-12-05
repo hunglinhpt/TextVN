@@ -32,7 +32,6 @@ use textvn_session::{
     AssistAction, Caps, Commands, ResetKind, Session, SessionCommand, SessionEvent, TimerId,
 };
 
-use textvn_config::{parse_config, Config};
 use textvn_session::compose::ComposePolicy;
 
 use crate::{IME_ERR_ABI, IME_ERR_CONFIG, IME_ERR_INTERNAL, IME_ERR_INVALID_ARG, IME_OK};
@@ -484,12 +483,14 @@ pub(crate) fn ime_session_new_impl(
     match catch_unwind(AssertUnwindSafe(|| {
         // Config sai ⇒ VẪN tạo session với cấu hình mặc định, trả IME_ERR_CONFIG (như
         // `ime_instance_new` — F0-015, non-fatal).
+        // ENT-POLICY-1: chính sách quản trị toàn máy áp MỘT chỗ (`effective_config`).
+        let fresh = || textvn_config::policy::effective_config(None).unwrap_or_default();
         let (config, status) = if json.is_empty() {
-            (Config::default(), IME_OK)
+            (fresh(), IME_OK)
         } else {
-            match parse_config(json) {
+            match textvn_config::policy::effective_config(Some(json)) {
                 Ok(c) => (c, IME_OK),
-                Err(_) => (Config::default(), IME_ERR_CONFIG),
+                Err(_) => (fresh(), IME_ERR_CONFIG),
             }
         };
         // SF-11/E124: session có engine nhận engine VÀ cài đặt Trợ lý từ MỘT config (`with_config*`).
@@ -930,7 +931,7 @@ pub(crate) fn ime_session_reload_config_impl(
     }
     // Config sai ⇒ giữ cấu hình cũ (P0-3 §1.3).
     match catch_unwind(AssertUnwindSafe(|| {
-        parse_config(text).map(|c| s.session.configure(c))
+        textvn_config::policy::effective_config(Some(text)).map(|c| s.session.configure(c))
     })) {
         // SF-11/E124: engine + Trợ lý theo config mới (`Session::configure`).
         Ok(Ok(())) => IME_OK,

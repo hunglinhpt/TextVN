@@ -23,8 +23,9 @@ pub struct Drive {
 impl Drive {
     /// Session có engine, chính sách TSF, cài đặt Trợ lý theo config.
     pub fn new(config_json: Option<&str>) -> Self {
-        let cfg = config_json
-            .and_then(|j| textvn_config::parse_config(j).ok())
+        // ENT-POLICY-1: cấu hình hiệu lực = người dùng + chính sách quản trị toàn máy.
+        let cfg = textvn_config::policy::effective_config(config_json)
+            .or_else(|_| textvn_config::policy::effective_config(None))
             .unwrap_or_default();
         // E124: engine + Trợ lý từ MỘT config (`Session::with_config`).
         let session = Session::with_config(Caps::none(), ComposePolicy::TSF, cfg);
@@ -36,7 +37,7 @@ impl Drive {
 
     /// Config đổi (tray/IPC) ⇒ nạp lại engine + Trợ lý; config hỏng ⇒ giữ cũ (P0-3 §1.3).
     pub fn reload_config(&mut self, config_json: &str) {
-        if let Ok(cfg) = textvn_config::parse_config(config_json) {
+        if let Ok(cfg) = textvn_config::policy::effective_config(Some(config_json)) {
             self.session.configure(cfg);
         }
     }

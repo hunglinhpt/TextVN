@@ -1143,7 +1143,10 @@ fn create_dialog_controls(parent: HWND, h_instance: HINSTANCE, dpi: i32) {
 #[cfg(windows)]
 fn populate_controls_from_config(hwnd: HWND) {
     with_ctx(|ctx| {
-        let cfg = ctx.svc.config();
+        // ENT-POLICY-1: hiện giá trị HIỆU LỰC — mục bị chính sách quản trị khoá hiện đúng giá trị
+        // công ty đặt (bộ gõ luôn áp chính sách khi nạp cấu hình, `textvn_config::policy`).
+        let policy = textvn_config::policy::machine_policy();
+        let cfg = textvn_config::policy::effective_from_config(&ctx.svc.config(), policy);
 
         let method_idx = match cfg.method {
             Method::Telex => 0,
@@ -1195,7 +1198,45 @@ fn populate_controls_from_config(hwnd: HWND) {
         };
         send_dlg_msg(hwnd, ID_COMBO_ASSIST_MODE, CB_SETCURSEL, assist_mode_idx, 0);
         set_assist_hint(hwnd, assist_mode_idx);
+        apply_policy_locks(hwnd, policy);
     });
+}
+
+/// ENT-POLICY-1: control ↔ khoá cấu hình — mục bị khoá bị vô hiệu hoá (hiện mờ).
+#[cfg_attr(not(windows), allow(dead_code))]
+const POLICY_CONTROLS: &[(isize, &str)] = &[
+    (ID_COMBO_METHOD, "method"),
+    (ID_COMBO_CHARSET, "output_charset"),
+    (ID_RAD_DIACRITIC_NEW, "diacritic_style"),
+    (ID_RAD_DIACRITIC_OLD, "diacritic_style"),
+    (ID_CHK_AUTO_RESTORE, "auto_restore_english"),
+    (ID_CHK_FREE_MARKING, "free_marking"),
+    (ID_CHK_AUTO_CAPITALIZE, "auto_capitalize"),
+    (ID_CHK_QUICK_TELEX, "quick_telex"),
+    (ID_CHK_MACRO_WHEN_OFF, "allow_macro_when_vi_off"),
+    (ID_CHK_SUGGEST, "suggest.enabled"),
+    (ID_CHK_EMOJI_INLINE, "suggest.emoji_inline"),
+    (ID_CHK_MATH, "math.enabled"),
+    (ID_CHK_STYLE, "style_profile.enabled"),
+    (ID_COMBO_ASSIST_MODE, "assist.mode"),
+    (ID_CHK_SHOW_ON_STARTUP, "show_dialog_on_startup"),
+];
+
+#[cfg(windows)]
+fn apply_policy_locks(hwnd: HWND, policy: &textvn_config::policy::Policy) {
+    if policy.locked.is_empty() {
+        return;
+    }
+    for &(id, key) in POLICY_CONTROLS {
+        if let Ok(h) = unsafe { GetDlgItem(Some(hwnd), id as i32) } {
+            let _ = unsafe { EnableWindow(h, !policy.is_locked(key)) };
+        }
+    }
+    let title = w(&format!(
+        "TextVN - Bảng điều khiển ({})",
+        crate::ui_strings_generated::POLICY_LOCKED_TOOLTIP.to_lowercase()
+    ));
+    let _ = unsafe { SetWindowTextW(hwnd, PCWSTR(title.as_ptr())) };
 }
 
 /// Đồng bộ lại bảng điều khiển (nếu đang mở) sau khi trạng thái đổi từ nơi khác —
@@ -2815,6 +2856,33 @@ fn advice_for_failure(exit_code: i32, detail: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    /// ENT-POLICY-1: mọi khoá trong `POLICY_CONTROLS` là khoá thật của `config.v1` — khoá nó trong
+    /// chính sách cho ra cấu hình hợp lệ và `is_locked` nhận đúng (đổi tên trường mà quên bảng ⇒ đỏ).
+    #[test]
+    fn ent_policy_bang_control_khop_schema() {
+        let schema = include_str!("../../schemas/config.v1.schema.json");
+        for &(_, key) in POLICY_CONTROLS {
+            let leaf = key.rsplit('.').next().unwrap();
+            assert!(
+                schema.contains(&format!("\"{leaf}\"")),
+                "khoá `{key}` không có trong schema"
+            );
+            let mut nested = String::from("true");
+            for part in key.split('.').rev() {
+                nested = format!("{{\"{part}\": {nested}}}");
+            }
+            let p = textvn_config::policy::Policy {
+                locked: serde_json::from_str::<serde_json::Value>(&nested)
+                    .unwrap()
+                    .as_object()
+                    .unwrap()
+                    .clone(),
+                defaults: Default::default(),
+            };
+            assert!(p.is_locked(key), "{key}");
+        }
+    }
+
     use super::*;
 
     #[test]

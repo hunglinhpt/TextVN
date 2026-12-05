@@ -14,6 +14,7 @@ use std::collections::BTreeMap;
 pub mod crash;
 pub mod doc;
 pub mod macro_text;
+pub mod policy;
 pub mod sandbox;
 
 pub use doc::{DocError, DocKind, SettingsDoc};

@@ -52,7 +52,7 @@ mod hook_app {
     static HOOK_MAIN_THREAD_ID: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 
     fn sync_math_flags_from_json(json: &str) {
-        if let Ok(cfg) = textvn_config::parse_config(json) {
+        if let Ok(cfg) = textvn_config::policy::effective_config(Some(json)) {
             GLOBAL_MATH_ENABLED.store(cfg.math.enabled, Ordering::Release);
             GLOBAL_MATH_ALTGR.store(cfg.math.altgr_enabled, Ordering::Release);
         }

@@ -1,0 +1,193 @@
+# Triển khai TextVN cho doanh nghiệp
+
+Tài liệu cho quản trị viên IT: cài TextVN hàng loạt và đặt chính sách chung cho cả tổ chức trên
+Windows, macOS và Linux.
+
+TextVN không kết nối mạng, không có máy chủ quản lý riêng. Bạn triển khai bằng công cụ sẵn có (Intune,
+SCCM, Group Policy, Jamf, Ansible…) và điều khiển hành vi bằng **một tệp chính sách** đặt trên từng máy.
+
+---
+
+## 1. Cài đặt hàng loạt
+
+### Windows
+
+Dùng bộ cài **cho cả máy** `TextVN-setup-<phiên bản>-windows-x64-machine.exe` (Program Files, mọi tài
+khoản dùng được). Máy ARM64 dùng bản `windows-arm64`.
+
+| Việc | Lệnh |
+|---|---|
+| Cài im lặng | `TextVN-setup-<phiên bản>-windows-x64-machine.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART` |
+| Gỡ im lặng | `"%ProgramFiles%\TextVN\unins000.exe" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART` |
+| Kiểm tra đã cài | tệp `%ProgramFiles%\TextVN\TextVN.exe` tồn tại (phiên bản tệp = phiên bản TextVN) |
+
+- Bộ cài trả mã thoát 0 khi đã chép đủ tệp. Bộ gõ được đăng ký cho từng người dùng ở lần đầu họ đăng nhập
+  và TextVN khởi động.
+- **Microsoft Intune**: đóng gói bộ cài thành *Win32 app* (`IntuneWinAppUtil.exe`), dùng lệnh cài/gỡ ở
+  trên, quy tắc phát hiện là tệp `TextVN.exe` ở trên.
+- **Configuration Manager (SCCM/MECM)**: tạo *Application* kiểu *Script Installer* với cùng lệnh và quy tắc.
+- **Group Policy**: TextVN không có gói MSI. Dùng *Computer Startup Script* chạy lệnh cài im lặng, hoặc
+  phân phối qua Intune/SCCM.
+- **Microsoft Store**: `winget install --id 9NV2R7JNNFGK -s msstore`. Store tự cập nhật.
+
+### macOS
+
+Bộ cài `TextVN-mac-v<phiên bản>.pkg` cài được cho toàn máy:
+
+```bash
+sudo installer -pkg TextVN-mac-v<phiên bản>.pkg -target /
+```
+
+Với Jamf Pro, Kandji, Intune for Mac: tải `.pkg` lên làm gói cài. Kịch bản sau cài tự đăng ký bộ gõ cho
+người dùng đang đăng nhập. Người dùng vẫn cần thêm TextVN một lần trong System Settings → Keyboard → Input
+Sources (macOS không cho phần mềm tự thêm nguồn nhập).
+
+### Linux
+
+```bash
+tar xzf TextVN-<phiên bản>-linux-x86_64.tar.gz
+cd TextVN-<phiên bản>-linux-x86_64
+sudo ./install.sh --system --install-deps
+```
+
+`--system` cài vào `/usr` cho mọi tài khoản; `--install-deps` tự cài gói phụ thuộc không hỏi. Dùng được
+trong Ansible, Puppet, Salt hoặc kịch bản cloud-init. Trên Ubuntu/Debian có thể dùng PPA
+`ppa:hunglinhpt/textvn` để cập nhật bằng `apt`.
+
+---
+
+## 2. Chính sách quản trị
+
+Chính sách là một tệp `policy.json` đặt ở vị trí toàn máy. Người dùng thường không sửa được tệp này.
+
+| Hệ điều hành | Đường dẫn |
+|---|---|
+| Windows | `%ProgramData%\TextVN\policy.json` |
+| macOS | `/Library/Application Support/TextVN/policy.json` |
+| Linux | `/etc/textvn/policy.json` |
+
+```json
+{
+  "policy_version": 1,
+  "locked": {
+    "style_profile": { "enabled": false },
+    "method": "telex",
+    "output_charset": "unicode_precomposed"
+  },
+  "defaults": {
+    "suggest": { "enabled": true },
+    "assist": { "mode": "highlight" }
+  }
+}
+```
+
+- **`locked`**: giá trị bắt buộc. Người dùng không đổi được; trên Bảng điều khiển các mục này hiện mờ và
+  tiêu đề cửa sổ ghi "(do quản trị viên thiết lập)".
+- **`defaults`**: giá trị ban đầu cho người dùng chưa tự chọn. Người dùng vẫn đổi được.
+- Khoá dùng đúng tên trong tệp cấu hình của TextVN
+  ([schema](../schemas/config.v1.schema.json)), lồng nhau như ví dụ.
+- Tệp hỏng, sai `policy_version` hoặc đặt giá trị không hợp lệ: TextVN **bỏ qua cả tệp** để người dùng vẫn
+  gõ được, và `doctor` báo `W_POLICY_INVALID`.
+- Chính sách có hiệu lực khi TextVN và các ứng dụng khởi động lại, thường là ở lần đăng nhập kế tiếp.
+
+### Ví dụ hay dùng
+
+| Mục đích | Đặt trong `locked` |
+|---|---|
+| Không lưu dữ liệu tự học trên máy | `"style_profile": { "enabled": false }` |
+| Cố định kiểu gõ Telex, bảng mã Unicode | `"method": "telex", "output_charset": "unicode_precomposed"` |
+| Tắt Trợ lý ngữ pháp | `"assist": { "mode": "off" }` |
+| Tắt gợi ý emoji khi gõ `:` | `"suggest": { "emoji_inline": false }` |
+| Tắt gõ công thức Math & Science | `"math": { "enabled": false }` |
+| Không mở Bảng điều khiển khi khởi động | `"show_dialog_on_startup": false` |
+
+### Đặt tệp chính sách
+
+**Windows (PowerShell, chạy bằng quyền SYSTEM hoặc admin — Intune *Platform script*, SCCM, Startup
+Script):**
+
+```powershell
+$dir = Join-Path $env:ProgramData 'TextVN'
+New-Item -ItemType Directory -Force -Path $dir | Out-Null
+# Chỉ Administrators/SYSTEM được ghi; người dùng chỉ đọc. Bỏ kế thừa để người dùng không
+# tự tạo hay thay tệp trong thư mục (ProgramData mặc định cho người dùng tạo tệp).
+icacls $dir /inheritance:r /grant:r 'Administrators:(OI)(CI)F' 'SYSTEM:(OI)(CI)F' 'Users:(OI)(CI)RX' | Out-Null
+Set-Content -Path (Join-Path $dir 'policy.json') -Encoding utf8 -Value @'
+{ "policy_version": 1, "locked": { "style_profile": { "enabled": false } } }
+'@
+```
+
+Với Group Policy Preferences, dùng *Files* để chép tệp và *Folder* + kịch bản `icacls` như trên.
+
+**macOS (Jamf *Script* hoặc gói `.pkg` riêng):**
+
+```bash
+sudo mkdir -p "/Library/Application Support/TextVN"
+sudo tee "/Library/Application Support/TextVN/policy.json" >/dev/null <<'EOF'
+{ "policy_version": 1, "locked": { "style_profile": { "enabled": false } } }
+EOF
+sudo chown -R root:wheel "/Library/Application Support/TextVN"
+sudo chmod 755 "/Library/Application Support/TextVN"
+sudo chmod 644 "/Library/Application Support/TextVN/policy.json"
+```
+
+**Linux (Ansible):**
+
+```yaml
+- name: TextVN policy
+  ansible.builtin.copy:
+    dest: /etc/textvn/policy.json
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      { "policy_version": 1, "locked": { "style_profile": { "enabled": false } } }
+```
+
+### Kiểm tra
+
+Chạy trên máy người dùng: `textvn-cli doctor` (Windows) hoặc `textvn doctor` (Linux). Dòng `config` cho
+biết chính sách đang áp, ví dụ `hợp lệ · chính sách quản trị: 1 mục khoá (style_profile.enabled)`.
+
+---
+
+## 3. Riêng tư và bảo mật
+
+- TextVN không gửi dữ liệu ra mạng và không ghi lại phím gõ. Không cần mở tường lửa.
+- Dữ liệu tự học nằm trong hồ sơ người dùng (`%APPDATA%\TextVN`, `~/Library/Application Support/TextVN`,
+  `~/.config/TextVN`). Khoá `style_profile.enabled = false` để không lưu gì.
+- Kênh giao tiếp nội bộ giữa bộ gõ và khay chỉ mở cho đúng người dùng đó, không nhận kết nối từ máy khác.
+- Trên Windows Server/Remote Desktop, mỗi phiên đăng nhập có kênh riêng; nhiều người dùng cùng lúc không
+  ảnh hưởng nhau.
+- Kiểm tra tính toàn vẹn tệp tải về: [signing.md](release/signing.md). Bản Windows tải từ GitHub chưa có
+  chữ ký Authenticode; bản Microsoft Store do Microsoft ký.
+
+---
+
+# English
+
+## Enterprise deployment
+
+**Install silently.** Windows: `TextVN-setup-<version>-windows-x64-machine.exe /VERYSILENT
+/SUPPRESSMSGBOXES /NORESTART` (uninstall: `"%ProgramFiles%\TextVN\unins000.exe" /VERYSILENT`, detection:
+`%ProgramFiles%\TextVN\TextVN.exe`). Package it as an Intune Win32 app or an SCCM Script Installer; there
+is no MSI, so with Group Policy use a computer startup script. macOS: `sudo installer -pkg
+TextVN-mac-v<version>.pkg -target /` (Jamf, Kandji, Intune for Mac). Linux: `sudo ./install.sh --system
+--install-deps` (Ansible, Puppet, Salt) or the Ubuntu/Debian PPA.
+
+**Policy.** Put a `policy.json` at a machine-wide, admin-only location: `%ProgramData%\TextVN\policy.json`
+(Windows), `/Library/Application Support/TextVN/policy.json` (macOS), `/etc/textvn/policy.json` (Linux).
+`locked` values are enforced and shown greyed out in the Control Panel; `defaults` apply only to users who
+have not chosen a value. Keys follow the TextVN [configuration schema](../schemas/config.v1.schema.json).
+An invalid file is ignored as a whole (typing keeps working) and `doctor` reports `W_POLICY_INVALID`.
+Changes take effect when TextVN and apps restart, usually at the next sign-in.
+
+**Protect the folder on Windows.** `ProgramData` lets ordinary users create files, so the deployment script
+must reset the folder permissions (the `icacls` line in the PowerShell example above) to keep users from
+replacing the policy.
+
+**Verify** with `textvn-cli doctor` / `textvn doctor`: the `config` line lists the locked keys.
+
+**Privacy and security.** No network traffic, no keystroke logging, per-user IPC that refuses remote
+clients, one IPC channel per Remote Desktop session. Set `style_profile.enabled` to `false` to keep no
+learning data on disk.
