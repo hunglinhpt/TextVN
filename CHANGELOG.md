@@ -19,6 +19,85 @@ releases 0.2.96 and older keep their original technical format.*
 ---
 
 
+## [0.2.109] — 2026-12-05
+
+Bản dành cho doanh nghiệp: quản trị viên đặt cấu hình chung cho mọi máy bằng một tệp chính sách. Kèm theo, các
+bảng nổi hiện đúng kích thước khi máy có hai màn hình khác tỉ lệ, và tài liệu có ảnh giao diện thật.
+
+### Mới
+
+- **Chính sách quản trị cho doanh nghiệp.** Quản trị viên đặt tệp `policy.json` ở thư mục chung của máy
+  (`%ProgramData%\TextVN\` trên Windows, `/Library/Application Support/TextVN/` trên macOS, `/etc/textvn/` trên
+  Linux) để **khoá** một số tuỳ chọn, ví dụ luôn gõ Telex hoặc tắt tự học, hoặc đặt **giá trị mặc định** mà nhân
+  viên vẫn đổi được. Mục bị khoá hiện mờ trong Bảng điều khiển, tiêu đề cửa sổ ghi "(do quản trị viên thiết
+  lập)". Tệp hỏng thì TextVN bỏ qua và gõ như thường. Lệnh `doctor` liệt kê các mục đang bị khoá. Không cần máy
+  chủ, TextVN vẫn không kết nối mạng.
+- **Hướng dẫn triển khai doanh nghiệp** ([enterprise-deployment.md](docs/enterprise-deployment.md)): cài im lặng
+  bằng Intune, Configuration Manager, Group Policy, Jamf, Kandji, Ansible, Puppet, Salt; mẫu chính sách hay dùng;
+  cách kiểm tra trên từng máy.
+- **README và hướng dẫn sử dụng có ảnh giao diện thật**: Bảng điều khiển, Gõ tắt, Từ điển EN, Bảng Emoji, chữ mờ
+  gợi ý, danh sách emoji khi gõ `:`, bảng Trợ lý ngữ pháp, Bảng điều khiển khi công ty khoá cài đặt.
+
+### Sửa lỗi
+
+- Máy có hai màn hình khác tỉ lệ (ví dụ laptop 200 % và màn hình ngoài 100 %): Bảng Emoji, danh sách `:` và bảng
+  Trợ lý có lúc hiện to gấp đôi, nội dung dồn vào một góc. Nay bảng luôn khớp tỉ lệ của màn hình đang hiện.
+  (E158)
+- Dòng chú thích Bảng Emoji ghi tiếng Anh khó hiểu (😂 "crying face feels"). Nay ghi tên chuẩn "face with tears
+  of joy". Dòng hướng dẫn cuối bảng không còn dấu `` ` `` thừa. (E160)
+- Khoá "tắt tự học" bằng chính sách có hiệu lực ngay cả với người chưa từng chọn bật hay tắt.
+
+### Dành cho người phát triển
+
+- `textvn-config::policy` là nguồn duy nhất cho chính sách; mọi đường nạp cấu hình trên 3 hệ điều hành đi qua
+  `effective_config`. C ABI mới: `ime_policy_locked_keys`, `ime_policy_is_locked`, `ime_policy_display_json`.
+- Ảnh tài liệu sinh lại bằng `scripts/doc-images.ps1`; test `core/tests/doc_images.rs` chặn tài liệu thiếu ảnh
+  hoặc ảnh thừa (E159). Tài liệu người dùng không dùng đại từ `nó`, có test chặn (E161).
+- Preflight từ chối thư mục build dùng chung giữa các worktree (E157).
+
+Chất lượng: tiết kiệm 12,5 % số phím, 40,1 % chữ mờ đúng, Trợ lý phát hiện 98,0 % lỗi mẫu và 0 báo nhầm —
+không chỉ số nào tụt.
+
+**English**
+
+A release for organisations: IT can set shared settings for every computer with one policy file. Popups now have
+the right size on PCs with two monitors at different scaling, and the documentation has real screenshots.
+
+### New
+
+- **Admin policy for organisations.** IT places a `policy.json` in the machine-wide folder
+  (`%ProgramData%\TextVN\` on Windows, `/Library/Application Support/TextVN/` on macOS, `/etc/textvn/` on Linux)
+  to **lock** options, for example always Telex or self-learning off, or to set **defaults** that staff can
+  still change. Locked options are greyed out in the Control Panel and the window title says "(do quản trị viên
+  thiết lập)" (set by your administrator). A broken file is ignored and typing keeps working. `doctor` lists the
+  locked options. No server is needed and TextVN still never connects to the network.
+- **Enterprise deployment guide** ([enterprise-deployment.md](docs/enterprise-deployment.md)): silent installs
+  with Intune, Configuration Manager, Group Policy, Jamf, Kandji, Ansible, Puppet, Salt; common policy examples;
+  how to check each machine.
+- **The README and user guide include real screenshots**: Control Panel, Shortcuts, EN Dictionary, Emoji panel,
+  faded suggestions, the emoji list when typing `:`, the grammar assistant panel, and the Control Panel with
+  company-locked settings.
+
+### Fixed
+
+- PCs with two monitors at different scaling (for example a 200 % laptop with a 100 % external screen): the
+  Emoji panel, the `:` list and the assistant panel were sometimes twice too big with the content in one
+  corner. They now always match the scaling of the screen they appear on. (E158)
+- The Emoji panel caption showed hard-to-read English (😂 "crying face feels"). It now shows the standard name
+  "face with tears of joy". The help line at the bottom no longer shows stray `` ` `` characters. (E160)
+- Locking "self-learning off" through a policy takes effect even for users who never chose on or off.
+
+### For developers
+
+- `textvn-config::policy` is the single source for policies; every config load path on the 3 OSes goes through
+  `effective_config`. New C ABI: `ime_policy_locked_keys`, `ime_policy_is_locked`, `ime_policy_display_json`.
+- Doc screenshots are regenerated with `scripts/doc-images.ps1`; `core/tests/doc_images.rs` blocks docs without
+  images or with unused images (E159). User docs avoid the Vietnamese pronoun `nó`, with a test (E161).
+- Preflight refuses a build folder shared between worktrees (E157).
+
+Quality: 12.5% keystrokes saved, 40.1% of ghost text correct, the assistant catches 98.0% of sample mistakes
+with 0 false alarms — no metric went down.
+
 ## [0.2.108] — 2026-12-05
 
 Bản sửa sau một lượt rà soát toàn hệ thống: tìm emoji bằng tiếng Việt chạy lại đầy đủ, dòng chú thích
@@ -5044,6 +5123,7 @@ git push origin v0.1.0
 ```
 
 [Unreleased]: https://github.com/hunglinhpt/TextVN/compare/v0.2.91...HEAD
+[0.2.109]: https://github.com/hunglinhpt/TextVN/compare/v0.2.108...v0.2.109
 [0.2.108]: https://github.com/hunglinhpt/TextVN/compare/v0.2.107...v0.2.108
 [0.2.107]: https://github.com/hunglinhpt/TextVN/compare/v0.2.106...v0.2.107
 [0.2.106]: https://github.com/hunglinhpt/TextVN/compare/v0.2.105...v0.2.106
