@@ -1,15 +1,16 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Ảnh tài liệu (README, hướng dẫn sử dụng, hướng dẫn doanh nghiệp) — chụp lại từ giao diện THẬT của bản đang
-# build (chủ repo 2026-12-05: tài liệu tính năng phải có hình, đúng giao diện hiện tại).
+# Doc screenshots (README, user guide, enterprise guide) - recaptured from the REAL UI of the current build
+# (owner 2026-12-05: feature docs must have pictures of the current UI; E159). ASCII only (G7/E32).
 #
 #   powershell -NoProfile -ExecutionPolicy Bypass -File scripts/doc-images.ps1
 #
-# - Bảng điều khiển, "Gõ tắt & Từ điển", Bảng Emoji: `TextVN.exe --ui-snapshot` (cấu hình tạm mặc định).
-# - Chữ mờ gợi ý, danh sách `:`, Trợ lý ngữ pháp: `examples/doc_snapshot.rs` (phiên gõ thật, câu mẫu cố định,
-#   cửa sổ soạn thảo riêng — không gõ vào ứng dụng nào, không chụp màn hình).
-# - Bảng điều khiển khi có chính sách doanh nghiệp: đặt `%ProgramData%\TextVN\policy.json` MẪU trong lúc chụp
-#   rồi xoá; máy đã có chính sách thật ⇒ bỏ qua ảnh này (không đụng tệp của quản trị viên).
-# G8: chỉ cấu hình mặc định + câu mẫu, không có dữ liệu người dùng.
+# - Control Panel, "Go tat & Tu dien", Emoji panel: `TextVN.exe --ui-snapshot` (temporary default config).
+# - Faded suggestion, `:` emoji list, grammar assistant: `examples/doc_snapshot.rs` (real session, fixed sample
+#   sentences, its own editor window - never types into other apps, never captures the screen).
+# - Control Panel with an enterprise policy: writes a SAMPLE `%ProgramData%\TextVN\policy.json` while
+#   capturing, then deletes it; if the machine already has a real policy the image is skipped (never touches
+#   the administrator's file).
+# G8: default config + sample sentences only, no user data.
 param(
     [string]$Out = (Join-Path $PSScriptRoot "..\docs\images")
 )
@@ -20,9 +21,9 @@ Add-Type -AssemblyName System.Drawing
 Push-Location $root
 try {
     cargo build -j 2 -p textvn-tray
-    if ($LASTEXITCODE -ne 0) { throw "build textvn-tray lỗi" }
+    if ($LASTEXITCODE -ne 0) { throw "build textvn-tray failed" }
     cargo build -j 2 -p textvn-win-tsf --example doc_snapshot
-    if ($LASTEXITCODE -ne 0) { throw "build doc_snapshot lỗi" }
+    if ($LASTEXITCODE -ne 0) { throw "build doc_snapshot failed" }
 } finally { Pop-Location }
 
 $target = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { Join-Path $root "target" }
@@ -32,26 +33,25 @@ $tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("textvn-doc-images-" + [guid
 New-Item -ItemType Directory -Force $tmp, $Out | Out-Null
 
 function Invoke-Snap([string]$exe, [string[]]$argv) {
-    $p = Start-Process -FilePath $exe -ArgumentList $argv -Wait -PassThru -NoNewWindow
-    return $p
+    Start-Process -FilePath $exe -ArgumentList $argv -Wait -PassThru -NoNewWindow | Out-Null
 }
 
-Invoke-Snap $tray @("--ui-snapshot", "$tmp\ui") | Out-Null
-Invoke-Snap $feat @("$tmp\feat") | Out-Null
+Invoke-Snap $tray @("--ui-snapshot", "$tmp\ui")
+Invoke-Snap $feat @("$tmp\feat")
 
 $policyDir = Join-Path $env:ProgramData "TextVN"
 $policy = Join-Path $policyDir "policy.json"
 if (Test-Path $policy) {
-    Write-Host "bỏ qua ảnh chính sách: máy đã có $policy"
+    Write-Host "skip policy image: $policy already exists on this machine"
 } else {
     New-Item -ItemType Directory -Force $policyDir | Out-Null
     '{"policy_version":1,"locked":{"method":"telex","assist":{"mode":"off"},"style_profile":{"enabled":false},"suggest":{"emoji_inline":false}}}' |
         Set-Content -Encoding ascii $policy
-    try { Invoke-Snap $tray @("--ui-snapshot", "$tmp\policy") | Out-Null }
+    try { Invoke-Snap $tray @("--ui-snapshot", "$tmp\policy") }
     finally { Remove-Item $policy -Force }
 }
 
-# tệp chụp → tên trong docs/images
+# capture file -> name in docs/images
 $map = [ordered]@{
     "ui\settings.bmp"            = "bang-dieu-khien.png"
     "ui\words-tab0-macros.bmp"   = "go-tat.png"
@@ -67,7 +67,7 @@ foreach ($k in $map.Keys) {
     $src = Join-Path $tmp $k
     if (-not (Test-Path $src)) {
         if ($k -like "policy\*" -and (Test-Path $policy)) { continue }
-        Write-Host "THIẾU $k"; $missing++; continue
+        Write-Host "MISSING $k"; $missing++; continue
     }
     $img = [System.Drawing.Image]::FromFile($src)
     try { $img.Save((Join-Path $Out $map[$k]), [System.Drawing.Imaging.ImageFormat]::Png) }
