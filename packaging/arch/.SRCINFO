@@ -16,6 +16,6 @@ pkgbase = textvn
 	optdepends = ibus: engine IBus (GNOME và các desktop dùng IBus)
 	optdepends = fcitx5: addon Fcitx5 (KDE/Plasma và các desktop dùng Fcitx5)
 	source = textvn-0.2.109.tar.gz::https://github.com/hunglinhpt/TextVN/archive/refs/tags/v0.2.109.tar.gz
-	sha256sums = b7b3e714ddb4882421e2f1e64e0d6082f753f134f9504a42130479839844dd15
+	sha256sums = 1cb28663ab5cf76f2332de193fe60d6537dd994cd4218dd9dc6e10f8b3bc4b8b
 
 pkgname = textvn
