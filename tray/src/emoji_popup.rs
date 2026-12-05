@@ -82,6 +82,8 @@ impl TrayEmojiState {
         self.picker.is_open()
     }
 
+    /// Bảng nhẹ 8×5 (GRID) — chỉ còn cho test hình học; khay luôn mở bảng đầy đủ (QA-107 #2).
+    #[cfg(test)]
     pub fn open(&mut self) {
         self.browser = false;
         self.picker = EmojiPicker::new(PickerLayout::GRID);
@@ -558,13 +560,13 @@ mod win {
     /// chỉ còn MỘT mục "Bảng Emoji (Ctrl+Alt+E)" và nó (cùng Ctrl+Alt+E từ hook) mở BẢNG ĐẦY ĐỦ —
     /// bản 0.2.105 có hai mục (bảng nhẹ 8×5 + bảng đầy đủ) gây rối.
     pub fn toggle_tray_emoji_popup() {
-        toggle_with(true, None)
+        toggle_with(None)
     }
 
     /// `--ui-snapshot`: mở Bảng Emoji neo tại `(x, y)` (giữa Bảng điều khiển) thay vì con trỏ chuột ⇒ ảnh tài
     /// liệu cùng màn hình, cùng DPI với các ảnh khác, không phụ thuộc chỗ đặt chuột.
     pub(crate) fn snapshot_open_browser_at(x: i32, y: i32) {
-        toggle_with(true, Some(POINT { x, y }))
+        toggle_with(Some(POINT { x, y }))
     }
 
     /// QA-106 `--ui-snapshot`: HWND bảng Emoji đang hiện.
@@ -577,7 +579,7 @@ mod win {
         })
     }
 
-    fn toggle_with(browser: bool, anchor: Option<POINT>) {
+    fn toggle_with(anchor: Option<POINT>) {
         POPUP.with(|cell| {
             let mut slot = cell.borrow_mut();
             if slot.is_none() {
@@ -600,11 +602,8 @@ mod win {
                 }
                 return;
             }
-            if browser {
-                p.state.open_browser();
-            } else {
-                p.state.open();
-            }
+            // QA-107 #2: khay chỉ còn Bảng Emoji đầy đủ (bảng nhẹ 8×5 không còn đường gọi từ 0.2.106).
+            p.state.open_browser();
             let pt = anchor.unwrap_or_else(|| {
                 let mut pt = POINT::default();
                 unsafe {
