@@ -9,6 +9,7 @@
 #define _POSIX_C_SOURCE 200809L
 
 #include "lc_compose.h"
+#include "linux_common.h" /* lc_log (E146) */
 #include "textvn_settings.h"
 
 #include <stdio.h>
@@ -68,13 +69,32 @@ int lc_state_resolve_path(char *out, size_t max_len) {
     return lc_textvn_file_path(out, max_len, "state.json");
 }
 
-/* stat → (mtime_ns, size); 0 nếu là file thường. */
-static int file_stamp(const char *path, long long *mtime_ns, long long *size) {
+/* Dấu của tệp: mtime + kích thước + inode + ctime (E146). 0 nếu là file thường. */
+typedef struct lc_file_stamp {
+    long long mtime_ns, size, ino, ctime_ns;
+} lc_file_stamp;
+
+static int file_stamp(const char *path, lc_file_stamp *fs) {
     struct stat sb;
     if (stat(path, &sb) != 0 || !S_ISREG(sb.st_mode)) return -1;
-    *mtime_ns = (long long)sb.st_mtim.tv_sec * 1000000000LL + sb.st_mtim.tv_nsec;
-    *size = (long long)sb.st_size;
+    fs->mtime_ns = (long long)sb.st_mtim.tv_sec * 1000000000LL + sb.st_mtim.tv_nsec;
+    fs->size = (long long)sb.st_size;
+    fs->ino = (long long)sb.st_ino;
+    fs->ctime_ns = (long long)sb.st_ctim.tv_sec * 1000000000LL + sb.st_ctim.tv_nsec;
     return 0;
+}
+
+/* E146: tệp chưa đổi so với lần nạp trước (so đủ 4 thành phần). */
+static int stamp_same(const lc_config_state *st, const lc_file_stamp *fs) {
+    return st->loaded && st->mtime_ns == fs->mtime_ns && st->size == fs->size && st->ino == fs->ino &&
+           st->ctime_ns == fs->ctime_ns;
+}
+
+static void stamp_store(lc_config_state *st, const lc_file_stamp *fs) {
+    st->mtime_ns = fs->mtime_ns;
+    st->size = fs->size;
+    st->ino = fs->ino;
+    st->ctime_ns = fs->ctime_ns;
 }
 
 int lc_state_read_enabled(const char *path, int default_enabled) {
@@ -111,11 +131,10 @@ int lc_state_sync(lc_config_state *st, const char *path, int *enabled) {
         if (lc_state_resolve_path(buf, sizeof(buf)) != 0) return 0;
         path = buf;
     }
-    long long mtime_ns = 0, size = 0;
-    if (file_stamp(path, &mtime_ns, &size) != 0) return 0;
-    if (st->loaded && st->mtime_ns == mtime_ns && st->size == size) return 0;
-    st->mtime_ns = mtime_ns;
-    st->size = size;
+    lc_file_stamp fs;
+    if (file_stamp(path, &fs) != 0) return 0;
+    if (stamp_same(st, &fs)) return 0;
+    stamp_store(st, &fs);
     st->loaded = 1;
     *enabled = lc_state_read_enabled(path, *enabled);
     return 1;
@@ -155,11 +174,10 @@ int lc_state_sync_assist(lc_config_state *st, const char *path, int *assist_enab
         if (lc_state_resolve_path(buf, sizeof(buf)) != 0) return 0;
         path = buf;
     }
-    long long mtime_ns = 0, size = 0;
-    if (file_stamp(path, &mtime_ns, &size) != 0) return 0;
-    if (st->loaded && st->mtime_ns == mtime_ns && st->size == size) return 0;
-    st->mtime_ns = mtime_ns;
-    st->size = size;
+    lc_file_stamp fs;
+    if (file_stamp(path, &fs) != 0) return 0;
+    if (stamp_same(st, &fs)) return 0;
+    stamp_store(st, &fs);
     st->loaded = 1;
     *assist_enabled = lc_state_read_assist_enabled(path, *assist_enabled);
     return 1;
@@ -350,9 +368,10 @@ int lc_config_sync(ime_instance *inst, lc_config_state *st, const char *path) {
         if (lc_config_resolve_path(buf_path, sizeof(buf_path)) != 0) return 0;
         path = buf_path;
     }
-    long long mtime_ns = 0, size = 0;
-    if (file_stamp(path, &mtime_ns, &size) != 0) return 0;
-    if (st->loaded && st->mtime_ns == mtime_ns && st->size == size) return 0;
+    lc_file_stamp fs;
+    if (file_stamp(path, &fs) != 0) return 0;
+    if (stamp_same(st, &fs)) return 0;
+    const long long size = fs.size;
     if (size <= 0 || size > LC_CONFIG_MAX_BYTES) return 0;
 
     FILE *f = fopen(path, "rb");
@@ -367,7 +386,12 @@ int lc_config_sync(ime_instance *inst, lc_config_state *st, const char *path) {
 
     /* Config sai schema → engine giữ config cũ (P0-3 §1.3); vẫn ghi nhận mtime để
      * không đọc lại file hỏng ở mỗi phím. */
-    if (ime_reload_config(inst, (const uint8_t *)data, got) == IME_OK) {
+    const int32_t reload_rc = ime_reload_config(inst, (const uint8_t *)data, got);
+    /* E146: một dòng mỗi lần nạp lại (chỉ số liệu tệp, G8) — e2e in nhật ký này khi đỏ để biết bộ gõ có
+     * thấy lần ghi cấu hình hay không. */
+    lc_log(LC_LOG_INFO, "config", "nap lai config.json: size=%lld ino=%lld mtime_ns=%lld rc=%d", fs.size, fs.ino,
+           fs.mtime_ns, (int)reload_rc);
+    if (reload_rc == IME_OK) {
         ime_settings *s = ime_settings_load(path, IME_SETTINGS_CONFIG);
         if (s) {
             st->allow_macro_when_vi_off = ime_settings_get_bool(s, "allow_macro_when_vi_off") == 1;
@@ -416,8 +440,7 @@ int lc_config_sync(ime_instance *inst, lc_config_state *st, const char *path) {
         }
     }
     free(data);
-    st->mtime_ns = mtime_ns;
-    st->size = size;
+    stamp_store(st, &fs);
     st->loaded = 1;
     return 1;
 }

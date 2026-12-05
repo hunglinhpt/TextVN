@@ -15,7 +15,16 @@ TARBALL="$(realpath "${1:?cần đường dẫn tarball}")"
 E2E_IBUS="$(realpath "${2:?cần đường dẫn e2e_ibus (EL8)}")"
 [[ -x "$E2E_IBUS" ]] || { echo "FAIL: thiếu $E2E_IBUS" >&2; exit 1; }
 
-fail() { echo "FAIL (EL8): $*" >&2; exit 1; }
+# E146: khi đỏ, in nhật ký của bộ gõ (dòng "nap lai config.json" cho biết bộ gõ có thấy lần ghi cấu hình).
+textvn_log_tail() {
+    local f="${XDG_STATE_HOME:-$HOME/.local/state}/TextVN/log/textvn.log"
+    if [[ -f "$f" ]]; then
+        echo "--- textvn.log (80 dong cuoi, E146) ---" >&2
+        tail -n 80 "$f" >&2 || true
+    fi
+    return 0
+}
+fail() { echo "FAIL (EL8): $*" >&2; textvn_log_tail; exit 1; }
 export -f fail
 export TARBALL E2E_IBUS
 

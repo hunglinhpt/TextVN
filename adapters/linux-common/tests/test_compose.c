@@ -14,6 +14,7 @@
 #include "ui_strings_generated.h" /* E106: TV_UI_ASSIST_IDLE_MS_DEFAULT */
 
 #include <assert.h>
+#include <fcntl.h> /* E146: AT_FDCWD + utimensat */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -68,6 +69,28 @@ static void test_config_sync(void) {
     assert(st.assist_mode == LC_ASSIST_MODE_AUTOCORRECT);
     /* E106: bộ gõ đọc `assist.display.idle_ms` (trước đây cứng 1 s, bỏ qua cài đặt). */
     assert(st.assist_idle_ms == 300);
+
+    /* E146 (biên): ghi nguyên tử (tệp tạm + rename) cùng KÍCH THƯỚC và ép cùng MTIME với lần trước — đồng
+     * hồ thô của kernel có thể cho hai lần ghi liên tiếp cùng mtime. Inode mới ⇒ vẫn phải nạp lại. */
+    {
+        struct stat before;
+        assert(stat(path, &before) == 0);
+        char tmp[sizeof(path) + 8];
+        snprintf(tmp, sizeof(tmp), "%s.tmp", path);
+        /* Cùng độ dài với nội dung hiện tại: chỉ đổi giá trị `idle_ms` 300 → 400. */
+        write_file(tmp, "{\"config_version\":1,\"method\":\"vni\",\"allow_macro_when_vi_off\":true,"
+                        "\"math\":{\"enabled\":true},\"assist\":{\"mode\":\"autocorrect\",\"display\":{\"idle_ms\":400}}}");
+        struct timespec times[2] = {before.st_atim, before.st_mtim};
+        assert(utimensat(AT_FDCWD, tmp, times, 0) == 0);
+        assert(rename(tmp, path) == 0);
+        struct stat after;
+        assert(stat(path, &after) == 0);
+        assert(after.st_size == before.st_size && "biên: cùng kích thước");
+        assert(after.st_mtim.tv_sec == before.st_mtim.tv_sec && after.st_mtim.tv_nsec == before.st_mtim.tv_nsec);
+        assert(lc_config_sync(inst, &st, path) == 1 && "E146: inode mới ⇒ nạp lại dù trùng mtime + kích thước");
+        assert(st.assist_idle_ms == 400);
+        assert(lc_config_sync(inst, &st, path) == 0 && "âm: không đổi gì ⇒ không nạp lại");
+    }
 
     /* Config hỏng: engine giữ config cũ → cờ cũng giữ nguyên. */
     write_file(path, "{oops");

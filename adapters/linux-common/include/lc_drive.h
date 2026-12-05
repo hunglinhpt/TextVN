@@ -64,6 +64,8 @@ typedef struct lc_drive {
      * của mã cũ "nuốt" lần đổi tệp nên không dùng được giá trị trả về của nó (E120). */
     long long    cfg_mtime_ns;
     long long    cfg_size;
+    long long    cfg_ino;      /* E146: inode + ctime như `lc_config_state` */
+    long long    cfg_ctime_ns;
     int          cfg_seen;
 } lc_drive;
 
