@@ -53,7 +53,7 @@ Store không bao giờ tự xin quyền admin. Cách xử lý:
 2. Nếu vẫn bị từ chối, cài bản `-machine.exe` (cho cả máy).
 
 Đừng chạy `textvn-cli.exe` của bản giải nén bằng quyền admin. Vì an toàn, TextVN chỉ đăng ký cho cả máy
-khi chính nó nằm trong Program Files.
+khi chính tệp `textvn-cli.exe` nằm trong Program Files.
 
 **Gỡ cài đặt.** Bản cài và bản Store: Settings → Apps → TextVN → Uninstall. Bản giải nén: chuột phải
 `uninstall.ps1` → *Run with PowerShell* (script chỉ xoá đúng tệp của TextVN). Mục **Gỡ cài đặt** trên
@@ -316,7 +316,7 @@ có thêm mục bật lại cho ứng dụng đó.
 
 ## 6. Gợi ý từ và cụm từ
 
-Tính năng này **mặc định tắt**, để phím Tab giữ nguyên việc nó đang làm trong ứng dụng của bạn. Bật ở
+Tính năng này **mặc định tắt**, để phím Tab giữ nguyên chức năng vốn có trong ứng dụng của bạn. Bật ở
 Bảng điều khiển → Tùy chọn gõ → **Gợi ý hoàn tất từ (Tab / Ctrl+Space)**.
 
 <p><img src="images/goi-y-chu-mo.png" width="733" alt="Gõ phát, chữ mờ triển hiện sau con trỏ; nhấn Tab để nhận"></p>
@@ -369,7 +369,7 @@ nhé"*. Mọi thứ chạy trên máy bạn: không gửi chữ đi đâu, khôn
 
 **Chế độ** (Bảng điều khiển → Trợ lý ngữ pháp → Chế độ; Windows còn có công tắc nhanh trên menu khay):
 
-| Chế độ | Việc nó làm |
+| Chế độ | Trợ lý làm gì |
 |---|---|
 | Tắt | Không kiểm tra ngữ pháp và chính tả |
 | **Chỉ gợi ý** (mặc định) | Dừng gõ khoảng một giây: hiện lỗi và gợi ý, bạn tự chọn sửa |
@@ -438,7 +438,7 @@ thì Trợ lý không sửa gì.
 Xin đừng dán nội dung câu riêng tư vào báo lỗi.
 
 > Alt + Space không phải phím của TextVN. Tổ hợp này thuộc menu cửa sổ của Windows và các trình khởi chạy
-> (PowerToys Run, Copilot…), nên TextVN không bao giờ giữ nó.
+> (PowerToys Run, Copilot…), nên TextVN không bao giờ giữ tổ hợp phím này.
 
 ---
 
@@ -492,7 +492,7 @@ dc = Địa chỉ:\n123 Lê Lợi
 - Muốn gõ tắt hoạt động cả khi đang tắt tiếng Việt: chọn *Gõ tắt cả khi tắt tiếng Việt*.
 
 **Tab Từ điển EN** — mỗi dòng một từ tiếng Anh luôn được giữ nguyên khi gõ, ví dụ `text`, `cow`, `API`.
-Từ ở đây thắng mọi phỏng đoán của TextVN, kể cả khi nó trùng cách gõ một từ tiếng Việt thông dụng.
+Từ ở đây thắng mọi phỏng đoán của TextVN, kể cả khi từ đó trùng cách gõ một từ tiếng Việt thông dụng.
 
 ---
 

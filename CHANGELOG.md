@@ -2306,7 +2306,7 @@ Notepad++ and VS Code 5/5 popup cases).
   học chữ gõ ở terminal (kể cả mật khẩu `sudo`), Mode EN đưa phím thẳng tới app (vim, less).
 
 ### Changed
-- **Tab đầu trả đúng từ tiếng Anh gốc** khi Telex biến nó thành chuỗi không phải tiếng Việt
+- **Tab đầu trả đúng từ tiếng Anh gốc** khi Telex biến từ đó thành chuỗi không phải tiếng Việt
   (`user` → `úer`, `sort` → `sỏt`); Tab tiếp theo mới tới từ ghép (`customer` → `customer service`).
 - **Chỉ học ứng viên bạn giữ lại**: ứng viên bị Tab bỏ qua hoặc xoá ngay không vào hồ sơ và không
   tính vào Dream RSI. Tỉ lệ tiết kiệm phím trên corpus tăng 21% → 22%.
@@ -3954,13 +3954,13 @@ Chi tiết từng finding + trạng thái: `docs/release/AUDIT-3PLATFORM-2026-10
 ## [0.2.29] — 2026-10-10
 
 ### Fixed — gỡ cài đặt sạch (R2-99, R2-100)
-- Gỡ cài đặt (bộ cài, portable, Store) **thoát TextVN trước** mọi bước và chờ nó tắt
+- Gỡ cài đặt (bộ cài, portable, Store) **thoát TextVN trước** mọi bước và chờ TextVN tắt
   hẳn — trước đây gỡ lúc TextVN đang chạy có thể sót `TextVN.exe` vì file còn bị khoá.
   Menu khay "Gỡ cài đặt" của bản cài mở trình gỡ (có hộp UAC với bản cho mọi người
   dùng) rồi tự thoát.
 - Gỡ cài đặt **dọn cả danh sách ngôn ngữ/bàn phím**: ngoài bàn phím TextVN, ngôn ngữ
   mà chính TextVN đã thêm (ví dụ máy chỉ có tiếng Anh, cài TextVN thêm "Tiếng Việt")
-  được bỏ khi người dùng không gắn bàn phím nào khác cho nó — không còn sót "Tiếng
+  được bỏ khi người dùng không gắn bàn phím nào khác cho ngôn ngữ đó — không còn sót "Tiếng
   Việt" với bàn phím Windows tự gắn. Ngôn ngữ bạn có sẵn thì giữ nguyên. Ctrl + Shift
   được trả cho Windows như trước.
 
@@ -4030,7 +4030,7 @@ Chi tiết từng finding + trạng thái: `docs/release/AUDIT-3PLATFORM-2026-10
   "Gõ không gạch chân" có hiệu lực ngay; Ctrl + Shift bật lại được khi TextVN.app không chạy;
   gõ tắt cùng luật với Windows/Linux; gỡ bản cài cho mọi người dùng hỏi quyền quản trị; ký
   Developer ID + notarize tự chạy khi có chứng chỉ Apple.
-- Linux: Fcitx5 luôn thấy addon gốc của nó; IBus chạy được khi đường dẫn cài có khoảng
+- Linux: Fcitx5 luôn thấy addon gốc của TextVN; IBus chạy được khi đường dẫn cài có khoảng
   trắng; `sudo ./install.sh --system` không đụng thiết lập của người dùng; cửa sổ Cài đặt
   GTK không còn mất cửa sổ Từ điển EN.
 - Phát hành: ký GPG + Sigstore **bắt buộc** trong CI (thiếu khoá thì dừng); SignPath dùng
@@ -4614,7 +4614,7 @@ SignPath (opt-in).
 
 ### Fixed (portable)
 - **Gạch chân không tắt được trên portable**: `InstallLayoutOrTip` viết lại cây
-  CTF per-user và **xoá mất toàn bộ key `Category`** ghi trước nó (repro:
+  CTF per-user và **xoá mất toàn bộ key `Category`** ghi trước lệnh đó (repro:
   sau đăng ký chỉ còn `LanguageProfile`) — category display-attribute provider
   biến mất nên app vẫn vẽ gạch chân. Nay `RegisterCategory` qua API được thử
   **độc lập** với `RegisterProfile` (TSF thường chấp nhận non-admin), và khi

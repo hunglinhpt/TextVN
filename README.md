@@ -45,8 +45,8 @@ cụm 2–4 từ bạn hay gõ ngay trên máy bạn. Trên bộ câu văn phòn
 **4. Trợ lý chính tả và ngữ pháp chạy offline.** Ngừng gõ khoảng một giây là TextVN kiểm tra câu
 vừa viết. Từ sai được gạch đỏ kèm gợi ý sửa, ví dụ `chềt` → `chết`, `nghiã` → `nghĩa`, lặp từ,
 thiếu viết hoa đầu câu, `a`/`an` trong tiếng Anh, ngày `31/02`. Trợ lý nhận biết cả các cặp hay
-nhầm `s/x`, `ch/tr`, `d/gi/r`, `hỏi/ngã`, `l/n`. Trên bộ lỗi kiểm thử, nó phát hiện 98 % lỗi.
-Trên 981 câu viết đúng, nó không báo nhầm câu nào. Muốn soát cả một văn bản dài: bôi đen rồi nhấn
+nhầm `s/x`, `ch/tr`, `d/gi/r`, `hỏi/ngã`, `l/n`. Trên bộ lỗi kiểm thử, trợ lý phát hiện 98 % lỗi.
+Trên 981 câu viết đúng, trợ lý không báo nhầm câu nào. Muốn soát cả một văn bản dài: bôi đen rồi nhấn
 **Ctrl+Shift+F7**.
 
 **5. Emoji ngay khi gõ.** Gõ `:cuoi` hoặc `:fire` là có danh sách emoji dưới con trỏ. Bấm
@@ -199,7 +199,7 @@ Bật ở Bảng điều khiển → *Gợi ý hoàn tất từ (Tab / Ctrl+Spac
 | `Độc lập` | Tab | `Độc lập - Tự do - Hạnh phúc` |
 | `looking forward` | Tab | `looking forward to hearing from you soon` |
 
-- Chữ mờ chỉ là hình vẽ sau con trỏ; nó không bao giờ lọt vào văn bản nếu bạn không nhấn Tab. Gõ tiếp
+- Chữ mờ chỉ là hình vẽ sau con trỏ, không bao giờ lọt vào văn bản nếu bạn không nhấn Tab. Gõ tiếp
   thì chữ mờ biến mất.
 - Khi bạn đang gõ dở một âm tiết tiếng Việt, gợi ý tiếng Anh tạm ẩn, để `gu` không nhảy thành `guys`.
 - Không có gợi ý phù hợp thì Tab làm việc như bình thường (thụt lề, sang ô kế tiếp). Shift + Tab
@@ -217,7 +217,7 @@ Mặc định bật ở chế độ **Chỉ gợi ý**. Đổi ở Bảng điề
 
 <p><img src="docs/images/tro-ly-ngu-phap.png" width="720" alt="Bảng Trợ lý báo 2 lỗi: chềt thành chết, lặp từ họp họp"></p>
 
-| Chế độ | Việc nó làm |
+| Chế độ | Trợ lý làm gì |
 |---|---|
 | Tắt | Không kiểm tra gì |
 | Chỉ gợi ý | Dừng gõ khoảng một giây: hiện lỗi và gợi ý, bạn tự chọn sửa |
