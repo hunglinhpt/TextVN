@@ -210,6 +210,16 @@ fn parse_tts(path: &Path) -> BTreeMap<String, String> {
     parse_annotations_kind(path, true)
 }
 
+/// AUDIT-108: giải mã thực thể XML của CLDR — trước đây `&quot;chúc mừng&quot;` hiện nguyên văn ở
+/// dòng chú thích Bảng Emoji và lọt vào chuỗi tìm kiếm (`quotchuc`). `&amp;` giải cuối cùng.
+fn xml_unescape(s: &str) -> String {
+    s.replace("&quot;", "\"")
+        .replace("&apos;", "'")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&amp;", "&")
+}
+
 fn parse_annotations_kind(path: &Path, tts: bool) -> BTreeMap<String, String> {
     let xml = fs::read_to_string(path).unwrap_or_else(|e| panic!("đọc {:?}: {e}", path));
     let mut out = BTreeMap::new();
@@ -229,9 +239,9 @@ fn parse_annotations_kind(path: &Path, tts: bool) -> BTreeMap<String, String> {
         let Some(close) = rest.find("</annotation>") else {
             break;
         };
-        let text = &rest[..close];
+        let text = xml_unescape(&rest[..close]);
         rest = &rest[close + 13..];
-        out.insert(cp.to_string(), text.to_string());
+        out.insert(xml_unescape(cp), text);
     }
     out
 }
@@ -420,6 +430,62 @@ fn shortcode(
     sc
 }
 
+/// Trần chuỗi tìm kiếm `hay` (byte) — đủ cho mọi từ khoá VI + EN sau khi bỏ trùng.
+const HAY_MAX: usize = 400;
+
+/// E156: chuỗi tìm kiếm fold không dấu, từ duy nhất theo thứ tự xuất hiện, cắt ở ranh giới từ.
+fn search_hay(parts: &[&str]) -> String {
+    let mut out = String::new();
+    let mut seen = std::collections::HashSet::new();
+    for part in parts {
+        // Dấu câu (ngoặc kép cong “ ”, ngoặc, chấm phẩy) ⇒ khoảng trắng: chỉ mục khớp ĐÚNG từ
+        // (`chuc`) không bỏ sót mục có từ dính dấu (`“chuc`, ㊗). Giữ `_` `-` `+` của shortcode/alias.
+        let clean: String = fold(part)
+            .chars()
+            .map(|c| {
+                if c.is_alphanumeric() || matches!(c, '_' | '-' | '+') {
+                    c
+                } else {
+                    ' '
+                }
+            })
+            .collect();
+        for w in clean.split_whitespace() {
+            if !seen.insert(w.to_string()) {
+                continue;
+            }
+            let extra = if out.is_empty() { w.len() } else { w.len() + 1 };
+            if out.len() + extra > HAY_MAX {
+                return out;
+            }
+            if !out.is_empty() {
+                out.push(' ');
+            }
+            out.push_str(w);
+        }
+    }
+    out
+}
+
+/// QA-107 #3: cụm VI để hiển thị — thường hoá, bỏ trùng, bỏ cụm nằm trọn (theo từ) trong cụm
+/// khác, nối ", ".
+fn vi_display_phrases(vi_text: &str) -> String {
+    let mut phrases: Vec<String> = Vec::new();
+    for p in vi_text.split('|').map(|p| p.trim().to_lowercase()) {
+        if !p.is_empty() && !phrases.contains(&p) {
+            phrases.push(p);
+        }
+    }
+    let inside =
+        |small: &str, big: &str| small != big && format!(" {big} ").contains(&format!(" {small} "));
+    phrases
+        .iter()
+        .filter(|p| !phrases.iter().any(|q| inside(p, q)))
+        .cloned()
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
 /// Sinh nội dung CATALOG mới (phần giữa file emoji_catalog.rs).
 /// Đọc SHORTCODE_ALIASES từ file đích hiện tại: [(alias, canonical)].
 fn read_aliases_from_target(root: &Path) -> Vec<(String, String)> {
@@ -518,27 +584,19 @@ fn gen_catalog(
                 .join(" ")
         };
         let en_kw = kw(&en_text);
-        let vi_kw_raw = vi_text
-            .split('|')
-            .map(|p| p.trim().to_lowercase())
-            .filter(|p| !p.is_empty())
-            .collect::<Vec<_>>()
-            .join(" ");
-        let vi_kw = format!("{vi_kw_raw} {}", kw(&vi_text));
-        let vi_kw = vi_kw.split_whitespace().collect::<Vec<_>>().join(" ");
+        // AUDIT-108 (QA-107 #3): `vi` CHỈ để hiển thị — các cụm cách nhau ", ", bỏ cụm đã nằm trọn
+        // trong cụm khác ("cười" ⊂ "cười chảy nước mắt") ⇒ hết "cười cười …"; không chép bản không dấu
+        // (tìm kiếm dùng `hay`).
+        let vi_kw = vi_display_phrases(&vi_text);
         if en_kw.is_empty() && vi_kw.is_empty() && !has_override {
             continue;
         }
         let tts = lookup(en_tts, &cp);
         let sc = shortcode(&cp, &en_text, tts.as_deref(), &mut used);
-        // `hay`: chuỗi fold gộp để tìm kiếm nhanh (bench ≤ 50 µs), cắt ở 220 byte
-        let mut hay = fold(&format!("{sc} {en_kw} {vi_kw}"));
-        // cắt theo char boundary (tránh panic trên emoji/ký tự multi-byte)
-        let mut end = 50.min(hay.len());
-        while !hay.is_char_boundary(end) {
-            end -= 1;
-        }
-        hay.truncate(end);
+        // `hay`: chuỗi fold gộp để tìm kiếm (bench ≤ 50 µs). E156: trước cắt cứng 50 byte ⇒ từ
+        // khoá tiếng Việt (đứng cuối) bị mất, shortcode dài (0.2.107) càng đẩy ra ngoài. Nay: MỌI từ
+        // khoá VI bỏ dấu, bỏ từ trùng, trần `HAY_MAX` theo ranh giới từ.
+        let hay = search_hay(&[&sc, &en_kw, &vi_text.replace('|', " ")]);
         rows.push((cp.clone(), sc, category_of(&cp), vi_kw, en_kw, hay));
     }
     // sort theo shortcode để lookup_shortcode có thể binary search (giữ ổn định)
@@ -546,9 +604,10 @@ fn gen_catalog(
     // thêm từ khoá alias vào entry canonical (search "tim" phải ra ❤️)
     for (alias, canonical) in ALIAS_KW {
         if let Some(row) = rows.iter_mut().find(|r| r.1 == *canonical) {
+            // E156: alias để TÌM (`hay`), không chèn vào chữ hiển thị `vi`.
             let a = fold(alias);
-            if !a.is_empty() && !row.3.split(' ').any(|w| w == a) {
-                row.3 = format!("{} {}", row.3, a);
+            if !a.is_empty() && !row.5.split(' ').any(|w| w == a) {
+                row.5 = format!("{} {}", row.5, a);
             }
         }
     }
