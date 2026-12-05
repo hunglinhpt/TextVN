@@ -90,6 +90,11 @@ impl Policy {
         // `config_version` không thuộc quyền chính sách.
         p.locked.remove("config_version");
         p.defaults.remove("config_version");
+        // Tự học bật khi người dùng CHƯA quyết (`!decided || enabled`, `StyleProfile::effective_enabled`) ⇒
+        // chính sách đặt `style_profile.enabled` phải đặt luôn `decided = true`, nếu không khoá "tắt tự
+        // học" không có tác dụng (bắt được qua ảnh chụp Bảng điều khiển ENT-POLICY-1).
+        mark_style_decided(&mut p.locked);
+        mark_style_decided(&mut p.defaults);
         // Chính sách phải tạo được cấu hình hợp lệ khi áp lên cấu hình rỗng của người dùng.
         if parse_config(&apply_policy(None, &p)).is_err() {
             return Err(PolicyError::BreaksConfig);
@@ -137,6 +142,14 @@ impl Policy {
             }
         }
         true
+    }
+}
+
+fn mark_style_decided(section: &mut Map<String, Value>) {
+    if let Some(Value::Object(sp)) = section.get_mut("style_profile") {
+        if sp.contains_key("enabled") {
+            sp.insert("decided".into(), Value::Bool(true));
+        }
     }
 }
 
@@ -321,7 +334,10 @@ mod tests {
         assert!(c.suggest.enabled, "khoá khác của người dùng giữ nguyên");
         assert!(p.is_locked("method") && p.is_locked("style_profile.enabled"));
         assert!(!p.is_locked("suggest.enabled"));
-        assert_eq!(p.locked_keys(), vec!["method", "style_profile.enabled"]);
+        assert_eq!(
+            p.locked_keys(),
+            vec!["method", "style_profile.decided", "style_profile.enabled"]
+        );
         assert_eq!(p.locked_value("method"), Some(&Value::from("telex")));
         assert_eq!(
             p.locked_value("style_profile.enabled"),
@@ -329,6 +345,39 @@ mod tests {
         );
         assert_eq!(p.locked_value("suggest.enabled"), None);
         assert_eq!(p.locked_value("method.x"), None);
+    }
+
+    /// Dương/âm: khoá "tắt tự học" thật sự tắt (`effective_enabled` mà bộ gõ dùng) dù người dùng chưa từng
+    /// chọn; mặc định công ty "tắt" áp cho người chưa chọn, không đè người đã chọn bật.
+    #[test]
+    fn ent_policy_tat_tu_hoc_co_hieu_luc() {
+        let fresh_user = r#"{"config_version":1}"#;
+        let locked = pol(r#"{"policy_version":1,"locked":{"style_profile":{"enabled":false}}}"#);
+        assert!(!parse_config_with_policy(fresh_user, &locked)
+            .unwrap()
+            .style_profile
+            .effective_enabled());
+        assert!(!default_config_with_policy(&locked)
+            .style_profile
+            .effective_enabled());
+        assert!(
+            !effective_from_config(&parse_config(fresh_user).unwrap(), &locked)
+                .style_profile
+                .effective_enabled()
+        );
+        assert!(locked
+            .locked_keys()
+            .contains(&"style_profile.decided".to_string()));
+        let def = pol(r#"{"policy_version":1,"defaults":{"style_profile":{"enabled":false}}}"#);
+        assert!(!parse_config_with_policy(fresh_user, &def)
+            .unwrap()
+            .style_profile
+            .effective_enabled());
+        let chose_on = r#"{"config_version":1,"style_profile":{"enabled":true,"decided":true}}"#;
+        assert!(parse_config_with_policy(chose_on, &def)
+            .unwrap()
+            .style_profile
+            .effective_enabled());
     }
 
     /// Dương: `defaults` chỉ dùng khi người dùng chưa tự đặt; máy mới (chưa có tệp) nhận cả hai.
@@ -385,7 +434,10 @@ mod tests {
             crate::Method::Vni,
             "defaults không đè giá trị đang hiển thị"
         );
-        assert_eq!(locked_keys_text(&p), "style_profile.enabled");
+        assert_eq!(
+            locked_keys_text(&p),
+            "style_profile.decided\nstyle_profile.enabled"
+        );
     }
 
     /// Dương: JSON hiển thị giữ khoá riêng của OS (không có trong `Config`) và thay giá trị bị khoá.
