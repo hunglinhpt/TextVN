@@ -40,6 +40,7 @@ mod quality_trend;
 mod regression_index;
 mod toml;
 mod trace_diff;
+mod ui_literals;
 mod win_corpus_cases;
 mod win_tools;
 
@@ -121,6 +122,7 @@ fn main() -> ExitCode {
         "c-literals" => hygiene::c_literals(),
         "mojibake" => hygiene::mojibake(),
         "hygiene-session" => hygiene_session::run(args.iter().any(|a| a == "--write-baseline")),
+        "ui-literals" => ui_literals::run(args.iter().any(|a| a == "--write-baseline")),
         "no-python" => hygiene::no_python(),
         "apt-retry" => hygiene::apt_retry(),
         "bot-branches" => hygiene::bot_branches(),
