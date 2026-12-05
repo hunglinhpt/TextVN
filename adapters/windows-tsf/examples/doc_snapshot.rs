@@ -30,7 +30,6 @@ mod win {
     use std::path::Path;
 
     use textvn_session::compose::ComposePolicy;
-    use textvn_session::engine_opts::options_from_config;
     use textvn_session::{Caps, Session, SessionCommand, SessionEvent};
     use textvn_win_tsf::assist::OverlayView;
     use textvn_win_tsf::emoji_inline::{InlineEmojiPopup, InlineEmojiView};
@@ -399,13 +398,8 @@ mod win {
 
     fn session(cfg_json: &str) -> Session {
         let cfg = textvn_config::parse_config(cfg_json).expect("cấu hình mẫu hợp lệ");
-        let mut s = Session::with_engine(
-            Caps::none(),
-            ComposePolicy::TSF,
-            options_from_config(cfg.clone()),
-        );
-        s.configure(cfg);
-        s
+        // E124: engine + Trợ lý cùng MỘT nguồn cấu hình, như TSF thật.
+        Session::with_config(Caps::none(), ComposePolicy::TSF, cfg)
     }
 
     /// Gõ `keys` (Telex) qua phiên thật; trả lệnh của phím cuối.
