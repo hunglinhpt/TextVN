@@ -1,140 +1,134 @@
 # Hướng dẫn sử dụng TextVN
 
-TextVN là bộ gõ tiếng Việt mã nguồn mở cho **Windows** (Text Services Framework),
-**macOS** (Input Method Kit) và **Linux** (IBus, Fcitx5). Ba nền tảng dùng chung một engine,
-một bảng điều khiển với cùng tuỳ chọn và cùng file cấu hình — học một lần, dùng ở đâu cũng
-giống nhau.
+Tài liệu này hướng dẫn cài TextVN, bật bộ gõ và dùng từng tính năng. Windows, macOS và Linux dùng
+chung một lõi gõ và cùng bộ tuỳ chọn, nên phần lớn hướng dẫn giống nhau trên cả ba hệ điều hành. Chỗ
+nào khác nhau đều được ghi rõ.
+
+Gặp lỗi khó? Xem thêm [Khắc phục sự cố](TROUBLESHOOTING.md).
+
+**Mục lục**
+
+1. [Cài đặt](#1-cài-đặt)
+2. [Bật và tắt tiếng Việt](#2-bật-và-tắt-tiếng-việt)
+3. [Kiểu gõ](#3-kiểu-gõ)
+4. [Gõ lẫn tiếng Anh](#4-gõ-lẫn-tiếng-anh)
+5. [Bảng điều khiển](#5-bảng-điều-khiển)
+6. [Gợi ý từ và cụm từ](#6-gợi-ý-từ-và-cụm-từ)
+7. [Trợ lý chính tả và ngữ pháp](#7-trợ-lý-chính-tả-và-ngữ-pháp)
+8. [Emoji](#8-emoji)
+9. [Gõ tắt và Từ điển EN](#9-gõ-tắt-và-từ-điển-en)
+10. [Tiện ích văn phòng](#10-tiện-ích-văn-phòng)
+11. [Công thức toán, lý, hoá](#11-công-thức-toán-lý-hoá)
+12. [Tệp cấu hình](#12-tệp-cấu-hình)
+13. [Sự cố thường gặp](#13-sự-cố-thường-gặp)
+14. [Kiểm tra tệp tải về](#14-kiểm-tra-tệp-tải-về)
 
 ---
 
-## Cài đặt im lặng (cho quản trị / Microsoft Store)
-
-Bộ cài hỗ trợ cài không tương tác:
-
-```
-TextVN-setup-<bản>-windows-x64.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
-```
-
-- `TextVN-setup-<bản>-windows-x64.exe` mặc định cài **cho tài khoản hiện tại**
-  (`%LOCALAPPDATA%\Programs\TextVN`, không cần admin). Cài cho mọi người dùng: dùng
-  `TextVN-setup-<bản>-windows-x64-machine.exe` (Program Files, ARP ở HKLM, cần quyền
-  admin) hoặc thêm `/ALLUSERS` khi chạy bản thường bằng quyền admin.
-- Chế độ im lặng **chỉ chép file** và **luôn trả exit code 0** khi đã chép đủ; không tự
-  mở app. Bộ gõ được đăng ký khi người dùng mở TextVN lần đầu (mỗi tài khoản Windows tự
-  được đăng ký ở lần đầu TextVN chạy cho tài khoản đó); lỗi đăng ký ghi ở
-  `%LOCALAPPDATA%\TextVN\logs\register.log`. Chỉ khi cài **có giao diện** mà đăng ký
-  thất bại, bộ cài mới trả exit code 10.
-- Microsoft Store: TextVN **đã có trên Store** (gói **MSIX**, Microsoft ký khi phát hành) —
-  https://apps.microsoft.com/store/detail/9NV2R7JNNFGK?cid=DevShareMCLPCB (Store ID
-  `9NV2R7JNNFGK`); cài bằng dòng lệnh: `winget install --id 9NV2R7JNNFGK -s msstore`. File
-  `.msix` trên GitHub Release là gói nộp Store (chưa ký) nên **không cài trực tiếp được**.
-  Quy trình cập nhật gói: `docs/release/msix-submission.md`. Chính sách riêng tư:
-  `PRIVACY_POLICY.txt` (ở gốc repo).
-
 ## 1. Cài đặt
 
-Mỗi bản phát hành có hai cách dùng — chọn một.
+Tải bản mới nhất ở trang [Releases](https://github.com/hunglinhpt/TextVN/releases).
 
 ### Windows
 
-| Cách | Làm gì | Khi nào nên dùng |
+| Cách | Làm thế nào | Hợp với |
 |---|---|---|
-| **Cài đặt** | Chạy `TextVN-setup-<phiên bản>-windows-x64.exe` → Tiếp → Cài. Bộ cài mặc định cài **cho tài khoản của bạn** (`%LOCALAPPDATA%\Programs\TextVN`, không cần admin). Muốn cài cho mọi tài khoản trên máy: dùng `TextVN-setup-<phiên bản>-windows-x64-machine.exe` (Program Files, UAC một lần). | Máy của bạn, dùng lâu dài: tự khởi động cùng Windows, có trong Settings → Apps để gỡ. |
-| **Giải nén dùng ngay** | Giải nén `TextVN-portable-<phiên bản>-windows-x64-*.zip` → nhấn đúp `TextVN.exe`. | Máy mượn, USB, dùng thử. Không ghi gì vào Program Files. |
-| **Microsoft Store** | Mở [TextVN trên Microsoft Store](https://apps.microsoft.com/store/detail/9NV2R7JNNFGK?cid=DevShareMCLPCB) → *Tải* (hoặc `winget install --id 9NV2R7JNNFGK -s msstore`), rồi mở TextVN **một lần** để app đăng ký bộ gõ cho tài khoản của bạn (bản Store hỏi trước khi đổi phím Ctrl + Shift). Gỡ: Settings → Apps → TextVN → Uninstall — lần đăng nhập kế tiếp TextVN tự gỡ đăng ký bộ gõ và xoá tệp đã chép. | Muốn Store tự cập nhật, gói do Microsoft ký. |
+| **Bộ cài cho tài khoản** | Chạy `TextVN-setup-<phiên bản>-windows-x64.exe` → Tiếp → Cài. Cài vào `%LOCALAPPDATA%\Programs\TextVN`, không hỏi quyền admin. | Máy cá nhân, dùng lâu dài. Tự khởi động cùng Windows, gỡ được trong Settings → Apps. |
+| **Bộ cài cho cả máy** | Chạy `TextVN-setup-<phiên bản>-windows-x64-machine.exe`. Cài vào Program Files, hỏi quyền admin một lần. | Máy nhiều tài khoản, Windows 11 Enterprise, máy công ty. |
+| **Bản giải nén** | Giải nén `TextVN-portable-<phiên bản>-windows-x64-*.zip` rồi nhấn đúp `TextVN.exe`. | Máy mượn, USB, dùng thử. Không ghi gì vào Program Files. |
+| **Microsoft Store** | Mở [TextVN trên Microsoft Store](https://apps.microsoft.com/store/detail/9NV2R7JNNFGK?cid=DevShareMCLPCB) → *Tải*, hoặc gõ `winget install --id 9NV2R7JNNFGK -s msstore`. Sau đó mở TextVN **một lần** để app đăng ký bộ gõ cho bạn. | Muốn Store tự cập nhật; gói do Microsoft ký. |
 
-Lần đầu TextVN chạy cho một tài khoản Windows, app tự đăng ký bộ gõ cho tài khoản đó (kể cả
-khi đã cài cho mọi người dùng). Nếu vẫn chưa gõ được: chọn *Thoát* trong Bảng điều khiển rồi mở TextVN lại (app tự đăng ký lại khi khởi động),
-rồi chọn *TextVN* trong danh sách bộ gõ (**Win + Space**). Nâng cấp lên bản mới **giữ nguyên**
-kiểu gõ, tuỳ chọn và thiết lập theo từng ứng dụng của bạn.
+Máy Windows 11 ARM64 (Snapdragon, Copilot+ PC) dùng tệp có chữ `windows-arm64` trong tên.
 
-**Windows 11 24H2+ (lỗi B7):** một số máy từ chối kích hoạt bộ gõ chỉ đăng ký cho tài khoản
-(`register.log` ghi `Đăng ký qua API TSF → 0x80004005` trong khi `COM server HKCU → OK`).
-Vì an toàn, TextVN **chỉ** đăng ký cho cả máy khi chính nó nằm trong Program Files (bộ cài
-`-machine.exe`); bản cài cho tài khoản, bản portable và bản Store không bao giờ xin UAC mà
-báo một lần và hướng dẫn cài `TextVN-setup-<phiên bản>-windows-x64-machine.exe`. Không chạy
-`textvn-cli.exe` portable bằng quyền admin (CLI cũng từ chối đăng ký phạm vi máy cho DLL
-ngoài Program Files).
+**Lần đầu chạy.** TextVN tự đăng ký bộ gõ cho tài khoản Windows đang dùng. Nhấn `Win + Space` và chọn
+**TextVN**. Nếu không thấy: mở Bảng điều khiển, bấm *Thoát*, mở TextVN lại, rồi thử `Win + Space` lần
+nữa. Nâng cấp lên bản mới vẫn giữ nguyên kiểu gõ, tuỳ chọn và thiết lập riêng cho từng ứng dụng.
 
-Gỡ: *Settings → Apps → TextVN → Uninstall* (bản cài, bản Store) hoặc chuột phải
-`uninstall.ps1` → *Run with PowerShell* (bản portable — script chỉ xoá đúng các file của
-TextVN, thư mục chỉ bị xoá khi đã trống). Menu khay **Gỡ cài đặt** làm đúng việc tương ứng cho
-từng loại.
+**Windows 11 Enterprise, 23H2/24H2 chưa gõ được.** Một số máy không cho kích hoạt bộ gõ chỉ đăng ký cho
+riêng một tài khoản (tệp `register.log` ghi `0x80004005`). Bản cài cho tài khoản, bản giải nén và bản
+Store không bao giờ tự xin quyền admin. Cách xử lý:
 
-### macOS (13 Ventura trở lên — Apple Silicon và Intel)
+1. Bảng điều khiển → **Hướng dẫn** → **Cài & bật TSF**. TextVN đăng ký lại và cho biết lý do cụ thể.
+2. Nếu vẫn bị từ chối, cài bản `-machine.exe` (cho cả máy).
 
-**Yêu cầu**: macOS 13+. Không cần cài thêm gì — engine Rust universal đã nhúng sẵn trong app.
-Bản phát hành gồm hai thành phần: `TextVN-IM.app` (bộ gõ) và `TextVN.app` (menu bar + Cài đặt).
+Đừng chạy `textvn-cli.exe` của bản giải nén bằng quyền admin. Vì an toàn, TextVN chỉ đăng ký cho cả máy
+khi chính nó nằm trong Program Files.
 
-**Cách khuyến nghị — Homebrew (tự cập nhật, tự đặt đúng chỗ):**
+**Gỡ cài đặt.** Bản cài và bản Store: Settings → Apps → TextVN → Uninstall. Bản giải nén: chuột phải
+`uninstall.ps1` → *Run with PowerShell* (script chỉ xoá đúng tệp của TextVN). Mục **Gỡ cài đặt** trên
+menu khay làm đúng việc tương ứng cho từng loại. Cấu hình của bạn được giữ lại.
+
+**Cài hàng loạt (quản trị viên).** Bộ cài hỗ trợ cài im lặng:
+
+```
+TextVN-setup-<phiên bản>-windows-x64.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
+```
+
+- Cài cho mọi người dùng: dùng bản `-machine.exe`, hoặc thêm `/ALLUSERS` khi chạy bản thường bằng
+  quyền admin.
+- Chế độ im lặng chỉ chép tệp và trả mã thoát 0 khi chép đủ; không tự mở app. Bộ gõ được đăng ký khi
+  mỗi người dùng mở TextVN lần đầu. Lỗi đăng ký ghi ở `%LOCALAPPDATA%\TextVN\logs\register.log`.
+- Chỉ khi cài có giao diện mà đăng ký thất bại, bộ cài mới trả mã thoát 10.
+- Tệp `.msix` trên GitHub là gói nộp Store, chưa ký, nên không cài trực tiếp được.
+
+### macOS (13 Ventura trở lên, Apple Silicon và Intel)
+
+TextVN trên macOS gồm hai phần: `TextVN-IM.app` (bộ gõ) và `TextVN.app` (biểu tượng trên thanh menu và
+cửa sổ Cài đặt). Không cần cài thêm gì khác.
+
+**Cách nên dùng — Homebrew** (tự đặt đúng chỗ, cập nhật bằng `brew upgrade`):
 
 ```bash
 brew install --cask hunglinhpt/tap/textvn
 ```
 
-Homebrew đặt `TextVN-IM.app` vào `~/Library/Input Methods/` (per-user, không cần admin)
-và `TextVN.app` vào `/Applications/`. Cập nhật cùng `brew upgrade` (cask của tap tự theo
-release mới — hash lấy từ `SHA256SUMS.txt` đã verify chữ ký GPG). Gỡ:
-`brew uninstall --cask textvn` (giữ cấu hình) hoặc thêm `--zap` (xoá sạch). Cài xong làm
-thêm bước **Bật bộ gõ** bên dưới.
-
-**Cách khác — bộ cài `.pkg`:** tải `TextVN-mac-v<phiên bản>.pkg` rồi mở để cài, hoặc
-cài riêng cho bạn, không cần sudo:
+**Hoặc bộ cài `.pkg`.** Tải `TextVN-mac-v<phiên bản>.pkg` rồi mở, hoặc cài riêng cho bạn mà không cần sudo:
 
 ```bash
 installer -pkg TextVN-mac-v<phiên bản>.pkg -target CurrentUserHomeDirectory
 ```
 
-Gói cài `TextVN-IM.app` vào `~/Library/Input Methods/` và `TextVN.app` vào `~/Applications/`.
-
-**Bật bộ gõ (1 lần, mọi cách cài):**
-
-1. Mở `TextVN.app` một lần — app tự đăng ký bộ gõ.
-2. Vào System Settings → Keyboard → Input Sources → Edit… → (+) → Vietnamese → **TextVN**.
-
-**Bản nén:** `TextVN-macos-universal-v<phiên bản>.zip` (hoặc `.tar.gz`) chứa cả hai app:
+**Hoặc bản nén** `TextVN-macos-universal-v<phiên bản>.zip`:
 
 ```bash
 cp -R TextVN-IM.app ~/Library/Input\ Methods/
-cp -R TextVN.app ~/Applications/        # hoặc /Applications
+cp -R TextVN.app ~/Applications/
 xattr -dr com.apple.quarantine ~/Library/Input\ Methods/TextVN-IM.app ~/Applications/TextVN.app
 ```
 
-**Chuyển bộ gõ**: `Control + Space` (macOS default) hoặc menu Input Source trên menu bar.
+**Bật bộ gõ** (làm một lần, cách cài nào cũng vậy):
 
-**Gỡ cài đặt:** menu bar TextVN → **Gỡ cài đặt TextVN...** (chạy
-`TextVN.app/Contents/Resources/uninstall_macos.sh`; bản cài cho mọi người dùng sẽ hỏi quyền
-quản trị). Cấu hình ở `~/Library/Application Support/TextVN` được giữ lại. Sau đó bỏ TextVN
-khỏi System Settings → Keyboard → Input Sources nếu còn. Bản cài qua Homebrew:
-`brew uninstall --cask textvn` (giữ cấu hình; `--zap` xoá cả cấu hình).
+1. Mở `TextVN.app` một lần để app đăng ký bộ gõ.
+2. System Settings → Keyboard → Input Sources → Edit… → **+** → Vietnamese → **TextVN**.
 
-> **Chữ ký:** mỗi file phát hành có chữ ký GPG (`.asc`) và Sigstore (`.cosign.sig`/`.cosign.cert`),
-> kèm `SHA256SUMS.txt` ký clearsign (`docs/release/signing.md`). Gói **chưa** được ký Apple
-> Developer ID/notarize (`docs/release/signing-status-mac.md`), nên Gatekeeper chặn lần đầu mở
-> `.pkg`/`TextVN.app`: vào System Settings → Privacy & Security → **Open Anyway** (macOS 15
-> không còn cách click phải → Open).
+Chuyển giữa các bộ gõ bằng `Control + Space` hoặc menu Input Source trên thanh menu.
 
-### Linux (Toàn bộ distro doanh nghiệp & phổ thông: RHEL 8.10/9 · SLES 15 · Ubuntu 22.04/24.04 · Debian 12 · Fedora 40–42 · Arch)
+Bản macOS chưa được Apple notarize, nên lần đầu mở Gatekeeper sẽ chặn. Vào System Settings → Privacy &
+Security → **Open Anyway** (macOS 15 không còn cách chuột phải → Open).
 
-Từ bản **0.2.88**, một gói nén duy nhất `TextVN-<phiên bản>-linux-x86_64.tar.gz` chạy trực tiếp
-trên toàn bộ **8 dòng distro Linux x86_64** doanh nghiệp và phổ thông:
+**Gỡ cài đặt.** Thanh menu TextVN → **Gỡ cài đặt TextVN...**, rồi bỏ TextVN khỏi Input Sources nếu còn.
+Với Homebrew: `brew uninstall --cask textvn` (thêm `--zap` để xoá cả cấu hình). Cấu hình nằm ở
+`~/Library/Application Support/TextVN`.
 
-| Dòng distro | Đại diện đã kiểm E2E trong CI | Framework & Giao diện tự chọn |
+### Linux
+
+Một tarball `TextVN-<phiên bản>-linux-x86_64.tar.gz` chạy trên các bản phân phối sau (máy ARM64 dùng
+bản `linux-aarch64`):
+
+| Dòng | Đã kiểm thử trên | Giao diện cài đặt |
 |---|---|---|
-| **EL8** (glibc 2.28) | RHEL 8.10 · Rocky 8 · AlmaLinux 8 · Oracle Linux 8 | IBus 1.5.19+ · **GTK 3** (đầy đủ 100% tính năng) |
-| **EL9** (glibc 2.34) | RHEL 9 · Rocky 9 · AlmaLinux 9 · Oracle Linux 9 | IBus 1.5.25+ · **GTK 3** (tự fallback, SELinux `restorecon`) |
-| **SUSE Enterprise** | SLES 15 SP6 · openSUSE Leap 15.6 | IBus / Fcitx5 · **GTK 3** (`zypper`, `/usr/lib64`, `~/.xprofile`) |
-| **Ubuntu 22.04 LTS** | Ubuntu 22.04 · Linux Mint 21 · Pop!_OS 22.04 | IBus 1.5.26+ & **Fcitx5 5.0+** · **GTK 4** native (`~/.xprofile` X11/LightDM) |
-| **Debian 12** | Debian 12 Bookworm (GNOME / KDE / Xfce / MATE) | IBus 1.5.27+ & **Fcitx5 5.0+** · **GTK 4** native |
-| **Ubuntu 24.04 LTS** | Ubuntu 24.04 Noble | IBus 1.5.29+ & **Fcitx5 5.1+** · **GTK 4** native |
-| **Fedora / RHEL 10** | Fedora 40–42 Workstation (GNOME) & KDE Spin | IBus 1.5.31+ & **Fcitx5 5.1+** · **GTK 4** native (`/usr/lib64`, SELinux) |
-| **Arch Linux** | Arch Linux · Manjaro · EndeavourOS (`paru -S textvn`) | IBus & Fcitx5 · **GTK 4** native (build từ mã nguồn) |
+| RHEL 8 | RHEL 8.10, Rocky 8, AlmaLinux 8, Oracle Linux 8 | GTK 3 |
+| RHEL 9 | RHEL 9, Rocky 9, AlmaLinux 9, Oracle Linux 9 | GTK 3 |
+| SUSE | SLES 15 SP6, openSUSE Leap 15.6 | GTK 3 |
+| Ubuntu 22.04 | Ubuntu 22.04, Linux Mint 21, Pop!_OS 22.04 | GTK 4 |
+| Debian 12 | Debian 12 (GNOME, KDE, Xfce, MATE) | GTK 4 |
+| Ubuntu 24.04 | Ubuntu 24.04 | GTK 4 |
+| Fedora | Fedora Workstation và KDE Spin | GTK 4 |
+| Arch | Arch, Manjaro, EndeavourOS (`paru -S textvn`) | GTK 4 |
 
-Trình khởi chạy `bin/textvn-settings` tự động chọn **GTK 4** trên distro hỗ trợ `glibc ≥ 2.35` + `libgtk-4`
-hoặc **GTK 3** trên RHEL 8/9, SLES 15 / openSUSE Leap 15.6. Máy chỉ dùng **KDE / Fcitx5** (không cài
-`libibus`) cài đặt và chạy portable trực tiếp mà không yêu cầu cài IBus.
+Dùng được với IBus hoặc Fcitx5, trên X11 lẫn Wayland. Máy chỉ có KDE/Fcitx5 không cần cài IBus.
 
-Tải `TextVN-<phiên bản>-linux-x86_64.tar.gz`, giải nén (luôn chạy trực tiếp script — **không** dùng `source` hay `.`):
+Giải nén, rồi **chạy trực tiếp** script (không dùng `source` hay `.`):
 
 ```bash
 tar xzf TextVN-*-linux-x86_64.tar.gz
@@ -143,80 +137,64 @@ cd TextVN-*-linux-x86_64
 
 | Cách | Lệnh | Ghi chú |
 |---|---|---|
-| **Cài cho tài khoản** | `./install.sh` | Cài vào `~/.local`, không cần root; **tự kiểm tra phụ thuộc (`ibus`/`fcitx5`/`gtk3`/`gtk4`) và hỏi `[Y/n]` cài tự động qua `apt`/`dnf`/`zypper`/`pacman` nếu thiếu** (thêm `--install-deps` để tự cài không hỏi, `--no-install-deps` để chỉ kiểm tra); **tự phát hiện xung đột bộ gõ cũ** (`ibus-daemon`+`fcitx5`, `fcitx` v4, `xvnkb`, `ibus-unikey`/`bamboo`, `fcitx5-unikey`, lệch `GTK_IM_MODULE`) kèm lệnh thoát cụ thể; ghi đường dẫn tuyệt đối trong `textvn-settings.desktop`, tạo `~/.xprofile` cho X11/LightDM, bảo vệ `WAYLAND_SOCKET` KWin trên KDE Plasma Wayland và tạo XDG autostart trên RHEL 8.10. |
-| **Cài cho cả máy** *(khuyên dùng trên RHEL 8/9, SLES 15, Enterprise)* | `sudo ./install.sh --system` | Cài vào `/usr` (tự chọn `/usr/lib64` trên RHEL/Fedora/SUSE và `/usr/lib` trên Debian/Ubuntu/Arch), tự kiểm tra và hỏi `[Y/n]` cài gói phụ thuộc còn thiếu (thêm `--install-deps` để tự cài không hỏi), cập nhật `/var/cache/ibus/bus/registry` (`ibus write-cache --system`) và chuẩn hoá nhãn SELinux (`restorecon` cả `lib*` lẫn `share/`). Mọi tài khoản dùng ngay TextVN qua daemon gốc. |
-| **Chạy ngay (portable)** | `./textvn-portable.sh` | Không cài gì vào hệ thống; tự kiểm tra phụ thuộc & xung đột IME đang chạy (báo rõ lệnh thoát bộ gõ cũ nếu xung đột cứng, thêm `--force` nếu muốn ép chạy); tự chọn IBus hoặc Fcitx5 theo ABI khả dụng; trên GNOME Wayland (RHEL 8/9 / Ubuntu 22.04) tự bật **live-register** không khởi động lại `ibus-daemon` (không làm đóng terminal). *(Lưu ý KDE Plasma Wayland: KWin quản lý `fcitx5` qua `WAYLAND_SOCKET`, hãy dùng `./install.sh` thay vì portable).* Tắt sạch bằng `./textvn-portable.sh stop`. |
+| **Cài cho tài khoản** | `./install.sh` | Cài vào `~/.local`, không cần root. Script kiểm tra gói còn thiếu (`ibus`, `fcitx5`, `gtk3`, `gtk4`) và hỏi trước khi cài bằng `apt`/`dnf`/`zypper`/`pacman`. Thêm `--install-deps` để cài không hỏi, `--no-install-deps` để chỉ kiểm tra. Script cũng báo nếu bộ gõ cũ đang chạy song song (`ibus-unikey`, `bamboo`, `fcitx5-unikey`, `fcitx` v4…) và chỉ lệnh để tắt. |
+| **Cài cho cả máy** | `sudo ./install.sh --system` | Nên dùng trên RHEL 8/9 và SLES 15. Cài vào `/usr`, cập nhật bộ nhớ đệm của IBus và nhãn SELinux. Mọi tài khoản dùng được ngay. |
+| **Chạy không cài** | `./textvn-portable.sh` | Không ghi gì vào hệ thống. Trên GNOME Wayland, TextVN nạp vào IBus mà không khởi động lại `ibus-daemon`, nên terminal đang mở không bị đóng. Tắt bằng `./textvn-portable.sh stop`. Trên KDE Plasma Wayland nên dùng `./install.sh`. |
 
-Gỡ bản cài: `~/.local/share/textvn/uninstall.sh` (hoặc `sudo /usr/share/textvn/uninstall.sh`) — tự dọn
-sạch khối `# BEGIN TextVN` trong `~/.xprofile`, XDG autostart và cache IBus/desktop. Thêm `--purge`
-nếu muốn xoá cả cấu hình.
+Cài xong, đăng xuất rồi đăng nhập lại một lần, sau đó chọn **Vietnamese (TextVN)** bằng `Super + Space`
+hoặc trong *Cài đặt → Bàn phím* (GNOME), `fcitx5-configtool` (KDE).
 
-**Yêu cầu runtime tối thiểu:**
-- **RHEL / Rocky / Alma / Oracle 8–9**: `sudo dnf install -y ibus ibus-libs gtk3`
-- **SLES 15 / openSUSE Leap 15.6**: `sudo zypper install -y ibus libgtk-3-0` (hoặc `fcitx5`)
-- **Ubuntu 22.04–24.04 / Mint 21 / Pop!_OS / Debian 12**: `sudo apt install -y ibus libibus-1.0-5` (hoặc `fcitx5`)
-- **Fedora 40–42**: `sudo dnf install -y ibus gtk4` (Workstation) hoặc `sudo dnf install -y fcitx5 gtk4` (KDE Spin)
+**Gỡ cài đặt:** `~/.local/share/textvn/uninstall.sh` (hoặc `sudo /usr/share/textvn/uninstall.sh` nếu cài
+cho cả máy). Thêm `--purge` để xoá cả cấu hình.
 
-**Dựng từ mã nguồn** (nếu muốn tự biên dịch trên kiến trúc khác hoặc tuỳ chỉnh):
+**Gói tối thiểu cần có** (script cài tự đề nghị cài nếu thiếu):
+
+- RHEL, Rocky, Alma, Oracle 8–9: `sudo dnf install -y ibus ibus-libs gtk3`
+- SLES 15, openSUSE Leap 15.6: `sudo zypper install -y ibus libgtk-3-0` (hoặc `fcitx5`)
+- Ubuntu 22.04–24.04, Mint, Pop!_OS, Debian 12: `sudo apt install -y ibus libibus-1.0-5` (hoặc `fcitx5`)
+- Fedora: `sudo dnf install -y ibus gtk4` (Workstation) hoặc `sudo dnf install -y fcitx5 gtk4` (KDE Spin)
+
+**Dựng từ mã nguồn** (kiến trúc khác hoặc muốn tự biên dịch):
 
 ```bash
-# Ubuntu / Debian (chỉ cài gói IBus nếu máy đang dùng IBus / ibus-unikey — không cài đè fcitx5):
+# Ubuntu / Debian
 sudo apt install cargo cmake pkg-config g++ libibus-1.0-dev libgtk-4-dev ibus dbus libdbus-1-dev
 ./scripts/install_linux.sh
 
-# RHEL 8.10 / Rocky 8 / AlmaLinux 8 / RHEL 9 (CMake tự fallback sang GTK 3 khi máy không có GTK 4):
-# (RHEL 8: --enablerepo=codeready-builder-for-rhel-8-x86_64-rpms; Alma/Rocky 8: powertools; EL9: crb)
+# RHEL 8/9, Rocky, AlmaLinux (RHEL 8 bật codeready-builder; Alma/Rocky 8: powertools; EL9: crb)
 sudo dnf --enablerepo=powertools install -y gcc make cmake pkgconf-pkg-config ibus-devel gtk3-devel ibus dbus-daemon
 ./scripts/install_linux.sh
 
-# SLES 15 / openSUSE Leap 15.6 (CMake tự chọn C++17 cho Fcitx5 < 5.1.12 và GTK 3):
+# SLES 15 / openSUSE Leap 15.6
 sudo zypper install -y gcc-c++ cmake pkg-config ibus-devel gtk3-devel ibus
 ./scripts/install_linux.sh
 ```
 
-Nếu máy đã cài sẵn `ibus-unikey`: giữ nguyên IBus, đăng xuất và đăng nhập lại 1 lần (nếu chưa thấy trong
-menu), sau đó chọn **Vietnamese (TextVN)** bằng `Super + Space` (hoặc bỏ *Unikey* trong *Cài đặt → Bàn
-phím → Nguồn nhập* để tránh nhầm hai bộ gõ). Kiểm tra môi trường Linux (OS, glibc, session/desktop,
-SELinux/AppArmor, IBus/Fcitx5, GTK4/GTK3) nhanh bằng lệnh `textvn doctor` (hỗ trợ `--json` và xuất gói
-chẩn đoán an toàn không chứa chữ đã gõ: `textvn doctor --export diag.zip`).
-
-
+Máy đã có `ibus-unikey` thì cứ giữ IBus. Chọn **Vietnamese (TextVN)** và nên bỏ *Unikey* khỏi danh sách
+nguồn nhập để khỏi nhầm hai bộ gõ. Lệnh `textvn doctor` kiểm tra nhanh môi trường (OS, glibc, phiên
+desktop, SELinux/AppArmor, IBus/Fcitx5, GTK).
 
 ---
 
-## 2. Bật/tắt tiếng Việt
+## 2. Bật và tắt tiếng Việt
 
-- Nhấn rồi nhả **Ctrl + Shift** (không kèm phím khác) — như UniKey trên cả 3 nền tảng:
-  - **Windows**: TextVN giải phóng `Ctrl + Shift` khỏi phím tắt chuyển ngôn ngữ mặc định của Windows (bộ cài chọn sẵn; bản Store hỏi trước khi đổi); tray có bộ dò tap **chỉ quan sát** (không ăn phím, không gõ thay) nên tổ hợp được nhận ở **mọi ứng dụng** — kể cả khi bạn đang đứng ở bàn phím khác trong Win+Space — đổi mode tức thì và đồng bộ icon khay hệ thống **[V]** (Tím) ↔ **[E]** (Xanh). Hai lần bấm trong 0,25 giây tính là một (chống lật đôi khi cả tray lẫn engine cùng nhận một lần bấm).
-  - **macOS**: TextVN nhận diện tổ hợp `Ctrl + Shift` tap trong `flagsChanged`, đồng bộ với menu bar app `TextVN.app` để chuyển đổi chế độ và hiển thị rõ chỉ báo **[V]** / **[E]** trên thanh menu bar.
-  - **Linux**: IBus và Fcitx5 tự động cập nhật icon `textvn_v` ↔ `textvn_e` và nhãn `V` ↔ `E` trên thanh trạng thái / khay hệ thống.
-- Hoặc nhấn tổ hợp **Ctrl + Shift + Space**.
-- **Gõ nhầm sang tiếng Anh**: nếu kết quả biến đổi KHÔNG phải âm tiết Việt
-  hợp lệ hoặc là từ tiếng Anh thông dụng (mà không đụng cách gõ Telex của từ
-  Việt thông dụng), TextVN tự trả lại đúng chuỗi phím bạn gõ khi kết thúc từ
-  (dấu cách/dấu câu). Nghiêm trọng hơn: **Escape** khôi phục nguyên chuỗi phím
-  ngay giữa chừng; **Tab** hoàn tất từ tiếng Anh đang gõ dở thành từ đầy đủ
-  theo từ điển dựng sẵn (3000 từ tần suất cao nhất).
+- Nhấn rồi nhả **Ctrl + Shift** (không kèm phím nào khác), giống UniKey. Hoặc nhấn **Ctrl + Shift + Space**.
+- Hoặc bấm biểu tượng TextVN trên khay hệ thống (Windows), thanh menu (macOS), vùng trạng thái (Linux).
+- Biểu tượng hiện **V** khi đang gõ tiếng Việt, **E** khi đang gõ tiếng Anh. Trạng thái được nhớ qua các
+  lần khởi động.
 
-  **Gợi ý hoàn tất từ tiếng Việt** (0.2.33, tắt mặc định): bật
-  `"suggest": { "enabled": true }` trong `config.v1.json` thì gõ dở một âm tiết
-  rồi nhấn **Tab** sẽ hoàn tất thành âm tiết tần suất cao nhất khớp tiền tố —
-  `ngư` + Tab → `ngưng`, giữ hoa đầu từ (`Ngư` + Tab → `Ngưng`). Tab không khớp
-  ứng viên nào thì đi qua cho ứng dụng (thụt lề, chuyển ô) như cũ. Tắt toàn bộ bằng bỏ chọn "Khôi phục từ tiếng Anh khi
-  gõ sai"; **Từ điển EN...** để thêm từ riêng — từ bạn thêm thắng mọi phỏng
-  đoán của engine (kể cả khi kết quả trùng từ Việt thông dụng như
-  `cow`/`cơ`). Vị trí từng nền tảng: **Windows** Bảng điều khiển → "Từ điển
-  EN..."; **macOS** Settings → "Từ điển EN..."; **Linux** cửa sổ cài đặt →
-  nút "Từ điển EN..." cạnh "Gõ tắt...". Quy tắc ưu tiên đầy đủ:
-  [language-detection.md](specs/language-detection.md).
-- Hoặc click chuột trái trực tiếp vào biểu tượng trên khay hệ thống (Windows) / menu bar (macOS) / status area (Linux) để chuyển đổi nhanh giữa tiếng Việt và tiếng Anh.
-- Khi đang soạn thảo, chữ hiển thị tự nhiên, không bị gạch chân trên Word, Notepad, Safari
-  và các ứng dụng GTK trên Linux (Windows TSF dùng `TF_LS_NONE`, macOS gõ kiểu non-preedit
-  sau cài, Fcitx5/IBus không kềm gạch nào). Riêng **Chrome/Edge/Electron/Qt trên Linux** tự
-  vẽ gạch chân cho mọi chữ đang soạn của bộ gõ nào — đây là hành vi của chính ứng dụng đó,
-  TextVN không tắt được từ phía bộ gõ (chỉ có thể gõ kiểu non-preedit).
+**Riêng Windows:** Windows mặc định cũng dùng Ctrl + Shift để đổi bàn phím. Nếu để vậy, một lần bấm vừa
+đổi V/E vừa đổi bàn phím hệ thống. Ô **Dành Ctrl + Shift cho TextVN** trong Bảng điều khiển (bộ cài
+chọn sẵn; bản Store hỏi trước) tắt phím đó của Windows. Bỏ chọn thì Windows được trả lại đúng thiết lập
+cũ. Gỡ TextVN cũng trả lại như vậy.
 
-Trạng thái V/E được ghi nhớ xuyên suốt các lần khởi động.
+**Riêng macOS:** chỉ báo **V**/**E** hiện trên thanh menu.
+
+**Chữ đang gõ có gạch chân không?** Trên Windows, macOS và phần lớn ứng dụng Linux, chữ hiện bình thường,
+không gạch chân. Chrome, Edge, các ứng dụng Electron và Qt trên Linux tự vẽ gạch chân cho chữ đang soạn
+của mọi bộ gõ; đó là cách ứng dụng hiển thị, bộ gõ không tắt được.
+
+---
 
 ## 3. Kiểu gõ
 
@@ -225,245 +203,396 @@ Trạng thái V/E được ghi nhớ xuyên suốt các lần khởi động.
 | Gõ | Ra | Gõ | Ra |
 |---|---|---|---|
 | `aa` `ee` `oo` | â ê ô | `aw` `ow` `uw` | ă ơ ư |
-| `dd` | đ | `uow` / `uwow` | ươ (`nguowif` → người) |
-| `w` (đứng riêng) | ư (`nhw` → như, `ww` → w) | | |
-| `s` `f` `r` `x` `j` | sắc huyền hỏi ngã nặng | `z` | xoá dấu thanh |
+| `dd` | đ | `uow` | ươ (`nguowif` → người) |
+| `w` đứng riêng | ư (`nhw` → như; `ww` → w) | | |
+| `s` `f` `r` `x` `j` | sắc, huyền, hỏi, ngã, nặng | `z` | xoá dấu thanh |
 
-Gõ dấu ở cuối từ hay ngay sau nguyên âm đều được (`tieengs` = `tieesng` = tiếng). Bấm lại
-đúng phím dấu để gõ chữ đó (`ass` → as). Bật **Caps Lock** vẫn gõ dấu được (`VIEETJ` →
-VIỆT); chữ viết tắt gõ bằng Shift như `USA`, `JSON` giữ nguyên.
+- Bỏ dấu ở cuối từ hay ngay sau nguyên âm đều được: `tieengs` = `tieesng` = `tiếng`.
+- Gõ lại đúng phím dấu để bỏ dấu đó: `ass` → `as`.
+- Bật Caps Lock vẫn gõ dấu được (`VIEETJ` → `VIỆT`). Chữ viết tắt gõ bằng Shift như `USA`, `JSON` giữ nguyên.
+- `DD` → `Đ`.
+- Vần `uo` theo thói quen UniKey: `luong`, `uong` giữ nguyên; thêm `w` hoặc dấu mới thành `ươ`
+  (`truowngf` → `trường`, `duongf` → `dường`).
 
-**VNI**: `1`–`5` sắc huyền hỏi ngã nặng · `6` mũ (â ê ô) · `7` móc (ơ ư) · `8` trăng (ă) ·
-`9` đ · `0` xoá dấu thanh. **VIQR** và **Telex đơn giản** (`w` chỉ là dấu sừng sau nguyên âm:
-`aw ow uw`) cũng có sẵn.
+**VNI:** `1`–`5` là sắc, huyền, hỏi, ngã, nặng · `6` mũ (â ê ô) · `7` móc (ơ ư) · `8` trăng (ă) · `9` đ ·
+`0` xoá dấu thanh.
 
-**Quick Telex** (tuỳ chọn): `cc`→ch `gg`→gi `kk`→kh `nn`→ng `qq`→qu `pp`→ph `tt`→th.
+**VIQR** và **Telex đơn giản** (`w` chỉ là dấu móc sau nguyên âm: `aw`, `ow`, `uw`) cũng có sẵn.
 
-## 4. Bảng điều khiển
+**Quick Telex** (tuỳ chọn, chỉ với Telex): `cc` → ch · `gg` → gi · `kk` → kh · `nn` → ng · `qq` → qu ·
+`pp` → ph · `tt` → th.
 
-Windows: nhấn biểu tượng khay. macOS: menu bar TextVN → **Cài đặt...** (⌘,). Linux: chạy
-`textvn-settings`, mở *TextVN* trong menu ứng dụng, hoặc chọn **Cài đặt TextVN…** trong menu
-IBus/Fcitx5.
+**Kiểu dấu:** *Dấu cũ* (`hòa`, `thủy`, `khỏe` — mặc định) hoặc *Dấu mới* (`hoà`, `thuỷ`, `khoẻ`). Hai kiểu
+chỉ khác ở các vần `oa`, `oe`, `uy`. Gợi ý từ cũng theo kiểu dấu bạn chọn.
 
-Bố cục chi tiết: [ui-spec.md](release/ui-spec.md).
+**Bảng mã:** Unicode dựng sẵn (mặc định), Unicode tổ hợp, TCVN3 (ABC), VNI Windows. Chỉ đổi khi bạn phải
+làm việc với tài liệu hoặc font cũ.
 
-| Mục | Ý nghĩa |
-|---|---|
-| Bảng mã | Unicode dựng sẵn (mặc định) · Unicode tổ hợp · TCVN3 (ABC) · VNI Windows — cho tài liệu/font cũ |
-| Kiểu gõ | Telex · VNI · VIQR · Telex đơn giản |
-| Bật gõ tiếng Việt | như Ctrl + Shift |
-| Dấu mới / Dấu cũ | `hoà, thuỷ, khoẻ` hoặc `hòa, thủy, khỏe` (chỉ khác ở vần oa/oe/uy) |
-| Khôi phục từ tiếng Anh khi gõ sai | `asdf ` không thành "àd" |
-| Đặt dấu tự do | gõ phím dấu ở bất kỳ đâu trong từ |
-| Tự viết hoa chữ đầu câu | sau `.` `!` `?` và Enter |
-| Quick Telex | như trên |
-| Gõ tắt cả khi tắt tiếng Việt | gõ tắt vẫn bung khi đang ở chế độ E |
-| Khởi động cùng Windows (macOS: Khởi động cùng OS) / Bật hội thoại này khi khởi động | Windows và macOS |
-| Gõ không gạch chân (Non-preedit) · Chạy ngầm trong menu bar | chỉ macOS |
-| Dành Ctrl + Shift cho TextVN | chỉ Windows: tắt phím tắt Ctrl + Shift đổi bàn phím của Windows để Ctrl + Shift luôn chuyển V/E; bỏ chọn thì trả lại cho Windows (đúng giá trị trước đó, gồm cả phím đổi ngôn ngữ) và TextVN không còn tự kéo bạn về TextVN khi Windows đổi bàn phím. Gỡ cài đặt cũng trả lại như vậy |
-| Trợ lý ngữ pháp → Chế độ | xem mục *Trợ lý ngữ pháp* ngay dưới bảng này (mặc định **Chỉ gợi ý** từ 0.2.38) |
+---
 
-Mọi thay đổi lưu ngay, không cần khởi động lại. **Mặc định** đưa mọi tuỳ chọn về ban đầu
-nhưng giữ nguyên bảng gõ tắt.
-### Trợ lý ngữ pháp (thử nghiệm)
+## 4. Gõ lẫn tiếng Anh
 
-Kiểm tra **cả câu** tiếng Việt lẫn tiếng Anh (kể cả câu mix văn phòng như
-"vui lòng check lại file report nhé"), hoàn toàn trên máy bạn: không gửi chữ gõ
-đi đâu và không ghi nội dung gõ vào log. **Mặc định bật ở chế độ Chỉ gợi ý**
-từ 0.2.38. **Windows**: panel tại caret hiện câu vừa gõ với **gạch chân đỏ
-đúng từ sai** + tổng số lỗi + nút **Sửa tất cả** (bấm chuột được: click từ
-gạch chân chọn gợi ý, click lần nữa áp sửa); click ngoài panel đóng panel.
-Từ bản sau 0.2.45 panel **sống theo câu**: câu đang sai thì panel hiện ngay ở
-dấu cách/dấu phẩy kế tiếp, sửa xong (kể cả bằng Backspace) thì ẩn ngay; panel
-**không chiếm phím gõ** — gõ tiếp bình thường, Enter vẫn là xuống dòng, Tab/mũi
-tên đi tới ứng dụng. Chữ trong panel to hơn để dễ đọc.
+Bạn không cần tắt tiếng Việt mỗi lần gõ một từ tiếng Anh.
 
-**Phím tắt trợ lý (bản sau 0.2.46)** — một phím làm cả hai việc *sửa* và *dự đoán*:
+- Khi bạn gõ dấu cách hoặc dấu câu, TextVN xem lại từ vừa gõ. Nếu đó không phải âm tiết tiếng Việt hợp
+  lệ, hoặc là từ tiếng Anh thông dụng, chữ được trả về đúng các phím bạn gõ. `text`, `customer`,
+  `email`, `report` giữ nguyên.
+- **Esc** khi đang gõ dở: trả lại ngay các phím đã gõ của từ đó.
+- **Ctrl** nhấn rồi nhả một mình: chốt âm tiết đang gõ (`tunx` + Ctrl → `tũn`), hoặc đưa từ bị biến dấu
+  về tiếng Anh (`sỏt` + Ctrl → `sort`).
+- Từ tiếng Anh trùng cách gõ với tiếng Việt (`cow` dễ thành `cơ`) thì thêm vào **Từ điển EN** (mục 9).
+  Từ trong danh sách này luôn được giữ nguyên, bất kể TextVN đoán thế nào.
+- Mã nguồn và Markdown không bị phá: `arr[0]`, `- [ ] việc cần làm`, `--force`, `useState`,
+  `getElementById` giữ nguyên.
+- Không muốn tự trả về tiếng Anh: bỏ chọn *Khôi phục từ tiếng Anh khi gõ sai*.
 
-| Hệ điều hành | Phím | Khi câu có lỗi | Khi câu đã đúng | Khi không có gì để làm |
-|---|---|---|---|---|
-| Windows | **Ctrl + Space** | sửa **hết** lỗi của câu (kể cả lỗi chính tả có gợi ý) | dự đoán chữ như Tab (bấm tiếp = ứng viên kế) | phím tới ứng dụng như thường (Ctrl + Space vẫn gọi gợi ý code của IDE) |
-| macOS | **Option + Space** (hoặc Ctrl + Space nếu đã tắt phím tắt đổi nguồn nhập của hệ thống) | như trên | như trên | phím tới ứng dụng (Option + Space vẫn gõ dấu cách cứng) |
-| Linux | **Ctrl + Space** | như trên | như trên | phím tới ứng dụng |
+---
 
-- Sửa xong bấm phím tắt lần nữa là dự đoán tiếp theo câu đã sửa; **Ctrl + Z** (macOS **⌘ + Z**) trong 5 giây hoàn tác lần sửa.
-- Nút **Sửa tất cả** trên panel (Windows) cũng sửa cả lỗi chính tả có gợi ý **khi chỉ có một cách sửa** (vd. `chềt` → `chết`). Từ có nhiều cách sửa (vd. `hõc` → `học` hay `hóc`) được hiển thị để bạn tự chọn, không bị sửa hàng loạt. Lỗi cần viết lại câu (phủ định kép…) chỉ hiển thị, không tự sửa.
-- **Báo sai dấu thanh** (từ 0.2.73): trợ lý có sẵn từ điển âm tiết trong máy (không cần từ điển của hệ điều hành) nên bắt được từ như `chềt`, `bẵt`. Từ mượn, tên riêng và chữ tiếng Anh không bị báo.
-- **Tự học & Dream RSI** (từ 0.2.74, bật mặc định): trong khung *Trợ lý ngữ pháp* của Cài đặt có ô *Tự học từ và cách sửa bạn hay dùng (chỉ trên máy này)*, dòng số liệu *Đã học: N từ · M cặp sửa | Dream RSI: tiết kiệm X% số phím* và nút *Xóa dữ liệu đã học*. Chỉ học trên máy bạn (không gửi đi đâu), không học trong ô mật khẩu và terminal, không lưu phím hay câu văn. Dream RSI đo % phím bạn không phải gõ nhờ gợi ý (cần bật *Gợi ý hoàn tất từ*); số liệu cộng dồn qua các phiên. Bấm *Mặc định* giữ nguyên dữ liệu đã học.
-- Chọn từng lỗi bằng phím (Windows): **Ctrl + Shift + G** mở panel ở chế độ chọn — ↑/↓ hoặc Tab chuyển lỗi, Enter sửa. **Alt + 1…3** áp gợi ý thứ n (mọi ứng dụng, kể cả Teams/Electron/Notepad++); **Esc** đóng.
-- Notepad++ và các ứng dụng Win32 cũ (IMM32) cũng sửa được, kể cả ô nhập kiểu WinForms/Delphi (phần mềm kế toán, hành chính — bản sau 0.2.48): TextVN đọc lại chữ trước con trỏ để xác minh trước khi sửa; ứng dụng không cho đọc thì không sửa gì.
-- **Alt + Space không phải phím của TextVN** (bản sau 0.2.47): tổ hợp này thuộc menu cửa sổ của Windows và các trình khởi chạy (PowerToys Run, Copilot, ChatGPT…), nên TextVN không bao giờ giữ nó. Ctrl + Alt + Space cũng hay là phím toàn cục của ứng dụng khác (ví dụ Claude desktop).
+## 5. Bảng điều khiển
 
-**macOS**: danh sách gợi ý trong bảng candidate của IMK (bấm chuột để chọn).
-**Linux** (IBus/Fcitx5): danh sách gợi ý trong bảng candidate + dòng phụ "Trợ
-lý TextVN"; chọn gợi ý bằng **Alt + 1…3** (phím số trần là gõ số), **Esc** đóng.
-Cả hai cũng **sống theo câu** như Windows: hiện khi câu đang sai, ẩn khi đã đúng,
-không chiếm phím gõ.
-Không muốn thấy gợi ý, chọn Chế độ = *Tắt* (Windows thêm công tắc nhanh ở
-khay hệ thống).
+Mở Bảng điều khiển:
 
-| Mục | Giá trị | Ý nghĩa |
+- **Windows:** bấm biểu tượng TextVN trên khay hệ thống (hoặc chuột phải → *Cài đặt...*).
+- **macOS:** thanh menu TextVN → **Cài đặt...** (⌘,).
+- **Linux:** chạy `textvn-settings`, mở *TextVN* trong menu ứng dụng, hoặc chọn **Cài đặt TextVN…** trong
+  menu IBus/Fcitx5.
+
+Mọi thay đổi có hiệu lực ngay, không cần khởi động lại.
+
+| Nhóm | Tuỳ chọn | Mặc định |
 |---|---|---|
-| Chế độ | Tắt | không làm gì |
-| | Chỉ gợi ý | khi kết thúc câu (. ! ?) hiện danh sách gợi ý sửa, bạn tự chọn hoặc bỏ qua |
-| | Tự sửa lỗi an toàn | tự sửa các lỗi chắc chắn (lặp từ, thừa khoảng trắng trước/triếu sau dấu câu, viết hoa đầu câu, **sai vị trí dấu** như "nghiã"→"nghĩa") |
+| Điều khiển | Bảng mã · Kiểu gõ · Bật gõ tiếng Việt · Dấu mới / Dấu cũ | Unicode dựng sẵn · Telex · bật · Dấu cũ |
+| Tùy chọn gõ | Khôi phục từ tiếng Anh khi gõ sai | bật |
+| | Đặt dấu tự do (bỏ dấu ở đâu trong từ cũng được) | bật |
+| | Tự viết hoa chữ đầu câu (sau `.` `!` `?` và Enter) | bật |
+| | Quick Telex (cc→ch, nn→ng…) | tắt |
+| | Gõ tắt cả khi tắt tiếng Việt | tắt |
+| | Gợi ý hoàn tất từ (Tab / Ctrl+Space) | **tắt** |
+| | Gợi ý emoji khi gõ : | bật |
+| | Math & Science | tắt |
+| Trợ lý ngữ pháp | Chế độ: Tắt / Chỉ gợi ý / Tự sửa lỗi an toàn | Chỉ gợi ý |
+| | Tự học từ và cách sửa bạn hay dùng (chỉ trên máy này) · nút *Xóa dữ liệu đã học* | bật |
+| Hệ thống (Windows) | Khởi động cùng Windows · Bật hội thoại này khi khởi động · Dành Ctrl + Shift cho TextVN | bật · bật · bật (theo bộ cài) |
 
-Từ 0.2.75 chỉ còn **một** lựa chọn *Chế độ* (bỏ ô *Tự động sửa* trước đây bắt chọn hai lần): *Tự sửa lỗi an toàn* luôn chỉ sửa lỗi chắc chắn. Dòng mô tả dưới ô Chế độ đổi theo lựa chọn.
+macOS có thêm *Khởi động cùng OS*, *Gõ không gạch chân* và *Chạy ngầm trong menu bar*.
 
-- Chỉ sửa khi con trỏ đang ở cuối câu và không bôi đen; không xác minh được văn bản trước con trỏ thì **không sửa gì** (an toàn hơn sửa nhầm).
-- Hoàn tác đúng một bước: bấm **Ctrl + Z** (macOS: **⌘ + Z**) trong vòng 5 giây sau khi tự sửa; sang phím khác hoặc quá 5 giây thì không hoàn tác bằng cách này.
-- Windows có thêm công tắc bật/tắt nhanh ở khay hệ thống; kích hoạt ngay, không cần mở bảng điều khiển.
-- **Không hiện toast khay khi gõ thường** (tránh noise): toast chỉ xuất hiện khi chế độ *Tự sửa lỗi* vừa tự sửa câu (kèm nhắc Ctrl+Z), tối đa 1 lần/60 giây.
-- Chuẩn chất lượng "không bao giờ bêu chữ đúng": **0/981 câu tiếng Việt đúng** bị báo nhầm trên tập kiểm độc lập (bản 0.2.36); thà im lặng còn hơn sửa sai.
-- Đang thử nghiệm: đã qua kiểm thử tự động nhưng chưa kiểm trên mọi ứng dụng. Nếu thấy sửa sai, đặt Chế độ về *Tắt* và báo lỗi kèm tên ứng dụng (đừng dán nội dung câu riêng tư).
+Hàng nút dưới cùng:
 
-Thiết kế và giới hạn: [P4-0-MASTER-PLAN.md](50-assist/P4-0-MASTER-PLAN.md).
+- **Gõ tắt & Từ điển...** — mở cửa sổ hai tab Gõ tắt và Từ điển EN (mục 9).
+- **Hướng dẫn** — tóm tắt cách gõ, phím tắt, và các nút **Chẩn đoán & xuất log**, **Cài & bật TSF**
+  (Windows), **Math & Science**, **Emoji**, **Thảo luận**, **Báo lỗi**.
+- **Thông tin** — phiên bản và giấy phép.
+- **Mặc định** — đưa mọi tuỳ chọn về ban đầu; gõ tắt và dữ liệu đã học được giữ nguyên.
+- **Ẩn vào khay** — đóng cửa sổ, TextVN vẫn chạy và bạn vẫn gõ được.
+- **Thoát** — tắt hẳn TextVN.
 
-### Năng suất văn phòng (từ 0.2.45)
+**Menu khay (Windows, chuột phải biểu tượng):** bật/tắt tiếng Việt, chọn kiểu gõ, kiểu bỏ dấu, bật/tắt
+Trợ lý ngữ pháp và Math & Science, *Bảng Emoji (Ctrl+Alt+E)*, *Cài đặt...*, *Chẩn đoán & xuất log...*,
+*Sức khỏe / Trạng thái*, *Gỡ cài đặt*, *Thoát*. Khi bạn đang ở một ứng dụng đã tắt tiếng Việt riêng, menu
+có thêm mục bật lại cho ứng dụng đó.
 
-Bộ tiện ích cho công việc hằng ngày — chạy **trên máy bạn**, không gửi gì đi đâu:
+---
 
-| Tính năng | Cách dùng | Kết quả |
-|---|---|---|
-| Gõ tắt theo kiểu chữ | gõ `hd` / `Hd` / `HD` + Tab | `hợp đồng` / `Hợp đồng` / `HỢP ĐỒNG` (gõ tắt đã có chữ hoa chủ đích như `cty` = `Công ty TNHH` thì giữ nguyên) |
-| Công thức bảng tính | gõ `=sum(a1:a10)`, `=if(...)`, `=vlookup(...)` ở đầu ô | giữ nguyên công thức, không bị bỏ dấu tiếng Việt; trong ngoặc kép của công thức vẫn gõ tiếng Việt bình thường |
-| Số tiền nhanh | `=15450000d` + Tab · `=15450000vnd` + Tab · `=15000000bc` + Tab | `15.450.000 đồng` · `15.450.000 VNĐ` · `Mười lăm triệu đồng chẵn` |
-| Cụm từ hành chính | gõ sai các cụm quen thuộc | tự sửa: "bổ xung"→"bổ sung", "xử dụng"→"sử dụng", "kiểm xoát"→"kiểm soát", "chính sác"→"chính xác", "sát nhập"→"sáp nhập", "giành thời gian"→"dành thời gian"… |
-| Khoảng trắng trước % | `đạt 100 %` | tự sửa thành `100%` |
-| Identifier cho coder | `useState`, `onPress`, `getElementById`… | không bị bỏ dấu giữa từ; thuật ngữ tech/business (KPI, EBITDA, margin, cargo…) tự khôi phục khi gặp dấu cách; Tab hoàn tất theo tiền tố (`ebit`+Tab → `EBITDA`) |
-| Bảng trợ lý khi dừng gõ (Windows, macOS, Linux) | gõ rồi dừng **1 giây** — giữa từ, sau `.` `,` hay dấu cách đều được | tự kiểm tra từ và câu, hiện bảng gợi ý (chế độ gợi ý) hoặc phần lỗi chưa sửa được (sửa lỗi an toàn); gõ tiếp bảng ẩn ngay, không che chữ đang gõ. Bấm "Sửa tất cả" hoặc Alt+1…3 để áp |
-| Ngoặc thay `ơ`/`ư` (Telex) | `ch]a` · `m[f` · `h[n` · `th][ng` | `chưa` · `mờ` · `hơn` · `thương`. Đầu từ, trong ngoặc mở và trong code `[` `]` vẫn là ngoặc: `arr[0]`, `[a, b]`, `- [ ] việc`, `m[n-1]`, `[tôi]` giữ nguyên (0.2.69). Vần bắt đầu bằng ơ/ư gõ `ow`/`uw` |
-| Gạch nối dài | `a--b` · `Hà Nội -- TP.HCM` | `a—b` · `Hà Nội — TP.HCM`; `--force`, `i--;`, `<!-- -->`, `.btn--primary`, `x = 1 -- comment` giữ nguyên; gõ thêm `-` thứ ba ra `---` |
-| Terminal | Windows Terminal, PowerShell, iTerm2, GNOME Terminal, Konsole… | Tab luôn thuộc shell (không dự đoán), không học chữ gõ ở đây (kể cả mật khẩu `sudo`); Mode E đưa phím thẳng tới app (vim, less) |
-| **Chuyển đổi văn bản bôi đen** | bôi đen đoạn văn bản → **Ctrl + Shift + F9** (cả Windows, macOS và Linux) | tự nhận ra và sửa: **chữ lạ** khi mở file sai bảng mã (`Tiáº¿ng Viá»‡t` → `Tiếng Việt`), **bảng mã cũ** TCVN3/ABC (.VnTime) · VNI-Windows · Unicode tổ hợp → **bảng mã TextVN đang dùng**, và **chữ gõ nhầm chế độ E** (`tooi ddi hocj` → `tôi đi học`, theo kiểu gõ đang dùng — từ đã có dấu giữ nguyên). Chạy cả ở Notepad++ và ô nhập WinForms/Delphi; undo bằng Ctrl+Z của ứng dụng | <!-- E145-FIXTURE -->
+## 6. Gợi ý từ và cụm từ
 
-Chuyển mã chỉ ghi khi chắc chắn: văn bản đã là Unicode, hoặc không đủ tín hiệu nhận diện,
-thì **không đụng gì** (thà bỏ qua còn hơn phá văn bản).
+Tính năng này **mặc định tắt**, để phím Tab giữ nguyên việc nó đang làm trong ứng dụng của bạn. Bật ở
+Bảng điều khiển → Tùy chọn gõ → **Gợi ý hoàn tất từ (Tab / Ctrl+Space)**.
 
-### Dự đoán văn bản — Tab / Ctrl + Space (bản sau 0.2.45)
-
-**Bật trong bảng điều khiển** (từ 0.2.50): đánh dấu *"Gợi ý hoàn tất từ (Tab /
-Ctrl+Space)"* ở mục tuỳ chọn gõ — có trên cả Windows (khay hệ thống), macOS và
-Linux. Hoặc sửa `config.v1.json`: `"suggest": { "enabled": true }`
-(**mặc định tắt** — Tab giữ nguyên hành vi cũ của ứng dụng cho tới khi bạn bật).
-⚠️ Trên Linux, bản **trước 0.2.50 không có nút bật** trong bảng cài đặt — nếu
-bạn đang dùng bản cũ, cập nhật lên bản mới rồi bật trong bảng điều khiển. Khi bật:
+Khi đã bật, phần TextVN định gợi ý hiện thành **chữ mờ** ngay sau con trỏ. Nhấn **Tab** để nhận. Gõ tiếp
+thì chữ mờ biến mất. Chữ mờ chỉ là hình vẽ, không bao giờ lọt vào văn bản nếu bạn không nhấn Tab.
 
 | Bạn gõ | Nhấn | Kết quả |
 |---|---|---|
-| `phát` | Tab | `phát triển` + chữ mờ ` phần mềm` — Tab tiếp nhận luôn cụm đó (`phát triển phần mềm`, chuỗi gợi ý — 0.2.93); muốn ứng viên khác (`phát sinh` → `phát biểu` …): Ctrl+Space |
-| `phát triển` (có hoặc chưa có dấu cách) | Tab | `phát triển phần mềm` — ngữ cảnh nhiều từ được ưu tiên hơn hoàn tất âm tiết cuối |
-| `Kính gửi` | Tab | `Kính gửi quý khách hàng` — Tab tiếp: `… tiềm năng` (nối tiếp); Ctrl+Space: `ban giám đốc` → `quý công ty` … |
+| `phát` | Tab | `phát triển` + chữ mờ ` phần mềm`; Tab lần nữa để nhận luôn |
+| `phát triển` | Tab | `phát triển phần mềm` — ngữ cảnh nhiều từ được ưu tiên |
+| `Kính gửi` | Tab | `Kính gửi quý khách hàng`; Tab tiếp: `… tiềm năng` |
+| `Kính gửi` | Ctrl+Space | đổi sang ứng viên khác: `ban giám đốc`, `quý công ty`… |
 | `Cộng hòa` · `CỘNG HÒA` | Tab | `Cộng hòa xã hội chủ nghĩa Việt Nam` · `CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM` |
 | `Độc lập` | Tab | `Độc lập - Tự do - Hạnh phúc` |
 | `Thank you` · `looking forward to` | Tab | `Thank you very much` · `looking forward to hearing from you` |
 
-- **Chữ mờ gợi ý sẵn** (bản sau 0.2.46): Windows hiện **chữ xám ngay sau con trỏ** đúng phần
-  Tab sẽ chèn — nhấn Tab để nhận, gõ tiếp thì chữ mờ biến mất (chữ mờ chỉ là hình vẽ, không
-  bao giờ lọt vào văn bản). macOS hiện ô `⇥ phần mềm` trong bảng ứng viên (bấm để nhận);
-  Linux hiện dòng phụ `⇥ phần mềm` của bảng IBus/Fcitx5.
-- **Phím tắt trợ lý** (Windows/Linux: Ctrl + Space; macOS: Option + Space)
-  sửa hết lỗi của câu trước, câu đã đúng thì dự đoán như Tab — xem bảng *Phím tắt trợ lý* ở
-  mục Trợ lý ngữ pháp. Đang bôi đen thì Ctrl + Space kiểm tra vùng bôi đen. Không có lỗi lẫn
-  dự đoán thì phím tới ứng dụng như bình thường.
-- Chữ hoa/thường: viết hoa đầu từ đang gõ thì ứng viên viết hoa theo; cụm **nối tiếp** không
-  tự viết hoa theo từ trước (`Xin` + Tab → `Xin chào`, không phải `Xin Chào`); tên riêng giữ
-  đúng chính tả (`Việt Nam`). Kiểu dấu (`hòa`/`hoà`) theo lựa chọn *Kiểu đặt dấu* của bạn.
-- Xuống dòng là ngữ cảnh mới: Tab ở đầu dòng mới không nối cụm của dòng trên.
-- Không khớp gì thì Tab đi qua cho ứng dụng (thụt lề, chuyển ô Excel/form) như cũ;
-  **Shift + Tab** không bao giờ bị TextVN dùng.
-- **macOS**: dùng **Option + Space** (bản sau 0.2.46). `Ctrl + Space` mặc định là phím tắt
-  *Chọn nguồn nhập trước* của hệ thống — muốn dùng cả Ctrl + Space, tắt phím tắt đó ở
-  *System Settings → Keyboard → Keyboard Shortcuts → Input Sources* (Tab vẫn dùng được mà
-  không cần đổi gì).
+Vài điều nên biết:
 
-### Chẩn đoán trợ lý trên Linux (nếu gợi ý không hiện)
+- TextVN chỉ hiện chữ mờ khi đủ tự tin. Gợi ý từng bị bạn bỏ qua sẽ ít xuất hiện lại.
+- Đang gõ dở một âm tiết tiếng Việt thì gợi ý tiếng Anh tạm ẩn (`gu` không nhảy thành `guys`). Câu trộn
+  như `gửi report` vẫn được gợi ý tiếng Anh bình thường.
+- Viết hoa đầu từ thì gợi ý viết hoa theo. Cụm nối tiếp không tự viết hoa (`Xin` + Tab → `Xin chào`).
+  Tên riêng giữ đúng chính tả (`Việt Nam`).
+- Xuống dòng là ngữ cảnh mới: Tab ở đầu dòng không nối tiếp cụm của dòng trên.
+- Không có gợi ý phù hợp thì Tab làm việc như thường (thụt lề, sang ô kế). **Shift + Tab** không bao giờ
+  bị TextVN dùng.
+- Trong terminal, Tab luôn dành cho shell.
+- Excel dùng Tab để sang ô nên không chuyển phím đó cho bộ gõ. Trong ô Excel, dùng **Ctrl + Space**.
+- **macOS:** `Ctrl + Space` là phím đổi nguồn nhập của hệ thống, nên TextVN dùng **Option + Space**. Muốn
+  dùng cả Ctrl + Space, tắt phím tắt đó ở System Settings → Keyboard → Keyboard Shortcuts → Input Sources.
+- Chữ mờ hiện thế nào: Windows vẽ chữ xám sau con trỏ; macOS hiện ô `⇥ phần mềm` trong bảng ứng viên;
+  Linux hiện dòng `⇥ phần mềm` trong bảng của IBus/Fcitx5. Chữ mờ không hiện khi con trỏ đang ở giữa
+  dòng hoặc ứng dụng không cho biết vị trí con trỏ.
 
-Chạy engine với biến môi trường `TEXTVN_ASSIST_DEBUG=1` rồi mở journal để xem
-chính xác gate nào đang chặn (**chỉ log cờ và số đếm — không bao giờ log nội
-dung câu bạn gõ**):
+**Tự học.** Mặc định bật. TextVN nhớ từ, cụm 2–4 từ và cách sửa bạn hay dùng để gợi ý sát hơn. Dữ liệu
+chỉ nằm trên máy bạn. Không học trong ô mật khẩu và terminal, không lưu phím hay câu văn. Khung *Trợ lý
+ngữ pháp* trong Bảng điều khiển hiện dòng *Đã học: N từ · M cặp sửa | Dream RSI: tiết kiệm X% số phím*.
+Dream RSI là phần trăm số phím bạn không phải gõ nhờ gợi ý, cộng dồn qua các phiên (cần bật gợi ý mới
+có số). Nút **Xóa dữ liệu đã học** xoá hết, không hoàn tác được; gõ tắt và Từ điển EN không bị xoá.
+
+---
+
+## 7. Trợ lý chính tả và ngữ pháp
+
+Trợ lý kiểm tra cả câu tiếng Việt lẫn tiếng Anh, kể cả câu trộn kiểu *"vui lòng check lại file report
+nhé"*. Mọi thứ chạy trên máy bạn: không gửi chữ đi đâu, không ghi nội dung vào log.
+
+**Chế độ** (Bảng điều khiển → Trợ lý ngữ pháp → Chế độ; Windows còn có công tắc nhanh trên menu khay):
+
+| Chế độ | Việc nó làm |
+|---|---|
+| Tắt | Không kiểm tra ngữ pháp và chính tả |
+| **Chỉ gợi ý** (mặc định) | Dừng gõ khoảng một giây: hiện lỗi và gợi ý, bạn tự chọn sửa |
+| Tự sửa lỗi an toàn | Tự sửa lỗi chắc chắn khi hết câu; Ctrl+Z trong 5 giây để hoàn tác |
+
+**Bảng gợi ý.** Khi bạn dừng tay, bảng hiện ngay cạnh con trỏ với từ sai được gạch đỏ, tổng số lỗi và nút
+**Sửa tất cả**. Gõ tiếp thì bảng ẩn. Bảng không chiếm phím: Enter vẫn xuống dòng, Tab và phím mũi tên vẫn
+đi tới ứng dụng. Trên Windows, bấm vào từ gạch đỏ để chọn gợi ý, bấm lần nữa để áp; bấm ra ngoài để
+đóng. Trên macOS, gợi ý nằm trong bảng ứng viên của hệ thống (bấm chuột để chọn). Trên Linux, gợi ý nằm
+trong bảng của IBus/Fcitx5 với dòng phụ "Trợ lý TextVN".
+
+**Phím tắt của Trợ lý**
+
+| Phím | Tác dụng |
+|---|---|
+| **Ctrl + Space** (macOS: **Option + Space**) | Câu có lỗi: sửa hết. Câu đã đúng: gợi ý tiếp như Tab, bấm nữa để xem ứng viên khác. Không có gì để làm: phím đi tới ứng dụng (IDE vẫn nhận Ctrl+Space để gợi ý code) |
+| **Alt + 1…3** | Áp gợi ý thứ 1–3 (chạy cả trong Teams, Electron, Notepad++) |
+| **Ctrl + Shift + G** (Windows) | Mở bảng ở chế độ chọn: ↑/↓ hoặc Tab để chuyển lỗi, Enter để sửa |
+| **Esc** | Đóng bảng |
+| **Ctrl + Z** (macOS: **⌘ + Z**) trong 5 giây | Hoàn tác lần sửa vừa rồi |
+
+**Những lỗi Trợ lý bắt được**
+
+- Sai dấu thanh (`chềt` → `chết`, `bẵt` → `bắt`) — dùng từ điển âm tiết có sẵn, không cần từ điển của
+  hệ điều hành. Từ mượn, tên riêng và chữ tiếng Anh không bị báo.
+- Đặt dấu sai vị trí (`nghiã` → `nghĩa`).
+- Các cặp hay nhầm theo ngữ cảnh: `s/x`, `ch/tr`, `d/gi/r`, `hỏi/ngã`, `l/n`. Trợ lý chỉ gợi ý khi từ
+  điển xác nhận chữ đúng.
+- Lặp từ, lặp cụm 2–4 từ.
+- Thiếu hoặc thừa khoảng trắng quanh dấu câu; khoảng trắng trước `%` (`100 %` → `100%`).
+- Chữ thường đầu câu; đại từ `i` trong tiếng Anh.
+- Phủ định kép; dấu phẩy sau liên từ.
+- `a`/`an` và các cặp từ dễ nhầm trong tiếng Anh.
+- Cụm từ hành chính hay viết sai: `bổ xung` → `bổ sung`, `xử dụng` → `sử dụng`, `kiểm xoát` → `kiểm soát`,
+  `chính sác` → `chính xác`, `sát nhập` → `sáp nhập`, `giành thời gian` → `dành thời gian`.
+- Ngày vô lý (`31/02`, `32/13`) và số tiền viết lẫn dấu phân cách (`1.250.00đ`).
+
+**Sửa tất cả** chỉ áp những lỗi có đúng một cách sửa. Từ có nhiều cách sửa (`hõc` có thể là `học` hay
+`hóc`) được hiện để bạn tự chọn. Lỗi cần viết lại câu (như phủ định kép) chỉ được báo, không tự sửa.
+
+**Tự sửa lỗi an toàn** chỉ sửa khi con trỏ ở cuối câu và không có vùng bôi đen. Nếu không đọc lại được
+chữ trước con trỏ để xác minh, Trợ lý không sửa gì. Khi vừa tự sửa, Windows hiện thông báo nhỏ ở khay
+kèm nhắc Ctrl+Z, tối đa một lần mỗi phút.
+
+**Kiểm tra cả văn bản bôi đen**
+
+- **Windows, Linux:** bôi đen (tới 200.000 ký tự) rồi nhấn **Ctrl + Shift + F7**.
+- **macOS:** bôi đen, chuột phải → **Services** → **TextVN — Sửa chính tả & ngữ pháp**. Một cửa sổ xem
+  trước hiện ra để bạn tick từng thay đổi, rồi chọn *Áp dụng tất cả an toàn*, *Áp dụng mục đã chọn* hoặc
+  *Bỏ qua thay đổi*.
+
+Chỉ các sửa chắc chắn được áp. Nếu vùng bôi đen bị thay đổi trong lúc kiểm tra, TextVN huỷ và báo
+"Vùng chọn đã thay đổi — đã huỷ để an toàn", để không ghi đè nhầm. Số lỗi đã sửa được cộng vào dòng
+Dream RSI.
+
+**Kiểm chính tả lấy từ đâu.** Trước hết là bộ kiểm của hệ điều hành; nếu không có, TextVN đọc từ điển
+Hunspell sẵn có trên máy (của hệ thống, Firefox, LibreOffice, `~/Library/Spelling` trên macOS,
+`%APPDATA%\TextVN\dicts` trên Windows); cuối cùng là bộ từ điển tích hợp. Chữ có dấu tiếng Việt không bao
+giờ bị kiểm bằng từ điển tiếng Anh.
+
+**Ứng dụng cũ trên Windows.** Notepad++, các ô nhập kiểu WinForms hay Delphi (phần mềm kế toán, hành
+chính) cũng sửa được: TextVN đọc lại chữ trước con trỏ để xác minh trước khi sửa. Ứng dụng không cho đọc
+thì Trợ lý không sửa gì.
+
+**Thấy sửa sai?** Chọn Chế độ = *Tắt* hoặc tắt Trợ lý riêng cho ứng dụng đó, rồi báo lỗi kèm tên ứng dụng.
+Xin đừng dán nội dung câu riêng tư vào báo lỗi.
+
+> Alt + Space không phải phím của TextVN. Tổ hợp này thuộc menu cửa sổ của Windows và các trình khởi chạy
+> (PowerToys Run, Copilot…), nên TextVN không bao giờ giữ nó.
+
+---
+
+## 8. Emoji
+
+**Gõ `:` để có gợi ý.** Gõ dấu hai chấm rồi vài chữ của từ khoá (`:cuoi`, `:tim`, `:fire`, `:camon`).
+Danh sách tối đa 9 emoji hiện ngay dưới con trỏ.
+
+- ↑/↓ để chọn, **Enter** hoặc **Tab** để chèn, **Esc** để đóng. Bấm chuột cũng được.
+- Gõ đủ shortcode như `:smile:` thì tự thành 😄.
+- Danh sách không bật lên khi bạn gõ giờ (`12:30`), `a:b`, đường dẫn web (`http:`), trong ô mật khẩu,
+  terminal hay khi đang gõ công thức toán.
+- Tắt tính năng này: bỏ chọn **Gợi ý emoji khi gõ :** trong Tùy chọn gõ.
+
+**Bảng Emoji đầy đủ.** Nhấn **Ctrl + Alt + E**, hoặc chọn *Bảng Emoji* trên menu khay / thanh menu.
+
+- 1.477 emoji chia 8 nhóm: Gần đây, Cảm xúc, Cử chỉ, Biểu tượng, Thiên nhiên, Đồ ăn, Công việc, Hoạt động.
+- Ô tìm kiếm nhận tiếng Việt có dấu, không dấu và tiếng Anh: `cười`, `cuoi`, `fire`, `tim` đều được.
+- Rê chuột lên một emoji để xem shortcode và từ khoá ở dòng dưới lưới. Bấm để chèn vào chỗ đang gõ.
+- Nhóm *Gần đây* nhớ các emoji bạn dùng nhiều, dùng chung với gợi ý khi gõ `:`.
+
+Danh sách đầy đủ mọi emoji và shortcode: [EMOJI_GUIDE.md](EMOJI_GUIDE.md).
+
+---
+
+## 9. Gõ tắt và Từ điển EN
+
+Bảng điều khiển → **Gõ tắt & Từ điển...** mở một cửa sổ có hai tab. Bấm **Lưu** một lần là lưu cả hai.
+
+**Tab Gõ tắt** — mỗi dòng một mục:
+
+```
+vn = Việt Nam
+cty = Công ty TNHH
+hd = hợp đồng
+dc = Địa chỉ:\n123 Lê Lợi
+# dòng bắt đầu bằng # là ghi chú
+```
+
+- Gõ chữ tắt rồi nhấn **Tab** hoặc **Space** (chọn *Kết thúc bằng Tab* / *Kết thúc bằng Space* trong cửa
+  sổ) để bung.
+- Bung theo kiểu chữ bạn gõ: `hd` → `hợp đồng`, `Hd` → `Hợp đồng`, `HD` → `HỢP ĐỒNG`. Nội dung đã có chữ
+  hoa chủ đích (như `Công ty TNHH`) thì giữ nguyên.
+- Chữ tắt không phân biệt hoa thường và chỉ bung khi đứng đầu một từ (`xvn` không bung). Nội dung tối đa
+  64 ký tự; `\n` là xuống dòng.
+- Dòng viết sai được báo và bôi đen khi bạn bấm Lưu.
+- Muốn gõ tắt hoạt động cả khi đang tắt tiếng Việt: chọn *Gõ tắt cả khi tắt tiếng Việt*.
+
+**Tab Từ điển EN** — mỗi dòng một từ tiếng Anh luôn được giữ nguyên khi gõ, ví dụ `text`, `cow`, `API`.
+Từ ở đây thắng mọi phỏng đoán của TextVN, kể cả khi nó trùng cách gõ một từ tiếng Việt thông dụng.
+
+---
+
+## 10. Tiện ích văn phòng
+
+| Tính năng | Bạn gõ | Kết quả |
+|---|---|---|
+| Số tiền | `=15450000d` + Tab · `=15450000vnd` + Tab · `=15000000bc` + Tab | `15.450.000 đồng` · `15.450.000 VNĐ` · `Mười lăm triệu đồng chẵn` |
+| Công thức bảng tính | `=sum(a1:a10)`, `=if(...)`, `=vlookup(...)` ở đầu ô | Giữ nguyên công thức; trong ngoặc kép của công thức vẫn gõ tiếng Việt được |
+| Ngoặc thay ơ/ư (Telex) | `ch]a` · `m[f` · `h[n` · `th][ng` | `chưa` · `mờ` · `hơn` · `thương`. Ở đầu từ và trong mã, `[` `]` vẫn là ngoặc: `arr[0]`, `[a, b]`, `- [ ] việc`, `[tôi]` giữ nguyên |
+| Gạch nối dài | `a--b` · `Hà Nội -- TP.HCM` | `a—b` · `Hà Nội — TP.HCM`. `--force`, `i--;`, `<!-- -->`, `.btn--primary` giữ nguyên; gõ thêm `-` thứ ba ra `---` |
+| Thuật ngữ, tên biến | `useState`, `onPress`, `KPI`, `EBITDA` | Không bị bỏ dấu giữa từ; `ebit` + Tab → `EBITDA` (khi bật gợi ý) |
+| Dấu thanh kiểu bàn phím quốc tế (Windows) | `Ctrl + '` rồi `e` | `é` |
+| **Chuyển mã, sửa chữ gõ nhầm** | bôi đen rồi nhấn **Ctrl + Shift + F9** | Xem dưới |
+
+**Ctrl + Shift + F9** trên vùng bôi đen (cả ba hệ điều hành) tự nhận ra và sửa:
+
+- chữ lỗi font khi mở tệp sai bảng mã: `Tiáº¿ng Viá»‡t` → `Tiếng Việt`; <!-- E145-FIXTURE -->
+- văn bản bảng mã cũ TCVN3/ABC (.VnTime), VNI-Windows hoặc Unicode tổ hợp → bảng mã bạn đang dùng;
+- chữ gõ nhầm khi quên bật tiếng Việt: `tooi ddi hocj` → `tôi đi học` (theo kiểu gõ đang chọn; từ đã có
+  dấu giữ nguyên).
+
+Văn bản đã đúng Unicode, hoặc không đủ dấu hiệu để nhận diện, thì không bị đụng tới. Hoàn tác bằng
+Ctrl+Z của ứng dụng. Chạy được cả trong Notepad++ và các ô nhập WinForms/Delphi.
+
+**Terminal** (Windows Terminal, PowerShell, iTerm2, GNOME Terminal, Konsole…): Tab luôn dành cho shell,
+TextVN không học chữ gõ ở đây (kể cả mật khẩu `sudo`). Ở chế độ E, phím đi thẳng tới ứng dụng như vim
+hay less.
+
+---
+
+## 11. Công thức toán, lý, hoá
+
+Mặc định tắt. Bật bằng ô **Math & Science** trong Tùy chọn gõ, hoặc mục *Math & Science* trên menu khay.
+Khi tắt, cách gõ tiếng Việt và tiếng Anh không đổi gì.
+
+Khi bật:
+
+- Phím `` ` `` mở ký hiệu: `` `a `` → `α`, `` `/ `` → `\frac{}{}` (con trỏ nằm sẵn trong ngoặc).
+- Số mũ và chỉ số: `x^2` → `x²`, `H2SO4` → `H₂SO₄`, `SO4^2-` → `SO₄²⁻`.
+- Lệnh tắt có tên tiếng Việt: `\can`, `\phanso`, `\tichphan`, `\h2o`, `\h2so4`.
+- Tính nhanh: `=0.1+0.2=` → `0.3`.
+- Trong `$...$`, `\(...\)` hay môi trường toán của LaTeX, tiếng Việt tự tạm dừng; trong `\text{...}`,
+  `\section{...}` vẫn gõ tiếng Việt.
+
+| Phím | Tác dụng |
+|---|---|
+| Ctrl + Alt + M | Đổi kiểu xuất (Unicode, LaTeX…) |
+| Ctrl + Shift + M | Giữ chế độ toán cho tới khi tắt |
+| Ctrl + Alt + V | Dán công thức, tự chuyển giữa LaTeX, MathML (Word), Unicode, Typst |
+| Ctrl + Alt + Space | Mở bảng ký hiệu |
+
+Đầy đủ: [MATH_SCIENCE_GUIDE.md](MATH_SCIENCE_GUIDE.md).
+
+---
+
+## 12. Tệp cấu hình
+
+| | Windows | macOS | Linux |
+|---|---|---|---|
+| Tuỳ chọn | `%APPDATA%\TextVN\config.json` | `~/Library/Application Support/TextVN/config.json` | `~/.config/TextVN/config.json` |
+| Trạng thái V/E | `%APPDATA%\TextVN\state.json` | khoá `enabled` trong `config.json` | `~/.config/TextVN/state.json` |
+
+Ba hệ điều hành dùng cùng định dạng ([schema](../schemas/config.v1.schema.json)), nên bạn chép tệp giữa
+các máy được. Bảng điều khiển chỉ sửa đúng mục bạn đổi. Nếu tệp bị hỏng, TextVN giữ lại bản cũ thành
+`config.json.bak`. Gỡ cài đặt không xoá cấu hình.
+
+---
+
+## 13. Sự cố thường gặp
+
+| Hiện tượng | Cách xử lý |
+|---|---|
+| Windows: không thấy TextVN khi nhấn `Win + Space` | Bảng điều khiển → **Hướng dẫn** → **Cài & bật TSF** để đăng ký lại và xem lý do. Bản giải nén vừa tải về: chuột phải tệp `.zip` → Properties → **Unblock** trước khi giải nén. Windows 11 Enterprise vẫn từ chối: cài bản `-machine.exe`. |
+| Windows: chọn TextVN rồi mà vẫn ra chữ tiếng Anh | Cài bản `-machine.exe`, rồi đăng xuất và đăng nhập lại. Kiểm tra trong PowerShell: `Get-WinUserLanguageList` phải có dòng chứa `{6F2B9C31-8E47-4D2A-9C84-1D5A3E70F9B8}`. |
+| Windows: Ctrl + Shift lúc được lúc không, hoặc bị đổi sang bàn phím khác | Chọn **Dành Ctrl + Shift cho TextVN** trong Bảng điều khiển. **Ctrl + Shift + Space** luôn dùng được. `textvn-cli doctor` cho biết Windows còn giữ phím này không. |
+| Gõ trong ô mật khẩu không ra dấu | Đúng thiết kế: TextVN không gõ tiếng Việt trong ô mật khẩu. |
+| Windows: diệt virus hoặc SmartScreen cảnh báo | TextVN không dùng hook bàn phím hay tiêm mã, nhưng bản tải từ GitHub chưa có chữ ký Authenticode. Kiểm tra tính toàn vẹn bằng chữ ký GPG/Sigstore (mục 14). Nếu Kaspersky cách ly tệp của bản Store, khôi phục và thêm ngoại lệ. Chi tiết: [antivirus-false-positive.md](specs/antivirus-false-positive.md). |
+| Tab không gợi ý gì, không thấy chữ mờ | Gợi ý mặc định tắt: bật *Gợi ý hoàn tất từ (Tab / Ctrl+Space)*. Trên macOS dùng Option + Space. Chữ mờ không hiện khi con trỏ đang ở giữa dòng. |
+| Excel: Tab không hoàn tất từ trong ô | Excel tự dùng Tab để sang ô. Dùng **Ctrl + Space**. |
+| Word tự đổi chữ có dấu thành không dấu ("hàng" → "hang") | Đó là AutoCorrect của Word khi ngôn ngữ kiểm tra là tiếng Anh. Đặt tiếng Việt ở Review → Language → Set Proofing Language, hoặc tắt *Automatically use suggestions from the spelling checker* trong AutoCorrect Options. |
+| Vừa cập nhật mà một ứng dụng (Zalo, VS Code, Word…) chưa có tính năng mới | Bộ gõ được nạp lúc ứng dụng mở. Đóng và mở lại ứng dụng đó, hoặc khởi động lại máy. |
+| Không thấy bảng Trợ lý ngữ pháp | Kiểm tra Chế độ không phải *Tắt*. Ở chế độ *Tự sửa lỗi an toàn*, câu được sửa im lặng; muốn thấy bảng gợi ý, chọn *Chỉ gợi ý*. Máy có hai bản TextVN (cho tài khoản và cho cả máy): gỡ bớt một bản trong Settings → Apps. |
+| Chữ đang gõ có gạch chân tới hết từ | Bình thường ở một số ứng dụng: TextVN giữ từ đang gõ trong vùng soạn và chốt khi bạn gõ dấu cách. Cách này không bao giờ xoá nhầm chữ của bạn. |
+| Linux: vừa cài mà chưa thấy TextVN | Đăng xuất rồi đăng nhập lại, hoặc thêm TextVN trong Cài đặt → Bàn phím (GNOME) / `fcitx5-configtool` (KDE). |
+| Linux: script cài báo lỗi hoặc đóng terminal | Chạy trực tiếp `./install.sh`, không dùng `source`. RHEL/SLES: dùng `sudo ./install.sh --system`. KDE Plasma Wayland: dùng `./install.sh` thay vì bản chạy không cài. Chạy `textvn doctor` để xem môi trường. |
+| Linux: VS Code, Chrome, Discord không gõ được | Trên Wayland, chạy ứng dụng với `--enable-wayland-ime` (Chrome/Electron 120 trở lên) hoặc chạy trên X11 (`--ozone-platform=x11`). Kiểm tra `GTK_IM_MODULE=ibus` (hoặc `fcitx`). |
+| Linux: Steam hoặc game 32-bit không gõ được với Fcitx5 | Giới hạn của Fcitx5 với ứng dụng 32-bit: chạy Steam với `GTK_IM_MODULE=xim`. |
+
+**Gửi báo lỗi.** Bảng điều khiển → **Hướng dẫn** → **Chẩn đoán & xuất log**. TextVN kiểm tra máy, tìm bộ
+gõ khác đang chạy song song (UniKey, EVKey, OpenKey, GoTiengViet, VietKey, Microsoft Vietnamese
+Telex/VNI, bộ gõ Vietnamese của Apple, `ibus-unikey`, `bamboo`, `fcitx5-unikey`…), rồi lưu tệp
+`textvn-diag-*.zip` (macOS: `textvn-diag-*.md`) ra Desktop. Sau đó:
+
+1. Bấm **Mở thư mục tệp ZIP** để thấy tệp (macOS tự mở Finder).
+2. Bấm **Copy tóm tắt lỗi** rồi **Mở trang báo lỗi**.
+3. Dán tóm tắt vào ô mô tả và kéo tệp ZIP vào.
+
+Tệp chẩn đoán đã ẩn tên người dùng và không chứa chữ bạn gõ hay từ bạn đã dạy TextVN. Mục *Chẩn đoán &
+xuất log...* cũng có ngay trên menu khay (Windows) và thanh menu (macOS). Windows còn tự kiểm tra xung đột
+bộ gõ mỗi lần khởi động và báo khi phát hiện xung đột mới.
+
+**Từ dòng lệnh** (Windows: `textvn-cli` nằm cạnh `TextVN.exe`; Linux: `textvn`):
+
+- `doctor` (hoặc `--check-env`) — trạng thái hệ thống, gói phụ thuộc và bộ gõ xung đột, kèm cách xử lý.
+- `doctor --report` (hoặc `--diagnose`) — báo cáo sẵn để dán lên GitHub Issues.
+- `doctor --export auto` (hoặc `--export-log`) — đóng gói log và thông tin hệ thống vào một tệp ZIP.
+
+**Linux: bảng Trợ lý không hiện.** Chạy engine với biến `TEXTVN_ASSIST_DEBUG=1` để xem điều kiện nào đang
+chặn. Log chỉ ghi cờ và số đếm, không ghi nội dung câu:
 
 ```bash
-# IBus (Ubuntu/RHEL/GNOME mặc định): chạy trực tiếp engine với log debug trong terminal riêng
-# (KHÔNG dùng `killall` hay `ibus-daemon --replace` trên GNOME Wayland; dùng `-f` vì /proc/comm giới hạn 15 ký tự)
 pkill -f -u "$(id -u)" 'textvn-ibus-engine' 2>/dev/null || true
 TEXTVN_ASSIST_DEBUG=1 "${HOME}/.local/lib/textvn/textvn-ibus-engine" --ibus &
 journalctl --user -f | grep "assist"
 ```
 
-Các dòng sẽ cho biết: `vi/state/mode` (bộ gõ đang bật? trợ lý bật? chế độ gì),
-`count=0` (câu sạch — không có gì để gợi ý), hay `câu < 3 từ` (câu quá ngắn —
-thiết kế D11). Nếu `mode=0` dù chưa từng tắt: bật **Chế độ = Chỉ gợi ý** trong
-`textvn-settings`; nếu `state=0`: bật lại ở khay/menu.
+`mode=0` nghĩa là Trợ lý đang tắt (chọn *Chỉ gợi ý* trong `textvn-settings`); `state=0` là bộ gõ đang tắt;
+`count=0` là câu không có lỗi; `câu < 3 từ` là câu quá ngắn để kiểm. Trên GNOME Wayland, đừng dùng
+`killall` hay `ibus-daemon --replace`.
 
-## 5. Gõ tắt
+Bảng mã lỗi đầy đủ và cách xử lý chi tiết: [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
 
-Bảng điều khiển → **Gõ tắt...** → mỗi dòng một mục:
+---
 
-```
-vn = Việt Nam
-cty = Công ty TNHH
-dc = Địa chỉ:\n123 Lê Lợi
-# dòng bắt đầu bằng # là ghi chú
-```
+## 14. Kiểm tra tệp tải về
 
-Gõ chữ tắt rồi nhấn **Tab** (hoặc **Space** — chọn ở cuối cửa sổ) để bung. Chữ tắt không
-phân biệt hoa/thường, chỉ bung khi đứng đầu một từ (`xvn` không bung), nội dung tối đa 64 ký
-tự; dòng sai được báo và bôi đen khi bấm Lưu.
-
-## 6. Cấu hình
-
-| | Windows | macOS | Linux |
-|---|---|---|---|
-| Tuỳ chọn | `%APPDATA%\TextVN\config.json` | `~/Library/Application Support/TextVN/config.json` | `~/.config/TextVN/config.json` |
-| Trạng thái V/E | `%APPDATA%\TextVN\state.json` | khoá `enabled` trong `config.json` (không có `state.json`) | `~/.config/TextVN/state.json` |
-
-Cùng định dạng (schema `schemas/config.v1.schema.json`) — chép file giữa các máy được.
-Bảng điều khiển chỉ sửa đúng khoá bạn đổi và giữ nguyên phần còn lại; file hỏng được giữ lại
-thành `config.json.bak`. Gỡ cài đặt không xoá cấu hình.
-
-## 7. Xử lý sự cố
-
-| Hiện tượng | Cách xử lý |
-|---|---|
-| Windows: không thấy TextVN khi nhấn Win + Space (hoặc bản portable chưa chạy trên Win11 Enterprise 23H2/24H2+) | Mở **Bảng điều khiển → [Hướng dẫn] → [Cài & bật TSF]** để đăng ký lại, kiểm tra kích hoạt thật và xem nguyên nhân chi tiết từ `%LOCALAPPDATA%\TextVN\logs\register.log` (hoặc chạy `textvn-cli doctor`). Nếu vừa tải tệp `.zip` portable từ Internet, chuột phải tệp `.zip` → *Properties → Unblock* trước khi giải nén. Nếu Windows 11 Enterprise 23H2/24H2+ vẫn từ chối kích hoạt đăng ký per-user (HKCU), cài **bộ cài cho mọi người dùng** `TextVN-setup-<phiên bản>-windows-x64-machine.exe` (Program Files, HKLM một lần). |
-| Windows: gõ trong ô mật khẩu không ra dấu | Chủ ý — TextVN tắt trong ô mật khẩu. |
-| Windows: Ctrl + Shift lúc được lúc không, hoặc đổi sang bàn phím khác | Windows mặc định cũng dùng Ctrl + Shift để đổi bố cục bàn phím — nếu Windows còn giữ phím này, một lần bấm vừa đổi mode TextVN vừa đổi bàn phím hệ thống. Bảng điều khiển → chọn **Dành Ctrl + Shift cho TextVN** (bộ cài chọn sẵn), hoặc tự tắt ở *Settings → Time & language → Typing → Advanced keyboard settings → Input language hot keys → Switch Keyboard Layout: (None)*. **Ctrl + Shift + Space** luôn dùng được. `textvn-cli doctor` cho biết Windows còn giữ phím này không. |
-
-| Windows: chọn TextVN xong vẫn gõ ra tiếng Anh/không ra chữ, hoặc TextVN không có trong Win+Space | (1) Win11 24H2+ có thể từ chối kích hoạt bộ gõ chỉ đăng ký cho tài khoản (HKCU) — bản cài cho tài khoản, portable và Store không tự xin UAC; (2) TextVN từng bị mất khỏi danh sách Win+Space sau nâng cấp liên tục. Cách xử lý: chạy **bộ cài cho mọi người dùng** `TextVN-setup-<phiên bản>-windows-x64-machine.exe` (Program Files, UAC một lần) — luồng `/ALLUSERS` được CI kiểm chứng đầy đủ; sau cài, đăng xuất/đăng nhập nếu vẫn chưa thấy. Kiểm tra nhanh: PowerShell `Get-WinUserLanguageList` phải thấy dòng chứa `{6F2B9C31-8E47-4D2A-9C84-1D5A3E70F9B8}`. |
-| Windows: phần mềm diệt virus / SmartScreen cảnh báo | Gói mặc định không dùng hook bàn phím toàn cục hay tiêm mã; xem [antivirus-false-positive.md](specs/antivirus-false-positive.md). Bản phát hành chưa có chữ ký Authenticode (đang chờ SignPath Foundation) — kiểm `checks.authenticode` trong `RELEASE_REPORT.json` của gói; tính toàn vẹn kiểm bằng chữ ký GPG/Sigstore (`release/signing.md`). Bản Store: gói được Microsoft ký, nhưng ở lần mở đầu app chép chương trình (chưa ký Authenticode) ra `%LOCALAPPDATA%\Programs\TextVN-Store` để đăng ký bộ gõ — Kaspersky từng cách ly các tệp này (2026-10-11); khôi phục từ khu cách ly + thêm ngoại lệ, và gửi báo nhầm theo `antivirus-false-positive.md` §10. |
-| Linux: vừa cài mà chưa thấy TextVN | Đăng xuất rồi đăng nhập lại (biến môi trường per-user có hiệu lực từ phiên mới), hoặc thêm *TextVN* trong Cài đặt → Bàn phím (GNOME) / `fcitx5-configtool`. |
-| Linux (RHEL 8/9 · SLES 15 · Ubuntu 22.04/Mint · Debian 12 · Fedora 40–42): không chạy được hoặc đóng terminal | (1) Từ **0.2.88**, một tarball `TextVN-<ver>-linux-x86_64.tar.gz` duy nhất tương thích **glibc 2.28+** (EL8/EL9/SLES 15) với **GTK 3** tự động và **glibc 2.35+ / GLIBCXX 3.4.30** (Ubuntu 22.04+, Debian 12, Fedora 40–42) với **GTK 4 + Fcitx5 5.0+**; máy KDE Fcitx5-only không cần cài `libibus`. (2) Không dùng `source` / `.` với `install.sh` hay `scripts/install_linux.sh` (script tự chặn); luôn chạy trực tiếp `./install.sh` hoặc `sudo ./install.sh --system`. (3) Trên RHEL 8/9 & SLES 15 Enterprise, khuyến nghị `sudo ./install.sh --system` để cập nhật `/var/cache/ibus/bus/registry` và nhãn SELinux; trên KDE Plasma Wayland dùng `./install.sh` (để không đứt `WAYLAND_SOCKET` của KWin); trên GNOME Wayland không systemd unit, `./textvn-portable.sh` dùng chế độ **live-register** không restart `ibus-daemon`. (4) Chạy `textvn doctor` (hoặc `textvn doctor --json`) để kiểm tra OS, glibc, SELinux/AppArmor, IBus/Fcitx5 và biến môi trường. |
-| Linux: ứng dụng Electron/Chromium (VS Code, Chrome, Discord…) không gõ được | Trên Wayland chạy với `--enable-wayland-ime` (Chrome/Electron ≥ 120) hoặc chạy trên X11 (`--ozone-platform=x11`); đảm bảo `GTK_IM_MODULE=ibus` (hoặc `fcitx`). |
-| Linux: Steam / game 32-bit không gõ được với Fcitx5 | Giới hạn của Fcitx5 với ứng dụng 32-bit: chạy Steam với `GTK_IM_MODULE=xim`. |
-| Windows: không thấy panel của Trợ lý ngữ pháp | (1) Bản ≤ 0.2.45 không neo được panel trong một số ứng dụng (Notepad Win11…) nên chỉ hiện toast "Phát hiện N lỗi" — bản sau 0.2.45 luôn hiện panel và **bỏ toast phát hiện** (R2-125/R2-126). (2) Chế độ *Tự sửa lỗi* sửa câu **im lặng** rồi hiện toast "Đã tự sửa…" (tối đa 1 lần/60 giây, do **TextVN.exe** ở khay hiển thị) — muốn thấy panel gợi ý, chọn *Chỉ gợi ý*. (3) Máy có **hai bản cài** (cho tài khoản `%LOCALAPPDATA%\Programs\TextVN` và cho mọi người dùng `Program Files\TextVN`) thì tray/bộ gõ của bản cũ có thể chạy thay bản mới: *Settings → Apps* gỡ bản cũ. Từ bản sau 0.2.45 bộ cài **tự quét bản cũ**: cài cho mọi người dùng tự gỡ bản cho tài khoản; cài cho tài khoản khi đã có bản cho mọi người dùng thì hỏi gỡ (cần quyền quản trị); nâng cấp tại chỗ dọn sạch file của bản cũ (giữ cài đặt và bộ gõ). |
-| Word: chữ có dấu bị đổi thành không dấu ("hàng" → "hang") hoặc chữ đầu câu tự viết hoa | Đây là **AutoCorrect của Word** khi văn bản đặt ngôn ngữ kiểm tra chính tả là tiếng Anh (gõ tay cũng bị). Đặt ngôn ngữ văn bản là tiếng Việt (*Review → Language → Set Proofing Language*), hoặc tắt *File → Options → Proofing → AutoCorrect Options → Automatically use suggestions from the spelling checker*. |
-| Excel: Tab không hoàn tất từ trong ô | Excel tự dùng Tab để chuyển ô (không chuyển phím cho bộ gõ) — dùng **Ctrl + Space** để dự đoán trong ô. |
-| Tab / phím tắt không dự đoán gì, không thấy chữ mờ | Dự đoán **tắt mặc định**: bật `"suggest": { "enabled": true }` (mục *Dự đoán văn bản* ở trên). macOS: dùng Option + Space, hoặc tắt phím tắt hệ thống Ctrl + Space (xem trên). Chữ mờ không hiện khi con trỏ đang ở giữa dòng (còn chữ phía sau) hoặc ứng dụng không cho biết vị trí con trỏ. |
-| Vừa cập nhật mà một ứng dụng (Zalo, VS Code, Word…) chưa có tính năng mới, hoặc trợ lý/dự đoán không chạy ở đó | Bộ gõ được nạp vào ứng dụng **lúc ứng dụng mở** — ứng dụng đang chạy trước khi cập nhật vẫn dùng bản cũ cho tới khi **mở lại** (hoặc khởi động lại máy). Từ bản sau 0.2.48 bộ cài và khay hệ thống nhắc việc này. |
-| Bản 0.2.47: Alt + Space bị TextVN dùng để sửa câu thay vì mở menu cửa sổ | Bản sau 0.2.47 bỏ Alt + Space khỏi TextVN theo yêu cầu (đụng menu cửa sổ và các trình khởi chạy) — phím tắt trợ lý chỉ còn **Ctrl + Space** (macOS **Option + Space**). Cập nhật lên bản mới. |
-| Chữ gõ ra bị gạch chân cho tới hết từ | Bình thường: TextVN giữ từ đang gõ trong vùng soạn và chốt khi gõ dấu cách/dấu câu — cách an toàn nhất, không bao giờ xoá nhầm chữ của bạn. |
-
-Thảo luận / hỏi đáp hoặc báo lỗi trực tiếp từ app (cả 3 hệ điều hành): mở bảng điều khiển → **Hướng dẫn** → bấm
-**[Chẩn đoán & xuất log]** (nút đầu tiên ngay trong popup Hướng dẫn — tự động kiểm tra xung đột/lỗi và lưu tệp `textvn-diag-*.zip` trên Windows/Linux hoặc `textvn-diag-*.md` trên macOS ra Desktop, chứa sẵn `report_summary.md`, thông tin hệ điều hành/glibc/build, danh sách xung đột bộ gõ, `config.redacted.json`, `register.log`/`install-diag.log`/`textvn.log`), rồi bấm **[Mở thư mục tệp ZIP]** (macOS tự mở Finder chọn sẵn tệp) / **[Copy tóm tắt lỗi]** và **[Mở trang báo lỗi]** (`https://github.com/hunglinhpt/TextVN/issues`).
-Trên Windows và macOS còn có thể bấm trực tiếp ngay ở cấp 1 menu khay / thanh menu → **Chẩn đoán & xuất log...** (không cần vào menu con). Từ 0.2.90, tray Windows tự kiểm tra xung đột bộ gõ (UniKey/EVKey/OpenKey/GoTiengViet/VietKey, **Microsoft Vietnamese Telex/VNI** đang bật trong danh sách ngôn ngữ) mỗi lần khởi động và báo một lần cho mỗi tập xung đột mới.
-Hoặc chạy nhanh từ dòng lệnh (Windows: `textvn-cli` cạnh `TextVN.exe`; Linux: `textvn`):
-- `--check-env` (= `doctor`; Windows shortcut: `textvn-cli doctor --pause`) — hiển thị trạng thái hệ thống, phụ thuộc và **xung đột bộ gõ cũ** (`UniKey`, `EVKey`, `OpenKey`, `GoTiengViet`, Microsoft Vietnamese Telex/VNI, `ibus-unikey`/`bamboo`, `fcitx5-unikey`, chạy song song `ibus-daemon`+`fcitx5`, lệch `GTK_IM_MODULE`; macOS: bộ gõ Vietnamese có sẵn của Apple) kèm gợi ý xử lý cụ thể.
-- `--diagnose` (= `doctor --report`) — in báo cáo Markdown sẵn sàng dán lên GitHub Issues.
-- `--export-log [diag.zip]` (= `doctor --export auto`) — đóng gói đầy đủ log & thông tin hệ thống (kể cả `version.json` có commit build và loại bản cài/portable, `panic_tail.log`) vào một tệp `.zip`.
-Bảng mã lỗi đầy đủ, cách thoát từng bộ gõ xung đột, phụ thuộc theo distro và lưu ý doanh nghiệp/portable: **[TROUBLESHOOTING.md](TROUBLESHOOTING.md)**.
-Mọi tệp chẩn đoán đều tự động ẩn tên người dùng và **tuyệt đối không chứa nội dung bạn đã gõ hay từ vựng cá nhân (G8/S2)**.
-
-## Trạng thái từng nền tảng
-
-| Nền tảng | Trạng thái |
-|---|---|
-| Windows 10/11 x64 (Home / Pro / Enterprise / LTSC — TSF) | Bản thử nghiệm phát hành (release candidate): tương thích toàn dải Windows 10 (1507–22H2) & Windows 11 (21H2–24H2) cả End-user lẫn Enterprise/LTSC; gõ thật qua TSF được kiểm thử tự động trên Windows cho bộ cài (per-user + `-machine.exe`), bản portable (có nút **[Cài & bật TSF]** trong Hướng dẫn) và gói MSIX. Còn chờ chữ ký **Authenticode** qua SignPath Foundation — trước đó SmartScreen/AV có thể cảnh báo. **Đã phát hành trên [Microsoft Store](https://apps.microsoft.com/store/detail/9NV2R7JNNFGK?cid=DevShareMCLPCB)** từ 2026-10-11 (gói MSIX do Microsoft ký). |
-| Linux IBus / Fcitx5 (8 dòng distro doanh nghiệp & phổ thông) | Bản thử nghiệm phát hành: một tarball đa distro duy nhất (dual-baseline EL8 `glibc ≥ 2.28` + Ubuntu 22.04 `glibc 2.35 / GLIBCXX 3.4.30`, tự chọn bảng cài đặt GTK 4 hoặc GTK 3, hỗ trợ KDE Fcitx5-only), hỗ trợ `install.sh` (per-user hoặc `sudo --system`) và `textvn-portable.sh` (kể cả live-register trên GNOME Wayland); kiểm thử E2E tự động trong CI trên toàn bộ **8 dòng distro thật**: **RHEL 8.10 / AlmaLinux 8**, **RHEL 9 / AlmaLinux 9**, **SLES 15 / openSUSE Leap 15.6**, **Ubuntu 22.04 LTS / Mint 21**, **Debian 12 Bookworm**, **Ubuntu 24.04 LTS**, **Fedora 41 / RHEL 10 upstream** và **Arch Linux**. |
-| macOS 13+ (IMK) | Bản thử nghiệm phát hành: bộ gõ IMK, app menu bar, gói `.pkg`; CI build 2 kiến trúc và chạy test. **Chưa** ký Apple Developer ID/notarize — xem lưu ý Gatekeeper ở §1. |
-
-Mọi file phát hành (cả 3 nền tảng) đều có chữ ký GPG `.asc` + Sigstore `.cosign.sig`/`.cosign.cert`.
-Kiểm tra nhanh (fingerprint `3921 595A BC96 1199 F153  03B6 C45B 84D0 C7F4 A822`):
+Mọi tệp phát hành của cả ba hệ điều hành đều có chữ ký GPG (`.asc`) và Sigstore (`.cosign.sig`,
+`.cosign.cert`). Kiểm tra nhanh (dấu vân tay khoá `3921 595A BC96 1199 F153  03B6 C45B 84D0 C7F4 A822`):
 
 ```bash
 gpg --import gpg-release-key.asc
@@ -471,5 +600,8 @@ gpg --verify SHA256SUMS.txt
 gpg --decrypt SHA256SUMS.txt 2>/dev/null | sha256sum -c --ignore-missing
 ```
 
-Chi tiết (kể cả kiểm bằng cosign): [signing.md](release/signing.md). Kết quả kiểm thử của
-phiên bản hiện tại: [build-release-report.md](release/build-release-report.md).
+Cách kiểm bằng cosign: [signing.md](release/signing.md). Kết quả kiểm thử của từng bản:
+[build-release-report.md](release/build-release-report.md).
+
+Tình trạng chữ ký hiện tại: bản Windows trên GitHub chưa có Authenticode (đang chờ SignPath Foundation;
+bản Store do Microsoft ký); bản macOS chưa notarize ([chi tiết](release/signing-status-mac.md)).

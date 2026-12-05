@@ -57,9 +57,9 @@ Trên 981 câu viết đúng, nó không báo nhầm câu nào. Muốn soát c�
 `H2SO4` ra `H₂SO₄`, `=0.1+0.2=` ra `0.3`. Gõ được trong Word, VS Code, Overleaf, Chrome, Teams. Xem
 [hướng dẫn Math & Science](docs/MATH_SCIENCE_GUIDE.md).
 
-**7. Sửa văn bản lỗi font và chữ gõ nhầm chế độ.** Bôi đen `Tiáº¿ng Viá»‡t` hoặc `tooi ddi hocj`
+**7. Sửa văn bản lỗi font và chữ gõ nhầm chế độ.** Bôi đen `Tiáº¿ng Viá»‡t` hoặc `tooi ddi hocj` <!-- E145-FIXTURE -->
 rồi nhấn **Ctrl+Shift+F9** sẽ được `Tiếng Việt` và `tôi đi học`. Văn bản TCVN3 (.VnTime) và VNI cũ
-cũng chuyển sang Unicode bằng phím này. <!-- E145-FIXTURE -->
+cũng chuyển sang Unicode bằng phím này.
 
 **8. Một bộ gõ cho cả ba hệ điều hành.** Windows, macOS và Linux dùng chung một lõi xử lý viết bằng
 Rust, cùng một bộ tuỳ chọn và cùng định dạng tệp cấu hình. Quen cách gõ ở máy này thì sang máy kia
@@ -480,9 +480,9 @@ English.
 `H2SO4` gives `H₂SO₄`, and `=0.1+0.2=` gives `0.3`. Works in Word, VS Code, Overleaf, Chrome and Teams.
 See the [Math & Science guide](docs/MATH_SCIENCE_GUIDE.md).
 
-**7. Fix garbled text and text typed in the wrong mode.** Select `Tiáº¿ng Viá»‡t` or `tooi ddi hocj`
+**7. Fix garbled text and text typed in the wrong mode.** Select `Tiáº¿ng Viá»‡t` or `tooi ddi hocj` <!-- E145-FIXTURE -->
 and press **Ctrl+Shift+F9** to get `Tiếng Việt` and `tôi đi học`. Old TCVN3 (.VnTime) and VNI text is
-converted to Unicode with the same key. <!-- E145-FIXTURE -->
+converted to Unicode with the same key.
 
 **8. One input method for all three systems.** Windows, macOS and Linux share one Rust core, the same
 set of options and the same configuration file format. What you learn on one machine works the same
