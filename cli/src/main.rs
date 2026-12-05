@@ -22,7 +22,7 @@ Usage:
   textvn-cli verify [--header <path>] [--json]  # header C khớp code Rust? (P0-2 §6) + sizeof/offset
   textvn-cli sizes [--json]                  # verify struct ABI (P0-2 §6): ime_key_v1=20 · ime_result_v1=532
   textvn-cli config default                  # in config mặc định ra stdout
-  textvn-cli config init                     # ghi config mặc định vào đường dẫn per-OS (không ghi đè)
+  textvn-cli config init                     # tạo config tối thiểu (mọi mục mặc định) ở đường dẫn per-OS (không ghi đè)
   textvn-cli config validate <file.json>     # validate config.v1 (P0-3 §1)
   textvn-cli doctor [--json] [--report] [--pause] [--export [auto|<path.zip>]] # chẩn đoán môi trường / xuất báo cáo lỗi (WIN-058 / E69)
   textvn-cli --diagnose [--json]             # = doctor --report (báo cáo Markdown dán GitHub Issues; --json = JSON)
@@ -307,7 +307,9 @@ fn cmd_config(rest: &[String]) -> i32 {
                 eprintln!("error: không tạo được {}: {e}", parent.display());
                 return 2;
             }
-            if let Err(e) = std::fs::write(&path, textvn_config::default_json() + "\n") {
+            // E163: chỉ `config_version` (mọi mục khác lấy mặc định lúc đọc) — ghi đủ mọi khoá làm "mặc định của
+            // công ty" (`policy.defaults`) không bao giờ áp. Bản mẫu đầy đủ để sửa tay: `config default`.
+            if let Err(e) = std::fs::write(&path, "{\n  \"config_version\": 1\n}\n") {
                 eprintln!("error: không ghi được {}: {e}", path.display());
                 return 2;
             }
