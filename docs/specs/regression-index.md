@@ -320,3 +320,4 @@
 | E159 | project-common-errors | `test:core/tests/doc_images.rs::e159_tai_lieu_co_anh_va_anh_ton_tai` · `test:core/tests/doc_images.rs::e159_readme_vi_en_cung_bo_anh` · `test:core/tests/doc_images.rs::e159_khong_anh_thua_va_khong_qua_nang` |
 | E160 | project-common-errors | `test:core/tests/emoji_detail_e160.rs::e160_duong_chu_thich_en_la_ten_chuan` · `test:core/tests/emoji_detail_e160.rs::e160_am_chuoi_giao_dien_khong_co_backtick` · `test:core/tests/emoji_detail_e160.rs::e160_bien_moi_emoji_co_chu_thich_en_doc_duoc` |
 | E161 | project-common-errors | `test:core/tests/doc_style_vi.rs::e161_tai_lieu_khong_dung_dai_tu_no` · `test:core/tests/doc_style_vi.rs::e161_bo_bat_dai_tu_am_va_bien` |
+| E162 | project-common-errors | `gate:xtask/src/preflight.rs` · `gate:xtask/src/win_tools.rs` |

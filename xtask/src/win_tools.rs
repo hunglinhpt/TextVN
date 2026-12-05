@@ -407,6 +407,47 @@ enum MachineExpect {
 
 /// CLI: `xtask check-pe-imports [--machine x64|x86|arm64|arm64x] <files>...` — Err khi PE nào phụ thuộc
 /// VC++ runtime, link tĩnh DLL đồ họa nặng (E66), sai kiến trúc / thiếu ARM64X pure forwarder, hoặc không đọc được.
+/// E66/E162 trên máy dev (bước `pe-imports` của preflight): build debug tray / CLI / hook / DLL bộ gõ rồi kiểm import
+/// như `build-release.ps1` — không link tĩnh `d2d1`/`dwrite`/`dwmapi`, không phụ thuộc VC++ runtime. Trước đây chỉ
+/// CI (job đóng gói) bắt: 0.2.109 thêm `DwmGetWindowAttribute` gọi thẳng trong `--ui-snapshot` lọt tới PR.
+/// Ngoài Windows: SKIP (exit 0).
+pub fn pe_imports_dev() -> Result<(), String> {
+    if !cfg!(windows) {
+        println!("SKIP pe-imports-dev: chỉ chạy trên Windows");
+        return Ok(());
+    }
+    let status = std::process::Command::new("cargo")
+        .args([
+            "build",
+            "-q",
+            "-p",
+            "textvn-tray",
+            "-p",
+            "textvn-cli",
+            "-p",
+            "textvn-win-hook",
+            "-p",
+            "textvn-win-tsf",
+        ])
+        .status()
+        .map_err(|e| format!("không chạy được cargo build: {e}"))?;
+    if !status.success() {
+        return Err("cargo build (debug) lỗi".into());
+    }
+    let target = std::env::var("CARGO_TARGET_DIR").unwrap_or_else(|_| "target".into());
+    let dir = Path::new(&target).join("debug");
+    let files: Vec<String> = [
+        "TextVN.exe",
+        "textvn-cli.exe",
+        "textvn-hook.exe",
+        "textvn_win_tsf.dll",
+    ]
+    .iter()
+    .map(|f| dir.join(f).to_string_lossy().into_owned())
+    .collect();
+    check_pe_imports_cli(&files)
+}
+
 pub fn check_pe_imports_cli(args: &[String]) -> Result<(), String> {
     // `--machine <x64|x86|arm64|arm64x>` (ARM-W1/W2): mọi tệp phải đúng kiến trúc — chặn bản ARM64 lẫn
     // DLL x64 hoặc nhầm DLL ARM64 thường làm forwarder ARM64X.

@@ -127,6 +127,7 @@ fn main() -> ExitCode {
         "check-ci-paths" => check_ci_paths::run(),
         // Công cụ kiểm Windows release — thay tools/win/*.py (E59).
         "check-pe-imports" => win_tools::check_pe_imports_cli(&args[1..]),
+        "pe-imports-dev" => win_tools::pe_imports_dev(),
         "build-arm64x" => win_tools::build_arm64x_cli(&args[1..]),
         "verify-msix" => win_tools::verify_msix_cli(&args[1..]),
         "check-ibus-component" => linux_tools::check_ibus_component(&args[1..]),

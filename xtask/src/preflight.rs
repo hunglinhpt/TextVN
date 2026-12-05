@@ -262,6 +262,12 @@ const STEPS: &[Step] = &[
         optional: false,
     },
     Step {
+        name: "pe-imports",
+        guards: "E66/E162 (Windows): TextVN.exe / textvn-cli / hook / DLL bộ gõ không link tĩnh d2d1/dwrite/dwmapi, không cần VC++ runtime — trước chỉ job đóng gói CI bắt (0.2.109: DwmGetWindowAttribute gọi thẳng); ngoài Windows SKIP",
+        argv: &["cargo", "run", "-q", "-p", "xtask", "--", "pe-imports-dev"],
+        optional: false,
+    },
+    Step {
         name: "ascii-ps1",
         guards: ".ps1 ASCII-only (G7/A5, E32) — PowerShell 5.1 đọc ANSI, ký tự ngoài ASCII phá cú pháp (sự cố test-portable.ps1 2026-10-03)",
         argv: &["cargo", "run", "-q", "-p", "xtask", "--", "ascii-ps1"],
@@ -398,7 +404,14 @@ pub fn local_build_jobs(ci: Option<&str>, existing: Option<&str>) -> Option<&'st
 /// hoa thường và dấu `\`/`/` (Windows), bỏ tiền tố `\\?\`.
 #[must_use]
 pub fn target_dir_outside_repo(target: &std::path::Path, repo: &std::path::Path) -> bool {
-    if target.is_relative() {
+    // Tuyệt đối theo MỌI OS (test chạy cả trên Linux/macOS CI): `/…`, `\\…`, `\\?\…` hoặc ổ đĩa `X:`.
+    // `Path::is_relative` coi `D:/…` là tương đối trên Linux ⇒ không dùng.
+    let raw = target.to_string_lossy();
+    let b = raw.as_bytes();
+    let absolute = raw.starts_with('/')
+        || raw.starts_with('\\')
+        || (b.len() >= 2 && b[0].is_ascii_alphabetic() && b[1] == b':');
+    if !absolute {
         return false;
     }
     let norm = |p: &std::path::Path| {

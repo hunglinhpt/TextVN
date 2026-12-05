@@ -14,12 +14,14 @@ mod win {
     use super::*;
     use windows::core::{s, w};
     use windows::Win32::Foundation::{HWND, RECT};
-    use windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_EXTENDED_FRAME_BOUNDS};
+    use windows::Win32::Graphics::Dwm::DWMWA_EXTENDED_FRAME_BOUNDS;
     use windows::Win32::Graphics::Gdi::{
         CreateCompatibleBitmap, CreateCompatibleDC, DeleteDC, DeleteObject, GetDC, GetDIBits,
         ReleaseDC, SelectObject, BITMAPINFO, BITMAPINFOHEADER, BI_RGB, DIB_RGB_COLORS, HDC,
     };
-    use windows::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress};
+    use windows::Win32::System::LibraryLoader::{
+        GetModuleHandleW, GetProcAddress, LoadLibraryExW, LOAD_LIBRARY_SEARCH_SYSTEM32,
+    };
     use windows::Win32::UI::WindowsAndMessaging::{
         DispatchMessageW, GetWindowRect, PeekMessageW, TranslateMessage, MSG, PM_REMOVE,
     };
@@ -114,26 +116,45 @@ mod win {
         Ok((vw, vh))
     }
 
+    /// `DwmGetWindowAttribute(DWMWA_EXTENDED_FRAME_BOUNDS)` nạp lười từ System32 (E66: `TextVN.exe` không
+    /// được liên kết tĩnh `dwmapi.dll`).
+    fn dwm_frame_bounds(hwnd: HWND, out: &mut RECT) -> bool {
+        type FnType = unsafe extern "system" fn(HWND, u32, *mut core::ffi::c_void, u32) -> i32;
+        static FN: std::sync::OnceLock<Option<FnType>> = std::sync::OnceLock::new();
+        let Some(f) = *FN.get_or_init(|| unsafe {
+            let h = LoadLibraryExW(w!("dwmapi.dll"), None, LOAD_LIBRARY_SEARCH_SYSTEM32).ok()?;
+            let p = GetProcAddress(h, s!("DwmGetWindowAttribute"))?;
+            Some(std::mem::transmute::<
+                unsafe extern "system" fn() -> isize,
+                FnType,
+            >(p))
+        }) else {
+            return false;
+        };
+        let hr = unsafe {
+            f(
+                hwnd,
+                DWMWA_EXTENDED_FRAME_BOUNDS.0 as u32,
+                (out as *mut RECT).cast(),
+                std::mem::size_of::<RECT>() as u32,
+            )
+        };
+        hr >= 0
+    }
+
     /// Bỏ viền vô hình (resize border) của cửa sổ có khung: `PrintWindow` vẽ nó thành dải đen ở mép ảnh
     /// (ảnh tài liệu). Cùng cách với `adapters/windows-tsf/examples/doc_snapshot.rs`.
     fn crop_to_visible(hwnd: HWND, rc: RECT, px: Vec<u8>) -> (u32, u32, Vec<u8>) {
         let (w, h) = ((rc.right - rc.left) as u32, (rc.bottom - rc.top) as u32);
         let mut vis = RECT::default();
-        let got = unsafe {
-            DwmGetWindowAttribute(
-                hwnd,
-                DWMWA_EXTENDED_FRAME_BOUNDS,
-                (&mut vis as *mut RECT).cast(),
-                std::mem::size_of::<RECT>() as u32,
-            )
-        };
+        let got = dwm_frame_bounds(hwnd, &mut vis);
         let inside = vis.left >= rc.left
             && vis.top >= rc.top
             && vis.right <= rc.right
             && vis.bottom <= rc.bottom
             && vis.right > vis.left
             && vis.bottom > vis.top;
-        if got.is_err() || !inside || vis == rc {
+        if !got || !inside || vis == rc {
             return (w, h, px);
         }
         let sw = w as usize;
