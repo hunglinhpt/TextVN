@@ -201,6 +201,16 @@ fn category_of(s: &str) -> u8 {
 
 /// Trích các annotation default (bỏ `type="tts"`) từ file CLDR: (cp, text).
 fn parse_annotations(path: &Path) -> BTreeMap<String, String> {
+    parse_annotations_kind(path, false)
+}
+
+/// QA-108: tên chính thức (`type="tts"`, vd 🦒 → "giraffe") — dùng làm shortcode khi từ khoá đầu
+/// (CLDR xếp theo alphabet: "animal", "arrow", "face"…) bị nhiều emoji dùng chung.
+fn parse_tts(path: &Path) -> BTreeMap<String, String> {
+    parse_annotations_kind(path, true)
+}
+
+fn parse_annotations_kind(path: &Path, tts: bool) -> BTreeMap<String, String> {
     let xml = fs::read_to_string(path).unwrap_or_else(|e| panic!("đọc {:?}: {e}", path));
     let mut out = BTreeMap::new();
     let mut rest = xml.as_str();
@@ -213,7 +223,7 @@ fn parse_annotations(path: &Path) -> BTreeMap<String, String> {
         let Some(gt) = rest.find('>') else { break };
         let head = &rest[..gt];
         rest = &rest[gt + 1..];
-        if head.contains("type=") {
+        if head.contains("type=\"tts\"") != tts {
             continue;
         }
         let Some(close) = rest.find("</annotation>") else {
@@ -305,26 +315,13 @@ const OVERRIDES: &[(&str, &str)] = &[
     ("🚀", "rocket"),
 ];
 
-/// slug từ cụm tiếng Anh đầu tiên có chữ cái: "thumbs up" -> "thumbsup".
-fn shortcode(glyph: &str, en_text: &str, used: &mut std::collections::HashSet<String>) -> String {
-    if let Some((_, sc)) = OVERRIDES.iter().find(|(g, _)| *g == glyph) {
-        return sc.to_string(); // đã reserve sẵn trong `used`
-    }
-    // ghép cả cụm đầu, bỏ dấu cách: "thumbs up" -> "thumbsup", "fire fighter" -> "firefighter"
-    // (khớp SHORTCODE_ALIASES và không đụng shortcode của cụm ngắn hơn: "fire" của 🔥)
-    let first = en_text
-        .split('|')
-        .map(|p| p.trim())
-        .find(|p| p.chars().any(|c| c.is_ascii_alphabetic()))
-        .unwrap_or("emoji");
-    let base: String = first
-        .to_lowercase()
+/// Slug ASCII của một cụm tiếng Anh: "thumbs up" -> "thumbsup", "water buffalo" -> "waterbuffalo".
+fn slug(s: &str) -> String {
+    s.to_lowercase()
         .chars()
         .map(|c| {
-            if c.is_ascii_alphanumeric() {
+            if c.is_ascii_alphanumeric() || c == '_' {
                 c
-            } else if c == '_' {
-                '_'
             } else {
                 ' '
             }
@@ -333,17 +330,61 @@ fn shortcode(glyph: &str, en_text: &str, used: &mut std::collections::HashSet<St
         .split_whitespace()
         .collect::<Vec<_>>()
         .join("")
-        .to_string();
-    let base = if base.is_empty() {
+}
+
+/// Slug nối bằng `_` cho tên chính thức nhiều từ: "face blowing a kiss" -> "face_blowing_a_kiss"
+/// (kiểu GitHub/Slack — dễ đọc hơn "faceblowingakiss").
+fn slug_underscore(s: &str) -> String {
+    s.to_lowercase()
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() { c } else { ' ' })
+        .collect::<String>()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join("_")
+}
+
+/// Slug của cụm tiếng Anh đầu tiên có chữ cái trong danh sách từ khoá CLDR.
+fn first_keyword_slug(en_text: &str) -> String {
+    let first = en_text
+        .split('|')
+        .map(|p| p.trim())
+        .find(|p| p.chars().any(|c| c.is_ascii_alphabetic()))
+        .unwrap_or("emoji");
+    slug(first)
+}
+
+/// slug từ cụm tiếng Anh đầu tiên có chữ cái: "thumbs up" -> "thumbsup".
+/// QA-108: từ khoá đầu đã có chủ ⇒ dùng tên chính thức `tts` ("giraffe") thay vì đánh số
+/// (`animal101` — người dùng không đoán được, thấy trong bảng gợi ý `:`).
+fn shortcode(
+    glyph: &str,
+    en_text: &str,
+    tts: Option<&str>,
+    used: &mut std::collections::HashSet<String>,
+) -> String {
+    if let Some((_, sc)) = OVERRIDES.iter().find(|(g, _)| *g == glyph) {
+        return sc.to_string(); // đã reserve sẵn trong `used`
+    }
+    let first_slug = first_keyword_slug(en_text);
+    // QA-108: chỉ khi từ khoá đầu ĐÃ có chủ (trước đây ⇒ `animal101`) mới dùng tên chính thức;
+    // shortcode cũ không đánh số giữ nguyên để không phá thói quen `:angel:`, `:confused:`.
+    if used.contains(&first_slug) {
+        let tts_slug = tts.map(slug_underscore).unwrap_or_default();
+        if !tts_slug.is_empty()
+            && tts_slug.chars().any(|c| c.is_ascii_alphabetic())
+            && !used.contains(&tts_slug)
+        {
+            used.insert(tts_slug.clone());
+            return tts_slug;
+        }
+    }
+    let base = if first_slug.is_empty() {
         "emoji".to_string()
     } else {
-        base
+        first_slug
     };
-    let mut sc = if base.is_empty() {
-        "emoji".to_string()
-    } else {
-        base.clone()
-    };
+    let mut sc = base.clone();
     let mut n = 2;
     while used.contains(&sc) {
         sc = format!("{base}{n}");
@@ -376,6 +417,7 @@ fn read_aliases_from_target(root: &Path) -> Vec<(String, String)> {
 fn gen_catalog(
     vi: &BTreeMap<String, String>,
     en: &BTreeMap<String, String>,
+    en_tts: &BTreeMap<String, String>,
     file_aliases: &[(String, String)],
 ) -> String {
     let mut used = std::collections::HashSet::new();
@@ -461,7 +503,8 @@ fn gen_catalog(
         if en_kw.is_empty() && vi_kw.is_empty() && !has_override {
             continue;
         }
-        let sc = shortcode(&cp, &en_text, &mut used);
+        let tts = lookup(en_tts, &cp);
+        let sc = shortcode(&cp, &en_text, tts.as_deref(), &mut used);
         // `hay`: chuỗi fold gộp để tìm kiếm nhanh (bench ≤ 50 µs), cắt ở 220 byte
         let mut hay = fold(&format!("{sc} {en_kw} {vi_kw}"));
         // cắt theo char boundary (tránh panic trên emoji/ký tự multi-byte)
@@ -549,10 +592,12 @@ fn gen_emoticons(root: &Path, catalog_src: &str) -> String {
             rest = &tail[send + 1..];
         }
         for sc in &scs {
-            let Some((_, glyph)) = sc2glyph.iter().find(|(x, _)| x == sc) else {
+            // QA-108: chấp nhận cả glyph (không đổi khi shortcode được đặt lại tên)
+            if let Some((_, glyph)) = sc2glyph.iter().find(|(x, g)| x == sc || g == sc) {
+                glyphs.push(glyph.clone());
+            } else {
                 panic!("shortcode `{sc}` (emoticon {emo:?}) không có trong CATALOG");
-            };
-            glyphs.push(glyph.clone());
+            }
         }
         rows.push((emo.to_string(), glyphs));
     }
@@ -592,9 +637,10 @@ fn main() {
         .to_path_buf();
     let vi = parse_annotations(&root.join("data/emoji/cldr-vi.xml"));
     let en = parse_annotations(&root.join("data/emoji/cldr-en.xml"));
+    let en_tts = parse_tts(&root.join("data/emoji/cldr-en.xml"));
     eprintln!("CLDR: {} annotation en, {} vi", en.len(), vi.len());
     let file_aliases = read_aliases_from_target(&root);
-    let catalog = gen_catalog(&vi, &en, &file_aliases);
+    let catalog = gen_catalog(&vi, &en, &en_tts, &file_aliases);
 
     let target = root.join("core/src/post/emoji_catalog.rs");
     let cur = fs::read_to_string(&target).unwrap_or_else(|e| panic!("đọc {:?}: {e}", target));
