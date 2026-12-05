@@ -234,6 +234,13 @@ int32_t      ime_policy_display_json(const uint8_t *cfg, size_t len, char *out, 
  * chính sách quản trị, số bản ghi panic. Trả số byte; IME_ERR_INVALID_ARG khi out NULL / cap 0 / thiếu chỗ
  * (cấp cap >= 8192). Không chứa nội dung người dùng (G8). */
 int32_t      ime_diag_summary_json(char *out, size_t cap);
+/* AUDIT-110: ghi config.json tại path (UTF-8, path_len byte) CHỈ với các khoá đổi từ old_json sang new_json
+ * (JSON đầy đủ do UI dựng) — giữ khoá người dùng chưa đặt trống để "mặc định của công ty" còn áp được.
+ * IME_OK / IME_ERR_INVALID_ARG (NULL, không UTF-8, JSON hỏng) / IME_ERR_CONFIG (sai schema, tệp giữ nguyên) /
+ * IME_ERR_INTERNAL (lỗi ghi). */
+int32_t      ime_config_write_changes(const uint8_t *path, size_t path_len,
+                                      const uint8_t *old_json, size_t old_len,
+                                      const uint8_t *new_json, size_t new_len);
 int32_t      ime_suggest(ime_instance *inst, const uint32_t *word, uint32_t word_len,
                          ime_suggest_v1 *out);          /* trả IME_ERR_INTERNAL nếu feature tắt */
 /* Chỉ trả IME_OK khi Ed25519 hợp lệ với data/preset.pub của release. Bản chưa

@@ -84,6 +84,10 @@ Chính sách là một tệp `policy.json` đặt ở vị trí toàn máy. Ngư
 - **`locked`**: giá trị bắt buộc. Người dùng không đổi được; trên Bảng điều khiển các mục này hiện mờ và
   tiêu đề cửa sổ ghi "(do quản trị viên thiết lập)".
 - **`defaults`**: giá trị ban đầu cho người dùng chưa tự chọn. Người dùng vẫn đổi được.
+  Từ bản 0.2.110, TextVN chỉ ghi vào tệp của người dùng những mục người đó thật sự đổi, nên `defaults` áp cho
+  mọi mục còn lại. Máy đã dùng TextVN **0.2.109 trở về trước** có thể đã lưu đủ mọi mục trong `config.json`; trên
+  các máy đó `defaults` không thay được lựa chọn cũ. Muốn áp ngay: dùng `locked` cho mục đó, hoặc xoá
+  `config.json` của người dùng (gõ tắt và từ điển riêng nằm trong tệp này — sao lưu trước).
 - Khoá dùng đúng tên trong tệp cấu hình của TextVN
   ([schema](../schemas/config.v1.schema.json)), lồng nhau như ví dụ.
 - Tệp hỏng, sai `policy_version` hoặc đặt giá trị không hợp lệ: TextVN **bỏ qua cả tệp** để người dùng vẫn
@@ -181,6 +185,10 @@ TextVN-mac-v<version>.pkg -target /` (Jamf, Kandji, Intune for Mac). Linux: `sud
 (Windows), `/Library/Application Support/TextVN/policy.json` (macOS), `/etc/textvn/policy.json` (Linux).
 `locked` values are enforced and shown greyed out in the Control Panel; `defaults` apply only to users who
 have not chosen a value. Keys follow the TextVN [configuration schema](../schemas/config.v1.schema.json).
+Since 0.2.110 TextVN writes only the options a user actually changed, so `defaults` cover everything else.
+Machines that used TextVN **0.2.109 or earlier** may already have every option saved in `config.json`; there,
+`defaults` cannot replace the earlier values. To apply right away, lock the option with `locked`, or delete the
+user's `config.json` (it also holds personal shortcuts and dictionary — back it up first).
 An invalid file is ignored as a whole (typing keeps working) and `doctor` reports `W_POLICY_INVALID`.
 Changes take effect when TextVN and apps restart, usually at the next sign-in.
 

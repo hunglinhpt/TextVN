@@ -434,6 +434,35 @@ impl SettingsDoc {
     }
 
     /// Ghi nguyên tử vào `path` (tạo thư mục cha nếu chưa có).
+    /// AUDIT-110: ghi CHỈ những khoá có giá trị khác giữa `old` và `new` (so tới lá, ở mức JSON nên giữ được
+    /// khoá riêng của từng OS). Trước đây khay Windows và app macOS ghi lại TOÀN BỘ cấu hình ở mỗi lần lưu ⇒
+    /// tệp người dùng có đủ mọi khoá ⇒ "mặc định của công ty" (`policy.defaults`, chỉ áp khi người dùng chưa
+    /// đặt) không bao giờ có tác dụng. Khoá có trong `old` mà mất ở `new` không bị xoá.
+    pub fn apply_changes(&mut self, old: &Value, new: &Value) {
+        fn walk(map: &mut Map<String, Value>, prefix: &mut Vec<String>, old: &Value, new: &Value) {
+            match (old, new) {
+                (Value::Object(o), Value::Object(n)) => {
+                    for (k, nv) in n {
+                        let ov = o.get(k).unwrap_or(&Value::Null);
+                        prefix.push(k.clone());
+                        walk(map, prefix, ov, nv);
+                        prefix.pop();
+                    }
+                }
+                _ if old == new => {}
+                _ => {
+                    if prefix.is_empty() {
+                        return;
+                    }
+                    let segs: Vec<&str> = prefix.iter().map(String::as_str).collect();
+                    insert_nested(map, &segs, new.clone());
+                }
+            }
+        }
+        let mut prefix = Vec::new();
+        walk(&mut self.map, &mut prefix, old, new);
+    }
+
     pub fn save(&mut self, path: &Path) -> Result<(), DocError> {
         let json = self.to_json();
         if self.kind == DocKind::Config && parse_config(&json).is_err() {
@@ -448,6 +477,16 @@ impl SettingsDoc {
         self.corrupt = false;
         Ok(())
     }
+}
+
+/// AUDIT-110 (một nguồn cho khay Windows + app macOS qua C ABI `ime_config_write_changes`): nạp `path`, ghi
+/// CHỈ các khoá đổi từ `old_json` sang `new_json` (JSON đầy đủ do UI tạo), kiểm hợp lệ rồi ghi nguyên tử.
+pub fn write_config_changes(path: &Path, old_json: &str, new_json: &str) -> Result<(), DocError> {
+    let old: Value = serde_json::from_str(old_json).map_err(|_| DocError::BadValue)?;
+    let new: Value = serde_json::from_str(new_json).map_err(|_| DocError::BadValue)?;
+    let mut doc = SettingsDoc::load(path, DocKind::Config);
+    doc.apply_changes(&old, &new);
+    doc.save(path)
 }
 
 /// Ô soạn từ điển EN → `english_words[]`: trim, lowercase, chỉ chữ cái ASCII, bỏ dòng
@@ -518,6 +557,71 @@ pub fn atomic_write(path: &Path, data: &[u8]) -> std::io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// AUDIT-110 (P/N/B): chỉ khoá đổi được ghi; khoá riêng OS và khoá không đổi không bị thêm; lá lồng nhau ghi
+    /// đúng chỗ; tệp chưa có ⇒ chỉ khoá đổi + `config_version`.
+    #[test]
+    fn audit110_chi_ghi_khoa_doi() {
+        let dir = std::env::temp_dir().join(format!("textvn-doc-a110-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let path = dir.join("config.json");
+        let _ = std::fs::remove_file(&path);
+        let old = serde_json::json!({"method":"telex","suggest":{"enabled":false,"emoji_inline":true},
+                                     "non_preedit":false,"macros":[]});
+        let new = serde_json::json!({"method":"telex","suggest":{"enabled":true,"emoji_inline":true},
+                                     "non_preedit":true,"macros":[]});
+        write_config_changes(&path, &old.to_string(), &new.to_string()).unwrap();
+        let v: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(v["suggest"]["enabled"], true, "lá đổi được ghi");
+        assert_eq!(v["non_preedit"], true, "khoá riêng OS đổi được ghi (R2-49)");
+        assert!(
+            v.get("method").is_none(),
+            "âm: khoá không đổi KHÔNG được ghi"
+        );
+        assert!(
+            v["suggest"].get("emoji_inline").is_none(),
+            "âm: lá không đổi trong object"
+        );
+        assert!(v.get("macros").is_none());
+        assert_eq!(v["config_version"], 1);
+        // Biên: lần lưu sau giữ khoá cũ của tệp, chỉ thêm khoá mới đổi.
+        let newer = serde_json::json!({"method":"vni","suggest":{"enabled":true}});
+        write_config_changes(&path, &new.to_string(), &newer.to_string()).unwrap();
+        let v: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(v["method"], "vni");
+        assert_eq!(v["non_preedit"], true);
+        // Giá trị sai ⇒ không ghi, tệp giữ nguyên.
+        let bad = serde_json::json!({"method":"khong-co"});
+        assert!(write_config_changes(&path, &newer.to_string(), &bad.to_string()).is_err());
+        let v2: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(v2["method"], "vni");
+        assert!(write_config_changes(&path, "{oops", "{}").is_err());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// AUDIT-110 (nghiệp vụ): người dùng chỉ đổi một mục ⇒ mặc định công ty (`policy.defaults`) vẫn áp cho các mục
+    /// còn lại.
+    #[test]
+    fn audit110_mac_dinh_cong_ty_van_ap_sau_khi_luu() {
+        let dir = std::env::temp_dir().join(format!("textvn-doc-a110b-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let path = dir.join("config.json");
+        let _ = std::fs::remove_file(&path);
+        let def = serde_json::to_value(crate::Config::default()).unwrap();
+        let mut changed = def.clone();
+        changed["method"] = Value::from("vni");
+        write_config_changes(&path, &def.to_string(), &changed.to_string()).unwrap();
+        let user = std::fs::read_to_string(&path).unwrap();
+        let pol = crate::policy::Policy::parse(
+            r#"{"policy_version":1,"defaults":{"assist":{"mode":"off"},"suggest":{"enabled":true}}}"#,
+        )
+        .unwrap();
+        let cfg = crate::policy::parse_config_with_policy(&user, &pol).unwrap();
+        assert_eq!(cfg.method, crate::Method::Vni, "lựa chọn của người dùng");
+        assert!(cfg.suggest.enabled, "mặc định công ty vẫn áp");
+        assert_eq!(cfg.assist.mode, crate::AssistMode::Off);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     fn tmpdir(tag: &str) -> PathBuf {
         use std::sync::atomic::{AtomicU64, Ordering};

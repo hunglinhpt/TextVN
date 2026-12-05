@@ -73,7 +73,8 @@ impl SvcManager {
         let mut doc = SettingsDoc::load(&config_file, DocKind::Config);
         let initial_config = textvn_config::parse_config(&doc.to_json()).unwrap_or_default();
         if !config_file.exists() || doc.was_corrupt() {
-            doc.merge_config(&initial_config);
+            // AUDIT-110: KHÔNG ghi đủ mọi khoá mặc định — tệp chỉ có khoá người dùng thật sự đặt, để "mặc định
+            // của công ty" (`policy.defaults`) còn áp được cho các mục người dùng chưa đụng tới.
             let _ = doc.save(&config_file);
         }
 
@@ -328,7 +329,7 @@ impl SvcManager {
         let mut cfg = self.config.write().unwrap_or_else(|e| e.into_inner());
         let mut candidate = cfg.clone();
         f(&mut candidate);
-        self.persist_config(&candidate)?;
+        self.persist_config(&cfg, &candidate)?;
         *cfg = candidate;
         let next_ver = self.config_version.fetch_add(1, Ordering::SeqCst) + 1;
         Ok(next_ver)
@@ -485,10 +486,13 @@ impl SvcManager {
     }
 
     /// Vá các trường engine biết lên file hiện có (giữ khoá lạ do người dùng thêm).
-    fn persist_config(&self, cfg: &Config) -> Result<(), DocError> {
+    /// AUDIT-110: ghi CHỈ các mục đổi từ `old` sang `new` (một nguồn `SettingsDoc::apply_changes`, cùng
+    /// macOS) — ghi cả cấu hình làm mặc định của công ty mất tác dụng.
+    fn persist_config(&self, old: &Config, new: &Config) -> Result<(), DocError> {
         let path = self.config_dir.join("config.json");
         let mut doc = SettingsDoc::load(&path, DocKind::Config);
-        doc.merge_config(cfg);
+        let to_v = |c: &Config| serde_json::to_value(c).unwrap_or(serde_json::Value::Null);
+        doc.apply_changes(&to_v(old), &to_v(new));
         doc.save(&path)?;
         // R2-26: bản sao sandbox ghi TRƯỚC khi caller broadcast ConfigReload — TIP trong
         // sandbox đọc lại bản sao ngay khi nhận tín hiệu. Lỗi bản sao không làm hỏng lần lưu.
@@ -712,6 +716,33 @@ mod tests {
         assert_eq!(svc.config().method, Method::Vni);
 
         let _ = fs::remove_dir_all(&temp_dir);
+    }
+
+    /// AUDIT-110 (P/N): cài mới ⇒ `config.json` chỉ có `config_version` (không ghi đủ mặc định); đổi Kiểu gõ ⇒
+    /// chỉ thêm `method` — các mục khác vẫn để trống cho mặc định của công ty (`policy.defaults`) áp được.
+    #[test]
+    fn audit110_khay_chi_ghi_muc_doi() {
+        let dir = std::env::temp_dir().join(format!("textvn_test_a110_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let svc = SvcManager::new(Some(dir.clone()));
+        let read = || -> serde_json::Value {
+            serde_json::from_str(&fs::read_to_string(dir.join("config.json")).unwrap()).unwrap()
+        };
+        let v = read();
+        assert_eq!(v["config_version"], 1);
+        assert_eq!(
+            v.as_object().unwrap().len(),
+            1,
+            "cài mới: chỉ config_version — {v}"
+        );
+        svc.set_method(Method::Vni).unwrap();
+        let v = read();
+        assert_eq!(v["method"], "vni");
+        assert!(
+            v.get("assist").is_none() && v.get("suggest").is_none(),
+            "{v}"
+        );
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
