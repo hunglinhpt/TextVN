@@ -415,6 +415,7 @@ impl DoctorReport {
         {
             let win = collect_windows_env_summary();
             println!("  OS          : {}", win.os_version);
+            println!("  màn hình    : {}", format_monitors(&windows_monitors()));
             println!(
                 "  data/       : {}",
                 if self.data_dir_exists {
@@ -766,6 +767,8 @@ pub fn export_diagnostics_zip(report: &DoctorReport, out_path: &Path) -> std::io
         }
     }
     zip_entries.push(("config.redacted.json".to_string(), config_text.into_bytes()));
+    // DIAG-110: chính sách quản trị (đường dẫn, trạng thái, mục bị khoá, nội dung đã ẩn).
+    zip_entries.push(("policy.json".to_string(), policy_export_json().into_bytes()));
 
     // 3. system_info.json (chứa cả diagnostics[] có mã lỗi/gợi ý cụ thể — E69)
     let diag_vals: Vec<serde_json::Value> = report
@@ -841,6 +844,17 @@ pub fn export_diagnostics_zip(report: &DoctorReport, out_path: &Path) -> std::io
             .unwrap_or_default();
         let win_obj = serde_json::json!({
             "os": redact_sensitive_paths(&win.os_version),
+            // DIAG-110 / E158: màn hình + tỉ lệ (lỗi bảng nổi to/nhỏ gấp đôi chỉ lộ khi hai màn hình khác DPI).
+            "monitors": windows_monitors()
+                .iter()
+                .map(|m| serde_json::json!({
+                    "dpi": m.dpi,
+                    "scale_percent": m.dpi * 100 / 96,
+                    "primary": m.primary,
+                    "width": m.width,
+                    "height": m.height,
+                }))
+                .collect::<Vec<_>>(),
             "ctrl_shift_taken": report.ctrl_shift_taken,
             "tip_detail": tip_detail,
             "conflicts": win.conflicts,
@@ -909,27 +923,83 @@ pub fn redact_user_content(raw: &str) -> String {
         return format!("{{\"_unparsable_config_bytes\": {}}}\n", raw.len());
     };
     if let Some(map) = value.as_object_mut() {
-        for key in USER_CONTENT_KEYS {
-            if let Some(v) = map.get_mut(key) {
-                let n = v.as_array().map_or(0, Vec::len);
-                *v = serde_json::Value::String(format!("<REDACTED: {n} mục>"));
-            }
-        }
-        // G8/S2: style_profile chứa từ và cặp sửa đã học của người dùng -> ẩn nội dung, giữ số đếm.
-        if let Some(sp) = map.get_mut("style_profile").and_then(|v| v.as_object_mut()) {
-            for sub in ["words", "corrections"] {
-                if let Some(v) = sp.get_mut(sub) {
-                    let n = v
-                        .as_object()
-                        .map_or_else(|| v.as_array().map_or(0, Vec::len), serde_json::Map::len);
-                    *v = serde_json::Value::String(format!("<REDACTED: {n} mục>"));
-                }
+        redact_config_map(map);
+    }
+    let mut out = serde_json::to_string_pretty(&value).unwrap_or_else(|_| "{}".into());
+    out.push('\n');
+    out
+}
+
+/// Chính sách quản trị cho gói chẩn đoán (DIAG-110): cùng luật ẩn như `config.json` nhưng áp cho từng nhánh
+/// `locked` / `defaults` (gõ tắt, từ điển, emoji của công ty không lộ ra ngoài); tệp hỏng ⇒ chỉ kích thước.
+pub fn redact_policy(raw: &str) -> String {
+    let Ok(mut value) = serde_json::from_str::<serde_json::Value>(raw) else {
+        return format!("{{\"_unparsable_policy_bytes\": {}}}\n", raw.len());
+    };
+    if let Some(map) = value.as_object_mut() {
+        for section in ["locked", "defaults"] {
+            if let Some(m) = map.get_mut(section).and_then(|v| v.as_object_mut()) {
+                redact_config_map(m);
             }
         }
     }
     let mut out = serde_json::to_string_pretty(&value).unwrap_or_else(|_| "{}".into());
     out.push('\n');
     out
+}
+
+/// `policy.json` trong gói chẩn đoán (DIAG-110): người hỗ trợ thấy ngay máy có bị công ty khoá mục nào — trước
+/// đây gói ZIP không có gì về chính sách, người dùng báo "không đổi được Kiểu gõ" thì không ai biết vì sao.
+pub fn policy_export_json() -> String {
+    let path = textvn_config::policy::machine_policy_path();
+    let present = path.as_ref().is_some_and(|p| p.is_file());
+    let (status, locked, has_defaults) = match textvn_config::policy::check_machine_policy() {
+        Ok(None) => ("none".to_string(), Vec::new(), false),
+        Ok(Some(p)) => ("ok".to_string(), p.locked_keys(), !p.defaults.is_empty()),
+        Err(e) => (format!("invalid: {e:?}"), Vec::new(), false),
+    };
+    let file = if present {
+        path.as_ref()
+            .and_then(|p| std::fs::read_to_string(p).ok())
+            .map(|raw| redact_policy(&raw))
+            .and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok())
+            .unwrap_or(serde_json::Value::Null)
+    } else {
+        serde_json::Value::Null
+    };
+    let obj = serde_json::json!({
+        "path": path.map(|p| redact_sensitive_paths(&p.display().to_string())),
+        "present": present,
+        "status": status,
+        "locked_keys": locked,
+        "has_defaults": has_defaults,
+        "file_redacted": file,
+    });
+    let mut out = serde_json::to_string_pretty(&obj).unwrap_or_else(|_| "{}".into());
+    out.push('\n');
+    out
+}
+
+/// Ẩn nội dung người dùng/công ty tự soạn trong một object cấu hình (`macros`, `emoji`, `english_words`,
+/// `style_profile.words/corrections`) — giữ số đếm.
+fn redact_config_map(map: &mut serde_json::Map<String, serde_json::Value>) {
+    for key in USER_CONTENT_KEYS {
+        if let Some(v) = map.get_mut(key) {
+            let n = v.as_array().map_or(0, Vec::len);
+            *v = serde_json::Value::String(format!("<REDACTED: {n} mục>"));
+        }
+    }
+    // G8/S2: style_profile chứa từ và cặp sửa đã học của người dùng -> ẩn nội dung, giữ số đếm.
+    if let Some(sp) = map.get_mut("style_profile").and_then(|v| v.as_object_mut()) {
+        for sub in ["words", "corrections"] {
+            if let Some(v) = sp.get_mut(sub) {
+                let n = v
+                    .as_object()
+                    .map_or_else(|| v.as_array().map_or(0, Vec::len), serde_json::Map::len);
+                *v = serde_json::Value::String(format!("<REDACTED: {n} mục>"));
+            }
+        }
+    }
 }
 
 /// Thay chuỗi không phân biệt hoa/thường ASCII (dùng cho đường dẫn Windows/macOS).
@@ -1620,6 +1690,95 @@ fn scan_run_key_for_conflicts(
         }
         let _ = RegCloseKey(hkey);
     }
+}
+
+/// Một màn hình (DIAG-110): DPI hiệu dụng, có phải màn hình chính, độ phân giải (px).
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MonitorInfo {
+    pub dpi: u32,
+    pub primary: bool,
+    pub width: i32,
+    pub height: i32,
+}
+
+/// `"2 · chính 200 % 2880×1800 · 100 % 3840×2160 · KHÁC TỈ LỆ"` — dòng `doctor` cho người hỗ trợ; màn hình chính
+/// đứng trước; tỉ lệ khác nhau thì ghi rõ (E158).
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+pub fn format_monitors(mons: &[MonitorInfo]) -> String {
+    if mons.is_empty() {
+        return "không đọc được".into();
+    }
+    let mut v: Vec<&MonitorInfo> = mons.iter().collect();
+    v.sort_by_key(|m| !m.primary);
+    let parts: Vec<String> = v
+        .iter()
+        .map(|m| {
+            format!(
+                "{}{} % {}×{}",
+                if m.primary { "chính " } else { "" },
+                m.dpi * 100 / 96,
+                m.width,
+                m.height
+            )
+        })
+        .collect();
+    let mixed = v.iter().any(|m| m.dpi != v[0].dpi);
+    format!(
+        "{} · {}{}",
+        mons.len(),
+        parts.join(" · "),
+        if mixed { " · KHÁC TỈ LỆ" } else { "" }
+    )
+}
+
+/// Liệt kê màn hình (DIAG-110). Tiến trình CLI không khai báo nhận DPI ⇒ bật PerMonitorV2 cho LUỒNG đang chạy
+/// để đọc DPI thật; thiếu API (Windows 10 cũ) ⇒ 96.
+#[cfg(target_os = "windows")]
+pub fn windows_monitors() -> Vec<MonitorInfo> {
+    use windows::core::BOOL;
+    use windows::Win32::Foundation::{LPARAM, RECT};
+    use windows::Win32::Graphics::Gdi::{
+        EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITORINFO,
+    };
+    use windows::Win32::UI::HiDpi::{
+        GetDpiForMonitor, SetThreadDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2,
+        MDT_EFFECTIVE_DPI,
+    };
+    unsafe extern "system" fn each(m: HMONITOR, _: HDC, _: *mut RECT, data: LPARAM) -> BOOL {
+        let out = &mut *(data.0 as *mut Vec<MonitorInfo>);
+        let mut mi = MONITORINFO {
+            cbSize: std::mem::size_of::<MONITORINFO>() as u32,
+            ..Default::default()
+        };
+        if GetMonitorInfoW(m, &mut mi).as_bool() {
+            let (mut dx, mut dy) = (96u32, 96u32);
+            if GetDpiForMonitor(m, MDT_EFFECTIVE_DPI, &mut dx, &mut dy).is_err() {
+                dx = 96;
+            }
+            out.push(MonitorInfo {
+                dpi: dx.max(96),
+                primary: mi.dwFlags & 1 != 0,
+                width: mi.rcMonitor.right - mi.rcMonitor.left,
+                height: mi.rcMonitor.bottom - mi.rcMonitor.top,
+            });
+        }
+        BOOL(1)
+    }
+    let mut out: Vec<MonitorInfo> = Vec::new();
+    unsafe {
+        let prev = SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+        let _ = EnumDisplayMonitors(
+            None,
+            None,
+            Some(each),
+            LPARAM(&mut out as *mut Vec<MonitorInfo> as isize),
+        );
+        if !prev.0.is_null() {
+            SetThreadDpiAwarenessContext(prev);
+        }
+    }
+    out
 }
 
 #[cfg(target_os = "windows")]
@@ -2745,6 +2904,88 @@ mod tests {
             "gnome-shell: not found",
         ] {
             assert!(!mutter_drops_forwarded_keys(good), "{good}");
+        }
+    }
+
+    /// DIAG-110 (P/N/B): dòng màn hình — một màn hình; hai màn hình khác tỉ lệ ghi "KHÁC TỈ LỆ" và màn hình
+    /// chính đứng đầu; không đọc được thì nói thẳng.
+    #[test]
+    fn diag110_dong_man_hinh() {
+        let lap = MonitorInfo {
+            dpi: 192,
+            primary: true,
+            width: 2880,
+            height: 1800,
+        };
+        let ext = MonitorInfo {
+            dpi: 96,
+            primary: false,
+            width: 3840,
+            height: 2160,
+        };
+        assert_eq!(format_monitors(&[lap]), "1 · chính 200 % 2880×1800");
+        assert_eq!(
+            format_monitors(&[ext, lap]),
+            "2 · chính 200 % 2880×1800 · 100 % 3840×2160 · KHÁC TỈ LỆ"
+        );
+        let ext2 = MonitorInfo { dpi: 192, ..ext };
+        assert!(!format_monitors(&[lap, ext2]).contains("KHÁC"));
+        assert_eq!(format_monitors(&[]), "không đọc được");
+    }
+
+    /// DIAG-110 (G8): chính sách trong gói chẩn đoán ẩn gõ tắt / từ điển / emoji của công ty ở CẢ `locked` lẫn
+    /// `defaults`, giữ khoá thường; tệp hỏng chỉ còn kích thước.
+    #[test]
+    fn diag110_chinh_sach_trong_goi_an_noi_dung() {
+        let raw = r#"{"policy_version":1,
+            "locked":{"method":"telex","macros":[{"trigger":"cty","expansion":"Cong ty BI MAT"}]},
+            "defaults":{"english_words":["secretword"],"assist":{"mode":"off"}}}"#;
+        let out = redact_policy(raw);
+        assert!(
+            !out.contains("BI MAT") && !out.contains("secretword"),
+            "{out}"
+        );
+        assert!(out.contains("<REDACTED: 1 mục>"));
+        assert!(out.contains("\"telex\"") && out.contains("\"off\""));
+        assert_eq!(
+            redact_policy("{oops"),
+            "{\"_unparsable_policy_bytes\": 5}\n"
+        );
+        let v: serde_json::Value = serde_json::from_str(&policy_export_json()).unwrap();
+        for k in [
+            "path",
+            "present",
+            "status",
+            "locked_keys",
+            "has_defaults",
+            "file_redacted",
+        ] {
+            assert!(v.get(k).is_some(), "thiếu {k}");
+        }
+    }
+
+    /// DIAG-110 gate: mọi mã chẩn đoán `doctor` phát ra đều có trong TROUBLESHOOTING (cả phần VI lẫn EN) — người
+    /// dùng thấy mã trong báo cáo thì tra được cách xử lý.
+    #[test]
+    fn diag110_ma_chan_doan_deu_co_trong_troubleshooting() {
+        let src = include_str!("doctor.rs");
+        let doc = include_str!("../../docs/TROUBLESHOOTING.md");
+        let split = doc.find("\n# English").unwrap_or(doc.len() / 2);
+        let (vi, en) = doc.split_at(split);
+        let needle = concat!("code", ": \"");
+        let mut codes = std::collections::BTreeSet::new();
+        let mut rest = src;
+        while let Some(i) = rest.find(needle) {
+            let s = &rest[i + needle.len()..];
+            let Some(j) = s.find('"') else { break };
+            codes.insert(&s[..j]);
+            rest = &s[j..];
+        }
+        assert!(codes.len() >= 10, "quét được quá ít mã: {codes:?}");
+        for c in codes {
+            let tick = format!("`{c}`");
+            assert!(vi.contains(&tick), "TROUBLESHOOTING (VI) thiếu {c}");
+            assert!(en.contains(&tick), "TROUBLESHOOTING (EN) thiếu {c}");
         }
     }
 

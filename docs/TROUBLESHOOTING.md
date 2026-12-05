@@ -33,8 +33,9 @@ Các lệnh dòng lệnh khác (Windows dùng `textvn-cli`, Linux dùng `textvn`
 | `report_summary.md` | Tóm tắt Markdown: phiên bản, OS, các mã lỗi/cảnh báo kèm gợi ý |
 | `version.json` | `app_version`, `git_sha` (commit build), `target` (target triple), `distribution` (`installer-user` / `installer-machine` / `portable` / `store` / `system-package` / `user-install` / `app-bundle`), `abi_version` |
 | `system_info.json` | Trạng thái pipe IPC, tray, hook, TIP TSF + mảng `diagnostics[]` |
-| `windows_env.json` / `linux_env.json` / `macos_env.json` | Windows: phiên bản/Build/UBR/Edition, chi tiết TIP (HKCU/HKLM), xung đột · Linux: os-release, kernel, glibc, trình quản lý gói, phiên X11/Wayland, desktop, SELinux/AppArmor, biến IM, IBus/Fcitx5/GTK, xung đột |
+| `windows_env.json` / `linux_env.json` / `macos_env.json` | Windows: phiên bản/Build/UBR/Edition, các màn hình (tỉ lệ %, màn hình chính, độ phân giải), chi tiết TIP (HKCU/HKLM), xung đột · Linux: os-release, kernel, glibc, trình quản lý gói, phiên X11/Wayland, desktop, SELinux/AppArmor, biến IM, IBus/Fcitx5/GTK, xung đột |
 | `config.redacted.json` | Cấu hình — gõ tắt, emoji, từ tiếng Anh, Style Profile chỉ còn **số mục** |
+| `policy.json` | Chính sách của công ty (nếu có): đường dẫn, trạng thái (`none` / `ok` / `invalid`), danh sách mục bị khoá, nội dung tệp — gõ tắt, emoji, từ tiếng Anh của công ty chỉ còn **số mục** |
 | `panic_tail.log` | Bản ghi panic gần nhất (`ERR_PANIC`): vị trí mã nguồn + tên hàm backtrace; **không** ghi thông điệp động |
 | `register_tail.log` (Windows) · `install_diag_tail.log` (Linux) · `tsf_tail.log` | Đuôi log đăng ký TSF / cài đặt / runtime, đã ẩn tên người dùng |
 
@@ -96,6 +97,7 @@ Thoát bộ gõ cũ xong: chạy lại `--check-env` để xác nhận không c�
 | `E_KWIN_WAYLAND` | lỗi | `textvn-portable.sh` (Linux) | KDE Plasma Wayland quản lý Fcitx5 qua `WAYLAND_SOCKET` — bản portable không restart Fcitx5 được mà không làm đứt KWin | Dùng `./install.sh` (per-user), hoặc `./textvn-portable.sh --ibus` |
 | `W_DEP_NO_IM_FRAMEWORK` | cảnh báo | doctor (Linux) | Không thấy `ibus-daemon` lẫn `fcitx5` | Cài IBus (GNOME/RHEL) hoặc Fcitx5 (KDE) |
 | `W_RECENT_PANIC` | cảnh báo | doctor (3 OS) | `panic.log` có bản ghi `ERR_PANIC` | Xuất gói chẩn đoán và báo lỗi |
+| `W_POLICY_INVALID` | cảnh báo | doctor (3 OS) | Tệp chính sách của công ty (`policy.json`) hỏng: sai JSON, `policy_version` khác 1, `locked`/`defaults` không phải object, hoặc giá trị sai cấu hình — TextVN **bỏ qua cả tệp**, người dùng vẫn gõ được | Báo bộ phận IT. Quản trị viên sửa tệp theo [enterprise-deployment.md](enterprise-deployment.md); chạy lại `doctor` để kiểm |
 | Mã xung đột | cảnh báo | §2 | Xem bảng §2 | — |
 
 ## 4. Linux: phụ thuộc theo distro
@@ -208,8 +210,9 @@ Other command-line entry points (Windows uses `textvn-cli`, Linux uses `textvn`)
 | `report_summary.md` | Markdown summary: version, OS, error/warning codes with hints |
 | `version.json` | `app_version`, `git_sha` (build commit), `target` (target triple), `distribution` (`installer-user` / `installer-machine` / `portable` / `store` / `system-package` / `user-install` / `app-bundle`), `abi_version` |
 | `system_info.json` | IPC pipe, tray, hook and TSF TIP status + the `diagnostics[]` array |
-| `windows_env.json` / `linux_env.json` / `macos_env.json` | Windows: version/Build/UBR/Edition, TIP detail (HKCU/HKLM), conflicts · Linux: os-release, kernel, glibc, package manager, X11/Wayland session, desktop, SELinux/AppArmor, IM variables, IBus/Fcitx5/GTK, conflicts |
+| `windows_env.json` / `linux_env.json` / `macos_env.json` | Windows: version/Build/UBR/Edition, monitors (scaling %, primary, resolution), TIP detail (HKCU/HKLM), conflicts · Linux: os-release, kernel, glibc, package manager, X11/Wayland session, desktop, SELinux/AppArmor, IM variables, IBus/Fcitx5/GTK, conflicts |
 | `config.redacted.json` | Configuration — macros, emoji, English words and Style Profile reduced to **item counts** |
+| `policy.json` | The company policy (if any): path, status (`none` / `ok` / `invalid`), locked options, file content — company macros, emoji and English words reduced to **item counts** |
 | `panic_tail.log` | Most recent panic records (`ERR_PANIC`): source location + backtrace function names; dynamic messages are **not** recorded |
 | `register_tail.log` (Windows) · `install_diag_tail.log` (Linux) · `tsf_tail.log` | Tails of the TSF registration / install / runtime logs, user name redacted |
 
@@ -272,6 +275,7 @@ After quitting the old IME, run `--check-env` again to confirm the warning is go
 | `E_KWIN_WAYLAND` | error | `textvn-portable.sh` (Linux) | KDE Plasma Wayland manages Fcitx5 through `WAYLAND_SOCKET` — the portable build cannot restart Fcitx5 without breaking KWin | Use `./install.sh` (per-user), or `./textvn-portable.sh --ibus` |
 | `W_DEP_NO_IM_FRAMEWORK` | warning | doctor (Linux) | Neither `ibus-daemon` nor `fcitx5` found | Install IBus (GNOME/RHEL) or Fcitx5 (KDE) |
 | `W_RECENT_PANIC` | warning | doctor (3 OSes) | `panic.log` contains `ERR_PANIC` records | Export a diagnostic bundle and report the bug |
+| `W_POLICY_INVALID` | warning | doctor (3 OSes) | The company policy file (`policy.json`) is broken: invalid JSON, `policy_version` not 1, `locked`/`defaults` not objects, or invalid config values — TextVN **ignores the whole file** and typing keeps working | Tell your IT team. Administrators fix the file per [enterprise-deployment.md](enterprise-deployment.md) and run `doctor` again |
 | Conflict codes | warning | §2 | See the §2 table | — |
 
 ## 4. Linux: dependencies per distribution
