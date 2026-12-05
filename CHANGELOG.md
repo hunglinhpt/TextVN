@@ -19,6 +19,75 @@ releases 0.2.96 and older keep their original technical format.*
 ---
 
 
+## [0.2.108] — 2026-12-05
+
+Bản sửa sau một lượt rà soát toàn hệ thống: tìm emoji bằng tiếng Việt chạy lại đầy đủ, dòng chú thích
+Bảng Emoji dễ đọc hơn, khay hệ thống tốn ít CPU hơn khi rảnh.
+
+### Sửa lỗi
+
+- Tìm emoji bằng từ khoá tiếng Việt bị trượt: ở 0.2.107, 83 emoji không tìm được bằng từ khoá chính, ví dụ
+  gõ `:diem` không ra 🛫. Nguyên nhân: chuỗi tìm kiếm bị cắt ngắn nên phần tiếng Việt bị mất. Nay mọi emoji
+  tìm được bằng từ khoá tiếng Việt, có dấu hay không dấu. (E156)
+- Dòng chú thích dưới Bảng Emoji lặp chữ ("cười cười chảy nước mắt") và có chỗ hiện nguyên văn
+  `&quot;chúc mừng&quot;`. Nay từ khoá hiện theo cụm, cách nhau dấu phẩy.
+- Trên máy nhiều người dùng (Windows Server, Remote Desktop), khay của người đăng nhập sau thử lại một kết
+  nối nội bộ 20 lần mỗi giây, không bao giờ dừng. Nay thử lại giãn dần tới 30 giây.
+
+### Thay đổi
+
+- Khay hệ thống thức dậy ít hơn 2,5 lần khi không ai gõ, đỡ hao pin laptop. Khi bạn gõ, khay vẫn phản hồi
+  ngay.
+- Gỡ khoảng 650 dòng mã không còn dùng. Báo cáo rà soát đầy đủ, gồm kế hoạch cho doanh nghiệp:
+  [AUDIT-2026-12-05.md](docs/release/AUDIT-2026-12-05.md).
+- Hướng dẫn sử dụng có thêm mục "Cập nhật lên bản mới" cho từng cách cài (Store, `winget`, Homebrew, apt,
+  AUR, tarball). TextVN vẫn không tự kết nối mạng để kiểm tra bản mới.
+
+### Dành cho người phát triển
+
+- `gen-emoji`: chuỗi tìm kiếm chứa mọi từ khoá tiếng Việt bỏ dấu (trần 400 byte theo ranh giới từ), giải mã
+  ký tự XML của CLDR; danh mục 284 KB → 244 KB, tìm vẫn < 50 µs. Test `core/tests/emoji_search_vi_e156.rs`.
+- Board: đóng 9 thẻ treo đã xong ở thẻ khác (PRED-2, SEL-5, QA-106…).
+
+Chất lượng: tiết kiệm 12,5 % số phím, 40,1 % chữ mờ đúng, Trợ lý phát hiện 98,0 % lỗi mẫu và 0 báo nhầm —
+không chỉ số nào tụt.
+
+**English**
+
+A fix release after a full system review: emoji search with Vietnamese keywords works fully again, the Emoji
+panel captions are easier to read, and the tray uses less CPU while idle.
+
+### Fixed
+
+- Searching emoji with Vietnamese keywords missed results: in 0.2.107, 83 emoji could not be found by their
+  main keyword, for example `:diem` did not give 🛫. Cause: the search string was cut short and lost its
+  Vietnamese part. Every emoji can now be found by its Vietnamese keywords, with or without accents. (E156)
+- The caption under the Emoji panel repeated words ("cười cười chảy nước mắt") and sometimes showed raw
+  `&quot;chúc mừng&quot;`. Keywords now appear as phrases separated by commas.
+- On multi-user machines (Windows Server, Remote Desktop), the tray of a user who signed in later retried an
+  internal connection 20 times a second, forever. It now backs off to 30 seconds.
+
+### Changed
+
+- The tray wakes up 2.5 times less often while nobody is typing, which is easier on laptop batteries. While
+  you type it still responds immediately.
+- About 650 lines of unused code were removed. The full review report, including the plan for enterprise
+  deployments: [AUDIT-2026-12-05.md](docs/release/AUDIT-2026-12-05.md).
+- The user guide has a new "Cập nhật lên bản mới" (Updating) section for each install method (Store,
+  `winget`, Homebrew, apt, AUR, tarball). TextVN still never connects to the network to look for updates.
+
+### For developers
+
+- `gen-emoji`: the search string holds every Vietnamese keyword without accents (capped at 400 bytes on a
+  word boundary) and decodes CLDR XML entities; the catalogue shrinks from 284 KB to 244 KB and search stays
+  under 50 µs. Test: `core/tests/emoji_search_vi_e156.rs`.
+- Board: closed 9 stale cards whose work had been finished elsewhere (PRED-2, SEL-5, QA-106…).
+
+Quality: 12.5% keystrokes saved, 40.1% of ghost text correct, the assistant catches 98.0% of sample mistakes
+with 0 false alarms — no metric went down.
+
+---
+
 ## [0.2.107] — 2026-12-05
 
 Danh sách emoji khi gõ `:` không còn nhảy ra xa chỗ bạn đang gõ, shortcode emoji có tên đọc được, và toàn bộ
@@ -4975,6 +5044,7 @@ git push origin v0.1.0
 ```
 
 [Unreleased]: https://github.com/hunglinhpt/TextVN/compare/v0.2.91...HEAD
+[0.2.108]: https://github.com/hunglinhpt/TextVN/compare/v0.2.107...v0.2.108
 [0.2.107]: https://github.com/hunglinhpt/TextVN/compare/v0.2.106...v0.2.107
 [0.2.106]: https://github.com/hunglinhpt/TextVN/compare/v0.2.105...v0.2.106
 [0.2.105]: https://github.com/hunglinhpt/TextVN/compare/v0.2.104...v0.2.105

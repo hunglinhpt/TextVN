@@ -493,22 +493,6 @@ impl EngineHost {
         )
     }
 
-    /// SF-11 (2b-5, shadow): kết quả kiểm câu lúc dừng gõ (`Idle`) dạng `(loại, đầu, cuối)` — KHÔNG qua cổng hiển
-    /// thị (bóng so pipeline kiểm, không so trạng thái bảng); `None` khi còn từ đang soạn (mã cũ cũng
-    /// không kiểm lúc đó).
-    #[must_use]
-    pub fn idle_check_issues(&self) -> Option<Vec<(textvn_assist::IssueKind, usize, usize)>> {
-        if self.composing() {
-            return None;
-        }
-        Some(
-            self.idle_issues()
-                .iter()
-                .map(|i| (i.kind, i.span.start, i.span.end))
-                .collect(),
-        )
-    }
-
     /// Bộ kiểm chính tả đang dùng (OS hoặc từ điển dựng sẵn).
     fn dict(&self) -> &dyn textvn_assist::dict::Dictionary {
         match self.assist_dict.as_deref() {

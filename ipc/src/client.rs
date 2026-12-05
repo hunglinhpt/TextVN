@@ -173,19 +173,6 @@ impl IpcClientState {
         }
     }
 
-    pub fn set_connected(&mut self, connected: bool, sandboxed: bool) {
-        self.connected = connected;
-        self.sandboxed = if connected { sandboxed } else { false };
-    }
-
-    pub fn is_connected(&self) -> bool {
-        self.connected
-    }
-
-    pub fn is_sandboxed(&self) -> bool {
-        self.sandboxed
-    }
-
     pub fn config_version(&self) -> u64 {
         self.config_version
     }
@@ -349,10 +336,6 @@ impl ReconnectBackoff {
             max_ms,
             current_ms: initial_ms,
         }
-    }
-
-    pub fn current_delay(&self) -> Duration {
-        Duration::from_millis(self.current_ms)
     }
 
     pub fn next_delay(&mut self) -> Duration {

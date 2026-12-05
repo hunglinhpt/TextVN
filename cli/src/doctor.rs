@@ -137,11 +137,6 @@ pub fn default_export_path() -> PathBuf {
     PathBuf::from(filename)
 }
 
-#[allow(dead_code)]
-pub fn run_doctor(json_out: bool, export_path: Option<&Path>) -> i32 {
-    run_doctor_ext(json_out, false, export_path)
-}
-
 pub fn run_doctor_ext(json_out: bool, report_out: bool, export_path: Option<&Path>) -> i32 {
     let report = collect_report();
 

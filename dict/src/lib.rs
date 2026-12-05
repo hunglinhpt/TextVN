@@ -264,14 +264,6 @@ pub fn load(path: impl AsRef<Path>) -> Result<Arc<Dictionary>, DictError> {
 /// Global tu dien - nap **mot lan** cho ca process (`OnceLock`).
 static GLOBAL: OnceLock<Option<Arc<Dictionary>>> = OnceLock::new();
 
-/// Nap tu dien global tu `path` (idempotent).
-///
-/// Lần dau tien goi se map file; cac lan sau tra ve cung `Arc` (khong map
-/// lai). Neu file khong hop le -> `None` (khong panic) - caller fallback.
-pub fn set_global(path: impl AsRef<Path>) -> Option<Arc<Dictionary>> {
-    GLOBAL.get_or_init(|| load(path.as_ref()).ok()).clone()
-}
-
 /// Lay tu dien global (neu da nap).
 pub fn global() -> Option<Arc<Dictionary>> {
     GLOBAL.get().and_then(|d| d.clone())

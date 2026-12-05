@@ -192,11 +192,6 @@ pub fn default_hotkeys() -> Vec<HotkeySpec> {
 }
 
 impl MathConfig {
-    /// Leader phát một lần — same leader × 2 → literal leader.
-    pub fn is_leader(self, c: char) -> bool {
-        c == self.leader_key
-    }
-
     /// Binding tùy chỉnh khớp chính xác trigger (`\tên` → output).
     pub fn custom_output(&self, trigger: &str) -> Option<&str> {
         let needle = trigger.strip_prefix('\\').unwrap_or(trigger);

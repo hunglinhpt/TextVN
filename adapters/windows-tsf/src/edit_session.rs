@@ -824,73 +824,6 @@ pub(crate) fn show_assist_overlay_with_recheck(
     true
 }
 
-/// Vòng 30 — hiện popup cho **vùng bôi đen** (selection-check): như
-/// `show_assist_overlay` nhưng (a) KHÔNG yêu cầu selection rỗng — selection
-/// chính là đối tượng; (b) anchor = rect vùng chọn (GetTextExt); (c) giữ
-/// range trong `ActiveAssist.selection` để FixAll SetText đúng vùng.
-#[cfg(windows)]
-pub fn show_assist_overlay_for_selection(
-    shared: &Rc<TsfShared>,
-    ctx: &ITfContext,
-    ec: u32,
-    check: &AssistCheck,
-    range: windows::Win32::UI::TextServices::ITfRange,
-    anchor: Option<crate::overlay::Anchor>,
-) -> bool {
-    if !shared.is_assist_display_enabled() {
-        return false;
-    }
-    let Some(mut view) = check.view() else {
-        return false;
-    };
-    // Popup bôi đen là chế độ chọn-sửa (Enter = sửa tất cả vùng chọn) — R2-129.
-    view.interactive = true;
-    if !crate::assist::should_show_overlay(
-        crate::assist::AssistTrigger::Sentence,
-        true,
-        view.issues.len(),
-    ) {
-        return false;
-    }
-    // SAFETY: foreground chỉ cho watchdog (0 = không kiểm).
-    let owner =
-        unsafe { windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow() }.0 as isize;
-    let Some(caret) = selection_range(ctx, ec) else {
-        return false;
-    };
-    let model = ActiveAssist {
-        view: view.clone(),
-        sentence: check.sentence.clone(),
-        caret,
-        ctx: ctx.clone(),
-        check: check.clone(),
-        selection: Some(range),
-        document_report: None,
-        from_recheck: false,
-        on_demand: false,
-    };
-    {
-        let Ok(mut slot) = shared.assist.try_borrow_mut() else {
-            return false;
-        };
-        *slot = Some(model);
-    }
-    // Anchor: ưu tiên rect vùng chọn; không có thì fallback caret-anchor thường.
-    let anchor = anchor.or_else(|| caret_anchor(ctx, ec, shared.tid));
-    let Some(anchor) = anchor else {
-        if let Ok(mut s) = shared.assist.try_borrow_mut() {
-            *s = None;
-        }
-        return false;
-    };
-    shared.overlay.show(&view, anchor, owner);
-    if !shared.overlay.is_visible() {
-        hide_assist_overlay(shared);
-        return false;
-    }
-    true
-}
-
 /// SEL-3a: hiện popup cho **toàn bộ vùng bôi đen** từ `SEL-1` (`DocumentSelectionCheck`).
 #[cfg(windows)]
 pub fn show_assist_overlay_for_document_selection(
@@ -2743,22 +2676,6 @@ pub(crate) fn selection_range(ctx: &ITfContext, ec: u32) -> Option<ITfRange> {
         range
     } else {
         None
-    }
-}
-
-/// Lấy tọa độ màn hình của caret hiện tại từ context view (AS-030).
-#[cfg(windows)]
-pub fn get_caret_rect(ctx: &ITfContext, ec: u32) -> Option<RECT> {
-    unsafe {
-        let view = ctx.GetActiveView().ok()?;
-        let sel = selection_range(ctx, ec)?;
-        let mut rc = RECT::default();
-        let mut clipped = windows::core::BOOL::default();
-        if view.GetTextExt(ec, &sel, &mut rc, &mut clipped).is_ok() {
-            Some(rc)
-        } else {
-            None
-        }
     }
 }
 

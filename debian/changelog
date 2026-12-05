@@ -1,3 +1,14 @@
+textvn (0.2.108-0ppa1) noble; urgency=medium
+
+  * E156: tim emoji bang tu khoa tieng Viet hoat dong lai cho moi emoji (0.2.107
+    co 83 emoji khong tim duoc, vd ':diem'); chu thich Bang Emoji khong con lap
+    chu ('cuoi cuoi'), khong con hien '&quot;'.
+  * Khay he thong: it danh thuc CPU hon khi ranh; tren may nhieu nguoi dung
+    (Windows Server/RDS) khong con vong thu lai 20 lan/giay.
+  * Go bo ma khong dung (~650 dong) sau ra soat toan he thong.
+
+ -- Bui Hung Linh <hunglinhpt@users.noreply.github.com>  Sat, 05 Dec 2026 17:00:00 +0700
+
 textvn (0.2.107-0ppa1) noble; urgency=medium
 
   * QA-108 (E154): bang goi y emoji ':' khong con hien xa cho go (Teams, Edge,

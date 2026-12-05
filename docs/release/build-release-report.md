@@ -13,6 +13,18 @@
 
 > **R2-163 (2026-11-22, vòng audit CI parity):** `ci-macos.yml` có path filter nhưng thiếu `math/**` — trong khi `textvn-math` là dependency của `textvn-core` và được compile vào staticlib macOS (`ffi -> core -> math`), nên một commit sửa math-only (vd `2ddbd771`) KHÔNG kích hoạt ci-macos → gap parity 3 nền tảng. FCA: thêm `"math/**"` vào cả `push` lẫn `pull_request` paths của `ci-macos.yml` (YAML parse ok). Từ commit này, mọi sửa đổi ở `math/` đều chạy đủ gate macOS. Cùng vòng: ci-linux báo `unused dependency textvn-ipc` ở `textvn-cli` (chỉ dùng trong khối `cfg(windows)` của `doctor.rs`) → chuyển sang `[target.'cfg(windows)'.dependencies]`; quét lại cả 4 target (linux, windows-msvc x64, darwin arm64/x64) bằng `cargo +nightly check --workspace --all-targets` không còn warning manifest nào.
 
+## Bản 0.2.108 — Rà soát toàn hệ thống (AUDIT-108): tìm emoji tiếng Việt (E156) · khay ít đánh thức CPU · RDS · gỡ mã chết (2026-12-05)
+
+| Hạng mục | Bằng chứng |
+|---|---|
+| Nội dung | Báo cáo [AUDIT-2026-12-05.md](AUDIT-2026-12-05.md). **E156**: `gen-emoji` cắt `hay` 50 byte ⇒ 83/1477 emoji không tìm được bằng từ khoá VI đầu ở 0.2.107 (0.2.106: 7) — nay `search_hay` đủ mọi từ VI bỏ dấu/dấu câu, trần 400 byte; `vi` chỉ hiển thị (cụm, bỏ cụm lồng, giải mã XML); chỉ mục lấy mọi từ. Danh mục 284 → 244 KB. Khay: tạo pipe lỗi giãn nhịp 50 ms → 30 s (RDS: pipe R2-109 do phiên khác giữ), trần thăm dò client rảnh 100 → 250 ms, gỡ luồng watchdog rỗng. Mã chết: 34 `pub fn` không tham chiếu + `tray/src/settings.rs` (374 dòng) + `Session.batch`. Board: đóng 9 thẻ treo (PRED-2, SEL-5 tiếp quản G25) |
+| Kiểm chứng | `core/tests/emoji_search_vi_e156.rs` (mọi emoji tìm được bằng từ khoá VI đầu; ví dụ `diem`→🛫; chú thích không lặp cụm/không thực thể XML; trần `hay`), test emoji cũ 7 tệp xanh, bench tìm < 50 µs (release); `audit108_*` (giãn nhịp tạo pipe, nhịp thăm dò); clippy `-D warnings` workspace Windows + `cargo check --target x86_64-unknown-linux-gnu` sạch; đo khay 0.2.106 trên máy chủ repo: 0,39 % một lõi khi rảnh, 23 luồng, 11 MB |
+| KPI (B4c/B4d) | `perf/quality/0.2.108.json` (cùng corpus với 0.2.107): KSR 12,5 % (VI 13,8 % · EN 9,9 %), precision 40,1 %, nhiễu 890, recall 98,0 % FP 0, mã lỗi 302 → 303, nợ 0, rò rỉ 0 |
+| CI (B3) | _điền sau_ |
+| Phát hành | _điền sau_ |
+| Homebrew / AUR / approved (B7b-d) | _điền sau_ |
+| Ghi chú giới hạn | Chưa Authenticode/notarization. Kế hoạch đã chốt (báo cáo §4): 0.2.109 chính sách quản trị tập trung + cấu hình mặc định toàn máy + hướng dẫn triển khai doanh nghiệp (không làm MSI); 0.2.110 chữ giao diện một nguồn (~360 chuỗi viết cứng, G22) + khay đọc pipe bất đồng bộ. Không thêm kiểm tra bản mới qua mạng — hướng dẫn cập nhật trong user-guide |
+
 ## Bản 0.2.107 — Bảng `:` không hiện xa chỗ gõ (QA-108, E154) · shortcode emoji có tên thật · tài liệu người dùng viết lại (DOC-HUMAN-1) (2026-12-05)
 
 | Hạng mục | Bằng chứng |

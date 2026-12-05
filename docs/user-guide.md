@@ -9,6 +9,7 @@ Gặp lỗi khó? Xem thêm [Khắc phục sự cố](TROUBLESHOOTING.md).
 **Mục lục**
 
 1. [Cài đặt](#1-cài-đặt)
+   - [Cập nhật lên bản mới](#cập-nhật-lên-bản-mới)
 2. [Bật và tắt tiếng Việt](#2-bật-và-tắt-tiếng-việt)
 3. [Kiểu gõ](#3-kiểu-gõ)
 4. [Gõ lẫn tiếng Anh](#4-gõ-lẫn-tiếng-anh)
@@ -173,6 +174,24 @@ sudo zypper install -y gcc-c++ cmake pkg-config ibus-devel gtk3-devel ibus
 Máy đã có `ibus-unikey` thì cứ giữ IBus. Chọn **Vietnamese (TextVN)** và nên bỏ *Unikey* khỏi danh sách
 nguồn nhập để khỏi nhầm hai bộ gõ. Lệnh `textvn doctor` kiểm tra nhanh môi trường (OS, glibc, phiên
 desktop, SELinux/AppArmor, IBus/Fcitx5, GTK).
+
+### Cập nhật lên bản mới
+
+TextVN không tự kết nối mạng để kiểm tra bản mới, đúng với cam kết không gửi hay nhận gì qua mạng. Cách
+cập nhật tuỳ theo cách bạn đã cài:
+
+| Bạn cài bằng | Cập nhật |
+|---|---|
+| Microsoft Store | Store tự cập nhật. Hoặc gõ `winget upgrade --id 9NV2R7JNNFGK` |
+| Bộ cài `.exe` từ GitHub | Tải bộ cài mới ở trang [Releases](https://github.com/hunglinhpt/TextVN/releases) và chạy. Kiểu gõ, tuỳ chọn, gõ tắt và dữ liệu đã học được giữ nguyên. Theo dõi bản mới: bấm **Watch → Custom → Releases** trên trang GitHub |
+| Bản giải nén | Thoát TextVN, giải nén bản mới đè lên thư mục cũ, mở lại `TextVN.exe` |
+| Homebrew (macOS) | `brew upgrade --cask textvn` |
+| Bộ cài `.pkg` (macOS) | Tải `.pkg` mới và cài đè |
+| PPA Ubuntu/Debian | `sudo apt update && sudo apt upgrade` |
+| AUR (Arch) | `paru -Syu` |
+| Tarball Linux | Giải nén bản mới rồi chạy lại `./install.sh` (hoặc `sudo ./install.sh --system`) |
+
+Sau khi cập nhật, các ứng dụng đang mở vẫn dùng bản cũ cho tới khi bạn mở lại chúng.
 
 ---
 

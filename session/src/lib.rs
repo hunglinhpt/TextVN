@@ -626,7 +626,6 @@ pub struct Session {
     toggle: ToggleState,
     vi_on: bool,
     last_toggle_outcome: ToggleOutcome,
-    batch: EditBatch,
     reset: reset::ResetTracker,
     /// SF-SO: engine do session sở hữu (`None` = khung cũ, adapter tự gọi engine).
     host: Option<Box<pipeline::EngineHost>>,
@@ -693,7 +692,6 @@ impl Session {
             toggle: ToggleState::new(),
             vi_on: true,
             last_toggle_outcome: ToggleOutcome::None,
-            batch: EditBatch::new(),
             reset: reset::ResetTracker::new(),
             host: None,
             idle: idle::IdleQueue::new(),
@@ -941,11 +939,6 @@ impl Session {
                 }
             }
         }
-    }
-
-    /// Truy cập [`EditBatch`] để gom/xả chỉnh sửa của một sự kiện (SF-2/SF-3).
-    pub fn batch_mut(&mut self) -> &mut EditBatch {
-        &mut self.batch
     }
 
     /// Đưa một sự kiện vào session, nhận chuỗi lệnh để adapter áp.

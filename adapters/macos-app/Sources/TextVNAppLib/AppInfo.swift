@@ -9,7 +9,7 @@ enum AppInfo {
     /// chạy trong swift test (Bundle.main không có Info.plist app).
     static let displayVersion: String =
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
-        ?? "0.2.107"
+        ?? "0.2.108"
 
     /// Popup "Thông tin" — CÙNG nội dung trên Windows/Linux/macOS (SF-9: sinh từ
     /// `data/ui/strings.toml` → `UiStrings`). Hai popup macOS (Settings + menu bar) cùng đọc ở đây.

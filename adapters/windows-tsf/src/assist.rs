@@ -223,10 +223,6 @@ impl OverlayView {
         self.total_issues.saturating_sub(self.issues.len())
     }
 
-    pub fn selected_issue(&self) -> Option<&IssueView> {
-        self.issues.get(self.selected)
-    }
-
     /// Chọn lỗi kế/trước (vòng tròn). Trả `true` nếu chỉ số đổi (cần vẽ lại).
     pub fn select(&mut self, delta: isize) -> bool {
         let len = self.issues.len();
@@ -849,15 +845,6 @@ pub fn check_text_kind(sentence: &str, auto_capitalize: bool, kind: u32) -> Opti
         sentence: checked,
         result,
     })
-}
-
-/// Vòng 32 (audit A7): như [`check_text`] nhưng coi input là **đoạn giữa câu**
-/// (vùng bôi đen) — token 0 không phải đầu câu thật ⇒ L6 "chữ thường đầu
-/// câu" tại span 0 là FP, lọc bỏ (auto_capitalize=false mới lộ — true đã lọc
-/// L6 từ D16). Lọc xong rỗng → `None` (không popup cho lỗi ảo).
-#[cfg(windows)]
-pub fn check_text_fragment(sentence: &str, auto_capitalize: bool) -> Option<AssistCheck> {
-    check_text_kind(sentence, auto_capitalize, textvn_ffi::IME_ACHECK_FRAGMENT)
 }
 
 /// Kết quả kiểm tra toàn bộ vùng bôi đen qua SEL-1 (`textvn-session::document_check_with`).

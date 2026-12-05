@@ -523,17 +523,12 @@ impl IpcServer {
                 this.server_accept_loop(&pipe_name, sandbox);
             });
         }
-
-        // Khởi động watchdog giám sát hook process (WIN-040, WIN-051 §6)
-        let this_watchdog = self.clone();
-        std::thread::spawn(move || {
-            this_watchdog.hook_watchdog_loop();
-        });
     }
 
     #[cfg(windows)]
     fn server_accept_loop(self: Arc<Self>, pipe_name: &str, sandbox: bool) {
         let pipe_name_wide: Vec<u16> = pipe_name.encode_utf16().chain(Some(0)).collect();
+        let mut create_failures: u32 = 0;
 
         while self.running.load(Ordering::Acquire) {
             // SEC-05 (audit 2026-10-04): pipe KHÔNG có DACL = mọi user đăng nhập
@@ -566,9 +561,13 @@ impl IpcServer {
             }
 
             if handle.is_invalid() {
-                std::thread::sleep(Duration::from_millis(50));
+                // AUDIT-108: tên pipe đã có chủ (vd pipe tên cũ R2-109 do khay của người dùng
+                // khác giữ trên máy nhiều phiên/RDS) ⇒ trước đây thử lại mỗi 50 ms mãi mãi.
+                std::thread::sleep(create_retry_delay(create_failures));
+                create_failures = create_failures.saturating_add(1);
                 continue;
             }
+            create_failures = 0;
 
             // SAFETY: Đợi client kết nối
             let connected = unsafe { ConnectNamedPipe(handle, None) };
@@ -638,10 +637,8 @@ impl IpcServer {
         let mut budget = FrameBudget::new(Instant::now());
         // Mỗi process có TIP giữ MỘT kết nối suốt đời; poll cố định 10 ms nhân với
         // vài chục app là hàng nghìn lần đánh thức CPU mỗi giây khi không ai gõ.
-        // Client gần như chỉ gửi lúc kết nối/toggle → giãn dần tới 100 ms khi rảnh.
-        const POLL_MIN: Duration = Duration::from_millis(10);
-        const POLL_MAX: Duration = Duration::from_millis(100);
-        let mut poll = POLL_MIN;
+        // Client gần như chỉ gửi lúc kết nối/toggle → giãn dần tới `CLIENT_POLL_MAX` khi rảnh.
+        let mut poll = CLIENT_POLL_MIN;
 
         loop {
             if !self.running.load(Ordering::Acquire) {
@@ -653,12 +650,12 @@ impl IpcServer {
             let mut msg = match try_read_pipe_frame(&reader, &self.running) {
                 PipeFrame::Empty => {
                     std::thread::sleep(poll);
-                    poll = (poll * 2).min(POLL_MAX);
+                    poll = (poll * 2).min(CLIENT_POLL_MAX);
                     continue;
                 }
                 PipeFrame::Eof => break,
                 PipeFrame::Frame(m) => {
-                    poll = POLL_MIN;
+                    poll = CLIENT_POLL_MIN;
                     m
                 }
             };
@@ -888,14 +885,24 @@ impl IpcServer {
             channel: "stable".into(),
         }
     }
+}
 
-    /// Watchdog quản lý tiến trình `textvn-hook.exe` (P1-4 §6).
-    #[cfg(windows)]
-    fn hook_watchdog_loop(self: Arc<Self>) {
-        while self.running.load(Ordering::Acquire) {
-            std::thread::sleep(Duration::from_secs(5));
-        }
-    }
+/// Nhịp thăm dò pipe của một client khi vừa có tin nhắn (phản hồi nhanh lúc đang dùng).
+pub const CLIENT_POLL_MIN: Duration = Duration::from_millis(10);
+/// AUDIT-108: trần nhịp thăm dò khi rảnh. Mỗi app có TIP giữ một kết nối ⇒ 30 app × 10 lần/s
+/// (100 ms) = 300 lần đánh thức CPU mỗi giây không ai gõ (đo khay 0.2.106: 0,39 % một lõi khi
+/// rảnh). 250 ms giảm 2,5×; độ trễ tệ nhất để khay thấy Ctrl+Shift từ app là 0,25 s. Hết hẳn
+/// thăm dò cần overlapped I/O (đề xuất trong báo cáo AUDIT-108).
+pub const CLIENT_POLL_MAX: Duration = Duration::from_millis(250);
+
+/// AUDIT-108: độ trễ trước lần tạo lại pipe thứ `failures + 1` — 50 ms nhân đôi, trần 30 s.
+/// Lần lỗi đầu vẫn nhanh (pipe vừa bị đóng), lỗi kéo dài (tên do phiên khác giữ) không đánh thức CPU.
+#[must_use]
+pub fn create_retry_delay(failures: u32) -> Duration {
+    const BASE_MS: u64 = 50;
+    const MAX_MS: u64 = 30_000;
+    let ms = BASE_MS.saturating_mul(1u64 << failures.min(20));
+    Duration::from_millis(ms.min(MAX_MS))
 }
 
 /// PID được kernel liên kết với đầu client của named pipe. Đây là bằng chứng
@@ -1314,5 +1321,31 @@ mod tests {
         server.stop();
         let _ = textvn_ipc::pipe_client_options().open(&pipe);
         std::thread::sleep(Duration::from_millis(50));
+    }
+
+    /// AUDIT-108 dương: lần lỗi đầu thử lại nhanh (50 ms), tăng gấp đôi mỗi lần.
+    /// âm: lỗi kéo dài không còn đánh thức 20 lần/giây; biên: trần 30 s, không tràn với số lỗi lớn.
+    #[test]
+    fn audit108_tao_pipe_loi_gian_nhip_thu_lai() {
+        assert_eq!(create_retry_delay(0), Duration::from_millis(50));
+        assert_eq!(create_retry_delay(1), Duration::from_millis(100));
+        assert_eq!(create_retry_delay(4), Duration::from_millis(800));
+        assert!(create_retry_delay(8) >= Duration::from_secs(10));
+        assert_eq!(create_retry_delay(10), Duration::from_secs(30));
+        assert_eq!(create_retry_delay(u32::MAX), Duration::from_secs(30));
+    }
+
+    /// AUDIT-108: nhịp thăm dò client — nhanh khi có tin, giãn khi rảnh nhưng không quá 250 ms
+    /// (biểu tượng V/E ở khay vẫn cập nhật trong 0,25 s).
+    #[test]
+    fn audit108_nhip_tham_do_client_khi_ranh() {
+        assert_eq!(CLIENT_POLL_MIN, Duration::from_millis(10));
+        assert!(CLIENT_POLL_MAX >= Duration::from_millis(250));
+        assert!(CLIENT_POLL_MAX <= Duration::from_millis(250));
+        let mut p = CLIENT_POLL_MIN;
+        for _ in 0..10 {
+            p = (p * 2).min(CLIENT_POLL_MAX);
+        }
+        assert_eq!(p, CLIENT_POLL_MAX);
     }
 }
