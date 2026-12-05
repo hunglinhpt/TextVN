@@ -26,6 +26,12 @@ nội bộ.
   `tray/src/settings_dialog.rs`, `tray/src/menu.rs`).
 - Tiếng Anh viết như người bản ngữ viết tài liệu sản phẩm, không dịch từng chữ; cấu trúc và số
   liệu khớp 1:1 với phần tiếng Việt (G18).
+- **Có ảnh giao diện thật** (chủ repo 2026-12-05): README, hướng dẫn sử dụng, hướng dẫn doanh nghiệp đặt ảnh
+  ngay dưới đoạn mở đầu của tính năng. Ảnh nằm trong `docs/images/`, sinh bằng
+  `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/doc-images.ps1` (cấu hình mặc định + câu mẫu,
+  không có dữ liệu người dùng). Giao diện đổi ⇒ chạy lại trước khi phát hành; không để ảnh cũ. Viết
+  `<img src="…" width="…" alt="…">` với `width` = nửa chiều rộng ảnh (ảnh chụp ở 200 %) và `alt` tả đúng
+  nội dung. README VI và EN dùng cùng bộ ảnh (gate `core/tests/doc_images.rs`).
 
 ## 3. Tránh
 

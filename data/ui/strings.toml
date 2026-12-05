@@ -53,7 +53,7 @@ vi = "https://github.com/hunglinhpt/TextVN/blob/main/docs/EMOJI_GUIDE.md"
 # ---- EMOJI-6e: dòng cách dùng ở Bảng Emoji đầy đủ (cùng chuỗi 3 OS) ----
 [[string]]
 id = "emoji_browser_usage"
-vi = "Gõ `:smile:` trong ô nhập · gõ `:` để gợi ý inline · Ctrl+Alt+E mở nhanh bảng này"
+vi = "Gõ :smile: trong ô nhập · gõ : để gợi ý ngay khi gõ · Ctrl+Alt+E mở nhanh bảng này"
 
 
 # ---- Kiểu gõ — values: telex, vni, viqr, simple_telex ----

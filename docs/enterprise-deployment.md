@@ -90,6 +90,8 @@ Chính sách là một tệp `policy.json` đặt ở vị trí toàn máy. Ngư
   gõ được, và `doctor` báo `W_POLICY_INVALID`.
 - Chính sách có hiệu lực khi TextVN và các ứng dụng khởi động lại, thường là ở lần đăng nhập kế tiếp.
 
+<p><img src="images/chinh-sach-khoa.png" width="602" alt="Bảng điều khiển khi chính sách khoá Kiểu gõ Telex, Gợi ý emoji, Trợ lý ngữ pháp Tắt và Tự học"></p>
+
 ### Ví dụ hay dùng
 
 | Mục đích | Đặt trong `locked` |
@@ -181,6 +183,8 @@ TextVN-mac-v<version>.pkg -target /` (Jamf, Kandji, Intune for Mac). Linux: `sud
 have not chosen a value. Keys follow the TextVN [configuration schema](../schemas/config.v1.schema.json).
 An invalid file is ignored as a whole (typing keeps working) and `doctor` reports `W_POLICY_INVALID`.
 Changes take effect when TextVN and apps restart, usually at the next sign-in.
+
+<p><img src="images/chinh-sach-khoa.png" width="602" alt="Control Panel with a policy locking typing method Telex, emoji suggestions, grammar assistant off and self-learning"></p>
 
 **Protect the folder on Windows.** `ProgramData` lets ordinary users create files, so the deployment script
 must reset the folder permissions (the `icacls` line in the PowerShell example above) to keep users from

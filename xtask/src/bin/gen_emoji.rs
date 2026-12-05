@@ -597,7 +597,14 @@ fn gen_catalog(
         // khoá tiếng Việt (đứng cuối) bị mất, shortcode dài (0.2.107) càng đẩy ra ngoài. Nay: MỌI từ
         // khoá VI bỏ dấu, bỏ từ trùng, trần `HAY_MAX` theo ranh giới từ.
         let hay = search_hay(&[&sc, &en_kw, &vi_text.replace('|', " ")]);
-        rows.push((cp.clone(), sc, category_of(&cp), vi_kw, en_kw, hay));
+        // `en` CHỈ để hiển thị: tên chuẩn CLDR ("face with tears of joy") thay vì 3 từ khoá đầu theo vần
+        // ("crying face feels" — vô nghĩa ở dòng chú thích Bảng Emoji); không có tên ⇒ từ khoá như cũ.
+        let en_disp = tts
+            .as_deref()
+            .map(|n| xml_unescape(n.trim()).to_lowercase())
+            .filter(|n| !n.is_empty())
+            .unwrap_or(en_kw);
+        rows.push((cp.clone(), sc, category_of(&cp), vi_kw, en_disp, hay));
     }
     // sort theo shortcode để lookup_shortcode có thể binary search (giữ ổn định)
     rows.sort_by(|a, b| a.1.cmp(&b.1).then(a.0.cmp(&b.0)));

@@ -318,10 +318,10 @@ pub(crate) mod win {
     use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM;
     use windows::Win32::Graphics::Gdi::{
         BeginPaint, CreateFontW, CreateSolidBrush, DeleteObject, DrawTextW, EndPaint, FillRect,
-        GetMonitorInfoW, InvalidateRect, MonitorFromPoint, SelectObject, SetBkMode, SetTextColor,
-        CLIP_DEFAULT_PRECIS, DEFAULT_CHARSET, DEFAULT_PITCH, DEFAULT_QUALITY, DT_CENTER, DT_LEFT,
-        DT_SINGLELINE, DT_VCENTER, FF_DONTCARE, FW_NORMAL, MONITORINFO, MONITOR_DEFAULTTONEAREST,
-        OUT_DEFAULT_PRECIS, PAINTSTRUCT, TRANSPARENT,
+        GetMonitorInfoW, InvalidateRect, MonitorFromPoint, MonitorFromWindow, SelectObject,
+        SetBkMode, SetTextColor, CLIP_DEFAULT_PRECIS, DEFAULT_CHARSET, DEFAULT_PITCH,
+        DEFAULT_QUALITY, DT_CENTER, DT_LEFT, DT_SINGLELINE, DT_VCENTER, FF_DONTCARE, FW_NORMAL,
+        MONITORINFO, MONITOR_DEFAULTTONEAREST, OUT_DEFAULT_PRECIS, PAINTSTRUCT, TRANSPARENT,
     };
     use windows::Win32::System::LibraryLoader::{
         GetModuleHandleW, GetProcAddress, LoadLibraryExW, LOAD_LIBRARY_SEARCH_SYSTEM32,
@@ -329,10 +329,10 @@ pub(crate) mod win {
     use windows::Win32::UI::WindowsAndMessaging::{
         CreateWindowExW, DefWindowProcW, DestroyWindow, GetCursorPos, GetWindowLongPtrW,
         RegisterClassExW, SetWindowLongPtrW, SetWindowPos, ShowWindow, CREATESTRUCTW, CS_HREDRAW,
-        CS_VREDRAW, GWLP_USERDATA, HWND_TOPMOST, MA_NOACTIVATE, SWP_NOACTIVATE, SW_HIDE,
-        SW_SHOWNOACTIVATE, WM_ERASEBKGND, WM_GETOBJECT, WM_LBUTTONDOWN, WM_MOUSEACTIVATE,
-        WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_NCCREATE, WM_PAINT, WNDCLASSEXW, WS_EX_NOACTIVATE,
-        WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
+        CS_VREDRAW, GWLP_USERDATA, HWND_TOPMOST, MA_NOACTIVATE, SWP_NOACTIVATE, SWP_NOREDRAW,
+        SWP_NOZORDER, SW_HIDE, SW_SHOWNOACTIVATE, WM_ERASEBKGND, WM_GETOBJECT, WM_LBUTTONDOWN,
+        WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_NCCREATE, WM_PAINT, WNDCLASSEXW,
+        WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
     };
 
     const CLASS_NAME: PCWSTR = w!("TextVNEmojiPickerWnd");
@@ -350,6 +350,30 @@ pub(crate) mod win {
             >(p))
         });
         f.map_or(96, |call| unsafe { call(hwnd) }).max(96) as i32
+    }
+
+    /// QA-107 #1 / E158: DPI của màn hình chứa điểm neo (caret/con trỏ), đo TRƯỚC khi tính kích thước.
+    /// `GetDpiForWindow` trả DPI của màn hình cửa sổ ĐANG đứng (lần hiện trước, hoặc (0,0) của màn hình
+    /// chính) ⇒ hai màn hình khác tỉ lệ: bảng to/nhỏ gấp đôi, nội dung chỉ chiếm một góc. Neo ở màn hình
+    /// khác ⇒ thu cửa sổ về 1×1 tại điểm neo để hệ điều hành gán DPI màn hình đó rồi mới đọc. Đúng cả khi
+    /// ứng dụng chủ không nhận DPI (`GetDpiForWindow` luôn 96, toạ độ ảo hoá). Dùng chung cho bảng `:`,
+    /// bảng Emoji và bảng Trợ lý.
+    pub(crate) fn dpi_at_anchor(hwnd: HWND, x: i32, y: i32) -> i32 {
+        unsafe {
+            let target = MonitorFromPoint(POINT { x, y }, MONITOR_DEFAULTTONEAREST);
+            if MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST) != target {
+                let _ = SetWindowPos(
+                    hwnd,
+                    None,
+                    x,
+                    y,
+                    1,
+                    1,
+                    SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOREDRAW,
+                );
+            }
+        }
+        window_dpi_safe(hwnd)
     }
 
     /// E66: nạp lười `d2d1.dll` từ System32 chỉ khi mở Emoji Picker — `textvn-tsf.dll`
@@ -612,7 +636,7 @@ pub(crate) mod win {
                 }
                 (pt.x, pt.y, pt.y + 20)
             });
-            let dpi = window_dpi_safe(hwnd);
+            let dpi = dpi_at_anchor(hwnd, ax, ay_bot);
             let w_px = (POPUP_WIDTH * dpi) / 96;
             let h_px = (POPUP_HEIGHT * dpi) / 96;
             let (x, y) = clamp_to_monitor(ax, ay_top, ay_bot, w_px, h_px);
@@ -1199,6 +1223,50 @@ pub use win::{ClickEvent, EmojiPicker};
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// E158 (QA-107 #1) gate: mọi bảng nổi của bộ gõ đo DPI TẠI ĐIỂM NEO trước khi đặt kích thước — đo theo
+    /// màn hình cửa sổ đang đứng làm bảng to/nhỏ gấp đôi trên hai màn hình khác tỉ lệ.
+    /// Dương: cả 3 đường `show` gọi `dpi_at_anchor` trước `SetWindowPos`; âm: đoạn trước đó không đọc
+    /// `window_dpi_safe(hwnd)` để tính kích thước; biên: mẫu tìm là duy nhất (không trúng bản rỗng non-Windows).
+    #[test]
+    fn e158_bang_noi_do_dpi_tai_diem_neo() {
+        for (name, src, start) in [
+            (
+                "emoji_inline.rs",
+                include_str!("emoji_inline.rs"),
+                concat!("pub fn show(&self, view: &Inline", "EmojiView"),
+            ),
+            (
+                "emoji_picker.rs",
+                include_str!("emoji_picker.rs"),
+                concat!("pub fn show(&self, anchor: ", "Option<(i32, i32, i32)>"),
+            ),
+            (
+                "overlay.rs",
+                include_str!("overlay.rs"),
+                concat!("pub fn show(&self, view: &Overlay", "View"),
+            ),
+        ] {
+            assert_eq!(
+                src.matches(start).count(),
+                1,
+                "{name}: mẫu `{start}` phải duy nhất"
+            );
+            let body = &src[src.find(start).unwrap()..];
+            let set = body
+                .find("SetWindowPos(")
+                .unwrap_or_else(|| panic!("{name}: show không đặt kích thước"));
+            let before = &body[..set];
+            assert!(
+                before.contains("dpi_at_anchor("),
+                "{name}: show phải đo DPI tại điểm neo"
+            );
+            assert!(
+                !before.contains("window_dpi_safe(hwnd)"),
+                "{name}: show tính kích thước theo DPI màn hình cũ"
+            );
+        }
+    }
 
     fn sample_items(n: usize) -> Vec<EmojiItem> {
         (0..n)

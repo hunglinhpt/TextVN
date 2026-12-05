@@ -278,6 +278,8 @@ Mở Bảng điều khiển:
 
 Mọi thay đổi có hiệu lực ngay, không cần khởi động lại.
 
+<p><img src="images/bang-dieu-khien.png" width="602" alt="Bảng điều khiển TextVN trên Windows"></p>
+
 | Nhóm | Tuỳ chọn | Mặc định |
 |---|---|---|
 | Điều khiển | Bảng mã · Kiểu gõ · Bật gõ tiếng Việt · Dấu mới / Dấu cũ | Unicode dựng sẵn · Telex · bật · Dấu cũ |
@@ -316,6 +318,8 @@ có thêm mục bật lại cho ứng dụng đó.
 
 Tính năng này **mặc định tắt**, để phím Tab giữ nguyên việc nó đang làm trong ứng dụng của bạn. Bật ở
 Bảng điều khiển → Tùy chọn gõ → **Gợi ý hoàn tất từ (Tab / Ctrl+Space)**.
+
+<p><img src="images/goi-y-chu-mo.png" width="733" alt="Gõ phát, chữ mờ triển hiện sau con trỏ; nhấn Tab để nhận"></p>
 
 Khi đã bật, phần TextVN định gợi ý hiện thành **chữ mờ** ngay sau con trỏ. Nhấn **Tab** để nhận. Gõ tiếp
 thì chữ mờ biến mất. Chữ mờ chỉ là hình vẽ, không bao giờ lọt vào văn bản nếu bạn không nhấn Tab.
@@ -360,6 +364,8 @@ có số). Nút **Xóa dữ liệu đã học** xoá hết, không hoàn tác đ
 
 Trợ lý kiểm tra cả câu tiếng Việt lẫn tiếng Anh, kể cả câu trộn kiểu *"vui lòng check lại file report
 nhé"*. Mọi thứ chạy trên máy bạn: không gửi chữ đi đâu, không ghi nội dung vào log.
+
+<p><img src="images/tro-ly-ngu-phap.png" width="720" alt="Bảng Trợ lý báo 2 lỗi: chềt thành chết, lặp từ họp họp"></p>
 
 **Chế độ** (Bảng điều khiển → Trợ lý ngữ pháp → Chế độ; Windows còn có công tắc nhanh trên menu khay):
 
@@ -441,6 +447,8 @@ Xin đừng dán nội dung câu riêng tư vào báo lỗi.
 **Gõ `:` để có gợi ý.** Gõ dấu hai chấm rồi vài chữ của từ khoá (`:cuoi`, `:tim`, `:fire`, `:camon`).
 Danh sách tối đa 9 emoji hiện ngay dưới con trỏ.
 
+<p><img src="images/emoji-khi-go.png" width="733" alt="Gõ :pa hiện danh sách emoji"> <img src="images/bang-emoji.png" width="410" alt="Bảng Emoji mở bằng Ctrl+Alt+E"></p>
+
 - ↑/↓ để chọn, **Enter** hoặc **Tab** để chèn, **Esc** để đóng. Bấm chuột cũng được.
 - Gõ đủ shortcode như `:smile:` thì tự thành 😄.
 - Danh sách không bật lên khi bạn gõ giờ (`12:30`), `a:b`, đường dẫn web (`http:`), trong ô mật khẩu,
@@ -461,6 +469,8 @@ Danh sách đầy đủ mọi emoji và shortcode: [EMOJI_GUIDE.md](EMOJI_GUIDE.
 ## 9. Gõ tắt và Từ điển EN
 
 Bảng điều khiển → **Gõ tắt & Từ điển...** mở một cửa sổ có hai tab. Bấm **Lưu** một lần là lưu cả hai.
+
+<p><img src="images/go-tat.png" width="602" alt="Thẻ Gõ tắt"> <img src="images/tu-dien-en.png" width="602" alt="Thẻ Từ điển EN"></p>
 
 **Tab Gõ tắt** — mỗi dòng một mục:
 
@@ -554,6 +564,8 @@ các máy được. Bảng điều khiển chỉ sửa đúng mục bạn đổi
 thiết lập)*, bộ phận IT đã khoá mục đó bằng tệp chính sách. Bạn vẫn đổi được các mục khác. Muốn biết mục
 nào bị khoá: chạy `doctor` (dòng `config`). Hướng dẫn cho quản trị viên:
 [enterprise-deployment.md](enterprise-deployment.md).
+
+<p><img src="images/chinh-sach-khoa.png" width="602" alt="Bảng điều khiển khi công ty khoá một số mục"></p>
 
 ---
 

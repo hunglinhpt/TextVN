@@ -128,6 +128,8 @@ Script cài tự kiểm tra gói còn thiếu và bộ gõ cũ đang chạy, r�
 4. **Bật gợi ý Tab nếu muốn**: Bảng điều khiển → Tùy chọn gõ → *Gợi ý hoàn tất từ (Tab / Ctrl+Space)*.
    Tính năng này mặc định tắt để Tab giữ nguyên chức năng cũ trong ứng dụng của bạn.
 
+<p><img src="docs/images/bang-dieu-khien.png" width="602" alt="Bảng điều khiển TextVN trên Windows"></p>
+
 Mở Bảng điều khiển: Windows bấm biểu tượng TextVN ở khay hệ thống; macOS chọn **Cài đặt...** trên
 thanh menu; Linux chạy `textvn-settings` hoặc chọn *Cài đặt TextVN…* trong menu IBus/Fcitx5.
 
@@ -187,6 +189,8 @@ thanh menu; Linux chạy `textvn-settings` hoặc chọn *Cài đặt TextVN…*
 
 Bật ở Bảng điều khiển → *Gợi ý hoàn tất từ (Tab / Ctrl+Space)*. Mặc định tắt.
 
+<p><img src="docs/images/goi-y-chu-mo.png" width="733" alt="Gõ phát, chữ mờ triển hiện sau con trỏ; nhấn Tab để nhận"></p>
+
 | Bạn gõ | Nhấn | Kết quả |
 |---|---|---|
 | `phát` | Tab | `phát triển`, kèm chữ mờ ` phần mềm` — Tab lần nữa để nhận tiếp |
@@ -210,6 +214,8 @@ Bật ở Bảng điều khiển → *Gợi ý hoàn tất từ (Tab / Ctrl+Spac
 ### Trợ lý chính tả và ngữ pháp
 
 Mặc định bật ở chế độ **Chỉ gợi ý**. Đổi ở Bảng điều khiển → *Trợ lý ngữ pháp → Chế độ*:
+
+<p><img src="docs/images/tro-ly-ngu-phap.png" width="720" alt="Bảng Trợ lý báo 2 lỗi: chềt thành chết, lặp từ họp họp"></p>
 
 | Chế độ | Việc nó làm |
 |---|---|
@@ -242,9 +248,13 @@ Mặc định bật ở chế độ **Chỉ gợi ý**. Đổi ở Bảng điề
   không dấu hoặc tiếng Anh. Rê chuột lên emoji để xem shortcode và từ khoá.
 - Danh sách đầy đủ shortcode: [EMOJI_GUIDE.md](docs/EMOJI_GUIDE.md).
 
+<p><img src="docs/images/emoji-khi-go.png" width="733" alt="Gõ :pa hiện danh sách emoji, 🎉 :party: đứng đầu"> <img src="docs/images/bang-emoji.png" width="410" alt="Bảng Emoji mở bằng Ctrl+Alt+E"></p>
+
 ### Gõ tắt và từ điển riêng
 
 Bảng điều khiển → **Gõ tắt & Từ điển...** mở một cửa sổ có hai tab:
+
+<p><img src="docs/images/go-tat.png" width="602" alt="Cửa sổ Gõ tắt & Từ điển, thẻ Gõ tắt"></p>
 
 - **Gõ tắt**: mỗi dòng `chữ tắt = nội dung`, ví dụ `hd = hợp đồng`. Gõ chữ tắt rồi nhấn Tab (hoặc Space,
   tuỳ bạn chọn) để bung. Chữ tắt bung theo kiểu chữ bạn gõ: `hd` → `hợp đồng`, `Hd` → `Hợp đồng`,
@@ -309,6 +319,8 @@ Chi tiết: [MATH_SCIENCE_GUIDE.md](docs/MATH_SCIENCE_GUIDE.md).
   bỏ qua và chạy như thường, không làm ai mất bộ gõ.
 - **Không có máy chủ, không gửi dữ liệu đi đâu**: chính sách chỉ là tệp trên máy, đọc khi bộ gõ khởi động.
 - Kiểm tra trên từng máy bằng `doctor`: báo tệp chính sách hợp lệ và những mục đang bị khoá.
+
+<p><img src="docs/images/chinh-sach-khoa.png" width="602" alt="Bảng điều khiển khi công ty khoá Kiểu gõ, Gợi ý emoji, Trợ lý và Tự học"></p>
 
 Hướng dẫn đầy đủ, kèm lệnh cho từng công cụ: [docs/enterprise-deployment.md](docs/enterprise-deployment.md).
 
@@ -572,6 +584,8 @@ and asks before installing anything.
    *Gợi ý hoàn tất từ (Tab / Ctrl+Space)*. This is off by default so Tab keeps doing what it already
    does in your apps.
 
+<p><img src="docs/images/bang-dieu-khien.png" width="602" alt="TextVN Control Panel on Windows"></p>
+
 Opening the Control Panel: on Windows click the TextVN icon in the system tray; on macOS choose
 **Cài đặt...** (Settings) in the menu bar; on Linux run `textvn-settings` or choose *Cài đặt TextVN…* in
 the IBus/Fcitx5 menu.
@@ -632,6 +646,8 @@ the IBus/Fcitx5 menu.
 
 Turn on in the Control Panel → *Gợi ý hoàn tất từ (Tab / Ctrl+Space)*. Off by default.
 
+<p><img src="docs/images/goi-y-chu-mo.png" width="733" alt="Typing phát shows a faded triển after the cursor; Tab accepts it"></p>
+
 | You type | Press | Result |
 |---|---|---|
 | `phát` | Tab | `phát triển`, with ghost text ` phần mềm` — press Tab again to take it |
@@ -657,6 +673,8 @@ Turn on in the Control Panel → *Gợi ý hoàn tất từ (Tab / Ctrl+Space)*.
 
 On by default in **Chỉ gợi ý** (Suggest only) mode. Change it in the Control Panel → *Trợ lý ngữ pháp →
 Chế độ* (Grammar assistant → Mode):
+
+<p><img src="docs/images/tro-ly-ngu-phap.png" width="720" alt="The assistant panel flags 2 issues: chềt to chết and the repeated word họp họp"></p>
 
 | Mode | What it does |
 |---|---|
@@ -692,9 +710,13 @@ Chế độ* (Grammar assistant → Mode):
   without accents, or in English. Hover an emoji to see its shortcode and keywords.
 - The full shortcode list: [EMOJI_GUIDE.md](docs/EMOJI_GUIDE.md).
 
+<p><img src="docs/images/emoji-khi-go.png" width="733" alt="Typing :pa opens the emoji list with 🎉 :party: first"> <img src="docs/images/bang-emoji.png" width="410" alt="The Emoji panel opened with Ctrl+Alt+E"></p>
+
 ### Shortcuts and your own dictionary
 
 Control Panel → **Gõ tắt & Từ điển...** opens one window with two tabs:
+
+<p><img src="docs/images/go-tat.png" width="602" alt="The Gõ tắt & Từ điển (Shortcuts & Dictionary) window, Shortcuts tab"></p>
 
 - **Gõ tắt** (Text shortcuts): one `shortcut = text` per line, for example `hd = hợp đồng`. Type the
   shortcut and press Tab (or Space, your choice) to expand it. The expansion follows the case you type:
@@ -764,6 +786,8 @@ Details: [MATH_SCIENCE_GUIDE.md](docs/MATH_SCIENCE_GUIDE.md).
 - **No server, nothing sent anywhere**: the policy is just a file on the machine, read when the input
   method starts.
 - Check each machine with `doctor`: it reports whether the policy file is valid and which options are locked.
+
+<p><img src="docs/images/chinh-sach-khoa.png" width="602" alt="Control Panel when the company locks typing method, emoji suggestions, assistant and self-learning"></p>
 
 Full guide with commands for each tool: [docs/enterprise-deployment.md](docs/enterprise-deployment.md).
 

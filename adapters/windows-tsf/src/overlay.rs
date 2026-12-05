@@ -446,6 +446,8 @@ impl CandidateOverlay {
         if hwnd.0.is_null() {
             return;
         }
+        // QA-107 #1 / E158: đưa panel về màn hình của caret TRƯỚC khi đo (metrics theo DPI cửa sổ).
+        let _ = crate::emoji_picker::win::dpi_at_anchor(hwnd, anchor.left, anchor.bottom);
         let m = metrics_for_hwnd(hwnd);
         let (width, height) = measure(hwnd, view);
         let (x, y) = place(hwnd, anchor, width, height);
@@ -516,6 +518,12 @@ impl CandidateOverlay {
     }
 
     /// Ẩn panel + bỏ model (không giữ text người dùng trong RAM lâu hơn cần).
+    /// Ảnh tài liệu (`examples/doc_snapshot.rs`): cửa sổ đã tạo, nếu có.
+    pub fn hwnd(&self) -> Option<HWND> {
+        let h = self.hwnd.get();
+        (!h.0.is_null()).then_some(h)
+    }
+
     pub fn hide(&self) {
         SHOWN.with(|cell| {
             if let Ok(mut slot) = cell.try_borrow_mut() {

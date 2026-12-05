@@ -316,3 +316,6 @@
 | E155 | project-common-errors | `test:xtask/src/preflight.rs::e155_preflight_gioi_han_luong_bien_dich_tren_may_dev` · `gate:xtask/src/preflight.rs` |
 | E156 | project-common-errors | `test:core/tests/emoji_search_vi_e156.rs::e156_duong_moi_emoji_tim_duoc_bang_tu_khoa_viet_dau_tien` · `test:core/tests/emoji_search_vi_e156.rs::e156_am_chu_thich_khong_lap_cum_khong_thuc_the_xml` · `test:core/tests/emoji_search_vi_e156.rs::e156_bien_chuoi_tim_kiem_co_tran` |
 | E157 | project-common-errors | `test:xtask/src/preflight.rs::e157_preflight_chan_target_dung_chung_giua_worktree` · `gate:xtask/src/preflight.rs` |
+| E158 | project-common-errors | `test:adapters/windows-tsf/src/emoji_picker.rs::e158_bang_noi_do_dpi_tai_diem_neo` · `test:tray/src/emoji_popup.rs::e158_bang_emoji_khay_do_dpi_tai_con_tro` |
+| E159 | project-common-errors | `test:core/tests/doc_images.rs::e159_tai_lieu_co_anh_va_anh_ton_tai` · `test:core/tests/doc_images.rs::e159_readme_vi_en_cung_bo_anh` · `test:core/tests/doc_images.rs::e159_khong_anh_thua_va_khong_qua_nang` |
+| E160 | project-common-errors | `test:core/tests/emoji_detail_e160.rs::e160_duong_chu_thich_en_la_ten_chuan` · `test:core/tests/emoji_detail_e160.rs::e160_am_chuoi_giao_dien_khong_co_backtick` · `test:core/tests/emoji_detail_e160.rs::e160_bien_moi_emoji_co_chu_thich_en_doc_duoc` |

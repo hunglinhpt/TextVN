@@ -643,7 +643,7 @@ mod imp {
             if hwnd.0.is_null() {
                 return;
             }
-            let dpi = crate::emoji_picker::win::window_dpi_safe(hwnd);
+            let dpi = crate::emoji_picker::win::dpi_at_anchor(hwnd, anchor.0, anchor.3);
             let widths: Vec<i32> = (0..view.items.len())
                 .map(|i| measure_label(&view.label(i)))
                 .collect();
@@ -682,6 +682,12 @@ mod imp {
                     let _ = SetTimer(Some(hwnd), TIMER_WATCHDOG, WATCHDOG_MS, None);
                 }
             }
+        }
+
+        /// Ảnh tài liệu (`examples/doc_snapshot.rs`): cửa sổ đã tạo, nếu có.
+        pub fn hwnd(&self) -> Option<HWND> {
+            let h = self.hwnd.get();
+            (!h.0.is_null()).then_some(h)
         }
 
         pub fn hide(&self) {
