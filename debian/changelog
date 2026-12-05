@@ -1,3 +1,15 @@
+textvn (0.2.109-0ppa1) noble; urgency=medium
+
+  * ENT-POLICY-1: chinh sach quan tri doanh nghiep - tep /etc/textvn/policy.json
+    khoa tuy chon (kieu go, tu hoc...) hoac dat mac dinh cho moi nguoi dung;
+    muc bi khoa hien mo trong bang cai dat; tep hong thi bo qua; 'textvn
+    doctor' liet ke muc bi khoa. Huong dan trien khai doanh nghiep moi.
+  * E160: chu thich Bang Emoji ghi ten chuan tieng Anh ('face with tears of
+    joy'), dong huong dan khong con dau backtick tho.
+  * Tai lieu co anh giao dien that (README, huong dan su dung).
+
+ -- Bui Hung Linh <hunglinhpt@users.noreply.github.com>  Sat, 05 Dec 2026 19:00:00 +0700
+
 textvn (0.2.108-0ppa1) noble; urgency=medium
 
   * E156: tim emoji bang tu khoa tieng Viet hoat dong lai cho moi emoji (0.2.107

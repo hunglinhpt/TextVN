@@ -249,11 +249,11 @@ mod win {
     use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM;
     use windows::Win32::Graphics::Gdi::{
         BeginPaint, CreateFontW, CreateSolidBrush, DeleteObject, DrawTextW, EndPaint, FillRect,
-        GetMonitorInfoW, InvalidateRect, MonitorFromPoint, SelectObject, SetBkMode, SetTextColor,
-        CLIP_DEFAULT_PRECIS, DEFAULT_CHARSET, DEFAULT_PITCH, DEFAULT_QUALITY, DT_CENTER,
-        DT_END_ELLIPSIS, DT_LEFT, DT_RIGHT, DT_SINGLELINE, DT_VCENTER, DT_WORDBREAK, FF_DONTCARE,
-        FW_NORMAL, HDC, MONITORINFO, MONITOR_DEFAULTTONEAREST, OUT_DEFAULT_PRECIS, PAINTSTRUCT,
-        TRANSPARENT,
+        GetMonitorInfoW, InvalidateRect, MonitorFromPoint, MonitorFromWindow, SelectObject,
+        SetBkMode, SetTextColor, CLIP_DEFAULT_PRECIS, DEFAULT_CHARSET, DEFAULT_PITCH,
+        DEFAULT_QUALITY, DT_CENTER, DT_END_ELLIPSIS, DT_LEFT, DT_RIGHT, DT_SINGLELINE, DT_VCENTER,
+        DT_WORDBREAK, FF_DONTCARE, FW_NORMAL, HDC, MONITORINFO, MONITOR_DEFAULTTONEAREST,
+        OUT_DEFAULT_PRECIS, PAINTSTRUCT, TRANSPARENT,
     };
     use windows::Win32::System::LibraryLoader::{
         GetModuleHandleW, GetProcAddress, LoadLibraryExW, LOAD_LIBRARY_SEARCH_SYSTEM32,
@@ -264,10 +264,10 @@ mod win {
     };
     use windows::Win32::UI::WindowsAndMessaging::{
         CreateWindowExW, DefWindowProcW, GetCursorPos, RegisterClassExW, SetWindowPos, ShowWindow,
-        CS_HREDRAW, CS_VREDRAW, HWND_TOPMOST, MA_NOACTIVATE, SWP_NOACTIVATE, SW_HIDE,
-        SW_SHOWNOACTIVATE, SW_SHOWNORMAL, WM_ERASEBKGND, WM_GETOBJECT, WM_LBUTTONDOWN,
-        WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_PAINT, WM_RBUTTONDOWN, WNDCLASSEXW,
-        WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
+        CS_HREDRAW, CS_VREDRAW, HWND_TOPMOST, MA_NOACTIVATE, SWP_NOACTIVATE, SWP_NOREDRAW,
+        SWP_NOZORDER, SW_HIDE, SW_SHOWNOACTIVATE, SW_SHOWNORMAL, WM_ERASEBKGND, WM_GETOBJECT,
+        WM_LBUTTONDOWN, WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_PAINT, WM_RBUTTONDOWN,
+        WNDCLASSEXW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
     };
 
     const CLASS_NAME: PCWSTR = w!("TextVNTrayEmojiPopup");
@@ -285,6 +285,29 @@ mod win {
             >(p))
         });
         f.map_or(96, |call| unsafe { call(hwnd) }).max(96) as i32
+    }
+
+    /// QA-107 #1 / E158: DPI của màn hình chứa điểm neo (con trỏ chuột), đo TRƯỚC khi tính kích thước.
+    /// `GetDpiForWindow` trả DPI của màn hình cửa sổ ĐANG đứng (lần hiện trước, hoặc (0,0) của màn hình
+    /// chính) ⇒ hai màn hình khác tỉ lệ: cửa sổ to gấp đôi, nội dung chỉ chiếm một góc. Neo ở màn hình khác
+    /// ⇒ thu cửa sổ về 1×1 tại điểm neo để hệ điều hành gán DPI màn hình đó rồi mới đọc (đúng cả khi tiến
+    /// trình không nhận DPI — luôn 96).
+    fn dpi_at_anchor(hwnd: HWND, x: i32, y: i32) -> i32 {
+        unsafe {
+            let target = MonitorFromPoint(POINT { x, y }, MONITOR_DEFAULTTONEAREST);
+            if MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST) != target {
+                let _ = SetWindowPos(
+                    hwnd,
+                    None,
+                    x,
+                    y,
+                    1,
+                    1,
+                    SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOREDRAW,
+                );
+            }
+        }
+        window_dpi_safe(hwnd)
     }
 
     /// E66: nạp lười `d2d1.dll` từ System32 chỉ khi mở Emoji Popup.
@@ -535,7 +558,13 @@ mod win {
     /// chỉ còn MỘT mục "Bảng Emoji (Ctrl+Alt+E)" và nó (cùng Ctrl+Alt+E từ hook) mở BẢNG ĐẦY ĐỦ —
     /// bản 0.2.105 có hai mục (bảng nhẹ 8×5 + bảng đầy đủ) gây rối.
     pub fn toggle_tray_emoji_popup() {
-        toggle_with(true)
+        toggle_with(true, None)
+    }
+
+    /// `--ui-snapshot`: mở Bảng Emoji neo tại `(x, y)` (giữa Bảng điều khiển) thay vì con trỏ chuột ⇒ ảnh tài
+    /// liệu cùng màn hình, cùng DPI với các ảnh khác, không phụ thuộc chỗ đặt chuột.
+    pub(crate) fn snapshot_open_browser_at(x: i32, y: i32) {
+        toggle_with(true, Some(POINT { x, y }))
     }
 
     /// QA-106 `--ui-snapshot`: HWND bảng Emoji đang hiện.
@@ -548,7 +577,7 @@ mod win {
         })
     }
 
-    fn toggle_with(browser: bool) {
+    fn toggle_with(browser: bool, anchor: Option<POINT>) {
         POPUP.with(|cell| {
             let mut slot = cell.borrow_mut();
             if slot.is_none() {
@@ -576,11 +605,14 @@ mod win {
             } else {
                 p.state.open();
             }
-            let mut pt = POINT::default();
-            unsafe {
-                let _ = GetCursorPos(&mut pt);
-            }
-            let dpi = window_dpi_safe(p.hwnd);
+            let pt = anchor.unwrap_or_else(|| {
+                let mut pt = POINT::default();
+                unsafe {
+                    let _ = GetCursorPos(&mut pt);
+                }
+                pt
+            });
+            let dpi = dpi_at_anchor(p.hwnd, pt.x, pt.y);
             let (w_logic, h_logic) = p.state.popup_size();
             let w_px = (w_logic * dpi) / 96;
             let h_px = (h_logic * dpi) / 96;
@@ -1268,9 +1300,9 @@ mod win {
 }
 
 #[cfg(windows)]
-pub(crate) use win::snapshot_popup_hwnd;
-#[cfg(windows)]
 pub use win::toggle_tray_emoji_popup;
+#[cfg(windows)]
+pub(crate) use win::{snapshot_open_browser_at, snapshot_popup_hwnd};
 
 #[cfg(not(windows))]
 pub fn toggle_tray_emoji_popup() {}
@@ -1278,6 +1310,21 @@ pub fn toggle_tray_emoji_popup() {}
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// E158 (QA-107 #1) gate: Bảng Emoji của khay đo DPI tại con trỏ (màn hình sắp hiện) trước khi đặt kích
+    /// thước — không theo màn hình cửa sổ đang đứng (hai màn hình khác tỉ lệ ⇒ khung to gấp đôi, nội dung một góc).
+    #[test]
+    fn e158_bang_emoji_khay_do_dpi_tai_con_tro() {
+        let src = include_str!("emoji_popup.rs");
+        let start = concat!("fn toggle", "_with("); // concat: không tự khớp chính test
+        assert_eq!(src.matches(start).count(), 1);
+        let body = &src[src.find(start).unwrap()..];
+        let set = body
+            .find("SetWindowPos(p.hwnd")
+            .expect("toggle_with đặt kích thước");
+        assert!(body[..set].contains("dpi_at_anchor(p.hwnd, pt.x, pt.y)"));
+        assert!(!body[..set].contains("window_dpi_safe(p.hwnd)"));
+    }
 
     #[test]
     fn tray_emoji_state_pick_and_surrogate_utf16() {

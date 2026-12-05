@@ -13,6 +13,18 @@
 
 > **R2-163 (2026-11-22, vòng audit CI parity):** `ci-macos.yml` có path filter nhưng thiếu `math/**` — trong khi `textvn-math` là dependency của `textvn-core` và được compile vào staticlib macOS (`ffi -> core -> math`), nên một commit sửa math-only (vd `2ddbd771`) KHÔNG kích hoạt ci-macos → gap parity 3 nền tảng. FCA: thêm `"math/**"` vào cả `push` lẫn `pull_request` paths của `ci-macos.yml` (YAML parse ok). Từ commit này, mọi sửa đổi ở `math/` đều chạy đủ gate macOS. Cùng vòng: ci-linux báo `unused dependency textvn-ipc` ở `textvn-cli` (chỉ dùng trong khối `cfg(windows)` của `doctor.rs`) → chuyển sang `[target.'cfg(windows)'.dependencies]`; quét lại cả 4 target (linux, windows-msvc x64, darwin arm64/x64) bằng `cargo +nightly check --workspace --all-targets` không còn warning manifest nào.
 
+## Bản 0.2.109 — Chính sách quản trị doanh nghiệp (ENT-POLICY-1) · bảng nổi đúng DPI hai màn hình (E158) · ảnh tài liệu (E159) · chú thích emoji (E160) · bỏ đại từ "nó" (E161) (2026-12-05)
+
+| Hạng mục | Bằng chứng |
+|---|---|
+| Nội dung | **ENT-POLICY-1**: `policy.json` toàn máy `{policy_version:1, locked, defaults}`, gộp `defaults ← người dùng ← locked`, fail-open, đọc một lần mỗi tiến trình; nguồn duy nhất `textvn-config::policy` cho FFI (macOS/Linux), TSF, hook, Wayland; C ABI `ime_policy_locked_keys`/`ime_policy_is_locked`/`ime_policy_display_json`; `doctor` báo mục khoá / `W_POLICY_INVALID`; UI mờ mục khoá (Windows 15 điều khiển, macOS/GTK3/GTK4 14 mục); `docs/enterprise-deployment.md` VI+EN. **E158**: 4 bảng nổi Windows đo DPI tại điểm neo (`dpi_at_anchor`). **E159**: `scripts/doc-images.ps1` + `examples/doc_snapshot.rs`, 8 ảnh `docs/images/`, gate `core/tests/doc_images.rs`. **E160**: `en` = tên CLDR, bỏ backtick. **E161**: 19 chỗ "nó" trong tài liệu người dùng, gate `core/tests/doc_style_vi.rs`. **E157**: preflight chặn target dùng chung (hàm nhận dạng đường dẫn chạy đúng mọi OS — CI Linux/macOS bắt lần đầu). **E162**: `--ui-snapshot` gọi thẳng `DwmGetWindowAttribute` làm `TextVN.exe` link tĩnh `dwmapi.dll` (CI đóng gói bắt) — nạp lười + bước preflight `pe-imports` (preflight 38 bước). Hồ sơ review: `coordination/changes/ENT-POLICY-1.md` |
+| Kiểm chứng | 7 test `config::policy` (P/N/B), 3 test ABI, `ent_policy_bang_control_khop_schema`; E158 gate tray + TSF; E159 4 test; E160 3 test; E161 2 test; ảnh `--ui-snapshot` 200 % + 100 % với chính sách mẫu (mục khoá mờ đúng giá trị, tiêu đề "(do quản trị viên thiết lập)"); Bảng Emoji sau E158 vẽ trọn khung ở màn hình 100 % (máy hai màn hình 200 %/100 %); clippy `-D warnings` Windows + Linux sạch |
+| KPI (B4c/B4d) | `perf/quality/0.2.109.json` (cùng corpus với 0.2.108): KSR 12,5 % (VI 13,8 % · EN 9,9 %), precision 40,1 %, nhiễu 890, recall 98,0 % FP 0, mã lỗi 303 → 308, nợ 0, rò rỉ 0 |
+| CI (B3) | _điền sau_ |
+| Phát hành | _điền sau_ |
+| Homebrew / AUR / approved (B7b-d) | _điền sau_ |
+| Ghi chú giới hạn | Chưa Authenticode/notarization. macOS SwiftUI và Linux GTK của ENT-POLICY-1 chỉ kiểm bằng CI (biên dịch + test), không chạy giao diện thật. Chưa có ADMX / hồ sơ `.mobileconfig` — quản trị viên đặt tệp JSON bằng script. |
+
 ## Bản 0.2.108 — Rà soát toàn hệ thống (AUDIT-108): tìm emoji tiếng Việt (E156) · khay ít đánh thức CPU · RDS · gỡ mã chết (2026-12-05)
 
 | Hạng mục | Bằng chứng |

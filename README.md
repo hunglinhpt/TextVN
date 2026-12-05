@@ -15,9 +15,9 @@ hay VNI như với UniKey. Ngoài ra TextVN còn tự nhận ra khi bạn gõ ti
 phím Tab, bắt lỗi chính tả và ngữ pháp ngay khi bạn ngừng tay, và chèn emoji khi bạn gõ dấu `:`.
 Mọi thứ chạy trên máy bạn. Không gửi gì lên mạng, không ghi lại chữ bạn gõ.
 
-Bản mới nhất: **[v0.2.108](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.108)** — tìm emoji bằng tiếng
-Việt chạy lại cho mọi emoji (bản 0.2.107 có 83 emoji không tìm được), chú thích Bảng Emoji hết lặp chữ,
-khay hệ thống tốn ít CPU hơn khi rảnh. Mọi tệp phát hành đều có chữ ký GPG và Sigstore.
+Bản mới nhất: **[v0.2.109](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.109)** — doanh nghiệp đặt cấu
+hình chung cho mọi máy bằng một tệp chính sách (khoá tuỳ chọn hoặc đặt mặc định), các bảng nổi hiện đúng kích
+thước khi máy có hai màn hình khác tỉ lệ, tài liệu có ảnh giao diện thật. Mọi tệp phát hành đều có chữ ký GPG và Sigstore.
 
 ---
 
@@ -45,8 +45,8 @@ cụm 2–4 từ bạn hay gõ ngay trên máy bạn. Trên bộ câu văn phòn
 **4. Trợ lý chính tả và ngữ pháp chạy offline.** Ngừng gõ khoảng một giây là TextVN kiểm tra câu
 vừa viết. Từ sai được gạch đỏ kèm gợi ý sửa, ví dụ `chềt` → `chết`, `nghiã` → `nghĩa`, lặp từ,
 thiếu viết hoa đầu câu, `a`/`an` trong tiếng Anh, ngày `31/02`. Trợ lý nhận biết cả các cặp hay
-nhầm `s/x`, `ch/tr`, `d/gi/r`, `hỏi/ngã`, `l/n`. Trên bộ lỗi kiểm thử, nó phát hiện 98 % lỗi.
-Trên 981 câu viết đúng, nó không báo nhầm câu nào. Muốn soát cả một văn bản dài: bôi đen rồi nhấn
+nhầm `s/x`, `ch/tr`, `d/gi/r`, `hỏi/ngã`, `l/n`. Trên bộ lỗi kiểm thử, trợ lý phát hiện 98 % lỗi.
+Trên 981 câu viết đúng, trợ lý không báo nhầm câu nào. Muốn soát cả một văn bản dài: bôi đen rồi nhấn
 **Ctrl+Shift+F7**.
 
 **5. Emoji ngay khi gõ.** Gõ `:cuoi` hoặc `:fire` là có danh sách emoji dưới con trỏ. Bấm
@@ -128,6 +128,8 @@ Script cài tự kiểm tra gói còn thiếu và bộ gõ cũ đang chạy, r�
 4. **Bật gợi ý Tab nếu muốn**: Bảng điều khiển → Tùy chọn gõ → *Gợi ý hoàn tất từ (Tab / Ctrl+Space)*.
    Tính năng này mặc định tắt để Tab giữ nguyên chức năng cũ trong ứng dụng của bạn.
 
+<p><img src="docs/images/bang-dieu-khien.png" width="602" alt="Bảng điều khiển TextVN trên Windows"></p>
+
 Mở Bảng điều khiển: Windows bấm biểu tượng TextVN ở khay hệ thống; macOS chọn **Cài đặt...** trên
 thanh menu; Linux chạy `textvn-settings` hoặc chọn *Cài đặt TextVN…* trong menu IBus/Fcitx5.
 
@@ -187,6 +189,8 @@ thanh menu; Linux chạy `textvn-settings` hoặc chọn *Cài đặt TextVN…*
 
 Bật ở Bảng điều khiển → *Gợi ý hoàn tất từ (Tab / Ctrl+Space)*. Mặc định tắt.
 
+<p><img src="docs/images/goi-y-chu-mo.png" width="733" alt="Gõ phát, chữ mờ triển hiện sau con trỏ; nhấn Tab để nhận"></p>
+
 | Bạn gõ | Nhấn | Kết quả |
 |---|---|---|
 | `phát` | Tab | `phát triển`, kèm chữ mờ ` phần mềm` — Tab lần nữa để nhận tiếp |
@@ -195,7 +199,7 @@ Bật ở Bảng điều khiển → *Gợi ý hoàn tất từ (Tab / Ctrl+Spac
 | `Độc lập` | Tab | `Độc lập - Tự do - Hạnh phúc` |
 | `looking forward` | Tab | `looking forward to hearing from you soon` |
 
-- Chữ mờ chỉ là hình vẽ sau con trỏ; nó không bao giờ lọt vào văn bản nếu bạn không nhấn Tab. Gõ tiếp
+- Chữ mờ chỉ là hình vẽ sau con trỏ, không bao giờ lọt vào văn bản nếu bạn không nhấn Tab. Gõ tiếp
   thì chữ mờ biến mất.
 - Khi bạn đang gõ dở một âm tiết tiếng Việt, gợi ý tiếng Anh tạm ẩn, để `gu` không nhảy thành `guys`.
 - Không có gợi ý phù hợp thì Tab làm việc như bình thường (thụt lề, sang ô kế tiếp). Shift + Tab
@@ -211,7 +215,9 @@ Bật ở Bảng điều khiển → *Gợi ý hoàn tất từ (Tab / Ctrl+Spac
 
 Mặc định bật ở chế độ **Chỉ gợi ý**. Đổi ở Bảng điều khiển → *Trợ lý ngữ pháp → Chế độ*:
 
-| Chế độ | Việc nó làm |
+<p><img src="docs/images/tro-ly-ngu-phap.png" width="720" alt="Bảng Trợ lý báo 2 lỗi: chềt thành chết, lặp từ họp họp"></p>
+
+| Chế độ | Trợ lý làm gì |
 |---|---|
 | Tắt | Không kiểm tra gì |
 | Chỉ gợi ý | Dừng gõ khoảng một giây: hiện lỗi và gợi ý, bạn tự chọn sửa |
@@ -242,9 +248,13 @@ Mặc định bật ở chế độ **Chỉ gợi ý**. Đổi ở Bảng điề
   không dấu hoặc tiếng Anh. Rê chuột lên emoji để xem shortcode và từ khoá.
 - Danh sách đầy đủ shortcode: [EMOJI_GUIDE.md](docs/EMOJI_GUIDE.md).
 
+<p><img src="docs/images/emoji-khi-go.png" width="733" alt="Gõ :pa hiện danh sách emoji, 🎉 :party: đứng đầu"> <img src="docs/images/bang-emoji.png" width="410" alt="Bảng Emoji mở bằng Ctrl+Alt+E"></p>
+
 ### Gõ tắt và từ điển riêng
 
 Bảng điều khiển → **Gõ tắt & Từ điển...** mở một cửa sổ có hai tab:
+
+<p><img src="docs/images/go-tat.png" width="602" alt="Cửa sổ Gõ tắt & Từ điển, thẻ Gõ tắt"></p>
 
 - **Gõ tắt**: mỗi dòng `chữ tắt = nội dung`, ví dụ `hd = hợp đồng`. Gõ chữ tắt rồi nhấn Tab (hoặc Space,
   tuỳ bạn chọn) để bung. Chữ tắt bung theo kiểu chữ bạn gõ: `hd` → `hợp đồng`, `Hd` → `Hợp đồng`,
@@ -299,17 +309,34 @@ Chi tiết: [MATH_SCIENCE_GUIDE.md](docs/MATH_SCIENCE_GUIDE.md).
 
 ---
 
+## Dùng trong doanh nghiệp
+
+- **Cài hàng loạt không cần hỏi người dùng**: bộ cài cho cả máy trên Windows (Intune, SCCM, Group Policy),
+  gói `.pkg` trên macOS (Jamf, Kandji), lệnh cài toàn hệ thống trên Linux (Ansible, Puppet).
+- **Một tệp chính sách cho cả công ty**: quản trị viên đặt `policy.json` trên từng máy để **khoá** một số
+  tuỳ chọn (ví dụ luôn gõ Telex, tắt tự học) hoặc đặt **giá trị mặc định** mà nhân viên vẫn đổi được.
+  Mục bị khoá hiện mờ trong Bảng điều khiển, ghi chú "Do quản trị viên thiết lập". Tệp hỏng thì TextVN
+  bỏ qua và chạy như thường, không làm ai mất bộ gõ.
+- **Không có máy chủ, không gửi dữ liệu đi đâu**: chính sách chỉ là tệp trên máy, đọc khi bộ gõ khởi động.
+- Kiểm tra trên từng máy bằng `doctor`: báo tệp chính sách hợp lệ và những mục đang bị khoá.
+
+<p><img src="docs/images/chinh-sach-khoa.png" width="602" alt="Bảng điều khiển khi công ty khoá Kiểu gõ, Gợi ý emoji, Trợ lý và Tự học"></p>
+
+Hướng dẫn đầy đủ, kèm lệnh cho từng công cụ: [docs/enterprise-deployment.md](docs/enterprise-deployment.md).
+
+---
+
 ## Chất lượng đo được
 
 Mỗi bản phát hành được đo trên cùng một bộ câu kiểm thử. Bản nào làm tụt chỉ số thì không được phát
-hành. Ở bản 0.2.108: gợi ý giúp bớt **12,5 %** số phím (13,8 % với tiếng Việt, 9,9 % với tiếng Anh);
+hành. Ở bản 0.2.109: gợi ý giúp bớt **12,5 %** số phím (13,8 % với tiếng Việt, 9,9 % với tiếng Anh);
 **40,1 %** chữ mờ hiện ra là đúng; Trợ lý phát hiện **98,0 %** lỗi trong bộ lỗi mẫu và báo nhầm
 **0** câu đúng.
 
 <details>
 <summary>Bảng số liệu theo từng bản (sinh tự động bằng <code>cargo xtask quality-trend</code>)</summary>
 
-| KPI | 0.2.96 | 0.2.97 | 0.2.98 | 0.2.103 | 0.2.104 | 0.2.105 | 0.2.108 |
+| KPI | 0.2.96 | 0.2.97 | 0.2.98 | 0.2.103 | 0.2.104 | 0.2.105 | 0.2.109 |
 |---|---|---|---|---|---|---|---|
 | KSR tổng — % phím tiết kiệm / phím cơ sở (`rsi_saved_keys` / `rsi_baseline_keys`) | 7.3% | 7.3% · n/a (corpus đổi) | 7.3% · n/a (corpus đổi) | 7.3% · n/a (corpus đổi) | 12.5% ↑ | 12.5% · n/a (corpus đổi) | 12.5% → |
 | KSR tiếng Việt — % (`rsi_vi_saved` / `rsi_vi_baseline`) | 7.9% | 7.9% · n/a (corpus đổi) | 7.9% · n/a (corpus đổi) | 7.9% · n/a (corpus đổi) | 13.8% ↑ | 13.8% · n/a (corpus đổi) | 13.8% → |
@@ -319,7 +346,7 @@ hành. Ở bản 0.2.108: gợi ý giúp bớt **12,5 %** số phím (13,8 % v�
 | Chấp nhận gợi ý — đếm (Dream RSI `rsi_accepts`) | 395 | 395 · n/a (corpus đổi) | 395 · n/a (corpus đổi) | 395 · n/a (corpus đổi) | 549 ↑ | 549 · n/a (corpus đổi) | 549 → |
 | Trợ lý ngữ pháp — recall % (`assist_detected` / `assist_errors`) | 83.7% | 83.7% → | 83.7% → | 83.7% → | 98.0% ↑ | 98.0% → | 98.0% → |
 | Trợ lý ngữ pháp — FP trên câu sạch (`assist_fp_hard`) | 0 | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → |
-| Mã lỗi đã sửa — đếm (`regression_codes`) | 231 | 256 ↑ | 263 ↑ | 284 ↑ | 289 ↑ | 293 ↑ | 303 ↑ |
+| Mã lỗi đã sửa — đếm (`regression_codes`) | 231 | 256 ↑ | 263 ↑ | 284 ↑ | 289 ↑ | 293 ↑ | 308 ↑ |
 | Nợ hồi quy — đếm (`regression_todo`) | 0 | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → |
 | Rò rỉ tập đánh giá — đếm (`eval_leak`) | 0 | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → |
 
@@ -327,7 +354,7 @@ Ghi chú: `↑` tốt hơn · `↓` xấu hơn · `→` ngang so với cột li�
 
 Lưu ý corpus: `eval_hash` khác giữa các bản liền nhau — các ô `n/a (corpus đổi)` không so được (corpus đánh giá mới = baseline mới cho Dream RSI).
 
-Ẩn 6 bản không khác biệt vượt trội (BIZ-4 — hàng % chênh < 1 điểm, hàng đếm chênh < 10%, FP/nợ/rò rỉ và corpus đánh giá không đổi; `cargo xtask quality-trend --all` để xem đủ): 0.2.99, 0.2.100, 0.2.101, 0.2.102, 0.2.106, 0.2.107. Mũi tên so với cột hiện liền trước.
+Ẩn 7 bản không khác biệt vượt trội (BIZ-4 — hàng % chênh < 1 điểm, hàng đếm chênh < 10%, FP/nợ/rò rỉ và corpus đánh giá không đổi; `cargo xtask quality-trend --all` để xem đủ): 0.2.99, 0.2.100, 0.2.101, 0.2.102, 0.2.106, 0.2.107, 0.2.108. Mũi tên so với cột hiện liền trước.
 
 </details>
 
@@ -351,6 +378,7 @@ Kết quả kiểm thử của từng bản: [build-release-report.md](docs/rele
 
 | Phiên bản | Có gì mới |
 |---|---|
+| [0.2.109](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.109) | Chính sách quản trị cho doanh nghiệp: một tệp `policy.json` khoá tuỳ chọn hoặc đặt mặc định cho mọi máy, mục bị khoá hiện mờ, `doctor` liệt kê mục bị khoá; hướng dẫn triển khai Intune, SCCM, Group Policy, Jamf, Ansible. Bảng Emoji, danh sách `:`, bảng Trợ lý đúng kích thước trên máy hai màn hình khác tỉ lệ. Chú thích emoji tiếng Anh dùng tên chuẩn. README và hướng dẫn có ảnh giao diện. |
 | [0.2.108](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.108) | Tìm emoji bằng tiếng Việt chạy lại cho mọi emoji (0.2.107 có 83 emoji không tìm được, như `:diem` → 🛫). Chú thích Bảng Emoji hiện theo cụm, hết lặp chữ. Khay thức dậy ít hơn 2,5 lần khi rảnh; trên máy nhiều người dùng không còn thử lại liên tục. Gỡ khoảng 650 dòng mã thừa. |
 | [0.2.107](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.107) | Danh sách emoji khi gõ `:` không còn hiện xa chỗ gõ trong Teams, Edge và ứng dụng Electron. 758 shortcode đánh số như `:animal101:` có tên thật (`:giraffe:`, `:water_buffalo:`); `:dog:` là 🐕; `:(` gợi ý mặt buồn. README, CHANGELOG, hướng dẫn sử dụng và tài liệu khắc phục sự cố được viết lại. |
 | [0.2.106](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.106) | Sửa 8 lỗi giao diện của 0.2.105: nút trên Bảng điều khiển đều nhau và không còn mất chữ "&"; cửa sổ "Gõ tắt & Từ điển" hiện đủ hai tab; Bảng Emoji mở nhanh hơn, phần chú thích chuyển xuống dòng dưới để không bị cắt chữ; menu khay chỉ còn một mục Bảng Emoji; bấm chọn emoji trong danh sách `:` thì danh sách tắt ngay. |
@@ -437,9 +465,9 @@ whole phrases with the Tab key, flags spelling and grammar mistakes the moment y
 inserts emoji when you type a colon. Everything runs on your computer. Nothing is sent over the
 network and nothing you type is recorded.
 
-Latest release: **[v0.2.108](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.108)** — emoji search with
-Vietnamese keywords works again for every emoji (83 could not be found in 0.2.107), the Emoji panel captions
-no longer repeat words, and the tray uses less CPU while idle. Every release file is signed with GPG and
+Latest release: **[v0.2.109](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.109)** — organisations set
+shared settings for every computer with one policy file (lock options or set defaults), popups have the right
+size on PCs with two monitors at different scaling, and the docs include real screenshots. Every release file is signed with GPG and
 Sigstore.
 
 ---
@@ -557,6 +585,8 @@ and asks before installing anything.
    *Gợi ý hoàn tất từ (Tab / Ctrl+Space)*. This is off by default so Tab keeps doing what it already
    does in your apps.
 
+<p><img src="docs/images/bang-dieu-khien.png" width="602" alt="TextVN Control Panel on Windows"></p>
+
 Opening the Control Panel: on Windows click the TextVN icon in the system tray; on macOS choose
 **Cài đặt...** (Settings) in the menu bar; on Linux run `textvn-settings` or choose *Cài đặt TextVN…* in
 the IBus/Fcitx5 menu.
@@ -617,6 +647,8 @@ the IBus/Fcitx5 menu.
 
 Turn on in the Control Panel → *Gợi ý hoàn tất từ (Tab / Ctrl+Space)*. Off by default.
 
+<p><img src="docs/images/goi-y-chu-mo.png" width="733" alt="Typing phát shows a faded triển after the cursor; Tab accepts it"></p>
+
 | You type | Press | Result |
 |---|---|---|
 | `phát` | Tab | `phát triển`, with ghost text ` phần mềm` — press Tab again to take it |
@@ -642,6 +674,8 @@ Turn on in the Control Panel → *Gợi ý hoàn tất từ (Tab / Ctrl+Space)*.
 
 On by default in **Chỉ gợi ý** (Suggest only) mode. Change it in the Control Panel → *Trợ lý ngữ pháp →
 Chế độ* (Grammar assistant → Mode):
+
+<p><img src="docs/images/tro-ly-ngu-phap.png" width="720" alt="The assistant panel flags 2 issues: chềt to chết and the repeated word họp họp"></p>
 
 | Mode | What it does |
 |---|---|
@@ -677,9 +711,13 @@ Chế độ* (Grammar assistant → Mode):
   without accents, or in English. Hover an emoji to see its shortcode and keywords.
 - The full shortcode list: [EMOJI_GUIDE.md](docs/EMOJI_GUIDE.md).
 
+<p><img src="docs/images/emoji-khi-go.png" width="733" alt="Typing :pa opens the emoji list with 🎉 :party: first"> <img src="docs/images/bang-emoji.png" width="410" alt="The Emoji panel opened with Ctrl+Alt+E"></p>
+
 ### Shortcuts and your own dictionary
 
 Control Panel → **Gõ tắt & Từ điển...** opens one window with two tabs:
+
+<p><img src="docs/images/go-tat.png" width="602" alt="The Gõ tắt & Từ điển (Shortcuts & Dictionary) window, Shortcuts tab"></p>
 
 - **Gõ tắt** (Text shortcuts): one `shortcut = text` per line, for example `hd = hợp đồng`. Type the
   shortcut and press Tab (or Space, your choice) to expand it. The expansion follows the case you type:
@@ -737,17 +775,36 @@ Details: [MATH_SCIENCE_GUIDE.md](docs/MATH_SCIENCE_GUIDE.md).
 
 ---
 
+## For organisations
+
+- **Silent mass install**: the all-users installer on Windows (Intune, SCCM, Group Policy), the `.pkg` on
+  macOS (Jamf, Kandji), the system-wide install command on Linux (Ansible, Puppet).
+- **One policy file for the whole company**: IT places `policy.json` on each machine to **lock** some
+  options (for example always Telex, self-learning off) or to set **defaults** that staff can still change.
+  Locked options are greyed out in the Control Panel with the note *Do quản trị viên thiết lập*
+  (Set by your administrator). If the file is broken, TextVN ignores it and keeps working, so nobody
+  loses their keyboard.
+- **No server, nothing sent anywhere**: the policy is just a file on the machine, read when the input
+  method starts.
+- Check each machine with `doctor`: it reports whether the policy file is valid and which options are locked.
+
+<p><img src="docs/images/chinh-sach-khoa.png" width="602" alt="Control Panel when the company locks typing method, emoji suggestions, assistant and self-learning"></p>
+
+Full guide with commands for each tool: [docs/enterprise-deployment.md](docs/enterprise-deployment.md).
+
+---
+
 ## Measured quality
 
 Every release is measured on the same set of test sentences, and a release that makes a number worse is
-not shipped. In 0.2.108: suggestions save **12.5%** of keystrokes (13.8% for Vietnamese, 9.9% for
+not shipped. In 0.2.109: suggestions save **12.5%** of keystrokes (13.8% for Vietnamese, 9.9% for
 English); **40.1%** of the ghost text shown is correct; the assistant catches **98.0%** of the sample
 mistakes and flags **0** correct sentences.
 
 <details>
 <summary>Per-release numbers (generated by <code>cargo xtask quality-trend</code>)</summary>
 
-| KPI | 0.2.96 | 0.2.97 | 0.2.98 | 0.2.103 | 0.2.104 | 0.2.105 | 0.2.108 |
+| KPI | 0.2.96 | 0.2.97 | 0.2.98 | 0.2.103 | 0.2.104 | 0.2.105 | 0.2.109 |
 |---|---|---|---|---|---|---|---|
 | Overall KSR — % keystrokes saved / baseline (`rsi_saved_keys` / `rsi_baseline_keys`) | 7.3% | 7.3% · n/a (corpus đổi) | 7.3% · n/a (corpus đổi) | 7.3% · n/a (corpus đổi) | 12.5% ↑ | 12.5% · n/a (corpus đổi) | 12.5% → |
 | Vietnamese KSR — % (`rsi_vi_saved` / `rsi_vi_baseline`) | 7.9% | 7.9% · n/a (corpus đổi) | 7.9% · n/a (corpus đổi) | 7.9% · n/a (corpus đổi) | 13.8% ↑ | 13.8% · n/a (corpus đổi) | 13.8% → |
@@ -757,7 +814,7 @@ mistakes and flags **0** correct sentences.
 | Suggestion accepts — count (Dream RSI `rsi_accepts`) | 395 | 395 · n/a (corpus đổi) | 395 · n/a (corpus đổi) | 395 · n/a (corpus đổi) | 549 ↑ | 549 · n/a (corpus đổi) | 549 → |
 | Grammar assistant — recall % (`assist_detected` / `assist_errors`) | 83.7% | 83.7% → | 83.7% → | 83.7% → | 98.0% ↑ | 98.0% → | 98.0% → |
 | Grammar assistant — FP on clean sentences (`assist_fp_hard`) | 0 | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → |
-| Fixed error codes — count (`regression_codes`) | 231 | 256 ↑ | 263 ↑ | 284 ↑ | 289 ↑ | 293 ↑ | 303 ↑ |
+| Fixed error codes — count (`regression_codes`) | 231 | 256 ↑ | 263 ↑ | 284 ↑ | 289 ↑ | 293 ↑ | 308 ↑ |
 | Regression debt — count (`regression_todo`) | 0 | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → |
 | Eval-set leaks — count (`eval_leak`) | 0 | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → |
 
@@ -765,7 +822,7 @@ Note: `↑` better · `↓` worse · `→` flat vs the previous column (percent 
 
 Corpus note: `eval_hash` differs between adjacent releases — cells marked `n/a (corpus đổi)` are not comparable (a new eval corpus means a new Dream RSI baseline).
 
-Hidden 6 releases without an outstanding difference (BIZ-4 — percent rows changed < 1 point, count rows < 10%, FP/debt/leaks and eval corpus unchanged; `cargo xtask quality-trend --all` shows every release): 0.2.99, 0.2.100, 0.2.101, 0.2.102, 0.2.106, 0.2.107. Arrows compare with the previous shown column.
+Hidden 7 releases without an outstanding difference (BIZ-4 — percent rows changed < 1 point, count rows < 10%, FP/debt/leaks and eval corpus unchanged; `cargo xtask quality-trend --all` shows every release): 0.2.99, 0.2.100, 0.2.101, 0.2.102, 0.2.106, 0.2.107, 0.2.108. Arrows compare with the previous shown column.
 
 </details>
 
@@ -789,6 +846,7 @@ Test results for each release: [build-release-report.md](docs/release/build-rele
 
 | Version | What's new |
 |---|---|
+| [0.2.109](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.109) | Admin policy for organisations: one `policy.json` locks options or sets defaults on every machine, locked options are greyed out, `doctor` lists them; deployment guide for Intune, SCCM, Group Policy, Jamf, Ansible. The Emoji panel, the `:` list and the assistant panel have the right size on PCs with two monitors at different scaling. Emoji English captions use the standard name. The README and user guide include screenshots. |
 | [0.2.108](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.108) | Emoji search with Vietnamese keywords works again for every emoji (83 could not be found in 0.2.107, such as `:diem` → 🛫). Emoji panel captions show phrases and no longer repeat words. The tray wakes up 2.5 times less often while idle; on multi-user machines it no longer retries non-stop. About 650 lines of unused code removed. |
 | [0.2.107](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.107) | The `:` emoji list no longer appears far from where you type in Teams, Edge and Electron apps. 758 numbered shortcodes such as `:animal101:` now have real names (`:giraffe:`, `:water_buffalo:`); `:dog:` is 🐕; `:(` suggests a sad face. The README, CHANGELOG, user guide and troubleshooting guide were rewritten. |
 | [0.2.106](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.106) | Fixes eight UI problems in 0.2.105: Control Panel buttons are evenly sized and no longer lose the "&" character; the "Gõ tắt & Từ điển" window shows both tabs; the Emoji panel opens faster and its caption moved to a line below the grid so it is no longer cut off; the tray menu has a single Emoji panel entry; picking an emoji in the `:` list closes the list right away. |

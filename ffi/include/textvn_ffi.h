@@ -218,6 +218,18 @@ int32_t      ime_emoji_ghost_hint(const ime_instance *inst, char *out, size_t ca
 int32_t      ime_convert_selection(const ime_instance *inst, const char *text_utf8, size_t len,
                                    char *out, size_t cap);
 int32_t      ime_reload_config(ime_instance *inst, const uint8_t *cfg, size_t len);
+/* ENT-POLICY-1: các khoá cấu hình bị chính sách quản trị toàn máy khoá, dạng đường chấm
+ * ("method", "style_profile.enabled"), cách nhau '\n' (+ NUL, tối đa cap byte). Trả số byte;
+ * 0 = máy không có chính sách khoá; IME_ERR_INVALID_ARG khi out NULL/cap 0 hoặc không đủ chỗ.
+ * Bảng cài đặt làm mờ mục tương ứng (bộ gõ luôn áp chính sách khi nạp cấu hình). */
+int32_t      ime_policy_locked_keys(char *out, size_t cap);
+/* ENT-POLICY-1: 1 nếu khoá cấu hình `key` ("assist.mode") bị chính sách quản trị khoá (kể cả khoá cả
+ * nhánh cha), 0 nếu không, IME_ERR_INVALID_ARG khi key NULL/không phải UTF-8. */
+int32_t      ime_policy_is_locked(const char *key);
+/* ENT-POLICY-1: JSON cấu hình để bảng cài đặt HIỂN THỊ = JSON người dùng (cfg, len byte) + giá trị bị
+ * chính sách khoá, giữ nguyên khoá riêng của OS. UTF-8 + NUL vào out (tối đa cap byte); trả số byte,
+ * IME_ERR_INVALID_ARG khi đối số rỗng/không phải UTF-8/không đủ chỗ (cấp cap >= len + 65536). */
+int32_t      ime_policy_display_json(const uint8_t *cfg, size_t len, char *out, size_t cap);
 int32_t      ime_suggest(ime_instance *inst, const uint32_t *word, uint32_t word_len,
                          ime_suggest_v1 *out);          /* trả IME_ERR_INTERNAL nếu feature tắt */
 /* Chỉ trả IME_OK khi Ed25519 hợp lệ với data/preset.pub của release. Bản chưa

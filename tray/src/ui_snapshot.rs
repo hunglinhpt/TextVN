@@ -14,11 +14,14 @@ mod win {
     use super::*;
     use windows::core::{s, w};
     use windows::Win32::Foundation::{HWND, RECT};
+    use windows::Win32::Graphics::Dwm::DWMWA_EXTENDED_FRAME_BOUNDS;
     use windows::Win32::Graphics::Gdi::{
         CreateCompatibleBitmap, CreateCompatibleDC, DeleteDC, DeleteObject, GetDC, GetDIBits,
         ReleaseDC, SelectObject, BITMAPINFO, BITMAPINFOHEADER, BI_RGB, DIB_RGB_COLORS, HDC,
     };
-    use windows::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress};
+    use windows::Win32::System::LibraryLoader::{
+        GetModuleHandleW, GetProcAddress, LoadLibraryExW, LOAD_LIBRARY_SEARCH_SYSTEM32,
+    };
     use windows::Win32::UI::WindowsAndMessaging::{
         DispatchMessageW, GetWindowRect, PeekMessageW, TranslateMessage, MSG, PM_REMOVE,
     };
@@ -52,6 +55,13 @@ mod win {
             >(p))
         });
         f.is_some_and(|call| unsafe { call(hwnd, hdc, 2) } != 0)
+    }
+
+    /// Tâm cửa sổ (toạ độ màn hình) — neo Bảng Emoji cùng màn hình với Bảng điều khiển.
+    pub fn center(hwnd: HWND) -> (i32, i32) {
+        let mut rc = RECT::default();
+        let _ = unsafe { GetWindowRect(hwnd, &mut rc) };
+        ((rc.left + rc.right) / 2, (rc.top + rc.bottom) / 2)
     }
 
     /// Chụp một cửa sổ (cả khung) ra BMP 32 bpp.
@@ -101,8 +111,64 @@ mod win {
                 return Err("PrintWindow/GetDIBits thất bại".into());
             }
         }
-        write_bmp(path, w as u32, h as u32, &pixels).map_err(|e| e.to_string())?;
-        Ok((w as u32, h as u32))
+        let (vw, vh, pixels) = crop_to_visible(hwnd, rc, pixels);
+        write_bmp(path, vw, vh, &pixels).map_err(|e| e.to_string())?;
+        Ok((vw, vh))
+    }
+
+    /// `DwmGetWindowAttribute(DWMWA_EXTENDED_FRAME_BOUNDS)` nạp lười từ System32 (E66: `TextVN.exe` không
+    /// được liên kết tĩnh `dwmapi.dll`).
+    fn dwm_frame_bounds(hwnd: HWND, out: &mut RECT) -> bool {
+        type FnType = unsafe extern "system" fn(HWND, u32, *mut core::ffi::c_void, u32) -> i32;
+        static FN: std::sync::OnceLock<Option<FnType>> = std::sync::OnceLock::new();
+        let Some(f) = *FN.get_or_init(|| unsafe {
+            let h = LoadLibraryExW(w!("dwmapi.dll"), None, LOAD_LIBRARY_SEARCH_SYSTEM32).ok()?;
+            let p = GetProcAddress(h, s!("DwmGetWindowAttribute"))?;
+            Some(std::mem::transmute::<
+                unsafe extern "system" fn() -> isize,
+                FnType,
+            >(p))
+        }) else {
+            return false;
+        };
+        let hr = unsafe {
+            f(
+                hwnd,
+                DWMWA_EXTENDED_FRAME_BOUNDS.0 as u32,
+                (out as *mut RECT).cast(),
+                std::mem::size_of::<RECT>() as u32,
+            )
+        };
+        hr >= 0
+    }
+
+    /// Bỏ viền vô hình (resize border) của cửa sổ có khung: `PrintWindow` vẽ nó thành dải đen ở mép ảnh
+    /// (ảnh tài liệu). Cùng cách với `adapters/windows-tsf/examples/doc_snapshot.rs`.
+    fn crop_to_visible(hwnd: HWND, rc: RECT, px: Vec<u8>) -> (u32, u32, Vec<u8>) {
+        let (w, h) = ((rc.right - rc.left) as u32, (rc.bottom - rc.top) as u32);
+        let mut vis = RECT::default();
+        let got = dwm_frame_bounds(hwnd, &mut vis);
+        let inside = vis.left >= rc.left
+            && vis.top >= rc.top
+            && vis.right <= rc.right
+            && vis.bottom <= rc.bottom
+            && vis.right > vis.left
+            && vis.bottom > vis.top;
+        if !got || !inside || vis == rc {
+            return (w, h, px);
+        }
+        let sw = w as usize;
+        let (vw, vh) = (
+            (vis.right - vis.left) as usize,
+            (vis.bottom - vis.top) as usize,
+        );
+        let (ox, oy) = ((vis.left - rc.left) as usize, (vis.top - rc.top) as usize);
+        let mut out = Vec::with_capacity(vw * vh * 4);
+        for y in 0..vh {
+            let s = ((oy + y) * sw + ox) * 4;
+            out.extend_from_slice(&px[s..s + vw * 4]);
+        }
+        (vw as u32, vh as u32, out)
     }
 }
 
@@ -164,7 +230,8 @@ pub fn run(out_dir: &Path) -> i32 {
         crate::settings_dialog::snapshot_words_select_tab(words, 1);
         win::pump(400);
         save("words-tab1-english", words);
-        crate::emoji_popup::toggle_tray_emoji_popup();
+        let (cx, cy) = win::center(main);
+        crate::emoji_popup::snapshot_open_browser_at(cx, cy);
         win::pump(700);
         if let Some(h) = crate::emoji_popup::snapshot_popup_hwnd() {
             save("emoji-browser", h);

@@ -315,3 +315,9 @@
 | E154 | project-common-errors | `test:session/src/emoji.rs::e154_duong_app_tam_khong_tra_caret_dung_caret_gan_nhat` · `test:session/src/emoji.rs::e154_am_khong_co_caret_tin_cay_thi_khong_hien` · `test:core/tests/emoji_shortcode_qa108.rs::qa108_am_khong_con_shortcode_danh_so_hang_loat` · `test:core/tests/emoji_shortcode_qa108.rs::qa108_am_emoticon_dung_nghia` |
 | E155 | project-common-errors | `test:xtask/src/preflight.rs::e155_preflight_gioi_han_luong_bien_dich_tren_may_dev` · `gate:xtask/src/preflight.rs` |
 | E156 | project-common-errors | `test:core/tests/emoji_search_vi_e156.rs::e156_duong_moi_emoji_tim_duoc_bang_tu_khoa_viet_dau_tien` · `test:core/tests/emoji_search_vi_e156.rs::e156_am_chu_thich_khong_lap_cum_khong_thuc_the_xml` · `test:core/tests/emoji_search_vi_e156.rs::e156_bien_chuoi_tim_kiem_co_tran` |
+| E157 | project-common-errors | `test:xtask/src/preflight.rs::e157_preflight_chan_target_dung_chung_giua_worktree` · `gate:xtask/src/preflight.rs` |
+| E158 | project-common-errors | `test:adapters/windows-tsf/src/emoji_picker.rs::e158_bang_noi_do_dpi_tai_diem_neo` · `test:tray/src/emoji_popup.rs::e158_bang_emoji_khay_do_dpi_tai_con_tro` |
+| E159 | project-common-errors | `test:core/tests/doc_images.rs::e159_tai_lieu_co_anh_va_anh_ton_tai` · `test:core/tests/doc_images.rs::e159_readme_vi_en_cung_bo_anh` · `test:core/tests/doc_images.rs::e159_khong_anh_thua_va_khong_qua_nang` |
+| E160 | project-common-errors | `test:core/tests/emoji_detail_e160.rs::e160_duong_chu_thich_en_la_ten_chuan` · `test:core/tests/emoji_detail_e160.rs::e160_am_chuoi_giao_dien_khong_co_backtick` · `test:core/tests/emoji_detail_e160.rs::e160_bien_moi_emoji_co_chu_thich_en_doc_duoc` |
+| E161 | project-common-errors | `test:core/tests/doc_style_vi.rs::e161_tai_lieu_khong_dung_dai_tu_no` · `test:core/tests/doc_style_vi.rs::e161_bo_bat_dai_tu_am_va_bien` |
+| E162 | project-common-errors | `gate:xtask/src/preflight.rs` · `gate:xtask/src/win_tools.rs` |

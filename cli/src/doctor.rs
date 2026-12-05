@@ -229,6 +229,44 @@ pub fn collect_report() -> DoctorReport {
         }
     }
 
+    // ENT-POLICY-1: chính sách quản trị toàn máy — báo trong dòng `config` (mọi định dạng đầu ra).
+    let policy_path = textvn_config::policy::machine_policy_path()
+        .map(|p| p.display().to_string())
+        .unwrap_or_default();
+    match textvn_config::policy::check_machine_policy() {
+        Ok(None) => {}
+        Ok(Some(pol)) => {
+            let keys = pol.locked_keys();
+            config_status = format!(
+                "{config_status} · chính sách quản trị: {} mục khoá{}{}",
+                keys.len(),
+                if keys.is_empty() {
+                    String::new()
+                } else {
+                    format!(" ({})", keys.join(", "))
+                },
+                if pol.defaults.is_empty() {
+                    ""
+                } else {
+                    " + giá trị mặc định công ty"
+                }
+            );
+        }
+        Err(e) => {
+            let msg = format!("Tệp chính sách quản trị {policy_path} không dùng được ({e:?})");
+            problems.push(msg.clone());
+            diagnostics.push(DiagnosticItem {
+                code: "W_POLICY_INVALID",
+                severity: "warning",
+                category: "config",
+                message: msg,
+                suggestion: "Quản trị viên kiểm tra policy.json: JSON hợp lệ, \"policy_version\": 1, \"locked\"/\"defaults\" là object, giá trị đúng config.v1. Trong lúc đó TextVN bỏ qua chính sách.".into(),
+            });
+            config_status =
+                format!("{config_status} · chính sách quản trị: LỖI ({e:?}) → đang bỏ qua");
+        }
+    }
+
     // data/ nằm cạnh exe (bản cài/portable) hoặc cạnh cwd (cargo run từ gốc
     // repo) — trước đây chỉ nhìn cwd nên chạy doctor từ thư mục khác luôn
     // báo thiếu dù bản cài có đủ (audit 2026-10-01 m5).

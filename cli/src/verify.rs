@@ -405,6 +405,10 @@ fn abi_exports() -> Vec<&'static str> {
         "ime_emoji_ghost_hint",
         "ime_convert_selection",
         "ime_reload_config",
+        // ENT-POLICY-1: chính sách quản trị doanh nghiệp (khai báo ngay sau ime_reload_config trong header).
+        "ime_policy_locked_keys",
+        "ime_policy_is_locked",
+        "ime_policy_display_json",
         "ime_suggest",
         "ime_appdb_verify",
         "ime_strategy_resolve",

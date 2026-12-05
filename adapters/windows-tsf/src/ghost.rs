@@ -169,6 +169,12 @@ impl GhostText {
     }
 
     /// Ẩn + bỏ chữ (không giữ gợi ý trong RAM lâu hơn cần — S2).
+    /// Ảnh tài liệu (`examples/doc_snapshot.rs`): cửa sổ đã tạo, nếu có.
+    pub fn hwnd(&self) -> Option<HWND> {
+        let h = self.hwnd.get();
+        (!h.0.is_null()).then_some(h)
+    }
+
     pub fn hide(&self) {
         STATE.with(|cell| cell.borrow_mut().take());
         let hwnd = self.hwnd.get();

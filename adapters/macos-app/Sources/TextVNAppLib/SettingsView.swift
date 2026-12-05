@@ -280,6 +280,7 @@ public struct SettingsView: View {
                             Text(UiStrings.charsetLabels[3]).tag("vni_windows")
                         }
                         .labelsHidden()
+                        .policyLocked("output_charset")
                         .frame(maxWidth: .infinity)
                         .onChange(of: store.config.output_charset) { _ in persistAndNotify() }
                     }
@@ -296,6 +297,7 @@ public struct SettingsView: View {
                             Text(UiStrings.methodLabels[3]).tag("simple_telex")
                         }
                         .labelsHidden()
+                        .policyLocked("method")
                         .frame(maxWidth: .infinity)
                         .onChange(of: store.config.method) { _ in persistAndNotify() }
                     }
@@ -388,25 +390,33 @@ public struct SettingsView: View {
                                 )
                             )
                             Toggle("Khôi phục từ tiếng Anh khi gõ sai", isOn: $store.config.auto_restore_english)
+                                .policyLocked("auto_restore_english")
                                 .onChange(of: store.config.auto_restore_english) { _ in persistAndNotify() }
                             Toggle("Đặt dấu tự do", isOn: $store.config.free_marking)
+                                .policyLocked("free_marking")
                                 .onChange(of: store.config.free_marking) { _ in persistAndNotify() }
                             Toggle("Tự viết hoa chữ đầu câu", isOn: $store.config.auto_capitalize)
+                                .policyLocked("auto_capitalize")
                                 .onChange(of: store.config.auto_capitalize) { _ in persistAndNotify() }
                             Toggle("Quick Telex (cc→ch, nn→ng…)", isOn: $store.config.quick_telex)
+                                .policyLocked("quick_telex")
                                 .onChange(of: store.config.quick_telex) { _ in persistAndNotify() }
                             // P6 (parity Windows/Linux): dự đoán văn bản opt-in —
                             // trước 0.2.50 thiếu toggle này làm dự đoán KHÔNG THỂ bật.
                             Toggle("Gợi ý hoàn tất từ (Tab / Ctrl+Space)", isOn: $store.config.suggest.enabled)
+                                .policyLocked("suggest.enabled")
                             Toggle(UiStrings.chkEmojiInline, isOn: $store.config.suggest.emojiInline)
+                                .policyLocked("suggest.emoji_inline")
                                 .onChange(of: store.config.suggest.enabled) { _ in persistAndNotify() }
                             // P11: Math & Science (mặc định TẮT — math.enabled). Cùng nguồn với
                             // menu bar (configStore.config.math.enabled) nên 2 UI luôn khớp.
                             Toggle("Math & Science", isOn: $store.config.math.enabled)
+                                .policyLocked("math.enabled")
                                 .onChange(of: store.config.math.enabled) { _ in persistAndNotify() }
                                 .help("Gõ ký hiệu & công thức khoa học (leader `, lệnh \\can \\ps, Smart Paste). Mặc định TẮT, gõ thường không đổi.")
                             HStack {
                                 Toggle("Gõ tắt cả khi tắt tiếng Việt", isOn: $store.config.allow_macro_when_vi_off)
+                                    .policyLocked("allow_macro_when_vi_off")
                                     .onChange(of: store.config.allow_macro_when_vi_off) { _ in persistAndNotify() }
                                 Spacer()
                                 // UI-MERGE (P0-11 §4 phương án A): MỘT nút mở MỘT sheet 2 tab.
@@ -436,6 +446,7 @@ public struct SettingsView: View {
                                     persistAndNotify()
                                 }
                             }
+                            .policyLocked("diacritic_style")
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.vertical, 4)
@@ -454,6 +465,7 @@ public struct SettingsView: View {
                                     Text(UiStrings.assistModeLabels[2]).tag("autocorrect")
                                 }
                                 .labelsHidden()
+                                .policyLocked("assist.mode")
                                 .frame(maxWidth: .infinity)
                                 .onChange(of: store.config.assist.mode) { newMode in
                                     // Một lựa chọn duy nhất (0.2.75): "Tự sửa lỗi an toàn" luôn sửa ở mức an toàn;
@@ -476,6 +488,7 @@ public struct SettingsView: View {
                                         persistAndNotify()
                                     }
                                 ))
+                                    .policyLocked("style_profile.enabled")
                                 Spacer()
                                 Button {
                                     activeAlert = .clearLearned
@@ -497,6 +510,7 @@ public struct SettingsView: View {
                     GroupBox(label: Text("Hệ thống").font(.system(size: 12, weight: .semibold))) {
                         VStack(alignment: .leading, spacing: 6) {
                             Toggle("Bật hội thoại này khi khởi động", isOn: $store.config.show_dialog_on_startup)
+                                .policyLocked("show_dialog_on_startup")
                                 .onChange(of: store.config.show_dialog_on_startup) { _ in persistAndNotify() }
                             Toggle("Khởi động cùng OS", isOn: $store.config.autostart)
                                 .onChange(of: store.config.autostart) { newValue in

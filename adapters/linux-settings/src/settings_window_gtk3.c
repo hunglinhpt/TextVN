@@ -12,6 +12,7 @@
 #include <string.h>
 
 #include "textvn_settings.h"
+#include "textvn_ffi.h"
 #include "ui_strings_generated.h"
 
 #ifndef TEXTVN_VERSION
@@ -379,6 +380,45 @@ static void set_active(GtkWidget *chk, int value) {
     gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(chk), value ? TRUE : FALSE);
 }
 
+/* ENT-POLICY-1: mục bị chính sách quản trị toàn máy khoá ⇒ làm mờ + chú thích; luật khoá MỘT nguồn trong
+ * Rust (`ime_policy_is_locked`, G22). Bộ gõ luôn áp chính sách khi nạp cấu hình; ở đây chỉ hiển thị. */
+static void apply_policy_locks(TvWin *w) {
+    struct {
+        GtkWidget *widget;
+        const char *key;
+    } map[] = {
+        {w->dd_method, "method"},
+        {w->dd_charset, "output_charset"},
+        {w->dd_assist_mode, "assist.mode"},
+        {w->rad_new, "diacritic_style"},
+        {w->rad_old, "diacritic_style"},
+        {w->chk_restore, "auto_restore_english"},
+        {w->chk_free, "free_marking"},
+        {w->chk_capitalize, "auto_capitalize"},
+        {w->chk_quick, "quick_telex"},
+        {w->chk_macro_off, "allow_macro_when_vi_off"},
+        {w->chk_suggest, "suggest.enabled"},
+        {w->chk_emoji_inline, "suggest.emoji_inline"},
+        {w->chk_math, "math.enabled"},
+        {w->chk_style, "style_profile.enabled"},
+    };
+    gboolean any = FALSE;
+    for (size_t i = 0; i < sizeof(map) / sizeof(map[0]); i++) {
+        if (map[i].widget && ime_policy_is_locked(map[i].key) == 1) {
+            gtk_widget_set_sensitive(map[i].widget, FALSE);
+            gtk_widget_set_tooltip_text(map[i].widget, TV_UI_POLICY_LOCKED_TOOLTIP);
+            any = TRUE;
+        }
+    }
+    if (any) {
+        gchar *lower = g_utf8_strdown(TV_UI_POLICY_LOCKED_TOOLTIP, -1);
+        gchar *title = g_strdup_printf("TextVN - Bảng điều khiển (%s)", lower);
+        gtk_window_set_title(GTK_WINDOW(w->window), title);
+        g_free(title);
+        g_free(lower);
+    }
+}
+
 static void populate(TvWin *w) {
     tv_snapshot s;
     tv_snapshot_load(&s, &w->paths);
@@ -417,6 +457,7 @@ static void populate(TvWin *w) {
                                                          s.rsi_chars_saved || s.rsi_rate_pct ||
                                                          s.rsi_sel_fixes);
     }
+    apply_policy_locks(w);
     w->updating = FALSE;
 }
 

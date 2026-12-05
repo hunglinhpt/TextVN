@@ -33,6 +33,11 @@
   </provides>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.2.109" date="2026-12-05">
+      <description>
+        <p>Organisations can now set shared settings for every computer with one policy file (/etc/textvn/policy.json on Linux): lock options such as the typing method or self-learning, or set defaults that staff can still change. Locked options are greyed out in the settings window, a broken policy file is ignored so typing keeps working, and "textvn doctor" lists what is locked. A new deployment guide covers Ansible, Puppet and Salt. The Emoji panel caption now shows each emoji's standard English name, and the user guide and README include screenshots.</p>
+      </description>
+    </release>
     <release version="0.2.108" date="2026-12-05">
       <description>
         <p>Searching emoji with Vietnamese keywords works again for every emoji (in 0.2.107, 83 emoji could not be found by their main Vietnamese keyword), and the emoji panel captions no longer repeat words or show raw "&amp;quot;" text. The tray wakes the CPU less often while idle, and on multi-user Windows servers it no longer retries a busy pipe twenty times a second. About 650 lines of unused code were removed after a full system review.</p>

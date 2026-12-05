@@ -15,6 +15,9 @@ nội bộ.
 ## 2. Nên
 
 - Câu ngắn, chủ ngữ rõ, gọi người đọc là "bạn". Một ý một câu.
+- **Không dùng đại từ `nó`** (chủ repo 2026-12-05): gọi đúng tên đối tượng — "bộ gõ", "TextVN", "trợ lý",
+  "tính năng này", "bảng này", "tệp này". Rõ nghĩa và lịch sự với người đọc. Ngoại lệ duy nhất: câu ví dụ
+  đặt trong mã (dữ liệu kiểm thử như `Nó đi đi học`). Gate `core/tests/doc_style_vi.rs`.
 - Mỗi tính năng có **một ví dụ thật**: gõ gì → ra gì (`tieengs` → `tiếng`, `sort` + Ctrl → `sort`).
 - Nói rõ **mặc định bật hay tắt** và **bật ở đâu** (tên nút đúng như trên giao diện).
 - Số liệu chỉ dùng số đã đo, kèm đo trên cái gì ("tiết kiệm 12,5 % số phím trên bộ câu văn phòng
@@ -26,14 +29,20 @@ nội bộ.
   `tray/src/settings_dialog.rs`, `tray/src/menu.rs`).
 - Tiếng Anh viết như người bản ngữ viết tài liệu sản phẩm, không dịch từng chữ; cấu trúc và số
   liệu khớp 1:1 với phần tiếng Việt (G18).
+- **Có ảnh giao diện thật** (chủ repo 2026-12-05): README, hướng dẫn sử dụng, hướng dẫn doanh nghiệp đặt ảnh
+  ngay dưới đoạn mở đầu của tính năng. Ảnh nằm trong `docs/images/`, sinh bằng
+  `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/doc-images.ps1` (cấu hình mặc định + câu mẫu,
+  không có dữ liệu người dùng). Giao diện đổi ⇒ chạy lại trước khi phát hành; không để ảnh cũ. Viết
+  `<img src="…" width="…" alt="…">` với `width` = nửa chiều rộng ảnh (ảnh chụp ở 200 %) và `alt` tả đúng
+  nội dung. README VI và EN dùng cùng bộ ảnh (gate `core/tests/doc_images.rs`).
 
 ## 3. Tránh
 
 | Tránh | Vì sao | Viết thay bằng |
 |---|---|---|
-| "tuyệt đối", "triệt tiêu hoàn toàn", "đột phá", "vượt trội cốt lõi", "siêu tốc", "hoàn hảo", "thế hệ mới" lặp lại | giọng quảng cáo, người đọc không tin | mô tả việc nó làm + ví dụ |
+| "tuyệt đối", "triệt tiêu hoàn toàn", "đột phá", "vượt trội cốt lõi", "siêu tốc", "hoàn hảo", "thế hệ mới" lặp lại | giọng quảng cáo, người đọc không tin | mô tả việc tính năng làm + ví dụ |
 | Mã nội bộ trong câu văn: `E148`, `G8`, `SF-23`, `P7`, `RSI-4`, `QA-106` | người dùng không tra được | bỏ; CHANGELOG để mã trong ngoặc ở **cuối** dòng nếu cần tra |
-| Tên tệp/biến/hàm khi người dùng không cần gõ hay mở nó: `TF_LS_NONE`, `textvn-session`, `suggest.emoji_inline` | lộ ruột, khó đọc | tên tính năng trên giao diện |
+| Tên tệp/biến/hàm khi người dùng không cần gõ hay mở chúng: `TF_LS_NONE`, `textvn-session`, `suggest.emoji_inline` | lộ ruột, khó đọc | tên tính năng trên giao diện |
 | In đậm cả câu, in đậm dày đặc | không còn gì nổi bật | in đậm tối đa 1–2 cụm mỗi đoạn |
 | Câu dài nối bằng nhiều dấu `·`, `—`, `;` | khó theo dõi | tách câu, hoặc gạch đầu dòng |
 | "Mới ở 0.2.83", "bản sau 0.2.47" trong hướng dẫn sử dụng | hướng dẫn mô tả bản hiện tại | chỉ ghi mốc phiên bản khi người dùng bản cũ cần biết |

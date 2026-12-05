@@ -662,7 +662,8 @@ public struct TextVNConfig: Codable, Equatable {
     public static func read(from url: URL? = nil) -> Result<TextVNConfig, LoadError> {
         let fileURL = url ?? defaultConfigURL()
         guard let data = try? Data(contentsOf: fileURL) else { return .failure(.missing) }
-        guard let cfg = try? JSONDecoder().decode(TextVNConfig.self, from: data) else {
+        // ENT-POLICY-1: hiện giá trị bị chính sách quản trị khoá (một nguồn trong Rust).
+        guard let cfg = try? JSONDecoder().decode(TextVNConfig.self, from: PolicyLock.displayData(data)) else {
             return .failure(.corrupt)
         }
         return .success(cfg)

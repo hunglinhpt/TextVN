@@ -471,7 +471,7 @@ impl ThreadState {
         self.engine.reload_config(bytes)?;
         if let Some(cfg) = std::str::from_utf8(bytes)
             .ok()
-            .and_then(|s| textvn_config::parse_config(s).ok())
+            .and_then(|s| textvn_config::policy::effective_config(Some(s)).ok())
         {
             self.macro_when_off = cfg.allow_macro_when_vi_off;
             self.suggest_enabled = cfg.suggest.enabled;

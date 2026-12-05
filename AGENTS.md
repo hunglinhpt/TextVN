@@ -21,7 +21,8 @@
    UI, UX, hiệu năng…) · audit phát hành 5 góc nhìn. Review/DoD thiếu bằng chứng = chưa xong.
 5. **`docs/10-shared/DOC-STYLE.md`** — sửa README, CHANGELOG, hướng dẫn sử dụng, Troubleshooting: viết cho
    người dùng (ví dụ gõ gì ra gì, mặc định bật/tắt, tên nút đúng giao diện), không mã nội bộ giữa câu,
-   không giọng quảng cáo (chủ repo 2026-12-05).
+   không giọng quảng cáo (chủ repo 2026-12-05). **Tài liệu tính năng phải có ảnh giao diện hiện tại**
+   (`scripts/doc-images.ps1` → `docs/images/`, gate `core/tests/doc_images.rs`).
 
 ## 1. Luật không được phá (vi phạm = task chưa xong)
 

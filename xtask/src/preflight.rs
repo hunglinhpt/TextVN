@@ -262,6 +262,12 @@ const STEPS: &[Step] = &[
         optional: false,
     },
     Step {
+        name: "pe-imports",
+        guards: "E66/E162 (Windows): TextVN.exe / textvn-cli / hook / DLL bộ gõ không link tĩnh d2d1/dwrite/dwmapi, không cần VC++ runtime — trước chỉ job đóng gói CI bắt (0.2.109: DwmGetWindowAttribute gọi thẳng); ngoài Windows SKIP",
+        argv: &["cargo", "run", "-q", "-p", "xtask", "--", "pe-imports-dev"],
+        optional: false,
+    },
+    Step {
         name: "ascii-ps1",
         guards: ".ps1 ASCII-only (G7/A5, E32) — PowerShell 5.1 đọc ANSI, ký tự ngoài ASCII phá cú pháp (sự cố test-portable.ps1 2026-10-03)",
         argv: &["cargo", "run", "-q", "-p", "xtask", "--", "ascii-ps1"],
@@ -394,6 +400,31 @@ pub fn local_build_jobs(ci: Option<&str>, existing: Option<&str>) -> Option<&'st
     local_time_scale(ci, existing).map(|_| "2")
 }
 
+/// E157: `target` có nằm NGOÀI `repo` không (đường dẫn tương đối = trong repo). So sánh không phân biệt
+/// hoa thường và dấu `\`/`/` (Windows), bỏ tiền tố `\\?\`.
+#[must_use]
+pub fn target_dir_outside_repo(target: &std::path::Path, repo: &std::path::Path) -> bool {
+    // Tuyệt đối theo MỌI OS (test chạy cả trên Linux/macOS CI): `/…`, `\\…`, `\\?\…` hoặc ổ đĩa `X:`.
+    // `Path::is_relative` coi `D:/…` là tương đối trên Linux ⇒ không dùng.
+    let raw = target.to_string_lossy();
+    let b = raw.as_bytes();
+    let absolute = raw.starts_with('/')
+        || raw.starts_with('\\')
+        || (b.len() >= 2 && b[0].is_ascii_alphabetic() && b[1] == b':');
+    if !absolute {
+        return false;
+    }
+    let norm = |p: &std::path::Path| {
+        let s = p.to_string_lossy().replace('\\', "/").to_lowercase();
+        let s = s
+            .trim_start_matches("//?/")
+            .trim_end_matches('/')
+            .to_string();
+        format!("{s}/")
+    };
+    !norm(target).starts_with(&norm(repo))
+}
+
 /// E97: bước perf build bench rồi chạy THẲNG binary (không qua `cargo run` — trên máy dev Windows,
 /// cùng một binary chạy qua `cargo run` đo `ime_key` p50 725–750 ns, chạy thẳng 587 ns; commit chỉ
 /// sửa board.jsonl cũng nhảy 587 → 1412 ns). Nhiễu chỉ làm số TĂNG, hồi quy thật thì lần đo nào cũng
@@ -433,6 +464,23 @@ fn run_perf_check(baseline: &str) -> std::io::Result<std::process::ExitStatus> {
 
 pub fn run() -> Result<(), String> {
     println!("preflight — mirror các gate CI, chạy trước khi commit/tag");
+
+    // E157: thư mục build ngoài repo (dùng chung với worktree khác) ⇒ cargo có thể dùng lại binary
+    // build từ MÃ NGUỒN của worktree kia (fingerprint nhớ đường dẫn nguồn cũ) ⇒ "xanh" giả.
+    if let (Some(target), Ok(repo)) = (
+        std::env::var_os("CARGO_TARGET_DIR"),
+        std::env::current_dir(),
+    ) {
+        if target_dir_outside_repo(std::path::Path::new(&target), &repo) {
+            return Err(format!(
+                "E157: CARGO_TARGET_DIR={} nằm ngoài repo {} — dùng chung thư mục build giữa các \
+                 worktree làm preflight chạy nhầm mã của worktree khác. Bỏ biến này (dùng target/ \
+                 của chính worktree) rồi chạy lại.",
+                std::path::Path::new(&target).display(),
+                repo.display()
+            ));
+        }
+    }
     println!("(không pipe, fail-fast; working tree = những gì CI sẽ thấy)\n");
 
     let perf_baseline = baseline_path_for(
@@ -530,6 +578,39 @@ pub fn run() -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// E157 dương: target trong repo (mặc định `target/`, đường tương đối, khác hoa thường) ⇒ cho chạy.
+    /// âm: target của worktree khác ⇒ chặn; biên: tiền tố trùng tên (`TextVN-doc` vs `TextVN`) không lọt.
+    #[test]
+    fn e157_preflight_chan_target_dung_chung_giua_worktree() {
+        use std::path::Path;
+        let repo = Path::new("D:/AppAI/TextVN-a108");
+        assert!(!target_dir_outside_repo(Path::new("target"), repo));
+        assert!(!target_dir_outside_repo(
+            Path::new("D:/AppAI/TextVN-a108/target"),
+            repo
+        ));
+        assert!(!target_dir_outside_repo(
+            Path::new(r"d:\appai\textvn-a108\target"),
+            repo
+        ));
+        assert!(!target_dir_outside_repo(
+            Path::new(r"\\?\D:\AppAI\TextVN-a108\target"),
+            Path::new(r"D:\AppAI\TextVN-a108")
+        ));
+        assert!(target_dir_outside_repo(
+            Path::new("D:/AppAI/TextVN-doc/target"),
+            repo
+        ));
+        assert!(target_dir_outside_repo(
+            Path::new("D:/AppAI/TextVN/target"),
+            Path::new("D:/AppAI/TextVN-doc")
+        ));
+        assert!(target_dir_outside_repo(
+            Path::new("D:/AppAI/TextVN-doc2/target"),
+            Path::new("D:/AppAI/TextVN-doc")
+        ));
+    }
 
     #[test]
     fn e155_preflight_gioi_han_luong_bien_dich_tren_may_dev() {

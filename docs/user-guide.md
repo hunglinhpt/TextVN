@@ -53,7 +53,7 @@ Store không bao giờ tự xin quyền admin. Cách xử lý:
 2. Nếu vẫn bị từ chối, cài bản `-machine.exe` (cho cả máy).
 
 Đừng chạy `textvn-cli.exe` của bản giải nén bằng quyền admin. Vì an toàn, TextVN chỉ đăng ký cho cả máy
-khi chính nó nằm trong Program Files.
+khi chính tệp `textvn-cli.exe` nằm trong Program Files.
 
 **Gỡ cài đặt.** Bản cài và bản Store: Settings → Apps → TextVN → Uninstall. Bản giải nén: chuột phải
 `uninstall.ps1` → *Run with PowerShell* (script chỉ xoá đúng tệp của TextVN). Mục **Gỡ cài đặt** trên
@@ -278,6 +278,8 @@ Mở Bảng điều khiển:
 
 Mọi thay đổi có hiệu lực ngay, không cần khởi động lại.
 
+<p><img src="images/bang-dieu-khien.png" width="602" alt="Bảng điều khiển TextVN trên Windows"></p>
+
 | Nhóm | Tuỳ chọn | Mặc định |
 |---|---|---|
 | Điều khiển | Bảng mã · Kiểu gõ · Bật gõ tiếng Việt · Dấu mới / Dấu cũ | Unicode dựng sẵn · Telex · bật · Dấu cũ |
@@ -314,8 +316,10 @@ có thêm mục bật lại cho ứng dụng đó.
 
 ## 6. Gợi ý từ và cụm từ
 
-Tính năng này **mặc định tắt**, để phím Tab giữ nguyên việc nó đang làm trong ứng dụng của bạn. Bật ở
+Tính năng này **mặc định tắt**, để phím Tab giữ nguyên chức năng vốn có trong ứng dụng của bạn. Bật ở
 Bảng điều khiển → Tùy chọn gõ → **Gợi ý hoàn tất từ (Tab / Ctrl+Space)**.
+
+<p><img src="images/goi-y-chu-mo.png" width="733" alt="Gõ phát, chữ mờ triển hiện sau con trỏ; nhấn Tab để nhận"></p>
 
 Khi đã bật, phần TextVN định gợi ý hiện thành **chữ mờ** ngay sau con trỏ. Nhấn **Tab** để nhận. Gõ tiếp
 thì chữ mờ biến mất. Chữ mờ chỉ là hình vẽ, không bao giờ lọt vào văn bản nếu bạn không nhấn Tab.
@@ -361,9 +365,11 @@ có số). Nút **Xóa dữ liệu đã học** xoá hết, không hoàn tác đ
 Trợ lý kiểm tra cả câu tiếng Việt lẫn tiếng Anh, kể cả câu trộn kiểu *"vui lòng check lại file report
 nhé"*. Mọi thứ chạy trên máy bạn: không gửi chữ đi đâu, không ghi nội dung vào log.
 
+<p><img src="images/tro-ly-ngu-phap.png" width="720" alt="Bảng Trợ lý báo 2 lỗi: chềt thành chết, lặp từ họp họp"></p>
+
 **Chế độ** (Bảng điều khiển → Trợ lý ngữ pháp → Chế độ; Windows còn có công tắc nhanh trên menu khay):
 
-| Chế độ | Việc nó làm |
+| Chế độ | Trợ lý làm gì |
 |---|---|
 | Tắt | Không kiểm tra ngữ pháp và chính tả |
 | **Chỉ gợi ý** (mặc định) | Dừng gõ khoảng một giây: hiện lỗi và gợi ý, bạn tự chọn sửa |
@@ -432,7 +438,7 @@ thì Trợ lý không sửa gì.
 Xin đừng dán nội dung câu riêng tư vào báo lỗi.
 
 > Alt + Space không phải phím của TextVN. Tổ hợp này thuộc menu cửa sổ của Windows và các trình khởi chạy
-> (PowerToys Run, Copilot…), nên TextVN không bao giờ giữ nó.
+> (PowerToys Run, Copilot…), nên TextVN không bao giờ giữ tổ hợp phím này.
 
 ---
 
@@ -440,6 +446,8 @@ Xin đừng dán nội dung câu riêng tư vào báo lỗi.
 
 **Gõ `:` để có gợi ý.** Gõ dấu hai chấm rồi vài chữ của từ khoá (`:cuoi`, `:tim`, `:fire`, `:camon`).
 Danh sách tối đa 9 emoji hiện ngay dưới con trỏ.
+
+<p><img src="images/emoji-khi-go.png" width="733" alt="Gõ :pa hiện danh sách emoji"> <img src="images/bang-emoji.png" width="410" alt="Bảng Emoji mở bằng Ctrl+Alt+E"></p>
 
 - ↑/↓ để chọn, **Enter** hoặc **Tab** để chèn, **Esc** để đóng. Bấm chuột cũng được.
 - Gõ đủ shortcode như `:smile:` thì tự thành 😄.
@@ -462,6 +470,8 @@ Danh sách đầy đủ mọi emoji và shortcode: [EMOJI_GUIDE.md](EMOJI_GUIDE.
 
 Bảng điều khiển → **Gõ tắt & Từ điển...** mở một cửa sổ có hai tab. Bấm **Lưu** một lần là lưu cả hai.
 
+<p><img src="images/go-tat.png" width="602" alt="Thẻ Gõ tắt"> <img src="images/tu-dien-en.png" width="602" alt="Thẻ Từ điển EN"></p>
+
 **Tab Gõ tắt** — mỗi dòng một mục:
 
 ```
@@ -482,7 +492,7 @@ dc = Địa chỉ:\n123 Lê Lợi
 - Muốn gõ tắt hoạt động cả khi đang tắt tiếng Việt: chọn *Gõ tắt cả khi tắt tiếng Việt*.
 
 **Tab Từ điển EN** — mỗi dòng một từ tiếng Anh luôn được giữ nguyên khi gõ, ví dụ `text`, `cow`, `API`.
-Từ ở đây thắng mọi phỏng đoán của TextVN, kể cả khi nó trùng cách gõ một từ tiếng Việt thông dụng.
+Từ ở đây thắng mọi phỏng đoán của TextVN, kể cả khi từ đó trùng cách gõ một từ tiếng Việt thông dụng.
 
 ---
 
@@ -549,6 +559,13 @@ Khi bật:
 Ba hệ điều hành dùng cùng định dạng ([schema](../schemas/config.v1.schema.json)), nên bạn chép tệp giữa
 các máy được. Bảng điều khiển chỉ sửa đúng mục bạn đổi. Nếu tệp bị hỏng, TextVN giữ lại bản cũ thành
 `config.json.bak`. Gỡ cài đặt không xoá cấu hình.
+
+**Máy công ty.** Nếu một mục trong Bảng điều khiển hiện mờ và tiêu đề cửa sổ ghi *(do quản trị viên
+thiết lập)*, bộ phận IT đã khoá mục đó bằng tệp chính sách. Bạn vẫn đổi được các mục khác. Muốn biết mục
+nào bị khoá: chạy `doctor` (dòng `config`). Hướng dẫn cho quản trị viên:
+[enterprise-deployment.md](enterprise-deployment.md).
+
+<p><img src="images/chinh-sach-khoa.png" width="602" alt="Bảng điều khiển khi công ty khoá một số mục"></p>
 
 ---
 

@@ -597,7 +597,14 @@ fn gen_catalog(
         // khoá tiếng Việt (đứng cuối) bị mất, shortcode dài (0.2.107) càng đẩy ra ngoài. Nay: MỌI từ
         // khoá VI bỏ dấu, bỏ từ trùng, trần `HAY_MAX` theo ranh giới từ.
         let hay = search_hay(&[&sc, &en_kw, &vi_text.replace('|', " ")]);
-        rows.push((cp.clone(), sc, category_of(&cp), vi_kw, en_kw, hay));
+        // `en` CHỈ để hiển thị: tên chuẩn CLDR ("face with tears of joy") thay vì 3 từ khoá đầu theo vần
+        // ("crying face feels" — vô nghĩa ở dòng chú thích Bảng Emoji); không có tên ⇒ từ khoá như cũ.
+        let en_disp = tts
+            .as_deref()
+            .map(|n| xml_unescape(n.trim()).to_lowercase())
+            .filter(|n| !n.is_empty())
+            .unwrap_or(en_kw);
+        rows.push((cp.clone(), sc, category_of(&cp), vi_kw, en_disp, hay));
     }
     // sort theo shortcode để lookup_shortcode có thể binary search (giữ ổn định)
     rows.sort_by(|a, b| a.1.cmp(&b.1).then(a.0.cmp(&b.0)));
@@ -688,12 +695,13 @@ fn gen_emoticons(root: &Path, catalog_src: &str) -> String {
     }
     // độ dài giảm dần để lookup khớp chuỗi dài trước
     rows.sort_by(|a, b| b.0.len().cmp(&a.0.len()).then(a.0.cmp(&b.0)));
+    // Dạng rustfmt (không dấu phẩy thừa trước `)`): `cargo fmt` không sửa tệp sinh ⇒ `--check` không lệch.
     let mut out = String::from("pub static EMOTICONS: &[(&str, &[&str])] = &[");
     for (emo, glyphs) in &rows {
         let lits: Vec<String> = glyphs.iter().map(|g| format!("\"{g}\"")).collect();
         out.push_str(&format!(
             "
-    (\"{emo}\", &[{}],),",
+    (\"{emo}\", &[{}]),",
             lits.join(", ")
         ));
     }
@@ -708,9 +716,15 @@ fn gen_emoticons(root: &Path, catalog_src: &str) -> String {
         "/// EMOJI-2: cac ky tu co the la ky tu CUOI cua mot emoticon (perf gate cho hot path).\npub static EMOTICON_END_CHARS: &[char] = &[{}];\n",
         ends_lit.join(", ")
     ));
+    // Dạng rustfmt: đối số dài hơn `fn_call_width` (60) thì xuống dòng — `cargo fmt` không sửa tệp sinh.
+    let pats = ends_lit.join(" | ");
+    let call = if format!("c, {pats}").len() > 60 {
+        format!("matches!(\n        c,\n        {pats}\n    )")
+    } else {
+        format!("matches!(c, {pats})")
+    };
     out.push_str(&format!(
-        "/// EMOJI-2: gate O(1) cho hot path — `matches!` biên dịch thành jump-table.\npub const fn is_emoticon_end_char(c: char) -> bool {{\n    matches!(c, {})\n}}\n",
-        ends_lit.join(" | ")
+        "/// EMOJI-2: gate O(1) cho hot path — `matches!` biên dịch thành jump-table.\npub const fn is_emoticon_end_char(c: char) -> bool {{\n    {call}\n}}\n"
     ));
     out
 }
