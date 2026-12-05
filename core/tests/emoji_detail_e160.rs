@@ -25,18 +25,34 @@ fn e160_duong_chu_thich_en_la_ten_chuan() {
 
 #[test]
 fn e160_am_chuoi_giao_dien_khong_co_backtick() {
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap();
     let toml = std::fs::read_to_string(root.join("data/ui/strings.toml")).unwrap();
     for line in toml.lines().filter(|l| l.trim_start().starts_with("vi =")) {
-        assert!(!line.contains('`'), "chuỗi giao diện chứa backtick (Markdown thô): {line}");
+        assert!(
+            !line.contains('`'),
+            "chuỗi giao diện chứa backtick (Markdown thô): {line}"
+        );
     }
 }
 
 #[test]
 fn e160_bien_moi_emoji_co_chu_thich_en_doc_duoc() {
     for e in CATALOG.iter() {
-        assert!(!e.en.trim().is_empty(), "{} :{}: thiếu chú thích EN", e.glyph, e.shortcode);
+        assert!(
+            !e.en.trim().is_empty(),
+            "{} :{}: thiếu chú thích EN",
+            e.glyph,
+            e.shortcode
+        );
         assert_eq!(e.en, e.en.to_lowercase(), "{} :{}:", e.glyph, e.shortcode);
-        assert!(!e.en.contains('&'), "{} :{}: thực thể XML: {}", e.glyph, e.shortcode, e.en);
+        assert!(
+            !e.en.contains('&'),
+            "{} :{}: thực thể XML: {}",
+            e.glyph,
+            e.shortcode,
+            e.en
+        );
     }
 }

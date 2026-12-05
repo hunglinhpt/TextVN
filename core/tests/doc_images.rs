@@ -28,7 +28,9 @@ fn image_refs(md: &str) -> Vec<String> {
         let s = &rest[i + 2..];
         let Some(j) = s.find(')') else { break };
         let target = &s[..j];
-        let is_img = rest[..i].rfind("![").is_some_and(|k| !rest[k..i].contains(']'));
+        let is_img = rest[..i]
+            .rfind("![")
+            .is_some_and(|k| !rest[k..i].contains(']'));
         if is_img {
             out.push(target.to_string());
         }
@@ -58,7 +60,11 @@ fn e159_tai_lieu_co_anh_va_anh_ton_tai() {
     for (doc, min) in DOCS {
         let md = read(doc);
         let refs = image_refs(&md);
-        assert!(refs.len() >= *min, "{doc}: cần ≥ {min} ảnh giao diện, có {}", refs.len());
+        assert!(
+            refs.len() >= *min,
+            "{doc}: cần ≥ {min} ảnh giao diện, có {}",
+            refs.len()
+        );
         for r in &refs {
             assert!(resolve(doc, r).is_file(), "{doc}: ảnh không tồn tại: {r}");
         }
@@ -101,7 +107,8 @@ fn e159_khong_anh_thua_va_khong_qua_nang() {
 
 #[test]
 fn e159_bo_doc_duong_dan_anh() {
-    let md = "a <img src=\"images/x.png\" width=\"10\" alt=\"x\"> b ![y](images/y.png) [link](z.md) \
+    let md =
+        "a <img src=\"images/x.png\" width=\"10\" alt=\"x\"> b ![y](images/y.png) [link](z.md) \
               ![w](https://example.com/w.png)";
     assert_eq!(image_refs(md), vec!["images/x.png", "images/y.png"]);
     assert!(image_refs("không có ảnh").is_empty());
