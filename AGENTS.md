@@ -19,6 +19,9 @@
    `specs/project-common-errors.md` — cái đã kiểm chứng + lỗi đã gặp (đừng lặp).
 4. **`docs/10-shared/QUALITY-GATES.md`** (G29) — DoR · DoD · checklist review chuyên gia (nghiệp vụ,
    UI, UX, hiệu năng…) · audit phát hành 5 góc nhìn. Review/DoD thiếu bằng chứng = chưa xong.
+5. **`docs/10-shared/DOC-STYLE.md`** — sửa README, CHANGELOG, hướng dẫn sử dụng, Troubleshooting: viết cho
+   người dùng (ví dụ gõ gì ra gì, mặc định bật/tắt, tên nút đúng giao diện), không mã nội bộ giữa câu,
+   không giọng quảng cáo (chủ repo 2026-12-05).
 
 ## 1. Luật không được phá (vi phạm = task chưa xong)
 
