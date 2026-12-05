@@ -278,13 +278,3 @@ pub fn resolve_output_mode(profile: &AppProfile, current: MathOutputMode) -> Mat
         AppFormatKind::Typst => MathOutputMode::Typst,
     }
 }
-
-/// Wrapper: resolve app with single app_id string
-pub fn resolve_app_by_id(app_id: &str) -> AppCategory {
-    resolve_app(app_id, "", "")
-}
-
-/// Wrapper: resolve output mode with just profile
-pub fn resolve_output_mode_simple(profile: &AppProfile) -> MathOutputMode {
-    resolve_output_mode(profile, MathOutputMode::Normal)
-}

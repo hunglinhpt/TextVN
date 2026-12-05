@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Sua loi tu dong - dung cho Mode 2 ("tu sua ca cau") va de test (P4-0 §4).
 
-use crate::{Issue, Span};
+use crate::Issue;
 
 /// Cach sua mot loi. Offset la **ky tu Unicode** (char).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -170,15 +170,10 @@ pub fn plan_sentence_fix(text: &str, issues: &[Issue]) -> Option<SentenceFixPlan
     })
 }
 
-/// Do dai span theo ky tu Unicode.
-pub fn span_len(span: Span) -> usize {
-    span.end - span.start
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{check, IssueKind};
+    use crate::{check, IssueKind, Span};
 
     #[test]
     fn sua_lap_tu() {

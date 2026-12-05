@@ -31,11 +31,6 @@ use textvn_ipc::sandbox::{open_tray_pipe, PipeOpen};
 use textvn_ipc::{decode_exact_frame, encode_frame, Message, MAX_FRAME_BYTES};
 use windows::Win32::System::Pipes::WaitNamedPipeW;
 
-/// Vòng 16 (audit A7): pipe phiên (server cùng phiên) trước, legacy sau.
-pub fn pipe_name_candidates() -> [String; 2] {
-    textvn_ipc::candidate_pipe_names()
-}
-
 /// Nối tray (pipe phiên → tên cũ → pipe sandbox khi bị từ chối quyền), đã xác thực server.
 /// Trả `(pipe, sandboxed)`; `None` = tray không chạy / bận / server giả.
 fn connect_tray() -> Option<(std::fs::File, bool)> {
@@ -162,10 +157,6 @@ impl IpcClient {
             state: Arc::new(IpcState::default()),
             app_id: String::new(),
         }
-    }
-
-    pub fn is_connected(&self) -> bool {
-        self.state.connected.load(Ordering::Acquire)
     }
 
     /// Phiên bản config mới nhất tray đã báo (0 = chưa có tín hiệu).

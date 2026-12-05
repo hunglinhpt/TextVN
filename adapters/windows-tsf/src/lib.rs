@@ -225,10 +225,6 @@ impl TextOwnership {
         self.owned.take().is_some()
     }
 
-    pub fn owned_range(&self) -> Option<TextRange> {
-        self.owned
-    }
-
     /// Cho phép SelectionReplace chỉ trong suffix engine sở hữu và caret đúng
     /// cuối owned range. Selection không rỗng chỉ hợp lệ khi đúng bằng range sẽ
     /// replace; mọi selection khác là text người dùng → fail-open.
@@ -425,14 +421,6 @@ impl ThreadState {
             self.engine.reject_edit_session();
         }
         next
-    }
-
-    /// Đặt trạng thái bật/tắt do người dùng chỉ định.
-    pub fn set_user_enabled(&mut self, enabled: bool) {
-        self.user_enabled = Some(enabled);
-        if !enabled {
-            self.engine.reject_edit_session();
-        }
     }
 
     /// Trạng thái người dùng đã chọn (nếu có).

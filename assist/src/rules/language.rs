@@ -142,14 +142,6 @@ const EN_MIXED_INDICATORS: &[&str] = &[
     "hour", "hours",
 ];
 
-/// Câu (đã tách chars) có **từ-điểm tiếng Anh** không — dùng để mở khoá luật
-/// a/an trong câu Vi-dominant (vòng 28: "gửi a email nhé" có "email";
-/// "an khang thịnh vượng" / "Tự do và an ninh" không có → luật a/an im lặng).
-pub fn has_en_indicator(chars: &[char]) -> bool {
-    let tokens = crate::tokenize::tokenize_chars(chars);
-    has_en_indicator_tokens(chars, &tokens)
-}
-
 /// Kiểm tra từ-điểm tiếng Anh trên `chars` + `tokens` đã tách sẵn (0-alloc thừa).
 pub fn has_en_indicator_tokens(chars: &[char], tokens: &[Token]) -> bool {
     for token in tokens {

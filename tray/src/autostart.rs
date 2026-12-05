@@ -42,11 +42,6 @@ pub fn linux_autostart_dir() -> PathBuf {
     PathBuf::from("/tmp").join("autostart")
 }
 
-/// Đường dẫn file textvn.desktop trên Linux.
-pub fn linux_autostart_desktop_path() -> PathBuf {
-    linux_autostart_dir().join(LINUX_DESKTOP_FILENAME)
-}
-
 /// Sinh nội dung desktop entry cho Linux Autostart.
 pub fn generate_linux_desktop_entry(exe_path: &Path) -> String {
     format!(

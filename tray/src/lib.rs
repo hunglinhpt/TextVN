@@ -27,7 +27,6 @@ pub mod package_bootstrap;
 #[cfg(all(test, windows))]
 mod sandbox_e2e;
 pub mod sandbox_mirror;
-pub mod settings;
 pub mod settings_dialog;
 pub mod store;
 #[cfg(windows)]
@@ -40,7 +39,6 @@ pub mod ui_strings_generated;
 pub use autostart::{disable_autostart, enable_autostart, is_autostart_enabled};
 pub use ipc_server::IpcServer;
 pub use menu::TrayMenu;
-pub use settings::{SettingsController, SettingsTab};
 pub use settings_dialog::show_settings_dialog;
 pub use svc::{StateData, SvcManager};
 
@@ -413,22 +411,6 @@ pub fn notify_tray_state_changed() {
     }
 }
 
-/// Yêu cầu mở Bảng điều khiển từ thread khác hoặc khi re-launch.
-pub fn notify_open_settings() {
-    #[cfg(windows)]
-    {
-        let raw = TRAY_HWND.load(Ordering::Acquire);
-        if raw != 0 {
-            use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
-            use windows::Win32::UI::WindowsAndMessaging::PostMessageW;
-            let hwnd = HWND(raw as *mut _);
-            unsafe {
-                let _ = PostMessageW(Some(hwnd), WM_OPEN_SETTINGS, WPARAM(0), LPARAM(0));
-            }
-        }
-    }
-}
-
 /// P12: yêu cầu mở Emoji Picker từ thread IPC (Windows Hook) hoặc phím tắt.
 pub fn notify_open_emoji_picker() {
     #[cfg(windows)]
@@ -672,7 +654,6 @@ mod tests {
             ("main.rs", include_str!("main.rs")),
             ("menu.rs", include_str!("menu.rs")),
             ("package_bootstrap.rs", include_str!("package_bootstrap.rs")),
-            ("settings.rs", include_str!("settings.rs")),
             ("settings_dialog.rs", include_str!("settings_dialog.rs")),
             ("store.rs", include_str!("store.rs")),
             ("store_win.rs", include_str!("store_win.rs")),

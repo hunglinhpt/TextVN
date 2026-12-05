@@ -275,11 +275,6 @@ pub fn parse_latex(input: &str) -> Option<MathNode> {
     parser.parse()
 }
 
-/// Parse ASCII math (e.g., "x^2 + 2x + 1")
-pub fn parse_ascii(input: &str) -> Option<MathNode> {
-    parse_latex(input) // reuse for now
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

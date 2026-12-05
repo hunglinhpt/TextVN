@@ -338,12 +338,6 @@ impl MathEngine {
         None
     }
 
-    /// Feed context character (for delimiter tracking + word tracking khi math chưa active)
-    pub fn feed_context(&mut self, c: char) {
-        self.context_fsm.feed_text_char(c);
-        self.push_word_char(c);
-    }
-
     /// Word đang gõ có phải lệnh math (`\...`) không — core dùng để treo Telex
     /// khi sticky mode (spec: sticky + word là command → pass-through tới boundary).
     pub fn word_is_command(&self) -> bool {
@@ -351,11 +345,6 @@ impl MathEngine {
         // cả hai đều cần Telex bị treo (sticky mode) để chữ không bị fold
         // (`=sin(0)=` sẽ thành `=sín(0)=` nếu để Telex xử lý `s` sau `i`).
         self.word_buf.starts_with('\\') || self.word_buf.starts_with('=')
-    }
-
-    /// Word đang gõ có phải inline-eval `=expr=` đang mở không.
-    pub fn word_is_eval(&self) -> bool {
-        self.word_buf.starts_with('=')
     }
 
     /// Xoá word đang theo dõi (khi gõ tắt/emoji/command không còn hợp lệ).
