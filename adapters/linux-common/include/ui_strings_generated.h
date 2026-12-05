@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // == GENERATED FILE — KHÔNG SỬA TAY ==
-// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0x7750a3be7ef98dce) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
+// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0x87057ee62268153c) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
 // Đổi chữ/cài đặt: sửa nguồn TOML rồi chạy lại `cargo xtask gen-ui`; `cargo xtask check-ui` (CI) fail nếu lệch.
 /* Chữ UI & mô hình cài đặt dùng chung Windows/Linux/macOS (G22). Macro chuỗi/giá trị
  * (vd `TV_UI_ABOUT_TAGLINE "\n\n" TV_UI_ABOUT_DETAILS_0`) — không thêm tệp .c vào build. */
@@ -95,6 +95,34 @@
 #define TV_UI_POLICY_LOCKED_NOTE "Một số tuỳ chọn do quản trị viên của tổ chức thiết lập và không đổi được."
 
 #define TV_UI_POLICY_LOCKED_TOOLTIP "Do quản trị viên thiết lập"
+
+#define TV_UI_TITLE_SETTINGS "TextVN - Bảng điều khiển"
+
+#define TV_UI_LBL_CHARSET "Bảng mã:"
+
+#define TV_UI_LBL_METHOD "Kiểu gõ:"
+
+#define TV_UI_CHK_VIETNAMESE "Bật gõ tiếng Việt"
+
+#define TV_UI_RADIO_DIACRITIC_NEW "Dấu mới (hoà, thuỷ)"
+
+#define TV_UI_RADIO_DIACRITIC_OLD "Dấu cũ (hòa, thủy)"
+
+#define TV_UI_CHK_AUTO_RESTORE_ENGLISH "Khôi phục từ tiếng Anh khi gõ sai"
+
+#define TV_UI_CHK_FREE_MARKING "Đặt dấu tự do"
+
+#define TV_UI_CHK_AUTO_CAPITALIZE "Tự viết hoa chữ đầu câu"
+
+#define TV_UI_CHK_QUICK_TELEX "Quick Telex (cc→ch, nn→ng…)"
+
+#define TV_UI_CHK_SUGGEST "Gợi ý hoàn tất từ (Tab / Ctrl+Space)"
+
+#define TV_UI_CHK_MACRO_VI_OFF "Gõ tắt cả khi tắt tiếng Việt"
+
+#define TV_UI_CHK_STYLE_PROFILE "Tự học từ và cách sửa bạn hay dùng (chỉ trên máy này)"
+
+#define TV_UI_BTN_STYLE_CLEAR "Xóa dữ liệu đã học"
 
 #define TV_UI_METHOD_VALUES_COUNT 4
 #define TV_UI_METHOD_VALUES_0 "telex"
