@@ -33,6 +33,11 @@
   </provides>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.2.110" date="2026-12-05">
+      <description>
+        <p>A clean-up release after a full review. Company default settings now apply as intended: TextVN only saves the options a user actually changes. The diagnostic bundle now includes the company policy status, and on Linux the input method notices every configuration change reliably and logs each reload. Settings labels now come from one shared source on all three systems, and performance checks use numbers measured on the build servers.</p>
+      </description>
+    </release>
     <release version="0.2.109" date="2026-12-05">
       <description>
         <p>Organisations can now set shared settings for every computer with one policy file (/etc/textvn/policy.json on Linux): lock options such as the typing method or self-learning, or set defaults that staff can still change. Locked options are greyed out in the settings window, a broken policy file is ignored so typing keeps working, and "textvn doctor" lists what is locked. A new deployment guide covers Ansible, Puppet and Salt. The Emoji panel caption now shows each emoji's standard English name, and the user guide and README include screenshots.</p>

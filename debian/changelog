@@ -1,3 +1,15 @@
+textvn (0.2.110-0ppa1) noble; urgency=medium
+
+  * E163: mac dinh cua cong ty (policy.defaults) ap dung dung: TextVN chi
+    luu cac muc nguoi dung that su doi (truoc day luu ca cau hinh).
+  * E146: bo go Linux nhan moi lan doi config.json/state.json (so them inode
+    + ctime), ghi log moi lan nap lai cau hinh.
+  * Goi chan doan co them chinh sach cong ty; 'textvn doctor' liet ke ma
+    canh bao day du, moi ma deu co huong dan trong TROUBLESHOOTING.
+  * Nhan Bang cai dat dung chung mot nguon cho 3 he dieu hanh.
+
+ -- Bui Hung Linh <hunglinhpt@users.noreply.github.com>  Sat, 05 Dec 2026 22:00:00 +0700
+
 textvn (0.2.109-0ppa1) noble; urgency=medium
 
   * ENT-POLICY-1: chinh sach quan tri doanh nghiep - tep /etc/textvn/policy.json

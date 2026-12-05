@@ -19,6 +19,78 @@ releases 0.2.96 and older keep their original technical format.*
 ---
 
 
+## [0.2.110] — 2026-12-05
+
+Bản dọn dẹp sau một lượt rà soát toàn bộ. Mặc định của công ty áp dụng đúng như tài liệu, gói chẩn đoán đầy đủ
+hơn, bộ gõ trên Linux nhận đúng mọi lần đổi cấu hình.
+
+### Sửa lỗi
+
+- Mặc định của công ty (mục `defaults` trong tệp chính sách) không có tác dụng trên Windows và macOS: Bảng điều
+  khiển lưu lại toàn bộ cấu hình mỗi lần bấm, nên tệp của người dùng luôn đủ mọi mục và đè mặc định của công ty.
+  Nay TextVN chỉ lưu đúng những mục người dùng đổi, kể cả lần chạy đầu và khi bộ cài tạo cấu hình. Máy đã dùng
+  bản cũ có thể đã lưu đủ mọi mục; cách xử lý ở [hướng dẫn doanh nghiệp](docs/enterprise-deployment.md). (E163)
+- Linux: bộ gõ đôi khi không nhận ra tệp cấu hình vừa đổi (ví dụ vừa bật gợi ý mà Tab chưa hoàn tất từ). Nay
+  bộ gõ nhận đúng mọi lần ghi tệp và ghi một dòng nhật ký mỗi lần nạp lại cấu hình. (E146)
+
+### Thay đổi
+
+- Gói chẩn đoán (`doctor --export`, nút *Chẩn đoán & xuất log*) có thêm tình trạng chính sách của công ty và các
+  mục bị khoá (gõ tắt, từ điển của công ty đã được ẩn), danh sách màn hình kèm tỉ lệ trên Windows. Dòng lệnh
+  `doctor` in thêm dòng màn hình, ghi rõ khi hai màn hình khác tỉ lệ.
+- macOS: báo cáo chẩn đoán có thêm tình trạng cấu hình, chính sách của công ty và số lần lỗi gần đây, cùng nguồn
+  với Windows và Linux.
+- Hướng dẫn khắc phục sự cố có mã `W_POLICY_INVALID`; mọi mã cảnh báo của `doctor` đều có hướng dẫn tương ứng.
+- Ảnh giới thiệu trên Microsoft Store được chụp lại theo giao diện hiện tại.
+
+### Dành cho người phát triển
+
+- `SettingsDoc::apply_changes` / C ABI `ime_config_write_changes`: một nguồn ghi cấu hình chỉ với khoá đổi;
+  `textvn_config::diag` / `ime_diag_summary_json`: tóm tắt chẩn đoán dùng chung.
+- 14 nhãn Bảng điều khiển chuyển vào `data/ui/strings.toml`; gate `ui-literals` chỉ cho số chữ giao diện viết
+  cứng giảm dần (preflight 39 bước).
+- Mốc hiệu năng Windows và Linux lấy từ số đo CI; `perf-baseline-sync` đồng bộ cả Windows x64.
+
+Chất lượng: tiết kiệm 12,5 % số phím, 40,1 % chữ mờ đúng, Trợ lý phát hiện 98,0 % lỗi mẫu và 0 báo nhầm —
+không chỉ số nào tụt.
+
+**English**
+
+A clean-up release after a full review. Company defaults now work as documented, the diagnostic bundle is more
+complete, and the Linux input method notices every configuration change.
+
+### Fixed
+
+- Company defaults (the `defaults` section of the policy file) had no effect on Windows and macOS: the Control
+  Panel saved the whole configuration on every change, so the user's file always held every option and overrode
+  the company defaults. TextVN now saves only the options the user changes, including on first run and when the
+  installer creates the configuration. Machines used with older versions may already have every option saved;
+  see the [enterprise guide](docs/enterprise-deployment.md). (E163)
+- Linux: the input method sometimes missed a configuration file that had just changed (for example, suggestions
+  turned on but Tab did not complete the word yet). It now notices every write and logs each configuration
+  reload. (E146)
+
+### Changed
+
+- The diagnostic bundle (`doctor --export`, the *Chẩn đoán & xuất log* button) adds the company policy status and
+  locked options (company shortcuts and dictionary hidden) and, on Windows, the monitors with their scaling. The
+  `doctor` command prints a monitors line and flags monitors with different scaling.
+- macOS: the diagnostic report adds the configuration status, company policy and the number of recent crashes,
+  from the same source as Windows and Linux.
+- The troubleshooting guide lists `W_POLICY_INVALID`; every `doctor` warning code has a matching entry.
+- The Microsoft Store screenshot was retaken from the current interface.
+
+### For developers
+
+- `SettingsDoc::apply_changes` / C ABI `ime_config_write_changes`: one writer that stores only changed keys;
+  `textvn_config::diag` / `ime_diag_summary_json`: shared diagnostic summary.
+- 14 Control Panel labels moved to `data/ui/strings.toml`; the `ui-literals` gate only lets the number of
+  hardcoded UI strings go down (preflight: 39 steps).
+- Windows and Linux performance baselines come from CI measurements; `perf-baseline-sync` covers Windows x64.
+
+Quality: 12.5% keystrokes saved, 40.1% of ghost text correct, the assistant catches 98.0% of sample mistakes
+with 0 false alarms — no metric went down.
+
 ## [0.2.109] — 2026-12-05
 
 Bản dành cho doanh nghiệp: quản trị viên đặt cấu hình chung cho mọi máy bằng một tệp chính sách. Kèm theo, các
@@ -5123,6 +5195,7 @@ git push origin v0.1.0
 ```
 
 [Unreleased]: https://github.com/hunglinhpt/TextVN/compare/v0.2.91...HEAD
+[0.2.110]: https://github.com/hunglinhpt/TextVN/compare/v0.2.109...v0.2.110
 [0.2.109]: https://github.com/hunglinhpt/TextVN/compare/v0.2.108...v0.2.109
 [0.2.108]: https://github.com/hunglinhpt/TextVN/compare/v0.2.107...v0.2.108
 [0.2.107]: https://github.com/hunglinhpt/TextVN/compare/v0.2.106...v0.2.107
