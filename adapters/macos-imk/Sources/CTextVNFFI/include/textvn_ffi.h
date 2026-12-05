@@ -230,6 +230,10 @@ int32_t      ime_policy_is_locked(const char *key);
  * chính sách khoá, giữ nguyên khoá riêng của OS. UTF-8 + NUL vào out (tối đa cap byte); trả số byte,
  * IME_ERR_INVALID_ARG khi đối số rỗng/không phải UTF-8/không đủ chỗ (cấp cap >= len + 65536). */
 int32_t      ime_policy_display_json(const uint8_t *cfg, size_t len, char *out, size_t cap);
+/* DIAG-110: tóm tắt chẩn đoán dùng chung (JSON UTF-8 + NUL vào out, tối đa cap byte): tình trạng config.json,
+ * chính sách quản trị, số bản ghi panic. Trả số byte; IME_ERR_INVALID_ARG khi out NULL / cap 0 / thiếu chỗ
+ * (cấp cap >= 8192). Không chứa nội dung người dùng (G8). */
+int32_t      ime_diag_summary_json(char *out, size_t cap);
 int32_t      ime_suggest(ime_instance *inst, const uint32_t *word, uint32_t word_len,
                          ime_suggest_v1 *out);          /* trả IME_ERR_INTERNAL nếu feature tắt */
 /* Chỉ trả IME_OK khi Ed25519 hợp lệ với data/preset.pub của release. Bản chưa

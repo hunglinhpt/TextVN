@@ -15,6 +15,8 @@ chứa nội dung bạn gõ, clipboard hay từ vựng cá nhân**.
 | Dòng lệnh | `textvn-cli --export-log` (cạnh `TextVN.exe`) | `textvn --export-log` | — (giao diện tạo tệp `.md`) |
 | Kết quả | `textvn-diag-<thời điểm>.zip` trên Desktop | `textvn-diag-<thời điểm>.zip` trên Desktop / `$HOME` | `textvn-diag-<thời điểm>.md` trên Desktop |
 
+Tệp `.md` của macOS gồm phiên bản, macOS, xung đột bộ gõ, **tình trạng cấu hình, chính sách của công ty và số bản ghi panic** (cùng nguồn với `doctor` trên Windows/Linux) và đuôi log.
+
 Sau khi xuất, hộp thoại hiển thị ngay các phát hiện chính kèm nút **[Mở thư mục tệp ZIP]** (Windows/Linux — macOS tự mở Finder chọn sẵn tệp), **[Copy tóm tắt lỗi]** (Windows/macOS — chép tóm tắt đã ẩn tên người dùng) và **[Mở trang báo lỗi]**. Dán tóm tắt vào ô mô tả issue rồi kéo thả tệp vừa mở vào.
 
 Các lệnh dòng lệnh khác (Windows dùng `textvn-cli`, Linux dùng `textvn`):
@@ -191,6 +193,8 @@ Before reporting a bug, export a **diagnostic bundle** — it redacts your user 
 | UI | Control panel → **Help (*Hướng dẫn*)** → **[Chẩn đoán & xuất log]** (top Command Link), or right-click the tray icon → **Chẩn đoán & xuất log...** | Settings window → **Help** → **[Chẩn đoán & xuất log]** (prominent top button), or IBus/Fcitx5 indicator menu → **Chẩn đoán & xuất log…** | Menu bar app → **Chẩn đoán & xuất log...**, or Settings → **Help** → **[Chẩn đoán & xuất log]** |
 | Command line | `textvn-cli --export-log` (next to `TextVN.exe`) | `textvn --export-log` | — (the UI writes an `.md` file) |
 | Output | `textvn-diag-<timestamp>.zip` on the Desktop | `textvn-diag-<timestamp>.zip` on the Desktop / `$HOME` | `textvn-diag-<timestamp>.md` on the Desktop |
+
+The macOS `.md` file contains the version, macOS, IME conflicts, **configuration status, company policy and the number of panic records** (same source as `doctor` on Windows/Linux) and the log tail.
 
 After exporting, the dialog shows the key findings immediately along with **[Mở thư mục tệp ZIP]** (*open ZIP folder* on Windows/Linux — macOS reveals the file directly in Finder), **[Copy tóm tắt lỗi]** (*copy error summary* on Windows/macOS, user name redacted), and **[Mở trang báo lỗi]** (*open the bug-report page*). Paste the summary into the issue description, then drag the revealed file in.
 

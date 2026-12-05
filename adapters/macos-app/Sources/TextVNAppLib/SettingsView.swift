@@ -210,6 +210,8 @@ public struct SettingsView: View {
         if !conflicts.isEmpty {
             md += "  - *Gợi ý*: Hãy thoát bộ gõ cũ ở thanh menu bar (và tắt Accessibility/Input Monitoring của bộ gõ cũ) khi dùng TextVN.\n"
         }
+        // DIAG-110: cấu hình, chính sách quản trị, panic — cùng nguồn với `textvn-cli doctor` (lõi Rust).
+        md += "\n## Cấu hình, chính sách quản trị, panic\n\n```json\n\(redact(DiagSummary.json()))\n```\n"
         md += "\n## Log gần nhất (đã ẩn tên người dùng — G8/S2)\n\n```\n\(logTail)\n```\n"
         md += "\n## Thông tin người dùng bổ sung khi báo lỗi\n\n"
         md += "- **Ứng dụng đang gõ**: \n- **Chuỗi phím đã gõ**: \n- **Kết quả thực tế**: \n- **Kết quả mong đợi**: \n"

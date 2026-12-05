@@ -902,6 +902,30 @@ pub extern "C" fn ime_policy_display_json(
     bytes.len() as i32
 }
 
+/// DIAG-110: tóm tắt chẩn đoán dùng chung (JSON UTF-8 + NUL vào `out`, tối đa `cap` byte): tình trạng
+/// `config.json`, chính sách quản trị, số bản ghi panic — bảng "Chẩn đoán & xuất log" của macOS đưa vào báo cáo
+/// (G22: không viết lại bằng Swift). Trả số byte; `IME_ERR_INVALID_ARG` khi `out` NULL / `cap` 0 / thiếu chỗ.
+/// G8: không nội dung người dùng.
+#[no_mangle]
+pub extern "C" fn ime_diag_summary_json(out: *mut std::ffi::c_char, cap: usize) -> i32 {
+    if out.is_null() || cap == 0 {
+        return IME_ERR_INVALID_ARG;
+    }
+    // SAFETY: caller cấp `cap` byte ghi được tại `out`.
+    let buf = unsafe { slice::from_raw_parts_mut(out.cast::<u8>(), cap) };
+    buf[0] = 0;
+    let Some(text) = guarded(textvn_config::diag::summary_json_default) else {
+        return IME_ERR_INTERNAL;
+    };
+    let bytes = text.as_bytes();
+    if bytes.len() + 1 > cap || bytes.len() > i32::MAX as usize {
+        return IME_ERR_INVALID_ARG;
+    }
+    buf[..bytes.len()].copy_from_slice(bytes);
+    buf[bytes.len()] = 0;
+    bytes.len() as i32
+}
+
 /// Feature `suggest` tắt mặc định → `IME_ERR_INTERNAL` (P0-2 §1, P0-3 §1.1).
 #[no_mangle]
 pub extern "C" fn ime_suggest(
@@ -2739,6 +2763,30 @@ mod tests {
                 IME_ERR_INVALID_ARG
             );
         }
+    }
+
+    /// DIAG-110: tóm tắt chẩn đoán qua C ABI — JSON hợp lệ có 3 nhóm; đối số sai / thiếu chỗ ⇒ lỗi.
+    #[test]
+    fn diag110_summary_json_abi() {
+        let mut out = vec![0 as std::ffi::c_char; 8192];
+        let n = ime_diag_summary_json(out.as_mut_ptr(), out.len());
+        assert!(n > 0);
+        let s = unsafe { std::ffi::CStr::from_ptr(out.as_ptr()) }
+            .to_str()
+            .unwrap();
+        let v: serde_json::Value = serde_json::from_str(s).unwrap();
+        for k in ["config", "policy", "panic"] {
+            assert!(v.get(k).is_some(), "thiếu {k}");
+        }
+        assert_eq!(
+            ime_diag_summary_json(std::ptr::null_mut(), 10),
+            IME_ERR_INVALID_ARG
+        );
+        let mut tiny = [0 as std::ffi::c_char; 4];
+        assert_eq!(
+            ime_diag_summary_json(tiny.as_mut_ptr(), tiny.len()),
+            IME_ERR_INVALID_ARG
+        );
     }
 
     #[test]

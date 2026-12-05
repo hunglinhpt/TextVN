@@ -32,6 +32,21 @@ enum PolicyLock {
     }
 }
 
+/// DIAG-110: tóm tắt chẩn đoán dùng chung từ lõi Rust (`ime_diag_summary_json`): tình trạng `config.json`,
+/// chính sách quản trị, số bản ghi panic. Báo cáo "Chẩn đoán & xuất log" của macOS dùng thay vì tự kiểm (G22).
+enum DiagSummary {
+    static func json() -> String {
+        var out = [CChar](repeating: 0, count: 16_384)
+        let written: Int32 = out.withUnsafeMutableBufferPointer { buf in
+            ime_diag_summary_json(buf.baseAddress, buf.count)
+        }
+        guard written > 0 else { return "{}" }
+        return out.withUnsafeBufferPointer { buf in
+            String(decoding: UnsafeRawBufferPointer(start: buf.baseAddress, count: Int(written)), as: UTF8.self)
+        }
+    }
+}
+
 extension View {
     /// Mục bị chính sách quản trị khoá: làm mờ + chú thích "Do quản trị viên thiết lập".
     @ViewBuilder

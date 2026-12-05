@@ -1465,7 +1465,8 @@ pub fn mutter_drops_forwarded_keys(gnome_shell_version: &str) -> bool {
 }
 
 pub fn count_panic_records(text: &str) -> usize {
-    text.matches("=== TextVN panic").count()
+    // DIAG-110 (G22): một nguồn với báo cáo macOS (`textvn_config::diag`).
+    textvn_config::diag::count_panic_records(text)
 }
 
 /// Chuẩn hoá hiển thị phiên bản Windows (Build >= 22000 → Windows 11).
