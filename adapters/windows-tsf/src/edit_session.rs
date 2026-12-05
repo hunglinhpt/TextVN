@@ -144,6 +144,9 @@ pub struct TsfShared {
     pub emoji_inline: crate::emoji_inline::InlineEmojiPopup,
     /// Ngữ cảnh TSF khi mở Emoji Picker (dùng cho callback click chuột).
     pub emoji_ctx: RefCell<Option<ITfContext>>,
+    /// QA-108 (E154): caret đúng gần nhất cho bảng emoji `:` — (hwnd focus, rect, lúc đo).
+    pub emoji_anchor_cache:
+        Cell<Option<(isize, crate::emoji_inline::ScreenRect, std::time::Instant)>>,
     /// Lỗi/câu/caret của overlay đang hiện (AS-031 · A2). `None` = overlay tắt.
     pub assist: RefCell<Option<ActiveAssist>>,
     /// Trạng thái hoàn tác tự sửa cả câu (AS-050 · Mode 2 / A3). `None` = không có undo hoặc đã hết hạn.
@@ -179,6 +182,7 @@ impl TsfShared {
             emoji_picker: crate::emoji_picker::EmojiPicker::new(),
             emoji_inline: crate::emoji_inline::InlineEmojiPopup::new(),
             emoji_ctx: RefCell::new(None),
+            emoji_anchor_cache: Cell::new(None),
             assist: RefCell::new(None),
             assist_undo: RefCell::new(None),
             clock_origin: std::time::Instant::now(),
@@ -2452,11 +2456,13 @@ fn drive_show_emoji_inline(
         shared.emoji_inline.hide();
         return;
     };
-    let Some(anchor) = caret_anchor(ctx, ec, shared.tid) else {
+    // QA-108 (E154): KHÔNG dùng `caret_anchor` — bước cuối của nó neo góc dưới-trái cả cửa sổ
+    // focus (Teams/WebView2 = toàn vùng nội dung) nên bảng hiện xa chỗ gõ khi app tạm chưa có
+    // layout. Chỉ caret thật (TSF → caret hệ thống) hoặc caret đúng gần nhất của cùng cửa sổ.
+    let Some(a) = emoji_caret_anchor(shared, ctx, ec) else {
         shared.emoji_inline.hide();
         return;
     };
-    let a = (anchor.left, anchor.top, anchor.right, anchor.bottom);
     // Click chuột không có edit cookie từ TSF — nhớ ctx để xin session khi accept.
     *shared.emoji_ctx.borrow_mut() = Some(ctx.clone());
     // QA-106: `show` vừa hiện vừa cập nhật — luôn đo lại + đổi kích thước theo danh sách mới.
@@ -2770,51 +2776,102 @@ pub(crate) fn caret_anchor(ctx: &ITfContext, ec: u32, _client_id: u32) -> Option
     if let Some(anchor) = tsf_caret_anchor(ctx, ec) {
         return Some(anchor);
     }
-    // SAFETY: GetGUIThreadInfo/ClientToScreen/GetWindowRect chỉ đọc trạng thái GUI
-    // của thread UI hiện tại (edit session chạy trên thread đó).
-    unsafe {
-        let mut info = GUITHREADINFO {
-            cbSize: std::mem::size_of::<GUITHREADINFO>() as u32,
-            ..Default::default()
-        };
-        // GetGUIThreadInfo nhận THREAD ID Win32 — `TsfShared::tid` là TfClientId
-        // của TSF (đối số `RequestEditSession`), truyền vào đây luôn thất bại.
-        let thread = windows::Win32::System::Threading::GetCurrentThreadId();
-        if GetGUIThreadInfo(thread, &mut info).is_err() {
-            return None;
-        }
-        if !info.hwndCaret.0.is_null() {
-            // rcCaret là toạ độ CLIENT của hwndCaret.
-            let mut tl = windows::Win32::Foundation::POINT {
-                x: info.rcCaret.left,
-                y: info.rcCaret.top,
-            };
-            let mut br = windows::Win32::Foundation::POINT {
-                x: info.rcCaret.right,
-                y: info.rcCaret.bottom,
-            };
-            if windows::Win32::Graphics::Gdi::ClientToScreen(info.hwndCaret, &mut tl).as_bool()
-                && windows::Win32::Graphics::Gdi::ClientToScreen(info.hwndCaret, &mut br).as_bool()
-            {
-                if let Some(anchor) = Anchor::from_caret_rect(tl.x, tl.y, br.x, br.y) {
-                    return Some(anchor);
-                }
-            }
-        }
-        let focus = if !info.hwndFocus.0.is_null() {
-            info.hwndFocus
-        } else {
-            info.hwndActive
-        };
-        if focus.0.is_null() {
-            return None;
-        }
-        let mut rc = RECT::default();
-        if windows::Win32::UI::WindowsAndMessaging::GetWindowRect(focus, &mut rc).is_err() {
-            return None;
-        }
-        Anchor::inside_bottom_left(rc.left, rc.top, rc.right, rc.bottom)
+    let info = gui_thread_info()?;
+    if let Some(anchor) = system_caret_anchor(&info) {
+        return Some(anchor);
     }
+    let focus = focus_hwnd(&info);
+    if focus.0.is_null() {
+        return None;
+    }
+    let mut rc = RECT::default();
+    // SAFETY: GetWindowRect chỉ đọc toạ độ cửa sổ.
+    if unsafe { windows::Win32::UI::WindowsAndMessaging::GetWindowRect(focus, &mut rc) }.is_err() {
+        return None;
+    }
+    Anchor::inside_bottom_left(rc.left, rc.top, rc.right, rc.bottom)
+}
+
+/// `GetGUIThreadInfo` của thread UI hiện tại (edit session chạy trên thread đó).
+#[cfg(windows)]
+fn gui_thread_info() -> Option<GUITHREADINFO> {
+    let mut info = GUITHREADINFO {
+        cbSize: std::mem::size_of::<GUITHREADINFO>() as u32,
+        ..Default::default()
+    };
+    // GetGUIThreadInfo nhận THREAD ID Win32 — `TsfShared::tid` là TfClientId
+    // của TSF (đối số `RequestEditSession`), truyền vào đây luôn thất bại.
+    // SAFETY: chỉ đọc trạng thái GUI của thread hiện tại.
+    unsafe {
+        let thread = windows::Win32::System::Threading::GetCurrentThreadId();
+        GetGUIThreadInfo(thread, &mut info).ok()?;
+    }
+    Some(info)
+}
+
+/// Cửa sổ đang focus của thread (không có thì cửa sổ active).
+#[cfg(windows)]
+fn focus_hwnd(info: &GUITHREADINFO) -> windows::Win32::Foundation::HWND {
+    if info.hwndFocus.0.is_null() {
+        info.hwndActive
+    } else {
+        info.hwndFocus
+    }
+}
+
+/// Bước 3 của [`caret_anchor`]: caret hệ thống (app IMM32/legacy), client → màn hình.
+#[cfg(windows)]
+fn system_caret_anchor(info: &GUITHREADINFO) -> Option<Anchor> {
+    if info.hwndCaret.0.is_null() {
+        return None;
+    }
+    // rcCaret là toạ độ CLIENT của hwndCaret.
+    let mut tl = windows::Win32::Foundation::POINT {
+        x: info.rcCaret.left,
+        y: info.rcCaret.top,
+    };
+    let mut br = windows::Win32::Foundation::POINT {
+        x: info.rcCaret.right,
+        y: info.rcCaret.bottom,
+    };
+    // SAFETY: ClientToScreen chỉ đọc toạ độ cửa sổ.
+    let ok = unsafe {
+        windows::Win32::Graphics::Gdi::ClientToScreen(info.hwndCaret, &mut tl).as_bool()
+            && windows::Win32::Graphics::Gdi::ClientToScreen(info.hwndCaret, &mut br).as_bool()
+    };
+    if !ok {
+        return None;
+    }
+    Anchor::from_caret_rect(tl.x, tl.y, br.x, br.y)
+}
+
+/// QA-108 (E154): chỗ neo bảng gợi ý emoji `:` — chỉ caret THẬT (TSF → caret hệ thống), hoặc
+/// caret đúng gần nhất của cùng cửa sổ focus khi app tạm chưa trả vị trí (Chromium/WebView2 lúc
+/// gõ nhanh). Không bao giờ dùng bước 4 của [`caret_anchor`] (góc cả cửa sổ) — quyết định ở
+/// [`crate::emoji_inline::pick_anchor`] (test P/N/B).
+#[cfg(windows)]
+fn emoji_caret_anchor(
+    shared: &TsfShared,
+    ctx: &ITfContext,
+    ec: u32,
+) -> Option<(i32, i32, i32, i32)> {
+    let info = gui_thread_info();
+    let focus = info.as_ref().map_or(0, |i| focus_hwnd(i).0 as isize);
+    let measured = tsf_caret_anchor(ctx, ec)
+        .or_else(|| info.as_ref().and_then(system_caret_anchor))
+        .map(|a| (a.left, a.top, a.right, a.bottom));
+    let now = std::time::Instant::now();
+    let cached = shared.emoji_anchor_cache.get().map(|(hwnd, anchor, at)| {
+        let age = u64::try_from(now.saturating_duration_since(at).as_millis()).unwrap_or(u64::MAX);
+        (hwnd, anchor, age)
+    });
+    let picked = crate::emoji_inline::pick_anchor(measured, cached, focus);
+    if let Some(anchor) = measured {
+        if focus != 0 {
+            shared.emoji_anchor_cache.set(Some((focus, anchor, now)));
+        }
+    }
+    picked
 }
 
 /// Bước 1–2 của [`caret_anchor`]: đo caret qua TSF (toạ độ màn hình).

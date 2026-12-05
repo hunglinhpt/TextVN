@@ -7,7 +7,7 @@
 ## 1. Bắt đầu: xuất gói chẩn đoán (30 giây)
 
 Trước khi báo lỗi, hãy xuất **gói chẩn đoán** — tự ẩn tên người dùng và **không bao giờ
-chứa nội dung bạn gõ, clipboard hay từ vựng cá nhân** (G8/S2).
+chứa nội dung bạn gõ, clipboard hay từ vựng cá nhân**.
 
 | Cách | Windows | Linux | macOS |
 |---|---|---|---|
@@ -46,7 +46,7 @@ Các lệnh dòng lệnh khác (Windows dùng `textvn-cli`, Linux dùng `textvn`
 | Linux | `$XDG_STATE_HOME/TextVN/log/` hoặc `~/.local/state/TextVN/log/` | `install-diag.log`, `textvn.log`, `panic.log` |
 | macOS | `~/Library/Logs/TextVN/` | `im-<pid>.log`, `textvn.log` |
 
-`panic.log` (từ 0.2.90) do tray `TextVN.exe`, `textvn-cli` và `textvn-hook.exe` ghi khi gặp
+`panic.log` do tray `TextVN.exe`, `textvn-cli` và `textvn-hook.exe` ghi khi gặp
 panic: thời điểm, thành phần, phiên bản, target, tên luồng, `file:dòng:cột`, tên hàm trong
 backtrace. Thông điệp panic dạng chuỗi động (có thể chứa dữ liệu) **không bao giờ được
 ghi** — chỉ ghi độ dài; chỉ giữ hằng chuỗi biên dịch sẵn trong mã nguồn. Tối đa 64 KiB
@@ -69,7 +69,7 @@ mất dấu, hoặc phím tắt chuyển chế độ bị bộ gõ kia giành. T
 | `W_CONFLICT_VI_IME` | Windows | `UniKey`, `EVKey`, `OpenKey`, `GoTiengViet` đang chạy (mutex) hoặc `UniKey`/`EVKey`/`OpenKey`/`GoTiengViet`/`VietKey` tự khởi động (`HKCU`/`HKLM\...\Run`) — không duyệt danh sách tiến trình (an toàn với phần mềm diệt virus) | Chuột phải biểu tượng bộ gõ cũ ở khay → Thoát; tắt "Khởi động cùng Windows" trong bộ gõ đó hoặc *Task Manager → Startup apps → Disable* |
 | `W_CONFLICT_VI_TIP` | Windows | Bộ gõ TSF tiếng Việt khác đang bật trong danh sách ngôn ngữ: **Microsoft Vietnamese Telex**, **Microsoft Vietnamese Number Key-Based (VNI)** (CLSID `{C2CB2CF0-AF47-413E-9780-8BC3A3C16068}`) hoặc TIP lạ | *Cài đặt → Thời gian & ngôn ngữ → Ngôn ngữ & vùng → Tiếng Việt → Tùy chọn ngôn ngữ → Bàn phím* → xoá bàn phím đó (giữ **TextVN**). Nếu không, Win+Space / Alt+Shift có thể chuyển sang bộ gõ Microsoft |
 | `W_CTRL_SHIFT_TAKEN` | Windows | Windows giữ Ctrl+Shift để đổi bố cục bàn phím | Bảng điều khiển → **Dành Ctrl + Shift cho TextVN**, hoặc `TextVN.exe --free-ctrl-shift` |
-| `W_CTRL_SHIFT_TAKEN` | Linux (Fcitx5) | **Fcitx5 5.0.x** (Ubuntu 22.04, Mint 21, Debian 12) mặc định gắn Ctrl+Shift vào *Enumerate Input Method Forward/Backward*: bấm Ctrl+Shift chỉ đổi sang `keyboard-us`, công tắc V/E của TextVN không chạy, biểu tượng/trạng thái không đổi (R2-175) | `fcitx5-configtool` → *Tuỳ chọn chung* → xoá phím ở *Enumerate Input Method Forward* và *Backward* (hoặc thêm hai mục `[Hotkey/EnumerateForwardKeys]` và `[Hotkey/EnumerateBackwardKeys]` để trống vào `~/.config/fcitx5/config` rồi `fcitx5 -r`); hoặc dùng **Ctrl+Shift+Space** |
+| `W_CTRL_SHIFT_TAKEN` | Linux (Fcitx5) | **Fcitx5 5.0.x** (Ubuntu 22.04, Mint 21, Debian 12) mặc định gắn Ctrl+Shift vào *Enumerate Input Method Forward/Backward*: bấm Ctrl+Shift chỉ đổi sang `keyboard-us`, công tắc V/E của TextVN không chạy, biểu tượng/trạng thái không đổi | `fcitx5-configtool` → *Tuỳ chọn chung* → xoá phím ở *Enumerate Input Method Forward* và *Backward* (hoặc thêm hai mục `[Hotkey/EnumerateForwardKeys]` và `[Hotkey/EnumerateBackwardKeys]` để trống vào `~/.config/fcitx5/config` rồi `fcitx5 -r`); hoặc dùng **Ctrl+Shift+Space** |
 | `W_CONFLICT_VI_IME` | macOS | `OpenKey.app`, `EVKey.app`, `GoTiengViet.app` đã cài | Thoát bộ gõ cũ khỏi thanh menu; tắt quyền Accessibility / Input Monitoring của nó trong *System Settings → Privacy & Security* |
 | `W_CONFLICT_APPLE_VI_IM` | macOS | Bộ gõ có sẵn **Apple Vietnamese Telex / Simple Telex / VNI / VIQR** đang bật | *System Settings → Keyboard → Text Input → Edit…* → chọn bộ gõ Vietnamese của Apple → nút **−** |
 | `CONFLICT_DUAL_IM_DAEMON` | Linux | `ibus-daemon` và `fcitx5` cùng chạy trong phiên | Chỉ giữ một framework: GNOME/RHEL/Ubuntu → IBus; KDE → Fcitx5. Vd. KDE: `ibus exit` rồi bỏ autostart IBus |
@@ -127,7 +127,7 @@ AlmaLinux 9, SLES 15 / openSUSE Leap 15.6, Ubuntu 22.04, Debian 12, Ubuntu 24.04
 Arch Linux; smoke (ldd, CLI chẩn đoán, `--check-abi`, cài/gỡ per-user) trên Ubuntu 20.04 và
 Debian 11.
 
-### Giới hạn đã biết khi gõ trên Linux (0.2.92)
+### Giới hạn đã biết khi gõ trên Linux
 
 TextVN giữ từ đang gõ trong **preedit** (gạch chân) và không bao giờ gửi lại phím BackSpace,
 nên không dính lớp lỗi "mất chữ/đảo chữ khi gõ nhanh" của bộ gõ gửi thẳng chữ. Các giới hạn còn
@@ -140,7 +140,7 @@ lại nằm ở ứng dụng hoặc compositor (đối chiếu đầy đủ: `do
 | vim chế độ thường: `dd` thành `đ` | mọi bộ gõ đều nhận phím trước vim | tắt tiếng Việt khi điều khiển vim |
 | Mẫu Math không dời được con trỏ trên GNOME 50.0–50.3 (Ubuntu 26.04) | mutter bỏ phím bộ gõ gửi lại (mutter#4853) | cập nhật lên GNOME ≥ 50.4; `textvn-cli --diagnose` báo `W_MUTTER_FORWARD_KEY_BUG` |
 | Ctrl+Shift+F9 (chuyển mã vùng bôi đen) không chạy với app GTK 3/Firefox trên Wayland | GTK 3 không báo vùng bôi đen cho bộ gõ | dùng app GTK 4/Qt, hoặc phiên X11 |
-| Trợ lý sửa câu không tự sửa trong Chrome/VS Code (X11) và trên Sway | app/compositor không báo chữ quanh con trỏ | an toàn: không sửa khi không xác minh được (D12) |
+| Trợ lý sửa câu không tự sửa trong Chrome/VS Code (X11) và trên Sway | app/compositor không báo chữ quanh con trỏ | an toàn: không sửa khi không xác minh được |
 | Steam không nhận tiếng Việt | Steam qua XIM không chuyển phím cho bộ gõ | chạy Steam với `LC_CTYPE=zh_CN.UTF-8` |
 
 ## 5. Windows: doanh nghiệp, LTSC, portable, quyền quản trị
@@ -154,14 +154,14 @@ lại nằm ở ứng dụng hoặc compositor (đối chiếu đầy đủ: `do
 | Portable trong `D:\Tools\TextVN`, USB, thư mục có dấu tiếng Việt | Chạy được, không cần quyền quản trị. Cấu hình lưu ở `%APPDATA%\TextVN`, log ở `%LOCALAPPDATA%\TextVN\logs` (xem lưu ý dưới) |
 | Ứng dụng chạy quyền Administrator | TSF nạp TextVN vào cả ứng dụng nâng quyền của cùng tài khoản. Riêng cửa sổ Cài đặt: nếu một bản TextVN đang chạy quyền quản trị, UIPI chặn bản thường mở nó — TextVN báo rõ; thoát bản nâng quyền |
 | SmartScreen / phần mềm diệt virus cảnh báo | Chưa có chữ ký Authenticode (chờ SignPath); xem [antivirus-false-positive.md](specs/antivirus-false-positive.md) |
-| Ô tìm kiếm Start, Calculator, ứng dụng Store (sandbox AppContainer) gõ Telex mặc định, không theo VNI/cấu hình riêng và không theo nút V/E | **Đã sửa ở 0.2.93 (R2-26)**: khay ghi bản sao cấu hình cho sandbox vào `%APPDATA%\TextVN\sandbox\` và mở thêm pipe riêng cho sandbox — kiểu gõ, kiểu bỏ dấu, nút V/E và Ctrl+Shift chạy như mọi ứng dụng. Vẫn Telex mặc định: cập nhật **cả gói** (khay cũ không ghi bản sao) rồi thoát và mở lại TextVN ở khay; chạy `textvn-cli doctor` — dòng `Sandbox` phải là `ok` (cảnh báo `W_SANDBOX_MIRROR` nếu thiếu/thiếu quyền/lệch). Theo thiết kế quyền riêng tư, trong các ô sandbox **không** bung gõ tắt, emoji riêng, từ tiếng Anh tự thêm và không dùng từ đã học (mọi ứng dụng Store đọc được bản sao). `%APPDATA%` chuyển hướng ra ổ mạng (Folder Redirection) thì sandbox không đọc được — vẫn Telex mặc định |
+| Ô tìm kiếm Start, Calculator, ứng dụng Store (sandbox AppContainer) gõ Telex mặc định, không theo VNI/cấu hình riêng và không theo nút V/E | Bình thường khay ghi bản sao cấu hình cho sandbox vào `%APPDATA%\TextVN\sandbox\` và mở thêm pipe riêng cho sandbox — kiểu gõ, kiểu bỏ dấu, nút V/E và Ctrl+Shift chạy như mọi ứng dụng. Vẫn Telex mặc định: cập nhật **cả gói** (khay cũ không ghi bản sao) rồi thoát và mở lại TextVN ở khay; chạy `textvn-cli doctor` — dòng `Sandbox` phải là `ok` (cảnh báo `W_SANDBOX_MIRROR` nếu thiếu/thiếu quyền/lệch). Theo thiết kế quyền riêng tư, trong các ô sandbox **không** bung gõ tắt, emoji riêng, từ tiếng Anh tự thêm và không dùng từ đã học (mọi ứng dụng Store đọc được bản sao). `%APPDATA%` chuyển hướng ra ổ mạng (Folder Redirection) thì sandbox không đọc được — vẫn Telex mặc định |
 
 **Vì sao bản portable vẫn lưu cấu hình ở `%APPDATA%`?** Bộ gõ TSF là DLL nạp vào **tiến
 trình của mọi ứng dụng**, kể cả ứng dụng sandbox AppContainer (Edge, ứng dụng Store, ô tìm
 kiếm). Thư mục tuỳ ý như `D:\Tools\TextVN` hay USB thì cả ứng dụng thường lẫn sandbox đều có thể
 không đọc được ổn định; `%APPDATA%` thuộc người dùng hiện tại, mọi ứng dụng desktop đọc được, luôn
 ghi được, không cần quyền quản trị và không đụng `HKLM`. Riêng tiến trình AppContainer không
-đọc được `%APPDATA%`: từ 0.2.93 khay ghi bản sao đã lọc vào `%APPDATA%\TextVN\sandbox\` (R2-26 ở bảng
+đọc được `%APPDATA%`: khay ghi bản sao đã lọc vào `%APPDATA%\TextVN\sandbox\` (xem bảng
 trên). Gỡ bản
 portable: chuột phải biểu tượng khay → **Gỡ cài đặt** (gỡ đăng ký TSF `HKCU`) rồi xoá thư mục;
 `%APPDATA%\TextVN` được giữ lại để dùng tiếp — xoá tay nếu muốn.
@@ -182,7 +182,7 @@ portable: chuột phải biểu tượng khay → **Gỡ cài đặt** (gỡ đ�
 ## 1. Start here: export a diagnostic bundle (30 seconds)
 
 Before reporting a bug, export a **diagnostic bundle** — it redacts your user name and
-**never contains anything you typed, your clipboard or your personal vocabulary** (G8/S2).
+**never contains anything you typed, your clipboard or your personal vocabulary**.
 
 | How | Windows | Linux | macOS |
 |---|---|---|---|
@@ -221,7 +221,7 @@ Other command-line entry points (Windows uses `textvn-cli`, Linux uses `textvn`)
 | Linux | `$XDG_STATE_HOME/TextVN/log/` or `~/.local/state/TextVN/log/` | `install-diag.log`, `textvn.log`, `panic.log` |
 | macOS | `~/Library/Logs/TextVN/` | `im-<pid>.log`, `textvn.log` |
 
-`panic.log` (since 0.2.90) is written by the `TextVN.exe` tray, `textvn-cli` and
+`panic.log` is written by the `TextVN.exe` tray, `textvn-cli` and
 `textvn-hook.exe` when they panic: timestamp, component, version, target, thread name,
 `file:line:column`, backtrace function names. Dynamic-string panic messages (which could
 carry data) are **never recorded** — only their length; only compile-time constant strings
@@ -245,7 +245,7 @@ TextVN detects this automatically:
 | `W_CONFLICT_VI_IME` | Windows | `UniKey`, `EVKey`, `OpenKey`, `GoTiengViet` running (mutex) or `UniKey`/`EVKey`/`OpenKey`/`GoTiengViet`/`VietKey` set to auto-start (`HKCU`/`HKLM\...\Run`) — no process-list enumeration (antivirus-safe) | Right-click the old IME's tray icon → Exit; disable its "start with Windows" option or *Task Manager → Startup apps → Disable* |
 | `W_CONFLICT_VI_TIP` | Windows | Another Vietnamese TSF input method enabled in the language list: **Microsoft Vietnamese Telex**, **Microsoft Vietnamese Number Key-Based (VNI)** (CLSID `{C2CB2CF0-AF47-413E-9780-8BC3A3C16068}`) or an unknown TIP | *Settings → Time & language → Language & region → Vietnamese → Language options → Keyboards* → remove that keyboard (keep **TextVN**). Otherwise Win+Space / Alt+Shift may switch to the Microsoft IME |
 | `W_CTRL_SHIFT_TAKEN` | Windows | Windows reserves Ctrl+Shift for switching keyboard layouts | Control panel → **Dành Ctrl + Shift cho TextVN** (*reserve Ctrl+Shift for TextVN*), or `TextVN.exe --free-ctrl-shift` |
-| `W_CTRL_SHIFT_TAKEN` | Linux (Fcitx5) | **Fcitx5 5.0.x** (Ubuntu 22.04, Mint 21, Debian 12) binds Ctrl+Shift to *Enumerate Input Method Forward/Backward* by default: Ctrl+Shift only switches to `keyboard-us`, TextVN's V/E toggle never runs and its icon/state do not change (R2-175) | `fcitx5-configtool` → *Global Options* → clear the keys of *Enumerate Input Method Forward* and *Backward* (or add the two empty sections `[Hotkey/EnumerateForwardKeys]` and `[Hotkey/EnumerateBackwardKeys]` to `~/.config/fcitx5/config`, then `fcitx5 -r`); or use **Ctrl+Shift+Space** |
+| `W_CTRL_SHIFT_TAKEN` | Linux (Fcitx5) | **Fcitx5 5.0.x** (Ubuntu 22.04, Mint 21, Debian 12) binds Ctrl+Shift to *Enumerate Input Method Forward/Backward* by default: Ctrl+Shift only switches to `keyboard-us`, TextVN's V/E toggle never runs and its icon/state do not change | `fcitx5-configtool` → *Global Options* → clear the keys of *Enumerate Input Method Forward* and *Backward* (or add the two empty sections `[Hotkey/EnumerateForwardKeys]` and `[Hotkey/EnumerateBackwardKeys]` to `~/.config/fcitx5/config`, then `fcitx5 -r`); or use **Ctrl+Shift+Space** |
 | `W_CONFLICT_VI_IME` | macOS | `OpenKey.app`, `EVKey.app`, `GoTiengViet.app` installed | Quit the old IME from the menu bar; revoke its Accessibility / Input Monitoring permission in *System Settings → Privacy & Security* |
 | `W_CONFLICT_APPLE_VI_IM` | macOS | Built-in **Apple Vietnamese Telex / Simple Telex / VNI / VIQR** enabled | *System Settings → Keyboard → Text Input → Edit…* → select Apple's Vietnamese input source → **−** button |
 | `CONFLICT_DUAL_IM_DAEMON` | Linux | `ibus-daemon` and `fcitx5` both running in the session | Keep one framework: GNOME/RHEL/Ubuntu → IBus; KDE → Fcitx5. E.g. on KDE: `ibus exit` and remove the IBus autostart |
@@ -304,7 +304,7 @@ SLES 15 / openSUSE Leap 15.6, Ubuntu 22.04, Debian 12, Ubuntu 24.04, Fedora 41 a
 Linux; smoke tests (ldd, diagnostic CLI, `--check-abi`, per-user install/uninstall) on
 Ubuntu 20.04 and Debian 11.
 
-### Known typing limitations on Linux (0.2.92)
+### Known typing limitations on Linux
 
 TextVN keeps the word being typed in **preedit** (underlined) and never forwards BackSpace, so it
 is immune to the "lost/reordered letters when typing fast" class of bugs of direct-commit IMEs.
@@ -318,7 +318,7 @@ The remaining limitations live in applications or compositors (full comparison:
 | vim normal mode: `dd` becomes `đ` | every IME sees keys before vim | turn Vietnamese off while driving vim |
 | Math templates cannot move the caret on GNOME 50.0–50.3 (Ubuntu 26.04) | mutter drops keys forwarded by IMEs (mutter#4853) | update to GNOME ≥ 50.4; `textvn-cli --diagnose` reports `W_MUTTER_FORWARD_KEY_BUG` |
 | Ctrl+Shift+F9 (convert selection) does nothing in GTK 3 apps/Firefox on Wayland | GTK 3 never reports the selection to the IME | use GTK 4/Qt apps, or an X11 session |
-| The grammar assistant does not auto-fix in Chrome/VS Code (X11) or on Sway | the app/compositor does not report surrounding text | safe by design: no fix when it cannot be verified (D12) |
+| The grammar assistant does not auto-fix in Chrome/VS Code (X11) or on Sway | the app/compositor does not report surrounding text | safe by design: no fix when it cannot be verified |
 | Steam does not accept Vietnamese | Steam over XIM never forwards keys to the IME | start Steam with `LC_CTYPE=zh_CN.UTF-8` |
 
 ## 5. Windows: enterprise, LTSC, portable, administrator rights
@@ -332,15 +332,15 @@ The remaining limitations live in applications or compositors (full comparison:
 | Portable in `D:\Tools\TextVN`, on a USB stick, or in a folder with Vietnamese characters | Works without administrator rights. Configuration is stored in `%APPDATA%\TextVN`, logs in `%LOCALAPPDATA%\TextVN\logs` (see the note below) |
 | Applications running as Administrator | TSF loads TextVN into elevated applications of the same account too. Only the Settings window: if an elevated TextVN instance is running, UIPI blocks a normal instance from opening it — TextVN reports this clearly; exit the elevated instance |
 | SmartScreen / antivirus warning | No Authenticode signature yet (awaiting SignPath); see [antivirus-false-positive.md](specs/antivirus-false-positive.md) |
-| The Start search box, Calculator and Store apps (AppContainer sandbox) type default Telex, ignoring VNI/your settings and the V/E toggle | **Fixed in 0.2.93 (R2-26)**: the tray writes a sandbox copy of the configuration to `%APPDATA%\TextVN\sandbox\` and opens an extra pipe for sandboxed apps — input method, tone placement, the V/E toggle and Ctrl+Shift work like in every other app. Still default Telex: update **the whole package** (an old tray writes no copy), then quit and reopen TextVN from the tray; run `textvn-cli doctor` — the `Sandbox` line must read `ok` (warning `W_SANDBOX_MIRROR` if missing/no access/out of date). By privacy design, sandboxed boxes do **not** expand macros, personal emoji or your added English words and do not use learned words (every Store app can read the copy). If `%APPDATA%` is redirected to a network share (Folder Redirection), sandboxed apps cannot read it — still default Telex |
+| The Start search box, Calculator and Store apps (AppContainer sandbox) type default Telex, ignoring VNI/your settings and the V/E toggle | Normally the tray writes a sandbox copy of the configuration to `%APPDATA%\TextVN\sandbox\` and opens an extra pipe for sandboxed apps — input method, tone placement, the V/E toggle and Ctrl+Shift work like in every other app. Still default Telex: update **the whole package** (an old tray writes no copy), then quit and reopen TextVN from the tray; run `textvn-cli doctor` — the `Sandbox` line must read `ok` (warning `W_SANDBOX_MIRROR` if missing/no access/out of date). By privacy design, sandboxed boxes do **not** expand macros, personal emoji or your added English words and do not use learned words (every Store app can read the copy). If `%APPDATA%` is redirected to a network share (Folder Redirection), sandboxed apps cannot read it — still default Telex |
 
 **Why does the portable build still store configuration in `%APPDATA%`?** A TSF input method
 is a DLL loaded into **every application's process**, including AppContainer-sandboxed ones
 (Edge, Store apps, the search box). Arbitrary folders such as `D:\Tools\TextVN` or a USB stick may
 not be reliably readable from either regular or sandboxed apps; `%APPDATA%` belongs to the current
 user, is readable by every desktop application, is always writable, needs no administrator rights
-and never touches `HKLM`. AppContainer processes cannot read `%APPDATA%`: since 0.2.93 the tray
-writes a filtered copy to `%APPDATA%\TextVN\sandbox\` (R2-26 in the table above). Removing the portable build:
+and never touches `HKLM`. AppContainer processes cannot read `%APPDATA%`: the tray
+writes a filtered copy to `%APPDATA%\TextVN\sandbox\` (see the table above). Removing the portable build:
 right-click the tray icon → **Gỡ cài đặt** (*uninstall* — removes the `HKCU` TSF registration),
 then delete the folder; `%APPDATA%\TextVN` is kept for reuse — delete it manually if wanted.
 

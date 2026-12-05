@@ -119,6 +119,10 @@ pub fn place(
     (x, y)
 }
 
+// QA-108 (E154): quyết định chỗ neo bảng `:` là nguyên lý popup dùng chung (G22) — một nguồn ở
+// `textvn_session::emoji::{pick_anchor, ANCHOR_CACHE_MS}`; adapter chỉ đo caret và gọi.
+pub use textvn_session::emoji::{pick_anchor, CachedAnchor, ScreenRect};
+
 /// Quy đổi DIP → pixel theo DPI (làm tròn).
 #[must_use]
 pub fn scale(v: i32, dpi: i32) -> i32 {

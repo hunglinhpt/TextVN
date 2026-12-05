@@ -385,14 +385,29 @@ pub fn local_time_scale(ci: Option<&str>, existing: Option<&str>) -> Option<&'st
     (!on_ci && existing.is_none()).then_some("2")
 }
 
+/// E155: trên máy dev (không có biến `CI`) preflight giới hạn cargo còn 2 luồng biên dịch khi người dùng chưa đặt
+/// `CARGO_BUILD_JOBS` — `cargo clippy --workspace --all-targets` mặc định chạy theo số lõi, trên máy 16 GB (bộ nhớ ảo
+/// còn ~3 GB) cạn bộ nhớ (`OS Error 1453`, `memory allocation … failed`) rồi để lại metadata hỏng
+/// (`E0786 invalid metadata`) ⇒ 2224 lỗi biên dịch giả. CI giữ mặc định; tự đặt `CARGO_BUILD_JOBS` ⇒ giữ nguyên.
+#[must_use]
+pub fn local_build_jobs(ci: Option<&str>, existing: Option<&str>) -> Option<&'static str> {
+    local_time_scale(ci, existing).map(|_| "2")
+}
+
 /// E97: bước perf build bench rồi chạy THẲNG binary (không qua `cargo run` — trên máy dev Windows,
 /// cùng một binary chạy qua `cargo run` đo `ime_key` p50 725–750 ns, chạy thẳng 587 ns; commit chỉ
 /// sửa board.jsonl cũng nhảy 587 → 1412 ns). Nhiễu chỉ làm số TĂNG, hồi quy thật thì lần đo nào cũng
 /// thấy ⇒ chỉ FAIL khi cả [`PERF_ATTEMPTS`] lần đều vượt ngưỡng.
 fn run_perf_check(baseline: &str) -> std::io::Result<std::process::ExitStatus> {
-    let build = Command::new("cargo")
-        .args(["build", "-q", "--release", "-p", "textvn-bench"])
-        .status()?;
+    let mut build = Command::new("cargo");
+    build.args(["build", "-q", "--release", "-p", "textvn-bench"]);
+    if let Some(jobs) = local_build_jobs(
+        std::env::var("CI").ok().as_deref(),
+        std::env::var("CARGO_BUILD_JOBS").ok().as_deref(),
+    ) {
+        build.env("CARGO_BUILD_JOBS", jobs);
+    }
+    let build = build.status()?;
     if !build.success() {
         return Ok(build);
     }
@@ -466,6 +481,12 @@ pub fn run() -> Result<(), String> {
         ) {
             cmd.env("TEXTVN_TEST_TIME_SCALE", scale);
         }
+        if let Some(jobs) = local_build_jobs(
+            std::env::var("CI").ok().as_deref(),
+            std::env::var("CARGO_BUILD_JOBS").ok().as_deref(),
+        ) {
+            cmd.env("CARGO_BUILD_JOBS", jobs);
+        }
         let status = cmd.status();
         match status {
             Ok(s) if s.success() => println!("PASS"),
@@ -509,6 +530,28 @@ pub fn run() -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn e155_preflight_gioi_han_luong_bien_dich_tren_may_dev() {
+        // Dương: máy dev chưa đặt CARGO_BUILD_JOBS ⇒ 2 luồng (tránh cạn bộ nhớ ⇒ lỗi biên dịch giả).
+        assert_eq!(local_build_jobs(None, None), Some("2"));
+        // Âm: CI giữ mặc định của runner; người dùng tự đặt ⇒ không ghi đè.
+        assert_eq!(local_build_jobs(Some("true"), None), None);
+        assert_eq!(local_build_jobs(None, Some("8")), None);
+        // Biên: CI=0/false coi như máy dev; CI=1 là CI.
+        assert_eq!(local_build_jobs(Some("false"), None), Some("2"));
+        assert_eq!(local_build_jobs(Some("1"), None), None);
+        // Mọi bước cargo của preflight (kể cả build bench) đều nhận giới hạn.
+        let src = include_str!("preflight.rs");
+        assert_eq!(
+            src.matches("cmd.env(\"CARGO_BUILD_JOBS\", jobs)").count(),
+            1
+        );
+        assert_eq!(
+            src.matches("build.env(\"CARGO_BUILD_JOBS\", jobs)").count(),
+            1
+        );
+    }
 
     #[test]
     fn e138_preflight_noi_tran_thoi_gian_chi_khi_khong_ci() {

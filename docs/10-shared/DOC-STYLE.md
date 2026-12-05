@@ -1,0 +1,55 @@
+# Văn phong tài liệu cho người dùng
+
+> Chủ repo 2026-12-05: README, CHANGELOG và hướng dẫn sử dụng đọc như máy viết, không bám hệ thống
+> hiện tại. File này là chuẩn viết cho mọi agent khi sửa các tài liệu người dùng đọc:
+> `README.md`, `CHANGELOG.md`, `docs/user-guide.md`, `docs/TROUBLESHOOTING.md`,
+> `docs/EMOJI_GUIDE.md` (phần lời), `docs/MATH_SCIENCE_GUIDE.md`. Tài liệu kỹ thuật cho agent
+> (`docs/10-shared/`, `specs/`, ADR) không bắt buộc theo file này.
+
+## 1. Viết cho ai
+
+Người đọc là người dùng bộ gõ: nhân viên văn phòng, sinh viên, lập trình viên, quản trị máy. Họ
+muốn biết **bấm gì, thấy gì, sửa thế nào**. Họ không cần biết tên crate, tên hàm, mã task hay mã lỗi
+nội bộ.
+
+## 2. Nên
+
+- Câu ngắn, chủ ngữ rõ, gọi người đọc là "bạn". Một ý một câu.
+- Mỗi tính năng có **một ví dụ thật**: gõ gì → ra gì (`tieengs` → `tiếng`, `sort` + Ctrl → `sort`).
+- Nói rõ **mặc định bật hay tắt** và **bật ở đâu** (tên nút đúng như trên giao diện).
+- Số liệu chỉ dùng số đã đo, kèm đo trên cái gì ("tiết kiệm 12,5 % số phím trên bộ câu văn phòng
+  dùng để kiểm thử"). Không làm tròn cho đẹp, không dùng số cũ.
+- So sánh với bộ gõ khác phải đúng sự thật. Không chắc bộ gõ kia có tính năng hay không thì đừng
+  viết "không có".
+- Nói thẳng giới hạn: chưa ký Authenticode, macOS chưa notarize, Linux Chrome tự vẽ gạch chân…
+- Chữ trên nút, menu, ô chọn phải **giống hệt** giao diện (nguồn: `data/ui/strings.toml`,
+  `tray/src/settings_dialog.rs`, `tray/src/menu.rs`).
+- Tiếng Anh viết như người bản ngữ viết tài liệu sản phẩm, không dịch từng chữ; cấu trúc và số
+  liệu khớp 1:1 với phần tiếng Việt (G18).
+
+## 3. Tránh
+
+| Tránh | Vì sao | Viết thay bằng |
+|---|---|---|
+| "tuyệt đối", "triệt tiêu hoàn toàn", "đột phá", "vượt trội cốt lõi", "siêu tốc", "hoàn hảo", "thế hệ mới" lặp lại | giọng quảng cáo, người đọc không tin | mô tả việc nó làm + ví dụ |
+| Mã nội bộ trong câu văn: `E148`, `G8`, `SF-23`, `P7`, `RSI-4`, `QA-106` | người dùng không tra được | bỏ; CHANGELOG để mã trong ngoặc ở **cuối** dòng nếu cần tra |
+| Tên tệp/biến/hàm khi người dùng không cần gõ hay mở nó: `TF_LS_NONE`, `textvn-session`, `suggest.emoji_inline` | lộ ruột, khó đọc | tên tính năng trên giao diện |
+| In đậm cả câu, in đậm dày đặc | không còn gì nổi bật | in đậm tối đa 1–2 cụm mỗi đoạn |
+| Câu dài nối bằng nhiều dấu `·`, `—`, `;` | khó theo dõi | tách câu, hoặc gạch đầu dòng |
+| "Mới ở 0.2.83", "bản sau 0.2.47" trong hướng dẫn sử dụng | hướng dẫn mô tả bản hiện tại | chỉ ghi mốc phiên bản khi người dùng bản cũ cần biết |
+| Liệt kê số test, số bước preflight, tên workflow CI trong README | đó là việc của build-release-report | một dòng link tới báo cáo |
+
+## 4. CHANGELOG
+
+Mỗi bản gồm: một đoạn 1–3 câu "bản này có gì cho bạn", rồi các mục **Mới**, **Thay đổi**, **Sửa lỗi**
+viết theo hành vi người dùng thấy (trước → sau). Chi tiết kỹ thuật (tên hàm, test, CI) để ở
+`docs/release/build-release-report.md`. Mã lỗi/mã task đặt trong ngoặc cuối dòng để tra cứu, ví dụ
+`(E147)`. Song ngữ: khối tiếng Việt trước, khối English sau, cùng số mục.
+
+## 5. Tự kiểm trước khi commit
+
+1. Đọc to một đoạn bất kỳ — có giống người hướng dẫn đồng nghiệp không?
+2. Tìm nhanh các từ ở bảng §3 (`tuyệt đối`, `triệt tiêu`, `đột phá`, mã `[A-Z]+-?\d+` giữa câu).
+3. Mọi mặc định, phím tắt, tên nút đã đối chiếu với mã nguồn hiện tại.
+4. `cargo test -p textvn-core --test readme_numbers` (số liệu từ điển trong README) và
+   `cargo xtask preflight` (link tài liệu) xanh.

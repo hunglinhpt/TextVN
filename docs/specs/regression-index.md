@@ -312,3 +312,5 @@
 | E151 | project-common-errors | `test:xtask/src/quality_score.rs::e151_ban_phat_hanh_thieu_anh_kpi_bi_bat` · `gate:xtask/src/quality_score.rs` |
 | E152 | project-common-errors | `test:board/src/lib.rs::e152_note_chu_vi_tri_la_noi_dung_va_note_rong_bi_tu_choi` |
 | E153 | project-common-errors | `test:xtask/src/hygiene.rs::e153_cargo_net_retry_cap_workflow` · `gate:xtask/src/hygiene.rs` · `gate:.github/workflows/ci-macos.yml` |
+| E154 | project-common-errors | `test:session/src/emoji.rs::e154_duong_app_tam_khong_tra_caret_dung_caret_gan_nhat` · `test:session/src/emoji.rs::e154_am_khong_co_caret_tin_cay_thi_khong_hien` · `test:core/tests/emoji_shortcode_qa108.rs::qa108_am_khong_con_shortcode_danh_so_hang_loat` · `test:core/tests/emoji_shortcode_qa108.rs::qa108_am_emoticon_dung_nghia` |
+| E155 | project-common-errors | `test:xtask/src/preflight.rs::e155_preflight_gioi_han_luong_bien_dich_tren_may_dev` · `gate:xtask/src/preflight.rs` |
