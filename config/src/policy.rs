@@ -111,6 +111,20 @@ impl Policy {
         out
     }
 
+    /// Giá trị bị khoá tại `dotted` (lá), nếu có — Bảng điều khiển hiện đúng giá trị công ty đặt.
+    pub fn locked_value(&self, dotted: &str) -> Option<&Value> {
+        let mut node = &self.locked;
+        let mut parts = dotted.split('.').peekable();
+        while let Some(part) = parts.next() {
+            let v = node.get(part)?;
+            if parts.peek().is_none() {
+                return Some(v);
+            }
+            node = v.as_object()?;
+        }
+        None
+    }
+
     /// `dotted` (vd `assist.mode`) có bị khoá không — kể cả khi cả nhánh cha bị khoá (`assist`).
     pub fn is_locked(&self, dotted: &str) -> bool {
         let mut node = &self.locked;
@@ -213,6 +227,21 @@ pub fn locked_keys_text(policy: &Policy) -> String {
     policy.locked_keys().join("\n")
 }
 
+/// JSON để Bảng điều khiển HIỂN THỊ (macOS/Linux tự đọc tệp cấu hình): JSON người dùng + `locked`, gộp ở
+/// mức JSON nên GIỮ NGUYÊN khoá riêng của từng OS (`autostart`, `non_preedit`…) mà `Config` không có.
+/// Không có khoá nào ⇒ trả nguyên văn.
+#[must_use]
+pub fn display_json(user_json: &str, policy: &Policy) -> String {
+    if policy.locked.is_empty() {
+        return user_json.to_string();
+    }
+    let locked_only = Policy {
+        locked: policy.locked.clone(),
+        defaults: Map::new(),
+    };
+    apply_policy(Some(user_json), &locked_only)
+}
+
 /// Đường dẫn tệp chính sách toàn máy của OS hiện tại.
 pub fn machine_policy_path() -> Option<PathBuf> {
     #[cfg(windows)]
@@ -293,6 +322,13 @@ mod tests {
         assert!(p.is_locked("method") && p.is_locked("style_profile.enabled"));
         assert!(!p.is_locked("suggest.enabled"));
         assert_eq!(p.locked_keys(), vec!["method", "style_profile.enabled"]);
+        assert_eq!(p.locked_value("method"), Some(&Value::from("telex")));
+        assert_eq!(
+            p.locked_value("style_profile.enabled"),
+            Some(&Value::from(false))
+        );
+        assert_eq!(p.locked_value("suggest.enabled"), None);
+        assert_eq!(p.locked_value("method.x"), None);
     }
 
     /// Dương: `defaults` chỉ dùng khi người dùng chưa tự đặt; máy mới (chưa có tệp) nhận cả hai.
@@ -350,6 +386,19 @@ mod tests {
             "defaults không đè giá trị đang hiển thị"
         );
         assert_eq!(locked_keys_text(&p), "style_profile.enabled");
+    }
+
+    /// Dương: JSON hiển thị giữ khoá riêng của OS (không có trong `Config`) và thay giá trị bị khoá.
+    #[test]
+    fn ent_policy_display_json_giu_khoa_rieng_os() {
+        let p = pol(r#"{"policy_version":1,"locked":{"method":"telex"}}"#);
+        let user = r#"{"config_version":1,"method":"vni","non_preedit":true,"autostart":false}"#;
+        let v: serde_json::Value = serde_json::from_str(&display_json(user, &p)).unwrap();
+        assert_eq!(v["method"], "telex");
+        assert_eq!(v["non_preedit"], true);
+        assert_eq!(v["autostart"], false);
+        let empty = pol(r#"{"policy_version":1}"#);
+        assert_eq!(display_json(user, &empty), user);
     }
 
     /// Biên: chính sách rỗng = hành vi cũ; `config_version` không bị chính sách đổi; tệp quá lớn bị chặn;

@@ -15,6 +15,8 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 [dependencies]
 textvn-core = { path = "../core" }
 textvn-config = { path = "../config" }
+# ENT-POLICY-1: giá trị chính sách quản trị (serde_json::Value) cho ime_settings_get_*.
+serde_json.workspace = true
 textvn-strategy = { path = "../strategy" }
 textvn-appdb = { path = "../appdb" }
 textvn-assist = { path = "../assist" }

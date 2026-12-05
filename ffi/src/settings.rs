@@ -40,6 +40,23 @@ fn owned(s: String) -> *mut c_char {
         .unwrap_or(std::ptr::null_mut())
 }
 
+/// ENT-POLICY-1: giá trị bị chính sách quản trị khoá cho tài liệu CONFIG — bảng cài đặt Linux (GTK) đọc qua
+/// `ime_settings_get_*` nên hiện đúng giá trị công ty đặt; tệp của người dùng không bị đổi. Khoá ảo
+/// `style_profile.effective_enabled` (hiển thị) theo `style_profile.enabled`.
+fn policy_locked(s: &ime_settings, key: &str) -> Option<serde_json::Value> {
+    if !s.doc.is_config() {
+        return None;
+    }
+    let key = if key == "style_profile.effective_enabled" {
+        "style_profile.enabled"
+    } else {
+        key
+    };
+    textvn_config::policy::machine_policy()
+        .locked_value(key)
+        .cloned()
+}
+
 fn doc_err(e: DocError) -> i32 {
     match e {
         DocError::Io => IME_ERR_INTERNAL,
@@ -90,6 +107,9 @@ pub extern "C" fn ime_settings_get_bool(s: *const ime_settings, key: *const c_ch
     let (Some(s), Some(key)) = (unsafe { s.as_ref() }, cstr(key)) else {
         return -1;
     };
+    if let Some(v) = policy_locked(s, key).and_then(|v| v.as_bool()) {
+        return v as i32;
+    }
     catch_unwind(AssertUnwindSafe(|| match s.doc.get_bool(key) {
         Some(v) => v as i32,
         None => -1,
@@ -119,6 +139,9 @@ pub extern "C" fn ime_settings_get_str(s: *const ime_settings, key: *const c_cha
     let (Some(s), Some(key)) = (unsafe { s.as_ref() }, cstr(key)) else {
         return std::ptr::null_mut();
     };
+    if let Some(serde_json::Value::String(v)) = policy_locked(s, key) {
+        return owned(v);
+    }
     catch_unwind(AssertUnwindSafe(|| {
         s.doc
             .get_str(key)
@@ -154,6 +177,9 @@ pub extern "C" fn ime_settings_get_u32(s: *const ime_settings, key: *const c_cha
     let (Some(s), Some(key)) = (unsafe { s.as_ref() }, cstr(key)) else {
         return -1;
     };
+    if let Some(v) = policy_locked(s, key).and_then(|v| v.as_u64()) {
+        return i64::try_from(v.min(u64::from(u32::MAX))).unwrap_or(-1);
+    }
     catch_unwind(AssertUnwindSafe(|| {
         s.doc.get_u32(key).map(i64::from).unwrap_or(-1)
     }))

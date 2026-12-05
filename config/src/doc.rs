@@ -127,6 +127,11 @@ fn insert_nested(map: &mut Map<String, Value>, segs: &[&str], value: Value) {
 
 impl SettingsDoc {
     /// Tài liệu rỗng (mọi khoá lấy mặc định).
+    /// Tài liệu cấu hình (`config.json`) — không phải trạng thái (`state.json`).
+    pub fn is_config(&self) -> bool {
+        matches!(self.kind, DocKind::Config)
+    }
+
     pub fn new(kind: DocKind) -> Self {
         SettingsDoc {
             kind,
