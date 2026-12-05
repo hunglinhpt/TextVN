@@ -791,82 +791,6 @@ pub extern "C" fn ime_convert_selection(
     bytes.len() as i32
 }
 
-/// ENT-POLICY-1: JSON cấu hình để Bảng điều khiển HIỂN THỊ — JSON người dùng (`cfg`, `len` byte UTF-8) +
-/// giá trị bị chính sách quản trị khoá, giữ nguyên khoá riêng của OS. Ghi UTF-8 + NUL vào `out` (tối đa
-/// `cap` byte), trả số byte; `IME_ERR_INVALID_ARG` khi đối số rỗng/không phải UTF-8/không đủ chỗ.
-#[no_mangle]
-pub extern "C" fn ime_policy_display_json(
-    cfg: *const u8,
-    len: usize,
-    out: *mut std::ffi::c_char,
-    cap: usize,
-) -> i32 {
-    if cfg.is_null() || out.is_null() || cap == 0 {
-        return IME_ERR_INVALID_ARG;
-    }
-    // SAFETY: caller cấp `len` byte đọc được tại `cfg` và `cap` byte ghi được tại `out`.
-    let input = unsafe { slice::from_raw_parts(cfg, len) };
-    let buf = unsafe { slice::from_raw_parts_mut(out.cast::<u8>(), cap) };
-    buf[0] = 0;
-    let Ok(user) = std::str::from_utf8(input) else {
-        return IME_ERR_INVALID_ARG;
-    };
-    let Some(text) = guarded(|| {
-        textvn_config::policy::display_json(user, textvn_config::policy::machine_policy())
-    }) else {
-        return IME_ERR_INTERNAL;
-    };
-    let bytes = text.as_bytes();
-    if bytes.len() + 1 > cap || bytes.len() > i32::MAX as usize {
-        return IME_ERR_INVALID_ARG;
-    }
-    buf[..bytes.len()].copy_from_slice(bytes);
-    buf[bytes.len()] = 0;
-    bytes.len() as i32
-}
-
-/// ENT-POLICY-1: khoá cấu hình `key` (đường chấm, vd `assist.mode`) có bị chính sách quản trị khoá
-/// không — kể cả khi cả nhánh cha bị khoá. 1 = khoá, 0 = không, `IME_ERR_INVALID_ARG` khi `key` NULL/không
-/// phải UTF-8. Một nguồn luật cho Swift/GTK (G22) — bảng cài đặt gọi cho từng ô.
-#[no_mangle]
-pub extern "C" fn ime_policy_is_locked(key: *const std::ffi::c_char) -> i32 {
-    if key.is_null() {
-        return IME_ERR_INVALID_ARG;
-    }
-    // SAFETY: caller cấp chuỗi C kết thúc NUL.
-    let Ok(k) = unsafe { std::ffi::CStr::from_ptr(key) }.to_str() else {
-        return IME_ERR_INVALID_ARG;
-    };
-    guarded(|| i32::from(textvn_config::policy::machine_policy().is_locked(k)))
-        .unwrap_or(IME_ERR_INTERNAL)
-}
-
-/// ENT-POLICY-1: các khoá bị chính sách quản trị toàn máy khoá (`a.b\nc`) — Swift/GTK làm mờ mục tương
-/// ứng. Trả số byte (0 = không khoá gì); `IME_ERR_INVALID_ARG` khi `out` NULL / `cap` 0 / không đủ chỗ.
-#[no_mangle]
-pub extern "C" fn ime_policy_locked_keys(out: *mut std::ffi::c_char, cap: usize) -> i32 {
-    if out.is_null() || cap == 0 {
-        return IME_ERR_INVALID_ARG;
-    }
-    // SAFETY: caller cấp `cap` byte ghi được tại `out`.
-    let buf = unsafe { std::slice::from_raw_parts_mut(out.cast::<u8>(), cap) };
-    buf[0] = 0;
-    let Some(text) =
-        guarded(
-            || textvn_config::policy::locked_keys_text(textvn_config::policy::machine_policy()),
-        )
-    else {
-        return IME_ERR_INTERNAL;
-    };
-    let bytes = text.as_bytes();
-    if bytes.len() + 1 > cap {
-        return IME_ERR_INVALID_ARG;
-    }
-    buf[..bytes.len()].copy_from_slice(bytes);
-    buf[bytes.len()] = 0;
-    bytes.len() as i32
-}
-
 /// Config mới không hợp lệ → **giữ config đang chạy** + `IME_ERR_CONFIG`
 /// (P0-3 §1.3 "sai schema → giữ config cũ"; WIN-053).
 #[no_mangle]
@@ -900,6 +824,82 @@ pub extern "C" fn ime_reload_config(inst: *mut ime_instance, cfg: *const u8, len
             IME_ERR_CONFIG
         }
     }
+}
+
+/// ENT-POLICY-1: các khoá bị chính sách quản trị toàn máy khoá (`a.b\nc`) — Swift/GTK làm mờ mục tương
+/// ứng. Trả số byte (0 = không khoá gì); `IME_ERR_INVALID_ARG` khi `out` NULL / `cap` 0 / không đủ chỗ.
+#[no_mangle]
+pub extern "C" fn ime_policy_locked_keys(out: *mut std::ffi::c_char, cap: usize) -> i32 {
+    if out.is_null() || cap == 0 {
+        return IME_ERR_INVALID_ARG;
+    }
+    // SAFETY: caller cấp `cap` byte ghi được tại `out`.
+    let buf = unsafe { std::slice::from_raw_parts_mut(out.cast::<u8>(), cap) };
+    buf[0] = 0;
+    let Some(text) =
+        guarded(
+            || textvn_config::policy::locked_keys_text(textvn_config::policy::machine_policy()),
+        )
+    else {
+        return IME_ERR_INTERNAL;
+    };
+    let bytes = text.as_bytes();
+    if bytes.len() + 1 > cap {
+        return IME_ERR_INVALID_ARG;
+    }
+    buf[..bytes.len()].copy_from_slice(bytes);
+    buf[bytes.len()] = 0;
+    bytes.len() as i32
+}
+
+/// ENT-POLICY-1: khoá cấu hình `key` (đường chấm, vd `assist.mode`) có bị chính sách quản trị khoá
+/// không — kể cả khi cả nhánh cha bị khoá. 1 = khoá, 0 = không, `IME_ERR_INVALID_ARG` khi `key` NULL/không
+/// phải UTF-8. Một nguồn luật cho Swift/GTK (G22) — bảng cài đặt gọi cho từng ô.
+#[no_mangle]
+pub extern "C" fn ime_policy_is_locked(key: *const std::ffi::c_char) -> i32 {
+    if key.is_null() {
+        return IME_ERR_INVALID_ARG;
+    }
+    // SAFETY: caller cấp chuỗi C kết thúc NUL.
+    let Ok(k) = unsafe { std::ffi::CStr::from_ptr(key) }.to_str() else {
+        return IME_ERR_INVALID_ARG;
+    };
+    guarded(|| i32::from(textvn_config::policy::machine_policy().is_locked(k)))
+        .unwrap_or(IME_ERR_INTERNAL)
+}
+
+/// ENT-POLICY-1: JSON cấu hình để Bảng điều khiển HIỂN THỊ — JSON người dùng (`cfg`, `len` byte UTF-8) +
+/// giá trị bị chính sách quản trị khoá, giữ nguyên khoá riêng của OS. Ghi UTF-8 + NUL vào `out` (tối đa
+/// `cap` byte), trả số byte; `IME_ERR_INVALID_ARG` khi đối số rỗng/không phải UTF-8/không đủ chỗ.
+#[no_mangle]
+pub extern "C" fn ime_policy_display_json(
+    cfg: *const u8,
+    len: usize,
+    out: *mut std::ffi::c_char,
+    cap: usize,
+) -> i32 {
+    if cfg.is_null() || out.is_null() || cap == 0 {
+        return IME_ERR_INVALID_ARG;
+    }
+    // SAFETY: caller cấp `len` byte đọc được tại `cfg` và `cap` byte ghi được tại `out`.
+    let input = unsafe { slice::from_raw_parts(cfg, len) };
+    let buf = unsafe { slice::from_raw_parts_mut(out.cast::<u8>(), cap) };
+    buf[0] = 0;
+    let Ok(user) = std::str::from_utf8(input) else {
+        return IME_ERR_INVALID_ARG;
+    };
+    let Some(text) = guarded(|| {
+        textvn_config::policy::display_json(user, textvn_config::policy::machine_policy())
+    }) else {
+        return IME_ERR_INTERNAL;
+    };
+    let bytes = text.as_bytes();
+    if bytes.len() + 1 > cap || bytes.len() > i32::MAX as usize {
+        return IME_ERR_INVALID_ARG;
+    }
+    buf[..bytes.len()].copy_from_slice(bytes);
+    buf[bytes.len()] = 0;
+    bytes.len() as i32
 }
 
 /// Feature `suggest` tắt mặc định → `IME_ERR_INTERNAL` (P0-2 §1, P0-3 §1.1).
