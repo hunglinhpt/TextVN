@@ -550,6 +550,11 @@ Ba hệ điều hành dùng cùng định dạng ([schema](../schemas/config.v1.
 các máy được. Bảng điều khiển chỉ sửa đúng mục bạn đổi. Nếu tệp bị hỏng, TextVN giữ lại bản cũ thành
 `config.json.bak`. Gỡ cài đặt không xoá cấu hình.
 
+**Máy công ty.** Nếu một mục trong Bảng điều khiển hiện mờ và tiêu đề cửa sổ ghi *(do quản trị viên
+thiết lập)*, bộ phận IT đã khoá mục đó bằng tệp chính sách. Bạn vẫn đổi được các mục khác. Muốn biết mục
+nào bị khoá: chạy `doctor` (dòng `config`). Hướng dẫn cho quản trị viên:
+[enterprise-deployment.md](enterprise-deployment.md).
+
 ---
 
 ## 13. Sự cố thường gặp

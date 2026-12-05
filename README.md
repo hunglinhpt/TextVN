@@ -299,6 +299,21 @@ Chi tiết: [MATH_SCIENCE_GUIDE.md](docs/MATH_SCIENCE_GUIDE.md).
 
 ---
 
+## Dùng trong doanh nghiệp
+
+- **Cài hàng loạt không cần hỏi người dùng**: bộ cài cho cả máy trên Windows (Intune, SCCM, Group Policy),
+  gói `.pkg` trên macOS (Jamf, Kandji), lệnh cài toàn hệ thống trên Linux (Ansible, Puppet).
+- **Một tệp chính sách cho cả công ty**: quản trị viên đặt `policy.json` trên từng máy để **khoá** một số
+  tuỳ chọn (ví dụ luôn gõ Telex, tắt tự học) hoặc đặt **giá trị mặc định** mà nhân viên vẫn đổi được.
+  Mục bị khoá hiện mờ trong Bảng điều khiển, ghi chú "Do quản trị viên thiết lập". Tệp hỏng thì TextVN
+  bỏ qua và chạy như thường, không làm ai mất bộ gõ.
+- **Không có máy chủ, không gửi dữ liệu đi đâu**: chính sách chỉ là tệp trên máy, đọc khi bộ gõ khởi động.
+- Kiểm tra trên từng máy bằng `doctor`: báo tệp chính sách hợp lệ và những mục đang bị khoá.
+
+Hướng dẫn đầy đủ, kèm lệnh cho từng công cụ: [docs/enterprise-deployment.md](docs/enterprise-deployment.md).
+
+---
+
 ## Chất lượng đo được
 
 Mỗi bản phát hành được đo trên cùng một bộ câu kiểm thử. Bản nào làm tụt chỉ số thì không được phát
@@ -734,6 +749,23 @@ Details: [MATH_SCIENCE_GUIDE.md](docs/MATH_SCIENCE_GUIDE.md).
   can erase it at any time.
 - Password fields are always skipped.
 - The source is open for anyone to inspect. Privacy policy: [PRIVACY_POLICY.txt](PRIVACY_POLICY.txt).
+
+---
+
+## For organisations
+
+- **Silent mass install**: the all-users installer on Windows (Intune, SCCM, Group Policy), the `.pkg` on
+  macOS (Jamf, Kandji), the system-wide install command on Linux (Ansible, Puppet).
+- **One policy file for the whole company**: IT places `policy.json` on each machine to **lock** some
+  options (for example always Telex, self-learning off) or to set **defaults** that staff can still change.
+  Locked options are greyed out in the Control Panel with the note *Do quản trị viên thiết lập*
+  (Set by your administrator). If the file is broken, TextVN ignores it and keeps working, so nobody
+  loses their keyboard.
+- **No server, nothing sent anywhere**: the policy is just a file on the machine, read when the input
+  method starts.
+- Check each machine with `doctor`: it reports whether the policy file is valid and which options are locked.
+
+Full guide with commands for each tool: [docs/enterprise-deployment.md](docs/enterprise-deployment.md).
 
 ---
 
