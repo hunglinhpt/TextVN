@@ -1,13 +1,15 @@
 {
   "schema": "textvn-bench.v1",
   "platform": "win",
+  "target": "x86_64-pc-windows-msvc",
   "triple": "x86_64-pc-windows-msvc",
-  "run": "local-dev (re-record tu CI qua artifact windows-latest - todo PERF-1/R2-176)",
+  "run": "47523734215",
   "regression_pct": 10,
   "measurements": [
-    {"name":"ime_key","samples":20000,"p50_ns":587,"p99_ns":625,"mean_ns":596,"budget_ns":500000},
-    {"name":"parse_config","samples":5000,"p50_ns":1868,"p99_ns":2150,"mean_ns":1886,"budget_ns":0},
-    {"name":"ime_strategy_resolve","samples":20000,"p50_ns":10,"p99_ns":10,"mean_ns":9,"budget_ns":2000000}
+    {"name":"ime_key","samples":20000,"p50_ns":675,"p99_ns":712,"mean_ns":687,"budget_ns":500000},
+    {"name":"session_event","samples":20000,"p50_ns":2050,"p99_ns":2150,"mean_ns":2058,"budget_ns":1000000},
+    {"name":"parse_config","samples":5000,"p50_ns":3275,"p99_ns":4050,"mean_ns":3308,"budget_ns":0},
+    {"name":"ime_strategy_resolve","samples":20000,"p50_ns":15,"p99_ns":16,"mean_ns":15,"budget_ns":2000000}
   ],
-  "dream_rsi": {"baseline_keys":9469,"actual_keys":8782,"saved_keys":687,"savings_rate_pct":7,"bench_baseline":315,"bench_saved":18,"vi_baseline":6598,"vi_saved":524,"en_baseline":2556,"en_saved":145,"ghosts_shown":3185,"ghosts_good":480,"ghosts_judgeable":2569,"good_midword":80,"vi_ghosts_shown":2066,"vi_ghosts_good":171,"vi_actual":6074,"en_ghosts_shown":1012,"en_ghosts_good":285,"en_actual":2411,"max_chain":2,"chained_accepts":6,"invariant_breaks":0,"diverged":0,"vi_sentences":106,"vi_rejected":0,"en_sentences":55,"en_rejected":0,"accepts":395,"engine_chars_saved":944}
+  "dream_rsi": {"baseline_keys":9469,"actual_keys":8286,"saved_keys":1183,"savings_rate_pct":12,"bench_baseline":315,"bench_saved":21,"vi_baseline":6598,"vi_saved":908,"en_baseline":2556,"en_saved":254,"ghosts_shown":1486,"ghosts_good":596,"ghosts_judgeable":1352,"good_midword":44,"vi_ghosts_shown":922,"vi_ghosts_good":303,"vi_actual":5690,"en_ghosts_shown":507,"en_ghosts_good":275,"en_actual":2302,"max_chain":2,"chained_accepts":4,"invariant_breaks":0,"diverged":0,"vi_sentences":106,"vi_rejected":0,"en_sentences":55,"en_rejected":0,"accepts":549,"engine_chars_saved":1387,"learn_vi_first":929,"learn_vi_session":983,"learn_vi_restart":983,"learn_en_first":300,"learn_en_session":491,"learn_en_restart":492,"learn_vi_profile_words":200,"learn_en_profile_words":137}
 }
