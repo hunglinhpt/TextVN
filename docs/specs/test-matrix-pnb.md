@@ -41,3 +41,4 @@
 | 4 | E112 kiểm câu lúc dừng gõ bỏ qua dấu phẩy treo | ✓ | ✓ một/hai từ không popup, dấu phẩy không báo | ✓ ngưỡng 3 từ | `session/tests/pipeline.rs::e112_*` | đủ sẵn (đã đọc) |
 | 4 | E91, E92, E94, E111, E113, E117, E127, E128 | — | — | — | `process:` / `gate:` | không áp P/N/B đơn vị |
 | 4 | E93, E95–E99, E101–E110, E114–E116, E118–E126, E129–E131 | có test riêng (≥ 1) | chưa rà từng ca âm/biên | chưa rà | xem `regression-index.md` | **lô 5** (chưa khẳng định đủ) |
+| 6 | **E163** `config init` chỉ ghi `config_version` để mặc định công ty (`policy.defaults`) áp được; không ghi đè tệp người dùng | ✓ máy chưa có tệp ⇒ tệp tối thiểu + thư mục cha được tạo; mặc định công ty áp lên khoá chưa đặt | ✓ tệp người dùng đã có ⇒ mã thoát 1, nội dung nguyên từng byte; `validate` vẫn đọc | ✓ tệp rỗng vẫn là "đã tồn tại"; `init` lặp: 0 rồi 1, không đổi | `cli/tests/e163_config_init_pnb.rs` (3) | xong; đột biến ghi đủ mặc định ⇒ dương đỏ, bỏ kiểm tra tồn tại ⇒ âm + biên đỏ |
