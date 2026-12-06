@@ -41,7 +41,7 @@ pub const ID_TOGGLE_ASSIST: u32 = 1045;
 pub const ID_TOGGLE_MATH: u32 = 1046;
 pub const ID_OPEN_EMOJI_PICKER: u32 = 1047;
 /// QA-106: nhãn MỘT mục Emoji trên menu khay (mở bảng đầy đủ).
-pub const EMOJI_MENU_LABEL: &str = "Bảng Emoji (Ctrl+Alt+E)";
+pub const EMOJI_MENU_LABEL: &str = crate::ui_strings_generated::MENU_EMOJI_PICKER_WIN;
 pub const ID_OPEN_SETTINGS: u32 = 1050;
 pub const ID_HEALTH_STATUS: u32 = 1060;
 /// E70: Sức khỏe › Xuất log chẩn đoán (cùng luồng nút trong Hướng dẫn).
@@ -70,11 +70,10 @@ impl TrayMenu {
 
             // 1. Bật/Tắt gõ tiếng Việt
             let global_enabled = self.svc.is_global_enabled();
-            let toggle_text = if global_enabled {
-                w("Bật gõ tiếng Việt (Đang bật)")
-            } else {
-                w("Bật gõ tiếng Việt (Đang tắt)")
-            };
+            let toggle_text = w(&state_label(
+                crate::ui_strings_generated::MENU_TOGGLE_VI,
+                global_enabled,
+            ));
             let mut flags = MF_STRING;
             if global_enabled {
                 flags |= MF_CHECKED;
@@ -110,7 +109,7 @@ impl TrayMenu {
             );
             add_radio_menu_item(
                 method_menu,
-                "Simple Telex",
+                crate::ui_strings_generated::MENU_SIMPLE_TELEX,
                 ID_METHOD_SIMPLE_TELEX,
                 cur_method == Method::SimpleTelex,
             );
@@ -118,7 +117,7 @@ impl TrayMenu {
                 menu,
                 MF_POPUP,
                 method_menu.0 as usize,
-                PCWSTR(w("Chế độ gõ").as_ptr()),
+                PCWSTR(w(crate::ui_strings_generated::MENU_TYPING_MODE).as_ptr()),
             );
 
             // 3. Kiểu bỏ dấu (Submenu: Chuẩn mới / Cổ điển)
@@ -126,13 +125,13 @@ impl TrayMenu {
             let cur_style = self.svc.config().diacritic_style;
             add_radio_menu_item(
                 diacritic_menu,
-                "Chuẩn mới (hoà, thuỷ)",
+                crate::ui_strings_generated::RADIO_DIACRITIC_NEW,
                 ID_DIACRITIC_NEW,
                 cur_style == DiacriticStyle::New,
             );
             add_radio_menu_item(
                 diacritic_menu,
-                "Cổ điển (hòa, thủy)",
+                crate::ui_strings_generated::RADIO_DIACRITIC_OLD,
                 ID_DIACRITIC_OLD,
                 cur_style == DiacriticStyle::Old,
             );
@@ -140,7 +139,7 @@ impl TrayMenu {
                 menu,
                 MF_POPUP,
                 diacritic_menu.0 as usize,
-                PCWSTR(w("Kiểu bỏ dấu").as_ptr()),
+                PCWSTR(w(crate::ui_strings_generated::MENU_DIACRITIC).as_ptr()),
             );
 
             let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
@@ -152,11 +151,14 @@ impl TrayMenu {
                 // đang E thì mục này mờ — override chỉ TẮT riêng được một app.
                 let global_on = self.svc.is_global_enabled();
                 let app_enabled = self.svc.effective_app_enabled(app);
-                let app_label = if global_on {
-                    format!("Bật tiếng Việt cho {app}")
-                } else {
-                    format!("Bật tiếng Việt cho {app} (đang tắt toàn cục)")
-                };
+                let app_label = crate::ui_strings_generated::ui_fmt(
+                    if global_on {
+                        crate::ui_strings_generated::MENU_VI_FOR_APP
+                    } else {
+                        crate::ui_strings_generated::MENU_VI_FOR_APP_GLOBAL_OFF
+                    },
+                    &[("app", app)],
+                );
                 let mut app_flags = MF_STRING;
                 if app_enabled {
                     app_flags |= MF_CHECKED;
@@ -176,9 +178,9 @@ impl TrayMenu {
             // là fallback cho game/app cũ, không phải đường mặc định TSF.
             let hook_available = crate::compatibility_hook_path().is_some();
             let hook_label = if hook_available {
-                "Bật chế độ tương thích (Hook; phiên này)"
+                crate::ui_strings_generated::MENU_HOOK_ON_WIN
             } else {
-                "Chế độ tương thích (cần gói Compatibility)"
+                crate::ui_strings_generated::MENU_HOOK_NEEDS_PKG_WIN
             };
             let hook_flags = if hook_available {
                 MF_STRING
@@ -194,11 +196,7 @@ impl TrayMenu {
 
             // 5b. Trợ lý ngữ pháp (D20 kill-switch 1 bước · AS-023)
             let assist_enabled = self.svc.is_assist_enabled();
-            let assist_label = if assist_enabled {
-                "Trợ lý ngữ pháp (Đang bật)"
-            } else {
-                "Trợ lý ngữ pháp (Đang tắt)"
-            };
+            let assist_label = state_label(crate::ui_strings_generated::GRP_ASSIST, assist_enabled);
             let mut assist_flags = MF_STRING;
             if assist_enabled {
                 assist_flags |= MF_CHECKED;
@@ -207,17 +205,14 @@ impl TrayMenu {
                 menu,
                 assist_flags,
                 ID_TOGGLE_ASSIST as usize,
-                PCWSTR(w(assist_label).as_ptr()),
+                PCWSTR(w(&assist_label).as_ptr()),
             );
 
             // 5c. Math & Science (P11) — ngay dưới "Trợ lý ngữ pháp", checkmark theo
             // `math.enabled` (nguồn sự thật: config; UI chính cũng đọc cùng khoá).
             let math_enabled = self.svc.is_math_enabled();
-            let math_label = if math_enabled {
-                "Math & Science (Đang bật)"
-            } else {
-                "Math & Science (Đang tắt)"
-            };
+            let math_label =
+                state_label(crate::ui_strings_generated::NAME_MATH_SCIENCE, math_enabled);
             let mut math_flags = MF_STRING;
             if math_enabled {
                 math_flags |= MF_CHECKED;
@@ -226,7 +221,7 @@ impl TrayMenu {
                 menu,
                 math_flags,
                 ID_TOGGLE_MATH as usize,
-                PCWSTR(w(math_label).as_ptr()),
+                PCWSTR(w(&math_label).as_ptr()),
             );
 
             // 5d. QA-106: MỘT mục Emoji (như trước 0.2.105) — mở BẢNG ĐẦY ĐỦ (mọi nhóm, dòng chú
@@ -245,7 +240,7 @@ impl TrayMenu {
                 menu,
                 MF_STRING,
                 ID_OPEN_SETTINGS as usize,
-                PCWSTR(w("Cài đặt...").as_ptr()),
+                PCWSTR(w(crate::ui_strings_generated::MENU_SETTINGS).as_ptr()),
             );
 
             // 6b. Chẩn đoán & xuất log... — đặt thẳng ở cấp 1 menu khay (không giấu sâu trong submenu).
@@ -253,20 +248,26 @@ impl TrayMenu {
                 menu,
                 MF_STRING,
                 ID_EXPORT_DIAG as usize,
-                PCWSTR(w("Chẩn đoán & xuất log...").as_ptr()),
+                PCWSTR(w(crate::ui_strings_generated::MENU_DIAG_DOTS).as_ptr()),
             );
 
             // 7. Sức khỏe / Trạng thái (Submenu)
             let health_menu = CreatePopupMenu().unwrap_or_default();
             let clients_count = self.ipc.active_clients();
-            let clients_label = format!("Clients kết nối: {clients_count}");
+            let clients_label = crate::ui_strings_generated::ui_fmt(
+                crate::ui_strings_generated::MENU_CLIENTS,
+                &[("n", &clients_count.to_string())],
+            );
             let _ = AppendMenuW(
                 health_menu,
                 MF_STRING | MF_GRAYED,
                 0,
                 PCWSTR(w(&clients_label).as_ptr()),
             );
-            let ver_label = format!("Phiên bản: {}", env!("CARGO_PKG_VERSION"));
+            let ver_label = crate::ui_strings_generated::ui_fmt(
+                crate::ui_strings_generated::MENU_VERSION,
+                &[("version", env!("CARGO_PKG_VERSION"))],
+            );
             let _ = AppendMenuW(
                 health_menu,
                 MF_STRING | MF_GRAYED,
@@ -278,13 +279,13 @@ impl TrayMenu {
                 health_menu,
                 MF_STRING,
                 ID_EXPORT_DIAG as usize,
-                PCWSTR(w("Chẩn đoán & xuất log...").as_ptr()),
+                PCWSTR(w(crate::ui_strings_generated::MENU_DIAG_DOTS).as_ptr()),
             );
             let _ = AppendMenuW(
                 menu,
                 MF_POPUP,
                 health_menu.0 as usize,
-                PCWSTR(w("Sức khỏe / Trạng thái").as_ptr()),
+                PCWSTR(w(crate::ui_strings_generated::MENU_HEALTH_WIN).as_ptr()),
             );
 
             let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
@@ -294,7 +295,7 @@ impl TrayMenu {
                 menu,
                 MF_STRING,
                 ID_UNINSTALL as usize,
-                PCWSTR(w("Gỡ cài đặt").as_ptr()),
+                PCWSTR(w(crate::ui_strings_generated::MENU_UNINSTALL).as_ptr()),
             );
 
             // 9. Thoát
@@ -302,7 +303,7 @@ impl TrayMenu {
                 menu,
                 MF_STRING,
                 ID_EXIT as usize,
-                PCWSTR(w("Thoát").as_ptr()),
+                PCWSTR(w(crate::ui_strings_generated::MENU_QUIT).as_ptr()),
             );
 
             let _ = SetForegroundWindow(hwnd);
@@ -371,9 +372,9 @@ impl TrayMenu {
                 let (enabled, ver) = self.svc.toggle_assist_enabled();
                 self.ipc.broadcast_state_update("assist", enabled, ver);
                 let msg = if enabled {
-                    "Đã bật Trợ lý ngữ pháp"
+                    crate::ui_strings_generated::TOAST_ASSIST_ON
                 } else {
-                    "Đã tắt Trợ lý ngữ pháp"
+                    crate::ui_strings_generated::TOAST_ASSIST_OFF
                 };
                 crate::show_tray_notification("TextVN", msg);
             }
@@ -386,16 +387,16 @@ impl TrayMenu {
                         self.ipc.broadcast_config_reload(ver);
                         crate::settings_dialog::refresh_if_open();
                         let msg = if next {
-                            "Đã bật Math & Science"
+                            crate::ui_strings_generated::TOAST_MATH_ON
                         } else {
-                            "Đã tắt Math & Science"
+                            crate::ui_strings_generated::TOAST_MATH_OFF
                         };
                         crate::show_tray_notification("TextVN", msg);
                     }
                     Err(_) => {
                         crate::show_tray_notification(
                             "TextVN",
-                            "Không lưu được cấu hình — giữ nguyên trạng thái cũ",
+                            crate::ui_strings_generated::ERR_SAVE_CONFIG_MENU,
                         );
                     }
                 }
@@ -467,7 +468,7 @@ fn uninstall(ipc: &crate::ipc_server::IpcServer) {
 Gỡ đăng ký bộ gõ TextVN khỏi Windows, dọn các tệp TextVN đã chép ra ngoài gói và thoát? \
 Sau đó Cài đặt › Ứng dụng sẽ mở để bạn gỡ TextVN. Cấu hình trong %APPDATA%\\TextVN \
 được giữ lại.");
-        let title = w("Gỡ TextVN");
+        let title = w(crate::ui_strings_generated::MENU_UNINSTALL_WIN);
         // SAFETY: chuỗi NUL-terminated sống suốt lời gọi đồng bộ.
         let answer = unsafe {
             MessageBoxW(
@@ -490,7 +491,7 @@ Sau đó Cài đặt › Ứng dụng sẽ mở để bạn gỡ TextVN. Cấu h
     let text = w("Đây là bản TextVN chạy ngay (portable).\r\n\r\n\
 Gỡ đăng ký bộ gõ TextVN khỏi Windows và thoát? Sau đó bạn có thể xoá thư mục; \
 cấu hình trong %APPDATA%\\TextVN được giữ lại.");
-    let title = w("Gỡ TextVN");
+    let title = w(crate::ui_strings_generated::MENU_UNINSTALL_WIN);
     // SAFETY: chuỗi NUL-terminated sống suốt lời gọi đồng bộ.
     let answer = unsafe {
         MessageBoxW(
@@ -528,6 +529,18 @@ cấu hình trong %APPDATA%\\TextVN được giữ lại.");
 
 #[cfg(not(windows))]
 fn uninstall(_ipc: &crate::ipc_server::IpcServer) {}
+
+/// Nhãn mục bật/tắt có trạng thái: `Trợ lý ngữ pháp (Đang bật)` — mẫu chữ lấy từ `data/ui/strings.toml`.
+fn state_label(name: &str, on: bool) -> String {
+    crate::ui_strings_generated::ui_fmt(
+        if on {
+            crate::ui_strings_generated::MENU_STATE_ON
+        } else {
+            crate::ui_strings_generated::MENU_STATE_OFF
+        },
+        &[("name", name)],
+    )
+}
 
 #[cfg(windows)]
 fn add_radio_menu_item(menu: HMENU, label: &str, id: u32, checked: bool) {
