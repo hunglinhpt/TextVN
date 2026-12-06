@@ -442,6 +442,31 @@ fn render(all: &[Measurement], with_platform: bool, dream: &DreamRsiStat) -> Str
 /// timer/scheduler (đo lại liên tiếp ra ±80%), nên ngưỡng 10% trên p99 là ngưỡng trên
 /// tiếng ồn. `p99` vẫn được kiểm — theo **ngân sách tuyệt đối** (0.5 ms / 2 ms, P0-3 §3.3),
 /// đó mới là con số có ý nghĩa cho người dùng.
+/// E164: bỏ mọi khoảng trắng NGOÀI chuỗi JSON (giữ nguyên trong chuỗi, kể cả `\"`) — baseline nhiều dòng và một
+/// dòng đọc như nhau. 0 dependency (gate `cargo deny`, Cargo.toml).
+fn compact_json(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let (mut in_str, mut esc) = (false, false);
+    for c in s.chars() {
+        if in_str {
+            out.push(c);
+            if esc {
+                esc = false;
+            } else if c == '\\' {
+                esc = true;
+            } else if c == '"' {
+                in_str = false;
+            }
+        } else if c == '"' {
+            in_str = true;
+            out.push(c);
+        } else if !c.is_whitespace() {
+            out.push(c);
+        }
+    }
+    out
+}
+
 fn compare(
     baseline_json: &str,
     fresh: &[Measurement],
@@ -2051,6 +2076,9 @@ fn main() -> std::process::ExitCode {
                 eprintln!("không đọc được baseline `{p}` — chạy `write` trước");
                 return ExitCode::FAILURE;
             };
+            // E164: baseline có thể là JSON nhiều dòng (`perf-baseline-sync`, sửa tay) — các bộ đọc bên dưới tìm
+            // chuỗi gọn `"name":"…"` ⇒ chuẩn hoá trước, nếu không mọi phép đo thành "không có trong baseline".
+            let old = compact_json(&old);
             if let Err(e) = validate_baseline(&old, triple) {
                 eprintln!("baseline `{p}` từ chối: {e}");
                 return ExitCode::FAILURE;
@@ -2083,6 +2111,29 @@ fn main() -> std::process::ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// E164 (P/N/B): baseline nhiều dòng (định dạng của `perf-baseline-sync`) đọc như baseline một dòng; khoảng
+    /// trắng trong chuỗi giữ nguyên; JSON đã gọn không đổi.
+    #[test]
+    fn e164_baseline_nhieu_dong_doc_duoc() {
+        let pretty = "{
+  \"measurements\": [
+    {
+      \"name\": \"ime_key\",
+      \"p50_ns\": 1000
+    }
+  ],
+  \"run\": \"a b\"
+}
+";
+        let c = compact_json(pretty);
+        assert_eq!(
+            c,
+            r#"{"measurements":[{"name":"ime_key","p50_ns":1000}],"run":"a b"}"#
+        );
+        assert_eq!(compact_json(&c), c, "biên: đã gọn thì không đổi");
+        assert_eq!(compact_json(r#"{"s":"x \" y"}"#), r#"{"s":"x \" y"}"#);
+    }
 
     /// Lượt đo KHÔNG đột biến dùng chung giữa các test (tất định — `dream_rsi_sim_deterministic`
     /// vẫn chạy một lượt mới để so); mỗi lượt gồm cả 3 lượt học RSI-3 nên đắt trong debug.
