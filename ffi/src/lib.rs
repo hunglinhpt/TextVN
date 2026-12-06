@@ -970,6 +970,26 @@ pub extern "C" fn ime_config_write_changes(
     }
 }
 
+/// U-10 (E165): nút "Mặc định" của app macOS. Nạp `config.json` tại `path` (UTF-8, `path_len` byte), XOÁ mọi khoá
+/// tuỳ chọn (giữ gõ tắt, emoji, từ tiếng Anh, dữ liệu tự học, khoá lạ — `SettingsDoc::reset_keys`) rồi ghi nguyên tử.
+/// Không ghi giá trị mặc định sản phẩm ⇒ "mặc định của công ty" (`policy.defaults`) còn áp được.
+/// `IME_OK` / `IME_ERR_INVALID_ARG` (NULL, không UTF-8) / `IME_ERR_INTERNAL` (lỗi ghi, panic).
+#[no_mangle]
+pub extern "C" fn ime_config_reset_keys(path: *const u8, path_len: usize) -> i32 {
+    if path.is_null() {
+        return IME_ERR_INVALID_ARG;
+    }
+    // SAFETY: caller cấp đúng `path_len` byte đọc được tại `path`.
+    let p = unsafe { slice::from_raw_parts(path, path_len) };
+    let Ok(p) = std::str::from_utf8(p) else {
+        return IME_ERR_INVALID_ARG;
+    };
+    match guarded(|| textvn_config::doc::reset_config_file(std::path::Path::new(p))) {
+        Some(Ok(_)) => IME_OK,
+        _ => IME_ERR_INTERNAL,
+    }
+}
+
 /// Feature `suggest` tắt mặc định → `IME_ERR_INTERNAL` (P0-2 §1, P0-3 §1.1).
 #[no_mangle]
 pub extern "C" fn ime_suggest(
@@ -2892,6 +2912,49 @@ mod tests {
                 new.as_ptr(),
                 new.len()
             ),
+            IME_ERR_INVALID_ARG
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// U-10 (E165): nút "Mặc định" qua C ABI — dương (khoá tuỳ chọn bị xoá, gõ tắt giữ), âm (con trỏ NULL, không
+    /// phải UTF-8), biên (tệp chưa có ⇒ tạo tệp tối thiểu; gọi lặp lại không đổi).
+    #[test]
+    fn u10_config_reset_keys_abi() {
+        let dir = std::env::temp_dir().join(format!("textvn-ffi-u10-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let path = dir.join("config.json");
+        std::fs::write(
+            &path,
+            r#"{"config_version":1,"method":"vni","quick_telex":true,"macros":[{"trigger":"a","expand":"b"}]}"#,
+        )
+        .unwrap();
+        let p = path.to_string_lossy().into_owned();
+        assert_eq!(ime_config_reset_keys(p.as_ptr(), p.len()), IME_OK);
+        let read = || -> serde_json::Value {
+            serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap()
+        };
+        let v = read();
+        assert!(
+            v.get("method").is_none() && v.get("quick_telex").is_none(),
+            "{v}"
+        );
+        assert_eq!(v["macros"][0]["trigger"], "a", "gõ tắt được giữ");
+        // Biên: gọi lặp lại giữ nguyên kết quả.
+        assert_eq!(ime_config_reset_keys(p.as_ptr(), p.len()), IME_OK);
+        assert_eq!(read(), v);
+        // Biên: tệp chưa có ⇒ tạo tệp tối thiểu, không ghi khoá tuỳ chọn.
+        let _ = std::fs::remove_file(&path);
+        assert_eq!(ime_config_reset_keys(p.as_ptr(), p.len()), IME_OK);
+        assert_eq!(read(), serde_json::json!({"config_version": 1}));
+        // Âm.
+        assert_eq!(
+            ime_config_reset_keys(std::ptr::null(), 0),
+            IME_ERR_INVALID_ARG
+        );
+        let bad = [0xffu8, 0xfe, 0xfd];
+        assert_eq!(
+            ime_config_reset_keys(bad.as_ptr(), bad.len()),
             IME_ERR_INVALID_ARG
         );
         let _ = std::fs::remove_dir_all(&dir);
