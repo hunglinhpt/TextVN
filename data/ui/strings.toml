@@ -1154,3 +1154,111 @@ vi = "Thiếu textvn-tsf.dll cạnh textvn-cli.exe.\nHãy cài lại bằng inst
 [[string]]
 id = "tsf_advice_default_win"
 vi = "Xem register.log (đường dẫn ở trên) để biết bước thất bại; nếu đang dùng bản portable trên Windows 11 Enterprise 23H2/24H2+, hãy thử bộ cài TextVN-setup-*-windows-x64-machine.exe hoặc gửi kèm file log này khi báo lỗi."
+
+# --- U-9b (Windows: hộp thông báo của khay) ---
+
+[[string]]
+id = "uac_blocked_notice_win"
+vi = "Windows 11 (23H2/24H2+ / Enterprise) từ chối kích hoạt bộ gõ TextVN chỉ đăng ký cho tài khoản này, và TextVN không đăng ký cho cả máy từ thư mục người dùng ghi được (bản portable hoặc bản cài riêng cho tài khoản).\n\nCách xử lý:\n1. Mở Bảng điều khiển › Hướng dẫn › [Cài & bật TSF] để thử đăng ký lại và xem chi tiết nguyên nhân (register.log), hoặc nhấn Win + Space chọn TextVN nếu Windows cho phép.\n2. Nếu chính sách Windows 11 Enterprise/24H2+ vẫn chặn bản portable: cài TextVN cho mọi người dùng bằng bộ cài TextVN-setup-*-windows-x64-machine.exe (cài vào Program Files, đăng ký đúng chỗ và gõ được ngay)."
+
+[[string]]
+id = "store_activation_notice_win"
+vi = "Windows từ chối kích hoạt bộ gõ TextVN chỉ đăng ký cho tài khoản này. Bản TextVN từ Microsoft Store không đăng ký cho cả máy và không xin quyền Administrator.\n\nCách gõ được: chọn TextVN bằng Win+Space nếu Windows cho phép, hoặc cài TextVN cho mọi người dùng bằng bộ cài TextVN-setup-*-machine.exe (cài vào Program Files) từ trang phát hành của TextVN."
+
+[[string]]
+id = "machine_register_ask_win"
+vi = "Windows từ chối kích hoạt bộ gõ TextVN cho tài khoản này (giới hạn của Windows 11 với đăng ký chỉ per-user).\n\nĐăng ký phạm vi máy để gõ được ngay? Sẽ hiện hộp thoại quyền Administrator (UAC) MỘT lần.\n\nBấm OK để tiếp tục, Cancel nếu muốn tự chọn TextVN bằng Win+Space."
+
+[[string]]
+id = "machine_register_timeout_win"
+vi = "hết thời gian chờ"
+
+[[string]]
+id = "machine_register_incomplete_win"
+vi = "Đăng ký TextVN cho cả máy chưa hoàn tất ({code}).\n\nChi tiết: %LOCALAPPDATA%\\TextVN\\logs\\register.log. Bạn có thể cài lại bằng bộ cài TextVN-setup-*-machine.exe."
+
+[[string]]
+id = "conflict_balloon_title_win"
+vi = "TextVN — phát hiện xung đột bộ gõ"
+
+[[string]]
+id = "tsf_not_enabled_title_win"
+vi = "TextVN — Chưa bật được bộ gõ TSF"
+
+[[string]]
+id = "tsf_not_enabled_body_win"
+vi = "Mở Bảng điều khiển › Hướng dẫn › [Cài & bật TSF] để thử lại và xem nguyên nhân chi tiết."
+
+[[string]]
+id = "ctrl_shift_ask_win"
+vi = "TextVN dùng Ctrl + Shift để chuyển gõ tiếng Việt / tiếng Anh (V/E).\n\nWindows đang dùng Ctrl + Shift để đổi bàn phím. Dành Ctrl + Shift cho TextVN? Windows vẫn đổi bàn phím bằng Win + Space.\n\nCó thể đổi lại bất cứ lúc nào trong Bảng điều khiển › 'Dành Ctrl + Shift cho TextVN'."
+
+[[string]]
+id = "already_running_body_win"
+vi = "Một bản TextVN khác đang chạy ở khay hệ thống (có thể ở thư mục khác hoặc chạy bằng quyền Administrator).\n\nHãy bấm chuột phải biểu tượng TextVN ở khay hệ thống › [Thoát] bản cũ trước khi mở bản portable mới này."
+
+[[string]]
+id = "already_running_title_win"
+vi = "TextVN đang chạy"
+
+# --- U-9b (Windows: cài qua Microsoft Store) ---
+
+[[string]]
+id = "pkg_identity_unreadable_win"
+vi = "Không đọc được thông tin gói (package identity)."
+
+[[string]]
+id = "pkg_name_invalid_win"
+vi = "Tên gói không đúng dạng: {name}"
+
+[[string]]
+id = "pkg_pfn_invalid_win"
+vi = "Package family name không đúng dạng: {pfn}"
+
+[[string]]
+id = "pkg_exe_unknown_win"
+vi = "Không xác định được vị trí TextVN.exe."
+
+[[string]]
+id = "pkg_dir_unknown_win"
+vi = "Không xác định được thư mục gói."
+
+[[string]]
+id = "pkg_no_userprofile_win"
+vi = "Thiếu biến môi trường USERPROFILE."
+
+[[string]]
+id = "pkg_copy_to_failed_win"
+vi = "Không chép được tệp TextVN ra {dir}: {err}"
+
+[[string]]
+id = "pkg_step_failed_win"
+vi = "Không khởi chạy được bước cài đặt: {err}"
+
+[[string]]
+id = "pkg_missing_file_win"
+vi = "Thiếu {path}"
+
+[[string]]
+id = "pkg_still_packaged_win"
+vi = "Bước cài đặt vẫn chạy trong môi trường của gói MSIX: mọi đăng ký bộ gõ sẽ bị Windows ảo hoá và không có tác dụng, nên TextVN dừng lại."
+
+[[string]]
+id = "pkg_installer_present_win"
+vi = "{dir} chứa trình gỡ của bộ cài TextVN — không cài đè."
+
+[[string]]
+id = "pkg_copy_into_failed_win"
+vi = "Không chép được TextVN vào {dir}: {err}"
+
+[[string]]
+id = "pkg_stage_write_failed_win"
+vi = "Không ghi được stage.json: {err}"
+
+[[string]]
+id = "pkg_launch_failed_win"
+vi = "Không khởi chạy được TextVN: {err}"
+
+[[string]]
+id = "store_report_error_win"
+vi = "TextVN (Microsoft Store) chưa khởi chạy được.\n\n{detail}\n\nHãy mở lại TextVN từ Start. Nếu vẫn lỗi, dùng bộ cài TextVN-setup-*.exe từ trang phát hành của TextVN."
