@@ -18,6 +18,7 @@
 
 #include "textvn_settings.h"
 #include "textvn_ffi.h" /* IME_ERR_* — mã lỗi của ime_settings_* */
+#include "ui_strings_generated.h" /* tv_ui_fmt */
 
 static char g_dir[] = "/tmp/textvn_settings_XXXXXX";
 
@@ -320,6 +321,21 @@ static void test_corrupt_file(tv_paths *p) {
     assert(!s.config_was_corrupt && s.quick_telex);
 }
 
+/* U-1: tv_ui_fmt — dương (thay đủ), âm (chỗ giữ lạ để nguyên), biên (đệm nhỏ cắt đúng, luôn NUL). */
+static void test_ui_fmt(void) {
+    char out[64];
+    assert(tv_ui_fmt(out, sizeof out, "Chào {ten}, {ten}!", "ten", "An", NULL) == strlen("Chào An, An!"));
+    assert(strcmp(out, "Chào An, An!") == 0);
+    tv_ui_fmt(out, sizeof out, "Chào {la}", "ten", "An", NULL);
+    assert(strcmp(out, "Chào {la}") == 0);
+    tv_ui_fmt(out, sizeof out, "không có tham số", NULL);
+    assert(strcmp(out, "không có tham số") == 0);
+    char tiny[6];
+    tv_ui_fmt(tiny, sizeof tiny, "{k}abcdef", "k", "XYZ", NULL);
+    assert(strlen(tiny) == 5 && strncmp(tiny, "XYZab", 5) == 0);
+    assert(tv_ui_fmt(out, 0, "x", NULL) == 0);
+}
+
 int main(void) {
     assert(mkdtemp(g_dir));
     tv_paths p;
@@ -345,5 +361,6 @@ int main(void) {
     snprintf(cmd, sizeof(cmd), "rm -rf %s", g_dir);
     assert(system(cmd) == 0);
     printf("test_settings_model: OK\n");
+    test_ui_fmt();
     return 0;
 }

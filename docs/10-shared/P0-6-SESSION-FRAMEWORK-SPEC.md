@@ -195,8 +195,13 @@ int32_t ime_session_reload_config(ime_session *s, const char *json, size_t len);
 
 ## 5b. UI dùng chung nguyên lý (G22)
 
+**Trạng thái (2026-12-06): đã chạy.** `data/ui/strings.toml` là nguồn duy nhất của chữ giao diện dùng chung; `cargo xtask
+gen-ui` sinh 5 tệp (khay Windows, TSF, Linux `.h`, macOS app, macOS IMK) và `check-ui` + `ui-literals` trong preflight
+chặn chép tay. Chữ có tham số dùng `{tên}` với hàm thay thế `ui_fmt` / `tv_ui_fmt` / `UiStrings.fmt`; kế hoạch và các thẻ
+còn lại ở `UI-STRINGS-PLAN.md`.
+
 Nghiệp vụ UI (chữ hiển thị, thứ tự/nhóm cài đặt, dòng gợi ý trợ lý, nội dung popup "Thông tin", nhãn
-menu khay, thông báo lỗi người dùng thấy) hiện được gõ lại ở 3 nơi rồi giữ đồng bộ bằng test (ví dụ
+menu khay, thông báo lỗi người dùng thấy) trước đây được gõ lại ở 3 nơi rồi giữ đồng bộ bằng test (ví dụ
 `ABOUT_DETAILS` trong `tray/src/settings_dialog.rs`, `tv_about_text` trong
 `adapters/linux-settings/src/settings_model.c`, `AppInfo.swift`; dòng gợi ý Mode trợ lý). Thay bằng
 **một nguồn dữ liệu + sinh mã**, cùng cơ chế đã chạy cho bảng phím (`data/tables/keymap_mac.toml` →

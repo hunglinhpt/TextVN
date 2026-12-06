@@ -145,18 +145,18 @@ static void present_diag_result_dialog(GtkWindow *parent, const char *title, con
     GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     gtk_widget_set_halign(row, GTK_ALIGN_END);
     if (zip_dir && *zip_dir) {
-        GtkWidget *open_dir = gtk_button_new_with_label("Mở thư mục tệp ZIP");
+        GtkWidget *open_dir = gtk_button_new_with_label(TV_UI_BTN_OPEN_ZIP_DIR);
         gtk_style_context_add_class(gtk_widget_get_style_context(open_dir), "suggested-action");
         g_object_set_data_full(G_OBJECT(open_dir), "diag-dir", g_strdup(zip_dir), g_free);
         g_signal_connect(open_dir, "clicked", G_CALLBACK(on_open_diag_folder), GTK_WINDOW(dlg));
         gtk_box_pack_start(GTK_BOX(row), open_dir, FALSE, FALSE, 0);
     }
-    GtkWidget *report = gtk_button_new_with_label("Mở trang báo lỗi");
+    GtkWidget *report = gtk_button_new_with_label(TV_UI_BTN_OPEN_REPORT_PAGE);
     g_object_set_data_full(G_OBJECT(report), "help-url", g_strdup(tv_issues_url), g_free);
     g_signal_connect(report, "clicked", G_CALLBACK(on_help_link), GTK_WINDOW(dlg));
     gtk_box_pack_start(GTK_BOX(row), report, FALSE, FALSE, 0);
 
-    GtkWidget *ok = gtk_button_new_with_label("Đóng");
+    GtkWidget *ok = gtk_button_new_with_label(TV_UI_BTN_CLOSE);
     g_signal_connect_swapped(ok, "clicked", G_CALLBACK(gtk_widget_destroy), dlg);
     gtk_box_pack_start(GTK_BOX(row), ok, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(box), row, FALSE, FALSE, 0);
@@ -206,16 +206,16 @@ static gpointer diag_export_thread(gpointer data) {
                                &out_str, &err_str, &status, &gerr);
     g_free(cli);
     if (!ok) {
-        ctx->title = g_strdup("Không xuất được log chẩn đoán");
+        ctx->title = g_strdup(TV_UI_TITLE_DIAG_FAILED);
         ctx->body = g_strdup_printf("Lỗi thực thi textvn doctor: %s",
                                     gerr ? gerr->message : "không rõ");
         if (gerr) g_error_free(gerr);
     } else {
-        const char *saved = out_str ? strstr(out_str, "Đã xuất file chẩn đoán:") : NULL;
+        const char *saved = out_str ? strstr(out_str, TV_UI_DIAG_EXPORTED_PREFIX) : NULL;
         if (saved) {
             const char *eol = strchr(saved, '\n');
             char *line = eol ? g_strndup(saved, (gsize)(eol - saved)) : g_strdup(saved);
-            const char *path_start = line + strlen("Đã xuất file chẩn đoán:");
+            const char *path_start = line + strlen(TV_UI_DIAG_EXPORTED_PREFIX);
             while (*path_start == ' ') path_start++;
             const char *paren = strstr(path_start, " (");
             char *zip_path = paren ? g_strndup(path_start, (gsize)(paren - path_start))
@@ -227,30 +227,28 @@ static gpointer diag_export_thread(gpointer data) {
             g_free(zip_path);
 
             GString *msg = g_string_new("");
-            g_string_append_printf(
-                msg,
-                "%s\n\nTệp ZIP đã tự động ẩn tên người dùng và KHÔNG chứa nội dung bạn gõ (G8/S2).\n"
-                "Hãy đính kèm tệp ZIP này khi bấm [Mở trang báo lỗi] tại:\n%s",
-                line, tv_issues_url);
+            char attach[512];
+            tv_ui_fmt(attach, sizeof(attach), TV_UI_DIAG_ATTACH_REPORT, "url", tv_issues_url, NULL);
+            g_string_append_printf(msg, "%s\n\n" TV_UI_DIAG_PRIVACY_NOTE "\n%s", line, attach);
             char **lines = g_strsplit(out_str, "\n", -1);
             int added = 0;
             for (int i = 0; lines && lines[i] && added < 8; i++) {
                 char *tr = g_strstrip(lines[i]);
-                if (g_str_has_prefix(tr, "[LỖI]") || g_str_has_prefix(tr, "[CẢNH BÁO]") ||
-                    g_str_has_prefix(tr, "→ Gợi ý:") || g_str_has_prefix(tr, "conflicts")) {
+                if (g_str_has_prefix(tr, TV_UI_DIAG_TAG_ERROR) || g_str_has_prefix(tr, TV_UI_DIAG_TAG_WARNING) ||
+                    g_str_has_prefix(tr, TV_UI_DIAG_TAG_HINT) || g_str_has_prefix(tr, "conflicts")) {
                     if (added == 0) {
-                        g_string_append(msg, "\n\nPhát hiện nhanh trên máy:\n");
+                        g_string_append(msg, "\n\n" TV_UI_DIAG_HIGHLIGHTS_TITLE "\n");
                     }
                     g_string_append_printf(msg, "  %s\n", tr);
                     added++;
                 }
             }
             g_strfreev(lines);
-            ctx->title = g_strdup("Kết quả chẩn đoán & xuất log TextVN");
+            ctx->title = g_strdup(TV_UI_TITLE_DIAG_RESULT);
             ctx->body = g_string_free(msg, FALSE);
             g_free(line);
         } else {
-            ctx->title = g_strdup("Không xuất được log chẩn đoán");
+            ctx->title = g_strdup(TV_UI_TITLE_DIAG_FAILED);
             ctx->body = g_strdup_printf("textvn doctor --export trả lỗi:\n%s",
                                         (err_str && *err_str) ? err_str : "(không có chi tiết)");
         }
@@ -313,16 +311,16 @@ static void present_info_dialog(GtkWindow *parent, const char *title, const char
     gtk_label_set_xalign(GTK_LABEL(label), 0.0f);
     gtk_box_pack_start(GTK_BOX(box), label, FALSE, FALSE, 0);
 
-    GtkWidget *ok = gtk_button_new_with_label("Đóng");
+    GtkWidget *ok = gtk_button_new_with_label(TV_UI_BTN_CLOSE);
     g_signal_connect_swapped(ok, "clicked", G_CALLBACK(gtk_widget_destroy), dlg);
     if (with_help_links) {
         /* Hàng 1 nổi bật: nút [Chẩn đoán & xuất log] riêng biệt, dễ thấy cho người không rành kỹ thuật. */
         GtkWidget *diag_row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
-        GtkWidget *diag = gtk_button_new_with_label("Chẩn đoán & xuất log");
+        GtkWidget *diag = gtk_button_new_with_label(TV_UI_BTN_DIAG);
         gtk_style_context_add_class(gtk_widget_get_style_context(diag), "suggested-action");
         gtk_widget_set_tooltip_text(
             diag,
-            "Kiểm tra xung đột, lỗi bộ gõ & tự động lưu tệp ZIP chẩn đoán an toàn (không chứa chữ bạn gõ)");
+            TV_UI_TIP_DIAG);
         g_signal_connect(diag, "clicked", G_CALLBACK(on_export_diag), parent ? (gpointer)parent : (gpointer)dlg);
         gtk_box_pack_start(GTK_BOX(diag_row), diag, TRUE, TRUE, 0);
         gtk_box_pack_start(GTK_BOX(box), diag_row, FALSE, FALSE, 0);
@@ -330,23 +328,23 @@ static void present_info_dialog(GtkWindow *parent, const char *title, const char
         /* Hàng 2: liên kết tài liệu/hỗ trợ + Đóng. */
         GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
         gtk_widget_set_halign(row, GTK_ALIGN_END);
-        GtkWidget *math = gtk_button_new_with_label("Math & Science");
-        gtk_widget_set_tooltip_text(math, "Mở tài liệu hướng dẫn Math & Science trên GitHub");
+        GtkWidget *math = gtk_button_new_with_label(TV_UI_NAME_MATH_SCIENCE);
+        gtk_widget_set_tooltip_text(math, TV_UI_TIP_MATH_GUIDE);
         g_object_set_data_full(G_OBJECT(math), "help-url", g_strdup(tv_math_guide_url), g_free);
         g_signal_connect(math, "clicked", G_CALLBACK(on_help_link), GTK_WINDOW(dlg));
         gtk_box_pack_start(GTK_BOX(row), math, FALSE, FALSE, 0);
         /* UI-HELP-2: tài liệu toàn bộ emoji + shortcode (sinh từ danh mục), ngay sau Math & Science. */
         GtkWidget *emoji = gtk_button_new_with_label("Emoji");
-        gtk_widget_set_tooltip_text(emoji, "Xem toàn bộ emoji và shortcode (bảng chọn Ctrl+Alt+E, gõ :smile:)");
+        gtk_widget_set_tooltip_text(emoji, TV_UI_TIP_EMOJI_GUIDE);
         g_object_set_data_full(G_OBJECT(emoji), "help-url", g_strdup(tv_emoji_guide_url), g_free);
         g_signal_connect(emoji, "clicked", G_CALLBACK(on_help_link), GTK_WINDOW(dlg));
         gtk_box_pack_start(GTK_BOX(row), emoji, FALSE, FALSE, 0);
-        GtkWidget *discuss = gtk_button_new_with_label("Thảo luận");
-        gtk_widget_set_tooltip_text(discuss, "Mở trang Thảo luận trên GitHub");
+        GtkWidget *discuss = gtk_button_new_with_label(TV_UI_BTN_DISCUSS);
+        gtk_widget_set_tooltip_text(discuss, TV_UI_TIP_DISCUSS);
         g_object_set_data_full(G_OBJECT(discuss), "help-url", g_strdup(tv_discussions_url), g_free);
         g_signal_connect(discuss, "clicked", G_CALLBACK(on_help_link), GTK_WINDOW(dlg));
-        GtkWidget *report = gtk_button_new_with_label("Báo lỗi");
-        gtk_widget_set_tooltip_text(report, "Báo cáo sự cố trên GitHub");
+        GtkWidget *report = gtk_button_new_with_label(TV_UI_BTN_REPORT_BUG);
+        gtk_widget_set_tooltip_text(report, TV_UI_TIP_REPORT);
         g_object_set_data_full(G_OBJECT(report), "help-url", g_strdup(tv_issues_url), g_free);
         g_signal_connect(report, "clicked", G_CALLBACK(on_help_link), GTK_WINDOW(dlg));
         gtk_box_pack_start(GTK_BOX(row), discuss, FALSE, FALSE, 0);
@@ -370,9 +368,7 @@ static void show_message(GtkWindow *parent, const char *title, const char *body)
 
 static void save_failed(TvWin *w) {
     char body[1400];
-    g_snprintf(body, sizeof(body),
-               "Không ghi được cấu hình vào:\n%s\n\nKiểm tra quyền ghi thư mục ~/.config/TextVN.",
-               w->paths.config);
+    tv_ui_fmt(body, sizeof(body), TV_UI_ERR_SAVE_CONFIG_LINUX, "path", w->paths.config, NULL);
     show_message(GTK_WINDOW(w->window), "TextVN", body);
 }
 
@@ -442,15 +438,16 @@ static void populate(TvWin *w) {
     set_active(w->chk_style, s.style_profile_enabled);
     {
         char stats[320];
+        char words[16], corrections[16], pct[16], chars[16], fixes[16];
+        g_snprintf(words, sizeof(words), "%u", s.style_words);
+        g_snprintf(corrections, sizeof(corrections), "%u", s.style_corrections);
+        g_snprintf(pct, sizeof(pct), "%u", s.rsi_rate_pct);
+        g_snprintf(chars, sizeof(chars), "%u", s.rsi_chars_saved);
+        g_snprintf(fixes, sizeof(fixes), "%u", s.rsi_sel_fixes);
+        size_t used = tv_ui_fmt(stats, sizeof(stats), TV_UI_RSI_LINE, "words", words,
+                                "corrections", corrections, "pct", pct, "chars", chars, NULL);
         if (s.rsi_sel_fixes > 0) {
-            g_snprintf(stats, sizeof(stats),
-                       "Đã học: %u từ · %u cặp sửa  |  Dream RSI: tiết kiệm %u%% số phím (%u ký tự) · SEL: %u lỗi đã sửa",
-                       s.style_words, s.style_corrections, s.rsi_rate_pct, s.rsi_chars_saved,
-                       s.rsi_sel_fixes);
-        } else {
-            g_snprintf(stats, sizeof(stats),
-                       "Đã học: %u từ · %u cặp sửa  |  Dream RSI: tiết kiệm %u%% số phím (%u ký tự)",
-                       s.style_words, s.style_corrections, s.rsi_rate_pct, s.rsi_chars_saved);
+            tv_ui_fmt(stats + used, sizeof(stats) - used, TV_UI_RSI_SEL_SUFFIX, "fixes", fixes, NULL);
         }
         gtk_label_set_text(GTK_LABEL(w->lbl_style_stats), stats);
         gtk_widget_set_sensitive(w->btn_style_clear, s.style_words || s.style_corrections ||
@@ -508,7 +505,7 @@ static void on_clear_confirmed(GtkButton *b, TvWin *w) {
 static void on_style_clear(GtkButton *b, TvWin *w) {
     (void)b;
     GtkWidget *dlg = gtk_window_new(GTK_WINDOW_TOPLEVEL);
-    gtk_window_set_title(GTK_WINDOW(dlg), "Xóa dữ liệu đã học?");
+    gtk_window_set_title(GTK_WINDOW(dlg), TV_UI_CONFIRM_CLEAR_TITLE);
     gtk_window_set_transient_for(GTK_WINDOW(dlg), GTK_WINDOW(w->window));
     gtk_window_set_modal(GTK_WINDOW(dlg), TRUE);
     gtk_window_set_resizable(GTK_WINDOW(dlg), FALSE);
@@ -520,16 +517,15 @@ static void on_style_clear(GtkButton *b, TvWin *w) {
     gtk_widget_set_margin_top(box, 18);
     gtk_widget_set_margin_bottom(box, 12);
     GtkWidget *label = gtk_label_new(
-        "Xóa toàn bộ từ, cặp sửa và số liệu Dream RSI đã học trên máy này? Việc này không hoàn "
-        "tác được. Gõ tắt và từ điển EN của bạn được giữ nguyên.");
+        TV_UI_CONFIRM_CLEAR_BODY);
     gtk_label_set_line_wrap(GTK_LABEL(label), TRUE);
     gtk_label_set_max_width_chars(GTK_LABEL(label), 70);
     gtk_label_set_xalign(GTK_LABEL(label), 0.0f);
     gtk_box_pack_start(GTK_BOX(box), label, FALSE, FALSE, 0);
     GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     gtk_widget_set_halign(row, GTK_ALIGN_END);
-    GtkWidget *no = gtk_button_new_with_label("Không");
-    GtkWidget *yes = gtk_button_new_with_label("Xóa");
+    GtkWidget *no = gtk_button_new_with_label(TV_UI_BTN_NO);
+    GtkWidget *yes = gtk_button_new_with_label(TV_UI_BTN_DELETE);
     g_object_set_data(G_OBJECT(yes), "tv-dialog", dlg);
     g_signal_connect_swapped(no, "clicked", G_CALLBACK(gtk_widget_destroy), dlg);
     g_signal_connect(yes, "clicked", G_CALLBACK(on_clear_confirmed), w);
@@ -551,14 +547,14 @@ static void on_default(GtkButton *b, TvWin *w) {
 
 static void on_help(GtkButton *b, TvWin *w) {
     (void)b;
-    present_info_dialog(GTK_WINDOW(w->window), "Hướng dẫn TextVN", tv_help_text, TRUE);
+    present_info_dialog(GTK_WINDOW(w->window), TV_UI_TITLE_HELP, tv_help_text, TRUE);
 }
 
 static void on_about(GtkButton *b, TvWin *w) {
     (void)b;
     char body[1024];
     g_snprintf(body, sizeof(body), "TextVN %s\n%s", TEXTVN_VERSION, tv_about_text);
-    show_message(GTK_WINDOW(w->window), "Thông tin TextVN", body);
+    show_message(GTK_WINDOW(w->window), TV_UI_TITLE_ABOUT, body);
 }
 
 static void on_close(GtkButton *b, TvWin *w) {
@@ -648,8 +644,7 @@ static GtkWidget *build_macro_page(TvWin *w) {
     tabs_page_margins(page);
 
     GtkWidget *hint = gtk_label_new(
-        "Mỗi dòng một mục:   gõ tắt = nội dung      (ví dụ:  vn = Việt Nam)\n"
-        "Dòng bắt đầu bằng # là ghi chú.  \\n trong nội dung = xuống dòng.  Tối đa 64 ký tự.");
+        TV_UI_HINT_MACROS);
     gtk_label_set_xalign(GTK_LABEL(hint), 0.0f);
     gtk_box_pack_start(GTK_BOX(page), hint, FALSE, FALSE, 0);
 
@@ -665,7 +660,7 @@ static GtkWidget *build_macro_page(TvWin *w) {
     gtk_box_pack_start(GTK_BOX(page), scroll, TRUE, TRUE, 0);
 
     GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
-    gtk_box_pack_start(GTK_BOX(row), gtk_label_new("Bung gõ tắt bằng phím:"), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(row), gtk_label_new(TV_UI_LBL_MACRO_END_KEY), FALSE, FALSE, 0);
     w->rad_tab = gtk_radio_button_new_with_label(NULL, "Tab");
     GtkWidget *rad_space =
         gtk_radio_button_new_with_label_from_widget(GTK_RADIO_BUTTON(w->rad_tab), "Space");
@@ -684,8 +679,7 @@ static GtkWidget *build_words_page(TvWin *w) {
     tabs_page_margins(page);
 
     GtkWidget *hint = gtk_label_new(
-        "Mỗi dòng một từ tiếng Anh bạn muốn TextVN GIỮ NGUYÊN (ví dụ: text, list, cowork).\n"
-        "Dòng bắt đầu bằng # là ghi chú. Chỉ chữ cái a–z, tối đa 15 ký tự.");
+        TV_UI_HINT_ENGLISH_WORDS);
     gtk_label_set_xalign(GTK_LABEL(hint), 0.0f);
     gtk_box_pack_start(GTK_BOX(page), hint, FALSE, FALSE, 0);
 
@@ -737,11 +731,11 @@ static void on_words_tabs(GtkButton *b, TvWin *w) {
     GtkWidget *spacer = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
     gtk_widget_set_hexpand(spacer, TRUE);
     gtk_box_pack_start(GTK_BOX(row), spacer, TRUE, TRUE, 0);
-    GtkWidget *cancel = gtk_button_new_with_label("Hủy");
+    GtkWidget *cancel = gtk_button_new_with_label(TV_UI_BTN_CANCEL);
     g_signal_connect(cancel, "clicked", G_CALLBACK(on_tabs_cancel), w);
     gtk_style_context_add_class(gtk_widget_get_style_context(cancel), "flat");
     gtk_box_pack_start(GTK_BOX(row), cancel, FALSE, FALSE, 0);
-    GtkWidget *save = gtk_button_new_with_label("Lưu");
+    GtkWidget *save = gtk_button_new_with_label(TV_UI_BTN_SAVE);
     g_signal_connect(save, "clicked", G_CALLBACK(on_tabs_save), w);
     gtk_style_context_add_class(gtk_widget_get_style_context(save), "suggested-action");
     gtk_box_pack_start(GTK_BOX(row), save, FALSE, FALSE, 0);
@@ -884,7 +878,7 @@ GtkWidget *textvn_settings_window_create(GtkApplication *app, const char *custom
     gtk_container_add(GTK_CONTAINER(w->window), main_box);
 
     /* 1. Điều khiển */
-    GtkWidget *g1 = framed_grid(main_box, "Điều khiển");
+    GtkWidget *g1 = framed_grid(main_box, TV_UI_GRP_CONTROL);
     w->dd_charset = labeled_dropdown(w, g1, TV_UI_LBL_CHARSET, tv_charset_labels, 0, 0, 1);
     w->dd_method = labeled_dropdown(w, g1, TV_UI_LBL_METHOD, tv_method_labels, 1, 0, 1);
     GtkWidget *hk = gtk_label_new("Phím chuyển:   Ctrl + Shift   (hoặc Ctrl + Shift + Space)");
@@ -892,7 +886,7 @@ GtkWidget *textvn_settings_window_create(GtkApplication *app, const char *custom
     gtk_grid_attach(GTK_GRID(g1), hk, 0, 1, 2, 1);
 
     /* 2. Tùy chọn gõ */
-    GtkWidget *g2 = framed_grid(main_box, "Tùy chọn gõ");
+    GtkWidget *g2 = framed_grid(main_box, TV_UI_GRP_TYPING);
     w->chk_enabled = option(w, g2, TV_UI_CHK_VIETNAMESE, NULL, 0, 0);
     w->rad_new = gtk_radio_button_new_with_label(NULL, TV_UI_RADIO_DIACRITIC_NEW);
     g_signal_connect(w->rad_new, "toggled", G_CALLBACK(on_check), w);
@@ -911,14 +905,14 @@ GtkWidget *textvn_settings_window_create(GtkApplication *app, const char *custom
         option(w, g2, TV_UI_CHK_MACRO_VI_OFF, "allow_macro_when_vi_off", 1, 3);
     w->chk_suggest =
         option(w, g2, TV_UI_CHK_SUGGEST, "suggest.enabled", 0, 4);
-    w->chk_math = option(w, g2, "Math & Science", "math.enabled", 1, 4);
+    w->chk_math = option(w, g2, TV_UI_NAME_MATH_SCIENCE, "math.enabled", 1, 4);
     /* EMOJI-6a: gợi ý emoji inline khi gõ ':' — nhãn chung 3 OS (strings.toml), mặc định BẬT. */
     w->chk_emoji_inline =
         option(w, g2, TV_UI_CHK_EMOJI_INLINE, "suggest.emoji_inline", 0, 5);
 
     /* 3. Trợ lý ngữ pháp */
-    GtkWidget *g3 = framed_grid(main_box, "Trợ lý ngữ pháp");
-    w->dd_assist_mode = labeled_dropdown(w, g3, "Chế độ:", tv_assist_mode_labels, 0, 0, 2);
+    GtkWidget *g3 = framed_grid(main_box, TV_UI_GRP_ASSIST);
+    w->dd_assist_mode = labeled_dropdown(w, g3, TV_UI_LBL_MODE, tv_assist_mode_labels, 0, 0, 2);
     w->lbl_assist_hint = gtk_label_new("");
     gtk_label_set_xalign(GTK_LABEL(w->lbl_assist_hint), 0.0f);
     gtk_label_set_ellipsize(GTK_LABEL(w->lbl_assist_hint), PANGO_ELLIPSIZE_END);
@@ -930,7 +924,7 @@ GtkWidget *textvn_settings_window_create(GtkApplication *app, const char *custom
         GtkWidget *clear_row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
         gtk_widget_set_halign(clear_row, GTK_ALIGN_END);
         w->btn_style_clear = button(clear_row, "edit-clear-symbolic", TV_UI_BTN_STYLE_CLEAR,
-                                    "Xóa từ, cặp sửa và số liệu Dream RSI đã học trên máy này",
+                                    TV_UI_TIP_CLEAR_LEARNED,
                                     G_CALLBACK(on_style_clear), w);
         gtk_grid_attach(GTK_GRID(g3), clear_row, 1, 2, 1, 1);
     }
@@ -941,21 +935,20 @@ GtkWidget *textvn_settings_window_create(GtkApplication *app, const char *custom
     /* 4. Hàng nút */
     GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     gtk_widget_set_margin_top(row, 4);
-    button(row, "help-browser-symbolic", "Hướng dẫn",
-           "Cách gõ Telex/VNI, gõ tắt và các phím tắt", G_CALLBACK(on_help), w);
-    button(row, "dialog-information-symbolic", "Thông tin",
-           "Phiên bản và thông tin TextVN", G_CALLBACK(on_about), w);
+    button(row, "help-browser-symbolic", TV_UI_BTN_HELP,
+           TV_UI_TIP_HELP, G_CALLBACK(on_help), w);
+    button(row, "dialog-information-symbolic", TV_UI_BTN_ABOUT,
+           TV_UI_TIP_ABOUT, G_CALLBACK(on_about), w);
     button(row, "input-keyboard-symbolic", TV_UI_BTN_WORDS,
-           "Thêm/sửa gõ tắt (ví dụ hd = hợp đồng) và từ tiếng Anh giữ nguyên (ví dụ text, cow)",
+           TV_UI_BTN_WORDS_HINT,
            G_CALLBACK(on_words_tabs), w);
     GtkWidget *spacer = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
     gtk_widget_set_hexpand(spacer, TRUE);
     gtk_box_pack_start(GTK_BOX(row), spacer, TRUE, TRUE, 0);
-    button(row, "edit-undo-symbolic", "Mặc định",
-           "Đặt mọi tuỳ chọn về mặc định (không xoá gõ tắt)", G_CALLBACK(on_default), w);
-    GtkWidget *close = button(row, "window-close-symbolic", "Đóng",
-                              "Đóng cửa sổ cài đặt — bộ gõ VẪN CHẠY (IBus/Fcitx5 chạy cùng phiên "
-                              "đăng nhập, không có gì để thoát)",
+    button(row, "edit-undo-symbolic", TV_UI_BTN_DEFAULTS,
+           TV_UI_TIP_DEFAULTS, G_CALLBACK(on_default), w);
+    GtkWidget *close = button(row, "window-close-symbolic", TV_UI_BTN_CLOSE,
+                              TV_UI_TIP_CLOSE_LINUX,
                               G_CALLBACK(on_close), w);
     gtk_box_pack_start(GTK_BOX(main_box), row, FALSE, FALSE, 0);
     gtk_widget_set_can_default(close, TRUE);

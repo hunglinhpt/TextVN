@@ -1,0 +1,531 @@
+os	tệp	dòng	loại	chữ
+win	tray/src/assist.rs	99	ui	Đã tự sửa {auto_fixed} lỗi.
+win	tray/src/assist.rs	108	ui	(+{extra} lỗi khác)
+win	tray/src/assist.rs	112	ui	TextVN — Trợ lý ngữ pháp
+win	tray/src/autostart.rs	140	ui	APPDATA không có
+win	tray/src/autostart.rs	144	ui	tạo {}: {e}
+win	tray/src/autostart.rs	150	ui	xoá {}: {e}
+win	tray/src/autostart.rs	232	ui	package identity: không ghi Run key
+win	tray/src/autostart.rs	241	ui	package identity: không ghi RunOnce
+win	tray/src/autostart.rs	249	ui	xoá HKCU RunOnce
+win	tray/src/autostart.rs	250	ui	package identity: không ghi RunOnce
+win	tray/src/autostart.rs	443	ui	xoá HKCU Run
+win	tray/src/autostart.rs	444	ui	package identity: không ghi Run key
+win	tray/src/conflict_notice.rs	73	ui	(+{} xung đột khác)
+win	tray/src/conflict_notice.rs	77	ui	— có thể gây lặp chữ/mất dấu. Thoát bộ gõ cũ; chi tiết: chuột phải TextVN › Chẩn đoán & xuất log.
+win	tray/src/diag_summary.rs	71	ui	TextVN {version} — tóm tắt chẩn đoán (đã ẩn tên người dùng, không chứa nội dung gõ)\n\
+win	tray/src/diag_summary.rs	75	ui	Phát hiện: không có cảnh báo/lỗi.\n
+win	tray/src/diag_summary.rs	77	ui	Phát hiện:\n
+win	tray/src/diag_summary.rs	84	ui	\nMô tả lỗi: \nỨng dụng đang gõ: \nKết quả mong đợi: \n
+win	tray/src/emoji_popup.rs	986	ui	Tài liệu đầy đủ ↗
+win	tray/src/emoji_popup.rs	1280	ui	:{}:  ·  Click chèn · Chuột phải đóng
+win	tray/src/emoji_popup.rs	1281	ui	Bảng Emoji TextVN  ·  Click chèn · Chuột phải đóng
+win	tray/src/ipc_server.rs	802	ui	Math & Science: Đã bật (gõ `a, \\can, =2+3=)
+win	tray/src/ipc_server.rs	804	ui	Math & Science: Đã tắt
+win	tray/src/ipc_server.rs	815	ui	Tự động theo ứng dụng
+win	tray/src/ipc_server.rs	816	ui	Unicode trực tiếp (α, √)
+win	tray/src/ipc_server.rs	826	ui	Chế độ công thức: {label}
+win	tray/src/lib.rs	78	ui	TextVN đã cập nhật lên {current}
+win	tray/src/lib.rs	80	ui	Mở lại các ứng dụng đang mở (Zalo, VS Code, Word…) để dùng bản mới — \
+win	tray/src/main.rs	209	ui	TextVN - Tiếng Việt [V] (Tím)
+win	tray/src/main.rs	223	ui	TextVN - Tiếng Việt [V] (Tím)
+win	tray/src/main.rs	337	ui	Windows 11 (23H2/24H2+ / Enterprise) từ chối kích hoạt bộ gõ TextVN chỉ đăng ký cho tài khoản này, \
+win	tray/src/main.rs	352	ui	Windows từ chối kích hoạt bộ gõ TextVN chỉ đăng ký cho tài khoản này. Bản \
+win	tray/src/main.rs	418	ui	đăng ký phạm vi máy
+win	tray/src/main.rs	485	ui	Windows từ chối kích hoạt bộ gõ TextVN cho tài khoản này \
+win	tray/src/main.rs	528	ui	hết thời gian chờ
+win	tray/src/main.rs	532	ui	Đăng ký TextVN cho cả máy chưa hoàn tất ({code}).\r\n\r\nChi tiết: \
+win	tray/src/main.rs	669	ui	TextVN — phát hiện xung đột bộ gõ
+win	tray/src/main.rs	694	ui	đăng ký TSF
+win	tray/src/main.rs	742	ui	TextVN — Chưa bật được bộ gõ TSF
+win	tray/src/main.rs	743	ui	Mở Bảng điều khiển › Hướng dẫn › [Cài & bật TSF] để thử lại và xem nguyên nhân chi tiết.
+win	tray/src/main.rs	948	ui	đổi phím tắt Ctrl+Shift
+win	tray/src/main.rs	982	ui	TextVN dùng Ctrl + Shift để chuyển gõ tiếng Việt / tiếng Anh (V/E).\r\n\r\n\
+win	tray/src/main.rs	1132	ui	Một bản TextVN khác đang chạy ở khay hệ thống (có thể ở thư mục khác hoặc chạy bằng quyền Administrator).\r\n\r\n\
+win	tray/src/main.rs	1137	ui	TextVN đang chạy
+win	tray/src/menu.rs	44	ui	Bảng Emoji (Ctrl+Alt+E)
+win	tray/src/menu.rs	74	ui	Bật gõ tiếng Việt (Đang bật)
+win	tray/src/menu.rs	76	ui	Bật gõ tiếng Việt (Đang tắt)
+win	tray/src/menu.rs	129	ui	Chuẩn mới (hoà, thuỷ)
+win	tray/src/menu.rs	135	ui	Cổ điển (hòa, thủy)
+win	tray/src/menu.rs	143	ui	Kiểu bỏ dấu
+win	tray/src/menu.rs	156	ui	Bật tiếng Việt cho {app}
+win	tray/src/menu.rs	158	ui	Bật tiếng Việt cho {app} (đang tắt toàn cục)
+win	tray/src/menu.rs	179	ui	Bật chế độ tương thích (Hook; phiên này)
+win	tray/src/menu.rs	181	ui	Chế độ tương thích (cần gói Compatibility)
+win	tray/src/menu.rs	198	ui	Trợ lý ngữ pháp (Đang bật)
+win	tray/src/menu.rs	200	ui	Trợ lý ngữ pháp (Đang tắt)
+win	tray/src/menu.rs	217	ui	Math & Science (Đang bật)
+win	tray/src/menu.rs	219	ui	Math & Science (Đang tắt)
+win	tray/src/menu.rs	262	ui	Clients kết nối: {clients_count}
+win	tray/src/menu.rs	269	ui	Phiên bản: {}
+win	tray/src/menu.rs	287	ui	Sức khỏe / Trạng thái
+win	tray/src/menu.rs	305	ui	Thoát
+win	tray/src/menu.rs	374	ui	Đã bật Trợ lý ngữ pháp
+win	tray/src/menu.rs	376	ui	Đã tắt Trợ lý ngữ pháp
+win	tray/src/menu.rs	389	ui	Đã bật Math & Science
+win	tray/src/menu.rs	391	ui	Đã tắt Math & Science
+win	tray/src/menu.rs	398	ui	Không lưu được cấu hình — giữ nguyên trạng thái cũ
+win	tray/src/menu.rs	466	ui	Đây là bản TextVN từ Microsoft Store.\r\n\r\n\
+win	tray/src/menu.rs	470	ui	Gỡ TextVN
+win	tray/src/menu.rs	490	ui	Đây là bản TextVN chạy ngay (portable).\r\n\r\n\
+win	tray/src/menu.rs	493	ui	Gỡ TextVN
+win	tray/src/package_bootstrap.rs	163	ui	payload thiếu TextVN.exe
+win	tray/src/package_bootstrap.rs	215	ui	Không đọc được thông tin gói (package identity).
+win	tray/src/package_bootstrap.rs	218	ui	Tên gói không đúng dạng: {full}
+win	tray/src/package_bootstrap.rs	221	ui	Package family name không đúng dạng: {pfn}
+win	tray/src/package_bootstrap.rs	224	ui	Không xác định được vị trí TextVN.exe.
+win	tray/src/package_bootstrap.rs	227	ui	Không xác định được thư mục gói.
+win	tray/src/package_bootstrap.rs	234	ui	Thiếu biến môi trường USERPROFILE.
+win	tray/src/package_bootstrap.rs	239	ui	Không chép được tệp TextVN ra {}: {e}
+win	tray/src/package_bootstrap.rs	249	ui	Không khởi chạy được bước cài đặt: {e}
+win	tray/src/package_bootstrap.rs	259	ui	relay: đối số sai
+win	tray/src/package_bootstrap.rs	269	ui	relay: thư mục nguồn không thuộc staging/TextVN-Store
+win	tray/src/package_bootstrap.rs	274	ui	Thiếu {}
+win	tray/src/package_bootstrap.rs	280	ui	Không khởi chạy được bước cài đặt: {e}
+win	tray/src/package_bootstrap.rs	291	ui	Bước cài đặt vẫn chạy trong môi trường của gói MSIX: mọi đăng ký bộ gõ sẽ bị \
+win	tray/src/package_bootstrap.rs	297	ui	install: đối số sai
+win	tray/src/package_bootstrap.rs	313	ui	install: exe không chạy từ staging/TextVN-Store
+win	tray/src/package_bootstrap.rs	320	ui	{} chứa trình gỡ của bộ cài TextVN — không cài đè.
+win	tray/src/package_bootstrap.rs	330	ui	Không chép được TextVN vào {}: {e}
+win	tray/src/package_bootstrap.rs	344	ui	Không ghi được stage.json: {e}
+win	tray/src/package_bootstrap.rs	357	ui	Không khởi chạy được TextVN: {e}
+win	tray/src/package_bootstrap.rs	362	ui	install: {ver} → {} (lần đầu: {first_install}, chạy tray: {mode:?})
+win	tray/src/sandbox_e2e.rs	22	ui	R2-26-SECRET-12 Lê Lợi 0912345678
+win	tray/src/sandbox_e2e.rs	32	log	đọc độ dài
+win	tray/src/sandbox_e2e.rs	37	log	đọc frame
+win	tray/src/sandbox_e2e.rs	42	log	thiếu biến {name}
+win	tray/src/sandbox_e2e.rs	90	ui	tiến trình con phải chạy trong AppContainer
+win	tray/src/sandbox_e2e.rs	99	ui	config.json thật phải bị từ chối trong sandbox
+win	tray/src/sandbox_e2e.rs	105	log	đọc bản sao config
+win	tray/src/sandbox_e2e.rs	107	log	gõ tắt lọt vào bản sao sandbox
+win	tray/src/sandbox_e2e.rs	111	ui	tiến trình sandbox phải theo kiểu gõ của người dùng
+win	tray/src/sandbox_e2e.rs	116	ui	TIP phải nhận ra mình chạy trong AppContainer (chỉ khi đó mới đọc bản sao)
+win	tray/src/sandbox_e2e.rs	128	ui	pipe đầy đủ không được mở cho sandbox
+win	tray/src/sandbox_e2e.rs	133	log	phải nối qua pipe sandbox
+win	tray/src/sandbox_e2e.rs	136	log	pipe sandbox bận
+win	tray/src/sandbox_e2e.rs	137	log	không nối được pipe sandbox
+win	tray/src/sandbox_e2e.rs	170	ui	sandbox tạo được instance của pipe sandbox — mạo danh tray
+win	tray/src/sandbox_e2e.rs	185	log	Hello phải nhận Snapshot
+win	tray/src/sandbox_e2e.rs	191	ui	override của chính app
+win	tray/src/sandbox_e2e.rs	195	ui	lộ override app khác: {state:?}
+win	tray/src/sandbox_e2e.rs	212	log	{msg:?} phải bị từ chối
+win	tray/src/sandbox_e2e.rs	238	log	ToggleViEn phải nhận Snapshot
+win	tray/src/sandbox_e2e.rs	247	log	Ctrl+Shift từ sandbox phải tới tray
+win	tray/src/sandbox_e2e.rs	396	ui	bản sao sandbox không được chứa gõ tắt
+win	tray/src/sandbox_e2e.rs	415	log	không cấp được quyền RX cho binary test
+win	tray/src/sandbox_e2e.rs	423	log	tạo/lấy hồ sơ AppContainer (đặt TEXTVN_SKIP_APPCONTAINER_E2E=1 nếu môi trường không hỗ trợ)
+win	tray/src/sandbox_e2e.rs	466	ui	{kind}: tiến trình con thất bại (xem log phía trên)
+win	tray/src/sandbox_e2e.rs	470	ui	{kind}: lệnh nguy hiểm phải bị từ chối (đếm {denied}) — con có chạy thật không?
+win	tray/src/sandbox_e2e.rs	474	ui	{kind}: Ctrl+Shift từ sandbox phải tới tray
+win	tray/src/sandbox_e2e.rs	480	ui	sandbox không được đổi override app khác
+win	tray/src/sandbox_e2e.rs	487	ui	mậtkhẩu
+win	tray/src/sandbox_e2e.rs	488	ui	từ từ sandbox không được vào hồ sơ học
+win	tray/src/sandbox_mirror.rs	99	ui	không đọc được SID người dùng
+win	tray/src/sandbox_mirror.rs	138	ui	SDDL không có DACL
+win	tray/src/settings_dialog.rs	123	ui	Bật/tắt tiếng Việt: nhấn rồi nhả Ctrl + Shift (không kèm phím khác), \
+win	tray/src/settings_dialog.rs	216	log	Cài đặt TextVN chỉ khả dụng trên Windows.
+win	tray/src/settings_dialog.rs	709	ui	Điều khiển
+win	tray/src/settings_dialog.rs	954	ui	Khởi động cùng Windows
+win	tray/src/settings_dialog.rs	968	ui	Dành Ctrl + Shift cho TextVN (tắt phím đổi bàn phím của Windows)
+win	tray/src/settings_dialog.rs	978	ui	\u{2753}  Hướng dẫn
+win	tray/src/settings_dialog.rs	985	ui	\u{2139}  Thông tin
+win	tray/src/settings_dialog.rs	995	ui	\u{21BA}  Mặc định
+win	tray/src/settings_dialog.rs	1003	ui	\u{2B07}  Ẩn vào khay
+win	tray/src/settings_dialog.rs	1010	ui	\u{23FB}  Thoát
+win	tray/src/settings_dialog.rs	1052	ui	Đóng cửa sổ này, TextVN VẪN CHẠY nền ở khay hệ thống và bộ gõ vẫn hoạt động. \
+win	tray/src/settings_dialog.rs	1057	ui	Tắt hẳn TextVN, kể cả biểu tượng ở khay. Muốn giữ bộ gõ chạy nền thì bấm Ẩn vào khay.
+win	tray/src/settings_dialog.rs	1251	ui	TextVN - Bảng điều khiển ({})
+win	tray/src/settings_dialog.rs	1355	ui	Không thể lưu cấu hình TextVN
+win	tray/src/settings_dialog.rs	1356	ui	Thay đổi chưa được áp dụng. Kiểm tra dung lượng đĩa và quyền thư mục AppData rồi thử lại.
+win	tray/src/settings_dialog.rs	1507	ui	Không thể lưu cấu hình TextVN
+win	tray/src/settings_dialog.rs	1508	ui	Thay đổi chưa được áp dụng. Kiểm tra dung lượng đĩa và quyền thư mục AppData rồi thử lại.
+win	tray/src/settings_dialog.rs	1595	ui	Mỗi dòng:  gõ tắt = nội dung bung  (ví dụ: hd = hợp đồng). Gõ chữ tắt rồi nhấn phím kết thúc (Tab hoặc Space).
+win	tray/src/settings_dialog.rs	1597	ui	Mỗi dòng một từ tiếng Anh luôn GIỮ NGUYÊN khi gõ (ví dụ: text, cow, API).
+win	tray/src/settings_dialog.rs	1712	ui	Kết thúc bằng Tab
+win	tray/src/settings_dialog.rs	1718	ui	Kết thúc bằng Space
+win	tray/src/settings_dialog.rs	1840	ui	Gõ tắt không hợp lệ
+win	tray/src/settings_dialog.rs	1846	ui	Không thể lưu cấu hình TextVN
+win	tray/src/settings_dialog.rs	1847	ui	Thay đổi chưa được áp dụng. Kiểm tra dung lượng đĩa và quyền thư mục AppData rồi thử lại.
+win	tray/src/settings_dialog.rs	2043	ui	Xóa toàn bộ từ, cặp sửa và số liệu Dream RSI đã học trên máy này? Việc này không hoàn tác được. Gõ tắt và từ điển EN của bạn được giữ nguyên.
+win	tray/src/settings_dialog.rs	2052	ui	Đã học: {words} từ · {corrections} cặp sửa  |  Dream RSI: tiết kiệm {}% số phím ({} ký tự)
+win	tray/src/settings_dialog.rs	2057	ui	· SEL: {} lỗi đã sửa
+win	tray/src/settings_dialog.rs	2207	ui	Chẩn đoán & xuất log\nKiểm tra lỗi, xung đột bộ gõ và lưu sẵn tệp ZIP an toàn (không chứa chữ bạn gõ)
+win	tray/src/settings_dialog.rs	2210	ui	Cài & bật TSF\nĐăng ký lại và kích hoạt bộ gõ tiếng Việt trên Windows (dùng khi chưa gõ được)
+win	tray/src/settings_dialog.rs	2213	ui	Math & Science — Xem hướng dẫn gõ ký hiệu & công thức
+win	tray/src/settings_dialog.rs	2216	ui	Emoji — Xem toàn bộ emoji & shortcode (bảng chọn Ctrl+Alt+E, gõ :smile:)
+win	tray/src/settings_dialog.rs	2218	ui	Thảo luận — Mở diễn đàn hỏi đáp trên GitHub
+win	tray/src/settings_dialog.rs	2219	ui	Báo lỗi — Mở trang gửi báo cáo sự cố trên GitHub
+win	tray/src/settings_dialog.rs	2290	ui	Đang xuất log chẩn đoán
+win	tray/src/settings_dialog.rs	2291	ui	TextVN đang tạo tệp chẩn đoán ở nền. Vui lòng đợi vài giây.
+win	tray/src/settings_dialog.rs	2323	ui	Không khởi tạo được luồng nền. Vui lòng chạy thủ công: textvn-cli doctor --export auto
+win	tray/src/settings_dialog.rs	2343	ui	Không xác định được thư mục chứa TextVN.exe.
+win	tray/src/settings_dialog.rs	2347	ui	Không tìm thấy textvn-cli.exe tại: {}
+win	tray/src/settings_dialog.rs	2355	ui	Không chạy được textvn-cli.exe: {e}
+win	tray/src/settings_dialog.rs	2375	ui	{line}\r\n\r\nTệp ZIP đã tự động ẩn tên người dùng và KHÔNG chứa nội dung bạn gõ (G8/S2).\r\n\
+win	tray/src/settings_dialog.rs	2379	ui	\r\n\r\nPhát hiện nhanh trên máy:\r\n
+win	tray/src/settings_dialog.rs	2406	ui	textvn-cli doctor --export thất bại (exit {:?}).\r\n{}
+win	tray/src/settings_dialog.rs	2527	ui	Đã chép tóm tắt (đã ẩn tên người dùng) vào clipboard — dán vào ô mô tả khi mở báo lỗi, rồi kéo thả tệp ZIP vào.
+win	tray/src/settings_dialog.rs	2532	ui	Không copy được
+win	tray/src/settings_dialog.rs	2533	ui	Clipboard đang bị ứng dụng khác giữ — thử lại sau.
+win	tray/src/settings_dialog.rs	2600	ui	Đang cài & bật TSF
+win	tray/src/settings_dialog.rs	2601	ui	TextVN đang thực hiện đăng ký TSF ở nền. Vui lòng đợi vài giây để xem kết quả.
+win	tray/src/settings_dialog.rs	2629	ui	Không thể đăng ký TextVN TSF
+win	tray/src/settings_dialog.rs	2630	ui	Không tạo được tiến trình nền để chạy textvn-cli. Thử lại sau.
+win	tray/src/settings_dialog.rs	2669	ui	Đã cài & bật TextVN TSF
+win	tray/src/settings_dialog.rs	2670	ui	TextVN TSF đã đăng ký và kích hoạt thành công (chế độ tiếng Việt [V]).\r\n\r\n\
+win	tray/src/settings_dialog.rs	2677	ui	TextVN TSF đã đăng ký HKCU nhưng chưa kích hoạt được
+win	tray/src/settings_dialog.rs	2684	ui	Không thể đăng ký TextVN TSF
+win	tray/src/settings_dialog.rs	2694	ui	đăng ký TSF thủ công
+win	tray/src/settings_dialog.rs	2696	ui	Bản cài qua Microsoft Store không đăng ký TSF trực tiếp từ container gói.\r\n\
+win	tray/src/settings_dialog.rs	2703	ui	Không xác định được thư mục cài đặt (current_exe lỗi). \
+win	tray/src/settings_dialog.rs	2709	ui	Không xác định được thư mục chứa TextVN.exe.
+win	tray/src/settings_dialog.rs	2714	ui	Thiếu textvn-cli.exe cạnh TextVN.exe ({}).\r\n\r\nGói cài/portable bị thiếu tệp — \
+win	tray/src/settings_dialog.rs	2725	ui	Thiếu textvn-tsf.dll cạnh TextVN.exe ({}).\r\n\r\nGói cài/portable bị thiếu tệp — \
+win	tray/src/settings_dialog.rs	2744	ui	Không chạy được textvn-cli.exe: {err}\r\n\r\n\
+win	tray/src/settings_dialog.rs	2753	ui	textvn-cli register thất bại (exit code {exit_code}).\r\n
+win	tray/src/settings_dialog.rs	2772	ui	TextVN đã ghi cấu hình TSF cho tài khoản hiện tại (HKCU), nhưng Windows từ chối \
+win	tray/src/settings_dialog.rs	2791	ui	\r\n\r\nChi tiết từ register.log:\r\n
+win	tray/src/settings_dialog.rs	2794	ui	\r\n\r\nKhông đọc được register.log (file trống/thiếu quyền).
+win	tray/src/settings_dialog.rs	2796	ui	\r\n\r\nLog đầy đủ: {}
+win	tray/src/settings_dialog.rs	2798	ui	\r\n\r\nKhông xác định được %LOCALAPPDATA% để đọc register.log.
+win	tray/src/settings_dialog.rs	2838	ui	Windows yêu cầu quyền Administrator để đăng ký profile TSF ở phạm vi máy. \
+win	tray/src/settings_dialog.rs	2844	ui	không thêm được TextVN vào danh sách bàn phím
+win	tray/src/settings_dialog.rs	2846	ui	Windows (thường gặp trên Windows 11 Enterprise 23H2/24H2+) từ chối thêm bộ gõ \
+win	tray/src/settings_dialog.rs	2853	ui	Đăng ký qua API TSF → 0x80004005
+win	tray/src/settings_dialog.rs	2854	ui	hậu kiểm đăng ký TSF không đạt
+win	tray/src/settings_dialog.rs	2856	ui	Đã ghi được HKCU nhưng Windows chưa nhận profile TSF; đây không phải lỗi quyền ghi HKCU. \
+win	tray/src/settings_dialog.rs	2862	ui	Windows từ chối ghi HKCU\\Software\\Classes\\CLSID cho tài khoản hiện tại.\r\n\
+win	tray/src/settings_dialog.rs	2866	ui	Không tìm thấy textvn-tsf.dll
+win	tray/src/settings_dialog.rs	2867	ui	Thiếu textvn-tsf.dll cạnh textvn-cli.exe.\r\n\
+win	tray/src/settings_dialog.rs	2871	ui	Xem register.log (đường dẫn ở trên) để biết bước thất bại; \
+win	tray/src/store_win.rs	131	ui	từ chối {action}: tiến trình có package identity (MSIX) — ghi sẽ bị ảo hoá
+win	tray/src/store_win.rs	196	ui	LỖI: {detail}
+win	tray/src/store_win.rs	199	ui	TextVN (Microsoft Store) chưa khởi chạy được.\r\n\r\n{detail}\r\n\r\nHãy mở lại \
+win	tray/src/store_win.rs	236	ui	InitializeProcThreadAttributeList: kích thước 0
+win	tray/src/store_win.rs	345	ui	dừng tray Store cũ → {}
+win	tray/src/store_win.rs	490	ui	hẹn xoá thư mục kênh Store (RunOnce) → {}
+win	tray/src/store_win.rs	494	ui	không hẹn xoá thư mục: đường dẫn không đúng dạng mong đợi
+win	tray/src/store_win.rs	607	ui	guard: gói Store đã bị gỡ → dọn đăng ký TextVN
+win	tray/src/store_win.rs	616	ui	guard: gói có bản mới hơn {} → chạy app trong gói để stage lại
+win	tray/src/store_win.rs	622	ui	guard: không chạy được app trong gói: {e}
+win	tray/src/store_win.rs	637	ui	dọn kênh Store
+win	tray/src/store_win.rs	657	ui	gỡ đăng ký TSF (HKCU) → {}
+win	tray/src/style_merge.rs	41	ui	người dùng đã tắt tự học
+win	tray/src/style_merge.rs	44	ui	drain JSON hỏng
+win	tray/src/style_merge.rs	50	ui	drain rỗng
+win	tray/src/style_merge.rs	73	ui	persist lỗi: {:?}
+win	tray/src/svc.rs	140	log	TextVN: ghi bản sao sandbox thất bại ({:?})
+win	tray/src/svc.rs	256	log	TextVN: persist state.json thất bại — giữ state cũ
+win	tray/src/svc.rs	270	log	TextVN: persist state.json thất bại — giữ state cũ
+win	tray/src/svc.rs	305	log	TextVN: persist state.json thất bại — giữ state cũ
+win	tray/src/svc.rs	318	log	TextVN: persist state.json thất bại — giữ state cũ
+win	tray/src/svc.rs	503	ui	TextVN: ghi bản sao sandbox (config) thất bại ({:?})
+win	tray/src/svc.rs	517	ui	TextVN: ghi bản sao sandbox (state) thất bại ({:?})
+win	tray/src/ui_snapshot.rs	70	ui	không có cửa sổ
+win	tray/src/ui_snapshot.rs	76	ui	cửa sổ rỗng
+win	tray/src/ui_snapshot.rs	111	ui	PrintWindow/GetDIBits thất bại
+win	tray/src/ui_snapshot.rs	181	ui	thiếu dữ liệu ảnh
+win	tray/src/ui_snapshot.rs	239	log	FAIL emoji-browser: không mở được
+win	tray/src/ui_snapshot.rs	258	log	--ui-snapshot chỉ có trên Windows
+win	adapters/windows-tsf/src/assist.rs	92	ui	↑/↓ chọn lỗi · Enter sửa · Alt+1…3 gợi ý · Esc đóng
+win	adapters/windows-tsf/src/assist.rs	97	ui	Ctrl+Space sửa hết · Alt+1…3 áp gợi ý · Ctrl+Shift+G chọn · Esc đóng
+win	adapters/windows-tsf/src/assist.rs	308	ui	(+{} lỗi khác)\n
+win	adapters/windows-tsf/src/assist.rs	724	ui	Lỗi ngữ pháp
+win	adapters/windows-tsf/src/assist.rs	911	ui	Lỗi chính tả / ngữ pháp
+win	adapters/windows-tsf/src/assist.rs	1042	ui	Đã tự sửa {fixed_count} lỗi trong câu (Ctrl+Z để hoàn tác trong 5 giây)
+win	adapters/windows-tsf/src/assist.rs	1043	ui	TextVN — Trợ lý ngữ pháp
+win	adapters/windows-tsf/src/edit_session.rs	3212	log	100 phím ⇒ đúng 5 lần drain
+win	adapters/windows-tsf/src/edit_session.rs	3215	log	không tràn
+win	adapters/windows-tsf/src/edit_session.rs	3225	ui	câu sau khi sửa
+win	adapters/windows-tsf/src/edit_session.rs	3226	ui	câu lúc hiện popup
+win	adapters/windows-tsf/src/edit_session.rs	3228	log	câu
+win	adapters/windows-tsf/src/edit_session.rs	3229	log	câu
+win	adapters/windows-tsf/src/edit_session.rs	3229	log	câu
+win	adapters/windows-tsf/src/edit_session.rs	3230	log	câu khác
+win	adapters/windows-tsf/src/edit_session.rs	3230	log	câu
+win	adapters/windows-tsf/src/edit_session.rs	3232	ui	câu
+win	adapters/windows-tsf/src/edit_session.rs	3233	ui	không mượn được engine ⇒ không sửa
+win	adapters/windows-tsf/src/edit_session.rs	3256	log	0 glyph = không sửa
+win	adapters/windows-tsf/src/edit_session.rs	3260	ui	không biểu diễn được trong i32 = không sửa
+win	adapters/windows-tsf/src/edit_session.rs	3267	ui	tôi tôi đi học .
+win	adapters/windows-tsf/src/edit_session.rs	3274	ui	tôi tôi đi học
+win	adapters/windows-tsf/src/edit_session.rs	3295	log	tôi tôi đi học .
+win	adapters/windows-tsf/src/edit_session.rs	3295	log	đi học .
+win	adapters/windows-tsf/src/edit_session.rs	3296	log	tôi tôi đi học .
+win	adapters/windows-tsf/src/edit_session.rs	3309	ui	tôi tôi
+win	adapters/windows-tsf/src/edit_session.rs	3310	ui	tôi
+win	adapters/windows-tsf/src/edit_session.rs	3344	ui	xin chào , bạn
+win	adapters/windows-tsf/src/edit_session.rs	3350	ui	Thừa khoảng trắng trước dấu câu
+win	adapters/windows-tsf/src/edit_session.rs	3365	log	, bạn
+win	adapters/windows-tsf/src/edit_session.rs	3367	log	, bạn
+win	adapters/windows-tsf/src/edit_session.rs	3371	ui	xin chào, bạn
+win	adapters/windows-tsf/src/edit_session.rs	3372	ui	dấu câu KHÔNG được nhân đôi
+win	adapters/windows-tsf/src/edit_session.rs	3378	log	kế hoạch A2
+win	adapters/windows-tsf/src/edit_session.rs	3379	log	, bạn
+win	adapters/windows-tsf/src/edit_session.rs	3381	log	, bạn
+win	adapters/windows-tsf/src/emoji_picker.rs	16	ui	Gần đây
+win	adapters/windows-tsf/src/emoji_picker.rs	17	ui	Cảm xúc
+win	adapters/windows-tsf/src/emoji_picker.rs	18	ui	Cử chỉ
+win	adapters/windows-tsf/src/emoji_picker.rs	19	ui	Biểu tượng
+win	adapters/windows-tsf/src/emoji_picker.rs	20	ui	Thiên nhiên
+win	adapters/windows-tsf/src/emoji_picker.rs	21	ui	Đồ ăn
+win	adapters/windows-tsf/src/emoji_picker.rs	22	ui	Công việc
+win	adapters/windows-tsf/src/emoji_picker.rs	23	ui	Hoạt động
+win	adapters/windows-tsf/src/emoji_picker.rs	996	ui	🔍 Gõ tìm emoji (cười, tim, fire, ok...)
+win	adapters/windows-tsf/src/emoji_picker.rs	1128	ui	:{}:  ·  Enter chèn · Tab đổi nhóm · Esc đóng
+win	adapters/windows-tsf/src/emoji_picker.rs	1131	ui	Không tìm thấy emoji  ·  Esc đóng
+win	adapters/windows-tsf/src/emoji_picker.rs	1208	ui	Emoji (Esc đóng)
+win	adapters/windows-tsf/src/key_event.rs	1170	ui	hôm nay tôi tôi đi học .
+win	adapters/windows-tsf/src/key_event.rs	1171	ui	Hôm nay tôi đi học.
+win	adapters/windows-tsf/src/key_event.rs	1180	ui	phím modifier KHÔNG được huỷ state hoàn tác (Q-3)
+win	adapters/windows-tsf/src/key_event.rs	1187	ui	chord Ctrl+Z KHÔNG được huỷ state hoàn tác
+win	adapters/windows-tsf/src/key_event.rs	1194	ui	phím sinh ký tự phải huỷ state hoàn tác (R-3)
+win	adapters/windows-tsf/src/os_spell.rs	428	ui	đúng
+win	adapters/windows-tsf/src/overlay.rs	882	ui	{total} lỗi trong câu vừa gõ (+{hidden} đoạn khác)
+win	adapters/windows-tsf/src/overlay.rs	884	ui	{total} lỗi trong câu vừa gõ
+win	adapters/windows-tsf/src/overlay.rs	886	ui	1 lỗi trong câu vừa gõ
+win	adapters/windows-tsf/src/overlay.rs	953	ui	Sửa tất cả
+win	adapters/windows-tsf/src/overlay.rs	1074	ui	(+{} lỗi khác)
+win	adapters/windows-tsf/src/overlay.rs	1145	ui	tôi tôi đi
+win	adapters/windows-tsf/src/overlay.rs	1149	ui	Lặp từ
+win	adapters/windows-tsf/src/overlay.rs	1150	ui	tôi
+mac	adapters/macos-app/Sources/TextVNAppLib/AppDelegate.swift	21	ui	app hiện tại
+mac	adapters/macos-app/Sources/TextVNAppLib/AppDelegate.swift	181	ui	app đang gõ
+mac	adapters/macos-app/Sources/TextVNAppLib/AppDelegate.swift	212	ui	TextVN - Bộ gõ tiếng Việt (\(isVietnameseMode ?
+mac	adapters/macos-app/Sources/TextVNAppLib/AppDelegate.swift	235	ui	✓ Tiếng Việt
+mac	adapters/macos-app/Sources/TextVNAppLib/AppDelegate.swift	235	ui	Tiếng Anh
+mac	adapters/macos-app/Sources/TextVNAppLib/AppDelegate.swift	263	ui	Bảng mã
+mac	adapters/macos-app/Sources/TextVNAppLib/AppDelegate.swift	264	ui	Bảng mã
+mac	adapters/macos-app/Sources/TextVNAppLib/AppDelegate.swift	266	ui	1. Unicode dựng sẵn
+mac	adapters/macos-app/Sources/TextVNAppLib/AppDelegate.swift	269	ui	4. Unicode tổ hợp
+mac	adapters/macos-app/Sources/TextVNAppLib/AppDelegate.swift	282	ui	Dấu
+mac	adapters/macos-app/Sources/TextVNAppLib/AppDelegate.swift	283	ui	Dấu
+mac	adapters/macos-app/Sources/TextVNAppLib/AppDelegate.swift	302	ui	✓ Quyền Accessibility (Đã cấp)
+mac	adapters/macos-app/Sources/TextVNAppLib/AppDelegate.swift	302	ui	⚠️ Yêu cầu quyền Accessibility...
+mac	adapters/macos-app/Sources/TextVNAppLib/AppDelegate.swift	311	ui	Bật tiếng Việt cho \(lastFrontAppName)
+mac	adapters/macos-app/Sources/TextVNAppLib/AppDelegate.swift	334	ui	Bảng Emoji đầy đủ...
+mac	adapters/macos-app/Sources/TextVNAppLib/AppDelegate.swift	352	ui	Sức khỏe hệ thống...
+mac	adapters/macos-app/Sources/TextVNAppLib/AppDelegate.swift	358	ui	Gỡ cài đặt TextVN...
+mac	adapters/macos-app/Sources/TextVNAppLib/AppDelegate.swift	369	ui	Thoát TextVN
+mac	adapters/macos-app/Sources/TextVNAppLib/AppDelegate.swift	499	ui	Quyền Accessibility
+mac	adapters/macos-app/Sources/TextVNAppLib/AppDelegate.swift	500	ui	TextVN đã được cấp đủ quyền Accessibility để tự động nhận diện ô nhập liệu an toàn.
+mac	adapters/macos-app/Sources/TextVNAppLib/AppDelegate.swift	568	ui	Sức khỏe hệ thống TextVN
+mac	adapters/macos-app/Sources/TextVNAppLib/AppDelegate.swift	575	ui	Đang chạy (Online)
+mac	adapters/macos-app/Sources/TextVNAppLib/AppDelegate.swift	575	ui	Chưa kích hoạt
+mac	adapters/macos-app/Sources/TextVNAppLib/AppDelegate.swift	577	ui	không thấy tiến trình
+mac	adapters/macos-app/Sources/TextVNAppLib/AppDelegate.swift	579	ui	Đã cấp
+mac	adapters/macos-app/Sources/TextVNAppLib/AppDelegate.swift	579	ui	Chưa cấp
+mac	adapters/macos-app/Sources/TextVNAppLib/AppDelegate.swift	580	ui	Đã bật
+mac	adapters/macos-app/Sources/TextVNAppLib/AppDelegate.swift	580	ui	Tắt
+mac	adapters/macos-app/Sources/TextVNAppLib/AppDelegate.swift	602	ui	chưa có (IMK chưa chạy hoặc bản cũ)
+mac	adapters/macos-app/Sources/TextVNAppLib/AppDelegate.swift	605	ui	pid %d, cập nhật %.0fs trước%@
+mac	adapters/macos-app/Sources/TextVNAppLib/AppDelegate.swift	610	ui	Gỡ cài đặt TextVN?
+mac	adapters/macos-app/Sources/TextVNAppLib/AppDelegate.swift	611	ui	Thao tác này sẽ gỡ bỏ TextVN khỏi hệ thống.\n\nTheo quy tắc S9, cấu hình người dùng sẽ được bảo toàn nguyên vẹn trừ khi bạn chỉ định xóa.
+mac	adapters/macos-app/Sources/TextVNAppLib/AppDelegate.swift	624	ui	Không gỡ được TextVN
+mac	adapters/macos-app/Sources/TextVNAppLib/AppDelegate.swift	625	ui	Không tìm thấy uninstall_macos.sh trong TextVN.app. Gỡ thủ công: xoá TextVN.app và TextVN-IM.app (~/Library/Input Methods hoặc /Library/Input Methods).
+mac	adapters/macos-app/Sources/TextVNAppLib/AppDelegate.swift	784	ui	Đã gỡ TextVN
+mac	adapters/macos-app/Sources/TextVNAppLib/AppDelegate.swift	785	ui	TextVN đã được gỡ khỏi máy. Nếu TextVN vẫn còn trong danh sách nguồn nhập, hãy bỏ nó ở System Settings → Keyboard → Input Sources.\n\nCấu hình của bạn được giữ ở ~/Library/Application Support/TextVN (Rule S9).
+mac	adapters/macos-app/Sources/TextVNAppLib/AppDelegate.swift	792	ui	Chưa gỡ TextVN
+mac	adapters/macos-app/Sources/TextVNAppLib/AppDelegate.swift	793	ui	Bạn đã huỷ yêu cầu quyền quản trị. TextVN được cài cho mọi người dùng nên cần quyền này để gỡ — chưa có gì bị xoá.
+mac	adapters/macos-app/Sources/TextVNAppLib/AppDelegate.swift	798	ui	Gỡ TextVN chưa trọn vẹn
+mac	adapters/macos-app/Sources/TextVNAppLib/AppDelegate.swift	799	log	Một số thành phần chưa gỡ được:\n\n\(Self.logTail(log))
+mac	adapters/macos-app/Sources/TextVNAppLib/AppInfo.swift	36	ui	Bật/tắt tiếng Việt: nhấn rồi nhả Ctrl + Shift (không kèm phím khác), hoặc Ctrl + Shift + Space,
+mac	adapters/macos-app/Sources/TextVNAppLib/AppInfo.swift	37	ui	hoặc dùng menu TextVN ở thanh menu.\n\n
+mac	adapters/macos-app/Sources/TextVNAppLib/AppInfo.swift	38	ui	Telex: aa=â  aw=ă  ee=ê  oo=ô  ow=ơ  uw=ư  dd=đ;  s f r x j = sắc huyền hỏi ngã nặng;  z = xoá dấu.\n
+mac	adapters/macos-app/Sources/TextVNAppLib/AppInfo.swift	39	ui	VNI: 1-5 = sắc huyền hỏi ngã nặng;  6 = mũ (â ê ô);  7 = móc (ơ ư);  8 = trăng (ă);  9 = đ;  0 = xoá dấu.\n
+mac	adapters/macos-app/Sources/TextVNAppLib/AppInfo.swift	41	ui	Gõ tắt: bấm [Gõ tắt & Từ điển...], mỗi dòng ghi  gõ tắt = nội dung; khi gõ, nhập chữ tắt rồi nhấn Tab (hoặc Space) để bung ra.\n\n
+mac	adapters/macos-app/Sources/TextVNAppLib/AppInfo.swift	42	ui	Math & Science (mặc định TẮT): bật/tắt ở Tùy chọn gõ trong Cài đặt, hoặc menu bar. Khi TẮT: gõ Việt/Anh thường 100% không đổi. Khi BẬT: phím leader ` gõ ký hiệu/công thức (`a = α, `/` = phân số), lệnh gõ tắt `\\can` `\\ps` `\\tp`; trong `$...$` hoặc `\\text{...}` tiếng Việt tự treo. Hotkeys: Ctrl+Alt+M (đổi chế độ xuất), Ctrl+Shift+M (sticky math), Ctrl+Alt+V (Smart Paste), Ctrl+Alt+Space (palette). Chi tiết: nút [Math & Science].\n\n
+mac	adapters/macos-app/Sources/TextVNAppLib/AppInfo.swift	43	ui	Emoji: Control + Option + E mở bảng chọn emoji (tìm bằng tiếng Việt có/không dấu hoặc tiếng Anh); gõ :smile: thành 😄. Danh sách đầy đủ mọi emoji và shortcode: nút [Emoji].\n\n
+mac	adapters/macos-app/Sources/TextVNAppLib/AppInfo.swift	44	ui	Nếu chưa gõ được tiếng Việt: thêm TextVN trong Cài đặt hệ thống > Bàn phím > Nguồn nhập, rồi đăng xuất và đăng nhập lại.\n\n
+mac	adapters/macos-app/Sources/TextVNAppLib/AppInfo.swift	45	ui	Gặp lỗi (không gõ được dấu, lặp chữ, xung đột bộ gõ cũ...): bấm nút [Chẩn đoán & xuất log] ngay bên dưới — TextVN sẽ tự kiểm tra máy và lưu sẵn tệp log an toàn (không chứa chữ bạn gõ) để gửi báo lỗi.
+mac	adapters/macos-app/Sources/TextVNAppLib/AutostartManager.swift	111	log	[TextVN] SMAppService.register failed (%@) — dùng LaunchAgent fallback
+mac	adapters/macos-app/Sources/TextVNAppLib/AutostartManager.swift	135	log	[TextVN] SMAppService.unregister failed (%@) — vẫn gỡ plist
+mac	adapters/macos-app/Sources/TextVNAppLib/ConfigModel.swift	42	ui	chưa có chữ gõ tắt
+mac	adapters/macos-app/Sources/TextVNAppLib/ConfigModel.swift	43	ui	chữ gõ tắt không được chứa khoảng trắng
+mac	adapters/macos-app/Sources/TextVNAppLib/ConfigModel.swift	44	ui	chữ gõ tắt dài quá \(MacroRules.triggerMax) ký tự
+mac	adapters/macos-app/Sources/TextVNAppLib/ConfigModel.swift	45	ui	chưa có nội dung
+mac	adapters/macos-app/Sources/TextVNAppLib/ConfigModel.swift	46	ui	nội dung dài quá \(MacroRules.expandMax) ký tự
+mac	adapters/macos-app/Sources/TextVNAppLib/ConfigModel.swift	302	ui	Đã học: \(words.count) từ · \(corrections.count) cặp sửa  |
+mac	adapters/macos-app/Sources/TextVNAppLib/ConfigModel.swift	303	ui	Dream RSI: tiết kiệm \(rsi.savingsRatePct)% số phím (\(rsi.chars_saved) ký tự)
+mac	adapters/macos-app/Sources/TextVNAppLib/ConfigModel.swift	304	ui	· SEL: \(rsi.sel_fixes) lỗi đã sửa
+mac	adapters/macos-app/Sources/TextVNAppLib/ConfigModel.swift	685	log	[TextVN] config.json hỏng — đã giữ bản lỗi ở %@, dùng mặc định
+mac	adapters/macos-app/Sources/TextVNAppLib/ConfigModel.swift	686	ui	(không dời được)
+mac	adapters/macos-app/Sources/TextVNAppLib/DocumentCheckService.swift	595	ui	TextVN — Xem trước sửa chính tả & ngữ pháp
+mac	adapters/macos-app/Sources/TextVNAppLib/DocumentCheckService.swift	662	ui	Văn bản vượt quá giới hạn \(limit) ký tự của TextVN.
+mac	adapters/macos-app/Sources/TextVNAppLib/EmojiBrowserView.swift	167	ui	Đã chép \(glyph) — dán bằng ⌘V
+mac	adapters/macos-app/Sources/TextVNAppLib/EmojiBrowserView.swift	206	ui	Tìm emoji (VI/EN)...
+mac	adapters/macos-app/Sources/TextVNAppLib/IpcServer.swift	266	log	[TextVN] IPC: từ chối peer khác uid user hiện tại
+mac	adapters/macos-app/Sources/TextVNAppLib/IpcServer.swift	443	ui	AssistReport issues sai kiểu
+mac	adapters/macos-app/Sources/TextVNAppLib/IpcServer.swift	450	ui	AssistReport auto_fixed sai kiểu
+mac	adapters/macos-app/Sources/TextVNAppLib/IpcServer.swift	457	ui	ToggleAssist thiếu/sai field enabled
+mac	adapters/macos-app/Sources/TextVNAppLib/IpcServer.swift	461	ui	type lạ \(type)
+mac	adapters/macos-app/Sources/TextVNAppLib/IpcServer.swift	488	log	[TextVN] IPC protocol violation (%@) — đóng kết nối
+mac	adapters/macos-app/Sources/TextVNAppLib/IpcServer.swift	494	ui	thiếu type
+mac	adapters/macos-app/Sources/TextVNAppLib/IpcServer.swift	522	ui	ToggleViEn app_id không hợp lệ
+mac	adapters/macos-app/Sources/TextVNAppLib/IpcServer.swift	527	ui	appStates đầy (\(Self.maxAppStateEntries))
+mac	adapters/macos-app/Sources/TextVNAppLib/IpcServer.swift	569	ui	type lạ \(type)
+mac	adapters/macos-app/Sources/TextVNAppLib/SettingsView.swift	36	ui	Xóa toàn bộ từ, cặp sửa và số liệu Dream RSI đã học trên máy này?
+mac	adapters/macos-app/Sources/TextVNAppLib/SettingsView.swift	37	ui	Việc này không hoàn tác được. Gõ tắt và từ điển EN của bạn được giữ nguyên.
+mac	adapters/macos-app/Sources/TextVNAppLib/SettingsView.swift	50	ui	Đồng ý
+mac	adapters/macos-app/Sources/TextVNAppLib/SettingsView.swift	54	ui	Không đổi được 'Khởi động cùng OS'
+mac	adapters/macos-app/Sources/TextVNAppLib/SettingsView.swift	170	ui	\(name) (đã cài)
+mac	adapters/macos-app/Sources/TextVNAppLib/SettingsView.swift	175	ui	\(mode) (đang bật — System Settings › Keyboard › Text Input › Edit… › nút −)
+mac	adapters/macos-app/Sources/TextVNAppLib/SettingsView.swift	203	ui	# Chưa có log (bật TEXTVN_LOG=1 nếu cần ghi log chi tiết).
+mac	adapters/macos-app/Sources/TextVNAppLib/SettingsView.swift	206	ui	# Báo cáo chẩn đoán TextVN (macOS)\n\n
+mac	adapters/macos-app/Sources/TextVNAppLib/SettingsView.swift	207	ui	- **Phiên bản**: `TextVN \(AppInfo.displayVersion)`\n
+mac	adapters/macos-app/Sources/TextVNAppLib/SettingsView.swift	209	ui	- **Xung đột bộ gõ phát hiện**: \(conflicts.isEmpty ? UiStrings.btnNo : conflicts.joined(separator:
+mac	adapters/macos-app/Sources/TextVNAppLib/SettingsView.swift	211	ui	- *Gợi ý*: Hãy thoát bộ gõ cũ ở thanh menu bar (và tắt Accessibility/Input Monitoring của bộ gõ cũ) khi dùng TextVN.\n
+mac	adapters/macos-app/Sources/TextVNAppLib/SettingsView.swift	214	ui	\n## Cấu hình, chính sách quản trị, panic\n\n```json\n\(redact(DiagSummary.json()))\n```\n
+mac	adapters/macos-app/Sources/TextVNAppLib/SettingsView.swift	215	ui	\n## Log gần nhất (đã ẩn tên người dùng — G8/S2)\n\n```\n\(logTail)\n```\n
+mac	adapters/macos-app/Sources/TextVNAppLib/SettingsView.swift	216	ui	\n## Thông tin người dùng bổ sung khi báo lỗi\n\n
+mac	adapters/macos-app/Sources/TextVNAppLib/SettingsView.swift	217	ui	- **Ứng dụng đang gõ**: \n- **Chuỗi phím đã gõ**: \n- **Kết quả thực tế**: \n- **Kết quả mong đợi**: \n
+mac	adapters/macos-app/Sources/TextVNAppLib/SettingsView.swift	219	ui	TextVN \(AppInfo.displayVersion) (macOS) — tóm tắt chẩn đoán (đã ẩn tên người dùng, không chứa nội dung gõ)\n
+mac	adapters/macos-app/Sources/TextVNAppLib/SettingsView.swift	220	ui	- Tệp đính kèm: \(outUrl.lastPathComponent)\n
+mac	adapters/macos-app/Sources/TextVNAppLib/SettingsView.swift	222	ui	- Xung đột: \(conflicts.isEmpty ? UiStrings.btnNo : conflicts.joined(separator:
+mac	adapters/macos-app/Sources/TextVNAppLib/SettingsView.swift	231	ui	Đã lưu tệp chẩn đoán tại:\n\(outUrl.path)\n\n
+mac	adapters/macos-app/Sources/TextVNAppLib/SettingsView.swift	232	ui	Finder đã mở sẵn và chọn tệp này. Tệp đã ẩn tên người dùng và KHÔNG chứa nội dung bạn gõ (G8/S2).\n
+mac	adapters/macos-app/Sources/TextVNAppLib/SettingsView.swift	233	ui	Hãy đính kèm tệp khi báo lỗi tại \(AppInfo.reportIssueUrl).
+mac	adapters/macos-app/Sources/TextVNAppLib/SettingsView.swift	234	ui	\n\nCảnh báo xung đột: \(conflicts.joined(separator:
+mac	adapters/macos-app/Sources/TextVNAppLib/SettingsView.swift	234	ui	)) — hãy thoát bộ gõ cũ trước khi dùng TextVN.
+mac	adapters/macos-app/Sources/TextVNAppLib/SettingsView.swift	245	ui	Đã chép tóm tắt (đã ẩn tên người dùng) vào clipboard — dán vào ô mô tả khi mở báo lỗi rồi kéo thả tệp vừa mở trong Finder.
+mac	adapters/macos-app/Sources/TextVNAppLib/SettingsView.swift	259	ui	Không ghi được tệp \(outUrl.path): \(error.localizedDescription)
+mac	adapters/macos-app/Sources/TextVNAppLib/SettingsView.swift	332	ui	Đóng cửa sổ cài đặt — TextVN VẪN CHẠY ở menu bar. Chọn Thoát TextVN trong menu bar để tắt hẳn.
+mac	adapters/macos-app/Sources/TextVNAppLib/SettingsView.swift	339	ui	<< Thu nhỏ
+mac	adapters/macos-app/Sources/TextVNAppLib/SettingsView.swift	339	ui	Mở rộng >>
+mac	adapters/macos-app/Sources/TextVNAppLib/SettingsView.swift	343	ui	Thu nhỏ/mở rộng bảng tuỳ chọn
+mac	adapters/macos-app/Sources/TextVNAppLib/SettingsView.swift	370	ui	Cách gõ Telex/VNI, gõ tắt, phím tắt; mở Thảo luận / Báo lỗi trên GitHub
+mac	adapters/macos-app/Sources/TextVNAppLib/SettingsView.swift	418	ui	Gõ ký hiệu & công thức khoa học (leader `, lệnh \\can \\ps, Smart Paste). Mặc định TẮT, gõ thường không đổi.
+mac	adapters/macos-app/Sources/TextVNAppLib/SettingsView.swift	517	ui	Khởi động cùng OS
+mac	adapters/macos-app/Sources/TextVNAppLib/SettingsView.swift	534	ui	Gõ không gạch chân (Non-preedit)
+mac	adapters/macos-app/Sources/TextVNAppLib/SettingsView.swift	536	ui	Chạy ngầm trong menu bar
+mac	adapters/macos-app/Sources/TextVNAppLib/SettingsView.swift	637	ui	Từ điển tiếng Anh
+mac	adapters/macos-app/Sources/TextVNAppLib/SettingsView.swift	639	ui	Mỗi mục là một từ bạn muốn TextVN giữ nguyên (ví dụ: text, list, cowork).
+mac	adapters/macos-app/Sources/TextVNAppLib/SettingsView.swift	663	ui	Thêm từ tiếng Anh
+mac	adapters/macos-app/Sources/TextVNAppLib/SettingsView.swift	664	ui	Thêm
+mac	adapters/macos-app/Sources/TextVNAppLib/SettingsView.swift	710	ui	Bảng gõ tắt
+mac	adapters/macos-app/Sources/TextVNAppLib/SettingsView.swift	740	ui	Từ gõ tắt
+mac	adapters/macos-app/Sources/TextVNAppLib/SettingsView.swift	742	ui	Cụm từ thay thế
+mac	adapters/macos-app/Sources/TextVNAppLib/SettingsView.swift	743	ui	Thêm
+mac	adapters/macos-app/Sources/TextVNAppLib/SettingsView.swift	760	ui	Chưa thêm được: \(problem.message).
+mac	adapters/macos-imk/Sources/IMKLib/EmojiPickerPanel.swift	292	ui	🔍 Gõ tìm emoji (cười, tim, fire...)
+mac	adapters/macos-imk/Sources/IMKLib/EmojiPickerPanel.swift	352	ui	:\(item.shortcode):  ·  Enter chèn · Tab đổi nhóm · Esc đóng
+mac	adapters/macos-imk/Sources/IMKLib/EmojiPickerPanel.swift	354	ui	Không tìm thấy emoji  ·  Esc đóng
+mac	adapters/macos-imk/Sources/IMKLib/EmojiPickerPanel.swift	356	ui	Enter chèn · 1-9 chọn nhanh · Tab đổi nhóm · Esc đóng
+mac	adapters/macos-imk/Sources/IMKLib/IMKTextTarget.swift	78	log	deleteBackward: client không nhận doCommandBySelector:
+mac	adapters/macos-imk/Sources/IMKLib/IpcClient.swift	341	log	ipc socket path quá dài (\(pathBytes.count)) — không connect được
+mac	adapters/macos-imk/Sources/IMKLib/IpcClient.swift	409	log	ipc assist report skipped — peer chưa handshake / abi cũ
+mac	adapters/macos-imk/Sources/IMKLib/StrategyResolver.swift	95	log	strategy_resolve rc=\(result.rc) — dùng hint=-1
+mac	adapters/macos-imk/Sources/IMKLib/TextVNInputController.swift	722	log	ipc ConfigReload v\(version) — defer tới ranh giới từ
+lin	adapters/linux-settings/src/emoji_browser_window.c	59	ui	Đã chép %s — dán bằng Ctrl+V
+lin	adapters/linux-settings/src/main.c	72	ui	Cách dùng: textvn-settings [--config <config.json>] [--diagnose] [--emoji]\n
+lin	adapters/linux-settings/src/settings_model.c	41	ui	Bật/tắt tiếng Việt: nhấn rồi nhả Ctrl + Shift (không kèm phím khác), hoặc
+lin	adapters/linux-settings/src/settings_model.c	42	ui	Ctrl + Shift + Space, hoặc bấm biểu tượng V/E trên thanh IBus/Fcitx5.\n\n
+lin	adapters/linux-settings/src/settings_model.c	43	ui	Telex: aa=â  aw=ă  ee=ê  oo=ô  ow=ơ  uw=ư  dd=đ;  s f r x j = sắc huyền hỏi ngã nặng;
+lin	adapters/linux-settings/src/settings_model.c	44	ui	z = xoá dấu.\n
+lin	adapters/linux-settings/src/settings_model.c	45	ui	VNI: 1-5 = sắc huyền hỏi ngã nặng;  6 = mũ (â ê ô);  7 = móc (ơ ư);  8 = trăng (ă);
+lin	adapters/linux-settings/src/settings_model.c	46	ui	9 = đ;  0 = xoá dấu.\n
+lin	adapters/linux-settings/src/settings_model.c	48	ui	Gõ tắt: bấm [Gõ tắt & Từ điển...], mỗi dòng ghi  gõ tắt = nội dung; khi gõ, nhập chữ tắt rồi
+lin	adapters/linux-settings/src/settings_model.c	49	ui	nhấn Tab (hoặc Space) để bung ra.\n\n
+lin	adapters/linux-settings/src/settings_model.c	50	ui	Math & Science (mặc định TẮT): bật/tắt ở Tùy chọn gõ trong cửa sổ này. Khi TẮT: gõ Việt/Anh thường 100% không đổi. Khi BẬT: phím leader ` gõ ký hiệu/công thức (`a = α, `/` = phân số), lệnh gõ tắt `\\can` `\\ps` `\\tp`; trong `$...$` hoặc `\\text{...}` tiếng Việt tự treo. Hotkeys: Ctrl+Alt+M (đổi chế độ xuất), Ctrl+Shift+M (sticky math), Ctrl+Alt+V (Smart Paste công thức), Ctrl+Alt+Space (palette). Chi tiết: nút [Math & Science].\n\n
+lin	adapters/linux-settings/src/settings_model.c	51	ui	Emoji: Ctrl + Alt + E mở bảng chọn emoji (tìm bằng tiếng Việt có/không dấu hoặc tiếng Anh);
+lin	adapters/linux-settings/src/settings_model.c	52	ui	gõ :smile: thành 😄. Danh sách đầy đủ mọi emoji và shortcode: nút [Emoji].\n\n
+lin	adapters/linux-settings/src/settings_model.c	53	ui	Nếu chưa gõ được tiếng Việt: thêm TextVN vào danh sách bộ gõ của IBus (ibus-setup)
+lin	adapters/linux-settings/src/settings_model.c	54	ui	hoặc Fcitx5 (fcitx5-configtool), rồi đăng xuất và đăng nhập lại.\n\n
+lin	adapters/linux-settings/src/settings_model.c	55	ui	Gặp lỗi (không gõ được dấu, lặp chữ, xung đột bộ gõ cũ...): bấm nút [Chẩn đoán & xuất log]
+lin	adapters/linux-settings/src/settings_model.c	56	ui	ngay bên dưới — TextVN sẽ tự kiểm tra máy và lưu sẵn tệp ZIP an toàn (không chứa chữ bạn gõ)
+lin	adapters/linux-settings/src/settings_model.c	57	ui	để gửi báo lỗi.
+lin	adapters/linux-settings/src/settings_window.c	43	ui	Đã học: … | Dream RSI: …
+lin	adapters/linux-settings/src/settings_window.c	114	ui	Không mở được thư mục
+lin	adapters/linux-settings/src/settings_window.c	118	ui	Không mở được thư mục
+lin	adapters/linux-settings/src/settings_window.c	195	ui	Không tìm thấy CLI textvn
+lin	adapters/linux-settings/src/settings_window.c	196	ui	Không tìm thấy lệnh `textvn` để xuất log chẩn đoán.\n
+lin	adapters/linux-settings/src/settings_window.c	197	ui	Hãy chạy trong terminal: textvn doctor --export ~/textvn-diag.zip
+lin	adapters/linux-settings/src/settings_window.c	211	ui	Lỗi thực thi textvn doctor: %s
+lin	adapters/linux-settings/src/settings_window.c	212	ui	không rõ
+lin	adapters/linux-settings/src/settings_window.c	234	ui	%s\n\nTệp ZIP đã tự động ẩn tên người dùng và KHÔNG chứa nội dung bạn gõ (G8/S2).\n
+lin	adapters/linux-settings/src/settings_window.c	235	ui	Hãy đính kèm tệp ZIP này khi bấm [Mở trang báo lỗi] tại:\n%s
+lin	adapters/linux-settings/src/settings_window.c	245	ui	\n\nPhát hiện nhanh trên máy:\n
+lin	adapters/linux-settings/src/settings_window.c	257	ui	textvn doctor --export trả lỗi:\n%s
+lin	adapters/linux-settings/src/settings_window.c	258	ui	(không có chi tiết)
+lin	adapters/linux-settings/src/settings_window.c	293	ui	Không mở được trình duyệt
+lin	adapters/linux-settings/src/settings_window.c	331	ui	Kiểm tra xung đột, lỗi bộ gõ & tự động lưu tệp ZIP chẩn đoán an toàn (không chứa chữ bạn gõ)
+lin	adapters/linux-settings/src/settings_window.c	341	ui	Mở tài liệu hướng dẫn Math & Science trên GitHub
+lin	adapters/linux-settings/src/settings_window.c	347	ui	Xem toàn bộ emoji và shortcode (bảng chọn Ctrl+Alt+E, gõ :smile:)
+lin	adapters/linux-settings/src/settings_window.c	352	ui	Mở trang Thảo luận trên GitHub
+lin	adapters/linux-settings/src/settings_window.c	356	ui	Báo cáo sự cố trên GitHub
+lin	adapters/linux-settings/src/settings_window.c	379	ui	Không ghi được cấu hình vào:\n%s\n\nKiểm tra quyền ghi thư mục ~/.config/TextVN.
+lin	adapters/linux-settings/src/settings_window.c	422	ui	TextVN - Bảng điều khiển (%s)
+lin	adapters/linux-settings/src/settings_window.c	454	ui	Đã học: %u từ · %u cặp sửa  |  Dream RSI: tiết kiệm %u%% số phím (%u ký tự) · SEL: %u lỗi đã sửa
+lin	adapters/linux-settings/src/settings_window.c	459	ui	Đã học: %u từ · %u cặp sửa  |  Dream RSI: tiết kiệm %u%% số phím (%u ký tự)
+lin	adapters/linux-settings/src/settings_window.c	532	ui	Xóa toàn bộ từ, cặp sửa và số liệu Dream RSI đã học trên máy này? Việc này không hoàn
+lin	adapters/linux-settings/src/settings_window.c	533	ui	tác được. Gõ tắt và từ điển EN của bạn được giữ nguyên.
+lin	adapters/linux-settings/src/settings_window.c	610	ui	Dòng %u: %s.
+lin	adapters/linux-settings/src/settings_window.c	610	ui	không hợp lệ
+lin	adapters/linux-settings/src/settings_window.c	611	ui	Bảng gõ tắt chưa hợp lệ
+lin	adapters/linux-settings/src/settings_window.c	626	ui	Lưu từ điển thất bại
+lin	adapters/linux-settings/src/settings_window.c	627	ui	Không thể lưu từ điển. Kiểm tra quyền thư mục cấu hình rồi thử lại.
+lin	adapters/linux-settings/src/settings_window.c	659	ui	Mỗi dòng một mục:   gõ tắt = nội dung      (ví dụ:  vn = Việt Nam)\n
+lin	adapters/linux-settings/src/settings_window.c	660	ui	Dòng bắt đầu bằng # là ghi chú.  \\n trong nội dung = xuống dòng.  Tối đa 64 ký tự.
+lin	adapters/linux-settings/src/settings_window.c	694	ui	Mỗi dòng một từ tiếng Anh bạn muốn TextVN GIỮ NGUYÊN (ví dụ: text, list, cowork).\n
+lin	adapters/linux-settings/src/settings_window.c	695	ui	Dòng bắt đầu bằng # là ghi chú. Chỉ chữ cái a–z, tối đa 15 ký tự.
+lin	adapters/linux-settings/src/settings_window.c	899	ui	Phím chuyển:   Ctrl + Shift   (hoặc Ctrl + Shift + Space)
+lin	adapters/linux-settings/src/settings_window.c	967	ui	Thêm/sửa gõ tắt (ví dụ hd = hợp đồng) và từ tiếng Anh giữ nguyên (ví dụ text, cow)
+lin	adapters/linux-settings/src/settings_window.c	975	ui	Đóng cửa sổ cài đặt — bộ gõ VẪN CHẠY (IBus/Fcitx5 chạy cùng phiên
+lin	adapters/linux-settings/src/settings_window.c	976	ui	đăng nhập, không có gì để thoát)
+lin	adapters/linux-settings/src/settings_window.c	988	ui	File cấu hình bị hỏng nên đang hiển thị giá trị mặc định. Lần lưu đầu
+lin	adapters/linux-settings/src/settings_window.c	989	ui	tiên sẽ giữ bản cũ thành config.json.bak.
+lin	adapters/linux-settings/src/settings_window_gtk3.c	111	ui	Không mở được thư mục
+lin	adapters/linux-settings/src/settings_window_gtk3.c	115	ui	Không mở được thư mục
+lin	adapters/linux-settings/src/settings_window_gtk3.c	194	ui	Không tìm thấy CLI textvn
+lin	adapters/linux-settings/src/settings_window_gtk3.c	195	ui	Không tìm thấy lệnh `textvn` để xuất log chẩn đoán.\n
+lin	adapters/linux-settings/src/settings_window_gtk3.c	196	ui	Hãy chạy trong terminal: textvn doctor --export ~/textvn-diag.zip
+lin	adapters/linux-settings/src/settings_window_gtk3.c	210	ui	Lỗi thực thi textvn doctor: %s
+lin	adapters/linux-settings/src/settings_window_gtk3.c	211	ui	không rõ
+lin	adapters/linux-settings/src/settings_window_gtk3.c	232	ui	%s\n\nTệp ZIP đã tự động ẩn tên người dùng và KHÔNG chứa nội dung bạn gõ (G8/S2).\n
+lin	adapters/linux-settings/src/settings_window_gtk3.c	233	ui	Hãy đính kèm tệp ZIP này khi bấm [Mở trang báo lỗi] tại:\n%s
+lin	adapters/linux-settings/src/settings_window_gtk3.c	242	ui	\n\nPhát hiện nhanh trên máy:\n
+lin	adapters/linux-settings/src/settings_window_gtk3.c	254	ui	textvn doctor --export trả lỗi:\n%s
+lin	adapters/linux-settings/src/settings_window_gtk3.c	255	ui	(không có chi tiết)
+lin	adapters/linux-settings/src/settings_window_gtk3.c	288	ui	Không mở được trình duyệt
+lin	adapters/linux-settings/src/settings_window_gtk3.c	325	ui	Kiểm tra xung đột, lỗi bộ gõ & tự động lưu tệp ZIP chẩn đoán an toàn (không chứa chữ bạn gõ)
+lin	adapters/linux-settings/src/settings_window_gtk3.c	334	ui	Mở tài liệu hướng dẫn Math & Science trên GitHub
+lin	adapters/linux-settings/src/settings_window_gtk3.c	340	ui	Xem toàn bộ emoji và shortcode (bảng chọn Ctrl+Alt+E, gõ :smile:)
+lin	adapters/linux-settings/src/settings_window_gtk3.c	345	ui	Mở trang Thảo luận trên GitHub
+lin	adapters/linux-settings/src/settings_window_gtk3.c	349	ui	Báo cáo sự cố trên GitHub
+lin	adapters/linux-settings/src/settings_window_gtk3.c	374	ui	Không ghi được cấu hình vào:\n%s\n\nKiểm tra quyền ghi thư mục ~/.config/TextVN.
+lin	adapters/linux-settings/src/settings_window_gtk3.c	415	ui	TextVN - Bảng điều khiển (%s)
+lin	adapters/linux-settings/src/settings_window_gtk3.c	447	ui	Đã học: %u từ · %u cặp sửa  |  Dream RSI: tiết kiệm %u%% số phím (%u ký tự) · SEL: %u lỗi đã sửa
+lin	adapters/linux-settings/src/settings_window_gtk3.c	452	ui	Đã học: %u từ · %u cặp sửa  |  Dream RSI: tiết kiệm %u%% số phím (%u ký tự)
+lin	adapters/linux-settings/src/settings_window_gtk3.c	523	ui	Xóa toàn bộ từ, cặp sửa và số liệu Dream RSI đã học trên máy này? Việc này không hoàn
+lin	adapters/linux-settings/src/settings_window_gtk3.c	524	ui	tác được. Gõ tắt và từ điển EN của bạn được giữ nguyên.
+lin	adapters/linux-settings/src/settings_window_gtk3.c	602	ui	Dòng %u: %s.
+lin	adapters/linux-settings/src/settings_window_gtk3.c	602	ui	không hợp lệ
+lin	adapters/linux-settings/src/settings_window_gtk3.c	603	ui	Bảng gõ tắt chưa hợp lệ
+lin	adapters/linux-settings/src/settings_window_gtk3.c	618	ui	Lưu từ điển thất bại
+lin	adapters/linux-settings/src/settings_window_gtk3.c	619	ui	Không thể lưu từ điển. Kiểm tra quyền thư mục cấu hình rồi thử lại.
+lin	adapters/linux-settings/src/settings_window_gtk3.c	651	ui	Mỗi dòng một mục:   gõ tắt = nội dung      (ví dụ:  vn = Việt Nam)\n
+lin	adapters/linux-settings/src/settings_window_gtk3.c	652	ui	Dòng bắt đầu bằng # là ghi chú.  \\n trong nội dung = xuống dòng.  Tối đa 64 ký tự.
+lin	adapters/linux-settings/src/settings_window_gtk3.c	687	ui	Mỗi dòng một từ tiếng Anh bạn muốn TextVN GIỮ NGUYÊN (ví dụ: text, list, cowork).\n
+lin	adapters/linux-settings/src/settings_window_gtk3.c	688	ui	Dòng bắt đầu bằng # là ghi chú. Chỉ chữ cái a–z, tối đa 15 ký tự.
+lin	adapters/linux-settings/src/settings_window_gtk3.c	890	ui	Phím chuyển:   Ctrl + Shift   (hoặc Ctrl + Shift + Space)
+lin	adapters/linux-settings/src/settings_window_gtk3.c	949	ui	Thêm/sửa gõ tắt (ví dụ hd = hợp đồng) và từ tiếng Anh giữ nguyên (ví dụ text, cow)
+lin	adapters/linux-settings/src/settings_window_gtk3.c	957	ui	Đóng cửa sổ cài đặt — bộ gõ VẪN CHẠY (IBus/Fcitx5 chạy cùng phiên
+lin	adapters/linux-settings/src/settings_window_gtk3.c	958	ui	đăng nhập, không có gì để thoát)
+lin	adapters/linux-settings/src/settings_window_gtk3.c	972	ui	File cấu hình bị hỏng nên đang hiển thị giá trị mặc định. Lần lưu đầu
+lin	adapters/linux-settings/src/settings_window_gtk3.c	973	ui	tiên sẽ giữ bản cũ thành config.json.bak.
+lin	adapters/linux-ibus/src/engine.c	457	ui	Bật/tắt tiếng Việt (Ctrl+Shift)
+lin	adapters/linux-ibus/src/engine.c	462	ui	Cài đặt TextVN…
+lin	adapters/linux-ibus/src/engine.c	465	ui	Mở bảng điều khiển TextVN
+lin	adapters/linux-ibus/src/engine.c	470	ui	Chẩn đoán & xuất log…
+lin	adapters/linux-ibus/src/engine.c	473	ui	Kiểm tra lỗi, xung đột và xuất gói log chẩn đoán
+lin	adapters/linux-ibus/src/engine.c	479	ui	Bảng Emoji đầy đủ…
+lin	adapters/linux-ibus/src/engine.c	482	ui	Mở toàn bộ emoji theo nhóm (10×7) + khung chi tiết
+lin	adapters/linux-fcitx5/src/engine.cpp	492	ui	Cài đặt TextVN…
+lin	adapters/linux-fcitx5/src/engine.cpp	503	ui	Chẩn đoán & xuất log…
+lin	adapters/linux-fcitx5/src/engine.cpp	515	ui	Bảng Emoji đầy đủ…
+lin	adapters/linux-fcitx5/src/engine.cpp	610	ui	Tiếng Việt (bấm để tắt)
+lin	adapters/linux-fcitx5/src/engine.cpp	610	ui	Tiếng Anh (bấm để bật)
+lin	adapters/linux-fcitx5/src/engine.cpp	611	ui	Bật/tắt tiếng Việt: Ctrl+Shift hoặc Ctrl+Shift+Space
+lin	adapters/linux-common/src/emoji_picker.c	178	ui	🔍 %s  (Enter chèn · Esc đóng)
+lin	adapters/linux-common/src/emoji_picker.c	182	ui	%s %s  |  Gõ tìm · Tab nhóm · 1-9/Enter chèn
