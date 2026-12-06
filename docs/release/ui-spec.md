@@ -5,6 +5,8 @@
 > Code: Windows `tray/src/settings_dialog.rs` (Win32 thuần) · Linux
 > `adapters/linux-settings/src/settings_window.c` (GTK4) + `settings_model.c` (logic, không GTK)
 > · macOS `adapters/macos-app/Sources/TextVNAppLib/SettingsView.swift` (SwiftUI).
+> **Nguồn chữ (G22):** mọi nhãn, gợi ý, bài hướng dẫn, thông báo dùng chung nằm ở `data/ui/strings.toml`
+> (`cargo xtask gen-ui` sinh mã cho 3 hệ điều hành); mã giao diện chỉ gọi hằng sinh ra. Quy ước id: `DOC-STYLE.md` §5.
 > Test `labels_match_linux_settings_panel` (tray) đối chiếu nhãn từng chữ giữa
 > Windows ↔ Linux ↔ macOS trong CI.
 

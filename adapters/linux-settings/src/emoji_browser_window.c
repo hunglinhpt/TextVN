@@ -56,7 +56,7 @@ static void eb_on_pick(GtkButton *b, gpointer ud) {
         gtk_clipboard_set_text(cb, g, -1);
 #endif
         char msg[160];
-        g_snprintf(msg, sizeof msg, "Đã chép %s — dán bằng Ctrl+V", g);
+        tv_ui_fmt(msg, sizeof msg, TV_UI_EMOJI_COPIED, "glyph", g, "paste", "Ctrl+V", NULL);
         gtk_label_set_text(GTK_LABEL(eb->status), msg);
     }
     eb_refresh(eb);
@@ -223,13 +223,13 @@ void textvn_settings_show_emoji_browser(GtkApplication *app) {
 #if GTK_MAJOR_VERSION >= 4
     eb->window = gtk_application_window_new(app);
     gtk_window_set_default_size(GTK_WINDOW(eb->window), 500, 500);
-    gtk_window_set_title(GTK_WINDOW(eb->window), "TextVN - Bảng Emoji đầy đủ");
+    gtk_window_set_title(GTK_WINDOW(eb->window), TV_UI_TITLE_EMOJI_BROWSER);
     GtkWidget *root = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6);
     gtk_window_set_child(GTK_WINDOW(eb->window), root);
 #else
     eb->window = gtk_window_new(GTK_WINDOW_TOPLEVEL);
     gtk_window_set_default_size(GTK_WINDOW(eb->window), 500, 500);
-    gtk_window_set_title(GTK_WINDOW(eb->window), "TextVN - Bảng Emoji đầy đủ");
+    gtk_window_set_title(GTK_WINDOW(eb->window), TV_UI_TITLE_EMOJI_BROWSER);
     GtkWidget *root = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6);
     gtk_container_add(GTK_CONTAINER(eb->window), root);
 #endif
@@ -338,13 +338,13 @@ void textvn_settings_show_emoji_browser(GtkApplication *app) {
     gtk_box_append(GTK_BOX(footer), usage);
     eb->status = gtk_label_new("");
     gtk_box_append(GTK_BOX(footer), eb->status);
-    GtkWidget *doc = gtk_link_button_new_with_label(TV_UI_URL_EMOJI_GUIDE, "Tài liệu đầy đủ");
+    GtkWidget *doc = gtk_link_button_new_with_label(TV_UI_URL_EMOJI_GUIDE, TV_UI_BTN_FULL_DOC);
     gtk_box_append(GTK_BOX(footer), doc);
 #else
     gtk_box_pack_start(GTK_BOX(footer), usage, TRUE, TRUE, 0);
     eb->status = gtk_label_new("");
     gtk_box_pack_start(GTK_BOX(footer), eb->status, FALSE, FALSE, 0);
-    GtkWidget *doc = gtk_link_button_new_with_label(TV_UI_URL_EMOJI_GUIDE, "Tài liệu đầy đủ");
+    GtkWidget *doc = gtk_link_button_new_with_label(TV_UI_URL_EMOJI_GUIDE, TV_UI_BTN_FULL_DOC);
     gtk_box_pack_end(GTK_BOX(footer), doc, FALSE, FALSE, 0);
 #endif
 

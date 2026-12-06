@@ -55,7 +55,22 @@ viết theo hành vi người dùng thấy (trước → sau). Chi tiết kỹ t
 `docs/release/build-release-report.md`. Mã lỗi/mã task đặt trong ngoặc cuối dòng để tra cứu, ví dụ
 `(E147)`. Song ngữ: khối tiếng Việt trước, khối English sau, cùng số mục.
 
-## 5. Tự kiểm trước khi commit
+## 5. Chữ trong giao diện (không chỉ tài liệu)
+
+Chữ người dùng nhìn thấy trong cửa sổ, menu, hộp thoại và thông báo cũng theo các mục trên, và chỉ có **một nguồn**:
+`data/ui/strings.toml` (sau khi sửa chạy `cargo xtask gen-ui`, rồi commit cả các tệp sinh ra).
+
+- Chữ giống nhau ở nhiều hệ điều hành ⇒ một id, không hậu tố. Chỉ thêm `_win`, `_mac` hoặc `_linux` khi chữ thật sự khác
+  theo thói quen của hệ điều hành đó (ví dụ "Khởi động cùng Windows" so với "Khởi động cùng OS").
+- Chữ có số liệu: dùng `{tên}` trong chuỗi, không nối chuỗi trong mã (`ui_fmt` / `tv_ui_fmt` / `UiStrings.fmt`).
+- Chuỗi xuống dòng ghi `
+`; chuỗi không được chứa dấu `"`, dấu backtick hay mã nội bộ giữa câu (gate E160 kiểm). Muốn
+  nhấn mạnh tên lệnh thì đặt trong dấu nháy đơn ‘…’.
+- Không viết cứng chữ tiếng Việt có dấu trong mã ở `tray/`, `adapters/`: `cargo xtask ui-literals` chỉ cho số chuỗi còn
+  lại **giảm**, và báo lỗi nếu cùng một chữ (bỏ dấu, hoa/thường, dấu câu) xuất hiện ở hai hệ điều hành.
+- Test đối chiếu giữa các hệ điều hành đọc **tên hằng** (`TV_UI_*`, `UiStrings.*`, `ui_strings_generated::*`), không đọc chữ.
+
+## 6. Tự kiểm trước khi commit
 
 1. Đọc to một đoạn bất kỳ — có giống người hướng dẫn đồng nghiệp không?
 2. Tìm nhanh các từ ở bảng §3 (`tuyệt đối`, `triệt tiêu`, `đột phá`, mã `[A-Z]+-?\d+` giữa câu).

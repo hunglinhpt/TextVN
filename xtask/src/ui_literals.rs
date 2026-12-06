@@ -76,6 +76,161 @@ fn walk(dir: &Path, out: &mut usize) {
     }
 }
 
+/// Thư mục mã giao diện gom theo hệ điều hành — để tìm chữ bị chép ở ≥ 2 hệ điều hành.
+const OS_DIRS: &[(&str, &[&str])] = &[
+    ("windows", &["tray/src", "adapters/windows-tsf/src"]),
+    (
+        "macos",
+        &["adapters/macos-app/Sources", "adapters/macos-imk/Sources"],
+    ),
+    (
+        "linux",
+        &[
+            "adapters/linux-settings/src",
+            "adapters/linux-ibus/src",
+            "adapters/linux-fcitx5/src",
+            "adapters/linux-common/src",
+        ],
+    ),
+];
+
+/// Danh sách miễn (U-1): `chữ đã chuẩn hoá<TAB>lý do/thẻ sẽ dọn` — nhật ký hoặc trùng đang chờ thẻ U-n.
+const EXEMPT: &str = "data/hygiene/ui_literals_exempt.tsv";
+
+/// Những dòng ghi nhật ký/lỗi kỹ thuật — chuỗi trên đó không phải chữ giao diện.
+const LOG_CALLS: &[&str] = &[
+    "println!(",
+    "eprintln!(",
+    "panic!(",
+    "unreachable!(",
+    ".expect(",
+    "assert",
+    "NSLog(",
+    "lc_log(",
+    "g_warning(",
+    "g_message(",
+    "g_debug(",
+    "fprintf(",
+    "syslog(",
+    "print(",
+    "debugPrint(",
+    "log(",
+    "Log.",
+];
+
+/// Bỏ dấu tiếng Việt, hạ chữ thường, mọi ký tự không phải chữ/số thành một khoảng trắng.
+pub fn fold_key(s: &str) -> String {
+    const MAP: &[(char, &str)] = &[
+        ('a', "àáảãạăằắẳẵặâầấẩẫậ"),
+        ('e', "èéẻẽẹêềếểễệ"),
+        ('i', "ìíỉĩị"),
+        ('o', "òóỏõọôồốổỗộơờớởỡợ"),
+        ('u', "ùúủũụưừứửữự"),
+        ('y', "ỳýỷỹỵ"),
+        ('d', "đ"),
+    ];
+    let mut out = String::new();
+    for c in s.chars() {
+        let lc = c.to_lowercase().next().unwrap_or(c);
+        let base = MAP
+            .iter()
+            .find(|(_, set)| set.contains(lc))
+            .map_or(lc, |(b, _)| *b);
+        out.push(if base.is_ascii_alphanumeric() {
+            base
+        } else {
+            ' '
+        });
+    }
+    out.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// Trông giống chữ giao diện (không phải định danh, đường dẫn, mã định dạng).
+fn looks_like_ui(s: &str) -> bool {
+    let t = s.trim();
+    if t.chars().count() < 3 || !t.chars().any(char::is_alphabetic) {
+        return false;
+    }
+    t.contains(' ') || !t.is_ascii()
+}
+
+/// Các chữ (đã chuẩn hoá) xuất hiện ở ≥ 2 hệ điều hành, trừ danh sách miễn.
+pub fn cross_os_duplicates(root: &Path) -> BTreeMap<String, Vec<String>> {
+    let exempt: std::collections::BTreeSet<String> = fs::read_to_string(root.join(EXEMPT))
+        .unwrap_or_default()
+        .lines()
+        .filter(|l| !l.trim().is_empty() && !l.starts_with('#'))
+        .filter_map(|l| l.split('\t').next().map(str::to_string))
+        .collect();
+    let mut seen: BTreeMap<String, BTreeMap<&str, Vec<String>>> = BTreeMap::new();
+    for (os, dirs) in OS_DIRS {
+        for d in *dirs {
+            let mut files = Vec::new();
+            collect_files(&root.join(d), &mut files);
+            for f in files {
+                let Ok(src) = fs::read_to_string(&f) else {
+                    continue;
+                };
+                let rel = f
+                    .strip_prefix(root)
+                    .unwrap_or(&f)
+                    .to_string_lossy()
+                    .replace('\\', "/");
+                let prod = src
+                    .find("#[cfg(test)]\nmod tests")
+                    .map_or(src.as_str(), |i| &src[..i]);
+                for (n, line) in prod.lines().enumerate() {
+                    let tr = line.trim_start();
+                    if tr.starts_with("//")
+                        || tr.starts_with("/*")
+                        || tr.starts_with('*')
+                        || tr.starts_with('#')
+                        || LOG_CALLS.iter().any(|c| line.contains(c))
+                    {
+                        continue;
+                    }
+                    let cleaned = line.replace("\\\"", "");
+                    for (i, part) in cleaned.split('"').enumerate() {
+                        if i % 2 == 1 && looks_like_ui(part) {
+                            let key = fold_key(part);
+                            if key.len() >= 3 && !exempt.contains(&key) {
+                                seen.entry(key)
+                                    .or_default()
+                                    .entry(os)
+                                    .or_default()
+                                    .push(format!("{rel}:{}", n + 1));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    seen.into_iter()
+        .filter(|(_, v)| v.len() >= 2)
+        .map(|(k, v)| (k, v.into_values().flatten().collect()))
+        .collect()
+}
+
+fn collect_files(dir: &Path, out: &mut Vec<std::path::PathBuf>) {
+    let Ok(rd) = fs::read_dir(dir) else { return };
+    for e in rd.flatten() {
+        let p = e.path();
+        let name = e.file_name().to_string_lossy().to_string();
+        if p.is_dir() {
+            if name != "tests" && name != "Tests" {
+                collect_files(&p, out);
+            }
+        } else if !name.to_ascii_lowercase().contains("generated")
+            && ["rs", "c", "cpp", "h", "swift"]
+                .iter()
+                .any(|ext| name.ends_with(&format!(".{ext}")))
+        {
+            out.push(p);
+        }
+    }
+}
+
 /// Số đếm hiện tại theo thư mục.
 pub fn current(root: &Path) -> BTreeMap<String, usize> {
     UI_DIRS
@@ -154,8 +309,20 @@ pub fn run(write_baseline: bool) -> Result<(), String> {
             up.join("\n  ")
         ));
     }
+    let dups = cross_os_duplicates(root);
+    if !dups.is_empty() {
+        let list: Vec<String> = dups
+            .iter()
+            .map(|(k, v)| format!("`{k}` ← {}", v.join(", ")))
+            .collect();
+        return Err(format!(
+            "G22/U-1: cùng một chữ giao diện nằm ở ≥ 2 hệ điều hành — đưa vào data/ui/strings.toml (hoặc ghi vào \
+             {EXEMPT} kèm lý do nếu là nhật ký):\n  {}",
+            list.join("\n  ")
+        ));
+    }
     println!(
-        "ui-literals: OK ({} chuỗi viết cứng còn lại, không tăng)",
+        "ui-literals: OK ({} chuỗi viết cứng còn lại, không tăng; 0 chữ trùng giữa các hệ điều hành)",
         now.values().sum::<usize>()
     );
     Ok(())
@@ -185,6 +352,27 @@ mod tests {
         assert_eq!(up, vec!["tray/src: 10 → 11"]);
         assert_eq!(down, vec!["adapters/x: 5 → 4"]);
         assert_eq!(parse_baseline(&format_baseline(&now)), now);
+    }
+
+    /// Dương: bỏ dấu + biểu tượng + dấu câu cho cùng khoá; âm: chữ khác nhau; biên: chuỗi rỗng/ký hiệu.
+    #[test]
+    fn u1_khoa_chuan_hoa_chu() {
+        assert_eq!(fold_key("Chẩn đoán & xuất log…"), "chan doan xuat log");
+        assert_eq!(fold_key("\u{2753}  Hướng dẫn"), "huong dan");
+        assert_eq!(fold_key("Math & Science"), fold_key("math  science:"));
+        assert_ne!(fold_key("Bật"), fold_key("Tắt"));
+        assert_eq!(fold_key("…"), "");
+        assert!(looks_like_ui("Gõ tắt"));
+        assert!(!looks_like_ui("ok"));
+        assert!(!looks_like_ui("config_key"));
+    }
+
+    /// Gate thật trên repo: không chữ nào trùng giữa các hệ điều hành (ngoài danh sách miễn).
+    #[test]
+    fn u1_repo_khong_chu_trung_giua_he_dieu_hanh() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+        let d = cross_os_duplicates(root);
+        assert!(d.is_empty(), "{d:?}");
     }
 
     /// Gate thật trên repo: không thư mục nào tăng so với mốc đã ghi.
