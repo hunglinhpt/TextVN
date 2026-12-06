@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // == GENERATED FILE — KHÔNG SỬA TAY ==
-// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0xeb6e095d09197db2) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
+// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0x9bbff1d68928672b) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
 // Đổi chữ/cài đặt: sửa nguồn TOML rồi chạy lại `cargo xtask gen-ui`; `cargo xtask check-ui` (CI) fail nếu lệch.
 
 /// Chữ UI & mô hình cài đặt dùng chung Windows/Linux/macOS (G22) — chỉ NỘI DUNG; vẽ UI vẫn native.
@@ -377,6 +377,130 @@ enum UiStrings {
     static let emojiCopied = "Đã chép {glyph} — dán bằng {paste}"
 
     static let emojiSearchIdleWin = "Emoji (Esc đóng)"
+
+    static let macroEndSpace = "Kết thúc bằng Space"
+
+    static let macroEndTab = "Kết thúc bằng Tab"
+
+    static let chkAutostartWin = "Khởi động cùng Windows"
+
+    static let chkAutostartMac = "Khởi động cùng OS"
+
+    static let errAutostartMac = "Không đổi được 'Khởi động cùng OS'"
+
+    static let overlayRepeatWord = "Lặp từ"
+
+    static let overlayFixAll = "Sửa tất cả"
+
+    static let assistTitleGrammar = "Lỗi ngữ pháp"
+
+    static let assistTitleSpellGrammar = "Lỗi chính tả / ngữ pháp"
+
+    static let assistPopupTitle = "TextVN — Trợ lý ngữ pháp"
+
+    static let assistKeysHint = "↑/↓ chọn lỗi · Enter sửa · Alt+1…3 gợi ý · Esc đóng"
+
+    static let assistKeysHintAll = "Ctrl+Space sửa hết · Alt+1…3 áp gợi ý · Ctrl+Shift+G chọn · Esc đóng"
+
+    static let macroInvalidTitle = "Gõ tắt không hợp lệ"
+
+    static let menuSimpleTelex = "Simple Telex"
+
+    static let menuUninstallWin = "Gỡ TextVN"
+
+    static let errSaveConfigMenu = "Không lưu được cấu hình — giữ nguyên trạng thái cũ"
+
+    static let toastMathOn = "Đã bật Math & Science"
+
+    static let toastMathOff = "Đã tắt Math & Science"
+
+    static let toastAssistOn = "Đã bật Trợ lý ngữ pháp"
+
+    static let toastAssistOff = "Đã tắt Trợ lý ngữ pháp"
+
+    static let menuHookOnWin = "Bật chế độ tương thích (Hook; phiên này)"
+
+    static let menuHookNeedsPkgWin = "Chế độ tương thích (cần gói Compatibility)"
+
+    static let errClipboardBusyWin = "Clipboard đang bị ứng dụng khác giữ — thử lại sau."
+
+    static let errCopyFailedWin = "Không copy được"
+
+    static let errRegisterTsfTitleWin = "Không thể đăng ký TextVN TSF"
+
+    static let errThreadWin = "Không khởi tạo được luồng nền. Vui lòng chạy thủ công: textvn-cli doctor --export auto"
+
+    static let msgExportingDiagWin = "Đang xuất log chẩn đoán"
+
+    static let msgInstallingTsfWin = "Đang cài & bật TSF"
+
+    static let msgDiagBusyWin = "TextVN đang tạo tệp chẩn đoán ở nền. Vui lòng đợi vài giây."
+
+    static let msgTsfBusyWin = "TextVN đang thực hiện đăng ký TSF ở nền. Vui lòng đợi vài giây để xem kết quả."
+
+    static let errSpawnCliWin = "Không tạo được tiến trình nền để chạy textvn-cli. Thử lại sau."
+
+    static let errTsfDllMissingWin = "Không tìm thấy textvn-tsf.dll"
+
+    static let errExeDirWin = "Không xác định được thư mục chứa TextVN.exe."
+
+    static let tsfProfileAddFailedWin = "không thêm được TextVN vào danh sách bàn phím"
+
+    static let tsfPostCheckFailedWin = "hậu kiểm đăng ký TSF không đạt"
+
+    static let tsfManualRegisterWin = "đăng ký TSF thủ công"
+
+    static let tblMacrosMac = "Bảng gõ tắt"
+
+    static let chkRunInMenubarMac = "Chạy ngầm trong menu bar"
+
+    static let healthNotGrantedMac = "Chưa cấp"
+
+    static let healthGrantedMac = "Đã cấp"
+
+    static let healthNotActivatedMac = "Chưa kích hoạt"
+
+    static let healthRunningMac = "Đang chạy (Online)"
+
+    static let healthEnabledMac = "Đã bật"
+
+    static let healthNoProcessMac = "không thấy tiến trình"
+
+    static let btnAgreeMac = "Đồng ý"
+
+    static let menuUninstallDotsMac = "Gỡ cài đặt TextVN..."
+
+    static let chkNonPreeditMac = "Gõ không gạch chân (Non-preedit)"
+
+    static let titleUninstallCancelledMac = "Chưa gỡ TextVN"
+
+    static let titleUninstallIncompleteMac = "Gỡ TextVN chưa trọn vẹn"
+
+    static let titleUninstalledMac = "Đã gỡ TextVN"
+
+    static let titleUninstallFailedMac = "Không gỡ được TextVN"
+
+    static let btnExpandMac = "Mở rộng >>"
+
+    static let btnCollapseMac = "<< Thu nhỏ"
+
+    static let tipTogglePanelMac = "Thu nhỏ/mở rộng bảng tuỳ chọn"
+
+    static let lblAccessibilityMac = "Quyền Accessibility"
+
+    static let titleHealthMac = "Sức khỏe hệ thống TextVN"
+
+    static let btnAdd = "Thêm"
+
+    static let btnAddEnglishWordMac = "Thêm từ tiếng Anh"
+
+    static let lblEnglishDictMac = "Từ điển tiếng Anh"
+
+    static let lblMacroTriggerMac = "Từ gõ tắt"
+
+    static let lblMacroExpandMac = "Cụm từ thay thế"
+
+    static let emojiSearchPlaceholderMac = "Tìm emoji (VI/EN)..."
 }
 
 struct UiSettingSpec: Equatable {

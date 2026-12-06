@@ -44,11 +44,11 @@ public struct SettingsView: View {
                 return Alert(
                     title: Text(AppInfo.aboutTitle),
                     message: Text(AppInfo.aboutMessage),
-                    dismissButton: .default(Text("Đồng ý"))
+                    dismissButton: .default(Text(UiStrings.btnAgreeMac))
                 )
             case let .autostartFailed(message):
                 return Alert(
-                    title: Text("Không đổi được 'Khởi động cùng OS'"),
+                    title: Text(UiStrings.errAutostartMac),
                     message: Text(message),
                     dismissButton: .default(Text(UiStrings.btnClose))
                 )
@@ -334,11 +334,11 @@ public struct SettingsView: View {
                             isExpanded.toggle()
                         }
                     }) {
-                        Label(isExpanded ? "<< Thu nhỏ" : "Mở rộng >>",
+                        Label(isExpanded ? UiStrings.btnCollapseMac : UiStrings.btnExpandMac,
                               systemImage: isExpanded ? "chevron.up" : "chevron.down")
                             .frame(width: 100)
                     }
-                    .help("Thu nhỏ/mở rộng bảng tuỳ chọn")
+                    .help(UiStrings.tipTogglePanelMac)
 
                     Button(action: {
                         store.resetToDefaults()
@@ -512,7 +512,7 @@ public struct SettingsView: View {
                             Toggle(UiStrings.chkShowOnStart, isOn: $store.config.show_dialog_on_startup)
                                 .policyLocked("show_dialog_on_startup")
                                 .onChange(of: store.config.show_dialog_on_startup) { _ in persistAndNotify() }
-                            Toggle("Khởi động cùng OS", isOn: $store.config.autostart)
+                            Toggle(UiStrings.chkAutostartMac, isOn: $store.config.autostart)
                                 .onChange(of: store.config.autostart) { newValue in
                                     guard !suppressAutostartChange else { return }
                                     do {
@@ -529,9 +529,9 @@ public struct SettingsView: View {
                                         activeAlert = .autostartFailed(error.localizedDescription)
                                     }
                                 }
-                            Toggle("Gõ không gạch chân (Non-preedit)", isOn: $store.config.non_preedit)
+                            Toggle(UiStrings.chkNonPreeditMac, isOn: $store.config.non_preedit)
                                 .onChange(of: store.config.non_preedit) { _ in persistAndNotify() }
-                            Toggle("Chạy ngầm trong menu bar", isOn: $store.config.run_in_tray)
+                            Toggle(UiStrings.chkRunInMenubarMac, isOn: $store.config.run_in_tray)
                                 .onChange(of: store.config.run_in_tray) { _ in persistAndNotify() }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -632,7 +632,7 @@ public struct EnglishWordsSheet: View {
 
     public var body: some View {
         VStack(spacing: 12) {
-            Text("Từ điển tiếng Anh")
+            Text(UiStrings.lblEnglishDictMac)
                 .font(.headline)
             Text(UiStrings.hintEnglishWordsMac)
                 .font(.system(size: 11))
@@ -658,8 +658,8 @@ public struct EnglishWordsSheet: View {
             .frame(height: 200)
 
             HStack(spacing: 8) {
-                TextField("Thêm từ tiếng Anh", text: $newWord)
-                Button("Thêm") {
+                TextField(UiStrings.btnAddEnglishWordMac, text: $newWord)
+                Button(UiStrings.btnAdd) {
                     let raw = newWord.trimmingCharacters(in: .whitespaces).lowercased()
                     let word = raw.filter { $0.isLetter && $0.isASCII }
                     // Vòng 16 (audit B13): cap 64 ký tự (IME_MAX_TEXT) — vượt
@@ -705,7 +705,7 @@ public struct MacroEditorSheet: View {
 
     public var body: some View {
         VStack(spacing: 12) {
-            Text("Bảng gõ tắt")
+            Text(UiStrings.tblMacrosMac)
                 .font(.headline)
 
             List {
@@ -735,10 +735,10 @@ public struct MacroEditorSheet: View {
             .frame(height: 180)
 
             HStack(spacing: 8) {
-                TextField("Từ gõ tắt", text: $newTrigger)
+                TextField(UiStrings.lblMacroTriggerMac, text: $newTrigger)
                     .frame(width: 100)
-                TextField("Cụm từ thay thế", text: $newExpand)
-                Button("Thêm") {
+                TextField(UiStrings.lblMacroExpandMac, text: $newExpand)
+                Button(UiStrings.btnAdd) {
                     // R2-50: cùng quy tắc Windows/Linux — không lưu mục engine sẽ cắt/bỏ.
                     guard MacroRules.validate(trigger: trimmedTrigger, expand: trimmedExpand) == nil
                     else { return }

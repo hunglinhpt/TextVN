@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // == GENERATED FILE — KHÔNG SỬA TAY ==
-// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0xeb6e095d09197db2) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
+// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0x9bbff1d68928672b) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
 // Đổi chữ/cài đặt: sửa nguồn TOML rồi chạy lại `cargo xtask gen-ui`; `cargo xtask check-ui` (CI) fail nếu lệch.
 /* Chữ UI & mô hình cài đặt dùng chung Windows/Linux/macOS (G22). Macro chuỗi/giá trị
  * (vd `TV_UI_ABOUT_TAGLINE "\n\n" TV_UI_ABOUT_DETAILS_0`) — không thêm tệp .c vào build. */
@@ -400,6 +400,130 @@ static inline size_t tv_ui_fmt(char *out, size_t cap, const char *tpl, ...) {
 #define TV_UI_EMOJI_COPIED "Đã chép {glyph} — dán bằng {paste}"
 
 #define TV_UI_EMOJI_SEARCH_IDLE_WIN "Emoji (Esc đóng)"
+
+#define TV_UI_MACRO_END_SPACE "Kết thúc bằng Space"
+
+#define TV_UI_MACRO_END_TAB "Kết thúc bằng Tab"
+
+#define TV_UI_CHK_AUTOSTART_WIN "Khởi động cùng Windows"
+
+#define TV_UI_CHK_AUTOSTART_MAC "Khởi động cùng OS"
+
+#define TV_UI_ERR_AUTOSTART_MAC "Không đổi được 'Khởi động cùng OS'"
+
+#define TV_UI_OVERLAY_REPEAT_WORD "Lặp từ"
+
+#define TV_UI_OVERLAY_FIX_ALL "Sửa tất cả"
+
+#define TV_UI_ASSIST_TITLE_GRAMMAR "Lỗi ngữ pháp"
+
+#define TV_UI_ASSIST_TITLE_SPELL_GRAMMAR "Lỗi chính tả / ngữ pháp"
+
+#define TV_UI_ASSIST_POPUP_TITLE "TextVN — Trợ lý ngữ pháp"
+
+#define TV_UI_ASSIST_KEYS_HINT "↑/↓ chọn lỗi · Enter sửa · Alt+1…3 gợi ý · Esc đóng"
+
+#define TV_UI_ASSIST_KEYS_HINT_ALL "Ctrl+Space sửa hết · Alt+1…3 áp gợi ý · Ctrl+Shift+G chọn · Esc đóng"
+
+#define TV_UI_MACRO_INVALID_TITLE "Gõ tắt không hợp lệ"
+
+#define TV_UI_MENU_SIMPLE_TELEX "Simple Telex"
+
+#define TV_UI_MENU_UNINSTALL_WIN "Gỡ TextVN"
+
+#define TV_UI_ERR_SAVE_CONFIG_MENU "Không lưu được cấu hình — giữ nguyên trạng thái cũ"
+
+#define TV_UI_TOAST_MATH_ON "Đã bật Math & Science"
+
+#define TV_UI_TOAST_MATH_OFF "Đã tắt Math & Science"
+
+#define TV_UI_TOAST_ASSIST_ON "Đã bật Trợ lý ngữ pháp"
+
+#define TV_UI_TOAST_ASSIST_OFF "Đã tắt Trợ lý ngữ pháp"
+
+#define TV_UI_MENU_HOOK_ON_WIN "Bật chế độ tương thích (Hook; phiên này)"
+
+#define TV_UI_MENU_HOOK_NEEDS_PKG_WIN "Chế độ tương thích (cần gói Compatibility)"
+
+#define TV_UI_ERR_CLIPBOARD_BUSY_WIN "Clipboard đang bị ứng dụng khác giữ — thử lại sau."
+
+#define TV_UI_ERR_COPY_FAILED_WIN "Không copy được"
+
+#define TV_UI_ERR_REGISTER_TSF_TITLE_WIN "Không thể đăng ký TextVN TSF"
+
+#define TV_UI_ERR_THREAD_WIN "Không khởi tạo được luồng nền. Vui lòng chạy thủ công: textvn-cli doctor --export auto"
+
+#define TV_UI_MSG_EXPORTING_DIAG_WIN "Đang xuất log chẩn đoán"
+
+#define TV_UI_MSG_INSTALLING_TSF_WIN "Đang cài & bật TSF"
+
+#define TV_UI_MSG_DIAG_BUSY_WIN "TextVN đang tạo tệp chẩn đoán ở nền. Vui lòng đợi vài giây."
+
+#define TV_UI_MSG_TSF_BUSY_WIN "TextVN đang thực hiện đăng ký TSF ở nền. Vui lòng đợi vài giây để xem kết quả."
+
+#define TV_UI_ERR_SPAWN_CLI_WIN "Không tạo được tiến trình nền để chạy textvn-cli. Thử lại sau."
+
+#define TV_UI_ERR_TSF_DLL_MISSING_WIN "Không tìm thấy textvn-tsf.dll"
+
+#define TV_UI_ERR_EXE_DIR_WIN "Không xác định được thư mục chứa TextVN.exe."
+
+#define TV_UI_TSF_PROFILE_ADD_FAILED_WIN "không thêm được TextVN vào danh sách bàn phím"
+
+#define TV_UI_TSF_POST_CHECK_FAILED_WIN "hậu kiểm đăng ký TSF không đạt"
+
+#define TV_UI_TSF_MANUAL_REGISTER_WIN "đăng ký TSF thủ công"
+
+#define TV_UI_TBL_MACROS_MAC "Bảng gõ tắt"
+
+#define TV_UI_CHK_RUN_IN_MENUBAR_MAC "Chạy ngầm trong menu bar"
+
+#define TV_UI_HEALTH_NOT_GRANTED_MAC "Chưa cấp"
+
+#define TV_UI_HEALTH_GRANTED_MAC "Đã cấp"
+
+#define TV_UI_HEALTH_NOT_ACTIVATED_MAC "Chưa kích hoạt"
+
+#define TV_UI_HEALTH_RUNNING_MAC "Đang chạy (Online)"
+
+#define TV_UI_HEALTH_ENABLED_MAC "Đã bật"
+
+#define TV_UI_HEALTH_NO_PROCESS_MAC "không thấy tiến trình"
+
+#define TV_UI_BTN_AGREE_MAC "Đồng ý"
+
+#define TV_UI_MENU_UNINSTALL_DOTS_MAC "Gỡ cài đặt TextVN..."
+
+#define TV_UI_CHK_NON_PREEDIT_MAC "Gõ không gạch chân (Non-preedit)"
+
+#define TV_UI_TITLE_UNINSTALL_CANCELLED_MAC "Chưa gỡ TextVN"
+
+#define TV_UI_TITLE_UNINSTALL_INCOMPLETE_MAC "Gỡ TextVN chưa trọn vẹn"
+
+#define TV_UI_TITLE_UNINSTALLED_MAC "Đã gỡ TextVN"
+
+#define TV_UI_TITLE_UNINSTALL_FAILED_MAC "Không gỡ được TextVN"
+
+#define TV_UI_BTN_EXPAND_MAC "Mở rộng >>"
+
+#define TV_UI_BTN_COLLAPSE_MAC "<< Thu nhỏ"
+
+#define TV_UI_TIP_TOGGLE_PANEL_MAC "Thu nhỏ/mở rộng bảng tuỳ chọn"
+
+#define TV_UI_LBL_ACCESSIBILITY_MAC "Quyền Accessibility"
+
+#define TV_UI_TITLE_HEALTH_MAC "Sức khỏe hệ thống TextVN"
+
+#define TV_UI_BTN_ADD "Thêm"
+
+#define TV_UI_BTN_ADD_ENGLISH_WORD_MAC "Thêm từ tiếng Anh"
+
+#define TV_UI_LBL_ENGLISH_DICT_MAC "Từ điển tiếng Anh"
+
+#define TV_UI_LBL_MACRO_TRIGGER_MAC "Từ gõ tắt"
+
+#define TV_UI_LBL_MACRO_EXPAND_MAC "Cụm từ thay thế"
+
+#define TV_UI_EMOJI_SEARCH_PLACEHOLDER_MAC "Tìm emoji (VI/EN)..."
 
 #define TV_UI_METHOD_VALUES_COUNT 4
 #define TV_UI_METHOD_VALUES_0 "telex"

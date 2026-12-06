@@ -355,7 +355,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, IpcServerDelega
         menu.addItem(NSMenuItem.separator())
 
         // 9. Gỡ cài đặt...
-        let uninstallItem = NSMenuItem(title: "Gỡ cài đặt TextVN...", action: #selector(promptUninstall), keyEquivalent: "")
+        let uninstallItem = NSMenuItem(title: UiStrings.menuUninstallDotsMac, action: #selector(promptUninstall), keyEquivalent: "")
         uninstallItem.target = self
         menu.addItem(uninstallItem)
 
@@ -496,7 +496,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, IpcServerDelega
             NSWorkspace.shared.open(url)
         } else {
             let alert = NSAlert()
-            alert.messageText = "Quyền Accessibility"
+            alert.messageText = UiStrings.lblAccessibilityMac
             alert.informativeText = "TextVN đã được cấp đủ quyền Accessibility để tự động nhận diện ô nhập liệu an toàn."
             alert.alertStyle = .informational
             alert.runModal()
@@ -565,19 +565,19 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, IpcServerDelega
 
     @objc private func showHealth() {
         let alert = NSAlert()
-        alert.messageText = "Sức khỏe hệ thống TextVN"
+        alert.messageText = UiStrings.titleHealthMac
         let imkPids = Self.imkProcessIds(from: NSWorkspace.shared.runningApplications)
         let heartbeatURL = FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent("Library/Application Support/TextVN/im-heartbeat.json")
         let status = """
         • Phiên bản: \(AppInfo.displayVersion)
         • IPC Socket: \(IpcServer.defaultSocketURL().path)
-        • Trạng thái IPC: \(ipcServer.isRunning ? "Đang chạy (Online)" : "Chưa kích hoạt")
+        • Trạng thái IPC: \(ipcServer.isRunning ? UiStrings.healthRunningMac : UiStrings.healthNotActivatedMac)
         • Số client kết nối: \(ipcServer.connectedClientsCount)
-        • IMK (vn.textvn.im): \(imkPids.isEmpty ? "không thấy tiến trình" : imkPids.map { String($0) }.joined(separator: ", "))
+        • IMK (vn.textvn.im): \(imkPids.isEmpty ? UiStrings.healthNoProcessMac : imkPids.map { String($0) }.joined(separator: ", "))
         • Heartbeat IMK: \(Self.heartbeatSummary(fileURL: heartbeatURL))
-        • Quyền Accessibility: \(AXIsProcessTrusted() ? "Đã cấp" : "Chưa cấp")
-        • Tự khởi động cùng OS: \(autostartManager.isAutostartEnabled() ? "Đã bật" : "Tắt")
+        • Quyền Accessibility: \(AXIsProcessTrusted() ? UiStrings.healthGrantedMac : UiStrings.healthNotGrantedMac)
+        • Tự khởi động cùng OS: \(autostartManager.isAutostartEnabled() ? UiStrings.healthEnabledMac : "Tắt")
         """
         alert.informativeText = status
         alert.alertStyle = .informational
@@ -621,7 +621,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, IpcServerDelega
             resources: Bundle.main.bundlePath + "/Contents/Resources"
         ) else {
             Self.showAlert(
-                title: "Không gỡ được TextVN",
+                title: UiStrings.titleUninstallFailedMac,
                 text: "Không tìm thấy uninstall_macos.sh trong TextVN.app. Gỡ thủ công: xoá TextVN.app và TextVN-IM.app (~/Library/Input Methods hoặc /Library/Input Methods).",
                 style: .critical
             )
@@ -781,7 +781,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, IpcServerDelega
         switch outcome {
         case .succeeded:
             Self.showAlert(
-                title: "Đã gỡ TextVN",
+                title: UiStrings.titleUninstalledMac,
                 text: "TextVN đã được gỡ khỏi máy. Nếu TextVN vẫn còn trong danh sách nguồn nhập, hãy bỏ nó ở System Settings → Keyboard → Input Sources.\n\nCấu hình của bạn được giữ ở ~/Library/Application Support/TextVN (Rule S9).",
                 style: .informational
             )
@@ -789,13 +789,13 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, IpcServerDelega
         case .cancelled:
             if restoreAutostart { try? autostartManager.setAutostart(enabled: true) }
             Self.showAlert(
-                title: "Chưa gỡ TextVN",
+                title: UiStrings.titleUninstallCancelledMac,
                 text: "Bạn đã huỷ yêu cầu quyền quản trị. TextVN được cài cho mọi người dùng nên cần quyền này để gỡ — chưa có gì bị xoá.",
                 style: .warning
             )
         case let .failed(log):
             Self.showAlert(
-                title: "Gỡ TextVN chưa trọn vẹn",
+                title: UiStrings.titleUninstallIncompleteMac,
                 text: "Một số thành phần chưa gỡ được:\n\n\(Self.logTail(log))",
                 style: .critical
             )

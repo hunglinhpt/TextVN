@@ -109,7 +109,7 @@ impl TrayMenu {
             );
             add_radio_menu_item(
                 method_menu,
-                "Simple Telex",
+                crate::ui_strings_generated::MENU_SIMPLE_TELEX,
                 ID_METHOD_SIMPLE_TELEX,
                 cur_method == Method::SimpleTelex,
             );
@@ -178,9 +178,9 @@ impl TrayMenu {
             // là fallback cho game/app cũ, không phải đường mặc định TSF.
             let hook_available = crate::compatibility_hook_path().is_some();
             let hook_label = if hook_available {
-                "Bật chế độ tương thích (Hook; phiên này)"
+                crate::ui_strings_generated::MENU_HOOK_ON_WIN
             } else {
-                "Chế độ tương thích (cần gói Compatibility)"
+                crate::ui_strings_generated::MENU_HOOK_NEEDS_PKG_WIN
             };
             let hook_flags = if hook_available {
                 MF_STRING
@@ -372,9 +372,9 @@ impl TrayMenu {
                 let (enabled, ver) = self.svc.toggle_assist_enabled();
                 self.ipc.broadcast_state_update("assist", enabled, ver);
                 let msg = if enabled {
-                    "Đã bật Trợ lý ngữ pháp"
+                    crate::ui_strings_generated::TOAST_ASSIST_ON
                 } else {
-                    "Đã tắt Trợ lý ngữ pháp"
+                    crate::ui_strings_generated::TOAST_ASSIST_OFF
                 };
                 crate::show_tray_notification("TextVN", msg);
             }
@@ -387,16 +387,16 @@ impl TrayMenu {
                         self.ipc.broadcast_config_reload(ver);
                         crate::settings_dialog::refresh_if_open();
                         let msg = if next {
-                            "Đã bật Math & Science"
+                            crate::ui_strings_generated::TOAST_MATH_ON
                         } else {
-                            "Đã tắt Math & Science"
+                            crate::ui_strings_generated::TOAST_MATH_OFF
                         };
                         crate::show_tray_notification("TextVN", msg);
                     }
                     Err(_) => {
                         crate::show_tray_notification(
                             "TextVN",
-                            "Không lưu được cấu hình — giữ nguyên trạng thái cũ",
+                            crate::ui_strings_generated::ERR_SAVE_CONFIG_MENU,
                         );
                     }
                 }
@@ -468,7 +468,7 @@ fn uninstall(ipc: &crate::ipc_server::IpcServer) {
 Gỡ đăng ký bộ gõ TextVN khỏi Windows, dọn các tệp TextVN đã chép ra ngoài gói và thoát? \
 Sau đó Cài đặt › Ứng dụng sẽ mở để bạn gỡ TextVN. Cấu hình trong %APPDATA%\\TextVN \
 được giữ lại.");
-        let title = w("Gỡ TextVN");
+        let title = w(crate::ui_strings_generated::MENU_UNINSTALL_WIN);
         // SAFETY: chuỗi NUL-terminated sống suốt lời gọi đồng bộ.
         let answer = unsafe {
             MessageBoxW(
@@ -491,7 +491,7 @@ Sau đó Cài đặt › Ứng dụng sẽ mở để bạn gỡ TextVN. Cấu h
     let text = w("Đây là bản TextVN chạy ngay (portable).\r\n\r\n\
 Gỡ đăng ký bộ gõ TextVN khỏi Windows và thoát? Sau đó bạn có thể xoá thư mục; \
 cấu hình trong %APPDATA%\\TextVN được giữ lại.");
-    let title = w("Gỡ TextVN");
+    let title = w(crate::ui_strings_generated::MENU_UNINSTALL_WIN);
     // SAFETY: chuỗi NUL-terminated sống suốt lời gọi đồng bộ.
     let answer = unsafe {
         MessageBoxW(

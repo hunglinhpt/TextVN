@@ -824,3 +824,251 @@ vi = "Đã chép {glyph} — dán bằng {paste}"
 [[string]]
 id = "emoji_search_idle_win"
 vi = "Emoji (Esc đóng)"
+
+[[string]]
+id = "macro_end_space"
+vi = "Kết thúc bằng Space"
+
+[[string]]
+id = "macro_end_tab"
+vi = "Kết thúc bằng Tab"
+
+[[string]]
+id = "chk_autostart_win"
+vi = "Khởi động cùng Windows"
+
+[[string]]
+id = "chk_autostart_mac"
+vi = "Khởi động cùng OS"
+
+[[string]]
+id = "err_autostart_mac"
+vi = "Không đổi được 'Khởi động cùng OS'"
+
+[[string]]
+id = "overlay_repeat_word"
+vi = "Lặp từ"
+
+[[string]]
+id = "overlay_fix_all"
+vi = "Sửa tất cả"
+
+[[string]]
+id = "assist_title_grammar"
+vi = "Lỗi ngữ pháp"
+
+[[string]]
+id = "assist_title_spell_grammar"
+vi = "Lỗi chính tả / ngữ pháp"
+
+[[string]]
+id = "assist_popup_title"
+vi = "TextVN — Trợ lý ngữ pháp"
+
+[[string]]
+id = "assist_keys_hint"
+vi = "↑/↓ chọn lỗi · Enter sửa · Alt+1…3 gợi ý · Esc đóng"
+
+[[string]]
+id = "assist_keys_hint_all"
+vi = "Ctrl+Space sửa hết · Alt+1…3 áp gợi ý · Ctrl+Shift+G chọn · Esc đóng"
+
+[[string]]
+id = "macro_invalid_title"
+vi = "Gõ tắt không hợp lệ"
+
+[[string]]
+id = "menu_simple_telex"
+vi = "Simple Telex"
+
+[[string]]
+id = "menu_uninstall_win"
+vi = "Gỡ TextVN"
+
+[[string]]
+id = "err_save_config_menu"
+vi = "Không lưu được cấu hình — giữ nguyên trạng thái cũ"
+
+[[string]]
+id = "toast_math_on"
+vi = "Đã bật Math & Science"
+
+[[string]]
+id = "toast_math_off"
+vi = "Đã tắt Math & Science"
+
+[[string]]
+id = "toast_assist_on"
+vi = "Đã bật Trợ lý ngữ pháp"
+
+[[string]]
+id = "toast_assist_off"
+vi = "Đã tắt Trợ lý ngữ pháp"
+
+[[string]]
+id = "menu_hook_on_win"
+vi = "Bật chế độ tương thích (Hook; phiên này)"
+
+[[string]]
+id = "menu_hook_needs_pkg_win"
+vi = "Chế độ tương thích (cần gói Compatibility)"
+
+[[string]]
+id = "err_clipboard_busy_win"
+vi = "Clipboard đang bị ứng dụng khác giữ — thử lại sau."
+
+[[string]]
+id = "err_copy_failed_win"
+vi = "Không copy được"
+
+[[string]]
+id = "err_register_tsf_title_win"
+vi = "Không thể đăng ký TextVN TSF"
+
+[[string]]
+id = "err_thread_win"
+vi = "Không khởi tạo được luồng nền. Vui lòng chạy thủ công: textvn-cli doctor --export auto"
+
+[[string]]
+id = "msg_exporting_diag_win"
+vi = "Đang xuất log chẩn đoán"
+
+[[string]]
+id = "msg_installing_tsf_win"
+vi = "Đang cài & bật TSF"
+
+[[string]]
+id = "msg_diag_busy_win"
+vi = "TextVN đang tạo tệp chẩn đoán ở nền. Vui lòng đợi vài giây."
+
+[[string]]
+id = "msg_tsf_busy_win"
+vi = "TextVN đang thực hiện đăng ký TSF ở nền. Vui lòng đợi vài giây để xem kết quả."
+
+[[string]]
+id = "err_spawn_cli_win"
+vi = "Không tạo được tiến trình nền để chạy textvn-cli. Thử lại sau."
+
+[[string]]
+id = "err_tsf_dll_missing_win"
+vi = "Không tìm thấy textvn-tsf.dll"
+
+[[string]]
+id = "err_exe_dir_win"
+vi = "Không xác định được thư mục chứa TextVN.exe."
+
+[[string]]
+id = "tsf_profile_add_failed_win"
+vi = "không thêm được TextVN vào danh sách bàn phím"
+
+[[string]]
+id = "tsf_post_check_failed_win"
+vi = "hậu kiểm đăng ký TSF không đạt"
+
+[[string]]
+id = "tsf_manual_register_win"
+vi = "đăng ký TSF thủ công"
+
+[[string]]
+id = "tbl_macros_mac"
+vi = "Bảng gõ tắt"
+
+[[string]]
+id = "chk_run_in_menubar_mac"
+vi = "Chạy ngầm trong menu bar"
+
+[[string]]
+id = "health_not_granted_mac"
+vi = "Chưa cấp"
+
+[[string]]
+id = "health_granted_mac"
+vi = "Đã cấp"
+
+[[string]]
+id = "health_not_activated_mac"
+vi = "Chưa kích hoạt"
+
+[[string]]
+id = "health_running_mac"
+vi = "Đang chạy (Online)"
+
+[[string]]
+id = "health_enabled_mac"
+vi = "Đã bật"
+
+[[string]]
+id = "health_no_process_mac"
+vi = "không thấy tiến trình"
+
+[[string]]
+id = "btn_agree_mac"
+vi = "Đồng ý"
+
+[[string]]
+id = "menu_uninstall_dots_mac"
+vi = "Gỡ cài đặt TextVN..."
+
+[[string]]
+id = "chk_non_preedit_mac"
+vi = "Gõ không gạch chân (Non-preedit)"
+
+[[string]]
+id = "title_uninstall_cancelled_mac"
+vi = "Chưa gỡ TextVN"
+
+[[string]]
+id = "title_uninstall_incomplete_mac"
+vi = "Gỡ TextVN chưa trọn vẹn"
+
+[[string]]
+id = "title_uninstalled_mac"
+vi = "Đã gỡ TextVN"
+
+[[string]]
+id = "title_uninstall_failed_mac"
+vi = "Không gỡ được TextVN"
+
+[[string]]
+id = "btn_expand_mac"
+vi = "Mở rộng >>"
+
+[[string]]
+id = "btn_collapse_mac"
+vi = "<< Thu nhỏ"
+
+[[string]]
+id = "tip_toggle_panel_mac"
+vi = "Thu nhỏ/mở rộng bảng tuỳ chọn"
+
+[[string]]
+id = "lbl_accessibility_mac"
+vi = "Quyền Accessibility"
+
+[[string]]
+id = "title_health_mac"
+vi = "Sức khỏe hệ thống TextVN"
+
+[[string]]
+id = "btn_add"
+vi = "Thêm"
+
+[[string]]
+id = "btn_add_english_word_mac"
+vi = "Thêm từ tiếng Anh"
+
+[[string]]
+id = "lbl_english_dict_mac"
+vi = "Từ điển tiếng Anh"
+
+[[string]]
+id = "lbl_macro_trigger_mac"
+vi = "Từ gõ tắt"
+
+[[string]]
+id = "lbl_macro_expand_mac"
+vi = "Cụm từ thay thế"
+
+[[string]]
+id = "emoji_search_placeholder_mac"
+vi = "Tìm emoji (VI/EN)..."

@@ -203,7 +203,7 @@ public struct EmojiBrowserView: View {
                 }
             }
             // Ô tìm.
-            TextField("Tìm emoji (VI/EN)...", text: Binding(
+            TextField(UiStrings.emojiSearchPlaceholderMac, text: Binding(
                 get: { model.query },
                 set: { model.setQuery($0) }
             ))

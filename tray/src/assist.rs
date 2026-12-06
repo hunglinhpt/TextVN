@@ -109,7 +109,10 @@ pub fn toast_text(issues: &[AssistIssue], auto_fixed: u32) -> Option<(String, St
         }
     }
     Some((
-        truncate_chars("TextVN — Trợ lý ngữ pháp", TOAST_TITLE_MAX_CHARS),
+        truncate_chars(
+            crate::ui_strings_generated::ASSIST_POPUP_TITLE,
+            TOAST_TITLE_MAX_CHARS,
+        ),
         truncate_chars(&body, TOAST_BODY_MAX_CHARS),
     ))
 }
@@ -281,7 +284,10 @@ mod tests {
             title.contains(crate::ui_strings_generated::GRP_ASSIST),
             "{title}"
         );
-        assert!(body.starts_with("Lặp từ"), "{body}");
+        assert!(
+            body.starts_with(crate::ui_strings_generated::OVERLAY_REPEAT_WORD),
+            "{body}"
+        );
         assert!(body.contains("(+1 lỗi khác)"), "{body}");
 
         let (_, body) = toast_text(&[], 3).unwrap();

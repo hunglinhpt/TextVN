@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // == GENERATED FILE — KHÔNG SỬA TAY ==
-// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0xeb6e095d09197db2) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
+// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0x9bbff1d68928672b) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
 // Đổi chữ/cài đặt: sửa nguồn TOML rồi chạy lại `cargo xtask gen-ui`; `cargo xtask check-ui` (CI) fail nếu lệch.
 //! Chữ UI & mô hình cài đặt dùng chung Windows/Linux/macOS (G22) — chỉ NỘI DUNG; vẽ UI vẫn native.
 #![allow(dead_code)]
@@ -400,6 +400,134 @@ pub const EMOJI_FOOTER_CLICK_DEFAULT: &str = "Bảng Emoji TextVN  ·  Click ch�
 pub const EMOJI_COPIED: &str = "Đã chép {glyph} — dán bằng {paste}";
 
 pub const EMOJI_SEARCH_IDLE_WIN: &str = "Emoji (Esc đóng)";
+
+pub const MACRO_END_SPACE: &str = "Kết thúc bằng Space";
+
+pub const MACRO_END_TAB: &str = "Kết thúc bằng Tab";
+
+pub const CHK_AUTOSTART_WIN: &str = "Khởi động cùng Windows";
+
+pub const CHK_AUTOSTART_MAC: &str = "Khởi động cùng OS";
+
+pub const ERR_AUTOSTART_MAC: &str = "Không đổi được 'Khởi động cùng OS'";
+
+pub const OVERLAY_REPEAT_WORD: &str = "Lặp từ";
+
+pub const OVERLAY_FIX_ALL: &str = "Sửa tất cả";
+
+pub const ASSIST_TITLE_GRAMMAR: &str = "Lỗi ngữ pháp";
+
+pub const ASSIST_TITLE_SPELL_GRAMMAR: &str = "Lỗi chính tả / ngữ pháp";
+
+pub const ASSIST_POPUP_TITLE: &str = "TextVN — Trợ lý ngữ pháp";
+
+pub const ASSIST_KEYS_HINT: &str = "↑/↓ chọn lỗi · Enter sửa · Alt+1…3 gợi ý · Esc đóng";
+
+pub const ASSIST_KEYS_HINT_ALL: &str =
+    "Ctrl+Space sửa hết · Alt+1…3 áp gợi ý · Ctrl+Shift+G chọn · Esc đóng";
+
+pub const MACRO_INVALID_TITLE: &str = "Gõ tắt không hợp lệ";
+
+pub const MENU_SIMPLE_TELEX: &str = "Simple Telex";
+
+pub const MENU_UNINSTALL_WIN: &str = "Gỡ TextVN";
+
+pub const ERR_SAVE_CONFIG_MENU: &str = "Không lưu được cấu hình — giữ nguyên trạng thái cũ";
+
+pub const TOAST_MATH_ON: &str = "Đã bật Math & Science";
+
+pub const TOAST_MATH_OFF: &str = "Đã tắt Math & Science";
+
+pub const TOAST_ASSIST_ON: &str = "Đã bật Trợ lý ngữ pháp";
+
+pub const TOAST_ASSIST_OFF: &str = "Đã tắt Trợ lý ngữ pháp";
+
+pub const MENU_HOOK_ON_WIN: &str = "Bật chế độ tương thích (Hook; phiên này)";
+
+pub const MENU_HOOK_NEEDS_PKG_WIN: &str = "Chế độ tương thích (cần gói Compatibility)";
+
+pub const ERR_CLIPBOARD_BUSY_WIN: &str = "Clipboard đang bị ứng dụng khác giữ — thử lại sau.";
+
+pub const ERR_COPY_FAILED_WIN: &str = "Không copy được";
+
+pub const ERR_REGISTER_TSF_TITLE_WIN: &str = "Không thể đăng ký TextVN TSF";
+
+pub const ERR_THREAD_WIN: &str =
+    "Không khởi tạo được luồng nền. Vui lòng chạy thủ công: textvn-cli doctor --export auto";
+
+pub const MSG_EXPORTING_DIAG_WIN: &str = "Đang xuất log chẩn đoán";
+
+pub const MSG_INSTALLING_TSF_WIN: &str = "Đang cài & bật TSF";
+
+pub const MSG_DIAG_BUSY_WIN: &str = "TextVN đang tạo tệp chẩn đoán ở nền. Vui lòng đợi vài giây.";
+
+pub const MSG_TSF_BUSY_WIN: &str =
+    "TextVN đang thực hiện đăng ký TSF ở nền. Vui lòng đợi vài giây để xem kết quả.";
+
+pub const ERR_SPAWN_CLI_WIN: &str =
+    "Không tạo được tiến trình nền để chạy textvn-cli. Thử lại sau.";
+
+pub const ERR_TSF_DLL_MISSING_WIN: &str = "Không tìm thấy textvn-tsf.dll";
+
+pub const ERR_EXE_DIR_WIN: &str = "Không xác định được thư mục chứa TextVN.exe.";
+
+pub const TSF_PROFILE_ADD_FAILED_WIN: &str = "không thêm được TextVN vào danh sách bàn phím";
+
+pub const TSF_POST_CHECK_FAILED_WIN: &str = "hậu kiểm đăng ký TSF không đạt";
+
+pub const TSF_MANUAL_REGISTER_WIN: &str = "đăng ký TSF thủ công";
+
+pub const TBL_MACROS_MAC: &str = "Bảng gõ tắt";
+
+pub const CHK_RUN_IN_MENUBAR_MAC: &str = "Chạy ngầm trong menu bar";
+
+pub const HEALTH_NOT_GRANTED_MAC: &str = "Chưa cấp";
+
+pub const HEALTH_GRANTED_MAC: &str = "Đã cấp";
+
+pub const HEALTH_NOT_ACTIVATED_MAC: &str = "Chưa kích hoạt";
+
+pub const HEALTH_RUNNING_MAC: &str = "Đang chạy (Online)";
+
+pub const HEALTH_ENABLED_MAC: &str = "Đã bật";
+
+pub const HEALTH_NO_PROCESS_MAC: &str = "không thấy tiến trình";
+
+pub const BTN_AGREE_MAC: &str = "Đồng ý";
+
+pub const MENU_UNINSTALL_DOTS_MAC: &str = "Gỡ cài đặt TextVN...";
+
+pub const CHK_NON_PREEDIT_MAC: &str = "Gõ không gạch chân (Non-preedit)";
+
+pub const TITLE_UNINSTALL_CANCELLED_MAC: &str = "Chưa gỡ TextVN";
+
+pub const TITLE_UNINSTALL_INCOMPLETE_MAC: &str = "Gỡ TextVN chưa trọn vẹn";
+
+pub const TITLE_UNINSTALLED_MAC: &str = "Đã gỡ TextVN";
+
+pub const TITLE_UNINSTALL_FAILED_MAC: &str = "Không gỡ được TextVN";
+
+pub const BTN_EXPAND_MAC: &str = "Mở rộng >>";
+
+pub const BTN_COLLAPSE_MAC: &str = "<< Thu nhỏ";
+
+pub const TIP_TOGGLE_PANEL_MAC: &str = "Thu nhỏ/mở rộng bảng tuỳ chọn";
+
+pub const LBL_ACCESSIBILITY_MAC: &str = "Quyền Accessibility";
+
+pub const TITLE_HEALTH_MAC: &str = "Sức khỏe hệ thống TextVN";
+
+pub const BTN_ADD: &str = "Thêm";
+
+pub const BTN_ADD_ENGLISH_WORD_MAC: &str = "Thêm từ tiếng Anh";
+
+pub const LBL_ENGLISH_DICT_MAC: &str = "Từ điển tiếng Anh";
+
+pub const LBL_MACRO_TRIGGER_MAC: &str = "Từ gõ tắt";
+
+pub const LBL_MACRO_EXPAND_MAC: &str = "Cụm từ thay thế";
+
+pub const EMOJI_SEARCH_PLACEHOLDER_MAC: &str = "Tìm emoji (VI/EN)...";
 
 pub const METHOD_VALUES: [&str; 4] = ["telex", "vni", "viqr", "simple_telex"];
 

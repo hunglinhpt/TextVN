@@ -5,7 +5,7 @@ adapters/linux-common/src	2
 adapters/linux-fcitx5/src	0
 adapters/linux-ibus/src	0
 adapters/linux-settings/src	40
-adapters/macos-app/Sources	85
+adapters/macos-app/Sources	56
 adapters/macos-imk/Sources	5
-adapters/windows-tsf/src	50
-tray/src	183
+adapters/windows-tsf/src	43
+tray/src	153

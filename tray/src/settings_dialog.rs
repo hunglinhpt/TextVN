@@ -950,7 +950,7 @@ const DIALOG_LAYOUT: [Ctl; 36] = [
     ),
     ctl(
         "BUTTON",
-        "Khởi động cùng Windows",
+        crate::ui_strings_generated::CHK_AUTOSTART_WIN,
         CHK,
         (L, 677, CW, 32),
         ID_CHK_AUTOSTART,
@@ -1701,13 +1701,13 @@ fn wordstabs_create_controls(hwnd: HWND, dpi: i32) {
     );
     mk(
         "BUTTON",
-        "Kết thúc bằng Tab",
+        crate::ui_strings_generated::MACRO_END_TAB,
         BS_AUTORADIOBUTTON | WS_TABSTOP.0 | WS_GROUP.0,
         WORDSTABS_ID_RAD_TAB,
     );
     mk(
         "BUTTON",
-        "Kết thúc bằng Space",
+        crate::ui_strings_generated::MACRO_END_SPACE,
         BS_AUTORADIOBUTTON,
         WORDSTABS_ID_RAD_SPACE,
     );
@@ -1829,7 +1829,11 @@ fn wordstabs_save(hwnd: HWND, st: &WordsTabsState) -> bool {
     match result {
         Some(Ok(())) => true,
         Some(Err(Some(e))) => {
-            show_information(hwnd, "Gõ tắt không hợp lệ", &e.message_vi());
+            show_information(
+                hwnd,
+                crate::ui_strings_generated::MACRO_INVALID_TITLE,
+                &e.message_vi(),
+            );
             false
         }
         _ => {
@@ -2300,8 +2304,8 @@ fn start_diag_export(hwnd: HWND) {
     {
         show_information(
             hwnd,
-            "Đang xuất log chẩn đoán",
-            "TextVN đang tạo tệp chẩn đoán ở nền. Vui lòng đợi vài giây.",
+            crate::ui_strings_generated::MSG_EXPORTING_DIAG_WIN,
+            crate::ui_strings_generated::MSG_DIAG_BUSY_WIN,
         );
         return;
     }
@@ -2333,7 +2337,7 @@ fn start_diag_export(hwnd: HWND) {
         show_information(
             hwnd,
             crate::ui_strings_generated::TITLE_DIAG_FAILED,
-            "Không khởi tạo được luồng nền. Vui lòng chạy thủ công: textvn-cli doctor --export auto",
+            crate::ui_strings_generated::ERR_THREAD_WIN,
         );
     }
 }
@@ -2353,7 +2357,7 @@ fn run_diag_export_cli() -> std::result::Result<DiagExportSuccess, String> {
     let exe_dir = std::env::current_exe()
         .ok()
         .and_then(|p| p.parent().map(|d| d.to_path_buf()))
-        .ok_or_else(|| "Không xác định được thư mục chứa TextVN.exe.".to_string())?;
+        .ok_or_else(|| crate::ui_strings_generated::ERR_EXE_DIR_WIN.to_string())?;
     let cli_path = exe_dir.join("textvn-cli.exe");
     if !cli_path.is_file() {
         return Err(format!(
@@ -2550,8 +2554,8 @@ fn present_diag_export_success(owner: HWND, msg: &str, summary: &str, zip_path: 
                 } else {
                     show_information(
                         owner,
-                        "Không copy được",
-                        "Clipboard đang bị ứng dụng khác giữ — thử lại sau.",
+                        crate::ui_strings_generated::ERR_COPY_FAILED_WIN,
+                        crate::ui_strings_generated::ERR_CLIPBOARD_BUSY_WIN,
                     );
                 }
                 // Quay lại hộp thoại để người dùng bấm tiếp [Mở trang báo lỗi].
@@ -2618,8 +2622,8 @@ fn start_tsf_setup(hwnd: HWND) {
     {
         show_information(
             hwnd,
-            "Đang cài & bật TSF",
-            "TextVN đang thực hiện đăng ký TSF ở nền. Vui lòng đợi vài giây để xem kết quả.",
+            crate::ui_strings_generated::MSG_INSTALLING_TSF_WIN,
+            crate::ui_strings_generated::MSG_TSF_BUSY_WIN,
         );
         return;
     }
@@ -2647,8 +2651,8 @@ fn start_tsf_setup(hwnd: HWND) {
         TSF_SETUP_IN_PROGRESS.store(false, Ordering::Release);
         show_information(
             hwnd,
-            "Không thể đăng ký TextVN TSF",
-            "Không tạo được tiến trình nền để chạy textvn-cli. Thử lại sau.",
+            crate::ui_strings_generated::ERR_REGISTER_TSF_TITLE_WIN,
+            crate::ui_strings_generated::ERR_SPAWN_CLI_WIN,
         );
     }
 }
@@ -2702,7 +2706,7 @@ Nếu ứng dụng đang mở sẵn chưa nhận bộ gõ, hãy nhấn Win + Spa
         }
         TsfSetupOutcome::Failed(detail) => {
             show_msg(
-                "Không thể đăng ký TextVN TSF",
+                crate::ui_strings_generated::ERR_REGISTER_TSF_TITLE_WIN,
                 &detail,
                 MB_OK | MB_ICONWARNING,
             );
@@ -2712,7 +2716,7 @@ Nếu ứng dụng đang mở sẵn chưa nhận bộ gõ, hãy nhấn Win + Spa
 
 #[cfg(windows)]
 fn register_and_activate_tsf() -> TsfSetupOutcome {
-    if crate::store_win::refuse_if_packaged("đăng ký TSF thủ công") {
+    if crate::store_win::refuse_if_packaged(crate::ui_strings_generated::TSF_MANUAL_REGISTER_WIN) {
         return TsfSetupOutcome::Failed(
             "Bản cài qua Microsoft Store không đăng ký TSF trực tiếp từ container gói.\r\n\
              Hãy dùng Win + Space chọn TextVN, hoặc cài bằng TextVN-setup-*-windows-x64-machine.exe."
@@ -2727,7 +2731,7 @@ fn register_and_activate_tsf() -> TsfSetupOutcome {
         );
     };
     let Some(dir) = exe.parent() else {
-        return TsfSetupOutcome::Failed("Không xác định được thư mục chứa TextVN.exe.".to_string());
+        return TsfSetupOutcome::Failed(crate::ui_strings_generated::ERR_EXE_DIR_WIN.to_string());
     };
     let cli_path = dir.join("textvn-cli.exe");
     if !cli_path.is_file() {
@@ -2862,7 +2866,7 @@ fn advice_for_failure(exit_code: i32, detail: &str) -> String {
             .to_string();
     }
     if detail.contains("InstallLayoutOrTip")
-        && detail.contains("không thêm được TextVN vào danh sách bàn phím")
+        && detail.contains(crate::ui_strings_generated::TSF_PROFILE_ADD_FAILED_WIN)
     {
         return "Windows (thường gặp trên Windows 11 Enterprise 23H2/24H2+) từ chối thêm bộ gõ \
                 chỉ đăng ký per-user (HKCU) vào danh sách bàn phím.\r\n\
@@ -2872,7 +2876,7 @@ fn advice_for_failure(exit_code: i32, detail: &str) -> String {
     }
     if (detail.contains("RegisterProfile qua API TSF →")
         || detail.contains("Đăng ký qua API TSF → 0x80004005"))
-        && detail.contains("hậu kiểm đăng ký TSF không đạt")
+        && detail.contains(crate::ui_strings_generated::TSF_POST_CHECK_FAILED_WIN)
     {
         return "Đã ghi được HKCU nhưng Windows chưa nhận profile TSF; đây không phải lỗi quyền ghi HKCU. \
                 Hãy cài bằng bộ cài TextVN-setup-*-windows-x64-machine.exe (đăng ký machine một lần rồi bật cho tài khoản hiện tại). \
@@ -2884,7 +2888,7 @@ fn advice_for_failure(exit_code: i32, detail: &str) -> String {
                 Kiểm tra quyền tài khoản và chính sách bảo mật doanh nghiệp, sau đó mở Hướng dẫn › [Cài & bật TSF] thử lại."
             .to_string();
     }
-    if detail.contains("Không tìm thấy textvn-tsf.dll") {
+    if detail.contains(crate::ui_strings_generated::ERR_TSF_DLL_MISSING_WIN) {
         return "Thiếu textvn-tsf.dll cạnh textvn-cli.exe.\r\n\
                 Hãy cài lại bằng installer hoặc giải nén lại đầy đủ cả gói portable rồi thử lại."
             .to_string();
@@ -3618,7 +3622,7 @@ mod tests {
             !latest.contains("0x00000005"),
             "không trộn lỗi của lần trước"
         );
-        assert!(latest.contains("hậu kiểm đăng ký TSF không đạt"));
+        assert!(latest.contains(crate::ui_strings_generated::TSF_POST_CHECK_FAILED_WIN));
 
         std::fs::write(&log, "  \n\n").unwrap();
         assert!(read_log_tail(&log, 5).is_none(), "log rỗng → None");

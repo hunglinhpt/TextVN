@@ -950,7 +950,9 @@ unsafe fn paint_overlay(hwnd: HWND, hdc: HDC) {
             if view.issues.iter().any(|i| i.user_fixable()) {
                 let btn_font = create_font(m.font_btn, FW_SEMIBOLD);
                 SelectObject(hdc, btn_font.into());
-                let mut units: Vec<u16> = "Sửa tất cả".encode_utf16().collect();
+                let mut units: Vec<u16> = crate::ui_strings_generated::OVERLAY_FIX_ALL
+                    .encode_utf16()
+                    .collect();
                 let mut size = SIZE::default();
                 let tw = if GetTextExtentPoint32W(hdc, &units, &mut size).as_bool() {
                     size.cx
@@ -1146,7 +1148,7 @@ mod mouse_tests {
         let issues = vec![IssueView {
             start: 4,
             end: 7,
-            message: "Lặp từ".into(),
+            message: crate::ui_strings_generated::OVERLAY_REPEAT_WORD.into(),
             suggestion: Some("tôi".into()),
             auto_fixable: true,
             kind: textvn_ffi::IME_ASSIST_KIND_DIACRITIC_TYPO,
