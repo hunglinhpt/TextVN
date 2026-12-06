@@ -555,7 +555,7 @@ vi = "Math & Science (mặc định TẮT): bật/tắt ở Tùy chọn gõ tron
 
 [[string]]
 id = "help_math_body"
-vi = "Khi TẮT: gõ Việt/Anh thường 100% không đổi. Khi BẬT: phím leader ` gõ ký hiệu/công thức (`a = α, `/` = phân số), lệnh gõ tắt `\\can` `\\ps` `\\tp`; trong `$...$` hoặc `\\text{...}` tiếng Việt tự treo. Hotkeys: Ctrl+Alt+M (đổi chế độ xuất), Ctrl+Shift+M (sticky math), Ctrl+Alt+V (Smart Paste công thức), Ctrl+Alt+Space (palette). Chi tiết: nút [Math & Science]."
+vi = "Khi TẮT: gõ Việt/Anh thường 100% không đổi. Khi BẬT: phím leader (phím dấu nháy ngược, cạnh phím số 1) gõ ký hiệu/công thức (leader rồi a = α, leader rồi / = phân số), lệnh gõ tắt ‘\\can’ ‘\\ps’ ‘\\tp’; trong ‘$...$’ hoặc ‘\\text{...}’ tiếng Việt tự treo. Hotkeys: Ctrl+Alt+M (đổi chế độ xuất), Ctrl+Shift+M (sticky math), Ctrl+Alt+V (Smart Paste công thức), Ctrl+Alt+Space (palette). Chi tiết: nút [Math & Science]."
 
 [[string]]
 id = "help_emoji_win"
