@@ -789,6 +789,21 @@ final class RoundTwoMacAppTests: XCTestCase {
         XCTAssertEqual(MacroRules.Problem.expansionTooLong.message, "nội dung dài quá 64 ký tự")
     }
 
+    /// U-7: luật nằm ở lõi Rust — đủ 5 câu báo lỗi đúng chữ cũ, biên ký tự ngoài BMP và khoảng trắng Unicode.
+    func testMacroRulesComeFromTheCoreMessagesAndBoundaries() {
+        XCTAssertEqual(MacroRules.Problem.emptyTrigger.message, "chưa có chữ gõ tắt")
+        XCTAssertEqual(MacroRules.Problem.triggerHasSpace.message, "chữ gõ tắt không được chứa khoảng trắng")
+        XCTAssertEqual(MacroRules.Problem.triggerTooLong.message, "chữ gõ tắt dài quá 32 ký tự")
+        XCTAssertEqual(MacroRules.Problem.emptyExpansion.message, "chưa có nội dung")
+        // Ký tự ngoài BMP là một scalar: 64 emoji vẫn hợp lệ, 65 thì không.
+        XCTAssertNil(MacroRules.validate(trigger: "x", expand: String(repeating: "😀", count: 64)))
+        XCTAssertEqual(MacroRules.validate(trigger: "x", expand: String(repeating: "😀", count: 65)), .expansionTooLong)
+        // Khoảng trắng Unicode (U+3000) cũng là khoảng trắng.
+        XCTAssertEqual(MacroRules.validate(trigger: "a\u{3000}b", expand: "x"), .triggerHasSpace)
+        // Chuỗi rỗng ở cả hai ô: báo thiếu gõ tắt trước (thứ tự kiểm của lõi).
+        XCTAssertEqual(MacroRules.validate(trigger: "", expand: ""), .emptyTrigger)
+    }
+
     func testMacroUpsertReplacesCaseInsensitivelyAndKeepsWhen() {
         let macros = [
             MacroEntry(trigger: "VN", expand: "Việt Nam", when: "vi_on"),

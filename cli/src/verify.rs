@@ -410,6 +410,8 @@ fn abi_exports() -> Vec<&'static str> {
         "ime_policy_is_locked",
         "ime_policy_display_json",
         "ime_diag_summary_json",
+        "ime_macro_validate",
+        "ime_macro_error_message",
         "ime_config_write_changes",
         "ime_suggest",
         "ime_appdb_verify",

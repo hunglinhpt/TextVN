@@ -926,6 +926,66 @@ pub extern "C" fn ime_diag_summary_json(out: *mut std::ffi::c_char, cap: usize) 
     bytes.len() as i32
 }
 
+/// U-7: kiểm MỘT mục gõ tắt (`trigger` đã trim, `expand` đã bỏ escape; UTF-8, độ dài tính bằng byte; độ dài 0 cho phép
+/// con trỏ NULL) bằng đúng luật của `textvn_config::macro_text` — app macOS không còn chép giới hạn 32/64 ký tự.
+/// Trả `0` hợp lệ, hoặc mã lỗi ổn định `2..=6` (`MacroLineErrorKind::code`: 2 chưa có gõ tắt, 3 gõ tắt có khoảng
+/// trắng, 4 gõ tắt dài quá, 5 chưa có nội dung, 6 nội dung dài quá); `IME_ERR_INVALID_ARG` khi con trỏ NULL với độ
+/// dài > 0 / không phải UTF-8.
+#[no_mangle]
+pub extern "C" fn ime_macro_validate(
+    trigger: *const u8,
+    trigger_len: usize,
+    expand: *const u8,
+    expand_len: usize,
+) -> i32 {
+    fn text<'a>(p: *const u8, len: usize) -> Option<&'a str> {
+        if len == 0 {
+            return Some("");
+        }
+        if p.is_null() {
+            return None;
+        }
+        // SAFETY: caller cấp đúng `len` byte đọc được tại `p`.
+        std::str::from_utf8(unsafe { slice::from_raw_parts(p, len) }).ok()
+    }
+    let (Some(t), Some(e)) = (text(trigger, trigger_len), text(expand, expand_len)) else {
+        return IME_ERR_INVALID_ARG;
+    };
+    match guarded(|| textvn_config::macro_text::validate_entry(t, e)) {
+        Some(None) => IME_OK,
+        Some(Some(kind)) => kind.code(),
+        None => IME_ERR_INTERNAL,
+    }
+}
+
+/// U-7: câu báo lỗi tiếng Việt cho mã lỗi của [`ime_macro_validate`] (dạng nhập từng mục, không có dấu `=`; UTF-8 + NUL
+/// vào `out`, tối đa `cap` byte). Trả số byte (không tính NUL); `IME_ERR_INVALID_ARG` khi `out` NULL / `cap` 0 / thiếu
+/// chỗ / mã không có.
+#[no_mangle]
+pub extern "C" fn ime_macro_error_message(
+    code: i32,
+    out: *mut std::ffi::c_char,
+    cap: usize,
+) -> i32 {
+    if out.is_null() || cap == 0 {
+        return IME_ERR_INVALID_ARG;
+    }
+    // SAFETY: caller cấp `cap` byte ghi được tại `out`.
+    let buf = unsafe { slice::from_raw_parts_mut(out.cast::<u8>(), cap) };
+    buf[0] = 0;
+    let Some(kind) = textvn_config::macro_text::MacroLineErrorKind::from_code(code) else {
+        return IME_ERR_INVALID_ARG;
+    };
+    let msg = kind.entry_message_vi();
+    let bytes = msg.as_bytes();
+    if bytes.len() + 1 > cap || bytes.len() > i32::MAX as usize {
+        return IME_ERR_INVALID_ARG;
+    }
+    buf[..bytes.len()].copy_from_slice(bytes);
+    buf[bytes.len()] = 0;
+    bytes.len() as i32
+}
+
 /// AUDIT-110: ghi `config.json` tại `path` (UTF-8, `path_len` byte) CHỈ với các khoá đổi từ `old_json` sang
 /// `new_json` (JSON đầy đủ do UI dựng) — một nguồn với khay Windows (`SettingsDoc::apply_changes`); ghi cả
 /// cấu hình làm "mặc định của công ty" (`policy.defaults`) mất tác dụng. Kiểm hợp lệ trước khi ghi nguyên tử.
@@ -2895,6 +2955,58 @@ mod tests {
             IME_ERR_INVALID_ARG
         );
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// U-7: luật gõ tắt macOS đi qua C ABI — dương, âm, biên (mốc 32/64, ký tự ngoài BMP, độ dài 0 với NULL).
+    #[test]
+    fn u7_macro_validate_abi() {
+        let v = |t: &str, e: &str| ime_macro_validate(t.as_ptr(), t.len(), e.as_ptr(), e.len());
+        assert_eq!(v("vn", "Việt Nam"), IME_OK);
+        assert_eq!(v("", "x"), 2);
+        assert_eq!(v("a b", "x"), 3);
+        assert_eq!(v(&"a".repeat(33), "x"), 4);
+        assert_eq!(v(&"a".repeat(32), "x"), IME_OK, "biên 32");
+        assert_eq!(v("dc", ""), 5);
+        assert_eq!(v("x", &"ệ".repeat(65)), 6);
+        assert_eq!(
+            v("x", &"ệ".repeat(64)),
+            IME_OK,
+            "biên 64 ký tự, không phải byte"
+        );
+        assert_eq!(
+            v("x", &"😀".repeat(64)),
+            IME_OK,
+            "ký tự ngoài BMP là một ký tự"
+        );
+        // Độ dài 0 cho phép NULL (Swift gửi mảng rỗng).
+        assert_eq!(ime_macro_validate(std::ptr::null(), 0, b"x".as_ptr(), 1), 2);
+        // Âm: NULL với độ dài > 0, không phải UTF-8.
+        assert_eq!(
+            ime_macro_validate(std::ptr::null(), 3, b"x".as_ptr(), 1),
+            IME_ERR_INVALID_ARG
+        );
+        let bad = [0xffu8, 0xfe];
+        assert_eq!(
+            ime_macro_validate(bad.as_ptr(), 2, b"x".as_ptr(), 1),
+            IME_ERR_INVALID_ARG
+        );
+        // Câu báo lỗi: đúng chữ cũ của Swift, đủ chỗ / thiếu chỗ / mã lạ / NULL.
+        let msg = |code: i32, cap: usize| -> (i32, String) {
+            let mut buf = vec![0 as std::ffi::c_char; cap];
+            let n = ime_macro_error_message(code, buf.as_mut_ptr(), cap);
+            let s = unsafe { std::ffi::CStr::from_ptr(buf.as_ptr()) }
+                .to_string_lossy()
+                .into_owned();
+            (n, s)
+        };
+        assert_eq!(msg(4, 256).1, "chữ gõ tắt dài quá 32 ký tự");
+        assert_eq!(msg(6, 256).1, "nội dung dài quá 64 ký tự");
+        assert_eq!(msg(2, 4).0, IME_ERR_INVALID_ARG, "thiếu chỗ");
+        assert_eq!(msg(99, 256).0, IME_ERR_INVALID_ARG, "mã lạ");
+        assert_eq!(
+            ime_macro_error_message(2, std::ptr::null_mut(), 8),
+            IME_ERR_INVALID_ARG
+        );
     }
 
     #[test]

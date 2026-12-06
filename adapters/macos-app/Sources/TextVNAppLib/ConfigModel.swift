@@ -20,15 +20,11 @@ public struct MacroEntry: Codable, Identifiable, Equatable {
     }
 }
 
-/// R2-50: cùng quy tắc với `config/src/macro_text.rs` (Windows/Linux kiểm khi bấm
-/// Lưu) — bảng gõ tắt macOS từng chỉ trim rồi thêm, nên nội dung > 64 ký tự bị
-/// engine cắt im lặng khi gõ (`MAX_TEXT`), trigger có khoảng trắng không bao giờ
-/// khớp, `VN`/`vn` cùng tồn tại mà chỉ một cái chạy. Độ dài đếm theo Unicode scalar
-/// (= `char` của Rust).
+/// R2-50 + U-7: luật kiểm một mục gõ tắt KHÔNG chép ở Swift — lõi Rust (`config/src/macro_text.rs`, `validate_entry`) là
+/// nguồn duy nhất, app gọi qua C ABI `ime_macro_validate` / `ime_macro_error_message` (Windows/Linux kiểm khi bấm Lưu bằng
+/// CÙNG hàm). Trước đây Swift tự giữ giới hạn 32/64 ký tự, quy tắc khoảng trắng và câu báo lỗi. Độ dài đếm theo Unicode
+/// scalar (= `char` của Rust).
 public enum MacroRules {
-    public static let triggerMax = 32
-    public static let expandMax = 64
-
     public enum Problem: Equatable {
         case emptyTrigger
         case triggerHasSpace
@@ -36,28 +32,48 @@ public enum MacroRules {
         case emptyExpansion
         case expansionTooLong
 
-        /// Cùng câu chữ `MacroLineErrorKind::message_vi` (Windows/Linux).
-        public var message: String {
-            switch self {
-            case .emptyTrigger: return "chưa có chữ gõ tắt"
-            case .triggerHasSpace: return "chữ gõ tắt không được chứa khoảng trắng"
-            case .triggerTooLong: return "chữ gõ tắt dài quá \(MacroRules.triggerMax) ký tự"
-            case .emptyExpansion: return "chưa có nội dung"
-            case .expansionTooLong: return "nội dung dài quá \(MacroRules.expandMax) ký tự"
+        /// Mã ổn định của lõi (`MacroLineErrorKind::code`).
+        init?(code: Int32) {
+            switch code {
+            case 2: self = .emptyTrigger
+            case 3: self = .triggerHasSpace
+            case 4: self = .triggerTooLong
+            case 5: self = .emptyExpansion
+            case 6: self = .expansionTooLong
+            default: return nil
             }
+        }
+
+        var code: Int32 {
+            switch self {
+            case .emptyTrigger: return 2
+            case .triggerHasSpace: return 3
+            case .triggerTooLong: return 4
+            case .emptyExpansion: return 5
+            case .expansionTooLong: return 6
+            }
+        }
+
+        /// Câu báo lỗi dạng nhập từng mục — lấy từ lõi (`MacroLineErrorKind::entry_message_vi`).
+        public var message: String {
+            var buffer = [CChar](repeating: 0, count: 256)
+            guard ime_macro_error_message(code, &buffer, buffer.count) >= 0 else { return "" }
+            return String(cString: buffer)
         }
     }
 
     /// Kiểm một mục (đã trim). `nil` = hợp lệ.
     public static func validate(trigger: String, expand: String) -> Problem? {
-        if trigger.isEmpty { return .emptyTrigger }
-        if trigger.unicodeScalars.contains(where: { $0.properties.isWhitespace }) {
-            return .triggerHasSpace
+        let t = Array(trigger.utf8)
+        let e = Array(expand.utf8)
+        let rc: Int32 = t.withUnsafeBufferPointer { tp in
+            e.withUnsafeBufferPointer { ep in
+                ime_macro_validate(tp.baseAddress, tp.count, ep.baseAddress, ep.count)
+            }
         }
-        if trigger.unicodeScalars.count > triggerMax { return .triggerTooLong }
-        if expand.isEmpty { return .emptyExpansion }
-        if expand.unicodeScalars.count > expandMax { return .expansionTooLong }
-        return nil
+        if rc == 0 { return nil }
+        // rc < 0 không xảy ra với `String` hợp lệ; nếu có thì chặn (không cho lưu mục chưa kiểm được).
+        return Problem(code: rc) ?? .emptyTrigger
     }
 
     /// Thêm/thay mục: trigger trùng KHÔNG phân biệt hoa/thường (engine khớp như vậy)
