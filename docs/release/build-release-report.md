@@ -13,6 +13,19 @@
 
 > **R2-163 (2026-11-22, vòng audit CI parity):** `ci-macos.yml` có path filter nhưng thiếu `math/**` — trong khi `textvn-math` là dependency của `textvn-core` và được compile vào staticlib macOS (`ffi -> core -> math`), nên một commit sửa math-only (vd `2ddbd771`) KHÔNG kích hoạt ci-macos → gap parity 3 nền tảng. FCA: thêm `"math/**"` vào cả `push` lẫn `pull_request` paths của `ci-macos.yml` (YAML parse ok). Từ commit này, mọi sửa đổi ở `math/` đều chạy đủ gate macOS. Cùng vòng: ci-linux báo `unused dependency textvn-ipc` ở `textvn-cli` (chỉ dùng trong khối `cfg(windows)` của `doctor.rs`) → chuyển sang `[target.'cfg(windows)'.dependencies]`; quét lại cả 4 target (linux, windows-msvc x64, darwin arm64/x64) bằng `cargo +nightly check --workspace --all-targets` không còn warning manifest nào.
 
+## Bản 0.2.111 — Chữ giao diện một nguồn (UI-STRINGS, G22) · nút Mặc định giữ mặc định công ty (E165) · luật gõ tắt ở lõi (U-7) · E166/E167 · sổ lỗi gắn issue (ERR-ISSUES) (2026-12-06)
+
+| Hạng mục | Bằng chứng |
+|---|---|
+| Nội dung | U-0..U-6, U-9a: 251 chuỗi trong `data/ui/strings.toml` (5 đầu ra sinh mã), số chữ viết cứng 684 → 299, 0 chữ trùng giữa các hệ điều hành; U-7 `validate_entry` + C ABI `ime_macro_validate`; U-10/E165 `SettingsDoc::reset_keys` + `ime_config_reset_keys`; ERR-ISSUES (mã lỗi mới phải có issue); test dương/âm/biên QA-PNB-3..6 |
+| Review G29 | PR #320 (agent claude-opus-c4c5a567 xem ảnh + so điểm ảnh: 1 MAJOR E168 "tối đa 15 ký tự" sửa ở #332), #321/#322/#325–#328 (claude-opus-7e41b2d9) — không BLOCKER/MAJOR còn lại |
+| Lỗi mới | E165 (#323), E166 (#329), E167 (#330), E168 (#331) |
+| KPI | KSR 12,5 % (VI 13,8 % · EN 9,9 %) · precision 40,1 % · Trợ lý recall 98,0 %, FP 0 · mã lỗi 315 (nợ 0) · `perf/quality/0.2.111.json` |
+| Preflight | `cargo xtask preflight` 39/39 PASS (homebrew SKIP local, CI chặn thật) |
+| CI commit phát hành | CI_RESULT |
+| Chạy thử `release.yml` (G23) | DRYRUN_RESULT |
+| Phát hành | RELEASE_RESULT |
+
 ## Bản 0.2.110 — Rà soát cuốn chiếu (AUDIT-110): mặc định công ty áp đúng (E163) · E146 nạp cấu hình Linux · chẩn đoán đầy đủ (DIAG-110) · nhãn một nguồn (G22) · baseline perf từ CI (2026-12-05)
 
 | Hạng mục | Bằng chứng |

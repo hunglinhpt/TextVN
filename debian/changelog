@@ -1,3 +1,14 @@
+textvn (0.2.111-0ppa1) noble; urgency=medium
+
+  * E165: nut Mac dinh xoa cac tuy chon khoi tep cau hinh thay vi ghi lai gia
+    tri mac dinh, nen mac dinh cua cong ty (policy.defaults) ap dung lai; giu
+    go tat, emoji, tu tieng Anh va du lieu tu hoc.
+  * Chu giao dien (huong dan, menu IBus/Fcitx5, cua so cai dat, chan doan,
+    bang Emoji) lay tu mot danh muc chung cho ca 3 he dieu hanh.
+  * macOS kiem muc go tat bang cung quy tac voi Windows va Linux (loi).
+
+ -- Bui Hung Linh <hunglinhpt@users.noreply.github.com>  Sun, 06 Dec 2026 20:00:00 +0700
+
 textvn (0.2.110-0ppa1) noble; urgency=medium
 
   * E163: mac dinh cua cong ty (policy.defaults) ap dung dung: TextVN chi

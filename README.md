@@ -15,9 +15,9 @@ hay VNI như với UniKey. Ngoài ra TextVN còn tự nhận ra khi bạn gõ ti
 phím Tab, bắt lỗi chính tả và ngữ pháp ngay khi bạn ngừng tay, và chèn emoji khi bạn gõ dấu `:`.
 Mọi thứ chạy trên máy bạn. Không gửi gì lên mạng, không ghi lại chữ bạn gõ.
 
-Bản mới nhất: **[v0.2.110](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.110)** — mặc định của công ty áp
-dụng đúng trên cả 3 hệ điều hành (TextVN chỉ lưu mục người dùng đổi), gói chẩn đoán có thêm chính sách và thông tin
-màn hình, bộ gõ trên Linux nhận đúng mọi lần đổi cấu hình. Mọi tệp phát hành đều có chữ ký GPG và Sigstore.
+Bản mới nhất: **[v0.2.111](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.111)** — nút Mặc định không còn che mặc định của
+công ty, và chữ trong giao diện (hướng dẫn, menu, chẩn đoán, bảng Emoji) lấy từ một nguồn chung nên giống hệt nhau
+trên Windows, macOS và Linux. Mọi tệp phát hành đều có chữ ký GPG và Sigstore.
 
 ---
 
@@ -329,7 +329,7 @@ Hướng dẫn đầy đủ, kèm lệnh cho từng công cụ: [docs/enterprise
 ## Chất lượng đo được
 
 Mỗi bản phát hành được đo trên cùng một bộ câu kiểm thử. Bản nào làm tụt chỉ số thì không được phát
-hành. Ở bản 0.2.110: gợi ý giúp bớt **12,5 %** số phím (13,8 % với tiếng Việt, 9,9 % với tiếng Anh);
+hành. Ở bản 0.2.111: gợi ý giúp bớt **12,5 %** số phím (13,8 % với tiếng Việt, 9,9 % với tiếng Anh);
 **40,1 %** chữ mờ hiện ra là đúng; Trợ lý phát hiện **98,0 %** lỗi trong bộ lỗi mẫu và báo nhầm
 **0** câu đúng.
 
@@ -378,6 +378,7 @@ Kết quả kiểm thử của từng bản: [build-release-report.md](docs/rele
 
 | Phiên bản | Có gì mới |
 |---|---|
+| [0.2.111](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.111) | Nút Mặc định xoá tuỳ chọn khỏi tệp thay vì ghi mặc định của TextVN, nên mặc định của công ty áp lại sau khi bấm. Hơn 200 đoạn chữ giao diện (hướng dẫn, gợi ý nút, menu, chẩn đoán, bảng Emoji, thông báo) về một danh mục chung, giống hệt nhau trên 3 hệ điều hành. macOS kiểm mục gõ tắt bằng cùng quy tắc với Windows và Linux. |
 | [0.2.110](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.110) | Mặc định của công ty áp dụng đúng trên Windows và macOS: TextVN chỉ lưu mục người dùng đổi. Gói chẩn đoán thêm chính sách của công ty và danh sách màn hình; báo cáo macOS đủ như Windows/Linux. Bộ gõ Linux nhận đúng mọi lần đổi cấu hình. Nhãn Bảng điều khiển dùng chung một nguồn cho 3 hệ điều hành. |
 | [0.2.109](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.109) | Chính sách quản trị cho doanh nghiệp: một tệp `policy.json` khoá tuỳ chọn hoặc đặt mặc định cho mọi máy, mục bị khoá hiện mờ, `doctor` liệt kê mục bị khoá; hướng dẫn triển khai Intune, SCCM, Group Policy, Jamf, Ansible. Bảng Emoji, danh sách `:`, bảng Trợ lý đúng kích thước trên máy hai màn hình khác tỉ lệ. Chú thích emoji tiếng Anh dùng tên chuẩn. README và hướng dẫn có ảnh giao diện. |
 | [0.2.108](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.108) | Tìm emoji bằng tiếng Việt chạy lại cho mọi emoji (0.2.107 có 83 emoji không tìm được, như `:diem` → 🛫). Chú thích Bảng Emoji hiện theo cụm, hết lặp chữ. Khay thức dậy ít hơn 2,5 lần khi rảnh; trên máy nhiều người dùng không còn thử lại liên tục. Gỡ khoảng 650 dòng mã thừa. |
@@ -466,9 +467,9 @@ whole phrases with the Tab key, flags spelling and grammar mistakes the moment y
 inserts emoji when you type a colon. Everything runs on your computer. Nothing is sent over the
 network and nothing you type is recorded.
 
-Latest release: **[v0.2.110](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.110)** — company defaults now
-apply on all three systems (TextVN saves only the options a user changes), the diagnostic bundle adds the policy and
-monitor information, and the Linux input method notices every configuration change. Every release file is signed with GPG and
+Latest release: **[v0.2.111](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.111)** — the Defaults button no longer hides
+company defaults, and the interface text (guide, menus, diagnostics, Emoji panel) comes from one shared source, so it
+is identical on Windows, macOS and Linux. Every release file is signed with GPG and
 Sigstore.
 
 ---
@@ -798,7 +799,7 @@ Full guide with commands for each tool: [docs/enterprise-deployment.md](docs/ent
 ## Measured quality
 
 Every release is measured on the same set of test sentences, and a release that makes a number worse is
-not shipped. In 0.2.110: suggestions save **12.5%** of keystrokes (13.8% for Vietnamese, 9.9% for
+not shipped. In 0.2.111: suggestions save **12.5%** of keystrokes (13.8% for Vietnamese, 9.9% for
 English); **40.1%** of the ghost text shown is correct; the assistant catches **98.0%** of the sample
 mistakes and flags **0** correct sentences.
 
@@ -847,6 +848,7 @@ Test results for each release: [build-release-report.md](docs/release/build-rele
 
 | Version | What's new |
 |---|---|
+| [0.2.111](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.111) | The Defaults button removes options from the file instead of writing TextVN's own defaults, so company defaults apply again after pressing it. More than 200 pieces of interface text (guide, button tooltips, menus, diagnostics, Emoji panel, notices) moved to one shared catalogue, identical on all three systems. macOS checks shortcut entries with the same rule as Windows and Linux. |
 | [0.2.110](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.110) | Company defaults apply on Windows and macOS: TextVN saves only the options a user changes. The diagnostic bundle adds the company policy and the monitor list; the macOS report matches Windows/Linux. The Linux input method notices every configuration change. Control Panel labels come from one shared source on all three systems. |
 | [0.2.109](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.109) | Admin policy for organisations: one `policy.json` locks options or sets defaults on every machine, locked options are greyed out, `doctor` lists them; deployment guide for Intune, SCCM, Group Policy, Jamf, Ansible. The Emoji panel, the `:` list and the assistant panel have the right size on PCs with two monitors at different scaling. Emoji English captions use the standard name. The README and user guide include screenshots. |
 | [0.2.108](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.108) | Emoji search with Vietnamese keywords works again for every emoji (83 could not be found in 0.2.107, such as `:diem` → 🛫). Emoji panel captions show phrases and no longer repeat words. The tray wakes up 2.5 times less often while idle; on multi-user machines it no longer retries non-stop. About 650 lines of unused code removed. |

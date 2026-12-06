@@ -19,6 +19,89 @@ releases 0.2.96 and older keep their original technical format.*
 ---
 
 
+## [0.2.111] — 2026-12-06
+
+Bản gom chữ giao diện về một nguồn chung. Nút **Mặc định** không còn che mất mặc định của công ty, và chữ hiển thị
+(hướng dẫn, menu, chẩn đoán, bảng Emoji) giống hệt nhau trên Windows, macOS và Linux.
+
+### Thay đổi
+
+- Nút **Mặc định** trong Bảng điều khiển xoá các tuỳ chọn khỏi tệp cấu hình thay vì ghi lại giá trị mặc định của
+  TextVN. Nhờ vậy mặc định của công ty (mục `defaults` trong tệp chính sách) có hiệu lực trở lại sau khi bấm.
+  Bảng gõ tắt, emoji, từ tiếng Anh và dữ liệu tự học vẫn được giữ như trước; công tắc tự học trở về mặc định
+  (bật, chưa quyết định). Cả 3 hệ điều hành dùng chung một quy tắc ở lõi. (E165)
+- Hơn 200 đoạn chữ trong giao diện nay nằm trong một danh mục chung (`data/ui/strings.toml`) thay vì được gõ lại ở
+  từng hệ điều hành: bài **Hướng dẫn**, gợi ý khi rê chuột vào nút, hộp xác nhận xoá dữ liệu đã học, dòng số liệu
+  Dream RSI, thông báo lỗi lưu cấu hình, menu khay và thanh menu (kể cả IBus và Fcitx5), kết quả chẩn đoán và bản
+  tóm tắt dán lên GitHub, chữ trong bảng Emoji, thông báo bật/tắt Trợ lý ngữ pháp và Math & Science, hộp thoại
+  sức khỏe hệ thống và gỡ cài đặt trên macOS. Cách hiển thị không đổi; sửa chữ một lần là cả 3 hệ điều hành đổi
+  theo.
+- Bài hướng dẫn Math & Science viết tên lệnh trong dấu nháy đơn (‘\can’, ‘\ps’) và nói rõ phím tiền tố nằm cạnh
+  phím số 1, thay cho dấu backtick vốn khó nhìn.
+- macOS: khi thêm một mục gõ tắt, giới hạn độ dài và câu báo lỗi lấy từ cùng quy tắc với Windows và Linux, không
+  còn một bản chép riêng. Người dùng không thấy khác biệt.
+
+### Sửa lỗi
+
+- Bản dựng Windows, Linux và macOS bị phá nếu chữ giao diện mới chứa dấu backtick hoặc nếu một hàm mới chèn nhầm vào
+  giữa dòng chọn nền tảng; nay đã có kiểm tra chặn cả hai trước khi gộp mã. (E166, E167)
+
+### Dành cho người phát triển
+
+- Chữ có số liệu dùng chỗ giữ `{tên}` và hàm thay thế chung (`ui_fmt` cho Rust, `tv_ui_fmt` cho C, `UiStrings.fmt`
+  cho Swift); crate TSF của Windows có đầu ra riêng. `cargo xtask ui-literals` chỉ cho số chữ viết cứng giảm
+  (684 → 299) và báo lỗi khi cùng một chữ xuất hiện ở hai hệ điều hành.
+- Quy tắc kiểm một mục gõ tắt (`validate_entry`) và nút Mặc định (`reset_keys`) ở lõi Rust, macOS gọi qua C ABI
+  (`ime_macro_validate`, `ime_config_reset_keys`).
+- Mỗi lỗi mới phải có một GitHub Issue; sổ lỗi ghi ánh xạ mã → issue và `cargo xtask regression-index` chặn nếu thiếu.
+- Thêm bộ test dương/âm/biên cho các lỗi E63, E75, E79, E100, E122 và E163.
+
+Chất lượng: tiết kiệm 12,5 % số phím, 40,1 % chữ mờ đúng, Trợ lý phát hiện 98,0 % lỗi mẫu và 0 báo nhầm —
+không chỉ số nào tụt.
+
+**English**
+
+A release that moves the interface text to one shared source. The **Mặc định** (Defaults) button no longer hides
+company defaults, and the visible text (guide, menus, diagnostics, Emoji panel) is identical on Windows, macOS and
+Linux.
+
+### Changed
+
+- The **Mặc định** (Defaults) button in the Control Panel now removes the options from the configuration file
+  instead of writing TextVN's own default values back. Company defaults (the `defaults` section of the policy
+  file) therefore take effect again after pressing it. The shortcut table, emoji, English words and learned data
+  are kept as before; the learning switch goes back to its default (on, undecided). All three systems share one
+  rule in the core. (E165)
+- More than 200 pieces of interface text now live in one shared catalogue (`data/ui/strings.toml`) instead of being
+  retyped on each system: the **Hướng dẫn** (Guide) text, button tooltips, the confirmation for clearing learned
+  data, the Dream RSI statistics line, the save-error message, the tray and menu-bar menus (including IBus and
+  Fcitx5), diagnostic results and the summary pasted into GitHub, the Emoji panel text, the on/off notices for the
+  grammar assistant and Math & Science, and the macOS system-health and uninstall dialogs. Nothing looks different;
+  editing a text once changes it on all three systems.
+- The Math & Science guide now writes command names in single quotes (‘\can’, ‘\ps’) and says that the
+  prefix key is the one next to the 1 key, instead of using hard-to-read backticks.
+- macOS: when adding a shortcut entry, the length limits and error messages come from the same rule as Windows
+  and Linux, with no private copy. You will not notice a difference.
+
+### Fixed
+
+- The Windows, Linux and macOS builds broke if a new interface text contained a backtick or if a new function was
+  inserted in the middle of a platform-selection line; checks now stop both before code is merged. (E166, E167)
+
+### For developers
+
+- Text with numbers uses a `{name}` placeholder and a shared replace function (`ui_fmt` for Rust, `tv_ui_fmt` for C,
+  `UiStrings.fmt` for Swift); the Windows TSF crate has its own output. `cargo xtask ui-literals` only lets the
+  number of hardcoded strings go down (684 → 299) and fails when the same text appears on two systems.
+- The shortcut-entry check (`validate_entry`) and the Defaults button (`reset_keys`) live in the Rust core; macOS
+  calls them through the C ABI (`ime_macro_validate`, `ime_config_reset_keys`).
+- Every new bug needs a GitHub Issue; the error registry records the code → issue mapping and
+  `cargo xtask regression-index` fails when it is missing.
+- Added positive/negative/boundary tests for E63, E75, E79, E100, E122 and E163.
+
+Quality: 12.5% keystrokes saved, 40.1% of ghost text correct, the assistant catches 98.0% of sample mistakes
+with 0 false alarms — no metric went down.
+
 ## [0.2.110] — 2026-12-05
 
 Bản dọn dẹp sau một lượt rà soát toàn bộ. Mặc định của công ty áp dụng đúng như tài liệu, gói chẩn đoán đầy đủ
@@ -5195,6 +5278,7 @@ git push origin v0.1.0
 ```
 
 [Unreleased]: https://github.com/hunglinhpt/TextVN/compare/v0.2.91...HEAD
+[0.2.111]: https://github.com/hunglinhpt/TextVN/compare/v0.2.110...v0.2.111
 [0.2.110]: https://github.com/hunglinhpt/TextVN/compare/v0.2.109...v0.2.110
 [0.2.109]: https://github.com/hunglinhpt/TextVN/compare/v0.2.108...v0.2.109
 [0.2.108]: https://github.com/hunglinhpt/TextVN/compare/v0.2.107...v0.2.108
