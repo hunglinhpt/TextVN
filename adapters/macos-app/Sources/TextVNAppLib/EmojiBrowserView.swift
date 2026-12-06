@@ -164,7 +164,7 @@ final class EmojiBrowserModel: ObservableObject {
         let pb = NSPasteboard.general
         pb.clearContents()
         pb.setString(glyph, forType: .string)
-        status = "Đã chép \(glyph) — dán bằng ⌘V"
+        status = UiStrings.fmt(UiStrings.emojiCopied, ["glyph": glyph, "paste": "⌘V"])
         refresh()
     }
 
@@ -203,7 +203,7 @@ public struct EmojiBrowserView: View {
                 }
             }
             // Ô tìm.
-            TextField("Tìm emoji (VI/EN)...", text: Binding(
+            TextField(UiStrings.emojiSearchPlaceholderMac, text: Binding(
                 get: { model.query },
                 set: { model.setQuery($0) }
             ))
@@ -262,13 +262,13 @@ public struct EmojiBrowserView: View {
                 if !model.status.isEmpty {
                     Text(model.status).font(.system(size: 11)).foregroundColor(.green)
                 }
-                Button("Tài liệu đầy đủ") {
+                Button(UiStrings.btnFullDoc) {
                     if let url = URL(string: UiStrings.urlEmojiGuide) {
                         NSWorkspace.shared.open(url)
                     }
                 }
                 .font(.system(size: 11))
-                Button("Đóng") { dismiss() }
+                Button(UiStrings.btnClose) { dismiss() }
             }
             .padding(.horizontal, 8)
         }

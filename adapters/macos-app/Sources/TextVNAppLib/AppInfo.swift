@@ -31,16 +31,15 @@ enum AppInfo {
     /// UI-HELP-2 — nút **Emoji** trong cửa sổ "Hướng dẫn" mở tài liệu toàn bộ emoji + shortcode (sinh từ danh mục).
     static let emojiGuideUrl = UiStrings.urlEmojiGuide
 
-    static let helpTitle = "Hướng dẫn TextVN"
-    static let helpText =
-        "Bật/tắt tiếng Việt: nhấn rồi nhả Ctrl + Shift (không kèm phím khác), hoặc Ctrl + Shift + Space, "
-        + "hoặc dùng menu TextVN ở thanh menu.\n\n"
-        + "Telex: aa=â  aw=ă  ee=ê  oo=ô  ow=ơ  uw=ư  dd=đ;  s f r x j = sắc huyền hỏi ngã nặng;  z = xoá dấu.\n"
-        + "VNI: 1-5 = sắc huyền hỏi ngã nặng;  6 = mũ (â ê ô);  7 = móc (ơ ư);  8 = trăng (ă);  9 = đ;  0 = xoá dấu.\n"
-        + "Quick Telex: cc=ch  gg=gi  kk=kh  nn=ng  qq=qu  pp=ph  tt=th.\n\n"
-        + "Gõ tắt: bấm [Gõ tắt & Từ điển...], mỗi dòng ghi  gõ tắt = nội dung; khi gõ, nhập chữ tắt rồi nhấn Tab (hoặc Space) để bung ra.\n\n"
-        + "Math & Science (mặc định TẮT): bật/tắt ở Tùy chọn gõ trong Cài đặt, hoặc menu bar. Khi TẮT: gõ Việt/Anh thường 100% không đổi. Khi BẬT: phím leader ` gõ ký hiệu/công thức (`a = α, `/` = phân số), lệnh gõ tắt `\\can` `\\ps` `\\tp`; trong `$...$` hoặc `\\text{...}` tiếng Việt tự treo. Hotkeys: Ctrl+Alt+M (đổi chế độ xuất), Ctrl+Shift+M (sticky math), Ctrl+Alt+V (Smart Paste), Ctrl+Alt+Space (palette). Chi tiết: nút [Math & Science].\n\n"
-        + "Emoji: Control + Option + E mở bảng chọn emoji (tìm bằng tiếng Việt có/không dấu hoặc tiếng Anh); gõ :smile: thành 😄. Danh sách đầy đủ mọi emoji và shortcode: nút [Emoji].\n\n"
-        + "Nếu chưa gõ được tiếng Việt: thêm TextVN trong Cài đặt hệ thống > Bàn phím > Nguồn nhập, rồi đăng xuất và đăng nhập lại.\n\n"
-        + "Gặp lỗi (không gõ được dấu, lặp chữ, xung đột bộ gõ cũ...): bấm nút [Chẩn đoán & xuất log] ngay bên dưới — TextVN sẽ tự kiểm tra máy và lưu sẵn tệp log an toàn (không chứa chữ bạn gõ) để gửi báo lỗi."
+    static let helpTitle = UiStrings.titleHelp
+    /// Ghép đoạn từ data/ui/strings.toml (cùng nguồn Windows/Linux; đoạn riêng macOS có hậu tố Mac).
+    static let helpText = [
+        UiStrings.helpToggleMac,
+        [UiStrings.helpTelex, UiStrings.helpVni, UiStrings.helpQuickTelex].joined(separator: "\n"),
+        UiStrings.helpMacro,
+        UiStrings.helpMathIntroMac + " " + UiStrings.helpMathBody,
+        UiStrings.helpEmojiMac,
+        UiStrings.helpSetupMac,
+        UiStrings.helpDiag,
+    ].joined(separator: "\n\n")
 }

@@ -8,6 +8,7 @@
 #include "engine.h"
 
 #include "lc_assist_text.h"
+#include "ui_strings_generated.h"
 #include "surrounding_match.h"
 
 #include <fcitx-utils/capabilityflags.h>
@@ -489,7 +490,7 @@ TextVNEngine::TextVNEngine(fcitx::Instance *instance)
     instance_->userInterfaceManager().registerAction("textvn-mode", modeAction_.get());
 
     settingsAction_ = std::make_unique<fcitx::SimpleAction>();
-    settingsAction_->setShortText("Cài đặt TextVN…");
+    settingsAction_->setShortText(TV_UI_MENU_SETTINGS_LINUX);
     settingsAction_->setIcon("preferences-system");
     settingsAction_->connect<fcitx::SimpleAction::Activated>([](fcitx::InputContext *) {
         try {
@@ -500,7 +501,7 @@ TextVNEngine::TextVNEngine(fcitx::Instance *instance)
     instance_->userInterfaceManager().registerAction("textvn-settings", settingsAction_.get());
 
     diagAction_ = std::make_unique<fcitx::SimpleAction>();
-    diagAction_->setShortText("Chẩn đoán & xuất log…");
+    diagAction_->setShortText(TV_UI_MENU_DIAG_DOTS);
     diagAction_->setIcon("dialog-information");
     diagAction_->connect<fcitx::SimpleAction::Activated>([](fcitx::InputContext *) {
         try {
@@ -512,7 +513,7 @@ TextVNEngine::TextVNEngine(fcitx::Instance *instance)
 
     /* EMOJI-6e: mục "Bảng Emoji đầy đủ" trong menu Fcitx5. */
     emojiAction_ = std::make_unique<fcitx::SimpleAction>();
-    emojiAction_->setShortText("Bảng Emoji đầy đủ…");
+    emojiAction_->setShortText(TV_UI_MENU_EMOJI_BROWSER);
     emojiAction_->setIcon("face-smile");
     emojiAction_->connect<fcitx::SimpleAction::Activated>([](fcitx::InputContext *) {
         try {
@@ -607,8 +608,8 @@ void TextVNEngine::hidePreview(TextVNState *st) {
 
 void TextVNEngine::updateModeAction(fcitx::InputContext *ic) {
     if (!modeAction_) return;
-    modeAction_->setShortText(viEnabled_ ? "Tiếng Việt (bấm để tắt)" : "Tiếng Anh (bấm để bật)");
-    modeAction_->setLongText("Bật/tắt tiếng Việt: Ctrl+Shift hoặc Ctrl+Shift+Space");
+    modeAction_->setShortText(viEnabled_ ? TV_UI_TIP_MODE_VI_LINUX : TV_UI_TIP_MODE_EN_LINUX);
+    modeAction_->setLongText(TV_UI_MENU_TOGGLE_TIP_LINUX);
     modeAction_->setIcon(viEnabled_ ? "textvn_v" : "textvn_e");
     if (ic) modeAction_->update(ic);
 }
