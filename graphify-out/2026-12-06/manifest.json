@@ -6,9 +6,9 @@
     "semantic_hash": ""
   },
   "adapters/windows-tsf/src/lib.rs": {
-    "mtime": 1796476336.9212322,
-    "seen": 1796481679.1201777,
-    "ast_hash": "e4dbcb8afa61059e5ef30f603988c4ba",
+    "mtime": 1796546176.802722,
+    "seen": 1796557945.4567134,
+    "ast_hash": "10e5fb0b4636b8df002f65e0c5ddc055",
     "semantic_hash": ""
   },
   "appdb/Cargo.toml": {
@@ -42,9 +42,9 @@
     "semantic_hash": ""
   },
   "cli/src/verify.rs": {
-    "mtime": 1796522186.4229603,
-    "seen": 1796527004.1786711,
-    "ast_hash": "1df729752f1f53fd18f02121fac32333",
+    "mtime": 1796557862.3153515,
+    "seen": 1796557945.4672575,
+    "ast_hash": "13285b632d6ec3685a5d8f7550f86c86",
     "semantic_hash": ""
   },
   "config/Cargo.toml": {
@@ -54,8 +54,8 @@
     "semantic_hash": ""
   },
   "config/src/lib.rs": {
-    "mtime": 1796522186.4308734,
-    "seen": 1796527004.1786711,
+    "mtime": 1796533088.5729144,
+    "seen": 1796557945.4672575,
     "ast_hash": "53ff23dec4c0bd2553f7dfd10513e54d",
     "semantic_hash": ""
   },
@@ -192,8 +192,8 @@
     "semantic_hash": ""
   },
   "core/src/validate.rs": {
-    "mtime": 1796038741.9627593,
-    "seen": 1796436894.1247697,
+    "mtime": 1796535640.1950686,
+    "seen": 1796557945.4738204,
     "ast_hash": "4c91e2d86748afa30213d73cdfdf16ae",
     "semantic_hash": ""
   },
@@ -204,15 +204,15 @@
     "semantic_hash": ""
   },
   "ffi/include/textvn_ffi.h": {
-    "mtime": 1796522186.4653344,
-    "seen": 1796527004.1901958,
-    "ast_hash": "03d7b6d075a67c8976b772eaadcc1919",
+    "mtime": 1796557862.3229492,
+    "seen": 1796557945.4798443,
+    "ast_hash": "eef96e91191bb9930be57dad045871eb",
     "semantic_hash": ""
   },
   "ffi/src/lib.rs": {
-    "mtime": 1796522186.4694238,
-    "seen": 1796527004.191196,
-    "ast_hash": "bb07d132d49c716d6f0f7828908bb192",
+    "mtime": 1796557862.3239567,
+    "seen": 1796557945.4808435,
+    "ast_hash": "2d28edf319b315ec026aa0718ff196d3",
     "semantic_hash": ""
   },
   "ffi/tests/abi_invariants.rs": {
@@ -624,9 +624,9 @@
     "semantic_hash": ""
   },
   "docs/specs/win-test-common-errors.md": {
-    "mtime": 1796042810.258437,
-    "seen": 1796436894.125768,
-    "ast_hash": "c69623e40c908f36af32a4ee51a7d48c",
+    "mtime": 1796557862.3219502,
+    "seen": 1796557945.5493739,
+    "ast_hash": "a66d5ddd16c04ad37f9967562ef45119",
     "semantic_hash": ""
   },
   "fuzz/README.md": {
@@ -672,9 +672,9 @@
     "semantic_hash": ""
   },
   "docs/00-WORKFLOW.md": {
-    "mtime": 1796391846.4770455,
-    "seen": 1796436894.1247697,
-    "ast_hash": "98a8a9127ca008d359e8e6c8a920e5c5",
+    "mtime": 1796557862.3193603,
+    "seen": 1796557945.5382912,
+    "ast_hash": "9b81257e2474121dbdd5323d8ed36c54",
     "semantic_hash": ""
   },
   "docs/compliance/naming-check.md": {
@@ -762,9 +762,9 @@
     "semantic_hash": ""
   },
   "docs/specs/project-common-errors.md": {
-    "mtime": 1796522186.462324,
-    "seen": 1796527004.3170054,
-    "ast_hash": "d8693b7564e5a1ae526a70eab06a0bdb",
+    "mtime": 1796557862.3209505,
+    "seen": 1796557945.5478425,
+    "ast_hash": "c8575a7f3afc8f3126fbbe9c74b35c41",
     "semantic_hash": ""
   },
   "docs/specs/uia-spike.md": {
@@ -828,21 +828,21 @@
     "semantic_hash": ""
   },
   "tray/src/main.rs": {
-    "mtime": 1796391846.5049267,
-    "seen": 1796436894.1247697,
-    "ast_hash": "f8d1aa1319e38472c4aac526a649bdc9",
+    "mtime": 1796546176.8181438,
+    "seen": 1796557945.5126085,
+    "ast_hash": "e260d16269fce3bb6f6e8392056fb28d",
     "semantic_hash": ""
   },
   "tray/src/menu.rs": {
-    "mtime": 1796391846.506451,
-    "seen": 1796436894.1247697,
-    "ast_hash": "6e6bbb0da9c72297810ef60e69e935b9",
+    "mtime": 1796546176.8181438,
+    "seen": 1796557945.5126085,
+    "ast_hash": "8a1e18b6a3a7bfd89e3667cf1ea710b1",
     "semantic_hash": ""
   },
   "tray/src/svc.rs": {
-    "mtime": 1796522186.513076,
-    "seen": 1796527004.236379,
-    "ast_hash": "6626ed0c2c95224440875cada0750125",
+    "mtime": 1796557862.3262534,
+    "seen": 1796557945.5126085,
+    "ast_hash": "191f79eabbb0f462354e9778a185fcab",
     "semantic_hash": ""
   },
   "tray/src/autostart.rs": {
@@ -1032,9 +1032,9 @@
     "semantic_hash": ""
   },
   "tray/src/settings_dialog.rs": {
-    "mtime": 1796522186.512076,
-    "seen": 1796527004.2338474,
-    "ast_hash": "57d19d9156c4c14059c287f41ec4620d",
+    "mtime": 1796546176.820142,
+    "seen": 1796557945.5126085,
+    "ast_hash": "db89e925cc4beaad8ed2940849106843",
     "semantic_hash": ""
   },
   "adapters/linux-common/include/linux_common.h": {
@@ -1098,9 +1098,9 @@
     "semantic_hash": ""
   },
   "adapters/linux-fcitx5/src/engine.cpp": {
-    "mtime": 1796385220.1049185,
-    "seen": 1796436894.1247697,
-    "ast_hash": "e0245dc58257bdd59eec9fd97325ceb7",
+    "mtime": 1796546176.7878406,
+    "seen": 1796557945.4436545,
+    "ast_hash": "30fb6ef49e49ddece1182f6805abd785",
     "semantic_hash": ""
   },
   "adapters/linux-fcitx5/src/engine.h": {
@@ -1188,9 +1188,9 @@
     "semantic_hash": ""
   },
   "adapters/linux-ibus/src/engine.c": {
-    "mtime": 1796385220.1059182,
-    "seen": 1796436894.1247697,
-    "ast_hash": "7f27e69d21f84495bf6c715edb7aecef",
+    "mtime": 1796546176.7888408,
+    "seen": 1796557945.4456978,
+    "ast_hash": "e7d9cc0f76bacfabb4e43565e9878e9a",
     "semantic_hash": ""
   },
   "adapters/linux-ibus/src/engine.h": {
@@ -1224,9 +1224,9 @@
     "semantic_hash": ""
   },
   "adapters/linux-settings/src/settings_window.c": {
-    "mtime": 1796522186.3780754,
-    "seen": 1796527004.1626642,
-    "ast_hash": "a2074e6764f6dc6c3c36ae9696888a35",
+    "mtime": 1796546176.791278,
+    "seen": 1796557945.446688,
+    "ast_hash": "7d60078a259e4d30a93621c8a4899d06",
     "semantic_hash": ""
   },
   "adapters/linux-settings/src/settings_window.h": {
@@ -1278,9 +1278,9 @@
     "semantic_hash": ""
   },
   "adapters/linux-settings/src/settings_model.c": {
-    "mtime": 1796385220.1079178,
-    "seen": 1796436894.1247697,
-    "ast_hash": "aba5e1d066338db2ed791092aa631b7d",
+    "mtime": 1796546176.790272,
+    "seen": 1796557945.446688,
+    "ast_hash": "47c48317373bc7fed5aa79d726828b1e",
     "semantic_hash": ""
   },
   "adapters/linux-settings/src/settings_model.h": {
@@ -1290,9 +1290,9 @@
     "semantic_hash": ""
   },
   "adapters/linux-settings/tests/test_settings_model.c": {
-    "mtime": 1796385220.108918,
-    "seen": 1796436894.1247697,
-    "ast_hash": "901070f4bc7217345ddc21870076fd66",
+    "mtime": 1796557862.3103533,
+    "seen": 1796557945.446688,
+    "ast_hash": "86cacfdc0e0802adc375467ee247acc0",
     "semantic_hash": ""
   },
   "adapters/macos-app/Package.swift": {
@@ -1302,15 +1302,15 @@
     "semantic_hash": ""
   },
   "adapters/macos-app/Sources/TextVNAppLib/AppDelegate.swift": {
-    "mtime": 1796522186.3850284,
-    "seen": 1796527004.1636634,
-    "ast_hash": "eb28c32a095d6c66e39708009e7b0460",
+    "mtime": 1796546176.7932787,
+    "seen": 1796557945.4476855,
+    "ast_hash": "62e3f5eef6ad2db1b9e2feaf5b37708c",
     "semantic_hash": ""
   },
   "adapters/macos-app/Sources/TextVNAppLib/AppInfo.swift": {
-    "mtime": 1796522186.386028,
-    "seen": 1796527004.1636634,
-    "ast_hash": "f02d5a302c91d722b6db4fcc8fbd732e",
+    "mtime": 1796546176.7942772,
+    "seen": 1796557945.4476855,
+    "ast_hash": "cfe89bb33bbb450a37a853c9509f37ee",
     "semantic_hash": ""
   },
   "adapters/macos-app/Sources/TextVNAppLib/AutostartManager.swift": {
@@ -1320,9 +1320,9 @@
     "semantic_hash": ""
   },
   "adapters/macos-app/Sources/TextVNAppLib/ConfigModel.swift": {
-    "mtime": 1796522186.388033,
-    "seen": 1796527004.1636634,
-    "ast_hash": "db2e11f42b0a694e0d3aad070ce98363",
+    "mtime": 1796557862.3123517,
+    "seen": 1796557945.4476855,
+    "ast_hash": "fdf2cd59a4f2b7d56e604e01b538a093",
     "semantic_hash": ""
   },
   "adapters/macos-app/Sources/TextVNAppLib/IpcServer.swift": {
@@ -1332,9 +1332,9 @@
     "semantic_hash": ""
   },
   "adapters/macos-app/Sources/TextVNAppLib/SettingsView.swift": {
-    "mtime": 1796522186.39403,
-    "seen": 1796527004.1646633,
-    "ast_hash": "b9d9e5b5da2ff05d714f7e09d62928ce",
+    "mtime": 1796546176.7974546,
+    "seen": 1796557945.4487104,
+    "ast_hash": "da68ffb38ff0635ca77bcef77454b63c",
     "semantic_hash": ""
   },
   "adapters/macos-app/Sources/TextVNApp/main.swift": {
@@ -1344,9 +1344,9 @@
     "semantic_hash": ""
   },
   "adapters/macos-app/Tests/TextVNAppTests/TextVNAppTests.swift": {
-    "mtime": 1796385220.112919,
-    "seen": 1796436894.1247697,
-    "ast_hash": "1566fb07ddeae1b6257aa9efd1d6dc87",
+    "mtime": 1796557862.3123517,
+    "seen": 1796557945.4487104,
+    "ast_hash": "515f1a6b951fd321a074a5701a3b1c7e",
     "semantic_hash": ""
   },
   "adapters/macos-imk/Package.swift": {
@@ -1356,9 +1356,9 @@
     "semantic_hash": ""
   },
   "adapters/macos-imk/Sources/CTextVNFFI/include/textvn_ffi.h": {
-    "mtime": 1796522186.4025562,
-    "seen": 1796527004.1646633,
-    "ast_hash": "03d7b6d075a67c8976b772eaadcc1919",
+    "mtime": 1796557862.3133516,
+    "seen": 1796557945.4487104,
+    "ast_hash": "eef96e91191bb9930be57dad045871eb",
     "semantic_hash": ""
   },
   "adapters/macos-imk/Sources/CoreBridge/CoreBridge.swift": {
@@ -1494,15 +1494,15 @@
     "semantic_hash": ""
   },
   "config/src/doc.rs": {
-    "mtime": 1796522186.4278755,
-    "seen": 1796527004.1786711,
-    "ast_hash": "77f16e38f14472a58c81ff709a07b122",
+    "mtime": 1796557862.3153515,
+    "seen": 1796557945.4672575,
+    "ast_hash": "12a926c20894fb00b745ad12cd187de4",
     "semantic_hash": ""
   },
   "config/src/macro_text.rs": {
-    "mtime": 1795313933.7751603,
-    "seen": 1796436894.1247697,
-    "ast_hash": "90220c9191b9782b36ac12c265c53f40",
+    "mtime": 1796557862.3153515,
+    "seen": 1796557945.4672575,
+    "ast_hash": "abafd6429d34c81555324e068aad35e6",
     "semantic_hash": ""
   },
   "core/src/keymap_mac_generated.rs": {
@@ -1542,9 +1542,9 @@
     "semantic_hash": ""
   },
   "ffi/src/settings.rs": {
-    "mtime": 1796476336.964859,
-    "seen": 1796481679.2307394,
-    "ast_hash": "115f9435516edaf891ff93f3d787473e",
+    "mtime": 1796557862.324951,
+    "seen": 1796557945.4808435,
+    "ast_hash": "1a9d3382ea76c86d78fc809c4f2a9a37",
     "semantic_hash": ""
   },
   "installer/windows/portable/install.ps1": {
@@ -1824,9 +1824,9 @@
     "semantic_hash": ""
   },
   "docs/release/ui-spec.md": {
-    "mtime": 1796391846.4841552,
-    "seen": 1796436894.125768,
-    "ast_hash": "53135ad112bc5703aace8ca58ffa5e1e",
+    "mtime": 1796546176.8101413,
+    "seen": 1796557945.5478425,
+    "ast_hash": "6f3a99b8b817eb6a0e09164b62e7d057",
     "semantic_hash": ""
   },
   "docs/specs/reference-parity.md": {
@@ -2226,9 +2226,9 @@
     "semantic_hash": ""
   },
   "AGENTS.md": {
-    "mtime": 1796476336.8777003,
-    "seen": 1796481679.376588,
-    "ast_hash": "0375c44d3d28363a9f0271514a366427",
+    "mtime": 1796557862.3093076,
+    "seen": 1796557945.5176532,
+    "ast_hash": "028f4e78fa80471d004c254ad709f0eb",
     "semantic_hash": ""
   },
   "tools/release/publish-aur.sh": {
@@ -2418,9 +2418,9 @@
     "semantic_hash": ""
   },
   "adapters/windows-tsf/src/overlay.rs": {
-    "mtime": 1796476336.922748,
-    "seen": 1796481679.1201777,
-    "ast_hash": "901b9d319c8d88c7bed6316e66512b13",
+    "mtime": 1796546176.8037207,
+    "seen": 1796557945.4567134,
+    "ast_hash": "81ab7accb069da0297aa3fde421dc3c2",
     "semantic_hash": ""
   },
   "assist/src/dict.rs": {
@@ -2532,9 +2532,9 @@
     "semantic_hash": ""
   },
   "adapters/windows-tsf/src/assist.rs": {
-    "mtime": 1796467209.807379,
-    "seen": 1796473369.5097508,
-    "ast_hash": "fa48f434db6edd11d60cdfcac2e8616f",
+    "mtime": 1796546176.8004904,
+    "seen": 1796557945.4547026,
+    "ast_hash": "7aa475d350000a93521bc87e632788d5",
     "semantic_hash": ""
   },
   "dict/src/os_linux.rs": {
@@ -2544,9 +2544,9 @@
     "semantic_hash": ""
   },
   "tray/src/assist.rs": {
-    "mtime": 1795313935.7354398,
-    "seen": 1796436894.1247697,
-    "ast_hash": "d36e715939d86581e437b927d14926fd",
+    "mtime": 1796546176.8141415,
+    "seen": 1796557945.510595,
+    "ast_hash": "a87689a2909f020e9d917f79729bea73",
     "semantic_hash": ""
   },
   "adapters/macos-imk/Sources/IMKLib/MacSpellProvider.swift": {
@@ -3072,9 +3072,9 @@
     "semantic_hash": ""
   },
   "config/tests/style_doc.rs": {
-    "mtime": 1795313933.7781587,
-    "seen": 1796436894.1247697,
-    "ast_hash": "174557edddc3e44bf8e7d3abd6222ef2",
+    "mtime": 1796557862.3163767,
+    "seen": 1796557945.4702606,
+    "ast_hash": "3f8e3da34cf463e2e4090782b733639c",
     "semantic_hash": ""
   },
   "core/tests/learning_curve.rs": {
@@ -3342,15 +3342,15 @@
     "semantic_hash": ""
   },
   "adapters/macos-imk/Sources/IMKLib/EmojiPickerPanel.swift": {
-    "mtime": 1795932456.1450355,
-    "seen": 1796436894.1247697,
-    "ast_hash": "58727191220cebaaa248ceb7343867bb",
+    "mtime": 1796546176.7984564,
+    "seen": 1796557945.4507105,
+    "ast_hash": "b839570ee47a9328173f890bc145802a",
     "semantic_hash": ""
   },
   "adapters/windows-tsf/src/emoji_picker.rs": {
-    "mtime": 1796476336.9195938,
-    "seen": 1796481679.1181793,
-    "ast_hash": "037696e56bdfbbcd09f6bdee6a83fb54",
+    "mtime": 1796546176.8014555,
+    "seen": 1796557945.4567134,
+    "ast_hash": "da423fc4c66edc89ec573937c0d3c56b",
     "semantic_hash": ""
   },
   "core/src/post/emoji_catalog.rs": {
@@ -3372,9 +3372,9 @@
     "semantic_hash": ""
   },
   "tray/src/emoji_popup.rs": {
-    "mtime": 1796522186.5090742,
-    "seen": 1796527004.2308402,
-    "ast_hash": "bbd309c3bd38bb45cfd90d62cbbaf6cb",
+    "mtime": 1796546176.8161423,
+    "seen": 1796557945.510595,
+    "ast_hash": "f8dd90fbf218661142522837ae7d4f93",
     "semantic_hash": ""
   },
   "core/tests/e63_expert_personas_audit.rs": {
@@ -3384,9 +3384,9 @@
     "semantic_hash": ""
   },
   "adapters/linux-settings/src/settings_window_gtk3.c": {
-    "mtime": 1796522186.3801103,
-    "seen": 1796527004.1626642,
-    "ast_hash": "18278fdac5c7a76602dc0d9f8e3d89fe",
+    "mtime": 1796546176.7922778,
+    "seen": 1796557945.446688,
+    "ast_hash": "7fa606d160d8a2d0b847b280cc9bbe2b",
     "semantic_hash": ""
   },
   "packaging/linux/textvn-settings-launcher.sh": {
@@ -3438,15 +3438,15 @@
     "semantic_hash": ""
   },
   "tray/src/conflict_notice.rs": {
-    "mtime": 1795661857.466045,
-    "seen": 1796436894.1247697,
-    "ast_hash": "1a816f34eaf90d05bd88e262d1239c80",
+    "mtime": 1796546176.8141415,
+    "seen": 1796557945.510595,
+    "ast_hash": "d828bc246903622aae44f1bb2ce535e4",
     "semantic_hash": ""
   },
   "tray/src/diag_summary.rs": {
-    "mtime": 1795624320.6817946,
-    "seen": 1796436894.1247697,
-    "ast_hash": "c470ef82c3ae42023078541df4546c7d",
+    "mtime": 1796546176.815142,
+    "seen": 1796557945.510595,
+    "ast_hash": "f22245056adcb5d748b6b505ee0767d3",
     "semantic_hash": ""
   },
   "docs/TROUBLESHOOTING.md": {
@@ -3552,15 +3552,15 @@
     "semantic_hash": ""
   },
   "docs/10-shared/P0-6-SESSION-FRAMEWORK-SPEC.md": {
-    "mtime": 1796139975.980258,
-    "seen": 1796436894.125768,
-    "ast_hash": "5c145791b53da887c4e3d3e5624fa287",
+    "mtime": 1796546176.8067558,
+    "seen": 1796557945.5392907,
+    "ast_hash": "9082107f7bc7f4e5a66f85a507f0781c",
     "semantic_hash": ""
   },
   "docs/10-shared/P0-7-TASKS-ARM-SF.md": {
-    "mtime": 1796391846.4780467,
-    "seen": 1796436894.125768,
-    "ast_hash": "072d2c89facc409c8dc15c1588e59b3a",
+    "mtime": 1796546176.808135,
+    "seen": 1796557945.5392907,
+    "ast_hash": "6f479974b69bebc525408a4f33c7f4cf",
     "semantic_hash": ""
   },
   "docs/10-shared/P0-8-DREAM-RSI-LOOPS.md": {
@@ -3594,9 +3594,9 @@
     "semantic_hash": ""
   },
   "adapters/macos-app/Sources/TextVNAppLib/UiStringsGenerated.swift": {
-    "mtime": 1796522186.3961413,
-    "seen": 1796527004.1646633,
-    "ast_hash": "0a58e609f16290278d5844c6c53dcd66",
+    "mtime": 1796557862.3123517,
+    "seen": 1796557945.4487104,
+    "ast_hash": "31df75a9af2559791f037cfdd517fd2c",
     "semantic_hash": ""
   },
   "adapters/macos-imk/Sources/IMKLib/ModifierTap.swift": {
@@ -3702,8 +3702,8 @@
     "semantic_hash": ""
   },
   "session/src/lib.rs": {
-    "mtime": 1796467209.827775,
-    "seen": 1796473369.5347025,
+    "mtime": 1796536099.5032425,
+    "seen": 1796557945.4984922,
     "ast_hash": "72251d2b88cf304ec81c4c112367fb24",
     "semantic_hash": ""
   },
@@ -3756,9 +3756,9 @@
     "semantic_hash": ""
   },
   "tray/src/ui_strings_generated.rs": {
-    "mtime": 1796522186.5150754,
-    "seen": 1796527004.236379,
-    "ast_hash": "b8c11f55da2562ff93d0bcb3cb5d5878",
+    "mtime": 1796557862.3262534,
+    "seen": 1796557945.5126085,
+    "ast_hash": "26339a033883119f01fcf1f33de75af3",
     "semantic_hash": ""
   },
   "xtask/src/eval_leak.rs": {
@@ -3768,9 +3768,9 @@
     "semantic_hash": ""
   },
   "xtask/src/gen_ui.rs": {
-    "mtime": 1795932503.8987942,
-    "seen": 1796436894.1247697,
-    "ast_hash": "e6763387d2476bf7d8e11458d0949606",
+    "mtime": 1796546176.8211412,
+    "seen": 1796557945.51512,
+    "ast_hash": "5768dc7beb23afa5aaad21377c77e5f1",
     "semantic_hash": ""
   },
   "xtask/src/quality_score.rs": {
@@ -3786,9 +3786,9 @@
     "semantic_hash": ""
   },
   "xtask/src/regression_index.rs": {
-    "mtime": 1795981086.6044533,
-    "seen": 1796436894.1247697,
-    "ast_hash": "bde1b873c3bd15c162001c13a8fd66ab",
+    "mtime": 1796557862.3272588,
+    "seen": 1796557945.51512,
+    "ast_hash": "ec0395bdafa926f1bdb0605b91d1ae74",
     "semantic_hash": ""
   },
   "xtask/src/trace_diff.rs": {
@@ -4068,9 +4068,9 @@
     "semantic_hash": ""
   },
   "docs/specs/regression-index.md": {
-    "mtime": 1796522186.4633367,
-    "seen": 1796527004.3170054,
-    "ast_hash": "9ed1a3d572871ebe1601c961d5da0490",
+    "mtime": 1796557862.3209505,
+    "seen": 1796557945.5478425,
+    "ast_hash": "2b920ac029178faf119f361ff91c5252",
     "semantic_hash": ""
   },
   "tools/e2e/typing-cases.txt": {
@@ -4116,8 +4116,8 @@
     "semantic_hash": ""
   },
   "session/src/compose.rs": {
-    "mtime": 1796281535.0297186,
-    "seen": 1796436894.1247697,
+    "mtime": 1796536497.1452048,
+    "seen": 1796557945.497465,
     "ast_hash": "f0db4727f70e5e055b393a7b57b538d1",
     "semantic_hash": ""
   },
@@ -4170,9 +4170,9 @@
     "semantic_hash": ""
   },
   "adapters/linux-common/include/ui_strings_generated.h": {
-    "mtime": 1796522186.3725924,
-    "seen": 1796527004.1596622,
-    "ast_hash": "abdef845bb07c1d27514334b15547cca",
+    "mtime": 1796557862.3103533,
+    "seen": 1796557945.4401405,
+    "ast_hash": "3d4059a41c31f82474b99b466f04f0ff",
     "semantic_hash": ""
   },
   "adapters/macos-imk/Sources/CoreBridge/AssistPolicy.swift": {
@@ -4200,9 +4200,9 @@
     "semantic_hash": ""
   },
   "adapters/macos-imk/Sources/IMKLib/UiStringsGenerated.swift": {
-    "mtime": 1796522186.4065468,
-    "seen": 1796527004.1666636,
-    "ast_hash": "0a58e609f16290278d5844c6c53dcd66",
+    "mtime": 1796557862.3143518,
+    "seen": 1796557945.4507105,
+    "ast_hash": "31df75a9af2559791f037cfdd517fd2c",
     "semantic_hash": ""
   },
   "adapters/macos-imk/Tests/IMKLibTests/EmojiPickerSharedTests.swift": {
@@ -4320,8 +4320,8 @@
     "semantic_hash": ""
   },
   "session/src/pipeline.rs": {
-    "mtime": 1796467209.828775,
-    "seen": 1796473369.5347025,
+    "mtime": 1796536498.8583329,
+    "seen": 1796557945.4984922,
     "ast_hash": "568303858363f9d34388999568b8726a",
     "semantic_hash": ""
   },
@@ -4932,9 +4932,9 @@
     "semantic_hash": ""
   },
   "docs/specs/test-matrix-pnb.md": {
-    "mtime": 1796281534.8802886,
-    "seen": 1796436894.125768,
-    "ast_hash": "d6f37c068771ff0afce640ced5efed53",
+    "mtime": 1796557862.3219502,
+    "seen": 1796557945.5488381,
+    "ast_hash": "5c76b0b82c85be7421cd0170c6cb7062",
     "semantic_hash": ""
   },
   "assist/src/document.rs": {
@@ -5004,9 +5004,9 @@
     "semantic_hash": ""
   },
   "adapters/macos-app/Sources/CTextVNFFI/include/textvn_ffi.h": {
-    "mtime": 1796522186.383032,
-    "seen": 1796527004.1636634,
-    "ast_hash": "03d7b6d075a67c8976b772eaadcc1919",
+    "mtime": 1796557862.3113527,
+    "seen": 1796557945.4476855,
+    "ast_hash": "eef96e91191bb9930be57dad045871eb",
     "semantic_hash": ""
   },
   "adapters/macos-app/Sources/CTextVNFFI/shim.c": {
@@ -5376,9 +5376,9 @@
     "semantic_hash": ""
   },
   "adapters/windows-tsf/src/emoji_inline.rs": {
-    "mtime": 1796476336.9185908,
-    "seen": 1796481679.1181793,
-    "ast_hash": "4b5eac428b3d8c5c4238f5e27412d91d",
+    "mtime": 1796546176.8014555,
+    "seen": 1796557945.4567134,
+    "ast_hash": "19d4c6fe77941477dfac7048079b66aa",
     "semantic_hash": ""
   },
   "coordination/changes/EMOJI-6bcd.md": {
@@ -5388,9 +5388,9 @@
     "semantic_hash": ""
   },
   "adapters/linux-settings/src/emoji_browser_window.c": {
-    "mtime": 1796391846.4624922,
-    "seen": 1796436894.1247697,
-    "ast_hash": "d4234a520e56802598f94813a20f5e96",
+    "mtime": 1796546176.790272,
+    "seen": 1796557945.446688,
+    "ast_hash": "848ef9da687abd7935670d6dfa996b0c",
     "semantic_hash": ""
   },
   "adapters/linux-settings/src/emoji_browser_window.h": {
@@ -5400,9 +5400,9 @@
     "semantic_hash": ""
   },
   "adapters/macos-app/Sources/TextVNAppLib/EmojiBrowserView.swift": {
-    "mtime": 1796391846.4634755,
-    "seen": 1796436894.1247697,
-    "ast_hash": "a4b9a485e7dd2f521599118648459483",
+    "mtime": 1796546176.7964497,
+    "seen": 1796557945.4487104,
+    "ast_hash": "202ce9cdaf74abd8fb2fff13d6e14336",
     "semantic_hash": ""
   },
   "coordination/changes/EMOJI-6e-adapters.md": {
@@ -5490,14 +5490,14 @@
     "semantic_hash": ""
   },
   "docs/10-shared/DOC-STYLE.md": {
-    "mtime": 1796476336.944472,
-    "seen": 1796481679.4707541,
-    "ast_hash": "8411856d5d81a02b4d280eb40edc09e3",
+    "mtime": 1796546176.8067558,
+    "seen": 1796557945.5382912,
+    "ast_hash": "61d99e64301a0acb095a3f7fea5d6f97",
     "semantic_hash": ""
   },
   "docs/release/changelog-technical.md": {
-    "mtime": 1796442515.8174763,
-    "seen": 1796464723.8739674,
+    "mtime": 1796536839.7854636,
+    "seen": 1796557945.5458374,
     "ast_hash": "e82575c7dcc4f0ab9602db39abd50126",
     "semantic_hash": ""
   },
@@ -5658,15 +5658,93 @@
     "semantic_hash": ""
   },
   "xtask/src/ui_literals.rs": {
-    "mtime": 1796522186.5187948,
-    "seen": 1796527004.2413762,
-    "ast_hash": "351fb577efd1962699c659c648a30b29",
+    "mtime": 1796546176.8231695,
+    "seen": 1796557945.5166247,
+    "ast_hash": "d67c8fbfde37399e20409f7e65f08b03",
     "semantic_hash": ""
   },
   "coordination/changes/AUDIT-110.md": {
     "mtime": 1796526968.6287906,
     "seen": 1796527004.256697,
     "ast_hash": "e8564218f830e8b9ab100ba71d90dc2f",
+    "semantic_hash": ""
+  },
+  "adapters/macos-app/Tests/TextVNAppTests/UiFmtTests.swift": {
+    "mtime": 1796546176.7984564,
+    "seen": 1796557945.4487104,
+    "ast_hash": "5e0e501769e49d13ead5b5f8468672b2",
+    "semantic_hash": ""
+  },
+  "adapters/windows-tsf/src/ui_strings_generated.rs": {
+    "mtime": 1796557862.3143518,
+    "seen": 1796557945.4576993,
+    "ast_hash": "26339a033883119f01fcf1f33de75af3",
+    "semantic_hash": ""
+  },
+  "config/tests/e168_ui_hints_match_rules.rs": {
+    "mtime": 1796557862.3163767,
+    "seen": 1796557945.469259,
+    "ast_hash": "984b2068a790ddcd1ff8b9a5e9f21d04",
+    "semantic_hash": ""
+  },
+  "core/tests/e75_oo_coda_pnb.rs": {
+    "mtime": 1796557862.317355,
+    "seen": 1796557945.4748206,
+    "ast_hash": "ba76317c5982377aa40da242f1df5f02",
+    "semantic_hash": ""
+  },
+  "session/tests/e100_toggle_pnb.rs": {
+    "mtime": 1796557862.324951,
+    "seen": 1796557945.499492,
+    "ast_hash": "db55f720bc5095f5ce51cc5fc7673231",
+    "semantic_hash": ""
+  },
+  "session/tests/e79_ghost_keyup_pnb.rs": {
+    "mtime": 1796557862.324951,
+    "seen": 1796557945.499492,
+    "ast_hash": "01ed040e2adbe9a350be9b3aa52ac857",
+    "semantic_hash": ""
+  },
+  "coordination/changes/E168.md": {
+    "mtime": 1796557862.3163767,
+    "seen": 1796557945.5226452,
+    "ast_hash": "f55c19dee50e878d492837fc18221000",
+    "semantic_hash": ""
+  },
+  "coordination/changes/ERR-ISSUES.md": {
+    "mtime": 1796557862.3163767,
+    "seen": 1796557945.523645,
+    "ast_hash": "c85878d01e0e24957609c196c3ae59e3",
+    "semantic_hash": ""
+  },
+  "coordination/changes/U-10.md": {
+    "mtime": 1796557862.317355,
+    "seen": 1796557945.5352628,
+    "ast_hash": "a86f89c49cde3506d59efcaf18ad6f5b",
+    "semantic_hash": ""
+  },
+  "coordination/changes/U-7.md": {
+    "mtime": 1796557862.317355,
+    "seen": 1796557945.5352628,
+    "ast_hash": "e215a020d105cb76f2b2eb732f7fd470",
+    "semantic_hash": ""
+  },
+  "coordination/changes/U-REWORD.md": {
+    "mtime": 1796557862.317355,
+    "seen": 1796557945.5352628,
+    "ast_hash": "91bfc3b63e1ece8b21cff8bea4099620",
+    "semantic_hash": ""
+  },
+  "data/hygiene/error_codes_before_issues.txt": {
+    "mtime": 1796557862.3183596,
+    "seen": 1796557945.5372941,
+    "ast_hash": "2d3b57f6ccb31e1bc4470c386ff09413",
+    "semantic_hash": ""
+  },
+  "docs/10-shared/UI-STRINGS-PLAN.md": {
+    "mtime": 1796546176.8091419,
+    "seen": 1796557945.5392907,
+    "ast_hash": "3ee30d780de2cd11b2a2c8ada1fd8fa9",
     "semantic_hash": ""
   }
 }
