@@ -28,3 +28,7 @@
 | 2 | E55 `keys_typed` khi bật Math (G19b) | ✓ | ✓ không nhân đôi; key-up / phím bơm / Ctrl+V / mũi tên / Shift không đếm | ✓ leader bị nuốt = 1 phím; auto-repeat | `core/tests/p11_math_toggle.rs` + `core/tests/e55_math_keys_typed_pnb.rs` | xong (lô 2) |
 | 2 | E56/E57 Math boundary / đồng bộ word | ✓ | ✓ lệnh lạ, chia 0, eval hỏng không dính | ✓ | `math/tests/*`, `core/tests/e57_math_sync.rs` | đủ sẵn |
 | 2 | E31–E33, E35–E37, E39–E41, E44, E51–E54, E58, E59 | — | — | — | `process:` / `gate:` (gitattributes, preflight, README/UI gate, `-Werror`, fuzz, test `#[ignore]`) | không áp P/N/B đơn vị |
+| 4 | **E100** đổi Việt/Anh khi đang soạn phải chốt trước | ✓ (có sẵn: `pipeline.rs::e100_*`) | ✓ không có chữ soạn ⇒ không chốt; IPC đặt lại đúng chế độ ⇒ no-op, từ vẫn soạn; tắt tiếng Việt thì gõ không soạn gì | ✓ chữ 1 ký tự; đổi hai lần rồi gõ lại (engine sạch) | `session/tests/e100_toggle_pnb.rs` (5) | xong; đột biến bỏ bước chốt ⇒ đỏ, bỏ thoát sớm ⇒ đỏ |
+| 4 | E112 kiểm câu lúc dừng gõ bỏ qua dấu phẩy treo | ✓ | ✓ một/hai từ không popup, dấu phẩy không báo | ✓ ngưỡng 3 từ | `session/tests/pipeline.rs::e112_*` | đủ sẵn (đã đọc) |
+| 4 | E91, E92, E94, E111, E113, E117, E127, E128 | — | — | — | `process:` / `gate:` | không áp P/N/B đơn vị |
+| 4 | E93, E95–E99, E101–E110, E114–E116, E118–E126, E129–E131 | có test riêng (≥ 1) | chưa rà từng ca âm/biên | chưa rà | xem `regression-index.md` | **lô 5** (chưa khẳng định đủ) |
