@@ -234,6 +234,15 @@ int32_t      ime_policy_display_json(const uint8_t *cfg, size_t len, char *out, 
  * chính sách quản trị, số bản ghi panic. Trả số byte; IME_ERR_INVALID_ARG khi out NULL / cap 0 / thiếu chỗ
  * (cấp cap >= 8192). Không chứa nội dung người dùng (G8). */
 int32_t      ime_diag_summary_json(char *out, size_t cap);
+/* U-7: kiểm MỘT mục gõ tắt (trigger đã trim, expand đã bỏ escape; UTF-8, độ dài tính bằng byte; độ dài 0 cho phép
+ * con trỏ NULL) bằng đúng luật của lõi. 0 = hợp lệ; 2..6 = mã lỗi ổn định (2 chưa có gõ tắt, 3 gõ tắt có khoảng trắng,
+ * 4 gõ tắt dài quá, 5 chưa có nội dung, 6 nội dung dài quá); IME_ERR_INVALID_ARG khi con trỏ NULL với độ dài > 0 /
+ * không phải UTF-8. */
+int32_t      ime_macro_validate(const uint8_t *trigger, size_t trigger_len,
+                                const uint8_t *expand, size_t expand_len);
+/* U-7: câu báo lỗi tiếng Việt cho mã của ime_macro_validate (dạng nhập từng mục), UTF-8 + NUL vào out (tối đa cap
+ * byte). Trả số byte (không tính NUL); IME_ERR_INVALID_ARG khi out NULL / cap 0 / thiếu chỗ / mã không có. */
+int32_t      ime_macro_error_message(int32_t code, char *out, size_t cap);
 /* AUDIT-110: ghi config.json tại path (UTF-8, path_len byte) CHỈ với các khoá đổi từ old_json sang new_json
  * (JSON đầy đủ do UI dựng) — giữ khoá người dùng chưa đặt trống để "mặc định của công ty" còn áp được.
  * IME_OK / IME_ERR_INVALID_ARG (NULL, không UTF-8, JSON hỏng) / IME_ERR_CONFIG (sai schema, tệp giữ nguyên) /
