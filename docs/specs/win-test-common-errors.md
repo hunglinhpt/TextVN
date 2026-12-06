@@ -3,6 +3,7 @@
 > Mục đích: ghi các lỗi **thật đã mắc** trong quá trình chạy spike TSF trên Windows 11,
 > để agent/task sau không mất hàng giờ debug lại. Mọi mục đều có bằng chứng chạy thật.
 > Quy ước ghi (G3, ID `A{n}` liền mạch, không xóa): `../00-WORKFLOW.md §3`.
+> Lỗi MỚI (từ 2026-12-06) còn cần một GitHub Issue + dòng trong [`error-issues.tsv`](error-issues.tsv) — xem mục 0 của `project-common-errors.md`.
 > Liên quan: `tsf-spike.md`, `tsf-registration-spike.md`, `../20-windows/P1-5-test-plan.md`.
 
 ## A. PowerShell & C# interop

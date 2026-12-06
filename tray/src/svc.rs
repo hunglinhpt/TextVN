@@ -447,22 +447,19 @@ impl SvcManager {
         })
     }
 
-    /// Nút "Mặc định": mọi tuỳ chọn gõ về mặc định; giữ bảng gõ tắt, emoji, từ tiếng Anh và
-    /// **dữ liệu tự học** (UniKey cũng không xoá bảng gõ tắt khi bấm Mặc định) — riêng công tắt
-    /// tự học trở lại mặc định (bật, chưa quyết định).
+    /// Nút "Mặc định" (U-10, E165): XOÁ mọi khoá tuỳ chọn khỏi `config.json` (không ghi giá trị mặc định sản phẩm ⇒
+    /// "mặc định của công ty" `policy.defaults` còn áp được); giữ bảng gõ tắt, emoji, từ tiếng Anh, **dữ liệu tự
+    /// học** và khoá lạ (UniKey cũng không xoá bảng gõ tắt khi bấm Mặc định) — riêng công tắc tự học trở lại mặc
+    /// định (bật, chưa quyết định). MỘT nguồn với macOS (`ime_config_reset_keys`) và Linux (`ime_settings_reset_defaults`):
+    /// [`textvn_config::SettingsDoc::reset_keys`]. Lỗi ghi ⇒ bộ nhớ và số phiên bản giữ nguyên (như `update_config`).
     pub fn reset_config_defaults(&self) -> Result<u64, DocError> {
-        self.update_config(|c| {
-            let keep = (
-                std::mem::take(&mut c.macros),
-                std::mem::take(&mut c.emoji),
-                std::mem::take(&mut c.english_words),
-                std::mem::take(&mut c.style_profile),
-            );
-            *c = Config::default();
-            (c.macros, c.emoji, c.english_words, c.style_profile) = keep;
-            c.style_profile.enabled = true;
-            c.style_profile.decided = false;
-        })
+        let mut cfg = self.config.write().unwrap_or_else(|e| e.into_inner());
+        let path = self.config_dir.join("config.json");
+        let doc = textvn_config::doc::reset_config_file(&path)?;
+        self.write_config_mirror(&doc);
+        *cfg = textvn_config::parse_config(&doc.to_json()).map_err(|_| DocError::BadValue)?;
+        let next_ver = self.config_version.fetch_add(1, Ordering::SeqCst) + 1;
+        Ok(next_ver)
     }
 
     /// Bật/tắt tự học (P7) bằng nút Cài đặt — ghi `decided` để lựa chọn được tôn trọng.
@@ -494,8 +491,13 @@ impl SvcManager {
         let to_v = |c: &Config| serde_json::to_value(c).unwrap_or(serde_json::Value::Null);
         doc.apply_changes(&to_v(old), &to_v(new));
         doc.save(&path)?;
-        // R2-26: bản sao sandbox ghi TRƯỚC khi caller broadcast ConfigReload — TIP trong
-        // sandbox đọc lại bản sao ngay khi nhận tín hiệu. Lỗi bản sao không làm hỏng lần lưu.
+        self.write_config_mirror(&doc);
+        Ok(())
+    }
+
+    /// R2-26: bản sao sandbox ghi TRƯỚC khi caller broadcast ConfigReload — TIP trong
+    /// sandbox đọc lại bản sao ngay khi nhận tín hiệu. Lỗi bản sao không làm hỏng lần lưu.
+    fn write_config_mirror(&self, doc: &SettingsDoc) {
         if let Err(e) =
             crate::sandbox_mirror::write_mirror(&self.config_dir, Some(&doc.to_json()), None)
         {
@@ -504,7 +506,6 @@ impl SvcManager {
                 e.kind()
             );
         }
-        Ok(())
     }
 
     fn persist_state(&self, state: &StateData) -> Result<(), DocError> {
@@ -771,6 +772,66 @@ mod tests {
         assert!(!cfg.quick_telex);
         assert_eq!(cfg.macros.len(), 1, "Mặc định không được xoá bảng gõ tắt");
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// U-10 (E165): nút Mặc định XOÁ khoá tuỳ chọn khỏi tệp (không ghi giá trị mặc định sản phẩm), để mặc định công ty
+    /// áp lại; số phiên bản tăng 1; gõ tắt và khoá lạ được giữ; bấm lặp lại không đổi gì.
+    #[test]
+    fn u10_reset_removes_option_keys_so_company_defaults_apply() {
+        let dir = std::env::temp_dir().join(format!("textvn_test_u10_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(
+            dir.join("config.json"),
+            r#"{"config_version":1,"method":"vni","quick_telex":true,"suggest":{"enabled":false},
+               "hotkeys":{"toggle_vi_en":"Ctrl+Shift+Space"},
+               "macros":[{"trigger":"vn","expand":"Việt Nam"}]}"#,
+        )
+        .unwrap();
+        let svc = SvcManager::new(Some(dir.clone()));
+        let before = svc.config_version();
+        let ver = svc.reset_config_defaults().unwrap();
+        assert_eq!(ver, before + 1);
+        let v: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(dir.join("config.json")).unwrap()).unwrap();
+        for k in ["method", "quick_telex", "suggest"] {
+            assert!(v.get(k).is_none(), "khoá {k} phải bị xoá: {v}");
+        }
+        assert_eq!(v["macros"][0]["trigger"], "vn");
+        assert_eq!(v["hotkeys"]["toggle_vi_en"], "Ctrl+Shift+Space");
+        // Mặc định công ty áp lại cho mọi mục vừa được xoá.
+        let pol = textvn_config::policy::Policy::parse(
+            r#"{"policy_version":1,"defaults":{"method":"simple_telex","suggest":{"enabled":true}}}"#,
+        )
+        .unwrap();
+        let eff = textvn_config::policy::parse_config_with_policy(
+            &fs::read_to_string(dir.join("config.json")).unwrap(),
+            &pol,
+        )
+        .unwrap();
+        assert_eq!(eff.method, Method::SimpleTelex);
+        assert!(eff.suggest.enabled);
+        // Bấm lặp lại: tệp giữ nguyên.
+        let first = fs::read_to_string(dir.join("config.json")).unwrap();
+        svc.reset_config_defaults().unwrap();
+        assert_eq!(fs::read_to_string(dir.join("config.json")).unwrap(), first);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// U-10 âm: không ghi được (đường dẫn là tệp, không phải thư mục) ⇒ báo lỗi, bộ nhớ và phiên bản giữ nguyên.
+    #[test]
+    fn u10_reset_failure_keeps_memory_and_version() {
+        let path =
+            std::env::temp_dir().join(format!("textvn_test_u10_fail_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&path);
+        let _ = fs::remove_file(&path);
+        fs::write(&path, "not a directory").unwrap();
+        let svc = SvcManager::new(Some(path.clone()));
+        let (cfg, ver) = (svc.config(), svc.config_version());
+        assert!(svc.reset_config_defaults().is_err());
+        assert_eq!(svc.config(), cfg);
+        assert_eq!(svc.config_version(), ver);
+        let _ = fs::remove_file(&path);
     }
 
     #[test]

@@ -1,0 +1,6 @@
+# Ánh xạ mã lỗi MỚI -> GitHub Issue (chủ repo 2026-12-06: mỗi lỗi mới phải có issue để quản lý trạng thái và tiến độ).
+# Định dạng: mã<TAB>số-issue. Chỉ áp cho lỗi mới từ E165 trở đi; lỗi cũ miễn (xem data/hygiene/error_codes_before_issues.txt).
+# Gate: `cargo xtask regression-index` (preflight) đỏ nếu mã mới chưa có dòng ở đây.
+E165	323
+E166	329
+E167	330

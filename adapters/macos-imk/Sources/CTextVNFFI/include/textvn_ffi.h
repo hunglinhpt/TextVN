@@ -241,6 +241,10 @@ int32_t      ime_diag_summary_json(char *out, size_t cap);
 int32_t      ime_config_write_changes(const uint8_t *path, size_t path_len,
                                       const uint8_t *old_json, size_t old_len,
                                       const uint8_t *new_json, size_t new_len);
+/* U-10 (E165): nút "Mặc định" — nạp config.json tại path (UTF-8, path_len byte), XOÁ mọi khoá tuỳ chọn (giữ gõ tắt,
+ * emoji, từ tiếng Anh, dữ liệu tự học, khoá lạ) rồi ghi nguyên tử; không ghi giá trị mặc định sản phẩm để "mặc định
+ * của công ty" còn áp được. IME_OK / IME_ERR_INVALID_ARG (NULL, không UTF-8) / IME_ERR_INTERNAL (lỗi ghi). */
+int32_t      ime_config_reset_keys(const uint8_t *path, size_t path_len);
 int32_t      ime_suggest(ime_instance *inst, const uint32_t *word, uint32_t word_len,
                          ime_suggest_v1 *out);          /* trả IME_ERR_INTERNAL nếu feature tắt */
 /* Chỉ trả IME_OK khi Ed25519 hợp lệ với data/preset.pub của release. Bản chưa

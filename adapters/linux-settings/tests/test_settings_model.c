@@ -306,6 +306,18 @@ static void test_reset_defaults(tv_paths *p) {
     assert(strstr(text, "cty = ") && "Mặc định không xoá gõ tắt");
     ime_settings_string_free(text);
     assert(strstr(read_file(p->config), "👌"));
+    /* U-10 (E165): Mặc định XOÁ khoá tuỳ chọn khỏi tệp (không ghi giá trị mặc định sản phẩm) để mặc định của công ty
+     * còn áp được; gõ tắt/emoji giữ. Gọi lặp lại không đổi gì. */
+    {
+        const char *json = read_file(p->config);
+        assert(!strstr(json, "\"method\"") && !strstr(json, "\"quick_telex\"") &&
+               !strstr(json, "\"free_marking\"") && "Mặc định không ghi khoá tuỳ chọn");
+        char *first = strdup(json);
+        assert(first);
+        assert(tv_config_reset_defaults(p) == 0);
+        assert(strcmp(read_file(p->config), first) == 0 && "gọi lặp lại không đổi tệp");
+        free(first);
+    }
 }
 
 static void test_corrupt_file(tv_paths *p) {

@@ -28,6 +28,15 @@
 | 2 | E55 `keys_typed` khi bật Math (G19b) | ✓ | ✓ không nhân đôi; key-up / phím bơm / Ctrl+V / mũi tên / Shift không đếm | ✓ leader bị nuốt = 1 phím; auto-repeat | `core/tests/p11_math_toggle.rs` + `core/tests/e55_math_keys_typed_pnb.rs` | xong (lô 2) |
 | 2 | E56/E57 Math boundary / đồng bộ word | ✓ | ✓ lệnh lạ, chia 0, eval hỏng không dính | ✓ | `math/tests/*`, `core/tests/e57_math_sync.rs` | đủ sẵn |
 | 2 | E31–E33, E35–E37, E39–E41, E44, E51–E54, E58, E59 | — | — | — | `process:` / `gate:` (gitattributes, preflight, README/UI gate, `-Werror`, fuzz, test `#[ignore]`) | không áp P/N/B đơn vị |
+| 3 | E61 Backspace/hoàn tác/`z`/`dd` xa/`-er` (rà soát E60) | ✓ | ✓ | ✓ ma trận vàng | `core/tests/dual_mode_matrix.rs`, `core/tests/e50_unikey_restore.rs` | đủ sẵn |
+| 3 | E62/E63 Math nuốt phím + 3 góc nhìn chuyên gia | ✓ | ✓ AltGr/Enter thay, phím đi thẳng | ✓ | `adapters/windows-hook/tests/ime_conflict_1000.rs`, `core/tests/e63_expert_personas_audit.rs` | đủ sẵn |
+| 3 | **E75** vần `oo` chỉ khép bằng `ng`/`c` (qua engine thật) | ✓ `ng`×5 dấu, `c`×sắc/nặng, OpenKey#41 | ✓ phụ âm cuối khác, `c`+huyền/hỏi/ngã, `z` không có dấu ⇒ trả phím gốc | ✓ không dấu, 4 chữ `o`, không âm đầu, tắt tự phục hồi = UniKey cổ điển | `core/tests/e75_oo_coda_pnb.rs` (5) | xong; đột biến `oo_coda_ok` luôn đúng ⇒ đỏ |
+| 3 | E78 viết hoa sau Enter qua reset toolkit | ✓ | ✓ click chỗ khác, giữa câu, sau dấu câu | ✓ reset kép, đuôi có ký tự điều khiển | `core/tests/r2_171_caps_after_enter_reset.rs` | đủ sẵn |
+| 3 | **E79** chữ mờ chờ key-up của đúng phím | ✓ | ✓ key-up phím khác không vẽ/không mất lượt hoãn; phím mới huỷ lượt cũ; đổi ô giữa down/up ⇒ không chữ có nội dung | ✓ hai lượt hoãn chồng nhau, key-up khi không có lượt hoãn | `session/tests/e79_ghost_keyup_pnb.rs` (6) | xong; đột biến điều kiện key-up ⇒ 5/6 đỏ |
+| 3 | E80/E81/E82 sandbox AppContainer/LPAC + pipe | ✓ | ✓ | ✓ | `ipc/src/sandbox.rs`, `tray/src/sandbox_e2e.rs` | đủ sẵn (Windows) |
+| 3 | E84/E90 dữ liệu âm tiết sạch EN; ngân sách khởi động lạnh | ✓ | ✓ từ EN không vào âm tiết Việt | ✓ ngân sách byte/ms | `core/tests/invariants.rs`, `core/src/post/predict.rs::loop2b_*` | đủ sẵn |
+| 3 | E65/E66/E69/E70/E72/E76 CLI đăng ký, chẩn đoán, cửa sổ Trợ giúp | ✓ | ✓ | ✓ | `cli/src/register.rs`, `cli/src/doctor.rs`, `tray/src/settings_dialog.rs` | đủ sẵn |
+| 3 | E64, E67, E68, E71, E73, E74, E77, E83, E85–E89 | — | — | — | `process:` / `gate:` / `file:` (CI Linux, `-Werror`, preflight, bit +x) | không áp P/N/B đơn vị |
 | 4 | **E100** đổi Việt/Anh khi đang soạn phải chốt trước | ✓ (có sẵn: `pipeline.rs::e100_*`) | ✓ không có chữ soạn ⇒ không chốt; IPC đặt lại đúng chế độ ⇒ no-op, từ vẫn soạn; tắt tiếng Việt thì gõ không soạn gì | ✓ chữ 1 ký tự; đổi hai lần rồi gõ lại (engine sạch) | `session/tests/e100_toggle_pnb.rs` (5) | xong; đột biến bỏ bước chốt ⇒ đỏ, bỏ thoát sớm ⇒ đỏ |
 | 4 | E112 kiểm câu lúc dừng gõ bỏ qua dấu phẩy treo | ✓ | ✓ một/hai từ không popup, dấu phẩy không báo | ✓ ngưỡng 3 từ | `session/tests/pipeline.rs::e112_*` | đủ sẵn (đã đọc) |
 | 4 | E91, E92, E94, E111, E113, E117, E127, E128 | — | — | — | `process:` / `gate:` | không áp P/N/B đơn vị |
