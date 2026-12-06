@@ -29,7 +29,7 @@
 | ID | Luật |
 |---|---|
 | G2 | Không `git add -A` — chỉ add list file tường minh; không đụng WIP của agent khác |
-| G3/G4 | Lỗi mới → ghi NGAY thành mã (`A{n}`/`E{n}`/`R{n}`/`F{n}`) kèm nguyên nhân + chặn tái diễn; tool chạy được → ghi vào `specs/verified-ops.md` |
+| G3/G4 | Lỗi mới → ghi NGAY thành mã (`A{n}`/`E{n}`/`R{n}`/`F{n}`) kèm nguyên nhân + chặn tái diễn; **Lỗi MỚI từ 2026-12-06 còn phải có GitHub Issue** để theo dõi trạng thái và tiến độ (chủ repo): mở ngay khi phát hiện (`gh issue create --label bug --title "[E165] <hiện tượng>"`, thân bài theo mẫu: Hiện tượng · Nguyên nhân · Cách sửa · Tiến độ), PR sửa ghi `Fixes #N` để issue tự đóng khi gộp, và thêm dòng `mã<TAB>số-issue` vào `docs/specs/error-issues.tsv` (gate `cargo xtask regression-index` đỏ nếu thiếu); lỗi cũ miễn; tool chạy được → ghi vào `specs/verified-ops.md` |
 | G5 | Xong việc → commit → push → `graphify update .` → commit `graphify-out/` → push |
 | G8 | Không bao giờ log nội dung phím/text người dùng |
 | G13 | Push đỏ CI → xử lý ngay trong phiên, chưa xanh chưa Done |
