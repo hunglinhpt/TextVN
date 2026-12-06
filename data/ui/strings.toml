@@ -1072,3 +1072,85 @@ vi = "Cụm từ thay thế"
 [[string]]
 id = "emoji_search_placeholder_mac"
 vi = "Tìm emoji (VI/EN)..."
+
+# --- U-9b (Windows: cài & bật TSF) ---
+
+[[string]]
+id = "tsf_ok_title_win"
+vi = "Đã cài & bật TextVN TSF"
+
+[[string]]
+id = "tsf_ok_body_win"
+vi = "TextVN TSF đã đăng ký và kích hoạt thành công (chế độ tiếng Việt [V]).\n\nNếu ứng dụng đang mở sẵn chưa nhận bộ gõ, hãy nhấn Win + Space chọn TextVN hoặc mở lại ứng dụng đó."
+
+[[string]]
+id = "tsf_manual_title_win"
+vi = "TextVN TSF đã đăng ký HKCU nhưng chưa kích hoạt được"
+
+[[string]]
+id = "tsf_store_refused_win"
+vi = "Bản cài qua Microsoft Store không đăng ký TSF trực tiếp từ container gói.\nHãy dùng Win + Space chọn TextVN, hoặc cài bằng TextVN-setup-*-windows-x64-machine.exe."
+
+[[string]]
+id = "tsf_exe_unknown_win"
+vi = "Không xác định được thư mục cài đặt (current_exe lỗi). Hãy mở TextVN từ đúng thư mục đã cài/giải nén."
+
+[[string]]
+id = "tsf_cli_missing_win"
+vi = "Thiếu textvn-cli.exe cạnh TextVN.exe ({path}).\n\nGói cài/portable bị thiếu tệp — hãy tải lại gói đầy đủ rồi bấm [Cài & bật TSF] lại."
+
+[[string]]
+id = "tsf_dll_missing_win"
+vi = "Thiếu textvn-tsf.dll cạnh TextVN.exe ({dir}).\n\nGói cài/portable bị thiếu tệp — hãy giải nén đầy đủ cả thư mục zip (không chỉ kéo riêng TextVN.exe) rồi thử lại."
+
+[[string]]
+id = "tsf_cli_run_failed_win"
+vi = "Không chạy được textvn-cli.exe: {err}\n\nTrên Windows 11 Enterprise / SmartScreen: nếu bạn vừa tải gói .zip từ Internet, hãy bấm chuột phải vào tệp .zip → Properties → tích Unblock rồi giải nén lại (hoặc chạy PowerShell: Unblock-File -Path .\\* trong thư mục portable)."
+
+[[string]]
+id = "tsf_register_failed_win"
+vi = "textvn-cli register thất bại (exit code {code}).\n"
+
+[[string]]
+id = "tsf_activate_failed_win"
+vi = "TextVN đã ghi cấu hình TSF cho tài khoản hiện tại (HKCU), nhưng Windows từ chối kích hoạt tự động (ActivateProfile thất bại — giới hạn thường gặp trên Windows 11 Enterprise 23H2 / 24H2+ đối với bản portable chưa đăng ký phạm vi máy).\n\nCách xử lý:\n1. Thử nhấn Win + Space xem có mục Vietnamese — TextVN để chọn thủ công không.\n2. Nếu giải nén từ tệp .zip tải trên mạng, đảm bảo tệp DLL không bị chặn Zone.Identifier (Properties → Unblock tệp .zip trước khi giải nén, hoặc mở PowerShell chạy Unblock-File).\n3. Khuyên dùng trên Windows 11 Enterprise 23H2/24H2+: cài bộ cài phạm vi máy TextVN-setup-*-windows-x64-machine.exe (cài vào Program Files, đăng ký HKLM một lần là gõ được ngay)."
+
+[[string]]
+id = "tsf_log_detail_win"
+vi = "\n\nChi tiết từ register.log:\n"
+
+[[string]]
+id = "tsf_log_unreadable_win"
+vi = "\n\nKhông đọc được register.log (file trống/thiếu quyền)."
+
+[[string]]
+id = "tsf_log_full_win"
+vi = "\n\nLog đầy đủ: {path}"
+
+[[string]]
+id = "tsf_log_no_appdata_win"
+vi = "\n\nKhông xác định được %LOCALAPPDATA% để đọc register.log."
+
+[[string]]
+id = "tsf_advice_admin_win"
+vi = "Windows yêu cầu quyền Administrator để đăng ký profile TSF ở phạm vi máy. Hãy dùng bộ cài TextVN-setup-*-windows-x64-machine.exe (cài vào Program Files); không nâng quyền trực tiếp cho file trong thư mục portable."
+
+[[string]]
+id = "tsf_advice_hklm_win"
+vi = "Windows (thường gặp trên Windows 11 Enterprise 23H2/24H2+) từ chối thêm bộ gõ chỉ đăng ký per-user (HKCU) vào danh sách bàn phím.\nHãy cài bằng bộ cài cho mọi người dùng TextVN-setup-*-windows-x64-machine.exe (cài vào Program Files, đăng ký HKLM một lần là gõ được ngay)."
+
+[[string]]
+id = "tsf_advice_not_recognized_win"
+vi = "Đã ghi được HKCU nhưng Windows chưa nhận profile TSF; đây không phải lỗi quyền ghi HKCU. Hãy cài bằng bộ cài TextVN-setup-*-windows-x64-machine.exe (đăng ký machine một lần rồi bật cho tài khoản hiện tại). Không chạy textvn-cli.exe trong thư mục portable với quyền Administrator."
+
+[[string]]
+id = "tsf_advice_denied_win"
+vi = "Windows từ chối ghi HKCU\\Software\\Classes\\CLSID cho tài khoản hiện tại.\nKiểm tra quyền tài khoản và chính sách bảo mật doanh nghiệp, sau đó mở Hướng dẫn › [Cài & bật TSF] thử lại."
+
+[[string]]
+id = "tsf_advice_dll_win"
+vi = "Thiếu textvn-tsf.dll cạnh textvn-cli.exe.\nHãy cài lại bằng installer hoặc giải nén lại đầy đủ cả gói portable rồi thử lại."
+
+[[string]]
+id = "tsf_advice_default_win"
+vi = "Xem register.log (đường dẫn ở trên) để biết bước thất bại; nếu đang dùng bản portable trên Windows 11 Enterprise 23H2/24H2+, hãy thử bộ cài TextVN-setup-*-windows-x64-machine.exe hoặc gửi kèm file log này khi báo lỗi."
