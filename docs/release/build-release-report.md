@@ -22,9 +22,9 @@
 | Lỗi mới | E165 (#323), E166 (#329), E167 (#330), E168 (#331) |
 | KPI | KSR 12,5 % (VI 13,8 % · EN 9,9 %) · precision 40,1 % · Trợ lý recall 98,0 %, FP 0 · mã lỗi 315 (nợ 0) · `perf/quality/0.2.111.json` |
 | Preflight | `cargo xtask preflight` 39/39 PASS (homebrew SKIP local, CI chặn thật) |
-| CI commit phát hành | CI_RESULT |
-| Chạy thử `release.yml` (G23) | DRYRUN_RESULT |
-| Phát hành | RELEASE_RESULT |
+| CI commit phát hành | 16f37071: 7/7 xanh (ci-shared, ci-windows, ci-macos, ci-deb, ci-aur, ci-wayland, repo-hygiene) |
+| Chạy thử `release.yml` (G23) | run 47658659492 xanh (34 job; 1 job E2E openSUSE Tumbleweed đỏ lần đầu do gương gói openSUSE trả 403, chạy lại xanh — lỗi hạ tầng, không phải mã) |
+| Phát hành | tag ký `v0.2.111`, `release-candidate` run 47666243293 xanh; 54 asset (như 0.2.110), `SHA256SUMS.txt` GPG Good signature, 0 tệp sai hash; `approved/v0.2.111/` 54 tệp, raw URL 200; tap Homebrew sync-cask xanh (version + sha256 khớp); hash Homebrew + AUR đã ghim |
 
 ## Bản 0.2.110 — Rà soát cuốn chiếu (AUDIT-110): mặc định công ty áp đúng (E163) · E146 nạp cấu hình Linux · chẩn đoán đầy đủ (DIAG-110) · nhãn một nguồn (G22) · baseline perf từ CI (2026-12-05)
 
