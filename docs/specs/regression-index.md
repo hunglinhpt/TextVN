@@ -83,11 +83,11 @@
 | E72 | project-common-errors | `test:tray/src/settings_dialog.rs::help_window_links_match_every_platform` · `test:tray/src/settings_dialog.rs::button_row_has_icons_hints_and_no_tsf_button` |
 | E73 | project-common-errors | `file:adapters/linux-common/tests/test_edit_batch.c` |
 | E74 | project-common-errors | `file:adapters/linux-ibus/tests/e2e_ibus.c` · `file:adapters/linux-fcitx5/tests/e2e_fcitx5.c` |
-| E75 | project-common-errors | `test:core/src/post/suggest_vn.rs::du_lieu_toan_bo_am_tiet_hop_le` · `test:core/src/validate.rs::oo_nucleus_needs_ng_or_c` |
+| E75 | project-common-errors | `test:core/src/post/suggest_vn.rs::du_lieu_toan_bo_am_tiet_hop_le` · `test:core/src/validate.rs::oo_nucleus_needs_ng_or_c` · `test:core/tests/e75_oo_coda_pnb.rs::e75_am_phu_am_cuoi_khac_tra_phim_goc` |
 | E76 | project-common-errors | `test:cli/src/doctor.rs::export_diagnostics_zip_creates_zip_file_without_user_text` · `test:cli/src/doctor.rs::e70_export_contains_panic_tail_and_build_identity` |
 | E77 | project-common-errors | `process:hàm C gọi trước định nghĩa cần prototype static — CI ci-linux/ci-aur biên dịch -Werror chặn` |
 | E78 | project-common-errors | `test:core/tests/r2_171_caps_after_enter_reset.rs::enter_then_click_elsewhere_does_not_capitalize` |
-| E79 | project-common-errors | `test:session/tests/ghost.rs::r2_173_ghost_waits_for_key_up_only_for_passed_char_keys` |
+| E79 | project-common-errors | `test:session/tests/ghost.rs::r2_173_ghost_waits_for_key_up_only_for_passed_char_keys` · `test:session/tests/e79_ghost_keyup_pnb.rs::e79_am_phim_moi_huy_luot_hoan_cu` |
 | E8 | project-common-errors | `gate:xtask/src/preflight.rs` |
 | E80 | project-common-errors | `test:ipc/src/sandbox.rs::sandbox_pipe_sddl_grants_ac_lpac_data_rights_only_and_low_label` · `test:tray/src/sandbox_e2e.rs::sandbox_appcontainer_end_to_end` |
 | E81 | project-common-errors | `test:tray/src/sandbox_e2e.rs::sandbox_appcontainer_end_to_end` · `test:tray/src/sandbox_e2e.rs::child_in_appcontainer` |
