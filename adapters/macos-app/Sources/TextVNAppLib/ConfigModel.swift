@@ -746,6 +746,24 @@ public struct TextVNConfig: Codable, Equatable {
     }
 }
 
+extension TextVNConfig {
+    /// U-10 (E165): nút "Mặc định" — lõi Rust XOÁ mọi khoá tuỳ chọn khỏi `config.json` (`ime_config_reset_keys`, một nguồn
+    /// với khay Windows và cửa sổ Cài đặt Linux), KHÔNG ghi giá trị mặc định sản phẩm, để "mặc định của công ty"
+    /// (`policy.defaults`) còn áp được. Giữ gõ tắt, emoji, từ tiếng Anh, dữ liệu tự học, `autostart` và khoá lạ.
+    public static func resetKeys(at url: URL? = nil) throws {
+        let fileURL = url ?? defaultConfigURL()
+        try FileManager.default.createDirectory(
+            at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true,
+            attributes: [.posixPermissions: 0o700])
+        let pathBytes = Array(fileURL.path.utf8)
+        let rc: Int32 = pathBytes.withUnsafeBufferPointer { p in
+            ime_config_reset_keys(p.baseAddress, p.count)
+        }
+        guard rc == 0 else { throw ConfigWriteError.rejected(code: rc) }
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: fileURL.path)
+    }
+}
+
 /// AUDIT-110: lõi Rust từ chối ghi `config.json` (giá trị sai schema / lỗi đĩa) — mã `IME_ERR_*` của C ABI.
 public enum ConfigWriteError: Error {
     case rejected(code: Int32)
@@ -817,24 +835,16 @@ public final class ConfigStore: ObservableObject {
         }
     }
 
+    /// Nút "Mặc định" (U-10, E165): lõi xoá khoá tuỳ chọn khỏi tệp rồi nạp lại từ đĩa. Dữ liệu người dùng (gõ tắt,
+    /// emoji, từ tiếng Anh, dữ liệu tự học, `autostart`) được lõi giữ (vòng 16 audit B5: từng bị xoá âm thầm — S9);
+    /// công tắc tự học trở về mặc định (bật, chưa quyết định). Lỗi ghi ⇒ giữ nguyên cấu hình đang dùng.
     public func resetToDefaults() {
-        // Vòng 16 (audit B5): nút "Mặc định" từng xoá CẢ macros/english_words/
-        // emoji và tắt autostart một cách âm thầm (vi phạm S9 — dữ liệu người
-        // dùng phải được bảo toàn). Chỉ reset các tuỳ chọn gõ.
-        let keepMacros = config.macros
-        let keepWords = config.english_words
-        let keepEmoji = config.emoji
-        let keepAutostart = config.autostart
-        let keepLearned = config.style_profile
-        self.config = .default()
-        // Dữ liệu tự học được giữ (như gõ tắt); riêng công tắt trở về mặc định (bật, chưa chọn).
-        self.config.style_profile = keepLearned
-        self.config.style_profile.enabled = true
-        self.config.style_profile.decided = false
-        self.config.macros = keepMacros
-        self.config.english_words = keepWords
-        self.config.emoji = keepEmoji
-        self.config.autostart = keepAutostart
-        persist()
+        do {
+            try TextVNConfig.resetKeys(at: customURL)
+        } catch {
+            NSLog("[TextVN] Failed to reset config: %@", error.localizedDescription)
+            return
+        }
+        reload()
     }
 }

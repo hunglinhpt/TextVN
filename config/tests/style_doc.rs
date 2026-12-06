@@ -80,7 +80,7 @@ fn mac_dinh_giu_du_lieu_hoc_va_tra_cong_tac_ve_bat() {
  "style_profile":{"enabled":false,"decided":true,
  "words":[{"word":"kubernetes","count":3}],"corrections":[],
  "rsi":{"keys_typed":60,"accepts":4,"chars_saved":40}}}"#);
-    d.reset_defaults();
+    d.reset_keys();
     let cfg = parse_config(&d.to_json()).unwrap();
     assert!(!cfg.quick_telex, "tuỳ chọn gõ về mặc định");
     assert_eq!(cfg.style_profile.words.len(), 1, "dữ liệu học được giữ");
