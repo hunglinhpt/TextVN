@@ -120,23 +120,22 @@ fn about_text(version: &str) -> String {
     )
 }
 
-const HELP_TEXT: &str = "Bật/tắt tiếng Việt: nhấn rồi nhả Ctrl + Shift (không kèm phím khác), \
-hoặc Ctrl + Shift + Space, hoặc bấm biểu tượng V/E ở khay hệ thống.\r\n\r\n\
-Telex: aa=â  aw=ă  ee=ê  oo=ô  ow=ơ  uw=ư  dd=đ;  s f r x j = sắc huyền hỏi ngã nặng;  z = xoá dấu.\r\n\
-VNI: 1-5 = sắc huyền hỏi ngã nặng;  6 = mũ (â ê ô);  7 = móc (ơ ư);  8 = trăng (ă);  9 = đ;  0 = xoá dấu.\r\n\
-Quick Telex: cc=ch  gg=gi  kk=kh  nn=ng  qq=qu  pp=ph  tt=th.\r\n\r\n\
-Gõ tắt: bấm [Gõ tắt & Từ điển...], mỗi dòng ghi  gõ tắt = nội dung; khi gõ, nhập chữ tắt rồi nhấn Tab \
-(hoặc Space) để bung ra.\r\n\r\n\
-Ẩn vào khay: đóng cửa sổ này nhưng TextVN vẫn chạy nền (bộ gõ vẫn hoạt động); mở lại từ biểu \
-tượng ở khay. Thoát: tắt hẳn TextVN.\r\n\r\n\
-Math & Science (mặc định TẮT): bật/tắt ở Tùy chọn gõ hoặc chuột phải icon khay → mục \"Math & Science\". Khi TẮT: gõ Việt/Anh thường 100% không đổi. Khi BẬT: phím leader ` gõ ký hiệu/công thức (`a = α, `/` = phân số), lệnh gõ tắt `\\can` `\\ps` `\\tp`; trong `$...$` hoặc `\\text{...}` tiếng Việt tự treo. Hotkeys: Ctrl+Alt+M (đổi chế độ xuất), Ctrl+Shift+M (sticky math), Ctrl+Alt+V (Smart Paste công thức), Ctrl+Alt+Space (palette). Chi tiết: nút [Math & Science].\r\n\r\n\
-Emoji: Ctrl + Alt + E mở bảng chọn emoji (tìm bằng tiếng Việt có/không dấu hoặc tiếng Anh); gõ :smile: thành 😄. \
-Danh sách đầy đủ mọi emoji và shortcode: nút [Emoji].\r\n\r\n\
-Nếu chưa gõ được tiếng Việt (nhất là bản portable hoặc trên Windows 11 Enterprise 23H2/24H2+): \
-bấm nút [Cài & bật TSF] ngay bên dưới để đăng ký lại, kích hoạt bộ gõ và xem nguyên nhân chi tiết \
-từ register.log; sau đó chọn TextVN trong danh sách bộ gõ (Win + Space).\r\n\r\n\
-Gặp lỗi (không gõ được dấu, lặp chữ, xung đột bộ gõ cũ...): bấm nút [Chẩn đoán & xuất log] ngay \
-bên dưới — TextVN tự kiểm tra máy và lưu sẵn tệp ZIP an toàn (không chứa chữ bạn gõ) để gửi báo lỗi.";
+/// Bài hướng dẫn: ghép các đoạn từ `data/ui/strings.toml` (cùng nguồn macOS/Linux; đoạn riêng Windows có hậu tố
+/// `_win`). Xuống dòng kiểu Windows (CR LF) vì hộp thoại gốc cần.
+fn help_text() -> String {
+    use crate::ui_strings_generated as ug;
+    let parts = [
+        ug::HELP_TOGGLE_WIN.to_string(),
+        [ug::HELP_TELEX, ug::HELP_VNI, ug::HELP_QUICK_TELEX].join("\n"),
+        ug::HELP_MACRO.to_string(),
+        ug::HELP_TRAY_WIN.to_string(),
+        format!("{} {}", ug::HELP_MATH_INTRO_WIN, ug::HELP_MATH_BODY),
+        ug::HELP_EMOJI_WIN.to_string(),
+        ug::HELP_SETUP_WIN.to_string(),
+        ug::HELP_DIAG.to_string(),
+    ];
+    parts.join("\n\n").replace('\n', "\r\n")
+}
 
 /// Trang Thảo luận / Báo lỗi / Math & Science — CÙNG URL trên Windows/macOS/Linux (sinh từ `data/ui/strings.toml`).
 #[cfg(windows)]
@@ -2201,7 +2200,7 @@ fn show_help(owner: HWND) {
         TDF_ALLOW_DIALOG_CANCELLATION, TDF_SIZE_TO_CONTENT, TDF_USE_COMMAND_LINKS,
     };
     let title = w(crate::ui_strings_generated::TITLE_HELP);
-    let content = w(&HELP_TEXT.replace("\r\n", "\n"));
+    let content = w(&help_text().replace("\r\n", "\n"));
     // QA-106 (E148): nút TaskDialog cũng coi `&` là phím tắt ⇒ `win_label`.
     let b_diag = w(&win_label(
         "Chẩn đoán & xuất log\nKiểm tra lỗi, xung đột bộ gõ và lưu sẵn tệp ZIP an toàn (không chứa chữ bạn gõ)",
@@ -2263,7 +2262,7 @@ fn show_help(owner: HWND) {
     // SAFETY: mọi buffer/mảng trên stack sống suốt lời gọi modal đồng bộ.
     let ok = unsafe { TaskDialogIndirect(&cfg, Some(&mut pressed), None, None) }.is_ok();
     if !ok {
-        show_information(owner, crate::ui_strings_generated::TITLE_HELP, HELP_TEXT);
+        show_information(owner, crate::ui_strings_generated::TITLE_HELP, &help_text());
         return;
     }
     match pressed {
@@ -2877,6 +2876,38 @@ fn advice_for_failure(exit_code: i32, detail: &str) -> String {
 #[cfg(test)]
 mod tests {
     use crate::ui_strings_generated as ug;
+
+    /// U-2: bài hướng dẫn ghép từ cùng các đoạn trong `strings.toml` ở cả 3 hệ điều hành.
+    /// Dương: mỗi hệ điều hành tham chiếu đủ đoạn chung; âm: không còn bản chép chữ; biên: Windows dùng CR LF.
+    #[test]
+    fn u2_bai_huong_dan_mot_nguon() {
+        let linux = include_str!("../../adapters/linux-settings/src/settings_model.c");
+        let mac = include_str!("../../adapters/macos-app/Sources/TextVNAppLib/AppInfo.swift");
+        for (id, camel) in [
+            ("HELP_TELEX", "helpTelex"),
+            ("HELP_VNI", "helpVni"),
+            ("HELP_QUICK_TELEX", "helpQuickTelex"),
+            ("HELP_MACRO", "helpMacro"),
+            ("HELP_MATH_BODY", "helpMathBody"),
+            ("HELP_DIAG", "helpDiag"),
+        ] {
+            assert!(linux.contains(&format!("TV_UI_{id}")), "Linux thiếu {id}");
+            assert!(
+                mac.contains(&format!("UiStrings.{camel}")),
+                "macOS thiếu {id}"
+            );
+        }
+        for (os, src) in [("Linux", linux), ("macOS", mac)] {
+            assert!(
+                !src.contains(ug::HELP_VNI),
+                "{os} còn chép chữ bài hướng dẫn"
+            );
+        }
+        let win = help_text();
+        assert!(win.contains(&ug::HELP_VNI.replace('\n', "\r\n")));
+        assert!(!win.contains('\n') || win.matches("\r\n").count() == win.matches('\n').count());
+        assert!(win.contains(ug::HELP_TOGGLE_WIN) && !win.contains(ug::HELP_TOGGLE_LINUX));
+    }
 
     /// U-1: `ui_fmt` — dương (thay đủ), âm (chỗ giữ lạ để nguyên), biên (không tham số, tham số thừa).
     #[test]
@@ -3536,8 +3567,8 @@ mod tests {
         let last = rects.last().unwrap();
         assert!(last.0 + last.2 <= CLIENT_DESIGN_WIDTH);
         // E65/E72: nút "Cài & bật TSF" và "Chẩn đoán & xuất log" nằm trong panel Hướng dẫn.
-        assert!(HELP_TEXT.contains("Cài & bật TSF"));
-        assert!(HELP_TEXT.contains(ug::BTN_DIAG));
+        assert!(help_text().contains("Cài & bật TSF"));
+        assert!(help_text().contains(ug::BTN_DIAG));
         let src = include_str!("settings_dialog.rs");
         assert!(src.contains("nButtonID: HELP_BTN_SETUP_TSF"));
         assert!(src.contains("nButtonID: HELP_BTN_DIAG"));

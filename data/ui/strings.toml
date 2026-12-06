@@ -506,3 +506,81 @@ vi = "Bung gõ tắt bằng phím:"
 [[string]]
 id = "name_math_science"
 vi = "Math & Science"
+
+# --- U-2: bài hướng dẫn (một nguồn cho Windows/macOS/Linux; đoạn khác nhau theo hệ điều hành có hậu tố _win/_mac/_linux) ---
+
+[[string]]
+id = "help_toggle_win"
+vi = "Bật/tắt tiếng Việt: nhấn rồi nhả Ctrl + Shift (không kèm phím khác), hoặc Ctrl + Shift + Space, hoặc bấm biểu tượng V/E ở khay hệ thống."
+
+[[string]]
+id = "help_toggle_linux"
+vi = "Bật/tắt tiếng Việt: nhấn rồi nhả Ctrl + Shift (không kèm phím khác), hoặc Ctrl + Shift + Space, hoặc bấm biểu tượng V/E trên thanh IBus/Fcitx5."
+
+[[string]]
+id = "help_toggle_mac"
+vi = "Bật/tắt tiếng Việt: nhấn rồi nhả Ctrl + Shift (không kèm phím khác), hoặc Ctrl + Shift + Space, hoặc dùng menu TextVN ở thanh menu."
+
+[[string]]
+id = "help_telex"
+vi = "Telex: aa=â  aw=ă  ee=ê  oo=ô  ow=ơ  uw=ư  dd=đ;  s f r x j = sắc huyền hỏi ngã nặng;  z = xoá dấu."
+
+[[string]]
+id = "help_vni"
+vi = "VNI: 1-5 = sắc huyền hỏi ngã nặng;  6 = mũ (â ê ô);  7 = móc (ơ ư);  8 = trăng (ă);  9 = đ;  0 = xoá dấu."
+
+[[string]]
+id = "help_quick_telex"
+vi = "Quick Telex: cc=ch  gg=gi  kk=kh  nn=ng  qq=qu  pp=ph  tt=th."
+
+[[string]]
+id = "help_macro"
+vi = "Gõ tắt: bấm [Gõ tắt & Từ điển...], mỗi dòng ghi  gõ tắt = nội dung; khi gõ, nhập chữ tắt rồi nhấn Tab (hoặc Space) để bung ra."
+
+[[string]]
+id = "help_tray_win"
+vi = "Ẩn vào khay: đóng cửa sổ này nhưng TextVN vẫn chạy nền (bộ gõ vẫn hoạt động); mở lại từ biểu tượng ở khay. Thoát: tắt hẳn TextVN."
+
+[[string]]
+id = "help_math_intro_win"
+vi = "Math & Science (mặc định TẮT): bật/tắt ở Tùy chọn gõ hoặc chuột phải biểu tượng khay, mục Math & Science."
+
+[[string]]
+id = "help_math_intro_linux"
+vi = "Math & Science (mặc định TẮT): bật/tắt ở Tùy chọn gõ trong cửa sổ này."
+
+[[string]]
+id = "help_math_intro_mac"
+vi = "Math & Science (mặc định TẮT): bật/tắt ở Tùy chọn gõ trong Cài đặt, hoặc menu bar."
+
+[[string]]
+id = "help_math_body"
+vi = "Khi TẮT: gõ Việt/Anh thường 100% không đổi. Khi BẬT: phím leader ` gõ ký hiệu/công thức (`a = α, `/` = phân số), lệnh gõ tắt `\\can` `\\ps` `\\tp`; trong `$...$` hoặc `\\text{...}` tiếng Việt tự treo. Hotkeys: Ctrl+Alt+M (đổi chế độ xuất), Ctrl+Shift+M (sticky math), Ctrl+Alt+V (Smart Paste công thức), Ctrl+Alt+Space (palette). Chi tiết: nút [Math & Science]."
+
+[[string]]
+id = "help_emoji_win"
+vi = "Emoji: Ctrl + Alt + E mở bảng chọn emoji (tìm bằng tiếng Việt có/không dấu hoặc tiếng Anh); gõ :smile: thành 😄. Danh sách đầy đủ mọi emoji và shortcode: nút [Emoji]."
+
+[[string]]
+id = "help_emoji_linux"
+vi = "Emoji: Ctrl + Alt + E mở bảng chọn emoji (tìm bằng tiếng Việt có/không dấu hoặc tiếng Anh); gõ :smile: thành 😄. Danh sách đầy đủ mọi emoji và shortcode: nút [Emoji]."
+
+[[string]]
+id = "help_emoji_mac"
+vi = "Emoji: Control + Option + E mở bảng chọn emoji (tìm bằng tiếng Việt có/không dấu hoặc tiếng Anh); gõ :smile: thành 😄. Danh sách đầy đủ mọi emoji và shortcode: nút [Emoji]."
+
+[[string]]
+id = "help_setup_win"
+vi = "Nếu chưa gõ được tiếng Việt (nhất là bản portable hoặc trên Windows 11 Enterprise 23H2/24H2+): bấm nút [Cài & bật TSF] ngay bên dưới để đăng ký lại, kích hoạt bộ gõ và xem nguyên nhân chi tiết từ register.log; sau đó chọn TextVN trong danh sách bộ gõ (Win + Space)."
+
+[[string]]
+id = "help_setup_linux"
+vi = "Nếu chưa gõ được tiếng Việt: thêm TextVN vào danh sách bộ gõ của IBus (ibus-setup) hoặc Fcitx5 (fcitx5-configtool), rồi đăng xuất và đăng nhập lại."
+
+[[string]]
+id = "help_setup_mac"
+vi = "Nếu chưa gõ được tiếng Việt: thêm TextVN trong Cài đặt hệ thống > Bàn phím > Nguồn nhập, rồi đăng xuất và đăng nhập lại."
+
+[[string]]
+id = "help_diag"
+vi = "Gặp lỗi (không gõ được dấu, lặp chữ, xung đột bộ gõ cũ...): bấm nút [Chẩn đoán & xuất log] ngay bên dưới — TextVN tự kiểm tra máy và lưu sẵn tệp chẩn đoán an toàn (không chứa chữ bạn gõ) để gửi báo lỗi."
