@@ -89,12 +89,11 @@ pub const MAX_OVERLAY_SENTENCE_CHARS: usize = 96;
 pub const OVERLAY_IDLE_MS: u64 = 8_000;
 
 /// Nhắc phím — chuỗi tĩnh, không chứa nội dung người dùng.
-pub const OVERLAY_HINT: &str = "↑/↓ chọn lỗi · Enter sửa · Alt+1…3 gợi ý · Esc đóng";
+pub const OVERLAY_HINT: &str = crate::ui_strings_generated::ASSIST_KEYS_HINT;
 /// Dòng nhắc của popup **sống** (R2-129): popup tự hiện khi câu đang sai,
 /// KHÔNG chiếm phím gõ. R2-131: Ctrl+Space sửa hết lỗi câu; muốn chọn
 /// từng lỗi bằng phím thì Ctrl+Shift+G (popup chọn-sửa ↑/↓ · Enter).
-pub const OVERLAY_HINT_LIVE: &str =
-    "Ctrl+Space sửa hết · Alt+1…3 áp gợi ý · Ctrl+Shift+G chọn · Esc đóng";
+pub const OVERLAY_HINT_LIVE: &str = crate::ui_strings_generated::ASSIST_KEYS_HINT_ALL;
 
 /// VK dùng cho overlay (khớp Win32).
 pub const VK_UP: u32 = 0x26;
@@ -721,7 +720,7 @@ fn issues_from_ffi(res: &textvn_ffi::ime_assist_result_v1, chars: &[char]) -> Ve
             start,
             end,
             message: if message.is_empty() {
-                "Lỗi ngữ pháp".to_string()
+                crate::ui_strings_generated::ASSIST_TITLE_GRAMMAR.to_string()
             } else {
                 message
             },
@@ -908,7 +907,7 @@ pub fn document_report_to_overlay(
             start,
             end,
             message: if e.message.is_empty() {
-                "Lỗi chính tả / ngữ pháp".to_string()
+                crate::ui_strings_generated::ASSIST_TITLE_SPELL_GRAMMAR.to_string()
             } else {
                 e.message.clone()
             },
@@ -1040,7 +1039,10 @@ pub fn notify_auto_fixed(fixed_count: usize) -> bool {
     }
     let message =
         format!("Đã tự sửa {fixed_count} lỗi trong câu (Ctrl+Z để hoàn tác trong 5 giây)");
-    crate::ipc_client::notify_assist_async("TextVN — Trợ lý ngữ pháp".to_string(), message);
+    crate::ipc_client::notify_assist_async(
+        crate::ui_strings_generated::ASSIST_POPUP_TITLE.to_string(),
+        message,
+    );
     true
 }
 
@@ -1360,7 +1362,13 @@ mod tests {
         let len = sentence.chars().count();
         let v = view(
             &sentence,
-            vec![issue(K_DUP, len - 7, len, "Lặp từ", Some("tôi"))],
+            vec![issue(
+                K_DUP,
+                len - 7,
+                len,
+                crate::ui_strings_generated::OVERLAY_REPEAT_WORD,
+                Some("tôi"),
+            )],
         );
         let (skip, visible) = v.visible_sentence(MAX_OVERLAY_SENTENCE_CHARS);
         assert_eq!(visible.len(), MAX_OVERLAY_SENTENCE_CHARS);

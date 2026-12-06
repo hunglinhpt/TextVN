@@ -206,12 +206,20 @@ fn add_tray_icon(hwnd: HWND, app: &TrayApp) -> bool {
     copy_to_wide_buf(
         &mut nid.szTip,
         if enabled {
-            "TextVN - Tiếng Việt [V] (Tím)"
+            tray_tip_vi()
         } else {
-            "TextVN - English [E] (Xanh)"
+            tray_tip_en()
         },
     );
     unsafe { Shell_NotifyIconW(NIM_ADD, &nid) }.as_bool()
+}
+
+fn tray_tip_vi() -> &'static str {
+    textvn_tray::ui_strings_generated::TIP_TRAY_VI_WIN
+}
+
+fn tray_tip_en() -> &'static str {
+    textvn_tray::ui_strings_generated::TIP_TRAY_EN_WIN
 }
 
 #[cfg(windows)]
@@ -220,9 +228,9 @@ fn update_tray_icon(hwnd: HWND, app: &TrayApp) {
     let raw_icon = if enabled { app.icon_vi } else { app.icon_en };
     let h_icon = HICON(raw_icon as *mut std::ffi::c_void);
     let tip = if enabled {
-        "TextVN - Tiếng Việt [V] (Tím)"
+        tray_tip_vi()
     } else {
-        "TextVN - English [E] (Xanh)"
+        tray_tip_en()
     };
 
     let mut nid = NOTIFYICONDATAW {
