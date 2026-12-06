@@ -1,0 +1,24 @@
+-----BEGIN PGP SIGNED MESSAGE-----
+Hash: SHA512
+
+0007c13087959601020c2d161d326ae32f021de414f7ea17884abbfe0c3b9004  TextVN-0.2.110-linux-aarch64.tar.gz
+5d42dd93a92abf293112618c4ad2687ab6bc700cce4ba310b2a1690d749f182a  TextVN-0.2.110-linux-x86_64.tar.gz
+d7d7ddaf1f8252479eefdfcb3f9ee07dbe3df0423c2716ad16f50879e1473ae7  TextVN-0.2.110-windows-arm64.msix
+7ce6fcbff3b2807ccc045daef1c79ef02b7e7e680489fd41bfa3787103f86c1b  TextVN-0.2.110-windows-x64.msix
+58ff7ced826a9d8e22197692e5c82f9e4d4c83d147378e26903f8f1e00498a02  TextVN-0.2.110-windows.msixbundle
+869c4f2211c4aaed3f6564281e49f2dee9f45d3d09f7051c9a3269e8fe517306  TextVN-mac-v0.2.110.pkg
+4ce60984d1d923046378e1e3d8eaa87c2e621ee904f3a5f8b487d936c1845d27  TextVN-macos-universal-v0.2.110.tar.gz
+6ac5ad7cdf015fb7baba3bdb6a39bd562337afdcdd0e6ae496962bd3885bb987  TextVN-macos-universal-v0.2.110.zip
+cfdfe56e7ae0161a76270baae47e4c0fce3504b0d1e7f612ad623c1799629212  TextVN-portable-0.2.110-windows-arm64-20261206022658.zip
+d38f94fc8c7e9191e73813addd24a2eae72dc1956a196622d3d5d2339e39d271  TextVN-portable-0.2.110-windows-x64-20261206022446.zip
+8d716a8749c68bd7fa10915d158e11c8df4abcfa25835dc1dcd388fc440d3d54  TextVN-setup-0.2.110-windows-arm64.exe
+f64ceb4d43fe499fd487b6a69a0024cdd394d724d406721f437ed11664a217bd  TextVN-setup-0.2.110-windows-x64-machine.exe
+c9f87cb128bdcacac544582a3fbe52249ccf2021618fa179dcb55cb0552569e8  TextVN-setup-0.2.110-windows-x64.exe
+b432cc435a4981b1dff5575cdeb73ea1c6d6160c3a55aa3fe5cdba7d49201f29  gpg-release-key.asc
+-----BEGIN PGP SIGNATURE-----
+
+iHUEARYKAB0WIQQ5IVlavJYRmfFTA7bEW4TQx/SoIgUCaxTOAQAKCRDEW4TQx/So
+Ig32AP430yxviYCU0+ISyQ37M6Ytm007aR0uItPbRNz/3ekDTQEAzGH43VBvv+Vg
+3wmqE4N+6tny/+f7PqcoJLM0NcihxQc=
+=yEi7
+-----END PGP SIGNATURE-----
