@@ -413,6 +413,7 @@ fn abi_exports() -> Vec<&'static str> {
         "ime_macro_validate",
         "ime_macro_error_message",
         "ime_config_write_changes",
+        "ime_config_reset_keys",
         "ime_suggest",
         "ime_appdb_verify",
         "ime_strategy_resolve",

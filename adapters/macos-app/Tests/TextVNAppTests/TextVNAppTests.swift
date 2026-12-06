@@ -503,6 +503,44 @@ final class TextVNAppTests: XCTestCase {
         XCTAssertEqual(store.config.output_charset, "unicode_precomposed")
     }
 
+    /// U-10 (E165): nút "Mặc định" XOÁ khoá tuỳ chọn khỏi tệp (không ghi giá trị mặc định sản phẩm) — dương: khoá tuỳ
+    /// chọn biến mất, gõ tắt/`autostart`/khoá lạ giữ; biên: bấm lặp lại giữ nguyên tệp; âm: thư mục không ghi được ⇒
+    /// cấu hình đang dùng giữ nguyên.
+    func testResetToDefaultsRemovesOptionKeysAndKeepsUserData() throws {
+        let tempDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("textvn_test_u10_\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+        let fileURL = tempDir.appendingPathComponent("config.json")
+        let store = ConfigStore(url: fileURL)
+        store.config.method = "vni"
+        store.config.quick_telex = true
+        store.config.macros = [MacroEntry(trigger: "vn", expand: "Việt Nam")]
+        store.config.autostart = true
+        store.persist()
+
+        store.resetToDefaults()
+        let raw = try JSONSerialization.jsonObject(with: Data(contentsOf: fileURL)) as? [String: Any] ?? [:]
+        XCTAssertNil(raw["method"], "khoá tuỳ chọn bị xoá, không ghi mặc định sản phẩm")
+        XCTAssertNil(raw["quick_telex"])
+        XCTAssertEqual((raw["macros"] as? [[String: Any]])?.first?["trigger"] as? String, "vn", "gõ tắt được giữ")
+        XCTAssertEqual(raw["autostart"] as? Bool, true, "autostart được giữ")
+        XCTAssertEqual(store.config.method, "telex")
+        XCTAssertFalse(store.config.quick_telex)
+
+        let first = try Data(contentsOf: fileURL)
+        store.resetToDefaults()
+        XCTAssertEqual(try Data(contentsOf: fileURL), first, "bấm lặp lại không đổi tệp")
+
+        // Âm: đường dẫn không ghi được ⇒ giữ cấu hình đang dùng.
+        let blocker = tempDir.appendingPathComponent("blocker")
+        try Data("x".utf8).write(to: blocker)
+        let bad = ConfigStore(url: blocker.appendingPathComponent("config.json"))
+        bad.config.method = "viqr"
+        bad.resetToDefaults()
+        XCTAssertEqual(bad.config.method, "viqr", "lỗi ghi ⇒ giữ nguyên")
+    }
+
     // MARK: - 5. Review R3 regressions
 
     private func rawFrame(_ payload: Data) -> Data {
