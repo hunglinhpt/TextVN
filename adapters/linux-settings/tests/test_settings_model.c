@@ -13,6 +13,7 @@
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <sys/stat.h>
 #include <string.h>
 #include <unistd.h>
 
@@ -348,6 +349,59 @@ static void test_ui_fmt(void) {
     assert(tv_ui_fmt(out, 0, "x", NULL) == 0);
 }
 
+/* SETUP-OS: công cụ cài đặt bộ gõ Linux — dương (tìm đúng, ưu tiên theo gợi ý), âm (không có / không chạy được / thư mục), biên (PATH rỗng, `::`). */
+static void make_tool(const char *dir, const char *name, int mode) {
+    char path[600];
+    snprintf(path, sizeof path, "%s/%s", dir, name);
+    FILE *f = fopen(path, "w");
+    assert(f);
+    fputs("#!/bin/sh\n", f);
+    fclose(f);
+    chmod(path, (mode_t)mode);
+}
+
+static void test_pick_input_method_tool(void) {
+    char d1[] = "/tmp/tv-im-XXXXXX", d2[] = "/tmp/tv-im-XXXXXX";
+    assert(mkdtemp(d1) && mkdtemp(d2));
+    char path_env[1300];
+    snprintf(path_env, sizeof path_env, "%s:%s", d1, d2);
+    /* Âm: chưa có công cụ nào. */
+    assert(tv_pick_input_method_tool(path_env, NULL) == NULL);
+    /* Âm: có tệp nhưng không chạy được (không bit x) ⇒ bỏ qua. */
+    make_tool(d1, "ibus-setup", 0644);
+    assert(tv_pick_input_method_tool(path_env, NULL) == NULL);
+    /* Dương: có bit x ⇒ trả đường dẫn đầy đủ. */
+    make_tool(d1, "ibus-setup", 0755);
+    char *t = tv_pick_input_method_tool(path_env, NULL);
+    assert(t && strstr(t, "/ibus-setup") && strncmp(t, d1, strlen(d1)) == 0);
+    free(t);
+    /* Dương: cả hai có ⇒ mặc định IBus trước; gợi ý fcitx ⇒ Fcitx5 trước. */
+    make_tool(d2, "fcitx5-configtool", 0755);
+    t = tv_pick_input_method_tool(path_env, NULL);
+    assert(t && strstr(t, "ibus-setup"));
+    free(t);
+    t = tv_pick_input_method_tool(path_env, "@im=fcitx");
+    assert(t && strstr(t, "fcitx5-configtool"));
+    free(t);
+    /* Gợi ý fcitx nhưng chỉ có IBus ⇒ vẫn dùng IBus (không trả NULL). */
+    {
+        char p2[640];
+        snprintf(p2, sizeof p2, "%s/fcitx5-configtool", d2);
+        unlink(p2);
+    }
+    t = tv_pick_input_method_tool(path_env, "fcitx");
+    assert(t && strstr(t, "ibus-setup"));
+    free(t);
+    /* Biên: PATH rỗng/NULL ⇒ NULL; thư mục rỗng trong PATH (`::`) bị bỏ qua, không dò thư mục hiện tại. */
+    assert(tv_pick_input_method_tool(NULL, NULL) == NULL);
+    assert(tv_pick_input_method_tool("", NULL) == NULL);
+    char gap[700];
+    snprintf(gap, sizeof gap, "::%s::", d1);
+    t = tv_pick_input_method_tool(gap, NULL);
+    assert(t && strncmp(t, d1, strlen(d1)) == 0);
+    free(t);
+}
+
 int main(void) {
     assert(mkdtemp(g_dir));
     tv_paths p;
@@ -374,5 +428,6 @@ int main(void) {
     assert(system(cmd) == 0);
     printf("test_settings_model: OK\n");
     test_ui_fmt();
+    test_pick_input_method_tool();
     return 0;
 }

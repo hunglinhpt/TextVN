@@ -30,6 +30,9 @@ enum AppInfo {
 
     /// UI-HELP-2 — nút **Emoji** trong cửa sổ "Hướng dẫn" mở tài liệu toàn bộ emoji + shortcode (sinh từ danh mục).
     static let emojiGuideUrl = UiStrings.urlEmojiGuide
+    /// SETUP-OS: mở Cài đặt hệ thống › Bàn phím (từ đó vào "Nguồn nhập" để thêm TextVN). Mã cũ `com.apple.preference.keyboard`
+    /// vẫn được macOS 13+ chuyển hướng sang trang Bàn phím mới, nên một URL chạy cho mọi bản.
+    static let inputSourcesSettingsUrl = "x-apple.systempreferences:com.apple.preference.keyboard"
 
     static let helpTitle = UiStrings.titleHelp
     /// Ghép đoạn từ data/ui/strings.toml (cùng nguồn Windows/Linux; đoạn riêng macOS có hậu tố Mac).

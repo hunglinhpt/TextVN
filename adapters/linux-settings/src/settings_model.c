@@ -7,7 +7,10 @@
 #include "settings_model.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 #include "lc_compose.h"
 #include "textvn_ffi.h"
@@ -56,6 +59,34 @@ const char *const tv_about_text =
     TV_UI_ABOUT_DETAILS_2;
 
 const char *const tv_discussions_url = TV_UI_URL_DISCUSSIONS;
+
+char *tv_pick_input_method_tool(const char *path_env, const char *im_hint) {
+    if (!path_env || !*path_env) return NULL;
+    const char *order[2] = {"ibus-setup", "fcitx5-configtool"};
+    if (im_hint && strstr(im_hint, "fcitx")) {
+        order[0] = "fcitx5-configtool";
+        order[1] = "ibus-setup";
+    }
+    for (int i = 0; i < 2; i++) {
+        const char *cur = path_env;
+        while (*cur) {
+            const char *end = strchr(cur, ':');
+            size_t len = end ? (size_t)(end - cur) : strlen(cur);
+            if (len > 0) { /* thư mục rỗng = thư mục hiện tại: không tin */
+                size_t cap = len + 1 + strlen(order[i]) + 1;
+                char *full = (char *)malloc(cap);
+                if (!full) return NULL;
+                snprintf(full, cap, "%.*s/%s", (int)len, cur, order[i]);
+                struct stat st;
+                if (stat(full, &st) == 0 && S_ISREG(st.st_mode) && access(full, X_OK) == 0) return full;
+                free(full);
+            }
+            if (!end) break;
+            cur = end + 1;
+        }
+    }
+    return NULL;
+}
 
 /* Nút **Báo lỗi** mở đúng issue tracker (khác Thảo luận): cùng URL trên cả 3 OS —
  * khớp `<url type="bugtracker">` của AppStream metainfo. */
