@@ -4,6 +4,15 @@
 > **Mục đích (G3 — `../00-WORKFLOW.md`):** Ghi nhận các lỗi lập trình, công cụ, cú pháp, CI, git đã gặp và fix thành công.
 > ID dạng `E{n}` liền mạch, không xóa entry.
 
+## 0. Ánh xạ mã lỗi ↔ GitHub Issue (từ 2026-12-06)
+
+Mỗi lỗi **mới** có một issue trên GitHub (nhãn `bug`, tiêu đề `[E165] …`) để quản lý trạng thái và tiến độ: mở khi phát hiện,
+checklist tiến độ trong thân bài, đóng khi PR sửa (`Fixes #N`) được gộp. Ánh xạ nằm ở
+[`error-issues.tsv`](error-issues.tsv) (`mã<TAB>số-issue`, dùng chung cho mã `E`, `B`, `R`); gate `cargo xtask
+regression-index` (chạy trong `preflight`) báo đỏ nếu mã mới chưa có dòng. **Lỗi cũ miễn** — danh sách đóng băng ở
+`data/hygiene/error_codes_before_issues.txt`. Một số lỗi cũ vẫn có issue đóng nhãn `lịch sử lỗi` (tiêu đề `[E89] …`) do đợt đưa
+lịch sử lên GitHub; không cần ánh xạ.
+
 ## 1. Danh sách lỗi (E-IDs)
 
 | ID | Hiện tượng (dán nguyên thông báo lỗi) | Nguyên nhân | Fix |
