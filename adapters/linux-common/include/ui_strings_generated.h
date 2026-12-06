@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // == GENERATED FILE — KHÔNG SỬA TAY ==
-// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0x6ae614f6d66b8ead) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
+// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0xcad889c2b90e5313) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
 // Đổi chữ/cài đặt: sửa nguồn TOML rồi chạy lại `cargo xtask gen-ui`; `cargo xtask check-ui` (CI) fail nếu lệch.
 /* Chữ UI & mô hình cài đặt dùng chung Windows/Linux/macOS (G22). Macro chuỗi/giá trị
  * (vd `TV_UI_ABOUT_TAGLINE "\n\n" TV_UI_ABOUT_DETAILS_0`) — không thêm tệp .c vào build. */
@@ -384,6 +384,22 @@ static inline size_t tv_ui_fmt(char *out, size_t cap, const char *tpl, ...) {
 #define TV_UI_DIAG_SUMMARY_FINDINGS "Phát hiện:"
 
 #define TV_UI_DIAG_SUMMARY_COPIED_BODY "Đã chép tóm tắt (đã ẩn tên người dùng) vào clipboard — dán vào ô mô tả khi mở báo lỗi, rồi kéo thả tệp chẩn đoán vào."
+
+#define TV_UI_EMOJI_SEARCH_HINT "🔍 Gõ tìm emoji (cười, tim, fire, ok...)"
+
+#define TV_UI_EMOJI_FOOTER_ITEM ":{code}:  ·  Enter chèn · Tab đổi nhóm · Esc đóng"
+
+#define TV_UI_EMOJI_FOOTER_DEFAULT "Enter chèn · 1-9 chọn nhanh · Tab đổi nhóm · Esc đóng"
+
+#define TV_UI_EMOJI_NONE "Không tìm thấy emoji  ·  Esc đóng"
+
+#define TV_UI_EMOJI_FOOTER_CLICK_ITEM ":{code}:  ·  Click chèn · Chuột phải đóng"
+
+#define TV_UI_EMOJI_FOOTER_CLICK_DEFAULT "Bảng Emoji TextVN  ·  Click chèn · Chuột phải đóng"
+
+#define TV_UI_EMOJI_COPIED "Đã chép {glyph} — dán bằng {paste}"
+
+#define TV_UI_EMOJI_SEARCH_IDLE_WIN "Emoji (Esc đóng)"
 
 #define TV_UI_METHOD_VALUES_COUNT 4
 #define TV_UI_METHOD_VALUES_0 "telex"

@@ -1003,7 +1003,7 @@ pub(crate) mod win {
             &surface_brush,
         );
         let search_text = if state.query.is_empty() {
-            "🔍 Gõ tìm emoji (cười, tim, fire, ok...)".to_string()
+            crate::ui_strings_generated::EMOJI_SEARCH_HINT.to_string()
         } else {
             format!("🔍 {}", state.query)
         };
@@ -1134,11 +1134,11 @@ pub(crate) mod win {
             .and_then(|i| state.items.get(i))
             .or_else(|| state.selected_item());
         let footer_text = match active {
-            Some(it) => format!(
-                ":{}:  ·  Enter chèn · Tab đổi nhóm · Esc đóng",
-                it.shortcode
+            Some(it) => crate::ui_strings_generated::ui_fmt(
+                crate::ui_strings_generated::EMOJI_FOOTER_ITEM,
+                &[("code", &it.shortcode)],
             ),
-            None => "Không tìm thấy emoji  ·  Esc đóng".to_string(),
+            None => crate::ui_strings_generated::EMOJI_NONE.to_string(),
         };
         let footer_u16 = to_utf16(&footer_text);
         d2d.rt.DrawText(
@@ -1215,7 +1215,7 @@ pub(crate) mod win {
             bottom: (34 * dpi) / 96,
         };
         let mut q = to_utf16(if state.query.is_empty() {
-            "Emoji (Esc đóng)"
+            crate::ui_strings_generated::EMOJI_SEARCH_IDLE_WIN
         } else {
             &state.query
         });

@@ -56,7 +56,7 @@ static void eb_on_pick(GtkButton *b, gpointer ud) {
         gtk_clipboard_set_text(cb, g, -1);
 #endif
         char msg[160];
-        g_snprintf(msg, sizeof msg, "Đã chép %s — dán bằng Ctrl+V", g);
+        tv_ui_fmt(msg, sizeof msg, TV_UI_EMOJI_COPIED, "glyph", g, "paste", "Ctrl+V", NULL);
         gtk_label_set_text(GTK_LABEL(eb->status), msg);
     }
     eb_refresh(eb);

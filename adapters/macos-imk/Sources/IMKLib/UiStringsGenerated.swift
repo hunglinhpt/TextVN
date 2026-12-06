@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // == GENERATED FILE — KHÔNG SỬA TAY ==
-// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0x6ae614f6d66b8ead) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
+// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0xcad889c2b90e5313) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
 // Đổi chữ/cài đặt: sửa nguồn TOML rồi chạy lại `cargo xtask gen-ui`; `cargo xtask check-ui` (CI) fail nếu lệch.
 
 /// Chữ UI & mô hình cài đặt dùng chung Windows/Linux/macOS (G22) — chỉ NỘI DUNG; vẽ UI vẫn native.
@@ -361,6 +361,22 @@ enum UiStrings {
     static let diagSummaryFindings = "Phát hiện:"
 
     static let diagSummaryCopiedBody = "Đã chép tóm tắt (đã ẩn tên người dùng) vào clipboard — dán vào ô mô tả khi mở báo lỗi, rồi kéo thả tệp chẩn đoán vào."
+
+    static let emojiSearchHint = "🔍 Gõ tìm emoji (cười, tim, fire, ok...)"
+
+    static let emojiFooterItem = ":{code}:  ·  Enter chèn · Tab đổi nhóm · Esc đóng"
+
+    static let emojiFooterDefault = "Enter chèn · 1-9 chọn nhanh · Tab đổi nhóm · Esc đóng"
+
+    static let emojiNone = "Không tìm thấy emoji  ·  Esc đóng"
+
+    static let emojiFooterClickItem = ":{code}:  ·  Click chèn · Chuột phải đóng"
+
+    static let emojiFooterClickDefault = "Bảng Emoji TextVN  ·  Click chèn · Chuột phải đóng"
+
+    static let emojiCopied = "Đã chép {glyph} — dán bằng {paste}"
+
+    static let emojiSearchIdleWin = "Emoji (Esc đóng)"
 }
 
 struct UiSettingSpec: Equatable {

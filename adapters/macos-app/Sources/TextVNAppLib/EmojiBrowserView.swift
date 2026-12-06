@@ -164,7 +164,7 @@ final class EmojiBrowserModel: ObservableObject {
         let pb = NSPasteboard.general
         pb.clearContents()
         pb.setString(glyph, forType: .string)
-        status = "Đã chép \(glyph) — dán bằng ⌘V"
+        status = UiStrings.fmt(UiStrings.emojiCopied, ["glyph": glyph, "paste": "⌘V"])
         refresh()
     }
 

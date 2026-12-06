@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // == GENERATED FILE — KHÔNG SỬA TAY ==
-// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0x6ae614f6d66b8ead) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
+// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0xcad889c2b90e5313) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
 // Đổi chữ/cài đặt: sửa nguồn TOML rồi chạy lại `cargo xtask gen-ui`; `cargo xtask check-ui` (CI) fail nếu lệch.
 //! Chữ UI & mô hình cài đặt dùng chung Windows/Linux/macOS (G22) — chỉ NỘI DUNG; vẽ UI vẫn native.
 #![allow(dead_code)]
@@ -384,6 +384,22 @@ pub const DIAG_SUMMARY_FINDINGS: &str = "Phát hiện:";
 
 pub const DIAG_SUMMARY_COPIED_BODY: &str =
     "Đã chép tóm tắt (đã ẩn tên người dùng) vào clipboard — dán vào ô mô tả khi mở báo lỗi, rồi kéo thả tệp chẩn đoán vào.";
+
+pub const EMOJI_SEARCH_HINT: &str = "🔍 Gõ tìm emoji (cười, tim, fire, ok...)";
+
+pub const EMOJI_FOOTER_ITEM: &str = ":{code}:  ·  Enter chèn · Tab đổi nhóm · Esc đóng";
+
+pub const EMOJI_FOOTER_DEFAULT: &str = "Enter chèn · 1-9 chọn nhanh · Tab đổi nhóm · Esc đóng";
+
+pub const EMOJI_NONE: &str = "Không tìm thấy emoji  ·  Esc đóng";
+
+pub const EMOJI_FOOTER_CLICK_ITEM: &str = ":{code}:  ·  Click chèn · Chuột phải đóng";
+
+pub const EMOJI_FOOTER_CLICK_DEFAULT: &str = "Bảng Emoji TextVN  ·  Click chèn · Chuột phải đóng";
+
+pub const EMOJI_COPIED: &str = "Đã chép {glyph} — dán bằng {paste}";
+
+pub const EMOJI_SEARCH_IDLE_WIN: &str = "Emoji (Esc đóng)";
 
 pub const METHOD_VALUES: [&str; 4] = ["telex", "vni", "viqr", "simple_telex"];
 

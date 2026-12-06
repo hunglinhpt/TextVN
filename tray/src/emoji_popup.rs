@@ -966,7 +966,7 @@ mod win {
             bottom: k(BROWSER_HEIGHT - 2),
         };
         let _ = DrawTextW(hdc, &mut u, &mut cell, DT_LEFT | DT_WORDBREAK);
-        let mut d = encode_emoji_utf16(DOC_LABEL);
+        let mut d = encode_emoji_utf16(&doc_label());
         let mut dbtn = RECT {
             left: k(BROWSER_WIDTH - PAD_X - DOC_BTN_W),
             top: k(fy + 2),
@@ -983,7 +983,10 @@ mod win {
         let _ = DeleteObject(font.into());
     }
 
-    const DOC_LABEL: &str = "Tài liệu đầy đủ ↗";
+    /// Nhãn nút tài liệu: `Tài liệu đầy đủ` (danh mục) + mũi tên mở ngoài.
+    fn doc_label() -> String {
+        format!("{} ↗", ui::BTN_FULL_DOC)
+    }
 
     /// Chỉ mở URL `https://` bằng trình duyệt mặc định (không nhận chuỗi người dùng tự do).
     fn open_url_https(url: &str) {
@@ -1263,7 +1266,7 @@ mod win {
                 DWRITE_MEASURING_MODE_NATURAL,
             );
             d2d.rt.DrawText(
-                &encode_emoji_utf16(DOC_LABEL),
+                &encode_emoji_utf16(&doc_label()),
                 &d2d.small_fmt,
                 &D2D_RECT_F {
                     left: (width - PAD_X - DOC_BTN_W) as f32,
@@ -1277,8 +1280,8 @@ mod win {
             );
         } else {
             let footer = match state.hovered.and_then(|i| state.picker.items().get(i)) {
-                Some(it) => format!(":{}:  ·  Click chèn · Chuột phải đóng", it.shortcode),
-                None => "Bảng Emoji TextVN  ·  Click chèn · Chuột phải đóng".to_string(),
+                Some(it) => ui::ui_fmt(ui::EMOJI_FOOTER_CLICK_ITEM, &[("code", &it.shortcode)]),
+                None => ui::EMOJI_FOOTER_CLICK_DEFAULT.to_string(),
             };
             d2d.rt.DrawText(
                 &encode_emoji_utf16(&footer),

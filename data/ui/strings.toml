@@ -790,3 +790,37 @@ vi = "Phát hiện:"
 [[string]]
 id = "diag_summary_copied_body"
 vi = "Đã chép tóm tắt (đã ẩn tên người dùng) vào clipboard — dán vào ô mô tả khi mở báo lỗi, rồi kéo thả tệp chẩn đoán vào."
+
+# --- U-6: bảng Emoji ---
+
+[[string]]
+id = "emoji_search_hint"
+vi = "🔍 Gõ tìm emoji (cười, tim, fire, ok...)"
+
+[[string]]
+id = "emoji_footer_item"
+vi = ":{code}:  ·  Enter chèn · Tab đổi nhóm · Esc đóng"
+
+[[string]]
+id = "emoji_footer_default"
+vi = "Enter chèn · 1-9 chọn nhanh · Tab đổi nhóm · Esc đóng"
+
+[[string]]
+id = "emoji_none"
+vi = "Không tìm thấy emoji  ·  Esc đóng"
+
+[[string]]
+id = "emoji_footer_click_item"
+vi = ":{code}:  ·  Click chèn · Chuột phải đóng"
+
+[[string]]
+id = "emoji_footer_click_default"
+vi = "Bảng Emoji TextVN  ·  Click chèn · Chuột phải đóng"
+
+[[string]]
+id = "emoji_copied"
+vi = "Đã chép {glyph} — dán bằng {paste}"
+
+[[string]]
+id = "emoji_search_idle_win"
+vi = "Emoji (Esc đóng)"
