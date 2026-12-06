@@ -530,7 +530,6 @@ cấu hình trong %APPDATA%\\TextVN được giữ lại.");
 #[cfg(not(windows))]
 fn uninstall(_ipc: &crate::ipc_server::IpcServer) {}
 
-#[cfg(windows)]
 /// Nhãn mục bật/tắt có trạng thái: `Trợ lý ngữ pháp (Đang bật)` — mẫu chữ lấy từ `data/ui/strings.toml`.
 fn state_label(name: &str, on: bool) -> String {
     crate::ui_strings_generated::ui_fmt(
@@ -543,6 +542,7 @@ fn state_label(name: &str, on: bool) -> String {
     )
 }
 
+#[cfg(windows)]
 fn add_radio_menu_item(menu: HMENU, label: &str, id: u32, checked: bool) {
     let mut flags = MF_STRING;
     if checked {

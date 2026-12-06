@@ -1280,7 +1280,7 @@ mod win {
             );
         } else {
             let footer = match state.hovered.and_then(|i| state.picker.items().get(i)) {
-                Some(it) => ui::ui_fmt(ui::EMOJI_FOOTER_CLICK_ITEM, &[("code", &it.shortcode)]),
+                Some(it) => ui::ui_fmt(ui::EMOJI_FOOTER_CLICK_ITEM, &[("code", it.shortcode)]),
                 None => ui::EMOJI_FOOTER_CLICK_DEFAULT.to_string(),
             };
             d2d.rt.DrawText(
