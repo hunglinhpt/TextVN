@@ -25,3 +25,15 @@ báo xung đột/chưa bật TSF, hỏi dành Ctrl+Shift, đã có bản chạy)
 - **Không chuyển:** `payload thiếu TextVN.exe` (lỗi `io::Error` nội bộ, không hiện cho người dùng), các dòng `store_log(...)`/nhật ký (đã bị bộ
   đếm tính nhưng không phải chữ giao diện — để dọn cuối cùng ở lô nhật ký).
 - Test: `package_bootstrap::tests::u9b_b_thong_bao_tu_danh_muc` (dương thay chỗ giữ; âm không `{`/CR; biên tham số rỗng); đột biến `{path}` → `{pth}` ⇒ đỏ.
+
+## Lô C — trợ lý, Math, nhắc cập nhật, hộp gỡ cài đặt (Windows)
+
+21 chuỗi mới (`assist_*`, `overlay_summary_*`, `conflict_*`, `diag_report_tail_win`, `toast_math_*`, `math_mode_*`, `upgrade_*`,
+`uninstall_{store,portable}_ask_win`): `tray/src/{assist,conflict_notice,diag_summary,ipc_server,lib,menu}.rs` và
+`adapters/windows-tsf/src/{assist,overlay}.rs`. Chữ giữ nguyên từng ký tự; hộp gỡ cài đặt xuống dòng bằng `\n` (MessageBox hiểu LF).
+Đuôi "(+N lỗi khác)" dùng chung một mục cho khay và lớp phủ TSF (G22) — khoảng trắng đứng trước do mã gọi thêm.
+
+- Test: `assist::tests::u9b_c_toast_tu_danh_muc`, `conflict_notice::tests::u9b_c_balloon_tu_danh_muc`,
+  `tests::u9b_c_nhac_nang_cap_tu_danh_muc` (dương thay chỗ giữ; âm không sót `{`; biên 1 xung đột không có đuôi, tham số rỗng).
+  Đột biến `{n}` → `{x}` ⇒ test đỏ.
+- **Đổi nhỏ có chủ ý:** toast bật Math & Science đổi "gõ `a, \can…" thành "phím dấu nháy ngược rồi a, \can…" — cổng `e160` cấm backtick trong chữ giao diện (Markdown thô); nghĩa không đổi, khớp bài Math & Science.

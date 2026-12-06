@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // == GENERATED FILE — KHÔNG SỬA TAY ==
-// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0x5ad3d35361a7f45e) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
+// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0x66737b2b827e4157) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
 // Đổi chữ/cài đặt: sửa nguồn TOML rồi chạy lại `cargo xtask gen-ui`; `cargo xtask check-ui` (CI) fail nếu lệch.
 
 /// Chữ UI & mô hình cài đặt dùng chung Windows/Linux/macOS (G22) — chỉ NỘI DUNG; vẽ UI vẫn native.
@@ -609,6 +609,48 @@ enum UiStrings {
     static let btnSetupMac = "Bật trong Nguồn nhập"
 
     static let tipSetupMac = "Mở Cài đặt hệ thống › Bàn phím › Nguồn nhập để thêm TextVN (dùng khi chưa gõ được)"
+
+    static let assistAutofixedWin = "Đã tự sửa {n} lỗi."
+
+    static let assistMoreIssuesWin = "(+{n} lỗi khác)"
+
+    static let assistAutofixedSentenceWin = "Đã tự sửa {n} lỗi trong câu (Ctrl+Z để hoàn tác trong 5 giây)"
+
+    static let overlaySummaryMoreWin = "{total} lỗi trong câu vừa gõ (+{hidden} đoạn khác)"
+
+    static let overlaySummaryNWin = "{total} lỗi trong câu vừa gõ"
+
+    static let overlaySummaryOneWin = "1 lỗi trong câu vừa gõ"
+
+    static let conflictMoreWin = "(+{n} xung đột khác)"
+
+    static let conflictTailWin = " — có thể gây lặp chữ/mất dấu. Thoát bộ gõ cũ; chi tiết: chuột phải TextVN › Chẩn đoán & xuất log."
+
+    static let diagReportTailWin = "\nMô tả lỗi: \nỨng dụng đang gõ: \nKết quả mong đợi: \n"
+
+    static let toastMathTitleWin = "TextVN Math"
+
+    static let toastMathOnHintWin = "Math & Science: Đã bật (phím dấu nháy ngược rồi a, \\can, =2+3=)"
+
+    static let toastMathOffWin = "Math & Science: Đã tắt"
+
+    static let mathModeAutoWin = "Tự động theo ứng dụng"
+
+    static let mathModeNormalWin = "Unicode trực tiếp (α, √)"
+
+    static let mathModeLatexWin = "LaTeX (\\alpha, \\frac{}{})"
+
+    static let mathModeUnicodemathWin = "Word Equation (UnicodeMath)"
+
+    static let mathModeToastWin = "Chế độ công thức: {label}"
+
+    static let upgradeTitleWin = "TextVN đã cập nhật lên {current}"
+
+    static let upgradeBodyWin = "Mở lại các ứng dụng đang mở (Zalo, VS Code, Word…) để dùng bản mới — ứng dụng mở trước khi cập nhật vẫn chạy bộ gõ bản {previous}."
+
+    static let uninstallStoreAskWin = "Đây là bản TextVN từ Microsoft Store.\n\nGỡ đăng ký bộ gõ TextVN khỏi Windows, dọn các tệp TextVN đã chép ra ngoài gói và thoát? Sau đó Cài đặt › Ứng dụng sẽ mở để bạn gỡ TextVN. Cấu hình trong %APPDATA%\\TextVN được giữ lại."
+
+    static let uninstallPortableAskWin = "Đây là bản TextVN chạy ngay (portable).\n\nGỡ đăng ký bộ gõ TextVN khỏi Windows và thoát? Sau đó bạn có thể xoá thư mục; cấu hình trong %APPDATA%\\TextVN được giữ lại."
 }
 
 struct UiSettingSpec: Equatable {

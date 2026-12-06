@@ -88,7 +88,7 @@ pub fn build_issue_summary(
             s.push('\n');
         }
     }
-    s.push_str("\nMô tả lỗi: \nỨng dụng đang gõ: \nKết quả mong đợi: \n");
+    s.push_str(crate::ui_strings_generated::DIAG_REPORT_TAIL_WIN);
     redact_user_tokens(&s, user_tokens)
 }
 

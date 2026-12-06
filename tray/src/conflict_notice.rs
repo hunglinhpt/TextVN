@@ -70,11 +70,17 @@ pub fn should_notify(previous_marker: Option<&str>, summary: &ConflictSummary) -
 pub fn balloon_text(summary: &ConflictSummary) -> String {
     let first = summary.messages.first().map(String::as_str).unwrap_or("");
     let more = if summary.messages.len() > 1 {
-        format!(" (+{} xung đột khác)", summary.messages.len() - 1)
+        format!(
+            " {}",
+            crate::ui_strings_generated::ui_fmt(
+                crate::ui_strings_generated::CONFLICT_MORE_WIN,
+                &[("n", &(summary.messages.len() - 1).to_string())],
+            )
+        )
     } else {
         String::new()
     };
-    let tail = " — có thể gây lặp chữ/mất dấu. Thoát bộ gõ cũ; chi tiết: chuột phải TextVN › Chẩn đoán & xuất log.";
+    let tail = crate::ui_strings_generated::CONFLICT_TAIL_WIN;
     // Cắt phần thông điệp (không cắt hướng dẫn ở cuối) để vừa 250 ký tự.
     let budget = 250usize.saturating_sub(more.chars().count() + tail.chars().count());
     let mut head: String = first.chars().take(budget).collect();
@@ -95,6 +101,26 @@ mod tests {
       {"code":"W_CONFLICT_VI_IME","severity":"warning","category":"conflict","message":"Phát hiện bộ gõ tiếng Việt khác trên Windows: UniKey (startup)","suggestion":"y"},
       {"code":"E_TSF_UNREGISTERED","severity":"error","category":"runtime","message":"m","suggestion":"s"}
     ]}"#;
+
+    /// U-9b lô C: đuôi "(+N xung đột khác)" + hướng dẫn lấy từ danh mục; một xung đột thì không có đuôi "+N".
+    #[test]
+    fn u9b_c_balloon_tu_danh_muc() {
+        let one = ConflictSummary {
+            signature: "s".into(),
+            messages: vec!["A".into()],
+        };
+        let t1 = balloon_text(&one);
+        assert!(t1.starts_with("A — có thể gây lặp chữ"), "{t1}");
+        assert!(!t1.contains("(+"), "{t1}");
+        let three = ConflictSummary {
+            signature: "s".into(),
+            messages: vec!["A".into(), "B".into(), "C".into()],
+        };
+        let t3 = balloon_text(&three);
+        assert!(t3.starts_with("A (+2 xung đột khác) — "), "{t3}");
+        assert!(!t3.contains('{'), "{t3}");
+        assert!(t3.chars().count() <= 255);
+    }
 
     #[test]
     fn e70_summarize_keeps_only_conflicts_and_skips_ctrl_shift() {

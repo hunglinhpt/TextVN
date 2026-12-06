@@ -96,7 +96,10 @@ pub fn toast_text(issues: &[AssistIssue], auto_fixed: u32) -> Option<(String, St
     }
     let mut body = String::new();
     if auto_fixed > 0 {
-        body.push_str(&format!("Đã tự sửa {auto_fixed} lỗi."));
+        body.push_str(&crate::ui_strings_generated::ui_fmt(
+            crate::ui_strings_generated::ASSIST_AUTOFIXED_WIN,
+            &[("n", &auto_fixed.to_string())],
+        ));
         if !issues.is_empty() {
             body.push(' ');
         }
@@ -105,7 +108,11 @@ pub fn toast_text(issues: &[AssistIssue], auto_fixed: u32) -> Option<(String, St
         body.push_str(&first.message);
         let extra = issues.len() - 1;
         if extra > 0 {
-            body.push_str(&format!(" (+{extra} lỗi khác)"));
+            body.push(' ');
+            body.push_str(&crate::ui_strings_generated::ui_fmt(
+                crate::ui_strings_generated::ASSIST_MORE_ISSUES_WIN,
+                &[("n", &extra.to_string())],
+            ));
         }
     }
     Some((
@@ -185,6 +192,19 @@ pub fn notify_report(svc: &SvcManager, issues: &[AssistIssue], auto_fixed: u32) 
 mod tests {
     use super::*;
     use textvn_config::{AssistAutoFix, AssistMode};
+
+    /// U-9b lô C: câu toast lấy từ danh mục, thay đúng chỗ giữ `{n}` (dương/âm/biên).
+    #[test]
+    fn u9b_c_toast_tu_danh_muc() {
+        // Dương: tự sửa 3 lỗi + 1 lỗi còn lại.
+        let (_, body) = toast_text(&[issue("Từ bất thường")], 3).unwrap();
+        assert_eq!(body, "Đã tự sửa 3 lỗi. Từ bất thường");
+        // Biên: thêm 2 lỗi khác ⇒ đuôi "(+2 lỗi khác)", chỗ giữ không còn sót.
+        let (_, body) = toast_text(&[issue("a"), issue("b"), issue("c")], 0).unwrap();
+        assert_eq!(body, "a (+2 lỗi khác)");
+        // Âm: không còn `{` nào trong chữ hiển thị.
+        assert!(!body.contains('{') && !body.contains('}'));
+    }
 
     fn issue(message: &str) -> AssistIssue {
         AssistIssue {
