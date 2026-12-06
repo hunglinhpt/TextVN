@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // == GENERATED FILE — KHÔNG SỬA TAY ==
-// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0x5d0f4f0dff477302) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
+// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0x0acec6c58b80f455) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
 // Đổi chữ/cài đặt: sửa nguồn TOML rồi chạy lại `cargo xtask gen-ui`; `cargo xtask check-ui` (CI) fail nếu lệch.
 
 /// Chữ UI & mô hình cài đặt dùng chung Windows/Linux/macOS (G22) — chỉ NỘI DUNG; vẽ UI vẫn native.
@@ -297,6 +297,54 @@ enum UiStrings {
     static let hintEnglishWords = "Mỗi dòng một từ tiếng Anh bạn muốn TextVN GIỮ NGUYÊN (ví dụ: text, list, cowork).\nDòng bắt đầu bằng # là ghi chú. Chỉ chữ cái a–z, tối đa 15 ký tự."
 
     static let hintEnglishWordsMac = "Mỗi mục là một từ bạn muốn TextVN giữ nguyên (ví dụ: text, list, cowork)."
+
+    static let menuStateOn = "{name} (Đang bật)"
+
+    static let menuStateOff = "{name} (Đang tắt)"
+
+    static let menuToggleVi = "Bật gõ tiếng Việt"
+
+    static let menuDiacritic = "Kiểu bỏ dấu"
+
+    static let menuViForApp = "Bật tiếng Việt cho {app}"
+
+    static let menuViForAppGlobalOff = "Bật tiếng Việt cho {app} (đang tắt toàn cục)"
+
+    static let menuCharset = "Bảng mã"
+
+    static let langVi = "Tiếng Việt"
+
+    static let langEn = "Tiếng Anh"
+
+    static let menuToggleTipLinux = "Bật/tắt tiếng Việt (Ctrl+Shift hoặc Ctrl+Shift+Space)"
+
+    static let menuSettingsLinux = "Cài đặt TextVN…"
+
+    static let tipSettingsLinux = "Mở bảng điều khiển TextVN"
+
+    static let tipEmojiBrowserLinux = "Mở toàn bộ emoji theo nhóm (10×7) + khung chi tiết"
+
+    static let tipModeViLinux = "Tiếng Việt (bấm để tắt)"
+
+    static let tipModeEnLinux = "Tiếng Anh (bấm để bật)"
+
+    static let menuQuit = "Thoát TextVN"
+
+    static let menuHealthWin = "Sức khỏe / Trạng thái"
+
+    static let menuHealthMac = "Sức khỏe hệ thống..."
+
+    static let menuClients = "Clients kết nối: {n}"
+
+    static let menuVersion = "Phiên bản: {version}"
+
+    static let menuEmojiPickerWin = "Bảng Emoji (Ctrl+Alt+E)"
+
+    static let menuEmojiBrowser = "Bảng Emoji đầy đủ..."
+
+    static let tipTrayViWin = "TextVN - Tiếng Việt [V] (Tím)"
+
+    static let tipTrayEnWin = "TextVN - English [E] (Xanh)"
 }
 
 struct UiSettingSpec: Equatable {

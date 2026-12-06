@@ -232,7 +232,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, IpcServerDelega
     private func populate(_ menu: NSMenu) {
         // 1. Bật/Tắt tiếng Việt
         let toggleItem = NSMenuItem(
-            title: isVietnameseMode ? "✓ Tiếng Việt" : "  Tiếng Anh",
+            title: isVietnameseMode ? "✓ " + UiStrings.langVi : "  " + UiStrings.langEn,
             action: #selector(toggleVietnameseMode),
             keyEquivalent: ""
         )
@@ -260,13 +260,13 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, IpcServerDelega
         menu.addItem(methodItem)
 
         // 3. Bảng mã (Submenu)
-        let charsetItem = NSMenuItem(title: "Bảng mã", action: nil, keyEquivalent: "")
-        let charsetMenu = NSMenu(title: "Bảng mã")
+        let charsetItem = NSMenuItem(title: UiStrings.menuCharset, action: nil, keyEquivalent: "")
+        let charsetMenu = NSMenu(title: UiStrings.menuCharset)
         let charsets = [
-            ("1. Unicode dựng sẵn", "unicode_precomposed"),
-            ("2. TCVN3 (ABC)", "tcvn3"),
-            ("3. VNI Windows", "vni_windows"),
-            ("4. Unicode tổ hợp", "unicode_decomposed")
+            (UiStrings.charsetLabels[0], "unicode_precomposed"),
+            (UiStrings.charsetLabels[2], "tcvn3"),
+            (UiStrings.charsetLabels[3], "vni_windows"),
+            (UiStrings.charsetLabels[1], "unicode_decomposed")
         ]
         for (name, id) in charsets {
             let cItem = NSMenuItem(title: name, action: #selector(selectCharset(_:)), keyEquivalent: "")
@@ -279,8 +279,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, IpcServerDelega
         menu.addItem(charsetItem)
 
         // 4. Dấu (Submenu) — nhãn khớp ui-spec §2 (Dấu mới/Dấu cũ — F3-8).
-        let diacriticItem = NSMenuItem(title: "Dấu", action: nil, keyEquivalent: "")
-        let diacriticMenu = NSMenu(title: "Dấu")
+        let diacriticItem = NSMenuItem(title: UiStrings.menuDiacritic, action: nil, keyEquivalent: "")
+        let diacriticMenu = NSMenu(title: UiStrings.menuDiacritic)
         let diacritics = [
             (UiStrings.radioDiacriticNew, "new"),
             (UiStrings.radioDiacriticOld, "old")
@@ -308,7 +308,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, IpcServerDelega
 
         // 6. App đang gõ + bật/tắt riêng cho app đó (state per-app — F3-8).
         let appItem = NSMenuItem(
-            title: "Bật tiếng Việt cho \(lastFrontAppName)",
+            title: UiStrings.fmt(UiStrings.menuViForApp, ["app": lastFrontAppName]),
             action: #selector(toggleFrontApp),
             keyEquivalent: ""
         )
@@ -331,7 +331,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, IpcServerDelega
 
         // 6c. EMOJI-6e: Bảng Emoji đầy đủ (toàn bộ nhóm + khung chi tiết + tài liệu).
         let emojiBrowserItem = NSMenuItem(
-            title: "Bảng Emoji đầy đủ...",
+            title: UiStrings.menuEmojiBrowser,
             action: #selector(openEmojiBrowser),
             keyEquivalent: ""
         )
@@ -349,7 +349,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, IpcServerDelega
         menu.addItem(diagItem)
 
         // 8. Sức khỏe
-        let healthItem = NSMenuItem(title: "Sức khỏe hệ thống...", action: #selector(showHealth), keyEquivalent: "")
+        let healthItem = NSMenuItem(title: UiStrings.menuHealthMac, action: #selector(showHealth), keyEquivalent: "")
         healthItem.target = self
         menu.addItem(healthItem)
         menu.addItem(NSMenuItem.separator())
@@ -366,7 +366,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, IpcServerDelega
         menu.addItem(NSMenuItem.separator())
 
         // 11. Thoát
-        let quitItem = NSMenuItem(title: "Thoát TextVN", action: #selector(quitApp), keyEquivalent: "q")
+        let quitItem = NSMenuItem(title: UiStrings.menuQuit, action: #selector(quitApp), keyEquivalent: "q")
         quitItem.target = self
         menu.addItem(quitItem)
     }

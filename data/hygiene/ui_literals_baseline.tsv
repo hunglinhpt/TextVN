@@ -2,10 +2,10 @@
 # theo thư mục (chưa chuyển sang data/ui/strings.toml). Sinh bằng `cargo xtask ui-literals --write-baseline`;
 # CHỈ được giảm.
 adapters/linux-common/src	2
-adapters/linux-fcitx5/src	6
-adapters/linux-ibus/src	7
+adapters/linux-fcitx5/src	0
+adapters/linux-ibus/src	0
 adapters/linux-settings/src	47
-adapters/macos-app/Sources	102
+adapters/macos-app/Sources	90
 adapters/macos-imk/Sources	9
 adapters/windows-tsf/src	54
-tray/src	210
+tray/src	192

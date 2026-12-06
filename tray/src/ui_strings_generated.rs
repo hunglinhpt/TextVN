@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // == GENERATED FILE — KHÔNG SỬA TAY ==
-// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0x5d0f4f0dff477302) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
+// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0x0acec6c58b80f455) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
 // Đổi chữ/cài đặt: sửa nguồn TOML rồi chạy lại `cargo xtask gen-ui`; `cargo xtask check-ui` (CI) fail nếu lệch.
 //! Chữ UI & mô hình cài đặt dùng chung Windows/Linux/macOS (G22) — chỉ NỘI DUNG; vẽ UI vẫn native.
 #![allow(dead_code)]
@@ -317,6 +317,54 @@ pub const HINT_ENGLISH_WORDS: &str =
 
 pub const HINT_ENGLISH_WORDS_MAC: &str =
     "Mỗi mục là một từ bạn muốn TextVN giữ nguyên (ví dụ: text, list, cowork).";
+
+pub const MENU_STATE_ON: &str = "{name} (Đang bật)";
+
+pub const MENU_STATE_OFF: &str = "{name} (Đang tắt)";
+
+pub const MENU_TOGGLE_VI: &str = "Bật gõ tiếng Việt";
+
+pub const MENU_DIACRITIC: &str = "Kiểu bỏ dấu";
+
+pub const MENU_VI_FOR_APP: &str = "Bật tiếng Việt cho {app}";
+
+pub const MENU_VI_FOR_APP_GLOBAL_OFF: &str = "Bật tiếng Việt cho {app} (đang tắt toàn cục)";
+
+pub const MENU_CHARSET: &str = "Bảng mã";
+
+pub const LANG_VI: &str = "Tiếng Việt";
+
+pub const LANG_EN: &str = "Tiếng Anh";
+
+pub const MENU_TOGGLE_TIP_LINUX: &str = "Bật/tắt tiếng Việt (Ctrl+Shift hoặc Ctrl+Shift+Space)";
+
+pub const MENU_SETTINGS_LINUX: &str = "Cài đặt TextVN…";
+
+pub const TIP_SETTINGS_LINUX: &str = "Mở bảng điều khiển TextVN";
+
+pub const TIP_EMOJI_BROWSER_LINUX: &str = "Mở toàn bộ emoji theo nhóm (10×7) + khung chi tiết";
+
+pub const TIP_MODE_VI_LINUX: &str = "Tiếng Việt (bấm để tắt)";
+
+pub const TIP_MODE_EN_LINUX: &str = "Tiếng Anh (bấm để bật)";
+
+pub const MENU_QUIT: &str = "Thoát TextVN";
+
+pub const MENU_HEALTH_WIN: &str = "Sức khỏe / Trạng thái";
+
+pub const MENU_HEALTH_MAC: &str = "Sức khỏe hệ thống...";
+
+pub const MENU_CLIENTS: &str = "Clients kết nối: {n}";
+
+pub const MENU_VERSION: &str = "Phiên bản: {version}";
+
+pub const MENU_EMOJI_PICKER_WIN: &str = "Bảng Emoji (Ctrl+Alt+E)";
+
+pub const MENU_EMOJI_BROWSER: &str = "Bảng Emoji đầy đủ...";
+
+pub const TIP_TRAY_VI_WIN: &str = "TextVN - Tiếng Việt [V] (Tím)";
+
+pub const TIP_TRAY_EN_WIN: &str = "TextVN - English [E] (Xanh)";
 
 pub const METHOD_VALUES: [&str; 4] = ["telex", "vni", "viqr", "simple_telex"];
 

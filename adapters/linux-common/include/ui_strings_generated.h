@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // == GENERATED FILE — KHÔNG SỬA TAY ==
-// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0x5d0f4f0dff477302) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
+// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0x0acec6c58b80f455) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
 // Đổi chữ/cài đặt: sửa nguồn TOML rồi chạy lại `cargo xtask gen-ui`; `cargo xtask check-ui` (CI) fail nếu lệch.
 /* Chữ UI & mô hình cài đặt dùng chung Windows/Linux/macOS (G22). Macro chuỗi/giá trị
  * (vd `TV_UI_ABOUT_TAGLINE "\n\n" TV_UI_ABOUT_DETAILS_0`) — không thêm tệp .c vào build. */
@@ -320,6 +320,54 @@ static inline size_t tv_ui_fmt(char *out, size_t cap, const char *tpl, ...) {
 #define TV_UI_HINT_ENGLISH_WORDS "Mỗi dòng một từ tiếng Anh bạn muốn TextVN GIỮ NGUYÊN (ví dụ: text, list, cowork).\nDòng bắt đầu bằng # là ghi chú. Chỉ chữ cái a–z, tối đa 15 ký tự."
 
 #define TV_UI_HINT_ENGLISH_WORDS_MAC "Mỗi mục là một từ bạn muốn TextVN giữ nguyên (ví dụ: text, list, cowork)."
+
+#define TV_UI_MENU_STATE_ON "{name} (Đang bật)"
+
+#define TV_UI_MENU_STATE_OFF "{name} (Đang tắt)"
+
+#define TV_UI_MENU_TOGGLE_VI "Bật gõ tiếng Việt"
+
+#define TV_UI_MENU_DIACRITIC "Kiểu bỏ dấu"
+
+#define TV_UI_MENU_VI_FOR_APP "Bật tiếng Việt cho {app}"
+
+#define TV_UI_MENU_VI_FOR_APP_GLOBAL_OFF "Bật tiếng Việt cho {app} (đang tắt toàn cục)"
+
+#define TV_UI_MENU_CHARSET "Bảng mã"
+
+#define TV_UI_LANG_VI "Tiếng Việt"
+
+#define TV_UI_LANG_EN "Tiếng Anh"
+
+#define TV_UI_MENU_TOGGLE_TIP_LINUX "Bật/tắt tiếng Việt (Ctrl+Shift hoặc Ctrl+Shift+Space)"
+
+#define TV_UI_MENU_SETTINGS_LINUX "Cài đặt TextVN…"
+
+#define TV_UI_TIP_SETTINGS_LINUX "Mở bảng điều khiển TextVN"
+
+#define TV_UI_TIP_EMOJI_BROWSER_LINUX "Mở toàn bộ emoji theo nhóm (10×7) + khung chi tiết"
+
+#define TV_UI_TIP_MODE_VI_LINUX "Tiếng Việt (bấm để tắt)"
+
+#define TV_UI_TIP_MODE_EN_LINUX "Tiếng Anh (bấm để bật)"
+
+#define TV_UI_MENU_QUIT "Thoát TextVN"
+
+#define TV_UI_MENU_HEALTH_WIN "Sức khỏe / Trạng thái"
+
+#define TV_UI_MENU_HEALTH_MAC "Sức khỏe hệ thống..."
+
+#define TV_UI_MENU_CLIENTS "Clients kết nối: {n}"
+
+#define TV_UI_MENU_VERSION "Phiên bản: {version}"
+
+#define TV_UI_MENU_EMOJI_PICKER_WIN "Bảng Emoji (Ctrl+Alt+E)"
+
+#define TV_UI_MENU_EMOJI_BROWSER "Bảng Emoji đầy đủ..."
+
+#define TV_UI_TIP_TRAY_VI_WIN "TextVN - Tiếng Việt [V] (Tím)"
+
+#define TV_UI_TIP_TRAY_EN_WIN "TextVN - English [E] (Xanh)"
 
 #define TV_UI_METHOD_VALUES_COUNT 4
 #define TV_UI_METHOD_VALUES_0 "telex"

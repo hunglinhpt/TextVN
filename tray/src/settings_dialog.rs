@@ -2949,6 +2949,7 @@ mod tests {
             (ug::BTN_DISCUSS, "btn_discuss"),
             (ug::BTN_REPORT_BUG, "btn_report_bug"),
             (ug::BTN_DIAG, "btn_diag"),
+            (ug::MENU_DIAG_DOTS, "menu_diag_dots"),
             (ug::BTN_OPEN_ZIP_DIR, "btn_open_zip_dir"),
         ];
         let id = IDS.iter().find(|(t, _)| *t == text).map(|(_, i)| *i);
@@ -3466,7 +3467,7 @@ mod tests {
             ("Linux Fcitx5 menu", linux_fcitx5),
         ] {
             assert!(
-                has_label(src, ug::BTN_DIAG),
+                has_label(src, ug::MENU_DIAG_DOTS),
                 "{target} thiếu mục Chẩn đoán & xuất log ở menu khay"
             );
         }

@@ -658,3 +658,101 @@ vi = "Mỗi dòng một từ tiếng Anh bạn muốn TextVN GIỮ NGUYÊN (ví 
 [[string]]
 id = "hint_english_words_mac"
 vi = "Mỗi mục là một từ bạn muốn TextVN giữ nguyên (ví dụ: text, list, cowork)."
+
+# --- U-4: menu khay / thanh menu / IBus / Fcitx5 ---
+
+[[string]]
+id = "menu_state_on"
+vi = "{name} (Đang bật)"
+
+[[string]]
+id = "menu_state_off"
+vi = "{name} (Đang tắt)"
+
+[[string]]
+id = "menu_toggle_vi"
+vi = "Bật gõ tiếng Việt"
+
+[[string]]
+id = "menu_diacritic"
+vi = "Kiểu bỏ dấu"
+
+[[string]]
+id = "menu_vi_for_app"
+vi = "Bật tiếng Việt cho {app}"
+
+[[string]]
+id = "menu_vi_for_app_global_off"
+vi = "Bật tiếng Việt cho {app} (đang tắt toàn cục)"
+
+[[string]]
+id = "menu_charset"
+vi = "Bảng mã"
+
+[[string]]
+id = "lang_vi"
+vi = "Tiếng Việt"
+
+[[string]]
+id = "lang_en"
+vi = "Tiếng Anh"
+
+[[string]]
+id = "menu_toggle_tip_linux"
+vi = "Bật/tắt tiếng Việt (Ctrl+Shift hoặc Ctrl+Shift+Space)"
+
+[[string]]
+id = "menu_settings_linux"
+vi = "Cài đặt TextVN…"
+
+[[string]]
+id = "tip_settings_linux"
+vi = "Mở bảng điều khiển TextVN"
+
+[[string]]
+id = "tip_emoji_browser_linux"
+vi = "Mở toàn bộ emoji theo nhóm (10×7) + khung chi tiết"
+
+[[string]]
+id = "tip_mode_vi_linux"
+vi = "Tiếng Việt (bấm để tắt)"
+
+[[string]]
+id = "tip_mode_en_linux"
+vi = "Tiếng Anh (bấm để bật)"
+
+[[string]]
+id = "menu_quit"
+vi = "Thoát TextVN"
+
+[[string]]
+id = "menu_health_win"
+vi = "Sức khỏe / Trạng thái"
+
+[[string]]
+id = "menu_health_mac"
+vi = "Sức khỏe hệ thống..."
+
+[[string]]
+id = "menu_clients"
+vi = "Clients kết nối: {n}"
+
+[[string]]
+id = "menu_version"
+vi = "Phiên bản: {version}"
+
+[[string]]
+id = "menu_emoji_picker_win"
+vi = "Bảng Emoji (Ctrl+Alt+E)"
+
+[[string]]
+id = "menu_emoji_browser"
+vi = "Bảng Emoji đầy đủ..."
+
+[[string]]
+id = "tip_tray_vi_win"
+vi = "TextVN - Tiếng Việt [V] (Tím)"
+
+[[string]]
+id = "tip_tray_en_win"
+vi = "TextVN - English [E] (Xanh)"
