@@ -683,6 +683,51 @@ pub fn cli(args: &[String]) -> Result<(), String> {
     check(&root, &codes, &path)
 }
 
+/// Ánh xạ mã lỗi → GitHub Issue (chủ repo 2026-12-06: mỗi lỗi MỚI phải có issue để quản lý trạng thái/tiến độ).
+const ISSUES_TSV: &str = "docs/specs/error-issues.tsv";
+/// Mã đã có trước quy tắc — KHÔNG đòi issue (chủ repo: "lỗi cũ thì không cần"). Danh sách đóng băng, không thêm mã vào đây.
+const ISSUES_BASELINE: &str = "data/hygiene/error_codes_before_issues.txt";
+
+/// Đọc dòng dữ liệu của tệp có chú thích `#` (bỏ dòng trống và dòng bắt đầu bằng `#`).
+fn data_lines(text: &str) -> impl Iterator<Item = &str> {
+    text.lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+}
+
+/// Luật issue cho lỗi mới. `codes` = mã trong sổ lỗi; `tsv` = `mã<TAB>số issue`; `baseline` = mã có trước quy tắc.
+/// Lỗi: (1) mã MỚI (ngoài `baseline`) chưa có dòng trong `tsv`; (2) dòng sai định dạng / số issue không phải số /
+/// trùng mã. Dòng của mã CHƯA có trong sổ lỗi được chấp nhận (mã đến từ PR chưa gộp — hai PR gộp theo thứ tự nào
+/// cũng xanh).
+pub fn issue_map_errors(codes: &[&str], tsv: &str, baseline: &str) -> Vec<String> {
+    let mut errs = Vec::new();
+    let mut map: BTreeMap<&str, u64> = BTreeMap::new();
+    for line in data_lines(tsv) {
+        let mut it = line.split('\t');
+        let (code, num) = (it.next().unwrap_or(""), it.next().unwrap_or(""));
+        match (code.is_empty(), num.trim_start_matches('#').parse::<u64>()) {
+            (false, Ok(n)) if n > 0 && it.next().is_none() => {
+                if map.insert(code, n).is_some() {
+                    errs.push(format!("{ISSUES_TSV}: mã {code} xuất hiện hai lần"));
+                }
+            }
+            _ => errs.push(format!(
+                "{ISSUES_TSV}: dòng sai định dạng `{line}` — cần `mã<TAB>số-issue` (vd `E165\t323`)"
+            )),
+        }
+    }
+    let old: BTreeSet<&str> = data_lines(baseline).collect();
+    for code in codes {
+        if !old.contains(code) && !map.contains_key(code) {
+            errs.push(format!(
+                "{code}: lỗi MỚI chưa có GitHub Issue — mở issue (`gh issue create --label bug --title \"[{code}] <hiện tượng>\"`) \
+                 rồi thêm dòng `{code}<TAB>số-issue` vào {ISSUES_TSV}"
+            ));
+        }
+    }
+    errs
+}
+
 fn check(root: &Path, codes: &BTreeMap<String, &'static str>, path: &Path) -> Result<(), String> {
     let text = fs::read_to_string(path)
         .map_err(|e| format!("{INDEX}: {e} — chạy `cargo xtask regression-index --bootstrap`"))?;
@@ -693,6 +738,15 @@ fn check(root: &Path, codes: &BTreeMap<String, &'static str>, path: &Path) -> Re
         if !idx.rows.contains_key(code) {
             errs.push(format!("{code}: mã mới chưa có trong {INDEX} — `cargo xtask regression-index --bootstrap --merge` rồi ghi bằng chứng"));
         }
+    }
+    // Lỗi MỚI phải có GitHub Issue (lỗi cũ miễn).
+    {
+        let tsv =
+            fs::read_to_string(root.join(ISSUES_TSV)).map_err(|e| format!("{ISSUES_TSV}: {e}"))?;
+        let baseline = fs::read_to_string(root.join(ISSUES_BASELINE))
+            .map_err(|e| format!("{ISSUES_BASELINE}: {e}"))?;
+        let list: Vec<&str> = codes.keys().map(String::as_str).collect();
+        errs.extend(issue_map_errors(&list, &tsv, &baseline));
     }
     let (mut tests, mut gates, mut files, mut lessons, mut procs, mut todo) = (0, 0, 0, 0, 0, 0);
     for (code, (_, refs)) in &idx.rows {
@@ -756,6 +810,46 @@ fn check(root: &Path, codes: &BTreeMap<String, &'static str>, path: &Path) -> Re
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Luật issue cho lỗi mới — dương: mã mới có dòng; mã cũ miễn; dòng của mã chưa gộp được chấp nhận.
+    #[test]
+    fn issue_map_duong_ma_moi_co_issue_ma_cu_mien() {
+        let codes = ["E10", "E165", "win/B23"];
+        let baseline = "# mã có trước quy tắc\nE10\nwin/B23\n";
+        let tsv = "# ánh xạ\nE165\t323\nE999\t#400\n";
+        assert!(issue_map_errors(&codes, tsv, baseline).is_empty());
+    }
+
+    /// Âm + đột biến: bỏ dòng ánh xạ của lỗi mới ⇒ đỏ và chỉ đúng lệnh cần làm; dòng hỏng ⇒ đỏ.
+    #[test]
+    fn issue_map_am_thieu_dong_hoac_dong_hong() {
+        let codes = ["E10", "E165"];
+        let baseline = "E10\n";
+        let errs = issue_map_errors(&codes, "", baseline);
+        assert_eq!(errs.len(), 1, "{errs:?}");
+        assert!(
+            errs[0].starts_with("E165:") && errs[0].contains("gh issue create"),
+            "{errs:?}"
+        );
+        for bad in ["E165\tabc", "E165\t0", "E165", "\t323", "E165\t323\textra"] {
+            let e = issue_map_errors(&codes, bad, baseline);
+            assert!(
+                e.iter().any(|m| m.contains("sai định dạng")),
+                "{bad:?} phải bị từ chối: {e:?}"
+            );
+        }
+        let dup = issue_map_errors(&codes, "E165\t1\nE165\t2\n", baseline);
+        assert!(dup.iter().any(|m| m.contains("hai lần")), "{dup:?}");
+    }
+
+    /// Biên: sổ rỗng, baseline rỗng, chú thích/dòng trống, `#323` (có dấu thăng) cũng nhận.
+    #[test]
+    fn issue_map_bien() {
+        assert!(issue_map_errors(&[], "", "").is_empty());
+        assert!(issue_map_errors(&["E1"], "# x\n\n   \nE1\t#7\n", "").is_empty());
+        // Mã cũ có dòng ánh xạ thừa vẫn hợp lệ (không cấm).
+        assert!(issue_map_errors(&["E1"], "E1\t5\n", "E1\n").is_empty());
+    }
 
     #[test]
     fn mentions_ranh_gioi_tu() {

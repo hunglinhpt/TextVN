@@ -391,27 +391,32 @@ impl SettingsDoc {
         self.set_value("english_words", value)
     }
 
-    /// Nút "Mặc định": mọi tuỳ chọn về mặc định; **giữ** gõ tắt, emoji, từ tiếng Anh và
-    /// khoá người dùng tự thêm (UniKey cũng không xoá bảng gõ tắt khi bấm Mặc định).
-    pub fn reset_defaults(&mut self) {
+    /// Nút "Mặc định" (U-10, E165): **xoá** mọi khoá tuỳ chọn khỏi tệp người dùng thay vì ghi lại giá trị mặc định
+    /// của sản phẩm. Khoá vắng mặt ⇒ "mặc định của công ty" (`policy.defaults`) áp trước, rồi mới tới mặc định sản
+    /// phẩm; ghi giá trị mặc định vào tệp thì khoá đó thành "người dùng đã đặt" và che mất mặc định công ty
+    /// (cùng lớp lỗi E163).
+    ///
+    /// **Giữ** (dữ liệu người dùng, không phải tuỳ chọn): `config_version`, gõ tắt, emoji, từ tiếng Anh, dữ liệu tự học
+    /// (từ, cặp sửa, Dream RSI) và mọi khoá lạ do người dùng tự thêm (UniKey cũng không xoá bảng gõ tắt khi bấm Mặc
+    /// định). Riêng công tắc tự học (`style_profile.enabled`/`decided`) bị xoá ⇒ trở lại mặc định (bật, chưa quyết
+    /// định). `state.json` ⇒ xoá sạch như trước.
+    pub fn reset_keys(&mut self) {
         if self.kind != DocKind::Config {
             self.map.clear();
             return;
         }
-        for (key, value) in defaults() {
-            // Dữ liệu người dùng (gõ tắt, emoji, từ EN, **dữ liệu tự học**) được giữ; riêng công
-            // tắt tự học trả về mặc định (bật, chưa quyết định) ở bước dưới.
+        for key in defaults().keys() {
             if matches!(
                 key.as_str(),
-                "macros" | "emoji" | "english_words" | "style_profile"
+                "config_version" | "macros" | "emoji" | "english_words" | "style_profile"
             ) {
                 continue;
             }
-            self.map.insert(key, value);
+            self.map.remove(key);
         }
         if let Some(Value::Object(sp)) = self.map.get_mut("style_profile") {
-            sp.insert("enabled".into(), Value::Bool(true));
-            sp.insert("decided".into(), Value::Bool(false));
+            sp.remove("enabled");
+            sp.remove("decided");
         }
     }
 
@@ -509,6 +514,15 @@ pub fn write_config_changes(path: &Path, old_json: &str, new_json: &str) -> Resu
     let mut doc = SettingsDoc::load(path, DocKind::Config);
     doc.apply_changes(&old, &new);
     doc.save(path)
+}
+
+/// U-10 (một nguồn cho khay Windows + app macOS qua C ABI `ime_config_reset_keys`): nạp `path`, [`SettingsDoc::reset_keys`]
+/// rồi ghi nguyên tử. Trả về tài liệu đã ghi để caller nạp lại cấu hình trong bộ nhớ.
+pub fn reset_config_file(path: &Path) -> Result<SettingsDoc, DocError> {
+    let mut doc = SettingsDoc::load(path, DocKind::Config);
+    doc.reset_keys();
+    doc.save(path)?;
+    Ok(doc)
 }
 
 /// Ô soạn từ điển EN → `english_words[]`: trim, lowercase, chỉ chữ cái ASCII, bỏ dòng
@@ -909,20 +923,112 @@ mod tests {
         assert_eq!(doc.macros()[0].expand, "Ban dirección — 100% (OK)");
     }
 
+    /// U-10 dương: bảng người dùng + khoá lạ được giữ; tuỳ chọn về mặc định.
     #[test]
-    fn reset_defaults_keeps_user_tables() {
+    fn reset_keys_keeps_user_tables() {
         let src = r#"{"config_version":1,"method":"vni","quick_telex":true,
             "macros":[{"trigger":"a","expand":"b"}],"emoji":[{"trigger":":x","glyph":"❌"}],
-            "custom":1}"#;
+            "english_words":["text"],"custom":1}"#;
         let mut doc = SettingsDoc::from_json(src, DocKind::Config);
-        doc.reset_defaults();
+        doc.reset_keys();
         let cfg = parse_config(&doc.to_json()).unwrap();
         assert_eq!(cfg.method, crate::Method::Telex);
         assert!(!cfg.quick_telex);
         assert_eq!(cfg.macros.len(), 1);
         assert_eq!(cfg.emoji.len(), 1);
+        assert_eq!(cfg.english_words, vec!["text".to_owned()]);
         let out: Value = serde_json::from_str(&doc.to_json()).unwrap();
         assert_eq!(out["custom"], 1);
+        assert_eq!(out["config_version"], 1);
+    }
+
+    /// U-10 (E165) âm: tệp sau khi Mặc định KHÔNG chứa khoá tuỳ chọn nào (không ghi giá trị mặc định sản phẩm).
+    #[test]
+    fn reset_keys_writes_no_option_keys() {
+        let src = r#"{"config_version":1,"method":"vni","quick_telex":true,"free_marking":false,
+            "assist":{"mode":"off"},"hotkeys":{"toggle_vi_en":"Ctrl+Shift+Space"},
+            "style_profile":{"enabled":false,"decided":true,"words":[{"word":"k","count":2}]}}"#;
+        let mut doc = SettingsDoc::from_json(src, DocKind::Config);
+        doc.reset_keys();
+        let out: Value = serde_json::from_str(&doc.to_json()).unwrap();
+        let obj = out.as_object().unwrap();
+        for k in ["method", "quick_telex", "free_marking", "assist"] {
+            assert!(
+                !obj.contains_key(k),
+                "khoá {k} phải bị xoá, không ghi mặc định"
+            );
+        }
+        assert!(
+            obj.contains_key("hotkeys"),
+            "khoá lạ do người dùng tự thêm được giữ (hành vi cũ của nút Mặc định)"
+        );
+        let sp = obj["style_profile"].as_object().unwrap();
+        assert!(!sp.contains_key("enabled") && !sp.contains_key("decided"));
+        assert_eq!(sp["words"][0]["word"], "k", "dữ liệu học được giữ");
+    }
+
+    /// U-10 (E165) nghiệp vụ: sau Mặc định, mặc định công ty (`policy.defaults`) áp lại cho mọi mục.
+    #[test]
+    fn reset_keys_lets_company_defaults_apply() {
+        let src = r#"{"config_version":1,"method":"vni","suggest":{"enabled":false}}"#;
+        let mut doc = SettingsDoc::from_json(src, DocKind::Config);
+        doc.reset_keys();
+        let pol = crate::policy::Policy::parse(
+            r#"{"policy_version":1,"defaults":{"method":"simple_telex","suggest":{"enabled":true}}}"#,
+        )
+        .unwrap();
+        let cfg = crate::policy::parse_config_with_policy(&doc.to_json(), &pol).unwrap();
+        assert_eq!(
+            cfg.method,
+            crate::Method::SimpleTelex,
+            "mặc định công ty áp sau Mặc định"
+        );
+        assert!(cfg.suggest.enabled);
+    }
+
+    /// U-10 biên: tệp trống, tệp chưa có khoá nào, state.json, gọi lặp lại — không panic, kết quả như nhau.
+    #[test]
+    fn reset_keys_boundaries() {
+        let mut empty = SettingsDoc::from_json("{}", DocKind::Config);
+        empty.reset_keys();
+        empty.reset_keys();
+        let out: Value = serde_json::from_str(&empty.to_json()).unwrap();
+        assert_eq!(out, serde_json::json!({"config_version": 1}));
+        let mut st =
+            SettingsDoc::from_json(r#"{"global_enabled":false,"apps":{}}"#, DocKind::State);
+        st.reset_keys();
+        assert_eq!(
+            st.get_bool("global_enabled"),
+            None,
+            "state.json xoá sạch như trước"
+        );
+    }
+
+    /// U-10: hàm ghi tệp dùng chung (macOS C ABI + Windows) — ghi nguyên tử, giữ dữ liệu, không ghi khoá tuỳ chọn.
+    #[test]
+    fn reset_config_file_roundtrip() {
+        let dir = tmpdir("reset-file");
+        let path = dir.join("config.json");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            &path,
+            r#"{"config_version":1,"method":"vni","macros":[{"trigger":"a","expand":"b"}]}"#,
+        )
+        .unwrap();
+        let doc = reset_config_file(&path).unwrap();
+        let on_disk: Value =
+            serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        assert!(on_disk.get("method").is_none());
+        assert_eq!(on_disk["macros"][0]["trigger"], "a");
+        assert_eq!(
+            doc.get_str("method").as_deref(),
+            Some("telex"),
+            "đọc lại = mặc định"
+        );
+        // Tệp hỏng ⇒ sao lưu `.bak` rồi ghi tệp sạch (như mọi lần lưu khác).
+        std::fs::write(&path, "{ hỏng").unwrap();
+        assert!(reset_config_file(&path).is_ok());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

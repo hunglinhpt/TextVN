@@ -83,11 +83,11 @@
 | E72 | project-common-errors | `test:tray/src/settings_dialog.rs::help_window_links_match_every_platform` · `test:tray/src/settings_dialog.rs::button_row_has_icons_hints_and_no_tsf_button` |
 | E73 | project-common-errors | `file:adapters/linux-common/tests/test_edit_batch.c` |
 | E74 | project-common-errors | `file:adapters/linux-ibus/tests/e2e_ibus.c` · `file:adapters/linux-fcitx5/tests/e2e_fcitx5.c` |
-| E75 | project-common-errors | `test:core/src/post/suggest_vn.rs::du_lieu_toan_bo_am_tiet_hop_le` · `test:core/src/validate.rs::oo_nucleus_needs_ng_or_c` |
+| E75 | project-common-errors | `test:core/src/post/suggest_vn.rs::du_lieu_toan_bo_am_tiet_hop_le` · `test:core/src/validate.rs::oo_nucleus_needs_ng_or_c` · `test:core/tests/e75_oo_coda_pnb.rs::e75_am_phu_am_cuoi_khac_tra_phim_goc` |
 | E76 | project-common-errors | `test:cli/src/doctor.rs::export_diagnostics_zip_creates_zip_file_without_user_text` · `test:cli/src/doctor.rs::e70_export_contains_panic_tail_and_build_identity` |
 | E77 | project-common-errors | `process:hàm C gọi trước định nghĩa cần prototype static — CI ci-linux/ci-aur biên dịch -Werror chặn` |
 | E78 | project-common-errors | `test:core/tests/r2_171_caps_after_enter_reset.rs::enter_then_click_elsewhere_does_not_capitalize` |
-| E79 | project-common-errors | `test:session/tests/ghost.rs::r2_173_ghost_waits_for_key_up_only_for_passed_char_keys` |
+| E79 | project-common-errors | `test:session/tests/ghost.rs::r2_173_ghost_waits_for_key_up_only_for_passed_char_keys` · `test:session/tests/e79_ghost_keyup_pnb.rs::e79_am_phim_moi_huy_luot_hoan_cu` |
 | E8 | project-common-errors | `gate:xtask/src/preflight.rs` |
 | E80 | project-common-errors | `test:ipc/src/sandbox.rs::sandbox_pipe_sddl_grants_ac_lpac_data_rights_only_and_low_label` · `test:tray/src/sandbox_e2e.rs::sandbox_appcontainer_end_to_end` |
 | E81 | project-common-errors | `test:tray/src/sandbox_e2e.rs::sandbox_appcontainer_end_to_end` · `test:tray/src/sandbox_e2e.rs::child_in_appcontainer` |
@@ -323,5 +323,6 @@
 | E162 | project-common-errors | `gate:xtask/src/preflight.rs` · `gate:xtask/src/win_tools.rs` |
 | E163 | project-common-errors | `test:config/src/doc.rs::audit110_mac_dinh_cong_ty_van_ap_sau_khi_luu` · `test:config/src/doc.rs::audit110_chi_ghi_khoa_doi` · `test:tray/src/svc.rs::audit110_khay_chi_ghi_muc_doi` · `test:ffi/src/lib.rs::audit110_config_write_changes_abi` |
 | E164 | project-common-errors | `test:tools/bench/src/main.rs::e164_baseline_nhieu_dong_doc_duoc` |
+| E165 | project-common-errors | `test:config/src/doc.rs::reset_keys_lets_company_defaults_apply` · `test:config/src/doc.rs::reset_keys_writes_no_option_keys` · `test:ffi/src/lib.rs::u10_config_reset_keys_abi` · `test:tray/src/svc.rs::u10_reset_removes_option_keys_so_company_defaults_apply` · `test:adapters/macos-app/Tests/TextVNAppTests/TextVNAppTests.swift::testResetToDefaultsRemovesOptionKeysAndKeepsUserData` · `test:adapters/linux-settings/tests/test_settings_model.c::test_reset_defaults` |
 | E166 | project-common-errors | `process:cargo clippy --workspace --all-targets chạy trên Linux/macOS trong ci-shared (test + clippy) bắt cfg đặt nhầm chỗ` |
 | E167 | project-common-errors | `test:core/tests/emoji_detail_e160.rs::e160_am_chuoi_giao_dien_khong_co_backtick` |

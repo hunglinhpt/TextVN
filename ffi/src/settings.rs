@@ -288,11 +288,12 @@ pub extern "C" fn ime_settings_set_english_words_text(
     .unwrap_or(IME_ERR_INTERNAL)
 }
 
-/// Nút "Mặc định": mọi tuỳ chọn về mặc định, giữ gõ tắt/emoji/từ tiếng Anh.
+/// Nút "Mặc định" (U-10, E165): XOÁ mọi khoá tuỳ chọn (không ghi giá trị mặc định sản phẩm ⇒ "mặc định của công
+/// ty" còn áp được); giữ gõ tắt/emoji/từ tiếng Anh/dữ liệu tự học/khoá lạ. Tên ABI giữ nguyên.
 #[no_mangle]
 pub extern "C" fn ime_settings_reset_defaults(s: *mut ime_settings) {
     if let Some(s) = unsafe { s.as_mut() } {
-        let _ = catch_unwind(AssertUnwindSafe(|| s.doc.reset_defaults()));
+        let _ = catch_unwind(AssertUnwindSafe(|| s.doc.reset_keys()));
     }
 }
 
