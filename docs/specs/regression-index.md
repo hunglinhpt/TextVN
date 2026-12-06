@@ -325,3 +325,4 @@
 | E164 | project-common-errors | `test:tools/bench/src/main.rs::e164_baseline_nhieu_dong_doc_duoc` |
 | E166 | project-common-errors | `process:cargo clippy --workspace --all-targets chạy trên Linux/macOS trong ci-shared (test + clippy) bắt cfg đặt nhầm chỗ` |
 | E167 | project-common-errors | `test:core/tests/emoji_detail_e160.rs::e160_am_chuoi_giao_dien_khong_co_backtick` |
+| E168 | project-common-errors | `test:config/tests/e168_ui_hints_match_rules.rs::e168_chu_huong_dan_tu_dien_en_khop_luat` · `test:config/tests/e168_ui_hints_match_rules.rs::e168_tu_dien_en_khong_gioi_han_do_dai_chi_loc_chu_cai_ascii` · `test:config/tests/e168_ui_hints_match_rules.rs::e168_chu_huong_dan_go_tat_co_cach_bung_va_gioi_han_dung` |

@@ -649,11 +649,11 @@ vi = "Không ghi được cấu hình vào:\n{path}\n\nKiểm tra quyền ghi th
 
 [[string]]
 id = "hint_macros"
-vi = "Mỗi dòng một mục: gõ tắt = nội dung (ví dụ: hd = hợp đồng).\nDòng bắt đầu bằng # là ghi chú. \\n trong nội dung = xuống dòng. Tối đa 64 ký tự."
+vi = "Mỗi dòng một mục: gõ tắt = nội dung (ví dụ: hd = hợp đồng). Nhấn Tab hoặc Space để bung.\nDòng bắt đầu bằng # là ghi chú. \\n trong nội dung = xuống dòng. Tối đa 64 ký tự."
 
 [[string]]
 id = "hint_english_words"
-vi = "Mỗi dòng một từ tiếng Anh bạn muốn TextVN GIỮ NGUYÊN (ví dụ: text, list, cowork).\nDòng bắt đầu bằng # là ghi chú. Chỉ chữ cái a–z, tối đa 15 ký tự."
+vi = "Mỗi dòng một từ tiếng Anh bạn muốn TextVN GIỮ NGUYÊN (ví dụ: text, list, cowork).\nDòng bắt đầu bằng # là ghi chú. Chỉ chữ cái a–z."
 
 [[string]]
 id = "hint_english_words_mac"
