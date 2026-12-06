@@ -331,3 +331,744 @@ vi = "Tự học từ và cách sửa bạn hay dùng (chỉ trên máy này)"
 id = "btn_style_clear"
 vi = "Xóa dữ liệu đã học"
 
+[[string]]
+id = "grp_typing"
+vi = "Tùy chọn gõ"
+
+[[string]]
+id = "grp_assist"
+vi = "Trợ lý ngữ pháp"
+
+[[string]]
+id = "lbl_mode"
+vi = "Chế độ:"
+
+[[string]]
+id = "tip_about"
+vi = "Phiên bản và thông tin TextVN"
+
+[[string]]
+id = "tip_defaults"
+vi = "Đặt mọi tuỳ chọn về mặc định (không xoá gõ tắt)"
+
+[[string]]
+id = "title_about"
+vi = "Thông tin TextVN"
+
+[[string]]
+id = "confirm_clear_title"
+vi = "Xóa dữ liệu đã học?"
+
+[[string]]
+id = "btn_cancel"
+vi = "Hủy"
+
+[[string]]
+id = "title_help"
+vi = "Hướng dẫn TextVN"
+
+[[string]]
+id = "title_diag_failed"
+vi = "Không xuất được log chẩn đoán"
+
+[[string]]
+id = "title_diag_result"
+vi = "Kết quả chẩn đoán & xuất log TextVN"
+
+[[string]]
+id = "btn_open_report_page"
+vi = "Mở trang báo lỗi"
+
+[[string]]
+id = "btn_close"
+vi = "Đóng"
+
+[[string]]
+id = "menu_typing_mode"
+vi = "Chế độ gõ"
+
+[[string]]
+id = "menu_settings"
+vi = "Cài đặt..."
+
+[[string]]
+id = "menu_diag_dots"
+vi = "Chẩn đoán & xuất log..."
+
+[[string]]
+id = "menu_uninstall"
+vi = "Gỡ cài đặt"
+
+[[string]]
+id = "grp_control"
+vi = "Điều khiển"
+
+[[string]]
+id = "lbl_switch_key"
+vi = "Phím chuyển:"
+
+[[string]]
+id = "val_switch_key"
+vi = "Ctrl + Shift   (hoặc Ctrl + Shift + Space)"
+
+[[string]]
+id = "grp_system"
+vi = "Hệ thống"
+
+[[string]]
+id = "chk_show_on_start"
+vi = "Bật hội thoại này khi khởi động"
+
+[[string]]
+id = "tip_help"
+vi = "Cách gõ Telex/VNI, gõ tắt và các phím tắt"
+
+[[string]]
+id = "btn_save"
+vi = "Lưu"
+
+[[string]]
+id = "diag_exported_prefix"
+vi = "Đã xuất file chẩn đoán:"
+
+[[string]]
+id = "diag_tag_error"
+vi = "[LỖI]"
+
+[[string]]
+id = "diag_tag_warning"
+vi = "[CẢNH BÁO]"
+
+[[string]]
+id = "diag_tag_hint"
+vi = "→ Gợi ý:"
+
+[[string]]
+id = "btn_open_zip_dir"
+vi = "Mở thư mục tệp ZIP"
+
+[[string]]
+id = "btn_copy_summary"
+vi = "Copy tóm tắt lỗi"
+
+[[string]]
+id = "msg_summary_copied"
+vi = "Đã copy tóm tắt lỗi"
+
+[[string]]
+id = "title_emoji_browser"
+vi = "TextVN - Bảng Emoji đầy đủ"
+
+[[string]]
+id = "btn_full_doc"
+vi = "Tài liệu đầy đủ"
+
+[[string]]
+id = "btn_delete"
+vi = "Xóa"
+
+[[string]]
+id = "btn_no"
+vi = "Không"
+
+[[string]]
+id = "btn_discuss"
+vi = "Thảo luận"
+
+[[string]]
+id = "btn_report_bug"
+vi = "Báo lỗi"
+
+[[string]]
+id = "btn_diag"
+vi = "Chẩn đoán & xuất log"
+
+[[string]]
+id = "btn_defaults"
+vi = "Mặc định"
+
+[[string]]
+id = "btn_about"
+vi = "Thông tin"
+
+[[string]]
+id = "btn_help"
+vi = "Hướng dẫn"
+
+[[string]]
+id = "tip_clear_learned"
+vi = "Xóa từ, cặp sửa và số liệu Dream RSI đã học trên máy này"
+
+[[string]]
+id = "lbl_macro_end_key"
+vi = "Bung gõ tắt bằng phím:"
+
+[[string]]
+id = "name_math_science"
+vi = "Math & Science"
+
+# --- U-2: bài hướng dẫn (một nguồn cho Windows/macOS/Linux; đoạn khác nhau theo hệ điều hành có hậu tố _win/_mac/_linux) ---
+
+[[string]]
+id = "help_toggle_win"
+vi = "Bật/tắt tiếng Việt: nhấn rồi nhả Ctrl + Shift (không kèm phím khác), hoặc Ctrl + Shift + Space, hoặc bấm biểu tượng V/E ở khay hệ thống."
+
+[[string]]
+id = "help_toggle_linux"
+vi = "Bật/tắt tiếng Việt: nhấn rồi nhả Ctrl + Shift (không kèm phím khác), hoặc Ctrl + Shift + Space, hoặc bấm biểu tượng V/E trên thanh IBus/Fcitx5."
+
+[[string]]
+id = "help_toggle_mac"
+vi = "Bật/tắt tiếng Việt: nhấn rồi nhả Ctrl + Shift (không kèm phím khác), hoặc Ctrl + Shift + Space, hoặc dùng menu TextVN ở thanh menu."
+
+[[string]]
+id = "help_telex"
+vi = "Telex: aa=â  aw=ă  ee=ê  oo=ô  ow=ơ  uw=ư  dd=đ;  s f r x j = sắc huyền hỏi ngã nặng;  z = xoá dấu."
+
+[[string]]
+id = "help_vni"
+vi = "VNI: 1-5 = sắc huyền hỏi ngã nặng;  6 = mũ (â ê ô);  7 = móc (ơ ư);  8 = trăng (ă);  9 = đ;  0 = xoá dấu."
+
+[[string]]
+id = "help_quick_telex"
+vi = "Quick Telex: cc=ch  gg=gi  kk=kh  nn=ng  qq=qu  pp=ph  tt=th."
+
+[[string]]
+id = "help_macro"
+vi = "Gõ tắt: bấm [Gõ tắt & Từ điển...], mỗi dòng ghi  gõ tắt = nội dung; khi gõ, nhập chữ tắt rồi nhấn Tab (hoặc Space) để bung ra."
+
+[[string]]
+id = "help_tray_win"
+vi = "Ẩn vào khay: đóng cửa sổ này nhưng TextVN vẫn chạy nền (bộ gõ vẫn hoạt động); mở lại từ biểu tượng ở khay. Thoát: tắt hẳn TextVN."
+
+[[string]]
+id = "help_math_intro_win"
+vi = "Math & Science (mặc định TẮT): bật/tắt ở Tùy chọn gõ hoặc chuột phải biểu tượng khay, mục Math & Science."
+
+[[string]]
+id = "help_math_intro_linux"
+vi = "Math & Science (mặc định TẮT): bật/tắt ở Tùy chọn gõ trong cửa sổ này."
+
+[[string]]
+id = "help_math_intro_mac"
+vi = "Math & Science (mặc định TẮT): bật/tắt ở Tùy chọn gõ trong Cài đặt, hoặc menu bar."
+
+[[string]]
+id = "help_math_body"
+vi = "Khi TẮT: gõ Việt/Anh thường 100% không đổi. Khi BẬT: phím leader (phím dấu nháy ngược, cạnh phím số 1) gõ ký hiệu/công thức (leader rồi a = α, leader rồi / = phân số), lệnh gõ tắt ‘\\can’ ‘\\ps’ ‘\\tp’; trong ‘$...$’ hoặc ‘\\text{...}’ tiếng Việt tự treo. Hotkeys: Ctrl+Alt+M (đổi chế độ xuất), Ctrl+Shift+M (sticky math), Ctrl+Alt+V (Smart Paste công thức), Ctrl+Alt+Space (palette). Chi tiết: nút [Math & Science]."
+
+[[string]]
+id = "help_emoji_win"
+vi = "Emoji: Ctrl + Alt + E mở bảng chọn emoji (tìm bằng tiếng Việt có/không dấu hoặc tiếng Anh); gõ :smile: thành 😄. Danh sách đầy đủ mọi emoji và shortcode: nút [Emoji]."
+
+[[string]]
+id = "help_emoji_linux"
+vi = "Emoji: Ctrl + Alt + E mở bảng chọn emoji (tìm bằng tiếng Việt có/không dấu hoặc tiếng Anh); gõ :smile: thành 😄. Danh sách đầy đủ mọi emoji và shortcode: nút [Emoji]."
+
+[[string]]
+id = "help_emoji_mac"
+vi = "Emoji: Control + Option + E mở bảng chọn emoji (tìm bằng tiếng Việt có/không dấu hoặc tiếng Anh); gõ :smile: thành 😄. Danh sách đầy đủ mọi emoji và shortcode: nút [Emoji]."
+
+[[string]]
+id = "help_setup_win"
+vi = "Nếu chưa gõ được tiếng Việt (nhất là bản portable hoặc trên Windows 11 Enterprise 23H2/24H2+): bấm nút [Cài & bật TSF] ngay bên dưới để đăng ký lại, kích hoạt bộ gõ và xem nguyên nhân chi tiết từ register.log; sau đó chọn TextVN trong danh sách bộ gõ (Win + Space)."
+
+[[string]]
+id = "help_setup_linux"
+vi = "Nếu chưa gõ được tiếng Việt: thêm TextVN vào danh sách bộ gõ của IBus (ibus-setup) hoặc Fcitx5 (fcitx5-configtool), rồi đăng xuất và đăng nhập lại."
+
+[[string]]
+id = "help_setup_mac"
+vi = "Nếu chưa gõ được tiếng Việt: thêm TextVN trong Cài đặt hệ thống > Bàn phím > Nguồn nhập, rồi đăng xuất và đăng nhập lại."
+
+[[string]]
+id = "help_diag"
+vi = "Gặp lỗi (không gõ được dấu, lặp chữ, xung đột bộ gõ cũ...): bấm nút [Chẩn đoán & xuất log] ngay bên dưới — TextVN tự kiểm tra máy và lưu sẵn tệp chẩn đoán an toàn (không chứa chữ bạn gõ) để gửi báo lỗi."
+
+# --- U-3: cài đặt dùng chung (gợi ý nút, xác nhận xoá, số liệu đã học, lỗi lưu, ghi chú gõ tắt/từ điển) ---
+
+[[string]]
+id = "tip_close_win"
+vi = "Đóng cửa sổ này, TextVN VẪN CHẠY nền ở khay hệ thống và bộ gõ vẫn hoạt động. (Nút X và phím Esc cũng làm vậy.)"
+
+[[string]]
+id = "tip_close_linux"
+vi = "Đóng cửa sổ cài đặt — bộ gõ VẪN CHẠY (IBus/Fcitx5 chạy cùng phiên đăng nhập, không có gì để thoát)"
+
+[[string]]
+id = "tip_close_mac"
+vi = "Đóng cửa sổ cài đặt — TextVN VẪN CHẠY ở menu bar. Chọn Thoát TextVN trong menu bar để tắt hẳn."
+
+[[string]]
+id = "tip_exit_win"
+vi = "Tắt hẳn TextVN, kể cả biểu tượng ở khay. Muốn giữ bộ gõ chạy nền thì bấm Ẩn vào khay."
+
+[[string]]
+id = "tip_diag"
+vi = "Kiểm tra lỗi, xung đột bộ gõ và lưu sẵn tệp ZIP chẩn đoán an toàn (không chứa chữ bạn gõ)"
+
+[[string]]
+id = "tip_math_guide"
+vi = "Xem hướng dẫn gõ ký hiệu và công thức"
+
+[[string]]
+id = "tip_emoji_guide"
+vi = "Xem toàn bộ emoji và shortcode (bảng chọn Ctrl+Alt+E, gõ :smile:)"
+
+[[string]]
+id = "tip_discuss"
+vi = "Mở diễn đàn hỏi đáp trên GitHub"
+
+[[string]]
+id = "tip_report"
+vi = "Mở trang gửi báo cáo sự cố trên GitHub"
+
+[[string]]
+id = "confirm_clear_body"
+vi = "Xóa toàn bộ từ, cặp sửa và số liệu Dream RSI đã học trên máy này? Việc này không hoàn tác được. Gõ tắt và từ điển EN của bạn được giữ nguyên."
+
+[[string]]
+id = "rsi_line"
+vi = "Đã học: {words} từ · {corrections} cặp sửa  |  Dream RSI: tiết kiệm {pct}% số phím ({chars} ký tự)"
+
+[[string]]
+id = "rsi_sel_suffix"
+vi = " · SEL: {fixes} lỗi đã sửa"
+
+[[string]]
+id = "err_save_config_title"
+vi = "Không thể lưu cấu hình TextVN"
+
+[[string]]
+id = "err_save_config_win"
+vi = "Thay đổi chưa được áp dụng. Kiểm tra dung lượng đĩa và quyền thư mục AppData rồi thử lại."
+
+[[string]]
+id = "err_save_config_linux"
+vi = "Không ghi được cấu hình vào:\n{path}\n\nKiểm tra quyền ghi thư mục ~/.config/TextVN."
+
+[[string]]
+id = "hint_macros"
+vi = "Mỗi dòng một mục: gõ tắt = nội dung (ví dụ: hd = hợp đồng).\nDòng bắt đầu bằng # là ghi chú. \\n trong nội dung = xuống dòng. Tối đa 64 ký tự."
+
+[[string]]
+id = "hint_english_words"
+vi = "Mỗi dòng một từ tiếng Anh bạn muốn TextVN GIỮ NGUYÊN (ví dụ: text, list, cowork).\nDòng bắt đầu bằng # là ghi chú. Chỉ chữ cái a–z, tối đa 15 ký tự."
+
+[[string]]
+id = "hint_english_words_mac"
+vi = "Mỗi mục là một từ bạn muốn TextVN giữ nguyên (ví dụ: text, list, cowork)."
+
+# --- U-4: menu khay / thanh menu / IBus / Fcitx5 ---
+
+[[string]]
+id = "menu_state_on"
+vi = "{name} (Đang bật)"
+
+[[string]]
+id = "menu_state_off"
+vi = "{name} (Đang tắt)"
+
+[[string]]
+id = "menu_toggle_vi"
+vi = "Bật gõ tiếng Việt"
+
+[[string]]
+id = "menu_diacritic"
+vi = "Kiểu bỏ dấu"
+
+[[string]]
+id = "menu_vi_for_app"
+vi = "Bật tiếng Việt cho {app}"
+
+[[string]]
+id = "menu_vi_for_app_global_off"
+vi = "Bật tiếng Việt cho {app} (đang tắt toàn cục)"
+
+[[string]]
+id = "menu_charset"
+vi = "Bảng mã"
+
+[[string]]
+id = "lang_vi"
+vi = "Tiếng Việt"
+
+[[string]]
+id = "lang_en"
+vi = "Tiếng Anh"
+
+[[string]]
+id = "menu_toggle_tip_linux"
+vi = "Bật/tắt tiếng Việt (Ctrl+Shift hoặc Ctrl+Shift+Space)"
+
+[[string]]
+id = "menu_settings_linux"
+vi = "Cài đặt TextVN…"
+
+[[string]]
+id = "tip_settings_linux"
+vi = "Mở bảng điều khiển TextVN"
+
+[[string]]
+id = "tip_emoji_browser_linux"
+vi = "Mở toàn bộ emoji theo nhóm (10×7) + khung chi tiết"
+
+[[string]]
+id = "tip_mode_vi_linux"
+vi = "Tiếng Việt (bấm để tắt)"
+
+[[string]]
+id = "tip_mode_en_linux"
+vi = "Tiếng Anh (bấm để bật)"
+
+[[string]]
+id = "menu_quit"
+vi = "Thoát TextVN"
+
+[[string]]
+id = "menu_health_win"
+vi = "Sức khỏe / Trạng thái"
+
+[[string]]
+id = "menu_health_mac"
+vi = "Sức khỏe hệ thống..."
+
+[[string]]
+id = "menu_clients"
+vi = "Clients kết nối: {n}"
+
+[[string]]
+id = "menu_version"
+vi = "Phiên bản: {version}"
+
+[[string]]
+id = "menu_emoji_picker_win"
+vi = "Bảng Emoji (Ctrl+Alt+E)"
+
+[[string]]
+id = "menu_emoji_browser"
+vi = "Bảng Emoji đầy đủ..."
+
+[[string]]
+id = "tip_tray_vi_win"
+vi = "TextVN - Tiếng Việt [V] (Tím)"
+
+[[string]]
+id = "tip_tray_en_win"
+vi = "TextVN - English [E] (Xanh)"
+
+# --- U-5: chẩn đoán ---
+
+[[string]]
+id = "diag_privacy_note"
+vi = "Tệp đã tự động ẩn tên người dùng và KHÔNG chứa nội dung bạn gõ."
+
+[[string]]
+id = "diag_attach_report"
+vi = "Hãy đính kèm tệp này khi mở báo lỗi tại:\n{url}"
+
+[[string]]
+id = "diag_highlights_title"
+vi = "Phát hiện nhanh trên máy:"
+
+[[string]]
+id = "diag_summary_title"
+vi = "TextVN {version} ({os}) — tóm tắt chẩn đoán (đã ẩn tên người dùng, không chứa nội dung gõ)"
+
+[[string]]
+id = "diag_summary_attachment"
+vi = "Tệp đính kèm: {file}"
+
+[[string]]
+id = "diag_summary_none"
+vi = "Phát hiện: không có cảnh báo/lỗi."
+
+[[string]]
+id = "diag_summary_findings"
+vi = "Phát hiện:"
+
+[[string]]
+id = "diag_summary_copied_body"
+vi = "Đã chép tóm tắt (đã ẩn tên người dùng) vào clipboard — dán vào ô mô tả khi mở báo lỗi, rồi kéo thả tệp chẩn đoán vào."
+
+# --- U-6: bảng Emoji ---
+
+[[string]]
+id = "emoji_search_hint"
+vi = "🔍 Gõ tìm emoji (cười, tim, fire, ok...)"
+
+[[string]]
+id = "emoji_footer_item"
+vi = ":{code}:  ·  Enter chèn · Tab đổi nhóm · Esc đóng"
+
+[[string]]
+id = "emoji_footer_default"
+vi = "Enter chèn · 1-9 chọn nhanh · Tab đổi nhóm · Esc đóng"
+
+[[string]]
+id = "emoji_none"
+vi = "Không tìm thấy emoji  ·  Esc đóng"
+
+[[string]]
+id = "emoji_footer_click_item"
+vi = ":{code}:  ·  Click chèn · Chuột phải đóng"
+
+[[string]]
+id = "emoji_footer_click_default"
+vi = "Bảng Emoji TextVN  ·  Click chèn · Chuột phải đóng"
+
+[[string]]
+id = "emoji_copied"
+vi = "Đã chép {glyph} — dán bằng {paste}"
+
+[[string]]
+id = "emoji_search_idle_win"
+vi = "Emoji (Esc đóng)"
+
+[[string]]
+id = "macro_end_space"
+vi = "Kết thúc bằng Space"
+
+[[string]]
+id = "macro_end_tab"
+vi = "Kết thúc bằng Tab"
+
+[[string]]
+id = "chk_autostart_win"
+vi = "Khởi động cùng Windows"
+
+[[string]]
+id = "chk_autostart_mac"
+vi = "Khởi động cùng OS"
+
+[[string]]
+id = "err_autostart_mac"
+vi = "Không đổi được 'Khởi động cùng OS'"
+
+[[string]]
+id = "overlay_repeat_word"
+vi = "Lặp từ"
+
+[[string]]
+id = "overlay_fix_all"
+vi = "Sửa tất cả"
+
+[[string]]
+id = "assist_title_grammar"
+vi = "Lỗi ngữ pháp"
+
+[[string]]
+id = "assist_title_spell_grammar"
+vi = "Lỗi chính tả / ngữ pháp"
+
+[[string]]
+id = "assist_popup_title"
+vi = "TextVN — Trợ lý ngữ pháp"
+
+[[string]]
+id = "assist_keys_hint"
+vi = "↑/↓ chọn lỗi · Enter sửa · Alt+1…3 gợi ý · Esc đóng"
+
+[[string]]
+id = "assist_keys_hint_all"
+vi = "Ctrl+Space sửa hết · Alt+1…3 áp gợi ý · Ctrl+Shift+G chọn · Esc đóng"
+
+[[string]]
+id = "macro_invalid_title"
+vi = "Gõ tắt không hợp lệ"
+
+[[string]]
+id = "menu_simple_telex"
+vi = "Simple Telex"
+
+[[string]]
+id = "menu_uninstall_win"
+vi = "Gỡ TextVN"
+
+[[string]]
+id = "err_save_config_menu"
+vi = "Không lưu được cấu hình — giữ nguyên trạng thái cũ"
+
+[[string]]
+id = "toast_math_on"
+vi = "Đã bật Math & Science"
+
+[[string]]
+id = "toast_math_off"
+vi = "Đã tắt Math & Science"
+
+[[string]]
+id = "toast_assist_on"
+vi = "Đã bật Trợ lý ngữ pháp"
+
+[[string]]
+id = "toast_assist_off"
+vi = "Đã tắt Trợ lý ngữ pháp"
+
+[[string]]
+id = "menu_hook_on_win"
+vi = "Bật chế độ tương thích (Hook; phiên này)"
+
+[[string]]
+id = "menu_hook_needs_pkg_win"
+vi = "Chế độ tương thích (cần gói Compatibility)"
+
+[[string]]
+id = "err_clipboard_busy_win"
+vi = "Clipboard đang bị ứng dụng khác giữ — thử lại sau."
+
+[[string]]
+id = "err_copy_failed_win"
+vi = "Không copy được"
+
+[[string]]
+id = "err_register_tsf_title_win"
+vi = "Không thể đăng ký TextVN TSF"
+
+[[string]]
+id = "err_thread_win"
+vi = "Không khởi tạo được luồng nền. Vui lòng chạy thủ công: textvn-cli doctor --export auto"
+
+[[string]]
+id = "msg_exporting_diag_win"
+vi = "Đang xuất log chẩn đoán"
+
+[[string]]
+id = "msg_installing_tsf_win"
+vi = "Đang cài & bật TSF"
+
+[[string]]
+id = "msg_diag_busy_win"
+vi = "TextVN đang tạo tệp chẩn đoán ở nền. Vui lòng đợi vài giây."
+
+[[string]]
+id = "msg_tsf_busy_win"
+vi = "TextVN đang thực hiện đăng ký TSF ở nền. Vui lòng đợi vài giây để xem kết quả."
+
+[[string]]
+id = "err_spawn_cli_win"
+vi = "Không tạo được tiến trình nền để chạy textvn-cli. Thử lại sau."
+
+[[string]]
+id = "err_tsf_dll_missing_win"
+vi = "Không tìm thấy textvn-tsf.dll"
+
+[[string]]
+id = "err_exe_dir_win"
+vi = "Không xác định được thư mục chứa TextVN.exe."
+
+[[string]]
+id = "tsf_profile_add_failed_win"
+vi = "không thêm được TextVN vào danh sách bàn phím"
+
+[[string]]
+id = "tsf_post_check_failed_win"
+vi = "hậu kiểm đăng ký TSF không đạt"
+
+[[string]]
+id = "tsf_manual_register_win"
+vi = "đăng ký TSF thủ công"
+
+[[string]]
+id = "tbl_macros_mac"
+vi = "Bảng gõ tắt"
+
+[[string]]
+id = "chk_run_in_menubar_mac"
+vi = "Chạy ngầm trong menu bar"
+
+[[string]]
+id = "health_not_granted_mac"
+vi = "Chưa cấp"
+
+[[string]]
+id = "health_granted_mac"
+vi = "Đã cấp"
+
+[[string]]
+id = "health_not_activated_mac"
+vi = "Chưa kích hoạt"
+
+[[string]]
+id = "health_running_mac"
+vi = "Đang chạy (Online)"
+
+[[string]]
+id = "health_enabled_mac"
+vi = "Đã bật"
+
+[[string]]
+id = "health_no_process_mac"
+vi = "không thấy tiến trình"
+
+[[string]]
+id = "btn_agree_mac"
+vi = "Đồng ý"
+
+[[string]]
+id = "menu_uninstall_dots_mac"
+vi = "Gỡ cài đặt TextVN..."
+
+[[string]]
+id = "chk_non_preedit_mac"
+vi = "Gõ không gạch chân (Non-preedit)"
+
+[[string]]
+id = "title_uninstall_cancelled_mac"
+vi = "Chưa gỡ TextVN"
+
+[[string]]
+id = "title_uninstall_incomplete_mac"
+vi = "Gỡ TextVN chưa trọn vẹn"
+
+[[string]]
+id = "title_uninstalled_mac"
+vi = "Đã gỡ TextVN"
+
+[[string]]
+id = "title_uninstall_failed_mac"
+vi = "Không gỡ được TextVN"
+
+[[string]]
+id = "btn_expand_mac"
+vi = "Mở rộng >>"
+
+[[string]]
+id = "btn_collapse_mac"
+vi = "<< Thu nhỏ"
+
+[[string]]
+id = "tip_toggle_panel_mac"
+vi = "Thu nhỏ/mở rộng bảng tuỳ chọn"
+
+[[string]]
+id = "lbl_accessibility_mac"
+vi = "Quyền Accessibility"
+
+[[string]]
+id = "title_health_mac"
+vi = "Sức khỏe hệ thống TextVN"
+
+[[string]]
+id = "btn_add"
+vi = "Thêm"
+
+[[string]]
+id = "btn_add_english_word_mac"
+vi = "Thêm từ tiếng Anh"
+
+[[string]]
+id = "lbl_english_dict_mac"
+vi = "Từ điển tiếng Anh"
+
+[[string]]
+id = "lbl_macro_trigger_mac"
+vi = "Từ gõ tắt"
+
+[[string]]
+id = "lbl_macro_expand_mac"
+vi = "Cụm từ thay thế"
+
+[[string]]
+id = "emoji_search_placeholder_mac"
+vi = "Tìm emoji (VI/EN)..."

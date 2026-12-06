@@ -289,7 +289,7 @@ private final class EmojiCanvasView: NSView {
         NSColor.controlBackgroundColor.withAlphaComponent(0.55).setFill()
         searchBg.fill()
 
-        let searchText = model.query.isEmpty ? "🔍 Gõ tìm emoji (cười, tim, fire...)" : "🔍 \(model.query)"
+        let searchText = model.query.isEmpty ? UiStrings.emojiSearchHint : "🔍 \(model.query)"
         let searchAttrs: [NSAttributedString.Key: Any] = [
             .font: NSFont.systemFont(ofSize: 12.5),
             .foregroundColor: model.query.isEmpty ? NSColor.secondaryLabelColor : NSColor.labelColor,
@@ -349,11 +349,11 @@ private final class EmojiCanvasView: NSView {
         let footerY = bounds.height - footerH
         let footerText: String
         if let item = model.selectedItem() {
-            footerText = ":\(item.shortcode):  ·  Enter chèn · Tab đổi nhóm · Esc đóng"
+            footerText = UiStrings.fmt(UiStrings.emojiFooterItem, ["code": item.shortcode])
         } else if model.total == 0 {
-            footerText = "Không tìm thấy emoji  ·  Esc đóng"
+            footerText = UiStrings.emojiNone
         } else {
-            footerText = "Enter chèn · 1-9 chọn nhanh · Tab đổi nhóm · Esc đóng"
+            footerText = UiStrings.emojiFooterDefault
         }
         let footerAttrs: [NSAttributedString.Key: Any] = [
             .font: NSFont.systemFont(ofSize: 11),

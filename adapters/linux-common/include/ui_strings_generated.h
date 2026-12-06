@@ -1,11 +1,46 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // == GENERATED FILE — KHÔNG SỬA TAY ==
-// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0x87057ee62268153c) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
+// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0x9bbff1d68928672b) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
 // Đổi chữ/cài đặt: sửa nguồn TOML rồi chạy lại `cargo xtask gen-ui`; `cargo xtask check-ui` (CI) fail nếu lệch.
 /* Chữ UI & mô hình cài đặt dùng chung Windows/Linux/macOS (G22). Macro chuỗi/giá trị
  * (vd `TV_UI_ABOUT_TAGLINE "\n\n" TV_UI_ABOUT_DETAILS_0`) — không thêm tệp .c vào build. */
 #ifndef TEXTVN_UI_STRINGS_GENERATED_H
 #define TEXTVN_UI_STRINGS_GENERATED_H
+
+#include <stdarg.h>
+#include <stddef.h>
+#include <string.h>
+
+/* Thay chỗ giữ `{ten}` trong chữ có tham số: tv_ui_fmt(out, cap, TV_UI_X, "ten", giatri, ..., NULL).
+ * Chỗ giữ lạ để nguyên, tham số thừa bỏ qua, luôn kết thúc NUL; trả độ dài đã ghi. */
+static inline size_t tv_ui_fmt(char *out, size_t cap, const char *tpl, ...) {
+    size_t n = 0;
+    if (cap == 0) return 0;
+    while (*tpl && n + 1 < cap) {
+        if (*tpl == '{') {
+            const char *end = strchr(tpl, '}');
+            if (end) {
+                size_t klen = (size_t)(end - tpl - 1);
+                const char *val = NULL;
+                va_list ap;
+                va_start(ap, tpl);
+                for (const char *k = va_arg(ap, const char *); k; k = va_arg(ap, const char *)) {
+                    const char *v = va_arg(ap, const char *);
+                    if (strlen(k) == klen && strncmp(k, tpl + 1, klen) == 0) { val = v; break; }
+                }
+                va_end(ap);
+                if (val) {
+                    for (; *val && n + 1 < cap; ++val) out[n++] = *val;
+                    tpl = end + 1;
+                    continue;
+                }
+            }
+        }
+        out[n++] = *tpl++;
+    }
+    out[n] = '\0';
+    return n;
+}
 
 #define TV_UI_ABOUT_TAGLINE "Bộ gõ tiếng Việt thông minh, đa nền tảng (Windows, macOS, Linux)"
 
@@ -123,6 +158,372 @@
 #define TV_UI_CHK_STYLE_PROFILE "Tự học từ và cách sửa bạn hay dùng (chỉ trên máy này)"
 
 #define TV_UI_BTN_STYLE_CLEAR "Xóa dữ liệu đã học"
+
+#define TV_UI_GRP_TYPING "Tùy chọn gõ"
+
+#define TV_UI_GRP_ASSIST "Trợ lý ngữ pháp"
+
+#define TV_UI_LBL_MODE "Chế độ:"
+
+#define TV_UI_TIP_ABOUT "Phiên bản và thông tin TextVN"
+
+#define TV_UI_TIP_DEFAULTS "Đặt mọi tuỳ chọn về mặc định (không xoá gõ tắt)"
+
+#define TV_UI_TITLE_ABOUT "Thông tin TextVN"
+
+#define TV_UI_CONFIRM_CLEAR_TITLE "Xóa dữ liệu đã học?"
+
+#define TV_UI_BTN_CANCEL "Hủy"
+
+#define TV_UI_TITLE_HELP "Hướng dẫn TextVN"
+
+#define TV_UI_TITLE_DIAG_FAILED "Không xuất được log chẩn đoán"
+
+#define TV_UI_TITLE_DIAG_RESULT "Kết quả chẩn đoán & xuất log TextVN"
+
+#define TV_UI_BTN_OPEN_REPORT_PAGE "Mở trang báo lỗi"
+
+#define TV_UI_BTN_CLOSE "Đóng"
+
+#define TV_UI_MENU_TYPING_MODE "Chế độ gõ"
+
+#define TV_UI_MENU_SETTINGS "Cài đặt..."
+
+#define TV_UI_MENU_DIAG_DOTS "Chẩn đoán & xuất log..."
+
+#define TV_UI_MENU_UNINSTALL "Gỡ cài đặt"
+
+#define TV_UI_GRP_CONTROL "Điều khiển"
+
+#define TV_UI_LBL_SWITCH_KEY "Phím chuyển:"
+
+#define TV_UI_VAL_SWITCH_KEY "Ctrl + Shift   (hoặc Ctrl + Shift + Space)"
+
+#define TV_UI_GRP_SYSTEM "Hệ thống"
+
+#define TV_UI_CHK_SHOW_ON_START "Bật hội thoại này khi khởi động"
+
+#define TV_UI_TIP_HELP "Cách gõ Telex/VNI, gõ tắt và các phím tắt"
+
+#define TV_UI_BTN_SAVE "Lưu"
+
+#define TV_UI_DIAG_EXPORTED_PREFIX "Đã xuất file chẩn đoán:"
+
+#define TV_UI_DIAG_TAG_ERROR "[LỖI]"
+
+#define TV_UI_DIAG_TAG_WARNING "[CẢNH BÁO]"
+
+#define TV_UI_DIAG_TAG_HINT "→ Gợi ý:"
+
+#define TV_UI_BTN_OPEN_ZIP_DIR "Mở thư mục tệp ZIP"
+
+#define TV_UI_BTN_COPY_SUMMARY "Copy tóm tắt lỗi"
+
+#define TV_UI_MSG_SUMMARY_COPIED "Đã copy tóm tắt lỗi"
+
+#define TV_UI_TITLE_EMOJI_BROWSER "TextVN - Bảng Emoji đầy đủ"
+
+#define TV_UI_BTN_FULL_DOC "Tài liệu đầy đủ"
+
+#define TV_UI_BTN_DELETE "Xóa"
+
+#define TV_UI_BTN_NO "Không"
+
+#define TV_UI_BTN_DISCUSS "Thảo luận"
+
+#define TV_UI_BTN_REPORT_BUG "Báo lỗi"
+
+#define TV_UI_BTN_DIAG "Chẩn đoán & xuất log"
+
+#define TV_UI_BTN_DEFAULTS "Mặc định"
+
+#define TV_UI_BTN_ABOUT "Thông tin"
+
+#define TV_UI_BTN_HELP "Hướng dẫn"
+
+#define TV_UI_TIP_CLEAR_LEARNED "Xóa từ, cặp sửa và số liệu Dream RSI đã học trên máy này"
+
+#define TV_UI_LBL_MACRO_END_KEY "Bung gõ tắt bằng phím:"
+
+#define TV_UI_NAME_MATH_SCIENCE "Math & Science"
+
+#define TV_UI_HELP_TOGGLE_WIN "Bật/tắt tiếng Việt: nhấn rồi nhả Ctrl + Shift (không kèm phím khác), hoặc Ctrl + Shift + Space, hoặc bấm biểu tượng V/E ở khay hệ thống."
+
+#define TV_UI_HELP_TOGGLE_LINUX "Bật/tắt tiếng Việt: nhấn rồi nhả Ctrl + Shift (không kèm phím khác), hoặc Ctrl + Shift + Space, hoặc bấm biểu tượng V/E trên thanh IBus/Fcitx5."
+
+#define TV_UI_HELP_TOGGLE_MAC "Bật/tắt tiếng Việt: nhấn rồi nhả Ctrl + Shift (không kèm phím khác), hoặc Ctrl + Shift + Space, hoặc dùng menu TextVN ở thanh menu."
+
+#define TV_UI_HELP_TELEX "Telex: aa=â  aw=ă  ee=ê  oo=ô  ow=ơ  uw=ư  dd=đ;  s f r x j = sắc huyền hỏi ngã nặng;  z = xoá dấu."
+
+#define TV_UI_HELP_VNI "VNI: 1-5 = sắc huyền hỏi ngã nặng;  6 = mũ (â ê ô);  7 = móc (ơ ư);  8 = trăng (ă);  9 = đ;  0 = xoá dấu."
+
+#define TV_UI_HELP_QUICK_TELEX "Quick Telex: cc=ch  gg=gi  kk=kh  nn=ng  qq=qu  pp=ph  tt=th."
+
+#define TV_UI_HELP_MACRO "Gõ tắt: bấm [Gõ tắt & Từ điển...], mỗi dòng ghi  gõ tắt = nội dung; khi gõ, nhập chữ tắt rồi nhấn Tab (hoặc Space) để bung ra."
+
+#define TV_UI_HELP_TRAY_WIN "Ẩn vào khay: đóng cửa sổ này nhưng TextVN vẫn chạy nền (bộ gõ vẫn hoạt động); mở lại từ biểu tượng ở khay. Thoát: tắt hẳn TextVN."
+
+#define TV_UI_HELP_MATH_INTRO_WIN "Math & Science (mặc định TẮT): bật/tắt ở Tùy chọn gõ hoặc chuột phải biểu tượng khay, mục Math & Science."
+
+#define TV_UI_HELP_MATH_INTRO_LINUX "Math & Science (mặc định TẮT): bật/tắt ở Tùy chọn gõ trong cửa sổ này."
+
+#define TV_UI_HELP_MATH_INTRO_MAC "Math & Science (mặc định TẮT): bật/tắt ở Tùy chọn gõ trong Cài đặt, hoặc menu bar."
+
+#define TV_UI_HELP_MATH_BODY "Khi TẮT: gõ Việt/Anh thường 100% không đổi. Khi BẬT: phím leader (phím dấu nháy ngược, cạnh phím số 1) gõ ký hiệu/công thức (leader rồi a = α, leader rồi / = phân số), lệnh gõ tắt ‘\\can’ ‘\\ps’ ‘\\tp’; trong ‘$...$’ hoặc ‘\\text{...}’ tiếng Việt tự treo. Hotkeys: Ctrl+Alt+M (đổi chế độ xuất), Ctrl+Shift+M (sticky math), Ctrl+Alt+V (Smart Paste công thức), Ctrl+Alt+Space (palette). Chi tiết: nút [Math & Science]."
+
+#define TV_UI_HELP_EMOJI_WIN "Emoji: Ctrl + Alt + E mở bảng chọn emoji (tìm bằng tiếng Việt có/không dấu hoặc tiếng Anh); gõ :smile: thành 😄. Danh sách đầy đủ mọi emoji và shortcode: nút [Emoji]."
+
+#define TV_UI_HELP_EMOJI_LINUX "Emoji: Ctrl + Alt + E mở bảng chọn emoji (tìm bằng tiếng Việt có/không dấu hoặc tiếng Anh); gõ :smile: thành 😄. Danh sách đầy đủ mọi emoji và shortcode: nút [Emoji]."
+
+#define TV_UI_HELP_EMOJI_MAC "Emoji: Control + Option + E mở bảng chọn emoji (tìm bằng tiếng Việt có/không dấu hoặc tiếng Anh); gõ :smile: thành 😄. Danh sách đầy đủ mọi emoji và shortcode: nút [Emoji]."
+
+#define TV_UI_HELP_SETUP_WIN "Nếu chưa gõ được tiếng Việt (nhất là bản portable hoặc trên Windows 11 Enterprise 23H2/24H2+): bấm nút [Cài & bật TSF] ngay bên dưới để đăng ký lại, kích hoạt bộ gõ và xem nguyên nhân chi tiết từ register.log; sau đó chọn TextVN trong danh sách bộ gõ (Win + Space)."
+
+#define TV_UI_HELP_SETUP_LINUX "Nếu chưa gõ được tiếng Việt: thêm TextVN vào danh sách bộ gõ của IBus (ibus-setup) hoặc Fcitx5 (fcitx5-configtool), rồi đăng xuất và đăng nhập lại."
+
+#define TV_UI_HELP_SETUP_MAC "Nếu chưa gõ được tiếng Việt: thêm TextVN trong Cài đặt hệ thống > Bàn phím > Nguồn nhập, rồi đăng xuất và đăng nhập lại."
+
+#define TV_UI_HELP_DIAG "Gặp lỗi (không gõ được dấu, lặp chữ, xung đột bộ gõ cũ...): bấm nút [Chẩn đoán & xuất log] ngay bên dưới — TextVN tự kiểm tra máy và lưu sẵn tệp chẩn đoán an toàn (không chứa chữ bạn gõ) để gửi báo lỗi."
+
+#define TV_UI_TIP_CLOSE_WIN "Đóng cửa sổ này, TextVN VẪN CHẠY nền ở khay hệ thống và bộ gõ vẫn hoạt động. (Nút X và phím Esc cũng làm vậy.)"
+
+#define TV_UI_TIP_CLOSE_LINUX "Đóng cửa sổ cài đặt — bộ gõ VẪN CHẠY (IBus/Fcitx5 chạy cùng phiên đăng nhập, không có gì để thoát)"
+
+#define TV_UI_TIP_CLOSE_MAC "Đóng cửa sổ cài đặt — TextVN VẪN CHẠY ở menu bar. Chọn Thoát TextVN trong menu bar để tắt hẳn."
+
+#define TV_UI_TIP_EXIT_WIN "Tắt hẳn TextVN, kể cả biểu tượng ở khay. Muốn giữ bộ gõ chạy nền thì bấm Ẩn vào khay."
+
+#define TV_UI_TIP_DIAG "Kiểm tra lỗi, xung đột bộ gõ và lưu sẵn tệp ZIP chẩn đoán an toàn (không chứa chữ bạn gõ)"
+
+#define TV_UI_TIP_MATH_GUIDE "Xem hướng dẫn gõ ký hiệu và công thức"
+
+#define TV_UI_TIP_EMOJI_GUIDE "Xem toàn bộ emoji và shortcode (bảng chọn Ctrl+Alt+E, gõ :smile:)"
+
+#define TV_UI_TIP_DISCUSS "Mở diễn đàn hỏi đáp trên GitHub"
+
+#define TV_UI_TIP_REPORT "Mở trang gửi báo cáo sự cố trên GitHub"
+
+#define TV_UI_CONFIRM_CLEAR_BODY "Xóa toàn bộ từ, cặp sửa và số liệu Dream RSI đã học trên máy này? Việc này không hoàn tác được. Gõ tắt và từ điển EN của bạn được giữ nguyên."
+
+#define TV_UI_RSI_LINE "Đã học: {words} từ · {corrections} cặp sửa  |  Dream RSI: tiết kiệm {pct}% số phím ({chars} ký tự)"
+
+#define TV_UI_RSI_SEL_SUFFIX " · SEL: {fixes} lỗi đã sửa"
+
+#define TV_UI_ERR_SAVE_CONFIG_TITLE "Không thể lưu cấu hình TextVN"
+
+#define TV_UI_ERR_SAVE_CONFIG_WIN "Thay đổi chưa được áp dụng. Kiểm tra dung lượng đĩa và quyền thư mục AppData rồi thử lại."
+
+#define TV_UI_ERR_SAVE_CONFIG_LINUX "Không ghi được cấu hình vào:\n{path}\n\nKiểm tra quyền ghi thư mục ~/.config/TextVN."
+
+#define TV_UI_HINT_MACROS "Mỗi dòng một mục: gõ tắt = nội dung (ví dụ: hd = hợp đồng).\nDòng bắt đầu bằng # là ghi chú. \\n trong nội dung = xuống dòng. Tối đa 64 ký tự."
+
+#define TV_UI_HINT_ENGLISH_WORDS "Mỗi dòng một từ tiếng Anh bạn muốn TextVN GIỮ NGUYÊN (ví dụ: text, list, cowork).\nDòng bắt đầu bằng # là ghi chú. Chỉ chữ cái a–z, tối đa 15 ký tự."
+
+#define TV_UI_HINT_ENGLISH_WORDS_MAC "Mỗi mục là một từ bạn muốn TextVN giữ nguyên (ví dụ: text, list, cowork)."
+
+#define TV_UI_MENU_STATE_ON "{name} (Đang bật)"
+
+#define TV_UI_MENU_STATE_OFF "{name} (Đang tắt)"
+
+#define TV_UI_MENU_TOGGLE_VI "Bật gõ tiếng Việt"
+
+#define TV_UI_MENU_DIACRITIC "Kiểu bỏ dấu"
+
+#define TV_UI_MENU_VI_FOR_APP "Bật tiếng Việt cho {app}"
+
+#define TV_UI_MENU_VI_FOR_APP_GLOBAL_OFF "Bật tiếng Việt cho {app} (đang tắt toàn cục)"
+
+#define TV_UI_MENU_CHARSET "Bảng mã"
+
+#define TV_UI_LANG_VI "Tiếng Việt"
+
+#define TV_UI_LANG_EN "Tiếng Anh"
+
+#define TV_UI_MENU_TOGGLE_TIP_LINUX "Bật/tắt tiếng Việt (Ctrl+Shift hoặc Ctrl+Shift+Space)"
+
+#define TV_UI_MENU_SETTINGS_LINUX "Cài đặt TextVN…"
+
+#define TV_UI_TIP_SETTINGS_LINUX "Mở bảng điều khiển TextVN"
+
+#define TV_UI_TIP_EMOJI_BROWSER_LINUX "Mở toàn bộ emoji theo nhóm (10×7) + khung chi tiết"
+
+#define TV_UI_TIP_MODE_VI_LINUX "Tiếng Việt (bấm để tắt)"
+
+#define TV_UI_TIP_MODE_EN_LINUX "Tiếng Anh (bấm để bật)"
+
+#define TV_UI_MENU_QUIT "Thoát TextVN"
+
+#define TV_UI_MENU_HEALTH_WIN "Sức khỏe / Trạng thái"
+
+#define TV_UI_MENU_HEALTH_MAC "Sức khỏe hệ thống..."
+
+#define TV_UI_MENU_CLIENTS "Clients kết nối: {n}"
+
+#define TV_UI_MENU_VERSION "Phiên bản: {version}"
+
+#define TV_UI_MENU_EMOJI_PICKER_WIN "Bảng Emoji (Ctrl+Alt+E)"
+
+#define TV_UI_MENU_EMOJI_BROWSER "Bảng Emoji đầy đủ..."
+
+#define TV_UI_TIP_TRAY_VI_WIN "TextVN - Tiếng Việt [V] (Tím)"
+
+#define TV_UI_TIP_TRAY_EN_WIN "TextVN - English [E] (Xanh)"
+
+#define TV_UI_DIAG_PRIVACY_NOTE "Tệp đã tự động ẩn tên người dùng và KHÔNG chứa nội dung bạn gõ."
+
+#define TV_UI_DIAG_ATTACH_REPORT "Hãy đính kèm tệp này khi mở báo lỗi tại:\n{url}"
+
+#define TV_UI_DIAG_HIGHLIGHTS_TITLE "Phát hiện nhanh trên máy:"
+
+#define TV_UI_DIAG_SUMMARY_TITLE "TextVN {version} ({os}) — tóm tắt chẩn đoán (đã ẩn tên người dùng, không chứa nội dung gõ)"
+
+#define TV_UI_DIAG_SUMMARY_ATTACHMENT "Tệp đính kèm: {file}"
+
+#define TV_UI_DIAG_SUMMARY_NONE "Phát hiện: không có cảnh báo/lỗi."
+
+#define TV_UI_DIAG_SUMMARY_FINDINGS "Phát hiện:"
+
+#define TV_UI_DIAG_SUMMARY_COPIED_BODY "Đã chép tóm tắt (đã ẩn tên người dùng) vào clipboard — dán vào ô mô tả khi mở báo lỗi, rồi kéo thả tệp chẩn đoán vào."
+
+#define TV_UI_EMOJI_SEARCH_HINT "🔍 Gõ tìm emoji (cười, tim, fire, ok...)"
+
+#define TV_UI_EMOJI_FOOTER_ITEM ":{code}:  ·  Enter chèn · Tab đổi nhóm · Esc đóng"
+
+#define TV_UI_EMOJI_FOOTER_DEFAULT "Enter chèn · 1-9 chọn nhanh · Tab đổi nhóm · Esc đóng"
+
+#define TV_UI_EMOJI_NONE "Không tìm thấy emoji  ·  Esc đóng"
+
+#define TV_UI_EMOJI_FOOTER_CLICK_ITEM ":{code}:  ·  Click chèn · Chuột phải đóng"
+
+#define TV_UI_EMOJI_FOOTER_CLICK_DEFAULT "Bảng Emoji TextVN  ·  Click chèn · Chuột phải đóng"
+
+#define TV_UI_EMOJI_COPIED "Đã chép {glyph} — dán bằng {paste}"
+
+#define TV_UI_EMOJI_SEARCH_IDLE_WIN "Emoji (Esc đóng)"
+
+#define TV_UI_MACRO_END_SPACE "Kết thúc bằng Space"
+
+#define TV_UI_MACRO_END_TAB "Kết thúc bằng Tab"
+
+#define TV_UI_CHK_AUTOSTART_WIN "Khởi động cùng Windows"
+
+#define TV_UI_CHK_AUTOSTART_MAC "Khởi động cùng OS"
+
+#define TV_UI_ERR_AUTOSTART_MAC "Không đổi được 'Khởi động cùng OS'"
+
+#define TV_UI_OVERLAY_REPEAT_WORD "Lặp từ"
+
+#define TV_UI_OVERLAY_FIX_ALL "Sửa tất cả"
+
+#define TV_UI_ASSIST_TITLE_GRAMMAR "Lỗi ngữ pháp"
+
+#define TV_UI_ASSIST_TITLE_SPELL_GRAMMAR "Lỗi chính tả / ngữ pháp"
+
+#define TV_UI_ASSIST_POPUP_TITLE "TextVN — Trợ lý ngữ pháp"
+
+#define TV_UI_ASSIST_KEYS_HINT "↑/↓ chọn lỗi · Enter sửa · Alt+1…3 gợi ý · Esc đóng"
+
+#define TV_UI_ASSIST_KEYS_HINT_ALL "Ctrl+Space sửa hết · Alt+1…3 áp gợi ý · Ctrl+Shift+G chọn · Esc đóng"
+
+#define TV_UI_MACRO_INVALID_TITLE "Gõ tắt không hợp lệ"
+
+#define TV_UI_MENU_SIMPLE_TELEX "Simple Telex"
+
+#define TV_UI_MENU_UNINSTALL_WIN "Gỡ TextVN"
+
+#define TV_UI_ERR_SAVE_CONFIG_MENU "Không lưu được cấu hình — giữ nguyên trạng thái cũ"
+
+#define TV_UI_TOAST_MATH_ON "Đã bật Math & Science"
+
+#define TV_UI_TOAST_MATH_OFF "Đã tắt Math & Science"
+
+#define TV_UI_TOAST_ASSIST_ON "Đã bật Trợ lý ngữ pháp"
+
+#define TV_UI_TOAST_ASSIST_OFF "Đã tắt Trợ lý ngữ pháp"
+
+#define TV_UI_MENU_HOOK_ON_WIN "Bật chế độ tương thích (Hook; phiên này)"
+
+#define TV_UI_MENU_HOOK_NEEDS_PKG_WIN "Chế độ tương thích (cần gói Compatibility)"
+
+#define TV_UI_ERR_CLIPBOARD_BUSY_WIN "Clipboard đang bị ứng dụng khác giữ — thử lại sau."
+
+#define TV_UI_ERR_COPY_FAILED_WIN "Không copy được"
+
+#define TV_UI_ERR_REGISTER_TSF_TITLE_WIN "Không thể đăng ký TextVN TSF"
+
+#define TV_UI_ERR_THREAD_WIN "Không khởi tạo được luồng nền. Vui lòng chạy thủ công: textvn-cli doctor --export auto"
+
+#define TV_UI_MSG_EXPORTING_DIAG_WIN "Đang xuất log chẩn đoán"
+
+#define TV_UI_MSG_INSTALLING_TSF_WIN "Đang cài & bật TSF"
+
+#define TV_UI_MSG_DIAG_BUSY_WIN "TextVN đang tạo tệp chẩn đoán ở nền. Vui lòng đợi vài giây."
+
+#define TV_UI_MSG_TSF_BUSY_WIN "TextVN đang thực hiện đăng ký TSF ở nền. Vui lòng đợi vài giây để xem kết quả."
+
+#define TV_UI_ERR_SPAWN_CLI_WIN "Không tạo được tiến trình nền để chạy textvn-cli. Thử lại sau."
+
+#define TV_UI_ERR_TSF_DLL_MISSING_WIN "Không tìm thấy textvn-tsf.dll"
+
+#define TV_UI_ERR_EXE_DIR_WIN "Không xác định được thư mục chứa TextVN.exe."
+
+#define TV_UI_TSF_PROFILE_ADD_FAILED_WIN "không thêm được TextVN vào danh sách bàn phím"
+
+#define TV_UI_TSF_POST_CHECK_FAILED_WIN "hậu kiểm đăng ký TSF không đạt"
+
+#define TV_UI_TSF_MANUAL_REGISTER_WIN "đăng ký TSF thủ công"
+
+#define TV_UI_TBL_MACROS_MAC "Bảng gõ tắt"
+
+#define TV_UI_CHK_RUN_IN_MENUBAR_MAC "Chạy ngầm trong menu bar"
+
+#define TV_UI_HEALTH_NOT_GRANTED_MAC "Chưa cấp"
+
+#define TV_UI_HEALTH_GRANTED_MAC "Đã cấp"
+
+#define TV_UI_HEALTH_NOT_ACTIVATED_MAC "Chưa kích hoạt"
+
+#define TV_UI_HEALTH_RUNNING_MAC "Đang chạy (Online)"
+
+#define TV_UI_HEALTH_ENABLED_MAC "Đã bật"
+
+#define TV_UI_HEALTH_NO_PROCESS_MAC "không thấy tiến trình"
+
+#define TV_UI_BTN_AGREE_MAC "Đồng ý"
+
+#define TV_UI_MENU_UNINSTALL_DOTS_MAC "Gỡ cài đặt TextVN..."
+
+#define TV_UI_CHK_NON_PREEDIT_MAC "Gõ không gạch chân (Non-preedit)"
+
+#define TV_UI_TITLE_UNINSTALL_CANCELLED_MAC "Chưa gỡ TextVN"
+
+#define TV_UI_TITLE_UNINSTALL_INCOMPLETE_MAC "Gỡ TextVN chưa trọn vẹn"
+
+#define TV_UI_TITLE_UNINSTALLED_MAC "Đã gỡ TextVN"
+
+#define TV_UI_TITLE_UNINSTALL_FAILED_MAC "Không gỡ được TextVN"
+
+#define TV_UI_BTN_EXPAND_MAC "Mở rộng >>"
+
+#define TV_UI_BTN_COLLAPSE_MAC "<< Thu nhỏ"
+
+#define TV_UI_TIP_TOGGLE_PANEL_MAC "Thu nhỏ/mở rộng bảng tuỳ chọn"
+
+#define TV_UI_LBL_ACCESSIBILITY_MAC "Quyền Accessibility"
+
+#define TV_UI_TITLE_HEALTH_MAC "Sức khỏe hệ thống TextVN"
+
+#define TV_UI_BTN_ADD "Thêm"
+
+#define TV_UI_BTN_ADD_ENGLISH_WORD_MAC "Thêm từ tiếng Anh"
+
+#define TV_UI_LBL_ENGLISH_DICT_MAC "Từ điển tiếng Anh"
+
+#define TV_UI_LBL_MACRO_TRIGGER_MAC "Từ gõ tắt"
+
+#define TV_UI_LBL_MACRO_EXPAND_MAC "Cụm từ thay thế"
+
+#define TV_UI_EMOJI_SEARCH_PLACEHOLDER_MAC "Tìm emoji (VI/EN)..."
 
 #define TV_UI_METHOD_VALUES_COUNT 4
 #define TV_UI_METHOD_VALUES_0 "telex"

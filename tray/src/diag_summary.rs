@@ -67,14 +67,21 @@ pub fn build_issue_summary(
         .next()
         .unwrap_or(zip_path)
         .trim();
+    use crate::ui_strings_generated as ug;
     let mut s = format!(
-        "TextVN {version} — tóm tắt chẩn đoán (đã ẩn tên người dùng, không chứa nội dung gõ)\n\
-         Tệp đính kèm: {zip_name}\n"
+        "{}\n{}\n",
+        ug::ui_fmt(
+            ug::DIAG_SUMMARY_TITLE,
+            &[("version", version), ("os", "Windows")]
+        ),
+        ug::ui_fmt(ug::DIAG_SUMMARY_ATTACHMENT, &[("file", zip_name)])
     );
     if highlights.is_empty() {
-        s.push_str("Phát hiện: không có cảnh báo/lỗi.\n");
+        s.push_str(ug::DIAG_SUMMARY_NONE);
+        s.push('\n');
     } else {
-        s.push_str("Phát hiện:\n");
+        s.push_str(ug::DIAG_SUMMARY_FINDINGS);
+        s.push('\n');
         for h in highlights.iter().take(12) {
             s.push_str("- ");
             s.push_str(h.trim());

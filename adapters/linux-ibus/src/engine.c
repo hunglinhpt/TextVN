@@ -22,6 +22,7 @@
 #include "keymap.h"
 
 #include "lc_assist_text.h"
+#include "ui_strings_generated.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -453,33 +454,29 @@ static void textvn_ibus_engine_init(TextVNIbusEngine *self) {
     g_object_ref_sink(self->props);
     self->mode_prop = ibus_property_new(PROP_MODE, PROP_TYPE_NORMAL,
                                         ibus_text_new_from_static_string("VN"), "textvn_v",
-                                        ibus_text_new_from_static_string(
-                                            "Bật/tắt tiếng Việt (Ctrl+Shift)"),
+                                        ibus_text_new_from_static_string(TV_UI_MENU_TOGGLE_TIP_LINUX),
                                         TRUE, TRUE, PROP_STATE_UNCHECKED, NULL);
     g_object_ref_sink(self->mode_prop);
     ibus_prop_list_append(self->props, self->mode_prop);
     self->setup_prop = ibus_property_new(PROP_SETUP, PROP_TYPE_NORMAL,
-                                         ibus_text_new_from_static_string("Cài đặt TextVN…"),
+                                         ibus_text_new_from_static_string(TV_UI_MENU_SETTINGS_LINUX),
                                          "preferences-system",
-                                         ibus_text_new_from_static_string(
-                                             "Mở bảng điều khiển TextVN"),
+                                         ibus_text_new_from_static_string(TV_UI_TIP_SETTINGS_LINUX),
                                          TRUE, TRUE, PROP_STATE_UNCHECKED, NULL);
     g_object_ref_sink(self->setup_prop);
     ibus_prop_list_append(self->props, self->setup_prop);
     self->diag_prop = ibus_property_new(PROP_DIAG, PROP_TYPE_NORMAL,
-                                        ibus_text_new_from_static_string("Chẩn đoán & xuất log…"),
+                                        ibus_text_new_from_static_string(TV_UI_MENU_DIAG_DOTS),
                                         "dialog-information",
-                                        ibus_text_new_from_static_string(
-                                            "Kiểm tra lỗi, xung đột và xuất gói log chẩn đoán"),
+                                        ibus_text_new_from_static_string(TV_UI_TIP_DIAG),
                                         TRUE, TRUE, PROP_STATE_UNCHECKED, NULL);
     g_object_ref_sink(self->diag_prop);
     ibus_prop_list_append(self->props, self->diag_prop);
     /* EMOJI-6e: mục "Bảng Emoji đầy đủ" trong menu IBus property. */
     self->emoji_prop = ibus_property_new(PROP_EMOJI, PROP_TYPE_NORMAL,
-                                         ibus_text_new_from_static_string("Bảng Emoji đầy đủ…"),
+                                         ibus_text_new_from_static_string(TV_UI_MENU_EMOJI_BROWSER),
                                          "face-smile",
-                                         ibus_text_new_from_static_string(
-                                             "Mở toàn bộ emoji theo nhóm (10×7) + khung chi tiết"),
+                                         ibus_text_new_from_static_string(TV_UI_TIP_EMOJI_BROWSER_LINUX),
                                          TRUE, TRUE, PROP_STATE_UNCHECKED, NULL);
     g_object_ref_sink(self->emoji_prop);
     ibus_prop_list_append(self->props, self->emoji_prop);

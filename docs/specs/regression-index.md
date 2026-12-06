@@ -324,3 +324,5 @@
 | E163 | project-common-errors | `test:config/src/doc.rs::audit110_mac_dinh_cong_ty_van_ap_sau_khi_luu` · `test:config/src/doc.rs::audit110_chi_ghi_khoa_doi` · `test:tray/src/svc.rs::audit110_khay_chi_ghi_muc_doi` · `test:ffi/src/lib.rs::audit110_config_write_changes_abi` |
 | E164 | project-common-errors | `test:tools/bench/src/main.rs::e164_baseline_nhieu_dong_doc_duoc` |
 | E165 | project-common-errors | `test:config/src/doc.rs::reset_keys_lets_company_defaults_apply` · `test:config/src/doc.rs::reset_keys_writes_no_option_keys` · `test:ffi/src/lib.rs::u10_config_reset_keys_abi` · `test:tray/src/svc.rs::u10_reset_removes_option_keys_so_company_defaults_apply` · `test:adapters/macos-app/Tests/TextVNAppTests/TextVNAppTests.swift::testResetToDefaultsRemovesOptionKeysAndKeepsUserData` · `test:adapters/linux-settings/tests/test_settings_model.c::test_reset_defaults` |
+| E166 | project-common-errors | `process:cargo clippy --workspace --all-targets chạy trên Linux/macOS trong ci-shared (test + clippy) bắt cfg đặt nhầm chỗ` |
+| E167 | project-common-errors | `test:core/tests/emoji_detail_e160.rs::e160_am_chuoi_giao_dien_khong_co_backtick` |
