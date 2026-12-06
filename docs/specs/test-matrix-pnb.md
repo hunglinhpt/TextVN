@@ -37,3 +37,7 @@
 | 3 | E84/E90 dữ liệu âm tiết sạch EN; ngân sách khởi động lạnh | ✓ | ✓ từ EN không vào âm tiết Việt | ✓ ngân sách byte/ms | `core/tests/invariants.rs`, `core/src/post/predict.rs::loop2b_*` | đủ sẵn |
 | 3 | E65/E66/E69/E70/E72/E76 CLI đăng ký, chẩn đoán, cửa sổ Trợ giúp | ✓ | ✓ | ✓ | `cli/src/register.rs`, `cli/src/doctor.rs`, `tray/src/settings_dialog.rs` | đủ sẵn |
 | 3 | E64, E67, E68, E71, E73, E74, E77, E83, E85–E89 | — | — | — | `process:` / `gate:` / `file:` (CI Linux, `-Werror`, preflight, bit +x) | không áp P/N/B đơn vị |
+| 4 | **E100** đổi Việt/Anh khi đang soạn phải chốt trước | ✓ (có sẵn: `pipeline.rs::e100_*`) | ✓ không có chữ soạn ⇒ không chốt; IPC đặt lại đúng chế độ ⇒ no-op, từ vẫn soạn; tắt tiếng Việt thì gõ không soạn gì | ✓ chữ 1 ký tự; đổi hai lần rồi gõ lại (engine sạch) | `session/tests/e100_toggle_pnb.rs` (5) | xong; đột biến bỏ bước chốt ⇒ đỏ, bỏ thoát sớm ⇒ đỏ |
+| 4 | E112 kiểm câu lúc dừng gõ bỏ qua dấu phẩy treo | ✓ | ✓ một/hai từ không popup, dấu phẩy không báo | ✓ ngưỡng 3 từ | `session/tests/pipeline.rs::e112_*` | đủ sẵn (đã đọc) |
+| 4 | E91, E92, E94, E111, E113, E117, E127, E128 | — | — | — | `process:` / `gate:` | không áp P/N/B đơn vị |
+| 4 | E93, E95–E99, E101–E110, E114–E116, E118–E126, E129–E131 | có test riêng (≥ 1) | chưa rà từng ca âm/biên | chưa rà | xem `regression-index.md` | **lô 5** (chưa khẳng định đủ) |
