@@ -277,7 +277,10 @@ mod tests {
     fn toast_text_summarises_without_the_sentence() {
         let issues = vec![issue("Lặp từ: \"của của\""), issue("Khoảng trắng kép")];
         let (title, body) = toast_text(&issues, 0).unwrap();
-        assert!(title.contains("Trợ lý ngữ pháp"), "{title}");
+        assert!(
+            title.contains(crate::ui_strings_generated::GRP_ASSIST),
+            "{title}"
+        );
         assert!(body.starts_with("Lặp từ"), "{body}");
         assert!(body.contains("(+1 lỗi khác)"), "{body}");
 

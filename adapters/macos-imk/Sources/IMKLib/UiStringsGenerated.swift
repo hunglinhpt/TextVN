@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // == GENERATED FILE — KHÔNG SỬA TAY ==
-// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0x87057ee62268153c) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
+// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0xb6182b8ed7447102) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
 // Đổi chữ/cài đặt: sửa nguồn TOML rồi chạy lại `cargo xtask gen-ui`; `cargo xtask check-ui` (CI) fail nếu lệch.
 
 /// Chữ UI & mô hình cài đặt dùng chung Windows/Linux/macOS (G22) — chỉ NỘI DUNG; vẽ UI vẫn native.
@@ -128,6 +128,92 @@ enum UiStrings {
     static let chkStyleProfile = "Tự học từ và cách sửa bạn hay dùng (chỉ trên máy này)"
 
     static let btnStyleClear = "Xóa dữ liệu đã học"
+
+    static let grpTyping = "Tùy chọn gõ"
+
+    static let grpAssist = "Trợ lý ngữ pháp"
+
+    static let lblMode = "Chế độ:"
+
+    static let tipAbout = "Phiên bản và thông tin TextVN"
+
+    static let tipDefaults = "Đặt mọi tuỳ chọn về mặc định (không xoá gõ tắt)"
+
+    static let titleAbout = "Thông tin TextVN"
+
+    static let confirmClearTitle = "Xóa dữ liệu đã học?"
+
+    static let btnCancel = "Hủy"
+
+    static let titleHelp = "Hướng dẫn TextVN"
+
+    static let titleDiagFailed = "Không xuất được log chẩn đoán"
+
+    static let titleDiagResult = "Kết quả chẩn đoán & xuất log TextVN"
+
+    static let btnOpenReportPage = "Mở trang báo lỗi"
+
+    static let btnClose = "Đóng"
+
+    static let menuTypingMode = "Chế độ gõ"
+
+    static let menuSettings = "Cài đặt..."
+
+    static let menuDiagDots = "Chẩn đoán & xuất log..."
+
+    static let menuUninstall = "Gỡ cài đặt"
+
+    static let grpControl = "Điều khiển"
+
+    static let lblSwitchKey = "Phím chuyển:"
+
+    static let valSwitchKey = "Ctrl + Shift   (hoặc Ctrl + Shift + Space)"
+
+    static let grpSystem = "Hệ thống"
+
+    static let chkShowOnStart = "Bật hội thoại này khi khởi động"
+
+    static let tipHelp = "Cách gõ Telex/VNI, gõ tắt và các phím tắt"
+
+    static let btnSave = "Lưu"
+
+    static let diagExportedPrefix = "Đã xuất file chẩn đoán:"
+
+    static let diagTagError = "[LỖI]"
+
+    static let diagTagWarning = "[CẢNH BÁO]"
+
+    static let diagTagHint = "→ Gợi ý:"
+
+    static let btnOpenZipDir = "Mở thư mục tệp ZIP"
+
+    static let btnCopySummary = "Copy tóm tắt lỗi"
+
+    static let msgSummaryCopied = "Đã copy tóm tắt lỗi"
+
+    static let titleEmojiBrowser = "TextVN - Bảng Emoji đầy đủ"
+
+    static let btnFullDoc = "Tài liệu đầy đủ"
+
+    static let btnDelete = "Xóa"
+
+    static let btnNo = "Không"
+
+    static let btnDiscuss = "Thảo luận"
+
+    static let btnReportBug = "Báo lỗi"
+
+    static let btnDiag = "Chẩn đoán & xuất log"
+
+    static let btnDefaults = "Mặc định"
+
+    static let btnAbout = "Thông tin"
+
+    static let btnHelp = "Hướng dẫn"
+
+    static let confirmClearBody = "Xóa từ, cặp sửa và số liệu Dream RSI đã học trên máy này"
+
+    static let lblMacroEndKey = "Bung gõ tắt bằng phím:"
 }
 
 struct UiSettingSpec: Equatable {

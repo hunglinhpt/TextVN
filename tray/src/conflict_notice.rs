@@ -127,7 +127,7 @@ mod tests {
         let t = balloon_text(&s);
         assert!(t.chars().count() <= 250);
         assert!(t.contains("+1 xung đột khác"));
-        assert!(t.contains("Chẩn đoán & xuất log"));
+        assert!(t.contains(crate::ui_strings_generated::BTN_DIAG));
         let long = ConflictSummary {
             signature: "x".into(),
             messages: vec!["Ư".repeat(400)],

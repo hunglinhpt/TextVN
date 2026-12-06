@@ -118,7 +118,7 @@ impl TrayMenu {
                 menu,
                 MF_POPUP,
                 method_menu.0 as usize,
-                PCWSTR(w("Chế độ gõ").as_ptr()),
+                PCWSTR(w(crate::ui_strings_generated::MENU_TYPING_MODE).as_ptr()),
             );
 
             // 3. Kiểu bỏ dấu (Submenu: Chuẩn mới / Cổ điển)
@@ -245,7 +245,7 @@ impl TrayMenu {
                 menu,
                 MF_STRING,
                 ID_OPEN_SETTINGS as usize,
-                PCWSTR(w("Cài đặt...").as_ptr()),
+                PCWSTR(w(crate::ui_strings_generated::MENU_SETTINGS).as_ptr()),
             );
 
             // 6b. Chẩn đoán & xuất log... — đặt thẳng ở cấp 1 menu khay (không giấu sâu trong submenu).
@@ -253,7 +253,7 @@ impl TrayMenu {
                 menu,
                 MF_STRING,
                 ID_EXPORT_DIAG as usize,
-                PCWSTR(w("Chẩn đoán & xuất log...").as_ptr()),
+                PCWSTR(w(crate::ui_strings_generated::MENU_DIAG_DOTS).as_ptr()),
             );
 
             // 7. Sức khỏe / Trạng thái (Submenu)
@@ -278,7 +278,7 @@ impl TrayMenu {
                 health_menu,
                 MF_STRING,
                 ID_EXPORT_DIAG as usize,
-                PCWSTR(w("Chẩn đoán & xuất log...").as_ptr()),
+                PCWSTR(w(crate::ui_strings_generated::MENU_DIAG_DOTS).as_ptr()),
             );
             let _ = AppendMenuW(
                 menu,
@@ -294,7 +294,7 @@ impl TrayMenu {
                 menu,
                 MF_STRING,
                 ID_UNINSTALL as usize,
-                PCWSTR(w("Gỡ cài đặt").as_ptr()),
+                PCWSTR(w(crate::ui_strings_generated::MENU_UNINSTALL).as_ptr()),
             );
 
             // 9. Thoát

@@ -241,8 +241,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, IpcServerDelega
         menu.addItem(NSMenuItem.separator())
 
         // 2. Chế độ gõ (Submenu)
-        let methodItem = NSMenuItem(title: "Chế độ gõ", action: nil, keyEquivalent: "")
-        let methodMenu = NSMenu(title: "Chế độ gõ")
+        let methodItem = NSMenuItem(title: UiStrings.menuTypingMode, action: nil, keyEquivalent: "")
+        let methodMenu = NSMenu(title: UiStrings.menuTypingMode)
         let methods = [
             (UiStrings.methodLabels[0], "telex"),
             (UiStrings.methodLabels[1], "vni"),
@@ -339,12 +339,12 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, IpcServerDelega
         menu.addItem(emojiBrowserItem)
 
         // 7. Cài đặt...
-        let settingsItem = NSMenuItem(title: "Cài đặt...", action: #selector(openSettings), keyEquivalent: ",")
+        let settingsItem = NSMenuItem(title: UiStrings.menuSettings, action: #selector(openSettings), keyEquivalent: ",")
         settingsItem.target = self
         menu.addItem(settingsItem)
 
         // 7b. Chẩn đoán & xuất log... — đặt thẳng ở cấp 1 menu bar (1 chạm, khớp Windows).
-        let diagItem = NSMenuItem(title: "Chẩn đoán & xuất log...", action: #selector(runDiagnosticsExport), keyEquivalent: "")
+        let diagItem = NSMenuItem(title: UiStrings.menuDiagDots, action: #selector(runDiagnosticsExport), keyEquivalent: "")
         diagItem.target = self
         menu.addItem(diagItem)
 
@@ -360,7 +360,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, IpcServerDelega
         menu.addItem(uninstallItem)
 
         // 10. Thông tin
-        let aboutItem = NSMenuItem(title: "Thông tin TextVN", action: #selector(showAbout), keyEquivalent: "")
+        let aboutItem = NSMenuItem(title: UiStrings.titleAbout, action: #selector(showAbout), keyEquivalent: "")
         aboutItem.target = self
         menu.addItem(aboutItem)
         menu.addItem(NSMenuItem.separator())
@@ -518,7 +518,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, IpcServerDelega
                 defer: false
             )
             win.center()
-            win.title = "TextVN - Bảng Emoji đầy đủ"
+            win.title = UiStrings.titleEmojiBrowser
             win.contentView = hosting
             win.isReleasedWhenClosed = false
             emojiBrowserWindow = win
@@ -609,8 +609,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, IpcServerDelega
         let alert = NSAlert()
         alert.messageText = "Gỡ cài đặt TextVN?"
         alert.informativeText = "Thao tác này sẽ gỡ bỏ TextVN khỏi hệ thống.\n\nTheo quy tắc S9, cấu hình người dùng sẽ được bảo toàn nguyên vẹn trừ khi bạn chỉ định xóa."
-        alert.addButton(withTitle: "Hủy")
-        alert.addButton(withTitle: "Gỡ cài đặt")
+        alert.addButton(withTitle: UiStrings.btnCancel)
+        alert.addButton(withTitle: UiStrings.menuUninstall)
         alert.alertStyle = .warning
 
         guard alert.runModal() == .alertSecondButtonReturn else { return }

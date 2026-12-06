@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // == GENERATED FILE — KHÔNG SỬA TAY ==
-// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0x87057ee62268153c) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
+// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0xb6182b8ed7447102) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
 // Đổi chữ/cài đặt: sửa nguồn TOML rồi chạy lại `cargo xtask gen-ui`; `cargo xtask check-ui` (CI) fail nếu lệch.
 //! Chữ UI & mô hình cài đặt dùng chung Windows/Linux/macOS (G22) — chỉ NỘI DUNG; vẽ UI vẫn native.
 #![allow(dead_code)]
@@ -115,6 +115,92 @@ pub const CHK_MACRO_VI_OFF: &str = "Gõ tắt cả khi tắt tiếng Việt";
 pub const CHK_STYLE_PROFILE: &str = "Tự học từ và cách sửa bạn hay dùng (chỉ trên máy này)";
 
 pub const BTN_STYLE_CLEAR: &str = "Xóa dữ liệu đã học";
+
+pub const GRP_TYPING: &str = "Tùy chọn gõ";
+
+pub const GRP_ASSIST: &str = "Trợ lý ngữ pháp";
+
+pub const LBL_MODE: &str = "Chế độ:";
+
+pub const TIP_ABOUT: &str = "Phiên bản và thông tin TextVN";
+
+pub const TIP_DEFAULTS: &str = "Đặt mọi tuỳ chọn về mặc định (không xoá gõ tắt)";
+
+pub const TITLE_ABOUT: &str = "Thông tin TextVN";
+
+pub const CONFIRM_CLEAR_TITLE: &str = "Xóa dữ liệu đã học?";
+
+pub const BTN_CANCEL: &str = "Hủy";
+
+pub const TITLE_HELP: &str = "Hướng dẫn TextVN";
+
+pub const TITLE_DIAG_FAILED: &str = "Không xuất được log chẩn đoán";
+
+pub const TITLE_DIAG_RESULT: &str = "Kết quả chẩn đoán & xuất log TextVN";
+
+pub const BTN_OPEN_REPORT_PAGE: &str = "Mở trang báo lỗi";
+
+pub const BTN_CLOSE: &str = "Đóng";
+
+pub const MENU_TYPING_MODE: &str = "Chế độ gõ";
+
+pub const MENU_SETTINGS: &str = "Cài đặt...";
+
+pub const MENU_DIAG_DOTS: &str = "Chẩn đoán & xuất log...";
+
+pub const MENU_UNINSTALL: &str = "Gỡ cài đặt";
+
+pub const GRP_CONTROL: &str = "Điều khiển";
+
+pub const LBL_SWITCH_KEY: &str = "Phím chuyển:";
+
+pub const VAL_SWITCH_KEY: &str = "Ctrl + Shift   (hoặc Ctrl + Shift + Space)";
+
+pub const GRP_SYSTEM: &str = "Hệ thống";
+
+pub const CHK_SHOW_ON_START: &str = "Bật hội thoại này khi khởi động";
+
+pub const TIP_HELP: &str = "Cách gõ Telex/VNI, gõ tắt và các phím tắt";
+
+pub const BTN_SAVE: &str = "Lưu";
+
+pub const DIAG_EXPORTED_PREFIX: &str = "Đã xuất file chẩn đoán:";
+
+pub const DIAG_TAG_ERROR: &str = "[LỖI]";
+
+pub const DIAG_TAG_WARNING: &str = "[CẢNH BÁO]";
+
+pub const DIAG_TAG_HINT: &str = "→ Gợi ý:";
+
+pub const BTN_OPEN_ZIP_DIR: &str = "Mở thư mục tệp ZIP";
+
+pub const BTN_COPY_SUMMARY: &str = "Copy tóm tắt lỗi";
+
+pub const MSG_SUMMARY_COPIED: &str = "Đã copy tóm tắt lỗi";
+
+pub const TITLE_EMOJI_BROWSER: &str = "TextVN - Bảng Emoji đầy đủ";
+
+pub const BTN_FULL_DOC: &str = "Tài liệu đầy đủ";
+
+pub const BTN_DELETE: &str = "Xóa";
+
+pub const BTN_NO: &str = "Không";
+
+pub const BTN_DISCUSS: &str = "Thảo luận";
+
+pub const BTN_REPORT_BUG: &str = "Báo lỗi";
+
+pub const BTN_DIAG: &str = "Chẩn đoán & xuất log";
+
+pub const BTN_DEFAULTS: &str = "Mặc định";
+
+pub const BTN_ABOUT: &str = "Thông tin";
+
+pub const BTN_HELP: &str = "Hướng dẫn";
+
+pub const CONFIRM_CLEAR_BODY: &str = "Xóa từ, cặp sửa và số liệu Dream RSI đã học trên máy này";
+
+pub const LBL_MACRO_END_KEY: &str = "Bung gõ tắt bằng phím:";
 
 pub const METHOD_VALUES: [&str; 4] = ["telex", "vni", "viqr", "simple_telex"];
 

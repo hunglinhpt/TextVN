@@ -760,7 +760,7 @@ const DIALOG_LAYOUT: [Ctl; 36] = [
     // 1. Điều khiển
     ctl(
         "BUTTON",
-        "Điều khiển",
+        crate::ui_strings_generated::GRP_CONTROL,
         BS_GROUPBOX,
         (15, 12, 870, 120),
         ID_LBL_BASE,
@@ -795,14 +795,14 @@ const DIALOG_LAYOUT: [Ctl; 36] = [
     ),
     ctl(
         "STATIC",
-        "Phím chuyển:",
+        crate::ui_strings_generated::LBL_SWITCH_KEY,
         0,
         (L, 93, 130, 30),
         ID_LBL_BASE + 3,
     ),
     ctl(
         "STATIC",
-        "Ctrl + Shift   (hoặc Ctrl + Shift + Space)",
+        crate::ui_strings_generated::VAL_SWITCH_KEY,
         0,
         (170, 93, 690, 30),
         ID_LBL_BASE + 4,
@@ -810,7 +810,7 @@ const DIALOG_LAYOUT: [Ctl; 36] = [
     // 2. Tùy chọn gõ — 2 cột, 4 hàng
     ctl(
         "BUTTON",
-        "Tùy chọn gõ",
+        crate::ui_strings_generated::GRP_TYPING,
         BS_GROUPBOX,
         (15, 142, 870, 289),
         ID_LBL_BASE + 5,
@@ -903,12 +903,18 @@ const DIALOG_LAYOUT: [Ctl; 36] = [
     // 3. Trợ lý ngữ pháp
     ctl(
         "BUTTON",
-        "Trợ lý ngữ pháp",
+        crate::ui_strings_generated::GRP_ASSIST,
         BS_GROUPBOX,
         (15, 441, 870, 192),
         ID_LBL_BASE + 7,
     ),
-    ctl("STATIC", "Chế độ:", 0, (L, 479, 95, 30), ID_LBL_BASE + 8),
+    ctl(
+        "STATIC",
+        crate::ui_strings_generated::LBL_MODE,
+        0,
+        (L, 479, 95, 30),
+        ID_LBL_BASE + 8,
+    ),
     ctl(
         "COMBOBOX",
         "",
@@ -938,7 +944,7 @@ const DIALOG_LAYOUT: [Ctl; 36] = [
     // 4. Hệ thống (chỉ Windows — Linux do IBus/Fcitx5 tự khởi động)
     ctl(
         "BUTTON",
-        "Hệ thống",
+        crate::ui_strings_generated::GRP_SYSTEM,
         BS_GROUPBOX,
         (15, 643, 870, 124),
         ID_LBL_BASE + 6,
@@ -952,7 +958,7 @@ const DIALOG_LAYOUT: [Ctl; 36] = [
     ),
     ctl(
         "BUTTON",
-        "Bật hội thoại này khi khởi động",
+        crate::ui_strings_generated::CHK_SHOW_ON_START,
         CHK,
         (R, 677, 400, 32),
         ID_CHK_SHOW_ON_STARTUP,
@@ -1037,13 +1043,10 @@ fn layout_dialog_controls(parent: HWND, dpi: i32) {
 /// Gợiý (tooltip) của hàng nút — người dùng phải phân biệt được "Ẩn vào khay" và "Thoát".
 #[cfg(windows)]
 const BUTTON_HINTS: [(isize, &str); 6] = [
-    (ID_BTN_HELP, "Cách gõ Telex/VNI, gõ tắt và các phím tắt"),
-    (ID_BTN_ABOUT, "Phiên bản và thông tin TextVN"),
+    (ID_BTN_HELP, crate::ui_strings_generated::TIP_HELP),
+    (ID_BTN_ABOUT, crate::ui_strings_generated::TIP_ABOUT),
     (ID_BTN_MACROS, BTN_WORDS_HINT),
-    (
-        ID_BTN_DEFAULT,
-        "Đặt mọi tuỳ chọn về mặc định (không xoá gõ tắt)",
-    ),
+    (ID_BTN_DEFAULT, crate::ui_strings_generated::TIP_DEFAULTS),
     (
         ID_BTN_CLOSE,
         "Đóng cửa sổ này, TextVN VẪN CHẠY nền ở khay hệ thống và bộ gõ vẫn hoạt động. \
@@ -1383,13 +1386,13 @@ unsafe extern "system" fn dialog_wnd_proc(
                 ID_BTN_HELP => show_help(hwnd),
                 ID_BTN_ABOUT => show_information(
                     hwnd,
-                    "Thông tin TextVN",
+                    crate::ui_strings_generated::TITLE_ABOUT,
                     &about_text(env!("CARGO_PKG_VERSION")),
                 ),
                 ID_BTN_MACROS => show_words_tabs_dialog(hwnd),
                 ID_BTN_STYLE_CLEAR => {
                     // Xoá không hoàn tác được → hỏi lại (mặc định "Không").
-                    let title = w("Xóa dữ liệu đã học?");
+                    let title = w(crate::ui_strings_generated::CONFIRM_CLEAR_TITLE);
                     let body = w(STYLE_CLEAR_CONFIRM);
                     let answer = MessageBoxW(
                         Some(hwnd),
@@ -1718,11 +1721,16 @@ fn wordstabs_create_controls(hwnd: HWND, dpi: i32) {
     );
     mk(
         "BUTTON",
-        "Lưu",
+        crate::ui_strings_generated::BTN_SAVE,
         BS_DEFPUSHBUTTON | WS_TABSTOP.0 | WS_GROUP.0,
         WORDSTABS_ID_SAVE,
     );
-    mk("BUTTON", "Hủy", BTN, WORDSTABS_ID_CANCEL);
+    mk(
+        "BUTTON",
+        crate::ui_strings_generated::BTN_CANCEL,
+        BTN,
+        WORDSTABS_ID_CANCEL,
+    );
     // Khung tab nằm DƯỚI nội dung (z-order) — nội dung không bị khung vẽ đè.
     if !tab.0.is_null() {
         let _ = unsafe {
@@ -2192,7 +2200,7 @@ fn show_help(owner: HWND) {
         TaskDialogIndirect, TASKDIALOGCONFIG, TASKDIALOG_BUTTON, TDCBF_CLOSE_BUTTON,
         TDF_ALLOW_DIALOG_CANCELLATION, TDF_SIZE_TO_CONTENT, TDF_USE_COMMAND_LINKS,
     };
-    let title = w("Hướng dẫn TextVN");
+    let title = w(crate::ui_strings_generated::TITLE_HELP);
     let content = w(&HELP_TEXT.replace("\r\n", "\n"));
     // QA-106 (E148): nút TaskDialog cũng coi `&` là phím tắt ⇒ `win_label`.
     let b_diag = w(&win_label(
@@ -2255,7 +2263,7 @@ fn show_help(owner: HWND) {
     // SAFETY: mọi buffer/mảng trên stack sống suốt lời gọi modal đồng bộ.
     let ok = unsafe { TaskDialogIndirect(&cfg, Some(&mut pressed), None, None) }.is_ok();
     if !ok {
-        show_information(owner, "Hướng dẫn TextVN", HELP_TEXT);
+        show_information(owner, crate::ui_strings_generated::TITLE_HELP, HELP_TEXT);
         return;
     }
     match pressed {
@@ -2311,7 +2319,7 @@ fn start_diag_export(hwnd: HWND) {
         DIAG_EXPORT_IN_PROGRESS.store(false, Ordering::Release);
         show_information(
             hwnd,
-            "Không xuất được log chẩn đoán",
+            crate::ui_strings_generated::TITLE_DIAG_FAILED,
             "Không khởi tạo được luồng nền. Vui lòng chạy thủ công: textvn-cli doctor --export auto",
         );
     }
@@ -2349,15 +2357,15 @@ fn run_diag_export_cli() -> std::result::Result<DiagExportSuccess, String> {
     let stderr = String::from_utf8_lossy(&out.stderr);
     let saved_line = stdout
         .lines()
-        .find(|l| l.starts_with("Đã xuất file chẩn đoán:"))
+        .find(|l| l.starts_with(crate::ui_strings_generated::DIAG_EXPORTED_PREFIX))
         .map(|s| s.to_string());
     if let Some(line) = saved_line {
         let mut highlights = Vec::new();
         for l in stdout.lines() {
             let trimmed = l.trim();
-            if trimmed.starts_with("[LỖI]")
-                || trimmed.starts_with("[CẢNH BÁO]")
-                || trimmed.starts_with("→ Gợi ý:")
+            if trimmed.starts_with(crate::ui_strings_generated::DIAG_TAG_ERROR)
+                || trimmed.starts_with(crate::ui_strings_generated::DIAG_TAG_WARNING)
+                || trimmed.starts_with(crate::ui_strings_generated::DIAG_TAG_HINT)
                 || trimmed.starts_with("conflicts")
             {
                 highlights.push(trimmed.to_string());
@@ -2376,7 +2384,7 @@ fn run_diag_export_cli() -> std::result::Result<DiagExportSuccess, String> {
             }
         }
         let zip_path = line
-            .trim_start_matches("Đã xuất file chẩn đoán:")
+            .trim_start_matches(crate::ui_strings_generated::DIAG_EXPORTED_PREFIX)
             .split(" (")
             .next()
             .unwrap_or("")
@@ -2417,7 +2425,7 @@ fn present_diag_export_outcome(
 ) {
     match outcome {
         Ok(ok) => present_diag_export_success(hwnd, &ok.message, &ok.summary, &ok.zip_path),
-        Err(err) => show_information(hwnd, "Không xuất được log chẩn đoán", &err),
+        Err(err) => show_information(hwnd, crate::ui_strings_generated::TITLE_DIAG_FAILED, &err),
     }
 }
 
@@ -2463,12 +2471,12 @@ fn present_diag_export_success(owner: HWND, msg: &str, summary: &str, zip_path: 
         TaskDialogIndirect, TASKDIALOGCONFIG, TASKDIALOG_BUTTON, TDF_ALLOW_DIALOG_CANCELLATION,
         TDF_SIZE_TO_CONTENT,
     };
-    let title = w("Kết quả chẩn đoán & xuất log TextVN");
+    let title = w(crate::ui_strings_generated::TITLE_DIAG_RESULT);
     let content = w(&msg.replace("\r\n", "\n"));
-    let b_folder = w("Mở thư mục tệp ZIP");
-    let b_copy = w("Copy tóm tắt lỗi");
-    let b_report = w("Mở trang báo lỗi");
-    let b_close = w("Đóng");
+    let b_folder = w(crate::ui_strings_generated::BTN_OPEN_ZIP_DIR);
+    let b_copy = w(crate::ui_strings_generated::BTN_COPY_SUMMARY);
+    let b_report = w(crate::ui_strings_generated::BTN_OPEN_REPORT_PAGE);
+    let b_close = w(crate::ui_strings_generated::BTN_CLOSE);
     let buttons = [
         TASKDIALOG_BUTTON {
             nButtonID: DIAG_BTN_OPEN_FOLDER,
@@ -2503,7 +2511,7 @@ fn present_diag_export_success(owner: HWND, msg: &str, summary: &str, zip_path: 
         // SAFETY: mọi buffer/mảng trên stack sống suốt lời gọi modal đồng bộ.
         let ok = unsafe { TaskDialogIndirect(&cfg, Some(&mut pressed), None, None) }.is_ok();
         if !ok {
-            show_information(owner, "Kết quả chẩn đoán & xuất log TextVN", msg);
+            show_information(owner, crate::ui_strings_generated::TITLE_DIAG_RESULT, msg);
             return;
         }
         match pressed {
@@ -2515,7 +2523,7 @@ fn present_diag_export_success(owner: HWND, msg: &str, summary: &str, zip_path: 
                 if copy_text_to_clipboard(owner, summary) {
                     show_information(
                         owner,
-                        "Đã copy tóm tắt lỗi",
+                        crate::ui_strings_generated::MSG_SUMMARY_COPIED,
                         "Đã chép tóm tắt (đã ẩn tên người dùng) vào clipboard — dán vào ô mô tả khi mở báo lỗi, rồi kéo thả tệp ZIP vào.",
                     );
                 } else {
@@ -2868,6 +2876,44 @@ fn advice_for_failure(exit_code: i32, detail: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    use crate::ui_strings_generated as ug;
+
+    /// G22 (UI-STR-1): chữ giao diện dùng chung nằm ở `data/ui/strings.toml`; mã của từng OS tham chiếu hằng sinh mã
+    /// (Rust `ui_strings_generated::ID`, C `TV_UI_ID`, Swift `UiStrings.id`). Tệp nguồn "có nhãn" khi chứa chữ thật
+    /// HOẶC tên hằng tương ứng.
+    fn has_label(src: &str, text: &str) -> bool {
+        const IDS: &[(&str, &str)] = &[
+            (ug::GRP_TYPING, "grp_typing"),
+            (ug::GRP_ASSIST, "grp_assist"),
+            (ug::LBL_MODE, "lbl_mode"),
+            (ug::LBL_SWITCH_KEY, "lbl_switch_key"),
+            (ug::VAL_SWITCH_KEY, "val_switch_key"),
+            (ug::BTN_DISCUSS, "btn_discuss"),
+            (ug::BTN_REPORT_BUG, "btn_report_bug"),
+            (ug::BTN_DIAG, "btn_diag"),
+            (ug::BTN_OPEN_ZIP_DIR, "btn_open_zip_dir"),
+        ];
+        let id = IDS.iter().find(|(t, _)| *t == text).map(|(_, i)| *i);
+        let camel = |id: &str| {
+            let mut parts = id.split('_');
+            let mut out = parts.next().unwrap_or("").to_string();
+            for p in parts {
+                let mut cs = p.chars();
+                if let Some(f) = cs.next() {
+                    out.push(f.to_ascii_uppercase());
+                    out.push_str(cs.as_str());
+                }
+            }
+            out
+        };
+        src.contains(text)
+            || id.is_some_and(|i| {
+                src.contains(&format!("TV_UI_{}", i.to_ascii_uppercase()))
+                    || src.contains(&format!("UiStrings.{}", camel(i)))
+                    || src.contains(&format!("ui_strings_generated::{}", i.to_ascii_uppercase()))
+            })
+    }
+
     /// ENT-POLICY-1: mọi khoá trong `POLICY_CONTROLS` là khoá thật của `config.v1` — khoá nó trong
     /// chính sách cho ra cấu hình hợp lệ và `is_locked` nhận đúng (đổi tên trường mà quên bảng ⇒ đỏ).
     #[test]
@@ -3056,26 +3102,20 @@ mod tests {
             "thiếu checkbox Math & Science (Windows)"
         );
         // Khung + nhãn hàng của Trợ lý ngữ pháp (AS-060, parity-checklist §58).
-        for label in ["Trợ lý ngữ pháp", "Chế độ:"] {
-            assert!(
-                linux.contains(&format!("\"{label}\"")),
-                "thiếu `{label}` (Linux)"
-            );
-            assert!(
-                macos.contains(&format!("Text(\"{label}\")")),
-                "thiếu `{label}` (macOS)"
-            );
+        for label in [ug::GRP_ASSIST, ug::LBL_MODE] {
+            assert!(has_label(&linux, label), "thiếu `{label}` (Linux)");
+            assert!(has_label(macos, label), "thiếu `{label}` (macOS)");
         }
         // Phím chuyển CỐ ĐỊNH (ui-spec.md §1) — macOS từng có 3 nút riêng
         // Ctrl + Shift / Alt + Z / Caps Lock mà Windows/Linux không có.
-        let switch_hint = "Ctrl + Shift   (hoặc Ctrl + Shift + Space)";
+        let switch_hint = ug::VAL_SWITCH_KEY;
         for (os, src) in [("Linux", linux.as_str()), ("macOS", macos)] {
             assert!(
-                src.contains("Phím chuyển:"),
+                has_label(src, ug::LBL_SWITCH_KEY),
                 "thiếu hàng Phím chuyển ({os})"
             );
             assert!(
-                src.contains(switch_hint),
+                has_label(src, switch_hint),
                 "Phím chuyển phải ghi `{switch_hint}` ({os})"
             );
         }
@@ -3325,10 +3365,10 @@ mod tests {
             ("Linux GTK3", linux_win_gtk3),
             ("macOS", mac_view),
         ] {
-            assert!(src.contains("Thảo luận"), "{os} thiếu nút Thảo luận");
-            assert!(src.contains("Báo lỗi"), "{os} thiếu nút Báo lỗi");
+            assert!(has_label(src, ug::BTN_DISCUSS), "{os} thiếu nút Thảo luận");
+            assert!(has_label(src, ug::BTN_REPORT_BUG), "{os} thiếu nút Báo lỗi");
             assert!(
-                src.contains("Chẩn đoán & xuất log"),
+                has_label(src, ug::BTN_DIAG),
                 "{os} thiếu nút Chẩn đoán & xuất log (E69/E72)"
             );
             // P11: nút Math & Science trong cửa sổ Hướng dẫn, ngay bên trái Thảo luận.
@@ -3354,12 +3394,12 @@ mod tests {
             assert!(HELP_DIALOG_WIDTH_DLU >= 400)
         };
         assert!(
-            windows.contains("Mở thư mục tệp ZIP"),
+            has_label(windows, ug::BTN_OPEN_ZIP_DIR),
             "Windows kết quả chẩn đoán phải có nút Mở thư mục tệp ZIP"
         );
         assert!(
-            linux_win.contains("Mở thư mục tệp ZIP")
-                && linux_win_gtk3.contains("Mở thư mục tệp ZIP"),
+            has_label(linux_win, ug::BTN_OPEN_ZIP_DIR)
+                && has_label(linux_win_gtk3, ug::BTN_OPEN_ZIP_DIR),
             "Linux GTK4/GTK3 kết quả chẩn đoán phải có nút Mở thư mục tệp ZIP"
         );
         // Cả 3 OS đều phải có mục [Chẩn đoán & xuất log] ngay cấp 1 menu khay / thanh menu (không giấu sâu).
@@ -3375,7 +3415,7 @@ mod tests {
             ("Linux Fcitx5 menu", linux_fcitx5),
         ] {
             assert!(
-                src.contains("Chẩn đoán & xuất log"),
+                has_label(src, ug::BTN_DIAG),
                 "{target} thiếu mục Chẩn đoán & xuất log ở menu khay"
             );
         }
@@ -3396,7 +3436,7 @@ mod tests {
                 .find("gtk_button_new_with_label(\"Math & Science\")")
                 .unwrap()
                 < linux_win
-                    .find("gtk_button_new_with_label(\"Thảo luận\")")
+                    .find("gtk_button_new_with_label(TV_UI_BTN_DISCUSS)")
                     .unwrap(),
             "Linux: nút Math & Science phải trước nút Thảo luận"
         );
@@ -3404,7 +3444,7 @@ mod tests {
         // nằm bên TRÁI Thảo luận thì phải addButton SAU Thảo luận.
         assert!(
             mac_view
-                .find("addButton(withTitle: \"Thảo luận\")")
+                .find("addButton(withTitle: UiStrings.btnDiscuss)")
                 .unwrap()
                 < mac_view
                     .find("addButton(withTitle: \"Math & Science\")")
@@ -3425,10 +3465,10 @@ mod tests {
     #[test]
     fn button_row_has_icons_hints_and_no_tsf_button() {
         let row = [
-            (ID_BTN_HELP, "Hướng dẫn"),
-            (ID_BTN_ABOUT, "Thông tin"),
+            (ID_BTN_HELP, ug::BTN_HELP),
+            (ID_BTN_ABOUT, ug::BTN_ABOUT),
             (ID_BTN_MACROS, BTN_WORDS),
-            (ID_BTN_DEFAULT, "Mặc định"),
+            (ID_BTN_DEFAULT, ug::BTN_DEFAULTS),
             (ID_BTN_CLOSE, "Ẩn vào khay"),
             (ID_BTN_EXIT, "Thoát"),
         ];
@@ -3463,7 +3503,7 @@ mod tests {
             assert!(!c.text.contains("TSF"), "còn nút/nhãn TSF: {}", c.text);
             assert_ne!(
                 c.text.trim(),
-                "Đóng",
+                ug::BTN_CLOSE,
                 "nhãn `Đóng` gây hiểu nhầm là tắt ứng dụng"
             );
             assert_ne!(c.text.trim(), "Kết thúc");
@@ -3484,7 +3524,7 @@ mod tests {
         assert!(last.0 + last.2 <= CLIENT_DESIGN_WIDTH);
         // E65/E72: nút "Cài & bật TSF" và "Chẩn đoán & xuất log" nằm trong panel Hướng dẫn.
         assert!(HELP_TEXT.contains("Cài & bật TSF"));
-        assert!(HELP_TEXT.contains("Chẩn đoán & xuất log"));
+        assert!(HELP_TEXT.contains(ug::BTN_DIAG));
         let src = include_str!("settings_dialog.rs");
         assert!(src.contains("nButtonID: HELP_BTN_SETUP_TSF"));
         assert!(src.contains("nButtonID: HELP_BTN_DIAG"));
@@ -3664,7 +3704,10 @@ mod qa106_layout_tests {
         assert!(win_label(crate::ui_strings_generated::BTN_WORDS).contains("&&"));
         assert_eq!(win_label("Math & Science"), "Math && Science");
         // Âm: không có "&" ⇒ giữ nguyên.
-        assert_eq!(win_label("Hướng dẫn"), "Hướng dẫn");
+        assert_eq!(
+            win_label(crate::ui_strings_generated::BTN_HELP),
+            crate::ui_strings_generated::BTN_HELP
+        );
         // Biên: chuỗi rỗng, "&" cuối chuỗi, nhiều "&".
         assert_eq!(win_label(""), "");
         assert_eq!(win_label("a&"), "a&&");
@@ -3882,7 +3925,10 @@ mod qa106_layout_tests {
             .iter()
             .find(|c| c.id == ID_CHK_EMOJI_INLINE)
             .unwrap();
-        let typing = groups.iter().find(|g| g.text == "Tùy chọn gõ").unwrap();
+        let typing = groups
+            .iter()
+            .find(|g| g.text == crate::ui_strings_generated::GRP_TYPING)
+            .unwrap();
         assert!(emoji.rect.1 + emoji.rect.3 <= typing.rect.1 + typing.rect.3 - 2);
     }
 

@@ -31,17 +31,17 @@ public struct SettingsView: View {
             switch self {
             case .clearLearned:
                 return Alert(
-                    title: Text("Xóa dữ liệu đã học?"),
+                    title: Text(UiStrings.confirmClearTitle),
                     message: Text(
                         "Xóa toàn bộ từ, cặp sửa và số liệu Dream RSI đã học trên máy này? "
                             + "Việc này không hoàn tác được. Gõ tắt và từ điển EN của bạn được giữ nguyên."
                     ),
-                    primaryButton: .destructive(Text("Xóa")) {
+                    primaryButton: .destructive(Text(UiStrings.btnDelete)) {
                         store.clearLearnedData()
                         IpcServer.shared.broadcastConfigReload(
                             version: UInt64(Date().timeIntervalSince1970))
                     },
-                    secondaryButton: .cancel(Text("Không"))
+                    secondaryButton: .cancel(Text(UiStrings.btnNo))
                 )
             case .about:
                 return Alert(
@@ -53,7 +53,7 @@ public struct SettingsView: View {
                 return Alert(
                     title: Text("Không đổi được 'Khởi động cùng OS'"),
                     message: Text(message),
-                    dismissButton: .default(Text("Đóng"))
+                    dismissButton: .default(Text(UiStrings.btnClose))
                 )
             }
         }
@@ -89,14 +89,14 @@ public struct SettingsView: View {
         // ~300 pt ⇒ ~2 000 ký tự thành cột cao và các nút xếp dọc. Đặt nội dung vào accessoryView rộng (cuộn được)
         // ⇒ alert rộng theo accessory, các nút nằm một hàng ngang.
         alert.accessoryView = Self.helpAccessory(AppInfo.helpText)
-        alert.addButton(withTitle: "Đóng")
-        alert.addButton(withTitle: "Thảo luận")
+        alert.addButton(withTitle: UiStrings.btnClose)
+        alert.addButton(withTitle: UiStrings.btnDiscuss)
         // P11: nút Math & Science — NSAlert hiển thị theo thứ tự ngược mã nguồn nên
         // add SAU "Thảo luận" để nút nằm ngay bên TRÁI Thảo luận.
         alert.addButton(withTitle: "Math & Science")
-        alert.addButton(withTitle: "Báo lỗi")
+        alert.addButton(withTitle: UiStrings.btnReportBug)
         // E69/E72: nút Chẩn đoán & xuất log (rawValue 1004) — kiểm tra xung đột & xuất file chẩn đoán ẩn PII (G8).
-        alert.addButton(withTitle: "Chẩn đoán & xuất log")
+        alert.addButton(withTitle: UiStrings.btnDiag)
         // UI-HELP-2: tài liệu toàn bộ emoji + shortcode (rawValue 1005).
         alert.addButton(withTitle: "Emoji")
         let response = alert.runModal()
@@ -206,7 +206,7 @@ public struct SettingsView: View {
         var md = "# Báo cáo chẩn đoán TextVN (macOS)\n\n"
         md += "- **Phiên bản**: `TextVN \(AppInfo.displayVersion)`\n"
         md += "- **macOS**: `\(ProcessInfo.processInfo.operatingSystemVersionString)`\n"
-        md += "- **Xung đột bộ gõ phát hiện**: \(conflicts.isEmpty ? "Không" : conflicts.joined(separator: ", "))\n"
+        md += "- **Xung đột bộ gõ phát hiện**: \(conflicts.isEmpty ? UiStrings.btnNo : conflicts.joined(separator: ", "))\n"
         if !conflicts.isEmpty {
             md += "  - *Gợi ý*: Hãy thoát bộ gõ cũ ở thanh menu bar (và tắt Accessibility/Input Monitoring của bộ gõ cũ) khi dùng TextVN.\n"
         }
@@ -219,31 +219,31 @@ public struct SettingsView: View {
         var summary = "TextVN \(AppInfo.displayVersion) (macOS) — tóm tắt chẩn đoán (đã ẩn tên người dùng, không chứa nội dung gõ)\n"
         summary += "- Tệp đính kèm: \(outUrl.lastPathComponent)\n"
         summary += "- macOS: \(ProcessInfo.processInfo.operatingSystemVersionString)\n"
-        summary += "- Xung đột: \(conflicts.isEmpty ? "Không" : conflicts.joined(separator: "; "))\n"
+        summary += "- Xung đột: \(conflicts.isEmpty ? UiStrings.btnNo : conflicts.joined(separator: "; "))\n"
 
         do {
             try md.write(to: outUrl, atomically: true, encoding: .utf8)
             NSWorkspace.shared.activateFileViewerSelecting([outUrl])
             while true {
                 let resAlert = NSAlert()
-                resAlert.messageText = "Kết quả chẩn đoán & xuất log TextVN"
+                resAlert.messageText = UiStrings.titleDiagResult
                 resAlert.informativeText =
                     "Đã lưu tệp chẩn đoán tại:\n\(outUrl.path)\n\n"
                     + "Finder đã mở sẵn và chọn tệp này. Tệp đã ẩn tên người dùng và KHÔNG chứa nội dung bạn gõ (G8/S2).\n"
                     + "Hãy đính kèm tệp khi báo lỗi tại \(AppInfo.reportIssueUrl)."
                     + (conflicts.isEmpty ? "" : "\n\nCảnh báo xung đột: \(conflicts.joined(separator: ", ")) — hãy thoát bộ gõ cũ trước khi dùng TextVN.")
-                resAlert.addButton(withTitle: "Đóng")
-                resAlert.addButton(withTitle: "Copy tóm tắt lỗi")
-                resAlert.addButton(withTitle: "Mở trang báo lỗi")
+                resAlert.addButton(withTitle: UiStrings.btnClose)
+                resAlert.addButton(withTitle: UiStrings.btnCopySummary)
+                resAlert.addButton(withTitle: UiStrings.btnOpenReportPage)
                 let choice = resAlert.runModal()
                 if choice == .alertSecondButtonReturn {
                     let pb = NSPasteboard.general
                     pb.clearContents()
                     pb.setString(summary, forType: .string)
                     let copied = NSAlert()
-                    copied.messageText = "Đã copy tóm tắt lỗi"
+                    copied.messageText = UiStrings.msgSummaryCopied
                     copied.informativeText = "Đã chép tóm tắt (đã ẩn tên người dùng) vào clipboard — dán vào ô mô tả khi mở báo lỗi rồi kéo thả tệp vừa mở trong Finder."
-                    copied.addButton(withTitle: "Đóng")
+                    copied.addButton(withTitle: UiStrings.btnClose)
                     copied.runModal()
                     continue
                 }
@@ -255,9 +255,9 @@ public struct SettingsView: View {
         } catch {
             let errAlert = NSAlert()
             errAlert.alertStyle = .warning
-            errAlert.messageText = "Không xuất được log chẩn đoán"
+            errAlert.messageText = UiStrings.titleDiagFailed
             errAlert.informativeText = "Không ghi được tệp \(outUrl.path): \(error.localizedDescription)"
-            errAlert.addButton(withTitle: "Đóng")
+            errAlert.addButton(withTitle: UiStrings.btnClose)
             errAlert.runModal()
         }
     }
@@ -309,10 +309,10 @@ public struct SettingsView: View {
                     // Lock) — hai nền tảng kia không có, và Caps Lock trên IMK không chặn
                     // được trạng thái chữ hoa của hệ thống (đổi V/E kéo theo gõ HOA).
                     HStack(alignment: .center) {
-                        Text("Phím chuyển:")
+                        Text(UiStrings.lblSwitchKey)
                             .frame(width: 80, alignment: .leading)
                             .font(.system(size: 13, weight: .medium))
-                        Text("Ctrl + Shift   (hoặc Ctrl + Shift + Space)")
+                        Text(UiStrings.valSwitchKey)
                             .font(.system(size: 13))
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
@@ -325,7 +325,7 @@ public struct SettingsView: View {
                         persistAndNotify()
                         onClose?()
                     }) {
-                        Label("Đóng", systemImage: "xmark.circle")
+                        Label(UiStrings.btnClose, systemImage: "xmark.circle")
                             .frame(width: 100)
                     }
                     .keyboardShortcut(.defaultAction)
@@ -347,24 +347,24 @@ public struct SettingsView: View {
                         try? AutostartManager.shared.setAutostart(enabled: store.config.autostart)
                         persistAndNotify()
                     }) {
-                        Label("Mặc định", systemImage: "arrow.uturn.backward")
+                        Label(UiStrings.btnDefaults, systemImage: "arrow.uturn.backward")
                             .frame(width: 100)
                     }
-                    .help("Đặt mọi tuỳ chọn về mặc định (không xoá gõ tắt)")
+                    .help(UiStrings.tipDefaults)
 
                     Button(action: {
                         activeAlert = .about
                     }) {
-                        Label("Thông tin", systemImage: "info.circle")
+                        Label(UiStrings.btnAbout, systemImage: "info.circle")
                             .frame(width: 100)
                     }
-                    .help("Phiên bản và thông tin TextVN")
+                    .help(UiStrings.tipAbout)
 
 
                     Button(action: {
                         showHelp()
                     }) {
-                        Label("Hướng dẫn", systemImage: "questionmark.circle")
+                        Label(UiStrings.btnHelp, systemImage: "questionmark.circle")
                             .frame(width: 100)
                     }
                     .help("Cách gõ Telex/VNI, gõ tắt, phím tắt; mở Thảo luận / Báo lỗi trên GitHub")
@@ -377,7 +377,7 @@ public struct SettingsView: View {
 
                 VStack(spacing: 12) {
                     // Group: Tùy chọn gõ
-                    GroupBox(label: Text("Tùy chọn gõ").font(.system(size: 12, weight: .semibold))) {
+                    GroupBox(label: Text(UiStrings.grpTyping).font(.system(size: 12, weight: .semibold))) {
                         // Thứ tự + nhãn khớp ui-spec §1/§2 và Windows/Linux từng chữ
                         // (test `labels_match_all_platforms` trong tray đối chiếu cả
                         // SettingsView.swift lẫn settings_window.c).
@@ -455,10 +455,10 @@ public struct SettingsView: View {
                     }
 
                     // Group: Trợ lý ngữ pháp (AS-060 / parity-checklist §58)
-                    GroupBox(label: Text("Trợ lý ngữ pháp").font(.system(size: 12, weight: .semibold))) {
+                    GroupBox(label: Text(UiStrings.grpAssist).font(.system(size: 12, weight: .semibold))) {
                         VStack(alignment: .leading, spacing: 6) {
                             HStack {
-                                Text("Chế độ:")
+                                Text(UiStrings.lblMode)
                                     .frame(width: 80, alignment: .leading)
                                     .font(.system(size: 12))
                                 Picker("", selection: $store.config.assist.mode) {
@@ -497,7 +497,7 @@ public struct SettingsView: View {
                                 } label: {
                                     Label(UiStrings.btnStyleClear, systemImage: "trash")
                                 }
-                                .help("Xóa từ, cặp sửa và số liệu Dream RSI đã học trên máy này")
+                                .help(UiStrings.confirmClearBody)
                                 .disabled(!store.config.style_profile.hasLearnedData)
                             }
                             Text(store.config.style_profile.statsText)
@@ -509,9 +509,9 @@ public struct SettingsView: View {
                     }
 
                     // Group: Hệ thống
-                    GroupBox(label: Text("Hệ thống").font(.system(size: 12, weight: .semibold))) {
+                    GroupBox(label: Text(UiStrings.grpSystem).font(.system(size: 12, weight: .semibold))) {
                         VStack(alignment: .leading, spacing: 6) {
-                            Toggle("Bật hội thoại này khi khởi động", isOn: $store.config.show_dialog_on_startup)
+                            Toggle(UiStrings.chkShowOnStart, isOn: $store.config.show_dialog_on_startup)
                                 .policyLocked("show_dialog_on_startup")
                                 .onChange(of: store.config.show_dialog_on_startup) { _ in persistAndNotify() }
                             Toggle("Khởi động cùng OS", isOn: $store.config.autostart)
@@ -678,7 +678,7 @@ public struct EnglishWordsSheet: View {
 
             HStack {
                 Spacer()
-                Button("Đóng") {
+                Button(UiStrings.btnClose) {
                     dismiss()
                 }
                 .keyboardShortcut(.defaultAction)
@@ -764,7 +764,7 @@ public struct MacroEditorSheet: View {
             }
 
             HStack {
-                Text("Bung gõ tắt bằng phím:")
+                Text(UiStrings.lblMacroEndKey)
                 Picker("", selection: $store.config.macro_trigger) {
                     Text("Tab").tag("tab")
                     Text("Space").tag("space")
@@ -777,7 +777,7 @@ public struct MacroEditorSheet: View {
 
             HStack {
                 Spacer()
-                Button("Đóng") {
+                Button(UiStrings.btnClose) {
                     dismiss()
                 }
                 .keyboardShortcut(.defaultAction)

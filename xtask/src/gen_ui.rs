@@ -69,13 +69,19 @@ fn check_text(id: &str, s: &str) -> Result<(), String> {
     if s.is_empty() {
         return Err(format!("`{id}`: chữ rỗng"));
     }
-    if let Some(c) = s
-        .chars()
-        .find(|c| *c == '"' || *c == '\\' || c.is_control())
-    {
-        return Err(format!(
-            "`{id}`: ký tự {c:?} không được phép (escape khác nhau giữa Rust/C/Swift)"
-        ));
+    // Chỉ cho phép 2 escape GIỐNG HỆT nhau ở Rust/C/Swift: `\n` (xuống dòng) và `\\` (một dấu gạch chéo ngược).
+    let mut it = s.chars().peekable();
+    while let Some(c) = it.next() {
+        let bad = match c {
+            '"' => true,
+            '\\' => !matches!(it.next(), Some('n' | '\\')),
+            c => c.is_control(),
+        };
+        if bad {
+            return Err(format!(
+                "`{id}`: ký tự {c:?} không được phép (escape khác nhau giữa Rust/C/Swift; chỉ cho `\\n` và `\\\\`)"
+            ));
+        }
     }
     Ok(())
 }

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // == GENERATED FILE — KHÔNG SỬA TAY ==
-// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0x87057ee62268153c) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
+// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0xb6182b8ed7447102) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
 // Đổi chữ/cài đặt: sửa nguồn TOML rồi chạy lại `cargo xtask gen-ui`; `cargo xtask check-ui` (CI) fail nếu lệch.
 /* Chữ UI & mô hình cài đặt dùng chung Windows/Linux/macOS (G22). Macro chuỗi/giá trị
  * (vd `TV_UI_ABOUT_TAGLINE "\n\n" TV_UI_ABOUT_DETAILS_0`) — không thêm tệp .c vào build. */
@@ -123,6 +123,92 @@
 #define TV_UI_CHK_STYLE_PROFILE "Tự học từ và cách sửa bạn hay dùng (chỉ trên máy này)"
 
 #define TV_UI_BTN_STYLE_CLEAR "Xóa dữ liệu đã học"
+
+#define TV_UI_GRP_TYPING "Tùy chọn gõ"
+
+#define TV_UI_GRP_ASSIST "Trợ lý ngữ pháp"
+
+#define TV_UI_LBL_MODE "Chế độ:"
+
+#define TV_UI_TIP_ABOUT "Phiên bản và thông tin TextVN"
+
+#define TV_UI_TIP_DEFAULTS "Đặt mọi tuỳ chọn về mặc định (không xoá gõ tắt)"
+
+#define TV_UI_TITLE_ABOUT "Thông tin TextVN"
+
+#define TV_UI_CONFIRM_CLEAR_TITLE "Xóa dữ liệu đã học?"
+
+#define TV_UI_BTN_CANCEL "Hủy"
+
+#define TV_UI_TITLE_HELP "Hướng dẫn TextVN"
+
+#define TV_UI_TITLE_DIAG_FAILED "Không xuất được log chẩn đoán"
+
+#define TV_UI_TITLE_DIAG_RESULT "Kết quả chẩn đoán & xuất log TextVN"
+
+#define TV_UI_BTN_OPEN_REPORT_PAGE "Mở trang báo lỗi"
+
+#define TV_UI_BTN_CLOSE "Đóng"
+
+#define TV_UI_MENU_TYPING_MODE "Chế độ gõ"
+
+#define TV_UI_MENU_SETTINGS "Cài đặt..."
+
+#define TV_UI_MENU_DIAG_DOTS "Chẩn đoán & xuất log..."
+
+#define TV_UI_MENU_UNINSTALL "Gỡ cài đặt"
+
+#define TV_UI_GRP_CONTROL "Điều khiển"
+
+#define TV_UI_LBL_SWITCH_KEY "Phím chuyển:"
+
+#define TV_UI_VAL_SWITCH_KEY "Ctrl + Shift   (hoặc Ctrl + Shift + Space)"
+
+#define TV_UI_GRP_SYSTEM "Hệ thống"
+
+#define TV_UI_CHK_SHOW_ON_START "Bật hội thoại này khi khởi động"
+
+#define TV_UI_TIP_HELP "Cách gõ Telex/VNI, gõ tắt và các phím tắt"
+
+#define TV_UI_BTN_SAVE "Lưu"
+
+#define TV_UI_DIAG_EXPORTED_PREFIX "Đã xuất file chẩn đoán:"
+
+#define TV_UI_DIAG_TAG_ERROR "[LỖI]"
+
+#define TV_UI_DIAG_TAG_WARNING "[CẢNH BÁO]"
+
+#define TV_UI_DIAG_TAG_HINT "→ Gợi ý:"
+
+#define TV_UI_BTN_OPEN_ZIP_DIR "Mở thư mục tệp ZIP"
+
+#define TV_UI_BTN_COPY_SUMMARY "Copy tóm tắt lỗi"
+
+#define TV_UI_MSG_SUMMARY_COPIED "Đã copy tóm tắt lỗi"
+
+#define TV_UI_TITLE_EMOJI_BROWSER "TextVN - Bảng Emoji đầy đủ"
+
+#define TV_UI_BTN_FULL_DOC "Tài liệu đầy đủ"
+
+#define TV_UI_BTN_DELETE "Xóa"
+
+#define TV_UI_BTN_NO "Không"
+
+#define TV_UI_BTN_DISCUSS "Thảo luận"
+
+#define TV_UI_BTN_REPORT_BUG "Báo lỗi"
+
+#define TV_UI_BTN_DIAG "Chẩn đoán & xuất log"
+
+#define TV_UI_BTN_DEFAULTS "Mặc định"
+
+#define TV_UI_BTN_ABOUT "Thông tin"
+
+#define TV_UI_BTN_HELP "Hướng dẫn"
+
+#define TV_UI_CONFIRM_CLEAR_BODY "Xóa từ, cặp sửa và số liệu Dream RSI đã học trên máy này"
+
+#define TV_UI_LBL_MACRO_END_KEY "Bung gõ tắt bằng phím:"
 
 #define TV_UI_METHOD_VALUES_COUNT 4
 #define TV_UI_METHOD_VALUES_0 "telex"

@@ -31,7 +31,7 @@ enum AppInfo {
     /// UI-HELP-2 — nút **Emoji** trong cửa sổ "Hướng dẫn" mở tài liệu toàn bộ emoji + shortcode (sinh từ danh mục).
     static let emojiGuideUrl = UiStrings.urlEmojiGuide
 
-    static let helpTitle = "Hướng dẫn TextVN"
+    static let helpTitle = UiStrings.titleHelp
     static let helpText =
         "Bật/tắt tiếng Việt: nhấn rồi nhả Ctrl + Shift (không kèm phím khác), hoặc Ctrl + Shift + Space, "
         + "hoặc dùng menu TextVN ở thanh menu.\n\n"

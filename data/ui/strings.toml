@@ -331,3 +331,174 @@ vi = "Tự học từ và cách sửa bạn hay dùng (chỉ trên máy này)"
 id = "btn_style_clear"
 vi = "Xóa dữ liệu đã học"
 
+[[string]]
+id = "grp_typing"
+vi = "Tùy chọn gõ"
+
+[[string]]
+id = "grp_assist"
+vi = "Trợ lý ngữ pháp"
+
+[[string]]
+id = "lbl_mode"
+vi = "Chế độ:"
+
+[[string]]
+id = "tip_about"
+vi = "Phiên bản và thông tin TextVN"
+
+[[string]]
+id = "tip_defaults"
+vi = "Đặt mọi tuỳ chọn về mặc định (không xoá gõ tắt)"
+
+[[string]]
+id = "title_about"
+vi = "Thông tin TextVN"
+
+[[string]]
+id = "confirm_clear_title"
+vi = "Xóa dữ liệu đã học?"
+
+[[string]]
+id = "btn_cancel"
+vi = "Hủy"
+
+[[string]]
+id = "title_help"
+vi = "Hướng dẫn TextVN"
+
+[[string]]
+id = "title_diag_failed"
+vi = "Không xuất được log chẩn đoán"
+
+[[string]]
+id = "title_diag_result"
+vi = "Kết quả chẩn đoán & xuất log TextVN"
+
+[[string]]
+id = "btn_open_report_page"
+vi = "Mở trang báo lỗi"
+
+[[string]]
+id = "btn_close"
+vi = "Đóng"
+
+[[string]]
+id = "menu_typing_mode"
+vi = "Chế độ gõ"
+
+[[string]]
+id = "menu_settings"
+vi = "Cài đặt..."
+
+[[string]]
+id = "menu_diag_dots"
+vi = "Chẩn đoán & xuất log..."
+
+[[string]]
+id = "menu_uninstall"
+vi = "Gỡ cài đặt"
+
+[[string]]
+id = "grp_control"
+vi = "Điều khiển"
+
+[[string]]
+id = "lbl_switch_key"
+vi = "Phím chuyển:"
+
+[[string]]
+id = "val_switch_key"
+vi = "Ctrl + Shift   (hoặc Ctrl + Shift + Space)"
+
+[[string]]
+id = "grp_system"
+vi = "Hệ thống"
+
+[[string]]
+id = "chk_show_on_start"
+vi = "Bật hội thoại này khi khởi động"
+
+[[string]]
+id = "tip_help"
+vi = "Cách gõ Telex/VNI, gõ tắt và các phím tắt"
+
+[[string]]
+id = "btn_save"
+vi = "Lưu"
+
+[[string]]
+id = "diag_exported_prefix"
+vi = "Đã xuất file chẩn đoán:"
+
+[[string]]
+id = "diag_tag_error"
+vi = "[LỖI]"
+
+[[string]]
+id = "diag_tag_warning"
+vi = "[CẢNH BÁO]"
+
+[[string]]
+id = "diag_tag_hint"
+vi = "→ Gợi ý:"
+
+[[string]]
+id = "btn_open_zip_dir"
+vi = "Mở thư mục tệp ZIP"
+
+[[string]]
+id = "btn_copy_summary"
+vi = "Copy tóm tắt lỗi"
+
+[[string]]
+id = "msg_summary_copied"
+vi = "Đã copy tóm tắt lỗi"
+
+[[string]]
+id = "title_emoji_browser"
+vi = "TextVN - Bảng Emoji đầy đủ"
+
+[[string]]
+id = "btn_full_doc"
+vi = "Tài liệu đầy đủ"
+
+[[string]]
+id = "btn_delete"
+vi = "Xóa"
+
+[[string]]
+id = "btn_no"
+vi = "Không"
+
+[[string]]
+id = "btn_discuss"
+vi = "Thảo luận"
+
+[[string]]
+id = "btn_report_bug"
+vi = "Báo lỗi"
+
+[[string]]
+id = "btn_diag"
+vi = "Chẩn đoán & xuất log"
+
+[[string]]
+id = "btn_defaults"
+vi = "Mặc định"
+
+[[string]]
+id = "btn_about"
+vi = "Thông tin"
+
+[[string]]
+id = "btn_help"
+vi = "Hướng dẫn"
+
+[[string]]
+id = "confirm_clear_body"
+vi = "Xóa từ, cặp sửa và số liệu Dream RSI đã học trên máy này"
+
+[[string]]
+id = "lbl_macro_end_key"
+vi = "Bung gõ tắt bằng phím:"

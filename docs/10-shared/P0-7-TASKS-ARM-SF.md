@@ -482,6 +482,39 @@ hỏng của một agent chặn điều phối của mọi agent. Tách `board` 
 
 **WL-1 · Backend Wayland input-method-v2 (L, Dep: SF-3, SF-4, quyết định chủ repo)** — `adapters/linux-wayland-im/` (Rust, mới); chỉ wlroots (Sway, labwc, Hyprland); e2e headless Sway trên CI; không thay IBus/Fcitx5 (P0-5 §7.3).
 
+### Luồng U — hợp nhất chữ giao diện về một nguồn (G22, chủ repo 2026-12-06)
+
+Kế hoạch đầy đủ, số liệu, bảng cụm chép tay và quy tắc làm chung: [`UI-STRINGS-PLAN.md`](UI-STRINGS-PLAN.md). Kiểm kê từng
+dòng: [`ui-strings-inventory.tsv`](ui-strings-inventory.tsv). Mỗi thẻ một PR; **không tag**, phát hành gộp ở U-12.
+
+**U-0 · 43 chuỗi giống hệt ở nhiều hệ điều hành (S, xong ở nhánh `claude/ui-str1`)** — 156 chỗ dùng chuyển sang hằng sinh mã.
+
+**U-1 · Khung gen-ui (M, Dep: U-0)** — `
+`/`\` trong danh mục, chỗ giữ `{ten}` + hàm thay thế 3 ngôn ngữ, đầu ra Rust cho
+`windows-tsf`, gate "cùng chữ ở ≥ 2 hệ điều hành" (bỏ dấu/biểu tượng/dấu câu) + đếm chữ không dấu, danh sách miễn nhật ký.
+
+**U-2 · Bài hướng dẫn một nguồn (M, Dep: U-1a)** — `settings_dialog.rs HELP_TEXT`, `AppInfo.swift helpText`, `settings_model.c tv_help_text`.
+
+**U-3 · Cài đặt dùng chung (L, Dep: U-1b)** — gợi ý nút, xác nhận xoá, dòng Dream RSI, lỗi lưu cấu hình, ghi chú gõ tắt/từ điển.
+
+**U-4 · Menu và trạng thái (M, Dep: U-1b)** — khay Windows, thanh menu macOS, IBus, Fcitx5, thông báo bật/tắt Trợ lý và Math & Science.
+
+**U-5 · Chữ chẩn đoán (M, Dep: U-1b)** — hộp kết quả, tóm tắt dán GitHub, báo cáo macOS.
+
+**U-6 · Chữ Bảng Emoji (M, Dep: U-1b,c)** — chân bảng, ô tìm, "không tìm thấy" (Win khay + TSF, macOS IMK, Linux).
+
+**U-7 · Luật gõ tắt không chép ở Swift (M, Dep: —)** — `ConfigModel.swift:42-46` gọi lõi qua C ABI; test P/N/B Rust + Swift.
+
+**U-8 · Cửa sổ Cài đặt Linux một nguồn (L, Dep: U-3)** — hợp nhất `settings_window.c` và `settings_window_gtk3.c` (ADR).
+
+**U-9 · Chữ chỉ có ở một hệ điều hành (L, Dep: U-1)** — cài đặt/đăng ký TSF/Store/gỡ cài đặt macOS/quyền; chia nhỏ theo tệp.
+
+**U-10 · Nút Mặc định giữ mặc định công ty (M, Dep: —)** — xoá khoá thay vì ghi mặc định sản phẩm; `SettingsDoc::reset_keys`.
+
+**U-11 · Tài liệu nghiệp vụ (S, Dep: mọi thẻ)** — `P0-6` §5b, `ui-spec.md`, bảng parity, `DOC-STYLE.md`, `regression-index.md`, mã lỗi.
+
+**U-12 · Ảnh, preflight, phát hành 0.2.111 (M, Dep: mọi thẻ)** — ảnh ≥ 2 DPI, chụp lại ảnh tài liệu, release gộp theo G20/G23.
+
 ## 6. Thứ tự gợi ý cho nhiều agent song song
 
 ```
