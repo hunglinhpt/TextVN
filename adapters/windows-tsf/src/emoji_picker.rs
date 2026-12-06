@@ -11,17 +11,27 @@
 //!   `Tab`/`Shift+Tab` chuyển nhóm, `Enter` chèn, `Esc` đóng) hoặc chuột (click + cuộn bánh xe).
 //! - G8: không bao giờ ghi log query tìm kiếm hay emoji người dùng chọn.
 
-/// 8 nhóm hiển thị giống iOS / MS Teams / Windows Emoji Panel.
-pub const CATEGORY_TABS: &[(u8, &str, &str)] = &[
-    (0, "🕒", "Gần đây"),
-    (1, "😀", "Cảm xúc"),
-    (2, "👋", "Cử chỉ"),
-    (3, "❤️", "Biểu tượng"),
-    (4, "🐶", "Thiên nhiên"),
-    (5, "🍜", "Đồ ăn"),
-    (6, "💻", "Công việc"),
-    (7, "🎉", "Hoạt động"),
-];
+/// 8 nhóm hiển thị giống iOS / MS Teams / Windows Emoji Panel: `(id nhóm, biểu tượng, nhãn)` — biểu tượng và nhãn
+/// sinh từ `data/ui/strings.toml` (`emoji_category_icons` / `emoji_category_labels`), cùng nguồn khay, macOS, Linux.
+pub const CATEGORY_TABS: [(u8, &str, &str);
+    crate::ui_strings_generated::EMOJI_CATEGORY_ICONS.len()] = {
+    use crate::ui_strings_generated as ui;
+    let mut tabs = [(0u8, "", ""); ui::EMOJI_CATEGORY_ICONS.len()];
+    let mut i = 0;
+    while i < tabs.len() {
+        tabs[i] = (
+            i as u8,
+            ui::EMOJI_CATEGORY_ICONS[i],
+            ui::EMOJI_CATEGORY_LABELS[i],
+        );
+        i += 1;
+    }
+    tabs
+};
+const _: () = assert!(
+    crate::ui_strings_generated::EMOJI_CATEGORY_LABELS.len()
+        == crate::ui_strings_generated::EMOJI_CATEGORY_ICONS.len()
+);
 
 pub const GRID_COLS: usize = 8;
 pub const GRID_VISIBLE_ROWS: usize = 5;

@@ -502,3 +502,7 @@ vi = "Xóa từ, cặp sửa và số liệu Dream RSI đã học trên máy nà
 [[string]]
 id = "lbl_macro_end_key"
 vi = "Bung gõ tắt bằng phím:"
+
+[[string]]
+id = "name_math_science"
+vi = "Math & Science"

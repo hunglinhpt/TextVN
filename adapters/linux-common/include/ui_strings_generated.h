@@ -1,11 +1,46 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // == GENERATED FILE — KHÔNG SỬA TAY ==
-// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0xb6182b8ed7447102) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
+// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0xf4dca54af1a799f0) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
 // Đổi chữ/cài đặt: sửa nguồn TOML rồi chạy lại `cargo xtask gen-ui`; `cargo xtask check-ui` (CI) fail nếu lệch.
 /* Chữ UI & mô hình cài đặt dùng chung Windows/Linux/macOS (G22). Macro chuỗi/giá trị
  * (vd `TV_UI_ABOUT_TAGLINE "\n\n" TV_UI_ABOUT_DETAILS_0`) — không thêm tệp .c vào build. */
 #ifndef TEXTVN_UI_STRINGS_GENERATED_H
 #define TEXTVN_UI_STRINGS_GENERATED_H
+
+#include <stdarg.h>
+#include <stddef.h>
+#include <string.h>
+
+/* Thay chỗ giữ `{ten}` trong chữ có tham số: tv_ui_fmt(out, cap, TV_UI_X, "ten", giatri, ..., NULL).
+ * Chỗ giữ lạ để nguyên, tham số thừa bỏ qua, luôn kết thúc NUL; trả độ dài đã ghi. */
+static inline size_t tv_ui_fmt(char *out, size_t cap, const char *tpl, ...) {
+    size_t n = 0;
+    if (cap == 0) return 0;
+    while (*tpl && n + 1 < cap) {
+        if (*tpl == '{') {
+            const char *end = strchr(tpl, '}');
+            if (end) {
+                size_t klen = (size_t)(end - tpl - 1);
+                const char *val = NULL;
+                va_list ap;
+                va_start(ap, tpl);
+                for (const char *k = va_arg(ap, const char *); k; k = va_arg(ap, const char *)) {
+                    const char *v = va_arg(ap, const char *);
+                    if (strlen(k) == klen && strncmp(k, tpl + 1, klen) == 0) { val = v; break; }
+                }
+                va_end(ap);
+                if (val) {
+                    for (; *val && n + 1 < cap; ++val) out[n++] = *val;
+                    tpl = end + 1;
+                    continue;
+                }
+            }
+        }
+        out[n++] = *tpl++;
+    }
+    out[n] = '\0';
+    return n;
+}
 
 #define TV_UI_ABOUT_TAGLINE "Bộ gõ tiếng Việt thông minh, đa nền tảng (Windows, macOS, Linux)"
 
@@ -209,6 +244,8 @@
 #define TV_UI_CONFIRM_CLEAR_BODY "Xóa từ, cặp sửa và số liệu Dream RSI đã học trên máy này"
 
 #define TV_UI_LBL_MACRO_END_KEY "Bung gõ tắt bằng phím:"
+
+#define TV_UI_NAME_MATH_SCIENCE "Math & Science"
 
 #define TV_UI_METHOD_VALUES_COUNT 4
 #define TV_UI_METHOD_VALUES_0 "telex"

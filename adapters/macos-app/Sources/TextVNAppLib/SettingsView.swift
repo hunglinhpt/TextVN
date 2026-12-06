@@ -93,7 +93,7 @@ public struct SettingsView: View {
         alert.addButton(withTitle: UiStrings.btnDiscuss)
         // P11: nút Math & Science — NSAlert hiển thị theo thứ tự ngược mã nguồn nên
         // add SAU "Thảo luận" để nút nằm ngay bên TRÁI Thảo luận.
-        alert.addButton(withTitle: "Math & Science")
+        alert.addButton(withTitle: UiStrings.nameMathScience)
         alert.addButton(withTitle: UiStrings.btnReportBug)
         // E69/E72: nút Chẩn đoán & xuất log (rawValue 1004) — kiểm tra xung đột & xuất file chẩn đoán ẩn PII (G8).
         alert.addButton(withTitle: UiStrings.btnDiag)
@@ -412,7 +412,7 @@ public struct SettingsView: View {
                                 .onChange(of: store.config.suggest.enabled) { _ in persistAndNotify() }
                             // P11: Math & Science (mặc định TẮT — math.enabled). Cùng nguồn với
                             // menu bar (configStore.config.math.enabled) nên 2 UI luôn khớp.
-                            Toggle("Math & Science", isOn: $store.config.math.enabled)
+                            Toggle(UiStrings.nameMathScience, isOn: $store.config.math.enabled)
                                 .policyLocked("math.enabled")
                                 .onChange(of: store.config.math.enabled) { _ in persistAndNotify() }
                                 .help("Gõ ký hiệu & công thức khoa học (leader `, lệnh \\can \\ps, Smart Paste). Mặc định TẮT, gõ thường không đổi.")

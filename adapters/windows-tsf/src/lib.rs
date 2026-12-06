@@ -59,6 +59,7 @@ pub mod selection_check;
 #[cfg(windows)]
 pub mod tip;
 pub mod trace;
+pub mod ui_strings_generated;
 
 #[cfg(windows)]
 use windows::core::{Interface, GUID, HRESULT};

@@ -887,7 +887,7 @@ const DIALOG_LAYOUT: [Ctl; 36] = [
     // "Gợi ý hoàn tất từ" (không nới khung, không cắt nhãn ở DPI nhỏ).
     ctl(
         "BUTTON",
-        "Math & Science",
+        crate::ui_strings_generated::NAME_MATH_SCIENCE,
         CHK,
         (R, 344, 400, 32),
         ID_CHK_MATH,
@@ -2878,12 +2878,25 @@ fn advice_for_failure(exit_code: i32, detail: &str) -> String {
 mod tests {
     use crate::ui_strings_generated as ug;
 
+    /// U-1: `ui_fmt` — dương (thay đủ), âm (chỗ giữ lạ để nguyên), biên (không tham số, tham số thừa).
+    #[test]
+    fn u1_ui_fmt_duong_am_bien() {
+        assert_eq!(
+            ug::ui_fmt("Chào {ten}, {ten}!", &[("ten", "An")]),
+            "Chào An, An!"
+        );
+        assert_eq!(ug::ui_fmt("Chào {la}", &[("ten", "An")]), "Chào {la}");
+        assert_eq!(ug::ui_fmt("x", &[]), "x");
+        assert_eq!(ug::ui_fmt("x", &[("thua", "y")]), "x");
+    }
+
     /// G22 (UI-STR-1): chữ giao diện dùng chung nằm ở `data/ui/strings.toml`; mã của từng OS tham chiếu hằng sinh mã
     /// (Rust `ui_strings_generated::ID`, C `TV_UI_ID`, Swift `UiStrings.id`). Tệp nguồn "có nhãn" khi chứa chữ thật
     /// HOẶC tên hằng tương ứng.
     fn has_label(src: &str, text: &str) -> bool {
         const IDS: &[(&str, &str)] = &[
             (ug::GRP_TYPING, "grp_typing"),
+            (ug::NAME_MATH_SCIENCE, "name_math_science"),
             (ug::GRP_ASSIST, "grp_assist"),
             (ug::LBL_MODE, "lbl_mode"),
             (ug::LBL_SWITCH_KEY, "lbl_switch_key"),
@@ -3093,12 +3106,12 @@ mod tests {
         // P11: checkbox "Math & Science" trong "Tùy chọn gõ" phải có đủ trên 3 nền tảng.
         for (os, src) in [("Linux", linux.as_str()), ("macOS", macos)] {
             assert!(
-                src.contains("Math & Science"),
+                has_label(src, ug::NAME_MATH_SCIENCE),
                 "thiếu checkbox Math & Science ({os})"
             );
         }
         assert!(
-            include_str!("settings_dialog.rs").contains("Math & Science"),
+            has_label(include_str!("settings_dialog.rs"), ug::NAME_MATH_SCIENCE),
             "thiếu checkbox Math & Science (Windows)"
         );
         // Khung + nhãn hàng của Trợ lý ngữ pháp (AS-060, parity-checklist §58).
@@ -3373,7 +3386,7 @@ mod tests {
             );
             // P11: nút Math & Science trong cửa sổ Hướng dẫn, ngay bên trái Thảo luận.
             assert!(
-                src.contains("Math & Science"),
+                has_label(src, ug::NAME_MATH_SCIENCE),
                 "{os} thiếu nút Math & Science"
             );
         }
@@ -3433,7 +3446,7 @@ mod tests {
         let _ = math_marker;
         assert!(
             linux_win
-                .find("gtk_button_new_with_label(\"Math & Science\")")
+                .find("gtk_button_new_with_label(TV_UI_NAME_MATH_SCIENCE)")
                 .unwrap()
                 < linux_win
                     .find("gtk_button_new_with_label(TV_UI_BTN_DISCUSS)")
@@ -3447,7 +3460,7 @@ mod tests {
                 .find("addButton(withTitle: UiStrings.btnDiscuss)")
                 .unwrap()
                 < mac_view
-                    .find("addButton(withTitle: \"Math & Science\")")
+                    .find("addButton(withTitle: UiStrings.nameMathScience)")
                     .unwrap(),
             "macOS: addButton Math & Science phải sau Thảo luận (để hiện bên trái)"
         );
@@ -3702,7 +3715,10 @@ mod qa106_layout_tests {
             crate::ui_strings_generated::BTN_WORDS.replace('&', "&&")
         );
         assert!(win_label(crate::ui_strings_generated::BTN_WORDS).contains("&&"));
-        assert_eq!(win_label("Math & Science"), "Math && Science");
+        assert_eq!(
+            win_label(crate::ui_strings_generated::NAME_MATH_SCIENCE),
+            "Math && Science"
+        );
         // Âm: không có "&" ⇒ giữ nguyên.
         assert_eq!(
             win_label(crate::ui_strings_generated::BTN_HELP),

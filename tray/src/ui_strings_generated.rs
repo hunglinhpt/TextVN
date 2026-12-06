@@ -1,9 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // == GENERATED FILE — KHÔNG SỬA TAY ==
-// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0xb6182b8ed7447102) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
+// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0xf4dca54af1a799f0) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
 // Đổi chữ/cài đặt: sửa nguồn TOML rồi chạy lại `cargo xtask gen-ui`; `cargo xtask check-ui` (CI) fail nếu lệch.
 //! Chữ UI & mô hình cài đặt dùng chung Windows/Linux/macOS (G22) — chỉ NỘI DUNG; vẽ UI vẫn native.
 #![allow(dead_code)]
+
+/// Thay chỗ giữ `{ten}` trong chữ có tham số: `ui_fmt(CHU, &[("ten", "An")])`.
+pub fn ui_fmt(template: &str, args: &[(&str, &str)]) -> String {
+    let mut out = template.to_string();
+    for (k, v) in args {
+        out = out.replace(&format!("{{{k}}}"), v);
+    }
+    out
+}
 
 pub const ABOUT_TAGLINE: &str = "Bộ gõ tiếng Việt thông minh, đa nền tảng (Windows, macOS, Linux)";
 
@@ -201,6 +210,8 @@ pub const BTN_HELP: &str = "Hướng dẫn";
 pub const CONFIRM_CLEAR_BODY: &str = "Xóa từ, cặp sửa và số liệu Dream RSI đã học trên máy này";
 
 pub const LBL_MACRO_END_KEY: &str = "Bung gõ tắt bằng phím:";
+
+pub const NAME_MATH_SCIENCE: &str = "Math & Science";
 
 pub const METHOD_VALUES: [&str; 4] = ["telex", "vni", "viqr", "simple_telex"];
 

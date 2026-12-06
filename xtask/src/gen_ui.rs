@@ -21,6 +21,8 @@ const SRC: &str = "data/ui/strings.toml";
 const MODEL_SRC: &str = "data/ui/settings_model.toml";
 const SCHEMA_SRC: &str = "schemas/config.v1.schema.json";
 const OUT_RUST: &str = "tray/src/ui_strings_generated.rs";
+/// U-1: crate `windows-tsf` (popup ghost/overlay/emoji) dùng cùng danh mục — cùng nội dung với `OUT_RUST`.
+const OUT_RUST_TSF: &str = "adapters/windows-tsf/src/ui_strings_generated.rs";
 /// MỘT header C cho cả `linux-settings` (GTK) lẫn `linux-common` (IBus/Fcitx5) — `linux-settings`
 /// đã có `linux-common/include` trong include path (SF-7: nhãn nhóm Emoji dùng ở IBus/Fcitx5).
 const OUT_C: &str = "adapters/linux-common/include/ui_strings_generated.h";
@@ -29,8 +31,9 @@ const OUT_SWIFT: &str = "adapters/macos-app/Sources/TextVNAppLib/UiStringsGenera
 const OUT_SWIFT_IMK: &str = "adapters/macos-imk/Sources/IMKLib/UiStringsGenerated.swift";
 
 /// Thư mục mã UI viết tay (quét gate "không chép tay") + đuôi tệp.
-const HAND_WRITTEN: [(&str, &[&str]); 5] = [
+const HAND_WRITTEN: [(&str, &[&str]); 6] = [
     ("tray/src", &["rs"]),
+    ("adapters/windows-tsf/src", &["rs"]),
     ("adapters/linux-settings/src", &["c", "h"]),
     ("adapters/macos-app/Sources", &["swift"]),
     ("adapters/linux-common/src", &["c", "h"]),
@@ -521,6 +524,65 @@ fn camel(id: &str) -> String {
     out
 }
 
+/// U-1: hàm thay chỗ giữ `{ten}` trong chữ có tham số — sinh cùng danh mục để 3 hệ điều hành không tự viết lại.
+/// Chỗ giữ lạ để nguyên; tham số thừa bỏ qua.
+const RUST_FMT_HELPER: &str = r#"
+/// Thay chỗ giữ `{ten}` trong chữ có tham số: `ui_fmt(CHU, &[("ten", "An")])`.
+pub fn ui_fmt(template: &str, args: &[(&str, &str)]) -> String {
+    let mut out = template.to_string();
+    for (k, v) in args {
+        out = out.replace(&format!("{{{k}}}"), v);
+    }
+    out
+}
+"#;
+
+const SWIFT_FMT_HELPER: &str = r#"    /// Thay chỗ giữ `{ten}` trong chữ có tham số: `UiStrings.fmt(chu, ["ten": "An"])`.
+    static func fmt(_ template: String, _ args: [String: String]) -> String {
+        var out = template
+        for (k, v) in args { out = out.replacingOccurrences(of: "{\(k)}", with: v) }
+        return out
+    }
+
+"#;
+
+const C_FMT_HELPER: &str = r#"
+#include <stdarg.h>
+#include <stddef.h>
+#include <string.h>
+
+/* Thay chỗ giữ `{ten}` trong chữ có tham số: tv_ui_fmt(out, cap, TV_UI_X, "ten", giatri, ..., NULL).
+ * Chỗ giữ lạ để nguyên, tham số thừa bỏ qua, luôn kết thúc NUL; trả độ dài đã ghi. */
+static inline size_t tv_ui_fmt(char *out, size_t cap, const char *tpl, ...) {
+    size_t n = 0;
+    if (cap == 0) return 0;
+    while (*tpl && n + 1 < cap) {
+        if (*tpl == '{') {
+            const char *end = strchr(tpl, '}');
+            if (end) {
+                size_t klen = (size_t)(end - tpl - 1);
+                const char *val = NULL;
+                va_list ap;
+                va_start(ap, tpl);
+                for (const char *k = va_arg(ap, const char *); k; k = va_arg(ap, const char *)) {
+                    const char *v = va_arg(ap, const char *);
+                    if (strlen(k) == klen && strncmp(k, tpl + 1, klen) == 0) { val = v; break; }
+                }
+                va_end(ap);
+                if (val) {
+                    for (; *val && n + 1 < cap; ++val) out[n++] = *val;
+                    tpl = end + 1;
+                    continue;
+                }
+            }
+        }
+        out[n++] = *tpl++;
+    }
+    out[n] = '\0';
+    return n;
+}
+"#;
+
 fn header(line_comment: &str, digest: u64) -> String {
     format!(
         "{c} {SPDX_KEY}: {LICENSE}\n\
@@ -556,6 +618,7 @@ pub fn render_rust(items: &[UiString], model: &SettingsModel, digest: u64) -> St
         "//! Chữ UI & mô hình cài đặt dùng chung Windows/Linux/macOS (G22) — chỉ NỘI DUNG; vẽ UI vẫn native.\n",
     );
     s.push_str("#![allow(dead_code)]\n");
+    s.push_str(RUST_FMT_HELPER);
     for u in items {
         s.push('\n');
         match &u.value {
@@ -614,6 +677,7 @@ pub fn render_c(items: &[UiString], model: &SettingsModel, digest: u64) -> Strin
          * (vd `TV_UI_ABOUT_TAGLINE \"\\n\\n\" TV_UI_ABOUT_DETAILS_0`) — không thêm tệp .c vào build. */\n",
     );
     s.push_str("#ifndef TEXTVN_UI_STRINGS_GENERATED_H\n#define TEXTVN_UI_STRINGS_GENERATED_H\n");
+    s.push_str(C_FMT_HELPER);
     for u in items {
         s.push('\n');
         let name = format!("TV_UI_{}", upper(&u.id));
@@ -654,6 +718,7 @@ pub fn render_swift(items: &[UiString], model: &SettingsModel, digest: u64) -> S
         "\n/// Chữ UI & mô hình cài đặt dùng chung Windows/Linux/macOS (G22) — chỉ NỘI DUNG; vẽ UI vẫn native.\n",
     );
     s.push_str("enum UiStrings {\n");
+    s.push_str(SWIFT_FMT_HELPER);
     for (n, u) in items.iter().enumerate() {
         if n > 0 {
             s.push('\n');
@@ -708,7 +773,11 @@ pub fn render_swift(items: &[UiString], model: &SettingsModel, digest: u64) -> S
 }
 
 fn is_generated(rel: &str) -> bool {
-    rel == OUT_RUST || rel == OUT_C || rel == OUT_SWIFT || rel == OUT_SWIFT_IMK
+    rel == OUT_RUST
+        || rel == OUT_RUST_TSF
+        || rel == OUT_C
+        || rel == OUT_SWIFT
+        || rel == OUT_SWIFT_IMK
 }
 
 fn strip_comments(src: &str) -> String {
@@ -851,6 +920,7 @@ pub fn run(write: bool) -> Result<(), String> {
     let digest = toml::digest(combined.as_bytes());
     let outs = [
         (OUT_RUST, render_rust(&items, &model, digest)),
+        (OUT_RUST_TSF, render_rust(&items, &model, digest)),
         (OUT_C, render_c(&items, &model, digest)),
         (OUT_SWIFT, render_swift(&items, &model, digest)),
         (OUT_SWIFT_IMK, render_swift(&items, &model, digest)),
@@ -1101,6 +1171,7 @@ default = true
         std::fs::create_dir_all(dir.join("adapters/macos-app/Sources")).unwrap();
         std::fs::create_dir_all(dir.join("adapters/linux-common/src")).unwrap();
         std::fs::create_dir_all(dir.join("adapters/macos-imk/Sources")).unwrap();
+        std::fs::create_dir_all(dir.join("adapters/windows-tsf/src")).unwrap();
         std::fs::write(
             tray.join("x.rs"),
             "const T: &str = \"Bộ gõ, đa nền tảng\";\n",

@@ -321,7 +321,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, IpcServerDelega
         // 6b. Math & Science (P11) — checkable, nguồn sự thật duy nhất là
         // `configStore.config.math.enabled` (SettingsView đọc/ghi cùng khoá → luôn khớp).
         let mathItem = NSMenuItem(
-            title: "Math & Science",
+            title: UiStrings.nameMathScience,
             action: #selector(toggleMathMode(_:)),
             keyEquivalent: ""
         )

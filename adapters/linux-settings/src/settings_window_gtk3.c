@@ -330,7 +330,7 @@ static void present_info_dialog(GtkWindow *parent, const char *title, const char
         /* Hàng 2: liên kết tài liệu/hỗ trợ + Đóng. */
         GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
         gtk_widget_set_halign(row, GTK_ALIGN_END);
-        GtkWidget *math = gtk_button_new_with_label("Math & Science");
+        GtkWidget *math = gtk_button_new_with_label(TV_UI_NAME_MATH_SCIENCE);
         gtk_widget_set_tooltip_text(math, "Mở tài liệu hướng dẫn Math & Science trên GitHub");
         g_object_set_data_full(G_OBJECT(math), "help-url", g_strdup(tv_math_guide_url), g_free);
         g_signal_connect(math, "clicked", G_CALLBACK(on_help_link), GTK_WINDOW(dlg));
@@ -911,7 +911,7 @@ GtkWidget *textvn_settings_window_create(GtkApplication *app, const char *custom
         option(w, g2, TV_UI_CHK_MACRO_VI_OFF, "allow_macro_when_vi_off", 1, 3);
     w->chk_suggest =
         option(w, g2, TV_UI_CHK_SUGGEST, "suggest.enabled", 0, 4);
-    w->chk_math = option(w, g2, "Math & Science", "math.enabled", 1, 4);
+    w->chk_math = option(w, g2, TV_UI_NAME_MATH_SCIENCE, "math.enabled", 1, 4);
     /* EMOJI-6a: gợi ý emoji inline khi gõ ':' — nhãn chung 3 OS (strings.toml), mặc định BẬT. */
     w->chk_emoji_inline =
         option(w, g2, TV_UI_CHK_EMOJI_INLINE, "suggest.emoji_inline", 0, 5);
