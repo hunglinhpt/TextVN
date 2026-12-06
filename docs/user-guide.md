@@ -301,7 +301,7 @@ Hàng nút dưới cùng:
 
 - **Gõ tắt & Từ điển...** — mở cửa sổ hai tab Gõ tắt và Từ điển EN (mục 9).
 - **Hướng dẫn** — tóm tắt cách gõ, phím tắt, và các nút **Chẩn đoán & xuất log**, **Cài & bật TSF**
-  (Windows), **Math & Science**, **Emoji**, **Thảo luận**, **Báo lỗi**.
+  (Windows; trên Linux là **Bật trong IBus/Fcitx5**, trên macOS là **Bật trong Nguồn nhập**), **Math & Science**, **Emoji**, **Thảo luận**, **Báo lỗi**.
 - **Thông tin** — phiên bản và giấy phép.
 - **Mặc định** — đưa mọi tuỳ chọn về ban đầu; gõ tắt và dữ liệu đã học được giữ nguyên.
 - **Ẩn vào khay** — đóng cửa sổ, TextVN vẫn chạy và bạn vẫn gõ được.

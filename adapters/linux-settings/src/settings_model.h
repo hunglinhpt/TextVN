@@ -46,6 +46,11 @@ extern const char *const tv_about_text;
 /* Trang Thảo luận / Báo lỗi — cùng URL 3 nền tảng (nút trong cửa sổ Hướng dẫn).
  * Báo lỗi mở đúng issue tracker (`tv_issues_url`), Thảo luận mở Discussions. */
 extern const char *const tv_discussions_url;
+
+/* Nút [Bật trong IBus/Fcitx5] (thay cho [Cài & bật TSF] của Windows): tìm công cụ cài đặt bộ gõ đầu tiên chạy được
+ * trong `path_env` (chuỗi kiểu $PATH). `im_hint` (vd. $XMODIFIERS/$GTK_IM_MODULE) có "fcitx" ⇒ thử Fcitx5 trước, ngược lại IBus
+ * trước. Trả bản sao malloc của đường dẫn đầy đủ (free()), hoặc NULL nếu không có công cụ nào. Thư mục PATH rỗng bị bỏ qua. */
+char *tv_pick_input_method_tool(const char *path_env, const char *im_hint);
 extern const char *const tv_issues_url;
 /* P11 — URL tài liệu Math & Science cho nút trong cửa sổ Hướng dẫn (cùng URL 3 OS). */
 extern const char *const tv_math_guide_url;

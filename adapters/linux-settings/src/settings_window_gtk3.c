@@ -9,6 +9,7 @@
 #include "settings_window.h"
 
 #include <gdk/gdkkeysyms.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "textvn_settings.h"
@@ -288,6 +289,27 @@ static void on_help_link(GtkButton *b, gpointer user_data) {
     if (err) g_error_free(err);
 }
 
+/* [Bật trong IBus/Fcitx5] — tương đương [Cài & bật TSF] của Windows: mở công cụ cài đặt bộ gõ của hệ thống
+ * (ibus-setup / fcitx5-configtool, chọn theo $XMODIFIERS/$GTK_IM_MODULE) để người dùng thêm TextVN. */
+static void on_setup_input_method(GtkButton *b, gpointer user_data) {
+    (void)b;
+    GtkWindow *parent = GTK_WINDOW(user_data);
+    const char *im = g_getenv("XMODIFIERS");
+    if (!im || !*im) im = g_getenv("GTK_IM_MODULE");
+    char *tool = tv_pick_input_method_tool(g_getenv("PATH"), im);
+    if (!tool) {
+        show_message(parent, TV_UI_ERR_SETUP_TOOL_TITLE_LINUX, TV_UI_ERR_SETUP_TOOL_BODY_LINUX);
+        return;
+    }
+    gchar *argv[] = {tool, NULL};
+    GError *err = NULL;
+    if (!g_spawn_async(NULL, argv, NULL, (GSpawnFlags)0, NULL, NULL, NULL, &err)) {
+        show_message(parent, TV_UI_ERR_SETUP_TOOL_TITLE_LINUX, err ? err->message : tool);
+    }
+    if (err) g_error_free(err);
+    free(tool);
+}
+
 static void present_info_dialog(GtkWindow *parent, const char *title, const char *body,
                                 gboolean with_help_links) {
     GtkWidget *dlg = gtk_window_new(GTK_WINDOW_TOPLEVEL);
@@ -323,6 +345,11 @@ static void present_info_dialog(GtkWindow *parent, const char *title, const char
             TV_UI_TIP_DIAG);
         g_signal_connect(diag, "clicked", G_CALLBACK(on_export_diag), parent ? (gpointer)parent : (gpointer)dlg);
         gtk_box_pack_start(GTK_BOX(diag_row), diag, TRUE, TRUE, 0);
+        GtkWidget *setup = gtk_button_new_with_label(TV_UI_BTN_SETUP_LINUX);
+        gtk_widget_set_tooltip_text(setup, TV_UI_TIP_SETUP_LINUX);
+        g_signal_connect(setup, "clicked", G_CALLBACK(on_setup_input_method),
+                         parent ? (gpointer)parent : (gpointer)dlg);
+        gtk_box_pack_start(GTK_BOX(diag_row), setup, FALSE, FALSE, 0);
         gtk_box_pack_start(GTK_BOX(box), diag_row, FALSE, FALSE, 0);
 
         /* Hàng 2: liên kết tài liệu/hỗ trợ + Đóng. */

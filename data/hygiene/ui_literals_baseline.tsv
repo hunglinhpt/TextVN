@@ -8,4 +8,4 @@ adapters/linux-settings/src	40
 adapters/macos-app/Sources	51
 adapters/macos-imk/Sources	5
 adapters/windows-tsf/src	43
-tray/src	106
+tray/src	105

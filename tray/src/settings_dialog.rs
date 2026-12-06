@@ -2212,9 +2212,11 @@ fn show_help(owner: HWND) {
         crate::ui_strings_generated::BTN_DIAG,
         crate::ui_strings_generated::TIP_DIAG
     )));
-    let b_tsf = w(&win_label(
-        "Cài & bật TSF\nĐăng ký lại và kích hoạt bộ gõ tiếng Việt trên Windows (dùng khi chưa gõ được)",
-    ));
+    let b_tsf = w(&win_label(&format!(
+        "{}\n{}",
+        crate::ui_strings_generated::BTN_SETUP_WIN,
+        crate::ui_strings_generated::TIP_SETUP_WIN
+    )));
     let b_math = w(&win_label(&format!(
         "{} — {}",
         crate::ui_strings_generated::NAME_MATH_SCIENCE,
@@ -3557,12 +3559,12 @@ mod tests {
         let last = rects.last().unwrap();
         assert!(last.0 + last.2 <= CLIENT_DESIGN_WIDTH);
         // E65/E72: nút "Cài & bật TSF" và "Chẩn đoán & xuất log" nằm trong panel Hướng dẫn.
-        assert!(help_text().contains("Cài & bật TSF"));
+        assert!(help_text().contains(ug::BTN_SETUP_WIN));
         assert!(help_text().contains(ug::BTN_DIAG));
         let src = include_str!("settings_dialog.rs");
         assert!(src.contains("nButtonID: HELP_BTN_SETUP_TSF"));
         assert!(src.contains("nButtonID: HELP_BTN_DIAG"));
-        assert!(src.contains("Cài & bật TSF\\n"));
+        assert!(src.contains("ui_strings_generated::BTN_SETUP_WIN"));
         assert!(src.contains("ui_strings_generated::TIP_DIAG"));
     }
 

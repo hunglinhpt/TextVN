@@ -575,11 +575,11 @@ vi = "Nếu chưa gõ được tiếng Việt (nhất là bản portable hoặc 
 
 [[string]]
 id = "help_setup_linux"
-vi = "Nếu chưa gõ được tiếng Việt: thêm TextVN vào danh sách bộ gõ của IBus (ibus-setup) hoặc Fcitx5 (fcitx5-configtool), rồi đăng xuất và đăng nhập lại."
+vi = "Nếu chưa gõ được tiếng Việt: bấm nút [Bật trong IBus/Fcitx5] ngay bên dưới (hoặc tự mở ibus-setup / fcitx5-configtool) để thêm TextVN vào danh sách bộ gõ, rồi đăng xuất và đăng nhập lại."
 
 [[string]]
 id = "help_setup_mac"
-vi = "Nếu chưa gõ được tiếng Việt: thêm TextVN trong Cài đặt hệ thống > Bàn phím > Nguồn nhập, rồi đăng xuất và đăng nhập lại."
+vi = "Nếu chưa gõ được tiếng Việt: bấm nút [Bật trong Nguồn nhập] ngay bên dưới (hoặc tự mở Cài đặt hệ thống > Bàn phím > Nguồn nhập) để thêm TextVN, rồi đăng xuất và đăng nhập lại."
 
 [[string]]
 id = "help_diag"
@@ -1262,3 +1262,37 @@ vi = "Không khởi chạy được TextVN: {err}"
 [[string]]
 id = "store_report_error_win"
 vi = "TextVN (Microsoft Store) chưa khởi chạy được.\n\n{detail}\n\nHãy mở lại TextVN từ Start. Nếu vẫn lỗi, dùng bộ cài TextVN-setup-*.exe từ trang phát hành của TextVN."
+
+# --- SETUP-OS (nút "Cài & bật" theo hệ điều hành) ---
+
+[[string]]
+id = "btn_setup_win"
+vi = "Cài & bật TSF"
+
+[[string]]
+id = "tip_setup_win"
+vi = "Đăng ký lại và kích hoạt bộ gõ tiếng Việt trên Windows (dùng khi chưa gõ được)"
+
+[[string]]
+id = "btn_setup_linux"
+vi = "Bật trong IBus/Fcitx5"
+
+[[string]]
+id = "tip_setup_linux"
+vi = "Mở công cụ cài đặt IBus hoặc Fcitx5 để thêm TextVN vào danh sách bộ gõ (dùng khi chưa gõ được)"
+
+[[string]]
+id = "err_setup_tool_title_linux"
+vi = "Chưa tìm thấy công cụ cài đặt bộ gõ"
+
+[[string]]
+id = "err_setup_tool_body_linux"
+vi = "Không thấy ibus-setup hay fcitx5-configtool. Hãy cài IBus hoặc Fcitx5, rồi thêm TextVN vào danh sách bộ gõ."
+
+[[string]]
+id = "btn_setup_mac"
+vi = "Bật trong Nguồn nhập"
+
+[[string]]
+id = "tip_setup_mac"
+vi = "Mở Cài đặt hệ thống › Bàn phím › Nguồn nhập để thêm TextVN (dùng khi chưa gõ được)"

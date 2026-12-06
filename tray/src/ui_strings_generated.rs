@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // == GENERATED FILE — KHÔNG SỬA TAY ==
-// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0x7a5d13ebf14c92e2) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
+// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0x5ad3d35361a7f45e) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
 // Đổi chữ/cài đặt: sửa nguồn TOML rồi chạy lại `cargo xtask gen-ui`; `cargo xtask check-ui` (CI) fail nếu lệch.
 //! Chữ UI & mô hình cài đặt dùng chung Windows/Linux/macOS (G22) — chỉ NỘI DUNG; vẽ UI vẫn native.
 #![allow(dead_code)]
@@ -261,10 +261,10 @@ pub const HELP_SETUP_WIN: &str =
     "Nếu chưa gõ được tiếng Việt (nhất là bản portable hoặc trên Windows 11 Enterprise 23H2/24H2+): bấm nút [Cài & bật TSF] ngay bên dưới để đăng ký lại, kích hoạt bộ gõ và xem nguyên nhân chi tiết từ register.log; sau đó chọn TextVN trong danh sách bộ gõ (Win + Space).";
 
 pub const HELP_SETUP_LINUX: &str =
-    "Nếu chưa gõ được tiếng Việt: thêm TextVN vào danh sách bộ gõ của IBus (ibus-setup) hoặc Fcitx5 (fcitx5-configtool), rồi đăng xuất và đăng nhập lại.";
+    "Nếu chưa gõ được tiếng Việt: bấm nút [Bật trong IBus/Fcitx5] ngay bên dưới (hoặc tự mở ibus-setup / fcitx5-configtool) để thêm TextVN vào danh sách bộ gõ, rồi đăng xuất và đăng nhập lại.";
 
 pub const HELP_SETUP_MAC: &str =
-    "Nếu chưa gõ được tiếng Việt: thêm TextVN trong Cài đặt hệ thống > Bàn phím > Nguồn nhập, rồi đăng xuất và đăng nhập lại.";
+    "Nếu chưa gõ được tiếng Việt: bấm nút [Bật trong Nguồn nhập] ngay bên dưới (hoặc tự mở Cài đặt hệ thống > Bàn phím > Nguồn nhập) để thêm TextVN, rồi đăng xuất và đăng nhập lại.";
 
 pub const HELP_DIAG: &str =
     "Gặp lỗi (không gõ được dấu, lặp chữ, xung đột bộ gõ cũ...): bấm nút [Chẩn đoán & xuất log] ngay bên dưới — TextVN tự kiểm tra máy và lưu sẵn tệp chẩn đoán an toàn (không chứa chữ bạn gõ) để gửi báo lỗi.";
@@ -644,6 +644,26 @@ pub const PKG_LAUNCH_FAILED_WIN: &str = "Không khởi chạy được TextVN: {
 
 pub const STORE_REPORT_ERROR_WIN: &str =
     "TextVN (Microsoft Store) chưa khởi chạy được.\n\n{detail}\n\nHãy mở lại TextVN từ Start. Nếu vẫn lỗi, dùng bộ cài TextVN-setup-*.exe từ trang phát hành của TextVN.";
+
+pub const BTN_SETUP_WIN: &str = "Cài & bật TSF";
+
+pub const TIP_SETUP_WIN: &str =
+    "Đăng ký lại và kích hoạt bộ gõ tiếng Việt trên Windows (dùng khi chưa gõ được)";
+
+pub const BTN_SETUP_LINUX: &str = "Bật trong IBus/Fcitx5";
+
+pub const TIP_SETUP_LINUX: &str =
+    "Mở công cụ cài đặt IBus hoặc Fcitx5 để thêm TextVN vào danh sách bộ gõ (dùng khi chưa gõ được)";
+
+pub const ERR_SETUP_TOOL_TITLE_LINUX: &str = "Chưa tìm thấy công cụ cài đặt bộ gõ";
+
+pub const ERR_SETUP_TOOL_BODY_LINUX: &str =
+    "Không thấy ibus-setup hay fcitx5-configtool. Hãy cài IBus hoặc Fcitx5, rồi thêm TextVN vào danh sách bộ gõ.";
+
+pub const BTN_SETUP_MAC: &str = "Bật trong Nguồn nhập";
+
+pub const TIP_SETUP_MAC: &str =
+    "Mở Cài đặt hệ thống › Bàn phím › Nguồn nhập để thêm TextVN (dùng khi chưa gõ được)";
 
 pub const METHOD_VALUES: [&str; 4] = ["telex", "vni", "viqr", "simple_telex"];
 

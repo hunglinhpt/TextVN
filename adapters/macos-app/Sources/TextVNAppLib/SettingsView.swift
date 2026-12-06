@@ -96,6 +96,8 @@ public struct SettingsView: View {
         alert.addButton(withTitle: UiStrings.btnDiag)
         // UI-HELP-2: tài liệu toàn bộ emoji + shortcode (rawValue 1005).
         alert.addButton(withTitle: "Emoji")
+        // SETUP-OS: tương đương [Cài & bật TSF] của Windows — mở Cài đặt hệ thống › Bàn phím › Nguồn nhập (rawValue 1006).
+        alert.addButton(withTitle: UiStrings.btnSetupMac)
         let response = alert.runModal()
         // Thảo luận mở Discussions; Math & Science mở tài liệu guide; Báo lỗi mở issues URL.
         let target: String
@@ -108,6 +110,7 @@ public struct SettingsView: View {
             Self.exportDiagnosticsReport()
             return
         case NSApplication.ModalResponse(rawValue: 1005): target = AppInfo.emojiGuideUrl
+        case NSApplication.ModalResponse(rawValue: 1006): target = AppInfo.inputSourcesSettingsUrl
         default: return
         }
         if let url = URL(string: target) {
