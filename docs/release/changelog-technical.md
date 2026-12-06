@@ -921,7 +921,7 @@ session điều khiển TSF có sau `TEXTVN_SESSION_DRIVE=1` (gõ, bảng Trợ 
 - **E119**: chọn gợi ý chính tả trong bảng Trợ lý (macOS/IBus) sửa đúng chữ nhưng không bao giờ ghi cặp sửa vào hồ sơ học
   (đuôi câu có dấu cách bị core từ chối) — session học cặp mức từ.
 - **E122** (bắt được khi review phát hành, chưa từng phát hành): session bỏ mất bước dời caret của Math template
-  (`rac{}{}`… caret nằm cuối thay vì trong ngoặc) trên Linux/macOS — nay có lệnh `CaretLeft` (`IME_SCMD_CARET_LEFT`) cho
+  (`\frac{}{}`… caret nằm cuối thay vì trong ngoặc) trên Linux/macOS — nay có lệnh `CaretLeft` (`IME_SCMD_CARET_LEFT`) cho
   IBus/Fcitx5 (phím Left có keycode như R2-166), IMK (`moveLeft`) và TSF; e2e đòi số phím Left > 0.
 - **E118 / E120** (chưa từng phát hành): ở chế độ session trên IBus, Mode 2 ra `Tôi đi học..` và một phím ra 2 commit;
   chữ mờ/Tab không theo config mới.
@@ -991,7 +991,7 @@ assistant panel, timers, ghost); default on in the next release (SF-17c).
   correction pair in the learning profile (sentence tails with spaces were rejected by core) — the session learns
   word-level pairs.
 - **E122** (caught in release review, never released): the session dropped the caret move of Math templates
-  (`rac{}{}`… caret left at the end instead of inside the braces) on Linux/macOS — now a `CaretLeft` command
+  (`\frac{}{}`… caret left at the end instead of inside the braces) on Linux/macOS — now a `CaretLeft` command
   (`IME_SCMD_CARET_LEFT`) for IBus/Fcitx5 (Left keys with keycodes as in R2-166), IMK (`moveLeft`) and TSF; the e2e requires
   Left presses > 0.
 - **E118 / E120** (never released): in session mode on IBus, Mode 2 gave `Tôi đi học..` and one key produced 2 commits;

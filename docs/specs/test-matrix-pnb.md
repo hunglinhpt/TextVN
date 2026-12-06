@@ -41,3 +41,5 @@
 | 4 | E112 kiểm câu lúc dừng gõ bỏ qua dấu phẩy treo | ✓ | ✓ một/hai từ không popup, dấu phẩy không báo | ✓ ngưỡng 3 từ | `session/tests/pipeline.rs::e112_*` | đủ sẵn (đã đọc) |
 | 4 | E91, E92, E94, E111, E113, E117, E127, E128 | — | — | — | `process:` / `gate:` | không áp P/N/B đơn vị |
 | 4 | E93, E95–E99, E101–E110, E114–E116, E118–E126, E129–E131 | có test riêng (≥ 1) | chưa rà từng ca âm/biên | chưa rà | xem `regression-index.md` | **lô 5** (chưa khẳng định đủ) |
+| 5 | **E122** Math template: `CaretLeft` sau phần chốt (TSF, Linux, IMK) | ✓ (có sẵn: `pipeline.rs::e122_*`) | ✓ tắt Math; `\pi`/`\alpha` không phải mẫu; backtick kép thoát | ✓ đúng 3 bước, đúng một lần, có chữ đứng trước, phím thừa sau mẫu, không bao giờ `n = 0` | `session/tests/e122_caret_left_pnb.rs` (4) | xong; đột biến phát `n = 0` ⇒ 4/4 đỏ, đường IMK không phát ⇒ đỏ |
+| 5 | E104 cổng chord TSF giữ Ctrl+Space + AltGr Math, chặn PROCESSKEY/PACKET | ✓ | ✓ Ctrl+C, Ctrl+Alt+A khi Math tắt, PROCESSKEY, PACKET | — (không có ngưỡng số) | `session/tests/pipeline.rs::e104_*` | đủ sẵn (đã đọc) |
