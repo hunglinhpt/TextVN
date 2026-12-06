@@ -212,32 +212,41 @@ pub fn run_packaged_entry() -> i32 {
         store_win::current_package_full_name(),
         store_win::current_package_family_name(),
     ) else {
-        return fail("Không đọc được thông tin gói (package identity).".to_string());
+        return fail(crate::ui_strings_generated::PKG_IDENTITY_UNREADABLE_WIN.to_string());
     };
     let Some(ver) = store::version_from_package_full_name(&full) else {
-        return fail(format!("Tên gói không đúng dạng: {full}"));
+        return fail(crate::ui_strings_generated::ui_fmt(
+            crate::ui_strings_generated::PKG_NAME_INVALID_WIN,
+            &[("name", &full)],
+        ));
     };
     if !store::is_valid_pfn(&pfn) {
-        return fail(format!("Package family name không đúng dạng: {pfn}"));
+        return fail(crate::ui_strings_generated::ui_fmt(
+            crate::ui_strings_generated::PKG_PFN_INVALID_WIN,
+            &[("pfn", &pfn)],
+        ));
     }
     let Ok(exe) = std::env::current_exe() else {
-        return fail("Không xác định được vị trí TextVN.exe.".to_string());
+        return fail(crate::ui_strings_generated::PKG_EXE_UNKNOWN_WIN.to_string());
     };
     let Some(pkg_dir) = exe.parent() else {
-        return fail("Không xác định được thư mục gói.".to_string());
+        return fail(crate::ui_strings_generated::PKG_DIR_UNKNOWN_WIN.to_string());
     };
     store_win::store_log(&format!("packaged entry: {full}"));
     let src = match installed_dir_for(&ver) {
         Some(dir) => dir,
         None => {
             let Some(staging_root) = store_win::staging_root_from_env() else {
-                return fail("Thiếu biến môi trường USERPROFILE.".to_string());
+                return fail(crate::ui_strings_generated::PKG_NO_USERPROFILE_WIN.to_string());
             };
             let dest = store::version_dir(&staging_root, &ver);
             if let Err(e) = stage_version_dir(pkg_dir, &dest) {
-                return fail(format!(
-                    "Không chép được tệp TextVN ra {}: {e}",
-                    dest.display()
+                return fail(crate::ui_strings_generated::ui_fmt(
+                    crate::ui_strings_generated::PKG_COPY_TO_FAILED_WIN,
+                    &[
+                        ("dir", &dest.display().to_string()),
+                        ("err", &e.to_string()),
+                    ],
                 ));
             }
             dest
@@ -246,7 +255,10 @@ pub fn run_packaged_entry() -> i32 {
     if let Err(e) =
         store_win::spawn_with_desktop_app_breakaway(&exe, &store::relay_args(&src, &pfn, &ver))
     {
-        return fail(format!("Không khởi chạy được bước cài đặt: {e}"));
+        return fail(crate::ui_strings_generated::ui_fmt(
+            crate::ui_strings_generated::PKG_STEP_FAILED_WIN,
+            &[("err", &e.to_string())],
+        ));
     }
     store_win::store_log(&format!("packaged entry: relay → {}", src.display()));
     0
@@ -271,13 +283,19 @@ pub fn run_relay(rest: &[String]) -> i32 {
     }
     let exe = src.join("TextVN.exe");
     if !exe.is_file() {
-        store_win::report_error(&format!("Thiếu {}", exe.display()));
+        store_win::report_error(&crate::ui_strings_generated::ui_fmt(
+            crate::ui_strings_generated::PKG_MISSING_FILE_WIN,
+            &[("path", &exe.display().to_string())],
+        ));
         return 1;
     }
     match store_win::spawn_detached(&exe, &store::install_args(&pfn, &ver)) {
         Ok(()) => 0,
         Err(e) => {
-            store_win::report_error(&format!("Không khởi chạy được bước cài đặt: {e}"));
+            store_win::report_error(&crate::ui_strings_generated::ui_fmt(
+                crate::ui_strings_generated::PKG_STEP_FAILED_WIN,
+                &[("err", &e.to_string())],
+            ));
             1
         }
     }
@@ -287,10 +305,7 @@ pub fn run_relay(rest: &[String]) -> i32 {
 #[cfg(windows)]
 pub fn run_install(rest: &[String]) -> i32 {
     if store_win::has_package_identity() {
-        store_win::report_error(
-            "Bước cài đặt vẫn chạy trong môi trường của gói MSIX: mọi đăng ký bộ gõ sẽ bị \
-Windows ảo hoá và không có tác dụng, nên TextVN dừng lại.",
-        );
+        store_win::report_error(crate::ui_strings_generated::PKG_STILL_PACKAGED_WIN);
         return 1;
     }
     let Some((pfn, ver)) = store::parse_install_args(rest) else {
@@ -316,9 +331,9 @@ Windows ảo hoá và không có tác dụng, nên TextVN dừng lại.",
     let target = store::version_dir(&root, &ver);
     // R2-08/R2-24: không bao giờ cài đè lên thư mục của bộ cài Inno.
     if target.join("unins000.exe").exists() {
-        store_win::report_error(&format!(
-            "{} chứa trình gỡ của bộ cài TextVN — không cài đè.",
-            target.display()
+        store_win::report_error(&crate::ui_strings_generated::ui_fmt(
+            crate::ui_strings_generated::PKG_INSTALLER_PRESENT_WIN,
+            &[("dir", &target.display().to_string())],
         ));
         return 1;
     }
@@ -326,9 +341,12 @@ Windows ảo hoá và không có tác dụng, nên TextVN dừng lại.",
     let first_install = old.is_none();
     if !store_win::same_dir(&src, &target) {
         if let Err(e) = stage_version_dir(&src, &target) {
-            store_win::report_error(&format!(
-                "Không chép được TextVN vào {}: {e}",
-                target.display()
+            store_win::report_error(&crate::ui_strings_generated::ui_fmt(
+                crate::ui_strings_generated::PKG_COPY_INTO_FAILED_WIN,
+                &[
+                    ("dir", &target.display().to_string()),
+                    ("err", &e.to_string()),
+                ],
             ));
             return 1;
         }
@@ -341,7 +359,10 @@ Windows ảo hoá và không có tác dụng, nên TextVN dừng lại.",
         dir: target.to_string_lossy().into_owned(),
     };
     if let Err(e) = store_win::write_stage(&root, &info) {
-        store_win::report_error(&format!("Không ghi được stage.json: {e}"));
+        store_win::report_error(&crate::ui_strings_generated::ui_fmt(
+            crate::ui_strings_generated::PKG_STAGE_WRITE_FAILED_WIN,
+            &[("err", &e.to_string())],
+        ));
         return 1;
     }
     let new_exe = target.join("TextVN.exe");
@@ -354,7 +375,10 @@ Windows ảo hoá và không có tác dụng, nên TextVN dừng lại.",
     let mode = store_win::take_relaunch_hint(&root).unwrap_or(LaunchMode::Normal);
     if let Some(args) = mode.tray_args() {
         if let Err(e) = store_win::spawn_detached(&new_exe, &args) {
-            store_win::report_error(&format!("Không khởi chạy được TextVN: {e}"));
+            store_win::report_error(&crate::ui_strings_generated::ui_fmt(
+                crate::ui_strings_generated::PKG_LAUNCH_FAILED_WIN,
+                &[("err", &e.to_string())],
+            ));
             return 1;
         }
     }
@@ -491,5 +515,38 @@ mod tests {
         assert!(!base.join("1.2.28.0.tmp").exists());
 
         let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// U-9b-B: thông báo lỗi kênh Store và hộp thoại khay lấy từ `strings.toml`. Dương: chỗ giữ được thay đúng;
+    /// âm: không còn `{` thừa, không CR trong danh mục; biên: tham số rỗng.
+    #[test]
+    fn u9b_b_thong_bao_tu_danh_muc() {
+        use crate::ui_strings_generated as ug;
+        let m = ug::ui_fmt(
+            ug::PKG_COPY_TO_FAILED_WIN,
+            &[("dir", r"C:\Temp\x"), ("err", "denied")],
+        );
+        assert_eq!(m, r"Không chép được tệp TextVN ra C:\Temp\x: denied");
+        assert_eq!(
+            ug::ui_fmt(ug::PKG_MISSING_FILE_WIN, &[("path", "")]),
+            "Thiếu ",
+            "tham số rỗng"
+        );
+        let all = ug::ui_fmt(ug::STORE_REPORT_ERROR_WIN, &[("detail", "chi tiết")]);
+        assert!(
+            all.contains("chi tiết") && !all.contains('{') && !all.contains('\r'),
+            "{all}"
+        );
+        for s in [
+            ug::PKG_STILL_PACKAGED_WIN,
+            ug::UAC_BLOCKED_NOTICE_WIN,
+            ug::STORE_ACTIVATION_NOTICE_WIN,
+            ug::CTRL_SHIFT_ASK_WIN,
+            ug::ALREADY_RUNNING_BODY_WIN,
+        ] {
+            assert!(!s.contains('\r') && !s.contains('{'), "{s}");
+        }
+        // Mã thoát trong thông báo đăng ký phạm vi máy: có chỗ giữ `{code}` để điền.
+        assert!(ug::MACHINE_REGISTER_INCOMPLETE_WIN.contains("{code}"));
     }
 }

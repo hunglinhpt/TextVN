@@ -195,9 +195,9 @@ pub fn message_box(text: &str, style: MESSAGEBOX_STYLE) -> MESSAGEBOX_RESULT {
 pub fn report_error(detail: &str) {
     store_log(&format!("LỖI: {detail}"));
     let _ = message_box(
-        &format!(
-            "TextVN (Microsoft Store) chưa khởi chạy được.\r\n\r\n{detail}\r\n\r\nHãy mở lại \
-TextVN từ Start. Nếu vẫn lỗi, dùng bộ cài TextVN-setup-*.exe từ trang phát hành của TextVN."
+        &crate::ui_strings_generated::ui_fmt(
+            crate::ui_strings_generated::STORE_REPORT_ERROR_WIN,
+            &[("detail", detail)],
         ),
         MB_OK | MB_ICONERROR,
     );

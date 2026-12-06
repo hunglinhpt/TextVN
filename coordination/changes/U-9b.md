@@ -13,3 +13,15 @@ Tiếp theo U-9a (62 chuỗi). Làm theo từng lô nhỏ theo tệp; mỗi lô 
   `"InstallLayoutOrTip"`) — đó là khoá so khớp nhật ký, không phải chữ hiển thị.
 - Test: `settings_dialog::tests::u9b_a_thong_bao_tsf_tu_danh_muc` (dương thay chỗ giữ; âm không còn `{`/CR; biên tham số rỗng, đường dẫn registry giữ một `\`);
   đột biến đổi `{path}` → `{pth}` trong bản sinh ⇒ test đỏ.
+
+## Lô B — hộp thông báo khay, kênh Microsoft Store (Windows)
+
+26 chuỗi mới: `tray/src/main.rs` (UAC chặn bản portable, kênh Store từ chối kích hoạt, hỏi đăng ký phạm vi máy, đăng ký chưa hoàn tất, bóng
+báo xung đột/chưa bật TSF, hỏi dành Ctrl+Shift, đã có bản chạy), `tray/src/package_bootstrap.rs` (14 lỗi bước cài qua gói MSIX) và
+`tray/src/store_win.rs` (khung báo lỗi). Mốc `tray/src` 133 → 107 (tổng 247).
+
+- **Đổi nhỏ có chủ ý:** câu hỏi dành Ctrl+Shift nhắc tên ô trong Bảng điều khiển bằng nháy đơn `'Dành Ctrl + Shift cho TextVN'` thay cho nháy kép
+  (bộ sinh không cho `\"`; cùng cách đã dùng ở bài Math & Science). Còn lại giữ nguyên từng ký tự; xuống dòng bằng `\n`.
+- **Không chuyển:** `payload thiếu TextVN.exe` (lỗi `io::Error` nội bộ, không hiện cho người dùng), các dòng `store_log(...)`/nhật ký (đã bị bộ
+  đếm tính nhưng không phải chữ giao diện — để dọn cuối cùng ở lô nhật ký).
+- Test: `package_bootstrap::tests::u9b_b_thong_bao_tu_danh_muc` (dương thay chỗ giữ; âm không `{`/CR; biên tham số rỗng); đột biến `{path}` → `{pth}` ⇒ đỏ.

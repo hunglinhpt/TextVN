@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // == GENERATED FILE — KHÔNG SỬA TAY ==
-// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0x6c1ac62f640a4314) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
+// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0x7a5d13ebf14c92e2) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
 // Đổi chữ/cài đặt: sửa nguồn TOML rồi chạy lại `cargo xtask gen-ui`; `cargo xtask check-ui` (CI) fail nếu lệch.
 /* Chữ UI & mô hình cài đặt dùng chung Windows/Linux/macOS (G22). Macro chuỗi/giá trị
  * (vd `TV_UI_ABOUT_TAGLINE "\n\n" TV_UI_ABOUT_DETAILS_0`) — không thêm tệp .c vào build. */
@@ -564,6 +564,58 @@ static inline size_t tv_ui_fmt(char *out, size_t cap, const char *tpl, ...) {
 #define TV_UI_TSF_ADVICE_DLL_WIN "Thiếu textvn-tsf.dll cạnh textvn-cli.exe.\nHãy cài lại bằng installer hoặc giải nén lại đầy đủ cả gói portable rồi thử lại."
 
 #define TV_UI_TSF_ADVICE_DEFAULT_WIN "Xem register.log (đường dẫn ở trên) để biết bước thất bại; nếu đang dùng bản portable trên Windows 11 Enterprise 23H2/24H2+, hãy thử bộ cài TextVN-setup-*-windows-x64-machine.exe hoặc gửi kèm file log này khi báo lỗi."
+
+#define TV_UI_UAC_BLOCKED_NOTICE_WIN "Windows 11 (23H2/24H2+ / Enterprise) từ chối kích hoạt bộ gõ TextVN chỉ đăng ký cho tài khoản này, và TextVN không đăng ký cho cả máy từ thư mục người dùng ghi được (bản portable hoặc bản cài riêng cho tài khoản).\n\nCách xử lý:\n1. Mở Bảng điều khiển › Hướng dẫn › [Cài & bật TSF] để thử đăng ký lại và xem chi tiết nguyên nhân (register.log), hoặc nhấn Win + Space chọn TextVN nếu Windows cho phép.\n2. Nếu chính sách Windows 11 Enterprise/24H2+ vẫn chặn bản portable: cài TextVN cho mọi người dùng bằng bộ cài TextVN-setup-*-windows-x64-machine.exe (cài vào Program Files, đăng ký đúng chỗ và gõ được ngay)."
+
+#define TV_UI_STORE_ACTIVATION_NOTICE_WIN "Windows từ chối kích hoạt bộ gõ TextVN chỉ đăng ký cho tài khoản này. Bản TextVN từ Microsoft Store không đăng ký cho cả máy và không xin quyền Administrator.\n\nCách gõ được: chọn TextVN bằng Win+Space nếu Windows cho phép, hoặc cài TextVN cho mọi người dùng bằng bộ cài TextVN-setup-*-machine.exe (cài vào Program Files) từ trang phát hành của TextVN."
+
+#define TV_UI_MACHINE_REGISTER_ASK_WIN "Windows từ chối kích hoạt bộ gõ TextVN cho tài khoản này (giới hạn của Windows 11 với đăng ký chỉ per-user).\n\nĐăng ký phạm vi máy để gõ được ngay? Sẽ hiện hộp thoại quyền Administrator (UAC) MỘT lần.\n\nBấm OK để tiếp tục, Cancel nếu muốn tự chọn TextVN bằng Win+Space."
+
+#define TV_UI_MACHINE_REGISTER_TIMEOUT_WIN "hết thời gian chờ"
+
+#define TV_UI_MACHINE_REGISTER_INCOMPLETE_WIN "Đăng ký TextVN cho cả máy chưa hoàn tất ({code}).\n\nChi tiết: %LOCALAPPDATA%\\TextVN\\logs\\register.log. Bạn có thể cài lại bằng bộ cài TextVN-setup-*-machine.exe."
+
+#define TV_UI_CONFLICT_BALLOON_TITLE_WIN "TextVN — phát hiện xung đột bộ gõ"
+
+#define TV_UI_TSF_NOT_ENABLED_TITLE_WIN "TextVN — Chưa bật được bộ gõ TSF"
+
+#define TV_UI_TSF_NOT_ENABLED_BODY_WIN "Mở Bảng điều khiển › Hướng dẫn › [Cài & bật TSF] để thử lại và xem nguyên nhân chi tiết."
+
+#define TV_UI_CTRL_SHIFT_ASK_WIN "TextVN dùng Ctrl + Shift để chuyển gõ tiếng Việt / tiếng Anh (V/E).\n\nWindows đang dùng Ctrl + Shift để đổi bàn phím. Dành Ctrl + Shift cho TextVN? Windows vẫn đổi bàn phím bằng Win + Space.\n\nCó thể đổi lại bất cứ lúc nào trong Bảng điều khiển › 'Dành Ctrl + Shift cho TextVN'."
+
+#define TV_UI_ALREADY_RUNNING_BODY_WIN "Một bản TextVN khác đang chạy ở khay hệ thống (có thể ở thư mục khác hoặc chạy bằng quyền Administrator).\n\nHãy bấm chuột phải biểu tượng TextVN ở khay hệ thống › [Thoát] bản cũ trước khi mở bản portable mới này."
+
+#define TV_UI_ALREADY_RUNNING_TITLE_WIN "TextVN đang chạy"
+
+#define TV_UI_PKG_IDENTITY_UNREADABLE_WIN "Không đọc được thông tin gói (package identity)."
+
+#define TV_UI_PKG_NAME_INVALID_WIN "Tên gói không đúng dạng: {name}"
+
+#define TV_UI_PKG_PFN_INVALID_WIN "Package family name không đúng dạng: {pfn}"
+
+#define TV_UI_PKG_EXE_UNKNOWN_WIN "Không xác định được vị trí TextVN.exe."
+
+#define TV_UI_PKG_DIR_UNKNOWN_WIN "Không xác định được thư mục gói."
+
+#define TV_UI_PKG_NO_USERPROFILE_WIN "Thiếu biến môi trường USERPROFILE."
+
+#define TV_UI_PKG_COPY_TO_FAILED_WIN "Không chép được tệp TextVN ra {dir}: {err}"
+
+#define TV_UI_PKG_STEP_FAILED_WIN "Không khởi chạy được bước cài đặt: {err}"
+
+#define TV_UI_PKG_MISSING_FILE_WIN "Thiếu {path}"
+
+#define TV_UI_PKG_STILL_PACKAGED_WIN "Bước cài đặt vẫn chạy trong môi trường của gói MSIX: mọi đăng ký bộ gõ sẽ bị Windows ảo hoá và không có tác dụng, nên TextVN dừng lại."
+
+#define TV_UI_PKG_INSTALLER_PRESENT_WIN "{dir} chứa trình gỡ của bộ cài TextVN — không cài đè."
+
+#define TV_UI_PKG_COPY_INTO_FAILED_WIN "Không chép được TextVN vào {dir}: {err}"
+
+#define TV_UI_PKG_STAGE_WRITE_FAILED_WIN "Không ghi được stage.json: {err}"
+
+#define TV_UI_PKG_LAUNCH_FAILED_WIN "Không khởi chạy được TextVN: {err}"
+
+#define TV_UI_STORE_REPORT_ERROR_WIN "TextVN (Microsoft Store) chưa khởi chạy được.\n\n{detail}\n\nHãy mở lại TextVN từ Start. Nếu vẫn lỗi, dùng bộ cài TextVN-setup-*.exe từ trang phát hành của TextVN."
 
 #define TV_UI_METHOD_VALUES_COUNT 4
 #define TV_UI_METHOD_VALUES_0 "telex"

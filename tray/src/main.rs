@@ -342,12 +342,7 @@ fn machine_registration_matches_dll(dll: &std::path::Path) -> bool {
 fn show_untrusted_path_notice_once() {
     show_activation_refused_notice_once(
         "uac_blocked_notice_done",
-        "Windows 11 (23H2/24H2+ / Enterprise) từ chối kích hoạt bộ gõ TextVN chỉ đăng ký cho tài khoản này, \
-và TextVN không đăng ký cho cả máy từ thư mục người dùng ghi được (bản portable \
-hoặc bản cài riêng cho tài khoản).\r\n\r\nCách xử lý:\r\n\
-1. Mở Bảng điều khiển › Hướng dẫn › [Cài & bật TSF] để thử đăng ký lại và xem chi tiết nguyên nhân (register.log), hoặc nhấn Win + Space chọn TextVN nếu Windows cho phép.\r\n\
-2. Nếu chính sách Windows 11 Enterprise/24H2+ vẫn chặn bản portable: cài TextVN cho mọi người \
-dùng bằng bộ cài TextVN-setup-*-windows-x64-machine.exe (cài vào Program Files, đăng ký đúng chỗ và gõ được ngay).",
+        textvn_tray::ui_strings_generated::UAC_BLOCKED_NOTICE_WIN,
     );
 }
 
@@ -357,11 +352,7 @@ dùng bằng bộ cài TextVN-setup-*-windows-x64-machine.exe (cài vào Program
 fn show_store_activation_notice_once() {
     show_activation_refused_notice_once(
         "store_activation_notice_done",
-        "Windows từ chối kích hoạt bộ gõ TextVN chỉ đăng ký cho tài khoản này. Bản \
-TextVN từ Microsoft Store không đăng ký cho cả máy và không xin quyền Administrator.\r\n\r\n\
-Cách gõ được: chọn TextVN bằng Win+Space nếu Windows cho phép, hoặc cài TextVN cho \
-mọi người dùng bằng bộ cài TextVN-setup-*-machine.exe (cài vào Program Files) từ trang \
-phát hành của TextVN.",
+        textvn_tray::ui_strings_generated::STORE_ACTIVATION_NOTICE_WIN,
     );
 }
 
@@ -490,10 +481,7 @@ fn offer_machine_registration_if_needed(store_channel: bool) {
         return;
     }
 
-    let msg: Vec<u16> = "Windows từ chối kích hoạt bộ gõ TextVN cho tài khoản này \
-(giới hạn của Windows 11 với đăng ký chỉ per-user).\r\n\r\nĐăng ký phạm vi máy để gõ \
-được ngay? Sẽ hiện hộp thoại quyền Administrator (UAC) MỘT lần.\r\n\r\nBấm OK để \
-tiếp tục, Cancel nếu muốn tự chọn TextVN bằng Win+Space."
+    let msg: Vec<u16> = textvn_tray::ui_strings_generated::MACHINE_REGISTER_ASK_WIN
         .encode_utf16()
         .chain(Some(0))
         .collect();
@@ -531,15 +519,13 @@ tiếp tục, Cancel nếu muốn tự chọn TextVN bằng Win+Space."
         if let Some(m) = &marker {
             let _ = std::fs::remove_file(m);
         }
-        let code = exit_code
-            .flatten()
-            .map_or("hết thời gian chờ".to_string(), |c| {
-                format!("exit code {c}")
-            });
-        let msg: Vec<u16> = format!(
-            "Đăng ký TextVN cho cả máy chưa hoàn tất ({code}).\r\n\r\nChi tiết: \
-%LOCALAPPDATA%\\TextVN\\logs\\register.log. Bạn có thể cài lại bằng bộ cài \
-TextVN-setup-*-machine.exe."
+        let code = exit_code.flatten().map_or(
+            textvn_tray::ui_strings_generated::MACHINE_REGISTER_TIMEOUT_WIN.to_string(),
+            |c| format!("exit code {c}"),
+        );
+        let msg: Vec<u16> = textvn_tray::ui_strings_generated::ui_fmt(
+            textvn_tray::ui_strings_generated::MACHINE_REGISTER_INCOMPLETE_WIN,
+            &[("code", &code)],
         )
         .encode_utf16()
         .chain(Some(0))
@@ -674,7 +660,7 @@ fn notify_ime_conflicts_at_startup() {
                 .and_then(|m| std::fs::read_to_string(m).ok());
             if conflict_notice::should_notify(prev.as_deref(), &summary) {
                 textvn_tray::show_tray_notification(
-                    "TextVN — phát hiện xung đột bộ gõ",
+                    textvn_tray::ui_strings_generated::CONFLICT_BALLOON_TITLE_WIN,
                     &conflict_notice::balloon_text(&summary),
                 );
                 if let Some(m) = &marker {
@@ -747,8 +733,8 @@ fn ensure_tsf_tip_registered(first_run: bool, interactive: bool) {
         );
         if interactive {
             textvn_tray::show_tray_notification(
-                "TextVN — Chưa bật được bộ gõ TSF",
-                "Mở Bảng điều khiển › Hướng dẫn › [Cài & bật TSF] để thử lại và xem nguyên nhân chi tiết.",
+                textvn_tray::ui_strings_generated::TSF_NOT_ENABLED_TITLE_WIN,
+                textvn_tray::ui_strings_generated::TSF_NOT_ENABLED_BODY_WIN,
             );
         }
     }
@@ -987,10 +973,7 @@ fn apply_ctrl_shift_default_once(
         // Thread riêng: MessageBoxW chặn thread gọi — không chặn tray/`--stop`.
         std::thread::spawn(|| {
             let answer = textvn_tray::store_win::message_box(
-                "TextVN dùng Ctrl + Shift để chuyển gõ tiếng Việt / tiếng Anh (V/E).\r\n\r\n\
-Windows đang dùng Ctrl + Shift để đổi bàn phím. Dành Ctrl + Shift cho TextVN? Windows \
-vẫn đổi bàn phím bằng Win + Space.\r\n\r\nCó thể đổi lại bất cứ lúc nào trong Bảng \
-điều khiển › \"Dành Ctrl + Shift cho TextVN\".",
+                textvn_tray::ui_strings_generated::CTRL_SHIFT_ASK_WIN,
                 MB_YESNO | MB_ICONQUESTION,
             );
             if answer == IDYES {
@@ -1137,12 +1120,14 @@ fn run_tray_app() {
             // hoặc cửa sổ khay chưa kịp sẵn sàng, báo rõ thay vì thoát im lặng khiến
             // người dùng tưởng bản portable không chạy được.
             if !posted {
-                let msg: Vec<u16> = "Một bản TextVN khác đang chạy ở khay hệ thống (có thể ở thư mục khác hoặc chạy bằng quyền Administrator).\r\n\r\n\
-Hãy bấm chuột phải biểu tượng TextVN ở khay hệ thống › [Thoát] bản cũ trước khi mở bản portable mới này."
+                let msg: Vec<u16> = textvn_tray::ui_strings_generated::ALREADY_RUNNING_BODY_WIN
                     .encode_utf16()
                     .chain(Some(0))
                     .collect();
-                let cap: Vec<u16> = "TextVN đang chạy".encode_utf16().chain(Some(0)).collect();
+                let cap: Vec<u16> = textvn_tray::ui_strings_generated::ALREADY_RUNNING_TITLE_WIN
+                    .encode_utf16()
+                    .chain(Some(0))
+                    .collect();
                 unsafe {
                     MessageBoxW(
                         None,
