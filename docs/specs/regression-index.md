@@ -110,7 +110,7 @@
 | E97 | project-common-errors | `test:xtask/src/preflight.rs::e97_perf_gate_retries_and_runs_binary_directly` · `gate:xtask/src/preflight.rs` |
 | E98 | project-common-errors | `test:session/tests/pipeline.rs::e98_vi_off_passthrough_matches_all_adapters` · `test:session/tests/pipeline.rs::e98_math_works_with_vietnamese_off` |
 | E99 | project-common-errors | `test:xtask/src/gen_ui.rs::e99_gate_bat_bieu_tuong_ngan_o_linux_common_va_imk` · `gate:xtask/src/gen_ui.rs` |
-| E100 | project-common-errors | `test:session/tests/pipeline.rs::e100_toggle_commits_composition_before_switching` |
+| E100 | project-common-errors | `test:session/tests/pipeline.rs::e100_toggle_commits_composition_before_switching` · `test:session/tests/e100_toggle_pnb.rs::e100_am_ipc_dat_lai_dung_che_do_hien_tai_la_no_op` |
 | E101 | project-common-errors | `test:tray/src/style_merge.rs::e101_so_do_dang_gom_thuoc_tung_svc_va_xoa_hoc_bo_ca_phan_chua_ghi` · `test:tray/src/style_merge.rs::rsi_only_duoc_gom_khong_reload_va_ghi_kem_khi_co_tu_hoc` |
 | E102 | project-common-errors | `test:core/tests/loop3_fuzz_audit.rs::e102_cache_khop_uncached_khi_phim_tu_bom_chot_vong_du_doan` · `test:core/tests/loop3_fuzz_audit.rs::e102_cache_khop_uncached_khi_modifier_chot_vong_du_doan` |
 | E103 | project-common-errors | `test:session/tests/pipeline.rs::r2_143_long_ctrl_hold_does_not_restore` · `test:session/tests/pipeline.rs::e103_ctrl_tap_locks_word_but_long_hold_does_not` · `gate:scripts/e2e-desktop.sh` |
@@ -326,3 +326,4 @@
 | E165 | project-common-errors | `test:config/src/doc.rs::reset_keys_lets_company_defaults_apply` · `test:config/src/doc.rs::reset_keys_writes_no_option_keys` · `test:ffi/src/lib.rs::u10_config_reset_keys_abi` · `test:tray/src/svc.rs::u10_reset_removes_option_keys_so_company_defaults_apply` · `test:adapters/macos-app/Tests/TextVNAppTests/TextVNAppTests.swift::testResetToDefaultsRemovesOptionKeysAndKeepsUserData` · `test:adapters/linux-settings/tests/test_settings_model.c::test_reset_defaults` |
 | E166 | project-common-errors | `process:cargo clippy --workspace --all-targets chạy trên Linux/macOS trong ci-shared (test + clippy) bắt cfg đặt nhầm chỗ` |
 | E167 | project-common-errors | `test:core/tests/emoji_detail_e160.rs::e160_am_chuoi_giao_dien_khong_co_backtick` |
+| E168 | project-common-errors | `test:config/tests/e168_ui_hints_match_rules.rs::e168_chu_huong_dan_tu_dien_en_khop_luat` · `test:config/tests/e168_ui_hints_match_rules.rs::e168_tu_dien_en_khong_gioi_han_do_dai_chi_loc_chu_cai_ascii` · `test:config/tests/e168_ui_hints_match_rules.rs::e168_chu_huong_dan_go_tat_co_cach_bung_va_gioi_han_dung` |

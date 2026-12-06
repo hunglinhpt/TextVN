@@ -64,6 +64,51 @@ impl MacroLineErrorKind {
             MacroLineErrorKind::DuplicateTrigger => "chữ gõ tắt bị trùng với một dòng phía trên",
         }
     }
+
+    /// U-7: câu báo lỗi cho cách nhập TỪNG MỤC (hai ô gõ tắt + nội dung, không có dấu `=`) — app macOS dùng qua C ABI
+    /// `ime_macro_error_message`, trước đây chép câu chữ và giới hạn 32/64 ở Swift. Giới hạn lấy từ [`TRIGGER_MAX`] /
+    /// [`EXPAND_MAX`] nên đổi một chỗ là đủ.
+    pub fn entry_message_vi(self) -> String {
+        match self {
+            MacroLineErrorKind::EmptyTrigger => "chưa có chữ gõ tắt".to_owned(),
+            MacroLineErrorKind::TriggerTooLong => {
+                format!("chữ gõ tắt dài quá {TRIGGER_MAX} ký tự")
+            }
+            MacroLineErrorKind::EmptyExpansion => "chưa có nội dung".to_owned(),
+            MacroLineErrorKind::ExpansionTooLong => {
+                format!("nội dung dài quá {EXPAND_MAX} ký tự")
+            }
+            // Các lỗi còn lại dùng chung câu chữ với dạng dòng.
+            other => other.message_vi().to_owned(),
+        }
+    }
+
+    /// Mã ổn định (xem [`Self::code`]) → loại lỗi; `None` nếu không có.
+    pub fn from_code(code: i32) -> Option<Self> {
+        Self::ALL.into_iter().find(|k| k.code() == code)
+    }
+}
+
+/// U-7: MỘT luật kiểm một mục gõ tắt (`trigger` đã trim, `expand` đã bỏ escape). Dùng cho [`parse`] (Windows/Linux kiểm
+/// khi bấm Lưu) và cho app macOS qua C ABI `ime_macro_validate`. Thứ tự kiểm = thứ tự báo lỗi. `None` = hợp lệ.
+/// Độ dài đếm theo ký tự Unicode (`char`).
+pub fn validate_entry(trigger: &str, expand: &str) -> Option<MacroLineErrorKind> {
+    if trigger.is_empty() {
+        return Some(MacroLineErrorKind::EmptyTrigger);
+    }
+    if trigger.chars().any(char::is_whitespace) {
+        return Some(MacroLineErrorKind::TriggerHasSpace);
+    }
+    if trigger.chars().count() > TRIGGER_MAX {
+        return Some(MacroLineErrorKind::TriggerTooLong);
+    }
+    if expand.is_empty() {
+        return Some(MacroLineErrorKind::EmptyExpansion);
+    }
+    if expand.chars().count() > EXPAND_MAX {
+        return Some(MacroLineErrorKind::ExpansionTooLong);
+    }
+    None
 }
 
 /// Lỗi tại dòng `line` (đếm từ 1, theo đúng dòng người dùng thấy).
@@ -146,20 +191,8 @@ pub fn parse(text: &str, previous: &[MacroEntry]) -> Result<Vec<MacroEntry>, Mac
         };
         let trigger = lhs.trim();
         let expand = unescape(rhs.trim());
-        if trigger.is_empty() {
-            return Err(err(MacroLineErrorKind::EmptyTrigger));
-        }
-        if trigger.chars().any(char::is_whitespace) {
-            return Err(err(MacroLineErrorKind::TriggerHasSpace));
-        }
-        if trigger.chars().count() > TRIGGER_MAX {
-            return Err(err(MacroLineErrorKind::TriggerTooLong));
-        }
-        if expand.is_empty() {
-            return Err(err(MacroLineErrorKind::EmptyExpansion));
-        }
-        if expand.chars().count() > EXPAND_MAX {
-            return Err(err(MacroLineErrorKind::ExpansionTooLong));
+        if let Some(kind) = validate_entry(trigger, &expand) {
+            return Err(err(kind));
         }
         let lower = trigger.to_lowercase();
         if out.iter().any(|m| m.trigger.to_lowercase() == lower) {
@@ -218,6 +251,87 @@ mod tests {
         let prev = vec![entry("VN", "cũ", MacroWhen::ViOn)];
         let got = parse("vn = Việt Nam", &prev).unwrap();
         assert_eq!(got[0].when, MacroWhen::ViOn);
+    }
+
+    /// U-7 dương/âm/biên: một luật cho từng mục (macOS) — khớp từng mốc của `parse`.
+    #[test]
+    fn u7_validate_entry_positive_negative_boundary() {
+        assert_eq!(validate_entry("vn", "Việt Nam"), None);
+        // Âm.
+        assert_eq!(
+            validate_entry("", "x"),
+            Some(MacroLineErrorKind::EmptyTrigger)
+        );
+        assert_eq!(
+            validate_entry("a b", "x"),
+            Some(MacroLineErrorKind::TriggerHasSpace)
+        );
+        assert_eq!(
+            validate_entry("a\u{3000}b", "x"),
+            Some(MacroLineErrorKind::TriggerHasSpace)
+        );
+        assert_eq!(
+            validate_entry("dc", ""),
+            Some(MacroLineErrorKind::EmptyExpansion)
+        );
+        // Biên độ dài: đúng mốc hợp lệ, vượt 1 ký tự thì lỗi; đếm ký tự Unicode (không phải byte).
+        assert_eq!(validate_entry(&"a".repeat(TRIGGER_MAX), "x"), None);
+        assert_eq!(
+            validate_entry(&"a".repeat(TRIGGER_MAX + 1), "x"),
+            Some(MacroLineErrorKind::TriggerTooLong)
+        );
+        assert_eq!(validate_entry(&"ệ".repeat(TRIGGER_MAX), "x"), None);
+        assert_eq!(validate_entry("x", &"ệ".repeat(EXPAND_MAX)), None);
+        assert_eq!(
+            validate_entry("x", &"ệ".repeat(EXPAND_MAX + 1)),
+            Some(MacroLineErrorKind::ExpansionTooLong)
+        );
+        // Ký tự ngoài BMP đếm là MỘT ký tự.
+        assert_eq!(validate_entry("x", &"😀".repeat(EXPAND_MAX)), None);
+    }
+
+    /// U-7: `parse` và `validate_entry` không thể lệch nhau — mọi lỗi kiểm-một-mục của `parse` trùng loại với hàm chung.
+    #[test]
+    fn u7_parse_and_validate_entry_agree() {
+        let cases = [
+            ("= x", "", "x"),
+            ("a b = x", "a b", "x"),
+            ("x =   ", "x", ""),
+        ];
+        for (line, trig, exp) in cases {
+            let want = validate_entry(trig, exp).expect("phải lỗi");
+            assert_eq!(parse(line, &[]).unwrap_err().kind, want, "{line:?}");
+        }
+    }
+
+    /// U-7: câu báo lỗi dạng từng mục — GIỐNG HỆT chữ app macOS từng tự giữ (không đổi gì người dùng thấy), và mã ổn
+    /// định đi vòng được.
+    #[test]
+    fn u7_entry_messages_match_the_old_swift_text_and_codes_roundtrip() {
+        let want = [
+            (MacroLineErrorKind::EmptyTrigger, "chưa có chữ gõ tắt"),
+            (
+                MacroLineErrorKind::TriggerHasSpace,
+                "chữ gõ tắt không được chứa khoảng trắng",
+            ),
+            (
+                MacroLineErrorKind::TriggerTooLong,
+                "chữ gõ tắt dài quá 32 ký tự",
+            ),
+            (MacroLineErrorKind::EmptyExpansion, "chưa có nội dung"),
+            (
+                MacroLineErrorKind::ExpansionTooLong,
+                "nội dung dài quá 64 ký tự",
+            ),
+        ];
+        for (kind, text) in want {
+            assert_eq!(kind.entry_message_vi(), text);
+        }
+        for k in MacroLineErrorKind::ALL {
+            assert_eq!(MacroLineErrorKind::from_code(k.code()), Some(k));
+        }
+        assert_eq!(MacroLineErrorKind::from_code(0), None);
+        assert_eq!(MacroLineErrorKind::from_code(99), None);
     }
 
     #[test]
