@@ -32,10 +32,7 @@ public struct SettingsView: View {
             case .clearLearned:
                 return Alert(
                     title: Text(UiStrings.confirmClearTitle),
-                    message: Text(
-                        "Xóa toàn bộ từ, cặp sửa và số liệu Dream RSI đã học trên máy này? "
-                            + "Việc này không hoàn tác được. Gõ tắt và từ điển EN của bạn được giữ nguyên."
-                    ),
+                    message: Text(UiStrings.confirmClearBody),
                     primaryButton: .destructive(Text(UiStrings.btnDelete)) {
                         store.clearLearnedData()
                         IpcServer.shared.broadcastConfigReload(
@@ -329,7 +326,7 @@ public struct SettingsView: View {
                             .frame(width: 100)
                     }
                     .keyboardShortcut(.defaultAction)
-                    .help("Đóng cửa sổ cài đặt — TextVN VẪN CHẠY ở menu bar. Chọn Thoát TextVN trong menu bar để tắt hẳn.")
+                    .help(UiStrings.tipCloseMac)
 
                     Button(action: {
                         withAnimation(.easeInOut(duration: 0.2)) {
@@ -497,7 +494,7 @@ public struct SettingsView: View {
                                 } label: {
                                     Label(UiStrings.btnStyleClear, systemImage: "trash")
                                 }
-                                .help(UiStrings.confirmClearBody)
+                                .help(UiStrings.tipClearLearned)
                                 .disabled(!store.config.style_profile.hasLearnedData)
                             }
                             Text(store.config.style_profile.statsText)
@@ -636,7 +633,7 @@ public struct EnglishWordsSheet: View {
         VStack(spacing: 12) {
             Text("Từ điển tiếng Anh")
                 .font(.headline)
-            Text("Mỗi mục là một từ bạn muốn TextVN giữ nguyên (ví dụ: text, list, cowork).")
+            Text(UiStrings.hintEnglishWordsMac)
                 .font(.system(size: 11))
                 .foregroundColor(.secondary)
 

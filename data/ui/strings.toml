@@ -496,7 +496,7 @@ id = "btn_help"
 vi = "Hướng dẫn"
 
 [[string]]
-id = "confirm_clear_body"
+id = "tip_clear_learned"
 vi = "Xóa từ, cặp sửa và số liệu Dream RSI đã học trên máy này"
 
 [[string]]
@@ -584,3 +584,77 @@ vi = "Nếu chưa gõ được tiếng Việt: thêm TextVN trong Cài đặt h�
 [[string]]
 id = "help_diag"
 vi = "Gặp lỗi (không gõ được dấu, lặp chữ, xung đột bộ gõ cũ...): bấm nút [Chẩn đoán & xuất log] ngay bên dưới — TextVN tự kiểm tra máy và lưu sẵn tệp chẩn đoán an toàn (không chứa chữ bạn gõ) để gửi báo lỗi."
+
+# --- U-3: cài đặt dùng chung (gợi ý nút, xác nhận xoá, số liệu đã học, lỗi lưu, ghi chú gõ tắt/từ điển) ---
+
+[[string]]
+id = "tip_close_win"
+vi = "Đóng cửa sổ này, TextVN VẪN CHẠY nền ở khay hệ thống và bộ gõ vẫn hoạt động. (Nút X và phím Esc cũng làm vậy.)"
+
+[[string]]
+id = "tip_close_linux"
+vi = "Đóng cửa sổ cài đặt — bộ gõ VẪN CHẠY (IBus/Fcitx5 chạy cùng phiên đăng nhập, không có gì để thoát)"
+
+[[string]]
+id = "tip_close_mac"
+vi = "Đóng cửa sổ cài đặt — TextVN VẪN CHẠY ở menu bar. Chọn Thoát TextVN trong menu bar để tắt hẳn."
+
+[[string]]
+id = "tip_exit_win"
+vi = "Tắt hẳn TextVN, kể cả biểu tượng ở khay. Muốn giữ bộ gõ chạy nền thì bấm Ẩn vào khay."
+
+[[string]]
+id = "tip_diag"
+vi = "Kiểm tra lỗi, xung đột bộ gõ và lưu sẵn tệp ZIP chẩn đoán an toàn (không chứa chữ bạn gõ)"
+
+[[string]]
+id = "tip_math_guide"
+vi = "Xem hướng dẫn gõ ký hiệu và công thức"
+
+[[string]]
+id = "tip_emoji_guide"
+vi = "Xem toàn bộ emoji và shortcode (bảng chọn Ctrl+Alt+E, gõ :smile:)"
+
+[[string]]
+id = "tip_discuss"
+vi = "Mở diễn đàn hỏi đáp trên GitHub"
+
+[[string]]
+id = "tip_report"
+vi = "Mở trang gửi báo cáo sự cố trên GitHub"
+
+[[string]]
+id = "confirm_clear_body"
+vi = "Xóa toàn bộ từ, cặp sửa và số liệu Dream RSI đã học trên máy này? Việc này không hoàn tác được. Gõ tắt và từ điển EN của bạn được giữ nguyên."
+
+[[string]]
+id = "rsi_line"
+vi = "Đã học: {words} từ · {corrections} cặp sửa  |  Dream RSI: tiết kiệm {pct}% số phím ({chars} ký tự)"
+
+[[string]]
+id = "rsi_sel_suffix"
+vi = " · SEL: {fixes} lỗi đã sửa"
+
+[[string]]
+id = "err_save_config_title"
+vi = "Không thể lưu cấu hình TextVN"
+
+[[string]]
+id = "err_save_config_win"
+vi = "Thay đổi chưa được áp dụng. Kiểm tra dung lượng đĩa và quyền thư mục AppData rồi thử lại."
+
+[[string]]
+id = "err_save_config_linux"
+vi = "Không ghi được cấu hình vào:\n{path}\n\nKiểm tra quyền ghi thư mục ~/.config/TextVN."
+
+[[string]]
+id = "hint_macros"
+vi = "Mỗi dòng một mục: gõ tắt = nội dung (ví dụ: hd = hợp đồng).\nDòng bắt đầu bằng # là ghi chú. \\n trong nội dung = xuống dòng. Tối đa 64 ký tự."
+
+[[string]]
+id = "hint_english_words"
+vi = "Mỗi dòng một từ tiếng Anh bạn muốn TextVN GIỮ NGUYÊN (ví dụ: text, list, cowork).\nDòng bắt đầu bằng # là ghi chú. Chỉ chữ cái a–z, tối đa 15 ký tự."
+
+[[string]]
+id = "hint_english_words_mac"
+vi = "Mỗi mục là một từ bạn muốn TextVN giữ nguyên (ví dụ: text, list, cowork)."

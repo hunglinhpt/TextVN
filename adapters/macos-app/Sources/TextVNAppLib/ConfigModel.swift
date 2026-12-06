@@ -299,9 +299,15 @@ public struct StyleProfileSettings: Codable, Equatable {
 
     /// Dòng số liệu dưới công tắt — CÙNG định dạng Windows (`style_stats_text`) và Linux.
     public var statsText: String {
-        let base = "Đã học: \(words.count) từ · \(corrections.count) cặp sửa  |  "
-            + "Dream RSI: tiết kiệm \(rsi.savingsRatePct)% số phím (\(rsi.chars_saved) ký tự)"
-        return rsi.sel_fixes > 0 ? base + " · SEL: \(rsi.sel_fixes) lỗi đã sửa" : base
+        let base = UiStrings.fmt(UiStrings.rsiLine, [
+            "words": String(words.count),
+            "corrections": String(corrections.count),
+            "pct": String(rsi.savingsRatePct),
+            "chars": String(rsi.chars_saved),
+        ])
+        return rsi.sel_fixes > 0
+            ? base + UiStrings.fmt(UiStrings.rsiSelSuffix, ["fixes": String(rsi.sel_fixes)])
+            : base
     }
 
     public var hasLearnedData: Bool { !words.isEmpty || !corrections.isEmpty || !rsi.isZero }

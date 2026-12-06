@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // == GENERATED FILE — KHÔNG SỬA TAY ==
-// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0xa403493dd67031fc) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
+// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0x5d0f4f0dff477302) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
 // Đổi chữ/cài đặt: sửa nguồn TOML rồi chạy lại `cargo xtask gen-ui`; `cargo xtask check-ui` (CI) fail nếu lệch.
 
 /// Chữ UI & mô hình cài đặt dùng chung Windows/Linux/macOS (G22) — chỉ NỘI DUNG; vẽ UI vẫn native.
@@ -218,7 +218,7 @@ enum UiStrings {
 
     static let btnHelp = "Hướng dẫn"
 
-    static let confirmClearBody = "Xóa từ, cặp sửa và số liệu Dream RSI đã học trên máy này"
+    static let tipClearLearned = "Xóa từ, cặp sửa và số liệu Dream RSI đã học trên máy này"
 
     static let lblMacroEndKey = "Bung gõ tắt bằng phím:"
 
@@ -261,6 +261,42 @@ enum UiStrings {
     static let helpSetupMac = "Nếu chưa gõ được tiếng Việt: thêm TextVN trong Cài đặt hệ thống > Bàn phím > Nguồn nhập, rồi đăng xuất và đăng nhập lại."
 
     static let helpDiag = "Gặp lỗi (không gõ được dấu, lặp chữ, xung đột bộ gõ cũ...): bấm nút [Chẩn đoán & xuất log] ngay bên dưới — TextVN tự kiểm tra máy và lưu sẵn tệp chẩn đoán an toàn (không chứa chữ bạn gõ) để gửi báo lỗi."
+
+    static let tipCloseWin = "Đóng cửa sổ này, TextVN VẪN CHẠY nền ở khay hệ thống và bộ gõ vẫn hoạt động. (Nút X và phím Esc cũng làm vậy.)"
+
+    static let tipCloseLinux = "Đóng cửa sổ cài đặt — bộ gõ VẪN CHẠY (IBus/Fcitx5 chạy cùng phiên đăng nhập, không có gì để thoát)"
+
+    static let tipCloseMac = "Đóng cửa sổ cài đặt — TextVN VẪN CHẠY ở menu bar. Chọn Thoát TextVN trong menu bar để tắt hẳn."
+
+    static let tipExitWin = "Tắt hẳn TextVN, kể cả biểu tượng ở khay. Muốn giữ bộ gõ chạy nền thì bấm Ẩn vào khay."
+
+    static let tipDiag = "Kiểm tra lỗi, xung đột bộ gõ và lưu sẵn tệp ZIP chẩn đoán an toàn (không chứa chữ bạn gõ)"
+
+    static let tipMathGuide = "Xem hướng dẫn gõ ký hiệu và công thức"
+
+    static let tipEmojiGuide = "Xem toàn bộ emoji và shortcode (bảng chọn Ctrl+Alt+E, gõ :smile:)"
+
+    static let tipDiscuss = "Mở diễn đàn hỏi đáp trên GitHub"
+
+    static let tipReport = "Mở trang gửi báo cáo sự cố trên GitHub"
+
+    static let confirmClearBody = "Xóa toàn bộ từ, cặp sửa và số liệu Dream RSI đã học trên máy này? Việc này không hoàn tác được. Gõ tắt và từ điển EN của bạn được giữ nguyên."
+
+    static let rsiLine = "Đã học: {words} từ · {corrections} cặp sửa  |  Dream RSI: tiết kiệm {pct}% số phím ({chars} ký tự)"
+
+    static let rsiSelSuffix = " · SEL: {fixes} lỗi đã sửa"
+
+    static let errSaveConfigTitle = "Không thể lưu cấu hình TextVN"
+
+    static let errSaveConfigWin = "Thay đổi chưa được áp dụng. Kiểm tra dung lượng đĩa và quyền thư mục AppData rồi thử lại."
+
+    static let errSaveConfigLinux = "Không ghi được cấu hình vào:\n{path}\n\nKiểm tra quyền ghi thư mục ~/.config/TextVN."
+
+    static let hintMacros = "Mỗi dòng một mục: gõ tắt = nội dung (ví dụ: hd = hợp đồng).\nDòng bắt đầu bằng # là ghi chú. \\n trong nội dung = xuống dòng. Tối đa 64 ký tự."
+
+    static let hintEnglishWords = "Mỗi dòng một từ tiếng Anh bạn muốn TextVN GIỮ NGUYÊN (ví dụ: text, list, cowork).\nDòng bắt đầu bằng # là ghi chú. Chỉ chữ cái a–z, tối đa 15 ký tự."
+
+    static let hintEnglishWordsMac = "Mỗi mục là một từ bạn muốn TextVN giữ nguyên (ví dụ: text, list, cowork)."
 }
 
 struct UiSettingSpec: Equatable {

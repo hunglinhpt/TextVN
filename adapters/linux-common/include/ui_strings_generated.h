@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // == GENERATED FILE — KHÔNG SỬA TAY ==
-// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0xa403493dd67031fc) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
+// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0x5d0f4f0dff477302) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
 // Đổi chữ/cài đặt: sửa nguồn TOML rồi chạy lại `cargo xtask gen-ui`; `cargo xtask check-ui` (CI) fail nếu lệch.
 /* Chữ UI & mô hình cài đặt dùng chung Windows/Linux/macOS (G22). Macro chuỗi/giá trị
  * (vd `TV_UI_ABOUT_TAGLINE "\n\n" TV_UI_ABOUT_DETAILS_0`) — không thêm tệp .c vào build. */
@@ -241,7 +241,7 @@ static inline size_t tv_ui_fmt(char *out, size_t cap, const char *tpl, ...) {
 
 #define TV_UI_BTN_HELP "Hướng dẫn"
 
-#define TV_UI_CONFIRM_CLEAR_BODY "Xóa từ, cặp sửa và số liệu Dream RSI đã học trên máy này"
+#define TV_UI_TIP_CLEAR_LEARNED "Xóa từ, cặp sửa và số liệu Dream RSI đã học trên máy này"
 
 #define TV_UI_LBL_MACRO_END_KEY "Bung gõ tắt bằng phím:"
 
@@ -284,6 +284,42 @@ static inline size_t tv_ui_fmt(char *out, size_t cap, const char *tpl, ...) {
 #define TV_UI_HELP_SETUP_MAC "Nếu chưa gõ được tiếng Việt: thêm TextVN trong Cài đặt hệ thống > Bàn phím > Nguồn nhập, rồi đăng xuất và đăng nhập lại."
 
 #define TV_UI_HELP_DIAG "Gặp lỗi (không gõ được dấu, lặp chữ, xung đột bộ gõ cũ...): bấm nút [Chẩn đoán & xuất log] ngay bên dưới — TextVN tự kiểm tra máy và lưu sẵn tệp chẩn đoán an toàn (không chứa chữ bạn gõ) để gửi báo lỗi."
+
+#define TV_UI_TIP_CLOSE_WIN "Đóng cửa sổ này, TextVN VẪN CHẠY nền ở khay hệ thống và bộ gõ vẫn hoạt động. (Nút X và phím Esc cũng làm vậy.)"
+
+#define TV_UI_TIP_CLOSE_LINUX "Đóng cửa sổ cài đặt — bộ gõ VẪN CHẠY (IBus/Fcitx5 chạy cùng phiên đăng nhập, không có gì để thoát)"
+
+#define TV_UI_TIP_CLOSE_MAC "Đóng cửa sổ cài đặt — TextVN VẪN CHẠY ở menu bar. Chọn Thoát TextVN trong menu bar để tắt hẳn."
+
+#define TV_UI_TIP_EXIT_WIN "Tắt hẳn TextVN, kể cả biểu tượng ở khay. Muốn giữ bộ gõ chạy nền thì bấm Ẩn vào khay."
+
+#define TV_UI_TIP_DIAG "Kiểm tra lỗi, xung đột bộ gõ và lưu sẵn tệp ZIP chẩn đoán an toàn (không chứa chữ bạn gõ)"
+
+#define TV_UI_TIP_MATH_GUIDE "Xem hướng dẫn gõ ký hiệu và công thức"
+
+#define TV_UI_TIP_EMOJI_GUIDE "Xem toàn bộ emoji và shortcode (bảng chọn Ctrl+Alt+E, gõ :smile:)"
+
+#define TV_UI_TIP_DISCUSS "Mở diễn đàn hỏi đáp trên GitHub"
+
+#define TV_UI_TIP_REPORT "Mở trang gửi báo cáo sự cố trên GitHub"
+
+#define TV_UI_CONFIRM_CLEAR_BODY "Xóa toàn bộ từ, cặp sửa và số liệu Dream RSI đã học trên máy này? Việc này không hoàn tác được. Gõ tắt và từ điển EN của bạn được giữ nguyên."
+
+#define TV_UI_RSI_LINE "Đã học: {words} từ · {corrections} cặp sửa  |  Dream RSI: tiết kiệm {pct}% số phím ({chars} ký tự)"
+
+#define TV_UI_RSI_SEL_SUFFIX " · SEL: {fixes} lỗi đã sửa"
+
+#define TV_UI_ERR_SAVE_CONFIG_TITLE "Không thể lưu cấu hình TextVN"
+
+#define TV_UI_ERR_SAVE_CONFIG_WIN "Thay đổi chưa được áp dụng. Kiểm tra dung lượng đĩa và quyền thư mục AppData rồi thử lại."
+
+#define TV_UI_ERR_SAVE_CONFIG_LINUX "Không ghi được cấu hình vào:\n{path}\n\nKiểm tra quyền ghi thư mục ~/.config/TextVN."
+
+#define TV_UI_HINT_MACROS "Mỗi dòng một mục: gõ tắt = nội dung (ví dụ: hd = hợp đồng).\nDòng bắt đầu bằng # là ghi chú. \\n trong nội dung = xuống dòng. Tối đa 64 ký tự."
+
+#define TV_UI_HINT_ENGLISH_WORDS "Mỗi dòng một từ tiếng Anh bạn muốn TextVN GIỮ NGUYÊN (ví dụ: text, list, cowork).\nDòng bắt đầu bằng # là ghi chú. Chỉ chữ cái a–z, tối đa 15 ký tự."
+
+#define TV_UI_HINT_ENGLISH_WORDS_MAC "Mỗi mục là một từ bạn muốn TextVN giữ nguyên (ví dụ: text, list, cowork)."
 
 #define TV_UI_METHOD_VALUES_COUNT 4
 #define TV_UI_METHOD_VALUES_0 "telex"

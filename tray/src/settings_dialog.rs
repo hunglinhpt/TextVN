@@ -1046,15 +1046,8 @@ const BUTTON_HINTS: [(isize, &str); 6] = [
     (ID_BTN_ABOUT, crate::ui_strings_generated::TIP_ABOUT),
     (ID_BTN_MACROS, BTN_WORDS_HINT),
     (ID_BTN_DEFAULT, crate::ui_strings_generated::TIP_DEFAULTS),
-    (
-        ID_BTN_CLOSE,
-        "Đóng cửa sổ này, TextVN VẪN CHẠY nền ở khay hệ thống và bộ gõ vẫn hoạt động. \
-         (Nút X và phím Esc cũng làm vậy.)",
-    ),
-    (
-        ID_BTN_EXIT,
-        "Tắt hẳn TextVN, kể cả biểu tượng ở khay. Muốn giữ bộ gõ chạy nền thì bấm Ẩn vào khay.",
-    ),
+    (ID_BTN_CLOSE, crate::ui_strings_generated::TIP_CLOSE_WIN),
+    (ID_BTN_EXIT, crate::ui_strings_generated::TIP_EXIT_WIN),
 ];
 
 /// Tooltip cho hàng nút (`TTF_SUBCLASS`: control tự chuyển chuột cho tooltip).
@@ -1351,8 +1344,8 @@ fn save_config_change(
             populate_controls_from_config(hwnd);
             show_information(
                 hwnd,
-                "Không thể lưu cấu hình TextVN",
-                "Thay đổi chưa được áp dụng. Kiểm tra dung lượng đĩa và quyền thư mục AppData rồi thử lại.",
+                crate::ui_strings_generated::ERR_SAVE_CONFIG_TITLE,
+                crate::ui_strings_generated::ERR_SAVE_CONFIG_WIN,
             );
             false
         }
@@ -1503,8 +1496,8 @@ unsafe extern "system" fn dialog_wnd_proc(
                         populate_controls_from_config(hwnd);
                         show_information(
                             hwnd,
-                            "Không thể lưu cấu hình TextVN",
-                            "Thay đổi chưa được áp dụng. Kiểm tra dung lượng đĩa và quyền thư mục AppData rồi thử lại.",
+                            crate::ui_strings_generated::ERR_SAVE_CONFIG_TITLE,
+                            crate::ui_strings_generated::ERR_SAVE_CONFIG_WIN,
                         );
                     }
                 }
@@ -1589,12 +1582,12 @@ struct WordsTabsState {
 }
 
 #[cfg(windows)]
-fn wordstabs_hint(tab: usize) -> &'static str {
-    if tab == 0 {
-        "Mỗi dòng:  gõ tắt = nội dung bung  (ví dụ: hd = hợp đồng). Gõ chữ tắt rồi nhấn phím kết thúc (Tab hoặc Space)."
+fn wordstabs_hint(tab: usize) -> String {
+    to_crlf(if tab == 0 {
+        crate::ui_strings_generated::HINT_MACROS
     } else {
-        "Mỗi dòng một từ tiếng Anh luôn GIỮ NGUYÊN khi gõ (ví dụ: text, cow, API)."
-    }
+        crate::ui_strings_generated::HINT_ENGLISH_WORDS
+    })
 }
 
 /// Toạ độ thiết kế (lưới 900×690, cùng thang `COMPACT_SCALE` với Bảng điều khiển) của một control.
@@ -1694,7 +1687,7 @@ fn wordstabs_create_controls(hwnd: HWND, dpi: i32) {
             };
         }
     }
-    mk("STATIC", wordstabs_hint(0), 0, WORDSTABS_ID_HINT);
+    mk("STATIC", &wordstabs_hint(0), 0, WORDSTABS_ID_HINT);
     mk(
         "EDIT",
         "",
@@ -1770,7 +1763,7 @@ fn wordstabs_load_tab(hwnd: HWND, st: &WordsTabsState) {
         let _ = SetWindowTextW(edit, PCWSTR(wide.as_ptr()));
     };
     // STATIC ⇒ `win_label` như lúc tạo (E148: `&` không bị nuốt khi đổi tab); ô EDIT ở trên giữ nguyên.
-    let hw: Vec<u16> = win_label(wordstabs_hint(st.tab))
+    let hw: Vec<u16> = win_label(&wordstabs_hint(st.tab))
         .encode_utf16()
         .chain(std::iter::once(0))
         .collect();
@@ -1842,8 +1835,8 @@ fn wordstabs_save(hwnd: HWND, st: &WordsTabsState) -> bool {
         _ => {
             show_information(
                 hwnd,
-                "Không thể lưu cấu hình TextVN",
-                "Thay đổi chưa được áp dụng. Kiểm tra dung lượng đĩa và quyền thư mục AppData rồi thử lại.",
+                crate::ui_strings_generated::ERR_SAVE_CONFIG_TITLE,
+                crate::ui_strings_generated::ERR_SAVE_CONFIG_WIN,
             );
             false
         }
@@ -2039,7 +2032,7 @@ pub const STYLE_CHECKBOX_LABEL: &str = crate::ui_strings_generated::CHK_STYLE_PR
 pub const STYLE_CLEAR_LABEL: &str = crate::ui_strings_generated::BTN_STYLE_CLEAR;
 
 /// Hộp thoại xác nhận xoá — cùng nội dung 3 nền tảng.
-pub const STYLE_CLEAR_CONFIRM: &str = "Xóa toàn bộ từ, cặp sửa và số liệu Dream RSI đã học trên máy này? Việc này không hoàn tác được. Gõ tắt và từ điển EN của bạn được giữ nguyên.";
+pub const STYLE_CLEAR_CONFIRM: &str = crate::ui_strings_generated::CONFIRM_CLEAR_BODY;
 
 /// Dòng số liệu dưới công tắt tự học (cùng định dạng 3 nền tảng): số mục đã học + Dream RSI.
 pub fn style_stats_text(
@@ -2047,13 +2040,21 @@ pub fn style_stats_text(
     corrections: usize,
     rsi: &textvn_config::RsiTotals,
 ) -> String {
-    let mut base = format!(
-        "Đã học: {words} từ · {corrections} cặp sửa  |  Dream RSI: tiết kiệm {}% số phím ({} ký tự)",
-        rsi.savings_rate_pct(),
-        rsi.chars_saved
+    use crate::ui_strings_generated as ug;
+    let mut base = ug::ui_fmt(
+        ug::RSI_LINE,
+        &[
+            ("words", &words.to_string()),
+            ("corrections", &corrections.to_string()),
+            ("pct", &rsi.savings_rate_pct().to_string()),
+            ("chars", &rsi.chars_saved.to_string()),
+        ],
     );
     if rsi.sel_fixes > 0 {
-        base.push_str(&format!(" · SEL: {} lỗi đã sửa", rsi.sel_fixes));
+        base.push_str(&ug::ui_fmt(
+            ug::RSI_SEL_SUFFIX,
+            &[("fixes", &rsi.sel_fixes.to_string())],
+        ));
     }
     base
 }
@@ -2202,20 +2203,33 @@ fn show_help(owner: HWND) {
     let title = w(crate::ui_strings_generated::TITLE_HELP);
     let content = w(&help_text().replace("\r\n", "\n"));
     // QA-106 (E148): nút TaskDialog cũng coi `&` là phím tắt ⇒ `win_label`.
-    let b_diag = w(&win_label(
-        "Chẩn đoán & xuất log\nKiểm tra lỗi, xung đột bộ gõ và lưu sẵn tệp ZIP an toàn (không chứa chữ bạn gõ)",
-    ));
+    let b_diag = w(&win_label(&format!(
+        "{}\n{}",
+        crate::ui_strings_generated::BTN_DIAG,
+        crate::ui_strings_generated::TIP_DIAG
+    )));
     let b_tsf = w(&win_label(
         "Cài & bật TSF\nĐăng ký lại và kích hoạt bộ gõ tiếng Việt trên Windows (dùng khi chưa gõ được)",
     ));
-    let b_math = w(&win_label(
-        "Math & Science — Xem hướng dẫn gõ ký hiệu & công thức",
+    let b_math = w(&win_label(&format!(
+        "{} — {}",
+        crate::ui_strings_generated::NAME_MATH_SCIENCE,
+        crate::ui_strings_generated::TIP_MATH_GUIDE
+    )));
+    let b_emoji = w(&win_label(&format!(
+        "Emoji — {}",
+        crate::ui_strings_generated::TIP_EMOJI_GUIDE
+    )));
+    let b_discuss = w(&format!(
+        "{} — {}",
+        crate::ui_strings_generated::BTN_DISCUSS,
+        crate::ui_strings_generated::TIP_DISCUSS
     ));
-    let b_emoji = w(&win_label(
-        "Emoji — Xem toàn bộ emoji & shortcode (bảng chọn Ctrl+Alt+E, gõ :smile:)",
+    let b_report = w(&format!(
+        "{} — {}",
+        crate::ui_strings_generated::BTN_REPORT_BUG,
+        crate::ui_strings_generated::TIP_REPORT
     ));
-    let b_discuss = w("Thảo luận — Mở diễn đàn hỏi đáp trên GitHub");
-    let b_report = w("Báo lỗi — Mở trang gửi báo cáo sự cố trên GitHub");
     // Đặt [Chẩn đoán & xuất log] nổi bật đầu tiên; giữ Math & Science ngay trước Thảo luận (P11).
     let buttons = [
         TASKDIALOG_BUTTON {
@@ -3274,17 +3288,10 @@ mod tests {
     fn style_stats_line_matches_every_platform() {
         let linux = include_str!("../../adapters/linux-settings/src/settings_window.c");
         let mac = include_str!("../../adapters/macos-app/Sources/TextVNAppLib/ConfigModel.swift");
-        for part in [
-            "Đã học:",
-            "từ ·",
-            "cặp sửa",
-            "Dream RSI: tiết kiệm",
-            "số phím",
-            "ký tự)",
-        ] {
-            assert!(linux.contains(part), "Linux thiếu `{part}`");
-            assert!(mac.contains(part), "macOS thiếu `{part}`");
-        }
+        // U-3: cả 3 hệ điều hành dùng chung chữ `rsi_line` / `rsi_sel_suffix` trong strings.toml.
+        assert!(linux.contains("TV_UI_RSI_LINE") && linux.contains("TV_UI_RSI_SEL_SUFFIX"));
+        assert!(mac.contains("UiStrings.rsiLine") && mac.contains("UiStrings.rsiSelSuffix"));
+        assert!(!linux.contains("Dream RSI: tiết kiệm") && !mac.contains("Dream RSI: tiết kiệm"));
         let rsi = textvn_config::RsiTotals {
             keys_typed: 60,
             accepts: 4,
@@ -3308,10 +3315,10 @@ mod tests {
             "Đã học: 0 từ · 0 cặp sửa  |  Dream RSI: tiết kiệm 0% số phím (0 ký tự)"
         );
         // Hộp thoại xác nhận cùng nội dung 3 nền tảng.
-        assert!(linux.contains("Xóa toàn bộ từ, cặp sửa và số liệu Dream RSI đã học trên máy này?"));
+        assert!(linux.contains("TV_UI_CONFIRM_CLEAR_BODY"));
         assert!(
             include_str!("../../adapters/macos-app/Sources/TextVNAppLib/SettingsView.swift")
-                .contains("Xóa toàn bộ từ, cặp sửa và số liệu Dream RSI đã học trên máy này?")
+                .contains("UiStrings.confirmClearBody")
         );
         assert!(STYLE_CLEAR_CONFIRM
             .contains("Xóa toàn bộ từ, cặp sửa và số liệu Dream RSI đã học trên máy này?"));
@@ -3573,7 +3580,7 @@ mod tests {
         assert!(src.contains("nButtonID: HELP_BTN_SETUP_TSF"));
         assert!(src.contains("nButtonID: HELP_BTN_DIAG"));
         assert!(src.contains("Cài & bật TSF\\n"));
-        assert!(src.contains("Chẩn đoán & xuất log\\n"));
+        assert!(src.contains("ui_strings_generated::TIP_DIAG"));
     }
 
     /// E65: `read_log_tail` chỉ đọc đuôi của lần chạy mới nhất trong `register.log`.
@@ -3900,7 +3907,7 @@ mod qa106_layout_tests {
         // Chỉ soát mã sản phẩm (review QA-106 #5: `src` chứa cả chính chuỗi trong test ⇒ luôn qua).
         assert!(prod.contains("WINDOW_STYLE(style | WS_CHILD.0 | WS_VISIBLE.0)"));
         // E148 (review QA-106 #4): nhãn STATIC cập nhật lúc chạy cũng phải qua `win_label`.
-        assert!(prod.contains("win_label(wordstabs_hint("));
+        assert!(prod.contains("win_label(&wordstabs_hint("));
         assert!(prod.contains("win_label(&style_stats_text("));
         let i = prod
             .find("ASSIST_MODE_HINTS[mode_idx")
