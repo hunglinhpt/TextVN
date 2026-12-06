@@ -902,6 +902,74 @@ pub extern "C" fn ime_policy_display_json(
     bytes.len() as i32
 }
 
+/// DIAG-110: tóm tắt chẩn đoán dùng chung (JSON UTF-8 + NUL vào `out`, tối đa `cap` byte): tình trạng
+/// `config.json`, chính sách quản trị, số bản ghi panic — bảng "Chẩn đoán & xuất log" của macOS đưa vào báo cáo
+/// (G22: không viết lại bằng Swift). Trả số byte; `IME_ERR_INVALID_ARG` khi `out` NULL / `cap` 0 / thiếu chỗ.
+/// G8: không nội dung người dùng.
+#[no_mangle]
+pub extern "C" fn ime_diag_summary_json(out: *mut std::ffi::c_char, cap: usize) -> i32 {
+    if out.is_null() || cap == 0 {
+        return IME_ERR_INVALID_ARG;
+    }
+    // SAFETY: caller cấp `cap` byte ghi được tại `out`.
+    let buf = unsafe { slice::from_raw_parts_mut(out.cast::<u8>(), cap) };
+    buf[0] = 0;
+    let Some(text) = guarded(textvn_config::diag::summary_json_default) else {
+        return IME_ERR_INTERNAL;
+    };
+    let bytes = text.as_bytes();
+    if bytes.len() + 1 > cap || bytes.len() > i32::MAX as usize {
+        return IME_ERR_INVALID_ARG;
+    }
+    buf[..bytes.len()].copy_from_slice(bytes);
+    buf[bytes.len()] = 0;
+    bytes.len() as i32
+}
+
+/// AUDIT-110: ghi `config.json` tại `path` (UTF-8, `path_len` byte) CHỈ với các khoá đổi từ `old_json` sang
+/// `new_json` (JSON đầy đủ do UI dựng) — một nguồn với khay Windows (`SettingsDoc::apply_changes`); ghi cả
+/// cấu hình làm "mặc định của công ty" (`policy.defaults`) mất tác dụng. Kiểm hợp lệ trước khi ghi nguyên tử.
+/// `IME_OK`; `IME_ERR_INVALID_ARG` (con trỏ NULL / không phải UTF-8 / JSON hỏng); `IME_ERR_CONFIG` (giá trị
+/// sai schema — tệp giữ nguyên); `IME_ERR_INTERNAL` (lỗi ghi đĩa / panic).
+#[no_mangle]
+pub extern "C" fn ime_config_write_changes(
+    path: *const u8,
+    path_len: usize,
+    old_json: *const u8,
+    old_len: usize,
+    new_json: *const u8,
+    new_len: usize,
+) -> i32 {
+    if path.is_null() || old_json.is_null() || new_json.is_null() {
+        return IME_ERR_INVALID_ARG;
+    }
+    // SAFETY: caller cấp đúng số byte đọc được tại mỗi con trỏ.
+    let (p, o, n) = unsafe {
+        (
+            slice::from_raw_parts(path, path_len),
+            slice::from_raw_parts(old_json, old_len),
+            slice::from_raw_parts(new_json, new_len),
+        )
+    };
+    let (Ok(p), Ok(o), Ok(n)) = (
+        std::str::from_utf8(p),
+        std::str::from_utf8(o),
+        std::str::from_utf8(n),
+    ) else {
+        return IME_ERR_INVALID_ARG;
+    };
+    if serde_json::from_str::<serde_json::Value>(o).is_err()
+        || serde_json::from_str::<serde_json::Value>(n).is_err()
+    {
+        return IME_ERR_INVALID_ARG;
+    }
+    match guarded(|| textvn_config::doc::write_config_changes(std::path::Path::new(p), o, n)) {
+        Some(Ok(())) => IME_OK,
+        Some(Err(textvn_config::DocError::BadValue)) => IME_ERR_CONFIG,
+        _ => IME_ERR_INTERNAL,
+    }
+}
+
 /// Feature `suggest` tắt mặc định → `IME_ERR_INTERNAL` (P0-2 §1, P0-3 §1.1).
 #[no_mangle]
 pub extern "C" fn ime_suggest(
@@ -2739,6 +2807,94 @@ mod tests {
                 IME_ERR_INVALID_ARG
             );
         }
+    }
+
+    /// DIAG-110: tóm tắt chẩn đoán qua C ABI — JSON hợp lệ có 3 nhóm; đối số sai / thiếu chỗ ⇒ lỗi.
+    #[test]
+    fn diag110_summary_json_abi() {
+        let mut out = vec![0 as std::ffi::c_char; 8192];
+        let n = ime_diag_summary_json(out.as_mut_ptr(), out.len());
+        assert!(n > 0);
+        let s = unsafe { std::ffi::CStr::from_ptr(out.as_ptr()) }
+            .to_str()
+            .unwrap();
+        let v: serde_json::Value = serde_json::from_str(s).unwrap();
+        for k in ["config", "policy", "panic"] {
+            assert!(v.get(k).is_some(), "thiếu {k}");
+        }
+        assert_eq!(
+            ime_diag_summary_json(std::ptr::null_mut(), 10),
+            IME_ERR_INVALID_ARG
+        );
+        let mut tiny = [0 as std::ffi::c_char; 4];
+        assert_eq!(
+            ime_diag_summary_json(tiny.as_mut_ptr(), tiny.len()),
+            IME_ERR_INVALID_ARG
+        );
+    }
+
+    /// AUDIT-110: ghi chỉ khoá đổi qua C ABI — dương (khoá đổi có, khoá không đổi không), âm (JSON hỏng / con
+    /// trỏ NULL / giá trị sai schema ⇒ mã lỗi, tệp giữ nguyên).
+    #[test]
+    fn audit110_config_write_changes_abi() {
+        let dir = std::env::temp_dir().join(format!("textvn-ffi-a110-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let path = dir.join("config.json");
+        let _ = std::fs::remove_file(&path);
+        let p = path.to_string_lossy().into_owned();
+        let old = br#"{"method":"telex","non_preedit":false}"#;
+        let new = br#"{"method":"telex","non_preedit":true}"#;
+        assert_eq!(
+            ime_config_write_changes(
+                p.as_ptr(),
+                p.len(),
+                old.as_ptr(),
+                old.len(),
+                new.as_ptr(),
+                new.len()
+            ),
+            IME_OK
+        );
+        let v: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(v["non_preedit"], true);
+        assert!(v.get("method").is_none());
+        let bad = br#"{"method":"khong-co"}"#;
+        assert_eq!(
+            ime_config_write_changes(
+                p.as_ptr(),
+                p.len(),
+                old.as_ptr(),
+                old.len(),
+                bad.as_ptr(),
+                bad.len()
+            ),
+            IME_ERR_CONFIG
+        );
+        let broken = b"{oops";
+        assert_eq!(
+            ime_config_write_changes(
+                p.as_ptr(),
+                p.len(),
+                broken.as_ptr(),
+                broken.len(),
+                new.as_ptr(),
+                new.len()
+            ),
+            IME_ERR_INVALID_ARG
+        );
+        assert_eq!(
+            ime_config_write_changes(
+                std::ptr::null(),
+                0,
+                old.as_ptr(),
+                old.len(),
+                new.as_ptr(),
+                new.len()
+            ),
+            IME_ERR_INVALID_ARG
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

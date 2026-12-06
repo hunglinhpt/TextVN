@@ -282,8 +282,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, IpcServerDelega
         let diacriticItem = NSMenuItem(title: "Dấu", action: nil, keyEquivalent: "")
         let diacriticMenu = NSMenu(title: "Dấu")
         let diacritics = [
-            ("Dấu mới (hoà, thuỷ)", "new"),
-            ("Dấu cũ (hòa, thủy)", "old")
+            (UiStrings.radioDiacriticNew, "new"),
+            (UiStrings.radioDiacriticOld, "old")
         ]
         for (name, id) in diacritics {
             let dItem = NSMenuItem(title: name, action: #selector(selectDiacritic(_:)), keyEquivalent: "")
@@ -441,7 +441,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, IpcServerDelega
         updateMenuState()
     }
 
-    /// Trạng thái toàn cục hiện tại — cho SettingsView toggle "Bật gõ tiếng Việt"
+    /// Trạng thái toàn cục hiện tại — cho SettingsView toggle UiStrings.chkVietnamese
     /// (0.2.14: nhãn + hành vi khớp Windows/Linux từng chữ).
     public var vietnameseModeEnabled: Bool { isVietnameseMode }
 
@@ -543,7 +543,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, IpcServerDelega
                 defer: false
             )
             win.center()
-            win.title = "TextVN - Bảng điều khiển"
+            win.title = UiStrings.titleSettings
             win.contentView = hosting
             win.isReleasedWhenClosed = false
             settingsWindow = win

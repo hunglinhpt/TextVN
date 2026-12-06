@@ -13,6 +13,18 @@
 
 > **R2-163 (2026-11-22, vòng audit CI parity):** `ci-macos.yml` có path filter nhưng thiếu `math/**` — trong khi `textvn-math` là dependency của `textvn-core` và được compile vào staticlib macOS (`ffi -> core -> math`), nên một commit sửa math-only (vd `2ddbd771`) KHÔNG kích hoạt ci-macos → gap parity 3 nền tảng. FCA: thêm `"math/**"` vào cả `push` lẫn `pull_request` paths của `ci-macos.yml` (YAML parse ok). Từ commit này, mọi sửa đổi ở `math/` đều chạy đủ gate macOS. Cùng vòng: ci-linux báo `unused dependency textvn-ipc` ở `textvn-cli` (chỉ dùng trong khối `cfg(windows)` của `doctor.rs`) → chuyển sang `[target.'cfg(windows)'.dependencies]`; quét lại cả 4 target (linux, windows-msvc x64, darwin arm64/x64) bằng `cargo +nightly check --workspace --all-targets` không còn warning manifest nào.
 
+## Bản 0.2.110 — Rà soát cuốn chiếu (AUDIT-110): mặc định công ty áp đúng (E163) · E146 nạp cấu hình Linux · chẩn đoán đầy đủ (DIAG-110) · nhãn một nguồn (G22) · baseline perf từ CI (2026-12-05)
+
+| Hạng mục | Bằng chứng |
+|---|---|
+| Nội dung | **E163**: khay Windows + app macOS + `config init` ghi toàn bộ cấu hình ⇒ `policy.defaults` không áp trên 2 OS — một nguồn `SettingsDoc::apply_changes` / C ABI `ime_config_write_changes` (chỉ ghi khoá đổi). **E146**: đính chính (dòng portal là nhiễu); dấu tệp Linux so thêm inode + ctime, log mỗi lần nạp, script kiểm gói in `textvn.log` khi đỏ. **DIAG-110**: ZIP thêm `policy.json` + màn hình/DPI; `doctor` in dòng màn hình; macOS lấy tóm tắt chung (`ime_diag_summary_json`); gate mã chẩn đoán ↔ TROUBLESHOOTING. **G22**: 14 nhãn Bảng điều khiển vào `strings.toml`; gate `ui-literals` (684, chỉ giảm). **PERF**: mốc Windows x64/ARM64 + Linux x86_64/aarch64 từ CI; `perf-baseline-sync` thêm Windows x64. QA-107 #2 mã chết; ảnh Store mới. Hồ sơ: `coordination/changes/AUDIT-110.md` |
+| Kiểm chứng | E163: `audit110_mac_dinh_cong_ty_van_ap_sau_khi_luu` (đường lưu thật + gộp chính sách), `audit110_chi_ghi_khoa_doi`, `audit110_khay_chi_ghi_muc_doi`, ABI, XCTest `ConfigWriteChangesTests`; E146 `test_compose.c` biên (cùng mtime + kích thước); DIAG `diag110_*` + XCTest `DiagSummaryTests` + chạy thật trên máy 2 màn hình; `check-ui` 0 bản chép; preflight 39/39 |
+| KPI (B4c/B4d) | `perf/quality/0.2.110.json` (cùng corpus với 0.2.109): KSR 12,5 % (VI 13,8 % · EN 9,9 %), precision 40,1 %, nhiễu 890, recall 98,0 % FP 0, mã lỗi 308 → 310, nợ 0, rò rỉ 0 |
+| CI (B3) | _điền sau_ |
+| Phát hành | _điền sau_ |
+| Homebrew / AUR / approved (B7b-d) | _điền sau_ |
+| Ghi chú giới hạn | Chưa Authenticode/notarization. Nút **Mặc định** ghi lại giá trị mặc định của sản phẩm cho mục người dùng từng đổi (mặc định công ty không áp lại cho mục đó — dùng `locked`). Máy có tệp đủ khoá từ ≤ 0.2.109 cần `locked` hoặc xoá `config.json`. 684 chữ giao diện viết cứng chờ chuyển dần. Ảnh Store mới cần chủ repo tải lên Partner Center. |
+
 ## Bản 0.2.109 — Chính sách quản trị doanh nghiệp (ENT-POLICY-1) · bảng nổi đúng DPI hai màn hình (E158) · ảnh tài liệu (E159) · chú thích emoji (E160) · bỏ đại từ "nó" (E161) (2026-12-05)
 
 | Hạng mục | Bằng chứng |

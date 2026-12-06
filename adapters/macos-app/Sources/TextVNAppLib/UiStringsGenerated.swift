@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // == GENERATED FILE — KHÔNG SỬA TAY ==
-// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0x7750a3be7ef98dce) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
+// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0x87057ee62268153c) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
 // Đổi chữ/cài đặt: sửa nguồn TOML rồi chạy lại `cargo xtask gen-ui`; `cargo xtask check-ui` (CI) fail nếu lệch.
 
 /// Chữ UI & mô hình cài đặt dùng chung Windows/Linux/macOS (G22) — chỉ NỘI DUNG; vẽ UI vẫn native.
@@ -100,6 +100,34 @@ enum UiStrings {
     static let policyLockedNote = "Một số tuỳ chọn do quản trị viên của tổ chức thiết lập và không đổi được."
 
     static let policyLockedTooltip = "Do quản trị viên thiết lập"
+
+    static let titleSettings = "TextVN - Bảng điều khiển"
+
+    static let lblCharset = "Bảng mã:"
+
+    static let lblMethod = "Kiểu gõ:"
+
+    static let chkVietnamese = "Bật gõ tiếng Việt"
+
+    static let radioDiacriticNew = "Dấu mới (hoà, thuỷ)"
+
+    static let radioDiacriticOld = "Dấu cũ (hòa, thủy)"
+
+    static let chkAutoRestoreEnglish = "Khôi phục từ tiếng Anh khi gõ sai"
+
+    static let chkFreeMarking = "Đặt dấu tự do"
+
+    static let chkAutoCapitalize = "Tự viết hoa chữ đầu câu"
+
+    static let chkQuickTelex = "Quick Telex (cc→ch, nn→ng…)"
+
+    static let chkSuggest = "Gợi ý hoàn tất từ (Tab / Ctrl+Space)"
+
+    static let chkMacroViOff = "Gõ tắt cả khi tắt tiếng Việt"
+
+    static let chkStyleProfile = "Tự học từ và cách sửa bạn hay dùng (chỉ trên máy này)"
+
+    static let btnStyleClear = "Xóa dữ liệu đã học"
 }
 
 struct UiSettingSpec: Equatable {

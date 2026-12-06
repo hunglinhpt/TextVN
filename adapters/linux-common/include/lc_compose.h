@@ -93,6 +93,11 @@ typedef enum lc_assist_auto_fix {
 typedef struct lc_config_state {
     long long mtime_ns;
     long long size;
+    /* E146: inode + ctime của tệp đã nạp. Trình ghi nguyên tử (tệp tạm + rename: g_file_set_contents,
+     * ime_settings_save) luôn tạo inode MỚI ⇒ hai lần ghi trùng mtime (đồng hồ thô) + trùng kích thước vẫn
+     * bị phát hiện. */
+    long long ino;
+    long long ctime_ns;
     int       loaded;
     /* config.allow_macro_when_vi_off của lần nạp hợp lệ gần nhất (adapter cần biết để
      * vẫn đưa phím qua engine khi tắt tiếng Việt). */

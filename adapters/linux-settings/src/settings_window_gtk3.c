@@ -870,7 +870,7 @@ GtkWidget *textvn_settings_window_create(GtkApplication *app, const char *custom
     }
 
     w->window = gtk_application_window_new(app);
-    gtk_window_set_title(GTK_WINDOW(w->window), "TextVN - Bảng điều khiển");
+    gtk_window_set_title(GTK_WINDOW(w->window), TV_UI_TITLE_SETTINGS);
     gtk_window_set_icon_name(GTK_WINDOW(w->window), "textvn_v");
     gtk_window_set_resizable(GTK_WINDOW(w->window), FALSE);
     g_object_set_data_full(G_OBJECT(w->window), "tv-win", w, tv_win_free);
@@ -885,32 +885,32 @@ GtkWidget *textvn_settings_window_create(GtkApplication *app, const char *custom
 
     /* 1. Điều khiển */
     GtkWidget *g1 = framed_grid(main_box, "Điều khiển");
-    w->dd_charset = labeled_dropdown(w, g1, "Bảng mã:", tv_charset_labels, 0, 0, 1);
-    w->dd_method = labeled_dropdown(w, g1, "Kiểu gõ:", tv_method_labels, 1, 0, 1);
+    w->dd_charset = labeled_dropdown(w, g1, TV_UI_LBL_CHARSET, tv_charset_labels, 0, 0, 1);
+    w->dd_method = labeled_dropdown(w, g1, TV_UI_LBL_METHOD, tv_method_labels, 1, 0, 1);
     GtkWidget *hk = gtk_label_new("Phím chuyển:   Ctrl + Shift   (hoặc Ctrl + Shift + Space)");
     gtk_label_set_xalign(GTK_LABEL(hk), 0.0f);
     gtk_grid_attach(GTK_GRID(g1), hk, 0, 1, 2, 1);
 
     /* 2. Tùy chọn gõ */
     GtkWidget *g2 = framed_grid(main_box, "Tùy chọn gõ");
-    w->chk_enabled = option(w, g2, "Bật gõ tiếng Việt", NULL, 0, 0);
-    w->rad_new = gtk_radio_button_new_with_label(NULL, "Dấu mới (hoà, thuỷ)");
+    w->chk_enabled = option(w, g2, TV_UI_CHK_VIETNAMESE, NULL, 0, 0);
+    w->rad_new = gtk_radio_button_new_with_label(NULL, TV_UI_RADIO_DIACRITIC_NEW);
     g_signal_connect(w->rad_new, "toggled", G_CALLBACK(on_check), w);
     gtk_grid_attach(GTK_GRID(g2), w->rad_new, 1, 0, 1, 1);
     w->chk_restore =
-        option(w, g2, "Khôi phục từ tiếng Anh khi gõ sai", "auto_restore_english", 0, 1);
+        option(w, g2, TV_UI_CHK_AUTO_RESTORE_ENGLISH, "auto_restore_english", 0, 1);
     w->rad_old =
         gtk_radio_button_new_with_label_from_widget(GTK_RADIO_BUTTON(w->rad_new),
-                                                    "Dấu cũ (hòa, thủy)");
+                                                    TV_UI_RADIO_DIACRITIC_OLD);
     g_signal_connect(w->rad_old, "toggled", G_CALLBACK(on_check), w);
     gtk_grid_attach(GTK_GRID(g2), w->rad_old, 1, 1, 1, 1);
-    w->chk_free = option(w, g2, "Đặt dấu tự do", "free_marking", 0, 2);
-    w->chk_capitalize = option(w, g2, "Tự viết hoa chữ đầu câu", "auto_capitalize", 1, 2);
-    w->chk_quick = option(w, g2, "Quick Telex (cc→ch, nn→ng…)", "quick_telex", 0, 3);
+    w->chk_free = option(w, g2, TV_UI_CHK_FREE_MARKING, "free_marking", 0, 2);
+    w->chk_capitalize = option(w, g2, TV_UI_CHK_AUTO_CAPITALIZE, "auto_capitalize", 1, 2);
+    w->chk_quick = option(w, g2, TV_UI_CHK_QUICK_TELEX, "quick_telex", 0, 3);
     w->chk_macro_off =
-        option(w, g2, "Gõ tắt cả khi tắt tiếng Việt", "allow_macro_when_vi_off", 1, 3);
+        option(w, g2, TV_UI_CHK_MACRO_VI_OFF, "allow_macro_when_vi_off", 1, 3);
     w->chk_suggest =
-        option(w, g2, "Gợi ý hoàn tất từ (Tab / Ctrl+Space)", "suggest.enabled", 0, 4);
+        option(w, g2, TV_UI_CHK_SUGGEST, "suggest.enabled", 0, 4);
     w->chk_math = option(w, g2, "Math & Science", "math.enabled", 1, 4);
     /* EMOJI-6a: gợi ý emoji inline khi gõ ':' — nhãn chung 3 OS (strings.toml), mặc định BẬT. */
     w->chk_emoji_inline =
@@ -924,12 +924,12 @@ GtkWidget *textvn_settings_window_create(GtkApplication *app, const char *custom
     gtk_label_set_ellipsize(GTK_LABEL(w->lbl_assist_hint), PANGO_ELLIPSIZE_END);
     gtk_style_context_add_class(gtk_widget_get_style_context(w->lbl_assist_hint), "dim-label");
     gtk_grid_attach(GTK_GRID(g3), w->lbl_assist_hint, 0, 1, 2, 1);
-    w->chk_style = option(w, g3, "Tự học từ và cách sửa bạn hay dùng (chỉ trên máy này)",
+    w->chk_style = option(w, g3, TV_UI_CHK_STYLE_PROFILE,
                           "style_profile.enabled", 0, 2);
     {
         GtkWidget *clear_row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
         gtk_widget_set_halign(clear_row, GTK_ALIGN_END);
-        w->btn_style_clear = button(clear_row, "edit-clear-symbolic", "Xóa dữ liệu đã học",
+        w->btn_style_clear = button(clear_row, "edit-clear-symbolic", TV_UI_BTN_STYLE_CLEAR,
                                     "Xóa từ, cặp sửa và số liệu Dream RSI đã học trên máy này",
                                     G_CALLBACK(on_style_clear), w);
         gtk_grid_attach(GTK_GRID(g3), clear_row, 1, 2, 1, 1);

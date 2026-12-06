@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 pub mod crash;
+pub mod diag;
 pub mod doc;
 pub mod macro_text;
 pub mod policy;

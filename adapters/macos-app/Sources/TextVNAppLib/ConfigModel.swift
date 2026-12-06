@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // ConfigModel.swift — TextVN configuration model for macOS (P0-3 §1, schemas/config.v1)
 
+import CTextVNFFI
 import Foundation
 
 public struct MacroEntry: Codable, Identifiable, Equatable {
@@ -713,19 +714,43 @@ public struct TextVNConfig: Codable, Equatable {
         // có thể cũ, không được đè mất (R2-152).
         // `replaceLearned` (nút "Xóa dữ liệu đã học"): bản trong bộ nhớ MỚI ĐÚNG, không lấy lại từ đĩa.
         var snapshot = self
-        if !replaceLearned,
-           let disk = try? Data(contentsOf: fileURL),
-           let onDisk = try? JSONDecoder().decode(TextVNConfig.self, from: disk) {
+        let onDisk = (try? Data(contentsOf: fileURL)).flatMap {
+            try? JSONDecoder().decode(TextVNConfig.self, from: $0)
+        }
+        if !replaceLearned, let onDisk {
             snapshot.style_profile.words = onDisk.style_profile.words
             snapshot.style_profile.corrections = onDisk.style_profile.corrections
             snapshot.style_profile.rejections = onDisk.style_profile.rejections
             snapshot.style_profile.rsi = onDisk.style_profile.rsi
         }
-        let data = try encoder.encode(snapshot)
-        try data.write(to: fileURL, options: .atomic)
+        // AUDIT-110: ghi CHỈ các khoá đổi so với tệp đang có (một nguồn với khay Windows qua C ABI
+        // `ime_config_write_changes`). Ghi cả cấu hình làm "mặc định của công ty" không bao giờ áp được. Tệp chưa có
+        // ⇒ so với cấu hình "thiếu khoá" (giải mã `{}`, vd `non_preedit = false`) ⇒ R2-49 vẫn ghi `non_preedit`.
+        let base = try onDisk ?? JSONDecoder().decode(TextVNConfig.self, from: Data("{}".utf8))
+        let oldData = try encoder.encode(base)
+        let newData = try encoder.encode(snapshot)
+        let pathBytes = Array(fileURL.path.utf8)
+        let rc: Int32 = pathBytes.withUnsafeBufferPointer { p in
+            oldData.withUnsafeBytes { o in
+                newData.withUnsafeBytes { n in
+                    ime_config_write_changes(
+                        p.baseAddress, p.count,
+                        o.bindMemory(to: UInt8.self).baseAddress, o.count,
+                        n.bindMemory(to: UInt8.self).baseAddress, n.count
+                    )
+                }
+            }
+        }
+        guard rc == 0 else { throw ConfigWriteError.rejected(code: rc) }
         try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: fileURL.path)
     }
 }
+
+/// AUDIT-110: lõi Rust từ chối ghi `config.json` (giá trị sai schema / lỗi đĩa) — mã `IME_ERR_*` của C ABI.
+public enum ConfigWriteError: Error {
+    case rejected(code: Int32)
+}
+
 
 public final class ConfigStore: ObservableObject {
     public static let shared = ConfigStore()

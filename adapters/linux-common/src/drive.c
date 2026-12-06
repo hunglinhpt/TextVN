@@ -13,11 +13,15 @@
 
 void lc_drive_sync_config(lc_drive *d, const lc_config_state *cfg) {
     if (!d || !d->session || !cfg || !cfg->loaded) return;
-    if (d->cfg_seen && d->cfg_mtime_ns == cfg->mtime_ns && d->cfg_size == cfg->size) return;
+    if (d->cfg_seen && d->cfg_mtime_ns == cfg->mtime_ns && d->cfg_size == cfg->size &&
+        d->cfg_ino == cfg->ino && d->cfg_ctime_ns == cfg->ctime_ns)
+        return;
     (void)lc_drive_reload_config_file(d);
     d->cfg_seen = 1;
     d->cfg_mtime_ns = cfg->mtime_ns;
     d->cfg_size = cfg->size;
+    d->cfg_ino = cfg->ino;
+    d->cfg_ctime_ns = cfg->ctime_ns;
 }
 
 void lc_drive_style_persist(lc_drive *d) {

@@ -66,8 +66,11 @@ jobs:
         run: |
           set -e
           mkdir -p /tmp/base
+          # AUDIT-110: thêm Windows x64 (trước đây thiếu ⇒ perf/baseline-win.json mãi là số "local-dev").
+          # Chỉ runner windows-2022 (dao động thấp hơn 2025; hai runner cùng tên tệp baseline-win.json).
           for name in baseline-x86_64-linux baseline-aarch64-linux-ubuntu-24.04-arm \
-                      baseline-aarch64-linux-ubuntu-22.04-arm baseline-aarch64-windows; do
+                      baseline-aarch64-linux-ubuntu-22.04-arm baseline-aarch64-windows \
+                      baseline-x86_64-windows-windows-2022; do
             gh run download "${{ steps.run.outputs.id }}" --name "$name" --dir "/tmp/base/$name" 2>/dev/null || true
           done
           find /tmp/base -name 'baseline-*.json' | sort

@@ -321,3 +321,5 @@
 | E160 | project-common-errors | `test:core/tests/emoji_detail_e160.rs::e160_duong_chu_thich_en_la_ten_chuan` · `test:core/tests/emoji_detail_e160.rs::e160_am_chuoi_giao_dien_khong_co_backtick` · `test:core/tests/emoji_detail_e160.rs::e160_bien_moi_emoji_co_chu_thich_en_doc_duoc` |
 | E161 | project-common-errors | `test:core/tests/doc_style_vi.rs::e161_tai_lieu_khong_dung_dai_tu_no` · `test:core/tests/doc_style_vi.rs::e161_bo_bat_dai_tu_am_va_bien` |
 | E162 | project-common-errors | `gate:xtask/src/preflight.rs` · `gate:xtask/src/win_tools.rs` |
+| E163 | project-common-errors | `test:config/src/doc.rs::audit110_mac_dinh_cong_ty_van_ap_sau_khi_luu` · `test:config/src/doc.rs::audit110_chi_ghi_khoa_doi` · `test:tray/src/svc.rs::audit110_khay_chi_ghi_muc_doi` · `test:ffi/src/lib.rs::audit110_config_write_changes_abi` |
+| E164 | project-common-errors | `test:tools/bench/src/main.rs::e164_baseline_nhieu_dong_doc_duoc` |

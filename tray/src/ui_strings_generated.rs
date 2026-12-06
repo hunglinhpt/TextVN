@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // == GENERATED FILE — KHÔNG SỬA TAY ==
-// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0x7750a3be7ef98dce) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
+// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0x87057ee62268153c) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
 // Đổi chữ/cài đặt: sửa nguồn TOML rồi chạy lại `cargo xtask gen-ui`; `cargo xtask check-ui` (CI) fail nếu lệch.
 //! Chữ UI & mô hình cài đặt dùng chung Windows/Linux/macOS (G22) — chỉ NỘI DUNG; vẽ UI vẫn native.
 #![allow(dead_code)]
@@ -87,6 +87,34 @@ pub const POLICY_LOCKED_NOTE: &str =
     "Một số tuỳ chọn do quản trị viên của tổ chức thiết lập và không đổi được.";
 
 pub const POLICY_LOCKED_TOOLTIP: &str = "Do quản trị viên thiết lập";
+
+pub const TITLE_SETTINGS: &str = "TextVN - Bảng điều khiển";
+
+pub const LBL_CHARSET: &str = "Bảng mã:";
+
+pub const LBL_METHOD: &str = "Kiểu gõ:";
+
+pub const CHK_VIETNAMESE: &str = "Bật gõ tiếng Việt";
+
+pub const RADIO_DIACRITIC_NEW: &str = "Dấu mới (hoà, thuỷ)";
+
+pub const RADIO_DIACRITIC_OLD: &str = "Dấu cũ (hòa, thủy)";
+
+pub const CHK_AUTO_RESTORE_ENGLISH: &str = "Khôi phục từ tiếng Anh khi gõ sai";
+
+pub const CHK_FREE_MARKING: &str = "Đặt dấu tự do";
+
+pub const CHK_AUTO_CAPITALIZE: &str = "Tự viết hoa chữ đầu câu";
+
+pub const CHK_QUICK_TELEX: &str = "Quick Telex (cc→ch, nn→ng…)";
+
+pub const CHK_SUGGEST: &str = "Gợi ý hoàn tất từ (Tab / Ctrl+Space)";
+
+pub const CHK_MACRO_VI_OFF: &str = "Gõ tắt cả khi tắt tiếng Việt";
+
+pub const CHK_STYLE_PROFILE: &str = "Tự học từ và cách sửa bạn hay dùng (chỉ trên máy này)";
+
+pub const BTN_STYLE_CLEAR: &str = "Xóa dữ liệu đã học";
 
 pub const METHOD_VALUES: [&str; 4] = ["telex", "vni", "viqr", "simple_telex"];
 

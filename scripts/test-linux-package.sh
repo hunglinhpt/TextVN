@@ -71,7 +71,16 @@ P
 }
 export -f fcitx_profile
 
-fail() { echo "FAIL: $*" >&2; exit 1; }
+# E146: khi đỏ, in nhật ký của bộ gõ (dòng "nap lai config.json" cho biết bộ gõ có thấy lần ghi cấu hình).
+textvn_log_tail() {
+    local f="${XDG_STATE_HOME:-$HOME/.local/state}/TextVN/log/textvn.log"
+    if [[ -f "$f" ]]; then
+        echo "--- textvn.log (80 dong cuoi, E146) ---" >&2
+        tail -n 80 "$f" >&2 || true
+    fi
+    return 0
+}
+fail() { echo "FAIL: $*" >&2; textvn_log_tail; exit 1; }
 export -f fail
 
 # ---- A. Cài đặt ----------------------------------------------------------------------

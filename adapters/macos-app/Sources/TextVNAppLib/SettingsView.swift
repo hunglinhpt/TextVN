@@ -210,6 +210,8 @@ public struct SettingsView: View {
         if !conflicts.isEmpty {
             md += "  - *Gợi ý*: Hãy thoát bộ gõ cũ ở thanh menu bar (và tắt Accessibility/Input Monitoring của bộ gõ cũ) khi dùng TextVN.\n"
         }
+        // DIAG-110: cấu hình, chính sách quản trị, panic — cùng nguồn với `textvn-cli doctor` (lõi Rust).
+        md += "\n## Cấu hình, chính sách quản trị, panic\n\n```json\n\(redact(DiagSummary.json()))\n```\n"
         md += "\n## Log gần nhất (đã ẩn tên người dùng — G8/S2)\n\n```\n\(logTail)\n```\n"
         md += "\n## Thông tin người dùng bổ sung khi báo lỗi\n\n"
         md += "- **Ứng dụng đang gõ**: \n- **Chuỗi phím đã gõ**: \n- **Kết quả thực tế**: \n- **Kết quả mong đợi**: \n"
@@ -268,7 +270,7 @@ public struct SettingsView: View {
                 VStack(alignment: .leading, spacing: 12) {
                     // Bảng mã
                     HStack {
-                        Text("Bảng mã:")
+                        Text(UiStrings.lblCharset)
                             .frame(width: 80, alignment: .leading)
                             .font(.system(size: 13, weight: .medium))
                         // R2-106: CÙNG nhãn + thứ tự với Windows/Linux (ui-spec.md §1,
@@ -287,7 +289,7 @@ public struct SettingsView: View {
 
                     // Kiểu gõ
                     HStack {
-                        Text("Kiểu gõ:")
+                        Text(UiStrings.lblMethod)
                             .frame(width: 80, alignment: .leading)
                             .font(.system(size: 13, weight: .medium))
                         Picker("", selection: $store.config.method) {
@@ -383,27 +385,27 @@ public struct SettingsView: View {
                             // Cùng nhãn + vị trí (đầu nhóm) như Windows/Linux; giá trị
                             // đọc/ghi trạng thái toàn cục trong AppDelegate (menu bar app).
                             Toggle(
-                                "Bật gõ tiếng Việt",
+                                UiStrings.chkVietnamese,
                                 isOn: Binding(
                                     get: { (NSApp.delegate as? AppDelegate)?.vietnameseModeEnabled ?? true },
                                     set: { (NSApp.delegate as? AppDelegate)?.setVietnameseMode($0) }
                                 )
                             )
-                            Toggle("Khôi phục từ tiếng Anh khi gõ sai", isOn: $store.config.auto_restore_english)
+                            Toggle(UiStrings.chkAutoRestoreEnglish, isOn: $store.config.auto_restore_english)
                                 .policyLocked("auto_restore_english")
                                 .onChange(of: store.config.auto_restore_english) { _ in persistAndNotify() }
-                            Toggle("Đặt dấu tự do", isOn: $store.config.free_marking)
+                            Toggle(UiStrings.chkFreeMarking, isOn: $store.config.free_marking)
                                 .policyLocked("free_marking")
                                 .onChange(of: store.config.free_marking) { _ in persistAndNotify() }
-                            Toggle("Tự viết hoa chữ đầu câu", isOn: $store.config.auto_capitalize)
+                            Toggle(UiStrings.chkAutoCapitalize, isOn: $store.config.auto_capitalize)
                                 .policyLocked("auto_capitalize")
                                 .onChange(of: store.config.auto_capitalize) { _ in persistAndNotify() }
-                            Toggle("Quick Telex (cc→ch, nn→ng…)", isOn: $store.config.quick_telex)
+                            Toggle(UiStrings.chkQuickTelex, isOn: $store.config.quick_telex)
                                 .policyLocked("quick_telex")
                                 .onChange(of: store.config.quick_telex) { _ in persistAndNotify() }
                             // P6 (parity Windows/Linux): dự đoán văn bản opt-in —
                             // trước 0.2.50 thiếu toggle này làm dự đoán KHÔNG THỂ bật.
-                            Toggle("Gợi ý hoàn tất từ (Tab / Ctrl+Space)", isOn: $store.config.suggest.enabled)
+                            Toggle(UiStrings.chkSuggest, isOn: $store.config.suggest.enabled)
                                 .policyLocked("suggest.enabled")
                             Toggle(UiStrings.chkEmojiInline, isOn: $store.config.suggest.emojiInline)
                                 .policyLocked("suggest.emoji_inline")
@@ -415,7 +417,7 @@ public struct SettingsView: View {
                                 .onChange(of: store.config.math.enabled) { _ in persistAndNotify() }
                                 .help("Gõ ký hiệu & công thức khoa học (leader `, lệnh \\can \\ps, Smart Paste). Mặc định TẮT, gõ thường không đổi.")
                             HStack {
-                                Toggle("Gõ tắt cả khi tắt tiếng Việt", isOn: $store.config.allow_macro_when_vi_off)
+                                Toggle(UiStrings.chkMacroViOff, isOn: $store.config.allow_macro_when_vi_off)
                                     .policyLocked("allow_macro_when_vi_off")
                                     .onChange(of: store.config.allow_macro_when_vi_off) { _ in persistAndNotify() }
                                 Spacer()
@@ -432,14 +434,14 @@ public struct SettingsView: View {
                             // "Bỏ dấu kiểu mới" cũ gây nghĩa ngược).
                             HStack(spacing: 12) {
                                 RadioButton(
-                                    title: "Dấu mới (hoà, thuỷ)",
+                                    title: UiStrings.radioDiacriticNew,
                                     isSelected: store.config.diacritic_style == "new"
                                 ) {
                                     store.config.diacritic_style = "new"
                                     persistAndNotify()
                                 }
                                 RadioButton(
-                                    title: "Dấu cũ (hòa, thủy)",
+                                    title: UiStrings.radioDiacriticOld,
                                     isSelected: store.config.diacritic_style == "old"
                                 ) {
                                     store.config.diacritic_style = "old"
@@ -480,7 +482,7 @@ public struct SettingsView: View {
                                 .lineLimit(1)
                             // Tự học (P7) + Dream RSI (P10) — cùng nhãn/thứ tự với Windows & Linux.
                             HStack {
-                                Toggle("Tự học từ và cách sửa bạn hay dùng (chỉ trên máy này)", isOn: Binding(
+                                Toggle(UiStrings.chkStyleProfile, isOn: Binding(
                                     get: { store.config.style_profile.effectiveEnabled },
                                     set: { newValue in
                                         store.config.style_profile.enabled = newValue
@@ -493,7 +495,7 @@ public struct SettingsView: View {
                                 Button {
                                     activeAlert = .clearLearned
                                 } label: {
-                                    Label("Xóa dữ liệu đã học", systemImage: "trash")
+                                    Label(UiStrings.btnStyleClear, systemImage: "trash")
                                 }
                                 .help("Xóa từ, cặp sửa và số liệu Dream RSI đã học trên máy này")
                                 .disabled(!store.config.style_profile.hasLearnedData)

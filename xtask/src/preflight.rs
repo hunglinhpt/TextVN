@@ -274,6 +274,12 @@ const STEPS: &[Step] = &[
         optional: false,
     },
     Step {
+        name: "ui-literals",
+        guards: "AUDIT-110/G22: chữ giao diện tiếng Việt viết cứng trong mã từng OS chỉ được GIẢM (chuyển sang data/ui/strings.toml) — bánh cóc theo thư mục",
+        argv: &["cargo", "run", "-q", "-p", "xtask", "--", "ui-literals"],
+        optional: false,
+    },
+    Step {
         name: "hygiene-session",
         guards: "SF-8/G22 (P0-5 §5.2): định nghĩa nghiệp vụ MỚI trong adapters/ (compose, toggle, trợ lý, chữ mờ, nhận diện ô, hằng thời gian) ⇒ đỏ — nghiệp vụ chỉ viết trong textvn-session; nợ cũ chỉ được giảm",
         argv: &["cargo", "run", "-q", "-p", "xtask", "--", "hygiene-session"],

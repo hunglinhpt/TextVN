@@ -356,7 +356,7 @@ fn register_class(name: &[u16], proc: WNDPROC, h_instance: HINSTANCE) {
 #[cfg(windows)]
 fn create_and_show_window() {
     let class_name = w(SETTINGS_CLASS_NAME);
-    let title = w("TextVN - Bảng điều khiển");
+    let title = w(crate::ui_strings_generated::TITLE_SETTINGS);
     let h_instance: HINSTANCE = unsafe { GetModuleHandleW(None).unwrap_or_default() }.into();
     register_class(&class_name, Some(dialog_wnd_proc), h_instance);
 
@@ -765,7 +765,13 @@ const DIALOG_LAYOUT: [Ctl; 36] = [
         (15, 12, 870, 120),
         ID_LBL_BASE,
     ),
-    ctl("STATIC", "Bảng mã:", 0, (L, 49, 85, 30), ID_LBL_BASE + 1),
+    ctl(
+        "STATIC",
+        crate::ui_strings_generated::LBL_CHARSET,
+        0,
+        (L, 49, 85, 30),
+        ID_LBL_BASE + 1,
+    ),
     ctl(
         "COMBOBOX",
         "",
@@ -773,7 +779,13 @@ const DIALOG_LAYOUT: [Ctl; 36] = [
         (122, 46, 300, 200),
         ID_COMBO_CHARSET,
     ),
-    ctl("STATIC", "Kiểu gõ:", 0, (R, 49, 85, 30), ID_LBL_BASE + 2),
+    ctl(
+        "STATIC",
+        crate::ui_strings_generated::LBL_METHOD,
+        0,
+        (R, 49, 85, 30),
+        ID_LBL_BASE + 2,
+    ),
     ctl(
         "COMBOBOX",
         "",
@@ -805,28 +817,28 @@ const DIALOG_LAYOUT: [Ctl; 36] = [
     ),
     ctl(
         "BUTTON",
-        "Bật gõ tiếng Việt",
+        crate::ui_strings_generated::CHK_VIETNAMESE,
         CHK,
         (L, 176, CW, 32),
         ID_CHK_GLOBAL_ENABLED,
     ),
     ctl(
         "BUTTON",
-        "Dấu mới (hoà, thuỷ)",
+        crate::ui_strings_generated::RADIO_DIACRITIC_NEW,
         BS_AUTORADIOBUTTON | WS_TABSTOP.0 | WS_GROUP.0,
         (R, 176, 400, 32),
         ID_RAD_DIACRITIC_NEW,
     ),
     ctl(
         "BUTTON",
-        "Dấu cũ (hòa, thủy)",
+        crate::ui_strings_generated::RADIO_DIACRITIC_OLD,
         BS_AUTORADIOBUTTON,
         (R, 218, 400, 32),
         ID_RAD_DIACRITIC_OLD,
     ),
     ctl(
         "BUTTON",
-        "Khôi phục từ tiếng Anh khi gõ sai",
+        crate::ui_strings_generated::CHK_AUTO_RESTORE_ENGLISH,
         CHK | WS_GROUP.0,
         // Full bề rộng cột: nhãn dài bị CẮT khi thu hẹp ("...gõ sa") — sự cố
         // 2026-10-03, xem win-test-common-errors B9. Nút "Từ điển EN..." nằm
@@ -836,28 +848,28 @@ const DIALOG_LAYOUT: [Ctl; 36] = [
     ),
     ctl(
         "BUTTON",
-        "Đặt dấu tự do",
+        crate::ui_strings_generated::CHK_FREE_MARKING,
         CHK,
         (L, 260, CW, 32),
         ID_CHK_FREE_MARKING,
     ),
     ctl(
         "BUTTON",
-        "Tự viết hoa chữ đầu câu",
+        crate::ui_strings_generated::CHK_AUTO_CAPITALIZE,
         CHK,
         (R, 260, 400, 32),
         ID_CHK_AUTO_CAPITALIZE,
     ),
     ctl(
         "BUTTON",
-        "Quick Telex (cc→ch, nn→ng…)",
+        crate::ui_strings_generated::CHK_QUICK_TELEX,
         CHK,
         (L, 302, CW, 32),
         ID_CHK_QUICK_TELEX,
     ),
     ctl(
         "BUTTON",
-        "Gõ tắt cả khi tắt tiếng Việt",
+        crate::ui_strings_generated::CHK_MACRO_VI_OFF,
         CHK,
         (R, 302, 400, 32),
         ID_CHK_MACRO_WHEN_OFF,
@@ -866,7 +878,7 @@ const DIALOG_LAYOUT: [Ctl; 36] = [
     // này làm dự đoán KHÔNG THỂ bật (bug 0.2.49).
     ctl(
         "BUTTON",
-        "Gợi ý hoàn tất từ (Tab / Ctrl+Space)",
+        crate::ui_strings_generated::CHK_SUGGEST,
         CHK,
         (L, 344, CW, 32),
         ID_CHK_SUGGEST,
@@ -2014,10 +2026,10 @@ unsafe extern "system" fn wordstabs_wnd_proc(
 }
 
 /// Nhãn công tắt tự học — CÙNG chữ trên Windows/Linux/macOS (test `labels_match_linux_settings_panel`).
-pub const STYLE_CHECKBOX_LABEL: &str = "Tự học từ và cách sửa bạn hay dùng (chỉ trên máy này)";
+pub const STYLE_CHECKBOX_LABEL: &str = crate::ui_strings_generated::CHK_STYLE_PROFILE;
 
 /// Nhãn nút xoá dữ liệu học — cùng chữ 3 nền tảng.
-pub const STYLE_CLEAR_LABEL: &str = "Xóa dữ liệu đã học";
+pub const STYLE_CLEAR_LABEL: &str = crate::ui_strings_generated::BTN_STYLE_CLEAR;
 
 /// Hộp thoại xác nhận xoá — cùng nội dung 3 nền tảng.
 pub const STYLE_CLEAR_CONFIRM: &str = "Xóa toàn bộ từ, cặp sửa và số liệu Dream RSI đã học trên máy này? Việc này không hoàn tác được. Gõ tắt và từ điển EN của bạn được giữ nguyên.";
@@ -3071,28 +3083,37 @@ mod tests {
             !macos.contains("\"Alt + Z\"") && !macos.contains("\"Caps Lock\""),
             "macOS không được có lựa chọn phím chuyển riêng (R2-106)"
         );
-        for label in [
-            "Bật gõ tiếng Việt",
-            "Dấu mới (hoà, thuỷ)",
-            "Dấu cũ (hòa, thủy)",
-            "Khôi phục từ tiếng Anh khi gõ sai",
-            "Đặt dấu tự do",
-            "Tự viết hoa chữ đầu câu",
-            "Quick Telex (cc→ch, nn→ng…)",
-            "Gợi ý hoàn tất từ (Tab / Ctrl+Space)",
-            "Gõ tắt cả khi tắt tiếng Việt",
-            STYLE_CHECKBOX_LABEL,
-            STYLE_CLEAR_LABEL,
+        // AUDIT-110 (G22): nhãn Bảng điều khiển MỘT nguồn (`data/ui/strings.toml`) — 3 OS dùng hằng sinh mã;
+        // còn sót chuỗi chép tay thì `cargo xtask check-ui` báo đỏ.
+        for (c_name, swift_name) in [
+            ("TV_UI_CHK_VIETNAMESE", "UiStrings.chkVietnamese"),
+            ("TV_UI_RADIO_DIACRITIC_NEW", "UiStrings.radioDiacriticNew"),
+            ("TV_UI_RADIO_DIACRITIC_OLD", "UiStrings.radioDiacriticOld"),
+            (
+                "TV_UI_CHK_AUTO_RESTORE_ENGLISH",
+                "UiStrings.chkAutoRestoreEnglish",
+            ),
+            ("TV_UI_CHK_FREE_MARKING", "UiStrings.chkFreeMarking"),
+            ("TV_UI_CHK_AUTO_CAPITALIZE", "UiStrings.chkAutoCapitalize"),
+            ("TV_UI_CHK_QUICK_TELEX", "UiStrings.chkQuickTelex"),
+            ("TV_UI_CHK_SUGGEST", "UiStrings.chkSuggest"),
+            ("TV_UI_CHK_MACRO_VI_OFF", "UiStrings.chkMacroViOff"),
+            ("TV_UI_CHK_STYLE_PROFILE", "UiStrings.chkStyleProfile"),
+            ("TV_UI_BTN_STYLE_CLEAR", "UiStrings.btnStyleClear"),
+            ("TV_UI_LBL_CHARSET", "UiStrings.lblCharset"),
+            ("TV_UI_LBL_METHOD", "UiStrings.lblMethod"),
         ] {
-            assert!(
-                linux.contains(label),
-                "nhãn `{label}` thiếu trong bảng cài đặt Linux"
-            );
-            assert!(
-                macos.contains(label),
-                "nhãn `{label}` thiếu trong bảng cài đặt macOS"
-            );
+            assert!(linux.contains(c_name), "Linux thiếu hằng {c_name}");
+            assert!(macos.contains(swift_name), "macOS thiếu {swift_name}");
         }
+        assert_eq!(
+            STYLE_CHECKBOX_LABEL,
+            crate::ui_strings_generated::CHK_STYLE_PROFILE
+        );
+        assert_eq!(
+            STYLE_CLEAR_LABEL,
+            crate::ui_strings_generated::BTN_STYLE_CLEAR
+        );
         // EMOJI-6a: nhãn checkbox emoji inline đi qua hằng sinh từ strings.toml — kiểm theo TÊN hằng.
         let linux_all = [
             include_str!("../../adapters/linux-settings/src/settings_model.c"),

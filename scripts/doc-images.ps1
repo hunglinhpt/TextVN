@@ -76,4 +76,31 @@ foreach ($k in $map.Keys) {
     Write-Host ("ok {0} {1} KB" -f $f.Name, [math]::Round($f.Length / 1KB))
 }
 Remove-Item -Recurse -Force $tmp
+
+# AUDIT-110: Store listing screenshot (store/screenshots/01-bang-dieu-khien.png, 1920x1080, S4 >= 1366x768)
+# rebuilt from the same Control Panel capture so it never goes stale. Uploading it to Partner Center stays a
+# manual owner step.
+$cp = Join-Path $Out "bang-dieu-khien.png"
+if (Test-Path $cp) {
+    $W = 1920; $H = 1080
+    $src = [System.Drawing.Image]::FromFile($cp)
+    $canvas = New-Object System.Drawing.Bitmap $W, $H
+    $g = [System.Drawing.Graphics]::FromImage($canvas)
+    try {
+        $rect = New-Object System.Drawing.Rectangle 0, 0, $W, $H
+        $c1 = [System.Drawing.Color]::FromArgb(236, 236, 236)
+        $c2 = [System.Drawing.Color]::FromArgb(250, 250, 250)
+        $brush = New-Object System.Drawing.Drawing2D.LinearGradientBrush $rect, $c1, $c2, 90
+        $g.FillRectangle($brush, $rect)
+        $scale = [math]::Min(($H - 120) / $src.Height, ($W - 200) / $src.Width)
+        $w = [int]($src.Width * $scale); $h = [int]($src.Height * $scale)
+        $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+        $g.DrawImage($src, [int](($W - $w) / 2), [int](($H - $h) / 2), $w, $h)
+        $store = Join-Path $root "store\screenshots\01-bang-dieu-khien.png"
+        $canvas.Save($store, [System.Drawing.Imaging.ImageFormat]::Png)
+        Write-Host "ok store\screenshots\01-bang-dieu-khien.png ${W}x${H}"
+    } finally {
+        $g.Dispose(); $canvas.Dispose(); $src.Dispose()
+    }
+}
 if ($missing -gt 0) { exit 1 }

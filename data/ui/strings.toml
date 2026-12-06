@@ -273,3 +273,61 @@ vi = "Một số tuỳ chọn do quản trị viên của tổ chức thiết l�
 [[string]]
 id = "policy_locked_tooltip"
 vi = "Do quản trị viên thiết lập"
+
+# ---- AUDIT-110 (G22): nhãn Bảng điều khiển trước đây chép tay ở 4 tệp (Win32 / SwiftUI / GTK4 / GTK3) ----
+[[string]]
+id = "title_settings"
+vi = "TextVN - Bảng điều khiển"
+
+[[string]]
+id = "lbl_charset"
+vi = "Bảng mã:"
+
+[[string]]
+id = "lbl_method"
+vi = "Kiểu gõ:"
+
+[[string]]
+id = "chk_vietnamese"
+vi = "Bật gõ tiếng Việt"
+
+[[string]]
+id = "radio_diacritic_new"
+vi = "Dấu mới (hoà, thuỷ)"
+
+[[string]]
+id = "radio_diacritic_old"
+vi = "Dấu cũ (hòa, thủy)"
+
+[[string]]
+id = "chk_auto_restore_english"
+vi = "Khôi phục từ tiếng Anh khi gõ sai"
+
+[[string]]
+id = "chk_free_marking"
+vi = "Đặt dấu tự do"
+
+[[string]]
+id = "chk_auto_capitalize"
+vi = "Tự viết hoa chữ đầu câu"
+
+[[string]]
+id = "chk_quick_telex"
+vi = "Quick Telex (cc→ch, nn→ng…)"
+
+[[string]]
+id = "chk_suggest"
+vi = "Gợi ý hoàn tất từ (Tab / Ctrl+Space)"
+
+[[string]]
+id = "chk_macro_vi_off"
+vi = "Gõ tắt cả khi tắt tiếng Việt"
+
+[[string]]
+id = "chk_style_profile"
+vi = "Tự học từ và cách sửa bạn hay dùng (chỉ trên máy này)"
+
+[[string]]
+id = "btn_style_clear"
+vi = "Xóa dữ liệu đã học"
+
