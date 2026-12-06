@@ -744,7 +744,7 @@ mod tests {
     use super::*;
 
     fn cmd_items() -> Vec<(&'static str, &'static str)> {
-        vec![("😀", "smile"), ("😂", "joy"), ("😍", "heart_eyes")]
+        vec![("😃", "smile"), ("😂", "joy"), ("😍", "heart_eyes")]
     }
 
     #[test]

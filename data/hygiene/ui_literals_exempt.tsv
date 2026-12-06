@@ -1,0 +1,2 @@
+# data/hygiene/ui_literals_exempt.tsv — chữ (đã chuẩn hoá: bỏ dấu, chữ thường) được phép xuất hiện ở >= 2 hệ điều hành.
+# Cột 2 = lý do hoặc thẻ U-n sẽ dọn. Nhật ký/lỗi kỹ thuật để ở đây; chữ giao diện thật phải vào data/ui/strings.toml.

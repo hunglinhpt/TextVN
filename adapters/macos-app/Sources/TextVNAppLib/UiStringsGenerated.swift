@@ -1,10 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // == GENERATED FILE — KHÔNG SỬA TAY ==
-// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0x87057ee62268153c) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
+// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0x9bbff1d68928672b) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
 // Đổi chữ/cài đặt: sửa nguồn TOML rồi chạy lại `cargo xtask gen-ui`; `cargo xtask check-ui` (CI) fail nếu lệch.
 
 /// Chữ UI & mô hình cài đặt dùng chung Windows/Linux/macOS (G22) — chỉ NỘI DUNG; vẽ UI vẫn native.
 enum UiStrings {
+    /// Thay chỗ giữ `{ten}` trong chữ có tham số: `UiStrings.fmt(chu, ["ten": "An"])`.
+    static func fmt(_ template: String, _ args: [String: String]) -> String {
+        var out = template
+        for (k, v) in args { out = out.replacingOccurrences(of: "{\(k)}", with: v) }
+        return out
+    }
+
     static let aboutTagline = "Bộ gõ tiếng Việt thông minh, đa nền tảng (Windows, macOS, Linux)"
 
     static let aboutDetails: [String] = [
@@ -128,6 +135,372 @@ enum UiStrings {
     static let chkStyleProfile = "Tự học từ và cách sửa bạn hay dùng (chỉ trên máy này)"
 
     static let btnStyleClear = "Xóa dữ liệu đã học"
+
+    static let grpTyping = "Tùy chọn gõ"
+
+    static let grpAssist = "Trợ lý ngữ pháp"
+
+    static let lblMode = "Chế độ:"
+
+    static let tipAbout = "Phiên bản và thông tin TextVN"
+
+    static let tipDefaults = "Đặt mọi tuỳ chọn về mặc định (không xoá gõ tắt)"
+
+    static let titleAbout = "Thông tin TextVN"
+
+    static let confirmClearTitle = "Xóa dữ liệu đã học?"
+
+    static let btnCancel = "Hủy"
+
+    static let titleHelp = "Hướng dẫn TextVN"
+
+    static let titleDiagFailed = "Không xuất được log chẩn đoán"
+
+    static let titleDiagResult = "Kết quả chẩn đoán & xuất log TextVN"
+
+    static let btnOpenReportPage = "Mở trang báo lỗi"
+
+    static let btnClose = "Đóng"
+
+    static let menuTypingMode = "Chế độ gõ"
+
+    static let menuSettings = "Cài đặt..."
+
+    static let menuDiagDots = "Chẩn đoán & xuất log..."
+
+    static let menuUninstall = "Gỡ cài đặt"
+
+    static let grpControl = "Điều khiển"
+
+    static let lblSwitchKey = "Phím chuyển:"
+
+    static let valSwitchKey = "Ctrl + Shift   (hoặc Ctrl + Shift + Space)"
+
+    static let grpSystem = "Hệ thống"
+
+    static let chkShowOnStart = "Bật hội thoại này khi khởi động"
+
+    static let tipHelp = "Cách gõ Telex/VNI, gõ tắt và các phím tắt"
+
+    static let btnSave = "Lưu"
+
+    static let diagExportedPrefix = "Đã xuất file chẩn đoán:"
+
+    static let diagTagError = "[LỖI]"
+
+    static let diagTagWarning = "[CẢNH BÁO]"
+
+    static let diagTagHint = "→ Gợi ý:"
+
+    static let btnOpenZipDir = "Mở thư mục tệp ZIP"
+
+    static let btnCopySummary = "Copy tóm tắt lỗi"
+
+    static let msgSummaryCopied = "Đã copy tóm tắt lỗi"
+
+    static let titleEmojiBrowser = "TextVN - Bảng Emoji đầy đủ"
+
+    static let btnFullDoc = "Tài liệu đầy đủ"
+
+    static let btnDelete = "Xóa"
+
+    static let btnNo = "Không"
+
+    static let btnDiscuss = "Thảo luận"
+
+    static let btnReportBug = "Báo lỗi"
+
+    static let btnDiag = "Chẩn đoán & xuất log"
+
+    static let btnDefaults = "Mặc định"
+
+    static let btnAbout = "Thông tin"
+
+    static let btnHelp = "Hướng dẫn"
+
+    static let tipClearLearned = "Xóa từ, cặp sửa và số liệu Dream RSI đã học trên máy này"
+
+    static let lblMacroEndKey = "Bung gõ tắt bằng phím:"
+
+    static let nameMathScience = "Math & Science"
+
+    static let helpToggleWin = "Bật/tắt tiếng Việt: nhấn rồi nhả Ctrl + Shift (không kèm phím khác), hoặc Ctrl + Shift + Space, hoặc bấm biểu tượng V/E ở khay hệ thống."
+
+    static let helpToggleLinux = "Bật/tắt tiếng Việt: nhấn rồi nhả Ctrl + Shift (không kèm phím khác), hoặc Ctrl + Shift + Space, hoặc bấm biểu tượng V/E trên thanh IBus/Fcitx5."
+
+    static let helpToggleMac = "Bật/tắt tiếng Việt: nhấn rồi nhả Ctrl + Shift (không kèm phím khác), hoặc Ctrl + Shift + Space, hoặc dùng menu TextVN ở thanh menu."
+
+    static let helpTelex = "Telex: aa=â  aw=ă  ee=ê  oo=ô  ow=ơ  uw=ư  dd=đ;  s f r x j = sắc huyền hỏi ngã nặng;  z = xoá dấu."
+
+    static let helpVni = "VNI: 1-5 = sắc huyền hỏi ngã nặng;  6 = mũ (â ê ô);  7 = móc (ơ ư);  8 = trăng (ă);  9 = đ;  0 = xoá dấu."
+
+    static let helpQuickTelex = "Quick Telex: cc=ch  gg=gi  kk=kh  nn=ng  qq=qu  pp=ph  tt=th."
+
+    static let helpMacro = "Gõ tắt: bấm [Gõ tắt & Từ điển...], mỗi dòng ghi  gõ tắt = nội dung; khi gõ, nhập chữ tắt rồi nhấn Tab (hoặc Space) để bung ra."
+
+    static let helpTrayWin = "Ẩn vào khay: đóng cửa sổ này nhưng TextVN vẫn chạy nền (bộ gõ vẫn hoạt động); mở lại từ biểu tượng ở khay. Thoát: tắt hẳn TextVN."
+
+    static let helpMathIntroWin = "Math & Science (mặc định TẮT): bật/tắt ở Tùy chọn gõ hoặc chuột phải biểu tượng khay, mục Math & Science."
+
+    static let helpMathIntroLinux = "Math & Science (mặc định TẮT): bật/tắt ở Tùy chọn gõ trong cửa sổ này."
+
+    static let helpMathIntroMac = "Math & Science (mặc định TẮT): bật/tắt ở Tùy chọn gõ trong Cài đặt, hoặc menu bar."
+
+    static let helpMathBody = "Khi TẮT: gõ Việt/Anh thường 100% không đổi. Khi BẬT: phím leader (phím dấu nháy ngược, cạnh phím số 1) gõ ký hiệu/công thức (leader rồi a = α, leader rồi / = phân số), lệnh gõ tắt ‘\\can’ ‘\\ps’ ‘\\tp’; trong ‘$...$’ hoặc ‘\\text{...}’ tiếng Việt tự treo. Hotkeys: Ctrl+Alt+M (đổi chế độ xuất), Ctrl+Shift+M (sticky math), Ctrl+Alt+V (Smart Paste công thức), Ctrl+Alt+Space (palette). Chi tiết: nút [Math & Science]."
+
+    static let helpEmojiWin = "Emoji: Ctrl + Alt + E mở bảng chọn emoji (tìm bằng tiếng Việt có/không dấu hoặc tiếng Anh); gõ :smile: thành 😄. Danh sách đầy đủ mọi emoji và shortcode: nút [Emoji]."
+
+    static let helpEmojiLinux = "Emoji: Ctrl + Alt + E mở bảng chọn emoji (tìm bằng tiếng Việt có/không dấu hoặc tiếng Anh); gõ :smile: thành 😄. Danh sách đầy đủ mọi emoji và shortcode: nút [Emoji]."
+
+    static let helpEmojiMac = "Emoji: Control + Option + E mở bảng chọn emoji (tìm bằng tiếng Việt có/không dấu hoặc tiếng Anh); gõ :smile: thành 😄. Danh sách đầy đủ mọi emoji và shortcode: nút [Emoji]."
+
+    static let helpSetupWin = "Nếu chưa gõ được tiếng Việt (nhất là bản portable hoặc trên Windows 11 Enterprise 23H2/24H2+): bấm nút [Cài & bật TSF] ngay bên dưới để đăng ký lại, kích hoạt bộ gõ và xem nguyên nhân chi tiết từ register.log; sau đó chọn TextVN trong danh sách bộ gõ (Win + Space)."
+
+    static let helpSetupLinux = "Nếu chưa gõ được tiếng Việt: thêm TextVN vào danh sách bộ gõ của IBus (ibus-setup) hoặc Fcitx5 (fcitx5-configtool), rồi đăng xuất và đăng nhập lại."
+
+    static let helpSetupMac = "Nếu chưa gõ được tiếng Việt: thêm TextVN trong Cài đặt hệ thống > Bàn phím > Nguồn nhập, rồi đăng xuất và đăng nhập lại."
+
+    static let helpDiag = "Gặp lỗi (không gõ được dấu, lặp chữ, xung đột bộ gõ cũ...): bấm nút [Chẩn đoán & xuất log] ngay bên dưới — TextVN tự kiểm tra máy và lưu sẵn tệp chẩn đoán an toàn (không chứa chữ bạn gõ) để gửi báo lỗi."
+
+    static let tipCloseWin = "Đóng cửa sổ này, TextVN VẪN CHẠY nền ở khay hệ thống và bộ gõ vẫn hoạt động. (Nút X và phím Esc cũng làm vậy.)"
+
+    static let tipCloseLinux = "Đóng cửa sổ cài đặt — bộ gõ VẪN CHẠY (IBus/Fcitx5 chạy cùng phiên đăng nhập, không có gì để thoát)"
+
+    static let tipCloseMac = "Đóng cửa sổ cài đặt — TextVN VẪN CHẠY ở menu bar. Chọn Thoát TextVN trong menu bar để tắt hẳn."
+
+    static let tipExitWin = "Tắt hẳn TextVN, kể cả biểu tượng ở khay. Muốn giữ bộ gõ chạy nền thì bấm Ẩn vào khay."
+
+    static let tipDiag = "Kiểm tra lỗi, xung đột bộ gõ và lưu sẵn tệp ZIP chẩn đoán an toàn (không chứa chữ bạn gõ)"
+
+    static let tipMathGuide = "Xem hướng dẫn gõ ký hiệu và công thức"
+
+    static let tipEmojiGuide = "Xem toàn bộ emoji và shortcode (bảng chọn Ctrl+Alt+E, gõ :smile:)"
+
+    static let tipDiscuss = "Mở diễn đàn hỏi đáp trên GitHub"
+
+    static let tipReport = "Mở trang gửi báo cáo sự cố trên GitHub"
+
+    static let confirmClearBody = "Xóa toàn bộ từ, cặp sửa và số liệu Dream RSI đã học trên máy này? Việc này không hoàn tác được. Gõ tắt và từ điển EN của bạn được giữ nguyên."
+
+    static let rsiLine = "Đã học: {words} từ · {corrections} cặp sửa  |  Dream RSI: tiết kiệm {pct}% số phím ({chars} ký tự)"
+
+    static let rsiSelSuffix = " · SEL: {fixes} lỗi đã sửa"
+
+    static let errSaveConfigTitle = "Không thể lưu cấu hình TextVN"
+
+    static let errSaveConfigWin = "Thay đổi chưa được áp dụng. Kiểm tra dung lượng đĩa và quyền thư mục AppData rồi thử lại."
+
+    static let errSaveConfigLinux = "Không ghi được cấu hình vào:\n{path}\n\nKiểm tra quyền ghi thư mục ~/.config/TextVN."
+
+    static let hintMacros = "Mỗi dòng một mục: gõ tắt = nội dung (ví dụ: hd = hợp đồng).\nDòng bắt đầu bằng # là ghi chú. \\n trong nội dung = xuống dòng. Tối đa 64 ký tự."
+
+    static let hintEnglishWords = "Mỗi dòng một từ tiếng Anh bạn muốn TextVN GIỮ NGUYÊN (ví dụ: text, list, cowork).\nDòng bắt đầu bằng # là ghi chú. Chỉ chữ cái a–z, tối đa 15 ký tự."
+
+    static let hintEnglishWordsMac = "Mỗi mục là một từ bạn muốn TextVN giữ nguyên (ví dụ: text, list, cowork)."
+
+    static let menuStateOn = "{name} (Đang bật)"
+
+    static let menuStateOff = "{name} (Đang tắt)"
+
+    static let menuToggleVi = "Bật gõ tiếng Việt"
+
+    static let menuDiacritic = "Kiểu bỏ dấu"
+
+    static let menuViForApp = "Bật tiếng Việt cho {app}"
+
+    static let menuViForAppGlobalOff = "Bật tiếng Việt cho {app} (đang tắt toàn cục)"
+
+    static let menuCharset = "Bảng mã"
+
+    static let langVi = "Tiếng Việt"
+
+    static let langEn = "Tiếng Anh"
+
+    static let menuToggleTipLinux = "Bật/tắt tiếng Việt (Ctrl+Shift hoặc Ctrl+Shift+Space)"
+
+    static let menuSettingsLinux = "Cài đặt TextVN…"
+
+    static let tipSettingsLinux = "Mở bảng điều khiển TextVN"
+
+    static let tipEmojiBrowserLinux = "Mở toàn bộ emoji theo nhóm (10×7) + khung chi tiết"
+
+    static let tipModeViLinux = "Tiếng Việt (bấm để tắt)"
+
+    static let tipModeEnLinux = "Tiếng Anh (bấm để bật)"
+
+    static let menuQuit = "Thoát TextVN"
+
+    static let menuHealthWin = "Sức khỏe / Trạng thái"
+
+    static let menuHealthMac = "Sức khỏe hệ thống..."
+
+    static let menuClients = "Clients kết nối: {n}"
+
+    static let menuVersion = "Phiên bản: {version}"
+
+    static let menuEmojiPickerWin = "Bảng Emoji (Ctrl+Alt+E)"
+
+    static let menuEmojiBrowser = "Bảng Emoji đầy đủ..."
+
+    static let tipTrayViWin = "TextVN - Tiếng Việt [V] (Tím)"
+
+    static let tipTrayEnWin = "TextVN - English [E] (Xanh)"
+
+    static let diagPrivacyNote = "Tệp đã tự động ẩn tên người dùng và KHÔNG chứa nội dung bạn gõ."
+
+    static let diagAttachReport = "Hãy đính kèm tệp này khi mở báo lỗi tại:\n{url}"
+
+    static let diagHighlightsTitle = "Phát hiện nhanh trên máy:"
+
+    static let diagSummaryTitle = "TextVN {version} ({os}) — tóm tắt chẩn đoán (đã ẩn tên người dùng, không chứa nội dung gõ)"
+
+    static let diagSummaryAttachment = "Tệp đính kèm: {file}"
+
+    static let diagSummaryNone = "Phát hiện: không có cảnh báo/lỗi."
+
+    static let diagSummaryFindings = "Phát hiện:"
+
+    static let diagSummaryCopiedBody = "Đã chép tóm tắt (đã ẩn tên người dùng) vào clipboard — dán vào ô mô tả khi mở báo lỗi, rồi kéo thả tệp chẩn đoán vào."
+
+    static let emojiSearchHint = "🔍 Gõ tìm emoji (cười, tim, fire, ok...)"
+
+    static let emojiFooterItem = ":{code}:  ·  Enter chèn · Tab đổi nhóm · Esc đóng"
+
+    static let emojiFooterDefault = "Enter chèn · 1-9 chọn nhanh · Tab đổi nhóm · Esc đóng"
+
+    static let emojiNone = "Không tìm thấy emoji  ·  Esc đóng"
+
+    static let emojiFooterClickItem = ":{code}:  ·  Click chèn · Chuột phải đóng"
+
+    static let emojiFooterClickDefault = "Bảng Emoji TextVN  ·  Click chèn · Chuột phải đóng"
+
+    static let emojiCopied = "Đã chép {glyph} — dán bằng {paste}"
+
+    static let emojiSearchIdleWin = "Emoji (Esc đóng)"
+
+    static let macroEndSpace = "Kết thúc bằng Space"
+
+    static let macroEndTab = "Kết thúc bằng Tab"
+
+    static let chkAutostartWin = "Khởi động cùng Windows"
+
+    static let chkAutostartMac = "Khởi động cùng OS"
+
+    static let errAutostartMac = "Không đổi được 'Khởi động cùng OS'"
+
+    static let overlayRepeatWord = "Lặp từ"
+
+    static let overlayFixAll = "Sửa tất cả"
+
+    static let assistTitleGrammar = "Lỗi ngữ pháp"
+
+    static let assistTitleSpellGrammar = "Lỗi chính tả / ngữ pháp"
+
+    static let assistPopupTitle = "TextVN — Trợ lý ngữ pháp"
+
+    static let assistKeysHint = "↑/↓ chọn lỗi · Enter sửa · Alt+1…3 gợi ý · Esc đóng"
+
+    static let assistKeysHintAll = "Ctrl+Space sửa hết · Alt+1…3 áp gợi ý · Ctrl+Shift+G chọn · Esc đóng"
+
+    static let macroInvalidTitle = "Gõ tắt không hợp lệ"
+
+    static let menuSimpleTelex = "Simple Telex"
+
+    static let menuUninstallWin = "Gỡ TextVN"
+
+    static let errSaveConfigMenu = "Không lưu được cấu hình — giữ nguyên trạng thái cũ"
+
+    static let toastMathOn = "Đã bật Math & Science"
+
+    static let toastMathOff = "Đã tắt Math & Science"
+
+    static let toastAssistOn = "Đã bật Trợ lý ngữ pháp"
+
+    static let toastAssistOff = "Đã tắt Trợ lý ngữ pháp"
+
+    static let menuHookOnWin = "Bật chế độ tương thích (Hook; phiên này)"
+
+    static let menuHookNeedsPkgWin = "Chế độ tương thích (cần gói Compatibility)"
+
+    static let errClipboardBusyWin = "Clipboard đang bị ứng dụng khác giữ — thử lại sau."
+
+    static let errCopyFailedWin = "Không copy được"
+
+    static let errRegisterTsfTitleWin = "Không thể đăng ký TextVN TSF"
+
+    static let errThreadWin = "Không khởi tạo được luồng nền. Vui lòng chạy thủ công: textvn-cli doctor --export auto"
+
+    static let msgExportingDiagWin = "Đang xuất log chẩn đoán"
+
+    static let msgInstallingTsfWin = "Đang cài & bật TSF"
+
+    static let msgDiagBusyWin = "TextVN đang tạo tệp chẩn đoán ở nền. Vui lòng đợi vài giây."
+
+    static let msgTsfBusyWin = "TextVN đang thực hiện đăng ký TSF ở nền. Vui lòng đợi vài giây để xem kết quả."
+
+    static let errSpawnCliWin = "Không tạo được tiến trình nền để chạy textvn-cli. Thử lại sau."
+
+    static let errTsfDllMissingWin = "Không tìm thấy textvn-tsf.dll"
+
+    static let errExeDirWin = "Không xác định được thư mục chứa TextVN.exe."
+
+    static let tsfProfileAddFailedWin = "không thêm được TextVN vào danh sách bàn phím"
+
+    static let tsfPostCheckFailedWin = "hậu kiểm đăng ký TSF không đạt"
+
+    static let tsfManualRegisterWin = "đăng ký TSF thủ công"
+
+    static let tblMacrosMac = "Bảng gõ tắt"
+
+    static let chkRunInMenubarMac = "Chạy ngầm trong menu bar"
+
+    static let healthNotGrantedMac = "Chưa cấp"
+
+    static let healthGrantedMac = "Đã cấp"
+
+    static let healthNotActivatedMac = "Chưa kích hoạt"
+
+    static let healthRunningMac = "Đang chạy (Online)"
+
+    static let healthEnabledMac = "Đã bật"
+
+    static let healthNoProcessMac = "không thấy tiến trình"
+
+    static let btnAgreeMac = "Đồng ý"
+
+    static let menuUninstallDotsMac = "Gỡ cài đặt TextVN..."
+
+    static let chkNonPreeditMac = "Gõ không gạch chân (Non-preedit)"
+
+    static let titleUninstallCancelledMac = "Chưa gỡ TextVN"
+
+    static let titleUninstallIncompleteMac = "Gỡ TextVN chưa trọn vẹn"
+
+    static let titleUninstalledMac = "Đã gỡ TextVN"
+
+    static let titleUninstallFailedMac = "Không gỡ được TextVN"
+
+    static let btnExpandMac = "Mở rộng >>"
+
+    static let btnCollapseMac = "<< Thu nhỏ"
+
+    static let tipTogglePanelMac = "Thu nhỏ/mở rộng bảng tuỳ chọn"
+
+    static let lblAccessibilityMac = "Quyền Accessibility"
+
+    static let titleHealthMac = "Sức khỏe hệ thống TextVN"
+
+    static let btnAdd = "Thêm"
+
+    static let btnAddEnglishWordMac = "Thêm từ tiếng Anh"
+
+    static let lblEnglishDictMac = "Từ điển tiếng Anh"
+
+    static let lblMacroTriggerMac = "Từ gõ tắt"
+
+    static let lblMacroExpandMac = "Cụm từ thay thế"
+
+    static let emojiSearchPlaceholderMac = "Tìm emoji (VI/EN)..."
 }
 
 struct UiSettingSpec: Equatable {

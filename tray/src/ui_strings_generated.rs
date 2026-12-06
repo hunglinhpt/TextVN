@@ -1,9 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // == GENERATED FILE — KHÔNG SỬA TAY ==
-// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0x87057ee62268153c) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
+// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0x9bbff1d68928672b) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
 // Đổi chữ/cài đặt: sửa nguồn TOML rồi chạy lại `cargo xtask gen-ui`; `cargo xtask check-ui` (CI) fail nếu lệch.
 //! Chữ UI & mô hình cài đặt dùng chung Windows/Linux/macOS (G22) — chỉ NỘI DUNG; vẽ UI vẫn native.
 #![allow(dead_code)]
+
+/// Thay chỗ giữ `{ten}` trong chữ có tham số: `ui_fmt(CHU, &[("ten", "An")])`.
+pub fn ui_fmt(template: &str, args: &[(&str, &str)]) -> String {
+    let mut out = template.to_string();
+    for (k, v) in args {
+        out = out.replace(&format!("{{{k}}}"), v);
+    }
+    out
+}
 
 pub const ABOUT_TAGLINE: &str = "Bộ gõ tiếng Việt thông minh, đa nền tảng (Windows, macOS, Linux)";
 
@@ -115,6 +124,410 @@ pub const CHK_MACRO_VI_OFF: &str = "Gõ tắt cả khi tắt tiếng Việt";
 pub const CHK_STYLE_PROFILE: &str = "Tự học từ và cách sửa bạn hay dùng (chỉ trên máy này)";
 
 pub const BTN_STYLE_CLEAR: &str = "Xóa dữ liệu đã học";
+
+pub const GRP_TYPING: &str = "Tùy chọn gõ";
+
+pub const GRP_ASSIST: &str = "Trợ lý ngữ pháp";
+
+pub const LBL_MODE: &str = "Chế độ:";
+
+pub const TIP_ABOUT: &str = "Phiên bản và thông tin TextVN";
+
+pub const TIP_DEFAULTS: &str = "Đặt mọi tuỳ chọn về mặc định (không xoá gõ tắt)";
+
+pub const TITLE_ABOUT: &str = "Thông tin TextVN";
+
+pub const CONFIRM_CLEAR_TITLE: &str = "Xóa dữ liệu đã học?";
+
+pub const BTN_CANCEL: &str = "Hủy";
+
+pub const TITLE_HELP: &str = "Hướng dẫn TextVN";
+
+pub const TITLE_DIAG_FAILED: &str = "Không xuất được log chẩn đoán";
+
+pub const TITLE_DIAG_RESULT: &str = "Kết quả chẩn đoán & xuất log TextVN";
+
+pub const BTN_OPEN_REPORT_PAGE: &str = "Mở trang báo lỗi";
+
+pub const BTN_CLOSE: &str = "Đóng";
+
+pub const MENU_TYPING_MODE: &str = "Chế độ gõ";
+
+pub const MENU_SETTINGS: &str = "Cài đặt...";
+
+pub const MENU_DIAG_DOTS: &str = "Chẩn đoán & xuất log...";
+
+pub const MENU_UNINSTALL: &str = "Gỡ cài đặt";
+
+pub const GRP_CONTROL: &str = "Điều khiển";
+
+pub const LBL_SWITCH_KEY: &str = "Phím chuyển:";
+
+pub const VAL_SWITCH_KEY: &str = "Ctrl + Shift   (hoặc Ctrl + Shift + Space)";
+
+pub const GRP_SYSTEM: &str = "Hệ thống";
+
+pub const CHK_SHOW_ON_START: &str = "Bật hội thoại này khi khởi động";
+
+pub const TIP_HELP: &str = "Cách gõ Telex/VNI, gõ tắt và các phím tắt";
+
+pub const BTN_SAVE: &str = "Lưu";
+
+pub const DIAG_EXPORTED_PREFIX: &str = "Đã xuất file chẩn đoán:";
+
+pub const DIAG_TAG_ERROR: &str = "[LỖI]";
+
+pub const DIAG_TAG_WARNING: &str = "[CẢNH BÁO]";
+
+pub const DIAG_TAG_HINT: &str = "→ Gợi ý:";
+
+pub const BTN_OPEN_ZIP_DIR: &str = "Mở thư mục tệp ZIP";
+
+pub const BTN_COPY_SUMMARY: &str = "Copy tóm tắt lỗi";
+
+pub const MSG_SUMMARY_COPIED: &str = "Đã copy tóm tắt lỗi";
+
+pub const TITLE_EMOJI_BROWSER: &str = "TextVN - Bảng Emoji đầy đủ";
+
+pub const BTN_FULL_DOC: &str = "Tài liệu đầy đủ";
+
+pub const BTN_DELETE: &str = "Xóa";
+
+pub const BTN_NO: &str = "Không";
+
+pub const BTN_DISCUSS: &str = "Thảo luận";
+
+pub const BTN_REPORT_BUG: &str = "Báo lỗi";
+
+pub const BTN_DIAG: &str = "Chẩn đoán & xuất log";
+
+pub const BTN_DEFAULTS: &str = "Mặc định";
+
+pub const BTN_ABOUT: &str = "Thông tin";
+
+pub const BTN_HELP: &str = "Hướng dẫn";
+
+pub const TIP_CLEAR_LEARNED: &str = "Xóa từ, cặp sửa và số liệu Dream RSI đã học trên máy này";
+
+pub const LBL_MACRO_END_KEY: &str = "Bung gõ tắt bằng phím:";
+
+pub const NAME_MATH_SCIENCE: &str = "Math & Science";
+
+pub const HELP_TOGGLE_WIN: &str =
+    "Bật/tắt tiếng Việt: nhấn rồi nhả Ctrl + Shift (không kèm phím khác), hoặc Ctrl + Shift + Space, hoặc bấm biểu tượng V/E ở khay hệ thống.";
+
+pub const HELP_TOGGLE_LINUX: &str =
+    "Bật/tắt tiếng Việt: nhấn rồi nhả Ctrl + Shift (không kèm phím khác), hoặc Ctrl + Shift + Space, hoặc bấm biểu tượng V/E trên thanh IBus/Fcitx5.";
+
+pub const HELP_TOGGLE_MAC: &str =
+    "Bật/tắt tiếng Việt: nhấn rồi nhả Ctrl + Shift (không kèm phím khác), hoặc Ctrl + Shift + Space, hoặc dùng menu TextVN ở thanh menu.";
+
+pub const HELP_TELEX: &str =
+    "Telex: aa=â  aw=ă  ee=ê  oo=ô  ow=ơ  uw=ư  dd=đ;  s f r x j = sắc huyền hỏi ngã nặng;  z = xoá dấu.";
+
+pub const HELP_VNI: &str =
+    "VNI: 1-5 = sắc huyền hỏi ngã nặng;  6 = mũ (â ê ô);  7 = móc (ơ ư);  8 = trăng (ă);  9 = đ;  0 = xoá dấu.";
+
+pub const HELP_QUICK_TELEX: &str = "Quick Telex: cc=ch  gg=gi  kk=kh  nn=ng  qq=qu  pp=ph  tt=th.";
+
+pub const HELP_MACRO: &str =
+    "Gõ tắt: bấm [Gõ tắt & Từ điển...], mỗi dòng ghi  gõ tắt = nội dung; khi gõ, nhập chữ tắt rồi nhấn Tab (hoặc Space) để bung ra.";
+
+pub const HELP_TRAY_WIN: &str =
+    "Ẩn vào khay: đóng cửa sổ này nhưng TextVN vẫn chạy nền (bộ gõ vẫn hoạt động); mở lại từ biểu tượng ở khay. Thoát: tắt hẳn TextVN.";
+
+pub const HELP_MATH_INTRO_WIN: &str =
+    "Math & Science (mặc định TẮT): bật/tắt ở Tùy chọn gõ hoặc chuột phải biểu tượng khay, mục Math & Science.";
+
+pub const HELP_MATH_INTRO_LINUX: &str =
+    "Math & Science (mặc định TẮT): bật/tắt ở Tùy chọn gõ trong cửa sổ này.";
+
+pub const HELP_MATH_INTRO_MAC: &str =
+    "Math & Science (mặc định TẮT): bật/tắt ở Tùy chọn gõ trong Cài đặt, hoặc menu bar.";
+
+pub const HELP_MATH_BODY: &str =
+    "Khi TẮT: gõ Việt/Anh thường 100% không đổi. Khi BẬT: phím leader (phím dấu nháy ngược, cạnh phím số 1) gõ ký hiệu/công thức (leader rồi a = α, leader rồi / = phân số), lệnh gõ tắt ‘\\can’ ‘\\ps’ ‘\\tp’; trong ‘$...$’ hoặc ‘\\text{...}’ tiếng Việt tự treo. Hotkeys: Ctrl+Alt+M (đổi chế độ xuất), Ctrl+Shift+M (sticky math), Ctrl+Alt+V (Smart Paste công thức), Ctrl+Alt+Space (palette). Chi tiết: nút [Math & Science].";
+
+pub const HELP_EMOJI_WIN: &str =
+    "Emoji: Ctrl + Alt + E mở bảng chọn emoji (tìm bằng tiếng Việt có/không dấu hoặc tiếng Anh); gõ :smile: thành 😄. Danh sách đầy đủ mọi emoji và shortcode: nút [Emoji].";
+
+pub const HELP_EMOJI_LINUX: &str =
+    "Emoji: Ctrl + Alt + E mở bảng chọn emoji (tìm bằng tiếng Việt có/không dấu hoặc tiếng Anh); gõ :smile: thành 😄. Danh sách đầy đủ mọi emoji và shortcode: nút [Emoji].";
+
+pub const HELP_EMOJI_MAC: &str =
+    "Emoji: Control + Option + E mở bảng chọn emoji (tìm bằng tiếng Việt có/không dấu hoặc tiếng Anh); gõ :smile: thành 😄. Danh sách đầy đủ mọi emoji và shortcode: nút [Emoji].";
+
+pub const HELP_SETUP_WIN: &str =
+    "Nếu chưa gõ được tiếng Việt (nhất là bản portable hoặc trên Windows 11 Enterprise 23H2/24H2+): bấm nút [Cài & bật TSF] ngay bên dưới để đăng ký lại, kích hoạt bộ gõ và xem nguyên nhân chi tiết từ register.log; sau đó chọn TextVN trong danh sách bộ gõ (Win + Space).";
+
+pub const HELP_SETUP_LINUX: &str =
+    "Nếu chưa gõ được tiếng Việt: thêm TextVN vào danh sách bộ gõ của IBus (ibus-setup) hoặc Fcitx5 (fcitx5-configtool), rồi đăng xuất và đăng nhập lại.";
+
+pub const HELP_SETUP_MAC: &str =
+    "Nếu chưa gõ được tiếng Việt: thêm TextVN trong Cài đặt hệ thống > Bàn phím > Nguồn nhập, rồi đăng xuất và đăng nhập lại.";
+
+pub const HELP_DIAG: &str =
+    "Gặp lỗi (không gõ được dấu, lặp chữ, xung đột bộ gõ cũ...): bấm nút [Chẩn đoán & xuất log] ngay bên dưới — TextVN tự kiểm tra máy và lưu sẵn tệp chẩn đoán an toàn (không chứa chữ bạn gõ) để gửi báo lỗi.";
+
+pub const TIP_CLOSE_WIN: &str =
+    "Đóng cửa sổ này, TextVN VẪN CHẠY nền ở khay hệ thống và bộ gõ vẫn hoạt động. (Nút X và phím Esc cũng làm vậy.)";
+
+pub const TIP_CLOSE_LINUX: &str =
+    "Đóng cửa sổ cài đặt — bộ gõ VẪN CHẠY (IBus/Fcitx5 chạy cùng phiên đăng nhập, không có gì để thoát)";
+
+pub const TIP_CLOSE_MAC: &str =
+    "Đóng cửa sổ cài đặt — TextVN VẪN CHẠY ở menu bar. Chọn Thoát TextVN trong menu bar để tắt hẳn.";
+
+pub const TIP_EXIT_WIN: &str =
+    "Tắt hẳn TextVN, kể cả biểu tượng ở khay. Muốn giữ bộ gõ chạy nền thì bấm Ẩn vào khay.";
+
+pub const TIP_DIAG: &str =
+    "Kiểm tra lỗi, xung đột bộ gõ và lưu sẵn tệp ZIP chẩn đoán an toàn (không chứa chữ bạn gõ)";
+
+pub const TIP_MATH_GUIDE: &str = "Xem hướng dẫn gõ ký hiệu và công thức";
+
+pub const TIP_EMOJI_GUIDE: &str =
+    "Xem toàn bộ emoji và shortcode (bảng chọn Ctrl+Alt+E, gõ :smile:)";
+
+pub const TIP_DISCUSS: &str = "Mở diễn đàn hỏi đáp trên GitHub";
+
+pub const TIP_REPORT: &str = "Mở trang gửi báo cáo sự cố trên GitHub";
+
+pub const CONFIRM_CLEAR_BODY: &str =
+    "Xóa toàn bộ từ, cặp sửa và số liệu Dream RSI đã học trên máy này? Việc này không hoàn tác được. Gõ tắt và từ điển EN của bạn được giữ nguyên.";
+
+pub const RSI_LINE: &str =
+    "Đã học: {words} từ · {corrections} cặp sửa  |  Dream RSI: tiết kiệm {pct}% số phím ({chars} ký tự)";
+
+pub const RSI_SEL_SUFFIX: &str = " · SEL: {fixes} lỗi đã sửa";
+
+pub const ERR_SAVE_CONFIG_TITLE: &str = "Không thể lưu cấu hình TextVN";
+
+pub const ERR_SAVE_CONFIG_WIN: &str =
+    "Thay đổi chưa được áp dụng. Kiểm tra dung lượng đĩa và quyền thư mục AppData rồi thử lại.";
+
+pub const ERR_SAVE_CONFIG_LINUX: &str =
+    "Không ghi được cấu hình vào:\n{path}\n\nKiểm tra quyền ghi thư mục ~/.config/TextVN.";
+
+pub const HINT_MACROS: &str =
+    "Mỗi dòng một mục: gõ tắt = nội dung (ví dụ: hd = hợp đồng).\nDòng bắt đầu bằng # là ghi chú. \\n trong nội dung = xuống dòng. Tối đa 64 ký tự.";
+
+pub const HINT_ENGLISH_WORDS: &str =
+    "Mỗi dòng một từ tiếng Anh bạn muốn TextVN GIỮ NGUYÊN (ví dụ: text, list, cowork).\nDòng bắt đầu bằng # là ghi chú. Chỉ chữ cái a–z, tối đa 15 ký tự.";
+
+pub const HINT_ENGLISH_WORDS_MAC: &str =
+    "Mỗi mục là một từ bạn muốn TextVN giữ nguyên (ví dụ: text, list, cowork).";
+
+pub const MENU_STATE_ON: &str = "{name} (Đang bật)";
+
+pub const MENU_STATE_OFF: &str = "{name} (Đang tắt)";
+
+pub const MENU_TOGGLE_VI: &str = "Bật gõ tiếng Việt";
+
+pub const MENU_DIACRITIC: &str = "Kiểu bỏ dấu";
+
+pub const MENU_VI_FOR_APP: &str = "Bật tiếng Việt cho {app}";
+
+pub const MENU_VI_FOR_APP_GLOBAL_OFF: &str = "Bật tiếng Việt cho {app} (đang tắt toàn cục)";
+
+pub const MENU_CHARSET: &str = "Bảng mã";
+
+pub const LANG_VI: &str = "Tiếng Việt";
+
+pub const LANG_EN: &str = "Tiếng Anh";
+
+pub const MENU_TOGGLE_TIP_LINUX: &str = "Bật/tắt tiếng Việt (Ctrl+Shift hoặc Ctrl+Shift+Space)";
+
+pub const MENU_SETTINGS_LINUX: &str = "Cài đặt TextVN…";
+
+pub const TIP_SETTINGS_LINUX: &str = "Mở bảng điều khiển TextVN";
+
+pub const TIP_EMOJI_BROWSER_LINUX: &str = "Mở toàn bộ emoji theo nhóm (10×7) + khung chi tiết";
+
+pub const TIP_MODE_VI_LINUX: &str = "Tiếng Việt (bấm để tắt)";
+
+pub const TIP_MODE_EN_LINUX: &str = "Tiếng Anh (bấm để bật)";
+
+pub const MENU_QUIT: &str = "Thoát TextVN";
+
+pub const MENU_HEALTH_WIN: &str = "Sức khỏe / Trạng thái";
+
+pub const MENU_HEALTH_MAC: &str = "Sức khỏe hệ thống...";
+
+pub const MENU_CLIENTS: &str = "Clients kết nối: {n}";
+
+pub const MENU_VERSION: &str = "Phiên bản: {version}";
+
+pub const MENU_EMOJI_PICKER_WIN: &str = "Bảng Emoji (Ctrl+Alt+E)";
+
+pub const MENU_EMOJI_BROWSER: &str = "Bảng Emoji đầy đủ...";
+
+pub const TIP_TRAY_VI_WIN: &str = "TextVN - Tiếng Việt [V] (Tím)";
+
+pub const TIP_TRAY_EN_WIN: &str = "TextVN - English [E] (Xanh)";
+
+pub const DIAG_PRIVACY_NOTE: &str =
+    "Tệp đã tự động ẩn tên người dùng và KHÔNG chứa nội dung bạn gõ.";
+
+pub const DIAG_ATTACH_REPORT: &str = "Hãy đính kèm tệp này khi mở báo lỗi tại:\n{url}";
+
+pub const DIAG_HIGHLIGHTS_TITLE: &str = "Phát hiện nhanh trên máy:";
+
+pub const DIAG_SUMMARY_TITLE: &str =
+    "TextVN {version} ({os}) — tóm tắt chẩn đoán (đã ẩn tên người dùng, không chứa nội dung gõ)";
+
+pub const DIAG_SUMMARY_ATTACHMENT: &str = "Tệp đính kèm: {file}";
+
+pub const DIAG_SUMMARY_NONE: &str = "Phát hiện: không có cảnh báo/lỗi.";
+
+pub const DIAG_SUMMARY_FINDINGS: &str = "Phát hiện:";
+
+pub const DIAG_SUMMARY_COPIED_BODY: &str =
+    "Đã chép tóm tắt (đã ẩn tên người dùng) vào clipboard — dán vào ô mô tả khi mở báo lỗi, rồi kéo thả tệp chẩn đoán vào.";
+
+pub const EMOJI_SEARCH_HINT: &str = "🔍 Gõ tìm emoji (cười, tim, fire, ok...)";
+
+pub const EMOJI_FOOTER_ITEM: &str = ":{code}:  ·  Enter chèn · Tab đổi nhóm · Esc đóng";
+
+pub const EMOJI_FOOTER_DEFAULT: &str = "Enter chèn · 1-9 chọn nhanh · Tab đổi nhóm · Esc đóng";
+
+pub const EMOJI_NONE: &str = "Không tìm thấy emoji  ·  Esc đóng";
+
+pub const EMOJI_FOOTER_CLICK_ITEM: &str = ":{code}:  ·  Click chèn · Chuột phải đóng";
+
+pub const EMOJI_FOOTER_CLICK_DEFAULT: &str = "Bảng Emoji TextVN  ·  Click chèn · Chuột phải đóng";
+
+pub const EMOJI_COPIED: &str = "Đã chép {glyph} — dán bằng {paste}";
+
+pub const EMOJI_SEARCH_IDLE_WIN: &str = "Emoji (Esc đóng)";
+
+pub const MACRO_END_SPACE: &str = "Kết thúc bằng Space";
+
+pub const MACRO_END_TAB: &str = "Kết thúc bằng Tab";
+
+pub const CHK_AUTOSTART_WIN: &str = "Khởi động cùng Windows";
+
+pub const CHK_AUTOSTART_MAC: &str = "Khởi động cùng OS";
+
+pub const ERR_AUTOSTART_MAC: &str = "Không đổi được 'Khởi động cùng OS'";
+
+pub const OVERLAY_REPEAT_WORD: &str = "Lặp từ";
+
+pub const OVERLAY_FIX_ALL: &str = "Sửa tất cả";
+
+pub const ASSIST_TITLE_GRAMMAR: &str = "Lỗi ngữ pháp";
+
+pub const ASSIST_TITLE_SPELL_GRAMMAR: &str = "Lỗi chính tả / ngữ pháp";
+
+pub const ASSIST_POPUP_TITLE: &str = "TextVN — Trợ lý ngữ pháp";
+
+pub const ASSIST_KEYS_HINT: &str = "↑/↓ chọn lỗi · Enter sửa · Alt+1…3 gợi ý · Esc đóng";
+
+pub const ASSIST_KEYS_HINT_ALL: &str =
+    "Ctrl+Space sửa hết · Alt+1…3 áp gợi ý · Ctrl+Shift+G chọn · Esc đóng";
+
+pub const MACRO_INVALID_TITLE: &str = "Gõ tắt không hợp lệ";
+
+pub const MENU_SIMPLE_TELEX: &str = "Simple Telex";
+
+pub const MENU_UNINSTALL_WIN: &str = "Gỡ TextVN";
+
+pub const ERR_SAVE_CONFIG_MENU: &str = "Không lưu được cấu hình — giữ nguyên trạng thái cũ";
+
+pub const TOAST_MATH_ON: &str = "Đã bật Math & Science";
+
+pub const TOAST_MATH_OFF: &str = "Đã tắt Math & Science";
+
+pub const TOAST_ASSIST_ON: &str = "Đã bật Trợ lý ngữ pháp";
+
+pub const TOAST_ASSIST_OFF: &str = "Đã tắt Trợ lý ngữ pháp";
+
+pub const MENU_HOOK_ON_WIN: &str = "Bật chế độ tương thích (Hook; phiên này)";
+
+pub const MENU_HOOK_NEEDS_PKG_WIN: &str = "Chế độ tương thích (cần gói Compatibility)";
+
+pub const ERR_CLIPBOARD_BUSY_WIN: &str = "Clipboard đang bị ứng dụng khác giữ — thử lại sau.";
+
+pub const ERR_COPY_FAILED_WIN: &str = "Không copy được";
+
+pub const ERR_REGISTER_TSF_TITLE_WIN: &str = "Không thể đăng ký TextVN TSF";
+
+pub const ERR_THREAD_WIN: &str =
+    "Không khởi tạo được luồng nền. Vui lòng chạy thủ công: textvn-cli doctor --export auto";
+
+pub const MSG_EXPORTING_DIAG_WIN: &str = "Đang xuất log chẩn đoán";
+
+pub const MSG_INSTALLING_TSF_WIN: &str = "Đang cài & bật TSF";
+
+pub const MSG_DIAG_BUSY_WIN: &str = "TextVN đang tạo tệp chẩn đoán ở nền. Vui lòng đợi vài giây.";
+
+pub const MSG_TSF_BUSY_WIN: &str =
+    "TextVN đang thực hiện đăng ký TSF ở nền. Vui lòng đợi vài giây để xem kết quả.";
+
+pub const ERR_SPAWN_CLI_WIN: &str =
+    "Không tạo được tiến trình nền để chạy textvn-cli. Thử lại sau.";
+
+pub const ERR_TSF_DLL_MISSING_WIN: &str = "Không tìm thấy textvn-tsf.dll";
+
+pub const ERR_EXE_DIR_WIN: &str = "Không xác định được thư mục chứa TextVN.exe.";
+
+pub const TSF_PROFILE_ADD_FAILED_WIN: &str = "không thêm được TextVN vào danh sách bàn phím";
+
+pub const TSF_POST_CHECK_FAILED_WIN: &str = "hậu kiểm đăng ký TSF không đạt";
+
+pub const TSF_MANUAL_REGISTER_WIN: &str = "đăng ký TSF thủ công";
+
+pub const TBL_MACROS_MAC: &str = "Bảng gõ tắt";
+
+pub const CHK_RUN_IN_MENUBAR_MAC: &str = "Chạy ngầm trong menu bar";
+
+pub const HEALTH_NOT_GRANTED_MAC: &str = "Chưa cấp";
+
+pub const HEALTH_GRANTED_MAC: &str = "Đã cấp";
+
+pub const HEALTH_NOT_ACTIVATED_MAC: &str = "Chưa kích hoạt";
+
+pub const HEALTH_RUNNING_MAC: &str = "Đang chạy (Online)";
+
+pub const HEALTH_ENABLED_MAC: &str = "Đã bật";
+
+pub const HEALTH_NO_PROCESS_MAC: &str = "không thấy tiến trình";
+
+pub const BTN_AGREE_MAC: &str = "Đồng ý";
+
+pub const MENU_UNINSTALL_DOTS_MAC: &str = "Gỡ cài đặt TextVN...";
+
+pub const CHK_NON_PREEDIT_MAC: &str = "Gõ không gạch chân (Non-preedit)";
+
+pub const TITLE_UNINSTALL_CANCELLED_MAC: &str = "Chưa gỡ TextVN";
+
+pub const TITLE_UNINSTALL_INCOMPLETE_MAC: &str = "Gỡ TextVN chưa trọn vẹn";
+
+pub const TITLE_UNINSTALLED_MAC: &str = "Đã gỡ TextVN";
+
+pub const TITLE_UNINSTALL_FAILED_MAC: &str = "Không gỡ được TextVN";
+
+pub const BTN_EXPAND_MAC: &str = "Mở rộng >>";
+
+pub const BTN_COLLAPSE_MAC: &str = "<< Thu nhỏ";
+
+pub const TIP_TOGGLE_PANEL_MAC: &str = "Thu nhỏ/mở rộng bảng tuỳ chọn";
+
+pub const LBL_ACCESSIBILITY_MAC: &str = "Quyền Accessibility";
+
+pub const TITLE_HEALTH_MAC: &str = "Sức khỏe hệ thống TextVN";
+
+pub const BTN_ADD: &str = "Thêm";
+
+pub const BTN_ADD_ENGLISH_WORD_MAC: &str = "Thêm từ tiếng Anh";
+
+pub const LBL_ENGLISH_DICT_MAC: &str = "Từ điển tiếng Anh";
+
+pub const LBL_MACRO_TRIGGER_MAC: &str = "Từ gõ tắt";
+
+pub const LBL_MACRO_EXPAND_MAC: &str = "Cụm từ thay thế";
+
+pub const EMOJI_SEARCH_PLACEHOLDER_MAC: &str = "Tìm emoji (VI/EN)...";
 
 pub const METHOD_VALUES: [&str; 4] = ["telex", "vni", "viqr", "simple_telex"];
 
