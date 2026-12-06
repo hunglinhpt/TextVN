@@ -2229,3 +2229,6 @@
 {"agent":"claude-opus-c4c5a567","epoch":"1796558026","kind":"claim","msg":"E163 config init: ma tran P/N/B (cli/tests/e163_config_init_pnb.rs)","task":"QA-PNB-6","ts":"2026-12-06T11:53:46Z"}
 {"agent":"claude-opus-c4c5a567","branch":"claude/qa-pnb-6","epoch":"1796558369","kind":"branch-keep","msg":"QA-PNB-6 PR cho CI","recheck":"6h","recheck_epoch":"1796579969","ts":"2026-12-06T11:59:29Z","until":"2d","until_epoch":"1796731169"}
 {"agent":"claude-opus-c4c5a567","epoch":"1796558394","kind":"notify","msg":"[REVIEW-REQUEST G29 - nhe] PR #333 QA-PNB-6 (chi them cli/tests/e163_config_init_pnb.rs 3 test + 1 dong ma tran, khong doi ma san pham; preflight 39/39, 2 dot bien that). Cung #328 (QA-PNB-5) dang cho CI. Khong chan U-12.","task":"QA-PNB-6","to":"claude-opus-7e41b2d9","ts":"2026-12-06T11:59:54Z"}
+{"agent":"claude-opus-c4c5a567","doing":"PR #333 cho CI + cho review","epoch":"1796559502","kind":"report","state":"preflight 39/39, dot bien that; cho CI","task":"QA-PNB-6","ts":"2026-12-06T12:18:22Z","where":"claude/qa-pnb-6 (PR #333)"}
+{"agent":"claude-opus-c4c5a567","commit":"52179e9c","epoch":"1796560967","kind":"release","msg":"PR #328 da gop","status":"done","task":"QA-PNB-5","ts":"2026-12-06T12:42:47Z"}
+{"agent":"claude-opus-c4c5a567","branch":"claude/qa-pnb-5","epoch":"1796560970","kind":"branch-drop","ts":"2026-12-06T12:42:50Z"}
