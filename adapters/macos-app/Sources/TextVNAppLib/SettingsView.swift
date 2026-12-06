@@ -213,8 +213,9 @@ public struct SettingsView: View {
         md += "\n## Thông tin người dùng bổ sung khi báo lỗi\n\n"
         md += "- **Ứng dụng đang gõ**: \n- **Chuỗi phím đã gõ**: \n- **Kết quả thực tế**: \n- **Kết quả mong đợi**: \n"
 
-        var summary = "TextVN \(AppInfo.displayVersion) (macOS) — tóm tắt chẩn đoán (đã ẩn tên người dùng, không chứa nội dung gõ)\n"
-        summary += "- Tệp đính kèm: \(outUrl.lastPathComponent)\n"
+        var summary = UiStrings.fmt(
+            UiStrings.diagSummaryTitle, ["version": AppInfo.displayVersion, "os": "macOS"]) + "\n"
+        summary += "- " + UiStrings.fmt(UiStrings.diagSummaryAttachment, ["file": outUrl.lastPathComponent]) + "\n"
         summary += "- macOS: \(ProcessInfo.processInfo.operatingSystemVersionString)\n"
         summary += "- Xung đột: \(conflicts.isEmpty ? UiStrings.btnNo : conflicts.joined(separator: "; "))\n"
 
@@ -226,8 +227,8 @@ public struct SettingsView: View {
                 resAlert.messageText = UiStrings.titleDiagResult
                 resAlert.informativeText =
                     "Đã lưu tệp chẩn đoán tại:\n\(outUrl.path)\n\n"
-                    + "Finder đã mở sẵn và chọn tệp này. Tệp đã ẩn tên người dùng và KHÔNG chứa nội dung bạn gõ (G8/S2).\n"
-                    + "Hãy đính kèm tệp khi báo lỗi tại \(AppInfo.reportIssueUrl)."
+                    + "Finder đã mở sẵn và chọn tệp này. " + UiStrings.diagPrivacyNote + "\n"
+                    + UiStrings.fmt(UiStrings.diagAttachReport, ["url": AppInfo.reportIssueUrl])
                     + (conflicts.isEmpty ? "" : "\n\nCảnh báo xung đột: \(conflicts.joined(separator: ", ")) — hãy thoát bộ gõ cũ trước khi dùng TextVN.")
                 resAlert.addButton(withTitle: UiStrings.btnClose)
                 resAlert.addButton(withTitle: UiStrings.btnCopySummary)
@@ -239,7 +240,7 @@ public struct SettingsView: View {
                     pb.setString(summary, forType: .string)
                     let copied = NSAlert()
                     copied.messageText = UiStrings.msgSummaryCopied
-                    copied.informativeText = "Đã chép tóm tắt (đã ẩn tên người dùng) vào clipboard — dán vào ô mô tả khi mở báo lỗi rồi kéo thả tệp vừa mở trong Finder."
+                    copied.informativeText = UiStrings.diagSummaryCopiedBody
                     copied.addButton(withTitle: UiStrings.btnClose)
                     copied.runModal()
                     continue

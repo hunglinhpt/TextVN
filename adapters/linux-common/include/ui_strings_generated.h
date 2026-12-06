@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // == GENERATED FILE — KHÔNG SỬA TAY ==
-// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0x0acec6c58b80f455) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
+// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0x6ae614f6d66b8ead) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
 // Đổi chữ/cài đặt: sửa nguồn TOML rồi chạy lại `cargo xtask gen-ui`; `cargo xtask check-ui` (CI) fail nếu lệch.
 /* Chữ UI & mô hình cài đặt dùng chung Windows/Linux/macOS (G22). Macro chuỗi/giá trị
  * (vd `TV_UI_ABOUT_TAGLINE "\n\n" TV_UI_ABOUT_DETAILS_0`) — không thêm tệp .c vào build. */
@@ -368,6 +368,22 @@ static inline size_t tv_ui_fmt(char *out, size_t cap, const char *tpl, ...) {
 #define TV_UI_TIP_TRAY_VI_WIN "TextVN - Tiếng Việt [V] (Tím)"
 
 #define TV_UI_TIP_TRAY_EN_WIN "TextVN - English [E] (Xanh)"
+
+#define TV_UI_DIAG_PRIVACY_NOTE "Tệp đã tự động ẩn tên người dùng và KHÔNG chứa nội dung bạn gõ."
+
+#define TV_UI_DIAG_ATTACH_REPORT "Hãy đính kèm tệp này khi mở báo lỗi tại:\n{url}"
+
+#define TV_UI_DIAG_HIGHLIGHTS_TITLE "Phát hiện nhanh trên máy:"
+
+#define TV_UI_DIAG_SUMMARY_TITLE "TextVN {version} ({os}) — tóm tắt chẩn đoán (đã ẩn tên người dùng, không chứa nội dung gõ)"
+
+#define TV_UI_DIAG_SUMMARY_ATTACHMENT "Tệp đính kèm: {file}"
+
+#define TV_UI_DIAG_SUMMARY_NONE "Phát hiện: không có cảnh báo/lỗi."
+
+#define TV_UI_DIAG_SUMMARY_FINDINGS "Phát hiện:"
+
+#define TV_UI_DIAG_SUMMARY_COPIED_BODY "Đã chép tóm tắt (đã ẩn tên người dùng) vào clipboard — dán vào ô mô tả khi mở báo lỗi, rồi kéo thả tệp chẩn đoán vào."
 
 #define TV_UI_METHOD_VALUES_COUNT 4
 #define TV_UI_METHOD_VALUES_0 "telex"

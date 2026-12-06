@@ -756,3 +756,37 @@ vi = "TextVN - Tiếng Việt [V] (Tím)"
 [[string]]
 id = "tip_tray_en_win"
 vi = "TextVN - English [E] (Xanh)"
+
+# --- U-5: chẩn đoán ---
+
+[[string]]
+id = "diag_privacy_note"
+vi = "Tệp đã tự động ẩn tên người dùng và KHÔNG chứa nội dung bạn gõ."
+
+[[string]]
+id = "diag_attach_report"
+vi = "Hãy đính kèm tệp này khi mở báo lỗi tại:\n{url}"
+
+[[string]]
+id = "diag_highlights_title"
+vi = "Phát hiện nhanh trên máy:"
+
+[[string]]
+id = "diag_summary_title"
+vi = "TextVN {version} ({os}) — tóm tắt chẩn đoán (đã ẩn tên người dùng, không chứa nội dung gõ)"
+
+[[string]]
+id = "diag_summary_attachment"
+vi = "Tệp đính kèm: {file}"
+
+[[string]]
+id = "diag_summary_none"
+vi = "Phát hiện: không có cảnh báo/lỗi."
+
+[[string]]
+id = "diag_summary_findings"
+vi = "Phát hiện:"
+
+[[string]]
+id = "diag_summary_copied_body"
+vi = "Đã chép tóm tắt (đã ẩn tên người dùng) vào clipboard — dán vào ô mô tả khi mở báo lỗi, rồi kéo thả tệp chẩn đoán vào."

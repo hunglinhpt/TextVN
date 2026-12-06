@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // == GENERATED FILE — KHÔNG SỬA TAY ==
-// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0x0acec6c58b80f455) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
+// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0x6ae614f6d66b8ead) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
 // Đổi chữ/cài đặt: sửa nguồn TOML rồi chạy lại `cargo xtask gen-ui`; `cargo xtask check-ui` (CI) fail nếu lệch.
 //! Chữ UI & mô hình cài đặt dùng chung Windows/Linux/macOS (G22) — chỉ NỘI DUNG; vẽ UI vẫn native.
 #![allow(dead_code)]
@@ -365,6 +365,25 @@ pub const MENU_EMOJI_BROWSER: &str = "Bảng Emoji đầy đủ...";
 pub const TIP_TRAY_VI_WIN: &str = "TextVN - Tiếng Việt [V] (Tím)";
 
 pub const TIP_TRAY_EN_WIN: &str = "TextVN - English [E] (Xanh)";
+
+pub const DIAG_PRIVACY_NOTE: &str =
+    "Tệp đã tự động ẩn tên người dùng và KHÔNG chứa nội dung bạn gõ.";
+
+pub const DIAG_ATTACH_REPORT: &str = "Hãy đính kèm tệp này khi mở báo lỗi tại:\n{url}";
+
+pub const DIAG_HIGHLIGHTS_TITLE: &str = "Phát hiện nhanh trên máy:";
+
+pub const DIAG_SUMMARY_TITLE: &str =
+    "TextVN {version} ({os}) — tóm tắt chẩn đoán (đã ẩn tên người dùng, không chứa nội dung gõ)";
+
+pub const DIAG_SUMMARY_ATTACHMENT: &str = "Tệp đính kèm: {file}";
+
+pub const DIAG_SUMMARY_NONE: &str = "Phát hiện: không có cảnh báo/lỗi.";
+
+pub const DIAG_SUMMARY_FINDINGS: &str = "Phát hiện:";
+
+pub const DIAG_SUMMARY_COPIED_BODY: &str =
+    "Đã chép tóm tắt (đã ẩn tên người dùng) vào clipboard — dán vào ô mô tả khi mở báo lỗi, rồi kéo thả tệp chẩn đoán vào.";
 
 pub const METHOD_VALUES: [&str; 4] = ["telex", "vni", "viqr", "simple_telex"];
 

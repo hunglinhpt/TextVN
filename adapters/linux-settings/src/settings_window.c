@@ -229,11 +229,9 @@ static gpointer diag_export_thread(gpointer data) {
             g_free(zip_path);
 
             GString *msg = g_string_new("");
-            g_string_append_printf(
-                msg,
-                "%s\n\nTệp ZIP đã tự động ẩn tên người dùng và KHÔNG chứa nội dung bạn gõ (G8/S2).\n"
-                "Hãy đính kèm tệp ZIP này khi bấm [Mở trang báo lỗi] tại:\n%s",
-                line, tv_issues_url);
+            char attach[512];
+            tv_ui_fmt(attach, sizeof(attach), TV_UI_DIAG_ATTACH_REPORT, "url", tv_issues_url, NULL);
+            g_string_append_printf(msg, "%s\n\n" TV_UI_DIAG_PRIVACY_NOTE "\n%s", line, attach);
             /* Trích tối đa 8 phát hiện chính ([LỖI]/[CẢNH BÁO]/→ Gợi ý:) để người dùng thấy ngay. */
             char **lines = g_strsplit(out_str, "\n", -1);
             int added = 0;
@@ -242,7 +240,7 @@ static gpointer diag_export_thread(gpointer data) {
                 if (g_str_has_prefix(tr, TV_UI_DIAG_TAG_ERROR) || g_str_has_prefix(tr, TV_UI_DIAG_TAG_WARNING) ||
                     g_str_has_prefix(tr, TV_UI_DIAG_TAG_HINT) || g_str_has_prefix(tr, "conflicts")) {
                     if (added == 0) {
-                        g_string_append(msg, "\n\nPhát hiện nhanh trên máy:\n");
+                        g_string_append(msg, "\n\n" TV_UI_DIAG_HIGHLIGHTS_TITLE "\n");
                     }
                     g_string_append_printf(msg, "  %s\n", tr);
                     added++;

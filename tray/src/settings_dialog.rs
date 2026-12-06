@@ -2385,11 +2385,19 @@ fn run_diag_export_cli() -> std::result::Result<DiagExportSuccess, String> {
             }
         }
         let mut msg = format!(
-            "{line}\r\n\r\nTệp ZIP đã tự động ẩn tên người dùng và KHÔNG chứa nội dung bạn gõ (G8/S2).\r\n\
-             Hãy đính kèm tệp ZIP này khi mở báo lỗi tại:\r\n{REPORT_ISSUE_URL}"
-        );
+            "{line}\n\n{}\n{}",
+            crate::ui_strings_generated::DIAG_PRIVACY_NOTE,
+            crate::ui_strings_generated::ui_fmt(
+                crate::ui_strings_generated::DIAG_ATTACH_REPORT,
+                &[("url", REPORT_ISSUE_URL)]
+            )
+        )
+        .replace('\n', "\r\n");
         if !highlights.is_empty() {
-            msg.push_str("\r\n\r\nPhát hiện nhanh trên máy:\r\n");
+            msg.push_str(&format!(
+                "\r\n\r\n{}\r\n",
+                crate::ui_strings_generated::DIAG_HIGHLIGHTS_TITLE
+            ));
             for h in highlights.iter().take(10) {
                 msg.push_str("  ");
                 msg.push_str(h);
@@ -2537,7 +2545,7 @@ fn present_diag_export_success(owner: HWND, msg: &str, summary: &str, zip_path: 
                     show_information(
                         owner,
                         crate::ui_strings_generated::MSG_SUMMARY_COPIED,
-                        "Đã chép tóm tắt (đã ẩn tên người dùng) vào clipboard — dán vào ô mô tả khi mở báo lỗi, rồi kéo thả tệp ZIP vào.",
+                        crate::ui_strings_generated::DIAG_SUMMARY_COPIED_BODY,
                     );
                 } else {
                     show_information(
