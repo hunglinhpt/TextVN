@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // == GENERATED FILE — KHÔNG SỬA TAY ==
-// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0x7417e4e03ebfb418) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
+// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0x6c1ac62f640a4314) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
 // Đổi chữ/cài đặt: sửa nguồn TOML rồi chạy lại `cargo xtask gen-ui`; `cargo xtask check-ui` (CI) fail nếu lệch.
 /* Chữ UI & mô hình cài đặt dùng chung Windows/Linux/macOS (G22). Macro chuỗi/giá trị
  * (vd `TV_UI_ABOUT_TAGLINE "\n\n" TV_UI_ABOUT_DETAILS_0`) — không thêm tệp .c vào build. */
@@ -524,6 +524,46 @@ static inline size_t tv_ui_fmt(char *out, size_t cap, const char *tpl, ...) {
 #define TV_UI_LBL_MACRO_EXPAND_MAC "Cụm từ thay thế"
 
 #define TV_UI_EMOJI_SEARCH_PLACEHOLDER_MAC "Tìm emoji (VI/EN)..."
+
+#define TV_UI_TSF_OK_TITLE_WIN "Đã cài & bật TextVN TSF"
+
+#define TV_UI_TSF_OK_BODY_WIN "TextVN TSF đã đăng ký và kích hoạt thành công (chế độ tiếng Việt [V]).\n\nNếu ứng dụng đang mở sẵn chưa nhận bộ gõ, hãy nhấn Win + Space chọn TextVN hoặc mở lại ứng dụng đó."
+
+#define TV_UI_TSF_MANUAL_TITLE_WIN "TextVN TSF đã đăng ký HKCU nhưng chưa kích hoạt được"
+
+#define TV_UI_TSF_STORE_REFUSED_WIN "Bản cài qua Microsoft Store không đăng ký TSF trực tiếp từ container gói.\nHãy dùng Win + Space chọn TextVN, hoặc cài bằng TextVN-setup-*-windows-x64-machine.exe."
+
+#define TV_UI_TSF_EXE_UNKNOWN_WIN "Không xác định được thư mục cài đặt (current_exe lỗi). Hãy mở TextVN từ đúng thư mục đã cài/giải nén."
+
+#define TV_UI_TSF_CLI_MISSING_WIN "Thiếu textvn-cli.exe cạnh TextVN.exe ({path}).\n\nGói cài/portable bị thiếu tệp — hãy tải lại gói đầy đủ rồi bấm [Cài & bật TSF] lại."
+
+#define TV_UI_TSF_DLL_MISSING_WIN "Thiếu textvn-tsf.dll cạnh TextVN.exe ({dir}).\n\nGói cài/portable bị thiếu tệp — hãy giải nén đầy đủ cả thư mục zip (không chỉ kéo riêng TextVN.exe) rồi thử lại."
+
+#define TV_UI_TSF_CLI_RUN_FAILED_WIN "Không chạy được textvn-cli.exe: {err}\n\nTrên Windows 11 Enterprise / SmartScreen: nếu bạn vừa tải gói .zip từ Internet, hãy bấm chuột phải vào tệp .zip → Properties → tích Unblock rồi giải nén lại (hoặc chạy PowerShell: Unblock-File -Path .\\* trong thư mục portable)."
+
+#define TV_UI_TSF_REGISTER_FAILED_WIN "textvn-cli register thất bại (exit code {code}).\n"
+
+#define TV_UI_TSF_ACTIVATE_FAILED_WIN "TextVN đã ghi cấu hình TSF cho tài khoản hiện tại (HKCU), nhưng Windows từ chối kích hoạt tự động (ActivateProfile thất bại — giới hạn thường gặp trên Windows 11 Enterprise 23H2 / 24H2+ đối với bản portable chưa đăng ký phạm vi máy).\n\nCách xử lý:\n1. Thử nhấn Win + Space xem có mục Vietnamese — TextVN để chọn thủ công không.\n2. Nếu giải nén từ tệp .zip tải trên mạng, đảm bảo tệp DLL không bị chặn Zone.Identifier (Properties → Unblock tệp .zip trước khi giải nén, hoặc mở PowerShell chạy Unblock-File).\n3. Khuyên dùng trên Windows 11 Enterprise 23H2/24H2+: cài bộ cài phạm vi máy TextVN-setup-*-windows-x64-machine.exe (cài vào Program Files, đăng ký HKLM một lần là gõ được ngay)."
+
+#define TV_UI_TSF_LOG_DETAIL_WIN "\n\nChi tiết từ register.log:\n"
+
+#define TV_UI_TSF_LOG_UNREADABLE_WIN "\n\nKhông đọc được register.log (file trống/thiếu quyền)."
+
+#define TV_UI_TSF_LOG_FULL_WIN "\n\nLog đầy đủ: {path}"
+
+#define TV_UI_TSF_LOG_NO_APPDATA_WIN "\n\nKhông xác định được %LOCALAPPDATA% để đọc register.log."
+
+#define TV_UI_TSF_ADVICE_ADMIN_WIN "Windows yêu cầu quyền Administrator để đăng ký profile TSF ở phạm vi máy. Hãy dùng bộ cài TextVN-setup-*-windows-x64-machine.exe (cài vào Program Files); không nâng quyền trực tiếp cho file trong thư mục portable."
+
+#define TV_UI_TSF_ADVICE_HKLM_WIN "Windows (thường gặp trên Windows 11 Enterprise 23H2/24H2+) từ chối thêm bộ gõ chỉ đăng ký per-user (HKCU) vào danh sách bàn phím.\nHãy cài bằng bộ cài cho mọi người dùng TextVN-setup-*-windows-x64-machine.exe (cài vào Program Files, đăng ký HKLM một lần là gõ được ngay)."
+
+#define TV_UI_TSF_ADVICE_NOT_RECOGNIZED_WIN "Đã ghi được HKCU nhưng Windows chưa nhận profile TSF; đây không phải lỗi quyền ghi HKCU. Hãy cài bằng bộ cài TextVN-setup-*-windows-x64-machine.exe (đăng ký machine một lần rồi bật cho tài khoản hiện tại). Không chạy textvn-cli.exe trong thư mục portable với quyền Administrator."
+
+#define TV_UI_TSF_ADVICE_DENIED_WIN "Windows từ chối ghi HKCU\\Software\\Classes\\CLSID cho tài khoản hiện tại.\nKiểm tra quyền tài khoản và chính sách bảo mật doanh nghiệp, sau đó mở Hướng dẫn › [Cài & bật TSF] thử lại."
+
+#define TV_UI_TSF_ADVICE_DLL_WIN "Thiếu textvn-tsf.dll cạnh textvn-cli.exe.\nHãy cài lại bằng installer hoặc giải nén lại đầy đủ cả gói portable rồi thử lại."
+
+#define TV_UI_TSF_ADVICE_DEFAULT_WIN "Xem register.log (đường dẫn ở trên) để biết bước thất bại; nếu đang dùng bản portable trên Windows 11 Enterprise 23H2/24H2+, hãy thử bộ cài TextVN-setup-*-windows-x64-machine.exe hoặc gửi kèm file log này khi báo lỗi."
 
 #define TV_UI_METHOD_VALUES_COUNT 4
 #define TV_UI_METHOD_VALUES_0 "telex"

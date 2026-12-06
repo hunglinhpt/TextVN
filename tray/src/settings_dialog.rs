@@ -2691,15 +2691,14 @@ fn handle_tsf_setup_done(owner: HWND) {
                 crate::notify_tray_state_changed();
             }
             show_msg(
-                "Đã cài & bật TextVN TSF",
-                "TextVN TSF đã đăng ký và kích hoạt thành công (chế độ tiếng Việt [V]).\r\n\r\n\
-Nếu ứng dụng đang mở sẵn chưa nhận bộ gõ, hãy nhấn Win + Space chọn TextVN hoặc mở lại ứng dụng đó.",
+                crate::ui_strings_generated::TSF_OK_TITLE_WIN,
+                crate::ui_strings_generated::TSF_OK_BODY_WIN,
                 MB_OK | MB_ICONINFORMATION,
             );
         }
         TsfSetupOutcome::RegisteredNeedsManualActivate(detail) => {
             show_msg(
-                "TextVN TSF đã đăng ký HKCU nhưng chưa kích hoạt được",
+                crate::ui_strings_generated::TSF_MANUAL_TITLE_WIN,
                 &detail,
                 MB_OK | MB_ICONWARNING,
             );
@@ -2718,16 +2717,12 @@ Nếu ứng dụng đang mở sẵn chưa nhận bộ gõ, hãy nhấn Win + Spa
 fn register_and_activate_tsf() -> TsfSetupOutcome {
     if crate::store_win::refuse_if_packaged(crate::ui_strings_generated::TSF_MANUAL_REGISTER_WIN) {
         return TsfSetupOutcome::Failed(
-            "Bản cài qua Microsoft Store không đăng ký TSF trực tiếp từ container gói.\r\n\
-             Hãy dùng Win + Space chọn TextVN, hoặc cài bằng TextVN-setup-*-windows-x64-machine.exe."
-                .to_string(),
+            crate::ui_strings_generated::TSF_STORE_REFUSED_WIN.to_string(),
         );
     }
     let Ok(exe) = std::env::current_exe() else {
         return TsfSetupOutcome::Failed(
-            "Không xác định được thư mục cài đặt (current_exe lỗi). \
-             Hãy mở TextVN từ đúng thư mục đã cài/giải nén."
-                .to_string(),
+            crate::ui_strings_generated::TSF_EXE_UNKNOWN_WIN.to_string(),
         );
     };
     let Some(dir) = exe.parent() else {
@@ -2735,10 +2730,9 @@ fn register_and_activate_tsf() -> TsfSetupOutcome {
     };
     let cli_path = dir.join("textvn-cli.exe");
     if !cli_path.is_file() {
-        return TsfSetupOutcome::Failed(format!(
-            "Thiếu textvn-cli.exe cạnh TextVN.exe ({}).\r\n\r\nGói cài/portable bị thiếu tệp — \
-             hãy tải lại gói đầy đủ rồi bấm [Cài & bật TSF] lại.",
-            cli_path.display()
+        return TsfSetupOutcome::Failed(crate::ui_strings_generated::ui_fmt(
+            crate::ui_strings_generated::TSF_CLI_MISSING_WIN,
+            &[("path", &cli_path.display().to_string())],
         ));
     }
     let Some(dll_path) = ["textvn-tsf.dll", "textvn_win_tsf.dll"]
@@ -2746,10 +2740,9 @@ fn register_and_activate_tsf() -> TsfSetupOutcome {
         .map(|n| dir.join(n))
         .find(|p| p.is_file())
     else {
-        return TsfSetupOutcome::Failed(format!(
-            "Thiếu textvn-tsf.dll cạnh TextVN.exe ({}).\r\n\r\nGói cài/portable bị thiếu tệp — \
-             hãy giải nén đầy đủ cả thư mục zip (không chỉ kéo riêng TextVN.exe) rồi thử lại.",
-            dir.display()
+        return TsfSetupOutcome::Failed(crate::ui_strings_generated::ui_fmt(
+            crate::ui_strings_generated::TSF_DLL_MISSING_WIN,
+            &[("dir", &dir.display().to_string())],
         ));
     };
 
@@ -2765,17 +2758,18 @@ fn register_and_activate_tsf() -> TsfSetupOutcome {
         Ok(st) if st.success() => 0,
         Ok(st) => st.code().unwrap_or(-1),
         Err(err) => {
-            return TsfSetupOutcome::Failed(format!(
-                "Không chạy được textvn-cli.exe: {err}\r\n\r\n\
-                 Trên Windows 11 Enterprise / SmartScreen: nếu bạn vừa tải gói .zip từ Internet, \
-                 hãy bấm chuột phải vào tệp .zip → Properties → tích Unblock rồi giải nén lại \
-                 (hoặc chạy PowerShell: Unblock-File -Path .\\* trong thư mục portable)."
+            return TsfSetupOutcome::Failed(crate::ui_strings_generated::ui_fmt(
+                crate::ui_strings_generated::TSF_CLI_RUN_FAILED_WIN,
+                &[("err", &err.to_string())],
             ));
         }
     };
 
     if exit_code != 0 {
-        let mut message = format!("textvn-cli register thất bại (exit code {exit_code}).\r\n");
+        let mut message = crate::ui_strings_generated::ui_fmt(
+            crate::ui_strings_generated::TSF_REGISTER_FAILED_WIN,
+            &[("code", &exit_code.to_string())],
+        );
         append_register_log_tail(&mut message);
         message.push_str("\r\n\r\n");
         message.push_str(&advice_for_failure(exit_code, &message));
@@ -2793,17 +2787,7 @@ fn register_and_activate_tsf() -> TsfSetupOutcome {
         return TsfSetupOutcome::Activated;
     }
 
-    let mut message = String::from(
-        "TextVN đã ghi cấu hình TSF cho tài khoản hiện tại (HKCU), nhưng Windows từ chối \
-         kích hoạt tự động (ActivateProfile thất bại — giới hạn thường gặp trên Windows 11 \
-         Enterprise 23H2 / 24H2+ đối với bản portable chưa đăng ký phạm vi máy).\r\n\r\n\
-         Cách xử lý:\r\n\
-         1. Thử nhấn Win + Space xem có mục Vietnamese — TextVN để chọn thủ công không.\r\n\
-         2. Nếu giải nén từ tệp .zip tải trên mạng, đảm bảo tệp DLL không bị chặn Zone.Identifier \
-         (Properties → Unblock tệp .zip trước khi giải nén, hoặc mở PowerShell chạy Unblock-File).\r\n\
-         3. Khuyên dùng trên Windows 11 Enterprise 23H2/24H2+: cài bộ cài phạm vi máy \
-         TextVN-setup-*-windows-x64-machine.exe (cài vào Program Files, đăng ký HKLM một lần là gõ được ngay).",
-    );
+    let mut message = String::from(crate::ui_strings_generated::TSF_ACTIVATE_FAILED_WIN);
     append_register_log_tail(&mut message);
     TsfSetupOutcome::RegisteredNeedsManualActivate(message)
 }
@@ -2813,14 +2797,17 @@ fn append_register_log_tail(message: &mut String) {
     match register_log_path() {
         Some(path) => {
             if let Some(tail) = read_log_tail(&path, 12) {
-                message.push_str("\r\n\r\nChi tiết từ register.log:\r\n");
+                message.push_str(crate::ui_strings_generated::TSF_LOG_DETAIL_WIN);
                 message.push_str(&tail);
             } else {
-                message.push_str("\r\n\r\nKhông đọc được register.log (file trống/thiếu quyền).");
+                message.push_str(crate::ui_strings_generated::TSF_LOG_UNREADABLE_WIN);
             }
-            message.push_str(&format!("\r\n\r\nLog đầy đủ: {}", path.display()));
+            message.push_str(&crate::ui_strings_generated::ui_fmt(
+                crate::ui_strings_generated::TSF_LOG_FULL_WIN,
+                &[("path", &path.display().to_string())],
+            ));
         }
-        None => message.push_str("\r\n\r\nKhông xác định được %LOCALAPPDATA% để đọc register.log."),
+        None => message.push_str(crate::ui_strings_generated::TSF_LOG_NO_APPDATA_WIN),
     }
 }
 
@@ -2860,43 +2847,26 @@ fn read_log_tail(path: &std::path::Path, max_lines: usize) -> Option<String> {
 #[cfg_attr(not(windows), allow(dead_code))]
 fn advice_for_failure(exit_code: i32, detail: &str) -> String {
     if exit_code == 3 {
-        return "Windows yêu cầu quyền Administrator để đăng ký profile TSF ở phạm vi máy. \
-                Hãy dùng bộ cài TextVN-setup-*-windows-x64-machine.exe (cài vào Program Files); \
-                không nâng quyền trực tiếp cho file trong thư mục portable."
-            .to_string();
+        return crate::ui_strings_generated::TSF_ADVICE_ADMIN_WIN.to_string();
     }
     if detail.contains("InstallLayoutOrTip")
         && detail.contains(crate::ui_strings_generated::TSF_PROFILE_ADD_FAILED_WIN)
     {
-        return "Windows (thường gặp trên Windows 11 Enterprise 23H2/24H2+) từ chối thêm bộ gõ \
-                chỉ đăng ký per-user (HKCU) vào danh sách bàn phím.\r\n\
-                Hãy cài bằng bộ cài cho mọi người dùng TextVN-setup-*-windows-x64-machine.exe \
-                (cài vào Program Files, đăng ký HKLM một lần là gõ được ngay)."
-            .to_string();
+        return crate::ui_strings_generated::TSF_ADVICE_HKLM_WIN.to_string();
     }
     if (detail.contains("RegisterProfile qua API TSF →")
         || detail.contains("Đăng ký qua API TSF → 0x80004005"))
         && detail.contains(crate::ui_strings_generated::TSF_POST_CHECK_FAILED_WIN)
     {
-        return "Đã ghi được HKCU nhưng Windows chưa nhận profile TSF; đây không phải lỗi quyền ghi HKCU. \
-                Hãy cài bằng bộ cài TextVN-setup-*-windows-x64-machine.exe (đăng ký machine một lần rồi bật cho tài khoản hiện tại). \
-                Không chạy textvn-cli.exe trong thư mục portable với quyền Administrator."
-            .to_string();
+        return crate::ui_strings_generated::TSF_ADVICE_NOT_RECOGNIZED_WIN.to_string();
     }
     if detail.contains("ACCESS_DENIED") || detail.contains("0x00000005") {
-        return "Windows từ chối ghi HKCU\\Software\\Classes\\CLSID cho tài khoản hiện tại.\r\n\
-                Kiểm tra quyền tài khoản và chính sách bảo mật doanh nghiệp, sau đó mở Hướng dẫn › [Cài & bật TSF] thử lại."
-            .to_string();
+        return crate::ui_strings_generated::TSF_ADVICE_DENIED_WIN.to_string();
     }
     if detail.contains(crate::ui_strings_generated::ERR_TSF_DLL_MISSING_WIN) {
-        return "Thiếu textvn-tsf.dll cạnh textvn-cli.exe.\r\n\
-                Hãy cài lại bằng installer hoặc giải nén lại đầy đủ cả gói portable rồi thử lại."
-            .to_string();
+        return crate::ui_strings_generated::TSF_ADVICE_DLL_WIN.to_string();
     }
-    "Xem register.log (đường dẫn ở trên) để biết bước thất bại; \
-     nếu đang dùng bản portable trên Windows 11 Enterprise 23H2/24H2+, hãy thử bộ cài \
-     TextVN-setup-*-windows-x64-machine.exe hoặc gửi kèm file log này khi báo lỗi."
-        .to_string()
+    crate::ui_strings_generated::TSF_ADVICE_DEFAULT_WIN.to_string()
 }
 
 #[cfg(test)]
@@ -3660,6 +3630,44 @@ mod tests {
         let tsf_log_old = "COM server HKCU → OK\nĐăng ký qua API TSF → 0x80004005 (cần quyền admin cho HKLM)\nFAIL: hậu kiểm đăng ký TSF không đạt";
         assert!(advice_for_failure(1, tsf_log_old).contains("không phải lỗi quyền ghi HKCU"));
         assert!(advice_for_failure(1, "lỗi lạ").contains("register.log"));
+    }
+
+    /// U-9b-A: thông báo "Cài & bật TSF" lấy từ `strings.toml`. Dương: chỗ giữ `{path}`/`{dir}`/`{err}`/`{code}` được thay;
+    /// âm: không còn `{` thừa sau khi thay và không còn CR trong danh mục (MessageBox tự hiểu LF); biên: tham số rỗng.
+    #[test]
+    fn u9b_a_thong_bao_tsf_tu_danh_muc() {
+        use crate::ui_strings_generated as ug;
+        let m = ug::ui_fmt(
+            ug::TSF_CLI_MISSING_WIN,
+            &[("path", r"C:\TextVN\textvn-cli.exe")],
+        );
+        assert!(
+            m.contains(r"(C:\TextVN\textvn-cli.exe)") && !m.contains('{'),
+            "{m}"
+        );
+        let m = ug::ui_fmt(ug::TSF_DLL_MISSING_WIN, &[("dir", "")]);
+        assert!(
+            m.contains("()") && !m.contains('{'),
+            "tham số rỗng vẫn thay: {m}"
+        );
+        let m = ug::ui_fmt(ug::TSF_CLI_RUN_FAILED_WIN, &[("err", "access denied")]);
+        assert!(
+            m.starts_with("Không chạy được textvn-cli.exe: access denied"),
+            "{m}"
+        );
+        let m = ug::ui_fmt(ug::TSF_REGISTER_FAILED_WIN, &[("code", "-1")]);
+        assert!(m.contains("exit code -1") && !m.contains('{'), "{m}");
+        for s in [
+            ug::TSF_OK_BODY_WIN,
+            ug::TSF_ACTIVATE_FAILED_WIN,
+            ug::TSF_STORE_REFUSED_WIN,
+            ug::TSF_ADVICE_DENIED_WIN,
+            ug::TSF_ADVICE_DEFAULT_WIN,
+        ] {
+            assert!(!s.contains('\r') && !s.is_empty(), "{s}");
+        }
+        // Gợi ý "bị từ chối ghi" giữ đủ một dấu gạch chéo ngược giữa các khoá registry.
+        assert!(ug::TSF_ADVICE_DENIED_WIN.contains(r"HKCU\Software\Classes\CLSID"));
     }
 
     #[test]
