@@ -75,10 +75,13 @@ pub const TRAY_ICON_UID: u32 = 100;
 /// chủ repo tưởng tính năng mới hỏng.
 pub fn upgrade_notice(previous: &str, current: &str) -> (String, String) {
     (
-        format!("TextVN đã cập nhật lên {current}"),
-        format!(
-            "Mở lại các ứng dụng đang mở (Zalo, VS Code, Word…) để dùng bản mới — \
-             ứng dụng mở trước khi cập nhật vẫn chạy bộ gõ bản {previous}."
+        ui_strings_generated::ui_fmt(
+            ui_strings_generated::UPGRADE_TITLE_WIN,
+            &[("current", current)],
+        ),
+        ui_strings_generated::ui_fmt(
+            ui_strings_generated::UPGRADE_BODY_WIN,
+            &[("previous", previous)],
         ),
     )
 }
@@ -504,6 +507,16 @@ mod tests {
             "szInfoTitle 64 code unit"
         );
         assert!(msg.encode_utf16().count() < 256, "szInfo 256 code unit");
+    }
+
+    /// U-9b lô C: nhắc nâng cấp lấy từ danh mục — thay đủ `{current}`/`{previous}`, không sót ngoặc; tham số rỗng vẫn không panic.
+    #[test]
+    fn u9b_c_nhac_nang_cap_tu_danh_muc() {
+        let (title, msg) = upgrade_notice("0.2.45", "0.2.49");
+        assert_eq!(title, "TextVN đã cập nhật lên 0.2.49");
+        assert!(msg.ends_with("bộ gõ bản 0.2.45."), "{msg}");
+        let (t0, m0) = upgrade_notice("", "");
+        assert!(!t0.contains('{') && !m0.contains('{'));
     }
 
     #[test]

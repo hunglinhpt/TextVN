@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // == GENERATED FILE — KHÔNG SỬA TAY ==
-// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0x5ad3d35361a7f45e) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
+// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0x66737b2b827e4157) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
 // Đổi chữ/cài đặt: sửa nguồn TOML rồi chạy lại `cargo xtask gen-ui`; `cargo xtask check-ui` (CI) fail nếu lệch.
 /* Chữ UI & mô hình cài đặt dùng chung Windows/Linux/macOS (G22). Macro chuỗi/giá trị
  * (vd `TV_UI_ABOUT_TAGLINE "\n\n" TV_UI_ABOUT_DETAILS_0`) — không thêm tệp .c vào build. */
@@ -632,6 +632,48 @@ static inline size_t tv_ui_fmt(char *out, size_t cap, const char *tpl, ...) {
 #define TV_UI_BTN_SETUP_MAC "Bật trong Nguồn nhập"
 
 #define TV_UI_TIP_SETUP_MAC "Mở Cài đặt hệ thống › Bàn phím › Nguồn nhập để thêm TextVN (dùng khi chưa gõ được)"
+
+#define TV_UI_ASSIST_AUTOFIXED_WIN "Đã tự sửa {n} lỗi."
+
+#define TV_UI_ASSIST_MORE_ISSUES_WIN "(+{n} lỗi khác)"
+
+#define TV_UI_ASSIST_AUTOFIXED_SENTENCE_WIN "Đã tự sửa {n} lỗi trong câu (Ctrl+Z để hoàn tác trong 5 giây)"
+
+#define TV_UI_OVERLAY_SUMMARY_MORE_WIN "{total} lỗi trong câu vừa gõ (+{hidden} đoạn khác)"
+
+#define TV_UI_OVERLAY_SUMMARY_N_WIN "{total} lỗi trong câu vừa gõ"
+
+#define TV_UI_OVERLAY_SUMMARY_ONE_WIN "1 lỗi trong câu vừa gõ"
+
+#define TV_UI_CONFLICT_MORE_WIN "(+{n} xung đột khác)"
+
+#define TV_UI_CONFLICT_TAIL_WIN " — có thể gây lặp chữ/mất dấu. Thoát bộ gõ cũ; chi tiết: chuột phải TextVN › Chẩn đoán & xuất log."
+
+#define TV_UI_DIAG_REPORT_TAIL_WIN "\nMô tả lỗi: \nỨng dụng đang gõ: \nKết quả mong đợi: \n"
+
+#define TV_UI_TOAST_MATH_TITLE_WIN "TextVN Math"
+
+#define TV_UI_TOAST_MATH_ON_HINT_WIN "Math & Science: Đã bật (phím dấu nháy ngược rồi a, \\can, =2+3=)"
+
+#define TV_UI_TOAST_MATH_OFF_WIN "Math & Science: Đã tắt"
+
+#define TV_UI_MATH_MODE_AUTO_WIN "Tự động theo ứng dụng"
+
+#define TV_UI_MATH_MODE_NORMAL_WIN "Unicode trực tiếp (α, √)"
+
+#define TV_UI_MATH_MODE_LATEX_WIN "LaTeX (\\alpha, \\frac{}{})"
+
+#define TV_UI_MATH_MODE_UNICODEMATH_WIN "Word Equation (UnicodeMath)"
+
+#define TV_UI_MATH_MODE_TOAST_WIN "Chế độ công thức: {label}"
+
+#define TV_UI_UPGRADE_TITLE_WIN "TextVN đã cập nhật lên {current}"
+
+#define TV_UI_UPGRADE_BODY_WIN "Mở lại các ứng dụng đang mở (Zalo, VS Code, Word…) để dùng bản mới — ứng dụng mở trước khi cập nhật vẫn chạy bộ gõ bản {previous}."
+
+#define TV_UI_UNINSTALL_STORE_ASK_WIN "Đây là bản TextVN từ Microsoft Store.\n\nGỡ đăng ký bộ gõ TextVN khỏi Windows, dọn các tệp TextVN đã chép ra ngoài gói và thoát? Sau đó Cài đặt › Ứng dụng sẽ mở để bạn gỡ TextVN. Cấu hình trong %APPDATA%\\TextVN được giữ lại."
+
+#define TV_UI_UNINSTALL_PORTABLE_ASK_WIN "Đây là bản TextVN chạy ngay (portable).\n\nGỡ đăng ký bộ gõ TextVN khỏi Windows và thoát? Sau đó bạn có thể xoá thư mục; cấu hình trong %APPDATA%\\TextVN được giữ lại."
 
 #define TV_UI_METHOD_VALUES_COUNT 4
 #define TV_UI_METHOD_VALUES_0 "telex"

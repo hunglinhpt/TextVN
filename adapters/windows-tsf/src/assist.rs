@@ -304,7 +304,13 @@ impl OverlayView {
             out.push('\n');
         }
         if self.hidden_count() > 0 {
-            out.push_str(&format!("  (+{} lỗi khác)\n", self.hidden_count()));
+            out.push_str(&format!(
+                "  {}\n",
+                crate::ui_strings_generated::ui_fmt(
+                    crate::ui_strings_generated::ASSIST_MORE_ISSUES_WIN,
+                    &[("n", &self.hidden_count().to_string())],
+                )
+            ));
         }
         out.push_str(self.hint());
         out
@@ -1037,8 +1043,10 @@ pub fn notify_auto_fixed(fixed_count: usize) -> bool {
     if !claim_notify_slot(millis_since_epoch()) {
         return false;
     }
-    let message =
-        format!("Đã tự sửa {fixed_count} lỗi trong câu (Ctrl+Z để hoàn tác trong 5 giây)");
+    let message = crate::ui_strings_generated::ui_fmt(
+        crate::ui_strings_generated::ASSIST_AUTOFIXED_SENTENCE_WIN,
+        &[("n", &fixed_count.to_string())],
+    );
     crate::ipc_client::notify_assist_async(
         crate::ui_strings_generated::ASSIST_POPUP_TITLE.to_string(),
         message,

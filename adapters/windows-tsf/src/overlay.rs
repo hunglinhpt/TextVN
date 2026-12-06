@@ -879,11 +879,20 @@ fn summary_text(view: &OverlayView) -> String {
     let total = view.total_issues;
     let hidden = view.hidden_count();
     if hidden > 0 {
-        format!("{total} lỗi trong câu vừa gõ (+{hidden} đoạn khác)")
+        crate::ui_strings_generated::ui_fmt(
+            crate::ui_strings_generated::OVERLAY_SUMMARY_MORE_WIN,
+            &[
+                ("total", &total.to_string()),
+                ("hidden", &hidden.to_string()),
+            ],
+        )
     } else if total > 1 {
-        format!("{total} lỗi trong câu vừa gõ")
+        crate::ui_strings_generated::ui_fmt(
+            crate::ui_strings_generated::OVERLAY_SUMMARY_N_WIN,
+            &[("total", &total.to_string())],
+        )
     } else {
-        "1 lỗi trong câu vừa gõ".to_string()
+        crate::ui_strings_generated::OVERLAY_SUMMARY_ONE_WIN.to_string()
     }
 }
 
@@ -1073,9 +1082,15 @@ unsafe fn paint_overlay(hwnd: HWND, hdc: HDC) {
             y += m.line_h;
         }
         if view.hidden_count() > 0 {
-            let mut text: Vec<u16> = format!("  (+{} lỗi khác)", view.hidden_count())
-                .encode_utf16()
-                .collect();
+            let mut text: Vec<u16> = format!(
+                "  {}",
+                crate::ui_strings_generated::ui_fmt(
+                    crate::ui_strings_generated::ASSIST_MORE_ISSUES_WIN,
+                    &[("n", &view.hidden_count().to_string())],
+                )
+            )
+            .encode_utf16()
+            .collect();
             let mut r = RECT {
                 left,
                 top: y,

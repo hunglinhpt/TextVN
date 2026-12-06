@@ -799,11 +799,15 @@ impl IpcServer {
                         self.broadcast_config_reload(ver);
                         crate::notify_tray_state_changed();
                         let msg = if enabled {
-                            "Math & Science: Đã bật (gõ `a, \\can, =2+3=)"
+                            crate::ui_strings_generated::TOAST_MATH_ON_HINT_WIN
                         } else {
-                            "Math & Science: Đã tắt"
+                            crate::ui_strings_generated::TOAST_MATH_OFF_WIN
                         };
-                        crate::assist::notify_simple(&self.svc, "TextVN Math", msg);
+                        crate::assist::notify_simple(
+                            &self.svc,
+                            crate::ui_strings_generated::TOAST_MATH_TITLE_WIN,
+                            msg,
+                        );
                     }
                     Some(Message::Ack)
                 }
@@ -812,18 +816,27 @@ impl IpcServer {
                         self.broadcast_config_reload(ver);
                         crate::notify_tray_state_changed();
                         let label = match mode {
-                            textvn_config::MathOutputMode::AutoByApp => "Tự động theo ứng dụng",
-                            textvn_config::MathOutputMode::Normal => "Unicode trực tiếp (α, √)",
-                            textvn_config::MathOutputMode::Latex => "LaTeX (\\alpha, \\frac{}{})",
+                            textvn_config::MathOutputMode::AutoByApp => {
+                                crate::ui_strings_generated::MATH_MODE_AUTO_WIN
+                            }
+                            textvn_config::MathOutputMode::Normal => {
+                                crate::ui_strings_generated::MATH_MODE_NORMAL_WIN
+                            }
+                            textvn_config::MathOutputMode::Latex => {
+                                crate::ui_strings_generated::MATH_MODE_LATEX_WIN
+                            }
                             textvn_config::MathOutputMode::UnicodeMath => {
-                                "Word Equation (UnicodeMath)"
+                                crate::ui_strings_generated::MATH_MODE_UNICODEMATH_WIN
                             }
                             textvn_config::MathOutputMode::Typst => "Typst",
                         };
                         crate::assist::notify_simple(
                             &self.svc,
-                            "TextVN Math",
-                            &format!("Chế độ công thức: {label}"),
+                            crate::ui_strings_generated::TOAST_MATH_TITLE_WIN,
+                            &crate::ui_strings_generated::ui_fmt(
+                                crate::ui_strings_generated::MATH_MODE_TOAST_WIN,
+                                &[("label", label)],
+                            ),
                         );
                     }
                     Some(Message::Ack)

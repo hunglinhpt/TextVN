@@ -1296,3 +1296,89 @@ vi = "Bật trong Nguồn nhập"
 [[string]]
 id = "tip_setup_mac"
 vi = "Mở Cài đặt hệ thống › Bàn phím › Nguồn nhập để thêm TextVN (dùng khi chưa gõ được)"
+
+# --- U-9b lô C (Windows: trợ lý, Math, nhắc cập nhật, gỡ cài đặt) ---
+
+[[string]]
+id = "assist_autofixed_win"
+vi = "Đã tự sửa {n} lỗi."
+
+[[string]]
+id = "assist_more_issues_win"
+vi = "(+{n} lỗi khác)"
+
+[[string]]
+id = "assist_autofixed_sentence_win"
+vi = "Đã tự sửa {n} lỗi trong câu (Ctrl+Z để hoàn tác trong 5 giây)"
+
+[[string]]
+id = "overlay_summary_more_win"
+vi = "{total} lỗi trong câu vừa gõ (+{hidden} đoạn khác)"
+
+[[string]]
+id = "overlay_summary_n_win"
+vi = "{total} lỗi trong câu vừa gõ"
+
+[[string]]
+id = "overlay_summary_one_win"
+vi = "1 lỗi trong câu vừa gõ"
+
+[[string]]
+id = "conflict_more_win"
+vi = "(+{n} xung đột khác)"
+
+[[string]]
+id = "conflict_tail_win"
+vi = " — có thể gây lặp chữ/mất dấu. Thoát bộ gõ cũ; chi tiết: chuột phải TextVN › Chẩn đoán & xuất log."
+
+[[string]]
+id = "diag_report_tail_win"
+vi = "\nMô tả lỗi: \nỨng dụng đang gõ: \nKết quả mong đợi: \n"
+
+[[string]]
+id = "toast_math_title_win"
+vi = "TextVN Math"
+
+[[string]]
+id = "toast_math_on_hint_win"
+vi = "Math & Science: Đã bật (phím dấu nháy ngược rồi a, \\can, =2+3=)"
+
+[[string]]
+id = "toast_math_off_win"
+vi = "Math & Science: Đã tắt"
+
+[[string]]
+id = "math_mode_auto_win"
+vi = "Tự động theo ứng dụng"
+
+[[string]]
+id = "math_mode_normal_win"
+vi = "Unicode trực tiếp (α, √)"
+
+[[string]]
+id = "math_mode_latex_win"
+vi = "LaTeX (\\alpha, \\frac{}{})"
+
+[[string]]
+id = "math_mode_unicodemath_win"
+vi = "Word Equation (UnicodeMath)"
+
+[[string]]
+id = "math_mode_toast_win"
+vi = "Chế độ công thức: {label}"
+
+[[string]]
+id = "upgrade_title_win"
+vi = "TextVN đã cập nhật lên {current}"
+
+[[string]]
+id = "upgrade_body_win"
+vi = "Mở lại các ứng dụng đang mở (Zalo, VS Code, Word…) để dùng bản mới — ứng dụng mở trước khi cập nhật vẫn chạy bộ gõ bản {previous}."
+
+[[string]]
+id = "uninstall_store_ask_win"
+vi = "Đây là bản TextVN từ Microsoft Store.\n\nGỡ đăng ký bộ gõ TextVN khỏi Windows, dọn các tệp TextVN đã chép ra ngoài gói và thoát? Sau đó Cài đặt › Ứng dụng sẽ mở để bạn gỡ TextVN. Cấu hình trong %APPDATA%\\TextVN được giữ lại."
+
+[[string]]
+id = "uninstall_portable_ask_win"
+vi = "Đây là bản TextVN chạy ngay (portable).\n\nGỡ đăng ký bộ gõ TextVN khỏi Windows và thoát? Sau đó bạn có thể xoá thư mục; cấu hình trong %APPDATA%\\TextVN được giữ lại."

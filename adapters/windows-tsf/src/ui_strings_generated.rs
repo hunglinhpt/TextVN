@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // == GENERATED FILE — KHÔNG SỬA TAY ==
-// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0x5ad3d35361a7f45e) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
+// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0x66737b2b827e4157) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
 // Đổi chữ/cài đặt: sửa nguồn TOML rồi chạy lại `cargo xtask gen-ui`; `cargo xtask check-ui` (CI) fail nếu lệch.
 //! Chữ UI & mô hình cài đặt dùng chung Windows/Linux/macOS (G22) — chỉ NỘI DUNG; vẽ UI vẫn native.
 #![allow(dead_code)]
@@ -664,6 +664,54 @@ pub const BTN_SETUP_MAC: &str = "Bật trong Nguồn nhập";
 
 pub const TIP_SETUP_MAC: &str =
     "Mở Cài đặt hệ thống › Bàn phím › Nguồn nhập để thêm TextVN (dùng khi chưa gõ được)";
+
+pub const ASSIST_AUTOFIXED_WIN: &str = "Đã tự sửa {n} lỗi.";
+
+pub const ASSIST_MORE_ISSUES_WIN: &str = "(+{n} lỗi khác)";
+
+pub const ASSIST_AUTOFIXED_SENTENCE_WIN: &str =
+    "Đã tự sửa {n} lỗi trong câu (Ctrl+Z để hoàn tác trong 5 giây)";
+
+pub const OVERLAY_SUMMARY_MORE_WIN: &str = "{total} lỗi trong câu vừa gõ (+{hidden} đoạn khác)";
+
+pub const OVERLAY_SUMMARY_N_WIN: &str = "{total} lỗi trong câu vừa gõ";
+
+pub const OVERLAY_SUMMARY_ONE_WIN: &str = "1 lỗi trong câu vừa gõ";
+
+pub const CONFLICT_MORE_WIN: &str = "(+{n} xung đột khác)";
+
+pub const CONFLICT_TAIL_WIN: &str =
+    " — có thể gây lặp chữ/mất dấu. Thoát bộ gõ cũ; chi tiết: chuột phải TextVN › Chẩn đoán & xuất log.";
+
+pub const DIAG_REPORT_TAIL_WIN: &str = "\nMô tả lỗi: \nỨng dụng đang gõ: \nKết quả mong đợi: \n";
+
+pub const TOAST_MATH_TITLE_WIN: &str = "TextVN Math";
+
+pub const TOAST_MATH_ON_HINT_WIN: &str =
+    "Math & Science: Đã bật (phím dấu nháy ngược rồi a, \\can, =2+3=)";
+
+pub const TOAST_MATH_OFF_WIN: &str = "Math & Science: Đã tắt";
+
+pub const MATH_MODE_AUTO_WIN: &str = "Tự động theo ứng dụng";
+
+pub const MATH_MODE_NORMAL_WIN: &str = "Unicode trực tiếp (α, √)";
+
+pub const MATH_MODE_LATEX_WIN: &str = "LaTeX (\\alpha, \\frac{}{})";
+
+pub const MATH_MODE_UNICODEMATH_WIN: &str = "Word Equation (UnicodeMath)";
+
+pub const MATH_MODE_TOAST_WIN: &str = "Chế độ công thức: {label}";
+
+pub const UPGRADE_TITLE_WIN: &str = "TextVN đã cập nhật lên {current}";
+
+pub const UPGRADE_BODY_WIN: &str =
+    "Mở lại các ứng dụng đang mở (Zalo, VS Code, Word…) để dùng bản mới — ứng dụng mở trước khi cập nhật vẫn chạy bộ gõ bản {previous}.";
+
+pub const UNINSTALL_STORE_ASK_WIN: &str =
+    "Đây là bản TextVN từ Microsoft Store.\n\nGỡ đăng ký bộ gõ TextVN khỏi Windows, dọn các tệp TextVN đã chép ra ngoài gói và thoát? Sau đó Cài đặt › Ứng dụng sẽ mở để bạn gỡ TextVN. Cấu hình trong %APPDATA%\\TextVN được giữ lại.";
+
+pub const UNINSTALL_PORTABLE_ASK_WIN: &str =
+    "Đây là bản TextVN chạy ngay (portable).\n\nGỡ đăng ký bộ gõ TextVN khỏi Windows và thoát? Sau đó bạn có thể xoá thư mục; cấu hình trong %APPDATA%\\TextVN được giữ lại.";
 
 pub const METHOD_VALUES: [&str; 4] = ["telex", "vni", "viqr", "simple_telex"];
 

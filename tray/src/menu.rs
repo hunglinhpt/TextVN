@@ -464,10 +464,7 @@ fn uninstall(ipc: &crate::ipc_server::IpcServer) {
     // TextVN ghi NGOÀI gói (đăng ký TSF HKCU, Run value, Ctrl + Shift, thư mục
     // TextVN-Store/staging) rồi mở Cài đặt › Ứng dụng để gỡ chính gói Store.
     if let Some(ctx) = crate::store_win::detect_store_context() {
-        let text = w("Đây là bản TextVN từ Microsoft Store.\r\n\r\n\
-Gỡ đăng ký bộ gõ TextVN khỏi Windows, dọn các tệp TextVN đã chép ra ngoài gói và thoát? \
-Sau đó Cài đặt › Ứng dụng sẽ mở để bạn gỡ TextVN. Cấu hình trong %APPDATA%\\TextVN \
-được giữ lại.");
+        let text = w(crate::ui_strings_generated::UNINSTALL_STORE_ASK_WIN);
         let title = w(crate::ui_strings_generated::MENU_UNINSTALL_WIN);
         // SAFETY: chuỗi NUL-terminated sống suốt lời gọi đồng bộ.
         let answer = unsafe {
@@ -488,9 +485,7 @@ Sau đó Cài đặt › Ứng dụng sẽ mở để bạn gỡ TextVN. Cấu h
         unsafe { PostQuitMessage(0) };
         return;
     }
-    let text = w("Đây là bản TextVN chạy ngay (portable).\r\n\r\n\
-Gỡ đăng ký bộ gõ TextVN khỏi Windows và thoát? Sau đó bạn có thể xoá thư mục; \
-cấu hình trong %APPDATA%\\TextVN được giữ lại.");
+    let text = w(crate::ui_strings_generated::UNINSTALL_PORTABLE_ASK_WIN);
     let title = w(crate::ui_strings_generated::MENU_UNINSTALL_WIN);
     // SAFETY: chuỗi NUL-terminated sống suốt lời gọi đồng bộ.
     let answer = unsafe {
