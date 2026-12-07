@@ -816,9 +816,9 @@
     "semantic_hash": ""
   },
   "tray/src/ipc_server.rs": {
-    "mtime": 1796575062.762354,
-    "seen": 1796575175.4545157,
-    "ast_hash": "cf992ae7cd461e1f0301d25e7abaf76c",
+    "mtime": 1796614124.576406,
+    "seen": 1796621795.0123196,
+    "ast_hash": "dcf836bac87b90eb0e744e7ea963079c",
     "semantic_hash": ""
   },
   "tray/src/lib.rs": {
@@ -984,9 +984,9 @@
     "semantic_hash": ""
   },
   "CHANGELOG.md": {
-    "mtime": 1796575062.647087,
-    "seen": 1796575175.4545157,
-    "ast_hash": "c12ca86298156b69812cf2faa20115b5",
+    "mtime": 1796615681.5492225,
+    "seen": 1796621795.0169213,
+    "ast_hash": "8fc6077eb9a82f8788ecd86ee09c4ffb",
     "semantic_hash": ""
   },
   "CONTRIBUTING.md": {
@@ -996,9 +996,9 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1796575062.648089,
-    "seen": 1796575175.4545157,
-    "ast_hash": "4057934413360645787ae727d2fa82d5",
+    "mtime": 1796615681.550228,
+    "seen": 1796621795.0169213,
+    "ast_hash": "3dec8a5e3d6ae624d7b291ece59b70b6",
     "semantic_hash": ""
   },
   "SECURITY.md": {
@@ -1308,9 +1308,9 @@
     "semantic_hash": ""
   },
   "adapters/macos-app/Sources/TextVNAppLib/AppInfo.swift": {
-    "mtime": 1796575062.6522355,
-    "seen": 1796575175.4539962,
-    "ast_hash": "94ad2afd5a9d7ad7efa565cacca39e5a",
+    "mtime": 1796615681.551234,
+    "seen": 1796621794.9686968,
+    "ast_hash": "f88b434c03845ee4b746e83cac82eb66",
     "semantic_hash": ""
   },
   "adapters/macos-app/Sources/TextVNAppLib/AutostartManager.swift": {
@@ -1326,9 +1326,9 @@
     "semantic_hash": ""
   },
   "adapters/macos-app/Sources/TextVNAppLib/IpcServer.swift": {
-    "mtime": 1796575062.6522355,
-    "seen": 1796575175.4539962,
-    "ast_hash": "f217ad5d9d337ff6eb433bb5e3c4c929",
+    "mtime": 1796615681.551234,
+    "seen": 1796621794.9686968,
+    "ast_hash": "5154dc1f8c35537706428f24d74b4a25",
     "semantic_hash": ""
   },
   "adapters/macos-app/Sources/TextVNAppLib/SettingsView.swift": {
@@ -1398,9 +1398,9 @@
     "semantic_hash": ""
   },
   "adapters/macos-imk/Sources/IMKLib/IpcClient.swift": {
-    "mtime": 1796575062.6553826,
-    "seen": 1796575175.4539962,
-    "ast_hash": "ddf27c67455d884a01209344a1be030c",
+    "mtime": 1796615681.552244,
+    "seen": 1796621794.9686968,
+    "ast_hash": "286eca09d87c80e913526af200b09118",
     "semantic_hash": ""
   },
   "adapters/macos-imk/Sources/IMKLib/KeyTranslator.swift": {
@@ -1578,9 +1578,9 @@
     "semantic_hash": ""
   },
   "packaging/homebrew/textvn.rb": {
-    "mtime": 1796575062.7588477,
-    "seen": 1796575175.4545157,
-    "ast_hash": "d6d7b0f57e63e96cd4ae0f678084309e",
+    "mtime": 1796621352.1792133,
+    "seen": 1796621794.993573,
+    "ast_hash": "2cb982cc1a5cc53ea31903210c77c545",
     "semantic_hash": ""
   },
   "packaging/linux/install.sh": {
@@ -1812,9 +1812,9 @@
     "semantic_hash": ""
   },
   "docs/release/build-release-report.md": {
-    "mtime": 1796575062.662876,
-    "seen": 1796575175.4929934,
-    "ast_hash": "f889dc20c91324ad6d2ef22232703b8f",
+    "mtime": 1796621352.1786697,
+    "seen": 1796621795.0400767,
+    "ast_hash": "3f6183b08b747f1d3dcc9a340e07b3a7",
     "semantic_hash": ""
   },
   "docs/release/cross-platform-audit-2026-09-30.md": {
@@ -2166,8 +2166,8 @@
     "semantic_hash": ""
   },
   "store/screenshots/01-bang-dieu-khien.png": {
-    "mtime": 1796522186.507074,
-    "seen": 1796575175.4940252,
+    "mtime": 1796612614.9288447,
+    "seen": 1796621795.044382,
     "ast_hash": "7d8092c6ddcbff91079e6d8615d62cc0",
     "semantic_hash": ""
   },
@@ -3372,9 +3372,9 @@
     "semantic_hash": ""
   },
   "tray/src/emoji_popup.rs": {
-    "mtime": 1796546176.8161423,
-    "seen": 1796575175.4545157,
-    "ast_hash": "f8dd90fbf218661142522837ae7d4f93",
+    "mtime": 1796614124.5754147,
+    "seen": 1796621795.0113354,
+    "ast_hash": "0e0dffc2988ea30c9fe7bd472ab0f428",
     "semantic_hash": ""
   },
   "core/tests/e63_expert_personas_audit.rs": {
@@ -4926,9 +4926,9 @@
     "semantic_hash": ""
   },
   "docs/specs/test-matrix-pnb.md": {
-    "mtime": 1796608773.3701804,
-    "seen": 1796608812.7722015,
-    "ast_hash": "efedf6e6f8c90850d04b50a5988721e6",
+    "mtime": 1796614124.5754147,
+    "seen": 1796621795.044382,
+    "ast_hash": "8fb10fe0ecff7a1a71ed3b3ae5a30217",
     "semantic_hash": ""
   },
   "assist/src/document.rs": {
@@ -5508,9 +5508,9 @@
     "semantic_hash": ""
   },
   "docs/release/AUDIT-2026-12-05.md": {
-    "mtime": 1796467209.8173783,
-    "seen": 1796575175.4929934,
-    "ast_hash": "dac03b065ffc19723d990603a93620ed",
+    "mtime": 1796614124.5754147,
+    "seen": 1796621795.0362997,
+    "ast_hash": "16ffc23a1f9854cd7d98b18e226067f0",
     "semantic_hash": ""
   },
   "adapters/macos-app/Sources/TextVNAppLib/PolicyLock.swift": {
@@ -5580,50 +5580,50 @@
     "semantic_hash": ""
   },
   "docs/images/bang-dieu-khien.png": {
-    "mtime": 1796476336.9474907,
-    "seen": 1796575175.4940252,
+    "mtime": 1796612607.958674,
+    "seen": 1796621795.044382,
     "ast_hash": "4b80966941bd4bb9025f8db0835fada6",
     "semantic_hash": ""
   },
   "docs/images/bang-emoji.png": {
-    "mtime": 1796476336.95054,
-    "seen": 1796575175.4940252,
+    "mtime": 1796612608.0260942,
+    "seen": 1796621795.044382,
     "ast_hash": "f9a5913de309ccc835fbeb1398bca3c8",
     "semantic_hash": ""
   },
   "docs/images/chinh-sach-khoa.png": {
-    "mtime": 1796476336.9515448,
-    "seen": 1796575175.4940252,
+    "mtime": 1796612608.1011899,
+    "seen": 1796621795.044382,
     "ast_hash": "012aec92bf81a94e452b34263ed82767",
     "semantic_hash": ""
   },
   "docs/images/emoji-khi-go.png": {
-    "mtime": 1796608773.3681767,
-    "seen": 1796608812.774206,
+    "mtime": 1796612608.0594332,
+    "seen": 1796621795.044382,
     "ast_hash": "c9eb9e75809da45f7c6b69bfeda14719",
     "semantic_hash": ""
   },
   "docs/images/go-tat.png": {
-    "mtime": 1796476336.9530504,
-    "seen": 1796575175.4940252,
+    "mtime": 1796612614.9268417,
+    "seen": 1796621795.044382,
     "ast_hash": "e25eb2a50d4b339acab46b2dc7ce5239",
     "semantic_hash": ""
   },
   "docs/images/goi-y-chu-mo.png": {
-    "mtime": 1796476336.9540768,
-    "seen": 1796575175.4940252,
+    "mtime": 1796612608.0356846,
+    "seen": 1796621795.044382,
     "ast_hash": "ae8c9a9a7b4531b8b887a8d41fe84782",
     "semantic_hash": ""
   },
   "docs/images/tro-ly-ngu-phap.png": {
-    "mtime": 1796476336.9540768,
-    "seen": 1796575175.4940252,
+    "mtime": 1796612608.0756557,
+    "seen": 1796621795.044382,
     "ast_hash": "7a41e0694be4ef08f89e6368fd6f88a9",
     "semantic_hash": ""
   },
   "docs/images/tu-dien-en.png": {
-    "mtime": 1796476336.9556124,
-    "seen": 1796575175.4940252,
+    "mtime": 1796612614.9268417,
+    "seen": 1796621795.044382,
     "ast_hash": "b8f7c421a1ff77b56bcf47d2db191542",
     "semantic_hash": ""
   },
@@ -5835,6 +5835,12 @@
     "mtime": 1796608773.3641708,
     "seen": 1796608812.7541647,
     "ast_hash": "005b24a707557ac1abf8435560d88325",
+    "semantic_hash": ""
+  },
+  "perf/quality/0.2.112.json": {
+    "mtime": 1796615681.5602467,
+    "seen": 1796621794.998015,
+    "ast_hash": "3dfa1e06e3355c05c1a43fe3c7564dd8",
     "semantic_hash": ""
   }
 }

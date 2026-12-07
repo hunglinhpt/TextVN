@@ -22,7 +22,7 @@
 | Lỗi mới | không có lỗi mới trong bản này |
 | KPI | KSR 12,5 % (VI 13,8 % · EN 9,9 %) · precision 40,1 % · Trợ lý recall 98,0 %, FP 0 · mã lỗi 315 (nợ 0) · `perf/quality/0.2.112.json` |
 | Preflight | `cargo xtask preflight` 39/39 PASS (homebrew SKIP local, CI chặn thật) |
-| CI commit phát hành | 8ed983d6: 7/7 xanh (ci-shared, ci-windows, ci-macos, ci-deb, ci-aur, ci-wayland, repo-hygiene) + PR #346 59/59 |
+| CI commit phát hành | 8ed983d6: 7/7 xanh (ci-shared, ci-windows, ci-macos, ci-deb, ci-aur, ci-wayland, repo-hygiene) + PR #346 59/59; PR #347 (chỉ ghim hash) job E2E tarball Fedora 41 đỏ một lần (IBus: "ghost preview" + portal IBus thoát) rồi xanh khi chạy lại — flake hạ tầng, tệp phát hành không đổi |
 | Chạy thử `release.yml` (G23) | run 47745586912 xanh (34 job; job E2E ARM64 SLES 15 treo 21 phút — các job khác 5–8 phút — nên huỷ và chạy lại riêng job đó, xanh; lỗi hạ tầng runner, không phải mã) |
 | Phát hành | tag ký `v0.2.112`, `release-candidate` run 47751151340 xanh; 54 asset (như 0.2.111), `SHA256SUMS.txt` GPG Good signature, 0 tệp sai hash; `approved/v0.2.112/` 54 tệp, raw URL 200; tap Homebrew sync-cask xanh (version + sha256 khớp); hash Homebrew + AUR đã ghim |
 
