@@ -22,9 +22,9 @@
 | Lỗi mới | E169 (#349) |
 | KPI | KSR 12,5 % (VI 13,8 % · EN 9,9 %) · precision 40,1 % · Trợ lý recall 98,0 %, FP 0 · mã lỗi 316 (nợ 0) · `perf/quality/0.2.113.json` |
 | Preflight | `cargo xtask preflight` 39/39 PASS trước khi nâng số phiên bản (chạy lại sau nâng) |
-| CI commit phát hành | CI_RESULT |
-| Chạy thử `release.yml` (G23) | DRYRUN_RESULT |
-| Phát hành | RELEASE_RESULT |
+| CI commit phát hành | 13/13 run xanh trên `2f9d84fb` (ci-linux lỗi e2e theo thời gian ở job EL8, chạy lại xanh) |
+| Chạy thử `release.yml` (G23) | run 47782283480 xanh trên đúng commit |
+| Phát hành | tag `v0.2.113`, release-candidate run 47793314641 xanh (job ARM64 Fedora 43 và macOS chạy lại do lỗi hạ tầng), 54 tệp, GPG Good signature, SHA256 khớp; `approved/v0.2.113/` raw URL 200; tap Homebrew đã sync `0.2.113` (sha256 `4f213624…`); AUR pin `183f5bae…` |
 
 ## Bản 0.2.112 — Dòng "Mở bảng emoji đầy đủ…" (EMOJI-6f) · khay chờ pipe theo sự kiện, CPU rảnh 0 (AUDIT-108 B) · gỡ lưới emoji 8×5 (D) · Cài đặt Linux một nguồn (U-8) · QA-PNB lô 5/5b (2026-12-07)
 
