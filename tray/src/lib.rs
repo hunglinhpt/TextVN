@@ -27,6 +27,7 @@ pub mod package_bootstrap;
 #[cfg(all(test, windows))]
 mod sandbox_e2e;
 pub mod sandbox_mirror;
+pub mod session_lock;
 pub mod settings_dialog;
 pub mod store;
 #[cfg(windows)]

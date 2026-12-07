@@ -64,7 +64,7 @@ fn main() {
         Some("doctor") => exit(cmd_doctor(&args[2..])),
         Some("register") => exit(cmd_register(&args[2..])),
         Some("unregister") => exit(cmd_unregister(&args[2..])),
-        Some("activate") => exit(register::activate_tip()),
+        Some("activate") => exit(register::activate_tip(&args[2..])),
         Some("schedule-delete") => exit(register::schedule_delete(
             &args[2..].iter().map(|s| s.to_string()).collect::<Vec<_>>(),
         )),
