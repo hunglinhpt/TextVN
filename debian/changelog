@@ -1,3 +1,14 @@
+textvn (0.2.112-0ppa1) noble; urgency=medium
+
+  * Bang goi y khi go dau hai cham co them dong cuoi "Mo bang emoji day du":
+    chon dong do se xoa phan da go va mo ca bang emoji (Windows, Linux, macOS).
+  * Khay Windows cho ung dung goi toi thay vi kiem tra lien tuc, nen khong ton
+    CPU khi khong ai go.
+  * Cua so Cai dat Linux dung chung mot ma nguon cho GTK4 va GTK3; them chu giao
+    dien chuyen vao danh muc chung.
+
+ -- Bui Hung Linh <hunglinhpt@users.noreply.github.com>  Mon, 07 Dec 2026 12:00:00 +0700
+
 textvn (0.2.111-0ppa1) noble; urgency=medium
 
   * E165: nut Mac dinh xoa cac tuy chon khoi tep cau hinh thay vi ghi lai gia

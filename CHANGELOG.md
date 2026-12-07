@@ -19,6 +19,72 @@ releases 0.2.96 and older keep their original technical format.*
 ---
 
 
+## [0.2.112] — 2026-12-07
+
+Bản thêm lối đi từ gợi ý nhanh sang cả Bảng Emoji. Khay Windows cũng không còn tốn CPU lúc bạn không gõ.
+
+### Mới
+
+- Danh sách gợi ý khi gõ `:` (ví dụ `:cuoi`) có thêm dòng cuối **🔍 Mở bảng emoji đầy đủ…**. Chọn dòng này (bấm
+  chuột, hoặc ↑ từ mục đầu rồi Enter/Tab) sẽ xoá phần `:từ-khoá` bạn đã gõ và mở cả Bảng Emoji để tìm tiếp. Danh sách
+  còn tối đa 8 emoji cộng dòng này. Chọn dòng này không được tính là một lần nhận gợi ý. Chạy trên Windows, Linux
+  (IBus, Fcitx5) và macOS; bản chạy thử trên Windows đã xem ảnh, Linux và macOS dựa vào CI.
+
+### Thay đổi
+
+- Khay Windows chờ ứng dụng gọi tới thay vì hỏi lại liên tục: đo 30 ứng dụng đang mở mà không ai gõ trong 3 giây thì
+  khay dùng 0 ms CPU (trước đó khoảng 0,4 % một lõi). Phản hồi sau lúc rảnh là tức thì, và khi thoát khay giải phóng
+  mọi kết nối ngay.
+- Cửa sổ Cài đặt trên Linux dùng chung một mã nguồn cho GTK4 và GTK3, nên hai bản không còn lệch nhau.
+- Thêm hơn 100 đoạn chữ giao diện (Linux, macOS, thông báo Windows) vào danh mục chung; số chữ viết cứng còn lại
+  299 → 165.
+- Nút **Cài & bật** trong bài Hướng dẫn đổi theo hệ điều hành: Windows cài TSF, Linux bật IBus/Fcitx5, macOS mở
+  Nguồn nhập.
+
+### Dành cho người phát triển
+
+- Gỡ mã chết: chế độ lưới emoji 8×5 của khay Windows (không còn đường mở từ 0.2.106).
+- Lệnh mới `IME_SCMD_EMOJI_OPEN_BROWSER` (= 19) trong C ABI; lõi thêm `Engine::emoji_picker_dismiss`.
+- Thêm test dương/âm/biên cho E103 (biên 399/400/401 ms), E119 và rà từng ca của E101, E114–E116, E118, E120, E124,
+  E126, E129–E131; tổng hợp trong `docs/specs/test-matrix-pnb.md`.
+
+Chất lượng: tiết kiệm 12,5 % số phím, 40,1 % chữ mờ đúng, Trợ lý phát hiện 98,0 % lỗi mẫu và 0 báo nhầm —
+không chỉ số nào tụt.
+
+**English**
+
+A release that adds a way from the quick suggestion list to the whole Emoji panel. The Windows tray also stops using
+CPU while you are not typing.
+
+### New
+
+- The list that appears when you type `:` (for example `:cuoi`) now ends with an **🔍 Mở bảng emoji đầy đủ…** (Open
+  full emoji panel) row. Choosing it (click, or ↑ from the first item then Enter/Tab) removes the `:keyword` you
+  typed and opens the full Emoji panel so you can keep searching. The list holds up to 8 emoji plus this row.
+  Choosing the row does not count as accepting a suggestion. Works on Windows, Linux (IBus, Fcitx5) and macOS; the
+  Windows build was checked with a screenshot, Linux and macOS rely on CI.
+
+### Changed
+
+- The Windows tray now waits for apps to call it instead of asking over and over: with 30 open apps and nobody
+  typing for 3 seconds the tray used 0 ms of CPU (before: about 0.4 % of one core). Replies after an idle spell are
+  immediate, and on exit the tray releases every connection at once.
+- The Linux Settings window uses one source for GTK4 and GTK3, so the two no longer drift apart.
+- More than 100 more interface texts (Linux, macOS, Windows notices) moved into the shared catalogue; the number of
+  hardcoded strings left went 299 → 165.
+- The **Cài & bật** (Install & enable) button in the Guide now follows the system: Windows installs the TSF, Linux
+  enables IBus/Fcitx5, macOS opens Input Sources.
+
+### For developers
+
+- Removed dead code: the 8×5 emoji grid mode of the Windows tray (no entry point since 0.2.106).
+- New `IME_SCMD_EMOJI_OPEN_BROWSER` (= 19) command in the C ABI; the core gained `Engine::emoji_picker_dismiss`.
+- Added positive/negative/boundary tests for E103 (399/400/401 ms boundary) and E119, and reviewed every case of
+  E101, E114–E116, E118, E120, E124, E126, E129–E131; summary in `docs/specs/test-matrix-pnb.md`.
+
+Quality: 12.5% keystrokes saved, 40.1% of ghost text correct, the assistant catches 98.0% of sample mistakes
+with 0 false alarms — no metric went down.
+
 ## [0.2.111] — 2026-12-06
 
 Bản gom chữ giao diện về một nguồn chung. Nút **Mặc định** không còn che mất mặc định của công ty, và chữ hiển thị
@@ -5278,6 +5344,7 @@ git push origin v0.1.0
 ```
 
 [Unreleased]: https://github.com/hunglinhpt/TextVN/compare/v0.2.91...HEAD
+[0.2.112]: https://github.com/hunglinhpt/TextVN/compare/v0.2.111...v0.2.112
 [0.2.111]: https://github.com/hunglinhpt/TextVN/compare/v0.2.110...v0.2.111
 [0.2.110]: https://github.com/hunglinhpt/TextVN/compare/v0.2.109...v0.2.110
 [0.2.109]: https://github.com/hunglinhpt/TextVN/compare/v0.2.108...v0.2.109
