@@ -558,9 +558,7 @@ impl IpcServer {
             sandbox_denied: AtomicU32::new(0),
             sandbox_active: AtomicU32::new(0),
             #[cfg(windows)]
-            stop_event: Arc::new(
-                WinEvent::new(true).expect("CreateEventW (stop) không được thất bại"),
-            ),
+            stop_event: Arc::new(WinEvent::new(true).expect("CreateEventW (stop) must not fail")),
             pipes: pipes.to_vec(),
         })
     }
@@ -1527,7 +1525,7 @@ mod tests {
             }
             std::thread::sleep(Duration::from_millis(25));
         }
-        panic!("không nối được pipe {pipe}");
+        panic!("cannot connect to pipe {pipe}");
     }
 
     #[cfg(windows)]
@@ -1556,7 +1554,7 @@ mod tests {
             assert!(matches!(read_message(&mut c), Ok(Message::Pong { .. })));
             assert!(
                 t.elapsed() < Duration::from_millis(150),
-                "phản hồi sau rảnh phải tức thì, đo {:?}",
+                "reply after idle must be immediate, measured {:?}",
                 t.elapsed()
             );
         }
@@ -1604,7 +1602,10 @@ mod tests {
         let mut big = test_client(&pipe);
         big.write_all(&u32::MAX.to_le_bytes()).unwrap();
         big.flush().unwrap();
-        assert!(read_message(&mut big).is_err(), "khung quá cỡ phải bị đóng");
+        assert!(
+            read_message(&mut big).is_err(),
+            "oversized frame must be closed"
+        );
 
         // Header cho 100 byte nhưng không gửi payload.
         let mut stalled = test_client(&pipe);
@@ -1613,13 +1614,13 @@ mod tests {
         let t = Instant::now();
         assert!(
             read_message(&mut stalled).is_err(),
-            "khung treo phải bị đóng"
+            "stalled frame must be closed"
         );
         let waited = t.elapsed();
         assert!(
             waited >= FRAME_STALL - Duration::from_millis(500)
                 && waited < FRAME_STALL + Duration::from_secs(3),
-            "đóng sau ~{FRAME_STALL:?}, đo {waited:?}"
+            "close after ~{FRAME_STALL:?}, measured {waited:?}"
         );
         server.stop();
         let _ = std::fs::remove_dir_all(&dir);
@@ -1646,12 +1647,8 @@ mod tests {
         while server.active_clients() != 0 && t.elapsed() < Duration::from_secs(2) {
             std::thread::sleep(Duration::from_millis(10));
         }
-        assert_eq!(
-            server.active_clients(),
-            0,
-            "stop() phải đánh thức mọi handler"
-        );
-        assert!(read_message(&mut a).is_err(), "pipe phải đóng sau stop");
+        assert_eq!(server.active_clients(), 0, "stop() must wake every handler");
+        assert!(read_message(&mut a).is_err(), "pipe must close after stop");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -1681,7 +1678,7 @@ mod tests {
     /// --nocapture`): 30 client rảnh trong 3 giây ⇒ CPU tiến trình gần 0 (trước: ~0,4 % một lõi).
     #[test]
     #[cfg(windows)]
-    #[ignore = "đo CPU cần chạy một mình"]
+    #[ignore = "CPU measurement must run alone"]
     fn event_wait_idle_cpu() {
         use windows::Win32::System::Threading::{GetCurrentProcess, GetProcessTimes};
         fn cpu_100ns() -> u64 {
@@ -1711,8 +1708,11 @@ mod tests {
         let before = cpu_100ns();
         std::thread::sleep(Duration::from_secs(3));
         let used_ms = (cpu_100ns() - before) / 10_000;
-        println!("CPU tiến trình khi 30 client rảnh 3 s: {used_ms} ms");
-        assert!(used_ms < 15, "rảnh phải ≈ 0 CPU, đo {used_ms} ms/3 s");
+        println!("process CPU with 30 idle clients over 3 s: {used_ms} ms");
+        assert!(
+            used_ms < 15,
+            "idle must be ~0 CPU, measured {used_ms} ms/3 s"
+        );
         server.stop();
         let _ = std::fs::remove_dir_all(&dir);
     }

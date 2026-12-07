@@ -1351,7 +1351,7 @@ mod tests",
             )
             .unwrap()];
         for b in banned {
-            assert!(!prod.contains(b), "còn dấu vết chế độ lưới nhẹ: {b}");
+            assert!(!prod.contains(b), "light grid mode leftovers: {b}");
         }
         // Dương: mọi lần mở đều là kích thước Bảng đầy đủ.
         let mut st = TrayEmojiState::default();
