@@ -130,13 +130,8 @@ impl ITfKeyEventSink_Impl for KeySink_Impl {
             .filter(|event| event.matches_vk(vk));
         // E170: Chrome/Edge/Electron chỉ gọi `OnKeyDown` (không có pha test) ⇒ quyết định ở đây, TRƯỚC khi
         // `handle_key` chốt từ (sau đó không còn "đang soạn").
-        let deferred = deferred.or_else(|| {
-            if self.shared.is_composing() {
-                guarded_option(|| chromium_enter_defer(vk, lparam))
-            } else {
-                None
-            }
-        });
+        let deferred =
+            deferred.or_else(|| guarded_option(|| chromium_enter_defer(&self.shared, vk, lparam)));
         // Giữ reference trước khi `handle_key` nhận ownership Ref của callback;
         // nhánh deferred cần nó để commit dự phòng nếu edit session không chạy.
         let fallback_ctx = pic.ok().ok();
@@ -347,7 +342,7 @@ fn defer_to_key_down(
         .map(|st| st.dwStaticFlags & TF_SS_TRANSITORY != 0)
         .unwrap_or(false);
     if !transitory {
-        return chromium_enter_defer(vk, lparam);
+        return chromium_enter_defer(shared, vk, lparam);
     }
     let mods = active_modifiers();
     if mods & (MOD_ALT | MOD_SUPER) != 0 {
@@ -363,20 +358,26 @@ fn defer_to_key_down(
         .flatten()
 }
 
-/// E170: Enter / Shift+Enter khi đang soạn trong trình duyệt/Electron (Chromium). Chữ chốt và phím Enter tới
-/// tiến trình hiển thị trên hai đường khác nhau; Enter tới trước ⇒ trang coi là phím xác nhận của bộ gõ (keyCode 229)
-/// và không gửi tin — người dùng phải bấm Enter lần hai. TIP ăn Enter, chốt từ, rồi trả Enter thật sau một nhịp
-/// ngắn ([`crate::replay`]); Enter của app vẫn chỉ tới ĐÚNG MỘT lần.
+/// E170: Enter / Shift+Enter / Ctrl+Enter khi đang soạn trong trình duyệt/Electron (Chromium).
+/// Nếu TIP trả `FALSE` trực tiếp trong `OnKeyDown` sau khi chốt composition, `WM_KEYDOWN(VK_RETURN)` vẫn
+/// mang trạng thái đang soạn (`isComposing=true` / `keyCode=229`) nên ô chat (Zalo, Teams, Slack, web)
+/// bỏ qua lần Enter đầu. TIP ăn Enter, chốt từ đồng bộ trong `handle_key`, rồi xếp phím gốc qua
+/// [`crate::replay::prepare`] (`HOPS = 3` thông điệp posted, 0 ms timer — giữ nguyên thứ tự phím và
+/// trạng thái Shift/Ctrl ngay cả khi người dùng nhả Shift hoặc gõ tiếp ngay). `deferred_key_disposition`
+/// vẫn chặn replay khi session/overlay đã ăn Enter (`eaten = true`).
 #[cfg(windows)]
-fn chromium_enter_defer(vk: u32, lparam: LPARAM) -> Option<crate::replay::DeferredReplay> {
-    if vk != vkc::RETURN || active_modifiers() & (MOD_CTRL | MOD_ALT | MOD_SUPER) != 0 {
+fn chromium_enter_defer(
+    shared: &TsfShared,
+    vk: u32,
+    lparam: LPARAM,
+) -> Option<crate::replay::DeferredReplay> {
+    if !shared.is_composing() || vk != vkc::RETURN {
         return None;
     }
+    let mods = active_modifiers();
     let (class, root) = focus_window_classes();
-    crate::compose::is_chromium_focus(class.as_deref(), root.as_deref())
-        .then(|| {
-            crate::replay::prepare_delayed(vk, lparam, crate::compose::CHROMIUM_ENTER_DELAY_MS)
-        })
+    crate::compose::should_defer_chromium_enter(true, vk, mods, class.as_deref(), root.as_deref())
+        .then(|| crate::replay::prepare(vk, lparam))
         .flatten()
 }
 
