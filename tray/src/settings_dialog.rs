@@ -3201,7 +3201,6 @@ mod tests {
         let linux_all = [
             include_str!("../../adapters/linux-settings/src/settings_model.c"),
             include_str!("../../adapters/linux-settings/src/settings_window.c"),
-            include_str!("../../adapters/linux-settings/src/settings_window_gtk3.c"),
             include_str!("../../adapters/linux-common/include/ui_strings_generated.h"),
         ]
         .concat();
@@ -3393,12 +3392,9 @@ mod tests {
         ] {
             assert!(mac_info.contains(sym), "macOS thiếu `{sym}`");
         }
-        let linux_win_gtk3 =
-            include_str!("../../adapters/linux-settings/src/settings_window_gtk3.c");
         for (os, src) in [
             ("Windows", windows),
-            ("Linux GTK4", linux_win),
-            ("Linux GTK3", linux_win_gtk3),
+            ("Linux GTK4/GTK3 (một nguồn)", linux_win),
             ("macOS", mac_view),
         ] {
             assert!(has_label(src, ug::BTN_DISCUSS), "{os} thiếu nút Thảo luận");
@@ -3434,8 +3430,7 @@ mod tests {
             "Windows kết quả chẩn đoán phải có nút Mở thư mục tệp ZIP"
         );
         assert!(
-            has_label(linux_win, ug::BTN_OPEN_ZIP_DIR)
-                && has_label(linux_win_gtk3, ug::BTN_OPEN_ZIP_DIR),
+            has_label(linux_win, ug::BTN_OPEN_ZIP_DIR),
             "Linux GTK4/GTK3 kết quả chẩn đoán phải có nút Mở thư mục tệp ZIP"
         );
         // Cả 3 OS đều phải có mục [Chẩn đoán & xuất log] ngay cấp 1 menu khay / thanh menu (không giấu sâu).

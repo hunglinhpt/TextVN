@@ -1,15 +1,18 @@
-/* settings_window.c — Bảng điều khiển TextVN cho Linux (GTK4)
+/* settings_window.c — Bảng điều khiển TextVN cho Linux (GTK4 và GTK3, MỘT nguồn — U-8, ADR-016)
  * SPDX-License-Identifier: GPL-3.0-or-later
  *
  * Mỗi thao tác lưu NGAY (như bảng điều khiển Windows): IBus/Fcitx5 đọc lại config.json /
  * state.json theo mtime ở phím kế tiếp, không cần khởi động lại gì. Cửa sổ theo dõi thư
  * mục cấu hình nên Ctrl+Shift bấm lúc cửa sổ đang mở cũng hiện đúng trạng thái V/E.
  *
- * Chỉ dùng API có từ GTK 4.0 (không GtkAlertDialog 4.10) để chạy được trên Debian 12,
- * Ubuntu 22.04 trở lên.
+ * Cùng một tệp biên dịch cho GTK4 (Debian 12, Ubuntu 22.04 trở lên; không GtkAlertDialog 4.10)
+ * và GTK3 (Red Hat Enterprise Linux 8.10 / Rocky 8 / AlmaLinux 8, GTK 3.22; chỉ API có từ GTK 3.16
+ * để biên dịch sạch không cảnh báo trên GCC 8.5). Chỗ GTK4/GTK3 khác API nằm trong `gtk_compat.h`
+ * (hàm `tvg_*`) — tệp này không có `#if` theo phiên bản GTK.
  */
 
 #include "settings_window.h"
+#include "gtk_compat.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -58,18 +61,13 @@ typedef struct TvWin {
     gboolean updating; /* đang đổ dữ liệu lên widget: không ghi ngược ra file */
 } TvWin;
 
-/* ---- Hộp thông báo (GTK 4.0) ---- */
+/* ---- Hộp thông báo ---- */
 
 static void show_message(GtkWindow *parent, const char *title, const char *body);
 
 /* Esc đóng cửa sổ (như Windows). */
 static void add_escape_closes(GtkWidget *window) {
-    GtkEventController *sc = gtk_shortcut_controller_new();
-    gtk_shortcut_controller_add_shortcut(
-        GTK_SHORTCUT_CONTROLLER(sc),
-        gtk_shortcut_new(gtk_keyval_trigger_new(GDK_KEY_Escape, 0),
-                         gtk_named_action_new("window.close")));
-    gtk_widget_add_controller(window, sc);
+    tvg_add_escape_closes(window);
 }
 
 /* E69: Tìm binary `textvn` cùng gói (../../bin/textvn từ lib/textvn/, hoặc PATH). */
@@ -125,7 +123,7 @@ static void on_help_link(GtkButton *b, gpointer user_data);
 
 static void present_diag_result_dialog(GtkWindow *parent, const char *title, const char *body,
                                        const char *zip_dir) {
-    GtkWidget *dlg = gtk_window_new();
+    GtkWidget *dlg = tvg_window_new();
     gtk_window_set_title(GTK_WINDOW(dlg), title);
     gtk_window_set_transient_for(GTK_WINDOW(dlg), parent);
     gtk_window_set_modal(GTK_WINDOW(dlg), TRUE);
@@ -140,34 +138,34 @@ static void present_diag_result_dialog(GtkWindow *parent, const char *title, con
     gtk_widget_set_margin_bottom(box, 12);
 
     GtkWidget *label = gtk_label_new(body);
-    gtk_label_set_wrap(GTK_LABEL(label), TRUE);
+    tvg_label_set_wrap(label, TRUE);
     gtk_label_set_max_width_chars(GTK_LABEL(label), 72);
     gtk_label_set_xalign(GTK_LABEL(label), 0.0f);
     gtk_label_set_selectable(GTK_LABEL(label), TRUE);
-    gtk_box_append(GTK_BOX(box), label);
+    tvg_box_append(box, label);
 
     GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     gtk_widget_set_halign(row, GTK_ALIGN_END);
     if (zip_dir && *zip_dir) {
         GtkWidget *open_dir = gtk_button_new_with_label(TV_UI_BTN_OPEN_ZIP_DIR);
-        gtk_widget_add_css_class(open_dir, "suggested-action");
+        tvg_add_css_class(open_dir, "suggested-action");
         g_object_set_data_full(G_OBJECT(open_dir), "diag-dir", g_strdup(zip_dir), g_free);
         g_signal_connect(open_dir, "clicked", G_CALLBACK(on_open_diag_folder), GTK_WINDOW(dlg));
-        gtk_box_append(GTK_BOX(row), open_dir);
+        tvg_box_append(row, open_dir);
     }
     GtkWidget *report = gtk_button_new_with_label(TV_UI_BTN_OPEN_REPORT_PAGE);
     g_object_set_data_full(G_OBJECT(report), "help-url", g_strdup(tv_issues_url), g_free);
     g_signal_connect(report, "clicked", G_CALLBACK(on_help_link), GTK_WINDOW(dlg));
-    gtk_box_append(GTK_BOX(row), report);
+    tvg_box_append(row, report);
 
     GtkWidget *ok = gtk_button_new_with_label(TV_UI_BTN_CLOSE);
-    g_signal_connect_swapped(ok, "clicked", G_CALLBACK(gtk_window_destroy), dlg);
-    gtk_box_append(GTK_BOX(row), ok);
-    gtk_box_append(GTK_BOX(box), row);
+    g_signal_connect_swapped(ok, "clicked", G_CALLBACK(tvg_destroy_swapped), dlg);
+    tvg_box_append(row, ok);
+    tvg_box_append(box, row);
 
-    gtk_window_set_child(GTK_WINDOW(dlg), box);
-    gtk_window_set_default_widget(GTK_WINDOW(dlg), ok);
-    gtk_window_present(GTK_WINDOW(dlg));
+    tvg_window_set_child(dlg, box);
+    tvg_window_set_default(dlg, ok);
+    tvg_window_show(dlg);
 }
 
 static gboolean finish_diag_export_idle(gpointer data) {
@@ -320,7 +318,7 @@ static void on_setup_input_method(GtkButton *b, gpointer user_data) {
 
 static void present_info_dialog(GtkWindow *parent, const char *title, const char *body,
                                 gboolean with_help_links) {
-    GtkWidget *dlg = gtk_window_new();
+    GtkWidget *dlg = tvg_window_new();
     gtk_window_set_title(GTK_WINDOW(dlg), title);
     gtk_window_set_transient_for(GTK_WINDOW(dlg), parent);
     gtk_window_set_modal(GTK_WINDOW(dlg), TRUE);
@@ -334,32 +332,32 @@ static void present_info_dialog(GtkWindow *parent, const char *title, const char
     gtk_widget_set_margin_top(box, 18);
     gtk_widget_set_margin_bottom(box, 12);
     GtkWidget *label = gtk_label_new(body);
-    gtk_label_set_wrap(GTK_LABEL(label), TRUE);
+    tvg_label_set_wrap(label, TRUE);
     /* UI-HELP-2 (chủ repo 2026-12-03): cửa sổ Hướng dẫn RỘNG thay vì cao — ~2 000 ký tự ở 70 ký tự/dòng thành
      * cột cao mất cân đối; hộp thông báo thường giữ 70. */
     gtk_label_set_max_width_chars(GTK_LABEL(label), with_help_links ? TV_HELP_MAX_WIDTH_CHARS : 70);
     gtk_label_set_xalign(GTK_LABEL(label), 0.0f);
-    gtk_box_append(GTK_BOX(box), label);
+    tvg_box_append(box, label);
 
     GtkWidget *ok = gtk_button_new_with_label(TV_UI_BTN_CLOSE);
-    g_signal_connect_swapped(ok, "clicked", G_CALLBACK(gtk_window_destroy), dlg);
+    g_signal_connect_swapped(ok, "clicked", G_CALLBACK(tvg_destroy_swapped), dlg);
     if (with_help_links) {
         /* Hàng 1 nổi bật: nút [Chẩn đoán & xuất log] riêng biệt, dễ thấy cho người không rành kỹ thuật. */
         GtkWidget *diag_row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
         GtkWidget *diag = gtk_button_new_with_label(TV_UI_BTN_DIAG);
-        gtk_widget_add_css_class(diag, "suggested-action");
+        tvg_add_css_class(diag, "suggested-action");
         gtk_widget_set_hexpand(diag, TRUE);
         gtk_widget_set_tooltip_text(
             diag,
             TV_UI_TIP_DIAG);
         g_signal_connect(diag, "clicked", G_CALLBACK(on_export_diag), parent ? (gpointer)parent : (gpointer)dlg);
-        gtk_box_append(GTK_BOX(diag_row), diag);
+        tvg_box_append_expand(diag_row, diag);
         GtkWidget *setup = gtk_button_new_with_label(TV_UI_BTN_SETUP_LINUX);
         gtk_widget_set_tooltip_text(setup, TV_UI_TIP_SETUP_LINUX);
         g_signal_connect(setup, "clicked", G_CALLBACK(on_setup_input_method),
                          parent ? (gpointer)parent : (gpointer)dlg);
-        gtk_box_append(GTK_BOX(diag_row), setup);
-        gtk_box_append(GTK_BOX(box), diag_row);
+        tvg_box_append(diag_row, setup);
+        tvg_box_append(box, diag_row);
 
         /* Hàng 2: liên kết tài liệu/hỗ trợ + Đóng (không nhồi 5 nút ngang gây tràn màn hình). */
         GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
@@ -369,13 +367,13 @@ static void present_info_dialog(GtkWindow *parent, const char *title, const char
         gtk_widget_set_tooltip_text(math, TV_UI_TIP_MATH_GUIDE);
         g_object_set_data_full(G_OBJECT(math), "help-url", g_strdup(tv_math_guide_url), g_free);
         g_signal_connect(math, "clicked", G_CALLBACK(on_help_link), GTK_WINDOW(dlg));
-        gtk_box_append(GTK_BOX(row), math);
+        tvg_box_append(row, math);
         /* UI-HELP-2: tài liệu toàn bộ emoji + shortcode (sinh từ danh mục), ngay sau Math & Science. */
         GtkWidget *emoji = gtk_button_new_with_label("Emoji");
         gtk_widget_set_tooltip_text(emoji, TV_UI_TIP_EMOJI_GUIDE);
         g_object_set_data_full(G_OBJECT(emoji), "help-url", g_strdup(tv_emoji_guide_url), g_free);
         g_signal_connect(emoji, "clicked", G_CALLBACK(on_help_link), GTK_WINDOW(dlg));
-        gtk_box_append(GTK_BOX(row), emoji);
+        tvg_box_append(row, emoji);
         GtkWidget *discuss = gtk_button_new_with_label(TV_UI_BTN_DISCUSS);
         gtk_widget_set_tooltip_text(discuss, TV_UI_TIP_DISCUSS);
         g_object_set_data_full(G_OBJECT(discuss), "help-url", g_strdup(tv_discussions_url), g_free);
@@ -384,17 +382,17 @@ static void present_info_dialog(GtkWindow *parent, const char *title, const char
         gtk_widget_set_tooltip_text(report, TV_UI_TIP_REPORT);
         g_object_set_data_full(G_OBJECT(report), "help-url", g_strdup(tv_issues_url), g_free);
         g_signal_connect(report, "clicked", G_CALLBACK(on_help_link), GTK_WINDOW(dlg));
-        gtk_box_append(GTK_BOX(row), discuss);
-        gtk_box_append(GTK_BOX(row), report);
-        gtk_box_append(GTK_BOX(row), ok);
-        gtk_box_append(GTK_BOX(box), row);
+        tvg_box_append(row, discuss);
+        tvg_box_append(row, report);
+        tvg_box_append(row, ok);
+        tvg_box_append(box, row);
     } else {
         gtk_widget_set_halign(ok, GTK_ALIGN_END);
-        gtk_box_append(GTK_BOX(box), ok);
+        tvg_box_append(box, ok);
     }
-    gtk_window_set_child(GTK_WINDOW(dlg), box);
-    gtk_window_set_default_widget(GTK_WINDOW(dlg), ok);
-    gtk_window_present(GTK_WINDOW(dlg));
+    tvg_window_set_child(dlg, box);
+    tvg_window_set_default(dlg, ok);
+    tvg_window_show(dlg);
 }
 
 static void show_message(GtkWindow *parent, const char *title, const char *body) {
@@ -410,7 +408,7 @@ static void save_failed(TvWin *w) {
 /* ---- Đổ dữ liệu lên widget ---- */
 
 static void set_active(GtkWidget *chk, int value) {
-    gtk_check_button_set_active(GTK_CHECK_BUTTON(chk), value ? TRUE : FALSE);
+    tvg_toggle_set(chk, value ? TRUE : FALSE);
 }
 
 /* ENT-POLICY-1: mục bị chính sách quản trị toàn máy khoá ⇒ làm mờ + chú thích; luật khoá MỘT nguồn trong
@@ -458,9 +456,9 @@ static void populate(TvWin *w) {
     tv_snapshot s;
     tv_snapshot_load(&s, &w->paths);
     w->updating = TRUE;
-    gtk_drop_down_set_selected(GTK_DROP_DOWN(w->dd_charset), (guint)s.charset);
-    gtk_drop_down_set_selected(GTK_DROP_DOWN(w->dd_method), (guint)s.method);
-    gtk_drop_down_set_selected(GTK_DROP_DOWN(w->dd_assist_mode), (guint)s.assist_mode);
+    tvg_dropdown_set(w->dd_charset, s.charset);
+    tvg_dropdown_set(w->dd_method, s.method);
+    tvg_dropdown_set(w->dd_assist_mode, s.assist_mode);
     if (s.assist_mode >= 0 && s.assist_mode < TV_ASSIST_MODE_COUNT)
         gtk_label_set_text(GTK_LABEL(w->lbl_assist_hint), tv_assist_mode_hints[s.assist_mode]);
     set_active(w->chk_enabled, s.vi_enabled);
@@ -499,15 +497,17 @@ static void populate(TvWin *w) {
 
 /* ---- Thao tác người dùng → lưu ngay ---- */
 
-static void on_dropdown(GtkDropDown *dd, GParamSpec *pspec, TvWin *w) {
-    (void)pspec;
+static void on_dropdown(GtkWidget *dd, gpointer user_data) {
+    TvWin *w = (TvWin *)user_data;
     if (w->updating) return;
-    guint idx = gtk_drop_down_get_selected(dd);
+    const int sel = tvg_dropdown_get(dd);
+    if (sel < 0) return;
+    const guint idx = (guint)sel;
     int rc;
-    if (GTK_WIDGET(dd) == w->dd_charset) {
+    if (dd == w->dd_charset) {
         if (idx >= TV_CHARSET_COUNT) return;
         rc = tv_config_set_str(&w->paths, "output_charset", tv_charset_values[idx]);
-    } else if (GTK_WIDGET(dd) == w->dd_assist_mode) {
+    } else if (dd == w->dd_assist_mode) {
         if (idx >= TV_ASSIST_MODE_COUNT) return;
         rc = tv_config_set_assist_mode(&w->paths, (int)idx);
         gtk_label_set_text(GTK_LABEL(w->lbl_assist_hint), tv_assist_mode_hints[idx]);
@@ -518,10 +518,10 @@ static void on_dropdown(GtkDropDown *dd, GParamSpec *pspec, TvWin *w) {
     if (rc != 0) save_failed(w);
 }
 
-static void on_check(GtkCheckButton *btn, TvWin *w) {
+static void on_check(GtkWidget *btn, TvWin *w) {
     if (w->updating) return;
-    const gboolean on = gtk_check_button_get_active(btn);
-    GtkWidget *wid = GTK_WIDGET(btn);
+    const gboolean on = tvg_toggle_get(btn);
+    GtkWidget *wid = btn;
     int rc = 0;
     if (wid == w->chk_enabled) {
         rc = tv_state_set_enabled(&w->paths, on);
@@ -541,12 +541,12 @@ static void on_clear_confirmed(GtkButton *b, TvWin *w) {
     GtkWidget *dlg = GTK_WIDGET(g_object_get_data(G_OBJECT(b), "tv-dialog"));
     if (tv_config_clear_learned(&w->paths) != 0) save_failed(w);
     populate(w);
-    if (dlg) gtk_window_destroy(GTK_WINDOW(dlg));
+    if (dlg) tvg_window_destroy(dlg);
 }
 
 static void on_style_clear(GtkButton *b, TvWin *w) {
     (void)b;
-    GtkWidget *dlg = gtk_window_new();
+    GtkWidget *dlg = tvg_window_new();
     gtk_window_set_title(GTK_WINDOW(dlg), TV_UI_CONFIRM_CLEAR_TITLE);
     gtk_window_set_transient_for(GTK_WINDOW(dlg), GTK_WINDOW(w->window));
     gtk_window_set_modal(GTK_WINDOW(dlg), TRUE);
@@ -559,24 +559,24 @@ static void on_style_clear(GtkButton *b, TvWin *w) {
     gtk_widget_set_margin_bottom(box, 12);
     GtkWidget *label = gtk_label_new(
         TV_UI_CONFIRM_CLEAR_BODY);
-    gtk_label_set_wrap(GTK_LABEL(label), TRUE);
+    tvg_label_set_wrap(label, TRUE);
     gtk_label_set_max_width_chars(GTK_LABEL(label), 70);
     gtk_label_set_xalign(GTK_LABEL(label), 0.0f);
-    gtk_box_append(GTK_BOX(box), label);
+    tvg_box_append(box, label);
     GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     gtk_widget_set_halign(row, GTK_ALIGN_END);
     GtkWidget *no = gtk_button_new_with_label(TV_UI_BTN_NO);
     GtkWidget *yes = gtk_button_new_with_label(TV_UI_BTN_DELETE);
     g_object_set_data(G_OBJECT(yes), "tv-dialog", dlg);
-    g_signal_connect_swapped(no, "clicked", G_CALLBACK(gtk_window_destroy), dlg);
+    g_signal_connect_swapped(no, "clicked", G_CALLBACK(tvg_destroy_swapped), dlg);
     g_signal_connect(yes, "clicked", G_CALLBACK(on_clear_confirmed), w);
-    gtk_box_append(GTK_BOX(row), no);
-    gtk_box_append(GTK_BOX(row), yes);
-    gtk_box_append(GTK_BOX(box), row);
-    gtk_window_set_child(GTK_WINDOW(dlg), box);
-    gtk_window_set_default_widget(GTK_WINDOW(dlg), no);
+    tvg_box_append(row, no);
+    tvg_box_append(row, yes);
+    tvg_box_append(box, row);
+    tvg_window_set_child(dlg, box);
+    tvg_window_set_default(dlg, no);
     add_escape_closes(dlg);
-    gtk_window_present(GTK_WINDOW(dlg));
+    tvg_window_show(dlg);
 }
 
 static void on_default(GtkButton *b, TvWin *w) {
@@ -611,6 +611,7 @@ static void on_tabs_destroy(GtkWidget *win, TvWin *w) {
     w->macro_view = NULL;
     w->rad_tab = NULL;
     w->words_view = NULL;
+    w->tabs_destroy_id = 0;
 }
 
 /* Lưu cả hai bảng; TRUE nếu cả hai đều ổn. */
@@ -619,7 +620,7 @@ static gboolean tabs_save_all(TvWin *w) {
     GtkTextIter start, end;
     gtk_text_buffer_get_bounds(mbuf, &start, &end);
     char *text = gtk_text_buffer_get_text(mbuf, &start, &end, FALSE);
-    const gboolean space = !gtk_check_button_get_active(GTK_CHECK_BUTTON(w->rad_tab));
+    const gboolean space = !tvg_toggle_get(w->rad_tab);
     uint32_t line = 0;
     const char *msg = NULL;
     int rc = tv_macros_save(&w->paths, text, space, &line, &msg);
@@ -664,12 +665,12 @@ static gboolean tabs_save_all(TvWin *w) {
 
 static void on_tabs_save(GtkButton *b, TvWin *w) {
     (void)b;
-    if (tabs_save_all(w)) gtk_window_destroy(GTK_WINDOW(w->tabs_window));
+    if (tabs_save_all(w)) tvg_window_destroy(w->tabs_window);
 }
 
 static void on_tabs_cancel(GtkButton *b, TvWin *w) {
     (void)b;
-    gtk_window_destroy(GTK_WINDOW(w->tabs_window));
+    tvg_window_destroy(w->tabs_window);
 }
 
 static void tabs_page_margins(GtkWidget *page) {
@@ -689,28 +690,27 @@ static GtkWidget *build_macro_page(TvWin *w) {
     GtkWidget *hint = gtk_label_new(
         TV_UI_HINT_MACROS);
     gtk_label_set_xalign(GTK_LABEL(hint), 0.0f);
-    gtk_box_append(GTK_BOX(page), hint);
+    tvg_box_append(page, hint);
 
-    GtkWidget *scroll = gtk_scrolled_window_new();
+    GtkWidget *scroll = tvg_scrolled_new_framed();
     gtk_widget_set_vexpand(scroll, TRUE);
-    gtk_scrolled_window_set_has_frame(GTK_SCROLLED_WINDOW(scroll), TRUE);
     w->macro_view = gtk_text_view_new();
     gtk_text_view_set_monospace(GTK_TEXT_VIEW(w->macro_view), TRUE);
     gtk_text_buffer_set_text(gtk_text_view_get_buffer(GTK_TEXT_VIEW(w->macro_view)),
                              text ? text : "", -1);
     ime_settings_string_free(text);
-    gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scroll), w->macro_view);
-    gtk_box_append(GTK_BOX(page), scroll);
+    tvg_scrolled_set_child(scroll, w->macro_view);
+    tvg_box_append_expand(page, scroll);
 
     GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
-    gtk_box_append(GTK_BOX(row), gtk_label_new(TV_UI_LBL_MACRO_END_KEY));
-    w->rad_tab = gtk_check_button_new_with_label("Tab");
-    GtkWidget *rad_space = gtk_check_button_new_with_label("Space");
-    gtk_check_button_set_group(GTK_CHECK_BUTTON(rad_space), GTK_CHECK_BUTTON(w->rad_tab));
-    gtk_check_button_set_active(GTK_CHECK_BUTTON(space ? rad_space : w->rad_tab), TRUE);
-    gtk_box_append(GTK_BOX(row), w->rad_tab);
-    gtk_box_append(GTK_BOX(row), rad_space);
-    gtk_box_append(GTK_BOX(page), row);
+    tvg_box_append(row, gtk_label_new(TV_UI_LBL_MACRO_END_KEY));
+    w->rad_tab = tvg_radio_new("Tab", NULL);
+    GtkWidget *rad_space = tvg_radio_new("Space", w->rad_tab);
+    tvg_toggle_set(space ? rad_space : w->rad_tab, TRUE);
+    tvg_box_append(row, w->rad_tab);
+    tvg_box_append(row, rad_space);
+    tvg_box_append(page, row);
+    tvg_show_all(page);
     return page;
 }
 
@@ -723,18 +723,18 @@ static GtkWidget *build_words_page(TvWin *w) {
     GtkWidget *hint = gtk_label_new(
         TV_UI_HINT_ENGLISH_WORDS);
     gtk_label_set_xalign(GTK_LABEL(hint), 0.0f);
-    gtk_box_append(GTK_BOX(page), hint);
+    tvg_box_append(page, hint);
 
-    GtkWidget *scroll = gtk_scrolled_window_new();
+    GtkWidget *scroll = tvg_scrolled_new_framed();
     gtk_widget_set_vexpand(scroll, TRUE);
-    gtk_scrolled_window_set_has_frame(GTK_SCROLLED_WINDOW(scroll), TRUE);
     w->words_view = gtk_text_view_new();
     gtk_text_view_set_monospace(GTK_TEXT_VIEW(w->words_view), TRUE);
     gtk_text_buffer_set_text(gtk_text_view_get_buffer(GTK_TEXT_VIEW(w->words_view)),
                              text ? text : "", -1);
     ime_settings_string_free(text);
-    gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scroll), w->words_view);
-    gtk_box_append(GTK_BOX(page), scroll);
+    tvg_scrolled_set_child(scroll, w->words_view);
+    tvg_box_append_expand(page, scroll);
+    tvg_show_all(page);
     return page;
 }
 
@@ -745,7 +745,7 @@ static void on_words_tabs(GtkButton *b, TvWin *w) {
         return;
     }
 
-    GtkWidget *win = gtk_window_new();
+    GtkWidget *win = tvg_window_new();
     w->tabs_window = win;
     gtk_window_set_title(GTK_WINDOW(win), TV_UI_WORDS_WINDOW_TITLE);
     gtk_window_set_transient_for(GTK_WINDOW(win), GTK_WINDOW(w->window));
@@ -762,7 +762,7 @@ static void on_words_tabs(GtkButton *b, TvWin *w) {
     gtk_widget_set_vexpand(nb, TRUE);
     gtk_notebook_append_page(GTK_NOTEBOOK(nb), build_macro_page(w), gtk_label_new(TV_UI_TAB_MACROS));
     gtk_notebook_append_page(GTK_NOTEBOOK(nb), build_words_page(w), gtk_label_new(TV_UI_TAB_ENGLISH_WORDS));
-    gtk_box_append(GTK_BOX(outer), nb);
+    tvg_box_append_expand(outer, nb);
 
     GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     gtk_widget_set_margin_start(row, 12);
@@ -771,19 +771,19 @@ static void on_words_tabs(GtkButton *b, TvWin *w) {
     gtk_widget_set_margin_bottom(row, 12);
     GtkWidget *spacer = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
     gtk_widget_set_hexpand(spacer, TRUE);
-    gtk_box_append(GTK_BOX(row), spacer);
+    tvg_box_append_expand(row, spacer);
     GtkWidget *cancel = gtk_button_new_with_label(TV_UI_BTN_CANCEL);
     g_signal_connect(cancel, "clicked", G_CALLBACK(on_tabs_cancel), w);
-    gtk_widget_add_css_class(cancel, "flat");
-    gtk_box_append(GTK_BOX(row), cancel);
+    tvg_add_css_class(cancel, "flat");
+    tvg_box_append(row, cancel);
     GtkWidget *save = gtk_button_new_with_label(TV_UI_BTN_SAVE);
     g_signal_connect(save, "clicked", G_CALLBACK(on_tabs_save), w);
-    gtk_widget_add_css_class(save, "suggested-action");
-    gtk_box_append(GTK_BOX(row), save);
-    gtk_box_append(GTK_BOX(outer), row);
+    tvg_add_css_class(save, "suggested-action");
+    tvg_box_append(row, save);
+    tvg_box_append(outer, row);
 
-    gtk_window_set_child(GTK_WINDOW(win), outer);
-    gtk_window_present(GTK_WINDOW(win));
+    tvg_window_set_child(win, outer);
+    tvg_window_show(win);
     gtk_widget_grab_focus(w->macro_view);
 }
 
@@ -832,7 +832,7 @@ static void tv_win_free(gpointer data) {
             g_signal_handler_disconnect(w->tabs_window, w->tabs_destroy_id);
             w->tabs_destroy_id = 0;
         }
-        gtk_window_destroy(GTK_WINDOW(w->tabs_window));
+        tvg_window_destroy(w->tabs_window);
         w->tabs_window = NULL;
     }
     if (w->monitor) {
@@ -855,14 +855,14 @@ static GtkWidget *framed_grid(GtkWidget *parent_box, const char *title) {
     gtk_widget_set_margin_end(grid, 12);
     gtk_widget_set_margin_top(grid, 8);
     gtk_widget_set_margin_bottom(grid, 10);
-    gtk_frame_set_child(GTK_FRAME(frame), grid);
-    gtk_box_append(GTK_BOX(parent_box), frame);
+    tvg_frame_set_child(frame, grid);
+    tvg_box_append(parent_box, frame);
     return grid;
 }
 
 static GtkWidget *option(TvWin *w, GtkWidget *grid, const char *label, const char *key, int col,
                          int row) {
-    GtkWidget *chk = gtk_check_button_new_with_label(label);
+    GtkWidget *chk = tvg_check_new(label);
     if (key) g_object_set_data(G_OBJECT(chk), "tv-key", (gpointer)key);
     g_signal_connect(chk, "toggled", G_CALLBACK(on_check), w);
     gtk_grid_attach(GTK_GRID(grid), chk, col, row, 1, 1);
@@ -870,16 +870,16 @@ static GtkWidget *option(TvWin *w, GtkWidget *grid, const char *label, const cha
 }
 
 static GtkWidget *labeled_dropdown(TvWin *w, GtkWidget *grid, const char *label,
-                                   const char *const *items, int col, int row) {
+                                   const char *const *items, int col, int row, int width) {
     GtkWidget *box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     GtkWidget *l = gtk_label_new(label);
     gtk_label_set_xalign(GTK_LABEL(l), 0.0f);
-    gtk_box_append(GTK_BOX(box), l);
-    GtkWidget *dd = gtk_drop_down_new_from_strings(items);
+    tvg_box_append(box, l);
+    GtkWidget *dd = tvg_dropdown_new(items);
     gtk_widget_set_hexpand(dd, TRUE);
-    gtk_box_append(GTK_BOX(box), dd);
-    g_signal_connect(dd, "notify::selected", G_CALLBACK(on_dropdown), w);
-    gtk_grid_attach(GTK_GRID(grid), box, col, row, 1, 1);
+    tvg_box_append_expand(box, dd);
+    tvg_dropdown_connect(dd, on_dropdown, w);
+    gtk_grid_attach(GTK_GRID(grid), box, col, row, width, 1);
     return dd;
 }
 
@@ -888,12 +888,12 @@ static GtkWidget *button(GtkWidget *row, const char *icon, const char *label, co
                          GCallback cb, TvWin *w) {
     GtkWidget *b = gtk_button_new();
     GtkWidget *box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
-    gtk_box_append(GTK_BOX(box), gtk_image_new_from_icon_name(icon));
-    gtk_box_append(GTK_BOX(box), gtk_label_new(label));
-    gtk_button_set_child(GTK_BUTTON(b), box);
+    tvg_box_append(box, tvg_image_new_icon(icon));
+    tvg_box_append(box, gtk_label_new(label));
+    tvg_button_set_child(b, box);
     gtk_widget_set_tooltip_text(b, hint);
     g_signal_connect(b, "clicked", cb, w);
-    gtk_box_append(GTK_BOX(row), b);
+    tvg_box_append(row, b);
     return b;
 }
 
@@ -919,12 +919,12 @@ GtkWidget *textvn_settings_window_create(GtkApplication *app, const char *custom
     gtk_widget_set_margin_end(main_box, 12);
     gtk_widget_set_margin_top(main_box, 12);
     gtk_widget_set_margin_bottom(main_box, 12);
-    gtk_window_set_child(GTK_WINDOW(w->window), main_box);
+    tvg_window_set_child(w->window, main_box);
 
     /* 1. Điều khiển */
     GtkWidget *g1 = framed_grid(main_box, TV_UI_GRP_CONTROL);
-    w->dd_charset = labeled_dropdown(w, g1, TV_UI_LBL_CHARSET, tv_charset_labels, 0, 0);
-    w->dd_method = labeled_dropdown(w, g1, TV_UI_LBL_METHOD, tv_method_labels, 1, 0);
+    w->dd_charset = labeled_dropdown(w, g1, TV_UI_LBL_CHARSET, tv_charset_labels, 0, 0, 1);
+    w->dd_method = labeled_dropdown(w, g1, TV_UI_LBL_METHOD, tv_method_labels, 1, 0, 1);
     GtkWidget *hk = gtk_label_new(TV_UI_LBL_SWITCH_KEY "   " TV_UI_VAL_SWITCH_KEY);
     gtk_label_set_xalign(GTK_LABEL(hk), 0.0f);
     gtk_grid_attach(GTK_GRID(g1), hk, 0, 1, 2, 1);
@@ -932,10 +932,13 @@ GtkWidget *textvn_settings_window_create(GtkApplication *app, const char *custom
     /* 2. Tùy chọn gõ — cùng vị trí với Windows */
     GtkWidget *g2 = framed_grid(main_box, TV_UI_GRP_TYPING);
     w->chk_enabled = option(w, g2, TV_UI_CHK_VIETNAMESE, NULL, 0, 0);
-    w->rad_new = option(w, g2, TV_UI_RADIO_DIACRITIC_NEW, NULL, 1, 0);
+    w->rad_new = tvg_radio_new(TV_UI_RADIO_DIACRITIC_NEW, NULL);
+    g_signal_connect(w->rad_new, "toggled", G_CALLBACK(on_check), w);
+    gtk_grid_attach(GTK_GRID(g2), w->rad_new, 1, 0, 1, 1);
     w->chk_restore = option(w, g2, TV_UI_CHK_AUTO_RESTORE_ENGLISH, "auto_restore_english", 0, 1);
-    w->rad_old = option(w, g2, TV_UI_RADIO_DIACRITIC_OLD, NULL, 1, 1);
-    gtk_check_button_set_group(GTK_CHECK_BUTTON(w->rad_old), GTK_CHECK_BUTTON(w->rad_new));
+    w->rad_old = tvg_radio_new(TV_UI_RADIO_DIACRITIC_OLD, w->rad_new);
+    g_signal_connect(w->rad_old, "toggled", G_CALLBACK(on_check), w);
+    gtk_grid_attach(GTK_GRID(g2), w->rad_old, 1, 1, 1, 1);
     w->chk_free = option(w, g2, TV_UI_CHK_FREE_MARKING, "free_marking", 0, 2);
     w->chk_capitalize = option(w, g2, TV_UI_CHK_AUTO_CAPITALIZE, "auto_capitalize", 1, 2);
     w->chk_quick = option(w, g2, TV_UI_CHK_QUICK_TELEX, "quick_telex", 0, 3);
@@ -955,19 +958,12 @@ GtkWidget *textvn_settings_window_create(GtkApplication *app, const char *custom
     GtkWidget *g3 = framed_grid(main_box, TV_UI_GRP_ASSIST);
     /* Một lựa chọn duy nhất Chế độ (0.2.75): chế độ tự sửa luôn chỉ sửa lỗi chắc chắn —
      * không còn ô thứ hai gây nhầm. Dòng mô tả dưới ô giải thích chế độ đang chọn. */
-    w->dd_assist_mode = labeled_dropdown(w, g3, TV_UI_LBL_MODE, tv_assist_mode_labels, 0, 0);
-    {
-        /* Ô Chế độ chiếm cả hai cột (không còn ô thứ hai bên phải). */
-        GtkWidget *mode_row = gtk_widget_get_parent(w->dd_assist_mode);
-        g_object_ref(mode_row);
-        gtk_grid_remove(GTK_GRID(g3), mode_row);
-        gtk_grid_attach(GTK_GRID(g3), mode_row, 0, 0, 2, 1);
-        g_object_unref(mode_row);
-    }
+    /* Ô Chế độ chiếm cả hai cột (không còn ô thứ hai bên phải). */
+    w->dd_assist_mode = labeled_dropdown(w, g3, TV_UI_LBL_MODE, tv_assist_mode_labels, 0, 0, 2);
     w->lbl_assist_hint = gtk_label_new("");
     gtk_label_set_xalign(GTK_LABEL(w->lbl_assist_hint), 0.0f);
     gtk_label_set_ellipsize(GTK_LABEL(w->lbl_assist_hint), PANGO_ELLIPSIZE_END); /* một dòng */
-    gtk_widget_add_css_class(w->lbl_assist_hint, "dim-label");
+    tvg_add_css_class(w->lbl_assist_hint, "dim-label");
     gtk_grid_attach(GTK_GRID(g3), w->lbl_assist_hint, 0, 1, 2, 1);
     /* Tự học (P7) + Dream RSI (P10) — cùng nhãn/thứ tự với Windows & macOS. Công tắt ghi qua
      * khoá `style_profile.enabled` (SettingsDoc tự đánh dấu `decided`). */
@@ -997,17 +993,18 @@ GtkWidget *textvn_settings_window_create(GtkApplication *app, const char *custom
            G_CALLBACK(on_words_tabs), w);
     GtkWidget *spacer = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
     gtk_widget_set_hexpand(spacer, TRUE);
-    gtk_box_append(GTK_BOX(row), spacer);
+    tvg_box_append_expand(row, spacer);
     button(row, "edit-undo-symbolic", TV_UI_BTN_DEFAULTS,
            TV_UI_TIP_DEFAULTS, G_CALLBACK(on_default), w);
     GtkWidget *close = button(row, "window-close-symbolic", TV_UI_BTN_CLOSE,
                               TV_UI_TIP_CLOSE_LINUX,
                               G_CALLBACK(on_close), w);
-    gtk_window_set_default_widget(GTK_WINDOW(w->window), close);
-    gtk_box_append(GTK_BOX(main_box), row);
+    tvg_window_set_default(w->window, close);
+    tvg_box_append(main_box, row);
 
     populate(w);
     watch_config_dir(w);
+    tvg_show_all(w->window);
 
     tv_snapshot s;
     tv_snapshot_load(&s, &w->paths);

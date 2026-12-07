@@ -29,7 +29,7 @@ if(PkgConfig_FOUND)
     if(NOT TEXTVN_GTK_SRC AND (TEXTVN_GTK_MAJOR STREQUAL "3" OR TEXTVN_GTK_MAJOR STREQUAL "auto"))
         pkg_check_modules(GTK3 gtk+-3.0)
         if(GTK3_FOUND)
-            set(TEXTVN_GTK_SRC src/settings_window_gtk3.c)
+            set(TEXTVN_GTK_SRC src/settings_window.c) # cùng một nguồn với GTK4 (U-8, ADR-016); gtk_compat.h chọn API
             set(TEXTVN_GTK_INCLUDE_DIRS ${GTK3_INCLUDE_DIRS})
             set(TEXTVN_GTK_CFLAGS_OTHER ${GTK3_CFLAGS_OTHER})
             set(TEXTVN_GTK_LDFLAGS ${GTK3_LDFLAGS})
