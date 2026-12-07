@@ -2290,3 +2290,4 @@
 {"agent":"claude-opus-c4c5a567","doing":"PR 343 chờ CI xanh rồi gộp","epoch":"1796606237","kind":"report","state":"preflight 39/39 xanh, đã đẩy PR, chờ CI","task":"QA-PNB-7","ts":"2026-12-07T01:17:17Z","where":"github PR 343 (claude/qa-pnb-7)"}
 {"agent":"claude-opus-c4c5a567","commit":"e3d85d4f","epoch":"1796607088","kind":"release","msg":"lô 5: E103/E119 P/N/B + rà ma trận (PR 343)","status":"done","task":"QA-PNB-7","ts":"2026-12-07T01:31:28Z"}
 {"agent":"claude-opus-c4c5a567","commit":"48d7df9a","epoch":"1796608780","kind":"release","msg":"popup ':' dòng Mở bảng emoji đầy đủ — session + 3 OS (PR 344, CI 59/59)","status":"done","task":"EMOJI-6f","ts":"2026-12-07T01:59:40Z"}
+{"agent":"claude-opus-c4c5a567","epoch":"1796612361","kind":"claim","msg":"Khay: doc pipe overlapped theo su kien (het tham do) + go che do luoi emoji 8x5 chet (audit B, D) roi phat hanh 0.2.112","task":"TRAY-PIPE-1","ts":"2026-12-07T02:59:21Z"}
