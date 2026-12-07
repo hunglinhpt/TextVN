@@ -27,6 +27,9 @@ int main(void) {
     char aux[256];
     lc_emoji_format_aux(&p, aux, sizeof(aux));
     assert(aux[0] != '\0');
+    /* U-9b lô D: chữ aux lấy từ danh mục, thay đủ chỗ giữ (không còn '{'), có tên nhóm. */
+    assert(strstr(aux, "Gõ tìm · Tab nhóm · 1-9/Enter chèn") != NULL);
+    assert(strchr(aux, '{') == NULL);
 
     /* 3. Gõ tìm kiếm "fire", Enter → chèn 🔥 và cập nhật MRU. */
     char glyph[LC_EMOJI_GLYPH_MAX];
@@ -36,6 +39,12 @@ int main(void) {
     }
     assert(p.count > 0);
     assert(strcmp(p.items[0].shortcode, "fire") == 0);
+    lc_emoji_format_aux(&p, aux, sizeof(aux));
+    assert(strcmp(aux, "🔍 fire  (Enter chèn · Esc đóng)") == 0);
+    /* Biên: bộ đệm đích nhỏ vẫn kết thúc bằng NUL, không tràn. */
+    char tiny[8];
+    lc_emoji_format_aux(&p, tiny, sizeof(tiny));
+    assert(strlen(tiny) < sizeof(tiny));
     assert(lc_emoji_handle_key(&p, inst, 0x0Du, 0, 0, glyph, sizeof(glyph)) == LC_EMOJI_COMMIT);
     assert(strcmp(glyph, "🔥") == 0);
     assert(p.active == 0);

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // == GENERATED FILE — KHÔNG SỬA TAY ==
-// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0x66737b2b827e4157) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
+// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0xcf58c3481ddf17b7) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
 // Đổi chữ/cài đặt: sửa nguồn TOML rồi chạy lại `cargo xtask gen-ui`; `cargo xtask check-ui` (CI) fail nếu lệch.
 
 /// Chữ UI & mô hình cài đặt dùng chung Windows/Linux/macOS (G22) — chỉ NỘI DUNG; vẽ UI vẫn native.
@@ -651,6 +651,86 @@ enum UiStrings {
     static let uninstallStoreAskWin = "Đây là bản TextVN từ Microsoft Store.\n\nGỡ đăng ký bộ gõ TextVN khỏi Windows, dọn các tệp TextVN đã chép ra ngoài gói và thoát? Sau đó Cài đặt › Ứng dụng sẽ mở để bạn gỡ TextVN. Cấu hình trong %APPDATA%\\TextVN được giữ lại."
 
     static let uninstallPortableAskWin = "Đây là bản TextVN chạy ngay (portable).\n\nGỡ đăng ký bộ gõ TextVN khỏi Windows và thoát? Sau đó bạn có thể xoá thư mục; cấu hình trong %APPDATA%\\TextVN được giữ lại."
+
+    static let errOpenDirTitleLinux = "Không mở được thư mục"
+
+    static let errOpenBrowserTitleLinux = "Không mở được trình duyệt"
+
+    static let diagCliMissingTitleLinux = "Không tìm thấy CLI textvn"
+
+    static let diagCliMissingBodyLinux = "Không tìm thấy lệnh ‘textvn’ để xuất log chẩn đoán.\nHãy chạy trong terminal: textvn doctor --export ~/textvn-diag.zip"
+
+    static let diagExecErrorLinux = "Lỗi thực thi textvn doctor: {err}"
+
+    static let diagUnknownLinux = "không rõ"
+
+    static let diagExportFailedLinux = "textvn doctor --export trả lỗi:\n{err}"
+
+    static let diagNoDetailLinux = "(không có chi tiết)"
+
+    static let titlePanelLockedLinux = "TextVN - Bảng điều khiển ({lock})"
+
+    static let macroInvalidTitleLinux = "Bảng gõ tắt chưa hợp lệ"
+
+    static let macroInvalidBodyLinux = "Dòng {line}: {msg}."
+
+    static let macroInvalidFallbackLinux = "không hợp lệ"
+
+    static let wordsSaveFailedTitleLinux = "Lưu từ điển thất bại"
+
+    static let wordsSaveFailedBodyLinux = "Không thể lưu từ điển. Kiểm tra quyền thư mục cấu hình rồi thử lại."
+
+    static let configCorruptBodyLinux = "File cấu hình bị hỏng nên đang hiển thị giá trị mặc định. Lần lưu đầu tiên sẽ giữ bản cũ thành config.json.bak."
+
+    static let emojiAuxQueryLinux = "🔍 {query}  (Enter chèn · Esc đóng)"
+
+    static let emojiAuxBrowseLinux = "{icon} {name}  |  Gõ tìm · Tab nhóm · 1-9/Enter chèn"
+
+    static let frontAppDefaultMac = "app hiện tại"
+
+    static let trayTipMac = "TextVN - Bộ gõ tiếng Việt ({mode})"
+
+    static let trayModeViMac = "Tiếng Việt [V]"
+
+    static let trayModeEnMac = "Tiếng Anh [E]"
+
+    static let menuAxGrantedMac = "✓ Quyền Accessibility (Đã cấp)"
+
+    static let menuAxRequestMac = "⚠️ Yêu cầu quyền Accessibility..."
+
+    static let axGrantedBodyMac = "TextVN đã được cấp đủ quyền Accessibility để tự động nhận diện ô nhập liệu an toàn."
+
+    static let healthOffMac = "Tắt"
+
+    static let heartbeatNoneMac = "chưa có (IMK chưa chạy hoặc bản cũ)"
+
+    static let heartbeatLineMac = "pid {pid}, cập nhật {age}s trước{warn}"
+
+    static let uninstallAskTitleMac = "Gỡ cài đặt TextVN?"
+
+    static let uninstallAskBodyMac = "Thao tác này sẽ gỡ bỏ TextVN khỏi hệ thống.\n\nTheo quy tắc S9, cấu hình người dùng sẽ được bảo toàn nguyên vẹn trừ khi bạn chỉ định xóa."
+
+    static let uninstallScriptMissingMac = "Không tìm thấy uninstall_macos.sh trong TextVN.app. Gỡ thủ công: xoá TextVN.app và TextVN-IM.app (~/Library/Input Methods hoặc /Library/Input Methods)."
+
+    static let uninstallDoneMac = "TextVN đã được gỡ khỏi máy. Nếu TextVN vẫn còn trong danh sách nguồn nhập, hãy bỏ nó ở System Settings → Keyboard → Input Sources.\n\nCấu hình của bạn được giữ ở ~/Library/Application Support/TextVN (Rule S9)."
+
+    static let uninstallCancelledMac = "Bạn đã huỷ yêu cầu quyền quản trị. TextVN được cài cho mọi người dùng nên cần quyền này để gỡ — chưa có gì bị xoá."
+
+    static let uninstallIncompleteMac = "Một số thành phần chưa gỡ được:\n\n{log}"
+
+    static let conflictInstalledMac = "{name} (đã cài)"
+
+    static let conflictAppleViMac = "{mode} (đang bật — System Settings › Keyboard › Text Input › Edit… › nút −)"
+
+    static let tipPrefsHelpMac = "Cách gõ Telex/VNI, gõ tắt, phím tắt; mở Thảo luận / Báo lỗi trên GitHub"
+
+    static let tipMathMac = "Gõ ký hiệu & công thức khoa học (phím dấu nháy ngược làm leader, lệnh \\can \\ps, Smart Paste). Mặc định TẮT, gõ thường không đổi."
+
+    static let macroProblemMac = "Chưa thêm được: {msg}."
+
+    static let docpreviewTitleMac = "TextVN — Xem trước sửa chính tả & ngữ pháp"
+
+    static let docTooLongMac = "Văn bản vượt quá giới hạn {limit} ký tự của TextVN."
 }
 
 struct UiSettingSpec: Equatable {

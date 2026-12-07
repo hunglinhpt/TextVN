@@ -1382,3 +1382,167 @@ vi = "Đây là bản TextVN từ Microsoft Store.\n\nGỡ đăng ký bộ gõ T
 [[string]]
 id = "uninstall_portable_ask_win"
 vi = "Đây là bản TextVN chạy ngay (portable).\n\nGỡ đăng ký bộ gõ TextVN khỏi Windows và thoát? Sau đó bạn có thể xoá thư mục; cấu hình trong %APPDATA%\\TextVN được giữ lại."
+
+# --- U-9b lô D (Linux: cửa sổ cài đặt GTK + bảng emoji IBus/Fcitx5) ---
+
+[[string]]
+id = "err_open_dir_title_linux"
+vi = "Không mở được thư mục"
+
+[[string]]
+id = "err_open_browser_title_linux"
+vi = "Không mở được trình duyệt"
+
+[[string]]
+id = "diag_cli_missing_title_linux"
+vi = "Không tìm thấy CLI textvn"
+
+[[string]]
+id = "diag_cli_missing_body_linux"
+vi = "Không tìm thấy lệnh ‘textvn’ để xuất log chẩn đoán.\nHãy chạy trong terminal: textvn doctor --export ~/textvn-diag.zip"
+
+[[string]]
+id = "diag_exec_error_linux"
+vi = "Lỗi thực thi textvn doctor: {err}"
+
+[[string]]
+id = "diag_unknown_linux"
+vi = "không rõ"
+
+[[string]]
+id = "diag_export_failed_linux"
+vi = "textvn doctor --export trả lỗi:\n{err}"
+
+[[string]]
+id = "diag_no_detail_linux"
+vi = "(không có chi tiết)"
+
+[[string]]
+id = "title_panel_locked_linux"
+vi = "TextVN - Bảng điều khiển ({lock})"
+
+[[string]]
+id = "macro_invalid_title_linux"
+vi = "Bảng gõ tắt chưa hợp lệ"
+
+[[string]]
+id = "macro_invalid_body_linux"
+vi = "Dòng {line}: {msg}."
+
+[[string]]
+id = "macro_invalid_fallback_linux"
+vi = "không hợp lệ"
+
+[[string]]
+id = "words_save_failed_title_linux"
+vi = "Lưu từ điển thất bại"
+
+[[string]]
+id = "words_save_failed_body_linux"
+vi = "Không thể lưu từ điển. Kiểm tra quyền thư mục cấu hình rồi thử lại."
+
+[[string]]
+id = "config_corrupt_body_linux"
+vi = "File cấu hình bị hỏng nên đang hiển thị giá trị mặc định. Lần lưu đầu tiên sẽ giữ bản cũ thành config.json.bak."
+
+[[string]]
+id = "emoji_aux_query_linux"
+vi = "🔍 {query}  (Enter chèn · Esc đóng)"
+
+[[string]]
+id = "emoji_aux_browse_linux"
+vi = "{icon} {name}  |  Gõ tìm · Tab nhóm · 1-9/Enter chèn"
+
+# --- U-9b lô D (macOS: menu bar, gỡ cài đặt, quyền, xem trước tài liệu) ---
+
+[[string]]
+id = "front_app_default_mac"
+vi = "app hiện tại"
+
+[[string]]
+id = "tray_tip_mac"
+vi = "TextVN - Bộ gõ tiếng Việt ({mode})"
+
+[[string]]
+id = "tray_mode_vi_mac"
+vi = "Tiếng Việt [V]"
+
+[[string]]
+id = "tray_mode_en_mac"
+vi = "Tiếng Anh [E]"
+
+[[string]]
+id = "menu_ax_granted_mac"
+vi = "✓ Quyền Accessibility (Đã cấp)"
+
+[[string]]
+id = "menu_ax_request_mac"
+vi = "⚠️ Yêu cầu quyền Accessibility..."
+
+[[string]]
+id = "ax_granted_body_mac"
+vi = "TextVN đã được cấp đủ quyền Accessibility để tự động nhận diện ô nhập liệu an toàn."
+
+[[string]]
+id = "health_off_mac"
+vi = "Tắt"
+
+[[string]]
+id = "heartbeat_none_mac"
+vi = "chưa có (IMK chưa chạy hoặc bản cũ)"
+
+[[string]]
+id = "heartbeat_line_mac"
+vi = "pid {pid}, cập nhật {age}s trước{warn}"
+
+[[string]]
+id = "uninstall_ask_title_mac"
+vi = "Gỡ cài đặt TextVN?"
+
+[[string]]
+id = "uninstall_ask_body_mac"
+vi = "Thao tác này sẽ gỡ bỏ TextVN khỏi hệ thống.\n\nTheo quy tắc S9, cấu hình người dùng sẽ được bảo toàn nguyên vẹn trừ khi bạn chỉ định xóa."
+
+[[string]]
+id = "uninstall_script_missing_mac"
+vi = "Không tìm thấy uninstall_macos.sh trong TextVN.app. Gỡ thủ công: xoá TextVN.app và TextVN-IM.app (~/Library/Input Methods hoặc /Library/Input Methods)."
+
+[[string]]
+id = "uninstall_done_mac"
+vi = "TextVN đã được gỡ khỏi máy. Nếu TextVN vẫn còn trong danh sách nguồn nhập, hãy bỏ nó ở System Settings → Keyboard → Input Sources.\n\nCấu hình của bạn được giữ ở ~/Library/Application Support/TextVN (Rule S9)."
+
+[[string]]
+id = "uninstall_cancelled_mac"
+vi = "Bạn đã huỷ yêu cầu quyền quản trị. TextVN được cài cho mọi người dùng nên cần quyền này để gỡ — chưa có gì bị xoá."
+
+[[string]]
+id = "uninstall_incomplete_mac"
+vi = "Một số thành phần chưa gỡ được:\n\n{log}"
+
+[[string]]
+id = "conflict_installed_mac"
+vi = "{name} (đã cài)"
+
+[[string]]
+id = "conflict_apple_vi_mac"
+vi = "{mode} (đang bật — System Settings › Keyboard › Text Input › Edit… › nút −)"
+
+[[string]]
+id = "tip_prefs_help_mac"
+vi = "Cách gõ Telex/VNI, gõ tắt, phím tắt; mở Thảo luận / Báo lỗi trên GitHub"
+
+[[string]]
+id = "tip_math_mac"
+vi = "Gõ ký hiệu & công thức khoa học (phím dấu nháy ngược làm leader, lệnh \\can \\ps, Smart Paste). Mặc định TẮT, gõ thường không đổi."
+
+[[string]]
+id = "macro_problem_mac"
+vi = "Chưa thêm được: {msg}."
+
+[[string]]
+id = "docpreview_title_mac"
+vi = "TextVN — Xem trước sửa chính tả & ngữ pháp"
+
+[[string]]
+id = "doc_too_long_mac"
+vi = "Văn bản vượt quá giới hạn {limit} ký tự của TextVN."

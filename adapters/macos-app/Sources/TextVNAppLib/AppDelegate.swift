@@ -18,7 +18,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, IpcServerDelega
     private var workspaceObserver: NSObjectProtocol?
     /// App foreground gần nhất (không phải TextVN) — dùng cho mục per-app (F3-8).
     private var lastFrontAppID: String?
-    private var lastFrontAppName: String = "app hiện tại"
+    private var lastFrontAppName: String = UiStrings.frontAppDefaultMac
     /// Số crash report IMK gửi qua IPC → badge `error` (P2-4 §1).
     private var crashCount: UInt32 = 0
     /// SEL-2: macOS Services provider cho menu chuột phải ▸ Services.
@@ -209,7 +209,10 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, IpcServerDelega
         } else {
             button.contentTintColor = isVietnameseMode ? .systemPink : .systemBlue
         }
-        button.toolTip = "TextVN - Bộ gõ tiếng Việt (\(isVietnameseMode ? "Tiếng Việt [V]" : "Tiếng Anh [E]"))"
+        button.toolTip = UiStrings.fmt(
+            UiStrings.trayTipMac,
+            ["mode": isVietnameseMode ? UiStrings.trayModeViMac : UiStrings.trayModeEnMac]
+        )
     }
 
     // MARK: - Context Menu (P2-4 §1 — menu bar)
@@ -299,7 +302,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, IpcServerDelega
         // 5. Quyền Accessibility
         let axTrusted = AXIsProcessTrusted()
         let axItem = NSMenuItem(
-            title: axTrusted ? "✓ Quyền Accessibility (Đã cấp)" : "⚠️ Yêu cầu quyền Accessibility...",
+            title: axTrusted ? UiStrings.menuAxGrantedMac : UiStrings.menuAxRequestMac,
             action: #selector(checkAccessibilityPermission),
             keyEquivalent: ""
         )
@@ -497,7 +500,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, IpcServerDelega
         } else {
             let alert = NSAlert()
             alert.messageText = UiStrings.lblAccessibilityMac
-            alert.informativeText = "TextVN đã được cấp đủ quyền Accessibility để tự động nhận diện ô nhập liệu an toàn."
+            alert.informativeText = UiStrings.axGrantedBodyMac
             alert.alertStyle = .informational
             alert.runModal()
         }
@@ -577,7 +580,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, IpcServerDelega
         • IMK (vn.textvn.im): \(imkPids.isEmpty ? UiStrings.healthNoProcessMac : imkPids.map { String($0) }.joined(separator: ", "))
         • Heartbeat IMK: \(Self.heartbeatSummary(fileURL: heartbeatURL))
         • Quyền Accessibility: \(AXIsProcessTrusted() ? UiStrings.healthGrantedMac : UiStrings.healthNotGrantedMac)
-        • Tự khởi động cùng OS: \(autostartManager.isAutostartEnabled() ? UiStrings.healthEnabledMac : "Tắt")
+        • Tự khởi động cùng OS: \(autostartManager.isAutostartEnabled() ? UiStrings.healthEnabledMac : UiStrings.healthOffMac)
         """
         alert.informativeText = status
         alert.alertStyle = .informational
@@ -599,16 +602,19 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, IpcServerDelega
               let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
               let pid = obj["pid"] as? Int,
               let ts = obj["timestamp_ms"] as? Double else {
-            return "chưa có (IMK chưa chạy hoặc bản cũ)"
+            return UiStrings.heartbeatNoneMac
         }
         let age = max(0, now.timeIntervalSince1970 * 1000 - ts) / 1000
-        return String(format: "pid %d, cập nhật %.0fs trước%@", pid, age, age > 15 ? " ⚠️" : "")
+        return UiStrings.fmt(
+            UiStrings.heartbeatLineMac,
+            ["pid": String(pid), "age": String(format: "%.0f", age), "warn": age > 15 ? " ⚠️" : ""]
+        )
     }
 
     @objc private func promptUninstall() {
         let alert = NSAlert()
-        alert.messageText = "Gỡ cài đặt TextVN?"
-        alert.informativeText = "Thao tác này sẽ gỡ bỏ TextVN khỏi hệ thống.\n\nTheo quy tắc S9, cấu hình người dùng sẽ được bảo toàn nguyên vẹn trừ khi bạn chỉ định xóa."
+        alert.messageText = UiStrings.uninstallAskTitleMac
+        alert.informativeText = UiStrings.uninstallAskBodyMac
         alert.addButton(withTitle: UiStrings.btnCancel)
         alert.addButton(withTitle: UiStrings.menuUninstall)
         alert.alertStyle = .warning
@@ -622,7 +628,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, IpcServerDelega
         ) else {
             Self.showAlert(
                 title: UiStrings.titleUninstallFailedMac,
-                text: "Không tìm thấy uninstall_macos.sh trong TextVN.app. Gỡ thủ công: xoá TextVN.app và TextVN-IM.app (~/Library/Input Methods hoặc /Library/Input Methods).",
+                text: UiStrings.uninstallScriptMissingMac,
                 style: .critical
             )
             return
@@ -782,7 +788,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, IpcServerDelega
         case .succeeded:
             Self.showAlert(
                 title: UiStrings.titleUninstalledMac,
-                text: "TextVN đã được gỡ khỏi máy. Nếu TextVN vẫn còn trong danh sách nguồn nhập, hãy bỏ nó ở System Settings → Keyboard → Input Sources.\n\nCấu hình của bạn được giữ ở ~/Library/Application Support/TextVN (Rule S9).",
+                text: UiStrings.uninstallDoneMac,
                 style: .informational
             )
             NSApp.terminate(nil)
@@ -790,13 +796,13 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, IpcServerDelega
             if restoreAutostart { try? autostartManager.setAutostart(enabled: true) }
             Self.showAlert(
                 title: UiStrings.titleUninstallCancelledMac,
-                text: "Bạn đã huỷ yêu cầu quyền quản trị. TextVN được cài cho mọi người dùng nên cần quyền này để gỡ — chưa có gì bị xoá.",
+                text: UiStrings.uninstallCancelledMac,
                 style: .warning
             )
         case let .failed(log):
             Self.showAlert(
                 title: UiStrings.titleUninstallIncompleteMac,
-                text: "Một số thành phần chưa gỡ được:\n\n\(Self.logTail(log))",
+                text: UiStrings.fmt(UiStrings.uninstallIncompleteMac, ["log": Self.logTail(log)]),
                 style: .critical
             )
             NSApp.terminate(nil)

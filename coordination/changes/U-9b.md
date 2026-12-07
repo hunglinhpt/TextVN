@@ -37,3 +37,15 @@ báo xung đột/chưa bật TSF, hỏi dành Ctrl+Shift, đã có bản chạy)
   `tests::u9b_c_nhac_nang_cap_tu_danh_muc` (dương thay chỗ giữ; âm không sót `{`; biên 1 xung đột không có đuôi, tham số rỗng).
   Đột biến `{n}` → `{x}` ⇒ test đỏ.
 - **Đổi nhỏ có chủ ý:** toast bật Math & Science đổi "gõ `a, \can…" thành "phím dấu nháy ngược rồi a, \can…" — cổng `e160` cấm backtick trong chữ giao diện (Markdown thô); nghĩa không đổi, khớp bài Math & Science.
+
+## Lô D — Linux (GTK4 + GTK3, bảng emoji) và macOS (menu bar, gỡ cài đặt, quyền, xem trước tài liệu)
+
+17 chuỗi `_linux` + 22 chuỗi `_mac` (dòng "Phím chuyển" của Linux ghép `LBL_SWITCH_KEY` + `VAL_SWITCH_KEY` đã có — trước đây chép tay). **Hai tệp GTK `settings_window.c` / `settings_window_gtk3.c` dùng chung một mục** (trước đây mỗi tệp một bản
+chép) — bớt đúng phần trùng mà U-8 sẽ phải hợp nhất. `printf` (`%s`, `%u`, `%@`, `%d`) đổi sang chỗ giữ `{ten}` + `tv_ui_fmt` / `UiStrings.fmt`.
+
+- Chữ giữ nguyên từng ký tự, trừ hai chỗ đổi nhỏ có chủ ý vì cổng `e160` cấm backtick trong chữ giao diện: `lệnh `textvn`` → `lệnh ‘textvn’`;
+  gợi ý Math ở macOS `leader `` → `phím dấu nháy ngược làm leader`.
+- **Không chuyển (cố ý):** báo cáo chẩn đoán macOS dạng Markdown (có khối mã ```), lý do vi phạm giao thức IPC (`IpcServer.swift` — chuỗi nội bộ/nhật ký).
+- Test: `config/tests/u9b_d_os_strings.rs` (5 test: chỗ giữ khớp mã gọi, không printf/backtick, hai tệp GTK/Swift không chép tay, không lẫn hệ khác);
+  `test_emoji_picker.c` (aux đúng câu + bộ đệm nhỏ); `TextVNAppTests` heartbeat khớp từng ký tự. Đột biến `{lock}` → `{lck}` ⇒ đỏ.
+- Chưa biên dịch được C/Swift trên máy Windows này — kiểm chứng trên CI Linux/macOS.

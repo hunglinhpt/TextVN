@@ -592,7 +592,7 @@ public enum DocumentPreviewSheet {
             backing: .buffered,
             defer: false
         )
-        panel.title = "TextVN — Xem trước sửa chính tả & ngữ pháp"
+        panel.title = UiStrings.docpreviewTitleMac
         panel.contentViewController = NSHostingController(rootView: DocumentPreviewView(state: state))
         panel.center()
         panelRef = panel
@@ -659,7 +659,7 @@ public final class TextVNServicesProvider: NSObject {
         case .clean, .failed:
             return
         case let .tooLong(_, limit):
-            error.pointee = "Văn bản vượt quá giới hạn \(limit) ký tự của TextVN." as NSString
+            error.pointee = UiStrings.fmt(UiStrings.docTooLongMac, ["limit": String(limit)]) as NSString
             return
         case let .hasEdits(edits, safeFixed, safeFixes):
             let result: (text: String, fixes: UInt64)?

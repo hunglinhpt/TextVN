@@ -1,11 +1,11 @@
 # data/hygiene/ui_literals_baseline.tsv — AUDIT-110 (G22): chữ giao diện tiếng Việt còn viết cứng
 # theo thư mục (chưa chuyển sang data/ui/strings.toml). Sinh bằng `cargo xtask ui-literals --write-baseline`;
 # CHỈ được giảm.
-adapters/linux-common/src	2
+adapters/linux-common/src	0
 adapters/linux-fcitx5/src	0
 adapters/linux-ibus/src	0
-adapters/linux-settings/src	40
-adapters/macos-app/Sources	51
+adapters/linux-settings/src	2
+adapters/macos-app/Sources	30
 adapters/macos-imk/Sources	5
 adapters/windows-tsf/src	37
 tray/src	91
