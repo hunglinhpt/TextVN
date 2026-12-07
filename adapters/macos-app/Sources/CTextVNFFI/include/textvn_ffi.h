@@ -420,6 +420,7 @@ int32_t      ime_emoji_record_use(ime_instance *inst,
 #define IME_SCMD_CARET_LEFT        16u  /* E122: arg0 = số bước dời caret sang trái SAU phần chốt cùng sự kiện (Math template) */
 #define IME_SCMD_EMOJI_INLINE_SHOW 17u  /* EMOJI-6a: arg0 = selected; text = muc `glyph U+001F shortcode` cach nhau U+001E */
 #define IME_SCMD_EMOJI_INLINE_HIDE 18u  /* EMOJI-6a: an bang goi y emoji inline */
+#define IME_SCMD_EMOJI_OPEN_BROWSER 19u /* EMOJI-6f: chon dong "Mo bang emoji day du" o bang ':' - adapter mo Bang Emoji day du cua OS (sau DELETE_BEFORE, khong co COMMIT) */
 
 typedef struct ime_session ime_session;
 

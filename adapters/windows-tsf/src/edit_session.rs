@@ -2261,6 +2261,11 @@ fn drive_side_effects(
                 drive_show_emoji_inline(shared, ctx, ec, items, *selected)
             }
             C::EmojiInlineHide => shared.emoji_inline.hide(),
+            // EMOJI-6f: dòng "Mở bảng emoji đầy đủ" — khay (đã có Bảng Emoji đầy đủ, không cướp focus) mở bảng; sandbox bị
+            // `send_command_async` chặn (R2-26) như `OpenEmojiPicker` từ hook.
+            C::EmojiOpenBrowser => {
+                crate::ipc_client::send_command_async(textvn_ipc::Message::OpenEmojiPicker)
+            }
             // SF-17b-2: báo khay (StyleUpdate, AssistReport…) — luồng riêng, không chặn phím.
             C::Ipc(msg) => crate::ipc_client::send_command_async(msg.clone()),
             _ => {}

@@ -334,6 +334,10 @@ pub enum SessionCommand {
     },
     /// EMOJI-6a: ẨN bảng gợi ý emoji inline — phát MỘT lần khi chuyển từ hiện sang ẩn.
     EmojiInlineHide,
+    /// EMOJI-6f: người dùng chọn dòng "Mở bảng emoji đầy đủ" ở bảng `:` — adapter mở Bảng Emoji đầy đủ của OS
+    /// (Windows: lệnh IPC lên khay; Linux: `textvn-settings --emoji`; macOS: thông báo cho TextVN.app).
+    /// Đi sau `DeleteBefore` (xoá `:query`); không kèm `Commit`.
+    EmojiOpenBrowser,
 }
 
 const POOL_MAX_STRINGS: usize = 8;

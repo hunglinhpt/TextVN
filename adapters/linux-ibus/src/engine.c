@@ -662,7 +662,10 @@ static void drive_op_emoji_inline_show(void *ctx, const char *items, size_t len,
         while (us < end && (unsigned char)items[us] != EMOJI_INLINE_US) us++;
         if (us > i && us < end) {
             gchar *glyph = g_strndup(items + i, us - i);
-            gchar *label = g_strconcat(glyph, " :", items + us + 1, ":", NULL);
+            /* EMOJI-6f: shortcode rỗng = dòng cuối "Mở bảng emoji đầy đủ" (nhãn chung `TV_UI_EMOJI_INLINE_MORE`). */
+            gchar *label = (end - us - 1 == 0)
+                               ? g_strconcat(glyph, "  ", TV_UI_EMOJI_INLINE_MORE, NULL)
+                               : g_strconcat(glyph, " :", items + us + 1, ":", NULL);
             g_free(glyph);
             ibus_lookup_table_append_candidate(self->lookup_table, ibus_text_new_from_string(label));
             g_free(label);
@@ -678,6 +681,12 @@ static void drive_op_emoji_inline_show(void *ctx, const char *items, size_t len,
     ibus_lookup_table_set_cursor_pos(self->lookup_table, sel);
     ibus_engine_update_lookup_table(engine, self->lookup_table, TRUE);
     self->emoji_inline_showing = TRUE;
+}
+
+/* EMOJI-6f: chọn dòng "Mở bảng emoji đầy đủ" ⇒ mở cửa sổ Bảng Emoji (cùng lệnh với mục menu IBus). */
+static void drive_op_emoji_open_browser(void *ctx) {
+    (void)ctx;
+    launch_settings_arg("--emoji");
 }
 
 static void drive_op_emoji_inline_hide(void *ctx) {
@@ -770,6 +779,7 @@ static const lc_drive_ops *drive_ops(TextVNIbusEngine *self) {
     ops.assist_hide = drive_op_assist_hide;
     ops.emoji_inline_show = drive_op_emoji_inline_show;
     ops.emoji_inline_hide = drive_op_emoji_inline_hide;
+    ops.emoji_open_browser = drive_op_emoji_open_browser;
     ops.timer_start = drive_op_timer_start;
     ops.timer_cancel = drive_op_timer_cancel;
     ops.mode = drive_op_mode;

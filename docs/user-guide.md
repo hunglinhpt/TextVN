@@ -445,11 +445,15 @@ Xin đừng dán nội dung câu riêng tư vào báo lỗi.
 ## 8. Emoji
 
 **Gõ `:` để có gợi ý.** Gõ dấu hai chấm rồi vài chữ của từ khoá (`:cuoi`, `:tim`, `:fire`, `:camon`).
-Danh sách tối đa 9 emoji hiện ngay dưới con trỏ.
+Danh sách tối đa 8 emoji hiện ngay dưới con trỏ, kèm dòng cuối **🔍 Mở bảng emoji đầy đủ…** để chọn trong cả
+bảng emoji khi 8 gợi ý chưa vừa ý.
 
 <p><img src="images/emoji-khi-go.png" width="733" alt="Gõ :pa hiện danh sách emoji"> <img src="images/bang-emoji.png" width="410" alt="Bảng Emoji mở bằng Ctrl+Alt+E"></p>
 
 - ↑/↓ để chọn, **Enter** hoặc **Tab** để chèn, **Esc** để đóng. Bấm chuột cũng được.
+- Chọn dòng **🔍 Mở bảng emoji đầy đủ…** (↑ từ mục đầu nhảy thẳng xuống dòng này, hoặc bấm chuột): phần `:từ-khoá`
+  đã gõ được xoá và Bảng Emoji đầy đủ mở ra — Windows: bảng nổi cạnh con trỏ chuột, bấm emoji là
+  chèn ngay; macOS và Linux: cửa sổ *Bảng Emoji đầy đủ*, bấm emoji để chép rồi dán vào chỗ đang gõ.
 - Gõ đủ shortcode như `:smile:` thì tự thành 😄.
 - Danh sách không bật lên khi bạn gõ giờ (`12:30`), `a:b`, đường dẫn web (`http:`), trong ô mật khẩu,
   terminal hay khi đang gõ công thức toán.

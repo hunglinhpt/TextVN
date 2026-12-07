@@ -10,6 +10,7 @@ TextVN có sẵn **1477 emoji** (danh mục CLDR tiếng Việt + tiếng Anh) v
 |---|---|---|
 | Bảng chọn Emoji | `Ctrl+Alt+E` (macOS: `Control+Option+E`) | Tìm bằng tiếng Việt có/không dấu hoặc tiếng Anh (`cười`, `cuoi`, `fire`); 8 nhóm, nhóm "Gần đây" nhớ emoji vừa dùng |
 | Gõ nhanh `:shortcode:` | `:smile:` → 😄 · `:fire:` → 🔥 | Gõ dấu `:` đóng là thay ngay — chạy cả ở chế độ Telex và EN; shortcode ở cột thứ hai của bảng dưới |
+| Dòng "Mở bảng emoji đầy đủ…" | gõ `:` rồi chọn dòng cuối của danh sách (↑ từ mục đầu, hoặc bấm chuột) | Xoá `:từ-khoá` đã gõ và mở Bảng Emoji đầy đủ — danh sách gợi ý có tối đa 8 emoji + dòng này |
 | Emoticon ASCII | `:D`, `<3`, `:)` | Gợi ý emoji tương ứng (bảng emoticon bên dưới); giao diện gợi ý đang được nối vào từng hệ điều hành (EMOJI-2b) |
 
 ## EN
@@ -20,6 +21,7 @@ TextVN ships **1477 emojis** (CLDR Vietnamese + English catalog) and **26 ASCII 
 |---|---|---|
 | Emoji picker | `Ctrl+Alt+E` (macOS: `Control+Option+E`) | Search in Vietnamese with or without diacritics, or in English (`cười`, `cuoi`, `fire`); 8 groups, "Recent" remembers what you used |
 | Quick `:shortcode:` | `:smile:` → 😄 · `:fire:` → 🔥 | Typing the closing `:` replaces it right away — works in Telex and EN modes; shortcodes are in the second column below |
+| "Open the full emoji panel…" row | type `:` then pick the last row of the list (↑ from the first item, or click) | Removes the typed `:keyword` and opens the full Emoji panel — the suggestion list holds up to 8 emoji plus this row |
 | ASCII emoticons | `:D`, `<3`, `:)` | Suggests the matching emojis (emoticon table below); the suggestion UI is being wired into each OS (EMOJI-2b) |
 
 ## Emoticon ASCII / ASCII emoticons

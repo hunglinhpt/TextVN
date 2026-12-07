@@ -818,6 +818,10 @@ id = "emoji_footer_click_default"
 vi = "Bảng Emoji TextVN  ·  Click chèn · Chuột phải đóng"
 
 [[string]]
+id = "emoji_inline_more"
+vi = "Mở bảng emoji đầy đủ…"
+
+[[string]]
 id = "emoji_copied"
 vi = "Đã chép {glyph} — dán bằng {paste}"
 

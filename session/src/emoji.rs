@@ -733,8 +733,23 @@ pub fn pick_anchor(
     }
 }
 
-/// Số mục tối đa của bảng inline (khớp danh sách ứng viên native Linux 9 mục/trang).
+/// Số dòng tối đa của bảng inline (khớp danh sách ứng viên native Linux 9 mục/trang), gồm dòng
+/// "Mở bảng emoji đầy đủ" cuối bảng (EMOJI-6f) ⇒ tối đa `INLINE_MAX - 1` emoji thật.
 pub const INLINE_MAX: usize = 9;
+
+/// EMOJI-6f: số emoji thật tối đa của bảng inline (chừa một dòng cho "Mở bảng emoji đầy đủ").
+pub const INLINE_EMOJI_MAX: usize = INLINE_MAX - 1;
+
+/// EMOJI-6f: glyph của dòng "Mở bảng emoji đầy đủ" (kính lúp 🔍). Trùng glyph với emoji 🔍 thật, nên dòng mở được nhận diện
+/// bằng SHORTCODE RỖNG ([`is_more_row`]), không bằng glyph.
+pub const INLINE_MORE_GLYPH: &str = "\u{1F50D}";
+
+/// EMOJI-6f: dòng "Mở bảng emoji đầy đủ" = mục có shortcode RỖNG — adapter vẽ nhãn
+/// `emoji_inline_more` thay cho `:shortcode:`. MỘT luật cho 3 OS (G22).
+#[must_use]
+pub fn is_more_row(_glyph: &str, shortcode: &str) -> bool {
+    shortcode.is_empty()
+}
 
 /// Kết quả xử lý một phím khi bảng inline đang hiện.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -809,6 +824,12 @@ impl InlineEmoji {
         self.selected
     }
 
+    /// EMOJI-6f: mục `idx` có phải dòng "Mở bảng emoji đầy đủ" không (gọi TRƯỚC `after_accept`).
+    #[must_use]
+    pub fn is_more(&self, idx: usize) -> bool {
+        self.items.get(idx).is_some_and(|(g, s)| is_more_row(g, s))
+    }
+
     /// Ẩn vô điều kiện (focus out / reset / đổi VI) — không set dismissed.
     pub fn force_hide(&mut self) {
         self.visible = false;
@@ -846,13 +867,17 @@ impl InlineEmoji {
                 InlineRefresh::Same
             };
         }
+        // EMOJI-6f: dòng cuối "Mở bảng emoji đầy đủ" — luôn có mặt khi bảng hiện, không nằm trong `items` của core.
+        let mut items = items;
+        items.truncate(INLINE_EMOJI_MAX);
+        items.push((INLINE_MORE_GLYPH, ""));
         // Giữ mục đang chọn nếu glyph cũ còn trong danh sách mới (so theo glyph).
-        let old_glyph = self.items.get(self.selected).map(|(g, _)| *g);
+        let old_glyph = self.items.get(self.selected).copied();
         self.colon_pos = colon;
         self.query = q.to_string();
         self.items = items;
         self.selected = old_glyph
-            .and_then(|g| self.items.iter().position(|(ig, _)| *ig == g))
+            .and_then(|g| self.items.iter().position(|it| *it == g))
             .unwrap_or(0);
         if self.selected >= self.items.len() {
             self.selected = 0;
