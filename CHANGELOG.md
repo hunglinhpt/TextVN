@@ -19,6 +19,50 @@ releases 0.2.96 and older keep their original technical format.*
 ---
 
 
+## [0.2.114] — 2026-12-07
+
+Bản sửa lỗi phải bấm Enter hai lần mới gửi được tin trong trình duyệt và ứng dụng chat.
+
+### Sửa lỗi
+
+- Trong trình duyệt (Chrome, Edge…) và ứng dụng chat dạng Electron (Zalo, Teams, Discord, Slack…): gõ xong một từ
+  rồi bấm Enter ngay, tin không gửi và phải bấm Enter lần hai; gõ thêm dấu cách thì Enter gửi ngay. Nay TextVN
+  chốt từ rồi mới trả phím Enter cho trang, nên bấm Enter một lần là gửi. Shift+Enter vẫn xuống dòng. Áp dụng cho
+  cả khi gõ tiếng Anh, và chỉ cho ứng dụng nền Chromium nên Notepad, Word và các ứng dụng khác không đổi. (E170)
+
+### Dành cho người phát triển
+
+- Nguyên nhân suy ra từ mã và triệu chứng: chữ chốt và phím Enter tới Chromium trên hai đường khác nhau, Enter tới
+  khi trang còn coi là đang soạn nên bỏ qua. Chưa tái hiện được tự động vì cần Chromium và TSF thật; bản sửa có test
+  luật (`e170_*`), phần gửi phím thật cần thử tay trên Chrome và Zalo.
+- Nâng `serde_json` lên 1.0.157 (RUSTSEC-2026-0649, RUSTSEC-2026-0650).
+
+Chất lượng: tiết kiệm 12,5 % số phím, 40,1 % chữ mờ đúng, Trợ lý phát hiện 98,0 % lỗi mẫu và 0 báo nhầm —
+không chỉ số nào tụt.
+
+**English**
+
+A release that fixes having to press Enter twice to send a message in browsers and chat apps.
+
+### Fixed
+
+- In browsers (Chrome, Edge…) and Electron chat apps (Zalo, Teams, Discord, Slack…): typing a word and pressing
+  Enter straight away did not send the message and you had to press Enter again; typing a space first made Enter
+  work at once. TextVN now commits the word first and only then hands the Enter key to the page, so one press
+  sends. Shift+Enter still starts a new line. It also applies when typing English, and only to Chromium-based
+  apps, so Notepad, Word and other apps are unchanged. (E170)
+
+### For developers
+
+- Cause inferred from the code and the symptom: the committed text and the Enter key reach Chromium on two
+  different paths, and Enter arrives while the page still thinks a composition is open, so it is ignored. Not
+  reproduced automatically because it needs real Chromium and TSF; the fix has rule tests (`e170_*`) and the real
+  key delivery needs a manual check in Chrome and Zalo.
+- `serde_json` upgraded to 1.0.157 (RUSTSEC-2026-0649, RUSTSEC-2026-0650).
+
+Quality: 12.5% keystrokes saved, 40.1% of ghost text correct, the assistant catches 98.0% of sample mistakes
+with 0 false alarms — no metric went down.
+
 ## [0.2.113] — 2026-12-07
 
 Bản sửa lỗi mất bộ gõ sau khi khoá màn hình.
@@ -5392,6 +5436,7 @@ git push origin v0.1.0
 ```
 
 [Unreleased]: https://github.com/hunglinhpt/TextVN/compare/v0.2.91...HEAD
+[0.2.114]: https://github.com/hunglinhpt/TextVN/compare/v0.2.113...v0.2.114
 [0.2.113]: https://github.com/hunglinhpt/TextVN/compare/v0.2.112...v0.2.113
 [0.2.112]: https://github.com/hunglinhpt/TextVN/compare/v0.2.111...v0.2.112
 [0.2.111]: https://github.com/hunglinhpt/TextVN/compare/v0.2.110...v0.2.111
