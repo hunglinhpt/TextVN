@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // == GENERATED FILE — KHÔNG SỬA TAY ==
-// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0x66737b2b827e4157) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
+// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0xcf58c3481ddf17b7) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
 // Đổi chữ/cài đặt: sửa nguồn TOML rồi chạy lại `cargo xtask gen-ui`; `cargo xtask check-ui` (CI) fail nếu lệch.
 //! Chữ UI & mô hình cài đặt dùng chung Windows/Linux/macOS (G22) — chỉ NỘI DUNG; vẽ UI vẫn native.
 #![allow(dead_code)]
@@ -712,6 +712,97 @@ pub const UNINSTALL_STORE_ASK_WIN: &str =
 
 pub const UNINSTALL_PORTABLE_ASK_WIN: &str =
     "Đây là bản TextVN chạy ngay (portable).\n\nGỡ đăng ký bộ gõ TextVN khỏi Windows và thoát? Sau đó bạn có thể xoá thư mục; cấu hình trong %APPDATA%\\TextVN được giữ lại.";
+
+pub const ERR_OPEN_DIR_TITLE_LINUX: &str = "Không mở được thư mục";
+
+pub const ERR_OPEN_BROWSER_TITLE_LINUX: &str = "Không mở được trình duyệt";
+
+pub const DIAG_CLI_MISSING_TITLE_LINUX: &str = "Không tìm thấy CLI textvn";
+
+pub const DIAG_CLI_MISSING_BODY_LINUX: &str =
+    "Không tìm thấy lệnh ‘textvn’ để xuất log chẩn đoán.\nHãy chạy trong terminal: textvn doctor --export ~/textvn-diag.zip";
+
+pub const DIAG_EXEC_ERROR_LINUX: &str = "Lỗi thực thi textvn doctor: {err}";
+
+pub const DIAG_UNKNOWN_LINUX: &str = "không rõ";
+
+pub const DIAG_EXPORT_FAILED_LINUX: &str = "textvn doctor --export trả lỗi:\n{err}";
+
+pub const DIAG_NO_DETAIL_LINUX: &str = "(không có chi tiết)";
+
+pub const TITLE_PANEL_LOCKED_LINUX: &str = "TextVN - Bảng điều khiển ({lock})";
+
+pub const MACRO_INVALID_TITLE_LINUX: &str = "Bảng gõ tắt chưa hợp lệ";
+
+pub const MACRO_INVALID_BODY_LINUX: &str = "Dòng {line}: {msg}.";
+
+pub const MACRO_INVALID_FALLBACK_LINUX: &str = "không hợp lệ";
+
+pub const WORDS_SAVE_FAILED_TITLE_LINUX: &str = "Lưu từ điển thất bại";
+
+pub const WORDS_SAVE_FAILED_BODY_LINUX: &str =
+    "Không thể lưu từ điển. Kiểm tra quyền thư mục cấu hình rồi thử lại.";
+
+pub const CONFIG_CORRUPT_BODY_LINUX: &str =
+    "File cấu hình bị hỏng nên đang hiển thị giá trị mặc định. Lần lưu đầu tiên sẽ giữ bản cũ thành config.json.bak.";
+
+pub const EMOJI_AUX_QUERY_LINUX: &str = "🔍 {query}  (Enter chèn · Esc đóng)";
+
+pub const EMOJI_AUX_BROWSE_LINUX: &str = "{icon} {name}  |  Gõ tìm · Tab nhóm · 1-9/Enter chèn";
+
+pub const FRONT_APP_DEFAULT_MAC: &str = "app hiện tại";
+
+pub const TRAY_TIP_MAC: &str = "TextVN - Bộ gõ tiếng Việt ({mode})";
+
+pub const TRAY_MODE_VI_MAC: &str = "Tiếng Việt [V]";
+
+pub const TRAY_MODE_EN_MAC: &str = "Tiếng Anh [E]";
+
+pub const MENU_AX_GRANTED_MAC: &str = "✓ Quyền Accessibility (Đã cấp)";
+
+pub const MENU_AX_REQUEST_MAC: &str = "⚠️ Yêu cầu quyền Accessibility...";
+
+pub const AX_GRANTED_BODY_MAC: &str =
+    "TextVN đã được cấp đủ quyền Accessibility để tự động nhận diện ô nhập liệu an toàn.";
+
+pub const HEALTH_OFF_MAC: &str = "Tắt";
+
+pub const HEARTBEAT_NONE_MAC: &str = "chưa có (IMK chưa chạy hoặc bản cũ)";
+
+pub const HEARTBEAT_LINE_MAC: &str = "pid {pid}, cập nhật {age}s trước{warn}";
+
+pub const UNINSTALL_ASK_TITLE_MAC: &str = "Gỡ cài đặt TextVN?";
+
+pub const UNINSTALL_ASK_BODY_MAC: &str =
+    "Thao tác này sẽ gỡ bỏ TextVN khỏi hệ thống.\n\nTheo quy tắc S9, cấu hình người dùng sẽ được bảo toàn nguyên vẹn trừ khi bạn chỉ định xóa.";
+
+pub const UNINSTALL_SCRIPT_MISSING_MAC: &str =
+    "Không tìm thấy uninstall_macos.sh trong TextVN.app. Gỡ thủ công: xoá TextVN.app và TextVN-IM.app (~/Library/Input Methods hoặc /Library/Input Methods).";
+
+pub const UNINSTALL_DONE_MAC: &str =
+    "TextVN đã được gỡ khỏi máy. Nếu TextVN vẫn còn trong danh sách nguồn nhập, hãy bỏ nó ở System Settings → Keyboard → Input Sources.\n\nCấu hình của bạn được giữ ở ~/Library/Application Support/TextVN (Rule S9).";
+
+pub const UNINSTALL_CANCELLED_MAC: &str =
+    "Bạn đã huỷ yêu cầu quyền quản trị. TextVN được cài cho mọi người dùng nên cần quyền này để gỡ — chưa có gì bị xoá.";
+
+pub const UNINSTALL_INCOMPLETE_MAC: &str = "Một số thành phần chưa gỡ được:\n\n{log}";
+
+pub const CONFLICT_INSTALLED_MAC: &str = "{name} (đã cài)";
+
+pub const CONFLICT_APPLE_VI_MAC: &str =
+    "{mode} (đang bật — System Settings › Keyboard › Text Input › Edit… › nút −)";
+
+pub const TIP_PREFS_HELP_MAC: &str =
+    "Cách gõ Telex/VNI, gõ tắt, phím tắt; mở Thảo luận / Báo lỗi trên GitHub";
+
+pub const TIP_MATH_MAC: &str =
+    "Gõ ký hiệu & công thức khoa học (phím dấu nháy ngược làm leader, lệnh \\can \\ps, Smart Paste). Mặc định TẮT, gõ thường không đổi.";
+
+pub const MACRO_PROBLEM_MAC: &str = "Chưa thêm được: {msg}.";
+
+pub const DOCPREVIEW_TITLE_MAC: &str = "TextVN — Xem trước sửa chính tả & ngữ pháp";
+
+pub const DOC_TOO_LONG_MAC: &str = "Văn bản vượt quá giới hạn {limit} ký tự của TextVN.";
 
 pub const METHOD_VALUES: [&str; 4] = ["telex", "vni", "viqr", "simple_telex"];
 

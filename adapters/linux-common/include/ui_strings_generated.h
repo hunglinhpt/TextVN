@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // == GENERATED FILE — KHÔNG SỬA TAY ==
-// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0x66737b2b827e4157) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
+// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0xcf58c3481ddf17b7) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
 // Đổi chữ/cài đặt: sửa nguồn TOML rồi chạy lại `cargo xtask gen-ui`; `cargo xtask check-ui` (CI) fail nếu lệch.
 /* Chữ UI & mô hình cài đặt dùng chung Windows/Linux/macOS (G22). Macro chuỗi/giá trị
  * (vd `TV_UI_ABOUT_TAGLINE "\n\n" TV_UI_ABOUT_DETAILS_0`) — không thêm tệp .c vào build. */
@@ -674,6 +674,86 @@ static inline size_t tv_ui_fmt(char *out, size_t cap, const char *tpl, ...) {
 #define TV_UI_UNINSTALL_STORE_ASK_WIN "Đây là bản TextVN từ Microsoft Store.\n\nGỡ đăng ký bộ gõ TextVN khỏi Windows, dọn các tệp TextVN đã chép ra ngoài gói và thoát? Sau đó Cài đặt › Ứng dụng sẽ mở để bạn gỡ TextVN. Cấu hình trong %APPDATA%\\TextVN được giữ lại."
 
 #define TV_UI_UNINSTALL_PORTABLE_ASK_WIN "Đây là bản TextVN chạy ngay (portable).\n\nGỡ đăng ký bộ gõ TextVN khỏi Windows và thoát? Sau đó bạn có thể xoá thư mục; cấu hình trong %APPDATA%\\TextVN được giữ lại."
+
+#define TV_UI_ERR_OPEN_DIR_TITLE_LINUX "Không mở được thư mục"
+
+#define TV_UI_ERR_OPEN_BROWSER_TITLE_LINUX "Không mở được trình duyệt"
+
+#define TV_UI_DIAG_CLI_MISSING_TITLE_LINUX "Không tìm thấy CLI textvn"
+
+#define TV_UI_DIAG_CLI_MISSING_BODY_LINUX "Không tìm thấy lệnh ‘textvn’ để xuất log chẩn đoán.\nHãy chạy trong terminal: textvn doctor --export ~/textvn-diag.zip"
+
+#define TV_UI_DIAG_EXEC_ERROR_LINUX "Lỗi thực thi textvn doctor: {err}"
+
+#define TV_UI_DIAG_UNKNOWN_LINUX "không rõ"
+
+#define TV_UI_DIAG_EXPORT_FAILED_LINUX "textvn doctor --export trả lỗi:\n{err}"
+
+#define TV_UI_DIAG_NO_DETAIL_LINUX "(không có chi tiết)"
+
+#define TV_UI_TITLE_PANEL_LOCKED_LINUX "TextVN - Bảng điều khiển ({lock})"
+
+#define TV_UI_MACRO_INVALID_TITLE_LINUX "Bảng gõ tắt chưa hợp lệ"
+
+#define TV_UI_MACRO_INVALID_BODY_LINUX "Dòng {line}: {msg}."
+
+#define TV_UI_MACRO_INVALID_FALLBACK_LINUX "không hợp lệ"
+
+#define TV_UI_WORDS_SAVE_FAILED_TITLE_LINUX "Lưu từ điển thất bại"
+
+#define TV_UI_WORDS_SAVE_FAILED_BODY_LINUX "Không thể lưu từ điển. Kiểm tra quyền thư mục cấu hình rồi thử lại."
+
+#define TV_UI_CONFIG_CORRUPT_BODY_LINUX "File cấu hình bị hỏng nên đang hiển thị giá trị mặc định. Lần lưu đầu tiên sẽ giữ bản cũ thành config.json.bak."
+
+#define TV_UI_EMOJI_AUX_QUERY_LINUX "🔍 {query}  (Enter chèn · Esc đóng)"
+
+#define TV_UI_EMOJI_AUX_BROWSE_LINUX "{icon} {name}  |  Gõ tìm · Tab nhóm · 1-9/Enter chèn"
+
+#define TV_UI_FRONT_APP_DEFAULT_MAC "app hiện tại"
+
+#define TV_UI_TRAY_TIP_MAC "TextVN - Bộ gõ tiếng Việt ({mode})"
+
+#define TV_UI_TRAY_MODE_VI_MAC "Tiếng Việt [V]"
+
+#define TV_UI_TRAY_MODE_EN_MAC "Tiếng Anh [E]"
+
+#define TV_UI_MENU_AX_GRANTED_MAC "✓ Quyền Accessibility (Đã cấp)"
+
+#define TV_UI_MENU_AX_REQUEST_MAC "⚠️ Yêu cầu quyền Accessibility..."
+
+#define TV_UI_AX_GRANTED_BODY_MAC "TextVN đã được cấp đủ quyền Accessibility để tự động nhận diện ô nhập liệu an toàn."
+
+#define TV_UI_HEALTH_OFF_MAC "Tắt"
+
+#define TV_UI_HEARTBEAT_NONE_MAC "chưa có (IMK chưa chạy hoặc bản cũ)"
+
+#define TV_UI_HEARTBEAT_LINE_MAC "pid {pid}, cập nhật {age}s trước{warn}"
+
+#define TV_UI_UNINSTALL_ASK_TITLE_MAC "Gỡ cài đặt TextVN?"
+
+#define TV_UI_UNINSTALL_ASK_BODY_MAC "Thao tác này sẽ gỡ bỏ TextVN khỏi hệ thống.\n\nTheo quy tắc S9, cấu hình người dùng sẽ được bảo toàn nguyên vẹn trừ khi bạn chỉ định xóa."
+
+#define TV_UI_UNINSTALL_SCRIPT_MISSING_MAC "Không tìm thấy uninstall_macos.sh trong TextVN.app. Gỡ thủ công: xoá TextVN.app và TextVN-IM.app (~/Library/Input Methods hoặc /Library/Input Methods)."
+
+#define TV_UI_UNINSTALL_DONE_MAC "TextVN đã được gỡ khỏi máy. Nếu TextVN vẫn còn trong danh sách nguồn nhập, hãy bỏ nó ở System Settings → Keyboard → Input Sources.\n\nCấu hình của bạn được giữ ở ~/Library/Application Support/TextVN (Rule S9)."
+
+#define TV_UI_UNINSTALL_CANCELLED_MAC "Bạn đã huỷ yêu cầu quyền quản trị. TextVN được cài cho mọi người dùng nên cần quyền này để gỡ — chưa có gì bị xoá."
+
+#define TV_UI_UNINSTALL_INCOMPLETE_MAC "Một số thành phần chưa gỡ được:\n\n{log}"
+
+#define TV_UI_CONFLICT_INSTALLED_MAC "{name} (đã cài)"
+
+#define TV_UI_CONFLICT_APPLE_VI_MAC "{mode} (đang bật — System Settings › Keyboard › Text Input › Edit… › nút −)"
+
+#define TV_UI_TIP_PREFS_HELP_MAC "Cách gõ Telex/VNI, gõ tắt, phím tắt; mở Thảo luận / Báo lỗi trên GitHub"
+
+#define TV_UI_TIP_MATH_MAC "Gõ ký hiệu & công thức khoa học (phím dấu nháy ngược làm leader, lệnh \\can \\ps, Smart Paste). Mặc định TẮT, gõ thường không đổi."
+
+#define TV_UI_MACRO_PROBLEM_MAC "Chưa thêm được: {msg}."
+
+#define TV_UI_DOCPREVIEW_TITLE_MAC "TextVN — Xem trước sửa chính tả & ngữ pháp"
+
+#define TV_UI_DOC_TOO_LONG_MAC "Văn bản vượt quá giới hạn {limit} ký tự của TextVN."
 
 #define TV_UI_METHOD_VALUES_COUNT 4
 #define TV_UI_METHOD_VALUES_0 "telex"

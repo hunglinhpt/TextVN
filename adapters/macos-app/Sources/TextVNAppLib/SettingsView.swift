@@ -167,12 +167,12 @@ public struct SettingsView: View {
             let sysPath = "/Applications/\(bundle)"
             let usrPath = home.appendingPathComponent("Applications/\(bundle)").path
             if fm.fileExists(atPath: sysPath) || fm.fileExists(atPath: usrPath) {
-                conflicts.append("\(name) (đã cài)")
+                conflicts.append(UiStrings.fmt(UiStrings.conflictInstalledMac, ["name": name]))
             }
         }
         // E70 (W_CONFLICT_APPLE_VI_IM): bộ gõ Vietnamese có sẵn của Apple đang bật song song.
         for mode in ConflictScan.appleVietnameseModes(ConflictScan.enabledInputSourceIDs()) {
-            conflicts.append("\(mode) (đang bật — System Settings › Keyboard › Text Input › Edit… › nút −)")
+            conflicts.append(UiStrings.fmt(UiStrings.conflictAppleViMac, ["mode": mode]))
         }
 
         let logDir = home.appendingPathComponent("Library/Logs/TextVN", isDirectory: true)
@@ -368,7 +368,7 @@ public struct SettingsView: View {
                         Label(UiStrings.btnHelp, systemImage: "questionmark.circle")
                             .frame(width: 100)
                     }
-                    .help("Cách gõ Telex/VNI, gõ tắt, phím tắt; mở Thảo luận / Báo lỗi trên GitHub")
+                    .help(UiStrings.tipPrefsHelpMac)
                 }
             }
 
@@ -416,7 +416,7 @@ public struct SettingsView: View {
                             Toggle(UiStrings.nameMathScience, isOn: $store.config.math.enabled)
                                 .policyLocked("math.enabled")
                                 .onChange(of: store.config.math.enabled) { _ in persistAndNotify() }
-                                .help("Gõ ký hiệu & công thức khoa học (leader `, lệnh \\can \\ps, Smart Paste). Mặc định TẮT, gõ thường không đổi.")
+                                .help(UiStrings.tipMathMac)
                             HStack {
                                 Toggle(UiStrings.chkMacroViOff, isOn: $store.config.allow_macro_when_vi_off)
                                     .policyLocked("allow_macro_when_vi_off")
@@ -758,7 +758,7 @@ public struct MacroEditorSheet: View {
             // Chỉ báo lỗi khi đã gõ cả hai ô (ô trống chỉ cần làm mờ nút "Thêm").
             if !trimmedTrigger.isEmpty, !trimmedExpand.isEmpty,
                let problem = MacroRules.validate(trigger: trimmedTrigger, expand: trimmedExpand) {
-                Text("Chưa thêm được: \(problem.message).")
+                Text(UiStrings.fmt(UiStrings.macroProblemMac, ["msg": problem.message]))
                     .font(.caption)
                     .foregroundColor(.red)
                     .frame(maxWidth: .infinity, alignment: .leading)

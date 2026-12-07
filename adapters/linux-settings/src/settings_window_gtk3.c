@@ -109,11 +109,11 @@ static void on_open_diag_folder(GtkButton *b, gpointer user_data) {
     char *uri = g_filename_to_uri(dir, NULL, &err);
     if (uri) {
         if (!g_app_info_launch_default_for_uri(uri, NULL, &err)) {
-            show_message(parent, "Không mở được thư mục", dir);
+            show_message(parent, TV_UI_ERR_OPEN_DIR_TITLE_LINUX, dir);
         }
         g_free(uri);
     } else {
-        show_message(parent, "Không mở được thư mục", dir);
+        show_message(parent, TV_UI_ERR_OPEN_DIR_TITLE_LINUX, dir);
     }
     if (err) g_error_free(err);
 }
@@ -192,9 +192,8 @@ static gpointer diag_export_thread(gpointer data) {
     DiagResultCtx *ctx = (DiagResultCtx *)data;
     char *cli = find_textvn_cli_path();
     if (!cli) {
-        ctx->title = g_strdup("Không tìm thấy CLI textvn");
-        ctx->body = g_strdup("Không tìm thấy lệnh `textvn` để xuất log chẩn đoán.\n"
-                             "Hãy chạy trong terminal: textvn doctor --export ~/textvn-diag.zip");
+        ctx->title = g_strdup(TV_UI_DIAG_CLI_MISSING_TITLE_LINUX);
+        ctx->body = g_strdup(TV_UI_DIAG_CLI_MISSING_BODY_LINUX);
         g_idle_add(finish_diag_export_idle, ctx);
         return NULL;
     }
@@ -208,8 +207,10 @@ static gpointer diag_export_thread(gpointer data) {
     g_free(cli);
     if (!ok) {
         ctx->title = g_strdup(TV_UI_TITLE_DIAG_FAILED);
-        ctx->body = g_strdup_printf("Lỗi thực thi textvn doctor: %s",
-                                    gerr ? gerr->message : "không rõ");
+        char exec_msg[1024];
+        tv_ui_fmt(exec_msg, sizeof(exec_msg), TV_UI_DIAG_EXEC_ERROR_LINUX, "err",
+                  gerr ? gerr->message : TV_UI_DIAG_UNKNOWN_LINUX, NULL);
+        ctx->body = g_strdup(exec_msg);
         if (gerr) g_error_free(gerr);
     } else {
         const char *saved = out_str ? strstr(out_str, TV_UI_DIAG_EXPORTED_PREFIX) : NULL;
@@ -250,8 +251,10 @@ static gpointer diag_export_thread(gpointer data) {
             g_free(line);
         } else {
             ctx->title = g_strdup(TV_UI_TITLE_DIAG_FAILED);
-            ctx->body = g_strdup_printf("textvn doctor --export trả lỗi:\n%s",
-                                        (err_str && *err_str) ? err_str : "(không có chi tiết)");
+            char fail_msg[4096];
+            tv_ui_fmt(fail_msg, sizeof(fail_msg), TV_UI_DIAG_EXPORT_FAILED_LINUX, "err",
+                      (err_str && *err_str) ? err_str : TV_UI_DIAG_NO_DETAIL_LINUX, NULL);
+            ctx->body = g_strdup(fail_msg);
         }
     }
     g_free(out_str);
@@ -284,7 +287,7 @@ static void on_help_link(GtkButton *b, gpointer user_data) {
     if (!url) url = tv_discussions_url;
     GError *err = NULL;
     if (!g_app_info_launch_default_for_uri(url, NULL, &err)) {
-        show_message(parent, "Không mở được trình duyệt", url);
+        show_message(parent, TV_UI_ERR_OPEN_BROWSER_TITLE_LINUX, url);
     }
     if (err) g_error_free(err);
 }
@@ -435,7 +438,9 @@ static void apply_policy_locks(TvWin *w) {
     }
     if (any) {
         gchar *lower = g_utf8_strdown(TV_UI_POLICY_LOCKED_TOOLTIP, -1);
-        gchar *title = g_strdup_printf("TextVN - Bảng điều khiển (%s)", lower);
+        char title_buf[256];
+        tv_ui_fmt(title_buf, sizeof(title_buf), TV_UI_TITLE_PANEL_LOCKED_LINUX, "lock", lower, NULL);
+        gchar *title = g_strdup(title_buf);
         gtk_window_set_title(GTK_WINDOW(w->window), title);
         g_free(title);
         g_free(lower);
@@ -622,8 +627,11 @@ static gboolean tabs_save_all(TvWin *w) {
             gtk_text_view_scroll_to_iter(GTK_TEXT_VIEW(w->macro_view), &ls, 0.1, FALSE, 0, 0);
         }
         char body[512];
-        g_snprintf(body, sizeof(body), "Dòng %u: %s.", line, msg ? msg : "không hợp lệ");
-        show_message(GTK_WINDOW(w->tabs_window), "Bảng gõ tắt chưa hợp lệ", body);
+        char line_buf[16];
+        g_snprintf(line_buf, sizeof(line_buf), "%u", line);
+        tv_ui_fmt(body, sizeof(body), TV_UI_MACRO_INVALID_BODY_LINUX, "line", line_buf, "msg",
+                  msg ? msg : TV_UI_MACRO_INVALID_FALLBACK_LINUX, NULL);
+        show_message(GTK_WINDOW(w->tabs_window), TV_UI_MACRO_INVALID_TITLE_LINUX, body);
         if (w->tabs) gtk_notebook_set_current_page(GTK_NOTEBOOK(w->tabs), 0);
         gtk_widget_grab_focus(w->macro_view);
         return FALSE;
@@ -638,8 +646,8 @@ static gboolean tabs_save_all(TvWin *w) {
     int wrc = tv_english_words_save(&w->paths, wtext);
     g_free(wtext);
     if (wrc != 0) {
-        show_message(GTK_WINDOW(w->tabs_window), "Lưu từ điển thất bại",
-                     "Không thể lưu từ điển. Kiểm tra quyền thư mục cấu hình rồi thử lại.");
+        show_message(GTK_WINDOW(w->tabs_window), TV_UI_WORDS_SAVE_FAILED_TITLE_LINUX,
+                     TV_UI_WORDS_SAVE_FAILED_BODY_LINUX);
         if (w->tabs) gtk_notebook_set_current_page(GTK_NOTEBOOK(w->tabs), 1);
         return FALSE;
     }
@@ -908,7 +916,7 @@ GtkWidget *textvn_settings_window_create(GtkApplication *app, const char *custom
     GtkWidget *g1 = framed_grid(main_box, TV_UI_GRP_CONTROL);
     w->dd_charset = labeled_dropdown(w, g1, TV_UI_LBL_CHARSET, tv_charset_labels, 0, 0, 1);
     w->dd_method = labeled_dropdown(w, g1, TV_UI_LBL_METHOD, tv_method_labels, 1, 0, 1);
-    GtkWidget *hk = gtk_label_new("Phím chuyển:   Ctrl + Shift   (hoặc Ctrl + Shift + Space)");
+    GtkWidget *hk = gtk_label_new(TV_UI_LBL_SWITCH_KEY "   " TV_UI_VAL_SWITCH_KEY);
     gtk_label_set_xalign(GTK_LABEL(hk), 0.0f);
     gtk_grid_attach(GTK_GRID(g1), hk, 0, 1, 2, 1);
 
@@ -988,9 +996,7 @@ GtkWidget *textvn_settings_window_create(GtkApplication *app, const char *custom
     tv_snapshot s;
     tv_snapshot_load(&s, &w->paths);
     if (s.config_was_corrupt) {
-        show_message(GTK_WINDOW(w->window), "TextVN",
-                     "File cấu hình bị hỏng nên đang hiển thị giá trị mặc định. Lần lưu đầu "
-                     "tiên sẽ giữ bản cũ thành config.json.bak.");
+        show_message(GTK_WINDOW(w->window), "TextVN", TV_UI_CONFIG_CORRUPT_BODY_LINUX);
     }
     return w->window;
 }

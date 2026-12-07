@@ -760,6 +760,7 @@ final class TextVNAppTests: XCTestCase {
         try JSONSerialization.data(withJSONObject: fresh).write(to: url)
         let freshSummary = AppDelegate.heartbeatSummary(fileURL: url, now: now)
         XCTAssertTrue(freshSummary.contains("pid 4242"))
+        XCTAssertEqual(freshSummary, "pid 4242, cập nhật 3s trước") // U-9b lô D: câu từ danh mục, chỗ giữ đã thay
         XCTAssertFalse(freshSummary.contains("⚠️"))
 
         let stale: [String: Any] = [

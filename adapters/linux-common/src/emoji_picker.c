@@ -174,12 +174,9 @@ void lc_emoji_format_aux(const lc_emoji_picker *p, char *out, size_t out_cap) {
     }
     uint8_t cat = p->category < 8u ? p->category : 0u;
     if (p->query_len > 0) {
-        (void)snprintf(out, out_cap,
-                       "🔍 %s  (Enter chèn · Esc đóng)",
-                       p->query);
+        tv_ui_fmt(out, out_cap, TV_UI_EMOJI_AUX_QUERY_LINUX, "query", p->query, NULL);
     } else {
-        (void)snprintf(out, out_cap,
-                       "%s %s  |  Gõ tìm · Tab nhóm · 1-9/Enter chèn",
-                       CATEGORY_ICONS[cat], CATEGORY_NAMES[cat]);
+        tv_ui_fmt(out, out_cap, TV_UI_EMOJI_AUX_BROWSE_LINUX, "icon", CATEGORY_ICONS[cat], "name",
+                  CATEGORY_NAMES[cat], NULL);
     }
 }
