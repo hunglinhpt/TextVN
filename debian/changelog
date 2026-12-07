@@ -1,3 +1,11 @@
+textvn (0.2.113-0ppa1) noble; urgency=medium
+
+  * Windows, macOS: sau khi khoa man hinh roi mo lai, TextVN tu chon lai dung
+    bo go da dung (TextVN VI hoac TextVN EN) thay vi de ban phim US; khong
+    ep khi truoc do ban dang dung ban phim khac (E169).
+
+ -- Bui Hung Linh <hunglinhpt@users.noreply.github.com>  Mon, 07 Dec 2026 16:00:00 +0700
+
 textvn (0.2.112-0ppa1) noble; urgency=medium
 
   * Bang goi y khi go dau hai cham co them dong cuoi "Mo bang emoji day du":
