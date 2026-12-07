@@ -157,6 +157,11 @@ struct TrayApp {
     icon_en: isize,
 }
 
+/// E169: nhớ TextVN có đang được chọn lúc khoá màn hình không (xem `textvn_tray::session_lock`).
+#[cfg(windows)]
+static LOCK_MEMORY: std::sync::Mutex<textvn_tray::session_lock::LockMemory> =
+    std::sync::Mutex::new(textvn_tray::session_lock::LockMemory::new());
+
 static APP_INSTANCE: std::sync::OnceLock<TrayApp> = std::sync::OnceLock::new();
 
 /// R2-138: DLL bộ gõ cạnh TextVN.exe được ghi SAU lần khởi động máy gần nhất
@@ -1051,6 +1056,61 @@ fn spawn_activate_profile() {
         .ok();
 }
 
+/// Chạy `textvn-cli` ẩn với `args`, đợi xong, trả đầu ra. Thiếu CLI (cài đặt hỏng) ⇒ `None`.
+#[cfg(windows)]
+fn run_cli_hidden(args: &[&str]) -> Option<std::process::Output> {
+    let mut cli = std::env::current_exe().ok()?;
+    cli.set_file_name("textvn-cli.exe");
+    if !cli.is_file() {
+        return None;
+    }
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    std::process::Command::new(&cli)
+        .args(args)
+        .creation_flags(CREATE_NO_WINDOW)
+        .output()
+        .ok()
+}
+
+/// E169: lúc khoá màn hình — hỏi (nền) hồ sơ TextVN nào đang được chọn rồi ghi nhớ.
+#[cfg(windows)]
+fn spawn_remember_active_profile() {
+    std::thread::Builder::new()
+        .name("textvn-lock-remember".into())
+        .spawn(|| {
+            let lang = run_cli_hidden(&["activate", "--check"])
+                .filter(|o| o.status.success())
+                .and_then(|o| {
+                    textvn_tray::session_lock::parse_check_output(&String::from_utf8_lossy(
+                        &o.stdout,
+                    ))
+                });
+            if let Ok(mut m) = LOCK_MEMORY.lock() {
+                m.remembered(lang);
+            }
+        })
+        .ok();
+}
+
+/// E169: lúc mở khoá / kết nối lại — chọn lại đúng hồ sơ TextVN đã dùng, thử nhiều lần vì Windows đổi bàn phím trễ
+/// (`activate` là kiểm-rồi-chọn: lần sau thấy TextVN đang dùng thì không làm gì).
+#[cfg(windows)]
+fn spawn_restore_profile(lang: u16) {
+    std::thread::Builder::new()
+        .name("textvn-lock-restore".into())
+        .spawn(move || {
+            let arg = format!("0x{lang:04X}");
+            let mut elapsed = Duration::ZERO;
+            for delay in textvn_tray::session_lock::RESTORE_DELAYS {
+                std::thread::sleep(delay.saturating_sub(elapsed));
+                elapsed = delay;
+                let _ = run_cli_hidden(&["activate", "--lang", &arg]);
+            }
+        })
+        .ok();
+}
+
 #[cfg(windows)]
 fn run_tray_app() {
     let is_autostart = std::env::args().any(|a| a == "--autostart");
@@ -1209,6 +1269,15 @@ fn run_tray_app() {
 
     textvn_tray::TRAY_HWND.store(hwnd.0 as isize, Ordering::Release);
 
+    // E169: nhận thông báo khoá/mở khoá màn hình của phiên này để chọn lại TextVN sau khi mở khoá.
+    let wts_registered = unsafe {
+        windows::Win32::System::RemoteDesktop::WTSRegisterSessionNotification(
+            hwnd,
+            windows::Win32::System::RemoteDesktop::NOTIFY_FOR_THIS_SESSION,
+        )
+    }
+    .is_ok();
+
     // Nạp icon chế độ: 'V' (Tím) cho tiếng Việt, 'E' (Xanh) cho tiếng Anh
     let icon_vi = load_app_icon(h_instance.into(), IDI_ICON_V, "textvn_v.ico");
     let icon_en = load_app_icon(h_instance.into(), IDI_ICON_E, "textvn_e.ico");
@@ -1339,6 +1408,11 @@ fn run_tray_app() {
         ..Default::default()
     };
     let _ = unsafe { Shell_NotifyIconW(NIM_DELETE, &nid) };
+    if wts_registered {
+        let _ = unsafe {
+            windows::Win32::System::RemoteDesktop::WTSUnRegisterSessionNotification(hwnd)
+        };
+    }
     textvn_tray::TRAY_HWND.store(0, Ordering::Release);
     ipc.stop();
     let _ = unsafe { CloseHandle(mutex) };
@@ -1412,6 +1486,24 @@ unsafe extern "system" fn wnd_proc(
                 spawn_activate_profile();
             }
             textvn_tray::settings_dialog::refresh_if_open();
+            LRESULT(0)
+        }
+        // E169: WTS_SESSION_LOCK/UNLOCK/… — xem `textvn_tray::session_lock`.
+        WM_WTSSESSION_CHANGE => {
+            let code = wparam.0;
+            if textvn_tray::session_lock::is_relevant(code) {
+                let action = LOCK_MEMORY
+                    .lock()
+                    .map(|mut m| m.on_event(code))
+                    .unwrap_or(textvn_tray::session_lock::Action::None);
+                match action {
+                    textvn_tray::session_lock::Action::Remember => spawn_remember_active_profile(),
+                    textvn_tray::session_lock::Action::Restore { lang } => {
+                        spawn_restore_profile(lang);
+                    }
+                    textvn_tray::session_lock::Action::None => {}
+                }
+            }
             LRESULT(0)
         }
         textvn_tray::WM_OPEN_SETTINGS => {

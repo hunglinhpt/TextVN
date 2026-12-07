@@ -1335,11 +1335,25 @@ mod win_impl {
     /// cũng chuyển sang TextVN (trường hợp người dùng đang đứng ở bàn phím
     /// khác trong Win+Space — MS Việt / US): mode đổi → typing đổi ngay,
     /// không còn "icon E mà vẫn gõ tiếng Việt".
-    pub fn activate_tip() -> i32 {
+    ///
+    /// E169: `--check` chỉ HỎI (exit 0 + in `lang=0xHHHH` nếu TextVN đang được chọn, exit 1 nếu bàn phím khác);
+    /// `--lang 0xHHHH` chọn lại đúng hồ sơ đó (VI hoặc EN) thay vì luôn ưu tiên VI — khay gọi sau khi mở khoá màn
+    /// hình để người dùng quay lại đúng "TextVN VI" / "TextVN EN" thay vì "ENG US".
+    pub fn activate_tip(args: &[String]) -> i32 {
         if !com_init() {
             eprintln!("error: CoInitializeEx fail");
             return 1;
         }
+        if args.iter().any(|a| a == "--check") {
+            return match active_profile_lang() {
+                Some(lang) => {
+                    println!("lang=0x{lang:04X}");
+                    0
+                }
+                None => 1,
+            };
+        }
+        let preferred = parse_lang_arg(args);
         // Check-then-activate: TextVN ĐANG là bộ gõ được chọn → không cần làm gì
         // (blind-call ActivateProfile trên profile đang chọn trả E_FAIL — bắt
         // thật máy chủ repo 2026-10-03). Phân biệt `active` vs `enabled`: user
@@ -1348,7 +1362,7 @@ mod win_impl {
             say("=== TextVN đã là bộ gõ active cho phiên này. ===");
             return 0;
         }
-        let activated = activate_for_session() || active_profile_is_textvn();
+        let activated = activate_for_session(preferred) || active_profile_is_textvn();
         if activated {
             say("=== TextVN profile đã kích hoạt cho phiên này. ===");
             0
@@ -1362,7 +1376,7 @@ mod win_impl {
 
     /// Kích hoạt profile cho cả session (không chỉ thread của CLI), trả kết quả
     /// để caller không báo cài đặt thành công khi Windows từ chối profile.
-    fn activate_for_session() -> bool {
+    fn activate_for_session(preferred: Option<u16>) -> bool {
         // SAFETY: COM đã init.
         unsafe {
             let Ok(mgr) = CoCreateInstance::<_, ITfInputProcessorProfileMgr>(
@@ -1377,7 +1391,7 @@ mod win_impl {
             // tổ hợp khác (bắt thật máy chủ repo 2026-10-03: VI+DONTCARE →
             // E_FAIL nhưng EN+DONTCARE → OK tuỳ phiên). Thứ tự ưu tiên: đúng
             // ngôn ngữ trước, rồi mới tới biến thể.
-            let combos: [(u16, &str, u32); 4] = [
+            let mut combos: [(u16, &str, u32); 4] = [
                 (
                     LANGID_VI,
                     "VI+DONTCARECURRENT",
@@ -1391,6 +1405,10 @@ mod win_impl {
                 ),
                 (LANGID_EN, "EN", TF_IPPMF_FORSESSION),
             ];
+            // E169: hồ sơ được yêu cầu (`--lang`) thử trước; ổn định giữ thứ tự còn lại.
+            if let Some(want) = preferred {
+                combos.sort_by_key(|(lang, _, _)| *lang != want);
+            }
             for (lang, label, flags) in combos {
                 match mgr.ActivateProfile(
                     TF_PROFILETYPE_INPUTPROCESSOR,
@@ -1876,8 +1894,13 @@ mod win_impl {
     /// ActivateProfile thật để chuyển bộ gõ active, không phải no-op.
     /// Dùng `GetActiveLanguageProfile` (trả GUID profile đang hoạt động của TIP).
     fn active_profile_is_textvn() -> bool {
+        active_profile_lang().is_some()
+    }
+
+    /// Mã ngôn ngữ của hồ sơ TextVN đang được chọn, hoặc `None` nếu bộ gõ đang chọn là của hãng khác.
+    fn active_profile_lang() -> Option<u16> {
         if !com_init() {
-            return false;
+            return None;
         }
         // SAFETY: COM được khởi tạo ở trên; interface do hệ thống cấp.
         unsafe {
@@ -1890,10 +1913,11 @@ mod win_impl {
                 let mut langid: u16 = 0;
                 let mut guid = GUID::from_u128(0);
                 prof.GetActiveLanguageProfile(&CLSID_TIP, &mut langid, &mut guid)
-                    .map(|_| guid)
+                    .map(|_| (langid, guid))
             })
-            .map(|guid| guid == PROFILE_GUID)
-            .unwrap_or(false)
+            .ok()
+            .filter(|(_, guid)| *guid == PROFILE_GUID)
+            .map(|(langid, _)| langid)
         }
     }
 
@@ -2126,7 +2150,7 @@ mod win_impl {
         // chạy từ setup. Bản thường: TextVN đã nằm trong danh sách bàn phím
         // (DEFPROFILE), tray/Win+Space kích hoạt sau → chỉ cảnh báo. Bản tray-only
         // (`--no-taskbar`) không có mục trong danh sách → kích hoạt là bắt buộc.
-        if !activate_for_session() {
+        if !activate_for_session(None) {
             if no_taskbar {
                 say("FAIL: Windows không kích hoạt được profile TextVN cho phiên hiện tại");
                 return 1;
@@ -2432,10 +2456,20 @@ pub fn schedule_delete(paths: &[String]) -> i32 {
     }
 }
 
-/// `textvn-cli activate` — xem `win_impl::activate_tip`.
-pub fn activate_tip() -> i32 {
+/// Giá trị của `--lang 0xHHHH` / `--lang HHHH` (hex) — chỉ nhận hai hồ sơ TextVN (VI / EN), khác ⇒ bỏ qua.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn parse_lang_arg(args: &[String]) -> Option<u16> {
+    let pos = args.iter().position(|a| a == "--lang")?;
+    let raw = args.get(pos + 1)?.trim();
+    let hex = raw.trim_start_matches("0x").trim_start_matches("0X");
+    let lang = u16::from_str_radix(hex, 16).ok()?;
+    [LANGID_VI, LANGID_EN].contains(&lang).then_some(lang)
+}
+
+/// `textvn-cli activate [--check] [--lang 0xHHHH]` — xem `win_impl::activate_tip`.
+pub fn activate_tip(#[cfg_attr(not(windows), allow(unused_variables))] args: &[String]) -> i32 {
     #[cfg(windows)]
-    return win_impl::activate_tip();
+    return win_impl::activate_tip(args);
 
     #[cfg(not(windows))]
     {
@@ -2665,6 +2699,32 @@ pub fn status_tip(_scope: &str) -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn argv(v: &[&str]) -> Vec<String> {
+        v.iter().map(|s| s.to_string()).collect()
+    }
+
+    /// E169 dương/âm/biên: `activate --lang` chỉ nhận hai hồ sơ TextVN (VI / EN), hex có/không `0x`.
+    #[test]
+    fn e169_lang_arg_chi_nhan_ho_so_textvn() {
+        assert_eq!(
+            parse_lang_arg(&argv(&["--lang", "0x042A"])),
+            Some(LANGID_VI)
+        );
+        assert_eq!(parse_lang_arg(&argv(&["--lang", "0409"])), Some(LANGID_EN));
+        assert_eq!(
+            parse_lang_arg(&argv(&["--check", "--lang", "0X042a"])),
+            Some(LANGID_VI)
+        );
+        // Âm: ngôn ngữ lạ, hex hỏng, thiếu giá trị, không có cờ.
+        assert_eq!(parse_lang_arg(&argv(&["--lang", "0x0C0A"])), None);
+        assert_eq!(parse_lang_arg(&argv(&["--lang", "zz"])), None);
+        assert_eq!(parse_lang_arg(&argv(&["--lang"])), None);
+        assert_eq!(parse_lang_arg(&argv(&[])), None);
+        // Biên: vượt u16 / rỗng.
+        assert_eq!(parse_lang_arg(&argv(&["--lang", "0x10409"])), None);
+        assert_eq!(parse_lang_arg(&argv(&["--lang", "0x"])), None);
+    }
 
     #[cfg(unix)]
     #[test]

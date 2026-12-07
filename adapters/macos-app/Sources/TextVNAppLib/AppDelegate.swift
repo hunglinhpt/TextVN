@@ -83,6 +83,9 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, IpcServerDelega
             object: nil
         )
 
+        // E169: khoá màn hình rồi mở lại ⇒ chọn lại TextVN nếu trước đó đang dùng.
+        SessionInputRestorer.shared.start()
+
         // Nhớ app foreground gần nhất (bỏ chính TextVN) cho mục per-app (F3-8).
         refreshForegroundApp()
         workspaceObserver = NSWorkspace.shared.notificationCenter.addObserver(

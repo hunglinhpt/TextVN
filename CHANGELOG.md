@@ -19,6 +19,54 @@ releases 0.2.96 and older keep their original technical format.*
 ---
 
 
+## [0.2.113] — 2026-12-07
+
+Bản sửa lỗi mất bộ gõ sau khi khoá màn hình.
+
+### Sửa lỗi
+
+- Khoá màn hình, đăng nhập lại rồi vào ứng dụng: bộ gõ đang chọn có thể thành *ENG US* (macOS: *ABC*) thay vì
+  TextVN, nên không gõ được tiếng Việt cho tới khi bạn tự chọn lại. Nay khay Windows nhận thông báo khoá/mở khoá
+  của phiên (cả ngắt/nối lại Remote Desktop) và chọn lại đúng hồ sơ bạn đã dùng, **TextVN VI** hoặc **TextVN EN**,
+  trong vài giây sau khi mở khoá. TextVN.app trên macOS làm tương tự với nguồn nhập đã dùng. Nếu trước khi khoá bạn
+  đang dùng bàn phím khác, TextVN không chuyển. Trên Linux, GNOME/KDE giữ nguồn nhập; IBus và Fcitx5 đọc lại chế độ
+  Việt/Anh mỗi lần ô nhập lấy lại tiêu điểm nên không đổi. (E169)
+
+### Dành cho người phát triển
+
+- `textvn-cli activate` có thêm `--check` (in `lang=0xHHHH` nếu TextVN đang được chọn) và `--lang 0xHHHH` (chọn
+  đúng hồ sơ VI hoặc EN thay vì luôn ưu tiên VI). Luật nhớ/chọn lại nằm ở `tray/src/session_lock.rs` (thuần, có
+  test dương/âm/biên).
+- Chưa tái hiện được bằng CI vì cần khoá màn hình thật; bản Windows và macOS dựa vào test luật và biên dịch CI.
+
+Chất lượng: tiết kiệm 12,5 % số phím, 40,1 % chữ mờ đúng, Trợ lý phát hiện 98,0 % lỗi mẫu và 0 báo nhầm —
+không chỉ số nào tụt.
+
+**English**
+
+A release that fixes losing the input method after locking the screen.
+
+### Fixed
+
+- Lock the screen, sign back in and return to an app: the selected input method could be *ENG US* (macOS: *ABC*)
+  instead of TextVN, so Vietnamese did not work until you selected TextVN again. The Windows tray now receives the
+  session lock/unlock notices (including Remote Desktop disconnect/reconnect) and selects the exact profile you
+  were using, **TextVN VI** or **TextVN EN**, within a few seconds of unlocking. TextVN.app on macOS does the same
+  with the input source you used. If you were on another keyboard before locking, TextVN does not switch. On Linux,
+  GNOME/KDE keep the input source; IBus and Fcitx5 re-read the Vietnamese/English mode each time the field regains
+  focus, so nothing changes there. (E169)
+
+### For developers
+
+- `textvn-cli activate` gained `--check` (prints `lang=0xHHHH` when TextVN is the selected input method) and
+  `--lang 0xHHHH` (selects the exact VI or EN profile instead of always preferring VI). The remember/restore rule
+  lives in `tray/src/session_lock.rs` (pure, with positive/negative/boundary tests).
+- CI cannot reproduce this because it needs a real screen lock; the Windows and macOS builds rely on the rule tests
+  and CI compilation.
+
+Quality: 12.5% keystrokes saved, 40.1% of ghost text correct, the assistant catches 98.0% of sample mistakes
+with 0 false alarms — no metric went down.
+
 ## [0.2.112] — 2026-12-07
 
 Bản thêm lối đi từ gợi ý nhanh sang cả Bảng Emoji. Khay Windows cũng không còn tốn CPU lúc bạn không gõ.
@@ -5344,6 +5392,7 @@ git push origin v0.1.0
 ```
 
 [Unreleased]: https://github.com/hunglinhpt/TextVN/compare/v0.2.91...HEAD
+[0.2.113]: https://github.com/hunglinhpt/TextVN/compare/v0.2.112...v0.2.113
 [0.2.112]: https://github.com/hunglinhpt/TextVN/compare/v0.2.111...v0.2.112
 [0.2.111]: https://github.com/hunglinhpt/TextVN/compare/v0.2.110...v0.2.111
 [0.2.110]: https://github.com/hunglinhpt/TextVN/compare/v0.2.109...v0.2.110

@@ -13,6 +13,19 @@
 
 > **R2-163 (2026-11-22, vòng audit CI parity):** `ci-macos.yml` có path filter nhưng thiếu `math/**` — trong khi `textvn-math` là dependency của `textvn-core` và được compile vào staticlib macOS (`ffi -> core -> math`), nên một commit sửa math-only (vd `2ddbd771`) KHÔNG kích hoạt ci-macos → gap parity 3 nền tảng. FCA: thêm `"math/**"` vào cả `push` lẫn `pull_request` paths của `ci-macos.yml` (YAML parse ok). Từ commit này, mọi sửa đổi ở `math/` đều chạy đủ gate macOS. Cùng vòng: ci-linux báo `unused dependency textvn-ipc` ở `textvn-cli` (chỉ dùng trong khối `cfg(windows)` của `doctor.rs`) → chuyển sang `[target.'cfg(windows)'.dependencies]`; quét lại cả 4 target (linux, windows-msvc x64, darwin arm64/x64) bằng `cargo +nightly check --workspace --all-targets` không còn warning manifest nào.
 
+## Bản 0.2.113 — Khoá màn hình rồi mở lại: chọn lại đúng TextVN (E169, issue #349) (2026-12-07)
+
+| Hạng mục | Bằng chứng |
+|---|---|
+| Nội dung | E169: khay Windows `WTSRegisterSessionNotification` + `textvn-cli activate --check/--lang`, luật `tray/src/session_lock.rs`; macOS `SessionInputRestorer` (TIS) + `SessionInputRestoreTests`; Linux: không đổi mã (GNOME/KDE giữ nguồn nhập, IBus/Fcitx5 đọc lại trạng thái ở `focus_in`) |
+| Review G29 | không đổi giao diện nhìn thấy (không cần ảnh); `activate --check` chạy thật trên máy dev báo `lang=0x0409` đúng hồ sơ đang chọn. Chưa tái hiện được khoá màn hình thật (cần khoá phiên làm việc) — giới hạn ghi rõ trong CHANGELOG |
+| Lỗi mới | E169 (#349) |
+| KPI | KSR 12,5 % (VI 13,8 % · EN 9,9 %) · precision 40,1 % · Trợ lý recall 98,0 %, FP 0 · mã lỗi 316 (nợ 0) · `perf/quality/0.2.113.json` |
+| Preflight | `cargo xtask preflight` 39/39 PASS trước khi nâng số phiên bản (chạy lại sau nâng) |
+| CI commit phát hành | CI_RESULT |
+| Chạy thử `release.yml` (G23) | DRYRUN_RESULT |
+| Phát hành | RELEASE_RESULT |
+
 ## Bản 0.2.112 — Dòng "Mở bảng emoji đầy đủ…" (EMOJI-6f) · khay chờ pipe theo sự kiện, CPU rảnh 0 (AUDIT-108 B) · gỡ lưới emoji 8×5 (D) · Cài đặt Linux một nguồn (U-8) · QA-PNB lô 5/5b (2026-12-07)
 
 | Hạng mục | Bằng chứng |
