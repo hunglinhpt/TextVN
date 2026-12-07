@@ -21,10 +21,10 @@
 | Review G29 | không đổi giao diện nhìn thấy (không cần ảnh). Review chéo diff `claude/enter-e170` (claude-opus-c4c5a567 duyệt bản của antigravity-gemini-37c7c6bc): mọi chỗ gọi `end_composition` đều đã tự `reset_engine` nên việc luôn reset khi chốt là an toàn; `deferred_key_disposition` vẫn chặn replay khi bảng Trợ lý/Emoji ăn Enter. **Chưa thử trên Chrome/Zalo thật** (CI không có Chromium + TSF; phiên headless `GetForegroundWindow()=0`) ⇒ chủ repo thử tay sau khi cài |
 | Lỗi mới | E170 (#351) |
 | KPI | KSR 12,5 % (VI 13,8 % · EN 9,9 %) · precision 40,1 % · Trợ lý recall 98,0 %, FP 0 · mã lỗi 317 (nợ 0) · `perf/quality/0.2.114.json` |
-| Preflight | PREFLIGHT_RESULT |
-| CI commit phát hành | CI_RESULT |
-| Chạy thử `release.yml` (G23) | DRYRUN_RESULT |
-| Phát hành | RELEASE_RESULT |
+| Preflight | `cargo xtask preflight` 39/39 PASS trên cây đã nâng phiên bản (bước homebrew bỏ qua cục bộ, CI chặn thật) |
+| CI commit phát hành | 13/13 run xanh trên `aab9756f` (job gói macOS bị huỷ do runner, chạy lại xanh) |
+| Chạy thử `release.yml` (G23) | run 47842044434 xanh trên đúng commit (job SLES ARM64 bị huỷ quá giờ, chạy lại xanh) |
+| Phát hành | tag `v0.2.114`, release-candidate run 47859325598 xanh, 54 tệp, GPG Good signature, SHA256 khớp; `approved/v0.2.114/` raw URL 200; tap Homebrew đã sync `0.2.114` (sha256 `e6430118…`); AUR pin `e0eac018…`. Chủ repo cần thử tay Enter trên Chrome/Zalo thật |
 
 ## Bản 0.2.113 — Khoá màn hình rồi mở lại: chọn lại đúng TextVN (E169, issue #349) (2026-12-07)
 
