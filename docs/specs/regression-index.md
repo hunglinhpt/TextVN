@@ -89,6 +89,8 @@
 | E167 | project-common-errors | `test:core/tests/emoji_detail_e160.rs::e160_am_chuoi_giao_dien_khong_co_backtick` |
 | E168 | project-common-errors | `test:config/tests/e168_ui_hints_match_rules.rs::e168_chu_huong_dan_tu_dien_en_khop_luat` · `test:config/tests/e168_ui_hints_match_rules.rs::e168_tu_dien_en_khong_gioi_han_do_dai_chi_loc_chu_cai_ascii` · `test:config/tests/e168_ui_hints_match_rules.rs::e168_chu_huong_dan_go_tat_co_cach_bung_va_gioi_han_dung` |
 | E169 | project-common-errors | `test:tray/src/session_lock.rs::e169_khoa_roi_mo_khoa_chon_lai_textvn` · `test:tray/src/session_lock.rs::e169_khong_ep_textvn_khi_truoc_do_dung_ban_phim_khac` · `test:tray/src/session_lock.rs::e169_chon_lai_dung_ho_so_vi_hoac_en` · `test:tray/src/session_lock.rs::e169_khoa_roi_ngat_ket_noi_chi_hoi_mot_lan` · `test:tray/src/session_lock.rs::e169_tra_loi_muon_sau_mo_khoa_bi_bo` |
+| E171 | project-common-errors | `test:config/src/policy.rs::ent_policy_e171_display_defaults_and_known_folder` · `test:config/src/doc.rs::ent_policy_e171_doc_value_with_policy_order` · `test:ffi/src/lib.rs::u7_macro_validate_abi` |
+| E172 | project-common-errors | `test:tray/src/ipc_server.rs::e172_stalled_subscriber_does_not_block_shutdown_to_healthy_peer` · `test:tray/src/ipc_server.rs::e172_stop_wakes_create_retry_immediately` · `test:tray/src/ipc_server.rs::e172_connected_client_session_matches_self` |
 | E17 | project-common-errors | `process:máy dev Windows — cargo -j 2 khi rustc thoát 0xc0000409` |
 | E18 | project-common-errors | `gate:tools/win/validate-store-package.ps1` · `gate:xtask/src/preflight.rs` |
 | E19 | project-common-errors | `process:msstore publish nhận đường dẫn .msix là đối số vị trí — docs/release/msix-submission.md §7` |

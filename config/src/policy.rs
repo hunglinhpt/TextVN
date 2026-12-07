@@ -116,18 +116,28 @@ impl Policy {
         out
     }
 
-    /// Giá trị bị khoá tại `dotted` (lá), nếu có — Bảng điều khiển hiện đúng giá trị công ty đặt.
-    pub fn locked_value(&self, dotted: &str) -> Option<&Value> {
-        let mut node = &self.locked;
+    /// Giá trị tại `dotted` theo chính sách đã cho (`locked` hoặc `defaults`).
+    fn lookup_dotted<'a>(node: &'a Map<String, Value>, dotted: &str) -> Option<&'a Value> {
+        let mut cur = node;
         let mut parts = dotted.split('.').peekable();
         while let Some(part) = parts.next() {
-            let v = node.get(part)?;
+            let v = cur.get(part)?;
             if parts.peek().is_none() {
                 return Some(v);
             }
-            node = v.as_object()?;
+            cur = v.as_object()?;
         }
         None
+    }
+
+    /// Giá trị bị khoá tại `dotted` (lá), nếu có — Bảng điều khiển hiện đúng giá trị công ty đặt.
+    pub fn locked_value(&self, dotted: &str) -> Option<&Value> {
+        Self::lookup_dotted(&self.locked, dotted)
+    }
+
+    /// Giá trị mặc định công ty đặt tại `dotted` (lá), nếu có.
+    pub fn default_value(&self, dotted: &str) -> Option<&Value> {
+        Self::lookup_dotted(&self.defaults, dotted)
     }
 
     /// `dotted` (vd `assist.mode`) có bị khoá không — kể cả khi cả nhánh cha bị khoá (`assist`).
@@ -168,7 +178,7 @@ fn collect_paths(prefix: &str, m: &Map<String, Value>, out: &mut Vec<String>) {
 }
 
 /// Hợp nhất `over` vào `base` theo khoá lồng: object gộp đệ quy, giá trị khác (kể cả mảng) thay thế.
-fn deep_merge(base: &mut Map<String, Value>, over: &Map<String, Value>) {
+pub(crate) fn deep_merge(base: &mut Map<String, Value>, over: &Map<String, Value>) {
     for (k, v) in over {
         match (base.get_mut(k), v) {
             (Some(Value::Object(b)), Value::Object(o)) => deep_merge(b, o),
@@ -240,29 +250,88 @@ pub fn locked_keys_text(policy: &Policy) -> String {
     policy.locked_keys().join("\n")
 }
 
-/// JSON để Bảng điều khiển HIỂN THỊ (macOS/Linux tự đọc tệp cấu hình): JSON người dùng + `locked`, gộp ở
-/// mức JSON nên GIỮ NGUYÊN khoá riêng của từng OS (`autostart`, `non_preedit`…) mà `Config` không có.
-/// Không có khoá nào ⇒ trả nguyên văn.
+/// JSON để Bảng điều khiển và bản sao sandbox HIỂN THỊ: `defaults <- người dùng <- locked`, gộp ở
+/// mức JSON nên GIỮ NGUYÊN khoá riêng của từng OS (`autostart`, `non_preedit`…) và giá trị người
+/// dùng đã chọn, đồng thời điền `policy.defaults` cho mục người dùng chưa đặt.
+/// Chính sách rỗng ⇒ trả nguyên văn.
 #[must_use]
 pub fn display_json(user_json: &str, policy: &Policy) -> String {
-    if policy.locked.is_empty() {
+    if policy.is_empty() {
         return user_json.to_string();
     }
-    let locked_only = Policy {
-        locked: policy.locked.clone(),
-        defaults: Map::new(),
+    apply_policy(Some(user_json), policy)
+}
+
+#[cfg(windows)]
+fn windows_program_data() -> Option<PathBuf> {
+    #[repr(C)]
+    struct Guid {
+        data1: u32,
+        data2: u16,
+        data3: u16,
+        data4: [u8; 8],
+    }
+    // FOLDERID_ProgramData = {62AB5D82-FDC1-4DC3-A9DD-070D1D495D97}
+    const FOLDERID_PROGRAM_DATA: Guid = Guid {
+        data1: 0x62AB_5D82,
+        data2: 0xFDC1,
+        data3: 0x4DC3,
+        data4: [0xA9, 0xDD, 0x07, 0x0D, 0x1D, 0x49, 0x5D, 0x97],
     };
-    apply_policy(Some(user_json), &locked_only)
+    const KF_FLAG_DONT_VERIFY: u32 = 0x0000_4000;
+    #[link(name = "shell32")]
+    extern "system" {
+        fn SHGetKnownFolderPath(
+            rfid: *const Guid,
+            dw_flags: u32,
+            h_token: *mut core::ffi::c_void,
+            ppsz_path: *mut *mut u16,
+        ) -> i32;
+    }
+    #[link(name = "ole32")]
+    extern "system" {
+        fn CoTaskMemFree(pv: *mut core::ffi::c_void);
+    }
+    let mut ptr: *mut u16 = core::ptr::null_mut();
+    // SAFETY: FOLDERID_PROGRAM_DATA và ptr hợp lệ; con trỏ trả về được giải phóng bằng CoTaskMemFree.
+    let hr = unsafe {
+        SHGetKnownFolderPath(
+            &FOLDERID_PROGRAM_DATA,
+            KF_FLAG_DONT_VERIFY,
+            core::ptr::null_mut(),
+            &mut ptr,
+        )
+    };
+    if hr < 0 || ptr.is_null() {
+        if !ptr.is_null() {
+            // SAFETY: ptr do SHGetKnownFolderPath cấp phát.
+            unsafe { CoTaskMemFree(ptr.cast()) };
+        }
+        return None;
+    }
+    // SAFETY: SHGetKnownFolderPath trả chuỗi UTF-16 kết thúc bằng NUL khi thành công.
+    unsafe {
+        let mut len = 0usize;
+        while *ptr.add(len) != 0 {
+            len += 1;
+        }
+        let slice = core::slice::from_raw_parts(ptr, len);
+        let os: std::ffi::OsString = std::os::windows::ffi::OsStringExt::from_wide(slice);
+        CoTaskMemFree(ptr.cast());
+        if os.is_empty() {
+            None
+        } else {
+            Some(PathBuf::from(os))
+        }
+    }
 }
 
 /// Đường dẫn tệp chính sách toàn máy của OS hiện tại.
 pub fn machine_policy_path() -> Option<PathBuf> {
     #[cfg(windows)]
     {
-        let base = std::env::var_os("ProgramData")
-            .filter(|p| !p.is_empty())
-            .map(PathBuf::from)
-            .unwrap_or_else(|| PathBuf::from(r"C:\ProgramData"));
+        // E171: TUYỆT ĐỐI không đọc %ProgramData% (người dùng thường ghi HKCU\Environment là vượt khoá).
+        let base = windows_program_data().unwrap_or_else(|| PathBuf::from(r"C:\ProgramData"));
         Some(base.join("TextVN").join("policy.json"))
     }
     #[cfg(target_os = "macos")]
@@ -477,5 +546,29 @@ mod tests {
             pol(r#"{"policy_version":1,"locked":{"assist":{"mode":"off","auto_fix":"off"}}}"#);
         assert!(whole.is_locked("assist.mode") && whole.is_locked("assist.auto_fix"));
         assert!(!whole.is_locked("assist.language"));
+    }
+
+    /// E171: `display_json` phải điền `policy.defaults` cho khoá người dùng chưa đặt, giữ giá trị
+    /// người dùng đã chọn, và áp `locked`. Windows tra `FOLDERID_ProgramData`, bỏ qua `%ProgramData%`.
+    #[test]
+    fn ent_policy_e171_display_defaults_and_known_folder() {
+        let p = pol(
+            r#"{"policy_version":1,"defaults":{"method":"telex","assist":{"mode":"off"}},"locked":{"math":{"enabled":false}}}"#,
+        );
+        let user = r#"{"config_version":1,"method":"vni","autostart":true}"#;
+        let v: serde_json::Value = serde_json::from_str(&display_json(user, &p)).unwrap();
+        assert_eq!(v["method"], "vni", "người dùng đã chọn VNI ⇒ giữ");
+        assert_eq!(v["assist"]["mode"], "off", "chưa đặt ⇒ điền defaults");
+        assert_eq!(v["math"]["enabled"], false, "locked thắng mọi nguồn");
+        assert_eq!(v["autostart"], true);
+        assert_eq!(p.default_value("assist.mode"), Some(&Value::from("off")));
+
+        #[cfg(windows)]
+        {
+            let path = machine_policy_path().expect("Windows phải có đường dẫn policy");
+            let kf = windows_program_data().expect("FOLDERID_ProgramData phải giải được");
+            assert_eq!(path, kf.join("TextVN").join("policy.json"));
+            assert!(!include_str!("policy.rs").contains(concat!("var_os(", "\"ProgramData\")")));
+        }
     }
 }

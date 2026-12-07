@@ -234,9 +234,18 @@ impl SettingsDoc {
 
     /// Khoá **ảo** chỉ đọc cho UI (không có trong file): số mục đã học, tự học đang bật thật
     /// (tính cả `decided`), tỷ lệ Dream RSI. Giúp Linux đọc qua C-API sẵn có (không thêm hàm ABI).
-    fn virtual_value(&self, key: &str) -> Option<Value> {
+    fn virtual_value_with_policy(
+        &self,
+        key: &str,
+        policy: Option<&crate::policy::Policy>,
+    ) -> Option<Value> {
         let profile = || -> Option<crate::StyleProfileSettings> {
-            let cfg = parse_config(&self.to_json()).ok()?;
+            let cfg = match policy {
+                Some(p) if !p.is_empty() => {
+                    crate::policy::parse_config_with_policy(&self.to_json(), p).ok()?
+                }
+                _ => parse_config(&self.to_json()).ok()?,
+            };
             Some(cfg.style_profile)
         };
         match key {
@@ -251,16 +260,37 @@ impl SettingsDoc {
     }
 
     fn value(&self, key: &str) -> Option<Value> {
+        self.value_with_policy(key, None)
+    }
+
+    /// ENT-POLICY-1 (E171): đọc giá trị tại `key` theo đúng thứ tự
+    /// `schema_defaults <- policy.defaults <- user <- policy.locked` cho UI/FFI.
+    pub fn value_with_policy(
+        &self,
+        key: &str,
+        policy: Option<&crate::policy::Policy>,
+    ) -> Option<Value> {
         match self.kind {
             DocKind::State => self.map.get(key).cloned(),
             DocKind::Config => {
-                if let Some(v) = self.virtual_value(key) {
+                if let Some(v) = self.virtual_value_with_policy(key, policy) {
                     return Some(v);
                 }
                 let segs: Vec<&str> = key.split('.').collect();
+                let mut fallback = defaults();
+                if let Some(p) = policy {
+                    if let Some(v) = p.locked_value(key) {
+                        if default_at(&segs).is_some() {
+                            return Some(v.clone());
+                        }
+                    }
+                    if !p.defaults.is_empty() {
+                        crate::policy::deep_merge(&mut fallback, &p.defaults);
+                    }
+                }
                 lookup_nested(
                     &Value::Object(self.map.clone()),
-                    &Value::Object(defaults()),
+                    &Value::Object(fallback),
                     &segs,
                 )
             }
@@ -1104,5 +1134,64 @@ mod tests {
         assert_eq!(out["style_profile"]["corrections"], serde_json::json!([]));
         assert!(out["style_profile"].get("rsi").is_none());
         assert!(out["style_profile"].get("rejections").is_none());
+    }
+
+    /// ENT-POLICY-1 (E171): `value_with_policy` theo đúng thứ tự
+    /// `schema_defaults <- policy.defaults <- user <- policy.locked`, kể cả khoá ảo `style_profile.effective_enabled`,
+    /// và từ chối khoá lạ bằng `None`.
+    #[test]
+    fn ent_policy_e171_doc_value_with_policy_order() {
+        let pol = crate::policy::Policy::parse(
+            r#"{"policy_version":1,"defaults":{"method":"vni","assist":{"mode":"off","display":{"idle_ms":1500}},"style_profile":{"enabled":false}},"locked":{"math":{"enabled":false},"bogus_key":true}}"#,
+        )
+        .unwrap();
+        let doc =
+            SettingsDoc::from_json(r#"{"config_version":1,"method":"viqr"}"#, DocKind::Config);
+
+        // User đã đặt method => giữ user override trên policy.defaults
+        assert_eq!(
+            doc.value_with_policy("method", Some(&pol))
+                .and_then(|v| v.as_str().map(str::to_string))
+                .as_deref(),
+            Some("viqr")
+        );
+        // User chưa đặt => lấy policy.defaults (cả đường lồng 3 cấp)
+        assert_eq!(
+            doc.value_with_policy("assist.mode", Some(&pol))
+                .and_then(|v| v.as_str().map(str::to_string))
+                .as_deref(),
+            Some("off")
+        );
+        assert_eq!(
+            doc.value_with_policy("assist.display.idle_ms", Some(&pol))
+                .and_then(|v| v.as_u64()),
+            Some(1500)
+        );
+        // Virtual key style_profile.effective_enabled nhận policy.defaults ("enabled": false -> decided: true)
+        assert_eq!(
+            doc.value_with_policy("style_profile.effective_enabled", Some(&pol))
+                .and_then(|v| v.as_bool()),
+            Some(false)
+        );
+        // Khoá bị locked => policy.locked thắng cả user lẫn default
+        let mut doc_math = SettingsDoc::from_json(
+            r#"{"config_version":1,"math":{"enabled":true}}"#,
+            DocKind::Config,
+        );
+        assert_eq!(
+            doc_math
+                .value_with_policy("math.enabled", Some(&pol))
+                .and_then(|v| v.as_bool()),
+            Some(false)
+        );
+        // Âm: khoá không thuộc schema kể cả nằm trong policy => None
+        assert_eq!(doc_math.value_with_policy("bogus_key", Some(&pol)), None);
+        doc_math.set_bool("quick_telex", true).unwrap();
+        assert_eq!(
+            doc_math
+                .value_with_policy("quick_telex", Some(&pol))
+                .and_then(|v| v.as_bool()),
+            Some(true)
+        );
     }
 }

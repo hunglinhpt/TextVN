@@ -27,10 +27,11 @@ pub enum MacroLineErrorKind {
     EmptyExpansion,
     ExpansionTooLong,
     DuplicateTrigger,
+    TriggerInvalidChar,
 }
 
 impl MacroLineErrorKind {
-    pub const ALL: [MacroLineErrorKind; 7] = [
+    pub const ALL: [MacroLineErrorKind; 8] = [
         MacroLineErrorKind::MissingEquals,
         MacroLineErrorKind::EmptyTrigger,
         MacroLineErrorKind::TriggerHasSpace,
@@ -38,6 +39,7 @@ impl MacroLineErrorKind {
         MacroLineErrorKind::EmptyExpansion,
         MacroLineErrorKind::ExpansionTooLong,
         MacroLineErrorKind::DuplicateTrigger,
+        MacroLineErrorKind::TriggerInvalidChar,
     ];
 
     /// Mã ổn định cho C ABI (`ime_settings_set_macros_text`).
@@ -50,6 +52,7 @@ impl MacroLineErrorKind {
             MacroLineErrorKind::EmptyExpansion => 5,
             MacroLineErrorKind::ExpansionTooLong => 6,
             MacroLineErrorKind::DuplicateTrigger => 7,
+            MacroLineErrorKind::TriggerInvalidChar => 8,
         }
     }
 
@@ -62,6 +65,9 @@ impl MacroLineErrorKind {
             MacroLineErrorKind::EmptyExpansion => "chưa có nội dung sau dấu '='",
             MacroLineErrorKind::ExpansionTooLong => "nội dung dài quá 64 ký tự",
             MacroLineErrorKind::DuplicateTrigger => "chữ gõ tắt bị trùng với một dòng phía trên",
+            MacroLineErrorKind::TriggerInvalidChar => {
+                "chữ gõ tắt không được bắt đầu bằng '#' hoặc chứa '='"
+            }
         }
     }
 
@@ -98,6 +104,9 @@ pub fn validate_entry(trigger: &str, expand: &str) -> Option<MacroLineErrorKind>
     }
     if trigger.chars().any(char::is_whitespace) {
         return Some(MacroLineErrorKind::TriggerHasSpace);
+    }
+    if trigger.starts_with('#') || trigger.contains('=') {
+        return Some(MacroLineErrorKind::TriggerInvalidChar);
     }
     if trigger.chars().count() > TRIGGER_MAX {
         return Some(MacroLineErrorKind::TriggerTooLong);
@@ -362,6 +371,16 @@ mod tests {
         );
         // Đúng 64 ký tự (đếm theo ký tự, không theo byte UTF-8) là hợp lệ.
         assert!(parse(&format!("x = {}", "ư".repeat(EXPAND_MAX)), &[]).is_ok());
+        // E171: hai ô riêng không được nhận trigger bắt đầu bằng '#' hoặc chứa '=' (sẽ hỏng khi format/parse lại).
+        assert_eq!(
+            validate_entry("#tag", "nội dung"),
+            Some(MacroLineErrorKind::TriggerInvalidChar)
+        );
+        assert_eq!(
+            validate_entry("a=b", "nội dung"),
+            Some(MacroLineErrorKind::TriggerInvalidChar)
+        );
+        assert_eq!(validate_entry("ok#1", "nội dung"), None);
     }
 
     #[test]

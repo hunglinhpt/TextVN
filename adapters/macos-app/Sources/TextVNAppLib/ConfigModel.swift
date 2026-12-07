@@ -31,6 +31,7 @@ public enum MacroRules {
         case triggerTooLong
         case emptyExpansion
         case expansionTooLong
+        case triggerInvalidChar
 
         /// Mã ổn định của lõi (`MacroLineErrorKind::code`).
         init?(code: Int32) {
@@ -40,6 +41,7 @@ public enum MacroRules {
             case 4: self = .triggerTooLong
             case 5: self = .emptyExpansion
             case 6: self = .expansionTooLong
+            case 8: self = .triggerInvalidChar
             default: return nil
             }
         }
@@ -51,6 +53,7 @@ public enum MacroRules {
             case .triggerTooLong: return 4
             case .emptyExpansion: return 5
             case .expansionTooLong: return 6
+            case .triggerInvalidChar: return 8
             }
         }
 

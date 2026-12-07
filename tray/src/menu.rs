@@ -86,6 +86,7 @@ impl TrayMenu {
             );
             let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
 
+            let policy = textvn_config::policy::machine_policy();
             // 2. Chế độ gõ (Submenu: Telex, VNI, VIQR, Simple Telex)
             let method_menu = CreatePopupMenu().unwrap_or_default();
             let cur_method = self.svc.config().method;
@@ -113,9 +114,14 @@ impl TrayMenu {
                 ID_METHOD_SIMPLE_TELEX,
                 cur_method == Method::SimpleTelex,
             );
+            let method_flags = if policy.is_locked("method") {
+                MF_POPUP | MF_GRAYED
+            } else {
+                MF_POPUP
+            };
             let _ = AppendMenuW(
                 menu,
-                MF_POPUP,
+                method_flags,
                 method_menu.0 as usize,
                 PCWSTR(w(crate::ui_strings_generated::MENU_TYPING_MODE).as_ptr()),
             );
@@ -135,9 +141,14 @@ impl TrayMenu {
                 ID_DIACRITIC_OLD,
                 cur_style == DiacriticStyle::Old,
             );
+            let diacritic_flags = if policy.is_locked("diacritic_style") {
+                MF_POPUP | MF_GRAYED
+            } else {
+                MF_POPUP
+            };
             let _ = AppendMenuW(
                 menu,
-                MF_POPUP,
+                diacritic_flags,
                 diacritic_menu.0 as usize,
                 PCWSTR(w(crate::ui_strings_generated::MENU_DIACRITIC).as_ptr()),
             );
@@ -216,6 +227,9 @@ impl TrayMenu {
             let mut math_flags = MF_STRING;
             if math_enabled {
                 math_flags |= MF_CHECKED;
+            }
+            if policy.is_locked("math.enabled") {
+                math_flags |= MF_GRAYED;
             }
             let _ = AppendMenuW(
                 menu,
@@ -381,6 +395,9 @@ impl TrayMenu {
             ID_TOGGLE_MATH => {
                 // P11: toggle `math.enabled` — lưu config + ConfigReload để engine
                 // nạp lại ngay; cửa sổ Cài đặt đang mở tự refresh qua refresh_if_open.
+                if textvn_config::policy::machine_policy().is_locked("math.enabled") {
+                    return;
+                }
                 let next = !self.svc.is_math_enabled();
                 match self.svc.set_math_enabled(next) {
                     Ok(ver) => {

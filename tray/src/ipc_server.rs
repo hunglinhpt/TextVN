@@ -36,13 +36,17 @@ use windows::Win32::Storage::FileSystem::*;
 #[cfg(windows)]
 use windows::Win32::System::Pipes::*;
 #[cfg(windows)]
+use windows::Win32::System::RemoteDesktop::ProcessIdToSessionId;
+#[cfg(windows)]
 use windows::Win32::System::Threading::{
-    CreateEventW, ResetEvent, SetEvent, WaitForMultipleObjects, INFINITE,
+    CreateEventW, ResetEvent, SetEvent, WaitForMultipleObjects, WaitForSingleObject, INFINITE,
 };
 #[cfg(windows)]
 use windows::Win32::System::IO::{CancelIoEx, GetOverlappedResult, OVERLAPPED};
 
 pub const PIPE_NAME: &str = textvn_ipc::PIPE_NAME;
+/// Thời hạn chờ một lần ghi frame xuống subscriber (tránh một client treo làm nghẽn broadcast/shutdown).
+const WRITE_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// SEC-05 (audit 2026-10-04): SECURITY_ATTRIBUTES cho named pipe với DACL chỉ
 /// cấp quyền cho user hiện tại — pipe không DACL là mở cho MỌI user cùng máy
@@ -180,13 +184,13 @@ fn write_frame_to_subscribers(
     frame: Vec<u8>,
     state_key: Option<String>,
 ) {
-    // Clone danh sách sink rồi NHẢ mutex TRƯỚC khi ghi: write vào pipe sync có
-    // thể block vô hạn nếu một subscriber bị suspend/ngừng đọc — giữ lock qua
-    // write sẽ kẹt toàn bộ broadcast + Subscribe (đường điều khiển trung tâm).
+    // Clone danh sách sink rồi NHẢ mutex TRƯỚC khi ghi: write vào pipe có thể
+    // chờ nếu một subscriber bị suspend/ngừng đọc — giữ lock qua write sẽ kẹt toàn bộ
+    // broadcast + Subscribe (đường điều khiển trung tâm).
     //
-    // Mỗi subscriber có TỐI ĐA một writer và hàng đợi có giới hạn. Một client
-    // ngừng đọc không thể tạo vô hạn thread hay giữ mutex toàn cục.
-    const WRITE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
+    // E172: kích hoạt writer cho MỌI subscriber song song rồi mới đợi tới hạn chung
+    // `WRITE_TIMEOUT`, để một subscriber tắc không chặn `broadcast_shutdown` (200ms)
+    // gửi `Message::Shutdown` tới các subscriber khỏe mạnh phía sau.
     const MAX_PENDING: usize = 32;
     type SinkSnapshot = (
         Arc<Mutex<SinkStream>>,
@@ -210,6 +214,8 @@ fn write_frame_to_subscribers(
         })
         .unwrap_or_default();
     let mut dead: Vec<Arc<Mutex<SinkStream>>> = Vec::new();
+    let mut pending_wait: Vec<(Arc<Mutex<SinkStream>>, std::sync::mpsc::Receiver<bool>)> =
+        Vec::new();
     for (stream, busy, pending) in &sinks {
         let start_writer = if let Ok(mut queue) = pending.lock() {
             if queue.len() >= MAX_PENDING {
@@ -261,9 +267,14 @@ fn write_frame_to_subscribers(
                 }
             }
         });
-        match rx.recv_timeout(WRITE_TIMEOUT) {
+        pending_wait.push((Arc::clone(stream), rx));
+    }
+    let deadline = Instant::now() + WRITE_TIMEOUT;
+    for (stream, rx) in pending_wait {
+        let left = deadline.saturating_duration_since(Instant::now());
+        match rx.recv_timeout(left) {
             Ok(true) => {}
-            _ => dead.push(Arc::clone(stream)),
+            _ => dead.push(stream),
         }
     }
     if !dead.is_empty() {
@@ -371,6 +382,7 @@ impl PipeReader {
         if buf.is_empty() {
             return ReadWait::Data(0);
         }
+        self.event.reset();
         let mut ov = OVERLAPPED {
             hEvent: self.event.0,
             ..Default::default()
@@ -451,6 +463,7 @@ impl PipeReader {
 pub(crate) struct PipeWriter {
     pipe: Arc<PipeHandle>,
     event: WinEvent,
+    stop: Arc<WinEvent>,
 }
 
 #[cfg(windows)]
@@ -459,20 +472,38 @@ impl Write for PipeWriter {
         if buf.is_empty() {
             return Ok(0);
         }
+        self.event.reset();
         let mut ov = OVERLAPPED {
             hEvent: self.event.0,
             ..Default::default()
         };
-        // SAFETY: `buf` và `ov` sống tới khi ghi xong (đợi bên dưới).
+        // SAFETY: `buf` và `ov` sống tới khi ghi xong hoặc đã huỷ + đợi hoàn tất bên dưới.
         let started = unsafe { WriteFile(self.pipe.0, Some(buf), None, Some(&mut ov)) };
         if let Err(e) = started {
             if e.code() != ERROR_IO_PENDING.to_hresult() {
                 return Err(std::io::Error::other(e));
             }
+            let timeout_ms = WRITE_TIMEOUT.as_millis().clamp(1, u128::from(u32::MAX - 1)) as u32;
+            let handles = [self.event.0, self.stop.0];
+            // SAFETY: hai handle hợp lệ suốt lời gọi.
+            let waited = unsafe { WaitForMultipleObjects(&handles, false, timeout_ms) };
+            if waited != WAIT_OBJECT_0 {
+                // E172: quá hạn hoặc máy chủ dừng — huỷ rồi đợi trả trước khi thả stack `ov`.
+                // SAFETY: huỷ đúng thao tác của `ov`; đợi hoàn tất trước khi `ov`/`buf` hết sống.
+                unsafe {
+                    let _ = CancelIoEx(self.pipe.0, Some(&ov));
+                    let mut n = 0u32;
+                    let _ = GetOverlappedResult(self.pipe.0, &ov, &mut n, true);
+                }
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::TimedOut,
+                    "pipe write timed out or server stopped",
+                ));
+            }
         }
         let mut n = 0u32;
-        // SAFETY: đợi tới khi hoàn tất rồi mới trả (ov nằm trên stack).
-        unsafe { GetOverlappedResult(self.pipe.0, &ov, &mut n, true) }
+        // SAFETY: thao tác đã hoàn tất (đồng bộ hoặc qua event báo xong).
+        unsafe { GetOverlappedResult(self.pipe.0, &ov, &mut n, false) }
             .map_err(std::io::Error::other)?;
         Ok(n as usize)
     }
@@ -677,52 +708,63 @@ impl IpcServer {
     fn server_accept_loop(self: Arc<Self>, pipe_name: &str, sandbox: bool) {
         let pipe_name_wide: Vec<u16> = pipe_name.encode_utf16().chain(Some(0)).collect();
         let mut create_failures: u32 = 0;
-        // Sự kiện cho ConnectNamedPipe overlapped; dùng lại cho mọi lần accept của vòng này.
-        let Some(connect_event) = WinEvent::new(false) else {
+        // E172: ép FILE_FLAG_FIRST_PIPE_INSTANCE ở lần tạo đầu của pipe theo phiên / sandbox
+        // để chặn tiến trình khác chiếm tên pipe trước.
+        let mut first_instance = pipe_name != PIPE_NAME;
+        // Sự kiện manual-reset cho ConnectNamedPipe overlapped (đúng hợp đồng MSDN OVERLAPPED).
+        let Some(connect_event) = WinEvent::new(true) else {
             return;
+        };
+        let wait_retry = |failures: u32| {
+            let delay_ms = create_retry_delay(failures)
+                .as_millis()
+                .clamp(1, u128::from(u32::MAX - 1)) as u32;
+            // SAFETY: stop_event hợp lệ suốt đời `self`; stop() đánh thức tức thì.
+            let _ = unsafe { WaitForSingleObject(self.stop_event.0, delay_ms) };
         };
 
         while self.running.load(Ordering::Acquire) {
-            // SEC-05 (audit 2026-10-04): pipe KHÔNG có DACL = mọi user đăng nhập
-            // (kể cả phiên RDP khác) đọc/ghi được → nghe lén ConfigReload hoặc
-            // gửi Shutdown/ToggleViEn giả. Tạo SECURITY_ATTRIBUTES chỉ cho user
-            // hiện tại (+SYSTEM/Administrators như quy ước Windows).
+            // E172: fail-closed khi tạo DACL thất bại — không bao giờ mở pipe không bảo mật.
+            let Some((sa, sd)) = pipe_security(sandbox) else {
+                wait_retry(create_failures);
+                create_failures = create_failures.saturating_add(1);
+                continue;
+            };
+            let mut open_mode = PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED;
+            if first_instance {
+                open_mode |= FILE_FLAG_FIRST_PIPE_INSTANCE;
+            }
             // SAFETY: descriptor được kernel sao chép khi tạo pipe; LocalFree
             // ngay sau lời gọi (không giữ con trỏ).
-            let security = pipe_security(sandbox);
-            // SAFETY: Tạo named pipe instance
             let handle = unsafe {
                 CreateNamedPipeW(
                     PCWSTR(pipe_name_wide.as_ptr()),
                     // OVERLAPPED: đọc/ghi chờ theo sự kiện, không thăm dò (AUDIT-108 mục B).
-                    PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED,
+                    open_mode,
                     // Chỉ phục vụ client cục bộ (TSF/Hook/CLI cùng máy).
                     PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS,
                     PIPE_UNLIMITED_INSTANCES,
                     MAX_FRAME_BYTES as u32,
                     MAX_FRAME_BYTES as u32,
                     0,
-                    security
-                        .as_ref()
-                        .map(|(sa, _)| sa as *const SECURITY_ATTRIBUTES),
+                    Some(&sa as *const SECURITY_ATTRIBUTES),
                 )
             };
-            if let Some((_, sd)) = security {
-                // SAFETY: SD do ConvertStringSecurityDescriptorToSecurityDescriptorW
-                // cấp, giải phóng đúng một lần bằng LocalFree.
-                let _ = unsafe { LocalFree(Some(HLOCAL(sd.0))) };
-            }
+            // SAFETY: SD do ConvertStringSecurityDescriptorToSecurityDescriptorW
+            // cấp, giải phóng đúng một lần bằng LocalFree.
+            let _ = unsafe { LocalFree(Some(HLOCAL(sd.0))) };
 
             if handle.is_invalid() {
-                // AUDIT-108: tên pipe đã có chủ (vd pipe tên cũ R2-109 do khay của người dùng
-                // khác giữ trên máy nhiều phiên/RDS) ⇒ trước đây thử lại mỗi 50 ms mãi mãi.
-                std::thread::sleep(create_retry_delay(create_failures));
+                // AUDIT-108 + E172: chờ trên stop_event theo backoff (dừng được tức thì).
+                wait_retry(create_failures);
                 create_failures = create_failures.saturating_add(1);
                 continue;
             }
+            first_instance = false;
             create_failures = 0;
 
             // Đợi client kết nối theo sự kiện (không thăm dò); `stop()` đánh thức bằng `stop_event`.
+            connect_event.reset();
             let mut ov = OVERLAPPED {
                 hEvent: connect_event.0,
                 ..Default::default()
@@ -737,7 +779,9 @@ impl IpcServer {
                     // SAFETY: hai handle hợp lệ suốt lời gọi.
                     let waited = unsafe { WaitForMultipleObjects(&handles, false, INFINITE) };
                     if waited == WAIT_OBJECT_0 {
-                        true
+                        let mut n = 0u32;
+                        // SAFETY: sự kiện connect_event vừa báo hoàn tất `ov`.
+                        unsafe { GetOverlappedResult(handle, &ov, &mut n, false) }.is_ok()
                     } else {
                         // SAFETY: huỷ đúng thao tác của `ov` rồi đợi nó trả trước khi `ov` hết sống.
                         unsafe {
@@ -759,11 +803,11 @@ impl IpcServer {
                     let _ = unsafe { CloseHandle(handle) };
                     continue;
                 };
-                // Đầu đọc và đầu ghi dùng chung một handle overlapped (mỗi bên một sự kiện): lần đọc
-                // đang chờ không chặn broadcast Shutdown/StateUpdate ghi từ luồng khác.
+                // Đầu đọc và đầu ghi dùng chung một handle overlapped (mỗi bên một sự kiện manual-reset):
+                // lần đọc đang chờ không chặn broadcast Shutdown/StateUpdate ghi từ luồng khác.
                 let pipe = Arc::new(PipeHandle(handle));
                 let (Some(read_event), Some(write_event)) =
-                    (WinEvent::new(false), WinEvent::new(false))
+                    (WinEvent::new(true), WinEvent::new(true))
                 else {
                     continue;
                 };
@@ -775,6 +819,7 @@ impl IpcServer {
                 let stream = Arc::new(Mutex::new(PipeWriter {
                     pipe,
                     event: write_event,
+                    stop: self.stop_event.clone(),
                 }));
 
                 // R2-26: trần kết nối sandbox — quá trần thì đóng ngay (không thread mới).
@@ -1091,11 +1136,15 @@ pub fn create_retry_delay(failures: u32) -> Duration {
 #[cfg(windows)]
 fn connected_client_pid(pipe: HANDLE) -> Option<u32> {
     let mut pid = 0u32;
-    // SAFETY: `pipe` là server handle còn mở sau ConnectNamedPipe và `pid` là
-    // vùng nhớ ghi hợp lệ.
-    unsafe { GetNamedPipeClientProcessId(pipe, &mut pid) }
-        .ok()
-        .and((pid != 0).then_some(pid))
+    let mut client_session = 0u32;
+    let mut my_session = 0u32;
+    // SAFETY: `pipe` là server handle còn mở sau ConnectNamedPipe và các biến nhận nằm trên stack.
+    unsafe {
+        GetNamedPipeClientProcessId(pipe, &mut pid).ok()?;
+        GetNamedPipeClientSessionId(pipe, &mut client_session).ok()?;
+        ProcessIdToSessionId(std::process::id(), &mut my_session).ok()?;
+    }
+    (pid != 0 && client_session == my_session).then_some(pid)
 }
 
 #[cfg(test)]
@@ -1713,6 +1762,124 @@ mod tests {
             used_ms < 15,
             "idle must be ~0 CPU, measured {used_ms} ms/3 s"
         );
+        server.stop();
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// E172 (dương/biên): subscriber #1 tắc luồng ghi không được chặn `broadcast_shutdown`
+    /// (hạn 200 ms) gửi `Message::Shutdown` tới subscriber #2 khoẻ mạnh.
+    #[test]
+    #[cfg(windows)]
+    fn e172_stalled_subscriber_does_not_block_shutdown_to_healthy_peer() {
+        let pipe = test_pipe_name("e172_stall");
+        let dir = std::env::temp_dir().join(format!("textvn_e172_stall_{}", std::process::id()));
+        let server = IpcServer::with_pipe_name(SvcManager::new(Some(dir.clone())), &pipe);
+        server.start();
+
+        let mut stalled = test_client(&pipe);
+        send_frame(
+            &mut stalled,
+            &Message::Subscribe {
+                pid: std::process::id(),
+            },
+        );
+        assert!(matches!(read_message(&mut stalled), Ok(Message::Ack)));
+
+        let mut healthy = test_client(&pipe);
+        send_frame(
+            &mut healthy,
+            &Message::Subscribe {
+                pid: std::process::id(),
+            },
+        );
+        assert!(matches!(read_message(&mut healthy), Ok(Message::Ack)));
+
+        // Giữ mutex stream của subscriber #1 để mô phỏng luồng ghi đang kẹt trong kernel WriteFile.
+        let stalled_stream = server
+            .subscribers
+            .lock()
+            .unwrap()
+            .first()
+            .map(|c| Arc::clone(&c.stream))
+            .expect("must have stalled subscriber");
+        let hold = std::thread::spawn(move || {
+            let _guard = stalled_stream.lock().unwrap();
+            std::thread::sleep(Duration::from_millis(600));
+        });
+        std::thread::sleep(Duration::from_millis(30));
+
+        let t = Instant::now();
+        server.broadcast_shutdown();
+        let got = read_message(&mut healthy);
+        assert!(
+            matches!(got, Ok(Message::Shutdown)),
+            "healthy subscriber must still receive Shutdown quickly, got {got:?}"
+        );
+        assert!(
+            t.elapsed() < Duration::from_secs(1),
+            "shutdown must not wait sequentially on stalled subscriber"
+        );
+
+        server.stop();
+        let _ = hold.join();
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// E172 (âm/biên): khi pipe phiên bị chiếm giữ (`FILE_FLAG_FIRST_PIPE_INSTANCE` khiến tạo pipe
+    /// lỗi), `IpcServer` không chiếm quyền và `stop()` đánh thức vòng retry ngay (không ngủ 30 s).
+    #[test]
+    #[cfg(windows)]
+    fn e172_stop_wakes_create_retry_immediately() {
+        let pipe = test_pipe_name("e172_squat");
+        let pipe_w: Vec<u16> = pipe.encode_utf16().chain(Some(0)).collect();
+        let holder = unsafe {
+            CreateNamedPipeW(
+                PCWSTR(pipe_w.as_ptr()),
+                PIPE_ACCESS_DUPLEX | FILE_FLAG_FIRST_PIPE_INSTANCE,
+                PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT,
+                PIPE_UNLIMITED_INSTANCES,
+                1024,
+                1024,
+                0,
+                None,
+            )
+        };
+        assert!(
+            !holder.is_invalid(),
+            "test holder must create first pipe instance"
+        );
+
+        let dir = std::env::temp_dir().join(format!("textvn_e172_squat_{}", std::process::id()));
+        let server = IpcServer::with_pipe_name(SvcManager::new(Some(dir.clone())), &pipe);
+        server.start();
+        // Đủ lâu để vào pha retry backoff sau lỗi CreateNamedPipeW nhiều lần.
+        std::thread::sleep(Duration::from_millis(250));
+        let t = Instant::now();
+        server.stop();
+        assert!(
+            t.elapsed() < Duration::from_millis(200),
+            "stop() must wake create retry immediately"
+        );
+        assert!(!server.is_running());
+
+        let _ = unsafe { CloseHandle(holder) };
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// E172 (dương): client cùng phiên vượt qua kiểm tra `GetNamedPipeClientSessionId`
+    /// trong `connected_client_pid` và trao đổi Ping/Pong thành công.
+    #[test]
+    #[cfg(windows)]
+    fn e172_connected_client_session_matches_self() {
+        let pipe = test_pipe_name("e172_sess");
+        let dir = std::env::temp_dir().join(format!("textvn_e172_sess_{}", std::process::id()));
+        let server = IpcServer::with_pipe_name(SvcManager::new(Some(dir.clone())), &pipe);
+        server.start();
+
+        let mut c = test_client(&pipe);
+        send_frame(&mut c, &Message::Ping);
+        assert!(matches!(read_message(&mut c), Ok(Message::Pong { .. })));
+
         server.stop();
         let _ = std::fs::remove_dir_all(&dir);
     }
