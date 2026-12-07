@@ -37,9 +37,13 @@ impl InlineEmojiView {
     }
 
     /// Nhãn chữ một mục (cột phải, cạnh glyph): `":smile:"` — đúng dạng người dùng đang gõ.
+    /// EMOJI-6f: dòng cuối (shortcode rỗng) là "Mở bảng emoji đầy đủ…" — chữ lấy từ danh mục chung.
     #[must_use]
     pub fn label(&self, idx: usize) -> String {
         match self.items.get(idx) {
+            Some((g, s)) if textvn_session::emoji::is_more_row(g, s) => {
+                crate::ui_strings_generated::EMOJI_INLINE_MORE.to_string()
+            }
             Some((_, s)) => format!(":{s}:"),
             None => String::new(),
         }
@@ -754,6 +758,12 @@ mod tests {
         assert_eq!(v.selected, 2);
         assert_eq!(v.label(0), ":smile:");
         assert_eq!(v.label(7), "");
+        // EMOJI-6f: dòng cuối shortcode rỗng ⇒ chữ "Mở bảng emoji đầy đủ…" (không phải `::`).
+        let mut items = cmd_items();
+        items.push((textvn_session::emoji::INLINE_MORE_GLYPH, ""));
+        let v = InlineEmojiView::from_cmd(&items, 3).expect("view");
+        assert_eq!(v.label(3), crate::ui_strings_generated::EMOJI_INLINE_MORE);
+        assert!(!v.label(3).contains("::"));
         assert!(InlineEmojiView::from_cmd(&[], 0).is_none());
     }
 

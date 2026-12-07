@@ -314,9 +314,73 @@ static void test_emoji_inline_e6c(void) {
     lc_drive_free(&d);
 }
 
+/* EMOJI-6f: dòng cuối bảng ':' là "Mở bảng emoji đầy đủ" (shortcode RỖNG); chọn nó ⇒ op emoji_open_browser đúng 1 lần,
+ * đóng bảng, KHÔNG commit emoji. */
+static int ob_opens;
+static int ob_commits;
+
+static void on_ob_open(void *ctx) {
+    (void)ctx;
+    ob_opens++;
+}
+
+static void on_ob_commit(void *ctx, const char *s, size_t n) {
+    (void)ctx;
+    (void)s;
+    (void)n;
+    ob_commits++;
+}
+
+static void test_emoji_open_browser_e6f(void) {
+    static const char cfg[] = "{\"config_version\":1,\"auto_capitalize\":false}";
+    lc_drive d;
+    assert(lc_drive_init(&d, lc_drive_caps(1, 1), cfg, sizeof(cfg) - 1) == 0);
+    rec r;
+    memset(&r, 0, sizeof(r));
+    ei_shows = ei_hides = 0;
+    ei_text[0] = '\0';
+    ei_len = 0;
+    ob_opens = ob_commits = 0;
+    lc_drive_ops ops;
+    memset(&ops, 0, sizeof(ops));
+    ops.ctx = &r;
+    ops.set_preedit = on_preedit;
+    ops.commit = on_ob_commit;
+    ops.emoji_inline_show = on_ei_show;
+    ops.emoji_inline_hide = on_ei_hide;
+    ops.emoji_open_browser = on_ob_open;
+    (void)lc_drive_focus_in(&d, "org.gnome.TextEditor", 0, 0, IME_FIELD_BODY,
+                            IME_CAP_PREEDIT | IME_CAP_SELECTION, &ops);
+    uint64_t now = 1000;
+    (void)type_ascii(&d, &ops, ":", &now);
+    assert(ei_shows >= 1 && ei_len > 0);
+    /* Dòng cuối: shortcode rỗng ⇒ chuỗi kết thúc bằng US (0x1F) ngay sau glyph. */
+    assert((unsigned char)ei_text[ei_len - 1] == 0x1F);
+    uint32_t rows = 1;
+    for (size_t i = 0; i < ei_len; i++) {
+        if ((unsigned char)ei_text[i] == 0x1E) rows++;
+    }
+    assert(rows >= 2 && rows <= 9);
+    ime_session_event_v1 ev;
+    memset(&ev, 0, sizeof(ev));
+    ev.abi_version = IME_SESSION_ABI_VERSION;
+    ev.kind = IME_SEV_EMOJI_ACCEPT;
+    ev.arg = rows - 1;
+    ev.ch = rows - 1;
+    ev.now_ms = now + 50;
+    ob_commits = 0;
+    (void)lc_drive_event(&d, &ev, &ops);
+    assert(ob_opens == 1);
+    assert(ob_commits == 0);
+    assert(ei_hides >= 1);
+    assert(d.errors == 0);
+    lc_drive_free(&d);
+}
+
 int main(void) {
     test_types_telex_word();
     test_emoji_inline_e6c();
+    test_emoji_open_browser_e6f();
     test_mode2_autofix_uses_doc_model();
     test_assist_kill_switch_e125();
     test_error_paths();

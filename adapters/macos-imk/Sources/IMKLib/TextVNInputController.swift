@@ -495,6 +495,9 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
                 }
             case UInt32(IME_SCMD_EMOJI_INLINE_HIDE):
                 hideSessionEmojiInline()
+            case UInt32(IME_SCMD_EMOJI_OPEN_BROWSER):
+                // EMOJI-6f: dòng "Mở bảng emoji đầy đủ" — nhờ TextVN.app (tiến trình khác) mở cửa sổ Bảng Emoji.
+                Self.requestOpenEmojiBrowser()
             case UInt32(IME_SCMD_TIMER_START):
                 startSessionTimer(id: cmd.arg0, ms: cmd.arg1)
             case UInt32(IME_SCMD_TIMER_CANCEL):
@@ -531,9 +534,26 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
         guard !text.isEmpty else { return [] }
         return text.split(separator: "\u{1E}", omittingEmptySubsequences: true).map { item in
             let parts = item.split(separator: "\u{1F}", maxSplits: 1, omittingEmptySubsequences: false)
-            if parts.count == 2 { return "\(parts[0]) \(parts[1])" }
+            if parts.count == 2 {
+                // EMOJI-6f: shortcode RỖNG = dòng cuối "Mở bảng emoji đầy đủ" (nhãn chung từ danh mục chữ).
+                if parts[1].isEmpty { return "\(parts[0])  \(UiStrings.emojiInlineMore)" }
+                return "\(parts[0]) \(parts[1])"
+            }
             return String(item)
         }
+    }
+
+    /// EMOJI-6f: tên thông báo liên tiến trình mà TextVN.app lắng nghe để mở Bảng Emoji đầy đủ (gate
+    /// `config/tests/emoji_6f_open_full.rs` khoá hai bên cùng một chuỗi).
+    static let openEmojiBrowserNotification = "vn.textvn.openEmojiBrowser"
+
+    static func requestOpenEmojiBrowser() {
+        DistributedNotificationCenter.default().postNotificationName(
+            Notification.Name(openEmojiBrowserNotification),
+            object: nil,
+            userInfo: nil,
+            deliverImmediately: true
+        )
     }
 
     private func hideSessionEmojiInline() {

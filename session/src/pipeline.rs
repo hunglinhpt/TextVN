@@ -194,10 +194,15 @@ impl EngineHost {
             if idx as usize >= self.inline.items().len() {
                 return;
             }
+            let more = self.inline.is_more(idx as usize);
             self.inline.after_accept();
             self.last_inline_sig = None;
             out.push(crate::SessionCommand::EmojiInlineHide);
-            self.emoji_inline_accept_cmd(idx, now_ms, out);
+            if more {
+                self.emoji_open_browser_cmd(now_ms, out);
+            } else {
+                self.emoji_inline_accept_cmd(idx, now_ms, out);
+            }
         } else {
             // Như trước QA-106: MỌI accept đều reset máy inline + chữ ký đã phát — không reset thì bảng
             // `:` gõ sau có cùng danh sách bị coi là "đã phát" và không hiện lại (review QA-106 #2).
@@ -215,7 +220,7 @@ impl EngineHost {
         let query = self.engine.emoji_picker_query();
         let items: Vec<(&'static str, &'static str)> = self
             .engine
-            .emoji_picker_suggestions(crate::emoji::INLINE_MAX)
+            .emoji_picker_suggestions(crate::emoji::INLINE_EMOJI_MAX)
             .into_iter()
             .map(|e| (e.glyph, e.shortcode))
             .collect();
@@ -800,6 +805,34 @@ impl EngineHost {
         self.emoji_accept_inner(idx, now_ms, true, out);
     }
 
+    /// EMOJI-6f: chọn dòng "Mở bảng emoji đầy đủ" ở bảng `:` — xoá `:query` đã gõ (không chèn emoji, không học)
+    /// rồi báo adapter mở Bảng Emoji đầy đủ (`EmojiOpenBrowser`).
+    pub fn emoji_open_browser_cmd(&mut self, now_ms: u64, out: &mut Commands) {
+        use crate::SessionCommand as C;
+        self.set_now_ms(now_ms);
+        let Some(q) = self.engine.emoji_picker_query() else {
+            return;
+        };
+        let Some(_) = self.engine.emoji_picker_dismiss() else {
+            return;
+        };
+        let mut tail: Vec<char> = Vec::with_capacity(q.len() + 1);
+        tail.push(':');
+        tail.extend(q.chars());
+        let committed = u16::try_from(tail.len() - self.preedit_overlap(&tail)).unwrap_or(u16::MAX);
+        self.last_preedit.clear();
+        self.composer.cancel();
+        self.surrounding = None;
+        if committed > 0 {
+            out.push(C::DeleteBefore { chars: committed });
+        }
+        out.push(C::SetPreedit {
+            text: String::new(),
+            cursor: 0,
+        });
+        out.push(C::EmojiOpenBrowser);
+    }
+
     fn emoji_accept_inner(
         &mut self,
         idx: u32,
@@ -1151,10 +1184,16 @@ impl EngineHost {
                 }
                 crate::emoji::InlineKey::Accept => {
                     let idx = self.inline.selected() as u32;
+                    let more = self.inline.is_more(idx as usize);
                     self.inline.after_accept();
                     out.push(C::EmojiInlineHide);
-                    // CHAN-1: đi đường picker tường minh — chèn đúng glyph mục đang hiện.
-                    self.emoji_inline_accept_cmd(idx, self.now_ms, out);
+                    if more {
+                        // EMOJI-6f: dòng "Mở bảng emoji đầy đủ" — xoá `:query`, không chèn emoji.
+                        self.emoji_open_browser_cmd(self.now_ms, out);
+                    } else {
+                        // CHAN-1: đi đường picker tường minh — chèn đúng glyph mục đang hiện.
+                        self.emoji_inline_accept_cmd(idx, self.now_ms, out);
+                    }
                     out.push(C::EatKey);
                     return;
                 }

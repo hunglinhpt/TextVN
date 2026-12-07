@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // == GENERATED FILE — KHÔNG SỬA TAY ==
-// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0xcf58c3481ddf17b7) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
+// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0xe360aaba38e4acbd) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
 // Đổi chữ/cài đặt: sửa nguồn TOML rồi chạy lại `cargo xtask gen-ui`; `cargo xtask check-ui` (CI) fail nếu lệch.
 
 /// Chữ UI & mô hình cài đặt dùng chung Windows/Linux/macOS (G22) — chỉ NỘI DUNG; vẽ UI vẫn native.
@@ -373,6 +373,8 @@ enum UiStrings {
     static let emojiFooterClickItem = ":{code}:  ·  Click chèn · Chuột phải đóng"
 
     static let emojiFooterClickDefault = "Bảng Emoji TextVN  ·  Click chèn · Chuột phải đóng"
+
+    static let emojiInlineMore = "Mở bảng emoji đầy đủ…"
 
     static let emojiCopied = "Đã chép {glyph} — dán bằng {paste}"
 

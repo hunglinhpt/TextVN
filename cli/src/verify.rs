@@ -267,6 +267,10 @@ fn abi_constants() -> Vec<(&'static str, i64)> {
             "IME_SCMD_EMOJI_INLINE_HIDE",
             IME_SCMD_EMOJI_INLINE_HIDE as i64,
         ),
+        (
+            "IME_SCMD_EMOJI_OPEN_BROWSER",
+            IME_SCMD_EMOJI_OPEN_BROWSER as i64,
+        ),
         // SF-3 (P0-6 §5 compose): planner dùng chung.
         ("IME_COMPOSE_ABI_VERSION", IME_COMPOSE_ABI_VERSION as i64),
         ("IME_COMPOSE_MAX", IME_COMPOSE_MAX as i64),

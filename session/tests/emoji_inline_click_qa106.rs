@@ -125,7 +125,8 @@ fn duong_click_muc_cuoi_chen_glyph_muc_cuoi() {
         let mut s = session(os);
         let (cmds, now) = type_fast(&mut s, "vui :", 1_000);
         let items = last_show(&cmds).unwrap_or_else(|| panic!("{os:?}: phải có Show"));
-        let last = items.len() - 1;
+        // EMOJI-6f: dòng cuối của bảng là "Mở bảng emoji đầy đủ" — emoji thật cuối là dòng áp chót.
+        let last = items.len() - 2;
         let cmds = click(&mut s, last as u32, now + 20);
         assert!(has_hide(&cmds), "{os:?}");
         assert_eq!(commit_of(&cmds).as_deref(), Some(items[last].0), "{os:?}");
@@ -139,7 +140,8 @@ fn duong_go_nhanh_show_cuoi_khop_query_day_du() {
         let (cmds, _) = type_fast(&mut s, "ok :smile", 1_000);
         let shown = last_show(&cmds).unwrap_or_else(|| panic!("{os:?}: phải có Show"));
         assert_eq!(s.emoji_picker_query().as_deref(), Some("smile"), "{os:?}");
-        let want = s.emoji_picker_suggestions(textvn_session::emoji::INLINE_MAX);
+        let mut want = s.emoji_picker_suggestions(textvn_session::emoji::INLINE_EMOJI_MAX);
+        want.push((textvn_session::emoji::INLINE_MORE_GLYPH, "")); // EMOJI-6f
         assert_eq!(
             shown, want,
             "{os:?}: bảng phải phản ánh ĐỦ query vừa gõ, không dừng ở query cũ"

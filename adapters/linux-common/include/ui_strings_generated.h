@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // == GENERATED FILE — KHÔNG SỬA TAY ==
-// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0xcf58c3481ddf17b7) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
+// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0xe360aaba38e4acbd) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
 // Đổi chữ/cài đặt: sửa nguồn TOML rồi chạy lại `cargo xtask gen-ui`; `cargo xtask check-ui` (CI) fail nếu lệch.
 /* Chữ UI & mô hình cài đặt dùng chung Windows/Linux/macOS (G22). Macro chuỗi/giá trị
  * (vd `TV_UI_ABOUT_TAGLINE "\n\n" TV_UI_ABOUT_DETAILS_0`) — không thêm tệp .c vào build. */
@@ -396,6 +396,8 @@ static inline size_t tv_ui_fmt(char *out, size_t cap, const char *tpl, ...) {
 #define TV_UI_EMOJI_FOOTER_CLICK_ITEM ":{code}:  ·  Click chèn · Chuột phải đóng"
 
 #define TV_UI_EMOJI_FOOTER_CLICK_DEFAULT "Bảng Emoji TextVN  ·  Click chèn · Chuột phải đóng"
+
+#define TV_UI_EMOJI_INLINE_MORE "Mở bảng emoji đầy đủ…"
 
 #define TV_UI_EMOJI_COPIED "Đã chép {glyph} — dán bằng {paste}"
 

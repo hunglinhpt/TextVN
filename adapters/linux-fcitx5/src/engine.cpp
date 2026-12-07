@@ -969,9 +969,15 @@ void TextVNEngine::driveOpEmojiInlineShow(void *ctx, const char *items, size_t l
             if (us > i && us < end) {
                 const uint32_t index = shown;
                 std::string label(items + i, us - i);
-                label += " :";
-                label.append(items + us + 1, end - us - 1);
-                label += ":";
+                if (end - us - 1 == 0) {
+                    /* EMOJI-6f: shortcode rỗng = dòng cuối "Mở bảng emoji đầy đủ" (nhãn chung). */
+                    label += "  ";
+                    label += TV_UI_EMOJI_INLINE_MORE;
+                } else {
+                    label += " :";
+                    label.append(items + us + 1, end - us - 1);
+                    label += ":";
+                }
                 candList->append(std::make_unique<DriveEmojiInlineCandidate>(
                     std::move(label), [self, st, index]() {
                         ime_session_event_v1 ev{};
@@ -994,6 +1000,14 @@ void TextVNEngine::driveOpEmojiInlineShow(void *ctx, const char *items, size_t l
         st->ic->inputPanel().setCandidateList(std::move(candList));
         st->ic->updateUserInterface(fcitx::UserInterfaceComponent::InputPanel);
         self->emojiInlineShowing_ = true;
+    } catch (...) {
+    }
+}
+
+/* EMOJI-6f: chọn dòng "Mở bảng emoji đầy đủ" ⇒ mở cửa sổ Bảng Emoji (cùng lệnh với mục menu Fcitx5). */
+void TextVNEngine::driveOpEmojiOpenBrowser(void *) {
+    try {
+        launchSettings("--emoji");
     } catch (...) {
     }
 }
@@ -1110,6 +1124,7 @@ bool TextVNEngine::driveEnsure(TextVNState *st) {
             st->driveOps.assist_hide = &TextVNEngine::driveOpAssistHide;
             st->driveOps.emoji_inline_show = &TextVNEngine::driveOpEmojiInlineShow;
             st->driveOps.emoji_inline_hide = &TextVNEngine::driveOpEmojiInlineHide;
+            st->driveOps.emoji_open_browser = &TextVNEngine::driveOpEmojiOpenBrowser;
             st->driveOps.timer_start = &TextVNEngine::driveOpTimerStart;
             st->driveOps.timer_cancel = &TextVNEngine::driveOpTimerCancel;
             st->driveOps.mode = &TextVNEngine::driveOpMode;

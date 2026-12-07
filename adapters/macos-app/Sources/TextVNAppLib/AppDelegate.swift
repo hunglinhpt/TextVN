@@ -75,6 +75,13 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, IpcServerDelega
             name: Notification.Name("vn.textvn.awake"),
             object: nil
         )
+        // EMOJI-6f: bộ gõ (IMK, tiến trình khác) yêu cầu mở Bảng Emoji đầy đủ từ dòng cuối của bảng gợi ý `:`.
+        DistributedNotificationCenter.default().addObserver(
+            self,
+            selector: #selector(handleOpenEmojiBrowserNotification),
+            name: Notification.Name("vn.textvn.openEmojiBrowser"),
+            object: nil
+        )
 
         // Nhớ app foreground gần nhất (bỏ chính TextVN) cho mục per-app (F3-8).
         refreshForegroundApp()
@@ -163,6 +170,12 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, IpcServerDelega
         let running = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID)
         let currentPID = ProcessInfo.processInfo.processIdentifier
         return running.contains { $0.processIdentifier != currentPID }
+    }
+
+    @objc private func handleOpenEmojiBrowserNotification() {
+        DispatchQueue.main.async { [weak self] in
+            self?.openEmojiBrowser()
+        }
     }
 
     @objc private func handleAwakeNotification() {

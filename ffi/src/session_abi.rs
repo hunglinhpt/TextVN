@@ -112,6 +112,9 @@ pub const IME_SCMD_CARET_LEFT: u32 = 16;
 pub const IME_SCMD_EMOJI_INLINE_SHOW: u32 = 17;
 /// EMOJI-6a: ẩn bảng gợi ý emoji inline.
 pub const IME_SCMD_EMOJI_INLINE_HIDE: u32 = 18;
+/// EMOJI-6f: người dùng chọn dòng "Mở bảng emoji đầy đủ" của bảng `:` ⇒ adapter mở Bảng Emoji đầy đủ của OS
+/// (đi sau `DELETE_BEFORE` xoá `:query`; không có COMMIT).
+pub const IME_SCMD_EMOJI_OPEN_BROWSER: u32 = 19;
 
 #[repr(C)]
 #[derive(Debug, Clone, Copy)]
@@ -386,6 +389,7 @@ fn encode_filtered(
                 (rec.text_off, rec.text_len) = put(out, &joined)?;
             }
             SessionCommand::EmojiInlineHide => rec.kind = IME_SCMD_EMOJI_INLINE_HIDE,
+            SessionCommand::EmojiOpenBrowser => rec.kind = IME_SCMD_EMOJI_OPEN_BROWSER,
             SessionCommand::TimerStart { id, ms } => {
                 rec.kind = IME_SCMD_TIMER_START;
                 rec.arg0 = id.0;

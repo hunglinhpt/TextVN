@@ -1959,6 +1959,21 @@ impl Engine {
         })
     }
 
+    /// EMOJI-6f: người dùng chọn dòng "Mở bảng emoji đầy đủ" của bảng `:` — bỏ cụm `:query` khỏi bộ nhớ engine
+    /// (KHÔNG ghi MRU / học ngữ cảnh / Dream RSI: không có emoji nào được chèn). Trả số glyph `:query` cần xoá khỏi
+    /// tài liệu; `None` khi picker không mở.
+    pub fn emoji_picker_dismiss(&mut self) -> Option<u16> {
+        let (a, b) = self.picker_query_range()?;
+        let n = u16::try_from(b - a + 1).ok()?;
+        self.word.clear();
+        self.record(Tail::Replace {
+            delete: n as usize,
+            glyph: &[],
+            unicode: &[],
+        });
+        Some(n)
+    }
+
     /// EMOJI-4: tìm kiếm emoji có boost theo ngữ cảnh câu hiện tại (từ trước `:` cuối trong
     /// `recent`). Giống `emoji_search` nhưng emoji đã học với từ ngữ cảnh được đưa lên đầu.
     pub fn emoji_search_smart(

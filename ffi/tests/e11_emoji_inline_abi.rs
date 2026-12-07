@@ -91,11 +91,14 @@ fn duong_show_sau_dau_phay_va_payload_dung_dang() {
     let payload = cmd_text(&out, show);
     assert!(!payload.is_empty());
     // Định dạng: mục = `glyph U+001F shortcode`, các mục cách nhau U+001E.
-    for item in payload.split('\u{1E}') {
+    let items: Vec<&str> = payload.split('\u{1E}').collect();
+    for (i, item) in items.iter().enumerate() {
         let (glyph, short) = item
             .split_once('\u{1F}')
             .expect("mỗi mục phải có U+001F phân cách glyph/shortcode");
-        assert!(!glyph.is_empty() && !short.is_empty(), "mục rỗng: {item:?}");
+        assert!(!glyph.is_empty(), "mục rỗng: {item:?}");
+        // EMOJI-6f: dòng CUỐI là "Mở bảng emoji đầy đủ" (shortcode rỗng); mọi dòng khác phải có shortcode.
+        assert_eq!(short.is_empty(), i == items.len() - 1, "mục {i}: {item:?}");
         assert!(glyph.chars().count() >= 1);
     }
 
@@ -219,4 +222,35 @@ fn am_emoji_inline_tat_bang_config_khong_show() {
         "emoji_inline=false ⇒ không Show"
     );
     let _ = c_char::default;
+}
+
+/// EMOJI-6f: chọn dòng cuối "Mở bảng emoji đầy đủ" qua ABI ⇒ kind 19 (OPEN_BROWSER), không COMMIT, có HIDE.
+#[test]
+fn duong_chon_dong_mo_bang_day_du_phat_kind_19() {
+    let s = session(LINUX);
+    ctx_ok(s);
+    let out = type_str(s, "vui :fi", 1_000);
+    let show = cmds_of(&out)
+        .iter()
+        .rev()
+        .find(|c| c.kind == IME_SCMD_EMOJI_INLINE_SHOW)
+        .expect("phải có Show");
+    let n = cmd_text(&out, show).split('\u{1E}').count() as u32;
+    let e = ime_session_event_v1 {
+        abi_version: IME_SESSION_ABI_VERSION,
+        kind: IME_SEV_EMOJI_ACCEPT,
+        vk: 0,
+        ch: n - 1,
+        mods: 0,
+        now_ms: 5_000,
+        text: ptr::null(),
+        text_len: 0,
+        arg: n - 1,
+    };
+    let mut out = ime_session_out_v1::new();
+    assert_eq!(ime_session_event(s, &e, &mut out), IME_OK);
+    assert!(has_kind(&out, IME_SCMD_EMOJI_OPEN_BROWSER), "kind 19");
+    assert!(has_kind(&out, IME_SCMD_EMOJI_INLINE_HIDE));
+    assert!(!has_kind(&out, IME_SCMD_COMMIT), "không chèn emoji");
+    assert_eq!(IME_SCMD_EMOJI_OPEN_BROWSER, 19);
 }

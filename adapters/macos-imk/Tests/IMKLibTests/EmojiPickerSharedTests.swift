@@ -83,4 +83,18 @@ final class EmojiPickerSharedTests: XCTestCase {
         XCTAssertEqual(core.key(engine, .enter), .notOpen)
         XCTAssertEqual(core.snapshot(), EmojiPickerSnapshot())
     }
+
+    /// EMOJI-6f: bảng `:` có dòng cuối "Mở bảng emoji đầy đủ" (shortcode RỖNG ⇒ nhãn chung từ danh mục chữ); dòng
+    /// emoji thật giữ dạng "glyph shortcode"; chuỗi rỗng ⇒ không có dòng nào.
+    func testInlineLabelsMoreRowUsesCatalogLabel() {
+        let sep = "\u{1F}"
+        let rs = "\u{1E}"
+        let labels = TextVNInputController.emojiInlineLabels("😄\(sep)smile\(rs)🙃\(sep)upside_down_face\(rs)🔍\(sep)")
+        XCTAssertEqual(labels.count, 3)
+        XCTAssertEqual(labels[0], "😄 smile")
+        XCTAssertEqual(labels[2], "🔍  \(UiStrings.emojiInlineMore)")
+        XCTAssertFalse(labels[2].contains("::"))
+        XCTAssertEqual(Set(labels).count, 3, "nhãn phải duy nhất (chọn theo nhãn)")
+        XCTAssertEqual(TextVNInputController.emojiInlineLabels(""), [])
+    }
 }

@@ -42,6 +42,10 @@ typedef struct lc_drive_ops {
      * "glyph<US>shortcode" cách nhau '<RS>', `sel` = mục đang chọn (arg0 của SCMD 17). */
     void (*emoji_inline_show)(void *ctx, const char *items, size_t len, uint32_t sel);
     void (*emoji_inline_hide)(void *ctx);
+    /* EMOJI-6f: người dùng chọn dòng "Mở bảng emoji đầy đủ" của bảng ':' (SCMD 19, sau delete_before xoá `:query`) —
+     * adapter mở Bảng Emoji đầy đủ = `textvn-settings --emoji`. Dòng đó là mục có shortcode RỖNG ở `emoji_inline_show`
+     * (nhãn `TV_UI_EMOJI_INLINE_MORE`). */
+    void (*emoji_open_browser)(void *ctx);
     void (*timer_start)(void *ctx, uint32_t id, uint32_t ms);
     void (*timer_cancel)(void *ctx, uint32_t id);
     /* Chế độ Việt/Anh mới (1/0) — adapter đổi biểu tượng + lưu state.json. */

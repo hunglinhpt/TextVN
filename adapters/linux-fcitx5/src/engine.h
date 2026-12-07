@@ -128,6 +128,7 @@ private:
     /* EMOJI-6c: bảng emoji inline (gõ ':') qua AuxDown — chỉ hiển thị, không tương tác. */
     static void driveOpEmojiInlineShow(void *ctx, const char *items, size_t len, uint32_t sel);
     static void driveOpEmojiInlineHide(void *ctx);
+    static void driveOpEmojiOpenBrowser(void *ctx); /* EMOJI-6f: dòng mở bảng đầy đủ ⇒ textvn-settings --emoji */
     static void driveOpTimerStart(void *ctx, uint32_t id, uint32_t ms);
     static void driveOpTimerCancel(void *ctx, uint32_t id);
     static void driveOpMode(void *ctx, int viOn);
