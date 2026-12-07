@@ -2297,3 +2297,5 @@
 {"agent":"claude-opus-c4c5a567","epoch":"1796614131","kind":"rm-lock","msg":"v0.2.112","to":"*","ts":"2026-12-07T03:28:51Z"}
 {"agent":"claude-opus-c4c5a567","commit":"ca28f6f5","epoch":"1796623290","kind":"release","msg":"0.2.112 phat hanh: tag ky, 54 asset GPG OK, approved 200, tap khop, hash pin; don worktree/nhanh","status":"done","task":"v0.2.112","ts":"2026-12-07T06:01:30Z"}
 {"agent":"claude-opus-c4c5a567","epoch":"1796623291","kind":"rm-unlock","msg":"v0.2.112 xong","to":"*","ts":"2026-12-07T06:01:31Z"}
+{"agent":"claude-opus-c4c5a567","epoch":"1796630348","kind":"claim","msg":"E169: khoa man hinh roi mo lai, TextVN khong tu active lai (khay Windows nghe WTS_SESSION_UNLOCK)","task":"LOCK-1","ts":"2026-12-07T07:59:08Z"}
+{"agent":"claude-opus-c4c5a567","epoch":"1796630348","kind":"note","msg":"alloc E169","ts":"2026-12-07T07:59:08Z"}
