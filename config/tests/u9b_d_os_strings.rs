@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! U-9b lô D — chữ của cửa sổ Cài đặt Linux (GTK4 + GTK3) và bảng emoji IBus/Fcitx5 nằm trong `data/ui/strings.toml` (hậu tố `_linux`),
-//! hai tệp GTK dùng CHUNG một mục (G22, tiền đề U-8). Mã C điền chỗ giữ bằng `tv_ui_fmt`; test này khoá tên chỗ giữ khớp mã gọi.
+//! cửa sổ GTK (một nguồn cho GTK4 và GTK3 từ U-8). Mã C điền chỗ giữ bằng `tv_ui_fmt`; test này khoá tên chỗ giữ khớp mã gọi.
 
 fn catalog() -> String {
     let p = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../data/ui/strings.toml");
@@ -87,10 +87,7 @@ fn u9b_d_linux_khong_con_printf_hay_backtick() {
 #[test]
 fn u9b_d_linux_hai_tep_gtk_khong_chep_chu_va_aux_emoji_giu_cau_cu() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
-    for f in [
-        "adapters/linux-settings/src/settings_window.c",
-        "adapters/linux-settings/src/settings_window_gtk3.c",
-    ] {
+    for f in ["adapters/linux-settings/src/settings_window.c"] {
         let src = std::fs::read_to_string(root.join(f)).unwrap();
         for lit in [
             "Không mở được thư mục",

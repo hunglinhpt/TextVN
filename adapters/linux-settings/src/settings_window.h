@@ -1,4 +1,4 @@
-/* settings_window.h — Bảng điều khiển TextVN cho Linux (GTK4)
+/* settings_window.h — Bảng điều khiển TextVN cho Linux (GTK4 và GTK3, một nguồn settings_window.c — ADR-016)
  * SPDX-License-Identifier: GPL-3.0-or-later
  *
  * Cùng bố cục/nhãn với bảng điều khiển Windows (tray/src/settings_dialog.rs):
