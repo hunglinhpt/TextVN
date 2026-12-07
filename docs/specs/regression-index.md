@@ -89,6 +89,7 @@
 | E167 | project-common-errors | `test:core/tests/emoji_detail_e160.rs::e160_am_chuoi_giao_dien_khong_co_backtick` |
 | E168 | project-common-errors | `test:config/tests/e168_ui_hints_match_rules.rs::e168_chu_huong_dan_tu_dien_en_khop_luat` · `test:config/tests/e168_ui_hints_match_rules.rs::e168_tu_dien_en_khong_gioi_han_do_dai_chi_loc_chu_cai_ascii` · `test:config/tests/e168_ui_hints_match_rules.rs::e168_chu_huong_dan_go_tat_co_cach_bung_va_gioi_han_dung` |
 | E169 | project-common-errors | `test:tray/src/session_lock.rs::e169_khoa_roi_mo_khoa_chon_lai_textvn` · `test:tray/src/session_lock.rs::e169_khong_ep_textvn_khi_truoc_do_dung_ban_phim_khac` · `test:tray/src/session_lock.rs::e169_chon_lai_dung_ho_so_vi_hoac_en` · `test:tray/src/session_lock.rs::e169_khoa_roi_ngat_ket_noi_chi_hoi_mot_lan` · `test:tray/src/session_lock.rs::e169_tra_loi_muon_sau_mo_khoa_bi_bo` |
+| E170 | project-common-errors | `test:adapters/windows-tsf/src/compose.rs::e170_nhan_dien_o_chromium` · `test:adapters/windows-tsf/src/compose.rs::e170_nhip_cho_enter_trong_khoang_hop_ly` |
 | E17 | project-common-errors | `process:máy dev Windows — cargo -j 2 khi rustc thoát 0xc0000409` |
 | E18 | project-common-errors | `gate:tools/win/validate-store-package.ps1` · `gate:xtask/src/preflight.rs` |
 | E19 | project-common-errors | `process:msstore publish nhận đường dẫn .msix là đối số vị trí — docs/release/msix-submission.md §7` |

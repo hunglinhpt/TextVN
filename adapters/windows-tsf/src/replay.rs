@@ -46,6 +46,8 @@ const TIMER_MODIFIERS: usize = 0x5452;
 const MODIFIER_POLL_MS: u32 = 25;
 /// Tối đa ~2 s chờ nhả phím bổ trợ; quá thì bỏ việc (không sửa — fail-safe).
 const MODIFIER_POLL_MAX: u32 = 80;
+/// E170: timer trả phím Enter cho trình duyệt/Electron sau khi chữ đã chốt tới tiến trình hiển thị.
+const TIMER_KEY: usize = 0x5453;
 
 /// Việc chờ giao sau `HOPS` lượt: trả phím gốc (CUAS) hoặc sửa đuôi câu
 /// (R2-132 — `cuas.rs`, xác minh document feed lúc giao).
@@ -54,6 +56,8 @@ enum Pending {
         target: isize,
         vk: usize,
         lparam: isize,
+        /// E170: > 0 ⇒ chờ thêm ngần này ms (timer) sau các lượt đi vòng rồi mới trả phím.
+        delay_ms: u32,
     },
     TailFix(crate::cuas::Job),
 }
@@ -65,6 +69,7 @@ pub struct DeferredReplay {
     target: isize,
     vk: u32,
     lparam: isize,
+    delay_ms: u32,
 }
 
 impl DeferredReplay {
@@ -78,6 +83,8 @@ thread_local! {
     static QUEUE: RefCell<VecDeque<Pending>> = const { RefCell::new(VecDeque::new()) };
     /// Việc sửa câu đang chờ nhả phím bổ trợ + số lần đã thử.
     static WAITING: RefCell<Option<(crate::cuas::Job, u32)>> = const { RefCell::new(None) };
+    /// E170: phím Enter đang chờ timer trễ (trình duyệt/Electron).
+    static DELAYED: RefCell<VecDeque<Pending>> = const { RefCell::new(VecDeque::new()) };
 }
 
 /// Phím bổ trợ đang giữ theo trạng thái hàng đợi của thread (GetKeyState).
@@ -109,6 +116,12 @@ fn run_or_wait(hwnd: HWND, job: crate::cuas::Job, tries: u32) {
 /// message window hoặc không có focus thì caller phải để phím đi thẳng; sau TRUE
 /// CUAS đã thay nó bằng VK_PROCESSKEY và không thể "fail open" nữa.
 pub fn prepare(vk: u32, lparam: LPARAM) -> Option<DeferredReplay> {
+    prepare_delayed(vk, lparam, 0)
+}
+
+/// E170: như [`prepare`] nhưng phím được trả sau thêm `delay_ms` (trình duyệt/Electron cần thấy chữ
+/// đã chốt trước phím Enter, nếu không coi Enter là phím xác nhận của bộ gõ và bỏ qua).
+pub fn prepare_delayed(vk: u32, lparam: LPARAM, delay_ms: u32) -> Option<DeferredReplay> {
     // SAFETY: gọi trên thread UI của app (callback key sink).
     let target = unsafe { GetFocus() };
     if target.is_invalid() {
@@ -119,6 +132,7 @@ pub fn prepare(vk: u32, lparam: LPARAM) -> Option<DeferredReplay> {
         target: target.0 as isize,
         vk,
         lparam: lparam.0,
+        delay_ms,
     })
 }
 
@@ -148,6 +162,7 @@ pub fn schedule(event: DeferredReplay) -> bool {
             target: event.target,
             vk: event.vk as usize,
             lparam: event.lparam,
+            delay_ms: event.delay_ms,
         })
     });
     // SAFETY: cửa sổ message-only của chính thread này.
@@ -185,6 +200,9 @@ pub fn schedule_tail_fix(job: crate::cuas::Job) -> bool {
 /// việc sửa câu còn chờ bị bỏ (TIP sắp đi — không post Backspace mù).
 pub fn shutdown() {
     WAITING.with(|w| w.borrow_mut().take());
+    while let Some(p) = DELAYED.with(|d| d.borrow_mut().pop_front()) {
+        deliver(&p);
+    }
     while let Some(p) = QUEUE.with(|q| q.borrow_mut().pop_front()) {
         if let Pending::Key { .. } = p {
             deliver(&p);
@@ -199,7 +217,9 @@ pub fn shutdown() {
 
 fn deliver(p: &Pending) {
     match p {
-        Pending::Key { target, vk, lparam } => {
+        Pending::Key {
+            target, vk, lparam, ..
+        } => {
             // SAFETY: post tới cửa sổ của app trong cùng process; lỗi (cửa sổ đã đóng) bỏ qua.
             let _ = unsafe {
                 PostMessageW(
@@ -269,6 +289,13 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
         }
         return LRESULT(0);
     }
+    if msg == WM_TIMER && wparam.0 == TIMER_KEY {
+        let _ = KillTimer(Some(hwnd), TIMER_KEY);
+        while let Some(p) = DELAYED.with(|d| d.borrow_mut().pop_front()) {
+            deliver(&p);
+        }
+        return LRESULT(0);
+    }
     if msg != WM_REPLAY {
         return DefWindowProcW(hwnd, msg, wparam, lparam);
     }
@@ -278,6 +305,11 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
     }
     match QUEUE.with(|q| q.borrow_mut().pop_front()) {
         Some(Pending::TailFix(job)) => run_or_wait(hwnd, job, 0),
+        Some(p @ Pending::Key { delay_ms, .. }) if delay_ms > 0 => {
+            // E170: giữ phím thêm `delay_ms` rồi mới trả (timer của chính cửa sổ message-only).
+            DELAYED.with(|d| d.borrow_mut().push_back(p));
+            let _ = SetTimer(Some(hwnd), TIMER_KEY, delay_ms, None);
+        }
         Some(p) => deliver(&p),
         None => {}
     }

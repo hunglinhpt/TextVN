@@ -115,6 +115,19 @@ pub fn is_non_text_top_level_class(class: &str) -> bool {
     )
 }
 
+/// E170: nhịp chờ (ms) trước khi trả phím Enter thật cho trình duyệt/Electron sau khi chốt từ.
+pub const CHROMIUM_ENTER_DELAY_MS: u32 = 30;
+
+/// E170: ô đang focus thuộc Chromium (Chrome, Edge, Brave, Electron: Zalo, Teams, Discord, Slack, VS Code…).
+/// Chromium đặt tên lớp cửa sổ `Chrome_WidgetWin_*` (cửa sổ gốc) và `Chrome_RenderWidgetHostHWND` (vùng trang).
+pub fn is_chromium_focus(class: Option<&str>, root: Option<&str>) -> bool {
+    let is_chromium = |c: &str| {
+        let c = c.to_ascii_lowercase();
+        c.starts_with("chrome_widgetwin_") || c == "chrome_renderwidgethosthwnd"
+    };
+    class.is_some_and(is_chromium) || root.is_some_and(is_chromium)
+}
+
 /// App có `engine_owner = hook` + `ForwardAsCommit` đang bật trong appdb mặc định (MobaXterm, PuTTY,
 /// mintty, KiTTY, Tera Term, SecureCRT, Xshell…): terminal KHÔNG hỗ trợ composition inline — TIP mà
 /// dựng composition ở đó thì Windows vẽ khung nhỏ chứa chữ gõ ở góc trái màn hình (chủ repo: "ô nhỏ mũi
@@ -238,6 +251,38 @@ pub fn claim_hotkey_toggle_at(cell: &std::sync::atomic::AtomicU64, now_ms: u64) 
 
 #[cfg(test)]
 mod tests {
+    /// E170 — dương: lớp Chromium (trang, cửa sổ gốc, Electron) ⇒ đúng. Âm: Notepad, Word, ô EDIT, lớp rỗng,
+    /// "Chrome" không thuộc họ `Chrome_WidgetWin_`. Biên: hoa/thường, chỉ cần MỘT trong hai lớp, tiền tố trần.
+    #[test]
+    fn e170_nhan_dien_o_chromium() {
+        assert!(is_chromium_focus(Some("Chrome_RenderWidgetHostHWND"), None));
+        assert!(is_chromium_focus(None, Some("Chrome_WidgetWin_1")));
+        assert!(is_chromium_focus(Some("Edit"), Some("Chrome_WidgetWin_0")));
+        assert!(
+            is_chromium_focus(Some("chrome_widgetwin_1"), None),
+            "hoa/thường"
+        );
+        for (c, r) in [
+            (Some("Notepad"), Some("Notepad")),
+            (Some("Edit"), Some("OpusApp")),
+            (Some("Chrome"), None),
+            (Some(""), Some("")),
+            (None, None),
+        ] {
+            assert!(!is_chromium_focus(c, r), "{c:?} {r:?}");
+        }
+        assert!(
+            is_chromium_focus(Some("Chrome_WidgetWin_"), None),
+            "biên: tiền tố trần vẫn là Chromium"
+        );
+    }
+
+    /// E170 — nhịp chờ Enter phải đủ để chữ chốt tới trang nhưng không làm người gõ thấy trễ (biên 10..=100 ms).
+    #[test]
+    fn e170_nhip_cho_enter_trong_khoang_hop_ly() {
+        assert!((10..=100).contains(&CHROMIUM_ENTER_DELAY_MS));
+    }
+
     /// R2-161: thanh tác vụ/khay/màn hình nền (cửa sổ gốc) không có ô nhập; ô nhập XAML ở app khác thì có.
     #[test]
     fn non_text_top_level_classes() {
