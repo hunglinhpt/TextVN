@@ -594,9 +594,9 @@
     "semantic_hash": ""
   },
   "docs/adr/README.md": {
-    "mtime": 1795837916.293077,
-    "seen": 1796575175.4929934,
-    "ast_hash": "91a3d5e08fa870f49f5afcbe6540d449",
+    "mtime": 1796604749.5947027,
+    "seen": 1796604788.3193812,
+    "ast_hash": "2d4d09d3df93c836bfac1c7e43d27e89",
     "semantic_hash": ""
   },
   "docs/compat.md": {
@@ -1032,9 +1032,9 @@
     "semantic_hash": ""
   },
   "tray/src/settings_dialog.rs": {
-    "mtime": 1796575062.765354,
-    "seen": 1796575175.4545157,
-    "ast_hash": "670ff017136ae17a9e641652e3b4c071",
+    "mtime": 1796604749.596701,
+    "seen": 1796604788.2946422,
+    "ast_hash": "02a42ccaa50f138288d0c10921e3ca95",
     "semantic_hash": ""
   },
   "adapters/linux-common/include/linux_common.h": {
@@ -1224,15 +1224,15 @@
     "semantic_hash": ""
   },
   "adapters/linux-settings/src/settings_window.c": {
-    "mtime": 1796575062.6511097,
-    "seen": 1796575175.4539962,
-    "ast_hash": "e65da95dcdca83b8da9736f39dd7e98d",
+    "mtime": 1796604749.5846615,
+    "seen": 1796604788.249575,
+    "ast_hash": "386c057c20d5c81733a6aa14c4839978",
     "semantic_hash": ""
   },
   "adapters/linux-settings/src/settings_window.h": {
-    "mtime": 1795662249.6335692,
-    "seen": 1796575175.4539962,
-    "ast_hash": "6db82462aa51210cbe3ebbdad7cd5a94",
+    "mtime": 1796604749.5846615,
+    "seen": 1796604788.249575,
+    "ast_hash": "925664c16e4360e2d9f13fe66714f901",
     "semantic_hash": ""
   },
   "adapters/linux-ibus/CMakeLists.txt": {
@@ -1242,9 +1242,9 @@
     "semantic_hash": ""
   },
   "adapters/linux-settings/CMakeLists.txt": {
-    "mtime": 1796385220.1069186,
-    "seen": 1796575175.4545157,
-    "ast_hash": "172c26778a220a79aa30dba0d965c82d",
+    "mtime": 1796604749.5830514,
+    "seen": 1796604788.299657,
+    "ast_hash": "d683d8fa86765325f7ca530ed76f3044",
     "semantic_hash": ""
   },
   "adapters/linux-common/include/lc_compose.h": {
@@ -1302,9 +1302,9 @@
     "semantic_hash": ""
   },
   "adapters/macos-app/Sources/TextVNAppLib/AppDelegate.swift": {
-    "mtime": 1796546176.7932787,
-    "seen": 1796575175.4539962,
-    "ast_hash": "62e3f5eef6ad2db1b9e2feaf5b37708c",
+    "mtime": 1796604749.5856621,
+    "seen": 1796604788.2512517,
+    "ast_hash": "dd0dd5437aa8f0c6ee9953bb13a0ed41",
     "semantic_hash": ""
   },
   "adapters/macos-app/Sources/TextVNAppLib/AppInfo.swift": {
@@ -1332,9 +1332,9 @@
     "semantic_hash": ""
   },
   "adapters/macos-app/Sources/TextVNAppLib/SettingsView.swift": {
-    "mtime": 1796575062.6532433,
-    "seen": 1796575175.4539962,
-    "ast_hash": "44706bb2baf5e9f0b2a9476f34efb782",
+    "mtime": 1796604749.5866597,
+    "seen": 1796604788.2512517,
+    "ast_hash": "2efadf4d639421720912fb327d36c4ff",
     "semantic_hash": ""
   },
   "adapters/macos-app/Sources/TextVNApp/main.swift": {
@@ -1344,9 +1344,9 @@
     "semantic_hash": ""
   },
   "adapters/macos-app/Tests/TextVNAppTests/TextVNAppTests.swift": {
-    "mtime": 1796557862.3123517,
-    "seen": 1796575175.4539962,
-    "ast_hash": "515f1a6b951fd321a074a5701a3b1c7e",
+    "mtime": 1796604749.5881698,
+    "seen": 1796604788.2512517,
+    "ast_hash": "dab9dacb0c27e503220d5f3864556b9e",
     "semantic_hash": ""
   },
   "adapters/macos-imk/Package.swift": {
@@ -3330,15 +3330,15 @@
     "semantic_hash": ""
   },
   "adapters/linux-common/src/emoji_picker.c": {
-    "mtime": 1795932456.0282872,
-    "seen": 1796575175.4539962,
-    "ast_hash": "273f7fdda5cec784872fecaebf95dfe0",
+    "mtime": 1796604749.5820513,
+    "seen": 1796604788.2460835,
+    "ast_hash": "331491356dba1444b358a752e1f4e425",
     "semantic_hash": ""
   },
   "adapters/linux-common/tests/test_emoji_picker.c": {
-    "mtime": 1795488042.7288072,
-    "seen": 1796575175.4539962,
-    "ast_hash": "aba292be6f33b5a0d50833e05a025fad",
+    "mtime": 1796604749.5820513,
+    "seen": 1796604788.247376,
+    "ast_hash": "bda9d60d169180e2dcb111445e0b63bd",
     "semantic_hash": ""
   },
   "adapters/macos-imk/Sources/IMKLib/EmojiPickerPanel.swift": {
@@ -3381,12 +3381,6 @@
     "mtime": 1796172172.783166,
     "seen": 1796575175.4545157,
     "ast_hash": "9cc35e316b3023bc5692e4314aa3e385",
-    "semantic_hash": ""
-  },
-  "adapters/linux-settings/src/settings_window_gtk3.c": {
-    "mtime": 1796575062.651675,
-    "seen": 1796575175.4539962,
-    "ast_hash": "d4cce0eb49d520f5d85d9df27871b52e",
     "semantic_hash": ""
   },
   "packaging/linux/textvn-settings-launcher.sh": {
@@ -3594,9 +3588,9 @@
     "semantic_hash": ""
   },
   "adapters/macos-app/Sources/TextVNAppLib/UiStringsGenerated.swift": {
-    "mtime": 1796575062.65378,
-    "seen": 1796575175.4539962,
-    "ast_hash": "d85d855239f0f9e4d644bc4294afcd13",
+    "mtime": 1796604749.5876615,
+    "seen": 1796604788.2512517,
+    "ast_hash": "f5b6f2fd648a14ef24c82d34741d5dbf",
     "semantic_hash": ""
   },
   "adapters/macos-imk/Sources/IMKLib/ModifierTap.swift": {
@@ -3756,9 +3750,9 @@
     "semantic_hash": ""
   },
   "tray/src/ui_strings_generated.rs": {
-    "mtime": 1796575062.7663536,
-    "seen": 1796575175.4545157,
-    "ast_hash": "a5c22cc47abdb5a1ff443cb00ae928cb",
+    "mtime": 1796604749.596701,
+    "seen": 1796604788.2946422,
+    "ast_hash": "a5ab7491ec77fe9e84d4c9b052d71e89",
     "semantic_hash": ""
   },
   "xtask/src/eval_leak.rs": {
@@ -4170,9 +4164,9 @@
     "semantic_hash": ""
   },
   "adapters/linux-common/include/ui_strings_generated.h": {
-    "mtime": 1796575062.6495953,
-    "seen": 1796575175.4539962,
-    "ast_hash": "5045ff954bb5b0d306241e9409a5e94a",
+    "mtime": 1796604749.5810454,
+    "seen": 1796604788.2460835,
+    "ast_hash": "e8e2a9feacf6941d5478943ea10c5282",
     "semantic_hash": ""
   },
   "adapters/macos-imk/Sources/CoreBridge/AssistPolicy.swift": {
@@ -4200,9 +4194,9 @@
     "semantic_hash": ""
   },
   "adapters/macos-imk/Sources/IMKLib/UiStringsGenerated.swift": {
-    "mtime": 1796575062.6553826,
-    "seen": 1796575175.4539962,
-    "ast_hash": "d85d855239f0f9e4d644bc4294afcd13",
+    "mtime": 1796604749.5891829,
+    "seen": 1796604788.2550309,
+    "ast_hash": "f5b6f2fd648a14ef24c82d34741d5dbf",
     "semantic_hash": ""
   },
   "adapters/macos-imk/Tests/IMKLibTests/EmojiPickerSharedTests.swift": {
@@ -5016,9 +5010,9 @@
     "semantic_hash": ""
   },
   "adapters/macos-app/Sources/TextVNAppLib/DocumentCheckService.swift": {
-    "mtime": 1796223511.5142047,
-    "seen": 1796575175.4539962,
-    "ast_hash": "f1c0e5d5e53da726d7f476f07442703c",
+    "mtime": 1796604749.5866597,
+    "seen": 1796604788.2512517,
+    "ast_hash": "e9df91797a0870fc28c4e59bd8b9a6c3",
     "semantic_hash": ""
   },
   "adapters/macos-app/Tests/TextVNAppTests/DocumentCheckServiceTests.swift": {
@@ -5676,9 +5670,9 @@
     "semantic_hash": ""
   },
   "adapters/windows-tsf/src/ui_strings_generated.rs": {
-    "mtime": 1796575062.6580718,
-    "seen": 1796575175.4539962,
-    "ast_hash": "a5c22cc47abdb5a1ff443cb00ae928cb",
+    "mtime": 1796604749.5906923,
+    "seen": 1796604788.2580044,
+    "ast_hash": "a5ab7491ec77fe9e84d4c9b052d71e89",
     "semantic_hash": ""
   },
   "config/tests/e168_ui_hints_match_rules.rs": {
@@ -5778,9 +5772,39 @@
     "semantic_hash": ""
   },
   "coordination/changes/U-9b.md": {
-    "mtime": 1796575062.6585865,
-    "seen": 1796575175.4929934,
-    "ast_hash": "1bdba9305b078e2bba8ddfc1a5af2269",
+    "mtime": 1796604749.592702,
+    "seen": 1796604788.3094704,
+    "ast_hash": "5930ac549ac53e47ca9372675f5efeb8",
+    "semantic_hash": ""
+  },
+  "adapters/linux-settings/src/gtk_compat.h": {
+    "mtime": 1796604749.583654,
+    "seen": 1796604788.249575,
+    "ast_hash": "7a9edad2180c21fcab991985694d4907",
+    "semantic_hash": ""
+  },
+  "config/tests/u8_linux_settings_single_source.rs": {
+    "mtime": 1796604749.5906923,
+    "seen": 1796604788.2650328,
+    "ast_hash": "fe901e10014300a98826529408e17b60",
+    "semantic_hash": ""
+  },
+  "config/tests/u9b_d_os_strings.rs": {
+    "mtime": 1796604749.5917041,
+    "seen": 1796604788.2650328,
+    "ast_hash": "f10439aba8f14889434a39919f989158",
+    "semantic_hash": ""
+  },
+  "coordination/changes/U-8.md": {
+    "mtime": 1796604749.5917041,
+    "seen": 1796604788.3094704,
+    "ast_hash": "22cedb328d93bd5878c35acf665de280",
+    "semantic_hash": ""
+  },
+  "docs/adr/ADR-016-linux-settings-single-source.md": {
+    "mtime": 1796604749.593701,
+    "seen": 1796604788.3193812,
+    "ast_hash": "f957dac8bcde63075a29183e86965403",
     "semantic_hash": ""
   }
 }
