@@ -2291,3 +2291,7 @@
 {"agent":"claude-opus-c4c5a567","commit":"e3d85d4f","epoch":"1796607088","kind":"release","msg":"lô 5: E103/E119 P/N/B + rà ma trận (PR 343)","status":"done","task":"QA-PNB-7","ts":"2026-12-07T01:31:28Z"}
 {"agent":"claude-opus-c4c5a567","commit":"48d7df9a","epoch":"1796608780","kind":"release","msg":"popup ':' dòng Mở bảng emoji đầy đủ — session + 3 OS (PR 344, CI 59/59)","status":"done","task":"EMOJI-6f","ts":"2026-12-07T01:59:40Z"}
 {"agent":"claude-opus-c4c5a567","epoch":"1796612361","kind":"claim","msg":"Khay: doc pipe overlapped theo su kien (het tham do) + go che do luoi emoji 8x5 chet (audit B, D) roi phat hanh 0.2.112","task":"TRAY-PIPE-1","ts":"2026-12-07T02:59:21Z"}
+{"agent":"claude-opus-c4c5a567","doing":"pipe overlapped + go luoi 8x5 xong, PR 345","epoch":"1796612671","kind":"report","state":"CI + preflight chay, chuan bi 0.2.112","task":"TRAY-PIPE-1","ts":"2026-12-07T03:04:31Z","where":"PR 345, preflight dang chay"}
+{"agent":"claude-opus-c4c5a567","commit":"6dc50582","epoch":"1796614131","kind":"release","msg":"Khay pipe overlapped (CPU roi 0 ms/3s) + go luoi 8x5; PR 345","status":"done","task":"TRAY-PIPE-1","ts":"2026-12-07T03:28:51Z"}
+{"agent":"claude-opus-c4c5a567","epoch":"1796614131","kind":"claim","msg":"Phat hanh 0.2.112 (G20): EMOJI-6f, khay pipe su kien, U-9b/U-8, QA-PNB","task":"v0.2.112","ts":"2026-12-07T03:28:51Z"}
+{"agent":"claude-opus-c4c5a567","epoch":"1796614131","kind":"rm-lock","msg":"v0.2.112","to":"*","ts":"2026-12-07T03:28:51Z"}
