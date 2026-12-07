@@ -2273,3 +2273,13 @@
 {"agent":"claude-opus-c4c5a567","branch":"claude/u9b-win-register","epoch":"1796575073","kind":"branch-drop","ts":"2026-12-06T16:37:53Z"}
 {"agent":"claude-opus-c4c5a567","branch":"claude/u9b-win-b","epoch":"1796575076","kind":"branch-drop","ts":"2026-12-06T16:37:56Z"}
 {"agent":"claude-opus-c4c5a567","branch":"claude/setup-per-os","epoch":"1796575079","kind":"branch-drop","ts":"2026-12-06T16:37:59Z"}
+{"agent":"claude-opus-c4c5a567","epoch":"1796601988","kind":"claim","msg":"U-9b lo D: chu macOS (Swift) + Linux (GTK) con lai -> strings.toml (_mac/_linux)","task":"U-9b-D","ts":"2026-12-07T00:06:28Z"}
+{"agent":"claude-opus-c4c5a567","epoch":"1796602784","kind":"claim","msg":"ghi nhan: U-1b da xong trong U-1/0.2.111","task":"U-1b","ts":"2026-12-07T00:19:44Z"}
+{"agent":"claude-opus-c4c5a567","commit":"00efd915","epoch":"1796602788","kind":"release","msg":"da lam trong U-1 (00efd915)","status":"done","task":"U-1b","ts":"2026-12-07T00:19:48Z"}
+{"agent":"claude-opus-c4c5a567","epoch":"1796602788","kind":"claim","msg":"ghi nhan: U-3 (C2-C6) da vao strings.toml trong 0.2.111","task":"U-3","ts":"2026-12-07T00:19:48Z"}
+{"agent":"claude-opus-c4c5a567","commit":"14bb8773","epoch":"1796602788","kind":"release","msg":"da lam trong 0.2.111","status":"done","task":"U-3","ts":"2026-12-07T00:19:48Z"}
+{"agent":"claude-opus-c4c5a567","epoch":"1796602788","kind":"claim","msg":"U-8: hop nhat settings_window.c (GTK4) + settings_window_gtk3.c — ADR + tep chung + lop tuong thich mong; CI-only","task":"U-8","ts":"2026-12-07T00:19:48Z"}
+{"agent":"claude-opus-c4c5a567","doing":"PR #341 mo, cho CI Linux/macOS","epoch":"1796603396","kind":"report","state":"preflight 39/39; C/Swift chua bien dich local, cho CI","task":"U-9b-D","ts":"2026-12-07T00:29:56Z","where":"PR #341 branch claude/u9b-os-d"}
+{"agent":"claude-opus-c4c5a567","doing":"PR #342 mo, cho CI Linux GTK4/GTK3","epoch":"1796603397","kind":"report","state":"preflight 39/39; xep chong tren #341; cho CI","task":"U-8","ts":"2026-12-07T00:29:57Z","where":"PR #342 branch claude/u8-gtk-single"}
+{"agent":"claude-opus-c4c5a567","commit":"612e5aed","epoch":"1796604754","kind":"release","msg":"PR #341/#342 da gop vao main, CI 59/59 xanh (GTK4+GTK3+macOS)","status":"done","task":"U-9b-D","ts":"2026-12-07T00:52:34Z"}
+{"agent":"claude-opus-c4c5a567","commit":"612e5aed","epoch":"1796604754","kind":"release","msg":"PR #341/#342 da gop vao main, CI 59/59 xanh (GTK4+GTK3+macOS)","status":"done","task":"U-8","ts":"2026-12-07T00:52:34Z"}
