@@ -33,6 +33,11 @@
   </provides>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.2.112" date="2026-12-07">
+      <description>
+        <p>The list that appears when you type a colon now ends with an "Open full emoji panel" row, so you can jump from a quick suggestion to the whole emoji panel. The tray waits for apps to talk to it instead of checking over and over, so it uses no CPU while you are not typing. The Linux settings window now shares one source between GTK4 and GTK3, and more interface text moved into the shared catalogue.</p>
+      </description>
+    </release>
     <release version="0.2.111" date="2026-12-06">
       <description>
         <p>The Defaults button no longer hides company defaults: it removes the options from the configuration file instead of writing TextVN's own values back, and keeps your shortcuts, emoji, English words and learned data. The interface text (guide, menus, diagnostics, Emoji panel) now comes from one shared source and is identical on Windows, macOS and Linux.</p>

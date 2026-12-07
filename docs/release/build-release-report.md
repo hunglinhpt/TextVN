@@ -13,6 +13,19 @@
 
 > **R2-163 (2026-11-22, vòng audit CI parity):** `ci-macos.yml` có path filter nhưng thiếu `math/**` — trong khi `textvn-math` là dependency của `textvn-core` và được compile vào staticlib macOS (`ffi -> core -> math`), nên một commit sửa math-only (vd `2ddbd771`) KHÔNG kích hoạt ci-macos → gap parity 3 nền tảng. FCA: thêm `"math/**"` vào cả `push` lẫn `pull_request` paths của `ci-macos.yml` (YAML parse ok). Từ commit này, mọi sửa đổi ở `math/` đều chạy đủ gate macOS. Cùng vòng: ci-linux báo `unused dependency textvn-ipc` ở `textvn-cli` (chỉ dùng trong khối `cfg(windows)` của `doctor.rs`) → chuyển sang `[target.'cfg(windows)'.dependencies]`; quét lại cả 4 target (linux, windows-msvc x64, darwin arm64/x64) bằng `cargo +nightly check --workspace --all-targets` không còn warning manifest nào.
 
+## Bản 0.2.112 — Dòng "Mở bảng emoji đầy đủ…" (EMOJI-6f) · khay chờ pipe theo sự kiện, CPU rảnh 0 (AUDIT-108 B) · gỡ lưới emoji 8×5 (D) · Cài đặt Linux một nguồn (U-8) · QA-PNB lô 5/5b (2026-12-07)
+
+| Hạng mục | Bằng chứng |
+|---|---|
+| Nội dung | EMOJI-6f (PR #344: `IME_SCMD_EMOJI_OPEN_BROWSER` = 19, 3 OS); AUDIT-108 B/D (PR #345: `tray/src/ipc_server.rs` overlapped I/O + `stop_event`, đo 0 ms CPU/3 s với 30 client rảnh, test `event_wait_*`; gỡ lưới 8×5, gate `audit108_d_*`); U-9b A–D, U-8, SETUP-OS; QA-PNB-7 lô 5 + rà lô 5b |
+| Review G29 | EMOJI-6f: ảnh `emoji-khi-go.png` chụp lại và xem (Windows 100 %); Linux/macOS dựa CI (C/Swift không biên dịch được trên máy Windows). PR #345: ảnh `bang-emoji.png` chụp lại, không đổi |
+| Lỗi mới | không có lỗi mới trong bản này |
+| KPI | KSR 12,5 % (VI 13,8 % · EN 9,9 %) · precision 40,1 % · Trợ lý recall 98,0 %, FP 0 · mã lỗi 315 (nợ 0) · `perf/quality/0.2.112.json` |
+| Preflight | `cargo xtask preflight` 39/39 PASS (homebrew SKIP local, CI chặn thật) |
+| CI commit phát hành | CI_RESULT |
+| Chạy thử `release.yml` (G23) | DRYRUN_RESULT |
+| Phát hành | RELEASE_RESULT |
+
 ## Bản 0.2.111 — Chữ giao diện một nguồn (UI-STRINGS, G22) · nút Mặc định giữ mặc định công ty (E165) · luật gõ tắt ở lõi (U-7) · E166/E167 · sổ lỗi gắn issue (ERR-ISSUES) (2026-12-06)
 
 | Hạng mục | Bằng chứng |
