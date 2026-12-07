@@ -36,17 +36,12 @@ const _: () = assert!(ui::EMOJI_CATEGORY_LABELS.len() == CATEGORY_TABS.len());
 pub const PAD_X: i32 = 10;
 pub const CELL_W: i32 = 39;
 pub const CELL_H: i32 = 42;
-pub const GRID_COLS: usize = PickerLayout::GRID.cols;
-pub const GRID_VISIBLE_ROWS: usize = PickerLayout::GRID.visible_rows;
-pub const POPUP_WIDTH: i32 = 332;
-pub const POPUP_HEIGHT: i32 = 304;
-/// EMOJI-6e: "Bảng Emoji đầy đủ" — lưới 10×7 + DÒNG CHÚ THÍCH dưới lưới + dòng cách dùng.
+/// EMOJI-6e: "Bảng Emoji đầy đủ" (kiểu bảng duy nhất của khay) — lưới 10×7 + DÒNG CHÚ THÍCH dưới lưới + dòng cách dùng.
 pub const BROWSER_COLS: usize = PickerLayout::BROWSER.cols;
 pub const BROWSER_ROWS: usize = PickerLayout::BROWSER.visible_rows;
 pub const TABS_TOP: i32 = 8;
 pub const TABS_HEIGHT: i32 = 34;
 pub const GRID_TOP: i32 = TABS_TOP + TABS_HEIGHT + 4;
-pub const FOOTER_HEIGHT: i32 = 28;
 /// QA-106 (E150): bỏ khung chi tiết bên phải (rộng 130 px — cắt chữ, tốn chỗ); chú thích mục đang
 /// trỏ/chọn nằm ở MỘT dòng ngang hết bề rộng ngay dưới lưới (glyph lớn + `:shortcode:` + VI · EN).
 pub const BROWSER_WIDTH: i32 = PAD_X * 2 + BROWSER_COLS as i32 * CELL_W;
@@ -73,8 +68,6 @@ pub struct TrayEmojiState {
     /// Tray không có engine ⇒ MRU trong RAM (nguồn `EmojiSource` của bộ chọn).
     pub mru: EmojiMru,
     pub hovered: Option<usize>,
-    /// EMOJI-6e: true = "Bảng Emoji đầy đủ" (BROWSER), false = bảng nhẹ GRID (Ctrl+Alt+E).
-    pub browser: bool,
 }
 
 impl TrayEmojiState {
@@ -82,42 +75,20 @@ impl TrayEmojiState {
         self.picker.is_open()
     }
 
-    /// Bảng nhẹ 8×5 (GRID) — chỉ còn cho test hình học; khay luôn mở bảng đầy đủ (QA-107 #2).
-    #[cfg(test)]
-    pub fn open(&mut self) {
-        self.browser = false;
-        self.picker = EmojiPicker::new(PickerLayout::GRID);
-        self.picker.open(&self.mru);
-        self.hovered = None;
-    }
-
     /// EMOJI-6e: mở "Bảng Emoji đầy đủ" (lưới 10×7 toàn nhóm + khung chi tiết).
     pub fn open_browser(&mut self) {
-        self.browser = true;
         self.picker = EmojiPicker::new(PickerLayout::BROWSER);
         self.picker.open(&self.mru);
         self.hovered = None;
     }
 
-    /// Kích thước cửa sổ theo chế độ (logic 96 DPI).
+    /// Kích thước cửa sổ (logic 96 DPI).
     pub fn popup_size(&self) -> (i32, i32) {
-        if self.browser {
-            (BROWSER_WIDTH, BROWSER_HEIGHT)
-        } else {
-            (POPUP_WIDTH, POPUP_HEIGHT)
-        }
+        (BROWSER_WIDTH, BROWSER_HEIGHT)
     }
 
     pub fn grid_geometry_pub(&self) -> (usize, usize, i32, i32) {
-        self.grid_geometry()
-    }
-
-    fn grid_geometry(&self) -> (usize, usize, i32, i32) {
-        if self.browser {
-            (BROWSER_COLS, BROWSER_ROWS, BROWSER_WIDTH, BROWSER_HEIGHT)
-        } else {
-            (GRID_COLS, GRID_VISIBLE_ROWS, POPUP_WIDTH, POPUP_HEIGHT)
-        }
+        (BROWSER_COLS, BROWSER_ROWS, BROWSER_WIDTH, BROWSER_HEIGHT)
     }
 
     pub fn close(&mut self) {
@@ -141,7 +112,7 @@ impl TrayEmojiState {
 
     /// Hit-test tọa độ client logic 96 DPI: `Some(Ok(cell_idx))`, `Some(Err(tab_idx))`, hoặc `None`.
     pub fn hit_test(&self, x: i32, y: i32) -> Option<Result<usize, usize>> {
-        let (cols, rows, width, _) = self.grid_geometry();
+        let (cols, rows, width, _) = self.grid_geometry_pub();
         if (TABS_TOP..TABS_TOP + TABS_HEIGHT).contains(&y) && (PAD_X..width - PAD_X).contains(&x) {
             let tab_w = (width - 2 * PAD_X) / CATEGORY_TABS.len() as i32;
             if tab_w > 0 {
@@ -165,11 +136,8 @@ impl TrayEmojiState {
         None
     }
 
-    /// EMOJI-6e: vùng nút "[Tài liệu đầy đủ]" ở footer của Bảng Emoji đầy đủ (chỉ mode browser).
+    /// EMOJI-6e: vùng nút "[Tài liệu đầy đủ]" ở footer của Bảng Emoji đầy đủ.
     pub fn hit_doc_button(&self, x: i32, y: i32) -> bool {
-        if !self.browser {
-            return false;
-        }
         let fy = BROWSER_HEIGHT - BROWSER_FOOTER_H;
         (fy..BROWSER_HEIGHT).contains(&y)
             && (BROWSER_WIDTH - PAD_X - DOC_BTN_W..BROWSER_WIDTH - PAD_X).contains(&x)
@@ -187,12 +155,11 @@ impl TrayEmojiState {
 
     /// Khoá bộ nhớ đệm lưới đã vẽ: đổi nhóm / cuộn / danh sách ⇒ vẽ lại lưới; chỉ đổi ô trỏ chuột
     /// ⇒ dùng lại ảnh lưới, chỉ vẽ lớp phủ (QA-106: bảng chậm vì mỗi lần rê chuột vẽ lại 70 emoji màu).
-    pub fn grid_cache_key(&self) -> (u8, usize, usize, bool) {
+    pub fn grid_cache_key(&self) -> (u8, usize, usize) {
         (
             self.picker.category(),
             self.picker.scroll_row(),
             self.picker.items().len(),
-            self.browser,
         )
     }
 }
@@ -541,7 +508,7 @@ mod win {
     }
 
     /// (khoá lưới `grid_cache_key`, DPI, ảnh lưới đã vẽ).
-    type GridCache = ((u8, usize, usize, bool), u32, ID2D1Bitmap);
+    type GridCache = ((u8, usize, usize), u32, ID2D1Bitmap);
 
     struct PopupSlot {
         hwnd: HWND,
@@ -671,8 +638,8 @@ mod win {
                 WS_POPUP,
                 0,
                 0,
-                POPUP_WIDTH,
-                POPUP_HEIGHT,
+                BROWSER_WIDTH,
+                BROWSER_HEIGHT,
                 None,
                 None,
                 Some(hinst),
@@ -870,10 +837,8 @@ mod win {
         }
         let _ = SelectObject(hdc, old);
         let _ = DeleteObject(font.into());
-        if p.state.browser {
-            paint_detail_gdi(hdc, dpi, &p.state);
-            paint_footer_browser_gdi(hdc, dpi);
-        }
+        paint_detail_gdi(hdc, dpi, &p.state);
+        paint_footer_browser_gdi(hdc, dpi);
     }
 
     unsafe fn gdi_font(px: i32, dpi: i32, face: PCWSTR) -> windows::Win32::Graphics::Gdi::HFONT {
@@ -1102,11 +1067,7 @@ mod win {
             }
         }
         // Đường kẻ trên footer (+ trên dòng chú thích ở bảng đầy đủ).
-        let fy = if state.browser {
-            (height - BROWSER_FOOTER_H) as f32
-        } else {
-            (height - FOOTER_HEIGHT) as f32
-        };
+        let fy = (height - BROWSER_FOOTER_H) as f32;
         brt.FillRectangle(
             &D2D_RECT_F {
                 left: PAD_X as f32,
@@ -1203,100 +1164,79 @@ mod win {
                 );
             }
         }
-        let fy_small = (height - FOOTER_HEIGHT) as f32;
-        if state.browser {
-            // QA-106: dòng chú thích hết bề rộng dưới lưới.
-            if let Some(e) = state.detail_entry() {
-                d2d.rt.DrawText(
-                    &encode_emoji_utf16(e.glyph),
-                    &d2d.big_fmt,
-                    &D2D_RECT_F {
-                        left: PAD_X as f32,
-                        top: DETAIL_TOP as f32,
-                        right: (PAD_X + 44) as f32,
-                        bottom: (DETAIL_TOP + DETAIL_H) as f32,
-                    },
-                    &text,
-                    D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT,
-                    DWRITE_MEASURING_MODE_NATURAL,
-                );
-                let (l1, l2) = detail_lines(e);
-                let tx = (PAD_X + 50) as f32;
-                let tr = (width - PAD_X) as f32;
-                let top = DETAIL_TOP as f32 + 2.0;
-                d2d.rt.DrawText(
-                    &encode_emoji_utf16(&l1),
-                    &d2d.detail_fmt,
-                    &D2D_RECT_F {
-                        left: tx,
-                        top,
-                        right: tr,
-                        bottom: top + DETAIL_LINE1_H as f32,
-                    },
-                    &text,
-                    D2D1_DRAW_TEXT_OPTIONS_CLIP | D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT,
-                    DWRITE_MEASURING_MODE_NATURAL,
-                );
-                d2d.rt.DrawText(
-                    &encode_emoji_utf16(&l2),
-                    &d2d.detail_wrap_fmt,
-                    &D2D_RECT_F {
-                        left: tx,
-                        top: top + DETAIL_LINE1_H as f32,
-                        right: tr,
-                        bottom: (DETAIL_TOP + DETAIL_H) as f32 - 2.0,
-                    },
-                    &muted,
-                    D2D1_DRAW_TEXT_OPTIONS_CLIP | D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT,
-                    DWRITE_MEASURING_MODE_NATURAL,
-                );
-            }
-            let fy = (height - BROWSER_FOOTER_H) as f32;
+        // QA-106: dòng chú thích hết bề rộng dưới lưới.
+        if let Some(e) = state.detail_entry() {
             d2d.rt.DrawText(
-                &encode_emoji_utf16(&footer_usage_text()),
-                &d2d.footer_fmt,
+                &encode_emoji_utf16(e.glyph),
+                &d2d.big_fmt,
                 &D2D_RECT_F {
                     left: PAD_X as f32,
-                    top: fy + 2.0,
-                    right: (width - PAD_X - DOC_BTN_W - 6) as f32,
-                    bottom: height as f32 - 2.0,
+                    top: DETAIL_TOP as f32,
+                    right: (PAD_X + 44) as f32,
+                    bottom: (DETAIL_TOP + DETAIL_H) as f32,
                 },
-                &muted,
+                &text,
                 D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT,
                 DWRITE_MEASURING_MODE_NATURAL,
             );
+            let (l1, l2) = detail_lines(e);
+            let tx = (PAD_X + 50) as f32;
+            let tr = (width - PAD_X) as f32;
+            let top = DETAIL_TOP as f32 + 2.0;
             d2d.rt.DrawText(
-                &encode_emoji_utf16(&doc_label()),
-                &d2d.small_fmt,
+                &encode_emoji_utf16(&l1),
+                &d2d.detail_fmt,
                 &D2D_RECT_F {
-                    left: (width - PAD_X - DOC_BTN_W) as f32,
-                    top: fy + 2.0,
-                    right: (width - PAD_X) as f32,
-                    bottom: height as f32 - 2.0,
+                    left: tx,
+                    top,
+                    right: tr,
+                    bottom: top + DETAIL_LINE1_H as f32,
                 },
-                &link,
-                D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT,
+                &text,
+                D2D1_DRAW_TEXT_OPTIONS_CLIP | D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT,
                 DWRITE_MEASURING_MODE_NATURAL,
             );
-        } else {
-            let footer = match state.hovered.and_then(|i| state.picker.items().get(i)) {
-                Some(it) => ui::ui_fmt(ui::EMOJI_FOOTER_CLICK_ITEM, &[("code", it.shortcode)]),
-                None => ui::EMOJI_FOOTER_CLICK_DEFAULT.to_string(),
-            };
             d2d.rt.DrawText(
-                &encode_emoji_utf16(&footer),
-                &d2d.small_fmt,
+                &encode_emoji_utf16(&l2),
+                &d2d.detail_wrap_fmt,
                 &D2D_RECT_F {
-                    left: PAD_X as f32,
-                    top: fy_small + 2.0,
-                    right: (width - PAD_X) as f32,
-                    bottom: height as f32 - 2.0,
+                    left: tx,
+                    top: top + DETAIL_LINE1_H as f32,
+                    right: tr,
+                    bottom: (DETAIL_TOP + DETAIL_H) as f32 - 2.0,
                 },
                 &muted,
-                D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT,
+                D2D1_DRAW_TEXT_OPTIONS_CLIP | D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT,
                 DWRITE_MEASURING_MODE_NATURAL,
             );
         }
+        let fy = (height - BROWSER_FOOTER_H) as f32;
+        d2d.rt.DrawText(
+            &encode_emoji_utf16(&footer_usage_text()),
+            &d2d.footer_fmt,
+            &D2D_RECT_F {
+                left: PAD_X as f32,
+                top: fy + 2.0,
+                right: (width - PAD_X - DOC_BTN_W - 6) as f32,
+                bottom: height as f32 - 2.0,
+            },
+            &muted,
+            D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT,
+            DWRITE_MEASURING_MODE_NATURAL,
+        );
+        d2d.rt.DrawText(
+            &encode_emoji_utf16(&doc_label()),
+            &d2d.small_fmt,
+            &D2D_RECT_F {
+                left: (width - PAD_X - DOC_BTN_W) as f32,
+                top: fy + 2.0,
+                right: (width - PAD_X) as f32,
+                bottom: height as f32 - 2.0,
+            },
+            &link,
+            D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT,
+            DWRITE_MEASURING_MODE_NATURAL,
+        );
         d2d.rt.EndDraw(None, None)
     }
 }
@@ -1331,7 +1271,7 @@ mod tests {
     #[test]
     fn tray_emoji_state_pick_and_surrogate_utf16() {
         let mut st = TrayEmojiState::default();
-        st.open();
+        st.open_browser();
         assert!(st.is_open());
         assert!(!st.picker.items().is_empty());
 
@@ -1355,17 +1295,16 @@ mod tests {
         // 🚀 (U+1F680) là cặp surrogate 2 code unit UTF-16.
         assert_eq!(encode_emoji_utf16("🚀"), vec![0xD83D, 0xDE80]);
 
-        st.open();
+        st.open_browser();
         assert!(!st.picker.items().is_empty());
-        // Bố cục tray = lưới dùng chung của session (một nguồn số cột/hàng).
-        assert_eq!((GRID_COLS, GRID_VISIBLE_ROWS), (8, 5));
+        // Bố cục tray = lưới BROWSER dùng chung của session (một nguồn số cột/hàng).
+        assert_eq!((BROWSER_COLS, BROWSER_ROWS), (10, 7));
     }
 
     #[test]
     fn e6e_browser_mode_geometry_va_hit_test() {
         let mut st = TrayEmojiState::default();
         st.open_browser();
-        assert!(st.browser);
         assert_eq!(st.popup_size(), (BROWSER_WIDTH, BROWSER_HEIGHT));
         assert_eq!((BROWSER_COLS, BROWSER_ROWS), (10, 7));
         // Mở nhóm 1: toàn nhóm (không cắt 36).
@@ -1384,11 +1323,44 @@ mod tests {
         // Nút tài liệu ở footer phải; ngoài footer ⇒ false.
         assert!(st.hit_doc_button(BROWSER_WIDTH - PAD_X - 10, BROWSER_HEIGHT - 4));
         assert!(!st.hit_doc_button(BROWSER_WIDTH - PAD_X - 10, 10));
-        // Mode thường: không có nút tài liệu, kích thước cũ.
-        st.open();
-        assert!(!st.browser);
-        assert_eq!(st.popup_size(), (POPUP_WIDTH, POPUP_HEIGHT));
-        assert!(!st.hit_doc_button(BROWSER_WIDTH - PAD_X - 10, BROWSER_HEIGHT - 4));
+        // Biên: ngoài cửa sổ (trái nút, trên footer) ⇒ không phải nút tài liệu.
+        assert!(!st.hit_doc_button(PAD_X, BROWSER_HEIGHT - 4));
+        assert!(!st.hit_doc_button(BROWSER_WIDTH + 1, BROWSER_HEIGHT - 4));
+    }
+
+    /// AUDIT-108 mục D (âm): chế độ "bảng nhẹ 8×5" đã gỡ hẳn khỏi khay — không còn hằng, trường hay
+    /// nhánh vẽ riêng cho nó (khay chỉ có Bảng Emoji đầy đủ; mã chết dễ làm lệch hình học hai chế độ).
+    #[test]
+    fn audit108_d_khay_khong_con_che_do_luoi_nhe() {
+        let src = include_str!("emoji_popup.rs");
+        let banned = [
+            concat!("GRID", "_COLS"),
+            concat!("GRID_VISIBLE", "_ROWS"),
+            concat!("POPUP", "_WIDTH"),
+            concat!("POPUP", "_HEIGHT"),
+            concat!("FOOTER", "_HEIGHT"),
+            concat!("PickerLayout::", "GRID"),
+            concat!("state", ".browser"),
+            concat!("EMOJI_FOOTER", "_CLICK"),
+        ];
+        // Bỏ phần test (chứa chính các chuỗi cấm ở dạng ghép) khi đếm.
+        let prod = &src[..src
+            .find(
+                "#[cfg(test)]
+mod tests",
+            )
+            .unwrap()];
+        for b in banned {
+            assert!(!prod.contains(b), "còn dấu vết chế độ lưới nhẹ: {b}");
+        }
+        // Dương: mọi lần mở đều là kích thước Bảng đầy đủ.
+        let mut st = TrayEmojiState::default();
+        st.open_browser();
+        assert_eq!(st.popup_size(), (BROWSER_WIDTH, BROWSER_HEIGHT));
+        assert_eq!(
+            st.grid_geometry_pub(),
+            (BROWSER_COLS, BROWSER_ROWS, BROWSER_WIDTH, BROWSER_HEIGHT)
+        );
     }
 
     /// QA-106 (E150) dương: không còn khung chi tiết bên phải — lưới chiếm trọn bề rộng; dòng chú

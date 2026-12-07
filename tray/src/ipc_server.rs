@@ -7,11 +7,9 @@
 //! theo dõi sức khỏe và quản lý watchdog cho tiến trình `textvn-hook.exe`.
 
 use std::collections::VecDeque;
-#[cfg(any(windows, test))]
+#[cfg(test)]
 use std::io::Read;
 use std::io::Write;
-#[cfg(windows)]
-use std::os::windows::io::{AsRawHandle, FromRawHandle};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -37,6 +35,12 @@ use windows::Win32::Security::{PSECURITY_DESCRIPTOR, SECURITY_ATTRIBUTES};
 use windows::Win32::Storage::FileSystem::*;
 #[cfg(windows)]
 use windows::Win32::System::Pipes::*;
+#[cfg(windows)]
+use windows::Win32::System::Threading::{
+    CreateEventW, ResetEvent, SetEvent, WaitForMultipleObjects, INFINITE,
+};
+#[cfg(windows)]
+use windows::Win32::System::IO::{CancelIoEx, GetOverlappedResult, OVERLAPPED};
 
 pub const PIPE_NAME: &str = textvn_ipc::PIPE_NAME;
 
@@ -185,7 +189,7 @@ fn write_frame_to_subscribers(
     const WRITE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
     const MAX_PENDING: usize = 32;
     type SinkSnapshot = (
-        Arc<Mutex<std::fs::File>>,
+        Arc<Mutex<SinkStream>>,
         Arc<AtomicBool>,
         Arc<Mutex<VecDeque<Vec<u8>>>>,
     );
@@ -205,7 +209,7 @@ fn write_frame_to_subscribers(
                 .collect()
         })
         .unwrap_or_default();
-    let mut dead: Vec<Arc<Mutex<std::fs::File>>> = Vec::new();
+    let mut dead: Vec<Arc<Mutex<SinkStream>>> = Vec::new();
     for (stream, busy, pending) in &sinks {
         let start_writer = if let Ok(mut queue) = pending.lock() {
             if queue.len() >= MAX_PENDING {
@@ -269,89 +273,224 @@ fn write_frame_to_subscribers(
     }
 }
 
-/// Trạng thái đọc một khung từ pipe **không bao giờ block vô hạn**.
+/// Trạng thái đọc một khung từ pipe.
 #[cfg(windows)]
 enum PipeFrame {
-    /// Chưa đủ byte — ngủ poll rồi thử lại.
-    Empty,
     Frame(Message),
-    /// Pipe vỡ / dữ liệu hỏng framing.
+    /// Pipe vỡ / dữ liệu hỏng framing / máy chủ dừng.
     Eof,
 }
 
-/// Số byte đang buffer trong pipe, hoặc `None` nếu pipe đã vỡ.
+/// Header đã tới mà payload không tới trong ngần này ⇒ đóng kết nối (không giữ handler vô hạn).
 #[cfg(windows)]
-fn peek_available(reader: &std::fs::File) -> Option<u32> {
-    let mut total = 0u32;
-    let ok = unsafe {
-        PeekNamedPipe(
-            HANDLE(reader.as_raw_handle()),
-            None,
-            0,
-            None,
-            Some(&mut total),
-            None,
-        )
-    };
-    ok.ok().map(|_| total)
+const FRAME_STALL: Duration = Duration::from_secs(5);
+
+/// Handle sự kiện Win32 sở hữu (đóng khi thả).
+#[cfg(windows)]
+pub(crate) struct WinEvent(HANDLE);
+
+// SAFETY: HANDLE sự kiện dùng được từ mọi luồng (Set/Reset/Wait đều an toàn đa luồng).
+#[cfg(windows)]
+unsafe impl Send for WinEvent {}
+#[cfg(windows)]
+unsafe impl Sync for WinEvent {}
+
+#[cfg(windows)]
+impl WinEvent {
+    /// `manual = true`: sự kiện thủ công (giữ trạng thái đã báo tới khi `reset`).
+    fn new(manual: bool) -> Option<Self> {
+        // SAFETY: tạo sự kiện vô danh, không thuộc tính bảo mật.
+        unsafe { CreateEventW(None, manual, false, PCWSTR::null()) }
+            .ok()
+            .map(Self)
+    }
+
+    fn set(&self) {
+        // SAFETY: handle hợp lệ suốt đời `self`.
+        let _ = unsafe { SetEvent(self.0) };
+    }
+
+    fn reset(&self) {
+        // SAFETY: như `set`.
+        let _ = unsafe { ResetEvent(self.0) };
+    }
 }
 
-/// Đọc một khung IPC theo kiểu poll: chỉ gọi `ReadFile` khi `PeekNamedPipe`
-/// xác nhận đủ byte, nên handler không bao giờ giữ read-pending trên pipe —
-/// nhờ đó thread broadcast ghi được song song (xem `write_frame_to_subscribers`).
 #[cfg(windows)]
-fn try_read_pipe_frame(reader: &std::fs::File, running: &AtomicBool) -> PipeFrame {
-    let Some(avail) = peek_available(reader) else {
-        return PipeFrame::Eof;
-    };
-    if avail < 4 {
-        return PipeFrame::Empty;
+impl Drop for WinEvent {
+    fn drop(&mut self) {
+        // SAFETY: handle do `CreateEventW` cấp, đóng đúng một lần.
+        let _ = unsafe { CloseHandle(self.0) };
+    }
+}
+
+/// Handle named pipe (mở với `FILE_FLAG_OVERLAPPED`) dùng chung giữa đầu đọc và đầu ghi;
+/// đóng khi bản sao cuối bị thả.
+#[cfg(windows)]
+pub(crate) struct PipeHandle(HANDLE);
+
+// SAFETY: Read/WriteFile overlapped trên cùng handle từ nhiều luồng là cách dùng chuẩn của
+// Win32 (mỗi lời gọi có OVERLAPPED + sự kiện riêng).
+#[cfg(windows)]
+unsafe impl Send for PipeHandle {}
+#[cfg(windows)]
+unsafe impl Sync for PipeHandle {}
+
+#[cfg(windows)]
+impl Drop for PipeHandle {
+    fn drop(&mut self) {
+        // SAFETY: handle do `CreateNamedPipeW` cấp, đóng đúng một lần.
+        let _ = unsafe { CloseHandle(self.0) };
+    }
+}
+
+/// Kết quả một lần chờ đọc.
+#[cfg(windows)]
+enum ReadWait {
+    Data(usize),
+    /// Pipe đóng/vỡ, máy chủ dừng, hoặc quá hạn.
+    Over,
+}
+
+/// Đầu đọc của một client: **chờ theo sự kiện** (overlapped I/O + `WaitForMultipleObjects`),
+/// không thăm dò. Khi rảnh luồng ngủ trong kernel, CPU = 0 (mục tiêu PLAN; AUDIT-108 mục B).
+///
+/// Handle mở overlapped nên một lần đọc đang chờ KHÔNG chặn lần ghi của luồng broadcast —
+/// bẫy deadlock của handle đồng bộ (đọc pending serialize mọi `WriteFile`) không còn, và
+/// không cần `PeekNamedPipe` canh trước nữa.
+#[cfg(windows)]
+struct PipeReader {
+    pipe: Arc<PipeHandle>,
+    event: WinEvent,
+    stop: Arc<WinEvent>,
+}
+
+#[cfg(windows)]
+impl PipeReader {
+    fn read_some(&self, buf: &mut [u8], timeout_ms: u32) -> ReadWait {
+        if buf.is_empty() {
+            return ReadWait::Data(0);
+        }
+        let mut ov = OVERLAPPED {
+            hEvent: self.event.0,
+            ..Default::default()
+        };
+        // SAFETY: `buf` và `ov` sống tới khi thao tác kết thúc (hoàn tất hoặc đã huỷ + đợi bên dưới).
+        let started = unsafe { ReadFile(self.pipe.0, Some(buf), None, Some(&mut ov)) };
+        if let Err(e) = started {
+            if e.code() != ERROR_IO_PENDING.to_hresult() {
+                return ReadWait::Over;
+            }
+            let handles = [self.event.0, self.stop.0];
+            // SAFETY: hai handle hợp lệ suốt lời gọi.
+            let waited = unsafe { WaitForMultipleObjects(&handles, false, timeout_ms) };
+            if waited != WAIT_OBJECT_0 {
+                // Dừng máy chủ hoặc quá hạn: huỷ rồi đợi thao tác trả (ov nằm trên stack).
+                // SAFETY: huỷ đúng thao tác của `ov`; đợi hoàn tất trước khi `ov`/`buf` hết sống.
+                unsafe {
+                    let _ = CancelIoEx(self.pipe.0, Some(&ov));
+                    let mut n = 0u32;
+                    let _ = GetOverlappedResult(self.pipe.0, &ov, &mut n, true);
+                }
+                return ReadWait::Over;
+            }
+        }
+        let mut n = 0u32;
+        // SAFETY: thao tác đã hoàn tất (sự kiện báo hoặc đồng bộ xong).
+        match unsafe { GetOverlappedResult(self.pipe.0, &ov, &mut n, false) } {
+            Ok(()) if n > 0 => ReadWait::Data(n as usize),
+            _ => ReadWait::Over,
+        }
     }
 
-    // 4 byte length đã có sẵn → read_exact trả về ngay, không pending.
-    let mut conn = reader;
-    let mut len_buf = [0u8; 4];
-    if conn.read_exact(&mut len_buf).is_err() {
-        return PipeFrame::Eof;
-    }
-    let length = u32::from_le_bytes(len_buf) as usize;
-    if length == 0 || length > MAX_FRAME_BYTES {
-        return PipeFrame::Eof;
+    /// Đọc đủ `buf` trước `deadline`.
+    fn fill(&self, mut buf: &mut [u8], deadline: Instant) -> bool {
+        while !buf.is_empty() {
+            let left = deadline.saturating_duration_since(Instant::now());
+            if left.is_zero() {
+                return false;
+            }
+            let ms = left.as_millis().clamp(1, u128::from(u32::MAX - 1)) as u32;
+            match self.read_some(buf, ms) {
+                ReadWait::Data(n) => buf = &mut buf[n..],
+                ReadWait::Over => return false,
+            }
+        }
+        true
     }
 
-    // Payload chưa đủ: poll tiếp mà KHÔNG giữ read pending. Client gửi header
-    // rồi ngừng cũng phải bị đóng, không giữ một handler thread vô hạn.
-    let deadline = Instant::now() + Duration::from_secs(5);
-    loop {
-        if !running.load(Ordering::Acquire) {
-            return PipeFrame::Eof;
-        }
-        if Instant::now() >= deadline {
-            return PipeFrame::Eof;
-        }
-        let Some(avail) = peek_available(reader) else {
+    /// Đọc một khung. Byte đầu tiên chờ VÔ HẠN (tới khi client gửi, pipe vỡ hoặc máy chủ dừng);
+    /// phần còn lại của khung phải về trong `FRAME_STALL`.
+    fn read_frame(&self) -> PipeFrame {
+        let mut len_buf = [0u8; 4];
+        let ReadWait::Data(got) = self.read_some(&mut len_buf, INFINITE) else {
             return PipeFrame::Eof;
         };
-        if avail as usize >= length {
-            break;
+        let deadline = Instant::now() + FRAME_STALL;
+        if !self.fill(&mut len_buf[got..], deadline) {
+            return PipeFrame::Eof;
         }
-        std::thread::sleep(Duration::from_millis(5));
-    }
-
-    let mut frame = vec![0u8; 4 + length];
-    frame[..4].copy_from_slice(&len_buf);
-    if conn.read_exact(&mut frame[4..]).is_err() {
-        return PipeFrame::Eof;
-    }
-    match decode_exact_frame(&frame) {
-        Ok(m) => PipeFrame::Frame(m),
-        Err(_) => PipeFrame::Eof,
+        let length = u32::from_le_bytes(len_buf) as usize;
+        if length == 0 || length > MAX_FRAME_BYTES {
+            return PipeFrame::Eof;
+        }
+        let mut frame = vec![0u8; 4 + length];
+        frame[..4].copy_from_slice(&len_buf);
+        if !self.fill(&mut frame[4..], deadline) {
+            return PipeFrame::Eof;
+        }
+        match decode_exact_frame(&frame) {
+            Ok(m) => PipeFrame::Frame(m),
+            Err(_) => PipeFrame::Eof,
+        }
     }
 }
+
+/// Đầu ghi của một client (overlapped, sự kiện riêng; luôn dùng dưới `Mutex` nên một lần một ghi).
+#[cfg(windows)]
+pub(crate) struct PipeWriter {
+    pipe: Arc<PipeHandle>,
+    event: WinEvent,
+}
+
+#[cfg(windows)]
+impl Write for PipeWriter {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        if buf.is_empty() {
+            return Ok(0);
+        }
+        let mut ov = OVERLAPPED {
+            hEvent: self.event.0,
+            ..Default::default()
+        };
+        // SAFETY: `buf` và `ov` sống tới khi ghi xong (đợi bên dưới).
+        let started = unsafe { WriteFile(self.pipe.0, Some(buf), None, Some(&mut ov)) };
+        if let Err(e) = started {
+            if e.code() != ERROR_IO_PENDING.to_hresult() {
+                return Err(std::io::Error::other(e));
+            }
+        }
+        let mut n = 0u32;
+        // SAFETY: đợi tới khi hoàn tất rồi mới trả (ov nằm trên stack).
+        unsafe { GetOverlappedResult(self.pipe.0, &ov, &mut n, true) }
+            .map_err(std::io::Error::other)?;
+        Ok(n as usize)
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+/// Kiểu đầu ghi dùng cho danh sách subscriber.
+#[cfg(windows)]
+type SinkStream = PipeWriter;
+#[cfg(not(windows))]
+type SinkStream = std::fs::File;
 
 /// Kênh gửi message broadcast tới một client đã Subscribe.
 struct ClientSink {
-    stream: Arc<Mutex<std::fs::File>>,
+    stream: Arc<Mutex<SinkStream>>,
     write_busy: Arc<AtomicBool>,
     pending: Arc<Mutex<VecDeque<Vec<u8>>>>,
     /// R2-26: client sandbox chỉ nhận StateUpdate của khoá nó được thấy.
@@ -370,6 +509,9 @@ pub struct IpcServer {
     sandbox_denied: AtomicU32,
     /// R2-26: số kết nối pipe sandbox đang mở (trần `SANDBOX_MAX_CONNECTIONS`).
     sandbox_active: AtomicU32,
+    /// Báo cho mọi luồng đang chờ pipe (accept + từng client) thức dậy để thoát khi `stop()`.
+    #[cfg(windows)]
+    stop_event: Arc<WinEvent>,
     /// Mỗi tên một vòng accept riêng; subscriber + broadcast dùng chung. `true` = pipe sandbox.
     #[cfg_attr(not(windows), allow(dead_code))]
     pipes: Vec<(String, bool)>,
@@ -415,6 +557,10 @@ impl IpcServer {
             hook_pid: AtomicU32::new(0),
             sandbox_denied: AtomicU32::new(0),
             sandbox_active: AtomicU32::new(0),
+            #[cfg(windows)]
+            stop_event: Arc::new(
+                WinEvent::new(true).expect("CreateEventW (stop) không được thất bại"),
+            ),
             pipes: pipes.to_vec(),
         })
     }
@@ -451,6 +597,9 @@ impl IpcServer {
         // mutex. The server thread observes this flag; process teardown closes
         // its pending pipe handle without blocking the UI thread.
         self.running.store(false, Ordering::SeqCst);
+        // Đánh thức mọi luồng đang chờ pipe (vòng accept + từng client): chờ theo sự kiện, không thăm dò.
+        #[cfg(windows)]
+        self.stop_event.set();
     }
 
     /// Broadcast thông báo cấu hình thay đổi tới toàn bộ client đang Subscribe (P0-3 §4).
@@ -514,6 +663,7 @@ impl IpcServer {
         if self.running.swap(true, Ordering::SeqCst) {
             return;
         }
+        self.stop_event.reset();
 
         for (pipe_name, sandbox) in &self.pipes {
             let this = self.clone();
@@ -529,6 +679,10 @@ impl IpcServer {
     fn server_accept_loop(self: Arc<Self>, pipe_name: &str, sandbox: bool) {
         let pipe_name_wide: Vec<u16> = pipe_name.encode_utf16().chain(Some(0)).collect();
         let mut create_failures: u32 = 0;
+        // Sự kiện cho ConnectNamedPipe overlapped; dùng lại cho mọi lần accept của vòng này.
+        let Some(connect_event) = WinEvent::new(false) else {
+            return;
+        };
 
         while self.running.load(Ordering::Acquire) {
             // SEC-05 (audit 2026-10-04): pipe KHÔNG có DACL = mọi user đăng nhập
@@ -542,7 +696,8 @@ impl IpcServer {
             let handle = unsafe {
                 CreateNamedPipeW(
                     PCWSTR(pipe_name_wide.as_ptr()),
-                    PIPE_ACCESS_DUPLEX,
+                    // OVERLAPPED: đọc/ghi chờ theo sự kiện, không thăm dò (AUDIT-108 mục B).
+                    PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED,
                     // Chỉ phục vụ client cục bộ (TSF/Hook/CLI cùng máy).
                     PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS,
                     PIPE_UNLIMITED_INSTANCES,
@@ -569,26 +724,60 @@ impl IpcServer {
             }
             create_failures = 0;
 
-            // SAFETY: Đợi client kết nối
-            let connected = unsafe { ConnectNamedPipe(handle, None) };
+            // Đợi client kết nối theo sự kiện (không thăm dò); `stop()` đánh thức bằng `stop_event`.
+            let mut ov = OVERLAPPED {
+                hEvent: connect_event.0,
+                ..Default::default()
+            };
+            // SAFETY: `ov` sống tới khi thao tác kết thúc (hoàn tất hoặc đã huỷ + đợi bên dưới).
+            let started = unsafe { ConnectNamedPipe(handle, Some(&mut ov)) };
+            let connected = match started {
+                Ok(()) => true,
+                Err(e) if e.code() == ERROR_PIPE_CONNECTED.to_hresult() => true,
+                Err(e) if e.code() == ERROR_IO_PENDING.to_hresult() => {
+                    let handles = [connect_event.0, self.stop_event.0];
+                    // SAFETY: hai handle hợp lệ suốt lời gọi.
+                    let waited = unsafe { WaitForMultipleObjects(&handles, false, INFINITE) };
+                    if waited == WAIT_OBJECT_0 {
+                        true
+                    } else {
+                        // SAFETY: huỷ đúng thao tác của `ov` rồi đợi nó trả trước khi `ov` hết sống.
+                        unsafe {
+                            let _ = CancelIoEx(handle, Some(&ov));
+                            let mut n = 0u32;
+                            let _ = GetOverlappedResult(handle, &ov, &mut n, true);
+                        }
+                        false
+                    }
+                }
+                Err(_) => false,
+            };
             if !self.running.load(Ordering::Acquire) {
                 let _ = unsafe { CloseHandle(handle) };
                 break;
             }
-            if connected.is_ok() || unsafe { GetLastError() } == ERROR_PIPE_CONNECTED {
+            if connected {
                 let Some(peer_pid) = connected_client_pid(handle) else {
                     let _ = unsafe { CloseHandle(handle) };
                     continue;
                 };
-                let reader = unsafe { std::fs::File::from_raw_handle(handle.0 as _) };
-                // Một client đọc thường chờ vô hạn trong `read_exact`. Writer phải
-                // là handle riêng để broadcast Shutdown/StateUpdate không bị giữ
-                // mutex bởi reader và làm treo UI thread lúc thoát ứng dụng.
-                let writer = match reader.try_clone() {
-                    Ok(file) => file,
-                    Err(_) => continue,
+                // Đầu đọc và đầu ghi dùng chung một handle overlapped (mỗi bên một sự kiện): lần đọc
+                // đang chờ không chặn broadcast Shutdown/StateUpdate ghi từ luồng khác.
+                let pipe = Arc::new(PipeHandle(handle));
+                let (Some(read_event), Some(write_event)) =
+                    (WinEvent::new(false), WinEvent::new(false))
+                else {
+                    continue;
                 };
-                let stream = Arc::new(Mutex::new(writer));
+                let reader = PipeReader {
+                    pipe: pipe.clone(),
+                    event: read_event,
+                    stop: self.stop_event.clone(),
+                };
+                let stream = Arc::new(Mutex::new(PipeWriter {
+                    pipe,
+                    event: write_event,
+                }));
 
                 // R2-26: trần kết nối sandbox — quá trần thì đóng ngay (không thread mới).
                 if sandbox
@@ -620,8 +809,8 @@ impl IpcServer {
     #[cfg(windows)]
     fn handle_client_connection(
         &self,
-        reader: std::fs::File,
-        stream: Arc<Mutex<std::fs::File>>,
+        reader: PipeReader,
+        stream: Arc<Mutex<SinkStream>>,
         peer_pid: u32,
         sandbox: bool,
     ) {
@@ -635,29 +824,18 @@ impl IpcServer {
             Visibility::All
         };
         let mut budget = FrameBudget::new(Instant::now());
-        // Mỗi process có TIP giữ MỘT kết nối suốt đời; poll cố định 10 ms nhân với
-        // vài chục app là hàng nghìn lần đánh thức CPU mỗi giây khi không ai gõ.
-        // Client gần như chỉ gửi lúc kết nối/toggle → giãn dần tới `CLIENT_POLL_MAX` khi rảnh.
-        let mut poll = CLIENT_POLL_MIN;
 
         loop {
             if !self.running.load(Ordering::Acquire) {
                 break;
             }
 
-            // Đọc poll-gated: không bao giờ block vô hạn với read-pending trên
-            // pipe (read-pending serialize chặn broadcast write → hook mồ côi).
-            let mut msg = match try_read_pipe_frame(&reader, &self.running) {
-                PipeFrame::Empty => {
-                    std::thread::sleep(poll);
-                    poll = (poll * 2).min(CLIENT_POLL_MAX);
-                    continue;
-                }
+            // Chờ theo sự kiện: luồng ngủ trong kernel tới khi client gửi, pipe vỡ hoặc `stop()`.
+            // Mỗi process có TIP giữ MỘT kết nối suốt đời, nên thăm dò (dù thưa) là CPU đánh thức
+            // vô ích khi không ai gõ (AUDIT-108 mục B).
+            let mut msg = match reader.read_frame() {
                 PipeFrame::Eof => break,
-                PipeFrame::Frame(m) => {
-                    poll = CLIENT_POLL_MIN;
-                    m
-                }
+                PipeFrame::Frame(m) => m,
             };
 
             // R2-26: pipe sandbox — bất kỳ ứng dụng Store nào của người dùng cũng nối được, nên
@@ -899,14 +1077,6 @@ impl IpcServer {
         }
     }
 }
-
-/// Nhịp thăm dò pipe của một client khi vừa có tin nhắn (phản hồi nhanh lúc đang dùng).
-pub const CLIENT_POLL_MIN: Duration = Duration::from_millis(10);
-/// AUDIT-108: trần nhịp thăm dò khi rảnh. Mỗi app có TIP giữ một kết nối ⇒ 30 app × 10 lần/s
-/// (100 ms) = 300 lần đánh thức CPU mỗi giây không ai gõ (đo khay 0.2.106: 0,39 % một lõi khi
-/// rảnh). 250 ms giảm 2,5×; độ trễ tệ nhất để khay thấy Ctrl+Shift từ app là 0,25 s. Hết hẳn
-/// thăm dò cần overlapped I/O (đề xuất trong báo cáo AUDIT-108).
-pub const CLIENT_POLL_MAX: Duration = Duration::from_millis(250);
 
 /// AUDIT-108: độ trễ trước lần tạo lại pipe thứ `failures + 1` — 50 ms nhân đôi, trần 30 s.
 /// Lần lỗi đầu vẫn nhanh (pipe vừa bị đóng), lỗi kéo dài (tên do phiên khác giữ) không đánh thức CPU.
@@ -1348,17 +1518,202 @@ mod tests {
         assert_eq!(create_retry_delay(u32::MAX), Duration::from_secs(30));
     }
 
-    /// AUDIT-108: nhịp thăm dò client — nhanh khi có tin, giãn khi rảnh nhưng không quá 250 ms
-    /// (biểu tượng V/E ở khay vẫn cập nhật trong 0,25 s).
-    #[test]
-    fn audit108_nhip_tham_do_client_khi_ranh() {
-        assert_eq!(CLIENT_POLL_MIN, Duration::from_millis(10));
-        assert!(CLIENT_POLL_MAX >= Duration::from_millis(250));
-        assert!(CLIENT_POLL_MAX <= Duration::from_millis(250));
-        let mut p = CLIENT_POLL_MIN;
-        for _ in 0..10 {
-            p = (p * 2).min(CLIENT_POLL_MAX);
+    /// Mở một client đồng bộ tới `pipe` (thử lại tới 1 s) và gửi một khung.
+    #[cfg(windows)]
+    fn test_client(pipe: &str) -> std::fs::File {
+        for _ in 0..40 {
+            if let Ok(f) = textvn_ipc::pipe_client_options().open(pipe) {
+                return f;
+            }
+            std::thread::sleep(Duration::from_millis(25));
         }
-        assert_eq!(p, CLIENT_POLL_MAX);
+        panic!("không nối được pipe {pipe}");
+    }
+
+    #[cfg(windows)]
+    fn send_frame(file: &mut std::fs::File, msg: &Message) {
+        use std::io::Write as _;
+        file.write_all(&encode_frame(msg).unwrap()).unwrap();
+        file.flush().unwrap();
+    }
+
+    /// AUDIT-108 mục B (dương): chờ theo sự kiện, không thăm dò — client im lặng lâu rồi gửi vẫn
+    /// được phục vụ NGAY (không còn nhịp 250 ms), và nhiều khung liên tiếp đều được trả lời.
+    #[test]
+    #[cfg(windows)]
+    fn event_wait_serves_after_long_idle_without_poll_delay() {
+        let pipe = test_pipe_name("evidle");
+        let dir = std::env::temp_dir().join(format!("textvn_evidle_{}", std::process::id()));
+        let server = IpcServer::with_pipe_name(SvcManager::new(Some(dir.clone())), &pipe);
+        server.start();
+        let mut c = test_client(&pipe);
+        send_frame(&mut c, &Message::Ping);
+        assert!(matches!(read_message(&mut c), Ok(Message::Pong { .. })));
+        std::thread::sleep(Duration::from_millis(800)); // rảnh: luồng handler ngủ trong kernel
+        for _ in 0..5 {
+            let t = Instant::now();
+            send_frame(&mut c, &Message::Ping);
+            assert!(matches!(read_message(&mut c), Ok(Message::Pong { .. })));
+            assert!(
+                t.elapsed() < Duration::from_millis(150),
+                "phản hồi sau rảnh phải tức thì, đo {:?}",
+                t.elapsed()
+            );
+        }
+        server.stop();
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// (biên) Một khung dài hơn buffer một lần đọc + khung gửi từng mảnh (2 byte rồi phần còn lại)
+    /// vẫn ghép đúng — chờ sự kiện không được làm mất khung bị chia.
+    #[test]
+    #[cfg(windows)]
+    fn event_wait_reassembles_split_frames() {
+        use std::io::Write as _;
+        let pipe = test_pipe_name("evsplit");
+        let dir = std::env::temp_dir().join(format!("textvn_evsplit_{}", std::process::id()));
+        let server = IpcServer::with_pipe_name(SvcManager::new(Some(dir.clone())), &pipe);
+        server.start();
+        let mut c = test_client(&pipe);
+        let frame = encode_frame(&Message::Ping).unwrap();
+        c.write_all(&frame[..2]).unwrap();
+        c.flush().unwrap();
+        std::thread::sleep(Duration::from_millis(200));
+        c.write_all(&frame[2..frame.len() - 1]).unwrap();
+        c.flush().unwrap();
+        std::thread::sleep(Duration::from_millis(200));
+        c.write_all(&frame[frame.len() - 1..]).unwrap();
+        c.flush().unwrap();
+        assert!(matches!(read_message(&mut c), Ok(Message::Pong { .. })));
+        server.stop();
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// (âm) Header gửi rồi ngừng: handler đóng kết nối sau `FRAME_STALL` thay vì giữ luồng vô hạn;
+    /// khung quá cỡ cũng bị đóng ngay.
+    #[test]
+    #[cfg(windows)]
+    fn event_wait_closes_stalled_and_oversized_frames() {
+        use std::io::Write as _;
+        let pipe = test_pipe_name("evstall");
+        let dir = std::env::temp_dir().join(format!("textvn_evstall_{}", std::process::id()));
+        let server = IpcServer::with_pipe_name(SvcManager::new(Some(dir.clone())), &pipe);
+        server.start();
+
+        // Quá cỡ: đóng ngay.
+        let mut big = test_client(&pipe);
+        big.write_all(&u32::MAX.to_le_bytes()).unwrap();
+        big.flush().unwrap();
+        assert!(read_message(&mut big).is_err(), "khung quá cỡ phải bị đóng");
+
+        // Header cho 100 byte nhưng không gửi payload.
+        let mut stalled = test_client(&pipe);
+        stalled.write_all(&100u32.to_le_bytes()).unwrap();
+        stalled.flush().unwrap();
+        let t = Instant::now();
+        assert!(
+            read_message(&mut stalled).is_err(),
+            "khung treo phải bị đóng"
+        );
+        let waited = t.elapsed();
+        assert!(
+            waited >= FRAME_STALL - Duration::from_millis(500)
+                && waited < FRAME_STALL + Duration::from_secs(3),
+            "đóng sau ~{FRAME_STALL:?}, đo {waited:?}"
+        );
+        server.stop();
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// (biên) `stop()` đánh thức handler đang chờ vô hạn: client còn nối mà luồng vẫn thoát
+    /// (`active_clients` về 0) và pipe đóng — trước đây phải đợi nhịp thăm dò.
+    #[test]
+    #[cfg(windows)]
+    fn event_wait_stop_wakes_idle_handlers() {
+        let pipe = test_pipe_name("evstop");
+        let dir = std::env::temp_dir().join(format!("textvn_evstop_{}", std::process::id()));
+        let server = IpcServer::with_pipe_name(SvcManager::new(Some(dir.clone())), &pipe);
+        server.start();
+        let mut a = test_client(&pipe);
+        let mut b = test_client(&pipe);
+        for c in [&mut a, &mut b] {
+            send_frame(c, &Message::Ping);
+            assert!(matches!(read_message(c), Ok(Message::Pong { .. })));
+        }
+        assert_eq!(server.active_clients(), 2);
+        server.stop();
+        let t = Instant::now();
+        while server.active_clients() != 0 && t.elapsed() < Duration::from_secs(2) {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        assert_eq!(
+            server.active_clients(),
+            0,
+            "stop() phải đánh thức mọi handler"
+        );
+        assert!(read_message(&mut a).is_err(), "pipe phải đóng sau stop");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// (âm) Client đóng kết nối: handler thoát ngay (không treo chờ), `active_clients` về 0.
+    #[test]
+    #[cfg(windows)]
+    fn event_wait_client_close_releases_handler() {
+        let pipe = test_pipe_name("evclose");
+        let dir = std::env::temp_dir().join(format!("textvn_evclose_{}", std::process::id()));
+        let server = IpcServer::with_pipe_name(SvcManager::new(Some(dir.clone())), &pipe);
+        server.start();
+        let mut c = test_client(&pipe);
+        send_frame(&mut c, &Message::Ping);
+        assert!(matches!(read_message(&mut c), Ok(Message::Pong { .. })));
+        assert_eq!(server.active_clients(), 1);
+        drop(c);
+        let t = Instant::now();
+        while server.active_clients() != 0 && t.elapsed() < Duration::from_secs(2) {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        assert_eq!(server.active_clients(), 0);
+        server.stop();
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Đo thủ công (chạy riêng: `cargo test -p textvn-tray event_wait_idle_cpu -- --ignored
+    /// --nocapture`): 30 client rảnh trong 3 giây ⇒ CPU tiến trình gần 0 (trước: ~0,4 % một lõi).
+    #[test]
+    #[cfg(windows)]
+    #[ignore = "đo CPU cần chạy một mình"]
+    fn event_wait_idle_cpu() {
+        use windows::Win32::System::Threading::{GetCurrentProcess, GetProcessTimes};
+        fn cpu_100ns() -> u64 {
+            let (mut c, mut e, mut k, mut u) = (
+                windows::Win32::Foundation::FILETIME::default(),
+                windows::Win32::Foundation::FILETIME::default(),
+                windows::Win32::Foundation::FILETIME::default(),
+                windows::Win32::Foundation::FILETIME::default(),
+            );
+            unsafe { GetProcessTimes(GetCurrentProcess(), &mut c, &mut e, &mut k, &mut u) }
+                .unwrap();
+            let f = |t: windows::Win32::Foundation::FILETIME| {
+                (u64::from(t.dwHighDateTime) << 32) | u64::from(t.dwLowDateTime)
+            };
+            f(k) + f(u)
+        }
+        let pipe = test_pipe_name("evcpu");
+        let dir = std::env::temp_dir().join(format!("textvn_evcpu_{}", std::process::id()));
+        let server = IpcServer::with_pipe_name(SvcManager::new(Some(dir.clone())), &pipe);
+        server.start();
+        let mut clients: Vec<_> = (0..30).map(|_| test_client(&pipe)).collect();
+        for c in &mut clients {
+            send_frame(c, &Message::Ping);
+            assert!(matches!(read_message(c), Ok(Message::Pong { .. })));
+        }
+        std::thread::sleep(Duration::from_millis(300));
+        let before = cpu_100ns();
+        std::thread::sleep(Duration::from_secs(3));
+        let used_ms = (cpu_100ns() - before) / 10_000;
+        println!("CPU tiến trình khi 30 client rảnh 3 s: {used_ms} ms");
+        assert!(used_ms < 15, "rảnh phải ≈ 0 CPU, đo {used_ms} ms/3 s");
+        server.stop();
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
