@@ -123,11 +123,15 @@ impl ITfKeyEventSink_Impl for KeySink_Impl {
             trace_key(&self.shared, "down", vk, "confirm");
             return Ok(true.into());
         }
-        let deferred = self
+        let test_deferred = self
             .shared
             .deferred_replay
             .take()
             .filter(|event| event.matches_vk(vk));
+        // E170: Chrome/Edge/Electron chỉ gọi `OnKeyDown` (không có pha test) ⇒ quyết định ở đây, TRƯỚC khi
+        // `handle_key` chốt từ (sau đó không còn "đang soạn").
+        let deferred = test_deferred
+            .or_else(|| guarded_option(|| chromium_enter_defer(&self.shared, vk, lparam)));
         // Giữ reference trước khi `handle_key` nhận ownership Ref của callback;
         // nhánh deferred cần nó để commit dự phòng nếu edit session không chạy.
         let fallback_ctx = pic.ok().ok();
@@ -143,8 +147,14 @@ impl ITfKeyEventSink_Impl for KeySink_Impl {
                 return Ok(true.into());
             }
             // Nếu lock/session đã fail sau test TRUE, vẫn đóng composition
-            // trước khi replay; CUAS không còn đường nào tự trả phím gốc.
-            end_composition(&self.shared, fallback_ctx);
+            // trước khi replay; CUAS không còn đường nào tự trả phím gốc. Nếu chỉ
+            // OnKeyDown giữ lại (Chromium, test_deferred == None) mà phải chốt bất
+            // đồng bộ thì để phím đi thẳng, tránh replay vượt trước commit bất đồng bộ.
+            let closed_sync = end_composition(&self.shared, fallback_ctx);
+            if !closed_sync && test_deferred.is_none() {
+                trace_key(&self.shared, "down", vk, "async-end");
+                return Ok(false.into());
+            }
             if guarded(|| crate::replay::schedule(event)) {
                 trace_key(&self.shared, "down", vk, "replayed");
             } else {
@@ -338,7 +348,7 @@ fn defer_to_key_down(
         .map(|st| st.dwStaticFlags & TF_SS_TRANSITORY != 0)
         .unwrap_or(false);
     if !transitory {
-        return None;
+        return chromium_enter_defer(shared, vk, lparam);
     }
     let mods = active_modifiers();
     if mods & (MOD_ALT | MOD_SUPER) != 0 {
@@ -350,6 +360,29 @@ fn defer_to_key_down(
             KeyKind::Enter | KeyKind::Tab | KeyKind::Other
         );
     needs_replay
+        .then(|| crate::replay::prepare(vk, lparam))
+        .flatten()
+}
+
+/// E170: Enter / Shift+Enter / Ctrl+Enter khi đang soạn trong trình duyệt/Electron (Chromium).
+/// Nếu TIP trả `FALSE` trực tiếp trong `OnKeyDown` sau khi chốt composition, `WM_KEYDOWN(VK_RETURN)` vẫn
+/// mang trạng thái đang soạn (`isComposing=true` / `keyCode=229`) nên ô chat (Zalo, Teams, Slack, web)
+/// bỏ qua lần Enter đầu. TIP ăn Enter, chốt từ đồng bộ trong `handle_key`, rồi xếp phím gốc qua
+/// [`crate::replay::prepare`] (`HOPS = 3` thông điệp posted, 0 ms timer — giữ nguyên thứ tự phím và
+/// trạng thái Shift/Ctrl ngay cả khi người dùng nhả Shift hoặc gõ tiếp ngay). `deferred_key_disposition`
+/// vẫn chặn replay khi session/overlay đã ăn Enter (`eaten = true`).
+#[cfg(windows)]
+fn chromium_enter_defer(
+    shared: &TsfShared,
+    vk: u32,
+    lparam: LPARAM,
+) -> Option<crate::replay::DeferredReplay> {
+    if !shared.is_composing() || vk != vkc::RETURN {
+        return None;
+    }
+    let mods = active_modifiers();
+    let (class, root) = focus_window_classes();
+    crate::compose::should_defer_chromium_enter(true, vk, mods, class.as_deref(), root.as_deref())
         .then(|| crate::replay::prepare(vk, lparam))
         .flatten()
 }
@@ -887,35 +920,41 @@ fn handle_key(shared: &Rc<TsfShared>, ctx: Option<&ITfContext>, vk: u32, lparam:
 
 /// Kết thúc composition đang mở (nếu có) — ưu tiên đồng bộ để app nhận phím sau
 /// khi text đã commit (B2); không được thì xin session bất đồng bộ.
+/// Trả `true` nếu không có composition mở hoặc đã đóng **đồng bộ**.
 #[cfg(windows)]
-pub fn end_composition(shared: &TsfShared, fallback_ctx: Option<&ITfContext>) {
+pub fn end_composition(shared: &TsfShared, fallback_ctx: Option<&ITfContext>) -> bool {
     shared.dead_key_armed.set(false);
     hide_assist_overlay(shared);
     shared.ghost.hide();
     let Some(comp) = shared.take_composition() else {
-        return;
+        return true;
     };
     // SAFETY: composition thuộc TIP; context lấy từ chính range của nó.
-    unsafe {
+    let closed_sync = unsafe {
         let ctx = comp
             .GetRange()
             .and_then(|r| r.GetContext())
             .ok()
             .or_else(|| fallback_ctx.cloned());
-        let Some(ctx) = ctx else {
-            shared.reset_engine();
-            return;
-        };
-        let session: ITfEditSession = EndCompositionSession::new(comp).into();
-        let sync = ctx.RequestEditSession(shared.tid, &session, TF_ES_SYNC | TF_ES_READWRITE);
-        if !matches!(sync, Ok(code) if code.is_ok()) {
-            let async_res =
-                ctx.RequestEditSession(shared.tid, &session, TF_ES_ASYNCDONTCARE | TF_ES_READWRITE);
-            if !matches!(async_res, Ok(code) if code.is_ok()) {
-                shared.reset_engine();
+        if let Some(ctx) = ctx {
+            let session: ITfEditSession = EndCompositionSession::new(comp).into();
+            let sync = ctx.RequestEditSession(shared.tid, &session, TF_ES_SYNC | TF_ES_READWRITE);
+            if matches!(sync, Ok(code) if code.is_ok()) {
+                true
+            } else {
+                let _ = ctx.RequestEditSession(
+                    shared.tid,
+                    &session,
+                    TF_ES_ASYNCDONTCARE | TF_ES_READWRITE,
+                );
+                false
             }
+        } else {
+            false
         }
-    }
+    };
+    shared.reset_engine();
+    closed_sync
 }
 
 /// Giá trị compartment kiểu số của một `ITfCompartmentMgr` (`None` = không đọc được / chưa đặt).
