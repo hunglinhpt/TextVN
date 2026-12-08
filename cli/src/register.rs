@@ -474,14 +474,45 @@ pub fn user_hive_profile_key(sid: &str) -> String {
 /// lúc không có quyền ghi PendingFileRenameOperations). R2-115: Windows khuyến nghị lệnh
 /// RunOnce ≤ 260 ký tự (R2-94, `uninstall.ps1` cùng luật) — dài hơn → `None`, caller báo
 /// "không hẹn được" thay vì "đã hẹn xoá". `rmdir` không `/s`: chỉ xoá thư mục rỗng.
+/// E179: từ chối đường dẫn rỗng hoặc chứa ký tự đặc biệt `cmd.exe` (`"`, `%`, `&`, `|`, `<`, `>`, `^`, `\r`, `\n`, `\0`).
 #[cfg_attr(not(windows), allow(dead_code))]
 pub fn runonce_cleanup_command(path: &str, is_dir: bool) -> Option<String> {
+    if path.is_empty()
+        || path.chars().any(|c| {
+            matches!(
+                c,
+                '"' | '%' | '&' | '|' | '<' | '>' | '^' | '\r' | '\n' | '\0'
+            )
+        })
+    {
+        return None;
+    }
     let cmd = if is_dir {
         format!("cmd.exe /c rmdir \"{path}\"")
     } else {
         format!("cmd.exe /c del /f /q \"{path}\"")
     };
     (cmd.encode_utf16().count() <= 260).then_some(cmd)
+}
+
+/// E177: có cần gọi `ActivateProfile` không — bỏ qua chỉ khi TextVN đang active VÀ khớp `--lang` yêu cầu (nếu có).
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn active_profile_satisfies(active_lang: Option<u16>, preferred: Option<u16>) -> bool {
+    match (active_lang, preferred) {
+        (Some(cur), Some(want)) => cur == want,
+        (Some(_), None) => true,
+        (None, _) => false,
+    }
+}
+
+/// E177: thứ tự ngôn ngữ dự phòng cho `ActivateLanguageProfile` — ưu tiên `--lang` nếu truyền.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn fallback_lang_order(preferred: Option<u16>) -> [u16; 2] {
+    if preferred == Some(LANGID_EN) {
+        [LANGID_EN, LANGID_VI]
+    } else {
+        [LANGID_VI, LANGID_EN]
+    }
 }
 
 /// E65: trên Windows 11 Enterprise 23H2 không có gói ngôn ngữ `vi-VN` hoặc
@@ -1358,7 +1389,7 @@ mod win_impl {
         // (blind-call ActivateProfile trên profile đang chọn trả E_FAIL — bắt
         // thật máy chủ repo 2026-10-03). Phân biệt `active` vs `enabled`: user
         // có thể đang chọn bàn phím khác trong Win+Space — khi đó PHẢI activate.
-        if active_profile_is_textvn() {
+        if super::active_profile_satisfies(active_profile_lang(), preferred) {
             say("=== TextVN đã là bộ gõ active cho phiên này. ===");
             return 0;
         }
@@ -1437,7 +1468,7 @@ mod win_impl {
             ) else {
                 return false;
             };
-            for lang in [LANGID_VI, LANGID_EN] {
+            for lang in super::fallback_lang_order(preferred) {
                 match prof.ActivateLanguageProfile(&CLSID_TIP, lang, &PROFILE_GUID) {
                     Ok(()) => {
                         say(&format!("  ActivateLanguageProfile(0x{lang:04X}) → OK"));
@@ -2340,6 +2371,8 @@ mod win_impl {
                 HKEY_LOCAL_MACHINE,
                 r"SOFTWARE\Microsoft\CTF\Assemblies",
             );
+            // Vòng 16 (audit A13) / E177: chỉ dọn hive mọi user khi gỡ phạm vi máy.
+            unregister_cleanup_all_users();
         } else {
             // Máy từng cài phạm vi máy (portable self-heal B7) còn cả cây HKLM:
             // cố dọn best-effort — không admin thì FAIL bình thường và KHÔNG
@@ -2347,8 +2380,6 @@ mod win_impl {
             // elevated hoặc bằng `unregister --scope machine`).
             let _ = delete_tree(HKEY_LOCAL_MACHINE, &clsid_key());
             let _ = delete_tree(HKEY_LOCAL_MACHINE, &ctf_tip_key());
-            // Vòng 16 (audit A13): dọn ghost per-user trong hive mọi user.
-            unregister_cleanup_all_users();
         }
         if !deleted {
             say("WARN: còn key chưa xoá được (xem dòng Registry delete phía trên) — đăng ký cũ có thể vẫn hoạt động");
@@ -3169,5 +3200,44 @@ mod tests {
             .collect();
         assert_eq!(x64_names, vec!["textvn-tsf.dll", "textvn-tsf-x86.dll"]);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// E177 P/N/B: `activate --lang` không bỏ qua khi TextVN đang active sai ngôn ngữ; fallback theo `--lang`.
+    #[test]
+    fn e177_activate_lang_match_and_fallback_order() {
+        assert!(active_profile_satisfies(Some(LANGID_VI), None));
+        assert!(active_profile_satisfies(Some(LANGID_EN), Some(LANGID_EN)));
+        assert!(!active_profile_satisfies(Some(LANGID_VI), Some(LANGID_EN)));
+        assert!(!active_profile_satisfies(None, Some(LANGID_VI)));
+        assert!(!active_profile_satisfies(None, None));
+        assert_eq!(fallback_lang_order(None), [LANGID_VI, LANGID_EN]);
+        assert_eq!(fallback_lang_order(Some(LANGID_VI)), [LANGID_VI, LANGID_EN]);
+        assert_eq!(fallback_lang_order(Some(LANGID_EN)), [LANGID_EN, LANGID_VI]);
+    }
+
+    /// E179 P/N/B: `runonce_cleanup_command` từ chối ký tự đặc biệt `cmd.exe` (`"`, `%`, `&`, `|`, `<`, `>`, `^`, `\n`).
+    #[test]
+    fn e179_runonce_rejects_cmd_metacharacters_and_keeps_normal_paths() {
+        assert_eq!(
+            runonce_cleanup_command(r"C:\Program Files\TextVN\textvn-tsf.dll", false).as_deref(),
+            Some("cmd.exe /c del /f /q \"C:\\Program Files\\TextVN\\textvn-tsf.dll\"")
+        );
+        assert_eq!(
+            runonce_cleanup_command(r"C:\Temp\TextVN", true).as_deref(),
+            Some("cmd.exe /c rmdir \"C:\\Temp\\TextVN\"")
+        );
+        for bad in [
+            "",
+            r#"C:\a"b\c.dll"#,
+            r"C:\%TEMP%\a.dll",
+            r"C:\a&calc.exe",
+            r"C:\a|dir",
+            r"C:\a>out",
+            r"C:\a<in",
+            r"C:\a^b",
+            "C:\\a\nb",
+        ] {
+            assert!(runonce_cleanup_command(bad, false).is_none(), "bad={bad:?}");
+        }
     }
 }

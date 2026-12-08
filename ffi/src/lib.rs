@@ -973,17 +973,23 @@ pub extern "C" fn ime_macro_error_message(
     // SAFETY: caller cấp `cap` byte ghi được tại `out`.
     let buf = unsafe { slice::from_raw_parts_mut(out.cast::<u8>(), cap) };
     buf[0] = 0;
-    let Some(kind) = textvn_config::macro_text::MacroLineErrorKind::from_code(code) else {
-        return IME_ERR_INVALID_ARG;
-    };
-    let msg = kind.entry_message_vi();
-    let bytes = msg.as_bytes();
-    if bytes.len() + 1 > cap || bytes.len() > i32::MAX as usize {
-        return IME_ERR_INVALID_ARG;
+    match guarded(|| {
+        let Some(kind) = textvn_config::macro_text::MacroLineErrorKind::from_code(code) else {
+            return Err(IME_ERR_INVALID_ARG);
+        };
+        let msg = kind.entry_message_vi();
+        let bytes = msg.as_bytes();
+        if bytes.len() + 1 > cap || bytes.len() > i32::MAX as usize {
+            return Err(IME_ERR_INVALID_ARG);
+        }
+        buf[..bytes.len()].copy_from_slice(bytes);
+        buf[bytes.len()] = 0;
+        Ok(bytes.len() as i32)
+    }) {
+        Some(Ok(n)) => n,
+        Some(Err(e)) => e,
+        None => IME_ERR_INTERNAL,
     }
-    buf[..bytes.len()].copy_from_slice(bytes);
-    buf[bytes.len()] = 0;
-    bytes.len() as i32
 }
 
 /// AUDIT-110: ghi `config.json` tại `path` (UTF-8, `path_len` byte) CHỈ với các khoá đổi từ `old_json` sang
@@ -1018,15 +1024,21 @@ pub extern "C" fn ime_config_write_changes(
     ) else {
         return IME_ERR_INVALID_ARG;
     };
-    if serde_json::from_str::<serde_json::Value>(o).is_err()
-        || serde_json::from_str::<serde_json::Value>(n).is_err()
-    {
-        return IME_ERR_INVALID_ARG;
-    }
-    match guarded(|| textvn_config::doc::write_config_changes(std::path::Path::new(p), o, n)) {
+    match guarded(|| {
+        if serde_json::from_str::<serde_json::Value>(o).is_err()
+            || serde_json::from_str::<serde_json::Value>(n).is_err()
+        {
+            return Err(IME_ERR_INVALID_ARG);
+        }
+        match textvn_config::doc::write_config_changes(std::path::Path::new(p), o, n) {
+            Ok(()) => Ok(()),
+            Err(textvn_config::DocError::BadValue) => Err(IME_ERR_CONFIG),
+            Err(_) => Err(IME_ERR_INTERNAL),
+        }
+    }) {
         Some(Ok(())) => IME_OK,
-        Some(Err(textvn_config::DocError::BadValue)) => IME_ERR_CONFIG,
-        _ => IME_ERR_INTERNAL,
+        Some(Err(e)) => e,
+        None => IME_ERR_INTERNAL,
     }
 }
 
@@ -2094,7 +2106,8 @@ pub(crate) fn persist_style_profile(engine: &mut textvn_core::Engine, path: &str
     // `sel_fixes` chỉ xuống đĩa khi tình cờ có từ học được cùng lượt.
     if !drain.contains("\"word\"")
         && !drain.contains("\"from\"")
-        && textvn_config::parse_style_rsi_delta(&drain).sel_fixes == 0
+        && !drain.contains("\"rsi5\"")
+        && textvn_config::parse_style_rsi_delta(&drain).is_zero()
     {
         return true;
     }
@@ -2141,11 +2154,17 @@ pub extern "C" fn ime_emoji_search(
     let query = if query_len == 0 {
         ""
     } else {
-        let bytes = unsafe { slice::from_raw_parts(query_utf8, query_len.min(128)) };
-        match std::str::from_utf8(bytes) {
-            Ok(s) => s,
-            Err(_) => return IME_ERR_INVALID_ARG,
+        // E178: giải mã UTF-8 trước (tối đa 512 byte), rồi mới cắt tại ranh giới char ≤ 128 byte
+        // để ký tự tiếng Việt đa byte vắt qua byte 128 không làm rớt `IME_ERR_INVALID_ARG`.
+        let bytes = unsafe { slice::from_raw_parts(query_utf8, query_len.min(512)) };
+        let Ok(s) = std::str::from_utf8(bytes) else {
+            return IME_ERR_INVALID_ARG;
+        };
+        let mut end = s.len().min(128);
+        while end > 0 && !s.is_char_boundary(end) {
+            end -= 1;
         }
+        &s[..end]
     };
     let cap = (limit as usize).clamp(1, 320);
     let inst_ref = if inst.is_null() {
@@ -5051,5 +5070,77 @@ mod tests {
         );
 
         ime_instance_free(inst);
+    }
+
+    /// E178: query tiếng Việt > 128 byte có char vắt qua byte 128 vẫn trả `IME_OK` (cắt ở ranh giới UTF-8);
+    /// bytes UTF-8 hỏng trả `IME_ERR_INVALID_ARG`; Dream RSI `keys_typed` được lưu kể cả khi chưa học từ mới.
+    #[test]
+    fn e178_emoji_search_truncates_utf8_at_char_boundary() {
+        let inst = new_default();
+        // 42 * "a" (42 byte) + 29 * "á" (58 byte) + "ă" + ... -> đảm bảo có ký tự 2/3 byte vắt qua mốc 128.
+        let mut q = "a".repeat(127);
+        q.push('ệ'); // 3 bytes tại 127..130!
+        q.push_str("abc");
+        let mut buf = [0u8; 512];
+        let mut out_len = 0usize;
+        assert_eq!(
+            ime_emoji_search(
+                inst,
+                q.as_ptr(),
+                q.len(),
+                0xFF,
+                5,
+                buf.as_mut_ptr(),
+                buf.len(),
+                &mut out_len
+            ),
+            IME_OK
+        );
+        let bad_utf8 = [0xFFu8, 0xFE];
+        assert_eq!(
+            ime_emoji_search(
+                inst,
+                bad_utf8.as_ptr(),
+                bad_utf8.len(),
+                0xFF,
+                5,
+                buf.as_mut_ptr(),
+                buf.len(),
+                &mut out_len
+            ),
+            IME_ERR_INVALID_ARG
+        );
+        ime_instance_free(inst);
+    }
+
+    #[test]
+    fn e178_persist_style_profile_saves_rsi_keys_without_new_words() {
+        let dir = std::env::temp_dir().join(format!("textvn-e178-rsi-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("config.json");
+        let cfg = r#"{"config_version":1,"auto_capitalize":false}"#;
+        std::fs::write(&path, cfg).unwrap();
+        let inst = new_default();
+        assert_eq!(ime_reload_config(inst, cfg.as_ptr(), cfg.len()), 0);
+        let mut out = ime_result_v1::zeroed_pass();
+        for (vk, ch) in [(b'A' as u32, b'a' as u32), (0x20, b' ' as u32)] {
+            let k = ime_key_v1 {
+                abi_version: IME_ABI_VERSION,
+                vk,
+                ch,
+                mods: 0,
+                key_down: 1,
+                is_repeat: 0,
+                is_injected: 0,
+                _reserved: 0,
+            };
+            assert_eq!(ime_key(inst, &k, &mut out), IME_OK);
+        }
+        let p = path.to_str().unwrap();
+        assert_eq!(ime_style_profile_persist(inst, p.as_ptr(), p.len()), 0);
+        let parsed = textvn_config::parse_config(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        assert!(parsed.style_profile.rsi.keys_typed > 0);
+        ime_instance_free(inst);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

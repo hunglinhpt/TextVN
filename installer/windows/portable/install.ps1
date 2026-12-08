@@ -9,7 +9,7 @@ if (-not (Test-Path -LiteralPath $dll)) {
     exit 1
 }
 Write-Host 'Dang ky bo go TextVN (TSF) cho tai khoan hien tai...'
-$r = Start-Process -Wait -PassThru -WindowStyle Hidden -FilePath (Join-Path $dir 'textvn-cli.exe') -ArgumentList @('register', '--dll', $dll)
+$r = Start-Process -Wait -PassThru -WindowStyle Hidden -FilePath (Join-Path $dir 'textvn-cli.exe') -ArgumentList @('register', '--dll', ('"' + $dll + '"'))
 if ($r.ExitCode -eq 0) {
     Write-Host 'Da dang ky. Mo TextVN...'
 } else {

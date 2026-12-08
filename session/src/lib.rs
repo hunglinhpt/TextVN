@@ -968,6 +968,7 @@ impl Session {
             _ => None,
         };
         let focus_in = matches!(event, SessionEvent::FocusIn { .. });
+        let caret_moved = matches!(event, SessionEvent::CaretMoved);
         if let (Some(d), Some(h)) = (self.doc.as_ref(), self.host.as_deref_mut()) {
             if matches!(
                 event,
@@ -1038,12 +1039,16 @@ impl Session {
                     out.push(SessionCommand::ModeIndicator { vi_on: self.vi_on });
                 }
             }
-            SessionEvent::FocusOut => {
+            SessionEvent::FocusOut | SessionEvent::CaretMoved => {
+                let is_caret = matches!(event, SessionEvent::CaretMoved);
                 self.toggle.reset();
                 self.last_toggle_outcome = ToggleOutcome::None;
                 self.reset.on_context_change();
                 if let Some(h) = self.host.as_deref_mut() {
                     h.reset(false, out);
+                    if is_caret {
+                        out.push(SessionCommand::EngineReset { line_start: false });
+                    }
                 }
             }
             SessionEvent::Reset { kind, now_ms } => {
@@ -1111,7 +1116,7 @@ impl Session {
             h.refresh_inline(out);
         }
         if let Some(d) = self.doc.as_mut() {
-            if focus_in {
+            if focus_in || caret_moved {
                 d.forget();
             }
             if let Some(b) = doc_base {
