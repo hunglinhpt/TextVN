@@ -15,9 +15,9 @@ hay VNI như với UniKey. Ngoài ra TextVN còn tự nhận ra khi bạn gõ ti
 phím Tab, bắt lỗi chính tả và ngữ pháp ngay khi bạn ngừng tay, và chèn emoji khi bạn gõ dấu `:`.
 Mọi thứ chạy trên máy bạn. Không gửi gì lên mạng, không ghi lại chữ bạn gõ.
 
-Bản mới nhất: **[v0.2.114](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.114)** — trong trình duyệt và ứng dụng chat
-(Zalo, Teams…), gõ xong từ rồi bấm Enter một lần là gửi tin, không phải bấm hai lần nữa; sau khi khoá màn hình rồi
-đăng nhập lại, TextVN cũng tự chọn lại đúng bộ gõ bạn đang dùng. Mọi tệp phát hành đều có chữ ký GPG và Sigstore.
+Bản mới nhất: **[v0.2.115](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.115)** — mặc định và khoá của công ty hiện đúng
+trong Bảng điều khiển, kể cả cho ứng dụng trong hộp cát, và kênh nội bộ của khay Windows bền hơn. Mọi tệp phát hành
+đều có chữ ký GPG và Sigstore.
 
 ---
 
@@ -329,7 +329,7 @@ Hướng dẫn đầy đủ, kèm lệnh cho từng công cụ: [docs/enterprise
 ## Chất lượng đo được
 
 Mỗi bản phát hành được đo trên cùng một bộ câu kiểm thử. Bản nào làm tụt chỉ số thì không được phát
-hành. Ở bản 0.2.114: gợi ý giúp bớt **12,5 %** số phím (13,8 % với tiếng Việt, 9,9 % với tiếng Anh);
+hành. Ở bản 0.2.115: gợi ý giúp bớt **12,5 %** số phím (13,8 % với tiếng Việt, 9,9 % với tiếng Anh);
 **40,1 %** chữ mờ hiện ra là đúng; Trợ lý phát hiện **98,0 %** lỗi trong bộ lỗi mẫu và báo nhầm
 **0** câu đúng.
 
@@ -378,6 +378,7 @@ Kết quả kiểm thử của từng bản: [build-release-report.md](docs/rele
 
 | Phiên bản | Có gì mới |
 |---|---|
+| [0.2.115](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.115) | Mặc định và khoá của công ty hiện đúng trong Bảng điều khiển và áp cho cả ứng dụng trong hộp cát; trên Windows người dùng thường không thể tự vô hiệu chính sách. Kênh nội bộ giữa khay và bộ gõ bền hơn: ứng dụng treo không làm nghẽn việc báo tắt. |
 | [0.2.114](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.114) | Trong trình duyệt và ứng dụng chat (Chrome, Edge, Zalo, Teams, Discord, Slack…), bấm Enter ngay sau khi gõ một từ gửi tin ngay, không phải bấm hai lần; Shift+Enter vẫn xuống dòng. |
 | [0.2.113](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.113) | Khoá màn hình rồi mở lại không còn làm mất bộ gõ: TextVN tự chọn lại đúng TextVN VI hoặc TextVN EN (Windows, macOS), không ép khi trước đó bạn dùng bàn phím khác. |
 | [0.2.112](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.112) | Danh sách emoji khi gõ `:` có thêm dòng *Mở bảng emoji đầy đủ…* (xoá phần đã gõ và mở cả Bảng Emoji; Windows, Linux, macOS). Khay Windows chờ ứng dụng gọi tới thay vì hỏi liên tục: 30 ứng dụng mở mà không ai gõ thì khay dùng 0 ms CPU. Cửa sổ Cài đặt Linux dùng chung một mã nguồn cho GTK4 và GTK3. |
@@ -470,10 +471,9 @@ whole phrases with the Tab key, flags spelling and grammar mistakes the moment y
 inserts emoji when you type a colon. Everything runs on your computer. Nothing is sent over the
 network and nothing you type is recorded.
 
-Latest release: **[v0.2.114](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.114)** — in browsers and chat apps (Zalo,
-Teams…), typing a word and pressing Enter once sends the message instead of needing a second press; after you lock the
-screen and sign back in, TextVN also selects itself again as the input method you were using. Every release file is
-signed with GPG and Sigstore.
+Latest release: **[v0.2.115](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.115)** — company defaults and locks now show correctly
+in the Control Panel, including for sandboxed apps, and the Windows tray's internal channel is sturdier. Every
+release file is signed with GPG and Sigstore.
 
 ---
 
@@ -802,7 +802,7 @@ Full guide with commands for each tool: [docs/enterprise-deployment.md](docs/ent
 ## Measured quality
 
 Every release is measured on the same set of test sentences, and a release that makes a number worse is
-not shipped. In 0.2.114: suggestions save **12.5%** of keystrokes (13.8% for Vietnamese, 9.9% for
+not shipped. In 0.2.115: suggestions save **12.5%** of keystrokes (13.8% for Vietnamese, 9.9% for
 English); **40.1%** of the ghost text shown is correct; the assistant catches **98.0%** of the sample
 mistakes and flags **0** correct sentences.
 
@@ -851,6 +851,7 @@ Test results for each release: [build-release-report.md](docs/release/build-rele
 
 | Version | What's new |
 |---|---|
+| [0.2.115](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.115) | Company defaults and locks show correctly in the Control Panel and apply to sandboxed apps too; on Windows an ordinary user can no longer switch the policy off. The internal channel between the tray and the input method is sturdier: a frozen app no longer holds up the shutdown notice. |
 | [0.2.114](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.114) | In browsers and chat apps (Chrome, Edge, Zalo, Teams, Discord, Slack…), pressing Enter right after typing a word sends the message at once instead of needing two presses; Shift+Enter still starts a new line. |
 | [0.2.113](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.113) | Locking the screen and unlocking no longer loses the input method: TextVN selects TextVN VI or TextVN EN again (Windows, macOS), and does not force it if you were on another keyboard. |
 | [0.2.112](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.112) | The emoji list shown when typing `:` now ends with an *Open full emoji panel…* row (removes what you typed and opens the whole Emoji panel; Windows, Linux, macOS). The Windows tray waits for apps to call it instead of asking constantly: with 30 apps open and nobody typing, the tray uses 0 ms of CPU. The Linux Settings window uses one source for GTK4 and GTK3. |

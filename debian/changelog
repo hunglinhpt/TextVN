@@ -1,3 +1,13 @@
+textvn (0.2.115-0ppa1) noble; urgency=medium
+
+  * Chinh sach cong ty (policy.json): mac dinh va khoa hien dung trong Bang
+    dieu khien, ap cho ung dung hop cat; Windows lay duong dan chinh sach tu
+    he thong (E171).
+  * Kenh noi bo khay Windows ben hon: ghi co han cho, khong bi chiem ten kenh,
+    chi nhan ket noi cung phien (E172).
+
+ -- Bui Hung Linh <hunglinhpt@users.noreply.github.com>  Tue, 08 Dec 2026 08:00:00 +0700
+
 textvn (0.2.114-0ppa1) noble; urgency=medium
 
   * Chat trong trinh duyet va ung dung Electron (Zalo, Teams...): bam Enter

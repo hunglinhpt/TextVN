@@ -13,6 +13,19 @@
 
 > **R2-163 (2026-11-22, vòng audit CI parity):** `ci-macos.yml` có path filter nhưng thiếu `math/**` — trong khi `textvn-math` là dependency của `textvn-core` và được compile vào staticlib macOS (`ffi -> core -> math`), nên một commit sửa math-only (vd `2ddbd771`) KHÔNG kích hoạt ci-macos → gap parity 3 nền tảng. FCA: thêm `"math/**"` vào cả `push` lẫn `pull_request` paths của `ci-macos.yml` (YAML parse ok). Từ commit này, mọi sửa đổi ở `math/` đều chạy đủ gate macOS. Cùng vòng: ci-linux báo `unused dependency textvn-ipc` ở `textvn-cli` (chỉ dùng trong khối `cfg(windows)` của `doctor.rs`) → chuyển sang `[target.'cfg(windows)'.dependencies]`; quét lại cả 4 target (linux, windows-msvc x64, darwin arm64/x64) bằng `cargo +nightly check --workspace --all-targets` không còn warning manifest nào.
 
+## Bản 0.2.115 — Chính sách công ty hiển thị/áp đúng (E171, issue #354) · kênh pipe khay Windows bền hơn (E172, issue #355) (2026-12-08)
+
+| Hạng mục | Bằng chứng |
+|---|---|
+| Nội dung | E171: `machine_policy_path` dùng `SHGetKnownFolderPath(FOLDERID_ProgramData)`, `display_json` = `defaults ← người dùng ← locked`, `SettingsDoc::value_with_policy` dùng chung cho FFI + khay, khoá trong menu khay/ToggleMath/CycleMathMode, gõ tắt từ chối `#`/`=` (mã 8, đồng bộ Swift). E172: sự kiện OVERLAPPED manual-reset, ghi pipe có `WRITE_TIMEOUT` + `CancelIoEx`, broadcast song song, `FILE_FLAG_FIRST_PIPE_INSTANCE`, kiểm `GetNamedPipeClientSessionId`, dừng đánh thức vòng thử lại |
+| Review G29 | không đổi giao diện nhìn thấy (không cần ảnh). Review chéo (claude-opus-c4c5a567 duyệt bản của antigravity-gemini-37c7c6bc): đã đọc từng dòng `ipc_server.rs` (đường ghi/huỷ/đợi, chu trình `ov` trên stack, thứ tự `FIRST_PIPE_INSTANCE` chỉ lần đầu), chính sách (`persist_config` ghi chênh lệch giữa hai bản hiệu lực nên không in mặc định công ty vào tệp người dùng), FFI có `catch_unwind`. Chưa thử khoá chính sách trên macOS/Linux thật |
+| Lỗi mới | E171 (#354), E172 (#355) |
+| KPI | KSR 12,5 % (VI 13,8 % · EN 9,9 %) · precision 40,1 % · Trợ lý recall 98,0 %, FP 0 · `perf/quality/0.2.115.json` |
+| Preflight | `cargo xtask preflight` PASS bước 1–19; bước 20 `perf` ĐỎ trên máy dev (ime_key +45 %, parse_config +62 % so baseline) nhưng **main không đổi cũng đỏ y hệt trên cùng máy** (đo 5 lần, CPU rảnh) ⇒ do máy, không do thay đổi; không vòng qua cổng, để CI (`perf-baseline-sync` + `ci-windows` với mốc đo trên CI) phân xử. Bước 21–39 do CI chạy |
+| CI commit phát hành | CI_RESULT |
+| Chạy thử `release.yml` (G23) | DRYRUN_RESULT |
+| Phát hành | RELEASE_RESULT |
+
 ## Bản 0.2.114 — Enter một lần là gửi tin trong trình duyệt/ứng dụng chat Chromium (E170, issue #351) (2026-12-07)
 
 | Hạng mục | Bằng chứng |
