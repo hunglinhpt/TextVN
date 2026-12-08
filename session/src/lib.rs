@@ -909,6 +909,13 @@ impl Session {
         }
     }
 
+    /// E173: bật/tắt popup emoji inline theo năng lực adapter (`false` trên wlroots).
+    pub fn set_inline_emoji_supported(&mut self, supported: bool) {
+        if let Some(h) = self.host.as_deref_mut() {
+            h.set_inline_emoji_supported(supported);
+        }
+    }
+
     /// LOOP-1: còn việc đường chậm chờ chạy (adapter nên hẹn lượt [`Session::poll_idle`]).
     #[must_use]
     pub fn idle_pending(&self) -> bool {

@@ -43,6 +43,17 @@ static void eb_refresh(EmojiBrowser *eb);
 
 static void eb_on_pick(GtkButton *b, gpointer ud) {
     EmojiBrowser *eb = ud;
+    if (!eb->picker || !eb->inst) return;
+    uint32_t saved_cat = 0;
+    int32_t saved_scroll = 0;
+    ime_emoji_view_v1 v;
+    memset(&v, 0, sizeof v);
+    v.abi_version = IME_EMOJI_PICKER_ABI_VERSION;
+    if (ime_emoji_picker_view(eb->picker, &v) == IME_OK && v.open) {
+        saved_cat = v.category;
+        saved_scroll = (int32_t)(v.first_visible / EB_COLS);
+    }
+
     uint32_t idx = GPOINTER_TO_UINT(g_object_get_data(G_OBJECT(b), "eb-idx"));
     uint8_t glyph[IME_EPK_TEXT_MAX];
     size_t n = 0;
@@ -58,6 +69,19 @@ static void eb_on_pick(GtkButton *b, gpointer ud) {
         char msg[160];
         tv_ui_fmt(msg, sizeof msg, TV_UI_EMOJI_COPIED, "glyph", g, "paste", "Ctrl+V", NULL);
         gtk_label_set_text(GTK_LABEL(eb->status), msg);
+    }
+    /* E174: pick đóng picker nên mở lại + khôi phục nhóm/tìm kiếm/cuộn để chọn tiếp nhiều lần. */
+    ime_emoji_picker_open(eb->picker, eb->inst);
+    if (eb->query[0] != '\0') {
+        for (const gchar *p = eb->query; *p; p = g_utf8_next_char(p)) {
+            gunichar ch = g_utf8_get_char(p);
+            ime_emoji_picker_key(eb->picker, eb->inst, IME_EPK_KEY_CHAR, (uint32_t)ch, NULL, 0, NULL);
+        }
+    } else if (saved_cat != 0) {
+        ime_emoji_picker_switch_category(eb->picker, eb->inst, saved_cat);
+    }
+    if (saved_scroll > 0) {
+        ime_emoji_picker_scroll(eb->picker, saved_scroll);
     }
     eb_refresh(eb);
 }
@@ -99,6 +123,10 @@ static void eb_refresh(EmojiBrowser *eb) {
         gtk_flow_box_insert(GTK_FLOW_BOX(eb->flow), child, -1);
 #endif
     }
+#if GTK_MAJOR_VERSION < 4
+    /* E174: GTK3 cần show_all cho nút mới tạo sau khi đổi nhóm/tìm/pick. */
+    gtk_widget_show_all(eb->flow);
+#endif
 
     /* Khung chi tiết mục đang chọn (nếu nằm trong trang hiện). */
     for (uint32_t k = 0; k < v.count; ++k) {
@@ -154,11 +182,10 @@ static void eb_search_changed(GtkSearchEntry *entry, gpointer ud) {
     const gchar *text = gtk_entry_get_text(GTK_ENTRY(entry));
 #endif
     if (!eb->picker || !eb->inst) return;
-    /* Đồng bộ ô tìm qua ABI: xoá hết rồi gõ lại (một nguồn với mọi adapter). */
-    while (eb->query[0]) {
+    /* Đồng bộ ô tìm qua ABI: xoá theo số ký tự UTF-8 cũ rồi gõ lại (một nguồn với mọi adapter). */
+    glong old_chars = g_utf8_strlen(eb->query, -1);
+    for (glong k = 0; k < old_chars; ++k) {
         ime_emoji_picker_key(eb->picker, eb->inst, IME_EPK_KEY_BACKSPACE, 0, NULL, 0, NULL);
-        size_t n = strlen(eb->query);
-        memmove(eb->query, eb->query + 1, n); /* xoá 1 byte đầu */
     }
     for (const gchar *p = text; *p; ) {
         gunichar ch = g_utf8_get_char(p);
@@ -183,7 +210,14 @@ static gboolean eb_scroll(GtkEventControllerScroll *c, double dx, double dy, gpo
 static gboolean eb_scroll(GtkWidget *w, GdkEventScroll *ev, gpointer ud) {
     (void)w;
     EmojiBrowser *eb = ud;
-    int32_t rows = ev->delta_y < 0 ? -1 : 1;
+    int32_t rows = 0;
+    if (ev->direction == GDK_SCROLL_UP) rows = -1;
+    else if (ev->direction == GDK_SCROLL_DOWN) rows = 1;
+    else if (ev->direction == GDK_SCROLL_SMOOTH) {
+        if (ev->delta_y < 0) rows = -1;
+        else if (ev->delta_y > 0) rows = 1;
+    }
+    if (rows == 0) return FALSE;
     if (eb->picker) ime_emoji_picker_scroll(eb->picker, rows);
     eb_refresh(eb);
     return TRUE;
@@ -209,12 +243,10 @@ static void eb_on_destroy(GtkWidget *w, gpointer ud) {
 }
 
 void textvn_settings_show_emoji_browser(GtkApplication *app) {
-#if GTK_MAJOR_VERSION < 4
-    (void)app; /* GTK3 tao window thuong, khong can GtkApplication */
-#endif
     EmojiBrowser *eb = g_new0(EmojiBrowser, 1);
     if (ime_instance_new(NULL, 0, &eb->inst) != IME_OK) eb->inst = NULL;
     if (!eb->inst || ime_emoji_picker_new(IME_EPK_LAYOUT_BROWSER, &eb->picker) != IME_OK) {
+        if (eb->inst) ime_instance_free(eb->inst);
         g_free(eb);
         return;
     }
@@ -228,6 +260,8 @@ void textvn_settings_show_emoji_browser(GtkApplication *app) {
     gtk_window_set_child(GTK_WINDOW(eb->window), root);
 #else
     eb->window = gtk_window_new(GTK_WINDOW_TOPLEVEL);
+    /* E174: gắn vào GtkApplication để vòng lặp ứng dụng không thoát ngay trên GTK3. */
+    if (app) gtk_application_add_window(app, GTK_WINDOW(eb->window));
     gtk_window_set_default_size(GTK_WINDOW(eb->window), 500, 500);
     gtk_window_set_title(GTK_WINDOW(eb->window), TV_UI_TITLE_EMOJI_BROWSER);
     GtkWidget *root = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6);

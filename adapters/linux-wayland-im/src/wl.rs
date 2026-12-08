@@ -96,6 +96,23 @@ struct State {
     tray_tick_at: Instant,
 }
 
+fn open_emoji_browser() {
+    let exe = std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(|d| d.join("textvn-settings")))
+        .filter(|p| p.is_file());
+    let mut cmd = match exe {
+        Some(p) => std::process::Command::new(p),
+        None => std::process::Command::new("textvn-settings"),
+    };
+    let _ = cmd
+        .arg("--emoji")
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn();
+}
+
 fn load_config() -> textvn_config::Config {
     // ENT-POLICY-1: người dùng + chính sách quản trị toàn máy (chưa có tệp ⇒ mặc định công ty).
     let user = textvn_config::config_path().and_then(|p| std::fs::read_to_string(p).ok());
@@ -140,6 +157,18 @@ impl State {
                 ImRequest::TimerCancel { id } => self.timers.retain(|(t, _)| *t != id),
                 ImRequest::Ipc(m) => self.tray_send(&m),
                 ImRequest::Mode(vi_on) => self.mode_changed(vi_on),
+                ImRequest::CaretLeft(steps) => {
+                    if self.vk_has_keymap {
+                        // evdev KEY_LEFT = 105 (<linux/input-event-codes.h>).
+                        const EVDEV_KEY_LEFT: u32 = 105;
+                        let t = self.now_ms() as u32;
+                        for _ in 0..steps {
+                            self.vk.key(t, EVDEV_KEY_LEFT, 1);
+                            self.vk.key(t, EVDEV_KEY_LEFT, 0);
+                        }
+                    }
+                }
+                ImRequest::EmojiOpenBrowser => open_emoji_browser(),
             }
         }
     }
@@ -316,6 +345,8 @@ impl State {
                 self.applier = Applier::new();
                 // E124: engine + Trợ lý từ MỘT config (`Session::with_config`) — bật Mode 2 / Ctrl+Space trên Wayland.
                 let mut s = Session::with_config(caps(), ComposePolicy::LINUX, self.config.clone());
+                // E173: input-method-v2 chưa có popup emoji inline trên wlroots — tắt để phím ↑/↓/Esc/Tab đi tiếp.
+                s.set_inline_emoji_supported(false);
                 // LOOP-1: kiểm câu lúc dừng gõ chạy ở đường chậm (`run_idle`), không trong đường phím.
                 s.set_idle_poll(true);
                 // SF-22: `surrounding_text` của input-method-v2 đến bất đồng bộ (sau `done`) ⇒ session giữ mô hình chữ
