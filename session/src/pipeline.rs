@@ -51,6 +51,8 @@ pub struct EngineHost {
     assist_on: bool,
     /// EMOJI-6a (P0-11): máy trạng thái bảng gợi ý emoji inline khi gõ `:`.
     inline: crate::emoji::InlineEmoji,
+    /// E173: adapter có hỗ trợ popup emoji inline hay không (`false` trên wlroots — tránh nuốt phím).
+    inline_emoji_supported: bool,
     /// Chữ ký lần Show cuối (toàn bộ danh sách glyph + selected — tránh phát lại khi không đổi).
     last_inline_sig: Option<(Vec<&'static str>, u8)>,
     /// Bộ kiểm chính tả của OS (`None` = từ điển dấu thanh dựng sẵn — P4-13).
@@ -167,6 +169,7 @@ impl EngineHost {
             assist: None,
             assist_on: true,
             inline: crate::emoji::InlineEmoji::new(true),
+            inline_emoji_supported: true,
             last_inline_sig: None,
             assist_dict: None,
             surrounding: None,
@@ -184,6 +187,20 @@ impl EngineHost {
         self.inline.set_enabled(on);
     }
 
+    /// E173: adapter khai báo có UI popup inline (`false` trên Wayland wlroots).
+    pub fn set_inline_emoji_supported(&mut self, supported: bool) {
+        self.inline_emoji_supported = supported;
+        if !supported {
+            self.inline.force_hide();
+            self.last_inline_sig = None;
+        }
+    }
+
+    fn hide_inline(&mut self, out: &mut Commands) {
+        self.last_inline_sig = None;
+        out.push(crate::SessionCommand::EmojiInlineHide);
+    }
+
     /// EMOJI-6a + QA-106 (E147): `SessionEvent::EmojiAccept` (click chuột từ adapter). Bảng inline
     /// đang hiện ⇒ chọn ĐÚNG mục đang hiện (đường picker, giống Enter/Tab) VÀ phát
     /// `EmojiInlineHide` — trước QA-106 chỉ đổi trạng thái mà không báo adapter nên bảng treo
@@ -196,8 +213,7 @@ impl EngineHost {
             }
             let more = self.inline.is_more(idx as usize);
             self.inline.after_accept();
-            self.last_inline_sig = None;
-            out.push(crate::SessionCommand::EmojiInlineHide);
+            self.hide_inline(out);
             if more {
                 self.emoji_open_browser_cmd(now_ms, out);
             } else {
@@ -216,6 +232,9 @@ impl EngineHost {
     /// Không phát lại nếu chữ ký (số mục, selected, glyph đầu) y hệt lần trước.
     pub fn refresh_inline(&mut self, out: &mut Commands) {
         use crate::SessionCommand as C;
+        if !self.inline_emoji_supported {
+            return;
+        }
         let picker = self.engine.picker_query_range();
         let query = self.engine.emoji_picker_query();
         let items: Vec<(&'static str, &'static str)> = self
@@ -239,8 +258,7 @@ impl EngineHost {
                 out.push(C::EmojiInlineShow { items, selected });
             }
             crate::emoji::InlineRefresh::Hide => {
-                self.last_inline_sig = None;
-                out.push(C::EmojiInlineHide);
+                self.hide_inline(out);
             }
             crate::emoji::InlineRefresh::Same => {}
         }
@@ -822,6 +840,9 @@ impl EngineHost {
         let committed = u16::try_from(tail.len() - self.preedit_overlap(&tail)).unwrap_or(u16::MAX);
         self.last_preedit.clear();
         self.composer.cancel();
+        if let Some(imk) = self.imk.as_mut() {
+            imk.clear_marked();
+        }
         self.surrounding = None;
         if committed > 0 {
             out.push(C::DeleteBefore { chars: committed });
@@ -879,6 +900,9 @@ impl EngineHost {
         let committed = u16::try_from(tail.len() - self.preedit_overlap(&tail)).unwrap_or(u16::MAX);
         self.last_preedit.clear();
         self.composer.cancel(); // hủy phần đang preedit — glyph thay toàn bộ, không commit chữ thô
+        if let Some(imk) = self.imk.as_mut() {
+            imk.clear_marked();
+        }
         self.surrounding = None; // NIT review: D12 không dùng chữ trước caret cũ sau khi đã sửa tài liệu
                                  // R2-167: Commit phải đúng TRƯỚC khi ẩn preedit.
         if committed > 0 {
@@ -1175,9 +1199,9 @@ impl EngineHost {
         if self.inline.visible() {
             match self.inline.on_key(vk_) {
                 crate::emoji::InlineKey::Eat => {
-                    // Esc (đóng bảng) cũng cần báo adapter ẩn ⇒ phát Hide nếu vừa ẩn.
+                    // Esc (đóng bảng) cũng cần báo adapter ẩn ⇒ phát Hide nếu vừa ẩn và xoá chữ ký.
                     if !self.inline.visible() {
-                        out.push(C::EmojiInlineHide);
+                        self.hide_inline(out);
                     }
                     out.push(C::EatKey);
                     return;
@@ -1186,7 +1210,7 @@ impl EngineHost {
                     let idx = self.inline.selected() as u32;
                     let more = self.inline.is_more(idx as usize);
                     self.inline.after_accept();
-                    out.push(C::EmojiInlineHide);
+                    self.hide_inline(out);
                     if more {
                         // EMOJI-6f: dòng "Mở bảng emoji đầy đủ" — xoá `:query`, không chèn emoji.
                         self.emoji_open_browser_cmd(self.now_ms, out);
@@ -1198,9 +1222,9 @@ impl EngineHost {
                     return;
                 }
                 crate::emoji::InlineKey::Pass => {
-                    // Enter với query rỗng: bảng vừa ẩn để phím đi tiếp ⇒ báo adapter ẩn.
+                    // Enter với query rỗng: bảng vừa ẩn để phím đi tiếp ⇒ báo adapter ẩn và xoá chữ ký.
                     if !self.inline.visible() {
-                        out.push(C::EmojiInlineHide);
+                        self.hide_inline(out);
                     }
                 }
             }
@@ -1314,8 +1338,7 @@ impl EngineHost {
         // lệnh Hide) — nếu không, phím ↑↓/Enter/Esc vẫn bị nuốt trong khi bảng đã mất.
         if self.inline.visible() {
             self.inline.force_hide();
-            self.last_inline_sig = None;
-            out.push(crate::SessionCommand::EmojiInlineHide);
+            self.hide_inline(out);
         }
         if let Some(imk) = self.imk.as_mut() {
             imk.commit_marked(out);

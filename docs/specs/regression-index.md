@@ -94,6 +94,8 @@
 | E175 | project-common-errors | `test:adapters/windows-tsf/src/compose.rs::e175_chromium_enter_mode_pnb` · `test:adapters/windows-tsf/src/replay.rs::e175_replay_lparam_bits` |
 | E176 | project-common-errors | `test:adapters/windows-tsf/src/drive.rs::e176_should_feed_surrounding_on_key_pnb` |
 | E170 | project-common-errors | `test:adapters/windows-tsf/src/compose.rs::e170_nhan_dien_o_chromium` · `test:adapters/windows-tsf/src/compose.rs::e170_quyet_dinh_hoan_enter_chromium_pnb` |
+| E173 | project-common-errors | `test:session/tests/pipeline.rs::e173_emoji_inline_reopen_imk_clear_and_wayland_disable` · `test:adapters/linux-wayland-im/tests/apply.rs::e173_wayland_caret_left_after_commit_and_open_browser` |
+| E174 | project-common-errors | `test:ffi/src/emoji_picker_abi.rs::e174_browser_reopen_after_pick_preserves_state_and_allows_second_pick` |
 | E17 | project-common-errors | `process:máy dev Windows — cargo -j 2 khi rustc thoát 0xc0000409` |
 | E18 | project-common-errors | `gate:tools/win/validate-store-package.ps1` · `gate:xtask/src/preflight.rs` |
 | E19 | project-common-errors | `process:msstore publish nhận đường dẫn .msix là đối số vị trí — docs/release/msix-submission.md §7` |

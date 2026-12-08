@@ -1174,3 +1174,131 @@ fn e122_math_template_emits_caret_left_after_commit() {
         }
     }
 }
+
+/// E173: Đóng bảng emoji inline bằng phím (`Esc` / `Enter` rỗng / `Enter` chấp nhận / `Tab`) phải
+/// xoá `last_inline_sig` để lần gõ `:` kế tiếp (kể cả cùng danh sách) LUÔN phát `EmojiInlineShow`;
+/// trên IMK, chấp nhận emoji hoặc mở Bảng Emoji đầy đủ phải xoá `ImkHost::marked`; trên Wayland
+/// (`set_inline_emoji_supported(false)`), gõ `:` không phát Show và không nuốt phím mũi tên/Esc/Tab.
+#[test]
+fn e173_emoji_inline_reopen_imk_clear_and_wayland_disable() {
+    let cfg = textvn_config::parse_config(
+        r#"{"config_version":1,"auto_capitalize":false,"suggest":{"emoji_inline":true}}"#,
+    )
+    .unwrap();
+
+    // 1. Esc rồi gõ ' ' + ':' ⇒ lần 2 vẫn phải phát EmojiInlineShow.
+    let mut s = Session::with_engine(
+        Caps::none(),
+        ComposePolicy::LINUX,
+        options_from_config(cfg.clone()),
+    );
+    s.configure(cfg.clone());
+    let first = down(&mut s, 0xBA, ':', 0).into_vec();
+    assert!(
+        first
+            .iter()
+            .any(|c| matches!(c, SessionCommand::EmojiInlineShow { .. })),
+        "lần 1 ':' phải phát Show: {first:?}"
+    );
+    let esc = down(&mut s, 0x1B, '\u{0}', 0).into_vec();
+    assert!(
+        esc.iter()
+            .any(|c| matches!(c, SessionCommand::EmojiInlineHide)),
+        "Esc phải phát Hide: {esc:?}"
+    );
+    let _ = down(&mut s, 0x20, ' ', 0);
+    let second = down(&mut s, 0xBA, ':', 0).into_vec();
+    assert!(
+        second
+            .iter()
+            .any(|c| matches!(c, SessionCommand::EmojiInlineShow { .. })),
+        "E173: ':' sau Esc phải phát Show lại (không bị chặn bởi last_inline_sig): {second:?}"
+    );
+
+    // Chọn bằng ↓ + Enter rồi gõ ' ' + ':' ⇒ vẫn phải phát Show lại.
+    let _ = down(&mut s, 0x28, '\u{0}', 0);
+    let acc = down(&mut s, 0x0D, '\r', 0).into_vec();
+    assert!(acc
+        .iter()
+        .any(|c| matches!(c, SessionCommand::EmojiInlineHide)));
+    let _ = down(&mut s, 0x20, ' ', 0);
+    let third = down(&mut s, 0xBA, ':', 0).into_vec();
+    assert!(
+        third
+            .iter()
+            .any(|c| matches!(c, SessionCommand::EmojiInlineShow { .. })),
+        "E173: ':' sau khi chọn bằng Enter phải phát Show lại: {third:?}"
+    );
+
+    // 2. IMK: accept emoji hoặc OpenBrowser phải xoá marked — phím thường kế tiếp không mang ":fi" cũ.
+    for open_more in [false, true] {
+        let mut imk = Session::with_engine_imk(
+            Caps::none(),
+            options_from_config(cfg.clone()),
+            textvn_session::imk::ImkStrategy::Preedit,
+        );
+        imk.configure(cfg.clone());
+        let mut last_items = 0usize;
+        for (vk, ch) in [(0xBAu32, ':'), (0x46, 'f'), (0x49, 'i')] {
+            for c in down(&mut imk, vk, ch, 0).into_vec() {
+                if let SessionCommand::EmojiInlineShow { items, .. } = c {
+                    last_items = items.len();
+                }
+            }
+            let _ = up(&mut imk, vk, 0);
+        }
+        assert!(last_items >= 2, "cần ít nhất 1 emoji + dòng Mở bảng");
+        let idx = if open_more {
+            (last_items - 1) as u32
+        } else {
+            0
+        };
+        let ev = imk
+            .event(SessionEvent::EmojiAccept { idx, now_ms: 100 })
+            .into_vec();
+        if open_more {
+            assert!(ev
+                .iter()
+                .any(|c| matches!(c, SessionCommand::EmojiOpenBrowser)));
+        } else {
+            assert!(ev
+                .iter()
+                .any(|c| matches!(c, SessionCommand::Commit { .. })));
+        }
+        let next = down(&mut imk, 0x41, 'a', 0).into_vec();
+        let leaked = next.iter().any(|c| {
+            matches!(
+                c,
+                SessionCommand::SetPreedit { text, .. } | SessionCommand::Commit { text }
+                    if text.contains(':') || text.contains("fi")
+            )
+        });
+        assert!(
+            !leaked
+                && !next
+                    .iter()
+                    .any(|c| matches!(c, SessionCommand::DeleteBefore { .. })),
+            "E173 IMK (open_more={open_more}) không được rò marked cũ ở phím kế: {next:?}"
+        );
+    }
+
+    // 3. Wayland (`set_inline_emoji_supported(false)`): không phát Show và không nuốt phím ↑/↓/Esc/Tab.
+    let mut wl = Session::with_engine(
+        Caps::none(),
+        ComposePolicy::LINUX,
+        options_from_config(cfg.clone()),
+    );
+    wl.configure(cfg);
+    wl.set_inline_emoji_supported(false);
+    let colon = down(&mut wl, 0xBA, ':', 0).into_vec();
+    assert!(!colon
+        .iter()
+        .any(|c| matches!(c, SessionCommand::EmojiInlineShow { .. })));
+    for vk in [0x26u32, 0x28, 0x1B, 0x09] {
+        let out = down(&mut wl, vk, '\u{0}', 0).into_vec();
+        assert!(
+            out.iter().any(|c| matches!(c, SessionCommand::ForwardKey)),
+            "Wayland tắt inline thì vk={vk:#x} phải đi thẳng, không bị nuốt: {out:?}"
+        );
+    }
+}

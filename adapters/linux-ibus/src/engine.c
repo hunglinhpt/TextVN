@@ -663,9 +663,14 @@ static void drive_op_emoji_inline_show(void *ctx, const char *items, size_t len,
         if (us > i && us < end) {
             gchar *glyph = g_strndup(items + i, us - i);
             /* EMOJI-6f: shortcode rỗng = dòng cuối "Mở bảng emoji đầy đủ" (nhãn chung `TV_UI_EMOJI_INLINE_MORE`). */
-            gchar *label = (end - us - 1 == 0)
-                               ? g_strconcat(glyph, "  ", TV_UI_EMOJI_INLINE_MORE, NULL)
-                               : g_strconcat(glyph, " :", items + us + 1, ":", NULL);
+            gchar *label;
+            if (end - us - 1 == 0) {
+                label = g_strconcat(glyph, "  ", TV_UI_EMOJI_INLINE_MORE, NULL);
+            } else {
+                gchar *sc = g_strndup(items + us + 1, end - us - 1);
+                label = g_strconcat(glyph, " :", sc, ":", NULL);
+                g_free(sc);
+            }
             g_free(glyph);
             ibus_lookup_table_append_candidate(self->lookup_table, ibus_text_new_from_string(label));
             g_free(label);

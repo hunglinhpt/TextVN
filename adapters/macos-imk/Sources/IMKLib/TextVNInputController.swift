@@ -490,8 +490,14 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
                 } else {
                     predictionPreview = nil
                     sessionAssist.removeAll()
-                    candidatePanel?.update()
-                    candidatePanel?.show()
+                    if let panel = candidatePanel {
+                        panel.update()
+                        panel.show()
+                        let cid = panel.candidateIdentifier(atLineNumber: sessionEmojiSelected)
+                        if cid != NSNotFound {
+                            panel.selectCandidate(withIdentifier: cid)
+                        }
+                    }
                 }
             case UInt32(IME_SCMD_EMOJI_INLINE_HIDE):
                 hideSessionEmojiInline()
@@ -526,7 +532,7 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
 
     private func hideSessionAssist() {
         sessionAssist.removeAll()
-        hideSessionEmojiInline()
+        if predictionPreview == nil && sessionEmojiInline.isEmpty { candidatePanel?.hide() }
     }
 
     /// `IME_SCMD_EMOJI_INLINE_SHOW`: mỗi mục "glyph<US>shortcode" (cách nhau '<RS>') ⇒ nhãn "glyph shortcode".
@@ -1154,7 +1160,7 @@ private func clientTarget(_ sender: Any!) -> TextTarget? {
     private func hidePredictionPreview() {
         guard predictionPreview != nil else { return }
         predictionPreview = nil
-        if sessionAssist.isEmpty { candidatePanel?.hide() }
+        if sessionAssist.isEmpty && sessionEmojiInline.isEmpty { candidatePanel?.hide() }
     }
 
     public override func candidates(_ sender: Any!) -> [Any]! {

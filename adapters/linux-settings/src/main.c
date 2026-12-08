@@ -31,6 +31,12 @@ static void on_action_diagnose(GSimpleAction *action, GVariant *param, gpointer 
     }
 }
 
+static void on_action_emoji(GSimpleAction *action, GVariant *param, gpointer user_data) {
+    (void)action;
+    (void)param;
+    textvn_settings_show_emoji_browser(GTK_APPLICATION(user_data));
+}
+
 static gboolean g_run_emoji_browser = FALSE;
 
 static void on_app_activate(GtkApplication *app, gpointer user_data) {
@@ -81,10 +87,17 @@ int main(int argc, char *argv[]) {
     g_signal_connect(diag_act, "activate", G_CALLBACK(on_action_diagnose), app);
     g_action_map_add_action(G_ACTION_MAP(app), G_ACTION(diag_act));
     g_object_unref(diag_act);
+    GSimpleAction *emoji_act = g_simple_action_new("emoji", NULL);
+    g_signal_connect(emoji_act, "activate", G_CALLBACK(on_action_emoji), app);
+    g_action_map_add_action(G_ACTION_MAP(app), G_ACTION(emoji_act));
+    g_object_unref(emoji_act);
     g_signal_connect(app, "activate", G_CALLBACK(on_app_activate), NULL);
-    if (g_run_diagnose && g_application_register(G_APPLICATION(app), NULL, NULL) &&
+    if ((g_run_diagnose || g_run_emoji_browser) &&
+        g_application_register(G_APPLICATION(app), NULL, NULL) &&
         g_application_get_is_remote(G_APPLICATION(app))) {
-        g_action_group_activate_action(G_ACTION_GROUP(app), "diagnose", NULL);
+        g_action_group_activate_action(G_ACTION_GROUP(app),
+                                       g_run_emoji_browser ? "emoji" : "diagnose",
+                                       NULL);
         g_object_unref(app);
         return 0;
     }
