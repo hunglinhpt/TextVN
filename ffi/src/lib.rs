@@ -928,8 +928,8 @@ pub extern "C" fn ime_diag_summary_json(out: *mut std::ffi::c_char, cap: usize) 
 
 /// U-7: kiểm MỘT mục gõ tắt (`trigger` đã trim, `expand` đã bỏ escape; UTF-8, độ dài tính bằng byte; độ dài 0 cho phép
 /// con trỏ NULL) bằng đúng luật của `textvn_config::macro_text` — app macOS không còn chép giới hạn 32/64 ký tự.
-/// Trả `0` hợp lệ, hoặc mã lỗi ổn định `2..=6` (`MacroLineErrorKind::code`: 2 chưa có gõ tắt, 3 gõ tắt có khoảng
-/// trắng, 4 gõ tắt dài quá, 5 chưa có nội dung, 6 nội dung dài quá); `IME_ERR_INVALID_ARG` khi con trỏ NULL với độ
+/// Trả `0` hợp lệ, hoặc mã lỗi ổn định `2..=6, 8` (`MacroLineErrorKind::code`: 2 chưa có gõ tắt, 3 gõ tắt có khoảng
+/// trắng, 4 gõ tắt dài quá, 5 chưa có nội dung, 6 nội dung dài quá, 8 bắt đầu bằng '#' hoặc chứa '='); `IME_ERR_INVALID_ARG` khi con trỏ NULL với độ
 /// dài > 0 / không phải UTF-8.
 #[no_mangle]
 pub extern "C" fn ime_macro_validate(
@@ -2875,7 +2875,7 @@ mod tests {
             IME_ERR_INVALID_ARG
         );
         let mut tiny = [0 as std::ffi::c_char; 4];
-        if textvn_config::policy::machine_policy().locked.is_empty() {
+        if textvn_config::policy::machine_policy().is_empty() {
             let n = ime_policy_display_json(user.as_ptr(), user.len(), out.as_mut_ptr(), 128);
             assert_eq!(n as usize, user.len());
             let got = unsafe { std::ffi::CStr::from_ptr(out.as_ptr()) }
@@ -3000,6 +3000,8 @@ mod tests {
         );
         // Độ dài 0 cho phép NULL (Swift gửi mảng rỗng).
         assert_eq!(ime_macro_validate(std::ptr::null(), 0, b"x".as_ptr(), 1), 2);
+        assert_eq!(v("#bad", "x"), 8);
+        assert_eq!(v("a=b", "x"), 8);
         // Âm: NULL với độ dài > 0, không phải UTF-8.
         assert_eq!(
             ime_macro_validate(std::ptr::null(), 3, b"x".as_ptr(), 1),
@@ -3075,7 +3077,7 @@ mod tests {
     #[test]
     fn ent_policy_is_locked_abi() {
         assert_eq!(ime_policy_is_locked(std::ptr::null()), IME_ERR_INVALID_ARG);
-        if textvn_config::policy::machine_policy().locked.is_empty() {
+        if textvn_config::policy::machine_policy().is_empty() {
             assert_eq!(ime_policy_is_locked(c"method".as_ptr()), 0);
             assert_eq!(ime_policy_is_locked(c"assist.mode".as_ptr()), 0);
         }
@@ -3092,7 +3094,7 @@ mod tests {
             ime_policy_locked_keys(one.as_mut_ptr(), 0),
             IME_ERR_INVALID_ARG
         );
-        if textvn_config::policy::machine_policy().locked.is_empty() {
+        if textvn_config::policy::machine_policy().is_empty() {
             assert_eq!(ime_policy_locked_keys(one.as_mut_ptr(), 1), 0);
             assert_eq!(one[0], 0);
         }

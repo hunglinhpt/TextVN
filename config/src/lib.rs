@@ -573,7 +573,8 @@ impl StyleProfileSettings {
             if f == t || !Self::valid_entry(&f) || !Self::valid_entry(&t) {
                 continue;
             }
-            *cmap.entry((f, t)).or_insert(0) += c.count.max(1);
+            let entry = cmap.entry((f, t)).or_insert(0);
+            *entry = entry.saturating_add(c.count.max(1));
         }
         let mut cs: Vec<StyleCorrection> = cmap
             .into_iter()
@@ -913,7 +914,9 @@ pub fn parse_style_rejections(json: &str) -> Vec<(String, String, u16)> {
 /// Linux (không có tray; Windows gộp ở tray). `None` = không có gì để ghi: config hỏng,
 /// người dùng đã tắt tự học, hoặc drain rỗng.
 pub fn merge_style_drain(config_json: &str, drain_json: &str) -> Option<String> {
-    let mut profile = parse_config(config_json).ok()?.style_profile;
+    let mut profile = crate::policy::effective_config(Some(config_json))
+        .ok()?
+        .style_profile;
     if !profile.effective_enabled() {
         return None;
     }

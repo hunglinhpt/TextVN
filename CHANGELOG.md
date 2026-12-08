@@ -19,6 +19,54 @@ releases 0.2.96 and older keep their original technical format.*
 ---
 
 
+## [0.2.115] — 2026-12-08
+
+Bản siết chính sách của công ty và độ bền của kênh nội bộ khay Windows.
+
+### Sửa lỗi
+
+- Mặc định của công ty (`policy.json`) nay hiện đúng trong Bảng điều khiển và áp ngay cả cho ứng dụng chạy trong
+  hộp cát (ô tìm kiếm Start, ứng dụng Store). Trên Windows, vị trí tệp chính sách lấy từ hệ thống chứ không còn đọc
+  biến môi trường mà người dùng thường tự đặt được, nên không thể tự vô hiệu chính sách. Mục bị khoá bị làm mờ
+  trong menu khay và không đổi được bằng phím tắt Toán. Gõ tắt không còn nhận từ khoá bắt đầu bằng `#` hoặc chứa `=`
+  (các dòng này làm hỏng tệp khi lưu lại). (E171)
+- Kênh nội bộ giữa khay và bộ gõ Windows bền hơn: một ứng dụng treo không còn làm nghẽn việc báo tắt cho các ứng
+  dụng khác, ghi dữ liệu có hạn chờ, tên kênh không bị chương trình khác chiếm trước, và chỉ nhận kết nối từ cùng
+  phiên đăng nhập. (E172)
+
+### Dành cho người phát triển
+
+- `SettingsDoc::value_with_policy` là nguồn duy nhất đọc giá trị theo thứ tự mặc định lược đồ, mặc định công ty,
+  người dùng, giá trị khoá; Linux (GTK) và Windows dùng chung. `display_json` điền đủ mặc định công ty.
+- Chưa thử khoá chính sách trên máy macOS/Linux thật; có test luật và CI biên dịch.
+
+Chất lượng: tiết kiệm 12,5 % số phím, 40,1 % chữ mờ đúng, Trợ lý phát hiện 98,0 % lỗi mẫu và 0 báo nhầm —
+không chỉ số nào tụt.
+
+**English**
+
+A release that tightens company policy handling and makes the Windows tray's internal channel more robust.
+
+### Fixed
+
+- Company defaults (`policy.json`) now show correctly in the Control Panel and also apply to apps running in a
+  sandbox (Start search box, Store apps). On Windows the policy file location comes from the system instead of an
+  environment variable that ordinary users can set, so the policy can no longer be switched off by the user.
+  Locked items are greyed out in the tray menu and cannot be changed with the Math shortcut. Shortcuts no longer
+  accept keys that start with `#` or contain `=` (such lines broke the file when saved again). (E171)
+- The internal channel between the Windows tray and the input method is sturdier: one frozen app no longer holds
+  up the shutdown notice to other apps, writes have a time limit, another program cannot take the channel name
+  first, and only connections from the same sign-in session are accepted. (E172)
+
+### For developers
+
+- `SettingsDoc::value_with_policy` is the single place that reads a value in the order schema default, company
+  default, user, locked value; Linux (GTK) and Windows share it. `display_json` now fills in company defaults.
+- Policy locking has not been tried on real macOS/Linux machines; there are rule tests and CI compilation.
+
+Quality: 12.5% keystrokes saved, 40.1% of ghost text correct, the assistant catches 98.0% of sample mistakes
+with 0 false alarms — no metric went down.
+
 ## [0.2.114] — 2026-12-07
 
 Bản sửa lỗi phải bấm Enter hai lần mới gửi được tin trong trình duyệt và ứng dụng chat.
@@ -5436,6 +5484,7 @@ git push origin v0.1.0
 ```
 
 [Unreleased]: https://github.com/hunglinhpt/TextVN/compare/v0.2.91...HEAD
+[0.2.115]: https://github.com/hunglinhpt/TextVN/compare/v0.2.114...v0.2.115
 [0.2.114]: https://github.com/hunglinhpt/TextVN/compare/v0.2.113...v0.2.114
 [0.2.113]: https://github.com/hunglinhpt/TextVN/compare/v0.2.112...v0.2.113
 [0.2.112]: https://github.com/hunglinhpt/TextVN/compare/v0.2.111...v0.2.112

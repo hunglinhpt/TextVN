@@ -40,21 +40,12 @@ fn owned(s: String) -> *mut c_char {
         .unwrap_or(std::ptr::null_mut())
 }
 
-/// ENT-POLICY-1: giá trị bị chính sách quản trị khoá cho tài liệu CONFIG — bảng cài đặt Linux (GTK) đọc qua
-/// `ime_settings_get_*` nên hiện đúng giá trị công ty đặt; tệp của người dùng không bị đổi. Khoá ảo
-/// `style_profile.effective_enabled` (hiển thị) theo `style_profile.enabled`.
-fn policy_locked(s: &ime_settings, key: &str) -> Option<serde_json::Value> {
-    if !s.doc.is_config() {
-        return None;
-    }
-    let key = if key == "style_profile.effective_enabled" {
-        "style_profile.enabled"
-    } else {
-        key
-    };
-    textvn_config::policy::machine_policy()
-        .locked_value(key)
-        .cloned()
+/// ENT-POLICY-1: giá trị hiệu lực của tài liệu CONFIG dưới chính sách toàn máy
+/// (`schema_defaults <- policy.defaults <- user <- policy.locked`).
+fn policy_for_doc(s: &ime_settings) -> Option<&'static textvn_config::policy::Policy> {
+    s.doc
+        .is_config()
+        .then(textvn_config::policy::machine_policy)
 }
 
 fn doc_err(e: DocError) -> i32 {
@@ -88,31 +79,31 @@ pub extern "C" fn ime_settings_load(path: *const c_char, kind: i32) -> *mut ime_
 #[no_mangle]
 pub extern "C" fn ime_settings_free(s: *mut ime_settings) {
     if !s.is_null() {
-        drop(unsafe { Box::from_raw(s) });
+        let _ = catch_unwind(AssertUnwindSafe(|| drop(unsafe { Box::from_raw(s) })));
     }
 }
 
 /// 1 nếu file gốc tồn tại nhưng hỏng (lần lưu đầu sẽ sao lưu nó thành `.bak`).
 #[no_mangle]
 pub extern "C" fn ime_settings_was_corrupt(s: *const ime_settings) -> i32 {
-    match unsafe { s.as_ref() } {
-        Some(s) => s.doc.was_corrupt() as i32,
-        None => 0,
-    }
+    let Some(s) = (unsafe { s.as_ref() }) else {
+        return 0;
+    };
+    catch_unwind(AssertUnwindSafe(|| s.doc.was_corrupt() as i32)).unwrap_or(0)
 }
 
-/// 1/0 = giá trị (thiếu trong file → mặc định schema); -1 = khoá không có / sai kiểu.
+/// 1/0 = giá trị (thiếu trong file → mặc định công ty nếu có, else schema); -1 = khoá không có / sai kiểu.
 #[no_mangle]
 pub extern "C" fn ime_settings_get_bool(s: *const ime_settings, key: *const c_char) -> i32 {
     let (Some(s), Some(key)) = (unsafe { s.as_ref() }, cstr(key)) else {
         return -1;
     };
-    if let Some(v) = policy_locked(s, key).and_then(|v| v.as_bool()) {
-        return v as i32;
-    }
-    catch_unwind(AssertUnwindSafe(|| match s.doc.get_bool(key) {
-        Some(v) => v as i32,
-        None => -1,
+    catch_unwind(AssertUnwindSafe(|| {
+        s.doc
+            .value_with_policy(key, policy_for_doc(s))
+            .and_then(|v| v.as_bool())
+            .map(|b| b as i32)
+            .unwrap_or(-1)
     }))
     .unwrap_or(-1)
 }
@@ -139,12 +130,10 @@ pub extern "C" fn ime_settings_get_str(s: *const ime_settings, key: *const c_cha
     let (Some(s), Some(key)) = (unsafe { s.as_ref() }, cstr(key)) else {
         return std::ptr::null_mut();
     };
-    if let Some(serde_json::Value::String(v)) = policy_locked(s, key) {
-        return owned(v);
-    }
     catch_unwind(AssertUnwindSafe(|| {
         s.doc
-            .get_str(key)
+            .value_with_policy(key, policy_for_doc(s))
+            .and_then(|v| v.as_str().map(str::to_string))
             .map(owned)
             .unwrap_or(std::ptr::null_mut())
     }))
@@ -177,11 +166,12 @@ pub extern "C" fn ime_settings_get_u32(s: *const ime_settings, key: *const c_cha
     let (Some(s), Some(key)) = (unsafe { s.as_ref() }, cstr(key)) else {
         return -1;
     };
-    if let Some(v) = policy_locked(s, key).and_then(|v| v.as_u64()) {
-        return i64::try_from(v.min(u64::from(u32::MAX))).unwrap_or(-1);
-    }
     catch_unwind(AssertUnwindSafe(|| {
-        s.doc.get_u32(key).map(i64::from).unwrap_or(-1)
+        s.doc
+            .value_with_policy(key, policy_for_doc(s))
+            .and_then(|v| v.as_u64().and_then(|n| u32::try_from(n).ok()))
+            .map(i64::from)
+            .unwrap_or(-1)
     }))
     .unwrap_or(-1)
 }

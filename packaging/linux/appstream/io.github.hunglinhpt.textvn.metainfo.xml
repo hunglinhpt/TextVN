@@ -33,6 +33,11 @@
   </provides>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.2.115" date="2026-12-08">
+      <description>
+        <p>Company defaults and locks now show correctly in the control panel and also apply to sandboxed apps. On Windows the policy file location comes from the system, so an ordinary user cannot switch the policy off. The tray's internal channel is sturdier: a frozen app no longer holds up shutdown, writes have a time limit and only same-session connections are accepted.</p>
+      </description>
+    </release>
     <release version="0.2.114" date="2026-12-07">
       <description>
         <p>In browsers and chat apps such as Zalo and Teams, pressing Enter right after typing a word now sends the message at once instead of needing a second press. Shift+Enter still starts a new line, and apps that are not browser-based behave as before. The JSON library was also updated to fix two security advisories.</p>

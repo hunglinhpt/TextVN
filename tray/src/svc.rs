@@ -71,7 +71,9 @@ impl SvcManager {
         // Đọc qua SettingsDoc: file hỏng không bị ghi đè mất mà được sao lưu `.bak` ở lần
         // lưu đầu; khoá lạ (hotkeys, …) được giữ nguyên khi tray ghi lại.
         let mut doc = SettingsDoc::load(&config_file, DocKind::Config);
-        let initial_config = textvn_config::parse_config(&doc.to_json()).unwrap_or_default();
+        // ENT-POLICY-1 (E171): áp defaults + locked ngay lúc khởi động tray.
+        let initial_config = textvn_config::policy::effective_config(Some(&doc.to_json()))
+            .unwrap_or_else(|_| textvn_config::policy::effective_config(None).unwrap_or_default());
         if !config_file.exists() || doc.was_corrupt() {
             // AUDIT-110: KHÔNG ghi đủ mọi khoá mặc định — tệp chỉ có khoá người dùng thật sự đặt, để "mặc định
             // của công ty" (`policy.defaults`) còn áp được cho các mục người dùng chưa đụng tới.
@@ -132,10 +134,14 @@ impl SvcManager {
             // Ghi lại state (nhãn phiên bản mới + state reset) một cách atomic.
             let _ = atomic_write_file(&state_file, json.as_bytes());
         }
-        // R2-26: bản sao cho tiến trình sandbox (ô tìm kiếm Start, ứng dụng Store) — ghi mỗi
-        // lần tray khởi động: nâng cấp từ bản cũ, sửa tay config khi tray tắt, ACL bị mất.
+        // R2-26 + E171: bản sao cho tiến trình sandbox (không đọc được ProgramData/policy.json)
+        // nên phải chứa `defaults` + `locked` từ `display_json`.
+        let displayed = textvn_config::policy::display_json(
+            &doc.to_json(),
+            textvn_config::policy::machine_policy(),
+        );
         if let Err(e) =
-            crate::sandbox_mirror::write_mirror(&dir, Some(&doc.to_json()), state_json.as_deref())
+            crate::sandbox_mirror::write_mirror(&dir, Some(&displayed), state_json.as_deref())
         {
             eprintln!("TextVN: ghi bản sao sandbox thất bại ({:?})", e.kind());
         }
@@ -329,19 +335,29 @@ impl SvcManager {
         let mut cfg = self.config.write().unwrap_or_else(|e| e.into_inner());
         let mut candidate = cfg.clone();
         f(&mut candidate);
-        self.persist_config(&cfg, &candidate)?;
-        *cfg = candidate;
+        let effective = textvn_config::policy::effective_from_config(
+            &candidate,
+            textvn_config::policy::machine_policy(),
+        );
+        self.persist_config(&cfg, &effective)?;
+        *cfg = effective;
         let next_ver = self.config_version.fetch_add(1, Ordering::SeqCst) + 1;
         Ok(next_ver)
     }
 
     /// Đổi kiểu gõ (Telex, VNI, VIQR, Telex đơn giản) (P1-4 §1).
     pub fn set_method(&self, method: Method) -> Result<u64, DocError> {
+        if textvn_config::policy::machine_policy().is_locked("method") {
+            return Err(DocError::BadValue);
+        }
         self.update_config(|c| c.method = method)
     }
 
     /// Đổi kiểu bỏ dấu (mới `hoà` / cũ `hòa`).
     pub fn set_diacritic_style(&self, style: DiacriticStyle) -> Result<u64, DocError> {
+        if textvn_config::policy::machine_policy().is_locked("diacritic_style") {
+            return Err(DocError::BadValue);
+        }
         self.update_config(|c| c.diacritic_style = style)
     }
 
@@ -398,6 +414,9 @@ impl SvcManager {
 
     /// P11/E62: đảo trạng thái Math & Science (`Ctrl+Shift+M`), trả `(enabled_mới, version)`.
     pub fn toggle_math_enabled(&self) -> Result<(bool, u64), DocError> {
+        if textvn_config::policy::machine_policy().is_locked("math.enabled") {
+            return Err(DocError::BadValue);
+        }
         let mut next = false;
         let ver = self.update_config(|c| {
             c.math.enabled = !c.math.enabled;
@@ -409,6 +428,9 @@ impl SvcManager {
     /// P11/E62: xoay vòng định dạng đầu ra Math (`Ctrl+Alt+M`):
     /// `AutoByApp → Normal → Latex → UnicodeMath → Typst → AutoByApp`.
     pub fn cycle_math_output_mode(&self) -> Result<(MathOutputMode, u64), DocError> {
+        if textvn_config::policy::machine_policy().is_locked("math.output_mode") {
+            return Err(DocError::BadValue);
+        }
         let mut next = MathOutputMode::AutoByApp;
         let ver = self.update_config(|c| {
             c.math.output_mode = match c.math.output_mode {
@@ -457,7 +479,8 @@ impl SvcManager {
         let path = self.config_dir.join("config.json");
         let doc = textvn_config::doc::reset_config_file(&path)?;
         self.write_config_mirror(&doc);
-        *cfg = textvn_config::parse_config(&doc.to_json()).map_err(|_| DocError::BadValue)?;
+        *cfg = textvn_config::policy::effective_config(Some(&doc.to_json()))
+            .map_err(|_| DocError::BadValue)?;
         let next_ver = self.config_version.fetch_add(1, Ordering::SeqCst) + 1;
         Ok(next_ver)
     }
@@ -495,11 +518,15 @@ impl SvcManager {
         Ok(())
     }
 
-    /// R2-26: bản sao sandbox ghi TRƯỚC khi caller broadcast ConfigReload — TIP trong
-    /// sandbox đọc lại bản sao ngay khi nhận tín hiệu. Lỗi bản sao không làm hỏng lần lưu.
+    /// R2-26 + E171: bản sao sandbox ghi TRƯỚC khi caller broadcast ConfigReload — TIP trong
+    /// sandbox không đọc được `policy.json` nên cần `display_json` (`defaults + locked`).
     fn write_config_mirror(&self, doc: &SettingsDoc) {
+        let displayed = textvn_config::policy::display_json(
+            &doc.to_json(),
+            textvn_config::policy::machine_policy(),
+        );
         if let Err(e) =
-            crate::sandbox_mirror::write_mirror(&self.config_dir, Some(&doc.to_json()), None)
+            crate::sandbox_mirror::write_mirror(&self.config_dir, Some(&displayed), None)
         {
             eprintln!(
                 "TextVN: ghi bản sao sandbox (config) thất bại ({:?})",
