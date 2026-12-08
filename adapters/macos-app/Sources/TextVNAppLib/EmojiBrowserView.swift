@@ -141,12 +141,18 @@ final class EmojiBrowserModel: ObservableObject {
 
     func setQuery(_ q: String) {
         guard let p = picker, let inst else { return }
-        // Gõ/xoá từng ký tự qua ABI để ô tìm và kết quả luôn đồng bộ một nguồn.
-        let old = query
-        if q.count < old.count {
+        // E174: tính tiền tố chung theo Unicode scalar — xoá đúng phần đuôi khác rồi gõ lại
+        // (không cắt bớt từ đầu khi query dài thêm từ giữa/đầu chuỗi).
+        let oldScalars = Array(query.unicodeScalars)
+        let newScalars = Array(q.unicodeScalars)
+        var common = 0
+        while common < oldScalars.count && common < newScalars.count && oldScalars[common] == newScalars[common] {
+            common += 1
+        }
+        for _ in common..<oldScalars.count {
             _ = ime_emoji_picker_key(p, inst, UInt32(IME_EPK_KEY_BACKSPACE), 0, nil, 0, nil)
         }
-        for ch in q.dropFirst(old.count).unicodeScalars {
+        for ch in newScalars[common...] {
             _ = ime_emoji_picker_key(p, inst, UInt32(IME_EPK_KEY_CHAR), UInt32(ch.value), nil, 0, nil)
         }
         query = q
@@ -156,6 +162,15 @@ final class EmojiBrowserModel: ObservableObject {
     /// Click một mục: chép glyph vào clipboard + thông báo (app menu bar không có ô gõ).
     func pick(_ item: Item) {
         guard let p = picker, let inst else { return }
+        let savedCategory = category
+        let savedQuery = query
+        var savedScrollRows: Int32 = 0
+        var before = ime_emoji_view_v1()
+        before.abi_version = IME_EMOJI_PICKER_ABI_VERSION
+        if ime_emoji_picker_view(p, &before) == IME_OK && before.open != 0 {
+            savedScrollRows = Int32(before.first_visible) / 10
+        }
+
         var buf = [UInt8](repeating: 0, count: Int(IME_EPK_TEXT_MAX))
         var n: Int = 0
         let rc = ime_emoji_picker_pick(p, inst, UInt32(item.id), &buf, buf.count, &n)
@@ -165,6 +180,19 @@ final class EmojiBrowserModel: ObservableObject {
         pb.clearContents()
         pb.setString(glyph, forType: .string)
         status = UiStrings.fmt(UiStrings.emojiCopied, ["glyph": glyph, "paste": "⌘V"])
+
+        // E174: pick đóng picker ⇒ mở lại và khôi phục tìm kiếm/nhóm/cuộn để chọn tiếp nhiều lần.
+        _ = ime_emoji_picker_open(p, inst)
+        if !savedQuery.isEmpty {
+            for ch in savedQuery.unicodeScalars {
+                _ = ime_emoji_picker_key(p, inst, UInt32(IME_EPK_KEY_CHAR), UInt32(ch.value), nil, 0, nil)
+            }
+        } else if savedCategory != 0 {
+            _ = ime_emoji_picker_switch_category(p, inst, savedCategory)
+        }
+        if savedScrollRows > 0 {
+            _ = ime_emoji_picker_scroll(p, savedScrollRows)
+        }
         refresh()
     }
 

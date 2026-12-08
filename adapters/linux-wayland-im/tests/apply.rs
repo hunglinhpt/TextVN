@@ -170,3 +170,32 @@ fn wl2_bao_cao_tro_ly_va_che_do_den_khay() {
     ]);
     assert_eq!(out, vec![ImRequest::Mode(false), ImRequest::Ipc(report)]);
 }
+
+#[test]
+fn e173_wayland_caret_left_after_commit_and_open_browser() {
+    let mut a = Applier::new();
+    let out = a.apply(&[
+        SessionCommand::Commit {
+            text: "\\frac{}{}".into(),
+        },
+        SessionCommand::CaretLeft { n: 3 },
+        SessionCommand::EatKey,
+    ]);
+    assert_eq!(
+        out,
+        vec![
+            ImRequest::CommitString("\\frac{}{}".into()),
+            ImRequest::Commit,
+            ImRequest::CaretLeft(3),
+        ],
+        "Commit phải đứng trước CaretLeft để compositor áp văn bản trước khi dịch caret"
+    );
+
+    // Biên: n = 0 không phát CaretLeft.
+    let zero = a.apply(&[SessionCommand::CaretLeft { n: 0 }]);
+    assert!(zero.is_empty());
+
+    // Mở Bảng Emoji đầy đủ.
+    let open = a.apply(&[SessionCommand::EmojiOpenBrowser]);
+    assert_eq!(open, vec![ImRequest::EmojiOpenBrowser]);
+}

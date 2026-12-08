@@ -718,4 +718,50 @@ mod tests {
         ime_emoji_picker_free_impl(p);
         ime_instance_free(i);
     }
+
+    /// E174: `ime_emoji_picker_pick` đóng picker, nên hợp đồng mở lại + khôi phục nhóm/cuộn của
+    /// macOS/Linux Browser phải cho phép chọn emoji thứ 2 trở đi mà vẫn giữ đúng MRU và trạng thái.
+    #[test]
+    fn e174_browser_reopen_after_pick_preserves_state_and_allows_second_pick() {
+        let mut i: *mut ime_instance = std::ptr::null_mut();
+        assert_eq!(ime_instance_new(std::ptr::null(), 0, &mut i), IME_OK);
+        let mut p: *mut ime_emoji_picker = std::ptr::null_mut();
+        assert_eq!(
+            ime_emoji_picker_new_impl(IME_EPK_LAYOUT_BROWSER, &mut p),
+            IME_OK
+        );
+        assert_eq!(ime_emoji_picker_open_impl(p, i), IME_OK);
+        assert_eq!(ime_emoji_picker_switch_category_impl(p, i, 2), IME_OK);
+        let saved_cat = view(p).category;
+        assert_eq!(saved_cat, 2);
+
+        let mut buf = [0u8; IME_EPK_TEXT_MAX];
+        let mut n = 0usize;
+        assert_eq!(
+            ime_emoji_picker_pick_impl(p, i, 0, buf.as_mut_ptr(), buf.len(), &mut n),
+            IME_EPK_COMMIT
+        );
+        assert!(n > 0);
+        // Sau pick 1, picker đóng (nên gọi pick trực tiếp lần 2 sẽ trả IME_EPK_REDRAW, v.open == 0 nếu adapter không mở lại).
+        assert_eq!(view(p).open, 0);
+        assert_eq!(
+            ime_emoji_picker_pick_impl(p, i, 1, buf.as_mut_ptr(), buf.len(), &mut n),
+            IME_EPK_REDRAW
+        );
+        // Mở lại + khôi phục nhóm: chọn lần 2 thành công.
+        assert_eq!(ime_emoji_picker_open_impl(p, i), IME_OK);
+        assert_eq!(
+            ime_emoji_picker_switch_category_impl(p, i, saved_cat),
+            IME_OK
+        );
+        assert_eq!(view(p).category, 2);
+        assert_eq!(
+            ime_emoji_picker_pick_impl(p, i, 1, buf.as_mut_ptr(), buf.len(), &mut n),
+            IME_EPK_COMMIT
+        );
+        assert!(n > 0);
+
+        ime_emoji_picker_free_impl(p);
+        ime_instance_free(i);
+    }
 }
