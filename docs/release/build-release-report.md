@@ -13,6 +13,19 @@
 
 > **R2-163 (2026-11-22, vòng audit CI parity):** `ci-macos.yml` có path filter nhưng thiếu `math/**` — trong khi `textvn-math` là dependency của `textvn-core` và được compile vào staticlib macOS (`ffi -> core -> math`), nên một commit sửa math-only (vd `2ddbd771`) KHÔNG kích hoạt ci-macos → gap parity 3 nền tảng. FCA: thêm `"math/**"` vào cả `push` lẫn `pull_request` paths của `ci-macos.yml` (YAML parse ok). Từ commit này, mọi sửa đổi ở `math/` đều chạy đủ gate macOS. Cùng vòng: ci-linux báo `unused dependency textvn-ipc` ở `textvn-cli` (chỉ dùng trong khối `cfg(windows)` của `doctor.rs`) → chuyển sang `[target.'cfg(windows)'.dependencies]`; quét lại cả 4 target (linux, windows-msvc x64, darwin arm64/x64) bằng `cargo +nightly check --workspace --all-targets` không còn warning manifest nào.
 
+## Bản 0.2.114 — Enter một lần là gửi tin trong trình duyệt/ứng dụng chat Chromium (E170, issue #351) (2026-12-07)
+
+| Hạng mục | Bằng chứng |
+|---|---|
+| Nội dung | E170: khi đang soạn từ trong ô Chromium (`Chrome_WidgetWin_*` / `Chrome_RenderWidgetHostHWND`), Enter/Shift+Enter được TIP ăn, chốt từ rồi trả phím thật qua hàng đợi posted (`replay.rs`, `HOPS = 3`); luật thuần `should_defer_chromium_enter` ở `adapters/windows-tsf/src/compose.rs`; `end_composition` báo chốt đồng bộ hay không. Nâng `serde_json` 1.0.157 (RUSTSEC-2026-0649/0650) |
+| Review G29 | không đổi giao diện nhìn thấy (không cần ảnh). Review chéo diff `claude/enter-e170` (claude-opus-c4c5a567 duyệt bản của antigravity-gemini-37c7c6bc): mọi chỗ gọi `end_composition` đều đã tự `reset_engine` nên việc luôn reset khi chốt là an toàn; `deferred_key_disposition` vẫn chặn replay khi bảng Trợ lý/Emoji ăn Enter. **Chưa thử trên Chrome/Zalo thật** (CI không có Chromium + TSF; phiên headless `GetForegroundWindow()=0`) ⇒ chủ repo thử tay sau khi cài |
+| Lỗi mới | E170 (#351) |
+| KPI | KSR 12,5 % (VI 13,8 % · EN 9,9 %) · precision 40,1 % · Trợ lý recall 98,0 %, FP 0 · mã lỗi 317 (nợ 0) · `perf/quality/0.2.114.json` |
+| Preflight | `cargo xtask preflight` 39/39 PASS trên cây đã nâng phiên bản (bước homebrew bỏ qua cục bộ, CI chặn thật) |
+| CI commit phát hành | 13/13 run xanh trên `aab9756f` (job gói macOS bị huỷ do runner, chạy lại xanh) |
+| Chạy thử `release.yml` (G23) | run 47842044434 xanh trên đúng commit (job SLES ARM64 bị huỷ quá giờ, chạy lại xanh) |
+| Phát hành | tag `v0.2.114`, release-candidate run 47859325598 xanh, 54 tệp, GPG Good signature, SHA256 khớp; `approved/v0.2.114/` raw URL 200; tap Homebrew đã sync `0.2.114` (sha256 `e6430118…`); AUR pin `e0eac018…`. Chủ repo cần thử tay Enter trên Chrome/Zalo thật |
+
 ## Bản 0.2.113 — Khoá màn hình rồi mở lại: chọn lại đúng TextVN (E169, issue #349) (2026-12-07)
 
 | Hạng mục | Bằng chứng |

@@ -1,3 +1,11 @@
+textvn (0.2.114-0ppa1) noble; urgency=medium
+
+  * Chat trong trinh duyet va ung dung Electron (Zalo, Teams...): bam Enter
+    ngay sau khi go mot tu gui tin ngay, khong phai bam hai lan (E170).
+  * Nang serde_json len 1.0.157 (RUSTSEC-2026-0649, RUSTSEC-2026-0650).
+
+ -- Bui Hung Linh <hunglinhpt@users.noreply.github.com>  Mon, 07 Dec 2026 20:00:00 +0700
+
 textvn (0.2.113-0ppa1) noble; urgency=medium
 
   * Windows, macOS: sau khi khoa man hinh roi mo lai, TextVN tu chon lai dung

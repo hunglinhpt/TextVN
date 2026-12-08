@@ -115,6 +115,36 @@ pub fn is_non_text_top_level_class(class: &str) -> bool {
     )
 }
 
+/// E170: ô đang focus thuộc Chromium (Chrome, Edge, Brave, Electron: Zalo, Teams, Discord, Slack, VS Code…).
+/// Chromium đặt tên lớp cửa sổ `Chrome_WidgetWin_*` (cửa sổ gốc) và `Chrome_RenderWidgetHostHWND` (vùng trang).
+pub fn is_chromium_focus(class: Option<&str>, root: Option<&str>) -> bool {
+    let is_chromium = |c: &str| {
+        let c = c.to_ascii_lowercase();
+        c.starts_with("chrome_widgetwin_") || c == "chrome_renderwidgethosthwnd"
+    };
+    class.is_some_and(is_chromium) || root.is_some_and(is_chromium)
+}
+
+/// E170: có hoãn Enter/Shift+Enter/Ctrl+Enter qua hàng đợi `PostMessage` (`replay.rs`, `HOPS = 3`,
+/// 0 ms timer) khi đang soạn trong Chromium/Electron không.
+/// Chặn vòng lặp (`composing == false` sau khi đã chốt từ ⇒ trả `false`), phím không phải Enter,
+/// và tổ hợp hệ thống Alt/Win+Enter; giữ nguyên Shift/Ctrl để `Shift+Enter` xuống dòng không bị rơi
+/// thành gửi tin.
+#[must_use]
+pub fn should_defer_chromium_enter(
+    composing: bool,
+    vk: u32,
+    mods: u32,
+    class: Option<&str>,
+    root: Option<&str>,
+) -> bool {
+    use textvn_ffi::{MOD_ALT, MOD_SUPER};
+    composing
+        && vk == vk::RETURN
+        && (mods & (MOD_ALT | MOD_SUPER)) == 0
+        && is_chromium_focus(class, root)
+}
+
 /// App có `engine_owner = hook` + `ForwardAsCommit` đang bật trong appdb mặc định (MobaXterm, PuTTY,
 /// mintty, KiTTY, Tera Term, SecureCRT, Xshell…): terminal KHÔNG hỗ trợ composition inline — TIP mà
 /// dựng composition ở đó thì Windows vẽ khung nhỏ chứa chữ gõ ở góc trái màn hình (chủ repo: "ô nhỏ mũi
@@ -238,6 +268,120 @@ pub fn claim_hotkey_toggle_at(cell: &std::sync::atomic::AtomicU64, now_ms: u64) 
 
 #[cfg(test)]
 mod tests {
+    /// E170 — dương: lớp Chromium (trang, cửa sổ gốc, Electron, WebView2/Teams) ⇒ đúng. Âm: Notepad, Word,
+    /// ô EDIT, Scintilla, lớp rỗng, "Chrome" không thuộc họ `Chrome_WidgetWin_`. Biên: hoa/thường, một lớp, tiền tố trần.
+    #[test]
+    fn e170_nhan_dien_o_chromium() {
+        assert!(is_chromium_focus(Some("Chrome_RenderWidgetHostHWND"), None));
+        assert!(is_chromium_focus(None, Some("Chrome_WidgetWin_1")));
+        assert!(is_chromium_focus(Some("Edit"), Some("Chrome_WidgetWin_0")));
+        assert!(is_chromium_focus(
+            Some("Chrome_RenderWidgetHostHWND"),
+            Some("TeamsWebView")
+        ));
+        assert!(
+            is_chromium_focus(Some("chrome_widgetwin_1"), None),
+            "hoa/thường"
+        );
+        for (c, r) in [
+            (Some("Notepad"), Some("Notepad")),
+            (Some("Edit"), Some("OpusApp")),
+            (Some("Scintilla"), Some("Notepad++")),
+            (Some("Chrome"), None),
+            (Some(""), Some("")),
+            (None, None),
+        ] {
+            assert!(!is_chromium_focus(c, r), "{c:?} {r:?}");
+        }
+        assert!(
+            is_chromium_focus(Some("Chrome_WidgetWin_"), None),
+            "biên: tiền tố trần vẫn là Chromium"
+        );
+    }
+
+    /// E170 P/N/B: quyết định hoãn Enter qua `PostMessage` trên Chromium.
+    #[test]
+    fn e170_quyet_dinh_hoan_enter_chromium_pnb() {
+        use textvn_ffi::{MOD_ALT, MOD_CAPS, MOD_CTRL, MOD_SHIFT, MOD_SUPER};
+        let cr = (
+            Some("Chrome_RenderWidgetHostHWND"),
+            Some("Chrome_WidgetWin_1"),
+        );
+
+        // Dương: đang soạn + Enter (thường, Shift+Enter, Ctrl+Enter, CapsLock) trên Chromium ⇒ hoãn.
+        for mods in [0, MOD_SHIFT, MOD_CTRL, MOD_CAPS, MOD_SHIFT | MOD_CAPS] {
+            assert!(
+                should_defer_chromium_enter(true, vk::RETURN, mods, cr.0, cr.1),
+                "mods={mods:#x}"
+            );
+        }
+
+        // Âm: hết composing (chống vòng lặp khi phím replay quay lại) ⇒ không hoãn.
+        assert!(!should_defer_chromium_enter(
+            false,
+            vk::RETURN,
+            0,
+            cr.0,
+            cr.1
+        ));
+        // Âm: phím khác Enter (Space, Tab, A, Esc, Backspace) ⇒ không hoãn.
+        for k in [vk::SPACE, vk::TAB, b'A' as u32, vk::ESCAPE, vk::BACK] {
+            assert!(
+                !should_defer_chromium_enter(true, k, 0, cr.0, cr.1),
+                "vk={k:#x}"
+            );
+        }
+        // Âm: Alt+Enter / Win+Enter ⇒ không hoãn.
+        assert!(!should_defer_chromium_enter(
+            true,
+            vk::RETURN,
+            MOD_ALT,
+            cr.0,
+            cr.1
+        ));
+        assert!(!should_defer_chromium_enter(
+            true,
+            vk::RETURN,
+            MOD_SUPER,
+            cr.0,
+            cr.1
+        ));
+        // Âm: app khác Chromium ⇒ không hoãn.
+        for (c, r) in [
+            (Some("RichEditD2DPT"), Some("Notepad")),
+            (Some("_WwG"), Some("OpusApp")),
+            (Some("Edit"), Some("Edit")),
+        ] {
+            assert!(
+                !should_defer_chromium_enter(true, vk::RETURN, 0, c, r),
+                "{c:?}/{r:?}"
+            );
+        }
+
+        // Biên: Ctrl+Shift+Enter hợp lệ; Ctrl+Alt+Enter / Shift+Win+Enter bị loại; chuyển composing true→false.
+        assert!(should_defer_chromium_enter(
+            true,
+            vk::RETURN,
+            MOD_CTRL | MOD_SHIFT,
+            Some("Chrome_WidgetWin_1"),
+            None
+        ));
+        assert!(!should_defer_chromium_enter(
+            true,
+            vk::RETURN,
+            MOD_CTRL | MOD_ALT,
+            cr.0,
+            cr.1
+        ));
+        assert!(!should_defer_chromium_enter(
+            true,
+            vk::RETURN,
+            MOD_SHIFT | MOD_SUPER,
+            cr.0,
+            cr.1
+        ));
+    }
+
     /// R2-161: thanh tác vụ/khay/màn hình nền (cửa sổ gốc) không có ô nhập; ô nhập XAML ở app khác thì có.
     #[test]
     fn non_text_top_level_classes() {
