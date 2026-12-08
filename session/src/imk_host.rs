@@ -131,6 +131,12 @@ impl ImkHost {
         true
     }
 
+    /// E173: xoá trạng thái marked (cả adapter lẫn app) sau khi emoji accept/open browser huỷ preedit.
+    pub fn clear_marked(&mut self) {
+        self.marked.clear();
+        self.app_marked.clear();
+    }
+
     /// `ApplyReplace.apply`: REPLACE/COMMIT/RESTORE ⇒ thao tác IMK ⇒ lệnh. Trả `true` nếu kế hoạch đòi
     /// reset engine (B11 commit-early).
     pub fn apply(&mut self, outcome: &Outcome, out: &mut Commands) -> bool {

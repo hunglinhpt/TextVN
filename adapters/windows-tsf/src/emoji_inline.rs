@@ -188,6 +188,8 @@ mod imp {
     thread_local! {
         static SHOWN: RefCell<Option<Shown>> = const { RefCell::new(None) };
         static ACCEPT_SINK: RefCell<Option<AcceptSink>> = const { RefCell::new(None) };
+        /// E175: `ID2D1DCRenderTarget` là STA COM ⇒ mỗi thread UI có thể hiện tạo riêng, không dùng `OnceLock` toàn cục.
+        static INLINE_D2D: std::cell::OnceCell<Option<InlineD2d>> = const { std::cell::OnceCell::new() };
     }
 
     struct Shown {
@@ -203,7 +205,12 @@ mod imp {
     }
 
     fn dispatch_accept(idx: u32) -> bool {
-        ACCEPT_SINK.with(|cell| cell.borrow().as_ref().is_some_and(|sink| sink(idx)))
+        ACCEPT_SINK.with(|cell| {
+            cell.try_borrow()
+                .ok()
+                .and_then(|s| s.as_ref().map(|sink| sink(idx)))
+                .unwrap_or(false)
+        })
     }
 
     /// Đăng ký class một lần/process.
@@ -238,7 +245,7 @@ mod imp {
         wparam: WPARAM,
         lparam: LPARAM,
     ) -> LRESULT {
-        match msg {
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| match msg {
             WM_PAINT => {
                 let mut ps = PAINTSTRUCT::default();
                 let hdc = BeginPaint(hwnd, &mut ps);
@@ -252,7 +259,7 @@ mod imp {
                 let x = (lparam.0 & 0xFFFF) as i16 as i32;
                 let y = ((lparam.0 >> 16) & 0xFFFF) as i16 as i32;
                 let hit = SHOWN.with(|c| {
-                    c.borrow().as_ref().and_then(|s| {
+                    c.try_borrow().ok()?.as_ref().and_then(|s| {
                         // pixel → DIP
                         let xd = x * 96 / s.dpi.max(96);
                         let yd = y * 96 / s.dpi.max(96);
@@ -275,7 +282,11 @@ mod imp {
                 if wparam.0 == TIMER_WATCHDOG {
                     // Đổi app foreground ⇒ ẩn (giống overlay).
                     let fg = unsafe { GetForegroundWindow() };
-                    let owner = SHOWN.with(|c| c.borrow().as_ref().map(|s| s.owner));
+                    let owner = SHOWN.with(|c| {
+                        c.try_borrow()
+                            .ok()
+                            .and_then(|s| s.as_ref().map(|v| v.owner))
+                    });
                     if let Some(owner) = owner {
                         if owner != 0 && fg.0 as isize != owner {
                             hide_hwnd(hwnd);
@@ -286,18 +297,23 @@ mod imp {
             }
             WM_DESTROY | WM_NCDESTROY => LRESULT(0),
             _ => unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) },
-        }
+        }))
+        .unwrap_or_else(|_| unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) })
     }
 
     fn hide_hwnd(hwnd: HWND) {
-        SHOWN.with(|c| *c.borrow_mut() = None);
+        SHOWN.with(|c| {
+            if let Ok(mut slot) = c.try_borrow_mut() {
+                *slot = None;
+            }
+        });
         unsafe {
             let _ = KillTimer(Some(hwnd), TIMER_WATCHDOG);
             let _ = ShowWindow(hwnd, SW_HIDE);
         }
     }
 
-    /// Tài nguyên D2D/DWrite dùng chung cho popup inline (tạo một lần mỗi process).
+    /// Tài nguyên D2D/DWrite dùng chung trong MỘT thread UI cho popup inline.
     struct InlineD2d {
         rt: ID2D1DCRenderTarget,
         dwrite: IDWriteFactory,
@@ -305,61 +321,60 @@ mod imp {
         ui_fmt: IDWriteTextFormat,
     }
 
-    fn lazy_inline_d2d() -> Option<&'static InlineD2d> {
-        static CELL: std::sync::OnceLock<Option<InlineD2d>> = std::sync::OnceLock::new();
-        CELL.get_or_init(|| unsafe {
-            let d2d: ID2D1Factory = crate::emoji_picker::win::lazy_d2d1_create_factory()?;
-            let props = D2D1_RENDER_TARGET_PROPERTIES {
-                r#type: D2D1_RENDER_TARGET_TYPE_DEFAULT,
-                pixelFormat: D2D1_PIXEL_FORMAT {
-                    format: DXGI_FORMAT_B8G8R8A8_UNORM,
-                    alphaMode: D2D1_ALPHA_MODE_PREMULTIPLIED,
-                },
-                dpiX: 96.0,
-                dpiY: 96.0,
-                usage: D2D1_RENDER_TARGET_USAGE_NONE,
-                minLevel: D2D1_FEATURE_LEVEL_DEFAULT,
-            };
-            let rt = d2d.CreateDCRenderTarget(&props).ok()?;
-            let dwrite: IDWriteFactory = crate::emoji_picker::win::lazy_dwrite_create_factory()?;
-            let mk_fmt = |face: &str,
-                          size: f32,
-                          align: windows::Win32::Graphics::DirectWrite::DWRITE_TEXT_ALIGNMENT| {
-                let f = dwrite
-                    .CreateTextFormat(
-                        &windows::core::HSTRING::from(face),
-                        None,
-                        DWRITE_FONT_WEIGHT_NORMAL,
-                        DWRITE_FONT_STYLE_NORMAL,
-                        DWRITE_FONT_STRETCH_NORMAL,
-                        size,
-                        windows::core::w!(""),
-                    )
-                    .ok()?;
-                let _ = f.SetTextAlignment(align);
-                let _ = f.SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
-                let _ = f.SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
-                Some(f)
-            };
-            let emoji_fmt = mk_fmt("Segoe UI Emoji", 16.0, DWRITE_TEXT_ALIGNMENT_CENTER)?;
-            let ui_fmt = mk_fmt("Segoe UI", 12.0, DWRITE_TEXT_ALIGNMENT_LEADING)?;
-            Some(InlineD2d {
-                rt,
-                dwrite,
-                emoji_fmt,
-                ui_fmt,
-            })
+    fn with_inline_d2d<R>(f: impl FnOnce(&InlineD2d) -> R) -> Option<R> {
+        INLINE_D2D.with(|cell| {
+            let init = cell.get_or_init(|| unsafe {
+                let d2d: ID2D1Factory = crate::emoji_picker::win::lazy_d2d1_create_factory()?;
+                let props = D2D1_RENDER_TARGET_PROPERTIES {
+                    r#type: D2D1_RENDER_TARGET_TYPE_DEFAULT,
+                    pixelFormat: D2D1_PIXEL_FORMAT {
+                        format: DXGI_FORMAT_B8G8R8A8_UNORM,
+                        alphaMode: D2D1_ALPHA_MODE_PREMULTIPLIED,
+                    },
+                    dpiX: 96.0,
+                    dpiY: 96.0,
+                    usage: D2D1_RENDER_TARGET_USAGE_NONE,
+                    minLevel: D2D1_FEATURE_LEVEL_DEFAULT,
+                };
+                let rt = d2d.CreateDCRenderTarget(&props).ok()?;
+                let dwrite: IDWriteFactory =
+                    crate::emoji_picker::win::lazy_dwrite_create_factory()?;
+                let mk_fmt = |face: &str,
+                              size: f32,
+                              align: windows::Win32::Graphics::DirectWrite::DWRITE_TEXT_ALIGNMENT| {
+                    let f = dwrite
+                        .CreateTextFormat(
+                            &windows::core::HSTRING::from(face),
+                            None,
+                            DWRITE_FONT_WEIGHT_NORMAL,
+                            DWRITE_FONT_STYLE_NORMAL,
+                            DWRITE_FONT_STRETCH_NORMAL,
+                            size,
+                            windows::core::w!(""),
+                        )
+                        .ok()?;
+                    let _ = f.SetTextAlignment(align);
+                    let _ = f.SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
+                    let _ = f.SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
+                    Some(f)
+                };
+                let emoji_fmt = mk_fmt("Segoe UI Emoji", 16.0, DWRITE_TEXT_ALIGNMENT_CENTER)?;
+                let ui_fmt = mk_fmt("Segoe UI", 12.0, DWRITE_TEXT_ALIGNMENT_LEADING)?;
+                Some(InlineD2d {
+                    rt,
+                    dwrite,
+                    emoji_fmt,
+                    ui_fmt,
+                })
+            });
+            init.as_ref().map(f)
         })
-        .as_ref()
     }
 
     /// Bề rộng chữ (DIP) đo thật bằng DirectWrite; không có D2D ⇒ ước lượng.
     fn measure_label(label: &str) -> i32 {
-        let Some(d2d) = lazy_inline_d2d() else {
-            return estimate_text_w(label);
-        };
         let wide: Vec<u16> = label.encode_utf16().collect();
-        unsafe {
+        with_inline_d2d(|d2d| unsafe {
             let Ok(layout) = d2d
                 .dwrite
                 .CreateTextLayout(&wide, &d2d.ui_fmt, 2000.0, ROW_H as f32)
@@ -371,17 +386,16 @@ mod imp {
                 return estimate_text_w(label);
             }
             m.widthIncludingTrailingWhitespace.ceil() as i32
-        }
+        })
+        .unwrap_or_else(|| estimate_text_w(label))
     }
 
     /// Vẽ bảng inline: nền + mỗi hàng "glyph  :shortcode:" (hàng chọn nền xanh bo góc). Emoji màu
     /// thật qua D2D (`ENABLE_COLOR_FONT`); thiếu D2D thì fallback GDI (emoji đơn sắc).
     unsafe fn paint(hwnd: HWND, hdc: windows::Win32::Graphics::Gdi::HDC) {
-        if let Some(d2d) = lazy_inline_d2d() {
-            if unsafe { paint_d2d(hwnd, hdc, d2d) } {
-                let _ = ValidateRect(Some(hwnd), None);
-                return;
-            }
+        if with_inline_d2d(|d2d| unsafe { paint_d2d(hwnd, hdc, d2d) }) == Some(true) {
+            let _ = ValidateRect(Some(hwnd), None);
+            return;
         }
         unsafe { paint_gdi(hwnd, hdc) };
         let _ = ValidateRect(Some(hwnd), None);
@@ -400,7 +414,9 @@ mod imp {
         let mut rc: RECT = RECT::default();
         let _ = unsafe { GetClientRect(hwnd, &mut rc) };
         SHOWN.with(|c| {
-            let borrowed = c.borrow();
+            let Ok(borrowed) = c.try_borrow() else {
+                return false;
+            };
             let Some(shown) = borrowed.as_ref() else {
                 return false;
             };
@@ -491,7 +507,9 @@ mod imp {
     /// Fallback GDI (khi không có D2D): emoji đơn sắc, cùng bố cục dọc.
     unsafe fn paint_gdi(hwnd: HWND, hdc: windows::Win32::Graphics::Gdi::HDC) {
         SHOWN.with(|c| {
-            let borrowed = c.borrow();
+            let Ok(borrowed) = c.try_borrow() else {
+                return;
+            };
             let Some(shown) = borrowed.as_ref() else {
                 return;
             };
@@ -603,7 +621,11 @@ mod imp {
         }
 
         pub fn set_accept_sink(&self, sink: AcceptSink) {
-            ACCEPT_SINK.with(|cell| *cell.borrow_mut() = Some(sink));
+            ACCEPT_SINK.with(|cell| {
+                if let Ok(mut slot) = cell.try_borrow_mut() {
+                    *slot = Some(sink);
+                }
+            });
         }
 
         fn get_or_create_hwnd(&self) -> HWND {
@@ -655,7 +677,11 @@ mod imp {
             // WS_BORDER: thêm 1 px mỗi cạnh để vùng client đúng kích thước DIP.
             let (w_px, h_px) = (scale(w_dip, dpi) + 2, scale(h_dip, dpi) + 2);
             let visible = unsafe { IsWindowVisible(hwnd).as_bool() };
-            let prev = SHOWN.with(|c| c.borrow().as_ref().map(|s| (s.anchor, s.owner)));
+            let prev = SHOWN.with(|c| {
+                c.try_borrow()
+                    .ok()
+                    .and_then(|s| s.as_ref().map(|v| (v.anchor, v.owner)))
+            });
             let (anchor, owner) = match prev {
                 Some((a, owner)) if visible && a.1 == anchor.1 => (a, owner),
                 _ => (anchor, unsafe { GetForegroundWindow() }.0 as isize),
@@ -663,13 +689,15 @@ mod imp {
             let work = work_area(anchor.0 + (anchor.2 - anchor.0) / 2, anchor.1);
             let (x, y) = place(anchor, w_px, h_px, work);
             SHOWN.with(|c| {
-                *c.borrow_mut() = Some(Shown {
-                    view: view.clone(),
-                    w_dip,
-                    dpi,
-                    anchor,
-                    owner,
-                })
+                if let Ok(mut slot) = c.try_borrow_mut() {
+                    *slot = Some(Shown {
+                        view: view.clone(),
+                        w_dip,
+                        dpi,
+                        anchor,
+                        owner,
+                    });
+                }
             });
             unsafe {
                 let _ = SetWindowPos(
@@ -695,7 +723,11 @@ mod imp {
         }
 
         pub fn hide(&self) {
-            SHOWN.with(|c| *c.borrow_mut() = None);
+            SHOWN.with(|c| {
+                if let Ok(mut slot) = c.try_borrow_mut() {
+                    *slot = None;
+                }
+            });
             let hwnd = self.hwnd.get();
             if !hwnd.0.is_null() && unsafe { IsWindow(Some(hwnd)).as_bool() } {
                 unsafe {

@@ -157,6 +157,11 @@ pub struct TsfShared {
     pub drive: RefCell<crate::drive::Drive>,
     /// SF-17b-2: bảng Trợ lý session đang hiện (`None` = không có).
     pub drive_assist: RefCell<Option<DriveAssist>>,
+    /// E176: cache trạng thái ô nhập (`(ctx_ptr, focus_hwnd, allowed, terminal)`) chỉ dùng lại
+    /// khi `comp.is_some()` — idle (phím đầu của từ) luôn đọc COM tươi để bảo toàn ô mật khẩu.
+    pub field_cache: Cell<Option<(usize, isize, bool, bool)>>,
+    /// E176: cache `estimate_font_px` theo `(focus_hwnd, caret_h)` tránh `GetTextExt`+`GetText(8)` lặp lại.
+    pub font_px_cache: Cell<Option<(isize, i32, i32)>>,
 }
 
 #[cfg(windows)]
@@ -188,6 +193,8 @@ impl TsfShared {
             clock_origin: std::time::Instant::now(),
             drive: RefCell::new(drive),
             drive_assist: RefCell::new(None),
+            field_cache: Cell::new(None),
+            font_px_cache: Cell::new(None),
         }
     }
 
@@ -267,6 +274,7 @@ impl TsfShared {
 
     #[track_caller]
     pub fn reset_engine(&self) {
+        self.field_cache.set(None);
         // Chẩn đoán (`TEXTVN_TSF_TRACE`): chỉ vị trí gọi, không chữ (S2).
         crate::trace::event(
             self.tid,
@@ -328,6 +336,8 @@ impl TsfShared {
     pub fn sync_config(&self) {
         let latest = self.ipc.config_version();
         if latest != 0 && latest != self.config_seen.get() {
+            self.field_cache.set(None);
+            self.font_px_cache.set(None);
             if let Ok(mut thread) = self.thread.try_borrow_mut() {
                 if thread.reload_config_from_file().is_ok() {
                     self.config_seen.set(latest);
@@ -1980,20 +1990,53 @@ impl DriveKeySession {
                 finish(ec, comp, shared);
             }
         }
-        // Ngữ cảnh ô (S3 + field-detect): cùng phép đo của mã cũ, đưa cho session.
-        let signals = read_field_signals(&self.ctx, ec, &sel);
-        let (allowed, terminal) = match shared.thread.try_borrow_mut() {
-            Ok(mut thread) => {
-                thread.apply_tsf_probe(classify_tsf_field(&signals));
-                let open =
-                    thread.resolve_strategy_with_state(Some(true), None) != Strategy::Passthrough;
-                (open, thread.engine.is_terminal())
+        // Ngữ cảnh ô (S3 + field-detect): E176 cache (ctx_ptr, focus_hwnd) khi đang composing (`comp.is_some()`);
+        // khi idle (`comp.is_none()` = phím đầu của từ / đổi ô nhập) luôn đo COM tươi để giữ bảo mật ô mật khẩu.
+        let ctx_ptr = self.ctx.as_raw() as usize;
+        // SAFETY: GetFocus chỉ đọc HWND đang focus của thread UI hiện tại.
+        let focus_hwnd = unsafe { GetFocus() }.0 as isize;
+        let cached = if comp.is_some() && focus_hwnd != 0 {
+            shared
+                .field_cache
+                .get()
+                .and_then(|(c, h, allowed, terminal)| {
+                    (c == ctx_ptr && h == focus_hwnd).then_some((allowed, terminal))
+                })
+        } else {
+            None
+        };
+        let (allowed, terminal) = if let Some(pair) = cached {
+            pair
+        } else {
+            let signals = read_field_signals(&self.ctx, ec, &sel);
+            let pair = match shared.thread.try_borrow_mut() {
+                Ok(mut thread) => {
+                    thread.apply_tsf_probe(classify_tsf_field(&signals));
+                    let open = thread.resolve_strategy_with_state(Some(true), None)
+                        != Strategy::Passthrough;
+                    (open, thread.engine.is_terminal())
+                }
+                Err(_) => (false, false),
+            };
+            if focus_hwnd != 0 {
+                shared
+                    .field_cache
+                    .set(Some((ctx_ptr, focus_hwnd, pair.0, pair.1)));
+            } else {
+                shared.field_cache.set(None);
             }
-            Err(_) => (false, false),
+            pair
         };
         let vi_on = shared.ipc.is_enabled();
-        // SF-17b: chữ trước caret cho D12 (hoàn tác, Ctrl+Space sửa câu, tự sửa ở timer).
-        drive_feed_surrounding(shared, ec, &sel);
+        // SF-17b/E176: chỉ đọc 256 ký tự trước caret khi phím có thể dùng surrounding.
+        if crate::drive::should_feed_surrounding_on_key(
+            self.vk,
+            self.ch,
+            self.mods,
+            shared.is_assist_auto_fix_enabled(),
+        ) {
+            drive_feed_surrounding(shared, ec, &sel);
+        }
         let mut cmds = {
             let Ok(mut guard) = shared.drive.try_borrow_mut() else {
                 return false;
@@ -2120,17 +2163,19 @@ impl ITfEditSession_Impl for DriveApplySession_Impl {
 /// hoàn tác, Ctrl+Space). Không đọc được ⇒ `None` (session fail-safe, không sửa). Chỉ đưa session (G8).
 #[cfg(windows)]
 fn drive_text_before(ec: u32, sel: &ITfRange, max: usize) -> Option<String> {
-    // SAFETY: trong DoEditSession với `ec` hợp lệ; chỉ đọc.
+    const MAX_SURROUNDING: usize = 256;
+    let cap = max.min(MAX_SURROUNDING);
+    // SAFETY: trong DoEditSession với `ec` hợp lệ; chỉ đọc vào buffer stack cố định.
     unsafe {
         let r = sel.Clone().ok()?;
         r.Collapse(ec, TF_ANCHOR_START).ok()?;
         let mut shifted = 0i32;
-        r.ShiftStart(ec, -(max as i32), &mut shifted, std::ptr::null())
+        r.ShiftStart(ec, -(cap as i32), &mut shifted, std::ptr::null())
             .ok()?;
-        let mut buf = vec![0u16; max + 1];
+        let mut buf = [0u16; MAX_SURROUNDING];
         let mut fetched = 0u32;
-        r.GetText(ec, 0, &mut buf[..max], &mut fetched).ok()?;
-        String::from_utf16(&buf[..(fetched as usize).min(max)]).ok()
+        r.GetText(ec, 0, &mut buf[..cap], &mut fetched).ok()?;
+        String::from_utf16(&buf[..(fetched as usize).min(cap)]).ok()
     }
 }
 
@@ -2158,8 +2203,22 @@ fn drive_draw_ghost(shared: &TsfShared, ctx: &ITfContext, ec: u32, text: &str) {
     }
     match tsf_caret_anchor(ctx, ec) {
         Some(anchor) => {
-            let font_px = estimate_font_px(ctx, ec, anchor.bottom - anchor.top);
-            // SAFETY: chỉ đọc HWND foreground để watchdog tắt khi đổi app.
+            // SAFETY: GetFocus/GetForegroundWindow chỉ đọc HWND của thread UI.
+            let focus = unsafe { GetFocus() }.0 as isize;
+            let caret_h = anchor.bottom - anchor.top;
+            let font_px = if focus != 0 {
+                shared
+                    .font_px_cache
+                    .get()
+                    .and_then(|(h, ch, px)| (h == focus && ch == caret_h).then_some(px))
+                    .unwrap_or_else(|| {
+                        let px = estimate_font_px(ctx, ec, caret_h);
+                        shared.font_px_cache.set(Some((focus, caret_h, px)));
+                        px
+                    })
+            } else {
+                estimate_font_px(ctx, ec, caret_h)
+            };
             let owner = unsafe { windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow() }.0
                 as isize;
             shared.ghost.show(text, anchor, owner, font_px);

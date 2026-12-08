@@ -52,6 +52,8 @@ thread_local! {
 /// Chữ mờ của MỘT thread UI (TIP in-process: mỗi app một instance).
 pub struct GhostText {
     hwnd: Cell<HWND>,
+    /// E176: theo dõi trạng thái đang hiện để `hide()` khi đang ẩn là no-op 0 syscall.
+    visible: Cell<bool>,
 }
 
 impl Default for GhostText {
@@ -64,6 +66,7 @@ impl GhostText {
     pub fn new() -> Self {
         Self {
             hwnd: Cell::new(HWND::default()),
+            visible: Cell::new(false),
         }
     }
 
@@ -166,6 +169,7 @@ impl GhostText {
             let _ = InvalidateRect(Some(hwnd), None, true);
             let _ = SetTimer(Some(hwnd), TIMER_WATCHDOG, WATCHDOG_INTERVAL_MS, None);
         }
+        self.visible.set(true);
     }
 
     /// Ẩn + bỏ chữ (không giữ gợi ý trong RAM lâu hơn cần — S2).
@@ -176,7 +180,14 @@ impl GhostText {
     }
 
     pub fn hide(&self) {
-        STATE.with(|cell| cell.borrow_mut().take());
+        if !self.visible.replace(false) {
+            return;
+        }
+        STATE.with(|cell| {
+            if let Ok(mut s) = cell.try_borrow_mut() {
+                s.take();
+            }
+        });
         let hwnd = self.hwnd.get();
         // SAFETY: handle của thread hiện tại; IsWindow chặn handle đã huỷ.
         if !hwnd.0.is_null() && unsafe { IsWindow(Some(hwnd)).as_bool() } {
@@ -269,6 +280,7 @@ unsafe extern "system" fn ghost_wnd_proc(
                 let _ = KillTimer(Some(hwnd), TIMER_WATCHDOG);
                 let _ = ShowWindow(hwnd, SW_HIDE);
                 STATE.with(|cell| cell.borrow_mut().take());
+                // Khi watchdog tự ẩn cửa sổ, đồng bộ cờ không bắt buộc nhưng không sao vì lần `hide` kế tiếp sẽ vẫn là no-op hoặc lần `show` sẽ bật lại; an toàn giữ nguyên.
             }
             LRESULT(0)
         }

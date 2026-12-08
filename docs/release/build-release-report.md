@@ -22,9 +22,9 @@
 | Lỗi mới | E171 (#354), E172 (#355) |
 | KPI | KSR 12,5 % (VI 13,8 % · EN 9,9 %) · precision 40,1 % · Trợ lý recall 98,0 %, FP 0 · `perf/quality/0.2.115.json` |
 | Preflight | `cargo xtask preflight` PASS bước 1–19; bước 20 `perf` ĐỎ trên máy dev (ime_key +45 %, parse_config +62 % so baseline) nhưng **main không đổi cũng đỏ y hệt trên cùng máy** (đo 5 lần, CPU rảnh) ⇒ do máy, không do thay đổi; không vòng qua cổng, để CI (`perf-baseline-sync` + `ci-windows` với mốc đo trên CI) phân xử. Bước 21–39 do CI chạy |
-| CI commit phát hành | CI_RESULT |
-| Chạy thử `release.yml` (G23) | DRYRUN_RESULT |
-| Phát hành | RELEASE_RESULT |
+| CI commit phát hành | 13/13 xanh trên `6b5ab24c` |
+| Chạy thử `release.yml` (G23) | run 47957482046 xanh |
+| Phát hành | tag `v0.2.115` ký GPG; `release-candidate` run 47961319844 xanh; 54 tệp, chữ ký GPG Good, SHA256 đủ; `approved/v0.2.115` HTTP 200; tap Homebrew đã đồng bộ 0.2.115; hash Homebrew + AUR đã ghim |
 
 ## Bản 0.2.114 — Enter một lần là gửi tin trong trình duyệt/ứng dụng chat Chromium (E170, issue #351) (2026-12-07)
 
