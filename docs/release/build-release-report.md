@@ -22,9 +22,9 @@
 | Lỗi mới | E173 (#359), E174 (#360), E175 (#362), E176 (#363), E177 (#365), E178 (#366), E179 (#367) |
 | KPI | KSR 12,5 % (VI 13,8 % · EN 9,9 %) · precision 40,1 % · Trợ lý recall 98,0 %, FP 0 · mã lỗi 326 (nợ 0) · rò rỉ eval 0 · `perf/quality/0.2.116.json` |
 | Preflight | `cargo xtask preflight` 39/39 PASS (`check-version-sync` 15/15 = `0.2.116`, `doc_style_vi`, `readme_numbers`, `clippy`, `check-linux`, `test --workspace`, `replay`, `perf`, `regression-index`, `hygiene-docs` PASS; `homebrew` SKIP local, CI chặn thật) |
-| CI commit phát hành | *(đang chờ PR release)* |
-| Chạy thử `release.yml` (G23) | *(đang chờ B4b trên `main`)* |
-| Phát hành | *(đang chờ tag `v0.2.116`)* |
+| CI commit phát hành | PR #370 59/59 xanh; `02ea56ab` trên `main` 8/8 workflow xanh (`ci-shared`, `ci-windows`, `ci-macos`, `ci-linux` 20/20, `ci-wayland`, `ci-deb`, `ci-aur`, `repo-hygiene` + `perf-baseline-sync`) |
+| Chạy thử `release.yml` (G23) | run 47982107510 xanh 35/35 (`Linux ARM64 E2E (RHEL 10)` lỗi mtime nạp `config.json` một lần rồi rerun `--failed` xanh — policy §5) |
+| Phát hành | tag `v0.2.116` ký GPG trên `02ea56ab`; `release-candidate` run 47986369676 xanh 35/35; 54 tệp, chữ ký GPG `Good signature` (`3921595ABC961199F15303B6C45B84D0C7F4A822`), SHA256 đủ; `approved/v0.2.116` (`ebf7abbb`) raw HTTP 200; tap Homebrew run 47989814437 xanh (`version "0.2.116"` + sha256 `7f23e38193cac4d0bee07d3f6404da2689b36cbe6c86efa6e4d71b059e13290a`); AUR sha256 `9548a373a836d4c1af2daa0bf10b2e1fbdede5eb9582289801e2538709eb1848` đã ghim |
 
 ## Bản 0.2.115 — Chính sách công ty hiển thị/áp đúng (E171, issue #354) · kênh pipe khay Windows bền hơn (E172, issue #355) (2026-12-08)
 
