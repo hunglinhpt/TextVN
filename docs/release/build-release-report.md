@@ -13,6 +13,19 @@
 
 > **R2-163 (2026-11-22, vòng audit CI parity):** `ci-macos.yml` có path filter nhưng thiếu `math/**` — trong khi `textvn-math` là dependency của `textvn-core` và được compile vào staticlib macOS (`ffi -> core -> math`), nên một commit sửa math-only (vd `2ddbd771`) KHÔNG kích hoạt ci-macos → gap parity 3 nền tảng. FCA: thêm `"math/**"` vào cả `push` lẫn `pull_request` paths của `ci-macos.yml` (YAML parse ok). Từ commit này, mọi sửa đổi ở `math/` đều chạy đủ gate macOS. Cùng vòng: ci-linux báo `unused dependency textvn-ipc` ở `textvn-cli` (chỉ dùng trong khối `cfg(windows)` của `doctor.rs`) → chuyển sang `[target.'cfg(windows)'.dependencies]`; quét lại cả 4 target (linux, windows-msvc x64, darwin arm64/x64) bằng `cargo +nightly check --workspace --all-targets` không còn warning manifest nào.
 
+## Bản 0.2.116 — Enter Electron/Chromium + hiệu năng Windows TSF (E175–E176) · Emoji inline/browser & 3 OS (E173–E174, E177–E179) (2026-12-08)
+
+| Hạng mục | Bằng chứng |
+|---|---|
+| Nội dung | PR #361 (`AUDIT-114-B2`, `E173` #359 + `E174` #360): xoá `last_inline_sig` khi ẩn popup emoji `:`, `ImkHost::clear_marked`, `set_inline_emoji_supported(false)` cho Wayland + `CaretLeft`/`EmojiOpenBrowser`, IBus `g_strndup`, reopen sau pick cho bảng Emoji macOS/Linux GTK3 + UTF-8/scroll/`--emoji`. PR #364 (`AUDIT-114-B3`, `E175` #362 + `E176` #363): `ChromiumEnterMode::{None, Immediate, Delayed}` (60 ms + `WM_KEYDOWN`/`WM_KEYUP` + xả FIFO cho Enter thường; `GA_ROOT` + tối đa 8 parent cho MSIX/WebView2), giữ `ch` AltGr, `InlineD2d` `thread_local!`, gate `should_feed_surrounding_on_key` + stack `[0u16; 256]` + `field_cache` khi đang soạn + `GhostText` zero-syscall `hide()`. PR #369 (`AUDIT-114-B4`, `E177` #365 + `E178` #366 + `E179` #367): macOS `didUnlockForDeferredRestore()` + `DispatchWorkItem` huỷ được, Windows CLI `activate --lang` & `unregister` scoped, FFI `out.count == 0` khi tràn/`is_char_boundary` ≤ 128B/Dream RSI `rsi5`/`catch_unwind`, `CaretMoved` forget `DocModel`, portable quoting + lọc metacharacter RunOnce + `tvg_destroy_swapped` 2 tham số GTK3 |
+| Audit G29 (5 góc nhìn) | **Nghiệp vụ:** khớp 7 issue `#359`–`#367` + phản hồi thực tế Electron v0.2.114; **Kỹ thuật:** `cargo test` toàn workspace + `59/59` CI PR #361, `58/58` #364, `59/59` #369 xanh trước gộp; **UI/UX:** không đổi bố cục ảnh tĩnh (giữ quy trình reopen/hiện chọn); **Hiệu năng:** `ime_key` p50 `375 ns` (-44.4% so baseline 675 ns), p99 `387 ns` (ngân sách 500 000 ns), `GhostText::hide()` 0 syscall khi đang ẩn; **Dream RSI:** `1183/9469` phím (`12.5%`, VI `13.8%`, EN `9.9%`), `549` accepts, `persist_style_profile` giữ đủ `rsi5` |
+| Lỗi mới | E173 (#359), E174 (#360), E175 (#362), E176 (#363), E177 (#365), E178 (#366), E179 (#367) |
+| KPI | KSR 12,5 % (VI 13,8 % · EN 9,9 %) · precision 40,1 % · Trợ lý recall 98,0 %, FP 0 · mã lỗi 326 (nợ 0) · rò rỉ eval 0 · `perf/quality/0.2.116.json` |
+| Preflight | `cargo xtask preflight` 39/39 PASS (`check-version-sync` 15/15 = `0.2.116`, `doc_style_vi`, `readme_numbers`, `clippy`, `check-linux`, `test --workspace`, `replay`, `perf`, `regression-index`, `hygiene-docs` PASS; `homebrew` SKIP local, CI chặn thật) |
+| CI commit phát hành | *(đang chờ PR release)* |
+| Chạy thử `release.yml` (G23) | *(đang chờ B4b trên `main`)* |
+| Phát hành | *(đang chờ tag `v0.2.116`)* |
+
 ## Bản 0.2.115 — Chính sách công ty hiển thị/áp đúng (E171, issue #354) · kênh pipe khay Windows bền hơn (E172, issue #355) (2026-12-08)
 
 | Hạng mục | Bằng chứng |

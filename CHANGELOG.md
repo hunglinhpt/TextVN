@@ -19,6 +19,56 @@ releases 0.2.96 and older keep their original technical format.*
 ---
 
 
+## [0.2.116] — 2026-12-08
+
+Bản sửa triệt để việc bấm Enter gửi tin trong các ứng dụng Electron và giảm độ trễ khi gõ trên Windows, đồng thời khắc phục loạt lỗi bảng emoji, khôi phục nguồn nhập trên macOS và bảo vệ FFI/bộ cài trên cả ba hệ điều hành.
+
+### Thay đổi
+
+- Giảm độ trễ từng phím gõ trên Windows bằng cách giữ bộ đệm thông tin ô nhập khi đang soạn từ, chỉ đọc ngữ cảnh xung quanh ở những phím thật sự cần (chuyển âm Undo/Ctrl+Space hoặc ranh giới câu) và bỏ qua thao tác ẩn khi chữ mờ đã tắt. (E176)
+
+### Sửa lỗi
+
+- Trong các ứng dụng Electron/Chromium trên Windows (như Antigravity, Claude Desktop, Teams, Zalo…), bấm Enter ngay sau khi vừa gõ xong một từ nay gửi tin ngay từ lần đầu thay vì phải bấm Enter hai lần hoặc bấm nút Gửi; tổ hợp `Shift+Enter` vẫn xuống dòng, giữ đúng phím AltGr khi chuyển tiếp và đảm bảo an toàn luồng khi vẽ gợi ý Direct2D. (E175)
+- Bảng gợi ý emoji khi gõ `:` mở lại bình thường ở các lần sau khi bạn vừa đóng bằng `Esc`, `Tab` hoặc `Enter`; sửa xoá chữ tạm còn sót và đồng bộ dòng đang chọn trên macOS, sửa cắt chuỗi trên IBus, và xử lý đủ thao tác lùi con trỏ cũng như nút mở Bảng Emoji đầy đủ trên Wayland. (E173)
+- Bảng Emoji đầy đủ trên macOS và Linux cho phép chọn nhiều emoji liên tiếp mà giữ nguyên nhóm và vị trí cuộn; sửa cuộn chuột, khung hiển thị và tham số `--emoji` trên Linux GTK3, và sửa cách cập nhật ô tìm kiếm trên macOS. (E174)
+- Sau khi mở khoá màn hình trên macOS, TextVN vẫn lên lịch kiểm tra lại để khôi phục đúng bộ gõ ngay cả khi hệ điều hành chuyển chậm về bàn phím ABC sau vài trăm mili-giây; lệnh `activate --lang` trên Windows kiểm đúng ngôn ngữ được yêu cầu và gỡ cài đặt theo người dùng không dọn nhầm tài khoản khác. (E177)
+- Tăng độ an toàn ở lớp giao tiếp (FFI) và quản lý trạng thái phiên gõ: giữ đếm kết quả bằng 0 khi tràn bộ đệm, cắt từ khoá tìm emoji đúng ranh giới ký tự UTF-8, lưu đủ thống kê Dream RSI khi tắt, và đóng từ đang gõ khi con trỏ nhảy sang vị trí mới. (E178)
+- Bộ cài Windows bản giải nén bọc dấu ngoặc kép đúng khi đường dẫn chứa khoảng trắng, lệnh dọn RunOnce chặn ký tự điều khiển đặc biệt, và Linux GTK sửa chữ ký hàm callback đóng cửa sổ. (E179)
+
+### Dành cho người phát triển
+
+- Bổ sung nhánh `ChromiumEnterMode::{None, Immediate, Delayed}` trong `adapters/windows-tsf`: Enter thường dùng `TIMER_CHROMIUM_ENTER` (60 ms) kèm cặp `WM_KEYDOWN`/`WM_KEYUP` và xả FIFO nếu gõ phím tiếp trước 60 ms; `Shift+Enter`/`Ctrl+Enter` giữ đường replay 0 ms.
+- Đường nóng `DriveKeySession::process` trên Windows dùng stack `[0u16; 256]` cho văn bản trước con trỏ, cache `field_cache` khi `comp.is_some()` (luôn kiểm tra COM mới khi đứng ngoài từ để bảo vệ ô mật khẩu).
+- Ghi nhận trên Windows thực tế: chờ xác nhận lại từ chủ repo với Antigravity/Claude Desktop sau bản 0.2.116; mọi test đơn vị và CI 3 nền tảng đã chạy đủ.
+
+Chất lượng: tiết kiệm 12,5 % số phím, 40,1 % chữ mờ đúng, Trợ lý phát hiện 98,0 % lỗi mẫu và 0 báo nhầm — không chỉ số nào tụt.
+
+**English**
+
+A release focused on first-press Enter sending in Electron desktop apps and lower per-keystroke latency on Windows, alongside fixes for the colon emoji popup, full Emoji panel multi-pick, macOS unlock restoration, and FFI/installer hardening across all three operating systems.
+
+### Changed
+
+- Lowered per-keystroke overhead in the Windows TSF hot path by caching field signals while composing, reading surrounding text only on boundary or shortcut keys that need it, and turning `GhostText::hide()` into a zero-syscall no-op when already hidden. (E176)
+
+### Fixed
+
+- In Electron and Chromium desktop apps on Windows (Antigravity, Claude Desktop, Teams, Zalo…), pressing Enter right after typing a word now sends on the first press instead of requiring two Enter presses or clicking Send; `Shift+Enter` still inserts a newline, AltGr characters are preserved, and Direct2D rendering targets stay thread-local. (E175)
+- The inline colon emoji popup now reopens reliably after closing it with `Esc`, `Tab`, or `Enter`; macOS IMK clears stale marked text and syncs the candidate selection row, Linux IBus safely terminates shortcode slices, and Wayland handles caret-left commits and opening the full Emoji browser. (E173)
+- The full Emoji panel on macOS and Linux now keeps category, search, and scroll state across consecutive picks instead of silently stopping after the first click; Linux GTK3 fixes scroll events, flow-box visibility, UTF-8 deletion, and single-instance `--emoji`, while macOS fixes scalar-aware query diffing. (E174)
+- On macOS screen unlock, TextVN now schedules cancelable deferred restore retries even when macOS switches back to ABC after unlock; Windows CLI `activate --lang` verifies the requested profile language, and user-scope unregister no longer touches other users. (E177)
+- Hardened FFI boundaries and session resets: overflowed command buffers keep `count == 0`, emoji queries truncate cleanly at UTF-8 character boundaries, Dream RSI statistics flush reliably on teardown, and `CaretMoved` commits preedit and resets `DocModel`. (E178)
+- Quoted paths with spaces in the portable Windows installer script, rejected `cmd.exe` metacharacters in RunOnce cleanup commands, and fixed the two-argument `g_signal_connect_swapped` callback signature in Linux GTK3. (E179)
+
+### For developers
+
+- Split Chromium Enter handling in `adapters/windows-tsf` into `ChromiumEnterMode::{None, Immediate, Delayed}`: plain Enter waits 60 ms (`TIMER_CHROMIUM_ENTER`) and replays a `WM_KEYDOWN`/`WM_KEYUP` pair (flushed FIFO on subsequent keys), while `Shift+Enter`/`Ctrl+Enter` keep the posted replay path.
+- `DriveKeySession::process` uses a `[0u16; 256]` stack buffer for preceding text and caches `field_cache` only while `comp.is_some()` (idle first keystrokes continue fresh COM inspection for password fields).
+- Real-desktop Electron verification (Antigravity, Claude Desktop) pending owner confirmation on v0.2.116; unit tests and 3-OS CI gates pass.
+
+Quality: 12.5% keystrokes saved, 40.1% of ghost text correct, the assistant catches 98.0% of sample mistakes with 0 false alarms — no metric went down.
+
 ## [0.2.115] — 2026-12-08
 
 Bản siết chính sách của công ty và độ bền của kênh nội bộ khay Windows.
@@ -5483,7 +5533,8 @@ git tag -a v0.1.0 -m "Release 0.1.0"
 git push origin v0.1.0
 ```
 
-[Unreleased]: https://github.com/hunglinhpt/TextVN/compare/v0.2.91...HEAD
+[Unreleased]: https://github.com/hunglinhpt/TextVN/compare/v0.2.116...HEAD
+[0.2.116]: https://github.com/hunglinhpt/TextVN/compare/v0.2.115...v0.2.116
 [0.2.115]: https://github.com/hunglinhpt/TextVN/compare/v0.2.114...v0.2.115
 [0.2.114]: https://github.com/hunglinhpt/TextVN/compare/v0.2.113...v0.2.114
 [0.2.113]: https://github.com/hunglinhpt/TextVN/compare/v0.2.112...v0.2.113
