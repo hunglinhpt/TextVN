@@ -31,13 +31,17 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, IsWindow, KillTimer, PostMessageW,
     RegisterClassW, SetTimer, HWND_MESSAGE, WINDOW_EX_STYLE, WINDOW_STYLE, WM_APP, WM_KEYDOWN,
-    WM_TIMER, WNDCLASSW,
+    WM_KEYUP, WM_TIMER, WNDCLASSW,
 };
 
 const CLASS_NAME: PCWSTR = w!("TextVN.TsfKeyReplay");
 const WM_REPLAY: u32 = WM_APP + 0x54;
 /// Số lượt đi vòng trước khi post phím cho app.
 const HOPS: usize = 3;
+/// E175: timer chờ Chromium Browser->Renderer Mojo IPC + ProseMirror `scheduleComposeEnd(view, 20)`
+/// lắng xuống trước khi phát Enter thường (với Shift/Ctrl+Enter giữ `HOPS = 3` để không rơi modifier).
+const TIMER_CHROMIUM_ENTER: usize = 0x5453;
+const CHROMIUM_ENTER_DELAY_MS: u32 = 60; // hygiene-session: os (Win32 SetTimer vuot cua so Chromium IPC Browser->Renderer + ProseMirror scheduleComposeEnd)
 /// R2-132: timer chờ người dùng nhả Ctrl/Alt/Shift/Win trước khi post Backspace
 /// sửa câu (Scintilla: Ctrl+Backspace = xoá cả từ, Alt+Backspace = Undo — đo
 /// thật: Alt+1/Ctrl+Space trên Notepad++ xoá thừa một từ). `WM_TIMER` chỉ tới
@@ -58,19 +62,41 @@ enum Pending {
     TailFix(crate::cuas::Job),
 }
 
-/// Phím đã được CUAS giữ ở `OnTestKeyDown`. Capture target/lParam ngay trong
-/// callback test để không gửi phím tới control mới nếu commit làm app đổi focus.
+/// Phím đã được CUAS / Chromium giữ ở `OnTestKeyDown` hoặc `OnKeyDown`. Capture target/lParam
+/// ngay trong callback để không gửi phím tới control mới nếu commit làm app đổi focus.
 #[derive(Clone, Copy)]
 pub struct DeferredReplay {
     target: isize,
     vk: u32,
     lparam: isize,
+    delayed: bool,
 }
 
 impl DeferredReplay {
     pub fn matches_vk(self, vk: u32) -> bool {
         self.vk == vk
     }
+
+    pub fn with_delayed(mut self, delayed: bool) -> Self {
+        self.delayed = delayed;
+        self
+    }
+
+    pub fn is_delayed(self) -> bool {
+        self.delayed
+    }
+}
+
+/// E175: dựng `lParam` cho `WM_KEYDOWN` bảo đảm bit 30 (previous key state) = 0 khi replay.
+#[must_use]
+pub(crate) fn keydown_lparam_no_repeat(lparam: isize) -> isize {
+    ((lparam as u32) & !(1u32 << 30)) as i32 as isize
+}
+
+/// E175: dựng `lParam` chuẩn cho `WM_KEYUP` (repeat = 1, giữ scan code + extended bit, bit 30 + 31 = 1).
+#[must_use]
+pub(crate) fn keyup_lparam(lparam: isize) -> isize {
+    (((lparam as u32) & 0x01FF_0000) | 1 | (1u32 << 30) | (1u32 << 31)) as i32 as isize
 }
 
 thread_local! {
@@ -78,6 +104,8 @@ thread_local! {
     static QUEUE: RefCell<VecDeque<Pending>> = const { RefCell::new(VecDeque::new()) };
     /// Việc sửa câu đang chờ nhả phím bổ trợ + số lần đã thử.
     static WAITING: RefCell<Option<(crate::cuas::Job, u32)>> = const { RefCell::new(None) };
+    /// E175: Enter thường đang chờ timer 60 ms trên Chromium/Electron.
+    static DELAYED_ENTER: RefCell<Option<DeferredReplay>> = const { RefCell::new(None) };
 }
 
 /// Phím bổ trợ đang giữ theo trạng thái hàng đợi của thread (GetKeyState).
@@ -119,7 +147,89 @@ pub fn prepare(vk: u32, lparam: LPARAM) -> Option<DeferredReplay> {
         target: target.0 as isize,
         vk,
         lparam: lparam.0,
+        delayed: false,
     })
+}
+
+/// E175: gửi cặp `WM_KEYDOWN` + `WM_KEYUP` cho Enter thường đã hoãn trên Chromium.
+fn deliver_enter_pair(event: DeferredReplay) {
+    let target = HWND(event.target as *mut _);
+    // SAFETY: target đã capture từ GetFocus trên cùng UI thread; IsWindow chặn handle đã huỷ.
+    if unsafe { !IsWindow(Some(target)).as_bool() } {
+        return;
+    }
+    // SAFETY: chỉ post trong chính UI thread tới control đang focus.
+    unsafe {
+        let _ = PostMessageW(
+            Some(target),
+            WM_KEYDOWN,
+            WPARAM(event.vk as usize),
+            LPARAM(keydown_lparam_no_repeat(event.lparam)),
+        );
+        let _ = PostMessageW(
+            Some(target),
+            WM_KEYUP,
+            WPARAM(event.vk as usize),
+            LPARAM(keyup_lparam(event.lparam)),
+        );
+    }
+}
+
+/// E175: xả ngay Enter thường đang chờ (nếu có) trước khi xử lý phím mới — giữ đúng thứ tự FIFO.
+pub fn flush_delayed_enter() -> bool {
+    let pending = DELAYED_ENTER.with(|cell| cell.try_borrow_mut().ok().and_then(|mut s| s.take()));
+    let Some(event) = pending else {
+        return false;
+    };
+    let wnd = WINDOW.with(|w| w.get());
+    if wnd != 0 {
+        // SAFETY: cửa sổ message-only của chính thread này.
+        let _ = unsafe { KillTimer(Some(HWND(wnd as *mut _)), TIMER_CHROMIUM_ENTER) };
+    }
+    deliver_enter_pair(event);
+    true
+}
+
+/// E175: hẹn Enter thường trên Chromium/Electron sau 60 ms (`TIMER_CHROMIUM_ENTER`).
+pub fn schedule_delayed_enter(event: DeferredReplay) -> bool {
+    let target = HWND(event.target as *mut _);
+    if unsafe { !IsWindow(Some(target)).as_bool() } {
+        return false;
+    }
+    // Bấm Enter liên tiếp nhanh: xả Enter cũ trước khi hẹn Enter mới.
+    let _ = flush_delayed_enter();
+    let Some(wnd) = window() else {
+        deliver_enter_pair(event);
+        return true;
+    };
+    let stored = DELAYED_ENTER.with(|c| {
+        if let Ok(mut slot) = c.try_borrow_mut() {
+            *slot = Some(event);
+            true
+        } else {
+            false
+        }
+    });
+    if !stored {
+        deliver_enter_pair(event);
+        return true;
+    }
+    // SAFETY: timer trên cửa sổ message-only của chính thread này.
+    if unsafe {
+        SetTimer(
+            Some(wnd),
+            TIMER_CHROMIUM_ENTER,
+            CHROMIUM_ENTER_DELAY_MS,
+            None,
+        )
+    } == 0
+    {
+        let fallback = DELAYED_ENTER.with(|c| c.try_borrow_mut().ok().and_then(|mut s| s.take()));
+        if let Some(ev) = fallback {
+            deliver_enter_pair(ev);
+        }
+    }
+    true
 }
 
 /// Hẹn trả phím đã preflight. Khi message-only window bất ngờ không nhận post,
@@ -184,6 +294,7 @@ pub fn schedule_tail_fix(job: crate::cuas::Job) -> bool {
 /// Huỷ cửa sổ của thread (TIP Deactivate). Phím còn chờ được trả luôn cho app;
 /// việc sửa câu còn chờ bị bỏ (TIP sắp đi — không post Backspace mù).
 pub fn shutdown() {
+    let _ = flush_delayed_enter();
     WAITING.with(|w| w.borrow_mut().take());
     while let Some(p) = QUEUE.with(|q| q.borrow_mut().pop_front()) {
         if let Pending::Key { .. } = p {
@@ -262,24 +373,66 @@ unsafe fn module_instance() -> HINSTANCE {
 }
 
 unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
-    if msg == WM_TIMER && wparam.0 == TIMER_MODIFIERS {
-        let _ = KillTimer(Some(hwnd), TIMER_MODIFIERS);
-        if let Some((job, tries)) = WAITING.with(|w| w.borrow_mut().take()) {
-            run_or_wait(hwnd, job, tries);
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        if msg == WM_TIMER && wparam.0 == TIMER_CHROMIUM_ENTER {
+            let _ = KillTimer(Some(hwnd), TIMER_CHROMIUM_ENTER);
+            if let Some(ev) =
+                DELAYED_ENTER.with(|c| c.try_borrow_mut().ok().and_then(|mut s| s.take()))
+            {
+                deliver_enter_pair(ev);
+            }
+            return LRESULT(0);
         }
-        return LRESULT(0);
+        if msg == WM_TIMER && wparam.0 == TIMER_MODIFIERS {
+            let _ = KillTimer(Some(hwnd), TIMER_MODIFIERS);
+            if let Some((job, tries)) =
+                WAITING.with(|w| w.try_borrow_mut().ok().and_then(|mut s| s.take()))
+            {
+                run_or_wait(hwnd, job, tries);
+            }
+            return LRESULT(0);
+        }
+        if msg != WM_REPLAY {
+            return DefWindowProcW(hwnd, msg, wparam, lparam);
+        }
+        let hops = wparam.0;
+        if hops > 1 && PostMessageW(Some(hwnd), WM_REPLAY, WPARAM(hops - 1), lparam).is_ok() {
+            return LRESULT(0);
+        }
+        let next = QUEUE.with(|q| q.try_borrow_mut().ok().and_then(|mut d| d.pop_front()));
+        match next {
+            Some(Pending::TailFix(job)) => run_or_wait(hwnd, job, 0),
+            Some(p) => deliver(&p),
+            None => {}
+        }
+        LRESULT(0)
+    }))
+    .unwrap_or_else(|_| DefWindowProcW(hwnd, msg, wparam, lparam))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// E175 P/N/B: chuẩn hoá bit `lParam` cho cặp `WM_KEYDOWN`/`WM_KEYUP` khi replay Enter.
+    #[test]
+    fn e175_replay_lparam_bits() {
+        let base = 0x001C_0001_isize; // scan 0x1C, repeat 1
+        let ext = 0x011C_0001_isize; // Numpad Enter (extended bit 24)
+        let repeat = base | (1isize << 30);
+
+        // Dương: keydown xoá bit 30, giữ scan + extended; keyup đặt repeat=1 và bits 30|31.
+        assert_eq!(keydown_lparam_no_repeat(repeat) & (1isize << 30), 0);
+        assert_eq!(keydown_lparam_no_repeat(ext) & 0x01FF_0000, 0x011C_0000);
+        let up = keyup_lparam(ext);
+        assert_eq!(up & 0xFFFF, 1);
+        assert_eq!(up & 0x01FF_0000, 0x011C_0000);
+        assert_ne!((up as u32) & (1u32 << 30), 0);
+        assert_ne!((up as u32) & (1u32 << 31), 0);
+
+        // Âm / Biên: bit repeat count lớn bị chuẩn về 1 khi keyup; keydown không chạm bit khác.
+        let multi = 0x001C_0005_isize | (1isize << 30);
+        assert_eq!(keyup_lparam(multi) & 0xFFFF, 1);
+        assert_eq!(keydown_lparam_no_repeat(base), base);
     }
-    if msg != WM_REPLAY {
-        return DefWindowProcW(hwnd, msg, wparam, lparam);
-    }
-    let hops = wparam.0;
-    if hops > 1 && PostMessageW(Some(hwnd), WM_REPLAY, WPARAM(hops - 1), lparam).is_ok() {
-        return LRESULT(0);
-    }
-    match QUEUE.with(|q| q.borrow_mut().pop_front()) {
-        Some(Pending::TailFix(job)) => run_or_wait(hwnd, job, 0),
-        Some(p) => deliver(&p),
-        None => {}
-    }
-    LRESULT(0)
 }

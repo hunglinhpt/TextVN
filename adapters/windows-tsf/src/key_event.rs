@@ -76,6 +76,11 @@ impl ITfKeyEventSink_Impl for KeySink_Impl {
         {
             return Ok(true.into());
         }
+        // E175 FIFO: phím mới (không phải modifier hoặc auto-repeat Enter) tới trước hạn timer 60 ms
+        // thì xả ngay Enter đang chờ để chữ mới luôn đi SAU Enter.
+        if !is_modifier_vk(vk) && !(vk == vkc::RETURN && (lparam.0 & (1 << 30)) != 0) {
+            guarded(crate::replay::flush_delayed_enter);
+        }
         self.shared.pending_eaten_vk.set(None);
         self.shared.deferred_replay.set(None);
         if let Some(event) =
@@ -123,6 +128,10 @@ impl ITfKeyEventSink_Impl for KeySink_Impl {
             trace_key(&self.shared, "down", vk, "confirm");
             return Ok(true.into());
         }
+        // E175 FIFO: xả Enter hoãn nếu có phím mới (app chỉ gọi OnKeyDown như Chromium/Electron).
+        if !is_modifier_vk(vk) && !(vk == vkc::RETURN && (lparam.0 & (1 << 30)) != 0) {
+            guarded(crate::replay::flush_delayed_enter);
+        }
         let test_deferred = self
             .shared
             .deferred_replay
@@ -155,8 +164,18 @@ impl ITfKeyEventSink_Impl for KeySink_Impl {
                 trace_key(&self.shared, "down", vk, "async-end");
                 return Ok(false.into());
             }
-            if guarded(|| crate::replay::schedule(event)) {
-                trace_key(&self.shared, "down", vk, "replayed");
+            let ok = if event.is_delayed() {
+                guarded(|| crate::replay::schedule_delayed_enter(event))
+            } else {
+                guarded(|| crate::replay::schedule(event))
+            };
+            if ok {
+                let tag = if event.is_delayed() {
+                    "replayed-delayed"
+                } else {
+                    "replayed"
+                };
+                trace_key(&self.shared, "down", vk, tag);
             } else {
                 trace_key(&self.shared, "down", vk, "target-closed");
             }
@@ -364,13 +383,12 @@ fn defer_to_key_down(
         .flatten()
 }
 
-/// E170: Enter / Shift+Enter / Ctrl+Enter khi đang soạn trong trình duyệt/Electron (Chromium).
+/// E170/E175: Enter / Shift+Enter / Ctrl+Enter khi đang soạn trong trình duyệt/Electron (Chromium).
 /// Nếu TIP trả `FALSE` trực tiếp trong `OnKeyDown` sau khi chốt composition, `WM_KEYDOWN(VK_RETURN)` vẫn
-/// mang trạng thái đang soạn (`isComposing=true` / `keyCode=229`) nên ô chat (Zalo, Teams, Slack, web)
-/// bỏ qua lần Enter đầu. TIP ăn Enter, chốt từ đồng bộ trong `handle_key`, rồi xếp phím gốc qua
-/// [`crate::replay::prepare`] (`HOPS = 3` thông điệp posted, 0 ms timer — giữ nguyên thứ tự phím và
-/// trạng thái Shift/Ctrl ngay cả khi người dùng nhả Shift hoặc gõ tiếp ngay). `deferred_key_disposition`
-/// vẫn chặn replay khi session/overlay đã ăn Enter (`eaten = true`).
+/// mang trạng thái đang soạn (`isComposing=true` / `keyCode=229`) nên ô chat bỏ qua lần Enter đầu.
+/// Shift/Ctrl+Enter dùng `HOPS = 3` (0 ms) để giữ modifier; Enter thường dùng timer 60 ms + cặp
+/// `WM_KEYDOWN`/`WM_KEYUP` (`replay::schedule_delayed_enter`) vượt qua cửa sổ Mojo IPC + ProseMirror
+/// `scheduleComposeEnd(20)`.
 #[cfg(windows)]
 fn chromium_enter_defer(
     shared: &TsfShared,
@@ -381,10 +399,62 @@ fn chromium_enter_defer(
         return None;
     }
     let mods = active_modifiers();
-    let (class, root) = focus_window_classes();
-    crate::compose::should_defer_chromium_enter(true, vk, mods, class.as_deref(), root.as_deref())
-        .then(|| crate::replay::prepare(vk, lparam))
-        .flatten()
+    match crate::compose::chromium_enter_mode(true, vk, mods, focus_is_chromium()) {
+        crate::compose::ChromiumEnterMode::None => None,
+        crate::compose::ChromiumEnterMode::Immediate => crate::replay::prepare(vk, lparam),
+        crate::compose::ChromiumEnterMode::Delayed => {
+            crate::replay::prepare(vk, lparam).map(|ev| ev.with_delayed(true))
+        }
+    }
+}
+
+/// E175: kiểm tra focus / root / tối đa 8 parent xem có thuộc lớp Chromium/Electron/WebView2 không
+/// (MSIX/WebView2 có thể lồng `Chrome_WidgetWin_*` bên dưới `ApplicationFrameWindow`).
+#[cfg(windows)]
+fn focus_is_chromium() -> bool {
+    use windows::Win32::System::Threading::GetCurrentThreadId;
+    use windows::Win32::UI::WindowsAndMessaging::{
+        GetAncestor, GetClassNameW, GetGUIThreadInfo, GetParent, GA_ROOT, GUITHREADINFO,
+    };
+    // SAFETY: chỉ đọc thông tin HWND của thread UI hiện tại.
+    unsafe {
+        let mut info = GUITHREADINFO {
+            cbSize: std::mem::size_of::<GUITHREADINFO>() as u32,
+            ..Default::default()
+        };
+        if GetGUIThreadInfo(GetCurrentThreadId(), &mut info).is_err() || info.hwndFocus.0.is_null()
+        {
+            return false;
+        }
+        let matches_class = |hwnd: windows::Win32::Foundation::HWND| -> bool {
+            if hwnd.0.is_null() {
+                return false;
+            }
+            let mut buf = [0u16; 128];
+            let n = GetClassNameW(hwnd, &mut buf);
+            n > 0
+                && crate::compose::is_chromium_window_class(&String::from_utf16_lossy(
+                    &buf[..n as usize],
+                ))
+        };
+        if matches_class(info.hwndFocus) || matches_class(GetAncestor(info.hwndFocus, GA_ROOT)) {
+            return true;
+        }
+        let mut cur = info.hwndFocus;
+        for _ in 0..8 {
+            let Ok(parent) = GetParent(cur) else {
+                break;
+            };
+            if parent.0.is_null() || parent == cur {
+                break;
+            }
+            if matches_class(parent) {
+                return true;
+            }
+            cur = parent;
+        }
+        false
+    }
 }
 
 /// Nhả phím: phím chuyển Ctrl+Shift và Ctrl tap do session quyết; không bao giờ ăn phím.
@@ -899,12 +969,12 @@ fn handle_key(shared: &Rc<TsfShared>, ctx: Option<&ITfContext>, vk: u32, lparam:
         return false;
     };
     let result = Rc::new(Cell::new(None));
-    // SF-17a: session điều khiển — phím thô (ký tự theo layout).
+    // SF-17a: session điều khiển — truyền `ch` đã dịch (gồm cả AltGr `translate_key_base`, tránh dịch 2 lần).
     let session: ITfEditSession = crate::edit_session::DriveKeySession::new(
         shared.clone(),
         ctx.clone(),
         vk,
-        translate_key(vk, lparam),
+        ch,
         mods,
         result.clone(),
     )

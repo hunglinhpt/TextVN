@@ -85,6 +85,28 @@ pub fn counts_for_style_drain(vk: u32, ch: u32, mods: u32) -> bool {
         )
 }
 
+/// E176: Chỉ đọc 256 ký tự trước caret qua COM (`GetText(256)`) trên phím THỰC SỰ tiêu thụ
+/// `SessionEvent::Surrounding`: Ctrl+Space, Ctrl+Z (hoàn tác), hoặc ký tự ranh giới không phải
+/// chữ/số khi tự sửa inline Mode 2 đang bật. Timer và AssistAction vẫn tự đọc surrounding riêng.
+#[must_use]
+pub fn should_feed_surrounding_on_key(vk: u32, ch: u32, mods: u32, assist_auto_fix: bool) -> bool {
+    use textvn_session::assist::{undo_key, UndoKey};
+    use textvn_session::compose::KeyKind;
+    if undo_key(vk, mods, false) == UndoKey::Undo {
+        return true;
+    }
+    let kind = KeyKind::classify_with_mods(vk, ch, mods);
+    if kind == KeyKind::CtrlSpace {
+        return true;
+    }
+    if assist_auto_fix {
+        if let KeyKind::Char(c) = kind {
+            return !c.is_alphanumeric();
+        }
+    }
+    false
+}
+
 /// Lệnh của MỘT sự kiện session, đổi sang việc TSF phải làm.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Applied {
@@ -752,5 +774,59 @@ mod tests {
         );
         assert!(v.interactive);
         assert!(overlay_view("", &[item(0, 0, "", IssueKind::DuplicateWord)], false).is_none());
+    }
+
+    /// E176 P/N/B: chỉ đọc `GetText(256)` trên Ctrl+Z, Ctrl+Space, hoặc dấu câu ranh giới khi Mode 2 bật.
+    #[test]
+    fn e176_should_feed_surrounding_on_key_pnb() {
+        use textvn_ffi::{MOD_CAPS, MOD_CTRL, MOD_SHIFT};
+        // Dương: Ctrl+Z (kể cả khi Mode 2 tắt), Ctrl+Space (kể cả khi Mode 2 tắt), dấu câu/space khi Mode 2 bật.
+        assert!(should_feed_surrounding_on_key(
+            b'Z' as u32,
+            0,
+            MOD_CTRL,
+            false
+        ));
+        assert!(should_feed_surrounding_on_key(
+            b'Z' as u32,
+            0,
+            MOD_CTRL | MOD_CAPS,
+            false
+        ));
+        assert!(should_feed_surrounding_on_key(0x20, 0x20, MOD_CTRL, false));
+        for ch in [' ', '.', ',', '!', '?', ';', ':'] {
+            let vk = if ch == ' ' { 0x20 } else { 0xBE };
+            assert!(
+                should_feed_surrounding_on_key(vk, ch as u32, 0, true),
+                "ch={ch:?}"
+            );
+        }
+
+        // Âm: chữ cái/chữ số/Backspace/Enter/Tab/Escape không đọc kể cả Mode 2 bật; dấu câu không đọc khi Mode 2 tắt.
+        for ch in ['a', 's', 'f', '0', '9'] {
+            assert!(!should_feed_surrounding_on_key(
+                ch.to_ascii_uppercase() as u32,
+                ch as u32,
+                0,
+                true
+            ));
+        }
+        for vk in [0x08u32, 0x0D, 0x09, 0x1B, 0x25, 0x26] {
+            assert!(
+                !should_feed_surrounding_on_key(vk, 0, 0, true),
+                "vk={vk:#x}"
+            );
+        }
+        assert!(!should_feed_surrounding_on_key(0x20, b' ' as u32, 0, false));
+        assert!(!should_feed_surrounding_on_key(0xBE, b'.' as u32, 0, false));
+
+        // Biên: Ctrl+Shift+Z không phải Undo; ch == 0 trên VK ký tự thường -> false.
+        assert!(!should_feed_surrounding_on_key(
+            b'Z' as u32,
+            0,
+            MOD_CTRL | MOD_SHIFT,
+            false
+        ));
+        assert!(!should_feed_surrounding_on_key(b'A' as u32, 0, 0, true));
     }
 }
