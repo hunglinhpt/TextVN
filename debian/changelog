@@ -1,3 +1,15 @@
+textvn (0.2.116-0ppa1) noble; urgency=medium
+
+  * Electron/Chromium (Antigravity, Claude Desktop) tren Windows gui tin ngay
+    lan Enter dau tien, sua AltGr va Direct2D (E175).
+  * Giam do tre duong nong go phim tren Windows TSF (E176).
+  * Bang goi y emoji mo lai duoc sau Esc/Enter/Tab, sua IMK/IBus/Wayland (E173)
+    va chon nhieu emoji lien tiep tren macOS/GTK3 (E174).
+  * Sua khoi phuc nguon nhap macOS sau mo khoa, CLI activate --lang /
+    unregister (E177), FFI/Dream RSI/CaretMoved (E178), installer & GTK (E179).
+
+ -- Bui Hung Linh <hunglinhpt@users.noreply.github.com>  Tue, 08 Dec 2026 10:30:00 +0700
+
 textvn (0.2.115-0ppa1) noble; urgency=medium
 
   * Chinh sach cong ty (policy.json): mac dinh va khoa hien dung trong Bang

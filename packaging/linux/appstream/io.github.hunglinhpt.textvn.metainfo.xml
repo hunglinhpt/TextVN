@@ -33,6 +33,11 @@
   </provides>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.2.116" date="2026-12-08">
+      <description>
+        <p>In Electron and Chromium desktop apps such as Antigravity and Claude Desktop on Windows, pressing Enter after typing a word sends messages on the first press while preserving AltGr input. Windows typing responsiveness is improved by caching repeated field queries while composing. Inline colon emoji suggestions reopen cleanly after Esc, Enter or Tab, full emoji browser picks work repeatedly on macOS and Linux GTK, and screen-unlock input restoration, CLI profile switching, FFI boundary guards and installer path handling are hardened across all three operating systems.</p>
+      </description>
+    </release>
     <release version="0.2.115" date="2026-12-08">
       <description>
         <p>Company defaults and locks now show correctly in the control panel and also apply to sandboxed apps. On Windows the policy file location comes from the system, so an ordinary user cannot switch the policy off. The tray's internal channel is sturdier: a frozen app no longer holds up shutdown, writes have a time limit and only same-session connections are accepted.</p>
