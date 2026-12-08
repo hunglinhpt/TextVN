@@ -117,12 +117,16 @@ if ($locked.Count -gt 0) {
     if (-not (Test-Path -LiteralPath $runOnce)) {
         New-Item -Path $runOnce -Force -ErrorAction SilentlyContinue | Out-Null
     }
-    $cmds = @($locked | ForEach-Object { 'cmd.exe /c del /f /q "' + $_ + '"' })
-    if ($dirEmpty -eq $false) { $cmds += @(('cmd.exe /c rmdir "' + $res + '"'), ('cmd.exe /c rmdir "' + $dir + '"')) }
+    $paths = @($locked)
+    if ($dirEmpty -eq $false) { $paths += @($res, $dir) }
     $scheduled = $true
-    for ($n = 0; $n -lt $cmds.Count; $n++) {
-        if ($cmds[$n].Length -gt 260) { $scheduled = $false; continue }
-        Set-ItemProperty -Path $runOnce -Name ('TextVNCleanup' + ($n + 1)) -Value $cmds[$n] -ErrorAction SilentlyContinue
+    for ($n = 0; $n -lt $paths.Count; $n++) {
+        $p = $paths[$n]
+        if ([string]::IsNullOrEmpty($p) -or ($p -match '["%&|<>\^\r\n]')) { $scheduled = $false; continue }
+        $isDir = ($n -ge $locked.Count)
+        $cmd = if ($isDir) { 'cmd.exe /c rmdir "' + $p + '"' } else { 'cmd.exe /c del /f /q "' + $p + '"' }
+        if ($cmd.Length -gt 260) { $scheduled = $false; continue }
+        Set-ItemProperty -Path $runOnce -Name ('TextVNCleanup' + ($n + 1)) -Value $cmd -ErrorAction SilentlyContinue
         if (-not $?) { $scheduled = $false }
     }
     if ($scheduled) {

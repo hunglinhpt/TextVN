@@ -57,4 +57,16 @@ final class SessionInputRestoreTests: XCTestCase {
         XCTAssertTrue(SessionInputRestorer.retryDelays.count >= 2)
         XCTAssertTrue(SessionInputRestorer.retryDelays.allSatisfy { $0 > 0 && $0 <= 10 })
     }
+
+    /// E177: mở khoá trả `.restore(id)` ngay cả khi nguồn tại t=0 tạm khớp (tránh bỏ qua timer trễ 0.7-6s).
+    func testE177DeferredUnlockRestoresEvenWhenMatchingAtT0() {
+        var m = LockInputMemory()
+        m.didLock(currentID: vi)
+        XCTAssertEqual(m.didUnlockForDeferredRestore(), .restore(vi))
+        // Đã tiêu thụ một lần -> lần kế tiếp không lặp.
+        XCTAssertEqual(m.didUnlockForDeferredRestore(), .none)
+        // Âm: nguồn không phải TextVN -> `.none`.
+        m.didLock(currentID: abc)
+        XCTAssertEqual(m.didUnlockForDeferredRestore(), .none)
+    }
 }

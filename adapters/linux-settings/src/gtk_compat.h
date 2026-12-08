@@ -59,8 +59,9 @@ static inline void tvg_window_destroy(GtkWidget *win) {
 #endif
 }
 
-/* Gọi từ `g_signal_connect_swapped(nút, "clicked", ..., cửa_sổ)`. */
-static inline void tvg_destroy_swapped(GtkWidget *win) {
+/* Gọi từ `g_signal_connect_swapped(nút, "clicked", ..., cửa_sổ)`. GTK truyền (target, emitter). */
+static inline void tvg_destroy_swapped(GtkWidget *win, gpointer unused) {
+    (void)unused;
     tvg_window_destroy(win);
 }
 

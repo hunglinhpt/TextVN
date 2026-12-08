@@ -49,6 +49,17 @@ public struct LockInputMemory {
         // Đã đúng nguồn TextVN (cùng ID) thì không làm gì — tránh nhấp nháy chuyển nguồn.
         return currentID == want ? .none : .restore(want)
     }
+
+    /// E177: khi mở khoá màn hình, macOS có thể vẫn báo TextVN ở t=0 rồi mới đổi sang ABC sau 0.5-2s.
+    /// Luôn trả `.restore(want)` để lên lịch các nhịp kiểm tra trễ (mỗi nhịp tự kiểm `currentInputSourceID() != id`).
+    public mutating func didUnlockForDeferredRestore() -> LockInputAction {
+        defer {
+            locked = false
+            remembered = nil
+        }
+        guard locked, let want = remembered else { return .none }
+        return .restore(want)
+    }
 }
 
 /// Lắng nghe khoá/mở khoá và chọn lại nguồn nhập TextVN bằng TIS. Chỉ chạy trên main thread.
@@ -60,6 +71,7 @@ public final class SessionInputRestorer {
 
     private var memory = LockInputMemory()
     private var started = false
+    private var pendingWork: [DispatchWorkItem] = []
 
     public func start() {
         if started { return }
@@ -73,18 +85,41 @@ public final class SessionInputRestorer {
             name: Notification.Name("com.apple.screenIsUnlocked"), object: nil)
     }
 
+    private func onMain(_ body: @escaping () -> Void) {
+        if Thread.isMainThread {
+            body()
+        } else {
+            DispatchQueue.main.async(execute: body)
+        }
+    }
+
+    private func cancelPending() {
+        for item in pendingWork {
+            item.cancel()
+        }
+        pendingWork.removeAll()
+    }
+
     @objc private func screenLocked(_ note: Notification) {
-        memory.didLock(currentID: Self.currentInputSourceID())
+        onMain {
+            self.cancelPending()
+            self.memory.didLock(currentID: Self.currentInputSourceID())
+        }
     }
 
     @objc private func screenUnlocked(_ note: Notification) {
-        guard case let .restore(id) = memory.didUnlock(currentID: Self.currentInputSourceID()) else {
-            return
-        }
-        for delay in Self.retryDelays {
-            DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
-                // Lần sau thấy TextVN đã được chọn thì không làm gì.
-                if Self.currentInputSourceID() != id { Self.select(id) }
+        onMain {
+            self.cancelPending()
+            guard case let .restore(id) = self.memory.didUnlockForDeferredRestore() else {
+                return
+            }
+            for delay in Self.retryDelays {
+                let item = DispatchWorkItem {
+                    // Lần sau thấy TextVN đã được chọn thì không làm gì.
+                    if Self.currentInputSourceID() != id { Self.select(id) }
+                }
+                self.pendingWork.append(item)
+                DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: item)
             }
         }
     }

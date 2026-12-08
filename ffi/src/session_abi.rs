@@ -323,6 +323,7 @@ pub fn encode_commands_degrading(
 }
 
 /// Mã hoá bỏ qua `skip` nhóm đầu của [`DEGRADE_ORDER`]. Không cấp phát với lệnh gõ phím (chữ chép thẳng vào arena).
+/// E178: chỉ cập nhật `out.count` sau khi mã hoá trọn vẹn mọi lệnh (tràn giữa chừng luôn giữ `out.count == 0`).
 fn encode_filtered(
     cmds: &[SessionCommand],
     skip: usize,
@@ -345,6 +346,7 @@ fn encode_filtered(
         used += b.len();
         Ok((off, b.len() as u32))
     };
+    let mut written = 0u32;
     for (i, c) in cmds.iter().filter(keep).enumerate() {
         let mut rec = ime_session_cmd_v1::default();
         match c {
@@ -420,8 +422,9 @@ fn encode_filtered(
             }
         }
         out.cmds[i] = rec;
-        out.count = (i + 1) as u32;
+        written = (i + 1) as u32;
     }
+    out.count = written;
     Ok(())
 }
 
@@ -1525,5 +1528,25 @@ mod tests {
         e.text_len = junk.len();
         assert_eq!(ime_session_event(s, &e, &mut out), IME_ERR_INVALID_ARG);
         ime_session_free(s);
+    }
+
+    /// E178: tràn arena ở lệnh thứ 2 trả `IME_ERR_BUFFER` và GIỮ `out.count == 0`.
+    #[test]
+    fn e178_encode_commands_overflow_keeps_count_zero() {
+        let half = "a".repeat(IME_SESSION_ARENA / 2 + 16);
+        let cmds = vec![
+            SessionCommand::Commit { text: "ok".into() },
+            SessionCommand::SetPreedit {
+                text: half.clone(),
+                cursor: 0,
+            },
+            SessionCommand::SetPreedit {
+                text: half,
+                cursor: 0,
+            },
+        ];
+        let mut out = ime_session_out_v1::new();
+        assert_eq!(encode_commands(&cmds, &mut out), Err(IME_ERR_BUFFER));
+        assert_eq!(out.count, 0);
     }
 }

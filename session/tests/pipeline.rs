@@ -1175,6 +1175,49 @@ fn e122_math_template_emits_caret_left_after_commit() {
     }
 }
 
+/// E178: `CaretMoved` kết thúc composition đang soạn, reset engine (`EngineReset`) và làm `DocModel` quên
+/// chữ cũ trước caret.
+#[test]
+fn e178_caret_moved_resets_composition_and_forgets_doc_model() {
+    let mut s = Session::with_config(
+        Caps::none(),
+        ComposePolicy::LINUX,
+        textvn_config::Config::default(),
+    );
+    s.set_doc_model(true);
+    let _ = s.event(SessionEvent::Surrounding { before: "cu " });
+    assert_eq!(s.doc_known(), Some("cu "));
+    let before = type_str(&mut s, "viee");
+    assert!(
+        before
+            .iter()
+            .any(|c| matches!(c, SessionCommand::SetPreedit { text, .. } if !text.is_empty())),
+        "đang soạn preedit: {before:?}"
+    );
+
+    let out = s.event(SessionEvent::CaretMoved).into_vec();
+    assert!(
+        s.doc_known().is_none(),
+        "DocModel phải forget sau CaretMoved"
+    );
+    assert!(
+        out.contains(&SessionCommand::EngineReset { line_start: false }),
+        "phải phát EngineReset: {out:?}"
+    );
+    assert!(
+        commits(&out) == vec!["viê".to_string()]
+            || out
+                .iter()
+                .any(|c| matches!(c, SessionCommand::SetPreedit { text, .. } if text.is_empty())),
+        "phải đóng/chốt preedit đang dở: {out:?}"
+    );
+    let after = down(&mut s, 0x20, ' ', 0).into_vec();
+    assert!(
+        commits(&after).is_empty(),
+        "sau CaretMoved engine đã reset nên Space không chốt từ cũ: {after:?}"
+    );
+}
+
 /// E173: Đóng bảng emoji inline bằng phím (`Esc` / `Enter` rỗng / `Enter` chấp nhận / `Tab`) phải
 /// xoá `last_inline_sig` để lần gõ `:` kế tiếp (kể cả cùng danh sách) LUÔN phát `EmojiInlineShow`;
 /// trên IMK, chấp nhận emoji hoặc mở Bảng Emoji đầy đủ phải xoá `ImkHost::marked`; trên Wayland
