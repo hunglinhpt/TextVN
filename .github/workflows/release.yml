@@ -381,7 +381,7 @@ jobs:
             -e HOST_UID="$HOST_UID" \
             -e HOST_GID="$HOST_GID" \
             almalinux:8 bash -euo pipefail -c '
-              dnf --enablerepo=powertools install -y --setopt=install_weak_deps=False \
+              timeout 900 dnf --enablerepo=powertools install -y --setopt=install_weak_deps=False \
                 gcc make cmake pkgconf-pkg-config ibus-devel gtk3-devel ibus dbus-daemon dbus-tools procps-ng gawk dconf xkeyboard-config >/dev/null
               groupadd -f -g "$HOST_GID" builder || true
               useradd -m -u "$HOST_UID" -g "$HOST_GID" -o builder
@@ -477,7 +477,7 @@ jobs:
             -e HOST_UID="$HOST_UID" \
             -e HOST_GID="$HOST_GID" \
             almalinux:8 bash -euo pipefail -c '
-              dnf --enablerepo=powertools install -y --setopt=install_weak_deps=False \
+              timeout 900 dnf --enablerepo=powertools install -y --setopt=install_weak_deps=False \
                 gcc make cmake pkgconf-pkg-config ibus-devel gtk3-devel ibus dbus-daemon dbus-tools procps-ng gawk dconf xkeyboard-config >/dev/null
               groupadd -f -g "$HOST_GID" builder || true
               useradd -m -u "$HOST_UID" -g "$HOST_GID" -o builder

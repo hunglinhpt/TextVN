@@ -1035,6 +1035,43 @@ pub fn no_python() -> Result<(), String> {
 /// (Retries + 1) lần thử không vượt `timeout-minutes` của job.
 const APT_MAX_TIMEOUT_S: u32 = 60;
 
+/// E181 (2026-12-11): `zypper`/`dnf` trong container E2E không có trần thời gian — job `Linux E2E
+/// (SLES 15 / openSUSE Leap 15.6)` của lần chạy thử `release.yml` 0.2.117 treo im lặng 30 phút tới hết
+/// giờ (đầu ra bị `>/dev/null`). Mọi lệnh `zypper`/`dnf` chạy thật trong workflow/script phải đi qua
+/// `timeout <N>` (hoặc hàm bọc `tv_pkg` có timeout + thử lại) để treo thành đỏ nhanh/thử lại.
+/// Trả về số dòng (1-based) vi phạm; bỏ qua chú thích, phần sau `echo`/`grep`, và định nghĩa hàm bọc.
+fn find_pkg_without_timeout(text: &str) -> Vec<usize> {
+    let mut out = Vec::new();
+    for (i, line) in text.lines().enumerate() {
+        let trimmed = line.trim_start();
+        if trimmed.starts_with('#') {
+            continue;
+        }
+        let toks: Vec<&str> = trimmed.split_whitespace().collect();
+        for (k, t) in toks.iter().enumerate() {
+            if matches!(*t, "echo" | "grep" | "printf") {
+                break;
+            }
+            let t = t.trim_start_matches(['(', '"']);
+            if t != "zypper" && t != "dnf" && !t.ends_with("/zypper") && !t.ends_with("/dnf") {
+                continue;
+            }
+            // Chỉ tính khi `zypper`/`dnf` đứng ở vị trí LỆNH (đầu dòng / sau `sudo`, `&&`, `;`…);
+            // `timeout 600 dnf`, `tv_pkg zypper` hay `f dnf el8` (tham số) không phải vị trí lệnh.
+            let cmd_pos = k == 0
+                || matches!(
+                    toks[k - 1],
+                    "sudo" | "&&" | "||" | ";" | "|" | "then" | "do" | "else" | "exec" | "env"
+                );
+            if cmd_pos {
+                out.push(i + 1);
+                break;
+            }
+        }
+    }
+    out
+}
+
 /// Số dòng (1-based) gọi `apt-get update|install` mà KHÔNG có `-o Acquire::Retries=N` (N ≥ 1)
 /// trước lệnh con. E137 (2026-12-01): 4 run ci-linux liên tiếp đỏ vì `E: Failed to fetch …
 /// Connection failed` / `no installation candidate` — apt mặc định không thử lại, một gói rớt
@@ -1145,6 +1182,11 @@ pub fn apt_retry() -> Result<(), String> {
         calls += text.matches("Acquire::Retries=").count();
         for n in find_apt_without_retries(&text) {
             bad.push(format!("{path}:{n}"));
+        }
+        for n in find_pkg_without_timeout(&text) {
+            bad.push(format!(
+                "{path}:{n}: E181 — `zypper`/`dnf` không có `timeout <N>` / `tv_pkg` (mirror treo làm job chạy tới hết giờ)"
+            ));
         }
         if path.starts_with(".github/workflows/") && cargo_net_retry_missing(&text) {
             bad.push(format!(
@@ -1636,5 +1678,17 @@ jobs:
             }
         }
         assert!(bad.is_empty(), "E93: echo X=N>>file trong cmd là chuyển hướng handle N — dùng (echo X=N)>>file: {bad:?}");
+    }
+
+    #[test]
+    fn e181_zypper_dnf_need_timeout() {
+        let bad = "        zypper --non-interactive install ibus \\\n          dnf install -y ibus\n  sudo dnf install foo\n";
+        assert_eq!(find_pkg_without_timeout(bad), vec![1, 2, 3]);
+        let good = "  out=\"$(f dnf el8 1)\"\n  tv_pkg zypper --non-interactive install ibus\n  timeout 900 dnf --enablerepo=x install -y a\n  # zypper install x\n  echo \"sudo dnf install -y ibus\"\n  grep -q 'sudo dnf install -y ibus' f\n  zypper) pkgs=(gcc) ;;\n";
+        assert!(
+            find_pkg_without_timeout(good).is_empty(),
+            "{:?}",
+            find_pkg_without_timeout(good)
+        );
     }
 }
