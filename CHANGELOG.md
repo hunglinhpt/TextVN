@@ -21,17 +21,47 @@ releases 0.2.96 and older keep their original technical format.*
 
 ## [Unreleased]
 
-Gói Linux giờ tự kéo theo bộ kiểm tra chính tả của hệ thống, để Trợ lý dùng từ điển tiếng Việt đầy đủ ngay sau khi cài.
+## [0.2.117] — 2026-12-11
+
+Phím Ctrl+Shift+F7 kiểm tra và sửa cả vùng bôi đen nay chạy trên cả ba hệ điều hành, kể cả macOS và Linux Wayland; trên Linux có thêm cách chuột phải một tệp văn bản để kiểm cả tệp, và gói cài kéo theo từ điển tiếng Việt của hệ thống cho Trợ lý.
+
+### Mới
+
+- macOS: bôi đen rồi nhấn **Ctrl + Shift + F7** để kiểm tra và sửa chính tả cả vùng bôi đen ngay trong bộ gõ, giống Windows và Linux. Chỉ các sửa chắc chắn được áp, nhấn ⌘Z một lần để hoàn tác. Cách chuột phải → Services (có cửa sổ xem trước) vẫn giữ nguyên. Trong ô mật khẩu hoặc khi Trợ lý đang tắt, phím không làm gì. (SEL-2b)
+- Linux Wayland: **Ctrl + Shift + F7** nay cũng chạy khi TextVN dùng đường Wayland trực tiếp (trước đây phím bị bỏ qua). Không có vùng bôi đen thì phím đi tiếp tới ứng dụng. (SEL-4b)
+- Linux: trong trình quản lý tệp, chuột phải một tệp văn bản (`.txt`, `.md`…) → **TextVN: Kiểm tra & sửa chính tả** (KDE Dolphin), hoặc **Mở bằng ứng dụng khác** → mục cùng tên (GNOME, Xfce, Cinnamon). Bản đã sửa được lưu cạnh tệp gốc, ví dụ `bai-viet.txt` → `bai-viet.textvn.txt`, tệp gốc giữ nguyên; một thông báo cho biết số lỗi đã sửa và số gợi ý cần xem. Từ terminal: `textvn check-file bai-viet.txt`. (SEL-4c)
 
 ### Thay đổi
 
 - Gói `.deb` (Debian/Ubuntu) đề xuất cài kèm `libenchant-2-2` và `hunspell-vi`; gói AUR thêm `enchant` vào phụ thuộc tuỳ chọn (từ điển `hunspell-vi` lấy từ AUR). Trước đây hai gói này không được cài sẵn nên Trợ lý trên Linux âm thầm dùng từ điển dự phòng tích hợp thay vì từ điển hệ thống.
 
-*Linux packages now pull in the system spell checker, so the Assistant uses a full Vietnamese dictionary right after install.*
+### Dành cho người phát triển
+
+- Nâng `serde`/`serde_core`/`serde_derive` 1.0.229 → 1.0.230 vì bản cũ bị yank trên crates.io làm `cargo-deny` đỏ; thêm workflow `deny-daily.yml` chạy `cargo deny check` trên `main` mỗi ngày để lộ sớm crate bị yank. (E180)
+- macOS gọi `ime_document_check_v1` + `ime_document_report_apply_checked` qua C ABI; Wayland và lệnh `textvn check-file` dùng chung `textvn_session::document` (một nguồn, G22). Dream RSI ghi `sel_fixes` cho macOS qua `ime_session_note_sel_fixes`.
+
+Chất lượng: tiết kiệm 12,5 % số phím, 40,1 % chữ mờ đúng, Trợ lý phát hiện 98,0 % lỗi mẫu và 0 báo nhầm — không chỉ số nào tụt.
+
+**English**
+
+Ctrl+Shift+F7, which checks and fixes the whole selection, now works on all three systems, including macOS and Linux Wayland. On Linux you can also right-click a text file to check the whole file, and the packages pull in the system Vietnamese dictionary for the Assistant.
+
+### New
+
+- macOS: select text and press **Ctrl + Shift + F7** to check and fix spelling across the whole selection right from the input method, as on Windows and Linux. Only safe fixes are applied, and one ⌘Z undoes them. Right-click → Services (with its preview window) still works. In password fields, or when the Assistant is off, the key does nothing. (SEL-2b)
+- Linux Wayland: **Ctrl + Shift + F7** now also works when TextVN uses the direct Wayland path (the key used to be ignored). With no selection the key passes through to the app. (SEL-4b)
+- Linux: in the file manager, right-click a text file (`.txt`, `.md`…) → **TextVN: Kiểm tra & sửa chính tả** (KDE Dolphin), or **Open With Other Application** → the entry with the same name (GNOME, Xfce, Cinnamon). The corrected copy is saved next to the original, for example `notes.txt` → `notes.textvn.txt`, and the original is left untouched; a notification shows how many errors were fixed and how many suggestions need a look. From a terminal: `textvn check-file notes.txt`. (SEL-4c)
 
 ### Changed
 
 - The `.deb` package (Debian/Ubuntu) now recommends `libenchant-2-2` and `hunspell-vi`; the AUR package lists `enchant` as an optional dependency (the `hunspell-vi` dictionary comes from the AUR). Before, neither was installed by default, so the Assistant on Linux silently fell back to its built-in dictionary instead of the system one.
+
+### For developers
+
+- Bumped `serde`/`serde_core`/`serde_derive` 1.0.229 → 1.0.230 because the old version was yanked from crates.io and turned `cargo-deny` red; added the `deny-daily.yml` workflow, which runs `cargo deny check` on `main` every day so yanked crates surface early. (E180)
+- macOS calls `ime_document_check_v1` + `ime_document_report_apply_checked` through the C ABI; Wayland and the `textvn check-file` command share `textvn_session::document` (single source, G22). Dream RSI records `sel_fixes` on macOS through `ime_session_note_sel_fixes`.
+
+Quality: 12.5% of keystrokes saved, 40.1% of ghost text correct, the Assistant catches 98.0% of sample mistakes with 0 false alarms — no KPI regressed.
 
 ## [0.2.116] — 2026-12-08
 
@@ -5547,7 +5577,8 @@ git tag -a v0.1.0 -m "Release 0.1.0"
 git push origin v0.1.0
 ```
 
-[Unreleased]: https://github.com/hunglinhpt/TextVN/compare/v0.2.116...HEAD
+[Unreleased]: https://github.com/hunglinhpt/TextVN/compare/v0.2.117...HEAD
+[0.2.117]: https://github.com/hunglinhpt/TextVN/compare/v0.2.116...v0.2.117
 [0.2.116]: https://github.com/hunglinhpt/TextVN/compare/v0.2.115...v0.2.116
 [0.2.115]: https://github.com/hunglinhpt/TextVN/compare/v0.2.114...v0.2.115
 [0.2.114]: https://github.com/hunglinhpt/TextVN/compare/v0.2.113...v0.2.114

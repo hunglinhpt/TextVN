@@ -15,7 +15,7 @@ hay VNI như với UniKey. Ngoài ra TextVN còn tự nhận ra khi bạn gõ ti
 phím Tab, bắt lỗi chính tả và ngữ pháp ngay khi bạn ngừng tay, và chèn emoji khi bạn gõ dấu `:`.
 Mọi thứ chạy trên máy bạn. Không gửi gì lên mạng, không ghi lại chữ bạn gõ.
 
-Bản mới nhất: **[v0.2.116](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.116)** — gửi tin ngay ở lần Enter đầu tiên trong các ứng dụng Electron/Chromium (Antigravity, Claude Desktop…), gõ mượt hơn trên Windows và sửa lỗi bảng emoji, khôi phục bộ gõ macOS trên cả ba hệ điều hành. Mọi tệp phát hành đều có chữ ký GPG và Sigstore.
+Bản mới nhất: **[v0.2.117](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.117)** — Ctrl+Shift+F7 kiểm tra và sửa cả vùng bôi đen nay chạy được trên macOS và Linux Wayland; trên Linux chuột phải một tệp văn bản để kiểm tra cả tệp; gói Linux kéo theo từ điển tiếng Việt của hệ thống cho Trợ lý. Mọi tệp phát hành đều có chữ ký GPG và Sigstore.
 
 ---
 
@@ -145,7 +145,7 @@ thanh menu; Linux chạy `textvn-settings` hoặc chọn *Cài đặt TextVN…*
 | **Alt + 1…3** | Chọn gợi ý sửa thứ 1–3 trong bảng Trợ lý |
 | **Ctrl + Shift + G** (Windows) | Chọn từng lỗi bằng bàn phím: ↑/↓ để chuyển, Enter để sửa |
 | **Ctrl + Z** (macOS: **⌘ + Z**) trong 5 giây | Hoàn tác lần Trợ lý vừa tự sửa |
-| **Ctrl + Shift + F7** | Kiểm tra và sửa chính tả cả vùng bôi đen (Windows, Linux). macOS: chuột phải → Services → *TextVN — Sửa chính tả & ngữ pháp* |
+| **Ctrl + Shift + F7** | Kiểm tra và sửa chính tả cả vùng bôi đen (Windows, macOS, Linux). macOS còn có chuột phải → Services → *TextVN — Sửa chính tả & ngữ pháp* để xem trước |
 | **Ctrl + Shift + F9** | Chuyển mã hoặc sửa chữ gõ nhầm chế độ trong vùng bôi đen |
 | **Ctrl + Alt + E** | Mở Bảng Emoji |
 | **`:`** + từ khoá | Hiện danh sách emoji; ↑/↓ để chọn, Enter hoặc Tab để chèn, Esc để đóng |
@@ -229,7 +229,9 @@ Mặc định bật ở chế độ **Chỉ gợi ý**. Đổi ở Bảng điề
   dòng, Tab vẫn đi tới ứng dụng.
 - **Kiểm tra cả văn bản**: bôi đen (tới 200.000 ký tự) rồi nhấn **Ctrl + Shift + F7**. TextVN chỉ áp
   các sửa chắc chắn. Nếu vùng bôi đen bị thay đổi trong lúc kiểm tra, TextVN huỷ để không ghi đè nhầm.
-  Trên macOS, bạn xem trước và tick từng thay đổi.
+  Trên macOS, muốn xem trước và tick từng thay đổi thì dùng chuột phải → Services. Trên Linux, chuột phải
+  một tệp văn bản → **TextVN: Kiểm tra & sửa chính tả** để kiểm cả tệp; bản sửa lưu cạnh tệp gốc
+  (`bai-viet.txt` → `bai-viet.textvn.txt`), tệp gốc giữ nguyên.
 - Kiểm tra chính tả lần lượt dùng bộ kiểm của hệ điều hành, từ điển Hunspell có sẵn trên máy (của
   hệ thống, Firefox, LibreOffice) rồi bộ từ điển tích hợp. Chữ có dấu tiếng Việt không bao giờ bị
   kiểm bằng từ điển tiếng Anh.
@@ -327,14 +329,14 @@ Hướng dẫn đầy đủ, kèm lệnh cho từng công cụ: [docs/enterprise
 ## Chất lượng đo được
 
 Mỗi bản phát hành được đo trên cùng một bộ câu kiểm thử. Bản nào làm tụt chỉ số thì không được phát
-hành. Ở bản 0.2.116: gợi ý giúp bớt **12,5 %** số phím (13,8 % với tiếng Việt, 9,9 % với tiếng Anh);
+hành. Ở bản 0.2.117: gợi ý giúp bớt **12,5 %** số phím (13,8 % với tiếng Việt, 9,9 % với tiếng Anh);
 **40,1 %** chữ mờ hiện ra là đúng; Trợ lý phát hiện **98,0 %** lỗi trong bộ lỗi mẫu và báo nhầm
 **0** câu đúng.
 
 <details>
 <summary>Bảng số liệu theo từng bản (sinh tự động bằng <code>cargo xtask quality-trend</code>)</summary>
 
-| KPI | 0.2.96 | 0.2.97 | 0.2.98 | 0.2.103 | 0.2.104 | 0.2.105 | 0.2.111 | 0.2.116 |
+| KPI | 0.2.96 | 0.2.97 | 0.2.98 | 0.2.103 | 0.2.104 | 0.2.105 | 0.2.111 | 0.2.117 |
 |---|---|---|---|---|---|---|---|---|
 | KSR tổng — % phím tiết kiệm / phím cơ sở (`rsi_saved_keys` / `rsi_baseline_keys`) | 7.3% | 7.3% · n/a (corpus đổi) | 7.3% · n/a (corpus đổi) | 7.3% · n/a (corpus đổi) | 12.5% ↑ | 12.5% · n/a (corpus đổi) | 12.5% · n/a (corpus đổi) | 12.5% → |
 | KSR tiếng Việt — % (`rsi_vi_saved` / `rsi_vi_baseline`) | 7.9% | 7.9% · n/a (corpus đổi) | 7.9% · n/a (corpus đổi) | 7.9% · n/a (corpus đổi) | 13.8% ↑ | 13.8% · n/a (corpus đổi) | 13.8% · n/a (corpus đổi) | 13.8% → |
@@ -344,7 +346,7 @@ hành. Ở bản 0.2.116: gợi ý giúp bớt **12,5 %** số phím (13,8 % v�
 | Chấp nhận gợi ý — đếm (Dream RSI `rsi_accepts`) | 395 | 395 · n/a (corpus đổi) | 395 · n/a (corpus đổi) | 395 · n/a (corpus đổi) | 549 ↑ | 549 · n/a (corpus đổi) | 549 · n/a (corpus đổi) | 549 → |
 | Trợ lý ngữ pháp — recall % (`assist_detected` / `assist_errors`) | 83.7% | 83.7% → | 83.7% → | 83.7% → | 98.0% ↑ | 98.0% → | 98.0% → | 98.0% → |
 | Trợ lý ngữ pháp — FP trên câu sạch (`assist_fp_hard`) | 0 | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → |
-| Mã lỗi đã sửa — đếm (`regression_codes`) | 231 | 256 ↑ | 263 ↑ | 284 ↑ | 289 ↑ | 293 ↑ | 315 ↑ | 326 ↑ |
+| Mã lỗi đã sửa — đếm (`regression_codes`) | 231 | 256 ↑ | 263 ↑ | 284 ↑ | 289 ↑ | 293 ↑ | 315 ↑ | 327 ↑ |
 | Nợ hồi quy — đếm (`regression_todo`) | 0 | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → |
 | Rò rỉ tập đánh giá — đếm (`eval_leak`) | 0 | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → |
 
@@ -352,7 +354,7 @@ Ghi chú: `↑` tốt hơn · `↓` xấu hơn · `→` ngang so với cột li�
 
 Lưu ý corpus: `eval_hash` khác giữa các bản liền nhau — các ô `n/a (corpus đổi)` không so được (corpus đánh giá mới = baseline mới cho Dream RSI).
 
-Ẩn 13 bản không khác biệt vượt trội (BIZ-4 — hàng % chênh < 1 điểm, hàng đếm chênh < 10%, FP/nợ/rò rỉ và corpus đánh giá không đổi; `cargo xtask quality-trend --all` để xem đủ): 0.2.99, 0.2.100, 0.2.101, 0.2.102, 0.2.106, 0.2.107, 0.2.108, 0.2.109, 0.2.110, 0.2.112, 0.2.113, 0.2.114, 0.2.115. Mũi tên so với cột hiện liền trước.
+Ẩn 14 bản không khác biệt vượt trội (BIZ-4 — hàng % chênh < 1 điểm, hàng đếm chênh < 10%, FP/nợ/rò rỉ và corpus đánh giá không đổi; `cargo xtask quality-trend --all` để xem đủ): 0.2.99, 0.2.100, 0.2.101, 0.2.102, 0.2.106, 0.2.107, 0.2.108, 0.2.109, 0.2.110, 0.2.112, 0.2.113, 0.2.114, 0.2.115, 0.2.116. Mũi tên so với cột hiện liền trước.
 
 </details>
 
@@ -376,6 +378,7 @@ Kết quả kiểm thử của từng bản: [build-release-report.md](docs/rele
 
 | Phiên bản | Có gì mới |
 |---|---|
+| [0.2.117](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.117) | Ctrl+Shift+F7 kiểm tra và sửa cả vùng bôi đen trên macOS và Linux Wayland, như Windows và Linux IBus/Fcitx5. Linux: chuột phải tệp văn bản để kiểm cả tệp, bản sửa lưu cạnh tệp gốc. Gói `.deb` đề xuất cài kèm `libenchant-2-2` và `hunspell-vi`, gói AUR thêm `enchant` để Trợ lý dùng từ điển hệ thống. |
 | [0.2.116](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.116) | Ứng dụng Electron/Chromium (Antigravity, Claude Desktop…) gửi tin ngay lần bấm Enter đầu tiên và giữ đúng AltGr; giảm độ trễ gõ phím trên Windows. Bảng emoji `:` mở lại bình thường sau `Esc`/`Enter`/`Tab`; chọn liên tiếp nhiều emoji trên macOS và Linux GTK; khôi phục bộ gõ sau mở khoá macOS bền hơn và bảo vệ lớp giao tiếp FFI/bộ cài trên cả 3 hệ điều hành. |
 | [0.2.115](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.115) | Mặc định và khoá của công ty hiện đúng trong Bảng điều khiển và áp cho cả ứng dụng trong hộp cát; trên Windows người dùng thường không thể tự vô hiệu chính sách. Kênh nội bộ giữa khay và bộ gõ bền hơn: ứng dụng treo không làm nghẽn việc báo tắt. |
 | [0.2.114](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.114) | Trong trình duyệt và ứng dụng chat (Chrome, Edge, Zalo, Teams, Discord, Slack…), bấm Enter ngay sau khi gõ một từ gửi tin ngay, không phải bấm hai lần; Shift+Enter vẫn xuống dòng. |
@@ -470,7 +473,7 @@ whole phrases with the Tab key, flags spelling and grammar mistakes the moment y
 inserts emoji when you type a colon. Everything runs on your computer. Nothing is sent over the
 network and nothing you type is recorded.
 
-Latest release: **[v0.2.116](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.116)** — first-press Enter sending in Electron/Chromium desktop apps (Antigravity, Claude Desktop…), lower typing latency on Windows, and fixes across the emoji panels and macOS unlock restore on all three systems. Every release file is signed with GPG and Sigstore.
+Latest release: **[v0.2.117](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.117)** — Ctrl+Shift+F7 now checks and fixes the whole selection on macOS and Linux Wayland too; on Linux, right-click a text file to check the whole file; Linux packages pull in the system Vietnamese dictionary for the Assistant. Every release file is signed with GPG and Sigstore.
 
 ---
 
@@ -607,7 +610,7 @@ the IBus/Fcitx5 menu.
 | **Alt + 1…3** | Apply fix 1–3 from the assistant panel |
 | **Ctrl + Shift + G** (Windows) | Go through mistakes with the keyboard: ↑/↓ to move, Enter to fix |
 | **Ctrl + Z** (macOS: **⌘ + Z**) within 5 seconds | Undo the assistant's automatic fix |
-| **Ctrl + Shift + F7** | Check and fix the whole selection (Windows, Linux). macOS: right-click → Services → *TextVN — Sửa chính tả & ngữ pháp* |
+| **Ctrl + Shift + F7** | Check and fix the whole selection (Windows, macOS, Linux). macOS also has right-click → Services → *TextVN — Sửa chính tả & ngữ pháp* with a preview |
 | **Ctrl + Shift + F9** | Convert the encoding of, or retype, the selected text |
 | **Ctrl + Alt + E** | Open the Emoji panel |
 | **`:`** + keyword | Show the emoji list; ↑/↓ to choose, Enter or Tab to insert, Esc to close |
@@ -694,7 +697,9 @@ Chế độ* (Grammar assistant → Mode):
   your keys: Enter still starts a new line, Tab still goes to the app.
 - **Check a whole document**: select up to 200,000 characters and press **Ctrl + Shift + F7**. Only
   safe fixes are applied. If the selection changes while the check is running, TextVN cancels instead
-  of overwriting the wrong text. On macOS you preview the changes and tick the ones you want.
+  of overwriting the wrong text. On macOS, use right-click → Services if you want to preview and tick
+  each change. On Linux, right-click a text file → **TextVN: Kiểm tra & sửa chính tả** to check the whole
+  file; the corrected copy is saved next to it (`notes.txt` → `notes.textvn.txt`) and the original is kept.
 - Spell checking tries, in order, the operating system's checker, Hunspell dictionaries already on your
   machine (system, Firefox, LibreOffice), then the built-in dictionary. Vietnamese words with accents are
   never checked against an English dictionary.
@@ -799,14 +804,14 @@ Full guide with commands for each tool: [docs/enterprise-deployment.md](docs/ent
 ## Measured quality
 
 Every release is measured on the same set of test sentences, and a release that makes a number worse is
-not shipped. In 0.2.116: suggestions save **12.5%** of keystrokes (13.8% for Vietnamese, 9.9% for
+not shipped. In 0.2.117: suggestions save **12.5%** of keystrokes (13.8% for Vietnamese, 9.9% for
 English); **40.1%** of the ghost text shown is correct; the assistant catches **98.0%** of the sample
 mistakes and flags **0** correct sentences.
 
 <details>
 <summary>Per-release numbers (generated by <code>cargo xtask quality-trend</code>)</summary>
 
-| KPI | 0.2.96 | 0.2.97 | 0.2.98 | 0.2.103 | 0.2.104 | 0.2.105 | 0.2.111 | 0.2.116 |
+| KPI | 0.2.96 | 0.2.97 | 0.2.98 | 0.2.103 | 0.2.104 | 0.2.105 | 0.2.111 | 0.2.117 |
 |---|---|---|---|---|---|---|---|---|
 | Overall KSR — % keystrokes saved / baseline (`rsi_saved_keys` / `rsi_baseline_keys`) | 7.3% | 7.3% · n/a (corpus đổi) | 7.3% · n/a (corpus đổi) | 7.3% · n/a (corpus đổi) | 12.5% ↑ | 12.5% · n/a (corpus đổi) | 12.5% · n/a (corpus đổi) | 12.5% → |
 | Vietnamese KSR — % (`rsi_vi_saved` / `rsi_vi_baseline`) | 7.9% | 7.9% · n/a (corpus đổi) | 7.9% · n/a (corpus đổi) | 7.9% · n/a (corpus đổi) | 13.8% ↑ | 13.8% · n/a (corpus đổi) | 13.8% · n/a (corpus đổi) | 13.8% → |
@@ -816,7 +821,7 @@ mistakes and flags **0** correct sentences.
 | Suggestion accepts — count (Dream RSI `rsi_accepts`) | 395 | 395 · n/a (corpus đổi) | 395 · n/a (corpus đổi) | 395 · n/a (corpus đổi) | 549 ↑ | 549 · n/a (corpus đổi) | 549 · n/a (corpus đổi) | 549 → |
 | Grammar assistant — recall % (`assist_detected` / `assist_errors`) | 83.7% | 83.7% → | 83.7% → | 83.7% → | 98.0% ↑ | 98.0% → | 98.0% → | 98.0% → |
 | Grammar assistant — FP on clean sentences (`assist_fp_hard`) | 0 | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → |
-| Fixed error codes — count (`regression_codes`) | 231 | 256 ↑ | 263 ↑ | 284 ↑ | 289 ↑ | 293 ↑ | 315 ↑ | 326 ↑ |
+| Fixed error codes — count (`regression_codes`) | 231 | 256 ↑ | 263 ↑ | 284 ↑ | 289 ↑ | 293 ↑ | 315 ↑ | 327 ↑ |
 | Regression debt — count (`regression_todo`) | 0 | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → |
 | Eval-set leaks — count (`eval_leak`) | 0 | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → |
 
@@ -824,7 +829,7 @@ Note: `↑` better · `↓` worse · `→` flat vs the previous column (percent 
 
 Corpus note: `eval_hash` differs between adjacent releases — cells marked `n/a (corpus đổi)` are not comparable (a new eval corpus means a new Dream RSI baseline).
 
-Hidden 13 releases without an outstanding difference (BIZ-4 — percent rows changed < 1 point, count rows < 10%, FP/debt/leaks and eval corpus unchanged; `cargo xtask quality-trend --all` shows every release): 0.2.99, 0.2.100, 0.2.101, 0.2.102, 0.2.106, 0.2.107, 0.2.108, 0.2.109, 0.2.110, 0.2.112, 0.2.113, 0.2.114, 0.2.115. Arrows compare with the previous shown column.
+Hidden 14 releases without an outstanding difference (BIZ-4 — percent rows changed < 1 point, count rows < 10%, FP/debt/leaks and eval corpus unchanged; `cargo xtask quality-trend --all` shows every release): 0.2.99, 0.2.100, 0.2.101, 0.2.102, 0.2.106, 0.2.107, 0.2.108, 0.2.109, 0.2.110, 0.2.112, 0.2.113, 0.2.114, 0.2.115, 0.2.116. Arrows compare with the previous shown column.
 
 </details>
 
@@ -848,6 +853,7 @@ Test results for each release: [build-release-report.md](docs/release/build-rele
 
 | Version | What's new |
 |---|---|
+| [0.2.117](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.117) | Ctrl+Shift+F7 checks and fixes the whole selection on macOS and Linux Wayland, like Windows and Linux IBus/Fcitx5. Linux: right-click a text file to check the whole file; the corrected copy is saved next to the original. The `.deb` package recommends `libenchant-2-2` and `hunspell-vi`, and the AUR package adds `enchant`, so the Assistant uses the system dictionary. |
 | [0.2.116](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.116) | Electron and Chromium desktop apps (Antigravity, Claude Desktop…) send messages on the first Enter press and preserve AltGr; Windows typing hot-path latency is reduced. The inline `:` emoji popup reopens cleanly after `Esc`/`Enter`/`Tab`; multi-pick works on macOS and Linux GTK; macOS unlock input restoration, CLI profile switching, FFI boundary guards and installer path handling are hardened across all 3 operating systems. |
 | [0.2.115](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.115) | Company defaults and locks show correctly in the Control Panel and apply to sandboxed apps too; on Windows an ordinary user can no longer switch the policy off. The internal channel between the tray and the input method is sturdier: a frozen app no longer holds up the shutdown notice. |
 | [0.2.114](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.114) | In browsers and chat apps (Chrome, Edge, Zalo, Teams, Discord, Slack…), pressing Enter right after typing a word sends the message at once instead of needing two presses; Shift+Enter still starts a new line. |

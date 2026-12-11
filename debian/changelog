@@ -1,3 +1,14 @@
+textvn (0.2.117-0ppa1) noble; urgency=medium
+
+  * Ctrl+Shift+F7 kiem tra va sua ca vung boi den tren macOS IMK va Linux
+    Wayland (SEL-2b, SEL-4b).
+  * Linux: chuot phai tep van ban -> "TextVN: Kiem tra & sua chinh ta",
+    lenh textvn check-file, ban sua luu canh tep goc (SEL-4c).
+  * Goi .deb de xuat libenchant-2-2 va hunspell-vi cho Tro ly chinh ta.
+  * serde 1.0.230 (1.0.229 bi yank), cargo-deny hang ngay (E180).
+
+ -- Bui Hung Linh <hunglinhpt@users.noreply.github.com>  Fri, 11 Dec 2026 13:10:00 +0700
+
 textvn (0.2.116-0ppa1) noble; urgency=medium
 
   * Electron/Chromium (Antigravity, Claude Desktop) tren Windows gui tin ngay

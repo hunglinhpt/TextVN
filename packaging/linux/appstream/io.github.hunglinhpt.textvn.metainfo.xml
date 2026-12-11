@@ -33,6 +33,11 @@
   </provides>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.2.117" date="2026-12-11">
+      <description>
+        <p>Ctrl+Shift+F7, which checks and fixes spelling across the whole selection, now also works with the direct Wayland input path, matching IBus and Fcitx5. In the file manager you can right-click a text file and choose "TextVN: Kiểm tra &amp; sửa chính tả" to check the whole file; the corrected copy is saved next to the original, which is left untouched. The package now recommends the system spell checker (libenchant-2-2) and the Vietnamese Hunspell dictionary so the Assistant uses a full dictionary right after install.</p>
+      </description>
+    </release>
     <release version="0.2.116" date="2026-12-08">
       <description>
         <p>In Electron and Chromium desktop apps such as Antigravity and Claude Desktop on Windows, pressing Enter after typing a word sends messages on the first press while preserving AltGr input. Windows typing responsiveness is improved by caching repeated field queries while composing. Inline colon emoji suggestions reopen cleanly after Esc, Enter or Tab, full emoji browser picks work repeatedly on macOS and Linux GTK, and screen-unlock input restoration, CLI profile switching, FFI boundary guards and installer path handling are hardened across all three operating systems.</p>
