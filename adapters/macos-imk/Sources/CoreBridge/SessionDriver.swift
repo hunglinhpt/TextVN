@@ -105,6 +105,13 @@ public final class SessionDriver {
         _ = reset(kind: UInt32(IME_SRESET_APP), nowMs: nowMs)
     }
 
+    /// SEL-2b (G19a): cộng số lỗi vừa sửa bằng `Ctrl+Shift+F7` vào Dream RSI `sel_fixes` của engine trong
+    /// session (engine được lưu qua drain — cùng đường Linux `ime_session_note_sel_fixes`). Chỉ đếm (G8).
+    public func noteSelFixes(_ n: UInt64) {
+        guard let session, n > 0 else { return }
+        _ = ime_session_note_sel_fixes(session, n)
+    }
+
     public func caretMoved(nowMs: UInt64) -> [SessionCmd]? {
         event(kind: UInt32(IME_SEV_CARET_MOVED), nowMs: nowMs)
     }

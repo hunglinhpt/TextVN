@@ -416,10 +416,14 @@ kèm nhắc Ctrl+Z, tối đa một lần mỗi phút.
 
 **Kiểm tra cả văn bản bôi đen**
 
-- **Windows, Linux:** bôi đen (tới 200.000 ký tự) rồi nhấn **Ctrl + Shift + F7**.
-- **macOS:** bôi đen, chuột phải → **Services** → **TextVN — Sửa chính tả & ngữ pháp**. Một cửa sổ xem
-  trước hiện ra để bạn tick từng thay đổi, rồi chọn *Áp dụng tất cả an toàn*, *Áp dụng mục đã chọn* hoặc
-  *Bỏ qua thay đổi*.
+- **Windows, macOS, Linux (IBus, Fcitx5, Wayland):** bôi đen (tới 200.000 ký tự) rồi nhấn
+  **Ctrl + Shift + F7**. Chỉ các sửa chắc chắn được áp ngay; nhấn Ctrl+Z (⌘Z trên macOS) để hoàn tác.
+  Văn bản đã đúng thì không có gì thay đổi. Trong ô mật khẩu, hoặc khi Trợ lý đang tắt, phím này không làm gì.
+- **macOS, thêm cách bằng chuột:** bôi đen, chuột phải → **Services** → **TextVN — Sửa chính tả & ngữ
+  pháp**. Một cửa sổ xem trước hiện ra để bạn tick từng thay đổi, rồi chọn *Áp dụng tất cả an toàn*,
+  *Áp dụng mục đã chọn* hoặc *Bỏ qua thay đổi*.
+- **Linux:** các ứng dụng GTK/Qt không có chỗ để thêm mục vào menu chuột phải cho vùng bôi đen, nên trên
+  Linux chỉ dùng phím tắt.
 
 Chỉ các sửa chắc chắn được áp. Nếu vùng bôi đen bị thay đổi trong lúc kiểm tra, TextVN huỷ và báo
 "Vùng chọn đã thay đổi — đã huỷ để an toàn", để không ghi đè nhầm. Số lỗi đã sửa được cộng vào dòng
