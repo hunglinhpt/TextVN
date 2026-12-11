@@ -21,6 +21,18 @@ releases 0.2.96 and older keep their original technical format.*
 
 ## [Unreleased]
 
+### Dành cho người phát triển
+
+- Kiểm thử Linux trên openSUSE Leap 15.6 tắt các kho update của openSUSE trước khi cài gói, để CDN treo không làm job chạy tới hết giờ. (E181)
+- Các job CI trên runner Ubuntu bỏ kho `packages.microsoft.com` cài sẵn trước khi cập nhật apt; gate `apt-retry` kiểm điều này. (E182, #383)
+- Script kiểm thử E2E Linux nay in được nhật ký bộ gõ khi một bước đỏ (trước đây báo `textvn_log_tail: command not found`); gate `apt-retry` kiểm điều này. (E146)
+
+### For developers
+
+- Linux tests on openSUSE Leap 15.6 disable the openSUSE update repositories before installing packages, so a stalled CDN no longer runs the job into its time limit. (E181)
+- CI jobs on Ubuntu runners drop the preinstalled `packages.microsoft.com` repository before updating apt; the `apt-retry` gate checks this. (E182, #383)
+- Linux E2E test scripts now print the input method log when a step fails (it used to say `textvn_log_tail: command not found`); the `apt-retry` gate checks this. (E146)
+
 ## [0.2.117] — 2026-12-11
 
 Phím Ctrl+Shift+F7 kiểm tra và sửa cả vùng bôi đen nay chạy trên cả ba hệ điều hành, kể cả macOS và Linux Wayland; trên Linux có thêm cách chuột phải một tệp văn bản để kiểm cả tệp, và gói cài kéo theo từ điển tiếng Việt của hệ thống cho Trợ lý.

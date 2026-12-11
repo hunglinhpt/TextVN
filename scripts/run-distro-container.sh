@@ -37,13 +37,14 @@ docker run --rm \
   -e EXPECT_ARCH="$EXPECT_ARCH" \
   "$IMAGE" bash -euo pipefail -c '
     # E181: zypper/dnf không có trần thời gian — mirror treo làm job im lặng tới hết giờ (30 phút).
-    # tv_pkg: mỗi lần tối đa 600 s, thử lại 3 lần; lỗi thì in 20 dòng cuối thay vì nuốt hết đầu ra.
+    # tv_pkg: mỗi lần tối đa 420 s, thử lại 3 lần (3 × 420 s + nghỉ < 25 phút, dưới timeout 30 phút của job);
+    # lỗi thì in 20 dòng cuối thay vì nuốt hết đầu ra.
     tv_pkg() {
       local n rc
       for n in 1 2 3; do
-        timeout 600 "$@" >/tmp/tv-pkg.log 2>&1 && return 0
+        timeout 420 "$@" >/tmp/tv-pkg.log 2>&1 && return 0
         rc=$?
-        echo "run-distro-container: $1 lần $n/3 thất bại (exit $rc; 124 = treo quá 600 s)" >&2
+        echo "run-distro-container: $1 lần $n/3 thất bại (exit $rc; 124 = treo quá 420 s)" >&2
         tail -n 20 /tmp/tv-pkg.log >&2 || true
         sleep 15
       done
@@ -71,6 +72,10 @@ docker run --rm \
         fi
         ;;
       opensuse-leap-15-6)
+        # E181 (lần 2, tag v0.2.117): CDN cdn.opensuse.org treo ở metadata các kho update/backports/sle
+        # (deltainfo.xml.gz timeout) suốt nhiều giờ, mỗi lần zypper refresh hết 10 phút. Gói kiểm thử
+        # đều có trong kho OSS gốc ⇒ tắt các kho update trước khi cài.
+        timeout 60 zypper --non-interactive modifyrepo --disable repo-update repo-backports-update repo-sle-update >/dev/null 2>&1 || true
         tv_pkg zypper --non-interactive install --no-recommends \
           ibus libgtk-3-0 dbus-1 procps gawk dconf xkeyboard-config diffutils findutils tar gzip glib2-tools shadow util-linux
         ;;

@@ -17,6 +17,6 @@ pkgbase = textvn
 	optdepends = fcitx5: addon Fcitx5 (KDE/Plasma và các desktop dùng Fcitx5)
 	optdepends = enchant: kiểm tra chính tả bằng từ điển hệ thống cho Trợ lý (cài thêm hunspell-vi từ AUR)
 	source = textvn-0.2.117.tar.gz::https://github.com/hunglinhpt/TextVN/archive/refs/tags/v0.2.117.tar.gz
-	sha256sums = 9548a373a836d4c1af2daa0bf10b2e1fbdede5eb9582289801e2538709eb1848
+	sha256sums = dbae48db4060bb8d4190a674dbc49168980dd14ff5735ef014c36de679da6132
 
 pkgname = textvn

@@ -1072,6 +1072,45 @@ fn find_pkg_without_timeout(text: &str) -> Vec<usize> {
     out
 }
 
+/// E146 lần 5 (2026-12-11, PR #382 run 48823133448): `fail()` gọi `textvn_log_tail` để in nhật ký bộ gõ
+/// khi E2E đỏ, nhưng chỉ `fail` được `export -f` ⇒ trong hàm kịch bản chạy bằng `bash -c` (đã
+/// `export -f`) lời gọi ra `textvn_log_tail: command not found` và bằng chứng E146 mất đúng lúc cần.
+/// Trả về tên hàm cùng tệp mà thân `fail()` gọi nhưng không được `export -f` khi `fail` được export.
+fn find_unexported_fail_helpers(text: &str) -> Vec<String> {
+    let exported: Vec<&str> = text
+        .lines()
+        .filter_map(|l| l.trim_start().strip_prefix("export -f "))
+        .flat_map(|rest| rest.split_whitespace())
+        .collect();
+    if !exported.contains(&"fail") {
+        return Vec::new();
+    }
+    let defined: Vec<&str> = text
+        .lines()
+        .filter_map(|l| {
+            let t = l.trim_start();
+            let name = t.split("()").next()?;
+            (t.contains("()")
+                && !name.is_empty()
+                && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_'))
+            .then_some(name)
+        })
+        .collect();
+    let Some(body) = text
+        .lines()
+        .find_map(|l| l.trim_start().strip_prefix("fail()"))
+    else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for tok in body.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_')) {
+        if tok != "fail" && defined.contains(&tok) && !exported.contains(&tok) {
+            out.push(tok.to_string());
+        }
+    }
+    out
+}
+
 /// Số dòng (1-based) gọi `apt-get update|install` mà KHÔNG có `-o Acquire::Retries=N` (N ≥ 1)
 /// trước lệnh con. E137 (2026-12-01): 4 run ci-linux liên tiếp đỏ vì `E: Failed to fetch …
 /// Connection failed` / `no installation candidate` — apt mặc định không thử lại, một gói rớt
@@ -1126,6 +1165,38 @@ fn find_apt_without_retries(text: &str) -> Vec<usize> {
             k = j + 1;
         }
         if bad {
+            out.push(i + 1);
+        }
+    }
+    out
+}
+
+/// E182 (2026-12-11): ảnh runner `ubuntu-24.04` cài sẵn nguồn apt `packages.microsoft.com`
+/// (microsoft-prod); nguồn đó trả `403 Forbidden … no longer signed` làm `apt-get update` thoát 100
+/// (lỗi của BẤT KỲ nguồn nào cũng đỏ, `Acquire::Retries` không cứu 403) dù TextVN không cài gói nào
+/// từ đó. Mọi `sudo apt-get … update` trên runner (workflow) phải có dòng gỡ `microsoft-prod` trong
+/// ≤ 3 dòng ngay trước. Lệnh không `sudo` (trong container, chạy root) không bị xét. Trả số dòng 1-based.
+fn find_host_update_without_ms_drop(text: &str) -> Vec<usize> {
+    let lines: Vec<&str> = text.lines().collect();
+    let mut out = Vec::new();
+    for (i, line) in lines.iter().enumerate() {
+        let t = line.trim_start();
+        if t.starts_with('#') || !t.starts_with("sudo apt-get") {
+            continue;
+        }
+        let is_update = t
+            .split_whitespace()
+            .take_while(|w| !matches!(*w, "&&" | "||" | ";" | "|"))
+            .any(|w| w == "update");
+        if !is_update {
+            continue;
+        }
+        let from = i.saturating_sub(3);
+        let dropped = lines[from..i].iter().any(|l| {
+            let l = l.trim_start();
+            !l.starts_with('#') && l.contains("rm ") && l.contains("microsoft-prod")
+        });
+        if !dropped {
             out.push(i + 1);
         }
     }
@@ -1187,6 +1258,20 @@ pub fn apt_retry() -> Result<(), String> {
             bad.push(format!(
                 "{path}:{n}: E181 — `zypper`/`dnf` không có `timeout <N>` / `tv_pkg` (mirror treo làm job chạy tới hết giờ)"
             ));
+        }
+        if path.starts_with("scripts/") {
+            for f in find_unexported_fail_helpers(&text) {
+                bad.push(format!(
+                    "{path}: E146 — `fail()` gọi `{f}` nhưng thiếu `export -f {f}` (hàm kịch bản chạy qua `bash -c` sẽ ra `command not found`, mất nhật ký khi đỏ)"
+                ));
+            }
+        }
+        if path.starts_with(".github/workflows/") {
+            for n in find_host_update_without_ms_drop(&text) {
+                bad.push(format!(
+                    "{path}:{n}: E182 — `sudo apt-get update` trên runner thiếu dòng gỡ nguồn `microsoft-prod` ngay trước (nguồn MS 403 làm apt đỏ)"
+                ));
+            }
         }
         if path.starts_with(".github/workflows/") && cargo_net_retry_missing(&text) {
             bad.push(format!(
@@ -1412,6 +1497,67 @@ jobs:
     /// E137/E137-TO: cờ đủ của một lệnh apt-get trong CI (retry + timeout http/https).
     const OK: &str =
         "-o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30";
+
+    /// E182: dòng gỡ nguồn MS dùng trong workflow.
+    const MS_DROP: &str = "sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources";
+
+    #[test]
+    fn e146_fail_helper_phai_export() {
+        let bad = "textvn_log_tail() {\n  tail x\n}\nfail() { echo F >&2; textvn_log_tail; exit 1; }\nexport -f fail\n";
+        assert_eq!(
+            find_unexported_fail_helpers(bad),
+            vec!["textvn_log_tail".to_string()]
+        );
+        let good = bad.replace("export -f fail", "export -f textvn_log_tail fail");
+        assert!(find_unexported_fail_helpers(&good).is_empty());
+        // `fail` không export ⇒ không cần export helper (gọi trong cùng shell).
+        let local = bad.replace("export -f fail\n", "");
+        assert!(find_unexported_fail_helpers(&local).is_empty());
+        // Lệnh ngoài (echo/exit) không phải hàm cùng tệp ⇒ không báo.
+        assert!(
+            find_unexported_fail_helpers("fail() { echo x; exit 1; }\nexport -f fail\n").is_empty()
+        );
+    }
+
+    #[test]
+    fn e182_ms_repo_duong_co_go_nguon_qua() {
+        let ok = format!(
+            "      - run: |\n          {MS_DROP}\n          sudo apt-get {OK} update\n          sudo apt-get {OK} install -y x\n"
+        );
+        assert!(find_host_update_without_ms_drop(&ok).is_empty());
+        // Cùng một dòng lệnh `update && install` vẫn tính là một lần update đã được bảo vệ.
+        let chained =
+            format!("{MS_DROP}\nsudo apt-get {OK} update && sudo apt-get {OK} install -y x\n");
+        assert!(find_host_update_without_ms_drop(&chained).is_empty());
+    }
+
+    #[test]
+    fn e182_ms_repo_am_thieu_go_nguon_bi_bat() {
+        let text = format!(
+            "          sudo apt-get {OK} update\n          echo x\n          {MS_DROP}\n          sudo apt-get {OK} install -y x\n          sudo apt-get {OK} update -q\n"
+        );
+        // Dòng 1: không có gỡ nguồn phía trước; dòng 5: có, cách 2 dòng => qua.
+        assert_eq!(find_host_update_without_ms_drop(&text), vec![1]);
+        // Chỉ nhắc tên trong chú thích thì không tính là đã gỡ.
+        let comment = format!("# rm microsoft-prod\nsudo apt-get {OK} update\n");
+        assert_eq!(find_host_update_without_ms_drop(&comment), vec![2]);
+    }
+
+    #[test]
+    fn e182_ms_repo_bien() {
+        // Gỡ nguồn cách đúng 3 dòng: qua; cách 4 dòng: bị bắt.
+        let three = format!("{MS_DROP}\na\nb\nsudo apt-get {OK} update\n");
+        assert!(find_host_update_without_ms_drop(&three).is_empty());
+        let four = format!("{MS_DROP}\na\nb\nc\nsudo apt-get {OK} update\n");
+        assert_eq!(find_host_update_without_ms_drop(&four), vec![5]);
+        // Không `sudo` (container root), chỉ `install`, hay chú thích: không xét.
+        assert!(find_host_update_without_ms_drop(&format!("apt-get {OK} update\n")).is_empty());
+        assert!(find_host_update_without_ms_drop(&format!(
+            "sudo apt-get {OK} install -y update-notifier\n"
+        ))
+        .is_empty());
+        assert!(find_host_update_without_ms_drop("# sudo apt-get update\n").is_empty());
+    }
 
     #[test]
     fn e137_apt_retry_duong_co_retries_qua() {

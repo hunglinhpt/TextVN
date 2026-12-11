@@ -81,7 +81,7 @@ textvn_log_tail() {
     return 0
 }
 fail() { echo "FAIL: $*" >&2; textvn_log_tail; exit 1; }
-export -f fail
+export -f textvn_log_tail fail
 
 # ---- A. Cài đặt ----------------------------------------------------------------------
 scenario_install() {
