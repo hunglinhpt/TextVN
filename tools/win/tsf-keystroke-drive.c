@@ -18,7 +18,9 @@
 // Chi RichEdit: o EDIT (Notepad) di qua CUAS/IMM32 - phim CUAS xu ly o duong IMM cua message
 // phim that, KHONG qua ITfKeystrokeMgr (do that 2026-12-11: EDIT -> chu tho), nen EDIT van chi
 // kiem duoc bang test-typing.ps1 tren x64.
-//   exit 0 = moi case dung; 1 = loi moi truong (COM/TSF/profile); 2 = sai DLL; 3 = co case sai.
+//   exit 0 = moi case dung; 1 = loi moi truong (COM/TSF/profile); 2 = sai DLL; 3 = co case sai;
+//   4 = GIOI HAN moi truong do truoc khi go: thread khong co TSF thread focus (phien khong co cua so
+//       foreground - E89), TSF khong goi key sink cua TIP nao.
 // Chi in chu cua bo case kiem thu (khong phai chu nguoi dung - G8). Khong ghi registry.
 // Build: cl /nologo /W4 /WX tsf-keystroke-drive.c ole32.lib user32.lib uuid.lib
 #define COBJMACROS
@@ -224,14 +226,32 @@ int wmain(int argc, wchar_t **argv) {
     BOOL profile_ok = SUCCEEDED(hr) && IsEqualGUID(&active.clsid, &kClsidTip) && IsEqualGUID(&active.guidProfile, &kProfile);
     ITfDocumentMgr *focus = NULL;
     ITfThreadMgr_GetFocus(tim, &focus);
-    printf("tsf-drive arch=%s control=richedit profile=%s tsf-focus=%s\n", arch(),
-           profile_ok ? "textvn" : "KHAC", focus != NULL ? "co" : "KHONG");
+    // TSF chi dua phim cho key sink cua TIP khi thread nay giu "thread focus" (cua so foreground
+    // thuoc thread nay). Thu dua cua so len foreground; ghi lai trang thai de phan biet gioi han
+    // moi truong (E89: phien runner khong co cua so foreground) voi loi cua TIP.
+    SetForegroundWindow(top);
+    SetActiveWindow(top);
+    SetFocus(g_edit);
+    pump(200);
+    BOOL thread_focus = FALSE;
+    ITfThreadMgr_IsThreadFocus(tim, &thread_focus);
+    HWND fg = GetForegroundWindow();
+    printf("tsf-drive arch=%s control=richedit profile=%s tsf-focus=%s thread-focus=%s foreground=%s\n", arch(),
+           profile_ok ? "textvn" : "KHAC", focus != NULL ? "co" : "KHONG", thread_focus ? "co" : "KHONG",
+           fg == top ? "cua-so-test" : (fg == NULL ? "KHONG-CO" : "cua-so-khac"));
     if (focus != NULL) {
         ITfDocumentMgr_Release(focus);
     }
     if (!profile_ok) {
         printf("tsf-drive arch=%s profile TextVN khong active sau ActivateProfile => FAIL\n", arch());
         return 1;
+    }
+    if (!thread_focus) {
+        // Gioi han moi truong do TRUOC khi go: TSF se khong goi key sink cua BAT KY TIP nao.
+        printf("tsf-drive arch=%s LIMIT: thread khong co TSF thread focus (khong cua so foreground) - "
+               "TSF khong dua phim cho TIP => gioi han moi truong, khong phai loi TextVN\n",
+               arch());
+        return 4;
     }
 
     FILE *f = _wfopen(argv[1], L"rb");

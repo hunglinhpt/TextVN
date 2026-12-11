@@ -355,11 +355,20 @@ if ($env:TEXTVN_TSF_DRIVERS) {
     Remove-Item $drvTrace -ErrorAction SilentlyContinue
     $env:TEXTVN_TSF_TRACE = $drvTrace
     $drvFail = @()
+    $drvLimit = $false
     foreach ($pair in $drivers) {
         $exe, $dll = $pair -split ',', 2
         Add-Content -Path $drvTrace -Value ("=== " + [System.IO.Path]::GetFileName($exe))
         & $exe $casesFile $dll | Out-Host
-        if ($LASTEXITCODE -ne 0) { $drvFail += "$([System.IO.Path]::GetFileName($exe)) exit $LASTEXITCODE" }
+        $rc = $LASTEXITCODE
+        # Exit 4 = gioi han moi truong do TRUOC khi go (khong TSF thread focus - E89). Chi chap nhan tren
+        # ARM64 (runner windows-11-arm); tren x64 cua so test PHAI co focus nen 4 la do that.
+        if ($rc -eq 4 -and $env:PROCESSOR_ARCHITECTURE -eq 'ARM64') {
+            Write-Host "::warning title=ARM-W5c gioi han moi truong::$([System.IO.Path]::GetFileName($exe)): runner ARM64 khong co TSF thread focus (E89) - TSF khong dua phim cho TIP"
+            $drvLimit = $true
+            continue
+        }
+        if ($rc -ne 0) { $drvFail += "$([System.IO.Path]::GetFileName($exe)) exit $rc" }
     }
     Remove-Item Env:TEXTVN_TSF_TRACE
     if ($drvFail.Count -gt 0) {
@@ -369,7 +378,11 @@ if ($env:TEXTVN_TSF_DRIVERS) {
         }
         throw "ARM-W5c: go TSF trong tien trinh khong dat: $($drvFail -join '; ')"
     }
-    Write-Host "PASS ARM-W5c go TSF that trong $($drivers.Count) tien trinh (ITfKeystrokeMgr -> TIP -> RichEdit)"
+    if ($drvLimit) {
+        Write-Host 'GIOI HAN ARM-W5c: profile TextVN active + DLL dung kien truc, nhung TSF khong dua phim (khong thread focus) - xem canh bao.'
+    } else {
+        Write-Host "PASS ARM-W5c go TSF that trong $($drivers.Count) tien trinh (ITfKeystrokeMgr -> TIP -> RichEdit)"
+    }
 }
 
 # E89 (ket luan 2026-11-28, 4 vong bang chung 46113896660/46116060861/cb28db20):
