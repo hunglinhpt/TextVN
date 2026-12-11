@@ -301,17 +301,6 @@ if (Get-Process -Name TextVN,notepad,wordpad -ErrorAction SilentlyContinue) {
     throw 'Close existing TextVN/Notepad/WordPad before running the destructive typing smoke test'
 }
 
-# E89 (ket luan 2026-11-28, 4 vong bang chung 46113896660/46116060861/cb28db20):
-# runner windows-11-arm (PROCESSOR_ARCHITECTURE=ARM64) khong route input - thang
-# focus 4 muc + click virtual-screen + probe cursor deu bat kiet: foreground KHONG
-# doi, con tro KHONG den dung diem. CANH BAO: OpenInputDesktop that bai KHONG phai
-# dau hieu - no cung that bai tren windows-2022 noi typing van hoat dong (run
-# 504960ff skip nham ca 2022/2025 - da sua). Skip theo ARCH, x64 luon go that.
-if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') {
-    Write-Host 'SKIP E2E go chu (E89): anh runner Windows ARM64 (windows-11-arm) hien khong route input - thang focus/click/probe cursor deu bat kiet (bang chung run 46116060861 + cb28db20).'
-    Write-Host '  Cac gate khac cua job ARM64 (build/verify/PE/ACL/installer/portable structure) van chay that. Ma tran kien truc x64/x86 do o job windows-2022/2025.'
-    exit 0
-}
 $script:ownedEditor = $null
 # Cac case gia dinh dang o che do V. May dev co the dang de E (state.json
 # global_enabled=false) -> bat V cho phien test, finally tra lai NGUYEN VAN file
@@ -352,6 +341,35 @@ if ($LASTEXITCODE -ne 0) { throw "TextVN TSF registration failed ($LASTEXITCODE)
 # khien): phim tat doi bo cuc cua Windows khong con nuot Ctrl+Shift.
 & $tray --free-ctrl-shift | Out-Host
 if ($LASTEXITCODE -ne 0) { throw "TextVN Ctrl+Shift configuration failed ($LASTEXITCODE)" }
+
+# ARM-W5c: go chu THAT qua TIP da cai trong tien trinh tung kien truc MA KHONG can route input
+# (tools/win/tsf-keystroke-drive.c: ITfKeystrokeMgr -> key sink TIP -> RichEdit, doc lai chu, bo case
+# CHUNG tools/e2e/typing-cases.txt). Job dat TEXTVN_TSF_DRIVERS = "exe,dll;exe,dll" (dll '-' = khong
+# kiem ten DLL). Chay o MOI kien truc: tren x64 la doi chung voi go SendInput ben duoi.
+if ($env:TEXTVN_TSF_DRIVERS) {
+    $casesFile = Join-Path $PSScriptRoot '..\..\..\tools\e2e\typing-cases.txt'
+    if (-not (Test-Path -LiteralPath $casesFile)) { throw "ARM-W5c: thieu bo case $casesFile" }
+    $drivers = @($env:TEXTVN_TSF_DRIVERS -split ';' | Where-Object { $_ })
+    foreach ($pair in $drivers) {
+        $exe, $dll = $pair -split ',', 2
+        & $exe $casesFile $dll | Out-Host
+        if ($LASTEXITCODE -ne 0) { throw "ARM-W5c: $exe go TSF trong tien trinh khong dat (exit $LASTEXITCODE)" }
+    }
+    Write-Host "PASS ARM-W5c go TSF that trong $($drivers.Count) tien trinh (ITfKeystrokeMgr -> TIP -> RichEdit)"
+}
+
+# E89 (ket luan 2026-11-28, 4 vong bang chung 46113896660/46116060861/cb28db20):
+# runner windows-11-arm (PROCESSOR_ARCHITECTURE=ARM64) khong route input - thang
+# focus 4 muc + click virtual-screen + probe cursor deu bat kiet: foreground KHONG
+# doi, con tro KHONG den dung diem. CANH BAO: OpenInputDesktop that bai KHONG phai
+# dau hieu - no cung that bai tren windows-2022 noi typing van hoat dong (run
+# 504960ff skip nham ca 2022/2025 - da sua). Skip theo ARCH, x64 luon go that.
+if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') {
+    Write-Host 'SKIP E2E go chu (E89): anh runner Windows ARM64 (windows-11-arm) hien khong route input - thang focus/click/probe cursor deu bat kiet (bang chung run 46116060861 + cb28db20).'
+    Write-Host '  Cac gate khac cua job ARM64 (build/verify/PE/ACL/installer/portable structure) van chay that. Ma tran kien truc x64/x86 do o job windows-2022/2025.'
+    Write-Host '  Go chu THAT tren ARM64 da kiem o buoc ARM-W5c ben tren (tien trinh ARM64/x64/x86, khong can route input).'
+    exit 0
+}
 
 $cases = @(
     @{ name = 'telex dduocj';      keys = 'dduocj ';       want = (U '\u0111\u01b0\u1ee3c ') },
