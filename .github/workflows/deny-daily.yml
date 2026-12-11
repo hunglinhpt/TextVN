@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# deny-daily.yml — E180 (2026-12-11): serde 1.0.229 bị yank trên crates.io sau khi đã nằm trong
+# Cargo.lock của `main`; `cargo-deny` (ci-shared) chỉ chạy khi có push/PR nên `main` "xanh giả" tới khi
+# một PR không liên quan đỏ (PR #374). Workflow này chạy `cargo deny check` trên `main` mỗi ngày để
+# crate bị yank / advisory mới lộ ra ngay, không đợi PR kế tiếp. Chỉ đọc: không tạo nhánh, không đẩy,
+# không mở PR (R22 / G27). Sửa: `cargo update -p <crate>` trong một PR, ghi mã lỗi nếu là sự cố mới.
+name: deny-daily
+
+on:
+  schedule:
+    - cron: "17 1 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_NET_RETRY: "10"
+  CARGO_HTTP_TIMEOUT: "60"
+
+jobs:
+  deny:
+    timeout-minutes: 20
+    name: cargo-deny (hằng ngày, main)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@686976e191b89faba57d3206551f0f330d8cb249 # stable
+      - uses: taiki-e/install-action@5d880190e41a7608c29a5c91c6b5d24561d53850 # cargo-deny
+      - run: cargo deny check
