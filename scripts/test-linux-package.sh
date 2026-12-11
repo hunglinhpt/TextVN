@@ -118,7 +118,8 @@ scenario_install() {
     for f in bin/textvn bin/textvn-settings lib/textvn/textvn-ibus-engine \
              lib/textvn/fcitx5/libtextvn-fcitx5.so share/ibus/component/textvn.xml \
              share/fcitx5/addon/textvn.conf share/fcitx5/inputmethod/textvn.conf \
-             share/applications/textvn-settings.desktop share/textvn/uninstall.sh \
+             share/applications/textvn-settings.desktop share/applications/textvn-check-file.desktop \
+             share/kio/servicemenus/textvn-check-file.desktop share/textvn/uninstall.sh \
              share/textvn/install-manifest.txt; do
         [[ -e "$pre/$f" ]] || fail "thiếu $pre/$f sau khi cài"
     done

@@ -6,6 +6,7 @@
 //! WIN-003/WIN-010+ (cần Windows API) và `doctor --export` thuộc WIN-058 — chưa có.
 
 mod assist;
+mod check_file;
 mod doctor;
 mod mac_trace;
 mod register;
@@ -34,6 +35,7 @@ Usage:
   textvn-cli schedule-delete <path...>                     # xoá ngay hoặc hẹn xoá trước lần khởi động kế tiếp (uninstaller dùng cho DLL bị khoá)
   textvn-cli assist check "<câu>" [--json] [--fix] [--sentence]  # kiểm tra câu tiếng Việt offline (P4-1); --fix = áp lỗi objective, --sentence = coi chuỗi là câu trọn vẹn
   textvn-cli assist check --file <path> [--json] [--fix]  # kiểm tra nội dung file
+  textvn-cli check-file [--notify] <tệp...>  # kiểm tra & sửa chính tả cả tệp văn bản UTF-8; bản sửa lưu cạnh tệp gốc (a.textvn.txt), không ghi đè (menu chuột phải Linux)
   textvn-cli check-dlopen <path.so>          # kiểm tra khả năng nạp thư viện .so (Linux ABI/soname)
   textvn-cli --help
 
@@ -46,6 +48,7 @@ Exit codes:
   register   : 0 thành công · 1 lỗi đăng ký/không thấy file · 2 lỗi dùng · 3 cần quyền Administrator / DLL ngoài Program Files (--scope machine)
   unregister : 0 thành công (kể cả bỏ qua vì TIP thuộc bản khác với --if-owned-by) · 1 lỗi hủy · 2 lỗi dùng
   assist     : 0 câu sạch · 1 có lỗi · 2 lỗi dùng/tham số/thiếu đối số
+  check-file : 0 sạch/đã sửa hết · 1 còn gợi ý cần xem · 2 lỗi dùng/đọc-ghi/không phải UTF-8
 "#;
 
 fn main() {
@@ -69,6 +72,7 @@ fn main() {
             &args[2..].iter().map(|s| s.to_string()).collect::<Vec<_>>(),
         )),
         Some("assist") => exit(assist::cmd_assist(&args[2..])),
+        Some("check-file") => exit(check_file::cmd_check_file(&args[2..])),
         Some("check-dlopen") => exit(cmd_check_dlopen(&args[2..])),
         Some("--help") | Some("-h") => print!("{USAGE}"),
         Some(other) => {

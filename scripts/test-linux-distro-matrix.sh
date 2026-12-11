@@ -146,6 +146,9 @@ if [[ "$SYSTEM_ONLY" == 0 ]]; then
         # Kiểm .desktop Exec= tuyệt đối (E68 #7)
         grep -Fq "Exec=$pre/bin/textvn-settings" "$pre/share/applications/textvn-settings.desktop" ||
             fail ".desktop thiếu Exec tuyệt đối: $(cat "$pre/share/applications/textvn-settings.desktop")"
+        # SEL-4c: mục chuột phải "Kiểm tra & sửa chính tả" trỏ đúng CLI đã cài.
+        grep -Fq "Exec=$pre/bin/textvn check-file --notify %F" "$pre/share/kio/servicemenus/textvn-check-file.desktop" ||
+            fail "service menu Dolphin thiếu Exec tuyệt đối"
         # Kiểm ~/.xprofile cho X11/LightDM (E68 #5)
         grep -Fq "# BEGIN TextVN" "$HOME/.xprofile" || fail "install.sh không tạo khối TextVN trong ~/.xprofile"
 

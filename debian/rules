@@ -57,6 +57,12 @@ override_dh_auto_install:
 	done
 	install -Dm644 packaging/linux/desktop/textvn-settings.desktop \
 		debian/textvn/usr/share/applications/textvn-settings.desktop
+	install -Dm644 packaging/linux/desktop/textvn-check-file.desktop \
+		debian/textvn/usr/share/applications/textvn-check-file.desktop
+	install -Dm644 packaging/linux/kio/textvn-check-file.desktop \
+		debian/textvn/usr/share/kio/servicemenus/textvn-check-file.desktop
+	install -Dm644 packaging/linux/kio/textvn-check-file.desktop \
+		debian/textvn/usr/share/kservices5/ServiceMenus/textvn-check-file.desktop
 	install -Dm644 packaging/linux/appstream/io.github.hunglinhpt.textvn.metainfo.xml \
 		debian/textvn/usr/share/metainfo/io.github.hunglinhpt.textvn.metainfo.xml
 	install -Dm644 LICENSE \

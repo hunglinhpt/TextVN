@@ -422,8 +422,13 @@ kèm nhắc Ctrl+Z, tối đa một lần mỗi phút.
 - **macOS, thêm cách bằng chuột:** bôi đen, chuột phải → **Services** → **TextVN — Sửa chính tả & ngữ
   pháp**. Một cửa sổ xem trước hiện ra để bạn tick từng thay đổi, rồi chọn *Áp dụng tất cả an toàn*,
   *Áp dụng mục đã chọn* hoặc *Bỏ qua thay đổi*.
-- **Linux:** các ứng dụng GTK/Qt không có chỗ để thêm mục vào menu chuột phải cho vùng bôi đen, nên trên
-  Linux chỉ dùng phím tắt.
+- **Linux, kiểm cả tệp bằng chuột phải:** trong trình quản lý tệp, chuột phải một tệp văn bản (`.txt`,
+  `.md`…). Trên KDE (Dolphin) chọn **TextVN: Kiểm tra & sửa chính tả**; trên GNOME (Tệp/Nautilus), Xfce, Cinnamon
+  chọn **Mở bằng ứng dụng khác** → **TextVN: Kiểm tra & sửa chính tả**. Bản đã sửa được lưu cạnh tệp gốc, ví dụ
+  `bai-viet.txt` → `bai-viet.textvn.txt`; tệp gốc không bị đổi. Một thông báo cho biết số lỗi đã sửa và số gợi ý
+  cần bạn xem. Từ terminal: `textvn check-file bai-viet.txt` (in luôn danh sách gợi ý).
+- **Linux, vùng bôi đen trong ứng dụng:** GTK/Qt không cho thêm mục vào menu chuột phải của vùng bôi đen, nên
+  dùng phím tắt Ctrl + Shift + F7 ở trên.
 
 Chỉ các sửa chắc chắn được áp. Nếu vùng bôi đen bị thay đổi trong lúc kiểm tra, TextVN huỷ và báo
 "Vùng chọn đã thay đổi — đã huỷ để an toàn", để không ghi đè nhầm. Số lỗi đã sửa được cộng vào dòng
