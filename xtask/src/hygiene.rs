@@ -1072,6 +1072,45 @@ fn find_pkg_without_timeout(text: &str) -> Vec<usize> {
     out
 }
 
+/// E146 lần 5 (2026-12-11, PR #382 run 48823133448): `fail()` gọi `textvn_log_tail` để in nhật ký bộ gõ
+/// khi E2E đỏ, nhưng chỉ `fail` được `export -f` ⇒ trong hàm kịch bản chạy bằng `bash -c` (đã
+/// `export -f`) lời gọi ra `textvn_log_tail: command not found` và bằng chứng E146 mất đúng lúc cần.
+/// Trả về tên hàm cùng tệp mà thân `fail()` gọi nhưng không được `export -f` khi `fail` được export.
+fn find_unexported_fail_helpers(text: &str) -> Vec<String> {
+    let exported: Vec<&str> = text
+        .lines()
+        .filter_map(|l| l.trim_start().strip_prefix("export -f "))
+        .flat_map(|rest| rest.split_whitespace())
+        .collect();
+    if !exported.contains(&"fail") {
+        return Vec::new();
+    }
+    let defined: Vec<&str> = text
+        .lines()
+        .filter_map(|l| {
+            let t = l.trim_start();
+            let name = t.split("()").next()?;
+            (t.contains("()")
+                && !name.is_empty()
+                && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_'))
+            .then_some(name)
+        })
+        .collect();
+    let Some(body) = text
+        .lines()
+        .find_map(|l| l.trim_start().strip_prefix("fail()"))
+    else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for tok in body.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_')) {
+        if tok != "fail" && defined.contains(&tok) && !exported.contains(&tok) {
+            out.push(tok.to_string());
+        }
+    }
+    out
+}
+
 /// Số dòng (1-based) gọi `apt-get update|install` mà KHÔNG có `-o Acquire::Retries=N` (N ≥ 1)
 /// trước lệnh con. E137 (2026-12-01): 4 run ci-linux liên tiếp đỏ vì `E: Failed to fetch …
 /// Connection failed` / `no installation candidate` — apt mặc định không thử lại, một gói rớt
@@ -1219,6 +1258,13 @@ pub fn apt_retry() -> Result<(), String> {
             bad.push(format!(
                 "{path}:{n}: E181 — `zypper`/`dnf` không có `timeout <N>` / `tv_pkg` (mirror treo làm job chạy tới hết giờ)"
             ));
+        }
+        if path.starts_with("scripts/") {
+            for f in find_unexported_fail_helpers(&text) {
+                bad.push(format!(
+                    "{path}: E146 — `fail()` gọi `{f}` nhưng thiếu `export -f {f}` (hàm kịch bản chạy qua `bash -c` sẽ ra `command not found`, mất nhật ký khi đỏ)"
+                ));
+            }
         }
         if path.starts_with(".github/workflows/") {
             for n in find_host_update_without_ms_drop(&text) {
@@ -1454,6 +1500,24 @@ jobs:
 
     /// E182: dòng gỡ nguồn MS dùng trong workflow.
     const MS_DROP: &str = "sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources";
+
+    #[test]
+    fn e146_fail_helper_phai_export() {
+        let bad = "textvn_log_tail() {\n  tail x\n}\nfail() { echo F >&2; textvn_log_tail; exit 1; }\nexport -f fail\n";
+        assert_eq!(
+            find_unexported_fail_helpers(bad),
+            vec!["textvn_log_tail".to_string()]
+        );
+        let good = bad.replace("export -f fail", "export -f textvn_log_tail fail");
+        assert!(find_unexported_fail_helpers(&good).is_empty());
+        // `fail` không export ⇒ không cần export helper (gọi trong cùng shell).
+        let local = bad.replace("export -f fail\n", "");
+        assert!(find_unexported_fail_helpers(&local).is_empty());
+        // Lệnh ngoài (echo/exit) không phải hàm cùng tệp ⇒ không báo.
+        assert!(
+            find_unexported_fail_helpers("fail() { echo x; exit 1; }\nexport -f fail\n").is_empty()
+        );
+    }
 
     #[test]
     fn e182_ms_repo_duong_co_go_nguon_qua() {

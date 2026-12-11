@@ -22,9 +22,9 @@
 | Lỗi mới | E180 (#375) — `serde` 1.0.229 bị yank làm `cargo-deny` đỏ; chặn tái diễn `deny-daily.yml`. E181 (#377) — chạy thử `release.yml` run 48730262075: `Linux E2E (SLES 15)` treo 30 phút ở `zypper` không timeout (33/34 job khác xanh); sửa `tv_pkg` (timeout 600 s × 3) + `timeout 900` dnf EL8 + gate `apt-retry` cho `zypper`/`dnf` |
 | KPI | KSR 12,5 % (VI 13,8 % · EN 9,9 %) · precision 40,1 % · Trợ lý recall 98,0 %, FP 0 · mã lỗi 328 (nợ 0) · rò rỉ eval 0 · `perf/quality/0.2.117.json` |
 | Preflight | `cargo xtask preflight` 39/39 PASS trên Linux x86_64 (`check-version-sync` 15/15 = `0.2.117`, `regression-index`, `apt-retry`, `ui-literals` 165, `perf`; `store-validate`/`pe-imports` SKIP ngoài Windows, CI chạy thật) |
-| CI commit phát hành | *(đang chờ PR release)* |
-| Chạy thử `release.yml` (G23) | *(đang chờ B4b trên `main`)* |
-| Phát hành | *(đang chờ tag `v0.2.117`)* |
+| CI commit phát hành | PR #376 59/59 xanh, PR #378 (E181) 56/56 xanh; `bafaf4dc` trên `main` 90/90 check xanh (3 bỏ qua theo điều kiện) |
+| Chạy thử `release.yml` (G23) | run 48730262075 (`b029ea50`) 33/34 — `Linux E2E (SLES 15)` treo ⇒ E181, sửa `tv_pkg` + gate; run 48740536928 (`bafaf4dc`) xanh 34/34 |
+| Phát hành | tag `v0.2.117` ký GPG (khoá phát hành `3921595ABC961199F15303B6C45B84D0C7F4A822`, GitHub Verified) trên `bafaf4dc`; `release-candidate` run 48798335730 xanh 35/35 sau một lần chạy lại `Linux E2E (SLES 15)` (lần đầu hết giờ vì `cdn.opensuse.org` treo metadata kho update — E181 lần 2, sửa ở PR #382); 54 tệp, `SHA256SUMS.txt` GPG `Good signature`, zip macOS `.asc` Good; Homebrew sha256 `b96a97191dfcad05f2e0237d65dae427929fe241646e8ac75e6f93268e982f93`; `approved/v0.2.117` (`c3243518`, 54 tệp byte-identical) raw HTTP 200; tap Homebrew run 48811921596 xanh (`version "0.2.117"` + sha256 trên); AUR sha256 `dbae48db4060bb8d4190a674dbc49168980dd14ff5735ef014c36de679da6132` đã ghim (gói `textvn` chưa có trên AUR — tạo tài khoản + khoá SSH là bước của chủ repo, `linux-distribution.md` §3) |
 
 ## Bản 0.2.116 — Enter Electron/Chromium + hiệu năng Windows TSF (E175–E176) · Emoji inline/browser & 3 OS (E173–E174, E177–E179) (2026-12-08)
 
