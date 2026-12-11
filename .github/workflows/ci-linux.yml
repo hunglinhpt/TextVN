@@ -88,6 +88,7 @@ jobs:
         with:
           shared-key: e59-dbus-e2e-v2
       - run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources # E182: nguon MS cua runner 403 lam apt update do
           sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update
           sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y --no-install-recommends cmake pkg-config \
             libibus-1.0-dev libfcitx5core-dev libfcitx5utils-dev fcitx5-modules-dev \
@@ -208,6 +209,7 @@ jobs:
           # test_*.dir/tests/target → restore ENOENT), cùng cơ chế với E59 ở job linux-adapters.
           shared-key: arm64-${{ matrix.os }}-v2
       - run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources # E182: nguon MS cua runner 403 lam apt update do
           sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update
           sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y --no-install-recommends cmake pkg-config \
             libibus-1.0-dev libfcitx5core-dev libfcitx5utils-dev fcitx5-modules-dev \
@@ -324,15 +326,18 @@ jobs:
           # HY-GNOME-WL) và KDE Plasma X11 (kwin_x11 + Fcitx5 + Kate, phím thật qua xdotool).
           - de: gnome-x11
             pkgs: xvfb gnome-shell openbox gedit xdotool xclip ibus ibus-gtk3 ibus-gtk4 dbus-x11 dbus-user-session
-          # HY-GNOME-WL: GNOME Wayland that — mutter headless + IBus + gedit native Wayland, phim wtype (khong can gnome-shell).
+          # HY-GNOME-WL: GNOME Wayland that — mutter headless (man hinh ao) + IBus + gedit native Wayland.
+          # Phim qua org.gnome.Mutter.RemoteDesktop (tools/e2e/mutter-rd-keys.c, build bang gio-2.0):
+          # mutter khong co virtual-keyboard-v1 nen wtype khong toi app (GNOME-WL).
           - de: gnome-wayland
-            pkgs: mutter gedit wtype wl-clipboard ibus ibus-gtk3 ibus-gtk4 dbus-x11 dbus-user-session
+            pkgs: mutter gedit libglib2.0-dev pkg-config libglib2.0-bin ibus ibus-gtk3 ibus-gtk4 dbus-x11 dbus-user-session
           - de: kde-plasma-x11
             pkgs: xvfb kwin-x11 kate mousepad xdotool xclip fcitx5 fcitx5-modules fcitx5-frontend-gtk3 fcitx5-frontend-qt6 dbus-x11 dbus-user-session
-          # HY-KDE-WL: KDE Plasma Wayland thật — kwin_wayland headless + Fcitx5 waylandim + mousepad native, wtype.
+          # HY-KDE-WL: KDE Plasma Wayland thật — kwin_wayland backend ảo (--virtual, Plasma 5.27) + Fcitx5 + mousepad native;
+          # phím qua org_kde_kwin_fake_input (tools/e2e/kwin-fake-keys.c) — wtype không tới app trên KWin không màn hình.
           # (không kate/qt6: apt cài quá 20p gây timeout job — dùng mousepad GTK3 như ca sway)
           - de: kde-plasma-wayland
-            pkgs: kwin-wayland mousepad wtype wl-clipboard fcitx5 fcitx5-modules fcitx5-frontend-gtk3 dbus-x11 dbus-user-session
+            pkgs: kwin-wayland mousepad libwayland-dev plasma-wayland-protocols pkg-config fcitx5 fcitx5-modules fcitx5-frontend-gtk3 dbus-x11 dbus-user-session
     steps:
       - uses: actions/checkout@v4
         with:
@@ -356,6 +361,7 @@ jobs:
           mkdir -p "$HOME/.cache/apt-desktop/partial"
           sudo chown -R _apt:root "$HOME/.cache/apt-desktop/partial"
           date -u +'apt update bat dau %H:%M:%S'
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources # E182: nguon MS cua runner 403 lam apt update do
           sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o Acquire::ForceIPv4=true -o Acquire::http::Pipeline-Depth=0 update -q
           date -u +'apt install bat dau %H:%M:%S'
           # Không lọc/không `|| …`: lỗi apt phải làm đỏ bước (bài học E139 — không nuốt lỗi).
