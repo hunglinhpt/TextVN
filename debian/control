@@ -22,7 +22,7 @@ Rules-Requires-Root: no
 Package: textvn
 Architecture: amd64 arm64
 Depends: ${misc:Depends}, ${shlibs:Depends}
-Recommends: ibus | fcitx5
+Recommends: ibus | fcitx5, libenchant-2-2, hunspell-vi
 Description: Vietnamese input method editor (Telex, VNI, VIQR) for IBus and Fcitx5
  TextVN converts keystrokes into Vietnamese with tone marks (Telex, VNI, VIQR
  and Simple Telex styles) using a shared Rust engine on Windows, macOS and

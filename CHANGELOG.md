@@ -19,6 +19,20 @@ releases 0.2.96 and older keep their original technical format.*
 ---
 
 
+## [Unreleased]
+
+Gói Linux giờ tự kéo theo bộ kiểm tra chính tả của hệ thống, để Trợ lý dùng từ điển tiếng Việt đầy đủ ngay sau khi cài.
+
+### Thay đổi
+
+- Gói `.deb` (Debian/Ubuntu) đề xuất cài kèm `libenchant-2-2` và `hunspell-vi`; gói AUR thêm `enchant` vào phụ thuộc tuỳ chọn (từ điển `hunspell-vi` lấy từ AUR). Trước đây hai gói này không được cài sẵn nên Trợ lý trên Linux âm thầm dùng từ điển dự phòng tích hợp thay vì từ điển hệ thống.
+
+*Linux packages now pull in the system spell checker, so the Assistant uses a full Vietnamese dictionary right after install.*
+
+### Changed
+
+- The `.deb` package (Debian/Ubuntu) now recommends `libenchant-2-2` and `hunspell-vi`; the AUR package lists `enchant` as an optional dependency (the `hunspell-vi` dictionary comes from the AUR). Before, neither was installed by default, so the Assistant on Linux silently fell back to its built-in dictionary instead of the system one.
+
 ## [0.2.116] — 2026-12-08
 
 Bản sửa triệt để việc bấm Enter gửi tin trong các ứng dụng Electron và giảm độ trễ khi gõ trên Windows, đồng thời khắc phục loạt lỗi bảng emoji, khôi phục nguồn nhập trên macOS và bảo vệ FFI/bộ cài trên cả ba hệ điều hành.
