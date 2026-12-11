@@ -843,6 +843,10 @@ case "$DE" in
             # (không có `--headless` — lý do 3 cú pháp cũ không tạo socket, run 46669989305);
             # Plasma 6 có thêm `--headless`. Thử `--virtual` trước, tên socket cố định.
             local sock="" try mpid
+            # KWin 5.27 chỉ quảng bá giao thức đặc quyền (org_kde_kwin_fake_input) cho client có .desktop
+            # khai báo X-KDE-Wayland-Interfaces; lần chạy trước: "compositor khong co org_kde_kwin_fake_input".
+            # Phiên kiểm thử dùng cờ chính thức của KWin để bỏ kiểm quyền (chỉ trong job CI này).
+            export KWIN_WAYLAND_NO_PERMISSION_CHECKS=1
             for try in "--virtual --no-lockscreen --socket wayland-tvn --width 1280 --height 800" "--virtual --socket wayland-tvn" "--headless --socket wayland-tvn"; do
                 kwin_wayland $try >"$T/kwin.log" 2>&1 &
                 mpid=$!
