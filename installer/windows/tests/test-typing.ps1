@@ -301,17 +301,6 @@ if (Get-Process -Name TextVN,notepad,wordpad -ErrorAction SilentlyContinue) {
     throw 'Close existing TextVN/Notepad/WordPad before running the destructive typing smoke test'
 }
 
-# E89 (ket luan 2026-11-28, 4 vong bang chung 46113896660/46116060861/cb28db20):
-# runner windows-11-arm (PROCESSOR_ARCHITECTURE=ARM64) khong route input - thang
-# focus 4 muc + click virtual-screen + probe cursor deu bat kiet: foreground KHONG
-# doi, con tro KHONG den dung diem. CANH BAO: OpenInputDesktop that bai KHONG phai
-# dau hieu - no cung that bai tren windows-2022 noi typing van hoat dong (run
-# 504960ff skip nham ca 2022/2025 - da sua). Skip theo ARCH, x64 luon go that.
-if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') {
-    Write-Host 'SKIP E2E go chu (E89): anh runner Windows ARM64 (windows-11-arm) hien khong route input - thang focus/click/probe cursor deu bat kiet (bang chung run 46116060861 + cb28db20).'
-    Write-Host '  Cac gate khac cua job ARM64 (build/verify/PE/ACL/installer/portable structure) van chay that. Ma tran kien truc x64/x86 do o job windows-2022/2025.'
-    exit 0
-}
 $script:ownedEditor = $null
 # Cac case gia dinh dang o che do V. May dev co the dang de E (state.json
 # global_enabled=false) -> bat V cho phien test, finally tra lai NGUYEN VAN file
@@ -352,6 +341,68 @@ if ($LASTEXITCODE -ne 0) { throw "TextVN TSF registration failed ($LASTEXITCODE)
 # khien): phim tat doi bo cuc cua Windows khong con nuot Ctrl+Shift.
 & $tray --free-ctrl-shift | Out-Host
 if ($LASTEXITCODE -ne 0) { throw "TextVN Ctrl+Shift configuration failed ($LASTEXITCODE)" }
+
+# ARM-W5c: go chu THAT qua TIP da cai trong tien trinh tung kien truc MA KHONG can route input
+# (tools/win/tsf-keystroke-drive.c: ITfKeystrokeMgr -> key sink TIP -> RichEdit, doc lai chu, bo case
+# CHUNG tools/e2e/typing-cases.txt). Job dat TEXTVN_TSF_DRIVERS = "exe,dll;exe,dll" (dll '-' = khong
+# kiem ten DLL). Chay o MOI kien truc: tren x64 la doi chung voi go SendInput ben duoi.
+$script:drvPassed = $false
+if ($env:TEXTVN_TSF_DRIVERS) {
+    $casesFile = Join-Path $PSScriptRoot '..\..\..\tools\e2e\typing-cases.txt'
+    if (-not (Test-Path -LiteralPath $casesFile)) { throw "ARM-W5c: thieu bo case $casesFile" }
+    $drivers = @($env:TEXTVN_TSF_DRIVERS -split ';' | Where-Object { $_ })
+    # Nhat ky key sink cua TIP (chi phim dieu khien/ly do, khong chu - G8) de chan doan khi do.
+    $drvTrace = Join-Path $env:TEMP 'textvn-tsf-trace-drive.log'
+    Remove-Item $drvTrace -ErrorAction SilentlyContinue
+    $env:TEXTVN_TSF_TRACE = $drvTrace
+    $drvFail = @()
+    $drvLimit = $false
+    foreach ($pair in $drivers) {
+        $exe, $dll = $pair -split ',', 2
+        Add-Content -Path $drvTrace -Value ("=== " + [System.IO.Path]::GetFileName($exe))
+        & $exe $casesFile $dll | Out-Host
+        $rc = $LASTEXITCODE
+        # Exit 4 = gioi han moi truong do TRUOC khi go (khong TSF thread focus - E89). Chi chap nhan tren
+        # ARM64 (runner windows-11-arm); tren x64 cua so test PHAI co focus nen 4 la do that.
+        if ($rc -eq 4 -and $env:PROCESSOR_ARCHITECTURE -eq 'ARM64') {
+            Write-Host "::warning title=ARM-W5c gioi han moi truong::$([System.IO.Path]::GetFileName($exe)): runner ARM64 khong co TSF thread focus (E89) - TSF khong dua phim cho TIP"
+            $drvLimit = $true
+            continue
+        }
+        if ($rc -ne 0) { $drvFail += "$([System.IO.Path]::GetFileName($exe)) exit $rc" }
+    }
+    Remove-Item Env:TEXTVN_TSF_TRACE
+    if ($drvFail.Count -gt 0) {
+        if (Test-Path $drvTrace) {
+            Write-Host '--- TSF key trace cua driver (chi phim dieu khien/ly do)'
+            Get-Content $drvTrace | Where-Object { $_ -notmatch ' chr ' } | Select-Object -Last 120 | Out-Host
+        }
+        throw "ARM-W5c: go TSF trong tien trinh khong dat: $($drvFail -join '; ')"
+    }
+    if ($drvLimit) {
+        Write-Host 'GIOI HAN ARM-W5c: profile TextVN active + DLL dung kien truc, nhung TSF khong dua phim (khong thread focus) - xem canh bao.'
+    } else {
+        $script:drvPassed = $true
+        Write-Host "PASS ARM-W5c go TSF that trong $($drivers.Count) tien trinh (ITfKeystrokeMgr -> TIP -> RichEdit)"
+    }
+}
+
+# E89 (ket luan 2026-11-28, 4 vong bang chung 46113896660/46116060861/cb28db20):
+# runner windows-11-arm (PROCESSOR_ARCHITECTURE=ARM64) khong route input - thang
+# focus 4 muc + click virtual-screen + probe cursor deu bat kiet: foreground KHONG
+# doi, con tro KHONG den dung diem. CANH BAO: OpenInputDesktop that bai KHONG phai
+# dau hieu - no cung that bai tren windows-2022 noi typing van hoat dong (run
+# 504960ff skip nham ca 2022/2025 - da sua). Skip theo ARCH, x64 luon go that.
+if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') {
+    Write-Host 'SKIP E2E go chu (E89): anh runner Windows ARM64 (windows-11-arm) hien khong route input - thang focus/click/probe cursor deu bat kiet (bang chung run 46116060861 + cb28db20).'
+    Write-Host '  Cac gate khac cua job ARM64 (build/verify/PE/ACL/installer/portable structure) van chay that. Ma tran kien truc x64/x86 do o job windows-2022/2025.'
+    if ($script:drvPassed) {
+        Write-Host '  Go chu THAT tren ARM64 da kiem o buoc ARM-W5c ben tren (tien trinh ARM64/x64/x86, khong can route input).'
+    } else {
+        Write-Host '  ARM-W5c: chua go duoc chu tren ARM64 (gioi han thread focus o tren hoac khong co TEXTVN_TSF_DRIVERS).'
+    }
+    exit 0
+}
 
 $cases = @(
     @{ name = 'telex dduocj';      keys = 'dduocj ';       want = (U '\u0111\u01b0\u1ee3c ') },

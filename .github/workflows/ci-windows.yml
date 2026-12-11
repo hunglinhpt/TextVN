@@ -165,6 +165,19 @@ jobs:
           set "P=%CD%\tip-load-probe-arm64.exe,textvn-tsf-arm64.dll;%CD%\tip-load-probe-x64.exe,textvn-tsf-x64.dll"
           if exist tip-load-probe-x86.exe set "P=%P%;%CD%\tip-load-probe-x86.exe,textvn-tsf-x86.dll"
           echo TEXTVN_TIP_PROBES=%P%>>"%GITHUB_ENV%"
+      # ARM-W5c: go chu THAT qua TIP trong tien trinh ARM64 / x64 gia lap / x86 MA KHONG can route input
+      # (E89): ITfKeystrokeMgr -> key sink TIP -> RichEdit, bo case chung tools/e2e/typing-cases.txt.
+      - name: ARM-W5c build TSF keystroke drivers (arm64 + x64 + x86 best-effort)
+        shell: cmd
+        run: |
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.ARM64 -property installationPath`) do set "VS=%%i"
+          if not defined VS (echo no VS via vswhere & exit /b 1)
+          (call "%VS%\VC\Auxiliary\Build\vcvarsall.bat" arm64 && cl /nologo /W4 /WX /Fe:tsf-drive-arm64.exe tools\win\tsf-keystroke-drive.c ole32.lib user32.lib uuid.lib) || exit /b 1
+          (call "%VS%\VC\Auxiliary\Build\vcvarsall.bat" x64 && cl /nologo /W4 /WX /Fe:tsf-drive-x64.exe tools\win\tsf-keystroke-drive.c ole32.lib user32.lib uuid.lib) || exit /b 1
+          (call "%VS%\VC\Auxiliary\Build\vcvarsall.bat" x86 && cl /nologo /W4 /WX /Fe:tsf-drive-x86.exe tools\win\tsf-keystroke-drive.c ole32.lib user32.lib uuid.lib) || echo ::warning::ARM-W5c x86 toolset khong co tren runner - bo qua cot x86
+          set "D=%CD%\tsf-drive-arm64.exe,textvn-tsf-arm64.dll;%CD%\tsf-drive-x64.exe,textvn-tsf-x64.dll"
+          if exist tsf-drive-x86.exe set "D=%D%;%CD%\tsf-drive-x86.exe,textvn-tsf-x86.dll"
+          echo TEXTVN_TSF_DRIVERS=%D%>>"%GITHUB_ENV%"
       - name: ARM-W4 portable E2E (test-portable.ps1)
         shell: powershell
         run: |
@@ -260,6 +273,18 @@ jobs:
           if exist e2e-editor-x64.exe set "EXTRA=%CD%\e2e-editor-x64.exe"
           if exist e2e-editor-x86.exe set "EXTRA=%EXTRA%;%CD%\e2e-editor-x86.exe"
           echo TEXTVN_E2E_EXTRA_EDITORS=%EXTRA%>>"%GITHUB_ENV%"
+      # ARM-W5c doi chung tren x64: cung driver TSF trong tien trinh (x64 nap textvn-tsf.dll truc tiep -
+      # khong kiem ten DLL '-'; x86 phai nap textvn-tsf-x86.dll) - chung minh driver dung noi go that duoc.
+      - name: ARM-W5c build TSF keystroke drivers (x64 + x86 best-effort)
+        shell: cmd
+        run: |
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath`) do set "VS=%%i"
+          if not defined VS (echo no VS via vswhere & exit /b 1)
+          (call "%VS%\VC\Auxiliary\Build\vcvarsall.bat" x64 && cl /nologo /W4 /WX /Fe:tsf-drive-x64.exe tools\win\tsf-keystroke-drive.c ole32.lib user32.lib uuid.lib) || exit /b 1
+          (call "%VS%\VC\Auxiliary\Build\vcvarsall.bat" x86 && cl /nologo /W4 /WX /Fe:tsf-drive-x86.exe tools\win\tsf-keystroke-drive.c ole32.lib user32.lib uuid.lib) || echo ::warning::ARM-W5c x86 toolset khong co - bo qua cot x86
+          set "D=%CD%\tsf-drive-x64.exe,-"
+          if exist tsf-drive-x86.exe set "D=%D%;%CD%\tsf-drive-x86.exe,textvn-tsf-x86.dll"
+          echo TEXTVN_TSF_DRIVERS=%D%>>"%GITHUB_ENV%"
       - name: Kịch bản 2 — giải nén ra dùng luôn (portable zip)
         shell: powershell
         run: |

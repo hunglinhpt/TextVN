@@ -99,3 +99,8 @@ KHÔNG nhận focus, SendInput chỉ tới hook LL; trên `windows-2022`/`window
 hỏng ⇒ job "xanh" bị đọc nhầm thành ĐẠT. Nay `hook_probe.ps1` fail-closed khi focus không tới cửa sổ đích. Kết luận
 đúng = E89: ảnh `windows-11-arm` hiện không route input tới cửa sổ ⇒ gõ e2e thật trên ARM64 chưa chạy được trên CI
 (ARM-W5 giữ skip theo ARCH; cần máy ARM64 thật hoặc ảnh runner khác).
+**Cập nhật 2026-12-11 (ARM-W5c, PR #381):** gõ qua `ITfKeystrokeMgr` trong chính tiến trình (không cần
+`SendInput`) cho thấy nguyên nhân cụ thể: trên `windows-11-arm` thread test có TSF document focus nhưng
+`IsThreadFocus` = KHÔNG (foreground là cửa sổ tiến trình khác, `SetForegroundWindow` không đổi được) ⇒ TSF không
+gọi key sink của TIP nào (0/40 phím). Cùng driver trên `windows-2022/2025` gõ đúng 6/6 (x64, x86). Chi tiết
+`coordination/changes/ARM-W5c.md`.
