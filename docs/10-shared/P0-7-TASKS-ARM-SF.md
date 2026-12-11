@@ -487,10 +487,9 @@ hỏng của một agent chặn điều phối của mọi agent. Tách `board` 
 Kế hoạch đầy đủ, số liệu, bảng cụm chép tay và quy tắc làm chung: [`UI-STRINGS-PLAN.md`](UI-STRINGS-PLAN.md). Kiểm kê từng
 dòng: [`ui-strings-inventory.tsv`](ui-strings-inventory.tsv). Mỗi thẻ một PR; **không tag**, phát hành gộp ở U-12.
 
-**U-0 · 43 chuỗi giống hệt ở nhiều hệ điều hành (S, xong ở nhánh `claude/ui-str1`)** — 156 chỗ dùng chuyển sang hằng sinh mã.
+**U-0 · 43 chuỗi giống hệt ở nhiều hệ điều hành (S, xong: PR #320, phát hành 0.2.111)** — 156 chỗ dùng chuyển sang hằng sinh mã.
 
-**U-1 · Khung gen-ui (M, Dep: U-0)** — `
-`/`\` trong danh mục, chỗ giữ `{ten}` + hàm thay thế 3 ngôn ngữ, đầu ra Rust cho
+**U-1 · Khung gen-ui (M, Dep: U-0, xong: PR #320)** — escape `\n`/`\\` trong danh mục, chỗ giữ `{ten}` + hàm thay thế 3 ngôn ngữ, đầu ra Rust cho
 `windows-tsf`, gate "cùng chữ ở ≥ 2 hệ điều hành" (bỏ dấu/biểu tượng/dấu câu) + đếm chữ không dấu, danh sách miễn nhật ký.
 
 **U-2 · Bài hướng dẫn một nguồn (M, Dep: U-1a)** — `settings_dialog.rs HELP_TEXT`, `AppInfo.swift helpText`, `settings_model.c tv_help_text`.
