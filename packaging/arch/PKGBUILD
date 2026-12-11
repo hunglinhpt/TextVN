@@ -18,7 +18,8 @@ url="https://github.com/hunglinhpt/TextVN"
 license=('GPL3')
 depends=('gtk4')
 optdepends=('ibus: engine IBus (GNOME và các desktop dùng IBus)'
-            'fcitx5: addon Fcitx5 (KDE/Plasma và các desktop dùng Fcitx5)')
+            'fcitx5: addon Fcitx5 (KDE/Plasma và các desktop dùng Fcitx5)'
+            'enchant: kiểm tra chính tả bằng từ điển hệ thống cho Trợ lý (cài thêm hunspell-vi từ AUR)')
 makedepends=('cargo' 'cmake' 'pkgconf' 'ibus' 'fcitx5' 'gtk4')
 source=("$pkgname-$pkgver.tar.gz::https://github.com/hunglinhpt/TextVN/archive/refs/tags/v$pkgver.tar.gz")
 # R2-118: hash phải là archive của ĐÚNG tag pkgver — tính SAU khi tag tồn tại
