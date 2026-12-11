@@ -2331,3 +2331,4 @@
 {"agent":"claude-thread-uwvcom","epoch":"1796968930","kind":"rm-lock","msg":"v0.2.117","to":"*","ts":"2026-12-11T06:02:10Z"}
 {"agent":"claude-thread-uwvcom","epoch":"1796968990","kind":"note","msg":"alloc E180 — serde 1.0.229 bi yank lam cargo-deny do (issue #375)","ts":"2026-12-11T06:03:10Z"}
 {"agent":"claude-thread-uwvcom","branch":"claude/project-thread-uwvcom","epoch":"1796969793","kind":"branch-keep","msg":"PR phat hanh v0.2.117 (rm-lock)","recheck":"1d","recheck_epoch":"1797056193","ts":"2026-12-11T06:16:33Z","until":"2d","until_epoch":"1797142593"}
+{"agent":"claude-thread-uwvcom","epoch":"1796974370","kind":"note","msg":"alloc E181 — zypper/dnf container E2E khong co timeout, SLES 15 treo 30' (issue #377)","ts":"2026-12-11T07:32:50Z"}

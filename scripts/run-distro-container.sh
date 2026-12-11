@@ -36,34 +36,47 @@ docker run --rm \
   -e HOST_GID="$HOST_GID" \
   -e EXPECT_ARCH="$EXPECT_ARCH" \
   "$IMAGE" bash -euo pipefail -c '
+    # E181: zypper/dnf không có trần thời gian — mirror treo làm job im lặng tới hết giờ (30 phút).
+    # tv_pkg: mỗi lần tối đa 600 s, thử lại 3 lần; lỗi thì in 20 dòng cuối thay vì nuốt hết đầu ra.
+    tv_pkg() {
+      local n rc
+      for n in 1 2 3; do
+        timeout 600 "$@" >/tmp/tv-pkg.log 2>&1 && return 0
+        rc=$?
+        echo "run-distro-container: $1 lần $n/3 thất bại (exit $rc; 124 = treo quá 600 s)" >&2
+        tail -n 20 /tmp/tv-pkg.log >&2 || true
+        sleep 15
+      done
+      return 1
+    }
     if [[ "$EXPECT_ARCH" != "-" ]]; then
       test "$(uname -m)" = "$EXPECT_ARCH"
     fi
     case "$DISTRO_TAG" in
       almalinux-8|almalinux-9)
-        dnf install -y --setopt=install_weak_deps=False \
-          ibus gtk3 dbus-daemon dbus-tools procps-ng gawk dconf xkeyboard-config diffutils findutils tar gzip shadow-utils util-linux >/dev/null
+        tv_pkg dnf install -y --setopt=install_weak_deps=False \
+          ibus gtk3 dbus-daemon dbus-tools procps-ng gawk dconf xkeyboard-config diffutils findutils tar gzip shadow-utils util-linux
         ;;
       almalinux-10)
         # EL10: không có fcitx5 ở kho gốc (EPEL) — chỉ IBus như EL9; GTK4 có sẵn.
-        dnf install -y --setopt=install_weak_deps=False \
-          ibus gtk4 dbus-daemon dbus-tools procps-ng gawk dconf xkeyboard-config diffutils findutils tar gzip shadow-utils util-linux >/dev/null
+        tv_pkg dnf install -y --setopt=install_weak_deps=False \
+          ibus gtk4 dbus-daemon dbus-tools procps-ng gawk dconf xkeyboard-config diffutils findutils tar gzip shadow-utils util-linux
         ;;
       fedora-41|fedora-42|fedora-43)
-        dnf install -y --setopt=install_weak_deps=False \
-          ibus fcitx5 gtk4 dbus-daemon dbus-tools procps-ng gawk dconf xkeyboard-config diffutils findutils tar gzip shadow-utils util-linux >/dev/null
+        tv_pkg dnf install -y --setopt=install_weak_deps=False \
+          ibus fcitx5 gtk4 dbus-daemon dbus-tools procps-ng gawk dconf xkeyboard-config diffutils findutils tar gzip shadow-utils util-linux
         if [[ ! -s /etc/machine-id ]]; then
           dbus-uuidgen > /etc/machine-id
           chmod 0444 /etc/machine-id
         fi
         ;;
       opensuse-leap-15-6)
-        zypper --non-interactive install --no-recommends \
-          ibus libgtk-3-0 dbus-1 procps gawk dconf xkeyboard-config diffutils findutils tar gzip glib2-tools shadow util-linux >/dev/null
+        tv_pkg zypper --non-interactive install --no-recommends \
+          ibus libgtk-3-0 dbus-1 procps gawk dconf xkeyboard-config diffutils findutils tar gzip glib2-tools shadow util-linux
         ;;
       opensuse-tumbleweed)
-        zypper --non-interactive install --no-recommends \
-          ibus fcitx5 libgtk-4-1 dbus-1 dbus-1-daemon procps gawk dconf xkeyboard-config diffutils findutils tar gzip glib2-tools shadow util-linux >/dev/null
+        tv_pkg zypper --non-interactive install --no-recommends \
+          ibus fcitx5 libgtk-4-1 dbus-1 dbus-1-daemon procps gawk dconf xkeyboard-config diffutils findutils tar gzip glib2-tools shadow util-linux
         if [[ ! -s /etc/machine-id ]]; then
           dbus-uuidgen > /etc/machine-id
           chmod 0444 /etc/machine-id

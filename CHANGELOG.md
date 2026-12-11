@@ -38,6 +38,7 @@ Phím Ctrl+Shift+F7 kiểm tra và sửa cả vùng bôi đen nay chạy trên c
 ### Dành cho người phát triển
 
 - Nâng `serde`/`serde_core`/`serde_derive` 1.0.229 → 1.0.230 vì bản cũ bị yank trên crates.io làm `cargo-deny` đỏ; thêm workflow `deny-daily.yml` chạy `cargo deny check` trên `main` mỗi ngày để lộ sớm crate bị yank. (E180)
+- Cài gói trong container kiểm thử Linux (`zypper`/`dnf`) nay có trần thời gian 600 s và thử lại 3 lần; gate `apt-retry` đỏ khi `zypper`/`dnf` chạy không có `timeout`. Trước đây mirror treo làm job SLES 15 chạy im lặng tới hết giờ. (E181)
 - macOS gọi `ime_document_check_v1` + `ime_document_report_apply_checked` qua C ABI; Wayland và lệnh `textvn check-file` dùng chung `textvn_session::document` (một nguồn, G22). Dream RSI ghi `sel_fixes` cho macOS qua `ime_session_note_sel_fixes`.
 
 Chất lượng: tiết kiệm 12,5 % số phím, 40,1 % chữ mờ đúng, Trợ lý phát hiện 98,0 % lỗi mẫu và 0 báo nhầm — không chỉ số nào tụt.
@@ -59,6 +60,7 @@ Ctrl+Shift+F7, which checks and fixes the whole selection, now works on all thre
 ### For developers
 
 - Bumped `serde`/`serde_core`/`serde_derive` 1.0.229 → 1.0.230 because the old version was yanked from crates.io and turned `cargo-deny` red; added the `deny-daily.yml` workflow, which runs `cargo deny check` on `main` every day so yanked crates surface early. (E180)
+- Package installs in the Linux test containers (`zypper`/`dnf`) now have a 600 s limit and 3 retries; the `apt-retry` gate fails when `zypper`/`dnf` runs without `timeout`. Before, a stalled mirror left the SLES 15 job running silently until it timed out. (E181)
 - macOS calls `ime_document_check_v1` + `ime_document_report_apply_checked` through the C ABI; Wayland and the `textvn check-file` command share `textvn_session::document` (single source, G22). Dream RSI records `sel_fixes` on macOS through `ime_session_note_sel_fixes`.
 
 Quality: 12.5% of keystrokes saved, 40.1% of ghost text correct, the Assistant catches 98.0% of sample mistakes with 0 false alarms — no KPI regressed.
