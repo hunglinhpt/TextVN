@@ -350,10 +350,24 @@ if ($env:TEXTVN_TSF_DRIVERS) {
     $casesFile = Join-Path $PSScriptRoot '..\..\..\tools\e2e\typing-cases.txt'
     if (-not (Test-Path -LiteralPath $casesFile)) { throw "ARM-W5c: thieu bo case $casesFile" }
     $drivers = @($env:TEXTVN_TSF_DRIVERS -split ';' | Where-Object { $_ })
+    # Nhat ky key sink cua TIP (chi phim dieu khien/ly do, khong chu - G8) de chan doan khi do.
+    $drvTrace = Join-Path $env:TEMP 'textvn-tsf-trace-drive.log'
+    Remove-Item $drvTrace -ErrorAction SilentlyContinue
+    $env:TEXTVN_TSF_TRACE = $drvTrace
+    $drvFail = @()
     foreach ($pair in $drivers) {
         $exe, $dll = $pair -split ',', 2
+        Add-Content -Path $drvTrace -Value ("=== " + [System.IO.Path]::GetFileName($exe))
         & $exe $casesFile $dll | Out-Host
-        if ($LASTEXITCODE -ne 0) { throw "ARM-W5c: $exe go TSF trong tien trinh khong dat (exit $LASTEXITCODE)" }
+        if ($LASTEXITCODE -ne 0) { $drvFail += "$([System.IO.Path]::GetFileName($exe)) exit $LASTEXITCODE" }
+    }
+    Remove-Item Env:TEXTVN_TSF_TRACE
+    if ($drvFail.Count -gt 0) {
+        if (Test-Path $drvTrace) {
+            Write-Host '--- TSF key trace cua driver (chi phim dieu khien/ly do)'
+            Get-Content $drvTrace | Where-Object { $_ -notmatch ' chr ' } | Select-Object -Last 120 | Out-Host
+        }
+        throw "ARM-W5c: go TSF trong tien trinh khong dat: $($drvFail -join '; ')"
     }
     Write-Host "PASS ARM-W5c go TSF that trong $($drivers.Count) tien trinh (ITfKeystrokeMgr -> TIP -> RichEdit)"
 }

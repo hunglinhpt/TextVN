@@ -69,6 +69,7 @@ static void pump(DWORD ms) {
 
 static ITfKeystrokeMgr *g_keys;
 static HWND g_edit;
+static unsigned g_tested, g_eaten, g_failed_calls; // chan doan: so phim TIP an / loi goi TSF
 
 static void set_shift(BOOL down) {
     BYTE st[256];
@@ -88,8 +89,16 @@ static void press(WORD vk, wchar_t ch, BOOL shift) {
     if (shift) {
         set_shift(TRUE);
     }
-    if (SUCCEEDED(ITfKeystrokeMgr_TestKeyDown(g_keys, vk, down, &eaten)) && eaten) {
-        ITfKeystrokeMgr_KeyDown(g_keys, vk, down, &eaten);
+    g_tested++;
+    HRESULT th = ITfKeystrokeMgr_TestKeyDown(g_keys, vk, down, &eaten);
+    if (FAILED(th)) {
+        g_failed_calls++;
+    }
+    if (SUCCEEDED(th) && eaten) {
+        g_eaten++;
+        if (FAILED(ITfKeystrokeMgr_KeyDown(g_keys, vk, down, &eaten))) {
+            g_failed_calls++;
+        }
     }
     if (!eaten) {
         SendMessageW(g_edit, WM_KEYDOWN, vk, down);
@@ -294,7 +303,8 @@ int wmain(int argc, wchar_t **argv) {
         dll_ok = wanted && !other;
         printf(" (mong doi %ls) => %s\n", want_dll, dll_ok ? "PASS" : "FAIL");
     }
-    printf("--- tsf-drive arch=%s: %d pass, %d fail ---\n", arch(), pass, fail);
+    printf("--- tsf-drive arch=%s: %d pass, %d fail (phim: %u thu, TIP an %u, loi goi TSF %u) ---\n", arch(), pass,
+           fail, g_tested, g_eaten, g_failed_calls);
     ITfKeystrokeMgr_Release(g_keys);
     ITfThreadMgr_Release(tim);
     ITfInputProcessorProfileMgr_Release(pm);
