@@ -32,6 +32,20 @@ hai đường phải cùng xanh. `test-typing.ps1` chạy driver ngay sau khi b�
 message phím thật, không qua `ITfKeystrokeMgr` ⇒ driver chỉ dùng RichEdit; EDIT/Notepad vẫn chỉ kiểm được bằng
 `test-typing.ps1` trên x64.
 
+**Kết quả trên CI (PR #381, 2026-12-11).**
+- `windows-2022` / `windows-2025` (đối chứng): driver x64 6/6 + x86 6/6 (`textvn-tsf-x86.dll`), cùng lúc gõ
+  `SendInput` thật trên Notepad/editor x64/x86 vẫn xanh — driver gõ đúng nơi có focus.
+- `windows-11-arm`: profile TextVN **active**, DLL **đúng kiến trúc** (arm64/x64/x86), TSF có document focus,
+  nhưng `ITfThreadMgr::IsThreadFocus` = **KHÔNG** và cửa sổ foreground là cửa sổ của tiến trình khác;
+  `SetForegroundWindow` không đổi được (cùng gốc E89). Hệ quả đo được (vòng chẩn đoán a6dab77d): TIP nhận
+  **0/40** phím — trace key sink không có sự kiện nào ở cả 3 kiến trúc: TSF không gọi key sink của BẤT KỲ TIP
+  nào khi thread không giữ thread focus. Đây là giới hạn phiên của runner, đo TRƯỚC khi gõ ⇒ driver trả
+  **exit 4** (giới hạn môi trường), `test-typing.ps1` chỉ chấp nhận mã này trên ARM64 và in cảnh báo
+  `ARM-W5c giới hạn môi trường`; trên x64 mã 4 là đỏ thật.
+- Kết luận: E89 được thu hẹp từ "không route input" thành nguyên nhân cụ thể — **phiên `windows-11-arm` không
+  cho tiến trình test giữ foreground/TSF thread focus**. Gõ thật trên ARM64 cần máy ARM64 có phiên tương tác
+  (hoặc ảnh runner khác); driver đã sẵn sàng chạy ở đó không cần sửa.
+
 **Giới hạn còn lại (ghi trung thực).** Đường phím từ bàn phím / `SendInput` tới thread trên ARM64 vẫn không kiểm
 được trên CI (do Windows lo, cùng mã với x64). Ô CUAS (Notepad, WinForms) trên ARM64 chưa có bằng chứng gõ.
 Phím chuyển Ctrl+Shift, Caps Lock, Enter/Tab/Home của `test-typing.ps1` chưa có trong driver.
@@ -67,6 +81,20 @@ registering the profile, before the `SendInput` part (still skipped on ARM64 per
 (`textvn-tsf-x86.dll`). The `EDIT` box (Notepad) via CUAS does **not** work through this path (6 cases came out
 raw): CUAS handles keys in the IMM path of real key messages, not through `ITfKeystrokeMgr` ⇒ the driver uses
 RichEdit only; EDIT/Notepad is still only checked by `test-typing.ps1` on x64.
+
+**Results on CI (PR #381, 2026-12-11).**
+- `windows-2022` / `windows-2025` (control): driver x64 6/6 + x86 6/6 (`textvn-tsf-x86.dll`), while real
+  `SendInput` typing on Notepad/x64/x86 editors stays green — the driver types correctly where focus exists.
+- `windows-11-arm`: TextVN profile **active**, DLL **right architecture** (arm64/x64/x86), TSF has document focus,
+  but `ITfThreadMgr::IsThreadFocus` = **NO** and the foreground window belongs to another process;
+  `SetForegroundWindow` cannot change it (same root as E89). Measured effect (diagnostic round a6dab77d): the
+  TIP got **0/40** keys — the key-sink trace is empty for all 3 architectures: TSF calls no TIP's key sink while
+  the thread lacks thread focus. This is a runner-session limit measured BEFORE typing ⇒ the driver returns
+  **exit 4** (environment limit); `test-typing.ps1` accepts that code only on ARM64 and prints the warning
+  `ARM-W5c giới hạn môi trường`; on x64 code 4 is a real red.
+- Conclusion: E89 is narrowed from "input is not routed" to a concrete cause — **the `windows-11-arm` session does
+  not let the test process hold foreground / TSF thread focus**. Real typing on ARM64 needs an ARM64 machine with
+  an interactive session (or another runner image); the driver is ready to run there unchanged.
 
 **Remaining limits (stated plainly).** The path from keyboard / `SendInput` to the thread on ARM64 is still not
 testable on CI (handled by Windows, same code as x64). CUAS boxes (Notepad, WinForms) on ARM64 have no typing

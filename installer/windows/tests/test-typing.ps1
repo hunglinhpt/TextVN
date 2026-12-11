@@ -346,6 +346,7 @@ if ($LASTEXITCODE -ne 0) { throw "TextVN Ctrl+Shift configuration failed ($LASTE
 # (tools/win/tsf-keystroke-drive.c: ITfKeystrokeMgr -> key sink TIP -> RichEdit, doc lai chu, bo case
 # CHUNG tools/e2e/typing-cases.txt). Job dat TEXTVN_TSF_DRIVERS = "exe,dll;exe,dll" (dll '-' = khong
 # kiem ten DLL). Chay o MOI kien truc: tren x64 la doi chung voi go SendInput ben duoi.
+$script:drvPassed = $false
 if ($env:TEXTVN_TSF_DRIVERS) {
     $casesFile = Join-Path $PSScriptRoot '..\..\..\tools\e2e\typing-cases.txt'
     if (-not (Test-Path -LiteralPath $casesFile)) { throw "ARM-W5c: thieu bo case $casesFile" }
@@ -381,6 +382,7 @@ if ($env:TEXTVN_TSF_DRIVERS) {
     if ($drvLimit) {
         Write-Host 'GIOI HAN ARM-W5c: profile TextVN active + DLL dung kien truc, nhung TSF khong dua phim (khong thread focus) - xem canh bao.'
     } else {
+        $script:drvPassed = $true
         Write-Host "PASS ARM-W5c go TSF that trong $($drivers.Count) tien trinh (ITfKeystrokeMgr -> TIP -> RichEdit)"
     }
 }
@@ -394,7 +396,11 @@ if ($env:TEXTVN_TSF_DRIVERS) {
 if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') {
     Write-Host 'SKIP E2E go chu (E89): anh runner Windows ARM64 (windows-11-arm) hien khong route input - thang focus/click/probe cursor deu bat kiet (bang chung run 46116060861 + cb28db20).'
     Write-Host '  Cac gate khac cua job ARM64 (build/verify/PE/ACL/installer/portable structure) van chay that. Ma tran kien truc x64/x86 do o job windows-2022/2025.'
-    Write-Host '  Go chu THAT tren ARM64 da kiem o buoc ARM-W5c ben tren (tien trinh ARM64/x64/x86, khong can route input).'
+    if ($script:drvPassed) {
+        Write-Host '  Go chu THAT tren ARM64 da kiem o buoc ARM-W5c ben tren (tien trinh ARM64/x64/x86, khong can route input).'
+    } else {
+        Write-Host '  ARM-W5c: chua go duoc chu tren ARM64 (gioi han thread focus o tren hoac khong co TEXTVN_TSF_DRIVERS).'
+    }
     exit 0
 }
 
