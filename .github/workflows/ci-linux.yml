@@ -88,6 +88,7 @@ jobs:
         with:
           shared-key: e59-dbus-e2e-v2
       - run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources # E182: nguon MS cua runner 403 lam apt update do
           sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update
           sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y --no-install-recommends cmake pkg-config \
             libibus-1.0-dev libfcitx5core-dev libfcitx5utils-dev fcitx5-modules-dev \
@@ -208,6 +209,7 @@ jobs:
           # test_*.dir/tests/target → restore ENOENT), cùng cơ chế với E59 ở job linux-adapters.
           shared-key: arm64-${{ matrix.os }}-v2
       - run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources # E182: nguon MS cua runner 403 lam apt update do
           sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update
           sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y --no-install-recommends cmake pkg-config \
             libibus-1.0-dev libfcitx5core-dev libfcitx5utils-dev fcitx5-modules-dev \
@@ -358,6 +360,7 @@ jobs:
           mkdir -p "$HOME/.cache/apt-desktop/partial"
           sudo chown -R _apt:root "$HOME/.cache/apt-desktop/partial"
           date -u +'apt update bat dau %H:%M:%S'
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources # E182: nguon MS cua runner 403 lam apt update do
           sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o Acquire::ForceIPv4=true -o Acquire::http::Pipeline-Depth=0 update -q
           date -u +'apt install bat dau %H:%M:%S'
           # Không lọc/không `|| …`: lỗi apt phải làm đỏ bước (bài học E139 — không nuốt lỗi).
