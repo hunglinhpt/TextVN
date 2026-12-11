@@ -333,10 +333,11 @@ jobs:
             pkgs: mutter gedit libglib2.0-dev pkg-config libglib2.0-bin ibus ibus-gtk3 ibus-gtk4 dbus-x11 dbus-user-session
           - de: kde-plasma-x11
             pkgs: xvfb kwin-x11 kate mousepad xdotool xclip fcitx5 fcitx5-modules fcitx5-frontend-gtk3 fcitx5-frontend-qt6 dbus-x11 dbus-user-session
-          # HY-KDE-WL: KDE Plasma Wayland thật — kwin_wayland backend ảo (--virtual, Plasma 5.27) + Fcitx5 + mousepad native, wtype.
+          # HY-KDE-WL: KDE Plasma Wayland thật — kwin_wayland backend ảo (--virtual, Plasma 5.27) + Fcitx5 + mousepad native;
+          # phím qua org_kde_kwin_fake_input (tools/e2e/kwin-fake-keys.c) — wtype không tới app trên KWin không màn hình.
           # (không kate/qt6: apt cài quá 20p gây timeout job — dùng mousepad GTK3 như ca sway)
           - de: kde-plasma-wayland
-            pkgs: kwin-wayland mousepad wtype wl-clipboard fcitx5 fcitx5-modules fcitx5-frontend-gtk3 dbus-x11 dbus-user-session
+            pkgs: kwin-wayland mousepad libwayland-dev plasma-wayland-protocols pkg-config fcitx5 fcitx5-modules fcitx5-frontend-gtk3 dbus-x11 dbus-user-session
     steps:
       - uses: actions/checkout@v4
         with:

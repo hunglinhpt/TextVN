@@ -145,3 +145,19 @@ Ca `kde-plasma-wayland` (kwin_wayland headless + Fcitx5 + mousepad Wayland + wty
 tạo socket headless ở cả 3 cú pháp. Kết luận: cần Plasma 6+/VM có DRM thật mới kiểm được KDE
 Wayland; KDE Plasma hiện đã được kiểm gõ THẬT qua X11 (kde-plasma-x11). Task KDE-WL coi như
 đã thăm dò xong — kết quả âm tính được ghi nhận trung thực, không pass ngầm.
+
+## Cập nhật 2026-12-11 (claude-thread-1d7p23): GNOME Wayland gõ THẬT xanh; KDE Wayland lên được compositor
+
+- **GNOME-WL — XONG.** Nguyên nhân thật của "0 byte" trước đây: mutter **không cài** giao thức
+  bàn phím ảo `virtual-keyboard-v1` mà `wtype` dùng, nên không phím nào tới app (không liên quan
+  focus). Nay phím đi qua API `org.gnome.Mutter.RemoteDesktop` (đường gnome-remote-desktop dùng)
+  bằng helper C `tools/e2e/mutter-rd-keys.c` (một phiên sống suốt ca chạy, đồng bộ từng lệnh);
+  mutter 46.2 chạy `--headless --no-x11 --virtual-monitor 1280x800`. Kết quả PR #380
+  ([job](https://github.com/hunglinhpt/TextVN/actions/runs/48804419982/job/150059119727)): kiểm môi trường `abc` → `abc`, rồi 6/6 case bộ chung + drive_check PASS trên
+  gedit Wayland native + IBus. Ca `gnome-wayland` từ nay là gate thật, không còn exit 3.
+- **KDE-WL.** \`kwin_wayland\` Plasma 5.27 không có \`--headless\`; backend không màn hình là
+  \`--virtual\` ⇒ nay socket lên (\`wayland-tvn\`, kwin 5.27.11). Lần chạy đầu: \`wtype\` kết nối không lỗi
+  nhưng không chữ nào tới Mousepad (tệp 0 byte) ⇒ phím chuyển sang giao thức riêng của KWin
+  \`org_kde_kwin_fake_input\` (helper C \`tools/e2e/kwin-fake-keys.c\`, cùng giao thức dòng lệnh với
+  helper mutter). Kết quả ghi trong \`coordination/changes/GNOME-KDE-WL.md\`. KDE vẫn được kiểm gõ thật
+  qua X11 (\`kde-plasma-x11\`).

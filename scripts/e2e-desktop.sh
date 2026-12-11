@@ -59,19 +59,20 @@ trap cleanup EXIT
 # Mỗi lệnh wtype tạo virtual-keyboard + keymap MỚI: `-s 300` chờ client GTK nhận keymap trước phím
 # (gợi ý claude-opus-7e41b2d9 sau job 140932417807: 'abc' → tệp 0 byte).
 # Dấu cách cuối cam kết từ đang soạn (preedit không có trong buffer của app).
-# GNOME-WL: mutter KHÔNG có virtual-keyboard-v1 (wtype) ⇒ phím đi qua helper
-# tools/e2e/mutter-rd-keys.c (org.gnome.Mutter.RemoteDesktop) — tiến trình sống suốt phiên, lệnh
-# ghi vào fd 9, mỗi lệnh đọc một dòng trả lời ở fd 8 (đồng bộ: phím đã tới mutter rồi mới đi tiếp).
+# GNOME-WL / KDE-WL: compositor không nhận phím wtype (virtual-keyboard-v1) ⇒ phím đi qua helper
+# riêng của compositor — tools/e2e/mutter-rd-keys.c (org.gnome.Mutter.RemoteDesktop) hoặc
+# tools/e2e/kwin-fake-keys.c (org_kde_kwin_fake_input), cùng giao thức dòng lệnh. Tiến trình sống
+# suốt phiên, lệnh ghi vào fd 9, mỗi lệnh đọc một dòng trả lời ở fd 8 (đồng bộ từng lệnh).
 rd() {
     local r=""
     echo "$*" >&9
     IFS= read -r -t 30 r <&8 || r="hết giờ chờ trả lời"
-    [[ "$r" == ok ]] || { echo "mutter-rd-keys: $r" >&2; return 1; }
+    [[ "$r" == ok ]] || { echo "helper phím: $r" >&2; return 1; }
 }
 export -f rd
 type_and_read() {
     local win="$1" keys="$2"
-    if [[ "${KEYS_BACKEND:-}" == mutter-rd ]]; then
+    if [[ "${KEYS_BACKEND:-}" == helper ]]; then
         rd k 0xffe3 1; rd k 0x61 1; rd k 0x61 0; rd k 0xffe3 0
         rd k 0xffff 1; rd k 0xffff 0
         sleep 0.3
@@ -758,7 +759,7 @@ case "$DE" in
                 echo "LIMIT môi trường: mutter headless không mở được phiên RemoteDesktop ($rdready)" >&2
                 return 3
             fi
-            export KEYS_BACKEND=mutter-rd
+            export KEYS_BACKEND=helper
             mkdir -p "$T/x"
             tar -C "$T/x" -xzf "$TARBALL"
             local pkg
@@ -828,7 +829,9 @@ case "$DE" in
         # HY-KDE-WL: KDE Plasma Wayland THẬT — kwin_wayland headless + Fcitx5 (waylandim qua
         # input-method-v2) + Mousepad native Wayland; phím qua wtype (giữ 1 bàn phím ảo sống suốt
         # phiên như ca Sway), đọc kết quả bằng Ctrl+S rồi đọc $T/doc.txt.
-        for tool in kwin_wayland mousepad wtype wl-paste fcitx5 fcitx5-remote; do
+        # Phím: wtype (virtual-keyboard-v1) kết nối được KWin 5.27 không màn hình nhưng không chữ nào tới
+        # app (PR #380) ⇒ dùng org_kde_kwin_fake_input qua helper C tools/e2e/kwin-fake-keys.c.
+        for tool in kwin_wayland mousepad fcitx5 fcitx5-remote cc pkg-config wayland-scanner; do
             command -v "$tool" >/dev/null 2>&1 || fail "thiếu $tool"
         done
         unset DISPLAY
@@ -858,9 +861,26 @@ case "$DE" in
             export WAYLAND_DISPLAY="$sock"
             echo "[e2e-desktop:$DE] kwin_wayland headless, WAYLAND_DISPLAY=$WAYLAND_DISPLAY"
             echo "[e2e-desktop:$DE] kwin: $(kwin_wayland --version 2>/dev/null | head -n1)"
-            wtype -s 1200000 >"$T/wtype.log" 2>&1 &
+            local proto=/usr/share/plasma-wayland-protocols/fake-input.xml
+            [[ -f "$proto" ]] || { echo "FAIL thiếu $proto (gói plasma-wayland-protocols)" >&2; return 1; }
+            wayland-scanner client-header "$proto" "$T/fake-input-client.h"
+            wayland-scanner private-code "$proto" "$T/fake-input.c"
+            cc -O2 -Wall -Wextra -Werror -I"$T" -o "$T/kwin-fake-keys" "$ROOT/tools/e2e/kwin-fake-keys.c" "$T/fake-input.c" \
+                $(pkg-config --cflags --libs wayland-client) >"$T/rdbuild.log" 2>&1 || {
+                cat "$T/rdbuild.log"; echo "FAIL build tools/e2e/kwin-fake-keys.c" >&2; return 1; }
+            mkfifo "$T/rd.in" "$T/rd.out"
+            "$T/kwin-fake-keys" <"$T/rd.in" >"$T/rd.out" 2>"$T/rd.log" &
             local kb_keeper=$!
-            sleep 1
+            exec 9>"$T/rd.in" 8<"$T/rd.out"
+            local rdready=""
+            IFS= read -r -t 20 rdready <&8 || rdready="error không có dòng ready (xem rd.log)"
+            echo "[e2e-desktop:$DE] kwin-fake-keys: $rdready"
+            if [[ "$rdready" != ready* ]]; then
+                cat "$T/rd.log" 2>/dev/null || true
+                echo "LIMIT môi trường: KWin không cho phím qua org_kde_kwin_fake_input ($rdready)" >&2
+                return 3
+            fi
+            export KEYS_BACKEND=helper
             mkdir -p "$T/x"
             tar -C "$T/x" -xzf "$TARBALL"
             local pkg
@@ -888,17 +908,18 @@ case "$DE" in
             : > "$T/doc.txt"
             mousepad "$T/doc.txt" >"$T/editor.log" 2>&1 &
             sleep 4
-            fcitx5-remote -s textvn >/dev/null 2>&1 || true
-            echo "[e2e-desktop:$DE] fcitx5 IM hiện hành: $(fcitx5-remote -n 2>&1)"
+            # Kiểm môi trường TRƯỚC khi chọn engine textvn: phím thô 'abc' → Ctrl+S → đọc tệp.
             local sanity
             sanity="$(type_and_read - abc)"
-            echo "[e2e-desktop:$DE] kiểm môi trường (chưa IM): wtype 'abc' → '$sanity'"
+            echo "[e2e-desktop:$DE] kiểm môi trường (chưa IM): fake_input 'abc' → '$sanity'"
             if [[ "$sanity" != abc ]]; then
-                echo "LIMIT môi trường: wtype không đưa phím tới Mousepad trong kwin_wayland không màn hình (chưa có IM; doc=$(wc -c <"$T/doc.txt" 2>/dev/null) byte)" >&2
-                for f in wtype kwin editor; do [[ -s "$T/$f.log" ]] && { echo "--- $f.log"; tail -n 20 "$T/$f.log"; } >&2; done
-                kill "$kb_keeper" 2>/dev/null || true
+                echo "LIMIT môi trường: phím fake_input không tới Mousepad trong kwin_wayland không màn hình (chưa có IM; doc=$(wc -c <"$T/doc.txt" 2>/dev/null) byte)" >&2
+                for f in rd kwin editor; do [[ -s "$T/$f.log" ]] && { echo "--- $f.log"; tail -n 20 "$T/$f.log"; } >&2; done
+                echo q >&9 || true
                 return 3
             fi
+            fcitx5-remote -s textvn >/dev/null 2>&1 || true
+            echo "[e2e-desktop:$DE] fcitx5 IM hiện hành: $(fcitx5-remote -n 2>&1)"
             local rc=0
             run_cases "-" || rc=$?
             if [[ $rc -eq 0 ]]; then drive_check || rc=$?; fi
@@ -908,7 +929,8 @@ case "$DE" in
                 echo "--- editor.log:"; tail -n 15 "$T/editor.log" 2>/dev/null || true
                 echo "--- fcitx5.log:"; tail -n 20 "$T/fcitx5.log" || true
             fi
-            kill "$kb_keeper" 2>/dev/null || true
+            echo q >&9 || true
+            wait "$kb_keeper" 2>/dev/null || true
             return $rc
         }
         export -f kde_wl_session
@@ -916,11 +938,11 @@ case "$DE" in
         local_rc=0
         dbus-run-session -- bash -c kde_wl_session || local_rc=$?
         if [[ $local_rc == 3 ]]; then
-            say "GIỚI HẠN: kwin_wayland headless không tạo socket/nhận phím ảo (trước khi có IM)"
+            say "GIỚI HẠN: kwin_wayland không màn hình không tạo socket/nhận phím fake_input (trước khi có IM)"
             exit 3
         fi
         [[ $local_rc == 0 ]] || fail "gõ thật trong KDE Plasma/Wayland (kwin_wayland headless + Fcitx5 + Mousepad) không đạt"
-        say "✅ PASS (kwin_wayland headless + Fcitx5 input-method-v2 + Mousepad Wayland native)"
+        say "✅ PASS (kwin_wayland --virtual + phím fake_input + Fcitx5 + Mousepad Wayland native)"
         ;;
     kde-plasma-x11)
         # COMPAT-3: KDE Plasma trên X11 — Xvfb + kwin_x11 (WM của KDE) + Fcitx5 (module Qt/GTK
