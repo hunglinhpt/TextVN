@@ -66,6 +66,10 @@ for icon in textvn_v textvn_e; do
     inst 0644 "$ROOT/resources/icons/$icon.png" "share/icons/hicolor/128x128/apps/$icon.png"
 done
 inst 0644 "$ROOT/packaging/linux/desktop/textvn-settings.desktop" share/applications/textvn-settings.desktop
+# SEL-4c: chuột phải tệp văn bản ⇒ "TextVN: Kiểm tra & sửa chính tả" (Mở bằng + Dolphin service menu Plasma 5/6).
+inst 0644 "$ROOT/packaging/linux/desktop/textvn-check-file.desktop" share/applications/textvn-check-file.desktop
+inst 0644 "$ROOT/packaging/linux/kio/textvn-check-file.desktop" share/kio/servicemenus/textvn-check-file.desktop
+inst 0644 "$ROOT/packaging/linux/kio/textvn-check-file.desktop" share/kservices5/ServiceMenus/textvn-check-file.desktop
 inst 0644 "$ROOT/packaging/linux/appstream/io.github.hunglinhpt.textvn.metainfo.xml" \
     share/metainfo/io.github.hunglinhpt.textvn.metainfo.xml
 for doc in README.md LICENSE CHANGELOG.md docs/user-guide.md; do

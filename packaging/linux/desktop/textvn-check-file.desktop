@@ -1,0 +1,13 @@
+[Desktop Entry]
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SEL-4c: mục "Mở bằng" cho tệp văn bản (Nautilus/GNOME, Nemo, Caja, Thunar, Dolphin…). Không hiện trong menu ứng dụng.
+Name=TextVN: Check spelling & grammar
+Name[vi]=TextVN: Kiểm tra & sửa chính tả
+Comment=Check a text file and save a corrected copy next to it (the original is never changed)
+Comment[vi]=Kiểm tra tệp văn bản và lưu bản đã sửa cạnh tệp gốc (không ghi đè tệp gốc)
+Exec=textvn check-file --notify %F
+Icon=textvn_v
+Terminal=false
+Type=Application
+NoDisplay=true
+MimeType=text/plain;text/markdown;

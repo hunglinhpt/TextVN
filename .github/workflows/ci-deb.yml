@@ -122,6 +122,9 @@ jobs:
             /usr/share/fcitx5/addon/textvn.conf \
             /usr/share/fcitx5/inputmethod/textvn.conf \
             /usr/share/applications/textvn-settings.desktop \
+            /usr/share/applications/textvn-check-file.desktop \
+            /usr/share/kio/servicemenus/textvn-check-file.desktop \
+            /usr/share/kservices5/ServiceMenus/textvn-check-file.desktop \
             /usr/share/metainfo/io.github.hunglinhpt.textvn.metainfo.xml \
             /usr/share/licenses/textvn/LICENSE; do
             grep -qx "$f" /tmp/deb-files.txt || { echo "::error::.deb thiếu $f"; exit 1; }

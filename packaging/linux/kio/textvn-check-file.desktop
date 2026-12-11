@@ -1,0 +1,15 @@
+[Desktop Entry]
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SEL-4c: KDE Dolphin service menu (chuột phải tệp văn bản). Plasma 6: share/kio/servicemenus/;
+# Plasma 5: share/kservices5/ServiceMenus/ (cần X-KDE-ServiceTypes).
+Type=Service
+MimeType=text/plain;
+X-KDE-ServiceTypes=KonqPopupMenu/Plugin
+X-KDE-Priority=TopLevel
+Actions=textvnCheckFile
+
+[Desktop Action textvnCheckFile]
+Name=TextVN: Check spelling & grammar
+Name[vi]=TextVN: Kiểm tra & sửa chính tả
+Icon=textvn_v
+Exec=textvn check-file --notify %F

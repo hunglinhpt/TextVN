@@ -749,6 +749,9 @@ tv_textvn_install_path() { # <prefix> <path> [environment.d file]
         "$base/share/icons/hicolor/128x128/apps/textvn_v.png"|\
         "$base/share/icons/hicolor/128x128/apps/textvn_e.png"|\
         "$base/share/applications/textvn-settings.desktop"|\
+        "$base/share/applications/textvn-check-file.desktop"|\
+        "$base/share/kio/servicemenus/textvn-check-file.desktop"|\
+        "$base/share/kservices5/ServiceMenus/textvn-check-file.desktop"|\
         "$base/share/metainfo/io.github.hunglinhpt.textvn.metainfo.xml")
             return 0
             ;;

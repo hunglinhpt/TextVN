@@ -3,6 +3,7 @@
 //! phần giao thức (`wl`) chỉ build trên Linux.
 
 pub mod apply;
+pub mod selection;
 pub mod tray;
 
 #[cfg(all(target_os = "linux", feature = "wayland"))]

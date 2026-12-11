@@ -178,6 +178,29 @@ if [[ -f "$PKG_DIR/share/applications/textvn-settings.desktop" ]]; then
     rm -f -- "$DESK_TMP"
     DESK_TMP=""
 fi
+# SEL-4c: chuột phải tệp văn bản ⇒ "TextVN: Kiểm tra & sửa chính tả" — mục "Mở bằng" (GNOME/Xfce/…) + Dolphin
+# service menu (Plasma 6 kio/servicemenus, Plasma 5 kservices5/ServiceMenus). Exec= tuyệt đối như E68.
+# Plasma 6 chỉ nạp service menu trong thư mục người dùng khi tệp có quyền thực thi ⇒ 0755.
+check_exec="Exec=$(tv_desktop_quote "$BIN/textvn") check-file --notify %F"
+for pair in "applications/textvn-check-file.desktop:0644" \
+            "kio/servicemenus/textvn-check-file.desktop:0755" \
+            "kservices5/ServiceMenus/textvn-check-file.desktop:0644"; do
+    rel="${pair%:*}"
+    mode="${pair##*:}"
+    [[ -f "$PKG_DIR/share/$rel" ]] || continue
+    DESK_TMP="$(mktemp)"
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        line="${line%$'\r'}"
+        if [[ "$line" == "Exec=textvn check-file --notify %F" ]]; then
+            printf '%s\n' "$check_exec"
+        else
+            printf '%s\n' "$line"
+        fi
+    done < "$PKG_DIR/share/$rel" > "$DESK_TMP"
+    put "$mode" "$DESK_TMP" "$SHARE/$rel"
+    rm -f -- "$DESK_TMP"
+    DESK_TMP=""
+done
 for f in "$PKG_DIR"/share/doc/textvn/*; do
     [[ -f "$f" ]] && put 0644 "$f" "$SHARE/doc/textvn/$(basename "$f")"
 done
@@ -268,6 +291,9 @@ if [[ "$MODE" == system ]] && command -v restorecon >/dev/null 2>&1; then
         "$BIN/textvn" "$BIN/textvn-settings" "$LIBDIR"
         "$SHARE/ibus/component/textvn.xml"
         "$SHARE/applications/textvn-settings.desktop"
+        "$SHARE/applications/textvn-check-file.desktop"
+        "$SHARE/kio/servicemenus/textvn-check-file.desktop"
+        "$SHARE/kservices5/ServiceMenus/textvn-check-file.desktop"
         "$SHARE/icons/hicolor"
         "$SHARE/metainfo/io.github.hunglinhpt.textvn.metainfo.xml"
         "$SHARE/textvn"

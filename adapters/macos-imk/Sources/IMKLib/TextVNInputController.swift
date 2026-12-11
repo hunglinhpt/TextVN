@@ -368,6 +368,17 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
             return false // không selection / engine nil ⇒ phím tới app (fail-open)
         }
 
+        // SEL-2b (P0-9 §3): chord Ctrl+Shift+F7 kiểm tra & sửa chính tả/ngữ pháp TOÀN vùng bôi đen —
+        // như Windows (`key_event.rs` SEL-3a) và Linux IBus/Fcitx5/Wayland (SEL-4). Cùng luật fail-open với F9:
+        // chỉ nuốt khi đọc được vùng chọn; Trợ lý tắt / ô mật khẩu / không vùng chọn ⇒ phím tới app.
+        if Self.isSelectionCheckChord(mods: mods, keyCode: event.keyCode) {
+            finishWordBeforeChord(sender)
+            if performSelectionCheck(sender) {
+                return true
+            }
+            return false
+        }
+
         // Modifier đơn: IMK phát flagsChanged (đã xử lý); keyDown thường không tới đây.
         guard event.type == .keyDown, let keyEvent = translator.translate(event) else {
             return false
@@ -703,6 +714,36 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
         return true
     }
 
+    /// SEL-2b: đọc vùng chọn → SEL-1 (`ImeEngine.fixSelection`, chỉ mục an toàn) → thay bằng MỘT
+    /// `insertText(replacementRange:)` ⇒ một bước ⌘Z của app. `true` = đã đọc được vùng chọn (kể cả khi
+    /// văn bản sạch — như Windows/Linux nuốt F7); `false` = không chạy ⇒ phím tới app. Không log text (S2).
+    private func performSelectionCheck(_ sender: Any!) -> Bool {
+        // S3: cùng 3 lớp chặn ô mật khẩu như `performSelectionConvert`.
+        if secureMode {
+            return false
+        }
+        let pid = Self.clientPid(sender)
+        guard let ctx = fieldDetect.cached(for: pid),
+              ctx.role != FieldRole.unknown, !ctx.secure else {
+            return false
+        }
+        guard isAssistActive(for: ctx.appID, explicit: true) else { return false }
+        guard let engine, let target = clientTarget(sender) else { return false }
+        let range = target.selectionRange()
+        // Trần SEL-1: 200 000 ký tự (độ dài UTF-16 ≥ số ký tự nên chặn trên an toàn ×2 cho cặp surrogate).
+        guard range.location != NSNotFound, range.length > 0,
+              range.length <= Int(IME_DOCUMENT_MAX_CHARS) * 2
+        else { return false }
+        guard let selected = target.text(in: range) else { return false }
+        guard let fixed = engine.fixSelection(
+            selected, autoCapitalize: assistSettings.auto_capitalize) else { return true }
+        target.insert(fixed.text, replacementRange: range)
+        resetEngine()
+        sessionDriver?.noteSelFixes(fixed.fixes)
+        Diagnostics.log("selection check applied")
+        return true
+    }
+
     // ------------------------------------------------------------- strategy
 
     /// Strategy qua FFI dùng chung (`StrategyResolver` — Swift KHÔNG viết lại thuật
@@ -867,6 +908,15 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
             && (mods & ~ignore) == (FFI.modCtrl | FFI.modShift)
     }
 
+
+    /// SEL-2b: chord `Ctrl+Shift+F7` kiểm tra & sửa vùng bôi đen — parity `win-tsf
+    /// assist::is_selection_check_chord` và Linux `lc_is_selection_check_hotkey`: Ctrl+Shift, không
+    /// Alt/Cmd; bỏ bit Caps/Fn (ADR-011). Tách static để test.
+    static func isSelectionCheckChord(mods: UInt32, keyCode: UInt16) -> Bool {
+        let ignore = FFI.modCaps | FFI.modFn
+        return keyCode == kVK_F7
+            && (mods & ~ignore) == (FFI.modCtrl | FFI.modShift)
+    }
 
     /// Kiểm tra modifier tap: Ctrl+Shift được bấm cùng lúc rồi nhả ra mà không kèm phím khác (như Windows/Linux).
     static func isCtrlShiftTap(

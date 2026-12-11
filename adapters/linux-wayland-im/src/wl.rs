@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 
 use textvn_session::compose::ComposePolicy;
 use textvn_session::xkb::{self as keys, ModState};
-use textvn_session::{Caps, Session, SessionEvent, TimerId};
+use textvn_session::{Caps, ResetKind, Session, SessionEvent, TimerId};
 use wayland_client::globals::{registry_queue_init, GlobalListContents};
 use wayland_client::protocol::{wl_keyboard, wl_registry, wl_seat};
 use wayland_client::{Connection, Dispatch, EventQueue, QueueHandle, WEnum};
@@ -27,6 +27,7 @@ use wayland_protocols_misc::zwp_virtual_keyboard_v1::client::{
 use xkbcommon::xkb;
 
 use crate::apply::{Applier, ImRequest};
+use crate::selection::{self, SelectionOutcome};
 use crate::tray::{self, TraySync};
 
 /// WL-2: chu kỳ kiểm `state.json`/`config.json` (một `stat`) và nối lại khay khi mất kết nối.
@@ -61,7 +62,8 @@ fn caps() -> Caps {
 #[derive(Default)]
 struct Pending {
     active: Option<bool>,
-    surrounding: Option<(String, u32)>,
+    /// `surrounding_text(text, cursor, anchor)` — byte UTF-8.
+    surrounding: Option<(String, u32, u32)>,
     purpose: Option<u32>,
 }
 
@@ -78,6 +80,10 @@ struct State {
     active: bool,
     session: Option<Session>,
     applier: Applier,
+    /// SEL-4b: surrounding text đầy đủ gần nhất (chữ, caret, anchor — byte) cho `Ctrl+Shift+F7`. Chỉ trong RAM (G8).
+    surrounding: Option<(String, u32, u32)>,
+    /// Ô mật khẩu/PIN (S3) — không bao giờ đọc vùng chọn.
+    secure: bool,
     keymap: Option<Keymap>,
     vk_has_keymap: bool,
     xkb_ctx: xkb::Context,
@@ -353,6 +359,8 @@ impl State {
                 // trước caret (D12 của Trợ lý Mode 2 / hoàn tác / Ctrl+Space) — trước đây Wayland không báo gì.
                 s.set_doc_model(true);
                 let secure = matches!(p.purpose, Some(PURPOSE_PASSWORD | PURPOSE_PIN));
+                self.secure = secure;
+                self.surrounding = None;
                 let _ = s.event(SessionEvent::FocusIn {
                     app_id: "",
                     field_role: 0,
@@ -370,14 +378,20 @@ impl State {
                 self.feed(SessionEvent::FocusOut, None);
                 self.active = false;
                 self.session = None;
+                self.surrounding = None;
+                self.secure = false;
                 self.timers.clear();
                 if let Some(g) = self.grab.take() {
                     g.release();
                 }
             }
         }
-        if let Some((text, cursor)) = p.surrounding {
+        if let Some(purpose) = p.purpose {
+            self.secure = matches!(purpose, PURPOSE_PASSWORD | PURPOSE_PIN);
+        }
+        if let Some((text, cursor, anchor)) = p.surrounding {
             self.applier.set_surrounding(&text, cursor);
+            self.surrounding = Some((text.clone(), cursor, anchor));
             // SF-22: nền mô hình chữ trước caret của session (cùng chuỗi đã cắt tại caret).
             if let Some(before) = self.applier.surrounding_before().map(str::to_owned) {
                 self.feed(SessionEvent::Surrounding { before: &before }, None);
@@ -393,6 +407,12 @@ impl State {
         let mods = mod_state(&km.state).mods();
         let (vk, ch) = keys::key(keysym);
         let key = Some((time, code, u32::from(pressed)));
+        let sel_hotkey =
+            pressed && selection::is_selection_check_hotkey(keysym, mod_state(&km.state));
+        // Nhả F7 không được forward vì lần nhấn chưa từng forward.
+        if sel_hotkey && self.selection_check() {
+            return;
+        }
         if pressed {
             let now = self.now_ms();
             self.feed(
@@ -420,6 +440,47 @@ impl State {
                 self.vk.key(time, code, 0);
             }
         }
+    }
+
+    /// SEL-4b (P0-9 §3): `Ctrl+Shift+F7` — kiểm tra & sửa toàn vùng bôi đen, như IBus/Fcitx5
+    /// (`perform_selection_check`). `true` = đã đọc được vùng chọn ⇒ ăn phím (kể cả khi văn bản sạch);
+    /// `false` = Trợ lý tắt / ô mật khẩu / không có vùng chọn ⇒ phím đi tiếp như thường (fail-open).
+    fn selection_check(&mut self) -> bool {
+        // Đang soạn chữ (preedit) thì offset vùng chọn của client chưa ổn định ⇒ để phím đi tiếp.
+        if self.secure || self.session.is_none() || self.applier.preedit_visible() {
+            return false;
+        }
+        let (_, assist_on) = self.tray.effective();
+        if !assist_on || self.config.assist.mode == textvn_config::AssistMode::Off {
+            return false;
+        }
+        let Some((text, cursor, anchor)) = self.surrounding.as_ref() else {
+            return false;
+        };
+        let outcome =
+            selection::plan_selection_fix(text, *cursor, *anchor, self.config.auto_capitalize);
+        let fix = match outcome {
+            SelectionOutcome::NoSelection => return false,
+            SelectionOutcome::Clean => return true,
+            SelectionOutcome::Fixed(fix) => fix,
+        };
+        // Session quên từ vừa gõ trước khi văn bản bị thay (không còn preedit nên không sinh chữ).
+        let now_ms = self.now_ms();
+        self.feed(
+            SessionEvent::Reset {
+                kind: ResetKind::App,
+                now_ms,
+            },
+            None,
+        );
+        self.send(fix.requests, None);
+        // Văn bản đã đổi: chờ surrounding text mới của client, không dùng bản cũ cho lần bấm kế.
+        self.surrounding = None;
+        if let Some(h) = self.session.as_mut().and_then(|s| s.host_mut()) {
+            // G19a: Dream RSI `sel_fixes`.
+            h.engine_mut().note_sel_fixes(fix.fixes);
+        }
+        true
     }
 
     /// LOOP-1: đường chậm — chạy việc session đang chờ khi vòng lặp rảnh (sau khi đã xử lý hết sự kiện).
@@ -502,6 +563,8 @@ pub fn run() -> Result<(), String> {
         active: false,
         session: None,
         applier: Applier::new(),
+        surrounding: None,
+        secure: false,
         keymap: None,
         vk_has_keymap: false,
         xkb_ctx: xkb::Context::new(xkb::CONTEXT_NO_FLAGS),
@@ -637,9 +700,11 @@ impl Dispatch<ZwpInputMethodV2, ()> for State {
         match event {
             Event::Activate => st.pending.active = Some(true),
             Event::Deactivate => st.pending.active = Some(false),
-            Event::SurroundingText { text, cursor, .. } => {
-                st.pending.surrounding = Some((text, cursor))
-            }
+            Event::SurroundingText {
+                text,
+                cursor,
+                anchor,
+            } => st.pending.surrounding = Some((text, cursor, anchor)),
             Event::ContentType { purpose, .. } => st.pending.purpose = Some(enum_u32(purpose)),
             Event::Done => st.on_done(qh),
             Event::Unavailable => st.unavailable = true,

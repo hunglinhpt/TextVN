@@ -101,6 +101,12 @@ impl Applier {
         Self::default()
     }
 
+    /// Đang hiện preedit (chữ đang soạn) trong ô.
+    #[must_use]
+    pub fn preedit_visible(&self) -> bool {
+        self.preedit_visible
+    }
+
     /// Client gửi `surrounding_text(text, cursor, anchor)` (cursor = byte).
     pub fn set_surrounding(&mut self, text: &str, cursor: u32) {
         let cut = (cursor as usize).min(text.len());

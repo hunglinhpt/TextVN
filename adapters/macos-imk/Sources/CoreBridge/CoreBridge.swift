@@ -356,6 +356,58 @@ public final class ImeEngine {
         return String(cString: buf)
     }
 
+    /// SEL-2b (P0-9 §3): chord `Ctrl+Shift+F7` — kiểm tra & sửa TOÀN vùng bôi đen qua SEL-1 C ABI
+    /// (`ime_document_check_v1`, bộ kiểm chính tả OS gắn trên instance), áp CHỈ mục `auto_fixable`
+    /// (D7 — đường áp thẳng không có bảng xem trước) bằng `ime_document_report_apply_checked` (D12).
+    /// Cùng chính sách với Linux `lc_document_fix_selection_counted` và Windows `document_selection_check`:
+    /// vùng chọn có thể bắt đầu giữa câu (`FRAGMENT_START`). `nil` = sạch / quá trần / lỗi (fail-open:
+    /// adapter KHÔNG ghi document). `fixes` = số lỗi thực áp (Dream RSI `sel_fixes`). Không log text (S2).
+    public func fixSelection(_ text: String, autoCapitalize: Bool) -> (text: String, fixes: UInt64)? {
+        let utf8 = Array(text.utf8)
+        guard !utf8.isEmpty else { return nil }
+        var flags = UInt32(IME_DOC_FLAG_FRAGMENT_START) | UInt32(IME_DOC_FLAG_INCLUDE_SUGGESTIONS)
+        if autoCapitalize { flags |= UInt32(IME_DOC_FLAG_AUTO_CAPITALIZE) }
+        var policy = ime_document_policy_v1(
+            abi_version: UInt32(IME_DOCUMENT_ABI_VERSION),
+            flags: flags,
+            max_chars: UInt32(IME_DOCUMENT_MAX_CHARS)
+        )
+        var report: OpaquePointer?
+        let rc = utf8.withUnsafeBufferPointer { buf in
+            ime_document_check_v1(buf.baseAddress, buf.count, &policy, nil, instance, &report)
+        }
+        guard rc == IME_OK, let report else {
+            ime_document_report_free(report)
+            return nil
+        }
+        defer { ime_document_report_free(report) }
+        var status = UInt32(IME_DOC_STATUS_TOO_LONG)
+        var editCount: UInt32 = 0
+        guard ime_document_report_summary(report, &status, nil, &editCount) == IME_OK,
+              status == UInt32(IME_DOC_STATUS_OK), editCount > 0 else { return nil }
+        // Mẫu 2 bước: hỏi kích thước rồi ghi.
+        var need = 0
+        let probe = utf8.withUnsafeBufferPointer { cur in
+            ime_document_report_apply_checked(
+                report, cur.baseAddress, cur.count, nil, 0, 1, nil, 0, &need, nil)
+        }
+        guard probe == IME_ERR_BUFFER || probe == IME_OK, need > 0 else { return nil }
+        var out = [UInt8](repeating: 0, count: need)
+        var written = 0
+        var fixes: UInt64 = 0
+        let applied = utf8.withUnsafeBufferPointer { cur in
+            out.withUnsafeMutableBufferPointer { dst in
+                ime_document_report_apply_checked(
+                    report, cur.baseAddress, cur.count, nil, 0, 1,
+                    dst.baseAddress, dst.count, &written, &fixes)
+            }
+        }
+        guard applied == IME_OK, written <= out.count else { return nil }
+        let fixedBytes = Array(out[0..<written])
+        guard fixedBytes != utf8, let fixed = String(bytes: fixedBytes, encoding: .utf8) else { return nil }
+        return (fixed, fixes)
+    }
+
     /// `ime_reload_config` — hot-reload; giữ đúng luồng sở hữu (main thread).
     public func reloadConfig(_ json: Data) -> Bool {
         let rc = json.withUnsafeBytes { raw in
