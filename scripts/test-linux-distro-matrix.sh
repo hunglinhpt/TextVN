@@ -36,7 +36,7 @@ textvn_log_tail() {
     return 0
 }
 fail() { echo "FAIL ($DISTRO): $*" >&2; textvn_log_tail; exit 1; }
-export -f fail
+export -f textvn_log_tail fail
 export DISTRO TARBALL E2E_IBUS E2E_FCITX5
 
 new_test_home() {
