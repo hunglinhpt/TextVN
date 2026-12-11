@@ -13,6 +13,19 @@
 
 > **R2-163 (2026-11-22, vòng audit CI parity):** `ci-macos.yml` có path filter nhưng thiếu `math/**` — trong khi `textvn-math` là dependency của `textvn-core` và được compile vào staticlib macOS (`ffi -> core -> math`), nên một commit sửa math-only (vd `2ddbd771`) KHÔNG kích hoạt ci-macos → gap parity 3 nền tảng. FCA: thêm `"math/**"` vào cả `push` lẫn `pull_request` paths của `ci-macos.yml` (YAML parse ok). Từ commit này, mọi sửa đổi ở `math/` đều chạy đủ gate macOS. Cùng vòng: ci-linux báo `unused dependency textvn-ipc` ở `textvn-cli` (chỉ dùng trong khối `cfg(windows)` của `doctor.rs`) → chuyển sang `[target.'cfg(windows)'.dependencies]`; quét lại cả 4 target (linux, windows-msvc x64, darwin arm64/x64) bằng `cargo +nightly check --workspace --all-targets` không còn warning manifest nào.
 
+## Bản 0.2.117 — Ctrl+Shift+F7 trên macOS IMK + Linux Wayland, chuột phải tệp Linux (SEL-2b/4b/4c) · gói Linux kèm enchant/hunspell-vi · serde bị yank (E180) (2026-12-11)
+
+| Hạng mục | Bằng chứng |
+|---|---|
+| Nội dung | PR #372 (`SEL-2b`, `SEL-4b`, `SEL-4c`): macOS `TextVNInputController.isSelectionCheckChord` + `performSelectionCheck` → `ImeEngine.fixSelection` (C ABI `ime_document_check_v1` + `ime_document_report_apply_checked`, một `insertText(replacementRange:)`), Dream RSI `sel_fixes`; Wayland `selection.rs` (cắt vùng chọn UTF-8 + trần 200 000 ký tự → `textvn_session::document` → `delete_surrounding_text` + `commit_string`); `textvn check-file [--notify]` + service menu KDE + mục "Mở bằng" `.desktop`, đóng gói `install.sh`/`debian/rules`/`PKGBUILD` + gate tệp `ci-deb`/`ci-aur`. PR #373: `debian/control` `Recommends: libenchant-2-2, hunspell-vi`, AUR `optdepends` `enchant`. PR #374: đóng sổ board UI-STR-1/U-1 + `serde` 1.0.230. Phiên phát hành: `deny-daily.yml` (E180) |
+| Audit G29 (5 góc nhìn) | **Nghiệp vụ:** Ctrl+Shift+F7 cùng hành vi 3 OS (không vùng chọn ⇒ phím đi tiếp; sạch ⇒ không đổi; ô mật khẩu/Trợ lý tắt ⇒ không làm gì), `check-file` không ghi đè tệp gốc; **Kỹ thuật:** PR #372 59/59, #373 36/36, #374 48/48 CI xanh trước gộp, `cargo test` 3 039 pass; **UI/UX:** không đổi cửa sổ/ảnh tĩnh, chữ menu Linux mới đúng `user-guide.md`; **Hiệu năng:** `ime_key` p50 403 ns (+0,2 % so baseline 402 ns), p99 433 ns (ngân sách 500 000 ns), `session_event` p99 3 075 ns (ngân sách 10 433 ns) — chỉ thêm nhánh so phím, đường gõ không đổi; **Dream RSI:** KSR 12,5 % (VI 13,8 % · EN 9,9 %), 549 accepts, không tụt; macOS ghi `sel_fixes` |
+| Lỗi mới | E180 (#375) — `serde` 1.0.229 bị yank làm `cargo-deny` đỏ; chặn tái diễn `deny-daily.yml` |
+| KPI | KSR 12,5 % (VI 13,8 % · EN 9,9 %) · precision 40,1 % · Trợ lý recall 98,0 %, FP 0 · mã lỗi 327 (nợ 0) · rò rỉ eval 0 · `perf/quality/0.2.117.json` |
+| Preflight | `cargo xtask preflight` 39/39 PASS trên Linux x86_64 (`check-version-sync` 15/15 = `0.2.117`, `regression-index`, `apt-retry`, `ui-literals` 165, `perf`; `store-validate`/`pe-imports` SKIP ngoài Windows, CI chạy thật) |
+| CI commit phát hành | *(đang chờ PR release)* |
+| Chạy thử `release.yml` (G23) | *(đang chờ B4b trên `main`)* |
+| Phát hành | *(đang chờ tag `v0.2.117`)* |
+
 ## Bản 0.2.116 — Enter Electron/Chromium + hiệu năng Windows TSF (E175–E176) · Emoji inline/browser & 3 OS (E173–E174, E177–E179) (2026-12-08)
 
 | Hạng mục | Bằng chứng |
