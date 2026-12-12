@@ -600,22 +600,43 @@ pub const CAS_ATTEMPTS: usize = 3;
 /// ghi đè cũng không mất gì.
 /// `f` trả `None` = không có gì để ghi ⇒ `Ok(false)`. Tệp chưa có ⇒ lỗi `NotFound` (caller quyết).
 /// Hết lượt mà tệp vẫn đổi liên tục ⇒ lỗi `WouldBlock`, không ghi gì (thà để lần sau còn hơn đè).
-pub fn update_file_cas<F>(path: &Path, mut f: F) -> std::io::Result<bool>
+pub fn update_file_cas<F>(path: &Path, f: F) -> std::io::Result<bool>
 where
     F: FnMut(&str) -> Option<String>,
+{
+    update_file_cas_hooked(path, f, || {})
+}
+
+/// E198: thân của [`update_file_cas`]. `staged` chạy sau khi file tạm đã ghi + fsync xong, NGAY trước bước so
+/// nội dung — test dùng nó để ghi chen đúng vào khe fsync (khe mà bản E196 đầu tiên còn hở).
+fn update_file_cas_hooked<F, H>(path: &Path, mut f: F, mut staged: H) -> std::io::Result<bool>
+where
+    F: FnMut(&str) -> Option<String>,
+    H: FnMut(),
 {
     let mut text = std::fs::read_to_string(path)?;
     for _ in 0..CAS_ATTEMPTS {
         let Some(next) = f(&text) else {
             return Ok(false);
         };
-        let now = std::fs::read_to_string(path)?;
-        if now != text {
-            text = now;
-            continue;
+        // E198: so nội dung SAU fsync file tạm, ngay trước rename. So trước khi ghi (bản E196 đầu) để hở cả
+        // khoảng fsync (hàng chục ms trên đĩa CI bận) — bảng cài đặt lưu đúng khe đó thì bị rename đè mất.
+        let mut seen: Option<String> = None;
+        let committed = atomic_write_guarded(path, next.as_bytes(), || {
+            staged();
+            let now = std::fs::read_to_string(path)?;
+            if now == text {
+                Ok(true)
+            } else {
+                seen = Some(now);
+                Ok(false)
+            }
+        })?;
+        match seen {
+            None if committed => return Ok(true),
+            Some(now) => text = now,
+            None => {}
         }
-        atomic_write(path, next.as_bytes())?;
-        return Ok(true);
     }
     Err(std::io::Error::new(
         std::io::ErrorKind::WouldBlock,
@@ -626,6 +647,15 @@ where
 /// Ghi nguyên tử: file tạm **riêng theo tiến trình** cùng thư mục (bảng cài đặt và IME
 /// có thể cùng ghi `state.json`) → fsync → rename.
 pub fn atomic_write(path: &Path, data: &[u8]) -> std::io::Result<()> {
+    atomic_write_guarded(path, data, || Ok(true)).map(|_| ())
+}
+
+/// E198: như [`atomic_write`] nhưng `guard` quyết định có rename hay không, gọi SAU khi file tạm đã fsync —
+/// khe giữa kiểm tra và thay tệp chỉ còn một lời gọi rename. `guard` trả `false` ⇒ xoá file tạm, `Ok(false)`.
+fn atomic_write_guarded<G>(path: &Path, data: &[u8], guard: G) -> std::io::Result<bool>
+where
+    G: FnOnce() -> std::io::Result<bool>,
+{
     let dir = path
         .parent()
         .filter(|d| !d.as_os_str().is_empty())
@@ -648,9 +678,12 @@ pub fn atomic_write(path: &Path, data: &[u8]) -> std::io::Result<()> {
         f.write_all(data)?;
         f.sync_all()?;
         drop(f);
-        std::fs::rename(&tmp, path)
+        if !guard()? {
+            return Ok(false);
+        }
+        std::fs::rename(&tmp, path).map(|()| true)
     })();
-    if result.is_err() {
+    if !matches!(result, Ok(true)) {
         let _ = std::fs::remove_file(&tmp);
     }
     result
@@ -720,6 +753,63 @@ mod tests {
             std::fs::read_to_string(&path).unwrap(),
             format!("USER{CAS_ATTEMPTS}")
         );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// E198 (P/N/B): bảng cài đặt lưu config.json ĐÚNG trong khe fsync file tạm của IME (sau khi IME đã so
+    /// nội dung lần đầu) — bản E196 đầu rename đè mất (release.yml 48983954206 RHEL 9: cấu hình suggest 71 byte
+    /// bị thay bằng hồ sơ học gộp trên bản cũ 416→496 ⇒ không có ghost/Tab).
+    #[test]
+    fn e198_ghi_chen_trong_khe_fsync_khong_bi_de() {
+        let dir = std::env::temp_dir().join(format!("tvn-e198-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("config.json");
+        // Dương: ghi chen trong khe fsync ⇒ gộp lại trên bản mới, giữ bản ghi chen.
+        std::fs::write(&path, "OLD").unwrap();
+        let mut hits = 0;
+        assert!(update_file_cas_hooked(
+            &path,
+            |c| Some(format!("{c}+P")),
+            || {
+                hits += 1;
+                if hits == 1 {
+                    std::fs::write(&path, "SUGGEST").unwrap();
+                }
+            }
+        )
+        .unwrap());
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "SUGGEST+P");
+        assert_eq!(hits, 2);
+        // Âm: không ai ghi chen ⇒ một lượt, không để lại file tạm.
+        std::fs::write(&path, "A").unwrap();
+        let mut once = 0;
+        assert!(update_file_cas_hooked(&path, |c| Some(format!("{c}+P")), || once += 1).unwrap());
+        assert_eq!(once, 1);
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "A+P");
+        // Biên: ghi chen trong khe fsync ở MỌI lượt ⇒ WouldBlock, giữ bản người khác, không rác file tạm.
+        let mut n = 0;
+        let e = update_file_cas_hooked(
+            &path,
+            |c| Some(format!("{c}+P")),
+            || {
+                n += 1;
+                std::fs::write(&path, format!("USER{n}")).unwrap();
+            },
+        )
+        .unwrap_err();
+        assert_eq!(e.kind(), std::io::ErrorKind::WouldBlock);
+        assert_eq!(n, CAS_ATTEMPTS);
+        assert_eq!(
+            std::fs::read_to_string(&path).unwrap(),
+            format!("USER{CAS_ATTEMPTS}")
+        );
+        let leftovers: Vec<_> = std::fs::read_dir(&dir)
+            .unwrap()
+            .filter_map(|e| e.ok())
+            .filter(|e| e.file_name().to_string_lossy().ends_with(".tmp"))
+            .collect();
+        assert!(leftovers.is_empty(), "không để lại file tạm");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

@@ -508,6 +508,18 @@ int main(void) {
     press(ic, IBUS_KEY_Tab, 0);
     ok &= check("suggest Tab phát→phát triển", "phát triển");
     clear(ic);
+    /* E198: hai lần rời ô quanh lúc ghi cấu hình suggest ⇒ engine gộp hồ sơ học (đọc-gộp-ghi). Bản ghi
+     * suggest phải còn — trước đây khe fsync của file tạm để rename đè mất (release.yml 48983954206 RHEL 9,
+     * E146 lần 6: 71 byte suggest thành 496 byte không có "suggest"). */
+    {
+        gchar *cpath = textvn_file("config.json");
+        gchar *ctext = NULL;
+        int kept = g_file_get_contents(cpath, &ctext, NULL, NULL) && strstr(ctext, "\"suggest\"");
+        printf("%s E198 config.json giữ suggest.enabled sau khi engine lưu hồ sơ học\n", kept ? "PASS" : "FAIL");
+        ok &= kept;
+        g_free(ctext);
+        g_free(cpath);
+    }
 
     /* Từ sai tiền tố không có ứng viên → Tab đi qua app (không nuốt). */
     type(ic, "zzzq");

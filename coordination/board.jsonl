@@ -2516,3 +2516,4 @@
 {"agent":"claude-thread-mpz7vl","epoch":"1797068099","kind":"note","msg":"alloc E195 (docker pull khong thu lai, Docker Hub 502)","ts":"2026-12-12T09:34:59Z"}
 {"agent":"claude-thread-mpz7vl","epoch":"1797072489","kind":"note","msg":"alloc E196 (config.json lost update khi engine luu ho so hoc)","ts":"2026-12-12T10:48:09Z"}
 {"agent":"claude-thread-mpz7vl","epoch":"1797081327","kind":"note","msg":"alloc E197 (Tumbleweed metadata loi, tv_pkg thu lai qua sat)","ts":"2026-12-12T13:15:27Z"}
+{"agent":"claude-thread-mpz7vl","epoch":"1797087735","kind":"note","msg":"alloc E198 (E196 CAS hở khe fsync: so trước khi ghi file tạm)","ts":"2026-12-12T15:02:15Z"}

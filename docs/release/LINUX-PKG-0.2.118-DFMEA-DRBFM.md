@@ -159,7 +159,7 @@ ghi một lần; ghi chen một lần ⇒ gộp trên bản mới. N: không có
 
 | DFMEA | S | O | D | RPN |
 |---|---|---|---|---|
-| Ghi chen rơi đúng khoảng giữa lần so cuối và rename (vài µs) | 6 | 1 | 4 | 24 |
+| Ghi chen rơi đúng khoảng giữa lần so cuối và rename (bản đầu tính "vài µs", thật ra gồm cả fsync file tạm ⇒ E198, mục 10) | 6 | 1 | 4 | 24 |
 | Ghi chen liên tục ⇒ hồ sơ học không được lưu lượt này | 2 | 1 | 2 | 4 (giữ trong bộ nhớ, lưu lần sau) |
 
 **DRBFM.** Thay đổi chỉ ở đường lưu hồ sơ học (macOS, Linux IBus/Fcitx5/Wayland). Windows gộp ở khay
@@ -190,3 +190,35 @@ không refresh, không nghỉ).
 | Thời gian thử lại vượt timeout job | 4 | 1 | 2 | 8 |
 
 **DRBFM.** Chỉ đổi script kiểm thử CI; job xanh lần đầu không đổi hành vi (không refresh, không nghỉ).
+
+## 10. E198 — bản sửa E196 còn hở khe fsync
+
+Lộ ra ở chạy thử `release.yml` 48983954206 (`0d310f26`), job `Linux E2E (RHEL 9 / AlmaLinux 9)`:
+`FAIL ghost preview` + `suggest Tab phát→phát triển got="phát"`. Trước đây dạng lỗi này bị xếp vào flake
+E146 và chạy lại; lần này đọc khối `--- textvn.log` trước khi kết luận.
+
+**Nghiệp vụ CF-01 (bổ sung):** bước so "tệp có bị ghi chen không" phải là việc CUỐI CÙNG trước `rename`;
+mọi I/O chậm (ghi file tạm, fsync) phải xong trước đó.
+
+**5 Why.** (1) Vì sao không có ghost/Tab? Bộ gõ không bật gợi ý từ. (2) Vì sao? Cấu hình suggest 71 byte
+không bao giờ được nạp; tệp đi 416 → 496 (hồ sơ học gộp vào bản cũ, mất `"suggest"`). (3) Vì sao vẫn đè
+khi đã có E196? `update_file_cas` so nội dung trước khi `atomic_write` ghi file tạm + fsync; test ghi trong
+lúc fsync thì rename đè mất. (4) Vì sao khe đó lớn? fsync trên đĩa runner bận mất hàng chục ms. (5) Vì sao
+audit E196 bỏ sót? DFMEA E196 mô tả khe là "vài µs giữa lần so cuối và rename", không đọc lại thân
+`atomic_write` để thấy fsync nằm giữa; test E196 chỉ ghi chen trong closure gộp (trước bước so).
+
+**1 How.** `atomic_write_guarded`: ghi + fsync file tạm, rồi mới gọi guard đọc lại và so nội dung, ngay
+trước `rename`; khác ⇒ xoá file tạm, gộp lại trên bản mới (≤ 3 lượt). `atomic_write` gọi cùng hàm với guard
+luôn đúng (không đổi hành vi). Test `e198_ghi_chen_trong_khe_fsync_khong_bi_de` dùng hook chạy sau fsync:
+P: ghi chen trong khe fsync ⇒ kết quả là bản ghi chen + hồ sơ học; N: không ghi chen ⇒ một lượt; B: ghi chen
+mọi lượt ⇒ WouldBlock, giữ bản người khác, không rác file tạm. E2E: `e2e_ibus` kiểm config.json còn
+`suggest` sau pha suggest (cùng kiểu kiểm `highlight` của E196).
+
+| DFMEA | S | O | D | RPN |
+|---|---|---|---|---|
+| Ghi chen rơi giữa lần so cuối và `rename` (một lời gọi hệ thống, không I/O đĩa) | 6 | 1 | 4 | 24 |
+| Ghi chen liên tục ⇒ hồ sơ học bỏ lượt này | 2 | 1 | 2 | 4 (giữ trong bộ nhớ, lưu lần sau) |
+| File tạm sót lại khi guard từ chối | 2 | 1 | 1 | 2 (xoá ở mọi nhánh không rename; test B kiểm) |
+
+**DRBFM.** Chỉ đổi thứ tự trong `atomic_write` (so sau fsync thay vì trước khi ghi) cho đường đọc-gộp-ghi.
+Mọi caller `atomic_write` khác giữ hành vi cũ. Không đổi định dạng tệp; thêm một lần đọc tệp mỗi lượt.
