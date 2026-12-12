@@ -205,6 +205,40 @@ public static class TvKeys {
     [DllImport("advapi32.dll")] static extern IntPtr GetSidSubAuthorityCount(IntPtr sid);
     [DllImport("advapi32.dll")] static extern IntPtr GetSidSubAuthority(IntPtr sid, uint i);
 
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    struct STARTUPINFO { public int cb; public string r, desk, title; public int x, y, w, h, cx, cy, fill, flags; public short show, r2; public IntPtr r3, i, o, e; }
+    [StructLayout(LayoutKind.Sequential)]
+    struct PROCINFO { public IntPtr hp, ht; public int pid, tid; }
+    [StructLayout(LayoutKind.Sequential)]
+    struct TML { public IntPtr sid; public uint attr; }
+    [DllImport("kernel32.dll")] static extern IntPtr GetCurrentProcess();
+    [DllImport("advapi32.dll", SetLastError = true)] static extern bool DuplicateTokenEx(IntPtr t, uint access, IntPtr sa, int imp, int type, out IntPtr nt);
+    [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)] static extern bool ConvertStringSidToSidW(string s, out IntPtr sid);
+    [DllImport("advapi32.dll", SetLastError = true)] static extern bool SetTokenInformation(IntPtr t, int cls, ref TML info, int len);
+    [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)] static extern bool CreateProcessAsUserW(IntPtr t, string app, StringBuilder cmd, IntPtr pa, IntPtr ta, bool inherit, uint flags, IntPtr env, string dir, ref STARTUPINFO si, out PROCINFO pi);
+
+    // HK-04: chay tien trinh voi integrity THAP hon (S-1-16-8192 = medium) tu tien trinh elevated:
+    // nhan doi token cua chinh minh, ha nhan integrity (mau MSDN "low integrity process").
+    // Moi truong (env) ke thua tien trinh test. Tra pid.
+    public static int StartAtIntegrity(string exe, string args, string sidString) {
+        IntPtr tok, dup, sid;
+        if (!OpenProcessToken(GetCurrentProcess(), 0x0002 | 0x0008 | 0x0080 | 0x0001 /*DUPLICATE|QUERY|ADJUST_DEFAULT|ASSIGN_PRIMARY*/, out tok))
+            throw new InvalidOperationException("OpenProcessToken " + Marshal.GetLastWin32Error());
+        if (!DuplicateTokenEx(tok, 0x02000000 /*MAXIMUM_ALLOWED*/, IntPtr.Zero, 2, 1 /*primary*/, out dup))
+            throw new InvalidOperationException("DuplicateTokenEx " + Marshal.GetLastWin32Error());
+        if (!ConvertStringSidToSidW(sidString, out sid)) throw new InvalidOperationException("ConvertStringSidToSid");
+        var tml = new TML { sid = sid, attr = 0x20 /*SE_GROUP_INTEGRITY*/ };
+        if (!SetTokenInformation(dup, 25 /*TokenIntegrityLevel*/, ref tml, Marshal.SizeOf(typeof(TML)) + 12 /*SID*/))
+            throw new InvalidOperationException("SetTokenInformation " + Marshal.GetLastWin32Error());
+        var si = new STARTUPINFO(); si.cb = Marshal.SizeOf(typeof(STARTUPINFO));
+        PROCINFO pi;
+        var cmd = new StringBuilder("\"" + exe + "\"" + (string.IsNullOrEmpty(args) ? "" : " " + args));
+        if (!CreateProcessAsUserW(dup, null, cmd, IntPtr.Zero, IntPtr.Zero, false, 0x00000400 /*CREATE_UNICODE_ENVIRONMENT*/, IntPtr.Zero, null, ref si, out pi))
+            throw new InvalidOperationException("CreateProcessAsUser " + Marshal.GetLastWin32Error());
+        CloseHandle(pi.ht); CloseHandle(pi.hp); CloseHandle(dup); CloseHandle(tok);
+        return pi.pid;
+    }
+
     // HK-04: RID integrity cua tien trinh (0 = khong doc duoc).
     public static int ProcessIntegrity(int pid) {
         IntPtr p = OpenProcess(0x1000 /*QUERY_LIMITED_INFORMATION*/, false, (uint)pid);
@@ -424,6 +458,8 @@ if (-not $ready) { throw 'TextVN tray did not start' }
 
 if ($Hook) {
     $env:TEXTVN_HOOK_E2E_ACCEPT_INJECTED = '1'
+    $hookDiag = Join-Path $env:TEMP 'textvn-hook-e2e.log'
+    Remove-Item $hookDiag -ErrorAction SilentlyContinue
     $script:ownedHook = Start-Process -FilePath $hookExe -WorkingDirectory $Dir -PassThru
     Start-Sleep -Seconds 2
     $script:ownedHook.Refresh()
@@ -667,8 +703,9 @@ if ($Hook) {
     function Open-Editor([string]$mode, [string]$launcher) {
         $before = @(Get-Process -Name 'e2e-editor-x64' -ErrorAction SilentlyContinue | ForEach-Object { $_.Id })
         if ($launcher -eq 'medium') {
-            # HK-04: tien trinh integrity THAP hon (runas /trustlevel:0x20000 = nguoi dung thuong).
-            Start-Process -FilePath 'runas.exe' -ArgumentList @('/trustlevel:0x20000', "`"$editorExe $mode`"") -WindowStyle Hidden | Out-Null
+            # HK-04: tien trinh integrity THAP hon (medium, S-1-16-8192). runas /trustlevel KHONG ha
+            # integrity tren runner (CI vong 3: van 0x3000) - dung token nhan doi + ha nhan.
+            [void][TvKeys]::StartAtIntegrity($editorExe, $mode, 'S-1-16-8192')
         } elseif ($mode) {
             Start-Process -FilePath $editorExe -ArgumentList $mode | Out-Null
         } else {
@@ -805,6 +842,8 @@ if ($Hook) {
 
     # --- [E189] HK-04 integrity: dich THAP hon hook -> van go duoc (khong chan nham) ---
     $app = Open-Editor '' 'medium'
+    $medIl = [TvKeys]::ProcessIntegrity($app.Proc.Id)
+    Record ($medIl -eq 0x2000) 'HK-04 doi chung: editor chay o integrity medium' "IL 0x$('{0:X}' -f $medIl)"
     [TvKeys]::Type('dduocj ')
     Check $app 'HK-04 app integrity thap hon hook van go tieng Viet' (U '\u0111\u01b0\u1ee3c ')
     Close-Editor $app
@@ -815,9 +854,10 @@ if ($Hook) {
         # Dau script da tu choi chay khi co textvn-hook san => moi hook o day la cua phien test.
         Get-Process -Name 'textvn-hook' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
         Start-Sleep -Milliseconds 500
-        Start-Process -FilePath 'runas.exe' -ArgumentList @('/trustlevel:0x20000', "`"$hookExe`"") -WindowStyle Hidden | Out-Null
+        [void][TvKeys]::StartAtIntegrity($hookExe, '', 'S-1-16-8192')
         $medHook = $null
         for ($i = 0; $i -lt 20 -and -not $medHook; $i++) {
+            # (hook medium khoi chay o tren)
             Start-Sleep -Milliseconds 250
             $medHook = Get-Process -Name 'textvn-hook' -ErrorAction SilentlyContinue | Select-Object -First 1
         }
@@ -847,6 +887,10 @@ if ($Hook) {
 }
 
 if ($script:fail -gt 0) {
+    if ($Hook -and (Test-Path $hookDiag)) {
+        Write-Host '--- textvn-hook E2E diag (chi trang thai/ly do, khong ma phim - G8)'
+        Get-Content $hookDiag | Select-Object -Last 150 | Out-Host
+    }
     Write-Host '--- diagnostics'
     & $cli doctor 2>&1 | Out-Host
     if (Test-Path $trace) {

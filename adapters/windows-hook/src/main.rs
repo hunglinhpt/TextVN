@@ -45,6 +45,15 @@ mod hook_app {
     use windows::Win32::UI::Input::KeyboardAndMouse::*;
     use windows::Win32::UI::WindowsAndMessaging::*;
 
+    /// Chỉ ghi khi cờ E2E bật (kiểm nguyên tử trước — đường thường không cấp phát, không khoá).
+    macro_rules! e2e_diag {
+        ($($arg:tt)*) => {
+            if E2E_ACCEPT_INJECTED.load(Ordering::Relaxed) {
+                e2e_diag_write(&format!($($arg)*));
+            }
+        };
+    }
+
     /// Cờ bảo vệ chống đệ quy khi chính TextVN đang gọi `SendInput` (WIN-041).
     static IN_INJECTION: AtomicBool = AtomicBool::new(false);
 
@@ -73,6 +82,9 @@ mod hook_app {
     /// E184-b: tick lúc worker UIA bắt đầu probe hiện tại (0 = rảnh). App treo làm UIA chờ
     /// lâu: khi worker bận quá lâu, probe focus mới chạy ở thread riêng (không xếp hàng sau).
     static PROBE_BUSY_SINCE: AtomicU32 = AtomicU32::new(0);
+    /// Chẩn đoán CHỈ khi cờ E2E bật: `%TEMP%\textvn-hook-e2e.log`, chỉ trạng thái/quyết định
+    /// (thế hệ focus, integrity, lý do cho phím đi nguyên) — KHÔNG mã phím, không chữ (G8).
+    static E2E_DIAG: std::sync::Mutex<Option<std::fs::File>> = std::sync::Mutex::new(None);
     static OWN_INTEGRITY: std::sync::OnceLock<Option<u32>> = std::sync::OnceLock::new();
     /// HK-03 (chỉ CI E2E): sự kiện tên `Local\TextVNHookE2EDropHooks` giả lập Windows gỡ hook.
     const E2E_DROP_EVENT: &str = r"Local\TextVNHookE2EDropHooks";
@@ -228,6 +240,21 @@ mod hook_app {
             None
         };
         LAST_SEEN_INPUT.store(unsafe { GetTickCount() }, Ordering::Release);
+        if E2E_ACCEPT_INJECTED.load(Ordering::Acquire) {
+            if let Some(tmp) = std::env::var_os("TEMP") {
+                let path = std::path::PathBuf::from(tmp).join("textvn-hook-e2e.log");
+                if let Ok(f) = std::fs::OpenOptions::new()
+                    .create(true)
+                    .append(true)
+                    .open(path)
+                {
+                    if let Ok(mut g) = E2E_DIAG.lock() {
+                        *g = Some(f);
+                    }
+                }
+            }
+            e2e_diag!("start own_il={:?}", OWN_INTEGRITY.get());
+        }
 
         HOOK_CTX.with(|cell| {
             if let Some(ctx) = cell.borrow_mut().as_mut() {
@@ -459,9 +486,14 @@ mod hook_app {
                 ctx.engine.reset();
             }
             while let Ok(probe) = ctx.focus_probe_rx.try_recv() {
-                let _ = ctx
-                    .state
-                    .publish_probe(probe.generation, probe.field_role, probe.security);
+                let ok =
+                    ctx.state
+                        .publish_probe(probe.generation, probe.field_role, probe.security);
+                e2e_diag!(
+                    "probe gen={} sec={:?} ok={ok:?}",
+                    probe.generation,
+                    probe.security
+                );
             }
 
             // Cập nhật foreground app nếu cửa sổ đổi (dự phòng: thường WinEvent đã làm
@@ -471,6 +503,7 @@ mod hook_app {
             // HK-04: cửa sổ integrity cao hơn (app quyền quản trị) — UIPI chặn SendInput
             // không báo lỗi; nuốt phím là mất chữ. Phím đi nguyên.
             if !ctx.inject_allowed {
+                e2e_diag!("key pass: integrity");
                 ctx.engine.reset();
                 return;
             }
@@ -491,6 +524,8 @@ mod hook_app {
 
             // Kiểm tra quyết định từ Hook policy thuần
             if ctx.state.decide(event, ctx.appdb.as_ref()) != CallbackDecision::Process {
+                let f = ctx.state.field_context();
+                e2e_diag!("key pass: policy gen={} sec={:?}", f.generation, f.security);
                 return;
             }
 
@@ -567,6 +602,11 @@ mod hook_app {
             );
         }
         let gen = ctx.state.begin_focus(&ctx.current_app_id, 0);
+        e2e_diag!(
+            "focus gen={gen} force={force} app={} inject={}",
+            ctx.current_app_id,
+            ctx.inject_allowed
+        );
         let busy = PROBE_BUSY_SINCE.load(Ordering::Acquire);
         let stuck = busy != 0
             && textvn_win_hook::rules::tick_diff(unsafe { GetTickCount() }, busy)
@@ -694,6 +734,14 @@ mod hook_app {
         };
         IN_INJECTION.store(false, Ordering::Release);
         sent_all
+    }
+
+    fn e2e_diag_write(line: &str) {
+        if let Ok(mut g) = E2E_DIAG.lock() {
+            if let Some(f) = g.as_mut() {
+                let _ = writeln!(f, "{} {line}", unsafe { GetTickCount() });
+            }
+        }
     }
 
     /// HK-01: hook chuột cấp thấp — CHỈ quan sát. Nút bấm xuống (mọi nút, cả vùng

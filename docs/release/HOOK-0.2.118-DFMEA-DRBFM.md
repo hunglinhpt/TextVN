@@ -240,6 +240,9 @@ bao giờ báo thành lỗi glibc. 5 Why: `Exec format error` bị gom vào nhá
 | 3 | như trên | Editor test không nhận chế độ (`wcscmp` với dòng lệnh do trình khởi chạy dựng) — 5 ca HK không kiểm được gì | `wcsstr` + test tự dừng khi tiêu đề không đổi theo chế độ |
 | 3 | như trên | Ca không kết thúc bằng dấu cách để lại từ trong engine sang ca sau (Check xoá ô bằng `WM_SETTEXT`, hook không thấy) | Mọi ca HK kết thúc bằng dấu cách |
 | 3 | như trên | Ca HK-04 quyền cao không chứng minh được thứ tự integrity của runner | Test đọc integrity thật của hook và app, in ra; không đủ thứ tự thì cảnh báo và dựa vào unit `hk04_*` |
-| 4 | CI lần 2 | Ghi ở PR | — |
+| 4 | CI lần 2 (run 48945494312) | 5 ca editor đã chạy đúng chế độ và xanh (HK-02, HK-07, HK-08…); layout US-International không kích hoạt được khi thread chưa có cửa sổ | Kích hoạt layout SAU khi tạo cửa sổ (`KLF_SETFORPROCESS`) |
+| 4 | như trên | `runas /trustlevel:0x20000` không hạ integrity trên runner (vẫn 0x3000) — ca HK-04 "thấp hơn" không thật | Test tạo tiến trình medium bằng token nhân đôi hạ nhãn (`StartAtIntegrity`, mẫu MSDN) + ca đối chứng đòi IL = 0x2000 |
+| 4 | như trên | Từ đầu tiên ở editor đầu tiên vẫn ra nguyên văn | Nhật ký chẩn đoán E2E của hook (chỉ thế hệ focus/lý do, không mã phím — G8) để tìm gốc |
+| 5 | CI lần 3 | Ghi ở PR | — |
 
 Mọi BLOCKER/MAJOR phải đóng trước khi tag; vòng mới chạy sau mỗi commit sửa.

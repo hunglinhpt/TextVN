@@ -96,10 +96,6 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show) {
     else if (cmd && wcsstr(cmd, L"vkprobe")) g_mode = 4;
     if (g_mode == 1) style = WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL;
     if (g_mode == 2) style = WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL | ES_PASSWORD;
-    if (g_mode == 3) {
-        HKL k = LoadKeyboardLayoutW(L"00020409", KLF_ACTIVATE);
-        if (k) ActivateKeyboardLayout(k, 0);
-    }
     ZeroMemory(&wc, sizeof(wc));
     wc.lpfnWndProc = WndProc;
     wc.hInstance = inst;
@@ -116,6 +112,12 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show) {
                            0, 0, 640, 420, w, (HMENU)1, inst, NULL);
     if (!edit) return 1;
     g_main = w;
+    if (g_mode == 3) {
+        /* Kich hoat SAU khi thread co cua so/hang doi input (truoc do ActivateKeyboardLayout
+         * khong co tac dung - CI 0.2.118 vong 3: layout van 04090409). */
+        HKL k = LoadKeyboardLayoutW(L"00020409", KLF_ACTIVATE | KLF_SETFORPROCESS);
+        if (k) ActivateKeyboardLayout(k, KLF_SETFORPROCESS);
+    }
     if (g_mode != 0) {
         wchar_t t[64];
         g_orig = (WNDPROC)SetWindowLongPtrW(edit, GWLP_WNDPROC, (LONG_PTR)EditProc);
