@@ -246,6 +246,32 @@ impl CtrlShiftTap {
         }
     }
 
+    /// E200: như [`CtrlShiftTap::step`] nhưng trước hết đối chiếu với trạng thái THẬT của phím
+    /// (`ctrl_held`/`shift_held` = đang giữ TRƯỚC sự kiện này; trong LL hook `GetAsyncKeyState` chưa
+    /// cập nhật cho sự kiện hiện tại). Windows bỏ qua LL hook khi callback quá `LowLevelHooksTimeout`
+    /// ⇒ có thể lỡ một lần NHẢ; cờ Ctrl/Shift kẹt khiến lần tap kế tiếp bị nuốt (E2E hook windows-2025:
+    /// Ctrl+Shift → VN mất đúng một lần rồi tự hết). Modifier không còn được giữ ⇒ xoá cờ kẹt.
+    pub fn step_synced(
+        &mut self,
+        is_ctrl: bool,
+        is_shift: bool,
+        is_down: bool,
+        ctrl_held: bool,
+        shift_held: bool,
+    ) -> bool {
+        let stale = (self.ctrl && !ctrl_held) || (self.shift && !shift_held);
+        if self.ctrl && !ctrl_held {
+            self.ctrl = false;
+        }
+        if self.shift && !shift_held {
+            self.shift = false;
+        }
+        if stale && !self.ctrl && !self.shift {
+            self.other = false;
+        }
+        self.step(is_ctrl, is_shift, is_down)
+    }
+
     /// Một sự kiện phím; trả `true` khi vừa hoàn tất một lần tap hợp lệ.
     pub fn step(&mut self, is_ctrl: bool, is_shift: bool, is_down: bool) -> bool {
         if is_down {
@@ -906,6 +932,63 @@ mod tests {
         assert!(include_str!("../../cli/src/register.rs").contains(&format!(
             "pub const PORTABLE_TSF_COPY_DIR: &str = \"{PORTABLE_TSF_COPY_DIR}\";"
         )));
+    }
+
+    /// E200 (P/N/B): lỡ một sự kiện NHẢ (Windows bỏ qua LL hook quá hạn) không được nuốt lần tap sau.
+    #[test]
+    fn e200_lo_su_kien_nha_khong_nuot_tap_sau() {
+        // Tái hiện lỗi với `step` cũ: tap 1 lỡ Ctrl up ⇒ gõ "as " ⇒ tap 2 KHÔNG đổi chế độ.
+        let mut old = CtrlShiftTap::default();
+        old.step(true, false, true);
+        old.step(false, true, true);
+        assert!(old.step(false, true, false), "tap 1");
+        // (Ctrl up bị Windows bỏ qua)
+        for _ in 0..3 {
+            old.step(false, false, true);
+            old.step(false, false, false);
+        }
+        old.step(true, false, true);
+        old.step(false, true, true);
+        assert!(!old.step(false, true, false), "lỗi gốc: tap 2 bị nuốt");
+
+        // Dương: cùng chuỗi với `step_synced` + trạng thái thật ⇒ tap 2 vẫn đổi chế độ.
+        let mut t = CtrlShiftTap::default();
+        assert!(!t.step_synced(true, false, true, false, false)); // Ctrl down
+        assert!(!t.step_synced(false, true, true, true, false)); // Shift down
+        assert!(t.step_synced(false, true, false, true, true)); // Shift up -> tap 1
+                                                                // Ctrl up bị bỏ qua; phím thật đã nhả.
+        for _ in 0..3 {
+            assert!(!t.step_synced(false, false, true, false, false));
+            assert!(!t.step_synced(false, false, false, false, false));
+        }
+        assert!(!t.step_synced(true, false, true, false, false)); // Ctrl down
+        assert!(!t.step_synced(false, true, true, true, false)); // Shift down
+        assert!(
+            t.step_synced(false, true, false, true, true),
+            "tap 2 phải đổi chế độ"
+        );
+        assert!(!t.step_synced(true, false, false, true, false)); // Ctrl up: không tap lần hai
+
+        // Âm: Ctrl+Shift+S với trạng thái thật khớp ⇒ không phải tap.
+        let mut n = CtrlShiftTap::default();
+        n.step_synced(true, false, true, false, false);
+        n.step_synced(false, true, true, true, false);
+        n.step_synced(false, false, true, true, true);
+        assert!(!n.step_synced(false, true, false, true, true));
+        assert!(!n.step_synced(true, false, false, true, false));
+
+        // Biên: lỡ Shift up giữa chừng khi CTRL VẪN GIỮ thật ⇒ chỉ xoá cờ Shift, giữ cờ "phím khác"
+        // (đang trong cùng một tổ hợp Ctrl+phím) ⇒ không tạo tap giả.
+        let mut b = CtrlShiftTap::default();
+        b.step_synced(true, false, true, false, false); // Ctrl down
+        b.step_synced(false, true, true, true, false); // Shift down
+        b.step_synced(false, false, true, true, true); // S down (Ctrl+Shift+S)
+                                                       // Shift up bị bỏ qua; Ctrl vẫn giữ.
+        assert!(!b.step_synced(false, true, true, true, false)); // Shift down lại
+        assert!(
+            !b.step_synced(false, true, false, true, true),
+            "không tap giả trong Ctrl+S"
+        );
     }
 
     /// E184: gõ chữ rồi bấm Ctrl+Shift lần đầu phải đổi chế độ; Ctrl+Shift+phím khác thì không.

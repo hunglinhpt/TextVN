@@ -106,9 +106,14 @@ unsafe extern "system" fn tray_ll_keyboard_proc(
     let is_ctrl = matches!(vk, 0x11 | 0xA2 | 0xA3);
     let is_shift = matches!(vk, 0x10 | 0xA0 | 0xA1);
 
+    // E200: trạng thái THẬT trước sự kiện này (LL hook được gọi trước khi async state cập nhật) —
+    // xoá cờ Ctrl/Shift kẹt khi Windows từng bỏ qua callback của một lần nhả.
+    use windows::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState;
+    let ctrl_held = (GetAsyncKeyState(0x11) as u16 & 0x8000) != 0;
+    let shift_held = (GetAsyncKeyState(0x10) as u16 & 0x8000) != 0;
     let fire = HOTKEY_TAP
         .lock()
-        .map(|mut t| t.step(is_ctrl, is_shift, is_down))
+        .map(|mut t| t.step_synced(is_ctrl, is_shift, is_down, ctrl_held, shift_held))
         .unwrap_or(false);
     if fire && textvn_tray::try_claim_global_toggle() {
         let raw_hwnd = textvn_tray::TRAY_HWND.load(Ordering::Acquire);
@@ -123,6 +128,41 @@ unsafe extern "system" fn tray_ll_keyboard_proc(
     }
 
     CallNextHookEx(None, code, wparam, lparam)
+}
+
+/// E200: luồng riêng cho bộ dò Ctrl+Shift (WH_KEYBOARD_LL). Callback chỉ chạy máy trạng thái + PostMessage
+/// nên luôn trả kịp; luồng UI bận cũng không làm Windows bỏ qua sự kiện. Trả (thread id, handle) để dọn dẹp.
+#[cfg(windows)]
+fn spawn_ll_hook_thread() -> Option<(u32, std::thread::JoinHandle<()>)> {
+    let (tx, rx) = std::sync::mpsc::channel::<Option<u32>>();
+    let join = std::thread::Builder::new()
+        .name("textvn-ctrl-shift".into())
+        .spawn(move || unsafe {
+            let hook = SetWindowsHookExW(WH_KEYBOARD_LL, Some(tray_ll_keyboard_proc), None, 0);
+            let hook = match hook {
+                Ok(h) => h,
+                Err(e) => {
+                    eprintln!("TextVN: WH_KEYBOARD_LL hotkey detector unavailable: {e}");
+                    let _ = tx.send(None);
+                    return;
+                }
+            };
+            let _ = tx.send(Some(GetCurrentThreadId()));
+            let mut msg = MSG::default();
+            while GetMessageW(&mut msg, None, 0, 0).0 > 0 {
+                let _ = TranslateMessage(&msg);
+                DispatchMessageW(&msg);
+            }
+            let _ = UnhookWindowsHookEx(hook);
+        })
+        .ok()?;
+    match rx.recv() {
+        Ok(Some(tid)) => Some((tid, join)),
+        _ => {
+            let _ = join.join();
+            None
+        }
+    }
 }
 
 struct TrayApp {
@@ -1453,11 +1493,10 @@ fn run_tray_app() {
     // LL hook chỉ quan sát Ctrl+Shift tap (không ăn phím, không inject) — cài
     // trước vòng lặp, gỡ trong dọn dẹp. Thất bại (hiếm) → Ctrl+Shift vẫn hoạt
     // động qua đường TIP in-process khi TextVN là bộ gõ active.
-    let ll_hook =
-        unsafe { SetWindowsHookExW(WH_KEYBOARD_LL, Some(tray_ll_keyboard_proc), None, 0) };
-    if let Err(e) = &ll_hook {
-        eprintln!("TextVN: WH_KEYBOARD_LL hotkey detector unavailable: {e}");
-    }
+    // E200: LL hook chạy trên LUỒNG RIÊNG chỉ bơm message cho nó. Trên luồng UI, mỗi lần đổi chế độ
+    // (ghi state.json, phát IPC, Shell_NotifyIcon) có thể chặn quá `LowLevelHooksTimeout` ⇒ Windows bỏ
+    // qua callback của phím kế tiếp (lần nhả Ctrl) ⇒ lần Ctrl+Shift sau bị nuốt.
+    let ll_hook_thread = spawn_ll_hook_thread();
 
     // GetMessageW trả -1 khi lỗi — `.as_bool()` vẫn true → loop dispatch MSG
     // rác vô hạn (review R3 minor 5). Chuẩn: r <= 0 (−1 lỗi, 0 WM_QUIT) thoát.
@@ -1492,8 +1531,9 @@ fn run_tray_app() {
     }
 
     // 6. Dọn dẹp trước khi thoát
-    if let Ok(h) = ll_hook {
-        let _ = unsafe { UnhookWindowsHookEx(h) };
+    if let Some((tid, join)) = ll_hook_thread {
+        let _ = unsafe { PostThreadMessageW(tid, WM_QUIT, WPARAM(0), LPARAM(0)) };
+        let _ = join.join();
     }
     let nid = NOTIFYICONDATAW {
         cbSize: std::mem::size_of::<NOTIFYICONDATAW>() as u32,

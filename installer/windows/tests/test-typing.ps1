@@ -668,7 +668,8 @@ foreach ($a in $apps) {
         Check $app $c.name $c.want
     }
 
-    # Ctrl+Shift: tat tieng Viet roi bat lai.
+    # Ctrl+Shift: tat tieng Viet roi bat lai. E200: lan bam thu hai ngay sau mot lan doi che do
+    # khong duoc bi nuot (bo do tap cua khay tung lo su kien nha Ctrl khi luong UI ban).
     [TvKeys]::CtrlShiftTap()
     [TvKeys]::Type('as ')
     Check $app 'Ctrl+Shift -> EN' 'as '
