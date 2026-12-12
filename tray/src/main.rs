@@ -84,11 +84,8 @@ const TIMER_TRAY_RETRY: usize = 1;
 // của TIP được khoá bằng `try_claim_global_toggle()` (E11): nguồn sau trong
 // 250ms bị bỏ qua, cả hai nguồn tính cùng giá trị từ cùng state nền.
 #[cfg(windows)]
-static HOTKEY_CTRL_DOWN: AtomicBool = AtomicBool::new(false);
-#[cfg(windows)]
-static HOTKEY_SHIFT_DOWN: AtomicBool = AtomicBool::new(false);
-#[cfg(windows)]
-static HOTKEY_OTHER_KEY_DOWN: AtomicBool = AtomicBool::new(false);
+static HOTKEY_TAP: std::sync::Mutex<textvn_tray::CtrlShiftTap> =
+    std::sync::Mutex::new(textvn_tray::CtrlShiftTap::new());
 
 #[cfg(windows)]
 unsafe extern "system" fn tray_ll_keyboard_proc(
@@ -109,40 +106,19 @@ unsafe extern "system" fn tray_ll_keyboard_proc(
     let is_ctrl = matches!(vk, 0x11 | 0xA2 | 0xA3);
     let is_shift = matches!(vk, 0x10 | 0xA0 | 0xA1);
 
-    if is_down && is_ctrl {
-        HOTKEY_CTRL_DOWN.store(true, Ordering::Release);
-    } else if is_down && is_shift {
-        HOTKEY_SHIFT_DOWN.store(true, Ordering::Release);
-    } else if is_down {
-        HOTKEY_OTHER_KEY_DOWN.store(true, Ordering::Release);
-    } else if is_up && (is_ctrl || is_shift) {
-        if HOTKEY_CTRL_DOWN.load(Ordering::Acquire)
-            && HOTKEY_SHIFT_DOWN.load(Ordering::Acquire)
-            && !HOTKEY_OTHER_KEY_DOWN.load(Ordering::Acquire)
-            && textvn_tray::try_claim_global_toggle()
-        {
-            let raw_hwnd = textvn_tray::TRAY_HWND.load(Ordering::Acquire);
-            if raw_hwnd != 0 {
-                let _ = PostMessageW(
-                    Some(HWND(raw_hwnd as *mut _)),
-                    textvn_tray::WM_TOGGLE_HOTKEY,
-                    WPARAM(0),
-                    LPARAM(0),
-                );
-            }
-            // Nuốt LẦN NHẢ CÙNG LÚC của cặp modifier còn lại khỏi bộ đếm "phím
-            // khác" — không ăn phím, mọi event vẫn đi tiếp cho app.
-            HOTKEY_OTHER_KEY_DOWN.store(true, Ordering::Release);
-        }
-
-        if is_ctrl {
-            HOTKEY_CTRL_DOWN.store(false, Ordering::Release);
-        }
-        if is_shift {
-            HOTKEY_SHIFT_DOWN.store(false, Ordering::Release);
-        }
-        if !HOTKEY_CTRL_DOWN.load(Ordering::Acquire) && !HOTKEY_SHIFT_DOWN.load(Ordering::Acquire) {
-            HOTKEY_OTHER_KEY_DOWN.store(false, Ordering::Release);
+    let fire = HOTKEY_TAP
+        .lock()
+        .map(|mut t| t.step(is_ctrl, is_shift, is_down))
+        .unwrap_or(false);
+    if fire && textvn_tray::try_claim_global_toggle() {
+        let raw_hwnd = textvn_tray::TRAY_HWND.load(Ordering::Acquire);
+        if raw_hwnd != 0 {
+            let _ = PostMessageW(
+                Some(HWND(raw_hwnd as *mut _)),
+                textvn_tray::WM_TOGGLE_HOTKEY,
+                WPARAM(0),
+                LPARAM(0),
+            );
         }
     }
 

@@ -224,6 +224,65 @@ pub fn is_trusted_machine_install(exe: &str, roots: &[String]) -> bool {
             .contains("\\windowsapps\\")
 }
 
+/// Máy trạng thái thuần của bộ dò tap `Ctrl + Shift` trong tray (UniKey: nhấn rồi nhả cặp
+/// modifier, không kèm phím khác). E184: bản cũ chỉ xoá cờ "phím khác" khi nhả HẾT
+/// Ctrl/Shift, nên gõ chữ (không giữ modifier) rồi bấm Ctrl+Shift lần ĐẦU không đổi chế độ —
+/// lộ ra khi hook gõ thay TSF (TSF tự bắt tổ hợp trong TIP nên che lỗi này). Nay mở một
+/// tổ hợp mới (Ctrl/Shift nhấn khi chưa giữ cái nào) thì xoá cờ.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct CtrlShiftTap {
+    ctrl: bool,
+    shift: bool,
+    other: bool,
+}
+
+impl CtrlShiftTap {
+    /// Trạng thái sạch (dùng cho `static`).
+    pub const fn new() -> Self {
+        Self {
+            ctrl: false,
+            shift: false,
+            other: false,
+        }
+    }
+
+    /// Một sự kiện phím; trả `true` khi vừa hoàn tất một lần tap hợp lệ.
+    pub fn step(&mut self, is_ctrl: bool, is_shift: bool, is_down: bool) -> bool {
+        if is_down {
+            if is_ctrl || is_shift {
+                if !self.ctrl && !self.shift {
+                    self.other = false;
+                }
+                if is_ctrl {
+                    self.ctrl = true;
+                } else {
+                    self.shift = true;
+                }
+            } else {
+                self.other = true;
+            }
+            return false;
+        }
+        if !(is_ctrl || is_shift) {
+            return false;
+        }
+        let fire = self.ctrl && self.shift && !self.other;
+        if fire {
+            // Lần nhả còn lại của cặp không được tính là tap thứ hai.
+            self.other = true;
+        }
+        if is_ctrl {
+            self.ctrl = false;
+        } else {
+            self.shift = false;
+        }
+        if !self.ctrl && !self.shift {
+            self.other = false;
+        }
+        fire
+    }
+}
+
 /// E184: thư mục bản chép DLL TSF của portable dưới Program Files — khớp
 /// `PORTABLE_TSF_COPY_DIR` của CLI (`cli/src/register.rs`).
 pub const PORTABLE_TSF_COPY_DIR: &str = "TextVN-PortableTSF";
@@ -847,5 +906,32 @@ mod tests {
         assert!(include_str!("../../cli/src/register.rs").contains(&format!(
             "pub const PORTABLE_TSF_COPY_DIR: &str = \"{PORTABLE_TSF_COPY_DIR}\";"
         )));
+    }
+
+    /// E184: gõ chữ rồi bấm Ctrl+Shift lần đầu phải đổi chế độ; Ctrl+Shift+phím khác thì không.
+    #[test]
+    fn e184_ctrl_shift_tap_after_typing() {
+        let mut t = CtrlShiftTap::default();
+        // gõ "as" (không giữ modifier)
+        for _ in 0..2 {
+            assert!(!t.step(false, false, true));
+            assert!(!t.step(false, false, false));
+        }
+        assert!(!t.step(true, false, true)); // Ctrl down
+        assert!(!t.step(false, true, true)); // Shift down
+        assert!(t.step(false, true, false)); // Shift up -> tap
+        assert!(!t.step(true, false, false)); // Ctrl up: không tap lần hai
+                                              // Ctrl+Shift+S: không phải tap
+        t.step(true, false, true);
+        t.step(false, true, true);
+        t.step(false, false, true);
+        assert!(!t.step(false, true, false));
+        assert!(!t.step(true, false, false));
+        // giữ Ctrl (auto-repeat) rồi Shift: vẫn là tap
+        t.step(true, false, true);
+        t.step(true, false, true);
+        t.step(false, true, true);
+        assert!(t.step(true, false, false));
+        assert!(!t.step(false, true, false));
     }
 }
