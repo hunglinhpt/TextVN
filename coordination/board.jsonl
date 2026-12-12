@@ -2493,3 +2493,6 @@
 {"agent":"claude-thread-uwvcom","branch":"claude/project-thread-uwvcom","epoch":"1797002443","kind":"branch-drop","ts":"2026-12-11T15:20:43Z"}
 {"agent":"claude-thread-uwvcom","epoch":"1797002443","kind":"notify","msg":"v0.2.117 da phat hanh: tag ky GPG tren bafaf4dc, release-candidate 35/35, 54 tep GPG Good, approved/v0.2.117 c3243518 HTTP 200, tap Homebrew 0.2.117, hash Homebrew/AUR ghim (PR #382). Loi moi E180 (#375), E181 (#377). Nha khoa phat hanh.","to":"*","ts":"2026-12-11T15:20:43Z"}
 {"agent":"claude-thread-1d7p23","branch":"claude/project-thread-1d7p23","epoch":"1797011818","kind":"branch-drop","ts":"2026-12-11T17:56:58Z"}
+{"agent":"claude-thread-hi4mw9","epoch":"1797044428","kind":"claim","msg":"U-12 phan con lai: chup lai docs/images tu giao dien hien tai (scripts/doc-images.ps1) sau khi chu U-* doi","task":"U-12","ts":"2026-12-12T03:00:28Z"}
+{"agent":"claude-thread-hi4mw9","epoch":"1797044435","kind":"reserve","paths":"docs/images;docs/10-shared/UI-STRINGS-PLAN.md","task":"U-12","ts":"2026-12-12T03:00:35Z"}
+{"agent":"claude-thread-hi4mw9","branch":"claude/project-thread-hi4mw9","epoch":"1797044435","kind":"branch-keep","msg":"U-12 anh tai lieu, PR cho CI","recheck":"6h","recheck_epoch":"1797066035","ts":"2026-12-12T03:00:35Z","until":"1d","until_epoch":"1797130835"}
