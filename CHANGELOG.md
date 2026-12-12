@@ -50,6 +50,7 @@ Máy Windows không có quyền quản trị (máy công ty) nay gõ được ti
 - Script kiểm thử E2E Linux nay in được nhật ký bộ gõ khi một bước đỏ (trước đây báo `textvn_log_tail: command not found`); gate `apt-retry` kiểm điều này. (E146)
 - Hai test (khay Windows, bộ gõ Wayland) không còn để lại thư mục rỗng trong thư mục tạm sau mỗi lần chạy. (E183, #386)
 - Nghiệp vụ cài đặt Linux IN-01..IN-03 (`packaging/linux/textvn-common.sh`): test đơn vị positive/negative/boundary `unit_e193_pkg_fit` và E2E `scripts/test-linux-wrong-package.sh` chạy `install.sh` thật trong container Alpine, CentOS 7, Debian i386, trên runner macOS (bash 3.2) và Windows (Git Bash). (E193, E194)
+- Mọi bước CI chạy container Docker kéo image có thử lại (5 lần) trước khi chạy, để Docker Hub trả lỗi 502 không làm đỏ cả job; gate `apt-retry` kiểm điều này. (E195, #403)
 
 Chất lượng: tiết kiệm 12,5 % số phím, 40,1 % chữ mờ đúng, Trợ lý phát hiện 98,0 % lỗi mẫu và 0 báo nhầm — không chỉ số nào tụt.
 
@@ -82,6 +83,7 @@ Windows PCs without administrator rights (company PCs) can now type Vietnamese w
 - Linux E2E test scripts now print the input method log when a step fails (it used to say `textvn_log_tail: command not found`); the `apt-retry` gate checks this. (E146)
 - Two tests (Windows tray, Wayland input method) no longer leave an empty folder in the temp directory after each run. (E183, #386)
 - Linux install business rules IN-01..IN-03 (`packaging/linux/textvn-common.sh`): positive/negative/boundary unit test `unit_e193_pkg_fit` and E2E `scripts/test-linux-wrong-package.sh` running the real `install.sh` in Alpine, CentOS 7 and Debian i386 containers, on a macOS runner (bash 3.2) and a Windows runner (Git Bash). (E193, E194)
+- Every CI step that runs a Docker container pulls the image with retries (5 attempts) first, so a Docker Hub 502 no longer fails the whole job; the `apt-retry` gate checks this. (E195, #403)
 
 Quality: 12.5% of keystrokes saved, 40.1% of ghost text correct, the Assistant catches 98.0% of sample mistakes with 0 false alarms — no KPI regressed.
 

@@ -112,3 +112,26 @@ Không dòng nào RPN > 100 hay S ≥ 9 với O ≥ 3.
 | 2 (E2E thật) | Alpine không có bash, môi trường không có mạng tới kho apk | Dùng image chính thức `bash:5.2` (Alpine, musl) — không cần mạng |
 | 2 | Container `i386/debian` có thể báo `uname -m` = i686 (personality linux32) | Script E2E chấp nhận cả hai nhánh, nhánh x86_64 bắt buộc E_OS_32BIT |
 | 3 | Gợi ý tên Debian cho máy aarch64 in "aarch64" thay vì "arm64" | Ánh xạ amd64/arm64, test kiểm chữ `arm64`/`amd64` |
+| 4 (chạy thử `release.yml` 48954028427) | Một job E2E đỏ vì Docker Hub trả 502 khi kéo `ubuntu:22.04` — cùng lớp với container mới của E193 | E195 (dưới đây) |
+
+## 7. E195 — kéo image Docker không thử lại
+
+**5 Why.** (1) Vì sao job đỏ? `docker run` thoát 125 do registry trả 502. (2) Vì sao một lỗi mạng
+làm đỏ cả job? `docker run` tự kéo image và chỉ thử một lần. (3) Vì sao không thử lại? Không bước nào
+kéo image riêng; lớp lỗi mạng CI chỉ được xử lý cho apt/dnf/zypper/cargo (E137, E181, E153).
+(4) Vì sao lớp đó sót Docker? Gate `apt-retry` chỉ quét trình quản lý gói. (5) Vì sao không ai thấy
+sớm? Docker Hub hiếm khi lỗi, và PR này thêm 4 container mới làm tăng xác suất gặp.
+
+**1 How.** `scripts/docker-pull-retry.sh` (5 lần, nghỉ 5/10/20/40 s, timeout 600 s mỗi lần) ngay
+trước mọi `docker run`; gate `apt-retry` → `find_docker_run_without_pull` (test P: `docker run` trần
+có/không thụt lề; N: có pull trong 3 dòng trước, comment, chuỗi trong `echo`; B: cách 3 dòng qua,
+4 dòng đỏ).
+
+| DFMEA | S | O | D | RPN |
+|---|---|---|---|---|
+| Registry lỗi kéo dài > ~75 s (5 lần) vẫn đỏ | 4 | 2 | 1 | 8 |
+| `docker run` mới thêm sau này thiếu pull-retry | 4 | 3 | 1 | 12 (gate bắt) |
+
+**DRBFM.** Thêm một lệnh `docker pull` trước mỗi `docker run`: image đã có trên runner vẫn kéo lại
+để lấy đúng bản mới nhất của tag (giống hành vi trước khi có cache), tốn vài giây; không đổi nội
+dung container.

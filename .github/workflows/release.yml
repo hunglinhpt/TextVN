@@ -376,6 +376,7 @@ jobs:
           CARGO_DIR="${CARGO_HOME:-$HOME/.cargo}"
           HOST_UID="$(id -u)"
           HOST_GID="$(id -g)"
+          bash scripts/docker-pull-retry.sh almalinux:8  # E195
           docker run --rm \
             -v "$PWD:/src" \
             -v "$RUSTUP_DIR:/rustup:ro" \
@@ -401,6 +402,7 @@ jobs:
           CARGO_DIR="${CARGO_HOME:-$HOME/.cargo}"
           HOST_UID="$(id -u)"
           HOST_GID="$(id -g)"
+          bash scripts/docker-pull-retry.sh ubuntu:22.04  # E195
           docker run --rm \
             -v "$PWD:/src" \
             -v "$RUSTUP_DIR:/rustup:ro" \
@@ -474,6 +476,7 @@ jobs:
           CARGO_DIR="${CARGO_HOME:-$HOME/.cargo}"
           HOST_UID="$(id -u)"
           HOST_GID="$(id -g)"
+          bash scripts/docker-pull-retry.sh almalinux:8  # E195
           docker run --rm \
             -v "$PWD:/src" \
             -v "$RUSTUP_DIR:/rustup:ro" \
@@ -499,6 +502,7 @@ jobs:
           CARGO_DIR="${CARGO_HOME:-$HOME/.cargo}"
           HOST_UID="$(id -u)"
           HOST_GID="$(id -g)"
+          bash scripts/docker-pull-retry.sh ubuntu:22.04  # E195
           docker run --rm \
             -v "$PWD:/src" \
             -v "$RUSTUP_DIR:/rustup:ro" \

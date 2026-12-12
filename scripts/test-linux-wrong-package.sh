@@ -42,6 +42,7 @@ containers)
     tarball="$(cd "$(dirname "${2:?thiếu tarball}")" && pwd)/$(basename "$2")"
     ver="$(basename "$tarball" | sed -E 's/^TextVN-([^-]+)-linux-.*/\1/')"
     run_in() { # <image> <platform> <prep>
+        bash "$ROOT/scripts/docker-pull-retry.sh" "$1" "$2" >&2 || echo "rc=pull-failed"
         docker run --rm --platform "$2" -v "$tarball:/pkg.tar.gz:ro" "$1" sh -c "
             $3
             mkdir -p /t && cd /t && tar xzf /pkg.tar.gz && cd TextVN-*/

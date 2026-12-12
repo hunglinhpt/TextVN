@@ -103,6 +103,7 @@ jobs:
           CARGO_DIR="${CARGO_HOME:-$HOME/.cargo}"
           HOST_UID="$(id -u)"
           HOST_GID="$(id -g)"
+          bash scripts/docker-pull-retry.sh almalinux:8  # E195
           docker run --rm \
             -v "$PWD:/src" \
             -v "$RUSTUP_DIR:/rustup:ro" \
@@ -131,6 +132,7 @@ jobs:
           CARGO_DIR="${CARGO_HOME:-$HOME/.cargo}"
           HOST_UID="$(id -u)"
           HOST_GID="$(id -g)"
+          bash scripts/docker-pull-retry.sh ubuntu:22.04  # E195
           docker run --rm \
             -v "$PWD:/src" \
             -v "$RUSTUP_DIR:/rustup:ro" \
@@ -420,6 +422,7 @@ jobs:
           APT_ARCHIVE: ${{ matrix.apt_archive || '' }}
         run: |
           TARBALL_NAME="$(basename "$(ls dist/TextVN-*-linux-*.tar.gz | head -n1)")"
+          bash scripts/docker-pull-retry.sh "$DISTRO_IMAGE"  # E195
           docker run --rm \
             -v "$PWD:/src:ro" \
             -e TARBALL_NAME="$TARBALL_NAME" \

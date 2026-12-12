@@ -110,6 +110,7 @@
 | E192 | project-common-errors | `test:session/src/hook_rules.rs::hk07_unicode_pass_only_for_vietnamese_layout` · `gate:installer/windows/tests/test-typing.ps1` |
 | E193 | project-common-errors | `gate:scripts/test-linux-package.sh` · `gate:scripts/test-linux-wrong-package.sh` |
 | E194 | project-common-errors | `gate:scripts/test-linux-package.sh` |
+| E195 | project-common-errors | `test:xtask/src/hygiene.rs::e195_docker_run_needs_pull_retry` · `gate:scripts/docker-pull-retry.sh` |
 | E183 | project-common-errors | `test:tray/src/ipc_server.rs::toggle_global_responds_with_authoritative_snapshot` · `test:adapters/linux-wayland-im/src/tray.rs::wl2_poll_state_ghi_doc_va_hap_thu` |
 | E170 | project-common-errors | `test:adapters/windows-tsf/src/compose.rs::e170_nhan_dien_o_chromium` · `test:adapters/windows-tsf/src/compose.rs::e170_quyet_dinh_hoan_enter_chromium_pnb` |
 | E173 | project-common-errors | `test:session/tests/pipeline.rs::e173_emoji_inline_reopen_imk_clear_and_wayland_disable` · `test:adapters/linux-wayland-im/tests/apply.rs::e173_wayland_caret_left_after_commit_and_open_browser` |
