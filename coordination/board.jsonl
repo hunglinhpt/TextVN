@@ -2496,3 +2496,4 @@
 {"agent":"claude-thread-hi4mw9","epoch":"1797044428","kind":"claim","msg":"U-12 phan con lai: chup lai docs/images tu giao dien hien tai (scripts/doc-images.ps1) sau khi chu U-* doi","task":"U-12","ts":"2026-12-12T03:00:28Z"}
 {"agent":"claude-thread-hi4mw9","epoch":"1797044435","kind":"reserve","paths":"docs/images;docs/10-shared/UI-STRINGS-PLAN.md","task":"U-12","ts":"2026-12-12T03:00:35Z"}
 {"agent":"claude-thread-hi4mw9","branch":"claude/project-thread-hi4mw9","epoch":"1797044435","kind":"branch-keep","msg":"U-12 anh tai lieu, PR cho CI","recheck":"6h","recheck_epoch":"1797066035","ts":"2026-12-12T03:00:35Z","until":"1d","until_epoch":"1797130835"}
+{"agent":"claude-thread-hi4mw9","commit":"d932fcbf","epoch":"1797044580","kind":"release","msg":"anh go-tat/tu-dien-en chup lai; 6 anh khac da khop giao dien hien tai","status":"done","task":"U-12","ts":"2026-12-12T03:03:00Z"}
