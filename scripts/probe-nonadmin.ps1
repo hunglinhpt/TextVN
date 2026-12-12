@@ -32,7 +32,9 @@ Set-Content C:\tvx\probe.ps1 $probePs
 icacls C:\tvx /grant "Users:(OI)(CI)RX" /T | Out-Null
 
 $pw = 'Tv!' + [guid]::NewGuid().ToString('N').Substring(0,12) + 'aA1'
-net user tvstd $pw /add | Out-Null
+New-LocalUser -Name tvstd -Password (ConvertTo-SecureString $pw -AsPlainText -Force) -PasswordNeverExpires | Out-Null
+Add-LocalGroupMember -Group Users -Member tvstd -ErrorAction SilentlyContinue
+Get-LocalUser tvstd | Format-List Name,Enabled
 $cred = New-Object PSCredential('tvstd', (ConvertTo-SecureString $pw -AsPlainText -Force))
 
 function AsStd($file, $argList, $tag) {
@@ -54,5 +56,6 @@ Write-Host "===== 3. Admin dang ky pham vi may (HKLM) roi user thuong probe lai 
 $pf = 'C:\Program Files\TextVNProbe'; Copy-Item $root $pf -Recurse -Force
 & (Join-Path $pf 'textvn-cli.exe') register --scope machine --dll (Join-Path $pf 'textvn-tsf.dll')
 Write-Host "machine exit=$LASTEXITCODE"
+powershell -NoProfile -ExecutionPolicy Bypass -File C:\tvx\probe.ps1
 AsStd 'powershell.exe' @('-NoProfile','-ExecutionPolicy','Bypass','-File','C:\tvx\probe.ps1') 'std-probe-after-hklm'
 AsStd $cli @('activate') 'std-activate-after-hklm'
