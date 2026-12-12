@@ -156,7 +156,7 @@ unsafe extern "system" fn tray_ll_keyboard_proc(
     // E200 audit (chỉ CI E2E): ghi quyết định của bộ dò cho phím Ctrl/Shift và phím khác KHI đang giữ
     // modifier. Phím khác chỉ ghi "other" — không mã phím, không nội dung (G8).
     if let Some(tx) = TAP_DIAG.get().and_then(|o| o.as_ref()) {
-        if is_ctrl || is_shift || before != textvn_tray::CtrlShiftTap::new() {
+        if is_ctrl || is_shift || before.holds_modifier() {
             let kind = if is_ctrl {
                 "ctrl"
             } else if is_shift {

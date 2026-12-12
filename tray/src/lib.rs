@@ -246,6 +246,11 @@ impl CtrlShiftTap {
         }
     }
 
+    /// Đang ghi nhận Ctrl hoặc Shift được giữ (chẩn đoán E2E: chỉ ghi phím khác khi có modifier).
+    pub fn holds_modifier(&self) -> bool {
+        self.ctrl || self.shift
+    }
+
     /// E200: như [`CtrlShiftTap::step`] nhưng trước hết đối chiếu với trạng thái THẬT của phím
     /// (`ctrl_held`/`shift_held` = đang giữ TRƯỚC sự kiện này; trong LL hook `GetAsyncKeyState` chưa
     /// cập nhật cho sự kiện hiện tại). Windows bỏ qua LL hook khi callback quá `LowLevelHooksTimeout`
