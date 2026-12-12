@@ -248,3 +248,22 @@ chỗ (test tự kiểm là xoá thật sự thất bại, tránh test vô giá 
 | Đổi tên cũng bị chặn (tệp mở không có FILE_SHARE_DELETE) | 4 | 1 | 1 | 4 (báo lỗi rõ, không im lặng) |
 
 **DRBFM.** Chỉ đổi script kiểm thử CI Windows; không đổi bộ cài hay sản phẩm.
+
+## 12. E202 — e2e-desktop: phím đầu đi thô trước khi Fcitx5 nạp addon
+
+**Nghiệp vụ TS-02 (bắt buộc):** kịch bản gõ thật chỉ bắt đầu ca khi đã CHỨNG MINH engine biến đổi phím
+(thăm dò bằng một từ thật), không dựa vào tên IM hay thời gian chờ cố định.
+
+**5 Why.** (1) `dduocj → dddược`? Vài phím đầu đi thô. (2) Vì sao? Engine chưa nhận context. (3) Vì sao?
+Fcitx5 nạp addon textvn lười đúng lúc `-s textvn`, script chạy ca ngay. (4) Vì sao vòng chờ `-n` không đủ?
+Tên IM đổi trước khi addon sẵn sàng. (5) Vì sao hiếm? Chỉ lộ khi runner chậm lúc nạp addon.
+
+**1 How.** `fcitx5_select_textvn_ready`: chọn tới khi `-n` khớp + thăm dò `chaof → chào` (≤ 6 lần) trước ca
+đầu, ở cả 4 nhánh Fcitx5. Không đạt vẫn chạy ca để lỗi thật lộ ra.
+
+| DFMEA | S | O | D | RPN |
+|---|---|---|---|---|
+| Thăm dò che mất lỗi "từ đầu tiên" thật của sản phẩm | 5 | 1 | 3 | 15 (người dùng chọn IM xong mới gõ; E184-b vẫn kiểm từ đầu tiên ở Windows) |
+| Engine không bao giờ sẵn sàng ⇒ thêm ~10 s | 2 | 1 | 1 | 2 |
+
+**DRBFM.** Chỉ đổi script kiểm thử CI Linux; sản phẩm không đổi.

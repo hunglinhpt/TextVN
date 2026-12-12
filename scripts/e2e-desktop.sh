@@ -127,6 +127,26 @@ run_cases() {
 }
 export -f run_cases
 
+# E202: chọn engine textvn rồi CHỜ engine thật sự biến đổi phím trước ca đầu tiên. Fcitx5 nạp addon
+# textvn lười (lúc `-s textvn`), phím gõ ngay sau đó đi thô (ci-linux kde-plasma-wayland PR #410:
+# `dduocj` → `dddược`). Thăm dò bằng một từ (`chaof` → `chào`), tối đa 6 lần; không đạt thì vẫn chạy ca
+# (ca đầu sẽ đỏ kèm bằng chứng), không che lỗi thật.
+fcitx5_select_textvn_ready() {
+    local win="$1" got="" i
+    for i in $(seq 1 10); do
+        fcitx5-remote -s textvn >/dev/null 2>&1 || true
+        [[ "$(fcitx5-remote -n 2>/dev/null)" == textvn ]] && break
+        sleep 0.5
+    done
+    for i in $(seq 1 6); do
+        got="$(type_and_read "$win" chaof)"
+        [[ "$got" == "chào" ]] && break
+        sleep 1
+    done
+    echo "[e2e-desktop:$DE] E202 engine sẵn sàng: thăm dò chaof → '$got' (lần $i)"
+}
+export -f fcitx5_select_textvn_ready
+
 # SF-2: phím chuyển Ctrl+Shift kiểu UniKey (nhấn-thả, X11) — tắt tiếng Việt, gõ thô, bật lại.
 # Hai lần chuyển cách nhau > 250 ms (debounce của textvn-session) để mỗi lần nhấn-thả là một lần chuyển.
 # tap_ctrl_shift: nhấn-thả RIÊNG từng phím (keydown/keyup rõ ràng) — một số compositor/headless
@@ -523,6 +543,7 @@ case "$DE" in
             sleep 3
             fcitx5-remote -s textvn || true
             echo "[e2e-desktop:$DE] fcitx5 IM hiện hành: $(fcitx5-remote -n 2>&1)"
+            fcitx5_select_textvn_ready "-"
             local rc=0
             run_cases "-" || rc=$?
             if [[ $rc -eq 0 ]]; then drive_check || rc=$?; fi
@@ -604,6 +625,7 @@ case "$DE" in
                 sleep 0.5
             done
             echo "[e2e-desktop:$DE] fcitx5 IM hiện hành: $(fcitx5-remote -n 2>&1)"
+            fcitx5_select_textvn_ready "${win:--}"
             local rc=0
             run_cases "$win" || rc=$?
             if [[ $rc -eq 0 ]]; then toggle_case "$win" || rc=$?; fi
@@ -924,6 +946,7 @@ case "$DE" in
             fi
             fcitx5-remote -s textvn >/dev/null 2>&1 || true
             echo "[e2e-desktop:$DE] fcitx5 IM hiện hành: $(fcitx5-remote -n 2>&1)"
+            fcitx5_select_textvn_ready "-"
             local rc=0
             run_cases "-" || rc=$?
             if [[ $rc -eq 0 ]]; then drive_check || rc=$?; fi
@@ -1061,6 +1084,7 @@ case "$DE" in
             fi
             fcitx5-remote -s textvn >/dev/null 2>&1 || true
             echo "[e2e-desktop:$DE] fcitx5 IM hiện hành: $(fcitx5-remote -n 2>&1)"
+            fcitx5_select_textvn_ready "${win:--}"
             local rc=0
             run_cases "$win" || rc=$?
             if [[ $rc -eq 0 ]]; then toggle_case "$win" || rc=$?; fi
