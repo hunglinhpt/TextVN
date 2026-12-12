@@ -198,6 +198,34 @@ public static class TvKeys {
         Thread.Sleep(200);
     }
 
+    [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(uint access, bool inherit, uint pid);
+    [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
+    [DllImport("advapi32.dll")] static extern bool OpenProcessToken(IntPtr p, uint access, out IntPtr t);
+    [DllImport("advapi32.dll")] static extern bool GetTokenInformation(IntPtr t, int cls, IntPtr buf, int len, out int need);
+    [DllImport("advapi32.dll")] static extern IntPtr GetSidSubAuthorityCount(IntPtr sid);
+    [DllImport("advapi32.dll")] static extern IntPtr GetSidSubAuthority(IntPtr sid, uint i);
+
+    // HK-04: RID integrity cua tien trinh (0 = khong doc duoc).
+    public static int ProcessIntegrity(int pid) {
+        IntPtr p = OpenProcess(0x1000 /*QUERY_LIMITED_INFORMATION*/, false, (uint)pid);
+        if (p == IntPtr.Zero) return 0;
+        IntPtr t;
+        int il = 0;
+        if (OpenProcessToken(p, 0x0008 /*TOKEN_QUERY*/, out t)) {
+            IntPtr buf = Marshal.AllocHGlobal(256);
+            int need;
+            if (GetTokenInformation(t, 25 /*TokenIntegrityLevel*/, buf, 256, out need)) {
+                IntPtr sid = Marshal.ReadIntPtr(buf);
+                int n = Marshal.ReadByte(GetSidSubAuthorityCount(sid));
+                if (n > 0) il = Marshal.ReadInt32(GetSidSubAuthority(sid, (uint)(n - 1)));
+            }
+            Marshal.FreeHGlobal(buf);
+            CloseHandle(t);
+        }
+        CloseHandle(p);
+        return il;
+    }
+
     public static string Title(IntPtr h) {
         var sb = new StringBuilder(600);
         GetWindowTextW(h, sb, 600);
@@ -656,8 +684,13 @@ if ($Hook) {
                 if ($edit -ne [IntPtr]::Zero) {
                     $script:ownedEditor = $q
                     $app = @{ Name = "hk-$mode$launcher"; Proc = $q; Main = $q.MainWindowHandle; Edit = $edit }
+                    $title = [TvKeys]::Title($q.MainWindowHandle)
+                    Write-Host "HK editor '$mode' ($launcher): pid $($q.Id) IL=0x$('{0:X}' -f [TvKeys]::ProcessIntegrity($q.Id)) title [$title]"
+                    if ($mode -and $title -eq 'TextVN E2E Editor') { throw "HK: e2e-editor khong nhan che do '$mode' (title [$title])" }
                     Ensure-Focus $app
                     Clear-Verified $app
+                    # Nguoi dung that khong go trong 0,3 s dau sau khi cua so hien: cho probe o nhap.
+                    Start-Sleep -Milliseconds 300
                     return $app
                 }
             }
@@ -747,10 +780,12 @@ if ($Hook) {
     Record ($g -ceq 'dropbox.com') 'HK-02 doi chung: o tu hoan tat that su goi y' "got [$(Codes $g)]"
     [TvKeys]::Type('duowngf ')
     Check $app 'HK-02 dd khi dang co goi y boi den -> d gach (khong ra dd/d+d gach)' (U '\u0111\u01b0\u1eddng ')
-    [TvKeys]::Type('vieetj')
-    Check $app 'HK-02 goi y giua tu (vie -> viet.vn) van ra viet nang' (U 'vi\u1ec7t')
-    [TvKeys]::Type('hello')
-    Check $app 'HK-02 am: chu khong bien doi khong bi chen ky tu dem' 'hello'
+    # Moi ca ket thuc bang dau cach: Check xoa o bang WM_SETTEXT (hook khong thay), tu chua chot
+    # se bi engine noi tiep sang ca sau.
+    [TvKeys]::Type('vieetj ')
+    Check $app 'HK-02 goi y giua tu (vie -> viet.vn) van ra viet nang' (U 'vi\u1ec7t ')
+    [TvKeys]::Type('hello ')
+    Check $app 'HK-02 am: chu khong bien doi khong bi chen ky tu dem' 'hello '
     Close-Editor $app
 
     # --- HK-08 o mat khau: hook khong bao gio bien doi ---
@@ -777,7 +812,8 @@ if ($Hook) {
     # --- HK-04 integrity: hook quyen thuong, app quyen cao -> phim di nguyen, khong mat chu ---
     $hiIl = (whoami /groups) -match 'S-1-16-12288'
     if ($hiIl) {
-        Stop-Process -Id $script:ownedHook.Id -Force -ErrorAction SilentlyContinue
+        # Dau script da tu choi chay khi co textvn-hook san => moi hook o day la cua phien test.
+        Get-Process -Name 'textvn-hook' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
         Start-Sleep -Milliseconds 500
         Start-Process -FilePath 'runas.exe' -ArgumentList @('/trustlevel:0x20000', "`"$hookExe`"") -WindowStyle Hidden | Out-Null
         $medHook = $null
@@ -788,6 +824,8 @@ if ($Hook) {
         if (-not $medHook) { throw 'HK-04: khong chay duoc textvn-hook o integrity thuong' }
         $script:ownedHook = $medHook
         Start-Sleep -Seconds 2
+        $hookIl = [TvKeys]::ProcessIntegrity($medHook.Id)
+        Write-Host "HK-04: textvn-hook pid $($medHook.Id) IL=0x$('{0:X}' -f $hookIl)"
         # Doi chung: hook thuong + app thuong -> co dau (chung minh hook thuong nhan phim test).
         $app = Open-Editor '' 'medium'
         [TvKeys]::Type('dduocj ')
@@ -795,8 +833,13 @@ if ($Hook) {
         Close-Editor $app
         # Ca chinh: app quyen cao (khoi chay tu tien trinh test elevated).
         $app = Open-Editor '' ''
-        [TvKeys]::Type('dduocj Vieetj ')
-        Check $app 'HK-04 app quyen quan tri: phim di nguyen du, khong mat/khong rac' 'dduocj Vieetj '
+        $appIl = [TvKeys]::ProcessIntegrity($app.Proc.Id)
+        if ($hookIl -gt 0 -and $appIl -gt $hookIl) {
+            [TvKeys]::Type('dduocj Vieetj ')
+            Check $app 'HK-04 app quyen quan tri: phim di nguyen du, khong mat/khong rac' 'dduocj Vieetj '
+        } else {
+            Write-Host "::warning title=HK-04::runner khong tao duoc cap integrity hook < app (hook 0x$('{0:X}' -f $hookIl), app 0x$('{0:X}' -f $appIl)) - ca app-quyen-cao chi kiem bang unit hk04_injection_allowed_matrix"
+        }
         Close-Editor $app
     } else {
         Write-Host '::warning title=HK-04::tien trinh test khong elevated - bo ca hook-thuong/app-quyen-cao'

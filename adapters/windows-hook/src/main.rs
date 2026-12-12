@@ -70,6 +70,9 @@ mod hook_app {
     /// HK-03: số lần đã tự cài lại hook (chẩn đoán, không chứa nội dung gõ — G8).
     static REINSTALL_COUNT: AtomicU32 = AtomicU32::new(0);
     /// HK-04: integrity của chính hook (đọc một lần).
+    /// E184-b: tick lúc worker UIA bắt đầu probe hiện tại (0 = rảnh). App treo làm UIA chờ
+    /// lâu: khi worker bận quá lâu, probe focus mới chạy ở thread riêng (không xếp hàng sau).
+    static PROBE_BUSY_SINCE: AtomicU32 = AtomicU32::new(0);
     static OWN_INTEGRITY: std::sync::OnceLock<Option<u32>> = std::sync::OnceLock::new();
     /// HK-03 (chỉ CI E2E): sự kiện tên `Local\TextVNHookE2EDropHooks` giả lập Windows gỡ hook.
     const E2E_DROP_EVENT: &str = r"Local\TextVNHookE2EDropHooks";
@@ -132,6 +135,9 @@ mod hook_app {
         current_hwnd: HWND,
         current_app_id: String,
         focus_probe_tx: Sender<FocusProbe>,
+        /// E184-b: yêu cầu probe gửi cho worker UIA thường trực (COM + IUIAutomation tạo
+        /// MỘT lần) — probe mỗi lần đổi focus chỉ còn GetFocusedElement + IsPassword.
+        probe_req_tx: Sender<u64>,
         focus_probe_rx: Receiver<FocusProbe>,
     }
 
@@ -175,6 +181,11 @@ mod hook_app {
         let appdb = load_default_appdb();
         let state = HookState::new("unknown.exe", 0, HookMode::Always, Duration::ZERO);
         let (focus_probe_tx, focus_probe_rx) = mpsc::channel();
+        let (probe_req_tx, probe_req_rx) = mpsc::channel::<u64>();
+        {
+            let tx = focus_probe_tx.clone();
+            std::thread::spawn(move || run_probe_worker(probe_req_rx, tx));
+        }
 
         HOOK_CTX.with(|cell| {
             *cell.borrow_mut() = Some(GlobalHookContext {
@@ -189,6 +200,7 @@ mod hook_app {
                 current_hwnd: HWND::default(),
                 current_app_id: String::new(),
                 focus_probe_tx,
+                probe_req_tx,
                 focus_probe_rx,
             });
         });
@@ -555,6 +567,14 @@ mod hook_app {
             );
         }
         let gen = ctx.state.begin_focus(&ctx.current_app_id, 0);
+        let busy = PROBE_BUSY_SINCE.load(Ordering::Acquire);
+        let stuck = busy != 0
+            && textvn_win_hook::rules::tick_diff(unsafe { GetTickCount() }, busy)
+                > i64::from(textvn_win_hook::rules::PROBE_WORKER_STUCK_MS);
+        if !stuck && ctx.probe_req_tx.send(gen).is_ok() {
+            return;
+        }
+        // Worker chết (không bao giờ xảy ra bình thường): probe một lần như cũ.
         let tx = ctx.focus_probe_tx.clone();
         std::thread::spawn(move || {
             let (field_role, security) = probe_focused_element();
@@ -931,6 +951,56 @@ mod hook_app {
     fn load_default_appdb() -> Option<AppDb> {
         let default_json = include_str!("../../../data/appdb.default.json");
         AppDb::parse(default_json).ok()
+    }
+
+    /// E184-b: worker UIA thường trực. Chỉ thế hệ focus MỚI NHẤT được probe (dồn yêu cầu):
+    /// đổi focus liên tục không xếp hàng probe cũ. Không tạo được IUIAutomation thì mỗi yêu
+    /// cầu dùng `probe_focused_element` (fail-safe như cũ).
+    fn run_probe_worker(rx: Receiver<u64>, tx: Sender<FocusProbe>) {
+        let com_ok = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) }.is_ok();
+        let automation: Option<IUIAutomation> = if com_ok {
+            unsafe { CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER).ok() }
+        } else {
+            None
+        };
+        while let Ok(mut gen) = rx.recv() {
+            while let Ok(newer) = rx.try_recv() {
+                gen = newer;
+            }
+            PROBE_BUSY_SINCE.store(unsafe { GetTickCount() }.max(1), Ordering::Release);
+            let (field_role, security) = match automation.as_ref() {
+                Some(a) => probe_with(a),
+                None => probe_focused_element(),
+            };
+            PROBE_BUSY_SINCE.store(0, Ordering::Release);
+            if tx
+                .send(FocusProbe {
+                    generation: gen,
+                    field_role,
+                    security,
+                })
+                .is_err()
+            {
+                break;
+            }
+        }
+        drop(automation);
+        if com_ok {
+            unsafe { CoUninitialize() };
+        }
+    }
+
+    fn probe_with(automation: &IUIAutomation) -> (u32, SecurityState) {
+        let r = (|| {
+            let element = unsafe { automation.GetFocusedElement().ok()? };
+            let is_password = unsafe { element.CurrentIsPassword().ok()? }.as_bool();
+            Some(if is_password {
+                (IME_FIELD_BODY, SecurityState::Secure)
+            } else {
+                (IME_FIELD_BODY, SecurityState::NonSecure)
+            })
+        })();
+        r.unwrap_or((IME_FIELD_BODY, SecurityState::Unknown))
     }
 
     /// Query UIA off the keyboard-hook thread. On any COM/UIA failure this

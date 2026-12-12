@@ -197,6 +197,10 @@ pub fn hook_needs_reinstall(
     unseen && settled && gap_ok
 }
 
+/// E184-b: worker UIA bận quá ngưỡng này (ms, app đích treo) thì probe focus mới chạy ở thread
+/// riêng thay vì xếp hàng sau probe treo.
+pub const PROBE_WORKER_STUCK_MS: u32 = 300;
+
 /// HK-01: thông điệp chuột cấp thấp nào làm con trỏ văn bản có thể nhảy (mọi nút bấm xuống,
 /// cả vùng non-client). Di chuột/cuộn KHÔNG đổi con trỏ nên không bỏ từ.
 pub fn mouse_message_resets_word(msg: u32) -> bool {

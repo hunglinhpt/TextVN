@@ -236,6 +236,10 @@ bao giờ báo thành lỗi glibc. 5 Why: `Exec format error` bị gom vào nhá
 | 1 | Đối chiếu danh mục §1 với code hook | 7 lỗi E186–E192 | Sửa + nghiệp vụ HK-01..07 |
 | 2 | Review diff `main.rs` | Báo nhầm watchdog nếu hai đồng hồ lệch vài tick (bỏ từ sai lúc) | Dung sai `HOOK_INPUT_SLACK_MS` = 50 + test biên 50/51 |
 | 2 | Review diff `main.rs` | Tên event E2E viết `\\` trong raw string (event không bao giờ khớp) | Sửa `r"Local\TextVNHookE2EDropHooks"` |
-| 3 | CI Windows 2022/2025 (E2E ma trận) | Ghi ở PR | — |
+| 3 | CI Windows 2022 lần 1 (E2E ma trận, run 48944438927) | Từ đầu tiên ngay sau khi mở cửa sổ mới ra nguyên văn (`vieet`): probe UIA tạo COM + `IUIAutomation` mới mỗi lần đổi focus, chậm vài trăm ms | Worker UIA thường trực (tạo một lần, dồn yêu cầu lấy thế hệ mới nhất); worker bận > `PROBE_WORKER_STUCK_MS` (app treo) thì probe ở thread riêng |
+| 3 | như trên | Editor test không nhận chế độ (`wcscmp` với dòng lệnh do trình khởi chạy dựng) — 5 ca HK không kiểm được gì | `wcsstr` + test tự dừng khi tiêu đề không đổi theo chế độ |
+| 3 | như trên | Ca không kết thúc bằng dấu cách để lại từ trong engine sang ca sau (Check xoá ô bằng `WM_SETTEXT`, hook không thấy) | Mọi ca HK kết thúc bằng dấu cách |
+| 3 | như trên | Ca HK-04 quyền cao không chứng minh được thứ tự integrity của runner | Test đọc integrity thật của hook và app, in ra; không đủ thứ tự thì cảnh báo và dựa vào unit `hk04_*` |
+| 4 | CI lần 2 | Ghi ở PR | — |
 
 Mọi BLOCKER/MAJOR phải đóng trước khi tag; vòng mới chạy sau mỗi commit sửa.

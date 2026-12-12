@@ -89,10 +89,11 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show) {
     MSG msg;
     DWORD style = WS_CHILD | WS_VISIBLE | WS_VSCROLL | ES_MULTILINE | ES_AUTOVSCROLL;
     (void)prev;
-    if (cmd && wcscmp(cmd, L"autocomplete") == 0) g_mode = 1;
-    else if (cmd && wcscmp(cmd, L"password") == 0) g_mode = 2;
-    else if (cmd && wcscmp(cmd, L"usintl") == 0) g_mode = 3;
-    else if (cmd && wcscmp(cmd, L"vkprobe") == 0) g_mode = 4;
+    /* wcsstr: tolerant voi dau cach/ngoac kep ma trinh khoi chay (Start-Process, runas) them vao. */
+    if (cmd && wcsstr(cmd, L"autocomplete")) g_mode = 1;
+    else if (cmd && wcsstr(cmd, L"password")) g_mode = 2;
+    else if (cmd && wcsstr(cmd, L"usintl")) g_mode = 3;
+    else if (cmd && wcsstr(cmd, L"vkprobe")) g_mode = 4;
     if (g_mode == 1) style = WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL;
     if (g_mode == 2) style = WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL | ES_PASSWORD;
     if (g_mode == 3) {
