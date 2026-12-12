@@ -2497,3 +2497,4 @@
 {"agent":"claude-thread-hi4mw9","epoch":"1797044435","kind":"reserve","paths":"docs/images;docs/10-shared/UI-STRINGS-PLAN.md","task":"U-12","ts":"2026-12-12T03:00:35Z"}
 {"agent":"claude-thread-hi4mw9","branch":"claude/project-thread-hi4mw9","epoch":"1797044435","kind":"branch-keep","msg":"U-12 anh tai lieu, PR cho CI","recheck":"6h","recheck_epoch":"1797066035","ts":"2026-12-12T03:00:35Z","until":"1d","until_epoch":"1797130835"}
 {"agent":"claude-thread-hi4mw9","commit":"d932fcbf","epoch":"1797044580","kind":"release","msg":"anh go-tat/tu-dien-en chup lai; 6 anh khac da khop giao dien hien tai","status":"done","task":"U-12","ts":"2026-12-12T03:03:00Z"}
+{"agent":"claude-thread-hi4mw9","epoch":"1797044731","kind":"note","msg":"alloc E183 — test de lai thu muc tam theo pid trong %TEMP% (issue #386)","ts":"2026-12-12T03:05:31Z"}
