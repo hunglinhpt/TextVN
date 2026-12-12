@@ -87,6 +87,39 @@ const TIMER_TRAY_RETRY: usize = 1;
 static HOTKEY_TAP: std::sync::Mutex<textvn_tray::CtrlShiftTap> =
     std::sync::Mutex::new(textvn_tray::CtrlShiftTap::new());
 
+/// E200 audit: kênh ghi chẩn đoán bộ dò Ctrl+Shift — CHỈ khi env `TEXTVN_TRAY_E2E_DIAG=1` (CI E2E); ghi ở
+/// luồng riêng để callback LL không làm I/O. `None` = tắt (đường thường không cấp phát, không khoá).
+#[cfg(windows)]
+static TAP_DIAG: std::sync::OnceLock<Option<std::sync::Mutex<std::sync::mpsc::Sender<String>>>> =
+    std::sync::OnceLock::new();
+
+#[cfg(windows)]
+fn init_tap_diag() {
+    let _ = TAP_DIAG.get_or_init(|| {
+        if std::env::var("TEXTVN_TRAY_E2E_DIAG").ok().as_deref() != Some("1") {
+            return None;
+        }
+        let path = std::env::temp_dir().join("textvn-tray-e2e.log");
+        let (tx, rx) = std::sync::mpsc::channel::<String>();
+        std::thread::Builder::new()
+            .name("textvn-tap-diag".into())
+            .spawn(move || {
+                let Ok(mut f) = std::fs::OpenOptions::new()
+                    .create(true)
+                    .append(true)
+                    .open(&path)
+                else {
+                    return;
+                };
+                for line in rx {
+                    let _ = writeln!(f, "{line}");
+                }
+            })
+            .ok()?;
+        Some(std::sync::Mutex::new(tx))
+    });
+}
+
 #[cfg(windows)]
 unsafe extern "system" fn tray_ll_keyboard_proc(
     code: i32,
@@ -111,11 +144,40 @@ unsafe extern "system" fn tray_ll_keyboard_proc(
     use windows::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState;
     let ctrl_held = (GetAsyncKeyState(0x11) as u16 & 0x8000) != 0;
     let shift_held = (GetAsyncKeyState(0x10) as u16 & 0x8000) != 0;
-    let fire = HOTKEY_TAP
+    let (fire, before, after) = HOTKEY_TAP
         .lock()
-        .map(|mut t| t.step_synced(is_ctrl, is_shift, is_down, ctrl_held, shift_held))
-        .unwrap_or(false);
-    if fire && textvn_tray::try_claim_global_toggle() {
+        .map(|mut t| {
+            let before = *t;
+            let fire = t.step_synced(is_ctrl, is_shift, is_down, ctrl_held, shift_held);
+            (fire, before, *t)
+        })
+        .unwrap_or((false, Default::default(), Default::default()));
+    let claimed = fire && textvn_tray::try_claim_global_toggle();
+    // E200 audit (chỉ CI E2E): ghi quyết định của bộ dò cho phím Ctrl/Shift và phím khác KHI đang giữ
+    // modifier. Phím khác chỉ ghi "other" — không mã phím, không nội dung (G8).
+    if let Some(tx) = TAP_DIAG.get().and_then(|o| o.as_ref()) {
+        if is_ctrl || is_shift || before != textvn_tray::CtrlShiftTap::new() {
+            let kind = if is_ctrl {
+                "ctrl"
+            } else if is_shift {
+                "shift"
+            } else {
+                "other"
+            };
+            let line = format!(
+                "{} {kind} {} inj={} held=c{}s{} before={before:?} after={after:?} fire={fire} claim={claimed}",
+                kbd.time,
+                if is_down { "down" } else { "up" },
+                (kbd.flags.0 & LLKHF_INJECTED.0) != 0,
+                u8::from(ctrl_held),
+                u8::from(shift_held),
+            );
+            if let Ok(tx) = tx.lock() {
+                let _ = tx.send(line);
+            }
+        }
+    }
+    if claimed {
         let raw_hwnd = textvn_tray::TRAY_HWND.load(Ordering::Acquire);
         if raw_hwnd != 0 {
             let _ = PostMessageW(
@@ -134,6 +196,7 @@ unsafe extern "system" fn tray_ll_keyboard_proc(
 /// nên luôn trả kịp; luồng UI bận cũng không làm Windows bỏ qua sự kiện. Trả (thread id, handle) để dọn dẹp.
 #[cfg(windows)]
 fn spawn_ll_hook_thread() -> Option<(u32, std::thread::JoinHandle<()>)> {
+    init_tap_diag();
     let (tx, rx) = std::sync::mpsc::channel::<Option<u32>>();
     let join = std::thread::Builder::new()
         .name("textvn-ctrl-shift".into())

@@ -104,7 +104,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show) {
     wc.lpszClassName = L"TextVNE2EEditor";
     if (!RegisterClassW(&wc)) return 1;
     w = CreateWindowExW(0, wc.lpszClassName, L"TextVN E2E Editor",
-                        WS_OVERLAPPEDWINDOW | WS_VISIBLE,
+                        WS_OVERLAPPEDWINDOW, /* E201: hien SAU khi dat tieu de che do */
                         CW_USEDEFAULT, CW_USEDEFAULT, 640, 420,
                         NULL, NULL, inst, NULL);
     if (!w) return 1;
@@ -126,6 +126,9 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show) {
         SetWindowTextW(w, t);
         if (g_mode == 2 || g_mode == 4) update_title(edit);
     }
+    /* E201: chi hien cua so khi tieu de da mang che do - test thay MainWindowHandle (can visible)
+     * thi doc tieu de ngay; truoc day nap layout US-Intl cham lam test doc thay tieu de mac dinh. */
+    ShowWindow(w, SW_SHOW);
     SetFocus(edit);
     while (GetMessageW(&msg, NULL, 0, 0) > 0) {
         TranslateMessage(&msg);

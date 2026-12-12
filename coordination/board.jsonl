@@ -2519,3 +2519,4 @@
 {"agent":"claude-thread-mpz7vl","epoch":"1797087735","kind":"note","msg":"alloc E198 (E196 CAS hở khe fsync: so trước khi ghi file tạm)","ts":"2026-12-12T15:02:15Z"}
 {"agent":"claude-thread-mpz7vl","epoch":"1797088813","kind":"note","msg":"alloc E199 (ARM-W5b dot bien: DLL dang bi nap khong xoa duoc, khoi phuc do)","ts":"2026-12-12T15:20:13Z"}
 {"agent":"claude-thread-mpz7vl","epoch":"1797089589","kind":"note","msg":"alloc E200 (tray Ctrl+Shift tap mat 1 lan: LL hook tren luong UI bi bo qua khi qua han)","ts":"2026-12-12T15:33:09Z"}
+{"agent":"claude-thread-mpz7vl","epoch":"1797091537","kind":"note","msg":"alloc E201 (e2e-editor hien cua so truoc khi dat tieu de che do usintl)","ts":"2026-12-12T16:05:37Z"}
