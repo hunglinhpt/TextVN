@@ -126,6 +126,9 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show) {
         SetWindowTextW(w, t);
         if (g_mode == 2 || g_mode == 4) update_title(edit);
     }
+    /* E201: cua so PHAI hien truoc khi kich hoat layout (an roi moi hien thi Windows dua thread ve
+     * layout chung khi cua so len foreground - CI run 48995445780: tieu de F0010409 nhung phim chet
+     * khong chay). Vi vay tieu de che do co the den SAU khi cua so hien: test-typing cho tieu de. */
     SetFocus(edit);
     while (GetMessageW(&msg, NULL, 0, 0) > 0) {
         TranslateMessage(&msg);

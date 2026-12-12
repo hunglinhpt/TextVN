@@ -222,6 +222,29 @@ probe sai. 1 How: probe tại `EVENT_SYSTEM_FOREGROUND`/`EVENT_OBJECT_FOCUS`, E2
 nhả hết modifier ⇒ gõ chữ đặt cờ ⇒ Ctrl+Shift sau đó bị coi là tổ hợp. 1 How: `CtrlShiftTap` thuần
 (`e184_ctrl_shift_tap_after_typing`), E2E Ctrl+Shift sau khi gõ ở mọi app.
 
+### E200 — Ctrl+Shift bị bỏ qua một lần (lộ ra ở E2E 2c, PR #410)
+
+**Nghiệp vụ HK-08b (bắt buộc).** Mỗi lần Ctrl+Shift (nhấn rồi nhả cặp, không kèm phím khác) đổi chế độ
+đúng một lần ở mọi app, kể cả khi máy bận hay khay đang cập nhật; lỡ một sự kiện phím không được làm
+mất lần bấm sau.
+
+**5 Why.** (1) Vì sao `Ctrl+Shift -> VN` vẫn ra `as`? Khay không phát tap. (2) Vì sao? `CtrlShiftTap` còn
+cờ Ctrl từ lần trước + cờ "phím khác" do gõ `as `. (3) Vì sao cờ Ctrl kẹt? Callback LL cho Ctrl up không
+được gọi. (4) Vì sao? LL hook nằm trên luồng UI, luồng UI đang xử lý lần đổi chế độ vừa rồi (state.json,
+IPC, `Shell_NotifyIcon`) ⇒ quá `LowLevelHooksTimeout`, Windows bỏ qua callback. (5) Vì sao chưa thấy?
+Chỉ lộ khi runner/máy chậm; TSF che vì TIP tự bắt tổ hợp trong tiến trình app.
+
+**1 How.** (a) Luồng riêng `textvn-ctrl-shift` chỉ bơm message cho LL hook; callback chỉ chạy máy trạng
+thái + PostMessage. (b) `step_synced` đối chiếu cờ với `GetAsyncKeyState` (trạng thái trước sự kiện,
+theo hợp đồng LL hook) nên cờ kẹt tự xoá. Test `e200_lo_su_kien_nha_khong_nuot_tap_sau`: tái hiện lỗi
+gốc với `step` cũ; P — lỡ Ctrl up rồi gõ chữ, tap sau vẫn đổi; N — Ctrl+Shift+S không phải tap; B — lỡ
+Shift up khi Ctrl vẫn giữ thật trong Ctrl+Shift+S, không tạo tap giả. E2E 2c Ctrl+Shift EN/VN mọi app.
+
+DFMEA: luồng hook không tạo được (S6·O1·D2 — log lỗi, Ctrl+Shift vẫn qua TIP khi TSF active), luồng hook
+chết khi thoát (S2·O1·D2 — WM_QUIT + join), `GetAsyncKeyState` lệch khi app khác inject modifier (S3·O1·D3
+— chỉ XOÁ cờ, không bao giờ tạo tap). DRBFM: đổi luồng chạy bộ dò và thêm đối chiếu trạng thái; máy trạng
+thái và debounce 250 ms giữ nguyên; xác minh `e184_ctrl_shift_tap_after_typing` + `e200_*` + 2c.
+
 ### E185 — Linux tải nhầm kiến trúc
 
 **Nghiệp vụ bắt buộc.** Cài gói sai kiến trúc CPU báo `[E_ARCH_MISMATCH]` kèm tên gói đúng, không
@@ -245,5 +268,6 @@ bao giờ báo thành lỗi glibc. 5 Why: `Exec format error` bị gom vào nhá
 | 4 | như trên | Từ đầu tiên ở editor đầu tiên vẫn ra nguyên văn | Nhật ký chẩn đoán E2E của hook (chỉ thế hệ focus/lý do, không mã phím — G8) để tìm gốc |
 | 5 | CI lần 3 (run 48946584233) | 19/20 ca xanh trên Windows 2022 (cả HK-04 thật: hook IL 0x2000, app IL 0x3000 → phím nguyên văn; HK-06 `'e` → `é`). Ca còn lại: kỳ vọng sai của chính test — `vieet` + Space đúng ra `vieet` (engine trả nguyên văn từ không phải tiếng Việt), nhật ký hook xác nhận không phím nào bị chặn | Đổi ca đối chứng thành `vieetj` → `Việt` (đã kiểm bằng `core::sim`) |
 | 6 | CI lần 4 (head 641d63f) | **21/21 ca HK xanh trên Windows Server 2022 và 2025**, toàn bộ 59 check CI xanh; không còn BLOCKER/MAJOR | Đóng vòng audit |
+| 7 | CI PR #410 (run 48990870808, 48994274117) | E200: Ctrl+Shift mất một lần ở 2c windows-2025; sau bản sửa luồng riêng + `step_synced` vẫn mất một lần (lần đầu ở e2e-editor-x86) — chưa rõ gốc. E201: e2e-editor hiện cửa sổ trước khi đặt tiêu đề chế độ | E200 mở tiếp: chẩn đoán bộ dò của khay (`TEXTVN_TRAY_E2E_DIAG`, G8) để lần đỏ sau kết luận được. E201: test chờ tiêu đề 5 s; thử hiện cửa sổ sau khi đặt tiêu đề làm hỏng HK-06 (Windows đưa thread về layout chung khi cửa sổ lên foreground) ⇒ giữ thứ tự cũ, ghi chú trong editor |
 
 Mọi BLOCKER/MAJOR phải đóng trước khi tag; vòng mới chạy sau mỗi commit sửa.

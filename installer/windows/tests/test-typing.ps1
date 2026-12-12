@@ -448,6 +448,10 @@ if ($Hook) {
     # E184: khong dang ky TSF, khong de tray tu chay hook (test tu chay hook voi co E2E).
     $env:TEXTVN_SKIP_TSF_REGISTRATION = '1'
 }
+# E200 audit: tray ghi quyet dinh cua bo do Ctrl+Shift (chi modifier, khong ma phim - G8).
+$env:TEXTVN_TRAY_E2E_DIAG = '1'
+$trayDiag = Join-Path $env:TEMP 'textvn-tray-e2e.log'
+Remove-Item $trayDiag -ErrorAction SilentlyContinue
 $ownedTray = Start-Process -FilePath $tray -ArgumentList '--autostart' -WorkingDirectory $Dir -WindowStyle Hidden -PassThru
 $ready = $false
 for ($i = 0; $i -lt 30 -and -not $ready; $i++) {
@@ -668,7 +672,8 @@ foreach ($a in $apps) {
         Check $app $c.name $c.want
     }
 
-    # Ctrl+Shift: tat tieng Viet roi bat lai.
+    # Ctrl+Shift: tat tieng Viet roi bat lai. E200: lan bam thu hai ngay sau mot lan doi che do
+    # khong duoc bi nuot (bo do tap cua khay tung lo su kien nha Ctrl khi luong UI ban).
     [TvKeys]::CtrlShiftTap()
     [TvKeys]::Type('as ')
     Check $app 'Ctrl+Shift -> EN' 'as '
@@ -722,6 +727,12 @@ if ($Hook) {
                     $script:ownedEditor = $q
                     $app = @{ Name = "hk-$mode$launcher"; Proc = $q; Main = $q.MainWindowHandle; Edit = $edit }
                     $title = [TvKeys]::Title($q.MainWindowHandle)
+                    # E201: editor dat tieu de che do SAU khi nap layout (US-Intl co the mat vai giay lan dau);
+                    # cho toi 5 s truoc khi ket luan editor khong nhan che do.
+                    for ($t = 0; $mode -and $title -eq 'TextVN E2E Editor' -and $t -lt 50; $t++) {
+                        Start-Sleep -Milliseconds 100
+                        $title = [TvKeys]::Title($q.MainWindowHandle)
+                    }
                     Write-Host "HK editor '$mode' ($launcher): pid $($q.Id) IL=0x$('{0:X}' -f [TvKeys]::ProcessIntegrity($q.Id)) title [$title]"
                     if ($mode -and $title -eq 'TextVN E2E Editor') { throw "HK: e2e-editor khong nhan che do '$mode' (title [$title])" }
                     Ensure-Focus $app
@@ -903,8 +914,14 @@ if ($script:fail -gt 0) {
     throw "$($script:fail) typing case(s) failed"
 }
 Write-Host 'typing: OK'
+$script:typingOk = $true
 
 } finally {
+    if (-not $script:typingOk -and $trayDiag -and (Test-Path $trayDiag)) {
+        Write-Host '--- tray Ctrl+Shift E2E diag (E200: chi Ctrl/Shift va "other" khi dang giu modifier - G8)'
+        Get-Content $trayDiag | Select-Object -Last 200 | Out-Host
+    }
+    Remove-Item Env:TEXTVN_TRAY_E2E_DIAG -ErrorAction SilentlyContinue
     if ($script:ownedHook) {
         Stop-Process -Id $script:ownedHook.Id -Force -ErrorAction SilentlyContinue
     }
@@ -913,7 +930,8 @@ Write-Host 'typing: OK'
     if ($script:ownedEditor) {
         Stop-Process -Id $script:ownedEditor.Id -Force -ErrorAction SilentlyContinue
     }
-    & $tray --stop | Out-Null
+    $stopOut = & $tray --stop 2>&1 | Out-String
+    if ($LASTEXITCODE -ne 0) { Write-Host "WARNING: TextVN --stop that bai:"; Write-Host $stopOut }
     if ($null -ne $stateBackup) {
         # Tray ghi state.json khi doi V/E: chi tra lai sau khi no da thoat.
         for ($i = 0; $i -lt 20 -and (Get-Process -Name TextVN -ErrorAction SilentlyContinue); $i++) {

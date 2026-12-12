@@ -12,6 +12,7 @@ param(
     [Parameter(Mandatory = $true)][string]$Setup
 )
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'lib-dll-swap.ps1')
 $clsid = '{6F2B9C31-8E47-4D2A-9C84-1D5A3E70F9B8}'
 $inproc = "HKLM:\Software\Classes\CLSID\$clsid\InprocServer32"
 $userInproc = "HKCU:\Software\Classes\CLSID\$clsid\InprocServer32"
@@ -177,8 +178,9 @@ if ($env:TEXTVN_TIP_PROBES) {
             & $exe $dll
             $mut = $LASTEXITCODE
         } finally {
-            Remove-Item -LiteralPath $fwd -Force -ErrorAction SilentlyContinue
-            Rename-Item -LiteralPath (Join-Path $app $bakName) -NewName 'textvn-tsf.dll'
+            # E199: tien trinh ARM64 dang chay co the da nap ban dot bien => khong xoa duoc, phai doi di.
+            $movedMut = Restore-SwappedDll -Path $fwd -BackupName $bakName
+            if ($movedMut) { Write-Host "INFO E199 ban dot bien dang bi nap, da doi sang $movedMut" }
         }
         if ($mut -eq 0) { throw 'ARM-W5b mutation: x64 van nap TIP khi forwarder bi thay bang DLL ARM64 - probe vo gia tri' }
         Write-Host "PASS ARM-W5b dot bien: thay forwarder bang DLL ARM64 => probe x64 do (exit $mut)"

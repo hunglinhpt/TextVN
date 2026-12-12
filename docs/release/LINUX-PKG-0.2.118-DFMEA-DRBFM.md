@@ -159,7 +159,7 @@ ghi một lần; ghi chen một lần ⇒ gộp trên bản mới. N: không có
 
 | DFMEA | S | O | D | RPN |
 |---|---|---|---|---|
-| Ghi chen rơi đúng khoảng giữa lần so cuối và rename (vài µs) | 6 | 1 | 4 | 24 |
+| Ghi chen rơi đúng khoảng giữa lần so cuối và rename (bản đầu tính "vài µs", thật ra gồm cả fsync file tạm ⇒ E198, mục 10) | 6 | 1 | 4 | 24 |
 | Ghi chen liên tục ⇒ hồ sơ học không được lưu lượt này | 2 | 1 | 2 | 4 (giữ trong bộ nhớ, lưu lần sau) |
 
 **DRBFM.** Thay đổi chỉ ở đường lưu hồ sơ học (macOS, Linux IBus/Fcitx5/Wayland). Windows gộp ở khay
@@ -190,3 +190,80 @@ không refresh, không nghỉ).
 | Thời gian thử lại vượt timeout job | 4 | 1 | 2 | 8 |
 
 **DRBFM.** Chỉ đổi script kiểm thử CI; job xanh lần đầu không đổi hành vi (không refresh, không nghỉ).
+
+## 10. E198 — bản sửa E196 còn hở khe fsync
+
+Lộ ra ở chạy thử `release.yml` 48983954206 (`0d310f26`), job `Linux E2E (RHEL 9 / AlmaLinux 9)`:
+`FAIL ghost preview` + `suggest Tab phát→phát triển got="phát"`. Trước đây dạng lỗi này bị xếp vào flake
+E146 và chạy lại; lần này đọc khối `--- textvn.log` trước khi kết luận.
+
+**Nghiệp vụ CF-01 (bổ sung):** bước so "tệp có bị ghi chen không" phải là việc CUỐI CÙNG trước `rename`;
+mọi I/O chậm (ghi file tạm, fsync) phải xong trước đó.
+
+**5 Why.** (1) Vì sao không có ghost/Tab? Bộ gõ không bật gợi ý từ. (2) Vì sao? Cấu hình suggest 71 byte
+không bao giờ được nạp; tệp đi 416 → 496 (hồ sơ học gộp vào bản cũ, mất `"suggest"`). (3) Vì sao vẫn đè
+khi đã có E196? `update_file_cas` so nội dung trước khi `atomic_write` ghi file tạm + fsync; test ghi trong
+lúc fsync thì rename đè mất. (4) Vì sao khe đó lớn? fsync trên đĩa runner bận mất hàng chục ms. (5) Vì sao
+audit E196 bỏ sót? DFMEA E196 mô tả khe là "vài µs giữa lần so cuối và rename", không đọc lại thân
+`atomic_write` để thấy fsync nằm giữa; test E196 chỉ ghi chen trong closure gộp (trước bước so).
+
+**1 How.** `atomic_write_guarded`: ghi + fsync file tạm, rồi mới gọi guard đọc lại và so nội dung, ngay
+trước `rename`; khác ⇒ xoá file tạm, gộp lại trên bản mới (≤ 3 lượt). `atomic_write` gọi cùng hàm với guard
+luôn đúng (không đổi hành vi). Test `e198_ghi_chen_trong_khe_fsync_khong_bi_de` dùng hook chạy sau fsync:
+P: ghi chen trong khe fsync ⇒ kết quả là bản ghi chen + hồ sơ học; N: không ghi chen ⇒ một lượt; B: ghi chen
+mọi lượt ⇒ WouldBlock, giữ bản người khác, không rác file tạm. E2E: `e2e_ibus` kiểm config.json còn
+`suggest` sau pha suggest (cùng kiểu kiểm `highlight` của E196).
+
+| DFMEA | S | O | D | RPN |
+|---|---|---|---|---|
+| Ghi chen rơi giữa lần so cuối và `rename` (một lời gọi hệ thống, không I/O đĩa) | 6 | 1 | 4 | 24 |
+| Ghi chen liên tục ⇒ hồ sơ học bỏ lượt này | 2 | 1 | 2 | 4 (giữ trong bộ nhớ, lưu lần sau) |
+| File tạm sót lại khi guard từ chối | 2 | 1 | 1 | 2 (xoá ở mọi nhánh không rename; test B kiểm) |
+
+**DRBFM.** Chỉ đổi thứ tự trong `atomic_write` (so sau fsync thay vì trước khi ghi) cho đường đọc-gộp-ghi.
+Mọi caller `atomic_write` khác giữ hành vi cũ. Không đổi định dạng tệp; thêm một lần đọc tệp mỗi lượt.
+
+## 11. E199 — đột biến ARM-W5b không khôi phục được DLL đang bị nạp (CI Windows ARM64)
+
+Lộ ra ở PR #410 (run 48989163210, `Windows ARM64 native`), không liên quan diff của PR.
+
+**Nghiệp vụ TS-01 (bắt buộc):** mọi bước kiểm thử tráo tệp trong thư mục cài phải khôi phục được bản gốc
+cả khi bản tráo đang bị một tiến trình nạp; lỗi dọn dẹp không được im lặng.
+
+**5 Why.** (1) Vì sao job đỏ? `Rename-Item` bản sao lưu về `textvn-tsf.dll` báo tệp đã tồn tại. (2) Vì sao
+còn tệp? `Remove-Item` bản đột biến thất bại. (3) Vì sao? Bản đột biến (DLL ARM64 đặt ở đường dẫn
+InprocServer32) bị một tiến trình ARM64 đang chạy nạp vì TSF đã bật sau khi cài máy. (4) Vì sao không thấy
+ngay? `-ErrorAction SilentlyContinue` nuốt lỗi xoá. (5) Vì sao trước đây xanh? Phải có tiến trình ARM64 dùng
+TSF lấy focus đúng lúc đột biến (vài trăm ms) — phụ thuộc thời điểm.
+
+**1 How.** `Restore-SwappedDll`: xoá; không được thì đổi tên sang `.e199-<guid>.old` (NTFS cho đổi tên tệp
+đang map, không ai nạp theo tên đó), khôi phục bản thật, kiểm tra tồn tại. Test `test-dll-swap.ps1`: P —
+không bị nạp ⇒ xoá, không còn tệp thừa; B — DLL nạp thật bằng LoadLibrary ⇒ dời sang .old, bản thật về đúng
+chỗ (test tự kiểm là xoá thật sự thất bại, tránh test vô giá trị); N — thiếu bản sao lưu ⇒ lỗi E199, không
+đụng tệp hiện có.
+
+| DFMEA | S | O | D | RPN |
+|---|---|---|---|---|
+| Tệp `.old` còn lại trong thư mục cài sau test (đang bị nạp) | 2 | 2 | 2 | 8 (gỡ cài đặt sau đó xoá cả thư mục; chỉ trên runner) |
+| Đổi tên cũng bị chặn (tệp mở không có FILE_SHARE_DELETE) | 4 | 1 | 1 | 4 (báo lỗi rõ, không im lặng) |
+
+**DRBFM.** Chỉ đổi script kiểm thử CI Windows; không đổi bộ cài hay sản phẩm.
+
+## 12. E202 — e2e-desktop: phím đầu đi thô trước khi Fcitx5 nạp addon
+
+**Nghiệp vụ TS-02 (bắt buộc):** kịch bản gõ thật chỉ bắt đầu ca khi đã CHỨNG MINH engine biến đổi phím
+(thăm dò bằng một từ thật), không dựa vào tên IM hay thời gian chờ cố định.
+
+**5 Why.** (1) `dduocj → dddược`? Vài phím đầu đi thô. (2) Vì sao? Engine chưa nhận context. (3) Vì sao?
+Fcitx5 nạp addon textvn lười đúng lúc `-s textvn`, script chạy ca ngay. (4) Vì sao vòng chờ `-n` không đủ?
+Tên IM đổi trước khi addon sẵn sàng. (5) Vì sao hiếm? Chỉ lộ khi runner chậm lúc nạp addon.
+
+**1 How.** `fcitx5_select_textvn_ready`: chọn tới khi `-n` khớp + thăm dò `chaof → chào` (≤ 6 lần) trước ca
+đầu, ở cả 4 nhánh Fcitx5. Không đạt vẫn chạy ca để lỗi thật lộ ra.
+
+| DFMEA | S | O | D | RPN |
+|---|---|---|---|---|
+| Thăm dò che mất lỗi "từ đầu tiên" thật của sản phẩm | 5 | 1 | 3 | 15 (người dùng chọn IM xong mới gõ; E184-b vẫn kiểm từ đầu tiên ở Windows) |
+| Engine không bao giờ sẵn sàng ⇒ thêm ~10 s | 2 | 1 | 1 | 2 |
+
+**DRBFM.** Chỉ đổi script kiểm thử CI Linux; sản phẩm không đổi.

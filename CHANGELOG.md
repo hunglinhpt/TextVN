@@ -29,6 +29,7 @@ Máy Windows không có quyền quản trị (máy công ty) nay gõ được ti
 
 - Windows, tài khoản không có quyền quản trị (máy công ty): bản giải nén và bản cài cho tài khoản nay gõ được. Windows chỉ nạp bộ gõ TSF đã đăng ký cho cả máy, việc này cần quyền quản trị, nên trước đây TextVN báo "Đăng ký hoàn tất" mà không gõ được chữ nào. Nay khi Windows không nhận TSF: tài khoản không có quyền quản trị được TextVN tự chuyển sang chế độ tương thích (hook bàn phím `textvn-hook.exe`, giống UniKey); tài khoản có quyền quản trị được hỏi UAC một lần, TextVN chép bộ gõ vào `C:\Program Files\TextVN-PortableTSF` rồi dùng TSF (bấm Cancel thì dùng chế độ tương thích). `uninstall.ps1` gỡ cả bản chép này. Bản Windows x64 vì vậy kèm lại `textvn-hook.exe`; bản ARM64 và bản Store vẫn chỉ dùng TSF. (E184, #387)
 - Windows: khi TextVN không phải bộ gõ đang chọn (hoặc đang gõ bằng chế độ tương thích), bấm Ctrl+Shift lần đầu ngay sau khi gõ chữ nay đổi được chế độ; trước đây lần bấm đầu bị bỏ qua. (E184)
+- Windows: Ctrl+Shift không còn thỉnh thoảng bị bỏ qua một lần khi máy đang bận (lần bấm ngay sau một lần đổi chế độ). Bộ dò phím tắt của TextVN nay chạy riêng, không chờ khay cập nhật biểu tượng, và tự đối chiếu với phím đang giữ thật. (E200, #412)
 - Windows, chế độ tương thích (hook bàn phím): sửa các lỗi quen thuộc của bộ gõ dùng hook, mỗi lỗi có kiểm thử gõ thật trên Windows CI:
   - Gõ dở một từ rồi click chuột sang chỗ khác: chữ gõ tiếp là chữ mới, không còn xoá nhầm chữ ở chỗ vừa click. Khoá máy hoặc hộp UAC giữa chừng cũng vậy. (E186, #391; E190, #395)
   - Thanh địa chỉ Chrome/Edge, ô Excel, hộp Run đang hiện gợi ý bôi đen: gõ `dd` ra `đ`, không còn ra `dđ`. (E187, #392)
@@ -40,7 +41,7 @@ Máy Windows không có quyền quản trị (máy công ty) nay gõ được ti
 
 - Linux: `./install.sh` và `./textvn-portable.sh` nay nhận ra thêm các trường hợp gói dựng sẵn không chạy được, báo mã lỗi riêng và chỉ việc cần làm, thay vì một lỗi thư viện khó hiểu: hệ điều hành 32-bit trên máy 64-bit như Raspberry Pi OS 32-bit trên Pi 4/5 (`E_OS_32BIT`), Alpine (`E_LIBC_MUSL`), CentOS/RHEL 7 và Ubuntu 18.04 (`E_GLIBC_TOO_OLD`), tải gói Linux về máy Mac hoặc Windows (`E_WRONG_OS`, ghi tên bộ cài macOS/Windows). Cài trong WSL được cảnh báo rằng TextVN chỉ gõ trong ứng dụng Linux. (E193, #400)
 - Hướng dẫn sử dụng có bảng "Chọn đúng gói" cho Linux: máy nào dùng gói `linux-x86_64`, máy nào dùng `linux-aarch64` (Graviton, Raspberry Pi 4/5), trường hợp nào không có gói. README và hướng dẫn không còn ghi cài bằng AUR, PPA hay gói `.deb`, vì các kênh này chưa phát hành. (E194, #401)
-- macOS và Linux: đổi cài đặt trong bảng điều khiển đúng lúc chuyển sang ô khác không còn bị mất. Khi rời ô, TextVN lưu phần đã học vào cùng tệp cấu hình và trước đây có thể ghi đè thay đổi vừa lưu; nay TextVN đọc lại và giữ thay đổi đó. (E196, #404)
+- macOS và Linux: đổi cài đặt trong bảng điều khiển đúng lúc chuyển sang ô khác không còn bị mất. Khi rời ô, TextVN lưu phần đã học vào cùng tệp cấu hình và trước đây có thể ghi đè thay đổi vừa lưu; nay TextVN đọc lại và giữ thay đổi đó. (E196, #404; E198, #409)
 
 ### Dành cho người phát triển
 
@@ -52,6 +53,7 @@ Máy Windows không có quyền quản trị (máy công ty) nay gõ được ti
 - Hai test (khay Windows, bộ gõ Wayland) không còn để lại thư mục rỗng trong thư mục tạm sau mỗi lần chạy. (E183, #386)
 - Nghiệp vụ cài đặt Linux IN-01..IN-03 (`packaging/linux/textvn-common.sh`): test đơn vị positive/negative/boundary `unit_e193_pkg_fit` và E2E `scripts/test-linux-wrong-package.sh` chạy `install.sh` thật trong container Alpine, CentOS 7, Debian i386, trên runner macOS (bash 3.2) và Windows (Git Bash). (E193, E194)
 - Mọi bước CI chạy container Docker kéo image có thử lại (5 lần) trước khi chạy, để Docker Hub trả lỗi 502 không làm đỏ cả job; gate `apt-retry` kiểm điều này. (E195, #403)
+- Kiểm thử Windows ARM64: bước đột biến ARM-W5b khôi phục được DLL gốc cả khi bản đột biến đang bị một tiến trình nạp (đổi tên thay vì xoá), có test riêng với DLL nạp thật. (E199, #411)
 - Kiểm thử Linux trong container: khi kho openSUSE lỗi tạm thời, bước cài gói nghỉ lâu hơn giữa các lần thử và tải lại danh sách gói trước khi thử lại, rồi in rõ kho nào lỗi. (E197, #407)
 
 Chất lượng: tiết kiệm 12,5 % số phím, 40,1 % chữ mờ đúng, Trợ lý phát hiện 98,0 % lỗi mẫu và 0 báo nhầm — không chỉ số nào tụt.
@@ -64,6 +66,7 @@ Windows PCs without administrator rights (company PCs) can now type Vietnamese w
 
 - Windows, accounts without administrator rights (company PCs): the portable build and the per-user installer now type. Windows only loads TSF input methods registered for the whole machine, which needs administrator rights, so TextVN used to report "Registration complete" and then type nothing. Now, when Windows refuses TSF: accounts without administrator rights are switched to compatibility mode automatically (keyboard hook `textvn-hook.exe`, like UniKey); administrator accounts get one UAC prompt, TextVN copies the input method to `C:\Program Files\TextVN-PortableTSF` and uses TSF (Cancel uses compatibility mode). `uninstall.ps1` removes that copy too. The Windows x64 build therefore ships `textvn-hook.exe` again; the ARM64 and Store builds stay TSF-only. (E184, #387)
 - Windows: when TextVN is not the selected input method (or is typing in compatibility mode), the first Ctrl+Shift press right after typing now switches the mode; the first press used to be ignored. (E184)
+- Windows: Ctrl+Shift is no longer occasionally ignored once while the PC is busy (the press right after a mode change). TextVN's hotkey detector now runs on its own, without waiting for the tray to update its icon, and checks against the keys really held. (E200, #412)
 - Windows, compatibility mode (keyboard hook): fixes the well-known bugs of hook-based input methods, each with a real typing test on Windows CI:
   - Typing half a word, then clicking somewhere else: the next keys start a new word instead of deleting text where you clicked. Same after locking the PC or a UAC prompt. (E186, #391; E190, #395)
   - Chrome/Edge address bar, Excel cells and the Run box showing a highlighted suggestion: `dd` gives `đ`, no longer `dđ`. (E187, #392)
@@ -75,7 +78,7 @@ Windows PCs without administrator rights (company PCs) can now type Vietnamese w
 
 - Linux: `./install.sh` and `./textvn-portable.sh` now detect more cases where the prebuilt package cannot run, with their own error codes and what to do, instead of an obscure library error: a 32-bit OS on a 64-bit machine such as 32-bit Raspberry Pi OS on a Pi 4/5 (`E_OS_32BIT`), Alpine (`E_LIBC_MUSL`), CentOS/RHEL 7 and Ubuntu 18.04 (`E_GLIBC_TOO_OLD`), and the Linux package run on a Mac or Windows PC (`E_WRONG_OS`, naming the macOS/Windows installer). Installing inside WSL warns that TextVN only types in Linux apps. (E193, #400)
 - The user guide has a "Choosing the right package" table for Linux: which machines use `linux-x86_64`, which use `linux-aarch64` (Graviton, Raspberry Pi 4/5), and which cases have no package. README and the guide no longer mention installing from AUR, PPA or a `.deb`, because those channels are not released yet. (E194, #401)
-- macOS and Linux: changing a setting in the control panel right as you move to another field is no longer lost. When leaving a field, TextVN saves what it learned into the same config file and could overwrite the change you had just saved; it now re-reads the file and keeps that change. (E196, #404)
+- macOS and Linux: changing a setting in the control panel right as you move to another field is no longer lost. When leaving a field, TextVN saves what it learned into the same config file and could overwrite the change you had just saved; it now re-reads the file and keeps that change. (E196, #404; E198, #409)
 
 ### For developers
 
@@ -87,6 +90,7 @@ Windows PCs without administrator rights (company PCs) can now type Vietnamese w
 - Two tests (Windows tray, Wayland input method) no longer leave an empty folder in the temp directory after each run. (E183, #386)
 - Linux install business rules IN-01..IN-03 (`packaging/linux/textvn-common.sh`): positive/negative/boundary unit test `unit_e193_pkg_fit` and E2E `scripts/test-linux-wrong-package.sh` running the real `install.sh` in Alpine, CentOS 7 and Debian i386 containers, on a macOS runner (bash 3.2) and a Windows runner (Git Bash). (E193, E194)
 - Every CI step that runs a Docker container pulls the image with retries (5 attempts) first, so a Docker Hub 502 no longer fails the whole job; the `apt-retry` gate checks this. (E195, #403)
+- Windows ARM64 tests: the ARM-W5b mutation step restores the original DLL even when the mutated copy is loaded by a running process (rename instead of delete), with its own test using a really loaded DLL. (E199, #411)
 - Linux container tests: when an openSUSE repository fails temporarily, the package step waits longer between attempts and refreshes the package lists before retrying, then prints which repository failed. (E197, #407)
 
 Quality: 12.5% of keystrokes saved, 40.1% of ghost text correct, the Assistant catches 98.0% of sample mistakes with 0 false alarms — no KPI regressed.

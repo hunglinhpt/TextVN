@@ -58,8 +58,16 @@ $layout = (Get-ItemProperty -Path $toggle -ErrorAction SilentlyContinue).'Layout
 if ($layout -ne '3') { throw "portable first run did not reserve Ctrl+Shift (Layout Hotkey='$layout')" }
 
 # Release test-typing.ps1 owns its own tray instance; do not attach to this one.
-& (Join-Path $dir 'TextVN.exe') --stop | Out-Null
-if ($LASTEXITCODE -ne 0) { throw 'TextVN tray did not stop before typing test' }
+$stopOut = & (Join-Path $dir 'TextVN.exe') --stop 2>&1 | Out-String
+if ($LASTEXITCODE -ne 0) {
+    # E200 audit: in ly do --stop that bai va moi tien trinh TextVN con song (duong dan, gio chay) de lan
+    # sau ket luan duoc, khong doan.
+    Write-Host "--- TextVN --stop output:"
+    Write-Host $stopOut
+    Get-CimInstance Win32_Process -Filter "Name='TextVN.exe' OR Name='textvn-hook.exe'" -ErrorAction SilentlyContinue |
+        ForEach-Object { Write-Host ("pid={0} parent={1} start={2} path={3}" -f $_.ProcessId, $_.ParentProcessId, $_.CreationDate, $_.ExecutablePath) }
+    throw 'TextVN tray did not stop before typing test'
+}
 Start-Sleep -Milliseconds 500
 if (Get-Process -Name TextVN -ErrorAction SilentlyContinue) {
     throw 'TextVN tray is still running before typing test'
