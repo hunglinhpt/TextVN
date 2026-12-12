@@ -64,6 +64,8 @@ jobs:
           $zip = Get-ChildItem dist\TextVN-portable-*.zip | Select-Object -First 1
           powershell -NoProfile -ExecutionPolicy Bypass -File installer\windows\tests\test-portable.ps1 -Zip $zip.FullName
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          powershell -NoProfile -ExecutionPolicy Bypass -File installer\windows\tests\test-dll-swap.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $setup = Get-ChildItem dist\TextVN-setup-*.exe | Select-Object -First 1
           powershell -NoProfile -ExecutionPolicy Bypass -File installer\windows\tests\test-installer.ps1 -Setup $setup.FullName
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

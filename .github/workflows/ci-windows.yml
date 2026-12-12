@@ -185,6 +185,11 @@ jobs:
           if (-not $zip) { throw 'ARM64 portable zip missing' }
           powershell -NoProfile -ExecutionPolicy Bypass -File installer\windows\tests\test-portable.ps1 -Zip $zip.FullName
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: E199 khôi phục DLL đang bị nạp (test-dll-swap.ps1)
+        shell: powershell
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File installer\windows\tests\test-dll-swap.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: ARM-W4 installer E2E (test-installer.ps1)
         shell: powershell
         run: |
@@ -318,6 +323,11 @@ jobs:
         run: |
           $zip = Get-ChildItem dist\TextVN-portable-*.zip | Select-Object -First 1
           powershell -NoProfile -ExecutionPolicy Bypass -File installer\windows\tests\test-portable.ps1 -Zip $zip.FullName
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: E199 khôi phục DLL đang bị nạp (test-dll-swap.ps1)
+        shell: powershell
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File installer\windows\tests\test-dll-swap.ps1
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Kịch bản 1 — cài đặt (Inno Setup machine + user activation)
         shell: powershell

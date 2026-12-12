@@ -114,6 +114,7 @@
 | E196 | project-common-errors | `test:config/src/doc.rs::e196_update_file_cas_khong_mat_ban_ghi_chen` · `gate:adapters/linux-ibus/tests/e2e_ibus.c` |
 | E197 | project-common-errors | `gate:scripts/test-tv-pkg.sh` · `gate:scripts/run-distro-container.sh` |
 | E198 | project-common-errors | `test:config/src/doc.rs::e198_ghi_chen_trong_khe_fsync_khong_bi_de` · `gate:adapters/linux-ibus/tests/e2e_ibus.c` |
+| E199 | project-common-errors | `gate:installer/windows/tests/test-dll-swap.ps1` · `gate:installer/windows/tests/test-installer.ps1` |
 | E183 | project-common-errors | `test:tray/src/ipc_server.rs::toggle_global_responds_with_authoritative_snapshot` · `test:adapters/linux-wayland-im/src/tray.rs::wl2_poll_state_ghi_doc_va_hap_thu` |
 | E170 | project-common-errors | `test:adapters/windows-tsf/src/compose.rs::e170_nhan_dien_o_chromium` · `test:adapters/windows-tsf/src/compose.rs::e170_quyet_dinh_hoan_enter_chromium_pnb` |
 | E173 | project-common-errors | `test:session/tests/pipeline.rs::e173_emoji_inline_reopen_imk_clear_and_wayland_disable` · `test:adapters/linux-wayland-im/tests/apply.rs::e173_wayland_caret_left_after_commit_and_open_browser` |

@@ -222,3 +222,29 @@ mọi lượt ⇒ WouldBlock, giữ bản người khác, không rác file tạm
 
 **DRBFM.** Chỉ đổi thứ tự trong `atomic_write` (so sau fsync thay vì trước khi ghi) cho đường đọc-gộp-ghi.
 Mọi caller `atomic_write` khác giữ hành vi cũ. Không đổi định dạng tệp; thêm một lần đọc tệp mỗi lượt.
+
+## 11. E199 — đột biến ARM-W5b không khôi phục được DLL đang bị nạp (CI Windows ARM64)
+
+Lộ ra ở PR #410 (run 48989163210, `Windows ARM64 native`), không liên quan diff của PR.
+
+**Nghiệp vụ TS-01 (bắt buộc):** mọi bước kiểm thử tráo tệp trong thư mục cài phải khôi phục được bản gốc
+cả khi bản tráo đang bị một tiến trình nạp; lỗi dọn dẹp không được im lặng.
+
+**5 Why.** (1) Vì sao job đỏ? `Rename-Item` bản sao lưu về `textvn-tsf.dll` báo tệp đã tồn tại. (2) Vì sao
+còn tệp? `Remove-Item` bản đột biến thất bại. (3) Vì sao? Bản đột biến (DLL ARM64 đặt ở đường dẫn
+InprocServer32) bị một tiến trình ARM64 đang chạy nạp vì TSF đã bật sau khi cài máy. (4) Vì sao không thấy
+ngay? `-ErrorAction SilentlyContinue` nuốt lỗi xoá. (5) Vì sao trước đây xanh? Phải có tiến trình ARM64 dùng
+TSF lấy focus đúng lúc đột biến (vài trăm ms) — phụ thuộc thời điểm.
+
+**1 How.** `Restore-SwappedDll`: xoá; không được thì đổi tên sang `.e199-<guid>.old` (NTFS cho đổi tên tệp
+đang map, không ai nạp theo tên đó), khôi phục bản thật, kiểm tra tồn tại. Test `test-dll-swap.ps1`: P —
+không bị nạp ⇒ xoá, không còn tệp thừa; B — DLL nạp thật bằng LoadLibrary ⇒ dời sang .old, bản thật về đúng
+chỗ (test tự kiểm là xoá thật sự thất bại, tránh test vô giá trị); N — thiếu bản sao lưu ⇒ lỗi E199, không
+đụng tệp hiện có.
+
+| DFMEA | S | O | D | RPN |
+|---|---|---|---|---|
+| Tệp `.old` còn lại trong thư mục cài sau test (đang bị nạp) | 2 | 2 | 2 | 8 (gỡ cài đặt sau đó xoá cả thư mục; chỉ trên runner) |
+| Đổi tên cũng bị chặn (tệp mở không có FILE_SHARE_DELETE) | 4 | 1 | 1 | 4 (báo lỗi rõ, không im lặng) |
+
+**DRBFM.** Chỉ đổi script kiểm thử CI Windows; không đổi bộ cài hay sản phẩm.
