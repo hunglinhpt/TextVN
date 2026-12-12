@@ -307,6 +307,95 @@ fn is_process_elevated() -> bool {
     }
 }
 
+/// E184: tài khoản thuộc nhóm Administrators đang chạy token bị giới hạn (UAC sẽ hỏi
+/// Có/Không, không đòi mật khẩu). Tài khoản thường (máy công ty) → `false`: không bao
+/// giờ hiện UAC, tray gõ bằng hook.
+#[cfg(windows)]
+fn can_elevate() -> bool {
+    use windows::Win32::Security::{
+        GetTokenInformation, TokenElevationType, TokenElevationTypeLimited, TOKEN_ELEVATION_TYPE,
+        TOKEN_QUERY,
+    };
+    use windows::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
+    // SAFETY: token mở/queries hợp lệ; handle được đóng ngay.
+    unsafe {
+        let mut token = windows::Win32::Foundation::HANDLE::default();
+        if OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token).is_err() {
+            return false;
+        }
+        let mut kind = TOKEN_ELEVATION_TYPE::default();
+        let mut ret_len = 0u32;
+        let ok = GetTokenInformation(
+            token,
+            TokenElevationType,
+            Some(&mut kind as *mut _ as *mut std::ffi::c_void),
+            std::mem::size_of::<TOKEN_ELEVATION_TYPE>() as u32,
+            &mut ret_len,
+        )
+        .is_ok();
+        let _ = windows::Win32::Foundation::CloseHandle(token);
+        ok && kind == TokenElevationTypeLimited
+    }
+}
+
+/// Hai file cùng nội dung (DLL vài MB — so từng byte).
+#[cfg(windows)]
+fn files_identical(a: &std::path::Path, b: &std::path::Path) -> bool {
+    match (std::fs::read(a), std::fs::read(b)) {
+        (Ok(x), Ok(y)) => x == y,
+        _ => false,
+    }
+}
+
+/// E184: đường dẫn bản chép portable (`Program Files\TextVN-PortableTSF\...`) mà HKLM
+/// đang trỏ tới, nếu có.
+#[cfg(windows)]
+fn registered_portable_copy() -> Option<std::path::PathBuf> {
+    let inproc = format!(r"{TSF_TIP_REGISTRY_KEY}\InprocServer32");
+    let server = read_registry_string(HKEY_LOCAL_MACHINE, &inproc)?;
+    let server = server.trim().trim_matches('"').to_string();
+    textvn_tray::is_portable_tsf_copy(&server, &textvn_tray::trusted_install_roots())
+        .then(|| std::path::PathBuf::from(server))
+}
+
+/// DLL TSF dùng cho tài khoản này: bản chép phạm vi máy nếu HKLM trỏ vào bản chép CÙNG
+/// nội dung với DLL cạnh `TextVN.exe`, không thì chính DLL đó.
+#[cfg(windows)]
+fn effective_tsf_dll(dll: &std::path::Path) -> std::path::PathBuf {
+    registered_portable_copy()
+        .filter(|copy| copy.is_file() && files_identical(copy, dll))
+        .unwrap_or_else(|| dll.to_path_buf())
+}
+
+/// Bản chép phạm vi máy đang đăng ký là của phiên bản KHÁC (portable vừa nâng cấp).
+#[cfg(windows)]
+fn portable_copy_stale(dll: &std::path::Path) -> bool {
+    registered_portable_copy().is_some_and(|copy| !(copy.is_file() && files_identical(&copy, dll)))
+}
+
+/// E184: gõ bằng hook bàn phím khi Windows không nhận TSF cho tài khoản này; báo MỘT
+/// lần (bong bóng khay, không chặn) để người dùng biết đang ở chế độ tương thích.
+#[cfg(windows)]
+fn start_hook_fallback() {
+    ensure_hook_running();
+    let marker = std::env::var_os("APPDATA").map(|d| {
+        std::path::PathBuf::from(d)
+            .join("TextVN")
+            .join("hook_fallback_notice_done")
+    });
+    if marker.as_ref().is_some_and(|m| m.exists()) {
+        return;
+    }
+    if let Some(m) = &marker {
+        let _ = std::fs::create_dir_all(m.parent().unwrap_or(std::path::Path::new(".")));
+        let _ = std::fs::write(m, b"1");
+    }
+    textvn_tray::show_tray_notification(
+        "TextVN",
+        textvn_tray::ui_strings_generated::HOOK_FALLBACK_NOTICE_WIN,
+    );
+}
+
 /// Đăng ký máy đã có chưa? (HKLM COM InprocServer32 tồn tại = bản cài/đăng ký máy.)
 ///
 /// Vòng 13 (dump máy thật: gỡ 0.2.19 còn sót cả cây HKLM): đăng ký máy trỏ
@@ -428,24 +517,15 @@ fn offer_machine_registration_if_needed(store_channel: bool) {
     let Some(dir) = exe.parent() else {
         return;
     };
-    let dll = ["textvn-tsf.dll", "textvn_win_tsf.dll"]
+    let Some(dll) = ["textvn-tsf.dll", "textvn_win_tsf.dll"]
         .iter()
         .map(|name| dir.join(name))
-        .find(|p| p.is_file());
-    if dll.as_deref().is_some_and(machine_registration_matches_dll) {
+        .find(|p| p.is_file())
+    else {
         return;
-    }
-    // Chỉ hỏi MỘT lần cho cả máy/người dùng — người dùng bấm Cancel thì tôn
-    // trọng, không hỏi lại mỗi lần mở app.
-    let marker = std::env::var_os("APPDATA").map(|d| {
-        std::path::PathBuf::from(d)
-            .join("TextVN")
-            .join("uac_prompt_done")
-    });
-    if let Some(m) = &marker {
-        if m.exists() {
-            return;
-        }
+    };
+    if machine_registration_matches_dll(&effective_tsf_dll(&dll)) {
+        return;
     }
     let cli = dir.join("textvn-cli.exe");
     if !cli.is_file() {
@@ -463,29 +543,58 @@ fn offer_machine_registration_if_needed(store_channel: bool) {
         return;
     }
 
-    // R2-07: kênh Store KHÔNG BAO GIỜ đề nghị UAC (Store không nhận app cần nâng quyền
-    // cho bất kỳ chức năng nào) — chỉ chỉ đường tới bộ cài EXE cho mọi người dùng.
-    if store_channel {
-        show_store_activation_notice_once();
-        return;
+    // E184 (quyết định chủ repo 2026-12-12): Windows chỉ nạp TSF đăng ký phạm vi máy.
+    // Có quyền quản trị → hỏi UAC MỘT lần (bản ở thư mục người dùng: CLI elevated chép
+    // DLL vào Program Files trước — HKLM không bao giờ trỏ vào thư mục người dùng ghi
+    // được, SEC-02/R2-03). Không có quyền, hoặc từ chối → gõ bằng hook bàn phím.
+    // R2-07: kênh Store không bao giờ xin UAC.
+    let marker = std::env::var_os("APPDATA").map(|d| {
+        std::path::PathBuf::from(d)
+            .join("TextVN")
+            .join("uac_prompt_done")
+    });
+    let plan = textvn_tray::plan_activation_fallback(textvn_tray::ActivationFallbackInput {
+        activation_ok: false,
+        store_channel,
+        trusted_install: textvn_tray::is_trusted_machine_install(
+            &exe.to_string_lossy(),
+            &textvn_tray::trusted_install_roots(),
+        ),
+        can_elevate: can_elevate(),
+        uac_already_asked: marker.as_ref().is_some_and(|m| m.exists()),
+        portable_copy_stale: portable_copy_stale(&dll),
+        hook_available: textvn_tray::compatibility_hook_path().is_some(),
+    });
+    match plan {
+        textvn_tray::ActivationFallback::None => {}
+        textvn_tray::ActivationFallback::StoreNotice => show_store_activation_notice_once(),
+        textvn_tray::ActivationFallback::NoHookNotice => show_untrusted_path_notice_once(),
+        textvn_tray::ActivationFallback::StartHook => start_hook_fallback(),
+        textvn_tray::ActivationFallback::AskMachineRegistration {
+            copy_to_program_files,
+        } => {
+            if !ask_and_register_machine(&cli, dir, &dll, copy_to_program_files, marker.as_deref())
+                && textvn_tray::compatibility_hook_path().is_some()
+            {
+                start_hook_fallback();
+            }
+        }
     }
+}
 
-    // SEC-02 (audit 2026-10-04) + R2-03/R2-15: chỉ nâng quyền từ thư mục chỉ
-    // admin ghi được — Program Files theo known folder, trừ WindowsApps. KHÔNG
-    // nâng từ %LOCALAPPDATA%\Programs (bộ cài per-user, bản Store staged),
-    // Downloads/Desktop/thư mục portable: DLL ở đó user thường thay được, đăng ký
-    // HKLM trỏ vào đó là nạp code của user vào tiến trình mọi tài khoản, kể cả
-    // elevated (CWE-426/732). CLI tự từ chối lần nữa (exit 3). Bước này chỉ tới
-    // được SAU khi activation per-user thất bại thật (B7).
-    let trusted_install = textvn_tray::is_trusted_machine_install(
-        &exe.to_string_lossy(),
-        &textvn_tray::trusted_install_roots(),
-    );
-    if !trusted_install {
-        show_untrusted_path_notice_once();
-        return;
-    }
-
+/// Hỏi người dùng (MỘT lần, marker) có đăng ký phạm vi máy không; đồng ý → CLI elevated
+/// `register --scope machine` (kèm `--copy-to-program-files --dll <dll>` cho bản ở thư mục
+/// người dùng). Trả `true` khi TSF đã bật được cho tài khoản này.
+#[cfg(windows)]
+fn ask_and_register_machine(
+    cli: &std::path::Path,
+    dir: &std::path::Path,
+    dll: &std::path::Path,
+    copy_to_program_files: bool,
+    marker: Option<&std::path::Path>,
+) -> bool {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x08000000;
     let msg: Vec<u16> = textvn_tray::ui_strings_generated::MACHINE_REGISTER_ASK_WIN
         .encode_utf16()
         .chain(Some(0))
@@ -500,28 +609,33 @@ fn offer_machine_registration_if_needed(store_channel: bool) {
             MB_OKCANCEL | MB_ICONWARNING,
         )
     };
-    if let Some(m) = &marker {
+    if let Some(m) = marker {
         let _ = std::fs::create_dir_all(m.parent().unwrap_or(std::path::Path::new(".")));
         let _ = std::fs::write(m, b"1");
     }
     if answer != IDOK {
-        return;
+        return false;
     }
 
-    // Chạy CLI ELEVATED: `register --scope machine` (RegisterProfile API +
-    // HKLM COM/category + mirror WOW64). R2-42: CHỜ tiến trình elevated kết thúc
-    // và đọc exit code — bản cũ poll HKLM InprocServer32 (CLI ghi nó ở bước ĐẦU)
-    // nên bước per-user chạy song song với bước máy còn dở, và báo thành công
-    // (bật V) kể cả khi CLI elevated trả exit 3.
-    let exit_code = run_elevated_and_wait(&cli, "register --scope machine", dir, 120_000);
+    // Chạy CLI ELEVATED và CHỜ exit code (R2-42 — không poll HKLM vì CLI ghi COM ở bước
+    // đầu, trước RegisterProfile).
+    let params = if copy_to_program_files {
+        format!(
+            "register --scope machine --copy-to-program-files --dll \"{}\"",
+            dll.to_string_lossy()
+        )
+    } else {
+        "register --scope machine".to_string()
+    };
+    let exit_code = run_elevated_and_wait(cli, &params, dir, 120_000);
     if exit_code.is_none() {
         // Người dùng huỷ UAC (ERROR_CANCELLED) — tôn trọng, không hỏi lại.
-        return;
+        return false;
     }
     if !elevated_register_succeeded(exit_code) {
-        // Thất bại thật (exit ≠ 0 / quá thời gian): bỏ marker để lần mở app sau
-        // còn đề nghị lại, và nói rõ chỗ xem nguyên nhân.
-        if let Some(m) = &marker {
+        // Thất bại thật (exit ≠ 0 / quá thời gian): bỏ marker để lần mở app sau còn đề
+        // nghị lại, và nói rõ chỗ xem nguyên nhân. Trong lúc đó hook vẫn gõ được.
+        if let Some(m) = marker {
             let _ = std::fs::remove_file(m);
         }
         let code = exit_code.flatten().map_or(
@@ -544,28 +658,29 @@ fn offer_machine_registration_if_needed(store_channel: bool) {
                 MB_OK | MB_ICONWARNING,
             );
         }
-        return;
+        return false;
     }
 
-    // Phạm vi máy đã XONG (exit 0) → chạy register per-user (layout/ILOT/activate
-    // theo ngữ cảnh người dùng) để chốt trạng thái.
-    let _ = std::process::Command::new(&cli)
+    // Phạm vi máy đã XONG (exit 0) → register per-user (CLI tự dùng bản chép Program
+    // Files nếu có — layout/ILOT/activate theo ngữ cảnh người dùng) rồi bật.
+    let _ = std::process::Command::new(cli)
         .arg("register")
         .creation_flags(CREATE_NO_WINDOW)
         .status();
-    let _ = std::process::Command::new(&cli)
+    let activated = std::process::Command::new(cli)
         .arg("activate")
         .creation_flags(CREATE_NO_WINDOW)
-        .status();
-    // Sau khi máy vừa được đăng ký là lúc người dùng muốn GÕ TIẾNG VIỆT: nếu
-    // state đang là EN (có thể do họ bấm Ctrl+Shift thử trước đó) thì bật lại —
-    // nếu không, mọi thứ "đăng ký OK" mà gõ vẫn ra raw và người dùng tưởng hỏng
-    // (đúng ca 2026-10-03).
+        .status()
+        .is_ok_and(|s| s.success());
+    // Sau khi máy vừa được đăng ký là lúc người dùng muốn GÕ TIẾNG VIỆT: nếu state đang
+    // là EN (có thể do họ bấm Ctrl+Shift thử trước đó) thì bật lại — nếu không, mọi thứ
+    // "đăng ký OK" mà gõ vẫn ra raw và người dùng tưởng hỏng (đúng ca 2026-10-03).
     if let Some(app) = APP_INSTANCE.get() {
         let (enabled, ver) = app.svc.set_global_enabled(true);
         app.ipc.broadcast_state_update("*", enabled, ver);
     }
     textvn_tray::notify_tray_state_changed();
+    activated
 }
 
 /// Kết quả lần chạy elevated: `Some(Some(code))` = đã kết thúc với exit code,
@@ -710,6 +825,9 @@ fn ensure_tsf_tip_registered(first_run: bool, interactive: bool) {
     // mọi người dùng chỉ ghi HKLM, nên `tsf_registration_is_current` (HKLM đủ) bỏ qua
     // bước per-user và tài khoản khác không bao giờ có TextVN trong danh sách bàn phím.
     // Sau lần đầu: chỉ ghi lại khi đã lệch — giữ bàn phím người dùng tự gỡ/xếp lại.
+    // E184: đã có bản chép phạm vi máy cùng nội dung → so/đăng ký theo bản chép (không
+    // ghi HKCU trỏ DLL portable che mất HKLM).
+    let dll = effective_tsf_dll(&dll);
     if !first_run && tsf_registration_is_current(&dll) {
         return;
     }

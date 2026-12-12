@@ -1117,11 +1117,11 @@ vi = "textvn-cli register thất bại (exit code {code}).\n"
 
 [[string]]
 id = "tsf_activate_failed_win"
-vi = "TextVN đã ghi cấu hình cho tài khoản hiện tại, nhưng Windows từ chối kích hoạt bộ gõ. Nguyên nhân thường gặp nhất: bộ gõ chưa được đăng ký cho cả máy — Windows chỉ nạp bộ gõ đăng ký cho cả máy, việc này cần quyền quản trị (Administrator) một lần.\n\nCách xử lý:\n1. Nhấn Win + Space xem có mục TextVN để chọn không.\n2. Nếu giải nén từ tệp .zip tải trên mạng: bấm chuột phải tệp .zip → Properties → tích Unblock rồi giải nén lại (hoặc chạy PowerShell: Unblock-File).\n3. Cài bộ cài TextVN-setup-*-windows-x64-machine.exe (cài vào Program Files, hỏi quyền quản trị một lần). Máy công ty không có quyền quản trị: nhờ bộ phận IT cài bộ cài này; sau đó mọi tài khoản gõ được, không cần quyền quản trị."
+vi = "TextVN đã ghi cấu hình cho tài khoản hiện tại, nhưng Windows chưa kích hoạt bộ gõ TSF. Windows chỉ nạp bộ gõ TSF đã đăng ký cho cả máy, việc này cần quyền quản trị (Administrator).\n\nTextVN tự xử lý khi bạn mở lại ứng dụng:\n- Tài khoản có quyền quản trị: TextVN hỏi UAC một lần, chép bộ gõ vào Program Files rồi bật TSF.\n- Tài khoản thường (máy công ty): TextVN tự gõ bằng chế độ tương thích (hook bàn phím, giống UniKey), không cần làm gì thêm.\n\nNếu giải nén từ tệp .zip tải trên mạng: bấm chuột phải tệp .zip → Properties → tích Unblock rồi giải nén lại."
 
 [[string]]
 id = "tsf_needs_admin_win"
-vi = "Windows chưa nhận bộ gõ TextVN trên tài khoản này. Windows chỉ cho dùng bộ gõ đã được cài cho cả máy, và việc đó cần quyền quản trị (Administrator) một lần. Tài khoản của bạn không có quyền này nên bản chạy ngay (portable) không tự làm được.\n\nCách xử lý: nhờ người có quyền quản trị máy (bộ phận IT) cài TextVN-setup-*-windows-x64-machine.exe một lần. Sau đó mọi tài khoản trên máy, kể cả tài khoản thường, chọn TextVN bằng Win + Space là gõ được, không cần quyền quản trị nữa."
+vi = "Windows chưa nhận bộ gõ TSF của TextVN trên tài khoản này: Windows chỉ cho dùng bộ gõ TSF đã cài cho cả máy, việc đó cần quyền quản trị (Administrator).\n\nBạn vẫn gõ tiếng Việt được: TextVN tự chuyển sang chế độ tương thích (hook bàn phím, giống UniKey) — không cần làm gì thêm. Tài khoản có quyền quản trị muốn dùng TSF: mở lại TextVN và đồng ý hộp thoại UAC một lần, TextVN sẽ chép bộ gõ vào Program Files."
 
 [[string]]
 id = "tsf_log_detail_win"
@@ -1145,11 +1145,11 @@ vi = "Windows yêu cầu quyền Administrator để đăng ký profile TSF ở 
 
 [[string]]
 id = "tsf_advice_hklm_win"
-vi = "Windows từ chối thêm bộ gõ chỉ đăng ký cho tài khoản này vào danh sách bàn phím.\nHãy cài bằng bộ cài cho mọi người dùng TextVN-setup-*-windows-x64-machine.exe (cài vào Program Files, hỏi quyền quản trị một lần là gõ được ngay; máy công ty thì nhờ bộ phận IT cài)."
+vi = "Windows từ chối thêm bộ gõ chỉ đăng ký cho tài khoản này vào danh sách bàn phím (Windows chỉ nhận bộ gõ đăng ký cho cả máy).\nTextVN tự xử lý: tài khoản có quyền quản trị được hỏi UAC một lần để chép bộ gõ vào Program Files; tài khoản thường gõ bằng chế độ tương thích (hook bàn phím)."
 
 [[string]]
 id = "tsf_advice_not_recognized_win"
-vi = "Đã ghi được HKCU nhưng Windows chưa nhận profile TSF; đây không phải lỗi quyền ghi HKCU — Windows chỉ nhận bộ gõ đăng ký cho cả máy (cần quyền quản trị một lần). Hãy cài bằng bộ cài TextVN-setup-*-windows-x64-machine.exe (máy công ty thì nhờ bộ phận IT cài). Không chạy textvn-cli.exe trong thư mục portable với quyền Administrator."
+vi = "Đã ghi được HKCU nhưng Windows chưa nhận profile TSF; đây không phải lỗi quyền ghi HKCU — Windows chỉ nhận bộ gõ đăng ký cho cả máy (cần quyền quản trị). TextVN tự xử lý: có quyền quản trị thì hỏi UAC một lần và chép bộ gõ vào Program Files, không có thì gõ bằng chế độ tương thích (hook bàn phím)."
 
 [[string]]
 id = "tsf_advice_denied_win"
@@ -1161,13 +1161,13 @@ vi = "Thiếu textvn-tsf.dll cạnh textvn-cli.exe.\nHãy cài lại bằng inst
 
 [[string]]
 id = "tsf_advice_default_win"
-vi = "Xem register.log (đường dẫn ở trên) để biết bước thất bại; nếu đang dùng bản portable hoặc bản cài riêng cho tài khoản, hãy thử bộ cài TextVN-setup-*-windows-x64-machine.exe (cần quyền quản trị một lần) hoặc gửi kèm file log này khi báo lỗi."
+vi = "Xem register.log (đường dẫn ở trên) để biết bước thất bại, và gửi kèm file log này khi báo lỗi. Bản portable hoặc bản cài riêng cho tài khoản: mở lại TextVN — có quyền quản trị thì đồng ý UAC một lần, không có thì TextVN gõ bằng chế độ tương thích (hook bàn phím)."
 
 # --- U-9b (Windows: hộp thông báo của khay) ---
 
 [[string]]
 id = "uac_blocked_notice_win"
-vi = "Windows từ chối kích hoạt bộ gõ TextVN chỉ đăng ký cho tài khoản này: Windows chỉ nạp bộ gõ đã đăng ký cho cả máy, việc này cần quyền quản trị (Administrator) một lần. Vì an toàn, TextVN không xin quyền quản trị cho tệp nằm trong thư mục người dùng ghi được (bản portable hoặc bản cài riêng cho tài khoản).\n\nCách xử lý:\n1. Cài TextVN cho mọi người dùng bằng bộ cài TextVN-setup-*-windows-x64-machine.exe (cài vào Program Files, hỏi quyền quản trị một lần, gõ được ngay).\n2. Máy công ty không có quyền quản trị: nhờ bộ phận IT cài bộ cài trên. Sau đó mọi tài khoản trên máy, kể cả tài khoản thường, chọn TextVN bằng Win + Space là gõ được.\n3. Xem chi tiết nguyên nhân: Bảng điều khiển › Hướng dẫn › [Cài & bật TSF] (register.log)."
+vi = "Windows chưa kích hoạt bộ gõ TextVN cho tài khoản này: Windows chỉ nạp bộ gõ TSF đã đăng ký cho cả máy, việc này cần quyền quản trị (Administrator). Bản này không có chế độ tương thích (hook bàn phím) — bản Windows ARM64 chỉ dùng TSF.\n\nCách xử lý:\n1. Có quyền quản trị: cài TextVN cho mọi người dùng bằng bộ cài trên trang phát hành (cài vào Program Files, hỏi quyền quản trị một lần).\n2. Máy công ty không có quyền quản trị: nhờ bộ phận IT cài bộ cài trên. Sau đó mọi tài khoản trên máy chọn TextVN bằng Win + Space là gõ được.\n3. Xem chi tiết nguyên nhân: Bảng điều khiển › Hướng dẫn › [Cài & bật TSF] (register.log)."
 
 [[string]]
 id = "store_activation_notice_win"
@@ -1175,7 +1175,11 @@ vi = "Windows từ chối kích hoạt bộ gõ TextVN chỉ đăng ký cho tài
 
 [[string]]
 id = "machine_register_ask_win"
-vi = "Windows từ chối kích hoạt bộ gõ TextVN cho tài khoản này (Windows chỉ nạp bộ gõ đăng ký cho cả máy).\n\nĐăng ký phạm vi máy để gõ được ngay? Sẽ hiện hộp thoại quyền Administrator (UAC) MỘT lần.\n\nBấm OK để tiếp tục, Cancel nếu muốn tự chọn TextVN bằng Win+Space."
+vi = "Windows chỉ nạp bộ gõ TSF đã đăng ký cho cả máy, nên TextVN chưa gõ được bằng TSF trên tài khoản này.\n\nBấm OK để đăng ký bộ gõ cho cả máy (hiện hộp thoại quyền quản trị UAC MỘT lần; bản portable được chép vào Program Files trước). Đây là cách gõ tốt nhất, ổn định với mọi ứng dụng.\n\nBấm Cancel để gõ bằng chế độ tương thích (hook bàn phím, giống UniKey), không cần quyền quản trị."
+
+[[string]]
+id = "hook_fallback_notice_win"
+vi = "Windows chưa nhận bộ gõ TSF trên tài khoản này (cần quyền quản trị). TextVN đang gõ bằng chế độ tương thích (hook bàn phím): gõ tiếng Việt bình thường, không cần làm gì thêm."
 
 [[string]]
 id = "machine_register_timeout_win"
@@ -1183,7 +1187,7 @@ vi = "hết thời gian chờ"
 
 [[string]]
 id = "machine_register_incomplete_win"
-vi = "Đăng ký TextVN cho cả máy chưa hoàn tất ({code}).\n\nChi tiết: %LOCALAPPDATA%\\TextVN\\logs\\register.log. Bạn có thể cài lại bằng bộ cài TextVN-setup-*-machine.exe."
+vi = "Đăng ký TextVN cho cả máy chưa hoàn tất ({code}).\n\nChi tiết: %LOCALAPPDATA%\\TextVN\\logs\\register.log. Trong lúc đó TextVN gõ bằng chế độ tương thích (hook bàn phím) nếu bản này có hook; lần mở sau TextVN sẽ hỏi lại."
 
 [[string]]
 id = "conflict_balloon_title_win"

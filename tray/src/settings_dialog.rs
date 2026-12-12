@@ -2790,17 +2790,28 @@ fn register_and_activate_tsf() -> TsfSetupOutcome {
     }
 
     let latest_run = register_log_path().and_then(|p| read_log_tail(&p, usize::MAX));
+    // E184: tài khoản này không thể dùng TSF (thiếu đăng ký phạm vi máy) → bật ngay chế
+    // độ tương thích (hook) để người dùng gõ được, giống luồng khởi động của tray.
+    if is_e184_run(latest_run.as_deref()) && crate::compatibility_hook_path().is_some() {
+        crate::notify_start_compatibility_hook();
+    }
     let mut message = String::from(activation_failure_text(latest_run.as_deref()));
     append_register_log_tail(&mut message);
     TsfSetupOutcome::RegisteredNeedsManualActivate(message)
 }
 
-/// E184: lần đăng ký mới nhất ghi "CẦN QUYỀN QUẢN TRỊ (E184)" (tài khoản không ghi được HKLM, máy
-/// chưa có bản cài phạm vi máy) → lời khuyên riêng: nhờ IT cài bộ cài máy một lần. Khác thì giữ lời
-/// khuyên chung khi Windows từ chối kích hoạt.
+/// Lần đăng ký mới nhất có dòng E184 của CLI (tài khoản không ghi được HKLM, máy chưa có
+/// đăng ký phạm vi máy).
+#[cfg_attr(not(windows), allow(dead_code))]
+fn is_e184_run(latest_register_run: Option<&str>) -> bool {
+    latest_register_run.is_some_and(|log| log.contains("(E184)"))
+}
+
+/// E184 → lời giải thích riêng (TextVN tự chuyển sang hook; có quyền quản trị thì đồng ý
+/// UAC một lần). Khác thì giữ lời khuyên chung khi Windows từ chối kích hoạt.
 #[cfg_attr(not(windows), allow(dead_code))]
 fn activation_failure_text(latest_register_run: Option<&str>) -> &'static str {
-    if latest_register_run.is_some_and(|log| log.contains("(E184)")) {
+    if is_e184_run(latest_register_run) {
         crate::ui_strings_generated::TSF_NEEDS_ADMIN_WIN
     } else {
         crate::ui_strings_generated::TSF_ACTIVATE_FAILED_WIN
@@ -3619,7 +3630,7 @@ mod tests {
             1,
             "FAIL: Windows không thêm được TextVN vào danh sách bàn phím (InstallLayoutOrTip)"
         )
-        .contains("machine.exe"));
+        .contains("Program Files"));
         assert!(advice_for_failure(
             1,
             "  Registry create HKCU\\Software\\Classes\\CLSID\\{6F2B…} → \
@@ -3642,7 +3653,7 @@ mod tests {
         assert!(advice_for_failure(1, "lỗi lạ").contains("register.log"));
     }
 
-    /// E184 P/N/B: log có dòng E184 → lời khuyên "nhờ IT cài bộ cài máy"; log khác / không đọc được
+    /// E184 P/N/B: log có dòng E184 → giải thích chế độ hook/UAC; log khác / không đọc được
     /// log → lời khuyên chung; dòng E184 của CLI thật phải khớp được.
     #[test]
     fn e184_activation_failure_text_matches_cli_log() {
@@ -3650,7 +3661,9 @@ mod tests {
         let cli_line = textvn_cli_e184_line();
         let log = format!("=== TextVN register (HKCU) ===\n{cli_line}\n  WOW64 mirror → OK");
         assert_eq!(activation_failure_text(Some(&log)), ug::TSF_NEEDS_ADMIN_WIN);
-        assert!(ug::TSF_NEEDS_ADMIN_WIN.contains("machine.exe"));
+        assert!(ug::TSF_NEEDS_ADMIN_WIN.contains("hook bàn phím"));
+        assert!(is_e184_run(Some(&log)));
+        assert!(!is_e184_run(None));
         assert_eq!(
             activation_failure_text(Some("  WARN: chưa kích hoạt được cho phiên này")),
             ug::TSF_ACTIVATE_FAILED_WIN

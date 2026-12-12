@@ -16,11 +16,12 @@ if ($r.ExitCode -eq 0) {
     $log = Join-Path $env:LOCALAPPDATA 'TextVN\logs\register.log'
     $tail = if (Test-Path -LiteralPath $log) { (Get-Content -LiteralPath $log -Encoding UTF8 -Tail 30) -join "`n" } else { '' }
     if ($tail -match '\(E184\)') {
-        Write-Warning 'Windows chua nhan bo go: tai khoan nay khong co quyen quan tri, ma Windows chi nap bo go dang ky cho ca may.'
-        Write-Warning 'Nho bo phan IT cai TextVN-setup-*-windows-x64-machine.exe MOT lan; sau do moi tai khoan (ke ca tai khoan thuong) go duoc.'
+        Write-Host 'Windows chi nap bo go TSF dang ky cho ca may (can quyen quan tri). TextVN tu xu ly khi mo:'
+        Write-Host '  - Tai khoan co quyen quan tri: hoi UAC mot lan, chep bo go vao Program Files roi dung TSF.'
+        Write-Host '  - Tai khoan thuong (may cong ty): go bang che do tuong thich (hook ban phim), khong can lam gi them.'
     }
 } else {
     Write-Warning ('Dang ky TSF chua hoan tat (ma loi ' + $r.ExitCode + '). Xem %LOCALAPPDATA%\TextVN\logs\register.log hoac mo Bang dieu khien -> Huong dan -> [Cai & bat TSF].')
-    Write-Warning 'Windows 11 24H2+ / may cong ty chi nap bo go dang ky cho ca may: dung bo cai TextVN-setup-*-windows-x64-machine.exe (quyen quan tri mot lan).'
+    Write-Warning 'TextVN van mo: khong dung duoc TSF thi TextVN hoi UAC (tai khoan quan tri) hoac go bang che do tuong thich (hook ban phim).'
 }
 Start-Process -FilePath (Join-Path $dir 'TextVN.exe') -WorkingDirectory $dir

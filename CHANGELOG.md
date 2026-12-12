@@ -23,12 +23,12 @@ releases 0.2.96 and older keep their original technical format.*
 
 ### Sửa lỗi
 
-- Windows, tài khoản không có quyền quản trị (máy công ty): bản giải nén không còn báo "Đăng ký hoàn tất. Dùng Win+Space" khi Windows không thể nạp bộ gõ. Windows chỉ nạp bộ gõ được đăng ký cho cả máy, việc này cần quyền quản trị một lần; TextVN nay nói rõ điều đó và chỉ cách duy nhất: nhờ bộ phận IT cài `TextVN-setup-<phiên bản>-windows-x64-machine.exe` một lần, sau đó mọi tài khoản, kể cả tài khoản thường, gõ được. Hướng dẫn sử dụng, Troubleshooting và README sửa câu "không cần quyền admin" cho đúng. (E184, #387)
+- Windows, tài khoản không có quyền quản trị (máy công ty): bản giải nén và bản cài cho tài khoản nay gõ được. Windows chỉ nạp bộ gõ TSF đã đăng ký cho cả máy, việc này cần quyền quản trị, nên trước đây TextVN báo "Đăng ký hoàn tất" mà không gõ được chữ nào. Nay khi Windows không nhận TSF: tài khoản không có quyền quản trị được TextVN tự chuyển sang chế độ tương thích (hook bàn phím `textvn-hook.exe`, giống UniKey); tài khoản có quyền quản trị được hỏi UAC một lần, TextVN chép bộ gõ vào `C:\Program Files\TextVN-PortableTSF` rồi dùng TSF (bấm Cancel thì dùng chế độ tương thích). `uninstall.ps1` gỡ cả bản chép này. Bản Windows x64 vì vậy kèm lại `textvn-hook.exe`; bản ARM64 và bản Store vẫn chỉ dùng TSF. (E184, #387)
 - Linux: tải nhầm gói (ví dụ gói `linux-aarch64` trên máy `x86_64`, hay gặp trên máy chủ EC2) thì `./install.sh` báo `E_ARCH_MISMATCH` và ghi đúng tên gói cần tải, thay vì báo nhầm thành lỗi thư viện glibc và khuyên dựng từ mã nguồn. Hướng dẫn thêm cách xem loại máy bằng `uname -m`. (E185, #388)
 
 ### Dành cho người phát triển
 
-- CI Windows có thêm kịch bản chạy bản giải nén bằng một tài khoản thường tạm (không quyền quản trị), vì runner luôn chạy quyền quản trị nên trước đây luồng này chưa từng được kiểm. (E184)
+- CI Windows có thêm hai kịch bản: chạy bản giải nén bằng một tài khoản thường tạm (không quyền quản trị), vì runner luôn chạy quyền quản trị nên trước đây luồng này chưa từng được kiểm; và gõ chữ thật qua `textvn-hook.exe` khi không có TSF. Hook đọc cờ `TEXTVN_HOOK_E2E_ACCEPT_INJECTED` (chỉ dùng cho CI) để phím của script test được xử lý; phím do chính TextVN gửi vẫn luôn bị bỏ qua. (E184)
 
 - Kiểm thử Linux trên openSUSE Leap 15.6 tắt các kho update của openSUSE trước khi cài gói, để CDN treo không làm job chạy tới hết giờ. (E181)
 - Các job CI trên runner Ubuntu bỏ kho `packages.microsoft.com` cài sẵn trước khi cập nhật apt; gate `apt-retry` kiểm điều này. (E182, #383)
@@ -37,12 +37,12 @@ releases 0.2.96 and older keep their original technical format.*
 
 ### Fixed
 
-- Windows, accounts without administrator rights (company PCs): the portable build no longer reports "Registration complete. Use Win+Space" when Windows cannot load the input method. Windows only loads input methods registered for the whole machine, which needs administrator rights once; TextVN now says so and gives the only fix: ask IT to install `TextVN-setup-<version>-windows-x64-machine.exe` once, after which every account, standard accounts included, can type. The user guide, Troubleshooting and README correct the "no admin rights needed" wording. (E184, #387)
+- Windows, accounts without administrator rights (company PCs): the portable build and the per-user installer now type. Windows only loads TSF input methods registered for the whole machine, which needs administrator rights, so TextVN used to report "Registration complete" and then type nothing. Now, when Windows refuses TSF: accounts without administrator rights are switched to compatibility mode automatically (keyboard hook `textvn-hook.exe`, like UniKey); administrator accounts get one UAC prompt, TextVN copies the input method to `C:\Program Files\TextVN-PortableTSF` and uses TSF (Cancel uses compatibility mode). `uninstall.ps1` removes that copy too. The Windows x64 build therefore ships `textvn-hook.exe` again; the ARM64 and Store builds stay TSF-only. (E184, #387)
 - Linux: downloading the wrong package (for example `linux-aarch64` on an `x86_64` machine, common on EC2 servers) now makes `./install.sh` report `E_ARCH_MISMATCH` with the exact package to download, instead of a misleading glibc error and advice to build from source. The guide adds how to check the machine type with `uname -m`. (E185, #388)
 
 ### For developers
 
-- Windows CI adds a scenario that runs the portable build as a temporary standard account (no administrator rights); runners always run elevated, so this path was never tested before. (E184)
+- Windows CI adds two scenarios: running the portable build as a temporary standard account (no administrator rights), since runners always run elevated and this path was never tested before; and typing real text through `textvn-hook.exe` with no TSF. The hook reads the CI-only flag `TEXTVN_HOOK_E2E_ACCEPT_INJECTED` so the test script's keys are processed; keys TextVN sends itself are still always ignored. (E184)
 - Linux tests on openSUSE Leap 15.6 disable the openSUSE update repositories before installing packages, so a stalled CDN no longer runs the job into its time limit. (E181)
 - CI jobs on Ubuntu runners drop the preinstalled `packages.microsoft.com` repository before updating apt; the `apt-retry` gate checks this. (E182, #383)
 - Linux E2E test scripts now print the input method log when a step fails (it used to say `textvn_log_tail: command not found`); the `apt-retry` gate checks this. (E146)

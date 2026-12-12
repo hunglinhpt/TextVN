@@ -4,6 +4,17 @@
 - Cross-ref: `P1-4 §5 Ký số & nguồn gốc`, task `WIN-055` (SignPath), `S5` (không admin), `G5` (push xanh = done)
 - Ownership: ban đầu = agent kia (installer/, P1-4); **2026-09-27 user chọn "Tôi làm luôn"** → override G11 cho task AV này.
 
+> **Cập nhật 2026-12-12 (E184, quyết định chủ repo):** Windows chỉ nạp bộ gõ TSF đăng ký phạm vi
+> máy (HKLM, cần quyền quản trị) — kiểm chứng trên Windows Server 2022 (20348) và 2025 (26100). Để
+> tài khoản không có quyền quản trị (máy công ty) vẫn gõ được, **bản Windows x64 (portable + bộ
+> cài) nay kèm `textvn-hook.exe`** (`build-release.ps1 -IncludeCompatibilityHook`, profile
+> `tsf-plus-legacy-hook`; `release.yml` đòi hook trong portable x64). Tray **tự** chạy hook CHỈ khi
+> `textvn-cli activate` thất bại và HKLM chưa có đăng ký đúng DLL, đồng thời tài khoản không có quyền
+> quản trị hoặc đã từ chối UAC (`tray/src/lib.rs` `plan_activation_fallback`). Có TSF thì không
+> bao giờ chạy hook. ARM64 và gói Store/MSIX vẫn TSF thuần, không có hook. Chủ repo chấp nhận rủi
+> ro AV đổi lấy việc gõ được không cần quyền quản trị. Các mục "Auto-spawn hook: Không" và
+> "Release mặc định tsf-only" bên dưới là lịch sử trước 0.2.118.
+
 ## 1. Sự việc
 
 | Mốc | Thông tin |

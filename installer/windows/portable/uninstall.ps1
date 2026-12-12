@@ -20,6 +20,11 @@ for ($i = 0; $i -lt 20 -and (& $ownTray); $i++) { Start-Sleep -Milliseconds 250 
 # Phong ho (vd. ban TextVN.exe cu khong co --force): van con tray cua thu muc nay -> dung.
 & $ownTray | Stop-Process -Force -ErrorAction SilentlyContinue
 for ($i = 0; $i -lt 20 -and (& $ownTray); $i++) { Start-Sleep -Milliseconds 250 }
+# E184: hook tuong thich (textvn-hook.exe) cua thu muc nay tu thoat khi tray tat (IPC
+# Shutdown / orphan 30 s) - dung han de file khong bi khoa khi xoa.
+Get-Process -Name textvn-hook -ErrorAction SilentlyContinue |
+    Where-Object { $_.Path -and $_.Path.StartsWith($dir.TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase) } |
+    Stop-Process -Force -ErrorAction SilentlyContinue
 # Tu khoi dong tro vao thu muc nay thi bo (khong dung toi ban TextVN da cai o noi khac).
 $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 $cmd = (Get-ItemProperty -Path $run -Name 'TextVN' -ErrorAction SilentlyContinue).TextVN
@@ -67,12 +72,34 @@ foreach ($entry in $record) {
 }
 Remove-Item -LiteralPath $marker -Force -ErrorAction SilentlyContinue
 
+# E184: HKLM tro vao ban chep Program Files cua portable (nguoi dung tung dong y UAC)?
+$lmInproc = 'HKLM:\SOFTWARE\Classes\CLSID\{6F2B9C31-8E47-4D2A-9C84-1D5A3E70F9B8}\InprocServer32'
+$lmServer = (Get-ItemProperty -Path $lmInproc -ErrorAction SilentlyContinue).'(default)'
+$copyRoot = Join-Path $env:ProgramFiles 'TextVN-PortableTSF'
+$isPortableCopy = [bool]($lmServer -and $lmServer.Trim('"').StartsWith($copyRoot.TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase))
 # R2-93: chi go dang ky TSF khi no thuoc thu muc nay (hoac mo coi) - xem
-# `textvn-cli unregister --if-owned-by`; dang ky cua ban cai khac duoc giu.
-$r = Start-Process -Wait -PassThru -WindowStyle Hidden -FilePath (Join-Path $dir 'textvn-cli.exe') -ArgumentList @('unregister', '--if-owned-by', $dirArg)
+# `textvn-cli unregister --if-owned-by`; dang ky cua ban cai khac duoc giu. Co ban chep
+# (E184) thi dang ky cua tai khoan tro vao ban chep -> so huu theo thu muc ban chep.
+$ownedArg = if ($isPortableCopy) { Format-PathArg $copyRoot } else { $dirArg }
+$r = Start-Process -Wait -PassThru -WindowStyle Hidden -FilePath (Join-Path $dir 'textvn-cli.exe') -ArgumentList @('unregister', '--if-owned-by', $ownedArg)
 if ($r.ExitCode -ne 0) {
     Write-Error ('Huy dang ky TSF that bai, ma loi ' + $r.ExitCode + '. Khong xoa thu muc portable cho den khi "textvn-cli.exe doctor" bao ro nguyen nhan.')
     exit $r.ExitCode
+}
+# E184: ban portable tung duoc nguoi dung dong y UAC -> DLL da chep vao
+# %ProgramFiles%\TextVN-PortableTSF va dang ky cho ca may. Go dang ky may + xoa ban chep
+# (can quyen quan tri: hoi UAC MOT lan). Chi khi HKLM tro DUNG vao thu muc ban chep.
+if ($isPortableCopy) {
+    Write-Host 'Go ban chep bo go trong Program Files (can quyen quan tri mot lan)...'
+    $m = $null
+    try {
+        $m = Start-Process -Wait -PassThru -Verb RunAs -WindowStyle Hidden -FilePath (Join-Path $dir 'textvn-cli.exe') -ArgumentList @('unregister', '--scope', 'machine', '--if-owned-by', (Format-PathArg $copyRoot)) -ErrorAction Stop
+    } catch { $m = $null }
+    if (-not $m -or $m.ExitCode -ne 0) {
+        $code = if ($m) { $m.ExitCode } else { 'UAC bi huy' }
+        Write-Error ('Chua go duoc ban chep bo go cho ca may (' + $code + '). Chay lai uninstall.ps1 va dong y hop thoai quyen quan tri; thu muc portable duoc giu nguyen.')
+        exit 1
+    }
 }
 # R2-16 (P0): ZIP portable khong co thu muc goc - giai nen "Extract here" vao
 # Downloads/Desktop thi $dir CHINH LA thu muc do. Truoc day `Remove-Item -Recurse`
