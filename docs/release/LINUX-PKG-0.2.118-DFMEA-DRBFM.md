@@ -151,8 +151,8 @@ hình cũ? Tệp highlight bị đè bằng bản cũ + hồ sơ học. (3) Vì 
 vệ? Đọc-gộp-ghi không so tệp có đổi giữa chừng không. (5) Vì sao chưa ai thấy? Khoảng hở chỉ vài ms,
 chỉ lộ khi máy tải nặng; với người dùng thì biểu hiện là "đổi cài đặt xong thỉnh thoảng tự quay lại".
 
-**1 How.** `update_file_cas` so dấu vết (kích thước, mtime, inode) trước/sau bước gộp; khác ⇒ đọc lại,
-gộp lại (≤ 3 lần); vẫn đổi ⇒ bỏ lượt, phần học giữ trong bộ nhớ cho lần sau. Test P: không ghi chen ⇒
+**1 How.** `update_file_cas` đọc lại nội dung tệp ngay trước khi ghi và so với bản đã gộp từ đó; khác ⇒
+gộp lại trên bản mới (≤ 3 lần); vẫn đổi ⇒ bỏ lượt, phần học giữ trong bộ nhớ cho lần sau. Test P: không ghi chen ⇒
 ghi một lần; ghi chen một lần ⇒ gộp trên bản mới. N: không có gì để ghi ⇒ không đụng tệp; tệp chưa có
 ⇒ không tạo. B: ghi chen mọi lượt ⇒ bỏ cuộc sau 3 lượt, giữ bản của người khác. E2E: `e2e_ibus` kiểm
 `config.json` còn `highlight` ngay sau focus-out.
@@ -164,3 +164,8 @@ ghi một lần; ghi chen một lần ⇒ gộp trên bản mới. N: không có
 
 **DRBFM.** Thay đổi chỉ ở đường lưu hồ sơ học (macOS, Linux IBus/Fcitx5/Wayland). Windows gộp ở khay
 (cùng tiến trình với bảng cài đặt) nên không đổi. Không đổi định dạng tệp; thêm tối đa 2 lần `stat`.
+
+**Vòng audit (chạy thử `release.yml` 48967498359, job `windows`):** bản đầu so dấu vết kích thước/mtime/
+inode. Test biên đỏ trên Windows: không có inode, hai lần ghi `USER1`/`USER2` cùng kích thước liền nhau
+trùng mtime ⇒ không phát hiện ghi chen. Đổi sang so NỘI DUNG (đúng về nghĩa: ghi chen trùng nội dung thì
+ghi đè không mất gì; không phụ thuộc hệ điều hành) + thêm ca dương "ghi chen cùng kích thước".
