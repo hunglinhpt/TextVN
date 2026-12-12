@@ -52,6 +52,7 @@ Máy Windows không có quyền quản trị (máy công ty) nay gõ được ti
 - Hai test (khay Windows, bộ gõ Wayland) không còn để lại thư mục rỗng trong thư mục tạm sau mỗi lần chạy. (E183, #386)
 - Nghiệp vụ cài đặt Linux IN-01..IN-03 (`packaging/linux/textvn-common.sh`): test đơn vị positive/negative/boundary `unit_e193_pkg_fit` và E2E `scripts/test-linux-wrong-package.sh` chạy `install.sh` thật trong container Alpine, CentOS 7, Debian i386, trên runner macOS (bash 3.2) và Windows (Git Bash). (E193, E194)
 - Mọi bước CI chạy container Docker kéo image có thử lại (5 lần) trước khi chạy, để Docker Hub trả lỗi 502 không làm đỏ cả job; gate `apt-retry` kiểm điều này. (E195, #403)
+- Kiểm thử Linux trong container: khi kho openSUSE lỗi tạm thời, bước cài gói nghỉ lâu hơn giữa các lần thử và tải lại danh sách gói trước khi thử lại, rồi in rõ kho nào lỗi. (E197, #407)
 
 Chất lượng: tiết kiệm 12,5 % số phím, 40,1 % chữ mờ đúng, Trợ lý phát hiện 98,0 % lỗi mẫu và 0 báo nhầm — không chỉ số nào tụt.
 
@@ -86,6 +87,7 @@ Windows PCs without administrator rights (company PCs) can now type Vietnamese w
 - Two tests (Windows tray, Wayland input method) no longer leave an empty folder in the temp directory after each run. (E183, #386)
 - Linux install business rules IN-01..IN-03 (`packaging/linux/textvn-common.sh`): positive/negative/boundary unit test `unit_e193_pkg_fit` and E2E `scripts/test-linux-wrong-package.sh` running the real `install.sh` in Alpine, CentOS 7 and Debian i386 containers, on a macOS runner (bash 3.2) and a Windows runner (Git Bash). (E193, E194)
 - Every CI step that runs a Docker container pulls the image with retries (5 attempts) first, so a Docker Hub 502 no longer fails the whole job; the `apt-retry` gate checks this. (E195, #403)
+- Linux container tests: when an openSUSE repository fails temporarily, the package step waits longer between attempts and refreshes the package lists before retrying, then prints which repository failed. (E197, #407)
 
 Quality: 12.5% of keystrokes saved, 40.1% of ghost text correct, the Assistant catches 98.0% of sample mistakes with 0 false alarms — no KPI regressed.
 

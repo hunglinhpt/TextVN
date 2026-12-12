@@ -169,3 +169,24 @@ ghi một lần; ghi chen một lần ⇒ gộp trên bản mới. N: không có
 inode. Test biên đỏ trên Windows: không có inode, hai lần ghi `USER1`/`USER2` cùng kích thước liền nhau
 trùng mtime ⇒ không phát hiện ghi chen. Đổi sang so NỘI DUNG (đúng về nghĩa: ghi chen trùng nội dung thì
 ghi đè không mất gì; không phụ thuộc hệ điều hành) + thêm ca dương "ghi chen cùng kích thước".
+
+## 9. E197 — kho Tumbleweed lỗi metadata, zypper thử lại quá sát
+
+**5 Why.** (1) Vì sao job đỏ? Ba lần `zypper install` đều "No provider" (exit 104). (2) Vì sao không có gói?
+Kho OSS trả metadata lỗi, zypper bỏ qua kho. (3) Vì sao ba lần thử đều hỏng? Mỗi lần ~9 s, nghỉ 15 s —
+cả ba rơi trong cùng sự cố vài phút. (4) Vì sao `tv_pkg` không lường? E181 chỉ thiết kế cho mirror TREO
+(timeout), không cho kho trả lỗi nhanh. (5) Vì sao log không chỉ ra kho nào? Chỉ in 20 dòng cuối, lỗi
+refresh nằm phía trên.
+
+**1 How.** `tv_pkg`: nghỉ 30/60 s; lần thử lại với zypper `clean --metadata` + `refresh --force` (90 s);
+in dòng lỗi kho. Tumbleweed tắt non-oss/openh264. Trần thời gian cả hàm 3 × 420 + 90 + 2 × 90 s < 26 phút,
+dưới timeout 30 phút của job. Gate `scripts/test-tv-pkg.sh` (P: lỗi 2 lần rồi được, nghỉ 30→60, refresh
+trước lần 2/3; N: lỗi cả 3 ⇒ rc 1, không nghỉ sau lần cuối, dnf không gọi zypper refresh; B: được ngay ⇒
+không refresh, không nghỉ).
+
+| DFMEA | S | O | D | RPN |
+|---|---|---|---|---|
+| Sự cố kho kéo dài > ~2 phút vẫn đỏ | 4 | 2 | 1 | 8 |
+| Thời gian thử lại vượt timeout job | 4 | 1 | 2 | 8 |
+
+**DRBFM.** Chỉ đổi script kiểm thử CI; job xanh lần đầu không đổi hành vi (không refresh, không nghỉ).
