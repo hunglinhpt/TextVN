@@ -602,12 +602,50 @@ B
 }
 export -f unit_e69_deps_conflicts_diag
 
+unit_e185_arch_mismatch() {
+    local t out rc fpkg
+    t="$(new_home)"
+    export HOME="$t/home" XDG_CONFIG_HOME="$t/home/.config" XDG_STATE_HOME="$t/home/.local/state"
+    # shellcheck source=packaging/linux/textvn-common.sh
+    . "$ROOT/packaging/linux/textvn-common.sh"
+    fpkg="$t/armpkg"
+    mkdir -p "$fpkg/bin" "$fpkg/lib/textvn"
+    # Header ELF64 little-endian tối thiểu, e_machine = 183 (aarch64) — không chạy được trên x86_64.
+    printf '\177ELF\002\001\001\000\000\000\000\000\000\000\000\000\002\000\267\000' >"$fpkg/bin/textvn"
+    printf '0.0.1\n' >"$fpkg/VERSION"
+    cp "$fpkg/bin/textvn" "$fpkg/lib/textvn/textvn-ibus-engine"
+    chmod +x "$fpkg/bin/textvn" "$fpkg/lib/textvn/textvn-ibus-engine"
+
+    # Dương: gói aarch64 trên máy x86_64 → [E_ARCH_MISMATCH] + đúng tên gói cần tải, KHÔNG báo glibc.
+    [[ "$(tv_elf_arch "$fpkg/bin/textvn")" == aarch64 ]] || fail "E185: đọc sai e_machine aarch64"
+    rc=0
+    out="$(TV_HOST_ARCH_OVERRIDE=x86_64 tv_ensure_linux_deps "$fpkg" check 2>&1)" || rc=$?
+    [[ "$rc" -ne 0 ]] || fail "E185: sai kiến trúc phải fail"
+    grep -q 'E_ARCH_MISMATCH' <<<"$out" || fail "E185: thiếu mã E_ARCH_MISMATCH: $out"
+    grep -q 'TextVN-0.0.1-linux-x86_64.tar.gz' <<<"$out" || fail "E185: không chỉ đúng gói x86_64: $out"
+    ! grep -q 'E_GLIBC_INCOMPAT' <<<"$out" || fail "E185: còn báo nhầm thành lỗi glibc: $out"
+    grep -q 'E_ARCH_MISMATCH' "$XDG_STATE_HOME/TextVN/log/install-diag.log" || fail "E185: install-diag.log thiếu E_ARCH_MISMATCH"
+    # Âm: cùng kiến trúc (amd64/arm64 là tên khác của cùng CPU) → qua bước kiểm kiến trúc.
+    TV_HOST_ARCH_OVERRIDE=arm64 tv_check_pkg_arch "$fpkg" || fail "E185: arm64 == aarch64 phải qua"
+    # Biên: kiến trúc chưa có gói dựng sẵn → khuyên dựng từ mã nguồn; tệp không phải ELF → bỏ qua.
+    out="$(TV_HOST_ARCH_OVERRIDE=riscv64 tv_check_pkg_arch "$fpkg" 2>&1)" && fail "E185: riscv64 phải fail"
+    grep -q 'install_linux.sh' <<<"$out" || fail "E185: thiếu hướng dẫn dựng từ mã nguồn: $out"
+    printf '#!/bin/sh\nexit 0\n' >"$fpkg/bin/textvn"
+    TV_HOST_ARCH_OVERRIDE=x86_64 tv_check_pkg_arch "$fpkg" || fail "E185: script (không phải ELF) phải bỏ qua"
+    [[ "$(TV_HOST_ARCH_OVERRIDE=amd64 tv_host_arch)" == x86_64 ]] || fail "E185: amd64 phải chuẩn hoá thành x86_64"
+
+    rm -rf "$t"
+    echo "PASS đơn vị: E185 gói sai kiến trúc CPU báo E_ARCH_MISMATCH và chỉ đúng gói cần tải"
+}
+export -f unit_e185_arch_mismatch
+
 bash -c unit_activation
 bash -c unit_ibus_component
 bash -c unit_fcitx5_absent
 bash -c unit_system_root
 bash -c unit_e64_ubuntu22_guards
 bash -c unit_e69_deps_conflicts_diag
+bash -c unit_e185_arch_mismatch
 
 for fw in ibus fcitx5; do
     dbus-run-session -- bash -c "scenario_install $fw" 2> >(grep -v 'fd limit' >&2)
