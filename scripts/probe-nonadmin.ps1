@@ -8,23 +8,30 @@ Write-Host "root=$root"
 icacls $root /grant "Users:(OI)(CI)RX" /T | Out-Null
 
 $probeCs = @'
-using System; using System.Runtime.InteropServices;
+using System; using System.Runtime.InteropServices; using System.Text;
 [StructLayout(LayoutKind.Sequential)] public struct TFP { public uint type; public ushort lang; public Guid clsid; public Guid prof; public Guid catid; public IntPtr hklSub; public uint caps; public IntPtr hkl; public uint flags; }
+[ComImport, Guid("71c6e74d-0f28-11d8-a82a-00065b84435c"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+public interface IEnumP { [PreserveSig] int Clone(out IntPtr e); [PreserveSig] int Next(uint n, out TFP p, out uint f); }
 [ComImport, Guid("71c6e74c-0f28-11d8-a82a-00065b84435c"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
 public interface IMgr { [PreserveSig] int ActivateProfile(uint t, ushort l, ref Guid c, ref Guid p, IntPtr hkl, uint f);
  [PreserveSig] int DeactivateProfile(uint t, ushort l, ref Guid c, ref Guid p, IntPtr hkl, uint f);
- [PreserveSig] int GetProfile(uint t, ushort l, ref Guid c, ref Guid p, IntPtr hkl, out TFP o); }
+ [PreserveSig] int GetProfile(uint t, ushort l, ref Guid c, ref Guid p, IntPtr hkl, out TFP o);
+ [PreserveSig] int EnumProfiles(ushort l, out IEnumP e); }
 public static class P { public static string Run(ushort lang) {
   var mgr = (IMgr)Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("33C53A50-F456-4884-B049-85FD643ECFED")));
-  Guid c = new Guid("6F2B9C31-8E47-4D2A-9C84-1D5A3E70F9B8"); Guid p = new Guid("C4A91F52-77B3-4E19-8A6D-2F8C0B6E5A13");
-  TFP o; int hr = mgr.GetProfile(1, lang, ref c, ref p, IntPtr.Zero, out o);
-  return String.Format("GetProfile(0x{0:X4}) hr=0x{1:X8} flags=0x{2:X}", lang, hr, o.flags); } }
+  Guid tv = new Guid("6F2B9C31-8E47-4D2A-9C84-1D5A3E70F9B8");
+  IEnumP e; int hr = mgr.EnumProfiles(lang, out e);
+  var sb = new StringBuilder(String.Format("EnumProfiles(0x{0:X4}) hr=0x{1:X8}:", lang, hr));
+  if (hr != 0) return sb.ToString();
+  int n = 0; bool found = false; TFP p; uint f;
+  while (e.Next(1, out p, out f) == 0 && f == 1) { n++; if (p.clsid == tv) { found = true; sb.AppendFormat(" TEXTVN(lang=0x{0:X4} flags=0x{1:X})", p.lang, p.flags); } }
+  sb.AppendFormat(" tong={0} textvn={1}", n, found); return sb.ToString(); } }
 '@
 Set-Content C:\tvx\probe.cs $probeCs
 $probePs = @'
 Add-Type -Path C:\tvx\probe.cs
 "whoami=" + (whoami) + " admin=" + ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
-[P]::Run(0x042A); [P]::Run(0x0409)
+[P]::Run(0x042A); [P]::Run(0x0409); [P]::Run(0)
 "HKLM TIP=" + (Test-Path 'HKLM:\SOFTWARE\Microsoft\CTF\TIP\{6F2B9C31-8E47-4D2A-9C84-1D5A3E70F9B8}')
 "HKCU TIP=" + (Test-Path 'HKCU:\SOFTWARE\Microsoft\CTF\TIP\{6F2B9C31-8E47-4D2A-9C84-1D5A3E70F9B8}')
 '@
