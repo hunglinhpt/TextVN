@@ -1553,7 +1553,10 @@ mod tests {
         std::thread::sleep(Duration::from_millis(50));
         // E183: thư mục cấu hình tạm theo pid phải xoá khi xong (mỗi lần chạy test để lại một thư mục).
         let _ = std::fs::remove_dir_all(&temp_dir);
-        assert!(!temp_dir.exists(), "E183: thư mục tạm của test phải được xoá");
+        assert!(
+            !temp_dir.exists(),
+            "E183: thư mục tạm của test phải được xoá"
+        );
     }
 
     /// AUDIT-108 dương: lần lỗi đầu thử lại nhanh (50 ms), tăng gấp đôi mỗi lần.
