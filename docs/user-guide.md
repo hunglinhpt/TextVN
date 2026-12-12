@@ -122,10 +122,30 @@ Với Homebrew: `brew uninstall --cask textvn` (thêm `--zap` để xoá cả c�
 
 ### Linux
 
-Một tarball `TextVN-<phiên bản>-linux-x86_64.tar.gz` chạy trên các bản phân phối sau (máy ARM64 dùng
-bản `linux-aarch64`). Chưa chắc máy thuộc loại nào thì gõ `uname -m`: ra `x86_64` thì tải gói
-`linux-x86_64`, ra `aarch64` thì tải gói `linux-aarch64`. Phần lớn máy chủ và máy ảo đám mây (kể cả EC2
-thường) là `x86_64`; tải nhầm gói thì `./install.sh` báo `E_ARCH_MISMATCH` và ghi rõ tên gói cần tải.
+**Chọn đúng gói.** TextVN phát hành **hai** gói Linux, mỗi gói dùng chung cho mọi bản phân phối
+(Ubuntu, Debian, Fedora, RHEL, SUSE, Arch…). Tên gói là `TextVN-<phiên bản>-linux-<kiến trúc>.tar.gz`,
+trong đó `<kiến trúc>` đúng bằng chữ mà lệnh `uname -m` in ra. Không có gói riêng theo từng bản phân phối.
+
+| Máy của bạn | `uname -m` | Tải gói |
+|---|---|---|
+| PC, laptop Intel/AMD; máy chủ và máy ảo đám mây thông thường (EC2 t3, m5, c5…; Azure, Google Cloud loại x86) | `x86_64` | `TextVN-<phiên bản>-linux-x86_64.tar.gz` |
+| Máy ARM 64-bit: AWS Graviton (EC2 t4g, m7g, c7g…), Ampere, Raspberry Pi 4/5 chạy hệ điều hành 64-bit, laptop Snapdragon chạy Linux, máy ảo Linux trên Mac Apple Silicon | `aarch64` | `TextVN-<phiên bản>-linux-aarch64.tar.gz` |
+
+Một số trường hợp **không có gói dựng sẵn**. `./install.sh` nhận ra và dừng với mã lỗi, ghi rõ cần làm gì:
+
+| Trường hợp | Cách nhận ra | Mã lỗi | Nên làm |
+|---|---|---|---|
+| Hệ điều hành 32-bit trên máy 64-bit (vd. Raspberry Pi OS 32-bit trên Pi 4/5) | `getconf LONG_BIT` in `32` | `E_OS_32BIT` | Cài bản 64-bit của hệ điều hành rồi dùng gói theo `uname -m` |
+| Máy 32-bit thuần (`i686`, `armv7l`) | `uname -m` | `E_ARCH_MISMATCH` | TextVN chỉ có gói 64-bit |
+| Bản phân phối dùng musl (Alpine, Void musl) | `ldd --version` có chữ `musl` | `E_LIBC_MUSL` | Dùng bản phân phối glibc |
+| glibc cũ hơn 2.28 (CentOS/RHEL 7, Ubuntu 18.04) | `getconf GNU_LIBC_VERSION` | `E_GLIBC_TOO_OLD` | Nâng cấp hệ điều hành, hoặc dựng từ mã nguồn |
+| Tải gói Linux về máy Mac hoặc Windows | — | `E_WRONG_OS` | Dùng bộ cài macOS hoặc Windows mà script ghi ra |
+| Cài trong WSL trên Windows | — | `W_WSL` (cảnh báo) | Cài được, nhưng chỉ gõ trong ứng dụng Linux. Muốn gõ trong ứng dụng Windows thì cài bản Windows |
+| Tải nhầm gói `x86_64`/`aarch64` | `uname -m` | `E_ARCH_MISMATCH` | Tải gói có tên script ghi ra |
+
+Gói cho Arch (AUR) và Ubuntu/Debian (PPA) chưa phát hành; trên các bản phân phối này dùng tarball ở trên.
+
+Gói chạy trên các dòng sau:
 
 | Dòng | Đã kiểm thử trên | Giao diện cài đặt |
 |---|---|---|
@@ -136,7 +156,7 @@ thường) là `x86_64`; tải nhầm gói thì `./install.sh` báo `E_ARCH_MISM
 | Debian 12 | Debian 12 (GNOME, KDE, Xfce, MATE) | GTK 4 |
 | Ubuntu 24.04 | Ubuntu 24.04 | GTK 4 |
 | Fedora | Fedora Workstation và KDE Spin | GTK 4 |
-| Arch | Arch, Manjaro, EndeavourOS (`paru -S textvn`) | GTK 4 |
+| Arch | Arch, Manjaro, EndeavourOS | GTK 4 |
 
 Dùng được với IBus hoặc Fcitx5, trên X11 lẫn Wayland. Máy chỉ có KDE/Fcitx5 không cần cài IBus.
 
@@ -198,8 +218,6 @@ cập nhật tuỳ theo cách bạn đã cài:
 | Bản giải nén | Thoát TextVN, giải nén bản mới đè lên thư mục cũ, mở lại `TextVN.exe` |
 | Homebrew (macOS) | `brew upgrade --cask textvn` |
 | Bộ cài `.pkg` (macOS) | Tải `.pkg` mới và cài đè |
-| PPA Ubuntu/Debian | `sudo apt update && sudo apt upgrade` |
-| AUR (Arch) | `paru -Syu` |
 | Tarball Linux | Giải nén bản mới rồi chạy lại `./install.sh` (hoặc `sudo ./install.sh --system`) |
 
 Sau khi cập nhật, các ứng dụng đang mở vẫn dùng bản cũ cho tới khi bạn mở lại chúng.

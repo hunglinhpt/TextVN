@@ -639,6 +639,102 @@ unit_e185_arch_mismatch() {
 }
 export -f unit_e185_arch_mismatch
 
+unit_e193_pkg_fit() {
+    local t out rc fpkg
+    t="$(new_home)"
+    export HOME="$t/home" XDG_CONFIG_HOME="$t/home/.config" XDG_STATE_HOME="$t/home/.local/state"
+    # shellcheck source=packaging/linux/textvn-common.sh
+    . "$ROOT/packaging/linux/textvn-common.sh"
+    fpkg="$t/pkg"
+    mkdir -p "$fpkg/bin"
+    printf '9.9.9\n' >"$fpkg/VERSION"
+    # Header ELF64 tối thiểu e_machine = 62 (x86_64) và 183 (aarch64).
+    printf '\177ELF\002\001\001\000\000\000\000\000\000\000\000\000\002\000\076\000' >"$fpkg/bin/textvn"
+    chmod +x "$fpkg/bin/textvn"
+
+    # --- Nghiệp vụ IN-01: gói phải đúng HỆ ĐIỀU HÀNH (E_WRONG_OS) ---
+    # Dương: Linux → qua; macOS/Windows → fail và chỉ ĐÚNG tên gói của OS đó.
+    TV_OS_OVERRIDE=Linux TV_WSL_OVERRIDE=0 tv_check_host_os "$fpkg" 2>/dev/null || fail "E193: Linux phải qua tv_check_host_os"
+    rc=0; out="$(TV_OS_OVERRIDE=Darwin tv_check_host_os "$fpkg" 2>&1)" || rc=$?
+    [[ "$rc" -ne 0 ]] || fail "E193: tarball Linux trên macOS phải fail"
+    grep -q 'E_WRONG_OS' <<<"$out" && grep -q 'TextVN-mac-v9.9.9.pkg' <<<"$out" && grep -q 'brew install --cask hunglinhpt/tap/textvn' <<<"$out" \
+        || fail "E193: macOS phải chỉ đúng gói .pkg/Homebrew: $out"
+    for os in MINGW64_NT-10.0 MSYS_NT-10.0 CYGWIN_NT-10.0; do
+        rc=0; out="$(TV_OS_OVERRIDE=$os tv_check_host_os "$fpkg" 2>&1)" || rc=$?
+        [[ "$rc" -ne 0 ]] && grep -q 'TextVN-setup-9.9.9-windows-x64.exe' <<<"$out" && grep -q 'windows-arm64.exe' <<<"$out" \
+            || fail "E193: $os phải chỉ đúng bộ cài Windows: $out"
+    done
+    # Biên: OS lạ (FreeBSD) → fail, không bịa tên gói; WSL → chỉ CẢNH BÁO (rc 0) và chỉ bộ cài Windows.
+    rc=0; out="$(TV_OS_OVERRIDE=FreeBSD tv_check_host_os "$fpkg" 2>&1)" || rc=$?
+    [[ "$rc" -ne 0 ]] && grep -q 'E_WRONG_OS' <<<"$out" && ! grep -q 'TextVN-setup' <<<"$out" || fail "E193: FreeBSD: $out"
+    out="$(TV_OS_OVERRIDE=Linux TV_WSL_OVERRIDE=1 tv_check_host_os "$fpkg" 2>&1)" || fail "E193: WSL chỉ được cảnh báo, không chặn: $out"
+    grep -q 'W_WSL' <<<"$out" && grep -q 'TextVN-setup-9.9.9-windows-x64.exe' <<<"$out" || fail "E193: WSL thiếu cảnh báo/gói Windows: $out"
+    # Âm: gói không có VERSION → vẫn chỉ đúng mẫu tên, không in tên rỗng "TextVN-mac-v.pkg".
+    mv "$fpkg/VERSION" "$fpkg/VERSION.bak"
+    out="$(TV_OS_OVERRIDE=Darwin tv_check_host_os "$fpkg" 2>&1)" || true
+    ! grep -q 'TextVN-mac-v.pkg' <<<"$out" && grep -q 'TextVN-mac-v<phiên bản>.pkg' <<<"$out" || fail "E193: thiếu VERSION in tên rỗng: $out"
+    mv "$fpkg/VERSION.bak" "$fpkg/VERSION"
+
+    # --- Nghiệp vụ IN-02: hệ điều hành phải 64-bit (E_OS_32BIT) — nhân 64-bit, userland 32-bit ---
+    rc=0; out="$(TV_HOST_ARCH_OVERRIDE=x86_64 TV_USERLAND_ARCH_OVERRIDE=i386 tv_check_pkg_arch "$fpkg" 2>&1)" || rc=$?
+    [[ "$rc" -ne 0 ]] && grep -q 'E_OS_32BIT' <<<"$out" && grep -q 'amd64' <<<"$out" && grep -q 'TextVN-9.9.9-linux-x86_64.tar.gz' <<<"$out" \
+        || fail "E193: x86_64 + userland i386 phải báo E_OS_32BIT: $out"
+    ! grep -q 'E_ARCH_MISMATCH' <<<"$out" || fail "E193: OS 32-bit không được báo thành tải nhầm CPU: $out"
+    printf '\177ELF\002\001\001\000\000\000\000\000\000\000\000\000\002\000\267\000' >"$fpkg/bin/textvn"
+    rc=0; out="$(TV_HOST_ARCH_OVERRIDE=aarch64 TV_USERLAND_ARCH_OVERRIDE=arm tv_check_pkg_arch "$fpkg" 2>&1)" || rc=$?
+    [[ "$rc" -ne 0 ]] && grep -q 'E_OS_32BIT' <<<"$out" && grep -q 'Raspberry Pi OS 64-bit' <<<"$out" && grep -q 'arm64' <<<"$out" \
+        || fail "E193: Pi 64-bit nhân + Raspberry Pi OS 32-bit phải báo E_OS_32BIT: $out"
+    grep -q 'E_OS_32BIT' "$XDG_STATE_HOME/TextVN/log/install-diag.log" || fail "E193: install-diag.log thiếu E_OS_32BIT"
+    # Âm: userland khớp nhân → qua. Biên: máy 32-bit thuần (nhân + userland i386) → E_ARCH_MISMATCH + nói rõ không có gói 32-bit.
+    TV_HOST_ARCH_OVERRIDE=aarch64 tv_check_pkg_arch "$fpkg" || fail "E193: aarch64 thuần phải qua"
+    rc=0; out="$(TV_HOST_ARCH_OVERRIDE=i686 tv_check_pkg_arch "$fpkg" 2>&1)" || rc=$?
+    [[ "$rc" -ne 0 ]] && grep -q 'E_ARCH_MISMATCH' <<<"$out" && grep -q 'chỉ có gói 64-bit' <<<"$out" || fail "E193: máy i686: $out"
+    # Userland thật của runner đọc được từ ELF của bash và khớp uname -m (không override).
+    [[ "$(env -u TV_HOST_ARCH_OVERRIDE -u TV_USERLAND_ARCH_OVERRIDE bash -c ". '$ROOT/packaging/linux/textvn-common.sh'; tv_userland_arch")" == "$(tv_host_arch)" ]] \
+        || fail "E193: tv_userland_arch thật lệch uname -m trên runner 64-bit"
+
+    # --- Nghiệp vụ IN-03: thư viện C phải là glibc >= TV_MIN_GLIBC (E_LIBC_MUSL / E_GLIBC_TOO_OLD) ---
+    rc=0; out="$(TV_LIBC_OVERRIDE=musl tv_check_host_libc 2>&1)" || rc=$?
+    [[ "$rc" -ne 0 ]] && grep -q 'E_LIBC_MUSL' <<<"$out" && grep -q 'Alpine' <<<"$out" || fail "E193: musl: $out"
+    rc=0; out="$(TV_LIBC_OVERRIDE='glibc 2.17' tv_check_host_libc 2>&1)" || rc=$?
+    [[ "$rc" -ne 0 ]] && grep -q 'E_GLIBC_TOO_OLD' <<<"$out" && grep -q 'glibc 2.17' <<<"$out" || fail "E193: glibc 2.17: $out"
+    # Biên: 2.27 fail, 2.28 qua (đúng mức tối thiểu), 2.100 > 2.28 (so số, không so chuỗi), 3.0 qua.
+    TV_LIBC_OVERRIDE='glibc 2.27' tv_check_host_libc 2>/dev/null && fail "E193: glibc 2.27 phải fail"
+    TV_LIBC_OVERRIDE='glibc 2.28' tv_check_host_libc || fail "E193: glibc 2.28 (biên) phải qua"
+    TV_LIBC_OVERRIDE='glibc 2.100' tv_check_host_libc || fail "E193: glibc 2.100 phải qua (so số)"
+    TV_LIBC_OVERRIDE='glibc 3.0' tv_check_host_libc || fail "E193: glibc 3.0 phải qua"
+    TV_LIBC_OVERRIDE='glibc 2.08' tv_check_host_libc 2>/dev/null && fail "E193: glibc 2.08 phải fail (08 không phải bát phân)"
+    # Âm: không nhận ra libc → không chặn (để bước chạy thử binary quyết định).
+    TV_LIBC_OVERRIDE=unknown tv_check_host_libc || fail "E193: libc unknown không được chặn"
+    # libc thật của runner (glibc) phải qua.
+    tv_check_host_libc || fail "E193: glibc thật của runner phải qua"
+    # Mức tối thiểu trong installer PHẢI khớp --max-glibc của bước ghép EL8 khi dựng gói.
+    grep -q -- "check-elf-abi --max-glibc $TV_MIN_GLIBC " "$ROOT/scripts/build-linux.sh" \
+        || fail "E193: TV_MIN_GLIBC=$TV_MIN_GLIBC lệch --max-glibc EL8 trong scripts/build-linux.sh"
+    # Thứ tự: musl được báo TRƯỚC khi chạy thử binary (không còn lẫn vào E_GLIBC_INCOMPAT).
+    printf '\177ELF\002\001\001\000\000\000\000\000\000\000\000\000\002\000\267\000' >"$fpkg/bin/textvn"
+    mkdir -p "$fpkg/lib/textvn"; cp "$fpkg/bin/textvn" "$fpkg/lib/textvn/textvn-ibus-engine"; chmod +x "$fpkg/lib/textvn/textvn-ibus-engine"
+    rc=0; out="$(TV_HOST_ARCH_OVERRIDE=aarch64 TV_LIBC_OVERRIDE=musl tv_ensure_linux_deps "$fpkg" check 2>&1)" || rc=$?
+    [[ "$rc" -ne 0 ]] && grep -q 'E_LIBC_MUSL' <<<"$out" && ! grep -q 'E_GLIBC_INCOMPAT' <<<"$out" || fail "E193: musl phải báo trước bước chạy thử: $out"
+
+    # --- E194: tài liệu chỉ được chỉ tới kênh cài Linux ĐANG phát hành ---
+    # AUR/PPA/.deb chưa phát hành: mọi dòng nhắc lệnh cài từ kênh đó trong README/hướng dẫn là chỉ sai.
+    # Khi kênh lên thật, cập nhật danh sách này cùng lúc với tài liệu.
+    local bad
+    bad="$(grep -nE 'paru -S(yu)? textvn|yay -S textvn|ppa:hunglinhpt/textvn|apt (install|upgrade) .*textvn|gói `\.deb`|arm64 `\.deb`' \
+        "$ROOT/README.md" "$ROOT/docs/user-guide.md" "$ROOT/docs/enterprise-deployment.md" || true)"
+    [[ -z "$bad" ]] || fail "E194: tài liệu chỉ tới kênh cài Linux chưa phát hành: $bad"
+    # Tên gói trong hướng dẫn khớp đúng tên tài sản release.yml kiểm (linux-x86_64 / linux-aarch64).
+    for a in x86_64 aarch64; do
+        grep -q "TextVN-\*-linux-$a.tar.gz" "$ROOT/.github/workflows/release.yml" || fail "E194: release.yml không còn tài sản linux-$a"
+        grep -q "TextVN-<phiên bản>-linux-$a.tar.gz" "$ROOT/docs/user-guide.md" || fail "E194: hướng dẫn thiếu gói linux-$a"
+    done
+
+    rm -rf "$t"
+    echo "PASS đơn vị: E193 gói sai hệ điều hành / OS 32-bit / musl / glibc cũ báo đúng mã và chỉ đúng gói"
+}
+export -f unit_e193_pkg_fit
+
 bash -c unit_activation
 bash -c unit_ibus_component
 bash -c unit_fcitx5_absent
@@ -646,6 +742,7 @@ bash -c unit_system_root
 bash -c unit_e64_ubuntu22_guards
 bash -c unit_e69_deps_conflicts_diag
 bash -c unit_e185_arch_mismatch
+bash -c unit_e193_pkg_fit
 
 for fw in ibus fcitx5; do
     dbus-run-session -- bash -c "scenario_install $fw" 2> >(grep -v 'fd limit' >&2)

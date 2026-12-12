@@ -23,7 +23,7 @@ releases 0.2.96 and older keep their original technical format.*
 
 ## [0.2.118] — 2026-12-12
 
-Máy Windows không có quyền quản trị (máy công ty) nay gõ được tiếng Việt bằng bản giải nén hoặc bản cài cho tài khoản; trên Linux, tải nhầm gói khác loại CPU được báo rõ và chỉ đúng gói cần tải.
+Máy Windows không có quyền quản trị (máy công ty) nay gõ được tiếng Việt bằng bản giải nén hoặc bản cài cho tài khoản; trên Linux có bảng chọn đúng gói, và tải nhầm gói được báo rõ kèm gói cần tải.
 
 ### Sửa lỗi
 
@@ -38,6 +38,9 @@ Máy Windows không có quyền quản trị (máy công ty) nay gõ được ti
   - Chữ không cần thêm dấu tới app bằng đúng phím bạn bấm: game nhận W/A/S/D, phím tắt một chữ (Gmail, Photoshop) chạy bình thường. Chỉ khi bàn phím tiếng Việt của Windows cũng đang bật, TextVN mới gửi chữ dạng Unicode để hai bộ gõ không giành phím. (E192, #397)
 - Linux: tải nhầm gói (ví dụ gói `linux-aarch64` trên máy `x86_64`, hay gặp trên máy chủ EC2) thì `./install.sh` báo `E_ARCH_MISMATCH` và ghi đúng tên gói cần tải, thay vì báo nhầm thành lỗi thư viện glibc và khuyên dựng từ mã nguồn. Hướng dẫn thêm cách xem loại máy bằng `uname -m`. (E185, #388)
 
+- Linux: `./install.sh` và `./textvn-portable.sh` nay nhận ra thêm các trường hợp gói dựng sẵn không chạy được, báo mã lỗi riêng và chỉ việc cần làm, thay vì một lỗi thư viện khó hiểu: hệ điều hành 32-bit trên máy 64-bit như Raspberry Pi OS 32-bit trên Pi 4/5 (`E_OS_32BIT`), Alpine (`E_LIBC_MUSL`), CentOS/RHEL 7 và Ubuntu 18.04 (`E_GLIBC_TOO_OLD`), tải gói Linux về máy Mac hoặc Windows (`E_WRONG_OS`, ghi tên bộ cài macOS/Windows). Cài trong WSL được cảnh báo rằng TextVN chỉ gõ trong ứng dụng Linux. (E193, #400)
+- Hướng dẫn sử dụng có bảng "Chọn đúng gói" cho Linux: máy nào dùng gói `linux-x86_64`, máy nào dùng `linux-aarch64` (Graviton, Raspberry Pi 4/5), trường hợp nào không có gói. README và hướng dẫn không còn ghi cài bằng AUR, PPA hay gói `.deb`, vì các kênh này chưa phát hành. (E194, #401)
+
 ### Dành cho người phát triển
 
 - CI Windows có thêm hai kịch bản: chạy bản giải nén bằng một tài khoản thường tạm (không quyền quản trị), vì runner luôn chạy quyền quản trị nên trước đây luồng này chưa từng được kiểm; và gõ chữ thật qua `textvn-hook.exe` khi không có TSF. Hook đọc cờ `TEXTVN_HOOK_E2E_ACCEPT_INJECTED` (chỉ dùng cho CI) để phím của script test được xử lý; phím do chính TextVN gửi vẫn luôn bị bỏ qua. (E184)
@@ -46,12 +49,14 @@ Máy Windows không có quyền quản trị (máy công ty) nay gõ được ti
 - Các job CI trên runner Ubuntu bỏ kho `packages.microsoft.com` cài sẵn trước khi cập nhật apt; gate `apt-retry` kiểm điều này. (E182, #383)
 - Script kiểm thử E2E Linux nay in được nhật ký bộ gõ khi một bước đỏ (trước đây báo `textvn_log_tail: command not found`); gate `apt-retry` kiểm điều này. (E146)
 - Hai test (khay Windows, bộ gõ Wayland) không còn để lại thư mục rỗng trong thư mục tạm sau mỗi lần chạy. (E183, #386)
+- Nghiệp vụ cài đặt Linux IN-01..IN-03 (`packaging/linux/textvn-common.sh`): test đơn vị positive/negative/boundary `unit_e193_pkg_fit` và E2E `scripts/test-linux-wrong-package.sh` chạy `install.sh` thật trong container Alpine, CentOS 7, Debian i386, trên runner macOS (bash 3.2) và Windows (Git Bash). (E193, E194)
+- Mọi bước CI chạy container Docker kéo image có thử lại (5 lần) trước khi chạy, để Docker Hub trả lỗi 502 không làm đỏ cả job; gate `apt-retry` kiểm điều này. (E195, #403)
 
 Chất lượng: tiết kiệm 12,5 % số phím, 40,1 % chữ mờ đúng, Trợ lý phát hiện 98,0 % lỗi mẫu và 0 báo nhầm — không chỉ số nào tụt.
 
 **English**
 
-Windows PCs without administrator rights (company PCs) can now type Vietnamese with the portable build or the per-user installer; on Linux, downloading a package for the wrong CPU type is reported clearly with the exact package to download.
+Windows PCs without administrator rights (company PCs) can now type Vietnamese with the portable build or the per-user installer; on Linux, a table shows which package to pick, and a wrong download is reported clearly with the package to get.
 
 ### Fixed
 
@@ -66,6 +71,9 @@ Windows PCs without administrator rights (company PCs) can now type Vietnamese w
   - Letters that need no accent reach the app as the key you pressed: games get W/A/S/D and single-letter shortcuts (Gmail, Photoshop) work. Only when the Windows Vietnamese keyboard is also on does TextVN send letters as Unicode so the two input methods do not fight over keys. (E192, #397)
 - Linux: downloading the wrong package (for example `linux-aarch64` on an `x86_64` machine, common on EC2 servers) now makes `./install.sh` report `E_ARCH_MISMATCH` with the exact package to download, instead of a misleading glibc error and advice to build from source. The guide adds how to check the machine type with `uname -m`. (E185, #388)
 
+- Linux: `./install.sh` and `./textvn-portable.sh` now detect more cases where the prebuilt package cannot run, with their own error codes and what to do, instead of an obscure library error: a 32-bit OS on a 64-bit machine such as 32-bit Raspberry Pi OS on a Pi 4/5 (`E_OS_32BIT`), Alpine (`E_LIBC_MUSL`), CentOS/RHEL 7 and Ubuntu 18.04 (`E_GLIBC_TOO_OLD`), and the Linux package run on a Mac or Windows PC (`E_WRONG_OS`, naming the macOS/Windows installer). Installing inside WSL warns that TextVN only types in Linux apps. (E193, #400)
+- The user guide has a "Choosing the right package" table for Linux: which machines use `linux-x86_64`, which use `linux-aarch64` (Graviton, Raspberry Pi 4/5), and which cases have no package. README and the guide no longer mention installing from AUR, PPA or a `.deb`, because those channels are not released yet. (E194, #401)
+
 ### For developers
 
 - Windows CI adds two scenarios: running the portable build as a temporary standard account (no administrator rights), since runners always run elevated and this path was never tested before; and typing real text through `textvn-hook.exe` with no TSF. The hook reads the CI-only flag `TEXTVN_HOOK_E2E_ACCEPT_INJECTED` so the test script's keys are processed; keys TextVN sends itself are still always ignored. (E184)
@@ -74,6 +82,8 @@ Windows PCs without administrator rights (company PCs) can now type Vietnamese w
 - CI jobs on Ubuntu runners drop the preinstalled `packages.microsoft.com` repository before updating apt; the `apt-retry` gate checks this. (E182, #383)
 - Linux E2E test scripts now print the input method log when a step fails (it used to say `textvn_log_tail: command not found`); the `apt-retry` gate checks this. (E146)
 - Two tests (Windows tray, Wayland input method) no longer leave an empty folder in the temp directory after each run. (E183, #386)
+- Linux install business rules IN-01..IN-03 (`packaging/linux/textvn-common.sh`): positive/negative/boundary unit test `unit_e193_pkg_fit` and E2E `scripts/test-linux-wrong-package.sh` running the real `install.sh` in Alpine, CentOS 7 and Debian i386 containers, on a macOS runner (bash 3.2) and a Windows runner (Git Bash). (E193, E194)
+- Every CI step that runs a Docker container pulls the image with retries (5 attempts) first, so a Docker Hub 502 no longer fails the whole job; the `apt-retry` gate checks this. (E195, #403)
 
 Quality: 12.5% of keystrokes saved, 40.1% of ghost text correct, the Assistant catches 98.0% of sample mistakes with 0 false alarms — no KPI regressed.
 

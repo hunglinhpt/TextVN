@@ -27,6 +27,8 @@ TARBALL_NAME="$(basename "$TARBALL")"
 HOST_UID="$(id -u)"
 HOST_GID="$(id -g)"
 
+# E195: kéo image có thử lại (Docker Hub 502 làm đỏ cả job).
+bash "$(dirname "${BASH_SOURCE[0]}")/docker-pull-retry.sh" "$IMAGE"
 docker run --rm \
   -v "$PWD:/src:ro" \
   -e DISTRO_TAG="$TAG" \

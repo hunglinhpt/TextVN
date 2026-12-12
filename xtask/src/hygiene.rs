@@ -1040,6 +1040,27 @@ const APT_MAX_TIMEOUT_S: u32 = 60;
 /// giờ (đầu ra bị `>/dev/null`). Mọi lệnh `zypper`/`dnf` chạy thật trong workflow/script phải đi qua
 /// `timeout <N>` (hoặc hàm bọc `tv_pkg` có timeout + thử lại) để treo thành đỏ nhanh/thử lại.
 /// Trả về số dòng (1-based) vi phạm; bỏ qua chú thích, phần sau `echo`/`grep`, và định nghĩa hàm bọc.
+/// E195: `docker run` tự kéo image chỉ thử MỘT lần (Docker Hub 502 ⇒ exit 125, đỏ cả job E2E).
+/// Mỗi `docker run` ở vị trí lệnh phải có `docker-pull-retry.sh` trong 3 dòng ngay trước.
+fn find_docker_run_without_pull(text: &str) -> Vec<usize> {
+    let lines: Vec<&str> = text.lines().collect();
+    let mut out = Vec::new();
+    for (i, line) in lines.iter().enumerate() {
+        let t = line.trim_start();
+        if t.starts_with('#') || !t.starts_with("docker run") {
+            continue;
+        }
+        let from = i.saturating_sub(3);
+        if !lines[from..i]
+            .iter()
+            .any(|l| l.contains("docker-pull-retry.sh"))
+        {
+            out.push(i + 1);
+        }
+    }
+    out
+}
+
 fn find_pkg_without_timeout(text: &str) -> Vec<usize> {
     let mut out = Vec::new();
     for (i, line) in text.lines().enumerate() {
@@ -1257,6 +1278,11 @@ pub fn apt_retry() -> Result<(), String> {
         for n in find_pkg_without_timeout(&text) {
             bad.push(format!(
                 "{path}:{n}: E181 — `zypper`/`dnf` không có `timeout <N>` / `tv_pkg` (mirror treo làm job chạy tới hết giờ)"
+            ));
+        }
+        for n in find_docker_run_without_pull(&text) {
+            bad.push(format!(
+                "{path}:{n}: E195 — `docker run` thiếu `bash scripts/docker-pull-retry.sh <image>` ngay trước (registry 502 làm đỏ cả job)"
             ));
         }
         if path.starts_with("scripts/") {
@@ -1824,6 +1850,21 @@ jobs:
             }
         }
         assert!(bad.is_empty(), "E93: echo X=N>>file trong cmd là chuyển hướng handle N — dùng (echo X=N)>>file: {bad:?}");
+    }
+
+    #[test]
+    fn e195_docker_run_needs_pull_retry() {
+        // Dương: docker run trần (có/không thụt lề) bị bắt.
+        let bad = "docker run --rm img true\n  x=1\n  docker run --rm \\\n    img bash\n";
+        assert_eq!(find_docker_run_without_pull(bad), vec![1, 3]);
+        // Âm: có pull-retry trong 3 dòng trước; comment và chữ docker run giữa câu không tính.
+        let good = "bash scripts/docker-pull-retry.sh img\ndocker run --rm img\n# docker run x\necho \"docker run\"\n";
+        assert!(find_docker_run_without_pull(good).is_empty());
+        // Biên: pull cách đúng 3 dòng vẫn được, cách 4 dòng thì không.
+        let edge3 = "bash scripts/docker-pull-retry.sh i\na\nb\ndocker run i\n";
+        assert!(find_docker_run_without_pull(edge3).is_empty());
+        let edge4 = "bash scripts/docker-pull-retry.sh i\na\nb\nc\ndocker run i\n";
+        assert_eq!(find_docker_run_without_pull(edge4), vec![5]);
     }
 
     #[test]

@@ -231,6 +231,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      # E193 (IN-01): tải nhầm tarball Linux rồi chạy ./install.sh trong Git Bash → phải báo
+      # [E_WRONG_OS] + chỉ đúng bộ cài Windows (x64 và arm64), không lỗi bash khó hiểu.
+      - name: E193 tarball Linux chạy nhầm trên Windows (Git Bash)
+        shell: bash
+        run: bash scripts/test-linux-wrong-package.sh host-os Windows
       - uses: dtolnay/rust-toolchain@686976e191b89faba57d3206551f0f330d8cb249 # stable
         with:
           targets: x86_64-pc-windows-msvc,i686-pc-windows-msvc
