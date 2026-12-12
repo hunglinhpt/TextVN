@@ -12,7 +12,7 @@ mod hook_app {
     use std::cell::RefCell;
     use std::io::{Read, Write};
     use std::path::Path;
-    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
     use std::sync::mpsc::{self, Receiver, Sender};
     use std::sync::Arc;
     use std::time::{Duration, Instant};
@@ -21,6 +21,11 @@ mod hook_app {
     use textvn_ffi::{ACTION_PASS, ACTION_REPLACE, ACTION_RESTORE, IME_FIELD_BODY};
     use textvn_field_detect::SecurityState;
     use textvn_ipc::{decode_exact_frame, encode_frame, Message, MAX_FRAME_BYTES};
+    use textvn_win_hook::rules::{
+        dead_key_step, hook_needs_reinstall, injection_allowed, letter_needs_unicode_pass,
+        mouse_message_resets_word, plan_injection, DeadKeyStep, InjectStep,
+        EVENT_SYSTEM_DESKTOPSWITCH, HOOK_WATCHDOG_TICK_MS,
+    };
     use textvn_win_hook::{
         caps_toggle_step, classify_origin_for_run, e2e_accept_injected, keyboard_state_for,
         CallbackDecision, EngineOutcome, HookEngine, HookMode, HookState, KeyEvent, KeyOrigin,
@@ -29,11 +34,25 @@ mod hook_app {
 
     use windows::core::*;
     use windows::Win32::Foundation::*;
+    use windows::Win32::Security::{
+        GetSidSubAuthority, GetSidSubAuthorityCount, GetTokenInformation, TokenIntegrityLevel,
+        TOKEN_MANDATORY_LABEL, TOKEN_QUERY,
+    };
     use windows::Win32::System::Com::*;
+    use windows::Win32::System::SystemInformation::GetTickCount;
     use windows::Win32::System::Threading::*;
     use windows::Win32::UI::Accessibility::*;
     use windows::Win32::UI::Input::KeyboardAndMouse::*;
     use windows::Win32::UI::WindowsAndMessaging::*;
+
+    /// Chỉ ghi khi cờ E2E bật (kiểm nguyên tử trước — đường thường không cấp phát, không khoá).
+    macro_rules! e2e_diag {
+        ($($arg:tt)*) => {
+            if E2E_ACCEPT_INJECTED.load(Ordering::Relaxed) {
+                e2e_diag_write(&format!($($arg)*));
+            }
+        };
+    }
 
     /// Cờ bảo vệ chống đệ quy khi chính TextVN đang gọi `SendInput` (WIN-041).
     static IN_INJECTION: AtomicBool = AtomicBool::new(false);
@@ -48,6 +67,27 @@ mod hook_app {
     static HOOK_MAIN_THREAD_ID: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
     /// E184: chỉ CI E2E bật (env [`E2E_ACCEPT_INJECTED_ENV`]) — đọc MỘT lần lúc khởi động.
     static E2E_ACCEPT_INJECTED: AtomicBool = AtomicBool::new(false);
+    /// HK-01/HK-05: click chuột hoặc đổi desktop — phím kế tiếp phải bắt đầu từ mới.
+    /// Callback chuột chỉ đặt cờ (không mượn `HOOK_CTX`, không làm chậm chuột).
+    static WORD_RESET_PENDING: AtomicBool = AtomicBool::new(false);
+    /// HK-06: vừa có dead key của layout — phím ghép kế tiếp đi nguyên cho OS.
+    static DEAD_KEY_ARMED: AtomicBool = AtomicBool::new(false);
+    /// HK-03: giờ sự kiện (cùng đồng hồ `GetLastInputInfo`) mới nhất hook bàn phím/chuột nhận.
+    static LAST_SEEN_INPUT: AtomicU32 = AtomicU32::new(0);
+    static LAST_REINSTALL: AtomicU32 = AtomicU32::new(0);
+    static HAS_REINSTALLED: AtomicBool = AtomicBool::new(false);
+    /// HK-03: số lần đã tự cài lại hook (chẩn đoán, không chứa nội dung gõ — G8).
+    static REINSTALL_COUNT: AtomicU32 = AtomicU32::new(0);
+    /// HK-04: integrity của chính hook (đọc một lần).
+    /// E184-b: tick lúc worker UIA bắt đầu probe hiện tại (0 = rảnh). App treo làm UIA chờ
+    /// lâu: khi worker bận quá lâu, probe focus mới chạy ở thread riêng (không xếp hàng sau).
+    static PROBE_BUSY_SINCE: AtomicU32 = AtomicU32::new(0);
+    /// Chẩn đoán CHỈ khi cờ E2E bật: `%TEMP%\textvn-hook-e2e.log`, chỉ trạng thái/quyết định
+    /// (thế hệ focus, integrity, lý do cho phím đi nguyên) — KHÔNG mã phím, không chữ (G8).
+    static E2E_DIAG: std::sync::Mutex<Option<std::fs::File>> = std::sync::Mutex::new(None);
+    static OWN_INTEGRITY: std::sync::OnceLock<Option<u32>> = std::sync::OnceLock::new();
+    /// HK-03 (chỉ CI E2E): sự kiện tên `Local\TextVNHookE2EDropHooks` giả lập Windows gỡ hook.
+    const E2E_DROP_EVENT: &str = r"Local\TextVNHookE2EDropHooks";
 
     fn sync_math_flags_from_json(json: &str) {
         if let Ok(cfg) = textvn_config::policy::effective_config(Some(json)) {
@@ -97,10 +137,19 @@ mod hook_app {
         state: HookState,
         appdb: Option<AppDb>,
         hook_handle: HHOOK,
+        /// HK-01: hook chuột cấp thấp (chỉ quan sát, không bao giờ nuốt).
+        mouse_hook_handle: HHOOK,
+        /// HK-03 (E2E): event giả lập Windows gỡ hook; `None` ngoài CI.
+        e2e_drop_event: Option<HANDLE>,
+        /// HK-04: được bơm vào cửa sổ foreground hiện tại không.
+        inject_allowed: bool,
         start_time: Instant,
         current_hwnd: HWND,
         current_app_id: String,
         focus_probe_tx: Sender<FocusProbe>,
+        /// E184-b: yêu cầu probe gửi cho worker UIA thường trực (COM + IUIAutomation tạo
+        /// MỘT lần) — probe mỗi lần đổi focus chỉ còn GetFocusedElement + IsPassword.
+        probe_req_tx: Sender<u64>,
         focus_probe_rx: Receiver<FocusProbe>,
     }
 
@@ -144,6 +193,11 @@ mod hook_app {
         let appdb = load_default_appdb();
         let state = HookState::new("unknown.exe", 0, HookMode::Always, Duration::ZERO);
         let (focus_probe_tx, focus_probe_rx) = mpsc::channel();
+        let (probe_req_tx, probe_req_rx) = mpsc::channel::<u64>();
+        {
+            let tx = focus_probe_tx.clone();
+            std::thread::spawn(move || run_probe_worker(probe_req_rx, tx));
+        }
 
         HOOK_CTX.with(|cell| {
             *cell.borrow_mut() = Some(GlobalHookContext {
@@ -151,10 +205,14 @@ mod hook_app {
                 state,
                 appdb,
                 hook_handle: HHOOK::default(),
+                mouse_hook_handle: HHOOK::default(),
+                e2e_drop_event: None,
+                inject_allowed: false,
                 start_time: now,
                 current_hwnd: HWND::default(),
                 current_app_id: String::new(),
                 focus_probe_tx,
+                probe_req_tx,
                 focus_probe_rx,
             });
         });
@@ -165,33 +223,71 @@ mod hook_app {
             Ordering::Release,
         );
 
+        OWN_INTEGRITY.get_or_init(own_integrity_level);
+
         // SAFETY: Cài đặt WH_KEYBOARD_LL hook trên desktop hiện tại
         let hook =
             unsafe { SetWindowsHookExW(WH_KEYBOARD_LL, Some(low_level_keyboard_proc), None, 0)? };
+        // HK-01: hook chuột chỉ quan sát nút bấm. Thiếu được (fail-safe: như bản cũ).
+        let mouse_hook =
+            unsafe { SetWindowsHookExW(WH_MOUSE_LL, Some(low_level_mouse_proc), None, 0) }
+                .unwrap_or_default();
+        // HK-03 (CI): chỉ khi cờ E2E bật mới tạo event giả lập Windows gỡ hook.
+        let e2e_drop_event = if E2E_ACCEPT_INJECTED.load(Ordering::Acquire) {
+            let name: Vec<u16> = E2E_DROP_EVENT.encode_utf16().chain(Some(0)).collect();
+            unsafe { CreateEventW(None, false, false, PCWSTR(name.as_ptr())) }.ok()
+        } else {
+            None
+        };
+        LAST_SEEN_INPUT.store(unsafe { GetTickCount() }, Ordering::Release);
+        if E2E_ACCEPT_INJECTED.load(Ordering::Acquire) {
+            if let Some(tmp) = std::env::var_os("TEMP") {
+                let path = std::path::PathBuf::from(tmp).join("textvn-hook-e2e.log");
+                if let Ok(f) = std::fs::OpenOptions::new()
+                    .create(true)
+                    .append(true)
+                    .open(path)
+                {
+                    if let Ok(mut g) = E2E_DIAG.lock() {
+                        *g = Some(f);
+                    }
+                }
+            }
+            e2e_diag!("start own_il={:?}", OWN_INTEGRITY.get());
+        }
 
         HOOK_CTX.with(|cell| {
             if let Some(ctx) = cell.borrow_mut().as_mut() {
                 ctx.hook_handle = hook;
+                ctx.mouse_hook_handle = mouse_hook;
+                ctx.e2e_drop_event = e2e_drop_event;
             }
         });
+        // HK-03: watchdog trên chính thread hook (TimerProc chạy trong DispatchMessage).
+        let watchdog =
+            unsafe { SetTimer(None, 0, HOOK_WATCHDOG_TICK_MS, Some(hook_watchdog_proc)) };
 
         // E184: probe UIA lúc đổi cửa sổ/ô nhập (xem `focus_event_proc`). Thiếu được
         // (fail-safe): khi đó phím đầu tiên ở cửa sổ mới vẫn khởi động probe như cũ.
-        let win_events: Vec<HWINEVENTHOOK> = [EVENT_SYSTEM_FOREGROUND, EVENT_OBJECT_FOCUS]
-            .into_iter()
-            .map(|ev| unsafe {
-                SetWinEventHook(
-                    ev,
-                    ev,
-                    None,
-                    Some(focus_event_proc),
-                    0,
-                    0,
-                    WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS,
-                )
-            })
-            .filter(|h| !h.is_invalid())
-            .collect();
+        let win_events: Vec<HWINEVENTHOOK> = [
+            EVENT_SYSTEM_FOREGROUND,
+            EVENT_OBJECT_FOCUS,
+            EVENT_SYSTEM_DESKTOPSWITCH,
+        ]
+        .into_iter()
+        .map(|ev| unsafe {
+            SetWinEventHook(
+                ev,
+                ev,
+                None,
+                Some(focus_event_proc),
+                0,
+                0,
+                WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS,
+            )
+        })
+        .filter(|h| !h.is_invalid())
+        .collect();
         // Cửa sổ đang có focus lúc hook khởi động.
         HOOK_CTX.with(|cell| {
             if let Some(ctx) = cell.borrow_mut().as_mut() {
@@ -217,6 +313,9 @@ mod hook_app {
         }
 
         running.store(false, Ordering::Release);
+        if watchdog != 0 {
+            let _ = unsafe { KillTimer(None, watchdog) };
+        }
         for h in win_events {
             // SAFETY: handle do SetWinEventHook trả về, gỡ đúng một lần.
             let _ = unsafe { UnhookWinEvent(h) };
@@ -227,6 +326,12 @@ mod hook_app {
             if let Some(ctx) = cell.borrow_mut().take() {
                 if !ctx.hook_handle.is_invalid() {
                     let _ = unsafe { UnhookWindowsHookEx(ctx.hook_handle) };
+                }
+                if !ctx.mouse_hook_handle.is_invalid() {
+                    let _ = unsafe { UnhookWindowsHookEx(ctx.mouse_hook_handle) };
+                }
+                if let Some(ev) = ctx.e2e_drop_event {
+                    let _ = unsafe { CloseHandle(ev) };
                 }
             }
         });
@@ -248,6 +353,8 @@ mod hook_app {
         }
 
         let kbd = &*(lparam.0 as *const KBDLLHOOKSTRUCT);
+        // HK-03: mọi sự kiện (cả phím tự bơm) chứng minh hook còn sống.
+        LAST_SEEN_INPUT.store(kbd.time, Ordering::Release);
 
         // 1. Loop guard (E48): chỉ phím THẬT mới được vào engine. LLKHF_INJECTED là 0x10 (0x01 là
         // LLKHF_EXTENDED — bản cũ nhầm bit nên phím tự bơm tới callback SAU khi SendInput trả về
@@ -323,6 +430,7 @@ mod hook_app {
         let vi_enabled = GLOBAL_ENABLED.load(Ordering::Acquire);
         let math_enabled = GLOBAL_MATH_ENABLED.load(Ordering::Acquire);
         if !vi_enabled && !math_enabled {
+            DEAD_KEY_ARMED.store(false, Ordering::Release);
             return CallNextHookEx(None, code, wparam, lparam);
         }
 
@@ -335,6 +443,23 @@ mod hook_app {
             && !is_modifier_vk(vk);
         let system_chord = (mods & (0x2 | 0x4 | 0x8)) != 0 && !is_math_altgr;
         if system_chord {
+            if !is_modifier_vk(vk) {
+                DEAD_KEY_ARMED.store(false, Ordering::Release);
+                reset_hook_engine();
+            }
+            return CallNextHookEx(None, code, wparam, lparam);
+        }
+
+        // HK-06: dead key của layout (US-International, tiếng Pháp…). Phím dead key và
+        // phím ghép ngay sau nó đi NGUYÊN cho OS (bơm Unicode thay phím ghép là mất `é`).
+        let tr = translate_key(vk, kbd.scanCode);
+        let (dead_step, armed) = dead_key_step(
+            DEAD_KEY_ARMED.load(Ordering::Acquire),
+            tr.count,
+            is_modifier_vk(vk),
+        );
+        DEAD_KEY_ARMED.store(armed, Ordering::Release);
+        if dead_step == DeadKeyStep::PassRaw {
             if !is_modifier_vk(vk) {
                 reset_hook_engine();
             }
@@ -356,17 +481,34 @@ mod hook_app {
 
             // Apply only UIA results that match the active focus generation.
             // A delayed worker result therefore cannot unlock a newer field.
+            // HK-01/HK-05: click chuột / đổi desktop từ phím trước → con trỏ có thể đã nhảy.
+            if WORD_RESET_PENDING.swap(false, Ordering::AcqRel) {
+                ctx.engine.reset();
+            }
             while let Ok(probe) = ctx.focus_probe_rx.try_recv() {
-                let _ = ctx
-                    .state
-                    .publish_probe(probe.generation, probe.field_role, probe.security);
+                let ok =
+                    ctx.state
+                        .publish_probe(probe.generation, probe.field_role, probe.security);
+                e2e_diag!(
+                    "probe gen={} sec={:?} ok={ok:?}",
+                    probe.generation,
+                    probe.security
+                );
             }
 
             // Cập nhật foreground app nếu cửa sổ đổi (dự phòng: thường WinEvent đã làm
             // việc này ngay lúc đổi cửa sổ, trước phím đầu tiên).
             refresh_focus(ctx, GetForegroundWindow(), false);
 
-            let ch = vk_to_unicode(vk, kbd.scanCode);
+            // HK-04: cửa sổ integrity cao hơn (app quyền quản trị) — UIPI chặn SendInput
+            // không báo lỗi; nuốt phím là mất chữ. Phím đi nguyên.
+            if !ctx.inject_allowed {
+                e2e_diag!("key pass: integrity");
+                ctx.engine.reset();
+                return;
+            }
+
+            let ch = tr.ch;
             // Caps Lock: suy từ ký tự layout trả về (hoa mà không giữ Shift, hoặc ngược lại)
             // — trạng thái toggle đọc từ thread hook không đáng tin. Engine cần biết để
             // `VIEETJ` (Caps Lock) → `VIỆT` mà `USA` (Shift) vẫn là `USA`.
@@ -382,6 +524,8 @@ mod hook_app {
 
             // Kiểm tra quyết định từ Hook policy thuần
             if ctx.state.decide(event, ctx.appdb.as_ref()) != CallbackDecision::Process {
+                let f = ctx.state.field_context();
+                e2e_diag!("key pass: policy gen={} sec={:?}", f.generation, f.security);
                 return;
             }
 
@@ -406,6 +550,9 @@ mod hook_app {
                 // chính ký tự gõ qua KEYEVENTF_UNICODE — chặn Windows VIE IME
                 // bắt VK gốc dựng composition box (xung đột 2 bộ gõ trên
                 // TSF-bypass apps: ô chữ nhật nhỏ/mũi tên xanh).
+                // HK-07: chỉ khi layout/IME tiếng Việt của Windows đang bật ở cửa sổ đích.
+                // Layout khác: giữ VK thật (game WASD, phím tắt một chữ, dead key).
+                EngineOutcome::PassUnicode if !letter_needs_unicode_pass(tr.lang) => {}
                 EngineOutcome::PassUnicode => {
                     let mut pass_result = result;
                     pass_result.action = ACTION_PASS;
@@ -449,8 +596,25 @@ mod hook_app {
         if fg_hwnd != ctx.current_hwnd {
             ctx.current_hwnd = fg_hwnd;
             ctx.current_app_id = get_process_name_for_window(fg_hwnd);
+            ctx.inject_allowed = injection_allowed(
+                OWN_INTEGRITY.get().copied().flatten(),
+                window_integrity_level(fg_hwnd),
+            );
         }
         let gen = ctx.state.begin_focus(&ctx.current_app_id, 0);
+        e2e_diag!(
+            "focus gen={gen} force={force} app={} inject={}",
+            ctx.current_app_id,
+            ctx.inject_allowed
+        );
+        let busy = PROBE_BUSY_SINCE.load(Ordering::Acquire);
+        let stuck = busy != 0
+            && textvn_win_hook::rules::tick_diff(unsafe { GetTickCount() }, busy)
+                > i64::from(textvn_win_hook::rules::PROBE_WORKER_STUCK_MS);
+        if !stuck && ctx.probe_req_tx.send(gen).is_ok() {
+            return;
+        }
+        // Worker chết (không bao giờ xảy ra bình thường): probe một lần như cũ.
         let tx = ctx.focus_probe_tx.clone();
         std::thread::spawn(move || {
             let (field_role, security) = probe_focused_element();
@@ -475,6 +639,12 @@ mod hook_app {
         _thread: u32,
         _time: u32,
     ) {
+        if event == EVENT_SYSTEM_DESKTOPSWITCH {
+            // HK-05: khoá máy / UAC / Ctrl+Alt+Del — phím gõ ở desktop kia hook không thấy.
+            WORD_RESET_PENDING.store(true, Ordering::Release);
+            DEAD_KEY_ARMED.store(false, Ordering::Release);
+            return;
+        }
         let fg = GetForegroundWindow();
         HOOK_CTX.with(|cell| {
             if let Ok(mut borrow) = cell.try_borrow_mut() {
@@ -515,154 +685,193 @@ mod hook_app {
 
     /// Bơm phím thay thế qua SendInput với loop guard an toàn (WIN-042).
     fn inject_engine_result(result: &textvn_ffi::ime_result_v1) -> bool {
+        let insert_len = (result.insert_len as usize).min(result.insert.len());
+        // HK-02 + E62: kế hoạch thuần (`rules::plan_injection`) — ký tự đệm trước Backspace,
+        // `\n` cuối = Enter thật, dịch con trỏ cho template Math.
+        let plan = plan_injection(
+            result.action == ACTION_REPLACE || result.action == ACTION_RESTORE,
+            result.delete_count as usize,
+            &result.insert[..insert_len],
+            result.cursor_left as usize,
+        );
+        if plan.is_empty() {
+            return false;
+        }
+        let mut inputs = Vec::with_capacity(plan.len() * 2);
+        for step in plan {
+            let (vk, scan, flags) = match step {
+                InjectStep::Key { vk, extended } => (
+                    VIRTUAL_KEY(vk),
+                    0u16,
+                    if extended {
+                        KEYEVENTF_EXTENDEDKEY
+                    } else {
+                        KEYBD_EVENT_FLAGS(0)
+                    },
+                ),
+                InjectStep::Unicode(unit) => (VIRTUAL_KEY(0), unit, KEYEVENTF_UNICODE),
+            };
+            for up in [false, true] {
+                inputs.push(INPUT {
+                    r#type: INPUT_KEYBOARD,
+                    Anonymous: INPUT_0 {
+                        ki: KEYBDINPUT {
+                            wVk: vk,
+                            wScan: scan,
+                            dwFlags: if up { flags | KEYEVENTF_KEYUP } else { flags },
+                            time: 0,
+                            dwExtraInfo: INJECT_TAG,
+                        },
+                    },
+                });
+            }
+        }
+
         IN_INJECTION.store(true, Ordering::Release);
-
-        let delete_count = result.delete_count as usize;
-        let mut insert_len = (result.insert_len as usize).min(result.insert.len());
-        // E62: `\can` + Enter trả `ACTION_REPLACE` kết thúc bằng `\n` — đổi `\n` thành phím
-        // VK_RETURN thật sau chuỗi Unicode để terminal/chat nhận Enter đúng nghĩa.
-        let trailing_enter = insert_len > 0 && result.insert[insert_len - 1] == '\n' as u32;
-        if trailing_enter {
-            insert_len -= 1;
-        }
-        let insert_slice = &result.insert[..insert_len];
-        let utf16_chars: Vec<u16> = insert_slice
-            .iter()
-            .filter_map(|&c| char::from_u32(c))
-            .flat_map(|ch| {
-                let mut buf = [0u16; 2];
-                ch.encode_utf16(&mut buf).to_vec()
-            })
-            .collect();
-
-        let mut inputs = Vec::new();
-
-        // 1. Gửi phím Backspace để xóa ký tự cũ
-        if (result.action == ACTION_REPLACE || result.action == ACTION_RESTORE) && delete_count > 0
-        {
-            for _ in 0..delete_count {
-                inputs.push(INPUT {
-                    r#type: INPUT_KEYBOARD,
-                    Anonymous: INPUT_0 {
-                        ki: KEYBDINPUT {
-                            wVk: VK_BACK,
-                            wScan: 0,
-                            dwFlags: KEYBD_EVENT_FLAGS(0),
-                            time: 0,
-                            dwExtraInfo: INJECT_TAG,
-                        },
-                    },
-                });
-                inputs.push(INPUT {
-                    r#type: INPUT_KEYBOARD,
-                    Anonymous: INPUT_0 {
-                        ki: KEYBDINPUT {
-                            wVk: VK_BACK,
-                            wScan: 0,
-                            dwFlags: KEYEVENTF_KEYUP,
-                            time: 0,
-                            dwExtraInfo: INJECT_TAG,
-                        },
-                    },
-                });
-            }
-        }
-
-        // 2. Gửi chuỗi ký tự UTF-16 mới qua KEYEVENTF_UNICODE
-        for &ch in &utf16_chars {
-            inputs.push(INPUT {
-                r#type: INPUT_KEYBOARD,
-                Anonymous: INPUT_0 {
-                    ki: KEYBDINPUT {
-                        wVk: VIRTUAL_KEY(0),
-                        wScan: ch,
-                        dwFlags: KEYEVENTF_UNICODE,
-                        time: 0,
-                        dwExtraInfo: INJECT_TAG,
-                    },
-                },
-            });
-            inputs.push(INPUT {
-                r#type: INPUT_KEYBOARD,
-                Anonymous: INPUT_0 {
-                    ki: KEYBDINPUT {
-                        wVk: VIRTUAL_KEY(0),
-                        wScan: ch,
-                        dwFlags: KEYEVENTF_UNICODE | KEYEVENTF_KEYUP,
-                        time: 0,
-                        dwExtraInfo: INJECT_TAG,
-                    },
-                },
-            });
-        }
-
-        // 2b. Gửi Enter thật nếu kết quả kết thúc bằng `\n`.
-        if trailing_enter {
-            inputs.push(INPUT {
-                r#type: INPUT_KEYBOARD,
-                Anonymous: INPUT_0 {
-                    ki: KEYBDINPUT {
-                        wVk: VK_RETURN,
-                        wScan: 0,
-                        dwFlags: KEYBD_EVENT_FLAGS(0),
-                        time: 0,
-                        dwExtraInfo: INJECT_TAG,
-                    },
-                },
-            });
-            inputs.push(INPUT {
-                r#type: INPUT_KEYBOARD,
-                Anonymous: INPUT_0 {
-                    ki: KEYBDINPUT {
-                        wVk: VK_RETURN,
-                        wScan: 0,
-                        dwFlags: KEYEVENTF_KEYUP,
-                        time: 0,
-                        dwExtraInfo: INJECT_TAG,
-                    },
-                },
-            });
-        }
-
-        // 3. P11/E62: dịch con trỏ trái N bước sau khi chèn template (vd. `\frac{}{}` → cursor_left=3).
-        for _ in 0..result.cursor_left.min(64) {
-            inputs.push(INPUT {
-                r#type: INPUT_KEYBOARD,
-                Anonymous: INPUT_0 {
-                    ki: KEYBDINPUT {
-                        wVk: VK_LEFT,
-                        wScan: 0,
-                        dwFlags: KEYEVENTF_EXTENDEDKEY,
-                        time: 0,
-                        dwExtraInfo: INJECT_TAG,
-                    },
-                },
-            });
-            inputs.push(INPUT {
-                r#type: INPUT_KEYBOARD,
-                Anonymous: INPUT_0 {
-                    ki: KEYBDINPUT {
-                        wVk: VK_LEFT,
-                        wScan: 0,
-                        dwFlags: KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP,
-                        time: 0,
-                        dwExtraInfo: INJECT_TAG,
-                    },
-                },
-            });
-        }
-
-        let sent_all = if !inputs.is_empty() {
-            // SAFETY: inputs là mảng INPUT hợp lệ
-            unsafe {
-                SendInput(&inputs, std::mem::size_of::<INPUT>() as i32) as usize == inputs.len()
-            }
-        } else {
-            false
+        // SAFETY: inputs là mảng INPUT hợp lệ
+        let sent_all = unsafe {
+            SendInput(&inputs, std::mem::size_of::<INPUT>() as i32) as usize == inputs.len()
         };
-
         IN_INJECTION.store(false, Ordering::Release);
         sent_all
+    }
+
+    fn e2e_diag_write(line: &str) {
+        if let Ok(mut g) = E2E_DIAG.lock() {
+            if let Some(f) = g.as_mut() {
+                let _ = writeln!(f, "{} {line}", unsafe { GetTickCount() });
+            }
+        }
+    }
+
+    /// HK-01: hook chuột cấp thấp — CHỈ quan sát. Nút bấm xuống (mọi nút, cả vùng
+    /// non-client) đặt cờ bỏ từ; mọi sự kiện cập nhật nhịp sống cho watchdog HK-03.
+    /// Không mượn `HOOK_CTX`, không IPC/IO: chuột không bao giờ bị làm chậm.
+    unsafe extern "system" fn low_level_mouse_proc(
+        code: i32,
+        wparam: WPARAM,
+        lparam: LPARAM,
+    ) -> LRESULT {
+        if code >= 0 {
+            let ms = &*(lparam.0 as *const MSLLHOOKSTRUCT);
+            LAST_SEEN_INPUT.store(ms.time, Ordering::Release);
+            if mouse_message_resets_word(wparam.0 as u32) {
+                WORD_RESET_PENDING.store(true, Ordering::Release);
+                DEAD_KEY_ARMED.store(false, Ordering::Release);
+            }
+        }
+        CallNextHookEx(None, code, wparam, lparam)
+    }
+
+    /// HK-03: Windows gỡ hook cấp thấp ÂM THẦM khi callback quá `LowLevelHooksTimeout`
+    /// (máy chậm, swap). Có input mới mà cả hai hook đều không thấy ⇒ cài lại cả hai.
+    unsafe extern "system" fn hook_watchdog_proc(_hwnd: HWND, _msg: u32, _id: usize, _time: u32) {
+        HOOK_CTX.with(|cell| {
+            let Ok(mut borrow) = cell.try_borrow_mut() else {
+                return;
+            };
+            let Some(ctx) = borrow.as_mut() else {
+                return;
+            };
+            // CI E2E: giả lập Windows gỡ hook bàn phím (không báo cho ai, như thật).
+            if let Some(ev) = ctx.e2e_drop_event {
+                if WaitForSingleObject(ev, 0) == WAIT_OBJECT_0 && !ctx.hook_handle.is_invalid() {
+                    let _ = UnhookWindowsHookEx(ctx.hook_handle);
+                    ctx.hook_handle = HHOOK::default();
+                }
+            }
+            let mut lii = LASTINPUTINFO {
+                cbSize: std::mem::size_of::<LASTINPUTINFO>() as u32,
+                dwTime: 0,
+            };
+            if !GetLastInputInfo(&mut lii).as_bool() {
+                return;
+            }
+            let now = GetTickCount();
+            let last_reinstall = HAS_REINSTALLED
+                .load(Ordering::Acquire)
+                .then(|| LAST_REINSTALL.load(Ordering::Acquire));
+            if !hook_needs_reinstall(
+                lii.dwTime,
+                LAST_SEEN_INPUT.load(Ordering::Acquire),
+                now,
+                last_reinstall,
+            ) {
+                return;
+            }
+            if !ctx.hook_handle.is_invalid() {
+                let _ = UnhookWindowsHookEx(ctx.hook_handle);
+            }
+            if !ctx.mouse_hook_handle.is_invalid() {
+                let _ = UnhookWindowsHookEx(ctx.mouse_hook_handle);
+            }
+            ctx.hook_handle =
+                SetWindowsHookExW(WH_KEYBOARD_LL, Some(low_level_keyboard_proc), None, 0)
+                    .unwrap_or_default();
+            ctx.mouse_hook_handle =
+                SetWindowsHookExW(WH_MOUSE_LL, Some(low_level_mouse_proc), None, 0)
+                    .unwrap_or_default();
+            // Phím gõ trong lúc hook chết đã tới app nguyên văn: từ engine nhớ không còn đúng.
+            ctx.engine.reset();
+            DEAD_KEY_ARMED.store(false, Ordering::Release);
+            LAST_SEEN_INPUT.store(lii.dwTime, Ordering::Release);
+            LAST_REINSTALL.store(now, Ordering::Release);
+            HAS_REINSTALLED.store(true, Ordering::Release);
+            REINSTALL_COUNT.fetch_add(1, Ordering::AcqRel);
+        });
+    }
+
+    /// HK-04: RID integrity của một token tiến trình.
+    fn token_integrity(process: HANDLE) -> Option<u32> {
+        let mut token = HANDLE::default();
+        // SAFETY: handle tiến trình hợp lệ do caller mở; token đóng ngay sau khi đọc.
+        unsafe { OpenProcessToken(process, TOKEN_QUERY, &mut token).ok()? };
+        let mut buf = [0u8; 128];
+        let mut needed = 0u32;
+        let ok = unsafe {
+            GetTokenInformation(
+                token,
+                TokenIntegrityLevel,
+                Some(buf.as_mut_ptr().cast()),
+                buf.len() as u32,
+                &mut needed,
+            )
+        };
+        let result = ok.ok().and_then(|_| {
+            // SAFETY: GetTokenInformation thành công ghi TOKEN_MANDATORY_LABEL đầu buffer;
+            // SID nằm trong cùng buffer (needed ≤ 128 với SID nhãn 1 sub-authority).
+            unsafe {
+                let label = &*(buf.as_ptr() as *const TOKEN_MANDATORY_LABEL);
+                let sid = label.Label.Sid;
+                let count = *GetSidSubAuthorityCount(sid);
+                if count == 0 {
+                    return None;
+                }
+                Some(*GetSidSubAuthority(sid, u32::from(count) - 1))
+            }
+        });
+        let _ = unsafe { CloseHandle(token) };
+        result
+    }
+
+    fn own_integrity_level() -> Option<u32> {
+        token_integrity(unsafe { GetCurrentProcess() })
+    }
+
+    /// HK-04: integrity của tiến trình sở hữu cửa sổ; `None` khi không mở được token
+    /// (chính là trường hợp app quyền quản trị với hook quyền thường).
+    fn window_integrity_level(hwnd: HWND) -> Option<u32> {
+        let mut pid = 0u32;
+        unsafe {
+            let _ = GetWindowThreadProcessId(hwnd, Some(&mut pid));
+        }
+        if pid == 0 {
+            return None;
+        }
+        let handle = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) }.ok()?;
+        let il = token_integrity(handle);
+        let _ = unsafe { CloseHandle(handle) };
+        il
     }
 
     /// `IME_MOD_CAPS` nếu chữ cái gõ ra có hoa/thường ngược với trạng thái Shift.
@@ -698,32 +907,51 @@ mod hook_app {
         mods
     }
 
+    /// Kết quả dịch một phím theo layout của cửa sổ foreground.
+    struct KeyTranslation {
+        /// Giá trị trả của `ToUnicodeEx`: `< 0` = dead key (HK-06).
+        count: i32,
+        /// Ký tự in được (0 nếu phím không sinh ký tự đơn).
+        ch: u32,
+        /// LANGID của HKL foreground (HK-07).
+        lang: u16,
+    }
+
     /// VK → ký tự theo layout của cửa sổ foreground. `wFlags = 0x4`: không đổi
     /// trạng thái dead-key. Phím không sinh ký tự trả 0 — bản cũ trả `vk`, biến
     /// Delete thành '.', F1 thành 'p' và làm engine nuốt/biến đổi nhầm.
-    fn vk_to_unicode(vk: u32, scan: u32) -> u32 {
+    fn translate_key(vk: u32, scan: u32) -> KeyTranslation {
         const TOUNICODE_NO_STATE_CHANGE: u32 = 0x4;
         let mut chars = [0u16; 8];
         // SAFETY: buffer cố định trên stack; HKL của thread sở hữu cửa sổ foreground. Bảng phím
         // dựng từ Shift THẬT + Caps tracking (không dùng GetKeyboardState — xem keyboard_state_for).
-        let count = unsafe {
+        let (count, hkl) = unsafe {
             let shift = (GetAsyncKeyState(VK_SHIFT.0 as i32) as u16 & 0x8000) != 0;
             let caps = CAPS_TOGGLED.load(Ordering::Acquire);
             let kbd_state = keyboard_state_for(shift, caps);
             let fg_thread = GetWindowThreadProcessId(GetForegroundWindow(), None);
-            ToUnicodeEx(
-                vk,
-                scan,
-                &kbd_state,
-                &mut chars,
-                TOUNICODE_NO_STATE_CHANGE,
-                Some(GetKeyboardLayout(fg_thread)),
+            let hkl = GetKeyboardLayout(fg_thread);
+            (
+                ToUnicodeEx(
+                    vk,
+                    scan,
+                    &kbd_state,
+                    &mut chars,
+                    TOUNICODE_NO_STATE_CHANGE,
+                    Some(hkl),
+                ),
+                hkl,
             )
         };
-        if count == 1 && chars[0] >= 0x20 && chars[0] != 0x7F {
+        let ch = if count == 1 && chars[0] >= 0x20 && chars[0] != 0x7F {
             u32::from(chars[0])
         } else {
             0
+        };
+        KeyTranslation {
+            count,
+            ch,
+            lang: (hkl.0 as usize & 0xFFFF) as u16,
         }
     }
 
@@ -771,6 +999,56 @@ mod hook_app {
     fn load_default_appdb() -> Option<AppDb> {
         let default_json = include_str!("../../../data/appdb.default.json");
         AppDb::parse(default_json).ok()
+    }
+
+    /// E184-b: worker UIA thường trực. Chỉ thế hệ focus MỚI NHẤT được probe (dồn yêu cầu):
+    /// đổi focus liên tục không xếp hàng probe cũ. Không tạo được IUIAutomation thì mỗi yêu
+    /// cầu dùng `probe_focused_element` (fail-safe như cũ).
+    fn run_probe_worker(rx: Receiver<u64>, tx: Sender<FocusProbe>) {
+        let com_ok = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) }.is_ok();
+        let automation: Option<IUIAutomation> = if com_ok {
+            unsafe { CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER).ok() }
+        } else {
+            None
+        };
+        while let Ok(mut gen) = rx.recv() {
+            while let Ok(newer) = rx.try_recv() {
+                gen = newer;
+            }
+            PROBE_BUSY_SINCE.store(unsafe { GetTickCount() }.max(1), Ordering::Release);
+            let (field_role, security) = match automation.as_ref() {
+                Some(a) => probe_with(a),
+                None => probe_focused_element(),
+            };
+            PROBE_BUSY_SINCE.store(0, Ordering::Release);
+            if tx
+                .send(FocusProbe {
+                    generation: gen,
+                    field_role,
+                    security,
+                })
+                .is_err()
+            {
+                break;
+            }
+        }
+        drop(automation);
+        if com_ok {
+            unsafe { CoUninitialize() };
+        }
+    }
+
+    fn probe_with(automation: &IUIAutomation) -> (u32, SecurityState) {
+        let r = (|| {
+            let element = unsafe { automation.GetFocusedElement().ok()? };
+            let is_password = unsafe { element.CurrentIsPassword().ok()? }.as_bool();
+            Some(if is_password {
+                (IME_FIELD_BODY, SecurityState::Secure)
+            } else {
+                (IME_FIELD_BODY, SecurityState::NonSecure)
+            })
+        })();
+        r.unwrap_or((IME_FIELD_BODY, SecurityState::Unknown))
     }
 
     /// Query UIA off the keyboard-hook thread. On any COM/UIA failure this

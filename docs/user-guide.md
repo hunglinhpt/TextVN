@@ -54,6 +54,10 @@ khi mở:
 2. Tài khoản không có quyền admin (máy công ty, `register.log` ghi dòng `(E184)`): TextVN tự chuyển sang
    **chế độ tương thích** (hook bàn phím `textvn-hook.exe`, giống UniKey) và gõ được ngay, không cần nhờ IT.
    Bản Windows ARM64 không có chế độ này; khi đó cần IT cài bản cho cả máy.
+   Ở chế độ tương thích: click chuột hay khoá máy giữa chừng thì chữ gõ tiếp là từ mới; thanh địa chỉ
+   Chrome/Edge và ô Excel có gợi ý bôi đen vẫn gõ `dd` ra `đ`; game và phím tắt một chữ nhận đúng phím;
+   bàn phím US-International vẫn gõ `'` `e` ra `é`; ô mật khẩu không bị thêm dấu. App chạy quyền quản
+   trị nhận phím nguyên văn (không dấu, không mất chữ) vì Windows không cho app thường gửi phím vào đó.
 3. Muốn mọi tài khoản trên máy đều dùng TSF: IT cài bản `-machine.exe` một lần.
 
 Bản Store không xin quyền admin và không có chế độ tương thích: dùng bản `-machine.exe` nếu Windows từ chối.

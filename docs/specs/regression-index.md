@@ -101,6 +101,13 @@
 | E182 | project-common-errors | `test:xtask/src/hygiene.rs::e182_ms_repo_am_thieu_go_nguon_bi_bat` · `gate:.github/workflows/ci-linux.yml` |
 | E184 | project-common-errors | `test:cli/src/register.rs::e184_non_admin_portable_needs_machine_registration` · `test:tray/src/settings_dialog.rs::e184_activation_failure_text_matches_cli_log` · `test:tray/src/lib.rs::e184_activation_fallback_matrix` · `test:tray/src/lib.rs::e184_portable_tsf_copy_path` · `test:tray/src/lib.rs::e184_ctrl_shift_tap_after_typing` · `test:cli/src/register.rs::e184_portable_copy_paths` · `test:adapters/windows-hook/src/lib.rs::e184_e2e_accept_injected_never_reprocesses_own_keys` · `gate:installer/windows/tests/test-nonadmin-register.ps1` · `gate:installer/windows/tests/test-typing.ps1` |
 | E185 | project-common-errors | `gate:scripts/test-linux-package.sh` |
+| E186 | project-common-errors | `test:session/src/hook_rules.rs::hk01_mouse_messages` · `gate:installer/windows/tests/test-typing.ps1` |
+| E187 | project-common-errors | `test:session/src/hook_rules.rs::hk02_positive_replace_guards_selection_before_backspace` · `test:session/src/hook_rules.rs::hk02_negative_no_delete_no_guard` · `test:session/src/hook_rules.rs::hk02_boundary_delete_cap_enter_surrogate_cursor` · `gate:installer/windows/tests/test-typing.ps1` |
+| E188 | project-common-errors | `test:session/src/hook_rules.rs::hk03_reinstall_positive_negative_boundary` · `gate:installer/windows/tests/test-typing.ps1` |
+| E189 | project-common-errors | `test:session/src/hook_rules.rs::hk04_injection_allowed_matrix` · `gate:installer/windows/tests/test-typing.ps1` |
+| E190 | project-common-errors | `gate:session/src/hook_rules.rs` |
+| E191 | project-common-errors | `test:session/src/hook_rules.rs::hk06_dead_key_sequences` · `gate:installer/windows/tests/test-typing.ps1` |
+| E192 | project-common-errors | `test:session/src/hook_rules.rs::hk07_unicode_pass_only_for_vietnamese_layout` · `gate:installer/windows/tests/test-typing.ps1` |
 | E183 | project-common-errors | `test:tray/src/ipc_server.rs::toggle_global_responds_with_authoritative_snapshot` · `test:adapters/linux-wayland-im/src/tray.rs::wl2_poll_state_ghi_doc_va_hap_thu` |
 | E170 | project-common-errors | `test:adapters/windows-tsf/src/compose.rs::e170_nhan_dien_o_chromium` · `test:adapters/windows-tsf/src/compose.rs::e170_quyet_dinh_hoan_enter_chromium_pnb` |
 | E173 | project-common-errors | `test:session/tests/pipeline.rs::e173_emoji_inline_reopen_imk_clear_and_wayland_disable` · `test:adapters/linux-wayland-im/tests/apply.rs::e173_wayland_caret_left_after_commit_and_open_browser` |

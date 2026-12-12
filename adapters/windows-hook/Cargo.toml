@@ -12,6 +12,8 @@ textvn-config = { path = "../../config" }
 textvn-field-detect = { path = "../../field-detect" }
 textvn-ffi = { path = "../../ffi" }
 textvn-strategy = { path = "../../strategy" }
+# HK-01..HK-07 (G22): nghiệp vụ chế độ hook một nguồn ở textvn-session.
+textvn-session = { path = "../../session" }
 
 [[bin]]
 name = "textvn-hook"
@@ -27,6 +29,7 @@ windows = { version = "0.61", features = [
     "Win32_UI_Accessibility",
     "Win32_System_Com",
     "Win32_System_Threading",
+    "Win32_System_SystemInformation",
     "Win32_System_ProcessStatus",
     "Win32_Security",
 ] }
