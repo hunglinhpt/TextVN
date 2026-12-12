@@ -22,6 +22,8 @@ set -euo pipefail
 PKG_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=packaging/linux/textvn-common.sh
 . "$PKG_DIR/textvn-common.sh"
+# E193: tarball Linux chạy nhầm trên macOS/Windows → chỉ đúng gói ngay, trước mọi bước khác.
+tv_check_host_os "$PKG_DIR" || exit 1
 
 MODE=user
 PREFIX=""

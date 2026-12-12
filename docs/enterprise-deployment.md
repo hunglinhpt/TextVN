@@ -45,14 +45,16 @@ Sources (macOS không cho phần mềm tự thêm nguồn nhập).
 ### Linux
 
 ```bash
-tar xzf TextVN-<phiên bản>-linux-x86_64.tar.gz
-cd TextVN-<phiên bản>-linux-x86_64
+tar xzf TextVN-<phiên bản>-linux-$(uname -m).tar.gz
+cd TextVN-<phiên bản>-linux-$(uname -m)
 sudo ./install.sh --system --install-deps
 ```
 
 `--system` cài vào `/usr` cho mọi tài khoản; `--install-deps` tự cài gói phụ thuộc không hỏi. Dùng được
-trong Ansible, Puppet, Salt hoặc kịch bản cloud-init. Trên Ubuntu/Debian có thể dùng PPA
-`ppa:hunglinhpt/textvn` để cập nhật bằng `apt`.
+trong Ansible, Puppet, Salt hoặc kịch bản cloud-init. Đội máy lẫn x86_64 và ARM (Graviton) dùng
+`$(uname -m)` như trên để mỗi máy lấy đúng gói. Máy không hợp gói (hệ điều hành 32-bit, Alpine, CentOS 7)
+làm `install.sh` thoát mã khác 0 kèm mã lỗi như `E_OS_32BIT`, `E_LIBC_MUSL`, `E_GLIBC_TOO_OLD`
+([bảng mã lỗi](TROUBLESHOOTING.md)). Gói PPA cho `apt` chưa phát hành.
 
 ---
 

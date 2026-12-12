@@ -303,20 +303,76 @@ tv_host_arch() {
     esac
 }
 
-# E185: gói tải về phải đúng kiến trúc máy. Gói aarch64 trên máy x86_64 (hoặc ngược lại) chạy
-# `bin/textvn` báo "Exec format error" — trước đây bị gộp thành [E_GLIBC_INCOMPAT] và khuyên dựng
-# từ mã nguồn, trong khi chỉ cần tải đúng gói.
+# E193: glibc tối thiểu của gói dựng sẵn. PHẢI khớp `--max-glibc` của bước ghép EL8 trong
+# scripts/build-linux.sh (unit_e193_pkg_fit khoá hai số này với nhau).
+TV_MIN_GLIBC=2.28
+TV_RELEASES_URL=https://github.com/hunglinhpt/TextVN/releases
+
+# Phiên bản ghi trong gói (VERSION), rỗng nếu không đọc được.
+tv_pkg_version() { # <pkg_dir>
+    [[ -r "$1/VERSION" ]] && tr -d ' \r\n' <"$1/VERSION"
+    return 0
+}
+
+# E193: kiến trúc của HỆ ĐIỀU HÀNH đang chạy (userland), không phải của nhân. Raspberry Pi OS
+# 32-bit trên Pi 4/5 có nhân 64-bit: `uname -m` = aarch64 nhưng mọi chương trình là arm 32-bit,
+# gói aarch64 không chạy được ("No such file or directory" vì thiếu loader 64-bit). Đọc ELF của
+# chính bash đang chạy script. Override cho test: TV_USERLAND_ARCH_OVERRIDE, hoặc
+# TV_HOST_ARCH_OVERRIDE (giả lập máy mà userland cùng kiến trúc với nhân).
+tv_userland_arch() {
+    local f r
+    if [[ -n "${TV_USERLAND_ARCH_OVERRIDE:-}" ]]; then
+        echo "$TV_USERLAND_ARCH_OVERRIDE"
+        return 0
+    fi
+    if [[ -n "${TV_HOST_ARCH_OVERRIDE:-}" ]]; then
+        tv_host_arch
+        return 0
+    fi
+    for f in "${BASH:-}" /bin/sh; do
+        [[ -n "$f" ]] || continue
+        r="$(readlink -f -- "$f" 2>/dev/null || echo "$f")"
+        tv_elf_arch "$r" && return 0
+    done
+    return 1
+}
+
+tv_arch_bits() { # <arch> → 64|32|?
+    case "$1" in
+        x86_64 | aarch64 | riscv64 | loongarch64 | ppc64le | s390x) echo 64 ;;
+        i386 | arm) echo 32 ;;
+        *) echo "?" ;;
+    esac
+}
+
+# E185 + E193: gói tải về phải đúng kiến trúc CPU VÀ đúng kiểu hệ điều hành (64-bit). Gói aarch64
+# trên máy x86_64 (hoặc ngược lại) chạy `bin/textvn` báo "Exec format error" — trước đây bị gộp
+# thành [E_GLIBC_INCOMPAT] và khuyên dựng từ mã nguồn, trong khi chỉ cần tải đúng gói.
 tv_check_pkg_arch() { # <pkg_dir>
-    local d="$1" pkg host ver="" want
+    local d="$1" pkg kern host ver want
     pkg="$(tv_elf_arch "$d/bin/textvn")" || return 0
-    host="$(tv_host_arch)"
+    kern="$(tv_host_arch)"
+    host="$(tv_userland_arch)" || host="$kern"
+    ver="$(tv_pkg_version "$d")"
+    # E193: CPU 64-bit nhưng hệ điều hành 32-bit — đúng gói theo `uname -m` mà vẫn không chạy.
+    if [[ "$(tv_arch_bits "$host")" == 32 && "$(tv_arch_bits "$kern")" == 64 ]]; then
+        local debarch="$kern"
+        [[ "$kern" == x86_64 ]] && debarch=amd64
+        [[ "$kern" == aarch64 ]] && debarch=arm64
+        tv_err "[E_OS_32BIT] CPU của máy là $kern (64-bit) nhưng hệ điều hành đang cài là bản 32-bit ($host). Gói TextVN chỉ chạy trên hệ điều hành 64-bit."
+        tv_err "Cài bản 64-bit của hệ điều hành (vd. Raspberry Pi OS 64-bit, Ubuntu/Debian $debarch) rồi dùng gói TextVN-${ver:-<phiên bản>}-linux-${kern}.tar.gz. TextVN không phát hành gói 32-bit."
+        tv_diag_log ERROR E_OS_32BIT "pkg=$pkg kernel=$kern userland=$host"
+        return 1
+    fi
     [[ -z "$host" || "$pkg" == "$host" ]] && return 0
-    [[ -r "$d/VERSION" ]] && ver="$(tr -d ' \r\n' <"$d/VERSION")"
     tv_err "[E_ARCH_MISMATCH] Gói này dành cho CPU $pkg, nhưng máy này là $host — tải nhầm gói."
     case "$host" in
         x86_64 | aarch64)
             want="TextVN-${ver:-<phiên bản>}-linux-${host}.tar.gz"
-            tv_err "Hãy tải gói $want tại https://github.com/hunglinhpt/TextVN/releases rồi chạy lại ./install.sh."
+            tv_err "Hãy tải gói $want tại $TV_RELEASES_URL rồi chạy lại ./install.sh."
+            ;;
+        i386 | arm)
+            tv_err "Máy này chạy hệ điều hành 32-bit ($host). TextVN chỉ có gói 64-bit (linux-x86_64, linux-aarch64): cần máy và hệ điều hành 64-bit."
             ;;
         *)
             tv_err "TextVN chưa phát hành gói dựng sẵn cho $host: dựng từ mã nguồn bằng ./scripts/install_linux.sh (xem docs/user-guide.md)."
@@ -324,6 +380,98 @@ tv_check_pkg_arch() { # <pkg_dir>
     esac
     tv_diag_log ERROR E_ARCH_MISMATCH "pkg=$pkg host=$host"
     return 1
+}
+
+# E193: so sánh phiên bản dạng X.Y (đủ cho glibc). Trả 0 nếu $1 >= $2.
+tv_ver_ge() { # <a> <b>
+    local a1 a2 b1 b2
+    IFS=. read -r a1 a2 _ <<<"$1"
+    IFS=. read -r b1 b2 _ <<<"$2"
+    a1="${a1%%[!0-9]*}" a2="${a2%%[!0-9]*}" b1="${b1%%[!0-9]*}" b2="${b2%%[!0-9]*}"
+    a1="${a1:-0}" a2="${a2:-0}" b1="${b1:-0}" b2="${b2:-0}"
+    ((10#$a1 > 10#$b1 || (10#$a1 == 10#$b1 && 10#$a2 >= 10#$b2)))
+}
+
+# E193: thư viện C của máy: "glibc X.Y" | "musl" | "unknown". Override cho test: TV_LIBC_OVERRIDE.
+tv_host_libc() {
+    local v
+    if [[ -n "${TV_LIBC_OVERRIDE:-}" ]]; then
+        echo "$TV_LIBC_OVERRIDE"
+        return 0
+    fi
+    v="$(getconf GNU_LIBC_VERSION 2>/dev/null || true)"
+    if [[ "$v" == "glibc "* ]]; then
+        echo "$v"
+        return 0
+    fi
+    if compgen -G '/lib/ld-musl-*.so.1' >/dev/null 2>&1 || { ldd --version 2>&1 || true; } | grep -qi musl; then
+        echo musl
+        return 0
+    fi
+    echo unknown
+}
+
+# E193: gói dựng sẵn cần glibc >= TV_MIN_GLIBC. Máy musl (Alpine…) hoặc glibc cũ (CentOS/RHEL 7,
+# Ubuntu 18.04) trước đây chỉ nhận [E_GLIBC_INCOMPAT] kèm lỗi loader khó hiểu.
+tv_check_host_libc() {
+    local libc ver
+    libc="$(tv_host_libc)"
+    case "$libc" in
+        musl)
+            tv_err "[E_LIBC_MUSL] Hệ điều hành này dùng thư viện C musl (Alpine, Void musl, Chimera…). Gói TextVN dựng sẵn chỉ chạy trên bản phân phối dùng glibc $TV_MIN_GLIBC trở lên."
+            tv_err "TextVN chưa có gói cho musl. Dùng bản phân phối glibc (Debian, Ubuntu, Fedora, RHEL/Rocky/Alma 8+, openSUSE/SLES 15, Arch), hoặc tự dựng từ mã nguồn (chưa kiểm thử trên musl)."
+            tv_diag_log ERROR E_LIBC_MUSL "libc=musl"
+            return 1
+            ;;
+        "glibc "*)
+            ver="${libc#glibc }"
+            if ! tv_ver_ge "$ver" "$TV_MIN_GLIBC"; then
+                tv_err "[E_GLIBC_TOO_OLD] Máy có glibc $ver, gói TextVN dựng sẵn cần glibc $TV_MIN_GLIBC trở lên. CentOS/RHEL 7 (glibc 2.17) và Ubuntu 18.04 (glibc 2.27) quá cũ."
+                tv_err "Đã kiểm thử: RHEL/Rocky/Alma 8–10, SLES 15, Debian 12, Ubuntu 22.04/24.04, Fedora, Arch. Nâng cấp hệ điều hành, hoặc thử dựng từ mã nguồn: ./scripts/install_linux.sh (xem docs/user-guide.md)."
+                tv_diag_log ERROR E_GLIBC_TOO_OLD "glibc=$ver min=$TV_MIN_GLIBC"
+                return 1
+            fi
+            ;;
+    esac
+    return 0
+}
+
+# E193: tarball Linux chạy trên hệ điều hành khác. Gọi NGAY sau khi nạp textvn-common.sh để
+# người tải nhầm gói (macOS, Git Bash trên Windows) được chỉ đúng gói, thay vì lỗi bash/loader.
+# WSL chỉ cảnh báo: cài được nhưng chỉ gõ trong ứng dụng Linux (WSLg), không gõ trong app Windows.
+# Override cho test: TV_OS_OVERRIDE (giá trị như `uname -s`), TV_WSL_OVERRIDE=1.
+tv_check_host_os() { # <pkg_dir>
+    local d="$1" os ver rel=""
+    os="${TV_OS_OVERRIDE:-$(uname -s 2>/dev/null || echo unknown)}"
+    ver="$(tv_pkg_version "$d")"
+    ver="${ver:-<phiên bản>}"
+    case "$os" in
+        Linux) ;;
+        Darwin)
+            tv_err "[E_WRONG_OS] Đây là gói TextVN cho Linux, nhưng máy này là macOS — tải nhầm gói."
+            tv_err "Trên macOS dùng: brew install --cask hunglinhpt/tap/textvn, hoặc tải TextVN-mac-v${ver}.pkg tại $TV_RELEASES_URL."
+            tv_diag_log ERROR E_WRONG_OS "os=$os"
+            return 1
+            ;;
+        MINGW* | MSYS* | CYGWIN* | Windows*)
+            tv_err "[E_WRONG_OS] Đây là gói TextVN cho Linux, nhưng máy này là Windows — tải nhầm gói."
+            tv_err "Trên Windows dùng TextVN-setup-${ver}-windows-x64.exe (máy Snapdragon/ARM: -windows-arm64.exe) tại $TV_RELEASES_URL, hoặc Microsoft Store."
+            tv_diag_log ERROR E_WRONG_OS "os=$os"
+            return 1
+            ;;
+        *)
+            tv_err "[E_WRONG_OS] Đây là gói TextVN cho Linux, máy này là $os. TextVN chỉ hỗ trợ Linux, Windows và macOS."
+            tv_diag_log ERROR E_WRONG_OS "os=$os"
+            return 1
+            ;;
+    esac
+    [[ -r /proc/sys/kernel/osrelease ]] && rel="$(cat /proc/sys/kernel/osrelease 2>/dev/null || true)"
+    if [[ "${TV_WSL_OVERRIDE:-}" == 1 || -n "${WSL_DISTRO_NAME:-}" || "$rel" == *[Mm]icrosoft* || "$rel" == *WSL* ]]; then
+        tv_warn "[W_WSL] Đang cài trong WSL: TextVN chỉ gõ được trong ứng dụng Linux chạy qua WSLg, không gõ được trong ứng dụng Windows."
+        tv_warn "Muốn gõ tiếng Việt trong Windows, cài TextVN-setup-${ver}-windows-x64.exe trên Windows ($TV_RELEASES_URL)."
+        tv_diag_log WARN W_WSL "wsl=1"
+    fi
+    return 0
 }
 
 # E69: Kiểm tra đầy đủ phụ thuộc runtime (glibc, IBus/Fcitx5, GTK4/GTK3) và tự động kéo về
@@ -347,6 +495,8 @@ tv_ensure_linux_deps() { # <pkg_dir> [mode: ask|auto|check] [requested_fw]
     fi
     # E185: sai kiến trúc CPU phải báo trước — chạy thử sẽ chỉ ra "Exec format error".
     tv_check_pkg_arch "$d" || return 1
+    # E193: musl / glibc quá cũ phải báo rõ trước khi chạy thử binary.
+    tv_check_host_libc || return 1
     # E64/E67: kiểm tra tương thích glibc/loader TRƯỚC khi cài hoặc restart IME.
     if ! err="$("$d/bin/textvn" --help 2>&1 >/dev/null)"; then
         tv_err "[E_GLIBC_INCOMPAT] Binary textvn không tương thích thư viện hệ thống trên máy này:"

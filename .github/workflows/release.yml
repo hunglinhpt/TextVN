@@ -427,6 +427,7 @@ jobs:
         run: |
           scripts/build-linux.sh --skip-tests --el8-dir target/linux-el8 --compat-dir target/linux-compat
           scripts/test-linux-package.sh dist/TextVN-*-linux-*.tar.gz
+          scripts/test-linux-wrong-package.sh containers dist/TextVN-*-linux-x86_64.tar.gz
       - uses: actions/upload-artifact@v4
         with:
           name: release-linux
@@ -877,7 +878,7 @@ jobs:
             fi
             gh release create "${GITHUB_REF_NAME}" --draft --verify-tag --prerelease \
               --title "TextVN ${version} (release candidate)" \
-              --notes "Bản release candidate do workflow này build và test từ ${GITHUB_SHA}. Mọi file đều có chữ ký GPG tách rời (.asc — khoá FPR 3921595ABC961199F15303B6C45B84D0C7F4A822, public key gpg-release-key.asc đính kèm) và chữ ký Sigstore keyless (.cosign.sig + .cosign.cert); SHA256SUMS.txt được clearsign. Cách kiểm: docs/release/signing.md. Thay đổi: CHANGELOG.md. ZIP Windows chứa RELEASE_REPORT.json. Chưa có: Authenticode cho Windows (đang chờ SignPath Foundation duyệt — SmartScreen có thể cảnh báo) và Developer ID + notarization cho macOS (Gatekeeper cảnh báo lần mở đầu). ${msix_note}"
+              --notes "Bản release candidate do workflow này build và test từ ${GITHUB_SHA}. Mọi file đều có chữ ký GPG tách rời (.asc — khoá FPR 3921595ABC961199F15303B6C45B84D0C7F4A822, public key gpg-release-key.asc đính kèm) và chữ ký Sigstore keyless (.cosign.sig + .cosign.cert); SHA256SUMS.txt được clearsign. Cách kiểm: docs/release/signing.md. Thay đổi: CHANGELOG.md. Chọn gói Linux theo lệnh uname -m: x86_64 → TextVN-<phiên bản>-linux-x86_64.tar.gz, aarch64 (Graviton, Raspberry Pi 4/5 chạy OS 64-bit) → TextVN-<phiên bản>-linux-aarch64.tar.gz; một gói dùng cho mọi bản phân phối glibc 2.28 trở lên, không có gói 32-bit/musl, install.sh báo mã lỗi và chỉ đúng gói nếu tải nhầm (docs/user-guide.md#linux). ZIP Windows chứa RELEASE_REPORT.json. Chưa có: Authenticode cho Windows (đang chờ SignPath Foundation duyệt — SmartScreen có thể cảnh báo) và Developer ID + notarization cho macOS (Gatekeeper cảnh báo lần mở đầu). ${msix_note}"
           fi
           cp docs/release/signing/gpg-release-key.asc release-assets/
           (cd release-assets && sha256sum * > SHA256SUMS.txt)

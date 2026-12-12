@@ -46,6 +46,10 @@ on:
       # ARM-M1: self-test gate universal chay trong packaging-lint — sua script
       # gate cung phai kich hoat ci-macos.
       - "scripts/test-macos-universal-gate.sh"
+      - "scripts/test-linux-wrong-package.sh"
+      - "packaging/linux/install.sh"
+      - "packaging/linux/textvn-portable.sh"
+      - "packaging/linux/textvn-common.sh"
       - "scripts/notarize-macos.sh"
       # ARM-M3: keychain tam + self-test ky Developer ID chay trong packaging-lint.
       - "scripts/macos-signing-keychain.sh"
@@ -92,6 +96,10 @@ on:
       # ARM-M1: self-test gate universal chay trong packaging-lint — sua script
       # gate cung phai kich hoat ci-macos.
       - "scripts/test-macos-universal-gate.sh"
+      - "scripts/test-linux-wrong-package.sh"
+      - "packaging/linux/install.sh"
+      - "packaging/linux/textvn-portable.sh"
+      - "packaging/linux/textvn-common.sh"
       - "scripts/notarize-macos.sh"
       # ARM-M3: keychain tam + self-test ky Developer ID chay trong packaging-lint.
       - "scripts/macos-signing-keychain.sh"
@@ -189,6 +197,12 @@ jobs:
       # trên bash 3.2 (không cần lipo — lipo giả qua TEXTVN_UNI_LIPO).
       - name: Self-test + đột biến gate universal ARM-M1
         run: scripts/test-macos-universal-gate.sh
+
+      # E193 (IN-01): tải nhầm tarball Linux về máy Mac → ./install.sh và ./textvn-portable.sh phải
+      # báo [E_WRONG_OS] + chỉ đúng gói macOS. Chạy bằng /bin/bash 3.2 của macOS — khoá luôn việc
+      # textvn-common.sh nạp được trên bash 3.2 tới bước kiểm hệ điều hành.
+      - name: E193 tarball Linux chạy nhầm trên macOS (bash 3.2)
+        run: /bin/bash scripts/test-linux-wrong-package.sh host-os Darwin
 
       # ARM-M3 (chủ repo 2026-11-29: chỉ chạy trên CI): đường ký Developer ID của release.yml chạy THẬT bằng
       # chứng thư TỰ KÝ sinh tại chỗ — keychain tạm → codesign hardened runtime → verify → đột biến 1 byte phải

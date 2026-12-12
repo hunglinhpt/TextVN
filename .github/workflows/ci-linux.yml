@@ -157,6 +157,9 @@ jobs:
       - run: scripts/build-linux.sh --skip-tests --el8-dir target/linux-el8 --compat-dir target/linux-compat
       # 2 kịch bản người dùng (cài bằng install.sh / chạy ngay bằng textvn-portable.sh) × IBus + Fcitx5 trên Ubuntu 24.04.
       - run: scripts/test-linux-package.sh dist/TextVN-*-linux-*.tar.gz
+      # E193 (IN-02/IN-03): install.sh của tarball THẬT trên máy không hợp gói (Alpine musl,
+      # CentOS 7 glibc 2.17, Debian i386 = OS 32-bit trên CPU 64-bit) phải báo đúng mã + đúng gói.
+      - run: scripts/test-linux-wrong-package.sh containers dist/TextVN-*-linux-x86_64.tar.gz
       - name: "PERF-1 — ghi số thật của runner + artifact (R2-176 baseline phải từ CI)"
         run: |
           cargo run -q --release --locked -p textvn-bench -- write --auto
