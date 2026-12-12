@@ -28,6 +28,8 @@ $dir = Join-Path $tempRoot ('textvn-portable-' + [guid]::NewGuid().ToString('N')
 $isArm64 = ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') -or ($Zip -match '-windows-arm64-')
 $expectedBins = @('TextVN.exe', 'textvn-cli.exe', 'textvn-tsf.dll', 'textvn-tsf-x86.dll', 'install.ps1', 'uninstall.ps1', 'HUONG_DAN_SU_DUNG.txt', 'RELEASE_REPORT.json')
 if ($isArm64) { $expectedBins += @('textvn-tsf-arm64.dll', 'textvn-tsf-x64.dll') }
+# E184: ban x64 kem hook tuong thich cho tai khoan khong co quyen quan tri (ARM64 khong co hook).
+else { $expectedBins += @('textvn-hook.exe') }
 try {
 Expand-Archive -Path $Zip -DestinationPath $dir
 foreach ($f in $expectedBins) {

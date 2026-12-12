@@ -58,7 +58,8 @@ jobs:
       - name: Build and test Windows candidate
         shell: powershell
         run: |
-          powershell -NoProfile -ExecutionPolicy Bypass -File build-release.ps1 -BuildInstaller
+          # E184: x64 kem textvn-hook.exe (che do go cho tai khoan khong co quyen quan tri).
+          powershell -NoProfile -ExecutionPolicy Bypass -File build-release.ps1 -BuildInstaller -IncludeCompatibilityHook
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $zip = Get-ChildItem dist\TextVN-portable-*.zip | Select-Object -First 1
           powershell -NoProfile -ExecutionPolicy Bypass -File installer\windows\tests\test-portable.ps1 -Zip $zip.FullName
@@ -834,12 +835,19 @@ jobs:
           test "$(find release-assets -maxdepth 1 -type f -name 'TextVN-*-windows-arm64.msix' | wc -l)" -eq 1
           # ARM-W6: goi nop Store = .msixbundle (x64 + arm64)
           test "$(find release-assets -maxdepth 1 -type f -name 'TextVN-*-windows.msixbundle' | wc -l)" -eq 1
+          # E184: ban x64 PHAI kem textvn-hook.exe (tai khoan khong co quyen quan tri go bang hook);
+          # ARM64 van TSF thuan (khong co hook tren ARM - quyet dinh chu repo).
           for portable in release-assets/TextVN-portable-*.zip; do
+            case "$portable" in
+              *-windows-arm64*) profile="tsf-only"; want_hook=0 ;;
+              *) profile="tsf-plus-legacy-hook"; want_hook=1 ;;
+            esac
             unzip -p "$portable" RELEASE_REPORT.json | jq -e \
-              --arg version "$version" --arg commit "$GITHUB_SHA" \
-              '.product == "TextVN" and .version == $version and .git_commit == $commit and .source_tree_clean == true and .status == "release-candidate" and .feature_profile == "tsf-only"'
-            if unzip -Z1 "$portable" | grep -qi 'textvn-hook.exe'; then
-              echo "Default release must not contain the compatibility hook ($portable)." >&2
+              --arg version "$version" --arg commit "$GITHUB_SHA" --arg profile "$profile" \
+              '.product == "TextVN" and .version == $version and .git_commit == $commit and .source_tree_clean == true and .status == "release-candidate" and .feature_profile == $profile'
+            if unzip -Z1 "$portable" | grep -qi 'textvn-hook.exe'; then has_hook=1; else has_hook=0; fi
+            if [ "$has_hook" != "$want_hook" ]; then
+              echo "Portable $portable: textvn-hook.exe present=$has_hook, expected=$want_hook (E184)." >&2
               exit 1
             fi
           done

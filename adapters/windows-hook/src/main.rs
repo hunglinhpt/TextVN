@@ -22,8 +22,9 @@ mod hook_app {
     use textvn_field_detect::SecurityState;
     use textvn_ipc::{decode_exact_frame, encode_frame, Message, MAX_FRAME_BYTES};
     use textvn_win_hook::{
-        caps_toggle_step, classify_origin, keyboard_state_for, CallbackDecision, EngineOutcome,
-        HookEngine, HookMode, HookState, KeyEvent, KeyOrigin, INJECT_TAG,
+        caps_toggle_step, classify_origin_for_run, e2e_accept_injected, keyboard_state_for,
+        CallbackDecision, EngineOutcome, HookEngine, HookMode, HookState, KeyEvent, KeyOrigin,
+        E2E_ACCEPT_INJECTED_ENV, INJECT_TAG,
     };
 
     use windows::core::*;
@@ -50,6 +51,8 @@ mod hook_app {
     static GLOBAL_MATH_ALTGR: AtomicBool = AtomicBool::new(false);
     static RELOAD_CONFIG_PENDING: AtomicBool = AtomicBool::new(false);
     static HOOK_MAIN_THREAD_ID: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    /// E184: chỉ CI E2E bật (env [`E2E_ACCEPT_INJECTED_ENV`]) — đọc MỘT lần lúc khởi động.
+    static E2E_ACCEPT_INJECTED: AtomicBool = AtomicBool::new(false);
 
     fn sync_math_flags_from_json(json: &str) {
         if let Ok(cfg) = textvn_config::policy::effective_config(Some(json)) {
@@ -131,6 +134,10 @@ mod hook_app {
         }
 
         HOOK_MAIN_THREAD_ID.store(unsafe { GetCurrentThreadId() }, Ordering::Release);
+        E2E_ACCEPT_INJECTED.store(
+            e2e_accept_injected(std::env::var(E2E_ACCEPT_INJECTED_ENV).ok().as_deref()),
+            Ordering::Release,
+        );
 
         let now = Instant::now();
         let engine = if let Some(ref json) = load_user_config() {
@@ -226,10 +233,11 @@ mod hook_app {
         // 1. Loop guard (E48): chỉ phím THẬT mới được vào engine. LLKHF_INJECTED là 0x10 (0x01 là
         // LLKHF_EXTENDED — bản cũ nhầm bit nên phím tự bơm tới callback SAU khi SendInput trả về
         // bị engine nuốt lại → `Tex`+`x` nhân đôi). Phím của TextVN còn mang dwExtraInfo = INJECT_TAG.
-        if classify_origin(
+        if classify_origin_for_run(
             kbd.flags.0,
             kbd.dwExtraInfo,
             IN_INJECTION.load(Ordering::Acquire),
+            E2E_ACCEPT_INJECTED.load(Ordering::Acquire),
         ) != KeyOrigin::Physical
         {
             return CallNextHookEx(None, code, wparam, lparam);

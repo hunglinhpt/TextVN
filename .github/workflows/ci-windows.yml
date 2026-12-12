@@ -245,9 +245,10 @@ jobs:
           $dir = "${env:ProgramFiles(x86)}\Inno Setup 6"
           if (-not (Test-Path "$dir\ISCC.exe")) { throw "ISCC.exe not found in $dir" }
           $dir | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+      # E184: bản x64 kèm textvn-hook.exe — chế độ gõ cho tài khoản không có quyền quản trị.
       - name: build-release.ps1 (fmt, clippy, verify, replay, build, smoke, zip, installer)
         shell: powershell
-        run: powershell -NoProfile -ExecutionPolicy Bypass -File build-release.ps1 -SkipTests -BuildInstaller
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File build-release.ps1 -SkipTests -BuildInstaller -IncludeCompatibilityHook
       - name: PERF-1 — ghi baseline-win.json thật của runner + artifact (R2-176)
         shell: powershell
         run: |
@@ -293,6 +294,20 @@ jobs:
           $zip = Get-ChildItem dist\TextVN-portable-*.zip | Select-Object -First 1
           powershell -NoProfile -ExecutionPolicy Bypass -File installer\windows\tests\test-nonadmin-register.ps1 -Zip $zip.FullName
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      # E184: gõ chữ THẬT qua textvn-hook.exe khi KHÔNG có TSF (đường của tài khoản thường).
+      # Chạy trước kịch bản 2 để máy chưa có đăng ký TSF nào của TextVN.
+      - name: Kịch bản 2c — gõ bằng hook khi không có TSF (E184)
+        shell: powershell
+        run: |
+          $zip = Get-ChildItem dist\TextVN-portable-*.zip | Select-Object -First 1
+          $dir = Join-Path $env:RUNNER_TEMP ('textvn-hook-' + [guid]::NewGuid().ToString('N'))
+          Expand-Archive -Path $zip.FullName -DestinationPath $dir
+          $inproc = 'HKCU:\Software\Classes\CLSID\{6F2B9C31-8E47-4D2A-9C84-1D5A3E70F9B8}\InprocServer32'
+          $inprocLm = 'HKLM:\SOFTWARE\Classes\CLSID\{6F2B9C31-8E47-4D2A-9C84-1D5A3E70F9B8}\InprocServer32'
+          if ((Test-Path $inproc) -or (Test-Path $inprocLm)) { throw 'E184 hook test needs a machine without TextVN TSF registration' }
+          powershell -NoProfile -ExecutionPolicy Bypass -File installer\windows\tests\test-typing.ps1 -Dir $dir -Hook
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ((Test-Path $inproc) -or (Test-Path $inprocLm)) { throw 'E184 hook test must not register TSF' }
       - name: Kịch bản 2 — giải nén ra dùng luôn (portable zip)
         shell: powershell
         run: |
