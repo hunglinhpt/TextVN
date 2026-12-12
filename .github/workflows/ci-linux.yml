@@ -162,6 +162,8 @@ jobs:
       # E193 (IN-02/IN-03): install.sh của tarball THẬT trên máy không hợp gói (Alpine musl,
       # CentOS 7 glibc 2.17, Debian i386 = OS 32-bit trên CPU 64-bit) phải báo đúng mã + đúng gói.
       - run: scripts/test-linux-wrong-package.sh containers dist/TextVN-*-linux-x86_64.tar.gz
+      # E181/E197: tv_pkg (thử lại zypper/dnf trong container E2E) — P/N/B bằng trình quản lý gói giả.
+      - run: scripts/test-tv-pkg.sh
       - name: "PERF-1 — ghi số thật của runner + artifact (R2-176 baseline phải từ CI)"
         run: |
           cargo run -q --release --locked -p textvn-bench -- write --auto

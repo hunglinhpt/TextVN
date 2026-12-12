@@ -41,14 +41,25 @@ docker run --rm \
     # E181: zypper/dnf không có trần thời gian — mirror treo làm job im lặng tới hết giờ (30 phút).
     # tv_pkg: mỗi lần tối đa 420 s, thử lại 3 lần (3 × 420 s + nghỉ < 25 phút, dưới timeout 30 phút của job);
     # lỗi thì in 20 dòng cuối thay vì nuốt hết đầu ra.
+    # E197: kho openSUSE Tumbleweed có lúc trả metadata hỏng/đang đồng bộ trong vài phút — zypper BỎ QUA kho
+    # lỗi rồi báo "No provider of ..." (exit 104) chỉ sau vài giây; ba lần thử cách nhau 15 s rơi gọn trong
+    # cùng sự cố (release.yml 48974165082). Nghỉ tăng dần 30/60 s (trần cả hàm 3 × 420 + 90 + 2 × 90 s < 26 phút, dưới timeout job) và trước lần thử lại zypper xoá metadata cũ
+    # + refresh ép buộc; in lỗi refresh (trước đây bị đẩy khỏi 20 dòng cuối).
     tv_pkg() {
-      local n rc
+      local n rc pause=30
       for n in 1 2 3; do
+        if [[ "$n" -gt 1 && "$1" == zypper ]]; then
+          timeout 60 zypper --non-interactive clean --metadata >/dev/null 2>&1 || true
+          timeout 90 zypper --non-interactive --gpg-auto-import-keys refresh --force >/tmp/tv-refresh.log 2>&1 \
+            || { echo "run-distro-container: zypper refresh lỗi:" >&2; grep -iE "error|fail|invalid" /tmp/tv-refresh.log | tail -n 10 >&2 || true; }
+        fi
         timeout 420 "$@" >/tmp/tv-pkg.log 2>&1 && return 0
         rc=$?
         echo "run-distro-container: $1 lần $n/3 thất bại (exit $rc; 124 = treo quá 420 s)" >&2
+        grep -iE "error|invalid|skipping repository" /tmp/tv-pkg.log | tail -n 10 >&2 || true
         tail -n 20 /tmp/tv-pkg.log >&2 || true
-        sleep 15
+        [[ "$n" -lt 3 ]] && sleep "$pause"
+        pause=$((pause * 2))
       done
       return 1
     }
@@ -82,6 +93,8 @@ docker run --rm \
           ibus libgtk-3-0 dbus-1 procps gawk dconf xkeyboard-config diffutils findutils tar gzip glib2-tools shadow util-linux
         ;;
       opensuse-tumbleweed)
+        # E197: chỉ cần kho OSS; non-oss/openh264 (codecs.opensuse.org) chỉ thêm điểm hỏng mạng.
+        timeout 60 zypper --non-interactive modifyrepo --disable repo-non-oss repo-openh264 >/dev/null 2>&1 || true
         tv_pkg zypper --non-interactive install --no-recommends \
           ibus fcitx5 libgtk-4-1 dbus-1 dbus-1-daemon procps gawk dconf xkeyboard-config diffutils findutils tar gzip glib2-tools shadow util-linux
         if [[ ! -s /etc/machine-id ]]; then
