@@ -590,37 +590,28 @@ fn create_private_dir(dir: &Path) -> std::io::Result<()> {
 /// E196: số lần đọc-gộp-ghi lại tối đa khi tệp bị tiến trình khác ghi chen giữa.
 pub const CAS_ATTEMPTS: usize = 3;
 
-/// Dấu vết tệp để phát hiện ghi chen: kích thước, mtime, inode (rename nguyên tử đổi inode).
-fn file_stamp(path: &Path) -> std::io::Result<(u64, Option<std::time::SystemTime>, u64)> {
-    let m = std::fs::metadata(path)?;
-    #[cfg(unix)]
-    let ino = {
-        use std::os::unix::fs::MetadataExt;
-        m.ino()
-    };
-    #[cfg(not(unix))]
-    let ino = 0u64;
-    Ok((m.len(), m.modified().ok(), ino))
-}
-
 /// E196: đọc → biến đổi → ghi nguyên tử, KHÔNG làm mất bản ghi chen của tiến trình khác.
 ///
 /// IME gộp hồ sơ học vào `config.json` khi rời ô (đọc tệp, gộp, ghi lại). Nếu bảng cài đặt (hay người dùng)
-/// lưu `config.json` trong lúc IME đang gộp, bản IME ghi sau đè mất thay đổi đó (mất cập nhật). Ở đây dấu vết
-/// tệp được so trước và sau bước biến đổi; khác ⇒ đọc lại bản mới và gộp lại (tối đa [`CAS_ATTEMPTS`] lần).
+/// lưu `config.json` trong lúc IME đang gộp, bản IME ghi sau đè mất thay đổi đó (mất cập nhật). Ở đây NỘI DUNG
+/// tệp được đọc lại ngay trước khi ghi và so với bản đã gộp từ đó; khác ⇒ gộp lại trên bản mới (tối đa
+/// [`CAS_ATTEMPTS`] lần). So nội dung chứ không so kích thước/mtime/inode: Windows không có inode và mtime thô,
+/// hai lần ghi cùng kích thước liền nhau trông như không đổi (CI Windows bắt được); ghi chen trùng nội dung thì
+/// ghi đè cũng không mất gì.
 /// `f` trả `None` = không có gì để ghi ⇒ `Ok(false)`. Tệp chưa có ⇒ lỗi `NotFound` (caller quyết).
 /// Hết lượt mà tệp vẫn đổi liên tục ⇒ lỗi `WouldBlock`, không ghi gì (thà để lần sau còn hơn đè).
 pub fn update_file_cas<F>(path: &Path, mut f: F) -> std::io::Result<bool>
 where
     F: FnMut(&str) -> Option<String>,
 {
+    let mut text = std::fs::read_to_string(path)?;
     for _ in 0..CAS_ATTEMPTS {
-        let before = file_stamp(path)?;
-        let text = std::fs::read_to_string(path)?;
         let Some(next) = f(&text) else {
             return Ok(false);
         };
-        if file_stamp(path)? != before {
+        let now = std::fs::read_to_string(path)?;
+        if now != text {
+            text = now;
             continue;
         }
         atomic_write(path, next.as_bytes())?;
@@ -694,6 +685,19 @@ mod tests {
         assert!(ok);
         assert_eq!(calls, 2);
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "HIGHLIGHT+P");
+        // Dương (CI Windows): bản ghi chen CÙNG kích thước, liền nhau (mtime có thể trùng) vẫn bị phát hiện.
+        std::fs::write(&path, "USER0").unwrap();
+        let mut k = 0;
+        assert!(update_file_cas(&path, |c| {
+            k += 1;
+            if k == 1 {
+                atomic_write(&path, b"USER9").unwrap();
+            }
+            Some(format!("{c}+P"))
+        })
+        .unwrap());
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "USER9+P");
+        std::fs::write(&path, "HIGHLIGHT+P").unwrap();
         // Âm: không có gì để ghi ⇒ không đụng tệp.
         assert!(!update_file_cas(&path, |_| None).unwrap());
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "HIGHLIGHT+P");
