@@ -2521,3 +2521,6 @@
 {"agent":"claude-thread-mpz7vl","epoch":"1797089589","kind":"note","msg":"alloc E200 (tray Ctrl+Shift tap mat 1 lan: LL hook tren luong UI bi bo qua khi qua han)","ts":"2026-12-12T15:33:09Z"}
 {"agent":"claude-thread-mpz7vl","epoch":"1797091537","kind":"note","msg":"alloc E201 (e2e-editor hien cua so truoc khi dat tieu de che do usintl)","ts":"2026-12-12T16:05:37Z"}
 {"agent":"claude-thread-mpz7vl","epoch":"1797093207","kind":"note","msg":"alloc E202 (e2e-desktop: phim dau di tho truoc khi fcitx5 nap addon textvn)","ts":"2026-12-12T16:33:27Z"}
+{"agent":"claude-thread-mpz7vl","epoch":"1797107384","kind":"rm-unlock","to":"*","ts":"2026-12-12T20:29:44Z"}
+{"agent":"claude-thread-mpz7vl","branch":"claude/project-thread-mpz7vl","epoch":"1797107384","kind":"branch-drop","ts":"2026-12-12T20:29:44Z"}
+{"agent":"claude-thread-mpz7vl","epoch":"1797107386","kind":"notify","msg":"v0.2.118 da phat hanh (tag tren e7404b45, release-candidate 49019764171); E193-E202 trong ban nay","to":"*","ts":"2026-12-12T20:29:46Z"}
