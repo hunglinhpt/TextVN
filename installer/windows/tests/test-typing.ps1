@@ -901,7 +901,9 @@ if ($Hook) {
 if ($script:fail -gt 0) {
     if ($Hook -and (Test-Path $hookDiag)) {
         Write-Host '--- textvn-hook E2E diag (chi trang thai/ly do, khong ma phim - G8)'
-        Get-Content $hookDiag | Select-Object -Last 150 | Out-Host
+        Get-Content $hookDiag | Where-Object { $_ -match 'ipc|start' } | Out-Host
+        Write-Host '--- textvn-hook E2E diag (duoi)'
+        Get-Content $hookDiag | Select-Object -Last 80 | Out-Host
     }
     Write-Host '--- diagnostics'
     & $cli doctor 2>&1 | Out-Host
@@ -919,7 +921,8 @@ $script:typingOk = $true
 } finally {
     if (-not $script:typingOk -and $trayDiag -and (Test-Path $trayDiag)) {
         Write-Host '--- tray Ctrl+Shift E2E diag (E200: chi Ctrl/Shift va "other" khi dang giu modifier - G8)'
-        Get-Content $trayDiag | Select-Object -Last 200 | Out-Host
+        # E200 audit: in TOAN BO dong Ctrl/toggle (khong chi duoi) de doi chieu tung lan Ctrl+Shift.
+        Get-Content $trayDiag | Where-Object { $_ -match ' ctrl |toggle|fire=true' } | Out-Host
     }
     Remove-Item Env:TEXTVN_TRAY_E2E_DIAG -ErrorAction SilentlyContinue
     if ($script:ownedHook) {

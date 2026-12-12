@@ -1669,6 +1669,12 @@ unsafe extern "system" fn wnd_proc(
             if let Some(app) = APP_INSTANCE.get() {
                 let (enabled, ver) = app.svc.toggle_global_enabled();
                 app.ipc.broadcast_state_update("*", enabled, ver);
+                // E200 audit: lần đổi chế độ từ bộ dò (chỉ CI E2E).
+                if let Some(tx) = TAP_DIAG.get().and_then(|o| o.as_ref()) {
+                    if let Ok(tx) = tx.lock() {
+                        let _ = tx.send(format!("toggle vi={enabled} ver={ver}"));
+                    }
+                }
                 update_tray_icon(hwnd, app);
             }
             // Kích hoạt profile TextVN cho phiên: khi người dùng bấm hotkey

@@ -1131,6 +1131,8 @@ mod hook_app {
                                     if let Some(&enabled) = state.get("*") {
                                         GLOBAL_ENABLED.store(enabled, Ordering::Release);
                                     }
+                                    // E200 audit: trạng thái Việt/Anh hook nhận (không mã phím — G8).
+                                    e2e_diag!("ipc snapshot vi={:?}", state.get("*"));
                                     RELOAD_CONFIG_PENDING.store(true, Ordering::Release);
                                 }
                                 Message::StateUpdate {
@@ -1141,6 +1143,7 @@ mod hook_app {
                                     last_tray_contact = Instant::now();
                                     if app_id == "*" {
                                         GLOBAL_ENABLED.store(enabled, Ordering::Release);
+                                        e2e_diag!("ipc state vi={enabled}");
                                     }
                                 }
                                 Message::Shutdown => {
@@ -1166,6 +1169,7 @@ mod hook_app {
                             },
                             Err(_) => {
                                 // Mất kết nối hoặc tray đóng pipe
+                                e2e_diag!("ipc lost");
                                 break;
                             }
                         }
