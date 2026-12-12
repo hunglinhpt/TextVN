@@ -40,6 +40,7 @@ Máy Windows không có quyền quản trị (máy công ty) nay gõ được ti
 
 - Linux: `./install.sh` và `./textvn-portable.sh` nay nhận ra thêm các trường hợp gói dựng sẵn không chạy được, báo mã lỗi riêng và chỉ việc cần làm, thay vì một lỗi thư viện khó hiểu: hệ điều hành 32-bit trên máy 64-bit như Raspberry Pi OS 32-bit trên Pi 4/5 (`E_OS_32BIT`), Alpine (`E_LIBC_MUSL`), CentOS/RHEL 7 và Ubuntu 18.04 (`E_GLIBC_TOO_OLD`), tải gói Linux về máy Mac hoặc Windows (`E_WRONG_OS`, ghi tên bộ cài macOS/Windows). Cài trong WSL được cảnh báo rằng TextVN chỉ gõ trong ứng dụng Linux. (E193, #400)
 - Hướng dẫn sử dụng có bảng "Chọn đúng gói" cho Linux: máy nào dùng gói `linux-x86_64`, máy nào dùng `linux-aarch64` (Graviton, Raspberry Pi 4/5), trường hợp nào không có gói. README và hướng dẫn không còn ghi cài bằng AUR, PPA hay gói `.deb`, vì các kênh này chưa phát hành. (E194, #401)
+- macOS và Linux: đổi cài đặt trong bảng điều khiển đúng lúc chuyển sang ô khác không còn bị mất. Khi rời ô, TextVN lưu phần đã học vào cùng tệp cấu hình và trước đây có thể ghi đè thay đổi vừa lưu; nay TextVN đọc lại và giữ thay đổi đó. (E196, #404)
 
 ### Dành cho người phát triển
 
@@ -73,6 +74,7 @@ Windows PCs without administrator rights (company PCs) can now type Vietnamese w
 
 - Linux: `./install.sh` and `./textvn-portable.sh` now detect more cases where the prebuilt package cannot run, with their own error codes and what to do, instead of an obscure library error: a 32-bit OS on a 64-bit machine such as 32-bit Raspberry Pi OS on a Pi 4/5 (`E_OS_32BIT`), Alpine (`E_LIBC_MUSL`), CentOS/RHEL 7 and Ubuntu 18.04 (`E_GLIBC_TOO_OLD`), and the Linux package run on a Mac or Windows PC (`E_WRONG_OS`, naming the macOS/Windows installer). Installing inside WSL warns that TextVN only types in Linux apps. (E193, #400)
 - The user guide has a "Choosing the right package" table for Linux: which machines use `linux-x86_64`, which use `linux-aarch64` (Graviton, Raspberry Pi 4/5), and which cases have no package. README and the guide no longer mention installing from AUR, PPA or a `.deb`, because those channels are not released yet. (E194, #401)
+- macOS and Linux: changing a setting in the control panel right as you move to another field is no longer lost. When leaving a field, TextVN saves what it learned into the same config file and could overwrite the change you had just saved; it now re-reads the file and keeps that change. (E196, #404)
 
 ### For developers
 

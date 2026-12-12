@@ -589,6 +589,18 @@ int main(void) {
     ok &= idle_until_candidates(1100, 8000, 0);
     printf("%s assist Mode 1 (highlight) candidates after 1 s idle=%u\n",
            g_lookup_candidates > 0 ? "PASS" : "FAIL", g_lookup_candidates);
+    /* E196: clear() vừa focus-out ⇒ engine gộp hồ sơ học vào config.json (đọc-gộp-ghi) đúng lúc test ghi
+     * cấu hình highlight. Bản ghi của người dùng/bảng cài đặt phải còn nguyên (trước đây bị đè mất ⇒ không
+     * có danh sách gợi ý, release.yml 48960587819 Ubuntu 26.04). */
+    {
+        gchar *cpath = textvn_file("config.json");
+        gchar *ctext = NULL;
+        int kept = g_file_get_contents(cpath, &ctext, NULL, NULL) && strstr(ctext, "\"highlight\"");
+        printf("%s E196 config.json giữ assist.mode=highlight sau khi engine lưu hồ sơ học\n", kept ? "PASS" : "FAIL");
+        ok &= kept;
+        g_free(ctext);
+        g_free(cpath);
+    }
     clear(ic);
 
     /* R2-129: danh sách SỐNG — hiện ngay ở RANH GIỚI TỪ (chưa cần dấu chấm);

@@ -2055,17 +2055,14 @@ pub extern "C" fn ime_style_add_sel_fixes(path_utf8: *const u8, path_len: usize,
         return IME_OK;
     }
     let ok = guarded(|| {
-        let path = std::path::Path::new(path);
-        let config = match std::fs::read_to_string(path) {
-            Ok(c) => c,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return true,
-            Err(_) => return false,
-        };
         let drain = format!("{{\"rsi_delta\":{{\"sel_fixes\":{n}}}}}");
-        let Some(merged) = textvn_config::merge_style_drain(&config, &drain) else {
-            return true;
-        };
-        textvn_config::doc::atomic_write(path, merged.as_bytes()).is_ok()
+        // E196: cùng đường đọc-gộp-ghi so dấu vết tệp với engine.
+        match textvn_config::doc::update_file_cas(std::path::Path::new(path), |config| {
+            textvn_config::merge_style_drain(config, &drain)
+        }) {
+            Ok(_) => true,
+            Err(e) => e.kind() == std::io::ErrorKind::NotFound,
+        }
     });
     match ok {
         Some(true) => IME_OK,
@@ -2111,21 +2108,19 @@ pub(crate) fn persist_style_profile(engine: &mut textvn_core::Engine, path: &str
     {
         return true;
     }
-    let path = std::path::Path::new(path);
-    let config = match std::fs::read_to_string(path) {
-        Ok(c) => c,
+    // E196: đọc-gộp-ghi so dấu vết tệp — bảng cài đặt lưu config.json đúng lúc rời ô không bị đè mất.
+    match textvn_config::doc::update_file_cas(std::path::Path::new(path), |config| {
+        textvn_config::merge_style_drain(config, &drain)
+    }) {
+        Ok(true) => {
+            engine.style_clear_pending();
+            true
+        }
+        Ok(false) => true,
         // Chưa có config.json = chưa bật style_profile (mặc định tắt) — không có gì để lưu.
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return true,
-        Err(_) => return false,
-    };
-    let Some(merged) = textvn_config::merge_style_drain(&config, &drain) else {
-        return true;
-    };
-    if textvn_config::doc::atomic_write(path, merged.as_bytes()).is_err() {
-        return false;
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => true,
+        Err(_) => false,
     }
-    engine.style_clear_pending();
-    true
 }
 
 /// P12 — Tìm kiếm emoji nhẹ (song ngữ VI/EN không dấu + nhóm `0` Gần đây, `1..=7` nhóm, `0xFF` tất cả).
