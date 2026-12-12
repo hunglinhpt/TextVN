@@ -21,15 +21,28 @@ releases 0.2.96 and older keep their original technical format.*
 
 ## [Unreleased]
 
+### Sửa lỗi
+
+- Windows, tài khoản không có quyền quản trị (máy công ty): bản giải nén không còn báo "Đăng ký hoàn tất. Dùng Win+Space" khi Windows không thể nạp bộ gõ. Windows chỉ nạp bộ gõ được đăng ký cho cả máy, việc này cần quyền quản trị một lần; TextVN nay nói rõ điều đó và chỉ cách duy nhất: nhờ bộ phận IT cài `TextVN-setup-<phiên bản>-windows-x64-machine.exe` một lần, sau đó mọi tài khoản, kể cả tài khoản thường, gõ được. Hướng dẫn sử dụng, Troubleshooting và README sửa câu "không cần quyền admin" cho đúng. (E184, #387)
+- Linux: tải nhầm gói (ví dụ gói `linux-aarch64` trên máy `x86_64`, hay gặp trên máy chủ EC2) thì `./install.sh` báo `E_ARCH_MISMATCH` và ghi đúng tên gói cần tải, thay vì báo nhầm thành lỗi thư viện glibc và khuyên dựng từ mã nguồn. Hướng dẫn thêm cách xem loại máy bằng `uname -m`. (E185, #388)
+
 ### Dành cho người phát triển
+
+- CI Windows có thêm kịch bản chạy bản giải nén bằng một tài khoản thường tạm (không quyền quản trị), vì runner luôn chạy quyền quản trị nên trước đây luồng này chưa từng được kiểm. (E184)
 
 - Kiểm thử Linux trên openSUSE Leap 15.6 tắt các kho update của openSUSE trước khi cài gói, để CDN treo không làm job chạy tới hết giờ. (E181)
 - Các job CI trên runner Ubuntu bỏ kho `packages.microsoft.com` cài sẵn trước khi cập nhật apt; gate `apt-retry` kiểm điều này. (E182, #383)
 - Script kiểm thử E2E Linux nay in được nhật ký bộ gõ khi một bước đỏ (trước đây báo `textvn_log_tail: command not found`); gate `apt-retry` kiểm điều này. (E146)
 - Hai test (khay Windows, bộ gõ Wayland) không còn để lại thư mục rỗng trong thư mục tạm sau mỗi lần chạy. (E183, #386)
 
+### Fixed
+
+- Windows, accounts without administrator rights (company PCs): the portable build no longer reports "Registration complete. Use Win+Space" when Windows cannot load the input method. Windows only loads input methods registered for the whole machine, which needs administrator rights once; TextVN now says so and gives the only fix: ask IT to install `TextVN-setup-<version>-windows-x64-machine.exe` once, after which every account, standard accounts included, can type. The user guide, Troubleshooting and README correct the "no admin rights needed" wording. (E184, #387)
+- Linux: downloading the wrong package (for example `linux-aarch64` on an `x86_64` machine, common on EC2 servers) now makes `./install.sh` report `E_ARCH_MISMATCH` with the exact package to download, instead of a misleading glibc error and advice to build from source. The guide adds how to check the machine type with `uname -m`. (E185, #388)
+
 ### For developers
 
+- Windows CI adds a scenario that runs the portable build as a temporary standard account (no administrator rights); runners always run elevated, so this path was never tested before. (E184)
 - Linux tests on openSUSE Leap 15.6 disable the openSUSE update repositories before installing packages, so a stalled CDN no longer runs the job into its time limit. (E181)
 - CI jobs on Ubuntu runners drop the preinstalled `packages.microsoft.com` repository before updating apt; the `apt-retry` gate checks this. (E182, #383)
 - Linux E2E test scripts now print the input method log when a step fails (it used to say `textvn_log_tail: command not found`); the `apt-retry` gate checks this. (E146)

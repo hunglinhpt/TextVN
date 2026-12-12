@@ -34,9 +34,9 @@ Tải bản mới nhất ở trang [Releases](https://github.com/hunglinhpt/Text
 
 | Cách | Làm thế nào | Hợp với |
 |---|---|---|
-| **Bộ cài cho tài khoản** | Chạy `TextVN-setup-<phiên bản>-windows-x64.exe` → Tiếp → Cài. Cài vào `%LOCALAPPDATA%\Programs\TextVN`, không hỏi quyền admin. | Máy cá nhân, dùng lâu dài. Tự khởi động cùng Windows, gỡ được trong Settings → Apps. |
+| **Bộ cài cho tài khoản** | Chạy `TextVN-setup-<phiên bản>-windows-x64.exe` → Tiếp → Cài. Cài vào `%LOCALAPPDATA%\Programs\TextVN`, không hỏi quyền admin (Windows 11 24H2 trở lên có thể vẫn cần bản cho cả máy, xem dưới). | Máy cá nhân, dùng lâu dài. Tự khởi động cùng Windows, gỡ được trong Settings → Apps. |
 | **Bộ cài cho cả máy** | Chạy `TextVN-setup-<phiên bản>-windows-x64-machine.exe`. Cài vào Program Files, hỏi quyền admin một lần. | Máy nhiều tài khoản, Windows 11 Enterprise, máy công ty. |
-| **Bản giải nén** | Giải nén `TextVN-portable-<phiên bản>-windows-x64-*.zip` rồi nhấn đúp `TextVN.exe`. | Máy mượn, USB, dùng thử. Không ghi gì vào Program Files. |
+| **Bản giải nén** | Giải nén `TextVN-portable-<phiên bản>-windows-x64-*.zip` rồi nhấn đúp `TextVN.exe`. | Máy mượn, USB, dùng thử. Không ghi gì vào Program Files. Không thay được quyền admin trên máy công ty (xem dưới). |
 | **Microsoft Store** | Mở [TextVN trên Microsoft Store](https://apps.microsoft.com/store/detail/9NV2R7JNNFGK?cid=DevShareMCLPCB) → *Tải*, hoặc gõ `winget install --id 9NV2R7JNNFGK -s msstore`. Sau đó mở TextVN **một lần** để app đăng ký bộ gõ cho bạn. | Muốn Store tự cập nhật; gói do Microsoft ký. |
 
 Máy Windows 11 ARM64 (Snapdragon, Copilot+ PC) dùng tệp có chữ `windows-arm64` trong tên.
@@ -45,12 +45,15 @@ Máy Windows 11 ARM64 (Snapdragon, Copilot+ PC) dùng tệp có chữ `windows-a
 **TextVN**. Nếu không thấy: mở Bảng điều khiển, bấm *Thoát*, mở TextVN lại, rồi thử `Win + Space` lần
 nữa. Nâng cấp lên bản mới vẫn giữ nguyên kiểu gõ, tuỳ chọn và thiết lập riêng cho từng ứng dụng.
 
-**Windows 11 Enterprise, 23H2/24H2 chưa gõ được.** Một số máy không cho kích hoạt bộ gõ chỉ đăng ký cho
-riêng một tài khoản (tệp `register.log` ghi `0x80004005`). Bản cài cho tài khoản, bản giải nén và bản
-Store không bao giờ tự xin quyền admin. Cách xử lý:
+**Đã đăng ký mà vẫn chưa gõ được (Windows 11 24H2 trở lên, máy công ty).** Windows chỉ nạp bộ gõ được
+đăng ký cho cả máy, việc này cần quyền admin một lần. Bản cài cho tài khoản, bản giải nén và bản Store
+không bao giờ tự xin quyền admin, nên trên các máy này tệp `register.log` ghi `0x80004005`. Cách xử lý:
 
 1. Bảng điều khiển → **Hướng dẫn** → **Cài & bật TSF**. TextVN đăng ký lại và cho biết lý do cụ thể.
-2. Nếu vẫn bị từ chối, cài bản `-machine.exe` (cho cả máy).
+2. Cài bản `-machine.exe` (cho cả máy, hỏi quyền admin một lần).
+3. Tài khoản không có quyền admin (máy công ty): `register.log` ghi dòng `CẦN QUYỀN QUẢN TRỊ`. Bản giải nén
+   không tự làm được việc này; nhờ bộ phận IT cài bản `-machine.exe` một lần. Sau đó mọi tài khoản trên
+   máy, kể cả tài khoản thường, nhấn `Win + Space` chọn TextVN là gõ được.
 
 Đừng chạy `textvn-cli.exe` của bản giải nén bằng quyền admin. Vì an toàn, TextVN chỉ đăng ký cho cả máy
 khi chính tệp `textvn-cli.exe` nằm trong Program Files.
@@ -114,7 +117,9 @@ Với Homebrew: `brew uninstall --cask textvn` (thêm `--zap` để xoá cả c�
 ### Linux
 
 Một tarball `TextVN-<phiên bản>-linux-x86_64.tar.gz` chạy trên các bản phân phối sau (máy ARM64 dùng
-bản `linux-aarch64`):
+bản `linux-aarch64`). Chưa chắc máy thuộc loại nào thì gõ `uname -m`: ra `x86_64` thì tải gói
+`linux-x86_64`, ra `aarch64` thì tải gói `linux-aarch64`. Phần lớn máy chủ và máy ảo đám mây (kể cả EC2
+thường) là `x86_64`; tải nhầm gói thì `./install.sh` báo `E_ARCH_MISMATCH` và ghi rõ tên gói cần tải.
 
 | Dòng | Đã kiểm thử trên | Giao diện cài đặt |
 |---|---|---|

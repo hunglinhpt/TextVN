@@ -77,7 +77,7 @@ vẫn y như vậy.
 | Gõ công thức toán, lý, hoá | Có | Không có |
 | Gõ tắt | Có, bung theo kiểu chữ (`hd` / `Hd` / `HD`) | Có |
 | Chuyển mã | Bôi đen + Ctrl+Shift+F9, tự nhận bảng mã nguồn | Có (qua công cụ chuyển mã clipboard) |
-| Cài không cần quyền admin | Có (bản cài cho tài khoản, bản giải nén) | Tuỳ bộ gõ |
+| Cài không cần quyền admin | macOS, Linux: có. Windows: bản cài cho tài khoản, bản giải nén; Windows 11 24H2 trở lên và máy công ty cần bản cho cả máy (quyền admin một lần) | Tuỳ bộ gõ |
 | Mã nguồn | Mở (GPL-3.0) | UniKey mở mã lõi; EVKey, OpenKey tuỳ phiên bản |
 
 ---
@@ -86,7 +86,7 @@ vẫn y như vậy.
 
 | Hệ điều hành | Cách cài | Dùng ngay không cần cài |
 |---|---|---|
-| **Windows 10/11 x64** | `TextVN-setup-<phiên bản>-windows-x64.exe` — cài cho tài khoản của bạn, không hỏi quyền admin.<br>`TextVN-setup-<phiên bản>-windows-x64-machine.exe` — cài cho mọi tài khoản trên máy (Program Files, hỏi quyền admin một lần). Nên dùng trên Windows 11 Enterprise. | `TextVN-portable-<phiên bản>-windows-x64-*.zip` — giải nén rồi chạy `TextVN.exe` |
+| **Windows 10/11 x64** | `TextVN-setup-<phiên bản>-windows-x64.exe` — cài cho tài khoản của bạn, không hỏi quyền admin.<br>`TextVN-setup-<phiên bản>-windows-x64-machine.exe` — cài cho mọi tài khoản trên máy (Program Files, hỏi quyền admin một lần). Nên dùng trên Windows 11 24H2 trở lên và máy công ty; tài khoản không có quyền admin thì nhờ IT cài bản này. | `TextVN-portable-<phiên bản>-windows-x64-*.zip` — giải nén rồi chạy `TextVN.exe` |
 | **Windows 11 ARM64** (Snapdragon, Copilot+ PC) | `TextVN-setup-<phiên bản>-windows-arm64.exe` | `TextVN-portable-<phiên bản>-windows-arm64-*.zip` |
 | **Microsoft Store** | **[TextVN trên Microsoft Store](https://apps.microsoft.com/store/detail/9NV2R7JNNFGK?cid=DevShareMCLPCB)** (miễn phí, tự cập nhật, gói do Microsoft ký). Hoặc gõ lệnh: `winget install --id 9NV2R7JNNFGK -s msstore` | — |
 | **macOS 13 trở lên** (Apple Silicon, Intel) | Homebrew: `brew install --cask hunglinhpt/tap/textvn`<br>Hoặc bộ cài `TextVN-mac-v<phiên bản>.pkg` (cài cho tài khoản, không cần sudo) | `TextVN-macos-universal-v<phiên bản>.zip` |
@@ -537,7 +537,7 @@ way on the others.
 | Math, physics and chemistry input | Yes | No |
 | Text shortcuts (macros) | Yes, expanded in the case you type (`hd` / `Hd` / `HD`) | Yes |
 | Encoding conversion | Select + Ctrl+Shift+F9, source encoding detected automatically | Yes (via a clipboard conversion tool) |
-| Install without admin rights | Yes (per-user installer, portable zip) | Depends on the tool |
+| Install without admin rights | macOS, Linux: yes. Windows: per-user installer, portable zip; Windows 11 24H2 and later and company PCs need the machine-wide installer (one admin prompt) | Depends on the tool |
 | Source code | Open (GPL-3.0) | UniKey's core is open; EVKey and OpenKey vary by version |
 
 ---
@@ -546,7 +546,7 @@ way on the others.
 
 | Operating system | Install | Run without installing |
 |---|---|---|
-| **Windows 10/11 x64** | `TextVN-setup-<version>-windows-x64.exe` — installs for your account, no admin prompt.<br>`TextVN-setup-<version>-windows-x64-machine.exe` — installs for every account on the PC (Program Files, one admin prompt). Recommended on Windows 11 Enterprise. | `TextVN-portable-<version>-windows-x64-*.zip` — unzip and run `TextVN.exe` |
+| **Windows 10/11 x64** | `TextVN-setup-<version>-windows-x64.exe` — installs for your account, no admin prompt.<br>`TextVN-setup-<version>-windows-x64-machine.exe` — installs for every account on the PC (Program Files, one admin prompt). Recommended on Windows 11 24H2 and later and on company PCs; accounts without admin rights ask IT to install this one. | `TextVN-portable-<version>-windows-x64-*.zip` — unzip and run `TextVN.exe` |
 | **Windows 11 ARM64** (Snapdragon, Copilot+ PC) | `TextVN-setup-<version>-windows-arm64.exe` | `TextVN-portable-<version>-windows-arm64-*.zip` |
 | **Microsoft Store** | **[TextVN on the Microsoft Store](https://apps.microsoft.com/store/detail/9NV2R7JNNFGK?cid=DevShareMCLPCB)** (free, auto-updates, package signed by Microsoft). Or from a terminal: `winget install --id 9NV2R7JNNFGK -s msstore` | — |
 | **macOS 13 or later** (Apple Silicon, Intel) | Homebrew: `brew install --cask hunglinhpt/tap/textvn`<br>Or the installer `TextVN-mac-v<version>.pkg` (per-user, no sudo) | `TextVN-macos-universal-v<version>.zip` |
