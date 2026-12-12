@@ -244,6 +244,6 @@ bao giờ báo thành lỗi glibc. 5 Why: `Exec format error` bị gom vào nhá
 | 4 | như trên | `runas /trustlevel:0x20000` không hạ integrity trên runner (vẫn 0x3000) — ca HK-04 "thấp hơn" không thật | Test tạo tiến trình medium bằng token nhân đôi hạ nhãn (`StartAtIntegrity`, mẫu MSDN) + ca đối chứng đòi IL = 0x2000 |
 | 4 | như trên | Từ đầu tiên ở editor đầu tiên vẫn ra nguyên văn | Nhật ký chẩn đoán E2E của hook (chỉ thế hệ focus/lý do, không mã phím — G8) để tìm gốc |
 | 5 | CI lần 3 (run 48946584233) | 19/20 ca xanh trên Windows 2022 (cả HK-04 thật: hook IL 0x2000, app IL 0x3000 → phím nguyên văn; HK-06 `'e` → `é`). Ca còn lại: kỳ vọng sai của chính test — `vieet` + Space đúng ra `vieet` (engine trả nguyên văn từ không phải tiếng Việt), nhật ký hook xác nhận không phím nào bị chặn | Đổi ca đối chứng thành `vieetj` → `Việt` (đã kiểm bằng `core::sim`) |
-| 6 | CI lần 4 | Ghi ở PR | — |
+| 6 | CI lần 4 (head 641d63f) | **21/21 ca HK xanh trên Windows Server 2022 và 2025**, toàn bộ 59 check CI xanh; không còn BLOCKER/MAJOR | Đóng vòng audit |
 
 Mọi BLOCKER/MAJOR phải đóng trước khi tag; vòng mới chạy sau mỗi commit sửa.
