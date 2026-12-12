@@ -285,6 +285,14 @@ jobs:
           set "D=%CD%\tsf-drive-x64.exe,-"
           if exist tsf-drive-x86.exe set "D=%D%;%CD%\tsf-drive-x86.exe,textvn-tsf-x86.dll"
           echo TEXTVN_TSF_DRIVERS=%D%>>"%GITHUB_ENV%"
+      # E184: tài khoản THƯỜNG (không quyền quản trị) — runner elevated che mất luồng này. Chạy TRƯỚC
+      # kịch bản 2 vì các kịch bản elevated có thể để lại profile HKLM (máy sẽ không còn "sạch").
+      - name: Kịch bản 2b — portable bằng tài khoản thường (E184)
+        shell: powershell
+        run: |
+          $zip = Get-ChildItem dist\TextVN-portable-*.zip | Select-Object -First 1
+          powershell -NoProfile -ExecutionPolicy Bypass -File installer\windows\tests\test-nonadmin-register.ps1 -Zip $zip.FullName
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Kịch bản 2 — giải nén ra dùng luôn (portable zip)
         shell: powershell
         run: |

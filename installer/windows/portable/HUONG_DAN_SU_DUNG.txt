@@ -10,13 +10,17 @@ TextVN — Bộ gõ tiếng Việt (bản chạy ngay, không cần cài đặt)
    - Nếu chưa gõ được: mở Bảng điều khiển → bấm [Hướng dẫn] → bấm [Cài & bật TSF]
      để đăng ký lại, kích hoạt bộ gõ và xem chi tiết nguyên nhân từ register.log;
      sau đó chọn TextVN trong danh sách bộ gõ (Win + Space).
-   - MỘT SỐ MÁY WINDOWS 11 (23H2/24H2+ và đặc biệt Enterprise) có thể từ chối
-     kích hoạt bộ gõ chỉ đăng ký per-user (HKCU). Vì an toàn, bản chạy ngay
-     KHÔNG BAO GIỜ xin quyền Administrator (UAC) khi chạy từ thư mục người dùng
-     ghi được (Downloads, Desktop, D:\...): nếu [Cài & bật TSF] báo Windows từ
-     chối kích hoạt per-user, hãy dùng BỘ CÀI CHO MỌI NGƯỜI DÙNG
+   - WINDOWS 11 24H2 TRỞ LÊN VÀ MÁY CÔNG TY: Windows chỉ nạp bộ gõ đã đăng ký
+     cho cả máy, việc này cần quyền Administrator MỘT lần. Vì an toàn, bản chạy
+     ngay KHÔNG BAO GIỜ xin quyền Administrator (UAC) khi chạy từ thư mục người
+     dùng ghi được (Downloads, Desktop, D:\...): nếu [Cài & bật TSF] báo Windows
+     từ chối kích hoạt, hãy dùng BỘ CÀI CHO MỌI NGƯỜI DÙNG
      (TextVN-setup-*-windows-x64-machine.exe — cài vào Program Files, đăng ký
      HKLM đúng chỗ, gõ được ngay).
+   - TÀI KHOẢN KHÔNG CÓ QUYỀN ADMINISTRATOR (register.log ghi "CẦN QUYỀN QUẢN
+     TRỊ"): bản chạy ngay không tự làm được. Nhờ bộ phận IT cài bộ cài
+     TextVN-setup-*-windows-x64-machine.exe MỘT lần; sau đó mọi tài khoản trên
+     máy, kể cả tài khoản thường, nhấn Win + Space chọn TextVN là gõ được.
    - KHÔNG chạy textvn-cli.exe từ thư mục portable với quyền Administrator.
    - Mẹo chẩn đoán nhanh: biểu tượng khay phải là [V] (tiếng Việt); nếu là [E]
      thì bấm Ctrl + Shift (hoặc click biểu tượng) để chuyển về [V].

@@ -536,6 +536,27 @@ pub fn should_write_hkcu_ctf_fallback(
     !is_machine_scope && !activate_machine_for_user && !api_profiles_ok
 }
 
+/// E184: dòng log giải thích khi bản đăng ký cho tài khoản không có quyền quản trị (khay đọc dòng này
+/// trong `register.log` để chọn lời khuyên).
+#[cfg_attr(not(windows), allow(dead_code))]
+pub const NEEDS_MACHINE_REGISTRATION_MSG: &str = "  CẦN QUYỀN QUẢN TRỊ (E184): Windows chỉ nhận bộ gõ TSF đăng ký cho cả máy (HKLM) — tài khoản này không ghi được HKLM nên TextVN chưa gõ được. Cách xử lý: người có quyền quản trị (IT) cài TextVN-setup-<phiên bản>-windows-x64-machine.exe MỘT lần; sau đó mọi tài khoản, kể cả tài khoản thường, gõ được mà không cần quyền quản trị.";
+
+/// E184: Windows chỉ nạp TIP có profile ở `HKLM\SOFTWARE\Microsoft\CTF\TIP` — ba bước đăng ký
+/// TSF (COM, profile, category) đều ghi HKLM nên cần quyền quản trị MỘT lần. Cây
+/// `HKCU\Software\Microsoft\CTF\TIP` chỉ là cài đặt riêng của người dùng (bật/tắt profile), không
+/// thay được đăng ký máy: bản portable chạy bằng tài khoản thường có `InstallLayoutOrTip` OK nhưng
+/// mọi `ActivateProfile` trả `0x80004005` (tái hiện trên Windows của CI với tài khoản thường, log khớp
+/// báo cáo người dùng 2026-12-12). Đúng khi đăng ký phạm vi tài khoản, API không ghi được HKLM và HKLM
+/// chưa có profile TextVN (từ bộ cài máy hay lần đăng ký có quyền trước đó).
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn tsf_needs_machine_registration(
+    is_machine_scope: bool,
+    api_profiles_ok: bool,
+    hklm_profile_present: bool,
+) -> bool {
+    !is_machine_scope && !api_profiles_ok && !hklm_profile_present
+}
+
 /// Hive của LocalSystem/LocalService/NetworkService — không có người dùng gõ phím.
 #[cfg_attr(not(windows), allow(dead_code))]
 pub fn is_service_profile_sid(sid: &str) -> bool {
@@ -2181,12 +2202,24 @@ mod win_impl {
         // chạy từ setup. Bản thường: TextVN đã nằm trong danh sách bàn phím
         // (DEFPROFILE), tray/Win+Space kích hoạt sau → chỉ cảnh báo. Bản tray-only
         // (`--no-taskbar`) không có mục trong danh sách → kích hoạt là bắt buộc.
-        if !activate_for_session(None) {
+        // E184: không có profile HKLM thì Windows không bao giờ nạp TextVN, dù HKCU đủ — nói thẳng
+        // nguyên nhân và cách duy nhất (cài phạm vi máy một lần), thay vì "Dùng Win+Space".
+        let needs_machine = tsf_needs_machine_registration(
+            scope == Scope::Machine,
+            api_profiles_ok,
+            machine_profile_metadata_ok(),
+        );
+        let activated = activate_for_session(None);
+        if !activated {
             if no_taskbar {
                 say("FAIL: Windows không kích hoạt được profile TextVN cho phiên hiện tại");
                 return 1;
             }
-            say("  WARN: chưa kích hoạt được cho phiên này — chọn TextVN bằng Win+Space hoặc mở TextVN");
+            if needs_machine {
+                say(NEEDS_MACHINE_REGISTRATION_MSG);
+            } else {
+                say("  WARN: chưa kích hoạt được cho phiên này — chọn TextVN bằng Win+Space hoặc mở TextVN");
+            }
         }
 
         // `--no-taskbar` chủ động gỡ layout khỏi danh sách; không đòi hỏi
@@ -2215,6 +2248,10 @@ mod win_impl {
 
         if no_taskbar {
             say("=== Đăng ký hoàn tất (tray-only, profile đã được kích hoạt). ===");
+        } else if needs_machine && !activated {
+            // Exit 0 giữ nguyên luồng khay (B7): khay chạy `activate`, rồi đề nghị UAC (bản cài ở
+            // Program Files) hoặc báo cách xử lý (portable) — chỉ dòng kết không còn nói "hoàn tất".
+            say("=== Đã ghi cho tài khoản này, nhưng Windows chưa nhận bộ gõ: cần cài phạm vi máy (quyền quản trị một lần). ===");
         } else {
             say("=== Đăng ký hoàn tất. Dùng Win+Space để chọn TextVN. ===");
         }
@@ -3069,6 +3106,19 @@ mod tests {
         assert!(!should_write_hkcu_ctf_fallback(false, true, false));
         assert!(!should_write_hkcu_ctf_fallback(false, false, true));
         assert!(!should_write_hkcu_ctf_fallback(true, false, false));
+    }
+
+    /// E184 P/N/B: tài khoản thường (API không ghi HKLM, HKLM chưa có profile) → cần cài phạm vi máy;
+    /// đã có profile HKLM (bộ cài máy / bản cũ) hoặc API ghi được → không; phạm vi máy → không bao giờ.
+    #[test]
+    fn e184_non_admin_portable_needs_machine_registration() {
+        assert!(tsf_needs_machine_registration(false, false, false));
+        assert!(!tsf_needs_machine_registration(false, false, true));
+        assert!(!tsf_needs_machine_registration(false, true, false));
+        assert!(!tsf_needs_machine_registration(true, false, false));
+        // Khay khớp lời khuyên theo mã trong log — giữ mã và tên bộ cài trong dòng log.
+        assert!(NEEDS_MACHINE_REGISTRATION_MSG.contains("E184"));
+        assert!(NEEDS_MACHINE_REGISTRATION_MSG.contains("windows-x64-machine.exe"));
     }
 
     /// R2-115: lệnh RunOnce dọn file khoá ≤ 260 ký tự (R2-94); rmdir không `/s`.

@@ -2789,9 +2789,22 @@ fn register_and_activate_tsf() -> TsfSetupOutcome {
         return TsfSetupOutcome::Activated;
     }
 
-    let mut message = String::from(crate::ui_strings_generated::TSF_ACTIVATE_FAILED_WIN);
+    let latest_run = register_log_path().and_then(|p| read_log_tail(&p, usize::MAX));
+    let mut message = String::from(activation_failure_text(latest_run.as_deref()));
     append_register_log_tail(&mut message);
     TsfSetupOutcome::RegisteredNeedsManualActivate(message)
+}
+
+/// E184: lần đăng ký mới nhất ghi "CẦN QUYỀN QUẢN TRỊ (E184)" (tài khoản không ghi được HKLM, máy
+/// chưa có bản cài phạm vi máy) → lời khuyên riêng: nhờ IT cài bộ cài máy một lần. Khác thì giữ lời
+/// khuyên chung khi Windows từ chối kích hoạt.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn activation_failure_text(latest_register_run: Option<&str>) -> &'static str {
+    if latest_register_run.is_some_and(|log| log.contains("(E184)")) {
+        crate::ui_strings_generated::TSF_NEEDS_ADMIN_WIN
+    } else {
+        crate::ui_strings_generated::TSF_ACTIVATE_FAILED_WIN
+    }
 }
 
 #[cfg(windows)]
@@ -3627,6 +3640,35 @@ mod tests {
         let tsf_log_old = "COM server HKCU → OK\nĐăng ký qua API TSF → 0x80004005 (cần quyền admin cho HKLM)\nFAIL: hậu kiểm đăng ký TSF không đạt";
         assert!(advice_for_failure(1, tsf_log_old).contains("không phải lỗi quyền ghi HKCU"));
         assert!(advice_for_failure(1, "lỗi lạ").contains("register.log"));
+    }
+
+    /// E184 P/N/B: log có dòng E184 → lời khuyên "nhờ IT cài bộ cài máy"; log khác / không đọc được
+    /// log → lời khuyên chung; dòng E184 của CLI thật phải khớp được.
+    #[test]
+    fn e184_activation_failure_text_matches_cli_log() {
+        use crate::ui_strings_generated as ug;
+        let cli_line = textvn_cli_e184_line();
+        let log = format!("=== TextVN register (HKCU) ===\n{cli_line}\n  WOW64 mirror → OK");
+        assert_eq!(activation_failure_text(Some(&log)), ug::TSF_NEEDS_ADMIN_WIN);
+        assert!(ug::TSF_NEEDS_ADMIN_WIN.contains("machine.exe"));
+        assert_eq!(
+            activation_failure_text(Some("  WARN: chưa kích hoạt được cho phiên này")),
+            ug::TSF_ACTIVATE_FAILED_WIN
+        );
+        assert_eq!(activation_failure_text(None), ug::TSF_ACTIVATE_FAILED_WIN);
+    }
+
+    /// Bản sao dòng log E184 của `cli/src/register.rs` (`NEEDS_MACHINE_REGISTRATION_MSG`) — đọc thẳng nguồn
+    /// để đổi chữ bên CLI mà quên khay thì test đỏ.
+    fn textvn_cli_e184_line() -> String {
+        let src = include_str!("../../cli/src/register.rs");
+        let start = src
+            .find("pub const NEEDS_MACHINE_REGISTRATION_MSG: &str = \"")
+            .expect("CLI còn hằng NEEDS_MACHINE_REGISTRATION_MSG");
+        let rest = &src[start..];
+        let open = rest.find('"').unwrap() + 1;
+        let close = rest[open..].find('"').unwrap();
+        rest[open..open + close].to_string()
     }
 
     /// U-9b-A: thông báo "Cài & bật TSF" lấy từ `strings.toml`. Dương: chỗ giữ `{path}`/`{dir}`/`{err}`/`{code}` được thay;
