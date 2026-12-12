@@ -227,6 +227,32 @@ pub fn classify_origin(flags: u32, extra_info: usize, in_injection: bool) -> Key
     }
 }
 
+/// Biến môi trường CHỈ dành cho E2E trên CI (E184): `1` thì phím do phần mềm khác bơm
+/// (`SendInput` của script test) được coi như phím thật. Không có nó, test gõ bằng
+/// `SendInput` không bao giờ chạm engine của hook (luật E48 pass mọi phím injected) nên
+/// không chứng minh được hook gõ được. Phím do CHÍNH TextVN bơm (`INJECT_TAG`) vẫn luôn
+/// là `OwnSynthetic` — chốt chống vòng lặp không đổi.
+pub const E2E_ACCEPT_INJECTED_ENV: &str = "TEXTVN_HOOK_E2E_ACCEPT_INJECTED";
+
+/// Giá trị env [`E2E_ACCEPT_INJECTED_ENV`] có bật chế độ E2E không (chỉ đúng `1`).
+pub fn e2e_accept_injected(value: Option<&str>) -> bool {
+    value.map(str::trim) == Some("1")
+}
+
+/// [`classify_origin`] có thêm cờ E2E: `accept_foreign` biến `ForeignInjected` thành
+/// `Physical`; `OwnSynthetic` giữ nguyên trong mọi trường hợp.
+pub fn classify_origin_for_run(
+    flags: u32,
+    extra_info: usize,
+    in_injection: bool,
+    accept_foreign: bool,
+) -> KeyOrigin {
+    match classify_origin(flags, extra_info, in_injection) {
+        KeyOrigin::ForeignInjected if accept_foreign => KeyOrigin::Physical,
+        other => other,
+    }
+}
+
 /// `keyboard_state` 256 byte cho `ToUnicodeEx`: chỉ Shift (trạng thái THẬT của phần cứng) và
 /// Caps Lock (bit toggle). Bản cũ lấy `GetKeyboardState` của thread hook — trong callback
 /// `WH_KEYBOARD_LL` bảng này CHƯA cập nhật phím vừa bấm trước đó (hàng đợi của thread chưa bơm),
@@ -886,5 +912,34 @@ mod tests {
         let (t, h) = caps_toggle_step(t, h, 0x14, false);
         assert_eq!((t, h), (true, false));
         assert_eq!(caps_toggle_step(t, h, 0x41, true), (true, false)); // phím khác bỏ qua
+    }
+
+    /// E184: cờ E2E chỉ mở phím injected của phần mềm khác; phím TextVN tự bơm vẫn bị chặn.
+    #[test]
+    fn e184_e2e_accept_injected_never_reprocesses_own_keys() {
+        assert!(e2e_accept_injected(Some("1")));
+        assert!(!e2e_accept_injected(None));
+        assert!(!e2e_accept_injected(Some("0")));
+        assert!(!e2e_accept_injected(Some("true")));
+        assert_eq!(
+            classify_origin_for_run(LLKHF_INJECTED, 0, false, true),
+            KeyOrigin::Physical
+        );
+        assert_eq!(
+            classify_origin_for_run(LLKHF_INJECTED, 0, false, false),
+            KeyOrigin::ForeignInjected
+        );
+        assert_eq!(
+            classify_origin_for_run(LLKHF_INJECTED, INJECT_TAG, false, true),
+            KeyOrigin::OwnSynthetic
+        );
+        assert_eq!(
+            classify_origin_for_run(0, 0, true, true),
+            KeyOrigin::OwnSynthetic
+        );
+        assert_eq!(
+            classify_origin_for_run(0, 0, false, false),
+            KeyOrigin::Physical
+        );
     }
 }

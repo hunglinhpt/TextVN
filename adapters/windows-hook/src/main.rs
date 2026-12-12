@@ -12,7 +12,7 @@ mod hook_app {
     use std::cell::RefCell;
     use std::io::{Read, Write};
     use std::path::Path;
-    use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+    use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::mpsc::{self, Receiver, Sender};
     use std::sync::Arc;
     use std::time::{Duration, Instant};
@@ -22,8 +22,9 @@ mod hook_app {
     use textvn_field_detect::SecurityState;
     use textvn_ipc::{decode_exact_frame, encode_frame, Message, MAX_FRAME_BYTES};
     use textvn_win_hook::{
-        caps_toggle_step, classify_origin, keyboard_state_for, CallbackDecision, EngineOutcome,
-        HookEngine, HookMode, HookState, KeyEvent, KeyOrigin, INJECT_TAG,
+        caps_toggle_step, classify_origin_for_run, e2e_accept_injected, keyboard_state_for,
+        CallbackDecision, EngineOutcome, HookEngine, HookMode, HookState, KeyEvent, KeyOrigin,
+        E2E_ACCEPT_INJECTED_ENV, INJECT_TAG,
     };
 
     use windows::core::*;
@@ -37,11 +38,6 @@ mod hook_app {
     /// Cờ bảo vệ chống đệ quy khi chính TextVN đang gọi `SendInput` (WIN-041).
     static IN_INJECTION: AtomicBool = AtomicBool::new(false);
 
-    /// Trạng thái phím Ctrl + Shift cho chuyển đổi chế độ gõ
-    static CTRL_DOWN: AtomicBool = AtomicBool::new(false);
-    static SHIFT_DOWN: AtomicBool = AtomicBool::new(false);
-    static OTHER_KEY_DOWN: AtomicBool = AtomicBool::new(false);
-    static LAST_TOGGLE_MS: AtomicU64 = AtomicU64::new(0);
     static CAPS_TOGGLED: AtomicBool = AtomicBool::new(false);
     static CAPS_HELD: AtomicBool = AtomicBool::new(false);
 
@@ -50,6 +46,8 @@ mod hook_app {
     static GLOBAL_MATH_ALTGR: AtomicBool = AtomicBool::new(false);
     static RELOAD_CONFIG_PENDING: AtomicBool = AtomicBool::new(false);
     static HOOK_MAIN_THREAD_ID: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    /// E184: chỉ CI E2E bật (env [`E2E_ACCEPT_INJECTED_ENV`]) — đọc MỘT lần lúc khởi động.
+    static E2E_ACCEPT_INJECTED: AtomicBool = AtomicBool::new(false);
 
     fn sync_math_flags_from_json(json: &str) {
         if let Ok(cfg) = textvn_config::policy::effective_config(Some(json)) {
@@ -93,10 +91,6 @@ mod hook_app {
         });
     }
 
-    fn trigger_global_toggle() {
-        send_ipc_to_tray(textvn_ipc::Message::ToggleGlobal);
-    }
-
     /// Trạng thái Hook toàn cục trong thread hook của tiến trình.
     struct GlobalHookContext {
         engine: HookEngine,
@@ -131,6 +125,10 @@ mod hook_app {
         }
 
         HOOK_MAIN_THREAD_ID.store(unsafe { GetCurrentThreadId() }, Ordering::Release);
+        E2E_ACCEPT_INJECTED.store(
+            e2e_accept_injected(std::env::var(E2E_ACCEPT_INJECTED_ENV).ok().as_deref()),
+            Ordering::Release,
+        );
 
         let now = Instant::now();
         let engine = if let Some(ref json) = load_user_config() {
@@ -177,6 +175,30 @@ mod hook_app {
             }
         });
 
+        // E184: probe UIA lúc đổi cửa sổ/ô nhập (xem `focus_event_proc`). Thiếu được
+        // (fail-safe): khi đó phím đầu tiên ở cửa sổ mới vẫn khởi động probe như cũ.
+        let win_events: Vec<HWINEVENTHOOK> = [EVENT_SYSTEM_FOREGROUND, EVENT_OBJECT_FOCUS]
+            .into_iter()
+            .map(|ev| unsafe {
+                SetWinEventHook(
+                    ev,
+                    ev,
+                    None,
+                    Some(focus_event_proc),
+                    0,
+                    0,
+                    WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS,
+                )
+            })
+            .filter(|h| !h.is_invalid())
+            .collect();
+        // Cửa sổ đang có focus lúc hook khởi động.
+        HOOK_CTX.with(|cell| {
+            if let Some(ctx) = cell.borrow_mut().as_mut() {
+                refresh_focus(ctx, unsafe { GetForegroundWindow() }, false);
+            }
+        });
+
         // Bắt đầu background thread quản lý IPC & Heartbeat watchdog (WIN-040)
         let running = Arc::new(AtomicBool::new(true));
         let running_clone = running.clone();
@@ -195,6 +217,10 @@ mod hook_app {
         }
 
         running.store(false, Ordering::Release);
+        for h in win_events {
+            // SAFETY: handle do SetWinEventHook trả về, gỡ đúng một lần.
+            let _ = unsafe { UnhookWinEvent(h) };
+        }
 
         // SAFETY: Dọn dẹp hook trước khi thoát
         HOOK_CTX.with(|cell| {
@@ -226,10 +252,11 @@ mod hook_app {
         // 1. Loop guard (E48): chỉ phím THẬT mới được vào engine. LLKHF_INJECTED là 0x10 (0x01 là
         // LLKHF_EXTENDED — bản cũ nhầm bit nên phím tự bơm tới callback SAU khi SendInput trả về
         // bị engine nuốt lại → `Tex`+`x` nhân đôi). Phím của TextVN còn mang dwExtraInfo = INJECT_TAG.
-        if classify_origin(
+        if classify_origin_for_run(
             kbd.flags.0,
             kbd.dwExtraInfo,
             IN_INJECTION.load(Ordering::Acquire),
+            E2E_ACCEPT_INJECTED.load(Ordering::Acquire),
         ) != KeyOrigin::Physical
         {
             return CallNextHookEx(None, code, wparam, lparam);
@@ -248,11 +275,6 @@ mod hook_app {
         }
 
         let vk = kbd.vkCode;
-        let is_ctrl =
-            vk == VK_CONTROL.0 as u32 || vk == VK_LCONTROL.0 as u32 || vk == VK_RCONTROL.0 as u32;
-        let is_shift =
-            vk == VK_SHIFT.0 as u32 || vk == VK_LSHIFT.0 as u32 || vk == VK_RSHIFT.0 as u32;
-
         let is_down = wparam.0 == WM_KEYDOWN as usize || wparam.0 == WM_SYSKEYDOWN as usize;
         let is_up = wparam.0 == WM_KEYUP as usize || wparam.0 == WM_SYSKEYUP as usize;
 
@@ -267,43 +289,11 @@ mod hook_app {
             CAPS_HELD.store(h, Ordering::Release);
         }
 
-        // Xử lý Hotkey chuyển đổi chế độ gõ Ctrl + Shift (chuẩn UniKey / EVKey)
-        if is_down {
-            if is_ctrl {
-                CTRL_DOWN.store(true, Ordering::Release);
-            } else if is_shift {
-                SHIFT_DOWN.store(true, Ordering::Release);
-            } else {
-                OTHER_KEY_DOWN.store(true, Ordering::Release);
-            }
-        } else if is_up && (is_ctrl || is_shift) {
-            let ctrl = CTRL_DOWN.load(Ordering::Acquire);
-            let shift = SHIFT_DOWN.load(Ordering::Acquire);
-            let other = OTHER_KEY_DOWN.load(Ordering::Acquire);
-
-            if ctrl && shift && !other {
-                let now_ms = std::time::SystemTime::now()
-                    .duration_since(std::time::UNIX_EPOCH)
-                    .map(|d| d.as_millis() as u64)
-                    .unwrap_or(0);
-                let last_ms = LAST_TOGGLE_MS.load(Ordering::Acquire);
-                if now_ms.saturating_sub(last_ms) >= 250 {
-                    LAST_TOGGLE_MS.store(now_ms, Ordering::Release);
-                    trigger_global_toggle();
-                }
-                OTHER_KEY_DOWN.store(true, Ordering::Release);
-            }
-
-            if is_ctrl {
-                CTRL_DOWN.store(false, Ordering::Release);
-            }
-            if is_shift {
-                SHIFT_DOWN.store(false, Ordering::Release);
-            }
-            if !CTRL_DOWN.load(Ordering::Acquire) && !SHIFT_DOWN.load(Ordering::Acquire) {
-                OTHER_KEY_DOWN.store(false, Ordering::Release);
-            }
-        }
+        // Ctrl + Shift (bật/tắt tiếng Việt): KHÔNG xử lý ở đây — bộ dò tap chỉ quan sát
+        // trong tray (`tray/src/main.rs` `tray_ll_keyboard_proc`) đã nhận tổ hợp này ở mọi
+        // app và phát StateUpdate cho hook. E184: hook từng gửi thêm `ToggleGlobal` qua
+        // một kết nối pipe mới; tới tray chậm hơn cửa sổ chống trùng 250 ms là đổi HAI lần
+        // (E2E: Ctrl+Shift → EN vẫn ra `á`).
 
         // 2. Chỉ xử lý khi key down (WM_KEYDOWN hoặc WM_SYSKEYDOWN)
         if !is_down {
@@ -372,25 +362,9 @@ mod hook_app {
                     .publish_probe(probe.generation, probe.field_role, probe.security);
             }
 
-            // Cập nhật foreground app nếu cửa sổ đổi
-            let fg_hwnd = GetForegroundWindow();
-            if fg_hwnd != ctx.current_hwnd {
-                // Từ đang gõ thuộc cửa sổ cũ: giữ lại thì phím dấu đầu tiên ở cửa
-                // sổ mới gửi Backspace xoá chữ của cửa sổ mới.
-                ctx.engine.reset();
-                ctx.current_hwnd = fg_hwnd;
-                ctx.current_app_id = get_process_name_for_window(fg_hwnd);
-                let gen = ctx.state.begin_focus(&ctx.current_app_id, 0);
-                let tx = ctx.focus_probe_tx.clone();
-                std::thread::spawn(move || {
-                    let (field_role, security) = probe_focused_element();
-                    let _ = tx.send(FocusProbe {
-                        generation: gen,
-                        field_role,
-                        security,
-                    });
-                });
-            }
+            // Cập nhật foreground app nếu cửa sổ đổi (dự phòng: thường WinEvent đã làm
+            // việc này ngay lúc đổi cửa sổ, trước phím đầu tiên).
+            refresh_focus(ctx, GetForegroundWindow(), false);
 
             let ch = vk_to_unicode(vk, kbd.scanCode);
             // Caps Lock: suy từ ký tự layout trả về (hoa mà không giữ Shift, hoặc ngược lại)
@@ -461,6 +435,54 @@ mod hook_app {
         }
 
         CallNextHookEx(None, code, wparam, lparam)
+    }
+
+    /// Bắt đầu một thế hệ focus mới và chạy UIA probe nền. `force` = focus đổi TRONG
+    /// cùng cửa sổ (EVENT_OBJECT_FOCUS: ô thường → ô mật khẩu) — phải probe lại.
+    fn refresh_focus(ctx: &mut GlobalHookContext, fg_hwnd: HWND, force: bool) {
+        if fg_hwnd == ctx.current_hwnd && !force {
+            return;
+        }
+        // Từ đang gõ thuộc ô/cửa sổ cũ: giữ lại thì phím dấu đầu tiên ở chỗ mới gửi
+        // Backspace xoá chữ của chỗ mới.
+        ctx.engine.reset();
+        if fg_hwnd != ctx.current_hwnd {
+            ctx.current_hwnd = fg_hwnd;
+            ctx.current_app_id = get_process_name_for_window(fg_hwnd);
+        }
+        let gen = ctx.state.begin_focus(&ctx.current_app_id, 0);
+        let tx = ctx.focus_probe_tx.clone();
+        std::thread::spawn(move || {
+            let (field_role, security) = probe_focused_element();
+            let _ = tx.send(FocusProbe {
+                generation: gen,
+                field_role,
+                security,
+            });
+        });
+    }
+
+    /// E184: probe UIA ngay khi đổi cửa sổ / đổi ô nhập (WinEvent out-of-context, giao
+    /// trên chính thread hook khi bơm message) thay vì đợi phím đầu tiên — trước đây
+    /// mọi phím gõ trong lúc probe chưa xong đều đi thẳng (`dduocj` ra nguyên văn ở
+    /// từ đầu tiên sau khi chuyển cửa sổ).
+    unsafe extern "system" fn focus_event_proc(
+        _hook: HWINEVENTHOOK,
+        event: u32,
+        _hwnd: HWND,
+        _id_object: i32,
+        _id_child: i32,
+        _thread: u32,
+        _time: u32,
+    ) {
+        let fg = GetForegroundWindow();
+        HOOK_CTX.with(|cell| {
+            if let Ok(mut borrow) = cell.try_borrow_mut() {
+                if let Some(ctx) = borrow.as_mut() {
+                    refresh_focus(ctx, fg, event == EVENT_OBJECT_FOCUS);
+                }
+            }
+        });
     }
 
     fn reset_hook_engine() {

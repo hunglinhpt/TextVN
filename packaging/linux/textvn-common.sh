@@ -267,6 +267,65 @@ tv_run_pkg_install() { # <mgr> <pkgs...>
     esac
 }
 
+# E185: kiến trúc CPU của một tệp ELF (đọc e_machine trong header, không cần `file`/`readelf`).
+# In x86_64|aarch64|i386|arm|riscv64|loongarch64|ppc64le|s390x; trả 1 nếu không phải ELF
+# (vd. script giả trong unit test) hoặc e_machine lạ.
+tv_elf_arch() { # <file>
+    local f="$1" b m
+    [[ -r "$f" ]] || return 1
+    # 20 byte đầu: magic(4) class(1) data(1) … e_type(2 @16) e_machine(2 @18).
+    read -r -a b <<<"$(od -An -tu1 -N20 -- "$f" 2>/dev/null | tr -s ' \n' '  ')" || return 1
+    [[ "${#b[@]}" -ge 20 && "${b[0]}" == 127 && "${b[1]}" == 69 && "${b[2]}" == 76 && "${b[3]}" == 70 ]] || return 1
+    if [[ "${b[5]}" == 2 ]]; then m=$((b[18] * 256 + b[19])); else m=$((b[18] + b[19] * 256)); fi
+    case "$m" in
+        62) echo x86_64 ;;
+        183) echo aarch64 ;;
+        3) echo i386 ;;
+        40) echo arm ;;
+        243) echo riscv64 ;;
+        258) echo loongarch64 ;;
+        21) echo ppc64le ;;
+        22) echo s390x ;;
+        *) return 1 ;;
+    esac
+}
+
+# E185: kiến trúc máy đang chạy, chuẩn hoá theo tên dùng trong tên gói phát hành.
+tv_host_arch() {
+    local m="${TV_HOST_ARCH_OVERRIDE:-$(uname -m 2>/dev/null || true)}"
+    case "$m" in
+        x86_64 | amd64) echo x86_64 ;;
+        aarch64 | arm64 | armv8*) echo aarch64 ;;
+        i?86) echo i386 ;;
+        arm*) echo arm ;;
+        ppc64le) echo ppc64le ;;
+        *) echo "$m" ;;
+    esac
+}
+
+# E185: gói tải về phải đúng kiến trúc máy. Gói aarch64 trên máy x86_64 (hoặc ngược lại) chạy
+# `bin/textvn` báo "Exec format error" — trước đây bị gộp thành [E_GLIBC_INCOMPAT] và khuyên dựng
+# từ mã nguồn, trong khi chỉ cần tải đúng gói.
+tv_check_pkg_arch() { # <pkg_dir>
+    local d="$1" pkg host ver="" want
+    pkg="$(tv_elf_arch "$d/bin/textvn")" || return 0
+    host="$(tv_host_arch)"
+    [[ -z "$host" || "$pkg" == "$host" ]] && return 0
+    [[ -r "$d/VERSION" ]] && ver="$(tr -d ' \r\n' <"$d/VERSION")"
+    tv_err "[E_ARCH_MISMATCH] Gói này dành cho CPU $pkg, nhưng máy này là $host — tải nhầm gói."
+    case "$host" in
+        x86_64 | aarch64)
+            want="TextVN-${ver:-<phiên bản>}-linux-${host}.tar.gz"
+            tv_err "Hãy tải gói $want tại https://github.com/hunglinhpt/TextVN/releases rồi chạy lại ./install.sh."
+            ;;
+        *)
+            tv_err "TextVN chưa phát hành gói dựng sẵn cho $host: dựng từ mã nguồn bằng ./scripts/install_linux.sh (xem docs/user-guide.md)."
+            ;;
+    esac
+    tv_diag_log ERROR E_ARCH_MISMATCH "pkg=$pkg host=$host"
+    return 1
+}
+
 # E69: Kiểm tra đầy đủ phụ thuộc runtime (glibc, IBus/Fcitx5, GTK4/GTK3) và tự động kéo về
 # cài đặt khi thiếu (tuỳ chế độ: auto = tự cài, ask = tự cài nếu root hoặc hỏi [Y/n] nếu có
 # TTY, check = chỉ kiểm tra không gọi trình quản lý gói).
@@ -286,11 +345,13 @@ tv_ensure_linux_deps() { # <pkg_dir> [mode: ask|auto|check] [requested_fw]
         tv_diag_log ERROR E_PKG_INVALID "Goi khong co adapter IBus lan Fcitx5"
         return 1
     fi
+    # E185: sai kiến trúc CPU phải báo trước — chạy thử sẽ chỉ ra "Exec format error".
+    tv_check_pkg_arch "$d" || return 1
     # E64/E67: kiểm tra tương thích glibc/loader TRƯỚC khi cài hoặc restart IME.
     if ! err="$("$d/bin/textvn" --help 2>&1 >/dev/null)"; then
         tv_err "[E_GLIBC_INCOMPAT] Binary textvn không tương thích thư viện hệ thống trên máy này:"
         [[ -n "$err" ]] && tv_err "  $err"
-        tv_err "Hãy dựng trực tiếp từ mã nguồn cho máy bạn: ./scripts/install_linux.sh (xem docs/user-guide.md)."
+        tv_err "Hãy dựng trực tiếp từ mã nguồn cho máy bạn: git clone https://github.com/hunglinhpt/TextVN && ./scripts/install_linux.sh (xem docs/user-guide.md)."
         tv_diag_log ERROR E_GLIBC_INCOMPAT "bin/textvn failed: ${err:-unknown}"
         return 1
     fi

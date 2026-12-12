@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // == GENERATED FILE — KHÔNG SỬA TAY ==
-// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0xe360aaba38e4acbd) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
+// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0x23fb5006a1075364) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
 // Đổi chữ/cài đặt: sửa nguồn TOML rồi chạy lại `cargo xtask gen-ui`; `cargo xtask check-ui` (CI) fail nếu lệch.
 
 /// Chữ UI & mô hình cài đặt dùng chung Windows/Linux/macOS (G22) — chỉ NỘI DUNG; vẽ UI vẫn native.
@@ -522,7 +522,9 @@ enum UiStrings {
 
     static let tsfRegisterFailedWin = "textvn-cli register thất bại (exit code {code}).\n"
 
-    static let tsfActivateFailedWin = "TextVN đã ghi cấu hình TSF cho tài khoản hiện tại (HKCU), nhưng Windows từ chối kích hoạt tự động (ActivateProfile thất bại — giới hạn thường gặp trên Windows 11 Enterprise 23H2 / 24H2+ đối với bản portable chưa đăng ký phạm vi máy).\n\nCách xử lý:\n1. Thử nhấn Win + Space xem có mục Vietnamese — TextVN để chọn thủ công không.\n2. Nếu giải nén từ tệp .zip tải trên mạng, đảm bảo tệp DLL không bị chặn Zone.Identifier (Properties → Unblock tệp .zip trước khi giải nén, hoặc mở PowerShell chạy Unblock-File).\n3. Khuyên dùng trên Windows 11 Enterprise 23H2/24H2+: cài bộ cài phạm vi máy TextVN-setup-*-windows-x64-machine.exe (cài vào Program Files, đăng ký HKLM một lần là gõ được ngay)."
+    static let tsfActivateFailedWin = "TextVN đã ghi cấu hình cho tài khoản hiện tại, nhưng Windows chưa kích hoạt bộ gõ TSF. Windows chỉ nạp bộ gõ TSF đã đăng ký cho cả máy, việc này cần quyền quản trị (Administrator).\n\nTextVN tự xử lý khi bạn mở lại ứng dụng:\n- Tài khoản có quyền quản trị: TextVN hỏi UAC một lần, chép bộ gõ vào Program Files rồi bật TSF.\n- Tài khoản thường (máy công ty): TextVN tự gõ bằng chế độ tương thích (hook bàn phím, giống UniKey), không cần làm gì thêm.\n\nNếu giải nén từ tệp .zip tải trên mạng: bấm chuột phải tệp .zip → Properties → tích Unblock rồi giải nén lại."
+
+    static let tsfNeedsAdminWin = "Windows chưa nhận bộ gõ TSF của TextVN trên tài khoản này: Windows chỉ cho dùng bộ gõ TSF đã cài cho cả máy, việc đó cần quyền quản trị (Administrator).\n\nBạn vẫn gõ tiếng Việt được: TextVN tự chuyển sang chế độ tương thích (hook bàn phím, giống UniKey) — không cần làm gì thêm. Tài khoản có quyền quản trị muốn dùng TSF: mở lại TextVN và đồng ý hộp thoại UAC một lần, TextVN sẽ chép bộ gõ vào Program Files."
 
     static let tsfLogDetailWin = "\n\nChi tiết từ register.log:\n"
 
@@ -534,25 +536,27 @@ enum UiStrings {
 
     static let tsfAdviceAdminWin = "Windows yêu cầu quyền Administrator để đăng ký profile TSF ở phạm vi máy. Hãy dùng bộ cài TextVN-setup-*-windows-x64-machine.exe (cài vào Program Files); không nâng quyền trực tiếp cho file trong thư mục portable."
 
-    static let tsfAdviceHklmWin = "Windows (thường gặp trên Windows 11 Enterprise 23H2/24H2+) từ chối thêm bộ gõ chỉ đăng ký per-user (HKCU) vào danh sách bàn phím.\nHãy cài bằng bộ cài cho mọi người dùng TextVN-setup-*-windows-x64-machine.exe (cài vào Program Files, đăng ký HKLM một lần là gõ được ngay)."
+    static let tsfAdviceHklmWin = "Windows từ chối thêm bộ gõ chỉ đăng ký cho tài khoản này vào danh sách bàn phím (Windows chỉ nhận bộ gõ đăng ký cho cả máy).\nTextVN tự xử lý: tài khoản có quyền quản trị được hỏi UAC một lần để chép bộ gõ vào Program Files; tài khoản thường gõ bằng chế độ tương thích (hook bàn phím)."
 
-    static let tsfAdviceNotRecognizedWin = "Đã ghi được HKCU nhưng Windows chưa nhận profile TSF; đây không phải lỗi quyền ghi HKCU. Hãy cài bằng bộ cài TextVN-setup-*-windows-x64-machine.exe (đăng ký machine một lần rồi bật cho tài khoản hiện tại). Không chạy textvn-cli.exe trong thư mục portable với quyền Administrator."
+    static let tsfAdviceNotRecognizedWin = "Đã ghi được HKCU nhưng Windows chưa nhận profile TSF; đây không phải lỗi quyền ghi HKCU — Windows chỉ nhận bộ gõ đăng ký cho cả máy (cần quyền quản trị). TextVN tự xử lý: có quyền quản trị thì hỏi UAC một lần và chép bộ gõ vào Program Files, không có thì gõ bằng chế độ tương thích (hook bàn phím)."
 
     static let tsfAdviceDeniedWin = "Windows từ chối ghi HKCU\\Software\\Classes\\CLSID cho tài khoản hiện tại.\nKiểm tra quyền tài khoản và chính sách bảo mật doanh nghiệp, sau đó mở Hướng dẫn › [Cài & bật TSF] thử lại."
 
     static let tsfAdviceDllWin = "Thiếu textvn-tsf.dll cạnh textvn-cli.exe.\nHãy cài lại bằng installer hoặc giải nén lại đầy đủ cả gói portable rồi thử lại."
 
-    static let tsfAdviceDefaultWin = "Xem register.log (đường dẫn ở trên) để biết bước thất bại; nếu đang dùng bản portable trên Windows 11 Enterprise 23H2/24H2+, hãy thử bộ cài TextVN-setup-*-windows-x64-machine.exe hoặc gửi kèm file log này khi báo lỗi."
+    static let tsfAdviceDefaultWin = "Xem register.log (đường dẫn ở trên) để biết bước thất bại, và gửi kèm file log này khi báo lỗi. Bản portable hoặc bản cài riêng cho tài khoản: mở lại TextVN — có quyền quản trị thì đồng ý UAC một lần, không có thì TextVN gõ bằng chế độ tương thích (hook bàn phím)."
 
-    static let uacBlockedNoticeWin = "Windows 11 (23H2/24H2+ / Enterprise) từ chối kích hoạt bộ gõ TextVN chỉ đăng ký cho tài khoản này, và TextVN không đăng ký cho cả máy từ thư mục người dùng ghi được (bản portable hoặc bản cài riêng cho tài khoản).\n\nCách xử lý:\n1. Mở Bảng điều khiển › Hướng dẫn › [Cài & bật TSF] để thử đăng ký lại và xem chi tiết nguyên nhân (register.log), hoặc nhấn Win + Space chọn TextVN nếu Windows cho phép.\n2. Nếu chính sách Windows 11 Enterprise/24H2+ vẫn chặn bản portable: cài TextVN cho mọi người dùng bằng bộ cài TextVN-setup-*-windows-x64-machine.exe (cài vào Program Files, đăng ký đúng chỗ và gõ được ngay)."
+    static let uacBlockedNoticeWin = "Windows chưa kích hoạt bộ gõ TextVN cho tài khoản này: Windows chỉ nạp bộ gõ TSF đã đăng ký cho cả máy, việc này cần quyền quản trị (Administrator). Bản này không có chế độ tương thích (hook bàn phím) — bản Windows ARM64 chỉ dùng TSF.\n\nCách xử lý:\n1. Có quyền quản trị: cài TextVN cho mọi người dùng bằng bộ cài trên trang phát hành (cài vào Program Files, hỏi quyền quản trị một lần).\n2. Máy công ty không có quyền quản trị: nhờ bộ phận IT cài bộ cài trên. Sau đó mọi tài khoản trên máy chọn TextVN bằng Win + Space là gõ được.\n3. Xem chi tiết nguyên nhân: Bảng điều khiển › Hướng dẫn › [Cài & bật TSF] (register.log)."
 
     static let storeActivationNoticeWin = "Windows từ chối kích hoạt bộ gõ TextVN chỉ đăng ký cho tài khoản này. Bản TextVN từ Microsoft Store không đăng ký cho cả máy và không xin quyền Administrator.\n\nCách gõ được: chọn TextVN bằng Win+Space nếu Windows cho phép, hoặc cài TextVN cho mọi người dùng bằng bộ cài TextVN-setup-*-machine.exe (cài vào Program Files) từ trang phát hành của TextVN."
 
-    static let machineRegisterAskWin = "Windows từ chối kích hoạt bộ gõ TextVN cho tài khoản này (giới hạn của Windows 11 với đăng ký chỉ per-user).\n\nĐăng ký phạm vi máy để gõ được ngay? Sẽ hiện hộp thoại quyền Administrator (UAC) MỘT lần.\n\nBấm OK để tiếp tục, Cancel nếu muốn tự chọn TextVN bằng Win+Space."
+    static let machineRegisterAskWin = "Windows chỉ nạp bộ gõ TSF đã đăng ký cho cả máy, nên TextVN chưa gõ được bằng TSF trên tài khoản này.\n\nBấm OK để đăng ký bộ gõ cho cả máy (hiện hộp thoại quyền quản trị UAC MỘT lần; bản portable được chép vào Program Files trước). Đây là cách gõ tốt nhất, ổn định với mọi ứng dụng.\n\nBấm Cancel để gõ bằng chế độ tương thích (hook bàn phím, giống UniKey), không cần quyền quản trị."
+
+    static let hookFallbackNoticeWin = "Windows chưa nhận bộ gõ TSF trên tài khoản này (cần quyền quản trị). TextVN đang gõ bằng chế độ tương thích (hook bàn phím): gõ tiếng Việt bình thường, không cần làm gì thêm."
 
     static let machineRegisterTimeoutWin = "hết thời gian chờ"
 
-    static let machineRegisterIncompleteWin = "Đăng ký TextVN cho cả máy chưa hoàn tất ({code}).\n\nChi tiết: %LOCALAPPDATA%\\TextVN\\logs\\register.log. Bạn có thể cài lại bằng bộ cài TextVN-setup-*-machine.exe."
+    static let machineRegisterIncompleteWin = "Đăng ký TextVN cho cả máy chưa hoàn tất ({code}).\n\nChi tiết: %LOCALAPPDATA%\\TextVN\\logs\\register.log. Trong lúc đó TextVN gõ bằng chế độ tương thích (hook bàn phím) nếu bản này có hook; lần mở sau TextVN sẽ hỏi lại."
 
     static let conflictBalloonTitleWin = "TextVN — phát hiện xung đột bộ gõ"
 

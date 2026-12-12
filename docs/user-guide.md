@@ -34,9 +34,9 @@ Tải bản mới nhất ở trang [Releases](https://github.com/hunglinhpt/Text
 
 | Cách | Làm thế nào | Hợp với |
 |---|---|---|
-| **Bộ cài cho tài khoản** | Chạy `TextVN-setup-<phiên bản>-windows-x64.exe` → Tiếp → Cài. Cài vào `%LOCALAPPDATA%\Programs\TextVN`, không hỏi quyền admin. | Máy cá nhân, dùng lâu dài. Tự khởi động cùng Windows, gỡ được trong Settings → Apps. |
+| **Bộ cài cho tài khoản** | Chạy `TextVN-setup-<phiên bản>-windows-x64.exe` → Tiếp → Cài. Cài vào `%LOCALAPPDATA%\Programs\TextVN`, không hỏi quyền admin (Windows không nhận TSF thì xem dưới). | Máy cá nhân, dùng lâu dài. Tự khởi động cùng Windows, gỡ được trong Settings → Apps. |
 | **Bộ cài cho cả máy** | Chạy `TextVN-setup-<phiên bản>-windows-x64-machine.exe`. Cài vào Program Files, hỏi quyền admin một lần. | Máy nhiều tài khoản, Windows 11 Enterprise, máy công ty. |
-| **Bản giải nén** | Giải nén `TextVN-portable-<phiên bản>-windows-x64-*.zip` rồi nhấn đúp `TextVN.exe`. | Máy mượn, USB, dùng thử. Không ghi gì vào Program Files. |
+| **Bản giải nén** | Giải nén `TextVN-portable-<phiên bản>-windows-x64-*.zip` rồi nhấn đúp `TextVN.exe`. | Máy mượn, USB, dùng thử. Chỉ ghi vào Program Files khi bạn đồng ý UAC. Máy không có quyền admin vẫn gõ được bằng chế độ tương thích (xem dưới). |
 | **Microsoft Store** | Mở [TextVN trên Microsoft Store](https://apps.microsoft.com/store/detail/9NV2R7JNNFGK?cid=DevShareMCLPCB) → *Tải*, hoặc gõ `winget install --id 9NV2R7JNNFGK -s msstore`. Sau đó mở TextVN **một lần** để app đăng ký bộ gõ cho bạn. | Muốn Store tự cập nhật; gói do Microsoft ký. |
 
 Máy Windows 11 ARM64 (Snapdragon, Copilot+ PC) dùng tệp có chữ `windows-arm64` trong tên.
@@ -45,18 +45,23 @@ Máy Windows 11 ARM64 (Snapdragon, Copilot+ PC) dùng tệp có chữ `windows-a
 **TextVN**. Nếu không thấy: mở Bảng điều khiển, bấm *Thoát*, mở TextVN lại, rồi thử `Win + Space` lần
 nữa. Nâng cấp lên bản mới vẫn giữ nguyên kiểu gõ, tuỳ chọn và thiết lập riêng cho từng ứng dụng.
 
-**Windows 11 Enterprise, 23H2/24H2 chưa gõ được.** Một số máy không cho kích hoạt bộ gõ chỉ đăng ký cho
-riêng một tài khoản (tệp `register.log` ghi `0x80004005`). Bản cài cho tài khoản, bản giải nén và bản
-Store không bao giờ tự xin quyền admin. Cách xử lý:
+**Đã đăng ký mà vẫn chưa gõ được bằng TSF (Windows 11 24H2 trở lên, máy công ty).** Windows chỉ nạp bộ
+gõ TSF được đăng ký cho cả máy, việc này cần quyền admin. Bản cài cho tài khoản và bản giải nén tự xử lý
+khi mở:
 
-1. Bảng điều khiển → **Hướng dẫn** → **Cài & bật TSF**. TextVN đăng ký lại và cho biết lý do cụ thể.
-2. Nếu vẫn bị từ chối, cài bản `-machine.exe` (cho cả máy).
+1. Tài khoản có quyền admin: TextVN hỏi UAC **một lần**, chép bộ gõ vào
+   `C:\Program Files\TextVN-PortableTSF` rồi dùng TSF. Bấm *Cancel* thì TextVN gõ bằng chế độ tương thích.
+2. Tài khoản không có quyền admin (máy công ty, `register.log` ghi dòng `(E184)`): TextVN tự chuyển sang
+   **chế độ tương thích** (hook bàn phím `textvn-hook.exe`, giống UniKey) và gõ được ngay, không cần nhờ IT.
+   Bản Windows ARM64 không có chế độ này; khi đó cần IT cài bản cho cả máy.
+3. Muốn mọi tài khoản trên máy đều dùng TSF: IT cài bản `-machine.exe` một lần.
 
-Đừng chạy `textvn-cli.exe` của bản giải nén bằng quyền admin. Vì an toàn, TextVN chỉ đăng ký cho cả máy
-khi chính tệp `textvn-cli.exe` nằm trong Program Files.
+Bản Store không xin quyền admin và không có chế độ tương thích: dùng bản `-machine.exe` nếu Windows từ chối.
+Đừng tự chạy `textvn-cli.exe` của bản giải nén bằng quyền admin; để TextVN tự hỏi UAC.
 
 **Gỡ cài đặt.** Bản cài và bản Store: Settings → Apps → TextVN → Uninstall. Bản giải nén: chuột phải
-`uninstall.ps1` → *Run with PowerShell* (script chỉ xoá đúng tệp của TextVN). Mục **Gỡ cài đặt** trên
+`uninstall.ps1` → *Run with PowerShell* (script chỉ xoá đúng tệp của TextVN; nếu bộ gõ đã được chép vào
+Program Files, script hỏi quyền admin một lần để gỡ bản chép). Mục **Gỡ cài đặt** trên
 menu khay làm đúng việc tương ứng cho từng loại. Cấu hình của bạn được giữ lại.
 
 **Cài hàng loạt (quản trị viên).** Bộ cài hỗ trợ cài im lặng:
@@ -114,7 +119,9 @@ Với Homebrew: `brew uninstall --cask textvn` (thêm `--zap` để xoá cả c�
 ### Linux
 
 Một tarball `TextVN-<phiên bản>-linux-x86_64.tar.gz` chạy trên các bản phân phối sau (máy ARM64 dùng
-bản `linux-aarch64`):
+bản `linux-aarch64`). Chưa chắc máy thuộc loại nào thì gõ `uname -m`: ra `x86_64` thì tải gói
+`linux-x86_64`, ra `aarch64` thì tải gói `linux-aarch64`. Phần lớn máy chủ và máy ảo đám mây (kể cả EC2
+thường) là `x86_64`; tải nhầm gói thì `./install.sh` báo `E_ARCH_MISMATCH` và ghi rõ tên gói cần tải.
 
 | Dòng | Đã kiểm thử trên | Giao diện cài đặt |
 |---|---|---|

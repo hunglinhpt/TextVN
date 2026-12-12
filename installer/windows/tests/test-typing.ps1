@@ -5,13 +5,18 @@
 # phim that - KHONG dung KEYEVENTF_UNICODE vi TIP bo qua VK_PACKET), doc lai noi dung o
 # soan thao va so voi ky vong. Dung chung cho kich ban portable va kich ban cai dat.
 # Chi ghi ket qua dung/sai + ma ky tu (S2: khong ghi text nguoi dung that).
+#
+# -Hook (E184): go qua textvn-hook.exe (che do tuong thich cho tai khoan khong co quyen
+# quan tri) - KHONG dang ky TSF; tray chay voi TEXTVN_SKIP_TSF_REGISTRATION, hook chay voi
+# TEXTVN_HOOK_E2E_ACCEPT_INJECTED=1 de phim SendInput cua script duoc coi nhu phim that.
 
 param(
     [Parameter(Mandatory = $true)][string]$Dir,
     # ARM-W5: cac app bo sung cung kien truc khac (duong dan exe, phan cach ';')
     # de E2E ma tran tien trinh. Env TEXTVN_E2E_EXTRA_EDITORS cung gia tri nay -
     # test-portable khong can doi.
-    [string]$ExtraApps = $env:TEXTVN_E2E_EXTRA_EDITORS
+    [string]$ExtraApps = $env:TEXTVN_E2E_EXTRA_EDITORS,
+    [switch]$Hook
 )
 $ErrorActionPreference = 'Stop'
 
@@ -294,14 +299,18 @@ function Clear-Verified($app) {
 
 $cli = Join-Path $Dir 'textvn-cli.exe'
 $tray = Join-Path $Dir 'TextVN.exe'
-foreach ($f in @($cli, $tray)) { if (-not (Test-Path $f)) { throw "missing $f" } }
+$hookExe = Join-Path $Dir 'textvn-hook.exe'
+$required = @($cli, $tray)
+if ($Hook) { $required += $hookExe }
+foreach ($f in $required) { if (-not (Test-Path $f)) { throw "missing $f" } }
 
 # Smoke test thay doi input source va mode; khong dung instance cua nguoi dung.
-if (Get-Process -Name TextVN,notepad,wordpad -ErrorAction SilentlyContinue) {
+if (Get-Process -Name TextVN,textvn-hook,notepad,wordpad -ErrorAction SilentlyContinue) {
     throw 'Close existing TextVN/Notepad/WordPad before running the destructive typing smoke test'
 }
 
 $script:ownedEditor = $null
+$script:ownedHook = $null
 # Cac case gia dinh dang o che do V. May dev co the dang de E (state.json
 # global_enabled=false) -> bat V cho phien test, finally tra lai NGUYEN VAN file
 # cua nguoi dung (Ctrl+Shift trong test cung ghi file nay).
@@ -326,6 +335,10 @@ if (Test-Path $stateFile) {
         Write-Host 'NOTE state.json: global_enabled=false -> true cho phien test (se tra lai)'
     }
 }
+if ($Hook) {
+    # E184: khong dang ky TSF, khong de tray tu chay hook (test tu chay hook voi co E2E).
+    $env:TEXTVN_SKIP_TSF_REGISTRATION = '1'
+}
 $ownedTray = Start-Process -FilePath $tray -ArgumentList '--autostart' -WorkingDirectory $Dir -WindowStyle Hidden -PassThru
 $ready = $false
 for ($i = 0; $i -lt 30 -and -not $ready; $i++) {
@@ -334,9 +347,18 @@ for ($i = 0; $i -lt 30 -and -not $ready; $i++) {
 }
 if (-not $ready) { throw 'TextVN tray did not start' }
 
+if ($Hook) {
+    $env:TEXTVN_HOOK_E2E_ACCEPT_INJECTED = '1'
+    $script:ownedHook = Start-Process -FilePath $hookExe -WorkingDirectory $Dir -PassThru
+    Start-Sleep -Seconds 2
+    $script:ownedHook.Refresh()
+    if ($script:ownedHook.HasExited) { throw "textvn-hook.exe exited at start (code $($script:ownedHook.ExitCode))" }
+    Write-Host "E184: textvn-hook.exe dang chay (pid $($script:ownedHook.Id)), TSF khong dang ky"
+} else {
 # Kich hoat profile TextVN cho phien (giong nguoi dung chon TextVN o thanh ngon ngu).
 & $cli register | Out-Host
 if ($LASTEXITCODE -ne 0) { throw "TextVN TSF registration failed ($LASTEXITCODE)" }
+}
 # "Danh Ctrl + Shift cho TextVN" (installer mac dinh chon; ban portable: o trong Bang dieu
 # khien): phim tat doi bo cuc cua Windows khong con nuot Ctrl+Shift.
 & $tray --free-ctrl-shift | Out-Host
@@ -347,7 +369,7 @@ if ($LASTEXITCODE -ne 0) { throw "TextVN Ctrl+Shift configuration failed ($LASTE
 # CHUNG tools/e2e/typing-cases.txt). Job dat TEXTVN_TSF_DRIVERS = "exe,dll;exe,dll" (dll '-' = khong
 # kiem ten DLL). Chay o MOI kien truc: tren x64 la doi chung voi go SendInput ben duoi.
 $script:drvPassed = $false
-if ($env:TEXTVN_TSF_DRIVERS) {
+if ($env:TEXTVN_TSF_DRIVERS -and -not $Hook) {
     $casesFile = Join-Path $PSScriptRoot '..\..\..\tools\e2e\typing-cases.txt'
     if (-not (Test-Path -LiteralPath $casesFile)) { throw "ARM-W5c: thieu bo case $casesFile" }
     $drivers = @($env:TEXTVN_TSF_DRIVERS -split ';' | Where-Object { $_ })
@@ -572,6 +594,11 @@ if ($script:fail -gt 0) {
 Write-Host 'typing: OK'
 
 } finally {
+    if ($script:ownedHook) {
+        Stop-Process -Id $script:ownedHook.Id -Force -ErrorAction SilentlyContinue
+    }
+    Remove-Item Env:TEXTVN_HOOK_E2E_ACCEPT_INJECTED -ErrorAction SilentlyContinue
+    Remove-Item Env:TEXTVN_SKIP_TSF_REGISTRATION -ErrorAction SilentlyContinue
     if ($script:ownedEditor) {
         Stop-Process -Id $script:ownedEditor.Id -Force -ErrorAction SilentlyContinue
     }

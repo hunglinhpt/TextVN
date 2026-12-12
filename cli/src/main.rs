@@ -451,6 +451,7 @@ fn cmd_register(rest: &[String]) -> i32 {
     let mut scope = "user".to_string();
     let mut dll_path: Option<PathBuf> = None;
     let mut no_taskbar = false;
+    let mut copy_to_program_files = false;
     let mut i = 0;
 
     if rest.first().map(String::as_str) == Some("status") {
@@ -486,13 +487,18 @@ fn cmd_register(rest: &[String]) -> i32 {
             "--no-taskbar" => {
                 no_taskbar = true;
             }
+            // E184: chép DLL vào %ProgramFiles%\TextVN-PortableTSF\<version> rồi đăng ký
+            // phạm vi máy (tray gọi elevated sau khi người dùng đồng ý UAC).
+            "--copy-to-program-files" => {
+                copy_to_program_files = true;
+            }
             "status" => {
                 return register::status_tip(&scope);
             }
             other => {
                 eprintln!("error: `register` không nhận tham số `{other}`");
                 eprintln!(
-                    "Usage: textvn register [--scope user|machine] [--dll <path>] [--no-taskbar]"
+                    "Usage: textvn register [--scope user|machine] [--dll <path>] [--no-taskbar] [--copy-to-program-files]"
                 );
                 return 2;
             }
@@ -500,7 +506,16 @@ fn cmd_register(rest: &[String]) -> i32 {
         i += 1;
     }
 
-    register::register_tip(&scope, dll_path.as_deref(), no_taskbar)
+    if copy_to_program_files && scope != "machine" {
+        eprintln!("error: --copy-to-program-files chỉ dùng cùng --scope machine");
+        return 2;
+    }
+    register::register_tip(
+        &scope,
+        dll_path.as_deref(),
+        no_taskbar,
+        copy_to_program_files,
+    )
 }
 
 /// `unregister` — hủy đăng ký Text Services Framework TIP khỏi hệ thống (WIN-010 / P1-1 §8).

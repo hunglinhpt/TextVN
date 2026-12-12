@@ -26,8 +26,10 @@ gửi phím Backspace giả để xoá và gõ lại chữ. Cách đó hay gây 
 Chrome, Excel hoặc các ứng dụng Electron, và đôi khi bị phần mềm diệt virus nghi ngờ. TextVN là
 bộ gõ đúng nghĩa của hệ điều hành: Text Services Framework trên Windows, Input Method Kit trên macOS,
 IBus/Fcitx5 trên Linux. Từ đang gõ nằm trong vùng soạn thảo của ứng dụng cho tới khi bạn gõ dấu
-cách, nên không có phím giả nào chen vào văn bản. Tìm hiểu thêm:
-[vì sao TextVN không bị nhận nhầm là mã độc](docs/specs/antivirus-false-positive.md).
+cách, nên không có phím giả nào chen vào văn bản. Ngoại lệ duy nhất: trên Windows, tài khoản không
+có quyền quản trị (máy công ty) không dùng được TSF, vì Windows chỉ nạp bộ gõ TSF đăng ký cho cả
+máy. Khi đó bản Windows x64 tự chuyển sang chế độ tương thích (hook bàn phím) để bạn vẫn gõ được.
+Tìm hiểu thêm: [vì sao TextVN không bị nhận nhầm là mã độc](docs/specs/antivirus-false-positive.md).
 
 **2. Gõ lẫn tiếng Anh mà không phải tắt tiếng Việt.** Gõ `text` rồi dấu cách vẫn ra `text`, không
 thành `tẽt`. TextVN dựa vào luật ghép vần tiếng Việt và từ điển tiếng Anh để biết từ nào không phải
@@ -77,7 +79,7 @@ vẫn y như vậy.
 | Gõ công thức toán, lý, hoá | Có | Không có |
 | Gõ tắt | Có, bung theo kiểu chữ (`hd` / `Hd` / `HD`) | Có |
 | Chuyển mã | Bôi đen + Ctrl+Shift+F9, tự nhận bảng mã nguồn | Có (qua công cụ chuyển mã clipboard) |
-| Cài không cần quyền admin | Có (bản cài cho tài khoản, bản giải nén) | Tuỳ bộ gõ |
+| Cài không cần quyền admin | Có (bản cài cho tài khoản, bản giải nén). Windows: tài khoản có quyền admin được hỏi một lần để dùng TSF; tài khoản không có quyền admin gõ bằng chế độ tương thích (hook bàn phím) | Tuỳ bộ gõ |
 | Mã nguồn | Mở (GPL-3.0) | UniKey mở mã lõi; EVKey, OpenKey tuỳ phiên bản |
 
 ---
@@ -86,7 +88,7 @@ vẫn y như vậy.
 
 | Hệ điều hành | Cách cài | Dùng ngay không cần cài |
 |---|---|---|
-| **Windows 10/11 x64** | `TextVN-setup-<phiên bản>-windows-x64.exe` — cài cho tài khoản của bạn, không hỏi quyền admin.<br>`TextVN-setup-<phiên bản>-windows-x64-machine.exe` — cài cho mọi tài khoản trên máy (Program Files, hỏi quyền admin một lần). Nên dùng trên Windows 11 Enterprise. | `TextVN-portable-<phiên bản>-windows-x64-*.zip` — giải nén rồi chạy `TextVN.exe` |
+| **Windows 10/11 x64** | `TextVN-setup-<phiên bản>-windows-x64.exe` — cài cho tài khoản của bạn, không hỏi quyền admin.<br>`TextVN-setup-<phiên bản>-windows-x64-machine.exe` — cài cho mọi tài khoản trên máy (Program Files, hỏi quyền admin một lần). Nên dùng trên máy công ty: IT cài một lần thì mọi tài khoản đều gõ bằng TSF. Bản cho tài khoản và bản giải nén vẫn gõ được khi không có quyền admin (chế độ tương thích, hook bàn phím). | `TextVN-portable-<phiên bản>-windows-x64-*.zip` — giải nén rồi chạy `TextVN.exe` |
 | **Windows 11 ARM64** (Snapdragon, Copilot+ PC) | `TextVN-setup-<phiên bản>-windows-arm64.exe` | `TextVN-portable-<phiên bản>-windows-arm64-*.zip` |
 | **Microsoft Store** | **[TextVN trên Microsoft Store](https://apps.microsoft.com/store/detail/9NV2R7JNNFGK?cid=DevShareMCLPCB)** (miễn phí, tự cập nhật, gói do Microsoft ký). Hoặc gõ lệnh: `winget install --id 9NV2R7JNNFGK -s msstore` | — |
 | **macOS 13 trở lên** (Apple Silicon, Intel) | Homebrew: `brew install --cask hunglinhpt/tap/textvn`<br>Hoặc bộ cài `TextVN-mac-v<phiên bản>.pkg` (cài cho tài khoản, không cần sudo) | `TextVN-macos-universal-v<phiên bản>.zip` |
@@ -484,7 +486,10 @@ fake Backspace keystrokes to erase and retype text. That is why fast typing in C
 Electron apps sometimes drops or doubles letters, and why antivirus tools occasionally flag them. TextVN
 is a real input method of the operating system: Text Services Framework on Windows, Input Method Kit on
 macOS, IBus/Fcitx5 on Linux. The word you are typing stays inside the app's composition area until you
-press Space, so no fake keystrokes ever land in your document. More background:
+press Space, so no fake keystrokes ever land in your document. The one exception: on Windows, an
+account without administrator rights (company PCs) cannot use TSF, because Windows only loads TSF input
+methods registered for the whole machine. The Windows x64 build then switches to a compatibility mode
+(keyboard hook) so you can still type. More background:
 [why TextVN is not mistaken for malware](docs/specs/antivirus-false-positive.md).
 
 **2. Type English without switching off Vietnamese.** Typing `text` and a space gives `text`, not
@@ -537,7 +542,7 @@ way on the others.
 | Math, physics and chemistry input | Yes | No |
 | Text shortcuts (macros) | Yes, expanded in the case you type (`hd` / `Hd` / `HD`) | Yes |
 | Encoding conversion | Select + Ctrl+Shift+F9, source encoding detected automatically | Yes (via a clipboard conversion tool) |
-| Install without admin rights | Yes (per-user installer, portable zip) | Depends on the tool |
+| Install without admin rights | Yes (per-user installer, portable zip). Windows: admin accounts get one prompt to use TSF; accounts without admin rights type in compatibility mode (keyboard hook) | Depends on the tool |
 | Source code | Open (GPL-3.0) | UniKey's core is open; EVKey and OpenKey vary by version |
 
 ---
@@ -546,7 +551,7 @@ way on the others.
 
 | Operating system | Install | Run without installing |
 |---|---|---|
-| **Windows 10/11 x64** | `TextVN-setup-<version>-windows-x64.exe` — installs for your account, no admin prompt.<br>`TextVN-setup-<version>-windows-x64-machine.exe` — installs for every account on the PC (Program Files, one admin prompt). Recommended on Windows 11 Enterprise. | `TextVN-portable-<version>-windows-x64-*.zip` — unzip and run `TextVN.exe` |
+| **Windows 10/11 x64** | `TextVN-setup-<version>-windows-x64.exe` — installs for your account, no admin prompt.<br>`TextVN-setup-<version>-windows-x64-machine.exe` — installs for every account on the PC (Program Files, one admin prompt). Recommended on company PCs: once IT installs it, every account types through TSF. The per-user installer and the portable zip still type without admin rights (compatibility mode, keyboard hook). | `TextVN-portable-<version>-windows-x64-*.zip` — unzip and run `TextVN.exe` |
 | **Windows 11 ARM64** (Snapdragon, Copilot+ PC) | `TextVN-setup-<version>-windows-arm64.exe` | `TextVN-portable-<version>-windows-arm64-*.zip` |
 | **Microsoft Store** | **[TextVN on the Microsoft Store](https://apps.microsoft.com/store/detail/9NV2R7JNNFGK?cid=DevShareMCLPCB)** (free, auto-updates, package signed by Microsoft). Or from a terminal: `winget install --id 9NV2R7JNNFGK -s msstore` | — |
 | **macOS 13 or later** (Apple Silicon, Intel) | Homebrew: `brew install --cask hunglinhpt/tap/textvn`<br>Or the installer `TextVN-mac-v<version>.pkg` (per-user, no sudo) | `TextVN-macos-universal-v<version>.zip` |

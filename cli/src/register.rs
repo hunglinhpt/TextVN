@@ -329,6 +329,47 @@ pub fn registration_owned_by_dir(
     }
 }
 
+// ─── E184: bản chép phạm vi máy của portable (Program Files) ───────────────────────
+
+/// Tên thư mục dưới Program Files chứa bản chép DLL TSF của bản portable/cài riêng tài
+/// khoản (E184). Windows chỉ nạp TIP đăng ký phạm vi máy (HKLM), còn HKLM không được trỏ
+/// vào thư mục người dùng ghi được (SEC-02, R2-03) — nên khi người dùng ĐỒNG Ý UAC, CLI
+/// elevated chép DLL vào đây (thư mục kế thừa ACL Program Files: chỉ admin ghi được) rồi
+/// đăng ký phạm vi máy trỏ vào bản chép.
+pub const PORTABLE_TSF_COPY_DIR: &str = "TextVN-PortableTSF";
+
+/// `<Program Files>\TextVN-PortableTSF`.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn portable_copy_root(program_files: &str) -> PathBuf {
+    Path::new(program_files.trim_end_matches('\\')).join(PORTABLE_TSF_COPY_DIR)
+}
+
+/// `<Program Files>\TextVN-PortableTSF\<version>` — mỗi phiên bản một thư mục để bản
+/// đang bị app nạp (khoá file) không chặn việc chép bản mới.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn portable_copy_dir(program_files: &str, version: &str) -> PathBuf {
+    portable_copy_root(program_files).join(version)
+}
+
+/// `path` nằm dưới `<một Program Files>\TextVN-PortableTSF\`.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn is_portable_copy_path(path: &str, program_files_roots: &[String]) -> bool {
+    program_files_roots
+        .iter()
+        .any(|root| path_is_under(path, &portable_copy_root(root).to_string_lossy()))
+}
+
+/// `dir` CHÍNH LÀ `<một Program Files>\TextVN-PortableTSF` (gốc bản chép — dùng cho
+/// `unregister --scope machine --if-owned-by <gốc>` của `uninstall.ps1` portable).
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn is_portable_copy_root(dir: &str, program_files_roots: &[String]) -> bool {
+    let d = normalize_win_path(dir);
+    !d.is_empty()
+        && program_files_roots
+            .iter()
+            .any(|root| normalize_win_path(&portable_copy_root(root).to_string_lossy()) == d)
+}
+
 // ─── R2-100: ngôn ngữ do chính TextVN thêm vào danh sách của user ─────────────────
 
 /// Tag trong `HKCU\Control Panel\International\User Profile` ứng với hai LANGID TextVN
@@ -534,6 +575,27 @@ pub fn should_write_hkcu_ctf_fallback(
     api_profiles_ok: bool,
 ) -> bool {
     !is_machine_scope && !activate_machine_for_user && !api_profiles_ok
+}
+
+/// E184: dòng log giải thích khi bản đăng ký cho tài khoản không có quyền quản trị (khay đọc dòng này
+/// trong `register.log` để chọn lời khuyên).
+#[cfg_attr(not(windows), allow(dead_code))]
+pub const NEEDS_MACHINE_REGISTRATION_MSG: &str = "  TSF CHƯA DÙNG ĐƯỢC CHO TÀI KHOẢN NÀY (E184): Windows chỉ nhận bộ gõ TSF đăng ký cho cả máy (HKLM), việc này cần quyền quản trị. TextVN tự xử lý: tài khoản có quyền quản trị được hỏi UAC một lần để chép bộ gõ vào Program Files; tài khoản thường gõ bằng chế độ tương thích (hook bàn phím, textvn-hook.exe).";
+
+/// E184: Windows chỉ nạp TIP có profile ở `HKLM\SOFTWARE\Microsoft\CTF\TIP` — ba bước đăng ký
+/// TSF (COM, profile, category) đều ghi HKLM nên cần quyền quản trị MỘT lần. Cây
+/// `HKCU\Software\Microsoft\CTF\TIP` chỉ là cài đặt riêng của người dùng (bật/tắt profile), không
+/// thay được đăng ký máy: bản portable chạy bằng tài khoản thường có `InstallLayoutOrTip` OK nhưng
+/// mọi `ActivateProfile` trả `0x80004005` (tái hiện trên Windows của CI với tài khoản thường, log khớp
+/// báo cáo người dùng 2026-12-12). Đúng khi đăng ký phạm vi tài khoản, API không ghi được HKLM và HKLM
+/// chưa có profile TextVN (từ bộ cài máy hay lần đăng ký có quyền trước đó).
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn tsf_needs_machine_registration(
+    is_machine_scope: bool,
+    api_profiles_ok: bool,
+    hklm_profile_present: bool,
+) -> bool {
+    !is_machine_scope && !api_profiles_ok && !hklm_profile_present
 }
 
 /// Hive của LocalSystem/LocalService/NetworkService — không có người dùng gõ phím.
@@ -2181,12 +2243,24 @@ mod win_impl {
         // chạy từ setup. Bản thường: TextVN đã nằm trong danh sách bàn phím
         // (DEFPROFILE), tray/Win+Space kích hoạt sau → chỉ cảnh báo. Bản tray-only
         // (`--no-taskbar`) không có mục trong danh sách → kích hoạt là bắt buộc.
-        if !activate_for_session(None) {
+        // E184: không có profile HKLM thì Windows không bao giờ nạp TextVN, dù HKCU đủ — nói thẳng
+        // nguyên nhân và cách duy nhất (cài phạm vi máy một lần), thay vì "Dùng Win+Space".
+        let needs_machine = tsf_needs_machine_registration(
+            scope == Scope::Machine,
+            api_profiles_ok,
+            machine_profile_metadata_ok(),
+        );
+        let activated = activate_for_session(None);
+        if !activated {
             if no_taskbar {
                 say("FAIL: Windows không kích hoạt được profile TextVN cho phiên hiện tại");
                 return 1;
             }
-            say("  WARN: chưa kích hoạt được cho phiên này — chọn TextVN bằng Win+Space hoặc mở TextVN");
+            if needs_machine {
+                say(NEEDS_MACHINE_REGISTRATION_MSG);
+            } else {
+                say("  WARN: chưa kích hoạt được cho phiên này — chọn TextVN bằng Win+Space hoặc mở TextVN");
+            }
         }
 
         // `--no-taskbar` chủ động gỡ layout khỏi danh sách; không đòi hỏi
@@ -2215,6 +2289,10 @@ mod win_impl {
 
         if no_taskbar {
             say("=== Đăng ký hoàn tất (tray-only, profile đã được kích hoạt). ===");
+        } else if needs_machine && !activated {
+            // Exit 0 giữ nguyên luồng khay (B7): khay chạy `activate`, rồi đề nghị UAC (bản cài ở
+            // Program Files) hoặc báo cách xử lý (portable) — chỉ dòng kết không còn nói "hoàn tất".
+            say("=== Đã ghi cho tài khoản này, nhưng Windows chưa nhận bộ gõ TSF: TextVN dùng chế độ tương thích (hook) hoặc hỏi UAC một lần. ===");
         } else {
             say("=== Đăng ký hoàn tất. Dùng Win+Space để chọn TextVN. ===");
         }
@@ -2509,7 +2587,12 @@ pub fn activate_tip(#[cfg_attr(not(windows), allow(unused_variables))] args: &[S
     }
 }
 
-pub fn register_tip(scope: &str, dll: Option<&Path>, no_taskbar: bool) -> i32 {
+pub fn register_tip(
+    scope: &str,
+    dll: Option<&Path>,
+    no_taskbar: bool,
+    copy_to_program_files: bool,
+) -> i32 {
     #[cfg(windows)]
     {
         let scope_label = scope;
@@ -2537,6 +2620,25 @@ pub fn register_tip(scope: &str, dll: Option<&Path>, no_taskbar: bool) -> i32 {
                 return 1;
             }
         };
+        // E184: bản portable được người dùng đồng ý UAC → chép DLL vào Program Files
+        // rồi mới đăng ký phạm vi máy (HKLM không bao giờ trỏ vào thư mục người dùng).
+        let dll_path = if copy_to_program_files {
+            match copy_dlls_to_program_files(&dll_path) {
+                Ok(p) => p,
+                Err(e) => {
+                    say("=== TextVN register (HKLM) ===");
+                    say(&format!("FAIL: chép DLL vào Program Files: {e}"));
+                    eprintln!("error: {e}");
+                    return 1;
+                }
+            }
+        } else if scope == win_impl::Scope::User {
+            // Đã có bản chép phạm vi máy CÙNG nội dung → bật cho user bằng chính bản đó
+            // (do_register dọn override HKCU) — không ghi HKCU trỏ DLL portable che HKLM.
+            portable_copy_registered_for(&dll_path).unwrap_or(dll_path)
+        } else {
+            dll_path
+        };
         let dll_path = if scope == win_impl::Scope::Machine {
             match machine_scope_dll(&dll_path) {
                 Ok(p) => p,
@@ -2555,10 +2657,88 @@ pub fn register_tip(scope: &str, dll: Option<&Path>, no_taskbar: bool) -> i32 {
 
     #[cfg(not(windows))]
     {
-        let _ = (scope, dll, no_taskbar);
+        let _ = (scope, dll, no_taskbar, copy_to_program_files);
         eprintln!("error: `register` chỉ hỗ trợ trên Windows");
         1
     }
+}
+
+/// Hai file cùng nội dung (so từng byte; file DLL chỉ vài MB).
+#[cfg(windows)]
+fn files_identical(a: &Path, b: &Path) -> bool {
+    match (std::fs::read(a), std::fs::read(b)) {
+        (Ok(x), Ok(y)) => x == y,
+        _ => false,
+    }
+}
+
+/// E184: chép DLL TSF (kèm DLL đồng hành cùng thư mục) vào
+/// `%ProgramFiles%\TextVN-PortableTSF\<version>\`, trả về đường dẫn DLL inproc ĐÃ CHÉP.
+/// Chỉ gọi trong tiến trình elevated mà người dùng vừa đồng ý UAC. File đích trùng nội
+/// dung thì giữ (có thể đang bị app nạp); bản phiên bản cũ dọn kiểu best-effort.
+#[cfg(windows)]
+fn copy_dlls_to_program_files(dll: &Path) -> Result<PathBuf, String> {
+    let roots = win_impl::program_files_roots();
+    let Some(pf) = roots.first() else {
+        return Err("không xác định được thư mục Program Files (known folder)".to_string());
+    };
+    let dest = portable_copy_dir(pf, env!("CARGO_PKG_VERSION"));
+    std::fs::create_dir_all(&dest).map_err(|e| format!("tạo {}: {e}", dest.display()))?;
+    let mut inproc = None;
+    for src in companion_dlls_for_acl(dll, host_is_arm64()) {
+        let Some(name) = src.file_name() else {
+            continue;
+        };
+        if is_reparse_link(&src) {
+            return Err(format!(
+                "{} là liên kết (symlink/junction) — từ chối chép",
+                src.display()
+            ));
+        }
+        let dst = dest.join(name);
+        if !(dst.is_file() && files_identical(&src, &dst)) {
+            std::fs::copy(&src, &dst)
+                .map_err(|e| format!("chép {} → {}: {e}", src.display(), dst.display()))?;
+        }
+        if !files_identical(&src, &dst) {
+            return Err(format!("bản chép {} không khớp nguồn", dst.display()));
+        }
+        say(&format!("  Đã chép {} → {}", src.display(), dst.display()));
+        if src == dll {
+            inproc = Some(dst);
+        }
+    }
+    // Dọn thư mục phiên bản cũ (DLL đang bị nạp thì để lại — lần sau dọn tiếp).
+    if let Ok(entries) = std::fs::read_dir(portable_copy_root(pf)) {
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_dir() && path != dest && !is_reparse_link(&path) {
+                let _ = std::fs::remove_dir_all(&path);
+            }
+        }
+    }
+    inproc.ok_or_else(|| format!("không chép được {}", dll.display()))
+}
+
+/// Đăng ký HKLM hiện hành trỏ vào bản chép portable (dưới `TextVN-PortableTSF`) có CÙNG
+/// nội dung với `dll` → trả về đường dẫn bản chép.
+#[cfg(windows)]
+fn portable_copy_registered_for(dll: &Path) -> Option<PathBuf> {
+    use windows::Win32::System::Registry::HKEY_LOCAL_MACHINE;
+    let key = format!(
+        r"{}\InprocServer32",
+        clsid_registry_key().trim_start_matches(r"HKCU\")
+    );
+    let server = win_impl::reg_read_string(HKEY_LOCAL_MACHINE, &key)?;
+    let server = server.trim().trim_matches('"').to_string();
+    let copy = PathBuf::from(&server);
+    (is_portable_copy_path(&server, &win_impl::program_files_roots())
+        && copy.is_file()
+        && files_identical(&copy, dll))
+    .then(|| {
+        say(&format!("  Dùng bản chép phạm vi máy: {}", copy.display()));
+        copy
+    })
 }
 
 /// R2-03/R2-15 (chốt chặn có thẩm quyền — CLI là tiến trình duy nhất thật sự
@@ -2629,7 +2809,20 @@ pub fn unregister_tip(scope: &str, owned_by: Option<&Path>) -> i32 {
                 return 0;
             }
         }
-        win_impl::do_unregister(scope)
+        let code = win_impl::do_unregister(scope);
+        // E184: gỡ bản chép portable phạm vi máy → xoá luôn thư mục bản chép (file đang
+        // bị app nạp thì hẹn xoá lúc khởi động lại). Chỉ khi `--if-owned-by` ĐÚNG là gốc
+        // `<Program Files>\TextVN-PortableTSF` — không bao giờ xoá thư mục khác.
+        if code == 0 && scope == win_impl::Scope::Machine {
+            if let Some(dir) = owned_by.filter(|d| {
+                is_portable_copy_root(&d.to_string_lossy(), &win_impl::program_files_roots())
+            }) {
+                if dir.is_dir() && !is_reparse_link(dir) {
+                    return win_impl::schedule_delete(&portable_copy_tree(dir));
+                }
+            }
+        }
+        code
     }
 
     #[cfg(not(windows))]
@@ -2638,6 +2831,38 @@ pub fn unregister_tip(scope: &str, owned_by: Option<&Path>) -> i32 {
         eprintln!("error: `unregister` chỉ hỗ trợ trên Windows");
         1
     }
+}
+
+/// File (trước) rồi thư mục (sau, sâu trước) của cây bản chép — thứ tự `schedule_delete`
+/// cần (thư mục chỉ xoá được khi đã rỗng). Không đi theo symlink/junction.
+#[cfg(windows)]
+fn portable_copy_tree(root: &Path) -> Vec<String> {
+    let mut files = Vec::new();
+    let mut dirs = Vec::new();
+    if let Ok(entries) = std::fs::read_dir(root) {
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if is_reparse_link(&path) {
+                continue;
+            }
+            if path.is_dir() {
+                if let Ok(inner) = std::fs::read_dir(&path) {
+                    for f in inner.flatten() {
+                        let fp = f.path();
+                        if fp.is_file() && !is_reparse_link(&fp) {
+                            files.push(fp.to_string_lossy().into_owned());
+                        }
+                    }
+                }
+                dirs.push(path.to_string_lossy().into_owned());
+            } else if path.is_file() {
+                files.push(path.to_string_lossy().into_owned());
+            }
+        }
+    }
+    files.extend(dirs);
+    files.push(root.to_string_lossy().into_owned());
+    files
 }
 
 /// TIP đã đăng ký đủ để Windows nạp được (dùng cho `doctor`). Non-Windows: `false`.
@@ -3071,6 +3296,20 @@ mod tests {
         assert!(!should_write_hkcu_ctf_fallback(true, false, false));
     }
 
+    /// E184 P/N/B: tài khoản thường (API không ghi HKLM, HKLM chưa có profile) → cần cài phạm vi máy;
+    /// đã có profile HKLM (bộ cài máy / bản cũ) hoặc API ghi được → không; phạm vi máy → không bao giờ.
+    #[test]
+    fn e184_non_admin_portable_needs_machine_registration() {
+        assert!(tsf_needs_machine_registration(false, false, false));
+        assert!(!tsf_needs_machine_registration(false, false, true));
+        assert!(!tsf_needs_machine_registration(false, true, false));
+        assert!(!tsf_needs_machine_registration(true, false, false));
+        // Khay khớp lời khuyên theo mã trong log — giữ mã và tên bộ cài trong dòng log.
+        assert!(NEEDS_MACHINE_REGISTRATION_MSG.contains("E184"));
+        assert!(NEEDS_MACHINE_REGISTRATION_MSG.contains("hook bàn phím"));
+        assert!(NEEDS_MACHINE_REGISTRATION_MSG.contains("Program Files"));
+    }
+
     /// R2-115: lệnh RunOnce dọn file khoá ≤ 260 ký tự (R2-94); rmdir không `/s`.
     #[test]
     fn runonce_cleanup_command_respects_260_chars() {
@@ -3239,5 +3478,55 @@ mod tests {
         ] {
             assert!(runonce_cleanup_command(bad, false).is_none(), "bad={bad:?}");
         }
+    }
+
+    /// E184: nhận diện bản chép portable dưới Program Files — chỉ đúng thư mục
+    /// `TextVN-PortableTSF`, không nhầm thư mục cùng tiền tố hay thư mục người dùng.
+    #[test]
+    fn e184_portable_copy_paths() {
+        let roots = vec![
+            r"C:\Program Files".to_string(),
+            r"C:\Program Files (x86)".to_string(),
+        ];
+        let dir = portable_copy_dir(r"C:\Program Files", "0.2.118");
+        assert_eq!(
+            dir.to_string_lossy().replace('/', "\\"),
+            r"C:\Program Files\TextVN-PortableTSF\0.2.118"
+        );
+        assert!(is_portable_copy_path(
+            r"C:\Program Files\TextVN-PortableTSF\0.2.118\textvn-tsf.dll",
+            &roots
+        ));
+        assert!(is_portable_copy_path(
+            r"c:\program files\textvn-portabletsf\0.2.118\textvn-tsf.dll",
+            &roots
+        ));
+        assert!(!is_portable_copy_path(
+            r"C:\Program Files\TextVN-PortableTSFX\textvn-tsf.dll",
+            &roots
+        ));
+        assert!(!is_portable_copy_path(
+            r"D:\software\TextVN\textvn-tsf.dll",
+            &roots
+        ));
+        assert!(!is_portable_copy_path(
+            r"C:\Program Files\TextVN\textvn-tsf.dll",
+            &roots
+        ));
+        assert!(is_portable_copy_root(
+            r"C:\Program Files\TextVN-PortableTSF\",
+            &roots
+        ));
+        assert!(!is_portable_copy_root(r"C:\Program Files", &roots));
+        assert!(!is_portable_copy_root(
+            r"C:\Program Files\TextVN-PortableTSF\0.2.118",
+            &roots
+        ));
+        assert!(!is_portable_copy_root(r"D:\TextVN-PortableTSF", &roots));
+        // Bản chép luôn được phép đăng ký phạm vi máy (nằm dưới Program Files).
+        assert!(machine_scope_dll_allowed(
+            r"C:\Program Files\TextVN-PortableTSF\0.2.118\textvn-tsf.dll",
+            &roots
+        ));
     }
 }
