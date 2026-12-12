@@ -914,7 +914,8 @@ Write-Host 'typing: OK'
     if ($script:ownedEditor) {
         Stop-Process -Id $script:ownedEditor.Id -Force -ErrorAction SilentlyContinue
     }
-    & $tray --stop | Out-Null
+    $stopOut = & $tray --stop 2>&1 | Out-String
+    if ($LASTEXITCODE -ne 0) { Write-Host "WARNING: TextVN --stop that bai:"; Write-Host $stopOut }
     if ($null -ne $stateBackup) {
         # Tray ghi state.json khi doi V/E: chi tra lai sau khi no da thoat.
         for ($i = 0; $i -lt 20 -and (Get-Process -Name TextVN -ErrorAction SilentlyContinue); $i++) {
