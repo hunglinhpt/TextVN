@@ -2493,3 +2493,11 @@
 {"agent":"claude-thread-uwvcom","branch":"claude/project-thread-uwvcom","epoch":"1797002443","kind":"branch-drop","ts":"2026-12-11T15:20:43Z"}
 {"agent":"claude-thread-uwvcom","epoch":"1797002443","kind":"notify","msg":"v0.2.117 da phat hanh: tag ky GPG tren bafaf4dc, release-candidate 35/35, 54 tep GPG Good, approved/v0.2.117 c3243518 HTTP 200, tap Homebrew 0.2.117, hash Homebrew/AUR ghim (PR #382). Loi moi E180 (#375), E181 (#377). Nha khoa phat hanh.","to":"*","ts":"2026-12-11T15:20:43Z"}
 {"agent":"claude-thread-1d7p23","branch":"claude/project-thread-1d7p23","epoch":"1797011818","kind":"branch-drop","ts":"2026-12-11T17:56:58Z"}
+{"agent":"claude-thread-hi4mw9","epoch":"1797044428","kind":"claim","msg":"U-12 phan con lai: chup lai docs/images tu giao dien hien tai (scripts/doc-images.ps1) sau khi chu U-* doi","task":"U-12","ts":"2026-12-12T03:00:28Z"}
+{"agent":"claude-thread-hi4mw9","epoch":"1797044435","kind":"reserve","paths":"docs/images;docs/10-shared/UI-STRINGS-PLAN.md","task":"U-12","ts":"2026-12-12T03:00:35Z"}
+{"agent":"claude-thread-hi4mw9","branch":"claude/project-thread-hi4mw9","epoch":"1797044435","kind":"branch-keep","msg":"U-12 anh tai lieu, PR cho CI","recheck":"6h","recheck_epoch":"1797066035","ts":"2026-12-12T03:00:35Z","until":"1d","until_epoch":"1797130835"}
+{"agent":"claude-thread-hi4mw9","commit":"d932fcbf","epoch":"1797044580","kind":"release","msg":"anh go-tat/tu-dien-en chup lai; 6 anh khac da khop giao dien hien tai","status":"done","task":"U-12","ts":"2026-12-12T03:03:00Z"}
+{"agent":"claude-thread-hi4mw9","epoch":"1797044723","kind":"note","ts":"2026-12-12T03:05:23Z"}
+{"agent":"claude-thread-hi4mw9","epoch":"1797044731","kind":"note","msg":"alloc E183 — test de lai thu muc tam theo pid trong %TEMP% (issue #386)","ts":"2026-12-12T03:05:31Z"}
+{"agent":"claude-thread-hi4mw9","branch":"claude/project-thread-hi4mw9","epoch":"1797045951","kind":"branch-drop","ts":"2026-12-12T03:25:51Z"}
+{"agent":"claude-thread-hi4mw9","epoch":"1797045951","kind":"notify","msg":"[XONG] claude-thread-hi4mw9: PR #385 - U-12 anh go-tat/tu-dien-en chup lai (6 anh khac da khop), E183 (#386) 2 test xoa thu muc tam theo pid; xoa 3 nhanh da gop (c7ey4n, ntfvri, uwvcom). Chi anh tai lieu + ma test, khong phat hanh; gop vao ban sau 0.2.117.","to":"*","ts":"2026-12-12T03:25:51Z"}

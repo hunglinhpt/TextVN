@@ -295,7 +295,8 @@ mod tests {
         let doc = SettingsDoc::load(&p, DocKind::State);
         assert_eq!(doc.get_bool(STATE_KEY_VI), Some(false));
         assert_eq!(doc.get_bool(STATE_KEY_ASSIST), Some(false));
-        let _ = std::fs::remove_file(&p);
+        // E183: xoá cả thư mục theo pid, không để lại rác trong %TEMP% mỗi lần chạy test.
+        let _ = std::fs::remove_dir_all(p.parent().expect("thư mục tạm"));
     }
 
     #[test]

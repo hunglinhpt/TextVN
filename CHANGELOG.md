@@ -26,12 +26,14 @@ releases 0.2.96 and older keep their original technical format.*
 - Kiểm thử Linux trên openSUSE Leap 15.6 tắt các kho update của openSUSE trước khi cài gói, để CDN treo không làm job chạy tới hết giờ. (E181)
 - Các job CI trên runner Ubuntu bỏ kho `packages.microsoft.com` cài sẵn trước khi cập nhật apt; gate `apt-retry` kiểm điều này. (E182, #383)
 - Script kiểm thử E2E Linux nay in được nhật ký bộ gõ khi một bước đỏ (trước đây báo `textvn_log_tail: command not found`); gate `apt-retry` kiểm điều này. (E146)
+- Hai test (khay Windows, bộ gõ Wayland) không còn để lại thư mục rỗng trong thư mục tạm sau mỗi lần chạy. (E183, #386)
 
 ### For developers
 
 - Linux tests on openSUSE Leap 15.6 disable the openSUSE update repositories before installing packages, so a stalled CDN no longer runs the job into its time limit. (E181)
 - CI jobs on Ubuntu runners drop the preinstalled `packages.microsoft.com` repository before updating apt; the `apt-retry` gate checks this. (E182, #383)
 - Linux E2E test scripts now print the input method log when a step fails (it used to say `textvn_log_tail: command not found`); the `apt-retry` gate checks this. (E146)
+- Two tests (Windows tray, Wayland input method) no longer leave an empty folder in the temp directory after each run. (E183, #386)
 
 ## [0.2.117] — 2026-12-11
 

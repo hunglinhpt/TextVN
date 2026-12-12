@@ -99,6 +99,7 @@
 | E180 | project-common-errors | `gate:.github/workflows/deny-daily.yml` |
 | E181 | project-common-errors | `test:xtask/src/hygiene.rs::e181_zypper_dnf_need_timeout` · `gate:scripts/run-distro-container.sh` |
 | E182 | project-common-errors | `test:xtask/src/hygiene.rs::e182_ms_repo_am_thieu_go_nguon_bi_bat` · `gate:.github/workflows/ci-linux.yml` |
+| E183 | project-common-errors | `test:tray/src/ipc_server.rs::toggle_global_responds_with_authoritative_snapshot` · `test:adapters/linux-wayland-im/src/tray.rs::wl2_poll_state_ghi_doc_va_hap_thu` |
 | E170 | project-common-errors | `test:adapters/windows-tsf/src/compose.rs::e170_nhan_dien_o_chromium` · `test:adapters/windows-tsf/src/compose.rs::e170_quyet_dinh_hoan_enter_chromium_pnb` |
 | E173 | project-common-errors | `test:session/tests/pipeline.rs::e173_emoji_inline_reopen_imk_clear_and_wayland_disable` · `test:adapters/linux-wayland-im/tests/apply.rs::e173_wayland_caret_left_after_commit_and_open_browser` |
 | E174 | project-common-errors | `test:ffi/src/emoji_picker_abi.rs::e174_browser_reopen_after_pick_preserves_state_and_allows_second_pick` |
