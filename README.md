@@ -15,7 +15,7 @@ hay VNI như với UniKey. Ngoài ra TextVN còn tự nhận ra khi bạn gõ ti
 phím Tab, bắt lỗi chính tả và ngữ pháp ngay khi bạn ngừng tay, và chèn emoji khi bạn gõ dấu `:`.
 Mọi thứ chạy trên máy bạn. Không gửi gì lên mạng, không ghi lại chữ bạn gõ.
 
-Bản mới nhất: **[v0.2.117](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.117)** — Ctrl+Shift+F7 kiểm tra và sửa cả vùng bôi đen nay chạy được trên macOS và Linux Wayland; trên Linux chuột phải một tệp văn bản để kiểm tra cả tệp; gói Linux kéo theo từ điển tiếng Việt của hệ thống cho Trợ lý. Mọi tệp phát hành đều có chữ ký GPG và Sigstore.
+Bản mới nhất: **[v0.2.118](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.118)** — máy Windows không có quyền quản trị (máy công ty) gõ được ngay bằng bản giải nén: TextVN tự chuyển sang chế độ tương thích, máy có quyền quản trị được hỏi một lần để dùng TSF; Linux báo rõ khi tải nhầm gói khác loại CPU.
 
 ---
 
@@ -331,14 +331,14 @@ Hướng dẫn đầy đủ, kèm lệnh cho từng công cụ: [docs/enterprise
 ## Chất lượng đo được
 
 Mỗi bản phát hành được đo trên cùng một bộ câu kiểm thử. Bản nào làm tụt chỉ số thì không được phát
-hành. Ở bản 0.2.117: gợi ý giúp bớt **12,5 %** số phím (13,8 % với tiếng Việt, 9,9 % với tiếng Anh);
+hành. Ở bản 0.2.118: gợi ý giúp bớt **12,5 %** số phím (13,8 % với tiếng Việt, 9,9 % với tiếng Anh);
 **40,1 %** chữ mờ hiện ra là đúng; Trợ lý phát hiện **98,0 %** lỗi trong bộ lỗi mẫu và báo nhầm
 **0** câu đúng.
 
 <details>
 <summary>Bảng số liệu theo từng bản (sinh tự động bằng <code>cargo xtask quality-trend</code>)</summary>
 
-| KPI | 0.2.96 | 0.2.97 | 0.2.98 | 0.2.103 | 0.2.104 | 0.2.105 | 0.2.111 | 0.2.117 |
+| KPI | 0.2.96 | 0.2.97 | 0.2.98 | 0.2.103 | 0.2.104 | 0.2.105 | 0.2.111 | 0.2.118 |
 |---|---|---|---|---|---|---|---|---|
 | KSR tổng — % phím tiết kiệm / phím cơ sở (`rsi_saved_keys` / `rsi_baseline_keys`) | 7.3% | 7.3% · n/a (corpus đổi) | 7.3% · n/a (corpus đổi) | 7.3% · n/a (corpus đổi) | 12.5% ↑ | 12.5% · n/a (corpus đổi) | 12.5% · n/a (corpus đổi) | 12.5% → |
 | KSR tiếng Việt — % (`rsi_vi_saved` / `rsi_vi_baseline`) | 7.9% | 7.9% · n/a (corpus đổi) | 7.9% · n/a (corpus đổi) | 7.9% · n/a (corpus đổi) | 13.8% ↑ | 13.8% · n/a (corpus đổi) | 13.8% · n/a (corpus đổi) | 13.8% → |
@@ -348,7 +348,7 @@ hành. Ở bản 0.2.117: gợi ý giúp bớt **12,5 %** số phím (13,8 % v�
 | Chấp nhận gợi ý — đếm (Dream RSI `rsi_accepts`) | 395 | 395 · n/a (corpus đổi) | 395 · n/a (corpus đổi) | 395 · n/a (corpus đổi) | 549 ↑ | 549 · n/a (corpus đổi) | 549 · n/a (corpus đổi) | 549 → |
 | Trợ lý ngữ pháp — recall % (`assist_detected` / `assist_errors`) | 83.7% | 83.7% → | 83.7% → | 83.7% → | 98.0% ↑ | 98.0% → | 98.0% → | 98.0% → |
 | Trợ lý ngữ pháp — FP trên câu sạch (`assist_fp_hard`) | 0 | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → |
-| Mã lỗi đã sửa — đếm (`regression_codes`) | 231 | 256 ↑ | 263 ↑ | 284 ↑ | 289 ↑ | 293 ↑ | 315 ↑ | 328 ↑ |
+| Mã lỗi đã sửa — đếm (`regression_codes`) | 231 | 256 ↑ | 263 ↑ | 284 ↑ | 289 ↑ | 293 ↑ | 315 ↑ | 332 ↑ |
 | Nợ hồi quy — đếm (`regression_todo`) | 0 | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → |
 | Rò rỉ tập đánh giá — đếm (`eval_leak`) | 0 | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → |
 
@@ -356,7 +356,7 @@ Ghi chú: `↑` tốt hơn · `↓` xấu hơn · `→` ngang so với cột li�
 
 Lưu ý corpus: `eval_hash` khác giữa các bản liền nhau — các ô `n/a (corpus đổi)` không so được (corpus đánh giá mới = baseline mới cho Dream RSI).
 
-Ẩn 14 bản không khác biệt vượt trội (BIZ-4 — hàng % chênh < 1 điểm, hàng đếm chênh < 10%, FP/nợ/rò rỉ và corpus đánh giá không đổi; `cargo xtask quality-trend --all` để xem đủ): 0.2.99, 0.2.100, 0.2.101, 0.2.102, 0.2.106, 0.2.107, 0.2.108, 0.2.109, 0.2.110, 0.2.112, 0.2.113, 0.2.114, 0.2.115, 0.2.116. Mũi tên so với cột hiện liền trước.
+Ẩn 15 bản không khác biệt vượt trội (BIZ-4 — hàng % chênh < 1 điểm, hàng đếm chênh < 10%, FP/nợ/rò rỉ và corpus đánh giá không đổi; `cargo xtask quality-trend --all` để xem đủ): 0.2.99, 0.2.100, 0.2.101, 0.2.102, 0.2.106, 0.2.107, 0.2.108, 0.2.109, 0.2.110, 0.2.112, 0.2.113, 0.2.114, 0.2.115, 0.2.116, 0.2.117. Mũi tên so với cột hiện liền trước.
 
 </details>
 
@@ -380,6 +380,7 @@ Kết quả kiểm thử của từng bản: [build-release-report.md](docs/rele
 
 | Phiên bản | Có gì mới |
 |---|---|
+| [0.2.118](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.118) | Windows không có quyền quản trị (máy công ty): bản giải nén và bản cài cho tài khoản gõ được bằng chế độ tương thích (hook bàn phím); tài khoản có quyền quản trị được hỏi UAC một lần để chép bộ gõ vào Program Files và dùng TSF. Linux: tải nhầm gói khác loại CPU được báo `E_ARCH_MISMATCH` kèm tên gói đúng. |
 | [0.2.117](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.117) | Ctrl+Shift+F7 kiểm tra và sửa cả vùng bôi đen trên macOS và Linux Wayland, như Windows và Linux IBus/Fcitx5. Linux: chuột phải tệp văn bản để kiểm cả tệp, bản sửa lưu cạnh tệp gốc. Gói `.deb` đề xuất cài kèm `libenchant-2-2` và `hunspell-vi`, gói AUR thêm `enchant` để Trợ lý dùng từ điển hệ thống. |
 | [0.2.116](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.116) | Ứng dụng Electron/Chromium (Antigravity, Claude Desktop…) gửi tin ngay lần bấm Enter đầu tiên và giữ đúng AltGr; giảm độ trễ gõ phím trên Windows. Bảng emoji `:` mở lại bình thường sau `Esc`/`Enter`/`Tab`; chọn liên tiếp nhiều emoji trên macOS và Linux GTK; khôi phục bộ gõ sau mở khoá macOS bền hơn và bảo vệ lớp giao tiếp FFI/bộ cài trên cả 3 hệ điều hành. |
 | [0.2.115](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.115) | Mặc định và khoá của công ty hiện đúng trong Bảng điều khiển và áp cho cả ứng dụng trong hộp cát; trên Windows người dùng thường không thể tự vô hiệu chính sách. Kênh nội bộ giữa khay và bộ gõ bền hơn: ứng dụng treo không làm nghẽn việc báo tắt. |
@@ -475,7 +476,7 @@ whole phrases with the Tab key, flags spelling and grammar mistakes the moment y
 inserts emoji when you type a colon. Everything runs on your computer. Nothing is sent over the
 network and nothing you type is recorded.
 
-Latest release: **[v0.2.117](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.117)** — Ctrl+Shift+F7 now checks and fixes the whole selection on macOS and Linux Wayland too; on Linux, right-click a text file to check the whole file; Linux packages pull in the system Vietnamese dictionary for the Assistant. Every release file is signed with GPG and Sigstore.
+Latest release: **[v0.2.118](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.118)** — Windows PCs without administrator rights (company PCs) type right away with the portable build: TextVN switches to compatibility mode by itself, and administrator accounts get one prompt to use TSF; Linux clearly reports a package downloaded for the wrong CPU type.
 
 ---
 
@@ -809,14 +810,14 @@ Full guide with commands for each tool: [docs/enterprise-deployment.md](docs/ent
 ## Measured quality
 
 Every release is measured on the same set of test sentences, and a release that makes a number worse is
-not shipped. In 0.2.117: suggestions save **12.5%** of keystrokes (13.8% for Vietnamese, 9.9% for
+not shipped. In 0.2.118: suggestions save **12.5%** of keystrokes (13.8% for Vietnamese, 9.9% for
 English); **40.1%** of the ghost text shown is correct; the assistant catches **98.0%** of the sample
 mistakes and flags **0** correct sentences.
 
 <details>
 <summary>Per-release numbers (generated by <code>cargo xtask quality-trend</code>)</summary>
 
-| KPI | 0.2.96 | 0.2.97 | 0.2.98 | 0.2.103 | 0.2.104 | 0.2.105 | 0.2.111 | 0.2.117 |
+| KPI | 0.2.96 | 0.2.97 | 0.2.98 | 0.2.103 | 0.2.104 | 0.2.105 | 0.2.111 | 0.2.118 |
 |---|---|---|---|---|---|---|---|---|
 | Overall KSR — % keystrokes saved / baseline (`rsi_saved_keys` / `rsi_baseline_keys`) | 7.3% | 7.3% · n/a (corpus đổi) | 7.3% · n/a (corpus đổi) | 7.3% · n/a (corpus đổi) | 12.5% ↑ | 12.5% · n/a (corpus đổi) | 12.5% · n/a (corpus đổi) | 12.5% → |
 | Vietnamese KSR — % (`rsi_vi_saved` / `rsi_vi_baseline`) | 7.9% | 7.9% · n/a (corpus đổi) | 7.9% · n/a (corpus đổi) | 7.9% · n/a (corpus đổi) | 13.8% ↑ | 13.8% · n/a (corpus đổi) | 13.8% · n/a (corpus đổi) | 13.8% → |
@@ -826,7 +827,7 @@ mistakes and flags **0** correct sentences.
 | Suggestion accepts — count (Dream RSI `rsi_accepts`) | 395 | 395 · n/a (corpus đổi) | 395 · n/a (corpus đổi) | 395 · n/a (corpus đổi) | 549 ↑ | 549 · n/a (corpus đổi) | 549 · n/a (corpus đổi) | 549 → |
 | Grammar assistant — recall % (`assist_detected` / `assist_errors`) | 83.7% | 83.7% → | 83.7% → | 83.7% → | 98.0% ↑ | 98.0% → | 98.0% → | 98.0% → |
 | Grammar assistant — FP on clean sentences (`assist_fp_hard`) | 0 | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → |
-| Fixed error codes — count (`regression_codes`) | 231 | 256 ↑ | 263 ↑ | 284 ↑ | 289 ↑ | 293 ↑ | 315 ↑ | 328 ↑ |
+| Fixed error codes — count (`regression_codes`) | 231 | 256 ↑ | 263 ↑ | 284 ↑ | 289 ↑ | 293 ↑ | 315 ↑ | 332 ↑ |
 | Regression debt — count (`regression_todo`) | 0 | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → |
 | Eval-set leaks — count (`eval_leak`) | 0 | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → |
 
@@ -834,7 +835,7 @@ Note: `↑` better · `↓` worse · `→` flat vs the previous column (percent 
 
 Corpus note: `eval_hash` differs between adjacent releases — cells marked `n/a (corpus đổi)` are not comparable (a new eval corpus means a new Dream RSI baseline).
 
-Hidden 14 releases without an outstanding difference (BIZ-4 — percent rows changed < 1 point, count rows < 10%, FP/debt/leaks and eval corpus unchanged; `cargo xtask quality-trend --all` shows every release): 0.2.99, 0.2.100, 0.2.101, 0.2.102, 0.2.106, 0.2.107, 0.2.108, 0.2.109, 0.2.110, 0.2.112, 0.2.113, 0.2.114, 0.2.115, 0.2.116. Arrows compare with the previous shown column.
+Hidden 15 releases without an outstanding difference (BIZ-4 — percent rows changed < 1 point, count rows < 10%, FP/debt/leaks and eval corpus unchanged; `cargo xtask quality-trend --all` shows every release): 0.2.99, 0.2.100, 0.2.101, 0.2.102, 0.2.106, 0.2.107, 0.2.108, 0.2.109, 0.2.110, 0.2.112, 0.2.113, 0.2.114, 0.2.115, 0.2.116, 0.2.117. Arrows compare with the previous shown column.
 
 </details>
 
@@ -858,6 +859,7 @@ Test results for each release: [build-release-report.md](docs/release/build-rele
 
 | Version | What's new |
 |---|---|
+| [0.2.118](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.118) | Windows without administrator rights (company PCs): the portable build and the per-user installer type in compatibility mode (keyboard hook); administrator accounts get one UAC prompt to copy the input method to Program Files and use TSF. Linux: a package for the wrong CPU type is reported as `E_ARCH_MISMATCH` with the right package name. |
 | [0.2.117](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.117) | Ctrl+Shift+F7 checks and fixes the whole selection on macOS and Linux Wayland, like Windows and Linux IBus/Fcitx5. Linux: right-click a text file to check the whole file; the corrected copy is saved next to the original. The `.deb` package recommends `libenchant-2-2` and `hunspell-vi`, and the AUR package adds `enchant`, so the Assistant uses the system dictionary. |
 | [0.2.116](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.116) | Electron and Chromium desktop apps (Antigravity, Claude Desktop…) send messages on the first Enter press and preserve AltGr; Windows typing hot-path latency is reduced. The inline `:` emoji popup reopens cleanly after `Esc`/`Enter`/`Tab`; multi-pick works on macOS and Linux GTK; macOS unlock input restoration, CLI profile switching, FFI boundary guards and installer path handling are hardened across all 3 operating systems. |
 | [0.2.115](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.115) | Company defaults and locks show correctly in the Control Panel and apply to sandboxed apps too; on Windows an ordinary user can no longer switch the policy off. The internal channel between the tray and the input method is sturdier: a frozen app no longer holds up the shutdown notice. |

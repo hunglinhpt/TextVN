@@ -1,3 +1,11 @@
+textvn (0.2.118-0ppa1) noble; urgency=medium
+
+  * Windows khong quyen quan tri: tu go bang hook (textvn-hook.exe); co quyen
+    quan tri thi hoi UAC mot lan, chep bo go vao Program Files (E184).
+  * Linux: goi sai kien truc CPU bao E_ARCH_MISMATCH va ten goi dung (E185).
+
+ -- Bui Hung Linh <hunglinhpt@users.noreply.github.com>  Sat, 12 Dec 2026 13:00:00 +0700
+
 textvn (0.2.117-0ppa1) noble; urgency=medium
 
   * Ctrl+Shift+F7 kiem tra va sua ca vung boi den tren macOS IMK va Linux

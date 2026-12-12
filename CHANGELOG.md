@@ -21,23 +21,34 @@ releases 0.2.96 and older keep their original technical format.*
 
 ## [Unreleased]
 
+## [0.2.118] — 2026-12-12
+
+Máy Windows không có quyền quản trị (máy công ty) nay gõ được tiếng Việt bằng bản giải nén hoặc bản cài cho tài khoản; trên Linux, tải nhầm gói khác loại CPU được báo rõ và chỉ đúng gói cần tải.
+
 ### Sửa lỗi
 
 - Windows, tài khoản không có quyền quản trị (máy công ty): bản giải nén và bản cài cho tài khoản nay gõ được. Windows chỉ nạp bộ gõ TSF đã đăng ký cho cả máy, việc này cần quyền quản trị, nên trước đây TextVN báo "Đăng ký hoàn tất" mà không gõ được chữ nào. Nay khi Windows không nhận TSF: tài khoản không có quyền quản trị được TextVN tự chuyển sang chế độ tương thích (hook bàn phím `textvn-hook.exe`, giống UniKey); tài khoản có quyền quản trị được hỏi UAC một lần, TextVN chép bộ gõ vào `C:\Program Files\TextVN-PortableTSF` rồi dùng TSF (bấm Cancel thì dùng chế độ tương thích). `uninstall.ps1` gỡ cả bản chép này. Bản Windows x64 vì vậy kèm lại `textvn-hook.exe`; bản ARM64 và bản Store vẫn chỉ dùng TSF. (E184, #387)
+- Windows: khi TextVN không phải bộ gõ đang chọn (hoặc đang gõ bằng chế độ tương thích), bấm Ctrl+Shift lần đầu ngay sau khi gõ chữ nay đổi được chế độ; trước đây lần bấm đầu bị bỏ qua. (E184)
 - Linux: tải nhầm gói (ví dụ gói `linux-aarch64` trên máy `x86_64`, hay gặp trên máy chủ EC2) thì `./install.sh` báo `E_ARCH_MISMATCH` và ghi đúng tên gói cần tải, thay vì báo nhầm thành lỗi thư viện glibc và khuyên dựng từ mã nguồn. Hướng dẫn thêm cách xem loại máy bằng `uname -m`. (E185, #388)
 
 ### Dành cho người phát triển
 
 - CI Windows có thêm hai kịch bản: chạy bản giải nén bằng một tài khoản thường tạm (không quyền quản trị), vì runner luôn chạy quyền quản trị nên trước đây luồng này chưa từng được kiểm; và gõ chữ thật qua `textvn-hook.exe` khi không có TSF. Hook đọc cờ `TEXTVN_HOOK_E2E_ACCEPT_INJECTED` (chỉ dùng cho CI) để phím của script test được xử lý; phím do chính TextVN gửi vẫn luôn bị bỏ qua. (E184)
-
 - Kiểm thử Linux trên openSUSE Leap 15.6 tắt các kho update của openSUSE trước khi cài gói, để CDN treo không làm job chạy tới hết giờ. (E181)
 - Các job CI trên runner Ubuntu bỏ kho `packages.microsoft.com` cài sẵn trước khi cập nhật apt; gate `apt-retry` kiểm điều này. (E182, #383)
 - Script kiểm thử E2E Linux nay in được nhật ký bộ gõ khi một bước đỏ (trước đây báo `textvn_log_tail: command not found`); gate `apt-retry` kiểm điều này. (E146)
 - Hai test (khay Windows, bộ gõ Wayland) không còn để lại thư mục rỗng trong thư mục tạm sau mỗi lần chạy. (E183, #386)
 
+Chất lượng: tiết kiệm 12,5 % số phím, 40,1 % chữ mờ đúng, Trợ lý phát hiện 98,0 % lỗi mẫu và 0 báo nhầm — không chỉ số nào tụt.
+
+**English**
+
+Windows PCs without administrator rights (company PCs) can now type Vietnamese with the portable build or the per-user installer; on Linux, downloading a package for the wrong CPU type is reported clearly with the exact package to download.
+
 ### Fixed
 
 - Windows, accounts without administrator rights (company PCs): the portable build and the per-user installer now type. Windows only loads TSF input methods registered for the whole machine, which needs administrator rights, so TextVN used to report "Registration complete" and then type nothing. Now, when Windows refuses TSF: accounts without administrator rights are switched to compatibility mode automatically (keyboard hook `textvn-hook.exe`, like UniKey); administrator accounts get one UAC prompt, TextVN copies the input method to `C:\Program Files\TextVN-PortableTSF` and uses TSF (Cancel uses compatibility mode). `uninstall.ps1` removes that copy too. The Windows x64 build therefore ships `textvn-hook.exe` again; the ARM64 and Store builds stay TSF-only. (E184, #387)
+- Windows: when TextVN is not the selected input method (or is typing in compatibility mode), the first Ctrl+Shift press right after typing now switches the mode; the first press used to be ignored. (E184)
 - Linux: downloading the wrong package (for example `linux-aarch64` on an `x86_64` machine, common on EC2 servers) now makes `./install.sh` report `E_ARCH_MISMATCH` with the exact package to download, instead of a misleading glibc error and advice to build from source. The guide adds how to check the machine type with `uname -m`. (E185, #388)
 
 ### For developers
@@ -47,6 +58,8 @@ releases 0.2.96 and older keep their original technical format.*
 - CI jobs on Ubuntu runners drop the preinstalled `packages.microsoft.com` repository before updating apt; the `apt-retry` gate checks this. (E182, #383)
 - Linux E2E test scripts now print the input method log when a step fails (it used to say `textvn_log_tail: command not found`); the `apt-retry` gate checks this. (E146)
 - Two tests (Windows tray, Wayland input method) no longer leave an empty folder in the temp directory after each run. (E183, #386)
+
+Quality: 12.5% of keystrokes saved, 40.1% of ghost text correct, the Assistant catches 98.0% of sample mistakes with 0 false alarms — no KPI regressed.
 
 ## [0.2.117] — 2026-12-11
 
@@ -5606,7 +5619,8 @@ git tag -a v0.1.0 -m "Release 0.1.0"
 git push origin v0.1.0
 ```
 
-[Unreleased]: https://github.com/hunglinhpt/TextVN/compare/v0.2.117...HEAD
+[Unreleased]: https://github.com/hunglinhpt/TextVN/compare/v0.2.118...HEAD
+[0.2.118]: https://github.com/hunglinhpt/TextVN/compare/v0.2.117...v0.2.118
 [0.2.117]: https://github.com/hunglinhpt/TextVN/compare/v0.2.116...v0.2.117
 [0.2.116]: https://github.com/hunglinhpt/TextVN/compare/v0.2.115...v0.2.116
 [0.2.115]: https://github.com/hunglinhpt/TextVN/compare/v0.2.114...v0.2.115
