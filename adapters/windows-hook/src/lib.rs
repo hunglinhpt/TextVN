@@ -6,6 +6,9 @@
 //! injected, chord, owner khác hook) đều trả `Pass`; không thể vô tình nuốt
 //! phím khi UIA/IPC đang chậm hoặc tray đã chết.
 
+/// HK-01..HK-07: nghiệp vụ bắt buộc của chế độ hook — một nguồn ở `textvn-session` (G22).
+pub use textvn_session::hook_rules as rules;
+
 use std::time::Duration;
 
 use textvn_appdb::{AppDb, EngineOwner};

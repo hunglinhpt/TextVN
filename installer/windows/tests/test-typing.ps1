@@ -149,12 +149,59 @@ public static class TvKeys {
             if (c == ',') { Tap(0xBC); continue; }
             if (c == '.') { Tap(0xBE); continue; }
             if (c == '^') { Tap(0x24); continue; }  // Home
+            if (c == '<') { Tap(0x08); continue; }  // Backspace (HK-10)
+            if (c == '{') { Tap(0x25); continue; }  // Left (HK-10)
+            if (c == '\'') { Tap(0xDE); continue; } // VK_OEM_7: dead key o US-International (HK-06)
             ushort vk = (ushort)char.ToUpperInvariant(c);
             bool shift = char.IsUpper(c) != caps && char.IsLetter(c);
             if (shift) Down(0x10);
             Tap(vk);
             if (shift) Up(0x10);
         }
+    }
+
+    // HK-09: go ca chuoi trong MOT lan SendInput (khong nghi giua cac phim) - nhanh hon
+    // moi nguoi go that; hook phai giu dung thu tu khi dang tu bom phim thay chu.
+    public static void TypeBurst(string s) {
+        var list = new System.Collections.Generic.List<INPUT>();
+        foreach (char c in s) {
+            ushort vk = c == ' ' ? (ushort)0x20 : (ushort)char.ToUpperInvariant(c);
+            bool shift = char.IsUpper(c);
+            if (shift) list.Add(Key(0x10, false));
+            list.Add(Key(vk, false));
+            list.Add(Key(vk, true));
+            if (shift) list.Add(Key(0x10, true));
+        }
+        var arr = list.ToArray();
+        if (SendInput((uint)arr.Length, arr, Marshal.SizeOf(typeof(INPUT))) != arr.Length)
+            throw new InvalidOperationException("SendInput burst failed");
+        Thread.Sleep(100);
+    }
+
+    [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr h, ref POINT p);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowTextW(IntPtr h, StringBuilder s, int n);
+
+    // HK-01: click chuot trai THAT (SendInput) tai toa do client cua cua so h.
+    public static void ClickClient(IntPtr h, int x, int y) {
+        var p = new POINT { X = x, Y = y };
+        if (!ClientToScreen(h, ref p)) throw new InvalidOperationException("ClientToScreen failed");
+        int vx = GetSystemMetrics(76), vy = GetSystemMetrics(77);
+        int vw = GetSystemMetrics(78), vh = GetSystemMetrics(79);
+        if (vw <= 0 || vh <= 0) { vx = 0; vy = 0; vw = GetSystemMetrics(0); vh = GetSystemMetrics(1); }
+        int ax = (int)((long)(p.X - vx) * 65535 / (vw - 1));
+        int ay = (int)((long)(p.Y - vy) * 65535 / (vh - 1));
+        var seq = new[] { new INPUT { type = 0 }, new INPUT { type = 0 }, new INPUT { type = 0 } };
+        seq[0].mi = new MOUSEINPUT { dx = ax, dy = ay, dwFlags = 0x0001 | 0x4000 | 0x8000 /*MOVE|ABSOLUTE|VIRTUALDESK*/ };
+        seq[1].mi = new MOUSEINPUT { dwFlags = 0x0002 };
+        seq[2].mi = new MOUSEINPUT { dwFlags = 0x0004 };
+        if (SendInput(3, seq, Marshal.SizeOf(typeof(INPUT))) != 3) throw new InvalidOperationException("SendInput click failed");
+        Thread.Sleep(200);
+    }
+
+    public static string Title(IntPtr h) {
+        var sb = new StringBuilder(600);
+        GetWindowTextW(h, sb, 600);
+        return sb.ToString();
     }
 
     // Ctrl+Shift nhan roi nha (phim chuyen kieu UniKey).
@@ -578,6 +625,182 @@ foreach ($a in $apps) {
     }
     Stop-Process -Id $app.Proc.Id -Force -ErrorAction SilentlyContinue
     $script:ownedEditor = $null
+}
+
+# ---------------------------------------------------------------------------
+# HK-01..HK-10 (E186..E192): ma tran loi kinh dien cua bo go dung hook (UniKey/EVKey/OpenKey) - chi
+# che do -Hook. Phan tich + DFMEA/DRBFM: docs/release/HOOK-0.2.118-DFMEA-DRBFM.md.
+# Moi ca co doi chung duong (positive) va ca bien; ca am (negative) chung minh hook KHONG can thiep.
+if ($Hook) {
+    $editorExe = @($ExtraApps -split ';' | Where-Object { $_ -and $_.Trim() -match 'e2e-editor-x64' } | Select-Object -First 1)
+    if (-not $editorExe) { throw 'HK: -Hook can e2e-editor-x64.exe (TEXTVN_E2E_EXTRA_EDITORS) cho ma tran hook' }
+    $editorExe = (Resolve-Path $editorExe[0].Trim()).Path
+
+    function Open-Editor([string]$mode, [string]$launcher) {
+        $before = @(Get-Process -Name 'e2e-editor-x64' -ErrorAction SilentlyContinue | ForEach-Object { $_.Id })
+        if ($launcher -eq 'medium') {
+            # HK-04: tien trinh integrity THAP hon (runas /trustlevel:0x20000 = nguoi dung thuong).
+            Start-Process -FilePath 'runas.exe' -ArgumentList @('/trustlevel:0x20000', "`"$editorExe $mode`"") -WindowStyle Hidden | Out-Null
+        } elseif ($mode) {
+            Start-Process -FilePath $editorExe -ArgumentList $mode | Out-Null
+        } else {
+            Start-Process -FilePath $editorExe | Out-Null
+        }
+        for ($i = 0; $i -lt 60; $i++) {
+            Start-Sleep -Milliseconds 250
+            $q = Get-Process -Name 'e2e-editor-x64' -ErrorAction SilentlyContinue |
+                Where-Object { $before -notcontains $_.Id -and $_.MainWindowHandle -ne [IntPtr]::Zero } |
+                Select-Object -First 1
+            if ($q) {
+                $edit = [TvKeys]::EditOf($q.MainWindowHandle)
+                if ($edit -ne [IntPtr]::Zero) {
+                    $script:ownedEditor = $q
+                    $app = @{ Name = "hk-$mode$launcher"; Proc = $q; Main = $q.MainWindowHandle; Edit = $edit }
+                    Ensure-Focus $app
+                    Clear-Verified $app
+                    return $app
+                }
+            }
+        }
+        throw "HK: khong mo duoc e2e-editor che do '$mode' ($launcher)"
+    }
+    function Close-Editor($app) {
+        Stop-Process -Id $app.Proc.Id -Force -ErrorAction SilentlyContinue
+        $script:ownedEditor = $null
+        Start-Sleep -Milliseconds 300
+    }
+    function Record([bool]$ok, [string]$name, [string]$detail) {
+        $line = if ($ok) { "PASS [hook] $name" } else { "FAIL [hook] $name`: $detail" }
+        if (-not $ok) { $script:fail++ }
+        Write-Host $line
+        $script:results.Add($line)
+    }
+    function Poll-Text($app, [scriptblock]$ok) {
+        $got = ''
+        for ($i = 0; $i -lt 20; $i++) {
+            Start-Sleep -Milliseconds 200
+            $got = Norm ([TvKeys]::Text($app.Edit))
+            if (& $ok $got) { return $got }
+        }
+        return $got
+    }
+
+    # --- [E186] HK-01 click chuot giua tu (ca am cua loi cu: Backspace xoa nham cho moi) ---
+    $app = Open-Editor '' ''
+    [TvKeys]::Type('vieet ')
+    Check $app 'HK-01 doi chung: vieet -> viet co mu (khong click)' (U 'vi\u00eat ')
+    [TvKeys]::Type('ab vie')
+    [TvKeys]::ClickClient($app.Edit, 2, 4)   # dau dong: con tro nhay ve dau
+    [TvKeys]::Type('e')
+    $base = 'ab vie'
+    $got = Poll-Text $app { param($t) $t.Length -eq 7 }
+    $okClick = $false
+    for ($k = 0; $k -lt $got.Length; $k++) { if ($got[$k] -eq 'e' -and $got.Remove($k, 1) -ceq $base) { $okClick = $true } }
+    Record $okClick 'HK-01 click chuot giua tu -> chu sau click la chu moi, khong xoa nham' "got [$(Codes $got)]"
+    Clear-Verified $app
+    # Bien: click roi go tiep mot tu day du o cho moi van co dau.
+    [TvKeys]::Type('ab')
+    [TvKeys]::ClickClient($app.Edit, 2, 4)
+    [TvKeys]::Type('dduocj ')
+    $got = Poll-Text $app { param($t) $t -ceq ((U '\u0111\u01b0\u1ee3c ') + 'ab') }
+    Record ($got -ceq ((U '\u0111\u01b0\u1ee3c ') + 'ab')) 'HK-01 bien: click ve dau dong roi go tu moi' "got [$(Codes $got)]"
+    Clear-Verified $app
+
+    # --- HK-10 Backspace / mui ten giua tu (engine) ---
+    [TvKeys]::Type('vieet<j ')
+    Check $app 'HK-10 Backspace giua tu: vieet BS j -> vie nang' (U 'vi\u1ec7 ')
+    [TvKeys]::Type('vie{e ')
+    Check $app 'HK-10 mui ten trai giua tu: khong bien doi o vi tri moi' 'vie e'
+
+    # --- HK-09 go don dap (mot lan SendInput) ---
+    [TvKeys]::TypeBurst('dduocj Vieetj Nam ')
+    Check $app 'HK-09 go nhanh lien mot lan SendInput giu dung thu tu' (U '\u0111\u01b0\u1ee3c Vi\u1ec7t Nam ')
+
+    # --- [E188] HK-03 Windows go hook am tham -> tu cai lai ---
+    $drop = [System.Threading.EventWaitHandle]::OpenExisting('Local\TextVNHookE2EDropHooks')
+    [void]$drop.Set()
+    Start-Sleep -Milliseconds 1200          # watchdog 500 ms go hook ban phim (gia lap Windows)
+    Ensure-Focus $app
+    [TvKeys]::Type('dd')
+    Check $app 'HK-03 doi chung: hook bi go -> phim di nguyen (gia lap co tac dung)' 'dd'
+    Start-Sleep -Milliseconds 3000          # >= 1 s yen + 500 ms nhip watchdog
+    Ensure-Focus $app
+    [TvKeys]::Type('dduocj ')
+    Check $app 'HK-03 tu cai lai hook sau khi Windows go' (U '\u0111\u01b0\u1ee3c ')
+    $drop.Dispose()
+    Close-Editor $app
+
+    # --- [E192] HK-07 chu khong bien doi giu VK that (game, phim tat mot chu) ---
+    $app = Open-Editor 'vkprobe' ''
+    [TvKeys]::Type('hello ')
+    Check $app 'HK-07 hello van ra hello' 'hello '
+    $t = [TvKeys]::Title($app.Main)
+    Record ($t -ceq 'pkt=0') 'HK-07 chu khong bien doi den app bang VK that (0 VK_PACKET)' "title [$t]"
+    [TvKeys]::Type('as ')
+    Check $app 'HK-07 doi chung: chu bien doi van ra dau' (U '\u00e1 ')
+    Close-Editor $app
+
+    # --- [E187] HK-02 o tu hoan tat (thanh dia chi Chrome/Edge, Excel, Run) ---
+    $app = Open-Editor 'autocomplete' ''
+    [TvKeys]::Type('d')
+    $g = Poll-Text $app { param($t) $t -ceq 'dropbox.com' }
+    Record ($g -ceq 'dropbox.com') 'HK-02 doi chung: o tu hoan tat that su goi y' "got [$(Codes $g)]"
+    [TvKeys]::Type('duowngf ')
+    Check $app 'HK-02 dd khi dang co goi y boi den -> d gach (khong ra dd/d+d gach)' (U '\u0111\u01b0\u1eddng ')
+    [TvKeys]::Type('vieetj')
+    Check $app 'HK-02 goi y giua tu (vie -> viet.vn) van ra viet nang' (U 'vi\u1ec7t')
+    [TvKeys]::Type('hello')
+    Check $app 'HK-02 am: chu khong bien doi khong bi chen ky tu dem' 'hello'
+    Close-Editor $app
+
+    # --- HK-08 o mat khau: hook khong bao gio bien doi ---
+    $app = Open-Editor 'password' ''
+    [TvKeys]::Type('dduocj ')
+    $t = ''
+    for ($i = 0; $i -lt 20 -and $t -cne 'TVN[dduocj ]'; $i++) { Start-Sleep -Milliseconds 200; $t = [TvKeys]::Title($app.Main) }
+    Record ($t -ceq 'TVN[dduocj ]') 'HK-08 o mat khau: phim di nguyen, khong dau' "title [$t]"
+    Close-Editor $app
+
+    # --- [E191] HK-06 dead key US-International ---
+    $app = Open-Editor 'usintl' ''
+    Write-Host "HK-06 editor: $([TvKeys]::Title($app.Main))"
+    [TvKeys]::Type("'e vieetj ")
+    Check $app 'HK-06 dead key: apostrophe + e -> e sac (layout), roi go Viet binh thuong' ((U '\u00e9 vi\u1ec7t '))
+    Close-Editor $app
+
+    # --- [E189] HK-04 integrity: dich THAP hon hook -> van go duoc (khong chan nham) ---
+    $app = Open-Editor '' 'medium'
+    [TvKeys]::Type('dduocj ')
+    Check $app 'HK-04 app integrity thap hon hook van go tieng Viet' (U '\u0111\u01b0\u1ee3c ')
+    Close-Editor $app
+
+    # --- HK-04 integrity: hook quyen thuong, app quyen cao -> phim di nguyen, khong mat chu ---
+    $hiIl = (whoami /groups) -match 'S-1-16-12288'
+    if ($hiIl) {
+        Stop-Process -Id $script:ownedHook.Id -Force -ErrorAction SilentlyContinue
+        Start-Sleep -Milliseconds 500
+        Start-Process -FilePath 'runas.exe' -ArgumentList @('/trustlevel:0x20000', "`"$hookExe`"") -WindowStyle Hidden | Out-Null
+        $medHook = $null
+        for ($i = 0; $i -lt 20 -and -not $medHook; $i++) {
+            Start-Sleep -Milliseconds 250
+            $medHook = Get-Process -Name 'textvn-hook' -ErrorAction SilentlyContinue | Select-Object -First 1
+        }
+        if (-not $medHook) { throw 'HK-04: khong chay duoc textvn-hook o integrity thuong' }
+        $script:ownedHook = $medHook
+        Start-Sleep -Seconds 2
+        # Doi chung: hook thuong + app thuong -> co dau (chung minh hook thuong nhan phim test).
+        $app = Open-Editor '' 'medium'
+        [TvKeys]::Type('dduocj ')
+        Check $app 'HK-04 doi chung: hook thuong + app thuong go co dau' (U '\u0111\u01b0\u1ee3c ')
+        Close-Editor $app
+        # Ca chinh: app quyen cao (khoi chay tu tien trinh test elevated).
+        $app = Open-Editor '' ''
+        [TvKeys]::Type('dduocj Vieetj ')
+        Check $app 'HK-04 app quyen quan tri: phim di nguyen du, khong mat/khong rac' 'dduocj Vieetj '
+        Close-Editor $app
+    } else {
+        Write-Host '::warning title=HK-04::tien trinh test khong elevated - bo ca hook-thuong/app-quyen-cao'
+    }
 }
 
 if ($script:fail -gt 0) {

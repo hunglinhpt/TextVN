@@ -365,6 +365,7 @@ dependencies = [
  "textvn-ffi",
  "textvn-field-detect",
  "textvn-ipc",
+ "textvn-session",
  "textvn-strategy",
  "windows",
  "windows-core",

@@ -29,11 +29,19 @@ Máy Windows không có quyền quản trị (máy công ty) nay gõ được ti
 
 - Windows, tài khoản không có quyền quản trị (máy công ty): bản giải nén và bản cài cho tài khoản nay gõ được. Windows chỉ nạp bộ gõ TSF đã đăng ký cho cả máy, việc này cần quyền quản trị, nên trước đây TextVN báo "Đăng ký hoàn tất" mà không gõ được chữ nào. Nay khi Windows không nhận TSF: tài khoản không có quyền quản trị được TextVN tự chuyển sang chế độ tương thích (hook bàn phím `textvn-hook.exe`, giống UniKey); tài khoản có quyền quản trị được hỏi UAC một lần, TextVN chép bộ gõ vào `C:\Program Files\TextVN-PortableTSF` rồi dùng TSF (bấm Cancel thì dùng chế độ tương thích). `uninstall.ps1` gỡ cả bản chép này. Bản Windows x64 vì vậy kèm lại `textvn-hook.exe`; bản ARM64 và bản Store vẫn chỉ dùng TSF. (E184, #387)
 - Windows: khi TextVN không phải bộ gõ đang chọn (hoặc đang gõ bằng chế độ tương thích), bấm Ctrl+Shift lần đầu ngay sau khi gõ chữ nay đổi được chế độ; trước đây lần bấm đầu bị bỏ qua. (E184)
+- Windows, chế độ tương thích (hook bàn phím): sửa các lỗi quen thuộc của bộ gõ dùng hook, mỗi lỗi có kiểm thử gõ thật trên Windows CI:
+  - Gõ dở một từ rồi click chuột sang chỗ khác: chữ gõ tiếp là chữ mới, không còn xoá nhầm chữ ở chỗ vừa click. Khoá máy hoặc hộp UAC giữa chừng cũng vậy. (E186, #391; E190, #395)
+  - Thanh địa chỉ Chrome/Edge, ô Excel, hộp Run đang hiện gợi ý bôi đen: gõ `dd` ra `đ`, không còn ra `dđ`. (E187, #392)
+  - Windows tự gỡ hook khi máy quá chậm: TextVN tự cài lại sau khoảng một giây khi bạn gõ tiếp, không còn "tự nhiên mất dấu" tới lúc khởi động lại. (E188, #393)
+  - App chạy quyền quản trị (Windows không cho app thường gửi phím vào đó): phím đi nguyên văn, gõ không dấu nhưng không mất chữ. (E189, #394)
+  - Bàn phím có phím chết (US-International, tiếng Pháp…): `'` rồi `e` ra `é` như bình thường. (E191, #396)
+  - Chữ không cần thêm dấu tới app bằng đúng phím bạn bấm: game nhận W/A/S/D, phím tắt một chữ (Gmail, Photoshop) chạy bình thường. Chỉ khi bàn phím tiếng Việt của Windows cũng đang bật, TextVN mới gửi chữ dạng Unicode để hai bộ gõ không giành phím. (E192, #397)
 - Linux: tải nhầm gói (ví dụ gói `linux-aarch64` trên máy `x86_64`, hay gặp trên máy chủ EC2) thì `./install.sh` báo `E_ARCH_MISMATCH` và ghi đúng tên gói cần tải, thay vì báo nhầm thành lỗi thư viện glibc và khuyên dựng từ mã nguồn. Hướng dẫn thêm cách xem loại máy bằng `uname -m`. (E185, #388)
 
 ### Dành cho người phát triển
 
 - CI Windows có thêm hai kịch bản: chạy bản giải nén bằng một tài khoản thường tạm (không quyền quản trị), vì runner luôn chạy quyền quản trị nên trước đây luồng này chưa từng được kiểm; và gõ chữ thật qua `textvn-hook.exe` khi không có TSF. Hook đọc cờ `TEXTVN_HOOK_E2E_ACCEPT_INJECTED` (chỉ dùng cho CI) để phím của script test được xử lý; phím do chính TextVN gửi vẫn luôn bị bỏ qua. (E184)
+- Chế độ hook có bộ nghiệp vụ bắt buộc HK-01..HK-07 (`session/src/hook_rules.rs`, test positive/negative/boundary) và ma trận gõ thật trong `test-typing.ps1 -Hook`: click chuột, ô gợi ý tự hoàn tất, giả lập Windows gỡ hook, ô mật khẩu, phím chết US-International, app integrity thấp/cao hơn, gõ dồn một lần, Backspace và mũi tên giữa từ. `tools/win/e2e-editor.c` có thêm các chế độ `autocomplete`, `password`, `usintl`, `vkprobe`. Phân tích 5 Why + 1 How, DFMEA, DRBFM: `docs/release/HOOK-0.2.118-DFMEA-DRBFM.md`. (E186–E192)
 - Kiểm thử Linux trên openSUSE Leap 15.6 tắt các kho update của openSUSE trước khi cài gói, để CDN treo không làm job chạy tới hết giờ. (E181)
 - Các job CI trên runner Ubuntu bỏ kho `packages.microsoft.com` cài sẵn trước khi cập nhật apt; gate `apt-retry` kiểm điều này. (E182, #383)
 - Script kiểm thử E2E Linux nay in được nhật ký bộ gõ khi một bước đỏ (trước đây báo `textvn_log_tail: command not found`); gate `apt-retry` kiểm điều này. (E146)
@@ -49,11 +57,19 @@ Windows PCs without administrator rights (company PCs) can now type Vietnamese w
 
 - Windows, accounts without administrator rights (company PCs): the portable build and the per-user installer now type. Windows only loads TSF input methods registered for the whole machine, which needs administrator rights, so TextVN used to report "Registration complete" and then type nothing. Now, when Windows refuses TSF: accounts without administrator rights are switched to compatibility mode automatically (keyboard hook `textvn-hook.exe`, like UniKey); administrator accounts get one UAC prompt, TextVN copies the input method to `C:\Program Files\TextVN-PortableTSF` and uses TSF (Cancel uses compatibility mode). `uninstall.ps1` removes that copy too. The Windows x64 build therefore ships `textvn-hook.exe` again; the ARM64 and Store builds stay TSF-only. (E184, #387)
 - Windows: when TextVN is not the selected input method (or is typing in compatibility mode), the first Ctrl+Shift press right after typing now switches the mode; the first press used to be ignored. (E184)
+- Windows, compatibility mode (keyboard hook): fixes the well-known bugs of hook-based input methods, each with a real typing test on Windows CI:
+  - Typing half a word, then clicking somewhere else: the next keys start a new word instead of deleting text where you clicked. Same after locking the PC or a UAC prompt. (E186, #391; E190, #395)
+  - Chrome/Edge address bar, Excel cells and the Run box showing a highlighted suggestion: `dd` gives `đ`, no longer `dđ`. (E187, #392)
+  - Windows removing the hook when the PC is too slow: TextVN reinstalls it about a second after you type again, instead of accents "suddenly disappearing" until a restart. (E188, #393)
+  - Apps running as administrator (Windows blocks normal apps from sending keys there): keys go through as typed, without accents but never lost. (E189, #394)
+  - Keyboards with dead keys (US-International, French…): `'` then `e` gives `é` as usual. (E191, #396)
+  - Letters that need no accent reach the app as the key you pressed: games get W/A/S/D and single-letter shortcuts (Gmail, Photoshop) work. Only when the Windows Vietnamese keyboard is also on does TextVN send letters as Unicode so the two input methods do not fight over keys. (E192, #397)
 - Linux: downloading the wrong package (for example `linux-aarch64` on an `x86_64` machine, common on EC2 servers) now makes `./install.sh` report `E_ARCH_MISMATCH` with the exact package to download, instead of a misleading glibc error and advice to build from source. The guide adds how to check the machine type with `uname -m`. (E185, #388)
 
 ### For developers
 
 - Windows CI adds two scenarios: running the portable build as a temporary standard account (no administrator rights), since runners always run elevated and this path was never tested before; and typing real text through `textvn-hook.exe` with no TSF. The hook reads the CI-only flag `TEXTVN_HOOK_E2E_ACCEPT_INJECTED` so the test script's keys are processed; keys TextVN sends itself are still always ignored. (E184)
+- Hook mode gets mandatory business rules HK-01..HK-07 (`session/src/hook_rules.rs`, positive/negative/boundary tests) and a real typing matrix in `test-typing.ps1 -Hook`: mouse clicks, autocomplete boxes, simulated hook removal by Windows, password fields, US-International dead keys, lower/higher integrity apps, one-shot bursts, Backspace and arrows mid-word. `tools/win/e2e-editor.c` gains `autocomplete`, `password`, `usintl` and `vkprobe` modes. 5 Why + 1 How, DFMEA and DRBFM: `docs/release/HOOK-0.2.118-DFMEA-DRBFM.md`. (E186–E192)
 - Linux tests on openSUSE Leap 15.6 disable the openSUSE update repositories before installing packages, so a stalled CDN no longer runs the job into its time limit. (E181)
 - CI jobs on Ubuntu runners drop the preinstalled `packages.microsoft.com` repository before updating apt; the `apt-retry` gate checks this. (E182, #383)
 - Linux E2E test scripts now print the input method log when a step fails (it used to say `textvn_log_tail: command not found`); the `apt-retry` gate checks this. (E146)
