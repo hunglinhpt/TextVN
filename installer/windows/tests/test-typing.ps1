@@ -757,8 +757,9 @@ if ($Hook) {
 
     # --- [E186] HK-01 click chuot giua tu (ca am cua loi cu: Backspace xoa nham cho moi) ---
     $app = Open-Editor '' ''
-    [TvKeys]::Type('vieet ')
-    Check $app 'HK-01 doi chung: vieet -> viet co mu (khong click)' (U 'vi\u00eat ')
+    # (vieet + Space ra lai 'vieet': engine tra nguyen van tu khong phai tieng Viet - dung chuan.)
+    [TvKeys]::Type('vieetj ')
+    Check $app 'HK-01 doi chung: vieetj -> Viet nang (khong click)' (U 'vi\u1ec7t ')
     [TvKeys]::Type('ab vie')
     [TvKeys]::ClickClient($app.Edit, 2, 4)   # dau dong: con tro nhay ve dau
     [TvKeys]::Type('e')
