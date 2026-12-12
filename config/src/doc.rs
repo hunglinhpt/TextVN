@@ -587,6 +587,51 @@ fn create_private_dir(dir: &Path) -> std::io::Result<()> {
     }
 }
 
+/// E196: số lần đọc-gộp-ghi lại tối đa khi tệp bị tiến trình khác ghi chen giữa.
+pub const CAS_ATTEMPTS: usize = 3;
+
+/// Dấu vết tệp để phát hiện ghi chen: kích thước, mtime, inode (rename nguyên tử đổi inode).
+fn file_stamp(path: &Path) -> std::io::Result<(u64, Option<std::time::SystemTime>, u64)> {
+    let m = std::fs::metadata(path)?;
+    #[cfg(unix)]
+    let ino = {
+        use std::os::unix::fs::MetadataExt;
+        m.ino()
+    };
+    #[cfg(not(unix))]
+    let ino = 0u64;
+    Ok((m.len(), m.modified().ok(), ino))
+}
+
+/// E196: đọc → biến đổi → ghi nguyên tử, KHÔNG làm mất bản ghi chen của tiến trình khác.
+///
+/// IME gộp hồ sơ học vào `config.json` khi rời ô (đọc tệp, gộp, ghi lại). Nếu bảng cài đặt (hay người dùng)
+/// lưu `config.json` trong lúc IME đang gộp, bản IME ghi sau đè mất thay đổi đó (mất cập nhật). Ở đây dấu vết
+/// tệp được so trước và sau bước biến đổi; khác ⇒ đọc lại bản mới và gộp lại (tối đa [`CAS_ATTEMPTS`] lần).
+/// `f` trả `None` = không có gì để ghi ⇒ `Ok(false)`. Tệp chưa có ⇒ lỗi `NotFound` (caller quyết).
+/// Hết lượt mà tệp vẫn đổi liên tục ⇒ lỗi `WouldBlock`, không ghi gì (thà để lần sau còn hơn đè).
+pub fn update_file_cas<F>(path: &Path, mut f: F) -> std::io::Result<bool>
+where
+    F: FnMut(&str) -> Option<String>,
+{
+    for _ in 0..CAS_ATTEMPTS {
+        let before = file_stamp(path)?;
+        let text = std::fs::read_to_string(path)?;
+        let Some(next) = f(&text) else {
+            return Ok(false);
+        };
+        if file_stamp(path)? != before {
+            continue;
+        }
+        atomic_write(path, next.as_bytes())?;
+        return Ok(true);
+    }
+    Err(std::io::Error::new(
+        std::io::ErrorKind::WouldBlock,
+        "tệp bị ghi chen liên tục",
+    ))
+}
+
 /// Ghi nguyên tử: file tạm **riêng theo tiến trình** cùng thư mục (bảng cài đặt và IME
 /// có thể cùng ghi `state.json`) → fsync → rename.
 pub fn atomic_write(path: &Path, data: &[u8]) -> std::io::Result<()> {
@@ -623,6 +668,56 @@ pub fn atomic_write(path: &Path, data: &[u8]) -> std::io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// E196 (P/N/B): đọc-gộp-ghi không đè bản ghi chen của tiến trình khác.
+    #[test]
+    fn e196_update_file_cas_khong_mat_ban_ghi_chen() {
+        let dir = std::env::temp_dir().join(format!("tvn-e196-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("config.json");
+        // Dương: không ai ghi chen ⇒ ghi bản gộp một lần.
+        std::fs::write(&path, "A").unwrap();
+        assert!(update_file_cas(&path, |c| Some(format!("{c}+P"))).unwrap());
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "A+P");
+        // Dương: bảng cài đặt ghi chen ĐÚNG lúc IME đang gộp ⇒ gộp lại trên bản mới, giữ thay đổi đó.
+        std::fs::write(&path, "A").unwrap();
+        let mut calls = 0;
+        let ok = update_file_cas(&path, |c| {
+            calls += 1;
+            if calls == 1 {
+                atomic_write(&path, b"HIGHLIGHT").unwrap();
+            }
+            Some(format!("{c}+P"))
+        })
+        .unwrap();
+        assert!(ok);
+        assert_eq!(calls, 2);
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "HIGHLIGHT+P");
+        // Âm: không có gì để ghi ⇒ không đụng tệp.
+        assert!(!update_file_cas(&path, |_| None).unwrap());
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "HIGHLIGHT+P");
+        // Âm: tệp chưa có ⇒ NotFound, không tạo tệp.
+        let missing = dir.join("missing.json");
+        let e = update_file_cas(&missing, |c| Some(c.to_string())).unwrap_err();
+        assert_eq!(e.kind(), std::io::ErrorKind::NotFound);
+        assert!(!missing.exists());
+        // Biên: bị ghi chen ở MỌI lượt ⇒ bỏ cuộc sau CAS_ATTEMPTS lượt, giữ nguyên bản của người khác.
+        let mut n = 0;
+        let e = update_file_cas(&path, |c| {
+            n += 1;
+            atomic_write(&path, format!("USER{n}").as_bytes()).unwrap();
+            Some(format!("{c}+P"))
+        })
+        .unwrap_err();
+        assert_eq!(e.kind(), std::io::ErrorKind::WouldBlock);
+        assert_eq!(n, CAS_ATTEMPTS);
+        assert_eq!(
+            std::fs::read_to_string(&path).unwrap(),
+            format!("USER{CAS_ATTEMPTS}")
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     /// AUDIT-110 (P/N/B): chỉ khoá đổi được ghi; khoá riêng OS và khoá không đổi không bị thêm; lá lồng nhau ghi
     /// đúng chỗ; tệp chưa có ⇒ chỉ khoá đổi + `config_version`.

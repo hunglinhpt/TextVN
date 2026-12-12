@@ -135,3 +135,32 @@ có/không thụt lề; N: có pull trong 3 dòng trước, comment, chuỗi tro
 **DRBFM.** Thêm một lệnh `docker pull` trước mỗi `docker run`: image đã có trên runner vẫn kéo lại
 để lấy đúng bản mới nhất của tag (giống hành vi trước khi có cache), tốn vài giây; không đổi nội
 dung container.
+
+## 8. E196 — lưu cài đặt đúng lúc rời ô bị bộ gõ đè mất
+
+Lộ ra ở chạy thử `release.yml` 48960587819 (`e2e_ibus` Ubuntu 26.04, lượt `--system`): cấu hình
+`assist.mode=highlight` test vừa ghi không bao giờ được nạp; nhật ký cho thấy tệp bị thay bằng bản
+autocorrect cũ cộng `style_profile`.
+
+**Nghiệp vụ CF-01 (bắt buộc):** mọi đường đọc-gộp-ghi `config.json` của bộ gõ không được làm mất bản ghi
+chen của tiến trình khác (bảng cài đặt, CLI, người dùng sửa tay). Một nguồn: `textvn_config::doc::update_file_cas`.
+
+**5 Why.** (1) Vì sao không có danh sách gợi ý? Bộ gõ chạy với cấu hình autocorrect cũ. (2) Vì sao cấu
+hình cũ? Tệp highlight bị đè bằng bản cũ + hồ sơ học. (3) Vì sao bị đè? Rời ô ⇒ `persist_style_profile`
+đọc tệp, gộp (có đọc policy), rồi ghi đè; test ghi trong khoảng đó. (4) Vì sao khoảng đó không được bảo
+vệ? Đọc-gộp-ghi không so tệp có đổi giữa chừng không. (5) Vì sao chưa ai thấy? Khoảng hở chỉ vài ms,
+chỉ lộ khi máy tải nặng; với người dùng thì biểu hiện là "đổi cài đặt xong thỉnh thoảng tự quay lại".
+
+**1 How.** `update_file_cas` so dấu vết (kích thước, mtime, inode) trước/sau bước gộp; khác ⇒ đọc lại,
+gộp lại (≤ 3 lần); vẫn đổi ⇒ bỏ lượt, phần học giữ trong bộ nhớ cho lần sau. Test P: không ghi chen ⇒
+ghi một lần; ghi chen một lần ⇒ gộp trên bản mới. N: không có gì để ghi ⇒ không đụng tệp; tệp chưa có
+⇒ không tạo. B: ghi chen mọi lượt ⇒ bỏ cuộc sau 3 lượt, giữ bản của người khác. E2E: `e2e_ibus` kiểm
+`config.json` còn `highlight` ngay sau focus-out.
+
+| DFMEA | S | O | D | RPN |
+|---|---|---|---|---|
+| Ghi chen rơi đúng khoảng giữa lần so cuối và rename (vài µs) | 6 | 1 | 4 | 24 |
+| Ghi chen liên tục ⇒ hồ sơ học không được lưu lượt này | 2 | 1 | 2 | 4 (giữ trong bộ nhớ, lưu lần sau) |
+
+**DRBFM.** Thay đổi chỉ ở đường lưu hồ sơ học (macOS, Linux IBus/Fcitx5/Wayland). Windows gộp ở khay
+(cùng tiến trình với bảng cài đặt) nên không đổi. Không đổi định dạng tệp; thêm tối đa 2 lần `stat`.

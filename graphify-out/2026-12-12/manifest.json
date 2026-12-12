@@ -762,9 +762,9 @@
     "semantic_hash": ""
   },
   "docs/specs/project-common-errors.md": {
-    "mtime": 1797067451.503367,
-    "seen": 1797067843.720132,
-    "ast_hash": "a5f8ce7a2108679f309abd500e5efc0f",
+    "mtime": 1797068099.9416542,
+    "seen": 1797068132.5892758,
+    "ast_hash": "6f80a51acd312785509c156264eca4ed",
     "semantic_hash": ""
   },
   "docs/specs/uia-spike.md": {
@@ -984,9 +984,9 @@
     "semantic_hash": ""
   },
   "CHANGELOG.md": {
-    "mtime": 1797067451.500159,
-    "seen": 1797067843.7197447,
-    "ast_hash": "68d7785de033f7962391747655530b2f",
+    "mtime": 1797068099.953654,
+    "seen": 1797068132.5887766,
+    "ast_hash": "65cf757bdb7b3a2dd9e36b9b9e9d5ae5",
     "semantic_hash": ""
   },
   "CONTRIBUTING.md": {
@@ -996,9 +996,9 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1797067451.478518,
-    "seen": 1797067843.7197578,
-    "ast_hash": "f29e23ad2eacc712a61f881840075efa",
+    "mtime": 1797068099.9598489,
+    "seen": 1797068132.5887904,
+    "ast_hash": "e6cc4e7e5dfb2feeca63f281d01e3243",
     "semantic_hash": ""
   },
   "SECURITY.md": {
@@ -1812,9 +1812,9 @@
     "semantic_hash": ""
   },
   "docs/release/build-release-report.md": {
-    "mtime": 1797067498.236054,
-    "seen": 1797067843.720106,
-    "ast_hash": "0ea10f416ea7d0a7e126c34ed0fac859",
+    "mtime": 1797068099.9691527,
+    "seen": 1797068132.5892498,
+    "ast_hash": "f4f2becbbcf83e055cbe7bfadf9766bc",
     "semantic_hash": ""
   },
   "docs/release/cross-platform-audit-2026-09-30.md": {
@@ -1884,9 +1884,9 @@
     "semantic_hash": ""
   },
   ".github/workflows/release.yml": {
-    "mtime": 1797067415.2075884,
-    "seen": 1797067843.7186441,
-    "ast_hash": "1300e2ccbb12d924f21da45db4c81bbc",
+    "mtime": 1797067949.1656184,
+    "seen": 1797068132.5877569,
+    "ast_hash": "a57aed0e46b47fecd1db7b45a24bfcf7",
     "semantic_hash": ""
   },
   "adapters/macos-imk/Sources/IMKLib/ViState.swift": {
@@ -2196,9 +2196,9 @@
     "semantic_hash": ""
   },
   ".github/workflows/ci-linux.yml": {
-    "mtime": 1797067279.4765112,
-    "seen": 1797067843.718623,
-    "ast_hash": "83154619ee07f839aebb389ebd617443",
+    "mtime": 1797067949.1667604,
+    "seen": 1797068132.5877392,
+    "ast_hash": "ceff32b18411b173e144d9b6a2c6058a",
     "semantic_hash": ""
   },
   ".github/workflows/ci-windows.yml": {
@@ -3300,9 +3300,9 @@
     "semantic_hash": ""
   },
   "xtask/src/hygiene.rs": {
-    "mtime": 1797048993.6568227,
-    "seen": 1797050676.3814461,
-    "ast_hash": "2c71c8cc2a6ae106ad9af587fe2f864c",
+    "mtime": 1797068075.9536526,
+    "seen": 1797068132.5887547,
+    "ast_hash": "0cb103df9e03575bbb7bc3e356701ea9",
     "semantic_hash": ""
   },
   "xtask/src/linux_tools.rs": {
@@ -3672,9 +3672,9 @@
     "semantic_hash": ""
   },
   "scripts/run-distro-container.sh": {
-    "mtime": 1797048993.6528227,
-    "seen": 1797050676.3812716,
-    "ast_hash": "f5002df2dacf5b78b92e68ce3fe86cb7",
+    "mtime": 1797067949.163447,
+    "seen": 1797068132.5885227,
+    "ast_hash": "9a980c95e894aae1e584a4314d14bfe7",
     "semantic_hash": ""
   },
   "scripts/test-macos-universal-gate.sh": {
@@ -4062,9 +4062,9 @@
     "semantic_hash": ""
   },
   "docs/specs/regression-index.md": {
-    "mtime": 1797067451.505412,
-    "seen": 1797067843.7201345,
-    "ast_hash": "c56c99a8bbab0b1599a2d042e1634d3c",
+    "mtime": 1797068099.9465373,
+    "seen": 1797068132.589278,
+    "ast_hash": "c137f957c3deb850b12a06981188a475",
     "semantic_hash": ""
   },
   "tools/e2e/typing-cases.txt": {
@@ -5994,9 +5994,9 @@
     "semantic_hash": ""
   },
   "perf/quality/0.2.118.json": {
-    "mtime": 1797067486.0553033,
-    "seen": 1797067843.719459,
-    "ast_hash": "22c955f41a7430c87a53d72fd44bc2d3",
+    "mtime": 1797068099.9605188,
+    "seen": 1797068132.5884912,
+    "ast_hash": "5fc8edb92b4acf929782d3f8253c5256",
     "semantic_hash": ""
   },
   "session/src/hook_rules.rs": {
@@ -6012,15 +6012,21 @@
     "semantic_hash": ""
   },
   "scripts/test-linux-wrong-package.sh": {
-    "mtime": 1797067261.6838033,
-    "seen": 1797067843.7194996,
-    "ast_hash": "1f26d29205e1a34d9e74854b5ef87147",
+    "mtime": 1797067949.1639895,
+    "seen": 1797068132.5885315,
+    "ast_hash": "f94bd9ecdb81c7fda4b3ee66013e304e",
     "semantic_hash": ""
   },
   "docs/release/LINUX-PKG-0.2.118-DFMEA-DRBFM.md": {
-    "mtime": 1797067552.8056216,
-    "seen": 1797067843.7201033,
-    "ast_hash": "6eb2dcdca20efc6e2baade52e06baa7d",
+    "mtime": 1797068123.4216557,
+    "seen": 1797068132.5892475,
+    "ast_hash": "77a77aa95a068fd999bf7f0df1f12e8e",
+    "semantic_hash": ""
+  },
+  "scripts/docker-pull-retry.sh": {
+    "mtime": 1797067949.129645,
+    "seen": 1797068132.588509,
+    "ast_hash": "0d0b05b19120231a01af8136ddc13deb",
     "semantic_hash": ""
   }
 }
