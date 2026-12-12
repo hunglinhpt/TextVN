@@ -33,6 +33,11 @@
   </provides>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.2.118" date="2026-12-12">
+      <description>
+        <p>On Linux, installing a package built for a different CPU type (for example the aarch64 package on an x86_64 machine) now reports the mismatch with the exact package to download, instead of a misleading library error. On Windows, PCs without administrator rights can now type with the portable build.</p>
+      </description>
+    </release>
     <release version="0.2.117" date="2026-12-11">
       <description>
         <p>Ctrl+Shift+F7, which checks and fixes spelling across the whole selection, now also works with the direct Wayland input path, matching IBus and Fcitx5. In the file manager you can right-click a text file and choose "TextVN: Kiểm tra &amp; sửa chính tả" to check the whole file; the corrected copy is saved next to the original, which is left untouched. The package now recommends the system spell checker (libenchant-2-2) and the Vietnamese Hunspell dictionary so the Assistant uses a full dictionary right after install.</p>
