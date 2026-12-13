@@ -224,9 +224,7 @@ fn persist_state_now(app: &TrayApp) {
     let start = unsafe { windows::Win32::System::SystemInformation::GetTickCount() };
     let res = app.svc.persist_latest_state();
     if res.is_err() {
-        eprintln!(
-            "TextVN: ghi state.json thất bại — chế độ đang dùng giữ nguyên, lần đổi sau ghi bù"
-        );
+        eprintln!("TextVN: persist state.json failed (TG-02: mode kept, retried on next change)");
     }
     if let Some(tx) = TAP_DIAG.get().and_then(|o| o.as_ref()) {
         if let Ok(tx) = tx.lock() {
