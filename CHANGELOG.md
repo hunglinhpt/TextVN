@@ -21,6 +21,14 @@ releases 0.2.96 and older keep their original technical format.*
 
 ## [Unreleased]
 
+### Sửa lỗi
+
+- Windows: bấm Ctrl+Shift rồi gõ ngay thì chữ đầu tiên đã theo chế độ mới, kể cả khi biểu tượng khay đang cập nhật chậm. Trước đây có lúc vài chữ đầu vẫn theo chế độ cũ. (E200, #412)
+
+### Fixed
+
+- Windows: typing right after Ctrl+Shift now follows the new mode from the first letter, even while the tray icon is slow to update. Before, the first few letters could still use the old mode. (E200, #412)
+
 ## [0.2.118] — 2026-12-12
 
 Máy Windows không có quyền quản trị (máy công ty) nay gõ được tiếng Việt bằng bản giải nén hoặc bản cài cho tài khoản; trên Linux có bảng chọn đúng gói, và tải nhầm gói được báo rõ kèm gói cần tải.
