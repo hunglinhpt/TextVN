@@ -50,6 +50,9 @@ pub struct SvcManager {
     state: RwLock<StateData>,
     config_version: AtomicU64,
     state_version: AtomicU64,
+    /// TG-02: khoá ghi state.json + version của bản đã ghi gần nhất. Mọi lần ghi đi qua đây nên bản cũ
+    /// (chụp trước) không bao giờ đè bản mới hơn đã ghi.
+    state_persist: Mutex<u64>,
     /// Đổi phiên bản lúc khởi động này → đăng ký TSF được unregister+register lại.
     version_migrated: std::sync::atomic::AtomicBool,
     /// Tray chưa từng chạy cho tài khoản này (chưa có `state.json`).
@@ -155,6 +158,7 @@ impl SvcManager {
             // khởi động lại có thể thấy "trùng version" và bỏ lỡ thay đổi cấu hình.
             config_version: AtomicU64::new(session_version_seed()),
             state_version: AtomicU64::new(session_version_seed()),
+            state_persist: Mutex::new(0),
             version_migrated: std::sync::atomic::AtomicBool::new(version_migrated),
             first_run,
             previous_version,
@@ -264,6 +268,26 @@ impl SvcManager {
         }
         let next_ver = self.state_version.fetch_add(1, Ordering::SeqCst) + 1;
         (st.global_enabled, next_ver)
+    }
+
+    /// TG-02 (E200 vòng 5): đổi chế độ bằng Ctrl+Shift — đổi trong RAM + tăng version NGAY để broadcast
+    /// tới hook/TSF không chờ đĩa (CI đo ghi state.json mất tới 281 ms). Gọi `persist_latest_state`
+    /// sau broadcast; ghi lỗi thì chế độ đang dùng vẫn giữ (người dùng đã thấy đổi), lần ghi sau bù.
+    pub fn toggle_global_enabled_live(&self) -> (bool, u64) {
+        let mut st = self.state.write().unwrap_or_else(|e| e.into_inner());
+        st.global_enabled = !st.global_enabled;
+        let next_ver = self.state_version.fetch_add(1, Ordering::SeqCst) + 1;
+        (st.global_enabled, next_ver)
+    }
+
+    /// TG-02: ghi bản state MỚI NHẤT xuống đĩa. Chụp dưới khoá đọc rồi thả ngay (không giữ khoá state
+    /// khi fsync, nên lần bấm kế không phải chờ); bản chụp cũ hơn bản đã ghi thì bỏ qua.
+    pub fn persist_latest_state(&self) -> Result<(), DocError> {
+        let (snapshot, ver) = {
+            let st = self.state.read().unwrap_or_else(|e| e.into_inner());
+            (st.clone(), self.state_version.load(Ordering::SeqCst))
+        };
+        self.persist_state_at(&snapshot, ver)
     }
 
     /// Đặt trạng thái bật/tắt cho Trợ lý ngữ pháp (D20 kill-switch 1 bước).
@@ -536,6 +560,24 @@ impl SvcManager {
     }
 
     fn persist_state(&self, state: &StateData) -> Result<(), DocError> {
+        // Người gọi giữ khoá ghi state và sẽ tăng version sau khi ghi xong ⇒ bản này là version kế.
+        let ver = self.state_version.load(Ordering::SeqCst) + 1;
+        self.persist_state_at(state, ver)
+    }
+
+    /// TG-02: ghi `state` (ứng với version `ver`) dưới khoá ghi riêng; bản cũ hơn bản đã ghi thì bỏ qua.
+    /// Thứ tự khoá luôn là state → state_persist (đường `persist_latest_state` đã thả khoá state) ⇒ không deadlock.
+    fn persist_state_at(&self, state: &StateData, ver: u64) -> Result<(), DocError> {
+        let mut written = self.state_persist.lock().unwrap_or_else(|e| e.into_inner());
+        if *written != 0 && ver < *written {
+            return Ok(());
+        }
+        self.write_state_file(state)?;
+        *written = (*written).max(ver);
+        Ok(())
+    }
+
+    fn write_state_file(&self, state: &StateData) -> Result<(), DocError> {
         let path = self.config_dir.join("state.json");
         let json = serde_json::to_string_pretty(state).map_err(|_| DocError::Io)?;
         atomic_write_file(&path, json.as_bytes()).map_err(|_| DocError::Io)?;
@@ -894,6 +936,57 @@ mod tests {
         assert_eq!(svc.config(), before);
         assert_eq!(svc.config_version(), version);
 
+        let _ = fs::remove_file(&path);
+    }
+
+    /// TG-02 (P): đổi chế độ "live" có hiệu lực + tăng version ngay, ghi đĩa sau vẫn ra đúng bản mới nhất.
+    #[test]
+    fn tg02_doi_che_do_truoc_roi_ghi_dia_sau() {
+        let dir = std::env::temp_dir().join(format!("textvn_tg02_p_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let svc = SvcManager::new(Some(dir.clone()));
+        let before = svc.is_global_enabled();
+        let v0 = svc.state_version();
+        let (now, v1) = svc.toggle_global_enabled_live();
+        assert_eq!(now, !before);
+        assert_eq!(v1, v0 + 1);
+        assert_eq!(svc.is_global_enabled(), !before);
+        svc.persist_latest_state().expect("ghi đĩa");
+        let reread = SvcManager::new(Some(dir.clone()));
+        assert_eq!(reread.is_global_enabled(), !before);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// TG-02 (B): bản chụp cũ (version thấp hơn bản đã ghi) không đè bản mới hơn trên đĩa.
+    #[test]
+    fn tg02_ban_cu_khong_de_ban_moi() {
+        let dir = std::env::temp_dir().join(format!("textvn_tg02_b_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let svc = SvcManager::new(Some(dir.clone()));
+        let stale = svc.state.read().unwrap().clone();
+        let stale_ver = svc.state_version();
+        let (now, _) = svc.toggle_global_enabled_live();
+        svc.persist_latest_state().expect("ghi bản mới");
+        svc.persist_state_at(&stale, stale_ver)
+            .expect("bỏ qua bản cũ");
+        let reread = SvcManager::new(Some(dir.clone()));
+        assert_eq!(reread.is_global_enabled(), now, "bản cũ đã đè bản mới");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// TG-02 (N): ghi đĩa lỗi không lật lại chế độ người dùng vừa thấy; version đã broadcast giữ nguyên.
+    #[test]
+    fn tg02_ghi_loi_khong_lat_lai_che_do() {
+        let path = std::env::temp_dir().join(format!("textvn_tg02_n_{}", std::process::id()));
+        let _ = fs::remove_file(&path);
+        fs::write(&path, "not a directory").unwrap();
+        let svc = SvcManager::new(Some(path.clone()));
+        let before = svc.is_global_enabled();
+        let (now, v1) = svc.toggle_global_enabled_live();
+        assert!(svc.persist_latest_state().is_err());
+        assert_eq!(now, !before);
+        assert_eq!(svc.is_global_enabled(), !before);
+        assert_eq!(svc.state_version(), v1);
         let _ = fs::remove_file(&path);
     }
 

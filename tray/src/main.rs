@@ -214,28 +214,78 @@ fn post_toggle_ui(applied: usize) {
     }
 }
 
-/// TG-01: một lần bấm đã claim — đổi trạng thái, broadcast cho hook/TSF NGAY, rồi mới báo luồng UI.
+/// TG-02: luồng ghi state.json sau khi đã broadcast (gộp nhiều yêu cầu dồn: chỉ ghi bản mới nhất).
+#[cfg(windows)]
+static STATE_PERSISTER: std::sync::OnceLock<Option<std::sync::Mutex<std::sync::mpsc::Sender<()>>>> =
+    std::sync::OnceLock::new();
+
+#[cfg(windows)]
+fn persist_state_now(app: &TrayApp) {
+    let start = unsafe { windows::Win32::System::SystemInformation::GetTickCount() };
+    let res = app.svc.persist_latest_state();
+    if res.is_err() {
+        eprintln!(
+            "TextVN: ghi state.json thất bại — chế độ đang dùng giữ nguyên, lần đổi sau ghi bù"
+        );
+    }
+    if let Some(tx) = TAP_DIAG.get().and_then(|o| o.as_ref()) {
+        if let Ok(tx) = tx.lock() {
+            let end = unsafe { windows::Win32::System::SystemInformation::GetTickCount() };
+            let _ = tx.send(format!(
+                "persist ok={} persist_ms={}",
+                res.is_ok(),
+                end.wrapping_sub(start)
+            ));
+        }
+    }
+}
+
+#[cfg(windows)]
+fn spawn_state_persister() -> Option<std::sync::Mutex<std::sync::mpsc::Sender<()>>> {
+    let (tx, rx) = std::sync::mpsc::channel::<()>();
+    std::thread::Builder::new()
+        .name("textvn-state-save".into())
+        .spawn(move || {
+            while rx.recv().is_ok() {
+                while rx.try_recv().is_ok() {} // gộp: bản chụp trong persist_latest_state là mới nhất
+                if let Some(app) = APP_INSTANCE.get() {
+                    persist_state_now(app);
+                }
+            }
+        })
+        .ok()?;
+    Some(std::sync::Mutex::new(tx))
+}
+
+/// TG-01 + TG-02: một lần bấm đã claim — đổi trạng thái trong RAM, broadcast cho hook/TSF NGAY, báo luồng
+/// UI, rồi mới ghi đĩa (trên luồng ghi riêng; không có thì ghi tại chỗ — vẫn SAU broadcast).
 #[cfg(windows)]
 fn apply_toggle_tap(tap_time: u32) {
     let Some(app) = APP_INSTANCE.get() else {
         post_toggle_ui(0);
         return;
     };
-    // `GetTickCount` cùng đồng hồ với `KBDLLHOOKSTRUCT.time` — độ trễ từ lúc nhả phím tới lúc áp dụng.
-    let start = unsafe { windows::Win32::System::SystemInformation::GetTickCount() };
-    let (enabled, ver) = app.svc.toggle_global_enabled();
-    let persisted = unsafe { windows::Win32::System::SystemInformation::GetTickCount() };
+    // `GetTickCount` cùng đồng hồ với `KBDLLHOOKSTRUCT.time` — độ trễ từ lúc nhả phím tới lúc broadcast.
+    let (enabled, ver) = app.svc.toggle_global_enabled_live();
     app.ipc.broadcast_state_update("*", enabled, ver);
+    let sent = unsafe { windows::Win32::System::SystemInformation::GetTickCount() };
     if let Some(tx) = TAP_DIAG.get().and_then(|o| o.as_ref()) {
         if let Ok(tx) = tx.lock() {
             let _ = tx.send(format!(
-                "toggle vi={enabled} ver={ver} lag_ms={} persist_ms={} path=worker",
-                start.wrapping_sub(tap_time),
-                persisted.wrapping_sub(start),
+                "toggle vi={enabled} ver={ver} lag_ms={} path=worker",
+                sent.wrapping_sub(tap_time),
             ));
         }
     }
     post_toggle_ui(1);
+    let queued = STATE_PERSISTER
+        .get_or_init(spawn_state_persister)
+        .as_ref()
+        .and_then(|m| m.lock().ok())
+        .is_some_and(|tx| tx.send(()).is_ok());
+    if !queued {
+        persist_state_now(app);
+    }
 }
 
 /// E200: luồng riêng cho bộ dò Ctrl+Shift (WH_KEYBOARD_LL). Callback chỉ chạy máy trạng thái + PostMessage
@@ -1779,6 +1829,8 @@ unsafe extern "system" fn wnd_proc(
         }
         textvn_tray::WM_REQUEST_EXIT => {
             if let Some(app) = APP_INSTANCE.get() {
+                // TG-02: lần đổi chế độ cuối có thể chưa kịp ghi (luồng ghi chạy sau broadcast) — ghi bù trước khi thoát.
+                let _ = app.svc.persist_latest_state();
                 app.ipc.broadcast_shutdown();
             }
             RUNNING.store(false, Ordering::Release);
@@ -1796,6 +1848,8 @@ unsafe extern "system" fn wnd_proc(
         WM_ENDSESSION => {
             if wparam.0 != 0 {
                 if let Some(app) = APP_INSTANCE.get() {
+                    // TG-02: lần đổi chế độ cuối có thể chưa kịp ghi (luồng ghi chạy sau broadcast) — ghi bù trước khi thoát.
+                    let _ = app.svc.persist_latest_state();
                     app.ipc.broadcast_shutdown();
                 }
                 RUNNING.store(false, Ordering::Release);
@@ -1807,6 +1861,8 @@ unsafe extern "system" fn wnd_proc(
             let cmd_id = (wparam.0 & 0xffff) as u32;
             if cmd_id == ID_EXIT {
                 if let Some(app) = APP_INSTANCE.get() {
+                    // TG-02: lần đổi chế độ cuối có thể chưa kịp ghi (luồng ghi chạy sau broadcast) — ghi bù trước khi thoát.
+                    let _ = app.svc.persist_latest_state();
                     app.ipc.broadcast_shutdown();
                 }
                 RUNNING.store(false, Ordering::Release);
@@ -1822,6 +1878,8 @@ unsafe extern "system" fn wnd_proc(
         }
         WM_DESTROY | WM_CLOSE => {
             if let Some(app) = APP_INSTANCE.get() {
+                // TG-02: lần đổi chế độ cuối có thể chưa kịp ghi (luồng ghi chạy sau broadcast) — ghi bù trước khi thoát.
+                let _ = app.svc.persist_latest_state();
                 app.ipc.broadcast_shutdown();
             }
             RUNNING.store(false, Ordering::Release);

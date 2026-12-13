@@ -115,7 +115,7 @@
 | E197 | project-common-errors | `gate:scripts/test-tv-pkg.sh` · `gate:scripts/run-distro-container.sh` |
 | E198 | project-common-errors | `test:config/src/doc.rs::e198_ghi_chen_trong_khe_fsync_khong_bi_de` · `gate:adapters/linux-ibus/tests/e2e_ibus.c` |
 | E199 | project-common-errors | `gate:installer/windows/tests/test-dll-swap.ps1` · `gate:installer/windows/tests/test-installer.ps1` |
-| E200 | project-common-errors | `test:tray/src/lib.rs::e200_lo_su_kien_nha_khong_nuot_tap_sau` · `test:tray/src/lib.rs::tg01_toggle_khong_cho_luong_ui` · `test:tray/src/lib.rs::tg01_worker_chet_thi_bao_fallback` · `test:tray/src/lib.rs::tg01_giu_thu_tu_va_so_lan_bam` · `gate:installer/windows/tests/test-typing.ps1` |
+| E200 | project-common-errors | `test:tray/src/lib.rs::e200_lo_su_kien_nha_khong_nuot_tap_sau` · `test:tray/src/lib.rs::tg01_toggle_khong_cho_luong_ui` · `test:tray/src/lib.rs::tg01_worker_chet_thi_bao_fallback` · `test:tray/src/lib.rs::tg01_giu_thu_tu_va_so_lan_bam` · `test:tray/src/svc.rs::tg02_doi_che_do_truoc_roi_ghi_dia_sau` · `test:tray/src/svc.rs::tg02_ghi_loi_khong_lat_lai_che_do` · `test:tray/src/svc.rs::tg02_ban_cu_khong_de_ban_moi` · `gate:installer/windows/tests/test-typing.ps1` |
 | E201 | project-common-errors | `gate:tools/win/e2e-editor.c` · `gate:installer/windows/tests/test-typing.ps1` |
 | E202 | project-common-errors | `gate:scripts/e2e-desktop.sh` |
 | E183 | project-common-errors | `test:tray/src/ipc_server.rs::toggle_global_responds_with_authoritative_snapshot` · `test:adapters/linux-wayland-im/src/tray.rs::wl2_poll_state_ghi_doc_va_hap_thu` |
