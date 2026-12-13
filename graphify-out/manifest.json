@@ -762,9 +762,9 @@
     "semantic_hash": ""
   },
   "docs/specs/project-common-errors.md": {
-    "mtime": 1797093228.386573,
-    "seen": 1797107372.6251297,
-    "ast_hash": "698fed4968de9fc5615916dc1d586a4e",
+    "mtime": 1797130522.1013718,
+    "seen": 1797130550.0878491,
+    "ast_hash": "1d738b49d595f38487b44a58af40e532",
     "semantic_hash": ""
   },
   "docs/specs/uia-spike.md": {
@@ -798,9 +798,9 @@
     "semantic_hash": ""
   },
   "adapters/windows-hook/src/main.rs": {
-    "mtime": 1797060123.4256573,
-    "seen": 1797063714.6472118,
-    "ast_hash": "125a0e01ec208f70facde0420119c601",
+    "mtime": 1797108132.959277,
+    "seen": 1797130550.086826,
+    "ast_hash": "92a3bc85390b1fb1ad01e479544288f5",
     "semantic_hash": ""
   },
   "tray/Cargo.toml": {
@@ -822,15 +822,15 @@
     "semantic_hash": ""
   },
   "tray/src/lib.rs": {
-    "mtime": 1797092113.5311575,
-    "seen": 1797107372.624512,
-    "ast_hash": "af1d369395c9836e5bd097efce5341e4",
+    "mtime": 1797130384.3343472,
+    "seen": 1797130550.087444,
+    "ast_hash": "3f58d0f000d25b8f2726548f6eaecd1a",
     "semantic_hash": ""
   },
   "tray/src/main.rs": {
-    "mtime": 1797092113.5325155,
-    "seen": 1797107372.6245136,
-    "ast_hash": "53bcc9495d438e71eca985dc7d0329f4",
+    "mtime": 1797130426.8937874,
+    "seen": 1797130550.087445,
+    "ast_hash": "45223ed756f10e97997296cb06e16063",
     "semantic_hash": ""
   },
   "tray/src/menu.rs": {
@@ -984,9 +984,9 @@
     "semantic_hash": ""
   },
   "CHANGELOG.md": {
-    "mtime": 1797089638.8367913,
-    "seen": 1797107372.624594,
-    "ast_hash": "582e656997f6295a8883d5a5a14d98a2",
+    "mtime": 1797130522.1079328,
+    "seen": 1797130550.0874972,
+    "ast_hash": "db6982c36c1278581e155a60b020a885",
     "semantic_hash": ""
   },
   "CONTRIBUTING.md": {
@@ -1188,9 +1188,9 @@
     "semantic_hash": ""
   },
   "adapters/linux-ibus/src/engine.c": {
-    "mtime": 1796918539.33636,
-    "seen": 1797050676.3807833,
-    "ast_hash": "ab4f23c3c6bf87952ac450c79392d1ba",
+    "mtime": 1797130491.0390906,
+    "seen": 1797130550.0866895,
+    "ast_hash": "54916309c1b9eb21b9f52a24ca326e74",
     "semantic_hash": ""
   },
   "adapters/linux-ibus/src/engine.h": {
@@ -1572,14 +1572,14 @@
     "semantic_hash": ""
   },
   "installer/windows/tests/test-typing.ps1": {
-    "mtime": 1797091528.7460747,
-    "seen": 1797107372.6240628,
-    "ast_hash": "9fad7689132cbd28976e0aad101e77f4",
+    "mtime": 1797108132.9639387,
+    "seen": 1797130550.0871897,
+    "ast_hash": "ce1309b71161c3818e6bc176a483b1fc",
     "semantic_hash": ""
   },
   "packaging/homebrew/textvn.rb": {
-    "mtime": 1797107346.1112382,
-    "seen": 1797107372.6241102,
+    "mtime": 1797130219.241775,
+    "seen": 1797130550.0872157,
     "ast_hash": "4aed462aa2a3af2923236780477bdf3d",
     "semantic_hash": ""
   },
@@ -1812,8 +1812,8 @@
     "semantic_hash": ""
   },
   "docs/release/build-release-report.md": {
-    "mtime": 1797107346.1841536,
-    "seen": 1797107372.6250498,
+    "mtime": 1797130218.525775,
+    "seen": 1797130550.087818,
     "ast_hash": "c8f9dcf031f482a77f9ed866e00f6ede",
     "semantic_hash": ""
   },
@@ -3660,9 +3660,9 @@
     "semantic_hash": ""
   },
   "scripts/e2e-desktop.sh": {
-    "mtime": 1797093194.1830304,
-    "seen": 1797107372.6242068,
-    "ast_hash": "75c306693139a290eecd488e3a66d9bb",
+    "mtime": 1797130466.5026128,
+    "seen": 1797130550.087271,
+    "ast_hash": "c2b8c840ef227f44dff87305e8239353",
     "semantic_hash": ""
   },
   "scripts/lib/fcitx5-test-env.sh": {
@@ -4062,9 +4062,9 @@
     "semantic_hash": ""
   },
   "docs/specs/regression-index.md": {
-    "mtime": 1797093228.3858893,
-    "seen": 1797107372.6251335,
-    "ast_hash": "fcc382ea3c41d075970c0f7ab89df2d9",
+    "mtime": 1797130522.102246,
+    "seen": 1797130550.0878522,
+    "ast_hash": "a5ee854bae83fe6907e5e9b9405d86de",
     "semantic_hash": ""
   },
   "tools/e2e/typing-cases.txt": {
@@ -6006,9 +6006,9 @@
     "semantic_hash": ""
   },
   "docs/release/HOOK-0.2.118-DFMEA-DRBFM.md": {
-    "mtime": 1797092098.3721998,
-    "seen": 1797107372.6250448,
-    "ast_hash": "d142363891b2b480ead4c3fe8c67403a",
+    "mtime": 1797130522.102813,
+    "seen": 1797130550.0878139,
+    "ast_hash": "8024952ad4174769e3416da7349bb5a5",
     "semantic_hash": ""
   },
   "scripts/test-linux-wrong-package.sh": {
