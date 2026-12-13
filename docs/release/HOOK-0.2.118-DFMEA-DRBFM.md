@@ -269,6 +269,25 @@ false ⇒ fallback, test N), hai luồng cùng toggle (menu/IPC trên luồng kh
 luật debounce 250 ms, "lưu xong mới tăng version", máy trạng thái bộ dò giữ nguyên; xác minh `e200_*`,
 `e184_ctrl_shift_tap_after_typing`, `tg01_*`, 2c.
 
+### E200 vòng 5 — broadcast vẫn chờ ghi state.json
+
+**Nghiệp vụ TG-02 (bắt buộc).** Đổi chế độ bằng Ctrl+Shift có hiệu lực cho bộ gõ trước khi ghi đĩa; đĩa
+ghi sau, luôn là bản mới nhất; ghi lỗi không lật lại chế độ người dùng đã thấy; thoát tray ghi bù.
+
+**5 Why.** (1) Vì sao vẫn đỏ sau TG-01? `notepad Ctrl+Shift -> EN` ra `á`. (2) Chẩn đoán: `lag_ms=0`
+(worker chạy ngay) nhưng `persist_ms=281`. (3) Vì sao broadcast chờ? `toggle_global_enabled` theo luật
+cũ "lưu xong mới tăng version" (review R3 minor 8). (4) Vì sao ghi lâu? `atomic_write` fsync + ghi bản sao
+sandbox, runner bận. (5) Vì sao luật cũ không tính? Nó nhắm cấu hình (đúng), còn công tắc Việt/Anh là
+tương tác thời gian thực.
+
+**1 How.** `toggle_global_enabled_live` + `persist_latest_state` (khoá `state_persist` + version đã ghi);
+luồng `textvn-state-save` gộp yêu cầu; menu/IPC/fallback giữ luật cũ. DFMEA: bản cũ đè bản mới
+(S5·O2·D1 — so version, test B), ghi lỗi (S3·O1·D2 — log, RAM giữ, test N), tray bị kill trước khi ghi
+(S3·O1·D3 — mất lần đổi cuối khi khởi động lại; thoát bình thường ghi bù), deadlock (S8·O1·D2 — thứ tự
+khoá state → state_persist; đường live thả khoá state trước). DRBFM: chỉ đường Ctrl+Shift của khay đổi
+thứ tự broadcast/ghi; xác minh `failed_state_save_keeps_memory_and_version_unchanged` (luật cũ cho
+menu/IPC) + `tg01_*` + `tg02_*` + 2c.
+
 ### E185 — Linux tải nhầm kiến trúc
 
 **Nghiệp vụ bắt buộc.** Cài gói sai kiến trúc CPU báo `[E_ARCH_MISMATCH]` kèm tên gói đúng, không
@@ -294,5 +313,6 @@ bao giờ báo thành lỗi glibc. 5 Why: `Exec format error` bị gom vào nhá
 | 6 | CI lần 4 (head 641d63f) | **21/21 ca HK xanh trên Windows Server 2022 và 2025**, toàn bộ 59 check CI xanh; không còn BLOCKER/MAJOR | Đóng vòng audit |
 | 7 | CI PR #410 (run 48990870808, 48994274117) | E200: Ctrl+Shift mất một lần ở 2c windows-2025; sau bản sửa luồng riêng + `step_synced` vẫn mất một lần (lần đầu ở e2e-editor-x86) — chưa rõ gốc. E201: e2e-editor hiện cửa sổ trước khi đặt tiêu đề chế độ | E200 mở tiếp: chẩn đoán bộ dò của khay (`TEXTVN_TRAY_E2E_DIAG`, G8) để lần đỏ sau kết luận được. E201: test chờ tiêu đề 5 s; thử hiện cửa sổ sau khi đặt tiêu đề làm hỏng HK-06 (Windows đưa thread về layout chung khi cửa sổ lên foreground) ⇒ giữ thứ tự cũ, ghi chú trong editor |
 | 8 | Main sau PR #415/#416 (run 49027709585, 49026515425) | E200 vòng 4: chẩn đoán IPC cho thấy hook nhận trạng thái 266 ms (≥ 719 ms trên windows-2025) sau lúc nhả Shift | TG-01: đổi + broadcast trên `ToggleWorker`, UI chỉ đổi biểu tượng |
+| 9 | Main b91b0afd (run 49060875183) | E200 vòng 5: `lag_ms=0` nhưng `persist_ms=281` — broadcast còn chờ ghi đĩa | TG-02: broadcast trước, ghi đĩa sau trên luồng riêng |
 
 Mọi BLOCKER/MAJOR phải đóng trước khi tag; vòng mới chạy sau mỗi commit sửa.

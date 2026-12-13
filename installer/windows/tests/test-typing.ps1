@@ -922,7 +922,7 @@ $script:typingOk = $true
     if (-not $script:typingOk -and $trayDiag -and (Test-Path $trayDiag)) {
         Write-Host '--- tray Ctrl+Shift E2E diag (E200: chi Ctrl/Shift va "other" khi dang giu modifier - G8)'
         # E200 audit: in TOAN BO dong Ctrl/toggle (khong chi duoi) de doi chieu tung lan Ctrl+Shift.
-        Get-Content $trayDiag | Where-Object { $_ -match ' ctrl |toggle|fire=true' } | Out-Host
+        Get-Content $trayDiag | Where-Object { $_ -match ' ctrl |toggle|persist |fire=true' } | Out-Host
     }
     Remove-Item Env:TEXTVN_TRAY_E2E_DIAG -ErrorAction SilentlyContinue
     if ($script:ownedHook) {
