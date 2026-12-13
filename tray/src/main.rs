@@ -178,18 +178,64 @@ unsafe extern "system" fn tray_ll_keyboard_proc(
         }
     }
     if claimed {
-        let raw_hwnd = textvn_tray::TRAY_HWND.load(Ordering::Acquire);
-        if raw_hwnd != 0 {
-            let _ = PostMessageW(
-                Some(HWND(raw_hwnd as *mut _)),
-                textvn_tray::WM_TOGGLE_HOTKEY,
-                WPARAM(0),
-                LPARAM(0),
-            );
+        // E200 vòng 4 / TG-01: đổi trạng thái + broadcast trên worker riêng (không chờ luồng UI).
+        // Worker không có/đã chết → WPARAM(0): luồng UI tự đổi như cũ, lần bấm không bao giờ mất.
+        let handed = TOGGLE_WORKER
+            .get()
+            .and_then(|w| w.as_ref())
+            .is_some_and(|w| w.submit(kbd.time));
+        if !handed {
+            post_toggle_ui(0);
         }
     }
 
     CallNextHookEx(None, code, wparam, lparam)
+}
+
+/// E200 vòng 4 / TG-01: worker đổi chế độ khi bấm Ctrl+Shift (xem `textvn_tray::ToggleWorker`).
+#[cfg(windows)]
+static TOGGLE_WORKER: std::sync::OnceLock<Option<textvn_tray::ToggleWorker>> =
+    std::sync::OnceLock::new();
+
+/// Báo luồng UI một lần đổi chế độ bằng Ctrl+Shift. `applied = 1`: worker đã đổi + broadcast, UI chỉ
+/// cập nhật biểu tượng/bảng điều khiển/profile; `0`: UI tự đổi (fallback).
+#[cfg(windows)]
+fn post_toggle_ui(applied: usize) {
+    let raw_hwnd = textvn_tray::TRAY_HWND.load(Ordering::Acquire);
+    if raw_hwnd != 0 {
+        let _ = unsafe {
+            PostMessageW(
+                Some(HWND(raw_hwnd as *mut _)),
+                textvn_tray::WM_TOGGLE_HOTKEY,
+                WPARAM(applied),
+                LPARAM(0),
+            )
+        };
+    }
+}
+
+/// TG-01: một lần bấm đã claim — đổi trạng thái, broadcast cho hook/TSF NGAY, rồi mới báo luồng UI.
+#[cfg(windows)]
+fn apply_toggle_tap(tap_time: u32) {
+    let Some(app) = APP_INSTANCE.get() else {
+        post_toggle_ui(0);
+        return;
+    };
+    // `GetTickCount` cùng đồng hồ với `KBDLLHOOKSTRUCT.time` — độ trễ từ lúc nhả phím tới lúc áp dụng.
+    let start = unsafe { windows::Win32::System::SystemInformation::GetTickCount() };
+    let (enabled, ver) = app.svc.toggle_global_enabled();
+    let persisted = unsafe { windows::Win32::System::SystemInformation::GetTickCount() };
+    app.ipc.broadcast_state_update("*", enabled, ver);
+    if let Some(tx) = TAP_DIAG.get().and_then(|o| o.as_ref()) {
+        if let Ok(tx) = tx.lock() {
+            let _ = tx.send(format!(
+                "toggle vi={enabled} ver={ver} lag_ms={} persist_ms={} path=worker",
+                start.wrapping_sub(tap_time),
+                persisted.wrapping_sub(start),
+            ));
+        }
+    }
+    post_toggle_ui(1);
 }
 
 /// E200: luồng riêng cho bộ dò Ctrl+Shift (WH_KEYBOARD_LL). Callback chỉ chạy máy trạng thái + PostMessage
@@ -1559,6 +1605,8 @@ fn run_tray_app() {
     // E200: LL hook chạy trên LUỒNG RIÊNG chỉ bơm message cho nó. Trên luồng UI, mỗi lần đổi chế độ
     // (ghi state.json, phát IPC, Shell_NotifyIcon) có thể chặn quá `LowLevelHooksTimeout` ⇒ Windows bỏ
     // qua callback của phím kế tiếp (lần nhả Ctrl) ⇒ lần Ctrl+Shift sau bị nuốt.
+    // TG-01: worker đổi chế độ dựng TRƯỚC LL hook (APP_INSTANCE đã set ở trên).
+    let _ = TOGGLE_WORKER.get_or_init(|| textvn_tray::ToggleWorker::spawn(apply_toggle_tap).ok());
     let ll_hook_thread = spawn_ll_hook_thread();
 
     // GetMessageW trả -1 khi lỗi — `.as_bool()` vẫn true → loop dispatch MSG
@@ -1665,14 +1713,17 @@ unsafe extern "system" fn wnd_proc(
             LRESULT(0)
         }
         textvn_tray::WM_TOGGLE_HOTKEY => {
-            // Nguồn LL hook — đã claim debounce trong tray_ll_keyboard_proc.
+            // Nguồn LL hook — đã claim debounce trong tray_ll_keyboard_proc. TG-01: wparam=1 nghĩa là
+            // worker đã đổi trạng thái + broadcast; ở đây chỉ còn phần giao diện.
             if let Some(app) = APP_INSTANCE.get() {
-                let (enabled, ver) = app.svc.toggle_global_enabled();
-                app.ipc.broadcast_state_update("*", enabled, ver);
-                // E200 audit: lần đổi chế độ từ bộ dò (chỉ CI E2E).
-                if let Some(tx) = TAP_DIAG.get().and_then(|o| o.as_ref()) {
-                    if let Ok(tx) = tx.lock() {
-                        let _ = tx.send(format!("toggle vi={enabled} ver={ver}"));
+                if wparam.0 == 0 {
+                    let (enabled, ver) = app.svc.toggle_global_enabled();
+                    app.ipc.broadcast_state_update("*", enabled, ver);
+                    // E200 audit: lần đổi chế độ trên luồng UI (fallback — chỉ CI E2E).
+                    if let Some(tx) = TAP_DIAG.get().and_then(|o| o.as_ref()) {
+                        if let Ok(tx) = tx.lock() {
+                            let _ = tx.send(format!("toggle vi={enabled} ver={ver} path=ui"));
+                        }
                     }
                 }
                 update_tray_icon(hwnd, app);

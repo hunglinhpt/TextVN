@@ -42,6 +42,8 @@ T="$(mktemp -d)"
 export T TARBALL CASES_FILE DE
 export HOME="$T/home" XDG_CONFIG_HOME="$T/home/.config" XDG_DATA_HOME="$T/home/.local/share"
 export XDG_CACHE_HOME="$T/home/.cache" XDG_RUNTIME_DIR="$T/run"
+# E144 audit: engine IBus ghi Ctrl/Shift nhan duoc + lan doi che do vao textvn.log (chi modifier - G8).
+export TEXTVN_IBUS_E2E_DIAG=1
 mkdir -p "$HOME" "$XDG_RUNTIME_DIR"
 chmod 0700 "$XDG_RUNTIME_DIR"
 
@@ -226,7 +228,7 @@ toggle_case() {
         echo "[e2e-desktop:$DE] chan doan: state.json: $(ls -l "$XDG_CONFIG_HOME/TextVN/state.json" 2>&1)" >&2
         echo "[e2e-desktop:$DE] chan doan: ibus engine: $(ibus engine 2>&1)" >&2
         echo "[e2e-desktop:$DE] chan doan: tail textvn.log (chi su kien/ma phim, khong noi dung go):" >&2
-        tail -n 20 "$(textvn_log_path)" 2>/dev/null | sed 's/\(text\|payload\)=[^ ]*/=***/' >&2
+        tail -n 60 "$(textvn_log_path)" 2>/dev/null | sed 's/\(text\|payload\)=[^ ]*/=***/' >&2
         echo "FAIL  Ctrl+Shift khong doi duoc trang thai (state=$s0, chua ro nguyen nhan — xem chan doan tren)"; return 1
     fi
     xdotool type --delay 90 -- "vieetj"

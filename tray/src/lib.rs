@@ -135,6 +135,44 @@ pub(crate) static GLOBAL_TOGGLE_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mut
 pub static LAST_GLOBAL_TOGGLE_MS: std::sync::atomic::AtomicU64 =
     std::sync::atomic::AtomicU64::new(0);
 
+/// E200 vòng 4 (luật TG-01): lần bấm Ctrl+Shift phải tới bộ gõ (hook/TSF) mà KHÔNG chờ luồng UI của khay.
+/// Luồng UI có thể kẹt hàng trăm ms (Shell_NotifyIconW chờ Explorer, hộp thoại, timer) — CI đo được
+/// 266 ms và ≥ 719 ms giữa lúc nhả Shift và lúc hook nhận trạng thái mới, nên chữ gõ ngay sau đó đi thô.
+/// Worker này chạy đổi trạng thái + broadcast trên luồng riêng, theo ĐÚNG thứ tự và ĐÚNG số lần bấm
+/// (không gộp: gộp hai lần bấm sẽ làm sai chẵn lẻ Việt/Anh). Luồng UI chỉ còn đổi biểu tượng.
+pub struct ToggleWorker {
+    tx: std::sync::Mutex<std::sync::mpsc::Sender<u32>>,
+}
+
+impl ToggleWorker {
+    /// Dựng luồng worker; `apply(tap_time_ms)` chạy cho từng lần bấm đã claim, tuần tự.
+    pub fn spawn<F>(mut apply: F) -> std::io::Result<Self>
+    where
+        F: FnMut(u32) + Send + 'static,
+    {
+        let (tx, rx) = std::sync::mpsc::channel::<u32>();
+        std::thread::Builder::new()
+            .name("textvn-toggle".into())
+            .spawn(move || {
+                for tap_time in rx {
+                    apply(tap_time);
+                }
+            })?;
+        Ok(Self {
+            tx: std::sync::Mutex::new(tx),
+        })
+    }
+
+    /// Giao một lần bấm cho worker. `false` = worker đã chết → người gọi tự đổi trạng thái (fallback
+    /// về luồng UI như cũ) để lần bấm không bao giờ mất.
+    pub fn submit(&self, tap_time: u32) -> bool {
+        match self.tx.lock() {
+            Ok(tx) => tx.send(tap_time).is_ok(),
+            Err(_) => false,
+        }
+    }
+}
+
 /// Thử chiếm lượt toggle toàn cục: `true` khi cách lần trước ≥ 250ms.
 pub fn try_claim_global_toggle() -> bool {
     claim_debounced(&LAST_GLOBAL_TOGGLE_MS, system_millis(), 250)
@@ -937,6 +975,65 @@ mod tests {
         assert!(include_str!("../../cli/src/register.rs").contains(&format!(
             "pub const PORTABLE_TSF_COPY_DIR: &str = \"{PORTABLE_TSF_COPY_DIR}\";"
         )));
+    }
+
+    /// E200 vòng 4 / TG-01 (P): luồng UI đang kẹt thì lần bấm vẫn được áp dụng ngay trên worker.
+    #[test]
+    fn tg01_toggle_khong_cho_luong_ui() {
+        let ui = std::sync::Arc::new(std::sync::Mutex::new(()));
+        let (done_tx, done_rx) = std::sync::mpsc::channel();
+        let w = ToggleWorker::spawn(move |t| {
+            let _ = done_tx.send(t);
+        })
+        .expect("spawn");
+        let _ui_busy = ui.lock().unwrap(); // "luồng UI" đang bận suốt lần bấm
+        assert!(w.submit(7));
+        assert_eq!(
+            done_rx.recv_timeout(std::time::Duration::from_secs(2)),
+            Ok(7)
+        );
+    }
+
+    /// TG-01 (B): nhiều lần bấm liên tiếp giữ đúng thứ tự và đúng số lần (không gộp — chẵn lẻ Việt/Anh).
+    #[test]
+    fn tg01_giu_thu_tu_va_so_lan_bam() {
+        let (done_tx, done_rx) = std::sync::mpsc::channel();
+        let w = ToggleWorker::spawn(move |t| {
+            std::thread::sleep(std::time::Duration::from_millis(2));
+            let _ = done_tx.send(t);
+        })
+        .expect("spawn");
+        for t in 0..50u32 {
+            assert!(w.submit(t));
+        }
+        let got: Vec<u32> = (0..50)
+            .map(|_| {
+                done_rx
+                    .recv_timeout(std::time::Duration::from_secs(5))
+                    .expect("mỗi lần bấm phải được áp dụng")
+            })
+            .collect();
+        assert_eq!(got, (0..50).collect::<Vec<_>>());
+        assert!(done_rx
+            .recv_timeout(std::time::Duration::from_millis(100))
+            .is_err());
+    }
+
+    /// TG-01 (N): worker chết (panic) thì `submit` trả `false` để người gọi tự đổi trạng thái — không mất lần bấm.
+    #[test]
+    fn tg01_worker_chet_thi_bao_fallback() {
+        let w = ToggleWorker::spawn(|_| panic!("worker hỏng (giả lập)")).expect("spawn");
+        let _ = w.submit(1);
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        let mut fell_back = false;
+        while std::time::Instant::now() < deadline {
+            if !w.submit(2) {
+                fell_back = true;
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        assert!(fell_back, "worker chết mà submit vẫn báo thành công");
     }
 
     /// E200 (P/N/B): lỡ một sự kiện NHẢ (Windows bỏ qua LL hook quá hạn) không được nuốt lần tap sau.

@@ -245,6 +245,30 @@ chết khi thoát (S2·O1·D2 — WM_QUIT + join), `GetAsyncKeyState` lệch khi
 — chỉ XOÁ cờ, không bao giờ tạo tap). DRBFM: đổi luồng chạy bộ dò và thêm đối chiếu trạng thái; máy trạng
 thái và debounce 250 ms giữ nguyên; xác minh `e184_ctrl_shift_tap_after_typing` + `e200_*` + 2c.
 
+### E200 vòng 4 — Ctrl+Shift tới hook trễ vì chờ luồng UI của khay
+
+**Nghiệp vụ TG-01 (bắt buộc).** Lần bấm Ctrl+Shift đã claim phải tới bộ gõ (hook/TSF) mà không chờ luồng
+UI của khay; mỗi lần bấm được áp dụng đúng một lần, đúng thứ tự; worker hỏng thì luồng UI tự đổi (không
+mất lần bấm).
+
+**5 Why.** (1) Vì sao `Ctrl+Shift -> VN` ra `as` dù bộ dò phát + claim đúng? Hook nhận `ipc state vi=true`
+266 ms sau lúc nhả Shift, chữ `as` gõ sau 80 ms. (2) Vì sao trễ? Đổi trạng thái + broadcast nằm trong
+`WM_TOGGLE_HOTKEY` của luồng UI. (3) Vì sao luồng UI trễ? Nó còn làm `Shell_NotifyIconW` (chờ Explorer),
+làm mới bảng điều khiển, ghi state.json của lần trước. (4) Vì sao thiết kế vậy? Vòng 1 chỉ chuyển LL hook
+ra luồng riêng, còn phần áp dụng vẫn PostMessage về UI. (5) Vì sao không thấy sớm? Chẩn đoán vòng 2–3 chưa
+có mốc thời gian phía hook; TSF đọc trạng thái qua cùng IPC nên cũng chịu trễ nhưng ít bị đo.
+
+**1 How.** `ToggleWorker` (luồng `textvn-toggle`): `apply_toggle_tap` đổi + broadcast rồi mới
+PostMessage(WPARAM=1) để UI đổi biểu tượng; không có/hỏng worker ⇒ WPARAM=0, UI tự đổi như cũ. Test
+P/N/B `tg01_*`; E2E 2c đo lại; chẩn đoán `toggle … lag_ms= persist_ms= path=worker|ui`.
+
+DFMEA: worker không tạo được (S5·O1·D2 — fallback UI, vẫn đổi), worker panic (S5·O1·D2 — `submit` trả
+false ⇒ fallback, test N), hai luồng cùng toggle (menu/IPC trên luồng khác — S3·O2·D3, `SvcManager` khoá
+`RwLock` + version tăng đơn điệu nên client lấy bản mới nhất), ghi state.json chậm vẫn làm trễ broadcast
+(S4·O2·D2 — `persist_ms` đo được, vòng sau quyết định nếu cần). DRBFM: chỉ đổi luồng chạy phần áp dụng;
+luật debounce 250 ms, "lưu xong mới tăng version", máy trạng thái bộ dò giữ nguyên; xác minh `e200_*`,
+`e184_ctrl_shift_tap_after_typing`, `tg01_*`, 2c.
+
 ### E185 — Linux tải nhầm kiến trúc
 
 **Nghiệp vụ bắt buộc.** Cài gói sai kiến trúc CPU báo `[E_ARCH_MISMATCH]` kèm tên gói đúng, không
@@ -269,5 +293,6 @@ bao giờ báo thành lỗi glibc. 5 Why: `Exec format error` bị gom vào nhá
 | 5 | CI lần 3 (run 48946584233) | 19/20 ca xanh trên Windows 2022 (cả HK-04 thật: hook IL 0x2000, app IL 0x3000 → phím nguyên văn; HK-06 `'e` → `é`). Ca còn lại: kỳ vọng sai của chính test — `vieet` + Space đúng ra `vieet` (engine trả nguyên văn từ không phải tiếng Việt), nhật ký hook xác nhận không phím nào bị chặn | Đổi ca đối chứng thành `vieetj` → `Việt` (đã kiểm bằng `core::sim`) |
 | 6 | CI lần 4 (head 641d63f) | **21/21 ca HK xanh trên Windows Server 2022 và 2025**, toàn bộ 59 check CI xanh; không còn BLOCKER/MAJOR | Đóng vòng audit |
 | 7 | CI PR #410 (run 48990870808, 48994274117) | E200: Ctrl+Shift mất một lần ở 2c windows-2025; sau bản sửa luồng riêng + `step_synced` vẫn mất một lần (lần đầu ở e2e-editor-x86) — chưa rõ gốc. E201: e2e-editor hiện cửa sổ trước khi đặt tiêu đề chế độ | E200 mở tiếp: chẩn đoán bộ dò của khay (`TEXTVN_TRAY_E2E_DIAG`, G8) để lần đỏ sau kết luận được. E201: test chờ tiêu đề 5 s; thử hiện cửa sổ sau khi đặt tiêu đề làm hỏng HK-06 (Windows đưa thread về layout chung khi cửa sổ lên foreground) ⇒ giữ thứ tự cũ, ghi chú trong editor |
+| 8 | Main sau PR #415/#416 (run 49027709585, 49026515425) | E200 vòng 4: chẩn đoán IPC cho thấy hook nhận trạng thái 266 ms (≥ 719 ms trên windows-2025) sau lúc nhả Shift | TG-01: đổi + broadcast trên `ToggleWorker`, UI chỉ đổi biểu tượng |
 
 Mọi BLOCKER/MAJOR phải đóng trước khi tag; vòng mới chạy sau mỗi commit sửa.

@@ -706,6 +706,18 @@ static void drive_op_emoji_inline_hide(void *ctx) {
     ibus_engine_hide_auxiliary_text(engine);
 }
 
+/* E144 audit (chỉ CI E2E, env TEXTVN_IBUS_E2E_DIAG=1): ghi Ctrl/Shift tới engine và lần đổi chế độ để biết
+ * khi Ctrl+Shift "không đổi trạng thái" thì phím có tới engine không. Chỉ loại modifier — không mã phím
+ * chữ, không nội dung (G8). */
+static int e2e_diag_on(void) {
+    static int on = -1;
+    if (on < 0) {
+        const char *v = g_getenv("TEXTVN_IBUS_E2E_DIAG");
+        on = (v && strcmp(v, "1") == 0) ? 1 : 0;
+    }
+    return on;
+}
+
 typedef struct drive_timer_ref {
     TextVNIbusEngine *self;
     uint32_t          id;
@@ -748,6 +760,9 @@ static void drive_op_mode(void *ctx, int vi_on) {
     /* Session đã chốt từ đang soạn; adapter chỉ lưu state.json + báo khay + đổi biểu tượng (như
      * `set_vietnamese(persist)` của mã cũ). */
     self->drive_vi = vi_on ? TRUE : FALSE;
+    if (e2e_diag_on()) {
+        lc_log(LC_LOG_INFO, "IBus", "E144 diag mode vi=%d s_vi=%d", vi_on ? 1 : 0, s_vi_enabled ? 1 : 0);
+    }
     if (s_vi_enabled == self->drive_vi) return;
     s_vi_enabled = self->drive_vi;
     s_base_vi = self->drive_vi;
@@ -895,6 +910,11 @@ static gboolean drive_process_key(TextVNIbusEngine *self, guint keyval, guint ke
     (void)keycode;
     const int down = (state & IBUS_RELEASE_MASK) == 0;
     lc_modifier which = textvn_ibus_modifier_kind(keyval);
+    if (e2e_diag_on() && which != LC_MOD_NONE) {
+        lc_log(LC_LOG_INFO, "IBus", "E144 diag mod=%d %s ctrl=%d shift=%d other_mods=%d", (int)which,
+               down ? "down" : "up", (state & IBUS_CONTROL_MASK) != 0, (state & IBUS_SHIFT_MASK) != 0,
+               (state & (IBUS_MOD1_MASK | IBUS_SUPER_MASK | IBUS_MOD4_MASK)) != 0);
+    }
     uint32_t vk = 0, ch = 0;
     if (which != LC_MOD_NONE) {
         vk = lc_modifier_vk(which);
