@@ -23,6 +23,8 @@
 | Build thật distro | `distro-publish` run 50654856621 xanh: Ubuntu noble (rustc-1.85), resolute (rustc 1.93), stonking (rustc 1.97), Debian 13, Fedora (gồm `%check`), openSUSE Tumbleweed |
 | KPI | KSR 12,5 % (VI 13,8 % · EN 9,9 %) · precision 40,1 % · Trợ lý recall 98,0 %, FP 0 · mã lỗi 350 (nợ 0) · rò rỉ eval 0 · `perf/quality/0.2.119.json` |
 | Preflight | `cargo xtask preflight` 39/39 PASS trên Linux x86_64 (`check-version-sync` 15/15 = `0.2.119`, `regression-index`, `check-ui`, `perf`; `store-validate`/`pe-imports` SKIP ngoài Windows, CI chạy thật) |
+| Chạy thử `release.yml` (G23) | run 50664724200 trên `a7fe9dd9` (commit gắn tag) xanh toàn bộ lần đầu (publish bỏ qua đúng thiết kế khi chạy tay) |
+| Phát hành | tag `v0.2.119` ký GPG (khoá phát hành `3921595ABC961199F15303B6C45B84D0C7F4A822`, `git tag -v` Good) trên `a7fe9dd9`; `release-candidate` run 50671461632 xanh 36/36 job; 54 tệp, 13/13 `.asc` Good, `SHA256SUMS.txt` Good; `approved/v0.2.119` commit `17802f00`, raw URL HTTP 200; tap `sync-cask` run 50674597216 xanh (`0.2.119`, sha256 zip macOS `0d6e5cd0…2ebc`); AUR sha256 archive tag `39fce20b…2870`; `distro-publish` run 50674353936 tự chạy sau tag (kênh chưa có tài khoản bỏ qua) |
 
 ## Bản 0.2.118 — Windows không quyền quản trị: hook tự động / UAC chép bộ gõ vào Program Files (E184) · ma trận lỗi bộ gõ hook HK-01..07 (E186–E192) · Linux gói sai kiến trúc (E185) + chọn đúng gói / cài nhầm loại gói (E193–E194) (2026-12-12)
 

@@ -1578,9 +1578,9 @@
     "semantic_hash": ""
   },
   "packaging/homebrew/textvn.rb": {
-    "mtime": 1797789191.3299725,
-    "seen": 1797789806.0203655,
-    "ast_hash": "a45b2667a3a66cb01c75e08eda913ca8",
+    "mtime": 1797797813.4830315,
+    "seen": 1797797834.231045,
+    "ast_hash": "23435f10e747946d7b12074b9d70c51b",
     "semantic_hash": ""
   },
   "packaging/linux/install.sh": {
@@ -1812,9 +1812,9 @@
     "semantic_hash": ""
   },
   "docs/release/build-release-report.md": {
-    "mtime": 1797789788.2938113,
-    "seen": 1797789806.0209627,
-    "ast_hash": "eef8408d9cbf33f791b0a3c2045816f6",
+    "mtime": 1797797813.715394,
+    "seen": 1797797834.2315965,
+    "ast_hash": "0c67257c35a348fa65b7a50d6db7ae56",
     "semantic_hash": ""
   },
   "docs/release/cross-platform-audit-2026-09-30.md": {

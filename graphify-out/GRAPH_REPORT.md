@@ -1,7 +1,7 @@
 # Graph Report - TextVN  (2026-12-20)
 
 ## Corpus Check
-- 958 files · ~1,864,184 words
+- 958 files · ~1,864,280 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 596 file(s) not represented in the graph (top: .jsonl 254, .keys 250, (none) 17)
 - WARNING: 596 of 1613 files seen (37%) have no supported extractor and are missing from this graph entirely. It may look complete while representing only part of the codebase.
@@ -12,7 +12,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `a056426c`
+- Built from commit: `af9f2ccc`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -934,16 +934,16 @@
 10. `Commands` - 75 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `Round 8.2 — Audit vòng 2 (final gate, verdict PASS)` --references--> `AppInfo`  [INFERRED]
-  docs/30-macos/P2-REVIEW-LOG.md → adapters/macos-app/Sources/TextVNAppLib/AppInfo.swift
-- `Thêm mới / Added` --references--> `present_info_dialog()`  [INFERRED]
-  CHANGELOG.md → adapters/linux-settings/src/settings_window.c
-- `Changed` --references--> `lc_state_read_assist_enabled()`  [INFERRED]
-  CHANGELOG.md → adapters/linux-common/src/compose.c
-- `Added (macOS — Farch-4)` --references--> `TextVNInputController`  [INFERRED]
-  CHANGELOG.md → adapters/macos-imk/Sources/IMKLib/TextVNInputController.swift
 - `Bản 0.2.100 — `textvn-session` điều khiển MẶC ĐỊNH trên cả 3 OS: Windows TSF (SF-17c) · session giữ mô hình chữ trước caret (SF-22) · Trợ lý trên Wayland (E124) · E123 (2026-11-30)` --references--> `lc_drive`  [INFERRED]
   docs/release/build-release-report.md → adapters/linux-common/include/lc_drive.h
+- `Đã triển khai (bảng thành phần)` --references--> `TextVNAppTests`  [INFERRED]
+  docs/30-macos/IMPLEMENTATION-STATUS.md → adapters/macos-app/Tests/TextVNAppTests/TextVNAppTests.swift
+- `Code Review Round 1 — Đúng & Đủ (Mã nguồn macOS App & Packaging)` --references--> `TextVNAppTests`  [INFERRED]
+  docs/30-macos/P2-REVIEW-LOG.md → adapters/macos-app/Tests/TextVNAppTests/TextVNAppTests.swift
+- `0. Kết luận 1 trang` --references--> `NSRange`  [INFERRED]
+  docs/50-assist/P4-10-OS-PROVIDER-SPEC.md → adapters/macos-imk/Sources/IMKLib/Marked.swift
+- `3.2 Ràng buộc offset` --references--> `NSRange`  [INFERRED]
+  docs/50-assist/P4-10-OS-PROVIDER-SPEC.md → adapters/macos-imk/Sources/IMKLib/Marked.swift
 
 ## Import Cycles
 - 1-file cycle: `dict/src/mmap.rs -> dict/src/mmap.rs`
@@ -4308,7 +4308,7 @@ Cohesion: 0.67
 Nodes (3): [0.2.78] — 2026-11-14, Added, Fixed
 
 ## Knowledge Gaps
-- **671 isolated node(s):** `.aboutTitle`, `.aboutMessage`, `assistReport`, `toggleAssist`, `violation` (+666 more)
+- **671 isolated node(s):** `.isOn`, `accepts`, `chars_saved`, `corrections`, `count` (+666 more)
   These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 7918 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **98 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
@@ -4316,16 +4316,16 @@ Nodes (3): [0.2.78] — 2026-11-14, Added, Fixed
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `1. Danh sách lỗi (E-IDs)` connect `engine.c` to `Equatable`, `assist/src/lib.rs`, `TextVNInputController`, `config.rs`, `1. Danh sách lỗi (E-IDs)`, `String`, `ImeEngine`, `cli/src/assist.rs`, `.run`, `developer-guide.md`, `engine.cpp`, `core/tests/invariants.rs`, `cli/src/main.rs`, `compose.c`, `e2e_ibus.c`, `e2e_fcitx5.c`, `EmojiPickerPanel`, `P4 — REVIEW LOG (Phần 4: Trợ lý ngữ pháp — Assist)`, `trace_diff.rs`, `SessionInputRestorer`, `drive.rs`, `settings_model.c`, `dual_mode_matrix.rs`, `IpcServerAssistTests`, `cmd_watch`, `sf23b_session_only.rs`, `assist_action.rs`, `EmojiBrowserModel`, `LockInputMemory`, `tis-select.swift`, `emoji_browser_window.c`, `collect_report`, `.hide`, `settings_window.c`, `activate_tip`?**
-  _High betweenness centrality (0.144) - this node is a cross-community bridge._
+  _High betweenness centrality (0.151) - this node is a cross-community bridge._
 - **Are the 3 inferred relationships involving `Engine` (e.g. with `Word` and `EmojiMru`) actually correct?**
   _`Engine` has 3 INFERRED edges - model-reasoned connections that need verification._
-- **What connects `.aboutTitle`, `.aboutMessage`, `assistReport` to the rest of the system?**
+- **What connects `.isOn`, `accepts`, `chars_saved` to the rest of the system?**
   _671 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `SessionCutoverTests` be split into smaller, more focused modules?**
   _Cohesion score 0.03629725085910653 - nodes in this community are weakly interconnected._
-- **Why does `TextVNInputController` connect `TextVNInputController` to `SessionCutoverTests`, `engine.c`, `String`, `ImeEngine`, `.run`, `.strategy`, `compose.c`, `EmojiPickerPanel`, `IpcClient`, `ViState`, `Foundation`, `AXSnapshot`, `P2-REVIEW-LOG — Phần 2 (macOS)`, `MacSpellProvider`, `SessionDriver`, `3.1. Lỗi không đổi icon và không chuyển mode gõ khi bấm Ctrl + Shift trên cả 3 hệ điều hành`, `3. ĐIỀU TRA GỐC RỄ (ROOT-CAUSE ANALYSIS) CÁC LỖI TRỌNG YẾU ĐƯỢC NÊU`?**
-  _High betweenness centrality (0.059) - this node is a cross-community bridge._
+- **Why does `Changelog` connect `Changelog` to `engine.c`, `Added`, `developer-guide.md`, `engine.cpp`, `compose.c`, `e2e_fcitx5.c`, `IpcClient`, `[0.2.84] — 2026-11-22`, `IpcServerAssistTests`, `EventTapController`, `[0.2.93] — 2026-11-27`, `[0.2.97] — 2026-11-29`, `[0.2.64] — 2026-11-04`, `[0.2.34] — 2026-10-18`, `[0.2.94] — 2026-11-27`, `[0.2.98] — 2026-11-30`, `[0.2.95] — 2026-11-27`, `[0.2.106] — 2026-12-04`, `[0.2.100] — 2026-11-30`, `[0.2.103] — 2026-12-02`, `[0.2.104] — 2026-12-02`, `[0.2.105] — 2026-12-04`, `[0.2.119] — 2026-12-21`, `[0.2.99] — 2026-11-30`, `[0.2.91] — 2026-11-26`, `[0.2.96] — 2026-11-28`, `.hide`, `[0.2.112] — 2026-12-07`, `[0.2.118] — 2026-12-12`, `[0.2.101] — 2026-11-30`, `[0.2.3] — 2026-10-01`, `[0.2.109] — 2026-12-05`, `[0.2.66] — 2026-11-07`, `[0.2.81] — 2026-11-18`, `[0.2.113] — 2026-12-07`, `[0.2.102] — 2026-12-01`, `[0.2.89] — 2026-11-25`, `[0.2.8] — 2026-10-02`, `[0.2.73] — 2026-11-08`, `[0.2.35] — 2026-10-23`, `[0.2.107] — 2026-12-05`, `[0.2.55] — 2026-10-30`, `[0.2.33] — 2026-10-18`, `[0.2.69] — 2026-11-08`, `[0.2.72] — 2026-11-08`, `[0.2.110] — 2026-12-05`, `[0.2.85] — 2026-11-22`, `[0.2.38] — 2026-10-24`, `[0.2.115] — 2026-12-08`, `settings_window.c`, `[0.2.28] — 2026-10-10`, `[0.2.32] — 2026-10-12`, `[0.2.10] — 2026-10-03`, `[0.2.63] — 2026-11-04`, `[0.2.13] — 2026-10-03`, `[0.2.37] — 2026-10-24`, `[0.2.40] — 2026-10-24`, `[0.2.108] — 2026-12-05`, `[0.2.49] — 2026-10-26`, `[0.2.12] — 2026-10-03`, `[0.2.117] — 2026-12-11`, `[0.2.15] — 2026-10-03`, `[0.2.74] — 2026-11-08`, `[0.2.14] — 2026-10-03`, `[0.2.50] — 2026-10-28`, `[0.2.16] — 2026-10-03`, `[0.2.9] — 2026-10-02`, `[0.2.75] — 2026-11-08`, `[0.2.47] — 2026-10-26`, `[0.2.5] — 2026-10-02`, `[0.2.71] — 2026-11-08`, `[0.2.70] — 2026-11-08`, `[0.2.42] — 2026-10-24`, `[0.2.65] — 2026-11-06`, `[0.2.61] — 2026-11-03`, `[0.2.114] — 2026-12-07`, `[0.2.68] — 2026-11-07`, `[0.2.77] — 2026-11-12`, `[0.2.29] — 2026-10-10`, `[0.2.20] — 2026-10-04`, `[0.2.78] — 2026-11-14`?**
+  _High betweenness centrality (0.061) - this node is a cross-community bridge._
 - **Should `board/src/lib.rs` be split into smaller, more focused modules?**
   _Cohesion score 0.07196969696969698 - nodes in this community are weakly interconnected._
 - **Why does `String` connect `String` to `SessionCutoverTests`, `Equatable`, `TextVNInputController`, `ImeEngine`, `.run`, `AppDelegate`, `.strategy`, `EmojiPickerPanel`, `IpcClient`, `EmojiPickerCore`, `ViState`, `AppSpellProvider`, `SessionInputRestorer`, `ConfigWatcher`, `Foundation`, `TextVNServicesProvider`, `EmojiPickerSnapshot`, `AXSnapshot`, `Op`, `MacSpellProvider`, `EmojiPickerModel`, `IpcServerAssistTests`, `EventTapController`, `EmojiBrowserModel`, `LockInputMemory`, `tis-select.swift`, `.inject`, `SessionDriver`, `.hide`?**
-  _High betweenness centrality (0.048) - this node is a cross-community bridge._
+  _High betweenness centrality (0.061) - this node is a cross-community bridge._
