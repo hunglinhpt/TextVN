@@ -21,13 +21,37 @@ releases 0.2.96 and older keep their original technical format.*
 
 ## [Unreleased]
 
+## [0.2.119] — 2026-12-21
+
+Trên Windows, gõ ngay sau Ctrl+Shift đã theo chế độ mới từ chữ đầu tiên.
+
 ### Sửa lỗi
 
 - Windows: bấm Ctrl+Shift rồi gõ ngay thì chữ đầu tiên đã theo chế độ mới, kể cả khi biểu tượng khay đang cập nhật chậm. Trước đây có lúc vài chữ đầu vẫn theo chế độ cũ. (E200, #412)
 
+### Dành cho người phát triển
+
+- Workflow `distro-publish.yml` tự đẩy mã nguồn lên Launchpad PPA (mọi bản Ubuntu đang hỗ trợ từ 24.04), Open Build Service (openSUSE, Fedora, Debian 13, Ubuntu 26.04) và Fedora COPR sau khi bản phát hành build xanh, rồi chờ các nơi đó build xong. Trước khi đẩy, workflow build thật từ đúng gói nguồn trong container Ubuntu 24.04/26.04/26.10, Debian 13, Fedora và openSUSE Tumbleweed. Gói PPA ký bằng khoá phát hành. Các kênh này chỉ hoạt động sau khi chủ repo làm bước tài khoản (`docs/release/linux-distribution.md` §4c), nên README chưa ghi cách cài qua chúng. Snap Store được đánh giá lại và vẫn không phù hợp với bộ gõ hệ thống. (DIST-PUB-1)
+- Gói nguồn Debian/PPA build được trên máy build thật: bước dọn dẹp của `debian/rules` từng xoá tệp `Cargo.toml.orig` của thư viện Rust đóng kèm, làm cargo dừng ở bước kiểm checksum. (E203, #420)
+- Khay Windows đổi chế độ Ctrl+Shift trên luồng riêng và báo chế độ mới cho bộ gõ trước rồi mới ghi tệp trạng thái (TG-01, TG-02). (E200)
+
+Chất lượng: tiết kiệm 12,5 % số phím, 40,1 % chữ mờ đúng, Trợ lý phát hiện 98,0 % lỗi mẫu và 0 báo nhầm — không chỉ số nào tụt.
+
+**English**
+
+On Windows, typing right after Ctrl+Shift follows the new mode from the first letter.
+
 ### Fixed
 
 - Windows: typing right after Ctrl+Shift now follows the new mode from the first letter, even while the tray icon is slow to update. Before, the first few letters could still use the old mode. (E200, #412)
+
+### For developers
+
+- The `distro-publish.yml` workflow pushes the source to Launchpad PPA (every supported Ubuntu release from 24.04), the Open Build Service (openSUSE, Fedora, Debian 13, Ubuntu 26.04) and Fedora COPR once a release has built green, then waits for those builds. Before pushing, it builds the exact source packages in Ubuntu 24.04/26.04/26.10, Debian 13, Fedora and openSUSE Tumbleweed containers. PPA uploads are signed with the release key. These channels only start working after the repository owner completes the account steps (`docs/release/linux-distribution.md` §4c), so the README does not list them as install options yet. The Snap Store was reviewed again and is still unsuitable for a system input method. (DIST-PUB-1)
+- Debian/PPA source packages now build on real build machines: the `debian/rules` clean step used to delete the `Cargo.toml.orig` files of the vendored Rust crates, which stopped cargo at its checksum check. (E203, #420)
+- The Windows tray switches the Ctrl+Shift mode on its own thread and tells the input method about the new mode before writing the state file (TG-01, TG-02). (E200)
+
+Quality: 12.5% of keystrokes saved, 40.1% of ghost text correct, the Assistant catches 98.0% of sample mistakes with 0 false alarms — no KPI regressed.
 
 ## [0.2.118] — 2026-12-12
 
@@ -5661,7 +5685,8 @@ git tag -a v0.1.0 -m "Release 0.1.0"
 git push origin v0.1.0
 ```
 
-[Unreleased]: https://github.com/hunglinhpt/TextVN/compare/v0.2.118...HEAD
+[Unreleased]: https://github.com/hunglinhpt/TextVN/compare/v0.2.119...HEAD
+[0.2.119]: https://github.com/hunglinhpt/TextVN/compare/v0.2.118...v0.2.119
 [0.2.118]: https://github.com/hunglinhpt/TextVN/compare/v0.2.117...v0.2.118
 [0.2.117]: https://github.com/hunglinhpt/TextVN/compare/v0.2.116...v0.2.117
 [0.2.116]: https://github.com/hunglinhpt/TextVN/compare/v0.2.115...v0.2.116
