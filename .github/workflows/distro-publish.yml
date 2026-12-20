@@ -292,10 +292,10 @@ jobs:
               el="$(rpm -E '%{rhel}')"
               if [ "$el" = 8 ]; then timeout 300 dnf config-manager --set-enabled powertools; else timeout 300 dnf config-manager --set-enabled crb; fi
             fi
-            timeout 1200 dnf -y install rpm-build 'dnf-command(builddep)' tar gzip cpio
+            timeout 1200 dnf -y install rpm-build 'dnf-command(builddep)' tar gzip
           else
             timeout 1200 zypper -n --gpg-auto-import-keys refresh
-            timeout 1200 zypper -n install rpm-build tar gzip cpio
+            timeout 1200 zypper -n install rpm-build tar gzip
           fi
       - uses: actions/download-artifact@v4
         with:
@@ -308,11 +308,12 @@ jobs:
           # BuildRequires phải tính bằng macro của CHÍNH distro này (%rhel/%suse_version
           # trong spec — header SRPM tạo trên Ubuntu không có các macro đó), như mock của
           # COPR/OBS dựng lại SRPM trong chroot trước khi cài phụ thuộc.
-          mkdir -p specx && (cd specx && rpm2cpio "../$srpm" | cpio -idm --quiet textvn.spec)
+          rpm -i --nosignature --define "_topdir $PWD/specx" "$srpm"
+          test -f specx/SPECS/textvn.spec
           if command -v dnf >/dev/null; then
-            timeout 1200 dnf -y builddep specx/textvn.spec
+            timeout 1200 dnf -y builddep specx/SPECS/textvn.spec
           else
-            mapfile -t deps < <(rpmspec -q --buildrequires specx/textvn.spec | sed 's/ *$//')
+            mapfile -t deps < <(rpmspec -q --buildrequires specx/SPECS/textvn.spec | sed 's/ *$//')
             timeout 1200 zypper -n install "${deps[@]}"
           fi
           # _topdir tường minh: openSUSE chạy root mặc định /usr/src/packages, Fedora ~/rpmbuild.
