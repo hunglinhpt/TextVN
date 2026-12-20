@@ -1,72 +1,51 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
-# prepare-ppa.sh — chuẩn bị + upload source package lên PPA Launchpad
-# (ppa:hunglinhpt/textvn). Chạy trên Ubuntu/WSL (cần devscripts + GPG key
-# đã đăng ký Launchpad — các bước tài khoản là của CHỦ REPO, xem
-# docs/release/linux-distribution.md §4).
+# prepare-ppa.sh — đường TAY (dự phòng) để tạo + upload source package lên PPA
+# Launchpad (ppa:hunglinhpt/textvn) từ máy Ubuntu/WSL. Đường CHÍNH là workflow
+# `distro-publish.yml` (tự chạy sau mỗi release, ký bằng khoá phát hành) — xem
+# docs/release/linux-distribution.md §4c. Cả hai dùng CHUNG
+# make-source-tarball.sh + build-deb-source.sh (G22: một cách đóng gói).
 #
-#   ./tools/release/prepare-ppa.sh              # version từ Cargo.toml
-#   ./tools/release/prepare-ppa.sh --upload     # sau khi build xong, dput luôn
+#   ./tools/release/prepare-ppa.sh [series…]            # mặc định: noble
+#   ./tools/release/prepare-ppa.sh --upload noble resolute
 #
-# Nguyên tắc Launchpad: CHỈ nhận SOURCE package (mã nguồn + debian/) — Canonical
-# build hộ trên máy không có Internet ⇒ crate phải VENDORED trong source
-# (`cargo vendor`, .cargo/config.toml ép offline). Script làm trong bản SAO để
-# không đụng worktree của repo.
-
+# Env: DEBSIGN_KEYID (fingerprint khoá đã đăng ký Launchpad — trống = không ký),
+#      DEB_CHANGED_BY, PPA (mặc định hunglinhpt/textvn), PPA_REVISION (mặc định 1).
+# Series 24.04 (noble) dùng rustc-1.85 của Ubuntu (rustc mặc định 1.75 quá cũ).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 UPLOAD=0
-[[ "${1:-}" == "--upload" ]] && UPLOAD=1
+if [[ "${1:-}" == "--upload" ]]; then UPLOAD=1; shift; fi
+SERIES=("$@")
+[[ ${#SERIES[@]} -gt 0 ]] || SERIES=(noble)
+PPA="${PPA:-hunglinhpt/textvn}"
+REV="${PPA_REVISION:-1}"
 
-VERSION="$(sed -n 's/^version = "\([^"]*\)".*/\1/p' "$ROOT/Cargo.toml" | head -n1)"
+VERSION="$(sed -n '/^\[workspace.package\]$/,/^\[/ s/^version = "\([^"]*\)"/\1/p' "$ROOT/Cargo.toml" | head -n1)"
 DEB_VER="$(head -n1 "$ROOT/debian/changelog" | sed -n 's/^textvn (\([^-]*\)-.*$/\1/p')"
 if [[ "$VERSION" != "$DEB_VER" ]]; then
     echo "✗ debian/changelog ($DEB_VER) ≠ Cargo.toml ($VERSION) — bump cả hai" >&2
     exit 1
 fi
-# CI ci-deb phải xanh trước khi upload (QA gate).
-echo "==> Version $VERSION (khớp changelog)."
+echo "==> Version $VERSION (khớp changelog). CI ci-deb + distro-publish phải xanh trước khi upload."
 
-WORK="$(mktemp -d "/tmp/textvn-ppa-$VERSION-XXXXXX")"
-trap 'rm -rf "$WORK"' EXIT
-
-# 1. Bản sao nguồn sạch (git archive — loại .git, dist/, target/)
-git -C "$ROOT" archive --format=tar.gz --prefix="textvn-$VERSION/" HEAD \
-    -o "$WORK/textvn-$VERSION.tar.gz"
-mkdir -p "$WORK/src"
-tar -xzf "$WORK/textvn-$VERSION.tar.gz" -C "$WORK/src"
-SRC="$WORK/src/textvn-$VERSION"
-
-# 2. Vendor crates (offline build cho Launchpad) — R2-119
-echo "==> cargo vendor (chỉ lần đầu mỗi bản, có thể vài phút)…"
-(cd "$SRC" && cargo vendor vendor > /tmp/vendor-config.toml)
-mkdir -p "$SRC/.cargo"
-cat /tmp/vendor-config.toml > "$SRC/.cargo/config.toml"
-echo "==> vendor/ kích thước: $(du -sh "$SRC/vendor" | cut -f1)"
-
-# 3. orig.tar.gz chuẩn (bản sao đã vendor)
-(cd "$WORK/src" && tar -czf "$WORK/textvn_${VERSION}.orig.tar.gz" "textvn-$VERSION")
-
-# 4. dpkg-buildpackage -S (source package, ký bằng GPG của owner)
-# git archive đã chứa debian/ — thay bằng bản worktree (nuốt cả chỉnh sửa
-# chưa commit); thiếu rm thì `cp -r` lồng debian/debian (bẫy cp kinh điển).
-rm -rf "$SRC/debian"
-cp -r "$ROOT/debian" "$SRC/debian"
-cd "$SRC"
-KEY_ARG=""
-[[ -n "${DEBSIGN_KEYID:-}" ]] && KEY_ARG="-k$DEBSIGN_KEYID"
-debuild -S -sa $KEY_ARG
-
-# 5. dput lên PPA
-CHANGES="$(ls "$SRC"/../textvn_"$VERSION"-*_source.changes | head -n1)"
-echo "==> Source package: $CHANGES"
+OUT="$ROOT/dist/ppa-$VERSION"
+mkdir -p "$OUT"
+TARBALL="$("$ROOT/tools/release/make-source-tarball.sh" "$OUT" HEAD)"
+for s in "${SERIES[@]}"; do
+    rust=""
+    [[ "$s" == noble ]] && rust="1.85"
+    CHANGES="$(DEB_SIGN_KEY="${DEBSIGN_KEYID:-}" \
+        "$ROOT/tools/release/build-deb-source.sh" "$TARBALL" "$OUT" "$s" "0ppa${REV}~${s}1" ${rust:+"$rust"})"
+    echo "==> $CHANGES"
+    if [[ "$UPLOAD" == 1 ]]; then
+        dput "ppa:$PPA" "$CHANGES"
+    fi
+done
 if [[ "$UPLOAD" == 1 ]]; then
-    dput ppa:hunglinhpt/textvn "$CHANGES"
-    echo "✓ Đã upload. Launchpad build amd64 + arm64 (~10-30 phút)."
-    echo "  Sau khi build xong, người dùng cài:"
-    echo "    sudo add-apt-repository ppa:hunglinhpt/textvn && sudo apt install textvn"
+    echo "✓ Đã upload. Launchpad build amd64 + arm64 (~10-30 phút):"
+    echo "  https://launchpad.net/~${PPA%%/*}/+archive/ubuntu/${PPA##*/}/+packages"
 else
-    echo "✓ Đã tạo source package — kiểm tra rồi chạy lại với --upload để dput."
-    echo "  $CHANGES"
+    echo "✓ Source package ở $OUT — kiểm tra rồi chạy lại với --upload để dput."
 fi
