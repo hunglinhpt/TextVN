@@ -13,6 +13,17 @@
 
 > **R2-163 (2026-11-22, vòng audit CI parity):** `ci-macos.yml` có path filter nhưng thiếu `math/**` — trong khi `textvn-math` là dependency của `textvn-core` và được compile vào staticlib macOS (`ffi -> core -> math`), nên một commit sửa math-only (vd `2ddbd771`) KHÔNG kích hoạt ci-macos → gap parity 3 nền tảng. FCA: thêm `"math/**"` vào cả `push` lẫn `pull_request` paths của `ci-macos.yml` (YAML parse ok). Từ commit này, mọi sửa đổi ở `math/` đều chạy đủ gate macOS. Cùng vòng: ci-linux báo `unused dependency textvn-ipc` ở `textvn-cli` (chỉ dùng trong khối `cfg(windows)` của `doctor.rs`) → chuyển sang `[target.'cfg(windows)'.dependencies]`; quét lại cả 4 target (linux, windows-msvc x64, darwin arm64/x64) bằng `cargo +nightly check --workspace --all-targets` không còn warning manifest nào.
 
+## Bản 0.2.119 — Ctrl+Shift chữ đầu theo chế độ mới (E200 TG-01/TG-02) · tự đẩy gói Launchpad PPA / OBS / Fedora COPR (DIST-PUB-1) · gói nguồn Debian build được (E203) (2026-12-21)
+
+| Hạng mục | Bằng chứng |
+|---|---|
+| Nội dung | PR #417/#418 (TG-01 `ToggleWorker`, TG-02 broadcast trước rồi ghi `state.json`). PR #419 (DIST-PUB-1): `.github/workflows/distro-publish.yml` + `tools/release/{make-source-tarball,build-deb-source,build-srpm,ubuntu-series,publish-obs}.sh`, `packaging/rpm/textvn.spec`, `prepare-ppa.sh` dùng chung script (G22); `debian/rules` `override_dh_clean: dh_clean -Xvendor/` (E203). Snap Store đánh giá lại: vẫn loại (`linux-distribution.md` §2) |
+| Audit G29 (5 góc nhìn) | **Nghiệp vụ:** chủ repo yêu cầu đẩy gói lên Launchpad/OBS/COPR/Snap tiện nhất từ Actions, dùng chữ ký sẵn có ⇒ PPA ký bằng khoá phát hành `RELEASE_GPG_PRIVATE_KEY`; OBS/COPR ký kho bằng khoá dịch vụ; Snap loại có căn cứ chính sách. **Kỹ thuật:** tarball tái lập (2 lần cùng SHA-256), series Ubuntu + rustc đọc từ Launchpad API, build thật 6 distro trước upload, kênh thiếu tài khoản bỏ qua. **UI/UX:** không đổi giao diện; README chưa ghi cách cài qua kênh chưa hoạt động (E194). **Hiệu năng:** không đổi mã engine. **Dream RSI:** KPI giữ nguyên (dưới). 5 Why + DFMEA + DRBFM: `docs/release/DIST-PUB-0.2.119-DFMEA-DRBFM.md` |
+| Lỗi mới | E203 (#420) — `dh_clean` xoá `vendor/*/Cargo.toml.orig` (cargo vendor mới chép tệp này, cargo 1.85 của `ci-deb` thì không) ⇒ gói nguồn PPA/OBS không build trên máy build thật; gate `verify-ubuntu`/`verify-debian` |
+| Build thật distro | `distro-publish` run 50654856621 xanh: Ubuntu noble (rustc-1.85), resolute (rustc 1.93), stonking (rustc 1.97), Debian 13, Fedora (gồm `%check`), openSUSE Tumbleweed |
+| KPI | KSR 12,5 % (VI 13,8 % · EN 9,9 %) · precision 40,1 % · Trợ lý recall 98,0 %, FP 0 · mã lỗi 350 (nợ 0) · rò rỉ eval 0 · `perf/quality/0.2.119.json` |
+| Preflight | `cargo xtask preflight` 39/39 PASS trên Linux x86_64 (`check-version-sync` 15/15 = `0.2.119`, `regression-index`, `check-ui`, `perf`; `store-validate`/`pe-imports` SKIP ngoài Windows, CI chạy thật) |
+
 ## Bản 0.2.118 — Windows không quyền quản trị: hook tự động / UAC chép bộ gõ vào Program Files (E184) · ma trận lỗi bộ gõ hook HK-01..07 (E186–E192) · Linux gói sai kiến trúc (E185) + chọn đúng gói / cài nhầm loại gói (E193–E194) (2026-12-12)
 
 | Hạng mục | Bằng chứng |

@@ -33,6 +33,11 @@
   </provides>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.2.119" date="2026-12-21">
+      <description>
+        <p>On Windows, typing right after Ctrl+Shift now follows the new mode from the first letter, even while the tray icon is slow to update.</p>
+      </description>
+    </release>
     <release version="0.2.118" date="2026-12-12">
       <description>
         <p>On Linux, installing a package built for a different CPU type (for example the aarch64 package on an x86_64 machine) now reports the mismatch with the exact package to download, instead of a misleading library error. On Windows, PCs without administrator rights can now type with the portable build.</p>
