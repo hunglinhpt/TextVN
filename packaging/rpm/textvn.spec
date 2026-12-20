@@ -15,6 +15,24 @@
 # CMake không ổn định giữa Fedora/openSUSE ⇒ tắt gói debuginfo.
 %global debug_package %{nil}
 
+# Bản doanh nghiệp (DIST-PUB-2, COPR chroot epel-8/9/10): không nhánh EPEL nào
+# có fcitx5-devel (packages.fedoraproject.org/pkgs/fcitx5 — chỉ Fedora) ⇒ RHEL,
+# Alma, Rocky, Oracle chỉ có engine IBus (bộ gõ mặc định của RHEL). RHEL 8
+# không có GTK4 ⇒ ứng dụng cài đặt build GTK3 (adapters/linux-settings
+# TEXTVN_GTK_MAJOR=3, giống tarball EL8 của release.yml).
+%if 0%{?rhel}
+%global with_fcitx5 0
+%else
+%global with_fcitx5 1
+%endif
+%if 0%{?rhel} && 0%{?rhel} < 9
+%global gtk_major 3
+%global gtk_devel gtk3-devel
+%else
+%global gtk_major 4
+%global gtk_devel gtk4-devel
+%endif
+
 Name:           textvn
 Version:        @VERSION@
 Release:        1%{?dist}
@@ -33,14 +51,20 @@ BuildRequires:  gcc-c++
 BuildRequires:  make
 BuildRequires:  pkgconfig
 BuildRequires:  ibus-devel
+%if %{with_fcitx5}
 BuildRequires:  fcitx5-devel
-BuildRequires:  gtk4-devel
+%endif
+BuildRequires:  %{gtk_devel}
 %if 0%{?suse_version}
 # openSUSE kiểm thư mục không có chủ sau build: icons/hicolor thuộc gói này.
 BuildRequires:  hicolor-icon-theme
 %endif
 
+%if %{with_fcitx5}
 Recommends:     (ibus or fcitx5)
+%else
+Requires:       ibus
+%endif
 %if 0%{?suse_version}
 Recommends:     libenchant-2-2
 %else
@@ -64,8 +88,12 @@ be installed system-wide (it cannot run inside Flatpak or Snap).
 export RUSTUP_TOOLCHAIN=system
 cargo build --release --offline --locked -p textvn-ffi
 cargo build --release --offline --locked -p textvn-cli
-for a in ibus fcitx5 settings; do
-    cmake -S adapters/linux-$a -B build-$a -DCMAKE_BUILD_TYPE=Release
+adapters="ibus settings"
+%if %{with_fcitx5}
+adapters="ibus fcitx5 settings"
+%endif
+for a in $adapters; do
+    cmake -S adapters/linux-$a -B build-$a -DCMAKE_BUILD_TYPE=Release -DTEXTVN_GTK_MAJOR=%{gtk_major}
     cmake --build build-$a -j%{?_smp_build_ncpus}%{!?_smp_build_ncpus:2}
 done
 
@@ -76,9 +104,11 @@ install -Dm755 build-ibus/textvn-ibus-engine %{buildroot}%{_libexecdir}/ibus-eng
 mkdir -p %{buildroot}%{_datadir}/ibus/component
 sed -e 's|/usr/lib/textvn/textvn-ibus-engine|%{_libexecdir}/ibus-engine-textvn|' \
     packaging/linux/ibus/textvn.xml > %{buildroot}%{_datadir}/ibus/component/textvn.xml
+%if %{with_fcitx5}
 install -Dm755 build-fcitx5/libtextvn-fcitx5.so %{buildroot}%{_libdir}/fcitx5/libtextvn-fcitx5.so
 install -Dm644 packaging/linux/fcitx5/addon/textvn.conf %{buildroot}%{_datadir}/fcitx5/addon/textvn.conf
 install -Dm644 packaging/linux/fcitx5/inputmethod/textvn.conf %{buildroot}%{_datadir}/fcitx5/inputmethod/textvn.conf
+%endif
 for icon in textvn_v textvn_e; do
     install -Dm644 resources/icons/$icon.svg %{buildroot}%{_datadir}/icons/hicolor/scalable/apps/$icon.svg
     install -Dm644 resources/icons/$icon.png %{buildroot}%{_datadir}/icons/hicolor/128x128/apps/$icon.png
@@ -104,6 +134,7 @@ cargo test --release --offline --locked -p textvn-core
 %dir %{_datadir}/ibus
 %dir %{_datadir}/ibus/component
 %{_datadir}/ibus/component/textvn.xml
+%if %{with_fcitx5}
 %dir %{_libdir}/fcitx5
 %{_libdir}/fcitx5/libtextvn-fcitx5.so
 %dir %{_datadir}/fcitx5
@@ -111,6 +142,7 @@ cargo test --release --offline --locked -p textvn-core
 %dir %{_datadir}/fcitx5/inputmethod
 %{_datadir}/fcitx5/addon/textvn.conf
 %{_datadir}/fcitx5/inputmethod/textvn.conf
+%endif
 %{_datadir}/icons/hicolor/scalable/apps/textvn_v.svg
 %{_datadir}/icons/hicolor/scalable/apps/textvn_e.svg
 %{_datadir}/icons/hicolor/128x128/apps/textvn_v.png

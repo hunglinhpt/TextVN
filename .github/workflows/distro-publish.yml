@@ -1,11 +1,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # distro-publish.yml — đẩy TextVN lên kho của các distro Linux sau khi một tag
 # phát hành xong (DIST-PUB-1, docs/release/linux-distribution.md §4c):
-#   • Launchpad PPA  (Ubuntu, mọi series đang hỗ trợ ≥ 24.04; amd64 + arm64)
+#   • Launchpad PPA  (Ubuntu, mọi series đang hỗ trợ ≥ 22.04 LTS; amd64 + arm64)
 #     — source package ký bằng khoá phát hành RELEASE_GPG_PRIVATE_KEY
 #       (3921595A…C7F4A822, cùng khoá ký asset GitHub Release), upload dput.
-#   • OBS            (openSUSE Tumbleweed/Leap, Fedora, Debian 13, Ubuntu 26.04)
-#   • Fedora COPR    (mọi Fedora đang hỗ trợ; x86_64 + aarch64)
+#   • OBS            (openSUSE Tumbleweed/Leap 16, SLES 15 SP7, Fedora,
+#                     Debian 13/12, Ubuntu 26.04)
+#   • Fedora COPR    (3 Fedora mới nhất + EPEL 8/9/10 cho RHEL/Alma/Rocky/Oracle;
+#                     x86_64 + aarch64)
 # Một tarball vendored duy nhất (tái lập byte-identical) cho cả ba — máy build
 # của ba dịch vụ đều không có Internet.
 #
@@ -180,7 +182,7 @@ jobs:
       - name: Source package Debian (OBS) + spec/SRPM (OBS, COPR)
         run: |
           set -euo pipefail
-          bash tools/release/build-deb-source.sh "$TARBALL" dist/obs unstable 1
+          bash tools/release/build-deb-source.sh "$TARBALL" dist/obs unstable 1 web
           rm -f dist/obs/*_source.changes dist/obs/*_source.buildinfo
           bash tools/release/build-srpm.sh "$TARBALL" dist/rpm
           cp dist/rpm/textvn.spec dist/obs/
@@ -230,15 +232,21 @@ jobs:
 
   verify-debian:
     needs: [plan, source]
+    name: verify debian ${{ matrix.suite }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # bookworm (Debian 12): Rust >= 1.85 chỉ qua rustc-web/cargo-web (DIST-PUB-2).
+        suite: [trixie, bookworm]
     runs-on: ubuntu-24.04
-    container: debian:trixie
+    container: debian:${{ matrix.suite }}
     timeout-minutes: 60
     steps:
       - uses: actions/download-artifact@v4
         with:
           name: distro-sources
           path: dist
-      - name: Build .deb từ source package OBS (Debian 13)
+      - name: Build .deb từ source package OBS (Debian ${{ matrix.suite }})
         run: |
           set -euo pipefail
           export DEBIAN_FRONTEND=noninteractive
@@ -261,6 +269,16 @@ jobs:
             image: fedora:latest
           - name: opensuse-tumbleweed
             image: opensuse/tumbleweed
+          # Bản doanh nghiệp (DIST-PUB-2): EPEL như chroot epel-N của COPR
+          # (bật CRB/PowerTools như mock), Leap 15.6 = cùng gốc SLES 15.
+          - name: el8
+            image: almalinux:8
+          - name: el9
+            image: almalinux:9
+          - name: el10
+            image: almalinux:10
+          - name: opensuse-leap-15.6
+            image: opensuse/leap:15.6
     runs-on: ubuntu-24.04
     container: ${{ matrix.image }}
     timeout-minutes: 75
@@ -269,6 +287,11 @@ jobs:
         run: |
           set -euo pipefail
           if command -v dnf >/dev/null; then
+            if [ -f /etc/almalinux-release ]; then
+              timeout 1200 dnf -y install epel-release dnf-plugins-core
+              el="$(rpm -E '%{rhel}')"
+              if [ "$el" = 8 ]; then timeout 300 dnf config-manager --set-enabled powertools; else timeout 300 dnf config-manager --set-enabled crb; fi
+            fi
             timeout 1200 dnf -y install rpm-build 'dnf-command(builddep)' tar gzip
           else
             timeout 1200 zypper -n --gpg-auto-import-keys refresh
@@ -292,13 +315,18 @@ jobs:
           rpmbuild --define "_topdir $PWD/rpmbuild" --rebuild "$srpm" > build.log 2>&1 || { tail -80 build.log; exit 1; }
           rpm=$(ls "$PWD"/rpmbuild/RPMS/*/textvn-[0-9]*.rpm)
           rpm -qlp "$rpm"
-          test "$(rpm -qlp "$rpm" | grep -cE 'ibus/component/textvn.xml|libexec/ibus-engine-textvn|fcitx5/libtextvn-fcitx5.so|/usr/bin/textvn$')" -eq 4
+          # EL8: không có Fcitx5 trong EPEL 8 ⇒ chỉ IBus (spec with_fcitx5=0).
+          want=4; [ "$(rpm -E '0%{?rhel}')" != 0 ] && [ "$(rpm -E '%{rhel}')" -lt 9 ] && want=3
+          test "$(rpm -qlp "$rpm" | grep -cE 'ibus/component/textvn.xml|/ibus-engine-textvn$|fcitx5/libtextvn-fcitx5.so|/usr/bin/textvn$')" -eq "$want"
+          # Cài thử gói vừa build (đúng như người dùng cài từ kho) + chạy CLI.
+          if command -v dnf >/dev/null; then timeout 1200 dnf -y install "$rpm"; else timeout 1200 zypper -n --no-gpg-checks install "$rpm"; fi
+          textvn --version
 
   ppa:
     needs: [plan, source, verify-ubuntu]
     if: needs.plan.outputs.publish == 'true' && contains(needs.plan.outputs.channels, 'ppa')
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 300
     env:
       PPA: ${{ vars.LAUNCHPAD_PPA || 'hunglinhpt/textvn' }}
     steps:
@@ -333,7 +361,13 @@ jobs:
           sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y --no-install-recommends devscripts dput gnupg
           printf '%s\n' "$RELEASE_GPG_PRIVATE_KEY" | gpg --batch --import 2>/dev/null
           gpg --batch --list-secret-keys "$RELEASE_FPR" >/dev/null
+          owner="${PPA%%/*}"; name="${PPA##*/}"
+          have="$(curl -fsSL --retry 5 "https://api.launchpad.net/devel/~$owner/+archive/ubuntu/$name?ws.op=getPublishedSources&source_name=textvn&exact_match=true&ws.size=100" |
+            jq -r '.entries[] | select(.status=="Pending" or .status=="Published") | .source_package_version')"
           for c in dist/ppa/*_source.changes; do
+            v="$(basename "$c" | sed 's#^textvn_\(.*\)_source.changes$#\1#')"
+            # Chạy lại (vd. chờ build) không upload trùng: Launchpad từ chối cùng version.
+            if grep -qx "$v" <<<"$have"; then echo "đã có $v trên PPA — bỏ qua upload"; continue; fi
             debsign --no-re-sign -k"$RELEASE_FPR" "$c"
             gpg --batch --verify "$c"
             dput "ppa:$PPA" "$c"
@@ -360,6 +394,31 @@ jobs:
           done
           echo "✓ Launchpad đã nhận: $want"
           echo "Build: https://launchpad.net/~$owner/+archive/ubuntu/$name/+packages" >> "$GITHUB_STEP_SUMMARY"
+      - name: Chờ Launchpad build xong mọi series × kiến trúc (lỗi build = đỏ)
+        if: steps.gate.outputs.ok == 'true'
+        run: |
+          set -euo pipefail
+          owner="${PPA%%/*}"; name="${PPA##*/}"
+          api="https://api.launchpad.net/devel/~$owner/+archive/ubuntu/$name"
+          want="$(ls dist/ppa/*_source.changes | sed 's#.*/textvn_\(.*\)_source.changes#\1#')"
+          deadline=$(( $(date +%s) + 180*60 ))
+          while :; do
+            states=""
+            while read -r v; do
+              link="$(curl -fsSL --retry 5 "$api?ws.op=getPublishedSources&source_name=textvn&exact_match=true&version=$v&ws.size=5" |
+                jq -r '[.entries[] | select(.status=="Pending" or .status=="Published")][0].self_link')"
+              states+="$(curl -fsSL --retry 5 "$link?ws.op=getBuilds" |
+                jq -r --arg v "$v" '.entries[] | "\($v) \(.arch_tag) \(.buildstate)"')"$'\n'
+            done <<<"$want"
+            echo "$states"
+            bad="$(grep -E 'Failed|Dependency wait|Chroot problem|Cancelled|Failed to upload' <<<"$states" || true)"
+            if [ -n "$bad" ]; then echo "::error::Launchpad build lỗi:"; echo "$bad"; exit 1; fi
+            pending="$(grep -v 'Successfully built' <<<"$states" | grep -v '^$' || true)"
+            [ -z "$pending" ] && [ -n "$(grep 'Successfully built' <<<"$states" || true)" ] && break
+            if [ "$(date +%s)" -ge "$deadline" ]; then echo "::error::Launchpad chưa build xong sau 180 phút"; exit 1; fi
+            sleep 120
+          done
+          echo "✓ Launchpad build xong:" >> "$GITHUB_STEP_SUMMARY"; echo "$states" >> "$GITHUB_STEP_SUMMARY"
 
   obs:
     needs: [plan, source, verify-debian, verify-rpm, verify-ubuntu]
@@ -430,6 +489,11 @@ jobs:
           chroots="$(copr-cli list-chroots | awk '{print $1}' | grep -E '^fedora-[0-9]+-(x86_64|aarch64)$' | sort -t- -k2,2n)"
           newest="$(sed 's/fedora-\([0-9]*\)-.*/\1/' <<<"$chroots" | sort -n | uniq | tail -n 3)"
           sel="$(grep -E "^fedora-($(paste -sd'|' <<<"$newest"))-" <<<"$chroots")"
+          # Bản doanh nghiệp (DIST-PUB-2): EPEL 8/9/10 = RHEL, AlmaLinux, Rocky, Oracle Linux.
+          epel="$(copr-cli list-chroots | awk '{print $1}' | grep -E '^epel-(8|9|10)-(x86_64|aarch64)$' || true)"
+          [ -n "$epel" ] || echo "::warning::COPR không còn chroot epel-8/9/10 — chỉ build Fedora"
+          sel="$(printf '%s\n%s\n' "$sel" "$epel" | sed '/^$/d')"
+          echo "COPR chroots: $(paste -sd' ' <<<"$sel")"
           args=(); for c in $sel; do args+=(--chroot "$c"); done
           inst="$(
             printf 'sudo dnf copr enable %s && sudo dnf install textvn' "$project"

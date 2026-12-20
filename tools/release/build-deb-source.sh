@@ -13,6 +13,12 @@
 #                  rustc 1.75 — workspace cần >= 1.85) ⇒ Build-Depends dùng gói
 #                  cargo-1.85/rustc-1.85 của chính series đó và debian/rules đặt
 #                  /usr/lib/rust-1.85/bin lên đầu PATH. Bỏ trống = cargo/rustc mặc định.
+#                  "web" (dsc của OBS, DIST-PUB-2): Build-Depends
+#                  "cargo-web (>= 1.85) | cargo (>= 1.85)" (tương tự rustc) — Debian 12
+#                  chỉ có Rust >= 1.85 qua rustc-web/cargo-web (cài thẳng
+#                  /usr/bin/rustc, /usr/bin/cargo ⇒ không cần PATH); Ubuntu không có
+#                  -web ⇒ lấy nhánh sau. KHÔNG dùng cho PPA: Launchpad chỉ xét
+#                  lựa chọn đầu.
 #
 # Biến môi trường:
 #   DEB_CHANGED_BY  "Tên <email>" thay dòng ký của entry đầu (Launchpad gửi thư
@@ -39,7 +45,7 @@ base="$(basename "$TARBALL")"
 VERSION="${BASH_REMATCH[1]}"
 [[ "$REV" =~ ^[0-9A-Za-z.+~]+$ ]] || { echo "✗ revision không hợp lệ: $REV" >&2; exit 1; }
 [[ "$DIST" =~ ^[a-z][a-z0-9-]*$ ]] || { echo "✗ distribution không hợp lệ: $DIST" >&2; exit 1; }
-[[ -z "$RUST_VER" || "$RUST_VER" =~ ^1\.[0-9]+$ ]] || { echo "✗ rust-versioned không hợp lệ: $RUST_VER" >&2; exit 1; }
+[[ -z "$RUST_VER" || "$RUST_VER" == web || "$RUST_VER" =~ ^1\.[0-9]+$ ]] || { echo "✗ rust-versioned không hợp lệ: $RUST_VER" >&2; exit 1; }
 
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/textvn-deb-XXXXXX")"
 trap 'rm -rf "$WORK"' EXIT
@@ -75,6 +81,11 @@ grep -q 'dh_clean -Xvendor/' "$SRC/debian/rules" ||
 if [[ -n "$RUST_VER" ]]; then
     grep -qx ' cargo,' "$SRC/debian/control" && grep -qx ' rustc,' "$SRC/debian/control" ||
         { echo "✗ debian/control không có dòng ' cargo,' / ' rustc,' để thay" >&2; exit 1; }
+fi
+if [[ "$RUST_VER" == web ]]; then
+    sed -i -e 's/^ cargo,$/ cargo-web (>= 1.85) | cargo (>= 1.85),/' \
+        -e 's/^ rustc,$/ rustc-web (>= 1.85) | rustc (>= 1.85),/' "$SRC/debian/control"
+elif [[ -n "$RUST_VER" ]]; then
     sed -i -e "s/^ cargo,\$/ cargo-$RUST_VER,/" -e "s/^ rustc,\$/ rustc-$RUST_VER,/" "$SRC/debian/control"
     awk -v d="/usr/lib/rust-$RUST_VER/bin" '
         { print }
