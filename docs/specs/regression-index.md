@@ -233,7 +233,7 @@
 | R2-115 | CHANGELOG | `test:cli/src/register.rs::runonce_cleanup_command_respects_260_chars` · `file:corpus/assist/vi_docs_clean.ass` |
 | R2-117 | CHANGELOG | `gate:.github/workflows/ci-aur.yml` |
 | R2-118 | CHANGELOG | `gate:tools/release/publish-aur.sh` |
-| R2-119 | CHANGELOG | `gate:tools/release/prepare-ppa.sh` |
+| R2-119 | CHANGELOG | `gate:tools/release/make-source-tarball.sh` |
 | R2-120 | CHANGELOG | `test:core/src/post/predict.rs::cum_noi_tiep_giu_chu_hoa_chuan` · `test:core/src/post/predict.rs::khong_du_doan_qua_dong_moi` · `test:core/tests/text_prediction.rs::r2_120_ngu_canh_nhieu_tu_truoc_hoan_tat_tien_to` · `gate:tools/win/e2e-assist-p6.ps1` |
 | R2-120a | CHANGELOG | `process:perf baseline re-record từ run CI (không từ máy dev) — gate preflight bước perf so perf/baseline-win.json` |
 | R2-120g | CHANGELOG | `process:perf baseline compact + re-record khi runner image đổi — gate preflight bước perf` |

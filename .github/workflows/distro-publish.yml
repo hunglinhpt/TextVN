@@ -149,8 +149,9 @@ jobs:
         run: git fetch --force origin "refs/tags/$TAG:refs/tags/$TAG"
       - name: Công cụ đóng gói
         run: |
-          sudo apt-get -o Acquire::Retries=5 update
-          sudo apt-get -o Acquire::Retries=5 install -y --no-install-recommends dpkg-dev devscripts rpm jq
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources # E182: nguon MS cua runner 403 lam apt update do
+          sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update
+          sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y --no-install-recommends dpkg-dev devscripts rpm jq
       - name: Tarball vendored (tái lập)
         env:
           REF: ${{ needs.plan.outputs.ref }}
@@ -212,10 +213,10 @@ jobs:
         run: |
           set -euo pipefail
           export DEBIAN_FRONTEND=noninteractive
-          apt-get -o Acquire::Retries=5 update
-          apt-get -o Acquire::Retries=5 install -y --no-install-recommends dpkg-dev
+          apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update
+          apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y --no-install-recommends dpkg-dev
           dsc="$(ls dist/ppa/textvn_*~"$S"1.dsc)"
-          apt-get -o Acquire::Retries=5 build-dep -y "./$dsc"
+          apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 build-dep -y "./$dsc"
           dpkg-source -x "$dsc" build
           if ! (cd build && dpkg-buildpackage -b -us -uc -j"$(nproc)" > ../build.log 2>&1); then tail -80 build.log; exit 1; fi
           bash -c 'deb=$(ls textvn_*.deb); dpkg -c "$deb" | grep -E "ibus/component/textvn.xml|libexec/ibus-engine-textvn|fcitx5/libtextvn-fcitx5.so|usr/bin/textvn$"'
@@ -235,10 +236,10 @@ jobs:
         run: |
           set -euo pipefail
           export DEBIAN_FRONTEND=noninteractive
-          apt-get -o Acquire::Retries=5 update
-          apt-get -o Acquire::Retries=5 install -y --no-install-recommends dpkg-dev
+          apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update
+          apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y --no-install-recommends dpkg-dev
           dsc="$(ls dist/obs/textvn_*-1.dsc)"
-          apt-get -o Acquire::Retries=5 build-dep -y "./$dsc"
+          apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 build-dep -y "./$dsc"
           dpkg-source -x "$dsc" build
           if ! (cd build && dpkg-buildpackage -b -us -uc -j"$(nproc)" > ../build.log 2>&1); then tail -80 build.log; exit 1; fi
           dpkg -c textvn_*.deb | grep -E 'ibus/component/textvn.xml|libtextvn-fcitx5.so'
@@ -262,10 +263,10 @@ jobs:
         run: |
           set -euo pipefail
           if command -v dnf >/dev/null; then
-            dnf -y install rpm-build 'dnf-command(builddep)' tar gzip
+            timeout 1200 dnf -y install rpm-build 'dnf-command(builddep)' tar gzip
           else
-            zypper -n --gpg-auto-import-keys refresh
-            zypper -n install rpm-build tar gzip
+            timeout 1200 zypper -n --gpg-auto-import-keys refresh
+            timeout 1200 zypper -n install rpm-build tar gzip
           fi
       - uses: actions/download-artifact@v4
         with:
@@ -276,10 +277,10 @@ jobs:
           set -euo pipefail
           srpm="$(ls dist/rpm/textvn-*.src.rpm)"
           if command -v dnf >/dev/null; then
-            dnf -y builddep "$srpm"
+            timeout 1200 dnf -y builddep "$srpm"
           else
             mapfile -t deps < <(rpm -qp --requires "$srpm" | grep -v '^rpmlib(' | sed 's/ *$//')
-            zypper -n install "${deps[@]}"
+            timeout 1200 zypper -n install "${deps[@]}"
           fi
           rpmbuild --rebuild "$srpm" > build.log 2>&1 || { tail -80 build.log; exit 1; }
           rpm=$(ls ~/rpmbuild/RPMS/*/textvn-[0-9]*.rpm)
@@ -313,8 +314,9 @@ jobs:
           RELEASE_GPG_PRIVATE_KEY: ${{ secrets.RELEASE_GPG_PRIVATE_KEY }}
         run: |
           set -euo pipefail
-          sudo apt-get -o Acquire::Retries=5 update
-          sudo apt-get -o Acquire::Retries=5 install -y --no-install-recommends devscripts dput gnupg
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources # E182: nguon MS cua runner 403 lam apt update do
+          sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update
+          sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y --no-install-recommends devscripts dput gnupg
           printf '%s\n' "$RELEASE_GPG_PRIVATE_KEY" | gpg --batch --import 2>/dev/null
           gpg --batch --list-secret-keys "$RELEASE_FPR" >/dev/null
           for c in dist/ppa/*_source.changes; do
@@ -404,7 +406,7 @@ jobs:
           COPR_PROJECT: ${{ vars.COPR_PROJECT }}
         run: |
           set -euo pipefail
-          dnf -y install copr-cli jq
+          timeout 1200 dnf -y install copr-cli jq
           mkdir -p ~/.config
           printf '%s\n' "$COPR_CONFIG" > ~/.config/copr
           chmod 600 ~/.config/copr
@@ -415,10 +417,13 @@ jobs:
           newest="$(sed 's/fedora-\([0-9]*\)-.*/\1/' <<<"$chroots" | sort -n | uniq | tail -n 3)"
           sel="$(grep -E "^fedora-($(paste -sd'|' <<<"$newest"))-" <<<"$chroots")"
           args=(); for c in $sel; do args+=(--chroot "$c"); done
+          inst="$(
+            printf 'sudo dnf copr enable %s && sudo dnf install textvn' "$project"
+          )"
           if ! copr-cli get "$project" >/dev/null 2>&1; then
             copr-cli create "${project#*/}" "${args[@]}" \
               --description "Bộ gõ tiếng Việt TextVN cho IBus và Fcitx5 — https://github.com/hunglinhpt/TextVN" \
-              --instructions "sudo dnf copr enable $project && sudo dnf install textvn"
+              --instructions "$inst"
           else
             copr-cli modify "$project" "${args[@]}"
           fi

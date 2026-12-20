@@ -2527,3 +2527,4 @@
 {"agent":"claude-thread-k3tozo","epoch":"1797785164","kind":"claim","msg":"Tu dong day goi len Launchpad PPA, OBS, Fedora COPR tu GitHub Actions (danh gia Snap)","task":"DIST-PUB-1","ts":"2026-12-20T16:46:04Z"}
 {"agent":"claude-thread-k3tozo","epoch":"1797785164","kind":"reserve","paths":".github/workflows/distro-publish.yml;tools/release/;packaging/rpm/;docs/release/linux-distribution.md","task":"DIST-PUB-1","ts":"2026-12-20T16:46:04Z"}
 {"agent":"claude-thread-k3tozo","epoch":"1797785646","kind":"reserve","paths":"docs/release/release-process.md;coordination/changes/DIST-PUB-1.md","task":"DIST-PUB-1","ts":"2026-12-20T16:54:06Z"}
+{"agent":"claude-thread-k3tozo","epoch":"1797785933","kind":"reserve","paths":"docs/specs/regression-index.md","task":"DIST-PUB-1","ts":"2026-12-20T16:58:53Z"}
