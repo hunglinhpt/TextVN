@@ -25,7 +25,7 @@ source=("$pkgname-$pkgver.tar.gz::https://github.com/hunglinhpt/TextVN/archive/r
 # R2-118: hash phải là archive của ĐÚNG tag pkgver — tính SAU khi tag tồn tại
 # (B7e: `sha256sum <(curl -sL .../archive/refs/tags/v$pkgver.tar.gz)`); publish-aur.sh
 # từ chối push nếu lệch version, CI ci-aur build cây hiện tại nên không phụ thuộc.
-sha256sums=('b4aeeedfad7a55ae6051b36eca1ea6cac6d319a38f3bbde1138280b5a74ec020')
+sha256sums=('39fce20b5f6b3fc39fffe27af2e010cec838f523c4eb30d1dd29fd9ac9022870')
 
 prepare() {
     # Source archive của GitHub trích ra TextVN-<ver>/ (tên repo) — đổi tên cho
