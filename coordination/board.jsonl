@@ -2524,3 +2524,5 @@
 {"agent":"claude-thread-mpz7vl","epoch":"1797107384","kind":"rm-unlock","to":"*","ts":"2026-12-12T20:29:44Z"}
 {"agent":"claude-thread-mpz7vl","branch":"claude/project-thread-mpz7vl","epoch":"1797107384","kind":"branch-drop","ts":"2026-12-12T20:29:44Z"}
 {"agent":"claude-thread-mpz7vl","epoch":"1797107386","kind":"notify","msg":"v0.2.118 da phat hanh (tag tren e7404b45, release-candidate 49019764171); E193-E202 trong ban nay","to":"*","ts":"2026-12-12T20:29:46Z"}
+{"agent":"claude-thread-k3tozo","epoch":"1797785164","kind":"claim","msg":"Tu dong day goi len Launchpad PPA, OBS, Fedora COPR tu GitHub Actions (danh gia Snap)","task":"DIST-PUB-1","ts":"2026-12-20T16:46:04Z"}
+{"agent":"claude-thread-k3tozo","epoch":"1797785164","kind":"reserve","paths":".github/workflows/distro-publish.yml;tools/release/;packaging/rpm/;docs/release/linux-distribution.md","task":"DIST-PUB-1","ts":"2026-12-20T16:46:04Z"}

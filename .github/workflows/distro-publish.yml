@@ -1,0 +1,423 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# distro-publish.yml — đẩy TextVN lên kho của các distro Linux sau khi một tag
+# phát hành xong (DIST-PUB-1, docs/release/linux-distribution.md §4c):
+#   • Launchpad PPA  (Ubuntu, mọi series đang hỗ trợ ≥ 24.04; amd64 + arm64)
+#     — source package ký bằng khoá phát hành RELEASE_GPG_PRIVATE_KEY
+#       (3921595A…C7F4A822, cùng khoá ký asset GitHub Release), upload dput.
+#   • OBS            (openSUSE Tumbleweed/Leap, Fedora, Debian 13, Ubuntu 26.04)
+#   • Fedora COPR    (mọi Fedora đang hỗ trợ; x86_64 + aarch64)
+# Một tarball vendored duy nhất (tái lập byte-identical) cho cả ba — máy build
+# của ba dịch vụ đều không có Internet.
+#
+# Khi nào chạy:
+#   • tự động: workflow release-candidate của một tag vX.Y.Z xong và XANH;
+#   • chạy tay: Actions → distro-publish → Run workflow (tag trống = release mới
+#     nhất; dry_run = chỉ build + kiểm, không upload);
+#   • pull_request đụng công cụ đóng gói: dry-run (build thật trong container
+#     từng distro, không upload).
+# Kênh nào thiếu secret thì job đó báo NOTICE và bỏ qua (không đỏ) — xem bảng
+# secret trong linux-distribution.md §4c.
+name: distro-publish
+
+on:
+  workflow_run:
+    workflows: [release-candidate]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag phát hành (vd. v0.2.118). Trống = release mới nhất"
+        required: false
+        default: ""
+      channels:
+        description: "Kênh, cách nhau dấu phẩy: ppa,obs,copr"
+        required: false
+        default: "ppa,obs,copr"
+      dry_run:
+        description: "Chỉ build + kiểm, không upload"
+        type: boolean
+        default: false
+      ppa_revision:
+        description: "Số lần upload PPA của cùng version (1, 2… khi cần upload lại)"
+        required: false
+        default: "1"
+  pull_request:
+    paths:
+      - '.github/workflows/distro-publish.yml'
+      - 'tools/release/make-source-tarball.sh'
+      - 'tools/release/build-deb-source.sh'
+      - 'tools/release/build-srpm.sh'
+      - 'tools/release/ubuntu-series.sh'
+      - 'tools/release/publish-obs.sh'
+      - 'packaging/rpm/**'
+      - 'debian/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: distro-publish-${{ github.event.workflow_run.head_branch || inputs.tag || github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_NET_RETRY: "10"
+  CARGO_HTTP_TIMEOUT: "60"
+  RELEASE_FPR: 3921595ABC961199F15303B6C45B84D0C7F4A822
+
+jobs:
+  plan:
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       startsWith(github.event.workflow_run.head_branch, 'v'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      tag: ${{ steps.p.outputs.tag }}
+      ref: ${{ steps.p.outputs.ref }}
+      publish: ${{ steps.p.outputs.publish }}
+      channels: ${{ steps.p.outputs.channels }}
+      ppa_revision: ${{ steps.p.outputs.ppa_revision }}
+      series: ${{ steps.s.outputs.series }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Tag, kênh, chế độ
+        id: p
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          RUN_TAG: ${{ github.event.workflow_run.head_branch }}
+          IN_TAG: ${{ inputs.tag }}
+          IN_CHANNELS: ${{ inputs.channels }}
+          IN_DRY: ${{ inputs.dry_run }}
+          IN_REV: ${{ inputs.ppa_revision }}
+        run: |
+          set -euo pipefail
+          case "$EVENT" in
+            workflow_run) tag="$RUN_TAG"; publish=true; channels="ppa,obs,copr"; rev=1 ;;
+            workflow_dispatch)
+              tag="$IN_TAG"
+              [ -n "$tag" ] || tag="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)"
+              publish=true; [ "$IN_DRY" = "true" ] && publish=false
+              channels="${IN_CHANNELS:-ppa,obs,copr}"; rev="${IN_REV:-1}" ;;
+            *) tag=""; publish=false; channels="ppa,obs,copr"; rev=1 ;;
+          esac
+          if [ -n "$tag" ]; then
+            [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::tag không hợp lệ: $tag"; exit 1; }
+            ref="refs/tags/$tag"
+          else
+            ref="$GITHUB_SHA"
+          fi
+          [[ "$rev" =~ ^[1-9][0-9]*$ ]] || { echo "::error::ppa_revision phải là số nguyên dương"; exit 1; }
+          channels="$(tr -d ' ' <<<"$channels")"
+          [[ "$channels" =~ ^(ppa|obs|copr)(,(ppa|obs|copr))*$ ]] || { echo "::error::channels không hợp lệ: $channels"; exit 1; }
+          {
+            echo "tag=$tag"; echo "ref=$ref"; echo "publish=$publish"
+            echo "channels=$channels"; echo "ppa_revision=$rev"
+          } >> "$GITHUB_OUTPUT"
+          echo "tag=${tag:-<HEAD>} publish=$publish channels=$channels ppa_revision=$rev" >> "$GITHUB_STEP_SUMMARY"
+      - name: Series Ubuntu đang hỗ trợ (Launchpad API)
+        id: s
+        run: |
+          set -euo pipefail
+          series="$(bash tools/release/ubuntu-series.sh)"
+          echo "series=$series" >> "$GITHUB_OUTPUT"
+          echo "Ubuntu series: $series" >> "$GITHUB_STEP_SUMMARY"
+
+  source:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Lấy tag
+        if: needs.plan.outputs.tag != ''
+        env:
+          TAG: ${{ needs.plan.outputs.tag }}
+        run: git fetch --force origin "refs/tags/$TAG:refs/tags/$TAG"
+      - name: Công cụ đóng gói
+        run: |
+          sudo apt-get -o Acquire::Retries=5 update
+          sudo apt-get -o Acquire::Retries=5 install -y --no-install-recommends dpkg-dev devscripts rpm jq
+      - name: Tarball vendored (tái lập)
+        env:
+          REF: ${{ needs.plan.outputs.ref }}
+        run: |
+          set -euo pipefail
+          tb="$(bash tools/release/make-source-tarball.sh dist "$REF")"
+          echo "TARBALL=$tb" >> "$GITHUB_ENV"
+          sha256sum "$tb" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Source package Ubuntu (PPA, mỗi series một bản)
+        env:
+          SERIES: ${{ needs.plan.outputs.series }}
+          REV: ${{ needs.plan.outputs.ppa_revision }}
+          DEB_CHANGED_BY: ${{ vars.LAUNCHPAD_CHANGED_BY }}
+        run: |
+          set -euo pipefail
+          jq -c '.[]' <<<"$SERIES" | while read -r row; do
+            s="$(jq -r .series <<<"$row")"; r="$(jq -r .rust <<<"$row")"
+            bash tools/release/build-deb-source.sh "$TARBALL" "dist/ppa" "$s" "0ppa${REV}~${s}1" ${r:+"$r"}
+          done
+          ls -la dist/ppa
+      - name: Source package Debian (OBS) + spec/SRPM (OBS, COPR)
+        run: |
+          set -euo pipefail
+          bash tools/release/build-deb-source.sh "$TARBALL" dist/obs unstable 1
+          rm -f dist/obs/*_source.changes dist/obs/*_source.buildinfo
+          bash tools/release/build-srpm.sh "$TARBALL" dist/rpm
+          cp dist/rpm/textvn.spec dist/obs/
+          ls -la dist/obs dist/rpm
+      - uses: actions/upload-artifact@v4
+        with:
+          name: distro-sources
+          path: |
+            dist/ppa/
+            dist/obs/
+            dist/rpm/*.src.rpm
+          if-no-files-found: error
+          retention-days: 14
+
+  # Build THẬT từ đúng source package sẽ upload, trong container của từng distro —
+  # gate trước khi đẩy (Launchpad/OBS/COPR build lỗi thì người dùng không thấy gì).
+  verify-ubuntu:
+    needs: [plan, source]
+    name: verify ubuntu ${{ matrix.series }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.series) }}
+    runs-on: ubuntu-24.04
+    container: ubuntu:${{ matrix.series }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: distro-sources
+          path: dist
+      - name: Build .deb từ source package PPA (${{ matrix.series }})
+        env:
+          S: ${{ matrix.series }}
+        run: |
+          set -euo pipefail
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get -o Acquire::Retries=5 update
+          apt-get -o Acquire::Retries=5 install -y --no-install-recommends dpkg-dev
+          dsc="$(ls dist/ppa/textvn_*~"$S"1.dsc)"
+          apt-get -o Acquire::Retries=5 build-dep -y "./$dsc"
+          dpkg-source -x "$dsc" build
+          if ! (cd build && dpkg-buildpackage -b -us -uc -j"$(nproc)" > ../build.log 2>&1); then tail -80 build.log; exit 1; fi
+          bash -c 'deb=$(ls textvn_*.deb); dpkg -c "$deb" | grep -E "ibus/component/textvn.xml|libexec/ibus-engine-textvn|fcitx5/libtextvn-fcitx5.so|usr/bin/textvn$"'
+          test "$(dpkg -c textvn_*.deb | grep -cE 'ibus/component/textvn.xml|libexec/ibus-engine-textvn|fcitx5/libtextvn-fcitx5.so|usr/bin/textvn$')" -eq 4
+
+  verify-debian:
+    needs: [plan, source]
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    timeout-minutes: 60
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: distro-sources
+          path: dist
+      - name: Build .deb từ source package OBS (Debian 13)
+        run: |
+          set -euo pipefail
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get -o Acquire::Retries=5 update
+          apt-get -o Acquire::Retries=5 install -y --no-install-recommends dpkg-dev
+          dsc="$(ls dist/obs/textvn_*-1.dsc)"
+          apt-get -o Acquire::Retries=5 build-dep -y "./$dsc"
+          dpkg-source -x "$dsc" build
+          if ! (cd build && dpkg-buildpackage -b -us -uc -j"$(nproc)" > ../build.log 2>&1); then tail -80 build.log; exit 1; fi
+          dpkg -c textvn_*.deb | grep -E 'ibus/component/textvn.xml|libtextvn-fcitx5.so'
+
+  verify-rpm:
+    needs: [plan, source]
+    name: verify ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: fedora
+            image: fedora:latest
+          - name: opensuse-tumbleweed
+            image: opensuse/tumbleweed
+    runs-on: ubuntu-24.04
+    container: ${{ matrix.image }}
+    timeout-minutes: 75
+    steps:
+      - name: Công cụ rpmbuild
+        run: |
+          set -euo pipefail
+          if command -v dnf >/dev/null; then
+            dnf -y install rpm-build 'dnf-command(builddep)' tar gzip
+          else
+            zypper -n --gpg-auto-import-keys refresh
+            zypper -n install rpm-build tar gzip
+          fi
+      - uses: actions/download-artifact@v4
+        with:
+          name: distro-sources
+          path: dist
+      - name: rpmbuild --rebuild SRPM (gồm %check test engine)
+        run: |
+          set -euo pipefail
+          srpm="$(ls dist/rpm/textvn-*.src.rpm)"
+          if command -v dnf >/dev/null; then
+            dnf -y builddep "$srpm"
+          else
+            mapfile -t deps < <(rpm -qp --requires "$srpm" | grep -v '^rpmlib(' | sed 's/ *$//')
+            zypper -n install "${deps[@]}"
+          fi
+          rpmbuild --rebuild "$srpm" > build.log 2>&1 || { tail -80 build.log; exit 1; }
+          rpm=$(ls ~/rpmbuild/RPMS/*/textvn-[0-9]*.rpm)
+          rpm -qlp "$rpm"
+          test "$(rpm -qlp "$rpm" | grep -cE 'ibus/component/textvn.xml|libexec/ibus-engine-textvn|fcitx5/libtextvn-fcitx5.so|/usr/bin/textvn$')" -eq 4
+
+  ppa:
+    needs: [plan, source, verify-ubuntu]
+    if: needs.plan.outputs.publish == 'true' && contains(needs.plan.outputs.channels, 'ppa')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      PPA: ${{ vars.LAUNCHPAD_PPA || 'hunglinhpt/textvn' }}
+    steps:
+      - name: Có khoá ký?
+        id: gate
+        env:
+          KEY: ${{ secrets.RELEASE_GPG_PRIVATE_KEY }}
+        run: |
+          if [ -z "$KEY" ]; then
+            echo "::notice::PPA: chưa có secret RELEASE_GPG_PRIVATE_KEY — bỏ qua"; echo "ok=false" >> "$GITHUB_OUTPUT"
+          else echo "ok=true" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/download-artifact@v4
+        if: steps.gate.outputs.ok == 'true'
+        with:
+          name: distro-sources
+          path: dist
+      - name: Ký (debsign) + upload (dput) mỗi series
+        if: steps.gate.outputs.ok == 'true'
+        env:
+          RELEASE_GPG_PRIVATE_KEY: ${{ secrets.RELEASE_GPG_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          sudo apt-get -o Acquire::Retries=5 update
+          sudo apt-get -o Acquire::Retries=5 install -y --no-install-recommends devscripts dput gnupg
+          printf '%s\n' "$RELEASE_GPG_PRIVATE_KEY" | gpg --batch --import 2>/dev/null
+          gpg --batch --list-secret-keys "$RELEASE_FPR" >/dev/null
+          # Launchpad lấy public key từ keyserver.ubuntu.com (bước đăng ký khoá §4c).
+          gpg --batch --keyserver hkps://keyserver.ubuntu.com --send-keys "$RELEASE_FPR" ||
+            echo "::warning::không gửi được public key lên keyserver.ubuntu.com (bỏ qua nếu đã có)"
+          for c in dist/ppa/*_source.changes; do
+            debsign --no-re-sign -k"$RELEASE_FPR" "$c"
+            gpg --batch --verify "$c"
+            dput "ppa:$PPA" "$c"
+            echo "uploaded $(basename "$c")" >> "$GITHUB_STEP_SUMMARY"
+          done
+      - name: Chờ Launchpad nhận gói (từ chối = đỏ, kèm lý do ở email Launchpad)
+        if: steps.gate.outputs.ok == 'true'
+        run: |
+          set -euo pipefail
+          owner="${PPA%%/*}"; name="${PPA##*/}"
+          api="https://api.launchpad.net/devel/~$owner/+archive/ubuntu/$name"
+          want="$(ls dist/ppa/*_source.changes | sed 's#.*/textvn_\(.*\)_source.changes#\1#')"
+          deadline=$(( $(date +%s) + 45*60 ))
+          while :; do
+            have="$(curl -fsSL --retry 5 "$api?ws.op=getPublishedSources&source_name=textvn&exact_match=true&ws.size=100" |
+              jq -r '.entries[] | select(.status=="Pending" or .status=="Published") | .source_package_version' || true)"
+            missing="$(comm -23 <(sort <<<"$want") <(sort <<<"$have"))"
+            [ -z "$missing" ] && break
+            if [ "$(date +%s)" -ge "$deadline" ]; then
+              echo "::error::Launchpad chưa nhận sau 45 phút: $missing — xem email từ chối của Launchpad (khoá chưa đăng ký, PPA chưa tạo, version trùng…)"
+              exit 1
+            fi
+            sleep 60
+          done
+          echo "✓ Launchpad đã nhận: $want"
+          echo "Build: https://launchpad.net/~$owner/+archive/ubuntu/$name/+packages" >> "$GITHUB_STEP_SUMMARY"
+
+  obs:
+    needs: [plan, source, verify-debian, verify-rpm, verify-ubuntu]
+    if: needs.plan.outputs.publish == 'true' && contains(needs.plan.outputs.channels, 'obs')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Có tài khoản OBS?
+        id: gate
+        env:
+          U: ${{ secrets.OBS_USERNAME }}
+          P: ${{ secrets.OBS_PASSWORD }}
+        run: |
+          if [ -z "$U" ] || [ -z "$P" ]; then
+            echo "::notice::OBS: chưa có secret OBS_USERNAME/OBS_PASSWORD — bỏ qua"; echo "ok=false" >> "$GITHUB_OUTPUT"
+          else echo "ok=true" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/download-artifact@v4
+        if: steps.gate.outputs.ok == 'true'
+        with:
+          name: distro-sources
+          path: dist
+      - name: Upload + chờ build OBS
+        if: steps.gate.outputs.ok == 'true'
+        env:
+          OBS_USERNAME: ${{ secrets.OBS_USERNAME }}
+          OBS_PASSWORD: ${{ secrets.OBS_PASSWORD }}
+          OBS_PROJECT: ${{ vars.OBS_PROJECT }}
+          OBS_REPOSITORIES: ${{ vars.OBS_REPOSITORIES }}
+        run: bash tools/release/publish-obs.sh dist/obs
+
+  copr:
+    needs: [plan, source, verify-rpm]
+    if: needs.plan.outputs.publish == 'true' && contains(needs.plan.outputs.channels, 'copr')
+    runs-on: ubuntu-24.04
+    container: fedora:latest
+    timeout-minutes: 180
+    steps:
+      - name: Có token COPR?
+        id: gate
+        env:
+          CFG: ${{ secrets.COPR_CONFIG }}
+        run: |
+          if [ -z "$CFG" ]; then
+            echo "::notice::COPR: chưa có secret COPR_CONFIG — bỏ qua"; echo "ok=false" >> "$GITHUB_OUTPUT"
+          else echo "ok=true" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/download-artifact@v4
+        if: steps.gate.outputs.ok == 'true'
+        with:
+          name: distro-sources
+          path: dist
+      - name: Build trên COPR (chờ kết quả)
+        if: steps.gate.outputs.ok == 'true'
+        env:
+          COPR_CONFIG: ${{ secrets.COPR_CONFIG }}
+          COPR_PROJECT: ${{ vars.COPR_PROJECT }}
+        run: |
+          set -euo pipefail
+          dnf -y install copr-cli jq
+          mkdir -p ~/.config
+          printf '%s\n' "$COPR_CONFIG" > ~/.config/copr
+          chmod 600 ~/.config/copr
+          # Token COPR hết hạn sau 180 ngày — lỗi ở đây = vào https://copr.fedorainfracloud.org/api lấy token mới.
+          user="$(copr-cli whoami)" || { echo "::error::COPR token sai hoặc đã hết hạn (180 ngày) — lấy lại ở https://copr.fedorainfracloud.org/api rồi cập nhật secret COPR_CONFIG"; exit 1; }
+          project="${COPR_PROJECT:-$user/textvn}"
+          chroots="$(copr-cli list-chroots | awk '{print $1}' | grep -E '^fedora-[0-9]+-(x86_64|aarch64)$' | sort -t- -k2,2n)"
+          newest="$(sed 's/fedora-\([0-9]*\)-.*/\1/' <<<"$chroots" | sort -n | uniq | tail -n 3)"
+          sel="$(grep -E "^fedora-($(paste -sd'|' <<<"$newest"))-" <<<"$chroots")"
+          args=(); for c in $sel; do args+=(--chroot "$c"); done
+          if ! copr-cli get "$project" >/dev/null 2>&1; then
+            copr-cli create "${project#*/}" "${args[@]}" \
+              --description "Bộ gõ tiếng Việt TextVN cho IBus và Fcitx5 — https://github.com/hunglinhpt/TextVN" \
+              --instructions "sudo dnf copr enable $project && sudo dnf install textvn"
+          else
+            copr-cli modify "$project" "${args[@]}"
+          fi
+          copr-cli build "$project" dist/rpm/textvn-*.src.rpm
+          echo "COPR: https://copr.fedorainfracloud.org/coprs/$project/" >> "$GITHUB_STEP_SUMMARY"
