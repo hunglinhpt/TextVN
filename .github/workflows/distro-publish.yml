@@ -288,8 +288,9 @@ jobs:
             mapfile -t deps < <(rpm -qp --requires "$srpm" | grep -v '^rpmlib(' | sed 's/ *$//')
             timeout 1200 zypper -n install "${deps[@]}"
           fi
-          rpmbuild --rebuild "$srpm" > build.log 2>&1 || { tail -80 build.log; exit 1; }
-          rpm=$(ls ~/rpmbuild/RPMS/*/textvn-[0-9]*.rpm)
+          # _topdir tường minh: openSUSE chạy root mặc định /usr/src/packages, Fedora ~/rpmbuild.
+          rpmbuild --define "_topdir $PWD/rpmbuild" --rebuild "$srpm" > build.log 2>&1 || { tail -80 build.log; exit 1; }
+          rpm=$(ls "$PWD"/rpmbuild/RPMS/*/textvn-[0-9]*.rpm)
           rpm -qlp "$rpm"
           test "$(rpm -qlp "$rpm" | grep -cE 'ibus/component/textvn.xml|libexec/ibus-engine-textvn|fcitx5/libtextvn-fcitx5.so|/usr/bin/textvn$')" -eq 4
 
