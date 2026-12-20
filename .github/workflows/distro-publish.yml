@@ -270,15 +270,15 @@ jobs:
           - name: opensuse-tumbleweed
             image: opensuse/tumbleweed
           # Bản doanh nghiệp (DIST-PUB-2): EPEL như chroot epel-N của COPR
-          # (bật CRB/PowerTools như mock), Leap 15.6 = cùng gốc SLES 15.
+          # (bật CRB/PowerTools như mock). SLES 15 SP7 không có container công khai kèm
+          # kho (Leap 15.6 hết hạn 2026-04, mirror update đã gỡ) ⇒ kiểm bằng chính
+          # bản build OBS SLE_15_SP7 (job obs đỏ nếu failed/unresolvable).
           - name: el8
             image: almalinux:8
           - name: el9
             image: almalinux:9
           - name: el10
             image: almalinux:10
-          - name: opensuse-leap-15.6
-            image: opensuse/leap:15.6
     runs-on: ubuntu-24.04
     container: ${{ matrix.image }}
     timeout-minutes: 75
