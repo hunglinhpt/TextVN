@@ -307,8 +307,15 @@ jobs:
         env:
           KEY: ${{ secrets.RELEASE_GPG_PRIVATE_KEY }}
         run: |
+          # PPA chưa tạo (chủ repo chưa làm bước §4c) ⇒ bỏ qua thay vì upload rồi bị từ chối.
+          code="$(curl -s -o /dev/null -w '%{http_code}' --retry 5 --max-time 60 \
+            "https://api.launchpad.net/devel/~${PPA%%/*}/+archive/ubuntu/${PPA##*/}")"
           if [ -z "$KEY" ]; then
             echo "::notice::PPA: chưa có secret RELEASE_GPG_PRIVATE_KEY — bỏ qua"; echo "ok=false" >> "$GITHUB_OUTPUT"
+          elif [ "$code" = 404 ]; then
+            echo "::notice::PPA ppa:$PPA chưa được tạo trên Launchpad (docs/release/linux-distribution.md §4c) — bỏ qua"; echo "ok=false" >> "$GITHUB_OUTPUT"
+          elif [ "$code" != 200 ]; then
+            echo "::error::Launchpad API trả HTTP $code khi kiểm PPA $PPA"; exit 1
           else echo "ok=true" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/download-artifact@v4
         if: steps.gate.outputs.ok == 'true'
