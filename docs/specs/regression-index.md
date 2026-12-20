@@ -118,6 +118,7 @@
 | E200 | project-common-errors | `test:tray/src/lib.rs::e200_lo_su_kien_nha_khong_nuot_tap_sau` · `test:tray/src/lib.rs::tg01_toggle_khong_cho_luong_ui` · `test:tray/src/lib.rs::tg01_worker_chet_thi_bao_fallback` · `test:tray/src/lib.rs::tg01_giu_thu_tu_va_so_lan_bam` · `test:tray/src/svc.rs::tg02_doi_che_do_truoc_roi_ghi_dia_sau` · `test:tray/src/svc.rs::tg02_ghi_loi_khong_lat_lai_che_do` · `test:tray/src/svc.rs::tg02_ban_cu_khong_de_ban_moi` · `gate:installer/windows/tests/test-typing.ps1` |
 | E201 | project-common-errors | `gate:tools/win/e2e-editor.c` · `gate:installer/windows/tests/test-typing.ps1` |
 | E202 | project-common-errors | `gate:scripts/e2e-desktop.sh` |
+| E203 | project-common-errors | `gate:.github/workflows/distro-publish.yml` |
 | E183 | project-common-errors | `test:tray/src/ipc_server.rs::toggle_global_responds_with_authoritative_snapshot` · `test:adapters/linux-wayland-im/src/tray.rs::wl2_poll_state_ghi_doc_va_hap_thu` |
 | E170 | project-common-errors | `test:adapters/windows-tsf/src/compose.rs::e170_nhan_dien_o_chromium` · `test:adapters/windows-tsf/src/compose.rs::e170_quyet_dinh_hoan_enter_chromium_pnb` |
 | E173 | project-common-errors | `test:session/tests/pipeline.rs::e173_emoji_inline_reopen_imk_clear_and_wayland_disable` · `test:adapters/linux-wayland-im/tests/apply.rs::e173_wayland_caret_left_after_commit_and_open_browser` |

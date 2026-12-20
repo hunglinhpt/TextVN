@@ -18,6 +18,11 @@ export RUSTUP_TOOLCHAIN ?= system
 %:
 	dh $@
 
+# E203: dh_clean mặc định xoá mọi *.orig — gồm vendor/*/Cargo.toml.orig của
+# `cargo vendor` ⇒ cargo --offline lỗi checksum. Giữ vendor/, dọn phần còn lại.
+override_dh_clean:
+	dh_clean -Xvendor/
+
 override_dh_auto_clean:
 	rm -rf target build-ibus build-fcitx5 build-settings
 

@@ -30,6 +30,13 @@ ver_num() { awk -F. '{printf "%d", $1*100+$2}' <<<"$1"; }
 min_rust_num="$(rust_num "$MIN_RUST.0")"
 min_series_num="$(ver_num "$MIN_SERIES")"
 
+# Gói NHỊ PHÂN `rustc` đã publish (amd64, mọi pocket) → version cao nhất, bỏ epoch.
+# Phải hỏi bản nhị phân: từ 25.04 gói `rustc` sinh từ nguồn `rustc-defaults`
+# (nguồn tên `rustc` không còn), 24.04 vẫn từ nguồn `rustc`.
+published_rustc() { # <series>
+    lp_get "$LP/ubuntu/+archive/primary?ws.op=getPublishedBinaries&exact_match=true&status=Published&binary_name=rustc&distro_arch_series=$LP/ubuntu/$1/amd64&ws.size=50" |
+        jq -r '.entries[].binary_package_version' | sed 's/^[0-9]*://' | sort -V | tail -n1
+}
 # Nguồn đã publish (mọi pocket) của một gói trong series → version cao nhất.
 published_version() { # <source-name> <series>
     lp_get "$LP/ubuntu/+archive/primary?ws.op=getPublishedSources&exact_match=true&status=Published&source_name=$1&distro_series=$LP/ubuntu/$2&ws.size=50" |
@@ -39,7 +46,7 @@ published_version() { # <source-name> <series>
 out="[]"
 while IFS=$'\t' read -r name version; do
     [[ "$(ver_num "$version")" -ge "$min_series_num" ]] || continue
-    default_rust="$(published_version rustc "$name")"
+    default_rust="$(published_rustc "$name")"
     if [[ -n "$default_rust" && "$(rust_num "$default_rust")" -ge "$min_rust_num" ]]; then
         rust=""
     elif [[ -n "$(published_version "rustc-$MIN_RUST" "$name")" ]]; then

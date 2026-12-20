@@ -55,6 +55,11 @@ on:
 permissions:
   contents: read
 
+# Container ubuntu/debian/fedora mặc định `sh` (không có pipefail) — ép bash mọi bước.
+defaults:
+  run:
+    shell: bash
+
 concurrency:
   group: distro-publish-${{ github.event.workflow_run.head_branch || inputs.tag || github.ref }}
   cancel-in-progress: false

@@ -63,6 +63,14 @@ if [[ -n "${DEB_CHANGED_BY:-}" ]]; then
     sed -i "${first_sig}s|^ -- .*\$| -- ${esc}  ${date_part}|" "$CL"
 fi
 
+# 1b. E203: tag cũ chưa có override_dh_clean ⇒ dh_clean xoá vendor/*/Cargo.toml.orig
+#     trên máy build (cargo --offline lỗi checksum). Chèn vào bản tạm.
+if ! grep -q '^override_dh_clean:' "$SRC/debian/rules"; then
+    printf '\n# E203 (chèn bởi build-deb-source.sh)\noverride_dh_clean:\n\tdh_clean -Xvendor/\n' >> "$SRC/debian/rules"
+fi
+grep -q 'dh_clean -Xvendor/' "$SRC/debian/rules" ||
+    { echo "✗ debian/rules có override_dh_clean nhưng không giữ vendor/ (E203)" >&2; exit 1; }
+
 # 2. Rust theo series (Build-Depends + PATH) — chỉ trong bản tạm.
 if [[ -n "$RUST_VER" ]]; then
     grep -qx ' cargo,' "$SRC/debian/control" && grep -qx ' rustc,' "$SRC/debian/control" ||
