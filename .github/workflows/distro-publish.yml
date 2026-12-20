@@ -195,7 +195,8 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  # Build THẬT từ đúng source package sẽ upload, trong container của từng distro —
+  # Build THẬT từ đúng source package sẽ upload, trong container của từng distro (E203 —
+  # dh_clean từng xoá vendor/*.orig, chỉ build thật mới bắt được) —
   # gate trước khi đẩy (Launchpad/OBS/COPR build lỗi thì người dùng không thấy gì).
   verify-ubuntu:
     needs: [plan, source]
