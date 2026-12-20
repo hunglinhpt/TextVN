@@ -119,6 +119,12 @@ jobs:
             echo "channels=$channels"; echo "ppa_revision=$rev"
           } >> "$GITHUB_OUTPUT"
           echo "tag=${tag:-<HEAD>} publish=$publish channels=$channels ppa_revision=$rev" >> "$GITHUB_STEP_SUMMARY"
+      - name: Public key phát hành lên keyserver.ubuntu.com (Launchpad đọc từ đây)
+        # Khoá CÔNG KHAI trong repo (đính kèm mọi release) — không cần secret; idempotent.
+        run: |
+          gpg --batch --import docs/release/signing/gpg-release-key.asc
+          gpg --batch --keyserver hkps://keyserver.ubuntu.com --send-keys "$RELEASE_FPR" ||
+            echo "::warning::không gửi được public key lên keyserver.ubuntu.com"
       - name: Series Ubuntu đang hỗ trợ (Launchpad API)
         id: s
         run: |
@@ -311,9 +317,6 @@ jobs:
           sudo apt-get -o Acquire::Retries=5 install -y --no-install-recommends devscripts dput gnupg
           printf '%s\n' "$RELEASE_GPG_PRIVATE_KEY" | gpg --batch --import 2>/dev/null
           gpg --batch --list-secret-keys "$RELEASE_FPR" >/dev/null
-          # Launchpad lấy public key từ keyserver.ubuntu.com (bước đăng ký khoá §4c).
-          gpg --batch --keyserver hkps://keyserver.ubuntu.com --send-keys "$RELEASE_FPR" ||
-            echo "::warning::không gửi được public key lên keyserver.ubuntu.com (bỏ qua nếu đã có)"
           for c in dist/ppa/*_source.changes; do
             debsign --no-re-sign -k"$RELEASE_FPR" "$c"
             gpg --batch --verify "$c"
