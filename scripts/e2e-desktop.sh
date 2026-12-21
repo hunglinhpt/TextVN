@@ -213,6 +213,25 @@ probe_ibus_ready() {
 }
 export -f probe_ibus_ready
 
+# E204 (chan tai dien): sau `ibus-daemon --replace`, daemon CU (GNOME tu bat) van tra loi
+# `ibus list-engine` trong luc bi thay ⇒ vong cho cu dung ngay va doc danh sach cua daemon cu
+# (chua co textvn) ⇒ FAIL gia "engine textvn khong co". Luat E2E-IB-01: cho toi khi danh sach
+# CO textvn (toi da ~15 s), het gio moi FAIL kem log daemon.
+wait_ibus_engine() {
+    local log="$1" i
+    for i in $(seq 1 75); do
+        if ibus list-engine 2>/dev/null | grep -qw textvn; then
+            echo "[e2e-desktop:$DE] IBus co engine textvn (lan thu $i)"
+            return 0
+        fi
+        sleep 0.2
+    done
+    cat "$log"; echo "IBUS_COMPONENT_PATH=${IBUS_COMPONENT_PATH:-}"
+    echo "FAIL engine textvn không có trong ibus list-engine (E204: đã chờ 15 s sau ibus-daemon --replace)" >&2
+    return 1
+}
+export -f wait_ibus_engine
+
 toggle_case() {
     local win="$1" got s0
     xdotool windowactivate --sync "$win" >/dev/null 2>&1 || true
@@ -406,9 +425,7 @@ case "$DE" in
             # SF-15c / SF-23a: session điều khiển IBus — ca gõ/chuyển/Ctrl/Trợ lý (ca Trợ lý chặn tái diễn E118:
             # trigger forward bất đồng bộ vs TIMER_AUTOFIX ⇒ "Tôi đi học..").
             ibus-daemon --xim --panel=disable --config=default --cache=refresh --replace --single >"$T/ibus.log" 2>&1 &
-            for _ in $(seq 1 50); do ibus list-engine >/dev/null 2>&1 && break; sleep 0.2; done
-            ibus list-engine 2>/dev/null | grep -qw textvn || {
-                cat "$T/ibus.log"; echo "IBUS_COMPONENT_PATH=$IBUS_COMPONENT_PATH"; echo "FAIL engine textvn không có trong ibus list-engine" >&2; return 1; }
+            wait_ibus_engine "$T/ibus.log" || return 1
             : > "$T/doc.txt"
             mousepad "$T/doc.txt" >"$T/editor.log" 2>&1 &
             local win
@@ -693,9 +710,7 @@ case "$DE" in
             set +a
             export GTK_IM_MODULE=ibus XMODIFIERS=@im=ibus QT_IM_MODULE=ibus
             ibus-daemon --xim --panel=disable --config=default --cache=refresh --replace --single >"$T/ibus.log" 2>&1 &
-            for _ in $(seq 1 50); do ibus list-engine >/dev/null 2>&1 && break; sleep 0.2; done
-            ibus list-engine 2>/dev/null | grep -qw textvn || {
-                cat "$T/ibus.log"; echo "FAIL engine textvn không có trong ibus list-engine" >&2; return 1; }
+            wait_ibus_engine "$T/ibus.log" || return 1
             : > "$T/doc.txt"
             gedit "$T/doc.txt" >"$T/editor.log" 2>&1 &
             local win
@@ -799,9 +814,7 @@ case "$DE" in
             dbus-update-activation-environment WAYLAND_DISPLAY XDG_RUNTIME_DIR GDK_BACKEND \
                 GTK_IM_MODULE QT_IM_MODULE XDG_CONFIG_HOME XDG_DATA_HOME HOME
             ibus-daemon --panel=disable --config=default --cache=refresh --replace --single >"$T/ibus.log" 2>&1 &
-            for _ in $(seq 1 50); do ibus list-engine >/dev/null 2>&1 && break; sleep 0.2; done
-            ibus list-engine 2>/dev/null | grep -qw textvn || {
-                cat "$T/ibus.log"; echo "FAIL engine textvn không có trong ibus list-engine" >&2; return 1; }
+            wait_ibus_engine "$T/ibus.log" || return 1
             : > "$T/doc.txt"
             gedit "$T/doc.txt" >"$T/editor.log" 2>&1 &
             sleep 3

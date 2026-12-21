@@ -76,3 +76,13 @@ Phạm vi: workflow `distro-publish.yml` (Launchpad PPA, OBS, Fedora COPR), côn
 | dsc OBS dùng `-web \| ` | Debian 13/Ubuntu 26.04 đổi toolchain | Debian 13 nhận `rustc-web` 1.96 (≥ 1.85), Ubuntu không có `-web` ⇒ `rustc`; verify trixie + bookworm |
 | COPR thêm epel-8/9/10 | Một chroot đỏ làm đỏ cả job | Đỏ là đúng (bản lỗi không được im lặng); verify el8/el9/el10 build + cài trước |
 | OBS repo nhiều path | XML sai | Mỗi path kiểm `_meta` 200 trước khi thêm |
+
+### E204 — 5 Why + 1 How (E2E gnome-x11 báo sai thiếu engine, PR #423)
+
+1. Vì sao FAIL? `ibus list-engine` không có textvn ngay sau khi bật daemon.
+2. Vì sao? Câu trả lời đến từ daemon CŨ do gnome-shell tự kích (`ibus-daemon --panel disable --xim`), daemon mới `--replace` chưa kịp nhận chỗ.
+3. Vì sao script đọc daemon cũ? Vòng chờ dừng khi "có daemon trả lời", không phải khi "daemon có textvn".
+4. Vì sao chập chờn? Phụ thuộc thời điểm gnome-shell kích IBus so với lệnh `--replace`.
+5. Gốc: điều kiện chờ sai đối tượng (bất kỳ daemon) thay vì kết quả cần (engine textvn).
+
+**1 How:** luật E2E-IB-01 `wait_ibus_engine` — chờ đúng điều kiện nghiệp vụ (textvn có trong danh sách) ≤ 15 s, hết giờ FAIL kèm log; dùng chung cho 3 kịch bản. DFMEA: S 4 (chặn merge giả), O 3, D 1 sau sửa (FAIL vẫn rõ ràng nếu engine thật sự thiếu) ⇒ RPN 12. DRBFM: chờ lâu hơn không che lỗi thật vì điều kiện không nới, chỉ đổi thời điểm đọc.
