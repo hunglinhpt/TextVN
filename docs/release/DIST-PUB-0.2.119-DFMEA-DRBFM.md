@@ -86,3 +86,11 @@ Phạm vi: workflow `distro-publish.yml` (Launchpad PPA, OBS, Fedora COPR), côn
 5. Gốc: điều kiện chờ sai đối tượng (bất kỳ daemon) thay vì kết quả cần (engine textvn).
 
 **1 How:** luật E2E-IB-01 `wait_ibus_engine` — chờ đúng điều kiện nghiệp vụ (textvn có trong danh sách) ≤ 15 s, hết giờ FAIL kèm log; dùng chung cho 3 kịch bản. DFMEA: S 4 (chặn merge giả), O 3, D 1 sau sửa (FAIL vẫn rõ ràng nếu engine thật sự thiếu) ⇒ RPN 12. DRBFM: chờ lâu hơn không che lỗi thật vì điều kiện không nới, chỉ đổi thời điểm đọc.
+
+### DIST-02 — hướng dẫn cài từ kho phải chạy được nguyên văn
+
+| Thay đổi | Lo ngại | Biện pháp / bằng chứng |
+|---|---|---|
+| Hướng dẫn cài từ PPA/COPR/OBS (user-guide §Linux Cách 1) | Lệnh sai hoặc lệch kho thật ⇒ người dùng không cài được | `distro-install-check.yml` cài thật từ từng kho trong container sạch (Ubuntu 22.04/24.04/26.04, Fedora, AlmaLinux 8/9/10, Debian 12/13, Tumbleweed, Leap 16) bằng `check-repo-install.sh`; gate DIST-02 so từng dòng `# doc` với hướng dẫn (kiểm âm: sửa một lệnh ⇒ FAIL; tên kho OBS không có trong `publish-obs.sh` ⇒ FAIL) |
+| Kho vừa build xong chưa publish | Kiểm đỏ giả | `check-repo-install.sh` thử lại tới 60 phút, so đúng phiên bản của tag |
+| Tag cũ (≤ 0.2.119) không có nhánh `%rhel` | Verify EL đỏ chặn OBS (run 50702624042) | verify-rpm/COPR nhận ra spec chưa hỗ trợ ⇒ NOTICE, không đẩy EPEL; install-check EPEL từ 0.2.120 |
