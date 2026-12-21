@@ -60,9 +60,9 @@ jobs:
           - { name: ubuntu-24.04 (PPA), image: "ubuntu:24.04", channel: ppa }
           - { name: ubuntu-26.04 (PPA), image: "ubuntu:26.04", channel: ppa }
           - { name: fedora (COPR), image: "fedora:latest", channel: copr }
-          - { name: almalinux-8 (COPR EPEL), image: "almalinux:8", channel: copr }
-          - { name: almalinux-9 (COPR EPEL), image: "almalinux:9", channel: copr }
-          - { name: almalinux-10 (COPR EPEL), image: "almalinux:10", channel: copr }
+          - { name: almalinux-8 (COPR EPEL), image: "almalinux:8", channel: copr, since: "0.2.120" }
+          - { name: almalinux-9 (COPR EPEL), image: "almalinux:9", channel: copr, since: "0.2.120" }
+          - { name: almalinux-10 (COPR EPEL), image: "almalinux:10", channel: copr, since: "0.2.120" }
           - { name: debian-12 (OBS), image: "debian:12", channel: "obs-deb:Debian_12" }
           - { name: debian-13 (OBS), image: "debian:13", channel: "obs-deb:Debian_13" }
           - { name: opensuse-tumbleweed (OBS), image: "opensuse/tumbleweed", channel: "obs-zypper:openSUSE_Tumbleweed" }
@@ -79,4 +79,10 @@ jobs:
         env:
           CH: ${{ matrix.channel }}
           VER: ${{ needs.plan.outputs.version }}
-        run: bash tools/release/check-repo-install.sh "$CH" "$VER"
+          SINCE: ${{ matrix.since || '0.0.0' }}
+        run: |
+          # Kênh có từ bản SINCE (EPEL: spec có nhánh %rhel từ 0.2.120 — DIST-PUB-2).
+          if [ "$(printf '%s\n%s\n' "$SINCE" "$VER" | sort -V | head -n1)" != "$SINCE" ]; then
+            echo "::notice::$CH chỉ có từ bản $SINCE — bỏ qua $VER"; exit 0
+          fi
+          bash tools/release/check-repo-install.sh "$CH" "$VER"
