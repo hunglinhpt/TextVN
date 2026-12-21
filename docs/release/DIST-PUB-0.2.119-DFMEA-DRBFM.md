@@ -43,3 +43,46 @@ Phạm vi: workflow `distro-publish.yml` (Launchpad PPA, OBS, Fedora COPR), côn
 - PR #419: `distro-publish` dry-run xanh — Ubuntu noble (rustc-1.85), resolute, stonking, Debian 13, Fedora (gồm `%check` test engine), openSUSE Tumbleweed.
 - Tarball tái lập: hai lần chạy cùng ref cho cùng SHA-256 `38c2a27f…2387`.
 - Snap Store: đánh giá lại theo [chính sách duyệt classic](https://snapcraft.io/docs/reference/administration/reviewing-classic-confinement-snaps/) — không có loại bộ gõ; vẫn loại (`linux-distribution.md` §2).
+
+## 5. DIST-PUB-2 — thêm bản phổ biến và doanh nghiệp (2026-12-21)
+
+### 5 Why + 1 How (vì sao 0.2.119 thiếu Ubuntu 22.04, RHEL, SLES, Debian 12)
+
+1. Vì sao người dùng Ubuntu 22.04 LTS / Mint 21 không có PPA? `ubuntu-series.sh` đặt `MIN_SERIES=24.04`.
+2. Vì sao đặt 24.04? Ghi chú cho rằng 22.04 "thiếu GTK4/Fcitx5 đủ mới" — chưa từng build thử.
+3. Vì sao không ai phát hiện? Gate chỉ build các series đã chọn, không có gate "bản LTS/doanh nghiệp phổ biến phải có kênh".
+4. Thực tế: 22.04 có `rustc-1.85` (jammy-updates), GTK 4.6, Fcitx5 5.0.14 = mức tối thiểu của `adapters/linux-fcitx5`; Debian 12 có `rustc-web` 1.85; EPEL có Rust mới nhưng không có `fcitx5-devel`; SLES 15 có Fcitx5 qua PackageHub (`openSUSE:Backports`).
+5. Gốc: chọn distro theo phỏng đoán thay vì theo dữ kiện kho gói + build thật.
+
+**1 How:** mỗi distro được chọn/loại theo dữ kiện kho (API Launchpad, COPR chroot, OBS project) và build THẬT trong container (`verify-*`) trước khi đẩy; distro bị loại phải ghi lý do có nguồn trong `linux-distribution.md`.
+
+### DFMEA
+
+| Hỏng hóc | Hậu quả | S | Nguyên nhân | O | Phát hiện / biện pháp | D | RPN |
+|---|---|---|---|---|---|---|---|
+| jammy build lỗi trên Launchpad | 22.04 không có gói | 6 | GTK 4.6 / Fcitx5 5.0.14 cũ | 3 | `verify ubuntu jammy` build thật trước dput; job chờ build Launchpad đỏ nếu lỗi | 2 | 36 |
+| Gói RHEL thiếu Fcitx5 | Người dùng Fcitx5 trên RHEL không gõ được | 5 | EPEL không có `fcitx5-devel` | 10 | spec `with_fcitx5=0` cho `%rhel`, `Requires: ibus`; tài liệu ghi rõ RHEL dùng IBus | 1 | 50 |
+| EL8 không có GTK4 | Ứng dụng cài đặt không build | 6 | RHEL 8 chỉ GTK3 | 10 | `-DTEXTVN_GTK_MAJOR=3` khi `%rhel < 9`; verify `el8` build + cài thật | 1 | 60 |
+| Debian 12 chọn rustc 1.63 | Build lỗi | 6 | `rustc` mặc định cũ | 5 | dsc OBS: `rustc-web (>= 1.85) \| rustc (>= 1.85)`; verify `debian bookworm` | 2 | 60 |
+| OBS "have choice for libjpeg-dev" | Debian 13 unresolvable (đã xảy ra 0.2.119) | 6 | hai gói cùng Provides | 10 | prjconf `Prefer: libjpeg62-turbo-dev`; job in lý do `<details>` khi unresolvable | 1 | 60 |
+| Project SLE/Backports không còn trên OBS | Repo SLES biến mất | 4 | SUSE đổi tên project | 3 | `publish-obs.sh` bỏ repo có project gốc không tồn tại + cảnh báo | 3 | 36 |
+
+### DRBFM
+
+| Thay đổi | Lo ngại | Biện pháp / bằng chứng |
+|---|---|---|
+| `MIN_SERIES` 24.04 → 22.04 | Series cũ kéo đỏ cả PPA | `verify-ubuntu` matrix tự gồm jammy; `fail-fast: false` |
+| Spec: `with_fcitx5`, `gtk_major` | Đổi gói Fedora/openSUSE | Nhánh `%else` giữ nguyên Fedora/SUSE (Fcitx5 + GTK4); verify fedora + tumbleweed vẫn đếm 4 tệp |
+| dsc OBS dùng `-web \| ` | Debian 13/Ubuntu 26.04 đổi toolchain | Debian 13 nhận `rustc-web` 1.96 (≥ 1.85), Ubuntu không có `-web` ⇒ `rustc`; verify trixie + bookworm |
+| COPR thêm epel-8/9/10 | Một chroot đỏ làm đỏ cả job | Đỏ là đúng (bản lỗi không được im lặng); verify el8/el9/el10 build + cài trước |
+| OBS repo nhiều path | XML sai | Mỗi path kiểm `_meta` 200 trước khi thêm |
+
+### E204 — 5 Why + 1 How (E2E gnome-x11 báo sai thiếu engine, PR #423)
+
+1. Vì sao FAIL? `ibus list-engine` không có textvn ngay sau khi bật daemon.
+2. Vì sao? Câu trả lời đến từ daemon CŨ do gnome-shell tự kích (`ibus-daemon --panel disable --xim`), daemon mới `--replace` chưa kịp nhận chỗ.
+3. Vì sao script đọc daemon cũ? Vòng chờ dừng khi "có daemon trả lời", không phải khi "daemon có textvn".
+4. Vì sao chập chờn? Phụ thuộc thời điểm gnome-shell kích IBus so với lệnh `--replace`.
+5. Gốc: điều kiện chờ sai đối tượng (bất kỳ daemon) thay vì kết quả cần (engine textvn).
+
+**1 How:** luật E2E-IB-01 `wait_ibus_engine` — chờ đúng điều kiện nghiệp vụ (textvn có trong danh sách) ≤ 15 s, hết giờ FAIL kèm log; dùng chung cho 3 kịch bản. DFMEA: S 4 (chặn merge giả), O 3, D 1 sau sửa (FAIL vẫn rõ ràng nếu engine thật sự thiếu) ⇒ RPN 12. DRBFM: chờ lâu hơn không che lỗi thật vì điều kiện không nới, chỉ đổi thời điểm đọc.

@@ -8,16 +8,18 @@
 #
 # Luật chọn:
 #   - series đang được hỗ trợ (status "Supported" / "Current Stable Release"),
-#     version >= 24.04 (22.04 thiếu GTK4/Fcitx5 đủ mới cho adapter);
+#     version >= 22.04 LTS (22.04 có GTK 4.6, Fcitx5 5.0.14 = mức tối thiểu của
+#     adapters/linux-fcitx5, và gói rustc-1.85 trong jammy-updates — đã build
+#     thật trong verify-ubuntu jammy; 20.04 hết hỗ trợ chuẩn, không có Fcitx5 5.x);
 #   - workspace cần rustc >= MIN_RUST (1.85 — CI ci-deb build trên Debian 13 có
 #     rustc 1.85; 1.80 không biên dịch được textvn-assist). rustc mặc định của
 #     series >= MIN_RUST ⇒ "rust":"" (dùng cargo/rustc mặc định); thấp hơn mà
-#     series có gói rustc-<MIN_RUST> (Ubuntu backport, vd. 24.04) ⇒ "rust":"1.85";
+#     series có gói rustc-<MIN_RUST> (Ubuntu backport, vd. 22.04, 24.04) ⇒ "rust":"1.85";
 #     không có cả hai ⇒ bỏ series (cảnh báo ra stderr).
 set -euo pipefail
 
 MIN_RUST="${MIN_RUST:-1.85}"
-MIN_SERIES="${MIN_SERIES:-24.04}"
+MIN_SERIES="${MIN_SERIES:-22.04}"
 LP="https://api.launchpad.net/devel"
 
 lp_get() {
