@@ -33,6 +33,11 @@
   </provides>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.2.121" date="2026-12-22">
+      <description>
+        <p>On macOS and Linux, a setting you just changed in the Control Panel no longer reverts when the input method saves what it learned at the same moment.</p>
+      </description>
+    </release>
     <release version="0.2.120" date="2026-12-21">
       <description>
         <p>TextVN can now be installed from the package repositories of the main Linux distributions and updates together with the system: a Launchpad PPA for Ubuntu 22.04 LTS and newer, Fedora COPR for Fedora and RHEL, AlmaLinux, Rocky Linux and Oracle Linux 8 to 10, and the openSUSE Build Service for openSUSE, SLES 15 SP7 and Debian 12 and 13.</p>
