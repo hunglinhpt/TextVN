@@ -465,6 +465,19 @@ int main(void) {
     type(ic, "xin vieetj vn\t");
     ok &= check("tắt VN + gõ tắt", "xin vieetj Việt Nam");
     clear(ic);
+    /* E206 (CF-01): bản 125 byte này được ghi đúng lúc engine đang gộp hồ sơ học của lần rời ô trước —
+     * release-candidate 50713410492 ARM64: rename của engine đè mất nó trong khe so→thay. Phải còn nguyên. */
+    {
+        gchar *cpath = textvn_file("config.json");
+        gchar *ctext = NULL;
+        int kept = g_file_get_contents(cpath, &ctext, NULL, NULL) &&
+                   strstr(ctext, "\"allow_macro_when_vi_off\"");
+        printf("%s E206 config.json giữ allow_macro_when_vi_off sau khi engine lưu hồ sơ học\n",
+               kept ? "PASS" : "FAIL");
+        ok &= kept;
+        g_free(ctext);
+        g_free(cpath);
+    }
     type(ic, "hello world\n");
     ok &= check("tắt VN: chữ Anh nguyên vẹn", "hello world\n");
     clear(ic);
