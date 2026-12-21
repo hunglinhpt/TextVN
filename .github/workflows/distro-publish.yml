@@ -310,6 +310,12 @@ jobs:
           # COPR/OBS dựng lại SRPM trong chroot trước khi cài phụ thuộc.
           rpm -i --nosignature --define "_topdir $PWD/specx" "$srpm"
           test -f specx/SPECS/textvn.spec
+          # Spec lấy từ tag: tag trước DIST-PUB-2 (≤ 0.2.119) chưa có nhánh %rhel (EPEL không
+          # có Fcitx5) ⇒ không build được cho EPEL — job copr cũng không bật epel-* cho tag đó.
+          if [ -f /etc/almalinux-release ] && ! grep -q 'with_fcitx5' specx/SPECS/textvn.spec; then
+            echo "::notice::spec của tag này chưa hỗ trợ RHEL/EPEL (trước DIST-PUB-2) — bỏ qua $(rpm -E 'el%{rhel}')"
+            exit 0
+          fi
           if command -v dnf >/dev/null; then
             timeout 1200 dnf -y builddep specx/SPECS/textvn.spec
           else
@@ -497,6 +503,11 @@ jobs:
           # Bản doanh nghiệp (DIST-PUB-2): EPEL 8/9/10 = RHEL, AlmaLinux, Rocky, Oracle Linux.
           epel="$(copr-cli list-chroots | awk '{print $1}' | grep -E '^epel-(8|9|10)-(x86_64|aarch64)$' || true)"
           [ -n "$epel" ] || echo "::warning::COPR không còn chroot epel-8/9/10 — chỉ build Fedora"
+          # dist/obs/textvn.spec = đúng spec đã đóng vào SRPM (build-srpm.sh).
+          if ! grep -q with_fcitx5 dist/obs/textvn.spec; then
+            echo "::notice::spec của tag này chưa hỗ trợ EPEL (trước DIST-PUB-2) — chỉ build Fedora"
+            epel=""
+          fi
           sel="$(printf '%s\n%s\n' "$sel" "$epel" | sed '/^$/d')"
           echo "COPR chroots: $(paste -sd' ' <<<"$sel")"
           args=(); for c in $sel; do args+=(--chroot "$c"); done

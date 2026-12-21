@@ -92,7 +92,8 @@ vẫn y như vậy.
 | **Windows 11 ARM64** (Snapdragon, Copilot+ PC) | `TextVN-setup-<phiên bản>-windows-arm64.exe` | `TextVN-portable-<phiên bản>-windows-arm64-*.zip` |
 | **Microsoft Store** | **[TextVN trên Microsoft Store](https://apps.microsoft.com/store/detail/9NV2R7JNNFGK?cid=DevShareMCLPCB)** (miễn phí, tự cập nhật, gói do Microsoft ký). Hoặc gõ lệnh: `winget install --id 9NV2R7JNNFGK -s msstore` | — |
 | **macOS 13 trở lên** (Apple Silicon, Intel) | Homebrew: `brew install --cask hunglinhpt/tap/textvn`<br>Hoặc bộ cài `TextVN-mac-v<phiên bản>.pkg` (cài cho tài khoản, không cần sudo) | `TextVN-macos-universal-v<phiên bản>.zip` |
-| **Linux x86_64** (IBus hoặc Fcitx5) | `tar xzf TextVN-<phiên bản>-linux-x86_64.tar.gz` rồi `./install.sh` (cho tài khoản) hoặc `sudo ./install.sh --system` (cho cả máy).<br>Một gói dùng cho mọi bản phân phối (Ubuntu, Debian, Fedora, RHEL 8+, SUSE, Arch). Gói AUR và PPA chưa phát hành. | `./textvn-portable.sh` trong thư mục vừa giải nén |
+| **Linux — kho gói** (nên dùng; tự cập nhật cùng hệ thống) | Ubuntu 22.04/24.04/26.04, Mint, Pop!_OS: `sudo add-apt-repository -y ppa:hunglinhpt/textvn` rồi `sudo apt install -y textvn`<br>Fedora, RHEL/AlmaLinux/Rocky/Oracle 8–10: `sudo dnf copr enable -y hunglinhpt/textvn` rồi `sudo dnf install -y textvn` (dòng RHEL chỉ có IBus)<br>openSUSE Tumbleweed/Leap 16, SLES 15 SP7, Debian 12/13: kho OBS `home:hunglinhpt:textvn`, lệnh đầy đủ trong [hướng dẫn](docs/user-guide.md#linux) | — |
+| **Linux x86_64** (IBus hoặc Fcitx5) | `tar xzf TextVN-<phiên bản>-linux-x86_64.tar.gz` rồi `./install.sh` (cho tài khoản) hoặc `sudo ./install.sh --system` (cho cả máy).<br>Một gói dùng cho mọi bản phân phối (Ubuntu, Debian, Fedora, RHEL 8+, SUSE, Arch), kể cả bản chưa có kho gói. Gói AUR chưa phát hành. | `./textvn-portable.sh` trong thư mục vừa giải nén |
 | **Linux aarch64** (AWS Graviton, Raspberry Pi 4/5 chạy hệ điều hành 64-bit) | `TextVN-<phiên bản>-linux-aarch64.tar.gz`, cài như trên | `./textvn-portable.sh` trong thư mục vừa giải nén |
 
 Linux: chọn gói theo chữ lệnh `uname -m` in ra (`x86_64` hoặc `aarch64`). Hệ điều hành 32-bit, Alpine
@@ -102,8 +103,10 @@ gói đúng. Bảng đầy đủ: [Chọn đúng gói Linux](docs/user-guide.md#
 Tải tất cả ở trang [Releases](https://github.com/hunglinhpt/TextVN/releases). Hướng dẫn từng bước,
 cách gỡ và cách bật bộ gõ trên từng hệ điều hành: **[Hướng dẫn sử dụng](docs/user-guide.md)**.
 
-Gói Linux là một tarball chạy trên RHEL 8/9, SLES 15, Ubuntu 22.04/24.04, Debian 12, Fedora và Arch.
-Script cài tự kiểm tra gói còn thiếu và bộ gõ cũ đang chạy, rồi hỏi bạn trước khi cài thêm.
+Trên Linux, mỗi bản phát hành được tự động đẩy lên Launchpad PPA, Fedora COPR và openSUSE Build Service
+(OBS), nên máy cài từ kho tự nhận bản mới khi cập nhật hệ thống. Gói tarball chạy trên RHEL 8/9, SLES 15,
+Ubuntu 22.04/24.04, Debian 12, Fedora và Arch; script cài tự kiểm tra gói còn thiếu và bộ gõ cũ đang
+chạy, rồi hỏi bạn trước khi cài thêm.
 
 > [!NOTE]
 > **Về chữ ký số.** Mọi tệp phát hành có chữ ký GPG (`.asc`) và Sigstore (`.cosign.sig`,
@@ -561,7 +564,8 @@ way on the others.
 | **Windows 11 ARM64** (Snapdragon, Copilot+ PC) | `TextVN-setup-<version>-windows-arm64.exe` | `TextVN-portable-<version>-windows-arm64-*.zip` |
 | **Microsoft Store** | **[TextVN on the Microsoft Store](https://apps.microsoft.com/store/detail/9NV2R7JNNFGK?cid=DevShareMCLPCB)** (free, auto-updates, package signed by Microsoft). Or from a terminal: `winget install --id 9NV2R7JNNFGK -s msstore` | — |
 | **macOS 13 or later** (Apple Silicon, Intel) | Homebrew: `brew install --cask hunglinhpt/tap/textvn`<br>Or the installer `TextVN-mac-v<version>.pkg` (per-user, no sudo) | `TextVN-macos-universal-v<version>.zip` |
-| **Linux x86_64** (IBus or Fcitx5) | `tar xzf TextVN-<version>-linux-x86_64.tar.gz`, then `./install.sh` (your account) or `sudo ./install.sh --system` (whole machine).<br>One package for every distribution (Ubuntu, Debian, Fedora, RHEL 8+, SUSE, Arch). AUR and PPA packages are not released yet. | `./textvn-portable.sh` in the unpacked folder |
+| **Linux — package repositories** (recommended; updates with the system) | Ubuntu 22.04/24.04/26.04, Mint, Pop!_OS: `sudo add-apt-repository -y ppa:hunglinhpt/textvn`, then `sudo apt install -y textvn`<br>Fedora, RHEL/AlmaLinux/Rocky/Oracle 8–10: `sudo dnf copr enable -y hunglinhpt/textvn`, then `sudo dnf install -y textvn` (the RHEL family gets IBus only)<br>openSUSE Tumbleweed/Leap 16, SLES 15 SP7, Debian 12/13: OBS repository `home:hunglinhpt:textvn`, full commands in the [user guide](docs/user-guide.md#linux) | — |
+| **Linux x86_64** (IBus or Fcitx5) | `tar xzf TextVN-<version>-linux-x86_64.tar.gz`, then `./install.sh` (your account) or `sudo ./install.sh --system` (whole machine).<br>One package for every distribution (Ubuntu, Debian, Fedora, RHEL 8+, SUSE, Arch), including those without a repository. The AUR package is not released yet. | `./textvn-portable.sh` in the unpacked folder |
 | **Linux aarch64** (AWS Graviton, Raspberry Pi 4/5 running a 64-bit OS) | `TextVN-<version>-linux-aarch64.tar.gz`, installed as above | `./textvn-portable.sh` in the unpacked folder |
 
 Linux: pick the package by what `uname -m` prints (`x86_64` or `aarch64`). 32-bit operating systems,
@@ -571,9 +575,10 @@ reports an error code and names the right package. Full table: [Choosing the Lin
 Everything is on the [Releases](https://github.com/hunglinhpt/TextVN/releases) page. Step-by-step
 instructions, uninstalling, and enabling the input method on each system: **[User guide](docs/user-guide.md)**.
 
-The Linux package is a single tarball that runs on RHEL 8/9, SLES 15, Ubuntu 22.04/24.04, Debian 12,
-Fedora and Arch. The installer checks for missing packages and other input methods that are running,
-and asks before installing anything.
+On Linux, every release is pushed automatically to Launchpad PPA, Fedora COPR and the openSUSE Build
+Service (OBS), so machines that install from a repository get the new version with their system updates.
+The tarball runs on RHEL 8/9, SLES 15, Ubuntu 22.04/24.04, Debian 12, Fedora and Arch; its installer
+checks for missing packages and other input methods that are running, and asks before installing anything.
 
 > [!NOTE]
 > **About signatures.** Every release file has a GPG signature (`.asc`) and a Sigstore signature

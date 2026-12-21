@@ -1,6 +1,6 @@
 # Phân phối Linux — kênh, store và auto-update
 
-> Trạng thái 2026-10-18; PPA/OBS/COPR tự động từ 2026-12-20 (§4c). Bổ sung từ yêu cầu "public lên repo/store của các
+> Trạng thái 2026-10-18; PPA/OBS/COPR tự động từ 2026-12-20 (§4c), thêm bản LTS và doanh nghiệp 2026-12-21 (DIST-PUB-2). Bổ sung từ yêu cầu "public lên repo/store của các
 > distro Linux" với góc nhìn audit + QA: mỗi kênh được đánh giá **theo loại
 > ứng dụng** (IME hệ thống) chứ không theo độ nổi tiếng của store.
 
@@ -24,9 +24,9 @@ phân phối phải đặt file vào đúng vị trí hệ thống mà host daem
 | **AUR** (Arch/Manjaro/CachyOS/EndeavourOS…) | ✅ **ĐÃ CHUẨN BỊ** (`packaging/arch/PKGBUILD` + `.SRCINFO`) | Build từ nguồn của tag (chuẩn Arch), cài đúng layout `/usr/{bin,lib,share}` mà install.sh/daemon quét; người dùng Arch cài bằng helper AUR và được cập nhật cùng hệ thống. QA: `ci-aur.yml` chạy **makepkg thật** trong container `archlinux:base-devel` — build, đối chiếu `.SRCINFO`, kiểm đủ file then chốt, khớp version Cargo.toml |
 | **Tarball GitHub Release** (mọi distro) | ✅ Hiện hành | `TextVN-<ver>-linux-<arch>.tar.gz` + `install.sh` (per-user/`--system`) + `textvn-portable.sh`; CI Linux cài thử thật với ibus-daemon/fcitx5 thật trước khi phát hành |
 | **Debian/Ubuntu official repo** | 🟡 **CHUẨN BỊ XONG — chờ sponsor DD** | `debian/` hoàn chỉnh (control/rules multiarch/changelog/copyright/quilt) + QA `ci-deb.yml` build .deb thật trong container `debian:trixie`; audit deps: cây Linux chỉ cần serde + serde_json (đã có `librust-*-dev`). Lộ trình RFP/ITP → mentors → sponsor + email mẫu cho Debian Input Method Team: [`docs/distros/debian-submission.md`](../distros/debian-submission.md) |
-| **PPA (Launchpad)** | ✅ **TỰ ĐỘNG** (`distro-publish.yml`, DIST-PUB-1) — chờ chủ repo đăng ký khoá + tạo PPA (§4c) | Source package vendored cho MỌI series Ubuntu đang hỗ trợ ≥ 24.04 (Launchpad API), ký bằng khoá phát hành `RELEASE_GPG_PRIVATE_KEY` có sẵn trong Actions, dput; 24.04 dùng gói `rustc-1.85` của Ubuntu (rustc mặc định 1.75 quá cũ). Gate: build .deb thật trong `ubuntu:<series>` từ đúng source package trước khi upload |
-| **OBS** (build.opensuse.org: openSUSE Tumbleweed/Leap 16, Fedora, Debian 13, Ubuntu 26.04) | ✅ **TỰ ĐỘNG** (`distro-publish.yml`) — chờ secret tài khoản openSUSE (§4c) | Cùng tarball vendored: `.dsc` cho repo Debian/Ubuntu, `packaging/rpm/textvn.spec` cho repo RPM; script tạo project/repo qua REST API, chờ build, đỏ kèm log khi lỗi. OBS ký kho bằng khoá của project (người dùng thêm repo theo trang "Download" của OBS) |
-| **Fedora COPR** | ✅ **TỰ ĐỘNG** (`distro-publish.yml`) — chờ secret token COPR (§4c) | SRPM từ `packaging/rpm/textvn.spec` + tarball vendored, 3 bản Fedora mới nhất x86_64 + aarch64; job chờ COPR build xong. COPR ký RPM bằng khoá của project. Token COPR hết hạn sau 180 ngày (job báo lỗi rõ) |
+| **PPA (Launchpad)** | ✅ **ĐANG CHẠY** (`distro-publish.yml`, DIST-PUB-1/2; `ppa:hunglinhpt/textvn`) | Source package vendored cho MỌI series Ubuntu đang hỗ trợ ≥ 22.04 LTS (Launchpad API), amd64 + arm64, ký bằng khoá phát hành `RELEASE_GPG_PRIVATE_KEY` có sẵn trong Actions, dput; 22.04 và 24.04 dùng gói `rustc-1.85` của Ubuntu (rustc mặc định 1.75 quá cũ). Job chờ Launchpad build xong mọi series × kiến trúc. Gate: build .deb thật trong `ubuntu:<series>` từ đúng source package trước khi upload |
+| **OBS** (build.opensuse.org: openSUSE Tumbleweed/Leap 16, SLES 15 SP7, Fedora, Debian 12/13, Ubuntu 26.04) | ✅ **ĐANG CHẠY** (`distro-publish.yml`; `home:hunglinhpt:textvn`) | Cùng tarball vendored: `.dsc` cho repo Debian/Ubuntu (Build-Depends `rustc-web | rustc` — Debian 12 chỉ có Rust ≥ 1.85 qua `rustc-web`), `packaging/rpm/textvn.spec` cho repo RPM; SLES 15 SP7 build trên `SUSE:SLE-15-SP7:Update` + `openSUSE:Backports:SLE-15-SP7` (Package Hub, có Fcitx5); script tạo project/repo qua REST API, chờ build, đỏ kèm log khi lỗi. OBS ký kho bằng khoá của project (người dùng thêm repo theo trang "Download" của OBS) |
+| **Fedora COPR** | ✅ **ĐANG CHẠY** (`distro-publish.yml`; `hunglinhpt/textvn`) | SRPM từ `packaging/rpm/textvn.spec` + tarball vendored, 3 bản Fedora mới nhất + EPEL 8/9/10 (RHEL, AlmaLinux, Rocky, Oracle Linux), x86_64 + aarch64. EPEL không có `fcitx5-devel` (packages.fedoraproject.org) ⇒ gói dòng RHEL chỉ có IBus; EL8 không có GTK4 ⇒ ứng dụng cài đặt GTK3; job chờ COPR build xong. COPR ký RPM bằng khoá của project. Token COPR hết hạn sau 180 ngày (job báo lỗi rõ) |
 | **Flathub (Flatpak)** | ❌ **KHÔNG PHÙ HỢP** | Flatpak sandbox: một IBus engine trong Flatpak không thể được `ibus-daemon` của host spawn (component ở trong sandbox, host không thấy); Fcitx5 addon `.so` trong Flatpak không thể được `fcitx5` host nạp. Flatpak IME chỉ hoạt động cho app Flatpak khác qua portal — **mọi app host (Chrome, VS Code, GTK thường) sẽ KHÔNG gõ được tiếng Việt**. Các bộ gõ trên Flathub (ví dụ ibus-bogo cũ) hoạt động ở dạng "app ngoài", không phải engine hệ thống |
 | **Snap Store** | ❌ KHÔNG PHÙ HỢP (đánh giá lại 2026-12-20, DIST-PUB-1) | Snap strict: engine trong sandbox không được `ibus-daemon`/`fcitx5` của host nạp (cùng lý do Flatpak). Snap `classic` phải qua duyệt tay của Snap Store; [hướng dẫn duyệt classic](https://snapcraft.io/docs/reference/administration/reviewing-classic-confinement-snaps/) không có loại "bộ gõ", còn liệt kê "phụ thuộc chỉ có trên host" và "truy cập đường dẫn cố định" là loại KHÔNG được chấp nhận (cần kiến trúc sư Canonical ngoại lệ). Kỹ thuật: addon Fcitx5 là `.so` nạp vào tiến trình `fcitx5` của host ⇒ build trên base core24 lệch ABI Fcitx5 của distro khác; component IBus phải ghi vào `/usr/share/ibus/component` của host (snap không được ghi). Người dùng Ubuntu đã có PPA |
 | **AppImage** | ❌ Không có giá trị thêm | Tarball hiện tại ĐÃ là "chạy ngay" (`textvn-portable.sh`) với cơ chế runtime/env sạch hơn (XDG_RUNTIME_DIR + khôi phục state, xem `textvn-portable.sh`) — AppImage chỉ thêm format không giải được bài toán tích hợp daemon |
@@ -68,9 +68,9 @@ Flathub/Snap/AppImage bị loại có căn cứ (loại ứng dụng), không ph
 | macOS — Homebrew tap | ✅ | `sync-cask.yml` trong tap tự bump cask (verify GPG) mỗi 6 giờ; user `brew upgrade` |
 | macOS — `.pkg` | ⚙️ | Tải lại từ release |
 | Linux — **AUR** | ✅* | Sau khi owner publish lần đầu: bump PKGBUILD bằng `tools/release/publish-aur.sh` (từ chối lệch version); user update qua `paru`/`yay -Syu` cùng hệ thống. Hoàn toàn tự động khi chủ repo đặt secret `AUR_SSH_KEY` + chạy script ở bước B7e (có thể đưa vào release workflow sau) |
-| Linux — **PPA Ubuntu** | ✅ | `distro-publish.yml` tự chạy khi `release-candidate` của tag xanh (§4c); user `sudo add-apt-repository ppa:hunglinhpt/textvn && sudo apt install textvn`, cập nhật cùng `apt upgrade` |
-| Linux — **OBS** (openSUSE, Fedora, Debian, Ubuntu) | ✅ | Cùng workflow; user thêm repo theo trang Download của project OBS, cập nhật cùng `zypper up`/`dnf upgrade`/`apt upgrade` |
-| Linux — **Fedora COPR** | ✅ | Cùng workflow; user `sudo dnf copr enable hunglinhpt/textvn && sudo dnf install textvn`, cập nhật cùng `dnf upgrade` |
+| Linux — **PPA Ubuntu** (22.04+) | ✅ | `distro-publish.yml` tự chạy khi `release-candidate` của tag xanh (§4c); lệnh cài cho người dùng: `docs/user-guide.md` §Linux Cách 1; cập nhật cùng `apt upgrade` |
+| Linux — **OBS** (openSUSE, SLES 15, Debian 12/13) | ✅ | Cùng workflow; lệnh thêm kho trong `docs/user-guide.md` §Linux Cách 1; cập nhật cùng `zypper up`/`apt upgrade` |
+| Linux — **Fedora COPR** (Fedora + RHEL/Alma/Rocky/Oracle 8–10) | ✅ | Cùng workflow; lệnh cài trong `docs/user-guide.md` §Linux Cách 1; cập nhật cùng `dnf upgrade` |
 | Linux — Debian/Ubuntu chính thức | ✅** | Sau khi có sponsor DD: bump `debian/changelog` + upload mentors mỗi bản (B7f); Ubuntu tự sync từ Debian theo chu kỳ 6 tháng |
 | Linux — tarball | ⚙️ | Cài lại `install.sh` (nâng cấp giữ nguyên cấu hình + manifest dọn residue bản cũ) |
 
@@ -112,7 +112,7 @@ workflow → ký (`DEBSIGN_KEYID`) → `dput ppa:hunglinhpt/textvn`. CI `ci-deb`
 xanh trước đó (build .deb thật trong `debian:trixie` qua đúng đường vendor
 → offline → dpkg-buildpackage → kiểm multiarch + lintian).
 
-## 4c. Tự động đẩy lên PPA, OBS, COPR từ GitHub Actions (DIST-PUB-1)
+## 4c. Tự động đẩy lên PPA, OBS, COPR từ GitHub Actions (DIST-PUB-1/2)
 
 Workflow `.github/workflows/distro-publish.yml` — không cần máy Linux của chủ repo.
 
@@ -124,7 +124,7 @@ khi cần upload lại PPA cùng version); PR đụng công cụ đóng gói = d
 **Luồng**:
 
 1. `plan` — tag, kênh; hỏi Launchpad API danh sách series Ubuntu đang hỗ trợ
-   ≥ 24.04 và rustc mặc định của từng series (`tools/release/ubuntu-series.sh`);
+   ≥ 22.04 LTS và rustc mặc định của từng series (`tools/release/ubuntu-series.sh`);
    gửi public key phát hành lên `keyserver.ubuntu.com` (khoá công khai, đã đính
    kèm mọi release).
 2. `source` — MỘT tarball vendored tái lập byte-identical
@@ -133,16 +133,27 @@ khi cần upload lại PPA cùng version); PR đụng công cụ đóng gói = d
    version `X.Y.Z-0ppa1~<series>1`), source package Debian cho OBS
    (`X.Y.Z-1`), spec + SRPM (`build-srpm.sh`, `packaging/rpm/textvn.spec`).
 3. Gate build THẬT từ đúng file sẽ upload: `ubuntu:<series>` (mọi series),
-   `debian:trixie`, `fedora:latest`, `opensuse/tumbleweed` (gồm `%check` test
-   engine). Đỏ ⇒ không upload.
+   `debian:trixie` + `debian:bookworm`, `fedora:latest`, `opensuse/tumbleweed`,
+   `almalinux:8/9/10` (gồm `%check` test engine; RPM còn được cài thử). Đỏ ⇒
+   không upload. SLES 15 không có container công khai kèm kho ⇒ chính bản build
+   OBS `SLE_15_SP7` là gate (job `obs` đỏ khi failed/unresolvable, in lý do).
 4. `ppa` — `debsign` bằng khoá phát hành (secret `RELEASE_GPG_PRIVATE_KEY`,
    3921595A…C7F4A822 — cùng khoá ký asset release) → `dput` → chờ Launchpad
-   nhận gói (≤ 45 phút; bị từ chối ⇒ đỏ, lý do trong email Launchpad).
+   nhận gói (≤ 45 phút; bị từ chối ⇒ đỏ, lý do trong email Launchpad), rồi chờ
+   mọi bản build series × kiến trúc xong (lỗi build ⇒ đỏ). Bản đã có trên PPA
+   thì bỏ qua dput (chạy lại để thêm series mới không bị Launchpad từ chối).
 5. `obs` — `tools/release/publish-obs.sh`: tạo/cập nhật project + repo qua REST
-   API (repo có project gốc không tồn tại thì bỏ qua), upload 4 file một
-   revision, chờ build, đỏ kèm log khi lỗi.
-6. `copr` — tạo project nếu chưa có, bật 3 bản Fedora mới nhất x86_64 +
-   aarch64, `copr-cli build` và chờ kết quả.
+   API (repo có project gốc không tồn tại thì bỏ qua; prjconf `Prefer:
+   libjpeg62-turbo-dev` cho Debian), upload 4 file một revision, chờ build, đỏ
+   kèm log (hoặc lý do unresolvable) khi lỗi.
+6. `copr` — tạo project nếu chưa có, bật 3 bản Fedora mới nhất + epel-8/9/10,
+   x86_64 + aarch64, `copr-cli build` và chờ kết quả.
+7. Sau đó `distro-install-check.yml` cài THẬT từ PPA/COPR/OBS trong container
+   sạch (Ubuntu 22.04/24.04/26.04, Fedora, AlmaLinux 8/9/10, Debian 12/13,
+   Tumbleweed, Leap 16.0) bằng đúng lệnh của `docs/user-guide.md` §Linux
+   (`tools/release/check-repo-install.sh`; gate DIST-02 trong
+   `scripts/test-linux-package.sh` so từng dòng lệnh với hướng dẫn), kiểm
+   phiên bản = tag và tệp then chốt.
 
 Kênh thiếu secret ⇒ job báo NOTICE và bỏ qua (không đỏ).
 
@@ -179,16 +190,14 @@ secret `OBS_USERNAME` + `OBS_PASSWORD`. Workflow tự tạo project.
 (https://accounts.fedoraproject.org), mở https://copr.fedorainfracloud.org/api,
 chép khối `[copr-cli] …` vào secret `COPR_CONFIG`. Workflow tự tạo project.
 
-**Người dùng cài**:
+**Người dùng cài**: lệnh đầy đủ cho từng bản phân phối ở `docs/user-guide.md`
+§Linux "Cách 1" (nguồn duy nhất — `distro-install-check.yml` chạy đúng các lệnh
+đó sau mỗi lần đẩy).
 
-```bash
-# Ubuntu 24.04+ (PPA)
-sudo add-apt-repository ppa:hunglinhpt/textvn && sudo apt install textvn
-# Fedora (COPR)
-sudo dnf copr enable hunglinhpt/textvn && sudo dnf install textvn
-# openSUSE / Debian 13 / Ubuntu 26.04 (OBS): theo trang "Download package" của
-# https://build.opensuse.org/package/show/home:<user>:textvn/textvn
-```
+**Chưa có kho** (dùng tarball): Arch (AUR chờ tài khoản chủ repo), SLES 16
+(chưa có project build công khai trên OBS), Leap 15.6 (hết hạn 2026-04),
+Ubuntu 20.04 (hết hỗ trợ chuẩn, không có Fcitx5 5.x), Debian aarch64 và
+openSUSE aarch64 (repo OBS hiện chỉ x86_64).
 
 ## 4b. Debian/Ubuntu chính thức — lộ trình sponsor
 
