@@ -20,6 +20,8 @@
 # Kênh nào thiếu secret thì job đó báo NOTICE và bỏ qua (không đỏ) — xem bảng
 # secret trong linux-distribution.md §4c.
 name: distro-publish
+# Tag trong tên run: distro-install-check.yml đọc lại (workflow_run.display_title) để kiểm đúng bản.
+run-name: distro-publish ${{ inputs.tag || github.event.workflow_run.head_branch || github.ref_name }}
 
 on:
   workflow_run:
@@ -107,7 +109,8 @@ jobs:
             workflow_run) tag="$RUN_TAG"; publish=true; channels="ppa,obs,copr"; rev=1 ;;
             workflow_dispatch)
               tag="$IN_TAG"
-              [ -n "$tag" ] || tag="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)"
+              # E205: bản phát hành đánh dấu prerelease ⇒ /releases/latest trả 404: lấy bản mới nhất không phải nháp.
+              [ -n "$tag" ] || tag="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=10" --jq '[.[] | select(.draft | not)][0].tag_name')"
               publish=true; [ "$IN_DRY" = "true" ] && publish=false
               channels="${IN_CHANNELS:-ppa,obs,copr}"; rev="${IN_REV:-1}" ;;
             *) tag=""; publish=false; channels="ppa,obs,copr"; rev=1 ;;
