@@ -590,52 +590,117 @@ fn create_private_dir(dir: &Path) -> std::io::Result<()> {
 /// E196: số lần đọc-gộp-ghi lại tối đa khi tệp bị tiến trình khác ghi chen giữa.
 pub const CAS_ATTEMPTS: usize = 3;
 
-/// E196: đọc → biến đổi → ghi nguyên tử, KHÔNG làm mất bản ghi chen của tiến trình khác.
+/// E206: số lượt tối đa để TRẢ LẠI bản ghi chen đã lỡ bị hoán chỗ ra (xem [`update_file_cas`]). Lớn hơn
+/// [`CAS_ATTEMPTS`] vì bỏ cuộc giữa chừng ở bước này là để bản cũ của mình đè bản người khác.
+pub const CAS_REPAIR_ATTEMPTS: usize = 8;
+
+/// E196/E198/E206 — luật nghiệp vụ **CF-01**: đọc → biến đổi → ghi nguyên tử, KHÔNG BAO GIỜ làm mất bản ghi
+/// chen của tiến trình khác (bảng cài đặt, người dùng sửa tay).
 ///
-/// IME gộp hồ sơ học vào `config.json` khi rời ô (đọc tệp, gộp, ghi lại). Nếu bảng cài đặt (hay người dùng)
-/// lưu `config.json` trong lúc IME đang gộp, bản IME ghi sau đè mất thay đổi đó (mất cập nhật). Ở đây NỘI DUNG
-/// tệp được đọc lại ngay trước khi ghi và so với bản đã gộp từ đó; khác ⇒ gộp lại trên bản mới (tối đa
-/// [`CAS_ATTEMPTS`] lần). So nội dung chứ không so kích thước/mtime/inode: Windows không có inode và mtime thô,
-/// hai lần ghi cùng kích thước liền nhau trông như không đổi (CI Windows bắt được); ghi chen trùng nội dung thì
-/// ghi đè cũng không mất gì.
+/// IME gộp hồ sơ học vào `config.json` khi rời ô (đọc tệp, gộp, ghi lại). Nếu bảng cài đặt lưu `config.json`
+/// trong lúc IME đang gộp, bản IME ghi sau đè mất thay đổi đó (mất cập nhật). Ba lớp chặn:
+/// 1. E196 — so NỘI DUNG (không so kích thước/mtime/inode: Windows không có inode, hai lần ghi cùng kích thước
+///    liền nhau trùng mtime) với bản đã gộp từ đó; khác ⇒ gộp lại trên bản mới (tối đa [`CAS_ATTEMPTS`] lượt).
+/// 2. E198 — bước so nằm SAU fsync file tạm, ngay trước bước thay tệp.
+/// 3. E206 — "so rồi mới thay" vẫn là HAI thao tác: bản ghi chen lọt vào giữa chúng thì vẫn bị đè (khe chỉ
+///    vài µs nhưng đã trúng thật: release-candidate 50713410492 ARM64). Nên bước thay tệp là **hoán đổi nguyên tử** file tạm với
+///    tệp đích (`renameat2(RENAME_EXCHANGE)` Linux, `renamex_np(RENAME_SWAP)` macOS): sau hoán đổi, file tạm
+///    giữ ĐÚNG bản vừa bị thay ra. Bản đó khác bản mong đợi ⇒ có người ghi chen ⇒ gộp lại trên bản của họ và
+///    hoán đổi tiếp cho tới khi bản bị thay ra đúng là bản của chính mình. Không gì bị mất; người đọc chỉ có
+///    thể thấy bản cũ trong một khoảnh khắc. Hệ tệp/OS không hỗ trợ hoán đổi ⇒ quay về `rename` (lớp 1+2).
+///
 /// `f` trả `None` = không có gì để ghi ⇒ `Ok(false)`. Tệp chưa có ⇒ lỗi `NotFound` (caller quyết).
-/// Hết lượt mà tệp vẫn đổi liên tục ⇒ lỗi `WouldBlock`, không ghi gì (thà để lần sau còn hơn đè).
+/// Hết lượt mà tệp vẫn đổi liên tục ⇒ lỗi `WouldBlock`, bản của người khác còn nguyên (thà để lần sau còn hơn đè).
 pub fn update_file_cas<F>(path: &Path, f: F) -> std::io::Result<bool>
 where
     F: FnMut(&str) -> Option<String>,
 {
-    update_file_cas_hooked(path, f, || {})
+    update_file_cas_hooked(path, f, CasHooks::default())
 }
 
-/// E198: thân của [`update_file_cas`]. `staged` chạy sau khi file tạm đã ghi + fsync xong, NGAY trước bước so
-/// nội dung — test dùng nó để ghi chen đúng vào khe fsync (khe mà bản E196 đầu tiên còn hở).
-fn update_file_cas_hooked<F, H>(path: &Path, mut f: F, mut staged: H) -> std::io::Result<bool>
+/// Điểm móc cho test của [`update_file_cas`] (bản thật dùng `Default`: không móc gì, cho phép hoán đổi).
+struct CasHooks<'a> {
+    /// E198: chạy sau khi file tạm đã ghi + fsync xong, NGAY trước bước so nội dung.
+    staged: Box<dyn FnMut() + 'a>,
+    /// E206: chạy SAU bước so (đã thấy tệp chưa đổi), ngay trước bước thay tệp — khe E206.
+    before_commit: Box<dyn FnMut() + 'a>,
+    /// `false` = giả lập OS/hệ tệp không hoán đổi được (đường `rename` dự phòng).
+    allow_swap: bool,
+}
+
+impl Default for CasHooks<'_> {
+    fn default() -> Self {
+        Self {
+            staged: Box::new(|| {}),
+            before_commit: Box::new(|| {}),
+            allow_swap: true,
+        }
+    }
+}
+
+fn update_file_cas_hooked<F>(
+    path: &Path,
+    mut f: F,
+    mut hooks: CasHooks<'_>,
+) -> std::io::Result<bool>
 where
     F: FnMut(&str) -> Option<String>,
-    H: FnMut(),
 {
-    let mut text = std::fs::read_to_string(path)?;
-    for _ in 0..CAS_ATTEMPTS {
-        let Some(next) = f(&text) else {
-            return Ok(false);
+    // `base`: bản đang gộp từ đó. `expect`: bản đang (phải) nằm ở `path`. Hai bản chỉ khác nhau khi mình vừa lỡ
+    // hoán đổi đè lên bản ghi chen `base` — lúc đó `path` đang giữ bản cũ của mình và PHẢI được sửa lại.
+    let mut base = std::fs::read_to_string(path)?;
+    let mut expect = base.clone();
+    let mut conflicts = 0usize;
+    let mut repairs = 0usize;
+    loop {
+        let clobbered = base != expect;
+        let (next, ours) = match f(&base) {
+            Some(n) => (n, true),
+            None if !clobbered => return Ok(false),
+            // Bản của người khác không cần gộp gì nữa (vd. họ vừa tắt tự học) ⇒ chỉ trả nó về chỗ cũ.
+            None => (base.clone(), false),
         };
-        // E198: so nội dung SAU fsync file tạm, ngay trước rename. So trước khi ghi (bản E196 đầu) để hở cả
-        // khoảng fsync (hàng chục ms trên đĩa CI bận) — bảng cài đặt lưu đúng khe đó thì bị rename đè mất.
         let mut seen: Option<String> = None;
-        let committed = atomic_write_guarded(path, next.as_bytes(), || {
-            staged();
-            let now = std::fs::read_to_string(path)?;
-            if now == text {
-                Ok(true)
-            } else {
-                seen = Some(now);
-                Ok(false)
+        let placed = atomic_write_guarded(
+            path,
+            next.as_bytes(),
+            || {
+                (hooks.staged)();
+                let now = std::fs::read_to_string(path)?;
+                if now == expect {
+                    (hooks.before_commit)();
+                    Ok(true)
+                } else {
+                    seen = Some(now);
+                    Ok(false)
+                }
+            },
+            hooks.allow_swap,
+        )?;
+        match placed {
+            Placed::Renamed => return Ok(ours),
+            Placed::Swapped(displaced) if displaced == expect => return Ok(ours),
+            Placed::Swapped(displaced) => {
+                // E206: đã đè bản ghi chen `displaced` (nó lọt vào sau bước so) — gộp lại trên nó và đặt lại.
+                base = displaced;
+                expect = next;
+                repairs += 1;
+                if repairs >= CAS_REPAIR_ATTEMPTS {
+                    // Cùng đường cuối: trả bản người khác về chỗ cũ (rename thường), phần của mình để lần sau.
+                    atomic_write(path, base.as_bytes())?;
+                    break;
+                }
             }
-        })?;
-        match seen {
-            None if committed => return Ok(true),
-            Some(now) => text = now,
-            None => {}
+            Placed::Skipped => {
+                // Người khác ghi đè lên tệp (kể cả lên bản cũ của mình) ⇒ bản của họ là bản mới nhất.
+                let now = seen.unwrap_or_default();
+                base = now.clone();
+                expect = now;
+                conflicts += 1;
+                if conflicts >= CAS_ATTEMPTS {
+                    break;
+                }
+            }
         }
     }
     Err(std::io::Error::new(
@@ -647,12 +712,27 @@ where
 /// Ghi nguyên tử: file tạm **riêng theo tiến trình** cùng thư mục (bảng cài đặt và IME
 /// có thể cùng ghi `state.json`) → fsync → rename.
 pub fn atomic_write(path: &Path, data: &[u8]) -> std::io::Result<()> {
-    atomic_write_guarded(path, data, || Ok(true)).map(|_| ())
+    atomic_write_guarded(path, data, || Ok(true), false).map(|_| ())
 }
 
-/// E198: như [`atomic_write`] nhưng `guard` quyết định có rename hay không, gọi SAU khi file tạm đã fsync —
-/// khe giữa kiểm tra và thay tệp chỉ còn một lời gọi rename. `guard` trả `false` ⇒ xoá file tạm, `Ok(false)`.
-fn atomic_write_guarded<G>(path: &Path, data: &[u8], guard: G) -> std::io::Result<bool>
+/// Kết quả của [`atomic_write_guarded`].
+enum Placed {
+    /// `guard` từ chối: tệp đích không đổi, file tạm đã xoá.
+    Skipped,
+    /// Đã `rename` đè (không biết bản bị thay ra là gì).
+    Renamed,
+    /// E206: đã hoán đổi nguyên tử; kèm ĐÚNG nội dung vừa bị thay ra khỏi tệp đích.
+    Swapped(String),
+}
+
+/// E198/E206: như [`atomic_write`] nhưng `guard` quyết định có thay tệp hay không, gọi SAU khi file tạm đã fsync.
+/// `swap` = thay bằng hoán đổi nguyên tử khi OS/hệ tệp hỗ trợ (trả lại bản bị thay ra), không thì `rename`.
+fn atomic_write_guarded<G>(
+    path: &Path,
+    data: &[u8],
+    guard: G,
+    swap: bool,
+) -> std::io::Result<Placed>
 where
     G: FnOnce() -> std::io::Result<bool>,
 {
@@ -679,14 +759,94 @@ where
         f.sync_all()?;
         drop(f);
         if !guard()? {
-            return Ok(false);
+            return Ok(Placed::Skipped);
         }
-        std::fs::rename(&tmp, path).map(|()| true)
+        if swap {
+            match exchange_files(&tmp, path) {
+                // Sau hoán đổi `tmp` giữ bản cũ của tệp đích (bất kể ai đã ghi nó). `tmp` được xoá ở dưới.
+                Ok(()) => return std::fs::read_to_string(&tmp).map(Placed::Swapped),
+                Err(e) if !swap_unsupported(&e) => return Err(e),
+                Err(_) => {}
+            }
+        }
+        std::fs::rename(&tmp, path).map(|()| Placed::Renamed)
     })();
-    if !matches!(result, Ok(true)) {
+    if !matches!(result, Ok(Placed::Renamed)) {
         let _ = std::fs::remove_file(&tmp);
     }
     result
+}
+
+/// E206: hoán đổi nguyên tử hai đường dẫn (cả hai phải tồn tại). Không hỗ trợ ⇒ lỗi `Unsupported` hoặc errno
+/// mà [`swap_unsupported`] nhận ra.
+#[cfg(target_os = "linux")]
+fn exchange_files(a: &Path, b: &Path) -> std::io::Result<()> {
+    use std::os::unix::ffi::OsStrExt;
+    let a = std::ffi::CString::new(a.as_os_str().as_bytes())?;
+    let b = std::ffi::CString::new(b.as_os_str().as_bytes())?;
+    // Gọi thẳng syscall: hàm `renameat2` của glibc chỉ có từ 2.28 (Ubuntu 18.04/RHEL 8 cũ hơn); kernel ≥ 3.15.
+    let rc = unsafe {
+        libc::syscall(
+            libc::SYS_renameat2,
+            libc::AT_FDCWD,
+            a.as_ptr(),
+            libc::AT_FDCWD,
+            b.as_ptr(),
+            libc::RENAME_EXCHANGE,
+        )
+    };
+    if rc == 0 {
+        Ok(())
+    } else {
+        Err(std::io::Error::last_os_error())
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn exchange_files(a: &Path, b: &Path) -> std::io::Result<()> {
+    use std::os::unix::ffi::OsStrExt;
+    let a = std::ffi::CString::new(a.as_os_str().as_bytes())?;
+    let b = std::ffi::CString::new(b.as_os_str().as_bytes())?;
+    let rc = unsafe { libc::renamex_np(a.as_ptr(), b.as_ptr(), libc::RENAME_SWAP) };
+    if rc == 0 {
+        Ok(())
+    } else {
+        Err(std::io::Error::last_os_error())
+    }
+}
+
+/// Windows: khay là tiến trình duy nhất ghi `config.json` (cài đặt + gộp hồ sơ học cùng `SvcManager`) nên không
+/// cần hoán đổi; BSD: chưa có API tương đương ⇒ dùng `rename` (lớp E196/E198).
+#[cfg(not(any(target_os = "linux", target_os = "macos")))]
+fn exchange_files(_: &Path, _: &Path) -> std::io::Result<()> {
+    Err(std::io::ErrorKind::Unsupported.into())
+}
+
+/// Lỗi của [`exchange_files`] nghĩa là "OS/hệ tệp không hoán đổi được" (dùng `rename` thay) chứ không phải lỗi
+/// thật: syscall không có (`ENOSYS`, seccomp), hệ tệp từ chối cờ (`EINVAL`/`ENOTSUP`, vd. NFS, FAT), tệp đích
+/// vừa bị xoá (`ENOENT` — `rename` sẽ tạo lại).
+fn swap_unsupported(e: &std::io::Error) -> bool {
+    if matches!(
+        e.kind(),
+        std::io::ErrorKind::Unsupported | std::io::ErrorKind::NotFound
+    ) {
+        return true;
+    }
+    #[cfg(unix)]
+    {
+        // `ENOTSUP` == `EOPNOTSUPP` trên Linux, khác nhau trên macOS ⇒ so từng hằng (không gộp vào một mẫu).
+        e.raw_os_error().is_some_and(|c| {
+            c == libc::ENOSYS
+                || c == libc::EINVAL
+                || c == libc::ENOTSUP
+                || c == libc::EOPNOTSUPP
+                || c == libc::EPERM
+        })
+    }
+    #[cfg(not(unix))]
+    {
+        false
+    }
 }
 
 #[cfg(test)]
@@ -756,6 +916,204 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    fn staged_hook<'a>(h: impl FnMut() + 'a) -> CasHooks<'a> {
+        CasHooks {
+            staged: Box::new(h),
+            ..CasHooks::default()
+        }
+    }
+
+    fn commit_hook<'a>(h: impl FnMut() + 'a, allow_swap: bool) -> CasHooks<'a> {
+        CasHooks {
+            before_commit: Box::new(h),
+            allow_swap,
+            ..CasHooks::default()
+        }
+    }
+
+    /// Ghi như bảng cài đặt/`g_file_set_contents` (tệp tạm RIÊNG + rename) — tiến trình khác với IME.
+    fn panel_write(path: &Path, text: &str) {
+        let tmp = path.with_extension("panel.tmp");
+        std::fs::write(&tmp, text).unwrap();
+        std::fs::rename(&tmp, path).unwrap();
+    }
+
+    fn no_tmp_left(dir: &Path) -> bool {
+        std::fs::read_dir(dir)
+            .unwrap()
+            .filter_map(|e| e.ok())
+            .all(|e| !e.file_name().to_string_lossy().ends_with(".tmp"))
+    }
+
+    /// Hệ tệp của thư mục test có hoán đổi nguyên tử không (tmpfs/ext4/btrfs/xfs/APFS: có).
+    fn swap_supported(dir: &Path) -> bool {
+        let (a, b) = (dir.join("swap-a"), dir.join("swap-b"));
+        std::fs::write(&a, "a").unwrap();
+        std::fs::write(&b, "b").unwrap();
+        let ok = exchange_files(&a, &b).is_ok();
+        let _ = std::fs::remove_file(&a);
+        let _ = std::fs::remove_file(&b);
+        ok
+    }
+
+    /// E206 (P/N/B) — luật CF-01 lớp 3: bảng cài đặt lưu config.json SAU bước so nội dung, ngay trước bước thay
+    /// tệp của IME (release-candidate 50713410492 ARM64: `allow_macro_when_vi_off` 125 byte bị hồ sơ học gộp
+    /// trên bản 94 byte cũ đè mất ⇒ "xin vieetj vn"). Hoán đổi nguyên tử trả lại đúng bản bị thay ra ⇒ gộp lại.
+    #[test]
+    fn e206_ghi_chen_sau_buoc_so_khong_bi_de() {
+        let dir = std::env::temp_dir().join(format!("tvn-e206-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("config.json");
+        if !swap_supported(&dir) {
+            eprintln!("E206: hệ tệp không hoán đổi được — chỉ kiểm đường rename dự phòng");
+        } else {
+            // Dương: ghi chen đúng khe so→thay ⇒ bản cuối = bản ghi chen + phần học, không mất gì.
+            std::fs::write(&path, "OLD94").unwrap();
+            let mut hits = 0;
+            let mut merges = Vec::new();
+            assert!(update_file_cas_hooked(
+                &path,
+                |c| {
+                    merges.push(c.to_string());
+                    Some(format!("{c}+P"))
+                },
+                commit_hook(
+                    || {
+                        hits += 1;
+                        if hits == 1 {
+                            panel_write(&path, "MACRO125");
+                        }
+                    },
+                    true
+                )
+            )
+            .unwrap());
+            assert_eq!(std::fs::read_to_string(&path).unwrap(), "MACRO125+P");
+            assert_eq!(
+                merges,
+                ["OLD94", "MACRO125"],
+                "gộp lại đúng trên bản ghi chen"
+            );
+            assert!(no_tmp_left(&dir), "không để lại file tạm");
+            // Âm: không ai ghi chen ⇒ đúng một lần gộp, một lần thay.
+            std::fs::write(&path, "A").unwrap();
+            let mut k = 0;
+            assert!(update_file_cas_hooked(
+                &path,
+                |c| Some(format!("{c}+P")),
+                commit_hook(|| k += 1, true)
+            )
+            .unwrap());
+            assert_eq!(
+                (k, std::fs::read_to_string(&path).unwrap().as_str()),
+                (1, "A+P")
+            );
+            // Âm: ghi chen TRÙNG nội dung ⇒ không tính là xung đột (không ai mất gì).
+            std::fs::write(&path, "SAME").unwrap();
+            let mut s = 0;
+            assert!(update_file_cas_hooked(
+                &path,
+                |c| Some(format!("{c}+P")),
+                commit_hook(
+                    || {
+                        s += 1;
+                        panel_write(&path, "SAME");
+                    },
+                    true
+                )
+            )
+            .unwrap());
+            assert_eq!(
+                (s, std::fs::read_to_string(&path).unwrap().as_str()),
+                (1, "SAME+P")
+            );
+            // Biên: bản ghi chen làm `f` không còn gì để gộp (vd. tắt tự học) ⇒ trả NGUYÊN bản đó về, Ok(false).
+            std::fs::write(&path, "ON").unwrap();
+            let mut t = 0;
+            assert!(!update_file_cas_hooked(
+                &path,
+                |c| (c == "ON").then(|| format!("{c}+P")),
+                commit_hook(
+                    || {
+                        t += 1;
+                        if t == 1 {
+                            panel_write(&path, "OFF");
+                        }
+                    },
+                    true
+                )
+            )
+            .unwrap());
+            assert_eq!(std::fs::read_to_string(&path).unwrap(), "OFF");
+            // Biên: ghi chen ở MỌI lượt ⇒ bỏ cuộc (WouldBlock) nhưng bản cuối của người khác còn nguyên.
+            std::fs::write(&path, "B0").unwrap();
+            let mut n = 0;
+            let e = update_file_cas_hooked(
+                &path,
+                |c| Some(format!("{c}+P")),
+                commit_hook(
+                    || {
+                        n += 1;
+                        panel_write(&path, &format!("USER{n}"));
+                    },
+                    true,
+                ),
+            )
+            .unwrap_err();
+            assert_eq!(e.kind(), std::io::ErrorKind::WouldBlock);
+            assert_eq!(n, CAS_REPAIR_ATTEMPTS);
+            assert_eq!(std::fs::read_to_string(&path).unwrap(), format!("USER{n}"));
+            assert!(no_tmp_left(&dir));
+        }
+        // Biên: OS/hệ tệp không hoán đổi được ⇒ đường rename dự phòng vẫn ghi đúng khi không ai ghi chen.
+        std::fs::write(&path, "R").unwrap();
+        assert!(update_file_cas_hooked(
+            &path,
+            |c| Some(format!("{c}+P")),
+            commit_hook(|| {}, false)
+        )
+        .unwrap());
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "R+P");
+        assert!(no_tmp_left(&dir));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// E206 (xuyên suốt, tải thật): hai luồng đua thật — "bảng cài đặt" ghi bản mới đúng lúc "IME" đọc-gộp-ghi.
+    /// Mỗi vòng, bản của bảng cài đặt PHẢI còn ở cuối (đứng trước hoặc sau phần học), không bao giờ là
+    /// "bản cũ + phần học". Ca này là lưới an toàn tải thật (khe vài µs hiếm trúng trong test); ca tất định là
+    /// `e206_ghi_chen_sau_buoc_so_khong_bi_de`.
+    #[test]
+    fn e206_dua_that_hai_luong_khong_mat_ban_ghi() {
+        let dir = std::env::temp_dir().join(format!("tvn-e206-race-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("config.json");
+        if !swap_supported(&dir) {
+            let _ = std::fs::remove_dir_all(&dir);
+            return;
+        }
+        for round in 0..300 {
+            std::fs::write(&path, "OLD").unwrap();
+            let barrier = std::sync::Arc::new(std::sync::Barrier::new(2));
+            let (p2, b2) = (path.clone(), barrier.clone());
+            let panel = std::thread::spawn(move || {
+                b2.wait();
+                panel_write(&p2, &format!("NEW{round}"));
+            });
+            barrier.wait();
+            let r = update_file_cas(&path, |c| Some(format!("{c}+P")));
+            panel.join().unwrap();
+            let end = std::fs::read_to_string(&path).unwrap();
+            assert!(
+                end == format!("NEW{round}") || end == format!("NEW{round}+P"),
+                "vòng {round}: {end:?} ({r:?}) — bản ghi của bảng cài đặt bị mất"
+            );
+        }
+        assert!(no_tmp_left(&dir));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     /// E198 (P/N/B): bảng cài đặt lưu config.json ĐÚNG trong khe fsync file tạm của IME (sau khi IME đã so
     /// nội dung lần đầu) — bản E196 đầu rename đè mất (release.yml 48983954206 RHEL 9: cấu hình suggest 71 byte
     /// bị thay bằng hồ sơ học gộp trên bản cũ 416→496 ⇒ không có ghost/Tab).
@@ -771,12 +1129,12 @@ mod tests {
         assert!(update_file_cas_hooked(
             &path,
             |c| Some(format!("{c}+P")),
-            || {
+            staged_hook(|| {
                 hits += 1;
                 if hits == 1 {
                     std::fs::write(&path, "SUGGEST").unwrap();
                 }
-            }
+            })
         )
         .unwrap());
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "SUGGEST+P");
@@ -784,7 +1142,12 @@ mod tests {
         // Âm: không ai ghi chen ⇒ một lượt, không để lại file tạm.
         std::fs::write(&path, "A").unwrap();
         let mut once = 0;
-        assert!(update_file_cas_hooked(&path, |c| Some(format!("{c}+P")), || once += 1).unwrap());
+        assert!(update_file_cas_hooked(
+            &path,
+            |c| Some(format!("{c}+P")),
+            staged_hook(|| once += 1)
+        )
+        .unwrap());
         assert_eq!(once, 1);
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "A+P");
         // Biên: ghi chen trong khe fsync ở MỌI lượt ⇒ WouldBlock, giữ bản người khác, không rác file tạm.
@@ -792,10 +1155,10 @@ mod tests {
         let e = update_file_cas_hooked(
             &path,
             |c| Some(format!("{c}+P")),
-            || {
+            staged_hook(|| {
                 n += 1;
                 std::fs::write(&path, format!("USER{n}")).unwrap();
-            },
+            }),
         )
         .unwrap_err();
         assert_eq!(e.kind(), std::io::ErrorKind::WouldBlock);

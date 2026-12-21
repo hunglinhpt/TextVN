@@ -14,3 +14,8 @@ textvn-math = { path = "../math" }
 # RSI-6 (G22): luật hợp nhất hồ sơ từ cá nhân MỘT nguồn (`textvn_core::post::style_consolidate`) —
 # mọi crate dùng config vốn đã link core, không tăng kích thước binary nào.
 textvn-core = { path = "../core" }
+
+# E206 (CF-01): hoán đổi nguyên tử file tạm với config.json (`renameat2(RENAME_EXCHANGE)` / `renamex_np`) —
+# crate libc vốn đã có trong Cargo.lock (std/dict kéo vào), không thêm mã chạy mới cho người dùng.
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
