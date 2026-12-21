@@ -94,3 +94,21 @@ Phạm vi: workflow `distro-publish.yml` (Launchpad PPA, OBS, Fedora COPR), côn
 | Hướng dẫn cài từ PPA/COPR/OBS (user-guide §Linux Cách 1) | Lệnh sai hoặc lệch kho thật ⇒ người dùng không cài được | `distro-install-check.yml` cài thật từ từng kho trong container sạch (Ubuntu 22.04/24.04/26.04, Fedora, AlmaLinux 8/9/10, Debian 12/13, Tumbleweed, Leap 16) bằng `check-repo-install.sh`; gate DIST-02 so từng dòng `# doc` với hướng dẫn (kiểm âm: sửa một lệnh ⇒ FAIL; tên kho OBS không có trong `publish-obs.sh` ⇒ FAIL) |
 | Kho vừa build xong chưa publish | Kiểm đỏ giả | `check-repo-install.sh` thử lại tới 60 phút, so đúng phiên bản của tag |
 | Tag cũ (≤ 0.2.119) không có nhánh `%rhel` | Verify EL đỏ chặn OBS (run 50702624042) | verify-rpm/COPR nhận ra spec chưa hỗ trợ ⇒ NOTICE, không đẩy EPEL; install-check EPEL từ 0.2.120 |
+
+### E207 / DIST-03 — kiểm cài từ kho không được phụ thuộc công cụ ngoài gói (issue #431)
+
+**5 Why + 1 How**
+
+1. Vì sao 2 job openSUSE của run 50722253604 đỏ? — `check-repo-install.sh` báo "thiếu addon Fcitx5".
+2. Vì sao báo thiếu dù gói 0.2.120 đã cài OK? — Lệnh `find` không tồn tại nên kết quả rỗng.
+3. Vì sao không có `find`? — Ảnh `opensuse/tumbleweed` và `opensuse/leap:16.0` tối giản, không có findutils (Ubuntu/Debian/Fedora/Alma có sẵn).
+4. Vì sao script dùng `find`? — Viết theo thói quen trên máy dev; không có luật nào giới hạn lệnh được dùng trong ảnh sạch.
+5. Vì sao không phát hiện trước khi phát hành? — install-check chỉ chạy sau khi kho có bản thật (lần đầu với 0.2.120); PR #425 không chạy được nhánh này.
+
+**How:** luật DIST-03 — kiểm tệp qua danh sách tệp của chính gói (`rpm -ql textvn` / `dpkg-query -L textvn`), vừa bỏ phụ thuộc vừa chứng minh gói tự mang addon; gate cấm `find/xargs/which/file/locate` trong script (kiểm dương, âm, biên).
+
+| Thay đổi | Lo ngại (DFMEA/DRBFM) | Biện pháp / bằng chứng |
+|---|---|---|
+| Kiểm addon Fcitx5 bằng `rpm -ql`/`dpkg-query -L` | Đường dẫn multiarch Debian (`/usr/lib/<triplet>/fcitx5`) khác RPM (`/usr/lib64/fcitx5`) | Regex `/fcitx5/libtextvn-fcitx5\.so$` khớp cả hai, rồi `-f` xác nhận tệp có trên đĩa |
+| Gate DIST-03 | Bắt nhầm chữ `file`/`find` trong chuỗi hoặc đường dẫn | Chỉ bắt ở vị trí lệnh; kiểm biên với `rpm -ql` và đường dẫn chứa `fcitx5`; kiểm âm với dòng `find` cũ ⇒ FAIL |
+| Chạy lại install-check v0.2.120 sau khi merge | Gói openSUSE thật có thể vẫn thiếu addon | Run mới phải xanh 12/12 mới đóng #431 |

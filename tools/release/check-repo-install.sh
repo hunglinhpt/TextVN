@@ -102,6 +102,14 @@ test -x "$engine" || { echo "✗ component XML trỏ tới engine không có: $e
 textvn --help >/dev/null
 # Fcitx5: mọi distro trừ RHEL/Alma/Rocky/Oracle (EPEL không có Fcitx5 — chỉ IBus).
 if [[ "$CH" != copr ]] || ! grep -qiE '^ID_LIKE=.*(rhel|centos)|^ID="?(rhel|almalinux|rocky|ol|centos)' /etc/os-release; then
-    find /usr/lib* -path '*fcitx5/libtextvn-fcitx5.so' | grep -q . || { echo "✗ thiếu addon Fcitx5" >&2; exit 1; }
+    # Luật DIST-03 (E207): hỏi danh sách tệp của chính gói, không dùng `find` —
+    # ảnh openSUSE tối giản không có findutils, và gói phải tự mang addon.
+    if command -v dpkg-query >/dev/null && [[ "$CH" != copr && "$CH" != obs-zypper:* ]]; then
+        files="$(dpkg-query -L textvn)"
+    else
+        files="$(rpm -ql textvn)"
+    fi
+    so="$(grep -E '/fcitx5/libtextvn-fcitx5\.so$' <<<"$files" | head -n1)"
+    [[ -n "$so" && -f "$so" ]] || { echo "✗ thiếu addon Fcitx5 trong gói textvn" >&2; exit 1; }
 fi
 echo "✓ $CH: cài từ kho theo hướng dẫn OK ($got)"

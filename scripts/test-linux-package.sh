@@ -743,6 +743,16 @@ unit_e193_pkg_fit() {
              $(grep -oE '`(openSUSE_[A-Za-z0-9._]+|SLE_[0-9A-Z_]+|Debian_[0-9]+)`' "$ROOT/docs/user-guide.md" | tr -d '`' | sort -u); do
         grep -qE "(^|\")$r " "$ROOT/tools/release/publish-obs.sh" || fail "DIST-02: hướng dẫn nhắc kho OBS '$r' nhưng publish-obs.sh không đẩy lên kho đó"
     done
+    # --- DIST-03 (E207): check-repo-install.sh chạy trong ảnh distro tối giản (openSUSE không có
+    # findutils/which/file) ⇒ không gọi các lệnh đó; addon kiểm qua danh sách tệp của gói.
+    local dist03_re='(^|[;&|(]|then|do|\$\()[[:space:]]*(find|xargs|which|file|locate)[[:space:]]'
+    grep -vE '^[[:space:]]*#' "$ROOT/tools/release/check-repo-install.sh" | grep -qE "$dist03_re" \
+        && fail "DIST-03: check-repo-install.sh gọi find/xargs/which/file/locate — ảnh openSUSE tối giản không có (E207)"
+    grep -q 'rpm -ql textvn' "$ROOT/tools/release/check-repo-install.sh" && grep -q 'dpkg-query -L textvn' "$ROOT/tools/release/check-repo-install.sh" \
+        || fail "DIST-03: check-repo-install.sh phải kiểm addon Fcitx5 qua rpm -ql / dpkg-query -L của gói textvn"
+    printf '    find /usr/lib* -name x | grep -q .\n' | grep -qE "$dist03_re" || fail "DIST-03: kiểm âm hỏng (không bắt được find)"
+    printf '    files="$(rpm -ql textvn)"\n' | grep -qE "$dist03_re" && fail "DIST-03: kiểm biên hỏng (bắt nhầm rpm -ql)"
+    printf '    so="$(grep -E /fcitx5/libtextvn-fcitx5.so <<<x)"\n' | grep -qE "$dist03_re" && fail "DIST-03: kiểm biên hỏng (bắt nhầm chữ fcitx5/file trong đường dẫn)"
     # Tên gói trong hướng dẫn khớp đúng tên tài sản release.yml kiểm (linux-x86_64 / linux-aarch64).
     for a in x86_64 aarch64; do
         grep -q "TextVN-\*-linux-$a.tar.gz" "$ROOT/.github/workflows/release.yml" || fail "E194: release.yml không còn tài sản linux-$a"
@@ -750,7 +760,7 @@ unit_e193_pkg_fit() {
     done
 
     rm -rf "$t"
-    echo "PASS đơn vị: E193 gói sai hệ điều hành / OS 32-bit / musl / glibc cũ báo đúng mã và chỉ đúng gói; DIST-02 lệnh cài từ kho khớp hướng dẫn"
+    echo "PASS đơn vị: E193 gói sai hệ điều hành / OS 32-bit / musl / glibc cũ báo đúng mã và chỉ đúng gói; DIST-02 lệnh cài từ kho khớp hướng dẫn; DIST-03 không phụ thuộc findutils"
 }
 export -f unit_e193_pkg_fit
 
