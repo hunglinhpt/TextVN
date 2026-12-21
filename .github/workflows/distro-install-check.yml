@@ -1,0 +1,82 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# distro-install-check.yml — sau khi distro-publish đẩy một bản lên PPA/OBS/COPR,
+# cài THẬT từ từng kho bằng đúng lệnh của docs/user-guide.md §Linux (Cách 1) trong
+# container sạch, kiểm phiên bản + tệp then chốt — DIST-PUB-2, luật DIST-02
+# (hướng dẫn cài từ kho phải chạy được nguyên văn). Lệnh nằm ở
+# tools/release/check-repo-install.sh; gate unit_e193_pkg_fit so từng dòng `# doc`
+# của script với hướng dẫn.
+name: distro-install-check
+
+on:
+  workflow_run:
+    workflows: [distro-publish]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag phát hành cần kiểm (vd. v0.2.120). Trống = release mới nhất"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  plan:
+    # Chỉ sau một lần publish THẬT (không phải dry-run của pull_request) và xanh.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event != 'pull_request')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IN_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          tag="$IN_TAG"
+          [ -n "$tag" ] || tag="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)"
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::tag không hợp lệ: $tag"; exit 1; }
+          echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
+          echo "Kiểm cài từ kho: ${tag#v}" >> "$GITHUB_STEP_SUMMARY"
+
+  install:
+    needs: plan
+    name: cài từ kho ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: ubuntu-22.04 (PPA), image: "ubuntu:22.04", channel: ppa }
+          - { name: ubuntu-24.04 (PPA), image: "ubuntu:24.04", channel: ppa }
+          - { name: ubuntu-26.04 (PPA), image: "ubuntu:26.04", channel: ppa }
+          - { name: fedora (COPR), image: "fedora:latest", channel: copr }
+          - { name: almalinux-8 (COPR EPEL), image: "almalinux:8", channel: copr }
+          - { name: almalinux-9 (COPR EPEL), image: "almalinux:9", channel: copr }
+          - { name: almalinux-10 (COPR EPEL), image: "almalinux:10", channel: copr }
+          - { name: debian-12 (OBS), image: "debian:12", channel: "obs-deb:Debian_12" }
+          - { name: debian-13 (OBS), image: "debian:13", channel: "obs-deb:Debian_13" }
+          - { name: opensuse-tumbleweed (OBS), image: "opensuse/tumbleweed", channel: "obs-zypper:openSUSE_Tumbleweed" }
+          - { name: opensuse-leap-16.0 (OBS), image: "opensuse/leap:16.0", channel: "obs-zypper:openSUSE_Leap_16.0" }
+    runs-on: ubuntu-24.04
+    container: ${{ matrix.image }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/release
+      - name: Cài theo hướng dẫn + kiểm
+        env:
+          CH: ${{ matrix.channel }}
+          VER: ${{ needs.plan.outputs.version }}
+        run: bash tools/release/check-repo-install.sh "$CH" "$VER"

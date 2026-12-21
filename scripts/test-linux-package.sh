@@ -718,12 +718,31 @@ unit_e193_pkg_fit() {
     [[ "$rc" -ne 0 ]] && grep -q 'E_LIBC_MUSL' <<<"$out" && ! grep -q 'E_GLIBC_INCOMPAT' <<<"$out" || fail "E193: musl phải báo trước bước chạy thử: $out"
 
     # --- E194: tài liệu chỉ được chỉ tới kênh cài Linux ĐANG phát hành ---
-    # AUR/PPA/.deb chưa phát hành: mọi dòng nhắc lệnh cài từ kênh đó trong README/hướng dẫn là chỉ sai.
-    # Khi kênh lên thật, cập nhật danh sách này cùng lúc với tài liệu.
+    # AUR và tệp .deb tải trực tiếp chưa phát hành: mọi dòng nhắc lệnh cài từ kênh đó trong README/hướng
+    # dẫn là chỉ sai. PPA/COPR/OBS phát hành tự động từ 0.2.119 (DIST-PUB-1/2, distro-publish.yml) nên
+    # được phép — và phải khớp kênh thật (luật DIST-02 bên dưới). Kênh mới lên ⇒ cập nhật danh sách này.
     local bad
-    bad="$(grep -nE 'paru -S(yu)? textvn|yay -S textvn|ppa:hunglinhpt/textvn|apt (install|upgrade) .*textvn|gói `\.deb`|arm64 `\.deb`' \
+    bad="$(grep -nE 'paru -S(yu)? textvn|yay -S textvn|gói `\.deb`|arm64 `\.deb`' \
         "$ROOT/README.md" "$ROOT/docs/user-guide.md" "$ROOT/docs/enterprise-deployment.md" || true)"
     [[ -z "$bad" ]] || fail "E194: tài liệu chỉ tới kênh cài Linux chưa phát hành: $bad"
+    # --- DIST-02: lệnh cài từ kho trong hướng dẫn = đúng lệnh mà distro-install-check.yml chạy thật ---
+    local line n=0
+    while IFS= read -r line; do
+        line="${line%% # doc}"; line="${line#"${line%%[![:space:]]*}"}"
+        grep -qxF -- "$line" "$ROOT/docs/user-guide.md" || fail "DIST-02: hướng dẫn thiếu dòng lệnh cài từ kho '$line' (tools/release/check-repo-install.sh)"
+        n=$((n + 1))
+    done < <(grep -E ' # doc$' "$ROOT/tools/release/check-repo-install.sh")
+    [[ "$n" -ge 7 ]] || fail "DIST-02: check-repo-install.sh chỉ có $n dòng '# doc' (mong đợi ≥ 7)"
+    # Âm: một lệnh không có trong hướng dẫn phải bị bắt (gate không được luôn xanh).
+    grep -qxF -- "sudo dnf copr enable -y hunglinhpt/khong-co" "$ROOT/docs/user-guide.md" && fail "DIST-02: kiểm âm hỏng"
+    # Tên kho trong hướng dẫn/README phải là kho thật mà workflow đẩy lên.
+    grep -q "LAUNCHPAD_PPA || 'hunglinhpt/textvn'" "$ROOT/.github/workflows/distro-publish.yml" \
+        || fail "DIST-02: PPA mặc định của distro-publish.yml không còn là hunglinhpt/textvn"
+    local r
+    for r in $(grep -oE 'textvn/(openSUSE_[A-Za-z0-9._]+|SLE_[0-9A-Z_]+|Debian_[0-9]+)' "$ROOT/docs/user-guide.md" "$ROOT/README.md" "$ROOT/docs/enterprise-deployment.md" | sed 's:.*textvn/::' | sort -u) \
+             $(grep -oE '`(openSUSE_[A-Za-z0-9._]+|SLE_[0-9A-Z_]+|Debian_[0-9]+)`' "$ROOT/docs/user-guide.md" | tr -d '`' | sort -u); do
+        grep -qE "(^|\")$r " "$ROOT/tools/release/publish-obs.sh" || fail "DIST-02: hướng dẫn nhắc kho OBS '$r' nhưng publish-obs.sh không đẩy lên kho đó"
+    done
     # Tên gói trong hướng dẫn khớp đúng tên tài sản release.yml kiểm (linux-x86_64 / linux-aarch64).
     for a in x86_64 aarch64; do
         grep -q "TextVN-\*-linux-$a.tar.gz" "$ROOT/.github/workflows/release.yml" || fail "E194: release.yml không còn tài sản linux-$a"
@@ -731,7 +750,7 @@ unit_e193_pkg_fit() {
     done
 
     rm -rf "$t"
-    echo "PASS đơn vị: E193 gói sai hệ điều hành / OS 32-bit / musl / glibc cũ báo đúng mã và chỉ đúng gói"
+    echo "PASS đơn vị: E193 gói sai hệ điều hành / OS 32-bit / musl / glibc cũ báo đúng mã và chỉ đúng gói; DIST-02 lệnh cài từ kho khớp hướng dẫn"
 }
 export -f unit_e193_pkg_fit
 

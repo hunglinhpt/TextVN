@@ -122,9 +122,80 @@ Với Homebrew: `brew uninstall --cask textvn` (thêm `--zap` để xoá cả c�
 
 ### Linux
 
-**Chọn đúng gói.** TextVN phát hành **hai** gói Linux, mỗi gói dùng chung cho mọi bản phân phối
+Có hai cách cài. **Cách 1 (nên dùng): cài từ kho gói của bản phân phối.** Máy tự cập nhật TextVN cùng
+các gói khác (`apt upgrade`, `dnf upgrade`, `zypper update`), gỡ bằng trình quản lý gói như mọi ứng dụng.
+**Cách 2: gói tarball** tải từ trang Releases, dùng cho bản phân phối chưa có kho (Arch, Alpine…), máy
+không được thêm kho ngoài, hoặc khi muốn chạy thử không cài.
+
+#### Cách 1: cài từ kho gói
+
+Mỗi bản phát hành được tự động đẩy lên ba kho: **Launchpad PPA** (Ubuntu), **Fedora COPR** (Fedora và dòng
+RHEL) và **openSUSE Build Service — OBS** (openSUSE, SLES, Debian). Gói trên PPA và trong tệp phát hành
+ký bằng khoá GPG phát hành của TextVN (`3921595A…C7F4A822`); COPR và OBS ký bằng khoá của chính dịch vụ.
+Chọn dòng đúng với máy của bạn (xem tên và phiên bản bằng `cat /etc/os-release`):
+
+| Bản phân phối | Kho | CPU | Bộ gõ trong gói |
+|---|---|---|---|
+| Ubuntu 22.04 LTS, 24.04 LTS, 26.04 LTS và bản Ubuntu mới nhất; Linux Mint 21/22, Pop!_OS, Zorin OS, elementary OS (dựa trên các bản Ubuntu đó) | PPA `ppa:hunglinhpt/textvn` | x86_64, aarch64 | IBus + Fcitx5 |
+| Fedora (3 bản mới nhất) | COPR `hunglinhpt/textvn` | x86_64, aarch64 | IBus + Fcitx5 |
+| RHEL, AlmaLinux, Rocky Linux, Oracle Linux 8, 9, 10 | COPR `hunglinhpt/textvn` (nhánh EPEL) | x86_64, aarch64 | Chỉ IBus (EPEL không có Fcitx5). Bản 8 dùng giao diện cài đặt GTK3 |
+| openSUSE Tumbleweed, openSUSE Leap 16.0 | OBS `home:hunglinhpt:textvn` | x86_64 | IBus + Fcitx5 |
+| SLES 15 SP7 | OBS `home:hunglinhpt:textvn` | x86_64 | IBus + Fcitx5 (Fcitx5 cần bật SUSE Package Hub) |
+| Debian 12, Debian 13 | OBS `home:hunglinhpt:textvn` | x86_64 | IBus + Fcitx5 |
+
+**Ubuntu, Linux Mint, Pop!_OS** (máy báo không có lệnh `add-apt-repository` thì chạy trước
+`sudo apt install -y software-properties-common`):
+
+```bash
+sudo add-apt-repository -y ppa:hunglinhpt/textvn
+sudo apt update
+sudo apt install -y textvn
+```
+
+**Fedora**, **RHEL / AlmaLinux / Rocky Linux / Oracle Linux 8, 9, 10:**
+
+```bash
+sudo dnf install -y 'dnf-command(copr)'
+sudo dnf copr enable -y hunglinhpt/textvn
+sudo dnf install -y textvn
+```
+
+Trên RHEL không cần bật EPEL: gói chỉ cần IBus và GTK có sẵn trong kho của Red Hat. Oracle Linux báo
+không nhận ra bản phân phối thì ghi rõ nhánh: `sudo dnf copr enable -y hunglinhpt/textvn epel-9-$(uname -m)`
+(đổi `9` theo bản của máy).
+
+**openSUSE Tumbleweed** (Leap 16.0 thay `openSUSE_Tumbleweed` bằng `openSUSE_Leap_16.0`, SLES 15 SP7
+thay bằng `SLE_15_SP7`). Lần đầu `zypper refresh` hỏi tin khoá của kho: gõ `a` (luôn tin):
+
+```bash
+sudo zypper addrepo --refresh https://download.opensuse.org/repositories/home:/hunglinhpt:/textvn/openSUSE_Tumbleweed/home:hunglinhpt:textvn.repo
+sudo zypper refresh
+sudo zypper install textvn
+```
+
+**Debian 13** (Debian 12 thay cả hai chỗ `Debian_13` bằng `Debian_12`):
+
+```bash
+sudo apt install -y curl gpg
+sudo install -d -m 0755 /etc/apt/keyrings
+curl -fsSL https://download.opensuse.org/repositories/home:/hunglinhpt:/textvn/Debian_13/Release.key | sudo gpg --dearmor --yes -o /etc/apt/keyrings/textvn.gpg
+echo 'deb [signed-by=/etc/apt/keyrings/textvn.gpg] https://download.opensuse.org/repositories/home:/hunglinhpt:/textvn/Debian_13/ /' | sudo tee /etc/apt/sources.list.d/textvn.list
+sudo apt update
+sudo apt install -y textvn
+```
+
+Cài xong, đăng xuất rồi đăng nhập lại một lần, sau đó chọn **Vietnamese (TextVN)** bằng `Super + Space`
+hoặc trong *Cài đặt → Bàn phím* (GNOME), `fcitx5-configtool` (KDE).
+Gói cài vào `/usr` cho mọi tài khoản trên máy. **Gỡ:** `sudo apt remove textvn`, `sudo dnf remove textvn`
+hoặc `sudo zypper remove textvn` (cấu hình của từng tài khoản ở `~/.config/TextVN` được giữ lại).
+Đã cài bằng tarball trước đó thì gỡ bản tarball trước (`~/.local/share/textvn/uninstall.sh`, hoặc
+`sudo /usr/share/textvn/uninstall.sh` nếu cài cho cả máy) để khỏi có hai bản.
+
+#### Cách 2: gói tarball
+
+**Chọn đúng gói.** TextVN phát hành **hai** gói tarball Linux, mỗi gói dùng chung cho mọi bản phân phối
 (Ubuntu, Debian, Fedora, RHEL, SUSE, Arch…). Tên gói là `TextVN-<phiên bản>-linux-<kiến trúc>.tar.gz`,
-trong đó `<kiến trúc>` đúng bằng chữ mà lệnh `uname -m` in ra. Không có gói riêng theo từng bản phân phối.
+trong đó `<kiến trúc>` đúng bằng chữ mà lệnh `uname -m` in ra.
 
 | Máy của bạn | `uname -m` | Tải gói |
 |---|---|---|
@@ -143,7 +214,7 @@ Một số trường hợp **không có gói dựng sẵn**. `./install.sh` nh�
 | Cài trong WSL trên Windows | — | `W_WSL` (cảnh báo) | Cài được, nhưng chỉ gõ trong ứng dụng Linux. Muốn gõ trong ứng dụng Windows thì cài bản Windows |
 | Tải nhầm gói `x86_64`/`aarch64` | `uname -m` | `E_ARCH_MISMATCH` | Tải gói có tên script ghi ra |
 
-Gói cho Arch (AUR) và Ubuntu/Debian (PPA) chưa phát hành; trên các bản phân phối này dùng tarball ở trên.
+Gói cho Arch (AUR) chưa phát hành; trên Arch, Manjaro, EndeavourOS dùng tarball.
 
 Gói chạy trên các dòng sau:
 
@@ -218,6 +289,7 @@ cập nhật tuỳ theo cách bạn đã cài:
 | Bản giải nén | Thoát TextVN, giải nén bản mới đè lên thư mục cũ, mở lại `TextVN.exe` |
 | Homebrew (macOS) | `brew upgrade --cask textvn` |
 | Bộ cài `.pkg` (macOS) | Tải `.pkg` mới và cài đè |
+| Kho gói Linux (PPA, COPR, OBS) | Cập nhật cùng hệ thống: `sudo apt update && sudo apt upgrade`, `sudo dnf upgrade` hoặc `sudo zypper update` (trình cập nhật phần mềm của máy cũng tự báo) |
 | Tarball Linux | Giải nén bản mới rồi chạy lại `./install.sh` (hoặc `sudo ./install.sh --system`) |
 
 Sau khi cập nhật, các ứng dụng đang mở vẫn dùng bản cũ cho tới khi bạn mở lại chúng.

@@ -44,6 +44,20 @@ Sources (macOS không cho phần mềm tự thêm nguồn nhập).
 
 ### Linux
 
+**Cách nên dùng: kho gói của bản phân phối.** Máy nhận bản mới qua kênh cập nhật thường lệ
+(Red Hat Satellite/Foreman, SUSE Manager, Canonical Landscape, hoặc `unattended-upgrades`/`dnf-automatic`),
+và IT có thể sao kho (mirror) vào mạng nội bộ. Kho và lệnh cài từng bản phân phối:
+[hướng dẫn sử dụng — Cách 1](user-guide.md#linux).
+
+| Đội máy | Kho | Ansible |
+|---|---|---|
+| Ubuntu 22.04/24.04/26.04 LTS | PPA `ppa:hunglinhpt/textvn` | `ansible.builtin.apt_repository: repo=ppa:hunglinhpt/textvn` rồi `ansible.builtin.apt: name=textvn` |
+| RHEL, AlmaLinux, Rocky, Oracle Linux 8/9/10 (chỉ IBus); Fedora | COPR `hunglinhpt/textvn` | `community.general.copr: name=hunglinhpt/textvn` rồi `ansible.builtin.dnf: name=textvn` |
+| SLES 15 SP7, openSUSE Leap 16.0/Tumbleweed, Debian 12/13 | OBS `home:hunglinhpt:textvn` | `community.general.zypper_repository` hoặc `ansible.builtin.deb822_repository` trỏ tới `https://download.opensuse.org/repositories/home:/hunglinhpt:/textvn/<repo>/` |
+
+Gói từ kho cài vào `/usr` cho mọi tài khoản, đọc cùng tệp chính sách `/etc/textvn/policy.json` như bản
+tarball. **Bản tarball** dùng cho đội máy không được thêm kho ngoài hoặc bản phân phối chưa có kho:
+
 ```bash
 tar xzf TextVN-<phiên bản>-linux-$(uname -m).tar.gz
 cd TextVN-<phiên bản>-linux-$(uname -m)
@@ -54,7 +68,7 @@ sudo ./install.sh --system --install-deps
 trong Ansible, Puppet, Salt hoặc kịch bản cloud-init. Đội máy lẫn x86_64 và ARM (Graviton) dùng
 `$(uname -m)` như trên để mỗi máy lấy đúng gói. Máy không hợp gói (hệ điều hành 32-bit, Alpine, CentOS 7)
 làm `install.sh` thoát mã khác 0 kèm mã lỗi như `E_OS_32BIT`, `E_LIBC_MUSL`, `E_GLIBC_TOO_OLD`
-([bảng mã lỗi](TROUBLESHOOTING.md)). Gói PPA cho `apt` chưa phát hành.
+([bảng mã lỗi](TROUBLESHOOTING.md)).
 
 ---
 
@@ -180,8 +194,12 @@ biết chính sách đang áp, ví dụ `hợp lệ · chính sách quản trị
 /SUPPRESSMSGBOXES /NORESTART` (uninstall: `"%ProgramFiles%\TextVN\unins000.exe" /VERYSILENT`, detection:
 `%ProgramFiles%\TextVN\TextVN.exe`). Package it as an Intune Win32 app or an SCCM Script Installer; there
 is no MSI, so with Group Policy use a computer startup script. macOS: `sudo installer -pkg
-TextVN-mac-v<version>.pkg -target /` (Jamf, Kandji, Intune for Mac). Linux: `sudo ./install.sh --system
---install-deps` (Ansible, Puppet, Salt) or the Ubuntu/Debian PPA.
+TextVN-mac-v<version>.pkg -target /` (Jamf, Kandji, Intune for Mac). Linux: install from the distribution
+repositories (recommended, updates with the system): PPA `ppa:hunglinhpt/textvn` for Ubuntu 22.04/24.04/26.04,
+COPR `hunglinhpt/textvn` for Fedora and RHEL/AlmaLinux/Rocky/Oracle 8–10 (IBus only), OBS
+`home:hunglinhpt:textvn` for SLES 15 SP7, openSUSE and Debian 12/13 — commands in the
+[user guide](user-guide.md#linux). Without repositories: `sudo ./install.sh --system --install-deps`
+from the tarball (Ansible, Puppet, Salt).
 
 **Policy.** Put a `policy.json` at a machine-wide, admin-only location: `%ProgramData%\TextVN\policy.json`
 (Windows), `/Library/Application Support/TextVN/policy.json` (macOS), `/etc/textvn/policy.json` (Linux).
