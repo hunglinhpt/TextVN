@@ -13,6 +13,16 @@
 
 > **R2-163 (2026-11-22, vòng audit CI parity):** `ci-macos.yml` có path filter nhưng thiếu `math/**` — trong khi `textvn-math` là dependency của `textvn-core` và được compile vào staticlib macOS (`ffi -> core -> math`), nên một commit sửa math-only (vd `2ddbd771`) KHÔNG kích hoạt ci-macos → gap parity 3 nền tảng. FCA: thêm `"math/**"` vào cả `push` lẫn `pull_request` paths của `ci-macos.yml` (YAML parse ok). Từ commit này, mọi sửa đổi ở `math/` đều chạy đủ gate macOS. Cùng vòng: ci-linux báo `unused dependency textvn-ipc` ở `textvn-cli` (chỉ dùng trong khối `cfg(windows)` của `doctor.rs`) → chuyển sang `[target.'cfg(windows)'.dependencies]`; quét lại cả 4 target (linux, windows-msvc x64, darwin arm64/x64) bằng `cargo +nightly check --workspace --all-targets` không còn warning manifest nào.
 
+## Bản 0.2.121 — cài đặt vừa lưu không bị bộ gõ đè (E206, CF-01 lớp 3: hoán đổi nguyên tử) · kiểm cài từ kho openSUSE không cần find (E207) (2026-12-22)
+
+| Hạng mục | Bằng chứng |
+|---|---|
+| Nội dung | PR #433 (E206, `c2d8f787`): `config/src/doc.rs` `update_file_cas` thay tệp bằng `renameat2(RENAME_EXCHANGE)` (Linux, gọi thẳng syscall — không phụ thuộc glibc 2.28) / `renamex_np(RENAME_SWAP)` (macOS), đọc lại bản bị thay ra; khác bản mong đợi ⇒ gộp lại trên bản đó và đặt lại (≤ `CAS_REPAIR_ATTEMPTS` = 8, hết lượt trả bản người khác về); hệ tệp không hỗ trợ ⇒ `rename` như E198; Windows không đổi. PR #432 (E207, `05de6d6c`): `check-repo-install.sh` kiểm addon qua `rpm -ql`/`dpkg-query -L` (luật DIST-03) |
+| Audit G29 (5 góc nhìn) | **Nghiệp vụ:** luật CF-01 — cài đặt người dùng vừa lưu không bao giờ mất; ca thật từ release-candidate 0.2.120 (ARM64, `allow_macro_when_vi_off` 125 byte không bao giờ được nạp). **Kỹ thuật:** review độc lập diff `doc.rs` khi phát hành: vòng sửa (`Swapped` ≠ `expect` ⇒ `base` = bản bị thay ra, `expect` = bản của mình) đúng; `Skipped` lấy bản mới nhất của người khác; file tạm luôn bị xoá trừ khi đã `rename`; `libc` đã có trong `Cargo.lock` (không thêm crate). MINOR: nếu bản bị thay ra không phải UTF-8 thì `read_to_string` lỗi sau hoán đổi và bản đó bị xoá cùng file tạm — `config.json` luôn là JSON UTF-8 nên không chặn phát hành. **UI/UX:** không đổi giao diện. **Hiệu năng:** chỉ chạy khi lưu hồ sơ học lúc rời ô, thêm một lần đọc tệp nhỏ. **Dream RSI:** KPI giữ nguyên. DFMEA/DRBFM/5 Why: `docs/release/CF01-E206-DFMEA-DRBFM.md` |
+| Lỗi mới | không có lỗi mới khi chuẩn bị bản này (E206 #429, E207 #431 đã đóng) |
+| KPI | KSR 12,5 % (VI 13,8 % · EN 9,9 %) · precision 40,1 % · Trợ lý recall 98,0 %, FP 0 · mã lỗi 354 (nợ 0) · rò rỉ eval 0 · `perf/quality/0.2.121.json` (cùng corpus đánh giá với 0.2.120) |
+| Preflight | `cargo xtask preflight` 39/39 PASS trên Windows x86_64 (`version-sync` 15/15 = `0.2.121`, `quality` không KPI nào tụt, `regression-index`, `check-ui`, `perf`, `trace-diff`; `store-validate` SKIP vì chưa build bộ cài trên máy dev, `homebrew` SKIP vì máy thiếu `ruby` — CI chạy thật) |
+
 ## Bản 0.2.120 — cài từ kho gói Linux cho bản LTS và doanh nghiệp: PPA Ubuntu 22.04+, COPR Fedora + EPEL 8/9/10, OBS openSUSE/SLES 15 SP7/Debian 12–13 (DIST-PUB-2) · kiểm cài thật từ kho (DIST-02) · E2E GNOME/X11 chờ engine (E204) (2026-12-21)
 
 | Hạng mục | Bằng chứng |

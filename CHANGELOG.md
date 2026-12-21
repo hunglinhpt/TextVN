@@ -21,6 +21,34 @@ releases 0.2.96 and older keep their original technical format.*
 
 ## [Unreleased]
 
+## [0.2.121] — 2026-12-22
+
+macOS và Linux: cài đặt bạn vừa đổi trong bảng điều khiển không còn tự quay lại như cũ khi bộ gõ lưu phần tự học cùng lúc.
+
+### Sửa lỗi
+
+- macOS, Linux: đổi một cài đặt đúng lúc vừa chuyển sang cửa sổ khác đôi khi bị mất. Ví dụ bật **Gõ tắt cả khi tắt tiếng Việt**, rồi gõ `vn` + Tab khi đang tắt tiếng Việt vẫn ra `vn` thay vì `Việt Nam`. Bộ gõ lưu phần tự học vào cùng tệp cấu hình; nay bước thay tệp là một thao tác hoán đổi nguyên tử, bộ gõ đọc lại đúng bản vừa thay ra và gộp lại nếu bảng cài đặt vừa lưu. Hệ tệp không hỗ trợ hoán đổi vẫn dùng cách cũ. Windows không đổi. (E206, #429)
+
+### Dành cho người phát triển
+
+- Bước kiểm cài thật từ kho openSUSE không còn báo sai "thiếu addon Fcitx5" trên ảnh container tối giản không có `find`; script kiểm qua danh sách tệp của chính gói (`rpm -ql`, `dpkg-query -L`). (E207, #431)
+
+Chất lượng: tiết kiệm 12,5 % số phím, 40,1 % chữ mờ đúng, Trợ lý phát hiện 98,0 % lỗi mẫu và 0 báo nhầm — không chỉ số nào tụt.
+
+**English**
+
+macOS and Linux: a setting you just changed in the Control Panel no longer reverts when the input method saves what it learned at the same moment.
+
+### Fixed
+
+- macOS, Linux: changing a setting right as focus moved to another window was sometimes lost. For example, after turning on **Gõ tắt cả khi tắt tiếng Việt** (text shortcuts even when Vietnamese is off), typing `vn` + Tab with Vietnamese off still gave `vn` instead of `Việt Nam`. The input method saves what it learned into the same configuration file; the file is now replaced with an atomic swap, and the input method reads back exactly the file it displaced and merges into it if the Control Panel had just saved. File systems without swap support keep the previous behaviour. Windows is unchanged. (E206, #429)
+
+### For developers
+
+- The install-from-repository check no longer reports a false "Fcitx5 addon missing" on minimal openSUSE containers that have no `find`; the script checks the package's own file list (`rpm -ql`, `dpkg-query -L`). (E207, #431)
+
+Quality: 12.5% of keystrokes saved, 40.1% of ghost text correct, the Assistant catches 98.0% of sample mistakes with 0 false alarms — no KPI regressed.
+
 ## [0.2.120] — 2026-12-21
 
 Linux: cài TextVN từ kho gói của bản phân phối và tự cập nhật cùng hệ thống, trên Ubuntu, Fedora, dòng RHEL, openSUSE, SLES và Debian.
@@ -5715,7 +5743,8 @@ git tag -a v0.1.0 -m "Release 0.1.0"
 git push origin v0.1.0
 ```
 
-[Unreleased]: https://github.com/hunglinhpt/TextVN/compare/v0.2.120...HEAD
+[Unreleased]: https://github.com/hunglinhpt/TextVN/compare/v0.2.121...HEAD
+[0.2.121]: https://github.com/hunglinhpt/TextVN/compare/v0.2.120...v0.2.121
 [0.2.120]: https://github.com/hunglinhpt/TextVN/compare/v0.2.119...v0.2.120
 [0.2.119]: https://github.com/hunglinhpt/TextVN/compare/v0.2.118...v0.2.119
 [0.2.118]: https://github.com/hunglinhpt/TextVN/compare/v0.2.117...v0.2.118
