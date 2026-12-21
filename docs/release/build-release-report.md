@@ -23,6 +23,9 @@
 | Build thật distro | `distro-publish` dry-run PR #423 (head `1720362`) xanh: Ubuntu jammy/noble/resolute/stonking, Debian bookworm/trixie, AlmaLinux 8/9/10 (build + cài), Fedora, openSUSE Tumbleweed. 0.2.119 đẩy lại: PPA jammy amd64 + arm64 build xong (run 50702624042) |
 | KPI | KSR 12,5 % (VI 13,8 % · EN 9,9 %) · precision 40,1 % · Trợ lý recall 98,0 %, FP 0 · mã lỗi 351 (nợ 0) · rò rỉ eval 0 · `perf/quality/0.2.120.json` |
 | Preflight | `cargo xtask preflight` 39/39 PASS trên Linux x86_64 (`check-version-sync` 15/15 = `0.2.120`, `regression-index`, `check-ui`, `perf`; `store-validate`/`pe-imports` SKIP ngoài Windows, CI chạy thật) |
+| Chạy thử `release.yml` (G23) | run 50709313163 trên `baf2d417` (commit gắn tag) xanh 30/30 lần đầu (publish bỏ qua đúng thiết kế khi chạy tay) |
+| Phát hành | tag `v0.2.120` ký GPG (khoá phát hành `3921595ABC961199F15303B6C45B84D0C7F4A822`, `git tag -v` Good) trên `baf2d417`; `release-candidate` run 50713410492: lần 1 đỏ 1 job (Linux ARM64 E2E Ubuntu 24.04, ca "tắt VN + gõ tắt" — ghi thành E206, #429, đang điều tra; mã bộ gõ không đổi so với 0.2.119), chạy lại job đó xanh ⇒ 35/35; 54 tệp, 13/13 `.asc` Good, `SHA256SUMS.txt` Good (14/14 hash khớp); `approved/v0.2.120` commit `2a6bcb23`, 54/54 raw URL HTTP 200; tap `sync-cask` run 50717135883 xanh (`0.2.120`, sha256 zip macOS `320b1971…ca00`, kiểm lại độc lập); AUR sha256 archive tag `d533639e…03ad4` (kiểm lại độc lập); `distro-publish` run 50717016468 tự chạy sau tag |
+| Lỗi sau phát hành | E205 (#427, PR #428) — `distro-install-check` đỏ vì `/releases/latest` trả 404 (bản phát hành là prerelease); sửa trước tag |
 
 ## Bản 0.2.119 — Ctrl+Shift chữ đầu theo chế độ mới (E200 TG-01/TG-02) · tự đẩy gói Launchpad PPA / OBS / Fedora COPR (DIST-PUB-1) · gói nguồn Debian build được (E203) (2026-12-21)
 

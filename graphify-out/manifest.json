@@ -762,9 +762,9 @@
     "semantic_hash": ""
   },
   "docs/specs/project-common-errors.md": {
-    "mtime": 1797813927.6752687,
-    "seen": 1797816030.0284872,
-    "ast_hash": "5ba506795782ac240a90e54280265312",
+    "mtime": 1797817439.0920832,
+    "seen": 1797821596.994549,
+    "ast_hash": "4ec472f6f4cf0ec699d8af1388014b4f",
     "semantic_hash": ""
   },
   "docs/specs/uia-spike.md": {
@@ -1578,9 +1578,9 @@
     "semantic_hash": ""
   },
   "packaging/homebrew/textvn.rb": {
-    "mtime": 1797815641.078988,
-    "seen": 1797816030.0279112,
-    "ast_hash": "327cb5dabc8389a55d605619edecb40f",
+    "mtime": 1797821548.827763,
+    "seen": 1797821596.9940174,
+    "ast_hash": "cd727d1f2ef6b9f3cb6784a9d0166618",
     "semantic_hash": ""
   },
   "packaging/linux/install.sh": {
@@ -1812,9 +1812,9 @@
     "semantic_hash": ""
   },
   "docs/release/build-release-report.md": {
-    "mtime": 1797816010.9529128,
-    "seen": 1797816030.028467,
-    "ast_hash": "2a2592f148dfdf1d1814d6528043e03c",
+    "mtime": 1797821578.4664636,
+    "seen": 1797821596.9945288,
+    "ast_hash": "8578bffe171b3e24cc29f541f9b8a23b",
     "semantic_hash": ""
   },
   "docs/release/cross-platform-audit-2026-09-30.md": {
@@ -4062,9 +4062,9 @@
     "semantic_hash": ""
   },
   "docs/specs/regression-index.md": {
-    "mtime": 1797813927.6752687,
-    "seen": 1797816030.0284889,
-    "ast_hash": "9db48a9b53ea3d144226122c41c0a82b",
+    "mtime": 1797817439.0979989,
+    "seen": 1797821596.9945507,
+    "ast_hash": "b905ef0cb0ff5e0cc147ca8b71bae897",
     "semantic_hash": ""
   },
   "tools/e2e/typing-cases.txt": {
@@ -6048,9 +6048,9 @@
     "semantic_hash": ""
   },
   ".github/workflows/distro-publish.yml": {
-    "mtime": 1797814248.6613257,
-    "seen": 1797816030.0272741,
-    "ast_hash": "5eb0ace2003142b8b06c087dcab38070",
+    "mtime": 1797817449.0216136,
+    "seen": 1797821596.9933846,
+    "ast_hash": "4e3ec902eb64edf56a401bbe145f5ebb",
     "semantic_hash": ""
   },
   "tools/release/build-deb-source.sh": {
@@ -6102,9 +6102,9 @@
     "semantic_hash": ""
   },
   ".github/workflows/distro-install-check.yml": {
-    "mtime": 1797814266.3926291,
-    "seen": 1797816030.0272703,
-    "ast_hash": "f1cbc39bd95ccdc09cc2914f2ed9272d",
+    "mtime": 1797817449.0160828,
+    "seen": 1797821596.993382,
+    "ast_hash": "2b9617b3b6bfa74e4383dcd7b1e2397c",
     "semantic_hash": ""
   },
   "perf/quality/0.2.120.json": {
