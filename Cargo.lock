@@ -248,6 +248,7 @@ dependencies = [
 name = "textvn-config"
 version = "0.2.120"
 dependencies = [
+ "libc",
  "serde",
  "serde_json",
  "textvn-core",
