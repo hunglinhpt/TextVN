@@ -21,6 +21,36 @@ releases 0.2.96 and older keep their original technical format.*
 
 ## [Unreleased]
 
+## [0.2.120] — 2026-12-21
+
+Linux: cài TextVN từ kho gói của bản phân phối và tự cập nhật cùng hệ thống, trên Ubuntu, Fedora, dòng RHEL, openSUSE, SLES và Debian.
+
+### Mới
+
+- Linux: cài từ kho gói của bản phân phối thay cho tải tarball. Ubuntu 22.04 LTS trở lên, Linux Mint, Pop!_OS dùng PPA `ppa:hunglinhpt/textvn`; Fedora và RHEL, AlmaLinux, Rocky Linux, Oracle Linux 8, 9, 10 dùng COPR `hunglinhpt/textvn`; openSUSE Tumbleweed, Leap 16.0, SLES 15 SP7, Debian 12 và 13 dùng kho OBS `home:hunglinhpt:textvn`. Bản mới về cùng lần cập nhật hệ thống (`apt upgrade`, `dnf upgrade`, `zypper update`). Lệnh cho từng bản phân phối ở [Hướng dẫn sử dụng — Linux](docs/user-guide.md#linux). Gói cho dòng RHEL chỉ có IBus, vì kho EPEL không có Fcitx5; RHEL 8 dùng giao diện cài đặt GTK3. (DIST-PUB-2)
+
+### Dành cho người phát triển
+
+- `distro-publish.yml` đẩy thêm lên Ubuntu 22.04 (gói `rustc-1.85` của Ubuntu), COPR EPEL 8/9/10, OBS SLES 15 SP7 (kèm Package Hub) và Debian 12 (`rustc-web`), sửa Debian 13 trên OBS (hai gói cùng cung cấp `libjpeg-dev`). Trước khi đẩy, workflow build thật thêm trong Ubuntu 22.04, Debian 12 và AlmaLinux 8/9/10. Workflow mới `distro-install-check.yml` cài thật từ từng kho bằng đúng lệnh trong hướng dẫn; gate DIST-02 giữ hướng dẫn khớp lệnh đó. (DIST-PUB-2)
+- Kiểm thử gõ thật trên GNOME/X11 chờ tới khi IBus có engine TextVN, thay vì đọc nhầm danh sách của `ibus-daemon` do GNOME tự bật. (E204, #424)
+
+Chất lượng: tiết kiệm 12,5 % số phím, 40,1 % chữ mờ đúng, Trợ lý phát hiện 98,0 % lỗi mẫu và 0 báo nhầm — không chỉ số nào tụt.
+
+**English**
+
+Linux: install TextVN from your distribution's package repositories and update it with the system, on Ubuntu, Fedora, the RHEL family, openSUSE, SLES and Debian.
+
+### New
+
+- Linux: install from the distribution's package repositories instead of downloading the tarball. Ubuntu 22.04 LTS and newer, Linux Mint and Pop!_OS use the PPA `ppa:hunglinhpt/textvn`; Fedora and RHEL, AlmaLinux, Rocky Linux and Oracle Linux 8, 9, 10 use COPR `hunglinhpt/textvn`; openSUSE Tumbleweed, Leap 16.0, SLES 15 SP7, Debian 12 and 13 use the OBS repository `home:hunglinhpt:textvn`. New versions arrive with the system updates (`apt upgrade`, `dnf upgrade`, `zypper update`). Commands for each distribution are in the [User guide — Linux](docs/user-guide.md#linux). The RHEL-family package has IBus only, because EPEL has no Fcitx5; RHEL 8 uses the GTK3 settings window. (DIST-PUB-2)
+
+### For developers
+
+- `distro-publish.yml` now also publishes for Ubuntu 22.04 (Ubuntu's `rustc-1.85` package), COPR EPEL 8/9/10, OBS SLES 15 SP7 (with Package Hub) and Debian 12 (`rustc-web`), and fixes Debian 13 on OBS (two packages provide `libjpeg-dev`). Before publishing it also builds in Ubuntu 22.04, Debian 12 and AlmaLinux 8/9/10 containers. The new `distro-install-check.yml` installs from every repository with the exact commands of the user guide; the DIST-02 gate keeps the guide in sync with those commands. (DIST-PUB-2)
+- The GNOME/X11 real-typing test waits until IBus lists the TextVN engine instead of reading the list of the `ibus-daemon` that GNOME starts by itself. (E204, #424)
+
+Quality: 12.5% of keystrokes saved, 40.1% of ghost text correct, the Assistant catches 98.0% of sample mistakes with 0 false alarms — no KPI regressed.
+
 ## [0.2.119] — 2026-12-21
 
 Trên Windows, gõ ngay sau Ctrl+Shift đã theo chế độ mới từ chữ đầu tiên.
@@ -5685,7 +5715,8 @@ git tag -a v0.1.0 -m "Release 0.1.0"
 git push origin v0.1.0
 ```
 
-[Unreleased]: https://github.com/hunglinhpt/TextVN/compare/v0.2.119...HEAD
+[Unreleased]: https://github.com/hunglinhpt/TextVN/compare/v0.2.120...HEAD
+[0.2.120]: https://github.com/hunglinhpt/TextVN/compare/v0.2.119...v0.2.120
 [0.2.119]: https://github.com/hunglinhpt/TextVN/compare/v0.2.118...v0.2.119
 [0.2.118]: https://github.com/hunglinhpt/TextVN/compare/v0.2.117...v0.2.118
 [0.2.117]: https://github.com/hunglinhpt/TextVN/compare/v0.2.116...v0.2.117

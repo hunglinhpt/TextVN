@@ -33,6 +33,11 @@
   </provides>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.2.120" date="2026-12-21">
+      <description>
+        <p>TextVN can now be installed from the package repositories of the main Linux distributions and updates together with the system: a Launchpad PPA for Ubuntu 22.04 LTS and newer, Fedora COPR for Fedora and RHEL, AlmaLinux, Rocky Linux and Oracle Linux 8 to 10, and the openSUSE Build Service for openSUSE, SLES 15 SP7 and Debian 12 and 13.</p>
+      </description>
+    </release>
     <release version="0.2.119" date="2026-12-21">
       <description>
         <p>On Windows, typing right after Ctrl+Shift now follows the new mode from the first letter, even while the tray icon is slow to update.</p>

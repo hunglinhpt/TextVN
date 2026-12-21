@@ -13,6 +13,17 @@
 
 > **R2-163 (2026-11-22, vòng audit CI parity):** `ci-macos.yml` có path filter nhưng thiếu `math/**` — trong khi `textvn-math` là dependency của `textvn-core` và được compile vào staticlib macOS (`ffi -> core -> math`), nên một commit sửa math-only (vd `2ddbd771`) KHÔNG kích hoạt ci-macos → gap parity 3 nền tảng. FCA: thêm `"math/**"` vào cả `push` lẫn `pull_request` paths của `ci-macos.yml` (YAML parse ok). Từ commit này, mọi sửa đổi ở `math/` đều chạy đủ gate macOS. Cùng vòng: ci-linux báo `unused dependency textvn-ipc` ở `textvn-cli` (chỉ dùng trong khối `cfg(windows)` của `doctor.rs`) → chuyển sang `[target.'cfg(windows)'.dependencies]`; quét lại cả 4 target (linux, windows-msvc x64, darwin arm64/x64) bằng `cargo +nightly check --workspace --all-targets` không còn warning manifest nào.
 
+## Bản 0.2.120 — cài từ kho gói Linux cho bản LTS và doanh nghiệp: PPA Ubuntu 22.04+, COPR Fedora + EPEL 8/9/10, OBS openSUSE/SLES 15 SP7/Debian 12–13 (DIST-PUB-2) · kiểm cài thật từ kho (DIST-02) · E2E GNOME/X11 chờ engine (E204) (2026-12-21)
+
+| Hạng mục | Bằng chứng |
+|---|---|
+| Nội dung | PR #423 (DIST-PUB-2): `ubuntu-series.sh` ≥ 22.04 (jammy `rustc-1.85`), `textvn.spec` nhánh `%rhel` (không Fcitx5 — EPEL không có `fcitx5-devel`; EL8 GTK3), COPR `epel-8/9/10`, OBS `SLE_15_SP7` (Backports + Update) + `Debian_12` (`rustc-web \| rustc`) + prjconf `Prefer: libjpeg62-turbo-dev` (Debian 13 unresolvable ở 0.2.119), PPA bỏ dput khi bản đã có + chờ Launchpad build. PR #425: hướng dẫn cài từ kho (user-guide §Linux Cách 1, README VI/EN, enterprise-deployment), `distro-install-check.yml` + `tools/release/check-repo-install.sh`, gate DIST-02 (`scripts/test-linux-package.sh`), tag ≤ 0.2.119 không đẩy EPEL |
+| Audit G29 (5 góc nhìn) | **Nghiệp vụ:** chủ repo yêu cầu có gói cho bản nhiều người dùng và bản doanh nghiệp ⇒ thêm Ubuntu 22.04 LTS (kéo theo Mint 21), RHEL/Alma/Rocky/Oracle 8–10, SLES 15 SP7, Debian 12; bản bị loại có lý do kèm nguồn (`linux-distribution.md` §4c: SLES 16, Leap 15.6 EOL, Ubuntu 20.04, Arch chờ AUR). **Kỹ thuật:** mỗi distro chọn theo dữ kiện kho (Launchpad API, COPR chroot, packages.fedoraproject.org) và build thật trong container trước khi đẩy; SLES kiểm bằng chính build OBS. **UI/UX:** hướng dẫn chép-dán từng distro, lệnh được CI chạy nguyên văn. **Hiệu năng:** không đổi mã engine. **Dream RSI:** KPI giữ nguyên. 5 Why + DFMEA + DRBFM: `docs/release/DIST-PUB-0.2.119-DFMEA-DRBFM.md` §5 |
+| Lỗi mới | E204 (#424) — E2E GNOME/X11 đọc danh sách engine của `ibus-daemon` do GNOME tự bật ⇒ FAIL giả; luật E2E-IB-01 `wait_ibus_engine` |
+| Build thật distro | `distro-publish` dry-run PR #423 (head `1720362`) xanh: Ubuntu jammy/noble/resolute/stonking, Debian bookworm/trixie, AlmaLinux 8/9/10 (build + cài), Fedora, openSUSE Tumbleweed. 0.2.119 đẩy lại: PPA jammy amd64 + arm64 build xong (run 50702624042) |
+| KPI | KSR 12,5 % (VI 13,8 % · EN 9,9 %) · precision 40,1 % · Trợ lý recall 98,0 %, FP 0 · mã lỗi 351 (nợ 0) · rò rỉ eval 0 · `perf/quality/0.2.120.json` |
+| Preflight | `cargo xtask preflight` 39/39 PASS trên Linux x86_64 (`check-version-sync` 15/15 = `0.2.120`, `regression-index`, `check-ui`, `perf`; `store-validate`/`pe-imports` SKIP ngoài Windows, CI chạy thật) |
+
 ## Bản 0.2.119 — Ctrl+Shift chữ đầu theo chế độ mới (E200 TG-01/TG-02) · tự đẩy gói Launchpad PPA / OBS / Fedora COPR (DIST-PUB-1) · gói nguồn Debian build được (E203) (2026-12-21)
 
 | Hạng mục | Bằng chứng |

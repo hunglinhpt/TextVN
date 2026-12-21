@@ -1,3 +1,12 @@
+textvn (0.2.120-0ppa1) noble; urgency=medium
+
+  * Linux: cai tu kho goi cua ban phan phoi - PPA cho Ubuntu 22.04 LTS tro len,
+    COPR cho Fedora va RHEL/AlmaLinux/Rocky/Oracle 8-10, OBS cho openSUSE,
+    SLES 15 SP7 va Debian 12/13; tu cap nhat cung he thong (DIST-PUB-2).
+  * Kiem cai that tu tung kho bang dung lenh trong huong dan (DIST-02).
+
+ -- Bui Hung Linh <hunglinhpt@users.noreply.github.com>  Mon, 21 Dec 2026 09:00:00 +0700
+
 textvn (0.2.119-0ppa1) noble; urgency=medium
 
   * Windows: go ngay sau Ctrl+Shift theo che do moi tu chu dau tien (E200).
