@@ -320,8 +320,8 @@ jobs:
           rpmbuild --define "_topdir $PWD/rpmbuild" --rebuild "$srpm" > build.log 2>&1 || { tail -80 build.log; exit 1; }
           rpm=$(ls "$PWD"/rpmbuild/RPMS/*/textvn-[0-9]*.rpm)
           rpm -qlp "$rpm"
-          # EL8: không có Fcitx5 trong EPEL 8 ⇒ chỉ IBus (spec with_fcitx5=0).
-          want=4; [ "$(rpm -E '0%{?rhel}')" != 0 ] && [ "$(rpm -E '%{rhel}')" -lt 9 ] && want=3
+          # RHEL/Alma/Rocky: EPEL không có fcitx5-devel ⇒ chỉ IBus (spec with_fcitx5=0).
+          want=4; [ "$(rpm -E '0%{?rhel}')" != 0 ] && want=3
           test "$(rpm -qlp "$rpm" | grep -cE 'ibus/component/textvn.xml|/ibus-engine-textvn$|fcitx5/libtextvn-fcitx5.so|/usr/bin/textvn$')" -eq "$want"
           # Cài thử gói vừa build (đúng như người dùng cài từ kho) + chạy CLI.
           if command -v dnf >/dev/null; then timeout 1200 dnf -y install "$rpm"; else timeout 1200 zypper -n --no-gpg-checks install "$rpm"; fi
