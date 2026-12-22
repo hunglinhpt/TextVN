@@ -112,3 +112,22 @@ Phạm vi: workflow `distro-publish.yml` (Launchpad PPA, OBS, Fedora COPR), côn
 | Kiểm addon Fcitx5 bằng `rpm -ql`/`dpkg-query -L` | Đường dẫn multiarch Debian (`/usr/lib/<triplet>/fcitx5`) khác RPM (`/usr/lib64/fcitx5`) | Regex `/fcitx5/libtextvn-fcitx5\.so$` khớp cả hai, rồi `-f` xác nhận tệp có trên đĩa |
 | Gate DIST-03 | Bắt nhầm chữ `file`/`find` trong chuỗi hoặc đường dẫn | Chỉ bắt ở vị trí lệnh; kiểm biên với `rpm -ql` và đường dẫn chứa `fcitx5`; kiểm âm với dòng `find` cũ ⇒ FAIL |
 | Chạy lại install-check v0.2.120 sau khi merge | Gói openSUSE thật có thể vẫn thiếu addon | Run mới phải xanh 12/12 mới đóng #431 |
+
+### E208 / PPA-01 — upload PPA phải chịu được lỗi tạm của Launchpad (issue #436)
+
+**5 Why + 1 How**
+
+1. Vì sao job `ppa` của run 50941141239 (v0.2.121) đỏ hai lần? — `dput` báo `550 Requested action not taken: internal server error` khi gửi `.dsc`.
+2. Vì sao một lỗi 550 làm đỏ cả job? — Workflow gọi `dput` đúng một lần cho mỗi series dưới `set -e`.
+3. Vì sao có 550? — Hàng FTP `ppa.launchpad.net` lỗi tạm phía server (hai lần ở hai series khác nhau, bộ tệp giống hệt lần trước đó đã nhận).
+4. Vì sao chưa có thử lại? — Thiết kế ban đầu (DIST-PUB-1) coi upload là thao tác ổn định; 0.2.119/0.2.120 chưa gặp.
+5. Vì sao không thấy sớm hơn? — Upload chỉ chạy thật khi phát hành; dry-run trên PR không upload.
+
+**How:** luật PPA-01 — `tools/release/ppa-upload.sh` thử lại tối đa 4 lần (chờ 30/90/180 s) bằng `dput -f`; upload dở bị Launchpad bỏ nên gửi lại an toàn; hết lượt vẫn đỏ để không che lỗi thật.
+
+| Thay đổi | Lo ngại (DFMEA/DRBFM) | Biện pháp / bằng chứng |
+|---|---|---|
+| Thử lại `dput -f` | Gửi trùng một bản đã nhận ⇒ Launchpad từ chối | Chỉ thử lại khi dput báo lỗi; vòng ngoài vẫn bỏ qua version đã Published/Pending; Launchpad từ chối trùng bằng email, không phát hành sai |
+| Lỗi thật (khoá sai, PPA không có) | Thử lại che lỗi | Hết 4 lượt vẫn đỏ (kiểm âm), tổng chờ ≤ 5 phút |
+| Job `ppa` thêm checkout sparse `tools/release` | Chạy script của main với gói của tag cũ | Script chỉ upload tệp đã ký sẵn, không phụ thuộc phiên bản gói |
+| Gate | Ai đó gọi lại `dput` trần | unit_ppa01_upload_retry: dương (lỗi 2 lần rồi được), âm (luôn lỗi ⇒ đỏ sau N lần), biên (1 lượt, được ngay, 0 lượt, thiếu tệp), workflow không còn `dput` trần |

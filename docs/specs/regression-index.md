@@ -123,6 +123,7 @@
 | E205 | project-common-errors | `gate:.github/workflows/distro-install-check.yml` |
 | E206 | project-common-errors | `test:config/src/doc.rs::e206_ghi_chen_sau_buoc_so_khong_bi_de` · `test:config/src/doc.rs::e206_dua_that_hai_luong_khong_mat_ban_ghi` · `gate:adapters/linux-ibus/tests/e2e_ibus.c` |
 | E207 | project-common-errors | `gate:scripts/test-linux-package.sh` |
+| E208 | project-common-errors | `gate:scripts/test-linux-package.sh` |
 | E183 | project-common-errors | `test:tray/src/ipc_server.rs::toggle_global_responds_with_authoritative_snapshot` · `test:adapters/linux-wayland-im/src/tray.rs::wl2_poll_state_ghi_doc_va_hap_thu` |
 | E170 | project-common-errors | `test:adapters/windows-tsf/src/compose.rs::e170_nhan_dien_o_chromium` · `test:adapters/windows-tsf/src/compose.rs::e170_quyet_dinh_hoan_enter_chromium_pnb` |
 | E173 | project-common-errors | `test:session/tests/pipeline.rs::e173_emoji_inline_reopen_imk_clear_and_wayland_disable` · `test:adapters/linux-wayland-im/tests/apply.rs::e173_wayland_caret_left_after_commit_and_open_browser` |
