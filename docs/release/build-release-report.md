@@ -22,6 +22,9 @@
 | Lỗi mới | không có lỗi mới khi chuẩn bị bản này (E206 #429, E207 #431 đã đóng) |
 | KPI | KSR 12,5 % (VI 13,8 % · EN 9,9 %) · precision 40,1 % · Trợ lý recall 98,0 %, FP 0 · mã lỗi 354 (nợ 0) · rò rỉ eval 0 · `perf/quality/0.2.121.json` (cùng corpus đánh giá với 0.2.120) |
 | Preflight | `cargo xtask preflight` 39/39 PASS trên Windows x86_64 (`version-sync` 15/15 = `0.2.121`, `quality` không KPI nào tụt, `regression-index`, `check-ui`, `perf`, `trace-diff`; `store-validate` SKIP vì chưa build bộ cài trên máy dev, `homebrew` SKIP vì máy thiếu `ruby` — CI chạy thật) |
+| CI | PR #434: 69/69 xanh — job Windows ARM64 lỗi `link.exe` 0xc0000409 (lỗi trình liên kết trên runner, chạy lại xanh), openSUSE lỗi mirror 403/404 (chạy lại xanh), macOS không nhận runner (E128, chạy lại xanh); main `71745abe`: mọi workflow xanh (ci-macos chạy lại 2 lần vì E128) |
+| Chạy thử `release.yml` (G23) | run 50924897965 trên `71745abe` (commit gắn tag) xanh 34/34 lần đầu (publish bỏ qua đúng thiết kế khi chạy tay) |
+| Phát hành | tag `v0.2.121` ký GPG (khoá phát hành `3921595ABC961199F15303B6C45B84D0C7F4A822`, `git tag -v` Good) trên `71745abe`; `release-candidate` run 50936149821: lần 1 job macos không nhận runner (E128, 0 bước), chạy lại ⇒ 35/35 xanh; 54 tệp, 13/13 `.asc` Good, `SHA256SUMS.txt` Good (14/14 hash khớp); `approved/v0.2.121` commit `8074fcce` (ký Good), 54/54 raw URL HTTP 200; tap `sync-cask` run 50941881214 xanh (`0.2.121`, sha256 zip macOS `b92072c0…d91a`, kiểm lại độc lập); AUR sha256 archive tag `a157eb41…dc40` (kiểm lại độc lập, `refs/tags` và đường dẫn ngắn trùng nhau); `distro-publish` run 50941141239 tự chạy sau tag |
 
 ## Bản 0.2.120 — cài từ kho gói Linux cho bản LTS và doanh nghiệp: PPA Ubuntu 22.04+, COPR Fedora + EPEL 8/9/10, OBS openSUSE/SLES 15 SP7/Debian 12–13 (DIST-PUB-2) · kiểm cài thật từ kho (DIST-02) · E2E GNOME/X11 chờ engine (E204) (2026-12-21)
 
