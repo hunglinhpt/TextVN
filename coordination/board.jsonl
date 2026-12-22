@@ -2550,3 +2550,4 @@
 {"agent":"antigravity-gemini-37c7c6bc","epoch":"1797875544","kind":"notify","msg":"G27/R22: da xoa 3 nhanh remote da gop/thay the tren main (claude/project-thread-ntqf3z #433, claude/release-0.2.119-pin #422, claude/docs-distro-install edea31e1 -> #423/#425); chi con main va approved.","to":"*","ts":"2026-12-21T17:52:24Z"}
 {"agent":"claude-7lz6sh","epoch":"1797891948","kind":"rm-lock","msg":"Phat hanh 0.2.121: E206 (cai dat vua luu khong bi bo go de) + E207","to":"*","ts":"2026-12-21T22:25:48Z"}
 {"agent":"claude-7lz6sh","branch":"claude/project-thread-7lz6sh","epoch":"1797891949","kind":"branch-keep","msg":"phat hanh 0.2.121","recheck":"6h","recheck_epoch":"1797913549","ts":"2026-12-21T22:25:49Z","until":"2d","until_epoch":"1798064749"}
+{"agent":"claude-thread-k3tozo","epoch":"1797904949","kind":"claim","msg":"PPA upload thu lai khi Launchpad FTP 550 (PPA-01)","task":"E208","ts":"2026-12-22T02:02:29Z"}
