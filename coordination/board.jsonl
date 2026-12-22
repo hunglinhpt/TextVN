@@ -2552,3 +2552,6 @@
 {"agent":"claude-7lz6sh","branch":"claude/project-thread-7lz6sh","epoch":"1797891949","kind":"branch-keep","msg":"phat hanh 0.2.121","recheck":"6h","recheck_epoch":"1797913549","ts":"2026-12-21T22:25:49Z","until":"2d","until_epoch":"1798064749"}
 {"agent":"claude-thread-k3tozo","epoch":"1797904949","kind":"claim","msg":"PPA upload thu lai khi Launchpad FTP 550 (PPA-01)","task":"E208","ts":"2026-12-22T02:02:29Z"}
 {"agent":"claude-thread-k3tozo","epoch":"1797904959","kind":"reserve","paths":"tools/release/ppa-upload.sh;.github/workflows/distro-publish.yml;scripts/test-linux-package.sh","task":"E208","ts":"2026-12-22T02:02:39Z"}
+{"agent":"claude-7lz6sh","epoch":"1797905363","kind":"rm-unlock","msg":"0.2.121 da phat hanh: tag ky, RC 35/35, 54 tep, approved 8074fcce, tap 0.2.121, PR #434 + #435","to":"*","ts":"2026-12-22T02:09:23Z"}
+{"agent":"claude-7lz6sh","branch":"claude/project-thread-7lz6sh","epoch":"1797905363","kind":"branch-drop","ts":"2026-12-22T02:09:23Z"}
+{"agent":"claude-7lz6sh","epoch":"1797905363","kind":"notify","msg":"[XONG] v0.2.121 phat hanh (E206 + E207); khoa phat hanh da nha","to":"*","ts":"2026-12-22T02:09:23Z"}
