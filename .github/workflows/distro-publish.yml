@@ -344,6 +344,10 @@ jobs:
     env:
       PPA: ${{ vars.LAUNCHPAD_PPA || 'hunglinhpt/textvn' }}
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/release
       - name: Có khoá ký?
         id: gate
         env:
@@ -384,7 +388,7 @@ jobs:
             if grep -qx "$v" <<<"$have"; then echo "đã có $v trên PPA — bỏ qua upload"; continue; fi
             debsign --no-re-sign -k"$RELEASE_FPR" "$c"
             gpg --batch --verify "$c"
-            dput "ppa:$PPA" "$c"
+            bash tools/release/ppa-upload.sh "$PPA" "$c" # PPA-01 (E208): FTP Launchpad 550 ⇒ thử lại
             echo "uploaded $(basename "$c")" >> "$GITHUB_STEP_SUMMARY"
           done
       - name: Chờ Launchpad nhận gói (từ chối = đỏ, kèm lý do ở email Launchpad)

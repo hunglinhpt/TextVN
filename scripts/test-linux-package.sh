@@ -764,6 +764,43 @@ unit_e193_pkg_fit() {
 }
 export -f unit_e193_pkg_fit
 
+# PPA-01 (E208): upload PPA thử lại khi FTP Launchpad trả 550; hết lượt ⇒ đỏ.
+unit_ppa01_upload_retry() {
+    local t; t="$(mktemp -d)"
+    local up="$ROOT/tools/release/ppa-upload.sh"
+    : > "$t/x_source.changes"
+    cat > "$t/fake-dput" <<'FAKE'
+#!/usr/bin/env bash
+n=$(( $(cat "$FAKE_DIR/calls" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$FAKE_DIR/calls"
+echo "$*" >> "$FAKE_DIR/args"
+[[ "$n" -gt "${FAKE_FAIL_FIRST:-0}" ]]
+FAKE
+    chmod +x "$t/fake-dput"
+    run_up() { : > "$t/args"; printf 0 > "$t/calls"; FAKE_DIR="$t" DPUT="$t/fake-dput" PPA_UPLOAD_BACKOFF="0" "$@"; }
+    # Dương: lỗi 2 lần rồi được ⇒ 0, gọi đúng 3 lần, có -f và ppa:<owner/ppa>.
+    run_up env FAKE_FAIL_FIRST=2 bash "$up" o/p "$t/x_source.changes" >/dev/null || fail "PPA-01: lỗi 2 lần rồi được mà vẫn đỏ"
+    [[ "$(cat "$t/calls")" == 3 ]] || fail "PPA-01: mong 3 lần gọi dput, có $(cat "$t/calls")"
+    grep -qx -- "-f ppa:o/p $t/x_source.changes" "$t/args" || fail "PPA-01: dput thiếu -f hoặc sai đích: $(head -1 "$t/args")"
+    # Âm: luôn lỗi ⇒ đỏ sau đúng PPA_UPLOAD_TRIES lần.
+    run_up env FAKE_FAIL_FIRST=99 PPA_UPLOAD_TRIES=3 bash "$up" o/p "$t/x_source.changes" >/dev/null 2>&1 && fail "PPA-01: luôn lỗi mà vẫn xanh"
+    [[ "$(cat "$t/calls")" == 3 ]] || fail "PPA-01: luôn lỗi phải dừng sau 3 lần, gọi $(cat "$t/calls")"
+    # Biên: 1 lượt ⇒ 1 lần gọi; lần đầu được ⇒ 1 lần gọi; 0 lượt / thiếu tệp ⇒ mã 2, không gọi dput.
+    run_up env FAKE_FAIL_FIRST=99 PPA_UPLOAD_TRIES=1 bash "$up" o/p "$t/x_source.changes" >/dev/null 2>&1 && fail "PPA-01: 1 lượt lỗi mà xanh"
+    [[ "$(cat "$t/calls")" == 1 ]] || fail "PPA-01: 1 lượt phải gọi 1 lần"
+    run_up env FAKE_FAIL_FIRST=0 bash "$up" o/p "$t/x_source.changes" >/dev/null || fail "PPA-01: được ngay mà đỏ"
+    [[ "$(cat "$t/calls")" == 1 ]] || fail "PPA-01: được ngay mà vẫn gọi lại"
+    local rc=0; run_up env PPA_UPLOAD_TRIES=0 bash "$up" o/p "$t/x_source.changes" >/dev/null 2>&1 || rc=$?
+    [[ "$rc" == 2 && "$(cat "$t/calls")" == 0 ]] || fail "PPA-01: PPA_UPLOAD_TRIES=0 phải trả 2 và không gọi dput (rc=$rc)"
+    rc=0; run_up bash "$up" o/p "$t/khong-co_source.changes" >/dev/null 2>&1 || rc=$?
+    [[ "$rc" == 2 && "$(cat "$t/calls")" == 0 ]] || fail "PPA-01: thiếu tệp .changes phải trả 2 (rc=$rc)"
+    # Gate: workflow upload qua ppa-upload.sh, không gọi dput trần.
+    grep -q 'bash tools/release/ppa-upload.sh "$PPA" "$c"' "$ROOT/.github/workflows/distro-publish.yml" || fail "PPA-01: distro-publish.yml không upload qua ppa-upload.sh"
+    grep -E '^[[:space:]]+dput ' "$ROOT/.github/workflows/distro-publish.yml" && fail "PPA-01: distro-publish.yml còn gọi dput trần (không thử lại)"
+    rm -rf -- "${t:?}"
+    echo "PASS đơn vị: PPA-01 upload PPA thử lại khi Launchpad lỗi tạm, hết lượt thì đỏ"
+}
+export -f unit_ppa01_upload_retry
+
 bash -c unit_activation
 bash -c unit_ibus_component
 bash -c unit_fcitx5_absent
@@ -772,6 +809,7 @@ bash -c unit_e64_ubuntu22_guards
 bash -c unit_e69_deps_conflicts_diag
 bash -c unit_e185_arch_mismatch
 bash -c unit_e193_pkg_fit
+bash -c unit_ppa01_upload_retry
 
 for fw in ibus fcitx5; do
     dbus-run-session -- bash -c "scenario_install $fw" 2> >(grep -v 'fd limit' >&2)
