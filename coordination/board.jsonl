@@ -2555,3 +2555,4 @@
 {"agent":"claude-7lz6sh","epoch":"1797905363","kind":"rm-unlock","msg":"0.2.121 da phat hanh: tag ky, RC 35/35, 54 tep, approved 8074fcce, tap 0.2.121, PR #434 + #435","to":"*","ts":"2026-12-22T02:09:23Z"}
 {"agent":"claude-7lz6sh","branch":"claude/project-thread-7lz6sh","epoch":"1797905363","kind":"branch-drop","ts":"2026-12-22T02:09:23Z"}
 {"agent":"claude-7lz6sh","epoch":"1797905363","kind":"notify","msg":"[XONG] v0.2.121 phat hanh (E206 + E207); khoa phat hanh da nha","to":"*","ts":"2026-12-22T02:09:23Z"}
+{"agent":"claude-thread-k3tozo","epoch":"1797909204","kind":"release","status":"done","task":"E208","ts":"2026-12-22T03:13:24Z"}
