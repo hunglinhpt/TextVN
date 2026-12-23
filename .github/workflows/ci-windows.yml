@@ -284,6 +284,12 @@ jobs:
           if exist e2e-editor-x64.exe set "EXTRA=%CD%\e2e-editor-x64.exe"
           if exist e2e-editor-x86.exe set "EXTRA=%EXTRA%;%CD%\e2e-editor-x86.exe"
           echo TEXTVN_E2E_EXTRA_EDITORS=%EXTRA%>>"%GITHUB_ENV%"
+      # NPP-01: Notepad++ that (ban ghim SHA-256) cho moi lan go thu ben duoi.
+      - name: NPP-01 tai Notepad++ portable
+        shell: powershell
+        run: |
+          $npp = & scripts\get-notepadpp.ps1 -Out (Join-Path $env:RUNNER_TEMP 'notepadpp')
+          "TEXTVN_E2E_NOTEPADPP=$npp" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
       # ARM-W5c doi chung tren x64: cung driver TSF trong tien trinh (x64 nap textvn-tsf.dll truc tiep -
       # khong kiem ten DLL '-'; x86 phai nap textvn-tsf-x86.dll) - chung minh driver dung noi go that duoc.
       - name: ARM-W5c build TSF keystroke drivers (x64 + x86 best-effort)

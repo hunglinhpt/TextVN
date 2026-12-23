@@ -710,6 +710,11 @@ jobs:
       - name: Run container E2E on ${{ matrix.label }} (arm64)
         run: bash scripts/run-distro-container.sh "${{ matrix.image }}" "${{ matrix.tag }}" "${{ matrix.mode }}" "$(ls dist/TextVN-*-linux-aarch64.tar.gz | head -n1)" e2e-helpers aarch64
 
+  # Linux RISC-V 64-bit: dựng chéo + gõ thử qua QEMU (GitHub không có máy riscv64). Một nguồn với ci-riscv64.
+  linux-riscv64:
+    name: Linux riscv64
+    uses: ./.github/workflows/ci-riscv64.yml
+
   macos:
     runs-on: macos-latest
     timeout-minutes: 90
@@ -770,7 +775,7 @@ jobs:
           if-no-files-found: error
 
   publish:
-    needs: [windows, windows-arm64, windows-msixbundle, windows-2025-e2e, linux, linux-arm64, linux-distro-matrix, linux-arm64-distro-matrix, macos]
+    needs: [windows, windows-arm64, windows-msixbundle, windows-2025-e2e, linux, linux-arm64, linux-distro-matrix, linux-arm64-distro-matrix, linux-riscv64, macos]
     # Chi push tag moi phat hanh. workflow_dispatch (tren nhanh HOAC tren tag, vd. build
     # lai MSIX voi identity Partner Center) = chi build artifact, khong dung release.
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
@@ -834,6 +839,7 @@ jobs:
           test "$(find release-assets -maxdepth 1 -type f -name 'TextVN-setup-*-machine.exe' | wc -l)" -eq 1
           test "$(find release-assets -maxdepth 1 -type f -name 'TextVN-*-linux-x86_64.tar.gz' | wc -l)" -eq 1
           test "$(find release-assets -maxdepth 1 -type f -name 'TextVN-*-linux-aarch64.tar.gz' | wc -l)" -eq 1
+          test "$(find release-assets -maxdepth 1 -type f -name 'TextVN-*-linux-riscv64.tar.gz' | wc -l)" -eq 1
           test "$(find release-assets -maxdepth 1 -type f -name '*.pkg' | wc -l)" -eq 1
           test "$(find release-assets -maxdepth 1 -type f -name '*.zip' | wc -l)" -ge 2
           # MSIX la asset BAT BUOC tu 0.2.17 (yeu cau chu repo: moi release kem msix)

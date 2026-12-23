@@ -195,7 +195,7 @@ hoặc `sudo zypper remove textvn` (cấu hình của từng tài khoản ở `~
 
 #### Cách 2: gói tarball
 
-**Chọn đúng gói.** TextVN phát hành **hai** gói tarball Linux, mỗi gói dùng chung cho mọi bản phân phối
+**Chọn đúng gói.** TextVN phát hành **ba** gói tarball Linux, mỗi gói dùng chung cho mọi bản phân phối
 (Ubuntu, Debian, Fedora, RHEL, SUSE, Arch…). Tên gói là `TextVN-<phiên bản>-linux-<kiến trúc>.tar.gz`,
 trong đó `<kiến trúc>` đúng bằng chữ mà lệnh `uname -m` in ra.
 
@@ -203,6 +203,7 @@ trong đó `<kiến trúc>` đúng bằng chữ mà lệnh `uname -m` in ra.
 |---|---|---|
 | PC, laptop Intel/AMD; máy chủ và máy ảo đám mây thông thường (EC2 t3, m5, c5…; Azure, Google Cloud loại x86) | `x86_64` | `TextVN-<phiên bản>-linux-x86_64.tar.gz` |
 | Máy ARM 64-bit: AWS Graviton (EC2 t4g, m7g, c7g…), Ampere, Raspberry Pi 4/5 chạy hệ điều hành 64-bit, laptop Snapdragon chạy Linux, máy ảo Linux trên Mac Apple Silicon | `aarch64` | `TextVN-<phiên bản>-linux-aarch64.tar.gz` |
+| Máy RISC-V 64-bit chạy Ubuntu 22.04 trở lên, Debian 13 hoặc openSUSE Tumbleweed (mới kiểm thử trên máy giả lập, chưa thử trên bo mạch thật) | `riscv64` | `TextVN-<phiên bản>-linux-riscv64.tar.gz` |
 
 Một số trường hợp **không có gói dựng sẵn**. `./install.sh` nhận ra và dừng với mã lỗi, ghi rõ cần làm gì:
 
@@ -211,7 +212,7 @@ Một số trường hợp **không có gói dựng sẵn**. `./install.sh` nh�
 | Hệ điều hành 32-bit trên máy 64-bit (vd. Raspberry Pi OS 32-bit trên Pi 4/5) | `getconf LONG_BIT` in `32` | `E_OS_32BIT` | Cài bản 64-bit của hệ điều hành rồi dùng gói theo `uname -m` |
 | Máy 32-bit thuần (`i686`, `armv7l`) | `uname -m` | `E_ARCH_MISMATCH` | TextVN chỉ có gói 64-bit |
 | Bản phân phối dùng musl (Alpine, Void musl) | `ldd --version` có chữ `musl` | `E_LIBC_MUSL` | Dùng bản phân phối glibc |
-| glibc cũ hơn 2.28 (CentOS/RHEL 7, Ubuntu 18.04) | `getconf GNU_LIBC_VERSION` | `E_GLIBC_TOO_OLD` | Nâng cấp hệ điều hành, hoặc dựng từ mã nguồn |
+| glibc cũ hơn 2.28 (CentOS/RHEL 7, Ubuntu 18.04); riêng máy RISC-V: cũ hơn 2.35 | `getconf GNU_LIBC_VERSION` | `E_GLIBC_TOO_OLD` | Nâng cấp hệ điều hành, hoặc dựng từ mã nguồn |
 | Tải gói Linux về máy Mac hoặc Windows | — | `E_WRONG_OS` | Dùng bộ cài macOS hoặc Windows mà script ghi ra |
 | Cài trong WSL trên Windows | — | `W_WSL` (cảnh báo) | Cài được, nhưng chỉ gõ trong ứng dụng Linux. Muốn gõ trong ứng dụng Windows thì cài bản Windows |
 | Tải nhầm gói `x86_64`/`aarch64` | `uname -m` | `E_ARCH_MISMATCH` | Tải gói có tên script ghi ra |

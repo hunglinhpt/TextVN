@@ -16,23 +16,30 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SKIP_TESTS=0
 EL8_DIR=""
 COMPAT_DIR=""
+CROSS_ARCH=""
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --skip-tests) SKIP_TESTS=1 ;;
         --el8-dir) EL8_DIR="${2:?--el8-dir cần thư mục đầu ra của build-linux-el8.sh}"; shift ;;
+        --arch) CROSS_ARCH="${2:?--arch cần tên kiến trúc, vd. riscv64}"; shift ;; # đóng gói binary dựng sẵn cho CPU khác
         --compat-dir) COMPAT_DIR="${2:?--compat-dir cần thư mục đầu ra của build-linux-compat.sh}"; shift ;;
         *) echo "Tuỳ chọn không hợp lệ: $1" >&2; exit 1 ;;
     esac
     shift
 done
 VERSION="$(sed -n 's/^version = "\([^"]*\)".*/\1/p' "$ROOT/Cargo.toml" | head -n1)"
-ARCH="$(uname -m)"
+ARCH="${CROSS_ARCH:-$(uname -m)}"
 DIST="$ROOT/dist"
 NAME="TextVN-$VERSION-linux-$ARCH"
 ADAPTERS="$ROOT/target/linux-adapters"
 
 echo "=== TextVN $VERSION — gói Linux ($ARCH) ==="
-if [[ "$SKIP_TESTS" == 0 ]]; then
+EL8_MAX_GLIBC=2.28
+if [[ -n "$CROSS_ARCH" ]]; then
+    # Không dựng gì cho máy đang chạy: mọi binary phải đến từ --el8-dir + --compat-dir.
+    [[ -n "$EL8_DIR" && -n "$COMPAT_DIR" ]] || { echo "--arch cần cả --el8-dir và --compat-dir" >&2; exit 1; }
+    EL8_MAX_GLIBC=2.35 # không có RHEL 8 cho riscv64: mốc thấp nhất là Ubuntu 22.04
+elif [[ "$SKIP_TESTS" == 0 ]]; then
     cargo test --workspace --manifest-path "$ROOT/Cargo.toml"
     # Build adapter (Release) + ctest + e2e với ibus-daemon/fcitx5 thật.
     "$ROOT/scripts/e2e-linux.sh" "$ADAPTERS"
@@ -43,7 +50,7 @@ else
         cmake --build "$ADAPTERS/$a" -j"$(nproc)"
     done
 fi
-cargo build --release --locked -p textvn-cli --manifest-path "$ROOT/Cargo.toml"
+[[ -n "$CROSS_ARCH" ]] || cargo build --release --locked -p textvn-cli --manifest-path "$ROOT/Cargo.toml"
 
 CLI_BIN="$ROOT/target/release/textvn-cli"
 STAGE_ADAPTERS="$ADAPTERS"
@@ -54,7 +61,7 @@ if [[ -n "$EL8_DIR" ]]; then
     [[ -x "$EL8_DIR/bin/textvn-cli" ]] || { echo "thiếu $EL8_DIR/bin/textvn-cli" >&2; exit 1; }
     [[ -x "$EL8_DIR/ibus/textvn-ibus-engine" ]] || { echo "thiếu $EL8_DIR/ibus/textvn-ibus-engine" >&2; exit 1; }
     [[ -x "$EL8_DIR/settings-gtk3/textvn-settings" ]] || { echo "thiếu $EL8_DIR/settings-gtk3/textvn-settings" >&2; exit 1; }
-    cargo run -q -p xtask --manifest-path "$ROOT/Cargo.toml" -- check-elf-abi --max-glibc 2.28 \
+    cargo run -q -p xtask --manifest-path "$ROOT/Cargo.toml" -- check-elf-abi --max-glibc "$EL8_MAX_GLIBC" \
         "$EL8_DIR/bin/textvn-cli" \
         "$EL8_DIR/ibus/textvn-ibus-engine" \
         "$EL8_DIR/settings-gtk3/textvn-settings"

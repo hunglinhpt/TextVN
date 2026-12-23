@@ -21,7 +21,8 @@ do `install.sh` xử lý, không cần gói riêng.
 |---|---|---|---|
 | CPU (`uname -m`) | `x86_64` / `amd64` | `TextVN-<ver>-linux-x86_64.tar.gz` | E185 `tv_check_pkg_arch` |
 | | `aarch64` / `arm64` | `TextVN-<ver>-linux-aarch64.tar.gz` | E185 |
-| | riscv64, ppc64le, s390x, loongarch64 | Không có gói, dựng từ mã nguồn | E185 |
+| | `riscv64` | `TextVN-<ver>-linux-riscv64.tar.gz` (từ 0.2.124, glibc ≥ 2.35) | `ci-riscv64` |
+| | ppc64le, s390x, loongarch64 | Không có gói, dựng từ mã nguồn | E185 |
 | Userland 32/64-bit | 64-bit | như trên | IN-02 |
 | | 32-bit trên nhân 64-bit (Raspberry Pi OS 32-bit trên Pi 4/5) | Không có gói: cài OS 64-bit | IN-02 `E_OS_32BIT` |
 | | 32-bit thuần (i686, armv7l) | Không có gói | E185 + IN-02 |

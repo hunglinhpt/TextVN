@@ -628,8 +628,15 @@ unit_e185_arch_mismatch() {
     # Âm: cùng kiến trúc (amd64/arm64 là tên khác của cùng CPU) → qua bước kiểm kiến trúc.
     TV_HOST_ARCH_OVERRIDE=arm64 tv_check_pkg_arch "$fpkg" || fail "E185: arm64 == aarch64 phải qua"
     # Biên: kiến trúc chưa có gói dựng sẵn → khuyên dựng từ mã nguồn; tệp không phải ELF → bỏ qua.
-    out="$(TV_HOST_ARCH_OVERRIDE=riscv64 tv_check_pkg_arch "$fpkg" 2>&1)" && fail "E185: riscv64 phải fail"
+    out="$(TV_HOST_ARCH_OVERRIDE=ppc64le tv_check_pkg_arch "$fpkg" 2>&1)" && fail "E185: ppc64le phải fail"
     grep -q 'install_linux.sh' <<<"$out" || fail "E185: thiếu hướng dẫn dựng từ mã nguồn: $out"
+    # RISC-V: có gói dựng sẵn → chỉ đúng tên gói; glibc tối thiểu 2.35 (hai kiến trúc kia vẫn 2.28).
+    out="$(TV_HOST_ARCH_OVERRIDE=riscv64 tv_check_pkg_arch "$fpkg" 2>&1)" && fail "riscv64: gói aarch64 phải fail"
+    grep -q 'TextVN-0.0.1-linux-riscv64.tar.gz' <<<"$out" || fail "riscv64: không chỉ đúng gói: $out"
+    out="$(TV_HOST_ARCH_OVERRIDE=riscv64 TV_LIBC_OVERRIDE='glibc 2.34' tv_check_host_libc 2>&1)" && fail "riscv64: glibc 2.34 phải fail"
+    grep -q 'cần glibc 2.35' <<<"$out" || fail "riscv64: thiếu mốc glibc 2.35: $out"
+    TV_HOST_ARCH_OVERRIDE=riscv64 TV_LIBC_OVERRIDE='glibc 2.35' tv_check_host_libc || fail "riscv64: glibc 2.35 phải qua"
+    TV_HOST_ARCH_OVERRIDE=x86_64 TV_LIBC_OVERRIDE='glibc 2.28' tv_check_host_libc || fail "x86_64: glibc 2.28 vẫn phải qua"
     printf '#!/bin/sh\nexit 0\n' >"$fpkg/bin/textvn"
     TV_HOST_ARCH_OVERRIDE=x86_64 tv_check_pkg_arch "$fpkg" || fail "E185: script (không phải ELF) phải bỏ qua"
     [[ "$(TV_HOST_ARCH_OVERRIDE=amd64 tv_host_arch)" == x86_64 ]] || fail "E185: amd64 phải chuẩn hoá thành x86_64"
@@ -709,8 +716,11 @@ unit_e193_pkg_fit() {
     # libc thật của runner (glibc) phải qua.
     tv_check_host_libc || fail "E193: glibc thật của runner phải qua"
     # Mức tối thiểu trong installer PHẢI khớp --max-glibc của bước ghép EL8 khi dựng gói.
-    grep -q -- "check-elf-abi --max-glibc $TV_MIN_GLIBC " "$ROOT/scripts/build-linux.sh" \
+    grep -q -- "^EL8_MAX_GLIBC=$TV_MIN_GLIBC\$" "$ROOT/scripts/build-linux.sh" \
+        && grep -qF -- 'check-elf-abi --max-glibc "$EL8_MAX_GLIBC"' "$ROOT/scripts/build-linux.sh" \
         || fail "E193: TV_MIN_GLIBC=$TV_MIN_GLIBC lệch --max-glibc EL8 trong scripts/build-linux.sh"
+    grep -q -- "^    EL8_MAX_GLIBC=$(TV_HOST_ARCH_OVERRIDE=riscv64 tv_min_glibc) " "$ROOT/scripts/build-linux.sh" \
+        || fail "riscv64: tv_min_glibc lệch EL8_MAX_GLIBC trong scripts/build-linux.sh"
     # Thứ tự: musl được báo TRƯỚC khi chạy thử binary (không còn lẫn vào E_GLIBC_INCOMPAT).
     printf '\177ELF\002\001\001\000\000\000\000\000\000\000\000\000\002\000\267\000' >"$fpkg/bin/textvn"
     mkdir -p "$fpkg/lib/textvn"; cp "$fpkg/bin/textvn" "$fpkg/lib/textvn/textvn-ibus-engine"; chmod +x "$fpkg/lib/textvn/textvn-ibus-engine"
@@ -753,8 +763,8 @@ unit_e193_pkg_fit() {
     printf '    find /usr/lib* -name x | grep -q .\n' | grep -qE "$dist03_re" || fail "DIST-03: kiểm âm hỏng (không bắt được find)"
     printf '    files="$(rpm -ql textvn)"\n' | grep -qE "$dist03_re" && fail "DIST-03: kiểm biên hỏng (bắt nhầm rpm -ql)"
     printf '    so="$(grep -E /fcitx5/libtextvn-fcitx5.so <<<x)"\n' | grep -qE "$dist03_re" && fail "DIST-03: kiểm biên hỏng (bắt nhầm chữ fcitx5/file trong đường dẫn)"
-    # Tên gói trong hướng dẫn khớp đúng tên tài sản release.yml kiểm (linux-x86_64 / linux-aarch64).
-    for a in x86_64 aarch64; do
+    # Tên gói trong hướng dẫn khớp đúng tên tài sản release.yml kiểm (linux-x86_64 / linux-aarch64 / linux-riscv64).
+    for a in x86_64 aarch64 riscv64; do
         grep -q "TextVN-\*-linux-$a.tar.gz" "$ROOT/.github/workflows/release.yml" || fail "E194: release.yml không còn tài sản linux-$a"
         grep -q "TextVN-<phiên bản>-linux-$a.tar.gz" "$ROOT/docs/user-guide.md" || fail "E194: hướng dẫn thiếu gói linux-$a"
     done

@@ -28,9 +28,9 @@ mod hook_app {
     use textvn_session::assist::{is_typing_key, overlay_action_for, OverlayAction, PopupKind};
     use textvn_session::hook_assist::plan_fix_injection;
     use textvn_win_hook::rules::{
-        dead_key_step, hook_needs_reinstall, injection_allowed, letter_needs_unicode_pass,
-        mouse_message_resets_word, plan_injection, DeadKeyStep, InjectStep,
-        EVENT_SYSTEM_DESKTOPSWITCH, HOOK_WATCHDOG_TICK_MS,
+        dead_key_step, focus_event_is_popup_list, hook_needs_reinstall, injection_allowed,
+        letter_needs_unicode_pass, mouse_message_resets_word, plan_injection, DeadKeyStep,
+        InjectStep, EVENT_SYSTEM_DESKTOPSWITCH, HOOK_WATCHDOG_TICK_MS,
     };
     use textvn_win_hook::{
         caps_toggle_step, classify_origin_for_run, e2e_accept_injected, keyboard_state_for,
@@ -165,6 +165,8 @@ mod hook_app {
         inject_allowed: bool,
         start_time: Instant,
         current_hwnd: HWND,
+        /// E220: ô giữ bàn phím lúc đổi focus gần nhất.
+        current_focus: HWND,
         current_app_id: String,
         focus_probe_tx: Sender<FocusProbe>,
         /// E184-b: yêu cầu probe gửi cho worker UIA thường trực (COM + IUIAutomation tạo
@@ -241,6 +243,7 @@ mod hook_app {
                 inject_allowed: false,
                 start_time: now,
                 current_hwnd: HWND::default(),
+                current_focus: HWND::default(),
                 current_app_id: String::new(),
                 focus_probe_tx,
                 probe_req_tx,
@@ -663,6 +666,7 @@ mod hook_app {
                 window_integrity_level(fg_hwnd),
             );
         }
+        ctx.current_focus = keyboard_focus_of(fg_hwnd);
         let gen = ctx.state.begin_focus(&ctx.current_app_id, 0);
         e2e_diag!(
             "focus gen={gen} force={force} app={} inject={}",
@@ -688,6 +692,34 @@ mod hook_app {
         });
     }
 
+    /// Ô đang giữ bàn phím trong cửa sổ `fg` (rỗng = không đọc được).
+    fn keyboard_focus_of(fg: HWND) -> HWND {
+        // SAFETY: chỉ đọc id luồng của cửa sổ.
+        textvn_win_tsf::edit_session::gui_thread_info_of(unsafe {
+            GetWindowThreadProcessId(fg, None)
+        })
+        .map(|i| i.hwndFocus)
+        .unwrap_or_default()
+    }
+
+    /// E220: `hwnd` là danh sách gợi ý nổi của ứng dụng, ô đang gõ không đổi.
+    fn is_popup_list_event(ctx: &GlobalHookContext, fg: HWND, hwnd: HWND) -> bool {
+        if fg != ctx.current_hwnd || hwnd.is_invalid() || ctx.current_focus.is_invalid() {
+            return false;
+        }
+        let focus = keyboard_focus_of(fg);
+        let mut class = [0u16; 64];
+        // SAFETY: chỉ đọc tên lớp và cửa sổ gốc.
+        let (class, same_root) = unsafe {
+            let n = GetClassNameW(hwnd, &mut class).max(0) as usize;
+            (
+                String::from_utf16_lossy(&class[..n]),
+                GetAncestor(hwnd, GA_ROOT) == GetAncestor(focus, GA_ROOT),
+            )
+        };
+        focus_event_is_popup_list(&class, same_root, focus == ctx.current_focus)
+    }
+
     /// E184: probe UIA ngay khi đổi cửa sổ / đổi ô nhập (WinEvent out-of-context, giao
     /// trên chính thread hook khi bơm message) thay vì đợi phím đầu tiên — trước đây
     /// mọi phím gõ trong lúc probe chưa xong đều đi thẳng (`dduocj` ra nguyên văn ở
@@ -695,7 +727,7 @@ mod hook_app {
     unsafe extern "system" fn focus_event_proc(
         _hook: HWINEVENTHOOK,
         event: u32,
-        _hwnd: HWND,
+        hwnd: HWND,
         _id_object: i32,
         _id_child: i32,
         _thread: u32,
@@ -712,6 +744,10 @@ mod hook_app {
         HOOK_CTX.with(|cell| {
             if let Ok(mut borrow) = cell.try_borrow_mut() {
                 if let Some(ctx) = borrow.as_mut() {
+                    if event == EVENT_OBJECT_FOCUS && is_popup_list_event(ctx, fg, hwnd) {
+                        e2e_diag!("focus popup-list ignored");
+                        return;
+                    }
                     refresh_focus(ctx, fg, event == EVENT_OBJECT_FOCUS);
                 }
             }

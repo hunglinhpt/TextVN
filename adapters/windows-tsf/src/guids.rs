@@ -23,3 +23,9 @@ pub const GUID_PRESERVED_ALT1: GUID = GUID::from_u128(0x2C6F1E83_5A4D_4B7E_8F19_
 pub const GUID_PRESERVED_ALT2: GUID = GUID::from_u128(0x2C6F1E83_5A4D_4B7E_8F19_A3D2C4B5E612);
 #[cfg(windows)]
 pub const GUID_PRESERVED_ALT3: GUID = GUID::from_u128(0x2C6F1E83_5A4D_4B7E_8F19_A3D2C4B5E613);
+/// E221: Ctrl+Alt+E (Bảng Emoji), Ctrl+Alt+M (định dạng công thức). Ở ứng dụng cổ điển (Notepad cũ, Notepad++) phím có
+/// Alt không tới key sink, như Alt+1..3.
+#[cfg(windows)]
+pub const GUID_PRESERVED_EMOJI: GUID = GUID::from_u128(0x2C6F1E83_5A4D_4B7E_8F19_A3D2C4B5E621);
+#[cfg(windows)]
+pub const GUID_PRESERVED_MATH_MODE: GUID = GUID::from_u128(0x2C6F1E83_5A4D_4B7E_8F19_A3D2C4B5E622);

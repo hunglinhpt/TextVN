@@ -16,7 +16,11 @@ param(
     # de E2E ma tran tien trinh. Env TEXTVN_E2E_EXTRA_EDITORS cung gia tri nay -
     # test-portable khong can doi.
     [string]$ExtraApps = $env:TEXTVN_E2E_EXTRA_EDITORS,
-    [switch]$Hook
+    [switch]$Hook,
+    # NPP-01: notepad++.exe that (ban portable) - vung soan thao Scintilla qua CUAS.
+    [string]$NotepadPP = $env:TEXTVN_E2E_NOTEPADPP,
+    # Vong thu nhanh: chi Notepad (doi chung) va Notepad++.
+    [switch]$OnlyNotepadPP
 )
 $ErrorActionPreference = 'Stop'
 
@@ -384,7 +388,17 @@ public static class TvKeys {
             IntPtr e = FindWindowExW(box, IntPtr.Zero, "RichEditD2DPT", null);
             if (e != IntPtr.Zero) return e;
         }
+        // Notepad++: nhieu cua so Scintilla, chi vung soan thao dang mo la hien.
+        IntPtr sci = IntPtr.Zero;
+        while ((sci = FindWindowExW(main, sci, "Scintilla", null)) != IntPtr.Zero)
+            if (IsWindowVisible(sci)) return sci;
         return IntPtr.Zero;
+    }
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassNameW(IntPtr h, StringBuilder s, int n);
+    static bool IsScintilla(IntPtr h) {
+        var sb = new StringBuilder(64);
+        GetClassNameW(h, sb, 64);
+        return sb.ToString() == "Scintilla";
     }
 
     public static string Text(IntPtr edit) {
@@ -395,6 +409,11 @@ public static class TvKeys {
     }
 
     public static void Clear(IntPtr edit) {
+        if (IsScintilla(edit)) {
+            SendMessageW(edit, 2004 /*SCI_CLEARALL*/, IntPtr.Zero, IntPtr.Zero);
+            SendMessageW(edit, 2175 /*SCI_EMPTYUNDOBUFFER*/, IntPtr.Zero, IntPtr.Zero);
+            return;
+        }
         SendMessageW(edit, 0x000C /*WM_SETTEXT*/, IntPtr.Zero, new StringBuilder(""));
     }
 }
@@ -440,8 +459,8 @@ if ($Hook) { $required += $hookExe }
 foreach ($f in $required) { if (-not (Test-Path $f)) { throw "missing $f" } }
 
 # Smoke test thay doi input source va mode; khong dung instance cua nguoi dung.
-if (Get-Process -Name TextVN,textvn-hook,notepad,wordpad -ErrorAction SilentlyContinue) {
-    throw 'Close existing TextVN/Notepad/WordPad before running the destructive typing smoke test'
+if (Get-Process -Name TextVN,textvn-hook,notepad,wordpad,notepad++ -ErrorAction SilentlyContinue) {
+    throw 'Close existing TextVN/Notepad/WordPad/Notepad++ before running the destructive typing smoke test'
 }
 
 $script:ownedEditor = $null
@@ -499,6 +518,9 @@ if ($Hook) {
 # Kich hoat profile TextVN cho phien (giong nguoi dung chon TextVN o thanh ngon ngu).
 & $cli register | Out-Host
 if ($LASTEXITCODE -ne 0) { throw "TextVN TSF registration failed ($LASTEXITCODE)" }
+# Windows ap ho so cho phien khong dong bo: Notepad mo ngay sau dang ky doi khi chua nap bo go (3/4 luot thu nhanh
+# 2026-12-23, ung dung mo sau deu dung).
+Start-Sleep -Seconds 3
 }
 # "Danh Ctrl + Shift cho TextVN" (installer mac dinh chon; ban portable: o trong Bang dieu
 # khien): phim tat doi bo cuc cua Windows khong con nuot Ctrl+Shift.
@@ -603,6 +625,10 @@ function Check($app, [string]$name, [string]$want) {
         $script:fail++
     }
     Write-Host $line
+    # Vi tri dat lai trang thai (khong co chu) giup biet vi sao mat ngu canh dau cau.
+    if ($line -like 'FAIL*' -and $env:TEXTVN_TSF_TRACE -and (Test-Path $env:TEXTVN_TSF_TRACE)) {
+        Get-Content $env:TEXTVN_TSF_TRACE | Select-Object -Last 60 | Where-Object { $_ -notmatch ' chr ' } | Out-Host
+    }
     $script:results.Add($line)
     Clear-Verified $app
 }
@@ -614,7 +640,8 @@ function Open-App([string]$name, [string]$exe) {
     # truoc lan 2 chi dong DUNG tien trinh do chinh lan thu truoc mo ra.
     for ($attempt = 1; $attempt -le 2; $attempt++) {
         $before = @(Get-Process -Name $procName -ErrorAction SilentlyContinue | ForEach-Object { $_.Id })
-        $p = Start-Process $exe -PassThru
+        # Notepad++: moi ca mot tien trinh rieng, khong khoi phuc tai lieu cua ca truoc.
+        $p = if ($procName -eq 'notepad++') { Start-Process $exe -ArgumentList '-multiInst', '-nosession' -PassThru } else { Start-Process $exe -PassThru }
         $script:ownedEditor = $p
         $main = [IntPtr]::Zero
         # Never attach to another user's document if the newly started process
@@ -681,6 +708,13 @@ foreach ($raw in ($ExtraApps -split ';' | Where-Object { $_ -and $_.Trim() })) {
     $apps += @{ Name = [System.IO.Path]::GetFileNameWithoutExtension($exe); Exe = (Resolve-Path $exe).Path }
 }
 
+# NPP-01 (chu repo yeu cau 2026-12-23): Notepad++ that, cung bo ca go + bang Tro ly + Enter + Bang Emoji.
+if ($NotepadPP) {
+    if (-not (Test-Path $NotepadPP)) { throw "Notepad++ missing: $NotepadPP" }
+    $npp = @{ Name = 'notepad++'; Exe = (Resolve-Path $NotepadPP).Path }
+    if ($OnlyNotepadPP) { $apps = @($apps[0], $npp) } else { $apps += $npp }
+} elseif ($OnlyNotepadPP) { throw '-OnlyNotepadPP can -NotepadPP <notepad++.exe>' }
+
 # Nhat ky chan doan cua key sink (khong chua noi dung go) - app ke thua bien moi truong.
 $trace = Join-Path $env:TEMP 'textvn-tsf-trace.log'
 Remove-Item $trace -ErrorAction SilentlyContinue
@@ -697,6 +731,25 @@ foreach ($a in $apps) {
         [TvKeys]::Type($c.keys)
         Check $app $c.name $c.want
     }
+
+    # E219: Enter ngay sau chu cuoi xuong dong dung MOT lan, khong mat chu dong tren - ca khi go don dap.
+    Ensure-Focus $app
+    $twoLines = U 'ch\u00e0o b\u1ea1n\nH\u1ecdc b\u00e0i\n'
+    [TvKeys]::Type("chaof banj`nhocj baif`n")
+    Check $app 'E219 Enter ngay sau chu cuoi, hai dong' $twoLines
+    # Go cung mot luc hai dong: 'h' co the duoc xet truoc khi ung dung kip xuong dong nen tu viet hoa hoac khong; go
+    # san chu hoa de chi so chu va thu tu.
+    [TvKeys]::TypeBurst("Chaof banj`rHocj baif`r")
+    Check $app 'E219 Enter ngay sau chu cuoi, go don dap' (U 'Ch\u00e0o b\u1ea1n\nH\u1ecdc b\u00e0i\n')
+    # E222: dung tay sau loat phim nhanh roi go tiep. Tu hoc luu tu moi lam cau hinh nap lai giua cau, chu dau dong moi
+    # van phai tu viet hoa.
+    [TvKeys]::TypeBurst("Chaof banj`rHocj baif`r")
+    Start-Sleep -Milliseconds 400
+    [TvKeys]::Type('hocj ')
+    Check $app 'E222 go tiep sau loat phim nhanh' (U 'Ch\u00e0o b\u1ea1n\nH\u1ecdc b\u00e0i\nH\u1ecdc ')
+    # Go lai tu da co: danh sach tu goi y cua Notepad++ bat len giua tu, khong duoc lam mat dau.
+    [TvKeys]::Type("Xong. hocj hocj hocj tieengs tieengs vieetj vieetj ")
+    Check $app 'NPP-01 go lai tu da co trong bai' (U 'Xong. H\u1ecdc h\u1ecdc h\u1ecdc ti\u1ebfng ti\u1ebfng vi\u1ec7t vi\u1ec7t ')
 
     # Ctrl+Shift: tat tieng Viet roi bat lai. E200: lan bam thu hai ngay sau mot lan doi che do
     # khong duoc bi nuot (bo do tap cua khay tung lo su kien nha Ctrl khi luong UI ban).
@@ -805,10 +858,36 @@ if (-not $Hook) {
 }
 
 # ---------------------------------------------------------------------------
+# EMO-TSF (E221): Bang Emoji trong ung dung (Ctrl+Alt+E) - mui ten + Enter chon emoji, khong xuong dong, chu truoc con du.
+if (-not $Hook) {
+    foreach ($a in $apps) {
+        Add-Content -Path $trace -Value "=== $($a.Name) EMO-TSF"
+        $app = Open-App $a.Name $a.Exe
+        Ensure-Focus $app
+        Clear-Verified $app
+        foreach ($k in 1, 2) {
+            [TvKeys]::Type('chaof ')
+            $sw = [Diagnostics.Stopwatch]::StartNew()
+            [TvKeys]::Down(0x11); [TvKeys]::Down(0x12); [TvKeys]::Tap(0x45); [TvKeys]::Up(0x12); [TvKeys]::Up(0x11)
+            while (-not [TvKeys]::PopupVisible('TextVNEmojiPickerWnd') -and $sw.ElapsedMilliseconds -lt 4000) { Start-Sleep -Milliseconds 10 }
+            $ms = $sw.ElapsedMilliseconds
+            Assist-Record $app ($ms -lt 1500) "EMO-TSF lan $k mo bang" "$ms ms"
+            Write-Host "EMO-TSF [$($a.Name)] lan ${k}: bang hien sau $ms ms (gom ~130 ms bam phim)"
+            [TvKeys]::Tap(0x27); [TvKeys]::Tap(0x25); [TvKeys]::Tap(0x0D)
+            Check $app "EMO-TSF lan $k mui ten + Enter -> chen emoji" (U 'ch\u00e0o \uD83D\uDE02')
+            if ($ms -ge 1500) { Get-Content $trace | Select-Object -Last 40 | Out-Host }
+            Assist-Record $app (-not [TvKeys]::PopupVisible('TextVNEmojiPickerWnd')) "EMO-TSF lan $k chon xong bang dong" 'bang van mo'
+        }
+        Stop-Process -Id $app.Proc.Id -Force -ErrorAction SilentlyContinue
+        $script:ownedEditor = $null
+    }
+}
+
+# ---------------------------------------------------------------------------
 # CH-TSF (E219, E170, E175): o chat trong Chromium THAT (Edge/Chrome co san tren runner; WebView2 cua Teams cung
 # nhan). Go xong chu cuoi, KHONG dau cach, bam Enter MOT lan -> tin phai di. Trang chat-page.html dua ket qua va
 # khoang cach compositionend -> Enter ra tieu de cua so.
-if (-not $Hook) {
+if (-not $Hook -and -not $OnlyNotepadPP) {
     $pages = @{
         plain = ([uri](Resolve-Path (Join-Path $PSScriptRoot 'chat-page.html')).Path).AbsoluteUri
         diag  = ([uri](Resolve-Path (Join-Path $PSScriptRoot 'chat-editors-diag.html')).Path).AbsoluteUri
@@ -925,7 +1004,38 @@ if (-not $Hook) {
 # HK-01..HK-10 (E186..E192): ma tran loi kinh dien cua bo go dung hook (UniKey/EVKey/OpenKey) - chi
 # che do -Hook. Phan tich + DFMEA/DRBFM: docs/release/HOOK-0.2.118-DFMEA-DRBFM.md.
 # Moi ca co doi chung duong (positive) va ca bien; ca am (negative) chung minh hook KHONG can thiep.
-if ($Hook) {
+if ($Hook -and $NotepadPP) {
+    # NPP-01 o che do tuong thich (E220: danh sach goi y tu cua Notepad++ khong duoc lam mat cau dang giu): bang Tro ly va Bang Emoji cua khay trong Notepad++.
+    $nppBad = U 't\u00f4i \u0111i \u0111i h\u1ecdc '
+    foreach ($case in 'alt', 'esc', 'am', 'emoji') {
+        $app = Open-App $npp.Name $npp.Exe
+        Ensure-Focus $app
+        Clear-Verified $app
+        Start-Sleep -Milliseconds 300
+        $ok = $true; $want = $nppBad
+        if ($case -eq 'emoji') {
+            [TvKeys]::Down(0x11); [TvKeys]::Down(0x12); [TvKeys]::Tap(0x45); [TvKeys]::Up(0x12); [TvKeys]::Up(0x11)
+            for ($i = 0; $i -lt 40 -and -not [TvKeys]::PopupVisible('TextVNTrayEmojiPopup'); $i++) { Start-Sleep -Milliseconds 100 }
+            $ok = [TvKeys]::PopupVisible('TextVNTrayEmojiPopup')
+            [TvKeys]::Tap(0x27); [TvKeys]::Tap(0x25); [TvKeys]::Tap(0x0D)
+            $want = U '\uD83D\uDE02'
+        } else {
+            [TvKeys]::Type($(if ($case -eq 'am') { 'tooi ddi hocj ' } else { 'tooi ddi ddi hocj ' }))
+            for ($i = 0; $i -lt 30 -and -not [TvKeys]::AssistVisible(); $i++) { Start-Sleep -Milliseconds 100 }
+            $ok = [TvKeys]::AssistVisible() -eq ($case -ne 'am')
+            if ($case -eq 'alt') { [TvKeys]::Down(0x12); [TvKeys]::Tap(0x31); [TvKeys]::Up(0x12) }
+            if ($case -eq 'esc') { [TvKeys]::Tap(0x1B) }
+            if ($case -in 'alt', 'am') { $want = U 't\u00f4i \u0111i h\u1ecdc ' }
+        }
+        $line = if ($ok) { "PASS [notepad++] HK-NPP $case bang" } else { "FAIL [notepad++] HK-NPP $case bang hien/an sai" }
+        if (-not $ok) { $script:fail++ }
+        Write-Host $line; $script:results.Add($line)
+        Check $app "HK-NPP $case -> chu dung" $want
+        Stop-Process -Id $app.Proc.Id -Force -ErrorAction SilentlyContinue
+        $script:ownedEditor = $null
+    }
+}
+if ($Hook -and -not $OnlyNotepadPP) {
     $editorExe = @($ExtraApps -split ';' | Where-Object { $_ -and $_.Trim() -match 'e2e-editor-x64' } | Select-Object -First 1)
     if (-not $editorExe) { throw 'HK: -Hook can e2e-editor-x64.exe (TEXTVN_E2E_EXTRA_EDITORS) cho ma tran hook' }
     $editorExe = (Resolve-Path $editorExe[0].Trim()).Path

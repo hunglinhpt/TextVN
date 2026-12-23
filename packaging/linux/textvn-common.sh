@@ -367,12 +367,12 @@ tv_check_pkg_arch() { # <pkg_dir>
     [[ -z "$host" || "$pkg" == "$host" ]] && return 0
     tv_err "[E_ARCH_MISMATCH] Gói này dành cho CPU $pkg, nhưng máy này là $host — tải nhầm gói."
     case "$host" in
-        x86_64 | aarch64)
+        x86_64 | aarch64 | riscv64)
             want="TextVN-${ver:-<phiên bản>}-linux-${host}.tar.gz"
             tv_err "Hãy tải gói $want tại $TV_RELEASES_URL rồi chạy lại ./install.sh."
             ;;
         i386 | arm)
-            tv_err "Máy này chạy hệ điều hành 32-bit ($host). TextVN chỉ có gói 64-bit (linux-x86_64, linux-aarch64): cần máy và hệ điều hành 64-bit."
+            tv_err "Máy này chạy hệ điều hành 32-bit ($host). TextVN chỉ có gói 64-bit (linux-x86_64, linux-aarch64, linux-riscv64): cần máy và hệ điều hành 64-bit."
             ;;
         *)
             tv_err "TextVN chưa phát hành gói dựng sẵn cho $host: dựng từ mã nguồn bằng ./scripts/install_linux.sh (xem docs/user-guide.md)."
@@ -411,24 +411,30 @@ tv_host_libc() {
     echo unknown
 }
 
+# Gói riscv64 dựng trên Ubuntu 22.04 (không có RHEL 8 cho riscv64) nên cần glibc mới hơn.
+tv_min_glibc() {
+    if [[ "$(tv_host_arch)" == riscv64 ]]; then echo 2.35; else echo "$TV_MIN_GLIBC"; fi
+}
+
 # E193: gói dựng sẵn cần glibc >= TV_MIN_GLIBC. Máy musl (Alpine…) hoặc glibc cũ (CentOS/RHEL 7,
 # Ubuntu 18.04) trước đây chỉ nhận [E_GLIBC_INCOMPAT] kèm lỗi loader khó hiểu.
 tv_check_host_libc() {
-    local libc ver
+    local libc ver min
+    min="$(tv_min_glibc)"
     libc="$(tv_host_libc)"
     case "$libc" in
         musl)
-            tv_err "[E_LIBC_MUSL] Hệ điều hành này dùng thư viện C musl (Alpine, Void musl, Chimera…). Gói TextVN dựng sẵn chỉ chạy trên bản phân phối dùng glibc $TV_MIN_GLIBC trở lên."
+            tv_err "[E_LIBC_MUSL] Hệ điều hành này dùng thư viện C musl (Alpine, Void musl, Chimera…). Gói TextVN dựng sẵn chỉ chạy trên bản phân phối dùng glibc $min trở lên."
             tv_err "TextVN chưa có gói cho musl. Dùng bản phân phối glibc (Debian, Ubuntu, Fedora, RHEL/Rocky/Alma 8+, openSUSE/SLES 15, Arch), hoặc tự dựng từ mã nguồn (chưa kiểm thử trên musl)."
             tv_diag_log ERROR E_LIBC_MUSL "libc=musl"
             return 1
             ;;
         "glibc "*)
             ver="${libc#glibc }"
-            if ! tv_ver_ge "$ver" "$TV_MIN_GLIBC"; then
-                tv_err "[E_GLIBC_TOO_OLD] Máy có glibc $ver, gói TextVN dựng sẵn cần glibc $TV_MIN_GLIBC trở lên. CentOS/RHEL 7 (glibc 2.17) và Ubuntu 18.04 (glibc 2.27) quá cũ."
+            if ! tv_ver_ge "$ver" "$min"; then
+                tv_err "[E_GLIBC_TOO_OLD] Máy có glibc $ver, gói TextVN dựng sẵn cần glibc $min trở lên. CentOS/RHEL 7 (glibc 2.17) và Ubuntu 18.04 (glibc 2.27) quá cũ."
                 tv_err "Đã kiểm thử: RHEL/Rocky/Alma 8–10, SLES 15, Debian 12, Ubuntu 22.04/24.04, Fedora, Arch. Nâng cấp hệ điều hành, hoặc thử dựng từ mã nguồn: ./scripts/install_linux.sh (xem docs/user-guide.md)."
-                tv_diag_log ERROR E_GLIBC_TOO_OLD "glibc=$ver min=$TV_MIN_GLIBC"
+                tv_diag_log ERROR E_GLIBC_TOO_OLD "glibc=$ver min=$min"
                 return 1
             fi
             ;;

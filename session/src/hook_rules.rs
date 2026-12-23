@@ -218,6 +218,23 @@ pub fn mouse_message_resets_word(msg: u32) -> bool {
     )
 }
 
+/// E220: sự kiện focus (`EVENT_OBJECT_FOCUS`) đến từ danh sách gợi ý nổi của ứng dụng (tự hoàn tất từ của Notepad++…)
+/// chứ không phải ô nhập khác: cửa sổ phát là một danh sách, nằm ở cửa sổ gốc khác, và bàn phím vẫn ở ô cũ. Người dùng
+/// vẫn gõ tiếp từ đó nên không được bỏ từ, câu đang giữ. Danh sách không bao giờ là ô mật khẩu; lớp lạ ⇒ `false`.
+#[must_use]
+pub fn focus_event_is_popup_list(
+    event_class: &str,
+    same_root_as_focus: bool,
+    keyboard_focus_unchanged: bool,
+) -> bool {
+    const LIST_CLASSES: [&str; 3] = ["ListBox", "ComboLBox", "SysListView32"];
+    keyboard_focus_unchanged
+        && !same_root_as_focus
+        && LIST_CLASSES
+            .iter()
+            .any(|c| c.eq_ignore_ascii_case(event_class))
+}
+
 /// HK-05: WinEvent `EVENT_SYSTEM_DESKTOPSWITCH` (khoá máy, UAC, Ctrl+Alt+Del).
 pub const EVENT_SYSTEM_DESKTOPSWITCH: u32 = 0x0020;
 
@@ -414,6 +431,28 @@ mod tests {
         assert!(!hook_needs_reinstall(last_seen, last_input, 5000, None));
         assert_eq!(tick_diff(5, u32::MAX), 6);
         assert_eq!(tick_diff(u32::MAX, 5), -6);
+    }
+
+    // ---- E220 ----
+
+    #[test]
+    fn e220_danh_sach_goi_y_noi_khong_phai_doi_o() {
+        // Đúng: danh sách tự hoàn tất bật lên khi bàn phím vẫn ở ô cũ.
+        assert!(focus_event_is_popup_list("ListBox", false, true));
+        assert!(focus_event_is_popup_list("syslistview32", false, true));
+        // Sai: bàn phím đã sang ô khác (Tab, click), hoặc danh sách nằm ngay trong cửa sổ đang gõ.
+        assert!(!focus_event_is_popup_list("ListBox", false, false));
+        assert!(!focus_event_is_popup_list("ListBox", true, true));
+        // Biên: ô nhập, Chromium, lớp rỗng hoặc chỉ giống một phần ⇒ luôn coi là đổi ô (dò lại mật khẩu).
+        for c in [
+            "Edit",
+            "Chrome_RenderWidgetHostHWND",
+            "",
+            "ListBoxX",
+            "List",
+        ] {
+            assert!(!focus_event_is_popup_list(c, false, true), "{c}");
+        }
     }
 
     // ---- HK-01 ----

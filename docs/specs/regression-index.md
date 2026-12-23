@@ -89,22 +89,29 @@
 | E167 | project-common-errors | `test:core/tests/emoji_detail_e160.rs::e160_am_chuoi_giao_dien_khong_co_backtick` |
 | E168 | project-common-errors | `test:config/tests/e168_ui_hints_match_rules.rs::e168_chu_huong_dan_tu_dien_en_khop_luat` · `test:config/tests/e168_ui_hints_match_rules.rs::e168_tu_dien_en_khong_gioi_han_do_dai_chi_loc_chu_cai_ascii` · `test:config/tests/e168_ui_hints_match_rules.rs::e168_chu_huong_dan_go_tat_co_cach_bung_va_gioi_han_dung` |
 | E169 | project-common-errors | `test:tray/src/session_lock.rs::e169_khoa_roi_mo_khoa_chon_lai_textvn` · `test:tray/src/session_lock.rs::e169_khong_ep_textvn_khi_truoc_do_dung_ban_phim_khac` · `test:tray/src/session_lock.rs::e169_chon_lai_dung_ho_so_vi_hoac_en` · `test:tray/src/session_lock.rs::e169_khoa_roi_ngat_ket_noi_chi_hoi_mot_lan` · `test:tray/src/session_lock.rs::e169_tra_loi_muon_sau_mo_khoa_bi_bo` |
+| E17 | project-common-errors | `process:máy dev Windows — cargo -j 2 khi rustc thoát 0xc0000409` |
+| E170 | project-common-errors | `test:adapters/windows-tsf/src/compose.rs::e170_nhan_dien_o_chromium` · `test:adapters/windows-tsf/src/compose.rs::e170_quyet_dinh_hoan_enter_chromium_pnb` |
 | E171 | project-common-errors | `test:config/src/policy.rs::ent_policy_e171_display_defaults_and_known_folder` · `test:config/src/doc.rs::ent_policy_e171_doc_value_with_policy_order` · `test:ffi/src/lib.rs::u7_macro_validate_abi` |
 | E172 | project-common-errors | `test:tray/src/ipc_server.rs::e172_stalled_subscriber_does_not_block_shutdown_to_healthy_peer` · `test:tray/src/ipc_server.rs::e172_stop_wakes_create_retry_immediately` · `test:tray/src/ipc_server.rs::e172_connected_client_session_matches_self` |
+| E173 | project-common-errors | `test:session/tests/pipeline.rs::e173_emoji_inline_reopen_imk_clear_and_wayland_disable` · `test:adapters/linux-wayland-im/tests/apply.rs::e173_wayland_caret_left_after_commit_and_open_browser` |
+| E174 | project-common-errors | `test:ffi/src/emoji_picker_abi.rs::e174_browser_reopen_after_pick_preserves_state_and_allows_second_pick` |
 | E175 | project-common-errors | `test:adapters/windows-tsf/src/compose.rs::e175_chromium_enter_mode_pnb` · `test:adapters/windows-tsf/src/replay.rs::e175_replay_lparam_bits` |
 | E176 | project-common-errors | `test:adapters/windows-tsf/src/drive.rs::e176_should_feed_surrounding_on_key_pnb` |
 | E177 | project-common-errors | `test:adapters/macos-app/Tests/TextVNAppTests/SessionInputRestoreTests.swift::testE177DeferredUnlockRestoresEvenWhenMatchingAtT0` · `test:cli/src/register.rs::e177_activate_lang_match_and_fallback_order` |
 | E178 | project-common-errors | `test:ffi/src/session_abi.rs::e178_encode_commands_overflow_keeps_count_zero` · `test:ffi/src/lib.rs::e178_emoji_search_truncates_utf8_at_char_boundary` · `test:ffi/src/lib.rs::e178_persist_style_profile_saves_rsi_keys_without_new_words` · `test:session/tests/pipeline.rs::e178_caret_moved_resets_composition_and_forgets_doc_model` |
 | E179 | project-common-errors | `test:cli/src/register.rs::e179_runonce_rejects_cmd_metacharacters_and_keeps_normal_paths` · `file:adapters/linux-settings/src/gtk_compat.h` |
+| E18 | project-common-errors | `gate:tools/win/validate-store-package.ps1` · `gate:xtask/src/preflight.rs` |
 | E180 | project-common-errors | `gate:.github/workflows/deny-daily.yml` |
 | E181 | project-common-errors | `test:xtask/src/hygiene.rs::e181_zypper_dnf_need_timeout` · `gate:scripts/run-distro-container.sh` |
 | E182 | project-common-errors | `test:xtask/src/hygiene.rs::e182_ms_repo_am_thieu_go_nguon_bi_bat` · `gate:.github/workflows/ci-linux.yml` |
+| E183 | project-common-errors | `test:tray/src/ipc_server.rs::toggle_global_responds_with_authoritative_snapshot` · `test:adapters/linux-wayland-im/src/tray.rs::wl2_poll_state_ghi_doc_va_hap_thu` |
 | E184 | project-common-errors | `test:cli/src/register.rs::e184_non_admin_portable_needs_machine_registration` · `test:tray/src/settings_dialog.rs::e184_activation_failure_text_matches_cli_log` · `test:tray/src/lib.rs::e184_activation_fallback_matrix` · `test:tray/src/lib.rs::e184_portable_tsf_copy_path` · `test:tray/src/lib.rs::e184_ctrl_shift_tap_after_typing` · `test:cli/src/register.rs::e184_portable_copy_paths` · `test:adapters/windows-hook/src/lib.rs::e184_e2e_accept_injected_never_reprocesses_own_keys` · `gate:installer/windows/tests/test-nonadmin-register.ps1` · `gate:installer/windows/tests/test-typing.ps1` |
 | E185 | project-common-errors | `gate:scripts/test-linux-package.sh` |
 | E186 | project-common-errors | `test:session/src/hook_rules.rs::hk01_mouse_messages` · `gate:installer/windows/tests/test-typing.ps1` |
 | E187 | project-common-errors | `test:session/src/hook_rules.rs::hk02_positive_replace_guards_selection_before_backspace` · `test:session/src/hook_rules.rs::hk02_negative_no_delete_no_guard` · `test:session/src/hook_rules.rs::hk02_boundary_delete_cap_enter_surrogate_cursor` · `gate:installer/windows/tests/test-typing.ps1` |
 | E188 | project-common-errors | `test:session/src/hook_rules.rs::hk03_reinstall_positive_negative_boundary` · `gate:installer/windows/tests/test-typing.ps1` |
 | E189 | project-common-errors | `test:session/src/hook_rules.rs::hk04_injection_allowed_matrix` · `gate:installer/windows/tests/test-typing.ps1` |
+| E19 | project-common-errors | `process:msstore publish nhận đường dẫn .msix là đối số vị trí — docs/release/msix-submission.md §7` |
 | E190 | project-common-errors | `gate:session/src/hook_rules.rs` |
 | E191 | project-common-errors | `test:session/src/hook_rules.rs::hk06_dead_key_sequences` · `gate:installer/windows/tests/test-typing.ps1` |
 | E192 | project-common-errors | `test:session/src/hook_rules.rs::hk07_unicode_pass_only_for_vietnamese_layout` · `gate:installer/windows/tests/test-typing.ps1` |
@@ -115,6 +122,8 @@
 | E197 | project-common-errors | `gate:scripts/test-tv-pkg.sh` · `gate:scripts/run-distro-container.sh` |
 | E198 | project-common-errors | `test:config/src/doc.rs::e198_ghi_chen_trong_khe_fsync_khong_bi_de` · `gate:adapters/linux-ibus/tests/e2e_ibus.c` |
 | E199 | project-common-errors | `gate:installer/windows/tests/test-dll-swap.ps1` · `gate:installer/windows/tests/test-installer.ps1` |
+| E2 | project-common-errors | `process:REUSE — không viết nguyên văn chuỗi nhận dạng SPDX trong chú thích; reuse lint sạch là điều kiện D8` |
+| E20 | project-common-errors | `process:biến PowerShell trong chuỗi phải $($env:X) trước ký tự đặc biệt — đã quét toàn bộ .ps1/workflow` |
 | E200 | project-common-errors | `test:tray/src/lib.rs::e200_lo_su_kien_nha_khong_nuot_tap_sau` · `test:tray/src/lib.rs::tg01_toggle_khong_cho_luong_ui` · `test:tray/src/lib.rs::tg01_worker_chet_thi_bao_fallback` · `test:tray/src/lib.rs::tg01_giu_thu_tu_va_so_lan_bam` · `test:tray/src/svc.rs::tg02_doi_che_do_truoc_roi_ghi_dia_sau` · `test:tray/src/svc.rs::tg02_ghi_loi_khong_lat_lai_che_do` · `test:tray/src/svc.rs::tg02_ban_cu_khong_de_ban_moi` · `gate:installer/windows/tests/test-typing.ps1` |
 | E201 | project-common-errors | `gate:tools/win/e2e-editor.c` · `gate:installer/windows/tests/test-typing.ps1` |
 | E202 | project-common-errors | `gate:scripts/e2e-desktop.sh` |
@@ -125,6 +134,7 @@
 | E207 | project-common-errors | `gate:scripts/test-linux-package.sh` |
 | E208 | project-common-errors | `gate:scripts/test-linux-package.sh` |
 | E209 | project-common-errors | `test:session/tests/hook_assist_pnb.rs::e209_p_mac_dinh_dung_go_1_giay_cau_loi_co_bang_va_sua_dung` · `test:session/tests/hook_assist_pnb.rs::e209_n_cau_da_doi_thi_khong_sua` · `gate:installer/windows/tests/test-typing.ps1` |
+| E21 | project-common-errors | `gate:.github/workflows/store-publish.yml` |
 | E210 | project-common-errors | `test:tray/src/emoji_popup.rs::e210_lan_ve_khong_dung_emoji` · `test:tray/src/emoji_popup.rs::e210_dung_san_trang_dau_moi_nhom` · `test:adapters/windows-tsf/src/emoji_picker.rs::e210_dung_san_trang_dau_moi_nhom` · `test:adapters/windows-ui/src/tiles.rs::e210_b_tran_dung_luong_khong_dung_di_dung_lai` · `test:session/tests/emoji_wheel_pnb.rs::e210_n_nac_nho_khong_nhay_hai_hang_moi_tin` |
 | E211 | project-common-errors | `test:tray/tests/ui_snapshot_exit.rs::e211_mo_bang_emoji_roi_thoat_khong_sap` |
 | E212 | project-common-errors | `test:session/tests/e212_panel_composing_pnb.rs::e212_duong_dung_ngay_sau_chu_cuoi_bang_van_hien` · `test:session/tests/e212_panel_composing_pnb.rs::e212_am_cau_sach_hoac_qua_ngan_khong_hien` · `test:session/tests/e212_panel_composing_pnb.rs::e212_bien_tu_dang_go_do_khong_bi_bao_loi` · `test:session/tests/e212_panel_composing_pnb.rs::e212_chon_muc_va_sua_tat_ca_khi_dang_soan_chot_tu_roi_sua` · `gate:installer/windows/tests/test-typing.ps1` |
@@ -135,17 +145,10 @@
 | E217 | project-common-errors | `test:adapters/windows-tsf/src/cuas.rs::e217_duoi_chu_truoc_caret` · `gate:installer/windows/tests/test-typing.ps1` |
 | E218 | project-common-errors | `gate:installer/windows/tests/test-typing.ps1` |
 | E219 | project-common-errors | `test:adapters/windows-tsf/src/drive.rs::e219_enter_sau_chu_dang_soan_phai_toi_app` · `test:adapters/windows-tsf/src/replay.rs::e219_phim_go_tiep_xep_sau_enter` · `gate:installer/windows/tests/test-typing.ps1` |
-| E183 | project-common-errors | `test:tray/src/ipc_server.rs::toggle_global_responds_with_authoritative_snapshot` · `test:adapters/linux-wayland-im/src/tray.rs::wl2_poll_state_ghi_doc_va_hap_thu` |
-| E170 | project-common-errors | `test:adapters/windows-tsf/src/compose.rs::e170_nhan_dien_o_chromium` · `test:adapters/windows-tsf/src/compose.rs::e170_quyet_dinh_hoan_enter_chromium_pnb` |
-| E173 | project-common-errors | `test:session/tests/pipeline.rs::e173_emoji_inline_reopen_imk_clear_and_wayland_disable` · `test:adapters/linux-wayland-im/tests/apply.rs::e173_wayland_caret_left_after_commit_and_open_browser` |
-| E174 | project-common-errors | `test:ffi/src/emoji_picker_abi.rs::e174_browser_reopen_after_pick_preserves_state_and_allows_second_pick` |
-| E17 | project-common-errors | `process:máy dev Windows — cargo -j 2 khi rustc thoát 0xc0000409` |
-| E18 | project-common-errors | `gate:tools/win/validate-store-package.ps1` · `gate:xtask/src/preflight.rs` |
-| E19 | project-common-errors | `process:msstore publish nhận đường dẫn .msix là đối số vị trí — docs/release/msix-submission.md §7` |
-| E2 | project-common-errors | `process:REUSE — không viết nguyên văn chuỗi nhận dạng SPDX trong chú thích; reuse lint sạch là điều kiện D8` |
-| E20 | project-common-errors | `process:biến PowerShell trong chuỗi phải $($env:X) trước ký tự đặc biệt — đã quét toàn bộ .ps1/workflow` |
-| E21 | project-common-errors | `gate:.github/workflows/store-publish.yml` |
 | E22 | project-common-errors | `gate:.github/workflows/store-publish.yml` |
+| E220 | project-common-errors | `test:session/src/hook_rules.rs::e220_danh_sach_goi_y_noi_khong_phai_doi_o` · `gate:installer/windows/tests/test-typing.ps1` |
+| E221 | project-common-errors | `gate:installer/windows/tests/test-typing.ps1` |
+| E222 | project-common-errors | `test:session/tests/e222_reload_keeps_sentence_pnb.rs::e222_nap_lai_giua_cau_bang_tro_ly_van_hien` · `test:session/tests/e222_reload_keeps_sentence_pnb.rs::e222_nap_lai_sau_enter_chu_dau_dong_van_viet_hoa` · `test:session/tests/e222_reload_keeps_sentence_pnb.rs::e222_am_nap_lai_khong_tao_loi_hay_chu_hoa_moi` · `gate:installer/windows/tests/test-typing.ps1` |
 | E23 | project-common-errors | `test:adapters/macos-imk/Tests/IMKLibTests/SessionCutoverTests.swift::testCtrlSpaceFixThroughSession` · `test:adapters/macos-imk/Tests/IMKLibTests/SessionCutoverTests.swift::testSessionMode2AutoFixAndKillSwitch` · `test:session/tests/inline_autofix.rs::sf20_linux_d12_khong_khop_hoac_khong_do_duoc_thi_khong_sua` |
 | E24 | project-common-errors | `file:adapters/linux-fcitx5/tests/test_delete_surrounding.cpp` |
 | E25 | project-common-errors | `file:adapters/linux-fcitx5/tests/test_surrounding_match.cpp` |
