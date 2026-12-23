@@ -29,8 +29,7 @@ use crate::class::ObjGuard;
 use crate::compose::{is_modifier_vk, vk as vkc, KeyKind};
 #[cfg(windows)]
 use crate::edit_session::{
-    apply_assist_suggestion, commit_emoji_glyph, hide_assist_overlay, open_emoji_picker,
-    EndCompositionSession, TsfShared,
+    commit_emoji_glyph, hide_assist_overlay, open_emoji_picker, EndCompositionSession, TsfShared,
 };
 #[cfg(windows)]
 use crate::trace;
@@ -233,9 +232,7 @@ impl ITfKeyEventSink_Impl for KeySink_Impl {
                 if !self.shared.overlay.is_visible() {
                     return false;
                 }
-                let ctx = pic.ok().ok();
-                apply_assist_suggestion(&self.shared, ctx, index);
-                true
+                crate::edit_session::apply_assist_index(&self.shared, pic.ok().ok(), index)
             });
             if !eaten {
                 redeliver_alt_key(0x31 + index as u32);
@@ -473,28 +470,41 @@ fn handle_drive_overlay_key(
     vk: u32,
     mods: u32,
 ) -> Option<bool> {
-    if is_modifier_vk(vk) || !shared.overlay.is_visible() {
+    if is_modifier_vk(vk) {
         return None;
     }
-    let (interactive, count, selected) = shared
+    // E216: Ctrl+Shift+G gọi bảng chọn-sửa, không cần bảng đang hiện.
+    if overlay_action_for(vk, mods, PopupKind::Live) == OverlayAction::Recall {
+        let ctx = ctx?;
+        if !shared.is_assist_enabled() {
+            return None;
+        }
+        crate::edit_session::request_assist_action(
+            shared,
+            ctx,
+            textvn_session::AssistAction::Recall,
+        );
+        return Some(true);
+    }
+    if !shared.overlay.is_visible() {
+        return None;
+    }
+    let shown = shared
         .drive_assist
         .try_borrow()
         .ok()?
         .as_ref()
-        .map(|a| (a.view.interactive, a.view.issues.len(), a.view.selected))?;
+        .map(|a| (a.view.interactive, a.view.issues.len(), a.view.selected));
+    let Some((interactive, count, selected)) = shown else {
+        return handle_selection_overlay_key(shared, ctx, vk, mods);
+    };
     let kind = if interactive {
         PopupKind::OnDemand
     } else {
         PopupKind::Live
     };
     let run = |action: textvn_session::AssistAction| -> bool {
-        let Some(ctx) = ctx else {
-            return false;
-        };
-        let session: ITfEditSession =
-            crate::edit_session::DriveAssistActionSession::new(shared.clone(), ctx.clone(), action)
-                .into();
-        crate::edit_session::request_sync_or_async(ctx, shared.tid, &session)
+        ctx.is_some_and(|ctx| crate::edit_session::request_assist_action(shared, ctx, action))
     };
     match overlay_action_for(vk, mods, kind) {
         OverlayAction::Suggestion(n) if n < count => {
@@ -520,6 +530,7 @@ fn handle_drive_overlay_key(
                         } else {
                             (a.view.selected + n - 1) % n
                         };
+                    shared.overlay.set_view(&a.view);
                 }
             }
             Some(true)
@@ -537,6 +548,44 @@ fn handle_drive_overlay_key(
             None
         }
     }
+}
+
+/// E216: phím trên bảng của VÙNG BÔI ĐEN (bảng do adapter giữ, không phải session): Enter = "Sửa tất cả", ↑/↓ chọn
+/// lỗi, Alt+1..3 áp một lỗi, Esc đóng mà app không nhận; phím khác đóng bảng rồi đi tiếp.
+#[cfg(windows)]
+fn handle_selection_overlay_key(
+    shared: &Rc<TsfShared>,
+    ctx: Option<&ITfContext>,
+    vk: u32,
+    mods: u32,
+) -> Option<bool> {
+    use crate::edit_session as es;
+    let explicit = shared
+        .assist
+        .try_borrow()
+        .ok()?
+        .as_ref()
+        .map(|a| a.on_demand)?;
+    let kind = if explicit {
+        PopupKind::OnDemand
+    } else {
+        PopupKind::Selection
+    };
+    match overlay_action_for(vk, mods, kind) {
+        OverlayAction::Previous => es::select_assist_issue(shared, -1),
+        OverlayAction::Next => es::select_assist_issue(shared, 1),
+        OverlayAction::Apply => es::apply_sentence_fix_all(shared),
+        OverlayAction::Suggestion(index) => {
+            es::apply_assist_index(shared, ctx, index);
+        }
+        OverlayAction::Close => hide_assist_overlay(shared),
+        OverlayAction::Keep => return None,
+        _ => {
+            hide_assist_overlay(shared);
+            return None;
+        }
+    }
+    Some(true)
 }
 
 /// SF-17a: key-up khi session điều khiển — Ctrl tap / Ctrl+Shift do session; lệnh đổi document áp trong

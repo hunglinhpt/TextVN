@@ -127,6 +127,10 @@ pub enum AssistAction {
         /// Chỉ số gợi ý trong [`SessionCommand::AssistShow`].
         index: u16,
     },
+    /// E213: "Sửa tất cả" — áp mọi lỗi sửa được của câu trên bảng (ngữ nghĩa chủ động như Ctrl+Space).
+    FixAll,
+    /// E216: gọi lại bảng để chọn từng lỗi bằng phím (Ctrl+Shift+G) — kiểm lại câu, hiện nếu có lỗi.
+    Recall,
     /// Esc — đóng trợ lý, không áp gì.
     Dismiss,
     /// Ctrl+Z — hoàn tác lần áp gần nhất (R-3: undo chỉ sống tới phím kế).

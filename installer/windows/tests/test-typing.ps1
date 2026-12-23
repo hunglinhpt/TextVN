@@ -268,6 +268,24 @@ public static class TvKeys {
             if (IsWindowVisible(h)) return true;
         return false;
     }
+    // E213: bam nut "Sua tat ca" cua bang (vung tuong tac tren cung ben phai - WM_NCHITTEST tra HTCLIENT).
+    public static bool ClickOverlayButton() {
+        IntPtr h = IntPtr.Zero;
+        while ((h = FindWindowExW(IntPtr.Zero, h, "TextVNAssistOverlay", null)) != IntPtr.Zero) {
+            if (!IsWindowVisible(h)) continue;
+            RECT r;
+            if (!GetWindowRect(h, out r)) return false;
+            for (int y = r.Top + 2; y < r.Bottom; y += 6)
+                for (int x = r.Right - 6; x > r.Left; x -= 12) {
+                    IntPtr at = (IntPtr)unchecked((int)(((uint)(ushort)y << 16) | (ushort)x));
+                    if (SendMessageW(h, 0x0084 /*WM_NCHITTEST*/, IntPtr.Zero, at) == (IntPtr)1) {
+                        ClickClient(h, x - r.Left - 4, y - r.Top + 4);
+                        return true;
+                    }
+                }
+        }
+        return false;
+    }
     public static string Title(IntPtr h) {
         var sb = new StringBuilder(600);
         GetWindowTextW(h, sb, 600);
@@ -702,6 +720,70 @@ foreach ($a in $apps) {
     }
     Stop-Process -Id $app.Proc.Id -Force -ErrorAction SilentlyContinue
     $script:ownedEditor = $null
+}
+
+# ---------------------------------------------------------------------------
+# AS-TSF (E212..E215): bang Tro ly o duong go thuong (TSF, khong hook). Moi ca mot cua so moi de cau cua ca
+# truoc khong lan sang. Khong go dau cach cuoi: nguoi dung that dung ngay sau chu cuoi (E212).
+if (-not $Hook) {
+    function Assist-Within([bool]$want, [int]$ms) {
+        for ($i = 0; $i -lt $ms / 100; $i++) {
+            if ([TvKeys]::AssistVisible() -eq $want) { return $true }
+            Start-Sleep -Milliseconds 100
+        }
+        return $false
+    }
+    function Assist-Record($app, [bool]$ok, [string]$name, [string]$detail) {
+        $line = if ($ok) { "PASS [$($app.Name)] $name" } else { "FAIL [$($app.Name)] $name`: $detail" }
+        if (-not $ok) { $script:fail++ }
+        Write-Host $line
+        $script:results.Add($line)
+    }
+    $asBad = U 't\u00f4i \u0111i \u0111i h\u1ecdc'
+    $asGood = U 't\u00f4i \u0111i h\u1ecdc'
+    foreach ($a in $apps) {
+        foreach ($case in 'alt', 'click', 'space', 'inert', 'esc', 'recall', 'am') {
+            Add-Content -Path $trace -Value "=== $($a.Name) AS-TSF $case"
+            $app = Open-App $a.Name $a.Exe
+            Ensure-Focus $app
+            Clear-Verified $app
+            $name = "AS-TSF $case"
+            if ($case -eq 'am') {
+                [TvKeys]::Type('tooi ddi hocj')
+                Assist-Record $app (-not (Assist-Within $true 2500)) "$name cau dung khong hien bang" 'bang hien o cau dung'
+            } else {
+                $tail = if ($case -eq 'space') { ' ' } else { '' }
+                [TvKeys]::Type("tooi ddi ddi hocj$tail")
+                $shown = Assist-Within $true 4000
+                Assist-Record $app $shown "$name dung go -> bang hien" 'khong thay TextVNAssistOverlay sau 4 s'
+                $want = $asGood + $tail
+                switch ($case) {
+                    # E213
+                    'click' { [void][TvKeys]::ClickOverlayButton() }
+                    'inert' {
+                        # E214: phim khong doi chu (F15, 0xE8) va thoi gian: bang phai con sau 2 s.
+                        [TvKeys]::Tap(0x7E); [TvKeys]::Tap(0xE8)
+                        Assist-Record $app (-not (Assist-Within $false 2000)) "$name bang van con sau 2 s" 'bang tu tat'
+                        $want = $asBad
+                    }
+                    'esc' { [TvKeys]::Tap(0x1B); $want = $asBad }
+                    # E216: Ctrl+Shift+G -> bang chon-sua, Enter ap loi dang chon (khong xuong dong).
+                    'recall' {
+                        [TvKeys]::Down(0x11); [TvKeys]::Down(0x10); [TvKeys]::Tap(0x47); [TvKeys]::Up(0x10); [TvKeys]::Up(0x11)
+                        Start-Sleep -Milliseconds 400
+                        [TvKeys]::Tap(0x0D)
+                    }
+                    default { [TvKeys]::Down(0x12); [TvKeys]::Tap(0x31); [TvKeys]::Up(0x12) }
+                }
+                if ($case -ne 'inert') {
+                    Assist-Record $app (Assist-Within $false 1500) "$name bang dong" 'bang van hien'
+                }
+                Check $app "$name -> chu dung" $want
+            }
+            Stop-Process -Id $app.Proc.Id -Force -ErrorAction SilentlyContinue
+            $script:ownedEditor = $null
+        }
+    }
 }
 
 # ---------------------------------------------------------------------------

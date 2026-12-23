@@ -2570,3 +2570,6 @@
 {"agent":"claude-yemy5d","commit":"e61b2160","epoch":"1798001029","kind":"release","msg":"0.2.122 da phat hanh: E209 + E210 + E211 + EMO-03","status":"done","task":"E209-E210","ts":"2026-12-23T04:43:49Z"}
 {"agent":"claude-yemy5d","epoch":"1798001030","kind":"rm-unlock","msg":"0.2.122 da phat hanh (tag e61b2160, release-candidate 51245354112, approved 1ddbb96e, tap 51249287334)","to":"*","ts":"2026-12-23T04:43:50Z"}
 {"agent":"claude-yemy5d","epoch":"1798001030","kind":"notify","msg":"[XONG] claude-yemy5d: v0.2.122 phat hanh (E209 Tro ly o che do tuong thich, E210 Bang Emoji nhanh, EMO-03 chon bang phim, E211); khoa phat hanh da nha","to":"*","ts":"2026-12-23T04:43:50Z"}
+{"agent":"claude-yemy5d","epoch":"1798006156","kind":"claim","msg":"Tro ly TSF: bang khong hien khi dung ngay sau chu cuoi, click khong sua, bang ngoai man hinh, tat som","task":"E212-E215","ts":"2026-12-23T06:09:16Z"}
+{"agent":"claude-yemy5d","doing":"viet tai lieu, mo PR","epoch":"1798006395","kind":"report","state":"test xanh, cho CI go that","task":"E212-E215","ts":"2026-12-23T06:13:15Z","where":"session + windows-tsf"}
+{"agent":"claude-yemy5d","doing":"mo PR, cho CI","epoch":"1798006849","kind":"report","state":"preflight xanh","task":"E212-E215","ts":"2026-12-23T06:20:49Z","where":"session + windows-tsf"}

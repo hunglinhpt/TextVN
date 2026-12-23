@@ -593,8 +593,8 @@ fn sf10_session_assist_idle_timer_show_hide() {
             })
             .into_vec();
         assert_eq!(shows(&other), 0);
-        // Còn từ đang soạn ("a" trong preedit) ⇒ không hiện.
-        assert_eq!(shows(&timer(&mut s)), 0, "{policy:?}: đang soạn");
+        // E212: còn từ đang soạn ("a" trong preedit) ⇒ dừng gõ vẫn hiện (chọn gợi ý thì chốt từ trước).
+        assert!(shows(&timer(&mut s)) >= 1, "{policy:?}: đang soạn");
     }
     // Kill-switch tắt / ô secure / app bị tắt riêng ⇒ không hẹn timer, không hiện.
     let mut s = mk(ComposePolicy::TSF);

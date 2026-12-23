@@ -161,6 +161,13 @@ pub fn is_typing_key(vk: u32, mods: u32) -> bool {
     )
 }
 
+/// E214: phím không đổi chữ, không dời caret — âm lượng/media/trình duyệt, F13..F24 (phần mềm giữ máy thức hay
+/// bơm), `0xE8` (phím che), `0xFF` (Fn laptop). Bảng sống không được tắt vì các phím này.
+#[must_use]
+pub fn is_inert_key(vk: u32) -> bool {
+    matches!(vk, 0x7C..=0x87 | 0xA6..=0xB7 | 0xE8 | 0xFF)
+}
+
 /// Phím theo loại bảng: bảng SỐNG không chiếm phím gõ (R2-129) — chỉ `Esc`, `Alt+1..3`,
 /// `Ctrl+Shift+G` tác động; phím gõ ⇒ `Keep`; phím khác ⇒ `Dismiss`.
 #[must_use]
@@ -171,7 +178,7 @@ pub fn overlay_action_for(vk: u32, mods: u32, kind: PopupKind) -> OverlayAction 
         PopupKind::Selection => overlay_action(vk, mods),
         PopupKind::Live => match overlay_action(vk, mods) {
             a @ (OverlayAction::Recall | OverlayAction::Close | OverlayAction::Suggestion(_)) => a,
-            _ if is_typing_key(vk, mods) => OverlayAction::Keep,
+            _ if is_typing_key(vk, mods) || is_inert_key(vk) => OverlayAction::Keep,
             _ => OverlayAction::Dismiss,
         },
     }

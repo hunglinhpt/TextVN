@@ -478,7 +478,7 @@ nhé"*. Mọi thứ chạy trên máy bạn: không gửi chữ đi đâu, khôn
 | **Chỉ gợi ý** (mặc định) | Dừng gõ khoảng một giây: hiện lỗi và gợi ý, bạn tự chọn sửa |
 | Tự sửa lỗi an toàn | Tự sửa lỗi chắc chắn khi hết câu; Ctrl+Z trong 5 giây để hoàn tác |
 
-**Bảng gợi ý.** Khi bạn dừng tay, bảng hiện ngay cạnh con trỏ với từ sai được gạch đỏ, tổng số lỗi và nút
+**Bảng gợi ý.** Khi bạn dừng tay (không cần gõ dấu cách cuối câu), bảng hiện ngay cạnh con trỏ với từ sai được gạch đỏ, tổng số lỗi và nút
 **Sửa tất cả**. Gõ tiếp thì bảng ẩn. Bảng không chiếm phím: Enter vẫn xuống dòng, Tab và phím mũi tên vẫn
 đi tới ứng dụng. Trên Windows, bấm vào từ gạch đỏ để chọn gợi ý, bấm lần nữa để áp; bấm ra ngoài để
 đóng. Trên macOS, gợi ý nằm trong bảng ứng viên của hệ thống (bấm chuột để chọn). Trên Linux, gợi ý nằm
@@ -703,7 +703,7 @@ nào bị khoá: chạy `doctor` (dòng `config`). Hướng dẫn cho quản tr�
 | Excel: Tab không hoàn tất từ trong ô | Excel tự dùng Tab để sang ô. Dùng **Ctrl + Space**. |
 | Word tự đổi chữ có dấu thành không dấu ("hàng" → "hang") | Đó là AutoCorrect của Word khi ngôn ngữ kiểm tra là tiếng Anh. Đặt tiếng Việt ở Review → Language → Set Proofing Language, hoặc tắt *Automatically use suggestions from the spelling checker* trong AutoCorrect Options. |
 | Vừa cập nhật mà một ứng dụng (Zalo, VS Code, Word…) chưa có tính năng mới | Bộ gõ được nạp lúc ứng dụng mở. Đóng và mở lại ứng dụng đó, hoặc khởi động lại máy. |
-| Không thấy bảng Trợ lý ngữ pháp | Kiểm tra Chế độ không phải *Tắt*. Ở chế độ *Tự sửa lỗi an toàn*, câu được sửa im lặng; muốn thấy bảng gợi ý, chọn *Chỉ gợi ý*. Máy có hai bản TextVN (cho tài khoản và cho cả máy): gỡ bớt một bản trong Settings → Apps. Máy không có quyền admin dùng bản 0.2.118–0.2.121: cập nhật lên 0.2.122 trở lên. |
+| Không thấy bảng Trợ lý ngữ pháp | Kiểm tra Chế độ không phải *Tắt*. Ở chế độ *Tự sửa lỗi an toàn*, câu được sửa im lặng; muốn thấy bảng gợi ý, chọn *Chỉ gợi ý*. Máy có hai bản TextVN (cho tài khoản và cho cả máy): gỡ bớt một bản trong Settings → Apps. Máy không có quyền admin dùng bản 0.2.118–0.2.121: cập nhật lên 0.2.122 trở lên. Bản 0.2.100–0.2.122 trên Windows chỉ hiện bảng sau khi bạn gõ dấu cách ở cuối câu: cập nhật lên 0.2.123, hoặc gõ thêm một dấu cách rồi dừng tay. |
 | Chữ đang gõ có gạch chân tới hết từ | Bình thường ở một số ứng dụng: TextVN giữ từ đang gõ trong vùng soạn và chốt khi bạn gõ dấu cách. Cách này không bao giờ xoá nhầm chữ của bạn. |
 | Linux: vừa cài mà chưa thấy TextVN | Đăng xuất rồi đăng nhập lại, hoặc thêm TextVN trong Cài đặt → Bàn phím (GNOME) / `fcitx5-configtool` (KDE). |
 | Linux: script cài báo lỗi hoặc đóng terminal | Chạy trực tiếp `./install.sh`, không dùng `source`. RHEL/SLES: dùng `sudo ./install.sh --system`. KDE Plasma Wayland: dùng `./install.sh` thay vì bản chạy không cài. Chạy `textvn doctor` để xem môi trường. |

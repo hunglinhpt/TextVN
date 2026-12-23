@@ -84,23 +84,6 @@ pub struct ActiveAssist {
     pub on_demand: bool,
 }
 
-/// Đánh dấu popup đang hiện là popup on-demand (Ctrl+Space) — R2-122.
-#[cfg(windows)]
-fn mark_assist_on_demand(shared: &TsfShared) {
-    let view = match shared.assist.try_borrow_mut() {
-        Ok(mut slot) => slot.as_mut().map(|active| {
-            active.on_demand = true;
-            // R2-129: chế độ chọn-sửa — vẽ lại dòng nhắc ↑/↓ · Enter sửa.
-            active.view.interactive = true;
-            active.view.clone()
-        }),
-        Err(_) => None,
-    };
-    if let Some(view) = view {
-        shared.overlay.set_view(&view);
-    }
-}
-
 /// State của TIP trên MỘT thread UI. Chia sẻ (Rc) giữa Tip, KeySink, CompSink và
 /// edit session; mọi RefCell chỉ mượn trong phạm vi ngắn, không giữ qua lời gọi
 /// COM có thể re-entrant. Không `unwrap`/`borrow_mut` có thể panic trong callback.
@@ -606,6 +589,9 @@ pub fn hide_assist_overlay(shared: &TsfShared) {
     if let Ok(mut slot) = shared.assist.try_borrow_mut() {
         *slot = None;
     }
+    if let Ok(mut slot) = shared.drive_assist.try_borrow_mut() {
+        *slot = None;
+    }
 }
 
 /// P12: mở hoặc đóng bảng chọn Emoji (Ctrl+Alt+E) neo gần vị trí caret hiện tại.
@@ -758,16 +744,6 @@ impl ITfEditSession_Impl for EmojiCommitSession_Impl {
 /// panel Win32; **không** gọi TSF từ window proc/timer (P4-10 · reentrancy).
 /// Trả `true` = panel đang hiện và đã giữ state cho A2.
 #[cfg(windows)]
-pub fn show_assist_overlay(
-    shared: &Rc<TsfShared>,
-    ctx: &ITfContext,
-    ec: u32,
-    check: &AssistCheck,
-) -> bool {
-    show_assist_overlay_with_recheck(shared, ctx, ec, check, false)
-}
-
-#[cfg(windows)]
 pub(crate) fn show_assist_overlay_with_recheck(
     shared: &Rc<TsfShared>,
     ctx: &ITfContext,
@@ -876,6 +852,10 @@ pub fn show_assist_overlay_for_document_selection(
             return false;
         };
         *slot = Some(model);
+    }
+    // Cùng một cửa sổ: bảng bôi đen thay bảng của session (phím/chuột đọc đúng một chủ).
+    if let Ok(mut slot) = shared.drive_assist.try_borrow_mut() {
+        *slot = None;
     }
     let anchor = anchor.or_else(|| caret_anchor(ctx, ec, shared.tid));
     let Some(anchor) = anchor else {
@@ -1814,50 +1794,6 @@ fn request_fix_after_settle(shared: &Rc<TsfShared>, ctx: &ITfContext, fix: ITfEd
     request_sync_or_async(ctx, shared.tid, &settle)
 }
 
-/// Session cho `Ctrl+Shift+G`: kiểm tra lại câu rồi hiện overlay (AS-030).
-#[cfg(windows)]
-#[implement(ITfEditSession)]
-pub struct AssistRecallSession {
-    _guard: ObjGuard,
-    shared: Rc<TsfShared>,
-    ctx: ITfContext,
-}
-
-#[cfg(windows)]
-impl AssistRecallSession {
-    pub fn new(shared: Rc<TsfShared>, ctx: ITfContext) -> Self {
-        Self {
-            _guard: ObjGuard::new(),
-            shared,
-            ctx,
-        }
-    }
-}
-
-#[cfg(windows)]
-impl ITfEditSession_Impl for AssistRecallSession_Impl {
-    fn DoEditSession(&self, ec: u32) -> Result<()> {
-        let shared = &self.shared;
-        let showed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            let Some(check) = crate::assist::check_sentence(shared) else {
-                return false;
-            };
-            let shown = show_assist_overlay(shared, &self.ctx, ec, &check);
-            if shown {
-                // R2-131: Ctrl+Space giờ sửa hết ngay — Ctrl+Shift+G là
-                // đường chọn từng lỗi bằng phím (↑/↓/Tab · Enter, R2-122).
-                mark_assist_on_demand(shared);
-            }
-            shown
-        }))
-        .unwrap_or(false);
-        if !showed {
-            hide_assist_overlay(shared);
-        }
-        Ok(())
-    }
-}
-
 /// Commit composition đang mở (nguyên văn) và dọn model + engine. KHÔNG dời
 /// caret: khi self-heal, người dùng vừa click sang chỗ khác và từ mới phải bắt
 /// đầu đúng tại đó; khi gõ bình thường caret vốn đã ở cuối composition.
@@ -2205,6 +2141,14 @@ fn drive_draw_ghost(shared: &TsfShared, ctx: &ITfContext, ec: u32, text: &str) {
         Some(anchor) => {
             // SAFETY: GetFocus/GetForegroundWindow chỉ đọc HWND của thread UI.
             let focus = unsafe { GetFocus() }.0 as isize;
+            if focus != 0 {
+                // E215: caret đúng gần nhất — bảng Trợ lý/emoji dùng lại khi app tạm chưa có layout.
+                shared.emoji_anchor_cache.set(Some((
+                    focus,
+                    (anchor.left, anchor.top, anchor.right, anchor.bottom),
+                    std::time::Instant::now(),
+                )));
+            }
             let caret_h = anchor.bottom - anchor.top;
             let font_px = if focus != 0 {
                 shared
@@ -2404,6 +2348,8 @@ impl ITfEditSession_Impl for DriveTimerSession_Impl {
 #[cfg(windows)]
 pub struct DriveAssist {
     pub view: crate::assist::OverlayView,
+    /// E213: click chuột không có edit cookie — nhớ context để xin edit session khi chọn.
+    pub ctx: ITfContext,
 }
 
 #[cfg(windows)]
@@ -2416,19 +2362,41 @@ fn drive_show_assist(
     interactive: bool,
 ) {
     let Some(view) = crate::drive::overlay_view(sentence, items, interactive) else {
+        crate::trace::event(shared.tid, format_args!("assist show: skip view"));
         return;
     };
-    let Some(anchor) = caret_anchor(ctx, ec, shared.tid) else {
+    // E215: như bảng emoji (E154) — app tạm chưa có layout thì dùng caret đúng gần nhất của cùng ô, trước khi
+    // lùi về góc ô nhập (với Chromium/WebView2 là góc cả cửa sổ, xa chỗ gõ).
+    let anchor = recent_caret_anchor(shared, ctx, ec)
+        .map(|(l, t, r, b)| Anchor::new(l, t, r, b))
+        .or_else(|| gui_thread_info().as_ref().and_then(focus_control_anchor));
+    let Some(anchor) = anchor else {
+        crate::trace::event(shared.tid, format_args!("assist show: skip anchor"));
         return; // không neo được ⇒ im lặng (như mã cũ)
     };
     // SAFETY: chỉ đọc HWND foreground để watchdog tắt khi đổi app.
     let owner =
         unsafe { windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow() }.0 as isize;
     shared.ghost.hide();
+    if let Ok(mut slot) = shared.assist.try_borrow_mut() {
+        *slot = None;
+    }
     shared.overlay.show(&view, anchor, owner);
     if let Ok(mut slot) = shared.drive_assist.try_borrow_mut() {
-        *slot = shared.overlay.is_visible().then_some(DriveAssist { view });
+        *slot = shared.overlay.is_visible().then(|| DriveAssist {
+            view,
+            ctx: ctx.clone(),
+        });
     }
+    crate::trace::event(
+        shared.tid,
+        format_args!(
+            "assist show: visible={} owner={} n={}",
+            shared.overlay.is_visible(),
+            owner != 0,
+            items.len()
+        ),
+    );
 }
 
 /// Ẩn bảng Trợ lý của session.
@@ -2456,7 +2424,7 @@ fn drive_show_emoji_inline(
     // QA-108 (E154): KHÔNG dùng `caret_anchor` — bước cuối của nó neo góc dưới-trái cả cửa sổ
     // focus (Teams/WebView2 = toàn vùng nội dung) nên bảng hiện xa chỗ gõ khi app tạm chưa có
     // layout. Chỉ caret thật (TSF → caret hệ thống) hoặc caret đúng gần nhất của cùng cửa sổ.
-    let Some(a) = emoji_caret_anchor(shared, ctx, ec) else {
+    let Some(a) = recent_caret_anchor(shared, ctx, ec) else {
         shared.emoji_inline.hide();
         return;
     };
@@ -2838,7 +2806,7 @@ pub fn system_caret_anchor(info: &GUITHREADINFO) -> Option<Anchor> {
 /// gõ nhanh). Không bao giờ dùng bước 4 của [`caret_anchor`] (góc cả cửa sổ) — quyết định ở
 /// [`crate::emoji_inline::pick_anchor`] (test P/N/B).
 #[cfg(windows)]
-fn emoji_caret_anchor(
+fn recent_caret_anchor(
     shared: &TsfShared,
     ctx: &ITfContext,
     ec: u32,
@@ -3091,6 +3059,9 @@ pub(crate) fn handle_overlay_mouse_action(
     action: crate::overlay::OverlayMouseAction,
 ) {
     crate::trace::event(shared.tid, format_args!("assist mouse {action:?}"));
+    if handle_drive_overlay_mouse(shared, action) {
+        return;
+    }
     match action {
         crate::overlay::OverlayMouseAction::Select(issue_index) => {
             // Chọn lỗi trong model + vẽ lại panel (không đụng document).
@@ -3116,6 +3087,101 @@ pub(crate) fn handle_overlay_mouse_action(
         crate::overlay::OverlayMouseAction::FixAll => {
             apply_sentence_fix_all(shared);
         }
+    }
+}
+
+/// E213: chuột trên bảng Trợ lý do session hiện — chọn dòng thì vẽ lại, áp một lỗi / "Sửa tất cả" thì giao session
+/// (một đường với Alt+1..3). `false` = bảng này không phải của session (bôi đen — đường riêng bên dưới).
+#[cfg(windows)]
+fn handle_drive_overlay_mouse(
+    shared: &Rc<TsfShared>,
+    action: crate::overlay::OverlayMouseAction,
+) -> bool {
+    use crate::overlay::OverlayMouseAction as M;
+    let (ctx, assist_action) = {
+        let Ok(mut slot) = shared.drive_assist.try_borrow_mut() else {
+            return false;
+        };
+        let Some(a) = slot.as_mut() else {
+            return false;
+        };
+        let assist_action = match action {
+            M::Select(i) => {
+                if a.view.select_index(i) {
+                    shared.overlay.set_view(&a.view);
+                }
+                return true;
+            }
+            M::Apply(i) => match u16::try_from(i) {
+                Ok(index) => textvn_session::AssistAction::Select { index },
+                Err(_) => return true,
+            },
+            M::FixAll => textvn_session::AssistAction::FixAll,
+        };
+        (a.ctx.clone(), assist_action)
+    };
+    drive_hide_assist(shared);
+    request_assist_action(shared, &ctx, assist_action);
+    true
+}
+
+/// Giao một hành động trên bảng Trợ lý cho session (trong edit session) — một đường cho phím, chuột và phím giữ
+/// chỗ Alt+1..3.
+#[cfg(windows)]
+pub(crate) fn request_assist_action(
+    shared: &Rc<TsfShared>,
+    ctx: &ITfContext,
+    action: textvn_session::AssistAction,
+) -> bool {
+    let session: ITfEditSession =
+        DriveAssistActionSession::new(shared.clone(), ctx.clone(), action).into();
+    let ok = request_sync_or_async(ctx, shared.tid, &session);
+    crate::trace::event(shared.tid, format_args!("assist action session={ok}"));
+    ok
+}
+
+/// E213: Alt+1..3 (kể cả tới qua phím giữ chỗ `OnPreservedKey`). Bảng của session ⇒ giao session; bảng bôi đen ⇒
+/// đường riêng. `false` = không có mục thứ `index` (phím trả lại cho app).
+#[cfg(windows)]
+pub(crate) fn apply_assist_index(
+    shared: &Rc<TsfShared>,
+    ctx: Option<&ITfContext>,
+    index: usize,
+) -> bool {
+    let drive = shared
+        .drive_assist
+        .try_borrow()
+        .ok()
+        .and_then(|s| s.as_ref().map(|a| (a.ctx.clone(), a.view.issues.len())));
+    let Some((shown_ctx, count)) = drive else {
+        apply_assist_suggestion(shared, ctx, index);
+        return true;
+    };
+    let Some(index) = u16::try_from(index)
+        .ok()
+        .filter(|i| usize::from(*i) < count)
+    else {
+        return false;
+    };
+    drive_hide_assist(shared);
+    request_assist_action(
+        shared,
+        ctx.unwrap_or(&shown_ctx),
+        textvn_session::AssistAction::Select { index },
+    );
+    true
+}
+
+/// `↑`/`↓` trên bảng của vùng bôi đen: đổi lỗi đang chọn (vòng tròn) rồi vẽ lại.
+#[cfg(windows)]
+pub(crate) fn select_assist_issue(shared: &TsfShared, delta: isize) {
+    let updated = shared.assist.try_borrow_mut().ok().and_then(|mut slot| {
+        let active = slot.as_mut()?;
+        active.view.select(delta).then(|| active.view.clone())
+    });
+    // `set_view` gọi Win32 — chỉ sau khi đã trả borrow.
+    if let Some(view) = updated {
+        shared.overlay.set_view(&view);
     }
 }
 
