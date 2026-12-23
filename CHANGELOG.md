@@ -21,6 +21,38 @@ releases 0.2.96 and older keep their original technical format.*
 
 ## [Unreleased]
 
+## [0.2.123] — 2026-12-23
+
+Windows: bảng gợi ý của Trợ lý hiện cả khi bạn dừng ngay sau chữ cuối, không còn tự tắt sớm, và chọn gợi ý thì chữ được sửa ở mọi loại ô nhập.
+
+### Sửa lỗi
+
+- Windows: dừng gõ ngay sau chữ cuối, chưa gõ dấu cách, thì bảng gợi ý không bao giờ hiện. Ví dụ gõ `tôi đi đi học` rồi dừng lại. Lỗi có từ bản 0.2.100. Nay bảng hiện sau 0,5–1 giây như khi có dấu cách; chọn gợi ý thì từ cuối được chốt trước rồi câu mới được sửa. Trên macOS và Linux cách xử lý này cũng được áp dụng. (E212, #444)
+- Windows: bấm chuột vào gợi ý hoặc nút **Sửa tất cả** chỉ đóng bảng mà không sửa chữ; **Alt + 1…3** đôi khi cũng vậy. Nay các cách chọn này đều sửa được. (E213, #445)
+- Windows: ở Notepad cũ và các ứng dụng dùng ô nhập kiểu cũ, chọn gợi ý, bấm **Ctrl + Space** hoặc bật tự sửa đều không làm chữ thay đổi. Nay chữ được sửa. (E217, #450)
+- Windows: bảng gợi ý tự tắt khi một cửa sổ khác giành tiêu điểm trong chốc lát, hoặc khi có phím âm lượng, phím media, phím Fn. Nay bảng giữ nguyên cho tới khi bạn gõ tiếp, bấm **Esc** hoặc chuyển ứng dụng. (E214, #446)
+- Windows: ở một số ứng dụng, bảng gợi ý mở ra ngoài màn hình hoặc ở góc cửa sổ. Nay bảng luôn nằm trong màn hình, gần chỗ đang gõ. (E215, #447)
+- Windows: **Ctrl + Shift + G** mở lại bảng gợi ý, dùng **↑/↓** để chọn và **Enter** để sửa. Bảng của vùng bôi đen cũng nhận **Enter**, **Esc**, **↑/↓**. (E216, #448)
+- Windows: **Ctrl + Z** trong 5 giây sau khi Trợ lý sửa trả lại câu cũ. (E218, #451)
+
+Chất lượng: tiết kiệm 12,5 % số phím, 40,1 % chữ mờ đúng, Trợ lý phát hiện 98,0 % lỗi mẫu và 0 báo nhầm — không chỉ số nào tụt.
+
+**English**
+
+Windows: the Assistant panel appears even when you stop right after the last letter, no longer closes too early, and picking a suggestion fixes the text in every kind of text box.
+
+### Fixed
+
+- Windows: if you stopped right after the last letter, before typing a space, the suggestion panel never appeared. For example, type `tôi đi đi học` and pause. The bug dates from 0.2.100. The panel now appears after 0.5–1 second, as it does after a space; picking a suggestion first completes the last word, then fixes the sentence. macOS and Linux use the same handling. (E212, #444)
+- Windows: clicking a suggestion or the **Sửa tất cả** (fix all) button only closed the panel without changing the text; **Alt + 1…3** sometimes did the same. All of these now apply the fix. (E213, #445)
+- Windows: in classic Notepad and other apps with old-style text boxes, picking a suggestion, pressing **Ctrl + Space** or using automatic fixes did not change the text. The text is now fixed. (E217, #450)
+- Windows: the panel closed by itself when another window briefly took focus, or on volume, media and Fn keys. It now stays until you keep typing, press **Esc** or switch apps. (E214, #446)
+- Windows: in some apps the panel opened off-screen or at a corner of the window. It now always stays on screen, near where you are typing. (E215, #447)
+- Windows: **Ctrl + Shift + G** reopens the panel, with **↑/↓** to select and **Enter** to fix. The panel for selected text also accepts **Enter**, **Esc** and **↑/↓**. (E216, #448)
+- Windows: **Ctrl + Z** within 5 seconds of an Assistant fix brings the old sentence back. (E218, #451)
+
+Quality: 12.5% of keystrokes saved, 40.1% of ghost text correct, the Assistant catches 98.0% of sample mistakes with 0 false alarms — no KPI regressed.
+
 ## [0.2.122] — 2026-12-23
 
 Windows: bảng gợi ý của Trợ lý hiện lại trên máy không có quyền quản trị; Bảng Emoji mở, cuộn và chuyển nhóm không còn đứng hình, chọn được hoàn toàn bằng bàn phím.
@@ -5775,7 +5807,8 @@ git tag -a v0.1.0 -m "Release 0.1.0"
 git push origin v0.1.0
 ```
 
-[Unreleased]: https://github.com/hunglinhpt/TextVN/compare/v0.2.121...HEAD
+[Unreleased]: https://github.com/hunglinhpt/TextVN/compare/v0.2.123...HEAD
+[0.2.123]: https://github.com/hunglinhpt/TextVN/compare/v0.2.122...v0.2.123
 [0.2.122]: https://github.com/hunglinhpt/TextVN/compare/v0.2.121...v0.2.122
 [0.2.121]: https://github.com/hunglinhpt/TextVN/compare/v0.2.120...v0.2.121
 [0.2.120]: https://github.com/hunglinhpt/TextVN/compare/v0.2.119...v0.2.120
