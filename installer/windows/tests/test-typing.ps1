@@ -19,7 +19,7 @@ param(
     [switch]$Hook,
     # NPP-01: notepad++.exe that (ban portable) - vung soan thao Scintilla qua CUAS.
     [string]$NotepadPP = $env:TEXTVN_E2E_NOTEPADPP,
-    # Chi chay cac ca Notepad++ (vong thu nhanh).
+    # Vong thu nhanh: chi Notepad (doi chung) va Notepad++.
     [switch]$OnlyNotepadPP
 )
 $ErrorActionPreference = 'Stop'
@@ -705,7 +705,7 @@ foreach ($raw in ($ExtraApps -split ';' | Where-Object { $_ -and $_.Trim() })) {
 if ($NotepadPP) {
     if (-not (Test-Path $NotepadPP)) { throw "Notepad++ missing: $NotepadPP" }
     $npp = @{ Name = 'notepad++'; Exe = (Resolve-Path $NotepadPP).Path }
-    if ($OnlyNotepadPP) { $apps = @($npp) } else { $apps += $npp }
+    if ($OnlyNotepadPP) { $apps = @($apps[0], $npp) } else { $apps += $npp }
 } elseif ($OnlyNotepadPP) { throw '-OnlyNotepadPP can -NotepadPP <notepad++.exe>' }
 
 # Nhat ky chan doan cua key sink (khong chua noi dung go) - app ke thua bien moi truong.
@@ -730,8 +730,12 @@ foreach ($a in $apps) {
     $twoLines = U 'ch\u00e0o b\u1ea1n\nH\u1ecdc b\u00e0i\n'
     [TvKeys]::Type("chaof banj`nhocj baif`n")
     Check $app 'E219 Enter ngay sau chu cuoi, hai dong' $twoLines
+    # Ca truoc ket thuc bang Enter nen chu dau cua ca nay tu viet hoa.
     [TvKeys]::TypeBurst("chaof banj`rhocj baif`r")
-    Check $app 'E219 Enter ngay sau chu cuoi, go don dap' $twoLines
+    Check $app 'E219 Enter ngay sau chu cuoi, go don dap' (U 'Ch\u00e0o b\u1ea1n\nH\u1ecdc b\u00e0i\n')
+    # Go lai tu da co: danh sach tu goi y cua Notepad++ bat len giua tu, khong duoc lam mat dau.
+    [TvKeys]::Type("hocj hocj hocj tieengs tieengs vieetj vieetj ")
+    Check $app 'NPP-01 go lai tu da co trong bai' (U 'H\u1ecdc h\u1ecdc h\u1ecdc ti\u1ebfng ti\u1ebfng vi\u1ec7t vi\u1ec7t ')
 
     # Ctrl+Shift: tat tieng Viet roi bat lai. E200: lan bam thu hai ngay sau mot lan doi che do
     # khong duoc bi nuot (bo do tap cua khay tung lo su kien nha Ctrl khi luong UI ban).
@@ -857,6 +861,7 @@ if (-not $Hook) {
             Write-Host "EMO-TSF [$($a.Name)] lan ${k}: bang hien sau $ms ms (gom ~130 ms bam phim)"
             [TvKeys]::Tap(0x27); [TvKeys]::Tap(0x25); [TvKeys]::Tap(0x0D)
             Check $app "EMO-TSF lan $k mui ten + Enter -> chen emoji" (U 'ch\u00e0o \uD83D\uDE02')
+            if ($ms -ge 1500) { Get-Content $trace | Select-Object -Last 40 | Out-Host }
             Assist-Record $app (-not [TvKeys]::PopupVisible('TextVNEmojiPickerWnd')) "EMO-TSF lan $k chon xong bang dong" 'bang van mo'
         }
         Stop-Process -Id $app.Proc.Id -Force -ErrorAction SilentlyContinue
