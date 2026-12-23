@@ -780,9 +780,6 @@ mod hook_app {
         static APPLY_WAIT: std::cell::Cell<Option<(assist_ui::Pick, bool, usize, u32)>> =
             const { std::cell::Cell::new(None) };
     }
-    const APPLY_WAIT_TICK_MS: u32 = 10;
-    /// Trần chờ ≈ 0,5 giây (timer Windows ~15 ms một nhịp).
-    const APPLY_WAIT_TICKS: u32 = 32;
 
     /// Callback `WH_KEYBOARD_LL` chạy TRƯỚC khi Windows cập nhật trạng thái phím: tin "Alt đã nhả" tới đây có thể
     /// sớm hơn chính trạng thái nhả. Còn Ctrl/Alt/Win thì Backspace thành Alt+Backspace ⇒ chờ, không bỏ cuộc.
@@ -805,9 +802,21 @@ mod hook_app {
             return;
         }
         // SAFETY: timer luồng, gọi `apply_wait_proc` qua vòng lặp tin của luồng này.
-        let id = unsafe { SetTimer(None, 0, APPLY_WAIT_TICK_MS, Some(apply_wait_proc)) };
+        let id = unsafe {
+            SetTimer(
+                None,
+                0,
+                textvn_session::hook_assist::APPLY_WAIT_TICK_MS,
+                Some(apply_wait_proc),
+            )
+        };
         if id != 0 {
-            APPLY_WAIT.set(Some((pick, by_click, id, APPLY_WAIT_TICKS)));
+            APPLY_WAIT.set(Some((
+                pick,
+                by_click,
+                id,
+                textvn_session::hook_assist::APPLY_WAIT_TICKS,
+            )));
         }
     }
 

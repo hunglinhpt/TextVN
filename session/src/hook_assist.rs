@@ -13,6 +13,11 @@ use crate::hook_rules::{InjectStep, SELECTION_GUARD_CHAR};
 use textvn_config::AssistSettings;
 use textvn_core::keymap::vk;
 
+/// Chọn bằng Alt+1..3: nhịp chờ phím bổ trợ nhả hẳn trước khi sửa (mili giây).
+pub const APPLY_WAIT_TICK_MS: u32 = 10;
+/// Số nhịp chờ tối đa (≈ 0,5 giây vì timer Windows ~15 ms một nhịp); quá thì không sửa.
+pub const APPLY_WAIT_TICKS: u32 = 32;
+
 /// App terminal trên Windows: không kiểm câu (lệnh shell không phải văn bản), như `IME_FIELD_TERMINAL` của TSF.
 pub const TERMINAL_EXES: &[&str] = &[
     "windowsterminal.exe",
