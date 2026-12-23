@@ -805,6 +805,69 @@ if (-not $Hook) {
 }
 
 # ---------------------------------------------------------------------------
+# CH-TSF (E219, E170, E175): o chat trong Chromium THAT (Edge/Chrome co san tren runner; WebView2 cua Teams cung
+# nhan). Go xong chu cuoi, KHONG dau cach, bam Enter MOT lan -> tin phai di. Trang chat-page.html dua ket qua va
+# khoang cach compositionend -> Enter ra tieu de cua so.
+if (-not $Hook) {
+    $page = ([uri](Resolve-Path (Join-Path $PSScriptRoot 'chat-page.html')).Path).AbsoluteUri
+    $browsers = @(
+        @{ Name = 'msedge'; Exe = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe" }
+        @{ Name = 'chrome'; Exe = "$env:ProgramFiles\Google\Chrome\Application\chrome.exe" }
+    ) | Where-Object { Test-Path $_.Exe }
+    if (-not $browsers) { Write-Host 'CH-TSF: SKIP - may khong co Edge/Chrome' }
+    foreach ($b in $browsers) {
+        foreach ($case in 'enter', 'burst', 'space', 'panel', 'shift') {
+            Add-Content -Path $trace -Value "=== $($b.Name) CH-TSF $case"
+            $failBefore = $script:fail
+            $userData = Join-Path $env:TEMP ('tv-chat-' + [guid]::NewGuid().ToString('N'))
+            Start-Process $b.Exe -ArgumentList "--user-data-dir=`"$userData`"", '--no-first-run', '--no-default-browser-check', '--do-not-de-elevate', "--app=$page" | Out-Null
+            $proc = $null
+            for ($i = 0; $i -lt 60 -and -not $proc; $i++) {
+                Start-Sleep -Milliseconds 500
+                $proc = Get-Process -Name $b.Name -ErrorAction SilentlyContinue |
+                    Where-Object { $_.MainWindowTitle -like 'TVCHAT*' } | Select-Object -First 1
+            }
+            if (-not $proc) { throw "CH-TSF: khong mo duoc trang chat trong $($b.Name)" }
+            $win = $proc.MainWindowHandle
+            $app = @{ Name = $b.Name; Proc = $proc; Main = $win; Edit = $win }
+            Ensure-Focus $app
+            Start-Sleep -Milliseconds 1500
+            $text = U 'ch\u00e0o b\u1ea1n'
+            switch ($case) {
+                'burst' { [TvKeys]::TypeBurst("chaof banj`r") }
+                'space' { [TvKeys]::Type('chaof banj '); [TvKeys]::Tap(0x0D) }
+                'panel' {
+                    # Bang Tro ly dang hien: Enter van gui tin nguyen van, khong sua ho.
+                    [TvKeys]::Type('tooi ddi ddi hocj')
+                    for ($i = 0; $i -lt 40 -and -not [TvKeys]::AssistVisible(); $i++) { Start-Sleep -Milliseconds 100 }
+                    Write-Host "CH-TSF panel: bang hien = $([TvKeys]::AssistVisible())"
+                    [TvKeys]::Tap(0x0D)
+                    $text = U 't\u00f4i \u0111i \u0111i h\u1ecdc'
+                }
+                'shift' { [TvKeys]::Type('chaof banj'); [TvKeys]::Down(0x10); [TvKeys]::Tap(0x0D); [TvKeys]::Up(0x10) }
+                default { [TvKeys]::Type('chaof banj'); [TvKeys]::Tap(0x0D) }
+            }
+            $title = ''
+            for ($i = 0; $i -lt 20; $i++) {
+                Start-Sleep -Milliseconds 100
+                $title = [TvKeys]::Title($win).Normalize([Text.NormalizationForm]::FormC)
+                if ($title -like 'TVCHAT sent=1 *') { break }
+            }
+            Start-Sleep -Milliseconds 300
+            $title = [TvKeys]::Title($win).Normalize([Text.NormalizationForm]::FormC)
+            $ok = if ($case -eq 'shift') { $title.StartsWith('TVCHAT sent=0 ') } else { $title.ToLowerInvariant().StartsWith("tvchat sent=1 [$text] ") }
+            $line = if ($ok) { "PASS [$($b.Name)] CH-TSF $case" } else { "FAIL [$($b.Name)] CH-TSF $case" }
+            if (-not $ok) { $script:fail++ }
+            Write-Host "$line :: $title"
+            $script:results.Add($line)
+            Get-Content $trace | Select-Object -Last 12 | Where-Object { $_ -match 'vk0D' } | Out-Host
+            Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+            Start-Sleep -Milliseconds 500
+        }
+    }
+}
+
+# ---------------------------------------------------------------------------
 # HK-01..HK-10 (E186..E192): ma tran loi kinh dien cua bo go dung hook (UniKey/EVKey/OpenKey) - chi
 # che do -Hook. Phan tich + DFMEA/DRBFM: docs/release/HOOK-0.2.118-DFMEA-DRBFM.md.
 # Moi ca co doi chung duong (positive) va ca bien; ca am (negative) chung minh hook KHONG can thiep.

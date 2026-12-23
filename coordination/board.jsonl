@@ -2576,3 +2576,5 @@
 {"agent":"claude-yemy5d","doing":"sua E217/E218 do CI chi ra","epoch":"1798007818","kind":"report","state":"test may xanh, chay preflight roi push","task":"E212-E215","ts":"2026-12-23T06:36:58Z","where":"windows-tsf cuas + edit_session"}
 {"agent":"claude-yemy5d","doing":"bump 0.2.123 va bo docs phat hanh","epoch":"1798010754","kind":"extend","msg":"CI go that tim them E217/E218, chuyen sang phat hanh","state":"CI go that xanh 100%","task":"E212-E215","ts":"2026-12-23T07:25:54Z","where":"PR 449 nhanh project-thread-yemy5d"}
 {"agent":"claude-yemy5d","epoch":"1798010788","kind":"rm-lock","msg":"Phat hanh 0.2.123: E212..E218 (Tro ly tren Windows)","to":"*","ts":"2026-12-23T07:26:28Z"}
+{"agent":"claude-yemy5d","doing":"phat hanh 0.2.123","epoch":"1798012541","kind":"extend","msg":"cho CI truoc khi gop","state":"chay lai job Linux chap chon + macOS thieu runner","task":"E212-E215","ts":"2026-12-23T07:55:41Z","where":"PR 449 nhanh project-thread-yemy5d"}
+{"agent":"claude-yemy5d","epoch":"1798015372","kind":"note","msg":"alloc E219 (Enter hai lan trong Teams/app chat, chu bao 2026-12-23)","ts":"2026-12-23T08:42:52Z"}
