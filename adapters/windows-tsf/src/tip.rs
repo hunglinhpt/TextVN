@@ -68,6 +68,41 @@ const ASSIST_KEYS: [(GUID, TF_PRESERVEDKEY, &str); 3] = [
     ),
 ];
 
+/// E221: Ctrl + Alt TRÁI + phím. Không đăng ký Alt phải: AltGr là Ctrl trái + Alt phải, AltGr+E phải ra `€` trên bàn phím
+/// châu Âu.
+#[cfg(windows)]
+const fn left_alt_chord(vk: u32, ctrl: u32) -> TF_PRESERVEDKEY {
+    TF_PRESERVEDKEY {
+        uVKey: vk,
+        uModifiers: ctrl | TF_MOD_LALT,
+    }
+}
+
+/// E221: phím tắt Ctrl+Alt của TextVN (cùng `OnPreservedKey` với Alt+1..3).
+#[cfg(windows)]
+const CTRL_ALT_KEYS: [(GUID, TF_PRESERVEDKEY, &str); 4] = [
+    (
+        crate::guids::GUID_PRESERVED_EMOJI,
+        left_alt_chord(0x45, TF_MOD_LCONTROL),
+        "TextVN Emoji",
+    ),
+    (
+        crate::guids::GUID_PRESERVED_EMOJI,
+        left_alt_chord(0x45, TF_MOD_RCONTROL),
+        "TextVN Emoji",
+    ),
+    (
+        crate::guids::GUID_PRESERVED_MATH_MODE,
+        left_alt_chord(0x4D, TF_MOD_LCONTROL),
+        "TextVN Math Mode",
+    ),
+    (
+        crate::guids::GUID_PRESERVED_MATH_MODE,
+        left_alt_chord(0x4D, TF_MOD_RCONTROL),
+        "TextVN Math Mode",
+    ),
+];
+
 #[cfg(windows)]
 #[derive(Default)]
 struct TipInner {
@@ -177,7 +212,7 @@ impl Tip_Impl {
             }
             if let Some(km) = &inner.keymgr {
                 let _ = km.UnpreserveKey(&GUID_PRESERVED_TOGGLE, &TOGGLE_KEY);
-                for (guid, key, _) in &ASSIST_KEYS {
+                for (guid, key, _) in ASSIST_KEYS.iter().chain(&CTRL_ALT_KEYS) {
                     let _ = km.UnpreserveKey(guid, key);
                 }
                 let _ = km.UnadviseKeyEventSink(inner.tid);
@@ -252,7 +287,7 @@ impl Tip_Impl {
                 &TOGGLE_KEY,
                 &desc[..desc.len() - 1],
             );
-            for (guid, key, name) in &ASSIST_KEYS {
+            for (guid, key, name) in ASSIST_KEYS.iter().chain(&CTRL_ALT_KEYS) {
                 let desc: Vec<u16> = name.encode_utf16().chain(Some(0)).collect();
                 let _ = keymgr.PreserveKey(tid, guid, key, &desc[..desc.len() - 1]);
             }

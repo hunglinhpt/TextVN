@@ -254,6 +254,20 @@ impl ITfKeyEventSink_Impl for KeySink_Impl {
             );
             return Ok(eaten.into());
         }
+        // E221: Ctrl+Alt+E/M đi cùng đường với phím tới qua key sink.
+        let chord = match guid {
+            g if g == crate::guids::GUID_PRESERVED_EMOJI => Some(0x45),
+            g if g == crate::guids::GUID_PRESERVED_MATH_MODE => Some(0x4D),
+            _ => None,
+        };
+        if let Some(vk) = chord {
+            let eaten = guarded(|| handle_key(&self.shared, pic.ok().ok(), vk, LPARAM(0)));
+            trace::event(
+                self.shared.tid,
+                format_args!("preserved ctrl+alt {}", eaten_label(eaten)),
+            );
+            return Ok(eaten.into());
+        }
         if guid != crate::guids::GUID_PRESERVED_TOGGLE {
             return Ok(false.into());
         }

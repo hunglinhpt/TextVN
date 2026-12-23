@@ -14,7 +14,7 @@ jobs:
         os: [windows-2022, windows-2025]
         mode: [tsf, hook]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
@@ -26,6 +26,10 @@ jobs:
           $zip = Get-ChildItem rel -Recurse -Filter 'TextVN-portable-*.zip' | Where-Object { $_.Name -notmatch 'arm64' } | Select-Object -First 1
           Write-Host $zip.Name (Get-FileHash $zip.FullName).Hash
           $dir = Join-Path $env:RUNNER_TEMP 'tv'; Expand-Archive $zip.FullName $dir
+          cargo build --release --locked -p textvn-win-tsf -p textvn-win-hook
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Copy-Item target\release\textvn-hook.exe $dir -Force
+          Copy-Item target\release\textvn_win_tsf.dll (Join-Path $dir 'textvn-tsf.dll') -Force
           $npp = & scripts\get-notepadpp.ps1 -Out (Join-Path $env:RUNNER_TEMP 'nppdl')
           $a = @('-NoProfile','-ExecutionPolicy','Bypass','-File','installer\windows\tests\test-typing.ps1','-Dir',$dir,'-NotepadPP',$npp,'-OnlyNotepadPP')
           if ($env:MODE -eq 'hook') { $a += '-Hook' }

@@ -730,8 +730,9 @@ foreach ($a in $apps) {
     $twoLines = U 'ch\u00e0o b\u1ea1n\nH\u1ecdc b\u00e0i\n'
     [TvKeys]::Type("chaof banj`nhocj baif`n")
     Check $app 'E219 Enter ngay sau chu cuoi, hai dong' $twoLines
-    # Ca truoc ket thuc bang Enter nen chu dau cua ca nay tu viet hoa.
-    [TvKeys]::TypeBurst("chaof banj`rhocj baif`r")
+    # Go cung mot luc hai dong: 'h' co the duoc xet truoc khi ung dung kip xuong dong nen tu viet hoa hoac khong; go
+    # san chu hoa de chi so chu va thu tu.
+    [TvKeys]::TypeBurst("Chaof banj`rHocj baif`r")
     Check $app 'E219 Enter ngay sau chu cuoi, go don dap' (U 'Ch\u00e0o b\u1ea1n\nH\u1ecdc b\u00e0i\n')
     # Go lai tu da co: danh sach tu goi y cua Notepad++ bat len giua tu, khong duoc lam mat dau.
     [TvKeys]::Type("hocj hocj hocj tieengs tieengs vieetj vieetj ")

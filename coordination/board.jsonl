@@ -2588,3 +2588,4 @@
 {"agent":"claude-yemy5d","epoch":"1798036345","kind":"note","msg":"RISC-V: chu repo giao 2026-12-23 dung goi Linux riscv64 (ban sau 0.2.123); lam tren claude/project-thread-yemy5d, tep ci-riscv64.yml + scripts/build-linux*.sh","ts":"2026-12-23T14:32:25Z"}
 {"agent":"claude-yemy5d","commit":"da2d86a7","epoch":"1798036383","kind":"release","msg":"sua E219 da vao main qua PR 449; phat hanh 0.2.123 theo doi bang khoa phat hanh","status":"done","task":"E219","ts":"2026-12-23T14:33:03Z"}
 {"agent":"claude-yemy5d","epoch":"1798040379","kind":"notify","msg":"0.2.123: chay thu phat hanh xanh, con IMK E2E tren main da2d86a7; 0.2.124 (goi Linux RISC-V) len PR tu claude/project-thread-yemy5d, van giu khoa phat hanh","to":"*","ts":"2026-12-23T15:39:39Z"}
+{"agent":"claude-yemy5d","epoch":"1798044534","kind":"note","msg":"alloc E220 E221","ts":"2026-12-23T16:48:54Z"}
