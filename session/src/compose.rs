@@ -431,7 +431,7 @@ pub fn plan_key_into(
                     // E219: Windows (`ToUnicodeEx`) và macOS đưa Enter là `\r` — vẫn là phím Enter, không phải chữ:
                     // không bỏ ra thì `\r` bị chèn vào ô, phím bị nuốt và app chat không gửi tin.
                     let at_end = match out_text.last() {
-                        Some('\r') => b == '\n',
+                        Some('\r') => false,
                         last => last == Some(&b),
                     };
                     if (step.action != ACTION_REPLACE || b == '\n') && at_end {

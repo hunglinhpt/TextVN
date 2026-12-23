@@ -816,7 +816,7 @@ if (-not $Hook) {
     # ck = CKEditor 5, pm = ProseMirror: trinh soan thao that, tai tu CDN. 'multi' = hai dong (Shift+Enter ngay
     # sau chu dang soan) roi Enter: tin phai con du ca dong tren (chu repo bao 2026-12-23).
     $chatCases = @('plain/enter', 'plain/burst', 'plain/space', 'plain/panel', 'plain/shift') +
-        @(foreach ($k in 'plain2', 'ck', 'pm') { foreach ($c in 'enter', 'burst', 'multi', 'multiburst') { "$k/$c" } })
+        @(foreach ($k in 'plain2', 'ck', 'pm') { foreach ($c in 'enter', 'burst', 'multi', 'multiburst', 'next', 'nextburst') { "$k/$c" } })
     $browsers = @(
         @{ Name = 'msedge'; Exe = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe" }
         @{ Name = 'chrome'; Exe = "$env:ProgramFiles\Google\Chrome\Application\chrome.exe" }
@@ -862,6 +862,11 @@ if (-not $Hook) {
                     $text = U 't\u00f4i \u0111i \u0111i h\u1ecdc'
                 }
                 'shift' { [TvKeys]::Type('chaof banj'); [TvKeys]::Down(0x10); [TvKeys]::Tap(0x0D); [TvKeys]::Up(0x10) }
+                { $_ -like 'next*' } {
+                    # Go tiep ngay sau Enter: tin truoc di du, chu cua tin sau khong lan vao va khong mat.
+                    if ($case -eq 'next') { [TvKeys]::Type("chaof banj`nhocj baif`n") } else { [TvKeys]::TypeBurst("chaof banj`rhocj baif`r") }
+                    $text = U 'ch\u00e0o b\u1ea1n/h\u1ecdc b\u00e0i'
+                }
                 { $_ -like 'multi*' } {
                     [TvKeys]::Type('chaof banj'); [TvKeys]::Down(0x10); [TvKeys]::Tap(0x0D); [TvKeys]::Up(0x10)
                     if ($case -eq 'multi') { [TvKeys]::Type('hocj baif'); [TvKeys]::Tap(0x0D) } else { [TvKeys]::TypeBurst("hocj baif`r") }
@@ -869,19 +874,23 @@ if (-not $Hook) {
                 }
                 default { [TvKeys]::Type('chaof banj'); [TvKeys]::Tap(0x0D) }
             }
-            $title = ''
+            $count = if ($case -like 'next*') { 2 } else { 1 }
             for ($i = 0; $i -lt 20; $i++) {
                 Start-Sleep -Milliseconds 100
-                $title = [TvKeys]::Title($win).Normalize([Text.NormalizationForm]::FormC)
-                if ($title -like 'TVCHAT sent=1 *') { break }
+                if ([TvKeys]::Title($win) -like "TVCHAT sent=$count *") { break }
             }
             Start-Sleep -Milliseconds 300
             $title = [TvKeys]::Title($win).Normalize([Text.NormalizationForm]::FormC)
-            $ok = if ($case -eq 'shift') { $title.StartsWith('TVCHAT sent=0 ') } else { $title.ToLowerInvariant().StartsWith("tvchat sent=1 [$text] ") }
+            $ok = if ($case -eq 'shift') { $title.StartsWith('TVCHAT sent=0 ') } else { $title.ToLowerInvariant().StartsWith("tvchat sent=$count [$text] ") }
             $line = if ($ok) { "PASS [$($b.Name)] CH-TSF $full" } else { "FAIL [$($b.Name)] CH-TSF $full" }
             if (-not $ok) { $script:fail++ }
             Write-Host "$line :: $title"
             $script:results.Add($line)
+            if (-not $ok -and $case -ne 'shift') {
+                # Nguoi dung se bam Enter lan nua: ghi lai o chat con gi (mat dong tren?).
+                [TvKeys]::Tap(0x0D); Start-Sleep -Milliseconds 800
+                Write-Host "CH-TSF $full Enter lan 2 :: $([TvKeys]::Title($win))"
+            }
             Get-Content $trace | Select-Object -Last 12 | Where-Object { $_ -match 'vk0D' } | Out-Host
             Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
             Start-Sleep -Milliseconds 500
