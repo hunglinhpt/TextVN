@@ -13,6 +13,7 @@ env:
   CARGO_HTTP_TIMEOUT: "60"
   CARGO_TERM_COLOR: always
   RUST_BACKTRACE: 1
+  QEMU_IMAGE: tonistiigi/binfmt:qemu-v10.2.3@sha256:400a4873b838d1b89194d982c45e5fb3cda4593fbfd7e08a02e76b03b21166f0
   T: riscv64gc-unknown-linux-gnu
   CARGO_TARGET_RISCV64GC_UNKNOWN_LINUX_GNU_LINKER: riscv64-linux-gnu-gcc
   CARGO_TARGET_RISCV64GC_UNKNOWN_LINUX_GNU_RUNNER: qemu-riscv64-static -L /usr/riscv64-linux-gnu
@@ -74,9 +75,9 @@ jobs:
           path: target/riscv64-rust
       - name: QEMU cho container riscv64
         run: |
-          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources # E182: nguon MS cua runner 403 lam apt update do
-          sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update -q
-          sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y --no-install-recommends qemu-user-static binfmt-support
+          # QEMU của Ubuntu 24.04 (8.2) thiếu openat2 mà tar của openSUSE Tumbleweed cần; ghim ảnh theo digest.
+          bash scripts/docker-pull-retry.sh "$QEMU_IMAGE" linux/amd64  # E195
+          docker run --rm --privileged --platform linux/amd64 "$QEMU_IMAGE" --install riscv64
           chmod +x target/riscv64-rust/textvn-cli
       - name: Dựng IBus, Fcitx5, cửa sổ cài đặt trong Ubuntu 22.04 riscv64 + gõ thử IBus
         run: |
@@ -142,8 +143,8 @@ jobs:
           path: e2e-helpers
       - name: QEMU cho container riscv64
         run: |
-          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources # E182: nguon MS cua runner 403 lam apt update do
-          sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update -q
-          sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y --no-install-recommends qemu-user-static binfmt-support
+          # QEMU của Ubuntu 24.04 (8.2) thiếu openat2 mà tar của openSUSE Tumbleweed cần; ghim ảnh theo digest.
+          bash scripts/docker-pull-retry.sh "$QEMU_IMAGE" linux/amd64  # E195
+          docker run --rm --privileged --platform linux/amd64 "$QEMU_IMAGE" --install riscv64
       - name: Cài, gõ thử, gỡ gói trên ${{ matrix.tag }}
         run: bash scripts/run-distro-container.sh "${{ matrix.image }}" "${{ matrix.tag }}" matrix "$(ls dist/TextVN-*-linux-riscv64.tar.gz)" e2e-helpers riscv64
