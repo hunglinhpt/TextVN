@@ -22,6 +22,10 @@
 | Gõ phím thật trên CI | Windows Server 2022 và 2025, run 51231029492: 8 ca `HK-11` và 3 ca `EMO-03` PASS. Lần chạy đầu (51229187652) bắt được `Alt+1` đóng bảng mà không sửa chữ, do Windows chưa ghi nhận Alt đã nhả; đã vá trước khi phát hành |
 | Giới hạn | E209 xác định bằng đọc mã, chưa tái hiện trên máy bị lỗi. Chế độ tương thích chưa có Ctrl+Space và chưa tự sửa |
 | KPI | KSR 12,5 % (VI 13,8 % · EN 9,9 %) · precision 40,1 % · Trợ lý recall 98,0 %, FP 0 · mã lỗi 358 (nợ 0) · rò rỉ eval 0 · `perf/quality/0.2.122.json` (cùng corpus đánh giá với 0.2.121) |
+| Preflight | `cargo xtask preflight` 39/39 bước trên Windows x86_64 (`homebrew` SKIP vì máy thiếu `ruby`, CI chạy thật) |
+| CI | PR #442 xanh; main `e61b2160` mọi workflow xanh. Chạy lại vì hạ tầng: ci-macos (3 job không nhận runner, E128/R7), openSUSE Tumbleweed và Leap 15.6 (máy chủ openSUSE quá giờ) |
+| Chạy thử `release.yml` (G23) | run 51236886105 trên `e61b2160` (commit gắn tag) xanh; job Leap 15.6 ARM64 chạy lại một lần vì tải danh mục quá 420 giây |
+| Phát hành | tag `v0.2.122` ký GPG trên `e61b2160`; `release-candidate` run 51245354112 xanh; 54 tệp, mọi `.asc` Good, `SHA256SUMS.txt` Good (14/14 hash khớp); `approved/v0.2.122` commit `1ddbb96e`, 54/54 raw URL HTTP 200; tap `sync-cask` run 51249287334 xanh (`0.2.122`, sha256 zip macOS `890bdc5c…ef1f`); AUR sha256 archive tag `1c83ae34…07e9`; `distro-publish` run 51249015925 tự chạy sau tag |
 
 ## Bản 0.2.121 — cài đặt vừa lưu không bị bộ gõ đè (E206, CF-01 lớp 3: hoán đổi nguyên tử) · kiểm cài từ kho openSUSE không cần find (E207) (2026-12-22)
 
