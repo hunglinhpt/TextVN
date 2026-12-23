@@ -1,0 +1,43 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- E219 (chẩn đoán trên CI): cùng bài gõ với chat-page.html nhưng dùng trình soạn thảo mà app chat thật dùng.
+     #ck = CKEditor 5, #pm = ProseMirror, #plain = contenteditable. Enter = gửi, Shift+Enter = xuống dòng. -->
+<meta charset="utf-8">
+<title>TVCHAT loading</title>
+<div id="box" style="border:1px solid;min-height:200px;font-size:20px"></div>
+<script type="module">
+const kind = location.hash.slice(1) || 'plain', box = document.getElementById('box');
+let sent = [], log = [], endAt = 0, read = () => '', focus = () => {};
+const norm = t => t.replace(/ /g, ' ').replace(/\n+/g, '|').replace(/^\||\|$/g, '').trim();
+const show = () => { document.title = 'TVCHAT sent=' + sent.length + ' [' + sent.join('/') + '] box=[' + norm(read()) + '] ' + log.slice(-16).join(' '); };
+const note = s => { log.push(s); setTimeout(show, 0); };
+document.addEventListener('compositionstart', () => note('cs'), true);
+document.addEventListener('compositionend', () => { endAt = performance.now(); note('ce'); }, true);
+for (const type of ['keydown', 'keyup']) document.addEventListener(type, e => {
+  if (e.code !== 'Enter' && e.key !== 'Enter') return;
+  note((type === 'keydown' ? 'D' : 'U') + e.keyCode + (e.shiftKey ? 's' : '') + (e.isComposing ? 'c' : '') + (e.repeat ? 'r' : '') + '+' + (endAt ? Math.round(performance.now() - endAt) : -1));
+}, true);
+if (kind === 'ck') {
+  await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/ckeditor5@43.3.1/dist/browser/ckeditor5.umd.js'; s.onload = ok; s.onerror = no; document.head.append(s); });
+  const { ClassicEditor, Essentials, Paragraph } = window.CKEDITOR, div = document.createElement('div');
+  box.append(div);
+  const ed = await ClassicEditor.create(div, { plugins: [Essentials, Paragraph] });
+  const text = () => { let o = []; for (const p of ed.model.document.getRoot().getChildren()) { let l = ''; for (const n of p.getChildren()) l += n.is('$text') ? n.data : '\n'; o.push(l); } return o.join('\n'); };
+  read = text; focus = () => ed.editing.view.focus();
+  ed.keystrokes.set('Enter', (d, cancel) => { sent.push(norm(text())); ed.setData(''); cancel(); show(); }, { priority: 'high' });
+  ed.model.document.on('change:data', show);
+} else if (kind === 'pm') {
+  const [{ EditorState }, { EditorView }, { keymap }, { schema }, { baseKeymap }] = await Promise.all(['prosemirror-state@1.4.3', 'prosemirror-view@1.37.1', 'prosemirror-keymap@1.2.2', 'prosemirror-schema-basic@1.2.3', 'prosemirror-commands@1.6.2'].map(m => import('https://esm.sh/' + m + '?deps=prosemirror-model@1.24.1,prosemirror-state@1.4.3,prosemirror-transform@1.10.2,prosemirror-view@1.37.1')));
+  const text = v => v.state.doc.textBetween(0, v.state.doc.content.size, '\n', '\n');
+  const br = (s, d) => { d(s.tr.replaceSelectionWith(schema.nodes.hard_break.create())); return true; };
+  const view = new EditorView(box, { state: EditorState.create({ schema, plugins: [keymap({ 'Shift-Enter': br, Enter: (s, d) => { sent.push(norm(text(view))); d(s.tr.delete(0, s.doc.content.size)); show(); return true; } }), keymap(baseKeymap)] }), dispatchTransaction(tr) { view.updateState(view.state.apply(tr)); show(); } });
+  read = () => text(view); focus = () => view.focus();
+} else {
+  box.contentEditable = 'true';
+  read = () => box.innerText; focus = () => box.focus();
+  box.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); sent.push(norm(box.innerText)); box.innerHTML = ''; show(); } });
+  box.addEventListener('input', show);
+}
+window.addEventListener('focus', () => focus());
+focus(); show(); note('ready');
+</script>

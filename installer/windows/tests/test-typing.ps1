@@ -809,29 +809,46 @@ if (-not $Hook) {
 # nhan). Go xong chu cuoi, KHONG dau cach, bam Enter MOT lan -> tin phai di. Trang chat-page.html dua ket qua va
 # khoang cach compositionend -> Enter ra tieu de cua so.
 if (-not $Hook) {
-    $page = ([uri](Resolve-Path (Join-Path $PSScriptRoot 'chat-page.html')).Path).AbsoluteUri
+    $pages = @{
+        plain = ([uri](Resolve-Path (Join-Path $PSScriptRoot 'chat-page.html')).Path).AbsoluteUri
+        diag  = ([uri](Resolve-Path (Join-Path $PSScriptRoot 'chat-editors-diag.html')).Path).AbsoluteUri
+    }
+    # ck = CKEditor 5, pm = ProseMirror: trinh soan thao that, tai tu CDN. 'multi' = hai dong (Shift+Enter ngay
+    # sau chu dang soan) roi Enter: tin phai con du ca dong tren (chu repo bao 2026-12-23).
+    $chatCases = @('plain/enter', 'plain/burst', 'plain/space', 'plain/panel', 'plain/shift') +
+        @(foreach ($k in 'plain2', 'ck', 'pm') { foreach ($c in 'enter', 'burst', 'multi', 'multiburst') { "$k/$c" } })
     $browsers = @(
         @{ Name = 'msedge'; Exe = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe" }
         @{ Name = 'chrome'; Exe = "$env:ProgramFiles\Google\Chrome\Application\chrome.exe" }
     ) | Where-Object { Test-Path $_.Exe }
     if (-not $browsers) { Write-Host 'CH-TSF: SKIP - may khong co Edge/Chrome' }
     foreach ($b in $browsers) {
-        foreach ($case in 'enter', 'burst', 'space', 'panel', 'shift') {
-            Add-Content -Path $trace -Value "=== $($b.Name) CH-TSF $case"
-            $failBefore = $script:fail
-            $userData = Join-Path $env:TEMP ('tv-chat-' + [guid]::NewGuid().ToString('N'))
-            Start-Process $b.Exe -ArgumentList "--user-data-dir=`"$userData`"", '--no-first-run', '--no-default-browser-check', '--do-not-de-elevate', "--app=$page" | Out-Null
+        # Mot ho so tam cho moi trinh duyet: chi lan mo dau phai khoi tao (cham, de roi phim dau).
+        $userData = Join-Path $env:TEMP ('tv-chat-' + [guid]::NewGuid().ToString('N'))
+        $settleMs = 4000
+        foreach ($full in $chatCases) {
+            $kind, $case = $full -split '/'
+            $page = if ($kind -eq 'plain') { $pages.plain } else { "$($pages.diag)#$($kind -replace '2$', '')" }
+            Add-Content -Path $trace -Value "=== $($b.Name) CH-TSF $full"
+            Start-Process $b.Exe -ArgumentList "--user-data-dir=`"$userData`"", '--no-first-run', '--no-default-browser-check', '--disable-session-crashed-bubble', '--do-not-de-elevate', "--app=$page" | Out-Null
             $proc = $null
             for ($i = 0; $i -lt 60 -and -not $proc; $i++) {
                 Start-Sleep -Milliseconds 500
                 $proc = Get-Process -Name $b.Name -ErrorAction SilentlyContinue |
-                    Where-Object { $_.MainWindowTitle -like 'TVCHAT*' } | Select-Object -First 1
+                    Where-Object { $_.MainWindowTitle -like 'TVCHAT sent=*' } | Select-Object -First 1
             }
-            if (-not $proc) { throw "CH-TSF: khong mo duoc trang chat trong $($b.Name)" }
+            if (-not $proc) {
+                $seen = Get-Process -Name $b.Name -ErrorAction SilentlyContinue | ForEach-Object { "[$($_.MainWindowTitle)]" } | Select-Object -Unique
+                $script:fail++
+                $line = "FAIL [$($b.Name)] CH-TSF $full :: khong mo duoc trang chat, tieu de thay: $($seen -join ' ')"
+                Write-Host $line; $script:results.Add($line)
+                break
+            }
             $win = $proc.MainWindowHandle
             $app = @{ Name = $b.Name; Proc = $proc; Main = $win; Edit = $win }
             Ensure-Focus $app
-            Start-Sleep -Milliseconds 1500
+            Start-Sleep -Milliseconds $settleMs
+            $settleMs = 1000
             $text = U 'ch\u00e0o b\u1ea1n'
             switch ($case) {
                 'burst' { [TvKeys]::TypeBurst("chaof banj`r") }
@@ -845,6 +862,11 @@ if (-not $Hook) {
                     $text = U 't\u00f4i \u0111i \u0111i h\u1ecdc'
                 }
                 'shift' { [TvKeys]::Type('chaof banj'); [TvKeys]::Down(0x10); [TvKeys]::Tap(0x0D); [TvKeys]::Up(0x10) }
+                { $_ -like 'multi*' } {
+                    [TvKeys]::Type('chaof banj'); [TvKeys]::Down(0x10); [TvKeys]::Tap(0x0D); [TvKeys]::Up(0x10)
+                    if ($case -eq 'multi') { [TvKeys]::Type('hocj baif'); [TvKeys]::Tap(0x0D) } else { [TvKeys]::TypeBurst("hocj baif`r") }
+                    $text = U 'ch\u00e0o b\u1ea1n|h\u1ecdc b\u00e0i'
+                }
                 default { [TvKeys]::Type('chaof banj'); [TvKeys]::Tap(0x0D) }
             }
             $title = ''
@@ -856,7 +878,7 @@ if (-not $Hook) {
             Start-Sleep -Milliseconds 300
             $title = [TvKeys]::Title($win).Normalize([Text.NormalizationForm]::FormC)
             $ok = if ($case -eq 'shift') { $title.StartsWith('TVCHAT sent=0 ') } else { $title.ToLowerInvariant().StartsWith("tvchat sent=1 [$text] ") }
-            $line = if ($ok) { "PASS [$($b.Name)] CH-TSF $case" } else { "FAIL [$($b.Name)] CH-TSF $case" }
+            $line = if ($ok) { "PASS [$($b.Name)] CH-TSF $full" } else { "FAIL [$($b.Name)] CH-TSF $full" }
             if (-not $ok) { $script:fail++ }
             Write-Host "$line :: $title"
             $script:results.Add($line)
@@ -864,6 +886,7 @@ if (-not $Hook) {
             Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
             Start-Sleep -Milliseconds 500
         }
+        Remove-Item -LiteralPath $userData -Recurse -Force -ErrorAction SilentlyContinue
     }
 }
 
