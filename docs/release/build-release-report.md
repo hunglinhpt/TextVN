@@ -13,6 +13,16 @@
 
 > **R2-163 (2026-11-22, vòng audit CI parity):** `ci-macos.yml` có path filter nhưng thiếu `math/**` — trong khi `textvn-math` là dependency của `textvn-core` và được compile vào staticlib macOS (`ffi -> core -> math`), nên một commit sửa math-only (vd `2ddbd771`) KHÔNG kích hoạt ci-macos → gap parity 3 nền tảng. FCA: thêm `"math/**"` vào cả `push` lẫn `pull_request` paths của `ci-macos.yml` (YAML parse ok). Từ commit này, mọi sửa đổi ở `math/` đều chạy đủ gate macOS. Cùng vòng: ci-linux báo `unused dependency textvn-ipc` ở `textvn-cli` (chỉ dùng trong khối `cfg(windows)` của `doctor.rs`) → chuyển sang `[target.'cfg(windows)'.dependencies]`; quét lại cả 4 target (linux, windows-msvc x64, darwin arm64/x64) bằng `cargo +nightly check --workspace --all-targets` không còn warning manifest nào.
 
+## Bản 0.2.122 — Trợ lý ở chế độ tương thích (E209) · Bảng Emoji nhanh và chọn bằng bàn phím (E210, EMO-03) · khay thoát sạch (E211) (2026-12-23)
+
+| Hạng mục | Bằng chứng |
+|---|---|
+| Nội dung | PR #442. E209: `textvn-hook.exe` có bảng gợi ý Trợ lý (luật HK-11 ở `session/src/hook_assist.rs`, luồng riêng `assist_ui.rs`, bảng dùng lại của TSF). E210: Bảng Emoji chỉ dán ô dựng sẵn, dựng nền trang đầu mọi nhóm (crate mới `adapters/windows-ui`). EMO-03: bảng của khay nhận mũi tên/Tab/Enter/Esc (`session/src/emoji_keys.rs`). E211: huỷ đối tượng Direct2D trước khi khay thoát |
+| Audit G29 (5 góc nhìn) | **Nghiệp vụ:** Trợ lý mặc định bật phải chạy ở mọi đường gõ; Enter gửi tin không thành chèn emoji. **Kỹ thuật:** callback phím không kiểm câu, không vẽ; sửa câu chỉ khi cửa sổ, vị trí con trỏ và câu chưa đổi. **UI/UX:** đã xem ảnh `--ui-snapshot` ở 100 % và 200 %, ảnh bảng trong ứng dụng, khung ô đang chọn. **Hiệu năng:** bảng số đo trong `WIN-E209-E210-DFMEA-DRBFM.md`. **Dream RSI:** không đổi đường dự đoán, KPI bằng 0.2.121. Người viết tự soát, chưa có review độc lập |
+| Gõ phím thật trên CI | Windows Server 2022 và 2025, run 51231029492: 8 ca `HK-11` và 3 ca `EMO-03` PASS. Lần chạy đầu (51229187652) bắt được `Alt+1` đóng bảng mà không sửa chữ, do Windows chưa ghi nhận Alt đã nhả; đã vá trước khi phát hành |
+| Giới hạn | E209 xác định bằng đọc mã, chưa tái hiện trên máy bị lỗi. Chế độ tương thích chưa có Ctrl+Space và chưa tự sửa |
+| KPI | KSR 12,5 % (VI 13,8 % · EN 9,9 %) · precision 40,1 % · Trợ lý recall 98,0 %, FP 0 · mã lỗi 358 (nợ 0) · rò rỉ eval 0 · `perf/quality/0.2.122.json` (cùng corpus đánh giá với 0.2.121) |
+
 ## Bản 0.2.121 — cài đặt vừa lưu không bị bộ gõ đè (E206, CF-01 lớp 3: hoán đổi nguyên tử) · kiểm cài từ kho openSUSE không cần find (E207) (2026-12-22)
 
 | Hạng mục | Bằng chứng |

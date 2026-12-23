@@ -2563,3 +2563,6 @@
 {"agent":"claude-yemy5d","doing":"tài liệu + kiểm trước khi mở PR","epoch":"1797992159","kind":"report","state":"E209 và E210 viết xong, test Windows xanh; còn Linux clippy, semgrep, preflight","task":"E209-E210","ts":"2026-12-23T02:15:59Z","where":"nhánh claude/project-thread-yemy5d"}
 {"agent":"claude-yemy5d","epoch":"1797992351","kind":"note","msg":"alloc E211 (khay sập lúc thoát sau khi mở Bảng Emoji)","ts":"2026-12-23T02:19:11Z"}
 {"agent":"claude-yemy5d","doing":"chọn emoji bằng phím ở bảng khay","epoch":"1797992891","kind":"report","state":"viết xong, test xanh, đẩy lên chờ CI","task":"E209-E210","ts":"2026-12-23T02:28:11Z","where":"PR 442, worktree yemy5d"}
+{"agent":"claude-yemy5d","doing":"chờ CI và soạn bản 0.2.122","epoch":"1797993246","kind":"extend","msg":"chờ CI gõ thật rồi phát hành","state":"mã xong, preflight xanh; chờ bài gõ thật","task":"E209-E210","ts":"2026-12-23T02:34:06Z","where":"PR 442, worktree yemy5d"}
+{"agent":"claude-yemy5d","epoch":"1797993246","kind":"rm-lock","msg":"Phat hanh 0.2.122: E209 + E210 + E211 + EMO-03","to":"*","ts":"2026-12-23T02:34:06Z"}
+{"agent":"claude-yemy5d","doing":"đẩy bản 0.2.122, chờ CI","epoch":"1797994836","kind":"report","state":"gõ thật HK-11 và EMO-03 xanh cả hai Windows","task":"E209-E210","ts":"2026-12-23T03:00:36Z","where":"PR 442, worktree yemy5d"}

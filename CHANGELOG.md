@@ -21,6 +21,38 @@ releases 0.2.96 and older keep their original technical format.*
 
 ## [Unreleased]
 
+## [0.2.122] — 2026-12-23
+
+Windows: bảng gợi ý của Trợ lý hiện lại trên máy không có quyền quản trị; Bảng Emoji mở, cuộn và chuyển nhóm không còn đứng hình, chọn được hoàn toàn bằng bàn phím.
+
+### Mới
+
+- Windows: Bảng Emoji mở từ menu khay hoặc từ dòng **🔍 Mở bảng emoji đầy đủ…** dùng được bằng bàn phím: mũi tên để chọn, **Tab** để đổi nhóm, **Enter** để chèn, **Esc** để đóng. Enter chỉ chèn khi bạn đã bấm mũi tên hoặc Tab. Gõ chữ hoặc bấm chuột ra ngoài thì bàn phím trở lại ứng dụng.
+
+### Sửa lỗi
+
+- Windows: máy không có quyền quản trị (gõ bằng chế độ tương thích từ 0.2.118) không bao giờ hiện bảng gợi ý của Trợ lý, dù Trợ lý mặc định bật. Nay dừng gõ 0,5–1 giây ở câu có lỗi, ví dụ `tôi đi đi học`, thì bảng hiện; bấm **Alt + 1…3** hoặc chuột để sửa, **Esc** để đóng. Ở chế độ này chưa có **Ctrl + Space** và chưa tự sửa. (E209, #439)
+- Windows: Bảng Emoji đứng hình 0,5–0,9 giây mỗi lần chuyển nhóm và tới 0,3 giây khi cuộn. Nay bảng hiện ngay, hình được dựng nền; khoảng 1–2 giây sau khi mở thì chuyển nhóm nào cũng đủ hình trong chưa tới 10 mili giây. Cuộn bằng touchpad không còn nhảy quá nhanh. (E210, #440)
+- Windows: TextVN không còn sập ngầm lúc thoát nếu đã mở Bảng Emoji. (E211, #441)
+
+Chất lượng: tiết kiệm 12,5 % số phím, 40,1 % chữ mờ đúng, Trợ lý phát hiện 98,0 % lỗi mẫu và 0 báo nhầm — không chỉ số nào tụt.
+
+**English**
+
+Windows: the Assistant panel appears again on computers without administrator rights; the Emoji panel no longer freezes when opening, scrolling or switching groups, and works entirely from the keyboard.
+
+### New
+
+- Windows: the Emoji panel opened from the tray menu or from the **🔍 Mở bảng emoji đầy đủ…** (open the full emoji panel) row works from the keyboard: arrow keys to select, **Tab** to switch groups, **Enter** to insert, **Esc** to close. Enter only inserts after you have pressed an arrow key or Tab. Typing text or clicking elsewhere gives the keyboard back to the app.
+
+### Fixed
+
+- Windows: computers without administrator rights (typing in compatibility mode since 0.2.118) never showed the Assistant suggestion panel, although the Assistant is on by default. Now, when you pause for 0.5–1 second on a sentence with a mistake, for example `tôi đi đi học`, the panel appears; press **Alt + 1…3** or click to fix, **Esc** to close. **Ctrl + Space** and automatic fixes are not available in this mode yet. (E209, #439)
+- Windows: the Emoji panel froze for 0.5–0.9 seconds on every group switch and up to 0.3 seconds when scrolling. The panel now appears at once and draws its images in the background; about 1–2 seconds after opening, every group switch shows all images in under 10 milliseconds. Touchpad scrolling no longer jumps too fast. (E210, #440)
+- Windows: TextVN no longer crashes silently on exit after the Emoji panel has been opened. (E211, #441)
+
+Quality: 12.5% of keystrokes saved, 40.1% of ghost text correct, the Assistant catches 98.0% of sample mistakes with 0 false alarms — no KPI regressed.
+
 ## [0.2.121] — 2026-12-22
 
 macOS và Linux: cài đặt bạn vừa đổi trong bảng điều khiển không còn tự quay lại như cũ khi bộ gõ lưu phần tự học cùng lúc.
@@ -5744,6 +5776,7 @@ git push origin v0.1.0
 ```
 
 [Unreleased]: https://github.com/hunglinhpt/TextVN/compare/v0.2.121...HEAD
+[0.2.122]: https://github.com/hunglinhpt/TextVN/compare/v0.2.121...v0.2.122
 [0.2.121]: https://github.com/hunglinhpt/TextVN/compare/v0.2.120...v0.2.121
 [0.2.120]: https://github.com/hunglinhpt/TextVN/compare/v0.2.119...v0.2.120
 [0.2.119]: https://github.com/hunglinhpt/TextVN/compare/v0.2.118...v0.2.119

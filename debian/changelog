@@ -1,3 +1,11 @@
+textvn (0.2.122-0ppa1) noble; urgency=medium
+
+  * Windows: bang goi y Tro ly hien lai o che do tuong thich (E209), Bang
+    Emoji nhanh hon va chon duoc bang ban phim (E210), khay thoat sach
+    (E211). Goi Linux khong doi hanh vi.
+
+ -- Bui Hung Linh <hunglinhpt@users.noreply.github.com>  Wed, 23 Dec 2026 09:40:00 +0700
+
 textvn (0.2.121-0ppa1) noble; urgency=medium
 
   * macOS, Linux: cai dat vua luu khong bi bo go de khi luu phan tu hoc
