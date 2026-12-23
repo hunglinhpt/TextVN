@@ -765,7 +765,6 @@ if (-not $Hook) {
                         # E214: phim khong doi chu (F15, 0xE8) va thoi gian: bang phai con sau 2 s.
                         [TvKeys]::Tap(0x7E); [TvKeys]::Tap(0xE8)
                         Assist-Record $app (-not (Assist-Within $false 2000)) "$name bang van con sau 2 s" 'bang tu tat'
-                        $want = $asBad
                     }
                     'esc' { [TvKeys]::Tap(0x1B) }
                     # E216: Ctrl+Shift+G -> bang chon-sua, Enter ap loi dang chon (khong xuong dong).
@@ -785,7 +784,7 @@ if (-not $Hook) {
                     [TvKeys]::Down(0x11); [TvKeys]::Tap(0x5A); [TvKeys]::Up(0x11)
                     $want = $asBad
                 }
-                if ($case -eq 'esc') {
+                if ($case -in 'esc', 'inert') {
                     # O EDIT co dien WM_GETTEXT khong tra tu dang soan: go dau cach de chot roi moi so chu.
                     [TvKeys]::Tap(0x20)
                     $want = "$asBad "

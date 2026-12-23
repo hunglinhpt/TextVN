@@ -355,7 +355,8 @@ fn defer_to_key_down(
     vk: u32,
     lparam: LPARAM,
 ) -> Option<crate::replay::DeferredReplay> {
-    if !shared.is_composing() || is_modifier_vk(vk) {
+    // E214: phím trơ không đóng composition ⇒ không có gì phải hoãn (hoãn = chốt từ + tắt bảng Trợ lý).
+    if !shared.is_composing() || is_modifier_vk(vk) || textvn_session::assist::is_inert_key(vk) {
         return None;
     }
     let ctx = ctx?;
