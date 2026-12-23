@@ -792,6 +792,12 @@ fn handle_key(shared: &Rc<TsfShared>, ctx: Option<&ITfContext>, vk: u32, lparam:
         shared.ghost.hide();
     }
 
+    // E214: phím trơ (âm lượng, media, F13..F24, 0xE8, Fn) không đổi chữ ⇒ đi thẳng tới app: không chốt từ đang soạn,
+    // không đóng bảng Trợ lý.
+    if textvn_session::assist::is_inert_key(vk) {
+        return false;
+    }
+
     // AS-030/AS-031 (Mode 1 + A2): phím của overlay (↑/↓, Enter, Alt+1..3, Esc,
     // Ctrl+Shift+G). Bản đồ phím là hàm THUẦN `assist::overlay_action`; mọi lời
     // gọi TSF nằm trong edit session, không trong window proc của panel.
@@ -810,7 +816,9 @@ fn handle_key(shared: &Rc<TsfShared>, ctx: Option<&ITfContext>, vk: u32, lparam:
     // phím tới app ⇒ Ctrl+Z của app vẫn hoạt động bình thường.
     if is_assist_undo_chord {
         if let Some(ctx) = ctx {
-            if crate::edit_session::apply_assist_undo(shared, ctx) {
+            if crate::edit_session::apply_assist_undo(shared, ctx)
+                || crate::edit_session::undo_drive_fix(shared, ctx)
+            {
                 return true;
             }
         }

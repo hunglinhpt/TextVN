@@ -1109,6 +1109,8 @@ impl Session {
                 self.set_assist_enabled(enabled, out);
             }
             SessionEvent::AssistAction { action, now_ms } => {
+                // E216: adapter nuốt phím của hợp âm (Ctrl+Shift+G) ⇒ lần nhả Ctrl+Shift sau đó không phải phím chuyển.
+                self.toggle.reset();
                 if let Some(h) = self.host.as_deref_mut() {
                     h.assist_action(action, now_ms, out);
                 }

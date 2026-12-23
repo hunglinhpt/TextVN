@@ -1845,6 +1845,9 @@ fn drive_apply_plans(
     applied: &crate::drive::Applied,
 ) -> Result<()> {
     for plan in &applied.plans {
+        if comp.is_none() && cuas_replace_tail(shared, ctx, ec, sel, plan) {
+            continue;
+        }
         apply_plan_inner(shared, ctx, ec, sel, comp, plan)?;
     }
     if let Some(p) = &applied.preedit_after {
@@ -1860,6 +1863,58 @@ fn drive_apply_plans(
         shared.drive_set_mode(on);
     }
     Ok(())
+}
+
+/// E217: bản sửa "xoá N chữ trước caret + chốt chữ mới" ở app CUAS, nơi TSF không lùi được qua chữ đã chốt ⇒ hẹn
+/// `cuas::schedule_tail_fix` (R2-132: xác minh lại đuôi lúc giao, sau khi nhả phím bổ trợ). `true` = đã hẹn.
+#[cfg(windows)]
+fn cuas_replace_tail(
+    shared: &TsfShared,
+    ctx: &ITfContext,
+    ec: u32,
+    sel: &ITfRange,
+    plan: &CompositionPlan,
+) -> bool {
+    let n = usize::from(plan.delete_before);
+    if n == 0 || !plan.end || plan.cursor_left != 0 || !crate::cuas::is_transitory(ctx) {
+        return false;
+    }
+    let Some(text) = plan.text.as_ref() else {
+        return false;
+    };
+    // SAFETY: trong DoEditSession với `ec` hợp lệ; chỉ dò trên bản sao của range, không đổi document.
+    let tsf_can_delete = unsafe {
+        let mut shifted = 0i32;
+        sel.Clone()
+            .and_then(|r| {
+                r.Collapse(ec, TF_ANCHOR_START)?;
+                r.ShiftStart(
+                    ec,
+                    -i32::from(plan.delete_before),
+                    &mut shifted,
+                    std::ptr::null(),
+                )
+            })
+            .is_ok()
+            && shifted == -i32::from(plan.delete_before)
+    };
+    if tsf_can_delete {
+        return false;
+    }
+    let Some(tail) = crate::cuas::committed_before(ctx, n)
+        .filter(|t| t.len() == n)
+        .and_then(|t| String::from_utf16(&t).ok())
+    else {
+        return false;
+    };
+    let replacement: String = text.iter().collect();
+    crate::cuas::schedule_tail_fix(
+        shared.tid,
+        ctx,
+        &tail,
+        u32::from(plan.delete_before),
+        &replacement,
+    )
 }
 
 /// SF-17a: phím xuống khi session điều khiển — cùng vị trí `KeyEditSession` của mã cũ (mọi cổng năng lực
@@ -1971,7 +2026,7 @@ impl DriveKeySession {
             self.mods,
             shared.is_assist_auto_fix_enabled(),
         ) {
-            drive_feed_surrounding(shared, ec, &sel);
+            drive_feed_surrounding(shared, &self.ctx, ec, &sel, comp.is_none());
         }
         let mut cmds = {
             let Ok(mut guard) = shared.drive.try_borrow_mut() else {
@@ -2117,8 +2172,19 @@ fn drive_text_before(ec: u32, sel: &ITfRange, max: usize) -> Option<String> {
 
 /// Đưa chữ trước caret cho session (trước phím / timer).
 #[cfg(windows)]
-fn drive_feed_surrounding(shared: &TsfShared, ec: u32, sel: &ITfRange) {
-    let Some(before) = drive_text_before(ec, sel, 256) else {
+fn drive_feed_surrounding(
+    shared: &TsfShared,
+    ctx: &ITfContext,
+    ec: u32,
+    sel: &ITfRange,
+    idle: bool,
+) {
+    // E217: app CUAS (EDIT, WinForms, Notepad++…) không cho đọc chữ đã chốt qua TSF ⇒ đọc từ control.
+    let from_control = idle
+        .then(|| crate::cuas::committed_before(ctx, 256))
+        .flatten()
+        .and_then(|u| String::from_utf16(&u).ok());
+    let Some(before) = from_control.or_else(|| drive_text_before(ec, sel, 256)) else {
         return;
     };
     if let Ok(mut guard) = shared.drive.try_borrow_mut() {
@@ -2311,7 +2377,7 @@ impl ITfEditSession_Impl for DriveTimerSession_Impl {
                 .and_then(|mut c| c.take());
             shared.absorb_termination(&mut comp);
             if let Some(sel) = selection_range(&self.ctx, ec) {
-                drive_feed_surrounding(shared, ec, &sel);
+                drive_feed_surrounding(shared, &self.ctx, ec, &sel, comp.is_none());
                 let cmds = match shared.drive.try_borrow_mut() {
                     Ok(mut d) => Some({
                         d.session
@@ -2466,6 +2532,8 @@ pub struct DriveAssistActionSession {
     shared: Rc<TsfShared>,
     ctx: ITfContext,
     action: textvn_session::AssistAction,
+    /// `true` khi hành động đã đổi document (hoàn tác chỉ nuốt phím khi áp được — E218).
+    applied: Rc<Cell<bool>>,
 }
 
 #[cfg(windows)]
@@ -2474,12 +2542,14 @@ impl DriveAssistActionSession {
         shared: Rc<TsfShared>,
         ctx: ITfContext,
         action: textvn_session::AssistAction,
+        applied: Rc<Cell<bool>>,
     ) -> Self {
         Self {
             _guard: ObjGuard::new(),
             shared,
             ctx,
             action,
+            applied,
         }
     }
 }
@@ -2496,7 +2566,7 @@ impl ITfEditSession_Impl for DriveAssistActionSession_Impl {
                 .and_then(|mut c| c.take());
             shared.absorb_termination(&mut comp);
             if let Some(sel) = selection_range(&self.ctx, ec) {
-                drive_feed_surrounding(shared, ec, &sel);
+                drive_feed_surrounding(shared, &self.ctx, ec, &sel, comp.is_none());
                 let cmds = match shared.drive.try_borrow_mut() {
                     Ok(mut d) => Some({
                         d.session
@@ -2515,6 +2585,7 @@ impl ITfEditSession_Impl for DriveAssistActionSession_Impl {
                     {
                         finish(ec, &mut comp, shared);
                     } else {
+                        self.applied.set(!applied.plans.is_empty());
                         drive_side_effects(&self.shared, &self.ctx, ec, &cmds, true);
                     }
                 }
@@ -3134,10 +3205,35 @@ pub(crate) fn request_assist_action(
     action: textvn_session::AssistAction,
 ) -> bool {
     let session: ITfEditSession =
-        DriveAssistActionSession::new(shared.clone(), ctx.clone(), action).into();
+        DriveAssistActionSession::new(shared.clone(), ctx.clone(), action, Rc::default()).into();
     let ok = request_sync_or_async(ctx, shared.tid, &session);
     crate::trace::event(shared.tid, format_args!("assist action session={ok}"));
     ok
+}
+
+/// E218: Ctrl+Z ngay sau bản sửa do session áp ⇒ session hoàn tác (cửa sổ thời gian + đối chiếu chữ của session).
+/// `true` = đã hoàn tác (nuốt phím); `false` = không có gì để hoàn tác / không áp được ⇒ Ctrl+Z tới app.
+#[cfg(windows)]
+pub(crate) fn undo_drive_fix(shared: &Rc<TsfShared>, ctx: &ITfContext) -> bool {
+    let pending = shared
+        .drive
+        .try_borrow()
+        .is_ok_and(|d| d.session.host().is_some_and(|h| h.applied_fix().is_some()));
+    if !pending {
+        return false;
+    }
+    let applied = Rc::new(Cell::new(false));
+    let session: ITfEditSession = DriveAssistActionSession::new(
+        shared.clone(),
+        ctx.clone(),
+        textvn_session::AssistAction::Undo,
+        applied.clone(),
+    )
+    .into();
+    // CHỈ đồng bộ: phải biết kết quả trước khi trả lời phím (bất đồng bộ + Ctrl+Z của app = hoàn tác hai lần).
+    // SAFETY: ctx/session hợp lệ trong callback của TSF.
+    let hr = unsafe { ctx.RequestEditSession(shared.tid, &session, TF_ES_SYNC | TF_ES_READWRITE) };
+    matches!(hr, Ok(code) if code.is_ok()) && applied.get()
 }
 
 /// E213: Alt+1..3 (kể cả tới qua phím giữ chỗ `OnPreservedKey`). Bảng của session ⇒ giao session; bảng bôi đen ⇒

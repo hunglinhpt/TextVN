@@ -552,6 +552,34 @@ fn edit_text_before_caret(target: HWND) -> Option<Vec<u16>> {
     text.get(..end.min(text.len())).map(<[u16]>::to_vec)
 }
 
+/// E217: chữ trước caret (≤ `max` UTF-16) đọc THẲNG từ control ở app CUAS — text store CUAS chỉ có vùng đang soạn
+/// nên TSF không đọc được chữ đã chốt (session thấy rỗng ⇒ D12 không cho sửa). Gọi khi KHÔNG đang soạn, trên thread
+/// UI. `None` = không phải CUAS / không đọc được ⇒ người gọi giữ đường TSF.
+pub fn committed_before(ctx: &ITfContext, max: usize) -> Option<Vec<u16>> {
+    if !is_transitory(ctx) {
+        return None;
+    }
+    // SAFETY: gọi trên thread UI của app (edit session của TIP).
+    let target = unsafe { GetFocus() };
+    if target.is_invalid() || unsafe { !IsWindowUnicode(target).as_bool() } {
+        return None;
+    }
+    let before = edit_text_before_caret(target).or_else(|| text_before_caret(target))?;
+    Some(last_units(&before, max).to_vec())
+}
+
+/// `max` code unit cuối, không cắt đôi cặp surrogate.
+fn last_units(text: &[u16], max: usize) -> &[u16] {
+    let mut from = text.len().saturating_sub(max);
+    if text
+        .get(from)
+        .is_some_and(|u| from > 0 && (0xDC00..=0xDFFF).contains(u))
+    {
+        from += 1;
+    }
+    &text[from..]
+}
+
 /// Chữ trên dòng hiện tại tới caret (UTF-16) qua `IMR_DOCUMENTFEED`.
 fn text_before_caret(target: HWND) -> Option<Vec<u16>> {
     // SAFETY: SendMessage cùng thread UI (gọi thẳng WndProc của control); lần
@@ -599,4 +627,22 @@ fn text_before_caret(target: HWND) -> Option<Vec<u16>> {
         )
     };
     Some(text[..caret].to_vec())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::last_units;
+
+    /// E217 P/N/B: lấy đúng đuôi; ngắn hơn/rỗng ⇒ cả chuỗi; không cắt đôi emoji.
+    #[test]
+    fn e217_duoi_chu_truoc_caret() {
+        let u = |s: &str| s.encode_utf16().collect::<Vec<u16>>();
+        assert_eq!(last_units(&u("tôi đi đi học"), 6), u("đi học"));
+        assert_eq!(last_units(&u("học"), 3), u("học"));
+        assert_eq!(last_units(&u("học"), 256), u("học"));
+        assert_eq!(last_units(&u("học"), 0), u(""));
+        assert_eq!(last_units(&[], 5), u(""));
+        assert_eq!(last_units(&u("a😀b"), 2), u("b"));
+        assert_eq!(last_units(&u("a😀b"), 3), u("😀b"));
+    }
 }

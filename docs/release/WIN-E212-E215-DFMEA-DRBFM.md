@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-# E212–E216 — bảng Trợ lý không hiện hoặc tắt sớm ở đường gõ thường (2026-12-23)
+# E212–E218 — bảng Trợ lý không hiện hoặc tắt sớm ở đường gõ thường (2026-12-23)
 
 Chủ repo báo: máy bị lỗi không gõ bằng hook, nên E209 không phải nguyên nhân; bảng có thể không hiện hoặc hiện rồi mất
 nhanh. Thang S/O/D như `HOOK-0.2.118-DFMEA-DRBFM.md`.
@@ -22,6 +22,9 @@ từ trước rồi mới sửa. (5) Mọi ca kiểm đều gõ dấu cách cu�
 
 **E213, E216 cùng một gốc.** Khi gỡ đường gõ cũ, chuột, `Alt+1…3` qua phím giữ chỗ, `Ctrl+Shift+G` và phím trên bảng bôi đen
 không được nối sang session. Nay mọi thao tác trên bảng của session đi qua `request_assist_action`.
+
+E217, E218 cũng cùng gốc: đường dự phòng cho ứng dụng cổ điển và phím hoàn tác không được nối lại. Bản sửa ở ứng dụng cổ điển
+được đối chiếu chữ hai lần (lúc chọn và lúc giao); lệch thì không sửa gì.
 
 **DRBFM.** Luật E212 và phím không đổi chữ nằm ở `session/`, nên macOS và Linux cũng đổi theo. Bảng emoji `:` đang mở thì
 Trợ lý không hiện chồng lên. Hook giữ câu bằng đường riêng và vốn không có điều kiện "đã chốt từ".

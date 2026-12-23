@@ -273,3 +273,33 @@ fn e216_goi_lai_bang_bang_phim() {
         assert!(show(&act(&mut s, AssistAction::Recall)).is_none(), "{os:?}");
     }
 }
+
+/// E216: Ctrl+Shift+G do adapter giao thẳng (session không thấy phím G) ⇒ nhả Ctrl+Shift sau đó KHÔNG được đổi
+/// Việt/Anh; đối chứng: Ctrl+Shift nhấn-thả riêng vẫn đổi.
+#[test]
+fn e216_nha_ctrl_shift_sau_goi_bang_khong_doi_che_do() {
+    for recall in [true, false] {
+        let mut s = session(Os::Tsf);
+        typed(&mut s, TYPED);
+        let vi = s.vi_on();
+        for (vk, mods) in [(0x11, 0), (0x10, textvn_session::toggle::MOD_CTRL)] {
+            let _ = s.event(SessionEvent::KeyDown {
+                vk,
+                ch: 0,
+                mods,
+                now_ms: 3_000,
+            });
+        }
+        if recall {
+            assert!(show(&act(&mut s, AssistAction::Recall)).is_some());
+        }
+        for vk in [0x10, 0x11] {
+            let _ = s.event(SessionEvent::KeyUp {
+                vk,
+                mods: 0,
+                now_ms: 3_600,
+            });
+        }
+        assert_eq!(s.vi_on() == vi, recall, "recall={recall}");
+    }
+}

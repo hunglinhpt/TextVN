@@ -723,7 +723,7 @@ foreach ($a in $apps) {
 }
 
 # ---------------------------------------------------------------------------
-# AS-TSF (E212..E215): bang Tro ly o duong go thuong (TSF, khong hook). Moi ca mot cua so moi de cau cua ca
+# AS-TSF (E212..E218, E217 = Notepad co dien): bang Tro ly o duong go thuong (TSF, khong hook). Moi ca mot cua so moi de cau cua ca
 # truoc khong lan sang. Khong go dau cach cuoi: nguoi dung that dung ngay sau chu cuoi (E212).
 if (-not $Hook) {
     function Assist-Within([bool]$want, [int]$ms) {
@@ -742,8 +742,9 @@ if (-not $Hook) {
     $asBad = U 't\u00f4i \u0111i \u0111i h\u1ecdc'
     $asGood = U 't\u00f4i \u0111i h\u1ecdc'
     foreach ($a in $apps) {
-        foreach ($case in 'alt', 'click', 'space', 'inert', 'esc', 'recall', 'am') {
+        foreach ($case in 'alt', 'click', 'space', 'inert', 'esc', 'recall', 'undo', 'am') {
             Add-Content -Path $trace -Value "=== $($a.Name) AS-TSF $case"
+            $failBefore = $script:fail
             $app = Open-App $a.Name $a.Exe
             Ensure-Focus $app
             Clear-Verified $app
@@ -766,7 +767,7 @@ if (-not $Hook) {
                         Assist-Record $app (-not (Assist-Within $false 2000)) "$name bang van con sau 2 s" 'bang tu tat'
                         $want = $asBad
                     }
-                    'esc' { [TvKeys]::Tap(0x1B); $want = $asBad }
+                    'esc' { [TvKeys]::Tap(0x1B) }
                     # E216: Ctrl+Shift+G -> bang chon-sua, Enter ap loi dang chon (khong xuong dong).
                     'recall' {
                         [TvKeys]::Down(0x11); [TvKeys]::Down(0x10); [TvKeys]::Tap(0x47); [TvKeys]::Up(0x10); [TvKeys]::Up(0x11)
@@ -778,7 +779,25 @@ if (-not $Hook) {
                 if ($case -ne 'inert') {
                     Assist-Record $app (Assist-Within $false 1500) "$name bang dong" 'bang van hien'
                 }
+                if ($case -eq 'undo') {
+                    # E218: Ctrl+Z ngay sau ban sua -> chu cu tro lai.
+                    Start-Sleep -Milliseconds 700
+                    [TvKeys]::Down(0x11); [TvKeys]::Tap(0x5A); [TvKeys]::Up(0x11)
+                    $want = $asBad
+                }
+                if ($case -eq 'esc') {
+                    # O EDIT co dien WM_GETTEXT khong tra tu dang soan: go dau cach de chot roi moi so chu.
+                    [TvKeys]::Tap(0x20)
+                    $want = "$asBad "
+                }
                 Check $app "$name -> chu dung" $want
+            }
+            if ($script:fail -gt $failBefore) {
+                $lines = @(Get-Content $trace)
+                $from = 0
+                for ($k = 0; $k -lt $lines.Count; $k++) { if ($lines[$k].StartsWith('=== ')) { $from = $k } }
+                $lines[$from..($lines.Count - 1)] | Where-Object { $_ -notmatch ' chr |reset_engine' } |
+                    Select-Object -Last 45 | Out-Host
             }
             Stop-Process -Id $app.Proc.Id -Force -ErrorAction SilentlyContinue
             $script:ownedEditor = $null
