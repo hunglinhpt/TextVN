@@ -2060,6 +2060,9 @@ impl Engine {
 
     pub fn set_options(&mut self, opts: EngineOptions) {
         self.settle_predict(true);
+        // E222: tự học lưu từ mới thì cấu hình nạp lại ngay giữa câu ⇒ giữ câu đang gõ. Chỉ quên khi đuôi đang nhớ không
+        // còn khớp văn bản: đang dở một từ, hoặc đổi bảng mã (độ dài chữ đã gõ khác đi).
+        let keep_tail = self.word.is_empty() && opts.output_charset == self.opts.output_charset;
         self.has_personal_3word_phrases = style_has_3word_phrases(&opts.style_words);
         self.opts = Arc::new(opts);
         // RSI-6: hồ sơ vừa nạp (config đã hợp nhất bằng cùng luật) là gốc mới cho lần drain kế.
@@ -2080,7 +2083,9 @@ impl Engine {
             }
         }
         self.word.clear();
-        self.record(Tail::Clear);
+        if !keep_tail {
+            self.record(Tail::Clear);
+        }
         if !self.opts.style_learning_enabled {
             self.rejections.clear();
         } else if !self.opts.style_rejections.is_empty() {

@@ -741,14 +741,15 @@ foreach ($a in $apps) {
     # san chu hoa de chi so chu va thu tu.
     [TvKeys]::TypeBurst("Chaof banj`rHocj baif`r")
     Check $app 'E219 Enter ngay sau chu cuoi, go don dap' (U 'Ch\u00e0o b\u1ea1n\nH\u1ecdc b\u00e0i\n')
-    # Dung tay sau loat phim nhanh roi go tiep: chu dau dong moi van tu viet hoa.
+    # E222: dung tay sau loat phim nhanh roi go tiep. Tu hoc luu tu moi lam cau hinh nap lai giua cau, chu dau dong moi
+    # van phai tu viet hoa.
     [TvKeys]::TypeBurst("Chaof banj`rHocj baif`r")
     Start-Sleep -Milliseconds 400
     [TvKeys]::Type('hocj ')
-    Check $app 'E219 go tiep sau loat phim nhanh' (U 'Ch\u00e0o b\u1ea1n\nH\u1ecdc b\u00e0i\nH\u1ecdc ')
+    Check $app 'E222 go tiep sau loat phim nhanh' (U 'Ch\u00e0o b\u1ea1n\nH\u1ecdc b\u00e0i\nH\u1ecdc ')
     # Go lai tu da co: danh sach tu goi y cua Notepad++ bat len giua tu, khong duoc lam mat dau.
-    [TvKeys]::Type("hocj hocj hocj tieengs tieengs vieetj vieetj ")
-    Check $app 'NPP-01 go lai tu da co trong bai' (U 'H\u1ecdc h\u1ecdc h\u1ecdc ti\u1ebfng ti\u1ebfng vi\u1ec7t vi\u1ec7t ')
+    [TvKeys]::Type("Xong. hocj hocj hocj tieengs tieengs vieetj vieetj ")
+    Check $app 'NPP-01 go lai tu da co trong bai' (U 'Xong. H\u1ecdc h\u1ecdc h\u1ecdc ti\u1ebfng ti\u1ebfng vi\u1ec7t vi\u1ec7t ')
 
     # Ctrl+Shift: tat tieng Viet roi bat lai. E200: lan bam thu hai ngay sau mot lan doi che do
     # khong duoc bi nuot (bo do tap cua khay tung lo su kien nha Ctrl khi luong UI ban).
