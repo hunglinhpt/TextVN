@@ -625,6 +625,10 @@ function Check($app, [string]$name, [string]$want) {
         $script:fail++
     }
     Write-Host $line
+    # Vi tri dat lai trang thai (khong co chu) giup biet vi sao mat ngu canh dau cau.
+    if ($line -like 'FAIL*' -and $env:TEXTVN_TSF_TRACE -and (Test-Path $env:TEXTVN_TSF_TRACE)) {
+        Get-Content $env:TEXTVN_TSF_TRACE | Select-Object -Last 60 | Where-Object { $_ -notmatch ' chr ' } | Out-Host
+    }
     $script:results.Add($line)
     Clear-Verified $app
 }
@@ -737,6 +741,11 @@ foreach ($a in $apps) {
     # san chu hoa de chi so chu va thu tu.
     [TvKeys]::TypeBurst("Chaof banj`rHocj baif`r")
     Check $app 'E219 Enter ngay sau chu cuoi, go don dap' (U 'Ch\u00e0o b\u1ea1n\nH\u1ecdc b\u00e0i\n')
+    # Dung tay sau loat phim nhanh roi go tiep: chu dau dong moi van tu viet hoa.
+    [TvKeys]::TypeBurst("Chaof banj`rHocj baif`r")
+    Start-Sleep -Milliseconds 400
+    [TvKeys]::Type('hocj ')
+    Check $app 'E219 go tiep sau loat phim nhanh' (U 'Ch\u00e0o b\u1ea1n\nH\u1ecdc b\u00e0i\nH\u1ecdc ')
     # Go lai tu da co: danh sach tu goi y cua Notepad++ bat len giua tu, khong duoc lam mat dau.
     [TvKeys]::Type("hocj hocj hocj tieengs tieengs vieetj vieetj ")
     Check $app 'NPP-01 go lai tu da co trong bai' (U 'H\u1ecdc h\u1ecdc h\u1ecdc ti\u1ebfng ti\u1ebfng vi\u1ec7t vi\u1ec7t ')
