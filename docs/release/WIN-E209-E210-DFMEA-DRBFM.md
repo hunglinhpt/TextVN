@@ -39,7 +39,7 @@ giữ đều chưa đổi.
 ## 2. E210 — Bảng Emoji chậm (nghiệp vụ EMO-01, EMO-02)
 
 **Nghiệp vụ bắt buộc.** EMO-01: lần vẽ không bao giờ dựng hình emoji; ô chưa có để khung mờ, dựng ngoài lần vẽ, ô đang thấy
-trước. EMO-02: cuộn theo độ lăn thật (một nấc = 2 hàng), không theo số tin nhận được.
+trước, rồi trang đầu của mọi nhóm để click tab là đủ hình. EMO-02: cuộn theo độ lăn thật (một nấc = 2 hàng), không theo số tin nhận được.
 
 **5 Why.** (1) Đổi nhóm hoặc cuộn thì bảng đứng hình. (2) Lần vẽ mất 150–900 ms. (3) Mỗi emoji màu tốn 5–13 ms khi dựng lần
 đầu và cả trang được dựng trong một lần vẽ. (4) Bản QA-106 chỉ đo rê chuột (đã có ảnh lưới) nên không thấy lần dựng đầu.
@@ -51,17 +51,20 @@ trước. EMO-02: cuộn theo độ lăn thật (một nấc = 2 hàng), không 
 | | Trước | Sau |
 |---|---|---|
 | Khay: lần vẽ đầu khi đổi nhóm | 485–904 ms | 5–26 ms |
-| Khay: đủ hình cả trang | 485–904 ms | 130–371 ms |
+| Khay: đủ hình cả trang khi chưa dựng sẵn | 485–904 ms | 98–278 ms |
+| Khay: dựng sẵn mọi nhóm sau khi mở | không có | 1,2 giây ở luồng nền |
+| Khay: click tab nhóm khi đã dựng sẵn, đủ hình | 485–904 ms | 3–6 ms |
+| Trong ứng dụng: click tab nhóm khi đã dựng sẵn, đủ hình | không đo riêng | 2–8 ms |
 | Khay: một lần cuộn, chậm nhất | 309 ms | 11 ms |
 | Trong ứng dụng: lần vẽ đầu | 565 ms | 21 ms |
-| Trong ứng dụng: đủ hình (kể cả trang kế) | 565 ms (một trang) | 620 ms, chia 38 lát ≤ 25 ms |
+| Trong ứng dụng: dựng sẵn mọi nhóm sau khi mở | không có | 1,6 giây, chia 104 lát ≤ 29 ms |
 | Trong ứng dụng: rê chuột (trung vị) | 33 ms | 2 ms |
 | Trong ứng dụng: một lần cuộn, chậm nhất | 336 ms | 4 ms |
 
 | Chế độ hỏng | Ảnh hưởng | S | O | D | RPN | Chặn |
 |---|---|---|---|---|---|---|
 | Kho ô đầy ⇒ dựng đi dựng lại | tốn CPU liên tục | 5 | 1 | 1 | 5 | `plan` cắt phần dựng trước theo trần; test biên |
-| Tốn RAM trong mỗi ứng dụng | máy yếu chậm | 4 | 1 | 2 | 8 | trần 4 MB/ứng dụng, 16 MB ở khay |
+| Tốn RAM trong mỗi ứng dụng | máy yếu chậm | 4 | 1 | 2 | 8 | trần 9 MB cho ứng dụng đã mở bảng, 16 MB ở khay |
 | Máy không có D2D/font màu | ô trống | 4 | 1 | 3 | 12 | ô "không dựng được" vẽ chữ thường; đường GDI giữ nguyên |
 | Đổi màn hình khác tỉ lệ | emoji nhoè | 3 | 1 | 2 | 6 | đổi DPI bỏ hết ô cũ; test |
 | Luồng nền sống mãi | giữ RAM khi đóng bảng | 2 | 1 | 2 | 4 | tự thoát sau 5 giây rảnh |

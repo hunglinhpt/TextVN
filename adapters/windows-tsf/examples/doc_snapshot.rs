@@ -525,6 +525,33 @@ mod win {
             popup.hide();
         }
 
+        // 2b) Bảng Emoji mở trong ứng dụng (Ctrl+Alt+E), nhóm 1 — kiểm bằng mắt, không dùng trong tài liệu.
+        {
+            let items = textvn_session::emoji::first_page_glyphs(40)
+                .remove(0)
+                .1
+                .iter()
+                .flat_map(|g| {
+                    textvn_win_tsf::emoji_picker::parse_emoji_tsv(&format!("{g}\tx\t1\n"))
+                })
+                .collect();
+            let picker = textvn_win_tsf::emoji_picker::EmojiPicker::new();
+            picker.show(Some((400, 300, 330)), items);
+            pump(3000);
+            let hwnd = unsafe {
+                windows::Win32::UI::WindowsAndMessaging::FindWindowW(
+                    w!("TextVNEmojiPickerWnd"),
+                    None,
+                )
+            };
+            ok &= save(
+                dir,
+                "emoji-picker",
+                vec![hwnd.ok().and_then(grab).map(|(r, p)| (r, p, false))],
+            );
+            picker.hide();
+        }
+
         // 3) Trợ lý ngữ pháp (mặc định "Chỉ gợi ý").
         {
             let sentence = "Hôm nay tôi chềt mệt vì họp họp cả ngày.";

@@ -49,6 +49,19 @@ impl EmojiSource for textvn_core::Engine {
     }
 }
 
+/// E210: glyph trang đầu (`cells` ô) của từng nhóm cố định, đúng thứ tự bảng hiện ra khi chọn nhóm đó — để bảng
+/// dựng sẵn hình trước khi người dùng click. Nhóm Gần đây đổi theo người dùng nên không có ở đây.
+#[must_use]
+pub fn first_page_glyphs(cells: usize) -> Vec<(u8, Vec<&'static str>)> {
+    let none = EmojiMru::default();
+    (1..CATEGORY_COUNT)
+        .map(|cat| {
+            let page = search_emojis("", cat, &none, cells);
+            (cat, page.iter().map(|e| e.glyph).collect())
+        })
+        .collect()
+}
+
 /// Số nhóm (0 = Gần đây/MRU, 1..=7 nhóm cố định của `emoji_catalog`).
 pub const CATEGORY_COUNT: u8 = 8;
 /// Một nấc con lăn chuột của Windows (`WHEEL_DELTA`).

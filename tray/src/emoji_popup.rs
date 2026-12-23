@@ -14,7 +14,7 @@
 // SF-7 (G22): máy trạng thái bộ chọn (nhóm, cuộn, chọn, MRU) là bản dùng chung của
 // `textvn-session`; tray chỉ vẽ + hit-test chuột + bơm glyph.
 use textvn_core::post::emoji_catalog::EmojiMru;
-use textvn_session::emoji::{EmojiPicker, PickerLayout};
+use textvn_session::emoji::{first_page_glyphs, EmojiPicker, PickerLayout};
 use textvn_win_ui::tiles::{TileKey, TileSpec};
 
 use crate::ui_strings_generated as ui;
@@ -155,7 +155,7 @@ impl TrayEmojiState {
     }
 
     /// E210 (EMO-01): ô emoji lần vẽ này cần: (đang thấy, dựng trước). Đang thấy = tab + lưới + chú thích; dựng
-    /// trước = 3 trang dưới, 1 trang trên.
+    /// trước = trang kế, trang đầu của mọi nhóm khác (click tab là có đủ hình), rồi các trang quanh đó.
     pub fn tile_keys(&self) -> (Vec<TileKey>, Vec<TileKey>) {
         let (cols, rows, _, _) = self.grid_geometry_pub();
         let page = cols * rows;
@@ -175,11 +175,33 @@ impl TrayEmojiState {
         if let Some(e) = self.detail_entry() {
             visible.push(TileKey::new(e.glyph, DETAIL_TILE));
         }
-        let ahead = slice(start + page, start + 4 * page)
+        let ahead = slice(start + page, start + 2 * page)
+            .chain(
+                first_pages()
+                    .iter()
+                    .filter(|(cat, _)| *cat != self.picker.category())
+                    .flat_map(|(_, keys)| keys.iter().cloned()),
+            )
+            .chain(slice(start + 2 * page, start + 4 * page))
             .chain(slice(start.saturating_sub(page), start))
             .collect();
         (visible, ahead)
     }
+}
+
+/// Ô trang đầu của từng nhóm (lưới + hình lớn ở dòng chú thích).
+fn first_pages() -> &'static [(u8, Vec<TileKey>)] {
+    static PAGES: std::sync::OnceLock<Vec<(u8, Vec<TileKey>)>> = std::sync::OnceLock::new();
+    PAGES.get_or_init(|| {
+        first_page_glyphs(BROWSER_COLS * BROWSER_ROWS)
+            .into_iter()
+            .map(|(cat, glyphs)| {
+                let detail = glyphs.first().map(|g| TileKey::new(g, DETAIL_TILE));
+                let grid = glyphs.iter().map(|g| TileKey::new(g, GRID_TILE));
+                (cat, grid.chain(detail).collect())
+            })
+            .collect()
+    })
 }
 
 /// Ô emoji của lưới (bằng `CELL_W - 4` × `CELL_H - 4`).
@@ -188,6 +210,8 @@ pub const GRID_TILE: TileSpec = TileSpec {
     w: CELL_W as u16 - 4,
     h: CELL_H as u16 - 4,
 };
+/// Trần bộ nhớ ô emoji: trang đầu của mọi nhóm + trang kế ở 200 %.
+pub const TILE_CACHE_BYTES: usize = 16 * 1024 * 1024;
 /// Biểu tượng tab nhóm.
 pub const TAB_TILE: TileSpec = TileSpec {
     font: 15,
@@ -376,8 +400,6 @@ mod win {
 
     /// Tin nội bộ: luồng nền vừa dựng xong ô emoji.
     const WM_TILES_READY: u32 = WM_APP + 0x21;
-    /// Trần bộ nhớ ô emoji (đủ ~5 trang ở 200 %).
-    const TILE_CACHE_BYTES: usize = 16 * 1024 * 1024;
 
     struct PopupSlot {
         hwnd: HWND,
@@ -1216,6 +1238,32 @@ mod win {
                     scroll[6], scroll[11], hover[10], hover[19]
                 );
             }
+            // Người dùng thật: mở bảng, chờ dựng nền xong, rồi click lần lượt từng tab (kho mới).
+            *p.tiles.borrow_mut() = TileCache::new(TILE_CACHE_BYTES);
+            p.state.open_browser();
+            let t = Instant::now();
+            paint(hwnd, hdc, &p);
+            loop {
+                let mut tiles = p.tiles.borrow_mut();
+                p.pool.collect(&p.d2d.as_ref().unwrap().rt, &mut tiles);
+                let (v, a) = p.state.tile_keys();
+                if tiles.plan(&v, &a).is_empty() {
+                    break;
+                }
+                drop(tiles);
+                std::thread::sleep(std::time::Duration::from_millis(2));
+            }
+            println!("tray dung san moi nhom {:.0} ms", ms(t));
+            for (cat, _) in CATEGORY_TABS.iter().skip(1) {
+                let t = Instant::now();
+                p.state.switch_category(*cat);
+                let missing = {
+                    let mut tiles = p.tiles.borrow_mut();
+                    tiles.plan(&p.state.tile_keys().0, &[]).len()
+                };
+                paint(hwnd, hdc, &p);
+                println!("tray click tab={cat} {:.2} ms, thieu {missing} o", ms(t));
+            }
             windows::Win32::Graphics::Gdi::ReleaseDC(Some(hwnd), hdc);
             let _ = windows::Win32::UI::WindowsAndMessaging::DestroyWindow(hwnd);
         }
@@ -1234,6 +1282,24 @@ pub fn toggle_tray_emoji_popup() {}
 mod tests {
     use super::*;
     use textvn_win_ui::tiles::TileCache;
+
+    /// E210: mở bảng là dựng sẵn trang đầu của mọi nhóm trong trần bộ nhớ ở 200 % ⇒ click tab không phải chờ;
+    /// trang đầu tính sẵn phải khớp đúng trang bộ chọn hiện ra.
+    #[test]
+    fn e210_dung_san_trang_dau_moi_nhom() {
+        let mut st = TrayEmojiState::default();
+        st.open_browser();
+        let mut cache: TileCache<u8> = TileCache::new(TILE_CACHE_BYTES);
+        cache.begin_frame(192);
+        let (visible, ahead) = st.tile_keys();
+        let planned = cache.plan(&visible, &ahead);
+        for (cat, _) in CATEGORY_TABS.iter().skip(1) {
+            st.switch_category(*cat);
+            let grid = st.tile_keys().0;
+            assert!(!grid.is_empty());
+            assert!(grid.iter().all(|k| planned.contains(k)), "nhóm {cat}");
+        }
+    }
 
     /// E158 (QA-107 #1) gate: Bảng Emoji của khay đo DPI tại con trỏ (màn hình sắp hiện) trước khi đặt kích
     /// thước — không theo màn hình cửa sổ đang đứng (hai màn hình khác tỉ lệ ⇒ khung to gấp đôi, nội dung một góc).

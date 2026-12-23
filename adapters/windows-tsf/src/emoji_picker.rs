@@ -46,6 +46,23 @@ pub const PAD_X: i32 = 10;
 pub const CELL_W: i32 = 39;
 pub const CELL_H: i32 = 42;
 pub const GRID_TOP: i32 = HEADER_HEIGHT + TABS_HEIGHT + 4;
+/// Ô trang đầu của từng nhóm.
+fn first_pages() -> &'static [(u8, Vec<TileKey>)] {
+    static PAGES: std::sync::OnceLock<Vec<(u8, Vec<TileKey>)>> = std::sync::OnceLock::new();
+    PAGES.get_or_init(|| {
+        textvn_session::emoji::first_page_glyphs(GRID_COLS * GRID_VISIBLE_ROWS)
+            .into_iter()
+            .map(|(cat, glyphs)| {
+                let keys = glyphs.iter().map(|g| TileKey::new(g, GRID_TILE)).collect();
+                (cat, keys)
+            })
+            .collect()
+    })
+}
+
+/// Trần bộ nhớ ô emoji của mỗi ứng dụng đã mở bảng: trang đầu của mọi nhóm + trang kế ở 200 %.
+pub const TILE_CACHE_BYTES: usize = 9 * 1024 * 1024;
+
 /// Ô emoji của lưới (bằng `CELL_W - 4` × `CELL_H - 4`).
 pub const GRID_TILE: TileSpec = TileSpec {
     font: 22,
@@ -178,7 +195,8 @@ impl EmojiPickerState {
         self.scroll_row = next as usize;
     }
 
-    /// E210 (EMO-01): ô emoji lần vẽ cần: (lưới đang thấy + tab, một trang dưới).
+    /// E210 (EMO-01): ô emoji lần vẽ cần: (lưới đang thấy + tab; dựng trước: một trang dưới, rồi trang đầu của mọi nhóm
+    /// khác — click tab là có đủ hình).
     pub fn tile_keys(&self) -> (Vec<TileKey>, Vec<TileKey>) {
         let page = GRID_COLS * GRID_VISIBLE_ROWS;
         let start = self.scroll_row * GRID_COLS;
@@ -196,7 +214,15 @@ impl EmojiPickerState {
                     .map(|(_, icon, _)| TileKey::new(icon, TAB_TILE)),
             )
             .collect();
-        (visible, slice(start + page).collect())
+        let ahead = slice(start + page)
+            .chain(
+                first_pages()
+                    .iter()
+                    .filter(|(cat, _)| *cat != self.category)
+                    .flat_map(|(_, keys)| keys.iter().cloned()),
+            )
+            .collect();
+        (visible, ahead)
     }
 
     pub fn switch_category(&mut self, cat: u8) {
@@ -468,8 +494,6 @@ pub(crate) mod win {
     const TIMER_TILES: usize = 0x7E1;
     /// Mỗi lát dựng tối đa chừng này rồi trả luồng cho ứng dụng.
     const TILE_SLICE: Duration = Duration::from_millis(12);
-    /// Trần bộ nhớ ô emoji trong MỖI ứng dụng.
-    const TILE_CACHE_BYTES: usize = 4 * 1024 * 1024;
 
     impl Inner {
         /// Ô còn thiếu của lần vẽ này (đang thấy trước, 1 trang dưới sau).
@@ -877,6 +901,25 @@ pub(crate) mod win {
                 slices.len(),
                 slices.iter().copied().fold(0.0, f64::max)
             );
+            for cat in 1..8u8 {
+                let t = Instant::now();
+                let items = textvn_session::emoji::first_page_glyphs(120)
+                    .remove(usize::from(cat) - 1)
+                    .1
+                    .iter()
+                    .map(|g| parse_emoji_tsv(&format!("{g}\tx\t1\n")).remove(0))
+                    .collect();
+                picker.inner.borrow_mut().state.switch_category(cat);
+                picker.inner.borrow_mut().state.set_items(items);
+                let missing = {
+                    let inner = picker.inner.borrow();
+                    let keys = inner.state.tile_keys().0;
+                    let n = inner.tiles.borrow_mut().plan(&keys, &[]).len();
+                    n
+                };
+                paint();
+                println!("tsf click tab={cat} {:.2} ms, thieu {missing} o", ms(t));
+            }
             for what in ["hover", "scroll"] {
                 let mut v = Vec::new();
                 for i in 0..20usize {
@@ -1238,6 +1281,30 @@ pub use win::{ClickEvent, EmojiPicker};
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// E210: mở bảng là dựng sẵn trang đầu của mọi nhóm trong trần bộ nhớ ở 200 % ⇒ click tab không phải chờ;
+    /// trang tính sẵn phải khớp trang engine trả về.
+    #[test]
+    fn e210_dung_san_trang_dau_moi_nhom() {
+        let engine = crate::EngineSession::new().expect("engine");
+        let mut st = EmojiPickerState::default();
+        st.open();
+        let mut cache: textvn_win_ui::tiles::TileCache<u8> =
+            textvn_win_ui::tiles::TileCache::new(TILE_CACHE_BYTES);
+        cache.begin_frame(192);
+        let (visible, ahead) = st.tile_keys();
+        let planned = cache.plan(&visible, &ahead);
+        for (cat, _, _) in CATEGORY_TABS.iter().skip(1) {
+            let page = engine.emoji_search("", *cat, 120);
+            assert!(!page.is_empty());
+            for e in page.iter().take(GRID_COLS * GRID_VISIBLE_ROWS) {
+                assert!(
+                    planned.contains(&TileKey::new(&e.glyph, GRID_TILE)),
+                    "nhóm {cat}"
+                );
+            }
+        }
+    }
 
     /// E158 (QA-107 #1) gate: mọi bảng nổi của bộ gõ đo DPI TẠI ĐIỂM NEO trước khi đặt kích thước — đo theo
     /// màn hình cửa sổ đang đứng làm bảng to/nhỏ gấp đôi trên hai màn hình khác tỉ lệ.

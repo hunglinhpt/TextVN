@@ -125,7 +125,7 @@
 | E207 | project-common-errors | `gate:scripts/test-linux-package.sh` |
 | E208 | project-common-errors | `gate:scripts/test-linux-package.sh` |
 | E209 | project-common-errors | `test:session/tests/hook_assist_pnb.rs::e209_p_mac_dinh_dung_go_1_giay_cau_loi_co_bang_va_sua_dung` · `test:session/tests/hook_assist_pnb.rs::e209_n_cau_da_doi_thi_khong_sua` · `gate:installer/windows/tests/test-typing.ps1` |
-| E210 | project-common-errors | `test:tray/src/emoji_popup.rs::e210_lan_ve_khong_dung_emoji` · `test:adapters/windows-ui/src/tiles.rs::e210_b_tran_dung_luong_khong_dung_di_dung_lai` · `test:session/tests/emoji_wheel_pnb.rs::e210_n_nac_nho_khong_nhay_hai_hang_moi_tin` |
+| E210 | project-common-errors | `test:tray/src/emoji_popup.rs::e210_lan_ve_khong_dung_emoji` · `test:tray/src/emoji_popup.rs::e210_dung_san_trang_dau_moi_nhom` · `test:adapters/windows-tsf/src/emoji_picker.rs::e210_dung_san_trang_dau_moi_nhom` · `test:adapters/windows-ui/src/tiles.rs::e210_b_tran_dung_luong_khong_dung_di_dung_lai` · `test:session/tests/emoji_wheel_pnb.rs::e210_n_nac_nho_khong_nhay_hai_hang_moi_tin` |
 | E211 | project-common-errors | `test:tray/tests/ui_snapshot_exit.rs::e211_mo_bang_emoji_roi_thoat_khong_sap` |
 | E183 | project-common-errors | `test:tray/src/ipc_server.rs::toggle_global_responds_with_authoritative_snapshot` · `test:adapters/linux-wayland-im/src/tray.rs::wl2_poll_state_ghi_doc_va_hap_thu` |
 | E170 | project-common-errors | `test:adapters/windows-tsf/src/compose.rs::e170_nhan_dien_o_chromium` · `test:adapters/windows-tsf/src/compose.rs::e170_quyet_dinh_hoan_enter_chromium_pnb` |
