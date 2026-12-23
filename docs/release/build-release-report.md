@@ -13,15 +13,16 @@
 
 > **R2-163 (2026-11-22, vòng audit CI parity):** `ci-macos.yml` có path filter nhưng thiếu `math/**` — trong khi `textvn-math` là dependency của `textvn-core` và được compile vào staticlib macOS (`ffi -> core -> math`), nên một commit sửa math-only (vd `2ddbd771`) KHÔNG kích hoạt ci-macos → gap parity 3 nền tảng. FCA: thêm `"math/**"` vào cả `push` lẫn `pull_request` paths của `ci-macos.yml` (YAML parse ok). Từ commit này, mọi sửa đổi ở `math/` đều chạy đủ gate macOS. Cùng vòng: ci-linux báo `unused dependency textvn-ipc` ở `textvn-cli` (chỉ dùng trong khối `cfg(windows)` của `doctor.rs`) → chuyển sang `[target.'cfg(windows)'.dependencies]`; quét lại cả 4 target (linux, windows-msvc x64, darwin arm64/x64) bằng `cargo +nightly check --workspace --all-targets` không còn warning manifest nào.
 
-## Bản 0.2.124 — gói Linux RISC-V 64-bit (2026-12-24)
+## Bản 0.2.124 — gói Linux RISC-V 64-bit · Ctrl+Alt+E ở ứng dụng cổ điển (E221) · bảng Trợ lý trong Notepad++ ở chế độ tương thích (E220) (2026-12-24)
 
 | Hạng mục | Bằng chứng |
 |---|---|
 | Nội dung | Tài sản mới `TextVN-0.2.124-linux-riscv64.tar.gz`. Rust biên dịch chéo trên x86_64 (Ubuntu 22.04, riscv64gc); IBus, Fcitx5, cửa sổ cài đặt GTK3 và GTK4 dựng trong container `ubuntu:22.04` riscv64 qua QEMU bằng đúng `build-linux-el8.sh` và `build-linux-compat.sh`. Một nguồn: `ci-riscv64.yml`, `release.yml` gọi lại. `tv_min_glibc` = 2.35 cho riscv64, 2.28 cho hai kiến trúc kia |
-| Audit G29 (5 góc nhìn) | **Nghiệp vụ:** cùng bộ tính năng với gói x86_64 và aarch64. **Kỹ thuật:** không sửa mã Rust, C hay C++ của bộ gõ. **UI/UX:** không đổi. **Hiệu năng:** chưa đo trên chip RISC-V thật; QEMU chỉ kiểm chức năng, test dùng ngân sách nới của bản debug. **Dream RSI:** KPI bằng 0.2.123. Người viết tự soát, chưa có review độc lập |
-| Gõ thử | Run 51364293866: Ubuntu 22.04, 24.04, Debian 13, openSUSE Tumbleweed (riscv64, QEMU 10.2) đều qua: cài cho tài khoản, cài cho cả máy, bản portable, IBus, Fcitx5, gỡ sạch. Lượt đầu openSUSE đỏ vì QEMU 8.2 thiếu `openat2` |
+| Audit G29 (5 góc nhìn) | **Nghiệp vụ:** cùng bộ tính năng với gói x86_64 và aarch64. **Kỹ thuật:** gói RISC-V không sửa mã bộ gõ; E220 chỉ bỏ qua sự kiện focus của danh sách nổi khi ô giữ bàn phím không đổi, mọi trường hợp khác vẫn dò ô mật khẩu; E221 dùng preserved key như Alt+1..3, trừ AltGr. **UI/UX:** không đổi hình. **Hiệu năng:** chưa đo trên chip RISC-V thật; QEMU chỉ kiểm chức năng, test dùng ngân sách nới của bản debug. **Dream RSI:** KPI bằng 0.2.123. Người viết tự soát, chưa có review độc lập |
+| Gõ thật trong Notepad++ 8.9.9.1 | Gói 0.2.123 (run 51384247309, 51384962183): bảng Trợ lý 8 kịch bản và Enter đạt; Ctrl+Alt+E không mở bảng ở Notepad và Notepad++, chế độ tương thích không hiện bảng Trợ lý. Mã sửa (run 51386305002, Windows Server 2022 và 2025): `EMO-TSF`, `HK-NPP` đạt hết. Còn thấy: Notepad mở ngay sau khi đăng ký bộ gõ đôi khi chưa nhận tiếng Việt (3/4 lượt thử nhanh, có từ gói 0.2.123); chưa rõ nguyên nhân, test chờ 3 giây sau khi đăng ký |
+| Gõ thử RISC-V | Run 51364293866: Ubuntu 22.04, 24.04, Debian 13, openSUSE Tumbleweed (riscv64, QEMU 10.2) đều qua: cài cho tài khoản, cài cho cả máy, bản portable, IBus, Fcitx5, gỡ sạch. Lượt đầu openSUSE đỏ vì QEMU 8.2 thiếu `openat2` |
 | Giới hạn | Chưa thử trên bo mạch RISC-V thật. PPA, COPR, OBS chưa có riscv64 |
-| KPI | KSR 12,5 % (VI 13,8 % · EN 9,9 %) · precision 40,1 % · Trợ lý recall 98,0 %, FP 0 · mã lỗi 366 (nợ 0) · rò rỉ eval 0 · `perf/quality/0.2.124.json` (cùng corpus đánh giá với 0.2.123) |
+| KPI | KSR 12,5 % (VI 13,8 % · EN 9,9 %) · precision 40,1 % · Trợ lý recall 98,0 %, FP 0 · mã lỗi 368 (nợ 0) · rò rỉ eval 0 · `perf/quality/0.2.124.json` (cùng corpus đánh giá với 0.2.123) |
 
 ## Bản 0.2.123 — bảng Trợ lý trên Windows: hiện khi dừng ngay sau chữ cuối, không tự tắt, sửa và hoàn tác được ở ứng dụng cổ điển (E212–E218) · Enter một lần là gửi tin trong Teams, Zalo, trình duyệt (E219) (2026-12-23)
 

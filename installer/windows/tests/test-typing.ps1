@@ -518,6 +518,9 @@ if ($Hook) {
 # Kich hoat profile TextVN cho phien (giong nguoi dung chon TextVN o thanh ngon ngu).
 & $cli register | Out-Host
 if ($LASTEXITCODE -ne 0) { throw "TextVN TSF registration failed ($LASTEXITCODE)" }
+# Windows ap ho so cho phien khong dong bo: Notepad mo ngay sau dang ky doi khi chua nap bo go (3/4 luot thu nhanh
+# 2026-12-23, ung dung mo sau deu dung).
+Start-Sleep -Seconds 3
 }
 # "Danh Ctrl + Shift cho TextVN" (installer mac dinh chon; ban portable: o trong Bang dieu
 # khien): phim tat doi bo cuc cua Windows khong con nuot Ctrl+Shift.
@@ -845,7 +848,7 @@ if (-not $Hook) {
 }
 
 # ---------------------------------------------------------------------------
-# EMO-TSF: Bang Emoji trong ung dung (Ctrl+Alt+E) - mui ten + Enter chon emoji, khong xuong dong, chu truoc con du.
+# EMO-TSF (E221): Bang Emoji trong ung dung (Ctrl+Alt+E) - mui ten + Enter chon emoji, khong xuong dong, chu truoc con du.
 if (-not $Hook) {
     foreach ($a in $apps) {
         Add-Content -Path $trace -Value "=== $($a.Name) EMO-TSF"
@@ -992,7 +995,7 @@ if (-not $Hook -and -not $OnlyNotepadPP) {
 # che do -Hook. Phan tich + DFMEA/DRBFM: docs/release/HOOK-0.2.118-DFMEA-DRBFM.md.
 # Moi ca co doi chung duong (positive) va ca bien; ca am (negative) chung minh hook KHONG can thiep.
 if ($Hook -and $NotepadPP) {
-    # NPP-01 o che do tuong thich: bang Tro ly va Bang Emoji cua khay trong Notepad++.
+    # NPP-01 o che do tuong thich (E220: danh sach goi y tu cua Notepad++ khong duoc lam mat cau dang giu): bang Tro ly va Bang Emoji cua khay trong Notepad++.
     $nppBad = U 't\u00f4i \u0111i \u0111i h\u1ecdc '
     foreach ($case in 'alt', 'esc', 'am', 'emoji') {
         $app = Open-App $npp.Name $npp.Exe

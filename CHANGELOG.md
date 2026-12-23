@@ -23,7 +23,7 @@ releases 0.2.96 and older keep their original technical format.*
 
 ## [0.2.124] — 2026-12-24
 
-Linux: TextVN có gói cho máy RISC-V 64-bit. Windows và macOS không đổi so với 0.2.123.
+Linux: TextVN có gói cho máy RISC-V 64-bit. Windows: Ctrl + Alt + E mở Bảng Emoji cả trong Notepad cũ và Notepad++.
 
 ### Mới
 
@@ -33,11 +33,16 @@ Linux: TextVN có gói cho máy RISC-V 64-bit. Windows và macOS không đổi s
 
 - Linux: tải nhầm gói trên máy RISC-V thì `./install.sh` ghi rõ tên gói `linux-riscv64` cần tải, thay vì khuyên dựng từ mã nguồn.
 
+### Sửa lỗi
+
+- Windows: **Ctrl + Alt + E** mở Bảng Emoji cả trong Notepad cũ, Notepad++ và các ứng dụng cổ điển khác. Trước đây phím này không có tác dụng ở đó, nên mũi tên và **Enter** bấm tiếp theo đi thẳng vào văn bản. **Ctrl + Alt + M** (đổi định dạng công thức) cũng được sửa. (E221, #455)
+- Windows, chế độ tương thích (tài khoản không cài được bộ gõ vào hệ thống): bảng gợi ý của Trợ lý hiện trong Notepad++ cả khi Notepad++ đang bật danh sách gợi ý từ của chính ứng dụng. (E220, #454)
+
 Chất lượng: tiết kiệm 12,5 % số phím, 40,1 % chữ mờ đúng, Trợ lý phát hiện 98,0 % lỗi mẫu và 0 báo nhầm — không chỉ số nào tụt.
 
 **English**
 
-Linux: TextVN has a package for 64-bit RISC-V machines. Windows and macOS are unchanged from 0.2.123.
+Linux: TextVN has a package for 64-bit RISC-V machines. Windows: Ctrl + Alt + E opens the Emoji panel in classic Notepad and Notepad++ too.
 
 ### New
 
@@ -46,6 +51,11 @@ Linux: TextVN has a package for 64-bit RISC-V machines. Windows and macOS are un
 ### Changed
 
 - Linux: if the wrong package is downloaded on a RISC-V machine, `./install.sh` now names the `linux-riscv64` package to get instead of suggesting a build from source.
+
+### Fixed
+
+- Windows: **Ctrl + Alt + E** opens the Emoji panel in classic Notepad, Notepad++ and other older apps too. The shortcut did nothing there before, so the arrow keys and **Enter** pressed next went straight into the text. **Ctrl + Alt + M** (change formula format) is fixed as well. (E221, #455)
+- Windows, compatibility mode (accounts that cannot install the input method system-wide): the Assistant panel appears in Notepad++ even while Notepad++ shows its own word list. (E220, #454)
 
 Quality: 12.5% of keystrokes saved, 40.1% of ghost text correct, the Assistant catches 98.0% of sample mistakes with 0 false alarms — no KPI regressed.
 
