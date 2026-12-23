@@ -13,15 +13,16 @@
 
 > **R2-163 (2026-11-22, vòng audit CI parity):** `ci-macos.yml` có path filter nhưng thiếu `math/**` — trong khi `textvn-math` là dependency của `textvn-core` và được compile vào staticlib macOS (`ffi -> core -> math`), nên một commit sửa math-only (vd `2ddbd771`) KHÔNG kích hoạt ci-macos → gap parity 3 nền tảng. FCA: thêm `"math/**"` vào cả `push` lẫn `pull_request` paths của `ci-macos.yml` (YAML parse ok). Từ commit này, mọi sửa đổi ở `math/` đều chạy đủ gate macOS. Cùng vòng: ci-linux báo `unused dependency textvn-ipc` ở `textvn-cli` (chỉ dùng trong khối `cfg(windows)` của `doctor.rs`) → chuyển sang `[target.'cfg(windows)'.dependencies]`; quét lại cả 4 target (linux, windows-msvc x64, darwin arm64/x64) bằng `cargo +nightly check --workspace --all-targets` không còn warning manifest nào.
 
-## Bản 0.2.123 — bảng Trợ lý trên Windows: hiện khi dừng ngay sau chữ cuối, không tự tắt, sửa và hoàn tác được ở ứng dụng cổ điển (E212–E218) (2026-12-23)
+## Bản 0.2.123 — bảng Trợ lý trên Windows: hiện khi dừng ngay sau chữ cuối, không tự tắt, sửa và hoàn tác được ở ứng dụng cổ điển (E212–E218) · Enter một lần là gửi tin trong Teams, Zalo, trình duyệt (E219) (2026-12-23)
 
 | Hạng mục | Bằng chứng |
 |---|---|
-| Nội dung | PR #449. Gốc chung: khi session thành đường gõ duy nhất (0.2.100–0.2.102), nhiều mối nối của bảng Trợ lý bị sót. E212 kiểm câu khi từ cuối còn đang soạn; E213, E216 mọi thao tác trên bảng đi qua `request_assist_action`; E214 mất foreground thoáng qua và phím trơ không đóng bảng; E215 vị trí bảng; E217 đọc và sửa chữ ở ứng dụng CUAS (`cuas::committed_before`, `cuas_replace_tail`); E218 Ctrl+Z giao cho session |
+| Nội dung | PR #449. Gốc chung: khi session thành đường gõ duy nhất (0.2.100–0.2.102), nhiều mối nối của bảng Trợ lý bị sót. E212 kiểm câu khi từ cuối còn đang soạn; E213, E216 mọi thao tác trên bảng đi qua `request_assist_action`; E214 mất foreground thoáng qua và phím trơ không đóng bảng; E215 vị trí bảng; E217 đọc và sửa chữ ở ứng dụng CUAS (`cuas::committed_before`, `cuas_replace_tail`); E218 Ctrl+Z giao cho session. E219: session chỉ nhận `\n` là Enter còn Windows đưa `\r`, nên phím Enter bị nuốt ở mọi ô Chromium; sửa ở `session/src/compose.rs`, và phím gõ trong 60 ms sau Enter được xử lý sau Enter (`replay.rs`) |
 | Audit G29 (5 góc nhìn) | **Nghiệp vụ:** Trợ lý mặc định bật phải hiện đúng lúc người dùng dừng tay. **Kỹ thuật:** bản sửa ở ứng dụng cổ điển đối chiếu chữ hai lần, lệch thì không sửa; Ctrl+Z chỉ bị nuốt khi hoàn tác thật. **UI/UX:** không đổi hình bảng, chỉ đổi lúc hiện, lúc tắt và vị trí. **Hiệu năng:** đọc ô nhập chỉ khi cần đối chiếu, không ở mỗi phím. **Dream RSI:** KPI bằng 0.2.122. Người viết tự soát, chưa có review độc lập |
 | Gõ phím thật trên CI | Windows Server 2022 và 2025, run 51270933669: 8 kịch bản `AS-TSF` ở Notepad, WordPad, ô nhập 64 bit và 32 bit PASS. Hai lần chạy trước đỏ và chỉ ra E217, Ctrl+Shift+G đổi nhầm Việt/Anh, phím trơ tắt bảng ở ứng dụng cổ điển; đã vá trước khi phát hành |
-| Giới hạn | Chưa có nhật ký từ máy của người báo. Notepad++ và WinForms đi cùng đường E217 nhưng chưa có ca gõ thật |
-| KPI | KSR 12,5 % (VI 13,8 % · EN 9,9 %) · precision 40,1 % · Trợ lý recall 98,0 %, FP 0 · mã lỗi 365 (nợ 0) · rò rỉ eval 0 · `perf/quality/0.2.123.json` (cùng corpus đánh giá với 0.2.122) |
+| Gõ thật trong Chromium | Bài `CH-TSF`: Edge và Chrome, ô contenteditable, CKEditor 5, ProseMirror. Mã cũ (run 51296326396): Enter ngay sau chữ đang soạn không gửi, hai dòng dính nhau hoặc gửi riêng dòng trên. Mã sửa: run 51299905273 trên Windows Server 2022 và 2025, mỗi máy 92 lượt đều PASS, gồm tin hai dòng và gõ tin tiếp ngay sau Enter |
+| Giới hạn | Chưa có nhật ký từ máy của người báo; chưa thử trong chính ứng dụng Teams và Zalo. Notepad++ và WinForms đi cùng đường E217 nhưng chưa có ca gõ thật |
+| KPI | KSR 12,5 % (VI 13,8 % · EN 9,9 %) · precision 40,1 % · Trợ lý recall 98,0 %, FP 0 · mã lỗi 366 (nợ 0) · rò rỉ eval 0 · `perf/quality/0.2.123.json` (cùng corpus đánh giá với 0.2.122) |
 
 ## Bản 0.2.122 — Trợ lý ở chế độ tương thích (E209) · Bảng Emoji nhanh và chọn bằng bàn phím (E210, EMO-03) · khay thoát sạch (E211) (2026-12-23)
 
