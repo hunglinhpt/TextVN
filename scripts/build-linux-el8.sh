@@ -17,9 +17,13 @@ echo "  gcc  : $(gcc --version | sed -n '1p')"
 echo "  ibus : $(pkg-config --modversion ibus-1.0)"
 echo "  gtk3 : $(pkg-config --modversion gtk+-3.0)"
 
-cargo build --release --locked -p textvn-ffi -p textvn-cli --manifest-path "$ROOT/Cargo.toml"
-
-FFI_DIR="$CARGO_TARGET_DIR/release"
+# RISC-V: Rust biên dịch chéo ở máy x86_64 (nhanh), container riscv64 chỉ dựng phần C/C++ và chạy thử.
+if [[ -n "${TEXTVN_PREBUILT_RUST_DIR:-}" ]]; then
+    FFI_DIR="$TEXTVN_PREBUILT_RUST_DIR"
+else
+    cargo build --release --locked -p textvn-ffi -p textvn-cli --manifest-path "$ROOT/Cargo.toml"
+    FFI_DIR="$CARGO_TARGET_DIR/release"
+fi
 for a in common ibus; do
     echo "== EL8 build + ctest linux-$a"
     cmake -S "$ROOT/adapters/linux-$a" -B "$BUILD/$a" \

@@ -1,0 +1,140 @@
+# Gói Linux RISC-V 64-bit (riscv64gc). GitHub không có máy riscv64: Rust biên dịch chéo trên x86_64, phần C/C++
+# dựng và chạy thử trong container riscv64 qua QEMU (chậm, nên chỉ kiểm chức năng, không đo hiệu năng).
+name: ci-riscv64
+
+on:
+  push:
+    branches: [main, "claude/project-thread-yemy5d"]
+  workflow_dispatch:
+
+env:
+  CARGO_NET_RETRY: "10"
+  CARGO_HTTP_TIMEOUT: "60"
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+  T: riscv64gc-unknown-linux-gnu
+  CARGO_TARGET_RISCV64GC_UNKNOWN_LINUX_GNU_LINKER: riscv64-linux-gnu-gcc
+  CARGO_TARGET_RISCV64GC_UNKNOWN_LINUX_GNU_RUNNER: qemu-riscv64-static -L /usr/riscv64-linux-gnu
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-riscv64-${{ github.ref }}-${{ github.event_name == 'pull_request' && 'pr' || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  rust:
+    name: RISC-V Rust (biên dịch chéo, test qua QEMU)
+    runs-on: ubuntu-22.04 # glibc 2.35 của bộ biên dịch chéo = mốc thấp nhất của gói riscv64
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@686976e191b89faba57d3206551f0f330d8cb249 # stable
+        with:
+          targets: riscv64gc-unknown-linux-gnu
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+      - name: Cài trình biên dịch chéo + QEMU
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources # E182: nguon MS cua runner 403 lam apt update do
+          sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update -q
+          sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y --no-install-recommends gcc-riscv64-linux-gnu libc6-dev-riscv64-cross qemu-user-static file
+      - name: Dựng lõi và dòng lệnh
+        run: |
+          cargo build --release --locked --target "$T" -p textvn-ffi -p textvn-cli
+          mkdir -p out && cp "target/$T/release/libtextvn_ffi.a" "target/$T/release/textvn-cli" out/
+          file out/textvn-cli | tee /dev/stderr | grep -q 'UCB RISC-V'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: riscv64-rust
+          path: out/*
+          if-no-files-found: error
+      - name: Test lõi gõ trên riscv64 (QEMU)
+        run: cargo test --release --locked --no-fail-fast --target "$T" -p textvn-core -p textvn-config -p textvn-math -p textvn-session -p textvn-ffi
+      - name: Bộ gõ thử corpus trên riscv64 (QEMU)
+        run: |
+          cargo run --release --locked --target "$T" -q -p textvn-cli -- replay corpus/shared --adapter linux
+
+  package:
+    name: RISC-V gói Linux (IBus, Fcitx5, GTK3, GTK4)
+    needs: rust
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@686976e191b89faba57d3206551f0f330d8cb249 # stable
+      - uses: actions/download-artifact@v4
+        with:
+          name: riscv64-rust
+          path: target/riscv64-rust
+      - name: QEMU cho container riscv64
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources # E182: nguon MS cua runner 403 lam apt update do
+          sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update -q
+          sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y --no-install-recommends qemu-user-static binfmt-support
+          chmod +x target/riscv64-rust/textvn-cli
+      - name: Dựng IBus, Fcitx5, cửa sổ cài đặt trong Ubuntu 22.04 riscv64 + gõ thử IBus
+        run: |
+          bash scripts/docker-pull-retry.sh ubuntu:22.04 linux/riscv64  # E195
+          docker run --rm --platform linux/riscv64 -v "$PWD:/src" -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" \
+            ubuntu:22.04 bash -euo pipefail -c '
+              test "$(uname -m)" = riscv64
+              export DEBIAN_FRONTEND=noninteractive
+              apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update -qq
+              apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y -qq --no-install-recommends \
+                build-essential cmake pkg-config libibus-1.0-dev libgtk-3-dev libgtk-4-dev ibus dbus dbus-x11 procps gawk dconf-cli xkb-data \
+                libfcitx5core-dev libfcitx5utils-dev fcitx5-modules-dev libdbus-1-dev >/dev/null
+              groupadd -f -g "$HOST_GID" builder || true
+              useradd -m -u "$HOST_UID" -g "$HOST_GID" -o builder
+              su -s /bin/bash builder -c "
+                export LC_ALL=C.UTF-8 LANG=C.UTF-8 TEXTVN_PREBUILT_RUST_DIR=/src/target/riscv64-rust
+                CARGO_TARGET_DIR=/tmp/compat bash /src/scripts/build-linux-compat.sh /src/target/riscv64-compat
+                CARGO_TARGET_DIR=/tmp/base bash /src/scripts/build-linux-el8.sh /src/target/riscv64-base
+              "
+            '
+      - name: Đóng gói
+        run: |
+          scripts/build-linux.sh --skip-tests --arch riscv64 --el8-dir target/riscv64-base --compat-dir target/riscv64-compat
+          mkdir -p e2e-helpers
+          cp target/riscv64-base/ibus/e2e_ibus target/riscv64-compat/fcitx5/e2e_fcitx5 e2e-helpers/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: riscv64-package
+          path: |
+            dist/TextVN-*-linux-riscv64.tar.gz
+            e2e-helpers/*
+          if-no-files-found: error
+
+  distro:
+    name: RISC-V E2E (${{ matrix.tag }})
+    needs: package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { tag: ubuntu-22-04, image: "ubuntu:22.04" }
+          - { tag: ubuntu-24-04, image: "ubuntu:24.04" }
+          - { tag: debian-13, image: "debian:13" }
+          - { tag: opensuse-tumbleweed, image: "opensuse/tumbleweed" }
+    env:
+      DOCKER_DEFAULT_PLATFORM: linux/riscv64
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: riscv64-package
+      - name: QEMU cho container riscv64
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources # E182: nguon MS cua runner 403 lam apt update do
+          sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update -q
+          sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y --no-install-recommends qemu-user-static binfmt-support
+      - name: Cài, gõ thử, gỡ gói trên ${{ matrix.tag }}
+        run: bash scripts/run-distro-container.sh "${{ matrix.image }}" "${{ matrix.tag }}" matrix "$(ls dist/TextVN-*-linux-riscv64.tar.gz)" e2e-helpers riscv64

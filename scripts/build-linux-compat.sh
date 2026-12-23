@@ -19,9 +19,13 @@ echo "  g++   : $(g++ --version | sed -n '1p')"
 echo "  gtk4  : $(pkg-config --modversion gtk4)"
 echo "  fcitx5: $(pkg-config --modversion Fcitx5Core)"
 
-cargo build --release --locked -p textvn-ffi --manifest-path "$ROOT/Cargo.toml"
-
-FFI_DIR="$CARGO_TARGET_DIR/release"
+# RISC-V: Rust biên dịch chéo ở máy x86_64 (nhanh), container riscv64 chỉ dựng phần C/C++ và chạy thử.
+if [[ -n "${TEXTVN_PREBUILT_RUST_DIR:-}" ]]; then
+    FFI_DIR="$TEXTVN_PREBUILT_RUST_DIR"
+else
+    cargo build --release --locked -p textvn-ffi --manifest-path "$ROOT/Cargo.toml"
+    FFI_DIR="$CARGO_TARGET_DIR/release"
+fi
 echo "== compat build + ctest linux-settings (GTK4)"
 cmake -S "$ROOT/adapters/linux-settings" -B "$BUILD/settings-gtk4" \
     -DCMAKE_BUILD_TYPE=Release \
