@@ -822,20 +822,40 @@ if (-not $Hook) {
         @{ Name = 'chrome'; Exe = "$env:ProgramFiles\Google\Chrome\Application\chrome.exe" }
     ) | Where-Object { Test-Path $_.Exe }
     if (-not $browsers) { Write-Host 'CH-TSF: SKIP - may khong co Edge/Chrome' }
+    $cdnDown = $false
     foreach ($b in $browsers) {
         # Mot ho so tam cho moi trinh duyet: chi lan mo dau phai khoi tao (cham, de roi phim dau).
-        $userData = Join-Path $env:TEMP ('tv-chat-' + [guid]::NewGuid().ToString('N'))
+        $profileBase = Join-Path $env:TEMP ('tv-chat-' + [guid]::NewGuid().ToString('N'))
+        $userData = $profileBase
         $settleMs = 4000
         foreach ($full in $chatCases) {
             $kind, $case = $full -split '/'
+            if ($cdnDown -and $kind -in 'ck', 'pm') { continue }
             $page = if ($kind -eq 'plain') { $pages.plain } else { "$($pages.diag)#$($kind -replace '2$', '')" }
             Add-Content -Path $trace -Value "=== $($b.Name) CH-TSF $full"
-            Start-Process $b.Exe -ArgumentList "--user-data-dir=`"$userData`"", '--no-first-run', '--no-default-browser-check', '--disable-session-crashed-bubble', '--do-not-de-elevate', "--app=$page" | Out-Null
             $proc = $null
-            for ($i = 0; $i -lt 60 -and -not $proc; $i++) {
-                Start-Sleep -Milliseconds 500
-                $proc = Get-Process -Name $b.Name -ErrorAction SilentlyContinue |
-                    Where-Object { $_.MainWindowTitle -like 'TVCHAT sent=*' } | Select-Object -First 1
+            # Trinh duyet doi khi thoat ngay khi vua mo (tien trinh cu cua ho so chua dong han): mo lai voi ho so moi.
+            for ($try = 0; $try -lt 3 -and -not $proc; $try++) {
+                if ($try -gt 0) {
+                    Write-Host "CH-TSF ${full}: mo lai trinh duyet (lan $($try + 1))"
+                    $userData = $profileBase + '-' + ($full -replace '/', '-') + "-$try"
+                    $settleMs = 4000
+                }
+                Start-Process $b.Exe -ArgumentList "--user-data-dir=`"$userData`"", '--no-first-run', '--no-default-browser-check', '--disable-session-crashed-bubble', '--do-not-de-elevate', "--app=$page" | Out-Null
+                for ($i = 0; $i -lt 60 -and -not $proc; $i++) {
+                    Start-Sleep -Milliseconds 500
+                    $proc = Get-Process -Name $b.Name -ErrorAction SilentlyContinue |
+                        Where-Object { $_.MainWindowTitle -like 'TVCHAT sent=*' } | Select-Object -First 1
+                }
+                $loading = Get-Process -Name $b.Name -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -like 'TVCHAT loading*' }
+                if ($loading) { break }
+            }
+            if (-not $proc -and $loading) {
+                # Trang mo duoc nhung khong tai duoc trinh soan thao tu CDN: mang, khong phai loi go. plain/* van chan loi.
+                Write-Host "SKIP [$($b.Name)] CH-TSF $full :: khong tai duoc trinh soan thao"
+                $loading | Stop-Process -Force -ErrorAction SilentlyContinue
+                $cdnDown = $true
+                continue
             }
             if (-not $proc) {
                 $seen = Get-Process -Name $b.Name -ErrorAction SilentlyContinue | ForEach-Object { "[$($_.MainWindowTitle)]" } | Select-Object -Unique
@@ -895,7 +915,7 @@ if (-not $Hook) {
             Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
             Start-Sleep -Milliseconds 500
         }
-        Remove-Item -LiteralPath $userData -Recurse -Force -ErrorAction SilentlyContinue
+        Remove-Item -Path "$profileBase*" -Recurse -Force -ErrorAction SilentlyContinue
     }
 }
 
