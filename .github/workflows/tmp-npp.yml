@@ -1,0 +1,33 @@
+name: tmp-npp
+on:
+  push:
+    branches: ["claude/project-thread-yemy5d"]
+    paths: [".github/workflows/tmp-npp.yml", "installer/windows/tests/test-typing.ps1"]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  npp:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025]
+        mode: [tsf, hook]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - name: Go that trong Notepad++ (goi 0.2.123 cua luot chay thu phat hanh)
+        shell: powershell
+        env: { GH_TOKEN: "${{ github.token }}", MODE: "${{ matrix.mode }}" }
+        run: |
+          gh run download 51346864078 -R $env:GITHUB_REPOSITORY -n release-windows -D rel
+          $zip = Get-ChildItem rel -Recurse -Filter 'TextVN-portable-*.zip' | Where-Object { $_.Name -notmatch 'arm64' } | Select-Object -First 1
+          Write-Host $zip.Name (Get-FileHash $zip.FullName).Hash
+          $dir = Join-Path $env:RUNNER_TEMP 'tv'; Expand-Archive $zip.FullName $dir
+          $npp = & scripts\get-notepadpp.ps1 -Out (Join-Path $env:RUNNER_TEMP 'nppdl')
+          $a = @('-NoProfile','-ExecutionPolicy','Bypass','-File','installer\windows\tests\test-typing.ps1','-Dir',$dir,'-NotepadPP',$npp,'-OnlyNotepadPP')
+          if ($env:MODE -eq 'hook') { $a += '-Hook' }
+          powershell @a
+          exit $LASTEXITCODE
