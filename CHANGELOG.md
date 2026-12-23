@@ -23,7 +23,7 @@ releases 0.2.96 and older keep their original technical format.*
 
 ## [0.2.124] — 2026-12-24
 
-Linux: TextVN có gói cho máy RISC-V 64-bit. Windows: Ctrl + Alt + E mở Bảng Emoji cả trong Notepad cũ và Notepad++.
+Linux: TextVN có gói cho máy RISC-V 64-bit. Trợ lý: bảng gợi ý không còn lúc hiện lúc không khi đang gõ câu dài. Windows: Ctrl + Alt + E mở Bảng Emoji cả trong Notepad cũ và Notepad++.
 
 ### Mới
 
@@ -35,6 +35,7 @@ Linux: TextVN có gói cho máy RISC-V 64-bit. Windows: Ctrl + Alt + E mở Bả
 
 ### Sửa lỗi
 
+- Bảng gợi ý của Trợ lý không còn lúc hiện lúc không, và chữ đầu dòng sau **Enter** không còn lúc tự viết hoa lúc không. Trước đây mỗi lần tự học lưu từ mới, bộ gõ quên phần câu vừa gõ nên không thấy lỗi trong đó. Lỗi có ở cả Windows, macOS và Linux. (E222, #456)
 - Windows: **Ctrl + Alt + E** mở Bảng Emoji cả trong Notepad cũ, Notepad++ và các ứng dụng cổ điển khác. Trước đây phím này không có tác dụng ở đó, nên mũi tên và **Enter** bấm tiếp theo đi thẳng vào văn bản. **Ctrl + Alt + M** (đổi định dạng công thức) cũng được sửa. (E221, #455)
 - Windows, chế độ tương thích (tài khoản không cài được bộ gõ vào hệ thống): bảng gợi ý của Trợ lý hiện trong Notepad++ cả khi Notepad++ đang bật danh sách gợi ý từ của chính ứng dụng. (E220, #454)
 
@@ -42,7 +43,7 @@ Chất lượng: tiết kiệm 12,5 % số phím, 40,1 % chữ mờ đúng, Tr�
 
 **English**
 
-Linux: TextVN has a package for 64-bit RISC-V machines. Windows: Ctrl + Alt + E opens the Emoji panel in classic Notepad and Notepad++ too.
+Linux: TextVN has a package for 64-bit RISC-V machines. Assistant: the panel no longer goes missing now and then in longer sentences. Windows: Ctrl + Alt + E opens the Emoji panel in classic Notepad and Notepad++ too.
 
 ### New
 
@@ -54,6 +55,7 @@ Linux: TextVN has a package for 64-bit RISC-V machines. Windows: Ctrl + Alt + E 
 
 ### Fixed
 
+- The Assistant panel no longer goes missing now and then, and automatic capitals after **Enter** no longer come and go. Until now, each time self-learning saved a new word, the input method forgot the part of the sentence already typed and could not see mistakes in it. This affected Windows, macOS and Linux. (E222, #456)
 - Windows: **Ctrl + Alt + E** opens the Emoji panel in classic Notepad, Notepad++ and other older apps too. The shortcut did nothing there before, so the arrow keys and **Enter** pressed next went straight into the text. **Ctrl + Alt + M** (change formula format) is fixed as well. (E221, #455)
 - Windows, compatibility mode (accounts that cannot install the input method system-wide): the Assistant panel appears in Notepad++ even while Notepad++ shows its own word list. (E220, #454)
 

@@ -148,6 +148,7 @@
 | E22 | project-common-errors | `gate:.github/workflows/store-publish.yml` |
 | E220 | project-common-errors | `test:session/src/hook_rules.rs::e220_danh_sach_goi_y_noi_khong_phai_doi_o` · `gate:installer/windows/tests/test-typing.ps1` |
 | E221 | project-common-errors | `gate:installer/windows/tests/test-typing.ps1` |
+| E222 | project-common-errors | `test:session/tests/e222_reload_keeps_sentence_pnb.rs::e222_nap_lai_giua_cau_bang_tro_ly_van_hien` · `test:session/tests/e222_reload_keeps_sentence_pnb.rs::e222_nap_lai_sau_enter_chu_dau_dong_van_viet_hoa` · `test:session/tests/e222_reload_keeps_sentence_pnb.rs::e222_am_nap_lai_khong_tao_loi_hay_chu_hoa_moi` · `gate:installer/windows/tests/test-typing.ps1` |
 | E23 | project-common-errors | `test:adapters/macos-imk/Tests/IMKLibTests/SessionCutoverTests.swift::testCtrlSpaceFixThroughSession` · `test:adapters/macos-imk/Tests/IMKLibTests/SessionCutoverTests.swift::testSessionMode2AutoFixAndKillSwitch` · `test:session/tests/inline_autofix.rs::sf20_linux_d12_khong_khop_hoac_khong_do_duoc_thi_khong_sua` |
 | E24 | project-common-errors | `file:adapters/linux-fcitx5/tests/test_delete_surrounding.cpp` |
 | E25 | project-common-errors | `file:adapters/linux-fcitx5/tests/test_surrounding_match.cpp` |
