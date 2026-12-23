@@ -340,7 +340,7 @@ mod hook_app {
         unsafe {
             while GetMessageW(&mut msg, None, 0, 0).as_bool() {
                 if msg.hwnd.is_invalid() && msg.message == assist_ui::WM_ASSIST_APPLY {
-                    apply_assist(assist_ui::Pick::decode(msg.wParam.0), msg.lParam.0 != 0);
+                    begin_apply(assist_ui::Pick::decode(msg.wParam.0), msg.lParam.0 != 0);
                     continue;
                 }
                 let _ = TranslateMessage(&msg);
@@ -775,21 +775,74 @@ mod hook_app {
         }]);
     }
 
+    thread_local! {
+        /// Gợi ý đang chờ phím bổ trợ nhả hẳn: (gợi ý, chọn bằng chuột, id timer, số lần còn thử).
+        static APPLY_WAIT: std::cell::Cell<Option<(assist_ui::Pick, bool, usize, u32)>> =
+            const { std::cell::Cell::new(None) };
+    }
+    const APPLY_WAIT_TICK_MS: u32 = 10;
+    /// Trần chờ ≈ 0,5 giây (timer Windows ~15 ms một nhịp).
+    const APPLY_WAIT_TICKS: u32 = 32;
+
+    /// Callback `WH_KEYBOARD_LL` chạy TRƯỚC khi Windows cập nhật trạng thái phím: tin "Alt đã nhả" tới đây có thể
+    /// sớm hơn chính trạng thái nhả. Còn Ctrl/Alt/Win thì Backspace thành Alt+Backspace ⇒ chờ, không bỏ cuộc.
+    fn modifiers_held() -> bool {
+        const CTRL_ALT_WIN: u32 = 0x2 | 0x4 | 0x8;
+        get_active_modifiers() & CTRL_ALT_WIN != 0
+    }
+
+    fn cancel_apply_wait() {
+        if let Some((_, _, id, _)) = APPLY_WAIT.take() {
+            // SAFETY: timer do chính luồng này đặt.
+            let _ = unsafe { KillTimer(None, id) };
+        }
+    }
+
+    fn begin_apply(pick: assist_ui::Pick, by_click: bool) {
+        cancel_apply_wait();
+        if !modifiers_held() {
+            apply_assist(pick, by_click);
+            return;
+        }
+        // SAFETY: timer luồng, gọi `apply_wait_proc` qua vòng lặp tin của luồng này.
+        let id = unsafe { SetTimer(None, 0, APPLY_WAIT_TICK_MS, Some(apply_wait_proc)) };
+        if id != 0 {
+            APPLY_WAIT.set(Some((pick, by_click, id, APPLY_WAIT_TICKS)));
+        }
+    }
+
+    unsafe extern "system" fn apply_wait_proc(_hwnd: HWND, _msg: u32, _id: usize, _time: u32) {
+        let Some((pick, by_click, id, left)) = APPLY_WAIT.get() else {
+            return;
+        };
+        if modifiers_held() {
+            if left == 0 {
+                cancel_apply_wait();
+                e2e_diag!("assist apply: modifiers held");
+            } else {
+                APPLY_WAIT.set(Some((pick, by_click, id, left - 1)));
+            }
+            return;
+        }
+        cancel_apply_wait();
+        apply_assist(pick, by_click);
+    }
+
     /// HK-11: áp gợi ý đã chọn. Chạy ở vòng lặp tin của luồng hook (chủ engine), không trong callback phím.
     fn apply_assist(pick: assist_ui::Pick, by_click: bool) {
-        const CTRL_ALT_WIN: u32 = 0x2 | 0x4 | 0x8;
         HOOK_CTX.with(|cell| {
             let Ok(mut borrow) = cell.try_borrow_mut() else {
                 return;
             };
             let Some(ctx) = borrow.as_mut() else { return };
             let steps = (|| {
-                if get_active_modifiers() & CTRL_ALT_WIN != 0 || !ctx.inject_allowed {
+                if modifiers_held() || !ctx.inject_allowed {
                     return None;
                 }
                 // SAFETY: chỉ đọc cửa sổ foreground.
                 let fg = unsafe { GetForegroundWindow() };
                 if fg != ctx.current_hwnd {
+                    e2e_diag!("assist apply: window changed");
                     return None;
                 }
                 let fix = assist_ui::plan(

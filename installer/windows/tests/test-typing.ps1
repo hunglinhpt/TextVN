@@ -917,14 +917,15 @@ if ($Hook) {
     Record ($open -and $got -ceq $joy) 'EMO-03 mui ten + Enter -> chen dung emoji, khong xuong dong' "open=$open got [$(Codes $got)]"
     Record (Wait-Emoji $false) 'EMO-03 chon xong bang dong' 'bang van mo'
     Clear-Verified $app
-    # Am: mo bang roi go chu tiep -> phim la cua ung dung, Enter khong chen emoji.
+    # Am: mo bang roi go chu tiep -> phim la cua ung dung, Enter khong chen emoji. So khong ke hoa/thuong:
+    # Enter xuong dong that nen 'c' dau dong duoc tu viet hoa (mac dinh bat).
     Press-EmojiKey
     $open = Wait-Emoji $true
     [TvKeys]::Type('b')
     [TvKeys]::Tap(0x27); [TvKeys]::Tap(0x0D); [TvKeys]::Type('c')
     Start-Sleep -Milliseconds 400
     $got = [TvKeys]::Text($app.Edit)
-    Record ($open -and ($got -replace '\s', '') -ceq 'bc') 'EMO-03 am: dang go chu thi Enter khong chen emoji' "open=$open got [$(Codes $got)]"
+    Record ($open -and ($got -replace '\s', '') -ieq 'bc') 'EMO-03 am: dang go chu thi Enter khong chen emoji' "open=$open got [$(Codes $got)]"
     Press-EmojiKey
     [void](Wait-Emoji $false)
     Close-Editor $app
@@ -985,7 +986,7 @@ if ($Hook) {
 if ($script:fail -gt 0) {
     if ($Hook -and (Test-Path $hookDiag)) {
         Write-Host '--- textvn-hook E2E diag (chi trang thai/ly do, khong ma phim - G8)'
-        Get-Content $hookDiag | Where-Object { $_ -match 'ipc|start' } | Out-Host
+        Get-Content $hookDiag | Where-Object { $_ -match 'ipc|start|assist' } | Out-Host
         Write-Host '--- textvn-hook E2E diag (duoi)'
         Get-Content $hookDiag | Select-Object -Last 80 | Out-Host
     }

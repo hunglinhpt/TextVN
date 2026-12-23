@@ -475,6 +475,34 @@ mod tests {
         ));
     }
 
+    /// E209: bấm Alt (để chọn Alt+1..3) không được làm mất câu đang có trong engine — mất là sửa bị từ chối.
+    #[test]
+    fn e209_phim_alt_khong_lam_mat_cau() {
+        let mut engine = HookEngine::new().unwrap();
+        let mut state = HookState::new("notepad.exe", 0, HookMode::Always, Duration::ZERO);
+        ready(&mut state);
+        let mut out = empty_result();
+        for c in "toi di di hoc ".chars() {
+            let ev = KeyEvent {
+                key_down: true,
+                vk: c.to_ascii_uppercase() as u32,
+                ch: c as u32,
+                ..Default::default()
+            };
+            engine.process(&state, ev, None, &mut out);
+        }
+        let before = engine.sentence_tail();
+        assert!(!before.is_empty());
+        for vk in [0x12, 0xA4, 0xA5, 0x10, 0x11] {
+            let ev = KeyEvent {
+                key_down: true,
+                vk,
+                ..Default::default()
+            };
+            engine.process(&state, ev, None, &mut out);
+            assert_eq!(engine.sentence_tail(), before, "vk {vk:#x}");
+        }
+    }
     #[test]
     fn auto_only_processes_hook_owned_nonsecure_focus() {
         let db = hook_db();

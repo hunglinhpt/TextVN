@@ -27,6 +27,7 @@ giữ đều chưa đổi.
 | Sửa khi con trỏ đã ở chỗ khác | xoá nhầm chữ | 9 | 1 | 2 | 18 | so cửa sổ + `CARET_SEQ` + câu; E2E click chỗ khác |
 | Xoá thiếu vì trần 64 của phép thay một từ | câu hỏng | 8 | 1 | 1 | 8 | `plan_fix_injection` không cắt, quá trần thì không sửa; test biên |
 | Alt còn giữ khi gửi Backspace | app hiểu là Alt+Backspace (hoàn tác) | 7 | 1 | 2 | 14 | đợi nhả Alt; có phím Ctrl/Alt/Win đang giữ thì không sửa |
+| Windows chưa ghi nhận Alt đã nhả khi tin "đã nhả" tới | bấm Alt+1 bảng đóng mà không sửa (CI bắt được trước khi phát hành) | 6 | 5 | 1 | 30 | chờ trạng thái phím thật, mỗi nhịp ~15 ms, trần ~0,5 giây; E2E `HK-11 Alt+1` |
 | Nhả Alt mở thanh menu của app | mất focus ô gõ | 5 | 1 | 3 | 15 | gửi phím không gán 0xE8 giữa Alt xuống và lên |
 | Phím gõ bị chậm vì kiểm câu | Windows gỡ hook | 7 | 1 | 3 | 21 | kiểm + vẽ ở luồng khác; ngân sách 2 ms giữ nguyên |
 | Bảng hiện ở ô mật khẩu | lộ chữ | 9 | 1 | 1 | 9 | câu chỉ lấy từ phím đã qua cổng UIA không mật khẩu; E2E |
