@@ -30,6 +30,7 @@ on:
       - 'ipc/**'
       - 'math/**'
       - 'session/**'
+      - 'adapters/windows-ui/**'
       - 'strategy/**'
   pull_request:
     paths:
@@ -47,6 +48,7 @@ on:
       - 'ipc/**'
       - 'math/**'
       - 'session/**'
+      - 'adapters/windows-ui/**'
       - 'strategy/**'
   workflow_dispatch:
 
