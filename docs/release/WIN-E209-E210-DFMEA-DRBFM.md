@@ -84,3 +84,19 @@ của `--ui-snapshot`. **1 How.** Test chạy tiến trình thật và kiểm m�
 |---|---|---|---|---|---|---|
 | Bảng khác thêm đối tượng COM vào `thread_local` | sập lúc thoát | 4 | 2 | 2 | 16 | test chụp mọi cửa sổ rồi kiểm mã thoát |
 | Phím tắt mở bảng đến giữa lúc dọn | mở lại bảng | 2 | 1 | 4 | 8 | dọn sau khi vòng lặp tin đã dừng |
+
+## 4. EMO-03 — chọn emoji bằng bàn phím ở bảng của khay
+
+**Nghiệp vụ bắt buộc.** Chọn emoji không cần chuột ở mọi bảng trên Windows. Bảng trong ứng dụng và danh sách khi gõ `:` đã có
+sẵn; bảng của khay (mở từ menu, từ dòng 🔍, hoặc `Ctrl+Alt+E` ở chế độ tương thích) nay cũng nhận phím. Bảng không nhận focus
+nên phím đi qua bộ dò toàn cục có sẵn của khay. Luật thuần: `session/src/emoji_keys.rs`.
+
+| Chế độ hỏng | Ảnh hưởng | S | O | D | RPN | Chặn |
+|---|---|---|---|---|---|---|
+| Enter gửi tin bị hiểu là chèn emoji | gửi nhầm | 7 | 1 | 1 | 7 | Enter chỉ chèn sau khi đã di chuyển lựa chọn; gõ chữ thì nhả bàn phím; test N + E2E |
+| Giữ Enter: phím lặp lọt xuống ứng dụng | xuống dòng/gửi tin | 6 | 1 | 1 | 6 | giữ tới khi nhả phím; test |
+| Bảng để mở, mũi tên trong ứng dụng bị giữ | con trỏ không chạy | 5 | 2 | 2 | 20 | gõ chữ, tổ hợp phím, click ngoài, đổi cửa sổ đều nhả; `Esc` đóng |
+| Bộ dò phím không cài được | không dùng được phím | 3 | 1 | 3 | 9 | chuột vẫn chạy như cũ |
+
+**DRBFM.** Bộ dò của khay trước đây chỉ quan sát; nay giữ tối đa 7 phím và chỉ khi bảng mở. Khi bảng đóng, mọi phím đi qua như cũ
+(test biên). Không ghi phím ra log (G8).

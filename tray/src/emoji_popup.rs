@@ -14,7 +14,9 @@
 // SF-7 (G22): máy trạng thái bộ chọn (nhóm, cuộn, chọn, MRU) là bản dùng chung của
 // `textvn-session`; tray chỉ vẽ + hit-test chuột + bơm glyph.
 use textvn_core::post::emoji_catalog::EmojiMru;
-use textvn_session::emoji::{first_page_glyphs, EmojiPicker, PickerLayout};
+use textvn_session::emoji::{
+    first_page_glyphs, EmojiPicker, PickerKey, PickerLayout, PickerOutcome,
+};
 use textvn_win_ui::tiles::{TileKey, TileSpec};
 
 use crate::ui_strings_generated as ui;
@@ -69,6 +71,8 @@ pub struct TrayEmojiState {
     /// Tray không có engine ⇒ MRU trong RAM (nguồn `EmojiSource` của bộ chọn).
     pub mru: EmojiMru,
     pub hovered: Option<usize>,
+    /// Đang chọn bằng phím ⇒ tô ô `picker.selected()`.
+    pub nav: bool,
 }
 
 impl TrayEmojiState {
@@ -81,6 +85,7 @@ impl TrayEmojiState {
         self.picker = EmojiPicker::new(PickerLayout::BROWSER);
         self.picker.open(&self.mru);
         self.hovered = None;
+        self.nav = false;
     }
 
     /// Kích thước cửa sổ (logic 96 DPI).
@@ -109,6 +114,13 @@ impl TrayEmojiState {
 
     pub fn scroll_by(&mut self, delta: i32) {
         self.picker.scroll_by(i64::from(delta));
+    }
+
+    /// EMO-03: một phím đã được bộ dò giữ cho bảng.
+    pub fn handle_key(&mut self, key: PickerKey) -> PickerOutcome {
+        self.hovered = None;
+        self.nav = true;
+        self.picker.handle_key(&mut self.mru, key)
     }
 
     /// Hit-test tọa độ client logic 96 DPI: `Some(Ok(cell_idx))`, `Some(Err(tab_idx))`, hoặc `None`.
@@ -251,12 +263,19 @@ pub fn encode_emoji_utf16(glyph: &str) -> Vec<u16> {
 mod win {
     use super::*;
     use std::cell::RefCell;
+    use std::sync::atomic::{AtomicIsize, Ordering};
+    use std::sync::{Mutex, MutexGuard, PoisonError};
     use textvn_session::emoji::WheelRows;
+    use textvn_session::emoji_keys::{PanelKey, PanelKeys};
     use textvn_win_ui::render::{draw_tile, software_dc_target, Tile, TilePool};
     use textvn_win_ui::sys::{
         dpi_at_anchor, lazy_dwm_round_corners, lazy_dwrite_create_factory, window_dpi_safe,
     };
     use textvn_win_ui::tiles::TileCache;
+    use windows::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState;
+    use windows::Win32::UI::WindowsAndMessaging::{
+        GetForegroundWindow, GetWindowRect, KillTimer, PostMessageW, SetTimer, WM_TIMER,
+    };
 
     use windows::core::{w, PCWSTR};
     use windows::Win32::Foundation::{
@@ -401,6 +420,52 @@ mod win {
     /// Tin nội bộ: luồng nền vừa dựng xong ô emoji.
     const WM_TILES_READY: u32 = WM_APP + 0x21;
 
+    /// EMO-03: bộ dò phím giao một phím (`wParam` = chỉ số trong [`PANEL_KEYS`]).
+    const WM_PANEL_KEY: u32 = WM_APP + 0x22;
+    /// Theo dõi click ra ngoài / đổi cửa sổ khi bảng đang giữ bàn phím.
+    const TIMER_KEYS: usize = 0x7E2;
+    const PANEL_KEYS: [PickerKey; 8] = [
+        PickerKey::Left,
+        PickerKey::Right,
+        PickerKey::Up,
+        PickerKey::Down,
+        PickerKey::Tab,
+        PickerKey::ShiftTab,
+        PickerKey::Enter,
+        PickerKey::Escape,
+    ];
+    static KEYS: Mutex<PanelKeys> = Mutex::new(PanelKeys::new());
+    static KEYS_HWND: AtomicIsize = AtomicIsize::new(0);
+
+    fn keys() -> MutexGuard<'static, PanelKeys> {
+        KEYS.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Gọi từ `WH_KEYBOARD_LL` của khay cho mọi phím; `true` = giữ phím lại. Chỉ chạy máy trạng thái + PostMessage.
+    pub fn panel_key(vk: u32, down: bool, extra: usize) -> bool {
+        if extra == INJECT_TAG {
+            return false;
+        }
+        let held = |k: i32| unsafe { GetAsyncKeyState(k) as u16 & 0x8000 != 0 };
+        let chord = held(0x11) || held(0x12) || held(0x5B) || held(0x5C);
+        let act = match keys().on_key(vk, down, held(0x10), chord) {
+            PanelKey::Pass => return false,
+            PanelKey::Eat => return true,
+            PanelKey::Act(k) => k,
+        };
+        if let Some(i) = PANEL_KEYS.iter().position(|k| *k == act) {
+            unsafe {
+                let _ = PostMessageW(
+                    Some(HWND(KEYS_HWND.load(Ordering::Acquire) as *mut _)),
+                    WM_PANEL_KEY,
+                    WPARAM(i),
+                    LPARAM(0),
+                );
+            }
+        }
+        true
+    }
+
     struct PopupSlot {
         hwnd: HWND,
         state: TrayEmojiState,
@@ -409,6 +474,14 @@ mod win {
         tiles: RefCell<TileCache<Tile>>,
         pool: TilePool,
         wheel: WheelRows,
+        /// Lần hẹn giờ trước: (nút chuột đang bấm, cửa sổ foreground).
+        watch: (bool, isize),
+    }
+
+    fn buttons_down() -> bool {
+        [0x01, 0x02, 0x04]
+            .iter()
+            .any(|b| unsafe { GetAsyncKeyState(*b) as u16 & 0x8000 != 0 })
     }
 
     thread_local! {
@@ -453,6 +526,7 @@ mod win {
     /// E211: huỷ bảng và mọi đối tượng Direct2D TRƯỚC khi tiến trình thoát. Để `thread_local` tự huỷ thì việc đó
     /// chạy lúc `d2d1.dll` đã dỡ ⇒ tiến trình sập ở bước thoát.
     pub fn release_tray_emoji_popup() {
+        keys().release();
         if let Some(slot) = POPUP.with(|cell| cell.borrow_mut().take()) {
             let hwnd = slot.hwnd;
             drop(slot);
@@ -474,6 +548,7 @@ mod win {
                         tiles: RefCell::new(TileCache::new(TILE_CACHE_BYTES)),
                         pool: TilePool::default(),
                         wheel: WheelRows::default(),
+                        watch: (false, 0),
                     });
                 } else {
                     return;
@@ -482,9 +557,7 @@ mod win {
             let Some(p) = slot.as_mut() else { return };
             if p.state.is_open() {
                 p.state.close();
-                unsafe {
-                    let _ = ShowWindow(p.hwnd, SW_HIDE);
-                }
+                hide(p.hwnd);
                 return;
             }
             // QA-107 #2: khay chỉ còn Bảng Emoji đầy đủ (bảng nhẹ 8×5 không còn đường gọi từ 0.2.106).
@@ -505,8 +578,50 @@ mod win {
                 let _ = SetWindowPos(p.hwnd, Some(HWND_TOPMOST), x, y, w_px, h_px, SWP_NOACTIVATE);
                 let _ = ShowWindow(p.hwnd, SW_SHOWNOACTIVATE);
                 let _ = InvalidateRect(Some(p.hwnd), None, false);
+                let _ = SetTimer(Some(p.hwnd), TIMER_KEYS, 50, None);
             }
+            p.watch = (buttons_down(), 0);
+            KEYS_HWND.store(p.hwnd.0 as isize, Ordering::Release);
+            keys().open();
         });
+    }
+
+    /// Ẩn bảng và trả bàn phím cho ứng dụng.
+    fn hide(hwnd: HWND) {
+        keys().release();
+        unsafe {
+            let _ = KillTimer(Some(hwnd), TIMER_KEYS);
+            let _ = ShowWindow(hwnd, SW_HIDE);
+        }
+    }
+
+    /// Click ngoài bảng, hoặc đổi cửa sổ sau khi đã chọn bằng phím ⇒ bàn phím về ứng dụng; bảng vẫn mở để dùng chuột.
+    fn watch_outside(p: &mut PopupSlot) {
+        let (was_down, was_fg) = p.watch;
+        let down = buttons_down();
+        let navigated = keys().navigated();
+        let (outside, fg) = unsafe {
+            let (mut pt, mut rc) = (POINT::default(), RECT::default());
+            let ok = GetCursorPos(&mut pt).is_ok() && GetWindowRect(p.hwnd, &mut rc).is_ok();
+            let inside = pt.x >= rc.left && pt.x < rc.right && pt.y >= rc.top && pt.y < rc.bottom;
+            (ok && !inside, GetForegroundWindow().0 as isize)
+        };
+        // Gõ chữ cũng trả bàn phím ⇒ bỏ khung chọn.
+        if p.state.nav && !navigated {
+            p.state.nav = false;
+            unsafe {
+                let _ = InvalidateRect(Some(p.hwnd), None, false);
+            }
+        }
+        p.watch = (down, if navigated { fg } else { 0 });
+        if (down && !was_down && outside) || (navigated && was_fg != 0 && was_fg != fg) {
+            keys().release();
+            p.state.nav = false;
+            unsafe {
+                let _ = KillTimer(Some(p.hwnd), TIMER_KEYS);
+                let _ = InvalidateRect(Some(p.hwnd), None, false);
+            }
+        }
     }
 
     fn clamp_near_point(px: i32, py: i32, w: i32, h: i32) -> (i32, i32) {
@@ -622,7 +737,39 @@ mod win {
                         p.state.close();
                     }
                 });
-                let _ = ShowWindow(hwnd, SW_HIDE);
+                hide(hwnd);
+                LRESULT(0)
+            }
+            WM_PANEL_KEY => {
+                let mut picked = None;
+                POPUP.with(|cell| {
+                    let mut slot = cell.borrow_mut();
+                    let (Some(p), Some(key)) = (slot.as_mut(), PANEL_KEYS.get(wparam.0)) else {
+                        return;
+                    };
+                    match p.state.handle_key(*key) {
+                        PickerOutcome::Commit(g) => {
+                            picked = Some(g);
+                            hide(hwnd);
+                        }
+                        PickerOutcome::Closed => hide(hwnd),
+                        PickerOutcome::Redraw => {
+                            let _ = InvalidateRect(Some(hwnd), None, false);
+                        }
+                        PickerOutcome::NotOpen => {}
+                    }
+                });
+                if let Some(glyph) = picked {
+                    inject_unicode_emoji(glyph);
+                }
+                LRESULT(0)
+            }
+            WM_TIMER if wparam.0 == TIMER_KEYS => {
+                POPUP.with(|cell| {
+                    if let Some(p) = cell.borrow_mut().as_mut() {
+                        watch_outside(p);
+                    }
+                });
                 LRESULT(0)
             }
             WM_PAINT => {
@@ -699,7 +846,7 @@ mod win {
                             }
                             Some(Ok(cell_idx)) => {
                                 picked = p.state.record_pick(cell_idx);
-                                let _ = ShowWindow(hwnd, SW_HIDE);
+                                hide(hwnd);
                             }
                             None => {}
                         }
@@ -1070,6 +1217,20 @@ mod win {
         d2d.rt.BeginDraw();
         draw_grid(d2d, state, &mut tiles, &b);
         let (cols, rows, width, height) = state.grid_geometry_pub();
+        // EMO-03: ô đang chọn bằng phím (chỉ tô khi Enter sẽ chèn đúng ô đó).
+        if state.nav {
+            let start = state.picker.scroll_row() * cols;
+            let sel = state.picker.selected();
+            if sel >= start && (sel - start) / cols.max(1) < rows {
+                let rel = sel - start;
+                let shape = D2D1_ROUNDED_RECT {
+                    rect: cell_rect(rel / cols, rel % cols),
+                    radiusX: 6.0,
+                    radiusY: 6.0,
+                };
+                d2d.rt.DrawRoundedRectangle(&shape, &b.link, 2.0, None);
+            }
+        }
         // Lớp phủ động: ô đang trỏ (chỉ vẽ 1 khung mờ, không vẽ lại emoji).
         if let Some(h) = state.hovered {
             let start = state.picker.scroll_row() * cols;
@@ -1187,6 +1348,7 @@ mod win {
                 tiles: RefCell::new(TileCache::new(TILE_CACHE_BYTES)),
                 pool: TilePool::default(),
                 wheel: WheelRows::default(),
+                watch: (false, 0),
             };
             let _ = SetWindowPos(
                 hwnd,
@@ -1271,7 +1433,7 @@ mod win {
 }
 
 #[cfg(windows)]
-pub use win::{release_tray_emoji_popup, toggle_tray_emoji_popup};
+pub use win::{panel_key, release_tray_emoji_popup, toggle_tray_emoji_popup};
 #[cfg(windows)]
 pub(crate) use win::{snapshot_open_browser_at, snapshot_popup_hwnd, snapshot_select_tab};
 

@@ -565,7 +565,7 @@ bảng emoji khi 8 gợi ý chưa vừa ý.
 - ↑/↓ để chọn, **Enter** hoặc **Tab** để chèn, **Esc** để đóng. Bấm chuột cũng được.
 - Chọn dòng **🔍 Mở bảng emoji đầy đủ…** (↑ từ mục đầu nhảy thẳng xuống dòng này, hoặc bấm chuột): phần `:từ-khoá`
   đã gõ được xoá và Bảng Emoji đầy đủ mở ra — Windows: bảng nổi cạnh con trỏ chuột, bấm emoji là
-  chèn ngay; macOS và Linux: cửa sổ *Bảng Emoji đầy đủ*, bấm emoji để chép rồi dán vào chỗ đang gõ.
+  chèn ngay, hoặc dùng mũi tên rồi **Enter**; macOS và Linux: cửa sổ *Bảng Emoji đầy đủ*, bấm emoji để chép rồi dán vào chỗ đang gõ.
 - Gõ đủ shortcode như `:smile:` thì tự thành 😄.
 - Danh sách không bật lên khi bạn gõ giờ (`12:30`), `a:b`, đường dẫn web (`http:`), trong ô mật khẩu,
   terminal hay khi đang gõ công thức toán.
@@ -576,6 +576,9 @@ bảng emoji khi 8 gợi ý chưa vừa ý.
 - 1.477 emoji chia 8 nhóm: Gần đây, Cảm xúc, Cử chỉ, Biểu tượng, Thiên nhiên, Đồ ăn, Công việc, Hoạt động.
 - Ô tìm kiếm nhận tiếng Việt có dấu, không dấu và tiếng Anh: `cười`, `cuoi`, `fire`, `tim` đều được.
 - Rê chuột lên một emoji để xem shortcode và từ khoá ở dòng dưới lưới. Bấm để chèn vào chỗ đang gõ.
+- Không cần chuột (Windows): mũi tên để chọn, **Tab** / **Shift + Tab** để đổi nhóm, **Enter** để chèn, **Esc** để
+  đóng. Ở bảng mở từ menu khay, từ dòng 🔍 hoặc trong chế độ tương thích, Enter chỉ chèn khi bạn đã bấm mũi tên hoặc
+  Tab; bạn gõ chữ hay bấm chuột ra ngoài thì bàn phím trở lại ứng dụng, bảng vẫn mở để dùng chuột.
 - Nhóm *Gần đây* nhớ các emoji bạn dùng nhiều, dùng chung với gợi ý khi gõ `:`.
 
 Danh sách đầy đủ mọi emoji và shortcode: [EMOJI_GUIDE.md](EMOJI_GUIDE.md).

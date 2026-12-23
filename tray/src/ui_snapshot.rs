@@ -237,6 +237,11 @@ pub fn run(out_dir: &Path) -> i32 {
             save("emoji-browser", h);
             // Trang đầy của một nhóm (E210: mọi ô phải đã dựng xong).
             crate::emoji_popup::snapshot_select_tab(1);
+            // EMO-03: →, ↓ đi đúng đường của bộ dò phím ⇒ ảnh có khung ô đang chọn.
+            for vk in [0x27, 0x28] {
+                crate::emoji_popup::panel_key(vk, true, 0);
+                crate::emoji_popup::panel_key(vk, false, 0);
+            }
             win::pump(1500);
             save("emoji-group", h);
         } else {

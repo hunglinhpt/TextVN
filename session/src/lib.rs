@@ -42,6 +42,7 @@ pub mod compose;
 pub mod doc;
 pub mod document;
 pub mod emoji;
+pub mod emoji_keys;
 pub mod engine_opts;
 pub mod ghost;
 pub mod hook_assist;

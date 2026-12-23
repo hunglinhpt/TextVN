@@ -261,9 +261,10 @@ public static class TvKeys {
     }
 
     // HK-11: bang goi y Tro ly dang hien (chi doc trang thai cua so, khong doc noi dung - G8).
-    public static bool AssistVisible() {
+    public static bool AssistVisible() { return PopupVisible("TextVNAssistOverlay"); }
+    public static bool PopupVisible(string cls) {
         IntPtr h = IntPtr.Zero;
-        while ((h = FindWindowExW(IntPtr.Zero, h, "TextVNAssistOverlay", null)) != IntPtr.Zero)
+        while ((h = FindWindowExW(IntPtr.Zero, h, cls, null)) != IntPtr.Zero)
             if (IsWindowVisible(h)) return true;
         return false;
     }
@@ -896,6 +897,36 @@ if ($Hook) {
     $app = Open-Editor 'password' ''
     [TvKeys]::Type('tooi ddi ddi hocj ')
     Record (-not (Wait-Assist $true 2500)) 'HK-11 am: o mat khau khong bao gio hien bang' 'bang hien o o mat khau'
+    Close-Editor $app
+
+    # --- EMO-03 Bang Emoji cua khay (Ctrl+Alt+E): mui ten + Enter la chon, khong can chuot ---
+    function Wait-Emoji([bool]$want) {
+        for ($i = 0; $i -lt 40; $i++) {
+            if ([TvKeys]::PopupVisible('TextVNTrayEmojiPopup') -eq $want) { return $true }
+            Start-Sleep -Milliseconds 100
+        }
+        return $false
+    }
+    function Press-EmojiKey { [TvKeys]::Down(0x11); [TvKeys]::Down(0x12); [TvKeys]::Tap(0x45); [TvKeys]::Up(0x12); [TvKeys]::Up(0x11) }
+    $app = Open-Editor '' ''
+    Press-EmojiKey
+    $open = Wait-Emoji $true
+    [TvKeys]::Tap(0x27); [TvKeys]::Tap(0x25); [TvKeys]::Tap(0x0D)
+    $joy = U '\uD83D\uDE02'
+    $got = Poll-Text $app { param($t) $t -ceq $joy }
+    Record ($open -and $got -ceq $joy) 'EMO-03 mui ten + Enter -> chen dung emoji, khong xuong dong' "open=$open got [$(Codes $got)]"
+    Record (Wait-Emoji $false) 'EMO-03 chon xong bang dong' 'bang van mo'
+    Clear-Verified $app
+    # Am: mo bang roi go chu tiep -> phim la cua ung dung, Enter khong chen emoji.
+    Press-EmojiKey
+    $open = Wait-Emoji $true
+    [TvKeys]::Type('b')
+    [TvKeys]::Tap(0x27); [TvKeys]::Tap(0x0D); [TvKeys]::Type('c')
+    Start-Sleep -Milliseconds 400
+    $got = [TvKeys]::Text($app.Edit)
+    Record ($open -and ($got -replace '\s', '') -ceq 'bc') 'EMO-03 am: dang go chu thi Enter khong chen emoji' "open=$open got [$(Codes $got)]"
+    Press-EmojiKey
+    [void](Wait-Emoji $false)
     Close-Editor $app
 
     # --- [E191] HK-06 dead key US-International ---
