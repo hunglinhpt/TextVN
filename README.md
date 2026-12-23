@@ -15,7 +15,7 @@ hay VNI như với UniKey. Ngoài ra TextVN còn tự nhận ra khi bạn gõ ti
 phím Tab, bắt lỗi chính tả và ngữ pháp ngay khi bạn ngừng tay, và chèn emoji khi bạn gõ dấu `:`.
 Mọi thứ chạy trên máy bạn. Không gửi gì lên mạng, không ghi lại chữ bạn gõ.
 
-Bản mới nhất: **[v0.2.123](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.123)** — Windows: bảng gợi ý của Trợ lý hiện cả khi bạn dừng ngay sau chữ cuối, không còn tự tắt sớm; chọn gợi ý, Ctrl+Space và Ctrl+Z có tác dụng trong Notepad cũ và các ứng dụng cổ điển.
+Bản mới nhất: **[v0.2.123](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.123)** — Windows: bấm Enter một lần là gửi tin trong Teams, Zalo và trình duyệt; bảng gợi ý của Trợ lý hiện cả khi bạn dừng ngay sau chữ cuối, không còn tự tắt sớm; chọn gợi ý, Ctrl+Space và Ctrl+Z có tác dụng trong Notepad cũ và các ứng dụng cổ điển.
 
 ---
 
@@ -387,7 +387,7 @@ Kết quả kiểm thử của từng bản: [build-release-report.md](docs/rele
 
 | Phiên bản | Có gì mới |
 |---|---|
-| [0.2.123](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.123) | Windows: bảng gợi ý của Trợ lý hiện cả khi bạn dừng ngay sau chữ cuối, không còn tự tắt sớm; chọn gợi ý, Ctrl+Space và Ctrl+Z có tác dụng trong Notepad cũ và các ứng dụng cổ điển. |
+| [0.2.123](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.123) | Windows: bấm Enter một lần là gửi tin trong Teams, Zalo và trình duyệt; bảng gợi ý của Trợ lý hiện cả khi bạn dừng ngay sau chữ cuối, không còn tự tắt sớm; chọn gợi ý, Ctrl+Space và Ctrl+Z có tác dụng trong Notepad cũ và các ứng dụng cổ điển. |
 | [0.2.122](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.122) | Windows: bảng gợi ý của Trợ lý hiện lại trên máy không có quyền quản trị; Bảng Emoji mở, cuộn, chuyển nhóm không còn đứng hình và chọn được bằng bàn phím. |
 | [0.2.121](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.121) | macOS, Linux: cài đặt vừa đổi trong bảng điều khiển không còn tự quay lại như cũ khi bộ gõ lưu phần tự học cùng lúc (ví dụ bật **Gõ tắt cả khi tắt tiếng Việt** mà `vn` + Tab vẫn ra `vn`). |
 | [0.2.120](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.120) | Linux: cài từ kho gói của bản phân phối và tự cập nhật cùng hệ thống — PPA cho Ubuntu 22.04 trở lên, COPR cho Fedora và RHEL/AlmaLinux/Rocky/Oracle 8–10, OBS cho openSUSE, SLES 15 SP7 và Debian 12/13. |
@@ -488,7 +488,7 @@ whole phrases with the Tab key, flags spelling and grammar mistakes the moment y
 inserts emoji when you type a colon. Everything runs on your computer. Nothing is sent over the
 network and nothing you type is recorded.
 
-Latest release: **[v0.2.123](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.123)** — Windows: the Assistant panel appears even when you stop right after the last letter and no longer closes too early; picking a suggestion, Ctrl+Space and Ctrl+Z work in classic Notepad and other older apps.
+Latest release: **[v0.2.123](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.123)** — Windows: one press of Enter sends your message in Teams, Zalo and browsers; the Assistant panel appears even when you stop right after the last letter and no longer closes too early; picking a suggestion, Ctrl+Space and Ctrl+Z work in classic Notepad and other older apps.
 
 ---
 
@@ -877,7 +877,7 @@ Test results for each release: [build-release-report.md](docs/release/build-rele
 
 | Version | What's new |
 |---|---|
-| [0.2.123](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.123) | Windows: the Assistant panel appears even when you stop right after the last letter and no longer closes too early; picking a suggestion, Ctrl+Space and Ctrl+Z work in classic Notepad and other older apps. |
+| [0.2.123](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.123) | Windows: one press of Enter sends your message in Teams, Zalo and browsers; the Assistant panel appears even when you stop right after the last letter and no longer closes too early; picking a suggestion, Ctrl+Space and Ctrl+Z work in classic Notepad and other older apps. |
 | [0.2.122](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.122) | Windows: the Assistant panel appears again on computers without administrator rights; the Emoji panel opens, scrolls and switches groups without freezing and works from the keyboard. |
 | [0.2.121](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.121) | macOS, Linux: a setting you just changed in the Control Panel no longer reverts when the input method saves what it learned at the same moment (for example, turning on text shortcuts while Vietnamese is off, yet `vn` + Tab still gave `vn`). |
 | [0.2.120](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.120) | Linux: install from the distribution package repositories and update with the system — a PPA for Ubuntu 22.04 and newer, COPR for Fedora and RHEL/AlmaLinux/Rocky/Oracle 8–10, OBS for openSUSE, SLES 15 SP7 and Debian 12/13. |

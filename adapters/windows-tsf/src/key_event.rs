@@ -77,6 +77,10 @@ impl ITfKeyEventSink_Impl for KeySink_Impl {
         }
         // E175 FIFO: phím mới (không phải modifier hoặc auto-repeat Enter) tới trước hạn timer 60 ms
         // thì xả ngay Enter đang chờ để chữ mới luôn đi SAU Enter.
+        // E219: nhận phím ở đây, `OnKeyDown` xếp phím đó sau Enter.
+        if crate::replay::has_delayed_enter() && crate::replay::queues_behind_enter(vk, lparam.0) {
+            return Ok(true.into());
+        }
         if !is_modifier_vk(vk) && !(vk == vkc::RETURN && (lparam.0 & (1 << 30)) != 0) {
             guarded(crate::replay::flush_delayed_enter);
         }
@@ -125,6 +129,13 @@ impl ITfKeyEventSink_Impl for KeySink_Impl {
         let vk = wparam.0 as u32;
         if self.shared.pending_eaten_vk.take() == Some(vk) {
             trace_key(&self.shared, "down", vk, "confirm");
+            return Ok(true.into());
+        }
+        // E219: gõ tiếp ngay sau Enter ⇒ phím này đi sau Enter, không mở từ mới trước khi app thấy Enter.
+        if guarded(|| {
+            crate::replay::queue_key_behind_enter(&self.shared, pic.ok().ok(), vk, lparam)
+        }) {
+            trace_key(&self.shared, "down", vk, "after-enter");
             return Ok(true.into());
         }
         // E175 FIFO: xả Enter hoãn nếu có phím mới (app chỉ gọi OnKeyDown như Chromium/Electron).
@@ -387,6 +398,19 @@ fn defer_to_key_down(
 /// Shift/Ctrl+Enter dùng `HOPS = 3` (0 ms) để giữ modifier; Enter thường dùng timer 60 ms + cặp
 /// `WM_KEYDOWN`/`WM_KEYUP` (`replay::schedule_delayed_enter`) vượt qua cửa sổ Mojo IPC + ProseMirror
 /// `scheduleComposeEnd(20)`.
+/// E219: xử lý phím gõ ngay sau Enter khi tới lượt trong hàng đợi (`replay.rs`). Trả `true` = bộ gõ đã dùng phím.
+#[cfg(windows)]
+pub(crate) fn handle_queued_key(
+    shared: &Rc<TsfShared>,
+    ctx: &ITfContext,
+    vk: u32,
+    lparam: LPARAM,
+) -> bool {
+    let eaten = guarded(|| handle_key(shared, Some(ctx), vk, lparam));
+    trace_key(shared, "queued", vk, eaten_label(eaten));
+    eaten
+}
+
 #[cfg(windows)]
 fn chromium_enter_defer(
     shared: &TsfShared,

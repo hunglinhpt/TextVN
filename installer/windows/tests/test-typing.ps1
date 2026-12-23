@@ -864,8 +864,8 @@ if (-not $Hook) {
                 'shift' { [TvKeys]::Type('chaof banj'); [TvKeys]::Down(0x10); [TvKeys]::Tap(0x0D); [TvKeys]::Up(0x10) }
                 { $_ -like 'next*' } {
                     # Go tiep ngay sau Enter: tin truoc di du, chu cua tin sau khong lan vao va khong mat.
-                    if ($case -eq 'next') { [TvKeys]::Type("chaof banj`nhocj baif`n") } else { [TvKeys]::TypeBurst("chaof banj`rhocj baif`r") }
-                    $text = U 'ch\u00e0o b\u1ea1n/h\u1ecdc b\u00e0i'
+                    if ($case -eq 'next') { [TvKeys]::Type("chaof banj`nddi hocj`n") } else { [TvKeys]::TypeBurst("chaof banj`rddi hocj`r") }
+                    $text = U 'ch\u00e0o b\u1ea1n/\u0111i h\u1ecdc'
                 }
                 { $_ -like 'multi*' } {
                     [TvKeys]::Type('chaof banj'); [TvKeys]::Down(0x10); [TvKeys]::Tap(0x0D); [TvKeys]::Up(0x10)

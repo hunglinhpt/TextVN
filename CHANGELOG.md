@@ -23,10 +23,11 @@ releases 0.2.96 and older keep their original technical format.*
 
 ## [0.2.123] — 2026-12-23
 
-Windows: bảng gợi ý của Trợ lý hiện cả khi bạn dừng ngay sau chữ cuối, không còn tự tắt sớm, và chọn gợi ý thì chữ được sửa ở mọi loại ô nhập.
+Windows: bấm Enter một lần là gửi tin trong Teams, Zalo và trình duyệt; bảng gợi ý của Trợ lý hiện cả khi bạn dừng ngay sau chữ cuối, không còn tự tắt sớm, và chọn gợi ý thì chữ được sửa ở mọi loại ô nhập.
 
 ### Sửa lỗi
 
+- Windows: trong Teams, Zalo, Chrome, Edge, gõ xong chữ cuối mà chưa bấm dấu cách thì phải bấm **Enter** hai lần mới gửi được tin. Các bản sửa ở 0.2.114 và 0.2.116 chưa hết lỗi này. Ví dụ gõ `chaof banj` rồi bấm Enter: nay tin `chào bạn` đi ngay. Cùng nguyên nhân, bấm **Shift + Enter** ngay sau chữ cuối có thể làm hai dòng dính vào nhau, hoặc dòng trên bị gửi đi trước; nay tin giữ đủ các dòng. (E219, #452)
 - Windows: dừng gõ ngay sau chữ cuối, chưa gõ dấu cách, thì bảng gợi ý không bao giờ hiện. Ví dụ gõ `tôi đi đi học` rồi dừng lại. Lỗi có từ bản 0.2.100. Nay bảng hiện sau 0,5–1 giây như khi có dấu cách; chọn gợi ý thì từ cuối được chốt trước rồi câu mới được sửa. Trên macOS và Linux cách xử lý này cũng được áp dụng. (E212, #444)
 - Windows: bấm chuột vào gợi ý hoặc nút **Sửa tất cả** chỉ đóng bảng mà không sửa chữ; **Alt + 1…3** đôi khi cũng vậy. Nay các cách chọn này đều sửa được. (E213, #445)
 - Windows: ở Notepad cũ và các ứng dụng dùng ô nhập kiểu cũ, chọn gợi ý, bấm **Ctrl + Space** hoặc bật tự sửa đều không làm chữ thay đổi. Nay chữ được sửa. (E217, #450)
@@ -39,10 +40,11 @@ Chất lượng: tiết kiệm 12,5 % số phím, 40,1 % chữ mờ đúng, Tr�
 
 **English**
 
-Windows: the Assistant panel appears even when you stop right after the last letter, no longer closes too early, and picking a suggestion fixes the text in every kind of text box.
+Windows: one press of Enter sends your message in Teams, Zalo and browsers; the Assistant panel appears even when you stop right after the last letter, no longer closes too early, and picking a suggestion fixes the text in every kind of text box.
 
 ### Fixed
 
+- Windows: in Teams, Zalo, Chrome and Edge, you had to press **Enter** twice to send a message when the last word had no space after it. The fixes in 0.2.114 and 0.2.116 did not fully solve this. For example, type `chaof banj` and press Enter: `chào bạn` is now sent right away. For the same reason, pressing **Shift + Enter** right after the last letter could join the two lines or send the first line on its own; messages now keep all their lines. (E219, #452)
 - Windows: if you stopped right after the last letter, before typing a space, the suggestion panel never appeared. For example, type `tôi đi đi học` and pause. The bug dates from 0.2.100. The panel now appears after 0.5–1 second, as it does after a space; picking a suggestion first completes the last word, then fixes the sentence. macOS and Linux use the same handling. (E212, #444)
 - Windows: clicking a suggestion or the **Sửa tất cả** (fix all) button only closed the panel without changing the text; **Alt + 1…3** sometimes did the same. All of these now apply the fix. (E213, #445)
 - Windows: in classic Notepad and other apps with old-style text boxes, picking a suggestion, pressing **Ctrl + Space** or using automatic fixes did not change the text. The text is now fixed. (E217, #450)
