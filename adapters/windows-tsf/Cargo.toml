@@ -17,6 +17,7 @@ textvn-field-detect = { path = "../../field-detect" }
 textvn-ffi = { path = "../../ffi" }
 textvn-session = { path = "../../session" }
 textvn-strategy = { path = "../../strategy" }
+textvn-win-ui = { path = "../windows-ui" }
 serde_json = { workspace = true }
 
 [target.'cfg(windows)'.dependencies]

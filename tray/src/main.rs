@@ -78,7 +78,7 @@ const TIMER_TRAY_RETRY: usize = 1;
 
 // ---- Ctrl+Shift tap toàn cục (UniKey semantics) --------------------------------
 // LL hook CHỈ QUAN SÁT modifier: không ăn phím (mọi event đi tiếp qua
-// CallNextHookEx), không inject. Tồn tại để Ctrl+Shift đổi mode ở MỌI app — kể
+// CallNextHookEx; riêng EMO-03 giữ mũi tên/Tab/Enter/Esc khi Bảng Emoji mở), không inject. Tồn tại để Ctrl+Shift đổi mode ở MỌI app — kể
 // cả khi TextVN TIP không phải bộ gõ active (user đang đứng ở bàn phím
 // US/Microsoft Việt trong danh sách Win+Space). Trùng lặp với đường in-process
 // của TIP được khoá bằng `try_claim_global_toggle()` (E11): nguồn sau trong
@@ -187,6 +187,11 @@ unsafe extern "system" fn tray_ll_keyboard_proc(
         if !handed {
             post_toggle_ui(0);
         }
+    }
+
+    // EMO-03: Bảng Emoji của khay đang mở thì mũi tên/Tab/Enter/Esc là của bảng (không phải phím nào khác).
+    if textvn_tray::emoji_popup::panel_key(vk, is_down, kbd.dwExtraInfo) {
+        return LRESULT(1);
     }
 
     CallNextHookEx(None, code, wparam, lparam)
@@ -1690,6 +1695,7 @@ fn run_tray_app() {
     }
 
     // 6. Dọn dẹp trước khi thoát
+    textvn_tray::emoji_popup::release_tray_emoji_popup();
     if let Some((tid, join)) = ll_hook_thread {
         let _ = unsafe { PostThreadMessageW(tid, WM_QUIT, WPARAM(0), LPARAM(0)) };
         let _ = join.join();

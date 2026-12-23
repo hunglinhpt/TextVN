@@ -3,12 +3,12 @@
 resolver = "2"
 members = [
     "core", "strategy", "config", "appdb", "ipc", "field-detect", "ffi", "cli", "xtask", "tools/bench", "math",
-    "adapters/windows-tsf", "adapters/windows-hook", "tray", "assist", "dict",
+    "adapters/windows-tsf", "adapters/windows-hook", "adapters/windows-ui", "tray", "assist", "dict",
     "board", "session", "adapters/linux-wayland-im",
 ]
 
 [workspace.package]
-version = "0.2.121"
+version = "0.2.122"
 edition = "2021"
 license = "GPL-3.0-or-later"
 repository = "https://github.com/hunglinhpt/TextVN"

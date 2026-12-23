@@ -324,7 +324,7 @@ mod imp {
     fn with_inline_d2d<R>(f: impl FnOnce(&InlineD2d) -> R) -> Option<R> {
         INLINE_D2D.with(|cell| {
             let init = cell.get_or_init(|| unsafe {
-                let d2d: ID2D1Factory = crate::emoji_picker::win::lazy_d2d1_create_factory()?;
+                let d2d: ID2D1Factory = textvn_win_ui::sys::lazy_d2d1_create_factory()?;
                 let props = D2D1_RENDER_TARGET_PROPERTIES {
                     r#type: D2D1_RENDER_TARGET_TYPE_DEFAULT,
                     pixelFormat: D2D1_PIXEL_FORMAT {
@@ -337,8 +337,7 @@ mod imp {
                     minLevel: D2D1_FEATURE_LEVEL_DEFAULT,
                 };
                 let rt = d2d.CreateDCRenderTarget(&props).ok()?;
-                let dwrite: IDWriteFactory =
-                    crate::emoji_picker::win::lazy_dwrite_create_factory()?;
+                let dwrite: IDWriteFactory = textvn_win_ui::sys::lazy_dwrite_create_factory()?;
                 let mk_fmt = |face: &str,
                               size: f32,
                               align: windows::Win32::Graphics::DirectWrite::DWRITE_TEXT_ALIGNMENT| {
@@ -669,7 +668,7 @@ mod imp {
             if hwnd.0.is_null() {
                 return;
             }
-            let dpi = crate::emoji_picker::win::dpi_at_anchor(hwnd, anchor.0, anchor.3);
+            let dpi = textvn_win_ui::sys::dpi_at_anchor(hwnd, anchor.0, anchor.3);
             let widths: Vec<i32> = (0..view.items.len())
                 .map(|i| measure_label(&view.label(i)))
                 .collect();

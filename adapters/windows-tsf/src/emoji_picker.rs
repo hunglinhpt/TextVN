@@ -11,6 +11,8 @@
 //!   `Tab`/`Shift+Tab` chuyển nhóm, `Enter` chèn, `Esc` đóng) hoặc chuột (click + cuộn bánh xe).
 //! - G8: không bao giờ ghi log query tìm kiếm hay emoji người dùng chọn.
 
+use textvn_win_ui::tiles::{TileKey, TileSpec};
+
 /// 8 nhóm hiển thị giống iOS / MS Teams / Windows Emoji Panel: `(id nhóm, biểu tượng, nhãn)` — biểu tượng và nhãn
 /// sinh từ `data/ui/strings.toml` (`emoji_category_icons` / `emoji_category_labels`), cùng nguồn khay, macOS, Linux.
 pub const CATEGORY_TABS: [(u8, &str, &str);
@@ -44,6 +46,35 @@ pub const PAD_X: i32 = 10;
 pub const CELL_W: i32 = 39;
 pub const CELL_H: i32 = 42;
 pub const GRID_TOP: i32 = HEADER_HEIGHT + TABS_HEIGHT + 4;
+/// Ô trang đầu của từng nhóm.
+fn first_pages() -> &'static [(u8, Vec<TileKey>)] {
+    static PAGES: std::sync::OnceLock<Vec<(u8, Vec<TileKey>)>> = std::sync::OnceLock::new();
+    PAGES.get_or_init(|| {
+        textvn_session::emoji::first_page_glyphs(GRID_COLS * GRID_VISIBLE_ROWS)
+            .into_iter()
+            .map(|(cat, glyphs)| {
+                let keys = glyphs.iter().map(|g| TileKey::new(g, GRID_TILE)).collect();
+                (cat, keys)
+            })
+            .collect()
+    })
+}
+
+/// Trần bộ nhớ ô emoji của mỗi ứng dụng đã mở bảng: trang đầu của mọi nhóm + trang kế ở 200 %.
+pub const TILE_CACHE_BYTES: usize = 9 * 1024 * 1024;
+
+/// Ô emoji của lưới (bằng `CELL_W - 4` × `CELL_H - 4`).
+pub const GRID_TILE: TileSpec = TileSpec {
+    font: 22,
+    w: CELL_W as u16 - 4,
+    h: CELL_H as u16 - 4,
+};
+/// Biểu tượng tab nhóm.
+pub const TAB_TILE: TileSpec = TileSpec {
+    font: 15,
+    w: 26,
+    h: 26,
+};
 
 /// Một mục emoji đã parse từ kết quả TSV của `ime_emoji_search`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -162,6 +193,36 @@ impl EmojiPickerState {
         let max_r = self.max_scroll_row() as i32;
         let next = (self.scroll_row as i32 + delta_rows).clamp(0, max_r);
         self.scroll_row = next as usize;
+    }
+
+    /// E210 (EMO-01): ô emoji lần vẽ cần: (lưới đang thấy + tab; dựng trước: một trang dưới, rồi trang đầu của mọi nhóm
+    /// khác — click tab là có đủ hình).
+    pub fn tile_keys(&self) -> (Vec<TileKey>, Vec<TileKey>) {
+        let page = GRID_COLS * GRID_VISIBLE_ROWS;
+        let start = self.scroll_row * GRID_COLS;
+        let slice = |from: usize| {
+            self.items
+                .iter()
+                .skip(from)
+                .take(page)
+                .map(|e| TileKey::new(&e.glyph, GRID_TILE))
+        };
+        let visible = slice(start)
+            .chain(
+                CATEGORY_TABS
+                    .iter()
+                    .map(|(_, icon, _)| TileKey::new(icon, TAB_TILE)),
+            )
+            .collect();
+        let ahead = slice(start + page)
+            .chain(
+                first_pages()
+                    .iter()
+                    .filter(|(cat, _)| *cat != self.category)
+                    .flat_map(|(_, keys)| keys.iter().cloned()),
+            )
+            .collect();
+        (visible, ahead)
     }
 
     pub fn switch_category(&mut self, cat: u8) {
@@ -304,172 +365,46 @@ pub(crate) mod win {
     use super::*;
     use std::cell::RefCell;
     use std::rc::Rc;
+    use std::time::Duration;
+    use textvn_session::emoji::WheelRows;
+    use textvn_win_ui::render::{draw_tile, software_dc_target, SliceRenderer, Tile};
+    use textvn_win_ui::sys::{
+        dpi_at_anchor, lazy_dwm_round_corners, lazy_dwrite_create_factory, window_dpi_safe,
+    };
+    use textvn_win_ui::tiles::TileCache;
 
-    use windows::core::{s, w, Interface, GUID, HRESULT, PCWSTR};
+    use windows::core::{w, PCWSTR};
     use windows::Win32::Foundation::{
         COLORREF, HINSTANCE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM,
     };
-    use windows::Win32::Graphics::Direct2D::Common::{
-        D2D1_ALPHA_MODE_PREMULTIPLIED, D2D1_COLOR_F, D2D1_PIXEL_FORMAT, D2D_RECT_F,
-    };
+    use windows::Win32::Graphics::Direct2D::Common::{D2D1_COLOR_F, D2D_RECT_F};
     use windows::Win32::Graphics::Direct2D::{
-        ID2D1DCRenderTarget, ID2D1Factory, D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT,
-        D2D1_FACTORY_OPTIONS, D2D1_FACTORY_TYPE, D2D1_FACTORY_TYPE_SINGLE_THREADED,
-        D2D1_FEATURE_LEVEL_DEFAULT, D2D1_RENDER_TARGET_PROPERTIES, D2D1_RENDER_TARGET_TYPE_DEFAULT,
-        D2D1_RENDER_TARGET_USAGE_NONE, D2D1_ROUNDED_RECT,
+        ID2D1DCRenderTarget, D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT, D2D1_ROUNDED_RECT,
     };
     use windows::Win32::Graphics::DirectWrite::{
-        IDWriteFactory, IDWriteTextFormat, DWRITE_FACTORY_TYPE, DWRITE_FACTORY_TYPE_SHARED,
-        DWRITE_FONT_STRETCH_NORMAL, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_WEIGHT_NORMAL,
-        DWRITE_PARAGRAPH_ALIGNMENT_CENTER, DWRITE_TEXT_ALIGNMENT_CENTER,
+        IDWriteTextFormat, DWRITE_FONT_STRETCH_NORMAL, DWRITE_FONT_STYLE_NORMAL,
+        DWRITE_FONT_WEIGHT_NORMAL, DWRITE_PARAGRAPH_ALIGNMENT_CENTER, DWRITE_TEXT_ALIGNMENT_CENTER,
         DWRITE_TEXT_ALIGNMENT_LEADING,
     };
-    use windows::Win32::Graphics::Dwm::{DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND};
-    use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM;
+
     use windows::Win32::Graphics::Gdi::{
         BeginPaint, CreateFontW, CreateSolidBrush, DeleteObject, DrawTextW, EndPaint, FillRect,
-        GetMonitorInfoW, InvalidateRect, MonitorFromPoint, MonitorFromWindow, SelectObject,
-        SetBkMode, SetTextColor, CLIP_DEFAULT_PRECIS, DEFAULT_CHARSET, DEFAULT_PITCH,
-        DEFAULT_QUALITY, DT_CENTER, DT_LEFT, DT_SINGLELINE, DT_VCENTER, FF_DONTCARE, FW_NORMAL,
-        MONITORINFO, MONITOR_DEFAULTTONEAREST, OUT_DEFAULT_PRECIS, PAINTSTRUCT, TRANSPARENT,
+        GetMonitorInfoW, InvalidateRect, MonitorFromPoint, SelectObject, SetBkMode, SetTextColor,
+        CLIP_DEFAULT_PRECIS, DEFAULT_CHARSET, DEFAULT_PITCH, DEFAULT_QUALITY, DT_CENTER, DT_LEFT,
+        DT_SINGLELINE, DT_VCENTER, FF_DONTCARE, FW_NORMAL, MONITORINFO, MONITOR_DEFAULTTONEAREST,
+        OUT_DEFAULT_PRECIS, PAINTSTRUCT, TRANSPARENT,
     };
-    use windows::Win32::System::LibraryLoader::{
-        GetModuleHandleW, GetProcAddress, LoadLibraryExW, LOAD_LIBRARY_SEARCH_SYSTEM32,
-    };
+    use windows::Win32::System::LibraryLoader::GetModuleHandleW;
     use windows::Win32::UI::WindowsAndMessaging::{
-        CreateWindowExW, DefWindowProcW, DestroyWindow, GetCursorPos, GetWindowLongPtrW,
-        RegisterClassExW, SetWindowLongPtrW, SetWindowPos, ShowWindow, CREATESTRUCTW, CS_HREDRAW,
-        CS_VREDRAW, GWLP_USERDATA, HWND_TOPMOST, MA_NOACTIVATE, SWP_NOACTIVATE, SWP_NOREDRAW,
-        SWP_NOZORDER, SW_HIDE, SW_SHOWNOACTIVATE, WM_ERASEBKGND, WM_GETOBJECT, WM_LBUTTONDOWN,
-        WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_NCCREATE, WM_PAINT, WNDCLASSEXW,
+        CreateWindowExW, DefWindowProcW, DestroyWindow, GetCursorPos, GetWindowLongPtrW, KillTimer,
+        RegisterClassExW, SetTimer, SetWindowLongPtrW, SetWindowPos, ShowWindow, CREATESTRUCTW,
+        CS_HREDRAW, CS_VREDRAW, GWLP_USERDATA, HWND_TOPMOST, MA_NOACTIVATE, SWP_NOACTIVATE,
+        SW_HIDE, SW_SHOWNOACTIVATE, WM_ERASEBKGND, WM_GETOBJECT, WM_LBUTTONDOWN, WM_MOUSEACTIVATE,
+        WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_NCCREATE, WM_PAINT, WM_TIMER, WNDCLASSEXW,
         WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
     };
 
     const CLASS_NAME: PCWSTR = w!("TextVNEmojiPickerWnd");
-
-    /// E66: nạp động `GetDpiForWindow` (Win10 1607+) — Win10 1507/LTSB 2015 rơi về 96 DPI.
-    pub(crate) fn window_dpi_safe(hwnd: HWND) -> i32 {
-        type FnType = unsafe extern "system" fn(HWND) -> u32;
-        static FN: std::sync::OnceLock<Option<FnType>> = std::sync::OnceLock::new();
-        let f = *FN.get_or_init(|| unsafe {
-            let h = GetModuleHandleW(w!("user32.dll")).ok()?;
-            let p = GetProcAddress(h, s!("GetDpiForWindow"))?;
-            Some(std::mem::transmute::<
-                unsafe extern "system" fn() -> isize,
-                FnType,
-            >(p))
-        });
-        f.map_or(96, |call| unsafe { call(hwnd) }).max(96) as i32
-    }
-
-    /// QA-107 #1 / E158: DPI của màn hình chứa điểm neo (caret/con trỏ), đo TRƯỚC khi tính kích thước.
-    /// `GetDpiForWindow` trả DPI của màn hình cửa sổ ĐANG đứng (lần hiện trước, hoặc (0,0) của màn hình
-    /// chính) ⇒ hai màn hình khác tỉ lệ: bảng to/nhỏ gấp đôi, nội dung chỉ chiếm một góc. Neo ở màn hình
-    /// khác ⇒ thu cửa sổ về 1×1 tại điểm neo để hệ điều hành gán DPI màn hình đó rồi mới đọc. Đúng cả khi
-    /// ứng dụng chủ không nhận DPI (`GetDpiForWindow` luôn 96, toạ độ ảo hoá). Dùng chung cho bảng `:`,
-    /// bảng Emoji và bảng Trợ lý.
-    pub(crate) fn dpi_at_anchor(hwnd: HWND, x: i32, y: i32) -> i32 {
-        unsafe {
-            let target = MonitorFromPoint(POINT { x, y }, MONITOR_DEFAULTTONEAREST);
-            if MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST) != target {
-                let _ = SetWindowPos(
-                    hwnd,
-                    None,
-                    x,
-                    y,
-                    1,
-                    1,
-                    SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOREDRAW,
-                );
-            }
-        }
-        window_dpi_safe(hwnd)
-    }
-
-    /// E66: nạp lười `d2d1.dll` từ System32 chỉ khi mở Emoji Picker — `textvn-tsf.dll`
-    /// không kéo `d2d1.dll` vào mọi tiến trình host (an toàn cho Win10/11 Enterprise/VDI/sandbox).
-    pub(crate) fn lazy_d2d1_create_factory() -> Option<ID2D1Factory> {
-        type FnType = unsafe extern "system" fn(
-            D2D1_FACTORY_TYPE,
-            *const GUID,
-            *const D2D1_FACTORY_OPTIONS,
-            *mut *mut core::ffi::c_void,
-        ) -> HRESULT;
-        static FN: std::sync::OnceLock<Option<FnType>> = std::sync::OnceLock::new();
-        let f = (*FN.get_or_init(|| unsafe {
-            let h = LoadLibraryExW(w!("d2d1.dll"), None, LOAD_LIBRARY_SEARCH_SYSTEM32).ok()?;
-            let p = GetProcAddress(h, s!("D2D1CreateFactory"))?;
-            Some(std::mem::transmute::<
-                unsafe extern "system" fn() -> isize,
-                FnType,
-            >(p))
-        }))?;
-        let mut raw: *mut core::ffi::c_void = std::ptr::null_mut();
-        let hr = unsafe {
-            f(
-                D2D1_FACTORY_TYPE_SINGLE_THREADED,
-                &ID2D1Factory::IID,
-                std::ptr::null(),
-                &mut raw,
-            )
-        };
-        if hr.is_ok() && !raw.is_null() {
-            Some(unsafe { ID2D1Factory::from_raw(raw) })
-        } else {
-            None
-        }
-    }
-
-    /// E66: nạp lười `dwrite.dll` từ System32 chỉ khi mở Emoji Picker.
-    pub(crate) fn lazy_dwrite_create_factory() -> Option<IDWriteFactory> {
-        type FnType = unsafe extern "system" fn(
-            DWRITE_FACTORY_TYPE,
-            *const GUID,
-            *mut *mut core::ffi::c_void,
-        ) -> HRESULT;
-        static FN: std::sync::OnceLock<Option<FnType>> = std::sync::OnceLock::new();
-        let f = (*FN.get_or_init(|| unsafe {
-            let h = LoadLibraryExW(w!("dwrite.dll"), None, LOAD_LIBRARY_SEARCH_SYSTEM32).ok()?;
-            let p = GetProcAddress(h, s!("DWriteCreateFactory"))?;
-            Some(std::mem::transmute::<
-                unsafe extern "system" fn() -> isize,
-                FnType,
-            >(p))
-        }))?;
-        let mut raw: *mut core::ffi::c_void = std::ptr::null_mut();
-        let hr = unsafe { f(DWRITE_FACTORY_TYPE_SHARED, &IDWriteFactory::IID, &mut raw) };
-        if hr.is_ok() && !raw.is_null() {
-            Some(unsafe { IDWriteFactory::from_raw(raw) })
-        } else {
-            None
-        }
-    }
-
-    /// E66: bo góc Win11 qua `dwmapi.dll` nạp lười (Win10 bỏ qua êm).
-    fn lazy_dwm_round_corners(hwnd: HWND) {
-        type FnType =
-            unsafe extern "system" fn(HWND, u32, *const core::ffi::c_void, u32) -> HRESULT;
-        static FN: std::sync::OnceLock<Option<FnType>> = std::sync::OnceLock::new();
-        let Some(f) = *FN.get_or_init(|| unsafe {
-            let h = LoadLibraryExW(w!("dwmapi.dll"), None, LOAD_LIBRARY_SEARCH_SYSTEM32).ok()?;
-            let p = GetProcAddress(h, s!("DwmSetWindowAttribute"))?;
-            Some(std::mem::transmute::<
-                unsafe extern "system" fn() -> isize,
-                FnType,
-            >(p))
-        }) else {
-            return;
-        };
-        let pref = DWMWCP_ROUND;
-        let _ = unsafe {
-            f(
-                hwnd,
-                DWMWA_WINDOW_CORNER_PREFERENCE.0 as u32,
-                (&pref as *const _) as *const core::ffi::c_void,
-                std::mem::size_of_val(&pref) as u32,
-            )
-        };
-    }
 
     type ClickCallback = Rc<dyn Fn(PickerClickEvent)>;
 
@@ -482,7 +417,6 @@ pub(crate) mod win {
     struct D2dResources {
         rt: ID2D1DCRenderTarget,
         emoji_fmt: IDWriteTextFormat,
-        tab_fmt: IDWriteTextFormat,
         ui_fmt: IDWriteTextFormat,
         small_fmt: IDWriteTextFormat,
     }
@@ -490,19 +424,7 @@ pub(crate) mod win {
     impl D2dResources {
         fn new() -> Option<Self> {
             unsafe {
-                let d2d = lazy_d2d1_create_factory()?;
-                let props = D2D1_RENDER_TARGET_PROPERTIES {
-                    r#type: D2D1_RENDER_TARGET_TYPE_DEFAULT,
-                    pixelFormat: D2D1_PIXEL_FORMAT {
-                        format: DXGI_FORMAT_B8G8R8A8_UNORM,
-                        alphaMode: D2D1_ALPHA_MODE_PREMULTIPLIED,
-                    },
-                    dpiX: 96.0,
-                    dpiY: 96.0,
-                    usage: D2D1_RENDER_TARGET_USAGE_NONE,
-                    minLevel: D2D1_FEATURE_LEVEL_DEFAULT,
-                };
-                let rt = d2d.CreateDCRenderTarget(&props).ok()?;
+                let rt = software_dc_target()?;
                 let dwrite = lazy_dwrite_create_factory()?;
 
                 let emoji_fmt = dwrite
@@ -518,20 +440,6 @@ pub(crate) mod win {
                     .ok()?;
                 let _ = emoji_fmt.SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
                 let _ = emoji_fmt.SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
-
-                let tab_fmt = dwrite
-                    .CreateTextFormat(
-                        w!("Segoe UI Emoji"),
-                        None,
-                        DWRITE_FONT_WEIGHT_NORMAL,
-                        DWRITE_FONT_STYLE_NORMAL,
-                        DWRITE_FONT_STRETCH_NORMAL,
-                        15.0,
-                        w!(""),
-                    )
-                    .ok()?;
-                let _ = tab_fmt.SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
-                let _ = tab_fmt.SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
 
                 let ui_fmt = dwrite
                     .CreateTextFormat(
@@ -564,7 +472,6 @@ pub(crate) mod win {
                 Some(Self {
                     rt,
                     emoji_fmt,
-                    tab_fmt,
                     ui_fmt,
                     small_fmt,
                 })
@@ -577,6 +484,23 @@ pub(crate) mod win {
         state: EmojiPickerState,
         d2d: Option<D2dResources>,
         on_click: Option<ClickCallback>,
+        /// E210 (EMO-01): ô emoji đã dựng; ô thiếu dựng theo lát thời gian ở `TIMER_TILES`, không trong lần vẽ.
+        tiles: RefCell<TileCache<Tile>>,
+        slice: SliceRenderer,
+        wheel: WheelRows,
+    }
+
+    /// Hẹn giờ dựng ô emoji còn thiếu.
+    const TIMER_TILES: usize = 0x7E1;
+    /// Mỗi lát dựng tối đa chừng này rồi trả luồng cho ứng dụng.
+    const TILE_SLICE: Duration = Duration::from_millis(12);
+
+    impl Inner {
+        /// Ô còn thiếu của lần vẽ này (đang thấy trước, 1 trang dưới sau).
+        fn missing_tiles(&self) -> Vec<TileKey> {
+            let (visible, ahead) = self.state.tile_keys();
+            self.tiles.borrow_mut().plan(&visible, &ahead)
+        }
     }
 
     /// Quản lý vòng đời cửa sổ Emoji Picker cho 1 luồng UI TSF.
@@ -598,6 +522,9 @@ pub(crate) mod win {
                     state: EmojiPickerState::default(),
                     d2d: None,
                     on_click: None,
+                    tiles: RefCell::new(TileCache::new(TILE_CACHE_BYTES)),
+                    slice: SliceRenderer::default(),
+                    wheel: WheelRows::default(),
                 })),
             }
         }
@@ -856,10 +783,26 @@ pub(crate) mod win {
                 let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *const RefCell<Inner>;
                 if !ptr.is_null() {
                     let delta = ((wparam.0 >> 16) as i16) as i32;
-                    let step = if delta > 0 { -2 } else { 2 };
                     if let Ok(mut inner) = (*ptr).try_borrow_mut() {
-                        inner.state.scroll_by(step);
-                        let _ = InvalidateRect(Some(hwnd), None, false);
+                        let before = inner.state.scroll_row;
+                        let rows = inner.wheel.add(delta);
+                        inner.state.scroll_by(rows as i32);
+                        if inner.state.scroll_row != before {
+                            let _ = InvalidateRect(Some(hwnd), None, false);
+                        }
+                    }
+                }
+                LRESULT(0)
+            }
+            WM_TIMER if wparam.0 == TIMER_TILES => {
+                let _ = KillTimer(Some(hwnd), TIMER_TILES);
+                let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *const RefCell<Inner>;
+                if !ptr.is_null() {
+                    if let Ok(inner) = (*ptr).try_borrow() {
+                        if inner.state.visible && render_slice(&inner) {
+                            // Lần vẽ kế tiếp tự hẹn lát sau nếu còn thiếu.
+                            let _ = InvalidateRect(Some(hwnd), None, false);
+                        }
                     }
                 }
                 LRESULT(0)
@@ -920,6 +863,83 @@ pub(crate) mod win {
         s.encode_utf16().collect()
     }
 
+    /// Đo bảng emoji trong ứng dụng: `cargo test --release -p textvn-win-tsf do_bang_emoji -- --ignored --nocapture`.
+    #[cfg(test)]
+    #[test]
+    #[ignore = "đo hiệu năng — cần màn hình"]
+    fn do_bang_emoji_tsf() {
+        use std::time::Instant;
+        let ms = |t: Instant| t.elapsed().as_secs_f64() * 1000.0;
+        // 1400 emoji thật liên tiếp từ U+1F300 (crate này không phụ thuộc kho emoji của core).
+        let tsv: String = (0..1400u32)
+            .filter_map(|i| char::from_u32(0x1F300 + i))
+            .map(|c| format!("{c}\tx\t1\n"))
+            .collect();
+        let picker = EmojiPicker::new();
+        let t = Instant::now();
+        picker.show(Some((100, 100, 120)), parse_emoji_tsv(&tsv));
+        println!("tsf show {:.2} ms", ms(t));
+        unsafe {
+            let hwnd = picker.inner.borrow().hwnd;
+            let hdc = windows::Win32::Graphics::Gdi::GetDC(Some(hwnd));
+            let paint = || {
+                let t = Instant::now();
+                paint_popup(hwnd, hdc, &picker.inner.borrow());
+                ms(t)
+            };
+            let start = Instant::now();
+            println!("tsf first paint {:.2} ms", paint());
+            let mut slices = Vec::new();
+            while !picker.inner.borrow().missing_tiles().is_empty() {
+                let t = Instant::now();
+                render_slice(&picker.inner.borrow());
+                slices.push(ms(t));
+            }
+            println!(
+                "tsf du_hinh {:.0} ms, {} lat, lat dai nhat {:.1} ms",
+                ms(start),
+                slices.len(),
+                slices.iter().copied().fold(0.0, f64::max)
+            );
+            for cat in 1..8u8 {
+                let t = Instant::now();
+                let items = textvn_session::emoji::first_page_glyphs(120)
+                    .remove(usize::from(cat) - 1)
+                    .1
+                    .iter()
+                    .map(|g| parse_emoji_tsv(&format!("{g}\tx\t1\n")).remove(0))
+                    .collect();
+                picker.inner.borrow_mut().state.switch_category(cat);
+                picker.inner.borrow_mut().state.set_items(items);
+                let missing = {
+                    let inner = picker.inner.borrow();
+                    let keys = inner.state.tile_keys().0;
+                    let n = inner.tiles.borrow_mut().plan(&keys, &[]).len();
+                    n
+                };
+                paint();
+                println!("tsf click tab={cat} {:.2} ms, thieu {missing} o", ms(t));
+            }
+            for what in ["hover", "scroll"] {
+                let mut v = Vec::new();
+                for i in 0..20usize {
+                    {
+                        let mut inner = picker.inner.borrow_mut();
+                        if what == "hover" {
+                            inner.state.hovered = Some(i);
+                        } else {
+                            inner.state.scroll_by(2);
+                        }
+                    }
+                    v.push(paint());
+                }
+                v.sort_by(f64::total_cmp);
+                println!("tsf {what} p50={:.2} max={:.2}", v[10], v[19]);
+            }
+            windows::Win32::Graphics::Gdi::ReleaseDC(Some(hwnd), hdc);
+        }
+    }
+
     unsafe fn paint_popup(hwnd: HWND, hdc: windows::Win32::Graphics::Gdi::HDC, inner: &Inner) {
         let dpi = window_dpi_safe(hwnd);
         let w_px = (POPUP_WIDTH * dpi) / 96;
@@ -931,11 +951,28 @@ pub(crate) mod win {
             bottom: h_px,
         };
         if let Some(d2d) = inner.d2d.as_ref() {
-            if paint_d2d(d2d, hdc, &rc, dpi as f32, &inner.state).is_ok() {
+            inner.tiles.borrow_mut().begin_frame(dpi as u32);
+            if paint_d2d(d2d, hdc, &rc, dpi as f32, inner).is_ok() {
+                if !inner.missing_tiles().is_empty() {
+                    let _ = SetTimer(Some(hwnd), TIMER_TILES, 10, None);
+                }
                 return;
             }
+            inner.tiles.borrow_mut().clear();
         }
         paint_gdi_fallback(hdc, &rc, dpi, &inner.state);
+    }
+
+    /// Dựng một lát ô còn thiếu; `true` = có ô mới.
+    fn render_slice(inner: &Inner) -> bool {
+        let missing = inner.missing_tiles();
+        let Some(d2d) = inner.d2d.as_ref() else {
+            return false;
+        };
+        inner
+            .slice
+            .run(&d2d.rt, &mut inner.tiles.borrow_mut(), &missing, TILE_SLICE)
+            > 0
     }
 
     unsafe fn paint_d2d(
@@ -943,15 +980,13 @@ pub(crate) mod win {
         hdc: windows::Win32::Graphics::Gdi::HDC,
         rc: &RECT,
         dpi: f32,
-        state: &EmojiPickerState,
+        inner: &Inner,
     ) -> windows::core::Result<()> {
+        let state = &inner.state;
+        let mut tiles = inner.tiles.borrow_mut();
         d2d.rt.BindDC(hdc, rc)?;
         d2d.rt.SetDpi(dpi, dpi);
-        d2d.rt.BeginDraw();
-
-        let bg = rgba(30, 32, 38, 1.0);
-        d2d.rt.Clear(Some(&bg));
-
+        // Cọ tạo TRƯỚC BeginDraw: lỗi `?` sau BeginDraw bỏ quên EndDraw ⇒ mọi lần vẽ sau hỏng.
         let border_brush = d2d.rt.CreateSolidColorBrush(&rgba(62, 66, 78, 1.0), None)?;
         let surface_brush = d2d.rt.CreateSolidColorBrush(&rgba(43, 46, 56, 1.0), None)?;
         let accent_brush = d2d
@@ -969,6 +1004,11 @@ pub(crate) mod win {
         let muted_brush = d2d
             .rt
             .CreateSolidColorBrush(&rgba(154, 162, 178, 1.0), None)?;
+        let placeholder = d2d
+            .rt
+            .CreateSolidColorBrush(&rgba(255, 255, 255, 0.05), None)?;
+        d2d.rt.BeginDraw();
+        d2d.rt.Clear(Some(&rgba(30, 32, 38, 1.0)));
 
         // Viền ngoài mảnh.
         d2d.rt.DrawRoundedRectangle(
@@ -1060,14 +1100,23 @@ pub(crate) mod win {
                     &accent_line,
                 );
             }
-            let icon_u16 = to_utf16(icon);
-            d2d.rt.DrawText(
-                &icon_u16,
-                &d2d.tab_fmt,
-                &tr,
-                &text_brush,
-                D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT,
-                windows::Win32::Graphics::DirectWrite::DWRITE_MEASURING_MODE_NATURAL,
+            let (tw, th) = (f32::from(TAB_TILE.w), f32::from(TAB_TILE.h));
+            let (tl, tt) = (
+                (tr.left + tr.right - tw) / 2.0,
+                (tr.top + tr.bottom - th) / 2.0,
+            );
+            draw_tile(
+                &d2d.rt,
+                &mut tiles,
+                &TileKey::new(icon, TAB_TILE),
+                &D2D_RECT_F {
+                    left: tl,
+                    top: tt,
+                    right: tl + tw,
+                    bottom: tt + th,
+                },
+                &placeholder,
+                (&d2d.emoji_fmt, &text_brush),
             );
         }
 
@@ -1106,14 +1155,13 @@ pub(crate) mod win {
                         &hover_brush,
                     );
                 }
-                let glyph_u16 = to_utf16(&item.glyph);
-                d2d.rt.DrawText(
-                    &glyph_u16,
-                    &d2d.emoji_fmt,
+                draw_tile(
+                    &d2d.rt,
+                    &mut tiles,
+                    &TileKey::new(&item.glyph, GRID_TILE),
                     &cell,
-                    &text_brush,
-                    D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT,
-                    windows::Win32::Graphics::DirectWrite::DWRITE_MEASURING_MODE_NATURAL,
+                    &placeholder,
+                    (&d2d.emoji_fmt, &text_brush),
                 );
             }
         }
@@ -1233,6 +1281,30 @@ pub use win::{ClickEvent, EmojiPicker};
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// E210: mở bảng là dựng sẵn trang đầu của mọi nhóm trong trần bộ nhớ ở 200 % ⇒ click tab không phải chờ;
+    /// trang tính sẵn phải khớp trang engine trả về.
+    #[test]
+    fn e210_dung_san_trang_dau_moi_nhom() {
+        let engine = crate::EngineSession::new().expect("engine");
+        let mut st = EmojiPickerState::default();
+        st.open();
+        let mut cache: textvn_win_ui::tiles::TileCache<u8> =
+            textvn_win_ui::tiles::TileCache::new(TILE_CACHE_BYTES);
+        cache.begin_frame(192);
+        let (visible, ahead) = st.tile_keys();
+        let planned = cache.plan(&visible, &ahead);
+        for (cat, _, _) in CATEGORY_TABS.iter().skip(1) {
+            let page = engine.emoji_search("", *cat, 120);
+            assert!(!page.is_empty());
+            for e in page.iter().take(GRID_COLS * GRID_VISIBLE_ROWS) {
+                assert!(
+                    planned.contains(&TileKey::new(&e.glyph, GRID_TILE)),
+                    "nhóm {cat}"
+                );
+            }
+        }
+    }
 
     /// E158 (QA-107 #1) gate: mọi bảng nổi của bộ gõ đo DPI TẠI ĐIỂM NEO trước khi đặt kích thước — đo theo
     /// màn hình cửa sổ đang đứng làm bảng to/nhỏ gấp đôi trên hai màn hình khác tỉ lệ.

@@ -58,6 +58,8 @@ khi mở:
    Chrome/Edge và ô Excel có gợi ý bôi đen vẫn gõ `dd` ra `đ`; game và phím tắt một chữ nhận đúng phím;
    bàn phím US-International vẫn gõ `'` `e` ra `é`; ô mật khẩu không bị thêm dấu. App chạy quyền quản
    trị nhận phím nguyên văn (không dấu, không mất chữ) vì Windows không cho app thường gửi phím vào đó.
+   Từ 0.2.122, chế độ này cũng hiện bảng gợi ý của Trợ lý khi bạn dừng gõ: bấm `Alt+1…3` hoặc chuột để sửa,
+   `Esc` để đóng. Trợ lý chỉ chạy khi đang bật tiếng Việt, và chưa có `Ctrl+Space` hay tự sửa.
 3. Muốn mọi tài khoản trên máy đều dùng TSF: IT cài bản `-machine.exe` một lần.
 
 Bản Store không xin quyền admin và không có chế độ tương thích: dùng bản `-machine.exe` nếu Windows từ chối.
@@ -563,7 +565,7 @@ bảng emoji khi 8 gợi ý chưa vừa ý.
 - ↑/↓ để chọn, **Enter** hoặc **Tab** để chèn, **Esc** để đóng. Bấm chuột cũng được.
 - Chọn dòng **🔍 Mở bảng emoji đầy đủ…** (↑ từ mục đầu nhảy thẳng xuống dòng này, hoặc bấm chuột): phần `:từ-khoá`
   đã gõ được xoá và Bảng Emoji đầy đủ mở ra — Windows: bảng nổi cạnh con trỏ chuột, bấm emoji là
-  chèn ngay; macOS và Linux: cửa sổ *Bảng Emoji đầy đủ*, bấm emoji để chép rồi dán vào chỗ đang gõ.
+  chèn ngay, hoặc dùng mũi tên rồi **Enter**; macOS và Linux: cửa sổ *Bảng Emoji đầy đủ*, bấm emoji để chép rồi dán vào chỗ đang gõ.
 - Gõ đủ shortcode như `:smile:` thì tự thành 😄.
 - Danh sách không bật lên khi bạn gõ giờ (`12:30`), `a:b`, đường dẫn web (`http:`), trong ô mật khẩu,
   terminal hay khi đang gõ công thức toán.
@@ -574,6 +576,9 @@ bảng emoji khi 8 gợi ý chưa vừa ý.
 - 1.477 emoji chia 8 nhóm: Gần đây, Cảm xúc, Cử chỉ, Biểu tượng, Thiên nhiên, Đồ ăn, Công việc, Hoạt động.
 - Ô tìm kiếm nhận tiếng Việt có dấu, không dấu và tiếng Anh: `cười`, `cuoi`, `fire`, `tim` đều được.
 - Rê chuột lên một emoji để xem shortcode và từ khoá ở dòng dưới lưới. Bấm để chèn vào chỗ đang gõ.
+- Không cần chuột (Windows): mũi tên để chọn, **Tab** / **Shift + Tab** để đổi nhóm, **Enter** để chèn, **Esc** để
+  đóng. Ở bảng mở từ menu khay, từ dòng 🔍 hoặc trong chế độ tương thích, Enter chỉ chèn khi bạn đã bấm mũi tên hoặc
+  Tab; bạn gõ chữ hay bấm chuột ra ngoài thì bàn phím trở lại ứng dụng, bảng vẫn mở để dùng chuột.
 - Nhóm *Gần đây* nhớ các emoji bạn dùng nhiều, dùng chung với gợi ý khi gõ `:`.
 
 Danh sách đầy đủ mọi emoji và shortcode: [EMOJI_GUIDE.md](EMOJI_GUIDE.md).
@@ -698,7 +703,7 @@ nào bị khoá: chạy `doctor` (dòng `config`). Hướng dẫn cho quản tr�
 | Excel: Tab không hoàn tất từ trong ô | Excel tự dùng Tab để sang ô. Dùng **Ctrl + Space**. |
 | Word tự đổi chữ có dấu thành không dấu ("hàng" → "hang") | Đó là AutoCorrect của Word khi ngôn ngữ kiểm tra là tiếng Anh. Đặt tiếng Việt ở Review → Language → Set Proofing Language, hoặc tắt *Automatically use suggestions from the spelling checker* trong AutoCorrect Options. |
 | Vừa cập nhật mà một ứng dụng (Zalo, VS Code, Word…) chưa có tính năng mới | Bộ gõ được nạp lúc ứng dụng mở. Đóng và mở lại ứng dụng đó, hoặc khởi động lại máy. |
-| Không thấy bảng Trợ lý ngữ pháp | Kiểm tra Chế độ không phải *Tắt*. Ở chế độ *Tự sửa lỗi an toàn*, câu được sửa im lặng; muốn thấy bảng gợi ý, chọn *Chỉ gợi ý*. Máy có hai bản TextVN (cho tài khoản và cho cả máy): gỡ bớt một bản trong Settings → Apps. |
+| Không thấy bảng Trợ lý ngữ pháp | Kiểm tra Chế độ không phải *Tắt*. Ở chế độ *Tự sửa lỗi an toàn*, câu được sửa im lặng; muốn thấy bảng gợi ý, chọn *Chỉ gợi ý*. Máy có hai bản TextVN (cho tài khoản và cho cả máy): gỡ bớt một bản trong Settings → Apps. Máy không có quyền admin dùng bản 0.2.118–0.2.121: cập nhật lên 0.2.122 trở lên. |
 | Chữ đang gõ có gạch chân tới hết từ | Bình thường ở một số ứng dụng: TextVN giữ từ đang gõ trong vùng soạn và chốt khi bạn gõ dấu cách. Cách này không bao giờ xoá nhầm chữ của bạn. |
 | Linux: vừa cài mà chưa thấy TextVN | Đăng xuất rồi đăng nhập lại, hoặc thêm TextVN trong Cài đặt → Bàn phím (GNOME) / `fcitx5-configtool` (KDE). |
 | Linux: script cài báo lỗi hoặc đóng terminal | Chạy trực tiếp `./install.sh`, không dùng `source`. RHEL/SLES: dùng `sudo ./install.sh --system`. KDE Plasma Wayland: dùng `./install.sh` thay vì bản chạy không cài. Chạy `textvn doctor` để xem môi trường. |

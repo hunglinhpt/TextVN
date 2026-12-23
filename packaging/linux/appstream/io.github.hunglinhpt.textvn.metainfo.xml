@@ -33,6 +33,11 @@
   </provides>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.2.122" date="2026-12-23">
+      <description>
+        <p>On Windows, the Assistant panel appears again on computers without administrator rights, and the Emoji panel opens, scrolls and switches groups without freezing and can be used from the keyboard.</p>
+      </description>
+    </release>
     <release version="0.2.121" date="2026-12-22">
       <description>
         <p>On macOS and Linux, a setting you just changed in the Control Panel no longer reverts when the input method saves what it learned at the same moment.</p>

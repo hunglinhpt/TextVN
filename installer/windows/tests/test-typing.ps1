@@ -260,6 +260,14 @@ public static class TvKeys {
         return il;
     }
 
+    // HK-11: bang goi y Tro ly dang hien (chi doc trang thai cua so, khong doc noi dung - G8).
+    public static bool AssistVisible() { return PopupVisible("TextVNAssistOverlay"); }
+    public static bool PopupVisible(string cls) {
+        IntPtr h = IntPtr.Zero;
+        while ((h = FindWindowExW(IntPtr.Zero, h, cls, null)) != IntPtr.Zero)
+            if (IsWindowVisible(h)) return true;
+        return false;
+    }
     public static string Title(IntPtr h) {
         var sb = new StringBuilder(600);
         GetWindowTextW(h, sb, 600);
@@ -845,6 +853,83 @@ if ($Hook) {
     Record ($t -ceq 'TVN[dduocj ]') 'HK-08 o mat khau: phim di nguyen, khong dau' "title [$t]"
     Close-Editor $app
 
+    # --- [E209] HK-11 Tro ly o che do hook: dung go thi hien bang goi y ---
+    function Wait-Assist([bool]$want, [int]$ms) {
+        for ($i = 0; $i -lt $ms / 100; $i++) {
+            if ([TvKeys]::AssistVisible() -eq $want) { return $true }
+            Start-Sleep -Milliseconds 100
+        }
+        return $false
+    }
+    # Xoa o bang WM_SETTEXT hook khong thay; click de engine bat dau cau moi (HK-01).
+    function Clear-Sentence($app) { Clear-Verified $app; [TvKeys]::ClickClient($app.Edit, 2, 4) }
+    $app = Open-Editor '' ''
+    $bad = U 't\u00f4i \u0111i \u0111i h\u1ecdc '
+    $good = U 't\u00f4i \u0111i h\u1ecdc '
+    [TvKeys]::Type('tooi ddi ddi hocj ')
+    Record (Wait-Assist $true 4000) 'HK-11 cau lap tu, dung go -> bang goi y hien' 'khong thay TextVNAssistOverlay sau 4 s'
+    [TvKeys]::Down(0x12); [TvKeys]::Tap(0x31); [TvKeys]::Up(0x12)
+    $got = Poll-Text $app { param($t) $t -ceq $good }
+    Record ($got -ceq $good) 'HK-11 Alt+1 -> sua dung cau, khong mat chu' "got [$(Codes $got)]"
+    Record (Wait-Assist $false 1500) 'HK-11 sua xong bang dong' 'bang van hien'
+    Clear-Sentence $app
+    # Bien: Esc dong bang, chu giu nguyen; go tiep cung dong bang.
+    [TvKeys]::Type('tooi ddi ddi hocj ')
+    $shown = Wait-Assist $true 4000
+    [TvKeys]::Tap(0x1B)
+    $closed = Wait-Assist $false 1500
+    $got = Poll-Text $app { param($t) $t -ceq $bad }
+    Record ($shown -and $closed -and $got -ceq $bad) 'HK-11 Esc dong bang, chu giu nguyen' "shown=$shown closed=$closed got [$(Codes $got)]"
+    Clear-Sentence $app
+    [TvKeys]::Type('tooi ddi ddi hocj ')
+    $shown = Wait-Assist $true 4000
+    [TvKeys]::Type('a')
+    Record ($shown -and (Wait-Assist $false 600)) 'HK-11 go tiep -> bang an ngay' "shown=$shown"
+    Clear-Sentence $app
+    # Am: cau dung khong co bang; click cho khac truoc khi het gio -> khong hien (con tro da nhay).
+    [TvKeys]::Type('tooi ddi hocj ')
+    Record (-not (Wait-Assist $true 2500)) 'HK-11 am: cau dung khong hien bang' 'bang hien o cau dung'
+    Clear-Sentence $app
+    [TvKeys]::Type('tooi ddi ddi hocj ')
+    [TvKeys]::ClickClient($app.Edit, 2, 4)
+    Record (-not (Wait-Assist $true 2500)) 'HK-11 am: click cho khac -> khong hien bang' 'bang hien sai cho'
+    Close-Editor $app
+    $app = Open-Editor 'password' ''
+    [TvKeys]::Type('tooi ddi ddi hocj ')
+    Record (-not (Wait-Assist $true 2500)) 'HK-11 am: o mat khau khong bao gio hien bang' 'bang hien o o mat khau'
+    Close-Editor $app
+
+    # --- EMO-03 Bang Emoji cua khay (Ctrl+Alt+E): mui ten + Enter la chon, khong can chuot ---
+    function Wait-Emoji([bool]$want) {
+        for ($i = 0; $i -lt 40; $i++) {
+            if ([TvKeys]::PopupVisible('TextVNTrayEmojiPopup') -eq $want) { return $true }
+            Start-Sleep -Milliseconds 100
+        }
+        return $false
+    }
+    function Press-EmojiKey { [TvKeys]::Down(0x11); [TvKeys]::Down(0x12); [TvKeys]::Tap(0x45); [TvKeys]::Up(0x12); [TvKeys]::Up(0x11) }
+    $app = Open-Editor '' ''
+    Press-EmojiKey
+    $open = Wait-Emoji $true
+    [TvKeys]::Tap(0x27); [TvKeys]::Tap(0x25); [TvKeys]::Tap(0x0D)
+    $joy = U '\uD83D\uDE02'
+    $got = Poll-Text $app { param($t) $t -ceq $joy }
+    Record ($open -and $got -ceq $joy) 'EMO-03 mui ten + Enter -> chen dung emoji, khong xuong dong' "open=$open got [$(Codes $got)]"
+    Record (Wait-Emoji $false) 'EMO-03 chon xong bang dong' 'bang van mo'
+    Clear-Verified $app
+    # Am: mo bang roi go chu tiep -> phim la cua ung dung, Enter khong chen emoji. So khong ke hoa/thuong:
+    # Enter xuong dong that nen 'c' dau dong duoc tu viet hoa (mac dinh bat).
+    Press-EmojiKey
+    $open = Wait-Emoji $true
+    [TvKeys]::Type('b')
+    [TvKeys]::Tap(0x27); [TvKeys]::Tap(0x0D); [TvKeys]::Type('c')
+    Start-Sleep -Milliseconds 400
+    $got = [TvKeys]::Text($app.Edit)
+    Record ($open -and ($got -replace '\s', '') -ieq 'bc') 'EMO-03 am: dang go chu thi Enter khong chen emoji' "open=$open got [$(Codes $got)]"
+    Press-EmojiKey
+    [void](Wait-Emoji $false)
+    Close-Editor $app
+
     # --- [E191] HK-06 dead key US-International ---
     $app = Open-Editor 'usintl' ''
     Write-Host "HK-06 editor: $([TvKeys]::Title($app.Main))"
@@ -901,7 +986,7 @@ if ($Hook) {
 if ($script:fail -gt 0) {
     if ($Hook -and (Test-Path $hookDiag)) {
         Write-Host '--- textvn-hook E2E diag (chi trang thai/ly do, khong ma phim - G8)'
-        Get-Content $hookDiag | Where-Object { $_ -match 'ipc|start' } | Out-Host
+        Get-Content $hookDiag | Where-Object { $_ -match 'ipc|start|assist' } | Out-Host
         Write-Host '--- textvn-hook E2E diag (duoi)'
         Get-Content $hookDiag | Select-Object -Last 80 | Out-Host
     }

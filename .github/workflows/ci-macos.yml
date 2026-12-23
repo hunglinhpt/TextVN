@@ -66,6 +66,7 @@ on:
       - "field-detect/**"
       - "ipc/**"
       - "session/**"
+      - "adapters/windows-ui/**"
       - "strategy/**"
   pull_request:
     paths:
@@ -116,6 +117,7 @@ on:
       - "field-detect/**"
       - "ipc/**"
       - "session/**"
+      - "adapters/windows-ui/**"
       - "strategy/**"
   workflow_dispatch:
 

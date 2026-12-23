@@ -15,6 +15,7 @@
 //! | HK-05 (E190) | Đổi desktop (khoá máy, UAC) = bỏ từ đang gõ |
 //! | HK-06 (E191) | Dead key của layout (US-International, tiếng Pháp…) → phím kế tiếp đi nguyên cho OS |
 //! | HK-07 (E192) | Chữ không biến đổi giữ VK thật (game, phím tắt một chữ); chỉ bơm Unicode khi layout tiếng Việt của Windows đang bật |
+//! | HK-11 (E209) | Trợ lý chạy cả ở chế độ hook: dừng gõ thì kiểm câu và hiện bảng gợi ý (`hook_assist.rs`) |
 
 /// HK-02: ký tự đệm (NARROW NO-BREAK SPACE, U+202F) gõ TRƯỚC loạt Backspace. Nếu ô có vùng
 /// chọn gợi ý (Chrome/Edge tự hoàn tất địa chỉ, Excel AutoComplete, ô Run/Explorer), ký tự
