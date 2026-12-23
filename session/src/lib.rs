@@ -127,6 +127,10 @@ pub enum AssistAction {
         /// Chỉ số gợi ý trong [`SessionCommand::AssistShow`].
         index: u16,
     },
+    /// E213: "Sửa tất cả" — áp mọi lỗi sửa được của câu trên bảng (ngữ nghĩa chủ động như Ctrl+Space).
+    FixAll,
+    /// E216: gọi lại bảng để chọn từng lỗi bằng phím (Ctrl+Shift+G) — kiểm lại câu, hiện nếu có lỗi.
+    Recall,
     /// Esc — đóng trợ lý, không áp gì.
     Dismiss,
     /// Ctrl+Z — hoàn tác lần áp gần nhất (R-3: undo chỉ sống tới phím kế).
@@ -1105,6 +1109,8 @@ impl Session {
                 self.set_assist_enabled(enabled, out);
             }
             SessionEvent::AssistAction { action, now_ms } => {
+                // E216: adapter nuốt phím của hợp âm (Ctrl+Shift+G) ⇒ lần nhả Ctrl+Shift sau đó không phải phím chuyển.
+                self.toggle.reset();
                 if let Some(h) = self.host.as_deref_mut() {
                     h.assist_action(action, now_ms, out);
                 }

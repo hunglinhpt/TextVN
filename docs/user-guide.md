@@ -478,7 +478,7 @@ nhé"*. Mọi thứ chạy trên máy bạn: không gửi chữ đi đâu, khôn
 | **Chỉ gợi ý** (mặc định) | Dừng gõ khoảng một giây: hiện lỗi và gợi ý, bạn tự chọn sửa |
 | Tự sửa lỗi an toàn | Tự sửa lỗi chắc chắn khi hết câu; Ctrl+Z trong 5 giây để hoàn tác |
 
-**Bảng gợi ý.** Khi bạn dừng tay, bảng hiện ngay cạnh con trỏ với từ sai được gạch đỏ, tổng số lỗi và nút
+**Bảng gợi ý.** Khi bạn dừng tay (không cần gõ dấu cách cuối câu), bảng hiện ngay cạnh con trỏ với từ sai được gạch đỏ, tổng số lỗi và nút
 **Sửa tất cả**. Gõ tiếp thì bảng ẩn. Bảng không chiếm phím: Enter vẫn xuống dòng, Tab và phím mũi tên vẫn
 đi tới ứng dụng. Trên Windows, bấm vào từ gạch đỏ để chọn gợi ý, bấm lần nữa để áp; bấm ra ngoài để
 đóng. Trên macOS, gợi ý nằm trong bảng ứng viên của hệ thống (bấm chuột để chọn). Trên Linux, gợi ý nằm
@@ -696,14 +696,14 @@ nào bị khoá: chạy `doctor` (dòng `config`). Hướng dẫn cho quản tr�
 | Windows: chọn TextVN rồi mà vẫn ra chữ tiếng Anh | Cài bản `-machine.exe`, rồi đăng xuất và đăng nhập lại. Kiểm tra trong PowerShell: `Get-WinUserLanguageList` phải có dòng chứa `{6F2B9C31-8E47-4D2A-9C84-1D5A3E70F9B8}`. |
 | Windows: Ctrl + Shift lúc được lúc không, hoặc bị đổi sang bàn phím khác | Chọn **Dành Ctrl + Shift cho TextVN** trong Bảng điều khiển. **Ctrl + Shift + Space** luôn dùng được. `textvn-cli doctor` cho biết Windows còn giữ phím này không. |
 | Windows, macOS: khoá màn hình rồi mở lại, bộ gõ thành "ENG US" / ABC và không gõ được tiếng Việt | Từ bản 0.2.113, TextVN tự chọn lại đúng bộ gõ đã dùng trước khi khoá (TextVN VI hoặc TextVN EN) sau khi bạn mở khoá, trong vài giây đầu. Nếu trước khi khoá bạn đang dùng bàn phím khác, TextVN không chuyển. Chưa được thì nhấn `Win + Space` (macOS: phím chuyển nguồn nhập) và chọn lại TextVN. Linux: do GNOME/KDE giữ nguồn nhập; nếu bị đổi sau khi mở khoá, chọn lại ở thanh trạng thái. |
-| Windows: trong trình duyệt hoặc ứng dụng chat (Zalo, Teams…), gõ xong từ rồi bấm Enter phải bấm hai lần mới gửi tin | Từ bản 0.2.114, bấm Enter một lần là gửi. Nếu vẫn phải bấm hai lần, gõ thêm một dấu cách trước khi bấm Enter, và báo cho chúng tôi tên ứng dụng cùng bản TextVN đang dùng. |
+| Windows: trong trình duyệt hoặc ứng dụng chat (Zalo, Teams…), gõ xong từ rồi bấm Enter phải bấm hai lần mới gửi tin | Cập nhật lên bản 0.2.123 trở lên: bấm Enter một lần là gửi. Ở bản cũ hơn, gõ thêm một dấu cách trước khi bấm Enter. Nếu bản mới vẫn phải bấm hai lần, báo cho chúng tôi tên ứng dụng cùng bản TextVN đang dùng. |
 | Gõ trong ô mật khẩu không ra dấu | Đúng thiết kế: TextVN không gõ tiếng Việt trong ô mật khẩu. |
 | Windows: diệt virus hoặc SmartScreen cảnh báo | TextVN không dùng hook bàn phím hay tiêm mã, nhưng bản tải từ GitHub chưa có chữ ký Authenticode. Kiểm tra tính toàn vẹn bằng chữ ký GPG/Sigstore (mục 14). Nếu Kaspersky cách ly tệp của bản Store, khôi phục và thêm ngoại lệ. Chi tiết: [antivirus-false-positive.md](specs/antivirus-false-positive.md). |
 | Tab không gợi ý gì, không thấy chữ mờ | Gợi ý mặc định tắt: bật *Gợi ý hoàn tất từ (Tab / Ctrl+Space)*. Trên macOS dùng Option + Space. Chữ mờ không hiện khi con trỏ đang ở giữa dòng. |
 | Excel: Tab không hoàn tất từ trong ô | Excel tự dùng Tab để sang ô. Dùng **Ctrl + Space**. |
 | Word tự đổi chữ có dấu thành không dấu ("hàng" → "hang") | Đó là AutoCorrect của Word khi ngôn ngữ kiểm tra là tiếng Anh. Đặt tiếng Việt ở Review → Language → Set Proofing Language, hoặc tắt *Automatically use suggestions from the spelling checker* trong AutoCorrect Options. |
 | Vừa cập nhật mà một ứng dụng (Zalo, VS Code, Word…) chưa có tính năng mới | Bộ gõ được nạp lúc ứng dụng mở. Đóng và mở lại ứng dụng đó, hoặc khởi động lại máy. |
-| Không thấy bảng Trợ lý ngữ pháp | Kiểm tra Chế độ không phải *Tắt*. Ở chế độ *Tự sửa lỗi an toàn*, câu được sửa im lặng; muốn thấy bảng gợi ý, chọn *Chỉ gợi ý*. Máy có hai bản TextVN (cho tài khoản và cho cả máy): gỡ bớt một bản trong Settings → Apps. Máy không có quyền admin dùng bản 0.2.118–0.2.121: cập nhật lên 0.2.122 trở lên. |
+| Không thấy bảng Trợ lý ngữ pháp | Kiểm tra Chế độ không phải *Tắt*. Ở chế độ *Tự sửa lỗi an toàn*, câu được sửa im lặng; muốn thấy bảng gợi ý, chọn *Chỉ gợi ý*. Máy có hai bản TextVN (cho tài khoản và cho cả máy): gỡ bớt một bản trong Settings → Apps. Máy không có quyền admin dùng bản 0.2.118–0.2.121: cập nhật lên 0.2.122 trở lên. Bản 0.2.100–0.2.122 trên Windows chỉ hiện bảng sau khi bạn gõ dấu cách ở cuối câu: cập nhật lên 0.2.123, hoặc gõ thêm một dấu cách rồi dừng tay. |
 | Chữ đang gõ có gạch chân tới hết từ | Bình thường ở một số ứng dụng: TextVN giữ từ đang gõ trong vùng soạn và chốt khi bạn gõ dấu cách. Cách này không bao giờ xoá nhầm chữ của bạn. |
 | Linux: vừa cài mà chưa thấy TextVN | Đăng xuất rồi đăng nhập lại, hoặc thêm TextVN trong Cài đặt → Bàn phím (GNOME) / `fcitx5-configtool` (KDE). |
 | Linux: script cài báo lỗi hoặc đóng terminal | Chạy trực tiếp `./install.sh`, không dùng `source`. RHEL/SLES: dùng `sudo ./install.sh --system`. KDE Plasma Wayland: dùng `./install.sh` thay vì bản chạy không cài. Chạy `textvn doctor` để xem môi trường. |

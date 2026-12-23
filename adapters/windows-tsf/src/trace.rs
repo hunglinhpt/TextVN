@@ -52,6 +52,17 @@ pub fn event(tid: u32, args: std::fmt::Arguments<'_>) {
     }
 }
 
+/// Ghi việc `what` nếu chạy lâu trên luồng gõ của app (chỉ thời gian, G8). CI 2026-12-23 có một lần ô nhập đứng 5,3 s mà
+/// nhật ký không cho biết đứng ở đâu.
+#[cfg(windows)]
+pub fn slow(tid: u32, what: &str, since: std::time::Instant) {
+    const SLOW_MS: u128 = 100; // hygiene-session: os (nguong ghi nhat ky chan doan, khong phai luat go)
+    let ms = since.elapsed().as_millis();
+    if ms >= SLOW_MS {
+        event(tid, format_args!("slow {what} {ms} ms"));
+    }
+}
+
 /// Nhãn VK an toàn để ghi: phím có thể sinh ký tự → `chr`, còn lại → `vkXX`.
 pub fn vk_label(vk: u32) -> String {
     let produces_char = matches!(

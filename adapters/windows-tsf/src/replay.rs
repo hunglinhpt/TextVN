@@ -18,6 +18,7 @@
 
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
+use std::rc::Rc;
 
 use windows::core::{w, PCWSTR};
 use windows::Win32::Foundation::{HINSTANCE, HWND, LPARAM, LRESULT, WPARAM};
@@ -28,6 +29,7 @@ use windows::Win32::System::LibraryLoader::{
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetFocus, GetKeyState, VK_CONTROL, VK_LWIN, VK_MENU, VK_RWIN, VK_SHIFT,
 };
+use windows::Win32::UI::TextServices::ITfContext;
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, IsWindow, KillTimer, PostMessageW,
     RegisterClassW, SetTimer, HWND_MESSAGE, WINDOW_EX_STYLE, WINDOW_STYLE, WM_APP, WM_KEYDOWN,
@@ -60,6 +62,12 @@ enum Pending {
         lparam: isize,
     },
     TailFix(crate::cuas::Job),
+    /// E219: phím gõ ngay sau Enter — bộ gõ xử lý sau khi app đã nhận Enter.
+    Typed {
+        shared: Rc<crate::edit_session::TsfShared>,
+        ctx: ITfContext,
+        key: DeferredReplay,
+    },
 }
 
 /// Phím đã được CUAS / Chromium giữ ở `OnTestKeyDown` hoặc `OnKeyDown`. Capture target/lParam
@@ -152,6 +160,64 @@ pub fn prepare(vk: u32, lparam: LPARAM) -> Option<DeferredReplay> {
 }
 
 /// E175: gửi cặp `WM_KEYDOWN` + `WM_KEYUP` cho Enter thường đã hoãn trên Chromium.
+/// E219: phím `vk` gõ khi Enter còn đang chờ có phải xếp sau Enter không. Không xếp: phím bổ trợ, phím trơ, phím do phần
+/// mềm bơm (`VK_PACKET`, chữ không nằm trong `vk`), phím kèm Alt (bit 29 — app nhận `WM_SYSKEYDOWN`), và Enter tự lặp.
+#[must_use]
+pub fn queues_behind_enter(vk: u32, lparam: isize) -> bool {
+    use crate::compose::{is_modifier_vk, vk as vkc};
+    const ALT_DOWN: isize = 1 << 29;
+    const REPEAT: isize = 1 << 30;
+    !(is_modifier_vk(vk)
+        || textvn_session::assist::is_inert_key(vk)
+        || matches!(vk, vkc::PACKET | vkc::PROCESSKEY)
+        || lparam & ALT_DOWN != 0
+        || (vk == vkc::RETURN && lparam & REPEAT != 0))
+}
+
+pub fn has_delayed_enter() -> bool {
+    DELAYED_ENTER.with(|c| c.try_borrow().is_ok_and(|s| s.is_some()))
+}
+
+/// E219: gõ tiếp ngay sau Enter (< 60 ms). Xả Enter rồi xử lý phím này SAU Enter, từ hàng đợi. Xử lý ngay tại chỗ thì từ
+/// mới mở ra trước khi app thấy Enter: Enter rơi vào giữa từ mới, hai tin dính làm một. Không post thẳng phím cho app:
+/// Chromium không đưa phím posted qua bộ gõ, chữ sẽ vào thô (đo trên CI).
+/// `true` = đã xếp hàng, caller phải nuốt phím. Thông điệp posted luôn đi trước input phần cứng ⇒ thứ tự gõ và trạng
+/// thái Shift giữ nguyên.
+pub fn queue_key_behind_enter(
+    shared: &Rc<crate::edit_session::TsfShared>,
+    ctx: Option<&ITfContext>,
+    vk: u32,
+    lparam: LPARAM,
+) -> bool {
+    if !has_delayed_enter() || !queues_behind_enter(vk, lparam.0) {
+        return false;
+    }
+    let (Some(ctx), Some(key), Some(wnd)) = (ctx, prepare(vk, lparam), window()) else {
+        return false;
+    };
+    let queued = QUEUE.with(|q| {
+        q.try_borrow_mut()
+            .map(|mut q| {
+                q.push_back(Pending::Typed {
+                    shared: shared.clone(),
+                    ctx: ctx.clone(),
+                    key,
+                })
+            })
+            .is_ok()
+    });
+    if !queued {
+        return false;
+    }
+    flush_delayed_enter();
+    // SAFETY: cửa sổ message-only của chính thread này.
+    if unsafe { PostMessageW(Some(wnd), WM_REPLAY, WPARAM(HOPS), LPARAM(0)) }.is_err() {
+        QUEUE.with(|q| q.borrow_mut().pop_back());
+        return false;
+    }
+    true
+}
+
 fn deliver_enter_pair(event: DeferredReplay) {
     let target = HWND(event.target as *mut _);
     // SAFETY: target đã capture từ GetFocus trên cùng UI thread; IsWindow chặn handle đã huỷ.
@@ -321,6 +387,24 @@ fn deliver(p: &Pending) {
                 )
             };
         }
+        // Bộ gõ không dùng phím này (cách, mũi tên, Ctrl+…) ⇒ trả cho app.
+        Pending::Typed { shared, ctx, key } => {
+            // SAFETY: chỉ đọc HWND đang focus. Enter có thể đã chuyển focus ⇒ không mở từ mới ở ô cũ.
+            let same_focus = unsafe { GetFocus() }.0 as isize == key.target;
+            if !(same_focus
+                && crate::key_event::handle_queued_key(shared, ctx, key.vk, LPARAM(key.lparam)))
+            {
+                // SAFETY: như trên.
+                let _ = unsafe {
+                    PostMessageW(
+                        Some(HWND(key.target as *mut _)),
+                        WM_KEYDOWN,
+                        WPARAM(key.vk as usize),
+                        LPARAM(key.lparam),
+                    )
+                };
+            }
+        }
         // Việc sửa câu đi qua `run_or_wait` (chờ nhả phím bổ trợ), không qua đây.
         Pending::TailFix(_) => {}
     }
@@ -413,6 +497,25 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// E219 P/N/B: phím nào phải xếp sau Enter đang chờ.
+    #[test]
+    fn e219_phim_go_tiep_xep_sau_enter() {
+        let first = 0x0023_0001_isize;
+        // Dương: chữ, số, cách, Backspace, mũi tên, Enter thứ hai, chữ tự lặp.
+        for vk in [0x48, 0x31, 0x20, 0x08, 0x25, 0x0D] {
+            assert!(queues_behind_enter(vk, first), "vk {vk:#x}");
+        }
+        assert!(queues_behind_enter(0x48, first | (1 << 30)));
+        // Âm: phím bổ trợ, phím trơ, phím bơm, Alt+chữ, Enter tự lặp.
+        for vk in [0x10, 0x11, 0xA0, 0xAF, 0xE7, 0xE5] {
+            assert!(!queues_behind_enter(vk, first), "vk {vk:#x}");
+        }
+        assert!(!queues_behind_enter(0x48, first | (1 << 29)));
+        assert!(!queues_behind_enter(0x0D, first | (1 << 30)));
+        // Biên: không có Enter nào đang chờ ⇒ phím đi đường thường.
+        assert!(!has_delayed_enter());
+    }
 
     /// E175 P/N/B: chuẩn hoá bit `lParam` cho cặp `WM_KEYDOWN`/`WM_KEYUP` khi replay Enter.
     #[test]

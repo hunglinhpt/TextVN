@@ -291,6 +291,8 @@ struct Shown {
     /// Trạng thái chuột trái ở lần kiểm tra trước: chỉ **lần nhấn mới** mới đóng
     /// (giữ chuột từ trước khi panel hiện không làm panel tắt ngay).
     lbutton_down: bool,
+    /// E214: số nhịp watchdog liên tiếp thấy foreground khác app chủ.
+    away_ticks: u8,
     /// WM_LBUTTONDOWN vừa được panel xử lý (vùng tương tác) → watchdog
     /// không được coi là click-rời-đi (vòng 28).
     click_handled: bool,
@@ -456,6 +458,7 @@ impl CandidateOverlay {
                     owner,
                     deadline: Instant::now() + Duration::from_millis(OVERLAY_IDLE_MS),
                     lbutton_down: left_button_down(),
+                    away_ticks: 0,
                     button_rect: None,
                     row_rects: Vec::new(),
                     char_xs: Vec::new(),
@@ -681,12 +684,12 @@ fn place(hwnd: HWND, anchor: Anchor, width: i32, height: i32) -> (i32, i32) {
 #[cfg(windows)]
 fn place_in_work(anchor: Anchor, width: i32, height: i32, work: RECT) -> (i32, i32) {
     let mut x = anchor.left;
-    let mut y = anchor.bottom + 4;
-    if x + width > work.right {
+    let mut y = anchor.bottom.saturating_add(4);
+    if x.saturating_add(width) > work.right {
         x = work.right - width;
     }
-    if y + height > work.bottom {
-        y = anchor.top - height - 4;
+    if y.saturating_add(height) > work.bottom {
+        y = anchor.top.saturating_sub(height + 4);
     }
     x = x.max(work.left);
     y = y.max(work.top);
@@ -694,11 +697,16 @@ fn place_in_work(anchor: Anchor, width: i32, height: i32, work: RECT) -> (i32, i
     // panel ĐÈ lên dòng caret (caret gần đỉnh màn hình + panel cao —
     // flip-trên bị clamp xuống). Xung đột dòng caret ⇒ về chỗ dưới caret:
     // tràn mép dưới chấp nhận được, che dòng đang gõ thì không.
-    let overlaps_caret_line = y < anchor.bottom && y + height > anchor.top;
+    let overlaps_caret_line = y < anchor.bottom && y.saturating_add(height) > anchor.top;
     if overlaps_caret_line {
         // TH1 (Pass E3): saturating — app hostile có thể trả caret ≈ i32::MAX
         // qua Anchor::from_caret_rect; cộng tràn = panic (debug) / wrap.
         y = anchor.bottom.saturating_add(4);
+    }
+    // E215: app trả rect cao bằng cả ô nhập ⇒ "dưới caret" là ngoài màn hình. Thấy chưa tới nửa bảng thì kéo hẳn
+    // vào vùng làm việc: che một phần ô còn hơn bảng mở mà không ai thấy.
+    if work.bottom.saturating_sub(y) < height / 2 {
+        y = (work.bottom - height).max(work.top);
     }
     (x, y)
 }
@@ -707,12 +715,14 @@ fn place_in_work(anchor: Anchor, width: i32, height: i32, work: RECT) -> (i32, i
 #[cfg(windows)]
 fn should_dismiss(_hwnd: HWND) -> bool {
     let down = left_button_down();
-    let (expired, owner, clicked_outside) = SHOWN.with(|cell| {
+    // SAFETY: chỉ đọc HWND foreground.
+    let foreground = unsafe { GetForegroundWindow() }.0 as isize;
+    SHOWN.with(|cell| {
         let Ok(mut borrowed) = cell.try_borrow_mut() else {
-            return (false, 0, false);
+            return false;
         };
         let Some(shown) = borrowed.as_mut() else {
-            return (false, 0, false);
+            return false;
         };
         // Vòng 26+28: click NGOÀI panel (HTTRANSPARENT — đi vào app) hoặc
         // click vùng KHÔNG tương tác trong panel → đóng. Click vùng tương tác
@@ -721,16 +731,38 @@ fn should_dismiss(_hwnd: HWND) -> bool {
         let handled = clicked && shown.click_handled;
         shown.click_handled = false;
         shown.lbutton_down = down;
-        (
-            Instant::now() >= shown.deadline,
-            shown.owner,
-            clicked && !handled,
-        )
-    });
-    if expired || clicked_outside {
-        return true;
+        let left = left_app(&mut shown.away_ticks, foreground, shown.owner);
+        let reason = if Instant::now() >= shown.deadline {
+            "expired"
+        } else if clicked && !handled {
+            "click"
+        } else if left {
+            "foreground"
+        } else {
+            return false;
+        };
+        crate::trace::event(0, format_args!("assist dismiss: {reason}"));
+        true
+    })
+}
+
+/// Số nhịp watchdog liên tiếp (200 ms) foreground khác app chủ thì mới coi là người dùng đã rời app.
+#[cfg(any(windows, test))]
+const AWAY_TICKS: u8 = 2;
+
+/// E214: người dùng đã rời app chủ chưa. Cửa sổ khác (thông báo, bảng của phần mềm chạy nền) giành foreground
+/// thoáng qua rồi trả lại, hay Windows tạm không có foreground (`0`), không phải là rời app — trước đây bảng tắt
+/// ngay ở nhịp đầu.
+#[cfg(any(windows, test))]
+fn left_app(away_ticks: &mut u8, foreground: isize, owner: isize) -> bool {
+    if owner == 0 || foreground == owner {
+        *away_ticks = 0;
+        return false;
     }
-    unsafe { owner != 0 && GetForegroundWindow().0 as isize != owner }
+    if foreground != 0 {
+        *away_ticks = away_ticks.saturating_add(1);
+    }
+    *away_ticks >= AWAY_TICKS
 }
 
 /// Chuột trái đang được nhấn (trạng thái async của thread hiện tại).
@@ -1360,6 +1392,40 @@ mod tests {
         // Flip lên trên: đáy panel = anchor.top - 4.
         assert_eq!(y + 200, anchor.top - 4);
         assert!(x >= work.left);
+    }
+
+    /// E215: rect "caret" cao bằng cả ô nhập ⇒ bảng vẫn phải nằm trong màn hình.
+    #[cfg(windows)]
+    #[test]
+    fn e215_rect_cao_bang_ca_o_bang_van_trong_man_hinh() {
+        let work = RECT {
+            left: 0,
+            top: 0,
+            right: 1920,
+            bottom: 1040,
+        };
+        for (top, bottom) in [(100, 1030), (0, 1040), (150, 2_000), (150, i32::MAX)] {
+            let (_, y) = place_in_work(Anchor::new(400, top, 402, bottom), 420, 200, work);
+            assert!(y >= 0 && y + 200 <= 1040, "caret {top}..{bottom}: y={y}");
+        }
+        // Biên: caret bình thường sát đáy vẫn lật lên trên, không che dòng gõ.
+        let (_, y) = place_in_work(Anchor::new(400, 1020, 402, 1036), 420, 200, work);
+        assert_eq!(y + 200, 1016);
+    }
+
+    /// E214: mất foreground thoáng qua không đóng bảng; rời app thật thì đóng.
+    #[test]
+    fn e214_foreground_thoang_qua_khong_dong_bang() {
+        let mut n = 0;
+        assert!(!left_app(&mut n, 7, 5), "nhịp đầu");
+        assert!(!left_app(&mut n, 5, 5), "đã trả lại");
+        assert!(!left_app(&mut n, 7, 5), "đếm lại từ đầu");
+        assert!(left_app(&mut n, 7, 5), "hai nhịp liên tiếp = rời app");
+        let mut n = 0;
+        for _ in 0..10 {
+            assert!(!left_app(&mut n, 0, 5), "không có foreground ≠ rời app");
+            assert!(!left_app(&mut n, 9, 0), "không rõ chủ");
+        }
     }
 
     #[cfg(windows)]

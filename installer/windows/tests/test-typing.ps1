@@ -268,6 +268,24 @@ public static class TvKeys {
             if (IsWindowVisible(h)) return true;
         return false;
     }
+    // E213: bam nut "Sua tat ca" cua bang (vung tuong tac tren cung ben phai - WM_NCHITTEST tra HTCLIENT).
+    public static bool ClickOverlayButton() {
+        IntPtr h = IntPtr.Zero;
+        while ((h = FindWindowExW(IntPtr.Zero, h, "TextVNAssistOverlay", null)) != IntPtr.Zero) {
+            if (!IsWindowVisible(h)) continue;
+            RECT r;
+            if (!GetWindowRect(h, out r)) return false;
+            for (int y = r.Top + 2; y < r.Bottom; y += 6)
+                for (int x = r.Right - 6; x > r.Left; x -= 12) {
+                    IntPtr at = (IntPtr)unchecked((int)(((uint)(ushort)y << 16) | (ushort)x));
+                    if (SendMessageW(h, 0x0084 /*WM_NCHITTEST*/, IntPtr.Zero, at) == (IntPtr)1) {
+                        ClickClient(h, x - r.Left - 4, y - r.Top + 4);
+                        return true;
+                    }
+                }
+        }
+        return false;
+    }
     public static string Title(IntPtr h) {
         var sb = new StringBuilder(600);
         GetWindowTextW(h, sb, 600);
@@ -702,6 +720,205 @@ foreach ($a in $apps) {
     }
     Stop-Process -Id $app.Proc.Id -Force -ErrorAction SilentlyContinue
     $script:ownedEditor = $null
+}
+
+# ---------------------------------------------------------------------------
+# AS-TSF (E212..E218, E217 = Notepad co dien): bang Tro ly o duong go thuong (TSF, khong hook). Moi ca mot cua so moi de cau cua ca
+# truoc khong lan sang. Khong go dau cach cuoi: nguoi dung that dung ngay sau chu cuoi (E212).
+if (-not $Hook) {
+    function Assist-Within([bool]$want, [int]$ms) {
+        for ($i = 0; $i -lt $ms / 100; $i++) {
+            if ([TvKeys]::AssistVisible() -eq $want) { return $true }
+            Start-Sleep -Milliseconds 100
+        }
+        return $false
+    }
+    function Assist-Record($app, [bool]$ok, [string]$name, [string]$detail) {
+        $line = if ($ok) { "PASS [$($app.Name)] $name" } else { "FAIL [$($app.Name)] $name`: $detail" }
+        if (-not $ok) { $script:fail++ }
+        Write-Host $line
+        $script:results.Add($line)
+    }
+    $asBad = U 't\u00f4i \u0111i \u0111i h\u1ecdc'
+    $asGood = U 't\u00f4i \u0111i h\u1ecdc'
+    foreach ($a in $apps) {
+        foreach ($case in 'alt', 'click', 'space', 'inert', 'esc', 'recall', 'undo', 'am') {
+            Add-Content -Path $trace -Value "=== $($a.Name) AS-TSF $case"
+            $failBefore = $script:fail
+            $app = Open-App $a.Name $a.Exe
+            Ensure-Focus $app
+            Clear-Verified $app
+            $name = "AS-TSF $case"
+            if ($case -eq 'am') {
+                [TvKeys]::Type('tooi ddi hocj')
+                Assist-Record $app (-not (Assist-Within $true 2500)) "$name cau dung khong hien bang" 'bang hien o cau dung'
+            } else {
+                $tail = if ($case -eq 'space') { ' ' } else { '' }
+                [TvKeys]::Type("tooi ddi ddi hocj$tail")
+                $shown = Assist-Within $true 4000
+                Assist-Record $app $shown "$name dung go -> bang hien" 'khong thay TextVNAssistOverlay sau 4 s'
+                $want = $asGood + $tail
+                switch ($case) {
+                    # E213
+                    'click' { [void][TvKeys]::ClickOverlayButton() }
+                    'inert' {
+                        # E214: phim khong doi chu (F15, 0xE8) va thoi gian: bang phai con sau 2 s.
+                        [TvKeys]::Tap(0x7E); [TvKeys]::Tap(0xE8)
+                        Assist-Record $app (-not (Assist-Within $false 2000)) "$name bang van con sau 2 s" 'bang tu tat'
+                    }
+                    'esc' { [TvKeys]::Tap(0x1B) }
+                    # E216: Ctrl+Shift+G -> bang chon-sua, Enter ap loi dang chon (khong xuong dong).
+                    'recall' {
+                        [TvKeys]::Down(0x11); [TvKeys]::Down(0x10); [TvKeys]::Tap(0x47); [TvKeys]::Up(0x10); [TvKeys]::Up(0x11)
+                        Start-Sleep -Milliseconds 400
+                        [TvKeys]::Tap(0x0D)
+                    }
+                    default { [TvKeys]::Down(0x12); [TvKeys]::Tap(0x31); [TvKeys]::Up(0x12) }
+                }
+                if ($case -ne 'inert') {
+                    Assist-Record $app (Assist-Within $false 1500) "$name bang dong" 'bang van hien'
+                }
+                if ($case -eq 'undo') {
+                    # E218: Ctrl+Z ngay sau ban sua -> chu cu tro lai.
+                    Start-Sleep -Milliseconds 700
+                    [TvKeys]::Down(0x11); [TvKeys]::Tap(0x5A); [TvKeys]::Up(0x11)
+                    $want = $asBad
+                }
+                if ($case -in 'esc', 'inert') {
+                    # O EDIT co dien WM_GETTEXT khong tra tu dang soan: go dau cach de chot roi moi so chu.
+                    [TvKeys]::Tap(0x20)
+                    $want = "$asBad "
+                }
+                Check $app "$name -> chu dung" $want
+            }
+            if ($script:fail -gt $failBefore) {
+                $lines = @(Get-Content $trace)
+                $from = 0
+                for ($k = 0; $k -lt $lines.Count; $k++) { if ($lines[$k].StartsWith('=== ')) { $from = $k } }
+                $lines[$from..($lines.Count - 1)] | Where-Object { $_ -notmatch ' chr |reset_engine' } |
+                    Select-Object -Last 45 | Out-Host
+            }
+            Stop-Process -Id $app.Proc.Id -Force -ErrorAction SilentlyContinue
+            $script:ownedEditor = $null
+        }
+    }
+}
+
+# ---------------------------------------------------------------------------
+# CH-TSF (E219, E170, E175): o chat trong Chromium THAT (Edge/Chrome co san tren runner; WebView2 cua Teams cung
+# nhan). Go xong chu cuoi, KHONG dau cach, bam Enter MOT lan -> tin phai di. Trang chat-page.html dua ket qua va
+# khoang cach compositionend -> Enter ra tieu de cua so.
+if (-not $Hook) {
+    $pages = @{
+        plain = ([uri](Resolve-Path (Join-Path $PSScriptRoot 'chat-page.html')).Path).AbsoluteUri
+        diag  = ([uri](Resolve-Path (Join-Path $PSScriptRoot 'chat-editors-diag.html')).Path).AbsoluteUri
+    }
+    # ck = CKEditor 5, pm = ProseMirror: trinh soan thao that, tai tu CDN. 'multi' = hai dong (Shift+Enter ngay
+    # sau chu dang soan) roi Enter: tin phai con du ca dong tren (chu repo bao 2026-12-23).
+    $chatCases = @('plain/enter', 'plain/burst', 'plain/space', 'plain/panel', 'plain/shift') +
+        @(foreach ($k in 'plain2', 'ck', 'pm') { foreach ($c in 'enter', 'burst', 'multi', 'multiburst', 'next', 'nextburst') { "$k/$c" } })
+    $browsers = @(
+        @{ Name = 'msedge'; Exe = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe" }
+        @{ Name = 'chrome'; Exe = "$env:ProgramFiles\Google\Chrome\Application\chrome.exe" }
+    ) | Where-Object { Test-Path $_.Exe }
+    if (-not $browsers) { Write-Host 'CH-TSF: SKIP - may khong co Edge/Chrome' }
+    $cdnDown = $false
+    foreach ($b in $browsers) {
+        # Mot ho so tam cho moi trinh duyet: chi lan mo dau phai khoi tao (cham, de roi phim dau).
+        $profileBase = Join-Path $env:TEMP ('tv-chat-' + [guid]::NewGuid().ToString('N'))
+        $userData = $profileBase
+        $settleMs = 4000
+        foreach ($full in $chatCases) {
+            $kind, $case = $full -split '/'
+            if ($cdnDown -and $kind -in 'ck', 'pm') { continue }
+            $page = if ($kind -eq 'plain') { $pages.plain } else { "$($pages.diag)#$($kind -replace '2$', '')" }
+            Add-Content -Path $trace -Value "=== $($b.Name) CH-TSF $full"
+            $proc = $null
+            # Trinh duyet doi khi thoat ngay khi vua mo (tien trinh cu cua ho so chua dong han): mo lai voi ho so moi.
+            for ($try = 0; $try -lt 3 -and -not $proc; $try++) {
+                if ($try -gt 0) {
+                    Write-Host "CH-TSF ${full}: mo lai trinh duyet (lan $($try + 1))"
+                    $userData = $profileBase + '-' + ($full -replace '/', '-') + "-$try"
+                    $settleMs = 4000
+                }
+                Start-Process $b.Exe -ArgumentList "--user-data-dir=`"$userData`"", '--no-first-run', '--no-default-browser-check', '--disable-session-crashed-bubble', '--do-not-de-elevate', "--app=$page" | Out-Null
+                for ($i = 0; $i -lt 60 -and -not $proc; $i++) {
+                    Start-Sleep -Milliseconds 500
+                    $proc = Get-Process -Name $b.Name -ErrorAction SilentlyContinue |
+                        Where-Object { $_.MainWindowTitle -like 'TVCHAT sent=*' } | Select-Object -First 1
+                }
+                $loading = Get-Process -Name $b.Name -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -like 'TVCHAT loading*' }
+                if ($loading) { break }
+            }
+            if (-not $proc -and $loading) {
+                # Trang mo duoc nhung khong tai duoc trinh soan thao tu CDN: mang, khong phai loi go. plain/* van chan loi.
+                Write-Host "SKIP [$($b.Name)] CH-TSF $full :: khong tai duoc trinh soan thao"
+                $loading | Stop-Process -Force -ErrorAction SilentlyContinue
+                $cdnDown = $true
+                continue
+            }
+            if (-not $proc) {
+                $seen = Get-Process -Name $b.Name -ErrorAction SilentlyContinue | ForEach-Object { "[$($_.MainWindowTitle)]" } | Select-Object -Unique
+                $script:fail++
+                $line = "FAIL [$($b.Name)] CH-TSF $full :: khong mo duoc trang chat, tieu de thay: $($seen -join ' ')"
+                Write-Host $line; $script:results.Add($line)
+                break
+            }
+            $win = $proc.MainWindowHandle
+            $app = @{ Name = $b.Name; Proc = $proc; Main = $win; Edit = $win }
+            Ensure-Focus $app
+            Start-Sleep -Milliseconds $settleMs
+            $settleMs = 1000
+            $text = U 'ch\u00e0o b\u1ea1n'
+            switch ($case) {
+                'burst' { [TvKeys]::TypeBurst("chaof banj`r") }
+                'space' { [TvKeys]::Type('chaof banj '); [TvKeys]::Tap(0x0D) }
+                'panel' {
+                    # Bang Tro ly dang hien: Enter van gui tin nguyen van, khong sua ho.
+                    [TvKeys]::Type('tooi ddi ddi hocj')
+                    for ($i = 0; $i -lt 40 -and -not [TvKeys]::AssistVisible(); $i++) { Start-Sleep -Milliseconds 100 }
+                    Write-Host "CH-TSF panel: bang hien = $([TvKeys]::AssistVisible())"
+                    [TvKeys]::Tap(0x0D)
+                    $text = U 't\u00f4i \u0111i \u0111i h\u1ecdc'
+                }
+                'shift' { [TvKeys]::Type('chaof banj'); [TvKeys]::Down(0x10); [TvKeys]::Tap(0x0D); [TvKeys]::Up(0x10) }
+                { $_ -like 'next*' } {
+                    # Go tiep ngay sau Enter: tin truoc di du, chu cua tin sau khong lan vao va khong mat.
+                    if ($case -eq 'next') { [TvKeys]::Type("chaof banj`nddi hocj`n") } else { [TvKeys]::TypeBurst("chaof banj`rddi hocj`r") }
+                    $text = U 'ch\u00e0o b\u1ea1n/\u0111i h\u1ecdc'
+                }
+                { $_ -like 'multi*' } {
+                    [TvKeys]::Type('chaof banj'); [TvKeys]::Down(0x10); [TvKeys]::Tap(0x0D); [TvKeys]::Up(0x10)
+                    if ($case -eq 'multi') { [TvKeys]::Type('hocj baif'); [TvKeys]::Tap(0x0D) } else { [TvKeys]::TypeBurst("hocj baif`r") }
+                    $text = U 'ch\u00e0o b\u1ea1n|h\u1ecdc b\u00e0i'
+                }
+                default { [TvKeys]::Type('chaof banj'); [TvKeys]::Tap(0x0D) }
+            }
+            $count = if ($case -like 'next*') { 2 } else { 1 }
+            for ($i = 0; $i -lt 20; $i++) {
+                Start-Sleep -Milliseconds 100
+                if ([TvKeys]::Title($win) -like "TVCHAT sent=$count *") { break }
+            }
+            Start-Sleep -Milliseconds 300
+            $title = [TvKeys]::Title($win).Normalize([Text.NormalizationForm]::FormC)
+            $ok = if ($case -eq 'shift') { $title.StartsWith('TVCHAT sent=0 ') } else { $title.ToLowerInvariant().StartsWith("tvchat sent=$count [$text] ") }
+            $line = if ($ok) { "PASS [$($b.Name)] CH-TSF $full" } else { "FAIL [$($b.Name)] CH-TSF $full" }
+            if (-not $ok) { $script:fail++ }
+            Write-Host "$line :: $title"
+            $script:results.Add($line)
+            if (-not $ok -and $case -ne 'shift') {
+                # Nguoi dung se bam Enter lan nua: ghi lai o chat con gi (mat dong tren?).
+                [TvKeys]::Tap(0x0D); Start-Sleep -Milliseconds 800
+                Write-Host "CH-TSF $full Enter lan 2 :: $([TvKeys]::Title($win))"
+            }
+            Get-Content $trace | Select-Object -Last 12 | Where-Object { $_ -match 'vk0D' } | Out-Host
+            Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+            Start-Sleep -Milliseconds 500
+        }
+        Remove-Item -Path "$profileBase*" -Recurse -Force -ErrorAction SilentlyContinue
+    }
+    # Viec chay lau tren luong go (nap cau hinh, xu ly phim): in ca khi PASS de biet o nhap dung o dau.
+    Get-Content $trace | Where-Object { $_ -match ' slow ' } | Out-Host
 }
 
 # ---------------------------------------------------------------------------

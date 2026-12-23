@@ -1,3 +1,12 @@
+textvn (0.2.123-0ppa1) noble; urgency=medium
+
+  * Tro ly: kiem cau ca khi dung ngay sau chu cuoi, chua go dau cach
+    (E212). Windows: bang goi y khong tu tat, sua va hoan tac duoc o ung
+    dung co dien (E213..E218); Enter mot lan la gui tin trong Teams, Zalo va
+    trinh duyet (E219).
+
+ -- Bui Hung Linh <hunglinhpt@users.noreply.github.com>  Wed, 23 Dec 2026 14:35:00 +0700
+
 textvn (0.2.122-0ppa1) noble; urgency=medium
 
   * Windows: bang goi y Tro ly hien lai o che do tuong thich (E209), Bang

@@ -61,6 +61,8 @@ pub struct EngineHost {
     surrounding: Option<String>,
     /// Bản tự sửa Mode 2 chờ áp ở `Timer{TIMER_AUTOFIX}`.
     pending_fix: Option<crate::assist::PendingFix>,
+    /// E212: cặp (sai, đúng) người dùng chọn trên bảng khi từ còn đang soạn — học khi `pending_fix` áp xong.
+    pending_learn: Option<(String, String)>,
     /// Bản tự sửa vừa áp (hoàn tác 1 bước — mục 2b-4).
     applied_fix: Option<crate::assist::AppliedFix>,
     /// ASSIST-IDLE-2: nhịp gõ (khoảng cách giữa các phím, không nội dung — G8) để rút thời gian dừng gõ còn 0,5–1 s.
@@ -174,6 +176,7 @@ impl EngineHost {
             assist_dict: None,
             surrounding: None,
             pending_fix: None,
+            pending_learn: None,
             applied_fix: None,
             rhythm: crate::assist::TypingRhythm::default(),
             shown: None,
@@ -332,43 +335,84 @@ impl EngineHost {
     /// - `Dismiss`: đóng bảng, không áp gì.
     /// - `Undo`: hoàn tác bản sửa vừa áp ([`Self::undo_applied_fix`]).
     pub fn assist_action(&mut self, action: crate::AssistAction, now_ms: u64, out: &mut Commands) {
-        use crate::SessionCommand as C;
         self.now_ms = now_ms;
         match action {
             crate::AssistAction::Select { index } => {
-                let shown = self.shown.take();
-                let visible = self.assist_visible;
-                self.hide_assist(out);
-                let Some(shown) = shown.filter(|_| visible) else {
+                let Some(shown) = self.take_shown(out) else {
                     return;
                 };
                 let Some(issue) = shown.issues.get(usize::from(index)) else {
                     return;
                 };
-                let before = self.surrounding.take();
                 let engine = &self.engine;
-                let Some(fix) = crate::assist::plan_pick_fix(&shown.sentence, issue, |t| {
+                let fix = crate::assist::plan_pick_fix(&shown.sentence, issue, |t| {
                     engine.glyph_len_of(&t.chars().collect::<Vec<_>>())
-                }) else {
+                });
+                let learned = crate::assist::pick_correction(&shown.sentence, issue);
+                self.apply_user_fix(fix, learned, out);
+            }
+            crate::AssistAction::FixAll => {
+                let Some(shown) = self.take_shown(out) else {
                     return;
                 };
-                if self.composing() || !before.is_some_and(|b| b.ends_with(&fix.original_tail)) {
-                    return;
-                }
-                let learned = crate::assist::pick_correction(&shown.sentence, issue);
-                if self.apply_fix(fix, out) {
-                    if let Some((from, to)) = learned {
-                        self.engine.style_note_correction(&from, &to);
-                    }
-                    out.push(C::TimerCancel {
-                        id: crate::assist::TIMER_IDLE,
-                    });
-                }
+                let personal = self.engine.options_style_corrections();
+                let auto_capitalize = self.engine.options().auto_capitalize;
+                let engine = &self.engine;
+                let fix = crate::assist::plan_user_fix(
+                    &shown.sentence,
+                    self.dict(),
+                    &personal,
+                    auto_capitalize,
+                    |t| engine.glyph_len_of(&t.chars().collect::<Vec<_>>()),
+                );
+                self.apply_user_fix(fix, None, out);
             }
+            crate::AssistAction::Recall => match self.explicit_snapshot() {
+                Some(snap) => self.show_on_demand(snap, out),
+                None => self.hide_assist(out),
+            },
             crate::AssistAction::Dismiss => self.hide_assist(out),
             crate::AssistAction::Undo => {
                 let _ = self.undo_applied_fix(out);
             }
+        }
+    }
+
+    /// Lấy nội dung bảng đang hiện rồi đóng bảng; `None` = không có bảng nào đang hiện.
+    fn take_shown(&mut self, out: &mut Commands) -> Option<ShownAssist> {
+        let shown = self.shown.take();
+        let visible = self.assist_visible;
+        self.hide_assist(out);
+        shown.filter(|_| visible)
+    }
+
+    /// E212/E213: áp bản sửa người dùng chọn trên bảng. Từ cuối còn đang soạn ⇒ lượt này CHỈ chốt từ, sửa ở
+    /// `Timer{TIMER_AUTOFIX}` ([`Self::commit_word_then_fix`]); đã chốt ⇒ áp ngay khi D12 khớp.
+    fn apply_user_fix(
+        &mut self,
+        fix: Option<crate::assist::PendingFix>,
+        learned: Option<(String, String)>,
+        out: &mut Commands,
+    ) {
+        let before = self.surrounding.take();
+        let Some(fix) = fix else {
+            return;
+        };
+        if self.composing() {
+            self.commit_word_then_fix(fix, out);
+            self.pending_learn = learned;
+            return;
+        }
+        if !before.is_some_and(|b| b.ends_with(&fix.original_tail)) {
+            return;
+        }
+        if self.apply_fix(fix, out) {
+            if let Some((from, to)) = learned {
+                self.engine.style_note_correction(&from, &to);
+            }
+            out.push(crate::SessionCommand::TimerCancel {
+                id: crate::assist::TIMER_IDLE,
+            });
         }
     }
 
@@ -470,11 +514,21 @@ impl EngineHost {
         else {
             return false;
         };
+        self.commit_word_then_fix(fix, out);
+        out.push(C::EatKey);
+        true
+    }
+
+    /// Chốt từ đang soạn (một commit, không xoá — R2-165) và hẹn áp `fix` ở `Timer{TIMER_AUTOFIX}` (R2-135). Một
+    /// đường cho Ctrl+Space và chọn trên bảng (E212).
+    fn commit_word_then_fix(&mut self, fix: crate::assist::PendingFix, out: &mut Commands) {
+        use crate::SessionCommand as C;
         self.end(out);
         self.engine.reset();
         // Chữ trước caret đo TRƯỚC khi chốt từ đã cũ — timer chỉ tin lần đo mới.
         self.surrounding = None;
         self.pending_fix = Some(fix);
+        self.pending_learn = None;
         out.push(C::TimerCancel {
             id: crate::assist::TIMER_IDLE,
         });
@@ -482,8 +536,6 @@ impl EngineHost {
             id: crate::assist::TIMER_AUTOFIX,
             ms: crate::assist::CTRL_SPACE_FIX_DEFER_MS,
         });
-        out.push(C::EatKey);
-        true
     }
 
     /// Chữ trước caret do adapter đo (`SessionEvent::Surrounding`) — điều kiện D12 của bản tự sửa.
@@ -551,6 +603,7 @@ impl EngineHost {
                 return;
             }
             self.pending_fix = Some(p);
+            self.pending_learn = None;
             out.push(crate::SessionCommand::TimerStart {
                 id: crate::assist::TIMER_AUTOFIX,
                 ms: 0,
@@ -608,6 +661,7 @@ impl EngineHost {
     /// engine biết (D12, fail-safe: không đo được / lệch ⇒ không sửa) và không còn từ đang soạn.
     fn apply_pending_fix(&mut self, now_ms: u64, out: &mut Commands) {
         use crate::SessionCommand as C;
+        let learned = self.pending_learn.take();
         let Some(fix) = self.pending_fix.take() else {
             return;
         };
@@ -621,6 +675,9 @@ impl EngineHost {
         self.now_ms = now_ms;
         let (report, fixed) = (fix.report.clone(), fix.fixed_count);
         if self.apply_fix(fix, out) {
+            if let Some((from, to)) = learned {
+                self.engine.style_note_correction(&from, &to);
+            }
             // Không hẹn bảng gợi ý chồng lên câu vừa sửa.
             out.push(C::TimerCancel {
                 id: crate::assist::TIMER_IDLE,
@@ -638,7 +695,15 @@ impl EngineHost {
     fn on_demand_snapshot(&self, vk_: u32, ch: u32, raw: u32) -> Option<ShownAssist> {
         let ctrl_space = KeyKind::classify_with_mods(vk_, ch, raw) == KeyKind::CtrlSpace
             || (self.linux() && linux_ctrl_space(vk_, ch, raw));
-        if !ctrl_space || !self.assist_configured() {
+        if !ctrl_space {
+            return None;
+        }
+        self.explicit_snapshot()
+    }
+
+    /// Kiểm câu theo yêu cầu (Ctrl+Space, Ctrl+Shift+G); `None` = Trợ lý không chạy ở ô này / câu sạch.
+    fn explicit_snapshot(&self) -> Option<ShownAssist> {
+        if !self.assist_configured() {
             return None;
         }
         let sentence = self.engine.sentence_tail(crate::assist::SENTENCE_MAX_CHARS);
@@ -656,21 +721,30 @@ impl EngineHost {
     /// Ctrl+Space không sửa máy móc được và engine không dự đoán (PASS) ⇒ HIỆN bảng gợi ý của câu, ăn phím, báo
     /// khay; không có lỗi ⇒ phím đi tiếp như cũ.
     fn on_demand_show(&mut self, snap: Option<ShownAssist>, out: &mut Commands) {
-        use crate::SessionCommand as C;
         let Some(snap) = snap else {
             return;
         };
         if self.last_down_action != textvn_core::ACTION_PASS {
             return;
         }
+        self.show_on_demand(snap, out);
+        out.set_decision(true);
+    }
+
+    /// Hiện bảng chọn-sửa theo yêu cầu và báo khay.
+    fn show_on_demand(&mut self, snap: ShownAssist, out: &mut Commands) {
+        use crate::SessionCommand as C;
         out.push(crate::assist::show_command(&snap.sentence, &snap.issues));
         out.push(C::Ipc(textvn_ipc::Message::AssistReport {
             issues: crate::assist::report_issues(&snap.issues),
             auto_fixed: 0,
         }));
+        // E214: timer dừng gõ của phím trước không được thay bảng chọn-sửa bằng bảng sống (mất phím Enter/Tab/↑↓).
+        out.push(C::TimerCancel {
+            id: crate::assist::TIMER_IDLE,
+        });
         self.assist_visible = true;
         self.shown = Some(snap);
-        out.set_decision(true);
     }
 
     /// SF-10 mục 2b-2: giao cài đặt Trợ lý (`config.assist`) cho session.
@@ -712,8 +786,8 @@ impl EngineHost {
             && !a.is_app_disabled(&self.ctx.app_id)
     }
 
-    /// Còn từ đang soạn (preedit/marked) — bảng gợi ý chỉ hiện khi đã chốt (áp gợi ý xoá text đã
-    /// commit; chốt giữa chừng cắt đôi từ).
+    /// Còn từ đang soạn (preedit/marked) — bản sửa không xoá/gõ lại lúc này mà chốt từ trước
+    /// ([`Self::commit_word_then_fix`]).
     fn composing(&self) -> bool {
         match self.imk.as_ref() {
             Some(imk) => !imk.marked().is_empty(),
@@ -743,12 +817,15 @@ impl EngineHost {
 
     /// Timer adapter cấp đã nhảy: dừng gõ đủ lâu ⇒ kiểm câu (luật chung 2b-1, loại `Idle` — E112:
     /// ≥ 3 từ như D11, câu đang dở ở dấu phẩy không bị báo "dấu phẩy cuối câu" — R2-154) và hiện bảng gợi ý nếu có lỗi.
+    /// E212: từ cuối còn đang soạn (chưa gõ dấu cách) vẫn kiểm — người dùng thường dừng ngay sau chữ cuối.
     pub fn on_timer(&mut self, id: crate::TimerId, now_ms: u64, out: &mut Commands) {
         if id == crate::assist::TIMER_AUTOFIX {
             self.apply_pending_fix(now_ms, out);
             return;
         }
-        if id != crate::assist::TIMER_IDLE || !self.assist_display_active() || self.composing() {
+        // Đang chọn emoji inline (`:tên`) ⇒ không chồng bảng Trợ lý lên bảng đó.
+        if id != crate::assist::TIMER_IDLE || !self.assist_display_active() || self.inline.visible()
+        {
             return;
         }
         let issues = self.idle_issues();

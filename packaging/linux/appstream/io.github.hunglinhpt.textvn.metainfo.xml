@@ -33,6 +33,11 @@
   </provides>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.2.123" date="2026-12-23">
+      <description>
+        <p>On Windows, one press of Enter sends a message in chat apps and browsers, and the Assistant panel appears even when you stop right after the last letter, no longer closes too early, and its fixes work in classic apps. On Linux, the Assistant also checks a sentence whose last word has no space after it yet.</p>
+      </description>
+    </release>
     <release version="0.2.122" date="2026-12-23">
       <description>
         <p>On Windows, the Assistant panel appears again on computers without administrator rights, and the Emoji panel opens, scrolls and switches groups without freezing and can be used from the keyboard.</p>

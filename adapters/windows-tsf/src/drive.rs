@@ -265,6 +265,68 @@ mod tests {
             .into_vec()
     }
 
+    /// E219 P/N/B: Enter ngay sau chữ đang soạn, với ĐÚNG ngữ cảnh ô TSF truyền (`KeyContext` vai BODY) và ký tự
+    /// `ToUnicodeEx` trả cho Enter (`\r`): chỉ chốt chữ, không chèn ký tự xuống dòng, và phím phải tới app — nếu
+    /// không, Teams/Zalo cần Enter lần hai mới gửi.
+    #[test]
+    fn e219_enter_sau_chu_dang_soan_phai_toi_app() {
+        let run = |typed: &str, vk: u32, ch: u32| {
+            let mut d = Drive::new(None);
+            d.session.set_vi_on(true);
+            d.session.set_key_context(textvn_session::KeyContext {
+                secure: false,
+                role: textvn_ffi::IME_FIELD_BODY,
+                caps: textvn_ffi::IME_CAP_PREEDIT | textvn_ffi::IME_CAP_SELECTION,
+                hint: -1,
+                app_id: String::new(),
+                imk_strategy: None,
+            });
+            for c in typed.chars() {
+                key(&mut d, c);
+            }
+            let cmds = d
+                .session
+                .event(SessionEvent::KeyDown {
+                    vk,
+                    ch,
+                    mods: 0,
+                    now_ms: 2,
+                })
+                .into_vec();
+            plan_from_commands(&cmds, true)
+        };
+        // Dương: mọi mã Enter mà OS có thể đưa; chữ có dấu, không dấu, sau một cụm.
+        for ch in [0x0D, 0x0A, 0] {
+            for (typed, want) in [
+                ("banj", "bạn"),
+                ("chaof banj", "bạn"),
+                ("tooi ddi hocj", "học"),
+                ("ok", "ok"),
+            ] {
+                let a = run(typed, 0x0D, ch);
+                assert_eq!(a.eaten, Some(false), "{typed} ch={ch:#x}");
+                for p in &a.plans {
+                    if let Some(t) = &p.text {
+                        assert_eq!(t, &chars(want), "{typed} ch={ch:#x}");
+                    }
+                }
+            }
+        }
+        // Âm: Space vẫn chốt cùng dấu cách và bị ăn (CUAS) — luật cũ giữ nguyên.
+        let space = run("banj", 0x20, 0x20);
+        assert_eq!(space.eaten, Some(true));
+        assert_eq!(space.plans[0].text, Some(chars("bạn ")));
+        // Biên: chưa gõ gì / vừa cách xong ⇒ Enter đi thẳng, không đụng chữ.
+        for typed in ["", "banj "] {
+            let a = run(typed, 0x0D, 0x0D);
+            assert_eq!(a.eaten, Some(false));
+            assert!(a
+                .plans
+                .iter()
+                .all(|p| p.text.as_deref().is_none_or(<[char]>::is_empty)));
+        }
+    }
+
     /// Gõ Telex qua session TSF: chữ ⇒ kế hoạch preedit (ăn phím); Space ⇒ chốt "việt" rồi phím cách tới
     /// app hoặc chốt cả dấu cách — kế hoạch đóng composition với đúng chữ session chốt.
     #[test]

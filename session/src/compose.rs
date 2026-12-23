@@ -428,7 +428,13 @@ pub fn plan_key_into(
             // là macro/emoji/math: trigger bị nuốt, riêng `\n` cuối `insert` thì trả phím Enter.
             if step.word_end() {
                 if let Some(b) = key.native_boundary_char(policy.boundary) {
-                    if (step.action != ACTION_REPLACE || b == '\n') && out_text.last() == Some(&b) {
+                    // E219: Windows (`ToUnicodeEx`) và macOS đưa Enter là `\r` — vẫn là phím Enter, không phải chữ:
+                    // không bỏ ra thì `\r` bị chèn vào ô, phím bị nuốt và app chat không gửi tin.
+                    let at_end = match out_text.last() {
+                        Some('\r') => b == '\n',
+                        last => last == Some(&b),
+                    };
+                    if (step.action != ACTION_REPLACE || b == '\n') && at_end {
                         out_text.pop();
                         eaten = false;
                     }
