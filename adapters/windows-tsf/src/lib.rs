@@ -897,32 +897,7 @@ impl EngineSession {
 
     /// Lấy chuỗi câu hiện tại trong buffer của engine (AS-031).
     pub fn sentence_tail(&self, max_chars: usize) -> String {
-        let mut needed = 0usize;
-        let status = textvn_ffi::ime_assist_sentence_tail(
-            self.instance,
-            max_chars,
-            std::ptr::null_mut(),
-            0,
-            &mut needed,
-        );
-        if status != textvn_ffi::IME_OK || needed == 0 {
-            return String::new();
-        }
-        let mut buf = vec![0 as std::ffi::c_char; needed + 1];
-        let mut actual = 0usize;
-        let status = textvn_ffi::ime_assist_sentence_tail(
-            self.instance,
-            max_chars,
-            buf.as_mut_ptr(),
-            buf.len(),
-            &mut actual,
-        );
-        if status == textvn_ffi::IME_OK {
-            let bytes = unsafe { std::slice::from_raw_parts(buf.as_ptr() as *const u8, actual) };
-            std::str::from_utf8(bytes).unwrap_or("").to_string()
-        } else {
-            String::new()
-        }
+        textvn_ffi::sentence_tail_string(self.instance, max_chars)
     }
 
     /// Tính số ký tự glyph cần xóa trong document (AS-031 · D27).

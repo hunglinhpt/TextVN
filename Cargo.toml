@@ -3,7 +3,7 @@
 resolver = "2"
 members = [
     "core", "strategy", "config", "appdb", "ipc", "field-detect", "ffi", "cli", "xtask", "tools/bench", "math",
-    "adapters/windows-tsf", "adapters/windows-hook", "tray", "assist", "dict",
+    "adapters/windows-tsf", "adapters/windows-hook", "adapters/windows-ui", "tray", "assist", "dict",
     "board", "session", "adapters/linux-wayland-im",
 ]
 

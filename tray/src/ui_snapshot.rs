@@ -235,6 +235,10 @@ pub fn run(out_dir: &Path) -> i32 {
         win::pump(700);
         if let Some(h) = crate::emoji_popup::snapshot_popup_hwnd() {
             save("emoji-browser", h);
+            // Trang đầy của một nhóm (E210: mọi ô phải đã dựng xong).
+            crate::emoji_popup::snapshot_select_tab(1);
+            win::pump(1500);
+            save("emoji-group", h);
         } else {
             println!("FAIL emoji-browser: không mở được");
             failed += 1;
@@ -249,6 +253,7 @@ pub fn run(out_dir: &Path) -> i32 {
         if hold > 0 {
             win::pump(hold);
         }
+        crate::emoji_popup::release_tray_emoji_popup();
         let _ = std::fs::remove_dir_all(&cfg_dir);
         i32::from(failed > 0)
     }

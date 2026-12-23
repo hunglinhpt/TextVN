@@ -113,6 +113,16 @@ impl HookEngine {
         }
     }
 
+    /// HK-11: câu engine đang giữ trước con trỏ (rỗng sau `reset`).
+    pub fn sentence_tail(&self) -> String {
+        textvn_ffi::sentence_tail_string(self.instance, textvn_session::assist::SENTENCE_MAX_CHARS)
+    }
+
+    /// HK-11: số ký tự phải xoá cho `text` theo bảng mã đang xuất.
+    pub fn glyph_len(&self, text: &str) -> usize {
+        textvn_ffi::glyph_len_or_zero(self.instance, text)
+    }
+
     /// Cập nhật ngữ cảnh app + trạng thái bật tiếng Việt (cho phép Mode EN + Math).
     pub fn set_context(&mut self, app_id: &str, enabled: bool) {
         if self.instance.is_null() {

@@ -41,7 +41,7 @@ use windows::Win32::Foundation::*;
 #[cfg(windows)]
 use windows::Win32::Graphics::Gdi::*;
 #[cfg(windows)]
-use windows::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress};
+use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 #[cfg(windows)]
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON};
 #[cfg(windows)]
@@ -145,27 +145,10 @@ struct Metrics {
     btn_pad: i32,
 }
 
-/// Nạp động `GetDpiForWindow` từ `user32.dll` (Win10 1607+ — E66);
-/// Win10 1507/1511/LTSB 2015 rơi về 96 DPI không lỗi loader.
-#[cfg(windows)]
-fn window_dpi_safe(hwnd: HWND) -> u32 {
-    type FnType = unsafe extern "system" fn(HWND) -> u32;
-    static FN: std::sync::OnceLock<Option<FnType>> = std::sync::OnceLock::new();
-    let f = *FN.get_or_init(|| unsafe {
-        let h = GetModuleHandleW(w!("user32.dll")).ok()?;
-        let p = GetProcAddress(h, s!("GetDpiForWindow"))?;
-        Some(std::mem::transmute::<
-            unsafe extern "system" fn() -> isize,
-            FnType,
-        >(p))
-    });
-    f.map_or(96, |call| unsafe { call(hwnd) }).max(96)
-}
-
 #[cfg(windows)]
 fn metrics_for_hwnd(hwnd: HWND) -> Metrics {
     // Panel luôn PerMonitorV2-aware qua manifest host; fail/Win10-1507 → 96.
-    metrics_for_dpi(window_dpi_safe(hwnd))
+    metrics_for_dpi(textvn_win_ui::sys::window_dpi_safe(hwnd) as u32)
 }
 
 /// Số liệu panel cho một DPI (thuần — test được, REG-2/R2-127).
@@ -342,6 +325,20 @@ pub struct CandidateOverlay {
     hwnd: Cell<HWND>,
 }
 
+/// Thay nội dung bảng đang hiện của luồng này (đổi dòng chọn) và dời hạn tự tắt. Trong sink chuột, cửa sổ tự vẽ lại
+/// ngay sau đó.
+#[cfg(windows)]
+pub fn set_shown_view(view: &OverlayView) {
+    SHOWN.with(|cell| {
+        if let Ok(mut slot) = cell.try_borrow_mut() {
+            if let Some(shown) = slot.as_mut() {
+                shown.view = view.clone();
+                shown.deadline = Instant::now() + Duration::from_millis(OVERLAY_IDLE_MS);
+            }
+        }
+    });
+}
+
 #[cfg(windows)]
 impl CandidateOverlay {
     pub fn new() -> Self {
@@ -447,7 +444,7 @@ impl CandidateOverlay {
             return;
         }
         // QA-107 #1 / E158: đưa panel về màn hình của caret TRƯỚC khi đo (metrics theo DPI cửa sổ).
-        let _ = crate::emoji_picker::win::dpi_at_anchor(hwnd, anchor.left, anchor.bottom);
+        let _ = textvn_win_ui::sys::dpi_at_anchor(hwnd, anchor.left, anchor.bottom);
         let m = metrics_for_hwnd(hwnd);
         let (width, height) = measure(hwnd, view);
         let (x, y) = place(hwnd, anchor, width, height);
@@ -493,14 +490,7 @@ impl CandidateOverlay {
         if hwnd.0.is_null() || !unsafe { IsWindowVisible(hwnd).as_bool() } {
             return;
         }
-        SHOWN.with(|cell| {
-            if let Ok(mut slot) = cell.try_borrow_mut() {
-                if let Some(shown) = slot.as_mut() {
-                    shown.view = view.clone();
-                    shown.deadline = Instant::now() + Duration::from_millis(OVERLAY_IDLE_MS);
-                }
-            }
-        });
+        set_shown_view(view);
         unsafe {
             let _ = InvalidateRect(Some(hwnd), None, true);
         }

@@ -58,6 +58,8 @@ khi mở:
    Chrome/Edge và ô Excel có gợi ý bôi đen vẫn gõ `dd` ra `đ`; game và phím tắt một chữ nhận đúng phím;
    bàn phím US-International vẫn gõ `'` `e` ra `é`; ô mật khẩu không bị thêm dấu. App chạy quyền quản
    trị nhận phím nguyên văn (không dấu, không mất chữ) vì Windows không cho app thường gửi phím vào đó.
+   Từ 0.2.122, chế độ này cũng hiện bảng gợi ý của Trợ lý khi bạn dừng gõ: bấm `Alt+1…3` hoặc chuột để sửa,
+   `Esc` để đóng. Trợ lý chỉ chạy khi đang bật tiếng Việt, và chưa có `Ctrl+Space` hay tự sửa.
 3. Muốn mọi tài khoản trên máy đều dùng TSF: IT cài bản `-machine.exe` một lần.
 
 Bản Store không xin quyền admin và không có chế độ tương thích: dùng bản `-machine.exe` nếu Windows từ chối.
@@ -698,7 +700,7 @@ nào bị khoá: chạy `doctor` (dòng `config`). Hướng dẫn cho quản tr�
 | Excel: Tab không hoàn tất từ trong ô | Excel tự dùng Tab để sang ô. Dùng **Ctrl + Space**. |
 | Word tự đổi chữ có dấu thành không dấu ("hàng" → "hang") | Đó là AutoCorrect của Word khi ngôn ngữ kiểm tra là tiếng Anh. Đặt tiếng Việt ở Review → Language → Set Proofing Language, hoặc tắt *Automatically use suggestions from the spelling checker* trong AutoCorrect Options. |
 | Vừa cập nhật mà một ứng dụng (Zalo, VS Code, Word…) chưa có tính năng mới | Bộ gõ được nạp lúc ứng dụng mở. Đóng và mở lại ứng dụng đó, hoặc khởi động lại máy. |
-| Không thấy bảng Trợ lý ngữ pháp | Kiểm tra Chế độ không phải *Tắt*. Ở chế độ *Tự sửa lỗi an toàn*, câu được sửa im lặng; muốn thấy bảng gợi ý, chọn *Chỉ gợi ý*. Máy có hai bản TextVN (cho tài khoản và cho cả máy): gỡ bớt một bản trong Settings → Apps. |
+| Không thấy bảng Trợ lý ngữ pháp | Kiểm tra Chế độ không phải *Tắt*. Ở chế độ *Tự sửa lỗi an toàn*, câu được sửa im lặng; muốn thấy bảng gợi ý, chọn *Chỉ gợi ý*. Máy có hai bản TextVN (cho tài khoản và cho cả máy): gỡ bớt một bản trong Settings → Apps. Máy không có quyền admin dùng bản 0.2.118–0.2.121: cập nhật lên 0.2.122 trở lên. |
 | Chữ đang gõ có gạch chân tới hết từ | Bình thường ở một số ứng dụng: TextVN giữ từ đang gõ trong vùng soạn và chốt khi bạn gõ dấu cách. Cách này không bao giờ xoá nhầm chữ của bạn. |
 | Linux: vừa cài mà chưa thấy TextVN | Đăng xuất rồi đăng nhập lại, hoặc thêm TextVN trong Cài đặt → Bàn phím (GNOME) / `fcitx5-configtool` (KDE). |
 | Linux: script cài báo lỗi hoặc đóng terminal | Chạy trực tiếp `./install.sh`, không dùng `source`. RHEL/SLES: dùng `sudo ./install.sh --system`. KDE Plasma Wayland: dùng `./install.sh` thay vì bản chạy không cài. Chạy `textvn doctor` để xem môi trường. |

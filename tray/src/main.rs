@@ -1690,6 +1690,7 @@ fn run_tray_app() {
     }
 
     // 6. Dọn dẹp trước khi thoát
+    textvn_tray::emoji_popup::release_tray_emoji_popup();
     if let Some((tid, join)) = ll_hook_thread {
         let _ = unsafe { PostThreadMessageW(tid, WM_QUIT, WPARAM(0), LPARAM(0)) };
         let _ = join.join();

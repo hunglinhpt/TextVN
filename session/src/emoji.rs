@@ -51,6 +51,31 @@ impl EmojiSource for textvn_core::Engine {
 
 /// Số nhóm (0 = Gần đây/MRU, 1..=7 nhóm cố định của `emoji_catalog`).
 pub const CATEGORY_COUNT: u8 = 8;
+/// Một nấc con lăn chuột của Windows (`WHEEL_DELTA`).
+const WHEEL_NOTCH: i32 = 120;
+/// Số hàng bảng Emoji cuộn cho một nấc con lăn.
+const WHEEL_ROWS: i32 = 2;
+
+/// E210 (EMO-02): đổi độ lăn thành số hàng. Touchpad/chuột mịn gửi nhiều nấc nhỏ (vài đơn vị một lần): cộng dồn
+/// thay vì mỗi tin nhảy 2 hàng. Đổi chiều thì bỏ phần dồn cũ để phản hồi ngay.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct WheelRows {
+    acc: i32,
+}
+
+impl WheelRows {
+    /// Thêm độ lăn `delta` (dương = lăn lên); trả số hàng cần cuộn (dương = xuống).
+    pub fn add(&mut self, delta: i32) -> i64 {
+        if self.acc.signum() * delta.signum() < 0 {
+            self.acc = 0;
+        }
+        self.acc = self.acc.saturating_add(delta);
+        let per_row = WHEEL_NOTCH / WHEEL_ROWS;
+        let rows = self.acc / per_row;
+        self.acc -= rows * per_row;
+        -i64::from(rows)
+    }
+}
 /// Ô tìm tối đa (ký tự Unicode) — hợp nhất macOS (32 ký tự) và Linux (64 byte ≈ 21..64 ký tự).
 pub const QUERY_MAX_CHARS: usize = 32;
 /// Phím số chọn nhanh `1..=QUICK_PICK_MAX` trên phần đang hiện (khi ô tìm còn rỗng).

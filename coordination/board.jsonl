@@ -2556,3 +2556,9 @@
 {"agent":"claude-7lz6sh","branch":"claude/project-thread-7lz6sh","epoch":"1797905363","kind":"branch-drop","ts":"2026-12-22T02:09:23Z"}
 {"agent":"claude-7lz6sh","epoch":"1797905363","kind":"notify","msg":"[XONG] v0.2.121 phat hanh (E206 + E207); khoa phat hanh da nha","to":"*","ts":"2026-12-22T02:09:23Z"}
 {"agent":"claude-thread-k3tozo","epoch":"1797909204","kind":"release","status":"done","task":"E208","ts":"2026-12-22T03:13:24Z"}
+{"agent":"claude-yemy5d","epoch":"1797991211","kind":"note","msg":"alloc E209 bang goi y Tro ly khong hien o che do tuong thich (hook) Windows; E210 bang emoji day du cham","ts":"2026-12-23T02:00:11Z"}
+{"agent":"claude-yemy5d","epoch":"1797991350","kind":"claim","msg":"Lỗi chủ repo báo: Windows bảng sửa lỗi không hiện ở chế độ hook (E209) + bảng Emoji chậm (E210)","task":"E209-E210","ts":"2026-12-23T02:02:30Z"}
+{"agent":"claude-yemy5d","epoch":"1797991350","kind":"reserve","lease_h":"4","paths":"adapters/windows-hook/;tray/src/emoji_popup.rs;adapters/windows-tsf/src/emoji_picker.rs;adapters/windows-tsf/src/overlay.rs;session/src/hook_assist.rs;installer/windows/tests/test-typing.ps1","task":"E209-E210","ts":"2026-12-23T02:02:30Z"}
+{"agent":"claude-yemy5d","branch":"claude/project-thread-yemy5d","epoch":"1797991351","kind":"branch-keep","msg":"E209/E210","recheck":"1d","recheck_epoch":"1798077751","task":"E209-E210","ts":"2026-12-23T02:02:31Z","until":"2d","until_epoch":"1798164151"}
+{"agent":"claude-yemy5d","doing":"tài liệu + kiểm trước khi mở PR","epoch":"1797992159","kind":"report","state":"E209 và E210 viết xong, test Windows xanh; còn Linux clippy, semgrep, preflight","task":"E209-E210","ts":"2026-12-23T02:15:59Z","where":"nhánh claude/project-thread-yemy5d"}
+{"agent":"claude-yemy5d","epoch":"1797992351","kind":"note","msg":"alloc E211 (khay sập lúc thoát sau khi mở Bảng Emoji)","ts":"2026-12-23T02:19:11Z"}

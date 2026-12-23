@@ -8,6 +8,9 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 #[cfg(windows)]
+mod assist_ui;
+
+#[cfg(windows)]
 mod hook_app {
     use std::cell::RefCell;
     use std::io::{Read, Write};
@@ -17,10 +20,13 @@ mod hook_app {
     use std::sync::Arc;
     use std::time::{Duration, Instant};
 
+    use crate::assist_ui::{self, AssistUi};
     use textvn_appdb::AppDb;
     use textvn_ffi::{ACTION_PASS, ACTION_REPLACE, ACTION_RESTORE, IME_FIELD_BODY};
     use textvn_field_detect::SecurityState;
     use textvn_ipc::{decode_exact_frame, encode_frame, Message, MAX_FRAME_BYTES};
+    use textvn_session::assist::{is_typing_key, overlay_action_for, OverlayAction, PopupKind};
+    use textvn_session::hook_assist::plan_fix_injection;
     use textvn_win_hook::rules::{
         dead_key_step, hook_needs_reinstall, injection_allowed, letter_needs_unicode_pass,
         mouse_message_resets_word, plan_injection, DeadKeyStep, InjectStep,
@@ -64,12 +70,21 @@ mod hook_app {
     static GLOBAL_MATH_ENABLED: AtomicBool = AtomicBool::new(false);
     static GLOBAL_MATH_ALTGR: AtomicBool = AtomicBool::new(false);
     static RELOAD_CONFIG_PENDING: AtomicBool = AtomicBool::new(false);
-    static HOOK_MAIN_THREAD_ID: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    pub static HOOK_MAIN_THREAD_ID: std::sync::atomic::AtomicU32 =
+        std::sync::atomic::AtomicU32::new(0);
     /// E184: chỉ CI E2E bật (env [`E2E_ACCEPT_INJECTED_ENV`]) — đọc MỘT lần lúc khởi động.
     static E2E_ACCEPT_INJECTED: AtomicBool = AtomicBool::new(false);
     /// HK-01/HK-05: click chuột hoặc đổi desktop — phím kế tiếp phải bắt đầu từ mới.
     /// Callback chuột chỉ đặt cờ (không mượn `HOOK_CTX`, không làm chậm chuột).
     static WORD_RESET_PENDING: AtomicBool = AtomicBool::new(false);
+    /// HK-11: tăng mỗi lần con trỏ có thể đã nhảy ngoài bàn phím (click, đổi desktop) — bảng gợi ý dựng trước đó
+    /// không còn đúng chỗ.
+    pub static CARET_SEQ: AtomicU32 = AtomicU32::new(0);
+    /// HK-11: công tắc Trợ lý ở khay (D20), nhận qua IPC.
+    static ASSIST_ON: AtomicBool = AtomicBool::new(true);
+    /// HK-11: gợi ý đã chọn bằng Alt+1..3, chờ nhả Alt mới sửa (Alt còn giữ thì Backspace thành Alt+Backspace).
+    /// 0 = không có, n = gợi ý thứ n.
+    static ASSIST_PICK_WAIT_ALT: AtomicU32 = AtomicU32::new(0);
     /// HK-06: vừa có dead key của layout — phím ghép kế tiếp đi nguyên cho OS.
     static DEAD_KEY_ARMED: AtomicBool = AtomicBool::new(false);
     /// HK-03: giờ sự kiện (cùng đồng hồ `GetLastInputInfo`) mới nhất hook bàn phím/chuột nhận.
@@ -115,6 +130,11 @@ mod hook_app {
         None
     }
 
+    /// Cấu hình hiệu lực (gồm chính sách tổ chức) cho Trợ lý.
+    fn assist_config() -> textvn_config::Config {
+        textvn_config::policy::effective_config(load_user_config().as_deref()).unwrap_or_default()
+    }
+
     fn send_ipc_to_tray(msg: textvn_ipc::Message) {
         std::thread::spawn(move || {
             use std::io::Write;
@@ -151,6 +171,17 @@ mod hook_app {
         /// MỘT lần) — probe mỗi lần đổi focus chỉ còn GetFocusedElement + IsPassword.
         probe_req_tx: Sender<u64>,
         focus_probe_rx: Receiver<FocusProbe>,
+        /// HK-11: luồng kiểm câu + bảng gợi ý; `None` = không tạo được (gõ vẫn bình thường).
+        assist: Option<AssistUi>,
+    }
+
+    impl GlobalHookContext {
+        /// Ẩn bảng gợi ý và huỷ hẹn kiểm câu.
+        fn assist_hide(&self) {
+            if let Some(a) = &self.assist {
+                a.hide();
+            }
+        }
     }
 
     thread_local! {
@@ -214,6 +245,7 @@ mod hook_app {
                 focus_probe_tx,
                 probe_req_tx,
                 focus_probe_rx,
+                assist: AssistUi::start(assist_config()),
             });
         });
 
@@ -307,6 +339,10 @@ mod hook_app {
         // SAFETY: Standard Windows message pump
         unsafe {
             while GetMessageW(&mut msg, None, 0, 0).as_bool() {
+                if msg.hwnd.is_invalid() && msg.message == assist_ui::WM_ASSIST_APPLY {
+                    apply_assist(assist_ui::Pick::decode(msg.wParam.0), msg.lParam.0 != 0);
+                    continue;
+                }
                 let _ = TranslateMessage(&msg);
                 DispatchMessageW(&msg);
             }
@@ -376,6 +412,9 @@ mod hook_app {
                 HOOK_CTX.with(|cell| {
                     if let Some(ctx) = cell.borrow_mut().as_mut() {
                         let _ = ctx.engine.reload_config(&cfg);
+                        if let Some(a) = &ctx.assist {
+                            a.configure(assist_config());
+                        }
                     }
                 });
             }
@@ -404,9 +443,19 @@ mod hook_app {
 
         // 2. Chỉ xử lý khi key down (WM_KEYDOWN hoặc WM_SYSKEYDOWN)
         if !is_down {
+            // HK-11: nhả Alt sau Alt+1..3 ⇒ sửa SAU khi sự kiện nhả đã tới app (tin xếp hàng, không sửa trong callback).
+            if is_alt_vk(vk) {
+                let pick = ASSIST_PICK_WAIT_ALT.swap(0, Ordering::AcqRel);
+                if pick != 0 {
+                    assist_ui::post_apply(assist_ui::Pick::One(pick as usize - 1), false);
+                }
+            }
             return CallNextHookEx(None, code, wparam, lparam);
         }
         let mods = get_active_modifiers();
+        if assist_key(vk, mods) {
+            return LRESULT(1);
+        }
 
         // P11/E62/P12 hotkeys toàn cục trong chế độ Hook:
         // Ctrl+Shift+M = bật/tắt Math & Science; Ctrl+Alt+M = đổi chế độ Math; Ctrl+Alt+E = Emoji Picker.
@@ -543,6 +592,18 @@ mod hook_app {
                 return;
             }
 
+            // HK-11: câu sau phím này ⇒ hẹn kiểm khi dừng gõ (luồng khác kiểm + vẽ, phím không bị chậm).
+            if vi_enabled && ASSIST_ON.load(Ordering::Acquire) && is_typing_key(vk, mods) {
+                if let Some(a) = &ctx.assist {
+                    a.typed(assist_ui::Typed {
+                        sentence: ctx.engine.sentence_tail(),
+                        app_id: ctx.current_app_id.clone(),
+                        hwnd: ctx.current_hwnd.0 as isize,
+                        caret_seq: CARET_SEQ.load(Ordering::Acquire),
+                    });
+                }
+            }
+
             match outcome {
                 EngineOutcome::Transform => outcome_to_inject = Some(result),
                 EngineOutcome::Consumed => consumed_silent = true,
@@ -593,6 +654,7 @@ mod hook_app {
         // Từ đang gõ thuộc ô/cửa sổ cũ: giữ lại thì phím dấu đầu tiên ở chỗ mới gửi
         // Backspace xoá chữ của chỗ mới.
         ctx.engine.reset();
+        ctx.assist_hide();
         if fg_hwnd != ctx.current_hwnd {
             ctx.current_hwnd = fg_hwnd;
             ctx.current_app_id = get_process_name_for_window(fg_hwnd);
@@ -642,6 +704,7 @@ mod hook_app {
         if event == EVENT_SYSTEM_DESKTOPSWITCH {
             // HK-05: khoá máy / UAC / Ctrl+Alt+Del — phím gõ ở desktop kia hook không thấy.
             WORD_RESET_PENDING.store(true, Ordering::Release);
+            CARET_SEQ.fetch_add(1, Ordering::AcqRel);
             DEAD_KEY_ARMED.store(false, Ordering::Release);
             return;
         }
@@ -661,6 +724,92 @@ mod hook_app {
                 if let Some(ctx) = borrow.as_mut() {
                     ctx.engine.reset();
                 }
+            }
+        });
+    }
+
+    fn is_alt_vk(vk: u32) -> bool {
+        matches!(VIRTUAL_KEY(vk as u16), VK_MENU | VK_LMENU | VK_RMENU)
+    }
+
+    /// HK-11: phím tác động lên bảng gợi ý (cùng luật [`overlay_action_for`] với TSF). `true` = nuốt phím.
+    fn assist_key(vk: u32, mods: u32) -> bool {
+        if is_modifier_vk(vk) {
+            return false;
+        }
+        let action = overlay_action_for(vk, mods, PopupKind::Live);
+        // Giữ phím số khi Alt chưa nhả: phím lặp không được lọt xuống app (Alt+1 = đổi tab ở trình duyệt).
+        if ASSIST_PICK_WAIT_ALT.load(Ordering::Acquire) != 0 {
+            if matches!(action, OverlayAction::Suggestion(_)) {
+                return true;
+            }
+            ASSIST_PICK_WAIT_ALT.store(0, Ordering::Release);
+        }
+        let visible = assist_ui::panel_visible();
+        match action {
+            // Phím gõ: `typed` ẩn bảng và hẹn lại.
+            OverlayAction::Keep => return false,
+            OverlayAction::Suggestion(n) if visible && assist_ui::has_issue(n) => {
+                ASSIST_PICK_WAIT_ALT.store(n as u32 + 1, Ordering::Release);
+                mask_alt_release();
+                return true;
+            }
+            _ => {}
+        }
+        HOOK_CTX.with(|cell| {
+            if let Ok(borrow) = cell.try_borrow() {
+                if let Some(ctx) = borrow.as_ref() {
+                    ctx.assist_hide();
+                }
+            }
+        });
+        visible && action == OverlayAction::Close
+    }
+
+    /// Alt bấm rồi nhả mà app không thấy phím nào ở giữa ⇒ app mở thanh menu. Gửi một phím không gán (0xE8) ở giữa.
+    fn mask_alt_release() {
+        const VK_UNASSIGNED: u16 = 0xE8;
+        let _ = send_steps(&[InjectStep::Key {
+            vk: VK_UNASSIGNED,
+            extended: false,
+        }]);
+    }
+
+    /// HK-11: áp gợi ý đã chọn. Chạy ở vòng lặp tin của luồng hook (chủ engine), không trong callback phím.
+    fn apply_assist(pick: assist_ui::Pick, by_click: bool) {
+        const CTRL_ALT_WIN: u32 = 0x2 | 0x4 | 0x8;
+        HOOK_CTX.with(|cell| {
+            let Ok(mut borrow) = cell.try_borrow_mut() else {
+                return;
+            };
+            let Some(ctx) = borrow.as_mut() else { return };
+            let steps = (|| {
+                if get_active_modifiers() & CTRL_ALT_WIN != 0 || !ctx.inject_allowed {
+                    return None;
+                }
+                // SAFETY: chỉ đọc cửa sổ foreground.
+                let fg = unsafe { GetForegroundWindow() };
+                if fg != ctx.current_hwnd {
+                    return None;
+                }
+                let fix = assist_ui::plan(
+                    pick,
+                    fg.0 as isize,
+                    // Cú click lên chính bảng gợi ý cũng đi qua hook chuột.
+                    CARET_SEQ
+                        .load(Ordering::Acquire)
+                        .wrapping_sub(u32::from(by_click)),
+                    &ctx.engine.sentence_tail(),
+                    |t| ctx.engine.glyph_len(t),
+                )?;
+                plan_fix_injection(fix.delete_glyphs, &fix.replacement)
+            })();
+            ctx.assist_hide();
+            let ok = steps.is_some_and(|s| send_steps(&s));
+            e2e_diag!("assist apply ok={ok}");
+            if ok {
+                // Chữ trước con trỏ đã đổi ngoài tầm nhìn của engine.
+                ctx.engine.reset();
             }
         });
     }
@@ -694,12 +843,17 @@ mod hook_app {
             &result.insert[..insert_len],
             result.cursor_left as usize,
         );
+        send_steps(&plan)
+    }
+
+    /// Gửi chuỗi phím trong MỘT lần `SendInput` (không phím nào của người dùng chen vào giữa).
+    fn send_steps(plan: &[InjectStep]) -> bool {
         if plan.is_empty() {
             return false;
         }
         let mut inputs = Vec::with_capacity(plan.len() * 2);
         for step in plan {
-            let (vk, scan, flags) = match step {
+            let (vk, scan, flags) = match *step {
                 InjectStep::Key { vk, extended } => (
                     VIRTUAL_KEY(vk),
                     0u16,
@@ -736,6 +890,11 @@ mod hook_app {
         sent_all
     }
 
+    /// Chẩn đoán E2E của bảng gợi ý (chỉ số lượng — G8).
+    pub fn e2e_note(line: &str) {
+        e2e_diag!("{line}");
+    }
+
     fn e2e_diag_write(line: &str) {
         if let Ok(mut g) = E2E_DIAG.lock() {
             if let Some(f) = g.as_mut() {
@@ -757,6 +916,7 @@ mod hook_app {
             LAST_SEEN_INPUT.store(ms.time, Ordering::Release);
             if mouse_message_resets_word(wparam.0 as u32) {
                 WORD_RESET_PENDING.store(true, Ordering::Release);
+                CARET_SEQ.fetch_add(1, Ordering::AcqRel);
                 DEAD_KEY_ARMED.store(false, Ordering::Release);
             }
         }
@@ -1131,6 +1291,13 @@ mod hook_app {
                                     if let Some(&enabled) = state.get("*") {
                                         GLOBAL_ENABLED.store(enabled, Ordering::Release);
                                     }
+                                    ASSIST_ON.store(
+                                        state
+                                            .get(textvn_ipc::client::ASSIST_APP_ID)
+                                            .copied()
+                                            .unwrap_or(true),
+                                        Ordering::Release,
+                                    );
                                     // E200 audit: trạng thái Việt/Anh hook nhận (không mã phím — G8).
                                     e2e_diag!("ipc snapshot vi={:?}", state.get("*"));
                                     RELOAD_CONFIG_PENDING.store(true, Ordering::Release);
@@ -1144,6 +1311,8 @@ mod hook_app {
                                     if app_id == "*" {
                                         GLOBAL_ENABLED.store(enabled, Ordering::Release);
                                         e2e_diag!("ipc state vi={enabled}");
+                                    } else if app_id == textvn_ipc::client::ASSIST_APP_ID {
+                                        ASSIST_ON.store(enabled, Ordering::Release);
                                     }
                                 }
                                 Message::Shutdown => {

@@ -2758,10 +2758,13 @@ pub(crate) fn caret_anchor(ctx: &ITfContext, ec: u32, _client_id: u32) -> Option
         return Some(anchor);
     }
     let info = gui_thread_info()?;
-    if let Some(anchor) = system_caret_anchor(&info) {
-        return Some(anchor);
-    }
-    let focus = focus_hwnd(&info);
+    system_caret_anchor(&info).or_else(|| focus_control_anchor(&info))
+}
+
+/// Bước cuối của [`caret_anchor`]: góc dưới-trái ô đang focus.
+#[cfg(windows)]
+pub fn focus_control_anchor(info: &GUITHREADINFO) -> Option<Anchor> {
+    let focus = focus_hwnd(info);
     if focus.0.is_null() {
         return None;
     }
@@ -2776,23 +2779,27 @@ pub(crate) fn caret_anchor(ctx: &ITfContext, ec: u32, _client_id: u32) -> Option
 /// `GetGUIThreadInfo` của thread UI hiện tại (edit session chạy trên thread đó).
 #[cfg(windows)]
 fn gui_thread_info() -> Option<GUITHREADINFO> {
+    // SAFETY: chỉ đọc id của thread hiện tại.
+    gui_thread_info_of(unsafe { windows::Win32::System::Threading::GetCurrentThreadId() })
+}
+
+/// `GetGUIThreadInfo` của thread `thread` (hook đọc thread của cửa sổ đang gõ).
+#[cfg(windows)]
+pub fn gui_thread_info_of(thread: u32) -> Option<GUITHREADINFO> {
     let mut info = GUITHREADINFO {
         cbSize: std::mem::size_of::<GUITHREADINFO>() as u32,
         ..Default::default()
     };
     // GetGUIThreadInfo nhận THREAD ID Win32 — `TsfShared::tid` là TfClientId
     // của TSF (đối số `RequestEditSession`), truyền vào đây luôn thất bại.
-    // SAFETY: chỉ đọc trạng thái GUI của thread hiện tại.
-    unsafe {
-        let thread = windows::Win32::System::Threading::GetCurrentThreadId();
-        GetGUIThreadInfo(thread, &mut info).ok()?;
-    }
+    // SAFETY: chỉ đọc trạng thái GUI của thread.
+    unsafe { GetGUIThreadInfo(thread, &mut info).ok()? };
     Some(info)
 }
 
 /// Cửa sổ đang focus của thread (không có thì cửa sổ active).
 #[cfg(windows)]
-fn focus_hwnd(info: &GUITHREADINFO) -> windows::Win32::Foundation::HWND {
+pub fn focus_hwnd(info: &GUITHREADINFO) -> windows::Win32::Foundation::HWND {
     if info.hwndFocus.0.is_null() {
         info.hwndActive
     } else {
@@ -2802,7 +2809,7 @@ fn focus_hwnd(info: &GUITHREADINFO) -> windows::Win32::Foundation::HWND {
 
 /// Bước 3 của [`caret_anchor`]: caret hệ thống (app IMM32/legacy), client → màn hình.
 #[cfg(windows)]
-fn system_caret_anchor(info: &GUITHREADINFO) -> Option<Anchor> {
+pub fn system_caret_anchor(info: &GUITHREADINFO) -> Option<Anchor> {
     if info.hwndCaret.0.is_null() {
         return None;
     }

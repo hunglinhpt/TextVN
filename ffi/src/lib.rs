@@ -2872,6 +2872,43 @@ pub extern "C" fn ime_document_report_apply_checked(
     )
 }
 
+/// Bọc Rust cho [`ime_assist_sentence_tail`]: câu engine đang giữ (tối đa `max_chars`), rỗng khi lỗi. Một chỗ cho các
+/// adapter Rust giữ `ime_instance` (TSF, hook).
+#[must_use]
+pub fn sentence_tail_string(inst: *mut ime_instance, max_chars: usize) -> String {
+    let mut needed = 0usize;
+    if ime_assist_sentence_tail(inst, max_chars, std::ptr::null_mut(), 0, &mut needed) != IME_OK
+        || needed == 0
+    {
+        return String::new();
+    }
+    let mut buf = vec![0u8; needed + 1];
+    let mut actual = 0usize;
+    let status = ime_assist_sentence_tail(
+        inst,
+        max_chars,
+        buf.as_mut_ptr().cast(),
+        buf.len(),
+        &mut actual,
+    );
+    if status != IME_OK {
+        return String::new();
+    }
+    buf.truncate(actual);
+    String::from_utf8(buf).unwrap_or_default()
+}
+
+/// Bọc Rust cho [`ime_assist_glyph_len`]; lỗi ⇒ 0 (kế hoạch sửa bị từ chối, không xoá lệch — Q-5).
+#[must_use]
+pub fn glyph_len_or_zero(inst: *mut ime_instance, text: &str) -> usize {
+    let mut out = 0usize;
+    if ime_assist_glyph_len(inst, text.as_ptr().cast(), text.len(), &mut out) == IME_OK {
+        out
+    } else {
+        0
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

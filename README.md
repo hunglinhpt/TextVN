@@ -452,7 +452,7 @@ Dọn thư mục `target/`: `scripts/clean-target.ps1` (xem [CONTRIBUTING.md](CO
 core/              Lõi xử lý gõ (Rust) — không I/O, không phụ thuộc hệ điều hành
 session/           Lớp điều phối dùng chung: phím chuyển, chữ mờ, trợ lý, emoji
 config/  ffi/      Cấu hình config.v1 · giao diện C cho các adapter
-adapters/          windows-tsf · windows-hook (gói tương thích cho ứng dụng cũ)
+adapters/          windows-tsf · windows-hook (chế độ tương thích) · windows-ui (phần vẽ dùng chung)
                    macos-imk · macos-app (thanh menu SwiftUI) · macos-tap
                    linux-ibus · linux-fcitx5 · linux-common · linux-settings (GTK4/GTK3)
 tray/  cli/        Khay hệ thống và Bảng điều khiển Windows · textvn-cli (đăng ký, chẩn đoán)
@@ -940,7 +940,7 @@ Cleaning the `target/` folder: `scripts/clean-target.ps1` (see [CONTRIBUTING.md]
 core/              Typing core (Rust) — no I/O, no OS dependencies
 session/           Shared coordination layer: toggle key, ghost text, assistant, emoji
 config/  ffi/      config.v1 configuration · C interface for the adapters
-adapters/          windows-tsf · windows-hook (compatibility package for legacy apps)
+adapters/          windows-tsf · windows-hook (compatibility mode) · windows-ui (shared drawing code)
                    macos-imk · macos-app (SwiftUI menu bar) · macos-tap
                    linux-ibus · linux-fcitx5 · linux-common · linux-settings (GTK4/GTK3)
 tray/  cli/        Windows system tray and Control Panel · textvn-cli (registration, diagnostics)

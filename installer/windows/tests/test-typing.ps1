@@ -260,6 +260,13 @@ public static class TvKeys {
         return il;
     }
 
+    // HK-11: bang goi y Tro ly dang hien (chi doc trang thai cua so, khong doc noi dung - G8).
+    public static bool AssistVisible() {
+        IntPtr h = IntPtr.Zero;
+        while ((h = FindWindowExW(IntPtr.Zero, h, "TextVNAssistOverlay", null)) != IntPtr.Zero)
+            if (IsWindowVisible(h)) return true;
+        return false;
+    }
     public static string Title(IntPtr h) {
         var sb = new StringBuilder(600);
         GetWindowTextW(h, sb, 600);
@@ -843,6 +850,52 @@ if ($Hook) {
     $t = ''
     for ($i = 0; $i -lt 20 -and $t -cne 'TVN[dduocj ]'; $i++) { Start-Sleep -Milliseconds 200; $t = [TvKeys]::Title($app.Main) }
     Record ($t -ceq 'TVN[dduocj ]') 'HK-08 o mat khau: phim di nguyen, khong dau' "title [$t]"
+    Close-Editor $app
+
+    # --- [E209] HK-11 Tro ly o che do hook: dung go thi hien bang goi y ---
+    function Wait-Assist([bool]$want, [int]$ms) {
+        for ($i = 0; $i -lt $ms / 100; $i++) {
+            if ([TvKeys]::AssistVisible() -eq $want) { return $true }
+            Start-Sleep -Milliseconds 100
+        }
+        return $false
+    }
+    # Xoa o bang WM_SETTEXT hook khong thay; click de engine bat dau cau moi (HK-01).
+    function Clear-Sentence($app) { Clear-Verified $app; [TvKeys]::ClickClient($app.Edit, 2, 4) }
+    $app = Open-Editor '' ''
+    $bad = U 't\u00f4i \u0111i \u0111i h\u1ecdc '
+    $good = U 't\u00f4i \u0111i h\u1ecdc '
+    [TvKeys]::Type('tooi ddi ddi hocj ')
+    Record (Wait-Assist $true 4000) 'HK-11 cau lap tu, dung go -> bang goi y hien' 'khong thay TextVNAssistOverlay sau 4 s'
+    [TvKeys]::Down(0x12); [TvKeys]::Tap(0x31); [TvKeys]::Up(0x12)
+    $got = Poll-Text $app { param($t) $t -ceq $good }
+    Record ($got -ceq $good) 'HK-11 Alt+1 -> sua dung cau, khong mat chu' "got [$(Codes $got)]"
+    Record (Wait-Assist $false 1500) 'HK-11 sua xong bang dong' 'bang van hien'
+    Clear-Sentence $app
+    # Bien: Esc dong bang, chu giu nguyen; go tiep cung dong bang.
+    [TvKeys]::Type('tooi ddi ddi hocj ')
+    $shown = Wait-Assist $true 4000
+    [TvKeys]::Tap(0x1B)
+    $closed = Wait-Assist $false 1500
+    $got = Poll-Text $app { param($t) $t -ceq $bad }
+    Record ($shown -and $closed -and $got -ceq $bad) 'HK-11 Esc dong bang, chu giu nguyen' "shown=$shown closed=$closed got [$(Codes $got)]"
+    Clear-Sentence $app
+    [TvKeys]::Type('tooi ddi ddi hocj ')
+    $shown = Wait-Assist $true 4000
+    [TvKeys]::Type('a')
+    Record ($shown -and (Wait-Assist $false 600)) 'HK-11 go tiep -> bang an ngay' "shown=$shown"
+    Clear-Sentence $app
+    # Am: cau dung khong co bang; click cho khac truoc khi het gio -> khong hien (con tro da nhay).
+    [TvKeys]::Type('tooi ddi hocj ')
+    Record (-not (Wait-Assist $true 2500)) 'HK-11 am: cau dung khong hien bang' 'bang hien o cau dung'
+    Clear-Sentence $app
+    [TvKeys]::Type('tooi ddi ddi hocj ')
+    [TvKeys]::ClickClient($app.Edit, 2, 4)
+    Record (-not (Wait-Assist $true 2500)) 'HK-11 am: click cho khac -> khong hien bang' 'bang hien sai cho'
+    Close-Editor $app
+    $app = Open-Editor 'password' ''
+    [TvKeys]::Type('tooi ddi ddi hocj ')
+    Record (-not (Wait-Assist $true 2500)) 'HK-11 am: o mat khau khong bao gio hien bang' 'bang hien o o mat khau'
     Close-Editor $app
 
     # --- [E191] HK-06 dead key US-International ---

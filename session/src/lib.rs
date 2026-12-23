@@ -44,6 +44,7 @@ pub mod document;
 pub mod emoji;
 pub mod engine_opts;
 pub mod ghost;
+pub mod hook_assist;
 pub mod hook_rules;
 pub mod idle;
 pub mod imk;

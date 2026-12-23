@@ -21,6 +21,9 @@ path = "src/main.rs"
 
 [target.'cfg(windows)'.dependencies]
 textvn-ipc = { path = "../../ipc" }
+# HK-11 (E209): bảng gợi ý Trợ lý dùng lại nguyên bản của TSF (G22).
+textvn-win-tsf = { path = "../windows-tsf" }
+textvn-win-ui = { path = "../windows-ui" }
 windows-core = "0.61"
 windows = { version = "0.61", features = [
     "Win32_Foundation",
@@ -28,6 +31,8 @@ windows = { version = "0.61", features = [
     "Win32_UI_Input_KeyboardAndMouse",
     "Win32_UI_Accessibility",
     "Win32_System_Com",
+    "Win32_System_Ole",
+    "Win32_System_Variant",
     "Win32_System_Threading",
     "Win32_System_SystemInformation",
     "Win32_System_ProcessStatus",
