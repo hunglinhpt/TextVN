@@ -95,8 +95,9 @@ vẫn y như vậy.
 | **Linux — kho gói** (nên dùng; tự cập nhật cùng hệ thống) | Ubuntu 22.04/24.04/26.04, Mint, Pop!_OS: `sudo add-apt-repository -y ppa:hunglinhpt/textvn` rồi `sudo apt install -y textvn`<br>Fedora, RHEL/AlmaLinux/Rocky/Oracle 8–10: `sudo dnf copr enable -y hunglinhpt/textvn` rồi `sudo dnf install -y textvn` (dòng RHEL chỉ có IBus)<br>openSUSE Tumbleweed/Leap 16, SLES 15 SP7, Debian 12/13: kho OBS `home:hunglinhpt:textvn`, lệnh đầy đủ trong [hướng dẫn](docs/user-guide.md#linux) | — |
 | **Linux x86_64** (IBus hoặc Fcitx5) | `tar xzf TextVN-<phiên bản>-linux-x86_64.tar.gz` rồi `./install.sh` (cho tài khoản) hoặc `sudo ./install.sh --system` (cho cả máy).<br>Một gói dùng cho mọi bản phân phối (Ubuntu, Debian, Fedora, RHEL 8+, SUSE, Arch), kể cả bản chưa có kho gói. Gói AUR chưa phát hành. | `./textvn-portable.sh` trong thư mục vừa giải nén |
 | **Linux aarch64** (AWS Graviton, Raspberry Pi 4/5 chạy hệ điều hành 64-bit) | `TextVN-<phiên bản>-linux-aarch64.tar.gz`, cài như trên | `./textvn-portable.sh` trong thư mục vừa giải nén |
+| **Linux RISC-V 64-bit** (từ Ubuntu 22.04, Debian 13, openSUSE Tumbleweed) | `TextVN-<phiên bản>-linux-riscv64.tar.gz`, cài như trên. Mới kiểm thử trên máy giả lập, chưa thử trên bo mạch thật. | `./textvn-portable.sh` trong thư mục vừa giải nén |
 
-Linux: chọn gói theo chữ lệnh `uname -m` in ra (`x86_64` hoặc `aarch64`). Hệ điều hành 32-bit, Alpine
+Linux: chọn gói theo chữ lệnh `uname -m` in ra (`x86_64`, `aarch64` hoặc `riscv64`). Hệ điều hành 32-bit, Alpine
 (musl), CentOS/RHEL 7 và WSL không dùng được gói dựng sẵn; `./install.sh` nhận ra, báo mã lỗi và chỉ
 gói đúng. Bảng đầy đủ: [Chọn đúng gói Linux](docs/user-guide.md#linux).
 
@@ -571,8 +572,9 @@ way on the others.
 | **Linux — package repositories** (recommended; updates with the system) | Ubuntu 22.04/24.04/26.04, Mint, Pop!_OS: `sudo add-apt-repository -y ppa:hunglinhpt/textvn`, then `sudo apt install -y textvn`<br>Fedora, RHEL/AlmaLinux/Rocky/Oracle 8–10: `sudo dnf copr enable -y hunglinhpt/textvn`, then `sudo dnf install -y textvn` (the RHEL family gets IBus only)<br>openSUSE Tumbleweed/Leap 16, SLES 15 SP7, Debian 12/13: OBS repository `home:hunglinhpt:textvn`, full commands in the [user guide](docs/user-guide.md#linux) | — |
 | **Linux x86_64** (IBus or Fcitx5) | `tar xzf TextVN-<version>-linux-x86_64.tar.gz`, then `./install.sh` (your account) or `sudo ./install.sh --system` (whole machine).<br>One package for every distribution (Ubuntu, Debian, Fedora, RHEL 8+, SUSE, Arch), including those without a repository. The AUR package is not released yet. | `./textvn-portable.sh` in the unpacked folder |
 | **Linux aarch64** (AWS Graviton, Raspberry Pi 4/5 running a 64-bit OS) | `TextVN-<version>-linux-aarch64.tar.gz`, installed as above | `./textvn-portable.sh` in the unpacked folder |
+| **Linux RISC-V 64-bit** (Ubuntu 22.04 or later, Debian 13, openSUSE Tumbleweed) | `TextVN-<version>-linux-riscv64.tar.gz`, installed as above. Tested on an emulated machine only, not yet on a real board. | `./textvn-portable.sh` in the unpacked folder |
 
-Linux: pick the package by what `uname -m` prints (`x86_64` or `aarch64`). 32-bit operating systems,
+Linux: pick the package by what `uname -m` prints (`x86_64`, `aarch64` or `riscv64`). 32-bit operating systems,
 Alpine (musl), CentOS/RHEL 7 and WSL cannot use the prebuilt packages; `./install.sh` detects this,
 reports an error code and names the right package. Full table: [Choosing the Linux package](docs/user-guide.md#linux).
 

@@ -6,6 +6,7 @@ on:
   push:
     branches: [main, "claude/project-thread-yemy5d"]
   workflow_dispatch:
+  workflow_call: # release.yml gọi lại đúng workflow này (một nguồn)
 
 env:
   CARGO_NET_RETRY: "10"
@@ -20,7 +21,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-riscv64-${{ github.ref }}-${{ github.event_name == 'pull_request' && 'pr' || github.sha }}
+  group: ci-riscv64-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name == 'pull_request' && 'pr' || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -103,10 +104,13 @@ jobs:
           cp target/riscv64-base/ibus/e2e_ibus target/riscv64-compat/fcitx5/e2e_fcitx5 e2e-helpers/
       - uses: actions/upload-artifact@v4
         with:
-          name: riscv64-package
-          path: |
-            dist/TextVN-*-linux-riscv64.tar.gz
-            e2e-helpers/*
+          name: release-linux-riscv64 # release.yml gom mọi artifact release-* để phát hành
+          path: dist/TextVN-*-linux-riscv64.tar.gz
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: riscv64-e2e-helpers
+          path: e2e-helpers/*
           if-no-files-found: error
 
   distro:
@@ -130,7 +134,12 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
-          name: riscv64-package
+          name: release-linux-riscv64
+          path: dist
+      - uses: actions/download-artifact@v4
+        with:
+          name: riscv64-e2e-helpers
+          path: e2e-helpers
       - name: QEMU cho container riscv64
         run: |
           sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources # E182: nguon MS cua runner 403 lam apt update do
