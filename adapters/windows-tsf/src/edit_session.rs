@@ -319,6 +319,7 @@ impl TsfShared {
     pub fn sync_config(&self) {
         let latest = self.ipc.config_version();
         if latest != 0 && latest != self.config_seen.get() {
+            let started = std::time::Instant::now();
             self.field_cache.set(None);
             self.font_px_cache.set(None);
             if let Ok(mut thread) = self.thread.try_borrow_mut() {
@@ -333,6 +334,7 @@ impl TsfShared {
                     }
                 }
             }
+            crate::trace::slow(self.tid, "config-reload", started);
         }
     }
 

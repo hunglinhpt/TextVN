@@ -795,6 +795,19 @@ fn update_assist_undo_state(shared: &TsfShared, vk: u32, mods: u32) {
 /// Xử lý 1 phím, trả `eaten`. Mọi nhánh lỗi → `false` (phím tới app nguyên vẹn).
 #[cfg(windows)]
 fn handle_key(shared: &Rc<TsfShared>, ctx: Option<&ITfContext>, vk: u32, lparam: LPARAM) -> bool {
+    let started = std::time::Instant::now();
+    let eaten = handle_key_inner(shared, ctx, vk, lparam);
+    trace::slow(shared.tid, "key", started);
+    eaten
+}
+
+#[cfg(windows)]
+fn handle_key_inner(
+    shared: &Rc<TsfShared>,
+    ctx: Option<&ITfContext>,
+    vk: u32,
+    lparam: LPARAM,
+) -> bool {
     let mods = active_modifiers();
     observe_key_down(shared, vk, mods);
 

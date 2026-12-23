@@ -917,6 +917,8 @@ if (-not $Hook) {
         }
         Remove-Item -Path "$profileBase*" -Recurse -Force -ErrorAction SilentlyContinue
     }
+    # Viec chay lau tren luong go (nap cau hinh, xu ly phim): in ca khi PASS de biet o nhap dung o dau.
+    Get-Content $trace | Where-Object { $_ -match ' slow ' } | Out-Host
 }
 
 # ---------------------------------------------------------------------------
