@@ -1090,7 +1090,8 @@ app.exec()
                 default { [TvKeys]::Type('chaof banj'); [TvKeys]::Tap(0x0D) }
             }
             $count = if ($case -like 'next*') { 2 } else { 1 }
-            for ($i = 0; $i -lt 20; $i++) {
+            # Firefox moi mo co luc dung hinh vai giay roi moi xu ly loat phim.
+            for ($i = 0; $i -lt $(if ($b.Name -eq 'firefox') { 100 } else { 20 }); $i++) {
                 Start-Sleep -Milliseconds 100
                 if ([TvKeys]::Title($win) -like "TVCHAT sent=$count *") { break }
             }
