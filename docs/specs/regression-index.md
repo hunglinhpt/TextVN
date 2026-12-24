@@ -150,6 +150,7 @@
 | E221 | project-common-errors | `gate:installer/windows/tests/test-typing.ps1` |
 | E222 | project-common-errors | `test:session/tests/e222_reload_keeps_sentence_pnb.rs::e222_nap_lai_giua_cau_bang_tro_ly_van_hien` · `test:session/tests/e222_reload_keeps_sentence_pnb.rs::e222_nap_lai_sau_enter_chu_dau_dong_van_viet_hoa` · `test:session/tests/e222_reload_keeps_sentence_pnb.rs::e222_am_nap_lai_khong_tao_loi_hay_chu_hoa_moi` · `gate:installer/windows/tests/test-typing.ps1` |
 | E223 | project-common-errors | `test:adapters/windows-ui/src/warm.rs::e223_nap_cham_khong_giu_luong_goi` · `test:adapters/windows-ui/src/warm.rs::e223_nap_hong_van_bao_xong` · `gate:installer/windows/tests/test-typing.ps1` |
+| E224 | project-common-errors | `gate:scripts/test-tv-pkg.sh` · `gate:scripts/run-distro-container.sh` |
 | E23 | project-common-errors | `test:adapters/macos-imk/Tests/IMKLibTests/SessionCutoverTests.swift::testCtrlSpaceFixThroughSession` · `test:adapters/macos-imk/Tests/IMKLibTests/SessionCutoverTests.swift::testSessionMode2AutoFixAndKillSwitch` · `test:session/tests/inline_autofix.rs::sf20_linux_d12_khong_khop_hoac_khong_do_duoc_thi_khong_sua` |
 | E24 | project-common-errors | `file:adapters/linux-fcitx5/tests/test_delete_surrounding.cpp` |
 | E25 | project-common-errors | `file:adapters/linux-fcitx5/tests/test_surrounding_match.cpp` |
