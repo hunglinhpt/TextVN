@@ -24,6 +24,10 @@
 | Gõ thử RISC-V | Run 51364293866: Ubuntu 22.04, 24.04, Debian 13, openSUSE Tumbleweed (riscv64, QEMU 10.2) đều qua: cài cho tài khoản, cài cho cả máy, bản portable, IBus, Fcitx5, gỡ sạch. Lượt đầu openSUSE đỏ vì QEMU 8.2 thiếu `openat2` |
 | Giới hạn | Chưa thử trên bo mạch RISC-V thật. PPA, COPR, OBS chưa có riscv64 |
 | KPI | KSR 12,5 % (VI 13,8 % · EN 9,9 %) · precision 40,1 % · Trợ lý recall 98,0 %, FP 0 · mã lỗi 369 (nợ 0) · rò rỉ eval 0 · `perf/quality/0.2.124.json` (cùng corpus đánh giá với 0.2.123) |
+| CI | PR #453 gộp lúc 05:30 ngày 2026-12-24 (giờ Hà Nội), main `9fe4aa0f` xanh. Các job macOS arm64 phải chạy lại nhiều lần vì GitHub thiếu máy (0 bước, E128) |
+| Chạy thử `release.yml` (G23) | run 51453705821 trên `9fe4aa0f` (commit gắn tag) xanh; job macOS chạy lại vì thiếu máy |
+| Phát hành | 2026-12-24 09:58 (giờ Hà Nội), tag `v0.2.124` ký GPG (GitHub Verified) trên `9fe4aa0f`; `release-candidate` run 51483418408 xanh; 58 tệp (thêm 4 tệp của gói RISC-V). `SHA256SUMS.txt` và 14 chữ ký `.asc` Good, 15/15 mã kiểm khớp. `approved/v0.2.124` commit `fcb62bfd`, 58/58 địa chỉ raw HTTP 200. Homebrew tap: `sync-cask` run 51496645366; `distro-publish` run 51496229628 tự chạy sau tag |
+| Hash ghim | `TextVN-macos-universal-v0.2.124.zip` `fdbdd5c5104f6eab3ea5dbebed913ed0451da68d4d1ac58ab23d75be1daae6aa` · mã nguồn v0.2.124 `e8e6498b6bd3bd946917592136b679575c63460f2904e2c2dab2e57d0b6746b4` |
 
 ## Bản 0.2.123 — bảng Trợ lý trên Windows: hiện khi dừng ngay sau chữ cuối, không tự tắt, sửa và hoàn tác được ở ứng dụng cổ điển (E212–E218) · Enter một lần là gửi tin trong Teams, Zalo, trình duyệt (E219) (2026-12-23)
 
