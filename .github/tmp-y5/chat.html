@@ -1,0 +1,24 @@
+<!doctype html><meta charset="utf-8"><title>TVCHAT ready</title>
+<div id="box" contenteditable="true" style="border:1px solid;min-height:200px;font-size:20px"></div>
+<script>
+const box = document.getElementById('box'), wait = +(new URLSearchParams(location.hash.slice(1)).get('r') || 0);
+let sent = [], log = [], t0 = 0, enters = 0;
+const ago = () => Math.round(performance.now() - t0);
+function show() { document.title = 'TVCHAT sent=' + sent.length + ' [' + sent.join('/') + '] box=[' + box.innerText.trim() + '] ' + log.slice(-90).join(' '); }
+function put(s) { log.push(s); setTimeout(show, 0); }
+box.addEventListener('compositionstart', () => put('cs@' + ago()));
+box.addEventListener('compositionupdate', e => put('cu' + e.data.length));
+box.addEventListener('compositionend', e => put('ce' + e.data.length + '@' + ago()));
+document.addEventListener('keydown', e => {
+  put((document.activeElement === box ? 'D' : 'X') + e.keyCode + (e.isComposing ? 'c' : '') + '@' + ago());
+  if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) {
+    e.preventDefault(); t0 = performance.now();
+    sent.push(box.innerText.trim()); box.innerHTML = '';
+    if (wait) { box.blur(); setTimeout(() => box.focus(), wait); }
+  }
+}, true);
+box.addEventListener('input', e => put('i' + box.innerText.trim().length));
+box.addEventListener('focus', () => put('F@' + ago())); box.addEventListener('blur', () => put('B@' + ago()));
+window.addEventListener('focus', () => { put('WF'); box.focus(); }); window.addEventListener('blur', () => put('WB'));
+box.focus(); show();
+</script>

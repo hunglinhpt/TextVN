@@ -2,7 +2,7 @@ name: tmp-y5
 on:
   push:
     branches: ["claude/project-thread-yemy5d"]
-    paths: [".github/workflows/tmp-y5.yml"]
+    paths: [".github/workflows/tmp-y5.yml", ".github/tmp-y5/**"]
 permissions:
   contents: read
   actions: read
@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        lan: [1, 2]
+        what: [ff, edge]
     runs-on: windows-2025
     timeout-minutes: 30
     steps:
@@ -19,24 +19,19 @@ jobs:
         with: { persist-credentials: false }
       - name: Go thu nhanh
         shell: powershell
-        env: { GH_TOKEN: "${{ github.token }}" }
+        env: { GH_TOKEN: "${{ github.token }}", Y5: "${{ matrix.what }}" }
         run: |
           gh run download 51622494788 -R $env:GITHUB_REPOSITORY -n textvn-windows-x64-windows-2025 -D rel
           $zip = Get-ChildItem rel -Recurse -Filter 'TextVN-portable-*.zip' | Select-Object -First 1
           $dir = Join-Path $env:RUNNER_TEMP 'tv'; Expand-Archive $zip.FullName $dir
+          if (Test-Path .github\tmp-y5\build.txt) { cargo build --release --locked -p textvn-win-tsf; if ($LASTEXITCODE) { exit 1 }; Copy-Item target\release\textvn_win_tsf.dll (Join-Path $dir 'textvn-tsf.dll') -Force }
           $t = 'installer\windows\tests\test-typing.ps1'
           $src = (Get-Content $t -Raw -Encoding UTF8) -replace "`r`n", "`n"
-          function Rep([string]$a, [string]$b) { if ($script:src.IndexOf($a) -lt 0) { throw "marker: $a" }; $script:src = $script:src.Replace($a, $b) }
-          Rep "'alt', 'click', 'space', 'inert', 'esc', 'recall', 'undo', 'away', 'am'" "'away', 'away2'"
-          Rep "                    'away' {" "                    'away2' { Start-Sleep -Milliseconds 100; [TvKeys]::ClickClient(`$app.Edit, 300, 200) }`n                    'away' {"
-          Rep '                Check $app "$name -> chu dung" $want' ('                foreach ($s in "", "an ", "", "bo ") { if ($s) { [TvKeys]::Type($s) }; Start-Sleep -Milliseconds 500; Write-Host "THU [$($app.Name)] $case sau [$s]: [$([TvKeys]::Text($app.Edit))]" }' + "`n" + '                Get-Content $trace | Select-Object -Last 60 | Out-Host; Clear-Verified $app')
-          Rep 'if (-not $Hook -and -not $OnlyNotepadPP) {' 'if (-not $Hook) {'
-          Rep "'refocus/next', 'plain/click') +" "'refocus/next', 'refocus/next60', 'refocus/next150', 'refocus/next400', 'refocus/next150', 'refocus/next60')"
-          Rep "        @(foreach (`$k in 'plain2'" "    `$null = @(foreach (`$k in 'plain2'"
-          Rep "`$chatCases = @('plain/enter', 'plain/burst', 'plain/space', 'plain/panel', 'plain/shift', " "`$chatCases = @("
-          Rep "Cases = @('plain/enter', 'plain/burst', 'plain/space', 'plain/panel', 'plain/shift', 'refocus/next', 'ck/next', 'pm/next', 'pm/multi')" "Cases = @('plain/enter', 'refocus/next', 'refocus/next150', 'refocus/next')"
-          Rep '                    if ($case -eq ''next'') {' ('                    if ($case -match ''^next(\d+)$'') { [TvKeys]::Type("chaof banj`n"); Start-Sleep -Milliseconds ([int]$Matches[1]); [TvKeys]::Type("ddi hocj`n") }' + "`n" + '                    elseif ($case -eq ''next'') {')
+          $ctl = if ($env:Y5 -eq 'ff') { ". .github\tmp-y5\control.ps1`n" } else { '' }
+          $src = $src.Replace('$ownedTray = Start-Process', ". .github\tmp-y5\probe.ps1`n$ctl" + '$ownedTray = Start-Process')
+          $a = $src.IndexOf('foreach ($a in $apps) {'); $b = $src.LastIndexOf("`n} finally {")
+          if ($a -lt 0 -or $b -lt $a) { throw 'marker' }
+          $src = $src.Substring(0, $a) + ". .github\tmp-y5\main.ps1`n" + $src.Substring($b)
           Set-Content $t $src -Encoding utf8
-          $npp = & scripts\get-notepadpp.ps1 -Out (Join-Path $env:RUNNER_TEMP 'nppdl')
-          powershell -NoProfile -ExecutionPolicy Bypass -File $t -Dir $dir -NotepadPP $npp -OnlyNotepadPP
+          powershell -NoProfile -ExecutionPolicy Bypass -File $t -Dir $dir
           exit $LASTEXITCODE
