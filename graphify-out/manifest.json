@@ -1,14 +1,14 @@
 {
   "adapters/windows-tsf/Cargo.toml": {
-    "mtime": 1797991661.2227323,
-    "seen": 1798001018.492213,
-    "ast_hash": "6c358b5263bd519ccffe361e7ab46022",
+    "mtime": 1798130978.173118,
+    "seen": 1798132634.6663523,
+    "ast_hash": "42efd4171fc825a0c406f398f6d89620",
     "semantic_hash": ""
   },
   "adapters/windows-tsf/src/lib.rs": {
-    "mtime": 1797991986.4242349,
-    "seen": 1798001018.492213,
-    "ast_hash": "620131d44dc58fb5ce8692d9f638d27f",
+    "mtime": 1798130978.1751223,
+    "seen": 1798132634.671353,
+    "ast_hash": "5894f5da6873a89df9b8c2da32107f3e",
     "semantic_hash": ""
   },
   "appdb/Cargo.toml": {
@@ -720,9 +720,9 @@
     "semantic_hash": ""
   },
   "adapters/windows-tsf/src/edit_session.rs": {
-    "mtime": 1798127484.8735082,
-    "seen": 1798128812.7347848,
-    "ast_hash": "33069f65d2182f11a7c4dfd0185417c7",
+    "mtime": 1798131761.7555401,
+    "seen": 1798132634.6693525,
+    "ast_hash": "3e5df12c97ed35ccca613bb74bdcde7c",
     "semantic_hash": ""
   },
   "adapters/windows-tsf/src/guids.rs": {
@@ -732,15 +732,15 @@
     "semantic_hash": ""
   },
   "adapters/windows-tsf/src/key_event.rs": {
-    "mtime": 1798044479.8823767,
-    "seen": 1798081343.2205424,
-    "ast_hash": "c6b1f1439341435f62c38febed637a9b",
+    "mtime": 1798131760.5164683,
+    "seen": 1798132634.671353,
+    "ast_hash": "5311767357a6232d2e4356a7b5f2be3a",
     "semantic_hash": ""
   },
   "adapters/windows-tsf/src/tip.rs": {
-    "mtime": 1798128265.8406763,
-    "seen": 1798128812.7397842,
-    "ast_hash": "3558d4b10c3697bf1a5be574bbc8c6cb",
+    "mtime": 1798132103.7728708,
+    "seen": 1798132634.6723526,
+    "ast_hash": "71e27b4308feca6bbff76e5e2024ec7a",
     "semantic_hash": ""
   },
   "spikes/uia-probe/controltype_ids.ps1": {
@@ -762,9 +762,9 @@
     "semantic_hash": ""
   },
   "docs/specs/project-common-errors.md": {
-    "mtime": 1798128538.236677,
-    "seen": 1798128813.2180102,
-    "ast_hash": "413396219cd48b11a6b3ae4aaba79f27",
+    "mtime": 1798131552.7025614,
+    "seen": 1798132635.0699875,
+    "ast_hash": "94e281c5e850cfa3b09bb79e135573f6",
     "semantic_hash": ""
   },
   "docs/specs/uia-spike.md": {
@@ -984,9 +984,9 @@
     "semantic_hash": ""
   },
   "CHANGELOG.md": {
-    "mtime": 1798128432.956965,
-    "seen": 1798128813.0401814,
-    "ast_hash": "60e70240c5bd5390b3bf83a90124c187",
+    "mtime": 1798132432.8919654,
+    "seen": 1798132634.9490492,
+    "ast_hash": "88c4a438f0c4b3671cb7b9bc43f1a7cf",
     "semantic_hash": ""
   },
   "CONTRIBUTING.md": {
@@ -996,9 +996,9 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1798128432.97608,
-    "seen": 1798128813.044181,
-    "ast_hash": "d526b9388edf3b2ed304e3d40bb4f922",
+    "mtime": 1798132432.8949676,
+    "seen": 1798132634.9530792,
+    "ast_hash": "543e85b1736c43c57aaf592ae9b008bb",
     "semantic_hash": ""
   },
   "SECURITY.md": {
@@ -1476,9 +1476,9 @@
     "semantic_hash": ""
   },
   "adapters/windows-tsf/src/replay.rs": {
-    "mtime": 1798018656.0957654,
-    "seen": 1798081343.2205424,
-    "ast_hash": "0906ab01e568e3e85631bf2cb95c9123",
+    "mtime": 1798131834.4664729,
+    "seen": 1798132634.671353,
+    "ast_hash": "af4ff86430bdbf0741b72b9fc0595a3e",
     "semantic_hash": ""
   },
   "adapters/windows-tsf/src/trace.rs": {
@@ -1572,9 +1572,9 @@
     "semantic_hash": ""
   },
   "installer/windows/tests/test-typing.ps1": {
-    "mtime": 1798127900.963038,
-    "seen": 1798128812.8771565,
-    "ast_hash": "1dcde25f967c4f1233a9a4ab47c8d512",
+    "mtime": 1798131579.7213075,
+    "seen": 1798132634.7922723,
+    "ast_hash": "500ef2fc81a8b926ffbb68207b9617fd",
     "semantic_hash": ""
   },
   "packaging/homebrew/textvn.rb": {
@@ -1812,9 +1812,9 @@
     "semantic_hash": ""
   },
   "docs/release/build-release-report.md": {
-    "mtime": 1798128432.9730783,
-    "seen": 1798128813.2030087,
-    "ast_hash": "2c18051ac4974fb598724e470e89b770",
+    "mtime": 1798132432.901978,
+    "seen": 1798132635.0619717,
+    "ast_hash": "d33c0a2dcea7bebe861ea852db7660d6",
     "semantic_hash": ""
   },
   "docs/release/cross-platform-audit-2026-09-30.md": {
@@ -2772,9 +2772,9 @@
     "semantic_hash": ""
   },
   "adapters/windows-tsf/src/cuas.rs": {
-    "mtime": 1798007752.1743383,
-    "seen": 1798081343.2205424,
-    "ast_hash": "2b1ee0a8e0c8ee26503fe5a0cd36f48b",
+    "mtime": 1798130978.1620038,
+    "seen": 1798132634.6683526,
+    "ast_hash": "244852050321239a04b1bb13439faa34",
     "semantic_hash": ""
   },
   "adapters/windows-tsf/src/ghost.rs": {
@@ -4062,9 +4062,9 @@
     "semantic_hash": ""
   },
   "docs/specs/regression-index.md": {
-    "mtime": 1798128538.3271954,
-    "seen": 1798128813.2180102,
-    "ast_hash": "3e976e34c6aaf3b65cb5dd478c3c16e9",
+    "mtime": 1798131552.7035615,
+    "seen": 1798132635.0709736,
+    "ast_hash": "1afe09d2b26e25f1415a7d240c3b6bd8",
     "semantic_hash": ""
   },
   "tools/e2e/typing-cases.txt": {
@@ -6294,9 +6294,9 @@
     "semantic_hash": ""
   },
   "installer/windows/tests/chat-page.html": {
-    "mtime": 1798126699.405213,
-    "seen": 1798128813.226036,
-    "ast_hash": "23f552fd8ef238115cd2642962e54d9a",
+    "mtime": 1798130299.8874438,
+    "seen": 1798132635.0769763,
+    "ast_hash": "eda9cec1b32fdcbfc3242f13a342f71b",
     "semantic_hash": ""
   },
   "adapters/windows-ui/src/warm.rs": {
@@ -6306,9 +6306,9 @@
     "semantic_hash": ""
   },
   "perf/quality/0.2.125.json": {
-    "mtime": 1798128432.984974,
-    "seen": 1798128812.907718,
-    "ast_hash": "71ad0f30b328bb5c9e5750d84bb1740e",
+    "mtime": 1798131552.730549,
+    "seen": 1798132634.8242993,
+    "ast_hash": "2aceb77ff4460e706ae0381bd94fd0c9",
     "semantic_hash": ""
   },
   "core/src/post/context_match.rs": {
@@ -6321,6 +6321,12 @@
     "mtime": 1798126932.7039852,
     "seen": 1798128812.9462738,
     "ast_hash": "9e377cb3f1fdbe407471a26b2b9d182c",
+    "semantic_hash": ""
+  },
+  "adapters/windows-tsf/src/click_away.rs": {
+    "mtime": 1798130979.295764,
+    "seen": 1798132634.6673527,
+    "ast_hash": "f0874fa11aa05c9d9c1f102f431bef4f",
     "semantic_hash": ""
   }
 }
