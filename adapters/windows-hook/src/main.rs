@@ -118,21 +118,26 @@ mod hook_app {
         security: SecurityState,
     }
 
-    fn load_user_config() -> Option<String> {
-        if let Some(appdata) = std::env::var_os("APPDATA") {
-            let p = std::path::PathBuf::from(&appdata)
+    fn user_config_path() -> Option<std::path::PathBuf> {
+        let appdata = std::env::var_os("APPDATA")?;
+        Some(
+            std::path::PathBuf::from(appdata)
                 .join("TextVN")
-                .join("config.json");
-            if p.exists() {
-                return std::fs::read_to_string(p).ok();
-            }
-        }
-        None
+                .join("config.json"),
+        )
+    }
+
+    fn config_exists() -> bool {
+        user_config_path().is_some_and(|p| p.exists())
+    }
+
+    fn load_user_config() -> Option<String> {
+        std::fs::read_to_string(user_config_path()?).ok()
     }
 
     /// Cấu hình hiệu lực (gồm chính sách tổ chức) cho Trợ lý.
-    fn assist_config() -> textvn_config::Config {
-        textvn_config::policy::effective_config(load_user_config().as_deref()).unwrap_or_default()
+    fn assist_config(json: Option<&str>) -> textvn_config::Config {
+        textvn_config::policy::effective_config(json).unwrap_or_default()
     }
 
     fn send_ipc_to_tray(msg: textvn_ipc::Message) {
@@ -213,7 +218,10 @@ mod hook_app {
         );
 
         let now = Instant::now();
-        let engine = if let Some(ref json) = load_user_config() {
+        let user_config = load_user_config();
+        // E230: khởi động đúng lúc tệp đang bị giữ ⇒ đọc lại ở phím đầu tiên.
+        RELOAD_CONFIG_PENDING.store(user_config.is_none() && config_exists(), Ordering::Release);
+        let engine = if let Some(ref json) = user_config {
             sync_math_flags_from_json(json);
             HookEngine::new_with_config(json).unwrap_or_else(|_| HookEngine::new().unwrap())
         } else {
@@ -248,7 +256,7 @@ mod hook_app {
                 focus_probe_tx,
                 probe_req_tx,
                 focus_probe_rx,
-                assist: AssistUi::start(assist_config()),
+                assist: AssistUi::start(assist_config(user_config.as_deref())),
             });
         });
 
@@ -416,10 +424,13 @@ mod hook_app {
                     if let Some(ctx) = cell.borrow_mut().as_mut() {
                         let _ = ctx.engine.reload_config(&cfg);
                         if let Some(a) = &ctx.assist {
-                            a.configure(assist_config());
+                            a.configure(assist_config(Some(&cfg)));
                         }
                     }
                 });
+            } else if config_exists() {
+                // E230: tệp đang bị phần mềm khác giữ ⇒ phím sau đọc lại, không bỏ lỡ cài đặt mới.
+                RELOAD_CONFIG_PENDING.store(true, Ordering::Release);
             }
         }
 

@@ -88,15 +88,19 @@ impl SvcManager {
         // động qua HKLM Run ở tài khoản khác) → caller đăng ký TSF per-user một lần.
         let first_run = !state_file.exists();
         let mut initial_state = if state_file.exists() {
-            fs::read_to_string(&state_file)
+            textvn_config::doc::read_text(&state_file)
                 .ok()
                 .and_then(|s| serde_json::from_str::<StateData>(&s).ok())
-                .unwrap_or_else(|| StateData {
-                    global_enabled: true,
-                    apps: BTreeMap::new(),
-                    last_version: String::new(),
-                    assist_enabled: true,
-                    assist_default_on: true,
+                .unwrap_or_else(|| {
+                    // E230: bên dưới sẽ ghi lại tệp này ⇒ giữ bản cũ (danh sách bật/tắt theo ứng dụng) thành `.bak`.
+                    let _ = fs::rename(&state_file, dir.join("state.json.bak"));
+                    StateData {
+                        global_enabled: true,
+                        apps: BTreeMap::new(),
+                        last_version: String::new(),
+                        assist_enabled: true,
+                        assist_default_on: true,
+                    }
                 })
         } else {
             let default_state = StateData {
@@ -143,9 +147,9 @@ impl SvcManager {
             &doc.to_json(),
             textvn_config::policy::machine_policy(),
         );
-        if let Err(e) =
-            crate::sandbox_mirror::write_mirror(&dir, Some(&displayed), state_json.as_deref())
-        {
+        // E230: chưa đọc được tệp thật ⇒ giữ bản sao đang có, không thay bằng mặc định.
+        let mirrored = (!doc.is_unreadable()).then_some(displayed.as_str());
+        if let Err(e) = crate::sandbox_mirror::write_mirror(&dir, mirrored, state_json.as_deref()) {
             eprintln!("TextVN: ghi bản sao sandbox thất bại ({:?})", e.kind());
         }
 
@@ -919,6 +923,42 @@ mod tests {
             textvn_config::parse_config(&fs::read_to_string(dir.join("config.json")).unwrap())
                 .is_ok()
         );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// E230: khay khởi động đúng lúc phần mềm khác giữ hai tệp ⇒ không tệp nào mất nội dung.
+    #[cfg(windows)]
+    #[test]
+    fn e230_khay_khoi_dong_khi_tep_dang_bi_giu() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let dir = std::env::temp_dir().join(format!("textvn_e230_svc_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let cfg = r#"{"config_version":1,"method":"vni"}"#;
+        let st = r#"{"global_enabled":true,"apps":{"putty.exe":false},"last_version":"0.2.124","assist_enabled":true,"assist_default_on":true}"#;
+        fs::write(dir.join("config.json"), cfg).unwrap();
+        fs::write(dir.join("state.json"), st).unwrap();
+        // Lần chạy trước đã có bản sao cho ứng dụng sandbox.
+        drop(SvcManager::new(Some(dir.clone())));
+        let copy = crate::sandbox_mirror::mirror_dir(&dir).join("config.json");
+        let copied = fs::read_to_string(&copy).unwrap();
+        assert!(copied.contains("vni"));
+        let hold = |name: &str| {
+            fs::OpenOptions::new()
+                .read(true)
+                .share_mode(4)
+                .open(dir.join(name))
+                .unwrap()
+        };
+        let (a, b) = (hold("config.json"), hold("state.json"));
+        let svc = SvcManager::new(Some(dir.clone()));
+        assert_eq!(svc.set_method(Method::Viqr), Err(DocError::Io));
+        drop((a, b));
+        assert_eq!(fs::read_to_string(dir.join("config.json")).unwrap(), cfg);
+        assert_eq!(fs::read_to_string(&copy).unwrap(), copied);
+        assert!(fs::read_to_string(dir.join("state.json.bak"))
+            .unwrap()
+            .contains("putty.exe"));
         let _ = fs::remove_dir_all(&dir);
     }
 

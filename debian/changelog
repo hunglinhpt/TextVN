@@ -4,6 +4,8 @@ textvn (0.2.125-0ppa1) noble; urgency=medium
     dung dung hinh (E223).
   * Bam chuot sang cho khac trong cung o roi go: chu hoa va goi y theo cho
     moi, khong theo cau cu, ca trong ung dung Qt va Chromium (E227).
+  * Cai dat khong tu ve mac dinh khi phan mem khac dang giu tep cau hinh
+    (E230).
 
  -- Bui Hung Linh <hunglinhpt@users.noreply.github.com>  Thu, 24 Dec 2026 20:20:00 +0700
 

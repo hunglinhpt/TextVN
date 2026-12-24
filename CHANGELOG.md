@@ -33,6 +33,7 @@ Windows: lần đầu mở Bảng Emoji hoặc danh sách gợi ý khi gõ `:` t
 - Windows: trong Zalo và các ứng dụng chat làm tương tự, gửi tin xong gõ tiếp thì chữ đầu tin nhắn mới tự viết hoa như ở Teams. (E227, #465)
 - Windows, macOS và Linux: gõ xong một câu, bấm chuột sang chỗ khác trong cùng ô rồi gõ tiếp thì bộ gõ không còn dùng câu cũ. Ví dụ gõ `xong. `, bấm về đầu dòng, gõ `an` thì ra `an`, không ra `An`; chữ gợi ý và Tab cũng theo đúng chỗ mới. (E227, #465)
 - Windows: bảng Trợ lý, chữ gợi ý mờ và danh sách emoji khi gõ `:` đóng lại khi bạn bấm chuột sang chỗ khác. Trước đây bảng Trợ lý có lúc không đóng, còn chữ mờ và danh sách emoji nằm lại cho tới phím kế tiếp. (E229, #467)
+- Cài đặt không còn tự về mặc định khi phần mềm diệt virus hoặc sao lưu đang giữ tệp cấu hình đúng lúc TextVN lưu. TextVN đọc lại vài lần; nếu vẫn chưa đọc được thì báo chưa lưu được và để nguyên kiểu gõ, gõ tắt, từ đã học. (E230, #468)
 
 Chất lượng: tiết kiệm 12,5 % số phím, 40,1 % chữ mờ đúng, Trợ lý phát hiện 98,0 % lỗi mẫu và 0 báo nhầm — không chỉ số nào tụt.
 
@@ -48,6 +49,7 @@ Windows: the first time you open the Emoji panel, or the list shown when you typ
 - Windows: in Zalo and chat apps that behave the same way, the first letter of your next message is capitalized after you send one, as in Teams. (E227, #465)
 - Windows, macOS and Linux: when you finish a sentence, click elsewhere in the same box and type, TextVN no longer uses the old sentence. For example, type `xong. `, click at the start of the line and type `an`: you get `an`, not `An`; ghost text and Tab follow the new position too. (E227, #465)
 - Windows: the Assistant panel, the ghost text and the emoji list shown after `:` close when you click somewhere else. Until now the Assistant panel sometimes stayed open, and the other two stayed until your next key press. (E229, #467)
+- Your settings no longer fall back to the defaults when antivirus or backup software is holding the settings file at the moment TextVN saves. TextVN reads it again a few times; if that still fails, it tells you the change was not saved and leaves your typing method, shortcuts and learned words as they were. (E230, #468)
 
 Quality: 12.5% of keystrokes saved, 40.1% of ghost text correct, the Assistant catches 98.0% of sample mistakes with 0 false alarms — no KPI regressed.
 

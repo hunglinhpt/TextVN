@@ -244,7 +244,7 @@ impl Tip_Impl {
         let mut thread = ThreadState::new(exe_name.clone(), textvn_strategy::IME_CAP_PREEDIT)
             .map_err(|e| Error::from_hresult(HRESULT(e)))?;
         // Config của người dùng có hiệu lực ngay cả khi tray chưa chạy.
-        let _ = thread.reload_config_from_file();
+        let config_loaded = thread.reload_config_from_file().is_ok();
 
         let ipc = IpcClient::global(&exe_name);
         let shared = Rc::new(TsfShared::new(tid, ipc, thread));
@@ -271,7 +271,12 @@ impl Tip_Impl {
                 })
             }));
         }
-        shared.config_seen.set(ipc.config_version());
+        // E230: đọc hụt (tệp đang bị giữ) ⇒ để 0, `sync_config` đọc lại ở phím đầu tiên.
+        shared.config_seen.set(if config_loaded {
+            ipc.config_version()
+        } else {
+            0
+        });
 
         let sink: ITfKeyEventSink = KeySink::new(shared.clone()).into();
         // SAFETY: keymgr là ITfKeystrokeMgr hợp lệ của thread hiện tại.

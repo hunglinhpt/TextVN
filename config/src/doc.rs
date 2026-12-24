@@ -45,8 +45,10 @@ pub enum DocError {
 pub struct SettingsDoc {
     kind: DocKind,
     map: Map<String, Value>,
-    /// File có tồn tại nhưng không đọc được thành tài liệu hợp lệ.
+    /// File có tồn tại nhưng nội dung không thành tài liệu hợp lệ.
     corrupt: bool,
+    /// E230: file có tồn tại nhưng OS chưa cho đọc (phần mềm khác đang giữ) ⇒ không biết nội dung, cấm ghi đè.
+    unreadable: bool,
 }
 
 fn defaults() -> Map<String, Value> {
@@ -152,6 +154,7 @@ impl SettingsDoc {
             kind,
             map: Map::new(),
             corrupt: false,
+            unreadable: false,
         }
     }
 
@@ -171,33 +174,50 @@ impl SettingsDoc {
                 kind,
                 map,
                 corrupt: false,
+                unreadable: false,
             },
             _ => SettingsDoc {
                 kind,
                 map: Map::new(),
                 corrupt: true,
+                unreadable: false,
             },
         }
     }
 
-    /// Đọc file. File chưa có → tài liệu rỗng, không lỗi (lần đầu chạy).
+    /// Đọc file. File chưa có → tài liệu rỗng, không lỗi (lần đầu chạy). OS chưa cho đọc dù đã thử lại → tài liệu
+    /// rỗng [`Self::is_unreadable`], [`Self::save`] sẽ từ chối (E230).
     pub fn load(path: &Path, kind: DocKind) -> Self {
-        let Ok(meta) = std::fs::metadata(path) else {
-            return Self::new(kind);
+        let blocked = || {
+            let mut doc = Self::new(kind);
+            doc.unreadable = true;
+            doc
+        };
+        let meta = match retry_busy(|| std::fs::metadata(path)) {
+            Ok(meta) => meta,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Self::new(kind),
+            Err(_) => return blocked(),
         };
         if !meta.is_file() || meta.len() > MAX_FILE_BYTES {
             let mut doc = Self::new(kind);
             doc.corrupt = meta.is_file();
             return doc;
         }
-        match std::fs::read_to_string(path) {
+        match read_text(path) {
             Ok(text) => Self::from_json(&text, kind),
-            Err(_) => {
+            // Không phải UTF-8: nội dung hỏng thật.
+            Err(e) if e.kind() == std::io::ErrorKind::InvalidData => {
                 let mut doc = Self::new(kind);
                 doc.corrupt = true;
                 doc
             }
+            Err(_) => blocked(),
         }
+    }
+
+    /// E230: file đang có nhưng OS chưa cho đọc; các giá trị trong tài liệu này chỉ là mặc định.
+    pub fn is_unreadable(&self) -> bool {
+        self.unreadable
     }
 
     pub fn kind(&self) -> DocKind {
@@ -330,6 +350,7 @@ impl SettingsDoc {
                 kind: self.kind,
                 map: trial,
                 corrupt: self.corrupt,
+                unreadable: self.unreadable,
             };
             if parse_config(&probe.to_json()).is_err() {
                 return Err(DocError::BadValue);
@@ -349,6 +370,7 @@ impl SettingsDoc {
             kind: self.kind,
             map: trial,
             corrupt: self.corrupt,
+            unreadable: self.unreadable,
         };
         if self.kind == DocKind::Config && parse_config(&probe.to_json()).is_err() {
             return Err(DocError::BadValue);
@@ -525,6 +547,9 @@ impl SettingsDoc {
         if self.kind == DocKind::Config && parse_config(&json).is_err() {
             return Err(DocError::BadValue);
         }
+        if self.unreadable {
+            return Err(DocError::Io);
+        }
         if self.corrupt && path.is_file() {
             let mut bak = path.as_os_str().to_owned();
             bak.push(".bak");
@@ -570,6 +595,29 @@ pub fn normalize_english_words(text: &str) -> Vec<String> {
         }
     }
     words
+}
+
+/// E230: các quãng chờ (ms) trước khi thử lại với tệp đang bị phần mềm khác giữ; tổng 150 ms, chỉ tốn khi có lỗi.
+const BUSY_RETRY_MS: [u64; 4] = [10, 20, 40, 80];
+
+/// Thử lại khi OS từ chối đọc hoặc thay tệp nhất thời (bị giữ, đang được thay). "Chưa có tệp" và "không phải UTF-8" trả ngay.
+fn retry_busy<T>(mut read: impl FnMut() -> std::io::Result<T>) -> std::io::Result<T> {
+    use std::io::ErrorKind::{InvalidData, NotFound};
+    for wait in BUSY_RETRY_MS {
+        match read() {
+            Err(e) if !matches!(e.kind(), NotFound | InvalidData) => {
+                std::thread::sleep(std::time::Duration::from_millis(wait));
+            }
+            done => return done,
+        }
+    }
+    read()
+}
+
+/// E230: đọc tệp cấu hình hoặc trạng thái; phần mềm khác (diệt virus, sao lưu) giữ tệp chốc lát thì thử lại. KHÔNG gọi
+/// trên đường phím (có thể chờ tới 150 ms).
+pub fn read_text(path: &Path) -> std::io::Result<String> {
+    retry_busy(|| std::fs::read_to_string(path))
 }
 
 fn create_private_dir(dir: &Path) -> std::io::Result<()> {
@@ -769,7 +817,9 @@ where
                 Err(_) => {}
             }
         }
-        std::fs::rename(&tmp, path).map(|()| Placed::Renamed)
+        // E230: tệp đích đang bị phần mềm khác giữ ⇒ thử lại. Không chờ ở đường hoán đổi: chờ sau `guard` là nới khe E198.
+        let place = || std::fs::rename(&tmp, path);
+        if swap { place() } else { retry_busy(place) }.map(|()| Placed::Renamed)
     })();
     if !matches!(result, Ok(Placed::Renamed)) {
         let _ = std::fs::remove_file(&tmp);
@@ -1664,6 +1714,96 @@ mod tests {
             std::thread::sleep(std::time::Duration::from_millis(50));
         }
         assert!(leftovers_empty, "atomic_write không được để lại .tmp");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn e230_doc_lai_khi_bi_giu_choc_lat_pnb() {
+        use std::io::{Error, ErrorKind};
+        let run = |kind: ErrorKind, fails: usize| {
+            let mut calls = 0;
+            let r = retry_busy(|| {
+                calls += 1;
+                if calls <= fails {
+                    Err(Error::from(kind))
+                } else {
+                    Ok(7)
+                }
+            });
+            (r.map_err(|e| e.kind()), calls)
+        };
+        let max = BUSY_RETRY_MS.len() + 1;
+        assert_eq!(run(ErrorKind::PermissionDenied, 0), (Ok(7), 1));
+        assert_eq!(run(ErrorKind::PermissionDenied, 2), (Ok(7), 3));
+        // Biên: lượt cuối còn cứu được; giữ lâu hơn thì trả lỗi, không chờ mãi.
+        assert_eq!(run(ErrorKind::PermissionDenied, max - 1), (Ok(7), max));
+        assert_eq!(
+            run(ErrorKind::PermissionDenied, max),
+            (Err(ErrorKind::PermissionDenied), max)
+        );
+        // Chưa có tệp, sai mã chữ: trả ngay.
+        for kind in [ErrorKind::NotFound, ErrorKind::InvalidData] {
+            assert_eq!(run(kind, 1), (Err(kind), 1));
+        }
+    }
+
+    /// E230: đang bị giữ mà nhả trong lúc chờ ⇒ lần lưu đó vẫn thành công.
+    #[cfg(windows)]
+    #[test]
+    fn e230_luu_cho_phan_mem_khac_nha_tep() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let dir = std::env::temp_dir().join(format!("textvn_e230_w_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("state.json");
+        std::fs::write(&path, "cũ").unwrap();
+        // Cho đọc, không cho đổi tên hay xoá: kiểu phần mềm sao lưu.
+        let lock = std::fs::OpenOptions::new()
+            .read(true)
+            .share_mode(1)
+            .open(&path)
+            .unwrap();
+        assert!(atomic_write(&path, b"x").is_err(), "giữ mãi thì báo lỗi");
+        let t = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(30));
+            drop(lock);
+        });
+        atomic_write(&path, "mới".as_bytes()).unwrap();
+        t.join().unwrap();
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "mới");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// E230: phần mềm khác (diệt virus, sao lưu) đang giữ tệp ⇒ "chưa đọc được", KHÔNG phải "hỏng": lưu lúc đó phải
+    /// báo lỗi và để nguyên tệp, không được thay bằng tài liệu gần trống.
+    #[cfg(windows)]
+    #[test]
+    fn e230_tep_dang_bi_khoa_thi_khong_ghi_de() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let dir = std::env::temp_dir().join(format!("textvn_e230_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("config.json");
+        let full = r#"{"config_version":1,"method":"vni","macros":[{"trigger":"vn","expand":"Việt Nam"}]}"#;
+        std::fs::write(&path, full).unwrap();
+        let lock = std::fs::OpenOptions::new()
+            .read(true)
+            .share_mode(4) // chỉ cho xoá/đổi tên: đọc bị từ chối, đổi tên vẫn được
+            .open(&path)
+            .unwrap();
+        let old = serde_json::to_string(&crate::Config::default()).unwrap();
+        let new = old.replace("\"auto_capitalize\":true", "\"auto_capitalize\":false");
+        assert_ne!(old, new);
+        assert!(write_config_changes(&path, &old, &new).is_err());
+        assert!(reset_config_file(&path).is_err());
+        let doc = SettingsDoc::load(&path, DocKind::Config);
+        assert!(doc.is_unreadable() && !doc.was_corrupt());
+        drop(lock);
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), full);
+        assert!(!dir.join("config.json.bak").exists());
+        // Hết khoá ⇒ lưu bình thường, các mục khác còn nguyên.
+        write_config_changes(&path, &old, &new).unwrap();
+        let doc = SettingsDoc::load(&path, DocKind::Config);
+        assert_eq!(doc.get_str("method").as_deref(), Some("vni"));
+        assert_eq!(doc.get_bool("auto_capitalize"), Some(false));
         let _ = std::fs::remove_dir_all(&dir);
     }
 
