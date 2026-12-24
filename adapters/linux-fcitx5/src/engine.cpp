@@ -1170,7 +1170,7 @@ void TextVNEngine::driveFocus(TextVNState *st) {
     const std::string app = st->ic->program();
     (void)lc_drive_focus_in(&st->drive, app.c_str(), secure ? 1 : 0, terminal ? 1 : 0,
                             terminal ? IME_FIELD_TERMINAL : IME_FIELD_BODY,
-                            IME_CAP_PREEDIT | IME_CAP_SELECTION, &st->driveOps);
+                            IME_CAP_PREEDIT | IME_CAP_SELECTION, driveNowMs(), &st->driveOps);
 }
 
 /* Cache surrounding của client đổi (so text + caret với lần trước) ⇒ làm mới mô hình chữ trước caret. */

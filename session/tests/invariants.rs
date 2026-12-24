@@ -52,6 +52,7 @@ fn make_event(rng: &mut Rng, step: u64) -> SessionEvent<'static> {
             field_role: rng.below(8) as u32,
             secure: rng.below(4) == 0,
             terminal: rng.below(8) == 0,
+            now_ms: step * 10,
         },
         3 => SessionEvent::FocusOut,
         4 if rng.below(2) == 0 => SessionEvent::CaretMoved,
@@ -165,6 +166,7 @@ fn khung_rong_event_khac_keydown_tra_rong() {
             field_role: 0,
             secure: false,
             terminal: false,
+            now_ms: 0,
         },
         SessionEvent::FocusOut,
         SessionEvent::CaretMoved,
@@ -220,6 +222,7 @@ fn thuoc_tinh_moi_event_toi_da_1_xoa_1_commit() {
             field_role: 0,
             secure: false,
             terminal: false,
+            now_ms: 0,
         });
         for step in 0..512_u64 {
             let ev = make_event(&mut rng, step);
@@ -325,6 +328,7 @@ fn thuoc_tinh_secure_khong_ghost_assist_ipc() {
             field_role: 0,
             secure: true,
             terminal: false,
+            now_ms: 0,
         };
         let out_focus = session.event(focus);
         assert!(count_cmds(out_focus.as_slice(), is_text_output) == 0);

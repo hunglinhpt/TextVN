@@ -834,7 +834,7 @@ static void drive_focus(TextVNIbusEngine *self) {
     }
     uint32_t role = self->terminal ? IME_FIELD_TERMINAL : IME_FIELD_BODY;
     (void)lc_drive_focus_in(&self->drive, "", self->secure ? 1 : 0, self->terminal ? 1 : 0, role,
-                            IME_CAP_PREEDIT | IME_CAP_SELECTION, drive_ops(self));
+                            IME_CAP_PREEDIT | IME_CAP_SELECTION, drive_now_ms(), drive_ops(self));
 }
 
 /* Chốt từ session đang soạn (trước nhánh riêng adapter: Emoji, chuyển mã). */

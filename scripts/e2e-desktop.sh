@@ -721,8 +721,10 @@ case "$DE" in
                 sleep 1
             done
             echo "[e2e-desktop:$DE] $name $page sẵn sàng ở lần $i: $(chat_title "$win" | cut -c1-60)"
-            local pause want
-            for pause in enter space 0 20 60 120 300 0 20 60 120 300; do
+            local pause want pauses="enter space 0 20 60 120 300 0 20 60 120 300"
+            # Trang refocus bỏ con trỏ 30 ms sau khi gửi: phím tới đúng lúc đó thì không ô nào nhận, với bàn phím nào cũng vậy.
+            [[ "$page" == refocus ]] && pauses="enter space 60 120 300 60 120 300"
+            for pause in $pauses; do
                 chat_reset "$win" || return 1
                 xdotool type --delay 60 -- "chaof banj"
                 [[ "$pause" == space ]] && xdotool key space

@@ -159,6 +159,7 @@ fn am_khong_show_o_secure_terminal_va_cac_rao() {
             field_role: 1, // IME_FIELD_SECURE-ish
             secure: true,
             terminal: false,
+            now_ms: 0,
         });
         let cmds = type_str(&mut s, ":fi", 1_000);
         let last = key(&mut s, 'i', 2_000);

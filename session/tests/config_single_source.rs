@@ -81,6 +81,7 @@ fn wayland_like(config: &str) -> Session {
         field_role: 0,
         secure: false,
         terminal: false,
+        now_ms: 0,
     });
     let _ = s.event(SessionEvent::Surrounding { before: "" });
     s

@@ -270,8 +270,9 @@ uint32_t lc_drive_set_assist(lc_drive *d, int assist_on, const lc_drive_ops *ops
 }
 
 uint32_t lc_drive_focus_in(lc_drive *d, const char *app_id, int secure, int terminal, uint32_t field_role,
-                           uint32_t engine_caps, const lc_drive_ops *ops) {
+                           uint32_t engine_caps, uint64_t now_ms, const lc_drive_ops *ops) {
     ime_session_event_v1 ev = ev_init(IME_SEV_FOCUS_IN);
+    ev.now_ms = now_ms;
     ev.text = (const uint8_t *)(app_id ? app_id : "");
     ev.text_len = app_id ? strlen(app_id) : 0;
     ev.arg = field_role;

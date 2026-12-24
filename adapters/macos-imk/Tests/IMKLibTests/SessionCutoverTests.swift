@@ -331,6 +331,31 @@ final class SessionCutoverTests: XCTestCase {
         }
     }
 
+    /// E233: ô chat gửi tin xong bỏ rồi trả con trỏ ngay ⇒ chữ đầu tin sau vẫn viết hoa (P). Quay về muộn (N) hoặc có
+    /// phím khác sau Enter (B) ⇒ không.
+    func testFocusBackRightAfterEnterKeepsLineStart() throws {
+        try requireLayout()
+        let cfg = Data((#"{"config_version":1,"enabled":true,"auto_capitalize":true,"#
+            + #""assist":{"mode":"off"},"suggest":{"enabled":false}}"#).utf8)
+        let cases: [(String, TimeInterval, String)] = [("xong\n", 0.03, "An "), ("xong\n", 0.4, "an "), ("xong\nb ", 0.03, "an ")]
+        for (first, wait, want) in cases {
+            let c = TextVNInputController(server: nil, delegate: nil, client: nil)
+            let doc = ShadowDoc()
+            c.testTarget = doc
+            c.testAppID = "com.apple.TextEdit"
+            let drv = try XCTUnwrap(SessionDriver(config: TextVNInputController.engineConfig(cfg)))
+            c.sessionDriver = drv
+            c.applyConfig(cfg)
+            try typeWithCtrlTaps(c, doc, first)
+            c.resetEngine()
+            Thread.sleep(forTimeInterval: wait)
+            c.resetEngine(focusIn: true)
+            let before = doc.text
+            try typeWithCtrlTaps(c, doc, "an ")
+            XCTAssertEqual(doc.text, before + want, "sau \(first.debugDescription), chờ \(wait) giây")
+        }
+    }
+
     /// `IME_SCMD_ASSIST_SHOW`: "nhãn<TAB>thay thế" mỗi dòng ⇒ nhãn theo đúng thứ tự (chỉ số chọn).
     func testSessionAssistLabels() {
         XCTAssertEqual(TextVNInputController.sessionAssistLabels("học → hộc" + "\t" + "hộc" + "\n" + "x" + "\t" + "y"),

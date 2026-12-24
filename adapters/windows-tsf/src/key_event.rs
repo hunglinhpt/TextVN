@@ -66,6 +66,10 @@ impl ITfKeyEventSink_Impl for KeySink_Impl {
         lparam: LPARAM,
     ) -> Result<BOOL> {
         let vk = wparam.0 as u32;
+        // E234: phím do chính bộ gõ trả lại, đã xử lý xong từ lúc gõ.
+        if crate::replay::is_own_key(lparam.0) {
+            return Ok(false.into());
+        }
         if self.shared.pending_eaten_vk.get() == Some(vk)
             || self
                 .shared
@@ -127,6 +131,10 @@ impl ITfKeyEventSink_Impl for KeySink_Impl {
 
     fn OnKeyDown(&self, pic: Ref<'_, ITfContext>, wparam: WPARAM, lparam: LPARAM) -> Result<BOOL> {
         let vk = wparam.0 as u32;
+        if crate::replay::is_own_key(lparam.0) {
+            trace_key(&self.shared, "down", vk, "own");
+            return Ok(false.into());
+        }
         if self.shared.pending_eaten_vk.take() == Some(vk) {
             trace_key(&self.shared, "down", vk, "confirm");
             return Ok(true.into());
@@ -439,7 +447,13 @@ fn chromium_enter_defer(
         return None;
     }
     let mods = active_modifiers();
-    match crate::compose::chromium_enter_mode(true, vk, mods, focus_is_chromium()) {
+    // SAFETY: chỉ đọc HWND đang focus của thread này.
+    let mode = if crate::replay::is_firefox(unsafe { GetFocus() }) {
+        crate::compose::firefox_enter_mode(vk, mods)
+    } else {
+        crate::compose::chromium_enter_mode(true, vk, mods, focus_is_chromium())
+    };
+    match mode {
         crate::compose::ChromiumEnterMode::None => None,
         crate::compose::ChromiumEnterMode::Immediate => crate::replay::prepare(vk, lparam),
         crate::compose::ChromiumEnterMode::Delayed => {

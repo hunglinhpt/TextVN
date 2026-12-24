@@ -196,6 +196,8 @@ pub enum SessionEvent<'a> {
         secure: bool,
         /// Terminal ⇒ chiến lược Backspace-type, không dự đoán (R2-144/145).
         terminal: bool,
+        /// Mốc thời gian do adapter cung cấp (ms), 0 = không biết. E233: con trỏ về ngay sau Enter ⇒ vẫn là đầu dòng.
+        now_ms: u64,
     },
     /// Mất focus — session phải tự dọn composition.
     FocusOut,
@@ -925,6 +927,17 @@ impl Session {
         true
     }
 
+    /// E233: mốc Enter gần nhất, cho adapter dựng session mới ở mỗi lần nhận con trỏ (Wayland).
+    #[must_use]
+    pub fn enter_mark(&self) -> reset::ResetTracker {
+        self.reset
+    }
+
+    /// Nhận lại mốc của [`Self::enter_mark`], gọi trước `FocusIn`.
+    pub fn restore_enter_mark(&mut self, mark: reset::ResetTracker) {
+        self.reset = mark;
+    }
+
     /// E227: trước phím này có nên gửi [`SessionEvent::ContextCheck`] không: đã dừng tay, không đang soạn, engine còn
     /// nhớ câu, ô không phải mật khẩu (terminal: adapter tự bỏ qua), phím không phải phím bổ trợ. Adapter chỉ đọc văn bản khi `true`.
     #[must_use]
@@ -1109,12 +1122,30 @@ impl Session {
                 let is_caret = matches!(event, SessionEvent::CaretMoved);
                 self.toggle.reset();
                 self.last_toggle_outcome = ToggleOutcome::None;
-                self.reset.on_context_change();
+                if is_caret {
+                    self.reset.on_context_change();
+                } else {
+                    self.reset.on_focus_out();
+                }
                 if let Some(h) = self.host.as_deref_mut() {
                     h.reset(false, out);
                     if is_caret {
                         out.push(SessionCommand::EngineReset { line_start: false });
                     }
+                }
+            }
+            // E233: ô chat gửi tin xong bỏ rồi trả con trỏ ngay ⇒ dòng mới của cùng cuộc gõ, không phải ô lạ.
+            SessionEvent::FocusIn {
+                secure,
+                terminal,
+                now_ms,
+                ..
+            } => {
+                if self.reset.on_focus_in(now_ms) && !secure && !terminal {
+                    if let Some(h) = self.host.as_deref_mut() {
+                        h.reset(true, out);
+                    }
+                    out.push(SessionCommand::EngineReset { line_start: true });
                 }
             }
             SessionEvent::Reset { kind, now_ms } => {

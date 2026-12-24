@@ -124,8 +124,9 @@ uint32_t lc_drive_set_assist(lc_drive *d, int assist_on, const lc_drive_ops *ops
 /* Tiện ích dựng sự kiện thường dùng. Key-down/timer tự gửi mô hình chữ trước caret trước. */
 uint32_t lc_drive_key(lc_drive *d, int down, uint32_t vk, uint32_t ch, uint32_t mods, uint64_t now_ms,
                       const lc_drive_ops *ops);
+/* E233: `now_ms` để session biết con trỏ quay về ngay sau Enter (ô chat vừa gửi tin) ⇒ vẫn là đầu dòng. */
 uint32_t lc_drive_focus_in(lc_drive *d, const char *app_id, int secure, int terminal, uint32_t field_role,
-                           uint32_t engine_caps, const lc_drive_ops *ops);
+                           uint32_t engine_caps, uint64_t now_ms, const lc_drive_ops *ops);
 uint32_t lc_drive_focus_out(lc_drive *d, const lc_drive_ops *ops);
 uint32_t lc_drive_surrounding(lc_drive *d, const char *before_utf8, size_t len, const lc_drive_ops *ops);
 uint32_t lc_drive_reset(lc_drive *d, uint32_t reset_kind, uint64_t now_ms, const lc_drive_ops *ops);

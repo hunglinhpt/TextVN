@@ -382,7 +382,8 @@ int32_t      ime_emoji_record_use(ime_instance *inst,
 /* Sự kiện (ime_session_event_v1.kind) */
 #define IME_SEV_KEYDOWN        1u  /* vk, ch, mods, now_ms */
 #define IME_SEV_KEYUP          2u  /* vk, mods, now_ms */
-#define IME_SEV_FOCUS_IN       3u  /* text = app_id, arg = field_role, mods = IME_SFOCUS_*, ch = caps ngữ cảnh engine (IME_CAP_*) */
+#define IME_SEV_FOCUS_IN       3u  /* text = app_id, arg = field_role, mods = IME_SFOCUS_*, ch = caps ngữ cảnh engine (IME_CAP_*),
+                                     now_ms (0 = không biết; E233: ngay sau Enter vẫn là đầu dòng) */
 #define IME_SEV_FOCUS_OUT      4u
 #define IME_SEV_CARET_MOVED    5u
 #define IME_SEV_SURROUNDING    6u  /* text = chữ trước caret */

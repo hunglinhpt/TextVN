@@ -342,14 +342,14 @@ impl TsfShared {
     /// E227: Firefox dựng `ITfDocumentMgr` mới mỗi lần con trỏ vào ô nên không so địa chỉ được. Coi là quay về ô cũ khi
     /// vẫn cửa sổ đó và chỉ vừa bấm Enter; quá mốc này có thể là người dùng đã sang ô khác.
     fn firefox_refocus(&self) -> bool {
-        const FIREFOX_REFOCUS_MS: u64 = 300; // hygiene-session: os (nhip Firefox bo roi tra con tro)
+        const FIREFOX_REFOCUS_MS: u64 = 400; // hygiene-session: os (nhip Firefox bo roi tra con tro)
         let (hwnd, at) = self.enter_at.get();
         // SAFETY: chỉ đọc HWND đang giữ bàn phím của luồng này.
         let now = unsafe { GetFocus() };
         hwnd != 0
             && hwnd == now.0 as isize
             && self.now_ms().saturating_sub(at) <= FIREFOX_REFOCUS_MS
-            && crate::cuas::class_name(now) == "mozillawindowclass"
+            && crate::replay::is_firefox(now)
     }
 
     /// E231: rời ô nhập ⇒ thôi nghe con trỏ của ô đó.

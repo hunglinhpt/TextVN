@@ -238,6 +238,7 @@ fn to_event<'a>(ev: &ime_session_event_v1, text: &'a str) -> Option<SessionEvent
             field_role: ev.arg,
             secure: ev.mods & IME_SFOCUS_SECURE != 0,
             terminal: ev.mods & IME_SFOCUS_TERMINAL != 0,
+            now_ms: ev.now_ms,
         },
         IME_SEV_FOCUS_OUT => SessionEvent::FocusOut,
         IME_SEV_CARET_MOVED => SessionEvent::CaretMoved,
