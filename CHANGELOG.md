@@ -35,6 +35,7 @@ Windows: lần đầu mở Bảng Emoji hoặc danh sách gợi ý khi gõ `:` t
 - Windows: bảng Trợ lý, chữ gợi ý mờ và danh sách emoji khi gõ `:` đóng lại khi bạn bấm chuột sang chỗ khác. Trước đây bảng Trợ lý có lúc không đóng, còn chữ mờ và danh sách emoji nằm lại cho tới phím kế tiếp. (E229, #467)
 - Windows: trong ô nhập kiểu cũ (Notepad cũ, nhiều phần mềm kế toán, kho), bấm chuột sang chỗ khác khi chữ cuối còn đang gõ dở thì chữ đó ở lại chỗ cũ. Trước đây chữ chạy theo con trỏ: gõ `tooi ddi hocj`, bấm về đầu dòng rồi gõ `an` thì ra `hocjan tôi đi`. (E231, #469)
 - Windows: trong Zalo Web và các ô chat tương tự trên Edge, Chrome, gõ tiếp thật nhanh ngay sau Enter thì chữ đầu tin mới không còn bị mất hoặc lặp, và Enter vẫn gửi được. Trước đây ô chat có lúc kẹt, bấm Enter mãi không gửi. (E232, #470)
+- Linux và macOS: trong Zalo Web và các ô chat tương tự, gửi tin xong gõ tiếp thì chữ đầu tin mới tự viết hoa. Ví dụ gõ `chaof banj`, Enter, `ddi hocj` thì tin sau là `Đi học`. (E233, #471)
 - Cài đặt không còn tự về mặc định khi phần mềm diệt virus hoặc sao lưu đang giữ tệp cấu hình đúng lúc TextVN lưu. TextVN đọc lại vài lần; nếu vẫn chưa đọc được thì báo chưa lưu được và để nguyên kiểu gõ, gõ tắt, từ đã học. (E230, #468)
 
 Chất lượng: tiết kiệm 12,5 % số phím, 40,1 % chữ mờ đúng, Trợ lý phát hiện 98,0 % lỗi mẫu và 0 báo nhầm — không chỉ số nào tụt.
@@ -53,6 +54,7 @@ Windows: the first time you open the Emoji panel, or the list shown when you typ
 - Windows: the Assistant panel, the ghost text and the emoji list shown after `:` close when you click somewhere else. Until now the Assistant panel sometimes stayed open, and the other two stayed until your next key press. (E229, #467)
 - Windows: in classic text boxes (the old Notepad, many accounting and stock programs), if you click elsewhere while the last word is still being typed, that word stays where it was. Before, it followed the caret: type `tooi ddi hocj`, click at the start of the line and type `an`, and you got `hocjan tôi đi`. (E231, #469)
 - Windows: in Zalo Web and similar chat boxes in Edge and Chrome, typing on very quickly right after Enter no longer loses or doubles the first letters of the next message, and Enter still sends. Before, the chat box could get stuck and Enter would not send at all. (E232, #470)
+- Linux and macOS: in Zalo Web and similar chat boxes, the first letter of your next message is capitalized after you send one. For example, type `chaof banj`, press Enter, type `ddi hocj`: the second message is `Đi học`. (E233, #471)
 - Your settings no longer fall back to the defaults when antivirus or backup software is holding the settings file at the moment TextVN saves. TextVN reads it again a few times; if that still fails, it tells you the change was not saved and leaves your typing method, shortcuts and learned words as they were. (E230, #468)
 
 Quality: 12.5% of keystrokes saved, 40.1% of ghost text correct, the Assistant catches 98.0% of sample mistakes with 0 false alarms — no KPI regressed.

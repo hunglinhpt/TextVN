@@ -35,7 +35,7 @@
   <releases>
     <release version="0.2.125" date="2026-12-25">
       <description>
-        <p>After you click elsewhere in the same text box, automatic capitals and suggestions follow the new position instead of the old sentence, also in Qt and Chromium apps.</p>
+        <p>After you click elsewhere in the same text box, automatic capitals and suggestions follow the new position instead of the old sentence, also in Qt and Chromium apps. In web chat boxes, the first letter of your next message is capitalized after you send one.</p>
       </description>
     </release>
     <release version="0.2.124" date="2026-12-24">

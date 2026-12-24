@@ -344,6 +344,9 @@ static void check(const char *label, const char *want) {
 /* Sang một ô nhập MỚI (document rỗng): đổi focus rồi reset — R2-171 chỉ giữ mốc đầu dòng cho
  * reset tới ngay sau Enter trong CÙNG ô (GtkTextView), không cho ô khác. */
 static void clear(void) {
+    /* E233: con trỏ quay về dưới 250 ms sau Enter là do ô chat tự trả; người dùng sang ô khác thì chậm hơn. */
+    if (doc.len > 0 && doc.data[doc.len - 1] == '\n')
+        usleep(300000);
     method_void(ic_path, IC_IFACE, "FocusOut");
     method_void(ic_path, IC_IFACE, "FocusIn");
     method_void(ic_path, IC_IFACE, "Reset");
@@ -672,6 +675,14 @@ int main(void) {
     pump(0.05);
     type_string("tooi ");
     check("R2-171 reset mu\xe1\xbb\x99n sau Enter (click)", "ban\nt\xc3\xb4i "); /* "ban\ntôi " */
+    clear();
+    type_string("ban\n");
+    method_void(ic_path, IC_IFACE, "FocusOut");
+    method_void(ic_path, IC_IFACE, "FocusIn");
+    method_void(ic_path, IC_IFACE, "Reset");
+    pump(0.05);
+    type_string("tooi ");
+    check("E233 con tr\xe1\xbb\x8f v\xe1\xbb\x81 ngay sau Enter", "ban\nT\xc3\xb4i "); /* "ban\nTôi " */
     clear();
     type_string("dduocj\b ");
     check("Backspace trong t\xe1\xbb\xab",

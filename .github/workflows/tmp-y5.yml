@@ -13,8 +13,7 @@ jobs:
       matrix:
         include:
           - { what: doc, os: windows-2025 }
-          - { what: refocus, os: windows-2022 }
-          - { what: refocus, os: windows-2025 }
+          - { what: send, os: windows-2025 }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
@@ -34,16 +33,22 @@ jobs:
           if ($a -lt 0 -or $b -lt $a) { throw 'marker' }
           $src = $src.Substring(0, $a) + $src.Substring($b)
           $cases = switch ($env:Y5) {
-            'doc' { "'pm/enter', 'pm/next', 'pm/enter', 'pm/next', 'pm/enter', 'pm/next', 'pm/enter', 'pm/next', 'pm/space'" }
-            'refocus' { "'refocus/next200', 'refocus/next600', 'refocus/next200', 'refocus/next200', 'refocus/next200', 'refocus/next200', 'refocus/next200', 'refocus/next200', 'refocus/next200', 'refocus/next200', 'ck/next', 'ck/next', 'ck/next'" }
+            'doc' { "'pm/enter', 'pm/enter', 'pm/enter', 'pm/enter', 'pm/enter', 'pm/enter', 'pm/next', 'pm/space', 'pm/space'" }
+            'send' { "'pm/enter', 'pm/enter', 'pm/enter', 'pm/multi', 'pm/multi', 'pm/space', 'pm/space'" }
           }
+          $p = (Resolve-Path 'installer\windows\tests\chat-editors-diag.html').Path
+          $h = [IO.File]::ReadAllText($p)
+          $n = $h.Replace("log.slice(-16)", "log.slice(-60)")
           if ($env:Y5 -eq 'doc') {
-            $p = 'installer\windows\tests\chat-editors-diag.html'
-            $h = [IO.File]::ReadAllText((Resolve-Path $p).Path)
-            $n = $h.Replace("Enter: (s, d) => { sent.push(norm(text(view))); d(s.tr.delete(0, s.doc.content.size)); show(); return true; }", "'Mod-q': () => false").Replace("read = () => text(view); focus = () => view.focus();", "read = () => text(view) + ' #' + view.state.doc.childCount; focus = () => view.focus();")
-            if ($n.Length -eq $h.Length) { throw 'html' }
-            [IO.File]::WriteAllText((Resolve-Path $p).Path, $n)
+            $n = $n.Replace("Enter: (s, d) => { sent.push(norm(text(view))); d(s.tr.delete(0, s.doc.content.size)); show(); return true; }", "'Mod-q': () => false").Replace("read = () => text(view); focus = () => view.focus();", "read = () => text(view) + ' #' + view.state.doc.childCount; focus = () => view.focus();")
           }
+          $n = $n.Replace("if (kind === 'ck') {", @'
+          for (const t of ['beforeinput', 'input', 'keypress']) document.addEventListener(t, e => note(t[0] + (e.inputType || e.keyCode) + (e.isComposing ? 'c' : '') + (e.defaultPrevented ? 'x' : '')), true);
+          new MutationObserver(rs => note('m' + rs.map(r => r.type[0] + r.target.nodeName[0] + [...r.addedNodes].map(x => '+' + x.nodeName).join('') + [...r.removedNodes].map(x => '-' + x.nodeName).join('')).join(','))).observe(box, { childList: true, characterData: true, subtree: true });
+          if (kind === 'ck') {
+          '@).Replace("plugins: [keymap({", "plugins: [new (await import('https://esm.sh/prosemirror-state@1.4.3?deps=prosemirror-model@1.24.1,prosemirror-state@1.4.3,prosemirror-transform@1.10.2,prosemirror-view@1.37.1')).Plugin({ props: { handleKeyDown(v, e) { if (e.keyCode === 13) note('H' + (e.isTrusted ? 't' : 's')); return false; } } }), keymap({")
+          if ($n -notlike '*handleKeyDown*' -or $n -notlike '*MutationObserver*') { throw 'html' }
+          [IO.File]::WriteAllText($p, $n)
           $src = $src.Replace("'plain/enter', 'plain/burst', 'plain/space', 'plain/panel', 'plain/shift', 'refocus/next200', 'ck/next', 'pm/next', 'pm/multi')", "$cases)").Replace("`$_.Exe -and (Test-Path `$_.Exe) }", "`$_.Name -eq 'firefox' }")
           Set-Content $t $src -Encoding utf8
           powershell -NoProfile -ExecutionPolicy Bypass -File $t -Dir $dir

@@ -275,6 +275,9 @@ static void ctrl_shift_tap(IBusInputContext *ic) {
 /* Sang một ô nhập MỚI (document rỗng): đổi focus rồi reset — R2-171 chỉ giữ mốc đầu dòng cho
  * reset tới ngay sau Enter trong CÙNG ô (GtkTextView), không cho ô khác. */
 static void clear(IBusInputContext *ic) {
+    /* E233: con trỏ quay về dưới 250 ms sau Enter là do ô chat tự trả; người dùng sang ô khác thì chậm hơn. */
+    if (g_str_has_suffix(g_doc->str, "\n"))
+        g_usleep(300000);
     ibus_input_context_focus_out(ic);
     ibus_input_context_focus_in(ic);
     ibus_input_context_reset(ic);
@@ -361,6 +364,14 @@ int main(void) {
     pump();
     type(ic, "tooi ");
     ok &= check("R2-171 reset muộn sau Enter (click)", "ban\ntôi ");
+    clear(ic);
+    type(ic, "ban\n");
+    ibus_input_context_focus_out(ic);
+    ibus_input_context_focus_in(ic);
+    ibus_input_context_reset(ic);
+    pump();
+    type(ic, "tooi ");
+    ok &= check("E233 ô chat trả con trỏ ngay sau Enter", "ban\nTôi ");
     clear(ic);
     type(ic, "dduocj\b ");
     ok &= check("Backspace trong từ", "đượ "); /* R2-55: xoá ký tự cuối như UniKey */

@@ -9,7 +9,7 @@
 #   de = xfce-x11      Xvfb + xfwm4 (WM của Xfce) + IBus + Mousepad (GTK3, editor của Xfce)
 #   de = sway-wayland  Sway headless (wlroots) + Fcitx5 qua input-method-v2 + Mousepad Wayland gốc
 #   de = xfce-x11-fcitx5  Xvfb + xfwm4 + Fcitx5 (module GTK `fcitx`) + Mousepad — Fcitx5 gõ thật (SF-11)
-#   de = chat-x11-ibus, chat-x11-fcitx5  Xvfb + xfwm4 + ô chat trong Chrome, Edge, Firefox (E219, E227, E232)
+#   de = chat-x11-ibus, chat-x11-fcitx5  Xvfb + xfwm4 + ô chat trong Chrome, Edge, Firefox (E219, E227, E232, E233)
 #   de = gnome-x11     Xvfb + GNOME Shell thật (software GL, fallback openbox) + IBus + gedit — COMPAT-3
 #   de = gnome-wayland mutter --headless (backend headless) + IBus (text-input-v3) + gedit native
 #                      Wayland, phím qua wtype, đọc kết quả qua Ctrl+S + đọc file — HY-GNOME-WL
@@ -668,7 +668,7 @@ case "$DE" in
         say "✅ PASS (Xvfb + xfwm4 + Fcitx5 + Mousepad)"
         ;;
     chat-x11-ibus | chat-x11-fcitx5)
-        # E219/E227/E232 trên Linux: ô chat trong Chrome, Edge, Firefox thật. Gõ chữ cuối, KHÔNG dấu cách, bấm Enter một
+        # E219/E227/E232/E233 trên Linux: ô chat trong Chrome, Edge, Firefox thật. Gõ chữ cuối, KHÔNG dấu cách, bấm Enter một
         # lần thì tin phải đi, đủ chữ; gõ tiếp ngay thì tin sau không mất chữ đầu. Trang dùng chung với Windows (G22).
         for tool in Xvfb xfwm4 xdotool; do
             command -v "$tool" >/dev/null 2>&1 || fail "thiếu $tool"
