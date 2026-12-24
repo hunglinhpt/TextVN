@@ -21,6 +21,8 @@ for (const type of ['keydown', 'keyup']) box.addEventListener(type, e => {
     e.preventDefault();
     sent.push(box.innerText.trim());
     box.innerHTML = '';
+    // E227: app chat như Zalo bỏ focus ô soạn rồi trả lại ngay sau khi gửi.
+    if (location.hash === '#refocus') { box.blur(); setTimeout(() => box.focus(), 30); }
   }
   setTimeout(show, 0);
 });

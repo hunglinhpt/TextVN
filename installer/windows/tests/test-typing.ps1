@@ -185,6 +185,10 @@ public static class TvKeys {
     [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr h, ref POINT p);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowTextW(IntPtr h, StringBuilder s, int n);
 
+    // E227: vung trang web trong cua so Edge/Chrome (khong tinh thanh tieu de).
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindowExW(IntPtr parent, IntPtr after, string cls, string title);
+    public static IntPtr RenderHost(IntPtr main) { return FindWindowExW(main, IntPtr.Zero, "Chrome_RenderWidgetHostHWND", null); }
+
     // HK-01: click chuot trai THAT (SendInput) tai toa do client cua cua so h.
     public static void ClickClient(IntPtr h, int x, int y) {
         var p = new POINT { X = x, Y = y };
@@ -747,6 +751,13 @@ foreach ($a in $apps) {
     Start-Sleep -Milliseconds 400
     [TvKeys]::Type('hocj ')
     Check $app 'E222 go tiep sau loat phim nhanh' (U 'Ch\u00e0o b\u1ea1n\nH\u1ecdc b\u00e0i\nH\u1ecdc ')
+    # E227: bam chuot ve dau dong sau dau cham: chu go o do khong phai dau cau moi, va Tab khong duoc sua chu cho khac.
+    [TvKeys]::Type('Xong. ')
+    Start-Sleep -Milliseconds 600
+    [TvKeys]::ClickClient($app.Edit, 2, 4)
+    Start-Sleep -Milliseconds 600
+    [TvKeys]::Type('an ')
+    Check $app 'E227 click ve dau dong roi go, khong viet hoa theo cau cu' 'an Xong. '
     # Go lai tu da co: danh sach tu goi y cua Notepad++ bat len giua tu, khong duoc lam mat dau.
     [TvKeys]::Type("Xong. hocj hocj hocj tieengs tieengs vieetj vieetj ")
     Check $app 'NPP-01 go lai tu da co trong bai' (U 'Xong. H\u1ecdc h\u1ecdc h\u1ecdc ti\u1ebfng ti\u1ebfng vi\u1ec7t vi\u1ec7t ')
@@ -894,7 +905,7 @@ if (-not $Hook -and -not $OnlyNotepadPP) {
     }
     # ck = CKEditor 5, pm = ProseMirror: trinh soan thao that, tai tu CDN. 'multi' = hai dong (Shift+Enter ngay
     # sau chu dang soan) roi Enter: tin phai con du ca dong tren (chu repo bao 2026-12-23).
-    $chatCases = @('plain/enter', 'plain/burst', 'plain/space', 'plain/panel', 'plain/shift') +
+    $chatCases = @('plain/enter', 'plain/burst', 'plain/space', 'plain/panel', 'plain/shift', 'refocus/next', 'plain/click') +
         @(foreach ($k in 'plain2', 'ck', 'pm') { foreach ($c in 'enter', 'burst', 'multi', 'multiburst', 'next', 'nextburst') { "$k/$c" } })
     $browsers = @(
         @{ Name = 'msedge'; Exe = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe" }
@@ -914,7 +925,7 @@ if (-not $Hook -and -not $OnlyNotepadPP) {
             $full = $queue[$q]
             $kind, $case = $full -split '/'
             if ($cdnDown -and $kind -in 'ck', 'pm') { continue }
-            $page = if ($kind -eq 'plain') { $pages.plain } else { "$($pages.diag)#$($kind -replace '2$', '')" }
+            $page = if ($kind -eq 'plain') { $pages.plain } elseif ($kind -eq 'refocus') { "$($pages.plain)#refocus" } else { "$($pages.diag)#$($kind -replace '2$', '')" }
             Add-Content -Path $trace -Value "=== $($b.Name) CH-TSF $full"
             $proc = $null
             # Trinh duyet doi khi thoat ngay khi vua mo (tien trinh cu cua ho so chua dong han): mo lai voi ho so moi.
@@ -965,6 +976,13 @@ if (-not $Hook -and -not $OnlyNotepadPP) {
                     $text = U 't\u00f4i \u0111i \u0111i h\u1ecdc'
                 }
                 'shift' { [TvKeys]::Type('chaof banj'); [TvKeys]::Down(0x10); [TvKeys]::Tap(0x0D); [TvKeys]::Up(0x10) }
+                'click' {
+                    # E227: con tro nhay ve dau dong sau 'Xong. ' -> chu moi khong duoc viet hoa theo cau cu.
+                    [TvKeys]::Type('Xong. '); Start-Sleep -Milliseconds 600
+                    [TvKeys]::ClickClient([TvKeys]::RenderHost($win), 10, 20); Start-Sleep -Milliseconds 600
+                    [TvKeys]::Type('an '); [TvKeys]::Tap(0x0D)
+                    $text = 'an Xong.'
+                }
                 { $_ -like 'next*' } {
                     # Go tiep ngay sau Enter: tin truoc di du, chu cua tin sau khong lan vao va khong mat.
                     if ($case -eq 'next') { [TvKeys]::Type("chaof banj`nddi hocj`n") } else { [TvKeys]::TypeBurst("chaof banj`rddi hocj`r") }
@@ -984,7 +1002,11 @@ if (-not $Hook -and -not $OnlyNotepadPP) {
             }
             Start-Sleep -Milliseconds 300
             $title = [TvKeys]::Title($win).Normalize([Text.NormalizationForm]::FormC)
-            $ok = if ($case -eq 'shift') { $title.StartsWith('TVCHAT sent=0 ') } else { $title.ToLowerInvariant().StartsWith("tvchat sent=$count [$text] ") }
+            $ok = if ($case -eq 'shift') { $title.StartsWith('TVCHAT sent=0 ') } elseif ($kind -eq 'refocus') {
+                # E227: gui xong go tiep, chu dau tin sau tu viet hoa nhu sau moi lan Enter.
+                $title.StartsWith("TVCHAT sent=$count [" + (U 'ch\u00e0o b\u1ea1n/\u0110i h\u1ecdc') + '] ')
+            } elseif ($case -eq 'click') { $title.StartsWith("TVCHAT sent=$count [$text] ")
+            } else { $title.ToLowerInvariant().StartsWith("tvchat sent=$count [$text] ") }
             $line = if ($ok) { "PASS [$($b.Name)] CH-TSF $full" } else { "FAIL [$($b.Name)] CH-TSF $full" }
             if (-not $ok -and -not $reopened[$full] -and $title -like 'TVCHAT sent=0 * ready') {
                 # Trang chua nhan MOT su kien phim nao (ke ca chu): cua so chua co ban phim, chua thu duoc gi. Mo lai dung
@@ -1004,7 +1026,8 @@ if (-not $Hook -and -not $OnlyNotepadPP) {
                 [TvKeys]::Tap(0x0D); Start-Sleep -Milliseconds 800
                 Write-Host "CH-TSF $full Enter lan 2 :: $([TvKeys]::Title($win))"
             }
-            Get-Content $trace | Select-Object -Last 12 | Where-Object { $_ -match 'vk0D' } | Out-Host
+            if ($case -eq 'click' -or $kind -eq 'refocus') { Get-Content $trace | Select-Object -Last 45 | Where-Object { $_ -notmatch ' chr ' } | Out-Host }
+            else { Get-Content $trace | Select-Object -Last 12 | Where-Object { $_ -match 'vk0D' } | Out-Host }
             Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
             Start-Sleep -Milliseconds 500
         }
