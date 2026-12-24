@@ -340,8 +340,17 @@ impl ITfThreadMgrEventSink_Impl for Tip_Impl {
         Ok(())
     }
 
-    fn OnUninitDocumentMgr(&self, _pdim: Ref<'_, ITfDocumentMgr>) -> Result<()> {
-        Ok(())
+    fn OnUninitDocumentMgr(&self, pdim: Ref<'_, ITfDocumentMgr>) -> Result<()> {
+        // E232: ô vừa bấm Enter sắp đóng ⇒ nhả tham chiếu, và không nhận nhầm ô mới cấp ở cùng địa chỉ.
+        run_guarded("OnUninitDocumentMgr", || {
+            if let (Some(shared), Ok(doc)) = (self.shared(), pdim.ok()) {
+                if shared.enter_doc.get() == doc.as_raw() as usize {
+                    shared.enter_doc.set(0);
+                    shared.forget_enter();
+                }
+            }
+            Ok(())
+        })
     }
 
     fn OnSetFocus(

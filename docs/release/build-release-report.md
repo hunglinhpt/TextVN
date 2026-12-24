@@ -13,7 +13,7 @@
 
 > **R2-163 (2026-11-22, vòng audit CI parity):** `ci-macos.yml` có path filter nhưng thiếu `math/**` — trong khi `textvn-math` là dependency của `textvn-core` và được compile vào staticlib macOS (`ffi -> core -> math`), nên một commit sửa math-only (vd `2ddbd771`) KHÔNG kích hoạt ci-macos → gap parity 3 nền tảng. FCA: thêm `"math/**"` vào cả `push` lẫn `pull_request` paths của `ci-macos.yml` (YAML parse ok). Từ commit này, mọi sửa đổi ở `math/` đều chạy đủ gate macOS. Cùng vòng: ci-linux báo `unused dependency textvn-ipc` ở `textvn-cli` (chỉ dùng trong khối `cfg(windows)` của `doctor.rs`) → chuyển sang `[target.'cfg(windows)'.dependencies]`; quét lại cả 4 target (linux, windows-msvc x64, darwin arm64/x64) bằng `cargo +nightly check --workspace --all-targets` không còn warning manifest nào.
 
-## Bản 0.2.125 — Bảng Emoji mở lần đầu không còn làm ứng dụng 32-bit đứng hình (E223) · cài im lặng cho cả máy đăng ký luôn bộ gõ (E225) · bảng nổi tự trở lại khi bị thu nhỏ (E226) (2026-12-24)
+## Bản 0.2.125 — Bảng Emoji mở lần đầu không còn làm ứng dụng 32-bit đứng hình (E223) · cài im lặng cho cả máy đăng ký luôn bộ gõ (E225) · bảng nổi tự trở lại khi bị thu nhỏ (E226) · bấm chuột chỗ khác khi chữ cuối còn gõ dở (E231) · gõ tiếp sát sau Enter trong ô chat (E232) (2026-12-25)
 
 | Hạng mục | Bằng chứng |
 |---|---|
@@ -26,8 +26,8 @@
 | E228 | Mã qua clippy của Rust 1.101; lint hằng ngày bằng Rust beta |
 | E229 | Bấm chuột chỗ khác thì bảng Trợ lý, chữ mờ và danh sách emoji `:` đóng lại; danh sách đã mất thì không giữ phím nữa |
 | E230 | Tệp cấu hình đang bị phần mềm khác giữ thì không bị coi là hỏng và không bị ghi đè; test khoá tệp thật trên Windows, trước khi sửa thì cài đặt cũ bị thay |
-| E231 | Ô `Edit` kiểu cũ: bấm chuột chỗ khác thì từ đang soạn ở lại chỗ cũ. Trước khi sửa (run 51626588196): `hocjan tôi đi đi`; sau khi sửa: xem `AS-TSF away` |
-| E232 | Gõ sát sau Enter trong ô chat bỏ rồi trả con trỏ: trước khi sửa (run 51628012216, Edge) 7/60 lượt kẹt, tất cả ở phím gõ dưới 60 ms sau Enter |
+| E231 | Ô `Edit` kiểu cũ: bấm chuột chỗ khác thì từ đang soạn ở lại chỗ cũ. Trước khi sửa (run 51626588196): `hocjan tôi đi đi`; sau khi sửa (run 51630835391): `AS-TSF away` đạt 3/3 lượt ở Notepad và 3/3 ở Notepad++ |
+| E232 | Edge, ô chat bỏ con trỏ 30 hoặc 100 ms sau mỗi tin, gõ tiếp 40 đến 185 ms sau Enter. Trước khi sửa (run 51628012216): 7/60 lượt kẹt không gửi được, 31/60 lượt mất chữ đầu. Sau khi sửa (run 51630835391): 45/45 lượt đúng cả chữ hoa, ô thường 24/24. Firefox: 7/8 lượt đúng, lượt lệch gõ 40 ms sau Enter, đúng lúc trang không có ô nào nhận phím |
 | Gõ thật trong Zalo (0.2.124) | Windows 11 26H2, Zalo 26.12.10, My Documents: 5/5 tin đi sau một lần Enter; bảng Trợ lý hiện đúng câu lặp từ |
 | Gõ thật trong Teams (0.2.124) | Windows 11 26H2, chat với chính mình: 6/6 tin đi sau một lần Enter (E219), gồm chữ cuối chưa cách, có dấu cách cuối, hai dòng Shift+Enter và lúc bảng nổi đang hiện |
 | CI | `distro-publish` thử lại khi cài gói và khớp ảnh Tumbleweed với mirror (E224, #462); không đổi sản phẩm |

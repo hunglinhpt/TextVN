@@ -21,9 +21,9 @@ releases 0.2.96 and older keep their original technical format.*
 
 ## [Unreleased]
 
-## [0.2.125] — 2026-12-24
+## [0.2.125] — 2026-12-25
 
-Windows: lần đầu mở Bảng Emoji hoặc danh sách gợi ý khi gõ `:` trong ứng dụng 32-bit, bảng hiện ngay và ứng dụng không còn đứng hình 0,5 đến 1,7 giây; cài im lặng cho cả máy xong là gõ được TextVN. Cả ba hệ điều hành: bấm chuột sang chỗ khác rồi gõ thì không còn dùng câu cũ.
+Windows: lần đầu mở Bảng Emoji hoặc danh sách gợi ý khi gõ `:` trong ứng dụng 32-bit, bảng hiện ngay và ứng dụng không còn đứng hình 0,5 đến 1,7 giây; cài im lặng cho cả máy xong là gõ được TextVN; trong ô chat trên Edge, Chrome, gõ tiếp ngay sau Enter không mất chữ đầu. Cả ba hệ điều hành: bấm chuột sang chỗ khác rồi gõ thì không còn dùng câu cũ.
 
 ### Sửa lỗi
 
@@ -34,14 +34,14 @@ Windows: lần đầu mở Bảng Emoji hoặc danh sách gợi ý khi gõ `:` t
 - Windows, macOS và Linux: gõ xong một câu, bấm chuột sang chỗ khác trong cùng ô rồi gõ tiếp thì bộ gõ không còn dùng câu cũ. Ví dụ gõ `xong. `, bấm về đầu dòng, gõ `an` thì ra `an`, không ra `An`; chữ gợi ý và Tab cũng theo đúng chỗ mới. (E227, #465)
 - Windows: bảng Trợ lý, chữ gợi ý mờ và danh sách emoji khi gõ `:` đóng lại khi bạn bấm chuột sang chỗ khác. Trước đây bảng Trợ lý có lúc không đóng, còn chữ mờ và danh sách emoji nằm lại cho tới phím kế tiếp. (E229, #467)
 - Windows: trong ô nhập kiểu cũ (Notepad cũ, nhiều phần mềm kế toán, kho), bấm chuột sang chỗ khác khi chữ cuối còn đang gõ dở thì chữ đó ở lại chỗ cũ. Trước đây chữ chạy theo con trỏ: gõ `tooi ddi hocj`, bấm về đầu dòng rồi gõ `an` thì ra `hocjan tôi đi`. (E231, #469)
-- Windows: trong Zalo Web và các ô chat tương tự trên Edge, Chrome, gõ tiếp thật nhanh ngay sau Enter không còn làm chữ bị lặp và Enter không gửi được nữa. (E232, #470)
+- Windows: trong Zalo Web và các ô chat tương tự trên Edge, Chrome, gõ tiếp thật nhanh ngay sau Enter thì chữ đầu tin mới không còn bị mất hoặc lặp, và Enter vẫn gửi được. Trước đây ô chat có lúc kẹt, bấm Enter mãi không gửi. (E232, #470)
 - Cài đặt không còn tự về mặc định khi phần mềm diệt virus hoặc sao lưu đang giữ tệp cấu hình đúng lúc TextVN lưu. TextVN đọc lại vài lần; nếu vẫn chưa đọc được thì báo chưa lưu được và để nguyên kiểu gõ, gõ tắt, từ đã học. (E230, #468)
 
 Chất lượng: tiết kiệm 12,5 % số phím, 40,1 % chữ mờ đúng, Trợ lý phát hiện 98,0 % lỗi mẫu và 0 báo nhầm — không chỉ số nào tụt.
 
 **English**
 
-Windows: the first time you open the Emoji panel, or the list shown when you type `:`, in a 32-bit app, it appears at once and the app no longer freezes for 0.5 to 1.7 seconds; TextVN now works right after a silent machine-wide install. On all three systems, clicking elsewhere and typing no longer uses the old sentence.
+Windows: the first time you open the Emoji panel, or the list shown when you type `:`, in a 32-bit app, it appears at once and the app no longer freezes for 0.5 to 1.7 seconds; TextVN now works right after a silent machine-wide install; in chat boxes in Edge and Chrome, typing on right after Enter keeps your first letters. On all three systems, clicking elsewhere and typing no longer uses the old sentence.
 
 ### Fixed
 
@@ -52,7 +52,7 @@ Windows: the first time you open the Emoji panel, or the list shown when you typ
 - Windows, macOS and Linux: when you finish a sentence, click elsewhere in the same box and type, TextVN no longer uses the old sentence. For example, type `xong. `, click at the start of the line and type `an`: you get `an`, not `An`; ghost text and Tab follow the new position too. (E227, #465)
 - Windows: the Assistant panel, the ghost text and the emoji list shown after `:` close when you click somewhere else. Until now the Assistant panel sometimes stayed open, and the other two stayed until your next key press. (E229, #467)
 - Windows: in classic text boxes (the old Notepad, many accounting and stock programs), if you click elsewhere while the last word is still being typed, that word stays where it was. Before, it followed the caret: type `tooi ddi hocj`, click at the start of the line and type `an`, and you got `hocjan tôi đi`. (E231, #469)
-- Windows: in Zalo Web and similar chat boxes in Edge and Chrome, typing on very quickly right after Enter no longer duplicates letters and blocks Enter from sending. (E232, #470)
+- Windows: in Zalo Web and similar chat boxes in Edge and Chrome, typing on very quickly right after Enter no longer loses or doubles the first letters of the next message, and Enter still sends. Before, the chat box could get stuck and Enter would not send at all. (E232, #470)
 - Your settings no longer fall back to the defaults when antivirus or backup software is holding the settings file at the moment TextVN saves. TextVN reads it again a few times; if that still fails, it tells you the change was not saved and leaves your typing method, shortcuts and learned words as they were. (E230, #468)
 
 Quality: 12.5% of keystrokes saved, 40.1% of ghost text correct, the Assistant catches 98.0% of sample mistakes with 0 false alarms — no KPI regressed.

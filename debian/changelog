@@ -7,7 +7,7 @@ textvn (0.2.125-0ppa1) noble; urgency=medium
   * Cai dat khong tu ve mac dinh khi phan mem khac dang giu tep cau hinh
     (E230).
 
- -- Bui Hung Linh <hunglinhpt@users.noreply.github.com>  Thu, 24 Dec 2026 20:20:00 +0700
+ -- Bui Hung Linh <hunglinhpt@users.noreply.github.com>  Fri, 25 Dec 2026 00:40:00 +0700
 
 textvn (0.2.124-0ppa1) noble; urgency=medium
 
