@@ -235,6 +235,43 @@ pub fn focus_event_is_popup_list(
             .any(|c| c.eq_ignore_ascii_case(event_class))
 }
 
+/// Lớp `Edit` chuẩn của Windows và các bản dựng lại trên nó (WinForms `WindowsForms10.EDIT.…`, Delphi `TEdit`/`TMemo`).
+/// `SynEdit` chỉ trùng tên. `class` viết thường.
+#[must_use]
+pub fn is_plain_edit(class: &str) -> bool {
+    !class.contains("richedit")
+        && !class.contains("synedit")
+        && (class == "edit"
+            || class.contains(".edit.")
+            || (class.starts_with('t') && (class.ends_with("edit") || class.ends_with("memo"))))
+}
+
+/// E235: ô `Edit` của Windows tự nói có phải ô mật khẩu không qua kiểu cửa sổ (`ES_PASSWORD`), đọc được ngay mà không
+/// phải hỏi ứng dụng. Ứng dụng đổi ký tự che lúc đang chạy (`EM_SETPASSWORDCHAR`): `Edit` và `RICHEDIT50W` đổi cờ theo,
+/// `RichEdit20W` thì không (đo trên Windows 11). `None` = không kết luận được, chờ UI Automation: RichEdit không cờ, ô tự
+/// vẽ, trình duyệt. `class` viết thường.
+#[must_use]
+pub fn native_edit_is_password(class: &str, style: u32) -> Option<bool> {
+    const ES_PASSWORD: u32 = 0x0020;
+    let plain = is_plain_edit(class);
+    if style & ES_PASSWORD != 0 && (plain || class.contains("richedit")) {
+        return Some(true);
+    }
+    plain.then_some(false)
+}
+
+/// E235: Windows báo focus nhiều lần cho cùng một ô lúc cửa sổ vừa mở (đo: 3 lần trong 30 ms). Ô `Edit` đang gõ được, bàn
+/// phím vẫn ở đúng ô đó và ô không thành ô mật khẩu ⇒ giữ từ đang gõ. Ô khác loại có thể chứa nhiều ô con (trang web)
+/// nên luôn dò lại.
+#[must_use]
+pub fn focus_event_keeps_word(
+    keyboard_focus_unchanged: bool,
+    known_not_password: bool,
+    native_password: Option<bool>,
+) -> bool {
+    keyboard_focus_unchanged && known_not_password && native_password == Some(false)
+}
+
 /// HK-05: WinEvent `EVENT_SYSTEM_DESKTOPSWITCH` (khoá máy, UAC, Ctrl+Alt+Del).
 pub const EVENT_SYSTEM_DESKTOPSWITCH: u32 = 0x0020;
 
@@ -453,6 +490,40 @@ mod tests {
         ] {
             assert!(!focus_event_is_popup_list(c, false, true), "{c}");
         }
+    }
+
+    // ---- E235 ----
+
+    /// P: ô `Edit` thường gõ được ngay. N: ô mật khẩu, ô phải chờ UI Automation. B: cờ 0x20 ở lớp khác mang nghĩa khác.
+    #[test]
+    fn e235_o_edit_tu_noi_co_phai_mat_khau_pnb() {
+        const PASSWORD: u32 = 0x5001_00A0;
+        const TEXT: u32 = 0x5021_0044;
+        for class in ["edit", "windowsforms10.edit.app.0.141b42a_r7_ad1", "tedit"] {
+            assert_eq!(native_edit_is_password(class, TEXT), Some(false), "{class}");
+            assert_eq!(
+                native_edit_is_password(class, PASSWORD),
+                Some(true),
+                "{class}"
+            );
+        }
+        assert_eq!(native_edit_is_password("richedit50w", PASSWORD), Some(true));
+        assert_eq!(native_edit_is_password("richedit50w", TEXT), None);
+        for class in ["tsynedit", "scintilla", "chrome_widgetwin_1", ""] {
+            assert_eq!(native_edit_is_password(class, PASSWORD), None, "{class}");
+            assert_eq!(native_edit_is_password(class, TEXT), None, "{class}");
+        }
+    }
+
+    /// P: báo lại đúng ô `Edit` đang gõ. N: bàn phím đã sang ô khác, ô vừa thành ô mật khẩu. B: chưa biết gì về ô, hoặc ô
+    /// phải chờ UI Automation.
+    #[test]
+    fn e235_bao_focus_lai_dung_o_dang_go_pnb() {
+        assert!(focus_event_keeps_word(true, true, Some(false)));
+        assert!(!focus_event_keeps_word(false, true, Some(false)));
+        assert!(!focus_event_keeps_word(true, true, Some(true)));
+        assert!(!focus_event_keeps_word(true, false, Some(false)));
+        assert!(!focus_event_keeps_word(true, true, None));
     }
 
     // ---- HK-01 ----

@@ -1350,6 +1350,28 @@ if ($Hook -and -not $OnlyNotepadPP) {
     Record ($t -ceq 'TVN[dduocj ]') 'HK-08 o mat khau: phim di nguyen, khong dau' "title [$t]"
     Close-Editor $app
 
+    # --- [E235] HK-12 vua chuyen cua so da go NGAY: tu dau van co dau, o mat khau van di nguyen ---
+    $pw = Open-Editor 'password' ''
+    $app = Open-Editor '' ''
+    $raw = 0; $last = ''
+    for ($k = 1; $k -le 5; $k++) {
+        [TvKeys]::Clear($app.Edit)
+        Ensure-Focus $pw
+        [TvKeys]::Type('dduocj ')
+        Start-Sleep -Milliseconds 300
+        Ensure-Focus $app
+        [TvKeys]::Type('dduocj ')
+        $last = Poll-Text $app { param($t) $t -ceq (U '\u0111\u01b0\u1ee3c ') }
+        if ($last -cne (U '\u0111\u01b0\u1ee3c ')) { $raw++ }
+    }
+    Record ($raw -eq 0) 'HK-12 chuyen cua so roi go ngay: tu dau co dau (5 luot)' "$raw/5 luot sai, luot cuoi [$last]"
+    $t = [TvKeys]::Title($pw.Main)
+    Record ($t -ceq "TVN[$('dduocj ' * 5)]") 'HK-12 am: o mat khau go ngay van di nguyen (5 luot)' "title [$t]"
+    $native = @(Get-Content $hookDiag | Where-Object { $_ -match 'native gen=' })
+    Record (@($native -match 'sec=NonSecure').Count -ge 5 -and @($native -match 'sec=Secure').Count -ge 5) 'HK-12 doi chung: o Edit biet ngay, khong cho UI Automation' "$($native.Count) dong native"
+    Close-Editor $app
+    Close-Editor $pw
+
     # --- [E209] HK-11 Tro ly o che do hook: dung go thi hien bang goi y ---
     function Wait-Assist([bool]$want, [int]$ms) {
         for ($i = 0; $i -lt $ms / 100; $i++) {

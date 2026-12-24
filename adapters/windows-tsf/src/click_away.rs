@@ -24,6 +24,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
     OBJID_CARET, WINEVENT_OUTOFCONTEXT, WM_CHAR, WM_GETTEXTLENGTH,
 };
 
+use textvn_session::hook_rules::is_plain_edit;
+
 use crate::class::ObjGuard;
 use crate::edit_session::TsfShared;
 
@@ -39,16 +41,6 @@ pub struct Anchor {
     /// Vùng chọn (UTF-16); rỗng = con trỏ. Từ chốt sẽ thay vùng này.
     sel: (usize, usize),
     len: usize,
-}
-
-/// Lớp `Edit` chuẩn và các bản dựng lại trên nó (WinForms `WindowsForms10.EDIT.…`, Delphi `TEdit`/`TMemo`). RichEdit tự
-/// chốt; `SynEdit` chỉ trùng tên. `class` viết thường.
-fn is_plain_edit(class: &str) -> bool {
-    !class.contains("richedit")
-        && !class.contains("synedit")
-        && (class == "edit"
-            || class.contains(".edit.")
-            || (class.starts_with('t') && (class.ends_with("edit") || class.ends_with("memo"))))
 }
 
 /// Vị trí `p` của con trỏ sau khi vùng cũ `old` được thay bằng `n` đơn vị UTF-16.

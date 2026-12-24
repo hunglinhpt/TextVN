@@ -28,9 +28,10 @@ mod hook_app {
     use textvn_session::assist::{is_typing_key, overlay_action_for, OverlayAction, PopupKind};
     use textvn_session::hook_assist::plan_fix_injection;
     use textvn_win_hook::rules::{
-        dead_key_step, focus_event_is_popup_list, hook_needs_reinstall, injection_allowed,
-        letter_needs_unicode_pass, mouse_message_resets_word, plan_injection, DeadKeyStep,
-        InjectStep, EVENT_SYSTEM_DESKTOPSWITCH, HOOK_WATCHDOG_TICK_MS,
+        dead_key_step, focus_event_is_popup_list, focus_event_keeps_word, hook_needs_reinstall,
+        injection_allowed, letter_needs_unicode_pass, mouse_message_resets_word,
+        native_edit_is_password, plan_injection, DeadKeyStep, InjectStep,
+        EVENT_SYSTEM_DESKTOPSWITCH, HOOK_WATCHDOG_TICK_MS,
     };
     use textvn_win_hook::{
         caps_toggle_step, classify_origin_for_run, e2e_accept_injected, keyboard_state_for,
@@ -662,14 +663,25 @@ mod hook_app {
     /// Bắt đầu một thế hệ focus mới và chạy UIA probe nền. `force` = focus đổi TRONG
     /// cùng cửa sổ (EVENT_OBJECT_FOCUS: ô thường → ô mật khẩu) — phải probe lại.
     fn refresh_focus(ctx: &mut GlobalHookContext, fg_hwnd: HWND, force: bool) {
-        if fg_hwnd == ctx.current_hwnd && !force {
+        let same_window = fg_hwnd == ctx.current_hwnd;
+        if same_window && !force {
+            return;
+        }
+        let focus = keyboard_focus_of(fg_hwnd);
+        let native = native_edit_password(focus);
+        if focus_event_keeps_word(
+            same_window && focus == ctx.current_focus,
+            ctx.state.field_context().security == SecurityState::NonSecure,
+            native,
+        ) {
+            e2e_diag!("focus same edit ignored");
             return;
         }
         // Từ đang gõ thuộc ô/cửa sổ cũ: giữ lại thì phím dấu đầu tiên ở chỗ mới gửi
         // Backspace xoá chữ của chỗ mới.
         ctx.engine.reset();
         ctx.assist_hide();
-        if fg_hwnd != ctx.current_hwnd {
+        if !same_window {
             ctx.current_hwnd = fg_hwnd;
             ctx.current_app_id = get_process_name_for_window(fg_hwnd);
             ctx.inject_allowed = injection_allowed(
@@ -677,13 +689,24 @@ mod hook_app {
                 window_integrity_level(fg_hwnd),
             );
         }
-        ctx.current_focus = keyboard_focus_of(fg_hwnd);
+        ctx.current_focus = focus;
         let gen = ctx.state.begin_focus(&ctx.current_app_id, 0);
         e2e_diag!(
             "focus gen={gen} force={force} app={} inject={}",
             ctx.current_app_id,
             ctx.inject_allowed
         );
+        // E235: UI Automation có lúc mất gần một giây (ứng dụng vừa mở, máy chậm), và phím gõ trong lúc đó đi nguyên, từ
+        // đầu tiên ra không dấu. Ô nhập chuẩn của Windows thì biết được ngay.
+        if let Some(password) = native {
+            let security = if password {
+                SecurityState::Secure
+            } else {
+                SecurityState::NonSecure
+            };
+            ctx.state.publish_probe(gen, IME_FIELD_BODY, security);
+            e2e_diag!("native gen={gen} sec={security:?}");
+        }
         let busy = PROBE_BUSY_SINCE.load(Ordering::Acquire);
         let stuck = busy != 0
             && textvn_win_hook::rules::tick_diff(unsafe { GetTickCount() }, busy)
@@ -701,6 +724,26 @@ mod hook_app {
                 security,
             });
         });
+    }
+
+    /// E235: ô `focus` có phải ô mật khẩu không, theo lớp và kiểu cửa sổ. Hai lời gọi này chỉ đọc bảng cửa sổ của Windows,
+    /// không gửi thông điệp nên ứng dụng đang treo cũng không làm chậm phím.
+    fn native_edit_password(focus: HWND) -> Option<bool> {
+        if focus.is_invalid() {
+            return None;
+        }
+        let mut class = [0u16; 128];
+        // SAFETY: chỉ đọc tên lớp và kiểu của cửa sổ.
+        let (n, style) = unsafe {
+            (
+                GetClassNameW(focus, &mut class).max(0) as usize,
+                GetWindowLongW(focus, GWL_STYLE) as u32,
+            )
+        };
+        native_edit_is_password(
+            &String::from_utf16_lossy(&class[..n]).to_ascii_lowercase(),
+            style,
+        )
     }
 
     /// Ô đang giữ bàn phím trong cửa sổ `fg` (rỗng = không đọc được).
