@@ -907,7 +907,11 @@ if (-not $Hook -and -not $OnlyNotepadPP) {
         $profileBase = Join-Path $env:TEMP ('tv-chat-' + [guid]::NewGuid().ToString('N'))
         $userData = $profileBase
         $settleMs = 4000
-        foreach ($full in $chatCases) {
+        $queue = New-Object System.Collections.Generic.List[string]
+        $chatCases | ForEach-Object { $queue.Add($_) }
+        $reopened = @{}
+        for ($q = 0; $q -lt $queue.Count; $q++) {
+            $full = $queue[$q]
             $kind, $case = $full -split '/'
             if ($cdnDown -and $kind -in 'ck', 'pm') { continue }
             $page = if ($kind -eq 'plain') { $pages.plain } else { "$($pages.diag)#$($kind -replace '2$', '')" }
@@ -982,6 +986,16 @@ if (-not $Hook -and -not $OnlyNotepadPP) {
             $title = [TvKeys]::Title($win).Normalize([Text.NormalizationForm]::FormC)
             $ok = if ($case -eq 'shift') { $title.StartsWith('TVCHAT sent=0 ') } else { $title.ToLowerInvariant().StartsWith("tvchat sent=$count [$text] ") }
             $line = if ($ok) { "PASS [$($b.Name)] CH-TSF $full" } else { "FAIL [$($b.Name)] CH-TSF $full" }
+            if (-not $ok -and -not $reopened[$full] -and $title -like 'TVCHAT sent=0 * ready') {
+                # Trang chua nhan MOT su kien phim nao (ke ca chu): cua so chua co ban phim, chua thu duoc gi. Mo lai dung
+                # mot lan; lan hai van the thi la loi that (bo go nuot phim).
+                Write-Host "CH-TSF ${full}: trang khong nhan phim nao, mo lai mot lan :: $title"
+                $reopened[$full] = $true
+                $queue.Insert($q + 1, $full)
+                Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+                Start-Sleep -Milliseconds 500
+                continue
+            }
             if (-not $ok) { $script:fail++ }
             Write-Host "$line :: $title"
             $script:results.Add($line)

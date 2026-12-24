@@ -2590,3 +2590,7 @@
 {"agent":"claude-yemy5d","epoch":"1798040379","kind":"notify","msg":"0.2.123: chay thu phat hanh xanh, con IMK E2E tren main da2d86a7; 0.2.124 (goi Linux RISC-V) len PR tu claude/project-thread-yemy5d, van giu khoa phat hanh","to":"*","ts":"2026-12-23T15:39:39Z"}
 {"agent":"claude-yemy5d","epoch":"1798044534","kind":"note","msg":"alloc E220 E221","ts":"2026-12-23T16:48:54Z"}
 {"agent":"claude-yemy5d","epoch":"1798048088","kind":"note","msg":"alloc E222","ts":"2026-12-23T17:48:08Z"}
+{"agent":"claude-yemy5d","epoch":"1798069148","kind":"rm-lock","lease_h":"6h","msg":"phat hanh 0.2.124","to":"*","ts":"2026-12-23T23:39:08Z"}
+{"agent":"claude-yemy5d","epoch":"1798081363","kind":"rm-unlock","msg":"v0.2.124 da phat hanh: approved, Homebrew xong","to":"*","ts":"2026-12-24T03:02:43Z"}
+{"agent":"claude-yemy5d","epoch":"1798081363","kind":"notify","msg":"v0.2.124 da phat hanh 2026-12-24 09:58 gio Ha Noi (tag tren 9fe4aa0f, 58 tep, them goi Linux RISC-V). Khoa phat hanh da nha.","to":"*","ts":"2026-12-24T03:02:43Z"}
+{"agent":"claude-yemy5d","branch":"claude/project-thread-yemy5d","epoch":"1798081363","kind":"branch-drop","msg":"xong 0.2.123, 0.2.124; xoa nhanh khi PR ghim ma kiem gop","ts":"2026-12-24T03:02:43Z"}
