@@ -2,7 +2,7 @@
 //! Nạp lười API đồ hoạ Windows và đo DPI (E66, E158).
 
 use windows::core::{s, w, Interface, GUID, HRESULT};
-use windows::Win32::Foundation::{HWND, POINT};
+use windows::Win32::Foundation::{HWND, LPARAM, POINT, WPARAM};
 use windows::Win32::Graphics::Direct2D::{
     ID2D1Factory, D2D1_FACTORY_OPTIONS, D2D1_FACTORY_TYPE, D2D1_FACTORY_TYPE_SINGLE_THREADED,
 };
@@ -17,8 +17,39 @@ use windows::Win32::System::LibraryLoader::{
     GetModuleHandleW, GetProcAddress, LoadLibraryExW, LOAD_LIBRARY_SEARCH_SYSTEM32,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    SetWindowPos, SWP_NOACTIVATE, SWP_NOREDRAW, SWP_NOZORDER,
+    IsIconic, IsWindowVisible, PostMessageW, SetWindowPos, ShowWindow, SIZE_MINIMIZED,
+    SWP_NOACTIVATE, SWP_NOREDRAW, SWP_NOZORDER, SW_HIDE, SW_SHOWNOACTIVATE, WM_APP, WM_SIZE,
 };
+
+/// Tin nhắn riêng của [`keep_unminimized`]; các bảng nổi không dùng số này cho việc khác.
+const WM_RESTORE_POPUP: u32 = WM_APP + 0x7A;
+
+/// E226: phần mềm khác (thu nhỏ mọi cửa sổ, quản lý cửa sổ, công cụ chụp màn hình) gọi được
+/// `ShowWindow(SW_MINIMIZE)` lên bảng nổi của TextVN. Bảng không có nút trên thanh tác vụ nên không ai mở
+/// lại được: chỉ còn một vệt "TextVN" ở góc và từ đó bảng không hiện nữa cho tới khi mở lại ứng dụng.
+/// Mọi thủ tục cửa sổ của bảng nổi gọi hàm này đầu tiên: bị thu nhỏ thì tự trả về như cũ, không lấy
+/// focus. Khôi phục qua tin nhắn gửi sau, vì `ShowWindow` ngay trong `WM_SIZE` bị lệnh thu nhỏ đang chạy
+/// ghi đè. Trả `true` = tin nhắn đã xử lý xong.
+pub fn keep_unminimized(hwnd: HWND, msg: u32, wparam: WPARAM) -> bool {
+    // SAFETY: hwnd là cửa sổ đang nhận tin nhắn trên chính luồng này.
+    unsafe {
+        if msg == WM_SIZE && wparam.0 == SIZE_MINIMIZED as usize {
+            let _ = PostMessageW(Some(hwnd), WM_RESTORE_POPUP, WPARAM(0), LPARAM(0));
+            return false;
+        }
+        if msg != WM_RESTORE_POPUP {
+            return false;
+        }
+        if IsIconic(hwnd).as_bool() {
+            let visible = IsWindowVisible(hwnd).as_bool();
+            let _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+            if !visible {
+                let _ = ShowWindow(hwnd, SW_HIDE);
+            }
+        }
+        true
+    }
+}
 
 /// E66: nạp động `GetDpiForWindow` (Win10 1607+) — Win10 1507/LTSB 2015 rơi về 96 DPI.
 pub fn window_dpi_safe(hwnd: HWND) -> i32 {
@@ -159,5 +190,94 @@ pub fn thread_per_monitor_dpi() {
         if f(-4) == 0 {
             f(-3);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use windows::core::PCWSTR;
+    use windows::Win32::Foundation::{LRESULT, RECT};
+    use windows::Win32::UI::WindowsAndMessaging::{
+        CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetWindowRect,
+        PeekMessageW, RegisterClassW, MSG, PM_REMOVE, SW_MINIMIZE, WNDCLASSW, WS_EX_NOACTIVATE,
+        WS_EX_TOOLWINDOW, WS_POPUP,
+    };
+
+    unsafe extern "system" fn guarded(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
+        if keep_unminimized(h, m, w) {
+            return LRESULT(0);
+        }
+        DefWindowProcW(h, m, w, l)
+    }
+
+    unsafe extern "system" fn plain(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
+        DefWindowProcW(h, m, w, l)
+    }
+
+    type Proc = unsafe extern "system" fn(HWND, u32, WPARAM, LPARAM) -> LRESULT;
+
+    /// Tạo bảng nổi, (hiện), thu nhỏ từ ngoài, bơm tin nhắn; trả (còn thu nhỏ, đang hiện, vị trí như cũ).
+    fn minimize(class: PCWSTR, proc: Proc, show: bool) -> (bool, bool, bool) {
+        unsafe {
+            let wc = WNDCLASSW {
+                lpfnWndProc: Some(proc),
+                lpszClassName: class,
+                ..Default::default()
+            };
+            RegisterClassW(&wc);
+            let hwnd = CreateWindowExW(
+                WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
+                class,
+                w!("TextVN"),
+                WS_POPUP,
+                120,
+                130,
+                200,
+                40,
+                None,
+                None,
+                None,
+                None,
+            )
+            .expect("cửa sổ thử");
+            if show {
+                let _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+            }
+            let mut before = RECT::default();
+            let _ = GetWindowRect(hwnd, &mut before);
+            let _ = ShowWindow(hwnd, SW_MINIMIZE);
+            if !show {
+                let _ = ShowWindow(hwnd, SW_HIDE);
+            }
+            let mut msg = MSG::default();
+            while PeekMessageW(&mut msg, Some(hwnd), 0, 0, PM_REMOVE).as_bool() {
+                DispatchMessageW(&msg);
+            }
+            let mut after = RECT::default();
+            let _ = GetWindowRect(hwnd, &mut after);
+            let out = (
+                IsIconic(hwnd).as_bool(),
+                IsWindowVisible(hwnd).as_bool(),
+                before == after,
+            );
+            let _ = DestroyWindow(hwnd);
+            out
+        }
+    }
+
+    /// E226 — P: bảng đang hiện bị thu nhỏ thì trở lại đúng chỗ. B: bảng đang ẩn bị thu nhỏ thì hết thu nhỏ
+    /// nhưng vẫn ẩn. N: không gọi hàm thì cửa sổ kẹt ở trạng thái thu nhỏ (chứng minh bài thử có nghĩa).
+    #[test]
+    fn e226_bang_noi_bi_thu_nho_tu_tro_lai_pnb() {
+        assert_eq!(
+            minimize(w!("TextVNE226P"), guarded, true),
+            (false, true, true)
+        );
+        assert_eq!(
+            minimize(w!("TextVNE226B"), guarded, false),
+            (false, false, true)
+        );
+        assert!(minimize(w!("TextVNE226N"), plain, true).0);
     }
 }

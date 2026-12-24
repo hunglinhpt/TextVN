@@ -427,6 +427,36 @@ pub fn plan_activation_fallback(i: ActivationFallbackInput) -> ActivationFallbac
     }
 }
 
+/// Marker `%APPDATA%\TextVN\reinstall_pending`: trình gỡ cài đặt ghi khi gỡ (E225). Lần cài sau
+/// khay đọc để biết phải thêm lại TextVN vào danh sách bàn phím của tài khoản này.
+pub const REINSTALL_MARKER: &str = "reinstall_pending";
+
+/// Dữ kiện để quyết định khay có chạy `register` cho tài khoản đang dùng không.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct UserRegistrationInput {
+    /// Tài khoản chưa từng chạy khay (chưa có `state.json`) — R2-25.
+    pub first_run: bool,
+    /// Có [`REINSTALL_MARKER`]: tài khoản này vừa gỡ TextVN rồi cài lại.
+    pub reinstalled: bool,
+    /// Phiên bản khác lần chạy trước.
+    pub version_changed: bool,
+    /// Tài khoản còn cây `HKCU\Software\Microsoft\CTF\TIP\{TextVN}`.
+    pub user_tree_present: bool,
+    /// COM + profile + category trỏ đúng DLL đang có (HKCU hoặc HKLM).
+    pub registration_current: bool,
+}
+
+/// E225: đăng ký phạm vi máy còn đủ KHÔNG có nghĩa tài khoản này có TextVN trong danh sách bàn phím:
+/// gỡ cài đặt xoá phần của tài khoản nhưng giữ `state.json`, nên sau khi cài lại `first_run` vẫn sai.
+/// Bản gỡ cũ không ghi marker ⇒ nhận ra bằng "đổi phiên bản và không còn dấu vết nào của tài khoản".
+/// Các trường hợp khác giữ nguyên bàn phím người dùng tự gỡ/xếp lại (R2-33).
+pub fn needs_user_registration(i: UserRegistrationInput) -> bool {
+    i.first_run
+        || i.reinstalled
+        || !i.registration_current
+        || (i.version_changed && !i.user_tree_present)
+}
+
 /// Marker `%APPDATA%\TextVN\ctrl_shift_default_applied`: TextVN đã quyết định về
 /// Ctrl + Shift của Windows (lần chạy đầu bản portable/Store, task bộ cài, checkbox).
 /// Nội dung:
@@ -886,6 +916,50 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// E225 (P/N/B): khi nào khay phải đăng ký lại cho tài khoản đang dùng.
+    #[test]
+    fn e225_needs_user_registration_pnb() {
+        let settled = UserRegistrationInput {
+            user_tree_present: true,
+            registration_current: true,
+            ..Default::default()
+        };
+        // P: tài khoản mới; gỡ rồi cài lại cùng phiên bản; gỡ bằng bản cũ rồi cài bản mới; đăng ký lệch.
+        for i in [
+            UserRegistrationInput {
+                first_run: true,
+                ..settled
+            },
+            UserRegistrationInput {
+                reinstalled: true,
+                user_tree_present: false,
+                ..settled
+            },
+            UserRegistrationInput {
+                version_changed: true,
+                user_tree_present: false,
+                ..settled
+            },
+            UserRegistrationInput {
+                registration_current: false,
+                ..settled
+            },
+        ] {
+            assert!(needs_user_registration(i), "{i:?}");
+        }
+        // N: chạy bình thường và nâng cấp tại chỗ không đụng danh sách bàn phím (R2-33).
+        assert!(!needs_user_registration(settled));
+        assert!(!needs_user_registration(UserRegistrationInput {
+            version_changed: true,
+            ..settled
+        }));
+        // B: cùng phiên bản, không còn cây của tài khoản, không có marker = người dùng tự gỡ bàn phím.
+        assert!(!needs_user_registration(UserRegistrationInput {
+            user_tree_present: false,
+            ..settled
+        }));
     }
 
     /// E184: ma trận quyết định khi Windows từ chối bật TSF.

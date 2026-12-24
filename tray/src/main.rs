@@ -981,7 +981,7 @@ fn notify_ime_conflicts_at_startup() {
 fn notify_ime_conflicts_at_startup() {}
 
 #[cfg(windows)]
-fn ensure_tsf_tip_registered(first_run: bool, interactive: bool) {
+fn ensure_tsf_tip_registered(svc: &textvn_tray::svc::SvcManager, interactive: bool) {
     // Chốt chặn cứng: còn package identity thì mọi ghi đăng ký bị ảo hoá (R2-02).
     if textvn_tray::store_win::refuse_if_packaged("đăng ký TSF") {
         return;
@@ -1006,7 +1006,22 @@ fn ensure_tsf_tip_registered(first_run: bool, interactive: bool) {
     // E184: đã có bản chép phạm vi máy cùng nội dung → so/đăng ký theo bản chép (không
     // ghi HKCU trỏ DLL portable che mất HKLM).
     let dll = effective_tsf_dll(&dll);
-    if !first_run && tsf_registration_is_current(&dll) {
+    // E225: gỡ rồi cài lại → `state.json` còn nên không phải "lần đầu", nhưng phần đăng ký của
+    // tài khoản đã bị gỡ; xem `needs_user_registration`.
+    let reinstall_marker = std::env::var_os("APPDATA").map(|d| {
+        std::path::PathBuf::from(d)
+            .join("TextVN")
+            .join(textvn_tray::REINSTALL_MARKER)
+    });
+    if !textvn_tray::needs_user_registration(textvn_tray::UserRegistrationInput {
+        first_run: svc.first_run(),
+        reinstalled: reinstall_marker.as_ref().is_some_and(|m| m.exists()),
+        version_changed: svc
+            .previous_version()
+            .is_some_and(|v| v != env!("CARGO_PKG_VERSION")),
+        user_tree_present: registry_key_exists(HKEY_CURRENT_USER, TSF_CTF_TIP_KEY),
+        registration_current: tsf_registration_is_current(&dll),
+    }) {
         return;
     }
     let cli_path = dir.join("textvn-cli.exe");
@@ -1025,6 +1040,11 @@ fn ensure_tsf_tip_registered(first_run: bool, interactive: bool) {
         .arg(&dll)
         .creation_flags(CREATE_NO_WINDOW)
         .status();
+    if status.as_ref().is_ok_and(|s| s.success()) {
+        if let Some(m) = &reinstall_marker {
+            let _ = std::fs::remove_file(m);
+        }
+    }
     if !status.is_ok_and(|s| s.success()) {
         // Không hiện hộp thoại khi autostart (tránh làm phiền mỗi lần đăng nhập),
         // nhưng khi người dùng tự mở app (E65) phải báo khay thay vì im lặng hoàn toàn.
@@ -1632,7 +1652,7 @@ fn run_tray_app() {
         let store_channel = store_ctx.is_some();
         let interactive = !is_autostart;
         std::thread::spawn(move || {
-            ensure_tsf_tip_registered(svc_bg.first_run(), interactive);
+            ensure_tsf_tip_registered(&svc_bg, interactive);
             // B7/E65 trên Win11 23H2/24H2+ (kể cả Enterprise): đăng ký per-user OK
             // nhưng Windows TỪ CHỐI ActivateProfile → portable đứng một mình không gõ
             // được. Đề nghị đăng ký phạm vi máy (chỉ khi nằm trong Program Files) hoặc

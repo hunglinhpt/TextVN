@@ -265,6 +265,9 @@ unsafe extern "system" fn ghost_wnd_proc(
     wparam: WPARAM,
     lparam: LPARAM,
 ) -> LRESULT {
+    if textvn_win_ui::sys::keep_unminimized(hwnd, msg, wparam) {
+        return LRESULT(0);
+    }
     match msg {
         WM_GETOBJECT => LRESULT(0),
         WM_NCHITTEST => LRESULT(HTTRANSPARENT as isize),

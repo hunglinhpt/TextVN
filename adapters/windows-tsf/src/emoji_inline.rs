@@ -244,6 +244,9 @@ mod imp {
         wparam: WPARAM,
         lparam: LPARAM,
     ) -> LRESULT {
+        if textvn_win_ui::sys::keep_unminimized(hwnd, msg, wparam) {
+            return LRESULT(0);
+        }
         std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| match msg {
             WM_PAINT => {
                 let mut ps = PAINTSTRUCT::default();

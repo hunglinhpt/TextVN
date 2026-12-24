@@ -727,6 +727,9 @@ mod win {
         wparam: WPARAM,
         lparam: LPARAM,
     ) -> LRESULT {
+        if textvn_win_ui::sys::keep_unminimized(hwnd, msg, wparam) {
+            return LRESULT(0);
+        }
         match msg {
             WM_GETOBJECT => LRESULT(0),
             WM_MOUSEACTIVATE => LRESULT(MA_NOACTIVATE as isize),

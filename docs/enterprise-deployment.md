@@ -21,8 +21,9 @@ khoản dùng được). Máy ARM64 dùng bản `windows-arm64`.
 | Gỡ im lặng | `"%ProgramFiles%\TextVN\unins000.exe" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART` |
 | Kiểm tra đã cài | tệp `%ProgramFiles%\TextVN\TextVN.exe` tồn tại (phiên bản tệp = phiên bản TextVN) |
 
-- Bộ cài trả mã thoát 0 khi đã chép đủ tệp. Bộ gõ được đăng ký cho từng người dùng ở lần đầu họ đăng nhập
-  và TextVN khởi động.
+- Bộ cài trả mã thoát 0 khi đã chép đủ tệp. Từ 0.2.125, bộ cài đăng ký luôn bộ gõ cho cả máy; TextVN tự
+  thêm vào danh sách bàn phím của từng người dùng ở lần đầu họ đăng nhập. Người dùng không cần quyền quản
+  trị. Nếu người dùng mở TextVN mà không gõ được, xem `%LOCALAPPDATA%\TextVN\logs\register.log`.
 - **Microsoft Intune**: đóng gói bộ cài thành *Win32 app* (`IntuneWinAppUtil.exe`), dùng lệnh cài/gỡ ở
   trên, quy tắc phát hiện là tệp `TextVN.exe` ở trên.
 - **Configuration Manager (SCCM/MECM)**: tạo *Application* kiểu *Script Installer* với cùng lệnh và quy tắc.
@@ -192,7 +193,9 @@ biết chính sách đang áp, ví dụ `hợp lệ · chính sách quản trị
 
 **Install silently.** Windows: `TextVN-setup-<version>-windows-x64-machine.exe /VERYSILENT
 /SUPPRESSMSGBOXES /NORESTART` (uninstall: `"%ProgramFiles%\TextVN\unins000.exe" /VERYSILENT`, detection:
-`%ProgramFiles%\TextVN\TextVN.exe`). Package it as an Intune Win32 app or an SCCM Script Installer; there
+`%ProgramFiles%\TextVN\TextVN.exe`). Since 0.2.125 the silent install registers the input method for the
+whole PC; TextVN adds itself to each user's keyboard list at their first sign-in, with no admin rights
+needed. Package it as an Intune Win32 app or an SCCM Script Installer; there
 is no MSI, so with Group Policy use a computer startup script. macOS: `sudo installer -pkg
 TextVN-mac-v<version>.pkg -target /` (Jamf, Kandji, Intune for Mac). Linux: install from the distribution
 repositories (recommended, updates with the system): PPA `ppa:hunglinhpt/textvn` for Ubuntu 22.04/24.04/26.04,

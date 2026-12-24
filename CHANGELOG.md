@@ -23,21 +23,25 @@ releases 0.2.96 and older keep their original technical format.*
 
 ## [0.2.125] — 2026-12-24
 
-Windows: lần đầu mở Bảng Emoji hoặc danh sách gợi ý khi gõ `:` trong ứng dụng 32-bit, bảng hiện ngay và ứng dụng không còn đứng hình 0,5 đến 1,7 giây. macOS và Linux không đổi so với 0.2.124.
+Windows: lần đầu mở Bảng Emoji hoặc danh sách gợi ý khi gõ `:` trong ứng dụng 32-bit, bảng hiện ngay và ứng dụng không còn đứng hình 0,5 đến 1,7 giây; cài im lặng cho cả máy xong là gõ được TextVN. macOS và Linux không đổi so với 0.2.124.
 
 ### Sửa lỗi
 
 - Windows: lần đầu mở **Bảng Emoji** (Ctrl+Alt+E) hoặc danh sách gợi ý khi gõ `:` trong ứng dụng 32-bit không còn làm ứng dụng đứng hình. Trước đây phải chờ khoảng 0,5 đến 1,7 giây; nay bảng hiện ngay với các ô trống rồi emoji hiện dần. (E223, #458)
+- Windows: cài im lặng bản cho cả máy (`TextVN-setup-…-machine.exe /VERYSILENT`) nay đăng ký bộ gõ với Windows ngay khi cài. Trước đây trên Windows 11 mới, cài xong có thể không chuyển được sang TextVN và gõ ra chữ không dấu, hay gặp ở tài khoản không có quyền quản trị hoặc máy vừa gỡ bản cũ. Cài bằng cách bấm đúp không bị lỗi này. (E225, #463)
+- Windows: bảng Trợ lý, chữ gợi ý mờ và Bảng Emoji tự trở lại khi bị phần mềm khác thu nhỏ. Trước đây chỉ còn một vệt nhỏ ghi "TextVN" ở góc màn hình, và ứng dụng đó không hiện bảng nữa cho tới khi mở lại. (E226, #464)
 
 Chất lượng: tiết kiệm 12,5 % số phím, 40,1 % chữ mờ đúng, Trợ lý phát hiện 98,0 % lỗi mẫu và 0 báo nhầm — không chỉ số nào tụt.
 
 **English**
 
-Windows: the first time you open the Emoji panel, or the list shown when you type `:`, in a 32-bit app, it appears at once and the app no longer freezes for 0.5 to 1.7 seconds. macOS and Linux are unchanged from 0.2.124.
+Windows: the first time you open the Emoji panel, or the list shown when you type `:`, in a 32-bit app, it appears at once and the app no longer freezes for 0.5 to 1.7 seconds; TextVN now works right after a silent machine-wide install. macOS and Linux are unchanged from 0.2.124.
 
 ### Fixed
 
 - Windows: the first time you open the **Emoji panel** (Ctrl+Alt+E), or the list shown when you type `:`, a 32-bit app no longer freezes. It used to take about 0.5 to 1.7 seconds; now the panel appears at once with empty cells and the emoji fill in. (E223, #458)
+- Windows: a silent machine-wide install (`TextVN-setup-…-machine.exe /VERYSILENT`) now registers the input method with Windows during setup. Before, on recent Windows 11, you could be unable to switch to TextVN afterwards and typing gave text without diacritics, mostly on accounts without admin rights or PCs where an older version had just been removed. Installing by double-clicking was not affected. (E225, #463)
+- Windows: the Assistant panel, the ghost text and the Emoji panel now come back when another program minimizes them. Before, only a small strip reading "TextVN" was left in the corner of the screen, and that app showed no panel until you reopened it. (E226, #464)
 
 Quality: 12.5% of keystrokes saved, 40.1% of ghost text correct, the Assistant catches 98.0% of sample mistakes with 0 false alarms — no KPI regressed.
 
