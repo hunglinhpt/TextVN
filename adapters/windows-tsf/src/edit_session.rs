@@ -149,6 +149,8 @@ pub struct TsfShared {
     pub enter_doc: Cell<usize>,
     /// E227: cửa sổ và lúc bấm Enter đó (Firefox tạo `ITfDocumentMgr` mới mỗi lần con trỏ vào ô).
     pub enter_at: Cell<(isize, u64)>,
+    /// E232: ô vừa bấm Enter, để giao phím gõ lúc ô đó tạm bỏ con trỏ.
+    pub enter_ctx: RefCell<Option<ITfContext>>,
     /// E232: `ITfDocumentMgr` đang giữ con trỏ (0 = không ô nào); `None` = chưa biết.
     pub focus_doc: Cell<Option<usize>>,
     /// E231: ô `Edit` và vị trí con trỏ lúc mở từ đang soạn (`click_away.rs`).
@@ -190,6 +192,7 @@ impl TsfShared {
             font_px_cache: Cell::new(None),
             enter_doc: Cell::new(0),
             enter_at: Cell::new((0, 0)),
+            enter_ctx: RefCell::new(None),
             focus_doc: Cell::new(None),
             edit_anchor: Cell::new(None),
             click_watch: Cell::new(None),
@@ -320,6 +323,16 @@ impl TsfShared {
         crate::trace::event(self.tid, format_args!("focus back to enter field"));
     }
 
+    /// E232: ô vừa bấm Enter đã đóng, hoặc bộ gõ sắp tắt ⇒ không giữ tham chiếu tới ô đó.
+    pub fn forget_enter(&self) {
+        let old = self
+            .enter_ctx
+            .try_borrow_mut()
+            .ok()
+            .and_then(|mut c| c.take());
+        drop(old);
+    }
+
     /// Phím đang xử lý là Enter trong một ô nhập chữ được phép gõ.
     pub fn enter_just_now(&self) -> bool {
         let (hwnd, at) = self.enter_at.get();
@@ -329,7 +342,7 @@ impl TsfShared {
     /// E227: Firefox dựng `ITfDocumentMgr` mới mỗi lần con trỏ vào ô nên không so địa chỉ được. Coi là quay về ô cũ khi
     /// vẫn cửa sổ đó và chỉ vừa bấm Enter; quá mốc này có thể là người dùng đã sang ô khác.
     fn firefox_refocus(&self) -> bool {
-        const FIREFOX_REFOCUS_MS: u64 = 300;
+        const FIREFOX_REFOCUS_MS: u64 = 300; // hygiene-session: os (nhip Firefox bo roi tra con tro)
         let (hwnd, at) = self.enter_at.get();
         // SAFETY: chỉ đọc HWND đang giữ bàn phím của luồng này.
         let now = unsafe { GetFocus() };
@@ -2122,6 +2135,9 @@ impl DriveKeySession {
                 shared.enter_doc.set(doc.map_or(0, |d| d.as_raw() as usize));
                 if allowed && !terminal {
                     shared.enter_at.set((focus_hwnd, shared.now_ms()));
+                    if let Ok(mut c) = shared.enter_ctx.try_borrow_mut() {
+                        *c = Some(self.ctx.clone());
+                    }
                 }
             }
             // E229: bảng `:` đã đóng mà session chưa biết (bấm chuột ra ngoài, phần mềm khác chiếm màn hình, ứng dụng

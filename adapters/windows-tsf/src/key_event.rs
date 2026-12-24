@@ -78,7 +78,7 @@ impl ITfKeyEventSink_Impl for KeySink_Impl {
         // E175 FIFO: phím mới (không phải modifier hoặc auto-repeat Enter) tới trước hạn timer 60 ms
         // thì xả ngay Enter đang chờ để chữ mới luôn đi SAU Enter.
         // E219: nhận phím ở đây, `OnKeyDown` xếp phím đó sau Enter.
-        if crate::replay::must_queue(vk, lparam.0) {
+        if crate::replay::must_queue(&self.shared, pic.ok().ok(), vk, lparam.0) {
             return Ok(true.into());
         }
         if !is_modifier_vk(vk) && !(vk == vkc::RETURN && (lparam.0 & (1 << 30)) != 0) {
@@ -1184,7 +1184,7 @@ fn read_context_signals(ctx: &ITfContext) -> (u32, u32, Option<i32>, Option<i32>
 
 /// E49: context rỗng, bàn phím bị vô hiệu hóa hoặc chỉ đọc → không mở composition mới.
 #[cfg(windows)]
-fn context_blocks_typing(ctx: Option<&ITfContext>) -> bool {
+pub(crate) fn context_blocks_typing(ctx: Option<&ITfContext>) -> bool {
     ctx.is_some_and(|c| {
         let (_, dynamic, disabled, empty) = read_context_signals(c);
         crate::compose::is_context_disabled_or_empty(disabled, empty, dynamic, TF_SD_READONLY)

@@ -26,11 +26,13 @@
 | E228 | Mã qua clippy của Rust 1.101; lint hằng ngày bằng Rust beta |
 | E229 | Bấm chuột chỗ khác thì bảng Trợ lý, chữ mờ và danh sách emoji `:` đóng lại; danh sách đã mất thì không giữ phím nữa |
 | E230 | Tệp cấu hình đang bị phần mềm khác giữ thì không bị coi là hỏng và không bị ghi đè; test khoá tệp thật trên Windows, trước khi sửa thì cài đặt cũ bị thay |
+| E231 | Ô `Edit` kiểu cũ: bấm chuột chỗ khác thì từ đang soạn ở lại chỗ cũ. Trước khi sửa (run 51626588196): `hocjan tôi đi đi`; sau khi sửa: xem `AS-TSF away` |
+| E232 | Gõ sát sau Enter trong ô chat bỏ rồi trả con trỏ: trước khi sửa (run 51628012216, Edge) 7/60 lượt kẹt, tất cả ở phím gõ dưới 60 ms sau Enter |
 | Gõ thật trong Zalo (0.2.124) | Windows 11 26H2, Zalo 26.12.10, My Documents: 5/5 tin đi sau một lần Enter; bảng Trợ lý hiện đúng câu lặp từ |
 | Gõ thật trong Teams (0.2.124) | Windows 11 26H2, chat với chính mình: 6/6 tin đi sau một lần Enter (E219), gồm chữ cuối chưa cách, có dấu cách cuối, hai dòng Shift+Enter và lúc bảng nổi đang hiện |
 | CI | `distro-publish` thử lại khi cài gói và khớp ảnh Tumbleweed với mirror (E224, #462); không đổi sản phẩm |
 | Giới hạn | Một lần chạy CI của PR #459 có ba phím bị giữ 0,5 đến 5,9 giây, chữ ra vẫn đúng; chưa rõ nguyên nhân, bốn job gõ thật sau đó không gặp lại. Bản sửa chữ hoa trong Zalo (E227) đã gõ thật trong Edge và Chrome, chưa gõ lại trong Zalo. Lỗi E225 chưa kiểm lại bằng bộ cài mới trên Windows 11 thật, vì Windows Server của CI chấp nhận cả đăng ký per-user |
-| KPI | KSR 12,5 % (VI 13,8 % · EN 9,9 %) · precision 40,1 % · Trợ lý recall 98,0 %, FP 0 · mã lỗi 377 (nợ 0) · rò rỉ eval 0 · `perf/quality/0.2.125.json` (cùng corpus đánh giá với 0.2.124) |
+| KPI | KSR 12,5 % (VI 13,8 % · EN 9,9 %) · precision 40,1 % · Trợ lý recall 98,0 %, FP 0 · mã lỗi 379 (nợ 0) · rò rỉ eval 0 · `perf/quality/0.2.125.json` (cùng corpus đánh giá với 0.2.124) |
 
 ## Bản 0.2.124 — gói Linux RISC-V 64-bit · bảng Trợ lý và chữ hoa đầu dòng không còn chập chờn khi tự học lưu từ mới (E222) · Ctrl+Alt+E ở ứng dụng cổ điển (E221) · bảng Trợ lý trong Notepad++ ở chế độ tương thích (E220) (2026-12-24)
 

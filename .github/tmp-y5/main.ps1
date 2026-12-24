@@ -1,6 +1,6 @@
 if ($env:Y5 -eq 'ff') {
     $a = Open-Chat 'firefox' $ff "#r=30"
-    foreach ($d in 0, 150, 400, 150) { Round-Chat $a "VN firefox r30 d$d" $d 50 $true }
+    foreach ($d in 0, 150, 400, 150, 60, 100, 200, 150) { Round-Chat $a "VN firefox r30 d$d" $d 50 $true }
     Stop-Process -Id $a.Proc.Id -Force; Start-Sleep 1
     $r = 0; $list = 0, 10, 20, 40, 60, 100, 0, 10, 20, 40, 60, 100
 } else { $r = 30; $list = 0, 6, 12, 18, 24, 30, 36, 44, 52, 60, 80, 0, 6, 12, 18, 24, 30 }

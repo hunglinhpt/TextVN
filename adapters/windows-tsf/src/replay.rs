@@ -57,12 +57,12 @@ const MODIFIER_POLL_MAX: u32 = 80;
 /// E232: phím gõ sát sau Enter trong Chromium phải chờ ứng dụng gửi tin xong. Mở từ mới đúng lúc ô chat bỏ rồi trả con
 /// trỏ thì Chromium kẹt ở trạng thái đang soạn: chữ lặp ("di di học") và Enter không bao giờ gửi được nữa (đo trên CI).
 const TIMER_HOLD: usize = 0x5454;
-const HOLD_POLL_MS: u32 = 10;
+const HOLD_POLL_MS: u32 = 10; // hygiene-session: os (nhip Chromium bo roi tra con tro)
 /// Phím tới trong khoảng này sau Enter thì giữ lại. Tính theo lúc xử lý, nên gồm cả khi ứng dụng bận rồi xử lý dồn.
-const HOLD_START_MS: u128 = 40;
+const HOLD_START_MS: u128 = 40; // hygiene-session: os (nhip Chromium bo roi tra con tro)
 /// Giữ tới mốc này tính từ Enter; ô chat vẫn chưa nhận lại con trỏ thì chờ thêm, tối đa `HOLD_MAX_MS`.
-const HOLD_MS: u128 = 80;
-const HOLD_MAX_MS: u128 = 300;
+const HOLD_MS: u128 = 80; // hygiene-session: os (nhip Chromium bo roi tra con tro)
+const HOLD_MAX_MS: u128 = 300; // hygiene-session: os (nhip Chromium bo roi tra con tro)
 
 /// Việc chờ giao sau `HOPS` lượt: trả phím gốc (CUAS) hoặc sửa đuôi câu
 /// (R2-132 — `cuas.rs`, xác minh document feed lúc giao).
@@ -209,25 +209,79 @@ fn is_holding() -> bool {
     HELD.with(|h| h.try_borrow().is_ok_and(|h| !h.is_empty()))
 }
 
-/// Phím `vk` có phải xếp hàng sau Enter không: Enter còn đang chờ (E219), đã có phím đang giữ, hoặc Enter vừa tới app.
+/// Phím `vk` có phải xếp hàng sau Enter không: Enter còn đang chờ (E219), đã có phím đang giữ, Enter vừa tới app, hoặc ô
+/// chat đang tạm bỏ con trỏ sau khi gửi (phím gõ lúc này vốn mất hẳn, với bàn phím nào cũng vậy).
 #[must_use]
-pub fn must_queue(vk: u32, lparam: isize) -> bool {
-    (has_delayed_enter() || is_holding() || since_enter().is_some_and(|ms| ms < HOLD_START_MS))
-        && queues_behind_enter(vk, lparam)
+pub fn must_queue(
+    shared: &crate::edit_session::TsfShared,
+    ctx: Option<&ITfContext>,
+    vk: u32,
+    lparam: isize,
+) -> bool {
+    let recent = since_enter().filter(|ms| *ms < HOLD_MAX_MS);
+    if !(has_delayed_enter() || is_holding() || recent.is_some())
+        || !queues_behind_enter(vk, lparam)
+    {
+        return false;
+    }
+    if has_delayed_enter() || is_holding() {
+        return true;
+    }
+    let place = match ctx {
+        _ if in_enter_field(shared) => Place::EnterField,
+        Some(ctx) if !crate::key_event::context_blocks_typing(Some(ctx)) => Place::OtherField,
+        _ => Place::Nowhere,
+    };
+    recent.is_some_and(|ms| starts_hold(ms, place))
 }
 
-/// Đã thôi giữ được chưa: đủ `HOLD_MS` và con trỏ đang ở đúng ô, hoặc chờ hết mức.
+/// Con trỏ đang ở đâu khi phím tới ngay sau Enter.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Place {
+    EnterField,
+    /// Ứng dụng đã chuyển sang ô nhập khác: phím thuộc ô đó, xử lý ngay.
+    OtherField,
+    Nowhere,
+}
+
+#[must_use]
+fn starts_hold(since_enter_ms: u128, place: Place) -> bool {
+    match place {
+        Place::EnterField => since_enter_ms < HOLD_START_MS,
+        Place::OtherField => false,
+        Place::Nowhere => since_enter_ms < HOLD_MAX_MS,
+    }
+}
+
+/// Đã thôi giữ được chưa: đủ `HOLD_MS` và con trỏ đã ở ô vừa bấm Enter, hoặc chờ hết mức.
 #[must_use]
 fn hold_over(since_enter_ms: u128, in_field: bool) -> bool {
     since_enter_ms >= HOLD_MAX_MS || (in_field && since_enter_ms >= HOLD_MS)
 }
 
-/// Con trỏ có đang ở ô của `ctx` không (chưa biết ⇒ coi như có).
-fn in_field(shared: &crate::edit_session::TsfShared, ctx: &ITfContext) -> bool {
+fn is_focused(shared: &crate::edit_session::TsfShared, ctx: &ITfContext) -> bool {
+    // Chưa nhận sự kiện đổi ô nào (bộ gõ vừa bật giữa chừng) ⇒ coi như đang ở đó.
     shared.focus_doc.get().is_none_or(|doc| {
         // SAFETY: chỉ so địa chỉ document manager.
         unsafe { ctx.GetDocumentMgr() }.is_ok_and(|d| d.as_raw() as usize == doc)
     })
+}
+
+/// Con trỏ có đang ở ô vừa bấm Enter không.
+fn in_enter_field(shared: &crate::edit_session::TsfShared) -> bool {
+    shared
+        .focus_doc
+        .get()
+        .is_none_or(|doc| doc != 0 && doc == shared.enter_doc.get())
+}
+
+/// Ô nhận phím đang giao: ô vừa bấm Enter nếu con trỏ đã về đó (phím gõ lúc ô bỏ con trỏ mang ô "không có gì"), không
+/// thì ô của chính phím đó nếu con trỏ còn ở đó.
+fn target_context(shared: &crate::edit_session::TsfShared, ctx: &ITfContext) -> Option<ITfContext> {
+    let enter = shared.enter_ctx.try_borrow().ok().and_then(|c| c.clone());
+    enter
+        .filter(|_| in_enter_field(shared))
+        .or_else(|| is_focused(shared, ctx).then(|| ctx.clone()))
 }
 
 /// E219/E232: gõ tiếp sát sau Enter. Xả Enter rồi xử lý phím này SAU khi app nhận Enter và ô chat đã ổn định. Xử lý ngay
@@ -240,7 +294,7 @@ pub fn queue_key_behind_enter(
     vk: u32,
     lparam: LPARAM,
 ) -> bool {
-    if !must_queue(vk, lparam.0) {
+    if !must_queue(shared, ctx, vk, lparam.0) {
         return false;
     }
     let (Some(ctx), Some(key), Some(wnd)) = (ctx, prepare(vk, lparam), window()) else {
@@ -280,8 +334,8 @@ pub fn queue_key_behind_enter(
 fn poll_held() {
     let ready = HELD.with(|h| {
         h.try_borrow().map_or(true, |h| match h.front() {
-            Some(Pending::Typed { shared, ctx, .. }) => {
-                hold_over(since_enter().unwrap_or(u128::MAX), in_field(shared, ctx))
+            Some(Pending::Typed { shared, .. }) => {
+                hold_over(since_enter().unwrap_or(u128::MAX), in_enter_field(shared))
             }
             _ => true,
         })
@@ -497,13 +551,13 @@ fn deliver(p: &Pending) {
             keys,
         } => {
             // SAFETY: chỉ đọc HWND đang focus. Enter có thể đã chuyển focus ⇒ không mở từ mới ở ô cũ.
-            let same_focus =
-                unsafe { GetFocus() }.0 as isize == key.target && in_field(shared, ctx);
-            if !(same_focus
-                && with_keyboard(keys, || {
-                    crate::key_event::handle_queued_key(shared, ctx, key.vk, LPARAM(key.lparam))
-                }))
-            {
+            let same_focus = unsafe { GetFocus() }.0 as isize == key.target;
+            let ctx = target_context(shared, ctx).filter(|_| same_focus);
+            if !ctx.is_some_and(|ctx| {
+                with_keyboard(keys, || {
+                    crate::key_event::handle_queued_key(shared, &ctx, key.vk, LPARAM(key.lparam))
+                })
+            }) {
                 // SAFETY: như trên.
                 let _ = unsafe {
                     PostMessageW(
@@ -657,18 +711,12 @@ mod tests {
         // B: con trỏ không quay lại (app chuyển ô) ⇒ không giữ mãi.
         assert!(!hold_over(HOLD_MAX_MS - 1, false));
         assert!(hold_over(HOLD_MAX_MS, false));
-        // Chỉ phím tới sát sau Enter mới phải xếp hàng; Enter cũ hơn thì phím đi thẳng.
-        let first = 0x0023_0001_isize;
-        assert!(!must_queue(0x48, first));
-        note_enter();
-        assert!(must_queue(0x48, first));
-        assert!(!must_queue(0x10, first));
-        LAST_ENTER.with(|c| {
-            c.set(
-                Instant::now().checked_sub(std::time::Duration::from_millis(HOLD_START_MS as u64)),
-            )
-        });
-        assert!(!must_queue(0x48, first));
+        // Bắt đầu giữ: sát sau Enter ở chính ô đó, hoặc suốt lúc ô bỏ con trỏ; ô khác thì phím đi thẳng.
+        assert!(starts_hold(0, Place::EnterField));
+        assert!(!starts_hold(HOLD_START_MS, Place::EnterField));
+        assert!(starts_hold(HOLD_MAX_MS - 1, Place::Nowhere));
+        assert!(!starts_hold(HOLD_MAX_MS, Place::Nowhere));
+        assert!(!starts_hold(0, Place::OtherField));
     }
 
     /// E175 P/N/B: chuẩn hoá bit `lParam` cho cặp `WM_KEYDOWN`/`WM_KEYUP` khi replay Enter.

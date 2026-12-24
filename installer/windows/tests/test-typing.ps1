@@ -835,6 +835,15 @@ if (-not $Hook) {
         Write-Host $line
         $script:results.Add($line)
     }
+    # Nhu Check nhung khong xoa o soan sau khi so.
+    function Assist-Text($app, [string]$name, [string]$want) {
+        for ($i = 0; $i -lt 20; $i++) {
+            $got = Norm ([TvKeys]::Text($app.Edit))
+            if ($got -ceq $want) { break }
+            Start-Sleep -Milliseconds 100
+        }
+        Assist-Record $app ($got -ceq $want) $name "want [$(Codes $want)] got [$(Codes $got)]"
+    }
     $asBad = U 't\u00f4i \u0111i \u0111i h\u1ecdc'
     $asGood = U 't\u00f4i \u0111i h\u1ecdc'
     foreach ($a in $apps) {
@@ -883,24 +892,22 @@ if (-not $Hook) {
                     [TvKeys]::Down(0x11); [TvKeys]::Tap(0x5A); [TvKeys]::Up(0x11)
                     $want = $asBad
                 }
-                if ($case -eq 'away') { $want = $asBad }
+                if ($case -eq 'away') {
+                    # E231: chu cuoi ("hoc") con dang soan luc bam chuot phai o lai cho cu, chu go tiep la chu moi; ca khi
+                    # bam ve truoc lan khi bam ra sau cho dang soan.
+                    Assist-Text $app "$name -> chu dang soan o lai cho cu" $asBad
+                    [TvKeys]::Type('an bo')
+                    [TvKeys]::ClickLineEnd($app.Edit, $app.Name -eq 'notepad++')
+                    Assist-Text $app "$name -> bam ra cuoi dong, chu dang soan o lai" "an bo$asBad"
+                    [TvKeys]::Type(' xong ')
+                    $want = "an bo$asBad xong "
+                }
                 if ($case -in 'esc', 'inert') {
                     # O EDIT co dien WM_GETTEXT khong tra tu dang soan: go dau cach de chot roi moi so chu.
                     [TvKeys]::Tap(0x20)
                     $want = "$asBad "
                 }
                 Check $app "$name -> chu dung" $want
-                if ($case -eq 'away') {
-                    # E231: chu cuoi ("hoc") con dang soan luc bam chuot phai o lai cho cu, chu go tiep la chu moi; ca khi
-                    # bam ve truoc lan khi bam ra sau cho dang soan.
-                    [TvKeys]::Type('an ')
-                    Check $app "$name -> go tiep o cho moi" ("an $asBad")
-                    [TvKeys]::Type('bo')
-                    [TvKeys]::ClickLineEnd($app.Edit, $app.Name -eq 'notepad++')
-                    Check $app "$name -> bam ra cuoi dong, chu dang soan o lai" ("an bo$asBad")
-                    [TvKeys]::Type(' xong ')
-                    Check $app "$name -> go tiep o cuoi dong" ("an bo$asBad xong ")
-                }
             }
             if ($script:fail -gt $failBefore) {
                 $lines = @(Get-Content $trace)
@@ -952,7 +959,7 @@ if (-not $Hook -and -not $OnlyNotepadPP) {
     }
     # ck = CKEditor 5, pm = ProseMirror: trinh soan thao that, tai tu CDN. 'multi' = hai dong (Shift+Enter ngay
     # sau chu dang soan) roi Enter: tin phai con du ca dong tren (chu repo bao 2026-12-23).
-    $chatCases = @('plain/enter', 'plain/burst', 'plain/space', 'plain/panel', 'plain/shift', 'refocus/next', 'plain/click') +
+    $chatCases = @('plain/enter', 'plain/burst', 'plain/space', 'plain/panel', 'plain/shift', 'refocus/next', 'refocus/next200', 'plain/click') +
         @(foreach ($k in 'plain2', 'ck', 'pm') { foreach ($c in 'enter', 'burst', 'multi', 'multiburst', 'next', 'nextburst') { "$k/$c" } })
     # Firefox co lop TSF rieng, ung dung Qt (Telegram Desktop...) nhan bo go qua IMM32: hai duong khac han Chromium.
     # O chat Qt toi gian, cung giao uoc tieu de voi chat-page.html; can PySide6 (chi may CI cai).
@@ -1003,7 +1010,7 @@ app.exec()
         @{ Name = 'msedge'; Exe = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe" }
         @{ Name = 'chrome'; Exe = "$env:ProgramFiles\Google\Chrome\Application\chrome.exe" }
         @{ Name = 'firefox'; Exe = "$env:ProgramFiles\Mozilla Firefox\firefox.exe"
-            Cases = @('plain/enter', 'plain/burst', 'plain/space', 'plain/panel', 'plain/shift', 'refocus/next', 'ck/next', 'pm/next', 'pm/multi') }
+            Cases = @('plain/enter', 'plain/burst', 'plain/space', 'plain/panel', 'plain/shift', 'refocus/next200', 'ck/next', 'pm/next', 'pm/multi') }
         @{ Name = 'python'; Exe = $python
             Cases = @('plain/enter', 'plain/burst', 'plain/space', 'plain/panel', 'plain/shift', 'plain/multi', 'plain/next') }
     ) | Where-Object { $_.Exe -and (Test-Path $_.Exe) }
@@ -1095,7 +1102,12 @@ app.exec()
                 }
                 { $_ -like 'next*' } {
                     # Go tiep ngay sau Enter: tin truoc di du, chu cua tin sau khong lan vao va khong mat.
-                    if ($case -eq 'next') { [TvKeys]::Type("chaof banj`nddi hocj`n") } else { [TvKeys]::TypeBurst("chaof banj`rddi hocj`r") }
+                    # E232: 'next' go chu dau 40 ms sau Enter, dung luc o chat bo roi tra con tro; 'next<ms>' nghi them.
+                    if ($case -match '^next(\d*)$') {
+                        [TvKeys]::Type("chaof banj`n")
+                        if ($Matches[1]) { Start-Sleep -Milliseconds ([int]$Matches[1]) }
+                        [TvKeys]::Type("ddi hocj`n")
+                    } else { [TvKeys]::TypeBurst("chaof banj`rddi hocj`r") }
                     $text = U 'ch\u00e0o b\u1ea1n/\u0111i h\u1ecdc'
                 }
                 { $_ -like 'multi*' } {

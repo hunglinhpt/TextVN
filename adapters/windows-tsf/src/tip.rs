@@ -199,6 +199,7 @@ impl Tip_Impl {
             // B2: không bỏ lại chữ đang soạn khi người dùng đổi bộ gõ.
             end_composition(shared, None);
             shared.leave_edit();
+            shared.forget_enter();
             shared.reset_engine();
         }
         // SAFETY: gỡ đúng các sink/hotkey đã đăng ký trong ActivateEx.
