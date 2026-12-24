@@ -47,6 +47,8 @@ pub mod ipc_client {
     }
 }
 #[cfg(windows)]
+pub mod click_away;
+#[cfg(windows)]
 pub mod cuas;
 #[cfg(windows)]
 pub mod ghost;

@@ -215,6 +215,11 @@ public static class TvKeys {
         ClickClient(h, x, y);
     }
 
+    // Bam vao khoang trong ben phai dong dau: con tro toi cuoi dong.
+    public static void ClickLineEnd(IntPtr h, bool scintilla) {
+        ClickClient(h, 420, scintilla ? (int)SendMessageW(h, 2165, IntPtr.Zero, IntPtr.Zero) + 6 : startY);
+    }
+
     // HK-01: click chuot trai THAT (SendInput) tai toa do client cua cua so h.
     public static void ClickClient(IntPtr h, int x, int y) {
         var p = new POINT { X = x, Y = y };
@@ -885,6 +890,17 @@ if (-not $Hook) {
                     $want = "$asBad "
                 }
                 Check $app "$name -> chu dung" $want
+                if ($case -eq 'away') {
+                    # E231: chu cuoi ("hoc") con dang soan luc bam chuot phai o lai cho cu, chu go tiep la chu moi; ca khi
+                    # bam ve truoc lan khi bam ra sau cho dang soan.
+                    [TvKeys]::Type('an ')
+                    Check $app "$name -> go tiep o cho moi" ("an $asBad")
+                    [TvKeys]::Type('bo')
+                    [TvKeys]::ClickLineEnd($app.Edit, $app.Name -eq 'notepad++')
+                    Check $app "$name -> bam ra cuoi dong, chu dang soan o lai" ("an bo$asBad")
+                    [TvKeys]::Type(' xong ')
+                    Check $app "$name -> go tiep o cuoi dong" ("an bo$asBad xong ")
+                }
             }
             if ($script:fail -gt $failBefore) {
                 $lines = @(Get-Content $trace)

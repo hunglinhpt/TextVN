@@ -223,7 +223,7 @@ fn read_selection(target: HWND) -> Option<(SelKind, Vec<u16>)> {
     reconvert_selection(target).map(|s| (SelKind::Reconvert, s))
 }
 
-fn class_name(target: HWND) -> String {
+pub(crate) fn class_name(target: HWND) -> String {
     let mut buf = [0u16; 128];
     // SAFETY: đọc tên class vào buffer cục bộ.
     let n = unsafe { GetClassNameW(target, &mut buf) };
@@ -253,7 +253,7 @@ fn richedit_selection(target: HWND) -> Option<Vec<u16>> {
 }
 
 /// `EM_GETSEL` (vị trí UTF-16 của cửa sổ Unicode).
-fn edit_selection(target: HWND) -> Option<(usize, usize)> {
+pub(crate) fn edit_selection(target: HWND) -> Option<(usize, usize)> {
     let mut start = 0u32;
     let mut end = 0u32;
     // SAFETY: SendMessage cùng thread UI; con trỏ tới biến cục bộ sống hết lời gọi.

@@ -147,6 +147,10 @@ pub struct TsfShared {
     pub font_px_cache: Cell<Option<(isize, i32, i32)>>,
     /// E227: ô (`ITfDocumentMgr`, chỉ so địa chỉ) nơi vừa bấm Enter; 0 = chưa có.
     pub enter_doc: Cell<usize>,
+    /// E231: ô `Edit` và vị trí con trỏ lúc mở từ đang soạn (`click_away.rs`).
+    pub edit_anchor: Cell<Option<crate::click_away::Anchor>>,
+    pub click_watch: Cell<Option<textvn_win_ui::sys::ClickWatch>>,
+    pub caret_watch: RefCell<Option<crate::click_away::CaretWatch>>,
 }
 
 #[cfg(windows)]
@@ -181,6 +185,9 @@ impl TsfShared {
             field_cache: Cell::new(None),
             font_px_cache: Cell::new(None),
             enter_doc: Cell::new(0),
+            edit_anchor: Cell::new(None),
+            click_watch: Cell::new(None),
+            caret_watch: RefCell::new(None),
         }
     }
 
@@ -302,6 +309,17 @@ impl TsfShared {
             );
         }
         crate::trace::event(self.tid, format_args!("focus back to enter field"));
+    }
+
+    /// E231: rời ô nhập ⇒ thôi nghe con trỏ của ô đó.
+    pub fn leave_edit(&self) {
+        self.edit_anchor.set(None);
+        let watch = self
+            .caret_watch
+            .try_borrow_mut()
+            .ok()
+            .and_then(|mut w| w.take());
+        drop(watch);
     }
 
     /// Đồng hồ DUY NHẤT của sự kiện session (phím xuống/nhả, timer, hành động Trợ lý): mili-giây đơn điệu
@@ -2810,6 +2828,7 @@ fn apply_plan_inner(
                     let sink: ITfCompositionSink = CompSink::new(Rc::downgrade(shared)).into();
                     let start = sel.Clone()?;
                     *comp = Some(ctxcomp.StartComposition(ec, &start, &sink)?);
+                    crate::click_away::note_start(shared, ctx);
                 }
                 if let Some(c) = comp.as_ref() {
                     let range = c.GetRange()?;

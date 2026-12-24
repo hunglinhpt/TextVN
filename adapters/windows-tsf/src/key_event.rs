@@ -837,6 +837,8 @@ fn handle_key_inner(
         textvn_session::assist::undo_key(vk, mods, false) == textvn_session::assist::UndoKey::Undo;
     update_assist_undo_state(shared, vk, mods);
     if !is_modifier_vk(vk) {
+        // E231: dự phòng khi Windows không báo con trỏ đã dời: phím này thuộc chỗ mới, từ cũ ở lại chỗ cũ.
+        crate::click_away::settle(shared);
         crate::selection_check::cancel_pending();
         // R2-134: chữ mờ chỉ sống tới phím kế tiếp (phím gõ vẽ lại nếu còn gợi ý).
         // R2-173: phím mới huỷ lượt vẽ hoãn tới key-up của phím trước (gõ nhanh chồng phím).

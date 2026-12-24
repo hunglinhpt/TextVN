@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        what: [ff, edge]
+        what: [away]
     runs-on: windows-2025
     timeout-minutes: 30
     steps:
@@ -27,6 +27,15 @@ jobs:
           if (Test-Path .github\tmp-y5\build.txt) { cargo build --release --locked -p textvn-win-tsf; if ($LASTEXITCODE) { exit 1 }; Copy-Item target\release\textvn_win_tsf.dll (Join-Path $dir 'textvn-tsf.dll') -Force }
           $t = 'installer\windows\tests\test-typing.ps1'
           $src = (Get-Content $t -Raw -Encoding UTF8) -replace "`r`n", "`n"
+          if ($env:Y5 -eq 'away') {
+            $src = $src.Replace("'alt', 'click', 'space', 'inert', 'esc', 'recall', 'undo', 'away', 'am'", "'away', 'away', 'esc', 'alt', 'undo', 'away'").Replace('if (-not $Hook -and -not $OnlyNotepadPP) {', 'if ($false) {')
+            Set-Content $t $src -Encoding utf8
+            $npp = & scripts\get-notepadpp.ps1 -Out (Join-Path $env:RUNNER_TEMP 'nppdl')
+            powershell -NoProfile -ExecutionPolicy Bypass -File $t -Dir $dir -NotepadPP $npp -OnlyNotepadPP
+            $rc = $LASTEXITCODE
+            Get-Content (Join-Path $env:TEMP 'textvn-tsf-trace.log') | Select-String 'click away' | Out-Host
+            exit $rc
+          }
           $ctl = if ($env:Y5 -eq 'ff') { ". .github\tmp-y5\control.ps1`n" } else { '' }
           $src = $src.Replace('$ownedTray = Start-Process', ". .github\tmp-y5\probe.ps1`n$ctl" + '$ownedTray = Start-Process')
           $a = $src.IndexOf('foreach ($a in $apps) {'); $b = $src.LastIndexOf("`n} finally {")

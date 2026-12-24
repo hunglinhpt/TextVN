@@ -198,6 +198,7 @@ impl Tip_Impl {
         if let Some(shared) = &inner.shared {
             // B2: không bỏ lại chữ đang soạn khi người dùng đổi bộ gõ.
             end_composition(shared, None);
+            shared.leave_edit();
             shared.reset_engine();
         }
         // SAFETY: gỡ đúng các sink/hotkey đã đăng ký trong ActivateEx.
@@ -354,6 +355,7 @@ impl ITfThreadMgrEventSink_Impl for Tip_Impl {
             if let Some(shared) = self.shared() {
                 crate::selection_check::cancel_pending();
                 end_composition(&shared, None);
+                shared.leave_edit();
                 shared.dead_key_armed.set(false);
                 shared.reset_engine();
                 shared.note_focus_return(pdimnew.ok().map_or(0, |d| d.as_raw() as usize));
