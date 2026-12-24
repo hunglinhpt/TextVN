@@ -17,7 +17,7 @@ use windows::Win32::System::LibraryLoader::{
     GetModuleHandleW, GetProcAddress, LoadLibraryExW, LOAD_LIBRARY_SEARCH_SYSTEM32,
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    GetAsyncKeyState, VK_LBUTTON, VK_MBUTTON, VK_RBUTTON,
+    GetAsyncKeyState, GetKeyState, VK_LBUTTON, VK_MBUTTON, VK_RBUTTON,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     IsIconic, IsWindowVisible, PostMessageW, SetWindowPos, ShowWindow, SIZE_MINIMIZED,
@@ -88,27 +88,49 @@ pub fn mouse_down() -> bool {
 /// trong cùng luồng đọc chung một bộ đếm để không lấy mất cú bấm của nhau.
 fn poll_mouse() -> (bool, u32) {
     thread_local! {
-        static MOUSE: std::cell::Cell<(bool, u32)> = const { std::cell::Cell::new((false, 0)) };
+        static MOUSE: std::cell::Cell<Clicks> = const { std::cell::Cell::new(Clicks { down: false, flips: None, n: 0 }) };
     }
-    let (down, pressed) =
-        [VK_LBUTTON, VK_RBUTTON, VK_MBUTTON]
-            .iter()
-            .fold((false, false), |(down, pressed), vk| {
-                // SAFETY: chỉ đọc trạng thái nút chuột của phiên người dùng.
-                let s = unsafe { GetAsyncKeyState(i32::from(vk.0)) } as u16;
-                (down || s & 0x8000 != 0, pressed || s & 1 != 0)
-            });
+    let mut now = (false, false, 0u8);
+    for (i, vk) in [VK_LBUTTON, VK_RBUTTON, VK_MBUTTON].iter().enumerate() {
+        // SAFETY: chỉ đọc trạng thái nút chuột của phiên người dùng và của luồng này.
+        let (s, own) = unsafe {
+            (
+                GetAsyncKeyState(i32::from(vk.0)) as u16,
+                GetKeyState(i32::from(vk.0)) as u16,
+            )
+        };
+        now.0 |= s & 0x8000 != 0;
+        now.1 |= s & 1 != 0;
+        now.2 |= u8::from(own & 1 != 0) << i;
+    }
     MOUSE.with(|m| {
-        let next = count_click(m.get(), down, pressed);
+        let next = m.get().next(now.0, now.1, now.2);
         m.set(next);
-        next
+        (next.down, next.n)
     })
 }
 
-/// `pressed` = đã bấm kể từ lần đọc trước; phần mềm khác đọc trước thì mất, khi đó dựa vào lúc nút chuyển sang giữ.
-fn count_click((was_down, n): (bool, u32), down: bool, pressed: bool) -> (bool, u32) {
-    let click = pressed || (down && !was_down);
-    (down, n.wrapping_add(u32::from(click)))
+/// Bộ đếm cú bấm của một luồng.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Clicks {
+    down: bool,
+    /// Bit "lật mỗi lần bấm" của `GetKeyState`, mỗi nút một bit; `None` = chưa đọc lần nào.
+    flips: Option<u8>,
+    n: u32,
+}
+
+impl Clicks {
+    /// `pressed` = đã bấm kể từ lần đọc trước. Ứng dụng đọc trước thì bit đó mất (WordPad, ô RichEdit tự hỏi nút chuột
+    /// khi xử lý cú bấm); khi đó dựa vào lúc nút chuyển sang giữ, và vào `flips`, bit không ai lấy mất được.
+    fn next(self, down: bool, pressed: bool, flips: u8) -> Self {
+        let click =
+            pressed || (down && !self.down) || self.flips.is_some_and(|before| before != flips);
+        Self {
+            down,
+            flips: Some(flips),
+            n: self.n.wrapping_add(u32::from(click)),
+        }
+    }
 }
 
 /// E66: nạp động `GetDpiForWindow` (Win10 1607+) — Win10 1507/LTSB 2015 rơi về 96 DPI.
@@ -330,15 +352,27 @@ mod tests {
     /// thành nhiều cú. B: phần mềm khác đã đọc mất bit "vừa bấm"; thả rồi bấm lại giữa hai nhịp.
     #[test]
     fn e229_dem_cu_bam_chuot_giua_hai_nhip_pnb() {
-        let idle = (false, 0);
-        assert_eq!(count_click(idle, false, false), (false, 0));
-        assert_eq!(count_click(idle, false, true), (false, 1), "bấm nhanh");
-        let held = count_click(idle, true, true);
-        assert_eq!(held, (true, 1));
-        assert_eq!(count_click(held, true, false), held, "đang giữ");
-        assert_eq!(count_click(held, false, false), (false, 1), "thả");
-        assert_eq!(count_click(idle, true, false), (true, 1), "mất bit");
-        assert_eq!(count_click(held, true, true), (true, 2), "bấm lại");
+        let idle = Clicks {
+            down: false,
+            flips: Some(0),
+            n: 0,
+        };
+        assert_eq!(idle.next(false, false, 0), idle);
+        assert_eq!(idle.next(false, true, 1).n, 1, "bấm nhanh");
+        let held = idle.next(true, true, 1);
+        assert_eq!((held.down, held.n), (true, 1));
+        assert_eq!(held.next(true, false, 1), held, "đang giữ");
+        assert_eq!(held.next(false, false, 1).n, 1, "thả");
+        assert_eq!(idle.next(true, false, 1).n, 1, "mất bit, còn đang giữ");
+        assert_eq!(held.next(true, true, 0).n, 2, "bấm lại");
+        // Ứng dụng lấy mất bit "vừa bấm" và nút đã thả trước nhịp này: chỉ còn bit lật.
+        assert_eq!(idle.next(false, false, 1).n, 1);
+        assert_eq!(idle.next(false, false, 0b100).n, 1, "nút giữa");
+        let first = Clicks {
+            flips: None,
+            ..idle
+        };
+        assert_eq!(first.next(false, false, 1).n, 0, "lần đọc đầu không tính");
     }
 
     /// E226 — P: bảng đang hiện bị thu nhỏ thì trở lại đúng chỗ. B: bảng đang ẩn bị thu nhỏ thì hết thu nhỏ

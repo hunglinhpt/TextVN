@@ -1,0 +1,69 @@
+name: tmp-y5
+on:
+  push:
+    branches: ["claude/project-thread-yemy5d"]
+    paths: [".github/workflows/tmp-y5.yml", ".github/tmp-y5/**"]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { what: away, os: windows-2022 }
+          - { what: ffnew, os: windows-2025 }
+          - { what: ffold, os: windows-2025 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - name: Go thu nhanh
+        shell: powershell
+        env: { GH_TOKEN: "${{ github.token }}", Y5: "${{ matrix.what }}", OSN: "${{ matrix.os }}" }
+        run: |
+          if ($env:Y5 -eq 'ffold') { gh release download v0.2.124 -R $env:GITHUB_REPOSITORY -p 'TextVN-portable-*.zip' -D rel }
+          else { gh run download 51632835713 -R $env:GITHUB_REPOSITORY -n "textvn-windows-x64-$env:OSN" -D rel }
+          Get-ChildItem rel -Recurse -Filter '*.zip' | ForEach-Object { $_.Name }
+          $zip = Get-ChildItem rel -Recurse -Filter 'TextVN-portable-*.zip' | Where-Object { $_.Name -notmatch 'arm64|x86' } | Select-Object -First 1
+          if (-not $zip) { $zip = Get-ChildItem rel -Recurse -Filter 'TextVN-portable-*.zip' | Select-Object -First 1 }
+          $dir = Join-Path $env:RUNNER_TEMP 'tv'; Expand-Archive $zip.FullName $dir
+          if ($env:Y5 -eq 'away') { cargo build --release --locked -p textvn-win-tsf; if ($LASTEXITCODE) { exit 1 }; Copy-Item target\release\textvn_win_tsf.dll (Join-Path $dir 'textvn-tsf.dll') -Force }
+          $t = 'installer\windows\tests\test-typing.ps1'
+          $src = (Get-Content $t -Raw -Encoding UTF8) -replace "`r`n", "`n"
+          if ($env:Y5 -eq 'away') {
+            $src = $src.Replace("'alt', 'click', 'space', 'inert', 'esc', 'recall', 'undo', 'away', 'am'", "'away', 'away', 'esc', 'away', 'away', 'away'").Replace('if (-not $Hook -and -not $OnlyNotepadPP) {', 'if ($false) {')
+            Set-Content $t $src -Encoding utf8
+            powershell -NoProfile -ExecutionPolicy Bypass -File $t -Dir $dir
+            exit $LASTEXITCODE
+          }
+          $a = $src.IndexOf('foreach ($a in $apps) {'); $b = $src.IndexOf('# CH-TSF (E219, E170, E175)')
+          if ($a -lt 0 -or $b -lt $a) { throw 'marker' }
+          $src = $src.Substring(0, $a) + $src.Substring($b)
+          $src = $src.Replace("'refocus/next200', 'ck/next', 'pm/next', 'pm/multi')", "'refocus/next200', 'refocus/next600', 'refocus/next200', 'refocus/next600', 'pm/next', 'pm/multi', 'pm/enter', 'pm/next', 'pm/multi', 'pm/enter', 'pm/next', 'pm/multi', 'pm/next', 'pm/next', 'pm/space', 'pm/space')").Replace("`$_.Exe -and (Test-Path `$_.Exe) }", "`$_.Name -eq 'firefox' }")
+          $src = $src.Replace("Select-Object -Last 45 | Where-Object { `$_ -notmatch ' chr ' }", "Select-Object -Last 130")
+          Set-Content $t $src -Encoding utf8
+          powershell -NoProfile -ExecutionPolicy Bypass -File $t -Dir $dir
+          exit $LASTEXITCODE
+  chat-linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { de: chat-x11-ibus, pkgs: "ibus ibus-gtk3 ibus-gtk4" }
+          - { de: chat-x11-fcitx5, pkgs: "fcitx5 fcitx5-modules fcitx5-frontend-gtk3 fcitx5-frontend-gtk4" }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - name: Go thu
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh run download 51632835798 -R "$GITHUB_REPOSITORY" -n textvn-linux-x86_64 -D dist
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
+          sudo apt-get -o Acquire::Retries=5 update -q && sudo apt-get -o Acquire::Retries=5 install -y -q --no-install-recommends xvfb xfwm4 xdotool dbus-x11 dbus-user-session ${{ matrix.pkgs }}
+          google-chrome --version; microsoft-edge --version; firefox --version
+          bash scripts/e2e-desktop.sh ${{ matrix.de }} "$(ls dist/TextVN-*-linux-*.tar.gz | head -n1)"

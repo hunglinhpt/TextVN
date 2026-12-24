@@ -9,6 +9,7 @@
 #   de = xfce-x11      Xvfb + xfwm4 (WM của Xfce) + IBus + Mousepad (GTK3, editor của Xfce)
 #   de = sway-wayland  Sway headless (wlroots) + Fcitx5 qua input-method-v2 + Mousepad Wayland gốc
 #   de = xfce-x11-fcitx5  Xvfb + xfwm4 + Fcitx5 (module GTK `fcitx`) + Mousepad — Fcitx5 gõ thật (SF-11)
+#   de = chat-x11-ibus, chat-x11-fcitx5  Xvfb + xfwm4 + ô chat trong Chrome, Edge, Firefox (E219, E227, E232)
 #   de = gnome-x11     Xvfb + GNOME Shell thật (software GL, fallback openbox) + IBus + gedit — COMPAT-3
 #   de = gnome-wayland mutter --headless (backend headless) + IBus (text-input-v3) + gedit native
 #                      Wayland, phím qua wtype, đọc kết quả qua Ctrl+S + đọc file — HY-GNOME-WL
@@ -27,7 +28,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-DE="${1:?cần môi trường: xfce-x11 | xfce-x11-fcitx5 | sway-wayland | gnome-x11 | gnome-wayland | kde-plasma-x11 | kde-plasma-wayland}"
+DE="${1:?cần môi trường: xfce-x11 | xfce-x11-fcitx5 | chat-x11-ibus | chat-x11-fcitx5 | sway-wayland | gnome-x11 | gnome-wayland | kde-plasma-x11 | kde-plasma-wayland}"
 TARBALL="$(realpath "${2:?cần đường dẫn tarball TextVN-*-linux-*.tar.gz}")"
 CASES_FILE="$ROOT/tools/e2e/typing-cases.txt"
 
@@ -666,6 +667,125 @@ case "$DE" in
         dbus-run-session -- bash -c xfce_fcitx5_session || fail "gõ thật Fcitx5 trong Xfce/X11 không đạt"
         say "✅ PASS (Xvfb + xfwm4 + Fcitx5 + Mousepad)"
         ;;
+    chat-x11-ibus | chat-x11-fcitx5)
+        # E219/E227/E232 trên Linux: ô chat trong Chrome, Edge, Firefox thật. Gõ chữ cuối, KHÔNG dấu cách, bấm Enter một
+        # lần thì tin phải đi, đủ chữ; gõ tiếp ngay thì tin sau không mất chữ đầu. Trang dùng chung với Windows (G22).
+        for tool in Xvfb xfwm4 xdotool; do
+            command -v "$tool" >/dev/null 2>&1 || fail "thiếu $tool"
+        done
+        export DISPLAY=:99 ROOT
+        Xvfb :99 -screen 0 1280x800x24 -nolisten tcp >"$T/xvfb.log" 2>&1 &
+        XVFB_PID=$!
+        for _ in $(seq 1 50); do xdotool getdisplaygeometry >/dev/null 2>&1 && break; sleep 0.1; done
+        xdotool getdisplaygeometry >/dev/null 2>&1 || { cat "$T/xvfb.log"; fail "Xvfb không lên"; }
+
+        chat_title() { xdotool getwindowname "$1" 2>/dev/null || true; }
+        # Chờ tiêu đề trang chứa $2, tối đa $3 giây.
+        chat_wait() {
+            local i
+            for i in $(seq 1 $(($3 * 10))); do [[ "$(chat_title "$1")" == *"$2"* ]] && return 0; sleep 0.1; done
+            return 1
+        }
+        chat_reset() {
+            xdotool key --clearmodifiers F5
+            sleep 0.7
+            chat_wait "$1" "sent=0 []" 15 || { echo "FAIL  trang không tải lại: $(chat_title "$1")"; return 1; }
+            xdotool mousemove --window "$1" 300 200 click 1
+            sleep 0.4
+        }
+        chat_app() {
+            local name="$1" page="$2" win="" rc=0 url="file://$ROOT/installer/windows/tests/chat-page.html" pid
+            [[ "$page" == refocus ]] && url="$url#refocus"
+            if [[ "$name" == firefox ]]; then
+                firefox --no-remote --profile "$(mktemp -d -p "$T")" --new-window "$url" >"$T/$name.log" 2>&1 &
+            else
+                "$name" --user-data-dir="$(mktemp -d -p "$T")" --no-first-run --no-default-browser-check --no-sandbox \
+                    --disable-gpu --ozone-platform=x11 --password-store=basic "$url" >"$T/$name.log" 2>&1 &
+            fi
+            pid=$!
+            for _ in $(seq 1 60); do
+                win="$(xdotool search --onlyvisible --name TVCHAT 2>/dev/null | head -n1 || true)"
+                [[ -n "$win" ]] && break
+                sleep 0.5
+            done
+            [[ -n "$win" ]] || { tail -n 15 "$T/$name.log"; echo "FAIL $name: không thấy trang"; return 1; }
+            xdotool windowactivate --sync "$win" >/dev/null 2>&1 || true
+            sleep 2
+            local i got
+            for i in 1 2 3 4 5 6; do
+                chat_reset "$win" || return 1
+                if [[ "$DE" == chat-x11-ibus ]]; then ibus engine textvn >/dev/null 2>&1 || true
+                else fcitx5-remote -s textvn >/dev/null 2>&1 || true; fi
+                xdotool type --delay 90 -- "dd"; xdotool key space; sleep 0.6
+                [[ "$(chat_title "$win")" == *"box=[đ]"* || "$(chat_title "$win")" == *"box=[Đ]"* ]] && break
+                sleep 1
+            done
+            echo "[e2e-desktop:$DE] $name $page sẵn sàng ở lần $i: $(chat_title "$win" | cut -c1-60)"
+            local pause want
+            for pause in enter space 0 20 60 120 300 0 20 60 120 300; do
+                chat_reset "$win" || return 1
+                xdotool type --delay 60 -- "chaof banj"
+                [[ "$pause" == space ]] && xdotool key space
+                xdotool key Return
+                want="sent=1 [chào bạn]"
+                if [[ "$pause" =~ ^[0-9]+$ ]]; then
+                    sleep "$(printf '0.%03d' "$pause")"
+                    xdotool type --delay 60 -- "ddi hocj"
+                    xdotool key Return
+                    want="sent=2 [chào bạn/Đi học]"
+                fi
+                if chat_wait "$win" "$want" 2; then
+                    echo "PASS  $name $page $pause"
+                else
+                    rc=1
+                    echo "FAIL  $name $page $pause → $(chat_title "$win" | cut -c1-600) (mong đợi $want)"
+                fi
+            done
+            kill "$pid" 2>/dev/null || true
+            wait "$pid" 2>/dev/null || true
+            sleep 1
+            return $rc
+        }
+        export -f chat_title chat_wait chat_reset chat_app
+
+        chat_session() {
+            set -euo pipefail
+            xfwm4 --compositor=off >"$T/wm.log" 2>&1 &
+            sleep 1
+            mkdir -p "$T/x"
+            tar -C "$T/x" -xzf "$TARBALL"
+            local pkg
+            pkg="$(echo "$T"/x/TextVN-*)"
+            "$pkg/install.sh" --no-restart >"$T/install.log" 2>&1 || { cat "$T/install.log"; echo "FAIL install.sh" >&2; return 1; }
+            set -a
+            # shellcheck disable=SC1091
+            . "$XDG_CONFIG_HOME/environment.d/60-textvn.conf"
+            set +a
+            if [[ "$DE" == chat-x11-ibus ]]; then
+                export GTK_IM_MODULE=ibus XMODIFIERS=@im=ibus QT_IM_MODULE=ibus
+                ibus-daemon --xim --panel=disable --config=default --cache=refresh --replace --single >"$T/ibus.log" 2>&1 &
+                wait_ibus_engine "$T/ibus.log" || return 1
+            else
+                # shellcheck disable=SC1091
+                . "$ROOT/scripts/lib/fcitx5-test-env.sh"
+                textvn_fcitx5_test_hotkeys "$XDG_CONFIG_HOME/fcitx5"
+                textvn_fcitx5_test_profile "$XDG_CONFIG_HOME/fcitx5/profile"
+                export GTK_IM_MODULE=fcitx XMODIFIERS=@im=fcitx QT_IM_MODULE=fcitx
+                fcitx5 --replace >"$T/fcitx5.log" 2>&1 &
+                sleep 3
+            fi
+            local rc=0 app page
+            for app in google-chrome microsoft-edge firefox; do
+                command -v "$app" >/dev/null 2>&1 || { echo "BỎ QUA $app: máy không có"; continue; }
+                for page in plain refocus; do chat_app "$app" "$page" || rc=1; done
+            done
+            drive_check || rc=1
+            return $rc
+        }
+        export -f chat_session
+        dbus-run-session -- bash -c chat_session || fail "gõ trong ô chat của trình duyệt không đạt"
+        say "✅ PASS (ô chat Chrome, Edge, Firefox)"
+        ;;
     gnome-x11)
         # COMPAT-3: GNOME X11 — Xvfb + GNOME Shell thật (software GL) nếu lên được, fallback
         # openbox (WM nhẹ) nếu shell headless không chạy; IBus + gedit (app GNOME thật).
@@ -1122,6 +1242,6 @@ case "$DE" in
         say "✅ PASS (Xvfb + kwin_x11 + Fcitx5 + editor: Kate neu nap duoc module, khong thi mousepad GTK3)"
         ;;
     *)
-        fail "môi trường lạ: $DE (hỗ trợ: xfce-x11, xfce-x11-fcitx5, sway-wayland, gnome-x11, gnome-wayland, kde-plasma-x11, kde-plasma-wayland)"
+        fail "môi trường lạ: $DE (hỗ trợ: xfce-x11, xfce-x11-fcitx5, chat-x11-ibus, chat-x11-fcitx5, sway-wayland, gnome-x11, gnome-wayland, kde-plasma-x11, kde-plasma-wayland)"
         ;;
 esac
