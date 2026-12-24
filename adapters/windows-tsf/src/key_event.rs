@@ -78,7 +78,7 @@ impl ITfKeyEventSink_Impl for KeySink_Impl {
         // E175 FIFO: phím mới (không phải modifier hoặc auto-repeat Enter) tới trước hạn timer 60 ms
         // thì xả ngay Enter đang chờ để chữ mới luôn đi SAU Enter.
         // E219: nhận phím ở đây, `OnKeyDown` xếp phím đó sau Enter.
-        if crate::replay::has_delayed_enter() && crate::replay::queues_behind_enter(vk, lparam.0) {
+        if crate::replay::must_queue(vk, lparam.0) {
             return Ok(true.into());
         }
         if !is_modifier_vk(vk) && !(vk == vkc::RETURN && (lparam.0 & (1 << 30)) != 0) {
@@ -192,6 +192,10 @@ impl ITfKeyEventSink_Impl for KeySink_Impl {
             return Ok(true.into());
         }
         trace_key(&self.shared, "down", vk, eaten_label(eaten));
+        // E232: Enter đi thẳng tới ô chat Chromium (từ cuối đã chốt) cũng làm ô bỏ rồi trả con trỏ.
+        if vk == vkc::RETURN && !eaten && self.shared.enter_just_now() && focus_is_chromium() {
+            crate::replay::note_enter();
+        }
         Ok(eaten.into())
     }
 

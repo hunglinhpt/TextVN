@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        what: [away]
+        what: [away, ff, edge]
     runs-on: windows-2025
     timeout-minutes: 30
     steps:
@@ -36,7 +36,7 @@ jobs:
             Get-Content (Join-Path $env:TEMP 'textvn-tsf-trace.log') | Select-String 'click away' | Out-Host
             exit $rc
           }
-          $ctl = if ($env:Y5 -eq 'ff') { ". .github\tmp-y5\control.ps1`n" } else { '' }
+          $ctl = if ($false) { ". .github\tmp-y5\control.ps1`n" } else { '' }
           $src = $src.Replace('$ownedTray = Start-Process', ". .github\tmp-y5\probe.ps1`n$ctl" + '$ownedTray = Start-Process')
           $a = $src.IndexOf('foreach ($a in $apps) {'); $b = $src.LastIndexOf("`n} finally {")
           if ($a -lt 0 -or $b -lt $a) { throw 'marker' }

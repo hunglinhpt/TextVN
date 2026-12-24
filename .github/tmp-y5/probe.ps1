@@ -13,7 +13,7 @@ function Open-Chat([string]$name, [string]$exe, [string]$hash) {
 }
 function Round-Chat($a, [string]$tag, [int]$d, [int]$wait, [bool]$verbose) {
     if ($env:TEXTVN_TSF_TRACE) { Add-Content $env:TEXTVN_TSF_TRACE "=== $tag" }
-    [TvKeys]::Type("chaof banj`n"); if ($d) { Start-Sleep -Milliseconds $d }; [TvKeys]::Type("ddi hocj`n")
+    [TvKeys]::Type("chaof banj$($script:tail)`n"); if ($d) { Start-Sleep -Milliseconds $d }; [TvKeys]::Type("ddi hocj`n")
     for ($i = 0; $i -lt $wait; $i++) { Start-Sleep -Milliseconds 100; if ([TvKeys]::Title($a.Main) -like 'TVCHAT sent=2 *') { break } }
     Start-Sleep -Milliseconds 200
     $t = [TvKeys]::Title($a.Main).Normalize([Text.NormalizationForm]::FormC)

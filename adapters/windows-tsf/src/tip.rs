@@ -358,7 +358,9 @@ impl ITfThreadMgrEventSink_Impl for Tip_Impl {
                 shared.leave_edit();
                 shared.dead_key_armed.set(false);
                 shared.reset_engine();
-                shared.note_focus_return(pdimnew.ok().map_or(0, |d| d.as_raw() as usize));
+                let doc = pdimnew.ok().map_or(0, |d| d.as_raw() as usize);
+                shared.focus_doc.set(Some(doc));
+                shared.note_focus_return(doc);
                 shared.pending_eaten_vk.set(None);
                 shared.deferred_replay.set(None);
             }

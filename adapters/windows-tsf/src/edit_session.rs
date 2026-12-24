@@ -147,6 +147,10 @@ pub struct TsfShared {
     pub font_px_cache: Cell<Option<(isize, i32, i32)>>,
     /// E227: ô (`ITfDocumentMgr`, chỉ so địa chỉ) nơi vừa bấm Enter; 0 = chưa có.
     pub enter_doc: Cell<usize>,
+    /// E227: cửa sổ và lúc bấm Enter đó (Firefox tạo `ITfDocumentMgr` mới mỗi lần con trỏ vào ô).
+    pub enter_at: Cell<(isize, u64)>,
+    /// E232: `ITfDocumentMgr` đang giữ con trỏ (0 = không ô nào); `None` = chưa biết.
+    pub focus_doc: Cell<Option<usize>>,
     /// E231: ô `Edit` và vị trí con trỏ lúc mở từ đang soạn (`click_away.rs`).
     pub edit_anchor: Cell<Option<crate::click_away::Anchor>>,
     pub click_watch: Cell<Option<textvn_win_ui::sys::ClickWatch>>,
@@ -185,6 +189,8 @@ impl TsfShared {
             field_cache: Cell::new(None),
             font_px_cache: Cell::new(None),
             enter_doc: Cell::new(0),
+            enter_at: Cell::new((0, 0)),
+            focus_doc: Cell::new(None),
             edit_anchor: Cell::new(None),
             click_watch: Cell::new(None),
             caret_watch: RefCell::new(None),
@@ -295,7 +301,10 @@ impl TsfShared {
     /// E227: con trỏ vừa vào ô `doc`. Đúng ô vừa bấm Enter và không phải do bấm chuột ⇒ báo session để giữ mốc đầu
     /// dòng (Zalo bỏ rồi trả con trỏ cho ô soạn sau mỗi tin). Gọi SAU `reset_engine` của lần đổi ô.
     pub fn note_focus_return(&self, doc: usize) {
-        if doc == 0 || doc != self.enter_doc.get() || textvn_win_ui::sys::mouse_down() {
+        if doc == 0 || textvn_win_ui::sys::mouse_down() {
+            return;
+        }
+        if doc != self.enter_doc.get() && !self.firefox_refocus() {
             return;
         }
         if let Ok(mut guard) = self.drive.try_borrow_mut() {
@@ -309,6 +318,25 @@ impl TsfShared {
             );
         }
         crate::trace::event(self.tid, format_args!("focus back to enter field"));
+    }
+
+    /// Phím đang xử lý là Enter trong một ô nhập chữ được phép gõ.
+    pub fn enter_just_now(&self) -> bool {
+        let (hwnd, at) = self.enter_at.get();
+        hwnd != 0 && self.now_ms().saturating_sub(at) < 50
+    }
+
+    /// E227: Firefox dựng `ITfDocumentMgr` mới mỗi lần con trỏ vào ô nên không so địa chỉ được. Coi là quay về ô cũ khi
+    /// vẫn cửa sổ đó và chỉ vừa bấm Enter; quá mốc này có thể là người dùng đã sang ô khác.
+    fn firefox_refocus(&self) -> bool {
+        const FIREFOX_REFOCUS_MS: u64 = 300;
+        let (hwnd, at) = self.enter_at.get();
+        // SAFETY: chỉ đọc HWND đang giữ bàn phím của luồng này.
+        let now = unsafe { GetFocus() };
+        hwnd != 0
+            && hwnd == now.0 as isize
+            && self.now_ms().saturating_sub(at) <= FIREFOX_REFOCUS_MS
+            && crate::cuas::class_name(now) == "mozillawindowclass"
     }
 
     /// E231: rời ô nhập ⇒ thôi nghe con trỏ của ô đó.
@@ -2092,6 +2120,9 @@ impl DriveKeySession {
                 // SAFETY: chỉ lấy địa chỉ của document manager để so ở `OnSetFocus`.
                 let doc = unsafe { self.ctx.GetDocumentMgr() };
                 shared.enter_doc.set(doc.map_or(0, |d| d.as_raw() as usize));
+                if allowed && !terminal {
+                    shared.enter_at.set((focus_hwnd, shared.now_ms()));
+                }
             }
             // E229: bảng `:` đã đóng mà session chưa biết (bấm chuột ra ngoài, phần mềm khác chiếm màn hình, ứng dụng
             // không cho biết con trỏ ở đâu) ⇒ Enter phải tới ứng dụng, không chọn emoji người dùng không nhìn thấy.
