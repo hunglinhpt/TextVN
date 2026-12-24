@@ -349,7 +349,7 @@ impl TsfShared {
         hwnd != 0
             && hwnd == now.0 as isize
             && self.now_ms().saturating_sub(at) <= FIREFOX_REFOCUS_MS
-            && crate::cuas::class_name(now) == "mozillawindowclass"
+            && crate::replay::is_firefox(now)
     }
 
     /// E231: rời ô nhập ⇒ thôi nghe con trỏ của ô đó.

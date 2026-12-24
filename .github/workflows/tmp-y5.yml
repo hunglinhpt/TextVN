@@ -6,15 +6,17 @@ on:
 permissions:
   contents: read
   actions: read
+env: { CARGO_NET_RETRY: "10", CARGO_HTTP_TIMEOUT: "60" }
 jobs:
   probe:
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { what: hold80, os: windows-2025 }
-          - { what: hold15, os: windows-2025 }
-          - { what: hold80, os: windows-2022 }
+          - { what: pm0, os: windows-2025 }
+          - { what: pm80, os: windows-2022 }
+          - { what: plain0, os: windows-2025 }
+          - { what: refocus0, os: windows-2022 }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
@@ -28,13 +30,16 @@ jobs:
           $zip = Get-ChildItem rel -Recurse -Filter 'TextVN-portable-*.zip' | Where-Object { $_.Name -notmatch 'arm64|x86' } | Select-Object -First 1
           if (-not $zip) { $zip = Get-ChildItem rel -Recurse -Filter 'TextVN-portable-*.zip' | Select-Object -First 1 }
           $dir = Join-Path $env:RUNNER_TEMP 'tv'; Expand-Archive $zip.FullName $dir
+          cargo build --release --locked -p textvn-win-tsf; if ($LASTEXITCODE) { exit 1 }; Copy-Item target\release\textvn_win_tsf.dll (Join-Path $dir 'textvn-tsf.dll') -Force
           $t = 'installer\windows\tests\test-typing.ps1'
           $src = (Get-Content $t -Raw -Encoding UTF8) -replace "`r`n", "`n"
           $a = $src.IndexOf('foreach ($a in $apps) {'); $b = $src.IndexOf('# CH-TSF (E219, E170, E175)')
           if ($a -lt 0 -or $b -lt $a) { throw 'marker' }
           $src = $src.Substring(0, $a) + $src.Substring($b)
-          $cases = switch ($env:Y5) {
-            default { (@("'pm/enter'") * 10 + @("'pm/multi'") * 6 + @("'pm/next'") * 2) -join ', ' }
+          $cases = switch -Wildcard ($env:Y5) {
+            'pm*' { "'pm/enter', 'pm/next', 'pm/multi', 'pm/burst', 'pm/nextburst', 'pm/multiburst', 'pm/enter', 'pm/next', 'pm/multi', 'pm/enter', 'pm/next', 'pm/multi', 'pm/enter', 'pm/next', 'pm/multi', 'pm/enter', 'pm/enter', 'pm/nextburst', 'pm/burst', 'pm/space'" }
+            'plain*' { "'plain/enter', 'plain/burst', 'plain/space', 'plain/panel', 'plain/shift', 'plain2/multi', 'plain2/multiburst', 'plain2/next', 'plain2/nextburst', 'ck/enter', 'ck/burst', 'ck/multi', 'ck/next', 'ck/nextburst', 'ck/next', 'plain2/nextburst', 'ck/multi'" }
+            'refocus*' { "'refocus/next200', 'refocus/next600', 'refocus/next200', 'refocus/next200', 'refocus/next600', 'refocus/next200', 'refocus/next200', 'refocus/next200', 'refocus/next200', 'refocus/next200', 'pm/enter', 'pm/enter', 'pm/enter', 'pm/enter', 'pm/enter'" }
           }
           $p = (Resolve-Path 'installer\windows\tests\chat-editors-diag.html').Path
           $h = [IO.File]::ReadAllText($p)
@@ -49,9 +54,10 @@ jobs:
           if ($n -notlike '*handleKeyDown*') { throw 'html' }
           [IO.File]::WriteAllText($p, $n)
           $ms = $env:Y5 -replace '\D', ''
+          if ($ms -ne '0') {
           $m = $src.Replace("[TvKeys]::Tap(0x0D)", "[TvKeys]::Hold(0x0D, $ms)").Replace("if (c == '\n') { Tap(0x0D); continue; }", "if (c == '\n') { Hold(0x0D, $ms); continue; }").Replace("    public static void Down(ushort vk)", "    public static void Hold(ushort vk, int ms) { SendInput(1, new[] { Key(vk, false) }, Marshal.SizeOf(typeof(INPUT))); Thread.Sleep(ms); SendInput(1, new[] { Key(vk, true) }, Marshal.SizeOf(typeof(INPUT))); Thread.Sleep(40); }`n    public static void Down(ushort vk)")
           if ($m -notlike '*void Hold(*' -or $m -notlike '*Hold(0x0D, *') { throw 'hold' }
-          $src = $m
+          $src = $m }
           $src = $src.Replace("'plain/enter', 'plain/burst', 'plain/space', 'plain/panel', 'plain/shift', 'refocus/next200', 'ck/next', 'pm/next', 'pm/multi')", "$cases)").Replace("`$_.Exe -and (Test-Path `$_.Exe) }", "`$_.Name -eq 'firefox' }")
           Set-Content $t $src -Encoding utf8
           powershell -NoProfile -ExecutionPolicy Bypass -File $t -Dir $dir

@@ -66,6 +66,10 @@ impl ITfKeyEventSink_Impl for KeySink_Impl {
         lparam: LPARAM,
     ) -> Result<BOOL> {
         let vk = wparam.0 as u32;
+        // E234: Enter do chính bộ gõ trả lại, đã xử lý xong từ lúc gõ.
+        if crate::replay::is_own_key(lparam.0) {
+            return Ok(false.into());
+        }
         if self.shared.pending_eaten_vk.get() == Some(vk)
             || self
                 .shared
@@ -127,6 +131,10 @@ impl ITfKeyEventSink_Impl for KeySink_Impl {
 
     fn OnKeyDown(&self, pic: Ref<'_, ITfContext>, wparam: WPARAM, lparam: LPARAM) -> Result<BOOL> {
         let vk = wparam.0 as u32;
+        if crate::replay::is_own_key(lparam.0) {
+            trace_key(&self.shared, "down", vk, "own");
+            return Ok(false.into());
+        }
         if self.shared.pending_eaten_vk.take() == Some(vk) {
             trace_key(&self.shared, "down", vk, "confirm");
             return Ok(true.into());
@@ -174,7 +182,9 @@ impl ITfKeyEventSink_Impl for KeySink_Impl {
                 trace_key(&self.shared, "down", vk, "async-end");
                 return Ok(false.into());
             }
-            let ok = if event.is_delayed() {
+            let ok = if event.is_late() {
+                guarded(|| crate::replay::post_own_key(event))
+            } else if event.is_delayed() {
                 guarded(|| crate::replay::schedule_delayed_enter(event))
             } else {
                 guarded(|| crate::replay::schedule(event))
@@ -439,6 +449,19 @@ fn chromium_enter_defer(
         return None;
     }
     let mods = active_modifiers();
+    // SAFETY: chỉ đọc HWND đang focus của thread này và trạng thái phím.
+    let (firefox, released) = unsafe {
+        (
+            crate::replay::is_firefox(GetFocus()),
+            GetAsyncKeyState(vk as i32) >= 0,
+        )
+    };
+    if firefox {
+        return crate::compose::firefox_enter_late(vk, mods, released)
+            .then(|| crate::replay::prepare(vk, lparam))
+            .flatten()
+            .map(crate::replay::DeferredReplay::late);
+    }
     match crate::compose::chromium_enter_mode(true, vk, mods, focus_is_chromium()) {
         crate::compose::ChromiumEnterMode::None => None,
         crate::compose::ChromiumEnterMode::Immediate => crate::replay::prepare(vk, lparam),

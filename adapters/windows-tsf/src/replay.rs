@@ -91,6 +91,7 @@ pub struct DeferredReplay {
     vk: u32,
     lparam: isize,
     delayed: bool,
+    late: bool,
 }
 
 impl DeferredReplay {
@@ -106,6 +107,44 @@ impl DeferredReplay {
     pub fn is_delayed(self) -> bool {
         self.delayed
     }
+
+    /// E234: Enter Firefox xử lý khi người dùng đã nhả phím.
+    pub fn late(mut self) -> Self {
+        self.late = true;
+        self
+    }
+
+    pub fn is_late(self) -> bool {
+        self.late
+    }
+}
+
+/// E234: đánh dấu phím bộ gõ đã xử lý rồi trả lại cho Firefox (bit 25–28 của `lParam` là bit dự trữ, bàn phím thật luôn
+/// để 0). Firefox đưa cả phím posted qua bộ gõ lần nữa, khác Chromium; không có dấu này thì phím bị xử lý hai lần.
+const OWN_KEY: isize = 1 << 25;
+
+#[must_use]
+pub fn is_own_key(lparam: isize) -> bool {
+    lparam & OWN_KEY != 0
+}
+
+pub(crate) fn is_firefox(hwnd: HWND) -> bool {
+    !hwnd.is_invalid() && crate::compose::is_firefox_window_class(&crate::cuas::class_name(hwnd))
+}
+
+/// E234: trả ngay một phím đã xử lý xong. Thông điệp posted đi trước mọi phím người dùng gõ sau đó. Không gửi kèm lần
+/// nhả: lần nhả thật còn trong hàng đợi, và lần nhả đứng trước ký tự xuống dòng chính là thứ làm Firefox xuống hai dòng.
+pub fn post_own_key(event: DeferredReplay) -> bool {
+    // SAFETY: cửa sổ đang focus của chính luồng này, lấy ở `prepare`.
+    unsafe {
+        PostMessageW(
+            Some(HWND(event.target as *mut _)),
+            WM_KEYDOWN,
+            WPARAM(event.vk as usize),
+            LPARAM(event.lparam | OWN_KEY),
+        )
+    }
+    .is_ok()
 }
 
 /// E175: dựng `lParam` cho `WM_KEYDOWN` bảo đảm bit 30 (previous key state) = 0 khi replay.
@@ -172,6 +211,7 @@ pub fn prepare(vk: u32, lparam: LPARAM) -> Option<DeferredReplay> {
         vk,
         lparam: lparam.0,
         delayed: false,
+        late: false,
     })
 }
 
@@ -717,6 +757,17 @@ mod tests {
         assert!(starts_hold(HOLD_MAX_MS - 1, Place::Nowhere));
         assert!(!starts_hold(HOLD_MAX_MS, Place::Nowhere));
         assert!(!starts_hold(0, Place::OtherField));
+    }
+
+    /// E234 — P: phím trả lại cho Firefox mang dấu riêng. N: phím từ bàn phím, kể cả Numpad, tự lặp, nhả. B: dấu không
+    /// đụng số lần lặp và mã quét.
+    #[test]
+    fn e234_dau_phim_cua_bo_go_pnb() {
+        for real in [0x001C_0001_isize, 0x011C_0001, 0x401C_0002, 0xC01C_0001] {
+            assert!(!is_own_key(real), "{real:#x}");
+            assert!(is_own_key(real | OWN_KEY));
+            assert_eq!((real | OWN_KEY) & 0x01FF_FFFF, real & 0x01FF_FFFF);
+        }
     }
 
     /// E175 P/N/B: chuẩn hoá bit `lParam` cho cặp `WM_KEYDOWN`/`WM_KEYUP` khi replay Enter.
