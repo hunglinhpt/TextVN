@@ -631,13 +631,17 @@ pub fn open_emoji_picker(shared: &Rc<TsfShared>, ctx: Option<&ITfContext>) {
     if let Ok(mut slot) = shared.emoji_ctx.try_borrow_mut() {
         *slot = ctx.cloned();
     }
+    let started = std::time::Instant::now();
     let items = shared
         .thread
         .try_borrow()
         .map(|t| t.engine.emoji_search("", 0, 120))
         .unwrap_or_default();
+    crate::trace::slow(shared.tid, "emoji-search", started);
     let anchor = caret_screen_anchor();
+    let started = std::time::Instant::now();
     shared.emoji_picker.show(anchor, items);
+    crate::trace::slow(shared.tid, "emoji-show", started);
 }
 
 /// P12: lấy tọa độ màn hình của caret (GetGUIThreadInfo + ClientToScreen), không cần edit session.

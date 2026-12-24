@@ -21,6 +21,14 @@ releases 0.2.96 and older keep their original technical format.*
 
 ## [Unreleased]
 
+### Sửa lỗi
+
+- Windows: lần đầu mở **Bảng Emoji** (Ctrl+Alt+E) hoặc danh sách gợi ý khi gõ `:` trong ứng dụng 32-bit không còn làm ứng dụng đứng hình. Trước đây phải chờ khoảng 0,5 đến 1,7 giây; nay bảng hiện ngay với các ô trống rồi emoji hiện dần. (E223, #458)
+
+### Fixed
+
+- Windows: the first time you open the **Emoji panel** (Ctrl+Alt+E), or the list shown when you type `:`, a 32-bit app no longer freezes. It used to take about 0.5 to 1.7 seconds; now the panel appears at once with empty cells and the emoji fill in. (E223, #458)
+
 ## [0.2.124] — 2026-12-24
 
 Linux: TextVN có gói cho máy RISC-V 64-bit. Trợ lý: bảng gợi ý không còn lúc hiện lúc không khi đang gõ câu dài. Windows: Ctrl + Alt + E mở Bảng Emoji cả trong Notepad cũ và Notepad++.
