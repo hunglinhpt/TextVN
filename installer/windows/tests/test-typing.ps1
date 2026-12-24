@@ -858,7 +858,7 @@ if (-not $Hook) {
 }
 
 # ---------------------------------------------------------------------------
-# EMO-TSF (E221): Bang Emoji trong ung dung (Ctrl+Alt+E) - mui ten + Enter chon emoji, khong xuong dong, chu truoc con du.
+# EMO-TSF (E221, E223 = lan mo dau o ung dung 32-bit): Bang Emoji trong ung dung (Ctrl+Alt+E) - mui ten + Enter chon emoji, khong xuong dong, chu truoc con du.
 if (-not $Hook) {
     foreach ($a in $apps) {
         Add-Content -Path $trace -Value "=== $($a.Name) EMO-TSF"

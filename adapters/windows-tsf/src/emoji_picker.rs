@@ -372,6 +372,7 @@ pub(crate) mod win {
         dpi_at_anchor, lazy_dwm_round_corners, lazy_dwrite_create_factory, window_dpi_safe,
     };
     use textvn_win_ui::tiles::TileCache;
+    use textvn_win_ui::warm;
 
     use windows::core::{w, PCWSTR};
     use windows::Win32::Foundation::{
@@ -483,6 +484,8 @@ pub(crate) mod win {
         hwnd: HWND,
         state: EmojiPickerState,
         d2d: Option<D2dResources>,
+        /// E223: đã thử tạo `d2d` (máy không có D2D thì vẽ GDI luôn, không thử lại).
+        d2d_tried: bool,
         on_click: Option<ClickCallback>,
         /// E210 (EMO-01): ô emoji đã dựng; ô thiếu dựng theo lát thời gian ở `TIMER_TILES`, không trong lần vẽ.
         tiles: RefCell<TileCache<Tile>>,
@@ -492,10 +495,25 @@ pub(crate) mod win {
 
     /// Hẹn giờ dựng ô emoji còn thiếu.
     const TIMER_TILES: usize = 0x7E1;
+    /// E223: hẹn giờ chờ phần vẽ nạp xong ở luồng riêng.
+    const TIMER_WARM: usize = 0x7E2;
     /// Mỗi lát dựng tối đa chừng này rồi trả luồng cho ứng dụng.
     const TILE_SLICE: Duration = Duration::from_millis(12);
 
     impl Inner {
+        /// E223: tạo tài nguyên vẽ khi thư viện đã nạp xong ở luồng riêng; `false` = còn phải chờ.
+        fn ensure_d2d(&mut self, grace: Duration) -> bool {
+            if self.d2d_tried {
+                return true;
+            }
+            if !warm::warm(grace) {
+                return false;
+            }
+            self.d2d_tried = true;
+            self.d2d = D2dResources::new();
+            true
+        }
+
         /// Ô còn thiếu của lần vẽ này (đang thấy trước, 1 trang dưới sau).
         fn missing_tiles(&self) -> Vec<TileKey> {
             let (visible, ahead) = self.state.tile_keys();
@@ -521,6 +539,7 @@ pub(crate) mod win {
                     hwnd: HWND::default(),
                     state: EmojiPickerState::default(),
                     d2d: None,
+                    d2d_tried: false,
                     on_click: None,
                     tiles: RefCell::new(TileCache::new(TILE_CACHE_BYTES)),
                     slice: SliceRenderer::default(),
@@ -557,7 +576,6 @@ pub(crate) mod win {
                 let raw = Rc::as_ptr(&self.inner) as isize;
                 if let Some(hwnd) = create_popup_window(raw) {
                     inner.hwnd = hwnd;
-                    inner.d2d = D2dResources::new();
                 } else {
                     return;
                 }
@@ -566,6 +584,11 @@ pub(crate) mod win {
             inner.state.set_items(items);
 
             let hwnd = inner.hwnd;
+            if !inner.ensure_d2d(warm::GRACE) {
+                unsafe {
+                    let _ = SetTimer(Some(hwnd), TIMER_WARM, warm::POLL_MS, None);
+                }
+            }
             let (ax, ay_top, ay_bot) = anchor.unwrap_or_else(|| {
                 let mut pt = POINT::default();
                 unsafe {
@@ -794,6 +817,19 @@ pub(crate) mod win {
                 }
                 LRESULT(0)
             }
+            WM_TIMER if wparam.0 == TIMER_WARM => {
+                let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *const RefCell<Inner>;
+                if !ptr.is_null() {
+                    if let Ok(mut inner) = (*ptr).try_borrow_mut() {
+                        // Bảng đã đóng thì thôi: lần mở sau tự kiểm lại.
+                        if !inner.state.visible || inner.ensure_d2d(Duration::ZERO) {
+                            let _ = KillTimer(Some(hwnd), TIMER_WARM);
+                            let _ = InvalidateRect(Some(hwnd), None, false);
+                        }
+                    }
+                }
+                LRESULT(0)
+            }
             WM_TIMER if wparam.0 == TIMER_TILES => {
                 let _ = KillTimer(Some(hwnd), TIMER_TILES);
                 let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *const RefCell<Inner>;
@@ -960,7 +996,7 @@ pub(crate) mod win {
             }
             inner.tiles.borrow_mut().clear();
         }
-        paint_gdi_fallback(hdc, &rc, dpi, &inner.state);
+        paint_gdi_fallback(hdc, &rc, dpi, &inner.state, !inner.d2d_tried);
     }
 
     /// Dựng một lát ô còn thiếu; `true` = có ô mới.
@@ -1211,6 +1247,7 @@ pub(crate) mod win {
         rc: &RECT,
         dpi: i32,
         state: &EmojiPickerState,
+        warming: bool,
     ) {
         let bg = CreateSolidBrush(COLORREF(0x0026_201E));
         FillRect(hdc, rc, bg);
@@ -1247,6 +1284,26 @@ pub(crate) mod win {
                     right: ((PAD_X + ((col + 1) as i32) * CELL_W) * dpi) / 96,
                     bottom: ((GRID_TOP + ((vis_row + 1) as i32) * CELL_H) * dpi) / 96,
                 };
+                // E223: đang nạp thư viện vẽ thì chỉ khung trống (như ô chưa dựng ở D2D) + nền ô đang chọn.
+                if warming {
+                    if idx == state.selected {
+                        let sel = CreateSolidBrush(COLORREF(0x0074_4928));
+                        FillRect(hdc, &cell, sel);
+                        let _ = DeleteObject(sel.into());
+                    }
+                    let (cx, cy) = ((cell.left + cell.right) / 2, (cell.top + cell.bottom) / 2);
+                    let r = 10 * dpi / 96;
+                    let hole = CreateSolidBrush(COLORREF(0x0031_2B29));
+                    let hole_rc = RECT {
+                        left: cx - r,
+                        top: cy - r,
+                        right: cx + r,
+                        bottom: cy + r,
+                    };
+                    FillRect(hdc, &hole_rc, hole);
+                    let _ = DeleteObject(hole.into());
+                    continue;
+                }
                 let mut u16s = to_utf16(&item.glyph);
                 let _ = DrawTextW(
                     hdc,
@@ -1262,8 +1319,15 @@ pub(crate) mod win {
             right: ((POPUP_WIDTH - PAD_X) * dpi) / 96,
             bottom: (34 * dpi) / 96,
         };
+        if warming {
+            let _ = SetTextColor(hdc, COLORREF(0x00B2_A29A));
+        }
         let mut q = to_utf16(if state.query.is_empty() {
-            crate::ui_strings_generated::EMOJI_SEARCH_IDLE_WIN
+            if warming {
+                crate::ui_strings_generated::EMOJI_SEARCH_HINT
+            } else {
+                crate::ui_strings_generated::EMOJI_SEARCH_IDLE_WIN
+            }
         } else {
             &state.query
         });
@@ -1316,7 +1380,7 @@ mod tests {
             (
                 "emoji_inline.rs",
                 include_str!("emoji_inline.rs"),
-                concat!("pub fn show(&self, view: &Inline", "EmojiView"),
+                concat!("fn show_at(hwnd: HWND, view: &Inline", "EmojiView"),
             ),
             (
                 "emoji_picker.rs",

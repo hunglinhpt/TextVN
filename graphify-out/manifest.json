@@ -720,9 +720,9 @@
     "semantic_hash": ""
   },
   "adapters/windows-tsf/src/edit_session.rs": {
-    "mtime": 1798023089.8553443,
-    "seen": 1798081343.2205424,
-    "ast_hash": "cb0f5c1673ec2bd563cafb838b1533ab",
+    "mtime": 1798092870.1418853,
+    "seen": 1798093582.8994207,
+    "ast_hash": "334f7c284eaa451efd0ee9382c9a15af",
     "semantic_hash": ""
   },
   "adapters/windows-tsf/src/guids.rs": {
@@ -762,9 +762,9 @@
     "semantic_hash": ""
   },
   "docs/specs/project-common-errors.md": {
-    "mtime": 1798048154.7877216,
-    "seen": 1798081343.288626,
-    "ast_hash": "0e8e9310fdbb271a9b6434f9cc1bd9ea",
+    "mtime": 1798092953.9896543,
+    "seen": 1798093582.9816499,
+    "ast_hash": "206bcc3105e3b5002e4d2990f9c9285c",
     "semantic_hash": ""
   },
   "docs/specs/uia-spike.md": {
@@ -984,9 +984,9 @@
     "semantic_hash": ""
   },
   "CHANGELOG.md": {
-    "mtime": 1798048167.204687,
-    "seen": 1798081343.2636232,
-    "ast_hash": "256986807580fbf4df01142b68afec45",
+    "mtime": 1798092953.9835558,
+    "seen": 1798093582.9520826,
+    "ast_hash": "c9f562a6170fe470d86ddca561299b53",
     "semantic_hash": ""
   },
   "CONTRIBUTING.md": {
@@ -1572,9 +1572,9 @@
     "semantic_hash": ""
   },
   "installer/windows/tests/test-typing.ps1": {
-    "mtime": 1798051079.1851046,
-    "seen": 1798081343.239623,
-    "ast_hash": "0b5a89015e871bceb14b95fa5599d408",
+    "mtime": 1798092953.9876654,
+    "seen": 1798093582.9214962,
+    "ast_hash": "1971ef9734de15c337d4244137b93be4",
     "semantic_hash": ""
   },
   "packaging/homebrew/textvn.rb": {
@@ -3348,9 +3348,9 @@
     "semantic_hash": ""
   },
   "adapters/windows-tsf/src/emoji_picker.rs": {
-    "mtime": 1797992589.1649418,
-    "seen": 1798001018.492213,
-    "ast_hash": "839fb6053f9d612d7b24c3296adea412",
+    "mtime": 1798092953.9805717,
+    "seen": 1798093582.8994207,
+    "ast_hash": "d5d38cfbe5719661a645db6c38c26616",
     "semantic_hash": ""
   },
   "core/src/post/emoji_catalog.rs": {
@@ -4062,9 +4062,9 @@
     "semantic_hash": ""
   },
   "docs/specs/regression-index.md": {
-    "mtime": 1798048174.7750883,
-    "seen": 1798081343.288626,
-    "ast_hash": "2303aaedfea2137661dd15e4f9a79032",
+    "mtime": 1798092975.509027,
+    "seen": 1798093582.9816499,
+    "ast_hash": "1cad7aa8574f2f5a1294eefa2d769f99",
     "semantic_hash": ""
   },
   "tools/e2e/typing-cases.txt": {
@@ -5370,9 +5370,9 @@
     "semantic_hash": ""
   },
   "adapters/windows-tsf/src/emoji_inline.rs": {
-    "mtime": 1797991712.4574902,
-    "seen": 1798001018.492213,
-    "ast_hash": "dd7b9a2954fb3635adb73ef021f2ecc2",
+    "mtime": 1798092870.13832,
+    "seen": 1798093582.8994207,
+    "ast_hash": "de82394738ecbe820c137fb78bd4ddfa",
     "semantic_hash": ""
   },
   "coordination/changes/EMOJI-6bcd.md": {
@@ -6150,9 +6150,9 @@
     "semantic_hash": ""
   },
   "adapters/windows-ui/src/lib.rs": {
-    "mtime": 1797991562.6723228,
-    "seen": 1798001018.492213,
-    "ast_hash": "d0dbcef8a1bd097f939eb37afae4afdf",
+    "mtime": 1798092858.9419112,
+    "seen": 1798093582.9014149,
+    "ast_hash": "edf2db0c2ea429dcfff0af226d0a87c2",
     "semantic_hash": ""
   },
   "adapters/windows-ui/src/render.rs": {
@@ -6297,6 +6297,12 @@
     "mtime": 1798015372.9579961,
     "seen": 1798081343.2896402,
     "ast_hash": "05cea954b548950eb9f27afde7f37d41",
+    "semantic_hash": ""
+  },
+  "adapters/windows-ui/src/warm.rs": {
+    "mtime": 1798093313.2080648,
+    "seen": 1798093582.9014149,
+    "ast_hash": "22c3d687b94f302c7b26574ab790ce3d",
     "semantic_hash": ""
   }
 }

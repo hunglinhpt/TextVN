@@ -143,16 +143,14 @@ mod imp {
     };
     use std::cell::{Cell, RefCell};
     use std::sync::atomic::{AtomicBool, Ordering};
+    use std::time::Duration;
+    use textvn_win_ui::warm;
     use windows::core::w;
     use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
-    use windows::Win32::Graphics::Direct2D::Common::{
-        D2D1_ALPHA_MODE_PREMULTIPLIED, D2D1_COLOR_F, D2D1_PIXEL_FORMAT, D2D_RECT_F,
-    };
+    use windows::Win32::Graphics::Direct2D::Common::{D2D1_COLOR_F, D2D_RECT_F};
     use windows::Win32::Graphics::Direct2D::{
-        ID2D1DCRenderTarget, ID2D1Factory, D2D1_DRAW_TEXT_OPTIONS_CLIP,
-        D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT, D2D1_FEATURE_LEVEL_DEFAULT,
-        D2D1_RENDER_TARGET_PROPERTIES, D2D1_RENDER_TARGET_TYPE_DEFAULT,
-        D2D1_RENDER_TARGET_USAGE_NONE, D2D1_ROUNDED_RECT,
+        ID2D1DCRenderTarget, D2D1_DRAW_TEXT_OPTIONS_CLIP, D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT,
+        D2D1_ROUNDED_RECT,
     };
     use windows::Win32::Graphics::DirectWrite::{
         IDWriteFactory, IDWriteTextFormat, DWRITE_FONT_STRETCH_NORMAL, DWRITE_FONT_STYLE_NORMAL,
@@ -160,7 +158,6 @@ mod imp {
         DWRITE_PARAGRAPH_ALIGNMENT_CENTER, DWRITE_TEXT_ALIGNMENT_CENTER,
         DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_TEXT_METRICS, DWRITE_WORD_WRAPPING_NO_WRAP,
     };
-    use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM;
     use windows::Win32::Graphics::Gdi::{
         BeginPaint, CreateFontW, CreateSolidBrush, DeleteObject, DrawTextW, EndPaint, FillRect,
         GetMonitorInfoW, GetSysColorBrush, InvalidateRect, MonitorFromPoint, SelectObject,
@@ -179,6 +176,8 @@ mod imp {
 
     pub const INLINE_CLASS: windows::core::PCWSTR = w!("TextVNInlineEmojiWnd");
     const TIMER_WATCHDOG: usize = 0x6E69; // 'in'
+    /// E223: chờ thư viện vẽ nạp xong rồi đo và vẽ lại.
+    const TIMER_WARM: usize = 0x6E6A;
     const WATCHDOG_MS: u32 = 500; // hygiene-session: os (watchdog Win32 doi app foreground — TSF khong bao doi app)
 
     /// Callback click chọn mục — adapter đăng ký từ tip.rs (giữ Weak<TsfShared>). Trả `true` khi sự
@@ -278,6 +277,21 @@ mod imp {
                 LRESULT(0)
             }
             WM_MOUSEACTIVATE => LRESULT(MA_NOACTIVATE as isize),
+            WM_TIMER if wparam.0 == TIMER_WARM => {
+                if warm::warm(Duration::ZERO) {
+                    unsafe {
+                        let _ = KillTimer(Some(hwnd), TIMER_WARM);
+                    }
+                    let shown = SHOWN.with(|c| {
+                        let s = c.try_borrow().ok()?;
+                        s.as_ref().map(|s| (s.view.clone(), s.anchor))
+                    });
+                    if let Some((view, anchor)) = shown {
+                        show_at(hwnd, &view, anchor);
+                    }
+                }
+                LRESULT(0)
+            }
             WM_TIMER => {
                 if wparam.0 == TIMER_WATCHDOG {
                     // Đổi app foreground ⇒ ẩn (giống overlay).
@@ -309,6 +323,7 @@ mod imp {
         });
         unsafe {
             let _ = KillTimer(Some(hwnd), TIMER_WATCHDOG);
+            let _ = KillTimer(Some(hwnd), TIMER_WARM);
             let _ = ShowWindow(hwnd, SW_HIDE);
         }
     }
@@ -321,22 +336,14 @@ mod imp {
         ui_fmt: IDWriteTextFormat,
     }
 
+    /// `None` = máy không có D2D, hoặc thư viện vẽ còn đang nạp ở luồng riêng (E223: không nạp trên luồng gõ).
     fn with_inline_d2d<R>(f: impl FnOnce(&InlineD2d) -> R) -> Option<R> {
+        if !warm::warm(Duration::ZERO) {
+            return None;
+        }
         INLINE_D2D.with(|cell| {
             let init = cell.get_or_init(|| unsafe {
-                let d2d: ID2D1Factory = textvn_win_ui::sys::lazy_d2d1_create_factory()?;
-                let props = D2D1_RENDER_TARGET_PROPERTIES {
-                    r#type: D2D1_RENDER_TARGET_TYPE_DEFAULT,
-                    pixelFormat: D2D1_PIXEL_FORMAT {
-                        format: DXGI_FORMAT_B8G8R8A8_UNORM,
-                        alphaMode: D2D1_ALPHA_MODE_PREMULTIPLIED,
-                    },
-                    dpiX: 96.0,
-                    dpiY: 96.0,
-                    usage: D2D1_RENDER_TARGET_USAGE_NONE,
-                    minLevel: D2D1_FEATURE_LEVEL_DEFAULT,
-                };
-                let rt = d2d.CreateDCRenderTarget(&props).ok()?;
+                let rt = textvn_win_ui::render::software_dc_target()?;
                 let dwrite: IDWriteFactory = textvn_win_ui::sys::lazy_dwrite_create_factory()?;
                 let mk_fmt = |face: &str,
                               size: f32,
@@ -601,6 +608,58 @@ mod imp {
         }
     }
 
+    /// Đo chữ, đặt kích thước và hiện bảng.
+    fn show_at(hwnd: HWND, view: &InlineEmojiView, anchor: (i32, i32, i32, i32)) {
+        let dpi = textvn_win_ui::sys::dpi_at_anchor(hwnd, anchor.0, anchor.3);
+        let widths: Vec<i32> = (0..view.items.len())
+            .map(|i| measure_label(&view.label(i)))
+            .collect();
+        let (w_dip, h_dip) = list_size(&widths);
+        // WS_BORDER: thêm 1 px mỗi cạnh để vùng client đúng kích thước DIP.
+        let (w_px, h_px) = (scale(w_dip, dpi) + 2, scale(h_dip, dpi) + 2);
+        let visible = unsafe { IsWindowVisible(hwnd).as_bool() };
+        let prev = SHOWN.with(|c| {
+            c.try_borrow()
+                .ok()
+                .and_then(|s| s.as_ref().map(|v| (v.anchor, v.owner)))
+        });
+        let (anchor, owner) = match prev {
+            Some((a, owner)) if visible && a.1 == anchor.1 => (a, owner),
+            _ => (anchor, unsafe { GetForegroundWindow() }.0 as isize),
+        };
+        let work = work_area(anchor.0 + (anchor.2 - anchor.0) / 2, anchor.1);
+        let (x, y) = place(anchor, w_px, h_px, work);
+        SHOWN.with(|c| {
+            if let Ok(mut slot) = c.try_borrow_mut() {
+                *slot = Some(Shown {
+                    view: view.clone(),
+                    w_dip,
+                    dpi,
+                    anchor,
+                    owner,
+                });
+            }
+        });
+        unsafe {
+            let _ = SetWindowPos(
+                hwnd,
+                Some(HWND_TOPMOST),
+                x,
+                y,
+                w_px,
+                h_px,
+                SWP_NOACTIVATE | SWP_SHOWWINDOW,
+            );
+            let _ = InvalidateRect(Some(hwnd), None, false);
+            if !warm::warm(Duration::ZERO) {
+                let _ = SetTimer(Some(hwnd), TIMER_WARM, warm::POLL_MS, None);
+            }
+            if !visible {
+                let _ = SetTimer(Some(hwnd), TIMER_WATCHDOG, WATCHDOG_MS, None);
+            }
+        }
+    }
+
     /// Panel inline của MỘT thread UI.
     pub struct InlineEmojiPopup {
         hwnd: Cell<HWND>,
@@ -668,51 +727,11 @@ mod imp {
             if hwnd.0.is_null() {
                 return;
             }
-            let dpi = textvn_win_ui::sys::dpi_at_anchor(hwnd, anchor.0, anchor.3);
-            let widths: Vec<i32> = (0..view.items.len())
-                .map(|i| measure_label(&view.label(i)))
-                .collect();
-            let (w_dip, h_dip) = list_size(&widths);
-            // WS_BORDER: thêm 1 px mỗi cạnh để vùng client đúng kích thước DIP.
-            let (w_px, h_px) = (scale(w_dip, dpi) + 2, scale(h_dip, dpi) + 2);
-            let visible = unsafe { IsWindowVisible(hwnd).as_bool() };
-            let prev = SHOWN.with(|c| {
-                c.try_borrow()
-                    .ok()
-                    .and_then(|s| s.as_ref().map(|v| (v.anchor, v.owner)))
-            });
-            let (anchor, owner) = match prev {
-                Some((a, owner)) if visible && a.1 == anchor.1 => (a, owner),
-                _ => (anchor, unsafe { GetForegroundWindow() }.0 as isize),
-            };
-            let work = work_area(anchor.0 + (anchor.2 - anchor.0) / 2, anchor.1);
-            let (x, y) = place(anchor, w_px, h_px, work);
-            SHOWN.with(|c| {
-                if let Ok(mut slot) = c.try_borrow_mut() {
-                    *slot = Some(Shown {
-                        view: view.clone(),
-                        w_dip,
-                        dpi,
-                        anchor,
-                        owner,
-                    });
-                }
-            });
-            unsafe {
-                let _ = SetWindowPos(
-                    hwnd,
-                    Some(HWND_TOPMOST),
-                    x,
-                    y,
-                    w_px,
-                    h_px,
-                    SWP_NOACTIVATE | SWP_SHOWWINDOW,
-                );
-                let _ = InvalidateRect(Some(hwnd), None, false);
-                if !visible {
-                    let _ = SetTimer(Some(hwnd), TIMER_WATCHDOG, WATCHDOG_MS, None);
-                }
+            // Máy đã nóng: xong trong hạn chờ, đo chữ đúng ngay lần đầu.
+            if !self.is_visible() {
+                let _ = warm::warm(warm::GRACE);
             }
+            show_at(hwnd, view, anchor);
         }
 
         /// Ảnh tài liệu (`examples/doc_snapshot.rs`): cửa sổ đã tạo, nếu có.
@@ -731,6 +750,7 @@ mod imp {
             if !hwnd.0.is_null() && unsafe { IsWindow(Some(hwnd)).as_bool() } {
                 unsafe {
                     let _ = KillTimer(Some(hwnd), TIMER_WATCHDOG);
+                    let _ = KillTimer(Some(hwnd), TIMER_WARM);
                     let _ = ShowWindow(hwnd, SW_HIDE);
                 }
             }
