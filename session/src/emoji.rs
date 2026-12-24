@@ -413,6 +413,313 @@ impl EmojiPicker {
     }
 }
 
+// ---------- EMOJI-6a (P0-11): InlineEmoji — bảng gợi ý emoji inline khi gõ `:` ----------
+
+use textvn_core::keymap::vk;
+
+/// Rect màn hình `(left, top, right, bottom)`.
+pub type ScreenRect = (i32, i32, i32, i32);
+/// QA-108 (E154): caret đúng gần nhất — `(hwnd focus, rect, tuổi ms)`.
+pub type CachedAnchor = (isize, ScreenRect, u64);
+
+/// QA-108 (E154): nhớ caret đo được tối đa bao lâu để dùng lại khi ứng dụng tạm không trả vị trí.
+pub const ANCHOR_CACHE_MS: u64 = 15_000;
+
+/// QA-108 (E154): chọn chỗ neo bảng `:`. Chromium/WebView2 (Teams, Edge, Electron) hay trả
+/// "chưa có layout" khi gõ nhanh; trước đây khi đó bảng neo vào góc dưới-trái CẢ cửa sổ ứng dụng
+/// (với Teams là toàn vùng nội dung) nên hiện xa chỗ gõ. Thứ tự: caret vừa đo được → caret đúng
+/// gần nhất của CÙNG cửa sổ focus trong `ANCHOR_CACHE_MS` → không có (adapter ẩn bảng — thà không
+/// hiện còn hơn hiện sai chỗ). `cached = (hwnd focus, anchor, tuổi ms)`; `focus = 0` = không rõ.
+#[must_use]
+pub fn pick_anchor(
+    measured: Option<ScreenRect>,
+    cached: Option<CachedAnchor>,
+    focus: isize,
+) -> Option<ScreenRect> {
+    if measured.is_some() {
+        return measured;
+    }
+    match cached {
+        Some((hwnd, anchor, age_ms))
+            if focus != 0 && hwnd == focus && age_ms <= ANCHOR_CACHE_MS =>
+        {
+            Some(anchor)
+        }
+        _ => None,
+    }
+}
+
+/// Số dòng tối đa của bảng inline (khớp danh sách ứng viên native Linux 9 mục/trang), gồm dòng
+/// "Mở bảng emoji đầy đủ" cuối bảng (EMOJI-6f) ⇒ tối đa `INLINE_MAX - 1` emoji thật.
+pub const INLINE_MAX: usize = 9;
+
+/// EMOJI-6f: số emoji thật tối đa của bảng inline (chừa một dòng cho "Mở bảng emoji đầy đủ").
+pub const INLINE_EMOJI_MAX: usize = INLINE_MAX - 1;
+
+/// EMOJI-6f: glyph của dòng "Mở bảng emoji đầy đủ" (kính lúp 🔍). Trùng glyph với emoji 🔍 thật, nên dòng mở được nhận diện
+/// bằng SHORTCODE RỖNG ([`is_more_row`]), không bằng glyph.
+pub const INLINE_MORE_GLYPH: &str = "\u{1F50D}";
+
+/// EMOJI-6f: dòng "Mở bảng emoji đầy đủ" = mục có shortcode RỖNG — adapter vẽ nhãn
+/// `emoji_inline_more` thay cho `:shortcode:`. MỘT luật cho 3 OS (G22).
+#[must_use]
+pub fn is_more_row(_glyph: &str, shortcode: &str) -> bool {
+    shortcode.is_empty()
+}
+
+/// Kết quả xử lý một phím khi bảng inline đang hiện.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InlineKey {
+    /// Không phải phím của bảng — pipeline xử lý tiếp (phím đi thẳng app).
+    Pass,
+    /// Ăn phím (đã đổi `selected` hoặc đã ẩn bảng) — adapter không làm gì thêm.
+    Eat,
+    /// Ăn phím và CHẤP NHẬN mục đang chọn (đi đường `EmojiAccept{idx}` — EMOJI-2b).
+    Accept,
+}
+
+/// Kết quả `refresh` — có phát lệnh Show/Hide ra adapter không.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InlineRefresh {
+    /// Không đổi trạng thái hiển thị.
+    Same,
+    /// Chuyển sang HIỆN (danh sách trong `items`).
+    Show,
+    /// Chuyển sang ẨN.
+    Hide,
+}
+
+/// Máy trạng thái bảng gợi ý inline khi gõ `:` (MỘT nguồn cho 3 OS — G22).
+/// Adapter chỉ vẽ theo `items`/`selected` và gửi phím/EmojiAccept vào session.
+#[derive(Debug, Clone)]
+pub struct InlineEmoji {
+    enabled: bool,
+    visible: bool,
+    items: Vec<(&'static str, &'static str)>,
+    selected: usize,
+    navigated: bool,
+    query: String,
+    colon_pos: usize,
+    /// Vị trí `:` bị Esc dismiss — ở cùng `:` đó không hiện lại; `:` mới (vị trí khác) thì hết.
+    dismissed: Option<usize>,
+}
+
+impl InlineEmoji {
+    /// Bộ inline, bật/tắt theo `config.suggest.emoji_inline` (mặc định true).
+    #[must_use]
+    pub fn new(enabled: bool) -> Self {
+        Self {
+            enabled,
+            visible: false,
+            items: Vec::new(),
+            selected: 0,
+            navigated: false,
+            query: String::new(),
+            colon_pos: 0,
+            dismissed: None,
+        }
+    }
+
+    pub fn set_enabled(&mut self, on: bool) {
+        self.enabled = on;
+        if !on {
+            self.force_hide();
+        }
+    }
+
+    #[must_use]
+    pub fn visible(&self) -> bool {
+        self.visible
+    }
+    #[must_use]
+    pub fn items(&self) -> &[(&'static str, &'static str)] {
+        &self.items
+    }
+    #[must_use]
+    pub fn selected(&self) -> usize {
+        self.selected
+    }
+
+    /// EMOJI-6f: mục `idx` có phải dòng "Mở bảng emoji đầy đủ" không (gọi TRƯỚC `after_accept`).
+    #[must_use]
+    pub fn is_more(&self, idx: usize) -> bool {
+        self.items.get(idx).is_some_and(|(g, s)| is_more_row(g, s))
+    }
+
+    /// Ẩn vô điều kiện (focus out / reset / đổi VI) — không set dismissed.
+    pub fn force_hide(&mut self) {
+        self.visible = false;
+        self.items.clear();
+        self.selected = 0;
+        self.navigated = false;
+        self.query.clear();
+    }
+
+    /// Cập nhật sau MỖI sự kiện đổi văn bản. `picker` = `picker_query_range` + query của engine
+    /// (`None` = picker đóng: secure/terminal/math/khoảng trắng/`a:b`… — rào ở core).
+    /// `items` = `emoji_picker_suggestions(INLINE_MAX)` (đúng nguồn với bộ chọn lớn).
+    pub fn refresh(
+        &mut self,
+        picker: Option<(usize, &str)>,
+        items: Vec<(&'static str, &'static str)>,
+    ) -> InlineRefresh {
+        // Hiện khi picker mở, chưa dismiss đúng ':' đó, và có mục.
+        let (colon, q) = match picker {
+            Some((c, q)) => (c, q),
+            None => {
+                return if self.visible {
+                    self.force_hide();
+                    InlineRefresh::Hide
+                } else {
+                    InlineRefresh::Same
+                };
+            }
+        };
+        if !self.enabled || self.dismissed == Some(colon) || items.is_empty() {
+            return if self.visible {
+                self.force_hide();
+                InlineRefresh::Hide
+            } else {
+                InlineRefresh::Same
+            };
+        }
+        // EMOJI-6f: dòng cuối "Mở bảng emoji đầy đủ" — luôn có mặt khi bảng hiện, không nằm trong `items` của core.
+        let mut items = items;
+        items.truncate(INLINE_EMOJI_MAX);
+        items.push((INLINE_MORE_GLYPH, ""));
+        // Giữ mục đang chọn nếu glyph cũ còn trong danh sách mới (so theo glyph).
+        let old_glyph = self.items.get(self.selected).copied();
+        self.colon_pos = colon;
+        self.query = q.to_string();
+        self.items = items;
+        self.selected = old_glyph
+            .and_then(|g| self.items.iter().position(|it| *it == g))
+            .unwrap_or(0);
+        if self.selected >= self.items.len() {
+            self.selected = 0;
+        }
+        if self.visible {
+            InlineRefresh::Show // cập nhật lại (danh sách/selected có thể đổi)
+        } else {
+            self.visible = true;
+            InlineRefresh::Show
+        }
+    }
+
+    /// Xử lý phím khi bảng đang HIỆN. Trả `Accept` ⇒ pipeline đi đường `EmojiAccept{selected}`.
+    pub fn on_key(&mut self, vk_: u32) -> InlineKey {
+        if !self.visible {
+            return InlineKey::Pass;
+        }
+        match vk_ {
+            vk::UP => {
+                let n = self.items.len();
+                self.selected = if n == 0 {
+                    0
+                } else {
+                    (self.selected + n - 1) % n
+                };
+                self.navigated = true;
+                InlineKey::Eat
+            }
+            vk::DOWN => {
+                let n = self.items.len();
+                self.selected = if n == 0 { 0 } else { (self.selected + 1) % n };
+                self.navigated = true;
+                InlineKey::Eat
+            }
+            vk::ESCAPE => {
+                self.dismissed = Some(self.colon_pos);
+                self.force_hide();
+                InlineKey::Eat
+            }
+            vk::RETURN => {
+                // REVIEW-6a CHAN-2: Enter chỉ chấp nhận khi ĐÃ điều hướng (↑/↓) — chat 'hay qua :D'
+                // + Enter phải gửi tin (xuống dòng), không chèn emoji.
+                if self.navigated {
+                    InlineKey::Accept
+                } else {
+                    self.force_hide();
+                    InlineKey::Pass
+                }
+            }
+            vk::TAB => {
+                // Tab chấp nhận khi có query hoặc đã điều hướng.
+                if !self.query.is_empty() || self.navigated {
+                    InlineKey::Accept
+                } else {
+                    self.force_hide();
+                    InlineKey::Pass
+                }
+            }
+            _ => InlineKey::Pass, // ←/→/phím chữ… đi tiếp
+        }
+    }
+
+    /// Sau khi accept thành công: ẩn bảng, xoá trạng thái điều hướng.
+    pub fn after_accept(&mut self) {
+        self.force_hide();
+        self.dismissed = None;
+    }
+}
+
+#[cfg(test)]
+mod anchor_tests {
+    use super::{pick_anchor, ANCHOR_CACHE_MS};
+
+    /// QA-108 (E154) dương: đo được caret ⇒ dùng đúng caret đó, bỏ qua bản nhớ cũ (kể cả cùng cửa sổ).
+    #[test]
+    fn e154_duong_caret_do_duoc_luon_thang() {
+        let caret = (950, 440, 951, 470);
+        let old = (10, 300, 11, 330);
+        assert_eq!(pick_anchor(Some(caret), None, 0x10), Some(caret));
+        assert_eq!(
+            pick_anchor(Some(caret), Some((0x10, old, 0)), 0x10),
+            Some(caret)
+        );
+    }
+
+    /// QA-108 (E154) dương: Teams/WebView2 tạm báo "chưa có layout" ⇒ dùng caret đúng gần nhất của
+    /// CÙNG cửa sổ — không neo vào góc dưới-trái cả cửa sổ ứng dụng như trước.
+    #[test]
+    fn e154_duong_app_tam_khong_tra_caret_dung_caret_gan_nhat() {
+        let last = (950, 440, 951, 470);
+        assert_eq!(pick_anchor(None, Some((0x10, last, 120)), 0x10), Some(last));
+    }
+
+    /// QA-108 (E154) âm: không đo được và không có bản nhớ hợp lệ ⇒ KHÔNG hiện (thà không hiện còn
+    /// hơn hiện xa chỗ gõ): khác cửa sổ, không rõ cửa sổ, chưa từng đo.
+    #[test]
+    fn e154_am_khong_co_caret_tin_cay_thi_khong_hien() {
+        let last = (950, 440, 951, 470);
+        assert_eq!(pick_anchor(None, None, 0x10), None);
+        assert_eq!(
+            pick_anchor(None, Some((0x20, last, 10)), 0x10),
+            None,
+            "khác cửa sổ"
+        );
+        assert_eq!(
+            pick_anchor(None, Some((0, last, 10)), 0),
+            None,
+            "không rõ cửa sổ"
+        );
+    }
+
+    /// QA-108 (E154) biên: đúng hạn nhớ vẫn dùng, quá 1 ms là bỏ.
+    #[test]
+    fn e154_bien_han_nho_caret() {
+        let last = (950, 440, 951, 470);
+        assert_eq!(
+            pick_anchor(None, Some((0x10, last, ANCHOR_CACHE_MS)), 0x10),
+            Some(last)
+        );
+        assert_eq!(
+            pick_anchor(None, Some((0x10, last, ANCHOR_CACHE_MS + 1)), 0x10),
+            None
+        );
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -731,313 +1038,6 @@ mod tests {
             p.items()[0].glyph,
             "🚀",
             "MRU của engine (chung với :shortcode:)"
-        );
-    }
-}
-
-// ---------- EMOJI-6a (P0-11): InlineEmoji — bảng gợi ý emoji inline khi gõ `:` ----------
-
-use textvn_core::keymap::vk;
-
-/// Rect màn hình `(left, top, right, bottom)`.
-pub type ScreenRect = (i32, i32, i32, i32);
-/// QA-108 (E154): caret đúng gần nhất — `(hwnd focus, rect, tuổi ms)`.
-pub type CachedAnchor = (isize, ScreenRect, u64);
-
-/// QA-108 (E154): nhớ caret đo được tối đa bao lâu để dùng lại khi ứng dụng tạm không trả vị trí.
-pub const ANCHOR_CACHE_MS: u64 = 15_000;
-
-/// QA-108 (E154): chọn chỗ neo bảng `:`. Chromium/WebView2 (Teams, Edge, Electron) hay trả
-/// "chưa có layout" khi gõ nhanh; trước đây khi đó bảng neo vào góc dưới-trái CẢ cửa sổ ứng dụng
-/// (với Teams là toàn vùng nội dung) nên hiện xa chỗ gõ. Thứ tự: caret vừa đo được → caret đúng
-/// gần nhất của CÙNG cửa sổ focus trong `ANCHOR_CACHE_MS` → không có (adapter ẩn bảng — thà không
-/// hiện còn hơn hiện sai chỗ). `cached = (hwnd focus, anchor, tuổi ms)`; `focus = 0` = không rõ.
-#[must_use]
-pub fn pick_anchor(
-    measured: Option<ScreenRect>,
-    cached: Option<CachedAnchor>,
-    focus: isize,
-) -> Option<ScreenRect> {
-    if measured.is_some() {
-        return measured;
-    }
-    match cached {
-        Some((hwnd, anchor, age_ms))
-            if focus != 0 && hwnd == focus && age_ms <= ANCHOR_CACHE_MS =>
-        {
-            Some(anchor)
-        }
-        _ => None,
-    }
-}
-
-/// Số dòng tối đa của bảng inline (khớp danh sách ứng viên native Linux 9 mục/trang), gồm dòng
-/// "Mở bảng emoji đầy đủ" cuối bảng (EMOJI-6f) ⇒ tối đa `INLINE_MAX - 1` emoji thật.
-pub const INLINE_MAX: usize = 9;
-
-/// EMOJI-6f: số emoji thật tối đa của bảng inline (chừa một dòng cho "Mở bảng emoji đầy đủ").
-pub const INLINE_EMOJI_MAX: usize = INLINE_MAX - 1;
-
-/// EMOJI-6f: glyph của dòng "Mở bảng emoji đầy đủ" (kính lúp 🔍). Trùng glyph với emoji 🔍 thật, nên dòng mở được nhận diện
-/// bằng SHORTCODE RỖNG ([`is_more_row`]), không bằng glyph.
-pub const INLINE_MORE_GLYPH: &str = "\u{1F50D}";
-
-/// EMOJI-6f: dòng "Mở bảng emoji đầy đủ" = mục có shortcode RỖNG — adapter vẽ nhãn
-/// `emoji_inline_more` thay cho `:shortcode:`. MỘT luật cho 3 OS (G22).
-#[must_use]
-pub fn is_more_row(_glyph: &str, shortcode: &str) -> bool {
-    shortcode.is_empty()
-}
-
-/// Kết quả xử lý một phím khi bảng inline đang hiện.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum InlineKey {
-    /// Không phải phím của bảng — pipeline xử lý tiếp (phím đi thẳng app).
-    Pass,
-    /// Ăn phím (đã đổi `selected` hoặc đã ẩn bảng) — adapter không làm gì thêm.
-    Eat,
-    /// Ăn phím và CHẤP NHẬN mục đang chọn (đi đường `EmojiAccept{idx}` — EMOJI-2b).
-    Accept,
-}
-
-/// Kết quả `refresh` — có phát lệnh Show/Hide ra adapter không.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum InlineRefresh {
-    /// Không đổi trạng thái hiển thị.
-    Same,
-    /// Chuyển sang HIỆN (danh sách trong `items`).
-    Show,
-    /// Chuyển sang ẨN.
-    Hide,
-}
-
-/// Máy trạng thái bảng gợi ý inline khi gõ `:` (MỘT nguồn cho 3 OS — G22).
-/// Adapter chỉ vẽ theo `items`/`selected` và gửi phím/EmojiAccept vào session.
-#[derive(Debug, Clone)]
-pub struct InlineEmoji {
-    enabled: bool,
-    visible: bool,
-    items: Vec<(&'static str, &'static str)>,
-    selected: usize,
-    navigated: bool,
-    query: String,
-    colon_pos: usize,
-    /// Vị trí `:` bị Esc dismiss — ở cùng `:` đó không hiện lại; `:` mới (vị trí khác) thì hết.
-    dismissed: Option<usize>,
-}
-
-impl InlineEmoji {
-    /// Bộ inline, bật/tắt theo `config.suggest.emoji_inline` (mặc định true).
-    #[must_use]
-    pub fn new(enabled: bool) -> Self {
-        Self {
-            enabled,
-            visible: false,
-            items: Vec::new(),
-            selected: 0,
-            navigated: false,
-            query: String::new(),
-            colon_pos: 0,
-            dismissed: None,
-        }
-    }
-
-    pub fn set_enabled(&mut self, on: bool) {
-        self.enabled = on;
-        if !on {
-            self.force_hide();
-        }
-    }
-
-    #[must_use]
-    pub fn visible(&self) -> bool {
-        self.visible
-    }
-    #[must_use]
-    pub fn items(&self) -> &[(&'static str, &'static str)] {
-        &self.items
-    }
-    #[must_use]
-    pub fn selected(&self) -> usize {
-        self.selected
-    }
-
-    /// EMOJI-6f: mục `idx` có phải dòng "Mở bảng emoji đầy đủ" không (gọi TRƯỚC `after_accept`).
-    #[must_use]
-    pub fn is_more(&self, idx: usize) -> bool {
-        self.items.get(idx).is_some_and(|(g, s)| is_more_row(g, s))
-    }
-
-    /// Ẩn vô điều kiện (focus out / reset / đổi VI) — không set dismissed.
-    pub fn force_hide(&mut self) {
-        self.visible = false;
-        self.items.clear();
-        self.selected = 0;
-        self.navigated = false;
-        self.query.clear();
-    }
-
-    /// Cập nhật sau MỖI sự kiện đổi văn bản. `picker` = `picker_query_range` + query của engine
-    /// (`None` = picker đóng: secure/terminal/math/khoảng trắng/`a:b`… — rào ở core).
-    /// `items` = `emoji_picker_suggestions(INLINE_MAX)` (đúng nguồn với bộ chọn lớn).
-    pub fn refresh(
-        &mut self,
-        picker: Option<(usize, &str)>,
-        items: Vec<(&'static str, &'static str)>,
-    ) -> InlineRefresh {
-        // Hiện khi picker mở, chưa dismiss đúng ':' đó, và có mục.
-        let (colon, q) = match picker {
-            Some((c, q)) => (c, q),
-            None => {
-                return if self.visible {
-                    self.force_hide();
-                    InlineRefresh::Hide
-                } else {
-                    InlineRefresh::Same
-                };
-            }
-        };
-        if !self.enabled || self.dismissed == Some(colon) || items.is_empty() {
-            return if self.visible {
-                self.force_hide();
-                InlineRefresh::Hide
-            } else {
-                InlineRefresh::Same
-            };
-        }
-        // EMOJI-6f: dòng cuối "Mở bảng emoji đầy đủ" — luôn có mặt khi bảng hiện, không nằm trong `items` của core.
-        let mut items = items;
-        items.truncate(INLINE_EMOJI_MAX);
-        items.push((INLINE_MORE_GLYPH, ""));
-        // Giữ mục đang chọn nếu glyph cũ còn trong danh sách mới (so theo glyph).
-        let old_glyph = self.items.get(self.selected).copied();
-        self.colon_pos = colon;
-        self.query = q.to_string();
-        self.items = items;
-        self.selected = old_glyph
-            .and_then(|g| self.items.iter().position(|it| *it == g))
-            .unwrap_or(0);
-        if self.selected >= self.items.len() {
-            self.selected = 0;
-        }
-        if self.visible {
-            InlineRefresh::Show // cập nhật lại (danh sách/selected có thể đổi)
-        } else {
-            self.visible = true;
-            InlineRefresh::Show
-        }
-    }
-
-    /// Xử lý phím khi bảng đang HIỆN. Trả `Accept` ⇒ pipeline đi đường `EmojiAccept{selected}`.
-    pub fn on_key(&mut self, vk_: u32) -> InlineKey {
-        if !self.visible {
-            return InlineKey::Pass;
-        }
-        match vk_ {
-            vk::UP => {
-                let n = self.items.len();
-                self.selected = if n == 0 {
-                    0
-                } else {
-                    (self.selected + n - 1) % n
-                };
-                self.navigated = true;
-                InlineKey::Eat
-            }
-            vk::DOWN => {
-                let n = self.items.len();
-                self.selected = if n == 0 { 0 } else { (self.selected + 1) % n };
-                self.navigated = true;
-                InlineKey::Eat
-            }
-            vk::ESCAPE => {
-                self.dismissed = Some(self.colon_pos);
-                self.force_hide();
-                InlineKey::Eat
-            }
-            vk::RETURN => {
-                // REVIEW-6a CHAN-2: Enter chỉ chấp nhận khi ĐÃ điều hướng (↑/↓) — chat 'hay qua :D'
-                // + Enter phải gửi tin (xuống dòng), không chèn emoji.
-                if self.navigated {
-                    InlineKey::Accept
-                } else {
-                    self.force_hide();
-                    InlineKey::Pass
-                }
-            }
-            vk::TAB => {
-                // Tab chấp nhận khi có query hoặc đã điều hướng.
-                if !self.query.is_empty() || self.navigated {
-                    InlineKey::Accept
-                } else {
-                    self.force_hide();
-                    InlineKey::Pass
-                }
-            }
-            _ => InlineKey::Pass, // ←/→/phím chữ… đi tiếp
-        }
-    }
-
-    /// Sau khi accept thành công: ẩn bảng, xoá trạng thái điều hướng.
-    pub fn after_accept(&mut self) {
-        self.force_hide();
-        self.dismissed = None;
-    }
-}
-
-#[cfg(test)]
-mod anchor_tests {
-    use super::{pick_anchor, ANCHOR_CACHE_MS};
-
-    /// QA-108 (E154) dương: đo được caret ⇒ dùng đúng caret đó, bỏ qua bản nhớ cũ (kể cả cùng cửa sổ).
-    #[test]
-    fn e154_duong_caret_do_duoc_luon_thang() {
-        let caret = (950, 440, 951, 470);
-        let old = (10, 300, 11, 330);
-        assert_eq!(pick_anchor(Some(caret), None, 0x10), Some(caret));
-        assert_eq!(
-            pick_anchor(Some(caret), Some((0x10, old, 0)), 0x10),
-            Some(caret)
-        );
-    }
-
-    /// QA-108 (E154) dương: Teams/WebView2 tạm báo "chưa có layout" ⇒ dùng caret đúng gần nhất của
-    /// CÙNG cửa sổ — không neo vào góc dưới-trái cả cửa sổ ứng dụng như trước.
-    #[test]
-    fn e154_duong_app_tam_khong_tra_caret_dung_caret_gan_nhat() {
-        let last = (950, 440, 951, 470);
-        assert_eq!(pick_anchor(None, Some((0x10, last, 120)), 0x10), Some(last));
-    }
-
-    /// QA-108 (E154) âm: không đo được và không có bản nhớ hợp lệ ⇒ KHÔNG hiện (thà không hiện còn
-    /// hơn hiện xa chỗ gõ): khác cửa sổ, không rõ cửa sổ, chưa từng đo.
-    #[test]
-    fn e154_am_khong_co_caret_tin_cay_thi_khong_hien() {
-        let last = (950, 440, 951, 470);
-        assert_eq!(pick_anchor(None, None, 0x10), None);
-        assert_eq!(
-            pick_anchor(None, Some((0x20, last, 10)), 0x10),
-            None,
-            "khác cửa sổ"
-        );
-        assert_eq!(
-            pick_anchor(None, Some((0, last, 10)), 0),
-            None,
-            "không rõ cửa sổ"
-        );
-    }
-
-    /// QA-108 (E154) biên: đúng hạn nhớ vẫn dùng, quá 1 ms là bỏ.
-    #[test]
-    fn e154_bien_han_nho_caret() {
-        let last = (950, 440, 951, 470);
-        assert_eq!(
-            pick_anchor(None, Some((0x10, last, ANCHOR_CACHE_MS)), 0x10),
-            Some(last)
-        );
-        assert_eq!(
-            pick_anchor(None, Some((0x10, last, ANCHOR_CACHE_MS + 1)), 0x10),
-            None
         );
     }
 }
