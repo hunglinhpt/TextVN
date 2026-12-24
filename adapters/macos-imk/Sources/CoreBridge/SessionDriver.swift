@@ -129,7 +129,8 @@ public final class SessionDriver {
 
     /// E227: đối chiếu câu đang nhớ với chữ thật trước con trỏ; lệch thì session quên câu cũ.
     public func contextCheck(before: String, textAfter: Bool, nowMs: UInt64) -> [SessionCmd]? {
-        event(kind: UInt32(IME_SEV_CONTEXT_CHECK), nowMs: nowMs, arg: textAfter ? 1 : 0, text: before)
+        event(kind: UInt32(IME_SEV_CONTEXT_CHECK), nowMs: nowMs, text: before,
+              arg: textAfter ? 1 : 0)
     }
 
     /// Timer adapter cấp đã nhảy.
