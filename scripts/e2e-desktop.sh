@@ -693,27 +693,46 @@ case "$DE" in
             xdotool mousemove --window "$1" 300 200 click 1
             sleep 0.4
         }
+        # Đóng trình duyệt và mọi tiến trình con của nó, chờ cửa sổ mất hẳn: bài sau tìm cửa sổ theo tên trang nên một cửa
+        # sổ sót lại sẽ bị nhận nhầm là trình duyệt kế tiếp.
+        chat_close() {
+            local pid="$1" profile="$2"
+            kill "$pid" 2>/dev/null || true
+            pkill -f -- "$profile" 2>/dev/null || true
+            wait "$pid" 2>/dev/null || true
+            for _ in $(seq 1 100); do
+                xdotool search --onlyvisible --name TVCHAT >/dev/null 2>&1 || return 0
+                sleep 0.1
+            done
+            echo "cửa sổ trang chat chưa đóng sau 10 giây"
+        }
         chat_app() {
-            local name="$1" page="$2" win="" rc=0 url="file://$ROOT/installer/windows/tests/chat-page.html" pid
+            local name="$1" page="$2" win="" rc=0 url="file://$ROOT/installer/windows/tests/chat-page.html" pid profile try
             [[ "$page" == refocus ]] && url="$url#refocus"
-            if [[ "$name" == firefox ]]; then
-                firefox --no-remote --profile "$(mktemp -d -p "$T")" --new-window "$url" >"$T/$name.log" 2>&1 &
-            else
-                "$name" --user-data-dir="$(mktemp -d -p "$T")" --no-first-run --no-default-browser-check --no-sandbox \
-                    --disable-gpu --ozone-platform=x11 --password-store=basic "$url" >"$T/$name.log" 2>&1 &
-            fi
-            pid=$!
-            for _ in $(seq 1 60); do
-                win="$(xdotool search --onlyvisible --name TVCHAT 2>/dev/null | head -n1 || true)"
-                [[ -n "$win" ]] && break
-                sleep 0.5
+            # Lần đầu mở trên máy CI, trình duyệt có lúc mất hơn 30 giây mới hiện trang: đóng rồi mở lại một lần.
+            for try in 1 2; do
+                profile="$(mktemp -d -p "$T")"
+                if [[ "$name" == firefox ]]; then
+                    firefox --no-remote --profile "$profile" --new-window "$url" >"$T/$name.log" 2>&1 &
+                else
+                    "$name" --user-data-dir="$profile" --no-first-run --no-default-browser-check --no-sandbox \
+                        --disable-gpu --ozone-platform=x11 --password-store=basic "$url" >"$T/$name.log" 2>&1 &
+                fi
+                pid=$!
+                for _ in $(seq 1 90); do
+                    win="$(xdotool search --onlyvisible --name TVCHAT 2>/dev/null | head -n1 || true)"
+                    [[ -n "$win" ]] && break 2
+                    sleep 0.5
+                done
+                echo "[e2e-desktop:$DE] $name $page: chưa thấy trang ở lần mở $try"
+                chat_close "$pid" "$profile"
             done
             [[ -n "$win" ]] || { tail -n 15 "$T/$name.log"; echo "FAIL $name: không thấy trang"; return 1; }
             xdotool windowactivate --sync "$win" >/dev/null 2>&1 || true
             sleep 2
             local i got
             for i in 1 2 3 4 5 6; do
-                chat_reset "$win" || return 1
+                chat_reset "$win" || { chat_close "$pid" "$profile"; return 1; }
                 if [[ "$DE" == chat-x11-ibus ]]; then ibus engine textvn >/dev/null 2>&1 || true
                 else fcitx5-remote -s textvn >/dev/null 2>&1 || true; fi
                 xdotool type --delay 90 -- "dd"; xdotool key space; sleep 0.6
@@ -725,7 +744,7 @@ case "$DE" in
             # Trang refocus bỏ con trỏ 30 ms sau khi gửi: phím tới đúng lúc đó thì không ô nào nhận, với bàn phím nào cũng vậy.
             [[ "$page" == refocus ]] && pauses="enter space 60 120 300 60 120 300"
             for pause in $pauses; do
-                chat_reset "$win" || return 1
+                chat_reset "$win" || { chat_close "$pid" "$profile"; return 1; }
                 xdotool type --delay 60 -- "chaof banj"
                 [[ "$pause" == space ]] && xdotool key space
                 xdotool key Return
@@ -743,12 +762,11 @@ case "$DE" in
                     echo "FAIL  $name $page $pause → $(chat_title "$win" | cut -c1-600) (mong đợi $want)"
                 fi
             done
-            kill "$pid" 2>/dev/null || true
-            wait "$pid" 2>/dev/null || true
+            chat_close "$pid" "$profile"
             sleep 1
             return $rc
         }
-        export -f chat_title chat_wait chat_reset chat_app
+        export -f chat_title chat_wait chat_reset chat_close chat_app
 
         chat_session() {
             set -euo pipefail
