@@ -15,7 +15,7 @@ hay VNI như với UniKey. Ngoài ra TextVN còn tự nhận ra khi bạn gõ ti
 phím Tab, bắt lỗi chính tả và ngữ pháp ngay khi bạn ngừng tay, và chèn emoji khi bạn gõ dấu `:`.
 Mọi thứ chạy trên máy bạn. Không gửi gì lên mạng, không ghi lại chữ bạn gõ.
 
-Bản mới nhất: **[v0.2.124](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.124)** — Linux: có gói cho máy RISC-V 64-bit (Ubuntu 22.04 trở lên, Debian 13, openSUSE Tumbleweed), đủ IBus, Fcitx5 và cửa sổ cài đặt. Trợ lý: bảng gợi ý không còn lúc hiện lúc không khi đang gõ câu dài. Windows: Ctrl + Alt + E mở Bảng Emoji cả trong Notepad cũ và Notepad++.
+Bản mới nhất: **[v0.2.125](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.125)** — Windows: lần đầu mở Bảng Emoji hoặc danh sách gợi ý khi gõ `:` trong ứng dụng 32-bit, bảng hiện ngay và ứng dụng không còn đứng hình 0,5 đến 1,7 giây. macOS và Linux không đổi so với 0.2.124.
 
 ---
 
@@ -339,14 +339,14 @@ Hướng dẫn đầy đủ, kèm lệnh cho từng công cụ: [docs/enterprise
 ## Chất lượng đo được
 
 Mỗi bản phát hành được đo trên cùng một bộ câu kiểm thử. Bản nào làm tụt chỉ số thì không được phát
-hành. Ở bản 0.2.124: gợi ý giúp bớt **12,5 %** số phím (13,8 % với tiếng Việt, 9,9 % với tiếng Anh);
+hành. Ở bản 0.2.125: gợi ý giúp bớt **12,5 %** số phím (13,8 % với tiếng Việt, 9,9 % với tiếng Anh);
 **40,1 %** chữ mờ hiện ra là đúng; Trợ lý phát hiện **98,0 %** lỗi trong bộ lỗi mẫu và báo nhầm
 **0** câu đúng.
 
 <details>
 <summary>Bảng số liệu theo từng bản (sinh tự động bằng <code>cargo xtask quality-trend</code>)</summary>
 
-| KPI | 0.2.96 | 0.2.97 | 0.2.98 | 0.2.103 | 0.2.104 | 0.2.105 | 0.2.111 | 0.2.124 |
+| KPI | 0.2.96 | 0.2.97 | 0.2.98 | 0.2.103 | 0.2.104 | 0.2.105 | 0.2.111 | 0.2.125 |
 |---|---|---|---|---|---|---|---|---|
 | KSR tổng — % phím tiết kiệm / phím cơ sở (`rsi_saved_keys` / `rsi_baseline_keys`) | 7.3% | 7.3% · n/a (corpus đổi) | 7.3% · n/a (corpus đổi) | 7.3% · n/a (corpus đổi) | 12.5% ↑ | 12.5% · n/a (corpus đổi) | 12.5% · n/a (corpus đổi) | 12.5% → |
 | KSR tiếng Việt — % (`rsi_vi_saved` / `rsi_vi_baseline`) | 7.9% | 7.9% · n/a (corpus đổi) | 7.9% · n/a (corpus đổi) | 7.9% · n/a (corpus đổi) | 13.8% ↑ | 13.8% · n/a (corpus đổi) | 13.8% · n/a (corpus đổi) | 13.8% → |
@@ -356,7 +356,7 @@ hành. Ở bản 0.2.124: gợi ý giúp bớt **12,5 %** số phím (13,8 % v�
 | Chấp nhận gợi ý — đếm (Dream RSI `rsi_accepts`) | 395 | 395 · n/a (corpus đổi) | 395 · n/a (corpus đổi) | 395 · n/a (corpus đổi) | 549 ↑ | 549 · n/a (corpus đổi) | 549 · n/a (corpus đổi) | 549 → |
 | Trợ lý ngữ pháp — recall % (`assist_detected` / `assist_errors`) | 83.7% | 83.7% → | 83.7% → | 83.7% → | 98.0% ↑ | 98.0% → | 98.0% → | 98.0% → |
 | Trợ lý ngữ pháp — FP trên câu sạch (`assist_fp_hard`) | 0 | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → |
-| Mã lỗi đã sửa — đếm (`regression_codes`) | 231 | 256 ↑ | 263 ↑ | 284 ↑ | 289 ↑ | 293 ↑ | 315 ↑ | 369 ↑ |
+| Mã lỗi đã sửa — đếm (`regression_codes`) | 231 | 256 ↑ | 263 ↑ | 284 ↑ | 289 ↑ | 293 ↑ | 315 ↑ | 370 ↑ |
 | Nợ hồi quy — đếm (`regression_todo`) | 0 | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → |
 | Rò rỉ tập đánh giá — đếm (`eval_leak`) | 0 | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → |
 
@@ -364,7 +364,7 @@ Ghi chú: `↑` tốt hơn · `↓` xấu hơn · `→` ngang so với cột li�
 
 Lưu ý corpus: `eval_hash` khác giữa các bản liền nhau — các ô `n/a (corpus đổi)` không so được (corpus đánh giá mới = baseline mới cho Dream RSI).
 
-Ẩn 21 bản không khác biệt vượt trội (BIZ-4 — hàng % chênh < 1 điểm, hàng đếm chênh < 10%, FP/nợ/rò rỉ và corpus đánh giá không đổi; `cargo xtask quality-trend --all` để xem đủ): 0.2.99, 0.2.100, 0.2.101, 0.2.102, 0.2.106, 0.2.107, 0.2.108, 0.2.109, 0.2.110, 0.2.112, 0.2.113, 0.2.114, 0.2.115, 0.2.116, 0.2.117, 0.2.118, 0.2.119, 0.2.120, 0.2.121, 0.2.122, 0.2.123. Mũi tên so với cột hiện liền trước.
+Ẩn 22 bản không khác biệt vượt trội (BIZ-4 — hàng % chênh < 1 điểm, hàng đếm chênh < 10%, FP/nợ/rò rỉ và corpus đánh giá không đổi; `cargo xtask quality-trend --all` để xem đủ): 0.2.99, 0.2.100, 0.2.101, 0.2.102, 0.2.106, 0.2.107, 0.2.108, 0.2.109, 0.2.110, 0.2.112, 0.2.113, 0.2.114, 0.2.115, 0.2.116, 0.2.117, 0.2.118, 0.2.119, 0.2.120, 0.2.121, 0.2.122, 0.2.123, 0.2.124. Mũi tên so với cột hiện liền trước.
 
 </details>
 
@@ -388,6 +388,7 @@ Kết quả kiểm thử của từng bản: [build-release-report.md](docs/rele
 
 | Phiên bản | Có gì mới |
 |---|---|
+| [0.2.125](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.125) | Windows: lần đầu mở Bảng Emoji hoặc danh sách gợi ý khi gõ `:` trong ứng dụng 32-bit, bảng hiện ngay và ứng dụng không còn đứng hình 0,5 đến 1,7 giây. macOS và Linux không đổi so với 0.2.124. |
 | [0.2.124](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.124) | Linux: có gói cho máy RISC-V 64-bit (Ubuntu 22.04 trở lên, Debian 13, openSUSE Tumbleweed), đủ IBus, Fcitx5 và cửa sổ cài đặt. Trợ lý: bảng gợi ý không còn lúc hiện lúc không khi đang gõ câu dài. Windows: Ctrl + Alt + E mở Bảng Emoji cả trong Notepad cũ và Notepad++. |
 | [0.2.123](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.123) | Windows: bấm Enter một lần là gửi tin trong Teams, Zalo và trình duyệt; bảng gợi ý của Trợ lý hiện cả khi bạn dừng ngay sau chữ cuối, không còn tự tắt sớm; chọn gợi ý, Ctrl+Space và Ctrl+Z có tác dụng trong Notepad cũ và các ứng dụng cổ điển. |
 | [0.2.122](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.122) | Windows: bảng gợi ý của Trợ lý hiện lại trên máy không có quyền quản trị; Bảng Emoji mở, cuộn, chuyển nhóm không còn đứng hình và chọn được bằng bàn phím. |
@@ -490,7 +491,7 @@ whole phrases with the Tab key, flags spelling and grammar mistakes the moment y
 inserts emoji when you type a colon. Everything runs on your computer. Nothing is sent over the
 network and nothing you type is recorded.
 
-Latest release: **[v0.2.124](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.124)** — Linux: a package for 64-bit RISC-V machines (Ubuntu 22.04 or later, Debian 13, openSUSE Tumbleweed) with IBus, Fcitx5 and the settings window. Assistant: the panel no longer goes missing now and then in longer sentences. Windows: Ctrl + Alt + E opens the Emoji panel in classic Notepad and Notepad++ too.
+Latest release: **[v0.2.125](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.125)** — Windows: the first time you open the Emoji panel, or the list shown when you type `:`, in a 32-bit app, it appears at once and the app no longer freezes for 0.5 to 1.7 seconds. macOS and Linux are unchanged from 0.2.124.
 
 ---
 
@@ -831,14 +832,14 @@ Full guide with commands for each tool: [docs/enterprise-deployment.md](docs/ent
 ## Measured quality
 
 Every release is measured on the same set of test sentences, and a release that makes a number worse is
-not shipped. In 0.2.124: suggestions save **12.5%** of keystrokes (13.8% for Vietnamese, 9.9% for
+not shipped. In 0.2.125: suggestions save **12.5%** of keystrokes (13.8% for Vietnamese, 9.9% for
 English); **40.1%** of the ghost text shown is correct; the assistant catches **98.0%** of the sample
 mistakes and flags **0** correct sentences.
 
 <details>
 <summary>Per-release numbers (generated by <code>cargo xtask quality-trend</code>)</summary>
 
-| KPI | 0.2.96 | 0.2.97 | 0.2.98 | 0.2.103 | 0.2.104 | 0.2.105 | 0.2.111 | 0.2.124 |
+| KPI | 0.2.96 | 0.2.97 | 0.2.98 | 0.2.103 | 0.2.104 | 0.2.105 | 0.2.111 | 0.2.125 |
 |---|---|---|---|---|---|---|---|---|
 | Overall KSR — % keystrokes saved / baseline (`rsi_saved_keys` / `rsi_baseline_keys`) | 7.3% | 7.3% · n/a (corpus đổi) | 7.3% · n/a (corpus đổi) | 7.3% · n/a (corpus đổi) | 12.5% ↑ | 12.5% · n/a (corpus đổi) | 12.5% · n/a (corpus đổi) | 12.5% → |
 | Vietnamese KSR — % (`rsi_vi_saved` / `rsi_vi_baseline`) | 7.9% | 7.9% · n/a (corpus đổi) | 7.9% · n/a (corpus đổi) | 7.9% · n/a (corpus đổi) | 13.8% ↑ | 13.8% · n/a (corpus đổi) | 13.8% · n/a (corpus đổi) | 13.8% → |
@@ -848,7 +849,7 @@ mistakes and flags **0** correct sentences.
 | Suggestion accepts — count (Dream RSI `rsi_accepts`) | 395 | 395 · n/a (corpus đổi) | 395 · n/a (corpus đổi) | 395 · n/a (corpus đổi) | 549 ↑ | 549 · n/a (corpus đổi) | 549 · n/a (corpus đổi) | 549 → |
 | Grammar assistant — recall % (`assist_detected` / `assist_errors`) | 83.7% | 83.7% → | 83.7% → | 83.7% → | 98.0% ↑ | 98.0% → | 98.0% → | 98.0% → |
 | Grammar assistant — FP on clean sentences (`assist_fp_hard`) | 0 | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → |
-| Fixed error codes — count (`regression_codes`) | 231 | 256 ↑ | 263 ↑ | 284 ↑ | 289 ↑ | 293 ↑ | 315 ↑ | 369 ↑ |
+| Fixed error codes — count (`regression_codes`) | 231 | 256 ↑ | 263 ↑ | 284 ↑ | 289 ↑ | 293 ↑ | 315 ↑ | 370 ↑ |
 | Regression debt — count (`regression_todo`) | 0 | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → |
 | Eval-set leaks — count (`eval_leak`) | 0 | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → | 0 → |
 
@@ -856,7 +857,7 @@ Note: `↑` better · `↓` worse · `→` flat vs the previous column (percent 
 
 Corpus note: `eval_hash` differs between adjacent releases — cells marked `n/a (corpus đổi)` are not comparable (a new eval corpus means a new Dream RSI baseline).
 
-Hidden 21 releases without an outstanding difference (BIZ-4 — percent rows changed < 1 point, count rows < 10%, FP/debt/leaks and eval corpus unchanged; `cargo xtask quality-trend --all` shows every release): 0.2.99, 0.2.100, 0.2.101, 0.2.102, 0.2.106, 0.2.107, 0.2.108, 0.2.109, 0.2.110, 0.2.112, 0.2.113, 0.2.114, 0.2.115, 0.2.116, 0.2.117, 0.2.118, 0.2.119, 0.2.120, 0.2.121, 0.2.122, 0.2.123. Arrows compare with the previous shown column.
+Hidden 22 releases without an outstanding difference (BIZ-4 — percent rows changed < 1 point, count rows < 10%, FP/debt/leaks and eval corpus unchanged; `cargo xtask quality-trend --all` shows every release): 0.2.99, 0.2.100, 0.2.101, 0.2.102, 0.2.106, 0.2.107, 0.2.108, 0.2.109, 0.2.110, 0.2.112, 0.2.113, 0.2.114, 0.2.115, 0.2.116, 0.2.117, 0.2.118, 0.2.119, 0.2.120, 0.2.121, 0.2.122, 0.2.123, 0.2.124. Arrows compare with the previous shown column.
 
 </details>
 
@@ -880,6 +881,7 @@ Test results for each release: [build-release-report.md](docs/release/build-rele
 
 | Version | What's new |
 |---|---|
+| [0.2.125](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.125) | Windows: the first time you open the Emoji panel, or the list shown when you type `:`, in a 32-bit app, it appears at once and the app no longer freezes for 0.5 to 1.7 seconds. macOS and Linux are unchanged from 0.2.124. |
 | [0.2.124](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.124) | Linux: a package for 64-bit RISC-V machines (Ubuntu 22.04 or later, Debian 13, openSUSE Tumbleweed) with IBus, Fcitx5 and the settings window. Assistant: the panel no longer goes missing now and then in longer sentences. Windows: Ctrl + Alt + E opens the Emoji panel in classic Notepad and Notepad++ too. |
 | [0.2.123](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.123) | Windows: one press of Enter sends your message in Teams, Zalo and browsers; the Assistant panel appears even when you stop right after the last letter and no longer closes too early; picking a suggestion, Ctrl+Space and Ctrl+Z work in classic Notepad and other older apps. |
 | [0.2.122](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.122) | Windows: the Assistant panel appears again on computers without administrator rights; the Emoji panel opens, scrolls and switches groups without freezing and works from the keyboard. |

@@ -21,13 +21,25 @@ releases 0.2.96 and older keep their original technical format.*
 
 ## [Unreleased]
 
+## [0.2.125] — 2026-12-24
+
+Windows: lần đầu mở Bảng Emoji hoặc danh sách gợi ý khi gõ `:` trong ứng dụng 32-bit, bảng hiện ngay và ứng dụng không còn đứng hình 0,5 đến 1,7 giây. macOS và Linux không đổi so với 0.2.124.
+
 ### Sửa lỗi
 
 - Windows: lần đầu mở **Bảng Emoji** (Ctrl+Alt+E) hoặc danh sách gợi ý khi gõ `:` trong ứng dụng 32-bit không còn làm ứng dụng đứng hình. Trước đây phải chờ khoảng 0,5 đến 1,7 giây; nay bảng hiện ngay với các ô trống rồi emoji hiện dần. (E223, #458)
 
+Chất lượng: tiết kiệm 12,5 % số phím, 40,1 % chữ mờ đúng, Trợ lý phát hiện 98,0 % lỗi mẫu và 0 báo nhầm — không chỉ số nào tụt.
+
+**English**
+
+Windows: the first time you open the Emoji panel, or the list shown when you type `:`, in a 32-bit app, it appears at once and the app no longer freezes for 0.5 to 1.7 seconds. macOS and Linux are unchanged from 0.2.124.
+
 ### Fixed
 
 - Windows: the first time you open the **Emoji panel** (Ctrl+Alt+E), or the list shown when you type `:`, a 32-bit app no longer freezes. It used to take about 0.5 to 1.7 seconds; now the panel appears at once with empty cells and the emoji fill in. (E223, #458)
+
+Quality: 12.5% of keystrokes saved, 40.1% of ghost text correct, the Assistant catches 98.0% of sample mistakes with 0 false alarms — no KPI regressed.
 
 ## [0.2.124] — 2026-12-24
 
@@ -5857,7 +5869,8 @@ git tag -a v0.1.0 -m "Release 0.1.0"
 git push origin v0.1.0
 ```
 
-[Unreleased]: https://github.com/hunglinhpt/TextVN/compare/v0.2.124...HEAD
+[Unreleased]: https://github.com/hunglinhpt/TextVN/compare/v0.2.125...HEAD
+[0.2.125]: https://github.com/hunglinhpt/TextVN/compare/v0.2.124...v0.2.125
 [0.2.124]: https://github.com/hunglinhpt/TextVN/compare/v0.2.123...v0.2.124
 [0.2.123]: https://github.com/hunglinhpt/TextVN/compare/v0.2.122...v0.2.123
 [0.2.122]: https://github.com/hunglinhpt/TextVN/compare/v0.2.121...v0.2.122

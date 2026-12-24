@@ -33,6 +33,11 @@
   </provides>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.2.125" date="2026-12-24">
+      <description>
+        <p>Fixes a freeze when the emoji panel is first opened in 32-bit apps on Windows. Nothing changes on Linux compared with 0.2.124.</p>
+      </description>
+    </release>
     <release version="0.2.124" date="2026-12-24">
       <description>
         <p>On Linux, TextVN now has a package for 64-bit RISC-V machines with IBus, Fcitx5 and the settings window. The Assistant panel no longer goes missing now and then while you type longer sentences.</p>

@@ -13,6 +13,16 @@
 
 > **R2-163 (2026-11-22, vòng audit CI parity):** `ci-macos.yml` có path filter nhưng thiếu `math/**` — trong khi `textvn-math` là dependency của `textvn-core` và được compile vào staticlib macOS (`ffi -> core -> math`), nên một commit sửa math-only (vd `2ddbd771`) KHÔNG kích hoạt ci-macos → gap parity 3 nền tảng. FCA: thêm `"math/**"` vào cả `push` lẫn `pull_request` paths của `ci-macos.yml` (YAML parse ok). Từ commit này, mọi sửa đổi ở `math/` đều chạy đủ gate macOS. Cùng vòng: ci-linux báo `unused dependency textvn-ipc` ở `textvn-cli` (chỉ dùng trong khối `cfg(windows)` của `doctor.rs`) → chuyển sang `[target.'cfg(windows)'.dependencies]`; quét lại cả 4 target (linux, windows-msvc x64, darwin arm64/x64) bằng `cargo +nightly check --workspace --all-targets` không còn warning manifest nào.
 
+## Bản 0.2.125 — Bảng Emoji mở lần đầu không còn làm ứng dụng 32-bit đứng hình (E223) (2026-12-24)
+
+| Hạng mục | Bằng chứng |
+|---|---|
+| Nội dung | E223: `d2d1.dll`, `dwrite.dll` và phông emoji được nạp trên luồng riêng `textvn-warm`; bảng hiện ngay với ô trống rồi tự vẽ lại (PR #459). Nhật ký chẩn đoán ghi từng chặng của phím chạy từ 100 ms, chỉ ghi thời gian (PR #460) |
+| Audit G29 (5 góc nhìn) | **Nghiệp vụ:** cách chọn, tìm và chèn emoji giữ nguyên. **Kỹ thuật:** luồng nạp tự kết thúc, chỉ chạy một lần cho mỗi ứng dụng; nạp hỏng thì vẽ bằng đường GDI có sẵn. **UI/UX:** đã xem ảnh cả hai bảng ở 200 % lúc đang nạp và lúc nạp xong. **Hiệu năng:** bảng hiện lần đầu ở trình soạn thảo 32-bit từ 638–1786 ms còn 168–186 ms (gồm khoảng 130 ms bấm phím). **Dream RSI:** KPI bằng 0.2.124. Người viết tự soát, chưa có review độc lập |
+| Gõ thật trên CI | Windows Server 2022 và 2025 (run 51526576469 và các lần chạy của PR #460, main `ca20c323`): `EMO-TSF`, `CH-TSF`, `AS-TSF` đạt hết |
+| Giới hạn | Một lần chạy CI của PR #459 có ba phím bị giữ 0,5 đến 5,9 giây, chữ ra vẫn đúng; chưa rõ nguyên nhân, bốn job gõ thật sau đó không gặp lại. Chưa gõ thử Teams, Zalo thật với bản từ 0.2.123 |
+| KPI | KSR 12,5 % (VI 13,8 % · EN 9,9 %) · precision 40,1 % · Trợ lý recall 98,0 %, FP 0 · mã lỗi 370 (nợ 0) · rò rỉ eval 0 · `perf/quality/0.2.125.json` (cùng corpus đánh giá với 0.2.124) |
+
 ## Bản 0.2.124 — gói Linux RISC-V 64-bit · bảng Trợ lý và chữ hoa đầu dòng không còn chập chờn khi tự học lưu từ mới (E222) · Ctrl+Alt+E ở ứng dụng cổ điển (E221) · bảng Trợ lý trong Notepad++ ở chế độ tương thích (E220) (2026-12-24)
 
 | Hạng mục | Bằng chứng |
