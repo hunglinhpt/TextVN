@@ -1105,7 +1105,13 @@ app.exec()
                     # E232: 'next' go chu dau 40 ms sau Enter, dung luc o chat bo roi tra con tro; 'next<ms>' nghi them.
                     if ($case -match '^next(\d*)$') {
                         [TvKeys]::Type("chaof banj`n")
-                        if ($Matches[1]) { Start-Sleep -Milliseconds ([int]$Matches[1]) }
+                        if ($Matches[1]) {
+                            # Tinh tu luc trang gui xong tin dau: Firefox moi mo co luc dung hinh roi xu ly don ca loat phim,
+                            # khi do phim toi dung luc o chat bo con tro va khong o nao nhan, ban phim nao cung vay.
+                            $pause = [int]$Matches[1]
+                            for ($i = 0; $i -lt 100 -and [TvKeys]::Title($win) -notlike 'TVCHAT sent=1 *'; $i++) { Start-Sleep -Milliseconds 100 }
+                            Start-Sleep -Milliseconds $pause
+                        }
                         [TvKeys]::Type("ddi hocj`n")
                     } else { [TvKeys]::TypeBurst("chaof banj`rddi hocj`r") }
                     $text = U 'ch\u00e0o b\u1ea1n/\u0111i h\u1ecdc'

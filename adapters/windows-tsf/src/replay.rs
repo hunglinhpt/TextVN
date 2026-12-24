@@ -108,28 +108,6 @@ impl DeferredReplay {
     }
 }
 
-/// E234: đánh dấu phím bộ gõ đã xử lý rồi trả lại cho Firefox (bit 25–28 của `lParam` là bit dự trữ, bàn phím thật luôn
-/// để 0). Firefox đưa cả phím posted qua bộ gõ lần nữa, khác Chromium; không có dấu này thì phím bị xử lý hai lần.
-const OWN_KEY: isize = 1 << 25;
-
-#[must_use]
-pub fn is_own_key(lparam: isize) -> bool {
-    lparam & OWN_KEY != 0
-}
-
-pub(crate) fn is_firefox(hwnd: HWND) -> bool {
-    !hwnd.is_invalid() && crate::compose::is_firefox_window_class(&crate::cuas::class_name(hwnd))
-}
-
-/// Phím đã xử lý xong, trả lại cho cửa sổ `target`.
-fn own_lparam(target: HWND, lparam: isize) -> LPARAM {
-    LPARAM(if is_firefox(target) {
-        lparam | OWN_KEY
-    } else {
-        lparam
-    })
-}
-
 /// E175: dựng `lParam` cho `WM_KEYDOWN` bảo đảm bit 30 (previous key state) = 0 khi replay.
 #[must_use]
 pub(crate) fn keydown_lparam_no_repeat(lparam: isize) -> isize {
@@ -400,7 +378,7 @@ fn deliver_enter_pair(event: DeferredReplay) {
             Some(target),
             WM_KEYDOWN,
             WPARAM(event.vk as usize),
-            own_lparam(target, keydown_lparam_no_repeat(event.lparam)),
+            LPARAM(keydown_lparam_no_repeat(event.lparam)),
         );
         let _ = PostMessageW(
             Some(target),
@@ -575,22 +553,19 @@ fn deliver(p: &Pending) {
             // SAFETY: chỉ đọc HWND đang focus. Enter có thể đã chuyển focus ⇒ không mở từ mới ở ô cũ.
             let same_focus = unsafe { GetFocus() }.0 as isize == key.target;
             let ctx = target_context(shared, ctx).filter(|_| same_focus);
-            let used = ctx.map(|ctx| {
+            if !ctx.is_some_and(|ctx| {
                 with_keyboard(keys, || {
                     crate::key_event::handle_queued_key(shared, &ctx, key.vk, LPARAM(key.lparam))
                 })
-            });
-            if used != Some(true) {
-                let target = HWND(key.target as *mut _);
-                // Con trỏ đã sang ô khác thì bộ gõ chưa xử lý phím: Firefox đưa phím qua bộ gõ ở ô mới.
-                let lparam = if used.is_some() {
-                    own_lparam(target, key.lparam)
-                } else {
-                    LPARAM(key.lparam)
-                };
+            }) {
                 // SAFETY: như trên.
                 let _ = unsafe {
-                    PostMessageW(Some(target), WM_KEYDOWN, WPARAM(key.vk as usize), lparam)
+                    PostMessageW(
+                        Some(HWND(key.target as *mut _)),
+                        WM_KEYDOWN,
+                        WPARAM(key.vk as usize),
+                        LPARAM(key.lparam),
+                    )
                 };
             }
         }
@@ -742,18 +717,6 @@ mod tests {
         assert!(starts_hold(HOLD_MAX_MS - 1, Place::Nowhere));
         assert!(!starts_hold(HOLD_MAX_MS, Place::Nowhere));
         assert!(!starts_hold(0, Place::OtherField));
-    }
-
-    /// E234 — P: phím trả lại cho Firefox mang dấu riêng. N: phím từ bàn phím, kể cả Numpad, tự lặp, nhả. B: cửa sổ không
-    /// phải Firefox thì `lParam` giữ nguyên, và dấu không đụng mã quét.
-    #[test]
-    fn e234_dau_phim_cua_bo_go_pnb() {
-        for real in [0x001C_0001_isize, 0x011C_0001, 0x401C_0002, 0xC01C_0001] {
-            assert!(!is_own_key(real), "{real:#x}");
-            assert!(is_own_key(real | OWN_KEY));
-            assert_eq!((real | OWN_KEY) & 0x01FF_FFFF, real & 0x01FF_FFFF);
-        }
-        assert_eq!(own_lparam(HWND::default(), 0x001C_0001).0, 0x001C_0001);
     }
 
     /// E175 P/N/B: chuẩn hoá bit `lParam` cho cặp `WM_KEYDOWN`/`WM_KEYUP` khi replay Enter.

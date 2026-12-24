@@ -159,21 +159,6 @@ pub fn chromium_enter_mode(
     }
 }
 
-/// E234: cửa sổ của Firefox/Thunderbird (một lớp cho mọi ô).
-pub fn is_firefox_window_class(class: &str) -> bool {
-    class.eq_ignore_ascii_case("MozillaWindowClass")
-}
-
-/// E234: Firefox báo Enter cho trang ngay trong lúc kết thúc soạn; ProseMirror (chờ 20 ms mới dọn xong lần soạn đó)
-/// tính thành hai lần Enter. Chỉ Enter thường cần hoãn, Shift/Ctrl+Enter đi thẳng như cũ.
-#[must_use]
-pub fn firefox_enter_mode(vk: u32, mods: u32) -> ChromiumEnterMode {
-    match chromium_enter_mode(true, vk, mods, true) {
-        ChromiumEnterMode::Delayed => ChromiumEnterMode::Delayed,
-        _ => ChromiumEnterMode::None,
-    }
-}
-
 /// E170: có hoãn Enter/Shift+Enter/Ctrl+Enter qua hàng đợi `PostMessage` khi đang soạn trong Chromium/Electron không.
 /// Chặn vòng lặp (`composing == false` sau khi đã chốt từ ⇒ trả `false`), phím không phải Enter,
 /// và tổ hợp hệ thống Alt/Win+Enter; giữ nguyên Shift/Ctrl để `Shift+Enter` xuống dòng không bị rơi
@@ -484,27 +469,6 @@ mod tests {
         assert!(is_chromium_window_class("chrome_renderwidgethosthwnd"));
         assert!(!is_chromium_window_class("ApplicationFrameWindow"));
         assert!(!is_chromium_window_class("Chrome"));
-    }
-
-    /// E234 — P: Enter thường trong Firefox được hoãn. N: phím khác, Shift/Ctrl/Alt+Enter. B: tên lớp hoa/thường, gần giống.
-    #[test]
-    fn e234_enter_trong_firefox_pnb() {
-        use textvn_ffi::{MOD_ALT, MOD_CTRL, MOD_SHIFT};
-        assert_eq!(
-            firefox_enter_mode(vk::RETURN, 0),
-            ChromiumEnterMode::Delayed
-        );
-        assert_eq!(firefox_enter_mode(vk::SPACE, 0), ChromiumEnterMode::None);
-        for mods in [MOD_SHIFT, MOD_CTRL, MOD_ALT] {
-            assert_eq!(
-                firefox_enter_mode(vk::RETURN, mods),
-                ChromiumEnterMode::None
-            );
-        }
-        assert!(is_firefox_window_class("MozillaWindowClass"));
-        assert!(is_firefox_window_class("mozillawindowclass"));
-        assert!(!is_firefox_window_class("MozillaDialogClass"));
-        assert!(!is_firefox_window_class("Chrome_WidgetWin_1"));
     }
 
     /// R2-161: thanh tác vụ/khay/màn hình nền (cửa sổ gốc) không có ô nhập; ô nhập XAML ở app khác thì có.

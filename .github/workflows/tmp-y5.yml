@@ -6,16 +6,15 @@ on:
 permissions:
   contents: read
   actions: read
-env: { CARGO_NET_RETRY: "10", CARGO_HTTP_TIMEOUT: "60" }
 jobs:
   probe:
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { what: pm, os: windows-2025 }
-          - { what: plain, os: windows-2025 }
+          - { what: doc, os: windows-2025 }
           - { what: refocus, os: windows-2022 }
+          - { what: refocus, os: windows-2025 }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
@@ -29,19 +28,23 @@ jobs:
           $zip = Get-ChildItem rel -Recurse -Filter 'TextVN-portable-*.zip' | Where-Object { $_.Name -notmatch 'arm64|x86' } | Select-Object -First 1
           if (-not $zip) { $zip = Get-ChildItem rel -Recurse -Filter 'TextVN-portable-*.zip' | Select-Object -First 1 }
           $dir = Join-Path $env:RUNNER_TEMP 'tv'; Expand-Archive $zip.FullName $dir
-          cargo build --release --locked -p textvn-win-tsf; if ($LASTEXITCODE) { exit 1 }; Copy-Item target\release\textvn_win_tsf.dll (Join-Path $dir 'textvn-tsf.dll') -Force
           $t = 'installer\windows\tests\test-typing.ps1'
           $src = (Get-Content $t -Raw -Encoding UTF8) -replace "`r`n", "`n"
           $a = $src.IndexOf('foreach ($a in $apps) {'); $b = $src.IndexOf('# CH-TSF (E219, E170, E175)')
           if ($a -lt 0 -or $b -lt $a) { throw 'marker' }
           $src = $src.Substring(0, $a) + $src.Substring($b)
           $cases = switch ($env:Y5) {
-            'pm' { "'pm/enter', 'pm/next', 'pm/multi', 'pm/burst', 'pm/nextburst', 'pm/multiburst', 'pm/enter', 'pm/next', 'pm/multi', 'pm/enter', 'pm/next', 'pm/multi', 'pm/enter', 'pm/next', 'pm/multi', 'pm/space'" }
-            'plain' { "'plain/enter', 'plain/burst', 'plain/space', 'plain/panel', 'plain/shift', 'plain/click', 'plain2/multi', 'plain2/multiburst', 'plain2/next', 'plain2/nextburst', 'ck/enter', 'ck/burst', 'ck/multi', 'ck/next', 'ck/nextburst', 'ck/next'" }
-            'refocus' { "'refocus/next', 'refocus/next200', 'refocus/next600', 'refocus/next', 'refocus/next200', 'refocus/next600', 'refocus/next', 'refocus/next200', 'refocus/next600', 'refocus/next', 'refocus/next200', 'refocus/next600', 'refocus/next', 'refocus/next200'" }
+            'doc' { "'pm/enter', 'pm/next', 'pm/enter', 'pm/next', 'pm/enter', 'pm/next', 'pm/enter', 'pm/next', 'pm/space'" }
+            'refocus' { "'refocus/next200', 'refocus/next600', 'refocus/next200', 'refocus/next200', 'refocus/next200', 'refocus/next200', 'refocus/next200', 'refocus/next200', 'refocus/next200', 'refocus/next200', 'ck/next', 'ck/next', 'ck/next'" }
+          }
+          if ($env:Y5 -eq 'doc') {
+            $p = 'installer\windows\tests\chat-editors-diag.html'
+            $h = [IO.File]::ReadAllText((Resolve-Path $p).Path)
+            $n = $h.Replace("Enter: (s, d) => { sent.push(norm(text(view))); d(s.tr.delete(0, s.doc.content.size)); show(); return true; }", "'Mod-q': () => false").Replace("read = () => text(view); focus = () => view.focus();", "read = () => text(view) + ' #' + view.state.doc.childCount; focus = () => view.focus();")
+            if ($n.Length -eq $h.Length) { throw 'html' }
+            [IO.File]::WriteAllText((Resolve-Path $p).Path, $n)
           }
           $src = $src.Replace("'plain/enter', 'plain/burst', 'plain/space', 'plain/panel', 'plain/shift', 'refocus/next200', 'ck/next', 'pm/next', 'pm/multi')", "$cases)").Replace("`$_.Exe -and (Test-Path `$_.Exe) }", "`$_.Name -eq 'firefox' }")
-          $src = $src.Replace("Select-Object -Last 45 | Where-Object { `$_ -notmatch ' chr ' }", "Select-Object -Last 130")
           Set-Content $t $src -Encoding utf8
           powershell -NoProfile -ExecutionPolicy Bypass -File $t -Dir $dir
           exit $LASTEXITCODE
