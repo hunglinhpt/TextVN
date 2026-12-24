@@ -392,11 +392,13 @@ int32_t      ime_emoji_record_use(ime_instance *inst,
 #define IME_SEV_ASSIST_ACTION 10u  /* arg = IME_SASSIST_*, ch = chỉ số gợi ý (Select) */
 #define IME_SEV_OUTPUT_STRATEGY 11u
 #define IME_SEV_EMOJI_ACCEPT   12u /* EMOJI-2b: arg = chi so muc trong bang emoticon/picker dang hien */
+#define IME_SEV_CONTEXT_CHECK 13u /* E227: text = chữ trước con trỏ, arg != 0 = sau con trỏ còn chữ */
 #define IME_SFOCUS_SECURE   0x1u
 #define IME_SFOCUS_TERMINAL 0x2u
 #define IME_SRESET_TOOLKIT 0u
 #define IME_SRESET_FOCUS   1u
 #define IME_SRESET_APP     2u
+#define IME_SRESET_FOCUS_RETURN 3u /* E227: con trỏ quay về đúng ô vừa bấm Enter, không do bấm chuột */
 #define IME_SASSIST_SELECT  0u
 #define IME_SASSIST_DISMISS 1u
 #define IME_SASSIST_UNDO    2u
@@ -463,6 +465,9 @@ void         ime_session_free(ime_session *s);
 int32_t      ime_session_event(ime_session *s, const ime_session_event_v1 *ev,
                                ime_session_out_v1 *out);
 int32_t      ime_session_reload_config(ime_session *s, const uint8_t *json, size_t len);
+/* E227: 1 = trước phím vk nên đọc chữ quanh con trỏ rồi gửi IME_SEV_CONTEXT_CHECK (người dùng vừa dừng tay, có thể đã
+ * bấm chuột dời con trỏ); 0 = không cần đọc. */
+int32_t      ime_session_wants_context_check(const ime_session *s, uint32_t vk, uint64_t now_ms);
 /* SF-15c: năng lực client đo lúc chạy — bit IME_SCAP_SURROUNDING_TEXT | IME_SCAP_DELETE_SURROUNDING (bit khác
  * bỏ qua). Không xoá được chữ đã commit ⇒ session chốt nguyên văn + phím tới app thay vì DELETE_BEFORE. */
 int32_t      ime_session_set_client_caps(ime_session *s, uint32_t caps);

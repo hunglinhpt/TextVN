@@ -30,3 +30,19 @@ jobs:
       - uses: dtolnay/rust-toolchain@686976e191b89faba57d3206551f0f330d8cb249 # stable
       - uses: taiki-e/install-action@5d880190e41a7608c29a5c91c6b5d24561d53850 # cargo-deny
       - run: cargo deny check
+
+  # E228 (2026-12-24): Rust 1.101 ra, clippy bắt chặt hơn và mọi nhánh đỏ cùng lúc. Bản beta đi trước bản stable sáu
+  # tuần, nên lint mới lộ ra ở đây trước khi chặn PR và phát hành.
+  clippy-beta:
+    timeout-minutes: 30
+    name: clippy bằng Rust beta (hằng ngày, main)
+    runs-on: windows-latest
+    env:
+      # Ghi đè kênh `stable` trong rust-toolchain.toml.
+      RUSTUP_TOOLCHAIN: beta
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install beta --profile minimal --component clippy
+      - run: cargo clippy --workspace --all-targets --keep-going -- -D warnings

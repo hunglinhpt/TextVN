@@ -339,7 +339,7 @@ impl ITfThreadMgrEventSink_Impl for Tip_Impl {
 
     fn OnSetFocus(
         &self,
-        _pdimnew: Ref<'_, ITfDocumentMgr>,
+        pdimnew: Ref<'_, ITfDocumentMgr>,
         _pdimprev: Ref<'_, ITfDocumentMgr>,
     ) -> Result<()> {
         // A10: callback này chạy trong message loop của host — panic = abort host.
@@ -351,6 +351,7 @@ impl ITfThreadMgrEventSink_Impl for Tip_Impl {
                 end_composition(&shared, None);
                 shared.dead_key_armed.set(false);
                 shared.reset_engine();
+                shared.note_focus_return(pdimnew.ok().map_or(0, |d| d.as_raw() as usize));
                 shared.pending_eaten_vk.set(None);
                 shared.deferred_replay.set(None);
             }

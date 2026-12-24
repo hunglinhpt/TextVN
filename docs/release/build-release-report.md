@@ -22,11 +22,14 @@
 | Gõ thật trên CI | Windows Server 2022 và 2025 (run 51526576469 và các lần chạy của PR #460, main `ca20c323`): `EMO-TSF`, `CH-TSF`, `AS-TSF` đạt hết |
 | E225 | Cài im lặng `-machine.exe` 0.2.124 trên Windows 11 26H2 vừa gỡ bản cũ: không kích hoạt được TextVN (`0x80004005`); chạy `register --scope machine` xong thì gõ được. Bộ cài nay tự làm bước đó; `test-installer.ps1` kiểm HKLM trước lần chạy đầu và kiểm `uac_prompt_done` bị xoá khi gỡ |
 | E226 | Bảng nổi bị chương trình khác thu nhỏ thì tự trở lại, không lấy focus; test dùng cửa sổ thật, có ca đối chứng cửa sổ không có hàm bảo vệ bị kẹt |
+| E227 | Chữ đầu tin nhắn sau khi gửi viết hoa đúng cả khi ứng dụng bỏ rồi trả con trỏ; bấm chuột chỗ khác thì quên câu cũ (Windows, macOS) |
+| E228 | Mã qua clippy của Rust 1.101; lint hằng ngày bằng Rust beta |
+| E229 | Bấm chuột chỗ khác thì bảng Trợ lý, chữ mờ và danh sách emoji `:` đóng lại; danh sách đã mất thì không giữ phím nữa |
 | Gõ thật trong Zalo (0.2.124) | Windows 11 26H2, Zalo 26.12.10, My Documents: 5/5 tin đi sau một lần Enter; bảng Trợ lý hiện đúng câu lặp từ |
 | Gõ thật trong Teams (0.2.124) | Windows 11 26H2, chat với chính mình: 6/6 tin đi sau một lần Enter (E219), gồm chữ cuối chưa cách, có dấu cách cuối, hai dòng Shift+Enter và lúc bảng nổi đang hiện |
 | CI | `distro-publish` thử lại khi cài gói và khớp ảnh Tumbleweed với mirror (E224, #462); không đổi sản phẩm |
-| Giới hạn | Một lần chạy CI của PR #459 có ba phím bị giữ 0,5 đến 5,9 giây, chữ ra vẫn đúng; chưa rõ nguyên nhân, bốn job gõ thật sau đó không gặp lại. Tự viết hoa đầu tin nhắn trong Teams lúc có lúc không, trong Zalo không có; chưa rõ nguyên nhân. Lỗi E225 chưa kiểm lại bằng bộ cài mới trên Windows 11 thật, vì Windows Server của CI chấp nhận cả đăng ký per-user |
-| KPI | KSR 12,5 % (VI 13,8 % · EN 9,9 %) · precision 40,1 % · Trợ lý recall 98,0 %, FP 0 · mã lỗi 373 (nợ 0) · rò rỉ eval 0 · `perf/quality/0.2.125.json` (cùng corpus đánh giá với 0.2.124) |
+| Giới hạn | Một lần chạy CI của PR #459 có ba phím bị giữ 0,5 đến 5,9 giây, chữ ra vẫn đúng; chưa rõ nguyên nhân, bốn job gõ thật sau đó không gặp lại. Bản sửa chữ hoa trong Zalo (E227) đã gõ thật trong Edge và Chrome, chưa gõ lại trong Zalo. Lỗi E225 chưa kiểm lại bằng bộ cài mới trên Windows 11 thật, vì Windows Server của CI chấp nhận cả đăng ký per-user |
+| KPI | KSR 12,5 % (VI 13,8 % · EN 9,9 %) · precision 40,1 % · Trợ lý recall 98,0 %, FP 0 · mã lỗi 376 (nợ 0) · rò rỉ eval 0 · `perf/quality/0.2.125.json` (cùng corpus đánh giá với 0.2.124) |
 
 ## Bản 0.2.124 — gói Linux RISC-V 64-bit · bảng Trợ lý và chữ hoa đầu dòng không còn chập chờn khi tự học lưu từ mới (E222) · Ctrl+Alt+E ở ứng dụng cổ điển (E221) · bảng Trợ lý trong Notepad++ ở chế độ tương thích (E220) (2026-12-24)
 

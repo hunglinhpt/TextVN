@@ -453,6 +453,8 @@ fn abi_exports() -> Vec<&'static str> {
         // SF-16/SF-15: ngữ cảnh ô mỗi phím cho cutover.
         // SF-15c: năng lực client lúc chạy (xoá được chữ đã commit không).
         "ime_session_set_client_caps",
+        // E227: đối chiếu chữ quanh con trỏ sau khi dừng tay.
+        "ime_session_wants_context_check",
         "ime_session_set_context",
         // SF-16c: bộ kiểm chính tả của OS cho Trợ lý trong session.
         "ime_session_set_spell_provider",

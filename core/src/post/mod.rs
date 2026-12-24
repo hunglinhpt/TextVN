@@ -6,6 +6,7 @@
 //! document (`Engine::recent`).
 
 pub mod caps;
+pub mod context_match;
 pub mod emoji;
 pub mod emoji_catalog;
 pub mod r#macro;

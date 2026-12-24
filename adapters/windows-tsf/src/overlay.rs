@@ -43,7 +43,6 @@ use windows::Win32::Graphics::Gdi::*;
 #[cfg(windows)]
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 #[cfg(windows)]
-use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON};
 #[cfg(windows)]
 use windows::Win32::UI::WindowsAndMessaging::*;
 
@@ -288,9 +287,8 @@ struct Shown {
     owner: isize,
     /// `Instant` hết hạn 8 s không tương tác.
     deadline: Instant,
-    /// Trạng thái chuột trái ở lần kiểm tra trước: chỉ **lần nhấn mới** mới đóng
-    /// (giữ chuột từ trước khi panel hiện không làm panel tắt ngay).
-    lbutton_down: bool,
+    /// Chỉ **cú bấm mới** mới đóng (giữ chuột từ trước khi panel hiện không làm panel tắt ngay).
+    clicks: textvn_win_ui::sys::ClickWatch,
     /// E214: số nhịp watchdog liên tiếp thấy foreground khác app chủ.
     away_ticks: u8,
     /// WM_LBUTTONDOWN vừa được panel xử lý (vùng tương tác) → watchdog
@@ -457,7 +455,7 @@ impl CandidateOverlay {
                     view: view.clone(),
                     owner,
                     deadline: Instant::now() + Duration::from_millis(OVERLAY_IDLE_MS),
-                    lbutton_down: left_button_down(),
+                    clicks: textvn_win_ui::sys::ClickWatch::start(),
                     away_ticks: 0,
                     button_rect: None,
                     row_rects: Vec::new(),
@@ -714,7 +712,6 @@ fn place_in_work(anchor: Anchor, width: i32, height: i32, work: RECT) -> (i32, i
 /// Có nên tự tắt panel ngay bây giờ (hết 8 s · app mất foreground · click chuột).
 #[cfg(windows)]
 fn should_dismiss(_hwnd: HWND) -> bool {
-    let down = left_button_down();
     // SAFETY: chỉ đọc HWND foreground.
     let foreground = unsafe { GetForegroundWindow() }.0 as isize;
     SHOWN.with(|cell| {
@@ -727,10 +724,9 @@ fn should_dismiss(_hwnd: HWND) -> bool {
         // Vòng 26+28: click NGOÀI panel (HTTRANSPARENT — đi vào app) hoặc
         // click vùng KHÔNG tương tác trong panel → đóng. Click vùng tương tác
         // do WndProc xử lý (đặt `click_handled`) → không đóng.
-        let clicked = down && !shown.lbutton_down;
+        let clicked = shown.clicks.clicked();
         let handled = clicked && shown.click_handled;
         shown.click_handled = false;
-        shown.lbutton_down = down;
         let left = left_app(&mut shown.away_ticks, foreground, shown.owner);
         let reason = if Instant::now() >= shown.deadline {
             "expired"
@@ -754,7 +750,7 @@ const AWAY_TICKS: u8 = 2;
 /// thoáng qua rồi trả lại, hay Windows tạm không có foreground (`0`), không phải là rời app — trước đây bảng tắt
 /// ngay ở nhịp đầu.
 #[cfg(any(windows, test))]
-fn left_app(away_ticks: &mut u8, foreground: isize, owner: isize) -> bool {
+pub(crate) fn left_app(away_ticks: &mut u8, foreground: isize, owner: isize) -> bool {
     if owner == 0 || foreground == owner {
         *away_ticks = 0;
         return false;
@@ -763,13 +759,6 @@ fn left_app(away_ticks: &mut u8, foreground: isize, owner: isize) -> bool {
         *away_ticks = away_ticks.saturating_add(1);
     }
     *away_ticks >= AWAY_TICKS
-}
-
-/// Chuột trái đang được nhấn (trạng thái async của thread hiện tại).
-#[cfg(windows)]
-fn left_button_down() -> bool {
-    // SAFETY: GetAsyncKeyState chỉ đọc trạng thái phím của phiên người dùng.
-    unsafe { (GetAsyncKeyState(VK_LBUTTON.0 as i32) as u16 & 0x8000) != 0 }
 }
 
 #[cfg(windows)]

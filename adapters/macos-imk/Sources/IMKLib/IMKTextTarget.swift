@@ -121,6 +121,20 @@ final class IMKTextTarget: TextTarget {
         return text
     }
 
+    /// E227: 32 đơn vị UTF-16 trước con trỏ. `length()` trả 0 hoặc `NSNotFound` ở ứng dụng không hỗ trợ ⇒ coi như sau
+    /// con trỏ không có chữ, session sẽ không kết luận vội.
+    func contextAroundCaret() -> (before: String, textAfter: Bool)? {
+        let selection = client.selectedRange()
+        guard selection.location != NSNotFound else { return nil }
+        let total = client.length()
+        let textAfter = total != NSNotFound && total > NSMaxRange(selection)
+        if selection.location == 0 { return ("", textAfter) }
+        let n = min(32, selection.location)
+        let range = NSRange(location: selection.location - n, length: n)
+        guard let text = client.attributedSubstring(from: range)?.string else { return nil }
+        return (text, textAfter)
+    }
+
     /// OP-007 · R2-139: text của vùng chọn hiện tại — dùng bởi chord
     /// `Ctrl+Shift+F9` (chuyển mã vùng bôi đen). Trần 64 000 ký tự khớp
     /// `selection_check::MAX_TRANSCODE_CHARS` của Windows; selection rỗng/không

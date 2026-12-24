@@ -35,6 +35,9 @@ public protocol TextTarget: AnyObject {
     /// `nil` = không đọc được (app không cho đọc) ⇒ **không sửa** (fail-safe).
     /// Chỉ đọc trong RAM, **không log, không gửi đi** (D8/S2).
     func textBeforeCaret() -> String?
+    /// E227: chữ ngay trước con trỏ (vài chục ký tự cuối; rỗng = đầu văn bản) và sau con trỏ còn chữ hay không.
+    /// `nil` = ứng dụng không cho đọc. Chỉ đọc trong RAM, không log (D8/S2).
+    func contextAroundCaret() -> (before: String, textAfter: Bool)?
     /// OP-007 · R2-139: text của **vùng chọn** hiện tại (chord Ctrl+Shift+F9).
     /// `nil` = không selection / trần 64k vượt / app không cho đọc ⇒ caller
     /// không làm gì (fail-open). Chỉ giữ trong RAM, không log/không gửi (D8/S2).
@@ -57,6 +60,9 @@ extension TextTarget {
 
     /// Mặc định: không đọc được ⇒ `nil` ⇒ caller **không sửa** (fail-safe).
     public func textBeforeCaret() -> String? { nil }
+
+    /// Mặc định: không đọc được ⇒ `nil` ⇒ không đối chiếu (E227).
+    public func contextAroundCaret() -> (before: String, textAfter: Bool)? { nil }
 
     /// Mặc định: không selection ⇒ `nil` ⇒ chord để phím tới app (fail-open).
     public func selectedText() -> String? { nil }

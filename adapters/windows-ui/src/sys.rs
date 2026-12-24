@@ -16,6 +16,9 @@ use windows::Win32::Graphics::Gdi::{
 use windows::Win32::System::LibraryLoader::{
     GetModuleHandleW, GetProcAddress, LoadLibraryExW, LOAD_LIBRARY_SEARCH_SYSTEM32,
 };
+use windows::Win32::UI::Input::KeyboardAndMouse::{
+    GetAsyncKeyState, VK_LBUTTON, VK_MBUTTON, VK_RBUTTON,
+};
 use windows::Win32::UI::WindowsAndMessaging::{
     IsIconic, IsWindowVisible, PostMessageW, SetWindowPos, ShowWindow, SIZE_MINIMIZED,
     SWP_NOACTIVATE, SWP_NOREDRAW, SWP_NOZORDER, SW_HIDE, SW_SHOWNOACTIVATE, WM_APP, WM_SIZE,
@@ -49,6 +52,63 @@ pub fn keep_unminimized(hwnd: HWND, msg: u32, wparam: WPARAM) -> bool {
         }
         true
     }
+}
+
+/// E229: nhận ra cú bấm chuột giữa hai nhịp hẹn giờ của bảng nổi. Một cú bấm thường chỉ kéo dài khoảng 100 ms, ngắn
+/// hơn nhịp 200–500 ms, nên chỉ nhìn "nút đang giữ" thì bỏ sót: bảng nằm lại ở chỗ cũ sau khi con trỏ đã đi nơi khác.
+/// Xét cả ba nút, đúng cả khi người dùng đổi nút trái/phải.
+#[derive(Debug, Clone, Copy)]
+pub struct ClickWatch {
+    seen: u32,
+}
+
+impl ClickWatch {
+    /// Bắt đầu theo dõi lúc bảng hiện: cú bấm trước đó không tính.
+    #[must_use]
+    pub fn start() -> Self {
+        Self {
+            seen: poll_mouse().1,
+        }
+    }
+
+    /// Có cú bấm mới kể từ nhịp trước không.
+    pub fn clicked(&mut self) -> bool {
+        let now = poll_mouse().1;
+        std::mem::replace(&mut self.seen, now) != now
+    }
+}
+
+/// Có nút chuột nào đang giữ không.
+#[must_use]
+pub fn mouse_down() -> bool {
+    poll_mouse().0
+}
+
+/// (đang giữ nút, số cú bấm luồng này đã thấy). Bit "vừa bấm" của `GetAsyncKeyState` mất ngay khi đọc, nên các bảng
+/// trong cùng luồng đọc chung một bộ đếm để không lấy mất cú bấm của nhau.
+fn poll_mouse() -> (bool, u32) {
+    thread_local! {
+        static MOUSE: std::cell::Cell<(bool, u32)> = const { std::cell::Cell::new((false, 0)) };
+    }
+    let (down, pressed) =
+        [VK_LBUTTON, VK_RBUTTON, VK_MBUTTON]
+            .iter()
+            .fold((false, false), |(down, pressed), vk| {
+                // SAFETY: chỉ đọc trạng thái nút chuột của phiên người dùng.
+                let s = unsafe { GetAsyncKeyState(i32::from(vk.0)) } as u16;
+                (down || s & 0x8000 != 0, pressed || s & 1 != 0)
+            });
+    MOUSE.with(|m| {
+        let next = count_click(m.get(), down, pressed);
+        m.set(next);
+        next
+    })
+}
+
+/// `pressed` = đã bấm kể từ lần đọc trước; phần mềm khác đọc trước thì mất, khi đó dựa vào lúc nút chuyển sang giữ.
+fn count_click((was_down, n): (bool, u32), down: bool, pressed: bool) -> (bool, u32) {
+    let click = pressed || (down && !was_down);
+    (down, n.wrapping_add(u32::from(click)))
 }
 
 /// E66: nạp động `GetDpiForWindow` (Win10 1607+) — Win10 1507/LTSB 2015 rơi về 96 DPI.
@@ -264,6 +324,21 @@ mod tests {
             let _ = DestroyWindow(hwnd);
             out
         }
+    }
+
+    /// E229 — P: cú bấm ngắn nằm gọn giữa hai nhịp; bấm rồi giữ. N: không bấm; giữ từ trước hay giữ lâu không tính
+    /// thành nhiều cú. B: phần mềm khác đã đọc mất bit "vừa bấm"; thả rồi bấm lại giữa hai nhịp.
+    #[test]
+    fn e229_dem_cu_bam_chuot_giua_hai_nhip_pnb() {
+        let idle = (false, 0);
+        assert_eq!(count_click(idle, false, false), (false, 0));
+        assert_eq!(count_click(idle, false, true), (false, 1), "bấm nhanh");
+        let held = count_click(idle, true, true);
+        assert_eq!(held, (true, 1));
+        assert_eq!(count_click(held, true, false), held, "đang giữ");
+        assert_eq!(count_click(held, false, false), (false, 1), "thả");
+        assert_eq!(count_click(idle, true, false), (true, 1), "mất bit");
+        assert_eq!(count_click(held, true, true), (true, 2), "bấm lại");
     }
 
     /// E226 — P: bảng đang hiện bị thu nhỏ thì trở lại đúng chỗ. B: bảng đang ẩn bị thu nhỏ thì hết thu nhỏ

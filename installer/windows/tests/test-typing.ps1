@@ -805,7 +805,7 @@ if (-not $Hook) {
     $asBad = U 't\u00f4i \u0111i \u0111i h\u1ecdc'
     $asGood = U 't\u00f4i \u0111i h\u1ecdc'
     foreach ($a in $apps) {
-        foreach ($case in 'alt', 'click', 'space', 'inert', 'esc', 'recall', 'undo', 'am') {
+        foreach ($case in 'alt', 'click', 'space', 'inert', 'esc', 'recall', 'undo', 'away', 'am') {
             Add-Content -Path $trace -Value "=== $($a.Name) AS-TSF $case"
             $failBefore = $script:fail
             $app = Open-App $a.Name $a.Exe
@@ -830,6 +830,8 @@ if (-not $Hook) {
                         Assist-Record $app (-not (Assist-Within $false 2000)) "$name bang van con sau 2 s" 'bang tu tat'
                     }
                     'esc' { [TvKeys]::Tap(0x1B) }
+                    # E229: bam chuot (ngan hon nhip do 200 ms cua bang) ve dau dong: bang dong, chu giu nguyen.
+                    'away' { [TvKeys]::ClickClient($app.Edit, 2, 4) }
                     # E216: Ctrl+Shift+G -> bang chon-sua, Enter ap loi dang chon (khong xuong dong).
                     'recall' {
                         [TvKeys]::Down(0x11); [TvKeys]::Down(0x10); [TvKeys]::Tap(0x47); [TvKeys]::Up(0x10); [TvKeys]::Up(0x11)
@@ -847,6 +849,7 @@ if (-not $Hook) {
                     [TvKeys]::Down(0x11); [TvKeys]::Tap(0x5A); [TvKeys]::Up(0x11)
                     $want = $asBad
                 }
+                if ($case -eq 'away') { $want = $asBad }
                 if ($case -in 'esc', 'inert') {
                     # O EDIT co dien WM_GETTEXT khong tra tu dang soan: go dau cach de chot roi moi so chu.
                     [TvKeys]::Tap(0x20)

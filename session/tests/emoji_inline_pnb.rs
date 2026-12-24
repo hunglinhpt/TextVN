@@ -418,3 +418,31 @@ fn focus_out_an_bang_inline_va_phim_sau_khong_bi_nuot_3_os() {
         );
     }
 }
+
+/// E229 — P: adapter báo bảng `:` không còn trên màn hình ⇒ Enter tới ứng dụng, không chèn emoji người dùng không
+/// nhìn thấy; gõ tiếp thì bảng hiện lại. N: bảng còn trên màn hình ⇒ Enter chọn mục. B: báo mất khi chưa có bảng ⇒
+/// không đổi gì.
+#[test]
+fn e229_bang_mat_khoi_man_hinh_thi_enter_toi_ung_dung() {
+    for os in [Os::Tsf, Os::Linux, Os::Imk] {
+        let mut s = session(os);
+        assert!(!s.inline_emoji_open());
+        s.inline_emoji_lost();
+        let now = type_str(&mut s, "vui :fi", 1_000);
+        assert!(s.inline_emoji_open(), "{os:?}");
+        assert!(has_eat(&key_vk(&mut s, 0x28, now + 50)), "{os:?}: ↓");
+        s.inline_emoji_lost();
+        assert!(!s.inline_emoji_open(), "{os:?}");
+        let cmds = key_vk(&mut s, 0x0D, now + 100);
+        assert!(!has_eat(&cmds) && has_forward(&cmds), "{os:?}: {cmds:?}");
+
+        let mut s = session(os);
+        let now = type_str(&mut s, "vui :fi", 1_000);
+        s.inline_emoji_lost();
+        let cmds = key(&mut s, 'r', now + 50);
+        assert!(show_of(&cmds).is_some(), "{os:?}: {cmds:?}");
+        key_vk(&mut s, 0x28, now + 100);
+        let cmds = key_vk(&mut s, 0x0D, now + 150);
+        assert!(has_eat(&cmds), "{os:?}: {cmds:?}");
+    }
+}

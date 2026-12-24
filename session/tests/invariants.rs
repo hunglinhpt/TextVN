@@ -54,14 +54,19 @@ fn make_event(rng: &mut Rng, step: u64) -> SessionEvent<'static> {
             terminal: rng.below(8) == 0,
         },
         3 => SessionEvent::FocusOut,
-        4 => SessionEvent::CaretMoved,
+        4 if rng.below(2) == 0 => SessionEvent::CaretMoved,
+        4 => SessionEvent::ContextCheck {
+            before: BEFORE_TEXTS[rng.below(4) as usize],
+            text_after: rng.below(2) == 0,
+        },
         5 => SessionEvent::Surrounding {
             before: BEFORE_TEXTS[rng.below(4) as usize],
         },
         6 => SessionEvent::Reset {
-            kind: match rng.below(3) {
+            kind: match rng.below(4) {
                 0 => ResetKind::Toolkit,
                 1 => ResetKind::Focus,
+                2 => ResetKind::FocusReturn,
                 _ => ResetKind::App,
             },
             now_ms: step * 10,
@@ -223,7 +228,7 @@ fn thuoc_tinh_moi_event_toi_da_1_xoa_1_commit() {
                 SessionEvent::KeyUp { .. } => 1,
                 SessionEvent::FocusIn { .. } => 2,
                 SessionEvent::FocusOut => 3,
-                SessionEvent::CaretMoved => 4,
+                SessionEvent::CaretMoved | SessionEvent::ContextCheck { .. } => 4,
                 SessionEvent::Surrounding { .. } => 5,
                 SessionEvent::Reset { .. } => 6,
                 SessionEvent::Timer { .. } => 7,

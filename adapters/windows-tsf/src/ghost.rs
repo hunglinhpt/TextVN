@@ -13,8 +13,8 @@
 //! - **Không chiếm focus/chuột**: `WS_EX_NOACTIVATE | WS_EX_TRANSPARENT` +
 //!   `WM_NCHITTEST → HTTRANSPARENT`.
 //! - **Không vào accessibility tree**: `WM_GETOBJECT → 0`, `WS_EX_TOOLWINDOW`.
-//! - **Tự tắt**: mỗi phím (`key_event` gọi `hide`), đổi focus/composition, app
-//!   mất foreground (watchdog).
+//! - **Tự tắt**: mỗi phím (`key_event` gọi `hide`), đổi focus/composition, bấm chuột,
+//!   app mất foreground (watchdog).
 //! - Không gọi TSF từ window proc; fail-open mọi lỗi Win32/GDI.
 
 use std::cell::{Cell, RefCell};
@@ -43,6 +43,10 @@ struct State {
     font_px: i32,
     /// HWND gốc của app lúc vẽ — mất foreground thì tắt.
     owner: isize,
+    /// E214: số nhịp liên tiếp thấy foreground khác app chủ.
+    away_ticks: u8,
+    /// E229: bấm chuột ⇒ con trỏ đã đi chỗ khác, chữ mờ không được nằm lại.
+    clicks: textvn_win_ui::sys::ClickWatch,
 }
 
 thread_local! {
@@ -153,6 +157,8 @@ impl GhostText {
                 text: units,
                 font_px,
                 owner,
+                away_ticks: 0,
+                clicks: textvn_win_ui::sys::ClickWatch::start(),
             });
         });
         // SAFETY: cửa sổ của thread hiện tại; không activate.
@@ -274,11 +280,13 @@ unsafe extern "system" fn ghost_wnd_proc(
         WM_MOUSEACTIVATE => LRESULT(MA_NOACTIVATE as isize),
         WM_ERASEBKGND => LRESULT(1),
         WM_TIMER if wparam.0 == TIMER_WATCHDOG => {
-            let owner = STATE.with(|cell| cell.borrow().as_ref().map(|s| s.owner));
-            let lost = match owner {
-                Some(owner) => owner != 0 && GetForegroundWindow().0 as isize != owner,
-                None => true,
-            };
+            let foreground = GetForegroundWindow().0 as isize;
+            let lost = STATE.with(|cell| {
+                cell.borrow_mut().as_mut().is_none_or(|s| {
+                    s.clicks.clicked()
+                        || crate::overlay::left_app(&mut s.away_ticks, foreground, s.owner)
+                })
+            });
             if lost {
                 let _ = KillTimer(Some(hwnd), TIMER_WATCHDOG);
                 let _ = ShowWindow(hwnd, SW_HIDE);

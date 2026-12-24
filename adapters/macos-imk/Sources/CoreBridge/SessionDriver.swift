@@ -121,6 +121,17 @@ public final class SessionDriver {
         event(kind: UInt32(IME_SEV_SURROUNDING), nowMs: nowMs, text: before)
     }
 
+    /// E227: trước phím này có nên đọc chữ quanh con trỏ không (người dùng vừa dừng tay, có thể đã bấm chuột).
+    public func wantsContextCheck(vk: UInt32, nowMs: UInt64) -> Bool {
+        guard let session else { return false }
+        return ime_session_wants_context_check(session, vk, nowMs) == 1
+    }
+
+    /// E227: đối chiếu câu đang nhớ với chữ thật trước con trỏ; lệch thì session quên câu cũ.
+    public func contextCheck(before: String, textAfter: Bool, nowMs: UInt64) -> [SessionCmd]? {
+        event(kind: UInt32(IME_SEV_CONTEXT_CHECK), nowMs: nowMs, arg: textAfter ? 1 : 0, text: before)
+    }
+
     /// Timer adapter cấp đã nhảy.
     public func timer(id: UInt32, nowMs: UInt64) -> [SessionCmd]? {
         event(kind: UInt32(IME_SEV_TIMER), nowMs: nowMs, arg: id)

@@ -110,6 +110,9 @@ pub enum ResetKind {
     Focus,
     /// Reset do app (ví dụ app tự xoá buffer).
     App,
+    /// E227: con trỏ rời rồi quay về ĐÚNG ô vừa bấm Enter, không do bấm chuột (Zalo làm vậy sau khi gửi tin).
+    /// Adapter xác minh ô và chuột; hạn thời gian và phím xen giữa do session xét.
+    FocusReturn,
 }
 
 /// Định danh timer do adapter cấp (P0-6 §2: adapter là nơi cấp timer thật).
@@ -203,6 +206,14 @@ pub enum SessionEvent<'a> {
     Surrounding {
         /// Chữ trước caret.
         before: &'a str,
+    },
+    /// E227: đối chiếu câu engine đang nhớ với chữ thật trước con trỏ, gửi ngay trước phím khi
+    /// [`Session::wants_context_check`] bảo cần. Lệch ⇒ quên câu cũ như [`SessionEvent::CaretMoved`].
+    ContextCheck {
+        /// Chữ trước con trỏ (vài chục ký tự cuối là đủ).
+        before: &'a str,
+        /// Sau con trỏ còn chữ.
+        text_after: bool,
     },
     /// Reset theo P0-6 §5 (R2-171: reset trong 250 ms sau Enter giữ mốc đầu dòng;
     /// E78: reset khác xoá sạch).
@@ -648,7 +659,13 @@ pub struct Session {
     key_ctx: Option<KeyContext>,
     /// SF-22: mô hình chữ trước caret do session giữ (adapter surrounding bất đồng bộ); `None` = adapter tự đo.
     doc: Option<doc::DocModel>,
+    /// E227: mốc phím xuống gần nhất, để biết người dùng vừa dừng tay (có thể đã bấm chuột).
+    last_key_ms: Option<u64>,
 }
+
+/// E227: dừng tay từ chừng này trở lên thì đối chiếu lại chữ trước con trỏ. Gõ liền tay không đọc văn bản: vừa giữ
+/// phím nhanh, vừa tránh đọc lúc ứng dụng chưa kịp ghi phím trước.
+pub const CONTEXT_CHECK_IDLE_MS: u64 = 400;
 
 /// SF-16 / SF-15 (cutover): ngữ cảnh ô adapter đo ở MỖI phím — MỘT nguồn cho shadow và C ABI
 /// `ime_session_set_context` (G22).
@@ -709,6 +726,7 @@ impl Session {
             idle_poll: false,
             key_ctx: None,
             doc: None,
+            last_key_ms: None,
         }
     }
 
@@ -907,12 +925,42 @@ impl Session {
         true
     }
 
+    /// E227: trước phím này có nên gửi [`SessionEvent::ContextCheck`] không: đã dừng tay, không đang soạn, engine còn
+    /// nhớ câu, ô không phải mật khẩu (terminal: adapter tự bỏ qua), phím không phải phím bổ trợ. Adapter chỉ đọc văn bản khi `true`.
+    #[must_use]
+    pub fn wants_context_check(&self, vk: u32, now_ms: u64) -> bool {
+        let Some(h) = self.host.as_deref() else {
+            return false;
+        };
+        !toggle::is_modifier_vk(vk)
+            && self
+                .last_key_ms
+                .is_some_and(|t| now_ms.saturating_sub(t) >= CONTEXT_CHECK_IDLE_MS)
+            && !self.key_ctx.as_ref().is_some_and(|c| c.secure)
+            && !h.is_composing()
+            && h.engine().has_context()
+    }
+
     /// LOOP-1: adapter gọi [`Session::poll_idle`] lúc rảnh ⇒ việc tốn kém (kiểm câu lúc dừng gõ) rời
     /// đường phím. Mặc định `false`: `Timer` chạy việc ngay trong [`Session::event`] như trước.
     pub fn set_idle_poll(&mut self, on: bool) {
         self.idle_poll = on;
         if !on {
             self.idle.clear();
+        }
+    }
+
+    /// Session đang coi bảng emoji `:` là mở (↑ ↓ Enter Tab Esc thuộc về bảng).
+    #[must_use]
+    pub fn inline_emoji_open(&self) -> bool {
+        self.host.as_deref().is_some_and(|h| h.inline_open())
+    }
+
+    /// E229: adapter báo bảng emoji `:` không còn trên màn hình ⇒ phím kế đi như khi không có bảng. Gõ tiếp chữ sau
+    /// `:` thì bảng hiện lại.
+    pub fn inline_emoji_lost(&mut self) {
+        if let Some(h) = self.host.as_deref_mut() {
+            h.inline_lost();
         }
     }
 
@@ -1004,6 +1052,7 @@ impl Session {
                 | SessionEvent::FocusOut
                 | SessionEvent::CaretMoved
                 | SessionEvent::Surrounding { .. }
+                | SessionEvent::ContextCheck { .. }
                 | SessionEvent::Reset { .. }
                 | SessionEvent::AssistAction { .. }
                 | SessionEvent::EmojiAccept { .. }
@@ -1019,6 +1068,9 @@ impl Session {
             } => {
                 self.reset
                     .on_key_down(vk == textvn_core::keymap::vk::RETURN, now_ms);
+                if !toggle::is_modifier_vk(vk) {
+                    self.last_key_ms = Some(now_ms);
+                }
                 let outcome = self.toggle.on_key_down(vk, mods, now_ms);
                 self.last_toggle_outcome = outcome;
                 if toggle::is_toggle_chord(vk, mods) {
@@ -1086,6 +1138,14 @@ impl Session {
             SessionEvent::Surrounding { before } => {
                 if let Some(h) = self.host.as_deref_mut() {
                     h.set_surrounding(before);
+                }
+            }
+            SessionEvent::ContextCheck { before, text_after } => {
+                if let Some(h) = self.host.as_deref_mut() {
+                    if !h.is_composing() && !h.engine().context_matches(before, text_after) {
+                        h.reset(false, out);
+                        out.push(SessionCommand::EngineReset { line_start: false });
+                    }
                 }
             }
             SessionEvent::OutputStrategy { hint, non_preedit } => {

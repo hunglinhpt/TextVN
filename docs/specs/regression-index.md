@@ -153,6 +153,9 @@
 | E224 | project-common-errors | `gate:scripts/test-tv-pkg.sh` · `gate:scripts/run-distro-container.sh` |
 | E225 | project-common-errors | `test:tray/src/lib.rs::e225_needs_user_registration_pnb` · `gate:installer/windows/tests/test-installer.ps1` |
 | E226 | project-common-errors | `test:adapters/windows-ui/src/sys.rs::e226_bang_noi_bi_thu_nho_tu_tro_lai_pnb` |
+| E227 | project-common-errors | `test:adapters/macos-imk/Tests/IMKLibTests/SessionCutoverTests.swift::testClickElsewhereForgetsOldSentence` · `test:ffi/src/session_abi.rs::e227_context_check_qua_c_abi` · `test:session/src/reset.rs::e227_con_tro_quay_ve_o_vua_enter_pnb` · `gate:installer/windows/tests/test-typing.ps1` |
+| E228 | project-common-errors | `gate:.github/workflows/deny-daily.yml` |
+| E229 | project-common-errors | `test:adapters/windows-ui/src/sys.rs::e229_dem_cu_bam_chuot_giua_hai_nhip_pnb` · `test:session/tests/emoji_inline_pnb.rs::e229_bang_mat_khoi_man_hinh_thi_enter_toi_ung_dung` · `gate:installer/windows/tests/test-typing.ps1` |
 | E23 | project-common-errors | `test:adapters/macos-imk/Tests/IMKLibTests/SessionCutoverTests.swift::testCtrlSpaceFixThroughSession` · `test:adapters/macos-imk/Tests/IMKLibTests/SessionCutoverTests.swift::testSessionMode2AutoFixAndKillSwitch` · `test:session/tests/inline_autofix.rs::sf20_linux_d12_khong_khop_hoac_khong_do_duoc_thi_khong_sua` |
 | E24 | project-common-errors | `file:adapters/linux-fcitx5/tests/test_delete_surrounding.cpp` |
 | E25 | project-common-errors | `file:adapters/linux-fcitx5/tests/test_surrounding_match.cpp` |

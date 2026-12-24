@@ -441,6 +441,12 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
             )
             let now = Self.nowMs(ProcessInfo.processInfo.systemUptime)
             syncSessionAssist(drv, target: target, nowMs: now)
+            // E227: người dùng vừa dừng tay, có thể đã bấm chuột sang chỗ khác trong cùng ô ⇒ quên câu cũ nếu lệch.
+            if !(context.secure || secureMode), drv.wantsContextCheck(vk: engineKey.vk, nowMs: now),
+               let around = target.contextAroundCaret(),
+               let cmds = drv.contextCheck(before: around.before, textAfter: around.textAfter, nowMs: now) {
+                runSession(cmds, target: target)
+            }
             if engineKey.vk == Self.vkBackspace || keyEvent.isAssistHotkey() {
                 // Hoàn tác bằng Backspace / phím tắt Trợ lý: session so đuôi văn bản thật (D12).
                 sendSurrounding(drv, target: target, nowMs: now)

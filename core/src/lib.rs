@@ -2882,6 +2882,19 @@ impl Engine {
         Some(self.apply_next_phrase_plan(plan))
     }
 
+    /// E227: chữ thật trước con trỏ có còn khớp câu đang nhớ không ([`post::context_match`]). `false` = con trỏ đã
+    /// dời mà không có phím nào (bấm chuột), session phải quên câu.
+    #[must_use]
+    pub fn context_matches(&self, before: &str, text_after: bool) -> bool {
+        post::context_match::context_matches(&self.recent, before, text_after)
+    }
+
+    /// E227: engine có đang nhớ chữ nào trước con trỏ không.
+    #[must_use]
+    pub fn has_context(&self) -> bool {
+        !self.recent.is_empty()
+    }
+
     /// `ime_reset_with_tail` (R2-131) — reset rồi ghi nhận `unicode_tail` là đuôi
     /// document ngay trước con trỏ. Adapter gọi sau khi trợ lý sửa câu (nút "Sửa
     /// tất cả", phím tắt): document giờ chứa câu ĐÃ sửa — nạp lại để lần dự đoán
