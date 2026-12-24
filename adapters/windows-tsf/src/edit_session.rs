@@ -2002,6 +2002,8 @@ impl DriveKeySession {
         } else {
             None
         };
+        // Từng chặng của một phím vào nhật ký chẩn đoán khi chạy lâu (`trace::slow`), để biết ứng dụng khựng ở đâu.
+        let stage = std::time::Instant::now();
         let (allowed, terminal) = if let Some(pair) = cached {
             pair
         } else {
@@ -2024,6 +2026,8 @@ impl DriveKeySession {
             }
             pair
         };
+        crate::trace::slow(shared.tid, "key-field", stage);
+        let stage = std::time::Instant::now();
         let vi_on = shared.ipc.is_enabled();
         // SF-17b/E176: chỉ đọc 256 ký tự trước caret khi phím có thể dùng surrounding.
         if crate::drive::should_feed_surrounding_on_key(
@@ -2034,6 +2038,8 @@ impl DriveKeySession {
         ) {
             drive_feed_surrounding(shared, &self.ctx, ec, &sel, comp.is_none());
         }
+        crate::trace::slow(shared.tid, "key-surrounding", stage);
+        let stage = std::time::Instant::now();
         let mut cmds = {
             let Ok(mut guard) = shared.drive.try_borrow_mut() else {
                 return false;
@@ -2066,11 +2072,14 @@ impl DriveKeySession {
             );
             cmds
         };
+        crate::trace::slow(shared.tid, "key-session", stage);
+        let stage = std::time::Instant::now();
         let applied = crate::drive::plan_from_commands(cmds.as_slice(), comp.is_some());
         let apply_res = drive_apply_plans(&self.shared, &self.ctx, ec, &sel, comp, &applied);
         if apply_res.is_ok() {
             drive_side_effects(&self.shared, &self.ctx, ec, cmds.as_slice(), true);
         }
+        crate::trace::slow(shared.tid, "key-apply", stage);
         cmds.clear();
         if let Ok(mut guard) = shared.drive.try_borrow_mut() {
             guard.cmds = cmds;

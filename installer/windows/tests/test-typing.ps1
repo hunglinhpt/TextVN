@@ -1011,7 +1011,11 @@ if (-not $Hook -and -not $OnlyNotepadPP) {
         Remove-Item -Path "$profileBase*" -Recurse -Force -ErrorAction SilentlyContinue
     }
     # Viec chay lau tren luong go (nap cau hinh, xu ly phim): in ca khi PASS de biet o nhap dung o dau.
-    Get-Content $trace | Where-Object { $_ -match ' slow ' } | Out-Host
+    # Kem 12 dong truoc moi lan de biet do la phim nao, chang nao.
+    $all = @(Get-Content $trace)
+    for ($k = 0; $k -lt $all.Count; $k++) {
+        if ($all[$k] -match ' slow ') { "--- slow @ $k"; $all[[Math]::Max(0, $k - 12)..$k] | Where-Object { $_ -notmatch ' ctx ' } }
+    }
 }
 
 # ---------------------------------------------------------------------------
