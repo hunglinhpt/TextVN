@@ -76,6 +76,12 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         if (edit) MoveWindow(edit, 0, 0, LOWORD(l), HIWORD(l), TRUE);
         return 0;
     }
+    case WM_SETFOCUS: {
+        /* HK-12: chuyen sang cua so khac roi quay lai thi con tro ve o soan thao, nhu moi app that. */
+        HWND edit = GetDlgItem(h, 1);
+        if (edit) SetFocus(edit);
+        return 0;
+    }
     case WM_DESTROY:
         PostQuitMessage(0);
         return 0;
