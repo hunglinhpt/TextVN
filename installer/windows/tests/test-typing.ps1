@@ -909,10 +909,59 @@ if (-not $Hook -and -not $OnlyNotepadPP) {
     # sau chu dang soan) roi Enter: tin phai con du ca dong tren (chu repo bao 2026-12-23).
     $chatCases = @('plain/enter', 'plain/burst', 'plain/space', 'plain/panel', 'plain/shift', 'refocus/next', 'plain/click') +
         @(foreach ($k in 'plain2', 'ck', 'pm') { foreach ($c in 'enter', 'burst', 'multi', 'multiburst', 'next', 'nextburst') { "$k/$c" } })
+    # Firefox co lop TSF rieng, ung dung Qt (Telegram Desktop...) nhan bo go qua IMM32: hai duong khac han Chromium.
+    # O chat Qt toi gian, cung giao uoc tieu de voi chat-page.html; can PySide6 (chi may CI cai).
+    $qtChat = Join-Path $env:TEMP 'tv-qt-chat.py'
+    Set-Content -Path $qtChat -Encoding UTF8 -Value @'
+import sys
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QApplication, QPlainTextEdit
+
+
+class Box(QPlainTextEdit):
+    def __init__(self):
+        super().__init__()
+        self.sent, self.log = [], []
+        self.textChanged.connect(self.show_state)
+        self.show_state()
+
+    def show_state(self):
+        box = self.toPlainText().strip().replace("\n", "|")
+        log = " ".join(self.log[-8:]) or "ready"
+        self.setWindowTitle(f"TVCHAT sent={len(self.sent)} [{'/'.join(self.sent)}] box=[{box}] {log}")
+
+    def keyPressEvent(self, e):
+        if e.key() in (Qt.Key_Return, Qt.Key_Enter):
+            self.log.append("D13")
+            if not e.modifiers() & Qt.ShiftModifier:
+                self.sent.append(self.toPlainText().strip().replace("\n", "|"))
+                self.clear()
+                self.show_state()
+                return
+        super().keyPressEvent(e)
+
+
+app = QApplication(sys.argv)
+box = Box()
+box.resize(500, 300)
+box.show()
+box.setFocus()
+app.exec()
+'@
+    $python = (Get-Command python.exe -ErrorAction SilentlyContinue).Source
+    if ($python) {
+        & $python -c "import importlib.util, sys; sys.exit(importlib.util.find_spec('PySide6') is None)"
+        if ($LASTEXITCODE -ne 0) { $python = $null }
+    }
+    if (-not $python) { Write-Host 'CH-TSF: SKIP Qt - may khong co PySide6' }
     $browsers = @(
         @{ Name = 'msedge'; Exe = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe" }
         @{ Name = 'chrome'; Exe = "$env:ProgramFiles\Google\Chrome\Application\chrome.exe" }
-    ) | Where-Object { Test-Path $_.Exe }
+        @{ Name = 'firefox'; Exe = "$env:ProgramFiles\Mozilla Firefox\firefox.exe"
+            Cases = @('plain/enter', 'plain/burst', 'plain/space', 'plain/panel', 'plain/shift', 'refocus/next', 'ck/next', 'pm/next', 'pm/multi') }
+        @{ Name = 'python'; Exe = $python
+            Cases = @('plain/enter', 'plain/burst', 'plain/space', 'plain/panel', 'plain/shift', 'plain/multi', 'plain/next') }
+    ) | Where-Object { $_.Exe -and (Test-Path $_.Exe) }
     if (-not $browsers) { Write-Host 'CH-TSF: SKIP - may khong co Edge/Chrome' }
     $cdnDown = $false
     foreach ($b in $browsers) {
@@ -921,7 +970,7 @@ if (-not $Hook -and -not $OnlyNotepadPP) {
         $userData = $profileBase
         $settleMs = 4000
         $queue = New-Object System.Collections.Generic.List[string]
-        $chatCases | ForEach-Object { $queue.Add($_) }
+        $(if ($b.Cases) { $b.Cases } else { $chatCases }) | ForEach-Object { $queue.Add($_) }
         $reopened = @{}
         for ($q = 0; $q -lt $queue.Count; $q++) {
             $full = $queue[$q]
@@ -937,7 +986,21 @@ if (-not $Hook -and -not $OnlyNotepadPP) {
                     $userData = $profileBase + '-' + ($full -replace '/', '-') + "-$try"
                     $settleMs = 4000
                 }
-                Start-Process $b.Exe -ArgumentList "--user-data-dir=`"$userData`"", '--no-first-run', '--no-default-browser-check', '--disable-session-crashed-bubble', '--do-not-de-elevate', "--app=$page" | Out-Null
+                $launch = if ($b.Name -eq 'python') { @("`"$qtChat`"") } elseif ($b.Name -eq 'firefox') {
+                    # Ho so moi, khong trang chao, khong hoi trinh duyet mac dinh.
+                    New-Item -ItemType Directory -Force $userData | Out-Null
+                    Set-Content -Path (Join-Path $userData 'user.js') -Encoding ASCII -Value @(
+                        'user_pref("browser.aboutwelcome.enabled", false);'
+                        'user_pref("browser.shell.checkDefaultBrowser", false);'
+                        'user_pref("browser.startup.homepage_override.mstone", "ignore");'
+                        'user_pref("browser.sessionstore.resume_from_crash", false);'
+                        'user_pref("datareporting.policy.dataSubmissionEnabled", false);'
+                        'user_pref("termsofuse.bypassNotification", true);'
+                        'user_pref("toolkit.startup.max_resumed_crashes", -1);'
+                        'user_pref("toolkit.telemetry.reportingpolicy.firstRun", false);')
+                    @('-no-remote', '-profile', "`"$userData`"", '-new-window', $page)
+                } else { @("--user-data-dir=`"$userData`"", '--no-first-run', '--no-default-browser-check', '--disable-session-crashed-bubble', '--do-not-de-elevate', "--app=$page") }
+                Start-Process $b.Exe -ArgumentList $launch | Out-Null
                 for ($i = 0; $i -lt 60 -and -not $proc; $i++) {
                     Start-Sleep -Milliseconds 500
                     $proc = Get-Process -Name $b.Name -ErrorAction SilentlyContinue |
