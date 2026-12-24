@@ -188,10 +188,26 @@ public static class TvKeys {
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindowExW(IntPtr parent, IntPtr after, string cls, string title);
     public static IntPtr RenderHost(IntPtr main) { return FindWindowExW(main, IntPtr.Zero, "Chrome_RenderWidgetHostHWND", null); }
 
-    // Bam vao dau van ban. Notepad++ (Scintilla): mep trai la cot so dong, bam vao do la boi den ca dong nen phai hoi
-    // toa do cua ky tu dau (SCI_POINTXFROMPOSITION / SCI_POINTYFROMPOSITION).
+    [StructLayout(LayoutKind.Sequential)] struct GUIINFO {
+        public int cb, flags; public IntPtr active, focus, capture, menu, move, caret; public int l, t, r, b;
+    }
+    [DllImport("user32.dll")] static extern bool GetGUIThreadInfo(uint tid, ref GUIINFO i);
+    [DllImport("user32.dll", EntryPoint = "GetWindowThreadProcessId")] static extern uint ThreadOf(IntPtr h, IntPtr pid);
+    static int startX = 2, startY = 4;
+
+    // Goi khi o con TRONG: nho cho con tro dang dung de ClickTextStart bam dung do. Mep trai cua WordPad la le chon
+    // dong, bam vao do la boi den ca dong.
+    public static void MarkTextStart(IntPtr h) {
+        var i = new GUIINFO(); i.cb = Marshal.SizeOf(typeof(GUIINFO));
+        bool ok = GetGUIThreadInfo(ThreadOf(h, IntPtr.Zero), ref i) && i.caret == h && i.b > i.t;
+        startX = ok ? i.l + 1 : 2;
+        startY = ok ? (i.t + i.b) / 2 : 4;
+    }
+
+    // Bam vao dau van ban. Notepad++ (Scintilla): mep trai la cot so dong, nen hoi toa do cua ky tu dau
+    // (SCI_POINTXFROMPOSITION / SCI_POINTYFROMPOSITION).
     public static void ClickTextStart(IntPtr h, bool scintilla) {
-        int x = 2, y = 4;
+        int x = startX, y = startY;
         if (scintilla) {
             x = (int)SendMessageW(h, 2164, IntPtr.Zero, IntPtr.Zero);
             y = (int)SendMessageW(h, 2165, IntPtr.Zero, IntPtr.Zero) + 6;
@@ -762,6 +778,7 @@ foreach ($a in $apps) {
     [TvKeys]::Type('hocj ')
     Check $app 'E222 go tiep sau loat phim nhanh' (U 'Ch\u00e0o b\u1ea1n\nH\u1ecdc b\u00e0i\nH\u1ecdc ')
     # E227: bam chuot ve dau dong sau dau cham: chu go o do khong phai dau cau moi, va Tab khong duoc sua chu cho khac.
+    [TvKeys]::MarkTextStart($app.Edit)
     [TvKeys]::Type('Xong. ')
     Start-Sleep -Milliseconds 600
     [TvKeys]::ClickTextStart($app.Edit, $app.Name -eq 'notepad++')
@@ -828,6 +845,7 @@ if (-not $Hook) {
                 Assist-Record $app (-not (Assist-Within $true 2500)) "$name cau dung khong hien bang" 'bang hien o cau dung'
             } else {
                 $tail = if ($case -eq 'space') { ' ' } else { '' }
+                [TvKeys]::MarkTextStart($app.Edit)
                 [TvKeys]::Type("tooi ddi ddi hocj$tail")
                 $shown = Assist-Within $true 4000
                 Assist-Record $app $shown "$name dung go -> bang hien" 'khong thay TextVNAssistOverlay sau 4 s'
