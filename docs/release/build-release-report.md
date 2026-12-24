@@ -22,7 +22,7 @@
 | Gõ thật trên CI | Windows Server 2022 và 2025 (run 51526576469 và các lần chạy của PR #460, main `ca20c323`): `EMO-TSF`, `CH-TSF`, `AS-TSF` đạt hết |
 | E225 | Cài im lặng `-machine.exe` 0.2.124 trên Windows 11 26H2 vừa gỡ bản cũ: không kích hoạt được TextVN (`0x80004005`); chạy `register --scope machine` xong thì gõ được. Bộ cài nay tự làm bước đó; `test-installer.ps1` kiểm HKLM trước lần chạy đầu và kiểm `uac_prompt_done` bị xoá khi gỡ |
 | E226 | Bảng nổi bị chương trình khác thu nhỏ thì tự trở lại, không lấy focus; test dùng cửa sổ thật, có ca đối chứng cửa sổ không có hàm bảo vệ bị kẹt |
-| E227 | Chữ đầu tin nhắn sau khi gửi viết hoa đúng cả khi ứng dụng bỏ rồi trả con trỏ; bấm chuột chỗ khác thì quên câu cũ (Windows, macOS) |
+| E227 | Chữ đầu tin nhắn sau khi gửi viết hoa đúng cả khi ứng dụng bỏ rồi trả con trỏ; bấm chuột chỗ khác thì quên câu cũ (Windows, macOS, Linux) |
 | E228 | Mã qua clippy của Rust 1.101; lint hằng ngày bằng Rust beta |
 | E229 | Bấm chuột chỗ khác thì bảng Trợ lý, chữ mờ và danh sách emoji `:` đóng lại; danh sách đã mất thì không giữ phím nữa |
 | Gõ thật trong Zalo (0.2.124) | Windows 11 26H2, Zalo 26.12.10, My Documents: 5/5 tin đi sau một lần Enter; bảng Trợ lý hiện đúng câu lặp từ |

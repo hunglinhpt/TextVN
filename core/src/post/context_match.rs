@@ -5,7 +5,7 @@
 //! hoa sai chỗ, gợi ý nối tiếp câu khác, Tab nhận gợi ý xoá nhầm chữ. Adapter đọc được văn bản thì hỏi hàm này trước
 //! phím đầu tiên sau khi dừng tay.
 //!
-//! So lỏng có chủ đích, vì quên nhầm câu đang gõ cũng là lỗi: không kể hoa/thường, dấu cách cứng, ký tự vô hình của
+//! So lỏng có chủ đích, vì quên nhầm câu đang gõ cũng là lỗi: không kể hoa/thường, dấu tiếng Việt, dấu cách cứng, ký tự vô hình của
 //! trình soạn thảo web, dấu nháy cong và dấu ba chấm mà ứng dụng tự đổi.
 
 /// Số ký tự cuối (đã chuẩn hoá) đem so.
@@ -39,12 +39,18 @@ fn tail(rev: impl Iterator<Item = char>) -> Tail {
         }
         let c = match c {
             '\u{200B}'..='\u{200F}' | '\u{2060}' | '\u{FEFF}' => continue,
+            // Ứng dụng có thể tách hoặc gộp dấu (NFD/NFC) khi lưu: chỉ so chữ gốc.
+            '\u{300}'..='\u{36F}' => continue,
             '\u{A0}' | '\u{202F}' => ' ',
             '\u{2026}' => '.',
             '\u{201C}' | '\u{201D}' => '"',
             '\u{2018}' | '\u{2019}' => '\'',
             '\u{2013}' | '\u{2014}' => '-',
-            c => c.to_lowercase().next().unwrap_or(c),
+            c => {
+                let base = crate::transform::charset::strip_diacritics(&[c]);
+                let c = base.first().copied().unwrap_or(c);
+                c.to_lowercase().next().unwrap_or(c)
+            }
         };
         // "..." và "…" là một; "--" và "—" là một.
         if matches!(c, '.' | '-') && out.chars.last() == Some(&c) {
@@ -102,6 +108,15 @@ mod tests {
             false
         ));
         assert!(m("chào ", "\u{FEFF}ch\u{200B}ào ", false));
+        // Ứng dụng tách dấu, hoặc bộ gõ xuất Unicode tổ hợp mà ứng dụng gộp lại.
+        assert!(m(
+            "được rồi. ",
+            "d\u{1B0}\u{1A1}\u{323}c rồi. ".replace('d', "đ").as_str(),
+            true
+        ));
+        assert!(m("vie\u{302}\u{323}t nam. ", "Việt Nam. ", true));
+        // Bảng mã VNI: câu nhớ và chữ trong ứng dụng cùng là glyph VNI.
+        assert!(m("toâi ñi hoïc. ", "Toâi ñi hoïc. ", true));
         // Câu nhớ dài hơn dòng đọc được (dòng ngắt hiển thị).
         assert!(m("hôm nay trời đẹp ", "đẹp ", true));
         // Sau Enter: ô trống, đầu dòng, thụt lề, dấu đầu dòng tự chèn.

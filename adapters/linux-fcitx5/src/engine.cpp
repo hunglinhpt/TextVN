@@ -756,7 +756,7 @@ void TextVNEngine::deactivate(const fcitx::InputMethodEntry &, fcitx::InputConte
             st->driveDropCommit = false;
             st->drivePreedit = false;
             for (auto &t : st->driveTimer) t.reset();
-            lc_drive_client_surrounding(&st->drive, nullptr, 0);
+            lc_drive_client_surrounding(&st->drive, nullptr, 0, 0);
             st->driveSurrValid = false;
         }
         endWord(st, event);
@@ -1181,7 +1181,7 @@ void TextVNEngine::driveSyncSurrounding(TextVNState *st) {
     if (!cap || !sur.isValid()) {
         if (st->driveSurrValid) {
             st->driveSurrValid = false;
-            lc_drive_client_surrounding(&st->drive, nullptr, 0);
+            lc_drive_client_surrounding(&st->drive, nullptr, 0, 0);
         }
         return;
     }
@@ -1193,15 +1193,15 @@ void TextVNEngine::driveSyncSurrounding(TextVNState *st) {
     st->driveSurrCursor = cursor;
     const size_t chars = fcitx::utf8::lengthValidated(text);
     if (chars == fcitx::utf8::INVALID_LENGTH || cursor > chars) {
-        lc_drive_client_surrounding(&st->drive, nullptr, 0);
+        lc_drive_client_surrounding(&st->drive, nullptr, 0, 0);
         return;
     }
     const ssize_t bytes = fcitx::utf8::ncharByteLength(text.begin(), cursor);
     if (bytes < 0 || static_cast<size_t>(bytes) > text.size()) {
-        lc_drive_client_surrounding(&st->drive, nullptr, 0);
+        lc_drive_client_surrounding(&st->drive, nullptr, 0, 0);
         return;
     }
-    lc_drive_client_surrounding(&st->drive, text.data(), static_cast<size_t>(bytes));
+    lc_drive_client_surrounding(&st->drive, text.data(), static_cast<size_t>(bytes), cursor < chars);
 }
 
 void TextVNEngine::driveAssistAction(TextVNState *st, uint32_t action, uint32_t index) {
@@ -1357,7 +1357,7 @@ void TextVNEngine::reset(const fcitx::InputMethodEntry &, fcitx::InputContextEve
             st->driveDropCommit = focusOut;
             if (focusOut) {
                 (void)lc_drive_focus_out(&st->drive, &st->driveOps);
-                lc_drive_client_surrounding(&st->drive, nullptr, 0);
+                lc_drive_client_surrounding(&st->drive, nullptr, 0, 0);
                 st->driveSurrValid = false;
             } else {
                 (void)lc_drive_reset(&st->drive, IME_SRESET_TOOLKIT, driveNowMs(), &st->driveOps);

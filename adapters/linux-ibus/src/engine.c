@@ -991,7 +991,7 @@ static void drive_set_surrounding(TextVNIbusEngine *self, IBusText *text, guint 
     if (!self->drive.session) return;
     const gchar *str = text ? ibus_text_get_text(text) : NULL;
     if (!str) {
-        lc_drive_client_surrounding(&self->drive, NULL, 0);
+        lc_drive_client_surrounding(&self->drive, NULL, 0, 0);
         return;
     }
     const gchar *p = str;
@@ -1001,10 +1001,10 @@ static void drive_set_surrounding(TextVNIbusEngine *self, IBusText *text, guint 
         i++;
     }
     if (i != cursor_pos) {
-        lc_drive_client_surrounding(&self->drive, NULL, 0); /* caret ngoài text ⇒ không biết */
+        lc_drive_client_surrounding(&self->drive, NULL, 0, 0); /* caret ngoài text ⇒ không biết */
         return;
     }
-    lc_drive_client_surrounding(&self->drive, str, (size_t)(p - str));
+    lc_drive_client_surrounding(&self->drive, str, (size_t)(p - str), *p != '\0');
 }
 
 /* ---- IBusEngine vfuncs ---- */
@@ -1067,7 +1067,7 @@ static void engine_focus_out(IBusEngine *engine) {
         self->drive_drop_commit = FALSE;
         self->drive_preedit = FALSE;
         drive_cancel_all_timers(self);
-        lc_drive_client_surrounding(&self->drive, NULL, 0);
+        lc_drive_client_surrounding(&self->drive, NULL, 0, 0);
     }
     forget_word(self);
     lc_drive_style_persist(&self->drive); /* G19: hồ sơ học nằm ở engine của session (SF-15c) */

@@ -1,7 +1,9 @@
 textvn (0.2.125-0ppa1) noble; urgency=medium
 
   * Windows: lan dau mo Bang Emoji trong ung dung 32-bit khong con lam ung
-    dung dung hinh (E223). Goi Linux khong doi hanh vi.
+    dung dung hinh (E223).
+  * Bam chuot sang cho khac trong cung o roi go: chu hoa va goi y theo cho
+    moi, khong theo cau cu, ca trong ung dung Qt va Chromium (E227).
 
  -- Bui Hung Linh <hunglinhpt@users.noreply.github.com>  Thu, 24 Dec 2026 20:20:00 +0700
 

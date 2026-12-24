@@ -35,7 +35,7 @@
   <releases>
     <release version="0.2.125" date="2026-12-24">
       <description>
-        <p>Fixes a freeze when the emoji panel is first opened in 32-bit apps on Windows. Nothing changes on Linux compared with 0.2.124.</p>
+        <p>After you click elsewhere in the same text box, automatic capitals and suggestions follow the new position instead of the old sentence, also in Qt and Chromium apps.</p>
       </description>
     </release>
     <release version="0.2.124" date="2026-12-24">
