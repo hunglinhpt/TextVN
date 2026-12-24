@@ -160,6 +160,7 @@
 | E231 | project-common-errors | `test:adapters/windows-tsf/src/click_away.rs::e231_vi_tri_con_tro_sau_khi_tra_tu_ve_cho_cu_pnb` · `test:adapters/windows-tsf/src/click_away.rs::e231_chi_o_edit_that_pnb` · `gate:installer/windows/tests/test-typing.ps1` |
 | E232 | project-common-errors | `test:adapters/windows-tsf/src/replay.rs::e232_giu_phim_toi_khi_o_chat_on_dinh_pnb` · `gate:installer/windows/tests/test-typing.ps1` |
 | E233 | project-common-errors | `test:session/tests/e233_focus_back_pnb.rs::e233_con_tro_ve_ngay_sau_enter` · `gate:scripts/e2e-desktop.sh` |
+| E234 | project-common-errors | `test:adapters/windows-tsf/src/compose.rs::e234_enter_den_muon_trong_firefox_pnb` · `test:adapters/windows-tsf/src/replay.rs::e234_dau_phim_cua_bo_go_pnb` · `gate:installer/windows/tests/test-typing.ps1` |
 | E23 | project-common-errors | `test:adapters/macos-imk/Tests/IMKLibTests/SessionCutoverTests.swift::testCtrlSpaceFixThroughSession` · `test:adapters/macos-imk/Tests/IMKLibTests/SessionCutoverTests.swift::testSessionMode2AutoFixAndKillSwitch` · `test:session/tests/inline_autofix.rs::sf20_linux_d12_khong_khop_hoac_khong_do_duoc_thi_khong_sua` |
 | E24 | project-common-errors | `file:adapters/linux-fcitx5/tests/test_delete_surrounding.cpp` |
 | E25 | project-common-errors | `file:adapters/linux-fcitx5/tests/test_surrounding_match.cpp` |

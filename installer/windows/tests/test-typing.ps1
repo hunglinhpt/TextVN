@@ -949,7 +949,7 @@ if (-not $Hook) {
 }
 
 # ---------------------------------------------------------------------------
-# CH-TSF (E219, E170, E175): o chat trong Chromium THAT (Edge/Chrome co san tren runner; WebView2 cua Teams cung
+# CH-TSF (E219, E170, E175, E234): o chat trong Chromium THAT (Edge/Chrome co san tren runner; WebView2 cua Teams cung
 # nhan). Go xong chu cuoi, KHONG dau cach, bam Enter MOT lan -> tin phai di. Trang chat-page.html dua ket qua va
 # khoang cach compositionend -> Enter ra tieu de cua so.
 if (-not $Hook -and -not $OnlyNotepadPP) {
