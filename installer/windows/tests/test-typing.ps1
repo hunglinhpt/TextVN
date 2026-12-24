@@ -188,6 +188,17 @@ public static class TvKeys {
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindowExW(IntPtr parent, IntPtr after, string cls, string title);
     public static IntPtr RenderHost(IntPtr main) { return FindWindowExW(main, IntPtr.Zero, "Chrome_RenderWidgetHostHWND", null); }
 
+    // Bam vao dau van ban. Notepad++ (Scintilla): mep trai la cot so dong, bam vao do la boi den ca dong nen phai hoi
+    // toa do cua ky tu dau (SCI_POINTXFROMPOSITION / SCI_POINTYFROMPOSITION).
+    public static void ClickTextStart(IntPtr h, bool scintilla) {
+        int x = 2, y = 4;
+        if (scintilla) {
+            x = (int)SendMessageW(h, 2164, IntPtr.Zero, IntPtr.Zero);
+            y = (int)SendMessageW(h, 2165, IntPtr.Zero, IntPtr.Zero) + 6;
+        }
+        ClickClient(h, x, y);
+    }
+
     // HK-01: click chuot trai THAT (SendInput) tai toa do client cua cua so h.
     public static void ClickClient(IntPtr h, int x, int y) {
         var p = new POINT { X = x, Y = y };
@@ -753,7 +764,7 @@ foreach ($a in $apps) {
     # E227: bam chuot ve dau dong sau dau cham: chu go o do khong phai dau cau moi, va Tab khong duoc sua chu cho khac.
     [TvKeys]::Type('Xong. ')
     Start-Sleep -Milliseconds 600
-    [TvKeys]::ClickClient($app.Edit, 2, 4)
+    [TvKeys]::ClickTextStart($app.Edit, $app.Name -eq 'notepad++')
     Start-Sleep -Milliseconds 600
     [TvKeys]::Type('an ')
     Check $app 'E227 click ve dau dong roi go, khong viet hoa theo cau cu' 'an Xong. '
@@ -831,7 +842,7 @@ if (-not $Hook) {
                     }
                     'esc' { [TvKeys]::Tap(0x1B) }
                     # E229: bam chuot (ngan hon nhip do 200 ms cua bang) ve dau dong: bang dong, chu giu nguyen.
-                    'away' { [TvKeys]::ClickClient($app.Edit, 2, 4) }
+                    'away' { [TvKeys]::ClickTextStart($app.Edit, $app.Name -eq 'notepad++') }
                     # E216: Ctrl+Shift+G -> bang chon-sua, Enter ap loi dang chon (khong xuong dong).
                     'recall' {
                         [TvKeys]::Down(0x11); [TvKeys]::Down(0x10); [TvKeys]::Tap(0x47); [TvKeys]::Up(0x10); [TvKeys]::Up(0x11)
