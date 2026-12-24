@@ -108,6 +108,77 @@ pub fn dream_rsi_score(
     prefix_match + exact_bonus + discipline_boost + recency_weight
 }
 
+/// Output format kind for smart paste
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum AppFormatKind {
+    #[default]
+    Unicode,
+    Latex,
+    MathML,
+    Typst,
+}
+
+/// App profile for smart paste targeting
+#[derive(Debug, Clone, Default)]
+pub struct AppProfile {
+    pub format: AppFormatKind,
+    pub name: String,
+    pub is_mathtype: bool,
+    pub is_word_equation: bool,
+}
+
+impl AppProfile {
+    pub fn unknown() -> Self {
+        Self {
+            format: AppFormatKind::Unicode,
+            name: String::new(),
+            is_mathtype: false,
+            is_word_equation: false,
+        }
+    }
+
+    pub fn new(process_name: &str, window_class: &str, window_title: &str) -> Self {
+        let cat = resolve_app(process_name, window_class, window_title);
+        let format = match cat {
+            AppCategory::OfficeEquation => AppFormatKind::MathML,
+            AppCategory::CodeEditor => AppFormatKind::Latex,
+            AppCategory::ChatPresentation => AppFormatKind::Unicode,
+            AppCategory::Terminal => AppFormatKind::Unicode,
+            AppCategory::Unknown => AppFormatKind::Unicode,
+        };
+        let proc = process_name.to_ascii_lowercase();
+        let class = window_class.to_ascii_lowercase();
+        let title = window_title.to_ascii_lowercase();
+        // Chỉ chặn chords bên trong MathType / Equation Editor OLE thật — không chặn cả
+        // WINWORD.EXE đang gõ văn bản hay công thức thường (C9).
+        let is_mathtype = proc.contains("mathtype")
+            || class.contains("mtwindow")
+            || class.contains("mtewindow")
+            || class.contains("mtequation")
+            || class.contains("eqnedt");
+        let is_word_equation = class.contains("mtequation")
+            || class.contains("equation")
+            || title.contains("equation");
+        Self {
+            format,
+            name: process_name.to_string(),
+            is_mathtype,
+            is_word_equation,
+        }
+    }
+}
+
+/// Resolve output mode for an app
+pub fn resolve_output_mode(profile: &AppProfile, current: MathOutputMode) -> MathOutputMode {
+    let _ = current;
+    match profile.format {
+        AppFormatKind::MathML => MathOutputMode::Normal,
+        AppFormatKind::Latex => MathOutputMode::Latex,
+        AppFormatKind::Unicode => MathOutputMode::UnicodeMath,
+        AppFormatKind::Typst => MathOutputMode::Typst,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -205,76 +276,5 @@ mod tests {
     fn dream_rsi_formula() {
         let score = dream_rsi_score(5.0, true, 2.0, 3.0);
         assert_eq!(score, 20.0); // 5 + 10 + 2 + 3
-    }
-}
-
-/// Output format kind for smart paste
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum AppFormatKind {
-    #[default]
-    Unicode,
-    Latex,
-    MathML,
-    Typst,
-}
-
-/// App profile for smart paste targeting
-#[derive(Debug, Clone, Default)]
-pub struct AppProfile {
-    pub format: AppFormatKind,
-    pub name: String,
-    pub is_mathtype: bool,
-    pub is_word_equation: bool,
-}
-
-impl AppProfile {
-    pub fn unknown() -> Self {
-        Self {
-            format: AppFormatKind::Unicode,
-            name: String::new(),
-            is_mathtype: false,
-            is_word_equation: false,
-        }
-    }
-
-    pub fn new(process_name: &str, window_class: &str, window_title: &str) -> Self {
-        let cat = resolve_app(process_name, window_class, window_title);
-        let format = match cat {
-            AppCategory::OfficeEquation => AppFormatKind::MathML,
-            AppCategory::CodeEditor => AppFormatKind::Latex,
-            AppCategory::ChatPresentation => AppFormatKind::Unicode,
-            AppCategory::Terminal => AppFormatKind::Unicode,
-            AppCategory::Unknown => AppFormatKind::Unicode,
-        };
-        let proc = process_name.to_ascii_lowercase();
-        let class = window_class.to_ascii_lowercase();
-        let title = window_title.to_ascii_lowercase();
-        // Chỉ chặn chords bên trong MathType / Equation Editor OLE thật — không chặn cả
-        // WINWORD.EXE đang gõ văn bản hay công thức thường (C9).
-        let is_mathtype = proc.contains("mathtype")
-            || class.contains("mtwindow")
-            || class.contains("mtewindow")
-            || class.contains("mtequation")
-            || class.contains("eqnedt");
-        let is_word_equation = class.contains("mtequation")
-            || class.contains("equation")
-            || title.contains("equation");
-        Self {
-            format,
-            name: process_name.to_string(),
-            is_mathtype,
-            is_word_equation,
-        }
-    }
-}
-
-/// Resolve output mode for an app
-pub fn resolve_output_mode(profile: &AppProfile, current: MathOutputMode) -> MathOutputMode {
-    let _ = current;
-    match profile.format {
-        AppFormatKind::MathML => MathOutputMode::Normal,
-        AppFormatKind::Latex => MathOutputMode::Latex,
-        AppFormatKind::Unicode => MathOutputMode::UnicodeMath,
-        AppFormatKind::Typst => MathOutputMode::Typst,
     }
 }

@@ -269,6 +269,11 @@ jobs:
           name: baseline-x86_64-windows-${{ matrix.os }}
           path: perf/baseline-win.json
           if-no-files-found: error
+      # O chat Qt that (nhu Telegram Desktop) cho CH-TSF. Khong tai duoc thi test-typing ghi SKIP.
+      - name: Qt cho CH-TSF (PySide6)
+        shell: powershell
+        run: python -m pip install --disable-pip-version-check --quiet PySide6-Essentials==6.12.1
+        continue-on-error: true
       # ARM-W5: ma tran kien truc do O DAY (job x64 co input that) - editor x64
       # native + x86 duoi WOW64; runner ARM64 khong route input (E89) nen khong
       # the do GUI o do (test-typing tu skip khi input desktop khong mo duoc).

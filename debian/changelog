@@ -1,3 +1,16 @@
+textvn (0.2.125-0ppa1) noble; urgency=medium
+
+  * Windows: lan dau mo Bang Emoji trong ung dung 32-bit khong con lam ung
+    dung dung hinh (E223).
+  * Bam chuot sang cho khac trong cung o roi go: chu hoa va goi y theo cho
+    moi, khong theo cau cu, ca trong ung dung Qt va Chromium (E227).
+  * O chat tren web: gui tin xong go tiep thi chu dau tin sau tu viet hoa
+    (E233).
+  * Cai dat khong tu ve mac dinh khi phan mem khac dang giu tep cau hinh
+    (E230).
+
+ -- Bui Hung Linh <hunglinhpt@users.noreply.github.com>  Fri, 25 Dec 2026 00:40:00 +0700
+
 textvn (0.2.124-0ppa1) noble; urgency=medium
 
   * Linux: them goi tarball cho may RISC-V 64-bit; install.sh chi dung goi

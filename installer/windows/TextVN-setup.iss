@@ -16,7 +16,7 @@
 ; va ket version cu (review R3 blocker 1). Fallback duoi day duoc gate
 ; `cargo xtask check-version-sync` giu khop Cargo.toml.
 #ifndef MyAppVersion
-  #define MyAppVersion "0.2.124"
+  #define MyAppVersion "0.2.125"
 #endif
 ; Publisher ARP PHAI khop TUNG CHU voi "Publisher display name" tren Partner
 ; Center. Lich su 7 vong (B13f/STO-03/B18) — chu tai khoan TIM DUOC dung trang
@@ -526,6 +526,28 @@ begin
   Result := True;
 end;
 
+// E225: cai im lang ban ca may dang co quyen quan tri thi dang ky HKLM ngay. Neu chi cho
+// app tu dang ky per-user o lan mo dau, Windows 11 moi tu choi kich hoat; tai khoan thuong
+// khong tu nang quyen duoc va tai khoan da tung duoc hoi UAC (uac_prompt_done) khong duoc
+// hoi lai. Khong kich hoat cho tai khoan nao o day (co the dang chay bang SYSTEM), va loi
+// chi ghi log: ma thoat van 0 (B13).
+procedure RegisterMachineSilently();
+var
+  ResultCode: Integer;
+begin
+  if CompareText(ExpandConstant('{app}'), ExpandConstant('{autopf}\{#MyAppName}')) <> 0 then
+  begin
+    Log('E225: skip machine TSF registration outside Program Files.');
+    Exit;
+  end;
+  ResultCode := -1;
+  if Exec(CliPath(), 'register --scope machine --dll "' + ExpandConstant('{app}\textvn-tsf.dll') + '"', '',
+          SW_HIDE, ewWaitUntilTerminated, ResultCode) and (ResultCode = 0) then
+    Log('E225: silent machine TSF registration OK.')
+  else
+    Log(Format('E225: silent machine TSF registration failed (exit code %d); app retries on first run.', [ResultCode]));
+end;
+
 function RegistrationSucceeded(): Boolean;
 begin
   Result := RegistrationOK;
@@ -542,11 +564,14 @@ begin
       DeleteFile(ExpandConstant('{userappdata}\TextVN\autostart_disabled'));
     if WizardSilent then
     begin
-      // Silent (luong Store) = PURE FILE COPY: khong go API TSF trong phien
-      // khong-interactive cua validator (co the tre -> timeout -> ca 3 check
+      // Silent PER-USER (luong Store) = PURE FILE COPY: khong go API TSF trong
+      // phien khong-interactive cua validator (co the tre -> timeout -> ca 3 check
       // cua Store do cung luc, B13). App tu dang ky o lan chay dau — 0.2.16:
       // tray tu de nghi UAC mot lan neu Windows tu choi per-user.
-      Log('Silent install: skip TSF registration; app self-registers on first run.');
+      if IsAdminInstallMode then
+        RegisterMachineSilently()
+      else
+        Log('Silent install: skip TSF registration; app self-registers on first run.');
       RegistrationOK := True;
     end
     else
@@ -732,6 +757,12 @@ begin
     // Script cua Inno KHONG co RegDeleteKeyValue (CI do 2026-10-04: "Unknown
     // identifier 'RegDeleteKeyValue'"; xem win-test-common-errors B14).
     RestoreCtrlShift();
+    // E225: go roi cai lai la lan cai moi -> duoc hoi quyen quan tri lai mot lan.
+    DeleteFile(ExpandConstant('{userappdata}\TextVN\uac_prompt_done'));
+    // E225: state.json duoc giu lai nen tray khong con thay "lan dau" -> de lai dau de lan
+    // cai sau them lai TextVN vao danh sach ban phim cua tai khoan nay.
+    if DirExists(ExpandConstant('{userappdata}\TextVN')) then
+      SaveStringToFile(ExpandConstant('{userappdata}\TextVN\reinstall_pending'), '1', False);
     // Bao toan du lieu cau hinh nguoi dung trong %APPDATA%\TextVN (khong dung toi).
   end;
 end;

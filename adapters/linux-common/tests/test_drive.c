@@ -75,7 +75,7 @@ static void test_types_telex_word(void) {
     ops.commit = on_commit;
     ops.delete_before = on_delete;
     (void)lc_drive_focus_in(&d, "org.gnome.TextEditor", 0, 0, IME_FIELD_BODY,
-                            IME_CAP_PREEDIT | IME_CAP_SELECTION, &ops);
+                            IME_CAP_PREEDIT | IME_CAP_SELECTION, 0, &ops);
     uint64_t now = 1000;
     /* Đang soạn: phím chữ bị ăn, preedit theo session. */
     uint32_t res = type_ascii(&d, &ops, "vieetj", &now);
@@ -119,8 +119,8 @@ static void test_mode2_autofix_uses_doc_model(void) {
     ops.delete_before = on_delete;
     ops.timer_start = on_timer;
     (void)lc_drive_focus_in(&d, "mousepad", 0, 0, IME_FIELD_BODY, IME_CAP_PREEDIT | IME_CAP_SELECTION,
-                            &ops);
-    lc_drive_client_surrounding(&d, "", 0); /* ô trống, client có surrounding */
+                            0, &ops);
+    lc_drive_client_surrounding(&d, "", 0, 0); /* ô trống, client có surrounding */
     uint64_t now = 1000;
     (void)type_ascii(&d, &ops, "tooi tooi ddi hojc", &now);
     now += 50;
@@ -164,8 +164,8 @@ static void test_assist_kill_switch_e125(void) {
     ops.timer_start = on_timer;
     assert(!(lc_drive_set_assist(&d, 0, &ops) & LC_DRIVE_ERROR));
     (void)lc_drive_focus_in(&d, "mousepad", 0, 0, IME_FIELD_BODY, IME_CAP_PREEDIT | IME_CAP_SELECTION,
-                            &ops);
-    lc_drive_client_surrounding(&d, "", 0);
+                            0, &ops);
+    lc_drive_client_surrounding(&d, "", 0, 0);
     uint64_t now = 1000;
     (void)type_ascii(&d, &ops, "tooi tooi ddi hojc", &now);
     uint32_t vk = 0, ch = 0;
@@ -185,8 +185,8 @@ static void test_assist_kill_switch_e125(void) {
     assert(!(lc_drive_set_assist(&d, 1, &ops) & LC_DRIVE_ERROR));
     memset(&r, 0, sizeof(r));
     (void)lc_drive_focus_in(&d, "mousepad", 0, 0, IME_FIELD_BODY, IME_CAP_PREEDIT | IME_CAP_SELECTION,
-                            &ops);
-    lc_drive_client_surrounding(&d, "", 0);
+                            0, &ops);
+    lc_drive_client_surrounding(&d, "", 0, 0);
     (void)type_ascii(&d, &ops, "tooi tooi ddi hojc", &now);
     now += 50;
     res = lc_drive_key(&d, 1, vk, ch, 0, now, &ops);
@@ -198,6 +198,87 @@ static void test_assist_kill_switch_e125(void) {
     lc_drive off;
     memset(&off, 0, sizeof(off));
     assert(lc_drive_set_assist(&off, 0, NULL) == LC_DRIVE_ERROR);
+}
+
+/* E227: gõ "xong. ", dừng tay, bấm chuột rồi gõ "an ". Qt/Chromium chỉ gửi surrounding mới, không báo reset. */
+static const char *type_after_click(const char *before, int after, int push) {
+    static const char cfg[] =
+        "{\"config_version\":1,\"auto_capitalize\":true,\"suggest\":{\"enabled\":false}}";
+    static rec r;
+    lc_drive d;
+    assert(lc_drive_init(&d, lc_drive_caps(1, 1), cfg, sizeof(cfg) - 1) == 0);
+    memset(&r, 0, sizeof(r));
+    lc_drive_ops ops;
+    memset(&ops, 0, sizeof(ops));
+    ops.ctx = &r;
+    ops.set_preedit = on_preedit;
+    ops.commit = on_commit;
+    ops.delete_before = on_delete;
+    (void)lc_drive_focus_in(&d, "kate", 0, 0, IME_FIELD_BODY, IME_CAP_PREEDIT | IME_CAP_SELECTION, 0, &ops);
+    uint64_t now = 1000;
+    (void)type_ascii(&d, &ops, "xong. ", &now);
+    if (push) lc_drive_client_surrounding(&d, before, strlen(before), after);
+    now += 1000;
+    r.commits[0] = '\0';
+    (void)type_ascii(&d, &ops, "an ", &now);
+    assert(d.errors == 0);
+    lc_drive_free(&d);
+    return r.commits;
+}
+
+static void test_click_elsewhere_e227(void) {
+    /* N: con trỏ đã về đầu dòng ⇒ không viết hoa theo câu cũ. */
+    assert(strcmp(type_after_click("", 1, 1), "an") == 0);
+    /* P: con trỏ đứng yên ⇒ đầu câu mới. */
+    assert(strcmp(type_after_click("Xong. ", 0, 1), "An") == 0);
+    /* B: client không gửi gì sau phím trước ⇒ không kết luận; chữ trước caret dài hơn bộ đệm vẫn đối chiếu đúng. */
+    assert(strcmp(type_after_click("", 1, 0), "An") == 0);
+    char longer[400];
+    size_t n = 0;
+    while (n + 3 < sizeof(longer) - 8) {
+        memcpy(longer + n, "\xe1\xbb\x87", 3);
+        n += 3;
+    }
+    memcpy(longer + n, " xong. ", 8);
+    assert(strcmp(type_after_click(longer, 1, 1), "An") == 0);
+}
+
+/* E233: ô chat bỏ rồi trả con trỏ `gap` ms sau Enter; `secure` = trả vào ô mật khẩu. */
+static const char *type_after_send(uint64_t gap, uint64_t clock, int secure) {
+    static const char cfg[] =
+        "{\"config_version\":1,\"auto_capitalize\":true,\"suggest\":{\"enabled\":false}}";
+    static rec r;
+    lc_drive d;
+    assert(lc_drive_init(&d, lc_drive_caps(1, 1), cfg, sizeof(cfg) - 1) == 0);
+    memset(&r, 0, sizeof(r));
+    lc_drive_ops ops;
+    memset(&ops, 0, sizeof(ops));
+    ops.ctx = &r;
+    ops.set_preedit = on_preedit;
+    ops.commit = on_commit;
+    ops.delete_before = on_delete;
+    (void)lc_drive_focus_in(&d, "chrome", 0, 0, IME_FIELD_BODY, IME_CAP_PREEDIT | IME_CAP_SELECTION, 900, &ops);
+    uint64_t now = 1000;
+    (void)type_ascii(&d, &ops, "xong", &now);
+    now += 10;
+    (void)lc_drive_key(&d, 1, 0x0D, '\r', 0, now, &ops);
+    (void)lc_drive_focus_out(&d, &ops);
+    now += gap;
+    (void)lc_drive_focus_in(&d, "chrome", secure, 0, IME_FIELD_BODY, IME_CAP_PREEDIT | IME_CAP_SELECTION,
+                            clock ? now : 0, &ops);
+    r.commits[0] = '\0';
+    (void)type_ascii(&d, &ops, "an ", &now);
+    assert(d.errors == 0);
+    lc_drive_free(&d);
+    return r.commits;
+}
+
+static void test_focus_back_e233(void) {
+    assert(strcmp(type_after_send(30, 1, 0), "An") == 0);  /* P */
+    assert(strcmp(type_after_send(249, 1, 0), "An") == 0); /* B */
+    assert(strcmp(type_after_send(250, 1, 0), "an") == 0); /* B */
+    assert(strcmp(type_after_send(30, 0, 0), "an") == 0);  /* N: không biết giờ */
+    assert(strcmp(type_after_send(30, 1, 1), "An") != 0);  /* N: ô mật khẩu */
 }
 
 static void test_error_paths(void) {
@@ -290,7 +371,7 @@ static void test_emoji_inline_e6c(void) {
     ops.emoji_inline_show = on_ei_show;
     ops.emoji_inline_hide = on_ei_hide;
     (void)lc_drive_focus_in(&d, "org.gnome.TextEditor", 0, 0, IME_FIELD_BODY,
-                            IME_CAP_PREEDIT | IME_CAP_SELECTION, &ops);
+                            IME_CAP_PREEDIT | IME_CAP_SELECTION, 0, &ops);
     uint64_t now = 1000;
     /* ':' mở bảng inline (mặc định suggest.emoji_inline = true). */
     (void)type_ascii(&d, &ops, ":", &now);
@@ -350,7 +431,7 @@ static void test_emoji_open_browser_e6f(void) {
     ops.emoji_inline_hide = on_ei_hide;
     ops.emoji_open_browser = on_ob_open;
     (void)lc_drive_focus_in(&d, "org.gnome.TextEditor", 0, 0, IME_FIELD_BODY,
-                            IME_CAP_PREEDIT | IME_CAP_SELECTION, &ops);
+                            IME_CAP_PREEDIT | IME_CAP_SELECTION, 0, &ops);
     uint64_t now = 1000;
     (void)type_ascii(&d, &ops, ":", &now);
     assert(ei_shows >= 1 && ei_len > 0);
@@ -383,6 +464,8 @@ int main(void) {
     test_emoji_open_browser_e6f();
     test_mode2_autofix_uses_doc_model();
     test_assist_kill_switch_e125();
+    test_click_elsewhere_e227();
+    test_focus_back_e233();
     test_error_paths();
     test_env_switch();
     printf("test_drive: OK\n");

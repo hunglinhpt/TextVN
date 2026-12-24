@@ -43,7 +43,7 @@ docker run --rm \
     # lỗi thì in 20 dòng cuối thay vì nuốt hết đầu ra.
     # E197: kho openSUSE Tumbleweed có lúc trả metadata hỏng/đang đồng bộ trong vài phút — zypper BỎ QUA kho
     # lỗi rồi báo "No provider of ..." (exit 104) chỉ sau vài giây; ba lần thử cách nhau 15 s rơi gọn trong
-    # cùng sự cố (release.yml 48974165082). Nghỉ tăng dần 30/60 s (trần cả hàm 3 × 420 + 90 + 2 × 90 s < 26 phút, dưới timeout job) và trước lần thử lại zypper xoá metadata cũ
+    # cùng sự cố (release.yml 48974165082). Nghỉ tăng dần 30/60 s (trần cả hàm 3 × 420 + 90 + 2 × 150 + 120 s < 30 phút, dưới timeout job) và trước lần thử lại zypper xoá metadata cũ
     # + refresh ép buộc; in lỗi refresh (trước đây bị đẩy khỏi 20 dòng cuối).
     tv_pkg() {
       local n rc pause=30
@@ -52,6 +52,11 @@ docker run --rm \
           timeout 60 zypper --non-interactive clean --metadata >/dev/null 2>&1 || true
           timeout 90 zypper --non-interactive --gpg-auto-import-keys refresh --force >/tmp/tv-refresh.log 2>&1 \
             || { echo "run-distro-container: zypper refresh lỗi:" >&2; grep -iE "error|fail|invalid" /tmp/tv-refresh.log | tail -n 10 >&2 || true; }
+          # E224: ảnh Tumbleweed có lúc mới hơn mirror nên gói đòi đúng phiên bản không cài được; lần cuối đưa
+          # ảnh về đúng bộ gói mà mirror đang có.
+          if [[ "$n" -eq 3 && "${DISTRO_TAG:-}" == *tumbleweed* ]]; then
+            timeout 120 zypper --non-interactive dup --no-recommends >/dev/null 2>&1 || true
+          fi
         fi
         timeout 420 "$@" >/tmp/tv-pkg.log 2>&1 && return 0
         rc=$?

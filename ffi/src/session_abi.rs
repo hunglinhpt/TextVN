@@ -74,6 +74,8 @@ pub const IME_SEV_TIMER: u32 = 8;
 pub const IME_SEV_IPC: u32 = 9;
 pub const IME_SEV_ASSIST_ACTION: u32 = 10;
 pub const IME_SEV_EMOJI_ACCEPT: u32 = 12;
+/// E227: `text` = chữ trước con trỏ, `arg` ≠ 0 = sau con trỏ còn chữ.
+pub const IME_SEV_CONTEXT_CHECK: u32 = 13;
 /// SF-SO pha 2d (IMK): `arg` = hint chiến lược (`i32` bit pattern, −1 = không rõ), `mods` bit 0 =
 /// `config.non_preedit`.
 pub const IME_SEV_OUTPUT_STRATEGY: u32 = 11;
@@ -83,6 +85,7 @@ pub const IME_SFOCUS_TERMINAL: u32 = 0x2;
 pub const IME_SRESET_TOOLKIT: u32 = 0;
 pub const IME_SRESET_FOCUS: u32 = 1;
 pub const IME_SRESET_APP: u32 = 2;
+pub const IME_SRESET_FOCUS_RETURN: u32 = 3;
 pub const IME_SASSIST_SELECT: u32 = 0;
 pub const IME_SASSIST_DISMISS: u32 = 1;
 pub const IME_SASSIST_UNDO: u32 = 2;
@@ -235,15 +238,21 @@ fn to_event<'a>(ev: &ime_session_event_v1, text: &'a str) -> Option<SessionEvent
             field_role: ev.arg,
             secure: ev.mods & IME_SFOCUS_SECURE != 0,
             terminal: ev.mods & IME_SFOCUS_TERMINAL != 0,
+            now_ms: ev.now_ms,
         },
         IME_SEV_FOCUS_OUT => SessionEvent::FocusOut,
         IME_SEV_CARET_MOVED => SessionEvent::CaretMoved,
         IME_SEV_SURROUNDING => SessionEvent::Surrounding { before: text },
+        IME_SEV_CONTEXT_CHECK => SessionEvent::ContextCheck {
+            before: text,
+            text_after: ev.arg != 0,
+        },
         IME_SEV_RESET => SessionEvent::Reset {
             kind: match ev.arg {
                 IME_SRESET_TOOLKIT => ResetKind::Toolkit,
                 IME_SRESET_FOCUS => ResetKind::Focus,
                 IME_SRESET_APP => ResetKind::App,
+                IME_SRESET_FOCUS_RETURN => ResetKind::FocusReturn,
                 _ => return None,
             },
             now_ms: ev.now_ms,
@@ -579,6 +588,22 @@ pub(crate) fn ime_session_event_impl(
         encode_commands_degrading(cmds_buf.as_slice(), out)
     }));
     finish_event(session, cmds_buf, degraded, faults, res, out)
+}
+
+/// E227: trước phím `vk` có nên đọc chữ quanh con trỏ và gửi `IME_SEV_CONTEXT_CHECK` không (1/0). Lỗi ⇒ 0.
+pub(crate) fn ime_session_wants_context_check_impl(
+    s: *const ime_session,
+    vk: u32,
+    now_ms: u64,
+) -> i32 {
+    if s.is_null() {
+        return 0;
+    }
+    let s = unsafe { &*s };
+    catch_unwind(AssertUnwindSafe(|| {
+        i32::from(s.session.wants_context_check(vk, now_ms))
+    }))
+    .unwrap_or(0)
 }
 
 /// SF-15c: năng lực client đo lúc chạy — bit `IME_SCAP_SURROUNDING_TEXT` / `IME_SCAP_DELETE_SURROUNDING` (bit
@@ -954,6 +979,7 @@ mod tests {
         ime_session_event, ime_session_free, ime_session_new, ime_session_poll_idle,
         ime_session_reload_config, ime_session_set_client_caps, ime_session_set_context,
         ime_session_set_idle_poll, ime_session_set_spell_provider, ime_session_style_persist,
+        ime_session_wants_context_check,
     };
     use textvn_session::AssistItem;
 
@@ -969,6 +995,41 @@ mod tests {
             text_len: 0,
             arg: 0,
         }
+    }
+
+    /// E227 — N: chưa nhớ chữ nào, con trỏ null. P: gõ xong một từ rồi dừng tay. B: đối chiếu lệch thì quên câu,
+    /// không hỏi lại nữa.
+    #[test]
+    fn e227_context_check_qua_c_abi() {
+        assert_eq!(
+            ime_session_wants_context_check(std::ptr::null(), 0x41, 9_999),
+            0
+        );
+        let (s, rc) = engine_session(0, r#"{"config_version":1}"#);
+        assert_eq!(rc, IME_OK);
+        let mut out = Box::new(unsafe { std::mem::zeroed::<ime_session_out_v1>() });
+        out.abi_version = IME_SESSION_ABI_VERSION;
+        assert_eq!(ime_session_wants_context_check(s, 0x41, 9_999), 0);
+        for (i, c) in "ok. ".chars().enumerate() {
+            let mut e = ev(IME_SEV_KEYDOWN);
+            e.vk = c.to_ascii_uppercase() as u32;
+            e.ch = c as u32;
+            e.now_ms = 1_000 + i as u64;
+            assert_eq!(ime_session_event(s, &e, &mut *out), IME_OK);
+        }
+        assert_eq!(ime_session_wants_context_check(s, 0x41, 1_010), 0);
+        assert_eq!(ime_session_wants_context_check(s, 0x41, 2_000), 1);
+        let mut e = ev(IME_SEV_CONTEXT_CHECK);
+        let before = "Ok. ";
+        e.text = before.as_ptr();
+        e.text_len = before.len();
+        assert_eq!(ime_session_event(s, &e, &mut *out), IME_OK);
+        assert_eq!(ime_session_wants_context_check(s, 0x41, 2_000), 1);
+        e.text_len = 0;
+        e.arg = 1;
+        assert_eq!(ime_session_event(s, &e, &mut *out), IME_OK);
+        assert_eq!(ime_session_wants_context_check(s, 0x41, 2_000), 0);
+        ime_session_free(s);
     }
 
     fn new_session() -> *mut ime_session {

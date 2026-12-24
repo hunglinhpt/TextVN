@@ -294,6 +294,7 @@ fn loop5d_event_into_parity_and_pool_bounds() {
             field_role: 0,
             secure: true,
             terminal: false,
+            now_ms: now + 200,
         });
         events.push(SessionEvent::KeyDown {
             vk: 0x41,
@@ -306,6 +307,7 @@ fn loop5d_event_into_parity_and_pool_bounds() {
             field_role: 0,
             secure: false,
             terminal: false,
+            now_ms: now + 200,
         });
         events.push(SessionEvent::Timer {
             id: TimerId(99),

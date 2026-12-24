@@ -126,21 +126,42 @@ Write-Host 'PASS R2-124 machine install detects + removes the per-user install (
 foreach ($f in $expectedBins) {
     if (-not (Test-Path (Join-Path $app $f))) { throw "installed file missing: $f" }
 }
-# 0.2.19: silent install = pure file copy; TextVN.exe first run tu dang ky TSF
-# per-user (HKCU COM -> DLL trong Program Files). Machine COM (HKLM) chi xuat
-# hien sau khi nguoi dung chap nhan UAC promotion trong app (offer_machine_...).
+# E225: gia lap may vua go ban CU roi cai lai: state.json con (khong phai lan dau), khong co marker.
+$stateFile = Join-Path $env:APPDATA 'TextVN\state.json'
+New-Item -ItemType Directory -Force -Path (Split-Path $stateFile) | Out-Null
+[IO.File]::WriteAllText($stateFile, '{"global_enabled":true,"apps":{},"last_version":"0.2.118","assist_enabled":true,"assist_default_on":true}')
+if (Test-Path 'HKCU:\Software\Microsoft\CTF\TIP\{6F2B9C31-8E47-4D2A-9C84-1D5A3E70F9B8}') { throw 'E225: account already has TIP keys - the reinstall check would be vacuous' }
+# E225: cai im lang ca may phai dang ky HKLM NGAY, truoc khi TextVN.exe chay lan nao (Windows 11
+# moi tu choi TIP chi dang ky per-user; tai khoan thuong khong tu nang quyen duoc).
+$machineDll = (Get-ItemProperty -Path 'HKLM:\SOFTWARE\Classes\CLSID\{6F2B9C31-8E47-4D2A-9C84-1D5A3E70F9B8}\InprocServer32' -ErrorAction SilentlyContinue).'(default)'
+if ($machineDll -ne (Join-Path $app 'textvn-tsf.dll')) {
+    Show-RegisterLogTail
+    throw "E225: silent machine install did not register the machine TSF COM server (got '$machineDll')"
+}
+foreach ($lang in '0x0000042a', '0x00000409') {
+    $prof = "HKLM:\SOFTWARE\Microsoft\CTF\TIP\{6F2B9C31-8E47-4D2A-9C84-1D5A3E70F9B8}\LanguageProfile\$lang"
+    if (-not (Test-Path $prof)) { throw "E225: silent machine install did not register the TSF profile $lang" }
+}
+Write-Host 'PASS E225 silent machine install registered TSF for the whole machine (COM + VI/EN profiles)'
+# 0.2.19: TextVN.exe first run tu dang ky TSF cho tai khoan (HKCU COM -> DLL trong Program Files).
 Start-Process -FilePath (Join-Path $app 'TextVN.exe') -WorkingDirectory $app | Out-Null
+# E225: HKLM da dung DLL nen ban user co the khong ghi HKCU COM; dieu phai co la danh sach ban phim
+# cua tai khoan nay co TextVN. HKCU COM neu co van phai tro dung DLL da cai (che HKLM).
+$viTip = '042A:{6F2B9C31-8E47-4D2A-9C84-1D5A3E70F9B8}{C4A91F52-77B3-4E19-8A6D-2F8C0B6E5A13}'
 $selfReg = $false
 for ($i = 0; $i -lt 40 -and -not $selfReg; $i++) {
     Start-Sleep -Milliseconds 500
-    $v = (Get-ItemProperty -Path $userInproc -ErrorAction SilentlyContinue).'(default)'
-    $selfReg = ($v -eq (Join-Path $app 'textvn-tsf.dll'))
+    $vi = Get-Item -LiteralPath 'HKCU:\Control Panel\International\User Profile\vi' -ErrorAction SilentlyContinue
+    $selfReg = [bool]($vi -and ($vi.GetValueNames() -contains $viTip))
 }
-if (-not $selfReg) { throw 'TextVN.exe first run did not self-register TSF (HKCU -> installed DLL)' }
+if (-not $selfReg) { Show-RegisterLogTail; throw 'TextVN.exe did not add TextVN to the keyboard list of this account' }
+if (Test-Path -LiteralPath (Join-Path $env:APPDATA 'TextVN\reinstall_pending')) { Start-Sleep -Seconds 3 }
+if (Test-Path -LiteralPath (Join-Path $env:APPDATA 'TextVN\reinstall_pending')) { throw 'E225: reinstall marker still present after registration' }
 Write-Host 'PASS TextVN.exe first run self-registered TSF per-user (from machine install)'
 Stop-Process -Name TextVN -ErrorAction SilentlyContinue
 Start-Sleep -Milliseconds 500
 $v = (Get-ItemProperty -Path $userInproc -ErrorAction SilentlyContinue).'(default)'
+if (-not $v) { $v = $machineDll }
 if ($v -ne (Join-Path $app 'textvn-tsf.dll')) { throw "TSF CLSID not registered to installed DLL (got '$v')" }
 $run = (Get-ItemProperty -Path 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Run' -ErrorAction SilentlyContinue).TextVN
 if (-not $run -or $run -notlike '*TextVN.exe*--autostart*') { throw "autostart Run key missing (got '$run')" }
@@ -266,6 +287,10 @@ for ($i = 0; $i -lt 30 -and -not $trayUp; $i++) {
 }
 if (-not $trayUp) { throw 'TextVN tray did not start before the uninstall-while-running test' }
 
+# E225: dau "da hoi UAC" cua lan cai truoc khong duoc song sot qua go cai dat.
+$uacMarker = Join-Path $env:APPDATA 'TextVN\uac_prompt_done'
+New-Item -ItemType Directory -Force -Path (Split-Path $uacMarker) | Out-Null
+Set-Content -LiteralPath $uacMarker -Value '1' -Encoding ascii
 $u = Start-Process -FilePath (Join-Path $app 'unins000.exe') -ArgumentList @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART') -Wait -PassThru
 # Trinh go cai dat chay ban sao trong %TEMP% roi thoat: cho no xoa xong.
 for ($i = 0; $i -lt 60 -and (Test-Path (Join-Path $app 'TextVN.exe')); $i++) { Start-Sleep -Milliseconds 500 }
@@ -283,6 +308,10 @@ for ($i = 0; $i -lt 60 -and (Test-Path -LiteralPath $marker); $i++) { Start-Slee
 $layout = (Get-ItemProperty -Path $toggle -ErrorAction SilentlyContinue).'Layout Hotkey'
 if ($layout -ne '2') { throw "uninstall did not give Ctrl+Shift back (Layout Hotkey='$layout', expected '2' as before install)" }
 Write-Host 'PASS uninstall restored the Windows Ctrl+Shift hotkey to its pre-install value (R2-40)'
+for ($i = 0; $i -lt 20 -and (Test-Path -LiteralPath $uacMarker); $i++) { Start-Sleep -Milliseconds 500 }
+if (Test-Path -LiteralPath $uacMarker) { throw 'E225: uninstall left uac_prompt_done behind (a reinstall would never ask for admin rights again)' }
+if (-not (Test-Path -LiteralPath (Join-Path $env:APPDATA 'TextVN\reinstall_pending'))) { throw 'E225: uninstall did not leave the reinstall marker' }
+Write-Host 'PASS E225 uninstall cleared the one-time admin prompt marker and left the reinstall marker'
 
 # Vong 13 (ghost uninstall): quet moi key/value con chua GUID TIP sau khi go -
 # bat that: go 0.2.19 con sot 27 path (Assemblies Default + InputMethodOverride

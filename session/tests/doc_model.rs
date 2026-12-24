@@ -103,6 +103,7 @@ fn sf22_khong_biet_thi_khong_sua() {
         field_role: 0,
         secure: false,
         terminal: false,
+        now_ms: 0,
     });
     typed(&mut s, "tooi tooi ddi hojc");
     assert_eq!(s.doc_known(), None);

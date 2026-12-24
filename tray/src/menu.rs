@@ -329,6 +329,19 @@ impl TrayMenu {
         }
     }
 
+    /// Lưu xong thì báo các ứng dụng nạp lại; ghi tệp lỗi thì nói cho người dùng biết (E230), không im lặng.
+    fn config_saved(&self, saved: std::result::Result<u64, textvn_config::DocError>) {
+        match saved {
+            Ok(ver) => self.ipc.broadcast_config_reload(ver),
+            Err(textvn_config::DocError::Io) => crate::show_tray_notification(
+                "TextVN",
+                crate::ui_strings_generated::ERR_SAVE_CONFIG_MENU,
+            ),
+            // Mục bị chính sách của công ty khoá: giữ nguyên.
+            Err(_) => {}
+        }
+    }
+
     /// Xử lý các command ID khi người dùng click vào mục menu.
     pub fn handle_command(&self, cmd_id: u32, current_app: Option<&str>) {
         match cmd_id {
@@ -337,34 +350,22 @@ impl TrayMenu {
                 self.ipc.broadcast_state_update("*", enabled, ver);
             }
             ID_METHOD_TELEX => {
-                if let Ok(ver) = self.svc.set_method(Method::Telex) {
-                    self.ipc.broadcast_config_reload(ver);
-                }
+                self.config_saved(self.svc.set_method(Method::Telex));
             }
             ID_METHOD_VNI => {
-                if let Ok(ver) = self.svc.set_method(Method::Vni) {
-                    self.ipc.broadcast_config_reload(ver);
-                }
+                self.config_saved(self.svc.set_method(Method::Vni));
             }
             ID_METHOD_VIQR => {
-                if let Ok(ver) = self.svc.set_method(Method::Viqr) {
-                    self.ipc.broadcast_config_reload(ver);
-                }
+                self.config_saved(self.svc.set_method(Method::Viqr));
             }
             ID_METHOD_SIMPLE_TELEX => {
-                if let Ok(ver) = self.svc.set_method(Method::SimpleTelex) {
-                    self.ipc.broadcast_config_reload(ver);
-                }
+                self.config_saved(self.svc.set_method(Method::SimpleTelex));
             }
             ID_DIACRITIC_NEW => {
-                if let Ok(ver) = self.svc.set_diacritic_style(DiacriticStyle::New) {
-                    self.ipc.broadcast_config_reload(ver);
-                }
+                self.config_saved(self.svc.set_diacritic_style(DiacriticStyle::New));
             }
             ID_DIACRITIC_OLD => {
-                if let Ok(ver) = self.svc.set_diacritic_style(DiacriticStyle::Old) {
-                    self.ipc.broadcast_config_reload(ver);
-                }
+                self.config_saved(self.svc.set_diacritic_style(DiacriticStyle::Old));
             }
             ID_CURRENT_APP_TOGGLE => {
                 if let Some(app) = current_app {

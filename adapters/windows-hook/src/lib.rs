@@ -369,6 +369,15 @@ impl HookState {
         field_role: u32,
         security: SecurityState,
     ) -> bool {
+        // E235: một ô có thể có hai kết quả (kiểu cửa sổ, rồi UI Automation). "Không rõ" không xoá điều đã biết, và đã
+        // là ô mật khẩu thì giữ nguyên cho tới khi đổi ô.
+        let known = self.field.security;
+        if generation == self.field.generation
+            && (known == SecurityState::Secure
+                || (known == SecurityState::NonSecure && security == SecurityState::Unknown))
+        {
+            return true;
+        }
         self.field.apply_probe(generation, field_role, security)
     }
 
@@ -450,6 +459,27 @@ mod tests {
     fn ready(state: &mut HookState) {
         let generation = state.field_context().generation;
         assert!(state.publish_probe(generation, IME_FIELD_BODY, SecurityState::NonSecure));
+    }
+
+    /// E235 — P: đã biết là ô thường thì UI Automation trả "không rõ" vẫn gõ được. N: đã là ô mật khẩu thì không kết quả
+    /// nào mở lại. B: đổi ô ⇒ quên hết, và kết quả của ô cũ bị bỏ.
+    #[test]
+    fn e235_hai_ket_qua_do_o_pnb() {
+        let mut state = HookState::new("kho.exe", 0, HookMode::Always, Duration::ZERO);
+        let gen = state.begin_focus("kho.exe", 0);
+        assert!(state.publish_probe(gen, IME_FIELD_BODY, SecurityState::NonSecure));
+        assert!(state.publish_probe(gen, IME_FIELD_BODY, SecurityState::Unknown));
+        assert_eq!(state.field_context().security, SecurityState::NonSecure);
+        assert!(state.publish_probe(gen, IME_FIELD_BODY, SecurityState::Secure));
+        for later in [SecurityState::NonSecure, SecurityState::Unknown] {
+            assert!(state.publish_probe(gen, IME_FIELD_BODY, later));
+            assert_eq!(state.field_context().security, SecurityState::Secure);
+        }
+        let next = state.begin_focus("kho.exe", 0);
+        assert_eq!(state.field_context().security, SecurityState::Unknown);
+        assert!(!state.publish_probe(gen, IME_FIELD_BODY, SecurityState::NonSecure));
+        assert_eq!(state.field_context().security, SecurityState::Unknown);
+        assert!(state.publish_probe(next, IME_FIELD_BODY, SecurityState::NonSecure));
     }
 
     #[test]

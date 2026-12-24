@@ -66,6 +66,10 @@ impl ITfKeyEventSink_Impl for KeySink_Impl {
         lparam: LPARAM,
     ) -> Result<BOOL> {
         let vk = wparam.0 as u32;
+        // E234: Enter do chính bộ gõ trả lại, đã xử lý xong từ lúc gõ.
+        if crate::replay::is_own_key(lparam.0) {
+            return Ok(false.into());
+        }
         if self.shared.pending_eaten_vk.get() == Some(vk)
             || self
                 .shared
@@ -78,7 +82,7 @@ impl ITfKeyEventSink_Impl for KeySink_Impl {
         // E175 FIFO: phím mới (không phải modifier hoặc auto-repeat Enter) tới trước hạn timer 60 ms
         // thì xả ngay Enter đang chờ để chữ mới luôn đi SAU Enter.
         // E219: nhận phím ở đây, `OnKeyDown` xếp phím đó sau Enter.
-        if crate::replay::has_delayed_enter() && crate::replay::queues_behind_enter(vk, lparam.0) {
+        if crate::replay::must_queue(&self.shared, pic.ok().ok(), vk, lparam.0) {
             return Ok(true.into());
         }
         if !is_modifier_vk(vk) && !(vk == vkc::RETURN && (lparam.0 & (1 << 30)) != 0) {
@@ -127,6 +131,10 @@ impl ITfKeyEventSink_Impl for KeySink_Impl {
 
     fn OnKeyDown(&self, pic: Ref<'_, ITfContext>, wparam: WPARAM, lparam: LPARAM) -> Result<BOOL> {
         let vk = wparam.0 as u32;
+        if crate::replay::is_own_key(lparam.0) {
+            trace_key(&self.shared, "down", vk, "own");
+            return Ok(false.into());
+        }
         if self.shared.pending_eaten_vk.take() == Some(vk) {
             trace_key(&self.shared, "down", vk, "confirm");
             return Ok(true.into());
@@ -174,7 +182,9 @@ impl ITfKeyEventSink_Impl for KeySink_Impl {
                 trace_key(&self.shared, "down", vk, "async-end");
                 return Ok(false.into());
             }
-            let ok = if event.is_delayed() {
+            let ok = if event.is_late() {
+                guarded(|| crate::replay::post_own_key(event))
+            } else if event.is_delayed() {
                 guarded(|| crate::replay::schedule_delayed_enter(event))
             } else {
                 guarded(|| crate::replay::schedule(event))
@@ -192,6 +202,10 @@ impl ITfKeyEventSink_Impl for KeySink_Impl {
             return Ok(true.into());
         }
         trace_key(&self.shared, "down", vk, eaten_label(eaten));
+        // E232: Enter đi thẳng tới ô chat Chromium (từ cuối đã chốt) cũng làm ô bỏ rồi trả con trỏ.
+        if vk == vkc::RETURN && !eaten && self.shared.enter_just_now() && focus_is_chromium() {
+            crate::replay::note_enter();
+        }
         Ok(eaten.into())
     }
 
@@ -435,6 +449,19 @@ fn chromium_enter_defer(
         return None;
     }
     let mods = active_modifiers();
+    // SAFETY: chỉ đọc HWND đang focus của thread này và trạng thái phím.
+    let (firefox, released) = unsafe {
+        (
+            crate::replay::is_firefox(GetFocus()),
+            GetAsyncKeyState(vk as i32) >= 0,
+        )
+    };
+    if firefox {
+        return crate::compose::firefox_enter_late(vk, mods, released)
+            .then(|| crate::replay::prepare(vk, lparam))
+            .flatten()
+            .map(crate::replay::DeferredReplay::late);
+    }
     match crate::compose::chromium_enter_mode(true, vk, mods, focus_is_chromium()) {
         crate::compose::ChromiumEnterMode::None => None,
         crate::compose::ChromiumEnterMode::Immediate => crate::replay::prepare(vk, lparam),
@@ -837,6 +864,8 @@ fn handle_key_inner(
         textvn_session::assist::undo_key(vk, mods, false) == textvn_session::assist::UndoKey::Undo;
     update_assist_undo_state(shared, vk, mods);
     if !is_modifier_vk(vk) {
+        // E231: dự phòng khi Windows không báo con trỏ đã dời: phím này thuộc chỗ mới, từ cũ ở lại chỗ cũ.
+        crate::click_away::settle(shared);
         crate::selection_check::cancel_pending();
         // R2-134: chữ mờ chỉ sống tới phím kế tiếp (phím gõ vẽ lại nếu còn gợi ý).
         // R2-173: phím mới huỷ lượt vẽ hoãn tới key-up của phím trước (gõ nhanh chồng phím).
@@ -1178,7 +1207,7 @@ fn read_context_signals(ctx: &ITfContext) -> (u32, u32, Option<i32>, Option<i32>
 
 /// E49: context rỗng, bàn phím bị vô hiệu hóa hoặc chỉ đọc → không mở composition mới.
 #[cfg(windows)]
-fn context_blocks_typing(ctx: Option<&ITfContext>) -> bool {
+pub(crate) fn context_blocks_typing(ctx: Option<&ITfContext>) -> bool {
     ctx.is_some_and(|c| {
         let (_, dynamic, disabled, empty) = read_context_signals(c);
         crate::compose::is_context_disabled_or_empty(disabled, empty, dynamic, TF_SD_READONLY)

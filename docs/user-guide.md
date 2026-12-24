@@ -78,8 +78,9 @@ TextVN-setup-<phiên bản>-windows-x64.exe /VERYSILENT /SUPPRESSMSGBOXES /NORES
 
 - Cài cho mọi người dùng: dùng bản `-machine.exe`, hoặc thêm `/ALLUSERS` khi chạy bản thường bằng
   quyền admin.
-- Chế độ im lặng chỉ chép tệp và trả mã thoát 0 khi chép đủ; không tự mở app. Bộ gõ được đăng ký khi
-  mỗi người dùng mở TextVN lần đầu. Lỗi đăng ký ghi ở `%LOCALAPPDATA%\TextVN\logs\register.log`.
+- Chế độ im lặng trả mã thoát 0 khi chép đủ tệp và không tự mở app. Từ 0.2.125, cài cho mọi người dùng
+  đăng ký luôn bộ gõ với Windows; mỗi người dùng chỉ cần mở TextVN lần đầu (hoặc đăng nhập lại) để có
+  TextVN trong danh sách bàn phím. Lỗi đăng ký ghi ở `%LOCALAPPDATA%\TextVN\logs\register.log`.
 - Chỉ khi cài có giao diện mà đăng ký thất bại, bộ cài mới trả mã thoát 10.
 - Tệp `.msix` trên GitHub là gói nộp Store, chưa ký, nên không cài trực tiếp được.
 

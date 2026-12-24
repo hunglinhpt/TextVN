@@ -53,6 +53,11 @@ final class ShadowDoc: TextTarget {
 
     func textBeforeCaret() -> String? { committed }
 
+    /// E227: chữ quanh con trỏ mà bài thử giả làm sau một cú bấm chuột (`nil` = không cho đọc).
+    var around: (before: String, textAfter: Bool)?
+
+    func contextAroundCaret() -> (before: String, textAfter: Bool)? { around }
+
     func text(in range: NSRange) -> String? {
         let ns = text as NSString
         guard range.location != NSNotFound, NSMaxRange(range) <= ns.length else { return nil }
@@ -299,6 +304,56 @@ final class SessionCutoverTests: XCTestCase {
         defer { ViStateStore.shared.applyAssistState(true) }
         XCTAssertEqual(try sessionControllerText(cfg, input: input, fireTimers: true), "tôi tôi đi học.",
                        "tắt Trợ lý (D20) thì session không được sửa")
+    }
+
+    /// E227: gõ "xong. ", dừng tay, bấm chuột về đầu dòng rồi gõ ⇒ chữ mới không viết hoa theo câu cũ (N). Con trỏ
+    /// đứng yên (P) hoặc ứng dụng không cho đọc (B) ⇒ vẫn là đầu câu mới.
+    func testClickElsewhereForgetsOldSentence() throws {
+        try requireLayout()
+        let cfg = Data((#"{"config_version":1,"enabled":true,"auto_capitalize":true,"#
+            + #""assist":{"mode":"off"},"suggest":{"enabled":false}}"#).utf8)
+        let cases: [((before: String, textAfter: Bool)?, String)] = [
+            (("", true), "an "), (("xong. ", false), "An "), (nil, "An "),
+        ]
+        for (around, want) in cases {
+            let c = TextVNInputController(server: nil, delegate: nil, client: nil)
+            let doc = ShadowDoc()
+            c.testTarget = doc
+            c.testAppID = "com.apple.TextEdit"
+            let drv = try XCTUnwrap(SessionDriver(config: TextVNInputController.engineConfig(cfg)))
+            c.sessionDriver = drv
+            c.applyConfig(cfg)
+            try typeWithCtrlTaps(c, doc, "xong. ")
+            Thread.sleep(forTimeInterval: 0.5)
+            doc.around = around
+            try typeWithCtrlTaps(c, doc, "an ")
+            XCTAssertEqual(doc.text, "xong. " + want, "chữ quanh con trỏ: \(String(describing: around))")
+        }
+    }
+
+    /// E233: ô chat gửi tin xong bỏ rồi trả con trỏ ngay ⇒ chữ đầu tin sau vẫn viết hoa (P). Quay về muộn (N) hoặc có
+    /// phím khác sau Enter (B) ⇒ không.
+    func testFocusBackRightAfterEnterKeepsLineStart() throws {
+        try requireLayout()
+        let cfg = Data((#"{"config_version":1,"enabled":true,"auto_capitalize":true,"#
+            + #""assist":{"mode":"off"},"suggest":{"enabled":false}}"#).utf8)
+        let cases: [(String, TimeInterval, String)] = [("xong\n", 0.03, "An "), ("xong\n", 0.4, "an "), ("xong\nb ", 0.03, "an ")]
+        for (first, wait, want) in cases {
+            let c = TextVNInputController(server: nil, delegate: nil, client: nil)
+            let doc = ShadowDoc()
+            c.testTarget = doc
+            c.testAppID = "com.apple.TextEdit"
+            let drv = try XCTUnwrap(SessionDriver(config: TextVNInputController.engineConfig(cfg)))
+            c.sessionDriver = drv
+            c.applyConfig(cfg)
+            try typeWithCtrlTaps(c, doc, first)
+            c.resetEngine()
+            Thread.sleep(forTimeInterval: wait)
+            c.resetEngine(focusIn: true)
+            let before = doc.text
+            try typeWithCtrlTaps(c, doc, "an ")
+            XCTAssertEqual(doc.text, before + want, "sau \(first.debugDescription), chờ \(wait) giây")
+        }
     }
 
     /// `IME_SCMD_ASSIST_SHOW`: "nhãn<TAB>thay thế" mỗi dòng ⇒ nhãn theo đúng thứ tự (chỉ số chọn).

@@ -2270,6 +2270,16 @@ pub extern "C" fn ime_session_reload_config(
     session_abi::ime_session_reload_config_impl(s, json, len)
 }
 
+/// E227: trước phím này có nên đối chiếu chữ quanh con trỏ (`IME_SEV_CONTEXT_CHECK`) không — 1/0.
+#[no_mangle]
+pub extern "C" fn ime_session_wants_context_check(
+    s: *const ime_session,
+    vk: u32,
+    now_ms: u64,
+) -> i32 {
+    session_abi::ime_session_wants_context_check_impl(s, vk, now_ms)
+}
+
 /// SF-15c: năng lực client lúc chạy (`IME_SCAP_SURROUNDING_TEXT` / `IME_SCAP_DELETE_SURROUNDING`).
 #[no_mangle]
 pub extern "C" fn ime_session_set_client_caps(s: *mut ime_session, caps: u32) -> i32 {

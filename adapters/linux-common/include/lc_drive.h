@@ -60,6 +60,9 @@ typedef struct lc_drive_ops {
 /* Id timer tự sửa Mode 2 của session (`textvn_session::assist::TIMER_AUTOFIX`; test_drive ghim). */
 #define LC_DRIVE_TIMER_AUTOFIX 2u
 
+/* Đuôi chữ trước caret giữ để đối chiếu (byte UTF-8; core so 12 ký tự cuối). */
+#define LC_DRIVE_CONTEXT_MAX 128u
+
 typedef struct lc_drive {
     ime_session *session; /* NULL = tắt */
     uint32_t     events;  /* số sự kiện đã đưa (G8: chỉ số đếm) */
@@ -71,6 +74,11 @@ typedef struct lc_drive {
     long long    cfg_ino;      /* E146: inode + ctime như `lc_config_state` */
     long long    cfg_ctime_ns;
     int          cfg_seen;
+    /* E227: chữ quanh caret client vừa gửi (đuôi, UTF-8), dùng cho MỘT phím kế rồi bỏ. */
+    char         ctx_before[LC_DRIVE_CONTEXT_MAX];
+    size_t       ctx_len;
+    int          ctx_after; /* sau caret còn chữ */
+    int          ctx_fresh;
 } lc_drive;
 
 /* Kết quả một sự kiện (bit). */
@@ -104,8 +112,9 @@ void lc_drive_sync_config(lc_drive *d, const lc_config_state *cfg);
  * session điều khiển mặc định làm mất mọi từ/cặp sửa đã học. */
 void lc_drive_style_persist(lc_drive *d);
 /* Client vừa gửi surrounding text: `before` = phần TRƯỚC caret (UTF-8) — nền của mô hình chữ trước caret do session giữ
- * (SF-22, `IME_SCAP_DOC_MODEL`). NULL ⇒ bỏ qua (session đã "không biết" từ FOCUS_IN). */
-void lc_drive_client_surrounding(lc_drive *d, const char *before_utf8, size_t len);
+ * (SF-22, `IME_SCAP_DOC_MODEL`); `text_after` = sau caret còn chữ. NULL ⇒ bỏ qua (session đã "không biết" từ FOCUS_IN).
+ * E227: phím kế tiếp sau khi dừng tay đối chiếu câu đang nhớ với chữ này (Qt, Chromium không báo reset khi bấm chuột). */
+void lc_drive_client_surrounding(lc_drive *d, const char *before_utf8, size_t len, int text_after);
 /* Đặt chế độ Việt/Anh từ ngoài phím (state.json, IPC, menu) — session chốt từ đang soạn nếu đổi. */
 uint32_t lc_drive_set_vi(lc_drive *d, int vi_on, const lc_drive_ops *ops);
 /* E125: bật/tắt Trợ lý từ ngoài phím (khay: state.json `assist_enabled`, IPC khoá "assist") — tắt ⇒ session không
@@ -115,8 +124,9 @@ uint32_t lc_drive_set_assist(lc_drive *d, int assist_on, const lc_drive_ops *ops
 /* Tiện ích dựng sự kiện thường dùng. Key-down/timer tự gửi mô hình chữ trước caret trước. */
 uint32_t lc_drive_key(lc_drive *d, int down, uint32_t vk, uint32_t ch, uint32_t mods, uint64_t now_ms,
                       const lc_drive_ops *ops);
+/* E233: `now_ms` để session biết con trỏ quay về ngay sau Enter (ô chat vừa gửi tin) ⇒ vẫn là đầu dòng. */
 uint32_t lc_drive_focus_in(lc_drive *d, const char *app_id, int secure, int terminal, uint32_t field_role,
-                           uint32_t engine_caps, const lc_drive_ops *ops);
+                           uint32_t engine_caps, uint64_t now_ms, const lc_drive_ops *ops);
 uint32_t lc_drive_focus_out(lc_drive *d, const lc_drive_ops *ops);
 uint32_t lc_drive_surrounding(lc_drive *d, const char *before_utf8, size_t len, const lc_drive_ops *ops);
 uint32_t lc_drive_reset(lc_drive *d, uint32_t reset_kind, uint64_t now_ms, const lc_drive_ops *ops);

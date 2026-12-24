@@ -199,6 +199,17 @@ impl EngineHost {
         }
     }
 
+    #[must_use]
+    pub fn inline_open(&self) -> bool {
+        self.inline.visible()
+    }
+
+    /// E229: bảng `:` đã mất khỏi màn hình.
+    pub fn inline_lost(&mut self) {
+        self.inline.force_hide();
+        self.last_inline_sig = None;
+    }
+
     fn hide_inline(&mut self, out: &mut Commands) {
         self.last_inline_sig = None;
         out.push(crate::SessionCommand::EmojiInlineHide);
@@ -1161,6 +1172,16 @@ impl EngineHost {
     #[must_use]
     pub fn engine(&self) -> &Engine {
         &self.engine
+    }
+
+    /// Đang có từ soạn dở (preedit/marked) hay không.
+    #[must_use]
+    pub fn is_composing(&self) -> bool {
+        self.composer.is_composing()
+            || self
+                .imk
+                .as_ref()
+                .is_some_and(crate::imk_host::ImkHost::is_composing)
     }
 
     /// Engine (ghi — adapter còn cần cho các API chưa vào session).

@@ -328,6 +328,11 @@ jobs:
           # SF-11 mục 4: Fcitx5 gõ thật trên X11 (ca Sway headless dừng ở giới hạn wtype — COMPAT-3).
           - de: xfce-x11-fcitx5
             pkgs: xvfb xfwm4 mousepad xdotool xclip fcitx5 fcitx5-modules fcitx5-frontend-gtk3 dbus-x11 dbus-user-session
+          # E219/E233: ô chat trong Chrome, Edge, Firefox thật (runner cài sẵn) — Enter một lần là gửi, tin sau đủ chữ.
+          - de: chat-x11-ibus
+            pkgs: xvfb xfwm4 xdotool ibus ibus-gtk3 ibus-gtk4 dbus-x11 dbus-user-session
+          - de: chat-x11-fcitx5
+            pkgs: xvfb xfwm4 xdotool fcitx5 fcitx5-modules fcitx5-frontend-gtk3 fcitx5-frontend-gtk4 dbus-x11 dbus-user-session
           # COMPAT-3: GNOME X11 (GNOME Shell thật trên Xvfb nếu lên được, fallback openbox;
           # IBus + gedit), GNOME Wayland thật (mutter headless + IBus + gedit native, wtype —
           # HY-GNOME-WL) và KDE Plasma X11 (kwin_x11 + Fcitx5 + Kate, phím thật qua xdotool).

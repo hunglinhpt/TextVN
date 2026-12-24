@@ -223,6 +223,17 @@ static ime_session_event_v1 ev_init(uint32_t kind) {
 
 uint32_t lc_drive_key(lc_drive *d, int down, uint32_t vk, uint32_t ch, uint32_t mods, uint64_t now_ms,
                       const lc_drive_ops *ops) {
+    if (down && d && d->ctx_fresh) {
+        /* E227: chỉ tin chữ client gửi SAU phím trước; dùng một lần, vì phím này sẽ đổi chữ quanh caret. */
+        d->ctx_fresh = 0;
+        if (ime_session_wants_context_check(d->session, vk, now_ms) == 1) {
+            ime_session_event_v1 chk = ev_init(IME_SEV_CONTEXT_CHECK);
+            chk.text = (const uint8_t *)d->ctx_before;
+            chk.text_len = d->ctx_len;
+            chk.arg = d->ctx_after ? 1u : 0u;
+            (void)lc_drive_event(d, &chk, ops);
+        }
+    }
     ime_session_event_v1 ev = ev_init(down ? IME_SEV_KEYDOWN : IME_SEV_KEYUP);
     ev.vk = vk;
     ev.ch = down ? ch : 0;
@@ -259,8 +270,9 @@ uint32_t lc_drive_set_assist(lc_drive *d, int assist_on, const lc_drive_ops *ops
 }
 
 uint32_t lc_drive_focus_in(lc_drive *d, const char *app_id, int secure, int terminal, uint32_t field_role,
-                           uint32_t engine_caps, const lc_drive_ops *ops) {
+                           uint32_t engine_caps, uint64_t now_ms, const lc_drive_ops *ops) {
     ime_session_event_v1 ev = ev_init(IME_SEV_FOCUS_IN);
+    ev.now_ms = now_ms;
     ev.text = (const uint8_t *)(app_id ? app_id : "");
     ev.text_len = app_id ? strlen(app_id) : 0;
     ev.arg = field_role;
@@ -281,11 +293,19 @@ uint32_t lc_drive_surrounding(lc_drive *d, const char *before_utf8, size_t len, 
     return lc_drive_event(d, &ev, ops);
 }
 
-void lc_drive_client_surrounding(lc_drive *d, const char *before_utf8, size_t len) {
+void lc_drive_client_surrounding(lc_drive *d, const char *before_utf8, size_t len, int text_after) {
     /* SF-22: cache client = NỀN của mô hình chữ trước caret do session giữ (`IME_SCAP_DOC_MODEL`). Không có
      * surrounding ⇒ không gửi gì: session đã coi là "không biết" từ lúc FOCUS_IN (fail-safe D12). */
-    if (!d || !before_utf8) return;
+    if (!d) return;
+    d->ctx_fresh = 0;
+    if (!before_utf8) return;
     (void)lc_drive_surrounding(d, before_utf8, len, NULL);
+    size_t from = len > sizeof(d->ctx_before) ? len - sizeof(d->ctx_before) : 0;
+    while (from < len && ((unsigned char)before_utf8[from] & 0xC0u) == 0x80u) from++; /* không cắt giữa ký tự */
+    d->ctx_len = len - from;
+    memcpy(d->ctx_before, before_utf8 + from, d->ctx_len);
+    d->ctx_after = text_after;
+    d->ctx_fresh = 1;
 }
 
 uint32_t lc_drive_reset(lc_drive *d, uint32_t reset_kind, uint64_t now_ms, const lc_drive_ops *ops) {

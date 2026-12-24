@@ -19,15 +19,17 @@
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::rc::Rc;
+use std::time::Instant;
 
-use windows::core::{w, PCWSTR};
+use windows::core::{w, Interface, PCWSTR};
 use windows::Win32::Foundation::{HINSTANCE, HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::LibraryLoader::{
     GetModuleHandleExW, GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
     GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    GetFocus, GetKeyState, VK_CONTROL, VK_LWIN, VK_MENU, VK_RWIN, VK_SHIFT,
+    GetFocus, GetKeyState, GetKeyboardState, SetKeyboardState, VK_CONTROL, VK_LWIN, VK_MENU,
+    VK_RWIN, VK_SHIFT,
 };
 use windows::Win32::UI::TextServices::ITfContext;
 use windows::Win32::UI::WindowsAndMessaging::{
@@ -52,6 +54,15 @@ const TIMER_MODIFIERS: usize = 0x5452;
 const MODIFIER_POLL_MS: u32 = 25;
 /// Tối đa ~2 s chờ nhả phím bổ trợ; quá thì bỏ việc (không sửa — fail-safe).
 const MODIFIER_POLL_MAX: u32 = 80;
+/// E232: phím gõ sát sau Enter trong Chromium phải chờ ứng dụng gửi tin xong. Mở từ mới đúng lúc ô chat bỏ rồi trả con
+/// trỏ thì Chromium kẹt ở trạng thái đang soạn: chữ lặp ("di di học") và Enter không bao giờ gửi được nữa (đo trên CI).
+const TIMER_HOLD: usize = 0x5454;
+const HOLD_POLL_MS: u32 = 10; // hygiene-session: os (nhip Chromium bo roi tra con tro)
+/// Phím tới trong khoảng này sau Enter thì giữ lại. Tính theo lúc xử lý, nên gồm cả khi ứng dụng bận rồi xử lý dồn.
+const HOLD_START_MS: u128 = 40; // hygiene-session: os (nhip Chromium bo roi tra con tro)
+/// Giữ tới mốc này tính từ Enter; ô chat vẫn chưa nhận lại con trỏ thì chờ thêm, tối đa `HOLD_MAX_MS`.
+const HOLD_MS: u128 = 80; // hygiene-session: os (nhip Chromium bo roi tra con tro)
+const HOLD_MAX_MS: u128 = 300; // hygiene-session: os (nhip Chromium bo roi tra con tro)
 
 /// Việc chờ giao sau `HOPS` lượt: trả phím gốc (CUAS) hoặc sửa đuôi câu
 /// (R2-132 — `cuas.rs`, xác minh document feed lúc giao).
@@ -67,6 +78,8 @@ enum Pending {
         shared: Rc<crate::edit_session::TsfShared>,
         ctx: ITfContext,
         key: DeferredReplay,
+        /// Bàn phím lúc gõ: khi tới lượt, Shift có thể đã nhả.
+        keys: Box<[u8; 256]>,
     },
 }
 
@@ -78,6 +91,7 @@ pub struct DeferredReplay {
     vk: u32,
     lparam: isize,
     delayed: bool,
+    late: bool,
 }
 
 impl DeferredReplay {
@@ -93,6 +107,44 @@ impl DeferredReplay {
     pub fn is_delayed(self) -> bool {
         self.delayed
     }
+
+    /// E234: Enter Firefox xử lý khi người dùng đã nhả phím.
+    pub fn late(mut self) -> Self {
+        self.late = true;
+        self
+    }
+
+    pub fn is_late(self) -> bool {
+        self.late
+    }
+}
+
+/// E234: đánh dấu phím bộ gõ đã xử lý rồi trả lại cho Firefox (bit 25–28 của `lParam` là bit dự trữ, bàn phím thật luôn
+/// để 0). Firefox đưa cả phím posted qua bộ gõ lần nữa, khác Chromium; không có dấu này thì phím bị xử lý hai lần.
+const OWN_KEY: isize = 1 << 25;
+
+#[must_use]
+pub fn is_own_key(lparam: isize) -> bool {
+    lparam & OWN_KEY != 0
+}
+
+pub(crate) fn is_firefox(hwnd: HWND) -> bool {
+    !hwnd.is_invalid() && crate::compose::is_firefox_window_class(&crate::cuas::class_name(hwnd))
+}
+
+/// E234: trả ngay một phím đã xử lý xong. Thông điệp posted đi trước mọi phím người dùng gõ sau đó. Không gửi kèm lần
+/// nhả: lần nhả thật còn trong hàng đợi, và lần nhả đứng trước ký tự xuống dòng chính là thứ làm Firefox xuống hai dòng.
+pub fn post_own_key(event: DeferredReplay) -> bool {
+    // SAFETY: cửa sổ đang focus của chính luồng này, lấy ở `prepare`.
+    unsafe {
+        PostMessageW(
+            Some(HWND(event.target as *mut _)),
+            WM_KEYDOWN,
+            WPARAM(event.vk as usize),
+            LPARAM(event.lparam | OWN_KEY),
+        )
+    }
+    .is_ok()
 }
 
 /// E175: dựng `lParam` cho `WM_KEYDOWN` bảo đảm bit 30 (previous key state) = 0 khi replay.
@@ -114,6 +166,9 @@ thread_local! {
     static WAITING: RefCell<Option<(crate::cuas::Job, u32)>> = const { RefCell::new(None) };
     /// E175: Enter thường đang chờ timer 60 ms trên Chromium/Electron.
     static DELAYED_ENTER: RefCell<Option<DeferredReplay>> = const { RefCell::new(None) };
+    /// E232: lúc Chromium nhận Enter gần nhất, và các phím đang giữ sau Enter đó.
+    static LAST_ENTER: Cell<Option<Instant>> = const { Cell::new(None) };
+    static HELD: RefCell<VecDeque<Pending>> = const { RefCell::new(VecDeque::new()) };
 }
 
 /// Phím bổ trợ đang giữ theo trạng thái hàng đợi của thread (GetKeyState).
@@ -156,6 +211,7 @@ pub fn prepare(vk: u32, lparam: LPARAM) -> Option<DeferredReplay> {
         vk,
         lparam: lparam.0,
         delayed: false,
+        late: false,
     })
 }
 
@@ -178,30 +234,126 @@ pub fn has_delayed_enter() -> bool {
     DELAYED_ENTER.with(|c| c.try_borrow().is_ok_and(|s| s.is_some()))
 }
 
-/// E219: gõ tiếp ngay sau Enter (< 60 ms). Xả Enter rồi xử lý phím này SAU Enter, từ hàng đợi. Xử lý ngay tại chỗ thì từ
-/// mới mở ra trước khi app thấy Enter: Enter rơi vào giữa từ mới, hai tin dính làm một. Không post thẳng phím cho app:
-/// Chromium không đưa phím posted qua bộ gõ, chữ sẽ vào thô (đo trên CI).
-/// `true` = đã xếp hàng, caller phải nuốt phím. Thông điệp posted luôn đi trước input phần cứng ⇒ thứ tự gõ và trạng
-/// thái Shift giữ nguyên.
+/// E232: Chromium vừa nhận một Enter (phím thật hoặc Enter đã hoãn).
+pub fn note_enter() {
+    LAST_ENTER.with(|c| c.set(Some(Instant::now())));
+}
+
+fn since_enter() -> Option<u128> {
+    LAST_ENTER
+        .with(|c| c.get())
+        .map(|t| t.elapsed().as_millis())
+}
+
+fn is_holding() -> bool {
+    HELD.with(|h| h.try_borrow().is_ok_and(|h| !h.is_empty()))
+}
+
+/// Phím `vk` có phải xếp hàng sau Enter không: Enter còn đang chờ (E219), đã có phím đang giữ, Enter vừa tới app, hoặc ô
+/// chat đang tạm bỏ con trỏ sau khi gửi (phím gõ lúc này vốn mất hẳn, với bàn phím nào cũng vậy).
+#[must_use]
+pub fn must_queue(
+    shared: &crate::edit_session::TsfShared,
+    ctx: Option<&ITfContext>,
+    vk: u32,
+    lparam: isize,
+) -> bool {
+    let recent = since_enter().filter(|ms| *ms < HOLD_MAX_MS);
+    if !(has_delayed_enter() || is_holding() || recent.is_some())
+        || !queues_behind_enter(vk, lparam)
+    {
+        return false;
+    }
+    if has_delayed_enter() || is_holding() {
+        return true;
+    }
+    let place = match ctx {
+        _ if in_enter_field(shared) => Place::EnterField,
+        Some(ctx) if !crate::key_event::context_blocks_typing(Some(ctx)) => Place::OtherField,
+        _ => Place::Nowhere,
+    };
+    recent.is_some_and(|ms| starts_hold(ms, place))
+}
+
+/// Con trỏ đang ở đâu khi phím tới ngay sau Enter.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Place {
+    EnterField,
+    /// Ứng dụng đã chuyển sang ô nhập khác: phím thuộc ô đó, xử lý ngay.
+    OtherField,
+    Nowhere,
+}
+
+#[must_use]
+fn starts_hold(since_enter_ms: u128, place: Place) -> bool {
+    match place {
+        Place::EnterField => since_enter_ms < HOLD_START_MS,
+        Place::OtherField => false,
+        Place::Nowhere => since_enter_ms < HOLD_MAX_MS,
+    }
+}
+
+/// Đã thôi giữ được chưa: đủ `HOLD_MS` và con trỏ đã ở ô vừa bấm Enter, hoặc chờ hết mức.
+#[must_use]
+fn hold_over(since_enter_ms: u128, in_field: bool) -> bool {
+    since_enter_ms >= HOLD_MAX_MS || (in_field && since_enter_ms >= HOLD_MS)
+}
+
+fn is_focused(shared: &crate::edit_session::TsfShared, ctx: &ITfContext) -> bool {
+    // Chưa nhận sự kiện đổi ô nào (bộ gõ vừa bật giữa chừng) ⇒ coi như đang ở đó.
+    shared.focus_doc.get().is_none_or(|doc| {
+        // SAFETY: chỉ so địa chỉ document manager.
+        unsafe { ctx.GetDocumentMgr() }.is_ok_and(|d| d.as_raw() as usize == doc)
+    })
+}
+
+/// Con trỏ có đang ở ô vừa bấm Enter không.
+fn in_enter_field(shared: &crate::edit_session::TsfShared) -> bool {
+    shared
+        .focus_doc
+        .get()
+        .is_none_or(|doc| doc != 0 && doc == shared.enter_doc.get())
+}
+
+/// Ô nhận phím đang giao: ô vừa bấm Enter nếu con trỏ đã về đó (phím gõ lúc ô bỏ con trỏ mang ô "không có gì"), không
+/// thì ô của chính phím đó nếu con trỏ còn ở đó.
+fn target_context(shared: &crate::edit_session::TsfShared, ctx: &ITfContext) -> Option<ITfContext> {
+    let enter = shared.enter_ctx.try_borrow().ok().and_then(|c| c.clone());
+    enter
+        .filter(|_| in_enter_field(shared))
+        .or_else(|| is_focused(shared, ctx).then(|| ctx.clone()))
+}
+
+/// E219/E232: gõ tiếp sát sau Enter. Xả Enter rồi xử lý phím này SAU khi app nhận Enter và ô chat đã ổn định. Xử lý ngay
+/// tại chỗ thì từ mới mở ra trước khi app thấy Enter: Enter rơi vào giữa từ mới, hai tin dính làm một. Không post thẳng
+/// phím cho app: Chromium không đưa phím posted qua bộ gõ, chữ sẽ vào thô (đo trên CI).
+/// `true` = đã xếp hàng, caller phải nuốt phím.
 pub fn queue_key_behind_enter(
     shared: &Rc<crate::edit_session::TsfShared>,
     ctx: Option<&ITfContext>,
     vk: u32,
     lparam: LPARAM,
 ) -> bool {
-    if !has_delayed_enter() || !queues_behind_enter(vk, lparam.0) {
+    if !must_queue(shared, ctx, vk, lparam.0) {
         return false;
     }
     let (Some(ctx), Some(key), Some(wnd)) = (ctx, prepare(vk, lparam), window()) else {
         return false;
     };
-    let queued = QUEUE.with(|q| {
+    let mut keys = Box::new([0u8; 256]);
+    // SAFETY: đọc trạng thái bàn phím của luồng vào buffer cục bộ đủ 256 byte.
+    let _ = unsafe { GetKeyboardState(&mut keys) };
+    let shortcut = [VK_CONTROL, VK_LWIN, VK_RWIN]
+        .iter()
+        .any(|m| keys[usize::from(m.0)] & 0x80 != 0);
+    let queued = HELD.with(|q| {
         q.try_borrow_mut()
             .map(|mut q| {
                 q.push_back(Pending::Typed {
                     shared: shared.clone(),
                     ctx: ctx.clone(),
                     key,
+                    keys,
                 })
             })
             .is_ok()
@@ -209,13 +361,48 @@ pub fn queue_key_behind_enter(
     if !queued {
         return false;
     }
-    flush_delayed_enter();
-    // SAFETY: cửa sổ message-only của chính thread này.
-    if unsafe { PostMessageW(Some(wnd), WM_REPLAY, WPARAM(HOPS), LPARAM(0)) }.is_err() {
-        QUEUE.with(|q| q.borrow_mut().pop_back());
-        return false;
+    send_delayed_enter();
+    // Phím tắt (Ctrl+…) không giữ được: khi tới lượt Ctrl đã nhả. Trả hết hàng đợi ngay, đúng thứ tự.
+    // SAFETY: timer trên cửa sổ message-only của chính luồng này.
+    if shortcut || unsafe { SetTimer(Some(wnd), TIMER_HOLD, HOLD_POLL_MS, None) } == 0 {
+        release_held();
     }
     true
+}
+
+/// Nhịp kiểm tra của phím đang giữ.
+fn poll_held() {
+    let ready = HELD.with(|h| {
+        h.try_borrow().map_or(true, |h| match h.front() {
+            Some(Pending::Typed { shared, .. }) => {
+                hold_over(since_enter().unwrap_or(u128::MAX), in_enter_field(shared))
+            }
+            _ => true,
+        })
+    });
+    if ready {
+        release_held();
+    }
+}
+
+/// Đưa phím đang giữ vào hàng đợi giao. Thông điệp posted luôn đi trước input phần cứng ⇒ thứ tự gõ giữ nguyên.
+fn release_held() {
+    let Some(wnd) = window() else {
+        return;
+    };
+    // SAFETY: timer và cửa sổ của chính luồng này.
+    let _ = unsafe { KillTimer(Some(wnd), TIMER_HOLD) };
+    let held = HELD.with(|h| h.try_borrow_mut().map(|mut h| std::mem::take(&mut *h)));
+    for item in held.unwrap_or_default() {
+        QUEUE.with(|q| q.borrow_mut().push_back(item));
+        // SAFETY: như trên.
+        if unsafe { PostMessageW(Some(wnd), WM_REPLAY, WPARAM(HOPS), LPARAM(0)) }.is_err() {
+            // Không gửi được cho chính mình: giao ngay còn hơn mất phím.
+            if let Some(p) = QUEUE.with(|q| q.borrow_mut().pop_back()) {
+                deliver(&p);
+            }
+        }
+    }
 }
 
 fn deliver_enter_pair(event: DeferredReplay) {
@@ -224,6 +411,7 @@ fn deliver_enter_pair(event: DeferredReplay) {
     if unsafe { !IsWindow(Some(target)).as_bool() } {
         return;
     }
+    note_enter();
     // SAFETY: chỉ post trong chính UI thread tới control đang focus.
     unsafe {
         let _ = PostMessageW(
@@ -241,8 +429,16 @@ fn deliver_enter_pair(event: DeferredReplay) {
     }
 }
 
-/// E175: xả ngay Enter thường đang chờ (nếu có) trước khi xử lý phím mới — giữ đúng thứ tự FIFO.
+/// E175: xả ngay Enter thường đang chờ (nếu có) và phím giữ sau nó, trước khi xử lý phím mới — giữ đúng thứ tự FIFO.
 pub fn flush_delayed_enter() -> bool {
+    let sent = send_delayed_enter();
+    if is_holding() {
+        release_held();
+    }
+    sent
+}
+
+fn send_delayed_enter() -> bool {
     let pending = DELAYED_ENTER.with(|cell| cell.try_borrow_mut().ok().and_then(|mut s| s.take()));
     let Some(event) = pending else {
         return false;
@@ -388,12 +584,20 @@ fn deliver(p: &Pending) {
             };
         }
         // Bộ gõ không dùng phím này (cách, mũi tên, Ctrl+…) ⇒ trả cho app.
-        Pending::Typed { shared, ctx, key } => {
+        Pending::Typed {
+            shared,
+            ctx,
+            key,
+            keys,
+        } => {
             // SAFETY: chỉ đọc HWND đang focus. Enter có thể đã chuyển focus ⇒ không mở từ mới ở ô cũ.
             let same_focus = unsafe { GetFocus() }.0 as isize == key.target;
-            if !(same_focus
-                && crate::key_event::handle_queued_key(shared, ctx, key.vk, LPARAM(key.lparam)))
-            {
+            let ctx = target_context(shared, ctx).filter(|_| same_focus);
+            if !ctx.is_some_and(|ctx| {
+                with_keyboard(keys, || {
+                    crate::key_event::handle_queued_key(shared, &ctx, key.vk, LPARAM(key.lparam))
+                })
+            }) {
                 // SAFETY: như trên.
                 let _ = unsafe {
                     PostMessageW(
@@ -408,6 +612,21 @@ fn deliver(p: &Pending) {
         // Việc sửa câu đi qua `run_or_wait` (chờ nhả phím bổ trợ), không qua đây.
         Pending::TailFix(_) => {}
     }
+}
+
+/// Chạy `f` với bàn phím như lúc người dùng gõ phím đang giao (Shift, Caps Lock), rồi trả lại như cũ.
+fn with_keyboard(keys: &[u8; 256], f: impl FnOnce() -> bool) -> bool {
+    let mut now = [0u8; 256];
+    // SAFETY: chỉ đổi bảng trạng thái phím của chính luồng này, trả lại ngay sau `f`.
+    unsafe {
+        if GetKeyboardState(&mut now).is_err() || SetKeyboardState(keys).is_err() {
+            return f();
+        }
+    }
+    let used = f();
+    // SAFETY: như trên.
+    let _ = unsafe { SetKeyboardState(&now) };
+    used
 }
 
 fn window() -> Option<HWND> {
@@ -467,6 +686,10 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
             }
             return LRESULT(0);
         }
+        if msg == WM_TIMER && wparam.0 == TIMER_HOLD {
+            poll_held();
+            return LRESULT(0);
+        }
         if msg == WM_TIMER && wparam.0 == TIMER_MODIFIERS {
             let _ = KillTimer(Some(hwnd), TIMER_MODIFIERS);
             if let Some((job, tries)) =
@@ -515,6 +738,36 @@ mod tests {
         assert!(!queues_behind_enter(0x0D, first | (1 << 30)));
         // Biên: không có Enter nào đang chờ ⇒ phím đi đường thường.
         assert!(!has_delayed_enter());
+    }
+
+    /// E232 P/N/B: phím gõ sát sau Enter được giữ bao lâu.
+    #[test]
+    fn e232_giu_phim_toi_khi_o_chat_on_dinh_pnb() {
+        // P: đủ thời gian và con trỏ đã về ô chat.
+        assert!(hold_over(HOLD_MS, true));
+        // N: chưa đủ thời gian, hoặc ô chat còn đang bỏ con trỏ.
+        assert!(!hold_over(HOLD_MS - 1, true));
+        assert!(!hold_over(HOLD_MS + 50, false));
+        // B: con trỏ không quay lại (app chuyển ô) ⇒ không giữ mãi.
+        assert!(!hold_over(HOLD_MAX_MS - 1, false));
+        assert!(hold_over(HOLD_MAX_MS, false));
+        // Bắt đầu giữ: sát sau Enter ở chính ô đó, hoặc suốt lúc ô bỏ con trỏ; ô khác thì phím đi thẳng.
+        assert!(starts_hold(0, Place::EnterField));
+        assert!(!starts_hold(HOLD_START_MS, Place::EnterField));
+        assert!(starts_hold(HOLD_MAX_MS - 1, Place::Nowhere));
+        assert!(!starts_hold(HOLD_MAX_MS, Place::Nowhere));
+        assert!(!starts_hold(0, Place::OtherField));
+    }
+
+    /// E234 — P: phím trả lại cho Firefox mang dấu riêng. N: phím từ bàn phím, kể cả Numpad, tự lặp, nhả. B: dấu không
+    /// đụng số lần lặp và mã quét.
+    #[test]
+    fn e234_dau_phim_cua_bo_go_pnb() {
+        for real in [0x001C_0001_isize, 0x011C_0001, 0x401C_0002, 0xC01C_0001] {
+            assert!(!is_own_key(real), "{real:#x}");
+            assert!(is_own_key(real | OWN_KEY));
+            assert_eq!((real | OWN_KEY) & 0x01FF_FFFF, real & 0x01FF_FFFF);
+        }
     }
 
     /// E175 P/N/B: chuẩn hoá bit `lParam` cho cặp `WM_KEYDOWN`/`WM_KEYUP` khi replay Enter.

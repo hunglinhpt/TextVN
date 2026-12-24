@@ -201,6 +201,12 @@ mod imp {
         anchor: (i32, i32, i32, i32),
         /// HWND app đang foreground lúc hiện — đổi app thì ẩn (watchdog).
         owner: isize,
+        /// E214: số nhịp liên tiếp thấy foreground khác app chủ.
+        away_ticks: u8,
+        /// E229: bấm chuột ra ngoài bảng ⇒ đóng.
+        clicks: textvn_win_ui::sys::ClickWatch,
+        /// Cú bấm vừa rồi nằm trong bảng (đã xử lý ở `WM_LBUTTONDOWN`).
+        own_click: bool,
     }
 
     fn dispatch_accept(idx: u32) -> bool {
@@ -244,6 +250,9 @@ mod imp {
         wparam: WPARAM,
         lparam: LPARAM,
     ) -> LRESULT {
+        if textvn_win_ui::sys::keep_unminimized(hwnd, msg, wparam) {
+            return LRESULT(0);
+        }
         std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| match msg {
             WM_PAINT => {
                 let mut ps = PAINTSTRUCT::default();
@@ -258,7 +267,8 @@ mod imp {
                 let x = (lparam.0 & 0xFFFF) as i16 as i32;
                 let y = ((lparam.0 >> 16) & 0xFFFF) as i16 as i32;
                 let hit = SHOWN.with(|c| {
-                    c.try_borrow().ok()?.as_ref().and_then(|s| {
+                    c.try_borrow_mut().ok()?.as_mut().and_then(|s| {
+                        s.own_click = true;
                         // pixel → DIP
                         let xd = x * 96 / s.dpi.max(96);
                         let yd = y * 96 / s.dpi.max(96);
@@ -294,17 +304,18 @@ mod imp {
             }
             WM_TIMER => {
                 if wparam.0 == TIMER_WATCHDOG {
-                    // Đổi app foreground ⇒ ẩn (giống overlay).
-                    let fg = unsafe { GetForegroundWindow() };
-                    let owner = SHOWN.with(|c| {
-                        c.try_borrow()
-                            .ok()
-                            .and_then(|s| s.as_ref().map(|v| v.owner))
+                    // Đổi app foreground hoặc bấm chuột ra ngoài ⇒ ẩn (giống overlay). Session biết ở phím kế
+                    // (`Session::inline_emoji_lost`).
+                    let fg = unsafe { GetForegroundWindow() }.0 as isize;
+                    let lost = SHOWN.with(|c| {
+                        let mut slot = c.try_borrow_mut().ok()?;
+                        let s = slot.as_mut()?;
+                        let own = std::mem::take(&mut s.own_click);
+                        let away = crate::overlay::left_app(&mut s.away_ticks, fg, s.owner);
+                        Some((s.clicks.clicked() && !own) || away)
                     });
-                    if let Some(owner) = owner {
-                        if owner != 0 && fg.0 as isize != owner {
-                            hide_hwnd(hwnd);
-                        }
+                    if lost == Some(true) {
+                        hide_hwnd(hwnd);
                     }
                 }
                 LRESULT(0)
@@ -637,6 +648,9 @@ mod imp {
                     dpi,
                     anchor,
                     owner,
+                    away_ticks: 0,
+                    clicks: textvn_win_ui::sys::ClickWatch::start(),
+                    own_click: false,
                 });
             }
         });

@@ -183,7 +183,7 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
     public override func activateServer(_ sender: Any!) {
         super.activateServer(sender)
         marked.clear()
-        resetEngine()
+        resetEngine(focusIn: true)
         // R2-49: config.json có thể đổi lúc TextVN.app không chạy (không có ConfigReload).
         nonPreedit = Self.configNonPreedit(in: Self.loadConfig())
         assistSettings = Self.configAssist(in: Self.loadConfig())
@@ -441,6 +441,12 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
             )
             let now = Self.nowMs(ProcessInfo.processInfo.systemUptime)
             syncSessionAssist(drv, target: target, nowMs: now)
+            // E227: người dùng vừa dừng tay, có thể đã bấm chuột sang chỗ khác trong cùng ô ⇒ quên câu cũ nếu lệch.
+            if !(context.secure || secureMode), drv.wantsContextCheck(vk: engineKey.vk, nowMs: now),
+               let around = target.contextAroundCaret(),
+               let cmds = drv.contextCheck(before: around.before, textAfter: around.textAfter, nowMs: now) {
+                runSession(cmds, target: target)
+            }
             if engineKey.vk == Self.vkBackspace || keyEvent.isAssistHotkey() {
                 // Hoàn tác bằng Backspace / phím tắt Trợ lý: session so đuôi văn bản thật (D12).
                 sendSurrounding(drv, target: target, nowMs: now)
@@ -460,10 +466,17 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
     /// Chord hệ thống: chốt marked (nếu có) thành text thật rồi quên từ đang gõ.
     /// Reset engine của transcode + session: nhánh riêng adapter đã chốt/bỏ chữ đang soạn trên client,
     /// session phải quên từ đó — lệnh của lượt reset bị bỏ (chữ đã ở trên client, không chốt lặp).
-    private func resetEngine() {
+    /// `focusIn`: con trỏ vừa vào ô. E233: ngay sau Enter (ô chat gửi tin xong bỏ rồi trả con trỏ) thì session vẫn coi
+    /// là đầu dòng; lúc khác thì xoá sạch như mọi reset.
+    func resetEngine(focusIn: Bool = false) {
         engine?.reset()
         if let drv = sessionDriver, drv.isActive {
-            drv.resetApp(nowMs: Self.nowMs(ProcessInfo.processInfo.systemUptime))
+            let now = Self.nowMs(ProcessInfo.processInfo.systemUptime)
+            if focusIn {
+                _ = drv.reset(kind: UInt32(IME_SRESET_TOOLKIT), nowMs: now)
+            } else {
+                drv.resetApp(nowMs: now)
+            }
         }
     }
 

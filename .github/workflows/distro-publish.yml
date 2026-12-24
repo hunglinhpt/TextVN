@@ -289,16 +289,36 @@ jobs:
       - name: Công cụ rpmbuild
         run: |
           set -euo pipefail
+          # E224: mirror lỗi hoặc đang đồng bộ thì thử lại 3 lần, nghỉ 30/60 s. Tumbleweed: ảnh container có
+          # lúc mới hơn mirror (glib 2.90.3 so với 2.90.2) nên gói -devel không cài được; `dup` đưa ảnh về
+          # đúng bộ gói mà mirror đang có.
+          cat > /usr/local/bin/pkg-retry <<'EOS'
+          #!/bin/bash
+          pause=30
+          for n in 1 2 3; do
+            if [ "$n" -gt 1 ] && [ "$1" = zypper ]; then
+              timeout 60 zypper -n clean --metadata || true
+              timeout 300 zypper -n --gpg-auto-import-keys refresh --force || true
+              if grep -q tumbleweed /etc/os-release; then timeout 600 zypper -n dup --no-recommends || true; fi
+            fi
+            timeout 1200 "$@" && exit 0
+            echo "::warning::$1 lần $n/3 thất bại (E224)"
+            [ "$n" -lt 3 ] && sleep "$pause"
+            pause=$((pause * 2))
+          done
+          exit 1
+          EOS
+          chmod +x /usr/local/bin/pkg-retry
           if command -v dnf >/dev/null; then
             if [ -f /etc/almalinux-release ]; then
-              timeout 1200 dnf -y install epel-release dnf-plugins-core
+              pkg-retry dnf -y install epel-release dnf-plugins-core
               el="$(rpm -E '%{rhel}')"
               if [ "$el" = 8 ]; then timeout 300 dnf config-manager --set-enabled powertools; else timeout 300 dnf config-manager --set-enabled crb; fi
             fi
-            timeout 1200 dnf -y install rpm-build 'dnf-command(builddep)' tar gzip
+            pkg-retry dnf -y install rpm-build 'dnf-command(builddep)' tar gzip
           else
-            timeout 1200 zypper -n --gpg-auto-import-keys refresh
-            timeout 1200 zypper -n install rpm-build tar gzip
+            pkg-retry zypper -n --gpg-auto-import-keys refresh
+            pkg-retry zypper -n install rpm-build tar gzip
           fi
       - uses: actions/download-artifact@v4
         with:
@@ -320,10 +340,10 @@ jobs:
             exit 0
           fi
           if command -v dnf >/dev/null; then
-            timeout 1200 dnf -y builddep specx/SPECS/textvn.spec
+            pkg-retry dnf -y builddep specx/SPECS/textvn.spec
           else
             mapfile -t deps < <(rpmspec -q --buildrequires specx/SPECS/textvn.spec | sed 's/ *$//')
-            timeout 1200 zypper -n install "${deps[@]}"
+            pkg-retry zypper -n install "${deps[@]}"
           fi
           # _topdir tường minh: openSUSE chạy root mặc định /usr/src/packages, Fedora ~/rpmbuild.
           rpmbuild --define "_topdir $PWD/rpmbuild" --rebuild "$srpm" > build.log 2>&1 || { tail -80 build.log; exit 1; }
@@ -333,7 +353,7 @@ jobs:
           want=4; [ "$(rpm -E '0%{?rhel}')" != 0 ] && want=3
           test "$(rpm -qlp "$rpm" | grep -cE 'ibus/component/textvn.xml|/ibus-engine-textvn$|fcitx5/libtextvn-fcitx5.so|/usr/bin/textvn$')" -eq "$want"
           # Cài thử gói vừa build (đúng như người dùng cài từ kho) + chạy CLI.
-          if command -v dnf >/dev/null; then timeout 1200 dnf -y install "$rpm"; else timeout 1200 zypper -n --no-gpg-checks install "$rpm"; fi
+          if command -v dnf >/dev/null; then pkg-retry dnf -y install "$rpm"; else pkg-retry zypper -n --no-gpg-checks install "$rpm"; fi
           textvn --help >/dev/null && test -x /usr/bin/textvn-settings
 
   ppa:
@@ -497,7 +517,8 @@ jobs:
           COPR_PROJECT: ${{ vars.COPR_PROJECT }}
         run: |
           set -euo pipefail
-          timeout 1200 dnf -y install copr-cli jq
+          # E224: thử lại 3 lần (job này không có pkg-retry của verify-rpm).
+          for n in 1 2 3; do timeout 600 dnf -y install copr-cli jq && break; [ "$n" -lt 3 ] || exit 1; sleep 60; done
           mkdir -p ~/.config
           printf '%s\n' "$COPR_CONFIG" > ~/.config/copr
           chmod 600 ~/.config/copr

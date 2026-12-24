@@ -232,11 +232,13 @@ fn abi_constants() -> Vec<(&'static str, i64)> {
         ("IME_SEV_ASSIST_ACTION", IME_SEV_ASSIST_ACTION as i64),
         ("IME_SEV_OUTPUT_STRATEGY", IME_SEV_OUTPUT_STRATEGY as i64),
         ("IME_SEV_EMOJI_ACCEPT", IME_SEV_EMOJI_ACCEPT as i64),
+        ("IME_SEV_CONTEXT_CHECK", IME_SEV_CONTEXT_CHECK as i64),
         ("IME_SFOCUS_SECURE", IME_SFOCUS_SECURE as i64),
         ("IME_SFOCUS_TERMINAL", IME_SFOCUS_TERMINAL as i64),
         ("IME_SRESET_TOOLKIT", IME_SRESET_TOOLKIT as i64),
         ("IME_SRESET_FOCUS", IME_SRESET_FOCUS as i64),
         ("IME_SRESET_APP", IME_SRESET_APP as i64),
+        ("IME_SRESET_FOCUS_RETURN", IME_SRESET_FOCUS_RETURN as i64),
         ("IME_SASSIST_SELECT", IME_SASSIST_SELECT as i64),
         ("IME_SASSIST_DISMISS", IME_SASSIST_DISMISS as i64),
         ("IME_SASSIST_UNDO", IME_SASSIST_UNDO as i64),
@@ -450,6 +452,8 @@ fn abi_exports() -> Vec<&'static str> {
         "ime_session_free",
         "ime_session_event",
         "ime_session_reload_config",
+        // E227: đối chiếu chữ quanh con trỏ sau khi dừng tay.
+        "ime_session_wants_context_check",
         // SF-16/SF-15: ngữ cảnh ô mỗi phím cho cutover.
         // SF-15c: năng lực client lúc chạy (xoá được chữ đã commit không).
         "ime_session_set_client_caps",

@@ -50,7 +50,6 @@ public static class TvKeys {
     [DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();
     [DllImport("user32.dll")] public static extern IntPtr GetKeyboardLayout(uint tid);
     [DllImport("user32.dll")] public static extern short GetKeyState(int vk);
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowExW(IntPtr parent, IntPtr after, string cls, string title);
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessageW(IntPtr h, uint msg, IntPtr w, StringBuilder l);
     [DllImport("user32.dll")] static extern IntPtr SendMessageW(IntPtr h, uint msg, IntPtr w, IntPtr l);
@@ -184,6 +183,42 @@ public static class TvKeys {
 
     [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr h, ref POINT p);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowTextW(IntPtr h, StringBuilder s, int n);
+
+    // E227: vung trang web trong cua so Edge/Chrome (khong tinh thanh tieu de).
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindowExW(IntPtr parent, IntPtr after, string cls, string title);
+    public static IntPtr RenderHost(IntPtr main) { return FindWindowExW(main, IntPtr.Zero, "Chrome_RenderWidgetHostHWND", null); }
+
+    [StructLayout(LayoutKind.Sequential)] struct GUIINFO {
+        public int cb, flags; public IntPtr active, focus, capture, menu, move, caret; public int l, t, r, b;
+    }
+    [DllImport("user32.dll")] static extern bool GetGUIThreadInfo(uint tid, ref GUIINFO i);
+    [DllImport("user32.dll", EntryPoint = "GetWindowThreadProcessId")] static extern uint ThreadOf(IntPtr h, IntPtr pid);
+    static int startX = 2, startY = 4;
+
+    // Goi khi o con TRONG: nho cho con tro dang dung de ClickTextStart bam dung do. Mep trai cua WordPad la le chon
+    // dong, bam vao do la boi den ca dong.
+    public static void MarkTextStart(IntPtr h) {
+        var i = new GUIINFO(); i.cb = Marshal.SizeOf(typeof(GUIINFO));
+        bool ok = GetGUIThreadInfo(ThreadOf(h, IntPtr.Zero), ref i) && i.caret == h && i.b > i.t;
+        startX = ok ? i.l + 1 : 2;
+        startY = ok ? (i.t + i.b) / 2 : 4;
+    }
+
+    // Bam vao dau van ban. Notepad++ (Scintilla): mep trai la cot so dong, nen hoi toa do cua ky tu dau
+    // (SCI_POINTXFROMPOSITION / SCI_POINTYFROMPOSITION).
+    public static void ClickTextStart(IntPtr h, bool scintilla) {
+        int x = startX, y = startY;
+        if (scintilla) {
+            x = (int)SendMessageW(h, 2164, IntPtr.Zero, IntPtr.Zero);
+            y = (int)SendMessageW(h, 2165, IntPtr.Zero, IntPtr.Zero) + 6;
+        }
+        ClickClient(h, x, y);
+    }
+
+    // Bam vao khoang trong ben phai dong dau: con tro toi cuoi dong.
+    public static void ClickLineEnd(IntPtr h, bool scintilla) {
+        ClickClient(h, 420, scintilla ? (int)SendMessageW(h, 2165, IntPtr.Zero, IntPtr.Zero) + 6 : startY);
+    }
 
     // HK-01: click chuot trai THAT (SendInput) tai toa do client cua cua so h.
     public static void ClickClient(IntPtr h, int x, int y) {
@@ -747,6 +782,14 @@ foreach ($a in $apps) {
     Start-Sleep -Milliseconds 400
     [TvKeys]::Type('hocj ')
     Check $app 'E222 go tiep sau loat phim nhanh' (U 'Ch\u00e0o b\u1ea1n\nH\u1ecdc b\u00e0i\nH\u1ecdc ')
+    # E227: bam chuot ve dau dong sau dau cham: chu go o do khong phai dau cau moi, va Tab khong duoc sua chu cho khac.
+    [TvKeys]::MarkTextStart($app.Edit)
+    [TvKeys]::Type('Xong. ')
+    Start-Sleep -Milliseconds 600
+    [TvKeys]::ClickTextStart($app.Edit, $app.Name -eq 'notepad++')
+    Start-Sleep -Milliseconds 600
+    [TvKeys]::Type('an ')
+    Check $app 'E227 click ve dau dong roi go, khong viet hoa theo cau cu' 'an Xong. '
     # Go lai tu da co: danh sach tu goi y cua Notepad++ bat len giua tu, khong duoc lam mat dau.
     [TvKeys]::Type("Xong. hocj hocj hocj tieengs tieengs vieetj vieetj ")
     Check $app 'NPP-01 go lai tu da co trong bai' (U 'Xong. H\u1ecdc h\u1ecdc h\u1ecdc ti\u1ebfng ti\u1ebfng vi\u1ec7t vi\u1ec7t ')
@@ -792,10 +835,19 @@ if (-not $Hook) {
         Write-Host $line
         $script:results.Add($line)
     }
+    # Nhu Check nhung khong xoa o soan sau khi so.
+    function Assist-Text($app, [string]$name, [string]$want) {
+        for ($i = 0; $i -lt 20; $i++) {
+            $got = Norm ([TvKeys]::Text($app.Edit))
+            if ($got -ceq $want) { break }
+            Start-Sleep -Milliseconds 100
+        }
+        Assist-Record $app ($got -ceq $want) $name "want [$(Codes $want)] got [$(Codes $got)]"
+    }
     $asBad = U 't\u00f4i \u0111i \u0111i h\u1ecdc'
     $asGood = U 't\u00f4i \u0111i h\u1ecdc'
     foreach ($a in $apps) {
-        foreach ($case in 'alt', 'click', 'space', 'inert', 'esc', 'recall', 'undo', 'am') {
+        foreach ($case in 'alt', 'click', 'space', 'inert', 'esc', 'recall', 'undo', 'away', 'am') {
             Add-Content -Path $trace -Value "=== $($a.Name) AS-TSF $case"
             $failBefore = $script:fail
             $app = Open-App $a.Name $a.Exe
@@ -807,6 +859,7 @@ if (-not $Hook) {
                 Assist-Record $app (-not (Assist-Within $true 2500)) "$name cau dung khong hien bang" 'bang hien o cau dung'
             } else {
                 $tail = if ($case -eq 'space') { ' ' } else { '' }
+                [TvKeys]::MarkTextStart($app.Edit)
                 [TvKeys]::Type("tooi ddi ddi hocj$tail")
                 $shown = Assist-Within $true 4000
                 Assist-Record $app $shown "$name dung go -> bang hien" 'khong thay TextVNAssistOverlay sau 4 s'
@@ -820,6 +873,8 @@ if (-not $Hook) {
                         Assist-Record $app (-not (Assist-Within $false 2000)) "$name bang van con sau 2 s" 'bang tu tat'
                     }
                     'esc' { [TvKeys]::Tap(0x1B) }
+                    # E229: bam chuot (ngan hon nhip do 200 ms cua bang) ve dau dong: bang dong, chu giu nguyen.
+                    'away' { [TvKeys]::ClickTextStart($app.Edit, $app.Name -eq 'notepad++') }
                     # E216: Ctrl+Shift+G -> bang chon-sua, Enter ap loi dang chon (khong xuong dong).
                     'recall' {
                         [TvKeys]::Down(0x11); [TvKeys]::Down(0x10); [TvKeys]::Tap(0x47); [TvKeys]::Up(0x10); [TvKeys]::Up(0x11)
@@ -836,6 +891,16 @@ if (-not $Hook) {
                     Start-Sleep -Milliseconds 700
                     [TvKeys]::Down(0x11); [TvKeys]::Tap(0x5A); [TvKeys]::Up(0x11)
                     $want = $asBad
+                }
+                if ($case -eq 'away') {
+                    # E231: chu cuoi ("hoc") con dang soan luc bam chuot phai o lai cho cu, chu go tiep la chu moi; ca khi
+                    # bam ve truoc lan khi bam ra sau cho dang soan.
+                    Assist-Text $app "$name -> chu dang soan o lai cho cu" $asBad
+                    [TvKeys]::Type('an bo')
+                    [TvKeys]::ClickLineEnd($app.Edit, $app.Name -eq 'notepad++')
+                    Assist-Text $app "$name -> bam ra cuoi dong, chu dang soan o lai" "an bo$asBad"
+                    [TvKeys]::Type(' xong ')
+                    $want = "an bo$asBad xong "
                 }
                 if ($case -in 'esc', 'inert') {
                     # O EDIT co dien WM_GETTEXT khong tra tu dang soan: go dau cach de chot roi moi so chu.
@@ -884,7 +949,7 @@ if (-not $Hook) {
 }
 
 # ---------------------------------------------------------------------------
-# CH-TSF (E219, E170, E175): o chat trong Chromium THAT (Edge/Chrome co san tren runner; WebView2 cua Teams cung
+# CH-TSF (E219, E170, E175, E234): o chat trong Chromium THAT (Edge/Chrome co san tren runner; WebView2 cua Teams cung
 # nhan). Go xong chu cuoi, KHONG dau cach, bam Enter MOT lan -> tin phai di. Trang chat-page.html dua ket qua va
 # khoang cach compositionend -> Enter ra tieu de cua so.
 if (-not $Hook -and -not $OnlyNotepadPP) {
@@ -894,12 +959,61 @@ if (-not $Hook -and -not $OnlyNotepadPP) {
     }
     # ck = CKEditor 5, pm = ProseMirror: trinh soan thao that, tai tu CDN. 'multi' = hai dong (Shift+Enter ngay
     # sau chu dang soan) roi Enter: tin phai con du ca dong tren (chu repo bao 2026-12-23).
-    $chatCases = @('plain/enter', 'plain/burst', 'plain/space', 'plain/panel', 'plain/shift') +
+    $chatCases = @('plain/enter', 'plain/burst', 'plain/space', 'plain/panel', 'plain/shift', 'refocus/next', 'refocus/next200', 'plain/click') +
         @(foreach ($k in 'plain2', 'ck', 'pm') { foreach ($c in 'enter', 'burst', 'multi', 'multiburst', 'next', 'nextburst') { "$k/$c" } })
+    # Firefox co lop TSF rieng, ung dung Qt (Telegram Desktop...) nhan bo go qua IMM32: hai duong khac han Chromium.
+    # O chat Qt toi gian, cung giao uoc tieu de voi chat-page.html; can PySide6 (chi may CI cai).
+    $qtChat = Join-Path $env:TEMP 'tv-qt-chat.py'
+    Set-Content -Path $qtChat -Encoding UTF8 -Value @'
+import sys
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QApplication, QPlainTextEdit
+
+
+class Box(QPlainTextEdit):
+    def __init__(self):
+        super().__init__()
+        self.sent, self.log = [], []
+        self.textChanged.connect(self.show_state)
+        self.show_state()
+
+    def show_state(self):
+        box = self.toPlainText().strip().replace("\n", "|")
+        log = " ".join(self.log[-8:]) or "ready"
+        self.setWindowTitle(f"TVCHAT sent={len(self.sent)} [{'/'.join(self.sent)}] box=[{box}] {log}")
+
+    def keyPressEvent(self, e):
+        if e.key() in (Qt.Key_Return, Qt.Key_Enter):
+            self.log.append("D13")
+            if not e.modifiers() & Qt.ShiftModifier:
+                self.sent.append(self.toPlainText().strip().replace("\n", "|"))
+                self.clear()
+                self.show_state()
+                return
+        super().keyPressEvent(e)
+
+
+app = QApplication(sys.argv)
+box = Box()
+box.resize(500, 300)
+box.show()
+box.setFocus()
+app.exec()
+'@
+    $python = (Get-Command python.exe -ErrorAction SilentlyContinue).Source
+    if ($python) {
+        & $python -c "import importlib.util, sys; sys.exit(importlib.util.find_spec('PySide6') is None)"
+        if ($LASTEXITCODE -ne 0) { $python = $null }
+    }
+    if (-not $python) { Write-Host 'CH-TSF: SKIP Qt - may khong co PySide6' }
     $browsers = @(
         @{ Name = 'msedge'; Exe = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe" }
         @{ Name = 'chrome'; Exe = "$env:ProgramFiles\Google\Chrome\Application\chrome.exe" }
-    ) | Where-Object { Test-Path $_.Exe }
+        @{ Name = 'firefox'; Exe = "$env:ProgramFiles\Mozilla Firefox\firefox.exe"
+            Cases = @('plain/enter', 'plain/burst', 'plain/space', 'plain/panel', 'plain/shift', 'refocus/next200', 'ck/next', 'pm/next', 'pm/multi') }
+        @{ Name = 'python'; Exe = $python
+            Cases = @('plain/enter', 'plain/burst', 'plain/space', 'plain/panel', 'plain/shift', 'plain/multi', 'plain/next') }
+    ) | Where-Object { $_.Exe -and (Test-Path $_.Exe) }
     if (-not $browsers) { Write-Host 'CH-TSF: SKIP - may khong co Edge/Chrome' }
     $cdnDown = $false
     foreach ($b in $browsers) {
@@ -908,13 +1022,13 @@ if (-not $Hook -and -not $OnlyNotepadPP) {
         $userData = $profileBase
         $settleMs = 4000
         $queue = New-Object System.Collections.Generic.List[string]
-        $chatCases | ForEach-Object { $queue.Add($_) }
+        $(if ($b.Cases) { $b.Cases } else { $chatCases }) | ForEach-Object { $queue.Add($_) }
         $reopened = @{}
         for ($q = 0; $q -lt $queue.Count; $q++) {
             $full = $queue[$q]
             $kind, $case = $full -split '/'
             if ($cdnDown -and $kind -in 'ck', 'pm') { continue }
-            $page = if ($kind -eq 'plain') { $pages.plain } else { "$($pages.diag)#$($kind -replace '2$', '')" }
+            $page = if ($kind -eq 'plain') { $pages.plain } elseif ($kind -eq 'refocus') { "$($pages.plain)#refocus" } else { "$($pages.diag)#$($kind -replace '2$', '')" }
             Add-Content -Path $trace -Value "=== $($b.Name) CH-TSF $full"
             $proc = $null
             # Trinh duyet doi khi thoat ngay khi vua mo (tien trinh cu cua ho so chua dong han): mo lai voi ho so moi.
@@ -924,7 +1038,21 @@ if (-not $Hook -and -not $OnlyNotepadPP) {
                     $userData = $profileBase + '-' + ($full -replace '/', '-') + "-$try"
                     $settleMs = 4000
                 }
-                Start-Process $b.Exe -ArgumentList "--user-data-dir=`"$userData`"", '--no-first-run', '--no-default-browser-check', '--disable-session-crashed-bubble', '--do-not-de-elevate', "--app=$page" | Out-Null
+                $launch = if ($b.Name -eq 'python') { @("`"$qtChat`"") } elseif ($b.Name -eq 'firefox') {
+                    # Ho so moi, khong trang chao, khong hoi trinh duyet mac dinh.
+                    New-Item -ItemType Directory -Force $userData | Out-Null
+                    Set-Content -Path (Join-Path $userData 'user.js') -Encoding ASCII -Value @(
+                        'user_pref("browser.aboutwelcome.enabled", false);'
+                        'user_pref("browser.shell.checkDefaultBrowser", false);'
+                        'user_pref("browser.startup.homepage_override.mstone", "ignore");'
+                        'user_pref("browser.sessionstore.resume_from_crash", false);'
+                        'user_pref("datareporting.policy.dataSubmissionEnabled", false);'
+                        'user_pref("termsofuse.bypassNotification", true);'
+                        'user_pref("toolkit.startup.max_resumed_crashes", -1);'
+                        'user_pref("toolkit.telemetry.reportingpolicy.firstRun", false);')
+                    @('-no-remote', '-profile', "`"$userData`"", '-new-window', $page)
+                } else { @("--user-data-dir=`"$userData`"", '--no-first-run', '--no-default-browser-check', '--disable-session-crashed-bubble', '--do-not-de-elevate', "--app=$page") }
+                Start-Process $b.Exe -ArgumentList $launch | Out-Null
                 for ($i = 0; $i -lt 60 -and -not $proc; $i++) {
                     Start-Sleep -Milliseconds 500
                     $proc = Get-Process -Name $b.Name -ErrorAction SilentlyContinue |
@@ -965,9 +1093,27 @@ if (-not $Hook -and -not $OnlyNotepadPP) {
                     $text = U 't\u00f4i \u0111i \u0111i h\u1ecdc'
                 }
                 'shift' { [TvKeys]::Type('chaof banj'); [TvKeys]::Down(0x10); [TvKeys]::Tap(0x0D); [TvKeys]::Up(0x10) }
+                'click' {
+                    # E227: con tro nhay ve dau dong sau 'Xong. ' -> chu moi khong duoc viet hoa theo cau cu.
+                    [TvKeys]::Type('Xong. '); Start-Sleep -Milliseconds 600
+                    [TvKeys]::ClickClient([TvKeys]::RenderHost($win), 10, 20); Start-Sleep -Milliseconds 600
+                    [TvKeys]::Type('an '); [TvKeys]::Tap(0x0D)
+                    $text = 'an Xong.'
+                }
                 { $_ -like 'next*' } {
                     # Go tiep ngay sau Enter: tin truoc di du, chu cua tin sau khong lan vao va khong mat.
-                    if ($case -eq 'next') { [TvKeys]::Type("chaof banj`nddi hocj`n") } else { [TvKeys]::TypeBurst("chaof banj`rddi hocj`r") }
+                    # E232: 'next' go chu dau 40 ms sau Enter, dung luc o chat bo roi tra con tro; 'next<ms>' nghi them.
+                    if ($case -match '^next(\d*)$') {
+                        [TvKeys]::Type("chaof banj`n")
+                        if ($Matches[1]) {
+                            # Tinh tu luc trang gui xong tin dau: Firefox moi mo co luc dung hinh roi xu ly don ca loat phim,
+                            # khi do phim toi dung luc o chat bo con tro va khong o nao nhan, ban phim nao cung vay.
+                            $pause = [int]$Matches[1]
+                            for ($i = 0; $i -lt 100 -and [TvKeys]::Title($win) -notlike 'TVCHAT sent=1 *'; $i++) { Start-Sleep -Milliseconds 100 }
+                            Start-Sleep -Milliseconds $pause
+                        }
+                        [TvKeys]::Type("ddi hocj`n")
+                    } else { [TvKeys]::TypeBurst("chaof banj`rddi hocj`r") }
                     $text = U 'ch\u00e0o b\u1ea1n/\u0111i h\u1ecdc'
                 }
                 { $_ -like 'multi*' } {
@@ -978,13 +1124,18 @@ if (-not $Hook -and -not $OnlyNotepadPP) {
                 default { [TvKeys]::Type('chaof banj'); [TvKeys]::Tap(0x0D) }
             }
             $count = if ($case -like 'next*') { 2 } else { 1 }
-            for ($i = 0; $i -lt 20; $i++) {
+            # Firefox moi mo co luc dung hinh vai giay roi moi xu ly loat phim.
+            for ($i = 0; $i -lt $(if ($b.Name -eq 'firefox') { 100 } else { 20 }); $i++) {
                 Start-Sleep -Milliseconds 100
                 if ([TvKeys]::Title($win) -like "TVCHAT sent=$count *") { break }
             }
             Start-Sleep -Milliseconds 300
             $title = [TvKeys]::Title($win).Normalize([Text.NormalizationForm]::FormC)
-            $ok = if ($case -eq 'shift') { $title.StartsWith('TVCHAT sent=0 ') } else { $title.ToLowerInvariant().StartsWith("tvchat sent=$count [$text] ") }
+            $ok = if ($case -eq 'shift') { $title.StartsWith('TVCHAT sent=0 ') } elseif ($kind -eq 'refocus') {
+                # E227: gui xong go tiep, chu dau tin sau tu viet hoa nhu sau moi lan Enter.
+                $title.StartsWith("TVCHAT sent=$count [" + (U 'ch\u00e0o b\u1ea1n/\u0110i h\u1ecdc') + '] ')
+            } elseif ($case -eq 'click') { $title.StartsWith("TVCHAT sent=$count [$text] ")
+            } else { $title.ToLowerInvariant().StartsWith("tvchat sent=$count [$text] ") }
             $line = if ($ok) { "PASS [$($b.Name)] CH-TSF $full" } else { "FAIL [$($b.Name)] CH-TSF $full" }
             if (-not $ok -and -not $reopened[$full] -and $title -like 'TVCHAT sent=0 * ready') {
                 # Trang chua nhan MOT su kien phim nao (ke ca chu): cua so chua co ban phim, chua thu duoc gi. Mo lai dung
@@ -1004,7 +1155,8 @@ if (-not $Hook -and -not $OnlyNotepadPP) {
                 [TvKeys]::Tap(0x0D); Start-Sleep -Milliseconds 800
                 Write-Host "CH-TSF $full Enter lan 2 :: $([TvKeys]::Title($win))"
             }
-            Get-Content $trace | Select-Object -Last 12 | Where-Object { $_ -match 'vk0D' } | Out-Host
+            if ($case -eq 'click' -or $kind -eq 'refocus') { Get-Content $trace | Select-Object -Last 45 | Where-Object { $_ -notmatch ' chr ' } | Out-Host }
+            else { Get-Content $trace | Select-Object -Last 12 | Where-Object { $_ -match 'vk0D' } | Out-Host }
             Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
             Start-Sleep -Milliseconds 500
         }
@@ -1197,6 +1349,28 @@ if ($Hook -and -not $OnlyNotepadPP) {
     for ($i = 0; $i -lt 20 -and $t -cne 'TVN[dduocj ]'; $i++) { Start-Sleep -Milliseconds 200; $t = [TvKeys]::Title($app.Main) }
     Record ($t -ceq 'TVN[dduocj ]') 'HK-08 o mat khau: phim di nguyen, khong dau' "title [$t]"
     Close-Editor $app
+
+    # --- [E235] HK-12 vua chuyen cua so da go NGAY: tu dau van co dau, o mat khau van di nguyen ---
+    $pw = Open-Editor 'password' ''
+    $app = Open-Editor '' ''
+    $raw = 0; $last = ''
+    for ($k = 1; $k -le 5; $k++) {
+        [TvKeys]::Clear($app.Edit)
+        Ensure-Focus $pw
+        [TvKeys]::Type('dduocj ')
+        Start-Sleep -Milliseconds 300
+        Ensure-Focus $app
+        [TvKeys]::Type('dduocj ')
+        $last = Poll-Text $app { param($t) $t -ceq (U '\u0111\u01b0\u1ee3c ') }
+        if ($last -cne (U '\u0111\u01b0\u1ee3c ')) { $raw++ }
+    }
+    Record ($raw -eq 0) 'HK-12 chuyen cua so roi go ngay: tu dau co dau (5 luot)' "$raw/5 luot sai, luot cuoi [$last]"
+    $t = [TvKeys]::Title($pw.Main)
+    Record ($t -ceq "TVN[$('dduocj ' * 5)]") 'HK-12 am: o mat khau go ngay van di nguyen (5 luot)' "title [$t]"
+    $native = @(Get-Content $hookDiag | Where-Object { $_ -match 'native gen=' })
+    Record (@($native -match 'sec=NonSecure').Count -ge 5 -and @($native -match 'sec=Secure').Count -ge 5) 'HK-12 doi chung: o Edit biet ngay, khong cho UI Automation' "$($native.Count) dong native"
+    Close-Editor $app
+    Close-Editor $pw
 
     # --- [E209] HK-11 Tro ly o che do hook: dung go thi hien bang goi y ---
     function Wait-Assist([bool]$want, [int]$ms) {

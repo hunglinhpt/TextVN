@@ -2595,3 +2595,14 @@
 {"agent":"claude-yemy5d","epoch":"1798081363","kind":"notify","msg":"v0.2.124 da phat hanh 2026-12-24 09:58 gio Ha Noi (tag tren 9fe4aa0f, 58 tep, them goi Linux RISC-V). Khoa phat hanh da nha.","to":"*","ts":"2026-12-24T03:02:43Z"}
 {"agent":"claude-yemy5d","branch":"claude/project-thread-yemy5d","epoch":"1798081363","kind":"branch-drop","msg":"xong 0.2.123, 0.2.124; xoa nhanh khi PR ghim ma kiem gop","ts":"2026-12-24T03:02:43Z"}
 {"agent":"claude-yemy5d","epoch":"1798092957","kind":"note","msg":"alloc E223","ts":"2026-12-24T06:15:57Z"}
+{"agent":"claude-yemy5d","epoch":"1798117674","kind":"rm-lock","msg":"phat hanh 0.2.125 (E223)","to":"*","ts":"2026-12-24T13:07:54Z"}
+{"agent":"claude-yemy5d","epoch":"1798119715","kind":"note","msg":"alloc E224","ts":"2026-12-24T13:41:55Z"}
+{"agent":"claude-yemy5d","epoch":"1798126092","kind":"note","msg":"alloc E225","ts":"2026-12-24T15:28:12Z"}
+{"agent":"claude-yemy5d","epoch":"1798126398","kind":"note","msg":"alloc E226","ts":"2026-12-24T15:33:18Z"}
+{"agent":"claude-yemy5d","epoch":"1798127247","kind":"note","msg":"alloc E227, E228","ts":"2026-12-24T15:47:27Z"}
+{"agent":"claude-yemy5d","epoch":"1798128673","kind":"note","msg":"alloc E229, E230","ts":"2026-12-24T16:11:13Z"}
+{"agent":"claude-yemy5d","epoch":"1798131939","kind":"note","ts":"2026-12-24T17:05:39Z"}
+{"agent":"claude-yemy5d","epoch":"1798132655","kind":"rm-lock","msg":"phat hanh 0.2.125 (E223..E232)","to":"*","ts":"2026-12-24T17:17:35Z"}
+{"agent":"claude-yemy5d","epoch":"1798135642","kind":"note","ts":"2026-12-24T18:07:22Z"}
+{"agent":"claude-yemy5d","epoch":"1798137356","kind":"note","ts":"2026-12-24T18:35:56Z"}
+{"agent":"claude-yemy5d","epoch":"1798139747","kind":"note","msg":"alloc E235 (#473): che do tuong thich, tu dau tien sau khi chuyen ung dung ra khong dau; sua trong PR 461","ts":"2026-12-24T19:15:47Z"}

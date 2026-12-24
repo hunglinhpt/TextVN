@@ -53,8 +53,12 @@ fn e129_moi_su_kien_session_dung_mot_dong_ho() {
             );
             if let Some(rest) = c.trim_start().strip_prefix("now_ms:") {
                 let v = rest.trim().trim_end_matches(',');
+                // `self.now_ms()` = chính `TsfShared::now_ms` (chỉ kiểu này trong tệp có hàm đó).
                 assert!(
-                    v == "shared.now_ms()" || v == "self.shared.now_ms()" || v == "0",
+                    v == "shared.now_ms()"
+                        || v == "self.shared.now_ms()"
+                        || v == "0"
+                        || (name == "edit_session.rs" && v == "self.now_ms()"),
                     "{name}:{} — `now_ms` của sự kiện session phải từ `TsfShared::now_ms()` (E129): {v}",
                     i + 1
                 );

@@ -145,6 +145,18 @@ pub struct TsfShared {
     pub field_cache: Cell<Option<(usize, isize, bool, bool)>>,
     /// E176: cache `estimate_font_px` theo `(focus_hwnd, caret_h)` tránh `GetTextExt`+`GetText(8)` lặp lại.
     pub font_px_cache: Cell<Option<(isize, i32, i32)>>,
+    /// E227: ô (`ITfDocumentMgr`, chỉ so địa chỉ) nơi vừa bấm Enter; 0 = chưa có.
+    pub enter_doc: Cell<usize>,
+    /// E227: cửa sổ và lúc bấm Enter đó (Firefox tạo `ITfDocumentMgr` mới mỗi lần con trỏ vào ô).
+    pub enter_at: Cell<(isize, u64)>,
+    /// E232: ô vừa bấm Enter, để giao phím gõ lúc ô đó tạm bỏ con trỏ.
+    pub enter_ctx: RefCell<Option<ITfContext>>,
+    /// E232: `ITfDocumentMgr` đang giữ con trỏ (0 = không ô nào); `None` = chưa biết.
+    pub focus_doc: Cell<Option<usize>>,
+    /// E231: ô `Edit` và vị trí con trỏ lúc mở từ đang soạn (`click_away.rs`).
+    pub edit_anchor: Cell<Option<crate::click_away::Anchor>>,
+    pub click_watch: Cell<Option<textvn_win_ui::sys::ClickWatch>>,
+    pub caret_watch: RefCell<Option<crate::click_away::CaretWatch>>,
 }
 
 #[cfg(windows)]
@@ -178,6 +190,13 @@ impl TsfShared {
             drive_assist: RefCell::new(None),
             field_cache: Cell::new(None),
             font_px_cache: Cell::new(None),
+            enter_doc: Cell::new(0),
+            enter_at: Cell::new((0, 0)),
+            enter_ctx: RefCell::new(None),
+            focus_doc: Cell::new(None),
+            edit_anchor: Cell::new(None),
+            click_watch: Cell::new(None),
+            caret_watch: RefCell::new(None),
         }
     }
 
@@ -280,6 +299,68 @@ impl TsfShared {
                 &mut d.cmds,
             );
         }
+    }
+
+    /// E227: con trỏ vừa vào ô `doc`. Đúng ô vừa bấm Enter và không phải do bấm chuột ⇒ báo session để giữ mốc đầu
+    /// dòng (Zalo bỏ rồi trả con trỏ cho ô soạn sau mỗi tin). Gọi SAU `reset_engine` của lần đổi ô.
+    pub fn note_focus_return(&self, doc: usize) {
+        if doc == 0 || textvn_win_ui::sys::mouse_down() {
+            return;
+        }
+        if doc != self.enter_doc.get() && !self.firefox_refocus() {
+            return;
+        }
+        if let Ok(mut guard) = self.drive.try_borrow_mut() {
+            let d = &mut *guard;
+            d.session.event_into(
+                textvn_session::SessionEvent::Reset {
+                    kind: textvn_session::ResetKind::FocusReturn,
+                    now_ms: self.now_ms(),
+                },
+                &mut d.cmds,
+            );
+        }
+        crate::trace::event(self.tid, format_args!("focus back to enter field"));
+    }
+
+    /// E232: ô vừa bấm Enter đã đóng, hoặc bộ gõ sắp tắt ⇒ không giữ tham chiếu tới ô đó.
+    pub fn forget_enter(&self) {
+        let old = self
+            .enter_ctx
+            .try_borrow_mut()
+            .ok()
+            .and_then(|mut c| c.take());
+        drop(old);
+    }
+
+    /// Phím đang xử lý là Enter trong một ô nhập chữ được phép gõ.
+    pub fn enter_just_now(&self) -> bool {
+        let (hwnd, at) = self.enter_at.get();
+        hwnd != 0 && self.now_ms().saturating_sub(at) < 50
+    }
+
+    /// E227: Firefox dựng `ITfDocumentMgr` mới mỗi lần con trỏ vào ô nên không so địa chỉ được. Coi là quay về ô cũ khi
+    /// vẫn cửa sổ đó và chỉ vừa bấm Enter; quá mốc này có thể là người dùng đã sang ô khác.
+    fn firefox_refocus(&self) -> bool {
+        const FIREFOX_REFOCUS_MS: u64 = 300; // hygiene-session: os (nhip Firefox bo roi tra con tro)
+        let (hwnd, at) = self.enter_at.get();
+        // SAFETY: chỉ đọc HWND đang giữ bàn phím của luồng này.
+        let now = unsafe { GetFocus() };
+        hwnd != 0
+            && hwnd == now.0 as isize
+            && self.now_ms().saturating_sub(at) <= FIREFOX_REFOCUS_MS
+            && crate::replay::is_firefox(now)
+    }
+
+    /// E231: rời ô nhập ⇒ thôi nghe con trỏ của ô đó.
+    pub fn leave_edit(&self) {
+        self.edit_anchor.set(None);
+        let watch = self
+            .caret_watch
+            .try_borrow_mut()
+            .ok()
+            .and_then(|mut w| w.take());
+        drop(watch);
     }
 
     /// Đồng hồ DUY NHẤT của sự kiện session (phím xuống/nhả, timer, hành động Trợ lý): mili-giây đơn điệu
@@ -2048,6 +2129,56 @@ impl DriveKeySession {
             if drive.session.vi_on() != vi_on {
                 drive.session.set_vi_on(vi_on);
             }
+            if self.vk == crate::compose::vk::RETURN {
+                // SAFETY: chỉ lấy địa chỉ của document manager để so ở `OnSetFocus`.
+                let doc = unsafe { self.ctx.GetDocumentMgr() };
+                shared.enter_doc.set(doc.map_or(0, |d| d.as_raw() as usize));
+                if allowed && !terminal {
+                    shared.enter_at.set((focus_hwnd, shared.now_ms()));
+                    if let Ok(mut c) = shared.enter_ctx.try_borrow_mut() {
+                        *c = Some(self.ctx.clone());
+                    }
+                }
+            }
+            // E229: bảng `:` đã đóng mà session chưa biết (bấm chuột ra ngoài, phần mềm khác chiếm màn hình, ứng dụng
+            // không cho biết con trỏ ở đâu) ⇒ Enter phải tới ứng dụng, không chọn emoji người dùng không nhìn thấy.
+            if drive.session.inline_emoji_open() && !shared.emoji_inline.is_visible() {
+                drive.session.inline_emoji_lost();
+                crate::trace::event(shared.tid, format_args!("emoji list gone"));
+            }
+            // E227: người dùng vừa dừng tay, có thể đã bấm chuột sang chỗ khác trong cùng ô.
+            let now_ms = shared.now_ms();
+            if allowed
+                && !terminal
+                && comp.is_none()
+                && drive.session.wants_context_check(self.vk, now_ms)
+            {
+                if let Some((before, text_after)) = context_around_caret(&self.ctx, ec, &sel) {
+                    let had = drive
+                        .session
+                        .host()
+                        .is_some_and(|h| h.engine().has_context());
+                    drive.session.event_into(
+                        textvn_session::SessionEvent::ContextCheck {
+                            before: &before,
+                            text_after,
+                        },
+                        &mut drive.cmds,
+                    );
+                    drive.cmds.clear();
+                    if had
+                        && drive
+                            .session
+                            .host()
+                            .is_some_and(|h| !h.engine().has_context())
+                    {
+                        // Lệnh ẩn của lượt quên câu đã bỏ ở trên: tự ẩn chữ mờ và bảng gợi ý của câu cũ.
+                        shared.ghost.hide();
+                        shared.emoji_inline.hide();
+                        crate::trace::event(shared.tid, format_args!("caret moved while idle"));
+                    }
+                }
+            }
             drive.session.set_key_context(textvn_session::KeyContext {
                 secure: !allowed,
                 role: if terminal {
@@ -2183,6 +2314,26 @@ fn drive_text_before(ec: u32, sel: &ITfRange, max: usize) -> Option<String> {
         r.GetText(ec, 0, &mut buf[..cap], &mut fetched).ok()?;
         String::from_utf16(&buf[..(fetched as usize).min(cap)]).ok()
     }
+}
+
+/// E227: (32 ký tự trước con trỏ, sau con trỏ còn chữ) khi KHÔNG đang soạn. `None` = ứng dụng không cho đọc.
+#[cfg(windows)]
+fn context_around_caret(ctx: &ITfContext, ec: u32, sel: &ITfRange) -> Option<(String, bool)> {
+    const N: usize = 32;
+    if crate::cuas::is_transitory(ctx) {
+        // Đọc thẳng từ control nên rỗng nghĩa là con trỏ ở đầu thật.
+        let before = String::from_utf16_lossy(&crate::cuas::committed_before(ctx, N)?);
+        return Some((before, true));
+    }
+    let before = drive_text_before(ec, sel, N)?;
+    // SAFETY: trong DoEditSession với `ec` hợp lệ; chỉ dò trên bản sao của range.
+    let text_after = unsafe {
+        let next = sel.Clone().ok()?;
+        next.Collapse(ec, TF_ANCHOR_END).ok()?;
+        let mut shifted = 0i32;
+        next.ShiftEnd(ec, 1, &mut shifted, std::ptr::null()).is_ok() && shifted > 0
+    };
+    Some((before, text_after))
 }
 
 /// Đưa chữ trước caret cho session (trước phím / timer).
@@ -2724,6 +2875,7 @@ fn apply_plan_inner(
                     let sink: ITfCompositionSink = CompSink::new(Rc::downgrade(shared)).into();
                     let start = sel.Clone()?;
                     *comp = Some(ctxcomp.StartComposition(ec, &start, &sink)?);
+                    crate::click_away::note_start(shared, ctx);
                 }
                 if let Some(c) = comp.as_ref() {
                     let range = c.GetRange()?;

@@ -759,6 +759,9 @@ pub(crate) mod win {
         wparam: WPARAM,
         lparam: LPARAM,
     ) -> LRESULT {
+        if textvn_win_ui::sys::keep_unminimized(hwnd, msg, wparam) {
+            return LRESULT(0);
+        }
         match msg {
             WM_NCCREATE => {
                 let cs = lparam.0 as *const CREATESTRUCTW;

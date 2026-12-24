@@ -21,13 +21,47 @@ releases 0.2.96 and older keep their original technical format.*
 
 ## [Unreleased]
 
+## [0.2.125] — 2026-12-25
+
+Windows: lần đầu mở Bảng Emoji hoặc danh sách gợi ý khi gõ `:` trong ứng dụng 32-bit, bảng hiện ngay và ứng dụng không còn đứng hình 0,5 đến 1,7 giây; cài im lặng cho cả máy xong là gõ được TextVN; trong ô chat trên Edge, Chrome, gõ tiếp ngay sau Enter không mất chữ đầu. Cả ba hệ điều hành: bấm chuột sang chỗ khác rồi gõ thì không còn dùng câu cũ.
+
 ### Sửa lỗi
 
 - Windows: lần đầu mở **Bảng Emoji** (Ctrl+Alt+E) hoặc danh sách gợi ý khi gõ `:` trong ứng dụng 32-bit không còn làm ứng dụng đứng hình. Trước đây phải chờ khoảng 0,5 đến 1,7 giây; nay bảng hiện ngay với các ô trống rồi emoji hiện dần. (E223, #458)
+- Windows: cài im lặng bản cho cả máy (`TextVN-setup-…-machine.exe /VERYSILENT`) nay đăng ký bộ gõ với Windows ngay khi cài. Trước đây trên Windows 11 mới, cài xong có thể không chuyển được sang TextVN và gõ ra chữ không dấu, hay gặp ở tài khoản không có quyền quản trị hoặc máy vừa gỡ bản cũ. Cài bằng cách bấm đúp không bị lỗi này. (E225, #463)
+- Windows: bảng Trợ lý, chữ gợi ý mờ và Bảng Emoji tự trở lại khi bị phần mềm khác thu nhỏ. Trước đây chỉ còn một vệt nhỏ ghi "TextVN" ở góc màn hình, và ứng dụng đó không hiện bảng nữa cho tới khi mở lại. (E226, #464)
+- Windows: trong Zalo và các ứng dụng chat làm tương tự (cả trên Edge, Chrome, Firefox), gửi tin xong gõ tiếp thì chữ đầu tin nhắn mới tự viết hoa như ở Teams. (E227, #465)
+- Windows, macOS và Linux: gõ xong một câu, bấm chuột sang chỗ khác trong cùng ô rồi gõ tiếp thì bộ gõ không còn dùng câu cũ. Ví dụ gõ `xong. `, bấm về đầu dòng, gõ `an` thì ra `an`, không ra `An`; chữ gợi ý và Tab cũng theo đúng chỗ mới. (E227, #465)
+- Windows: bảng Trợ lý, chữ gợi ý mờ và danh sách emoji khi gõ `:` đóng lại khi bạn bấm chuột sang chỗ khác. Trước đây bảng Trợ lý có lúc không đóng, còn chữ mờ và danh sách emoji nằm lại cho tới phím kế tiếp. (E229, #467)
+- Windows: trong ô nhập kiểu cũ (Notepad cũ, nhiều phần mềm kế toán, kho), bấm chuột sang chỗ khác khi chữ cuối còn đang gõ dở thì chữ đó ở lại chỗ cũ. Trước đây chữ chạy theo con trỏ: gõ `tooi ddi hocj`, bấm về đầu dòng rồi gõ `an` thì ra `hocjan tôi đi`. (E231, #469)
+- Windows: trong Zalo Web và các ô chat tương tự trên Edge, Chrome, gõ tiếp thật nhanh ngay sau Enter thì chữ đầu tin mới không còn bị mất hoặc lặp, và Enter vẫn gửi được. Trước đây ô chat có lúc kẹt, bấm Enter mãi không gửi. (E232, #470)
+- Linux và macOS: trong Zalo Web và các ô chat tương tự, gửi tin xong gõ tiếp thì chữ đầu tin mới tự viết hoa. Ví dụ gõ `chaof banj`, Enter, `ddi hocj` thì tin sau là `Đi học`. (E233, #471)
+- Windows: khi Firefox đang chậm, gõ xong chữ cuối rồi bấm Enter thì chỉ xuống một dòng hoặc gửi một tin. Trước đây ở một số trình soạn thảo trên web, một lần bấm có lúc xuống hai dòng hoặc gửi thêm một tin rỗng. (E234, #472)
+- Windows, máy không có quyền quản trị (chế độ tương thích): vừa mở hoặc vừa chuyển sang ứng dụng khác rồi gõ ngay thì từ đầu tiên có dấu ngay. Trước đây gõ `dduocj` có lúc ra nguyên `dduocj` thay vì `được`. Áp dụng cho ô nhập chuẩn của Windows như Notepad cũ và nhiều phần mềm kế toán, kho; trình duyệt và Word vẫn có thể cần một thoáng để TextVN chắc chắn đó không phải ô mật khẩu. (E235, #473)
+- Cài đặt không còn tự về mặc định khi phần mềm diệt virus hoặc sao lưu đang giữ tệp cấu hình đúng lúc TextVN lưu. TextVN đọc lại vài lần; nếu vẫn chưa đọc được thì báo chưa lưu được và để nguyên kiểu gõ, gõ tắt, từ đã học. (E230, #468)
+
+Chất lượng: tiết kiệm 12,5 % số phím, 40,1 % chữ mờ đúng, Trợ lý phát hiện 98,0 % lỗi mẫu và 0 báo nhầm — không chỉ số nào tụt.
+
+**English**
+
+Windows: the first time you open the Emoji panel, or the list shown when you type `:`, in a 32-bit app, it appears at once and the app no longer freezes for 0.5 to 1.7 seconds; TextVN now works right after a silent machine-wide install; in chat boxes in Edge and Chrome, typing on right after Enter keeps your first letters. On all three systems, clicking elsewhere and typing no longer uses the old sentence.
 
 ### Fixed
 
 - Windows: the first time you open the **Emoji panel** (Ctrl+Alt+E), or the list shown when you type `:`, a 32-bit app no longer freezes. It used to take about 0.5 to 1.7 seconds; now the panel appears at once with empty cells and the emoji fill in. (E223, #458)
+- Windows: a silent machine-wide install (`TextVN-setup-…-machine.exe /VERYSILENT`) now registers the input method with Windows during setup. Before, on recent Windows 11, you could be unable to switch to TextVN afterwards and typing gave text without diacritics, mostly on accounts without admin rights or PCs where an older version had just been removed. Installing by double-clicking was not affected. (E225, #463)
+- Windows: the Assistant panel, the ghost text and the Emoji panel now come back when another program minimizes them. Before, only a small strip reading "TextVN" was left in the corner of the screen, and that app showed no panel until you reopened it. (E226, #464)
+- Windows: in Zalo and chat apps that behave the same way (also in Edge, Chrome and Firefox), the first letter of your next message is capitalized after you send one, as in Teams. (E227, #465)
+- Windows, macOS and Linux: when you finish a sentence, click elsewhere in the same box and type, TextVN no longer uses the old sentence. For example, type `xong. `, click at the start of the line and type `an`: you get `an`, not `An`; ghost text and Tab follow the new position too. (E227, #465)
+- Windows: the Assistant panel, the ghost text and the emoji list shown after `:` close when you click somewhere else. Until now the Assistant panel sometimes stayed open, and the other two stayed until your next key press. (E229, #467)
+- Windows: in classic text boxes (the old Notepad, many accounting and stock programs), if you click elsewhere while the last word is still being typed, that word stays where it was. Before, it followed the caret: type `tooi ddi hocj`, click at the start of the line and type `an`, and you got `hocjan tôi đi`. (E231, #469)
+- Windows: in Zalo Web and similar chat boxes in Edge and Chrome, typing on very quickly right after Enter no longer loses or doubles the first letters of the next message, and Enter still sends. Before, the chat box could get stuck and Enter would not send at all. (E232, #470)
+- Linux and macOS: in Zalo Web and similar chat boxes, the first letter of your next message is capitalized after you send one. For example, type `chaof banj`, press Enter, type `ddi hocj`: the second message is `Đi học`. (E233, #471)
+- Windows: when Firefox is running slowly, pressing Enter right after the last letter adds one line or sends one message. Before, in some web editors one press could add two lines or send an extra empty message. (E234, #472)
+- Windows, computers without administrator rights (compatibility mode): when you open or switch to another program and type right away, the first word gets its accents. Before, typing `dduocj` sometimes stayed `dduocj` instead of becoming `được`. This covers standard Windows text boxes such as the old Notepad and many accounting and stock programs; browsers and Word may still need a moment while TextVN makes sure the box is not a password box. (E235, #473)
+- Your settings no longer fall back to the defaults when antivirus or backup software is holding the settings file at the moment TextVN saves. TextVN reads it again a few times; if that still fails, it tells you the change was not saved and leaves your typing method, shortcuts and learned words as they were. (E230, #468)
+
+Quality: 12.5% of keystrokes saved, 40.1% of ghost text correct, the Assistant catches 98.0% of sample mistakes with 0 false alarms — no KPI regressed.
 
 ## [0.2.124] — 2026-12-24
 
@@ -5857,7 +5891,8 @@ git tag -a v0.1.0 -m "Release 0.1.0"
 git push origin v0.1.0
 ```
 
-[Unreleased]: https://github.com/hunglinhpt/TextVN/compare/v0.2.124...HEAD
+[Unreleased]: https://github.com/hunglinhpt/TextVN/compare/v0.2.125...HEAD
+[0.2.125]: https://github.com/hunglinhpt/TextVN/compare/v0.2.124...v0.2.125
 [0.2.124]: https://github.com/hunglinhpt/TextVN/compare/v0.2.123...v0.2.124
 [0.2.123]: https://github.com/hunglinhpt/TextVN/compare/v0.2.122...v0.2.123
 [0.2.122]: https://github.com/hunglinhpt/TextVN/compare/v0.2.121...v0.2.122

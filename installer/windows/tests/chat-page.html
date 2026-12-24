@@ -8,7 +8,7 @@
 const box = document.getElementById('box');
 let sent = [], log = [], endAt = 0;
 function show() {
-  document.title = 'TVCHAT sent=' + sent.length + ' [' + sent.join('/') + '] box=[' + box.innerText.trim() + '] ' + log.slice(-14).join(' ');
+  document.title = 'TVCHAT sent=' + sent.length + ' [' + sent.join('/') + '] box=[' + box.innerText.trim() + '] ' + log.slice(location.hash === '#refocus' ? -60 : -14).join(' ');
 }
 box.addEventListener('compositionstart', () => { log.push('cs'); show(); });
 box.addEventListener('compositionend', () => { endAt = performance.now(); log.push('ce'); show(); });
@@ -21,10 +21,18 @@ for (const type of ['keydown', 'keyup']) box.addEventListener(type, e => {
     e.preventDefault();
     sent.push(box.innerText.trim());
     box.innerHTML = '';
+    // E227: app chat như Zalo bỏ focus ô soạn rồi trả lại ngay sau khi gửi.
+    if (location.hash === '#refocus') { box.blur(); setTimeout(() => box.focus(), 30); }
   }
   setTimeout(show, 0);
 });
-box.addEventListener('input', show);
+box.addEventListener('input', e => {
+  if (location.hash === '#refocus') log.push('i' + box.innerText.trim().length + (e.isComposing ? 'c' : ''));
+  show();
+});
+// Phím tới lúc ô chat không giữ con trỏ (X): trình duyệt bỏ, với bàn phím nào cũng vậy.
+if (location.hash === '#refocus') document.addEventListener('keydown', e => { if (document.activeElement !== box) { log.push('X' + e.keyCode); show(); } }, true);
+if (location.hash === '#refocus') for (const type of ['focus', 'blur']) box.addEventListener(type, () => { log.push(type[0].toUpperCase()); show(); });
 window.addEventListener('focus', () => box.focus());
 box.focus();
 show();

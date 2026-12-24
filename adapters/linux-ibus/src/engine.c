@@ -834,7 +834,7 @@ static void drive_focus(TextVNIbusEngine *self) {
     }
     uint32_t role = self->terminal ? IME_FIELD_TERMINAL : IME_FIELD_BODY;
     (void)lc_drive_focus_in(&self->drive, "", self->secure ? 1 : 0, self->terminal ? 1 : 0, role,
-                            IME_CAP_PREEDIT | IME_CAP_SELECTION, drive_ops(self));
+                            IME_CAP_PREEDIT | IME_CAP_SELECTION, drive_now_ms(), drive_ops(self));
 }
 
 /* Chốt từ session đang soạn (trước nhánh riêng adapter: Emoji, chuyển mã). */
@@ -991,7 +991,7 @@ static void drive_set_surrounding(TextVNIbusEngine *self, IBusText *text, guint 
     if (!self->drive.session) return;
     const gchar *str = text ? ibus_text_get_text(text) : NULL;
     if (!str) {
-        lc_drive_client_surrounding(&self->drive, NULL, 0);
+        lc_drive_client_surrounding(&self->drive, NULL, 0, 0);
         return;
     }
     const gchar *p = str;
@@ -1001,10 +1001,10 @@ static void drive_set_surrounding(TextVNIbusEngine *self, IBusText *text, guint 
         i++;
     }
     if (i != cursor_pos) {
-        lc_drive_client_surrounding(&self->drive, NULL, 0); /* caret ngoài text ⇒ không biết */
+        lc_drive_client_surrounding(&self->drive, NULL, 0, 0); /* caret ngoài text ⇒ không biết */
         return;
     }
-    lc_drive_client_surrounding(&self->drive, str, (size_t)(p - str));
+    lc_drive_client_surrounding(&self->drive, str, (size_t)(p - str), *p != '\0');
 }
 
 /* ---- IBusEngine vfuncs ---- */
@@ -1067,7 +1067,7 @@ static void engine_focus_out(IBusEngine *engine) {
         self->drive_drop_commit = FALSE;
         self->drive_preedit = FALSE;
         drive_cancel_all_timers(self);
-        lc_drive_client_surrounding(&self->drive, NULL, 0);
+        lc_drive_client_surrounding(&self->drive, NULL, 0, 0);
     }
     forget_word(self);
     lc_drive_style_persist(&self->drive); /* G19: hồ sơ học nằm ở engine của session (SF-15c) */

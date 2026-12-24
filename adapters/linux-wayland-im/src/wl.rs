@@ -79,6 +79,8 @@ struct State {
     pending: Pending,
     active: bool,
     session: Option<Session>,
+    /// E233: mốc Enter của session vừa đóng — ô chat bỏ rồi trả con trỏ ngay sau khi gửi tin.
+    enter_mark: textvn_session::reset::ResetTracker,
     applier: Applier,
     /// SEL-4b: surrounding text đầy đủ gần nhất (chữ, caret, anchor — byte) cho `Ctrl+Shift+F7`. Chỉ trong RAM (G8).
     surrounding: Option<(String, u32, u32)>,
@@ -361,11 +363,13 @@ impl State {
                 let secure = matches!(p.purpose, Some(PURPOSE_PASSWORD | PURPOSE_PIN));
                 self.secure = secure;
                 self.surrounding = None;
+                s.restore_enter_mark(self.enter_mark);
                 let _ = s.event(SessionEvent::FocusIn {
                     app_id: "",
                     field_role: 0,
                     secure,
                     terminal: false,
+                    now_ms: self.now_ms(),
                 });
                 self.session = Some(s);
                 // WL-2: session mới ⇒ theo khay ngay (state.json mới nhất + trạng thái IPC đã biết).
@@ -377,7 +381,9 @@ impl State {
             } else if !active && self.active {
                 self.feed(SessionEvent::FocusOut, None);
                 self.active = false;
-                self.session = None;
+                if let Some(s) = self.session.take() {
+                    self.enter_mark = s.enter_mark();
+                }
                 self.surrounding = None;
                 self.secure = false;
                 self.timers.clear();
@@ -562,6 +568,7 @@ pub fn run() -> Result<(), String> {
         pending: Pending::default(),
         active: false,
         session: None,
+        enter_mark: textvn_session::reset::ResetTracker::new(),
         applier: Applier::new(),
         surrounding: None,
         secure: false,

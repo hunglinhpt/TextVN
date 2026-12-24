@@ -198,6 +198,8 @@ impl Tip_Impl {
         if let Some(shared) = &inner.shared {
             // B2: không bỏ lại chữ đang soạn khi người dùng đổi bộ gõ.
             end_composition(shared, None);
+            shared.leave_edit();
+            shared.forget_enter();
             shared.reset_engine();
         }
         // SAFETY: gỡ đúng các sink/hotkey đã đăng ký trong ActivateEx.
@@ -244,7 +246,7 @@ impl Tip_Impl {
         let mut thread = ThreadState::new(exe_name.clone(), textvn_strategy::IME_CAP_PREEDIT)
             .map_err(|e| Error::from_hresult(HRESULT(e)))?;
         // Config của người dùng có hiệu lực ngay cả khi tray chưa chạy.
-        let _ = thread.reload_config_from_file();
+        let config_loaded = thread.reload_config_from_file().is_ok();
 
         let ipc = IpcClient::global(&exe_name);
         let shared = Rc::new(TsfShared::new(tid, ipc, thread));
@@ -271,7 +273,12 @@ impl Tip_Impl {
                 })
             }));
         }
-        shared.config_seen.set(ipc.config_version());
+        // E230: đọc hụt (tệp đang bị giữ) ⇒ để 0, `sync_config` đọc lại ở phím đầu tiên.
+        shared.config_seen.set(if config_loaded {
+            ipc.config_version()
+        } else {
+            0
+        });
 
         let sink: ITfKeyEventSink = KeySink::new(shared.clone()).into();
         // SAFETY: keymgr là ITfKeystrokeMgr hợp lệ của thread hiện tại.
@@ -333,13 +340,22 @@ impl ITfThreadMgrEventSink_Impl for Tip_Impl {
         Ok(())
     }
 
-    fn OnUninitDocumentMgr(&self, _pdim: Ref<'_, ITfDocumentMgr>) -> Result<()> {
-        Ok(())
+    fn OnUninitDocumentMgr(&self, pdim: Ref<'_, ITfDocumentMgr>) -> Result<()> {
+        // E232: ô vừa bấm Enter sắp đóng ⇒ nhả tham chiếu, và không nhận nhầm ô mới cấp ở cùng địa chỉ.
+        run_guarded("OnUninitDocumentMgr", || {
+            if let (Some(shared), Ok(doc)) = (self.shared(), pdim.ok()) {
+                if shared.enter_doc.get() == doc.as_raw() as usize {
+                    shared.enter_doc.set(0);
+                    shared.forget_enter();
+                }
+            }
+            Ok(())
+        })
     }
 
     fn OnSetFocus(
         &self,
-        _pdimnew: Ref<'_, ITfDocumentMgr>,
+        pdimnew: Ref<'_, ITfDocumentMgr>,
         _pdimprev: Ref<'_, ITfDocumentMgr>,
     ) -> Result<()> {
         // A10: callback này chạy trong message loop của host — panic = abort host.
@@ -349,8 +365,12 @@ impl ITfThreadMgrEventSink_Impl for Tip_Impl {
             if let Some(shared) = self.shared() {
                 crate::selection_check::cancel_pending();
                 end_composition(&shared, None);
+                shared.leave_edit();
                 shared.dead_key_armed.set(false);
                 shared.reset_engine();
+                let doc = pdimnew.ok().map_or(0, |d| d.as_raw() as usize);
+                shared.focus_doc.set(Some(doc));
+                shared.note_focus_return(doc);
                 shared.pending_eaten_vk.set(None);
                 shared.deferred_replay.set(None);
             }
