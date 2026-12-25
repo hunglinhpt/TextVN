@@ -436,9 +436,15 @@ int main(void) {
 
     ibus_input_context_set_capabilities(ic, IBUS_CAP_PREEDIT_TEXT | IBUS_CAP_FOCUS | IBUS_CAP_SURROUNDING_TEXT);
     pump();
-    ok &= check_late_reset(ic, "E238 reset muộn sau dấu cách", "ddi ", "đi", "hocj ", "đi học ");
+    /* Phiên Wayland: compositor tự chốt chữ đang soạn khi reset nên bộ gõ phải quên từ, giữ lại là lặp chữ. Client giả ở
+     * đây không chốt thay, vì vậy chữ đầu không hiện ra. */
+    const char *wl_display = g_getenv("WAYLAND_DISPLAY");
+    const gboolean wayland = (wl_display && *wl_display) || g_strcmp0(g_getenv("XDG_SESSION_TYPE"), "wayland") == 0;
+    ok &= check_late_reset(ic, wayland ? "E238 Wayland, reset sau dấu cách" : "E238 reset muộn sau dấu cách", "ddi ", "đi",
+                           "hocj ", wayland ? "đi ọc " : "đi học ");
     clear(ic);
-    ok &= check_late_reset(ic, "E238 reset muộn sau Enter", "chaof \n", "chào ", "ddi ", "chào \nĐi ");
+    ok &= check_late_reset(ic, wayland ? "E238 Wayland, reset sau Enter" : "E238 reset muộn sau Enter", "chaof \n",
+                           "chào ", "ddi ", wayland ? "chào \ndi " : "chào \nĐi ");
     clear(ic);
     /* N: ứng dụng đã theo kịp ⇒ reset thật (bấm chuột), từ cũ không được dính vào chữ gõ tiếp. */
     ok &= check_late_reset(ic, "E238 reset thật vẫn quên từ", "ddi ", "đi ", "hocj ", "đi ọc ");

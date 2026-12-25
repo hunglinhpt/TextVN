@@ -18,7 +18,7 @@ bất đồng bộ. (5) Bài gõ thật không điều khiển được lúc nà
 | Reset thật (bấm chuột) bị coi là muộn | từ cũ theo con trỏ sang chỗ mới | 7 | 2 | 2 | 28 | chỉ giữ khi ứng dụng chưa xác nhận phần vừa gửi, tối đa 1 giây; ca âm trong `e2e_ibus` |
 | Ứng dụng báo chữ quanh con trỏ sai hoặc cũ | giữ hoặc quên nhầm | 5 | 3 | 2 | 30 | chỉ chữ khớp hẳn mới tính là đã theo kịp |
 | Ứng dụng không báo chữ quanh con trỏ | không biết nhanh hay chậm | 5 | 3 | 2 | 30 | giữ cách cũ, không đoán |
-| Wayland: compositor đã chốt chữ mà bộ gõ còn giữ | lặp chữ | 7 | 1 | 1 | 7 | Wayland không dùng luật này (`lc_toolkit_reset_kind`) |
+| Wayland: compositor đã chốt chữ mà bộ gõ còn giữ | lặp chữ | 7 | 1 | 1 | 7 | Wayland không dùng luật này (`lc_toolkit_reset_kind`); `e2e_ibus` kiểm cả hai loại phiên |
 | Bộ gõ đứng trên 60 ms đúng lúc bấm Enter | chữ đầu tin sau nhập vào tin trước | 5 | 1 | 5 | 25 | chưa chặn: thứ tự phím do GTK quyết; không mất chữ |
 
 **DRBFM.** Thêm một kiểu reset vào ABI (`IME_SRESET_TOOLKIT_UNSEEN = 4`), không đổi cấu trúc và không đổi kiểu cũ; Windows
