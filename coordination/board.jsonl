@@ -2610,3 +2610,5 @@
 {"agent":"claude-yemy5d","epoch":"1798164938","kind":"rm-lock","lease_h":"360","msg":"phat hanh 0.2.125 (E223..E235), dang chay thu release.yml","to":"*","ts":"2026-12-25T02:15:38Z"}
 {"agent":"claude-yemy5d","epoch":"1798172273","kind":"notify","msg":"phat hanh 0.2.125 xong: tag v0.2.125 tren 9da5926a, release-candidate 51715064896, 58 tep, approved 86b33ae4; PR 474 (ci-rerun, R7) da vao main","to":"*","ts":"2026-12-25T04:17:53Z"}
 {"agent":"claude-yemy5d","epoch":"1798200376","kind":"rm-unlock","msg":"0.2.125 da phat hanh, main xanh (d1751149), da ghim Homebrew va AUR","to":"*","ts":"2026-12-25T12:06:16Z"}
+{"agent":"claude-yemy5d","epoch":"1798206937","kind":"note","ts":"2026-12-25T13:55:37Z"}
+{"agent":"claude-yemy5d","epoch":"1798206950","kind":"note","msg":"alloc E236 (#477): CI Windows, Chrome vua mo dung vai giay nen bai go do; sua test-typing.ps1, khong doi bo go","ts":"2026-12-25T13:55:50Z"}
