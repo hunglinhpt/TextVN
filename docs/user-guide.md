@@ -1,8 +1,9 @@
 # Hướng dẫn sử dụng TextVN
 
-Tài liệu này hướng dẫn cài TextVN, bật bộ gõ và dùng từng tính năng. Windows, macOS và Linux dùng
-chung một lõi gõ và cùng bộ tuỳ chọn, nên phần lớn hướng dẫn giống nhau trên cả ba hệ điều hành. Chỗ
-nào khác nhau đều được ghi rõ.
+Tài liệu này hướng dẫn cài TextVN, bật bộ gõ và dùng từng tính năng trên Windows, macOS và Linux. Cách
+gõ và tuỳ chọn giống nhau trên cả ba hệ điều hành. Chỗ nào khác nhau đều được ghi rõ.
+
+Mới dùng lần đầu? Bạn chỉ cần đọc mục 1 (phần của hệ điều hành bạn dùng), mục 2 và mục 3.
 
 Gặp lỗi khó? Xem thêm [Khắc phục sự cố](TROUBLESHOOTING.md).
 
@@ -303,7 +304,8 @@ Sau khi cập nhật, các ứng dụng đang mở vẫn dùng bản cũ cho t�
 ## 2. Bật và tắt tiếng Việt
 
 - Nhấn rồi nhả **Ctrl + Shift** (không kèm phím nào khác), giống UniKey. Hoặc nhấn **Ctrl + Shift + Space**.
-- Hoặc bấm biểu tượng TextVN trên khay hệ thống (Windows), thanh menu (macOS), vùng trạng thái (Linux).
+- Hoặc bấm một lần vào biểu tượng TextVN trên khay hệ thống (Windows), hoặc chọn mục bật/tắt trong menu
+  TextVN trên thanh menu (macOS) hay vùng trạng thái (Linux).
 - Biểu tượng hiện **V** khi đang gõ tiếng Việt, **E** khi đang gõ tiếng Anh. Trạng thái được nhớ qua các
   lần khởi động.
 
@@ -376,7 +378,8 @@ Bạn không cần tắt tiếng Việt mỗi lần gõ một từ tiếng Anh.
 
 Mở Bảng điều khiển:
 
-- **Windows:** bấm biểu tượng TextVN trên khay hệ thống (hoặc chuột phải → *Cài đặt...*).
+- **Windows:** nhấn đúp biểu tượng TextVN trên khay hệ thống, hoặc chuột phải → *Cài đặt...*. Nhấn một lần
+  là bật/tắt tiếng Việt.
 - **macOS:** thanh menu TextVN → **Cài đặt...** (⌘,).
 - **Linux:** chạy `textvn-settings`, mở *TextVN* trong menu ứng dụng, hoặc chọn **Cài đặt TextVN…** trong
   menu IBus/Fcitx5.
@@ -536,8 +539,7 @@ kèm nhắc Ctrl+Z, tối đa một lần mỗi phút.
   dùng phím tắt Ctrl + Shift + F7 ở trên.
 
 Chỉ các sửa chắc chắn được áp. Nếu vùng bôi đen bị thay đổi trong lúc kiểm tra, TextVN huỷ và báo
-"Vùng chọn đã thay đổi — đã huỷ để an toàn", để không ghi đè nhầm. Số lỗi đã sửa được cộng vào dòng
-Dream RSI.
+"Vùng chọn đã thay đổi — đã huỷ để an toàn", để không ghi đè nhầm.
 
 **Kiểm chính tả lấy từ đâu.** Trước hết là bộ kiểm của hệ điều hành; nếu không có, TextVN đọc từ điển
 Hunspell sẵn có trên máy (của hệ thống, Firefox, LibreOffice, `~/Library/Spelling` trên macOS,
@@ -573,7 +575,7 @@ bảng emoji khi 8 gợi ý chưa vừa ý.
   terminal hay khi đang gõ công thức toán.
 - Tắt tính năng này: bỏ chọn **Gợi ý emoji khi gõ :** trong Tùy chọn gõ.
 
-**Bảng Emoji đầy đủ.** Nhấn **Ctrl + Alt + E**, hoặc chọn *Bảng Emoji* trên menu khay / thanh menu.
+**Bảng Emoji đầy đủ.** Nhấn **Ctrl + Alt + E** (macOS: **Control + Option + E**), hoặc chọn *Bảng Emoji* trên menu khay / thanh menu.
 
 - 1.477 emoji chia 8 nhóm: Gần đây, Cảm xúc, Cử chỉ, Biểu tượng, Thiên nhiên, Đồ ăn, Công việc, Hoạt động.
 - Ô tìm kiếm nhận tiếng Việt có dấu, không dấu và tiếng Anh: `cười`, `cuoi`, `fire`, `tim` đều được.
@@ -652,19 +654,20 @@ Khi tắt, cách gõ tiếng Việt và tiếng Anh không đổi gì.
 
 Khi bật:
 
-- Phím `` ` `` mở ký hiệu: `` `a `` → `α`, `` `/ `` → `\frac{}{}` (con trỏ nằm sẵn trong ngoặc).
-- Số mũ và chỉ số: `x^2` → `x²`, `H2SO4` → `H₂SO₄`, `SO4^2-` → `SO₄²⁻`.
-- Lệnh tắt có tên tiếng Việt: `\can`, `\phanso`, `\tichphan`, `\h2o`, `\h2so4`.
-- Tính nhanh: `=0.1+0.2=` → `0.3`.
+| Bạn gõ | Kết quả |
+|---|---|
+| `` `a `` · `` `p `` · `` `= `` · `` `< `` | `α` · `π` · `≠` · `≤` |
+| ``x`^2`` · ``H`_2O`` | `x²` · `H₂O` |
+| `\h2so4` · `\SO4-2` · `\can` rồi dấu cách | `H₂SO₄` · `SO₄²⁻` · `√x` |
+| `=0.1+0.2=` | `0.3` |
+
+- Phím `` ` `` (góc trên bên trái bàn phím) mở đầu một ký hiệu. Muốn gõ đúng dấu này thì nhấn hai lần.
+- Gõ `x^2` hay `H2SO4` bình thường thì chữ giữ nguyên. Cần có dấu `` ` `` hoặc `\` để TextVN biết bạn muốn
+  viết công thức.
 - Trong `$...$`, `\(...\)` hay môi trường toán của LaTeX, tiếng Việt tự tạm dừng; trong `\text{...}`,
   `\section{...}` vẫn gõ tiếng Việt.
-
-| Phím | Tác dụng |
-|---|---|
-| Ctrl + Alt + M | Đổi kiểu xuất (Unicode, LaTeX…) |
-| Ctrl + Shift + M | Giữ chế độ toán cho tới khi tắt |
-| Ctrl + Alt + V | Dán công thức, tự chuyển giữa LaTeX, MathML (Word), Unicode, Typst |
-| Ctrl + Alt + Space | Mở bảng ký hiệu |
+- Riêng Windows: **Ctrl + Shift + M** bật/tắt nhanh Math & Science, **Ctrl + Alt + M** đổi kiểu xuất (ký tự
+  thường, LaTeX, Typst…).
 
 Đầy đủ: [MATH_SCIENCE_GUIDE.md](MATH_SCIENCE_GUIDE.md).
 
@@ -700,7 +703,7 @@ nào bị khoá: chạy `doctor` (dòng `config`). Hướng dẫn cho quản tr�
 | Windows, macOS: khoá màn hình rồi mở lại, bộ gõ thành "ENG US" / ABC và không gõ được tiếng Việt | Từ bản 0.2.113, TextVN tự chọn lại đúng bộ gõ đã dùng trước khi khoá (TextVN VI hoặc TextVN EN) sau khi bạn mở khoá, trong vài giây đầu. Nếu trước khi khoá bạn đang dùng bàn phím khác, TextVN không chuyển. Chưa được thì nhấn `Win + Space` (macOS: phím chuyển nguồn nhập) và chọn lại TextVN. Linux: do GNOME/KDE giữ nguồn nhập; nếu bị đổi sau khi mở khoá, chọn lại ở thanh trạng thái. |
 | Windows: trong trình duyệt hoặc ứng dụng chat (Zalo, Teams…), gõ xong từ rồi bấm Enter phải bấm hai lần mới gửi tin | Cập nhật lên bản 0.2.123 trở lên: bấm Enter một lần là gửi. Ở bản cũ hơn, gõ thêm một dấu cách trước khi bấm Enter. Nếu bản mới vẫn phải bấm hai lần, báo cho chúng tôi tên ứng dụng cùng bản TextVN đang dùng. |
 | Gõ trong ô mật khẩu không ra dấu | Đúng thiết kế: TextVN không gõ tiếng Việt trong ô mật khẩu. |
-| Windows: diệt virus hoặc SmartScreen cảnh báo | TextVN không dùng hook bàn phím hay tiêm mã, nhưng bản tải từ GitHub chưa có chữ ký Authenticode. Kiểm tra tính toàn vẹn bằng chữ ký GPG/Sigstore (mục 14). Nếu Kaspersky cách ly tệp của bản Store, khôi phục và thêm ngoại lệ. Chi tiết: [antivirus-false-positive.md](specs/antivirus-false-positive.md). |
+| Windows: diệt virus hoặc SmartScreen cảnh báo | Bản tải từ GitHub chưa có chữ ký Authenticode nên Windows có thể cảnh báo. Bình thường TextVN không theo dõi bàn phím toàn hệ thống; chỉ chế độ tương thích (`textvn-hook.exe`, dùng khi máy không có quyền admin) làm việc này như UniKey, nên phần mềm diệt virus có thể để ý tệp đó. Kiểm tra tính toàn vẹn bằng chữ ký GPG/Sigstore (mục 14). Nếu Kaspersky cách ly tệp của bản Store, khôi phục và thêm ngoại lệ. Chi tiết: [antivirus-false-positive.md](specs/antivirus-false-positive.md). |
 | Tab không gợi ý gì, không thấy chữ mờ | Gợi ý mặc định tắt: bật *Gợi ý hoàn tất từ (Tab / Ctrl+Space)*. Trên macOS dùng Option + Space. Chữ mờ không hiện khi con trỏ đang ở giữa dòng. |
 | Excel: Tab không hoàn tất từ trong ô | Excel tự dùng Tab để sang ô. Dùng **Ctrl + Space**. |
 | Word tự đổi chữ có dấu thành không dấu ("hàng" → "hang") | Đó là AutoCorrect của Word khi ngôn ngữ kiểm tra là tiếng Anh. Đặt tiếng Việt ở Review → Language → Set Proofing Language, hoặc tắt *Automatically use suggestions from the spelling checker* trong AutoCorrect Options. |

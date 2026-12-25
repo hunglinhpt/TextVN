@@ -3,8 +3,8 @@
 //!
 //! Đọc `perf/quality/*.json` (CHỈ ĐỌC — lệnh không ghi file nào), in ra markdown
 //! song ngữ VI + EN 1:1 (G18): hai bảng `## VI` / `## EN` cùng số hàng, cùng ô giá
-//! trị, chỉ khác nhãn — để release manager (giữ rm-lock, R3) dán vào README (mục
-//! "Chất lượng theo bản") + CHANGELOG entry bản mới ở bước B4d phát hành.
+//! trị, chỉ khác nhãn — để release manager (giữ rm-lock, R3) dán vào `docs/quality.md`
+//! (mục "Số liệu theo từng bản") + CHANGELOG entry bản mới ở bước B4d phát hành.
 //!
 //! Một nguồn sự thật (G22 — cấm bản sao logic):
 //! - giá trị ô: `quality_score::derived_display` — cùng công thức với chuỗi in

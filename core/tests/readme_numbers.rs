@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! E40 — số liệu corpora trong README (VI và EN) phải khớp số dòng thật của `data/`.
+//! E40 — số liệu corpora trong `docs/quality.md` (VI và EN) phải khớp số dòng thật của `data/`.
 //! Trước đây tổng `41.313` đứng cạnh các thành phần cộng ra 37.967 và README ghi "từ điển
 //! 3000 từ" trong khi file có 3.346 dòng.
 
@@ -44,8 +44,8 @@ fn group(n: usize, sep: char) -> String {
 }
 
 #[test]
-fn readme_corpora_numbers_match_data_files() {
-    let readme = std::fs::read_to_string(root().join("README.md")).unwrap();
+fn quality_doc_corpora_numbers_match_data_files() {
+    let doc = std::fs::read_to_string(root().join("docs/quality.md")).unwrap();
     let parts = [
         count("vn_syllables.txt"),
         count("vn_compounds.txt"),
@@ -54,35 +54,39 @@ fn readme_corpora_numbers_match_data_files() {
         count("en_compounds.txt"),
         count("vn_phrases.tsv"),
         count("en_phrases.tsv"),
-        // Vòng 59: bảng câu văn phòng EN (10k+) — bắt buộc khớp số README.
+        // Vòng 59: bảng câu văn phòng EN (10k+) — bắt buộc khớp số trong tài liệu.
         count("en_office_phrases.tsv"),
     ];
     let total: usize = parts.iter().sum();
     assert!(
-        readme.contains(&format!("{} mục", dot(total))),
-        "README (VI) phải ghi tổng {} mục",
+        doc.contains(&format!("{} mục", dot(total))),
+        "docs/quality.md (VI) phải ghi tổng {} mục",
         dot(total)
     );
     assert!(
-        readme.contains(&format!("{}-entry", comma(total))),
-        "README (EN) phải ghi tổng {}-entry",
+        doc.contains(&format!("{}-entry", comma(total))),
+        "docs/quality.md (EN) phải ghi tổng {}-entry",
         comma(total)
     );
     for n in parts {
-        assert!(readme.contains(&dot(n)), "README (VI) thiếu số {}", dot(n));
         assert!(
-            readme.contains(&comma(n)),
-            "README (EN) thiếu số {}",
+            doc.contains(&dot(n)),
+            "docs/quality.md (VI) thiếu số {}",
+            dot(n)
+        );
+        assert!(
+            doc.contains(&comma(n)),
+            "docs/quality.md (EN) thiếu số {}",
             comma(n)
         );
     }
     let phrases = parts[5] + parts[6] + parts[7];
     assert!(
-        readme.contains(&format!("{} cặp", dot(phrases))),
+        doc.contains(&format!("{} cặp", dot(phrases))),
         "tổng cặp câu (VI)"
     );
     assert!(
-        readme.contains(&format!("{} context→phrase pairs", comma(phrases))),
+        doc.contains(&format!("{} context→phrase pairs", comma(phrases))),
         "tổng cặp câu (EN)"
     );
 }

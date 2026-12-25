@@ -8,7 +8,12 @@
 
 | Tài liệu | Cho ai |
 |---|---|
-| [user-guide.md](user-guide.md) | Người dùng: cài, gỡ, gõ, bảng điều khiển, xử lý sự cố (Windows + Linux) |
+| [../README.md](../README.md) | Người mới: TextVN là gì, tải ở đâu, bắt đầu gõ thế nào (Việt + Anh) |
+| [user-guide.md](user-guide.md) | Người dùng: cài, gỡ, gõ, bảng điều khiển, sự cố thường gặp (Windows, macOS, Linux) |
+| [TROUBLESHOOTING.md](TROUBLESHOOTING.md) | Người dùng và quản trị máy: chẩn đoán, mã lỗi, xung đột bộ gõ (Việt + Anh) |
+| [MATH_SCIENCE_GUIDE.md](MATH_SCIENCE_GUIDE.md) · [EMOJI_GUIDE.md](EMOJI_GUIDE.md) | Người dùng: gõ công thức, ký hiệu · danh sách emoji |
+| [enterprise-deployment.md](enterprise-deployment.md) | Quản trị IT: cài hàng loạt, tệp chính sách |
+| [quality.md](quality.md) | Số đo chất lượng từng bản (bảng `quality-trend`) và số liệu từ điển |
 | [developer-guide.md](developer-guide.md) | Người phát triển: kiến trúc, dựng, kiểm thử, quy ước, phát hành |
 | [release/build-release-report.md](release/build-release-report.md) | Kết quả dựng & kiểm thử của phiên bản hiện tại |
 | [release/release-process.md](release/release-process.md) | **Quy trình phát hành bắt buộc (G16)** — checklist local → repo/docs cho mọi agent & contributor |
@@ -29,7 +34,7 @@
 | **1 — Windows** | `20-windows/P1-*.md` | ✅ Reviewed | 2/2 → `20-windows/P1-REVIEW-LOG.md` |
 | **2 — macOS** | `30-macos/P2-*.md` | ✅ Reviewed | 2/2 → `30-macos/P2-REVIEW-LOG.md` |
 | **3 — Linux** | `40-linux/P3-*.md` | ✅ Reviewed | 2/2 → `40-linux/P3-REVIEW-LOG.md` |
-| **4 — Trợ lý ngữ pháp (Assist)** | `50-assist/P4-*.md` | 📋 Kế hoạch (chưa triển khai) | 0/2 → `50-assist/P4-REVIEW-LOG.md` (chưa tạo) |
+| **4 — Trợ lý ngữ pháp (Assist)** | `50-assist/P4-*.md` | ✅ Đã phát hành (cách dùng: `user-guide.md` mục 7) | xem `50-assist/` |
 
 > Quy tắc: **không bắt đầu phần N+1 khi phần N chưa đạt 2/2 review.**
 > Ngoại lệ: **Phần 4 (Assist)** là phần mở rộng *tùy chọn* nâng cấp backlog `S1`/`S2` (`PLAN.md` §2.3) — không chặn v1.0 (M4/M5), có thể làm song song sau khi P0–P3 đóng.

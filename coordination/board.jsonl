@@ -2612,5 +2612,8 @@
 {"agent":"claude-yemy5d","epoch":"1798200376","kind":"rm-unlock","msg":"0.2.125 da phat hanh, main xanh (d1751149), da ghim Homebrew va AUR","to":"*","ts":"2026-12-25T12:06:16Z"}
 {"agent":"claude-yemy5d","epoch":"1798206937","kind":"note","ts":"2026-12-25T13:55:37Z"}
 {"agent":"claude-yemy5d","epoch":"1798206950","kind":"note","msg":"alloc E236 (#477): CI Windows, Chrome vua mo dung vai giay nen bai go do; sua test-typing.ps1, khong doi bo go","ts":"2026-12-25T13:55:50Z"}
+{"agent":"claude-83edlt","epoch":"1798216648","kind":"rm-lock","msg":"sua README va tai lieu nguoi dung (khong phat hanh)","to":"*","ts":"2026-12-25T16:37:28Z"}
+{"agent":"claude-83edlt","epoch":"1798216648","kind":"note","msg":"alloc E237: tai lieu + tro giup nhac phim Math chua noi vao ban phat hanh","ts":"2026-12-25T16:37:28Z"}
 {"agent":"claude-8f13ay","epoch":"1798217139","kind":"claim","msg":"Chu repo 2026-12-25: danh gia lai Flathub/Snap; sua linux-distribution, release-process, P3-0, mo ta goi deb/rpm","task":"DIST-FLATPAK","ts":"2026-12-25T16:45:39Z"}
 {"agent":"claude-8f13ay","epoch":"1798217162","kind":"release","msg":"Flathub: lam duoc dang addon Fcitx5, chua dua len (agent khong viet manifest/mo PR Flathub); Snap: giu loai. linux-distribution.md §2a","status":"done","task":"DIST-FLATPAK","ts":"2026-12-25T16:46:02Z"}
+{"agent":"claude-83edlt","epoch":"1798219195","kind":"rm-unlock","msg":"Xong tai lieu nguoi dung: PR 481","to":"*","ts":"2026-12-25T17:19:55Z"}

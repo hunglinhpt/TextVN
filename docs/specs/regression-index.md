@@ -163,6 +163,7 @@
 | E234 | project-common-errors | `test:adapters/windows-tsf/src/compose.rs::e234_enter_den_muon_trong_firefox_pnb` · `test:adapters/windows-tsf/src/replay.rs::e234_dau_phim_cua_bo_go_pnb` · `gate:installer/windows/tests/test-typing.ps1` |
 | E235 | project-common-errors | `test:session/src/hook_rules.rs::e235_o_edit_tu_noi_co_phai_mat_khau_pnb` · `test:session/src/hook_rules.rs::e235_bao_focus_lai_dung_o_dang_go_pnb` · `test:adapters/windows-hook/src/lib.rs::e235_hai_ket_qua_do_o_pnb` · `gate:installer/windows/tests/test-typing.ps1` |
 | E236 | project-common-errors | `gate:installer/windows/tests/test-typing.ps1` |
+| E237 | project-common-errors | `test:core/tests/readme_download_links.rs::e237_docs_do_not_advertise_unwired_math_keys` · `test:core/tests/math_guide_examples.rs::math_guide_examples_match_engine` · `test:core/tests/readme_download_links.rs::readme_download_links_point_to_one_released_version` |
 | E23 | project-common-errors | `test:adapters/macos-imk/Tests/IMKLibTests/SessionCutoverTests.swift::testCtrlSpaceFixThroughSession` · `test:adapters/macos-imk/Tests/IMKLibTests/SessionCutoverTests.swift::testSessionMode2AutoFixAndKillSwitch` · `test:session/tests/inline_autofix.rs::sf20_linux_d12_khong_khop_hoac_khong_do_duoc_thi_khong_sua` |
 | E24 | project-common-errors | `file:adapters/linux-fcitx5/tests/test_delete_surrounding.cpp` |
 | E25 | project-common-errors | `file:adapters/linux-fcitx5/tests/test_surrounding_match.cpp` |
@@ -182,7 +183,7 @@
 | E38 | project-common-errors | `test:session/tests/assist.rs::r2_154_idle_arms_on_every_text_or_delete_key_when_vi_on` · `test:ffi/src/assist_policy_abi.rs::sf5_abi_idle_arms` · `test:session/tests/e38_idle_ms_pnb.rs::e38_duong_va_bien_idle_ms_toi_timer_dung_gia_tri` · `test:session/tests/e38_idle_ms_pnb.rs::e38_am_phim_khong_go_chu_va_o_mat_khau_khong_hen_timer` |
 | E39 | project-common-errors | `process:script vá nhiều tệp phải all-or-nothing/idempotent; version-sync + AppStream gate kiểm bản trùng` |
 | E4 | project-common-errors | `process:API windows 0.61 (BOOL ở windows::core) — chặn bởi preflight clippy/check-linux` |
-| E40 | project-common-errors | `test:core/tests/readme_numbers.rs::readme_corpora_numbers_match_data_files` |
+| E40 | project-common-errors | `test:core/tests/readme_numbers.rs::quality_doc_corpora_numbers_match_data_files` |
 | E41 | project-common-errors | `test:tray/src/settings_dialog.rs::button_row_has_icons_hints_and_no_tsf_button` |
 | E42 | project-common-errors | `test:assist/tests/syllable_spelling.rs::injected_tone_errors_are_caught` · `test:assist/tests/syllable_spelling.rs::clean_corpus_fpr_at_most_half_percent` |
 | E43 | project-common-errors | `test:tray/src/settings_dialog.rs::labels_match_linux_settings_panel` · `test:core/tests/learning_curve.rs::tu_rieng_duoc_hoc_roi_tab_hoan_tat_va_tiet_kiem_tang` · `test:core/tests/learning_curve.rs::tat_tu_hoc_thi_khong_ghi_tu_nao` |
