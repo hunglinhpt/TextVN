@@ -631,7 +631,7 @@ SFX D 0 ed .
         assert!(dict.contains("tiếng"));
         assert!(!dict.contains("trưởg"));
         assert_eq!(dict.suggest("fone", 3), vec!["phone".to_string()]);
-        assert!(dict.suggest("tiểng", 3).contains(&"tiếng".to_string()));
+        assert!(dict.suggest("tiểng", 3).iter().any(|i| i == "tiếng"));
 
         // Am & bien: rong / qua lon / limit=0.
         assert!(HunspellDict::from_bytes(b"", None).is_none());

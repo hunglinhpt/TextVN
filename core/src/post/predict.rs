@@ -2423,7 +2423,7 @@ mod tests {
         assert_eq!(candidates_unaccented[0], "phát triển");
 
         let c_cong = predict_prefix_candidates("công", true, 3);
-        assert!(c_cong.contains(&"công nghệ".to_string()));
+        assert!(c_cong.iter().any(|i| i == "công nghệ"));
     }
 
     #[test]

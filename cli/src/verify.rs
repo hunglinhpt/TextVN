@@ -1360,7 +1360,7 @@ const char  *ime_last_error(const ime_instance *inst);
             .collect();
         let got = parse_header_exports(&cut.join("\n"));
         assert!(
-            !got.contains(&"ime_instance_free".to_string()),
+            !got.iter().any(|i| i == "ime_instance_free"),
             "xoá prototype phải mất tên trong danh sách"
         );
         assert_eq!(got.len(), parse_header_exports(HEADER_API).len() - 1);

@@ -3,7 +3,8 @@
 # R7: GitHub thiếu máy Mac thì huỷ job đã chờ 15 phút mà chưa được cấp máy ("The job was not acquired by Runner
 # of type hosted…"). Mã không sai, chỉ cần chạy lại. Trước đây việc chạy lại nằm trên máy của người làm, máy ngủ là
 # main đỏ tới sáng. Kịch bản này chạy trên GitHub (`.github/workflows/ci-rerun.yml`) và chỉ chạy lại khi MỌI job chưa
-# xanh đều do thiếu máy: có một job hỏng thật thì để nguyên cho người xem.
+# xanh đều do hạ tầng: có một job hỏng thật thì để nguyên cho người xem. Hạ tầng gồm hai loại: không được cấp máy, và
+# máy đứng ở bước chuẩn bị cho tới hết giờ, chưa chạy dòng nào của dự án (run 51718728319: tải Rust đứng 35 phút).
 #
 #   scripts/rerun-no-runner.sh              # xét rồi chạy lại
 #   scripts/rerun-no-runner.sh --dry-run    # chỉ in quyết định
@@ -15,15 +16,20 @@ WORKFLOWS="ci-macos.yml ci-shared.yml"
 # GitHub cho chạy lại tối đa 50 lần mỗi lượt; chừa phần cho người bấm tay.
 MAX_ATTEMPTS=40
 
-# Vào: mỗi dòng "<kết quả>|<số bước đã chạy>|<yes nếu GitHub ghi là không cấp được máy>" của một job.
-# Ra: `rerun` (chỉ thiếu máy) · `real` (có job hỏng thật hoặc bị người huỷ) · `none` (không có gì để chạy lại).
+# Bước chuẩn bị máy, chưa phải mã của dự án.
+SETUP_STEP='^(Set up job|Run (actions/checkout|dtolnay/rust-toolchain|Swatinem/rust-cache)|Install Rust)'
+
+# Vào: mỗi dòng "<kết quả>|<số bước>|<lý do GitHub ghi: no-runner, timeout, other>|<bước đang dở>" của một job.
+# Ra: `rerun` (chỉ do hạ tầng) · `real` (có job hỏng thật hoặc bị người huỷ) · `none` (không có gì để chạy lại).
 decide() {
-  local out=none conclusion steps no_runner
-  while IFS='|' read -r conclusion steps no_runner; do
+  local out=none conclusion steps why stuck
+  while IFS='|' read -r conclusion steps why stuck; do
     case "$conclusion" in
       '' | success | skipped | neutral) continue ;;
     esac
-    if [ "$steps" = 0 ] && [ "$no_runner" = yes ]; then
+    if [ "$steps" = 0 ] && [ "$why" = no-runner ]; then
+      out=rerun
+    elif [ "$why" = timeout ] && [[ "$stuck" =~ $SETUP_STEP ]]; then
       out=rerun
     else
       echo real
@@ -40,13 +46,16 @@ self_test() {
     got="$(printf '%b' "$2" | decide)"
     if [ "$got" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: muốn $3, được $got"; bad=1; fi
   }
-  check "P: một job không có máy, job khác xanh" 'success|12|no\ncancelled|0|yes\nskipped|0|no\n' rerun
-  check "P: nhiều job cùng không có máy" 'cancelled|0|yes\nfailure|0|yes\n' rerun
-  check "N: job hỏng thật đứng sau job thiếu máy" 'cancelled|0|yes\nfailure|7|no\n' real
-  check "N: job hỏng thật đứng trước job thiếu máy" 'failure|7|no\ncancelled|0|yes\n' real
-  check "N: bị huỷ vì có commit mới hơn" 'cancelled|0|no\n' real
-  check "N: hết giờ giữa chừng" 'timed_out|4|no\n' real
-  check "B: mọi job xanh" 'success|3|no\nneutral|1|no\n' none
+  check "P: một job không có máy, job khác xanh" 'success|12|other|\ncancelled|0|no-runner|\nskipped|0|other|\n' rerun
+  check "P: nhiều job cùng không có máy" 'cancelled|0|no-runner|\nfailure|0|no-runner|\n' rerun
+  check "P: máy đứng lúc tải Rust tới hết giờ" 'cancelled|0|no-runner|\ncancelled|7|timeout|Install Rust toolchain\n' rerun
+  check "N: job hỏng thật đứng sau job thiếu máy" 'cancelled|0|no-runner|\nfailure|7|other|\n' real
+  check "N: job hỏng thật đứng trước job thiếu máy" 'failure|7|other|\ncancelled|0|no-runner|\n' real
+  check "N: bị huỷ vì có commit mới hơn" 'cancelled|0|other|\n' real
+  check "N: hết giờ trong bước của dự án (mã treo)" 'cancelled|8|timeout|replay shared + mac\n' real
+  check "N: người bấm huỷ lúc đang tải Rust" 'cancelled|7|other|Install Rust toolchain\n' real
+  check "B: hết giờ mà không rõ bước nào" 'cancelled|7|timeout|\n' real
+  check "B: mọi job xanh" 'success|3|other|\nneutral|1|other|\n' none
   check "B: chưa có job nào" '' none
   return "$bad"
 }
@@ -63,16 +72,20 @@ candidates() {
 }
 
 job_lines() {
-  local id conclusion steps no_runner
+  local id conclusion steps why stuck
   gh api "repos/$REPO/actions/runs/$1/jobs?per_page=100" --paginate \
-    --jq '.jobs[] | "\(.id) \(.conclusion) \(.steps | length)"' |
-    while read -r id conclusion steps; do
-      no_runner=no
-      if [ "$steps" = 0 ] && [ "$conclusion" != skipped ]; then
-        no_runner="$(gh api "repos/$REPO/check-runs/$id/annotations" \
-          --jq 'if any(.[]; .message | test("not acquired by Runner")) then "yes" else "no" end' < /dev/null)"
-      fi
-      echo "$conclusion|$steps|$no_runner"
+    --jq '.jobs[] | "\(.id) \(.conclusion) \(.steps | length) \([.steps[] | select(.status == "in_progress" or .conclusion == "cancelled") | .name][0] // "")"' |
+    while read -r id conclusion steps stuck; do
+      why=other
+      case "$conclusion" in
+        success | skipped | neutral) ;;
+        *)
+          why="$(gh api "repos/$REPO/check-runs/$id/annotations" --jq '
+            [.[].message] | if any(test("not acquired by Runner")) then "no-runner"
+              elif any(test("exceeded the maximum execution time")) then "timeout" else "other" end' < /dev/null)"
+          ;;
+      esac
+      echo "$conclusion|$steps|$why|$stuck"
     done
 }
 
@@ -99,7 +112,7 @@ for wf in $WORKFLOWS; do
     echo "$wf run $run (lần $attempt): $verdict"
     if [ "$verdict" = rerun ] && [ "$dry" = 0 ]; then
       gh api -X POST "repos/$REPO/actions/runs/$run/rerun-failed-jobs" --silent < /dev/null
-      echo "  đã chạy lại các job chưa được cấp máy"
+      echo "  đã chạy lại các job hỏng vì hạ tầng"
     fi
   done <<<"$runs"
 done

@@ -436,7 +436,8 @@ mod tests {
         );
         assert!(locked
             .locked_keys()
-            .contains(&"style_profile.decided".to_string()));
+            .iter()
+            .any(|i| i == "style_profile.decided"));
         let def = pol(r#"{"policy_version":1,"defaults":{"style_profile":{"enabled":false}}}"#);
         assert!(!parse_config_with_policy(fresh_user, &def)
             .unwrap()

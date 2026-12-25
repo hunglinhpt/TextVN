@@ -1439,7 +1439,7 @@ mod tests {
             Method::Viqr,
             Method::SimpleTelex,
         ] {
-            assert!(enum_of("method").contains(&m.as_str().to_string()));
+            assert!(enum_of("method").iter().any(|i| i == m.as_str()));
         }
         assert_eq!(enum_of("diacritic_style"), vec!["new", "old"]);
         assert_eq!(enum_of("macro_trigger"), vec!["tab", "space"]);

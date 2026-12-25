@@ -77,7 +77,7 @@ jobs:
       - name: "3d. apt-get trong CI có Acquire::Retries (E137 — mirror Ubuntu rớt mạng)"
         run: cargo run -q -p xtask -- apt-retry
 
-      - name: "3d2. Luật tự chạy lại job không được cấp máy (R7 — job hỏng thật không được chạy lại)"
+      - name: "3d2. Luật tự chạy lại job hỏng vì hạ tầng (R7 — job hỏng thật không được chạy lại)"
         run: bash scripts/rerun-no-runner.sh --self-test
 
       - name: "3e. Workflow không tạo nhánh / PR / đẩy ngoài main-approved-tag (E139 — nhánh bot mồ côi)"
