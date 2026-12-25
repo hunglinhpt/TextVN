@@ -178,19 +178,24 @@ export -f vi_state
 # nếu cần tap lần 2 thì keyup modifier của lần 1 đã bị compositor headless nuốt — log rõ
 # ràng để không che giấu (PASS như giới hạn môi trường đã biết, không phải pass ngầm).
 tap_until_flip() {
-    local s0="$1" s i taps=0
+    local s0="$1" s i n taps=0
     for i in 1 2; do
         tap_ctrl_shift
         taps=$i
-        sleep 0.6
-        s="$(vi_state)"
-        if [[ "$s" != "$s0" && "$s" != unknown ]]; then
-            if [[ $taps -gt 1 ]]; then
-                echo "[e2e-desktop:$DE] can $taps lan tap Ctrl+Shift (lan 1 bi compositor nuot keyup — gioi han moi truong headless, khong phai loi TextVN)" >&2
+        # E144: cho theo dieu kien, toi 5 s moi lan nhan. Do o 4 lan do: ca hai lan nhan trong 2,4 s khong co phim nao
+        # toi engine (ke ca Ctrl), trong khi 0,5 s truoc do Ctrl+A van toi.
+        for n in $(seq 1 25); do
+            sleep 0.2
+            s="$(vi_state)"
+            if [[ "$s" != "$s0" && "$s" != unknown ]]; then
+                [[ $n -le 5 ]] || echo "[e2e-desktop:$DE] E144: phim toi engine cham, doi sau $((n * 200)) ms" >&2
+                if [[ $taps -gt 1 ]]; then
+                    echo "[e2e-desktop:$DE] can $taps lan tap Ctrl+Shift (lan 1 bi compositor nuot keyup — gioi han moi truong headless, khong phai loi TextVN)" >&2
+                fi
+                sleep 0.4
+                return 0
             fi
-            return 0
-        fi
-        sleep 0.4
+        done
     done
     return 1
 }
@@ -247,6 +252,9 @@ toggle_case() {
     if ! tap_until_flip "$s0"; then
         echo "[e2e-desktop:$DE] chan doan: state.json: $(ls -l "$XDG_CONFIG_HOME/TextVN/state.json" 2>&1)" >&2
         echo "[e2e-desktop:$DE] chan doan: ibus engine: $(ibus engine 2>&1)" >&2
+        # Phim khong toi engine: con tro co con o cua so soan thao khong, shell co bao gi khong.
+        echo "[e2e-desktop:$DE] chan doan: soan=$win active=$(xdotool getactivewindow 2>&1) focus=$(xdotool getwindowfocus 2>&1) [$(xdotool getwindowfocus getwindowname 2>&1)]" >&2
+        tail -n 15 "$T/shell.log" 2>/dev/null >&2 || true
         echo "[e2e-desktop:$DE] chan doan: tail textvn.log (chi su kien/ma phim, khong noi dung go):" >&2
         tail -n 60 "$(textvn_log_path)" 2>/dev/null | sed 's/\(text\|payload\)=[^ ]*/=***/' >&2
         echo "FAIL  Ctrl+Shift khong doi duoc trang thai (state=$s0, chua ro nguyen nhan — xem chan doan tren)"; return 1

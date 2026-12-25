@@ -1,0 +1,51 @@
+# TAM THOI (E144): do lai ca gnome-x11 nhieu lan de tim nguyen nhan phim khong toi engine. Xoa truoc khi gop.
+name: tmp-e144
+on:
+  push:
+    branches: [claude/project-thread-yemy5d]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: textvn-linux-x86_64
+          path: dist
+          run-id: "51759909378"
+          github-token: ${{ github.token }}
+      - name: Cai moi truong
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
+          sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o Acquire::ForceIPv4=true update -q
+          sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o Acquire::ForceIPv4=true install -y -q --no-install-recommends xvfb gnome-shell openbox gedit xdotool xclip ibus ibus-gtk3 ibus-gtk4 dbus-x11 dbus-user-session imagemagick
+      - name: Go that 8 lan
+        run: |
+          bad=0
+          for i in $(seq 1 8); do
+            mkdir -p "shots/$i"
+            ( while sleep 0.7; do t=$(date +%H%M%S.%N | cut -c1-8); echo "$t active=$(DISPLAY=:99 timeout 1 xdotool getactivewindow 2>&1) focus=$(DISPLAY=:99 timeout 1 xdotool getwindowfocus getwindowname 2>&1)" >> "shots/$i/focus.txt"; DISPLAY=:99 timeout 2 import -window root -resize 50% "shots/$i/$t.jpg" 2>/dev/null; done ) & cam=$!
+            timeout 150 bash scripts/e2e-desktop.sh gnome-x11 "$(ls dist/TextVN-*-linux-*.tar.gz | head -n1)" > "log-$i.txt" 2>&1; rc=$?
+            kill $cam 2>/dev/null
+            echo "=== lan $i rc=$rc"; grep -aE "E144: phim|can [0-9] lan tap|FAIL|chan doan: (soan|state)" "log-$i.txt" || true
+            [ $rc = 0 ] || { bad=$((bad+1)); tail -n 130 "log-$i.txt"; cp "log-$i.txt" "shots/$i/"; }
+            [ $rc = 0 ] && [ $i != 1 ] && rm -rf "shots/$i"
+            pkill -x gnome-shell; pkill -x Xvfb; pkill -x gedit; pkill -f ibus-daemon; sleep 1
+          done
+          echo "TONG: $bad/8 do"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots-${{ matrix.n }}
+          path: shots
+          retention-days: 1
