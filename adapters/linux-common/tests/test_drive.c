@@ -281,6 +281,49 @@ static void test_focus_back_e233(void) {
     assert(strcmp(type_after_send(30, 1, 1), "An") != 0);  /* N: ô mật khẩu */
 }
 
+/* E238: gõ "ddi ", ứng dụng còn báo `seen`, gõ "h" rồi reset tới; trả 1 nếu từ đang soạn còn. */
+static int kept_after_reset(const char *seen, uint32_t kind) {
+    rec r;
+    memset(&r, 0, sizeof(r));
+    lc_drive_ops ops;
+    memset(&ops, 0, sizeof(ops));
+    ops.ctx = &r;
+    ops.set_preedit = on_preedit;
+    ops.commit = on_commit;
+    static const char cfg[] = "{\"config_version\":1,\"auto_capitalize\":false}";
+    lc_drive d;
+    assert(lc_drive_init(&d, lc_drive_caps(1, 1), cfg, sizeof(cfg) - 1) == 0);
+    uint64_t now = 1000;
+    lc_drive_client_surrounding(&d, "", 0, 0);
+    (void)type_ascii(&d, &ops, "ddi ", &now);
+    lc_drive_client_surrounding(&d, seen, strlen(seen), 0);
+    (void)type_ascii(&d, &ops, "h", &now);
+    const uint32_t res = lc_drive_reset(&d, kind, now + 5, &ops);
+    assert(d.errors == 0);
+    lc_drive_free(&d);
+    return (res & LC_DRIVE_KEPT) != 0;
+}
+
+static void test_late_reset_e238(void) {
+    assert(kept_after_reset("đi", IME_SRESET_TOOLKIT_UNSEEN));   /* P: ứng dụng chưa chèn dấu cách */
+    assert(!kept_after_reset("đi ", IME_SRESET_TOOLKIT_UNSEEN)); /* N: đã theo kịp */
+    assert(!kept_after_reset("đi", IME_SRESET_TOOLKIT));         /* N: Wayland, compositor chốt thay */
+
+    unsetenv("WAYLAND_DISPLAY");
+    setenv("XDG_SESSION_TYPE", "x11", 1);
+    assert(lc_toolkit_reset_kind() == IME_SRESET_TOOLKIT_UNSEEN);
+    unsetenv("XDG_SESSION_TYPE");
+    assert(lc_toolkit_reset_kind() == IME_SRESET_TOOLKIT_UNSEEN);
+    setenv("XDG_SESSION_TYPE", "wayland", 1);
+    assert(lc_toolkit_reset_kind() == IME_SRESET_TOOLKIT);
+    unsetenv("XDG_SESSION_TYPE");
+    setenv("WAYLAND_DISPLAY", "wayland-0", 1);
+    assert(lc_toolkit_reset_kind() == IME_SRESET_TOOLKIT);
+    setenv("WAYLAND_DISPLAY", "", 1); /* B: đặt nhưng rỗng */
+    assert(lc_toolkit_reset_kind() == IME_SRESET_TOOLKIT_UNSEEN);
+    unsetenv("WAYLAND_DISPLAY");
+}
+
 static void test_error_paths(void) {
     rec r;
     memset(&r, 0, sizeof(r));
@@ -466,6 +509,7 @@ int main(void) {
     test_assist_kill_switch_e125();
     test_click_elsewhere_e227();
     test_focus_back_e233();
+    test_late_reset_e238();
     test_error_paths();
     test_env_switch();
     printf("test_drive: OK\n");

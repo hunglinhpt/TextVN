@@ -140,7 +140,8 @@ uint32_t lc_drive_event(lc_drive *d, const ime_session_event_v1 *ev, const lc_dr
             return LC_DRIVE_ERROR;
         }
     }
-    uint32_t res = 0;
+    /* E238: session không reset engine ⇒ nó đã giữ từ đang soạn. */
+    uint32_t res = ev->kind == IME_SEV_RESET ? LC_DRIVE_KEPT : 0u;
     static const lc_drive_ops none = {0};
     if (!ops) ops = &none;
     for (uint32_t i = 0; i < out.count; i++) {
@@ -200,6 +201,7 @@ uint32_t lc_drive_event(lc_drive *d, const ime_session_event_v1 *ev, const lc_dr
             if (ops->mode) ops->mode(ops->ctx, c->arg0 ? 1 : 0);
             break;
         case IME_SCMD_ENGINE_RESET:
+            res &= ~LC_DRIVE_KEPT;
             if (ops->engine_reset) ops->engine_reset(ops->ctx, c->arg0 ? 1 : 0);
             break;
         case IME_SCMD_CARET_LEFT:
@@ -313,6 +315,13 @@ uint32_t lc_drive_reset(lc_drive *d, uint32_t reset_kind, uint64_t now_ms, const
     ev.arg = reset_kind;
     ev.now_ms = now_ms;
     return lc_drive_event(d, &ev, ops);
+}
+
+uint32_t lc_toolkit_reset_kind(void) {
+    const char *display = getenv("WAYLAND_DISPLAY");
+    const char *type = getenv("XDG_SESSION_TYPE");
+    const int wayland = (display && display[0]) || (type && strcmp(type, "wayland") == 0);
+    return wayland ? IME_SRESET_TOOLKIT : IME_SRESET_TOOLKIT_UNSEEN;
 }
 
 uint32_t lc_drive_timer(lc_drive *d, uint32_t id, uint64_t now_ms, const lc_drive_ops *ops) {

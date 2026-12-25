@@ -16,6 +16,9 @@ pub const RESET_AFTER_ENTER_MS: u64 = 250;
 /// nhận Enter chậm 60 ms (E175) rồi mới gửi tin, bỏ và trả con trỏ.
 pub const FOCUS_RETURN_AFTER_ENTER_MS: u64 = 1_000;
 
+/// E238: reset của ứng dụng tới trong khoảng này sau dấu cách hoặc Enter vừa gửi có thể là do chính phím đó.
+pub const LATE_RESET_MS: u64 = 1_000;
+
 /// Theo dõi mốc nhấn Enter gần nhất (thuần, thời gian đến qua `now_ms`).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct ResetTracker {
@@ -66,8 +69,8 @@ impl ResetTracker {
     /// Enter); `false` = xoá sạch. Reset do focus cũng xoá mốc.
     pub fn on_reset(&mut self, kind: ResetKind, now_ms: u64) -> bool {
         let window = match kind {
-            ResetKind::Toolkit if self.left => 0,
-            ResetKind::Toolkit => RESET_AFTER_ENTER_MS,
+            ResetKind::Toolkit | ResetKind::ToolkitUnseen if self.left => 0,
+            ResetKind::Toolkit | ResetKind::ToolkitUnseen => RESET_AFTER_ENTER_MS,
             ResetKind::FocusReturn => FOCUS_RETURN_AFTER_ENTER_MS,
             ResetKind::Focus | ResetKind::App => 0,
         };

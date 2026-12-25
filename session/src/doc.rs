@@ -19,6 +19,76 @@ pub const DOC_MAX_BYTES: usize = 1024;
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct DocModel {
     text: Option<String>,
+    echo: Echo,
+}
+
+/// E238: chữ ứng dụng PHẢI có sau khi xử lý hết những gì đã gửi, để biết nó đã theo kịp chưa.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+struct Echo {
+    /// Đuôi của chữ đó (dùng ở [`EchoState::Sent`]).
+    want: String,
+    state: EchoState,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+enum EchoState {
+    /// Không chờ gì: ứng dụng đã báo đủ, hoặc văn bản vừa đổi theo cách session không biết.
+    #[default]
+    Settled,
+    /// Đã gửi chữ, ứng dụng chưa báo có chữ đó.
+    Sent,
+    /// Đã gửi Enter, ứng dụng chưa báo ô trống (gửi tin) hoặc dòng mới.
+    Enter,
+}
+
+/// Số byte đuôi giữ để đối chiếu; bộ đệm cấp phát một lần nên gõ đều không cấp phát thêm.
+const ECHO_BYTES: usize = 128;
+
+/// Hai đuôi chữ trước caret có khớp nhau không (mỗi bên có thể bị cắt bớt phần đầu).
+fn same_tail(a: &str, b: &str) -> bool {
+    a.is_empty() == b.is_empty() && (a.ends_with(b) || b.ends_with(a))
+}
+
+impl Echo {
+    /// Vừa gửi `s`; `doc` = chữ trước caret tính cả `s`, nếu biết.
+    fn sent(&mut self, s: &str, doc: Option<&str>) {
+        if doc.is_some() || self.state != EchoState::Sent {
+            self.want.clear();
+        }
+        if self.want.capacity() == 0 {
+            self.want.reserve(4 * ECHO_BYTES);
+        }
+        self.want.push_str(tail(doc.unwrap_or(s), ECHO_BYTES));
+        trim_front(&mut self.want, ECHO_BYTES);
+        self.state = EchoState::Sent;
+    }
+
+    /// Ứng dụng báo chữ trước caret. Chữ không khớp cũng là chưa theo kịp: Firefox có lúc báo cả phần soạn cũ ("chao" khi
+    /// đã chốt "chào "). Người dùng bấm chỗ khác thì hạn `LATE_RESET_MS` lo.
+    fn reported(&mut self, before: &str) {
+        let done = match self.state {
+            EchoState::Settled => true,
+            EchoState::Sent => same_tail(before, &self.want),
+            EchoState::Enter => before.is_empty() || before.ends_with('\n'),
+        };
+        if done {
+            self.state = EchoState::Settled;
+        }
+    }
+}
+
+/// Tối đa `max` byte cuối của `t`, không cắt giữa ký tự.
+fn tail(t: &str, max: usize) -> &str {
+    let mut from = t.len().saturating_sub(max);
+    while !t.is_char_boundary(from) {
+        from += 1;
+    }
+    &t[from..]
+}
+
+fn trim_front(t: &mut String, max: usize) {
+    let cut = t.len() - tail(t, max).len();
+    t.drain(..cut);
 }
 
 impl DocModel {
@@ -30,30 +100,39 @@ impl DocModel {
 
     /// Client báo chữ trước caret (nền mới).
     pub fn set_base(&mut self, before: &str) {
-        self.text = Some(String::new());
-        self.append(before);
+        self.echo.reported(before);
+        let mut t = self.text.take().unwrap_or_default();
+        t.clear();
+        t.push_str(before);
+        trim_front(&mut t, DOC_MAX_BYTES);
+        self.text = Some(t);
+    }
+
+    /// E238: ứng dụng chưa xử lý xong phần bộ gõ vừa gửi (chữ nó báo còn thiếu dấu cách, hoặc vẫn như trước Enter).
+    /// Im lặng cũng là chưa: ibus-daemon không chuyển tiếp chữ giống lần trước.
+    #[must_use]
+    pub fn client_behind(&self) -> bool {
+        self.echo.state != EchoState::Settled
     }
 
     /// Không còn biết chắc (đổi ô, dời caret…).
     pub fn forget(&mut self) {
         self.text = None;
+        self.echo.state = EchoState::Settled;
     }
 
     fn append(&mut self, s: &str) {
-        let Some(t) = self.text.as_mut() else {
-            return;
-        };
-        t.push_str(s);
-        if t.len() > DOC_MAX_BYTES {
-            let mut cut = t.len() - DOC_MAX_BYTES;
-            while !t.is_char_boundary(cut) {
-                cut += 1;
-            }
-            t.drain(..cut);
+        if let Some(t) = self.text.as_mut() {
+            t.push_str(s);
+            trim_front(t, DOC_MAX_BYTES);
         }
+        self.echo.sent(s, self.text.as_deref());
     }
 
     fn delete_chars(&mut self, n: usize) {
+        if n > 0 {
+            self.echo.state = EchoState::Settled;
+        }
         let Some(t) = self.text.as_mut() else {
             return;
         };
@@ -93,12 +172,22 @@ impl DocModel {
             self.delete_chars(1);
             return;
         }
+        if vk_ == vk::RETURN {
+            // Ô trống trước và sau Enter giống hệt nhau, không có gì để chờ.
+            self.echo.state = if self.text.as_deref() == Some("") {
+                EchoState::Settled
+            } else {
+                EchoState::Enter
+            };
+            self.text = None;
+            return;
+        }
         match char::from_u32(ch) {
             Some(c) if ch >= 0x20 && ch != 0x7F => {
                 let mut buf = [0u8; 4];
                 self.append(c.encode_utf8(&mut buf));
             }
-            // Enter / Tab / Delete / điều hướng: caret hoặc văn bản đổi ngoài tầm nhìn (Enter có thể gửi tin).
+            // Tab / Delete / điều hướng: caret hoặc văn bản đổi ngoài tầm nhìn.
             _ => self.forget(),
         }
     }
@@ -148,6 +237,70 @@ mod tests {
         d.on_forwarded_key(0x10, 0, 0);
         d.on_forwarded_key(vk::ESCAPE, 0x1B, 0);
         assert_eq!(d.known(), Some("abc"));
+    }
+
+    /// E238 — P: ứng dụng im lặng, báo chữ thiếu dấu cách vừa gửi, báo phần soạn cũ, hoặc còn nguyên chữ trước Enter.
+    /// N: báo đủ, sau xoá hoặc phím điều hướng, chưa gửi gì. B: chữ dài hơn bộ đệm, client cắt đầu, chưa biết chữ nền.
+    #[test]
+    fn e238_ung_dung_con_cham_pnb() {
+        let sent = |base: Option<&str>| {
+            let mut d = DocModel::default();
+            assert!(!d.client_behind());
+            if let Some(b) = base {
+                d.set_base(b);
+            }
+            d.apply(&[SessionCommand::Commit { text: "Đi".into() }]);
+            d.on_forwarded_key(0x20, ' ' as u32, 0);
+            d
+        };
+        let report = |mut d: DocModel, before: &str| {
+            assert!(d.client_behind(), "chưa báo gì");
+            d.set_base(before);
+            d.client_behind()
+        };
+        let xin = Some("xin ");
+        for stale in ["xin Đi", "xin ", "xin di", ""] {
+            assert!(report(sent(xin), stale), "{stale}");
+        }
+        assert!(!report(sent(xin), "xin Đi "));
+        assert!(!report(sent(Some("")), "Đi "));
+        // Báo cũ rồi báo đủ.
+        let mut d = sent(xin);
+        d.set_base("xin di");
+        d.set_base("xin Đi");
+        assert!(report(d.clone(), "xin Đi"));
+        assert!(!report(d, "xin Đi "));
+        // Chưa biết chữ nền: chỉ so phần vừa gửi.
+        assert!(!report(sent(None), "xin Đi "));
+        assert!(report(sent(None), "xin Đi"));
+
+        let entered = |base| {
+            let mut d = sent(base);
+            d.on_forwarded_key(vk::RETURN, 0x0D, 0);
+            assert_eq!(d.known(), None);
+            d
+        };
+        for base in [Some(""), None] {
+            assert!(report(entered(base), "Đi "));
+            assert!(report(entered(base), "Di"));
+            assert!(!report(entered(base), ""));
+            assert!(!report(entered(base), "Đi \n"));
+        }
+        let mut d = DocModel::default();
+        d.set_base("");
+        d.on_forwarded_key(vk::RETURN, 0x0D, 0);
+        assert!(!d.client_behind(), "Enter ở ô trống");
+
+        for (key, ch) in [(vk::BACK, 0x08), (0x25, 0)] {
+            let mut d = sent(xin);
+            d.on_forwarded_key(key, ch, 0);
+            assert!(!d.client_behind());
+        }
+
+        let long = "ệ ".repeat(600);
+        assert!(report(sent(Some(&long)), &format!("{long}Đi")));
+        assert!(!report(sent(Some(&long)), &format!("{long}Đi ")));
+        assert!(!report(sent(Some(&long)), "ệ ệ Đi "));
     }
 
     #[test]

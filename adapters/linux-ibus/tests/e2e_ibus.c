@@ -316,6 +316,22 @@ static int check_right_after_enter(IBusInputContext *ic, const char *label, gboo
     return 1;
 }
 
+/* E238: ứng dụng xử lý `lead` chậm nên báo chữ cũ (`stale`), rồi gửi Reset ngay sau phím đầu của từ kế, trước khi thấy
+ * preedit. Như Firefox trên X11: không ai chốt chữ đó, bộ gõ phải giữ từ đang soạn. */
+static int check_late_reset(IBusInputContext *ic, const char *label, const char *lead, const char *stale,
+                            const char *word, const char *want) {
+    g_push_surrounding = TRUE;
+    type(ic, lead);
+    const guint32 n = (guint32)g_utf8_strlen(stale, -1);
+    ibus_input_context_set_surrounding_text(ic, ibus_text_new_from_string(stale), n, n);
+    ibus_input_context_process_key_event_async(ic, (guint32)word[0], 0, 0, -1, NULL, NULL, NULL);
+    ibus_input_context_reset(ic);
+    pump();
+    type(ic, word + 1);
+    g_push_surrounding = FALSE;
+    return check(label, want);
+}
+
 int main(void) {
     ibus_init();
     IBusBus *bus = ibus_bus_new();
@@ -417,6 +433,19 @@ int main(void) {
     type(ic, " ");
     ok &= check("gõ tiếp sau reset", "tiếng ");
     clear(ic);
+
+    ibus_input_context_set_capabilities(ic, IBUS_CAP_PREEDIT_TEXT | IBUS_CAP_FOCUS | IBUS_CAP_SURROUNDING_TEXT);
+    pump();
+    ok &= check_late_reset(ic, "E238 reset muộn sau dấu cách", "ddi ", "đi", "hocj ", "đi học ");
+    clear(ic);
+    ok &= check_late_reset(ic, "E238 reset muộn sau Enter", "chaof \n", "chào ", "ddi ", "chào \nĐi ");
+    clear(ic);
+    /* N: ứng dụng đã theo kịp ⇒ reset thật (bấm chuột), từ cũ không được dính vào chữ gõ tiếp. */
+    ok &= check_late_reset(ic, "E238 reset thật vẫn quên từ", "ddi ", "đi ", "hocj ", "đi ọc ");
+    clear(ic);
+    ibus_input_context_set_capabilities(ic, IBUS_CAP_PREEDIT_TEXT | IBUS_CAP_FOCUS |
+                                               IBUS_CAP_AUXILIARY_TEXT);
+    pump();
 
     /* Đổi sang bộ gõ khác giữa từ: chữ đang soạn phải còn, đúng một lần. */
     type(ic, "tieengs");

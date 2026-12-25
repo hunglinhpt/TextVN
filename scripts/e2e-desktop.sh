@@ -805,11 +805,48 @@ case "$DE" in
                     echo "FAIL  $name $page $pause → $(chat_title "$win" | cut -c1-600) (mong đợi $want)"
                 fi
             done
+            if [[ "$name $page $DE" == "firefox plain chat-x11-ibus" ]]; then chat_late_reset "$win" "$profile" || rc=1; fi
             chat_close "$pid" "$profile"
             sleep 1
             return $rc
         }
-        export -f chat_title chat_wait chat_reset chat_close chat_app
+        # E238: Firefox xử lý dấu cách / Enter chậm thì báo reset cho bộ gõ SAU phím đầu của từ kế, khi chưa thấy chữ đang
+        # soạn. Dựng đúng thứ tự đó bằng cách tạm dừng tiến trình trang rồi tạm dừng bộ gõ: chữ đầu không được mất.
+        chat_late_reset() {
+            local win="$1" main page_pids ime_pids lead word rest want rc=0
+            main="$(pgrep -f -- "--profile $2" | head -n1)"
+            page_pids="$(pgrep -f -- "-contentproc.*-parentPid $main " || true)"
+            ime_pids="$(pgrep -f textvn-ibus-engine || true)"
+            [[ -n "$page_pids" && -n "$ime_pids" ]] || { echo "FAIL  E238: không thấy tiến trình trang hoặc bộ gõ"; return 1; }
+            for lead in space Return space Return; do
+                chat_reset "$win" || return 1
+                if [[ "$lead" == space ]]; then
+                    xdotool type --delay 60 -- "ddi"
+                    word=h rest=ocj want="sent=1 [đi học]"
+                else
+                    xdotool type --delay 60 -- "chaof "
+                    word=d rest="di hocj" want="sent=2 [chào/Đi học]"
+                fi
+                sleep 0.3
+                # shellcheck disable=SC2086
+                {
+                    kill -STOP $page_pids; xdotool key "$lead"; sleep 0.1
+                    kill -STOP $ime_pids; xdotool type -- "$word"; sleep 0.05
+                    kill -CONT $page_pids; sleep 0.15
+                    kill -CONT $ime_pids; sleep 0.1
+                }
+                xdotool type --delay 60 -- "$rest"
+                xdotool key Return
+                if chat_wait "$win" "$want" 3; then
+                    echo "PASS  firefox E238 reset muộn sau $lead"
+                else
+                    rc=1
+                    echo "FAIL  firefox E238 reset muộn sau $lead → $(chat_title "$win" | cut -c1-300) (mong đợi $want)"
+                fi
+            done
+            return $rc
+        }
+        export -f chat_title chat_wait chat_reset chat_close chat_app chat_late_reset
 
         chat_session() {
             set -euo pipefail

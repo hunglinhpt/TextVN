@@ -821,17 +821,19 @@ static void drive_sync_assist(TextVNIbusEngine *self) {
     (void)lc_drive_set_assist(&self->drive, s_assist_enabled ? 1 : 0, drive_ops(self));
 }
 
+/* SF-15c: client không có surrounding text / ô terminal (E64) ⇒ session không xoá chữ đã commit. */
+static void drive_client_caps(TextVNIbusEngine *self) {
+    const int sur = (((IBusEngine *)self)->client_capabilities & IBUS_CAP_SURROUNDING_TEXT) != 0;
+    lc_drive_set_client_caps(&self->drive, sur, sur && !self->terminal);
+}
+
 static void drive_focus(TextVNIbusEngine *self) {
     if (!self->drive.session) return;
     (void)lc_config_sync(self->inst, &self->config, NULL);
     lc_drive_sync_config(&self->drive, &self->config); /* E120 */
     drive_sync_vi(self);
     drive_sync_assist(self);
-    /* SF-15c: client không có surrounding text / ô terminal (E64) ⇒ session không xoá chữ đã commit. */
-    {
-        const int sur = (((IBusEngine *)self)->client_capabilities & IBUS_CAP_SURROUNDING_TEXT) != 0;
-        lc_drive_set_client_caps(&self->drive, sur, sur && !self->terminal);
-    }
+    drive_client_caps(self);
     uint32_t role = self->terminal ? IME_FIELD_TERMINAL : IME_FIELD_BODY;
     (void)lc_drive_focus_in(&self->drive, "", self->secure ? 1 : 0, self->terminal ? 1 : 0, role,
                             IME_CAP_PREEDIT | IME_CAP_SELECTION, drive_now_ms(), drive_ops(self));
@@ -1079,8 +1081,9 @@ static void engine_reset(IBusEngine *engine) {
     if (self->drive.session) {
         /* SF-15: R2-171 (mốc đầu dòng sau Enter) do session tự quyết; daemon tự chốt preedit. */
         self->drive_drop_commit = TRUE;
-        (void)lc_drive_reset(&self->drive, IME_SRESET_TOOLKIT, drive_now_ms(), drive_ops(self));
+        const uint32_t res = lc_drive_reset(&self->drive, lc_toolkit_reset_kind(), drive_now_ms(), drive_ops(self));
         self->drive_drop_commit = FALSE;
+        if (res & LC_DRIVE_KEPT) return; /* E238: reset của dấu cách / Enter trước đó, từ đang soạn vẫn còn */
         self->drive_preedit = FALSE;
     }
     forget_word(self);
@@ -1114,6 +1117,13 @@ static void engine_set_content_type(IBusEngine *engine, guint purpose, guint hin
     }
     drive_focus(self); /* SF-15: ô secure/terminal mới ⇒ ngữ cảnh session */
     IBUS_ENGINE_CLASS(textvn_ibus_engine_parent_class)->set_content_type(engine, purpose, hints);
+}
+
+/* E238: ibus-daemon báo năng lực của client SAU focus_in khi vừa đổi sang TextVN ⇒ đưa vào session ngay, không chờ lần
+ * nhận con trỏ kế tiếp. */
+static void engine_set_capabilities(IBusEngine *engine, guint caps) {
+    IBUS_ENGINE_CLASS(textvn_ibus_engine_parent_class)->set_capabilities(engine, caps);
+    drive_client_caps((TextVNIbusEngine *)engine);
 }
 
 static void engine_property_activate(IBusEngine *engine, const gchar *name, guint state) {
@@ -1230,6 +1240,7 @@ static void textvn_ibus_engine_class_init(TextVNIbusEngineClass *klass) {
     engine_class->enable = engine_enable;
     engine_class->disable = engine_disable;
     engine_class->set_content_type = engine_set_content_type;
+    engine_class->set_capabilities = engine_set_capabilities;
     engine_class->property_activate = engine_property_activate;
     engine_class->candidate_clicked = engine_candidate_clicked;
     engine_class->set_surrounding_text = engine_set_surrounding_text;
