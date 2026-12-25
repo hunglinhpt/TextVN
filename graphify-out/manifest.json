@@ -762,9 +762,9 @@
     "semantic_hash": ""
   },
   "docs/specs/project-common-errors.md": {
-    "mtime": 1798187463.5143306,
-    "seen": 1798187489.2147179,
-    "ast_hash": "08cf97baf1ec4dcfbbaa2d8e4bc6e560",
+    "mtime": 1798200324.0290368,
+    "seen": 1798200350.774342,
+    "ast_hash": "a7b081b80583127612cbfdd5f2f9d27b",
     "semantic_hash": ""
   },
   "docs/specs/uia-spike.md": {
@@ -1572,9 +1572,9 @@
     "semantic_hash": ""
   },
   "installer/windows/tests/test-typing.ps1": {
-    "mtime": 1798139579.6120949,
-    "seen": 1798139834.6201918,
-    "ast_hash": "aaf0d553359a90313766e0e14c9ea125",
+    "mtime": 1798189430.8012605,
+    "seen": 1798200350.7243392,
+    "ast_hash": "06ccbfc8f147fb96f85655f7fedf82df",
     "semantic_hash": ""
   },
   "packaging/homebrew/textvn.rb": {
@@ -3660,9 +3660,9 @@
     "semantic_hash": ""
   },
   "scripts/e2e-desktop.sh": {
-    "mtime": 1798138446.222021,
-    "seen": 1798139834.6587658,
-    "ast_hash": "a34a8842e31bebae1d7f3216fba56d41",
+    "mtime": 1798199651.6570978,
+    "seen": 1798200350.7303383,
+    "ast_hash": "5d3b4848108af4fc6cbb4740964b88d5",
     "semantic_hash": ""
   },
   "scripts/lib/fcitx5-test-env.sh": {
