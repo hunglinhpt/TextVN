@@ -164,6 +164,17 @@ pub fn is_firefox_window_class(class: &str) -> bool {
     class.eq_ignore_ascii_case("MozillaWindowClass")
 }
 
+/// E241: cửa sổ Qt 5/6 (`Qt5152QWindowIcon`, `Qt6121QWindowIcon`…: Telegram Desktop, WPS…). Qt cho phím bấm vào hàng đợi
+/// riêng nhưng nhận chữ của bộ gõ ngay, nên khi ứng dụng đang chậm thì chữ gõ sau Enter vượt lên trước Enter.
+#[must_use]
+pub fn is_qt_window_class(class: &str) -> bool {
+    let c = class.to_ascii_lowercase();
+    c.strip_prefix("qt").is_some_and(|rest| {
+        rest.trim_start_matches(|d: char| d.is_ascii_digit())
+            .starts_with("qwindow")
+    })
+}
+
 /// E234: Firefox đang chậm, Enter kết thúc từ đang soạn mà người dùng đã nhả phím (`released`) trước khi Firefox xử lý
 /// tới: Firefox thấy lần nhả trước ký tự xuống dòng nên không biết ký tự đó thuộc phím Enter vừa giao cho trang, và tự
 /// chèn thêm một dòng. Khi đó bộ gõ giữ Enter, chốt từ rồi trả lại thành một phím mới. Lúc bình thường Enter đi thẳng.
@@ -424,6 +435,32 @@ mod tests {
             cr.0,
             cr.1
         ));
+    }
+
+    /// E241 — P: lớp cửa sổ Qt 5/6. N: lớp khác có chữ gần giống. B: hoa thường, không có số bản, thiếu phần sau.
+    #[test]
+    fn e241_lop_cua_so_qt_pnb() {
+        for qt in [
+            "Qt6121QWindowIcon",
+            "Qt5152QWindowOwnDCIcon",
+            "Qt5QWindowIcon",
+            "qt6121qwindowicon",
+            "QtQWindow",
+        ] {
+            assert!(is_qt_window_class(qt), "{qt}");
+        }
+        for other in [
+            "",
+            "Qt",
+            "Qt6121",
+            "Edit",
+            "Notepad",
+            "Qt6121Tray",
+            "MyQt5QWindow",
+            "Chrome_WidgetWin_1",
+        ] {
+            assert!(!is_qt_window_class(other), "{other}");
+        }
     }
 
     /// E175 P/N/B: phân tách Enter thường (`Delayed` 60 ms + KEYDOWN/KEYUP) vs `Shift+Enter`/`Ctrl+Enter` (`Immediate`).

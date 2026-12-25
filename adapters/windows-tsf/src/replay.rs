@@ -132,6 +132,11 @@ pub(crate) fn is_firefox(hwnd: HWND) -> bool {
     !hwnd.is_invalid() && crate::compose::is_firefox_window_class(&crate::cuas::class_name(hwnd))
 }
 
+/// E241: ô đang gõ thuộc một ứng dụng Qt.
+pub(crate) fn is_qt(hwnd: HWND) -> bool {
+    !hwnd.is_invalid() && crate::compose::is_qt_window_class(&crate::cuas::class_name(hwnd))
+}
+
 /// E234: trả ngay một phím đã xử lý xong. Thông điệp posted đi trước mọi phím người dùng gõ sau đó. Không gửi kèm lần
 /// nhả: lần nhả thật còn trong hàng đợi, và lần nhả đứng trước ký tự xuống dòng chính là thứ làm Firefox xuống hai dòng.
 pub fn post_own_key(event: DeferredReplay) -> bool {
@@ -169,6 +174,8 @@ thread_local! {
     /// E232: lúc Chromium nhận Enter gần nhất, và các phím đang giữ sau Enter đó.
     static LAST_ENTER: Cell<Option<Instant>> = const { Cell::new(None) };
     static HELD: RefCell<VecDeque<Pending>> = const { RefCell::new(VecDeque::new()) };
+    /// E241: phím đã nhận ở pha test để giữ sau Enter; pha sau phải giữ nó dù mốc giờ vừa trôi qua.
+    static CLAIMED: Cell<Option<u32>> = const { Cell::new(None) };
 }
 
 /// Phím bổ trợ đang giữ theo trạng thái hàng đợi của thread (GetKeyState).
@@ -275,6 +282,18 @@ pub fn must_queue(
     recent.is_some_and(|ms| starts_hold(ms, place))
 }
 
+/// Pha test của [`queue_key_behind_enter`]. CUAS đã nuốt phím khi pha test nhận nó, nên phải nhớ để pha sau không trả lại.
+pub fn claim_for_queue(
+    shared: &crate::edit_session::TsfShared,
+    ctx: Option<&ITfContext>,
+    vk: u32,
+    lparam: isize,
+) -> bool {
+    let claim = must_queue(shared, ctx, vk, lparam);
+    CLAIMED.with(|c| c.set(claim.then_some(vk)));
+    claim
+}
+
 /// Con trỏ đang ở đâu khi phím tới ngay sau Enter.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Place {
@@ -334,7 +353,8 @@ pub fn queue_key_behind_enter(
     vk: u32,
     lparam: LPARAM,
 ) -> bool {
-    if !must_queue(shared, ctx, vk, lparam.0) {
+    let claimed = CLAIMED.with(Cell::take) == Some(vk);
+    if !claimed && !must_queue(shared, ctx, vk, lparam.0) {
         return false;
     }
     let (Some(ctx), Some(key), Some(wnd)) = (ctx, prepare(vk, lparam), window()) else {
@@ -381,6 +401,51 @@ fn poll_held() {
         })
     });
     if ready {
+        release_until_enter();
+    }
+}
+
+/// E241: số phím được giao trong lượt này. Ứng dụng Qt nhận chữ trước Enter đang nằm trong hàng đợi của nó, nên phím sau
+/// mỗi Enter phải chờ lượt sau; ứng dụng khác nhận hết một lượt như cũ.
+#[must_use]
+fn batch_len(keys: impl Iterator<Item = u32>, qt: bool) -> usize {
+    let mut n = 0;
+    for vk in keys {
+        n += 1;
+        if qt && vk == crate::compose::vk::RETURN {
+            break;
+        }
+    }
+    n
+}
+
+/// Hết hạn giữ: giao tới Enter kế tiếp (Qt) hoặc giao hết.
+fn release_until_enter() {
+    let rest = HELD.with(|h| {
+        let Ok(mut h) = h.try_borrow_mut() else {
+            return VecDeque::new();
+        };
+        let qt = matches!(h.front(), Some(Pending::Typed { key, .. }) if is_qt(HWND(key.target as *mut _)));
+        let n = batch_len(
+            h.iter().map(|p| match p {
+                Pending::Typed { key, .. } => key.vk,
+                _ => 0,
+            }),
+            qt,
+        );
+        h.split_off(n)
+    });
+    release_held();
+    if rest.is_empty() {
+        return;
+    }
+    let kept = HELD.with(|h| h.try_borrow_mut().map(|mut h| *h = rest).is_ok());
+    note_enter();
+    // SAFETY: timer trên cửa sổ message-only của chính luồng này.
+    let armed = kept
+        && window()
+            .is_some_and(|wnd| unsafe { SetTimer(Some(wnd), TIMER_HOLD, HOLD_POLL_MS, None) } != 0);
+    if !armed {
         release_held();
     }
 }
@@ -598,6 +663,12 @@ fn deliver(p: &Pending) {
                     crate::key_event::handle_queued_key(shared, &ctx, key.vk, LPARAM(key.lparam))
                 })
             }) {
+                // E241: Qt cần Enter đi vòng như phím thường để đứng sau chữ vừa chốt.
+                if key.vk == crate::compose::vk::RETURN && is_qt(HWND(key.target as *mut _)) {
+                    note_enter();
+                    schedule(*key);
+                    return;
+                }
                 // SAFETY: như trên.
                 let _ = unsafe {
                     PostMessageW(
@@ -757,6 +828,19 @@ mod tests {
         assert!(starts_hold(HOLD_MAX_MS - 1, Place::Nowhere));
         assert!(!starts_hold(HOLD_MAX_MS, Place::Nowhere));
         assert!(!starts_hold(0, Place::OtherField));
+    }
+
+    /// E241 — P: cửa sổ Qt 5/6, phím sau mỗi Enter chờ lượt sau. N: ứng dụng khác giao hết một lượt. B: Enter đứng cuối,
+    /// hàng đợi rỗng.
+    #[test]
+    fn e241_phim_sau_enter_trong_qt_cho_luot_sau_pnb() {
+        let keys = [0x44, 0x49, 0x0D, 0x48, 0x0D, 0x41];
+        assert_eq!(batch_len(keys.into_iter(), true), 3);
+        assert_eq!(batch_len(keys[3..].iter().copied(), true), 2);
+        assert_eq!(batch_len(keys.into_iter(), false), keys.len());
+        assert_eq!(batch_len(keys[..3].iter().copied(), true), 3);
+        assert_eq!(batch_len([0x0D].into_iter(), true), 1);
+        assert_eq!(batch_len(std::iter::empty(), true), 0);
     }
 
     /// E234 — P: phím trả lại cho Firefox mang dấu riêng. N: phím từ bàn phím, kể cả Numpad, tự lặp, nhả. B: dấu không

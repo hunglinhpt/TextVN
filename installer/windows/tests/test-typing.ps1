@@ -1054,7 +1054,7 @@ app.exec()
         @{ Name = 'firefox'; Exe = "$env:ProgramFiles\Mozilla Firefox\firefox.exe"
             Cases = @('plain/enter', 'plain/burst', 'plain/space', 'plain/panel', 'plain/shift', 'refocus/next200', 'ck/next', 'pm/next', 'pm/multi') }
         @{ Name = 'python'; Exe = $python
-            Cases = @('plain/enter', 'plain/burst', 'plain/space', 'plain/panel', 'plain/shift', 'plain/multi', 'plain/next') }
+            Cases = @('plain/enter', 'plain/burst', 'plain/space', 'plain/panel', 'plain/shift', 'plain/multi', 'plain/multiburst', 'plain/next', 'plain/nextburst') }
     ) | Where-Object { $_.Exe -and (Test-Path $_.Exe) }
     if (-not $browsers) { Write-Host 'CH-TSF: SKIP - may khong co Edge/Chrome' }
     $cdnDown = $false

@@ -1,0 +1,35 @@
+name: tmp-e241
+on:
+  push:
+    branches: ["claude/project-thread-m2fscl"]
+    paths: [".github/workflows/tmp-e241.yml", ".github/tmp-e241/**"]
+permissions:
+  contents: read
+  actions: read
+concurrency: { group: tmp-e241, cancel-in-progress: true }
+env: { CARGO_NET_RETRY: "10", CARGO_HTTP_TIMEOUT: "60" }
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [old, new]
+        n: [1, 2]
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - name: Tai ban portable
+        shell: powershell
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          python -m pip install --quiet PySide6-Essentials
+          gh run download 51849525636 -R $env:GITHUB_REPOSITORY -n "textvn-windows-x64-windows-2025" -D rel
+      - name: Dung DLL
+        if: matrix.mode == 'new'
+        run: cargo build --release --locked -p textvn-win-tsf
+      - name: Go thu
+        shell: powershell
+        env: { MODE: "${{ matrix.mode }}" }
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File .github\tmp-e241\run.ps1
