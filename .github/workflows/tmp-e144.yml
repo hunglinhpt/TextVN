@@ -31,6 +31,7 @@ jobs:
           sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o Acquire::ForceIPv4=true install -y -q --no-install-recommends xvfb gnome-shell openbox gedit xdotool xclip ibus ibus-gtk3 ibus-gtk4 dbus-x11 dbus-user-session imagemagick
       - name: Go that 8 lan
         run: |
+          set +e
           bad=0
           for i in $(seq 1 8); do
             mkdir -p "shots/$i"
