@@ -13,9 +13,22 @@ jobs:
     strategy:
       fail-fast: false
       matrix: # lan 2
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+        include:
+          - { shard: none1, no_tv: "1" }
+          - { shard: none2, no_tv: "1" }
+          - { shard: none3, no_tv: "1" }
+          - { shard: none4, no_tv: "1" }
+          - { shard: sync1, no_tv: "1", sync: "0" }
+          - { shard: sync2, no_tv: "1", sync: "0" }
+          - { shard: sync3, no_tv: "1", sync: "0" }
+          - { shard: sync4, no_tv: "1", sync: "0" }
+          - { shard: np1, as: "40", ff: "0" }
+          - { shard: np2, as: "40", ff: "0" }
+          - { shard: npx1, as: "30", ff: "0", stress: "1" }
+          - { shard: npx2, as: "30", ff: "0", stress: "1" }
+          - { shard: npx3, as: "30", ff: "0", stress: "1" }
     runs-on: windows-2025
-    timeout-minutes: 45
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
@@ -29,5 +42,5 @@ jobs:
         run: cargo build --release --locked -p textvn-win-tsf
       - name: Go thu, bat luc dung
         shell: powershell
-        env: { AS_N: "14", FF_N: "6" }
+        env: { AS_N: "${{ matrix.as }}", FF_N: "${{ matrix.ff }}", NO_TV: "${{ matrix.no_tv }}", FF_SYNC: "${{ matrix.sync }}", STRESS: "${{ matrix.stress }}" }
         run: powershell -NoProfile -ExecutionPolicy Bypass -File .github\tmp-e239\run.ps1

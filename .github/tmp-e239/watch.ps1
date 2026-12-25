@@ -11,7 +11,7 @@ public static class W {
   [DllImport("user32.dll", SetLastError=true)] static extern IntPtr SendMessageTimeoutW(IntPtr h, uint m, IntPtr w, IntPtr l, uint f, uint ms, out IntPtr r);
   [DllImport("dbghelp.dll", SetLastError=true)] static extern bool MiniDumpWriteDump(IntPtr p, uint pid, IntPtr f, uint type, IntPtr a, IntPtr b, IntPtr c);
   static long Ms() { return (long)(DateTime.UtcNow - new DateTime(1970,1,1)).TotalMilliseconds % 1000000; }
-  static void Log(string s) { File.AppendAllText(Dir + "\\watch.log", Ms().ToString("D6") + " " + s + "\n"); }
+  static void Log(string s) { lock (L) File.AppendAllText(Dir + "\\watch.log", Ms().ToString("D6") + " " + s + "\n"); }
   static string Dir; static int n;
   static void Dump(uint pid, string tag) {
     try { using (var p = Process.GetProcessById((int)pid)) using (var fs = new FileStream(Dir + "\\" + tag + "-" + p.ProcessName + "-" + pid + ".dmp", FileMode.Create)) {
@@ -20,8 +20,10 @@ public static class W {
   }
   static Dictionary<int,double> Cpu() { var d = new Dictionary<int,double>(); foreach (var p in Process.GetProcesses()) { try { d[p.Id] = p.TotalProcessorTime.TotalMilliseconds; } catch {} } return d; }
   static void Top(Dictionary<int,double> a) { var l = new List<KeyValuePair<double,string>>(); foreach (var p in Process.GetProcesses()) { try { double o; a.TryGetValue(p.Id, out o); double x = p.TotalProcessorTime.TotalMilliseconds - o; if (x > 30) l.Add(new KeyValuePair<double,string>(x, p.ProcessName + ":" + p.Id + "=" + (int)x)); } catch {} } l.Sort((x,y)=>y.Key.CompareTo(x.Key)); var s = ""; for (int i=0;i<l.Count && i<12;i++) s += l[i].Value + " "; Log("cpu " + s); }
+  static void Disk() { var b = new byte[4096]; while (true) { var sw = Stopwatch.StartNew(); try { var f = Path.Combine(Path.GetTempPath(), "flush.tmp"); using (var fs = new FileStream(f, FileMode.Create)) { fs.Write(b, 0, b.Length); fs.Flush(true); } } catch {} if (sw.ElapsedMilliseconds > 400) Log("dia flush " + sw.ElapsedMilliseconds + " ms"); Thread.Sleep(300); } }
+  static object L = new object();
   public static void Run(string dir) {
-    Dir = dir; var names = new HashSet<string>{"notepad","firefox","chrome","msedge"}; var hung = new Dictionary<uint,long>();
+    Dir = dir; var dt = new Thread(Disk); dt.IsBackground = true; dt.Start(); var names = new HashSet<string>{"notepad","firefox","chrome","msedge"}; var hung = new Dictionary<uint,long>();
     var cpu = Cpu(); long cpuAt = Environment.TickCount;
     while (true) {
       foreach (var f in Directory.GetFiles(Dir, "want-*")) { uint q; if (uint.TryParse(Path.GetFileName(f).Substring(5), out q)) { n++; Log("ca do, pid " + q); Dump(q, "f" + n + "a"); foreach (var p in Process.GetProcesses()) { var x = p.ProcessName.ToLower(); if (x == "textvn" || x == "ctfmon" || x == "textinputhost") Dump((uint)p.Id, "f" + n + "p"); } } File.Delete(f); }

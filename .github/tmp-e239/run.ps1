@@ -23,7 +23,10 @@ $w = Join-Path $env:RUNNER_TEMP 'w'; New-Item -ItemType Directory -Force $w | Ou
 $env:TV_W = $w
 $ErrorActionPreference = 'Continue'
 $p = Start-Process powershell -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File',(Resolve-Path '.github\tmp-e239\watch.ps1').Path,'-Out',$w -PassThru -WindowStyle Hidden
-powershell -NoProfile -ExecutionPolicy Bypass -File $t -Dir $dir *> "$w\typing.log"
+if ($env:STRESS) { $st = Start-Process powershell -PassThru -WindowStyle Hidden -ArgumentList '-NoProfile','-Command',"`$b = New-Object byte[] 8388608; while (1) { `$f = [IO.File]::Create((Join-Path `$env:TEMP 'stress.bin')); for (`$i=0; `$i -lt 60; `$i++) { `$f.Write(`$b,0,`$b.Length); `$f.Flush(`$true) }; `$f.Close() }" }
+if ($env:NO_TV) { powershell -NoProfile -ExecutionPolicy Bypass -File .github\tmp-e239\ff.ps1 -N 45 -Sync "$env:FF_SYNC" *> "$w\typing.log" }
+else { powershell -NoProfile -ExecutionPolicy Bypass -File $t -Dir $dir *> "$w\typing.log" }
+if ($st) { Stop-Process -Id $st.Id -Force }
 Write-Host "typing rc=$LASTEXITCODE"
 Get-Content "$w\typing.log" -Encoding UTF8 | Where-Object { $_ -match 'PASS|FAIL|SKIP|cham|mo lai|Exception' } | Group-Object | ForEach-Object { "$($_.Count) $($_.Name)" } | Select-Object -First 80
 Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
@@ -36,8 +39,8 @@ if ($dumps -and (Test-Path $cdb)) {
   foreach ($d in $dumps) {
     if ($d.Name -match '^s\d+c') { continue }
     Write-Host "=== $($d.Name)"
-    $cmd = if ($d.Name -match '^[sf]\d+p') { '.lines -e; ~*kc 22; q' } else { '.lines -e; ~0kn 90; q' }
-    & $cdb -z $d.FullName -c $cmd 2>&1 | Select-Object -Skip 25 | Select-Object -First 420 | ForEach-Object { "$_" }
+    $cmd = if ($d.Name -match '^[sf]\d+p') { '.lines -e; ~*kc 22; q' } elseif ($d.Name -match '^s[12]a') { '.lines -e; ~0kn 90; ~*kc 16; q' } else { '.lines -e; ~0kn 90; q' }
+    & $cdb -z $d.FullName -c $cmd 2>&1 | Select-Object -Skip 25 | Select-Object -First 1600 | ForEach-Object { "$_" }
   }
 }
 Write-Host '=== ca do'; $tl = @(Get-Content "$w\typing.log" -Encoding UTF8)
