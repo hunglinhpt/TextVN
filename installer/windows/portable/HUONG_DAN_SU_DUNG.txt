@@ -32,10 +32,16 @@ TextVN — Bộ gõ tiếng Việt (bản chạy ngay, không cần cài đặt)
 3. KIỂU GÕ
    - Telex: aa=â aw=ă ee=ê oo=ô ow=ơ uw=ư dd=đ; s f r x j = sắc huyền hỏi ngã nặng; z = xoá dấu.
    - VNI: 1-5 = sắc huyền hỏi ngã nặng; 6 = mũ; 7 = móc (ơ ư); 8 = trăng (ă); 9 = đ; 0 = xoá dấu.
-   - Gõ tắt: Bảng điều khiển → [Gõ tắt...], mỗi dòng "gõ tắt = nội dung", nhấn Tab để bung.
+   - Gõ lại phím dấu để bỏ dấu: coss = cos. Đang gõ dở muốn lấy lại đúng phím đã bấm: Esc.
+   - Gõ tắt: Bảng điều khiển → [Gõ tắt & Từ điển...], mỗi dòng "gõ tắt = nội dung"
+     (ví dụ: hd = hợp đồng). Gõ hd rồi nhấn Tab hoặc Space để bung.
 
 4. BẢNG ĐIỀU KHIỂN
    - Nhấn đúp vào biểu tượng khay. [Ẩn vào khay] thu về khay (bộ gõ vẫn chạy), [Thoát] tắt hẳn.
+   - Trợ lý ngữ pháp (mặc định chỉ gợi ý): dừng gõ khoảng một giây để thấy lỗi và cách sửa.
+   - Gợi ý cụm từ bằng phím Tab: mặc định tắt, bật ở ô "Gợi ý hoàn tất từ (Tab / Ctrl+Space)".
+   - Bảng Emoji: Ctrl + Alt + E, hoặc gõ : rồi vài chữ (ví dụ :cuoi).
+   - Hướng dẫn đầy đủ có hình: https://github.com/hunglinhpt/TextVN/blob/main/docs/user-guide.md
 
 5. GỠ BỎ BẢN CHẠY NGAY
    - Chạy uninstall.ps1 (chuột phải → Run with PowerShell): tắt TextVN và gỡ đăng ký bộ gõ.

@@ -1,10 +1,24 @@
 # Khắc phục sự cố TextVN (Troubleshooting)
 
-> Bản tiếng Anh ở mục [# English](#english) cuối file — cùng cấu trúc, cùng số liệu.
-> Hướng dẫn cài đặt đầy đủ: [user-guide.md](user-guide.md). Báo lỗi:
-> <https://github.com/hunglinhpt/TextVN/issues>.
+**Tiếng Việt** · [English](#english)
 
-## 1. Bắt đầu: xuất gói chẩn đoán (30 giây)
+Hướng dẫn cài đặt đầy đủ: [Hướng dẫn sử dụng](user-guide.md). Báo lỗi:
+<https://github.com/hunglinhpt/TextVN/issues>.
+
+## Thử nhanh trước
+
+Phần lớn trường hợp chỉ cần một trong các bước sau:
+
+1. **Không ra dấu:** nhìn biểu tượng TextVN. Đang là **E** thì nhấn rồi nhả **Ctrl + Shift** để về **V**.
+2. **Vẫn không ra dấu:** chọn lại TextVN bằng `Win + Space` (Windows), `Super + Space` (Linux) hoặc Input
+   Sources trên thanh menu (macOS).
+3. **Chữ bị lặp hoặc mất dấu:** thoát UniKey, EVKey hay bộ gõ khác đang chạy (xem mục 2).
+4. **Vừa cài hoặc vừa cập nhật:** đóng rồi mở lại ứng dụng đang gõ. Trên Linux, đăng xuất rồi đăng nhập lại.
+
+Các sự cố hay gặp khác có trong [Hướng dẫn sử dụng, mục 13](user-guide.md#13-sự-cố-thường-gặp). Phần dưới đây
+đi sâu hơn, dành cho khi các bước trên chưa giải quyết được và cho người quản trị máy.
+
+## 1. Xuất gói chẩn đoán (30 giây)
 
 Trước khi báo lỗi, hãy xuất **gói chẩn đoán** — tự ẩn tên người dùng và **không bao giờ
 chứa nội dung bạn gõ, clipboard hay từ vựng cá nhân**.
@@ -125,30 +139,20 @@ Cài tay:
 **RHEL 8.10 / Rocky 8 / AlmaLinux 8**: Fcitx5 không có trong BaseOS/AppStream — dùng **IBus**
 (mặc định của GNOME). TextVN chạy IBus ngay khi cài, không cần Fcitx5.
 
-**Vì sao plugin Fcitx5 và bảng cài đặt GTK 4 cần glibc 2.35?** Tarball có hai baseline:
-`bin/textvn`, `textvn-ibus-engine`, `textvn-settings-gtk3` dựng trên AlmaLinux 8
-(**glibc ≤ 2.28** — cổng `cargo xtask check-elf-abi` chặn ký hiệu mới hơn), chạy trên mọi
-distro trong bảng. `libtextvn-fcitx5.so` và `textvn-settings-gtk4` chỉ có ý nghĩa trên máy có
-Fcitx5 ≥ 5.0.14 / GTK 4 — các thư viện đó chỉ có trên distro glibc ≥ 2.35, nên dựng trên
-Ubuntu 22.04. Máy cũ hơn tự dùng IBus + GTK 3 (`bin/textvn-settings` tự chọn).
-
-Kiểm thử thật trong CI mỗi lần push: E2E đầy đủ trên RHEL 8.10 / AlmaLinux 8, RHEL 9 /
-AlmaLinux 9, SLES 15 / openSUSE Leap 15.6, Ubuntu 22.04, Debian 12, Ubuntu 24.04, Fedora 41,
-Arch Linux; smoke (ldd, CLI chẩn đoán, `--check-abi`, cài/gỡ per-user) trên Ubuntu 20.04 và
-Debian 11.
+**Máy Linux cũ** (glibc từ 2.28 đến trước 2.35, như RHEL 8/9, SLES 15): TextVN tự dùng IBus và bảng cài đặt GTK 3.
+Phần dành cho Fcitx5 và bảng cài đặt GTK 4 chỉ chạy trên bản phân phối có glibc 2.35 trở lên.
 
 ### Giới hạn đã biết khi gõ trên Linux
 
-TextVN giữ từ đang gõ trong **preedit** (gạch chân) và không bao giờ gửi lại phím BackSpace,
-nên không dính lớp lỗi "mất chữ/đảo chữ khi gõ nhanh" của bộ gõ gửi thẳng chữ. Các giới hạn còn
-lại nằm ở ứng dụng hoặc compositor (đối chiếu đầy đủ: `docs/40-linux/P3-8-COMPETITOR-BUG-AUDIT-2026-11.md`):
+TextVN giữ từ đang gõ trong vùng soạn thảo riêng (một số ứng dụng gạch chân từ này) và không gửi phím Backspace giả,
+nên gõ nhanh không bị mất hay đảo chữ. Các giới hạn dưới đây nằm ở ứng dụng hoặc môi trường desktop:
 
 | Hiện tượng | Nguyên nhân | Cách tránh |
 |---|---|---|
-| Thanh địa chỉ Chrome (Wayland) không tự điền URL khi còn gạch chân: `face` + Enter ra tìm kiếm | Chromium tắt tự điền khi đang có preedit | gõ Space hoặc → trước Enter, hoặc Ctrl+Shift sang EN |
+| Thanh địa chỉ Chrome (Wayland) không tự điền URL khi còn gạch chân: `face` + Enter ra tìm kiếm | Chrome tắt tự điền khi từ đang gõ chưa chốt | gõ Space hoặc → trước Enter, hoặc Ctrl+Shift sang EN |
 | `sudo` trong terminal: mật khẩu hiện ở gạch chân khi đang bật tiếng Việt | terminal không báo "ô mật khẩu" cho bộ gõ | Ctrl+Shift sang EN trước khi gõ mật khẩu (terminal ở EN nhận phím thẳng) |
 | vim chế độ thường: `dd` thành `đ` | mọi bộ gõ đều nhận phím trước vim | tắt tiếng Việt khi điều khiển vim |
-| Mẫu Math không dời được con trỏ trên GNOME 50.0–50.3 (Ubuntu 26.04) | mutter bỏ phím bộ gõ gửi lại (mutter#4853) | cập nhật lên GNOME ≥ 50.4; `textvn-cli --diagnose` báo `W_MUTTER_FORWARD_KEY_BUG` |
+| Mẫu Math không dời được con trỏ trên GNOME 50.0–50.3 (Ubuntu 26.04) | mutter bỏ phím bộ gõ gửi lại (mutter#4853) | cập nhật lên GNOME ≥ 50.4; `textvn --diagnose` báo `W_MUTTER_FORWARD_KEY_BUG` |
 | Ctrl+Shift+F9 (chuyển mã vùng bôi đen) không chạy với app GTK 3/Firefox trên Wayland | GTK 3 không báo vùng bôi đen cho bộ gõ | dùng app GTK 4/Qt, hoặc phiên X11 |
 | Trợ lý sửa câu không tự sửa trong Chrome/VS Code (X11) và trên Sway | app/compositor không báo chữ quanh con trỏ | an toàn: không sửa khi không xác minh được |
 | Steam không nhận tiếng Việt | Steam qua XIM không chuyển phím cho bộ gõ | chạy Steam với `LC_CTYPE=zh_CN.UTF-8` |
@@ -158,10 +162,10 @@ lại nằm ở ứng dụng hoặc compositor (đối chiếu đầy đủ: `do
 | Tình huống | Hành vi / cách xử lý |
 |---|---|
 | Không có quyền quản trị (máy công ty) | Bộ cài cho tài khoản và bản portable chỉ ghi được `HKCU`, mà Windows chỉ nạp bộ gõ TSF có đăng ký cho cả máy (`HKLM`). `register.log` ghi `RegisterProfile qua API TSF → 0x80004005`, mọi `ActivateProfile → 0x80004005` và dòng `(E184)`. Từ 0.2.118 bản x64 **tự chuyển sang chế độ tương thích** (hook bàn phím `textvn-hook.exe`, giống UniKey): gõ được ngay, không cần làm gì. Muốn mọi tài khoản dùng TSF: IT cài `TextVN-setup-<ver>-windows-x64-machine.exe` một lần. Bản ARM64 không có hook nên cần bản cài cho cả máy |
-| Chế độ tương thích (hook bàn phím): app chạy quyền quản trị gõ ra không dấu | Windows không cho app thường gửi phím vào app chạy quyền quản trị, nên TextVN để phím đi nguyên văn (không mất chữ). Muốn gõ có dấu ở đó: IT cài `TextVN-setup-<ver>-windows-x64-machine.exe` (TSF không bị giới hạn này) (E189) |
-| Chế độ tương thích: ô giới hạn số ký tự đã đầy, thêm dấu vào chữ cuối làm mất một chữ | Để xoá đúng phần gợi ý bôi đen (thanh địa chỉ, Excel), TextVN gõ một ký tự đệm trước khi xoá; ô đã đầy từ chối ký tự này. Xoá bớt một ký tự rồi gõ lại (E187) |
-| Chế độ tương thích: dừng gõ mà không thấy bảng gợi ý của Trợ lý | Bản 0.2.118–0.2.121 chưa có Trợ lý ở chế độ này; cập nhật lên 0.2.122 trở lên. Từ bản đó bảng hiện sau khi dừng gõ 0,5–1 giây nếu câu có lỗi, trừ khi đang tắt tiếng Việt, ở terminal, ở ô mật khẩu hoặc ở ứng dụng bạn đã tắt Trợ lý riêng. Chưa có `Ctrl+Space` và chưa tự sửa ở chế độ này (E209) |
-| Triển khai cho cả máy (IT) | `TextVN-setup-<ver>-windows-x64-machine.exe` (Program Files + `HKLM`), cài im lặng: xem [user-guide.md](user-guide.md) §Cài đặt im lặng |
+| Chế độ tương thích (hook bàn phím): app chạy quyền quản trị gõ ra không dấu | Windows không cho app thường gửi phím vào app chạy quyền quản trị, nên TextVN để phím đi nguyên văn (không mất chữ). Muốn gõ có dấu ở đó: IT cài `TextVN-setup-<ver>-windows-x64-machine.exe` (TSF không bị giới hạn này) |
+| Chế độ tương thích: ô giới hạn số ký tự đã đầy, thêm dấu vào chữ cuối làm mất một chữ | Để xoá đúng phần gợi ý bôi đen (thanh địa chỉ, Excel), TextVN gõ một ký tự đệm trước khi xoá; ô đã đầy từ chối ký tự này. Xoá bớt một ký tự rồi gõ lại |
+| Chế độ tương thích: dừng gõ mà không thấy bảng gợi ý của Trợ lý | Bản 0.2.118–0.2.121 chưa có Trợ lý ở chế độ này; cập nhật lên 0.2.122 trở lên. Từ bản đó bảng hiện sau khi dừng gõ 0,5–1 giây nếu câu có lỗi, trừ khi đang tắt tiếng Việt, ở terminal, ở ô mật khẩu hoặc ở ứng dụng bạn đã tắt Trợ lý riêng. Chưa có `Ctrl+Space` và chưa tự sửa ở chế độ này |
+| Triển khai cho cả máy (IT) | `TextVN-setup-<ver>-windows-x64-machine.exe` (Program Files + `HKLM`), cài im lặng: xem [enterprise-deployment.md](enterprise-deployment.md#1-cài-đặt-hàng-loạt) |
 | Windows từ chối kích hoạt bản per-user / portable (Windows 11 24H2 trở lên, Windows Server 2025, máy doanh nghiệp) | Tài khoản có quyền quản trị: TextVN hỏi UAC **một lần**, chép bộ gõ vào `C:\Program Files\TextVN-PortableTSF\<ver>` rồi đăng ký cho cả máy (HKLM không bao giờ trỏ vào thư mục người dùng ghi được). Bấm Cancel thì gõ bằng chế độ tương thích. `uninstall.ps1` hỏi quyền quản trị một lần để gỡ bản chép |
 | Windows 10 LTSC 2019/2021, Enterprise không có Microsoft Store / WebView2 | Không cần: TextVN không dùng WebView2, không cần Store; CRT liên kết tĩnh (`+crt-static`) nên không cần VC++ Redistributable; API chỉ có trên Win11 được nạp động (fallback trên Win10 1507+) |
 | Portable trong `D:\Tools\TextVN`, USB, thư mục có dấu tiếng Việt | Chạy được từ thư mục đó (dùng TSF khi đã đăng ký cho cả máy, không thì chế độ tương thích). Cấu hình lưu ở `%APPDATA%\TextVN`, log ở `%LOCALAPPDATA%\TextVN\logs` (xem lưu ý dưới) |
@@ -189,10 +193,23 @@ portable: chuột phải biểu tượng khay → **Gỡ cài đặt** (gỡ đ�
 
 # English
 
-> Same structure and numbers as the Vietnamese section above. Full installation guide:
-> [user-guide.md](user-guide.md). Bug reports: <https://github.com/hunglinhpt/TextVN/issues>.
+Full installation guide: [user guide](user-guide.md) (Vietnamese). Bug reports:
+<https://github.com/hunglinhpt/TextVN/issues>.
 
-## 1. Start here: export a diagnostic bundle (30 seconds)
+## Quick fixes to try first
+
+Most cases need only one of these steps:
+
+1. **No accents:** look at the TextVN icon. If it shows **E**, press and release **Ctrl + Shift** to go back to **V**.
+2. **Still no accents:** pick TextVN again with `Win + Space` (Windows), `Super + Space` (Linux) or Input Sources in
+   the menu bar (macOS).
+3. **Doubled letters or lost accents:** quit UniKey, EVKey or any other Vietnamese input method (see section 2).
+4. **Just installed or updated:** close and reopen the app you are typing in. On Linux, log out and back in.
+
+More everyday problems are covered in the [user guide, section 13](user-guide.md#13-sự-cố-thường-gặp) (Vietnamese). The
+rest of this page goes deeper, for when these steps do not help and for system administrators.
+
+## 1. Export a diagnostic bundle (30 seconds)
 
 Before reporting a bug, export a **diagnostic bundle** — it redacts your user name and
 **never contains anything you typed, your clipboard or your personal vocabulary**.
@@ -314,32 +331,20 @@ machine using IBus. Manual installation:
 **RHEL 8.10 / Rocky 8 / AlmaLinux 8**: Fcitx5 is not in BaseOS/AppStream — use **IBus**
 (GNOME's default). TextVN works on IBus right after installation, Fcitx5 is not required.
 
-**Why do the Fcitx5 plugin and the GTK 4 settings window need glibc 2.35?** The tarball has
-two baselines: `bin/textvn`, `textvn-ibus-engine` and `textvn-settings-gtk3` are built on
-AlmaLinux 8 (**glibc ≤ 2.28** — the `cargo xtask check-elf-abi` gate rejects newer symbols)
-and run on every distribution in the table. `libtextvn-fcitx5.so` and `textvn-settings-gtk4`
-only matter on machines with Fcitx5 ≥ 5.0.14 / GTK 4 — those libraries only exist on glibc ≥
-2.35 distributions, so they are built on Ubuntu 22.04. Older machines automatically use
-IBus + GTK 3 (`bin/textvn-settings` selects it).
-
-Real CI tests on every push: full E2E on RHEL 8.10 / AlmaLinux 8, RHEL 9 / AlmaLinux 9,
-SLES 15 / openSUSE Leap 15.6, Ubuntu 22.04, Debian 12, Ubuntu 24.04, Fedora 41 and Arch
-Linux; smoke tests (ldd, diagnostic CLI, `--check-abi`, per-user install/uninstall) on
-Ubuntu 20.04 and Debian 11.
+**Older Linux systems** (glibc 2.28 up to, but not including, 2.35, such as RHEL 8/9 and SLES 15): TextVN automatically uses
+IBus and the GTK 3 settings window. The Fcitx5 part and the GTK 4 settings window need glibc 2.35 or later.
 
 ### Known typing limitations on Linux
 
-TextVN keeps the word being typed in **preedit** (underlined) and never forwards BackSpace, so it
-is immune to the "lost/reordered letters when typing fast" class of bugs of direct-commit IMEs.
-The remaining limitations live in applications or compositors (full comparison:
-`docs/40-linux/P3-8-COMPETITOR-BUG-AUDIT-2026-11.md`):
+TextVN keeps the word being typed in its own composing area (some apps underline it) and never sends fake Backspace
+keys, so fast typing does not lose or reorder letters. The limits below come from applications or the desktop:
 
 | Symptom | Cause | Workaround |
 |---|---|---|
-| Chrome address bar (Wayland) does not inline-autocomplete while a word is underlined: `face` + Enter searches instead | Chromium disables inline autocomplete during preedit | press Space or → before Enter, or switch to EN with Ctrl+Shift |
+| Chrome address bar (Wayland) does not inline-autocomplete while a word is underlined: `face` + Enter searches instead | Chrome turns autocomplete off while a word is still being composed | press Space or → before Enter, or switch to EN with Ctrl+Shift |
 | `sudo` in a terminal: the password shows in the underline while Vietnamese is on | terminals do not tell the IME it is a password prompt | switch to EN with Ctrl+Shift before typing the password (EN mode passes keys straight through) |
 | vim normal mode: `dd` becomes `đ` | every IME sees keys before vim | turn Vietnamese off while driving vim |
-| Math templates cannot move the caret on GNOME 50.0–50.3 (Ubuntu 26.04) | mutter drops keys forwarded by IMEs (mutter#4853) | update to GNOME ≥ 50.4; `textvn-cli --diagnose` reports `W_MUTTER_FORWARD_KEY_BUG` |
+| Math templates cannot move the caret on GNOME 50.0–50.3 (Ubuntu 26.04) | mutter drops keys forwarded by IMEs (mutter#4853) | update to GNOME ≥ 50.4; `textvn --diagnose` reports `W_MUTTER_FORWARD_KEY_BUG` |
 | Ctrl+Shift+F9 (convert selection) does nothing in GTK 3 apps/Firefox on Wayland | GTK 3 never reports the selection to the IME | use GTK 4/Qt apps, or an X11 session |
 | The grammar assistant does not auto-fix in Chrome/VS Code (X11) or on Sway | the app/compositor does not report surrounding text | safe by design: no fix when it cannot be verified |
 | Steam does not accept Vietnamese | Steam over XIM never forwards keys to the IME | start Steam with `LC_CTYPE=zh_CN.UTF-8` |
@@ -349,10 +354,10 @@ The remaining limitations live in applications or compositors (full comparison:
 | Situation | Behaviour / fix |
 |---|---|
 | No administrator rights (company PC) | The per-user installer and the portable build can only write `HKCU`, but Windows only loads TSF input methods registered for the whole machine (`HKLM`). `register.log` shows `RegisterProfile qua API TSF → 0x80004005`, every `ActivateProfile → 0x80004005` and a line with `(E184)`. From 0.2.118 the x64 build **switches to compatibility mode by itself** (keyboard hook `textvn-hook.exe`, like UniKey): it types right away, nothing to do. For every account to use TSF: IT installs `TextVN-setup-<ver>-windows-x64-machine.exe` once. The ARM64 build has no hook, so it needs the machine-wide installer |
-| Compatibility mode (keyboard hook): apps running as administrator type without accents | Windows blocks normal apps from sending keys to apps running as administrator, so TextVN lets keys through as typed (nothing is lost). To type accents there: IT installs `TextVN-setup-<ver>-windows-x64-machine.exe` (TSF has no such limit) (E189) |
-| Compatibility mode: a length-limited box is full, and adding an accent to the last letter loses a letter | To delete highlighted suggestions correctly (address bar, Excel), TextVN types a placeholder before deleting; a full box rejects it. Delete one character and type again (E187) |
-| Compatibility mode: no Assistant suggestion panel after you stop typing | Versions 0.2.118–0.2.121 have no Assistant in this mode; update to 0.2.122 or later. The panel then appears 0.5–1 second after you stop typing if the sentence has an error, except when Vietnamese is off, in terminals, in password boxes, or in apps where you turned the Assistant off. `Ctrl+Space` and automatic fixes are not available in this mode yet (E209) |
-| Machine-wide deployment (IT) | `TextVN-setup-<ver>-windows-x64-machine.exe` (Program Files + `HKLM`), silent install: see [user-guide.md](user-guide.md) §*Cài đặt im lặng* (silent install) |
+| Compatibility mode (keyboard hook): apps running as administrator type without accents | Windows blocks normal apps from sending keys to apps running as administrator, so TextVN lets keys through as typed (nothing is lost). To type accents there: IT installs `TextVN-setup-<ver>-windows-x64-machine.exe` (TSF has no such limit) |
+| Compatibility mode: a length-limited box is full, and adding an accent to the last letter loses a letter | To delete highlighted suggestions correctly (address bar, Excel), TextVN types a placeholder before deleting; a full box rejects it. Delete one character and type again |
+| Compatibility mode: no Assistant suggestion panel after you stop typing | Versions 0.2.118–0.2.121 have no Assistant in this mode; update to 0.2.122 or later. The panel then appears 0.5–1 second after you stop typing if the sentence has an error, except when Vietnamese is off, in terminals, in password boxes, or in apps where you turned the Assistant off. `Ctrl+Space` and automatic fixes are not available in this mode yet |
+| Machine-wide deployment (IT) | `TextVN-setup-<ver>-windows-x64-machine.exe` (Program Files + `HKLM`), silent install: see [enterprise-deployment.md](enterprise-deployment.md#enterprise-deployment) |
 | Windows refuses to activate the per-user / portable build (Windows 11 24H2 and later, Windows Server 2025, enterprise PCs) | Administrator accounts: TextVN asks for UAC **once**, copies the input method to `C:\Program Files\TextVN-PortableTSF\<ver>` and registers it machine-wide (HKLM never points into a user-writable folder). Cancel types in compatibility mode instead. `uninstall.ps1` asks for administrator rights once to remove the copy |
 | Windows 10 LTSC 2019/2021, Enterprise without Microsoft Store / WebView2 | Not needed: TextVN uses no WebView2 and no Store; the CRT is statically linked (`+crt-static`) so no VC++ Redistributable is required; Windows 11-only APIs are loaded dynamically (fallback on Windows 10 1507+) |
 | Portable in `D:\Tools\TextVN`, on a USB stick, or in a folder with Vietnamese characters | Runs from that folder (TSF once registered machine-wide, otherwise compatibility mode). Configuration is stored in `%APPDATA%\TextVN`, logs in `%LOCALAPPDATA%\TextVN\logs` (see the note below) |

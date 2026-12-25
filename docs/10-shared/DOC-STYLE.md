@@ -12,6 +12,10 @@ Người đọc là người dùng bộ gõ: nhân viên văn phòng, sinh viên
 muốn biết **bấm gì, thấy gì, sửa thế nào**. Họ không cần biết tên crate, tên hàm, mã task hay mã lỗi
 nội bộ.
 
+README là trang người mới đọc đầu tiên (chủ repo 2026-12-25: "hướng tới user, người đọc chứ không phải máy đọc"): tải
+bản nào, bấm gì, gõ gì ra gì. Bảng KPI và số liệu từ điển để ở `docs/quality.md`; kiến trúc, cách dựng để ở
+`docs/developer-guide.md`. Phím hay tính năng chưa chạy thật thì không viết như đang chạy.
+
 ## 2. Nên
 
 - Câu ngắn, chủ ngữ rõ, gọi người đọc là "bạn". Một ý một câu.
@@ -75,5 +79,6 @@ Chữ người dùng nhìn thấy trong cửa sổ, menu, hộp thoại và thô
 1. Đọc to một đoạn bất kỳ — có giống người hướng dẫn đồng nghiệp không?
 2. Tìm nhanh các từ ở bảng §3 (`tuyệt đối`, `triệt tiêu`, `đột phá`, mã `[A-Z]+-?\d+` giữa câu).
 3. Mọi mặc định, phím tắt, tên nút đã đối chiếu với mã nguồn hiện tại.
-4. `cargo test -p textvn-core --test readme_numbers` (số liệu từ điển trong README) và
+4. `cargo test -p textvn-core --test readme_numbers` (số liệu từ điển trong `docs/quality.md`),
+   `--test readme_download_links` (link tải trong README, phím chưa chạy) và
    `cargo xtask preflight` (link tài liệu) xanh.

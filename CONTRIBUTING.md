@@ -1,6 +1,11 @@
 # Đóng góp cho TextVN
 
-Cảm ơn bạn đã quan tâm đến TextVN! Mọi đóng góp đều được hoan nghênh — từ báo cáo lỗi, đề xuất tính năng, cải thiện tài liệu, đến code.
+Cảm ơn bạn đã quan tâm đến TextVN! Bạn không cần biết lập trình để góp sức: một báo lỗi rõ ràng hay
+một ý kiến về tài liệu cũng rất có ích.
+
+- Gặp lỗi khi gõ: xem [Cách báo lỗi](#cách-báo-lỗi).
+- Muốn có thêm tính năng: xem [Đề xuất tính năng](#đề-xuất-tính-năng).
+- Muốn sửa mã nguồn: xem [Quy trình phát triển](#quy-trình-phát-triển).
 
 ---
 
@@ -10,24 +15,25 @@ Dự án này tuân thủ [Contributor Covenant Code of Conduct](https://www.con
 
 ---
 
-## Cách báo cáo lỗi (Bug Report)
+## Cách báo lỗi
 
-1. **Kiểm tra Issues** — Xem lỗi đã được báo cáo chưa
-2. **Chạy `textvn-cli doctor`** và đính kèm output (hoặc file `.zip` từ `--export`)
-3. **Mô tả chi tiết**:
-   - Hệ điều hành và phiên bản (Windows: Settings → About; macOS: About This Mac; Linux: distro + IBus/Fcitx5)
-   - Phiên bản TextVN (Bảng điều khiển → **Thông tin**; Windows: `version.json` trong file `--export`)
-   - Các bước tái hiện lỗi
-   - Hành vi mong đợi vs thực tế
-4. **Không đính kèm text/nội dung bạn đã gõ** — Chúng tôi nghiêm túc bảo vệ quyền riêng tư
+1. Tìm trong [danh sách báo lỗi](https://github.com/hunglinhpt/TextVN/issues) xem lỗi đã có người báo chưa.
+2. Mở Bảng điều khiển → **Hướng dẫn** → **Chẩn đoán & xuất log**. TextVN lưu một tệp chẩn đoán ra Desktop. Tệp này không
+   chứa chữ bạn gõ.
+3. [Mở báo lỗi mới](https://github.com/hunglinhpt/TextVN/issues/new), kéo tệp chẩn đoán vào và ghi:
+   - bạn gõ phím gì, chữ nào hiện ra, bạn mong đợi chữ gì;
+   - ứng dụng đang dùng và hệ điều hành (Linux: ghi thêm bản phân phối và IBus hay Fcitx5);
+   - phiên bản TextVN (Bảng điều khiển → **Thông tin**).
+4. Xin **đừng dán nội dung riêng tư** vào báo lỗi. Một từ hay câu ví dụ là đủ.
+
+Lỗ hổng bảo mật thì báo theo [SECURITY.md](SECURITY.md), không ghi chi tiết ở trang công khai.
 
 ---
 
-## Đề xuất tính năng (Feature Request)
+## Đề xuất tính năng
 
-- Mở Issue với label `enhancement`
-- Mô tả use case cụ thể (không chỉ tính năng trừu tượng)
-- Nếu có thể, mô tả cách các bộ gõ khác (UniKey, EVKey) giải quyết vấn đề tương tự
+Mở báo lỗi mới và kể tình huống bạn gặp: bạn đang làm gì, đang vướng ở đâu, bạn mong TextVN làm gì. Nếu bộ gõ khác đã
+giải quyết được, cho biết họ làm thế nào.
 
 ---
 
@@ -154,13 +160,13 @@ metainfo, build-release-report, common-errors (nếu có lỗi mới).
 | `ffi/` (`textvn-ffi`) | C ABI cho adapter (`ffi/include/textvn_ffi.h`) | ✅ | ✅ | ✅ |
 | `strategy/` · `appdb/` · `field-detect/` | Chọn cách chèn chữ theo app/ô nhập | ✅ | ✅ | ✅ |
 | `config/` (`textvn-config`) | Schema + parser cấu hình `config.v1` | ✅ | ✅ | ✅ |
-| `cli/` (`textvn-cli`) | register/doctor/replay/verify | ✅ | replay/verify | replay/verify (cài thành `textvn`) |
+| `cli/` (`textvn-cli`) | register/doctor/replay/verify | ✅ | replay/verify | doctor/check-file/replay/verify (cài thành `textvn`) |
 | `ipc/` (`textvn-ipc`) | Codec IPC (named pipe); macOS/Linux hiện thực cùng giao thức `schemas/ipc.v1.md` bằng Swift/C | ✅ | — | — |
 | `tray/` (`textvn-tray` → `TextVN.exe`) | Khay + bảng điều khiển Win32 | ✅ | — | — |
-| `adapters/windows-tsf`, `windows-hook` | TSF TIP · hook (chỉ gói Compatibility) | ✅ | — | — |
+| `adapters/windows-tsf`, `windows-hook` | TSF TIP · hook (chế độ tương thích, có trong gói x64) | ✅ | — | — |
 | `adapters/macos-imk`, `macos-app` | Bộ gõ IMK + app menu bar/Cài đặt (Swift) | — | ✅ | — |
 | `adapters/macos-tap` | CGEventTap opt-in — có test, **chưa** có trong bản phát hành | — | 🔄 | — |
-| `adapters/linux-ibus`, `linux-fcitx5`, `linux-common`, `linux-settings` | IBus/Fcitx5 + bảng điều khiển GTK4 (C/C++, CMake) | — | — | ✅ |
+| `adapters/linux-ibus`, `linux-fcitx5`, `linux-common`, `linux-settings` | IBus/Fcitx5 + bảng điều khiển GTK 3/GTK 4 (C/C++, CMake) | — | — | ✅ |
 
 ---
 
@@ -177,6 +183,6 @@ Mọi file mới phải có SPDX header:
 
 ## Hỏi & Hỗ trợ
 
-- **Bugs & Features**: Mở Issue trên GitHub
-- **Thảo luận**: GitHub Discussions
+- **Báo lỗi, đề xuất tính năng**: [Issues](https://github.com/hunglinhpt/TextVN/issues)
+- **Hỏi đáp, thảo luận**: [Discussions](https://github.com/hunglinhpt/TextVN/discussions)
 - **Bảo mật**: Xem [SECURITY.md](SECURITY.md) để báo cáo lỗ hổng bảo mật

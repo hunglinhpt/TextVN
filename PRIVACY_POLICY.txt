@@ -1,7 +1,7 @@
 PRIVACY POLICY — TextVN (Vietnamese Input Method)
 =================================================
 
-Last updated / Cập nhật: October 22, 2026
+Last updated / Cập nhật: December 25, 2026
 Developer / Nhà phát triển: (C) 2026 Bui Hung Linh - LinhBH.CoM (Vietnam)
 Contact / Liên hệ: https://github.com/hunglinhpt/TextVN/issues
 
@@ -19,11 +19,12 @@ WHAT WE COLLECT: NOTHING.
    recorded, stored, or transmitted anywhere.
 2. No telemetry, no analytics, no advertising, no tracking of any kind.
 3. The app does not require an account and does not connect to any server
-   to function. The only network activity associated with TextVN is the
-   download you perform yourself from this repository's GitHub Releases
-   page.
+   to function. Downloads and updates come from the channel you installed
+   from (GitHub Releases, Microsoft Store, Homebrew or your Linux package
+   repository) and are carried out by that channel, not by TextVN.
 4. Local settings storage: your preferences (typing method, shortcuts,
-   abbreviation/macro list, English-word exceptions) are stored in a local
+   abbreviation/macro list, English-word exceptions) and the words and
+   corrections TextVN has learned from your typing (see item 9) are stored in a local
    configuration folder on your device:
      - Windows: %APPDATA%\TextVN
      - macOS:   ~/Library/Application Support/TextVN
@@ -47,13 +48,26 @@ WHAT WE COLLECT: NOTHING.
    the Store package, that check unregisters the input method and deletes
    those copied files; the tray menu item "Gỡ cài đặt" does the same
    immediately and then opens Settings > Apps.
-8. Grammar and Spelling Assist (Optional, Off by Default): The Assist
-   feature operates entirely offline and in-process. Keystroke content is
-   never logged or stored. When using operating-system spellcheck integration
+8. Grammar and Spelling Assist (on by default, in "suggest only" mode): the
+   Assist feature operates entirely offline, on your device. The sentences
+   it checks are never logged or stored. When using operating-system spellcheck integration
    (Windows Spell Checking API, macOS NSSpellChecker, Linux Enchant),
    queries are handled by local operating-system components without any network
-   transmission by TextVN. The feature is disabled by default and can be turned
-   off at any time in Settings or the tray menu.
+   transmission by TextVN. By default Assist only suggests and never changes
+   text by itself. You can turn it off at any time in Settings.
+9. Self-learning (on by default): to make better suggestions, TextVN remembers
+   words you use often and corrections you accept or dismiss. This data stays
+   in the local configuration folder listed in item 4 and is never sent
+   anywhere. Password fields and terminals are not learned from. You can turn
+   the feature off, or erase everything with "Xóa dữ liệu đã học" (Erase
+   learned data) in Settings.
+10. Windows without machine-wide registration (0.2.118 and later): if you
+   accept the Windows administrator prompt (UAC), TextVN copies its own
+   program files (no user data) to C:\Program Files\TextVN-PortableTSF. If you
+   have no administrator rights, the x64 version from GitHub uses a
+   compatibility mode that receives keys through a Windows keyboard hook.
+   Those keys are used only to form Vietnamese text and are never recorded
+   or transmitted.
 
 CHILDREN'S PRIVACY: TextVN does not collect any data from any user of any
 age, so there is nothing to protect or disclose.
@@ -78,10 +92,10 @@ CHÚNG TÔI THU THẬP: KHÔNG CÓ GÌ.
    TextVN. Không ghi lại, không lưu trữ, không gửi đi bất cứ đâu.
 2. Không thống kê, không quảng cáo, không theo dõi dưới mọi hình thức.
 3. Ứng dụng không cần tài khoản và không kết nối tới máy chủ nào để hoạt
-   động. Hoạt động mạng duy nhất liên quan đến TextVN là việc bạn tự tải
-   bộ cài từ trang GitHub Releases của repo này.
-4. Cấu hình (kiểu gõ, phím tắt, bảng gõ tắt, từ tiếng Anh ngoại lệ) được
-   lưu tại thư mục cục bộ trên máy bạn (Windows: %APPDATA%\TextVN; macOS:
+   động. Việc tải và cập nhật do kênh bạn đã cài thực hiện (GitHub Releases,
+   Microsoft Store, Homebrew hoặc kho gói Linux), không phải do TextVN.
+4. Cấu hình (kiểu gõ, phím tắt, bảng gõ tắt, từ tiếng Anh ngoại lệ) cùng các
+   từ và cách sửa TextVN đã học từ cách bạn gõ (xem mục 9) được lưu tại thư mục cục bộ trên máy bạn (Windows: %APPDATA%\TextVN; macOS:
    ~/Library/Application Support/TextVN; Linux: ~/.config/TextVN). Bạn xem
    và sửa được trực tiếp; gỡ TextVN không xoá các tệp này trừ khi bạn tự xoá.
 5. Chẩn đoán: lệnh "doctor" chỉ thu thập thông tin môi trường KHI BẠN chạy,
@@ -98,14 +112,25 @@ CHÚNG TÔI THU THẬP: KHÔNG CÓ GÌ.
    Khi bạn gỡ gói Store, bước kiểm tra đó gỡ đăng ký bộ gõ và xoá các tệp đã
    chép; mục "Gỡ cài đặt" ở menu khay làm việc này ngay rồi mở Cài đặt ›
    Ứng dụng.
-8. Trợ lý ngữ pháp và chính tả (Tùy chọn, mặc định tắt): Tính năng Trợ lý
-   ngữ pháp hoạt động hoàn toàn cục bộ (offline) trong tiến trình. Nội dung gõ
-   phím không bao giờ bị ghi lại hay lưu trữ. Khi sử dụng kiểm tra chính tả của
+8. Trợ lý ngữ pháp và chính tả (mặc định bật, ở chế độ "Chỉ gợi ý"): Trợ lý
+   hoạt động hoàn toàn trên máy bạn, không cần mạng. Câu được kiểm tra không
+   bao giờ bị ghi lại hay lưu trữ. Khi sử dụng kiểm tra chính tả của
    hệ điều hành (Windows Spell Checking API, macOS NSSpellChecker, Linux Enchant),
    các truy vấn được xử lý bởi thành phần nội bộ của hệ điều hành và không có dữ
-   liệu nào được TextVN gửi qua mạng. Tính năng này mặc định tắt và có thể bật/tắt
-   bất kỳ lúc nào trong Cài đặt hoặc menu khay.
-9. Quyền riêng tư của trẻ em: TextVN không thu thập dữ liệu của người dùng
+   liệu nào được TextVN gửi qua mạng. Mặc định Trợ lý chỉ gợi ý, không tự
+   sửa chữ. Bạn tắt được bất kỳ lúc nào trong Cài đặt.
+9. Tự học (mặc định bật): để gợi ý hợp với bạn hơn, TextVN nhớ những từ bạn
+   hay dùng và cách sửa bạn đã nhận hoặc bỏ qua. Dữ liệu này chỉ nằm trong thư
+   mục cấu hình nêu ở mục 4, không gửi đi đâu. TextVN không học từ ô mật khẩu
+   và terminal. Bạn tắt được tính năng này, hoặc xoá hết bằng nút "Xóa dữ liệu
+   đã học" trong Cài đặt.
+10. Windows khi bộ gõ chưa đăng ký cho cả máy (từ bản 0.2.118): nếu bạn đồng ý
+   hộp hỏi quyền quản trị (UAC), TextVN chép chính các tệp chương trình (không
+   có dữ liệu người dùng) vào C:\Program Files\TextVN-PortableTSF. Nếu bạn không
+   có quyền quản trị, bản x64 tải từ GitHub dùng chế độ tương thích, nhận phím
+   qua hook bàn phím của Windows. Các phím đó chỉ dùng để ghép chữ tiếng Việt,
+   không ghi lại và không gửi đi.
+11. Quyền riêng tư của trẻ em: TextVN không thu thập dữ liệu của người dùng
    ở mọi lứa tuổi.
 
 CHÍNH SÁCH NÀY THAY ĐỔI KHI NÀO: tệp này là nguồn chân lý duy nhất, nằm
