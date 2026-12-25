@@ -188,7 +188,7 @@ tap_until_flip() {
             sleep 0.2
             s="$(vi_state)"
             if [[ "$s" != "$s0" && "$s" != unknown ]]; then
-                echo "[e2e-desktop:$DE] E144: phim toi engine cham, doi sau $((n * 200)) ms" >&2
+                [[ $n -le 5 ]] || echo "[e2e-desktop:$DE] E144: phim toi engine cham, doi sau $((n * 200)) ms" >&2
                 if [[ $taps -gt 1 ]]; then
                     echo "[e2e-desktop:$DE] can $taps lan tap Ctrl+Shift (lan 1 bi compositor nuot keyup — gioi han moi truong headless, khong phai loi TextVN)" >&2
                 fi
@@ -240,6 +240,7 @@ export -f wait_ibus_engine
 
 toggle_case() {
     local win="$1" got s0
+    ( for _ in $(seq 1 60); do echo "$(date +%T.%N | cut -c1-12) $(xdotool getwindowfocus getwindowname 2>&1 | tail -1 | cut -c1-20)"; sleep 0.1; done ) > "$ROOT/logs/focus.txt" 2>&1 &
     xdotool windowactivate --sync "$win" >/dev/null 2>&1 || true
     sleep 1
     # Đánh thức input context (GNOME Shell/headless có thể focus muộn): gõ rồi xoá 1 ký tự.
@@ -252,6 +253,12 @@ toggle_case() {
     if ! tap_until_flip "$s0"; then
         echo "[e2e-desktop:$DE] chan doan: state.json: $(ls -l "$XDG_CONFIG_HOME/TextVN/state.json" 2>&1)" >&2
         echo "[e2e-desktop:$DE] chan doan: ibus engine: $(ibus engine 2>&1)" >&2
+        mkdir -p "$ROOT/logs"; import -window root "$ROOT/logs/shot-1.png" 2>/dev/null
+        xdotool search --onlyvisible --name '.*' 2>/dev/null | while read -r w; do echo "PROBE win $w [$(xdotool getwindowname "$w" 2>/dev/null)]"; done >&2
+        xdotool windowactivate "$win"; sleep 1; echo "PROBE sau activate: $(xdotool getactivewindow 2>&1 | tail -1) focus=$(xdotool getwindowfocus getwindowname 2>&1 | tail -1)" >&2; import -window root "$ROOT/logs/shot-2.png" 2>/dev/null
+        xdotool mousemove --window "$win" 400 300 click 1; sleep 1; echo "PROBE sau click: $(xdotool getactivewindow 2>&1 | tail -1) focus=$(xdotool getwindowfocus getwindowname 2>&1 | tail -1)" >&2; import -window root "$ROOT/logs/shot-3.png" 2>/dev/null
+        xdotool key Escape; sleep 1; echo "PROBE sau Escape: $(xdotool getactivewindow 2>&1 | tail -1) focus=$(xdotool getwindowfocus getwindowname 2>&1 | tail -1)" >&2; import -window root "$ROOT/logs/shot-4.png" 2>/dev/null
+        echo "PROBE shell.log:" >&2; tail -n 40 "$T/shell.log" >&2
         # Phim khong toi engine: con tro co con o cua so soan thao khong, shell co bao gi khong.
         echo "[e2e-desktop:$DE] chan doan: soan=$win active=$(xdotool getactivewindow 2>&1) focus=$(xdotool getwindowfocus 2>&1) [$(xdotool getwindowfocus getwindowname 2>&1)]" >&2
         tail -n 15 "$T/shell.log" 2>/dev/null >&2 || true
