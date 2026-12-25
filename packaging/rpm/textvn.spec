@@ -78,8 +78,8 @@ and Simple Telex styles) using a shared Rust engine on Windows, macOS and
 Linux. This package provides the IBus engine, the Fcitx5 addon and the GTK4
 settings application.
 
-The input method is loaded by the session's ibus-daemon or fcitx5, so it must
-be installed system-wide (it cannot run inside Flatpak or Snap).
+The input method is loaded by the session's ibus-daemon or fcitx5, so this
+package installs it system-wide.
 
 %prep
 %autosetup -n textvn-%{version}

@@ -17,8 +17,8 @@
 6. CI `ci-linux.yml` xanh trên matrix distro (Ubuntu LTS, Fedora, Arch).
 7. Review 2/2 của Phần 3 hoàn tất.
 
-**Không nằm trong Phần 3:** AI suggest, Hán-Nôm, snap/Flatpak cho IME (loại — không cung cấp
-input method cho system được), global hook cài sẵn (`PLAN §3.7`: "không cài global hook").
+**Không nằm trong Phần 3:** AI suggest, Hán-Nôm, snap/Flatpak cho IME (snap: không cung cấp
+input method cho system được; Flatpak: làm được dưới dạng addon Fcitx5 nhưng chưa đưa lên — `docs/release/linux-distribution.md` §2a), global hook cài sẵn (`PLAN §3.7`: "không cài global hook").
 **Bất biến:** FFI (`P0-2`), schema (`P0-3`), corpus (`P0-4`) — mọi thay đổi phải bump đúng `P0-2 §6`.
 
 ## 2. Kiến trúc process (nhất quán `P1-0 §2` / `P2-0 §2`)

@@ -35,5 +35,5 @@ Description: Vietnamese input method editor (Telex, VNI, VIQR) for IBus and Fcit
  Vietnamese syllables.
  .
  The input method integrates with the session's input-method framework: it is
- loaded by the host ibus-daemon or fcitx5 process, so it is not sandboxable
- inside Flatpak/Snap (see /usr/share/doc/textvn/user-guide.md).
+ loaded by the host ibus-daemon or fcitx5 process, so this package installs it
+ system-wide (see /usr/share/doc/textvn/user-guide.md).
