@@ -1024,6 +1024,7 @@ app.exec()
         $queue = New-Object System.Collections.Generic.List[string]
         $(if ($b.Cases) { $b.Cases } else { $chatCases }) | ForEach-Object { $queue.Add($_) }
         $reopened = @{}
+        $late = 0
         for ($q = 0; $q -lt $queue.Count; $q++) {
             $full = $queue[$q]
             $kind, $case = $full -split '/'
@@ -1124,11 +1125,14 @@ app.exec()
                 default { [TvKeys]::Type('chaof banj'); [TvKeys]::Tap(0x0D) }
             }
             $count = if ($case -like 'next*') { 2 } else { 1 }
-            # Firefox moi mo co luc dung hinh vai giay roi moi xu ly loat phim.
-            for ($i = 0; $i -lt $(if ($b.Name -eq 'firefox') { 100 } else { 20 }); $i++) {
+            # Trinh duyet moi mo co luc dung hinh vai giay roi moi xu ly loat phim (E236: Chrome dung 3,7 s; do rieng
+            # Chrome khong co TextVN cung khung). Ca 'shift' khong gui tin nen chi cho 2 s nhu cu.
+            $wait = [Diagnostics.Stopwatch]::StartNew()
+            for ($i = 0; $i -lt $(if ($case -eq 'shift' -and $b.Name -ne 'firefox') { 20 } else { 100 }); $i++) {
                 Start-Sleep -Milliseconds 100
                 if ([TvKeys]::Title($win) -like "TVCHAT sent=$count *") { break }
             }
+            $waitMs = $wait.ElapsedMilliseconds
             Start-Sleep -Milliseconds 300
             $title = [TvKeys]::Title($win).Normalize([Text.NormalizationForm]::FormC)
             $ok = if ($case -eq 'shift') { $title.StartsWith('TVCHAT sent=0 ') } elseif ($kind -eq 'refocus') {
@@ -1136,6 +1140,17 @@ app.exec()
                 $title.StartsWith("TVCHAT sent=$count [" + (U 'ch\u00e0o b\u1ea1n/\u0110i h\u1ecdc') + '] ')
             } elseif ($case -eq 'click') { $title.StartsWith("TVCHAT sent=$count [$text] ")
             } else { $title.ToLowerInvariant().StartsWith("tvchat sent=$count [$text] ") }
+            $caseTrace = @(Get-Content $trace)
+            $from = [Array]::LastIndexOf($caseTrace, "=== $($b.Name) CH-TSF $full")
+            if ($from -ge 0) { $caseTrace = $caseTrace[$from..($caseTrace.Count - 1)] }
+            if ($ok -and $case -ne 'shift' -and $b.Name -ne 'firefox' -and $waitMs -gt 2000) {
+                # E236: cho lau hon khong duoc che loi cham cua bo go. Chinh bo go giu luong phim, hoac trinh duyet nay
+                # cham tu lan thu hai tro di, thi van la loi.
+                $late++
+                $own = ($caseTrace | ForEach-Object { if ($_ -match ' slow \S+ (\d+) ms') { [int]$Matches[1] } } | Measure-Object -Maximum).Maximum
+                Write-Host "CH-TSF ${full}: tin di cham $waitMs ms, viec lau nhat cua bo go $([int]$own) ms, lan cham thu $late"
+                if ($own -ge 500 -or $late -gt 1) { $ok = $false }
+            }
             $line = if ($ok) { "PASS [$($b.Name)] CH-TSF $full" } else { "FAIL [$($b.Name)] CH-TSF $full" }
             if (-not $ok -and -not $reopened[$full] -and $title -match '^TVCHAT sent=0 .* ready( \S+ Mozilla Firefox)?$') {
                 # Trang chua nhan MOT su kien phim nao (ke ca chu): cua so chua co ban phim, chua thu duoc gi. Mo lai dung
@@ -1155,7 +1170,9 @@ app.exec()
                 [TvKeys]::Tap(0x0D); Start-Sleep -Milliseconds 800
                 Write-Host "CH-TSF $full Enter lan 2 :: $([TvKeys]::Title($win))"
             }
-            if ($case -eq 'click' -or $kind -eq 'refocus') { Get-Content $trace | Select-Object -Last 45 | Where-Object { $_ -notmatch ' chr ' } | Out-Host }
+            # Khi do hoac cham: in ca nhat ky cua ca nay (chi thoi diem va loai phim, khong co chu) de biet dung o dau.
+            if (-not $ok -or ($waitMs -gt 2000 -and $case -ne 'shift')) { $caseTrace | Select-Object -Last 150 | Out-Host }
+            elseif ($case -eq 'click' -or $kind -eq 'refocus') { Get-Content $trace | Select-Object -Last 45 | Where-Object { $_ -notmatch ' chr ' } | Out-Host }
             else { Get-Content $trace | Select-Object -Last 12 | Where-Object { $_ -match 'vk0D' } | Out-Host }
             Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
             Start-Sleep -Milliseconds 500
