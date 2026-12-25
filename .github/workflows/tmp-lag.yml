@@ -1,0 +1,33 @@
+name: tmp-lag
+on:
+  push:
+    branches: ["claude/project-thread-yemy5d"]
+    paths: [".github/workflows/tmp-lag.yml"]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        arm: [tv, us]
+        os: [windows-2022, windows-2025]
+        lan: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - name: Do
+        shell: powershell
+        env: { GH_TOKEN: "${{ github.token }}", TV_OS: "${{ matrix.os }}" }
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'tv'
+          if ('${{ matrix.arm }}' -eq 'tv') {
+            gh run download 51790762721 -R $env:GITHUB_REPOSITORY -n textvn-windows-x64-windows-2025 -D rel
+            $zip = Get-ChildItem rel -Recurse -Filter 'TextVN-portable-*.zip' | Select-Object -First 1
+            Expand-Archive $zip.FullName $dir
+          }
+          powershell -NoProfile -ExecutionPolicy Bypass -File installer\windows\tests\tmp-chrome-lag.ps1 -Arm ${{ matrix.arm }} -Dir $dir
+          exit 0
