@@ -29,22 +29,15 @@ jobs:
         run: |
           sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
           sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o Acquire::ForceIPv4=true update -q
-          sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o Acquire::ForceIPv4=true install -y -q --no-install-recommends xvfb gnome-shell openbox gedit xdotool xclip ibus ibus-gtk3 ibus-gtk4 dbus-x11 dbus-user-session imagemagick
+          sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o Acquire::ForceIPv4=true install -y -q --no-install-recommends xvfb gnome-shell openbox gedit xdotool xclip ibus ibus-gtk3 ibus-gtk4 dbus-x11 dbus-user-session
       - name: Go that 2 lan
         run: |
           set +e
           mkdir -p logs
-          for i in 1; do
-            timeout 150 bash scripts/tmp-e144-${{ matrix.ver }}.sh gnome-x11 "$(ls dist/TextVN-*-linux-*.tar.gz | head -n1)" > "logs/$i.txt" 2>&1; rc=$?
-            echo "=== ${{ matrix.ver }} lan $i rc=$rc"; grep -aE "E144: phim|can [0-9] lan tap|FAIL|chan doan: (soan|state)" "logs/$i.txt"
+          for i in 1 2; do
+            timeout 150 bash scripts/e2e-desktop.sh gnome-x11 "$(ls dist/TextVN-*-linux-*.tar.gz | head -n1)" > "logs/$i.txt" 2>&1; rc=$?
+            echo "=== ${{ matrix.ver }} lan $i rc=$rc"; grep -aE "ban phim o cua so|can [0-9] lan tap|FAIL|chan doan: (soan|state)" "logs/$i.txt"
             [ $rc = 0 ] || tail -n 150 "logs/$i.txt"
             pkill -x gnome-shell; pkill -x Xvfb; pkill -x gedit; pkill -f ibus-daemon; sleep 1
           done
-          ls logs/*.png >/dev/null 2>&1 && echo "co=1" >> "$GITHUB_ENV"
           exit 0
-      - uses: actions/upload-artifact@v4
-        if: env.co == '1'
-        with:
-          name: shots-${{ matrix.n }}-${{ github.run_attempt }}
-          path: logs
-          retention-days: 1
