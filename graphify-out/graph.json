@@ -96245,7 +96245,7 @@
       "file_type": "code",
       "norm_label": "clear-sentence()",
       "source_file": "installer/windows/tests/test-typing.ps1",
-      "source_location": "L1384"
+      "source_location": "L1401"
     },
     {
       "id": "installer_windows_tests_test_typing_clear_verified",
@@ -96267,7 +96267,7 @@
       "file_type": "code",
       "norm_label": "close-editor()",
       "source_file": "installer/windows/tests/test-typing.ps1",
-      "source_location": "L1253"
+      "source_location": "L1270"
     },
     {
       "id": "installer_windows_tests_test_typing_codes",
@@ -96322,7 +96322,7 @@
       "file_type": "code",
       "norm_label": "open-editor()",
       "source_file": "installer/windows/tests/test-typing.ps1",
-      "source_location": "L1213"
+      "source_location": "L1230"
     },
     {
       "id": "installer_windows_tests_test_typing_poll_text",
@@ -96333,7 +96333,7 @@
       "file_type": "code",
       "norm_label": "poll-text()",
       "source_file": "installer/windows/tests/test-typing.ps1",
-      "source_location": "L1264"
+      "source_location": "L1281"
     },
     {
       "id": "installer_windows_tests_test_typing_press_emojikey",
@@ -96344,7 +96344,7 @@
       "file_type": "code",
       "norm_label": "press-emojikey()",
       "source_file": "installer/windows/tests/test-typing.ps1",
-      "source_location": "L1429"
+      "source_location": "L1446"
     },
     {
       "id": "installer_windows_tests_test_typing_record",
@@ -96355,7 +96355,7 @@
       "file_type": "code",
       "norm_label": "record()",
       "source_file": "installer/windows/tests/test-typing.ps1",
-      "source_location": "L1258"
+      "source_location": "L1275"
     },
     {
       "id": "installer_windows_tests_test_typing_u",
@@ -96377,7 +96377,7 @@
       "file_type": "code",
       "norm_label": "wait-assist()",
       "source_file": "installer/windows/tests/test-typing.ps1",
-      "source_location": "L1376"
+      "source_location": "L1393"
     },
     {
       "id": "installer_windows_tests_test_typing_wait_emoji",
@@ -96388,7 +96388,7 @@
       "file_type": "code",
       "norm_label": "wait-emoji()",
       "source_file": "installer/windows/tests/test-typing.ps1",
-      "source_location": "L1422"
+      "source_location": "L1439"
     },
     {
       "id": "docs_30_macos_env_mac",
@@ -491487,7 +491487,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "installer/windows/tests/test-typing.ps1",
-      "source_location": "L1384",
+      "source_location": "L1401",
       "weight": 1.0
     },
     {
@@ -491498,7 +491498,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "installer/windows/tests/test-typing.ps1",
-      "source_location": "L1243",
+      "source_location": "L1260",
       "weight": 1.0
     },
     {
@@ -491509,7 +491509,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "installer/windows/tests/test-typing.ps1",
-      "source_location": "L1244",
+      "source_location": "L1261",
       "weight": 1.0
     },
     {
@@ -491520,7 +491520,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "installer/windows/tests/test-typing.ps1",
-      "source_location": "L1268",
+      "source_location": "L1285",
       "weight": 1.0
     },
     {
@@ -601762,7 +601762,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "installer/windows/tests/test-typing.ps1",
-      "source_location": "L1213",
+      "source_location": "L1230",
       "weight": 1.0
     },
     {
@@ -601773,7 +601773,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "installer/windows/tests/test-typing.ps1",
-      "source_location": "L1253",
+      "source_location": "L1270",
       "weight": 1.0
     },
     {
@@ -601784,7 +601784,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "installer/windows/tests/test-typing.ps1",
-      "source_location": "L1258",
+      "source_location": "L1275",
       "weight": 1.0
     },
     {
@@ -601795,7 +601795,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "installer/windows/tests/test-typing.ps1",
-      "source_location": "L1264",
+      "source_location": "L1281",
       "weight": 1.0
     },
     {
@@ -601806,7 +601806,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "installer/windows/tests/test-typing.ps1",
-      "source_location": "L1376",
+      "source_location": "L1393",
       "weight": 1.0
     },
     {
@@ -601817,7 +601817,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "installer/windows/tests/test-typing.ps1",
-      "source_location": "L1384",
+      "source_location": "L1401",
       "weight": 1.0
     },
     {
@@ -601828,7 +601828,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "installer/windows/tests/test-typing.ps1",
-      "source_location": "L1422",
+      "source_location": "L1439",
       "weight": 1.0
     },
     {
@@ -601839,7 +601839,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "installer/windows/tests/test-typing.ps1",
-      "source_location": "L1429",
+      "source_location": "L1446",
       "weight": 1.0
     },
     {
@@ -709335,5 +709335,5 @@
     }
   ],
   "hyperedges": [],
-  "built_at_commit": "a6bf578bc94a9b2d5322fe6a800c546f69b0b219"
+  "built_at_commit": "59c729a776fdb50d387a70b1f56b775960968f4a"
 }
