@@ -132,5 +132,5 @@ Regression >10% vs `perf/baseline-mac.json` → fail (3 bench chính trên PR).
 | Job | Trigger | Nội dung |
 |---|---|---|
 | `ci-shared.yml` | PR/push | (P0-1) 3 OS incl. macOS: fmt/clippy/test/corpus |
-| `ci-macos.yml` | PR/push chạm adapter mac + core/ffi/cli/xtask… | packaging-lint (bash/plist/header), engine-static (lipo), `swift build` ×2 arch + `swift test` arm64 (imk/tap/app), corpus-mac + `sizes`/`verify`, package-candidate (ZIP/PKG chưa ký). **Không** chạy `smoke-imk` (cần GUI). |
+| `ci-macos.yml` | PR/push chạm adapter mac + core/ffi/cli/xtask… | packaging-lint (bash/plist/header), engine-static (lipo), `swift build` + `swift test` ×2 arch, mỗi arch trên máy của mình (imk/tap/app), corpus-mac + `sizes`/`verify`, package-candidate (ZIP/PKG chưa ký). **Không** chạy `smoke-imk` (cần GUI). |
 | `release.yml` | tag `v*` | build universal + `swift test` + `.pkg`/ZIP/tar.gz; publish kèm GPG + cosign + `SHA256SUMS.txt` clearsign; **chưa** codesign Developer ID/notarize (`docs/release/signing-status-mac.md`), **không** cập nhật cask (B7b làm tay). Workflow nightly mac: chưa có. |

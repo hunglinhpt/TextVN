@@ -2606,3 +2606,4 @@
 {"agent":"claude-yemy5d","epoch":"1798135642","kind":"note","ts":"2026-12-24T18:07:22Z"}
 {"agent":"claude-yemy5d","epoch":"1798137356","kind":"note","ts":"2026-12-24T18:35:56Z"}
 {"agent":"claude-yemy5d","epoch":"1798139747","kind":"note","msg":"alloc E235 (#473): che do tuong thich, tu dau tien sau khi chuyen ung dung ra khong dau; sua trong PR 461","ts":"2026-12-24T19:15:47Z"}
+{"agent":"claude-yemy5d","epoch":"1798143241","kind":"rm-lock","lease_h":"360","msg":"phat hanh 0.2.125 (E223..E235)","to":"*","ts":"2026-12-24T20:14:01Z"}

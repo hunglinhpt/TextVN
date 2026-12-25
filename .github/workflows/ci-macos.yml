@@ -10,9 +10,12 @@
 #                     Info.plist IMK keys không lệch giữa 2 bản + header C-ABI
 #                     trong module Swift không stale so với `ffi/include/`
 #  - engine-static  : cargo engine 2 arch mac (aarch64 + x86_64) + lipo (MAC-003)
-#  - swift          : build (kèm test bundle) cả 3 package × 2 arch; swift test trên arm64
+#  - swift          : build + swift test cả 3 package, mỗi kiến trúc trên máy Mac của mình
 #  - corpus-mac     : replay corpus (shared + mac) --adapter mac + ABI gates
 #  - package-candidate : ZIP/PKG unsigned (không gắn nhãn production)
+#
+# R7: máy Mac arm64 của GitHub hay thiếu, job chờ 15 phút không có máy là bị huỷ. Việc không cần arm64 chạy trên
+# máy Mac Intel (nhóm máy riêng); job nào vẫn bị huỷ vì thiếu máy thì `ci-rerun.yml` tự chạy lại.
 name: ci-macos
 
 on:
@@ -147,7 +150,7 @@ jobs:
   # plist/entitlements hỏng, header C-ABI trong package Swift bị stale.
   packaging-lint:
     name: scripts + plist + header C-ABI
-    runs-on: macos-latest
+    runs-on: macos-26-intel
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -260,7 +263,7 @@ jobs:
 
   engine-static:
     name: engine staticlib universal (2 arch + lipo)
-    runs-on: macos-latest
+    runs-on: macos-26-intel
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
@@ -287,7 +290,7 @@ jobs:
 
   swift:
     name: swift build + test (${{ matrix.arch }})
-    runs-on: macos-latest
+    runs-on: ${{ matrix.runner }}
     # KHÔNG `needs: engine-static`: job này tự build staticlib per-arch ở bước
     # dưới (engine-static build cho target/release của package-candidate) —
     # `needs` chỉ gây serialize 2 job build độc lập.
@@ -300,8 +303,10 @@ jobs:
           # rust_target = triple Rust (**aarch64**, KHÔNG phải arm64) — MAC-031
           - arch: arm64
             rust_target: aarch64-apple-darwin
+            runner: macos-latest
           - arch: x86_64
             rust_target: x86_64-apple-darwin
+            runner: macos-26-intel
     steps:
       - uses: actions/checkout@v4
         with:
@@ -318,15 +323,13 @@ jobs:
           mkdir -p adapters/macos-imk/lib
           cp target/${{ matrix.rust_target }}/debug/libtextvn_ffi.a adapters/macos-imk/lib/
 
-      # x86_64: build CẢ test bundle (compile + link đủ) nhưng chỉ CHẠY test trên
-      # arm64 — `swiftpm-testing-helper` của runner arm64 không dlopen được bundle
-      # x86_64 ("doesn't contain a version for the current architecture", MAC-032).
-      # Logic test không phụ thuộc arch; arch chỉ ảnh hưởng compile/link.
+      # Mỗi kiến trúc chạy test trên đúng loại máy của mình (R7). Trước đây x86_64 dựng nhờ trên máy arm64 nên chỉ
+      # dựng được, không chạy được test (`swiftpm-testing-helper` không dlopen bundle khác kiến trúc, MAC-032).
       - name: swift build + test (IMK adapter — MAC-030)
         working-directory: adapters/macos-imk
         run: |
           swift build --arch ${{ matrix.arch }} --build-tests
-          if [ "${{ matrix.arch }}" = "arm64" ]; then swift test --arch arm64; fi
+          swift test --arch ${{ matrix.arch }}
 
       # SF-1e: vết vàng macOS (P0-6 §6.1). Luồng phím do Rust xuất (`--emit-keys`, MỘT bộ đọc
       # `.keys` — G22); TraceTests chạy engine thật + ApplyReplace/MarkedState, ghi
@@ -371,13 +374,11 @@ jobs:
             done
             exit 1
           fi
-          if [ "${{ matrix.arch }}" = "arm64" ]; then
-            if ! swift test --arch arm64 2>&1 | tee tap-test.log; then
-              grep -E 'error:|failed|Failure' tap-test.log | head -10 | while IFS= read -r line; do
-                echo "::error::$line"
-              done
-              exit 1
-            fi
+          if ! swift test --arch ${{ matrix.arch }} 2>&1 | tee tap-test.log; then
+            grep -E 'error:|failed|Failure' tap-test.log | head -10 | while IFS= read -r line; do
+              echo "::error::$line"
+            done
+            exit 1
           fi
 
       - name: swift build + test (menu bar app and settings)
@@ -385,11 +386,11 @@ jobs:
         working-directory: adapters/macos-app
         run: |
           swift build --arch ${{ matrix.arch }} --build-tests
-          if [ "${{ matrix.arch }}" = "arm64" ]; then swift test --arch arm64; fi
+          swift test --arch ${{ matrix.arch }}
 
   corpus-mac:
     name: replay corpus --adapter mac
-    runs-on: macos-latest
+    runs-on: macos-26-intel
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
