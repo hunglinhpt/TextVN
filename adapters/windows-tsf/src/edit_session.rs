@@ -2434,6 +2434,7 @@ unsafe extern "system" fn drive_timer_proc(
     let Some(shared) = weak.upgrade() else {
         return;
     };
+    let _slow = crate::trace::slow_scope(shared.tid, "timer");
     let session: ITfEditSession = DriveTimerSession::new(shared.clone(), ctx.clone(), sid).into();
     let _ = request_sync_or_async(&ctx, shared.tid, &session);
 }

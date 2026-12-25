@@ -286,6 +286,7 @@ unsafe extern "system" fn on_caret(
     // Panic qua ranh giới hệ thống = sập ứng dụng đang gõ (A10).
     let _ = std::panic::catch_unwind(|| {
         if let Some(shared) = OWNER.with(|o| o.try_borrow().ok().and_then(|w| w.upgrade())) {
+            let _slow = crate::trace::slow_scope(shared.tid, "click-away");
             settle(&shared);
         }
     });
