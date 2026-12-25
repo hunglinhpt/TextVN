@@ -14,19 +14,18 @@ jobs:
       fail-fast: false
       matrix: # lan 2
         include:
-          - { shard: none1, no_tv: "1" }
-          - { shard: none2, no_tv: "1" }
-          - { shard: none3, no_tv: "1" }
-          - { shard: none4, no_tv: "1" }
-          - { shard: sync1, no_tv: "1", sync: "0" }
-          - { shard: sync2, no_tv: "1", sync: "0" }
-          - { shard: sync3, no_tv: "1", sync: "0" }
-          - { shard: sync4, no_tv: "1", sync: "0" }
-          - { shard: np1, as: "40", ff: "0" }
-          - { shard: np2, as: "40", ff: "0" }
-          - { shard: npx1, as: "30", ff: "0", stress: "1" }
-          - { shard: npx2, as: "30", ff: "0", stress: "1" }
-          - { shard: npx3, as: "30", ff: "0", stress: "1" }
+          - { shard: tv1, as: "8", ff: "8" }
+          - { shard: tv2, as: "8", ff: "8" }
+          - { shard: tv3, as: "8", ff: "8" }
+          - { shard: tv4, as: "8", ff: "8" }
+          - { shard: tv5, as: "8", ff: "8" }
+          - { shard: tv6, as: "8", ff: "8" }
+          - { shard: tv7, as: "8", ff: "8" }
+          - { shard: tv8, as: "8", ff: "8" }
+          - { shard: tv9, as: "8", ff: "8" }
+          - { shard: tv10, as: "8", ff: "8" }
+          - { shard: tv11, as: "8", ff: "8" }
+          - { shard: tv12, as: "8", ff: "8" }
     runs-on: windows-2025
     timeout-minutes: 55
     steps:
