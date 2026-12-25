@@ -15,8 +15,13 @@ $src = $src.Substring(0, $a) + $src.Substring($b)
 $as = "'alt', 'click', 'space', 'inert', 'esc', 'recall', 'undo', 'away', 'am'"
 $n = $src.Replace("in $as)", "in (@('away', 'alt', 'away', 'esc', 'away') * [int]`$env:AS_N))").Replace("`$_.Exe -and (Test-Path `$_.Exe) }", "`$_.Name -eq 'firefox' }`n    `$browsers = @(`$browsers) * [int]`$env:FF_N").Replace("'refocus/next200', 'ck/next', 'pm/next', 'pm/multi')", "'refocus/next200')")
 if ($n -notlike '*AS_N*' -or $n -notlike '*FF_N*') { throw 'marker3' }
+$g = $n.Replace("            if (-not `$ok) { `$script:fail++ }`n            Write-Host", "            if (-not `$ok) { `$script:fail++; [uint32]`$fp = 0; [void][TvKeys]::GetWindowThreadProcessId(`$win, [ref]`$fp); Set-Content (Join-Path `$env:TV_W `"want-`$fp`") x; Start-Sleep -Milliseconds 2500 }`n            Write-Host")
+if ($g -eq $n) { throw 'marker4' }
+$n = $g
 Set-Content $t $n -Encoding utf8
 $w = Join-Path $env:RUNNER_TEMP 'w'; New-Item -ItemType Directory -Force $w | Out-Null
+$env:TV_W = $w
+$ErrorActionPreference = 'Continue'
 $p = Start-Process powershell -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File',(Resolve-Path '.github\tmp-e239\watch.ps1').Path,'-Out',$w -PassThru -WindowStyle Hidden
 powershell -NoProfile -ExecutionPolicy Bypass -File $t -Dir $dir *> "$w\typing.log"
 Write-Host "typing rc=$LASTEXITCODE"
@@ -31,8 +36,10 @@ if ($dumps -and (Test-Path $cdb)) {
   foreach ($d in $dumps) {
     if ($d.Name -match '^s\d+c') { continue }
     Write-Host "=== $($d.Name)"
-    $cmd = if ($d.Name -match '^s\d+p') { '.lines -e; ~*kc 22; q' } else { '.lines -e; ~0kn 90; q' }
+    $cmd = if ($d.Name -match '^[sf]\d+p') { '.lines -e; ~*kc 22; q' } else { '.lines -e; ~0kn 90; q' }
     & $cdb -z $d.FullName -c $cmd 2>&1 | Select-Object -Skip 25 | Select-Object -First 420 | ForEach-Object { "$_" }
   }
 }
+Write-Host '=== ca do'; $tl = @(Get-Content "$w\typing.log" -Encoding UTF8)
+for ($k = 0; $k -lt $tl.Count; $k++) { if ($tl[$k] -match '^FAIL') { $tl[[Math]::Max(0,$k-3)..[Math]::Min($tl.Count-1,$k+60)] } }
 Write-Host '=== typing loi'; Get-Content "$w\typing.log" -Encoding UTF8 -Tail 1500 | Select-String 'slow|assist show|click away' | Select-Object -Last 100

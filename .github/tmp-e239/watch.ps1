@@ -24,13 +24,16 @@ public static class W {
     Dir = dir; var names = new HashSet<string>{"notepad","firefox","chrome","msedge"}; var hung = new Dictionary<uint,long>();
     var cpu = Cpu(); long cpuAt = Environment.TickCount;
     while (true) {
+      foreach (var f in Directory.GetFiles(Dir, "want-*")) { uint q; if (uint.TryParse(Path.GetFileName(f).Substring(5), out q)) { n++; Log("ca do, pid " + q); Dump(q, "f" + n + "a"); foreach (var p in Process.GetProcesses()) { var x = p.ProcessName.ToLower(); if (x == "textvn" || x == "ctfmon" || x == "textinputhost") Dump((uint)p.Id, "f" + n + "p"); } } File.Delete(f); }
       var list = new List<KeyValuePair<IntPtr,uint>>(); var seen = new HashSet<uint>();
       EnumWindows((h,l)=>{ if (IsWindowVisible(h)) { uint pid; uint tid = GetWindowThreadProcessId(h, out pid); if (seen.Add(tid)) list.Add(new KeyValuePair<IntPtr,uint>(h,pid)); } return true; }, IntPtr.Zero);
       foreach (var w in list) {
         string nm; try { nm = Process.GetProcessById((int)w.Value).ProcessName.ToLower(); } catch { continue; }
         if (!names.Contains(nm)) continue;
         IntPtr r; long t = Ms(); var sw = Stopwatch.StartNew();
-        if (SendMessageTimeoutW(w.Key, 0, IntPtr.Zero, IntPtr.Zero, 0, 700, out r) != IntPtr.Zero) continue;
+        double age = 0; try { age = (DateTime.Now - Process.GetProcessById((int)w.Value).StartTime).TotalMilliseconds; } catch { continue; }
+        if (SendMessageTimeoutW(w.Key, 0, IntPtr.Zero, IntPtr.Zero, 0, age > 6500 || nm == "notepad" ? 700u : 4000u, out r) != IntPtr.Zero) continue;
+        if (Marshal.GetLastWin32Error() != 1460) continue;
         if (n >= 14) { continue; }
         n++; Log("STALL " + nm + " " + w.Value + " tu " + t);
         Dump(w.Value, "s" + n + "a");
