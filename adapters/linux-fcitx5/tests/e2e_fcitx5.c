@@ -314,6 +314,7 @@ static void app_handles(const char *ch_utf8) {
 }
 
 static void pump(double sec);
+static double key_replied_sec = 0; /* lúc bộ gõ trả lời phím nhấn gần nhất */
 
 static dbus_bool_t send_key(dbus_uint32_t keysym, dbus_uint32_t state,
                             dbus_bool_t release) {
@@ -321,6 +322,8 @@ static dbus_bool_t send_key(dbus_uint32_t keysym, dbus_uint32_t state,
     pump(0.0);
     commits_this_key = 0;
     dbus_bool_t handled = ic_process_key(keysym, state, release);
+    if (!release)
+        key_replied_sec = now_sec();
     pump(0.02);
     if (commits_this_key > max_commits_per_key)
         max_commits_per_key = commits_this_key;
@@ -455,6 +458,33 @@ static void press_char_range(const char *s, const char *end) {
 
 static void type_string(const char *s) {
     press_char_range(s, s + strlen(s));
+}
+
+/* Gõ "ban⏎", ô nhập reset ngay như GTK (`refocus`: bỏ rồi trả con trỏ như ô chat), gõ tiếp "tooi " ⇒ chữ đầu dòng phải
+ * viết hoa. Bộ gõ chỉ coi là "ngay" khi dưới 250 ms; máy chậm (RISC-V giả lập qua QEMU) có lúc quá mốc đó, lần ấy chữ
+ * thường mới là đúng nên không kết luận được, thử lại. Trong mốc mà sai ⇒ FAIL. */
+static void check_right_after_enter(const char *label, int refocus) {
+    const char *want = "ban\nTôi ";
+    for (int attempt = 1; attempt <= 5; ++attempt) {
+        type_string("ban");
+        double enter_sec = now_sec();
+        type_string("\n");
+        if (refocus) {
+            method_void(ic_path, IC_IFACE, "FocusOut");
+            method_void(ic_path, IC_IFACE, "FocusIn");
+        }
+        method_void(ic_path, IC_IFACE, "Reset");
+        type_string("t");
+        int gap_ms = (int)((key_replied_sec - enter_sec) * 1000);
+        type_string("ooi ");
+        if (gap_ms < 250 || (doc.len == strlen(want) && memcmp(doc.data, want, doc.len) == 0)) {
+            check(label, want);
+            return;
+        }
+        printf("INFO %s: máy chậm, %d ms sau Enter, thử lại (%d/5)\n", label, gap_ms, attempt);
+        clear();
+    }
+    printf("SKIP %s: máy quá chậm để thử mốc 250 ms\n", label);
 }
 
 /* ---- Tệp cấu hình/state — như bảng cài đặt: tmp → rename ---- */
@@ -663,11 +693,7 @@ int main(void) {
     /* R2-171 (fcitx5-lotus#597): GtkTextView reset input context NGAY khi chèn dòng mới ⇒
      * chữ đầu dòng vẫn tự viết hoa; reset muộn (click chỗ khác sau Enter) thì không. */
     clear();
-    type_string("ban\n");
-    method_void(ic_path, IC_IFACE, "Reset");
-    pump(0.05);
-    type_string("tooi ");
-    check("R2-171 reset ngay sau Enter (GTK)", "ban\nT\xc3\xb4i "); /* "ban\nTôi " */
+    check_right_after_enter("R2-171 reset ngay sau Enter (GTK)", 0);
     clear();
     type_string("ban\n");
     usleep(400000);
@@ -676,13 +702,7 @@ int main(void) {
     type_string("tooi ");
     check("R2-171 reset mu\xe1\xbb\x99n sau Enter (click)", "ban\nt\xc3\xb4i "); /* "ban\ntôi " */
     clear();
-    type_string("ban\n");
-    method_void(ic_path, IC_IFACE, "FocusOut");
-    method_void(ic_path, IC_IFACE, "FocusIn");
-    method_void(ic_path, IC_IFACE, "Reset");
-    pump(0.05);
-    type_string("tooi ");
-    check("E233 con tr\xe1\xbb\x8f v\xe1\xbb\x81 ngay sau Enter", "ban\nT\xc3\xb4i "); /* "ban\nTôi " */
+    check_right_after_enter("E233 con trỏ về ngay sau Enter", 1);
     clear();
     type_string("dduocj\b ");
     check("Backspace trong t\xe1\xbb\xab",
