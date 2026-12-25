@@ -233,6 +233,48 @@ wait_ibus_engine() {
 }
 export -f wait_ibus_engine
 
+# Tim cua so dang hien cua ung dung, toi 30 s. `xdotool search --sync` chet han (BadWindow) khi mot cua so phu cua
+# ung dung bien mat dung luc dang do (gedit, run 51777361896), nen o day do lai tung lan va chi nhan cua so con do
+# o lan do sau.
+find_window() {
+    local cls="$1" w="" prev="" i
+    for i in $(seq 1 100); do
+        w="$(xdotool search --onlyvisible --class "$cls" 2>/dev/null | head -n1 || true)"
+        if [[ -n "$w" && "$w" == "$prev" ]]; then echo "$w"; return 0; fi
+        prev="$w"
+        sleep 0.3
+    done
+    return 0
+}
+export -f find_window
+
+# E144 (nguyen nhan goc, chup man hinh 2026-12-25): GNOME Shell khoi dong vao man hinh Activities va giu ban
+# phim. Go luc do la go vao o tim kiem cua GNOME: cac ca tu van "PASS" (chep lai tu chinh o do) nhung Ctrl+Shift
+# khong toi bo go. windowactivate khong dong duoc man hinh nay, bam chuot vao cua so soan thao thi dong.
+# Cho shell bao khoi dong xong (truoc do focus X con o gedit nhung sap bi lay), roi bam cho toi khi focus o yen
+# tai cua so soan thao. Khong duoc thi do ro nguyen nhan, khong go tiep.
+focus_editor() {
+    local win="$1" i n ok
+    if pgrep -x gnome-shell >/dev/null 2>&1; then
+        for i in $(seq 1 60); do grep -q 'GNOME Shell started at' "$T/shell.log" && break; sleep 0.5; done
+    fi
+    for i in $(seq 1 20); do
+        xdotool mousemove --window "$win" 400 300 click 1 2>/dev/null || true
+        ok=1
+        for n in 1 2 3 4; do
+            sleep 0.25
+            [[ "$(xdotool getwindowfocus 2>/dev/null)" == "$win" ]] || ok=0
+        done
+        if [[ $ok == 1 ]]; then
+            echo "[e2e-desktop:$DE] ban phim o cua so soan thao (lan $i)"
+            return 0
+        fi
+    done
+    echo "FAIL  E144: ban phim khong o cua so soan thao, dang o '$(xdotool getwindowfocus getwindowname 2>&1)'" >&2
+    return 1
+}
+export -f focus_editor
+
 toggle_case() {
     local win="$1" got s0
     xdotool windowactivate --sync "$win" >/dev/null 2>&1 || true
@@ -247,9 +289,10 @@ toggle_case() {
     if ! tap_until_flip "$s0"; then
         echo "[e2e-desktop:$DE] chan doan: state.json: $(ls -l "$XDG_CONFIG_HOME/TextVN/state.json" 2>&1)" >&2
         echo "[e2e-desktop:$DE] chan doan: ibus engine: $(ibus engine 2>&1)" >&2
+        echo "[e2e-desktop:$DE] chan doan: soan=$win focus=$(xdotool getwindowfocus 2>&1) [$(xdotool getwindowfocus getwindowname 2>&1)]" >&2
         echo "[e2e-desktop:$DE] chan doan: tail textvn.log (chi su kien/ma phim, khong noi dung go):" >&2
         tail -n 60 "$(textvn_log_path)" 2>/dev/null | sed 's/\(text\|payload\)=[^ ]*/=***/' >&2
-        echo "FAIL  Ctrl+Shift khong doi duoc trang thai (state=$s0, chua ro nguyen nhan — xem chan doan tren)"; return 1
+        echo "FAIL  Ctrl+Shift khong doi duoc trang thai (state=$s0, xem chan doan tren)"; return 1
     fi
     xdotool type --delay 90 -- "vieetj"
     xdotool key space
@@ -430,7 +473,7 @@ case "$DE" in
             : > "$T/doc.txt"
             mousepad "$T/doc.txt" >"$T/editor.log" 2>&1 &
             local win
-            win="$(timeout 30 xdotool search --sync --onlyvisible --class mousepad | head -n1 || true)"
+            win="$(find_window mousepad)"
             [[ -n "$win" ]] || { cat "$T/editor.log"; echo "FAIL không thấy cửa sổ Mousepad" >&2; return 1; }
             sleep 1
             # Đặt engine SAU khi Mousepad có input context đang focus (IBus từ chối đặt engine toàn cục
@@ -635,7 +678,7 @@ case "$DE" in
             : > "$T/doc.txt"
             mousepad "$T/doc.txt" >"$T/editor.log" 2>&1 &
             local win
-            win="$(timeout 30 xdotool search --sync --onlyvisible --class mousepad | head -n1 || true)"
+            win="$(find_window mousepad)"
             [[ -n "$win" ]] || { cat "$T/editor.log"; echo "FAIL không thấy cửa sổ Mousepad" >&2; return 1; }
             sleep 1
             xdotool windowactivate --sync "$win" >/dev/null 2>&1 || true
@@ -854,10 +897,11 @@ case "$DE" in
             : > "$T/doc.txt"
             gedit "$T/doc.txt" >"$T/editor.log" 2>&1 &
             local win
-            win="$(timeout 30 xdotool search --sync --onlyvisible --class gedit | head -n1 || true)"
+            win="$(find_window gedit)"
             [[ -n "$win" ]] || { cat "$T/editor.log"; echo "FAIL không thấy cửa sổ gedit" >&2; return 1; }
             sleep 1
             xdotool windowactivate --sync "$win" >/dev/null 2>&1 || true
+            focus_editor "$win" || return 1
             local ok=0
             for _ in $(seq 1 10); do
                 ibus engine textvn >"$T/engine.err" 2>&1 || true
@@ -1181,7 +1225,7 @@ case "$DE" in
                 sleep 0.5
                 QT_QPA_PLATFORM=xcb QT_DEBUG_PLUGINS=1 QT_IM_MODULE="$1" kate "$T/doc.txt" >>"$T/editor.log" 2>&1 &
                 local w kp i
-                w="$(timeout 30 xdotool search --sync --onlyvisible --class kate | head -n1 || true)"
+                w="$(find_window kate)"
                 echo "--- probe QT_IM_MODULE=$1 win=$w kate=$(pgrep -a kate | head -1 || echo none)" >&2
                 [[ -n "$w" ]] || return 1
                 sleep 1
@@ -1222,7 +1266,7 @@ case "$DE" in
                 pkill -f "kate $T/doc.txt" 2>/dev/null || true
                 : > "$T/doc.txt"
                 GTK_IM_MODULE=fcitx5 mousepad "$T/doc.txt" >>"$T/editor.log" 2>&1 &
-                win="$(timeout 30 xdotool search --sync --onlyvisible --class mousepad | head -n1 || true)"
+                win="$(find_window mousepad)"
                 [[ -n "$win" ]] || { echo "FAIL không thấy cửa sổ mousepad" >&2; return 1; }
                 sleep 1
                 xdotool windowactivate --sync "$win" >/dev/null 2>&1 || true
