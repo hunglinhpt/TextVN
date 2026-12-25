@@ -13,6 +13,8 @@
 | 0 | Tiện ích Linux (config/state/selection) | ✓ | ✓ hỏng / sai kiểu | ✓ 256 KiB ±1, trần selection, emoji | `adapters/linux-common/tests/test_compose.c` | xong (v0.2.102) |
 | 0 | Lập kế hoạch sửa câu (E26, Q-2, Q-5, L3, R2-131) | ✓ | ✓ chỉ-gợi-ý, gợi ý rỗng / điều khiển | ✓ câu rỗng, lỗi cuối, span vượt | `session/tests/plan_fix_pnb.rs` | xong (SF-23b-2) |
 | 1 | E11 + **E133** debounce phím chuyển (session + khay + TSF) | ✓ | ✓ trong cửa sổ | ✓ W−1 / W ms, u64, đồng hồ lùi, 8 luồng | `session/tests/toggle_debounce_pnb.rs` | xong |
+| 1 | E238 reset tới muộn (IBus X11) | ✓ sau dấu cách, sau Enter | ✓ ứng dụng đã theo kịp, Wayland, ô trống | ✓ 999/1000 ms, chữ dài hơn bộ đệm | `session/tests/e238_late_reset_pnb.rs`, `session/src/doc.rs` | xong (v0.2.126) |
+| 1 | E241 phím sau Enter trong ứng dụng Qt | ✓ một, hai, ba tin gõ dồn | ✓ ứng dụng khác giao một lượt, lớp cửa sổ gần giống | ✓ Enter đứng cuối, hàng đợi rỗng | `adapters/windows-tsf/src/replay.rs`, `compose.rs`, `installer/windows/tests/test-typing.ps1` | xong (v0.2.126) |
 | 1 | E28 VIQR khoá dấu sau undo | ✓ | ✓ marker khác | ✓ lặp 1..4 lần | `core/src/method/viqr.rs::freeze_marker_lap` | đủ sẵn |
 | 1 | E29 khoảng trắng kép / sau dấu câu | ✓ | ✓ raw hỏng bị bỏ êm (kind lạ, span vượt, start>end, auto_fixable=false, end=len+1); biên end==len hợp lệ | ✓ span phủ cả dãy | `ffi/src/lib.rs` (`e29_am_plan_issues_bo_raw_hong_khong_panic`, `e29_am_double_space_auto_fixable_moi_vao_plan`, `e29_am_end_bang_len_hop_le_con_end_len1_bi_bo`) | đủ (âm ✓ + dương ✓) |
 | 1 | E30 sửa tiếp sau re-check | ✓ | ✓ buffer lệch | — | `adapters/windows-tsf/src/edit_session.rs` | đủ sẵn |

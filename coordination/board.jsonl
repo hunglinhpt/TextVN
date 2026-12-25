@@ -2617,3 +2617,9 @@
 {"agent":"claude-8f13ay","epoch":"1798217139","kind":"claim","msg":"Chu repo 2026-12-25: danh gia lai Flathub/Snap; sua linux-distribution, release-process, P3-0, mo ta goi deb/rpm","task":"DIST-FLATPAK","ts":"2026-12-25T16:45:39Z"}
 {"agent":"claude-8f13ay","epoch":"1798217162","kind":"release","msg":"Flathub: lam duoc dang addon Fcitx5, chua dua len (agent khong viet manifest/mo PR Flathub); Snap: giu loai. linux-distribution.md §2a","status":"done","task":"DIST-FLATPAK","ts":"2026-12-25T16:46:02Z"}
 {"agent":"claude-83edlt","epoch":"1798219195","kind":"rm-unlock","msg":"Xong tai lieu nguoi dung: PR 481","to":"*","ts":"2026-12-25T17:19:55Z"}
+{"agent":"claude-m2fscl","epoch":"1798227635","kind":"claim","msg":"Issue 482 (Firefox IBus mat chu) va 483 (Windows 2025 dung cua so)","task":"E238","ts":"2026-12-25T19:40:35Z"}
+{"agent":"claude-m2fscl","epoch":"1798227635","kind":"note","msg":"alloc E238: Linux Firefox + IBus mat chu dau cua tu khi reset toi muon (#482)","ts":"2026-12-25T19:40:35Z"}
+{"agent":"claude-m2fscl","epoch":"1798227636","kind":"note","msg":"alloc E239: Windows 2025 cua so dung vai giay, bai go do (#483)","ts":"2026-12-25T19:40:36Z"}
+{"agent":"claude-m2fscl","epoch":"1798231540","kind":"rm-lock","msg":"phat hanh 0.2.126 (E238, E239)","to":"*","ts":"2026-12-25T20:45:40Z"}
+{"agent":"claude-m2fscl","epoch":"1798235778","kind":"notify","msg":"alloc E240: bai go Chrome, mo lai trinh duyet khong dong cua so cu (#485)","to":"*","ts":"2026-12-25T21:56:18Z"}
+{"agent":"claude-m2fscl","epoch":"1798237986","kind":"notify","msg":"alloc E241: ung dung Qt dang cham, chu go sat sau Enter dinh vao tin truoc (#486)","to":"*","ts":"2026-12-25T22:33:06Z"}

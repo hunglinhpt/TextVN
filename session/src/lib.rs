@@ -113,6 +113,9 @@ pub enum ResetKind {
     /// E227: con trỏ rời rồi quay về ĐÚNG ô vừa bấm Enter, không do bấm chuột (Zalo làm vậy sau khi gửi tin).
     /// Adapter xác minh ô và chuột; hạn thời gian và phím xen giữa do session xét.
     FocusReturn,
+    /// E238: như [`ResetKind::Toolkit`], ở client chỉ gửi reset này khi CHƯA thấy chữ đang soạn, và không ai chốt chữ đó
+    /// thay bộ gõ (GTK + IBus trên X11). Reset do dấu cách hoặc Enter trước đó tới muộn thì session giữ từ đang soạn.
+    ToolkitUnseen,
 }
 
 /// Định danh timer do adapter cấp (P0-6 §2: adapter là nơi cấp timer thật).
@@ -663,6 +666,8 @@ pub struct Session {
     doc: Option<doc::DocModel>,
     /// E227: mốc phím xuống gần nhất, để biết người dùng vừa dừng tay (có thể đã bấm chuột).
     last_key_ms: Option<u64>,
+    /// E238: phím gần nhất đã gửi gì đó cho ứng dụng (chốt chữ hoặc trả phím).
+    sent_ms: u64,
 }
 
 /// E227: dừng tay từ chừng này trở lên thì đối chiếu lại chữ trước con trỏ. Gõ liền tay không đọc văn bản: vừa giữ
@@ -729,6 +734,7 @@ impl Session {
             key_ctx: None,
             doc: None,
             last_key_ms: None,
+            sent_ms: 0,
         }
     }
 
@@ -1148,6 +1154,12 @@ impl Session {
                     out.push(SessionCommand::EngineReset { line_start: true });
                 }
             }
+            // E238: ứng dụng báo reset vì dấu cách hoặc Enter ta gửi TRƯỚC từ này, chỉ là báo muộn. Bỏ từ lúc này là mất
+            // chữ người dùng vừa gõ.
+            SessionEvent::Reset {
+                kind: ResetKind::ToolkitUnseen,
+                now_ms,
+            } if self.reset_is_late(now_ms) => {}
             SessionEvent::Reset { kind, now_ms } => {
                 self.toggle.reset();
                 self.last_toggle_outcome = ToggleOutcome::None;
@@ -1231,11 +1243,27 @@ impl Session {
             }
             d.apply(out.as_slice());
             if let Some((vk_, ch, mods)) = forwarded {
+                let committed = || {
+                    out.as_slice()
+                        .iter()
+                        .any(|c| matches!(c, SessionCommand::Commit { .. }))
+                };
+                if !toggle::is_modifier_vk(vk_) && (out.decision() == Some(false) || committed()) {
+                    self.sent_ms = self.last_key_ms.unwrap_or(0);
+                }
                 if out.decision() == Some(false) {
                     d.on_forwarded_key(vk_, ch, mods);
                 }
             }
         }
+    }
+
+    /// E238: đang soạn một từ mà ứng dụng còn chưa xử lý xong phần gửi ngay trước từ đó.
+    fn reset_is_late(&self, now_ms: u64) -> bool {
+        self.caps.surrounding_text
+            && now_ms.saturating_sub(self.sent_ms) < reset::LATE_RESET_MS
+            && self.host.as_deref().is_some_and(|h| h.is_composing())
+            && self.doc.as_ref().is_some_and(doc::DocModel::client_behind)
     }
 
     /// SF-22: bật/tắt mô hình chữ trước caret do session giữ (IBus/Fcitx5/Wayland — surrounding bất đồng bộ). Bật ⇒

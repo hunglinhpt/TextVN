@@ -6,10 +6,13 @@
 <div id="box" contenteditable="true" style="border:1px solid;min-height:200px;font-size:20px"></div>
 <script>
 const box = document.getElementById('box');
-let sent = [], log = [], endAt = 0;
+let sent = [], log = [], endAt = 0, touched = false;
 function show() {
-  document.title = 'TVCHAT sent=' + sent.length + ' [' + sent.join('/') + '] box=[' + box.innerText.trim() + '] ' + log.slice(location.hash === '#refocus' ? -60 : -14).join(' ');
+  document.title = 'TVCHAT sent=' + sent.length + ' [' + sent.join('/') + '] box=[' + box.innerText.trim() + '] ' + log.slice(location.hash === '#refocus' ? -60 : -14).join(' ')
+    + (touched || log.length || box.innerText.trim() ? '' : 'ready');
 }
+// E240: 'ready' = trang chưa nhận phím nào, kể cả khi ô chat không giữ con trỏ; test-typing.ps1 dựa vào đây để mở lại một lần.
+document.addEventListener('keydown', () => { if (!touched) { touched = true; show(); } }, true);
 box.addEventListener('compositionstart', () => { log.push('cs'); show(); });
 box.addEventListener('compositionend', () => { endAt = performance.now(); log.push('ce'); show(); });
 for (const type of ['keydown', 'keyup']) box.addEventListener(type, e => {

@@ -400,6 +400,7 @@ int32_t      ime_emoji_record_use(ime_instance *inst,
 #define IME_SRESET_FOCUS   1u
 #define IME_SRESET_APP     2u
 #define IME_SRESET_FOCUS_RETURN 3u /* E227: con trỏ quay về đúng ô vừa bấm Enter, không do bấm chuột */
+#define IME_SRESET_TOOLKIT_UNSEEN 4u /* E238: như TOOLKIT, client gửi khi chưa thấy chữ đang soạn và không ai chốt thay; tới muộn ⇒ giữ từ */
 #define IME_SASSIST_SELECT  0u
 #define IME_SASSIST_DISMISS 1u
 #define IME_SASSIST_UNDO    2u

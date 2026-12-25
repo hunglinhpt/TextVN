@@ -85,6 +85,7 @@ typedef struct lc_drive {
 #define LC_DRIVE_EATEN     0x1u /* có IME_SCMD_EAT_KEY */
 #define LC_DRIVE_FORWARDED 0x2u /* có IME_SCMD_FORWARD_KEY */
 #define LC_DRIVE_ERROR     0x4u /* lỗi ABI / tràn ⇒ adapter coi như forward, KHÔNG có lệnh nào được áp */
+#define LC_DRIVE_KEPT      0x8u /* E238: reset tới muộn, session giữ nguyên từ đang soạn ⇒ adapter không quên preedit */
 
 /* Caps session của IBus/Fcitx5 (engine + chính sách Linux + preedit + key-up + forward; surrounding/xoá
  * theo client). */
@@ -130,6 +131,9 @@ uint32_t lc_drive_focus_in(lc_drive *d, const char *app_id, int secure, int term
 uint32_t lc_drive_focus_out(lc_drive *d, const lc_drive_ops *ops);
 uint32_t lc_drive_surrounding(lc_drive *d, const char *before_utf8, size_t len, const lc_drive_ops *ops);
 uint32_t lc_drive_reset(lc_drive *d, uint32_t reset_kind, uint64_t now_ms, const lc_drive_ops *ops);
+/* E238: kiểu reset của toolkit trong phiên này. X11: GTK gửi reset thẳng tới bộ gõ và không ai chốt preedit nó chưa thấy
+ * (IME_SRESET_TOOLKIT_UNSEEN). Wayland: compositor chốt preedit thay ứng dụng khi reset (IME_SRESET_TOOLKIT). */
+uint32_t lc_toolkit_reset_kind(void);
 uint32_t lc_drive_timer(lc_drive *d, uint32_t id, uint64_t now_ms, const lc_drive_ops *ops);
 
 #ifdef __cplusplus

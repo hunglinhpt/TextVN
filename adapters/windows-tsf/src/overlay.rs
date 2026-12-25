@@ -771,6 +771,7 @@ unsafe extern "system" fn overlay_wnd_proc(
     if textvn_win_ui::sys::keep_unminimized(hwnd, msg, wparam) {
         return LRESULT(0);
     }
+    let _slow = crate::trace::slow_scope(0, "panel");
     match msg {
         // Fassist-23: KHÔNG cấp MSAA/UIA object ⇒ nội dung overlay không vào
         // accessibility tree (app khác không đọc được câu người dùng).

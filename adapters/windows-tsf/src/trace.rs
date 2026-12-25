@@ -63,6 +63,32 @@ pub fn slow(tid: u32, what: &str, since: std::time::Instant) {
     }
 }
 
+/// Như [`slow`] cho cả thân hàm: ghi khi biến này ra khỏi phạm vi. Dùng ở các đường không phải phím (hẹn giờ, bảng nổi, bấm
+/// chuột), để khi ứng dụng đứng hình thì biết có phải do bộ gõ hay không (E239).
+#[cfg(windows)]
+#[must_use = "biến phải sống tới hết việc cần đo"]
+pub struct SlowScope {
+    tid: u32,
+    what: &'static str,
+    since: std::time::Instant,
+}
+
+#[cfg(windows)]
+pub fn slow_scope(tid: u32, what: &'static str) -> SlowScope {
+    SlowScope {
+        tid,
+        what,
+        since: std::time::Instant::now(),
+    }
+}
+
+#[cfg(windows)]
+impl Drop for SlowScope {
+    fn drop(&mut self) {
+        slow(self.tid, self.what, self.since);
+    }
+}
+
 /// Nhãn VK an toàn để ghi: phím có thể sinh ký tự → `chr`, còn lại → `vkXX`.
 pub fn vk_label(vk: u32) -> String {
     let produces_char = matches!(

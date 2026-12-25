@@ -82,7 +82,7 @@ impl ITfKeyEventSink_Impl for KeySink_Impl {
         // E175 FIFO: phím mới (không phải modifier hoặc auto-repeat Enter) tới trước hạn timer 60 ms
         // thì xả ngay Enter đang chờ để chữ mới luôn đi SAU Enter.
         // E219: nhận phím ở đây, `OnKeyDown` xếp phím đó sau Enter.
-        if crate::replay::must_queue(&self.shared, pic.ok().ok(), vk, lparam.0) {
+        if crate::replay::claim_for_queue(&self.shared, pic.ok().ok(), vk, lparam.0) {
             return Ok(true.into());
         }
         if !is_modifier_vk(vk) && !(vk == vkc::RETURN && (lparam.0 & (1 << 30)) != 0) {
@@ -189,6 +189,10 @@ impl ITfKeyEventSink_Impl for KeySink_Impl {
             } else {
                 guarded(|| crate::replay::schedule(event))
             };
+            // E241: chữ gõ sát sau phải chờ Qt giao Enter này cho ô nhập.
+            if ok && vk == vkc::RETURN && focus_is_qt() {
+                crate::replay::note_enter();
+            }
             if ok {
                 let tag = if event.is_delayed() {
                     "replayed-delayed"
@@ -203,7 +207,11 @@ impl ITfKeyEventSink_Impl for KeySink_Impl {
         }
         trace_key(&self.shared, "down", vk, eaten_label(eaten));
         // E232: Enter đi thẳng tới ô chat Chromium (từ cuối đã chốt) cũng làm ô bỏ rồi trả con trỏ.
-        if vk == vkc::RETURN && !eaten && self.shared.enter_just_now() && focus_is_chromium() {
+        if vk == vkc::RETURN
+            && !eaten
+            && self.shared.enter_just_now()
+            && (focus_is_chromium() || focus_is_qt())
+        {
             crate::replay::note_enter();
         }
         Ok(eaten.into())
@@ -469,6 +477,13 @@ fn chromium_enter_defer(
             crate::replay::prepare(vk, lparam).map(|ev| ev.with_delayed(true))
         }
     }
+}
+
+/// E241: ô đang giữ bàn phím thuộc một ứng dụng Qt.
+#[cfg(windows)]
+fn focus_is_qt() -> bool {
+    // SAFETY: chỉ đọc HWND đang focus của luồng này.
+    crate::replay::is_qt(unsafe { GetFocus() })
 }
 
 /// E175: kiểm tra focus / root / tối đa 8 parent xem có thuộc lớp Chromium/Electron/WebView2 không

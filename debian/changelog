@@ -1,3 +1,10 @@
+textvn (0.2.126-0ppa1) noble; urgency=medium
+
+  * Firefox dang cham khong con lam mat chu dau cua tu ke, phien X11 dung
+    IBus (E238).
+
+ -- Bui Hung Linh <hunglinhpt@users.noreply.github.com>  Sat, 26 Dec 2026 03:50:00 +0700
+
 textvn (0.2.125-0ppa1) noble; urgency=medium
 
   * Windows: lan dau mo Bang Emoji trong ung dung 32-bit khong con lam ung

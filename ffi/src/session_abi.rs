@@ -86,6 +86,7 @@ pub const IME_SRESET_TOOLKIT: u32 = 0;
 pub const IME_SRESET_FOCUS: u32 = 1;
 pub const IME_SRESET_APP: u32 = 2;
 pub const IME_SRESET_FOCUS_RETURN: u32 = 3;
+pub const IME_SRESET_TOOLKIT_UNSEEN: u32 = 4;
 pub const IME_SASSIST_SELECT: u32 = 0;
 pub const IME_SASSIST_DISMISS: u32 = 1;
 pub const IME_SASSIST_UNDO: u32 = 2;
@@ -253,6 +254,7 @@ fn to_event<'a>(ev: &ime_session_event_v1, text: &'a str) -> Option<SessionEvent
                 IME_SRESET_FOCUS => ResetKind::Focus,
                 IME_SRESET_APP => ResetKind::App,
                 IME_SRESET_FOCUS_RETURN => ResetKind::FocusReturn,
+                IME_SRESET_TOOLKIT_UNSEEN => ResetKind::ToolkitUnseen,
                 _ => return None,
             },
             now_ms: ev.now_ms,
