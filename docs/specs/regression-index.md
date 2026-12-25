@@ -169,6 +169,7 @@
 | E239 | project-common-errors | `gate:installer/windows/tests/test-typing.ps1` |
 | E24 | project-common-errors | `file:adapters/linux-fcitx5/tests/test_delete_surrounding.cpp` |
 | E240 | project-common-errors | `gate:installer/windows/tests/test-typing.ps1` |
+| E241 | project-common-errors | `test:adapters/windows-tsf/src/compose.rs::e241_lop_cua_so_qt_pnb` · `test:adapters/windows-tsf/src/replay.rs::e241_phim_sau_enter_trong_qt_cho_luot_sau_pnb` · `gate:installer/windows/tests/test-typing.ps1` |
 | E25 | project-common-errors | `file:adapters/linux-fcitx5/tests/test_surrounding_match.cpp` |
 | E26 | project-common-errors | `test:adapters/windows-tsf/src/assist.rs::a2_lap_tu_xoa_dung_lan_lap` · `test:session/tests/plan_fix_pnb.rs::e26_nhieu_loi_objective_sua_het_mot_lan` |
 | E27 | project-common-errors | `gate:tools/win/e2e-assist-p6.ps1` |

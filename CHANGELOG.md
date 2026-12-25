@@ -23,12 +23,13 @@ releases 0.2.96 and older keep their original technical format.*
 
 ## [0.2.126] — 2026-12-26
 
-Linux: Firefox đang chậm thì chữ đầu của từ kế không còn bị mất, ví dụ gõ `Đi học` không còn ra `Đi ọc` (Firefox qua IBus, phiên X11). Windows và macOS không đổi so với 0.2.125.
+Linux: Firefox đang chậm thì chữ đầu của từ kế không còn bị mất, ví dụ gõ `Đi học` không còn ra `Đi ọc` (Firefox qua IBus, phiên X11). Windows: trong ứng dụng dựng bằng Qt, gõ tiếp ngay sau Enter thì chữ không còn dính vào tin trước. macOS không đổi so với 0.2.125.
 
 ### Sửa lỗi
 
 - Linux: gõ trong Firefox lúc Firefox đang chậm không còn mất chữ đầu của từ kế. Trước đây gõ `Đi học` có lúc ra `Đi ọc`; ngay sau Enter thì chữ đầu tin mới có lúc mất dấu hoặc không viết hoa. Lỗi có ở Firefox dùng IBus trong phiên X11; Fcitx5 và phiên Wayland không bị. (E238, #482)
 - Linux: vừa chuyển sang TextVN trong ứng dụng dùng IBus, TextVN biết ngay ứng dụng có cho đọc chữ quanh con trỏ hay không. Trước đây phải rời ô nhập rồi quay lại. (E238, #482)
+- Windows: trong ứng dụng dựng bằng Qt, khi ứng dụng đang chậm mà gõ tiếp ngay sau Enter thì chữ của tin sau không còn dính vào tin trước. Trước đây gửi `chào bạn` rồi gõ `Đi học` có lúc tin đầu thành `chào bạnĐi học`. (E241, #486)
 
 ### Dành cho người phát triển
 
@@ -38,12 +39,13 @@ Chất lượng: tiết kiệm 12,5 % số phím, 40,1 % chữ mờ đúng, Tr�
 
 **English**
 
-Linux: when Firefox is running slowly, the first letter of the next word is no longer lost; `Đi học` no longer turns into `Đi ọc` (Firefox with IBus, X11 session). Windows and macOS are unchanged from 0.2.125.
+Linux: when Firefox is running slowly, the first letter of the next word is no longer lost; `Đi học` no longer turns into `Đi ọc` (Firefox with IBus, X11 session). Windows: in apps built with Qt, text typed right after Enter no longer joins the previous message. macOS is unchanged from 0.2.125.
 
 ### Fixed
 
 - Linux: typing in Firefox while it is running slowly no longer loses the first letter of the next word. Before, `Đi học` sometimes came out as `Đi ọc`; right after Enter, the first letter of the next message could lose its accent or its capital. This affected Firefox with IBus in an X11 session; Fcitx5 and Wayland sessions were not affected. (E238, #482)
 - Linux: right after you switch to TextVN in an app that uses IBus, TextVN knows whether the app lets it read the text around the caret. Before, you had to leave the text box and come back. (E238, #482)
+- Windows: in apps built with Qt, when the app is running slowly and you keep typing right after Enter, the next message no longer joins the previous one. Before, sending `chào bạn` and then typing `Đi học` could send `chào bạnĐi học`. (E241, #486)
 
 ### For developers
 

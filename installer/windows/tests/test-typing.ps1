@@ -1054,7 +1054,7 @@ app.exec()
         @{ Name = 'firefox'; Exe = "$env:ProgramFiles\Mozilla Firefox\firefox.exe"
             Cases = @('plain/enter', 'plain/burst', 'plain/space', 'plain/panel', 'plain/shift', 'refocus/next200', 'ck/next', 'pm/next', 'pm/multi') }
         @{ Name = 'python'; Exe = $python
-            Cases = @('plain/enter', 'plain/burst', 'plain/space', 'plain/panel', 'plain/shift', 'plain/multi', 'plain/multiburst', 'plain/next', 'plain/nextburst') }
+            Cases = @('plain/enter', 'plain/burst', 'plain/space', 'plain/panel', 'plain/shift', 'plain/multi', 'plain/multiburst', 'plain/next', 'plain/nextburst', 'plain/next3') }
     ) | Where-Object { $_.Exe -and (Test-Path $_.Exe) }
     if (-not $browsers) { Write-Host 'CH-TSF: SKIP - may khong co Edge/Chrome' }
     $cdnDown = $false
@@ -1152,6 +1152,12 @@ app.exec()
                     [TvKeys]::Type('an '); [TvKeys]::Tap(0x0D)
                     $text = 'an Xong.'
                 }
+                'next3' {
+                    # E241: ba tin don mot loat vao ung dung Qt - chu sau moi Enter phai cho Enter do toi o nhap.
+                    [TvKeys]::TypeBurst("chaof banj`rddi hocj`rveef nhaf`r")
+                    $text = U 'ch\u00e0o b\u1ea1n/\u0111i h\u1ecdc/v\u1ec1 nh\u00e0'
+                    break
+                }
                 { $_ -like 'next*' } {
                     # Go tiep ngay sau Enter: tin truoc di du, chu cua tin sau khong lan vao va khong mat.
                     # E232: 'next' go chu dau 40 ms sau Enter, dung luc o chat bo roi tra con tro; 'next<ms>' nghi them.
@@ -1177,7 +1183,7 @@ app.exec()
                 }
                 default { [TvKeys]::Type('chaof banj'); [TvKeys]::Tap(0x0D) }
             }
-            $count = if ($case -like 'next*') { 2 } else { 1 }
+            $count = if ($case -eq 'next3') { 3 } elseif ($case -like 'next*') { 2 } else { 1 }
             # Trinh duyet moi mo co luc dung hinh vai giay roi moi xu ly loat phim (E236: Chrome dung 3,7 s; do rieng
             # Chrome khong co TextVN cung khung). Ca 'shift' khong gui tin nen chi cho 2 s nhu cu.
             $wait = [Diagnostics.Stopwatch]::StartNew()

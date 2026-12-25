@@ -2622,3 +2622,4 @@
 {"agent":"claude-m2fscl","epoch":"1798227636","kind":"note","msg":"alloc E239: Windows 2025 cua so dung vai giay, bai go do (#483)","ts":"2026-12-25T19:40:36Z"}
 {"agent":"claude-m2fscl","epoch":"1798231540","kind":"rm-lock","msg":"phat hanh 0.2.126 (E238, E239)","to":"*","ts":"2026-12-25T20:45:40Z"}
 {"agent":"claude-m2fscl","epoch":"1798235778","kind":"notify","msg":"alloc E240: bai go Chrome, mo lai trinh duyet khong dong cua so cu (#485)","to":"*","ts":"2026-12-25T21:56:18Z"}
+{"agent":"claude-m2fscl","epoch":"1798237986","kind":"notify","msg":"alloc E241: ung dung Qt dang cham, chu go sat sau Enter dinh vao tin truoc (#486)","to":"*","ts":"2026-12-25T22:33:06Z"}
