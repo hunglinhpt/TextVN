@@ -1,0 +1,29 @@
+name: tmp-e240
+on:
+  push:
+    branches: ["claude/project-thread-m2fscl"]
+    paths: [".github/workflows/tmp-e240.yml", ".github/tmp-e240/**"]
+permissions:
+  contents: read
+  actions: read
+concurrency: { group: tmp-e240, cancel-in-progress: true }
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [old-short, new-short, new]
+        n: [1, 2, 3]
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - name: Tai ban portable
+        shell: powershell
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh run download 51849525636 -R $env:GITHUB_REPOSITORY -n "textvn-windows-x64-windows-2025" -D rel
+      - name: Go thu
+        shell: powershell
+        env: { MODE: "${{ matrix.mode }}" }
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File .github\tmp-e240\run.ps1

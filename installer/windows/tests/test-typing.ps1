@@ -674,6 +674,12 @@ function Own-SlowMs([string[]]$lines) {
     [int]($lines | ForEach-Object { if ($_ -match ' slow \S+ (\d+) ms') { [int]$Matches[1] } } | Measure-Object -Maximum).Maximum
 }
 
+# Tien trinh do bai kiem mo voi dung ho so tam nay (dong lenh co duong dan ho so).
+function Profile-Procs([string]$exeName, [string]$marker) {
+    @(Get-CimInstance Win32_Process -Filter "Name='$exeName.exe'" -ErrorAction SilentlyContinue |
+        Where-Object { $_.CommandLine -and $_.CommandLine.Contains($marker) })
+}
+
 function Check($app, [string]$name, [string]$want) {
     # TSF composition is asynchronous. Two equal reads are NOT proof of final
     # state: a busy editor can stay unchanged for >200ms then commit later.
@@ -1072,9 +1078,12 @@ app.exec()
             for ($try = 0; $try -lt 3 -and -not $proc; $try++) {
                 if ($try -gt 0) {
                     Write-Host "CH-TSF ${full}: mo lai trinh duyet (lan $($try + 1))"
+                    # E240: cua so cua lan truoc mo muon se gianh ban phim voi cua so moi -> dong han truoc khi mo lai.
+                    Profile-Procs $b.Name $marker | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
                     $userData = $profileBase + '-' + ($full -replace '/', '-') + "-$try"
                     $settleMs = 4000
                 }
+                $marker = if ($b.Name -eq 'python') { $qtChat } else { $userData }
                 $launch = if ($b.Name -eq 'python') { @("`"$qtChat`"") } elseif ($b.Name -eq 'firefox') {
                     # Ho so moi, khong trang chao, khong hoi trinh duyet mac dinh.
                     New-Item -ItemType Directory -Force $userData | Out-Null
@@ -1090,7 +1099,10 @@ app.exec()
                     @('-no-remote', '-profile', "`"$userData`"", '-new-window', $page)
                 } else { @("--user-data-dir=`"$userData`"", '--no-first-run', '--no-default-browser-check', '--disable-session-crashed-bubble', '--do-not-de-elevate', "--app=$page") }
                 Start-Process $b.Exe -ArgumentList $launch | Out-Null
-                for ($i = 0; $i -lt 60 -and -not $proc; $i++) {
+                # Trinh duyet con chay thi cho toi 60 s (may CI ban o dia); da thoat thi mo lai ngay.
+                $opening = [Diagnostics.Stopwatch]::StartNew()
+                for ($i = 1; $opening.ElapsedMilliseconds -lt 60000 -and -not $proc; $i++) {
+                    if ($i % 10 -eq 0 -and -not (Profile-Procs $b.Name $marker)) { break }
                     Start-Sleep -Milliseconds 500
                     $proc = Get-Process -Name $b.Name -ErrorAction SilentlyContinue |
                         Where-Object { $_.MainWindowTitle -like 'TVCHAT sent=*' } | Select-Object -First 1
@@ -1176,7 +1188,7 @@ app.exec()
             $waitMs = $wait.ElapsedMilliseconds - $hungMs
             Start-Sleep -Milliseconds 300
             $title = [TvKeys]::Title($win).Normalize([Text.NormalizationForm]::FormC)
-            $ok = if ($case -eq 'shift') { $title.StartsWith('TVCHAT sent=0 ') } elseif ($kind -eq 'refocus') {
+            $ok = if ($case -eq 'shift') { $title.StartsWith('TVCHAT sent=0 ') -and $title -notmatch ' ready( |$)' } elseif ($kind -eq 'refocus') {
                 # E227: gui xong go tiep, chu dau tin sau tu viet hoa nhu sau moi lan Enter.
                 $title.StartsWith("TVCHAT sent=$count [" + (U 'ch\u00e0o b\u1ea1n/\u0110i h\u1ecdc') + '] ')
             } elseif ($case -eq 'click') { $title.StartsWith("TVCHAT sent=$count [$text] ")
