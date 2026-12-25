@@ -334,7 +334,7 @@
 | R4 | release-process | `process:sự cố phát hành — xử lý theo bảng R ở docs/release/release-process.md` |
 | R5 | release-process | `process:sự cố phát hành — xử lý theo bảng R ở docs/release/release-process.md` |
 | R6 | release-process | `process:sự cố phát hành — xử lý theo bảng R ở docs/release/release-process.md` |
-| R7 | release-process | `process:sự cố phát hành — xử lý theo bảng R ở docs/release/release-process.md` |
+| R7 | release-process | `gate:scripts/rerun-no-runner.sh` |
 | R8 | release-process | `process:sự cố phát hành — xử lý theo bảng R ở docs/release/release-process.md` |
 | R9 | release-process | `test:xtask/src/check_version_sync.rs::r9_debian_changelog_moi_muc_co_dong_chu_ky` · `gate:xtask/src/check_version_sync.rs` |
 | win/A1 | win-test-common-errors | `lesson:docs/specs/win-test-common-errors.md` |

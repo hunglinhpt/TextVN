@@ -200,7 +200,8 @@ Mọi bug (code / doc / script) đi đúng 5 bước, bỏ bước nào cũng kh
 | `ci-shared` | `.github/workflows/ci-shared.yml` | Agent core/FFI | push `main` + PR + dispatch | Rust CI: fmt · clippy · abi-sizes · check-tables · verify header · perf · cargo-deny · reuse · **test 3 OS** · replay 3 OS · fuzz |
 | `ci-windows` | `.github/workflows/ci-windows.yml` | Agent Windows | push `main` + PR + dispatch | clippy target Windows (gồm hook) · gói Windows chạy thật: portable + Inno (per-user, machine, nâng cấp khi tray chạy) gõ TSF thật, Store validation, MSIX build + verify + sideload (tách khỏi `ci-shared` 2026-10-11) |
 | `ci-linux` | `.github/workflows/ci-linux.yml` | Agent Linux | push `main` + PR + dispatch | linux-common ASan/UBSan · IBus/Fcitx5 build + e2e thật · tarball cài/chạy ngay (tách khỏi `ci-shared` 2026-10-11) |
-| `ci-macos` | `.github/workflows/ci-macos.yml` | Agent macOS | push `main` (path filter) + PR + dispatch | swift build + test 2 arch · staticlib universal · corpus mac · gói candidate |
+| `ci-macos` | `.github/workflows/ci-macos.yml` | Agent macOS | push `main` (path filter) + PR + dispatch | swift build + test 2 arch (arm64 trên máy Apple Silicon, x86_64 trên máy Intel) · staticlib universal · corpus mac · gói candidate |
+| `ci-rerun` | `.github/workflows/ci-rerun.yml` | Agent macOS | `ci-macos`/`ci-shared` xong mà chưa xanh + mỗi 30 phút + dispatch | chạy lại job bị huỷ vì GitHub không cấp được máy (R7); job hỏng thật để nguyên |
 
 **G13:** push đỏ → xử lý trong phiên, chưa xanh thì chưa Done, không nhận task mới.
 

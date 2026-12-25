@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# ci-rerun — R7: job macOS bị GitHub huỷ vì chờ 15 phút không được cấp máy thì tự chạy lại, không phụ thuộc máy
+# của ai đang bật. Job hỏng thật KHÔNG được chạy lại (luật ở `scripts/rerun-no-runner.sh`, có `--self-test`).
+# Cố ý KHÔNG đụng `release.yml`: lượt phát hành do người giữ khoá phát hành theo dõi (G16, G23).
+name: ci-rerun
+
+on:
+  workflow_run:
+    workflows: [ci-macos, ci-shared]
+    types: [completed]
+  # Dự phòng khi sự kiện trên không tới (lượt chạy lại do chính bot mở, GitHub rớt sự kiện).
+  schedule:
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+
+# `workflow_run` luôn lấy mã của nhánh main, không lấy mã của PR, nên quyền ghi `actions` không lộ cho PR.
+permissions:
+  contents: read
+  actions: write
+  checks: read
+
+concurrency:
+  group: ci-rerun
+  cancel-in-progress: false
+
+jobs:
+  rerun:
+    name: chạy lại job chưa được cấp máy
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion != 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4, ghim vì job này có quyền ghi actions
+        with:
+          persist-credentials: false
+      - run: bash scripts/rerun-no-runner.sh --self-test
+      - run: bash scripts/rerun-no-runner.sh
+        env:
+          GH_TOKEN: ${{ github.token }}

@@ -102,12 +102,15 @@ static void on_forward_key(IBusInputContext *ic, guint keyval, guint keycode, gu
 }
 
 static void pump(void);
+static int g_pump_rounds = 50;      /* mỗi vòng 2 ms */
+static gint64 g_key_replied_us = 0; /* lúc bộ gõ trả lời phím nhấn gần nhất */
 
 /* Gọi process_key_event và ghi nhận số commit/xoá của RIÊNG lần gọi này. */
 static gboolean process_counted(IBusInputContext *ic, guint keyval, guint state) {
     g_commits_this_key = 0;
     g_deletes_this_key = 0;
     gboolean handled = ibus_input_context_process_key_event(ic, keyval, 0, state);
+    if (!(state & IBUS_RELEASE_MASK)) g_key_replied_us = g_get_monotonic_time();
     pump();
     if (g_commits_this_key > g_max_commits_per_key) g_max_commits_per_key = g_commits_this_key;
     if (g_deletes_this_key > g_max_deletes_per_key) g_max_deletes_per_key = g_deletes_this_key;
@@ -129,7 +132,7 @@ static void on_hide_preedit(IBusInputContext *ic, gpointer data) {
 }
 
 static void pump(void) {
-    for (int i = 0; i < 50; ++i) {
+    for (int i = 0; i < g_pump_rounds; ++i) {
         while (g_main_context_iteration(NULL, FALSE)) {
         }
         g_usleep(2000);
@@ -286,6 +289,33 @@ static void clear(IBusInputContext *ic) {
     g_string_truncate(g_preedit, 0);
 }
 
+/* Gõ "ban⏎", ô nhập reset ngay như GTK (`refocus`: bỏ rồi trả con trỏ như ô chat), gõ tiếp "tooi " ⇒ chữ đầu dòng phải
+ * viết hoa. Bộ gõ chỉ coi là "ngay" khi dưới 250 ms; máy chậm (RISC-V giả lập qua QEMU) có lúc quá mốc đó, lần ấy chữ
+ * thường mới là đúng nên không kết luận được, thử lại. Trong mốc mà sai ⇒ FAIL. */
+static int check_right_after_enter(IBusInputContext *ic, const char *label, gboolean refocus) {
+    const char *want = "ban\nTôi ";
+    for (int attempt = 1; attempt <= 5; ++attempt) {
+        type(ic, "ban");
+        gint64 enter_us = g_get_monotonic_time();
+        g_pump_rounds = 10;
+        type(ic, "\n");
+        if (refocus) {
+            ibus_input_context_focus_out(ic);
+            ibus_input_context_focus_in(ic);
+        }
+        ibus_input_context_reset(ic);
+        type(ic, "t");
+        g_pump_rounds = 50;
+        int gap_ms = (int)((g_key_replied_us - enter_us) / 1000);
+        type(ic, "ooi ");
+        if (gap_ms < 250 || strcmp(g_doc->str, want) == 0) return check(label, want);
+        printf("INFO %s: máy chậm, %d ms sau Enter, thử lại (%d/5)\n", label, gap_ms, attempt);
+        clear(ic);
+    }
+    printf("SKIP %s: máy quá chậm để thử mốc 250 ms\n", label);
+    return 1;
+}
+
 int main(void) {
     ibus_init();
     IBusBus *bus = ibus_bus_new();
@@ -352,11 +382,7 @@ int main(void) {
     clear(ic);
     /* R2-171 (fcitx5-lotus#597): GtkTextView reset input context NGAY khi chèn dòng mới ⇒
      * chữ đầu dòng vẫn tự viết hoa; reset muộn (click chỗ khác sau Enter) thì không. */
-    type(ic, "ban\n");
-    ibus_input_context_reset(ic);
-    pump();
-    type(ic, "tooi ");
-    ok &= check("R2-171 reset ngay sau Enter (GTK)", "ban\nTôi ");
+    ok &= check_right_after_enter(ic, "R2-171 reset ngay sau Enter (GTK)", FALSE);
     clear(ic);
     type(ic, "ban\n");
     g_usleep(400000);
@@ -365,13 +391,7 @@ int main(void) {
     type(ic, "tooi ");
     ok &= check("R2-171 reset muộn sau Enter (click)", "ban\ntôi ");
     clear(ic);
-    type(ic, "ban\n");
-    ibus_input_context_focus_out(ic);
-    ibus_input_context_focus_in(ic);
-    ibus_input_context_reset(ic);
-    pump();
-    type(ic, "tooi ");
-    ok &= check("E233 ô chat trả con trỏ ngay sau Enter", "ban\nTôi ");
+    ok &= check_right_after_enter(ic, "E233 ô chat trả con trỏ ngay sau Enter", TRUE);
     clear(ic);
     type(ic, "dduocj\b ");
     ok &= check("Backspace trong từ", "đượ "); /* R2-55: xoá ký tự cuối như UniKey */
