@@ -519,7 +519,7 @@ mod tests {
                 correct_top1 += 1;
             } else {
                 assert!(
-                    suggestions.contains(&expected.to_string()),
+                    suggestions.iter().any(|i| i == expected),
                     "typo `{typo}` phai chua `{expected}` trong top goi y: {suggestions:?}"
                 );
             }

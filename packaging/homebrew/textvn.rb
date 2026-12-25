@@ -5,7 +5,7 @@ cask "textvn" do
   version "0.2.125"
   # sha256 của TextVN-macos-universal-v<version>.zip — cập nhật MỖI bản phát hành
   # (lấy từ SHA256SUMS.txt của release; bước B7b trong release-process.md)
-  sha256 "fdbdd5c5104f6eab3ea5dbebed913ed0451da68d4d1ac58ab23d75be1daae6aa"
+  sha256 "5dcdff56aa17d95f1c7c43b6bb0082a4da039ce7ac4018c41e6371c0192a640d"
 
   url "https://github.com/hunglinhpt/TextVN/releases/download/v#{version}/TextVN-macos-universal-v#{version}.zip"
   name "TextVN"

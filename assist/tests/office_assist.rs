@@ -160,7 +160,7 @@ fn test_song_song_protection_and_comprehensive_grammar() {
             .find(|i| i.kind == IssueKind::WordConfusion)
             .unwrap_or_else(|| panic!("phải có WordConfusion cho `{s}`"));
         assert!(
-            sg.suggestions.contains(&expected_rep.to_string()),
+            sg.suggestions.iter().any(|i| i == expected_rep),
             "Gợi ý cho `{s}` phải chứa `{expected_rep}`: {sg:?}"
         );
     }
@@ -186,7 +186,7 @@ fn test_song_song_protection_and_comprehensive_grammar() {
             .find(|i| i.kind == IssueKind::WordConfusion)
             .unwrap_or_else(|| panic!("phải có issue WordConfusion cho `{s}`: {issues:?}"));
         assert!(
-            iss.suggestions.contains(&expected_rep.to_string()),
+            iss.suggestions.iter().any(|i| i == expected_rep),
             "Gợi ý cho `{s}` phải chứa `{expected_rep}`: {iss:?}"
         );
     }

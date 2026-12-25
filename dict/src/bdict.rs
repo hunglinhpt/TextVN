@@ -601,7 +601,7 @@ mod tests {
         assert_eq!(dict.suggest("recieve", 3), vec!["receive".to_string()]);
         assert_eq!(dict.suggest("fone", 3), vec!["phone".to_string()]);
         assert!(dict.suggest("trươnf", 3).is_empty()); // >2 edits
-        assert!(dict.suggest("trưòng", 3).contains(&"trường".to_string()));
+        assert!(dict.suggest("trưòng", 3).iter().any(|i| i == "trường"));
 
         // Am & bien: magic sai, header cut, offset ngoai bien -> None, khong panic.
         assert!(BdictDict::from_bytes(b"NOPE_BAD_MAGIC_HEADER_0000000000".to_vec()).is_none());

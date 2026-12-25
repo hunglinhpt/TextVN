@@ -601,27 +601,37 @@ fn du_doan_theo_role_van_phong() {
     use textvn_core::post::predict::predict_next_phrase_candidates;
 
     // Kế toán: "hóa đơn " → "điện tử"
-    assert!(predict_next_phrase_candidates("hóa đơn ", 5).contains(&"điện tử".to_string()));
+    assert!(predict_next_phrase_candidates("hóa đơn ", 5)
+        .iter()
+        .any(|i| i == "điện tử"));
     // Nhân sự: "nghỉ phép " → "từ ngày"
-    assert!(
-        predict_next_phrase_candidates("tôi xin nghỉ phép ", 5).contains(&"từ ngày".to_string())
-    );
+    assert!(predict_next_phrase_candidates("tôi xin nghỉ phép ", 5)
+        .iter()
+        .any(|i| i == "từ ngày"));
     // Kinh doanh: "đơn hàng " → "sẽ được giao"
     assert!(
-        predict_next_phrase_candidates("đơn hàng ", 5).contains(&"sẽ được giao".to_string()),
+        predict_next_phrase_candidates("đơn hàng ", 5)
+            .iter()
+            .any(|i| i == "sẽ được giao"),
         "đơn hàng => {:?}",
         predict_next_phrase_candidates("đơn hàng ", 5)
     );
     // CSKH: "quý khách vui lòng " → "chờ trong ít phút"
     assert!(predict_next_phrase_candidates("quý khách vui lòng ", 8)
-        .contains(&"chờ trong ít phút".to_string()));
+        .iter()
+        .any(|i| i == "chờ trong ít phút"));
     // Giáo viên: "bài tập " → "về nhà"
-    assert!(predict_next_phrase_candidates("bài tập ", 5).contains(&"về nhà".to_string()));
+    assert!(predict_next_phrase_candidates("bài tập ", 5)
+        .iter()
+        .any(|i| i == "về nhà"));
     // EN email: "looking forward to " → "hearing from you"
     assert!(predict_next_phrase_candidates("looking forward to ", 5)
-        .contains(&"hearing from you".to_string()));
+        .iter()
+        .any(|i| i == "hearing from you"));
     // Khoá phải khớp TRỌN TỪ: "hóa đơn" không khớp trong "máy hóa đơnxy"
-    assert!(!predict_next_phrase_candidates("máy hóa đơnxy ", 5).contains(&"điện tử".to_string()));
+    assert!(!predict_next_phrase_candidates("máy hóa đơnxy ", 5)
+        .iter()
+        .any(|i| i == "điện tử"));
     // Xuống dòng = không dự đoán nối.
     assert!(predict_next_phrase_candidates("kính gửi\n", 5).is_empty());
 }

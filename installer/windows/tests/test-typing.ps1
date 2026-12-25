@@ -1137,9 +1137,9 @@ app.exec()
             } elseif ($case -eq 'click') { $title.StartsWith("TVCHAT sent=$count [$text] ")
             } else { $title.ToLowerInvariant().StartsWith("tvchat sent=$count [$text] ") }
             $line = if ($ok) { "PASS [$($b.Name)] CH-TSF $full" } else { "FAIL [$($b.Name)] CH-TSF $full" }
-            if (-not $ok -and -not $reopened[$full] -and $title -like 'TVCHAT sent=0 * ready') {
+            if (-not $ok -and -not $reopened[$full] -and $title -match '^TVCHAT sent=0 .* ready( \S+ Mozilla Firefox)?$') {
                 # Trang chua nhan MOT su kien phim nao (ke ca chu): cua so chua co ban phim, chua thu duoc gi. Mo lai dung
-                # mot lan; lan hai van the thi la loi that (bo go nuot phim).
+                # mot lan; lan hai van the thi la loi that (bo go nuot phim). Firefox them ten minh vao cuoi tieu de.
                 Write-Host "CH-TSF ${full}: trang khong nhan phim nao, mo lai mot lan :: $title"
                 $reopened[$full] = $true
                 $queue.Insert($q + 1, $full)

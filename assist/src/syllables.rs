@@ -285,7 +285,7 @@ mod tests {
     fn goi_y_dung_thanh_va_thu_tu() {
         let s = dict().suggest("hõc", 3);
         assert!(!s.is_empty());
-        assert!(s.contains(&"học".to_string()), "{s:?}");
+        assert!(s.iter().any(|i| i == "học"), "{s:?}");
         // ngã↔nặng không nằm trong cặp hay nhầm, nhưng `học` phải có mặt; `hóc/hộc`…
         let s2 = dict().suggest("bẵt", 3);
         assert!(s2.iter().all(|x| dict().contains(x)), "{s2:?}");

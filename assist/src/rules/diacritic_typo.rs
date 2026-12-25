@@ -327,17 +327,17 @@ mod tests {
     #[test]
     fn variants_lech_dung_mot_thao_tac() {
         // E1 — cùng gốc, đổi cả thanh: "đõ" -> "đỗ" (o -> ô, ngã -> hỏi).
-        assert!(variants("đõ").contains(&"đỗ".to_string()));
+        assert!(variants("đõ").iter().any(|i| i == "đỗ"));
         // E1 — bỏ thanh: "ngườì" -> "người".
-        assert!(variants("ngườì").contains(&"người".to_string()));
+        assert!(variants("ngườì").iter().any(|i| i == "người"));
         // E1 — thêm nặng: "môt" -> "một".
-        assert!(variants("môt").contains(&"một".to_string()));
+        assert!(variants("môt").iter().any(|i| i == "một"));
         // E2 — d <-> đ: "dạp" -> "đạp".
-        assert!(variants("dạp").contains(&"đạp".to_string()));
+        assert!(variants("dạp").iter().any(|i| i == "đạp"));
         // E3 — chuyển nặng từ y sang â: "vạy" -> "vậy".
-        assert!(variants("vạy").contains(&"vậy".to_string()));
+        assert!(variants("vạy").iter().any(|i| i == "vậy"));
         // Không sinh biến thể lệch gốc (E1) — "luan" không thành "loan".
-        assert!(!variants("luạn").contains(&"loạn".to_string()));
+        assert!(!variants("luạn").iter().any(|i| i == "loạn"));
     }
 
     #[test]
