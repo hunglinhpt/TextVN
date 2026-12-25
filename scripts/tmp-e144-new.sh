@@ -40,7 +40,7 @@ for tool in dbus-run-session; do
 done
 
 T="$(mktemp -d)"
-export T TARBALL CASES_FILE DE
+export T TARBALL CASES_FILE DE ROOT
 export HOME="$T/home" XDG_CONFIG_HOME="$T/home/.config" XDG_DATA_HOME="$T/home/.local/share"
 export XDG_CACHE_HOME="$T/home/.cache" XDG_RUNTIME_DIR="$T/run"
 # E144 audit: engine IBus ghi Ctrl/Shift nhan duoc + lan doi che do vao textvn.log (chi modifier - G8).
