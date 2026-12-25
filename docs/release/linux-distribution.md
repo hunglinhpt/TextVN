@@ -1,6 +1,6 @@
 # Phân phối Linux — kênh, store và auto-update
 
-> Trạng thái 2026-10-18; PPA/OBS/COPR tự động từ 2026-12-20 (§4c), thêm bản LTS và doanh nghiệp 2026-12-21 (DIST-PUB-2). Bổ sung từ yêu cầu "public lên repo/store của các
+> Trạng thái 2026-10-18; PPA/OBS/COPR tự động từ 2026-12-20 (§4c), thêm bản LTS và doanh nghiệp 2026-12-21 (DIST-PUB-2); Flathub và Snap đánh giá lại 2026-12-25 (§2a). Bổ sung từ yêu cầu "public lên repo/store của các
 > distro Linux" với góc nhìn audit + QA: mỗi kênh được đánh giá **theo loại
 > ứng dụng** (IME hệ thống) chứ không theo độ nổi tiếng của store.
 
@@ -27,12 +27,69 @@ phân phối phải đặt file vào đúng vị trí hệ thống mà host daem
 | **PPA (Launchpad)** | ✅ **ĐANG CHẠY** (`distro-publish.yml`, DIST-PUB-1/2; `ppa:hunglinhpt/textvn`) | Source package vendored cho MỌI series Ubuntu đang hỗ trợ ≥ 22.04 LTS (Launchpad API), amd64 + arm64, ký bằng khoá phát hành `RELEASE_GPG_PRIVATE_KEY` có sẵn trong Actions, dput; 22.04 và 24.04 dùng gói `rustc-1.85` của Ubuntu (rustc mặc định 1.75 quá cũ). Job chờ Launchpad build xong mọi series × kiến trúc. Gate: build .deb thật trong `ubuntu:<series>` từ đúng source package trước khi upload |
 | **OBS** (build.opensuse.org: openSUSE Tumbleweed/Leap 16, SLES 15 SP7, Fedora, Debian 12/13, Ubuntu 26.04) | ✅ **ĐANG CHẠY** (`distro-publish.yml`; `home:hunglinhpt:textvn`) | Cùng tarball vendored: `.dsc` cho repo Debian/Ubuntu (Build-Depends `rustc-web | rustc` — Debian 12 chỉ có Rust ≥ 1.85 qua `rustc-web`), `packaging/rpm/textvn.spec` cho repo RPM; SLES 15 SP7 build trên `SUSE:SLE-15-SP7:Update` + `openSUSE:Backports:SLE-15-SP7` (Package Hub, có Fcitx5); script tạo project/repo qua REST API, chờ build, đỏ kèm log khi lỗi. OBS ký kho bằng khoá của project (người dùng thêm repo theo trang "Download" của OBS) |
 | **Fedora COPR** | ✅ **ĐANG CHẠY** (`distro-publish.yml`; `hunglinhpt/textvn`) | SRPM từ `packaging/rpm/textvn.spec` + tarball vendored, 3 bản Fedora mới nhất + EPEL 8/9/10 (RHEL, AlmaLinux, Rocky, Oracle Linux), x86_64 + aarch64. EPEL không có `fcitx5-devel` (packages.fedoraproject.org) ⇒ gói dòng RHEL chỉ có IBus; EL8 không có GTK4 ⇒ ứng dụng cài đặt GTK3; job chờ COPR build xong. COPR ký RPM bằng khoá của project. Token COPR hết hạn sau 180 ngày (job báo lỗi rõ) |
-| **Flathub (Flatpak)** | ❌ **KHÔNG PHÙ HỢP** | Flatpak sandbox: một IBus engine trong Flatpak không thể được `ibus-daemon` của host spawn (component ở trong sandbox, host không thấy); Fcitx5 addon `.so` trong Flatpak không thể được `fcitx5` host nạp. Flatpak IME chỉ hoạt động cho app Flatpak khác qua portal — **mọi app host (Chrome, VS Code, GTK thường) sẽ KHÔNG gõ được tiếng Việt**. Các bộ gõ trên Flathub (ví dụ ibus-bogo cũ) hoạt động ở dạng "app ngoài", không phải engine hệ thống |
-| **Snap Store** | ❌ KHÔNG PHÙ HỢP (đánh giá lại 2026-12-20, DIST-PUB-1) | Snap strict: engine trong sandbox không được `ibus-daemon`/`fcitx5` của host nạp (cùng lý do Flatpak). Snap `classic` phải qua duyệt tay của Snap Store; [hướng dẫn duyệt classic](https://snapcraft.io/docs/reference/administration/reviewing-classic-confinement-snaps/) không có loại "bộ gõ", còn liệt kê "phụ thuộc chỉ có trên host" và "truy cập đường dẫn cố định" là loại KHÔNG được chấp nhận (cần kiến trúc sư Canonical ngoại lệ). Kỹ thuật: addon Fcitx5 là `.so` nạp vào tiến trình `fcitx5` của host ⇒ build trên base core24 lệch ABI Fcitx5 của distro khác; component IBus phải ghi vào `/usr/share/ibus/component` của host (snap không được ghi). Người dùng Ubuntu đã có PPA |
+| **Flathub (Flatpak)** | 🟡 **LÀM ĐƯỢC, CHƯA ĐƯA LÊN** (đánh giá lại 2026-12-25, §2a) | Kết luận cũ "không thể" là sai: Fcitx5 có bản Flatpak và cho gắn thêm bộ gõ dạng addon. Đã thử thật: addon TextVN chạy trong đó, ứng dụng ngoài sandbox gõ được tiếng Việt. Còn vướng: cài đặt của TextVN không tới được addon nếu người dùng chưa cấp quyền, và Flathub yêu cầu người thật tự viết manifest và tự nộp |
+| **Snap Store** | ❌ **KHÔNG PHÙ HỢP** (đánh giá lại 2026-12-25, §2a) | Snap không có chỗ gắn bộ gõ cho cả máy: IBus/Fcitx5 của máy không nạp được bộ gõ nằm trong snap, và Snap Store không có bản Fcitx5 nào để gắn addon vào. Snap `classic` không có nhóm "bộ gõ" và loại phần mềm phụ thuộc thứ chỉ có trên máy chủ. Ubuntu đã có PPA |
 | **AppImage** | ❌ Không có giá trị thêm | Tarball hiện tại ĐÃ là "chạy ngay" (`textvn-portable.sh`) với cơ chế runtime/env sạch hơn (XDG_RUNTIME_DIR + khôi phục state, xem `textvn-portable.sh`) — AppImage chỉ thêm format không giải được bài toán tích hợp daemon |
 
 **Kết luận**: đầu tư vào **AUR + tarball + PPA + OBS + COPR (và lộ trình Debian)**;
-Flathub/Snap/AppImage bị loại có căn cứ (loại ứng dụng), không phải vì bỏ lỡ.
+Snap và AppImage bị loại có căn cứ. Flathub là kênh bổ sung khả thi, làm khi chủ repo quyết định tự nộp (§2a).
+
+## 2a. Đánh giá lại Flathub và Snap Store (2026-12-25)
+
+### Flathub: làm được, dưới dạng addon của Fcitx5
+
+Bộ gõ trên Flathub không phải ứng dụng riêng mà là phần mở rộng của gói
+[`org.fcitx.Fcitx5`](https://github.com/flathub/org.fcitx.Fcitx5): gói này khai báo điểm gắn
+`org.fcitx.Fcitx5.Addon`, và đã có 11 addon, trong đó có
+[Unikey](https://github.com/flathub/org.fcitx.Fcitx5.Addon.Unikey) cho tiếng Việt. TextVN sẽ là
+`org.fcitx.Fcitx5.Addon.TextVN`. IBus không có cách làm tương tự.
+
+**Thử thật** ([run 51815953397](https://github.com/hunglinhpt/TextVN/actions/runs/51815953397),
+Ubuntu 24.04, máy không cài Fcitx5; Fcitx5 5.1.25 từ Flathub, addon build từ mã của 0.2.125).
+Bài gõ `adapters/linux-fcitx5/tests/e2e_fcitx5.c` chạy ngoài sandbox, nối tới Fcitx5 qua D-Bus:
+
+| Ca | Kết quả |
+|---|---|
+| Cài đặt nằm trong thư mục riêng của gói Fcitx5 | 34/34 mục đạt |
+| Cài đặt nằm ở `~/.config/TextVN` như bản cài thường | Gõ tiếng Việt đạt; 8/34 mục trượt, vì addon không thấy `config.json` và `state.json` (gõ tắt, gợi ý, gõ toán, bật/tắt từ bên ngoài) |
+| Như trên, sau `flatpak override --user --filesystem=xdg-config/TextVN:create org.fcitx.Fcitx5` | 34/34 mục đạt |
+
+Bài thử đi qua giao diện D-Bus của Fcitx5. Chưa thử trên màn hình GNOME/KDE thật, chưa thử cửa sổ
+Cài đặt, biểu tượng khay và bảng Trợ lý khi Fcitx5 nằm trong sandbox.
+
+**Lợi ích**: số lượt cài tính tới 2026-12-25 (API thống kê của Flathub): Fcitx5 201.464, addon Unikey
+11.235, riêng tháng gần nhất 1.117. Đây là nhóm dùng Fcitx5 bản Flatpak; các distro phổ biến đã có
+kho ở §2. Người dùng vẫn phải cài IM module của Fcitx5 trên máy cho ứng dụng cần nó
+([hướng dẫn của Fcitx](https://fcitx-im.org/wiki/Install_Fcitx_5)).
+
+**Vướng mắc**:
+
+1. *Quyền đọc cài đặt.* Addon không tự xin quyền được; quyền thuộc gói `org.fcitx.Fcitx5`. Cần gói đó
+   nhận thêm `xdg-config/TextVN`, hoặc người dùng tự chạy lệnh `flatpak override` ở trên.
+2. *Cửa sổ Cài đặt.* Addon không kèm `textvn-settings`; cần đường cài riêng cho phần này.
+3. *Quy định AI của Flathub* ([mục Generative AI policy](https://github.com/flathub-infra/documentation/blob/main/docs/02-for-app-authors/02-requirements.md),
+   nới ngày 2026-10-08): manifest không được chứa nội dung do AI viết, agent không được mở PR nộp, viết
+   mô tả hay trả lời người duyệt; phần mã do AI viết phải khai báo và người duyệt có quyền từ chối.
+   175 trong 217 commit gần nhất của TextVN ghi đồng tác giả là AI nên phải khai báo.
+
+**Quyết định**: chưa đưa lên. Agent KHÔNG viết manifest Flathub và KHÔNG mở PR nộp. Khi chủ repo quyết
+định tự nộp thì agent chỉ làm phần trong repo này (mục 1 và 2), còn manifest và PR do chủ repo tự viết.
+
+### Snap Store: giữ kết luận loại
+
+- Snap thường (strict): đội snapd trả lời rằng snap
+  [không thể cung cấp bộ gõ cho cả máy](https://forum.snapcraft.io/t/is-packaging-ibus-engines-possible/12807)
+  (2019-09-10); muốn có phải thiết kế thêm. Lần soát này không thấy tài liệu nào nói đã có.
+- Snap `classic`: [quy định duyệt](https://snapcraft.io/docs/reference/administration/reviewing-classic-confinement-snaps/)
+  (trang cập nhật 2026-11-30) không có nhóm bộ gõ. Phần mềm phụ thuộc thứ chỉ có trên máy chủ, truy cập
+  tệp ẩn trong `$HOME` và đường dẫn cố định đều thuộc nhóm không nhận, trừ khi kiến trúc sư của Canonical
+  cho ngoại lệ.
+- Tìm "fcitx", "ibus", "input method", "vietnamese", "unikey" trên Snap Store ngày 2026-12-25 không ra
+  bộ gõ nào dùng khung IBus/Fcitx5
+  ([run 51815553622](https://github.com/hunglinhpt/TextVN/actions/runs/51815553622)), nên cũng không có
+  chỗ gắn addon như bên Flathub.
+
+**Xem lại khi**: snapd có giao diện cho bộ gõ, hoặc Fcitx5 có bản snap chính thức nhận addon.
 
 ## 3. AUR — nội dung đã chuẩn bị
 
