@@ -156,6 +156,7 @@
 | E227 | project-common-errors | `test:adapters/macos-imk/Tests/IMKLibTests/SessionCutoverTests.swift::testClickElsewhereForgetsOldSentence` · `test:ffi/src/session_abi.rs::e227_context_check_qua_c_abi` · `test:session/src/reset.rs::e227_con_tro_quay_ve_o_vua_enter_pnb` · `gate:installer/windows/tests/test-typing.ps1` |
 | E228 | project-common-errors | `gate:.github/workflows/deny-daily.yml` |
 | E229 | project-common-errors | `test:adapters/windows-ui/src/sys.rs::e229_dem_cu_bam_chuot_giua_hai_nhip_pnb` · `test:session/tests/emoji_inline_pnb.rs::e229_bang_mat_khoi_man_hinh_thi_enter_toi_ung_dung` · `gate:installer/windows/tests/test-typing.ps1` |
+| E23 | project-common-errors | `test:adapters/macos-imk/Tests/IMKLibTests/SessionCutoverTests.swift::testCtrlSpaceFixThroughSession` · `test:adapters/macos-imk/Tests/IMKLibTests/SessionCutoverTests.swift::testSessionMode2AutoFixAndKillSwitch` · `test:session/tests/inline_autofix.rs::sf20_linux_d12_khong_khop_hoac_khong_do_duoc_thi_khong_sua` |
 | E230 | project-common-errors | `test:config/src/doc.rs::e230_tep_dang_bi_khoa_thi_khong_ghi_de` · `test:config/src/doc.rs::e230_doc_lai_khi_bi_giu_choc_lat_pnb` · `test:tray/src/svc.rs::e230_khay_khoi_dong_khi_tep_dang_bi_giu` |
 | E231 | project-common-errors | `test:adapters/windows-tsf/src/click_away.rs::e231_vi_tri_con_tro_sau_khi_tra_tu_ve_cho_cu_pnb` · `test:adapters/windows-tsf/src/click_away.rs::e231_chi_o_edit_that_pnb` · `gate:installer/windows/tests/test-typing.ps1` |
 | E232 | project-common-errors | `test:adapters/windows-tsf/src/replay.rs::e232_giu_phim_toi_khi_o_chat_on_dinh_pnb` · `gate:installer/windows/tests/test-typing.ps1` |
@@ -164,7 +165,8 @@
 | E235 | project-common-errors | `test:session/src/hook_rules.rs::e235_o_edit_tu_noi_co_phai_mat_khau_pnb` · `test:session/src/hook_rules.rs::e235_bao_focus_lai_dung_o_dang_go_pnb` · `test:adapters/windows-hook/src/lib.rs::e235_hai_ket_qua_do_o_pnb` · `gate:installer/windows/tests/test-typing.ps1` |
 | E236 | project-common-errors | `gate:installer/windows/tests/test-typing.ps1` |
 | E237 | project-common-errors | `test:core/tests/readme_download_links.rs::e237_docs_do_not_advertise_unwired_math_keys` · `test:core/tests/math_guide_examples.rs::math_guide_examples_match_engine` · `test:core/tests/readme_download_links.rs::readme_download_links_point_to_one_released_version` |
-| E23 | project-common-errors | `test:adapters/macos-imk/Tests/IMKLibTests/SessionCutoverTests.swift::testCtrlSpaceFixThroughSession` · `test:adapters/macos-imk/Tests/IMKLibTests/SessionCutoverTests.swift::testSessionMode2AutoFixAndKillSwitch` · `test:session/tests/inline_autofix.rs::sf20_linux_d12_khong_khop_hoac_khong_do_duoc_thi_khong_sua` |
+| E238 | project-common-errors | `test:adapters/linux-common/tests/test_drive.c::test_late_reset_e238` · `test:session/src/doc.rs::e238_ung_dung_con_cham_pnb` · `test:session/tests/e238_late_reset_pnb.rs::e238_reset_muon_cua_dau_cach_khong_lam_mat_chu` · `file:adapters/linux-common/tests/test_drive.c` · `file:adapters/linux-ibus/tests/e2e_ibus.c` · `gate:scripts/e2e-desktop.sh` |
+| E239 | project-common-errors | `gate:installer/windows/tests/test-typing.ps1` |
 | E24 | project-common-errors | `file:adapters/linux-fcitx5/tests/test_delete_surrounding.cpp` |
 | E25 | project-common-errors | `file:adapters/linux-fcitx5/tests/test_surrounding_match.cpp` |
 | E26 | project-common-errors | `test:adapters/windows-tsf/src/assist.rs::a2_lap_tu_xoa_dung_lan_lap` · `test:session/tests/plan_fix_pnb.rs::e26_nhieu_loi_objective_sua_het_mot_lan` |

@@ -21,6 +21,36 @@ releases 0.2.96 and older keep their original technical format.*
 
 ## [Unreleased]
 
+## [0.2.126] — 2026-12-26
+
+Linux: Firefox đang chậm thì chữ đầu của từ kế không còn bị mất, ví dụ gõ `Đi học` không còn ra `Đi ọc` (Firefox qua IBus, phiên X11). Windows và macOS không đổi so với 0.2.125.
+
+### Sửa lỗi
+
+- Linux: gõ trong Firefox lúc Firefox đang chậm không còn mất chữ đầu của từ kế. Trước đây gõ `Đi học` có lúc ra `Đi ọc`; ngay sau Enter thì chữ đầu tin mới có lúc mất dấu hoặc không viết hoa. Lỗi có ở Firefox dùng IBus trong phiên X11; Fcitx5 và phiên Wayland không bị. (E238, #482)
+- Linux: vừa chuyển sang TextVN trong ứng dụng dùng IBus, TextVN biết ngay ứng dụng có cho đọc chữ quanh con trỏ hay không. Trước đây phải rời ô nhập rồi quay lại. (E238, #482)
+
+### Dành cho người phát triển
+
+- Nhật ký chẩn đoán trên Windows (mặc định tắt) ghi thêm việc chạy từ 100 ms của hẹn giờ, bảng Trợ lý và lúc bấm chuột, chỉ ghi tên việc và thời gian. (E239, #483)
+
+Chất lượng: tiết kiệm 12,5 % số phím, 40,1 % chữ mờ đúng, Trợ lý phát hiện 98,0 % lỗi mẫu và 0 báo nhầm — không chỉ số nào tụt.
+
+**English**
+
+Linux: when Firefox is running slowly, the first letter of the next word is no longer lost; `Đi học` no longer turns into `Đi ọc` (Firefox with IBus, X11 session). Windows and macOS are unchanged from 0.2.125.
+
+### Fixed
+
+- Linux: typing in Firefox while it is running slowly no longer loses the first letter of the next word. Before, `Đi học` sometimes came out as `Đi ọc`; right after Enter, the first letter of the next message could lose its accent or its capital. This affected Firefox with IBus in an X11 session; Fcitx5 and Wayland sessions were not affected. (E238, #482)
+- Linux: right after you switch to TextVN in an app that uses IBus, TextVN knows whether the app lets it read the text around the caret. Before, you had to leave the text box and come back. (E238, #482)
+
+### For developers
+
+- The Windows diagnostic log (off by default) also records timers, the Assistant panel and mouse clicks that take 100 ms or more; only the name of the work and its duration. (E239, #483)
+
+Quality: 12.5% of keystrokes saved, 40.1% of ghost text correct, the Assistant catches 98.0% of sample mistakes with 0 false alarms — no KPI regressed.
+
 ## [0.2.125] — 2026-12-25
 
 Windows: lần đầu mở Bảng Emoji hoặc danh sách gợi ý khi gõ `:` trong ứng dụng 32-bit, bảng hiện ngay và ứng dụng không còn đứng hình 0,5 đến 1,7 giây; cài im lặng cho cả máy xong là gõ được TextVN; trong ô chat trên Edge, Chrome, gõ tiếp ngay sau Enter không mất chữ đầu. Cả ba hệ điều hành: bấm chuột sang chỗ khác rồi gõ thì không còn dùng câu cũ.
@@ -5891,7 +5921,8 @@ git tag -a v0.1.0 -m "Release 0.1.0"
 git push origin v0.1.0
 ```
 
-[Unreleased]: https://github.com/hunglinhpt/TextVN/compare/v0.2.125...HEAD
+[Unreleased]: https://github.com/hunglinhpt/TextVN/compare/v0.2.126...HEAD
+[0.2.126]: https://github.com/hunglinhpt/TextVN/compare/v0.2.125...v0.2.126
 [0.2.125]: https://github.com/hunglinhpt/TextVN/compare/v0.2.124...v0.2.125
 [0.2.124]: https://github.com/hunglinhpt/TextVN/compare/v0.2.123...v0.2.124
 [0.2.123]: https://github.com/hunglinhpt/TextVN/compare/v0.2.122...v0.2.123

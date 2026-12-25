@@ -239,6 +239,10 @@ fn abi_constants() -> Vec<(&'static str, i64)> {
         ("IME_SRESET_FOCUS", IME_SRESET_FOCUS as i64),
         ("IME_SRESET_APP", IME_SRESET_APP as i64),
         ("IME_SRESET_FOCUS_RETURN", IME_SRESET_FOCUS_RETURN as i64),
+        (
+            "IME_SRESET_TOOLKIT_UNSEEN",
+            IME_SRESET_TOOLKIT_UNSEEN as i64,
+        ),
         ("IME_SASSIST_SELECT", IME_SASSIST_SELECT as i64),
         ("IME_SASSIST_DISMISS", IME_SASSIST_DISMISS as i64),
         ("IME_SASSIST_UNDO", IME_SASSIST_UNDO as i64),

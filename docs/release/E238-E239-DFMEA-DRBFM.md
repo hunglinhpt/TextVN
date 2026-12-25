@@ -28,3 +28,35 @@ Engine IBus nay đưa năng lực của ứng dụng vào session ngay khi nhậ
 
 **Đo.** Firefox 153.9 ESR, IBus 1.5.29, máy đo riêng. Dừng ngẫu nhiên, 60 lượt: trước khi sửa mất chữ 6 lượt, sau khi sửa
 0 lượt. Dựng đúng thứ tự lỗi: bản 0.2.125 hỏng 4/4, bản sửa đạt 4/4. Fcitx5 tự chốt khi reset nên không gặp lỗi này.
+
+# E239: bài gõ thật trên Windows đỏ khi chính ứng dụng đứng hình (2026-12-25)
+
+**Kết luận.** Phần Firefox không phải lỗi bộ gõ. Firefox vừa mở trên máy CI có lúc đứng luồng giao diện nhiều giây: luồng đó
+chờ một khoá mà một luồng khác của Firefox đang giữ trong lúc ghi ổ đĩa, đúng khi Windows Update và Defender chạy nền. Phím vẫn
+nằm trong hàng đợi, bài kiểm hết hạn trước khi Firefox xử lý.
+
+**Đo trên Windows Server 2025.**
+
+| Lượt chạy | Có TextVN | Kết quả |
+|---|---|---|
+| 51841184980, 12 máy | có | 8 máy đỏ; Firefox đứng tới 20,2 giây; 79 ngăn xếp lúc đứng, không ngăn xếp nào có mã TextVN |
+| 51843139756, 4 máy, 180 lần mở | không | 20 lần đứng từ 3,7 đến 13,0 giây; 4/4 ngăn xếp đầy đủ cho thấy một luồng Firefox đang ghi đĩa |
+
+**Phần Notepad của issue #483 chưa rõ nguyên nhân.** Luồng giao diện của Notepad đứng khoảng 5,1 giây ngay sau cú bấm chuột,
+nên bảng Trợ lý đóng muộn chừng đó. Đây không phải E229 (bảng bỏ lỡ cú bấm): bảng đóng đúng khi luồng chạy lại. Gõ lặp hơn
+1.000 ca trên 17 máy, có máy bị ép ghi đĩa liên tục, không gặp lại. Nhật ký cũ chỉ đo việc xử lý phím, nên chưa loại được
+hẳn bộ gõ; nay đo thêm hẹn giờ, bảng nổi và bấm chuột, lần sau gặp sẽ biết ngay do ai.
+
+**5 Why.** (1) Tin không đi trong 10 giây. (2) Firefox chưa xử lý phím nào. (3) Luồng giao diện của Firefox đứng. (4) Firefox chờ
+ổ đĩa của máy CI. (5) Bài kiểm tính hạn theo đồng hồ, coi "ứng dụng đứng" như "bộ gõ nuốt phím".
+**1 How.** Hạn chỉ tính lúc ứng dụng còn trả lời, và bài kiểm luôn xét riêng thời gian của bộ gõ.
+
+| Chế độ hỏng | Ảnh hưởng | S | O | D | RPN | Chặn |
+|---|---|---|---|---|---|---|
+| Ứng dụng đứng, bài kiểm kết luận sớm | đỏ oan, tốn công điều tra | 3 | 5 | 1 | 15 | `Wait-App` không tính lúc đứng, tối đa 60 giây |
+| Bộ gõ làm ứng dụng đứng mà bài kiểm bỏ qua | lọt lỗi thật | 8 | 2 | 2 | 32 | việc của bộ gõ từ 500 ms (dòng `slow`) vẫn đỏ ở Notepad, Edge, Chrome; đo cả hẹn giờ, bảng nổi, bấm chuột |
+| Bộ gõ nuốt phím | lọt lỗi thật | 8 | 1 | 1 | 8 | không đổi: ứng dụng trả lời mà quá hạn thì đỏ, không gõ lại |
+| Bộ gõ khoá chết luồng giao diện | treo ứng dụng | 9 | 1 | 1 | 9 | đứng quá 60 giây thì đỏ |
+
+**DRBFM.** Sản phẩm chỉ thêm phép đo vào nhật ký chẩn đoán, mặc định tắt, chỉ ghi tên việc và số mili giây (G8). Luật gõ và
+giao diện không đổi.

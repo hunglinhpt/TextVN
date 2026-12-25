@@ -33,6 +33,11 @@
   </provides>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.2.126" date="2026-12-26">
+      <description>
+        <p>When Firefox is running slowly, the first letter of the next word is no longer lost (IBus, X11 session).</p>
+      </description>
+    </release>
     <release version="0.2.125" date="2026-12-25">
       <description>
         <p>After you click elsewhere in the same text box, automatic capitals and suggestions follow the new position instead of the old sentence, also in Qt and Chromium apps. In web chat boxes, the first letter of your next message is capitalized after you send one.</p>
