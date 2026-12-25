@@ -21,8 +21,9 @@
 | Audit G29 (5 góc nhìn) | **Nghiệp vụ:** chữ đã gõ không mất vì ứng dụng chậm; bấm chuột chỗ khác vẫn quên từ cũ như trước. **Kỹ thuật:** luật nằm trong session, chỉ IBus trên X11 gửi kiểu reset mới; chỉ giữ từ khi ứng dụng chưa xác nhận phần vừa gửi và chưa quá 1 giây. **UI/UX:** không đổi hình. **Hiệu năng:** đối chiếu tối đa 128 byte, cấp phát một lần, test không cấp phát thêm khi gõ vẫn đạt. **Dream RSI:** KPI bằng 0.2.125. Người viết tự soát, chưa có review độc lập. DFMEA, DRBFM, 5 Why: `docs/release/E238-E239-DFMEA-DRBFM.md` |
 | E238, gõ thật | Firefox qua IBus trên X11, dựng đúng thứ tự lỗi: 0.2.125 hỏng 4/4, bản này đạt 4/4; dừng ngẫu nhiên 60 lượt: mất chữ từ 6 xuống 0. Ca này chạy trong ci-linux ở mỗi lần đẩy mã |
 | E239, đo trên Windows Server 2025 | 12 máy có TextVN: Firefox đứng tới 20,2 giây, 8 máy đỏ (run 51841184980). 4 máy không có TextVN: đứng 20/180 lần mở, tới 13,0 giây (run 51843139756). Bài kiểm mới: 12/12 máy đạt dù Firefox vẫn đứng tới 16 giây (run 51845541239) |
+| E240, đo trên Windows Server 2025 | Chrome mở chậm làm bài kiểm mở hai cửa sổ: bài cũ đỏ 3/3 máy, bài sửa đạt 6/6 máy (run 51852522561). Chỉ đổi bài kiểm |
 | Giới hạn | E238: bộ gõ đứng trên 60 ms đúng lúc bấm Enter thì chữ đầu tin sau có thể nhập vào tin trước, không mất chữ. E239: lần Notepad đứng 5,1 giây chưa rõ nguyên nhân, chưa gặp lại sau hơn 1.000 ca |
-| KPI | KSR 12,5 % (VI 13,8 % · EN 9,9 %) · precision 40,1 % · Trợ lý recall 98,0 %, FP 0 · mã lỗi 386 (nợ 0) · rò rỉ eval 0 · `perf/quality/0.2.126.json` (cùng corpus đánh giá với 0.2.125) |
+| KPI | KSR 12,5 % (VI 13,8 % · EN 9,9 %) · precision 40,1 % · Trợ lý recall 98,0 %, FP 0 · mã lỗi 387 (nợ 0) · rò rỉ eval 0 · `perf/quality/0.2.126.json` (cùng corpus đánh giá với 0.2.125) |
 
 ## Bản 0.2.125 — Bảng Emoji mở lần đầu không còn làm ứng dụng 32-bit đứng hình (E223) · cài im lặng cho cả máy đăng ký luôn bộ gõ (E225) · bảng nổi tự trở lại khi bị thu nhỏ (E226) · bấm chuột chỗ khác khi chữ cuối còn gõ dở (E231) · gõ tiếp sát sau Enter trong ô chat (E232) (2026-12-25)
 

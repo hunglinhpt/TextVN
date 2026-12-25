@@ -60,3 +60,29 @@ hẳn bộ gõ; nay đo thêm hẹn giờ, bảng nổi và bấm chuột, lần
 
 **DRBFM.** Sản phẩm chỉ thêm phép đo vào nhật ký chẩn đoán, mặc định tắt, chỉ ghi tên việc và số mili giây (G8). Luật gõ và
 giao diện không đổi.
+
+# E240: bài gõ trong Chrome đỏ vì có hai cửa sổ cùng lúc (2026-12-26, issue #485)
+
+**Kết luận.** Lỗi của bài kiểm, không phải của bộ gõ. Chrome mở lâu hơn 30 giây nên bài kiểm mở thêm một Chrome khác, cửa sổ cũ
+hiện ra sau đó và giành bàn phím.
+
+**Đo trên Windows Server 2025 (run 51852522561).** Rút ngắn hạn mở để buộc phải mở lại.
+
+| Bài kiểm | Máy | Số lần mở lại | Kết quả |
+|---|---|---|---|
+| cũ | 3 | 6 + 7 + 7 | 3/3 máy đỏ, đúng dấu hiệu `sent=0 [] box=[]` |
+| sửa | 3 | 10 + 4 + 8 | 3/3 máy đạt |
+| sửa, hạn mở bình thường | 3 | 0 | 3/3 máy đạt |
+
+**5 Why.** (1) Tin không đi, ô chat trống. (2) Phím không tới ô chat nào. (3) Hai cửa sổ Chrome giành bàn phím. (4) Bài kiểm mở lại
+mà không đóng Chrome cũ. (5) Bài kiểm coi "quá 30 giây chưa thấy trang" là "Chrome đã thoát".
+**1 How.** Mỗi lúc chỉ có một trình duyệt của bài kiểm: xem tiến trình còn chạy không, và đóng hẳn trước khi mở lại.
+
+| Chế độ hỏng | Ảnh hưởng | S | O | D | RPN | Chặn |
+|---|---|---|---|---|---|---|
+| Trình duyệt mở chậm | đỏ oan | 3 | 4 | 1 | 12 | chờ tới 60 giây khi tiến trình còn chạy |
+| Đóng nhầm trình duyệt khác | hỏng ca khác | 4 | 1 | 2 | 8 | chỉ đóng tiến trình có đường dẫn hồ sơ tạm của chính bài kiểm |
+| Bộ gõ nuốt mọi phím | lọt lỗi thật | 8 | 1 | 1 | 8 | mở lại đúng một lần, lần hai vẫn vậy thì đỏ; có phím tới trang mà ô trống thì đỏ ngay |
+
+**DRBFM.** Chỉ đổi bài kiểm và trang thử, sản phẩm không đổi. Bài e2e Linux dùng chung trang, chữ `ready` mất khi có phím đầu tiên
+nên các phép so tiêu đề không đổi.

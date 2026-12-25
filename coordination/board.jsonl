@@ -2621,3 +2621,4 @@
 {"agent":"claude-m2fscl","epoch":"1798227635","kind":"note","msg":"alloc E238: Linux Firefox + IBus mat chu dau cua tu khi reset toi muon (#482)","ts":"2026-12-25T19:40:35Z"}
 {"agent":"claude-m2fscl","epoch":"1798227636","kind":"note","msg":"alloc E239: Windows 2025 cua so dung vai giay, bai go do (#483)","ts":"2026-12-25T19:40:36Z"}
 {"agent":"claude-m2fscl","epoch":"1798231540","kind":"rm-lock","msg":"phat hanh 0.2.126 (E238, E239)","to":"*","ts":"2026-12-25T20:45:40Z"}
+{"agent":"claude-m2fscl","epoch":"1798235778","kind":"notify","msg":"alloc E240: bai go Chrome, mo lai trinh duyet khong dong cua so cu (#485)","to":"*","ts":"2026-12-25T21:56:18Z"}

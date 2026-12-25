@@ -168,6 +168,7 @@
 | E238 | project-common-errors | `test:adapters/linux-common/tests/test_drive.c::test_late_reset_e238` · `test:session/src/doc.rs::e238_ung_dung_con_cham_pnb` · `test:session/tests/e238_late_reset_pnb.rs::e238_reset_muon_cua_dau_cach_khong_lam_mat_chu` · `file:adapters/linux-common/tests/test_drive.c` · `file:adapters/linux-ibus/tests/e2e_ibus.c` · `gate:scripts/e2e-desktop.sh` |
 | E239 | project-common-errors | `gate:installer/windows/tests/test-typing.ps1` |
 | E24 | project-common-errors | `file:adapters/linux-fcitx5/tests/test_delete_surrounding.cpp` |
+| E240 | project-common-errors | `gate:installer/windows/tests/test-typing.ps1` |
 | E25 | project-common-errors | `file:adapters/linux-fcitx5/tests/test_surrounding_match.cpp` |
 | E26 | project-common-errors | `test:adapters/windows-tsf/src/assist.rs::a2_lap_tu_xoa_dung_lan_lap` · `test:session/tests/plan_fix_pnb.rs::e26_nhieu_loi_objective_sua_het_mot_lan` |
 | E27 | project-common-errors | `gate:tools/win/e2e-assist-p6.ps1` |
