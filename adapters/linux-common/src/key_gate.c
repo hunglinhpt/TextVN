@@ -62,3 +62,17 @@ int lc_key_gate_pop(lc_key_gate *g, lc_gate_key *out) {
     g->count--;
     return 1;
 }
+
+lc_gate_action lc_key_gate_fire_action(const lc_key_gate *g, int focused, int secure, uint64_t now_ms) {
+    if (!g || g->count == 0) return LC_GATE_NONE;
+    if (lc_key_gate_wait_ms(g, focused, now_ms) != 0) return LC_GATE_WAIT;
+    if (!focused || secure) return LC_GATE_DROP;
+    return LC_GATE_DRAIN;
+}
+
+lc_gate_action lc_key_gate_deactivate_action(const lc_key_gate *g, int switching, int focused, int secure) {
+    if (!g || g->count == 0) return LC_GATE_NONE;
+    if (secure) return LC_GATE_DROP;
+    if (!switching) return LC_GATE_WAIT;
+    return focused ? LC_GATE_FLUSH : LC_GATE_DROP;
+}
