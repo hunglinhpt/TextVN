@@ -1,11 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! BRAND-1 — biểu tượng TextVN mờ ở đầu mọi bảng nổi, để người dùng biết bảng này của TextVN.
+//! BRAND-1 — biểu tượng TextVN mờ ở đầu bảng Trợ lý và chân Bảng Emoji đầy đủ, để người dùng biết bảng này của TextVN.
 //!
 //! Điểm ảnh dựng sẵn (`cargo xtask gen-tray-icons`, cùng hình với biểu tượng ở khay), nhúng thẳng vào mã: bảng nổi chạy
 //! trong tiến trình của ứng dụng khác nên không nạp thư viện giải mã ảnh trên luồng gõ (E223).
 
-/// Tên hiện mờ cạnh biểu tượng ở bảng không có dòng tiêu đề riêng.
-pub const NAME: &str = "TextVN";
 /// Cỡ biểu tượng trong bảng nổi (DIP).
 pub const SIZE: i32 = 16;
 /// Độ đậm của biểu tượng (0–255): đủ nhận ra, không tranh chú ý với nội dung bảng.

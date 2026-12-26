@@ -367,7 +367,6 @@ pub(crate) mod win {
     use std::rc::Rc;
     use std::time::Duration;
     use textvn_session::emoji::WheelRows;
-    use textvn_win_ui::brand;
     use textvn_win_ui::render::{draw_tile, software_dc_target, SliceRenderer, Tile};
     use textvn_win_ui::sys::{
         dpi_at_anchor, lazy_dwm_round_corners, lazy_dwrite_create_factory, window_dpi_safe,
@@ -1094,7 +1093,7 @@ pub(crate) mod win {
             &D2D_RECT_F {
                 left: search_rect.left + 8.0,
                 top: search_rect.top,
-                right: search_rect.right - 12.0 - brand::SIZE as f32,
+                right: search_rect.right - 8.0,
                 bottom: search_rect.bottom,
             },
             if state.query.is_empty() {
@@ -1104,14 +1103,6 @@ pub(crate) mod win {
             },
             D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT,
             windows::Win32::Graphics::DirectWrite::DWRITE_MEASURING_MODE_NATURAL,
-        );
-
-        // BRAND-1: biểu tượng TextVN mờ ở cuối thanh tìm kiếm.
-        brand::draw_d2d(
-            &d2d.rt,
-            search_rect.right - 6.0 - brand::SIZE as f32,
-            (search_rect.top + search_rect.bottom - brand::SIZE as f32) / 2.0,
-            dpi as i32,
         );
 
         // Dải 8 tab danh mục.
@@ -1343,14 +1334,6 @@ pub(crate) mod win {
         } else {
             &state.query
         });
-        brand::draw_gdi(
-            hdc,
-            hdr.right - ((6 + brand::SIZE) * dpi) / 96,
-            (hdr.top + hdr.bottom - (brand::SIZE * dpi) / 96) / 2,
-            dpi,
-            [0x1E, 0x20, 0x26],
-        );
-        hdr.right -= ((12 + brand::SIZE) * dpi) / 96;
         let _ = DrawTextW(hdc, &mut q, &mut hdr, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
         let _ = SelectObject(hdc, old);
         let _ = DeleteObject(font.into());

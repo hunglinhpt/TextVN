@@ -44,8 +44,6 @@ pub const BROWSER_COLS: usize = PickerLayout::BROWSER.cols;
 pub const BROWSER_ROWS: usize = PickerLayout::BROWSER.visible_rows;
 pub const TABS_TOP: i32 = 8;
 pub const TABS_HEIGHT: i32 = 34;
-/// Mép trái dải tab: chừa chỗ cho biểu tượng TextVN mờ ở đầu bảng (BRAND-1).
-pub const TABS_LEFT: i32 = PAD_X + textvn_win_ui::brand::SIZE + 8;
 pub const GRID_TOP: i32 = TABS_TOP + TABS_HEIGHT + 4;
 /// QA-106 (E150): bỏ khung chi tiết bên phải (rộng 130 px — cắt chữ, tốn chỗ); chú thích mục đang
 /// trỏ/chọn nằm ở MỘT dòng ngang hết bề rộng ngay dưới lưới (glyph lớn + `:shortcode:` + VI · EN).
@@ -59,6 +57,8 @@ pub const DETAIL_LINE1_H: i32 = 20;
 /// Footer bảng đầy đủ cao 2 dòng chữ nhỏ (dòng cách dùng tự xuống dòng, không bị cắt).
 pub const BROWSER_FOOTER_H: i32 = 40;
 pub const BROWSER_HEIGHT: i32 = DETAIL_TOP + DETAIL_H + BROWSER_FOOTER_H;
+/// Mép trái dòng cách dùng ở chân bảng: sau biểu tượng TextVN mờ (BRAND-1).
+pub const FOOTER_TEXT_X: i32 = PAD_X + textvn_win_ui::brand::SIZE + 8;
 /// Bề rộng vùng nút "[Tài liệu đầy đủ]" ở góc phải footer.
 pub const DOC_BTN_W: i32 = 118;
 
@@ -128,13 +128,11 @@ impl TrayEmojiState {
     /// Hit-test tọa độ client logic 96 DPI: `Some(Ok(cell_idx))`, `Some(Err(tab_idx))`, hoặc `None`.
     pub fn hit_test(&self, x: i32, y: i32) -> Option<Result<usize, usize>> {
         let (cols, rows, width, _) = self.grid_geometry_pub();
-        if (TABS_TOP..TABS_TOP + TABS_HEIGHT).contains(&y)
-            && (TABS_LEFT..width - PAD_X).contains(&x)
-        {
+        if (TABS_TOP..TABS_TOP + TABS_HEIGHT).contains(&y) && (PAD_X..width - PAD_X).contains(&x) {
             // Chia theo tỉ lệ như lúc vẽ: làm tròn bề rộng tab trước sẽ lệch dần, tab cuối hụt mép phải.
-            let span = width - PAD_X - TABS_LEFT;
+            let span = width - PAD_X - PAD_X;
             return Some(Err(
-                ((x - TABS_LEFT) * CATEGORY_TABS.len() as i32 / span) as usize
+                ((x - PAD_X) * CATEGORY_TABS.len() as i32 / span) as usize
             ));
         }
         let grid_bottom = GRID_TOP + rows as i32 * CELL_H;
@@ -1007,11 +1005,18 @@ mod win {
         };
         FillRect(hdc, &r, line);
         let _ = DeleteObject(line.into());
+        brand::draw_gdi(
+            hdc,
+            k(PAD_X),
+            k(fy + (BROWSER_FOOTER_H - brand::SIZE) / 2),
+            dpi,
+            [0x1E, 0x20, 0x26],
+        );
         let font = gdi_font(11, dpi, w!("Segoe UI"));
         let old = SelectObject(hdc, font.into());
         let mut u = encode_emoji_utf16(&footer_usage_text());
         let mut cell = RECT {
-            left: k(PAD_X),
+            left: k(FOOTER_TEXT_X),
             top: k(fy + 2),
             right: k(BROWSER_WIDTH - PAD_X - DOC_BTN_W - 6),
             bottom: k(BROWSER_HEIGHT - 2),
@@ -1082,9 +1087,9 @@ mod win {
             1.0,
             None,
         );
-        let tab_w = (width - PAD_X - TABS_LEFT) as f32 / CATEGORY_TABS.len() as f32;
+        let tab_w = (width - PAD_X - PAD_X) as f32 / CATEGORY_TABS.len() as f32;
         for (i, &(cat_id, icon)) in CATEGORY_TABS.iter().enumerate() {
-            let x0 = TABS_LEFT as f32 + i as f32 * tab_w;
+            let x0 = PAD_X as f32 + i as f32 * tab_w;
             let tr = D2D_RECT_F {
                 left: x0,
                 top: TABS_TOP as f32,
@@ -1222,13 +1227,6 @@ mod win {
         }
         d2d.rt.BeginDraw();
         draw_grid(d2d, state, &mut tiles, &b);
-        // BRAND-1: biểu tượng TextVN mờ trước dải tab.
-        brand::draw_d2d(
-            &d2d.rt,
-            PAD_X as f32,
-            (TABS_TOP * 2 + TABS_HEIGHT - brand::SIZE) as f32 / 2.0,
-            dpi,
-        );
         let (cols, rows, width, height) = state.grid_geometry_pub();
         // EMO-03: ô đang chọn bằng phím (chỉ tô khi Enter sẽ chèn đúng ô đó).
         if state.nav {
@@ -1307,11 +1305,18 @@ mod win {
             );
         }
         let fy = (height - BROWSER_FOOTER_H) as f32;
+        // BRAND-1: biểu tượng TextVN mờ ở dưới cùng bảng.
+        brand::draw_d2d(
+            &d2d.rt,
+            PAD_X as f32,
+            fy + (BROWSER_FOOTER_H - brand::SIZE) as f32 / 2.0,
+            dpi,
+        );
         d2d.rt.DrawText(
             &encode_emoji_utf16(&footer_usage_text()),
             &d2d.footer_fmt,
             &D2D_RECT_F {
-                left: PAD_X as f32,
+                left: FOOTER_TEXT_X as f32,
                 top: fy + 2.0,
                 right: (width - PAD_X - DOC_BTN_W - 6) as f32,
                 bottom: height as f32 - 2.0,
@@ -1542,15 +1547,11 @@ mod tests {
         // Ô hàng 1 cột 0 = chỉ số 10.
         assert_eq!(st.hit_test(PAD_X + 2, GRID_TOP + CELL_H + 2), Some(Ok(10)));
         // Tab: toạ độ trong dải tab ⇒ Some(Err(idx)).
-        assert!(matches!(
-            st.hit_test(TABS_LEFT + 2, TABS_TOP + 2),
-            Some(Err(0))
-        ));
-        // BRAND-1: biểu tượng đầu bảng không phải tab; tab cuối vẫn bấm được tới mép phải.
-        assert!(st.hit_test(PAD_X + 2, TABS_TOP + 2).is_none());
-        let tab_w = (BROWSER_WIDTH - PAD_X - TABS_LEFT) as f32 / CATEGORY_TABS.len() as f32;
+        assert!(matches!(st.hit_test(PAD_X + 2, TABS_TOP + 2), Some(Err(0))));
+        // Vùng bấm của tab khớp hình vẽ, tới hết mép phải.
+        let tab_w = (BROWSER_WIDTH - PAD_X - PAD_X) as f32 / CATEGORY_TABS.len() as f32;
         for i in 0..CATEGORY_TABS.len() {
-            let left = TABS_LEFT as f32 + i as f32 * tab_w;
+            let left = PAD_X as f32 + i as f32 * tab_w;
             for x in [left.ceil() as i32, (left + tab_w).ceil() as i32 - 1] {
                 assert_eq!(st.hit_test(x, TABS_TOP + 2), Some(Err(i)), "x={x}");
             }

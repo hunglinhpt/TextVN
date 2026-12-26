@@ -295,14 +295,8 @@ private final class EmojiCanvasView: NSView {
             .foregroundColor: model.query.isEmpty ? NSColor.secondaryLabelColor : NSColor.labelColor,
         ]
         (searchText as NSString).draw(
-            in: NSRect(x: searchRect.minX + 8, y: searchRect.minY + 4,
-                       width: searchRect.width - 36, height: searchRect.height - 8),
+            in: searchRect.insetBy(dx: 8, dy: 4),
             withAttributes: searchAttrs
-        )
-        // BRAND-1: biểu tượng TextVN mờ ở cuối thanh tìm kiếm (cùng chỗ với bảng trên Windows).
-        NSImage(named: NSImage.applicationIconName)?.draw(
-            in: NSRect(x: searchRect.maxX - 22, y: searchRect.midY - 8, width: 16, height: 16),
-            from: .zero, operation: .sourceOver, fraction: 0.5, respectFlipped: true, hints: nil
         )
 
         // Dải 8 tab danh mục.

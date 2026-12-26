@@ -60,8 +60,6 @@ impl InlineEmojiView {
 pub const ROW_H: i32 = 28;
 /// Đệm quanh danh sách (DIP).
 pub const PAD: i32 = 4;
-/// Dòng đầu bảng: biểu tượng TextVN mờ + tên (BRAND-1), không bấm được (DIP).
-pub const HEAD_H: i32 = 20;
 /// Cột glyph (DIP).
 pub const GLYPH_COL: i32 = 32;
 /// Đệm phải sau chữ (DIP).
@@ -81,23 +79,23 @@ pub fn estimate_text_w(label: &str) -> i32 {
 pub fn list_size(text_widths: &[i32]) -> (i32, i32) {
     let widest = text_widths.iter().copied().max().unwrap_or(0);
     let w = (PAD * 2 + GLYPH_COL + widest + TEXT_PAD_R).clamp(MIN_W, MAX_W);
-    let h = PAD * 2 + HEAD_H + ROW_H * text_widths.len().max(1) as i32;
+    let h = PAD * 2 + ROW_H * text_widths.len().max(1) as i32;
     (w, h)
 }
 
 /// Đỉnh hàng `i` (DIP).
 #[must_use]
 pub fn row_top(i: usize) -> i32 {
-    PAD + HEAD_H + ROW_H * i as i32
+    PAD + ROW_H * i as i32
 }
 
 /// Hit-test thuần (DIP): chỉ số hàng tại `(x, y)` trong bảng `n` mục rộng `w`.
 #[must_use]
 pub fn hit_test(n: usize, w: i32, x: i32, y: i32) -> Option<usize> {
-    if x < 0 || x >= w || y < row_top(0) {
+    if x < 0 || x >= w || y < PAD {
         return None;
     }
-    let i = ((y - row_top(0)) / ROW_H) as usize;
+    let i = ((y - PAD) / ROW_H) as usize;
     (i < n).then_some(i)
 }
 
@@ -141,12 +139,12 @@ pub fn scale(v: i32, dpi: i32) -> i32 {
 mod imp {
     use super::{
         estimate_text_w, hit_test, list_size, place, row_top, scale, InlineEmojiView, GLYPH_COL,
-        HEAD_H, PAD, ROW_H,
+        PAD, ROW_H,
     };
     use std::cell::{Cell, RefCell};
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::time::Duration;
-    use textvn_win_ui::{brand, warm};
+    use textvn_win_ui::warm;
     use windows::core::w;
     use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
     use windows::Win32::Graphics::Direct2D::Common::{D2D1_COLOR_F, D2D_RECT_F};
@@ -162,10 +160,9 @@ mod imp {
     };
     use windows::Win32::Graphics::Gdi::{
         BeginPaint, CreateFontW, CreateSolidBrush, DeleteObject, DrawTextW, EndPaint, FillRect,
-        GetMonitorInfoW, GetSysColor, GetSysColorBrush, InvalidateRect, MonitorFromPoint,
-        SelectObject, SetBkMode, SetTextColor, ValidateRect, DEFAULT_CHARSET, DT_END_ELLIPSIS,
-        DT_LEFT, DT_SINGLELINE, DT_VCENTER, MONITORINFO, MONITOR_DEFAULTTONEAREST, PAINTSTRUCT,
-        TRANSPARENT,
+        GetMonitorInfoW, GetSysColorBrush, InvalidateRect, MonitorFromPoint, SelectObject,
+        SetBkMode, SetTextColor, ValidateRect, DEFAULT_CHARSET, DT_END_ELLIPSIS, DT_LEFT,
+        DT_SINGLELINE, DT_VCENTER, MONITORINFO, MONITOR_DEFAULTTONEAREST, PAINTSTRUCT, TRANSPARENT,
     };
     use windows::Win32::System::LibraryLoader::GetModuleHandleW;
     use windows::Win32::UI::WindowsAndMessaging::{
@@ -447,12 +444,11 @@ mod imp {
                     return false;
                 }
                 d2d.rt.BeginDraw();
-                let (Ok(bg), Ok(sel), Ok(fg), Ok(white), Ok(muted)) = (
+                let (Ok(bg), Ok(sel), Ok(fg), Ok(white)) = (
                     d2d.rt.CreateSolidColorBrush(&rgb(0.98, 0.98, 0.98), None),
                     d2d.rt.CreateSolidColorBrush(&rgb(0.0, 0.47, 0.84), None),
                     d2d.rt.CreateSolidColorBrush(&rgb(0.12, 0.12, 0.12), None),
                     d2d.rt.CreateSolidColorBrush(&rgb(1.0, 1.0, 1.0), None),
-                    d2d.rt.CreateSolidColorBrush(&rgb(0.55, 0.55, 0.55), None),
                 ) else {
                     let _ = d2d.rt.EndDraw(None, None);
                     return false;
@@ -467,27 +463,6 @@ mod imp {
                         bottom: h,
                     },
                     &bg,
-                );
-                // BRAND-1: biểu tượng mờ giữa cột emoji, tên thẳng cột chữ.
-                brand::draw_d2d(
-                    &d2d.rt,
-                    (PAD + (GLYPH_COL - brand::SIZE) / 2) as f32,
-                    (PAD + (HEAD_H - brand::SIZE) / 2) as f32,
-                    shown.dpi,
-                );
-                let name: Vec<u16> = brand::NAME.encode_utf16().collect();
-                d2d.rt.DrawText(
-                    &name,
-                    &d2d.ui_fmt,
-                    &D2D_RECT_F {
-                        left: (PAD + GLYPH_COL) as f32,
-                        top: PAD as f32,
-                        right: w - PAD as f32,
-                        bottom: (PAD + HEAD_H) as f32,
-                    },
-                    &muted,
-                    D2D1_DRAW_TEXT_OPTIONS_CLIP,
-                    DWRITE_MEASURING_MODE_NATURAL,
                 );
                 for (i, (glyph, _)) in shown.view.items.iter().enumerate() {
                     let top = row_top(i) as f32;
@@ -583,28 +558,6 @@ mod imp {
             let old = unsafe { SelectObject(hdc, font.into()) };
             unsafe {
                 SetBkMode(hdc, TRANSPARENT);
-                let color = GetSysColor(windows::Win32::Graphics::Gdi::SYS_COLOR_INDEX(15));
-                brand::draw_gdi(
-                    hdc,
-                    scale(PAD + (GLYPH_COL - brand::SIZE) / 2, dpi),
-                    scale(PAD + (HEAD_H - brand::SIZE) / 2, dpi),
-                    dpi,
-                    [color as u8, (color >> 8) as u8, (color >> 16) as u8],
-                );
-                SetTextColor(hdc, windows::Win32::Foundation::COLORREF(0x006E6E6E));
-                let mut name: Vec<u16> = brand::NAME.encode_utf16().collect();
-                let mut head = RECT {
-                    left: scale(PAD + GLYPH_COL, dpi),
-                    top: scale(PAD, dpi),
-                    right: rc.right - scale(PAD, dpi),
-                    bottom: scale(PAD + HEAD_H, dpi),
-                };
-                DrawTextW(
-                    hdc,
-                    &mut name,
-                    &mut head,
-                    DT_LEFT | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS,
-                );
             }
             for (i, (glyph, _)) in shown.view.items.iter().enumerate() {
                 let top = scale(row_top(i), dpi);
@@ -888,8 +841,8 @@ mod tests {
         let (w3, h3) = list_size(&short);
         let (w9, h9) = list_size(&more);
         let (wl, hl) = list_size(&long);
-        assert_eq!(h3, PAD * 2 + HEAD_H + ROW_H * 3);
-        assert_eq!(h9, PAD * 2 + HEAD_H + ROW_H * 9);
+        assert_eq!(h3, PAD * 2 + ROW_H * 3);
+        assert_eq!(h9, PAD * 2 + ROW_H * 9);
         assert_eq!(w3, w9, "cùng nhãn ⇒ cùng rộng");
         assert!(wl > w3, "nhãn dài hơn ⇒ bảng rộng hơn (không cắt chữ)");
         assert_eq!(hl, h3);
@@ -902,7 +855,7 @@ mod tests {
     fn qa106_bien_kep_rong_va_cao() {
         assert_eq!(list_size(&[1]).0, MIN_W);
         assert_eq!(list_size(&[10_000]).0, MAX_W);
-        assert_eq!(list_size(&[]).1, PAD * 2 + HEAD_H + ROW_H);
+        assert_eq!(list_size(&[]).1, PAD * 2 + ROW_H);
     }
 
     /// Hit-test dọc: dương từng hàng; âm ngoài bảng / đệm trên / dưới hàng cuối.
@@ -914,14 +867,6 @@ mod tests {
         assert_eq!(hit_test(3, w, w - 1, row_top(2) + ROW_H - 1), Some(2));
         assert_eq!(hit_test(3, w, 10, row_top(3) + 1), None, "dưới hàng cuối");
         assert_eq!(hit_test(3, w, 10, PAD - 1), None, "đệm trên");
-        // BRAND-1: bấm vào dòng biểu tượng không chọn mục nào.
-        assert_eq!(hit_test(3, w, 10, PAD), None);
-        assert_eq!(
-            hit_test(3, w, 10, row_top(0) - 1),
-            None,
-            "sát trên hàng đầu"
-        );
-        assert_eq!(hit_test(3, w, 10, row_top(0)), Some(0));
         assert_eq!(hit_test(3, w, -1, row_top(0) + 1), None);
         assert_eq!(hit_test(3, w, w, row_top(0) + 1), None);
     }

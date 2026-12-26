@@ -514,9 +514,8 @@ nhé"*. Mọi thứ chạy trên máy bạn: không gửi chữ đi đâu, khôn
 đóng. Trên macOS, gợi ý nằm trong bảng ứng viên của hệ thống (bấm chuột để chọn). Trên Linux, gợi ý nằm
 trong bảng của IBus/Fcitx5, phía trên có chữ TextVN.
 
-**Nhận ra bảng của TextVN.** Trên Windows, bảng Trợ lý, danh sách emoji khi gõ `:` và Bảng Emoji có biểu tượng TextVN mờ ở
-đầu bảng. Trên Linux, bảng gợi ý có chữ TextVN màu xám ở trên. Trên macOS, bảng ứng viên do hệ thống vẽ nên không có biểu
-tượng; bảng chọn emoji (Control+Option+E) thì có.
+**Nhận ra bảng của TextVN.** Trên Windows, bảng Trợ lý có biểu tượng TextVN mờ ở đầu, Bảng Emoji có ở dưới cùng. Trên Linux,
+bảng gợi ý của Trợ lý có chữ TextVN phía trên. Trên macOS, bảng này do hệ thống vẽ nên không có biểu tượng.
 
 **Phím tắt của Trợ lý**
 
