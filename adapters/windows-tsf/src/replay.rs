@@ -28,14 +28,14 @@ use windows::Win32::System::LibraryLoader::{
     GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    GetFocus, GetKeyState, GetKeyboardState, SetKeyboardState, VK_CONTROL, VK_LWIN, VK_MENU,
-    VK_RWIN, VK_SHIFT,
+    GetFocus, GetKeyState, GetKeyboardState, SetKeyboardState, VK_CONTROL, VK_LCONTROL, VK_LSHIFT,
+    VK_LWIN, VK_MENU, VK_RCONTROL, VK_RSHIFT, VK_RWIN, VK_SHIFT,
 };
 use windows::Win32::UI::TextServices::ITfContext;
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DestroyWindow, IsWindow, KillTimer, PostMessageW,
-    RegisterClassW, SetTimer, HWND_MESSAGE, WINDOW_EX_STYLE, WINDOW_STYLE, WM_APP, WM_KEYDOWN,
-    WM_KEYUP, WM_TIMER, WNDCLASSW,
+    CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, IsWindow, KillTimer,
+    PostMessageW, RegisterClassW, SetTimer, TranslateMessage, HWND_MESSAGE, MSG, WINDOW_EX_STYLE,
+    WINDOW_STYLE, WM_APP, WM_KEYDOWN, WM_KEYUP, WM_TIMER, WNDCLASSW,
 };
 
 const CLASS_NAME: PCWSTR = w!("TextVN.TsfKeyReplay");
@@ -663,26 +663,75 @@ fn deliver(p: &Pending) {
                     crate::key_event::handle_queued_key(shared, &ctx, key.vk, LPARAM(key.lparam))
                 })
             }) {
-                // E241: Qt cần Enter đi vòng như phím thường để đứng sau chữ vừa chốt.
-                if key.vk == crate::compose::vk::RETURN && is_qt(HWND(key.target as *mut _)) {
+                let target = HWND(key.target as *mut _);
+                // E241: Qt cần Enter thường đi vòng như phím thường để đứng sau chữ vừa chốt.
+                // E254: Shift+Enter không đi đường này — phải giữ nguyên trạng thái Shift lúc gửi.
+                if key.vk == crate::compose::vk::RETURN && !has_modifier_down(keys) && is_qt(target)
+                {
                     note_enter();
                     schedule(*key);
                     return;
                 }
-                // SAFETY: như trên.
-                let _ = unsafe {
-                    PostMessageW(
-                        Some(HWND(key.target as *mut _)),
-                        WM_KEYDOWN,
-                        WPARAM(key.vk as usize),
-                        LPARAM(key.lparam),
-                    )
-                };
+                forward_key_with_keyboard(target, key.vk, key.lparam, keys);
             }
         }
         // Việc sửa câu đi qua `run_or_wait` (chờ nhả phím bổ trợ), không qua đây.
         Pending::TailFix(_) => {}
     }
+}
+
+/// E254: phím xếp hàng lúc gõ có giữ Shift hoặc Ctrl không.
+#[must_use]
+fn has_modifier_down(keys: &[u8; 256]) -> bool {
+    [
+        VK_SHIFT,
+        VK_LSHIFT,
+        VK_RSHIFT,
+        VK_CONTROL,
+        VK_LCONTROL,
+        VK_RCONTROL,
+    ]
+    .iter()
+    .any(|vk| keys[usize::from(vk.0)] & 0x80 != 0)
+}
+
+/// E254: trả phím không bị bộ gõ nuốt về đúng cửa sổ đích.
+/// - Phím thường (không giữ Shift/Ctrl): giữ đường `PostMessageW` cũ.
+/// - Phím có Shift/Ctrl (`Shift+Enter`, `?`, `!`, `(`…): chạy `TranslateMessage` + `DispatchMessageW`
+///   ngay trong `with_keyboard(keys)` để app thấy đúng `GetKeyState(VK_SHIFT)` và nhận đúng `WM_CHAR`
+///   dù người dùng đã nhả Shift trong lúc phím chờ hàng đợi.
+fn forward_key_with_keyboard(target: HWND, vk: u32, lparam: isize, keys: &[u8; 256]) {
+    // SAFETY: `target` thuộc chính luồng UI này; `IsWindow` chặn handle đã đóng.
+    if target.0.is_null() || unsafe { !IsWindow(Some(target)).as_bool() } {
+        return;
+    }
+    if has_modifier_down(keys) {
+        let _ = with_keyboard(keys, || {
+            let msg = MSG {
+                hwnd: target,
+                message: WM_KEYDOWN,
+                wParam: WPARAM(vk as usize),
+                lParam: LPARAM(lparam),
+                ..Default::default()
+            };
+            // SAFETY: gọi trên chính luồng UI sở hữu `target`, với `keys` đã cài qua `with_keyboard`.
+            unsafe {
+                let _ = TranslateMessage(&msg);
+                let _ = DispatchMessageW(&msg);
+            }
+            true
+        });
+        return;
+    }
+    // SAFETY: post tới cửa sổ của app trong cùng process; lỗi (cửa sổ đã đóng) bỏ qua.
+    let _ = unsafe {
+        PostMessageW(
+            Some(target),
+            WM_KEYDOWN,
+            WPARAM(vk as usize),
+            LPARAM(lparam),
+        )
+    };
 }
 
 /// Chạy `f` với bàn phím như lúc người dùng gõ phím đang giao (Shift, Caps Lock), rồi trả lại như cũ.
@@ -874,5 +923,137 @@ mod tests {
         let multi = 0x001C_0005_isize | (1isize << 30);
         assert_eq!(keyup_lparam(multi) & 0xFFFF, 1);
         assert_eq!(keydown_lparam_no_repeat(base), base);
+    }
+
+    /// E254 P/N/B: phím có Shift (`Shift+Enter`, `Shift+A`) xếp hàng sau khi người dùng đã nhả Shift vẫn tới app
+    /// với `GetKeyState(VK_SHIFT) < 0` và `WM_CHAR` hoa đúng, rồi trả trạng thái phím luồng về như cũ.
+    #[test]
+    fn e254_queued_shift_enter_and_shifted_key_keep_shift_pnb() {
+        use windows::Win32::UI::WindowsAndMessaging::{PeekMessageW, PM_REMOVE, WM_CHAR};
+
+        thread_local! {
+            static KEYDOWNS: RefCell<Vec<(u32, bool)>> = const { RefCell::new(Vec::new()) };
+            static CHARS: RefCell<Vec<u32>> = const { RefCell::new(Vec::new()) };
+        }
+
+        unsafe extern "system" fn probe_wndproc(
+            hwnd: HWND,
+            msg: u32,
+            wparam: WPARAM,
+            lparam: LPARAM,
+        ) -> LRESULT {
+            if msg == WM_KEYDOWN {
+                let shift_down = (GetKeyState(i32::from(VK_SHIFT.0)) as u16 & 0x8000) != 0;
+                KEYDOWNS.with(|v| v.borrow_mut().push((wparam.0 as u32, shift_down)));
+                return LRESULT(0);
+            }
+            if msg == WM_CHAR {
+                CHARS.with(|v| v.borrow_mut().push(wparam.0 as u32));
+                return LRESULT(0);
+            }
+            DefWindowProcW(hwnd, msg, wparam, lparam)
+        }
+
+        let probe_class = w!("TextVN.E254ShiftProbe");
+        let hinst = unsafe { module_instance() };
+        let wc = WNDCLASSW {
+            lpfnWndProc: Some(probe_wndproc),
+            hInstance: hinst,
+            lpszClassName: probe_class,
+            ..Default::default()
+        };
+        unsafe {
+            let _ = RegisterClassW(&wc);
+        }
+        let hwnd = unsafe {
+            CreateWindowExW(
+                WINDOW_EX_STYLE(0),
+                probe_class,
+                PCWSTR::null(),
+                WINDOW_STYLE(0),
+                0,
+                0,
+                0,
+                0,
+                Some(HWND_MESSAGE),
+                None,
+                Some(hinst),
+                None,
+            )
+            .expect("create probe hwnd")
+        };
+
+        // Đảm bảo trạng thái trực tiếp của luồng đang NHẢ Shift.
+        let mut orig = [0u8; 256];
+        unsafe {
+            let _ = GetKeyboardState(&mut orig);
+            let mut released = orig;
+            released[usize::from(VK_SHIFT.0)] = 0;
+            released[usize::from(VK_LSHIFT.0)] = 0;
+            released[usize::from(VK_RSHIFT.0)] = 0;
+            let _ = SetKeyboardState(&released);
+        }
+
+        KEYDOWNS.with(|v| v.borrow_mut().clear());
+        CHARS.with(|v| v.borrow_mut().clear());
+
+        let mut shifted_keys = [0u8; 256];
+        shifted_keys[usize::from(VK_SHIFT.0)] = 0x80;
+        shifted_keys[usize::from(VK_LSHIFT.0)] = 0x80;
+        let plain_keys = [0u8; 256];
+
+        assert!(has_modifier_down(&shifted_keys));
+        assert!(!has_modifier_down(&plain_keys));
+
+        // P1: Shift+Enter trong khi Shift thực đã nhả ⇒ app vẫn nhận WM_KEYDOWN(RETURN) với shift_down=true.
+        forward_key_with_keyboard(hwnd, 0x0D, 0x001C_0001, &shifted_keys);
+        let shift_after = unsafe { (GetKeyState(i32::from(VK_SHIFT.0)) as u16 & 0x8000) != 0 };
+        assert!(
+            !shift_after,
+            "with_keyboard phải trả Shift về trạng thái nhả"
+        );
+
+        // P2: Shift+A trong khi Shift thực đã nhả ⇒ WM_KEYDOWN với shift_down=true và WM_CHAR('A').
+        forward_key_with_keyboard(hwnd, 0x41, 0x001E_0001, &shifted_keys);
+
+        // N: Enter thường không giữ Shift ⇒ đi đường PostMessageW, nhận shift_down=false.
+        forward_key_with_keyboard(hwnd, 0x0D, 0x001C_0001, &plain_keys);
+
+        // Bơm hàng đợi để nhận WM_CHAR (từ TranslateMessage) và WM_KEYDOWN (từ PostMessageW).
+        let mut msg = MSG::default();
+        while unsafe { PeekMessageW(&mut msg, Some(hwnd), 0, 0, PM_REMOVE).as_bool() } {
+            unsafe {
+                let _ = TranslateMessage(&msg);
+                let _ = DispatchMessageW(&msg);
+            }
+        }
+
+        KEYDOWNS.with(|v| {
+            let events = v.borrow();
+            assert_eq!(
+                *events,
+                vec![(0x0D, true), (0x41, true), (0x0D, false)],
+                "Shift+Enter và Shift+A phải giữ Shift; Enter thường không giữ Shift"
+            );
+        });
+        CHARS.with(|v| {
+            let chars = v.borrow();
+            assert!(
+                chars.contains(&(u32::from(b'A'))),
+                "Shift+A phải sinh WM_CHAR('A'), nhận: {chars:?}"
+            );
+            assert!(
+                !chars.contains(&(u32::from(b'a'))),
+                "Shift+A không được rơi thành 'a', nhận: {chars:?}"
+            );
+        });
+
+        // B: cửa sổ đã huỷ ⇒ không panic, không ghi thêm sự kiện.
+        unsafe {
+            let _ = DestroyWindow(hwnd);
+            let _ = SetKeyboardState(&orig);
+        }
+        forward_key_with_keyboard(hwnd, 0x0D, 0x001C_0001, &shifted_keys);
+        KEYDOWNS.with(|v| assert_eq!(v.borrow().len(), 3));
     }
 }

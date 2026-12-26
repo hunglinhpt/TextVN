@@ -273,12 +273,13 @@ impl Tip_Impl {
                 })
             }));
         }
-        // E230: đọc hụt (tệp đang bị giữ) ⇒ để 0, `sync_config` đọc lại ở phím đầu tiên.
-        shared.config_seen.set(if config_loaded {
-            ipc.config_version()
-        } else {
-            0
-        });
+        // E230/E254: đọc hụt (tệp đang bị giữ) ⇒ đánh dấu chờ thử lại (kể cả khi `config_version() == 0`).
+        shared
+            .config_sync
+            .set(crate::edit_session::ConfigSyncState::new(
+                config_loaded,
+                ipc.config_version(),
+            ));
 
         let sink: ITfKeyEventSink = KeySink::new(shared.clone()).into();
         // SAFETY: keymgr là ITfKeystrokeMgr hợp lệ của thread hiện tại.
