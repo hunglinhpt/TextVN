@@ -110,7 +110,8 @@ else
             sleep $((n * 20))
         done
     fi
-    native_install() { rpm -U --force "$@" 2>&1; }
+    # rpm 6 (Fedora 43+) từ chối gói chưa ký; gói thử không cần chữ ký, gói thật do COPR/OBS ký.
+    native_install() { rpm -U --force --nosignature "$@" 2>&1; }
     native_remove() { rpm -e "$@" >/dev/null 2>&1 || true; }
     native_has() { rpm -q textvn >/dev/null 2>&1; }
 fi
