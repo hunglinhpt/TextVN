@@ -19,6 +19,7 @@ học lại.
 |---|---|
 | Gửi email rồi mới thấy sai chính tả | Bạn vừa ngừng gõ, TextVN đã nhắc `bổ xung` → `bổ sung`. Nhấn **Ctrl + Space** (macOS: **Option + Space**) là sửa ngay những lỗi chắc chắn trong câu. |
 | Gõ xong cả câu mới biết quên bật tiếng Việt | Bôi đen `tooi ddi hocj`, nhấn **Ctrl + Shift + F9**, được `tôi đi học`. Không phải gõ lại. |
+| Mở tài liệu cũ thấy toàn chữ giun dế | Bôi đen `Tiáº¿ng Viá»‡t`, nhấn **Ctrl + Shift + F9**, được `Tiếng Việt`. TextVN tự nhận ra bảng mã, bạn không phải chọn. | <!-- E145-FIXTURE -->
 | Ngày nào cũng gõ lại những câu giống nhau | Có sẵn hơn 10.000 câu và cụm từ tiếng Việt, tiếng Anh. Gõ `Kính gửi`, nhấn **Tab**, được `Kính gửi quý khách hàng`. TextVN còn học dần câu bạn hay viết. Tính năng này bật trong Bảng điều khiển. |
 | Phải viết số tiền bằng chữ | Gõ `=15000000bc`, nhấn **Tab**, được `Mười lăm triệu đồng chẵn`. |
 | Gõ nhanh trong Chrome, Excel thì mất chữ, lặp chữ | TextVN là bộ gõ chuẩn của hệ điều hành, không xoá chữ cũ bằng phím giả rồi gõ lại. |
@@ -232,11 +233,13 @@ Danh sách đầy đủ có trong [Hướng dẫn sử dụng](docs/user-guide.m
 ## Khác gì UniKey, EVKey, OpenKey?
 
 Nếu bạn chỉ cần gõ ra dấu, các bộ gõ trên vẫn đủ dùng. TextVN dành cho người muốn viết đúng và nhanh hơn. Cách gõ Telex,
-VNI, gõ tắt và chuyển mã đều quen thuộc. Khác biệt chính:
+VNI và gõ tắt đều quen thuộc. Khác biệt chính:
 
 | | TextVN | UniKey, EVKey, OpenKey trên Windows |
 |---|---|---|
 | Soát lỗi | Xem cả câu, tiếng Việt lẫn tiếng Anh, và đưa ra cách sửa | UniKey kiểm tra từng từ có đúng vần không; OpenKey có mục bật kiểm tra chính tả, ngữ pháp |
+| Sửa chữ giun dế, chuyển bảng mã | Bôi đen rồi nhấn một phím tắt, tự nhận ra bảng mã, sửa ngay tại chỗ | UniKey, OpenKey có công cụ chuyển mã riêng; với UniKey bạn chọn bảng mã nguồn và đích |
+| Cứu câu gõ khi quên bật tiếng Việt | Có, cùng phím tắt trên | Không thấy giới thiệu |
 | Gõ tắt | Có | Có |
 | Gợi ý câu, cụm từ có sẵn | Hơn 10.000 câu và cụm từ Việt, Anh | Không thấy giới thiệu |
 | Biểu tượng cảm xúc (emoji) | 1.477 biểu tượng, tìm bằng tiếng Việt | Không thấy giới thiệu |
@@ -342,6 +345,7 @@ nothing to relearn.
 |---|---|
 | You spot the typo after sending the email | As soon as you pause, TextVN points out `bổ xung` → `bổ sung`. Press **Ctrl + Space** (macOS: **Option + Space**) to fix the clear-cut mistakes in the sentence at once. |
 | You typed a whole sentence with Vietnamese turned off | Select `tooi ddi hocj`, press **Ctrl + Shift + F9** and get `tôi đi học`. No retyping. |
+| An old document opens as gibberish | Select `Tiáº¿ng Viá»‡t`, press **Ctrl + Shift + F9** and get `Tiếng Việt`. TextVN works out the encoding for you. | <!-- E145-FIXTURE -->
 | You type the same sentences every day | TextVN comes with more than 10,000 sentences and phrases in Vietnamese and English. Type `Kính gửi`, press **Tab** and get `Kính gửi quý khách hàng`. It also gradually learns the sentences you use. Turn this feature on in the Control Panel. |
 | You have to write an amount in words | Type `=15000000bc`, press **Tab** and get `Mười lăm triệu đồng chẵn`. |
 | Letters get lost or doubled when you type fast in Chrome or Excel | TextVN is a standard input method of the operating system. It does not erase letters with fake keys and type them again. |
@@ -553,11 +557,13 @@ The full list is in the [user guide](docs/user-guide.md).
 ## How is it different from UniKey, EVKey and OpenKey?
 
 If all you need is accents, those input methods still do the job. TextVN is for people who want to write correctly and faster.
-Telex and VNI typing, text shortcuts and encoding conversion all work in familiar ways. The main differences:
+Telex and VNI typing and text shortcuts all work in familiar ways. The main differences:
 
 | | TextVN | UniKey, EVKey, OpenKey on Windows |
 |---|---|---|
 | Checking | Looks at the whole sentence, in Vietnamese and English, and offers corrections | UniKey checks whether each word is a valid syllable; OpenKey has a switch for spelling and grammar checks |
+| Fixing gibberish, converting encodings | Select and press one shortcut; the encoding is detected and the text is fixed in place | UniKey and OpenKey have a separate conversion tool; in UniKey you choose the source and target encodings |
+| Rescuing text typed with Vietnamese off | Yes, with the same shortcut | Not mentioned |
 | Text shortcuts | Yes | Yes |
 | Built-in sentence and phrase suggestions | More than 10,000 in Vietnamese and English | Not mentioned |
 | Emoji | 1,477, searchable in Vietnamese | Not mentioned |
