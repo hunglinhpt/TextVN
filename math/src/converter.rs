@@ -87,6 +87,26 @@ fn node_to_mathml(node: &MathNode) -> String {
                 .collect();
             format!("<mtable>{}</mtable>", trs.join(""))
         }
+        MathNode::EnvMatrix { env, rows } => {
+            let trs: Vec<String> = rows
+                .iter()
+                .map(|row| {
+                    let tds: Vec<String> = row
+                        .iter()
+                        .map(|cell| format!("<mtd>{}</mtd>", node_to_mathml(cell)))
+                        .collect();
+                    format!("<mtr>{}</mtr>", tds.join(""))
+                })
+                .collect();
+            let table = format!("<mtable>{}</mtable>", trs.join(""));
+            match env.as_str() {
+                "pmatrix" => format!("<mrow><mo>(</mo>{table}<mo>)</mo></mrow>"),
+                "bmatrix" => format!("<mrow><mo>[</mo>{table}<mo>]</mo></mrow>"),
+                "vmatrix" => format!("<mrow><mo>|</mo>{table}<mo>|</mo></mrow>"),
+                "cases" => format!("<mrow><mo>{{</mo>{table}</mrow>"),
+                _ => table,
+            }
+        }
         MathNode::Func(name, args) => {
             let args_str: Vec<String> = args.iter().map(node_to_mathml).collect();
             format!(
@@ -266,17 +286,36 @@ fn map_unicode_sub(c: char) -> Option<char> {
 }
 
 fn try_unicode_sup(s: &str) -> Option<String> {
-    if s.is_empty() {
+    let compact: String = s.chars().filter(|c| !c.is_whitespace()).collect();
+    if compact.is_empty() {
         return None;
     }
-    s.chars().map(map_unicode_sup).collect()
+    compact.chars().map(map_unicode_sup).collect()
 }
 
 fn try_unicode_sub(s: &str) -> Option<String> {
-    if s.is_empty() {
+    let compact: String = s.chars().filter(|c| !c.is_whitespace()).collect();
+    if compact.is_empty() {
         return None;
     }
-    s.chars().map(map_unicode_sub).collect()
+    compact.chars().map(map_unicode_sub).collect()
+}
+
+/// Biểu thức phức hợp (nhiều phần tử hoặc phân số) cần bọc ngoặc khi làm tử/mẫu/căn/mũ/chỉ số.
+fn is_compound(node: &MathNode) -> bool {
+    match node {
+        MathNode::Seq(nodes) => nodes.len() > 1,
+        MathNode::Frac(_, _) => true,
+        _ => false,
+    }
+}
+
+fn to_unicode_grouped(node: &MathNode) -> String {
+    if is_compound(node) {
+        format!("({})", to_unicode(node))
+    } else {
+        to_unicode(node)
+    }
 }
 
 /// Convert AST to clean Unicode math
@@ -288,46 +327,48 @@ pub fn to_unicode(node: &MathNode) -> String {
             .unwrap_or_else(|| s.clone()),
         MathNode::Op(s) => s.clone(),
         MathNode::Group(inner) => format!("({})", to_unicode(inner)),
-        MathNode::Frac(n, d) => format!("{}/{}", to_unicode(n), to_unicode(d)),
-        MathNode::Sqrt(x) => format!("√{}", to_unicode(x)),
+        MathNode::Frac(n, d) => format!("{}/{}", to_unicode_grouped(n), to_unicode_grouped(d)),
+        MathNode::Sqrt(x) => format!("√{}", to_unicode_grouped(x)),
         MathNode::Root(idx, x) => {
             let idx_s = to_unicode(idx);
             let sup = try_unicode_sup(&idx_s).unwrap_or(idx_s);
-            format!("{sup}√{}", to_unicode(x))
+            format!("{sup}√{}", to_unicode_grouped(x))
         }
         MathNode::Sup(b, e) => {
             let exp = to_unicode(e);
             match try_unicode_sup(&exp) {
-                Some(sup) => format!("{}{sup}", to_unicode(b)),
-                None => format!("{}^{exp}", to_unicode(b)),
+                Some(sup) => format!("{}{sup}", to_unicode_grouped(b)),
+                None => format!("{}^{}", to_unicode_grouped(b), to_unicode_grouped(e)),
             }
         }
         MathNode::Sub(b, s) => {
             let sub_s = to_unicode(s);
             match try_unicode_sub(&sub_s) {
-                Some(sub) => format!("{}{sub}", to_unicode(b)),
-                None => format!("{}_{sub_s}", to_unicode(b)),
+                Some(sub) => format!("{}{sub}", to_unicode_grouped(b)),
+                None => format!("{}_{}", to_unicode_grouped(b), to_unicode_grouped(s)),
             }
         }
         MathNode::SubSup(b, s, e) | MathNode::UnderOver(b, s, e) => {
             let sub_s = to_unicode(s);
             let exp_s = to_unicode(e);
-            let sub = try_unicode_sub(&sub_s).unwrap_or_else(|| format!("_{sub_s}"));
-            let sup = try_unicode_sup(&exp_s).unwrap_or_else(|| format!("^{exp_s}"));
-            format!("{}{sub}{sup}", to_unicode(b))
+            let sub =
+                try_unicode_sub(&sub_s).unwrap_or_else(|| format!("_{}", to_unicode_grouped(s)));
+            let sup =
+                try_unicode_sup(&exp_s).unwrap_or_else(|| format!("^{}", to_unicode_grouped(e)));
+            format!("{}{sub}{sup}", to_unicode_grouped(b))
         }
         MathNode::Under(b, u) => {
             let u_s = to_unicode(u);
             match try_unicode_sub(&u_s) {
-                Some(sub) => format!("{}{sub}", to_unicode(b)),
-                None => format!("{}_{u_s}", to_unicode(b)),
+                Some(sub) => format!("{}{sub}", to_unicode_grouped(b)),
+                None => format!("{}_{}", to_unicode_grouped(b), to_unicode_grouped(u)),
             }
         }
         MathNode::Over(b, o) => {
             let o_s = to_unicode(o);
             match try_unicode_sup(&o_s) {
-                Some(sup) => format!("{}{sup}", to_unicode(b)),
-                None => format!("{}^{o_s}", to_unicode(b)),
+                Some(sup) => format!("{}{sup}", to_unicode_grouped(b)),
+                None => format!("{}^{}", to_unicode_grouped(b), to_unicode_grouped(o)),
             }
         }
         MathNode::Matrix(rows) => {
@@ -337,12 +378,41 @@ pub fn to_unicode(node: &MathNode) -> String {
                 .collect();
             format!("[{}]", rs.join("; "))
         }
+        MathNode::EnvMatrix { env, rows } => {
+            let rs: Vec<String> = rows
+                .iter()
+                .map(|r| r.iter().map(to_unicode).collect::<Vec<_>>().join("  "))
+                .collect();
+            let inner = rs.join("; ");
+            match env.as_str() {
+                "pmatrix" => format!("({inner})"),
+                "vmatrix" => format!("|{inner}|"),
+                "cases" => format!("{{{inner}}}"),
+                _ => format!("[{inner}]"),
+            }
+        }
         MathNode::Func(name, args) => {
             let a: Vec<String> = args.iter().map(to_unicode).collect();
             format!("{}({})", name, a.join(", "))
         }
         MathNode::Text(s) => s.clone(),
-        MathNode::Seq(nodes) => nodes.iter().map(to_unicode).collect::<Vec<_>>().join(" "),
+        MathNode::Seq(nodes) => {
+            let mut out = String::new();
+            for n in nodes {
+                let piece = to_unicode(n);
+                if piece.is_empty() {
+                    continue;
+                }
+                if !out.is_empty()
+                    && !out.ends_with(char::is_whitespace)
+                    && !piece.starts_with(char::is_whitespace)
+                {
+                    out.push(' ');
+                }
+                out.push_str(&piece);
+            }
+            out
+        }
         MathNode::Chem(s) => chem_to_unicode(s),
     }
 }
@@ -448,6 +518,13 @@ pub fn to_latex(node: &MathNode) -> String {
                 .collect();
             format!("\\begin{{matrix}} {} \\end{{matrix}}", body.join(" \\\\ "))
         }
+        MathNode::EnvMatrix { env, rows } => {
+            let body: Vec<String> = rows
+                .iter()
+                .map(|r| r.iter().map(to_latex).collect::<Vec<_>>().join(" & "))
+                .collect();
+            format!("\\begin{{{env}}} {} \\end{{{env}}}", body.join(" \\\\ "))
+        }
         MathNode::Func(name, args) => {
             let a: Vec<String> = args.iter().map(to_latex).collect();
             format!("\\{}({})", name, a.join(", "))
@@ -505,6 +582,17 @@ pub fn to_typst(node: &MathNode) -> String {
                 .map(|r| r.iter().map(to_typst).collect::<Vec<_>>().join(", "))
                 .collect();
             format!("mat({})", body.join("; "))
+        }
+        MathNode::EnvMatrix { env, rows } => {
+            let body: Vec<String> = rows
+                .iter()
+                .map(|r| r.iter().map(to_typst).collect::<Vec<_>>().join(", "))
+                .collect();
+            if env == "cases" {
+                format!("cases({})", body.join(", "))
+            } else {
+                format!("mat({})", body.join("; "))
+            }
         }
         MathNode::Func(name, args) => {
             let a: Vec<String> = args.iter().map(to_typst).collect();

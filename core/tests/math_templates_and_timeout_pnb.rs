@@ -120,17 +120,73 @@ fn math1_ast_scripts_matrix_and_converters_pnb() {
     assert_eq!(typ, "alpha <= infinity");
 
     let mat = parse_latex("\\begin{pmatrix} a & b \\\\ c & d \\end{pmatrix}").expect("matrix");
-    assert!(matches!(mat, MathNode::Matrix(ref rows) if rows.len() == 2 && rows[0].len() == 2));
+    assert!(
+        matches!(mat, MathNode::EnvMatrix { ref env, ref rows } if env == "pmatrix" && rows.len() == 2 && rows[0].len() == 2)
+    );
     assert!(to_mathml(&mat, true).contains("<mtable>"));
-    assert_eq!(to_unicode(&mat), "[a  b; c  d]");
+    assert_eq!(to_unicode(&mat), "(a  b; c  d)");
+    assert_eq!(
+        to_latex(&mat),
+        "\\begin{pmatrix} a & b \\\\ c & d \\end{pmatrix}"
+    );
+
+    // Review PR #513: toàn bộ 8 ca hồi quy AST / grouping / \text tiếng Việt / môi trường / đệ quy sâu
+    assert_eq!(
+        to_unicode(&parse_latex("\\frac{a+b}{c}").unwrap()),
+        "(a + b)/c"
+    );
+    assert_eq!(
+        to_unicode(&parse_latex("\\frac{a}{b+c}+1").unwrap()),
+        "a/(b + c) + 1"
+    );
+    assert_eq!(
+        to_unicode(&parse_latex("\\sqrt{a+b}c").unwrap()),
+        "√(a + b) c"
+    );
+    assert_eq!(to_unicode(&parse_latex("x^{n+1}").unwrap()), "xⁿ⁺¹");
+    assert_eq!(
+        to_unicode(&parse_latex("e^{i\\pi}+1=0").unwrap()),
+        "e^(i π) + 1 = 0"
+    );
+    assert!(
+        parse_latex("x^2 } y + 1").is_none(),
+        "còn ký tự thừa chưa phân tích phải trả None"
+    );
+    assert!(
+        parse_latex("{a + b").is_none(),
+        "ngoặc mở chưa đóng phải trả None"
+    );
+    assert_eq!(
+        to_unicode(&parse_latex("a^2 + b^2 \\text{ với } a > 0").unwrap()),
+        "a² + b² với a > 0"
+    );
+    assert_eq!(
+        to_latex(&parse_latex("\\text{ với }").unwrap()),
+        "\\text{ với }"
+    );
+    let cases = parse_latex("\\begin{cases} x & x > 0 \\\\ -x & x \\leq 0 \\end{cases}").unwrap();
+    assert!(
+        to_latex(&cases).starts_with("\\begin{cases}")
+            && to_latex(&cases).ends_with("\\end{cases}")
+    );
+    // Depth guard: 200 lần lặp \left., \left , \sqrt, \frac không bao giờ tràn stack (kể cả debug build).
+    assert!(parse_latex(&format!("{}x", "\\left.".repeat(200))).is_none());
+    assert!(parse_latex(&format!("{}x", "\\left ".repeat(200))).is_none());
+    assert!(parse_latex(&format!("{}x", "\\sqrt".repeat(200))).is_none());
+    assert!(parse_latex(&format!("{}x", "\\frac".repeat(200))).is_none());
 }
 
 #[test]
 fn math1_smart_convert_targets_and_hard_reject_pnb() {
     let word = AppProfile::new("WINWORD.EXE", "", "");
     let code = AppProfile::new("Code.exe", "", "");
+    let ts_types = AppProfile::new("Code.exe", "", "api.types.ts - Visual Studio Code");
     let typst = AppProfile::new("Code.exe", "", "paper.typ — Visual Studio Code");
     let chat = AppProfile::new("Zalo.exe", "", "");
+
+    // Review PR #513: `api.types.ts` KHÔNG được nhận nhầm là Typst (phải là LaTeX vì Code.exe).
+    assert_eq!(ts_types.format, textvn_math::AppFormatKind::Latex);
+    assert_eq!(typst.format, textvn_math::AppFormatKind::Typst);
 
     // P: LaTeX → Word (MathML + CF_HTML + Unicode), Code (LaTeX), Typst, Chat (Unicode).
     let w = smart_convert("\\frac{a}{b}", &word, false).expect("Word MathML");
