@@ -84,6 +84,12 @@ static void on_update_auxiliary(IBusInputContext *ic, IBusText *text, gboolean v
     g_aux_visible = visible && text && g_aux->len > 0;
 }
 
+static void on_hide_auxiliary(IBusInputContext *ic, gpointer data) {
+    (void)ic;
+    (void)data;
+    g_aux_visible = FALSE;
+}
+
 static void on_commit(IBusInputContext *ic, IBusText *text, gpointer data) {
     (void)ic;
     (void)data;
@@ -397,6 +403,7 @@ int main(void) {
     g_signal_connect(ic, "update-lookup-table", G_CALLBACK(on_update_lookup), NULL);
     g_signal_connect(ic, "hide-lookup-table", G_CALLBACK(on_hide_lookup), NULL);
     g_signal_connect(ic, "update-auxiliary-text", G_CALLBACK(on_update_auxiliary), NULL);
+    g_signal_connect(ic, "hide-auxiliary-text", G_CALLBACK(on_hide_auxiliary), NULL);
     g_signal_connect(ic, "forward-key-event", G_CALLBACK(on_forward_key), NULL);
     ibus_input_context_focus_in(ic);
 
@@ -690,6 +697,7 @@ int main(void) {
     write_textvn_file("state.json", "{\"global_enabled\": true, \"assist_enabled\": true}");
     ibus_input_context_set_capabilities(ic, IBUS_CAP_PREEDIT_TEXT | IBUS_CAP_FOCUS |
                                                IBUS_CAP_SURROUNDING_TEXT |
+                                               IBUS_CAP_AUXILIARY_TEXT |
                                                IBUS_CAP_LOOKUP_TABLE);
     g_push_surrounding = TRUE;
     pump();
@@ -753,6 +761,9 @@ int main(void) {
         printf("%s assist live list shows after 1 s idle at a word boundary (R2-129/R2-155)\n",
                shown ? "PASS" : "FAIL");
         ok &= shown;
+        int brand = g_aux_visible && strcmp(g_aux->str, "TextVN") == 0;
+        printf("%s BRAND-1 danh sách gợi ý có tên TextVN ở trên\n", brand ? "PASS" : "FAIL");
+        ok &= brand;
     }
     type(ic, "1");
     ok &= check("live list: digit is typed", "Tôi tôi đi 1");
@@ -761,6 +772,8 @@ int main(void) {
         printf("%s assist live list hides at once when typing resumes (R2-155)\n",
                hidden ? "PASS" : "FAIL");
         ok &= hidden;
+        printf("%s BRAND-1 tên TextVN ẩn cùng danh sách\n", !g_aux_visible ? "PASS" : "FAIL");
+        ok &= !g_aux_visible;
     }
     clear(ic);
     /* Gõ liên tục (mỗi phím cách < 1 s) thì danh sách không bao giờ hiện. */

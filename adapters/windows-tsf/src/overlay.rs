@@ -142,6 +142,10 @@ struct Metrics {
     font_header: i32,
     font_btn: i32,
     btn_pad: i32,
+    /// Biểu tượng TextVN đầu bảng (BRAND-1) và khoảng cách tới chữ.
+    icon: i32,
+    icon_gap: i32,
+    dpi: i32,
 }
 
 #[cfg(windows)]
@@ -168,11 +172,21 @@ fn metrics_for_dpi(dpi: u32) -> Metrics {
         font_header: s(18),
         font_btn: s(16),
         btn_pad: s(20),
+        icon: s(textvn_win_ui::brand::SIZE),
+        icon_gap: s(8),
+        dpi: dpi as i32,
     }
 }
 
 #[cfg(windows)]
 const COLOR_BG: COLORREF = COLORREF(0x00F8_F9FA);
+/// `COLOR_BG` theo thứ tự R, G, B (nền đặt biểu tượng mờ).
+#[cfg(windows)]
+const COLOR_BG_RGB: [u8; 3] = [
+    COLOR_BG.0 as u8,
+    (COLOR_BG.0 >> 8) as u8,
+    (COLOR_BG.0 >> 16) as u8,
+];
 #[cfg(windows)]
 const COLOR_BORDER: COLORREF = COLORREF(0x00DC_D7D2);
 #[cfg(windows)]
@@ -584,6 +598,18 @@ unsafe fn create_font(height: i32, weight: FONT_WEIGHT) -> HFONT {
     )
 }
 
+/// Bề rộng một dòng chữ bằng font đang chọn trong `dc`.
+#[cfg(windows)]
+unsafe fn text_width(dc: HDC, text: &str) -> i32 {
+    let units: Vec<u16> = text.encode_utf16().collect();
+    let mut size = SIZE::default();
+    if GetTextExtentPoint32W(dc, &units, &mut size).as_bool() {
+        size.cx
+    } else {
+        0
+    }
+}
+
 /// Kích thước panel theo nội dung (đo trên DC màn hình, không cần HWND).
 #[cfg(windows)]
 fn measure(hwnd: HWND, view: &OverlayView) -> (i32, i32) {
@@ -620,10 +646,25 @@ fn measure(hwnd: HWND, view: &OverlayView) -> (i32, i32) {
                 max_w = max_w.max(rc.right - rc.left + m.pad / 2);
                 text_h = text_h.max(h + 4);
             }
+            // Dòng đầu: biểu tượng + tổng kết + nút "Sửa tất cả" cùng hàng, không đè nhau (BRAND-1).
+            let header_font = create_font(m.font_header, FW_SEMIBOLD);
+            SelectObject(dc, header_font.into());
+            let mut header_w = m.icon + m.icon_gap + text_width(dc, &summary_text(view));
+            if view.issues.iter().any(|i| i.user_fixable()) {
+                let btn_font = create_font(m.font_btn, FW_SEMIBOLD);
+                SelectObject(dc, btn_font.into());
+                header_w += m.pad
+                    + m.btn_pad
+                    + text_width(dc, crate::ui_strings_generated::OVERLAY_FIX_ALL);
+                SelectObject(dc, header_font.into());
+                let _ = DeleteObject(btn_font.into());
+            }
+            max_w = max_w.max(header_w);
             // Dòng nhắc phím vẽ bằng font nhỏ: đo đúng cỡ đó để panel đủ rộng
             // (không cắt mất phím tắt quan trọng).
             let small = create_font(m.font_small, FW_NORMAL);
             SelectObject(dc, small.into());
+            let _ = DeleteObject(header_font.into());
             let mut hint: Vec<u16> = view.hint().encode_utf16().collect();
             let mut hint_rc = RECT::default();
             let _ = DrawTextW(
@@ -911,6 +952,13 @@ fn summary_text(view: &OverlayView) -> String {
     }
 }
 
+/// Mép phải của chữ tổng kết: có nút "Sửa tất cả" thì dừng trước nút nửa lề (lúc đo bề rộng bảng chừa
+/// cả lề, nên chữ vừa bảng không bị cắt oan vì sai số vẽ).
+#[cfg(any(windows, test))]
+fn summary_right(right: i32, btn_w: Option<i32>, pad: i32) -> i32 {
+    btn_w.map_or(right, |w| right - w - pad / 2)
+}
+
 #[cfg(windows)]
 unsafe fn paint_overlay(hwnd: HWND, hdc: HDC) {
     let mut rect = RECT::default();
@@ -946,14 +994,31 @@ unsafe fn paint_overlay(hwnd: HWND, hdc: HDC) {
 
         // --- tổng kết kiểu Grammarly (vòng 26): "N lỗi trong câu vừa gõ" ---
         {
+            // Đo nút "Sửa tất cả" trước: bảng chạm bề rộng tối đa thì cắt chữ tổng kết, không đè nút.
+            let btn_w = view.issues.iter().any(|i| i.user_fixable()).then(|| {
+                let btn_font = create_font(m.font_btn, FW_SEMIBOLD);
+                SelectObject(hdc, btn_font.into());
+                let w = text_width(hdc, crate::ui_strings_generated::OVERLAY_FIX_ALL) + m.btn_pad;
+                SelectObject(hdc, font.into());
+                let _ = DeleteObject(btn_font.into());
+                w
+            });
             let header_font = create_font(m.font_header, FW_SEMIBOLD);
             SelectObject(hdc, header_font.into());
             let mut header: Vec<u16> = summary_text(view).encode_utf16().collect();
-            let mut hr = RECT {
+            let head_top = rect.top + m.pad - 2;
+            textvn_win_ui::brand::draw_gdi(
+                hdc,
                 left,
-                top: rect.top + m.pad - 2,
-                right,
-                bottom: rect.top + m.pad - 2 + m.header_h,
+                head_top + (m.header_h - m.icon) / 2,
+                m.dpi,
+                COLOR_BG_RGB,
+            );
+            let mut hr = RECT {
+                left: left + m.icon + m.icon_gap,
+                top: head_top,
+                right: summary_right(right, btn_w, m.pad),
+                bottom: head_top + m.header_h,
             };
             let _ = SetTextColor(hdc, COLOR_ERROR);
             let _ = DrawTextW(
@@ -971,19 +1036,12 @@ unsafe fn paint_overlay(hwnd: HWND, hdc: HDC) {
             // Nút "Sửa tất cả" (vòng 26): hiện khi có ≥1 lỗi người dùng sửa
             // được (R2-131: gồm cả lỗi chính tả có gợi ý) — click → FixAll
             // (áp cả câu, có Undo 5 giây).
-            if view.issues.iter().any(|i| i.user_fixable()) {
+            if let Some(bw) = btn_w {
                 let btn_font = create_font(m.font_btn, FW_SEMIBOLD);
                 SelectObject(hdc, btn_font.into());
                 let mut units: Vec<u16> = crate::ui_strings_generated::OVERLAY_FIX_ALL
                     .encode_utf16()
                     .collect();
-                let mut size = SIZE::default();
-                let tw = if GetTextExtentPoint32W(hdc, &units, &mut size).as_bool() {
-                    size.cx
-                } else {
-                    0
-                };
-                let bw = tw + m.btn_pad;
                 let bh = m.header_h - 2;
                 let br = RECT {
                     left: right - bw,
@@ -1286,6 +1344,17 @@ mod mouse_tests {
 mod tests {
     use super::*;
     use crate::assist::IssueView;
+
+    /// BRAND-1: chữ tổng kết không bao giờ chạm nút "Sửa tất cả"; không có nút thì dùng hết hàng.
+    #[test]
+    fn brand1_chu_tong_ket_dung_truoc_nut_sua_tat_ca() {
+        assert_eq!(summary_right(500, None, 12), 500);
+        for (btn_w, pad) in [(0, 0), (90, 12), (270, 36)] {
+            let end = summary_right(500, Some(btn_w), pad);
+            assert!(end <= 500 - btn_w, "đè nút {btn_w}");
+            assert!(end >= 500 - btn_w - pad, "cắt oan chữ vừa bảng {btn_w}");
+        }
+    }
 
     /// R2-127 (chủ repo 2026-10-26: "popup hơi khó nhìn, cho to ra"): chữ panel ≈1,3× bản cũ
     /// (15/12/14 px → 20/15/18 px ở 96 DPI) và scale đúng theo DPI màn (150 % ⇒ 30 px).

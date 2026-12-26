@@ -101,6 +101,16 @@ jobs:
           shared-key: windows-arm64-v1
       - name: cargo test --workspace (native ARM64, no hook)
         run: cargo test --workspace --locked --exclude textvn-win-hook
+      # UI-1 (QUALITY-GATES §3.3): anh bang noi that cua commit nay, hai ti le man hinh, de nguoi review mo xem.
+      - name: Anh giao dien that (ui-snapshot-ci.ps1)
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File scripts/ui-snapshot-ci.ps1 -Out ui-snapshots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ui-snapshots-windows
+          path: ui-snapshots
+          if-no-files-found: warn
       - name: verify header + ABI 20/532 + replay corpus TSF
         run: |
           cargo run -q -p textvn-cli -- verify
