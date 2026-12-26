@@ -658,9 +658,9 @@ Từ ở đây thắng mọi phỏng đoán của TextVN, kể cả khi từ đ�
 
 **Ctrl + Shift + F9** trên vùng bôi đen (cả ba hệ điều hành) tự nhận ra và sửa:
 
-- chữ lỗi font khi mở tệp sai bảng mã: `Tiáº¿ng Viá»‡t` → `Tiếng Việt`; <!-- E145-FIXTURE -->
-- văn bản bảng mã cũ TCVN3/ABC (.VnTime), VNI-Windows hoặc Unicode tổ hợp → bảng mã bạn đang dùng;
-- chữ gõ nhầm khi quên bật tiếng Việt: `tooi ddi hocj` → `tôi đi học` (theo kiểu gõ đang chọn; từ đã có
+- Chữ lỗi font khi mở tệp sai bảng mã: `Tiáº¿ng Viá»‡t` → `Tiếng Việt`. <!-- E145-FIXTURE -->
+- Văn bản bảng mã cũ TCVN3/ABC (.VnTime), VNI-Windows hoặc Unicode tổ hợp → bảng mã bạn đang dùng.
+- Chữ gõ nhầm khi quên bật tiếng Việt: `tooi ddi hocj` → `tôi đi học` (theo kiểu gõ đang chọn; từ đã có
   dấu giữ nguyên).
 
 Văn bản đã đúng Unicode, hoặc không đủ dấu hiệu để nhận diện, thì không bị đụng tới. Hoàn tác bằng

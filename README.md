@@ -3,18 +3,18 @@
 **Tiếng Việt** · [English](#english)
 
 <p>
-<a href="https://apps.microsoft.com/store/detail/9NV2R7JNNFGK?cid=DevShareMCLPCB"><img src="https://get.microsoft.com/images/en-us%20dark.svg" height="60" alt="Tải TextVN cho Windows từ Microsoft Store"></a>
+<a href="https://apps.microsoft.com/store/detail/9NV2R7JNNFGK?cid=DevShareMCLPCB"><img src="docs/images/nut-tai-windows.png" height="60" alt="Tải TextVN cho Windows từ Microsoft Store"></a>
 <a href="https://github.com/hunglinhpt/TextVN/releases/download/v0.2.127/TextVN-mac-v0.2.127.pkg"><img src="docs/images/nut-tai-macos.png" height="60" alt="Tải TextVN cho macOS"></a>
 <a href="#cai-tren-linux"><img src="docs/images/nut-tai-linux.png" height="60" alt="Tải TextVN cho Linux"></a>
 </p>
 
 TextVN là bộ gõ tiếng Việt miễn phí, mã nguồn mở. Bạn gõ Telex hoặc VNI như đã quen với UniKey, trên cả
-Windows, macOS và Linux. Ngoài gõ dấu, TextVN còn:
+Windows, macOS và Linux. Ngoài gõ dấu, TextVN còn làm những việc sau:
 
-- giữ nguyên từ tiếng Anh khi bạn viết lẫn hai thứ tiếng;
-- nhắc lỗi chính tả, ngữ pháp khi bạn ngừng gõ;
-- gợi ý cả cụm từ để bạn nhấn **Tab** cho nhanh;
-- chèn emoji khi bạn gõ dấu `:`.
+- Giữ nguyên từ tiếng Anh khi bạn viết lẫn hai thứ tiếng.
+- Nhắc lỗi chính tả, ngữ pháp khi bạn ngừng gõ.
+- Gợi ý cả cụm từ để bạn nhấn **Tab** cho nhanh.
+- Chèn emoji khi bạn gõ dấu `:`.
 
 Mọi thứ chạy ngay trên máy bạn. TextVN không kết nối mạng và không gửi chữ bạn gõ đi đâu.
 
@@ -292,17 +292,17 @@ TextVN đang ở giai đoạn phát hành thử (0.x). Mọi tệp tải về đ
 # English
 
 TextVN is a free, open-source Vietnamese input method. You type Telex or VNI just as you would in UniKey, on Windows,
-macOS and Linux. Besides adding accents, TextVN also:
+macOS and Linux. Besides adding accents, TextVN does the following:
 
-- keeps English words as typed when you mix the two languages;
-- points out spelling and grammar mistakes when you stop typing;
-- suggests whole phrases you can accept with **Tab**;
-- inserts emoji when you type a colon.
+- Keeps English words as typed when you mix the two languages.
+- Points out spelling and grammar mistakes when you stop typing.
+- Suggests whole phrases you can accept with **Tab**.
+- Inserts emoji when you type a colon.
 
 Everything runs on your own computer. TextVN does not connect to the network and never sends what you type anywhere.
 
 <p>
-<a href="https://apps.microsoft.com/store/detail/9NV2R7JNNFGK?cid=DevShareMCLPCB"><img src="https://get.microsoft.com/images/en-us%20dark.svg" height="60" alt="Download TextVN for Windows from the Microsoft Store"></a>
+<a href="https://apps.microsoft.com/store/detail/9NV2R7JNNFGK?cid=DevShareMCLPCB"><img src="docs/images/nut-tai-windows.png" height="60" alt="Download TextVN for Windows from the Microsoft Store"></a>
 <a href="https://github.com/hunglinhpt/TextVN/releases/download/v0.2.127/TextVN-mac-v0.2.127.pkg"><img src="docs/images/nut-tai-macos.png" height="60" alt="Download TextVN for macOS"></a>
 <a href="#install-on-linux"><img src="docs/images/nut-tai-linux.png" height="60" alt="Download TextVN for Linux"></a>
 </p>

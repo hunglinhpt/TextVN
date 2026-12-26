@@ -76,3 +76,77 @@ fn e161_bo_bat_dai_tu_am_va_bien() {
     assert!(pronoun_hits("Bắt lặp từ (`Nó đi đi học`).").is_empty());
     assert!(pronoun_hits("```\nnó\n```").is_empty());
 }
+
+/// E247 — gạch đầu dòng là câu: viết hoa chữ đầu, không kết thúc bằng `;`. Dòng mở đầu bằng
+/// `code`, chữ số, ký hiệu hay liên kết thì chỉ xét phần cuối dòng.
+const LIST_DOCS: &[&str] = &[
+    "README.md",
+    "CONTRIBUTING.md",
+    "SECURITY.md",
+    "docs/user-guide.md",
+    "docs/TROUBLESHOOTING.md",
+    "docs/enterprise-deployment.md",
+    "docs/quality.md",
+    "docs/MATH_SCIENCE_GUIDE.md",
+    "docs/EMOJI_GUIDE.md",
+];
+
+fn list_hits(md: &str) -> Vec<(usize, String)> {
+    let mut hits = Vec::new();
+    let mut fenced = false;
+    let lines: Vec<&str> = md.lines().collect();
+    for (n, line) in lines.iter().enumerate() {
+        let t = line.trim();
+        if t.starts_with("```") {
+            fenced = !fenced;
+            continue;
+        }
+        let item = t.strip_prefix("- ").or_else(|| t.strip_prefix("* "));
+        let Some(item) = item.filter(|_| !fenced) else {
+            continue;
+        };
+        let text = item.split("<!--").next().unwrap_or(item).trim_end();
+        let first = text.trim_start_matches(['*', '_', '[', '"', '“', '(']);
+        let brand = ["macOS", "iOS"].iter().any(|b| first.starts_with(b));
+        // Dòng sau thụt vào mà không phải gạch đầu dòng ⇒ câu còn tiếp, dấu `;` ở giữa câu là đúng.
+        let continues = lines
+            .get(n + 1)
+            .is_some_and(|l| l.starts_with(' ') && !l.trim_start().starts_with(['-', '*']));
+        if (first.starts_with(char::is_lowercase) && !brand) || (text.ends_with(';') && !continues)
+        {
+            hits.push((n + 1, line.to_string()));
+        }
+    }
+    hits
+}
+
+#[test]
+fn e247_gach_dau_dong_viet_hoa_dau_cau() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+    let mut all = Vec::new();
+    for doc in LIST_DOCS {
+        let md = std::fs::read_to_string(root.join(doc)).unwrap_or_else(|e| panic!("{doc}: {e}"));
+        for (n, l) in list_hits(&md) {
+            all.push(format!("{doc}:{n}: {l}"));
+        }
+    }
+    assert!(
+        all.is_empty(),
+        "gạch đầu dòng phải viết hoa chữ đầu và không kết thúc bằng dấu chấm phẩy:\n{}",
+        all.join("\n")
+    );
+}
+
+#[test]
+fn e247_bo_bat_gach_dau_dong_am_va_bien() {
+    assert_eq!(list_hits("- giữ nguyên từ tiếng Anh.").len(), 1);
+    assert_eq!(list_hits("  - đổi kiểu gõ").len(), 1);
+    assert_eq!(list_hits("- **gợi ý** cụm từ.").len(), 1);
+    assert_eq!(list_hits("- Nhắc lỗi chính tả; <!-- x -->").len(), 1);
+    assert!(list_hits("- Đặt dấu đúng chỗ.").is_empty());
+    assert!(list_hits("- **macOS:** bấm biểu tượng.").is_empty());
+    assert!(list_hits("- Windows vẽ chữ xám;\n  macOS hiện ô.").is_empty());
+    assert_eq!(list_hits("- Một;\n- Hai.").len(), 1);
+    assert!(list_hits("- `tieengs` ra `tiếng`.\n- 2 cách.").is_empty());
+    assert!(list_hits("```yaml\n- name: x;\n```").is_empty());
+}
