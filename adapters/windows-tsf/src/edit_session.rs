@@ -85,7 +85,7 @@ pub struct ActiveAssist {
 }
 
 /// E230/E254: nhịp tối thiểu giữa hai lần thử nạp lại tệp cấu hình khi tệp đang bị khoá.
-pub(crate) const CONFIG_RETRY_INTERVAL_MS: u64 = 500;
+pub(crate) const CONFIG_RETRY_INTERVAL_MS: u64 = 500; // hygiene-session: os (tep cau hinh dang bi tien trinh khac khoa)
 
 /// E230/E254: theo dõi phiên bản cấu hình đã nạp và trạng thái thử lại khi đọc tệp hụt.
 /// Tách thành máy trạng thái thuần để kiểm P/N/B không cần COM.
