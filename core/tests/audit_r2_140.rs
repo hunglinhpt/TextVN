@@ -646,14 +646,15 @@ fn r2_149_tab_dau_tra_tu_goc() {
             ..opts()
         })
     };
+    // E250: các từ này hiện đúng ngay lúc gõ nên Tab là dự đoán như `file`, không còn là khôi phục.
     for w in ["user", "smart", "order", "forward", "sort"] {
-        assert_eq!(type_in(&mut vi(), &format!("{w}\t")), w, "{w}");
+        assert_eq!(type_in(&mut vi(), w), w, "{w}");
+        assert!(
+            type_in(&mut vi(), &format!("{w}\t")).starts_with(w),
+            "{w}+Tab"
+        );
     }
 
-    // "sort" vẫn restore về từ gốc (restorable — từ Anh hợp lệ, emoji không đè).
-    assert_eq!(type_in(&mut vi(), "sort\t"), "sort");
-    // "smart" vẫn về từ gốc (có ghost/du doan khác nen emoji khong de).
-    assert_eq!(type_in(&mut vi(), "smart\t"), "smart");
     // Fold ra âm tiết Việt hợp lệ là chữ Việt người dùng đang gõ: Tab không biến thành tiếng Anh.
     assert_eq!(type_in(&mut vi(), "hats\t"), "hát\t");
     assert_eq!(type_in(&mut vi(), "chaos\t"), "cháo\t");
@@ -661,13 +662,12 @@ fn r2_149_tab_dau_tra_tu_goc() {
     assert_eq!(type_in(&mut vi(), "abraham\t"), "abraham\t");
     // Từ không bị fold (`file`, `script`) hiển thị đúng rồi: Tab là dự đoán, được kéo dài.
     assert_eq!(type_in(&mut vi(), "file\t"), "file system");
-    // Từ cá nhân dài hơn không che từ gốc.
+    // E250: `sort` cũng hiện đúng sẵn ⇒ Tab nhận từ cá nhân người dùng hay gõ.
     let mut e = Engine::new(EngineOptions {
         style_words: vec![("sorts".to_string(), 50)],
         ..learning()
     });
-    // EMOJI-5b: "sort" là từ khoá 🗑 và không có ghost từ nào khác ⇒ Tab chèn emoji.
-    assert_eq!(type_in(&mut e, "sort\t"), "sort");
+    assert_eq!(type_in(&mut e, "sort\t"), "sorts");
 }
 
 #[test]

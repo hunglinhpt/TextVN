@@ -622,6 +622,8 @@ pub struct Engine {
     /// EMOJI-2/4: trạng thái UI/ngữ cảnh emoji — gom vào MỘT struct đặt CUỐI Engine để
     /// không làm lệch layout các field hot (recent/word/...) ở đầu struct (perf ime_key).
     emoji_ui: EmojiUiState,
+    /// E249: cấu hình mới tới khi đang dở một từ, chờ gõ xong từ mới áp dụng.
+    pending_opts: Option<Arc<EngineOptions>>,
 }
 
 /// EMOJI-2/4: trạng thái phụ của emoji (panel visible + ngữ cảnh câu đã học).
@@ -1151,10 +1153,11 @@ impl Engine {
             predict_min_confidence: post::predict_confidence_generated::PREDICT_MIN_CONFIDENCE,
             math: MathEngine::new(math_config),
             math_profile: textvn_math::AppProfile::unknown(),
+            pending_opts: None,
         }
     }
 
-    /// `ime_reload_config` — đổi options giữa chừng → reset từ đang gõ dở.
+    /// `ime_reload_config` — đổi options giữa chừng; đang dở một từ thì chờ hết từ (E249).
     /// P7 (vòng 54): cặp sai→đúng cá nhân cho assist (rỗng khi tắt/mặc định).
     pub fn options_style_corrections(&self) -> Vec<(String, String)> {
         self.opts.style_corrections.clone()
@@ -2059,6 +2062,26 @@ impl Engine {
     }
 
     pub fn set_options(&mut self, opts: EngineOptions) {
+        // E249: khay ghi lại config.json bất cứ lúc nào (tự học lưu từ mới). Áp ngay giữa từ là quên các phím đã gõ, từ đó
+        // ra sai dấu (`tieengs` thành `tieéng`). Đợi hết từ; bản tới sau thay bản đang chờ.
+        if !self.word.is_empty() {
+            self.pending_opts = Some(Arc::new(opts));
+            return;
+        }
+        self.pending_opts = None;
+        self.apply_options(opts);
+    }
+
+    /// E249: áp cấu hình đang chờ khi không còn dở từ nào.
+    fn apply_pending_options(&mut self) {
+        if self.word.is_empty() {
+            if let Some(opts) = self.pending_opts.take() {
+                self.apply_options(Arc::unwrap_or_clone(opts));
+            }
+        }
+    }
+
+    fn apply_options(&mut self, opts: EngineOptions) {
         self.settle_predict(true);
         // E222: tự học lưu từ mới thì cấu hình nạp lại ngay giữa câu ⇒ giữ câu đang gõ. Chỉ quên khi đuôi đang nhớ không
         // còn khớp văn bản: đang dở một từ, hoặc đổi bảng mã (độ dài chữ đã gõ khác đi).
@@ -2223,6 +2246,7 @@ impl Engine {
         self.word.clear();
         self.math.reset_all();
         self.record(Tail::Clear);
+        self.apply_pending_options();
         self.invalidate_ghost_cache();
     }
 
@@ -2532,6 +2556,16 @@ impl Engine {
     }
 
     fn compute_peek_candidate_full(&self) -> PeekCandidateFull {
+        let mut found = self.find_peek_candidate();
+        // E250: từ hiện nguyên văn thay cho bản có dấu thì không vẽ chữ mờ, như trước khi có E250: ở đây gợi ý sai nhiều
+        // hơn đúng (đo: 39 đúng, 67 sai). Tab vẫn hoàn tất được.
+        if self.opts.enabled && self.word.literal {
+            found.3 = 0;
+        }
+        found
+    }
+
+    fn find_peek_candidate(&self) -> PeekCandidateFull {
         let tab = KeyEvent {
             vk: keymap::vk::TAB,
             ch: '\t' as u32,
@@ -3271,7 +3305,63 @@ impl Engine {
     fn fold_current_into(&mut self) {
         let mut out = std::mem::take(&mut self.fold_scratch);
         self.fold_keys_into(&self.word.raw, &mut out);
+        self.word.literal = false;
+        if self.word.raw.len() >= post::restore_en::EN_LIVE_MIN_CHARS
+            && !self.word.not_english
+            && !self.word.rebuilt
+            && out != self.word.raw
+        {
+            self.word.not_english = !post::restore_en::is_en_word_prefix(&self.word.raw);
+            self.word.literal =
+                !self.word.not_english && self.shows_typed_english(&self.word.raw, &out);
+        }
+        if self.word.literal {
+            out.clear();
+            out.extend_from_slice(&self.word.raw);
+        }
         self.fold_scratch = out;
+    }
+
+    /// E250: đang gõ dở một từ tiếng Anh và bản có dấu không thể là tiếng Việt (`microsoft` thành `micồt`) ⇒ hiện nguyên
+    /// văn ngay, không đợi hết từ. Bản có dấu còn gõ tiếp thành âm tiết thật (`sôn` thành `sông`) thì giữ như đang gõ tiếng Việt. Hết từ thì đằng nào cũng trả lại nguyên văn; đợi thì người gõ tưởng sai và xoá lùi.
+    fn shows_typed_english(&self, raw: &[char], folded: &[char]) -> bool {
+        if !self.opts.auto_restore_english
+            || folded == raw
+            || !post::restore_en::is_en_word_prefix(raw)
+            || !post::restore_en::should_restore(raw, folded, &self.opts.english_words)
+            || post::predict::grows_into_vn_syllable(folded)
+        {
+            return false;
+        }
+        // Gõ đúp phím dấu để bỏ dấu (`starr` ra `star`): bản đã bỏ dấu là một từ thì giữ bản đó, trừ khi chính chuỗi gõ
+        // cũng là một từ (`stress`).
+        !(folded.iter().all(char::is_ascii)
+            && self.is_typed_english_word(folded)
+            && !self.is_typed_english_word(raw))
+    }
+
+    fn is_typed_english_word(&self, word: &[char]) -> bool {
+        let mut buf = [0u8; 4 * MAX_TEXT];
+        post::restore_en::is_english_lexicon_word(
+            &chars_on_stack(word, &mut buf),
+            &self.opts.english_words,
+        )
+    }
+
+    /// E250: chữ còn lại sau Backspace là đúng phần đầu chuỗi phím đã gõ và chuỗi đó vẫn hiện như vậy ⇒ giữ phím thật thay
+    /// vì dựng lại, để hết từ vẫn trả lại được tiếng Anh.
+    fn keeps_typed_keys(&mut self, raw: &[char], target: &[char]) -> bool {
+        self.word.not_english = false;
+        if self.word.rebuilt || !raw.starts_with(target) {
+            return false;
+        }
+        let mut out = std::mem::take(&mut self.fold_scratch);
+        self.fold_keys_into(target, &mut out);
+        let literal = self.shows_typed_english(target, &out);
+        let same = literal || out == target;
+        self.fold_scratch = out;
+        self.word.literal = same && literal;
+        same
     }
 
     /// Fold một chuỗi phím bất kỳ với đúng tuỳ chọn của từ đang gõ (kiểu gõ, kiểu dấu,
@@ -3538,6 +3628,7 @@ impl Engine {
             || self.opts.style_words.len() != pre.old_style_len
             || self.word.active != pre.old_word_active
             || (self.opts.enabled && self.ctx.enabled) != pre.vi_on
+            || (pre.vi_on && self.word.literal)
         {
             return false;
         }
@@ -3698,6 +3789,15 @@ impl Engine {
 
     /// Xử lý 1 phím — luôn trả Outcome (fail-open do FFI đảm nhiệm, engine không panic).
     pub fn key(&mut self, k: &KeyEvent) -> Outcome {
+        let out = self.key_with_current_options(k);
+        // E249: phím vừa rồi kết thúc từ ⇒ chữ mờ và Trợ lý hỏi ngay sau đó phải thấy cấu hình mới.
+        if self.pending_opts.is_some() {
+            self.apply_pending_options();
+        }
+        out
+    }
+
+    fn key_with_current_options(&mut self, k: &KeyEvent) -> Outcome {
         let was_ctrl_tap_armed = self.ctrl_tap_armed;
         if k.is_injected
             || (!k.key_down && !(k.is_ctrl_key() && was_ctrl_tap_armed))
@@ -5565,7 +5665,14 @@ impl Engine {
         let (typed, folded, delete, en_context) = if vi_on {
             // `sort`+Ctrl+Space khi dự đoán tắt: nhường bước khôi phục về từ gốc (không
             // kéo dài thành `sorted`); các từ khác vẫn hoàn tất theo yêu cầu (`ebit` → `EBITDA`).
-            if k.is_ctrl_space() && !prediction_on && self.word.active && self.restorable() {
+            // E250: từ đã hiện sẵn nguyên văn cũng vậy.
+            if k.is_ctrl_space()
+                && !prediction_on
+                && self.word.active
+                && (self.restorable()
+                    || (self.word.display == self.word.raw
+                        && self.is_typed_english_word(&self.word.raw)))
+            {
                 return None;
             }
             if !self.word.active && !space_mode && !k.is_ctrl_space() && !prediction_on {
@@ -5926,6 +6033,9 @@ impl Engine {
                 // (tránh biến `"TextVN"` sau BS thành `"Texxt"` khi gõ tiếp).
                 raw.clear();
                 raw.extend_from_slice(&target);
+                (true, false)
+            } else if self.keeps_typed_keys(&raw, &target) {
+                raw.truncate(target.len());
                 (true, false)
             } else {
                 let ok = method::keys_for_into(
@@ -6539,17 +6649,39 @@ mod tests {
 
     /// Nhánh từ điển B5: danh sách từ EN do chủ gõ khai báo → `text` trả lại `text`
     /// dù kết quả fold (`tết`) **hợp lệ về cấu trúc**.
+    /// E249: từ kết thúc ở dấu cách thì cấu hình đang chờ có hiệu lực ngay, không đợi thêm một phím.
+    #[test]
+    fn e249_ap_cau_hinh_ngay_khi_het_tu() {
+        let mut e = Engine::new(EngineOptions::default());
+        let mut buf = type_buf(&mut e, "tieeng");
+        let vni = EngineOptions {
+            method: Method::Vni,
+            ..Default::default()
+        };
+        e.set_options(vni);
+        assert_ne!(e.opts.method, Method::Vni);
+        press(&mut e, &mut buf, keymap::vk::SPACE);
+        assert_eq!(text(&buf), "tiêng ");
+        assert_eq!(e.opts.method, Method::Vni);
+        assert!(e.pending_opts.is_none());
+    }
+
     #[test]
     fn restore_en_danh_sach_tieng_anh() {
         let mut e = Engine::new(EngineOptions {
             english_words: vec!["text".to_string()],
             ..Default::default()
         });
-        let mut buf = type_buf(&mut e, "text");
-        assert_eq!(text(&buf), "tẽt"); // trước ranh giới: vẫn là kết quả fold
-        let action = press(&mut e, &mut buf, keymap::vk::SPACE);
-        assert_eq!(text(&buf), "text "); // Space → trả lại chuỗi gõ
-        assert!(matches!(action, Action::Restore { .. }), "phải RESTORE");
+        let mut buf = type_buf(&mut e, "tex");
+        assert_eq!(text(&buf), "tẽ"); // dưới 4 chữ: vẫn là kết quả fold
+        for c in "t".chars() {
+            let k = KeyEvent::char_down(c);
+            let o = e.key(&k);
+            apply(&mut buf, &o.action, &k);
+        }
+        assert_eq!(text(&buf), "text"); // E250: hiện nguyên văn ngay, không đợi dấu cách
+        press(&mut e, &mut buf, keymap::vk::SPACE);
+        assert_eq!(text(&buf), "text ");
     }
 
     #[test]
@@ -7129,7 +7261,7 @@ mod tests {
             ..Default::default()
         });
         let mut buf2 = type_buf(&mut e2, "sort");
-        assert_eq!(text(&buf2), "sỏt");
+        assert_eq!(text(&buf2), "sort"); // E250: hiện nguyên văn ngay từ lúc gõ
         let _ = e2.key(&KeyEvent::key_down(keymap::vk::CONTROL));
         let ctrl_up = e2.key(&KeyEvent::key_up(keymap::vk::CONTROL));
         apply(
@@ -7141,7 +7273,7 @@ mod tests {
         press(&mut e2, &mut buf2, keymap::vk::SPACE);
         assert_eq!(text(&buf2), "sort ");
 
-        // `sort` (`sỏt`) + `Ctrl+Space` (chord) cũng bắt buộc trả về `sort` (cả khi bật và tắt dự đoán).
+        // `sort` + `Ctrl+Space` (chord) không bao giờ ra `sỏt`.
         for suggest_on in [false, true] {
             let mut e_cs = Engine::new(EngineOptions {
                 auto_capitalize: false,
@@ -7150,7 +7282,7 @@ mod tests {
                 ..Default::default()
             });
             let mut buf_cs = type_buf(&mut e_cs, "sort");
-            assert_eq!(text(&buf_cs), "sỏt");
+            assert_eq!(text(&buf_cs), "sort");
             let cs = KeyEvent {
                 vk: keymap::vk::SPACE,
                 mods: keymap::MOD_CTRL,
@@ -7159,7 +7291,9 @@ mod tests {
             };
             let out_cs = e_cs.key(&cs);
             apply(&mut buf_cs, &out_cs.action, &cs);
-            assert_eq!(text(&buf_cs), "sort", "Ctrl+Space với suggest={suggest_on}");
+            // E250: chữ đã đúng nên khi dự đoán bật, Ctrl+Space nhận chữ mờ đang hiện như với mọi từ khác.
+            let want = if suggest_on { "sorted" } else { "sort" };
+            assert_eq!(text(&buf_cs), want, "Ctrl+Space với suggest={suggest_on}");
         }
 
         // `tun` + Ctrl tap + `x` -> `tunx` (x không còn ghép dấu ngã vào `tun`).

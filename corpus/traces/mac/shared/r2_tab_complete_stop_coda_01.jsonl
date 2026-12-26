@@ -22,10 +22,10 @@
 {"case":"shared/r2_tab_complete_stop_coda_01","step":12,"cmd":"set_preedit","text":"tẽ","n":2}
 {"case":"shared/r2_tab_complete_stop_coda_01","step":12,"cmd":"eat_key","text":"","n":0}
 {"case":"shared/r2_tab_complete_stop_coda_01","step":13,"cmd":"set_preedit","text":"","n":0}
-{"case":"shared/r2_tab_complete_stop_coda_01","step":13,"cmd":"set_preedit","text":"tẽt","n":3}
+{"case":"shared/r2_tab_complete_stop_coda_01","step":13,"cmd":"set_preedit","text":"text","n":4}
 {"case":"shared/r2_tab_complete_stop_coda_01","step":13,"cmd":"eat_key","text":"","n":0}
-{"case":"shared/r2_tab_complete_stop_coda_01","step":14,"cmd":"set_preedit","text":"","n":0}
 {"case":"shared/r2_tab_complete_stop_coda_01","step":14,"cmd":"commit","text":"text ","n":0}
+{"case":"shared/r2_tab_complete_stop_coda_01","step":14,"cmd":"set_preedit","text":"","n":0}
 {"case":"shared/r2_tab_complete_stop_coda_01","step":14,"cmd":"eat_key","text":"","n":0}
 {"case":"shared/r2_tab_complete_stop_coda_01","step":15,"cmd":"forward_key","text":"","n":0}
 {"case":"shared/r2_tab_complete_stop_coda_01","step":16,"cmd":"forward_key","text":"","n":0}
@@ -33,10 +33,10 @@
 {"case":"shared/r2_tab_complete_stop_coda_01","step":17,"cmd":"set_preedit","text":"nẽ","n":2}
 {"case":"shared/r2_tab_complete_stop_coda_01","step":17,"cmd":"eat_key","text":"","n":0}
 {"case":"shared/r2_tab_complete_stop_coda_01","step":18,"cmd":"set_preedit","text":"","n":0}
-{"case":"shared/r2_tab_complete_stop_coda_01","step":18,"cmd":"set_preedit","text":"nẽt","n":3}
+{"case":"shared/r2_tab_complete_stop_coda_01","step":18,"cmd":"set_preedit","text":"next","n":4}
 {"case":"shared/r2_tab_complete_stop_coda_01","step":18,"cmd":"eat_key","text":"","n":0}
-{"case":"shared/r2_tab_complete_stop_coda_01","step":19,"cmd":"set_preedit","text":"","n":0}
 {"case":"shared/r2_tab_complete_stop_coda_01","step":19,"cmd":"commit","text":"next ","n":0}
+{"case":"shared/r2_tab_complete_stop_coda_01","step":19,"cmd":"set_preedit","text":"","n":0}
 {"case":"shared/r2_tab_complete_stop_coda_01","step":19,"cmd":"eat_key","text":"","n":0}
 {"case":"shared/r2_tab_complete_stop_coda_01","step":20,"cmd":"forward_key","text":"","n":0}
 {"case":"shared/r2_tab_complete_stop_coda_01","step":21,"cmd":"delete_before","text":"","n":1}
@@ -54,8 +54,8 @@
 {"case":"shared/r2_tab_complete_stop_coda_01","step":26,"cmd":"set_preedit","text":"cả","n":2}
 {"case":"shared/r2_tab_complete_stop_coda_01","step":26,"cmd":"eat_key","text":"","n":0}
 {"case":"shared/r2_tab_complete_stop_coda_01","step":27,"cmd":"set_preedit","text":"","n":0}
-{"case":"shared/r2_tab_complete_stop_coda_01","step":27,"cmd":"set_preedit","text":"cảt","n":3}
+{"case":"shared/r2_tab_complete_stop_coda_01","step":27,"cmd":"set_preedit","text":"cart","n":4}
 {"case":"shared/r2_tab_complete_stop_coda_01","step":27,"cmd":"eat_key","text":"","n":0}
-{"case":"shared/r2_tab_complete_stop_coda_01","step":28,"cmd":"set_preedit","text":"","n":0}
 {"case":"shared/r2_tab_complete_stop_coda_01","step":28,"cmd":"commit","text":"cart ","n":0}
+{"case":"shared/r2_tab_complete_stop_coda_01","step":28,"cmd":"set_preedit","text":"","n":0}
 {"case":"shared/r2_tab_complete_stop_coda_01","step":28,"cmd":"eat_key","text":"","n":0}

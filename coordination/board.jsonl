@@ -2634,3 +2634,8 @@
 {"agent":"claude-replace-old","commit":"d89bca58","epoch":"1798282474","kind":"release","msg":"phat hanh trong v0.2.127","status":"done","task":"E242","ts":"2026-12-26T10:54:34Z"}
 {"agent":"claude-replace-old","epoch":"1798282475","kind":"rm-unlock","to":"*","ts":"2026-12-26T10:54:35Z"}
 {"agent":"claude-m2fscl","epoch":"1798284872","kind":"rm-lock","msg":"phat hanh 0.2.128 (E246)","to":"*","ts":"2026-12-26T11:34:32Z"}
+{"agent":"claude-m2fscl","epoch":"1798306889","kind":"notify","msg":"alloc E248: Notepad++ vừa mở, từ đầu thiếu dấu (#499)","to":"*","ts":"2026-12-26T17:41:29Z"}
+{"agent":"claude-m2fscl","epoch":"1798306889","kind":"notify","msg":"alloc E249: nạp lại cấu hình giữa từ (#501)","to":"*","ts":"2026-12-26T17:41:29Z"}
+{"agent":"claude-m2fscl","epoch":"1798306889","kind":"notify","msg":"alloc E250: microsoft ra micồt (#502)","to":"*","ts":"2026-12-26T17:41:29Z"}
+{"agent":"claude-m2fscl","epoch":"1798307398","kind":"notify","msg":"alloc E251: chữ mờ chớp giữa các phím trên Windows (#503)","to":"*","ts":"2026-12-26T17:49:58Z"}
+{"agent":"claude-m2fscl","epoch":"1798309727","kind":"rm-lock","lease_h":"12","msg":"phat hanh 0.2.129 (E248-E251)","to":"*","ts":"2026-12-26T18:28:47Z"}

@@ -885,7 +885,7 @@ pub const CASES_PART7: &[CorpusCase] = &[
 :caps inject_vk,field_detect
 :app pwsh.exe field=terminal
 :type \"Get-Process\"
-:expect \"Get-Proces\"
+:expect \"Get-Process\"
 :key Space
 :expect \"Get-Process \"
 ",

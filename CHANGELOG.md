@@ -21,6 +21,42 @@ releases 0.2.96 and older keep their original technical format.*
 
 ## [Unreleased]
 
+## [0.2.129] — 2026-12-27
+
+Gõ tiếng Anh lẫn tiếng Việt đỡ sai hơn: `microsoft store` hiện đúng ngay lúc đang gõ, xoá lùi rồi gõ lại vẫn đúng. Chữ mờ gợi ý trên Windows không còn chớp liên tục. Tính năng tự học không còn làm sai dấu từ đang gõ dở. Trợ lý nhận ra tên riêng viết thường và viết hoa. Áp dụng cho Windows, macOS và Linux.
+
+### Mới
+
+- Trợ lý viết hoa tên riêng: địa danh, hãng và sản phẩm quen thuộc (`hà nội` → `Hà Nội`, `microsoft` → `Microsoft`), tên người có họ rõ ràng (`nguyễn văn an` → `Nguyễn Văn An`). Tên trùng với chữ thường, như `an` hay `hoa` đứng riêng, được để nguyên.
+
+### Sửa lỗi
+
+- Windows: chữ mờ gợi ý không còn chớp liên tục giữa các phím, chỉ hiện khi bạn ngừng gõ một nhịp. (E251, #503)
+- Từ tiếng Anh thông dụng mà tiếng Việt không thể có thì hiện nguyên văn từ chữ thứ tư. Trước đây `microsoft` hiện `micồt` lúc đang gõ, và nếu xoá lùi rồi gõ lại thì dấu cách cũng không trả về `microsoft`. (E250, #502)
+- `trips`, `poems` và khoảng 70 từ tiếng Anh thông dụng khác không còn bị thêm dấu khi gõ xong. (E250, #502)
+- Tính năng tự học ghi từ mới lúc bạn đang gõ dở thì từ đó không còn sai dấu. Lỗi có trên Windows ở chế độ tương thích và trên Linux Wayland. (E249, #501)
+- Windows, chế độ tương thích: vừa mở Notepad++ gõ ngay thì từ đầu tiên không còn thiếu dấu. (E248, #499)
+
+Chất lượng: tiết kiệm 12,5 % số phím, 40,1 % chữ mờ đúng, Trợ lý phát hiện 98,0 % lỗi mẫu và 0 báo nhầm — không chỉ số nào tụt.
+
+**English**
+
+Mixing English into Vietnamese goes wrong less often: `microsoft store` reads correctly while you type it, and still does after Backspace. The grey suggestion text on Windows no longer flickers. Learning new words no longer breaks the word being typed. The Assistant recognises proper names in lower case and capitalises them. Applies to Windows, macOS and Linux.
+
+### New
+
+- The Assistant capitalises proper names: familiar places, companies and products (`hà nội` → `Hà Nội`, `microsoft` → `Microsoft`), and people whose surname is clear (`nguyễn văn an` → `Nguyễn Văn An`). Names that are also ordinary words, such as `an` or `hoa` on their own, are left alone.
+
+### Fixed
+
+- Windows: the grey suggestion text no longer flickers between keystrokes; it appears once you pause for a moment. (E251, #503)
+- Common English words that could not be Vietnamese appear as typed from the fourth letter on. Before, `microsoft` showed as `micồt` while you typed it, and after Backspace the space key did not bring `microsoft` back. (E250, #502)
+- `trips`, `poems` and about 70 other common English words no longer gain accents when you finish them. (E250, #502)
+- When TextVN saves a newly learned word while you are in the middle of typing another, that word no longer gets the wrong marks. This affected Windows in compatibility mode and Linux on Wayland. (E249, #501)
+- Windows, compatibility mode: typing right after opening Notepad++ no longer loses the marks of the first word. (E248, #499)
+
+Quality: 12.5% of keystrokes saved, 40.1% of ghost text correct, the Assistant catches 98.0% of sample mistakes with 0 false alarms — no KPI regressed.
+
 ## [0.2.128] — 2026-12-26
 
 Linux: trình duyệt Chrome, Edge, Firefox đang chậm mà gõ tiếp ngay sau Enter thì chữ của tin sau không còn dính vào tin trước, và dấu cách không còn bị mất. Áp dụng cho cả IBus và Fcitx5. Windows và macOS không đổi so với 0.2.127.

@@ -4,7 +4,7 @@
 
 <p>
 <a href="https://apps.microsoft.com/store/detail/9NV2R7JNNFGK?cid=DevShareMCLPCB"><img src="https://get.microsoft.com/images/en-us%20dark.svg" height="60" alt="Tải TextVN cho Windows từ Microsoft Store"></a>
-<a href="https://github.com/hunglinhpt/TextVN/releases/download/v0.2.127/TextVN-mac-v0.2.127.pkg"><img src="docs/images/nut-tai-macos.png" height="60" alt="Tải TextVN cho macOS"></a>
+<a href="https://github.com/hunglinhpt/TextVN/releases/download/v0.2.128/TextVN-mac-v0.2.128.pkg"><img src="docs/images/nut-tai-macos.png" height="60" alt="Tải TextVN cho macOS"></a>
 <a href="#cai-tren-linux"><img src="docs/images/nut-tai-linux.png" height="60" alt="Tải TextVN cho Linux"></a>
 </p>
 
@@ -20,7 +20,7 @@ Mọi thứ chạy ngay trên máy bạn. TextVN không kết nối mạng và k
 
 <p><img src="docs/images/tro-ly-ngu-phap.png" width="720" alt="Bảng Trợ lý báo 2 lỗi: chềt thành chết, lặp từ họp họp"></p>
 
-Bản mới nhất: **[0.2.127](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.127)** · [Có gì mới](#các-bản-gần-đây) ·
+Bản mới nhất: **[0.2.128](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.128)** · [Có gì mới](#các-bản-gần-đây) ·
 [Hướng dẫn sử dụng](docs/user-guide.md) · [Khắc phục sự cố](docs/TROUBLESHOOTING.md) ·
 [Hỏi đáp](https://github.com/hunglinhpt/TextVN/discussions)
 
@@ -38,11 +38,11 @@ Dùng được trên Windows 10 và Windows 11.
 
 | Máy của bạn | Nên tải |
 |---|---|
-| Máy cá nhân | **[Microsoft Store](https://apps.microsoft.com/store/detail/9NV2R7JNNFGK?cid=DevShareMCLPCB)** (tự cập nhật), hoặc [bộ cài .exe](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.127/TextVN-setup-0.2.127-windows-x64.exe) |
-| Máy công ty, bạn không có quyền quản trị | [Bộ cài .exe](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.127/TextVN-setup-0.2.127-windows-x64.exe) |
-| Máy nhiều người dùng, hoặc IT cài cho cả công ty | [Bộ cài cho cả máy](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.127/TextVN-setup-0.2.127-windows-x64-machine.exe) (cần quyền quản trị) |
-| Muốn dùng thử, không cài | [Bản giải nén .zip](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.127/TextVN-portable-0.2.127-windows-x64-20261226100218.zip): giải nén cả thư mục rồi mở `TextVN.exe` |
-| Máy chip ARM (Snapdragon, Copilot+ PC) | [Bộ cài ARM64](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.127/TextVN-setup-0.2.127-windows-arm64.exe) hoặc [bản giải nén ARM64](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.127/TextVN-portable-0.2.127-windows-arm64-20261226100441.zip) |
+| Máy cá nhân | **[Microsoft Store](https://apps.microsoft.com/store/detail/9NV2R7JNNFGK?cid=DevShareMCLPCB)** (tự cập nhật), hoặc [bộ cài .exe](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.128/TextVN-setup-0.2.128-windows-x64.exe) |
+| Máy công ty, bạn không có quyền quản trị | [Bộ cài .exe](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.128/TextVN-setup-0.2.128-windows-x64.exe) |
+| Máy nhiều người dùng, hoặc IT cài cho cả công ty | [Bộ cài cho cả máy](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.128/TextVN-setup-0.2.128-windows-x64-machine.exe) (cần quyền quản trị) |
+| Muốn dùng thử, không cài | [Bản giải nén .zip](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.128/TextVN-portable-0.2.128-windows-x64-20261226172422.zip): giải nén cả thư mục rồi mở `TextVN.exe` |
+| Máy chip ARM (Snapdragon, Copilot+ PC) | [Bộ cài ARM64](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.128/TextVN-setup-0.2.128-windows-arm64.exe) hoặc [bản giải nén ARM64](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.128/TextVN-portable-0.2.128-windows-arm64-20261226172549.zip) |
 
 Cài xong, mở TextVN một lần, nhấn `Win + Space` rồi chọn **TextVN**.
 
@@ -56,7 +56,7 @@ Cài xong, mở TextVN một lần, nhấn `Win + Space` rồi chọn **TextVN**
 
 Dùng được từ macOS 13 (Ventura), cả máy chip Apple lẫn Intel. Chọn một trong hai cách:
 
-- **Bộ cài:** tải [TextVN-mac-v0.2.127.pkg](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.127/TextVN-mac-v0.2.127.pkg) rồi mở.
+- **Bộ cài:** tải [TextVN-mac-v0.2.128.pkg](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.128/TextVN-mac-v0.2.128.pkg) rồi mở.
 - **Homebrew** (dễ cập nhật về sau): `brew install --cask hunglinhpt/tap/textvn`
 
 Sau đó bật bộ gõ, chỉ cần làm một lần:
@@ -97,9 +97,9 @@ bạn thuộc loại nào:
 
 | `uname -m` in ra | Tải gói |
 |---|---|
-| `x86_64` (máy Intel, AMD) | [linux-x86_64.tar.gz](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.127/TextVN-0.2.127-linux-x86_64.tar.gz) |
-| `aarch64` (Raspberry Pi 4/5, máy chủ ARM) | [linux-aarch64.tar.gz](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.127/TextVN-0.2.127-linux-aarch64.tar.gz) |
-| `riscv64` | [linux-riscv64.tar.gz](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.127/TextVN-0.2.127-linux-riscv64.tar.gz) (mới thử trên máy giả lập) |
+| `x86_64` (máy Intel, AMD) | [linux-x86_64.tar.gz](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.128/TextVN-0.2.128-linux-x86_64.tar.gz) |
+| `aarch64` (Raspberry Pi 4/5, máy chủ ARM) | [linux-aarch64.tar.gz](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.128/TextVN-0.2.128-linux-aarch64.tar.gz) |
+| `riscv64` | [linux-riscv64.tar.gz](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.128/TextVN-0.2.128-linux-riscv64.tar.gz) (mới thử trên máy giả lập) |
 
 Cài xong, đăng xuất rồi đăng nhập lại. Nhấn `Super + Space` và chọn **Vietnamese (TextVN)**. Trên KDE, thêm TextVN
 trong `fcitx5-configtool`.
@@ -263,11 +263,11 @@ TextVN đang ở giai đoạn phát hành thử (0.x). Mọi tệp tải về đ
 
 | Phiên bản | Có gì mới |
 |---|---|
-| [0.2.128](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.128) | Linux: trình duyệt Chrome, Edge, Firefox đang chậm mà gõ tiếp ngay sau Enter thì chữ của tin sau không còn dính vào tin trước, và dấu cách không còn bị mất. Áp dụng cho cả IBus và Fcitx5. Windows và macOS không đổi so với 0.2.127. |
+| [0.2.129](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.129) | Gõ tiếng Anh lẫn tiếng Việt đỡ sai hơn: `microsoft store` hiện đúng ngay lúc đang gõ, xoá lùi rồi gõ lại vẫn đúng. Chữ mờ gợi ý trên Windows không còn chớp liên tục. Tính năng tự học không còn làm sai dấu từ đang gõ dở. Trợ lý nhận ra tên riêng viết thường và viết hoa. Áp dụng cho Windows, macOS và Linux. |
+| [0.2.128](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.128) | Linux: trình duyệt Chrome, Edge, Firefox đang chậm mà gõ tiếp ngay sau Enter thì chữ của tin sau không còn dính vào tin trước, và dấu cách không còn bị mất. Áp dụng cho cả IBus và Fcitx5. Windows và macOS không đổi so với 0.2.128. |
 | [0.2.127](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.127) | Cài bản mới là bản TextVN cũ được tự gỡ, kể cả khi bản cũ được cài theo cách khác (Microsoft Store, bộ cài, bản giải nén, tarball, gói Linux). Kiểu gõ, tuỳ chọn, gõ tắt, macro và dữ liệu đã học được giữ nguyên. Áp dụng cho Windows, macOS và Linux. |
 | [0.2.126](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.126) | Linux: Firefox đang chậm thì chữ đầu của từ kế không còn bị mất, ví dụ gõ `Đi học` không còn ra `Đi ọc` (Firefox qua IBus, phiên X11). Windows: trong ứng dụng dựng bằng Qt, gõ tiếp ngay sau Enter thì chữ không còn dính vào tin trước. |
 | [0.2.125](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.125) | Windows: lần đầu mở Bảng Emoji hoặc danh sách gợi ý khi gõ `:` trong ứng dụng 32-bit, bảng hiện ngay và ứng dụng không còn đứng hình 0,5 đến 1,7 giây; cài im lặng cho cả máy xong là gõ được TextVN; trong ô chat trên Edge, Chrome, gõ tiếp ngay sau Enter không mất chữ đầu. Cả ba hệ điều hành: bấm chuột sang chỗ khác rồi gõ thì không còn dùng câu cũ. |
-| [0.2.124](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.124) | Linux: có gói cho máy RISC-V 64-bit (Ubuntu 22.04 trở lên, Debian 13, openSUSE Tumbleweed), đủ IBus, Fcitx5 và cửa sổ cài đặt. Trợ lý: bảng gợi ý không còn lúc hiện lúc không khi đang gõ câu dài. Windows: Ctrl + Alt + E mở Bảng Emoji cả trong Notepad cũ và Notepad++. |
 | [Các bản cũ hơn](CHANGELOG.md) | Xem toàn bộ thay đổi |
 
 ---
@@ -303,13 +303,13 @@ Everything runs on your own computer. TextVN does not connect to the network and
 
 <p>
 <a href="https://apps.microsoft.com/store/detail/9NV2R7JNNFGK?cid=DevShareMCLPCB"><img src="https://get.microsoft.com/images/en-us%20dark.svg" height="60" alt="Download TextVN for Windows from the Microsoft Store"></a>
-<a href="https://github.com/hunglinhpt/TextVN/releases/download/v0.2.127/TextVN-mac-v0.2.127.pkg"><img src="docs/images/nut-tai-macos.png" height="60" alt="Download TextVN for macOS"></a>
+<a href="https://github.com/hunglinhpt/TextVN/releases/download/v0.2.128/TextVN-mac-v0.2.128.pkg"><img src="docs/images/nut-tai-macos.png" height="60" alt="Download TextVN for macOS"></a>
 <a href="#install-on-linux"><img src="docs/images/nut-tai-linux.png" height="60" alt="Download TextVN for Linux"></a>
 </p>
 
 <p><img src="docs/images/tro-ly-ngu-phap.png" width="720" alt="The assistant panel flags 2 issues: chềt to chết and the repeated word họp họp"></p>
 
-Latest release: **[0.2.127](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.127)** · [What's new](#recent-releases) ·
+Latest release: **[0.2.128](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.128)** · [What's new](#recent-releases) ·
 [User guide](docs/user-guide.md) (Vietnamese) · [Troubleshooting](docs/TROUBLESHOOTING.md#english) ·
 [Questions and answers](https://github.com/hunglinhpt/TextVN/discussions)
 
@@ -325,11 +325,11 @@ Works on Windows 10 and Windows 11.
 
 | Your PC | What to download |
 |---|---|
-| Your own PC | **[Microsoft Store](https://apps.microsoft.com/store/detail/9NV2R7JNNFGK?cid=DevShareMCLPCB)** (updates itself), or the [.exe installer](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.127/TextVN-setup-0.2.127-windows-x64.exe) |
-| A company PC where you have no administrator rights | [.exe installer](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.127/TextVN-setup-0.2.127-windows-x64.exe) |
-| A PC with several users, or IT installing for the company | [Installer for the whole PC](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.127/TextVN-setup-0.2.127-windows-x64-machine.exe) (needs administrator rights) |
-| Just trying it, no installation | [Portable .zip](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.127/TextVN-portable-0.2.127-windows-x64-20261226100218.zip): unzip the whole folder and open `TextVN.exe` |
-| A PC with an ARM chip (Snapdragon, Copilot+ PC) | [ARM64 installer](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.127/TextVN-setup-0.2.127-windows-arm64.exe) or [ARM64 portable .zip](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.127/TextVN-portable-0.2.127-windows-arm64-20261226100441.zip) |
+| Your own PC | **[Microsoft Store](https://apps.microsoft.com/store/detail/9NV2R7JNNFGK?cid=DevShareMCLPCB)** (updates itself), or the [.exe installer](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.128/TextVN-setup-0.2.128-windows-x64.exe) |
+| A company PC where you have no administrator rights | [.exe installer](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.128/TextVN-setup-0.2.128-windows-x64.exe) |
+| A PC with several users, or IT installing for the company | [Installer for the whole PC](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.128/TextVN-setup-0.2.128-windows-x64-machine.exe) (needs administrator rights) |
+| Just trying it, no installation | [Portable .zip](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.128/TextVN-portable-0.2.128-windows-x64-20261226172422.zip): unzip the whole folder and open `TextVN.exe` |
+| A PC with an ARM chip (Snapdragon, Copilot+ PC) | [ARM64 installer](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.128/TextVN-setup-0.2.128-windows-arm64.exe) or [ARM64 portable .zip](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.128/TextVN-portable-0.2.128-windows-arm64-20261226172549.zip) |
 
 After installing, open TextVN once, press `Win + Space` and pick **TextVN**.
 
@@ -341,7 +341,7 @@ After installing, open TextVN once, press `Win + Space` and pick **TextVN**.
 
 Works on macOS 13 (Ventura) or later, on both Apple and Intel chips. Choose one of two ways:
 
-- **Installer:** download [TextVN-mac-v0.2.127.pkg](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.127/TextVN-mac-v0.2.127.pkg) and open it.
+- **Installer:** download [TextVN-mac-v0.2.128.pkg](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.128/TextVN-mac-v0.2.128.pkg) and open it.
 - **Homebrew** (easier to update later): `brew install --cask hunglinhpt/tap/textvn`
 
 Then enable the input method. You only do this once:
@@ -380,9 +380,9 @@ which one your computer needs:
 
 | `uname -m` prints | Download |
 |---|---|
-| `x86_64` (Intel, AMD) | [linux-x86_64.tar.gz](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.127/TextVN-0.2.127-linux-x86_64.tar.gz) |
-| `aarch64` (Raspberry Pi 4/5, ARM servers) | [linux-aarch64.tar.gz](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.127/TextVN-0.2.127-linux-aarch64.tar.gz) |
-| `riscv64` | [linux-riscv64.tar.gz](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.127/TextVN-0.2.127-linux-riscv64.tar.gz) (only tested on an emulated machine) |
+| `x86_64` (Intel, AMD) | [linux-x86_64.tar.gz](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.128/TextVN-0.2.128-linux-x86_64.tar.gz) |
+| `aarch64` (Raspberry Pi 4/5, ARM servers) | [linux-aarch64.tar.gz](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.128/TextVN-0.2.128-linux-aarch64.tar.gz) |
+| `riscv64` | [linux-riscv64.tar.gz](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.128/TextVN-0.2.128-linux-riscv64.tar.gz) (only tested on an emulated machine) |
 
 After installing, log out and back in. Press `Super + Space` and pick **Vietnamese (TextVN)**. On KDE, add TextVN in
 `fcitx5-configtool`.
@@ -552,11 +552,11 @@ TextVN is still in its trial phase (0.x). Every download has a GPG signature you
 
 | Version | What's new |
 |---|---|
-| [0.2.128](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.128) | Linux: when Chrome, Edge or Firefox is running slowly and you keep typing right after Enter, the next message no longer joins the previous one, and spaces are no longer lost. Applies to both IBus and Fcitx5. Windows and macOS are unchanged from 0.2.127. |
+| [0.2.129](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.129) | Mixing English into Vietnamese goes wrong less often: `microsoft store` reads correctly while you type it, and still does after Backspace. The grey suggestion text on Windows no longer flickers. Learning new words no longer breaks the word being typed. The Assistant recognises proper names in lower case and capitalises them. Applies to Windows, macOS and Linux. |
+| [0.2.128](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.128) | Linux: when Chrome, Edge or Firefox is running slowly and you keep typing right after Enter, the next message no longer joins the previous one, and spaces are no longer lost. Applies to both IBus and Fcitx5. Windows and macOS are unchanged from 0.2.128. |
 | [0.2.127](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.127) | Installing a new version now removes the old TextVN for you, even when the old one was installed another way (Microsoft Store, installer, portable copy, tarball, Linux package). Your typing method, options, text shortcuts, macros and learned data are kept. Applies to Windows, macOS and Linux. |
 | [0.2.126](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.126) | Linux: when Firefox is running slowly, the first letter of the next word is no longer lost; `Đi học` no longer turns into `Đi ọc` (Firefox with IBus, X11 session). Windows: in apps built with Qt, text typed right after Enter no longer joins the previous message. |
 | [0.2.125](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.125) | Windows: the first time you open the Emoji panel, or the list shown when you type `:`, in a 32-bit app, it appears at once and the app no longer freezes for 0.5 to 1.7 seconds; TextVN now works right after a silent machine-wide install; in chat boxes in Edge and Chrome, typing on right after Enter keeps your first letters. On all three systems, clicking elsewhere and typing no longer uses the old sentence. |
-| [0.2.124](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.124) | Linux: a package for 64-bit RISC-V machines (Ubuntu 22.04 or later, Debian 13, openSUSE Tumbleweed) with IBus, Fcitx5 and the settings window. Assistant: the panel no longer goes missing now and then in longer sentences. Windows: Ctrl + Alt + E opens the Emoji panel in classic Notepad and Notepad++ too. |
 | [Older releases](CHANGELOG.md) | See every change |
 
 ---

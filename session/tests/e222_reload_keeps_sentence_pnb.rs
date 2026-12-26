@@ -99,10 +99,10 @@ fn e222_am_nap_lai_khong_tao_loi_hay_chu_hoa_moi() {
     }
 }
 
-/// Biên: đổi bảng mã đầu ra làm độ dài chữ đã gõ khác đi; nạp lại giữa từ thì đuôi văn bản không còn đủ. Cả hai phải quên
-/// câu cũ, nếu không bản sửa xoá nhầm chữ.
+/// Biên: đổi bảng mã đầu ra làm độ dài chữ đã gõ khác đi ⇒ phải quên câu cũ, nếu không bản sửa xoá nhầm chữ. Nạp lại
+/// giữa từ thì chờ hết từ (E249) nên câu còn nguyên.
 #[test]
-fn e222_bien_doi_bang_ma_hoac_giua_tu_thi_quen_cau_cu() {
+fn e222_bien_doi_bang_ma_thi_quen_cau_cu() {
     for p in POLICIES {
         let mut s = session(p);
         let _ = typed(&mut s, "tooi tooi ddi hojc ");
@@ -112,6 +112,6 @@ fn e222_bien_doi_bang_ma_hoac_giua_tu_thi_quen_cau_cu() {
         let mut s = session(p);
         let _ = typed(&mut s, "tooi tooi ddi hojc");
         s.configure(config(LEARNED));
-        assert!(!panel_shows(&mut s), "giữa từ {p:?}");
+        assert!(panel_shows(&mut s), "giữa từ {p:?}");
     }
 }
