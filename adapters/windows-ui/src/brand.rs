@@ -39,9 +39,7 @@ fn faint(alpha: u8) -> u32 {
 pub fn over(px: i32, bg: [u8; 3]) -> (i32, Vec<u8>) {
     let (side, rgba) = frame(px);
     let out = rgba
-        .as_chunks::<4>()
-        .0
-        .iter()
+        .chunks(4)
         .flat_map(|p| {
             let a = faint(p[3]);
             let mix =
@@ -57,9 +55,7 @@ pub fn over(px: i32, bg: [u8; 3]) -> (i32, Vec<u8>) {
 pub fn premultiplied(px: i32) -> (i32, Vec<u8>) {
     let (side, rgba) = frame(px);
     let out = rgba
-        .as_chunks::<4>()
-        .0
-        .iter()
+        .chunks(4)
         .flat_map(|p| {
             let a = faint(p[3]);
             let mul = |c: u8| ((u32::from(c) * a + 127) / 255) as u8;
@@ -197,10 +193,8 @@ mod tests {
     fn brand1_alpha_nhan_san_hop_le() {
         let (_, px) = premultiplied(24);
         assert!(px
-            .as_chunks::<4>()
-            .0
-            .iter()
+            .chunks(4)
             .all(|p| p[3] <= OPACITY && p[..3].iter().all(|c| *c <= p[3])));
-        assert!(px.as_chunks::<4>().0.iter().any(|p| p[3] == OPACITY));
+        assert!(px.chunks(4).any(|p| p[3] == OPACITY));
     }
 }
