@@ -867,6 +867,14 @@ case "$DE" in
                     xdotool type -- "d"
                     sleep 0.05
                     kill -CONT "$main"
+                    # Trang refocus: phím tới lúc ô chat không giữ con trỏ thì trình duyệt bỏ (dấu X trong nhật ký trang), với bàn
+                    # phím nào cũng vậy. Máy chậm thì khoảng đó tới trễ, nên chờ ô chat nhận lại con trỏ rồi mới gõ tiếp.
+                    if [[ "$label" == *" refocus" ]]; then
+                        for _ in $(seq 1 100); do
+                            [[ "$(chat_title "$win")" == *" D13+"*" B "*"F "* ]] && break
+                            sleep 0.02
+                        done
+                    fi
                     sleep 0.06
                     xdotool type --delay 60 -- "di hocj"
                     xdotool key Return
