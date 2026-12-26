@@ -744,9 +744,26 @@ void TextVNEngine::endWord(TextVNState *st, const fcitx::InputContextEvent &) {
 void TextVNEngine::deactivate(const fcitx::InputMethodEntry &, fcitx::InputContextEvent &event) {
     try {
         auto *st = state(event.inputContext());
+        const bool focusOut = event.type() == fcitx::EventType::InputContextFocusOut;
+        if (st) {
+            /* E253: đổi bộ gõ (`!focusOut`) ⇒ dừng timer và giao hết phím đang giữ vào ô cũ TRƯỚC
+             * `lc_drive_reset` để không mất chữ (B2); ô mật khẩu hoặc mất ô nhận thì xoá hẳn.
+             * `focusOut` thường giữ hàng đợi để chờ ô chat trả con trỏ (E246). */
+            const bool secure =
+                st->ic->capabilityFlags().testAny(fcitx::CapabilityFlag::PasswordOrSensitive);
+            const lc_gate_action act = lc_key_gate_deactivate_action(
+                &st->gate, focusOut ? 0 : 1, st->ic->hasFocus() ? 1 : 0, secure ? 1 : 0);
+            if (act == LC_GATE_FLUSH) {
+                st->gateTimer.reset();
+                if (st->drive.session) gateDrain(st, true);
+                lc_key_gate_clear(&st->gate);
+            } else if (act == LC_GATE_DROP || (!focusOut && act == LC_GATE_NONE)) {
+                st->gateTimer.reset();
+                lc_key_gate_clear(&st->gate);
+            }
+        }
         if (st && st->drive.session) {
             /* SF-15b: như reset(): mất focus bỏ commit của session; đổi bộ gõ ⇒ session chốt từ. */
-            const bool focusOut = event.type() == fcitx::EventType::InputContextFocusOut;
             st->driveDropCommit = focusOut;
             if (focusOut) {
                 (void)lc_drive_focus_out(&st->drive, &st->driveOps);
@@ -1432,13 +1449,20 @@ void TextVNEngine::gateDrain(TextVNState *st, bool all) {
 }
 
 void TextVNEngine::gateFire(TextVNState *st) {
-    const bool focused = st->ic->hasFocus();
-    if (lc_key_gate_wait_ms(&st->gate, focused ? 1 : 0, driveNowMs()) == 0) {
-        if (!focused || st->ic->capabilityFlags().testAny(fcitx::CapabilityFlag::PasswordOrSensitive)) {
-            lc_key_gate_clear(&st->gate); /* không ô nào nhận, hoặc con trỏ đã sang ô mật khẩu */
-        } else {
-            gateDrain(st, false);
-        }
+    const int focused = st->ic->hasFocus() ? 1 : 0;
+    const int secure =
+        st->ic->capabilityFlags().testAny(fcitx::CapabilityFlag::PasswordOrSensitive) ? 1 : 0;
+    switch (lc_key_gate_fire_action(&st->gate, focused, secure, driveNowMs())) {
+    case LC_GATE_DROP:
+        lc_key_gate_clear(&st->gate); /* không ô nào nhận, hoặc con trỏ đã sang ô mật khẩu */
+        break;
+    case LC_GATE_DRAIN:
+        gateDrain(st, false);
+        break;
+    case LC_GATE_WAIT:
+    case LC_GATE_NONE:
+    case LC_GATE_FLUSH:
+        break;
     }
     gateArm(st);
 }
