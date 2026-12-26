@@ -2636,3 +2636,4 @@
 {"agent":"claude-m2fscl","epoch":"1798284872","kind":"rm-lock","msg":"phat hanh 0.2.128 (E246)","to":"*","ts":"2026-12-26T11:34:32Z"}
 {"agent":"claude-cexkyq","epoch":"1798305711","kind":"claim","msg":"bieu tuong TextVN mo o dau bang noi (Linh 2026-12-27)","task":"BRAND-1","ts":"2026-12-26T17:21:51Z"}
 {"agent":"claude-cexkyq","branch":"claude/project-thread-cexkyq","epoch":"1798305711","kind":"branch-keep","msg":"BRAND-1 bieu tuong TextVN mo o bang noi","recheck":"1d","recheck_epoch":"1798392111","ts":"2026-12-26T17:21:51Z","until":"3d","until_epoch":"1798564911"}
+{"agent":"claude-cexkyq","commit":"f5d40718","epoch":"1798309094","kind":"release","msg":"PR #500, vao 0.2.129","status":"done","task":"BRAND-1","ts":"2026-12-26T18:18:14Z"}
