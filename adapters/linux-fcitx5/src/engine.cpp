@@ -916,6 +916,8 @@ void TextVNEngine::driveOpAssistShow(void *ctx, const char *items, size_t len, u
             self->clearAssistUI(st);
             return;
         }
+        /* BRAND-1: tên TextVN trên danh sách (bảng do Fcitx5 vẽ, không nhận ảnh). */
+        st->ic->inputPanel().setAuxUp(fcitx::Text(LC_BRAND_NAME));
         st->ic->inputPanel().setCandidateList(std::move(candList));
         st->ic->updateUserInterface(fcitx::UserInterfaceComponent::InputPanel);
         self->assistUiShowing_ = true;

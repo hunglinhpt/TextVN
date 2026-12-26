@@ -153,6 +153,7 @@ fn e237_docs_do_not_advertise_unwired_math_keys() {
         "README.md",
         "docs/user-guide.md",
         "docs/MATH_SCIENCE_GUIDE.md",
+        "data/ui/strings.toml",
     ] {
         assert_eq!(
             unwired_key_claims(&read(doc)),
@@ -160,6 +161,16 @@ fn e237_docs_do_not_advertise_unwired_math_keys() {
             "{doc}: phím này chưa chạy trên hệ điều hành nào (issue #479)"
         );
     }
+    // E237: chuỗi giao diện (cửa sổ Hướng dẫn / tooltip 3 OS) không được quảng cáo Smart Paste hoặc sticky math.
+    let ui_strings = read("data/ui/strings.toml");
+    assert!(
+        !ui_strings.contains("Smart Paste"),
+        "data/ui/strings.toml: Smart Paste chưa nối ở hệ điều hành nào (issue #479)"
+    );
+    assert!(
+        !ui_strings.contains("sticky math"),
+        "data/ui/strings.toml: Ctrl+Shift+M là bật/tắt Math & Science trên Windows, không phải sticky math (issue #479)"
+    );
     // Âm/dương/biên của chính phép kiểm: có và không có dấu cách quanh `+`, phím khác không bị bắt.
     assert_eq!(
         unwired_key_claims("| Ctrl + Alt + V | Dán công thức |").len(),

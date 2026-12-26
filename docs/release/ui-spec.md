@@ -164,6 +164,20 @@ File: Windows `%APPDATA%\TextVN\`, macOS `~/Library/Application Support/TextVN/`
 
 Sinh lại PNG/ICNS: `cargo xtask gen-app-icons` (E59 thay script Python; nguồn sự thật là 2 SVG, glyph chữ là vector dựng sẵn trong `xtask/src/art_icons.rs` — deterministic mọi máy)
 
+### 7.1 Biểu tượng TextVN mờ ở bảng nổi (BRAND-1, chủ repo 2026-12-27)
+
+Cho biết bảng này của TextVN. Cỡ 16 DIP, độ đậm 50 %, không bấm được.
+
+| Bảng | Windows | macOS | Linux |
+|---|---|---|---|
+| Trợ lý | đầu bảng, trước dòng "N lỗi trong câu vừa gõ" | không (bảng ứng viên do macOS vẽ) | chữ `TextVN` phía trên danh sách |
+| Bảng Emoji đầy đủ | dưới cùng, trước dòng cách dùng | không đổi (cửa sổ có thanh tiêu đề) | không đổi (cửa sổ có thanh tiêu đề) |
+| Bảng emoji nhanh (danh sách `:`, bảng chọn trong ứng dụng) | **không có** | **không có** | **không có** |
+
+Bảng emoji nhanh không có biểu tượng theo quyết định của chủ repo: bảng hiện thoáng qua, cần gọn.
+Hình trên Windows là biểu tượng V ở khay (`adapters/windows-ui/src/brand.rs`, ảnh sinh bằng `cargo xtask gen-tray-icons`). IBus và
+Fcitx5 chỉ nhận chữ (`LC_BRAND_NAME`); IBus nhận thêm màu xám, Fcitx5 dùng màu của giao diện đang chọn.
+
 ## 8. Trợ lý ngữ pháp — panel cạnh con trỏ (Assist)
 
 > Đặc tả **UI hiển thị** của Trợ lý ngữ pháp (Phần 4). Nguồn: `docs/50-assist/P4-0-MASTER-PLAN.md`

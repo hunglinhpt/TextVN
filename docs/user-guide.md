@@ -512,7 +512,10 @@ nhé"*. Mọi thứ chạy trên máy bạn: không gửi chữ đi đâu, khôn
 **Sửa tất cả**. Gõ tiếp thì bảng ẩn. Bảng không chiếm phím: Enter vẫn xuống dòng, Tab và phím mũi tên vẫn
 đi tới ứng dụng. Trên Windows, bấm vào từ gạch đỏ để chọn gợi ý, bấm lần nữa để áp; bấm ra ngoài để
 đóng. Trên macOS, gợi ý nằm trong bảng ứng viên của hệ thống (bấm chuột để chọn). Trên Linux, gợi ý nằm
-trong bảng của IBus/Fcitx5 với dòng phụ "Trợ lý TextVN".
+trong bảng của IBus/Fcitx5, phía trên có chữ TextVN.
+
+**Nhận ra bảng của TextVN.** Trên Windows, bảng Trợ lý có biểu tượng TextVN mờ ở đầu, Bảng Emoji có ở dưới cùng. Trên Linux,
+bảng gợi ý của Trợ lý có chữ TextVN phía trên. Trên macOS, bảng này do hệ thống vẽ nên không có biểu tượng.
 
 **Phím tắt của Trợ lý**
 
