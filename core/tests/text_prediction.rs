@@ -1087,3 +1087,25 @@ fn rsi_7_ghost_khong_en_sau_tu_viet() {
         assert_eq!(typed(&mut e, input), want, "{input:?}");
     }
 }
+
+/// Ví dụ theo nghề trong README ("Lời văn cho từng công việc") phải chạy đúng với dữ liệu có sẵn.
+#[test]
+fn readme_vi_du_theo_nghe() {
+    let old = textvn_core::DiacriticStyle::Old;
+    for (input, want) in [
+        ("Hoas ddown\t", "Hóa đơn điện tử"),
+        ("Nghir pheps\t", "Nghỉ phép từ ngày"),
+        ("DDown hangf\t", "Đơn hàng sẽ được giao"),
+        (
+            "Quys khachs vui longf\t",
+            "Quý khách vui lòng chờ trong ít phút",
+        ),
+        ("Baif taapj\t", "Bài tập về nhà"),
+        (
+            "looking forward to\t",
+            "looking forward to hearing from you",
+        ),
+    ] {
+        assert_eq!(typed(&mut predict_engine(old), input), want, "{input:?}");
+    }
+}

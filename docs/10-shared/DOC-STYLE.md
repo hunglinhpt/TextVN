@@ -16,12 +16,24 @@ README là trang người mới đọc đầu tiên (chủ repo 2026-12-25: "hư
 bản nào, bấm gì, gõ gì ra gì. Bảng KPI và số liệu từ điển để ở `docs/quality.md`; kiến trúc, cách dựng để ở
 `docs/developer-guide.md`. Phím hay tính năng chưa chạy thật thì không viết như đang chạy.
 
+Đầu README phải trả lời ngay **"vì sao nên đổi sang TextVN?"** (chủ repo 2026-12-27): nêu chuyện người dùng hay gặp, rồi TextVN
+giải quyết ra sao kèm ví dụ gõ thật. Không mở đầu bằng danh sách tính năng. Tính năng mặc định tắt phải ghi rõ.
+
 ## 2. Nên
 
 - Câu ngắn, chủ ngữ rõ, gọi người đọc là "bạn". Một ý một câu.
 - **Không dùng đại từ `nó`** (chủ repo 2026-12-05): gọi đúng tên đối tượng — "bộ gõ", "TextVN", "trợ lý",
   "tính năng này", "bảng này", "tệp này". Rõ nghĩa và lịch sự với người đọc. Ngoại lệ duy nhất: câu ví dụ
   đặt trong mã (dữ liệu kiểm thử như `Nó đi đi học`). Gate `core/tests/doc_style_vi.rs`.
+- **Mỗi gạch đầu dòng là một câu: viết hoa chữ đầu, kết thúc bằng dấu chấm** (hoặc không dấu nếu chỉ là một cụm
+  từ). Không viết thường đầu dòng, không kết thúc bằng `;` hay "hoặc" (chủ repo 2026-12-27, E247). Ngoại lệ: dòng
+  mở đầu bằng mã trong dấu `` ` `` hay tên riêng viết thường. Gate `core/tests/doc_style_vi.rs`.
+- **Ảnh đứng cạnh nhau phải cùng cỡ và cùng kiểu** (E247): ba nút tải trong README sinh từ một nguồn
+  `scripts/nut-tai.html`, không trộn với huy hiệu lấy từ trang khác. Gate `core/tests/doc_images.rs`.
+- **Từ kỹ thuật hoặc tiếng Anh phải được giải thích bằng lời thường ở lần đầu xuất hiện** (chủ repo 2026-12-27, E252): nói
+  lợi ích cho người dùng trước, thuật ngữ đặt trong ngoặc sau. Ví dụ "biểu tượng cảm xúc (emoji) như 😄 ❤️ 🎉 để tin nhắn
+  sinh động hơn, giống như trên điện thoại", không viết "Chèn emoji khi bạn gõ dấu `:`". Từ hay gặp khác: shortcode →
+  "tên gõ nhanh", notarize → "Apple xác nhận". Gate `core/tests/doc_style_vi.rs`.
 - Mỗi tính năng có **một ví dụ thật**: gõ gì → ra gì (`tieengs` → `tiếng`, `sort` + Ctrl → `sort`).
 - Nói rõ **mặc định bật hay tắt** và **bật ở đâu** (tên nút đúng như trên giao diện).
 - Số liệu chỉ dùng số đã đo, kèm đo trên cái gì ("tiết kiệm 12,5 % số phím trên bộ câu văn phòng

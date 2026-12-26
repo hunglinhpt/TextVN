@@ -113,3 +113,29 @@ fn e159_bo_doc_duong_dan_anh() {
     assert_eq!(image_refs(md), vec!["images/x.png", "images/y.png"]);
     assert!(image_refs("không có ảnh").is_empty());
 }
+
+/// E247 — ba nút tải trong README cùng cỡ ảnh, cùng chiều cao hiển thị, cùng nằm trong repo.
+#[test]
+fn e247_nut_tai_cung_co() {
+    let size = |name: &str| {
+        let b = std::fs::read(root().join("docs/images").join(name)).expect(name);
+        // PNG: rộng và cao là 8 byte đầu của khối IHDR.
+        b[16..24].to_vec()
+    };
+    let names = ["windows", "macos", "linux"].map(|os| format!("nut-tai-{os}.png"));
+    assert_eq!(size(&names[0]), size(&names[1]));
+    assert_eq!(size(&names[1]), size(&names[2]));
+    let readme = read("README.md");
+    for name in &names {
+        let tag = format!("<img src=\"docs/images/{name}\" height=\"60\"");
+        assert_eq!(
+            readme.matches(&tag).count(),
+            2,
+            "{name}: cần đúng 1 nút ở mỗi ngôn ngữ"
+        );
+    }
+    assert!(
+        !readme.contains("get.microsoft.com/images"),
+        "không trộn huy hiệu ngoài"
+    );
+}
