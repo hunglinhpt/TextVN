@@ -806,6 +806,7 @@ case "$DE" in
                 fi
             done
             if [[ "$name $page $DE" == "firefox plain chat-x11-ibus" ]]; then chat_late_reset "$win" "$profile" || rc=1; fi
+            chat_slow_browser "$name $page" "$win" "$profile" || rc=1
             chat_close "$pid" "$profile"
             sleep 1
             return $rc
@@ -846,7 +847,45 @@ case "$DE" in
             done
             return $rc
         }
-        export -f chat_title chat_wait chat_reset chat_close chat_app chat_late_reset
+        # E246: trình duyệt đứng một nhịp lúc bấm Enter thì phím kế nằm sẵn trong hàng đợi, còn Enter được module GTK gửi lại
+        # vào cuối hàng. Tạm dừng tiến trình chính của trình duyệt để dựng đúng thứ tự đó: gõ tiếp một chữ (letter) hoặc cả
+        # tin (line) rồi mới cho chạy lại. Tin sau không được dính vào tin trước, dấu cách không được mất.
+        chat_slow_browser() {
+            local label="$1" win="$2" main="" rc=0 burst p
+            for p in $(pgrep -f -- "$3" || true); do
+                tr '\0' ' ' <"/proc/$p/cmdline" 2>/dev/null | grep -qE -- '--type=|-contentproc|crashpad' || { main="$p"; break; }
+            done
+            [[ -n "$main" ]] || { echo "FAIL  $label E246: không thấy tiến trình trình duyệt"; return 1; }
+            for burst in letter line letter line letter line; do
+                chat_reset "$win" || return 1
+                xdotool type --delay 60 -- "chaof banj"
+                sleep 0.05
+                kill -STOP "$main"
+                xdotool key Return
+                sleep 0.02
+                if [[ "$burst" == letter ]]; then
+                    xdotool type -- "d"
+                    sleep 0.05
+                    kill -CONT "$main"
+                    sleep 0.06
+                    xdotool type --delay 60 -- "di hocj"
+                    xdotool key Return
+                else
+                    xdotool type --delay 20 -- "ddi hocj"
+                    xdotool key Return
+                    sleep 0.05
+                    kill -CONT "$main"
+                fi
+                if chat_wait "$win" "sent=2 [chào bạn/Đi học]" 3; then
+                    echo "PASS  $label E246 trình duyệt đứng lúc Enter ($burst)"
+                else
+                    rc=1
+                    echo "FAIL  $label E246 trình duyệt đứng lúc Enter ($burst) → $(chat_title "$win" | cut -c1-300) (mong đợi sent=2 [chào bạn/Đi học])"
+                fi
+            done
+            return $rc
+        }
+        export -f chat_title chat_wait chat_reset chat_close chat_app chat_late_reset chat_slow_browser
 
         chat_session() {
             set -euo pipefail

@@ -27,6 +27,7 @@
 #include "lc_drive.h"
 #include "lc_edit_batch.h"
 #include "lc_emoji.h"
+#include "lc_key_gate.h"
 #include "linux_common.h"
 #include "textvn_ffi.h"
 
@@ -62,6 +63,9 @@ public:
     void *driveEngine = nullptr; /* TextVNEngine* cho callback lc_drive */
     std::unique_ptr<fcitx::EventSourceTime> driveTimer[TEXTVN_FCITX5_DRIVE_TIMERS];
     std::unique_ptr<fcitx::EventSourceTime> driveRetired; /* nguồn timer vừa chạy xong */
+    /* E246: chữ tới sát sau phím vừa trả cho ứng dụng thì giữ lại một nhịp (lc_key_gate.h). */
+    lc_key_gate gate{};
+    std::unique_ptr<fcitx::EventSourceTime> gateTimer;
     bool drivePreedit = false;
     bool driveDropCommit = false;
     bool driveVi = true;
@@ -118,6 +122,12 @@ private:
     void driveAssistAction(TextVNState *st, uint32_t action, uint32_t index);
     void driveEndComposition(TextVNState *st);
     bool driveKey(TextVNState *st, const fcitx::Key &key, fcitx::KeyStates rawStates, bool isRelease);
+    /* E246: xử lý một phím ngay / giữ thứ tự với phím module GTK gửi lại. */
+    bool processKeyNow(TextVNState *st, const fcitx::Key &key, fcitx::KeyStates rawStates, bool isRelease);
+    bool gateOpensWord(TextVNState *st, const fcitx::Key &key);
+    void gateArm(TextVNState *st);
+    void gateFire(TextVNState *st);
+    void gateDrain(TextVNState *st, bool all);
     static void driveOpPreedit(void *ctx, const char *utf8, size_t len, uint32_t cursorUtf16);
     static void driveOpRetract(void *ctx);
     static void driveOpCommit(void *ctx, const char *utf8, size_t len);

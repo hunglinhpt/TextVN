@@ -1,0 +1,57 @@
+/* lc_key_gate.h — E246: chữ gõ sát sau một phím trả cho ứng dụng phải tới SAU phím đó
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ *
+ * Module IBus/Fcitx5 trong ứng dụng GTK (Chrome, Edge, Firefox…) hỏi bộ gõ không đồng bộ: phím bộ gõ không nhận (Enter, dấu
+ * cách) được module gửi LẠI vào CUỐI hàng đợi phím của ứng dụng, còn chữ đang soạn đi đường riêng và tới ngay. Ứng dụng vừa
+ * chậm thì phím kế đã nằm sẵn trong hàng đợi, nên chữ của nó tới trước Enter: hai tin dính làm một, hoặc mất dấu cách.
+ *
+ * Cửa này giữ phím mở đầu từ tới sát sau phím vừa trả, đủ lâu để ứng dụng nhận xong phím đó, rồi giao lại đúng thứ tự. Đây là
+ * cách bù cho toolkit Linux, không phải nghiệp vụ gõ (session vẫn quyết mọi phím khi được giao). Dùng chung IBus và Fcitx5
+ * (G22). G8: hàng đợi chỉ sống trong bộ nhớ, không bao giờ log.
+ */
+#ifndef TEXTVN_LC_KEY_GATE_H
+#define TEXTVN_LC_KEY_GATE_H
+
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* Số phím giữ tối đa. Đầy ⇒ `lc_key_gate_push` trả 0, adapter giao hết ngay (không mất phím). */
+#define LC_KEY_GATE_MAX 128u
+
+/* Phím như toolkit đưa tới (keysym, keycode, cờ phím bổ trợ của chính toolkit đó). */
+typedef struct lc_gate_key {
+    uint32_t sym;
+    uint32_t code;
+    uint32_t state;
+} lc_gate_key;
+
+typedef struct lc_key_gate {
+    uint64_t    forwarded_ms; /* lúc trả phím gần nhất cho ứng dụng */
+    int         forwarded;    /* đã từng trả phím nào chưa */
+    int         enter;        /* phím đó là Enter */
+    uint32_t    head;
+    uint32_t    count;
+    lc_gate_key keys[LC_KEY_GATE_MAX];
+} lc_key_gate;
+
+void lc_key_gate_clear(lc_key_gate *g);
+/* Vừa trả một phím nhấn (không phải phím bổ trợ) cho ứng dụng. `sym` = keysym X11. */
+void lc_key_gate_forwarded(lc_key_gate *g, uint32_t sym, uint64_t now_ms);
+/* 1 = phải giữ phím nhấn này. `opens_word` = phím sẽ mở một từ đang soạn (chữ, đang bật tiếng Việt, không Ctrl/Alt/Super). */
+int lc_key_gate_should_hold(const lc_key_gate *g, int opens_word, uint64_t now_ms);
+/* Trả 0 khi đầy. */
+int lc_key_gate_push(lc_key_gate *g, lc_gate_key key);
+/* Còn phải chờ bao nhiêu ms mới được giao phím giữ; 0 = giao được, hoặc đã chờ hết mức. Trang chat bỏ con trỏ ngay sau khi gửi
+ * rồi trả lại: đang mất con trỏ thì chờ thêm. Hết mức mà `focused` vẫn 0 ⇒ adapter bỏ các phím đó, không ô nào nhận chúng. */
+uint32_t lc_key_gate_wait_ms(const lc_key_gate *g, int focused, uint64_t now_ms);
+/* Lấy phím giữ lâu nhất. Trả 0 khi hết. */
+int lc_key_gate_pop(lc_key_gate *g, lc_gate_key *out);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* TEXTVN_LC_KEY_GATE_H */

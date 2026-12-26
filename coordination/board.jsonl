@@ -2630,3 +2630,4 @@
 {"agent":"claude-m2fscl","epoch":"1798255532","kind":"release","msg":"phat hanh trong v0.2.126","status":"done","task":"E238","ts":"2026-12-26T03:25:32Z"}
 {"agent":"claude-m2fscl","epoch":"1798255532","kind":"rm-unlock","to":"*","ts":"2026-12-26T03:25:32Z"}
 {"agent":"claude-replace-old","epoch":"1798258001","kind":"rm-lock","msg":"v0.2.127","to":"*","ts":"2026-12-26T04:06:41Z"}
+{"agent":"claude-m2fscl","epoch":"1798269605","kind":"notify","msg":"alloc E246: Linux GTK đang chậm, chữ sau Enter dính tin trước (#494)","to":"*","ts":"2026-12-26T07:20:05Z"}

@@ -54,6 +54,7 @@ static int             s_base_assist = FALSE;
 static void flush_edits(TextVNIbusEngine *self);
 /* SF-15 (định nghĩa ở khối "session điều khiển"). */
 static void drive_cancel_all_timers(TextVNIbusEngine *self);
+static void gate_clear(TextVNIbusEngine *self);
 static gboolean adapter_hotkey_key(TextVNIbusEngine *self, guint keyval, guint state);
 
 /* Ẩn preedit (preedit mới do session vẽ qua `drive_op_preedit`). */
@@ -494,6 +495,10 @@ static void textvn_ibus_engine_init(TextVNIbusEngine *self) {
     /* SF-15c / SF-23a: session điều khiển mọi phím (mã cũ đã bỏ). */
     memset(&self->drive, 0, sizeof(self->drive));
     memset(self->drive_timer, 0, sizeof(self->drive_timer));
+    lc_key_gate_clear(&self->gate);
+    self->gate_timer = 0;
+    self->unfocused = FALSE;
+    self->gate_outs = 0;
     self->drive_preedit = FALSE;
     self->drive_drop_commit = FALSE;
     self->drive_vi = TRUE;
@@ -510,6 +515,7 @@ static void textvn_ibus_engine_init(TextVNIbusEngine *self) {
 
 static void textvn_ibus_engine_finalize(GObject *object) {
     TextVNIbusEngine *self = (TextVNIbusEngine *)object;
+    gate_clear(self);
     drive_cancel_all_timers(self);
     lc_drive_free(&self->drive);
     clear_assist_ui(self);
@@ -1036,6 +1042,7 @@ static void engine_enable(IBusEngine *engine) {
 
 static void engine_focus_in(IBusEngine *engine) {
     TextVNIbusEngine *self = (TextVNIbusEngine *)engine;
+    self->unfocused = FALSE;
     lc_config_sync(self->inst, &self->config, NULL);
     sync_state(self);
     consume_global_ipc();
@@ -1062,6 +1069,9 @@ static void engine_focus_in(IBusEngine *engine) {
 
 static void engine_focus_out(IBusEngine *engine) {
     TextVNIbusEngine *self = (TextVNIbusEngine *)engine;
+    /* E246: phím đang giữ chờ con trỏ trở lại, Chrome bỏ rồi trả focus ngay sau khi gửi tin. */
+    self->unfocused = TRUE;
+    self->gate_outs++;
     if (self->drive.session) {
         /* SF-15: daemon tự chốt preedit (PREEDIT_COMMIT) ⇒ bỏ lệnh commit của session ở đây. */
         self->drive_drop_commit = TRUE;
@@ -1092,6 +1102,7 @@ static void engine_reset(IBusEngine *engine) {
 
 static void engine_disable(IBusEngine *engine) {
     TextVNIbusEngine *self = (TextVNIbusEngine *)engine;
+    gate_clear(self);
     hide_preview(self);
     clear_assist_ui(self);
     IBUS_ENGINE_CLASS(textvn_ibus_engine_parent_class)->disable(engine);
@@ -1202,15 +1213,91 @@ static void candidate_clicked_inner(IBusEngine *engine, guint index, guint butto
 
 /* R2-165: mọi chỉnh sửa document trong MỘT phím gom lại, gửi tối đa 1 xoá + 1 commit
  * TRƯỚC khi trả lời phím (app nhận phím không nuốt SAU phần đã commit — như cũ). */
+static gboolean process_key_now(TextVNIbusEngine *self, guint keyval, guint keycode, guint state) {
+    edits_begin(self);
+    gboolean driven = drive_process_key(self, keyval, keycode, state);
+    edits_end(self);
+    if (!driven && (state & IBUS_RELEASE_MASK) == 0 && textvn_ibus_modifier_kind(keyval) == LC_MOD_NONE) {
+        lc_key_gate_forwarded(&self->gate, keyval, drive_now_ms());
+    }
+    return driven;
+}
+
+/* ---- E246: giữ thứ tự với phím module GTK gửi lại (lc_key_gate.h) ---- */
+
+static void gate_clear(TextVNIbusEngine *self) {
+    if (self->gate_timer) g_source_remove(self->gate_timer);
+    self->gate_timer = 0;
+    lc_key_gate_clear(&self->gate);
+}
+
+static gboolean gate_fire(gpointer data);
+
+/* Thời gian còn phải chờ. Khi ô nhập bỏ con trỏ, ibus-daemon gắn bộ gõ vào một ngữ cảnh giả và báo focus-in ngay; chữ giao lúc
+ * đó mất hẳn. Quay lại ô thật thì có thêm một focus-out của ngữ cảnh giả, nên số focus-out lẻ là đang ở ngữ cảnh giả. */
+static uint32_t gate_wait_ms(TextVNIbusEngine *self) {
+    const int focused = !self->unfocused && self->gate_outs % 2u == 0;
+    return lc_key_gate_wait_ms(&self->gate, focused, drive_now_ms());
+}
+
+static void gate_arm(TextVNIbusEngine *self) {
+    if (self->gate_timer || self->gate.count == 0) return;
+    const uint32_t ms = gate_wait_ms(self);
+    self->gate_timer = g_timeout_add(ms, gate_fire, self);
+}
+
+/* Giao lại các phím đang giữ; phím bộ gõ không nhận thì gửi cho ứng dụng (nhấn + nhả, keycode thật). `all` = 0: dừng sau một
+ * phím như vậy, phần còn lại chờ nhịp kế vì phím đó cũng đi đường gửi lại. */
+static void gate_drain(TextVNIbusEngine *self, gboolean all) {
+    IBusEngine *engine = (IBusEngine *)self;
+    lc_gate_key k;
+    while (lc_key_gate_pop(&self->gate, &k)) {
+        if (process_key_now(self, k.sym, k.code, k.state)) continue;
+        ibus_engine_forward_key_event(engine, k.sym, k.code, k.state);
+        ibus_engine_forward_key_event(engine, k.sym, k.code, k.state | IBUS_RELEASE_MASK);
+        if (!all) break;
+    }
+}
+
+static gboolean gate_fire(gpointer data) {
+    TextVNIbusEngine *self = (TextVNIbusEngine *)data;
+    self->gate_timer = 0;
+    if (gate_wait_ms(self) == 0) {
+        self->gate_outs = 0;
+        if (self->unfocused || self->secure) {
+            lc_key_gate_clear(&self->gate); /* không ô nào nhận, hoặc con trỏ đã sang ô mật khẩu */
+        } else {
+            gate_drain(self, FALSE);
+        }
+    }
+    gate_arm(self);
+    return G_SOURCE_REMOVE;
+}
+
+/* Phím này mở một từ đang soạn (chữ hiện ngay, không qua hàng đợi phím của ứng dụng). */
+static gboolean gate_opens_word(TextVNIbusEngine *self, guint keyval, guint state) {
+    if (!s_vi_enabled || self->secure || self->drive_preedit || self->emoji.active || self->assist_ui_showing) return FALSE;
+    if (state & (IBUS_CONTROL_MASK | IBUS_MOD1_MASK | IBUS_SUPER_MASK | IBUS_MOD4_MASK)) return FALSE;
+    uint32_t vk = 0, ch = 0;
+    textvn_ibus_map_key(keyval, &vk, &ch);
+    return ch > 0x20u;
+}
+
 static gboolean engine_process_key_event(IBusEngine *engine, guint keyval, guint keycode,
                                          guint state) {
     TextVNIbusEngine *self = (TextVNIbusEngine *)engine;
     if (!self->drive.session) return FALSE; /* session không dựng được ⇒ phím đi thẳng (fail-open) */
-    /* R2-165: mọi xoá/commit của phím gom thành một lô. */
-    edits_begin(self);
-    gboolean driven = drive_process_key(self, keyval, keycode, state);
-    edits_end(self);
-    return driven;
+    if ((state & IBUS_RELEASE_MASK) == 0 && textvn_ibus_modifier_kind(keyval) == LC_MOD_NONE &&
+        lc_key_gate_should_hold(&self->gate, gate_opens_word(self, keyval, state), drive_now_ms())) {
+        const lc_gate_key k = {keyval, keycode, state};
+        if (self->gate.count == 0) self->gate_outs = 0;
+        if (lc_key_gate_push(&self->gate, k)) {
+            gate_arm(self);
+            return TRUE;
+        }
+        gate_drain(self, TRUE); /* đầy: giao hết ngay, không mất phím */
+    }
+    return process_key_now(self, keyval, keycode, state);
 }
 
 /* SF-15: cache surrounding mới của client ⇒ mô hình chữ trước caret của session (lc_drive). */
