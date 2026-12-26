@@ -21,7 +21,10 @@ fn main() {
         || std::env::temp_dir().join("textvn-doc-snapshot"),
         Into::into,
     );
-    std::process::exit(win::run(&dir));
+    // E211: đối tượng Direct2D nằm trong `thread_local`. Chạy trên luồng riêng để chúng được huỷ khi luồng kết thúc;
+    // trên luồng chính, việc đó xảy ra lúc `d2d1.dll` đã dỡ và tiến trình thoát với mã 0xC000000D.
+    let code = std::thread::spawn(move || win::run(&dir)).join();
+    std::process::exit(code.unwrap_or(1));
 }
 
 #[cfg(windows)]

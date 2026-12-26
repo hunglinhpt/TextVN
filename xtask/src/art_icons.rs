@@ -410,6 +410,20 @@ fn tray_us(size: usize) -> Canvas {
     out
 }
 
+/// Cạnh (px) của biểu tượng mờ trong bảng nổi Windows: 16 DIP ở 100–300 % (`textvn_win_ui::brand`).
+const BRAND_SIZES: [usize; 7] = [16, 20, 24, 28, 32, 40, 48];
+const BRAND_FILE: &str = "adapters/windows-ui/assets/textvn_brand.rgba";
+
+/// BRAND-1: các khung `[cạnh: u8][RGBA]` cùng hình với biểu tượng V ở khay.
+fn brand_frames() -> Vec<u8> {
+    let mut out = Vec::new();
+    for s in BRAND_SIZES {
+        out.push(s as u8);
+        out.extend_from_slice(&tray_vn(s).px);
+    }
+    out
+}
+
 pub fn gen_tray_icons_cli(args: &[String]) -> Result<(), String> {
     let root = out_dir(args)?;
     let tray_dir = root.join("tray/resources");
@@ -442,6 +456,11 @@ pub fn gen_tray_icons_cli(args: &[String]) -> Result<(), String> {
     let inst = root.join("installer/windows/resources");
     std::fs::create_dir_all(&inst).map_err(|e| format!("mkdir: {e}"))?;
     std::fs::write(inst.join("textvn.ico"), &v_ico).map_err(|e| format!("ghi: {e}"))?;
+    let brand = root.join(BRAND_FILE);
+    if let Some(dir) = brand.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| format!("mkdir: {e}"))?;
+    }
+    std::fs::write(&brand, brand_frames()).map_err(|e| format!("ghi {BRAND_FILE}: {e}"))?;
     println!("gen-tray-icons: OK (tray/resources/*.ico + installer/windows/resources/textvn.ico)");
     Ok(())
 }
@@ -552,6 +571,16 @@ mod tests {
                 a > 0 && a < 255
             });
         assert!(has_aa, "góc bo tray icon phải có anti-aliasing");
+    }
+
+    /// BRAND-1: ảnh nhúng của bảng nổi luôn là bản sinh từ mã này (đổi hình mà quên sinh lại ⇒ đỏ).
+    #[test]
+    fn brand1_anh_nhung_khop_ban_sinh() {
+        let have = std::fs::read(repo_root().join(BRAND_FILE)).expect(BRAND_FILE);
+        assert!(
+            have == brand_frames(),
+            "chạy `cargo xtask gen-tray-icons --out-dir <tạm>` rồi chép {BRAND_FILE}"
+        );
     }
 
     #[test]

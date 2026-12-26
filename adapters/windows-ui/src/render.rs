@@ -72,6 +72,14 @@ pub struct TilePixels {
     data: Vec<u8>,
 }
 
+impl TilePixels {
+    /// Ảnh dựng sẵn; `None` nếu `data` không đúng `w × h × 4` byte.
+    #[must_use]
+    pub fn new(w: u32, h: u32, data: Vec<u8>) -> Option<Self> {
+        (w > 0 && data.len() == w as usize * h as usize * 4).then_some(Self { w, h, data })
+    }
+}
+
 struct Dib {
     dc: HDC,
     bmp: HBITMAP,
