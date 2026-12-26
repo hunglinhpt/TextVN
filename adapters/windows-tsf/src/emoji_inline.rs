@@ -888,8 +888,8 @@ mod tests {
         let (w3, h3) = list_size(&short);
         let (w9, h9) = list_size(&more);
         let (wl, hl) = list_size(&long);
-        assert_eq!(h3, PAD * 2 + ROW_H * 3);
-        assert_eq!(h9, PAD * 2 + ROW_H * 9);
+        assert_eq!(h3, PAD * 2 + HEAD_H + ROW_H * 3);
+        assert_eq!(h9, PAD * 2 + HEAD_H + ROW_H * 9);
         assert_eq!(w3, w9, "cùng nhãn ⇒ cùng rộng");
         assert!(wl > w3, "nhãn dài hơn ⇒ bảng rộng hơn (không cắt chữ)");
         assert_eq!(hl, h3);

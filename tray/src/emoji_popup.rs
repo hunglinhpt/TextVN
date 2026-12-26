@@ -131,13 +131,11 @@ impl TrayEmojiState {
         if (TABS_TOP..TABS_TOP + TABS_HEIGHT).contains(&y)
             && (TABS_LEFT..width - PAD_X).contains(&x)
         {
-            let tab_w = (width - PAD_X - TABS_LEFT) / CATEGORY_TABS.len() as i32;
-            if tab_w > 0 {
-                let idx = ((x - TABS_LEFT) / tab_w) as usize;
-                if idx < CATEGORY_TABS.len() {
-                    return Some(Err(idx));
-                }
-            }
+            // Chia theo tỉ lệ như lúc vẽ: làm tròn bề rộng tab trước sẽ lệch dần, tab cuối hụt mép phải.
+            let span = width - PAD_X - TABS_LEFT;
+            return Some(Err(
+                ((x - TABS_LEFT) * CATEGORY_TABS.len() as i32 / span) as usize
+            ));
         }
         let grid_bottom = GRID_TOP + rows as i32 * CELL_H;
         if (GRID_TOP..grid_bottom).contains(&y)
@@ -1550,10 +1548,14 @@ mod tests {
         ));
         // BRAND-1: biểu tượng đầu bảng không phải tab; tab cuối vẫn bấm được tới mép phải.
         assert!(st.hit_test(PAD_X + 2, TABS_TOP + 2).is_none());
-        assert!(matches!(
-            st.hit_test(BROWSER_WIDTH - PAD_X - 4, TABS_TOP + 2),
-            Some(Err(7))
-        ));
+        let tab_w = (BROWSER_WIDTH - PAD_X - TABS_LEFT) as f32 / CATEGORY_TABS.len() as f32;
+        for i in 0..CATEGORY_TABS.len() {
+            let left = TABS_LEFT as f32 + i as f32 * tab_w;
+            for x in [left.ceil() as i32, (left + tab_w).ceil() as i32 - 1] {
+                assert_eq!(st.hit_test(x, TABS_TOP + 2), Some(Err(i)), "x={x}");
+            }
+        }
+        assert!(st.hit_test(BROWSER_WIDTH - PAD_X, TABS_TOP + 2).is_none());
         // Nút tài liệu ở footer phải; ngoài footer ⇒ false.
         assert!(st.hit_doc_button(BROWSER_WIDTH - PAD_X - 10, BROWSER_HEIGHT - 4));
         assert!(!st.hit_doc_button(BROWSER_WIDTH - PAD_X - 10, 10));
