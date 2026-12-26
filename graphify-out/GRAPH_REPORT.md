@@ -1,7 +1,7 @@
 # Graph Report - TextVN  (2026-12-26)
 
 ## Corpus Check
-- 1010 files · ~1,940,664 words
+- 1010 files · ~1,940,763 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 596 file(s) not represented in the graph (top: .jsonl 254, .keys 250, (none) 17)
 - WARNING: 596 of 1668 files seen (36%) have no supported extractor and are missing from this graph entirely. It may look complete while representing only part of the codebase.
@@ -12,7 +12,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `89fba5e0`
+- Built from commit: `a8d22e7e`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 

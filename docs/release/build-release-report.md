@@ -37,6 +37,9 @@
 | E241, gõ thật trong ứng dụng Qt | Windows Server 2025, gõ dồn hai và ba tin: trước khi sửa hỏng 32/32, sau khi sửa đạt 32/32 (run 51856854893). Nay là ca bắt buộc trong ci-windows. DFMEA, DRBFM, 5 Why: `docs/release/E241-DFMEA-DRBFM.md` |
 | Giới hạn | E238: bộ gõ đứng trên 60 ms đúng lúc bấm Enter thì chữ đầu tin sau có thể nhập vào tin trước, không mất chữ. E239: lần Notepad đứng 5,1 giây chưa rõ nguyên nhân, chưa gặp lại sau hơn 1.000 ca. E241: đo bằng ứng dụng Qt 6 tối giản, chưa đo trong chính Telegram Desktop |
 | KPI | KSR 12,5 % (VI 13,8 % · EN 9,9 %) · precision 40,1 % · Trợ lý recall 98,0 %, FP 0 · mã lỗi 388 (nợ 0) · rò rỉ eval 0 · `perf/quality/0.2.126.json` (cùng corpus đánh giá với 0.2.125) |
+| Chạy thử `release.yml` (G23) | run 51862502270 trên `c056605e` xanh ở lần 2; lần 1 thiếu máy macOS arm64 của GitHub (R7) |
+| Phát hành | 2026-12-26 10:20 (giờ Hà Nội), tag `v0.2.126` ký GPG trên `c056605e`; `release-candidate` run 51884329385 xanh; 58 tệp. `SHA256SUMS.txt` và 14 chữ ký `.asc` Good, 15/15 mã kiểm khớp; chữ ký Sigstore có đủ tệp, chưa kiểm lại trên máy phát hành. `approved/v0.2.126` commit `0c0530ef`, 58/58 địa chỉ raw tải được, trùng từng byte. Homebrew tap: `sync-cask` run 51889995703 |
+| Hash ghim | `TextVN-macos-universal-v0.2.126.zip` `daac0820c30b6a1650f0d9a2bd66a3dc8aa3fe6b76f43f7ed73ce7f6b16bf361` · mã nguồn v0.2.126 `6805417670301d6557894d660e910d2c40b35feb6b82eb7ce8ed2fe5163caef1` |
 
 ## Bản 0.2.125 — Bảng Emoji mở lần đầu không còn làm ứng dụng 32-bit đứng hình (E223) · cài im lặng cho cả máy đăng ký luôn bộ gõ (E225) · bảng nổi tự trở lại khi bị thu nhỏ (E226) · bấm chuột chỗ khác khi chữ cuối còn gõ dở (E231) · gõ tiếp sát sau Enter trong ô chat (E232) (2026-12-25)
 
