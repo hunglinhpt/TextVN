@@ -278,10 +278,11 @@ impl ITfKeyEventSink_Impl for KeySink_Impl {
             );
             return Ok(eaten.into());
         }
-        // E221: Ctrl+Alt+E/M đi cùng đường với phím tới qua key sink.
+        // E221 + MATH-3: Ctrl+Alt+E/M/Space đi cùng đường với phím tới qua key sink.
         let chord = match guid {
             g if g == crate::guids::GUID_PRESERVED_EMOJI => Some(0x45),
             g if g == crate::guids::GUID_PRESERVED_MATH_MODE => Some(0x4D),
+            g if g == crate::guids::GUID_PRESERVED_MATH_PALETTE => Some(0x20),
             _ => None,
         };
         if let Some(vk) = chord {
@@ -1053,8 +1054,15 @@ fn handle_key_inner(
         _ => {}
     }
 
+    let is_math_palette = math_action.as_deref() == Some("palette");
+    let math_palette_open = shared
+        .drive
+        .try_borrow()
+        .map(|d| d.session.math_palette_open())
+        .unwrap_or(false);
+
     // Reload config xóa từ trong engine → chỉ làm ở ranh giới từ (đặt trước kiểm tra AltGr để đọc cờ mới).
-    if !shared.is_composing() {
+    if !shared.is_composing() && !math_palette_open {
         shared.sync_config();
     }
 
@@ -1063,6 +1071,7 @@ fn handle_key_inner(
     // Ngoại lệ:
     // - Ctrl+Space được giữ lại cho Text Prediction & Text Correct.
     // - AltGr (Ctrl+Alt+<phím in được>) được giữ lại khi Math & Science + AltGr bật.
+    // - Ctrl+Alt+Space (Quick Math Palette) và mọi phím khi palette đang mở đi qua session.
     let is_ctrl_space = vk == 0x20 && mods_no_caps == MOD_CTRL;
     let is_math_altgr = (mods_no_caps == (MOD_CTRL | MOD_ALT)
         || mods_no_caps == (MOD_CTRL | MOD_ALT | MOD_SHIFT))
@@ -1071,9 +1080,13 @@ fn handle_key_inner(
             .try_borrow()
             .map(|t| t.math_enabled() && t.math_altgr_enabled())
             .unwrap_or(false);
-    if (mods & (MOD_CTRL | MOD_ALT | MOD_SUPER) != 0 && !is_ctrl_space && !is_math_altgr)
-        || vk == vkc::PACKET
-        || vk == vkc::PROCESSKEY
+    if !math_palette_open
+        && ((mods & (MOD_CTRL | MOD_ALT | MOD_SUPER) != 0
+            && !is_ctrl_space
+            && !is_math_altgr
+            && !is_math_palette)
+            || vk == vkc::PACKET
+            || vk == vkc::PROCESSKEY)
     {
         shared.dead_key_armed.set(false);
         end_composition(shared, ctx);
@@ -1081,7 +1094,7 @@ fn handle_key_inner(
         return false;
     }
 
-    if shared.engine_mode().is_none() {
+    if !is_math_palette && !math_palette_open && shared.engine_mode().is_none() {
         shared.dead_key_armed.set(false);
         end_composition(shared, ctx);
         shared.reset_engine();

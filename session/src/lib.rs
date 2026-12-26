@@ -50,6 +50,7 @@ pub mod hook_rules;
 pub mod idle;
 pub mod imk;
 pub mod imk_host;
+pub mod math_palette;
 pub mod pipeline;
 pub mod reset;
 pub mod toggle;
@@ -982,6 +983,12 @@ impl Session {
         self.host
             .as_deref()
             .and_then(|h| h.math_hotkey_action(vk, mods))
+    }
+
+    /// MATH-3: Quick Math Symbol Palette (`Ctrl+Alt+Space`) đang mở trong session.
+    #[must_use]
+    pub fn math_palette_open(&self) -> bool {
+        self.host.as_deref().is_some_and(|h| h.math_palette_open())
     }
 
     /// E229: adapter báo bảng emoji `:` không còn trên màn hình ⇒ phím kế đi như khi không có bảng. Gõ tiếp chữ sau

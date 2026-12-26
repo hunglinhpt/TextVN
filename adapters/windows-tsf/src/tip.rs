@@ -78,9 +78,9 @@ const fn left_alt_chord(vk: u32, ctrl: u32) -> TF_PRESERVEDKEY {
     }
 }
 
-/// E221: phím tắt Ctrl+Alt của TextVN (cùng `OnPreservedKey` với Alt+1..3).
+/// E221 + MATH-3: phím tắt Ctrl+Alt của TextVN (cùng `OnPreservedKey` với Alt+1..3).
 #[cfg(windows)]
-const CTRL_ALT_KEYS: [(GUID, TF_PRESERVEDKEY, &str); 4] = [
+const CTRL_ALT_KEYS: [(GUID, TF_PRESERVEDKEY, &str); 6] = [
     (
         crate::guids::GUID_PRESERVED_EMOJI,
         left_alt_chord(0x45, TF_MOD_LCONTROL),
@@ -100,6 +100,16 @@ const CTRL_ALT_KEYS: [(GUID, TF_PRESERVEDKEY, &str); 4] = [
         crate::guids::GUID_PRESERVED_MATH_MODE,
         left_alt_chord(0x4D, TF_MOD_RCONTROL),
         "TextVN Math Mode",
+    ),
+    (
+        crate::guids::GUID_PRESERVED_MATH_PALETTE,
+        left_alt_chord(0x20, TF_MOD_LCONTROL),
+        "TextVN Math Palette",
+    ),
+    (
+        crate::guids::GUID_PRESERVED_MATH_PALETTE,
+        left_alt_chord(0x20, TF_MOD_RCONTROL),
+        "TextVN Math Palette",
     ),
 ];
 

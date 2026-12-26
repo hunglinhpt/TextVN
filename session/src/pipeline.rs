@@ -51,6 +51,8 @@ pub struct EngineHost {
     assist_on: bool,
     /// EMOJI-6a (P0-11): máy trạng thái bảng gợi ý emoji inline khi gõ `:`.
     inline: crate::emoji::InlineEmoji,
+    /// MATH-3 (G22): máy trạng thái Quick Math Symbol Palette (`Ctrl+Alt+Space`).
+    math_palette: crate::math_palette::MathPalette,
     /// E173: adapter có hỗ trợ popup emoji inline hay không (`false` trên wlroots — tránh nuốt phím).
     inline_emoji_supported: bool,
     /// Chữ ký lần Show cuối (toàn bộ danh sách glyph + selected — tránh phát lại khi không đổi).
@@ -171,6 +173,7 @@ impl EngineHost {
             assist: None,
             assist_on: true,
             inline: crate::emoji::InlineEmoji::new(true),
+            math_palette: crate::math_palette::MathPalette::default(),
             inline_emoji_supported: true,
             last_inline_sig: None,
             assist_dict: None,
@@ -204,6 +207,67 @@ impl EngineHost {
         self.inline.visible()
     }
 
+    /// MATH-3: Quick Math Symbol Palette (`Ctrl+Alt+Space`) đang mở.
+    #[must_use]
+    pub fn math_palette_open(&self) -> bool {
+        self.math_palette.is_active()
+    }
+
+    fn emit_math_palette_ui(&mut self, out: &mut Commands) {
+        use crate::SessionCommand as C;
+        let preedit = self.math_palette.preedit_text(self.inline_emoji_supported);
+        let cursor = u16::try_from(preedit.encode_utf16().count()).unwrap_or(u16::MAX);
+        out.push_preedit_str(&preedit, cursor);
+        if self.inline_emoji_supported {
+            let items = self.math_palette.items();
+            if items.is_empty() {
+                self.hide_inline(out);
+            } else {
+                let selected = self.math_palette.selected() as u8;
+                self.last_inline_sig = None;
+                out.push(C::EmojiInlineShow { items, selected });
+            }
+        }
+    }
+
+    fn close_math_palette(&mut self, out: &mut Commands) {
+        use crate::SessionCommand as C;
+        self.math_palette.close();
+        self.last_preedit.clear();
+        self.composer.cancel();
+        if let Some(imk) = self.imk.as_mut() {
+            imk.clear_marked();
+        }
+        if self.inline_emoji_supported {
+            self.hide_inline(out);
+        }
+        out.push(C::RetractPreedit);
+    }
+
+    fn commit_math_palette_entry(
+        &mut self,
+        entry: &'static textvn_math::lexicon::MathEntry,
+        query_chars: usize,
+        out: &mut Commands,
+    ) {
+        let mode = self.engine.effective_math_mode();
+        let text = crate::math_palette::MathPalette::render_entry(entry, mode);
+        // G19 (Dream RSI): ghi nhận lượt chọn palette vào bộ đếm accepts + chars_saved.
+        self.engine.math_palette_record_accept(text, query_chars);
+        self.last_preedit.clear();
+        self.composer.cancel();
+        if let Some(imk) = self.imk.as_mut() {
+            imk.clear_marked();
+        }
+        self.surrounding = None;
+        if self.inline_emoji_supported {
+            self.hide_inline(out);
+        }
+        // R2-167: Commit phải đứng TRƯỚC khi ẩn preedit.
+        out.push_commit_str(text);
+        out.push_preedit_hide();
+    }
+
     /// E229: bảng `:` đã mất khỏi màn hình.
     pub fn inline_lost(&mut self) {
         self.inline.force_hide();
@@ -220,6 +284,14 @@ impl EngineHost {
     /// `EmojiInlineHide` — trước QA-106 chỉ đổi trạng thái mà không báo adapter nên bảng treo
     /// trên màn hình sau khi chọn. Không có bảng inline ⇒ đường accept chuẩn (emoticon/picker).
     pub fn emoji_accept_event(&mut self, idx: u32, now_ms: u64, out: &mut Commands) {
+        if self.math_palette.is_active() {
+            self.set_now_ms(now_ms);
+            if let Some((entry, query_chars)) = self.math_palette.accept_index(idx as usize, now_ms)
+            {
+                self.commit_math_palette_entry(entry, query_chars, out);
+            }
+            return;
+        }
         if self.inline.visible() {
             // Biên: chỉ số ngoài bảng (click lệch / bảng vừa đổi) ⇒ không làm gì, bảng giữ nguyên.
             if idx as usize >= self.inline.items().len() {
@@ -246,7 +318,7 @@ impl EngineHost {
     /// Không phát lại nếu chữ ký (số mục, selected, glyph đầu) y hệt lần trước.
     pub fn refresh_inline(&mut self, out: &mut Commands) {
         use crate::SessionCommand as C;
-        if !self.inline_emoji_supported {
+        if !self.inline_emoji_supported || self.math_palette.is_active() {
             return;
         }
         let picker = self.engine.picker_query_range();
@@ -834,8 +906,11 @@ impl EngineHost {
             self.apply_pending_fix(now_ms, out);
             return;
         }
-        // Đang chọn emoji inline (`:tên`) ⇒ không chồng bảng Trợ lý lên bảng đó.
-        if id != crate::assist::TIMER_IDLE || !self.assist_display_active() || self.inline.visible()
+        // Đang chọn emoji inline (`:tên`) hoặc Quick Math Palette ⇒ không chồng bảng Trợ lý lên.
+        if id != crate::assist::TIMER_IDLE
+            || !self.assist_display_active()
+            || self.inline.visible()
+            || self.math_palette.is_active()
         {
             return;
         }
@@ -1269,17 +1344,35 @@ impl EngineHost {
         match_math_hotkey(&self.engine.options().math.hotkeys, vk_, mods)
     }
 
-    /// MATH-2: xử lý tổ hợp phím tắt Math (`toggle_sticky`/`toggle_math`, `cycle_mode`) ngay trong
-    /// session cho mọi nền tảng (Windows, macOS IMK, Linux IBus/Fcitx5/Wayland): chốt từ đang soạn,
-    /// cập nhật tuỳ chọn tại chỗ để hiệu lực tức thì (kể cả Linux không có tray), đồng thời phát
-    /// `SessionCommand::Ipc` để tray/menu bar lưu `config.v1.json` và đồng bộ mọi tiến trình khác.
+    /// MATH-2 + MATH-3: xử lý tổ hợp phím tắt Math (`toggle_sticky`/`toggle_math`, `cycle_mode`,
+    /// `palette`) ngay trong session cho mọi nền tảng (Windows, macOS IMK, Linux IBus/Fcitx5/Wayland):
+    /// chốt từ đang soạn, cập nhật tuỳ chọn tại chỗ để hiệu lực tức thì (kể cả Linux không có tray),
+    /// đồng thời phát `SessionCommand::Ipc` để tray/menu bar lưu `config.v1.json` và đồng bộ.
     fn try_math_hotkey(&mut self, vk_: u32, mods: u32, out: &mut Commands) -> bool {
         use crate::SessionCommand as C;
         let action = match self.math_hotkey_action(vk_, mods) {
             Some("toggle_sticky" | "toggle_math") => 1u8,
             Some("cycle_mode") => 2u8,
+            Some("palette") => 3u8,
             _ => return false,
         };
+        if action == 3 {
+            let m = &self.engine.options().math;
+            if !(m.enabled || m.palette_enabled) {
+                return false;
+            }
+            if self.math_palette.is_active() {
+                self.close_math_palette(out);
+            } else {
+                let max_results = m.palette_max_results;
+                self.reset(false, out);
+                self.hide_assist(out);
+                self.math_palette.open(max_results, self.now_ms);
+                self.emit_math_palette_ui(out);
+            }
+            out.push(C::EatKey);
+            return true;
+        }
         self.reset(false, out);
         let mut opts = self.engine.options().clone();
         match action {
@@ -1333,6 +1426,39 @@ impl EngineHost {
         }
         if self.try_math_hotkey(vk_, mods, out) {
             return;
+        }
+        // MATH-3: Quick Math Symbol Palette đang mở ⇒ mọi phím lọc/điều hướng/chọn/đóng xử lý một nguồn.
+        if self.math_palette.is_active() {
+            if is_modifier_vk(vk_) {
+                out.push(C::ForwardKey);
+                return;
+            }
+            let max_results = self.engine.options().math.palette_max_results;
+            match self
+                .math_palette
+                .on_key(vk_, ch, mods & !MOD_INJECTED, max_results, self.now_ms)
+            {
+                crate::math_palette::MathPaletteAction::Update => {
+                    self.emit_math_palette_ui(out);
+                    out.push(C::EatKey);
+                    return;
+                }
+                crate::math_palette::MathPaletteAction::Close => {
+                    self.close_math_palette(out);
+                    out.push(C::EatKey);
+                    return;
+                }
+                crate::math_palette::MathPaletteAction::Accept { entry, query_chars } => {
+                    self.commit_math_palette_entry(entry, query_chars, out);
+                    out.push(C::EatKey);
+                    return;
+                }
+                crate::math_palette::MathPaletteAction::CloseAndForward => {
+                    self.close_math_palette(out);
+                    out.push(C::ForwardKey);
+                    return;
+                }
+            }
         }
         if self.assist_key_before_engine(vk_, ch, mods, out) {
             return;
@@ -1477,6 +1603,10 @@ impl EngineHost {
     /// Đóng composition nguyên văn (mất focus, `:reset`) rồi reset engine; `line_start` = giữ mốc đầu
     /// dòng (R2-171).
     pub fn reset(&mut self, line_start: bool, out: &mut Commands) {
+        // MATH-3: mất focus / reset khi Quick Math Palette đang mở ⇒ thu hồi preedit tìm kiếm, không chốt chữ tạm.
+        if self.math_palette.is_active() {
+            self.close_math_palette(out);
+        }
         // REVIEW-6bcd CHAN-4: focus out / reset phải ẩn bảng inline QUA session (adapter chỉ vẽ theo
         // lệnh Hide) — nếu không, phím ↑↓/Enter/Esc vẫn bị nuốt trong khi bảng đã mất.
         if self.inline.visible() {

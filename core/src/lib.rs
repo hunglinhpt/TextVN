@@ -286,6 +286,21 @@ impl Engine {
         self.dream_rsi.chars_saved = self.dream_rsi.chars_saved.saturating_add(saved);
     }
 
+    /// MATH-3: chế độ đầu ra Math hiện hành sau khi phân giải `AutoByApp`.
+    #[must_use]
+    pub fn effective_math_mode(&self) -> MathOutputMode {
+        self.math_effective_mode()
+    }
+
+    /// MATH-3 (G19 Dream RSI): ghi nhận lượt chọn ký hiệu/công thức từ Quick Math Palette
+    /// (`Ctrl+Alt+Space`). Chỉ cập nhật `accepts` và `chars_saved` (ít nhất 1 cho ký hiệu không có
+    /// trên bàn phím vật lý); không đụng `keys_typed` (G19b). G8: chỉ bộ đếm số, không log text.
+    pub fn math_palette_record_accept(&mut self, output: &str, query_chars: usize) {
+        let saved = output.chars().count().saturating_sub(query_chars).max(1) as u64;
+        self.dream_rsi.accepts = self.dream_rsi.accepts.saturating_add(1);
+        self.dream_rsi.chars_saved = self.dream_rsi.chars_saved.saturating_add(saved);
+    }
+
     /// MathAction → Outcome: commit tail (glyph+unicode), RSI, con trỏ trái.
     fn math_outcome(&mut self, action: MathActionKind, boundary: Option<char>) -> Option<Outcome> {
         match action {

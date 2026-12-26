@@ -417,6 +417,14 @@ final class SessionCutoverTests: XCTestCase {
         let cycleCmds = drv.key(down: true, vk: 0x4D, ch: 0, mods: FFI.modCtrl | FFI.modAlt, nowMs: 160) ?? []
         XCTAssertTrue(cycleCmds.contains { $0.kind == UInt32(IME_SCMD_EAT_KEY) })
         XCTAssertTrue(cycleCmds.contains { $0.kind == UInt32(IME_SCMD_IPC) && IpcMessage.decode(Data($0.text.utf8)) == .cycleMathMode })
+
+        // MATH-3: Ctrl+Alt+Space mở Quick Math Palette -> hiện popup inline + preedit -> Enter chèn ký hiệu
+        let openPal = drv.key(down: true, vk: 0x20, ch: 0x20, mods: FFI.modCtrl | FFI.modAlt, nowMs: 200) ?? []
+        XCTAssertTrue(openPal.contains { $0.kind == UInt32(IME_SCMD_EAT_KEY) })
+        XCTAssertTrue(openPal.contains { $0.kind == UInt32(IME_SCMD_EMOJI_INLINE_SHOW) })
+        let pickPal = drv.key(down: true, vk: 0x0D, ch: 0, mods: 0, nowMs: 220) ?? []
+        XCTAssertTrue(pickPal.contains { $0.kind == UInt32(IME_SCMD_COMMIT) && !$0.text.isEmpty })
+        XCTAssertTrue(pickPal.contains { $0.kind == UInt32(IME_SCMD_EMOJI_INLINE_HIDE) })
     }
 
     /// Controller tạo mặc định DO SESSION điều khiển và gõ ra y hệt session thuần trên corpus.
