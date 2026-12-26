@@ -1,0 +1,79 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# pkg-scripts/preinstall — UPG-03 (E243): gỡ bản TextVN cũ ở phạm vi KHÁC trước khi chép bản mới.
+#
+# Bản cùng chỗ do Installer tự thay. Bản ở chỗ khác (cài cho riêng một tài khoản so với cài cho
+# cả máy) có cùng bundle id, nên để lại thì macOS có thể vẫn chạy bản cũ.
+#
+# Nguyên tắc:
+#   - Chỉ xoá TextVN.app, TextVN-IM.app và biên nhận cài đặt. Cấu hình, gõ tắt, dữ liệu đã học ở
+#     ~/Library/Application Support/TextVN không bị đụng tới.
+#   - Việc trong HOME của ai chạy bằng quyền của người đó, không phải root.
+#   - Không chặn cài đặt: lỗi ở đây chỉ được ghi lại (exit khác 0 = Installer huỷ).
+set -u
+
+PKG_ID="vn.textvn.pkg"
+SYS_IM="/Library/Input Methods/TextVN-IM.app"
+SYS_APP="/Applications/TextVN.app"
+LSREGISTER="/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
+
+say() { echo "[TextVN preinstall] $*"; }
+present() { [ -e "$1" ] || [ -L "$1" ]; }
+
+# Mục tự khởi động trỏ vào app ở chỗ cũ → trỏ sang app mới, giữ nguyên lựa chọn của người dùng.
+# <home> <app cũ> <app mới> <lệnh chạy dưới quyền chủ HOME...>
+retarget_agent() {
+    local plist="$1/Library/LaunchAgents/vn.textvn.app.plist" old="$2" new="$3" cur
+    shift 3
+    [ -f "$plist" ] || return 0
+    cur="$("$@" /usr/libexec/PlistBuddy -c 'Print :ProgramArguments:0' "$plist" 2>/dev/null)" || return 0
+    case "$cur" in
+        "$old"/*) "$@" /usr/libexec/PlistBuddy -c "Set :ProgramArguments:0 $new/${cur#"$old"/}" "$plist" &&
+            say "mục tự khởi động đã trỏ sang $new" ;;
+    esac
+    return 0
+}
+
+if [ "$(id -u)" -eq 0 ]; then
+    # Cài cho cả máy: gỡ bản riêng của từng tài khoản trên máy.
+    for home in /Users/*; do
+        [ -d "$home" ] && [ ! -L "$home" ] || continue
+        im="$home/Library/Input Methods/TextVN-IM.app"
+        app="$home/Applications/TextVN.app"
+        present "$im" || present "$app" || continue
+        owner="$(stat -f%Su "$home" 2>/dev/null)"
+        [ -n "$owner" ] && [ "$owner" != root ] || continue
+        say "gỡ bản cũ của tài khoản $owner"
+        retarget_agent "$home" "$app" "$SYS_APP" sudo -n -u "$owner"
+        for bundle in "$im" "$app"; do
+            present "$bundle" || continue
+            [ ! -x "$LSREGISTER" ] || sudo -n -u "$owner" "$LSREGISTER" -u "$bundle" >/dev/null 2>&1
+            sudo -n -u "$owner" /bin/rm -rf "$bundle" || say "chưa xoá được: $bundle"
+        done
+        sudo -n -u "$owner" /usr/sbin/pkgutil --volume "$home" --forget "$PKG_ID" >/dev/null 2>&1
+    done
+    exit 0
+fi
+
+# Cài cho riêng tài khoản này: bản cả máy cần quyền quản trị để gỡ.
+present "$SYS_IM" || present "$SYS_APP" || exit 0
+[ -n "${HOME:-}" ] || exit 0
+say "máy có bản cũ cài cho mọi người dùng"
+for bundle in "$SYS_IM" "$SYS_APP"; do
+    # Bản do chính tài khoản này chép vào thì xoá được ngay.
+    present "$bundle" && [ -O "$bundle" ] && /bin/rm -rf "$bundle" 2>/dev/null
+done
+if { present "$SYS_IM" || present "$SYS_APP"; } && [ -z "${COMMAND_LINE_INSTALL:-}" ]; then
+    # Cài bằng cửa sổ Installer: macOS hỏi mật khẩu quản trị một lần. Lệnh cố định, không ghép biến.
+    /usr/bin/osascript >/dev/null 2>&1 <<'OSA'
+do shell script "/bin/rm -rf '/Library/Input Methods/TextVN-IM.app' '/Applications/TextVN.app'; /usr/sbin/pkgutil --forget vn.textvn.pkg; true" with prompt "TextVN cần gỡ bản cũ đã cài cho mọi người dùng trên máy này để bản mới chạy đúng." with administrator privileges
+OSA
+fi
+if present "$SYS_IM" || present "$SYS_APP"; then
+    say "CHƯA gỡ được bản cũ (cần quyền quản trị). Gỡ bằng menu TextVN → Gỡ cài đặt, hoặc cài lại cho cả máy: sudo installer -pkg <tệp.pkg> -target /"
+else
+    retarget_agent "$HOME" "$SYS_APP" "$HOME/Applications/TextVN.app" env
+    say "đã gỡ bản cũ của cả máy"
+fi
+exit 0

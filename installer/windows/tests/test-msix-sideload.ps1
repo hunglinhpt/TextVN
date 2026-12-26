@@ -12,9 +12,12 @@
 #   4. HKCU Run 'TextVN' tro vao thu muc do (guard chay moi lan dang nhap);
 #   5. Remove-AppxPackage roi chay '<dir>\TextVN.exe --msix-guard' (nhu luc dang nhap):
 #      dang ky TIP va Run value bi don sach.
+# UPG-04 (E244): ban per-user cai bang Setup con tren may thi ban Store phai go no o lan mo dau;
+# co -Setup: cai lai goi Store roi chay Setup -> goi Store phai bi go, cau hinh con nguyen.
 # Can quyen admin (cai cert vao LocalMachine\TrustedPeople). ASCII-only (G7).
 param(
-    [Parameter(Mandatory = $true)][string]$Msix
+    [Parameter(Mandatory = $true)][string]$Msix,
+    [string]$Setup = ''
 )
 $ErrorActionPreference = 'Stop'
 $clsid = '{6F2B9C31-8E47-4D2A-9C84-1D5A3E70F9B8}'
@@ -78,6 +81,20 @@ if ($LASTEXITCODE -ne 0) { throw "signtool sign failed ($LASTEXITCODE)" }
 
 $pfn = $null
 $dir = $null
+$arpUser = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{9C5E4A7D-092E-4D23-9F93-87B75F3FA7B3}_is1'
+$fakeUnins = Join-Path $work 'unins000.exe'
+Add-Type -OutputAssembly $fakeUnins -OutputType ConsoleApplication -TypeDefinition @'
+public static class FakeUninstaller {
+    public static void Main(string[] args) {
+        System.IO.File.WriteAllText(System.Reflection.Assembly.GetExecutingAssembly().Location + ".args", string.Join(" ", args));
+        Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(
+            @"Software\Microsoft\Windows\CurrentVersion\Uninstall\{9C5E4A7D-092E-4D23-9F93-87B75F3FA7B3}_is1", false);
+    }
+}
+'@
+if (Test-Path $arpUser) { throw 'per-user TextVN Setup entry already present before the MSIX test' }
+New-Item -Path $arpUser -Force | Out-Null
+Set-ItemProperty -Path $arpUser -Name 'UninstallString' -Value ('"' + $fakeUnins + '"')
 try {
     Add-AppxPackage -Path $pkg
     $installed = Get-AppxPackage -Name $identityName
@@ -117,6 +134,10 @@ try {
         if ($procOk) { Pass 'tray TextVN chay tu thu muc da stage (ngoai container)' }
         else { Fail 'khong thay tien trinh TextVN chay tu thu muc da stage' }
 
+        if (Test-Path $arpUser) { Fail 'UPG-04: ban Store khong go ban per-user cai bang Setup' }
+        elseif ((Get-Content -LiteralPath "$fakeUnins.args" -Raw) -notmatch '/VERYSILENT') { Fail 'UPG-04: bo go per-user khong duoc goi im lang' }
+        else { Pass 'UPG-04: ban Store da go ban per-user cai bang Setup' }
+
         $run = (Get-ItemProperty -Path $runKey -Name 'TextVN' -ErrorAction SilentlyContinue).TextVN
         if ($run -and $run.Contains($dir)) { Pass "HKCU Run TextVN = $run" }
         else { Fail "HKCU Run TextVN khong tro vao ban Store: '$run'" }
@@ -140,7 +161,42 @@ try {
         if (Test-Path -LiteralPath $stageJson) { Fail 'guard sau khi go goi: stage.json van con (cai lai se tat tu khoi dong)' }
         else { Pass 'guard sau khi go goi: stage.json da xoa' }
     }
+
+    # UPG-04: ban Store dang dung, nguoi dung cai ban Setup moi.
+    if ($Setup -and $dir) {
+        Add-AppxPackage -Path $pkg
+        $installed = Get-AppxPackage -Name $identityName
+        Start-Process -FilePath 'explorer.exe' -ArgumentList "shell:AppsFolder\$pfn!TextVN"
+        $ready = WaitFor {
+            $v = (Get-ItemProperty -Path $inproc -ErrorAction SilentlyContinue).'(default)'
+            (Test-Path -LiteralPath $stageJson) -and $v -and $v.StartsWith($dir, [System.StringComparison]::OrdinalIgnoreCase)
+        } 120
+        if (-not $ready) { Fail 'UPG-04: cai lai goi Store nhung khong thay dang ky' }
+        $keep = Join-Path $env:APPDATA 'TextVN\zz-upg04-keep.txt'
+        Set-Content -LiteralPath $keep -Value 'giu' -Encoding ascii
+        $log = Join-Path $work 'setup.log'
+        $p = Start-Process -FilePath (Resolve-Path -LiteralPath $Setup).Path -ArgumentList @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/ALLUSERS', "/LOG=$log") -Wait -PassThru
+        if ($p.ExitCode -ne 0) { Fail "UPG-04: Setup exit $($p.ExitCode) khi co ban Store" }
+        Select-String -LiteralPath $log -Pattern 'UPG-04' | ForEach-Object { Write-Host $_.Line }
+        if (Get-AppxPackage -Name $identityName) { Fail 'UPG-04: goi Store van con sau khi cai Setup' }
+        else { $installed = $null; Pass 'UPG-04: Setup da go goi Store' }
+        if (Test-Path -LiteralPath $stageJson) { Fail 'UPG-04: stage.json van con' }
+        $v = (Get-ItemProperty -Path $inproc -ErrorAction SilentlyContinue).'(default)'
+        if ($v -and $v.Contains('TextVN-Store')) { Fail "UPG-04: TIP van tro vao ban Store: $v" }
+        $run = (Get-ItemProperty -Path $runKey -Name 'TextVN' -ErrorAction SilentlyContinue).TextVN
+        if ($run -and $run.Contains('TextVN-Store')) { Fail "UPG-04: Run van tro vao ban Store: $run" }
+        if (Get-Process -Name TextVN -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.Contains('TextVN-Store') }) { Fail 'UPG-04: khay ban Store van chay' }
+        if (-not (Test-Path -LiteralPath $keep)) { Fail 'UPG-04: mat du lieu nguoi dung' }
+        if (-not (Test-Path -LiteralPath (Join-Path $env:ProgramFiles 'TextVN\TextVN.exe'))) { Fail 'UPG-04: ban moi khong co mat' }
+        Remove-Item -LiteralPath $keep -Force -ErrorAction SilentlyContinue
+        $unins = Join-Path $env:ProgramFiles 'TextVN\unins000.exe'
+        if (Test-Path -LiteralPath $unins) {
+            Start-Process -FilePath $unins -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait
+            [void](WaitFor { -not (Test-Path -LiteralPath $unins) } 30)
+        }
+    }
 } finally {
+    Remove-Item -Path $arpUser -Recurse -Force -ErrorAction SilentlyContinue
     if ($dir -and (Test-Path -LiteralPath (Join-Path $dir 'TextVN.exe'))) {
         & (Join-Path $dir 'TextVN.exe') --stop *> $null
     }

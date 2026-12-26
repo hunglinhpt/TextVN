@@ -17,6 +17,7 @@ echo "[TextVN postinstall] đăng ký bundle với LaunchServices…"
 # Xác định "ngôi nhà" đích: khi Installer chạy dưới root (scope system) thì $HOME=/var/root,
 # nên lấy user đang đăng nhập console.
 TARGET_HOME="${HOME:-}"
+CONSOLE_USER=""
 if [ "$(id -u)" -eq 0 ]; then
     CONSOLE_USER="$(stat -f%Su /dev/console 2>/dev/null || true)"
     if [ -n "$CONSOLE_USER" ] && [ "$CONSOLE_USER" != "root" ]; then
@@ -24,10 +25,14 @@ if [ "$(id -u)" -eq 0 ]; then
     fi
 fi
 
-IM_BUNDLE="$TARGET_HOME/Library/Input Methods/TextVN-IM.app"
-if [ ! -d "$IM_BUNDLE" ]; then
-    # scope system → bundle nằm ở /Library; scope per-user → trong ~.
+# UPG-03: đăng ký đúng bản VỪA cài theo phạm vi cài, không đoán theo tệp đang có (bản cũ còn sót
+# trong HOME từng được đăng ký thay cho bản mới).
+if [ "$(id -u)" -eq 0 ]; then
     IM_BUNDLE="/Library/Input Methods/TextVN-IM.app"
+    APP_BUNDLE="/Applications/TextVN.app"
+else
+    IM_BUNDLE="$TARGET_HOME/Library/Input Methods/TextVN-IM.app"
+    APP_BUNDLE="$TARGET_HOME/Applications/TextVN.app"
 fi
 
 LSREGISTER="/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
@@ -36,10 +41,6 @@ if [ -x "$LSREGISTER" ] && [ -d "$IM_BUNDLE" ]; then
     echo "[TextVN postinstall] đã đăng ký: $IM_BUNDLE"
 fi
 
-APP_BUNDLE="$TARGET_HOME/Applications/TextVN.app"
-if [ ! -d "$APP_BUNDLE" ]; then
-    APP_BUNDLE="/Applications/TextVN.app"
-fi
 if [ -x "$LSREGISTER" ] && [ -d "$APP_BUNDLE" ]; then
     "$LSREGISTER" -f "$APP_BUNDLE" || true
     echo "[TextVN postinstall] đã đăng ký: $APP_BUNDLE"
@@ -50,6 +51,22 @@ PBS="/System/Library/CoreServices/pbs"
 if [ -x "$PBS" ]; then
     "$PBS" -flush || true
     "$PBS" -update || true
+fi
+
+# UPG-03: tiến trình của bản cũ còn chạy thì vẫn là mã cũ. Dừng chúng: macOS tự mở lại bộ gõ khi
+# gõ phím kế tiếp; app trên thanh menu chỉ mở lại nếu trước đó đang chạy.
+RUN_USER="$(id -un)"
+[ "$(id -u)" -ne 0 ] || RUN_USER="$CONSOLE_USER"
+if [ -n "$RUN_USER" ] && [ "$RUN_USER" != root ]; then
+    /usr/bin/pkill -x -u "$RUN_USER" TextVN-IM || true
+    if /usr/bin/pkill -x -u "$RUN_USER" TextVN; then
+        sleep 1
+        if [ "$(id -u)" -eq 0 ]; then
+            /bin/launchctl asuser "$(id -u "$RUN_USER")" sudo -n -u "$RUN_USER" /usr/bin/open -g "$APP_BUNDLE" || true
+        else
+            /usr/bin/open -g "$APP_BUNDLE" || true
+        fi
+    fi
 fi
 
 echo ""

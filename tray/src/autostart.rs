@@ -341,16 +341,27 @@ pub fn machine_autostart_command() -> Option<String> {
 
 #[cfg(windows)]
 fn read_run_value(root: HKEY, access: REG_SAM_FLAGS) -> Option<String> {
+    read_reg_string(root, access, RUN_KEY_PATH, APP_RUN_VALUE_NAME)
+}
+
+/// Đọc một value chuỗi dưới HKCU của tài khoản hiện tại; `None` khi không có.
+#[cfg(windows)]
+pub(crate) fn read_hkcu_string(subkey: &str, value: &str) -> Option<String> {
+    read_reg_string(HKEY_CURRENT_USER, KEY_READ, subkey, value)
+}
+
+#[cfg(windows)]
+fn read_reg_string(root: HKEY, access: REG_SAM_FLAGS, subkey: &str, value: &str) -> Option<String> {
     // SAFETY: buffer đủ `len` byte do chính RegQueryValueExW báo; key được đóng mọi nhánh.
     unsafe {
         let mut hkey = HKEY::default();
-        let subkey_wide = to_wide(RUN_KEY_PATH);
+        let subkey_wide = to_wide(subkey);
         if RegOpenKeyExW(root, PCWSTR(subkey_wide.as_ptr()), None, access, &mut hkey)
             != ERROR_SUCCESS
         {
             return None;
         }
-        let name = to_wide(APP_RUN_VALUE_NAME);
+        let name = to_wide(value);
         let mut len = 0u32;
         let mut buf: Vec<u16> = Vec::new();
         let mut ok = RegQueryValueExW(

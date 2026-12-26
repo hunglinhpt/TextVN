@@ -8,7 +8,8 @@
 # Tuỳ chọn: --prefix DIR, --no-restart (không khởi động lại IBus/Fcitx5),
 #           --no-activate (không tự thêm TextVN vào danh sách bộ gõ),
 #           --install-deps (tự động cài gói IBus/Fcitx5/GTK còn thiếu),
-#           --no-install-deps (chỉ kiểm tra, không gọi trình quản lý gói).
+#           --no-install-deps (chỉ kiểm tra, không cài gói phụ thuộc),
+#           --keep-old (không gỡ bản TextVN cũ cài ở chỗ khác trên máy).
 # Mọi file đã cài được ghi vào <prefix>/share/textvn/install-manifest.txt để
 # uninstall.sh gỡ đúng và đủ.
 
@@ -30,9 +31,10 @@ PREFIX=""
 RESTART=1
 ACTIVATE=1
 DEP_MODE=ask
+KEEP_OLD=0
 
 usage() {
-    sed -n '3,14p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+    sed -n '3,15p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
     exit "${1:-0}"
 }
 
@@ -45,14 +47,18 @@ while [[ $# -gt 0 ]]; do
         --no-activate) ACTIVATE=0 ;;
         --install-deps) DEP_MODE=auto ;;
         --no-install-deps) DEP_MODE=check ;;
+        --keep-old) KEEP_OLD=1 ;;
         -h|--help) usage 0 ;;
         *) tv_err "Tuỳ chọn không hợp lệ: $1"; usage 1 ;;
     esac
     shift
 done
 
+# UPG-01: chỉ thay bản cũ khi cài vào chỗ mặc định; --prefix là bản tách riêng có chủ ý.
+REPLACE_OLD=0
 if [[ -z "$PREFIX" ]]; then
-    if [[ "$MODE" == system ]]; then PREFIX=/usr; else PREFIX="$HOME/.local"; fi
+    if [[ "$MODE" == system ]]; then PREFIX="$(tv_system_prefix)"; else PREFIX="$HOME/.local"; fi
+    [[ "$KEEP_OLD" == 1 ]] || REPLACE_OLD=1
 fi
 [[ "$PREFIX" == / ]] || PREFIX="${PREFIX%/}"
 if [[ "$MODE" == system && $EUID -ne 0 ]]; then
@@ -62,6 +68,13 @@ fi
 
 tv_diag_log INFO INSTALL_START "mode=$MODE dep_mode=$DEP_MODE"
 tv_ensure_linux_deps "$PKG_DIR" "$DEP_MODE" || exit 1
+
+# Cài đè /usr khi gói của distro còn đó sẽ ghi lên tệp của trình quản lý gói: gỡ gói trước,
+# không gỡ được thì dừng khi chưa chép gì.
+if [[ "$REPLACE_OLD" == 1 && "$MODE" == system ]] && ! tv_remove_distro_package; then
+    tv_err "[E_OLD_PACKAGE] Dừng cài: gói TextVN cũ vẫn còn nên hai bản sẽ ghi đè tệp của nhau."
+    exit 1
+fi
 
 BIN="$PREFIX/bin"
 LIBDIR="$PREFIX/lib/textvn"
@@ -282,6 +295,18 @@ if [[ -n "$OLD_MANIFEST" ]]; then
     OLD_MANIFEST=""
 fi
 trap - EXIT
+
+# UPG-01: bản mới đã nằm đủ trên đĩa → giờ mới gỡ bản cũ ở phạm vi khác. Không gỡ được (không
+# có quyền quản trị) thì cảnh báo kèm lệnh, bản vừa cài vẫn dùng được.
+if [[ "$REPLACE_OLD" == 1 ]]; then
+    if [[ "$MODE" == system ]]; then
+        tv_remove_invoker_copy "$PKG_DIR" || true
+    else
+        tv_remove_distro_package || true
+        tv_remove_system_tarball "$PKG_DIR" || true
+        if [[ "$RESTART" == 1 && "$PER_USER_STEPS" == 1 ]]; then tv_stop_active_portable; fi
+    fi
+fi
 
 command -v gtk-update-icon-cache >/dev/null 2>&1 &&
     gtk-update-icon-cache -q -t -f "$SHARE/icons/hicolor" 2>/dev/null || true

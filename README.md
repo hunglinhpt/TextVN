@@ -263,11 +263,11 @@ TextVN đang ở giai đoạn phát hành thử (0.x). Mọi tệp tải về đ
 
 | Phiên bản | Có gì mới |
 |---|---|
+| [0.2.127](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.127) | Cài bản mới là bản TextVN cũ được tự gỡ, kể cả khi bản cũ được cài theo cách khác (Microsoft Store, bộ cài, bản giải nén, tarball, gói Linux). Kiểu gõ, tuỳ chọn, gõ tắt, macro và dữ liệu đã học được giữ nguyên. Áp dụng cho Windows, macOS và Linux. |
 | [0.2.126](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.126) | Linux: Firefox đang chậm thì chữ đầu của từ kế không còn bị mất, ví dụ gõ `Đi học` không còn ra `Đi ọc` (Firefox qua IBus, phiên X11). Windows: trong ứng dụng dựng bằng Qt, gõ tiếp ngay sau Enter thì chữ không còn dính vào tin trước. |
 | [0.2.125](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.125) | Windows: lần đầu mở Bảng Emoji hoặc danh sách gợi ý khi gõ `:` trong ứng dụng 32-bit, bảng hiện ngay và ứng dụng không còn đứng hình 0,5 đến 1,7 giây; cài im lặng cho cả máy xong là gõ được TextVN; trong ô chat trên Edge, Chrome, gõ tiếp ngay sau Enter không mất chữ đầu. Cả ba hệ điều hành: bấm chuột sang chỗ khác rồi gõ thì không còn dùng câu cũ. |
 | [0.2.124](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.124) | Linux: có gói cho máy RISC-V 64-bit (Ubuntu 22.04 trở lên, Debian 13, openSUSE Tumbleweed), đủ IBus, Fcitx5 và cửa sổ cài đặt. Trợ lý: bảng gợi ý không còn lúc hiện lúc không khi đang gõ câu dài. Windows: Ctrl + Alt + E mở Bảng Emoji cả trong Notepad cũ và Notepad++. |
 | [0.2.123](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.123) | Windows: bấm Enter một lần là gửi tin trong Teams, Zalo và trình duyệt; bảng gợi ý của Trợ lý hiện cả khi bạn dừng ngay sau chữ cuối, không còn tự tắt sớm; chọn gợi ý, Ctrl+Space và Ctrl+Z có tác dụng trong Notepad cũ và các ứng dụng cổ điển. |
-| [0.2.122](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.122) | Windows: bảng gợi ý của Trợ lý hiện lại trên máy không có quyền quản trị; Bảng Emoji mở, cuộn, chuyển nhóm không còn đứng hình và chọn được bằng bàn phím. |
 | [Các bản cũ hơn](CHANGELOG.md) | Xem toàn bộ thay đổi |
 
 ---
@@ -552,11 +552,11 @@ TextVN is still in its trial phase (0.x). Every download has a GPG signature you
 
 | Version | What's new |
 |---|---|
+| [0.2.127](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.127) | Installing a new version now removes the old TextVN for you, even when the old one was installed another way (Microsoft Store, installer, portable copy, tarball, Linux package). Your typing method, options, text shortcuts, macros and learned data are kept. Applies to Windows, macOS and Linux. |
 | [0.2.126](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.126) | Linux: when Firefox is running slowly, the first letter of the next word is no longer lost; `Đi học` no longer turns into `Đi ọc` (Firefox with IBus, X11 session). Windows: in apps built with Qt, text typed right after Enter no longer joins the previous message. |
 | [0.2.125](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.125) | Windows: the first time you open the Emoji panel, or the list shown when you type `:`, in a 32-bit app, it appears at once and the app no longer freezes for 0.5 to 1.7 seconds; TextVN now works right after a silent machine-wide install; in chat boxes in Edge and Chrome, typing on right after Enter keeps your first letters. On all three systems, clicking elsewhere and typing no longer uses the old sentence. |
 | [0.2.124](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.124) | Linux: a package for 64-bit RISC-V machines (Ubuntu 22.04 or later, Debian 13, openSUSE Tumbleweed) with IBus, Fcitx5 and the settings window. Assistant: the panel no longer goes missing now and then in longer sentences. Windows: Ctrl + Alt + E opens the Emoji panel in classic Notepad and Notepad++ too. |
 | [0.2.123](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.123) | Windows: one press of Enter sends your message in Teams, Zalo and browsers; the Assistant panel appears even when you stop right after the last letter and no longer closes too early; picking a suggestion, Ctrl+Space and Ctrl+Z work in classic Notepad and other older apps. |
-| [0.2.122](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.122) | Windows: the Assistant panel appears again on computers without administrator rights; the Emoji panel opens, scrolls and switches groups without freezing and works from the keyboard. |
 | [Older releases](CHANGELOG.md) | See every change |
 
 ---

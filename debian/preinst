@@ -1,0 +1,27 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# preinst của gói textvn. Khối UPG-02 giống hệt %pre trong packaging/rpm/textvn.spec
+# (gate: scripts/test-linux-replace-old.sh).
+set -e
+[ "$1" = install ] || [ "$1" = upgrade ] || exit 0
+
+# UPG-02 begin (E242): bản tarball cài bằng "sudo ./install.sh --system" cùng nằm ở /usr. Gỡ nó
+# trước khi trình quản lý gói chép tệp, bằng chính uninstall.sh của nó (cấu hình được giữ).
+old=/usr/share/textvn
+if [ -f "$old/install-manifest.txt" ] && [ -x "$old/uninstall.sh" ]; then
+    echo "TextVN: gỡ bản cũ cài bằng tarball ở /usr trước khi cài gói."
+    "$old/uninstall.sh" --no-restart >/dev/null 2>&1 ||
+        echo "TextVN: chưa gỡ hết bản tarball cũ ở /usr, tiếp tục cài gói." >&2
+fi
+# Gói không sửa thư mục HOME của ai: bản trong ~/.local chỉ được nhắc kèm lệnh gỡ.
+if [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != root ]; then
+    home="$(getent passwd "$SUDO_USER" | cut -d: -f6)" || home=""
+    if [ -n "$home" ] && [ -f "$home/.local/share/textvn/install-manifest.txt" ]; then
+        echo "TextVN: tài khoản $SUDO_USER còn bản cũ trong ~/.local và máy sẽ dùng bản đó."
+        echo "TextVN: gỡ bằng lệnh (không dùng sudo): ~/.local/share/textvn/uninstall.sh"
+    fi
+fi
+# UPG-02 end
+
+#DEBHELPER#
+exit 0

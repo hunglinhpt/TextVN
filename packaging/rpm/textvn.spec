@@ -125,6 +125,28 @@ grep -q '%{_libexecdir}/ibus-engine-textvn' %{buildroot}%{_datadir}/ibus/compone
 export RUSTUP_TOOLCHAIN=system
 cargo test --release --offline --locked -p textvn-core
 
+# Giống hệt khối UPG-02 trong debian/preinst (gate: scripts/test-linux-replace-old.sh).
+# `exit 0`: scriptlet lỗi làm rpm dừng cả lần cài.
+%pre
+# UPG-02 begin (E242): bản tarball cài bằng "sudo ./install.sh --system" cùng nằm ở /usr. Gỡ nó
+# trước khi trình quản lý gói chép tệp, bằng chính uninstall.sh của nó (cấu hình được giữ).
+old=/usr/share/textvn
+if [ -f "$old/install-manifest.txt" ] && [ -x "$old/uninstall.sh" ]; then
+    echo "TextVN: gỡ bản cũ cài bằng tarball ở /usr trước khi cài gói."
+    "$old/uninstall.sh" --no-restart >/dev/null 2>&1 ||
+        echo "TextVN: chưa gỡ hết bản tarball cũ ở /usr, tiếp tục cài gói." >&2
+fi
+# Gói không sửa thư mục HOME của ai: bản trong ~/.local chỉ được nhắc kèm lệnh gỡ.
+if [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != root ]; then
+    home="$(getent passwd "$SUDO_USER" | cut -d: -f6)" || home=""
+    if [ -n "$home" ] && [ -f "$home/.local/share/textvn/install-manifest.txt" ]; then
+        echo "TextVN: tài khoản $SUDO_USER còn bản cũ trong ~/.local và máy sẽ dùng bản đó."
+        echo "TextVN: gỡ bằng lệnh (không dùng sudo): ~/.local/share/textvn/uninstall.sh"
+    fi
+fi
+# UPG-02 end
+exit 0
+
 %files
 %license LICENSE
 %doc README.md CHANGELOG.md docs/user-guide.md

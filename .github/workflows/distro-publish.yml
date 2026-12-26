@@ -232,6 +232,8 @@ jobs:
           if ! (cd build && dpkg-buildpackage -b -us -uc -j"$(nproc)" > ../build.log 2>&1); then tail -80 build.log; exit 1; fi
           bash -c 'deb=$(ls textvn_*.deb); dpkg -c "$deb" | grep -E "ibus/component/textvn.xml|libexec/ibus-engine-textvn|fcitx5/libtextvn-fcitx5.so|usr/bin/textvn$"'
           test "$(dpkg -c textvn_*.deb | grep -cE 'ibus/component/textvn.xml|libexec/ibus-engine-textvn|fcitx5/libtextvn-fcitx5.so|usr/bin/textvn$')" -eq 4
+          # UPG-02 (E242): gói thật phải mang phần gỡ bản tarball cũ (tag trước 0.2.127 chưa có).
+          if [ -f build/debian/preinst ]; then dpkg-deb -I textvn_*.deb preinst | grep 'UPG-02'; fi
 
   verify-debian:
     needs: [plan, source]
@@ -260,6 +262,7 @@ jobs:
           dpkg-source -x "$dsc" build
           if ! (cd build && dpkg-buildpackage -b -us -uc -j"$(nproc)" > ../build.log 2>&1); then tail -80 build.log; exit 1; fi
           dpkg -c textvn_*.deb | grep -E 'ibus/component/textvn.xml|libtextvn-fcitx5.so'
+          if [ -f build/debian/preinst ]; then dpkg-deb -I textvn_*.deb preinst | grep 'UPG-02'; fi
 
   verify-rpm:
     needs: [plan, source]
@@ -349,6 +352,8 @@ jobs:
           rpmbuild --define "_topdir $PWD/rpmbuild" --rebuild "$srpm" > build.log 2>&1 || { tail -80 build.log; exit 1; }
           rpm=$(ls "$PWD"/rpmbuild/RPMS/*/textvn-[0-9]*.rpm)
           rpm -qlp "$rpm"
+          # UPG-02 (E242): spec có %pre thì gói phải mang phần gỡ bản tarball cũ.
+          if rpm2cpio "$srpm" | cpio -i --quiet --to-stdout '*.spec' | grep 'UPG-02' > /dev/null; then rpm -qp --scripts "$rpm" | grep 'UPG-02'; fi
           # RHEL/Alma/Rocky: EPEL không có fcitx5-devel ⇒ chỉ IBus (spec with_fcitx5=0).
           want=4; [ "$(rpm -E '0%{?rhel}')" != 0 ] && want=3
           test "$(rpm -qlp "$rpm" | grep -cE 'ibus/component/textvn.xml|/ibus-engine-textvn$|fcitx5/libtextvn-fcitx5.so|/usr/bin/textvn$')" -eq "$want"

@@ -192,8 +192,8 @@ Cài xong, đăng xuất rồi đăng nhập lại một lần, sau đó chọn 
 hoặc trong *Cài đặt → Bàn phím* (GNOME), `fcitx5-configtool` (KDE).
 Gói cài vào `/usr` cho mọi tài khoản trên máy. **Gỡ:** `sudo apt remove textvn`, `sudo dnf remove textvn`
 hoặc `sudo zypper remove textvn` (cấu hình của từng tài khoản ở `~/.config/TextVN` được giữ lại).
-Đã cài bằng tarball trước đó thì gỡ bản tarball trước (`~/.local/share/textvn/uninstall.sh`, hoặc
-`sudo /usr/share/textvn/uninstall.sh` nếu cài cho cả máy) để khỏi có hai bản.
+Bản tarball đã cài cho cả máy được gói mới tự gỡ. Bản tarball cài riêng cho tài khoản thì gỡ bằng
+`~/.local/share/textvn/uninstall.sh`, xem [Cập nhật lên bản mới](#cập-nhật-lên-bản-mới).
 
 #### Cách 2: gói tarball
 
@@ -291,11 +291,36 @@ cập nhật tuỳ theo cách bạn đã cài:
 |---|---|
 | Microsoft Store | Store tự cập nhật. Hoặc gõ `winget upgrade --id 9NV2R7JNNFGK` |
 | Bộ cài `.exe` từ GitHub | Tải bộ cài mới ở trang [Releases](https://github.com/hunglinhpt/TextVN/releases) và chạy. Kiểu gõ, tuỳ chọn, gõ tắt và dữ liệu đã học được giữ nguyên. Theo dõi bản mới: bấm **Watch → Custom → Releases** trên trang GitHub |
-| Bản giải nén | Thoát TextVN, giải nén bản mới đè lên thư mục cũ, mở lại `TextVN.exe` |
+| Bản giải nén | Thoát TextVN, giải nén bản mới đè lên thư mục cũ, mở lại `TextVN.exe`. Hoặc chuyển hẳn sang bộ cài `.exe` |
 | Homebrew (macOS) | `brew upgrade --cask textvn` |
-| Bộ cài `.pkg` (macOS) | Tải `.pkg` mới và cài đè |
+| Bộ cài `.pkg` (macOS) | Tải `.pkg` mới và cài, không cần gỡ bản cũ |
 | Kho gói Linux (PPA, COPR, OBS) | Cập nhật cùng hệ thống: `sudo apt update && sudo apt upgrade`, `sudo dnf upgrade` hoặc `sudo zypper update` (trình cập nhật phần mềm của máy cũng tự báo) |
 | Tarball Linux | Giải nén bản mới rồi chạy lại `./install.sh` (hoặc `sudo ./install.sh --system`) |
+
+**Không cần tự gỡ bản cũ.** Từ bản 0.2.127, bộ cài tìm bản TextVN cũ trên máy, gỡ bản đó rồi cài bản mới, kể
+cả khi bản cũ được cài theo cách khác. Kiểu gõ, tuỳ chọn, gõ tắt, macro và dữ liệu đã học được giữ nguyên.
+
+| Bạn cài bản mới bằng | Bản cũ được tự gỡ |
+|---|---|
+| Bộ cài Windows cho cả máy (`-machine.exe`) | Bản cài cho tài khoản của bạn, bản Microsoft Store |
+| Bộ cài Windows cho tài khoản | Bản Microsoft Store. Nếu máy có bản cài cho cả máy, bộ cài hỏi trước rồi xin quyền quản trị để gỡ |
+| Microsoft Store (lần mở đầu tiên) | Bản cài cho tài khoản của bạn |
+| `.pkg` trên macOS | Bản cài ở chỗ còn lại (cho cả máy hoặc riêng tài khoản). macOS có thể hỏi mật khẩu quản trị một lần |
+| `./install.sh` trên Linux | Gói `textvn` của hệ thống và bản tarball cài cho cả máy, nếu bạn có quyền quản trị |
+| `sudo ./install.sh --system` | Gói `textvn` của hệ thống và bản tarball trong tài khoản của bạn |
+| Kho gói Linux | Bản tarball cài cho cả máy |
+
+Vài trường hợp cần biết:
+
+- **Bản giải nén trên Windows** đang dùng làm bộ gõ thì bộ cài tắt bản đó và bỏ mục tự khởi động. Thư mục
+  giải nén được giữ lại, vì có thể chứa tệp của bạn; xoá lúc nào cũng được. Ngược lại, mở bản giải nén
+  không gỡ bản đã cài.
+- **Bản Store không gỡ được bản cài cho cả máy**, vì Store không xin quyền quản trị. Gỡ bản đó trong
+  Settings → Apps trước.
+- **Gói từ kho Linux không tự xoá tệp trong thư mục riêng của bạn.** Khi thấy bản tarball ở đó, gói in ra
+  lệnh gỡ: `~/.local/share/textvn/uninstall.sh`.
+- Trên Linux, muốn giữ cả bản cũ thì thêm `--keep-old`. Cài vào thư mục riêng bằng `--prefix` cũng không đụng
+  tới bản cũ.
 
 Sau khi cập nhật, các ứng dụng đang mở vẫn dùng bản cũ cho tới khi bạn mở lại chúng.
 

@@ -347,6 +347,37 @@ pub fn stop_store_tray(root: &Path) {
     ));
 }
 
+/// UPG-04: gỡ bản cài bằng Setup trong phạm vi tài khoản hiện tại (HKCU), im lặng, giữ cấu
+/// hình. Bản cài cho cả máy (HKLM) không đụng: kênh Store không bao giờ xin quyền quản trị.
+pub fn remove_per_user_setup_install() {
+    let arp = || crate::autostart::read_hkcu_string(store::SETUP_ARP_KEY, "UninstallString");
+    let Some(cmd) = arp() else {
+        return;
+    };
+    let Some(exe) = store::setup_uninstaller_from_arp(&cmd).filter(|p| p.is_file()) else {
+        store_log("Setup per-user: UninstallString invalid, skipped");
+        return;
+    };
+    run_hidden_and_wait(
+        &exe,
+        &[
+            "/VERYSILENT".as_ref(),
+            "/SUPPRESSMSGBOXES".as_ref(),
+            "/NORESTART".as_ref(),
+        ],
+        Duration::from_secs(60),
+    );
+    // Bộ gỡ Inno tự chép ra %TEMP% rồi tiến trình gốc thoát ngay (B16): chờ khoá ARP mất.
+    let deadline = std::time::Instant::now() + Duration::from_secs(60);
+    while arp().is_some() && std::time::Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(250));
+    }
+    store_log(&format!(
+        "Setup per-user uninstall: {}",
+        if arp().is_none() { "OK" } else { "FAIL" }
+    ));
+}
+
 /// Chạy app trong package qua Explorer (`shell:AppsFolder\<PFN>!TextVN`).
 pub fn launch_package_app(pfn: &str) -> std::io::Result<()> {
     let explorer = std::env::var_os("SystemRoot")

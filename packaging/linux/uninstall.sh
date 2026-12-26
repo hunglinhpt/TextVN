@@ -6,7 +6,9 @@
 #   sudo /usr/share/textvn/uninstall.sh         # bản cài hệ thống
 #
 # Tuỳ chọn: --prefix DIR (mặc định: thư mục cài chứa script này), --no-restart,
-#           --purge (xoá luôn cấu hình ~/.config/TextVN và nhật ký — mặc định GIỮ LẠI).
+#           --purge (xoá luôn cấu hình ~/.config/TextVN và nhật ký — mặc định GIỮ LẠI),
+#           --replace (install.sh dùng khi thay bản cũ: chỉ gỡ tệp cài đặt, giữ TextVN trong
+#           danh sách bộ gõ và không khởi động lại IBus/Fcitx5).
 
 if [[ "${BASH_SOURCE[0]}" != "$0" ]]; then
     echo "✗ Không dùng 'source' hay '.' với uninstall.sh (sẽ đóng terminal). Hãy chạy trực tiếp: ./uninstall.sh" >&2
@@ -22,6 +24,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PREFIX=""
 RESTART=1
 PURGE=0
+REPLACE=0
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --prefix) PREFIX="${2:?--prefix cần thư mục}"; shift ;;
@@ -29,7 +32,8 @@ while [[ $# -gt 0 ]]; do
         --system) PREFIX=/usr ;;
         --no-restart) RESTART=0 ;;
         --purge) PURGE=1 ;;
-        -h|--help) sed -n '3,9p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        --replace) REPLACE=1; RESTART=0 ;;
+        -h|--help) sed -n '3,11p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) tv_err "Tuỳ chọn không hợp lệ: $1"; exit 1 ;;
     esac
     shift
@@ -47,6 +51,8 @@ if [[ ! -w "$MANIFEST" ]]; then
     exit 1
 fi
 
+[[ "$REPLACE" == 1 ]] && PURGE=0
+
 tv_say "Gỡ TextVN khỏi $PREFIX"
 had_ibus=0
 had_fcitx5=0
@@ -61,12 +67,20 @@ PER_USER_STEPS=1
 [[ $EUID -eq 0 ]] && PER_USER_STEPS=0
 ENV_FILE=""
 if [[ "$PER_USER_STEPS" == 1 ]]; then
+    if [[ "$REPLACE" == 1 ]]; then
+        # Chạy qua sudo thì XDG_CONFIG_HOME của phiên không còn: lấy lại từ manifest, chỉ nhận
+        # đường dẫn nằm trong HOME.
+        old_env="$(grep -m1 '/environment\.d/60-textvn\.conf$' "$MANIFEST" || true)"
+        if [[ "$old_env" == "$HOME"/* && "$old_env" != *"/../"* ]]; then
+            export XDG_CONFIG_HOME="${old_env%/environment.d/60-textvn.conf}"
+        fi
+    fi
     ENV_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/environment.d/60-textvn.conf"
 fi
 
 # Bỏ khỏi danh sách bộ gõ trước — đối xứng với tv_activate_ibus của install.sh
 # (chỉ chạy khi không phải root, như install.sh).
-[[ "$PER_USER_STEPS" == 1 && "$had_ibus" == 1 ]] && tv_deactivate_ibus
+[[ "$REPLACE" == 0 && "$PER_USER_STEPS" == 1 && "$had_ibus" == 1 ]] && tv_deactivate_ibus
 
 # Manifest là dữ liệu trên đĩa, không phải danh sách lệnh xoá được tin cậy. Chỉ
 # gỡ các path install.sh có thể đã tạo; một manifest hỏng không được phép xoá
@@ -88,6 +102,10 @@ if [[ "$PER_USER_STEPS" == 0 ]]; then
     if [[ "$had_ibus" == 1 && "$PREFIX" == /usr ]] && command -v ibus >/dev/null 2>&1; then
         env -u IBUS_COMPONENT_PATH ibus write-cache --system >/dev/null 2>&1 || true
     fi
+    if [[ "$REPLACE" == 1 ]]; then
+        tv_ok "Đã gỡ bản cũ ở $PREFIX."
+        exit 0
+    fi
     tv_say "Chạy bằng root: KHÔNG sửa danh sách bộ gõ, daemon hay cấu hình của người dùng."
     echo "  Mỗi người dùng chạy trong phiên của mình (không dùng sudo):"
     [[ "$had_ibus" == 1 ]] &&
@@ -102,6 +120,11 @@ if [[ "$PER_USER_STEPS" == 0 ]]; then
     fi
 else
     tv_xprofile_remove
+    if [[ "$REPLACE" == 1 ]]; then
+        [[ "$had_ibus" == 1 && "$PREFIX" != /usr ]] && tv_ibus_clear_cache
+        tv_ok "Đã gỡ bản cũ ở $PREFIX. Cấu hình ở ~/.config/TextVN được giữ nguyên."
+        exit 0
+    fi
     if [[ "$had_ibus" == 1 ]]; then
         tv_stop_wait_bus_engine "$PREFIX/lib/textvn/textvn-ibus-engine"
     fi

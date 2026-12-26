@@ -994,6 +994,122 @@ tv_textvn_install_path() { # <prefix> <path> [environment.d file]
     return 1
 }
 
+# ---- E242 (UPG-01): bản mới gỡ bản TextVN cũ ở phạm vi khác -----------------------------
+# Hai bản cùng máy thì IBus/Fcitx5 có thể nạp bản cũ. Chỉ gỡ TỆP cài đặt (theo manifest
+# hoặc qua trình quản lý gói); cấu hình, gõ tắt, dữ liệu đã học và danh sách bộ gõ giữ nguyên.
+tv_system_prefix() { printf '%s\n' "${TV_SYSTEM_PREFIX_OVERRIDE:-/usr}"; }
+
+# Chạy lệnh bằng quyền root: đang là root → chạy thẳng; sudo không cần mật khẩu → dùng;
+# có terminal → sudo tự hỏi mật khẩu. Không có đường nào → 1 (không treo chờ mật khẩu).
+tv_as_root() { # <cmd...>
+    if [[ ${EUID:-$(id -u)} -eq 0 ]]; then
+        "$@"
+    elif command -v sudo >/dev/null 2>&1 && sudo -n true >/dev/null 2>&1; then
+        sudo -n "$@"
+    elif [[ -t 0 && -t 2 ]] && command -v sudo >/dev/null 2>&1; then
+        sudo "$@"
+    else
+        return 1
+    fi
+}
+
+# Gói `textvn` đang cài từ kho của distro → in "<dpkg|rpm|pacman> <phiên bản>".
+tv_distro_package() {
+    local v
+    if command -v dpkg-query >/dev/null 2>&1; then
+        v="$(dpkg-query -W -f='${db:Status-Status} ${Version}' textvn 2>/dev/null || true)"
+        [[ "$v" == "installed "* ]] && { echo "dpkg ${v#installed }"; return 0; }
+    fi
+    if command -v rpm >/dev/null 2>&1 && v="$(rpm -q --qf '%{VERSION}-%{RELEASE}' textvn 2>/dev/null)"; then
+        echo "rpm $v"; return 0
+    fi
+    if command -v pacman >/dev/null 2>&1 && v="$(pacman -Q textvn 2>/dev/null)"; then
+        echo "pacman ${v#textvn }"; return 0
+    fi
+    return 1
+}
+
+# Lệnh gỡ ĐÚNG MỘT gói textvn: không dùng `dnf remove`/`apt autoremove` vì chúng gỡ kèm
+# phụ thuộc (có thể gỡ luôn IBus của máy).
+tv_distro_package_remove_cmd() { # <dpkg|rpm|pacman>
+    case "$1" in
+        dpkg) echo "dpkg -r textvn" ;;
+        rpm) echo "rpm -e textvn" ;;
+        pacman) echo "pacman -R --noconfirm textvn" ;;
+    esac
+}
+
+tv_remove_distro_package() { # 0 = không có hoặc đã gỡ, 1 = còn
+    local found mgr cmd
+    found="$(tv_distro_package)" || return 0
+    mgr="${found%% *}"
+    cmd="$(tv_distro_package_remove_cmd "$mgr")"
+    tv_say "Máy đang có TextVN ${found#* } cài từ kho gói — gỡ bản đó để chỉ còn một bản TextVN ($cmd)."
+    # shellcheck disable=SC2086 — lệnh cố định ở trên, cố ý tách từ
+    if tv_as_root $cmd && ! tv_distro_package >/dev/null; then
+        tv_diag_log INFO OLD_PACKAGE_REMOVED "mgr=$mgr"
+        tv_ok "Đã gỡ gói TextVN cũ. Cấu hình của bạn được giữ nguyên."
+        return 0
+    fi
+    tv_diag_log WARN W_OLD_PACKAGE "mgr=$mgr"
+    tv_warn "[W_OLD_COPY] Chưa gỡ được gói TextVN cũ (cần quyền quản trị). Hãy chạy: sudo $cmd"
+    return 1
+}
+
+tv_has_tarball_install() { # <prefix>
+    [[ -f "$1/share/textvn/install-manifest.txt" && ! -L "$1/share/textvn/install-manifest.txt" ]]
+}
+
+# Gỡ bản tarball cũ ở /usr bằng uninstall.sh của gói MỚI (bản cũ có thể chưa biết --replace).
+tv_remove_system_tarball() { # <pkg_dir>
+    local pkg="$1" sys
+    sys="$(tv_system_prefix)"
+    tv_has_tarball_install "$sys" || return 0
+    tv_say "Máy đang có bản TextVN cũ cài cho mọi người dùng ở $sys — gỡ bản đó."
+    if tv_as_root bash "$pkg/uninstall.sh" --prefix "$sys" --replace && ! tv_has_tarball_install "$sys"; then
+        tv_diag_log INFO OLD_SYSTEM_COPY_REMOVED "ok"
+        return 0
+    fi
+    tv_diag_log WARN W_OLD_COPY "system tarball"
+    tv_warn "[W_OLD_COPY] Chưa gỡ được bản cũ ở $sys (cần quyền quản trị). Hãy chạy: sudo $sys/share/textvn/uninstall.sh"
+    return 1
+}
+
+# Cài --system bằng sudo: bản cũ trong ~/.local của người gọi sudo che mất bản mới. Gỡ bằng
+# CHÍNH tài khoản đó (không phải root), nên symlink trong HOME không lái được quyền root (R2-54).
+tv_remove_invoker_copy() { # <pkg_dir>
+    local pkg="$1" user="${SUDO_USER:-}" home
+    [[ ${EUID:-$(id -u)} -eq 0 ]] || return 0
+    [[ -n "$user" || -z "${PKEXEC_UID:-}" ]] || user="$(id -nu "$PKEXEC_UID" 2>/dev/null || true)"
+    [[ -n "$user" && "$user" != root ]] || return 0
+    home="$(getent passwd "$user" 2>/dev/null | cut -d: -f6)"
+    [[ "$home" == /?* ]] || return 0
+    tv_has_tarball_install "$home/.local" || return 0
+    tv_say "Tài khoản $user đang có bản TextVN cũ ở $home/.local — gỡ bản đó."
+    local -a as_user=(sudo -n -u "$user")
+    command -v runuser >/dev/null 2>&1 && as_user=(runuser -u "$user" --)
+    if "${as_user[@]}" env -i HOME="$home" USER="$user" LOGNAME="$user" PATH="$PATH" LANG="${LANG:-C.UTF-8}" \
+           bash "$pkg/uninstall.sh" --prefix "$home/.local" --replace &&
+       ! tv_has_tarball_install "$home/.local"; then
+        return 0
+    fi
+    tv_warn "[W_OLD_COPY] Chưa gỡ được bản cũ của $user. Tài khoản đó hãy chạy (không dùng sudo): $home/.local/share/textvn/uninstall.sh"
+    return 1
+}
+
+# Bản giải nén đang bật (textvn-portable.sh) phải tắt trước, nếu không lệnh stop về sau
+# trả IBus/Fcitx5 về trạng thái trước khi cài.
+tv_stop_active_portable() {
+    local rt pkg
+    rt="${XDG_RUNTIME_DIR:-/tmp}/textvn-portable-$(id -u)"
+    [[ -d "$rt" && ! -L "$rt" && -O "$rt" && -f "$rt/active" ]] || return 0
+    pkg="$(sed -n '1p' "$rt/package" 2>/dev/null)"
+    [[ -n "$pkg" && -x "$pkg/textvn-portable.sh" ]] || return 0
+    tv_say "TextVN bản giải nén đang bật từ $pkg — tắt để dùng bản vừa cài (thư mục đó được giữ nguyên)."
+    "$pkg/textvn-portable.sh" stop >/dev/null 2>&1 ||
+        tv_warn "Chưa tắt được bản giải nén; hãy chạy: $pkg/textvn-portable.sh stop"
+}
+
 # Dừng chính xác tiến trình `textvn-ibus-engine --wait-bus` của đúng đường dẫn cài đặt
 # và đúng người dùng hiện tại (tránh dùng `pkill -f` giết nhầm shell cha hoặc prefix khác).
 tv_stop_wait_bus_engine() { # <engine_path>

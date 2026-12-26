@@ -218,7 +218,7 @@ Write-Host ('languages after install: ' + ($langsMid -join ', '))
 if (($langsBefore -notcontains 'vi') -and ($langsMid -notcontains 'vi')) { throw 'install did not add vi to the language list - R2-100 check would be vacuous' }
 
 # R2-105: nang cap tai cho khi tray cua BAN TEXTVN KHAC (vd. portable) dang chay - bo cai chi
-# duoc dung tray chay tu {app} (R2-93). Tray "khac" chay tu ban sao trong thu muc tam,
+# duoc dung tray chay tu {app} (R2-93) hoac tray cua ban dang la bo go (UPG-04). Tray "khac" chay tu ban sao trong thu muc tam,
 # TEXTVN_SKIP_TSF_REGISTRATION=1 de khong dong vao dang ky TSF (R2-91); bien moi truong
 # go ngay sau khi khoi dong de bo cai va tien trinh con khong ke thua.
 function Wait-TrayRunning([string]$Exe) {
@@ -251,6 +251,60 @@ try {
     Remove-Item -LiteralPath $otherDir -Recurse -Force -ErrorAction SilentlyContinue
 }
 
+# UPG-04 (E244): ban giai nen DANG LA BO GO cua tai khoan (muc Run HKCU tro vao no) thi bo cai
+# moi phai thay: dung khay cua no, bo muc Run, KHONG xoa thu muc va cau hinh. Kem ban per-user cua
+# tai khoan goc: bo go gia lan goi dau khong lam gi (nhu khi HKCU cua Setup la cua admin khac nen
+# HandleOtherScopeInstall khong go duoc), lan sau moi xoa khoa ARP -> phai do UPG-04 go.
+$portDir = Join-Path $env:TEMP ('textvn-port-' + [guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $portDir | Out-Null
+Copy-Item -LiteralPath (Join-Path $app 'TextVN.exe') -Destination $portDir
+$portExe = Join-Path $portDir 'TextVN.exe'
+$fakeUnins = Join-Path $portDir 'unins000.exe'
+Add-Type -OutputAssembly $fakeUnins -OutputType ConsoleApplication -TypeDefinition @'
+public static class FakeUninstaller {
+    public static void Main() {
+        string mark = System.Reflection.Assembly.GetExecutingAssembly().Location + ".called";
+        if (!System.IO.File.Exists(mark)) { System.IO.File.WriteAllText(mark, "1"); return; }
+        Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(
+            @"Software\Microsoft\Windows\CurrentVersion\Uninstall\{9C5E4A7D-092E-4D23-9F93-87B75F3FA7B3}_is1", false);
+    }
+}
+'@
+$keepFile = Join-Path $env:APPDATA 'TextVN\zz-upg04-keep.txt'
+Set-Content -LiteralPath $keepFile -Value 'giu' -Encoding ascii
+$prevRunUser = (Get-ItemProperty -Path $runUser -ErrorAction SilentlyContinue).TextVN
+$env:TEXTVN_SKIP_TSF_REGISTRATION = '1'
+$port = Start-Process -FilePath $portExe -ArgumentList '--autostart' -WorkingDirectory $portDir -PassThru
+Remove-Item Env:TEXTVN_SKIP_TSF_REGISTRATION
+try {
+    if (-not (Wait-TrayRunning $portExe)) { throw 'UPG-04: portable tray did not start' }
+    Set-ItemProperty -Path $runUser -Name 'TextVN' -Value ('"' + $portExe + '" --autostart')
+    New-Item -Path $arpUser -Force | Out-Null
+    Set-ItemProperty -Path $arpUser -Name 'UninstallString' -Value ('"' + $fakeUnins + '"')
+    $p = Start-Process -FilePath $Setup -ArgumentList @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/ALLUSERS', "/LOG=$log") -Wait -PassThru
+    $setupLog = (Get-Content $log -ErrorAction SilentlyContinue | Out-String)
+    if ($p.ExitCode -ne 0) { throw "UPG-04: setup exit $($p.ExitCode) over a portable copy in use" }
+    if ($setupLog -notmatch 'UPG-04: old copy scan result=17 ') {
+        ($setupLog -split "`n") | Where-Object { $_ -match 'UPG-04|R2-124' } | Out-Host
+        throw 'UPG-04: expected result=17 (per-user removed + portable replaced)'
+    }
+    $port.Refresh()
+    if (-not $port.HasExited) { throw 'UPG-04: portable tray in use was not stopped' }
+    if (Test-Path $arpUser) { throw 'UPG-04: per-user install of the original account still present' }
+    $run = (Get-ItemProperty -Path $runUser -ErrorAction SilentlyContinue).TextVN
+    if ($run) { throw "UPG-04: Run entry of the portable copy still present ('$run')" }
+    if (-not (Test-Path -LiteralPath $portExe)) { throw 'UPG-04: setup deleted the extracted folder of the user' }
+    if (-not (Test-Path -LiteralPath $keepFile)) { throw 'UPG-04: setup removed user data in %APPDATA%\TextVN' }
+    Write-Host 'PASS UPG-04 new setup replaced the portable copy in use and the per-user install (folder + user data kept)'
+} finally {
+    if (-not $port.HasExited) { & $portExe --stop *> $null; [void]$port.WaitForExit(8000) }
+    Remove-Item -Path $arpUser -Recurse -Force -ErrorAction SilentlyContinue
+    if ($prevRunUser) { Set-ItemProperty -Path $runUser -Name 'TextVN' -Value $prevRunUser }
+    Remove-Item -LiteralPath $portDir -Recurse -Force -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath $keepFile -Force -ErrorAction SilentlyContinue
+}
+# Bien: khong con ban cu nao thi UPG-04 khong duoc bao da go gi (kiem o lan nang cap ngay duoi).
+
 # A3 + R2-105: nang cap tai cho khi tray CUA {app} dang chay (autostart - ca nang cap pho
 # bien nhat): PrepareToInstall phai dung tray truoc khi chep file, khong thi file bi khoa.
 $own = Start-Process -FilePath (Join-Path $app 'TextVN.exe') -ArgumentList '--autostart' -WorkingDirectory $app -PassThru
@@ -272,6 +326,8 @@ $own.Refresh()
 if (-not $own.HasExited) { throw 'upgrade did not stop the running tray of {app} before replacing files (A3)' }
 if ($setupLog -notmatch 'Tray stop exit code: 0') { throw 'PrepareToInstall did not report a clean tray stop (A3/R2-105)' }
 Write-Host 'PASS upgrade over a running tray: tray stopped first, files replaced, exit 0 (A3/R2-105)'
+if ($setupLog -notmatch 'UPG-04: old copy scan result=0 ') { throw 'UPG-04: no old copy left but the scan did not report 0' }
+Write-Host 'PASS UPG-04 nothing to replace: scan result 0'
 if ($setupLog -notmatch 'R2-130: previous same-scope TextVN') { throw 'R2-130: upgrade did not scan/log the previous same-scope install' }
 foreach ($f in @($staleData, $staleDic, $staleFfi)) { if (Test-Path $f) { throw "R2-130: in-place upgrade left a file of the old version: $f" } }
 if (-not (Test-Path (Join-Path $app 'data\appdb.default.json'))) { throw 'R2-130: data dir not re-installed after the clean upgrade' }

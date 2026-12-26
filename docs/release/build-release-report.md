@@ -13,6 +13,18 @@
 
 > **R2-163 (2026-11-22, vòng audit CI parity):** `ci-macos.yml` có path filter nhưng thiếu `math/**` — trong khi `textvn-math` là dependency của `textvn-core` và được compile vào staticlib macOS (`ffi -> core -> math`), nên một commit sửa math-only (vd `2ddbd771`) KHÔNG kích hoạt ci-macos → gap parity 3 nền tảng. FCA: thêm `"math/**"` vào cả `push` lẫn `pull_request` paths của `ci-macos.yml` (YAML parse ok). Từ commit này, mọi sửa đổi ở `math/` đều chạy đủ gate macOS. Cùng vòng: ci-linux báo `unused dependency textvn-ipc` ở `textvn-cli` (chỉ dùng trong khối `cfg(windows)` của `doctor.rs`) → chuyển sang `[target.'cfg(windows)'.dependencies]`; quét lại cả 4 target (linux, windows-msvc x64, darwin arm64/x64) bằng `cargo +nightly check --workspace --all-targets` không còn warning manifest nào.
 
+## Bản 0.2.127 — cài bản mới là bản TextVN cũ được tự gỡ, trên Windows (E244), macOS (E243), Linux (E242) (2026-12-26)
+
+| Hạng mục | Bằng chứng |
+|---|---|
+| Nội dung | Luật UPG-01 đến UPG-04: tarball Linux, gói deb/rpm, `.pkg` macOS, Setup và bản Store trên Windows gỡ bản cũ cài ở phạm vi hoặc kênh khác. DFMEA, DRBFM, 5 Why: `docs/release/E242-E244-DFMEA-DRBFM.md` |
+| Audit G29 (5 góc nhìn) | **Nghiệp vụ:** máy chỉ còn một bản, cấu hình và dữ liệu đã học giữ nguyên. **Kỹ thuật:** mỗi kênh dùng lại bộ gỡ của chính kênh cũ; Linux chép bản mới xong mới gỡ. **Bảo mật:** việc trong thư mục người dùng chạy bằng quyền của họ; giá trị lạ trong HKCU không thành lệnh để chạy. **UX:** cài im lặng không hỏi thêm; thư mục giải nén không bị xoá; `--keep-old` để giữ bản cũ. **Hiệu năng:** đường gõ phím không đổi |
+| Windows | ci-windows run của PR #490, Windows Server 2022 và 2025: Setup thay bản giải nén và gỡ bản cài cho tài khoản (kết quả 17), Setup gỡ gói Store thật (kết quả 4), bản Store gỡ bản cài cho tài khoản, không có bản cũ thì kết quả 0. Windows 11 ARM64: hai ca Setup |
+| macOS | `scripts/test-macos-replace-old.sh` trong ci-macos: đạt |
+| Linux | `scripts/test-linux-replace-old.sh`: Debian 12, Ubuntu 24.04, AlmaLinux 9, Fedora (rpm 6) đạt |
+| Giới hạn | Bản Store không gỡ được bản cài cho cả máy. Trường hợp IT nhập mật khẩu tài khoản quản trị khác thử bằng bộ gỡ mô phỏng, chưa thử với hai tài khoản thật |
+| KPI | KSR 12,5 % (VI 13,8 % · EN 9,9 %) · precision 40,1 % · Trợ lý recall 98,0 %, FP 0 · mã lỗi 391 (nợ 0) · rò rỉ eval 0 · `perf/quality/0.2.127.json` (cùng corpus đánh giá với 0.2.126) |
+
 ## Bản 0.2.126 — Firefox trên Linux đang chậm không còn làm mất chữ đầu của từ kế (E238) · ứng dụng Qt trên Windows đang chậm không còn dính chữ sau Enter vào tin trước (E241) (2026-12-26)
 
 | Hạng mục | Bằng chứng |
