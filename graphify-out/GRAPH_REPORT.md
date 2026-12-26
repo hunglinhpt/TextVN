@@ -1,7 +1,7 @@
-# Graph Report - TextVN  (2026-12-25)
+# Graph Report - TextVN  (2026-12-26)
 
 ## Corpus Check
-- 1004 files · ~1,931,870 words
+- 1004 files · ~1,931,969 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 596 file(s) not represented in the graph (top: .jsonl 254, .keys 250, (none) 17)
 - WARNING: 596 of 1662 files seen (36%) have no supported extractor and are missing from this graph entirely. It may look complete while representing only part of the codebase.
@@ -12,7 +12,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `7e604037`
+- Built from commit: `46419a04`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -981,32 +981,32 @@
 10. `lc_drive` - 74 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `Dành cho người phát triển` --references--> `tv_ui_fmt()`  [INFERRED]
-  CHANGELOG.md → adapters/linux-common/include/ui_strings_generated.h
-- `For developers` --references--> `tv_ui_fmt()`  [INFERRED]
-  CHANGELOG.md → adapters/linux-common/include/ui_strings_generated.h
-- `Thêm mới / Added` --references--> `present_info_dialog()`  [INFERRED]
-  CHANGELOG.md → adapters/linux-settings/src/settings_window.c
-- `Changed` --references--> `present_info_dialog()`  [INFERRED]
-  CHANGELOG.md → adapters/linux-settings/src/settings_window.c
-- `Added` --references--> `present_info_dialog()`  [INFERRED]
-  CHANGELOG.md → adapters/linux-settings/src/settings_window.c
+- `Bản 0.2.100 — `textvn-session` điều khiển MẶC ĐỊNH trên cả 3 OS: Windows TSF (SF-17c) · session giữ mô hình chữ trước caret (SF-22) · Trợ lý trên Wayland (E124) · E123 (2026-11-30)` --references--> `lc_drive`  [INFERRED]
+  docs/release/build-release-report.md → adapters/linux-common/include/lc_drive.h
+- `C ABI `ime_session_set_context` (296364c0)` --references--> `lc_drive`  [INFERRED]
+  coordination/changes/SF-16.md → adapters/linux-common/include/lc_drive.h
+- `C ABI `ime_session_set_context` (296364c0)` --references--> `lc_drive`  [INFERRED]
+  coordination/changes/SF-16.md → adapters/linux-common/include/lc_drive.h
+- `Changed` --references--> `lc_drive`  [INFERRED]
+  docs/release/changelog-technical.md → adapters/linux-common/include/lc_drive.h
+- `Changed` --references--> `lc_drive`  [INFERRED]
+  docs/release/changelog-technical.md → adapters/linux-common/include/lc_drive.h
 
 ## Import Cycles
-- 1-file cycle: `adapters/windows-tsf/src/trace.rs -> adapters/windows-tsf/src/trace.rs`
-- 1-file cycle: `session/src/emoji.rs -> session/src/emoji.rs`
 - 1-file cycle: `dict/src/mmap.rs -> dict/src/mmap.rs`
-- 1-file cycle: `adapters/windows-tsf/src/selection_check.rs -> adapters/windows-tsf/src/selection_check.rs`
+- 1-file cycle: `session/src/emoji.rs -> session/src/emoji.rs`
 - 1-file cycle: `dict/src/os_linux.rs -> dict/src/os_linux.rs`
+- 1-file cycle: `adapters/windows-tsf/src/selection_check.rs -> adapters/windows-tsf/src/selection_check.rs`
 - 1-file cycle: `cli/src/verify.rs -> cli/src/verify.rs`
+- 1-file cycle: `adapters/windows-tsf/src/trace.rs -> adapters/windows-tsf/src/trace.rs`
 - 2-file cycle: `core/src/transform/vowel_table.rs -> core/src/transform/vowel_table_generated.rs -> core/src/transform/vowel_table.rs`
 - 2-file cycle: `dict/src/lib.rs -> dict/src/os_linux.rs -> dict/src/lib.rs`
 - 2-file cycle: `dict/src/lib.rs -> dict/src/os_windows.rs -> dict/src/lib.rs`
 - 2-file cycle: `assist/src/fix.rs -> assist/src/lib.rs -> assist/src/fix.rs`
 - 2-file cycle: `ffi/src/lib.rs -> ffi/src/session_abi.rs -> ffi/src/lib.rs`
-- 3-file cycle: `adapters/windows-tsf/src/class.rs -> adapters/windows-tsf/src/tip.rs -> adapters/windows-tsf/src/key_event.rs -> adapters/windows-tsf/src/class.rs`
-- 3-file cycle: `adapters/windows-tsf/src/class.rs -> adapters/windows-tsf/src/tip.rs -> adapters/windows-tsf/src/edit_session.rs -> adapters/windows-tsf/src/class.rs`
 - 3-file cycle: `dict/src/discover.rs -> dict/src/os_linux.rs -> dict/src/lib.rs -> dict/src/discover.rs`
+- 3-file cycle: `adapters/windows-tsf/src/class.rs -> adapters/windows-tsf/src/tip.rs -> adapters/windows-tsf/src/edit_session.rs -> adapters/windows-tsf/src/class.rs`
+- 3-file cycle: `adapters/windows-tsf/src/class.rs -> adapters/windows-tsf/src/tip.rs -> adapters/windows-tsf/src/key_event.rs -> adapters/windows-tsf/src/class.rs`
 - 4-file cycle: `adapters/windows-tsf/src/class.rs -> adapters/windows-tsf/src/tip.rs -> adapters/windows-tsf/src/key_event.rs -> adapters/windows-tsf/src/edit_session.rs -> adapters/windows-tsf/src/class.rs`
 
 ## Communities (985 total, 108 thin omitted)
@@ -4520,7 +4520,7 @@ Cohesion: 0.67
 Nodes (3): [0.2.54] — 2026-10-30, Added, Fixed
 
 ## Knowledge Gaps
-- **657 isolated node(s):** `None`, `Immediate`, `Delayed`, `Consumed`, `Replay` (+652 more)
+- **657 isolated node(s):** `.isOn`, `accepts`, `chars_saved`, `corrections`, `count` (+652 more)
   These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 8273 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **108 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
@@ -4531,13 +4531,13 @@ _Questions this graph is uniquely positioned to answer:_
   _High betweenness centrality (0.140) - this node is a cross-community bridge._
 - **Are the 14 inferred relationships involving `TsfShared` (e.g. with `CaretWatch` and `Drive`) actually correct?**
   _`TsfShared` has 14 INFERRED edges - model-reasoned connections that need verification._
-- **What connects `None`, `Immediate`, `Delayed` to the rest of the system?**
+- **What connects `.isOn`, `accepts`, `chars_saved` to the rest of the system?**
   _657 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `gtk_compat.h` be split into smaller, more focused modules?**
   _Cohesion score 0.11372549019607843 - nodes in this community are weakly interconnected._
 - **Why does `String` connect `String` to `Equatable`, `TextVNInputController`, `ConfigStore`, `IpcServer`, `SessionCutoverTests`, `.emit`, `AppDelegate`, `.strategy`, `MarkedState`, `IpcClient`, `XCTestCase`, `EmojiPickerModel`, `ConfigWatcher`, `ImeEngine`, `Foundation`, `AXSnapshot`, `Op`, `B. macOS`, `OwnerRule`, `AutostartManager`, `IpcServerAssistTests`, `EventTapController`, `.push`, `AppSpellProvider`, `.run`, `.fixSelection`, `SessionInputRestorer`, `FieldContext`, `EmojiBrowserModel`, `SessionDriver`, `.inject`, `Problem`, `English`, `MacSpellProvider`?**
-  _High betweenness centrality (0.069) - this node is a cross-community bridge._
+  _High betweenness centrality (0.056) - this node is a cross-community bridge._
 - **Should `board/src/lib.rs` be split into smaller, more focused modules?**
   _Cohesion score 0.07936507936507936 - nodes in this community are weakly interconnected._
 - **Why does `TextVNInputController` connect `TextVNInputController` to `lc_drive`, `EN`, `SessionCutoverTests`, `.emit`, `.handle`, `.strategy`, `MarkedState`, `String`, `IpcClient`, `Luồng SF — `textvn-session``, `XCTestCase`, `EmojiPickerModel`, `ImeEngine`, `Foundation`, `Diagnostics`, `SessionDriver`, `3.2. Lỗi gõ chữ bị gạch chân (Underline / Preedit Artifacts) trên Windows, macOS và Linux`, `3. ĐIỀU TRA GỐC RỄ (ROOT-CAUSE ANALYSIS) CÁC LỖI TRỌNG YẾU ĐƯỢC NÊU`, `English`?**
-  _High betweenness centrality (0.045) - this node is a cross-community bridge._
+  _High betweenness centrality (0.056) - this node is a cross-community bridge._
