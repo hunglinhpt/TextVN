@@ -1,0 +1,188 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! MATH-1 P/N/B: kiểm chứng các bản sửa lõi Math & Science:
+//! - Mẫu LaTeX dài hơn 64 ký tự (`\mat3x3`, `\bmat2x3`, `\det3`, `\hpt3`, `\cases2`) bung đủ.
+//! - `cf_html` tính đúng byte offset cho cả ASCII lẫn UTF-8 đa byte.
+//! - `ast::parse_latex` gắn `^`/`_` (`Sup`/`Sub`/`SubSup`/`UnderOver`) và `\begin{matrix}` + `to_unicode`/`to_mathml`/`to_typst`.
+//! - `clipboard::smart_convert` theo `AppProfile` (Word/MathML, Code/LaTeX, Typst, Chat/Unicode) & hard-reject.
+//! - `Engine::set_now_ms` giúp `chord_timeout_ms` (1500 ms) thật sự hết hạn.
+//! - `SupChain`/`SubChain` mở rộng chữ cái (`eˣ`, `aₖ`, `xᵃ`).
+
+use textvn_core::{keymap, sim, Action, Engine, EngineOptions, KeyEvent, FLAG_CONSUMED};
+use textvn_math::app_bridge::AppProfile;
+use textvn_math::ast::{parse_latex, MathNode};
+use textvn_math::clipboard::smart_convert;
+use textvn_math::config::MathOutputMode;
+use textvn_math::converter::{cf_html, to_latex, to_mathml, to_typst, to_unicode};
+
+fn type_math(mode: MathOutputMode, keys: &str) -> String {
+    let mut o = EngineOptions::default();
+    o.math.enabled = true;
+    o.math.output_mode = mode;
+    let mut e = Engine::new(o);
+    let mut buf: Vec<char> = Vec::new();
+    for c in keys.chars().chain([' ']) {
+        let k = match c {
+            ' ' => KeyEvent {
+                vk: keymap::vk::SPACE,
+                ch: ' ' as u32,
+                key_down: true,
+                ..Default::default()
+            },
+            _ => KeyEvent::char_down(c),
+        };
+        let out = e.key(&k);
+        if out.flags & FLAG_CONSUMED == 0 || out.action != Action::Pass {
+            sim::apply(&mut buf, &out.action, &k);
+        }
+    }
+    buf.iter().collect::<String>().trim_end().to_string()
+}
+
+#[test]
+fn math1_long_latex_templates_expand_past_64_chars_pnb() {
+    // P: các mẫu dài >= 64 ký tự bung đầy đủ ở chế độ LaTeX (trước MATH-1 bị MAX_TEXT=64 bỏ rơi).
+    for (cmd, needle) in [
+        ("\\mat3x3", "\\begin{matrix}"),
+        ("\\bmat2x3", "\\begin{bmatrix}"),
+        ("\\pmat2x2", "\\begin{pmatrix}"),
+        ("\\pmat3x3", "\\begin{pmatrix}"),
+        ("\\det3", "\\begin{vmatrix}"),
+        ("\\hpt4", "\\begin{cases}"),
+    ] {
+        let got = type_math(MathOutputMode::Latex, cmd);
+        assert!(
+            got.contains(needle) && got.len() >= 64,
+            "mẫu `{cmd}` phải bung >= 64 ký tự và chứa `{needle}`, nhận `{got}` (len={})",
+            got.len()
+        );
+    }
+    assert!(type_math(MathOutputMode::Latex, "\\hpt3").contains("\\begin{cases}"));
+    assert!(type_math(MathOutputMode::Latex, "\\cases2").contains("\\begin{cases}"));
+
+    // N: tắt Math & Science thì chuỗi giữ nguyên.
+    let mut e = Engine::new(EngineOptions::default());
+    let mut buf = Vec::new();
+    for c in "\\mat3x3 ".chars() {
+        let k = KeyEvent::char_down(c);
+        let out = e.key(&k);
+        sim::apply(&mut buf, &out.action, &k);
+    }
+    assert_eq!(buf.iter().collect::<String>(), "\\mat3x3 ");
+}
+
+#[test]
+fn math1_cf_html_exact_byte_offsets_ascii_and_utf8() {
+    for body in [
+        "<math><mi>x</mi></math>",
+        "<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><mi>α</mi><mo>+</mo><mtext>H₂SO₄</mtext></math>",
+    ] {
+        let out = cf_html(body);
+        let read_off = |tag: &str| -> usize {
+            let line = out
+                .lines()
+                .find(|l| l.starts_with(tag))
+                .expect("có header offset");
+            line[tag.len()..].trim().parse().expect("số nguyên offset")
+        };
+        let sh = read_off("StartHTML:");
+        let eh = read_off("EndHTML:");
+        let sf = read_off("StartFragment:");
+        let ef = read_off("EndFragment:");
+        assert_eq!(&out[sf..ef], body, "StartFragment..EndFragment phải khớp đúng body");
+        assert!(out[sh..eh].starts_with("<html><body><!--StartFragment-->"));
+        assert!(out[sh..eh].ends_with("<!--EndFragment--></body></html>"));
+        assert_eq!(eh, out.len());
+    }
+}
+
+#[test]
+fn math1_ast_scripts_matrix_and_converters_pnb() {
+    // P: x^2, a_k, x_i^2, \sum_{i=1}^{n}, \begin{matrix}
+    let sup = parse_latex("x^2").expect("x^2");
+    assert!(matches!(sup, MathNode::Sup(_, _)));
+    assert_eq!(to_unicode(&sup), "x²");
+    assert_eq!(to_latex(&sup), "x^{2}");
+    assert!(to_mathml(&sup, false).contains("<msup>"));
+
+    let sub = parse_latex("a_k").expect("a_k");
+    assert!(matches!(sub, MathNode::Sub(_, _)));
+    assert_eq!(to_unicode(&sub), "aₖ");
+
+    let sum = parse_latex("\\sum_{i=1}^{n} \\alpha_i").expect("sum");
+    let u = to_unicode(&sum);
+    assert!(u.contains('∑') && u.contains('α'), "unicode: {u}");
+    let mml = to_mathml(&sum, true);
+    assert!(
+        mml.contains("<munderover>") && mml.contains("<mi>α</mi>"),
+        "mathml: {mml}"
+    );
+    let typ = to_typst(&parse_latex("\\alpha \\leq \\infty").unwrap());
+    assert_eq!(typ, "alpha <= infinity");
+
+    let mat = parse_latex("\\begin{pmatrix} a & b \\\\ c & d \\end{pmatrix}").expect("matrix");
+    assert!(matches!(mat, MathNode::Matrix(ref rows) if rows.len() == 2 && rows[0].len() == 2));
+    assert!(to_mathml(&mat, true).contains("<mtable>"));
+    assert_eq!(to_unicode(&mat), "[a  b; c  d]");
+}
+
+#[test]
+fn math1_smart_convert_targets_and_hard_reject_pnb() {
+    let word = AppProfile::new("WINWORD.EXE", "", "");
+    let code = AppProfile::new("Code.exe", "", "");
+    let typst = AppProfile::new("Code.exe", "", "paper.typ — Visual Studio Code");
+    let chat = AppProfile::new("Zalo.exe", "", "");
+
+    // P: LaTeX → Word (MathML + CF_HTML + Unicode), Code (LaTeX), Typst, Chat (Unicode).
+    let w = smart_convert("\\frac{a}{b}", &word, false).expect("Word MathML");
+    assert!(w.mathml.as_deref().unwrap_or("").contains("<mfrac>"));
+    assert!(w.html.as_deref().unwrap_or("").contains("StartFragment:"));
+    assert_eq!(w.text, "a/b");
+
+    let c = smart_convert("$\\alpha + \\beta$", &code, true).expect("Code LaTeX");
+    assert_eq!(c.text, "\\alpha + \\beta");
+
+    let t = smart_convert("\\frac{a}{b}", &typst, false).expect("Typst");
+    assert_eq!(t.text, "frac(a, b)");
+
+    let ch = smart_convert("x^2 + y^2", &chat, true).expect("Chat explicit Unicode");
+    assert_eq!(ch.text, "x² + y²");
+
+    // N: hard reject (đường dẫn, URL, tiền tệ, JSON) bị từ chối kể cả khi explicit=true.
+    for bad in [
+        "C:\\Users\\alpha",
+        "https://example.com/x^2",
+        "$50 - $100",
+        r#"{"a": 1}"#,
+    ] {
+        assert!(
+            smart_convert(bad, &word, true).is_none(),
+            "phải chặn `{bad}`"
+        );
+    }
+}
+
+#[test]
+fn math1_chord_timeout_expires_with_real_now_ms_and_sup_sub_letters() {
+    // P: `to_unicode` hỗ trợ chữ cái đầy đủ (`eˣ`, `aₖ`), còn gõ chuỗi `^`/`_` trực tiếp dừng ở chữ cái thường (`x²y`).
+    assert_eq!(to_unicode(&parse_latex("e^x").unwrap()), "eˣ");
+    assert_eq!(to_unicode(&parse_latex("a_k").unwrap()), "aₖ");
+    assert_eq!(type_math(MathOutputMode::Normal, "x`^2y"), "x²y");
+
+    // P/B: leader `` ` `` rồi đợi quá 1500 ms (set_now_ms) ⇒ chord hết hạn, phím `a` không còn thành `α`.
+    let mut o = EngineOptions::default();
+    o.math.enabled = true;
+    o.math.chord_timeout_ms = 1500;
+    let mut e = Engine::new(o);
+    e.set_now_ms(1000);
+    let _ = e.key(&KeyEvent::char_down('`'));
+    e.set_now_ms(2600); // > 1500 ms
+    let out = e.key(&KeyEvent::char_down('a'));
+    let emitted: String = match &out.action {
+        Action::Commit { insert } | Action::Replace { insert, .. } => insert.iter().collect(),
+        _ => String::new(),
+    };
+    assert_ne!(
+        emitted, "α",
+        "chord quá 1500 ms không được biến `a` thành `α`"
+    );
+}

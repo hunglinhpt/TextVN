@@ -95,7 +95,7 @@ impl<'a> LatexParser<'a> {
             if self.token_count > MAX_TOKENS || self.depth > MAX_DEPTH {
                 return None;
             }
-            match self.parse_atom() {
+            match self.parse_postfix() {
                 Some(n) => nodes.push(n),
                 None => break,
             }
@@ -107,6 +107,63 @@ impl<'a> LatexParser<'a> {
             Some(nodes.pop().unwrap())
         } else {
             Some(MathNode::Seq(nodes))
+        }
+    }
+
+    /// MATH-1: gắn hậu tố `^` / `_` thành `Sup` / `Sub` / `SubSup` / `UnderOver` ngay khi phân tích.
+    fn parse_postfix(&mut self) -> Option<MathNode> {
+        let mut base = self.parse_atom()?;
+        let mut sub: Option<MathNode> = None;
+        let mut sup: Option<MathNode> = None;
+        loop {
+            self.skip_ws();
+            match self.peek() {
+                Some('^') if sup.is_none() => {
+                    self.next();
+                    sup = Some(self.parse_script_arg()?);
+                }
+                Some('_') if sub.is_none() => {
+                    self.next();
+                    sub = Some(self.parse_script_arg()?);
+                }
+                _ => break,
+            }
+        }
+        let is_big_op =
+            matches!(&base, MathNode::Ident(s) if matches!(s.as_str(), "∑" | "∫" | "∏"));
+        base = match (sub, sup) {
+            (Some(s), Some(e)) if is_big_op => {
+                MathNode::UnderOver(Box::new(base), Box::new(s), Box::new(e))
+            }
+            (Some(s), None) if is_big_op => MathNode::Under(Box::new(base), Box::new(s)),
+            (None, Some(e)) if is_big_op => MathNode::Over(Box::new(base), Box::new(e)),
+            (Some(s), Some(e)) => MathNode::SubSup(Box::new(base), Box::new(s), Box::new(e)),
+            (Some(s), None) => MathNode::Sub(Box::new(base), Box::new(s)),
+            (None, Some(e)) => MathNode::Sup(Box::new(base), Box::new(e)),
+            (None, None) => base,
+        };
+        Some(base)
+    }
+
+    /// Đối số sau `^` / `_`: một nhóm `{...}` hoặc đúng một nguyên tử đơn (`x^2`, `x^n`, `x^\alpha`).
+    fn parse_script_arg(&mut self) -> Option<MathNode> {
+        self.skip_ws();
+        match self.peek()? {
+            '{' => self.parse_braced(),
+            '\\' => self.parse_command(),
+            '0'..='9' => {
+                let c = self.next()?;
+                Some(MathNode::Num(c.to_string()))
+            }
+            'a'..='z' | 'A'..='Z' => {
+                let c = self.next()?;
+                Some(MathNode::Ident(c.to_string()))
+            }
+            '}' => None,
+            _ => {
+                let c = self.next()?;
+                Some(MathNode::Op(c.to_string()))
+            }
         }
     }
 
@@ -216,11 +273,66 @@ impl<'a> LatexParser<'a> {
                 };
                 Some(MathNode::Ident(op.to_string()))
             }
+            "begin" => self.parse_begin_env(),
+            "left" | "right" => {
+                // Giữ ngoặc sau `\left`/`\right` (bỏ dấu `.` vô hình).
+                self.skip_ws();
+                if self.peek() == Some('.') {
+                    self.next();
+                    return self.parse_atom();
+                }
+                self.parse_atom()
+            }
             _ => {
-                // Unknown command — treat as identifier
+                // Unknown command — giữ dạng `\cmd` để `to_latex` khôi phục nguyên vẹn,
+                // còn `to_unicode` / `to_mathml` / `to_typst` tra bảng ký hiệu.
                 Some(MathNode::Ident(format!("\\{}", cmd)))
             }
         }
+    }
+
+    /// Phân tích `\begin{matrix|pmatrix|bmatrix|vmatrix|cases} ... \end{...}` → `MathNode::Matrix`.
+    fn parse_begin_env(&mut self) -> Option<MathNode> {
+        let env_node = self.parse_braced()?;
+        let env_name = extract_text(&env_node);
+        let end_tag: Vec<char> = format!("\\end{{{env_name}}}").chars().collect();
+        let body_start = self.pos;
+        let mut body_end = None;
+        while self.pos + end_tag.len() <= self.input.len() {
+            if self.input[self.pos..self.pos + end_tag.len()] == end_tag[..] {
+                body_end = Some(self.pos);
+                self.pos += end_tag.len();
+                break;
+            }
+            self.pos += 1;
+            self.token_count += 1;
+            if self.token_count > MAX_TOKENS {
+                return None;
+            }
+        }
+        let end = body_end?;
+        let body: String = self.input[body_start..end].iter().collect();
+        let mut rows = Vec::new();
+        for raw_row in body.split("\\\\") {
+            let trimmed = raw_row.trim();
+            if trimmed.is_empty() {
+                continue;
+            }
+            let mut cells = Vec::new();
+            for raw_cell in trimmed.split('&') {
+                let cell = raw_cell.trim();
+                if cell.is_empty() {
+                    cells.push(MathNode::Ident(String::new()));
+                } else {
+                    cells.push(parse_latex(cell)?);
+                }
+            }
+            rows.push(cells);
+        }
+        if rows.is_empty() {
+            return None;
+        }
+        Some(MathNode::Matrix(rows))
     }
 
     fn parse_braced(&mut self) -> Option<MathNode> {
@@ -265,13 +377,25 @@ fn extract_text(node: &MathNode) -> String {
     }
 }
 
+/// Gỡ cặp dấu bọc ngoài (`$$...$$`, `$...$`, `\[...\]`, `\(...\)`) nếu có.
+fn strip_math_delimiters(input: &str) -> &str {
+    let s = input.trim();
+    for (open, close) in [("$$", "$$"), ("\\[", "\\]"), ("\\(", "\\)"), ("$", "$")] {
+        if s.len() > open.len() + close.len() && s.starts_with(open) && s.ends_with(close) {
+            return s[open.len()..s.len() - close.len()].trim();
+        }
+    }
+    s
+}
+
 /// Parse LaTeX string into AST
 pub fn parse_latex(input: &str) -> Option<MathNode> {
-    if input.chars().count() > MAX_TOKENS {
+    let inner = strip_math_delimiters(input);
+    if inner.is_empty() || inner.chars().count() > MAX_TOKENS {
         return None;
     }
-    let mut storage: Vec<char> = Vec::with_capacity(input.len());
-    let mut parser = LatexParser::new(input, &mut storage);
+    let mut storage: Vec<char> = Vec::with_capacity(inner.len());
+    let mut parser = LatexParser::new(inner, &mut storage);
     parser.parse()
 }
 

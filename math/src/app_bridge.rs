@@ -35,6 +35,11 @@ pub fn resolve_app(process_name: &str, window_class: &str, window_title: &str) -
         return AppCategory::OfficeEquation;
     }
 
+    // Typst editors / `.typ` files
+    if proc.contains("typst") || title.contains(".typ") || title.contains("tinymist") {
+        return AppCategory::CodeEditor;
+    }
+
     // Code editors / LaTeX
     if proc.contains("code")
         || proc.contains("obsidian")
@@ -139,16 +144,22 @@ impl AppProfile {
 
     pub fn new(process_name: &str, window_class: &str, window_title: &str) -> Self {
         let cat = resolve_app(process_name, window_class, window_title);
-        let format = match cat {
-            AppCategory::OfficeEquation => AppFormatKind::MathML,
-            AppCategory::CodeEditor => AppFormatKind::Latex,
-            AppCategory::ChatPresentation => AppFormatKind::Unicode,
-            AppCategory::Terminal => AppFormatKind::Unicode,
-            AppCategory::Unknown => AppFormatKind::Unicode,
-        };
         let proc = process_name.to_ascii_lowercase();
         let class = window_class.to_ascii_lowercase();
         let title = window_title.to_ascii_lowercase();
+        let is_typst =
+            proc.contains("typst") || title.contains(".typ") || title.contains("tinymist");
+        let format = if is_typst {
+            AppFormatKind::Typst
+        } else {
+            match cat {
+                AppCategory::OfficeEquation => AppFormatKind::MathML,
+                AppCategory::CodeEditor => AppFormatKind::Latex,
+                AppCategory::ChatPresentation => AppFormatKind::Unicode,
+                AppCategory::Terminal => AppFormatKind::Unicode,
+                AppCategory::Unknown => AppFormatKind::Unicode,
+            }
+        };
         // Chỉ chặn chords bên trong MathType / Equation Editor OLE thật — không chặn cả
         // WINWORD.EXE đang gõ văn bản hay công thức thường (C9).
         let is_mathtype = proc.contains("mathtype")

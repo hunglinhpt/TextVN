@@ -85,9 +85,8 @@ const GREEK_UPPER: &[(char, &str, &str)] = &[
     ('X', "Ξ", "\\Xi"),
 ];
 
-/// Ánh xạ ký tự trong chuỗi superscript/subscript (Normal & UnicodeMath):
-/// chữ số `0-9`, dấu `+-`, ngoặc `()` và chỉ số phổ thông `n`, `i` (`x²`, `xⁿ`, `x⁻¹`,
-/// `H₂O`, `H₂SO₄`, `SO₄²⁻`, `Ca²⁺`, `aᵢ`, `aₙ`, `x⁽ⁿ⁺¹⁾`).
+/// Ánh xạ ký tự trong chuỗi superscript/subscript khi gõ trực tiếp (Normal & UnicodeMath):
+/// giữ đúng tập `0-9`, `+-`, `()`, `n`, `i` để chữ cái thường tiếp sau (`x²y`, `H₂O`) kết thúc chain.
 fn map_sup_char(c: char) -> Option<char> {
     Some(match c {
         '0' => '⁰',
