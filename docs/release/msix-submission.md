@@ -222,9 +222,13 @@ phát hành đã có version ≥ gói của tag.
 
 Hành vi của `msstore publish` (mã nguồn v0.4.3) cần biết:
 
-- Tạo submission mới **từ bản đang phát hành** và chỉ thay **package**: listing, ảnh, giá,
-  thị trường, ghi chú chứng nhận giữ nguyên. Mục "What's new in this version" cũng giữ nội
-  dung cũ → muốn viết mới thì chạy chế độ `draft`, sửa trên Partner Center rồi bấm Submit.
+- Tạo submission mới **từ bản đang phát hành** và chỉ thay **package**: ảnh, giá, thị trường, ghi
+  chú chứng nhận giữ nguyên. Workflow luôn upload dạng nháp (`--noCommit`), sửa chữ, rồi mới commit.
+- **Chữ trên trang Store (G30):** `cargo xtask store-notes <ver> <dir>` lấy "What's new" VI + EN từ
+  mục của bản đó trong CHANGELOG (đoạn tóm tắt + các dòng Windows, tối đa 1500 ký tự) và mô tả từ
+  `store/listing/description.{vi,en}.txt` (không có tệp thì giữ mô tả đang có);
+  `tools/release/store-set-listing.ps1` ghi vào bản nháp, listing `vi*` dùng tiếng Việt, ngôn ngữ
+  khác dùng tiếng Anh. Bước này hỏng thì không commit. Ảnh chụp vẫn đổi tay trên Partner Center.
 - **Xoá bản nháp đang chờ** (pending submission) trên Partner Center nếu có — đừng để dở bản
   nháp sửa tay khi chạy workflow. Submission đang chứng nhận dở thì không xoá được → bước
   publish báo lỗi; chờ xong (hoặc huỷ trên Partner Center) rồi chạy lại.

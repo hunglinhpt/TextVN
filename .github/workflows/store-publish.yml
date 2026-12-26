@@ -154,6 +154,23 @@ jobs:
           path: store-pkg/${{ steps.pkg.outputs.name }}
           if-no-files-found: error
           retention-days: 7
+      # Chữ cho trang Store: "What's new" lấy từ CHANGELOG của bản này, mô tả từ store/listing/.
+      # G30: bắt buộc mỗi lần nộp — CHANGELOG thiếu mục của bản này thì dừng, không nộp với chữ cũ.
+      - name: Prepare Store listing text
+        env:
+          VERSION: ${{ steps.resolve.outputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p store-text
+          cp tools/release/store-set-listing.ps1 store-text/
+          cargo xtask store-notes "$VERSION" store-text
+          cat store-text/notes.*.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: store-text
+          path: store-text
+          if-no-files-found: error
+          retention-days: 7
 
   submit:
     needs: verify
@@ -180,6 +197,10 @@ jobs:
         with:
           name: store-msix
           path: store-pkg
+      - uses: actions/download-artifact@v4
+        with:
+          name: store-text
+          path: store-text
       - name: Re-check package hash
         env:
           WANT: ${{ needs.verify.outputs.sha256 }}
@@ -256,6 +277,13 @@ jobs:
             $v = $null
             if ([version]::TryParse([string]$pk.Version, [ref]$v)) { $versions += $v }
           }
+          # Chữ đang có trên trang Store (công khai) — để đối chiếu với store/listing/ và CHANGELOG.
+          foreach ($l in @(if ($sub.Listings) { $sub.Listings.PSObject.Properties })) {
+            "::group::Listing $($l.Name)"
+            "Mô tả:`n$($l.Value.BaseListing.Description)"
+            "What's new:`n$($l.Value.BaseListing.ReleaseNotes)"
+            "::endgroup::"
+          }
           $max = $versions | Sort-Object | Select-Object -Last 1
           "Gói của tag này: $new; version cao nhất trong submission trên: $max"
           $busy = 'CommitStarted', 'PreProcessing', 'Certification', 'PendingPublication', 'Publishing', 'Release'
@@ -284,12 +312,39 @@ jobs:
         if: env.MODE != 'check'
         run: |
           # publish thay bản nháp đang chờ (nếu có) bằng submission mới từ bản đã phát hành,
-          # chỉ đổi package; listing/giá/thị trường giữ nguyên. draft = --noCommit.
+          # chỉ đổi package; listing/giá/thị trường giữ nguyên. Luôn --noCommit: hai bước sau
+          # sửa chữ trên trang Store rồi mới commit (mode submit).
           # KHÔNG thêm --verbose: mức Information của CLI in FileUploadUrl (SAS) ra log công khai.
-          $cliArgs = @('publish', $env:MSIX_PATH, '--appId', $env:STORE_PRODUCT_ID)
-          if ($env:MODE -eq 'draft') { $cliArgs += '--noCommit' }
-          & msstore @cliArgs
+          msstore publish $env:MSIX_PATH --appId $env:STORE_PRODUCT_ID --noCommit
           if ($LASTEXITCODE -ne 0) { throw "msstore publish exit $LASTEXITCODE" }
+      - name: Update What's new and description
+        id: listing
+        if: env.MODE != 'check'
+        # G30: hỏng ở đây thì KHÔNG commit — bản nháp ở lại Partner Center, lần chạy sau tự thay.
+        run: |
+          $in = Join-Path $env:RUNNER_TEMP 'submission.json'
+          $out = Join-Path $env:RUNNER_TEMP 'submission-new.json'
+          try {
+            # Bỏ stdout của get/update khỏi log: JSON có FileUploadUrl.
+            $raw = & msstore submission get $env:STORE_PRODUCT_ID
+            if ($LASTEXITCODE -ne 0) { throw "msstore submission get exit $LASTEXITCODE" }
+            [IO.File]::WriteAllText($in, ($raw -join "`n"), [Text.UTF8Encoding]::new($false))
+            & store-text\store-set-listing.ps1 -Submission $in -TextDir store-text -Out $out
+            $null = & msstore submission update $env:STORE_PRODUCT_ID --payload $out
+            if ($LASTEXITCODE -ne 0) { throw "msstore submission update exit $LASTEXITCODE" }
+            "OK   đã ghi chữ mới vào bản nháp"
+          } finally {
+            Remove-Item -LiteralPath $in, $out -Force -ErrorAction SilentlyContinue
+          }
+      - name: Commit submission
+        id: commit
+        if: env.MODE == 'submit'
+        run: |
+          msstore submission publish $env:STORE_PRODUCT_ID
+          if ($LASTEXITCODE -ne 0) { throw "msstore submission publish exit $LASTEXITCODE" }
+          # Chờ Partner Center xử lý commit; CommitFailed thì exit khác 0.
+          msstore submission poll $env:STORE_PRODUCT_ID
+          if ($LASTEXITCODE -ne 0) { throw "msstore submission poll exit $LASTEXITCODE" }
       - name: Summary and submission status
         if: always() && (steps.state.outcome == 'success' || steps.state.outcome == 'failure')
         # Chỉ để đọc — lỗi đọc trạng thái không làm đỏ lượt nộp đã thành công.
@@ -297,6 +352,8 @@ jobs:
         env:
           SHA256: ${{ needs.verify.outputs.sha256 }}
           OUTCOME: ${{ steps.publish.outcome }}
+          LISTING: ${{ steps.listing.outcome }}
+          COMMIT: ${{ steps.commit.outcome }}
           STATE_STATUS: ${{ steps.state.outputs.status }}
           STORE_VERSION: ${{ steps.state.outputs.store_version }}
           NEW_VERSION: ${{ steps.state.outputs.new_version }}
@@ -307,7 +364,7 @@ jobs:
             ""
             "- Gói: ``$env:PKG_NAME`` (Version ``$env:NEW_VERSION``, sha256 ``$env:SHA256``)"
             "- Store trước lượt này: submission ``$env:STATE_STATUS``, version cao nhất ``$env:STORE_VERSION``"
-            "- Chế độ: **$env:MODE** (check = chỉ đọc; draft = bản nháp chờ bấm Submit; submit = đã nộp chứng nhận) — msstore publish: **$env:OUTCOME**"
+            "- Chế độ: **$env:MODE** (check = chỉ đọc; draft = bản nháp chờ bấm Submit; submit = đã nộp chứng nhận) — upload gói: **$env:OUTCOME**, chữ trang Store: **$env:LISTING**, commit: **$env:COMMIT**"
           )
           if ($env:BLOCK) { $summary += "- Bị chặn: $env:BLOCK" }
           $summary += "- Partner Center: https://partner.microsoft.com/dashboard/products/$env:STORE_PRODUCT_ID/overview"
