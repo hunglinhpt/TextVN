@@ -89,7 +89,7 @@
 {"case":"shared/telex_horn_w_01","step":43,"cmd":"eat_key","text":"","n":0}
 {"case":"shared/telex_horn_w_01","step":44,"cmd":"set_preedit","text":"sỏ","n":2}
 {"case":"shared/telex_horn_w_01","step":44,"cmd":"eat_key","text":"","n":0}
-{"case":"shared/telex_horn_w_01","step":45,"cmd":"set_preedit","text":"sỏt","n":3}
+{"case":"shared/telex_horn_w_01","step":45,"cmd":"set_preedit","text":"sort","n":4}
 {"case":"shared/telex_horn_w_01","step":45,"cmd":"eat_key","text":"","n":0}
 {"case":"shared/telex_horn_w_01","step":46,"cmd":"forward_key","text":"","n":0}
 {"case":"shared/telex_horn_w_01","step":46,"cmd":"commit","text":"sort","n":0}

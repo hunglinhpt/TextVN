@@ -5,7 +5,7 @@
 :config method=telex diacritic_style=new auto_restore_english=true english_words=text
 :app notepad.exe field=body
 :type "text"
-:expect "tẽt"
+:expect "text"
 :key Space
 :expect "text "
-:expect_action RESTORE
+:expect_action COMMIT

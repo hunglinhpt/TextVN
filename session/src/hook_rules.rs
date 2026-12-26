@@ -250,6 +250,8 @@ pub fn is_plain_edit(class: &str) -> bool {
 /// phải hỏi ứng dụng. Ứng dụng đổi ký tự che lúc đang chạy (`EM_SETPASSWORDCHAR`): `Edit` và `RICHEDIT50W` đổi cờ theo,
 /// `RichEdit20W` thì không (đo trên Windows 11). `None` = không kết luận được, chờ UI Automation: RichEdit không cờ, ô tự
 /// vẽ, trình duyệt. `class` viết thường.
+///
+/// E248: `Scintilla` (Notepad++, SciTE) là ô soạn mã, không có chế độ che chữ nên không bao giờ là ô mật khẩu.
 #[must_use]
 pub fn native_edit_is_password(class: &str, style: u32) -> Option<bool> {
     const ES_PASSWORD: u32 = 0x0020;
@@ -257,7 +259,7 @@ pub fn native_edit_is_password(class: &str, style: u32) -> Option<bool> {
     if style & ES_PASSWORD != 0 && (plain || class.contains("richedit")) {
         return Some(true);
     }
-    plain.then_some(false)
+    (plain || class == "scintilla").then_some(false)
 }
 
 /// E235: Windows báo focus nhiều lần cho cùng một ô lúc cửa sổ vừa mở (đo: 3 lần trong 30 ms). Ô `Edit` đang gõ được, bàn
@@ -509,10 +511,27 @@ mod tests {
         }
         assert_eq!(native_edit_is_password("richedit50w", PASSWORD), Some(true));
         assert_eq!(native_edit_is_password("richedit50w", TEXT), None);
-        for class in ["tsynedit", "scintilla", "chrome_widgetwin_1", ""] {
+        for class in ["tsynedit", "chrome_widgetwin_1", ""] {
             assert_eq!(native_edit_is_password(class, PASSWORD), None, "{class}");
             assert_eq!(native_edit_is_password(class, TEXT), None, "{class}");
         }
+    }
+
+    /// E248. P: Notepad++ gõ được ngay từ phím đầu. N: lớp tên gần giống vẫn phải chờ. B: cờ 0x20 không làm nó thành ô mật
+    /// khẩu, và báo focus lại đúng ô thì giữ từ đang gõ.
+    #[test]
+    fn e248_o_soan_ma_scintilla_khong_phai_o_mat_khau_pnb() {
+        for style in [0x5001_0000, 0x5001_0020] {
+            assert_eq!(native_edit_is_password("scintilla", style), Some(false));
+        }
+        for class in ["scintillapassword", "myscintilla", "scintilla.popup"] {
+            assert_eq!(native_edit_is_password(class, 0), None, "{class}");
+        }
+        assert!(focus_event_keeps_word(
+            true,
+            true,
+            native_edit_is_password("scintilla", 0)
+        ));
     }
 
     /// P: báo lại đúng ô `Edit` đang gõ. N: bàn phím đã sang ô khác, ô vừa thành ô mật khẩu. B: chưa biết gì về ô, hoặc ô

@@ -13,6 +13,16 @@
 
 > **R2-163 (2026-11-22, vòng audit CI parity):** `ci-macos.yml` có path filter nhưng thiếu `math/**` — trong khi `textvn-math` là dependency của `textvn-core` và được compile vào staticlib macOS (`ffi -> core -> math`), nên một commit sửa math-only (vd `2ddbd771`) KHÔNG kích hoạt ci-macos → gap parity 3 nền tảng. FCA: thêm `"math/**"` vào cả `push` lẫn `pull_request` paths của `ci-macos.yml` (YAML parse ok). Từ commit này, mọi sửa đổi ở `math/` đều chạy đủ gate macOS. Cùng vòng: ci-linux báo `unused dependency textvn-ipc` ở `textvn-cli` (chỉ dùng trong khối `cfg(windows)` của `doctor.rs`) → chuyển sang `[target.'cfg(windows)'.dependencies]`; quét lại cả 4 target (linux, windows-msvc x64, darwin arm64/x64) bằng `cargo +nightly check --workspace --all-targets` không còn warning manifest nào.
 
+## Bản 0.2.129 — tiếng Anh lẫn tiếng Việt đỡ sai, chữ mờ không chớp, viết hoa tên riêng (E248 đến E251) (2026-12-27)
+
+| Hạng mục | Bằng chứng |
+|---|---|
+| Nội dung | `microsoft` hiện đúng lúc đang gõ và sau khi xoá lùi (E250), nạp lại cấu hình giữa từ không làm sai dấu (E249), Notepad++ vừa mở (E248), chữ mờ không chớp trên Windows (E251), Trợ lý viết hoa tên riêng. DFMEA, DRBFM, 5 Why: `docs/release/E248-E251-DFMEA-DRBFM.md` |
+| Audit G29 (5 góc nhìn) | **Nghiệp vụ:** âm tiết tiếng Việt có thật luôn được giữ. **Kỹ thuật:** luật chờ hết từ chuyển vào lõi gõ, dùng chung ba hệ điều hành. **Bảo mật:** chỉ thêm lớp `Scintilla` vào danh sách không phải ô mật khẩu; không ghi nội dung phím. **UX:** chữ mờ hiện sau 200 ms ngừng gõ. **Hiệu năng:** đường gõ phím không thêm cấp phát bộ nhớ |
+| Đo | Máy thật 20 phút, 0.2.124: chữ mờ hiện 50 lần, trung vị 126 ms. 10.000 từ tiếng Anh thông dụng: 239 từ bị đổi chữ còn 170 |
+| Giới hạn | Ba chữ đầu của từ tiếng Anh vẫn có thể hiện dấu rồi tự trả lại. Tên người chỉ nhận khi có họ hoặc tên đệm rõ ràng |
+| KPI | KSR 12,5 % (VI 13,8 % · EN 9,9 %) · precision 40,1 % · Trợ lý recall 98,0 %, FP 0 · mã lỗi 397 (nợ 0) · rò rỉ eval 0 · `perf/quality/0.2.129.json` (cùng corpus đánh giá với 0.2.128) |
+
 ## Bản 0.2.128 — trình duyệt trên Linux đang chậm không còn dính chữ sau Enter vào tin trước (E246) (2026-12-26)
 
 | Hạng mục | Bằng chứng |
@@ -22,6 +32,10 @@
 | Gõ thật | Tạm dừng trình duyệt lúc bấm Enter: 0.2.127 hỏng 36/48 ca (Chrome, Firefox), bản này đạt 48/48; trên CI đạt 72/72 với Chrome, Edge, Firefox (run 51915105864). Nay là ca bắt buộc trong ci-linux |
 | Giới hạn | Ô nhập mất con trỏ quá 300 ms trong lúc bộ gõ đang giữ phím thì các phím đó bị bỏ. Chưa đo ứng dụng đứng trên phiên Wayland thật |
 | KPI | KSR 12,5 % (VI 13,8 % · EN 9,9 %) · precision 40,1 % · Trợ lý recall 98,0 %, FP 0 · mã lỗi 393 (nợ 0) · rò rỉ eval 0 · `perf/quality/0.2.128.json` (cùng corpus đánh giá với 0.2.127) |
+| Chạy thử `release.yml` (G23) | run 51967783618 xanh ở lượt 3, ci-macos 51967784329 xanh; các lượt đỏ trước vì GitHub thiếu máy macOS |
+| Phát hành | 2026-12-27 01:13 (giờ Hà Nội), tag `v0.2.128` ký GPG trên `8424c095`; `release-candidate` run 51981876838 xanh 41/41; 58 tệp. `SHA256SUMS.txt` và 14 chữ ký `.asc` Good, 15/15 mã kiểm khớp; 14 chữ ký Sigstore khớp chứng thư của `release.yml` tại tag (kiểm bằng openssl, chưa kiểm nhật ký Rekor). `approved/v0.2.128` commit `9e7f6ff3`, 58/58 địa chỉ raw tải được. Homebrew tap: `sync-cask` run 51988298081. `distro-publish` run 51988133817 còn chờ máy lúc ghi dòng này |
+| Lỗi đã biết | Chữ mờ chớp giữa các phím, `microsoft` hiện `micồt` lúc đang gõ, nạp lại cấu hình giữa từ, Notepad++ vừa mở: sửa ở 0.2.129 |
+| Hash ghim | `TextVN-macos-universal-v0.2.128.zip` `4cc8de4397251c5de01e0bbfc46f1ab545c3b206a51b33cc1d1e34a315fc0f3b` · mã nguồn v0.2.128 `0cba35501601cb135993195b6b326a9a2e99a2f7a00bd6dc52699acd9856bfd6` |
 
 ## Bản 0.2.127 — cài bản mới là bản TextVN cũ được tự gỡ, trên Windows (E244), macOS (E243), Linux (E242) (2026-12-26)
 
@@ -36,7 +50,7 @@
 | Giới hạn | Bản Store không gỡ được bản cài cho cả máy. Trường hợp IT nhập mật khẩu tài khoản quản trị khác thử bằng bộ gỡ mô phỏng, chưa thử với hai tài khoản thật |
 | KPI | KSR 12,5 % (VI 13,8 % · EN 9,9 %) · precision 40,1 % · Trợ lý recall 98,0 %, FP 0 · mã lỗi 392 (nợ 0) · rò rỉ eval 0 · `perf/quality/0.2.127.json` (cùng corpus đánh giá với 0.2.126) |
 | Chạy thử `release.yml` (G23) | run 51909208340 trên `d89bca58` xanh; run trước đó 51898859748 đỏ vì thiếu máy macOS của GitHub và vì E245 |
-| Phát hành | 2026-12-26 17:50 (giờ Hà Nội), tag `v0.2.127` ký GPG trên `d89bca58`; `release-candidate` run 51931794046 xanh; 58 tệp. `SHA256SUMS.txt` và 14 chữ ký `.asc` Good, 15/15 mã kiểm khớp; 14 chữ ký Sigstore khớp chứng thư của `release.yml` tại tag (kiểm bằng openssl, chưa kiểm chuỗi chứng thư và nhật ký Rekor). `approved/v0.2.127` commit `2934cc2f`, 58/58 địa chỉ raw tải được. Homebrew tap: `sync-cask` run 51937340308. `distro-publish` run 51937125057 xanh hết (PPA, COPR, OBS). `store-publish` bỏ qua, bản này chưa gửi lên Microsoft Store |
+| Phát hành | 2026-12-26 17:50 (giờ Hà Nội), tag `v0.2.127` ký GPG trên `d89bca58`; `release-candidate` run 51931794046 xanh; 58 tệp. `SHA256SUMS.txt` và 14 chữ ký `.asc` Good, 15/15 mã kiểm khớp; 14 chữ ký Sigstore khớp chứng thư của `release.yml` tại tag (kiểm bằng openssl, chưa kiểm chuỗi chứng thư và nhật ký Rekor). `approved/v0.2.127` commit `2934cc2f`, 58/58 địa chỉ raw tải được. Homebrew tap: `sync-cask` run 51937340308. `distro-publish` run 51937125057 xanh hết (PPA, COPR, OBS). `distro-install-check` run 51941667668 xanh. `store-publish` bỏ qua, bản này chưa gửi lên Microsoft Store |
 | Hash ghim | `TextVN-macos-universal-v0.2.127.zip` `783323f0de071d52176d615f47375e029caf85efa1d8f3029cff006822d867bb` · mã nguồn v0.2.127 `09b81fee231d57cf323f676f3129e6784495c7e77eeb5c1f384f5301e6288d6b` |
 
 ## Bản 0.2.126 — Firefox trên Linux đang chậm không còn làm mất chữ đầu của từ kế (E238) · ứng dụng Qt trên Windows đang chậm không còn dính chữ sau Enter vào tin trước (E241) (2026-12-26)

@@ -295,6 +295,57 @@ pub(crate) fn en_words10k_contains(word: &str) -> bool {
     en_words10k_sorted().binary_search(&word).is_ok()
 }
 
+/// E250: ngắn hơn thế này thì chưa đủ để nói là tiếng Anh (`dir`, `or` cũng là `dỉ`, `ỏ`).
+pub(crate) const EN_LIVE_MIN_CHARS: usize = 4;
+
+/// E250: phần đang gõ có phải phần đầu của một từ tiếng Anh thông dụng không. Chạy ở mỗi phím nên hai chữ đầu tra bảng
+/// trước, chỉ tìm trong khúc danh sách bắt đầu bằng hai chữ đó.
+pub(crate) fn is_en_word_prefix(typed: &[char]) -> bool {
+    if typed.len() < EN_LIVE_MIN_CHARS {
+        return false;
+    }
+    let Some(slot) = two_letter_slot(typed[0], typed[1]) else {
+        return false;
+    };
+    let starts = en_words10k_starts();
+    let bucket = &en_words10k_sorted()[usize::from(starts[slot])..usize::from(starts[slot + 1])];
+    // Hai chữ đầu đã khớp; so phần sau bằng byte, chữ ngoài ASCII không có trong danh sách.
+    let mut rest = [0u8; 64];
+    let Some(rest) = rest.get_mut(..typed.len() - 2) else {
+        return false;
+    };
+    for (to, c) in rest.iter_mut().zip(&typed[2..]) {
+        if !c.is_ascii() {
+            return false;
+        }
+        *to = c.to_ascii_lowercase() as u8;
+    }
+    let at = bucket.partition_point(|w| w.as_bytes()[2..] < *rest);
+    bucket
+        .get(at)
+        .is_some_and(|w| w.as_bytes()[2..].starts_with(rest))
+}
+
+fn two_letter_slot(a: char, b: char) -> Option<usize> {
+    let index = |c: char| {
+        c.is_ascii_alphabetic()
+            .then(|| usize::from(c.to_ascii_lowercase() as u8 - b'a'))
+    };
+    Some(index(a)? * 26 + index(b)?)
+}
+
+/// Vị trí bắt đầu trong danh sách 10k của từng cặp chữ đầu (`aa`, `ab`, …), thêm một mốc cuối.
+fn en_words10k_starts() -> &'static [u16; 677] {
+    static CACHE: OnceLock<[u16; 677]> = OnceLock::new();
+    CACHE.get_or_init(|| {
+        let words = en_words10k_sorted();
+        std::array::from_fn(|slot| {
+            let (a, b) = (b'a' + (slot / 26) as u8, b'a' + (slot % 26) as u8);
+            words.partition_point(|w| w.as_bytes() < &[a, b][..]) as u16
+        })
+    })
+}
+
 /// Từ có phải từ tiếng Anh đã hoàn chỉnh (en_common / en_freq / en_words10k) không.
 pub(crate) fn is_complete_en_word(lower: &str) -> bool {
     is_known_en_word(lower) || en_words10k_contains(lower)
@@ -1000,7 +1051,14 @@ pub fn should_restore(raw: &[char], display: &[char], english_words: &[String]) 
     let (mut fs, mut fh) = ([0u8; 96], String::new());
     let typed = crate::lower_into_buf(raw, &mut ts, &mut th);
     let folded = crate::lower_into_buf(display, &mut fs, &mut fh);
-    en_common_contains(typed) && !vn_common_contains(folded)
+    if en_common_contains(typed) && !vn_common_contains(folded) {
+        return true;
+    }
+    // E250: đúng luật ghép vần nhưng tiếng Việt không có âm tiết này (`trips` ra `tríp`, `poems` ra `poém`), còn chuỗi gõ
+    // là một từ tiếng Anh thông dụng.
+    typed.len() >= EN_LIVE_MIN_CHARS
+        && en_words10k_contains(typed)
+        && !crate::post::predict::is_known_vn_syllable(folded)
 }
 
 /// Parse một data word-list (mỗi dòng 1 từ; `#` và dòng trống là chú thích).

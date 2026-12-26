@@ -226,16 +226,14 @@ fn rsi4_cum_tinh_sau_dau_cach_tu_go_khong_goi_y_nhung_giu_chuoi_va_ca_nhan() {
     assert_eq!(text(&doc), "Kính gửi anh tuấn");
 }
 
-/// Khoá 1 từ quá yếu để tự nối: "customer"+Tab (R2-149 khôi phục từ) rồi Tab vẫn ra
-/// "customer service" và Tab thứ ba vẫn duyệt vòng sang "customer support".
+/// Khoá 1 từ quá yếu để tự nối: "customer"+Tab ra "customer service" và Tab kế vẫn duyệt vòng sang "customer support".
 #[test]
 fn one_word_context_keeps_cycling() {
     let mut e = engine(true);
     let mut doc = Vec::new();
     type_str(&mut e, &mut doc, "customer");
-    press(&mut e, &mut doc, &key('\t'));
-    assert_eq!(text(&doc), "customer");
-    assert_eq!(e.peek_completion().as_deref(), Some(" service"));
+    assert_eq!(text(&doc), "customer", "E250: hiện đúng ngay lúc gõ");
+    assert_eq!(e.peek_completion(), None, "E250: chưa vẽ chữ mờ lúc này");
     press(&mut e, &mut doc, &key('\t'));
     assert_eq!(text(&doc), "customer service");
     press(&mut e, &mut doc, &key('\t'));

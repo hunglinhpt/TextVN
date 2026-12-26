@@ -388,6 +388,9 @@ Bạn không cần tắt tiếng Việt mỗi lần gõ một từ tiếng Anh.
 - Khi bạn gõ dấu cách hoặc dấu câu, TextVN xem lại từ vừa gõ. Nếu đó không phải âm tiết tiếng Việt hợp
   lệ, hoặc là từ tiếng Anh thông dụng, chữ được trả về đúng các phím bạn gõ. `text`, `customer`,
   `email`, `report` giữ nguyên.
+- Từ chữ thứ tư, từ tiếng Anh thông dụng mà tiếng Việt không thể có thì hiện nguyên văn ngay lúc đang gõ
+  (`microsoft` không hiện `micồt` giữa chừng). Xoá lùi rồi gõ tiếp vẫn đúng. Từ như `soon` thì hiện `sôn` tới
+  khi hết từ, vì có thể bạn đang gõ `sống`.
 - **Esc** khi đang gõ dở: trả lại ngay các phím đã gõ của từ đó.
 - **Ctrl** nhấn rồi nhả một mình: chốt âm tiết đang gõ (`tunx` + Ctrl → `tũn`), hoặc đưa từ bị biến dấu
   về tiếng Anh (`sỏt` + Ctrl → `sort`).
@@ -534,6 +537,8 @@ trong bảng của IBus/Fcitx5 với dòng phụ "Trợ lý TextVN".
 - Lặp từ, lặp cụm 2–4 từ.
 - Thiếu hoặc thừa khoảng trắng quanh dấu câu; khoảng trắng trước `%` (`100 %` → `100%`).
 - Chữ thường đầu câu; đại từ `i` trong tiếng Anh.
+- Tên riêng viết thường: địa danh, hãng và sản phẩm quen thuộc (`hà nội` → `Hà Nội`, `microsoft` →
+  `Microsoft`), tên người có họ rõ ràng (`nguyễn văn an` → `Nguyễn Văn An`).
 - Phủ định kép; dấu phẩy sau liên từ.
 - `a`/`an` và các cặp từ dễ nhầm trong tiếng Anh.
 - Cụm từ hành chính hay viết sai: `bổ xung` → `bổ sung`, `xử dụng` → `sử dụng`, `kiểm xoát` → `kiểm soát`,
