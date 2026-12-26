@@ -580,6 +580,37 @@ pub fn reset_config_file(path: &Path) -> Result<SettingsDoc, DocError> {
     Ok(doc)
 }
 
+/// MATH-2 (G22): lưu trạng thái `math.enabled` / `math.output_mode` nguyên tử vào `config.json`
+/// khi phím tắt `Ctrl+Shift+M` / `Ctrl+Alt+M` được bấm trên Linux không chạy tiến trình khay
+/// (IBus/Fcitx5 qua `ime_session_ipc_persist` và Wayland qua `wl.rs`). Giữ nguyên mọi khoá khác,
+/// tôn trọng khoá chính sách máy (`machine_policy`), ghi nguyên tử qua [`SettingsDoc::save`].
+pub fn persist_math_state(
+    path: &Path,
+    enabled: Option<bool>,
+    output_mode: Option<textvn_math::MathOutputMode>,
+) -> Result<bool, DocError> {
+    let policy = crate::policy::machine_policy();
+    let mut doc = SettingsDoc::load(path, DocKind::Config);
+    let mut changed = false;
+    if let Some(v) = enabled {
+        if !policy.is_locked("math.enabled") {
+            doc.set_bool("math.enabled", v)?;
+            changed = true;
+        }
+    }
+    if let Some(mode) = output_mode {
+        if !policy.is_locked("math.output_mode") {
+            let val = serde_json::to_value(mode).map_err(|_| DocError::BadValue)?;
+            doc.set_value("math.output_mode", val)?;
+            changed = true;
+        }
+    }
+    if changed {
+        doc.save(path)?;
+    }
+    Ok(changed)
+}
+
 /// Ô soạn từ điển EN → `english_words[]`: trim, lowercase, chỉ chữ cái ASCII, bỏ dòng
 /// trống/`#`, khử trùng lặp giữ thứ tự. Nguồn DUY NHẤT cho Windows (tray), Linux (GTK qua
 /// C API) và macOS — ba nền tảng phải lưu file y hệt nhau.

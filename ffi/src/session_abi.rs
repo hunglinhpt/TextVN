@@ -716,6 +716,56 @@ pub(crate) fn ime_session_style_persist_impl(
     }
 }
 
+/// MATH-2 (G22): lưu thay đổi cấu hình từ lệnh `IME_SCMD_IPC` (`ToggleMath`, `CycleMathMode`)
+/// xuống `config.json` tại `path_utf8` (ghi nguyên tử, tôn trọng `machine_policy`) cho adapter Linux
+/// không chạy khay (`IBus`/`Fcitx5`), để trạng thái bền qua khởi động lại và lan sang mọi cửa sổ khác.
+/// Lệnh IPC khác (`AssistReport`…) hoặc session không có engine ⇒ `IME_OK` (không ghi).
+pub(crate) fn ime_session_ipc_persist_impl(
+    s: *mut ime_session,
+    msg_json: *const u8,
+    msg_len: usize,
+    path_utf8: *const u8,
+    path_len: usize,
+) -> i32 {
+    if s.is_null() || msg_json.is_null() || msg_len == 0 || path_utf8.is_null() || path_len == 0 {
+        return IME_ERR_INVALID_ARG;
+    }
+    let Some(json) = (unsafe { borrow_str(msg_json, msg_len) }) else {
+        return IME_ERR_INVALID_ARG;
+    };
+    let Some(path) = (unsafe { borrow_str(path_utf8, path_len) }) else {
+        return IME_ERR_INVALID_ARG;
+    };
+    let s = unsafe { &mut *s };
+    match catch_unwind(AssertUnwindSafe(|| {
+        let Ok(msg) = serde_json::from_str::<textvn_ipc::Message>(json) else {
+            return true;
+        };
+        let Some(host) = s.session.host() else {
+            return true;
+        };
+        let math = &host.engine().options().math;
+        match msg {
+            textvn_ipc::Message::ToggleMath => textvn_config::doc::persist_math_state(
+                std::path::Path::new(path),
+                Some(math.enabled),
+                None,
+            )
+            .is_ok(),
+            textvn_ipc::Message::CycleMathMode => textvn_config::doc::persist_math_state(
+                std::path::Path::new(path),
+                None,
+                Some(math.output_mode),
+            )
+            .is_ok(),
+            _ => true,
+        }
+    })) {
+        Ok(true) => IME_OK,
+        _ => IME_ERR_INTERNAL,
+    }
+}
+
 /// SEL-5b (G19a): cộng `n` lỗi vừa áp từ kiểm tra vùng chọn vào Dream RSI của engine trong session —
 /// xuất qua drain (`rsi_delta.sel_fixes`) như mọi bộ đếm. Session không có engine ⇒ `IME_OK` (không làm gì).
 pub(crate) fn ime_session_note_sel_fixes_impl(s: *mut ime_session, n: u64) -> i32 {
@@ -978,10 +1028,10 @@ pub(crate) fn ime_session_reload_config_impl(
 mod tests {
     use super::*;
     use crate::{
-        ime_session_event, ime_session_free, ime_session_new, ime_session_poll_idle,
-        ime_session_reload_config, ime_session_set_client_caps, ime_session_set_context,
-        ime_session_set_idle_poll, ime_session_set_spell_provider, ime_session_style_persist,
-        ime_session_wants_context_check,
+        ime_session_event, ime_session_free, ime_session_ipc_persist, ime_session_new,
+        ime_session_poll_idle, ime_session_reload_config, ime_session_set_client_caps,
+        ime_session_set_context, ime_session_set_idle_poll, ime_session_set_spell_provider,
+        ime_session_style_persist, ime_session_wants_context_check,
     };
     use textvn_session::AssistItem;
 
@@ -1150,6 +1200,101 @@ mod tests {
             IME_ERR_INVALID_ARG
         );
         ime_session_free(s);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// MATH-2: `Ctrl+Shift+M` / `Ctrl+Alt+M` phát `IME_SCMD_IPC`; gọi `ime_session_ipc_persist`
+    /// ghi nguyên tử xuống `config.json` (tạo mới hoặc giữ khoá khác), session thứ 2 nạp lại thấy đúng
+    /// `math.enabled` và `math.output_mode` mới. Lệnh IPC không liên quan ⇒ không ghi đè.
+    #[test]
+    fn math2_abi_ipc_persist_saves_toggle_and_cycle_across_sessions() {
+        let cfg = r#"{"config_version":1,"auto_capitalize":false,"math":{"enabled":false,"output_mode":"Normal"}}"#;
+        let (s1, rc) = engine_session(IME_SCAP_PREEDIT | IME_SCAP_POLICY_LINUX, cfg);
+        assert_eq!(rc, IME_OK);
+        let dir = std::env::temp_dir().join(format!("textvn-math2-persist-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("config.json");
+        let p = path.to_str().unwrap();
+
+        // 1) Ctrl+Shift+M trên s1 (file chưa tồn tại) → bật math.enabled=true và tạo config.json.
+        let mut e = ev(IME_SEV_KEYDOWN);
+        e.vk = 0x4D; // 'M'
+        e.ch = 'm' as u32;
+        e.mods = textvn_core::keymap::MOD_CTRL | textvn_core::keymap::MOD_SHIFT;
+        let mut out = ime_session_out_v1::default();
+        assert_eq!(ime_session_event(s1, &e, &mut out), IME_OK);
+        let ipc1 = (0..out.count as usize)
+            .map(|i| out.cmds[i])
+            .find(|c| c.kind == IME_SCMD_IPC)
+            .expect("Ctrl+Shift+M phải phát IME_SCMD_IPC");
+        let json1 =
+            out.arena[ipc1.text_off as usize..(ipc1.text_off + ipc1.text_len) as usize].to_vec();
+        assert_eq!(
+            ime_session_ipc_persist(s1, json1.as_ptr(), json1.len(), p.as_ptr(), p.len()),
+            IME_OK
+        );
+        let saved1 = std::fs::read_to_string(&path).unwrap();
+        let parsed1 = textvn_config::parse_config(&saved1).unwrap();
+        assert!(parsed1.math.enabled, "math.enabled phải được lưu là true");
+
+        // 2) Ctrl+Alt+M trên s1 → xoay output_mode Normal -> Latex và lưu xuống config.json.
+        e.mods = textvn_core::keymap::MOD_CTRL | textvn_core::keymap::MOD_ALT;
+        out = ime_session_out_v1::default();
+        assert_eq!(ime_session_event(s1, &e, &mut out), IME_OK);
+        let ipc2 = (0..out.count as usize)
+            .map(|i| out.cmds[i])
+            .find(|c| c.kind == IME_SCMD_IPC)
+            .expect("Ctrl+Alt+M phải phát IME_SCMD_IPC");
+        let json2 = &out.arena[ipc2.text_off as usize..(ipc2.text_off + ipc2.text_len) as usize];
+        assert_eq!(
+            ime_session_ipc_persist(s1, json2.as_ptr(), json2.len(), p.as_ptr(), p.len()),
+            IME_OK
+        );
+        let saved2 = std::fs::read_to_string(&path).unwrap();
+        let parsed2 = textvn_config::parse_config(&saved2).unwrap();
+        assert!(parsed2.math.enabled);
+        assert_eq!(
+            parsed2.math.output_mode,
+            textvn_config::MathOutputMode::Latex
+        );
+
+        // 3) Session thứ 2 nạp lại chính config.json vừa lưu → nhận đúng trạng thái mới
+        //    (bấm Ctrl+Alt+M một lần nữa phải xoay từ Latex → UnicodeMath, chứng minh s2 đã nạp Latex).
+        let (s2, rc2) = engine_session(IME_SCAP_PREEDIT | IME_SCAP_POLICY_LINUX, &saved2);
+        assert_eq!(rc2, IME_OK);
+        out = ime_session_out_v1::default();
+        assert_eq!(ime_session_event(s2, &e, &mut out), IME_OK);
+        let ipc3 = (0..out.count as usize)
+            .map(|i| out.cmds[i])
+            .find(|c| c.kind == IME_SCMD_IPC)
+            .expect("Ctrl+Alt+M trên s2 phải phát IME_SCMD_IPC");
+        let json3 = &out.arena[ipc3.text_off as usize..(ipc3.text_off + ipc3.text_len) as usize];
+        assert_eq!(
+            ime_session_ipc_persist(s2, json3.as_ptr(), json3.len(), p.as_ptr(), p.len()),
+            IME_OK
+        );
+        let saved3 = std::fs::read_to_string(&path).unwrap();
+        let parsed3 = textvn_config::parse_config(&saved3).unwrap();
+        assert!(parsed3.math.enabled);
+        assert_eq!(
+            parsed3.math.output_mode,
+            textvn_config::MathOutputMode::UnicodeMath
+        );
+
+        // 4) Tham số NULL / UTF-8 sai → IME_ERR_INVALID_ARG.
+        assert_eq!(
+            ime_session_ipc_persist(
+                std::ptr::null_mut(),
+                json1.as_ptr(),
+                json1.len(),
+                p.as_ptr(),
+                p.len()
+            ),
+            IME_ERR_INVALID_ARG
+        );
+        ime_session_free(s1);
+        ime_session_free(s2);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
