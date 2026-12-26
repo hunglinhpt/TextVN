@@ -25,6 +25,9 @@
 | E245 | Lần chạy thử phát hành (run 51898859748) lộ ra bài mô phỏng Store bỏ qua bước gỡ; đã sửa bài kiểm, sản phẩm không đổi |
 | Giới hạn | Bản Store không gỡ được bản cài cho cả máy. Trường hợp IT nhập mật khẩu tài khoản quản trị khác thử bằng bộ gỡ mô phỏng, chưa thử với hai tài khoản thật |
 | KPI | KSR 12,5 % (VI 13,8 % · EN 9,9 %) · precision 40,1 % · Trợ lý recall 98,0 %, FP 0 · mã lỗi 392 (nợ 0) · rò rỉ eval 0 · `perf/quality/0.2.127.json` (cùng corpus đánh giá với 0.2.126) |
+| Chạy thử `release.yml` (G23) | run 51909208340 trên `d89bca58` xanh; run trước đó 51898859748 đỏ vì thiếu máy macOS của GitHub và vì E245 |
+| Phát hành | 2026-12-26 17:50 (giờ Hà Nội), tag `v0.2.127` ký GPG trên `d89bca58`; `release-candidate` run 51931794046 xanh; 58 tệp. `SHA256SUMS.txt` và 14 chữ ký `.asc` Good, 15/15 mã kiểm khớp; 14 chữ ký Sigstore khớp chứng thư của `release.yml` tại tag (kiểm bằng openssl, chưa kiểm chuỗi chứng thư và nhật ký Rekor). `approved/v0.2.127` commit `2934cc2f`, 58/58 địa chỉ raw tải được. Homebrew tap: `sync-cask` run 51937340308. `distro-publish` run 51937125057 còn chạy lúc ghi dòng này. `store-publish` bỏ qua, bản này chưa gửi lên Microsoft Store |
+| Hash ghim | `TextVN-macos-universal-v0.2.127.zip` `783323f0de071d52176d615f47375e029caf85efa1d8f3029cff006822d867bb` · mã nguồn v0.2.127 `09b81fee231d57cf323f676f3129e6784495c7e77eeb5c1f384f5301e6288d6b` |
 
 ## Bản 0.2.126 — Firefox trên Linux đang chậm không còn làm mất chữ đầu của từ kế (E238) · ứng dụng Qt trên Windows đang chậm không còn dính chữ sau Enter vào tin trước (E241) (2026-12-26)
 

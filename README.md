@@ -4,7 +4,7 @@
 
 <p>
 <a href="https://apps.microsoft.com/store/detail/9NV2R7JNNFGK?cid=DevShareMCLPCB"><img src="https://get.microsoft.com/images/en-us%20dark.svg" height="60" alt="Tải TextVN cho Windows từ Microsoft Store"></a>
-<a href="https://github.com/hunglinhpt/TextVN/releases/download/v0.2.126/TextVN-mac-v0.2.126.pkg"><img src="docs/images/nut-tai-macos.png" height="60" alt="Tải TextVN cho macOS"></a>
+<a href="https://github.com/hunglinhpt/TextVN/releases/download/v0.2.127/TextVN-mac-v0.2.127.pkg"><img src="docs/images/nut-tai-macos.png" height="60" alt="Tải TextVN cho macOS"></a>
 <a href="#cai-tren-linux"><img src="docs/images/nut-tai-linux.png" height="60" alt="Tải TextVN cho Linux"></a>
 </p>
 
@@ -20,7 +20,7 @@ Mọi thứ chạy ngay trên máy bạn. TextVN không kết nối mạng và k
 
 <p><img src="docs/images/tro-ly-ngu-phap.png" width="720" alt="Bảng Trợ lý báo 2 lỗi: chềt thành chết, lặp từ họp họp"></p>
 
-Bản mới nhất: **[0.2.126](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.126)** · [Có gì mới](#các-bản-gần-đây) ·
+Bản mới nhất: **[0.2.127](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.127)** · [Có gì mới](#các-bản-gần-đây) ·
 [Hướng dẫn sử dụng](docs/user-guide.md) · [Khắc phục sự cố](docs/TROUBLESHOOTING.md) ·
 [Hỏi đáp](https://github.com/hunglinhpt/TextVN/discussions)
 
@@ -38,11 +38,11 @@ Dùng được trên Windows 10 và Windows 11.
 
 | Máy của bạn | Nên tải |
 |---|---|
-| Máy cá nhân | **[Microsoft Store](https://apps.microsoft.com/store/detail/9NV2R7JNNFGK?cid=DevShareMCLPCB)** (tự cập nhật), hoặc [bộ cài .exe](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.126/TextVN-setup-0.2.126-windows-x64.exe) |
-| Máy công ty, bạn không có quyền quản trị | [Bộ cài .exe](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.126/TextVN-setup-0.2.126-windows-x64.exe) |
-| Máy nhiều người dùng, hoặc IT cài cho cả công ty | [Bộ cài cho cả máy](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.126/TextVN-setup-0.2.126-windows-x64-machine.exe) (cần quyền quản trị) |
-| Muốn dùng thử, không cài | [Bản giải nén .zip](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.126/TextVN-portable-0.2.126-windows-x64-20261226023148.zip): giải nén cả thư mục rồi mở `TextVN.exe` |
-| Máy chip ARM (Snapdragon, Copilot+ PC) | [Bộ cài ARM64](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.126/TextVN-setup-0.2.126-windows-arm64.exe) hoặc [bản giải nén ARM64](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.126/TextVN-portable-0.2.126-windows-arm64-20261226023348.zip) |
+| Máy cá nhân | **[Microsoft Store](https://apps.microsoft.com/store/detail/9NV2R7JNNFGK?cid=DevShareMCLPCB)** (tự cập nhật), hoặc [bộ cài .exe](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.127/TextVN-setup-0.2.127-windows-x64.exe) |
+| Máy công ty, bạn không có quyền quản trị | [Bộ cài .exe](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.127/TextVN-setup-0.2.127-windows-x64.exe) |
+| Máy nhiều người dùng, hoặc IT cài cho cả công ty | [Bộ cài cho cả máy](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.127/TextVN-setup-0.2.127-windows-x64-machine.exe) (cần quyền quản trị) |
+| Muốn dùng thử, không cài | [Bản giải nén .zip](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.127/TextVN-portable-0.2.127-windows-x64-20261226100218.zip): giải nén cả thư mục rồi mở `TextVN.exe` |
+| Máy chip ARM (Snapdragon, Copilot+ PC) | [Bộ cài ARM64](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.127/TextVN-setup-0.2.127-windows-arm64.exe) hoặc [bản giải nén ARM64](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.127/TextVN-portable-0.2.127-windows-arm64-20261226100441.zip) |
 
 Cài xong, mở TextVN một lần, nhấn `Win + Space` rồi chọn **TextVN**.
 
@@ -56,7 +56,7 @@ Cài xong, mở TextVN một lần, nhấn `Win + Space` rồi chọn **TextVN**
 
 Dùng được từ macOS 13 (Ventura), cả máy chip Apple lẫn Intel. Chọn một trong hai cách:
 
-- **Bộ cài:** tải [TextVN-mac-v0.2.126.pkg](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.126/TextVN-mac-v0.2.126.pkg) rồi mở.
+- **Bộ cài:** tải [TextVN-mac-v0.2.127.pkg](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.127/TextVN-mac-v0.2.127.pkg) rồi mở.
 - **Homebrew** (dễ cập nhật về sau): `brew install --cask hunglinhpt/tap/textvn`
 
 Sau đó bật bộ gõ, chỉ cần làm một lần:
@@ -97,9 +97,9 @@ bạn thuộc loại nào:
 
 | `uname -m` in ra | Tải gói |
 |---|---|
-| `x86_64` (máy Intel, AMD) | [linux-x86_64.tar.gz](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.126/TextVN-0.2.126-linux-x86_64.tar.gz) |
-| `aarch64` (Raspberry Pi 4/5, máy chủ ARM) | [linux-aarch64.tar.gz](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.126/TextVN-0.2.126-linux-aarch64.tar.gz) |
-| `riscv64` | [linux-riscv64.tar.gz](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.126/TextVN-0.2.126-linux-riscv64.tar.gz) (mới thử trên máy giả lập) |
+| `x86_64` (máy Intel, AMD) | [linux-x86_64.tar.gz](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.127/TextVN-0.2.127-linux-x86_64.tar.gz) |
+| `aarch64` (Raspberry Pi 4/5, máy chủ ARM) | [linux-aarch64.tar.gz](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.127/TextVN-0.2.127-linux-aarch64.tar.gz) |
+| `riscv64` | [linux-riscv64.tar.gz](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.127/TextVN-0.2.127-linux-riscv64.tar.gz) (mới thử trên máy giả lập) |
 
 Cài xong, đăng xuất rồi đăng nhập lại. Nhấn `Super + Space` và chọn **Vietnamese (TextVN)**. Trên KDE, thêm TextVN
 trong `fcitx5-configtool`.
@@ -303,13 +303,13 @@ Everything runs on your own computer. TextVN does not connect to the network and
 
 <p>
 <a href="https://apps.microsoft.com/store/detail/9NV2R7JNNFGK?cid=DevShareMCLPCB"><img src="https://get.microsoft.com/images/en-us%20dark.svg" height="60" alt="Download TextVN for Windows from the Microsoft Store"></a>
-<a href="https://github.com/hunglinhpt/TextVN/releases/download/v0.2.126/TextVN-mac-v0.2.126.pkg"><img src="docs/images/nut-tai-macos.png" height="60" alt="Download TextVN for macOS"></a>
+<a href="https://github.com/hunglinhpt/TextVN/releases/download/v0.2.127/TextVN-mac-v0.2.127.pkg"><img src="docs/images/nut-tai-macos.png" height="60" alt="Download TextVN for macOS"></a>
 <a href="#install-on-linux"><img src="docs/images/nut-tai-linux.png" height="60" alt="Download TextVN for Linux"></a>
 </p>
 
 <p><img src="docs/images/tro-ly-ngu-phap.png" width="720" alt="The assistant panel flags 2 issues: chềt to chết and the repeated word họp họp"></p>
 
-Latest release: **[0.2.126](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.126)** · [What's new](#recent-releases) ·
+Latest release: **[0.2.127](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.127)** · [What's new](#recent-releases) ·
 [User guide](docs/user-guide.md) (Vietnamese) · [Troubleshooting](docs/TROUBLESHOOTING.md#english) ·
 [Questions and answers](https://github.com/hunglinhpt/TextVN/discussions)
 
@@ -325,11 +325,11 @@ Works on Windows 10 and Windows 11.
 
 | Your PC | What to download |
 |---|---|
-| Your own PC | **[Microsoft Store](https://apps.microsoft.com/store/detail/9NV2R7JNNFGK?cid=DevShareMCLPCB)** (updates itself), or the [.exe installer](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.126/TextVN-setup-0.2.126-windows-x64.exe) |
-| A company PC where you have no administrator rights | [.exe installer](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.126/TextVN-setup-0.2.126-windows-x64.exe) |
-| A PC with several users, or IT installing for the company | [Installer for the whole PC](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.126/TextVN-setup-0.2.126-windows-x64-machine.exe) (needs administrator rights) |
-| Just trying it, no installation | [Portable .zip](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.126/TextVN-portable-0.2.126-windows-x64-20261226023148.zip): unzip the whole folder and open `TextVN.exe` |
-| A PC with an ARM chip (Snapdragon, Copilot+ PC) | [ARM64 installer](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.126/TextVN-setup-0.2.126-windows-arm64.exe) or [ARM64 portable .zip](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.126/TextVN-portable-0.2.126-windows-arm64-20261226023348.zip) |
+| Your own PC | **[Microsoft Store](https://apps.microsoft.com/store/detail/9NV2R7JNNFGK?cid=DevShareMCLPCB)** (updates itself), or the [.exe installer](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.127/TextVN-setup-0.2.127-windows-x64.exe) |
+| A company PC where you have no administrator rights | [.exe installer](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.127/TextVN-setup-0.2.127-windows-x64.exe) |
+| A PC with several users, or IT installing for the company | [Installer for the whole PC](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.127/TextVN-setup-0.2.127-windows-x64-machine.exe) (needs administrator rights) |
+| Just trying it, no installation | [Portable .zip](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.127/TextVN-portable-0.2.127-windows-x64-20261226100218.zip): unzip the whole folder and open `TextVN.exe` |
+| A PC with an ARM chip (Snapdragon, Copilot+ PC) | [ARM64 installer](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.127/TextVN-setup-0.2.127-windows-arm64.exe) or [ARM64 portable .zip](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.127/TextVN-portable-0.2.127-windows-arm64-20261226100441.zip) |
 
 After installing, open TextVN once, press `Win + Space` and pick **TextVN**.
 
@@ -341,7 +341,7 @@ After installing, open TextVN once, press `Win + Space` and pick **TextVN**.
 
 Works on macOS 13 (Ventura) or later, on both Apple and Intel chips. Choose one of two ways:
 
-- **Installer:** download [TextVN-mac-v0.2.126.pkg](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.126/TextVN-mac-v0.2.126.pkg) and open it.
+- **Installer:** download [TextVN-mac-v0.2.127.pkg](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.127/TextVN-mac-v0.2.127.pkg) and open it.
 - **Homebrew** (easier to update later): `brew install --cask hunglinhpt/tap/textvn`
 
 Then enable the input method. You only do this once:
@@ -380,9 +380,9 @@ which one your computer needs:
 
 | `uname -m` prints | Download |
 |---|---|
-| `x86_64` (Intel, AMD) | [linux-x86_64.tar.gz](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.126/TextVN-0.2.126-linux-x86_64.tar.gz) |
-| `aarch64` (Raspberry Pi 4/5, ARM servers) | [linux-aarch64.tar.gz](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.126/TextVN-0.2.126-linux-aarch64.tar.gz) |
-| `riscv64` | [linux-riscv64.tar.gz](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.126/TextVN-0.2.126-linux-riscv64.tar.gz) (only tested on an emulated machine) |
+| `x86_64` (Intel, AMD) | [linux-x86_64.tar.gz](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.127/TextVN-0.2.127-linux-x86_64.tar.gz) |
+| `aarch64` (Raspberry Pi 4/5, ARM servers) | [linux-aarch64.tar.gz](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.127/TextVN-0.2.127-linux-aarch64.tar.gz) |
+| `riscv64` | [linux-riscv64.tar.gz](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.127/TextVN-0.2.127-linux-riscv64.tar.gz) (only tested on an emulated machine) |
 
 After installing, log out and back in. Press `Super + Space` and pick **Vietnamese (TextVN)**. On KDE, add TextVN in
 `fcitx5-configtool`.
