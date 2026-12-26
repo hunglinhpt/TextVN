@@ -326,8 +326,13 @@ jobs:
           $out = Join-Path $env:RUNNER_TEMP 'submission-new.json'
           try {
             # Bỏ stdout của get/update khỏi log: JSON có FileUploadUrl.
-            $raw = & msstore submission get $env:STORE_PRODUCT_ID
-            if ($LASTEXITCODE -ne 0) { throw "msstore submission get exit $LASTEXITCODE" }
+            # Partner Center thỉnh thoảng lỗi thoáng qua khi đọc submission (0.2.128): thử lại.
+            for ($i = 1; ; $i++) {
+              $raw = & msstore submission get $env:STORE_PRODUCT_ID
+              if ($LASTEXITCODE -eq 0) { break }
+              if ($i -ge 4) { throw "msstore submission get exit $LASTEXITCODE" }
+              Start-Sleep -Seconds (20 * $i)
+            }
             [IO.File]::WriteAllText($in, ($raw -join "`n"), [Text.UTF8Encoding]::new($false))
             & store-text\store-set-listing.ps1 -Submission $in -TextDir store-text -Out $out
             $null = & msstore submission update $env:STORE_PRODUCT_ID --payload $out
@@ -344,7 +349,24 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "msstore submission publish exit $LASTEXITCODE" }
           # Chờ Partner Center xử lý commit; CommitFailed thì exit khác 0.
           msstore submission poll $env:STORE_PRODUCT_ID
-          if ($LASTEXITCODE -ne 0) { throw "msstore submission poll exit $LASTEXITCODE" }
+          if ($LASTEXITCODE -eq 0) { exit 0 }
+          # E256: poll cũng đỏ khi chỉ lỗi đọc sau lúc commit đã xong (0.2.128, run 51988133840): hỏi lại
+          # trạng thái thật, chỉ đỏ khi commit hỏng hoặc không xác nhận được.
+          "::warning::msstore submission poll exit $LASTEXITCODE - hỏi lại trạng thái"
+          $accepted = 'PreProcessing', 'Certification', 'PendingPublication', 'Publishing', 'Release', 'Published'
+          $status = 'không đọc được'
+          for ($i = 1; $i -le 6; $i++) {
+            Start-Sleep -Seconds 30
+            $raw = & msstore submission get $env:STORE_PRODUCT_ID
+            if ($LASTEXITCODE -ne 0) { continue }
+            try { $sub = ($raw -join "`n") | ConvertFrom-Json } catch { continue }
+            # Phải đúng gói vừa nộp: không có bản đang chờ thì `get` trả bản đã phát hành trước đó.
+            if (@($sub.ApplicationPackages.FileName) -notcontains $env:PKG_NAME) { continue }
+            $status = [string]$sub.Status
+            if ($accepted -contains $status) { "OK   Partner Center đã nhận: $status"; exit 0 }
+            if ($status -match 'Failed|Canceled') { break }
+          }
+          throw "Commit chưa được xác nhận: $status"
       - name: Summary and submission status
         if: always() && (steps.state.outcome == 'success' || steps.state.outcome == 'failure')
         # Chỉ để đọc — lỗi đọc trạng thái không làm đỏ lượt nộp đã thành công.
