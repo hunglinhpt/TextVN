@@ -35,3 +35,9 @@ của Microsoft Store không đổi. Cài ở chế độ im lặng không hỏi
 của tài khoản đang cài, không gỡ bản của tài khoản khác trên cùng máy. Trường hợp IT nhập mật khẩu tài khoản quản trị khác được
 thử bằng bộ gỡ mô phỏng, chưa thử với hai tài khoản thật. Bản chép ở `%ProgramFiles%\TextVN-PortableTSF` được để lại vì tài khoản
 khác trên máy có thể còn dùng.
+
+## E245: bài mô phỏng Store bỏ qua bước gỡ (issue #492)
+
+**5 Why.** (1) Bài thử gói Store đỏ vì máy còn bản TextVN khác. (2) Bước mô phỏng Store cài xong không gỡ. (3) Điều kiện gỡ luôn sai
+vì thiếu `UninstallString`. (4) Bước bị bỏ qua không in gì. (5) Không có luật nào bắt bước kiểm phải đỏ khi thiếu dữ liệu.
+**1 How.** Thiếu dữ liệu để gỡ thì bài kiểm đỏ. Rủi ro: S 3, O 1, D 1, RPN 3. **DRBFM.** Chỉ đổi bài kiểm, gói phát hành không đổi.
