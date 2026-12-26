@@ -36,14 +36,19 @@ try {
 } finally { Pop-Location }
 $bin = Join-Path $root "target\debug"
 
+function Invoke-Snapshot([string]$Exe, [string[]]$Arguments) {
+    $p = Start-Process $Exe -ArgumentList $Arguments -Wait -PassThru -NoNewWindow
+    if ($p.ExitCode -ne 0) { throw "$(Split-Path -Leaf $Exe) failed, exit code $($p.ExitCode)" }
+}
+
 function Capture {
     $dpi = [TvDpi]::Get()
     $dir = Join-Path $Out "dpi$dpi"
     if (Test-Path $dir) { return }
     $tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("textvn-snap-" + [guid]::NewGuid().ToString("N"))
     New-Item -ItemType Directory -Force $dir, $tmp | Out-Null
-    Start-Process "$bin\TextVN.exe" -ArgumentList "--ui-snapshot", "$tmp\ui" -Wait -NoNewWindow
-    Start-Process "$bin\examples\doc_snapshot.exe" -ArgumentList "$tmp\feat" -Wait -NoNewWindow
+    Invoke-Snapshot "$bin\TextVN.exe" @("--ui-snapshot", "$tmp\ui")
+    Invoke-Snapshot "$bin\examples\doc_snapshot.exe" @("$tmp\feat")
     Get-ChildItem $tmp -Recurse -Filter *.bmp | ForEach-Object {
         $img = [System.Drawing.Image]::FromFile($_.FullName)
         try { $img.Save((Join-Path (Resolve-Path $dir) ($_.BaseName + ".png")), [System.Drawing.Imaging.ImageFormat]::Png) }
@@ -61,10 +66,11 @@ Capture
 if (Get-Command Set-DisplayResolution -ErrorAction SilentlyContinue) {
     try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { Write-Host "keep resolution: $_" }
 }
-foreach ($steps in 4, 2, 1) {
-    [void][TvDpi]::Set($steps)
-    Start-Sleep -Seconds 2
-    if ([TvDpi]::Get() -gt 96) { break }
-}
-Capture
-[void][TvDpi]::Set(0)
+try {
+    foreach ($steps in 4, 2, 1) {
+        [void][TvDpi]::Set($steps)
+        Start-Sleep -Seconds 2
+        if ([TvDpi]::Get() -gt 96) { break }
+    }
+    Capture
+} finally { [void][TvDpi]::Set(0) }
