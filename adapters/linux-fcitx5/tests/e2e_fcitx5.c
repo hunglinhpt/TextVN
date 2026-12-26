@@ -533,6 +533,39 @@ static void check_keys_behind_enter(const char *label, const char *next, const c
     printf("SKIP %s: máy quá chậm để thử mốc 40 ms\n", label);
 }
 
+/* E253: đổi sang bộ gõ khác khi TextVN còn đang giữ phím sau Enter ⇒ chữ đã gõ phải tới ô cũ, không mất (B2). */
+static void check_switch_im_while_holding(const char *label, const char *next, const char *want) {
+    for (int attempt = 1; attempt <= 5; ++attempt) {
+        type_string("chaof banj");
+        double enter_sec = now_sec();
+        ic_process_key(KEY_ENTER, 0, FALSE);
+        int gap_ms = 0;
+        for (const char *p = next; *p; ++p) {
+            ic_process_key((dbus_uint32_t)(unsigned char)*p, 0, FALSE);
+            if (p == next)
+                gap_ms = (int)((now_sec() - enter_sec) * 1000);
+        }
+        pump(0.01);
+        sb_append(&doc, "\n");
+        fwd_apply = 1;
+        ctrl_set_current_im("keyboard-us");
+        const int switched_ms = (int)((now_sec() - enter_sec) * 1000);
+        pump(0.7);
+        fwd_apply = 0;
+        const int valid = gap_ms < 40 && switched_ms < 80;
+        if (valid)
+            check(label, want);
+        else
+            printf("INFO %s: máy chậm, %d/%d ms, thử lại (%d/5)\n", label, gap_ms, switched_ms, attempt);
+        ctrl_set_current_im("textvn");
+        pump(0.3);
+        clear();
+        if (valid)
+            return;
+    }
+    printf("SKIP %s: máy quá chậm\n", label);
+}
+
 /* ---- Tệp cấu hình/state — như bảng cài đặt: tmp → rename ---- */
 static char config_dir[512];
 
@@ -756,6 +789,7 @@ int main(void) {
     clear();
     check_keys_behind_enter("E246 ô chat trả con trỏ khi đang giữ phím", "ddi hocj ", "chào bạn\nĐi học ", 1);
     clear();
+    check_switch_im_while_holding("E253 đổi bộ gõ khi đang giữ phím", "ddi hocj", "chào bạn\nĐi học");
     type_string("dduocj\b ");
     check("Backspace trong t\xe1\xbb\xab",
           "\xc4\x91\xc6\xb0\xe1\xbb\xa3 "); /* "đượ " — R2-55 */
