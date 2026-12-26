@@ -2634,3 +2634,7 @@
 {"agent":"claude-replace-old","commit":"d89bca58","epoch":"1798282474","kind":"release","msg":"phat hanh trong v0.2.127","status":"done","task":"E242","ts":"2026-12-26T10:54:34Z"}
 {"agent":"claude-replace-old","epoch":"1798282475","kind":"rm-unlock","to":"*","ts":"2026-12-26T10:54:35Z"}
 {"agent":"claude-m2fscl","epoch":"1798284872","kind":"rm-lock","msg":"phat hanh 0.2.128 (E246)","to":"*","ts":"2026-12-26T11:34:32Z"}
+{"agent":"claude-ylll4i","epoch":"1798304049","kind":"claim","msg":"Store: sua msix-submission §7 theo cach da chay duoc (app Entra tao trong Partner Center); da nop 0.2.127 run 51977286315","task":"STORE-AUTO","ts":"2026-12-26T16:54:09Z"}
+{"agent":"claude-ylll4i","epoch":"1798304049","kind":"reserve","paths":"docs/release/msix-submission.md","task":"STORE-AUTO","ts":"2026-12-26T16:54:09Z"}
+{"agent":"claude-ylll4i","epoch":"1798304819","kind":"note","msg":"alloc E247: README gạch đầu dòng, nút tải (#498)","ts":"2026-12-26T17:06:59Z"}
+{"agent":"claude-ylll4i","epoch":"1798308667","kind":"note","msg":"alloc E252: từ kỹ thuật trong tài liệu (#504)","ts":"2026-12-26T18:11:07Z"}

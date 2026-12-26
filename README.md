@@ -3,18 +3,28 @@
 **Tiếng Việt** · [English](#english)
 
 <p>
-<a href="https://apps.microsoft.com/store/detail/9NV2R7JNNFGK?cid=DevShareMCLPCB"><img src="https://get.microsoft.com/images/en-us%20dark.svg" height="60" alt="Tải TextVN cho Windows từ Microsoft Store"></a>
+<a href="https://apps.microsoft.com/store/detail/9NV2R7JNNFGK?cid=DevShareMCLPCB"><img src="docs/images/nut-tai-windows.png" height="60" alt="Tải TextVN cho Windows từ Microsoft Store"></a>
 <a href="https://github.com/hunglinhpt/TextVN/releases/download/v0.2.127/TextVN-mac-v0.2.127.pkg"><img src="docs/images/nut-tai-macos.png" height="60" alt="Tải TextVN cho macOS"></a>
 <a href="#cai-tren-linux"><img src="docs/images/nut-tai-linux.png" height="60" alt="Tải TextVN cho Linux"></a>
 </p>
 
-TextVN là bộ gõ tiếng Việt miễn phí, mã nguồn mở. Bạn gõ Telex hoặc VNI như đã quen với UniKey, trên cả
-Windows, macOS và Linux. Ngoài gõ dấu, TextVN còn:
+**Bộ gõ quen thuộc giúp bạn gõ ra dấu. TextVN còn giúp bạn viết đúng và viết nhanh hơn.**
 
-- giữ nguyên từ tiếng Anh khi bạn viết lẫn hai thứ tiếng;
-- nhắc lỗi chính tả, ngữ pháp khi bạn ngừng gõ;
-- gợi ý cả cụm từ để bạn nhấn **Tab** cho nhanh;
-- chèn emoji khi bạn gõ dấu `:`.
+TextVN miễn phí, mã nguồn mở, chạy trên cả Windows, macOS và Linux. Bạn vẫn gõ Telex hoặc VNI như với UniKey, không phải
+học lại.
+
+## Vì sao nên đổi sang TextVN?
+
+| Chuyện hay gặp | Với TextVN |
+|---|---|
+| Gửi email rồi mới thấy sai chính tả | Bạn vừa ngừng gõ, TextVN đã nhắc `bổ xung` → `bổ sung`. Nhấn **Ctrl + Space** (macOS: **Option + Space**) là sửa ngay những lỗi chắc chắn trong câu. |
+| Gõ xong cả câu mới biết quên bật tiếng Việt | Bôi đen `tooi ddi hocj`, nhấn **Ctrl + Shift + F9**, được `tôi đi học`. Không phải gõ lại. |
+| Mở tài liệu cũ thấy toàn chữ giun dế | Bôi đen `Tiáº¿ng Viá»‡t`, nhấn **Ctrl + Shift + F9**, được `Tiếng Việt`. TextVN tự nhận ra bảng mã, bạn không phải chọn. | <!-- E145-FIXTURE -->
+| Ngày nào cũng gõ lại những câu giống nhau | Có sẵn hơn 10.000 câu và cụm từ tiếng Việt, tiếng Anh. Gõ `Kính gửi`, nhấn **Tab**, được `Kính gửi quý khách hàng`. TextVN còn học dần câu bạn hay viết. Tính năng này bật trong Bảng điều khiển. |
+| Phải viết số tiền bằng chữ | Gõ `=15000000bc`, nhấn **Tab**, được `Mười lăm triệu đồng chẵn`. |
+| Gõ nhanh trong Chrome, Excel thì mất chữ, lặp chữ | TextVN là bộ gõ chuẩn của hệ điều hành, không xoá chữ cũ bằng phím giả rồi gõ lại. |
+| Muốn thêm biểu tượng cảm xúc (emoji) như trên điện thoại | Có 1.477 biểu tượng. Gõ `:tim` để chọn ❤️, `:cuoi` để chọn 😄, ngay chỗ đang viết. |
+| Viết công thức toán, lý, hoá phải tìm từng ký hiệu | Gõ `\h2so4` ra `H₂SO₄`, `\tichphan` ra `∫`, `\vocuc` ra `∞` (nhấn dấu cách sau tên), ngay trong ứng dụng đang dùng. Tính năng này bật trong Bảng điều khiển. |
 
 Mọi thứ chạy ngay trên máy bạn. TextVN không kết nối mạng và không gửi chữ bạn gõ đi đâu.
 
@@ -156,13 +166,29 @@ sẽ chèn gì. TextVN học dần những cụm bạn hay viết, và chỉ lư
 
 <p><img src="docs/images/goi-y-chu-mo.png" width="733" alt="Gõ phát, chữ mờ triển hiện sau con trỏ; nhấn Tab để nhận"></p>
 
+**Lời văn cho từng công việc.** TextVN có sẵn hơn 10.000 câu và cụm từ, gồm lời văn của nhiều nghề:
+
+| Công việc | Bạn gõ rồi nhấn Tab | Kết quả |
+|---|---|---|
+| Kế toán | `Hóa đơn` | `Hóa đơn điện tử` |
+| Nhân sự | `Nghỉ phép` | `Nghỉ phép từ ngày` |
+| Bán hàng | `Đơn hàng` | `Đơn hàng sẽ được giao` |
+| Chăm sóc khách hàng | `Quý khách vui lòng` | `Quý khách vui lòng chờ trong ít phút` |
+| Giáo viên | `Bài tập` | `Bài tập về nhà` |
+| Email tiếng Anh | `looking forward to` | `looking forward to hearing from you` |
+
 Tính năng này mặc định tắt để phím Tab hoạt động như cũ. Bật ở Bảng điều khiển → **Gợi ý hoàn tất từ (Tab /
 Ctrl+Space)**.
 
-### Emoji ngay khi gõ
+### Biểu tượng cảm xúc (emoji)
 
-Gõ `:cuoi` hoặc `:fire` để chọn emoji ngay dưới con trỏ. Nhấn **Ctrl + Alt + E** (macOS: **Control + Option + E**) để
-mở bảng 1.477 emoji. Tìm được bằng tiếng Việt có dấu, không dấu hoặc tiếng Anh.
+Bạn muốn thêm 😄 ❤️ 🎉 vào tin nhắn như trên điện thoại? Có hai cách:
+
+- **Gõ dấu hai chấm rồi gõ tên:** gõ `:cuoi` để tìm mặt cười, `:tim` để tìm trái tim. Danh sách hiện ngay dưới con trỏ để
+  bạn chọn.
+- **Mở bảng biểu tượng:** nhấn **Ctrl + Alt + E** (macOS: **Control + Option + E**), rồi chọn trong 1.477 biểu tượng.
+
+Bạn tìm được bằng tiếng Việt có dấu, không dấu hoặc tiếng Anh.
 
 <p><img src="docs/images/emoji-khi-go.png" width="733" alt="Gõ :pa hiện danh sách emoji, 🎉 :party: đứng đầu"> <img src="docs/images/bang-emoji.png" width="410" alt="Bảng Emoji mở bằng Ctrl+Alt+E"></p>
 
@@ -198,7 +224,7 @@ Bật **Math & Science** trong Bảng điều khiển (mặc định tắt). Sau
 | **Ctrl + Z** (macOS: **⌘ + Z**) trong 5 giây | Hoàn tác lần Trợ lý vừa sửa |
 | **Ctrl + Shift + F7** | Soát chính tả vùng bôi đen |
 | **Ctrl + Shift + F9** | Sửa chữ lỗi font hoặc chữ gõ nhầm chế độ trong vùng bôi đen |
-| **Ctrl + Alt + E** (macOS: **Control + Option + E**) | Mở Bảng Emoji |
+| **Ctrl + Alt + E** (macOS: **Control + Option + E**) | Mở bảng biểu tượng cảm xúc (Bảng Emoji) |
 
 Danh sách đầy đủ có trong [Hướng dẫn sử dụng](docs/user-guide.md).
 
@@ -206,13 +232,24 @@ Danh sách đầy đủ có trong [Hướng dẫn sử dụng](docs/user-guide.m
 
 ## Khác gì UniKey, EVKey, OpenKey?
 
-Cách gõ Telex, VNI, gõ tắt và chuyển mã đều quen thuộc. Khác biệt chính:
+Nếu bạn chỉ cần gõ ra dấu, các bộ gõ trên vẫn đủ dùng. TextVN dành cho người muốn viết đúng và nhanh hơn. Cách gõ Telex,
+VNI và gõ tắt đều quen thuộc. Khác biệt chính:
 
 | | TextVN | UniKey, EVKey, OpenKey trên Windows |
 |---|---|---|
+| Soát lỗi | Xem cả câu, tiếng Việt lẫn tiếng Anh, và đưa ra cách sửa | UniKey kiểm tra từng từ có đúng vần không; OpenKey có mục bật kiểm tra chính tả, ngữ pháp |
+| Sửa chữ giun dế, chuyển bảng mã | Bôi đen rồi nhấn một phím tắt, tự nhận ra bảng mã, sửa ngay tại chỗ | UniKey, OpenKey có công cụ chuyển mã riêng; với UniKey bạn chọn bảng mã nguồn và đích |
+| Cứu câu gõ khi quên bật tiếng Việt | Có, cùng phím tắt trên | Không thấy giới thiệu |
+| Gõ tắt | Có | Có |
+| Gợi ý câu, cụm từ có sẵn | Hơn 10.000 câu và cụm từ Việt, Anh | Không thấy giới thiệu |
+| Biểu tượng cảm xúc (emoji) | 1.477 biểu tượng, tìm bằng tiếng Việt | Không thấy giới thiệu |
+| Công thức toán, lý, hoá | Có | Không thấy giới thiệu |
 | Cách nhận phím | Là bộ gõ chuẩn của hệ điều hành, chọn bằng `Win + Space` | Theo dõi bàn phím toàn hệ thống, xoá chữ cũ bằng phím Backspace giả rồi gõ lại |
 | Khi gõ nhanh trong Chrome, Excel | Không có phím Backspace giả chen vào văn bản | Đôi khi mất chữ hoặc lặp chữ |
 | Hệ điều hành | Windows, macOS, Linux, cùng một bộ tuỳ chọn | Chủ yếu Windows; EVKey và OpenKey có bản macOS |
+
+Cột bên phải dựa trên tài liệu giới thiệu công khai của từng bộ gõ, xem ngày 27/12/2026. Riêng EVKey, tác giả đã
+[báo ngừng phát triển](https://phongvu.vn/cong-nghe/bo-go-tieng-viet-evkey-ngung-phat-trien/) từ tháng 3/2025.
 
 Có một ngoại lệ. Trên máy Windows mà bạn không có quyền quản trị, Windows không cho dùng bộ gõ chuẩn. Khi đó bản
 x64 tải từ GitHub tự chuyển sang **chế độ tương thích**, nhận phím theo cách giống UniKey để bạn vẫn gõ được.
@@ -221,7 +258,7 @@ x64 tải từ GitHub tự chuyển sang **chế độ tương thích**, nhận 
 
 ## Câu hỏi thường gặp
 
-**TextVN có thu thập những gì tôi gõ không?** Không. TextVN không kết nối mạng, không ghi nhật ký phím và bỏ qua ô mật
+**TextVN có thu thập những gì tôi gõ không?** Không. TextVN không kết nối mạng, không ghi lại phím bạn bấm và bỏ qua ô mật
 khẩu. Để gợi ý hợp với bạn hơn, TextVN nhớ những từ bạn hay dùng, chỉ trên máy bạn. Bạn tắt được tính năng này hoặc bấm
 **Xóa dữ liệu đã học**. Đọc thêm
 [chính sách riêng tư](PRIVACY_POLICY.txt).
@@ -250,7 +287,7 @@ chữ bạn mong muốn, tên ứng dụng và hệ điều hành.
 |---|---|---|
 | **Windows** x64 | Windows 10, Windows 11 | Tệp trên GitHub chưa có chữ ký của Microsoft |
 | **Windows** ARM64 | Windows 11 | Không có chế độ tương thích; máy không có quyền quản trị cần IT cài |
-| **macOS** | 13 trở lên, chip Apple và Intel | Chưa được Apple notarize |
+| **macOS** | 13 trở lên, chip Apple và Intel | Chưa được Apple xác nhận, lần mở đầu cần bấm **Open Anyway** |
 | **Linux** x86_64, aarch64 | Ubuntu 22.04+, Debian 12+, Fedora, RHEL 8+, SLES 15, openSUSE, Arch | Dùng IBus hoặc Fcitx5, trên X11 và Wayland. Kho gói cho RHEL chỉ có IBus |
 | **Linux** RISC-V 64-bit | Ubuntu 22.04+, Debian 13, openSUSE Tumbleweed | Chưa thử trên bo mạch thật |
 
@@ -291,21 +328,31 @@ TextVN đang ở giai đoạn phát hành thử (0.x). Mọi tệp tải về đ
 
 # English
 
-TextVN is a free, open-source Vietnamese input method. You type Telex or VNI just as you would in UniKey, on Windows,
-macOS and Linux. Besides adding accents, TextVN also:
-
-- keeps English words as typed when you mix the two languages;
-- points out spelling and grammar mistakes when you stop typing;
-- suggests whole phrases you can accept with **Tab**;
-- inserts emoji when you type a colon.
-
-Everything runs on your own computer. TextVN does not connect to the network and never sends what you type anywhere.
-
 <p>
-<a href="https://apps.microsoft.com/store/detail/9NV2R7JNNFGK?cid=DevShareMCLPCB"><img src="https://get.microsoft.com/images/en-us%20dark.svg" height="60" alt="Download TextVN for Windows from the Microsoft Store"></a>
+<a href="https://apps.microsoft.com/store/detail/9NV2R7JNNFGK?cid=DevShareMCLPCB"><img src="docs/images/nut-tai-windows.png" height="60" alt="Download TextVN for Windows from the Microsoft Store"></a>
 <a href="https://github.com/hunglinhpt/TextVN/releases/download/v0.2.127/TextVN-mac-v0.2.127.pkg"><img src="docs/images/nut-tai-macos.png" height="60" alt="Download TextVN for macOS"></a>
 <a href="#install-on-linux"><img src="docs/images/nut-tai-linux.png" height="60" alt="Download TextVN for Linux"></a>
 </p>
+
+**Other input methods give you the accents. TextVN also helps you write correctly and faster.**
+
+TextVN is free and open source, and runs on Windows, macOS and Linux. You keep typing Telex or VNI as you do in UniKey, with
+nothing to relearn.
+
+## Why switch to TextVN?
+
+| Sounds familiar? | With TextVN |
+|---|---|
+| You spot the typo after sending the email | As soon as you pause, TextVN points out `bổ xung` → `bổ sung`. Press **Ctrl + Space** (macOS: **Option + Space**) to fix the clear-cut mistakes in the sentence at once. |
+| You typed a whole sentence with Vietnamese turned off | Select `tooi ddi hocj`, press **Ctrl + Shift + F9** and get `tôi đi học`. No retyping. |
+| An old document opens as gibberish | Select `Tiáº¿ng Viá»‡t`, press **Ctrl + Shift + F9** and get `Tiếng Việt`. TextVN works out the encoding for you. | <!-- E145-FIXTURE -->
+| You type the same sentences every day | TextVN comes with more than 10,000 sentences and phrases in Vietnamese and English. Type `Kính gửi`, press **Tab** and get `Kính gửi quý khách hàng`. It also gradually learns the sentences you use. Turn this feature on in the Control Panel. |
+| You have to write an amount in words | Type `=15000000bc`, press **Tab** and get `Mười lăm triệu đồng chẵn`. |
+| Letters get lost or doubled when you type fast in Chrome or Excel | TextVN is a standard input method of the operating system. It does not erase letters with fake keys and type them again. |
+| You want emoji, as on your phone | There are 1,477 of them. Type `:tim` to pick ❤️ or `:cuoi` to pick 😄, right where you are writing. |
+| You have to hunt for every symbol in a math, physics or chemistry formula | Type `\h2so4` for `H₂SO₄`, `\tichphan` (integral) for `∫` or `\vocuc` (infinity) for `∞`, then press Space, right in the app you are using. Turn this feature on in the Control Panel. |
+
+Everything runs on your own computer. TextVN does not connect to the network and never sends what you type anywhere.
 
 <p><img src="docs/images/tro-ly-ngu-phap.png" width="720" alt="The assistant panel flags 2 issues: chềt to chết and the repeated word họp họp"></p>
 
@@ -443,13 +490,29 @@ you know what Tab will insert. TextVN gradually learns the phrases you write oft
 
 <p><img src="docs/images/goi-y-chu-mo.png" width="733" alt="Typing phát shows a faded triển after the cursor; Tab accepts it"></p>
 
+**Wording for your job.** TextVN comes with more than 10,000 sentences and phrases, including the wording of many jobs:
+
+| Job | Type, then press Tab | Result |
+|---|---|---|
+| Accounting | `Hóa đơn` (invoice) | `Hóa đơn điện tử` |
+| Human resources | `Nghỉ phép` (leave) | `Nghỉ phép từ ngày` |
+| Sales | `Đơn hàng` (order) | `Đơn hàng sẽ được giao` |
+| Customer support | `Quý khách vui lòng` (please) | `Quý khách vui lòng chờ trong ít phút` |
+| Teaching | `Bài tập` (exercise) | `Bài tập về nhà` |
+| English email | `looking forward to` | `looking forward to hearing from you` |
+
 This is off by default so that Tab keeps working as before. Turn it on in the Control Panel → **Gợi ý hoàn tất từ (Tab /
 Ctrl+Space)** (Word suggestions).
 
-### Emoji as you type
+### Emoji
 
-Type `:cuoi` or `:fire` to pick an emoji right under the cursor. Press **Ctrl + Alt + E** (macOS: **Control + Option + E**)
-to open the panel of 1,477 emoji. Search in Vietnamese, with or without accents, or in English.
+Want to add 😄 ❤️ 🎉 to your messages, as you do on your phone? There are two ways:
+
+- **Type a colon and a name:** type `:cuoi` (smile) to find smiling faces or `:tim` (heart) to find hearts. The list appears
+  right under the cursor for you to pick from.
+- **Open the emoji panel:** press **Ctrl + Alt + E** (macOS: **Control + Option + E**), then pick from 1,477 emoji.
+
+You can search in Vietnamese, with or without accents, or in English.
 
 <p><img src="docs/images/emoji-khi-go.png" width="733" alt="Typing :pa opens the emoji list with 🎉 :party: first"> <img src="docs/images/bang-emoji.png" width="410" alt="The Emoji panel opened with Ctrl+Alt+E"></p>
 
@@ -493,13 +556,24 @@ The full list is in the [user guide](docs/user-guide.md).
 
 ## How is it different from UniKey, EVKey and OpenKey?
 
-Telex and VNI typing, text shortcuts and encoding conversion all work in familiar ways. The main differences:
+If all you need is accents, those input methods still do the job. TextVN is for people who want to write correctly and faster.
+Telex and VNI typing and text shortcuts all work in familiar ways. The main differences:
 
 | | TextVN | UniKey, EVKey, OpenKey on Windows |
 |---|---|---|
+| Checking | Looks at the whole sentence, in Vietnamese and English, and offers corrections | UniKey checks whether each word is a valid syllable; OpenKey has a switch for spelling and grammar checks |
+| Fixing gibberish, converting encodings | Select and press one shortcut; the encoding is detected and the text is fixed in place | UniKey and OpenKey have a separate conversion tool; in UniKey you choose the source and target encodings |
+| Rescuing text typed with Vietnamese off | Yes, with the same shortcut | Not mentioned |
+| Text shortcuts | Yes | Yes |
+| Built-in sentence and phrase suggestions | More than 10,000 in Vietnamese and English | Not mentioned |
+| Emoji | 1,477, searchable in Vietnamese | Not mentioned |
+| Math, physics and chemistry formulas | Yes | Not mentioned |
 | How keys are received | A standard input method of the operating system, picked with `Win + Space` | Watches the keyboard system-wide, erases old letters with fake Backspace keys and types again |
 | Typing fast in Chrome or Excel | No fake Backspace keys get into your text | Letters are sometimes lost or doubled |
 | Operating systems | Windows, macOS and Linux with the same options | Mostly Windows; EVKey and OpenKey have macOS versions |
+
+The right-hand column is based on the public documentation of each input method, read on 27 December 2026. EVKey's author
+[announced the end of its development](https://phongvu.vn/cong-nghe/bo-go-tieng-viet-evkey-ngung-phat-trien/) in March 2025.
 
 There is one exception. On a Windows PC where you have no administrator rights, Windows does not allow a standard input
 method. The x64 version from GitHub then switches to **compatibility mode**, which receives keys much like UniKey does,
@@ -538,7 +612,7 @@ typed, what appeared, what you expected, the app name and your operating system.
 |---|---|---|
 | **Windows** x64 | Windows 10, Windows 11 | Files on GitHub have no Microsoft-recognised signature yet |
 | **Windows** ARM64 | Windows 11 | No compatibility mode; without administrator rights, IT has to install it |
-| **macOS** | 13 or later, Apple and Intel chips | Not notarized by Apple yet |
+| **macOS** | 13 or later, Apple and Intel chips | Not notarized by Apple yet; click **Open Anyway** the first time |
 | **Linux** x86_64, aarch64 | Ubuntu 22.04+, Debian 12+, Fedora, RHEL 8+, SLES 15, openSUSE, Arch | Uses IBus or Fcitx5, on X11 and Wayland. The RHEL repository package has IBus only |
 | **Linux** RISC-V 64-bit | Ubuntu 22.04+, Debian 13, openSUSE Tumbleweed | Not tried on a real board yet |
 

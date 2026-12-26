@@ -1,15 +1,15 @@
 <!-- Tệp SINH TỰ ĐỘNG từ core/src/post/emoji_catalog.rs — KHÔNG sửa tay. Sinh lại: TEXTVN_REGEN_EMOJI_GUIDE=1 cargo test -p textvn-core --test emoji_guide_doc -->
 
-# Hướng dẫn Emoji & ký hiệu TextVN / TextVN Emoji & symbol guide
+# Hướng dẫn biểu tượng cảm xúc (emoji) và ký hiệu / TextVN Emoji & symbol guide
 
 ## VI
 
-TextVN có sẵn **1477 emoji** (danh mục CLDR tiếng Việt + tiếng Anh) và **26 emoticon ASCII**. Mọi tính năng emoji chạy offline, không ghi chữ bạn gõ, tự tắt trong ô mật khẩu, terminal, URL và công thức toán.
+Biểu tượng cảm xúc (emoji) là các hình nhỏ như 😄 ❤️ 🎉, giúp tin nhắn sinh động hơn, giống như trên điện thoại. TextVN có sẵn **1477 biểu tượng**, tìm được bằng tiếng Việt và tiếng Anh, cùng **26 mặt cười gõ bằng dấu câu** như `:D`. Tính năng này không cần mạng, không ghi lại chữ bạn gõ, và tự tắt trong ô mật khẩu, cửa sổ dòng lệnh, địa chỉ web và công thức toán.
 
 | Cách gõ | Ví dụ | Ghi chú |
 |---|---|---|
 | Bảng chọn Emoji | `Ctrl+Alt+E` (macOS: `Control+Option+E`) | Tìm bằng tiếng Việt có/không dấu hoặc tiếng Anh (`cười`, `cuoi`, `fire`); 8 nhóm, nhóm "Gần đây" nhớ emoji vừa dùng |
-| Gõ nhanh `:shortcode:` | `:smile:` → 😄 · `:fire:` → 🔥 | Gõ dấu `:` đóng là thay ngay — chạy cả ở chế độ Telex và EN; shortcode ở cột thứ hai của bảng dưới |
+| Gõ tên giữa hai dấu hai chấm | `:smile:` → 😄 · `:fire:` → 🔥 | Gõ dấu `:` đóng là thay ngay — chạy cả khi đang gõ tiếng Việt lẫn tiếng Anh; tên gõ nhanh (shortcode) ở cột thứ hai của bảng dưới |
 | Dòng "Mở bảng emoji đầy đủ…" | gõ `:` rồi chọn dòng cuối của danh sách (↑ từ mục đầu, hoặc bấm chuột) | Xoá `:từ-khoá` đã gõ và mở Bảng Emoji đầy đủ — danh sách gợi ý có tối đa 8 emoji + dòng này |
 | Emoticon ASCII | `:D`, `<3`, `:)` | Gợi ý emoji tương ứng (bảng emoticon bên dưới); giao diện gợi ý đang được nối vào từng hệ điều hành (EMOJI-2b) |
 
