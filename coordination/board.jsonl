@@ -2638,3 +2638,4 @@
 {"agent":"claude-m2fscl","epoch":"1798306889","kind":"notify","msg":"alloc E249: nạp lại cấu hình giữa từ (#501)","to":"*","ts":"2026-12-26T17:41:29Z"}
 {"agent":"claude-m2fscl","epoch":"1798306889","kind":"notify","msg":"alloc E250: microsoft ra micồt (#502)","to":"*","ts":"2026-12-26T17:41:29Z"}
 {"agent":"claude-m2fscl","epoch":"1798307398","kind":"notify","msg":"alloc E251: chữ mờ chớp giữa các phím trên Windows (#503)","to":"*","ts":"2026-12-26T17:49:58Z"}
+{"agent":"claude-m2fscl","epoch":"1798309727","kind":"rm-lock","lease_h":"12","msg":"phat hanh 0.2.129 (E248-E251)","to":"*","ts":"2026-12-26T18:28:47Z"}

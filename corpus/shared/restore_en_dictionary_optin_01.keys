@@ -1,6 +1,7 @@
 # corpus/shared/restore_en_dictionary_optin_01.keys — B5 nhánh TỪ ĐIỂN (opt-in)
 # Chủ gõ khai báo `text` là từ tiếng Anh của họ → engine trả lại `text` (nhánh danh sách thắng
 # trước mọi nhánh khác; từ R2-62 `tẽt` cũng không còn là âm tiết hợp lệ — ngã + âm cuối tắc).
+# E250: chữ đã hiện nguyên văn nên dấu cách không còn là lượt khôi phục; mỗi adapter giao dấu cách theo cách riêng.
 # Mẫu danh sách: data/stop_en.txt (sinh bằng chính engine, test kiểm từng dòng).
 :config method=telex diacritic_style=new auto_restore_english=true english_words=text
 :app notepad.exe field=body
@@ -8,4 +9,3 @@
 :expect "text"
 :key Space
 :expect "text "
-:expect_action COMMIT
