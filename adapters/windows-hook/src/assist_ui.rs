@@ -7,7 +7,7 @@
 
 use std::cell::RefCell;
 use std::rc::Rc;
-use std::sync::atomic::{AtomicIsize, Ordering};
+use std::sync::atomic::{AtomicIsize, AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
@@ -74,9 +74,55 @@ pub struct Typed {
 }
 
 enum Event {
-    Typed(Typed),
-    Hide,
+    Typed(Typed, u64),
+    Hide(u64),
     Configure(Box<textvn_config::Config>),
+}
+
+/// E254: theo dõi lượt hẹn kiểm câu đang chờ để không đánh thức luồng bảng khi bảng đã ẩn và không
+/// có lượt chờ nào, nhưng vẫn huỷ được lượt hẹn trước khi đồng hồ nổ (mũi tên/Enter/Esc).
+pub(crate) struct PendingWake {
+    typed_seq: AtomicU64,
+    cleared_seq: AtomicU64,
+    hide_sent_seq: AtomicU64,
+}
+
+impl PendingWake {
+    pub(crate) const fn new() -> Self {
+        Self {
+            typed_seq: AtomicU64::new(0),
+            cleared_seq: AtomicU64::new(0),
+            hide_sent_seq: AtomicU64::new(0),
+        }
+    }
+
+    pub(crate) fn note_typed(&self) -> u64 {
+        self.typed_seq.fetch_add(1, Ordering::AcqRel) + 1
+    }
+
+    pub(crate) fn mark_cleared(&self, seq: u64) {
+        self.cleared_seq.fetch_max(seq, Ordering::AcqRel);
+    }
+
+    pub(crate) fn has_pending(&self) -> bool {
+        let typed = self.typed_seq.load(Ordering::Acquire);
+        let cleared = self.cleared_seq.load(Ordering::Acquire);
+        let sent = self.hide_sent_seq.load(Ordering::Acquire);
+        typed > cleared && typed > sent
+    }
+
+    /// Trả `Some(seq)` nếu cần gửi `Event::Hide(seq)` sang luồng bảng (đang hiện hoặc còn lượt chờ chưa huỷ).
+    pub(crate) fn take_hide_if_needed(&self, visible: bool) -> Option<u64> {
+        let typed = self.typed_seq.load(Ordering::Acquire);
+        let cleared = self.cleared_seq.load(Ordering::Acquire);
+        let sent = self.hide_sent_seq.load(Ordering::Acquire);
+        let pending = typed > cleared && typed > sent;
+        if !visible && !pending {
+            return None;
+        }
+        self.hide_sent_seq.fetch_max(typed, Ordering::AcqRel);
+        Some(typed)
+    }
 }
 
 /// Bảng đang hiện: đủ để luồng hook kiểm lại trước khi sửa.
@@ -89,6 +135,7 @@ struct Shown {
 static RULES: Mutex<Option<HookAssist>> = Mutex::new(None);
 static SHOWN: Mutex<Option<Shown>> = Mutex::new(None);
 static OVERLAY_HWND: AtomicIsize = AtomicIsize::new(0);
+static PENDING_WAKE: PendingWake = PendingWake::new();
 
 fn lock<T>(m: &'static Mutex<T>) -> MutexGuard<'static, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
@@ -99,6 +146,11 @@ pub fn panel_visible() -> bool {
     let h = OVERLAY_HWND.load(Ordering::Acquire);
     // SAFETY: chỉ đọc trạng thái hiện của cửa sổ do luồng bảng tạo.
     h != 0 && unsafe { IsWindowVisible(HWND(h as *mut _)).as_bool() }
+}
+
+/// E254: có lượt hẹn kiểm câu đang chờ trên luồng bảng (chưa bị huỷ và chưa xử lý xong) không.
+pub fn has_pending() -> bool {
+    PENDING_WAKE.has_pending()
 }
 
 /// Bảng có lỗi thứ `n` không.
@@ -176,12 +228,16 @@ impl AssistUi {
 
     /// Phím gõ chữ/xoá: ẩn bảng cũ, hẹn kiểm câu khi dừng gõ.
     pub fn typed(&self, t: Typed) {
-        self.send(Event::Typed(t));
+        let seq = PENDING_WAKE.note_typed();
+        self.send(Event::Typed(t, seq));
     }
 
-    /// Ẩn bảng, huỷ hẹn.
+    /// Ẩn bảng, huỷ hẹn (bỏ qua nếu bảng đã ẩn và không có lượt hẹn nào — E254).
     pub fn hide(&self) {
-        self.send(Event::Hide);
+        let Some(seq) = PENDING_WAKE.take_hide_if_needed(panel_visible()) else {
+            return;
+        };
+        self.send(Event::Hide(seq));
     }
 
     /// Cấu hình mới.
@@ -193,7 +249,7 @@ impl AssistUi {
 struct Ui {
     overlay: CandidateOverlay,
     timer: usize,
-    pending: Option<Typed>,
+    pending: Option<(Typed, u64)>,
     view: Rc<RefCell<Option<OverlayView>>>,
 }
 
@@ -274,7 +330,9 @@ impl Ui {
 
     fn hide(&mut self) {
         self.cancel_timer();
-        self.pending = None;
+        if let Some((_, seq)) = self.pending.take() {
+            PENDING_WAKE.mark_cleared(seq);
+        }
         *lock(&SHOWN) = None;
         *self.view.borrow_mut() = None;
         if self.overlay.is_visible() {
@@ -285,24 +343,30 @@ impl Ui {
     fn on_event(&mut self, ev: Event) {
         self.hide();
         match ev {
-            Event::Hide => {}
+            Event::Hide(seq) => {
+                PENDING_WAKE.mark_cleared(seq);
+            }
             Event::Configure(c) => {
                 if let Some(r) = lock(&RULES).as_mut() {
                     r.configure(*c);
                 }
             }
-            Event::Typed(t) => {
+            Event::Typed(t, seq) => {
                 let ms = {
                     let mut rules = lock(&RULES);
-                    let Some(r) = rules.as_mut() else { return };
+                    let Some(r) = rules.as_mut() else {
+                        PENDING_WAKE.mark_cleared(seq);
+                        return;
+                    };
                     // Hook chỉ xử lý phím ở ô UIA xác nhận không phải mật khẩu.
                     if !r.active(&t.app_id, false) {
+                        PENDING_WAKE.mark_cleared(seq);
                         return;
                     }
                     // SAFETY: chỉ đọc đồng hồ hệ thống.
                     r.note_typing(unsafe { GetTickCount64() })
                 };
-                self.pending = Some(t);
+                self.pending = Some((t, seq));
                 // SAFETY: timer luồng (hwnd rỗng), nhận ở vòng lặp tin.
                 self.timer = unsafe { SetTimer(None, 0, ms, None) };
             }
@@ -311,7 +375,15 @@ impl Ui {
 
     /// Dừng gõ đủ lâu: kiểm câu, hiện bảng nếu có lỗi.
     fn on_idle(&mut self) {
-        let Some(t) = self.pending.take() else { return };
+        let Some((t, seq)) = self.pending.take() else {
+            return;
+        };
+        self.show_pending(t);
+        // E254: chốt sau khi cửa sổ đã hiện và lưu OVERLAY_HWND để không hở nhịp giữa has_pending và panel_visible.
+        PENDING_WAKE.mark_cleared(seq);
+    }
+
+    fn show_pending(&mut self, t: Typed) {
         // SAFETY: chỉ đọc cửa sổ foreground.
         let fg = unsafe { GetForegroundWindow() };
         if fg.0 as isize != t.hwnd || CARET_SEQ.load(Ordering::Acquire) != t.caret_seq {
@@ -376,4 +448,48 @@ fn msaa_caret(focus: HWND) -> Option<Anchor> {
         return None;
     }
     Anchor::from_caret_rect(l, t, l.saturating_add(w), t.saturating_add(h))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::PendingWake;
+
+    /// E254 P/N/B: không đánh thức luồng bảng khi đang ẩn và rảnh, nhưng vẫn huỷ lượt hẹn khi
+    /// bấm mũi tên/Enter/Esc trước lúc bảng kịp hiện, và không mất huỷ khi có phím mới chen vào.
+    #[test]
+    fn e254_pending_wake_cancels_pending_without_idle_wakeups_pnb() {
+        let w = PendingWake::new();
+
+        // N: rảnh (chưa gõ, bảng ẩn) ⇒ không gửi Hide.
+        assert!(!w.has_pending());
+        assert_eq!(w.take_hide_if_needed(false), None);
+
+        // P1: vừa gõ xong, bấm mũi tên/Enter/Esc trước khi bảng kịp hiện (visible == false) ⇒ PHẢI gửi Hide để huỷ timer.
+        let s1 = w.note_typed();
+        assert_eq!(s1, 1);
+        assert!(w.has_pending());
+        assert_eq!(w.take_hide_if_needed(false), Some(1));
+
+        // P2: giữ phím mũi tên phát lặp trước khi luồng bảng kịp xử lý ⇒ không đánh thức lặp lại.
+        assert!(!w.has_pending());
+        assert_eq!(w.take_hide_if_needed(false), None);
+
+        // Luồng bảng xử lý xong Event::Hide(1) ⇒ vẫn rảnh.
+        w.mark_cleared(1);
+        assert!(!w.has_pending());
+        assert_eq!(w.take_hide_if_needed(false), None);
+
+        // P3: bảng đang hiện (visible == true) dù đã cleared ⇒ luôn gửi Hide khi bấm Esc/mũi tên.
+        assert_eq!(w.take_hide_if_needed(true), Some(1));
+
+        // B: cuộc đua `Typed #2` tới đúng lúc `on_idle` vừa chốt `#1` ⇒ `mark_cleared(1)` KHÔNG được nuốt lượt chờ `#2`.
+        let s2 = w.note_typed();
+        assert_eq!(s2, 2);
+        w.mark_cleared(1);
+        assert!(w.has_pending());
+        assert_eq!(w.take_hide_if_needed(false), Some(2));
+        w.mark_cleared(2);
+        assert!(!w.has_pending());
+        assert_eq!(w.take_hide_if_needed(false), None);
+    }
 }

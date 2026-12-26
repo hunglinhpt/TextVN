@@ -84,6 +84,68 @@ pub struct ActiveAssist {
     pub on_demand: bool,
 }
 
+/// E230/E254: nhịp tối thiểu giữa hai lần thử nạp lại tệp cấu hình khi tệp đang bị khoá.
+pub(crate) const CONFIG_RETRY_INTERVAL_MS: u64 = 500;
+
+/// E230/E254: theo dõi phiên bản cấu hình đã nạp và trạng thái thử lại khi đọc tệp hụt.
+/// Tách thành máy trạng thái thuần để kiểm P/N/B không cần COM.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ConfigSyncState {
+    seen: u64,
+    retry_pending: bool,
+    failed_version: Option<u64>,
+    next_retry_ms: u64,
+}
+
+impl ConfigSyncState {
+    #[must_use]
+    pub const fn new(initial_loaded: bool, initial_version: u64) -> Self {
+        if initial_loaded {
+            Self {
+                seen: initial_version,
+                retry_pending: false,
+                failed_version: None,
+                next_retry_ms: 0,
+            }
+        } else {
+            Self {
+                seen: 0,
+                retry_pending: true,
+                failed_version: None,
+                next_retry_ms: 0,
+            }
+        }
+    }
+
+    /// Có cần đọc lại tệp cấu hình ở thời điểm `now_ms` với phiên bản IPC `latest` không.
+    #[must_use]
+    pub(crate) const fn should_reload(&self, latest: u64, now_ms: u64) -> bool {
+        let version_changed = latest != 0 && latest != self.seen;
+        if version_changed {
+            match self.failed_version {
+                Some(v) if v == latest => now_ms >= self.next_retry_ms,
+                _ => true,
+            }
+        } else {
+            self.retry_pending && now_ms >= self.next_retry_ms
+        }
+    }
+
+    /// Ghi nhận kết quả nạp lại tệp cấu hình (thành công: chốt phiên bản; hụt: giãn nhịp thử lại).
+    pub(crate) fn note_result(&mut self, latest: u64, ok: bool, now_ms: u64) {
+        if ok {
+            self.seen = latest;
+            self.retry_pending = false;
+            self.failed_version = None;
+            self.next_retry_ms = 0;
+        } else {
+            self.retry_pending = true;
+            self.failed_version = Some(latest);
+            self.next_retry_ms = now_ms.saturating_add(CONFIG_RETRY_INTERVAL_MS);
+        }
+    }
+}
+
 /// State của TIP trên MỘT thread UI. Chia sẻ (Rc) giữa Tip, KeySink, CompSink và
 /// edit session; mọi RefCell chỉ mượn trong phạm vi ngắn, không giữ qua lời gọi
 /// COM có thể re-entrant. Không `unwrap`/`borrow_mut` có thể panic trong callback.
@@ -109,8 +171,8 @@ pub struct TsfShared {
     /// App chủ là terminal do hook sở hữu, không hỗ trợ composition inline (MobaXterm, PuTTY…): TIP
     /// nhường phím, không dựng composition (R2-161). Đặt một lần lúc Activate theo tên exe.
     pub hook_owned: Cell<bool>,
-    /// Phiên bản config đã nạp vào engine của thread này.
-    pub config_seen: Cell<u64>,
+    /// E230/E254: phiên bản config đã nạp và trạng thái thử lại (kể cả khi IPC version = 0).
+    pub config_sync: Cell<ConfigSyncState>,
     /// App/TSF kết thúc composition của ta (OnCompositionTerminated).
     pub terminated: Cell<bool>,
     /// Overlay hiển thị gợi ý trợ lý ngữ pháp (AS-030 · Mode 1).
@@ -174,7 +236,7 @@ impl TsfShared {
             pending_eaten_vk: Cell::new(None),
             deferred_replay: Cell::new(None),
             hook_owned: Cell::new(false),
-            config_seen: Cell::new(0),
+            config_sync: Cell::new(ConfigSyncState::new(true, 0)),
             terminated: Cell::new(false),
             overlay: crate::overlay::CandidateOverlay::new(),
             ghost: crate::ghost::GhostText::new(),
@@ -396,27 +458,33 @@ impl TsfShared {
             .and_then(|mut c| c.take())
     }
 
-    /// Nạp lại config khi tray báo phiên bản mới (WIN-016).
+    /// Nạp lại config khi tray báo phiên bản mới (WIN-016) hoặc khi lần đọc đầu bị hụt (E230/E254).
     pub fn sync_config(&self) {
         let latest = self.ipc.config_version();
-        if latest != 0 && latest != self.config_seen.get() {
-            let started = std::time::Instant::now();
-            self.field_cache.set(None);
-            self.font_px_cache.set(None);
-            if let Ok(mut thread) = self.thread.try_borrow_mut() {
-                if thread.reload_config_from_file().is_ok() {
-                    self.config_seen.set(latest);
-                    if let Some(json) = thread.last_config_json() {
-                        let json = json.to_owned();
-                        // SF-17a: session điều khiển nạp cùng config.
-                        if let Ok(mut d) = self.drive.try_borrow_mut() {
-                            d.reload_config(&json);
-                        }
+        let now_ms = self.clock_origin.elapsed().as_millis() as u64;
+        let mut sync = self.config_sync.get();
+        if !sync.should_reload(latest, now_ms) {
+            return;
+        }
+        let started = std::time::Instant::now();
+        self.field_cache.set(None);
+        self.font_px_cache.set(None);
+        let mut loaded = false;
+        if let Ok(mut thread) = self.thread.try_borrow_mut() {
+            if thread.reload_config_from_file().is_ok() {
+                loaded = true;
+                if let Some(json) = thread.last_config_json() {
+                    let json = json.to_owned();
+                    // SF-17a: session điều khiển nạp cùng config.
+                    if let Ok(mut d) = self.drive.try_borrow_mut() {
+                        d.reload_config(&json);
                     }
                 }
             }
-            crate::trace::slow(self.tid, "config-reload", started);
         }
+        sync.note_result(latest, loaded, now_ms);
+        self.config_sync.set(sync);
+        crate::trace::slow(self.tid, "config-reload", started);
     }
 
     /// Đồng bộ state khi composition bị bên ngoài kết thúc.
@@ -3814,5 +3882,45 @@ mod tests {
             .assist_enabled
             .store(false, std::sync::atomic::Ordering::Release);
         assert!(!shared.is_assist_auto_fix_enabled());
+    }
+
+    /// E254 P/N/B: thử nạp lại tệp cấu hình cả khi IPC `config_version() == 0`, có giãn nhịp khi tệp còn bị khoá.
+    #[test]
+    fn e254_config_reload_retry_when_ipc_zero_and_backoff_pnb() {
+        use super::{ConfigSyncState, CONFIG_RETRY_INTERVAL_MS};
+
+        // P1: đọc hụt lúc khởi động khi khay chưa chạy (latest == 0) ⇒ phím đầu tiên phải thử lại ngay.
+        let mut s = ConfigSyncState::new(false, 0);
+        assert!(s.should_reload(0, 0));
+        assert!(s.should_reload(0, 10));
+
+        // P2: lần thử lại vẫn hụt (tệp bị khoá) ⇒ giãn nhịp CONFIG_RETRY_INTERVAL_MS, không mở tệp ở mọi phím.
+        s.note_result(0, false, 10);
+        assert!(!s.should_reload(0, 10));
+        assert!(!s.should_reload(0, 10 + CONFIG_RETRY_INTERVAL_MS - 1));
+        assert!(s.should_reload(0, 10 + CONFIG_RETRY_INTERVAL_MS));
+
+        // P3: nạp lại thành công ở latest == 0 ⇒ không đọc lại nữa khi version chưa đổi.
+        s.note_result(0, true, 10 + CONFIG_RETRY_INTERVAL_MS);
+        assert!(!s.should_reload(0, 10 + CONFIG_RETRY_INTERVAL_MS));
+        assert!(!s.should_reload(0, 10_000));
+
+        // N: khởi động đọc thành công (latest == 0 hoặc latest == 3) ⇒ không đọc lại vô ích.
+        let clean_zero = ConfigSyncState::new(true, 0);
+        assert!(!clean_zero.should_reload(0, 0));
+        assert!(!clean_zero.should_reload(0, 9999));
+        let clean_v3 = ConfigSyncState::new(true, 3);
+        assert!(!clean_v3.should_reload(3, 500));
+        assert!(!clean_v3.should_reload(0, 500));
+
+        // B: tray lưu bản mới trong lúc bản cũ đang giãn nhịp hụt ⇒ bản mới hơn nạp ngay, không chờ hết hạn.
+        let mut bumped = ConfigSyncState::new(true, 1);
+        assert!(bumped.should_reload(2, 100));
+        bumped.note_result(2, false, 100);
+        assert!(!bumped.should_reload(2, 200));
+        assert!(bumped.should_reload(3, 200));
+        bumped.note_result(3, true, 200);
+        assert!(!bumped.should_reload(3, 200));
+        assert!(!bumped.should_reload(3, 200 + CONFIG_RETRY_INTERVAL_MS));
     }
 }
