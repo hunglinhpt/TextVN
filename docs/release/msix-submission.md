@@ -1,6 +1,6 @@
 # Nộp TextVN lên Microsoft Store — gói MSIX
 
-> Cập nhật 2026-10-12. **TextVN ĐÃ PHÁT HÀNH trên Microsoft Store** qua gói MSIX:
+> Cập nhật 2026-12-26. **TextVN ĐÃ PHÁT HÀNH trên Microsoft Store** qua gói MSIX:
 > https://apps.microsoft.com/store/detail/9NV2R7JNNFGK?cid=DevShareMCLPCB (Store ID `9NV2R7JNNFGK`).
 > MSIX là đường Store **chính**: gói EXE vướng chính sách 10.2.9 (bắt buộc Authenticode —
 > đang chờ SignPath Foundation duyệt, xem `store-policy-10-2-9.md`), còn MSIX được Store
@@ -15,7 +15,7 @@
 | Kênh Store chạy thật ngoài container MSIX | ✅ | CI `ci-windows` › *MSIX sideload*: cài gói ký tạm → mở app → từ shell ngoài gói thấy bản stage, TIP HKCU, tray chạy, Run; gỡ gói → guard dọn sạch (`installer/windows/tests/test-msix-sideload.ps1`) |
 | Manifest đúng luật Partner Center | ✅ | `cargo xtask verify-msix` (E59, thay `tools/win/verify-msix.py`) chạy trong CI: Version phần đầu ≠ 0, Publisher, DisplayName, PublisherDisplayName, mô tả tiếng Việt không mojibake, ảnh đúng kích thước, payload đủ |
 | Binary không phụ thuộc VC++ redist | ✅ | `+crt-static` + `cargo xtask check-pe-imports` (E59, thay `.py`) |
-| Nộp bản cập nhật tự động (GitHub Actions) | ⏳ workflow sẵn sàng, chờ chủ tài khoản cài app Entra + 4 secret | `.github/workflows/store-publish.yml` — kiểm chữ ký/hash/identity rồi `msstore publish` lên `9NV2R7JNNFGK` (§7) |
+| Nộp bản cập nhật tự động (GitHub Actions) | ✅ chạy được từ 2026-12-26; `STORE_AUTO_PUBLISH` = `submit` (mỗi bản phát hành tự nộp) | Lượt nộp đầu tiên: v0.2.127, [run 51977286315](https://github.com/hunglinhpt/TextVN/actions/runs/51977286315) (submission commit đạt, chờ Microsoft chứng nhận). `.github/workflows/store-publish.yml` — kiểm chữ ký/hash/identity rồi `msstore publish` lên `9NV2R7JNNFGK` (§7) |
 | `Publisher` | ✅ `CN=1A703CAB-3E18-4E4D-8FD8-E1D54FC67545` | Partner Center › Account settings › Windows publisher ID |
 | `PublisherDisplayName` | ✅ `LinhBH.CoM` | Partner Center › Publisher display name |
 | `DisplayName` | ✅ `TextVN` | Tên đã reserve của sản phẩm MSIX (lựa chọn A, §2) — `Package/Identity/Name` do Partner Center sinh từ tên này |
@@ -236,14 +236,16 @@ Hành vi của `msstore publish` (mã nguồn v0.4.3) cần biết:
 #1. **Tenant:** Partner Center › Account settings › Tenants — tài khoản phải liên kết một
    Microsoft Entra tenant ([liên kết tenant có sẵn](https://learn.microsoft.com/en-us/windows/apps/publish/partner-center/associate-existing-azure-ad-tenant-with-partner-center-account)
    hoặc [tạo tenant mới](https://learn.microsoft.com/en-us/windows/apps/publish/partner-center/create-new-azure-ad-tenant)).
-2. **App Entra:** <https://entra.microsoft.com> › Identity › Applications › App registrations ›
-   New registration (ví dụ tên `TextVN Store Publisher`, single tenant, không cần redirect
-   URI). Chép **Application (client) ID** và **Directory (tenant) ID**.
-3. **Client secret:** app đó › Certificates & secrets › New client secret — chép cột
-   **Value** ngay (chỉ hiện một lần) và ghi lại ngày hết hạn.
-4. **Quyền Partner Center:** Account settings › User management › **Microsoft Entra
-   applications** › Add Microsoft Entra application › chọn app ở bước 2 › vai trò
-   **Manager**.
+2. **App Entra — tạo ngay trong Partner Center**, không đăng ký ở <https://entra.microsoft.com>:
+   đăng nhập Partner Center bằng tài khoản `…@<tenant>.onmicrosoft.com` có vai trò
+   **Manager(Windows)** › Account settings › User management › **Microsoft Entra applications** ›
+   Add Microsoft Entra application › **Create Microsoft Entra application** (tên tuỳ ý, Reply URL
+   `http://localhost`) › Next › chỉ tích **Manager(Windows)** › Create.
+   Bộ khoá cài hồi tháng 10 đăng nhập được nhưng Store trả 401 `Identity cannot be authorized`
+   (run 38289682441); app tạo theo cách này thì đạt (run 51977107073, 2026-12-26).
+3. **Client ID + key:** bấm tên app vừa tạo › **Add new key** — chép **Client ID** và **Key** ngay
+   (Key chỉ hiện một lần), ghi lại ngày hết hạn.
+4. **Tenant ID:** <https://entra.microsoft.com> › Overview › **Tenant ID**.
 5. **Seller ID:** Partner Center › Account settings › Legal info (hoặc Developer settings /
    Identifiers) — chép **Seller ID** (dãy số).
 6. **GitHub:** Settings › Environments › New environment `microsoft-store`:
@@ -266,6 +268,10 @@ Variables):
 | không đặt / giá trị khác | Không làm gì (mặc định) — chạy tay như 7.2 bước 8 |
 | `draft` | Tự upload gói vào bản nháp; bạn sửa "What's new" nếu cần rồi bấm Submit |
 | `submit` | Tự nộp chứng nhận (có Required reviewers thì vẫn chờ bạn duyệt) |
+
+Phát hành bản mới khi bản trước còn đang chứng nhận thì lượt tự nộp dừng ở *Read Store state*
+(đỏ, không đổi gì trên Store): chờ chứng nhận xong rồi chạy tay `store-publish` với tag mới. Đừng
+bấm *Re-run* lượt cũ quá 7 ngày (artifact `store-msix` đã hết hạn) — bấm *Run workflow* tạo lượt mới.
 
 Trigger là `workflow_run` của `release-candidate` (lượt do push tag và kết thúc
 `success`), **không** phải `release: published`: release do `GITHUB_TOKEN` tạo không kích hoạt
