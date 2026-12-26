@@ -557,7 +557,13 @@ int main(void) {
     type(ic, "sort");
     ctrl_tap(ic);
     type(ic, " ");
-    ok &= check("Ctrl tap khôi phục (sort -> sỏt + Ctrl -> sort)", "sort ");
+    ok &= check("Ctrl tap giữ từ Anh hiện nguyên văn (sort + Ctrl -> sort)", "sort ");
+    clear(ic);
+
+    type(ic, "horp");
+    ctrl_tap(ic);
+    type(ic, " ");
+    ok &= check("Ctrl tap khôi phục (horp -> hỏp + Ctrl -> horp)", "horp ");
     clear(ic);
 
     /* Bảng cài đặt đổi state.json khi IME đang chạy → theo ngay ở phím kế tiếp. */

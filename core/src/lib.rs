@@ -7264,6 +7264,8 @@ mod tests {
         assert_eq!(text(&buf2), "sort"); // E250: hiện nguyên văn ngay từ lúc gõ
         let _ = e2.key(&KeyEvent::key_down(keymap::vk::CONTROL));
         let ctrl_up = e2.key(&KeyEvent::key_up(keymap::vk::CONTROL));
+        assert_eq!(ctrl_up.action, Action::Pass);
+        assert_eq!(ctrl_up.flags & FLAG_WORD_END, FLAG_WORD_END);
         apply(
             &mut buf2,
             &ctrl_up.action,
@@ -7272,6 +7274,22 @@ mod tests {
         assert_eq!(text(&buf2), "sort");
         press(&mut e2, &mut buf2, keymap::vk::SPACE);
         assert_eq!(text(&buf2), "sort ");
+
+        // Từ không có trong từ điển Anh vẫn hiện dấu lúc gõ, nên Ctrl phải trả lại nguyên văn
+        // (`horp` -> `hỏp` + Ctrl -> `horp`). Test macOS/Linux dùng chung từ này.
+        let mut e_r = Engine::new(EngineOptions {
+            auto_capitalize: false,
+            auto_restore_english: true,
+            ..Default::default()
+        });
+        let mut buf_r = type_buf(&mut e_r, "horp");
+        assert_eq!(text(&buf_r), "hỏp");
+        let up = KeyEvent::key_up(keymap::vk::CONTROL);
+        let _ = e_r.key(&KeyEvent::key_down(keymap::vk::CONTROL));
+        let out_r = e_r.key(&up);
+        assert!(matches!(out_r.action, Action::Restore { .. }), "{out_r:?}");
+        apply(&mut buf_r, &out_r.action, &up);
+        assert_eq!(text(&buf_r), "horp");
 
         // `sort` + `Ctrl+Space` (chord) không bao giờ ra `sỏt`.
         for suggest_on in [false, true] {

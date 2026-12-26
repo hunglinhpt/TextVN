@@ -926,18 +926,28 @@ final class AssistIpcTests: XCTestCase {
         XCTAssertEqual(outcomeLock.action, .pass)
         XCTAssertTrue(outcomeLock.isWordEnd)
 
-        // Type 's', 'o', 'r', 't' -> sỏt
+        // `sort` có trong từ điển Anh nên đã hiện nguyên văn lúc gõ (E250): không còn gì để trả lại.
         engine.reset()
         for ch in ["s", "o", "r", "t"] {
+            let vk = UInt32(ch.utf8.first!)
+            _ = engine.key(KeyEvent(vk: vk, ch: vk, mods: 0, keyDown: true))
+        }
+        let outcomeLiteral = engine.ctrlTap()
+        XCTAssertEqual(outcomeLiteral.action, .pass)
+        XCTAssertTrue(outcomeLiteral.isWordEnd)
+
+        // Type 'h', 'o', 'r', 'p' -> hỏp: từ lạ, sai âm tiết -> trả nguyên văn
+        engine.reset()
+        for ch in ["h", "o", "r", "p"] {
             let vk = UInt32(ch.utf8.first!)
             _ = engine.key(KeyEvent(vk: vk, ch: vk, mods: 0, keyDown: true))
         }
         let outcomeRestore = engine.ctrlTap()
         switch outcomeRestore.action {
         case let .restore(_, insert):
-            XCTAssertEqual(insert, "sort")
+            XCTAssertEqual(insert, "horp")
         default:
-            XCTFail("Mong đợi .restore('sort') nhưng nhận được \(outcomeRestore.action)")
+            XCTFail("Mong đợi .restore('horp') nhưng nhận được \(outcomeRestore.action)")
         }
     }
 

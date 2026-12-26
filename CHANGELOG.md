@@ -28,6 +28,7 @@ Gõ tiếng Anh lẫn tiếng Việt đỡ sai hơn: `microsoft store` hiện đ
 ### Mới
 
 - Trợ lý viết hoa tên riêng: địa danh, hãng và sản phẩm quen thuộc (`hà nội` → `Hà Nội`, `microsoft` → `Microsoft`), tên người có họ rõ ràng (`nguyễn văn an` → `Nguyễn Văn An`). Tên trùng với chữ thường, như `an` hay `hoa` đứng riêng, được để nguyên.
+- Windows: bảng Trợ lý và Bảng Emoji đầy đủ có biểu tượng TextVN mờ để dễ nhận ra. Trên Linux, bảng gợi ý của Trợ lý có chữ TextVN phía trên. (BRAND-1, #500)
 
 ### Sửa lỗi
 
@@ -36,6 +37,8 @@ Gõ tiếng Anh lẫn tiếng Việt đỡ sai hơn: `microsoft store` hiện đ
 - `trips`, `poems` và khoảng 70 từ tiếng Anh thông dụng khác không còn bị thêm dấu khi gõ xong. (E250, #502)
 - Tính năng tự học ghi từ mới lúc bạn đang gõ dở thì từ đó không còn sai dấu. Lỗi có trên Windows ở chế độ tương thích và trên Linux Wayland. (E249, #501)
 - Windows, chế độ tương thích: vừa mở Notepad++ gõ ngay thì từ đầu tiên không còn thiếu dấu. (E248, #499)
+- Bảng Emoji: bấm sát mép một nhóm luôn chọn đúng nhóm đó. (BRAND-1, #500)
+- Cửa sổ Hướng dẫn không còn nhắc các phím công thức toán chưa dùng được. (E237, #479)
 
 Chất lượng: tiết kiệm 12,5 % số phím, 40,1 % chữ mờ đúng, Trợ lý phát hiện 98,0 % lỗi mẫu và 0 báo nhầm — không chỉ số nào tụt.
 
@@ -46,6 +49,7 @@ Mixing English into Vietnamese goes wrong less often: `microsoft store` reads co
 ### New
 
 - The Assistant capitalises proper names: familiar places, companies and products (`hà nội` → `Hà Nội`, `microsoft` → `Microsoft`), and people whose surname is clear (`nguyễn văn an` → `Nguyễn Văn An`). Names that are also ordinary words, such as `an` or `hoa` on their own, are left alone.
+- Windows: the Assistant panel and the full Emoji panel carry a faint TextVN icon so you can tell whose panel it is. On Linux the Assistant list has a TextVN label above it. (BRAND-1, #500)
 
 ### Fixed
 
@@ -54,6 +58,8 @@ Mixing English into Vietnamese goes wrong less often: `microsoft store` reads co
 - `trips`, `poems` and about 70 other common English words no longer gain accents when you finish them. (E250, #502)
 - When TextVN saves a newly learned word while you are in the middle of typing another, that word no longer gets the wrong marks. This affected Windows in compatibility mode and Linux on Wayland. (E249, #501)
 - Windows, compatibility mode: typing right after opening Notepad++ no longer loses the marks of the first word. (E248, #499)
+- Emoji panel: clicking near the edge of a group tab always selects that group. (BRAND-1, #500)
+- The Guide window no longer mentions formula shortcuts that do not work yet. (E237, #479)
 
 Quality: 12.5% of keystrokes saved, 40.1% of ghost text correct, the Assistant catches 98.0% of sample mistakes with 0 false alarms — no KPI regressed.
 
