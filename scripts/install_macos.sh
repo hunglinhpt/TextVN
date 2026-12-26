@@ -41,6 +41,14 @@ echo "Installing TextVN.app to $APP_DIR..."
 rm -rf "$APP_DIR/TextVN.app"
 cp -R "$STAGE_DIR/TextVN.app" "$APP_DIR/"
 
+# UPG-03: bản cũ cài ở chỗ khác có cùng bundle id nên macOS có thể vẫn chạy nó.
+for old in "/Library/Input Methods/TextVN-IM.app" "/Applications/TextVN.app" "$USER_HOME/Applications/TextVN.app"; do
+    [ "$old" != "$APP_DIR/TextVN.app" ] || continue
+    [ -e "$old" ] || [ -L "$old" ] || continue
+    echo "Removing old copy: $old"
+    rm -rf "$old" 2>/dev/null || echo "⚠️  Chưa xoá được bản cũ (cần quyền admin): sudo rm -rf \"$old\""
+done
+
 # 5. Initialize user configuration directory (Rule S5, S9)
 CONFIG_DIR="$USER_HOME/Library/Application Support/TextVN"
 mkdir -p "$CONFIG_DIR"

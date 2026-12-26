@@ -365,6 +365,11 @@ pub fn run_install(rest: &[String]) -> i32 {
         ));
         return 1;
     }
+    // UPG-04 (E244): lần đầu có bản Store mà máy còn bản cài bằng Setup cho riêng tài khoản
+    // này → gỡ bản đó TRƯỚC khi ghi Run/đăng ký, để bộ gỡ của nó không xoá mục của bản mới.
+    if first_install {
+        store_win::remove_per_user_setup_install();
+    }
     let new_exe = target.join("TextVN.exe");
     store_win::sync_store_run_value(&root, &new_exe, first_install);
     let version_changed = old.as_ref().is_none_or(|o| o.ver != ver);

@@ -111,7 +111,8 @@ jobs:
         shell: powershell
         run: |
           $msix = Get-ChildItem dist\TextVN-*-windows-x64.msix | Select-Object -First 1
-          powershell -NoProfile -ExecutionPolicy Bypass -File installer\windows\tests\test-msix-sideload.ps1 -Msix $msix.FullName
+          $setup = Get-ChildItem dist\TextVN-setup-*-windows-x64.exe | Where-Object { $_.Name -notlike '*-machine.exe' } | Select-Object -First 1
+          powershell -NoProfile -ExecutionPolicy Bypass -File installer\windows\tests\test-msix-sideload.ps1 -Msix $msix.FullName -Setup $setup.FullName
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       # Bien the MAY (PrivilegesRequired=admin, ARP o HKLM) — goi danh cho
       # Package validation cua Store (vong 5: validator khong thay entry HKCU).
@@ -349,7 +350,8 @@ jobs:
         run: |
           $msix = Get-ChildItem dist\TextVN-*-windows-x64.msix | Select-Object -First 1
           if (-not $msix) { throw 'msix package missing' }
-          powershell -NoProfile -ExecutionPolicy Bypass -File installer\windows\tests\test-msix-sideload.ps1 -Msix $msix.FullName
+          $setup = Get-ChildItem dist\TextVN-setup-*-windows-x64.exe | Where-Object { $_.Name -notlike '*-machine.exe' } | Select-Object -First 1
+          powershell -NoProfile -ExecutionPolicy Bypass -File installer\windows\tests\test-msix-sideload.ps1 -Msix $msix.FullName -Setup $setup.FullName
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
   linux:

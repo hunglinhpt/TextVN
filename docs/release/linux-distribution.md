@@ -129,7 +129,7 @@ kho ở §2. Người dùng vẫn phải cài IM module của Fcitx5 trên máy 
 | Linux — **OBS** (openSUSE, SLES 15, Debian 12/13) | ✅ | Cùng workflow; lệnh thêm kho trong `docs/user-guide.md` §Linux Cách 1; cập nhật cùng `zypper up`/`apt upgrade` |
 | Linux — **Fedora COPR** (Fedora + RHEL/Alma/Rocky/Oracle 8–10) | ✅ | Cùng workflow; lệnh cài trong `docs/user-guide.md` §Linux Cách 1; cập nhật cùng `dnf upgrade` |
 | Linux — Debian/Ubuntu chính thức | ✅** | Sau khi có sponsor DD: bump `debian/changelog` + upload mentors mỗi bản (B7f); Ubuntu tự sync từ Debian theo chu kỳ 6 tháng |
-| Linux — tarball | ⚙️ | Cài lại `install.sh` (nâng cấp giữ nguyên cấu hình + manifest dọn residue bản cũ) |
+| Linux — tarball | ⚙️ | Cài lại `install.sh` (giữ nguyên cấu hình, dọn phần thừa của bản cũ theo manifest, gỡ bản ở phạm vi khác — UPG-01) |
 
 *"Tự động" của AUR/PPA = một lệnh script sau release (CI đã build-verify trước
 đó); đẩy thẳng tay qua SSH/AUR hay web không khuyến nghị — mất gate QA.

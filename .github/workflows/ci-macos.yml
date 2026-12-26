@@ -46,6 +46,7 @@ on:
       - "scripts/install_macos.sh"
       - "scripts/uninstall_macos.sh"
       - "scripts/package-macos-pkg.sh"
+      - "scripts/test-macos-replace-old.sh"
       # ARM-M1: self-test gate universal chay trong packaging-lint — sua script
       # gate cung phai kich hoat ci-macos.
       - "scripts/test-macos-universal-gate.sh"
@@ -97,6 +98,7 @@ on:
       - "scripts/install_macos.sh"
       - "scripts/uninstall_macos.sh"
       - "scripts/package-macos-pkg.sh"
+      - "scripts/test-macos-replace-old.sh"
       # ARM-M1: self-test gate universal chay trong packaging-lint — sua script
       # gate cung phai kich hoat ci-macos.
       - "scripts/test-macos-universal-gate.sh"
@@ -170,6 +172,8 @@ jobs:
             scripts/notarize-macos.sh \
             scripts/macos-signing-keychain.sh \
             scripts/test-macos-universal-gate.sh \
+            scripts/test-macos-replace-old.sh \
+            packaging/macos/pkg-scripts/preinstall \
             packaging/macos/pkg-scripts/postinstall \
             packaging/macos/uninstall-check.sh \
             tools/mac/soak.sh \
@@ -189,6 +193,7 @@ jobs:
                  scripts/install_macos.sh scripts/uninstall_macos.sh
                  scripts/package-macos-pkg.sh packaging/macos/uninstall-check.sh
                  scripts/notarize-macos.sh packaging/macos/pkg-scripts/postinstall
+                 packaging/macos/pkg-scripts/preinstall
                  scripts/test-macos-universal-gate.sh scripts/macos-signing-keychain.sh
                  tools/mac/soak.sh tools/mac/smoke-imk.sh tools/mac/mem-check.sh'
           if printf '%s\n' $FILES | xargs grep -nE "$PATTERNS" ; then
@@ -461,6 +466,9 @@ jobs:
         with:
           name: TextVN-macos-candidate-${{ github.sha }}
           path: candidate
+      # UPG-03 (E243): .pkg thật, installer thật: bản riêng của tài khoản → bản cả máy.
+      - name: UPG-03 bản mới gỡ bản cũ, giữ cấu hình
+        run: bash scripts/test-macos-replace-old.sh "$(ls candidate/*.pkg | head -n1)"
       - name: Cài gói .pkg candidate (như người dùng) → /Library/Input Methods
         run: |
           set -euo pipefail

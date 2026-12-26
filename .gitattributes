@@ -15,3 +15,5 @@ coordination/board.jsonl text eol=lf merge=union
 *.desktop text eol=lf
 # E35: postinstall CRLF làm `bash -n` đỏ trên ci-macos — giữ LF.
 packaging/macos/pkg-scripts/postinstall text eol=lf
+packaging/macos/pkg-scripts/preinstall text eol=lf
+debian/preinst text eol=lf

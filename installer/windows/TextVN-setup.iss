@@ -348,8 +348,8 @@ end;
 // bang token goc, im lang) - uninstaller do tu dung tray cua no, go dang ky TSF
 // cua thu muc no va xoa muc Run HKCU tro vao no. Cai PER-USER khi da co ban may:
 // khong go duoc ban may (can quyen admin) -> dung lai va huong dan, khong de hai
-// ban chay song song. Gioi han: cai may bang tai khoan admin KHAC (over-the-
-// shoulder) thi HKCU o day la cua admin -> khong thay ban per-user cua user goc.
+// ban chay song song. Cai may bang tai khoan admin KHAC (over-the-shoulder) thi
+// HKCU o day la cua admin: ban per-user cua user goc do ReplaceOldCopies (UPG-04) go.
 function HandleOtherScopeInstall(): String;
 var
   UninstExe, Location, RunValue: String;
@@ -443,6 +443,106 @@ begin
     Log('R2-130: no previous same-scope TextVN');
 end;
 
+// UPG-04 (E244): ban TextVN cu ma Setup khong thay qua khoa ARP cua chinh no: ban Store
+// (MSIX, chay tu TextVN-Store), ban giai nen dang duoc dung lam bo go, va ban per-user cua
+// tai khoan goc khi IT nhap mat khau admin KHAC (HKCU cua Setup la cua admin do).
+// Chay bang token cua NGUOI DUNG GOC: khong bao gio chay elevated mot tep nam trong thu muc
+// nguoi dung ghi duoc. Khong dung toi %APPDATA%\TextVN, khong xoa thu muc giai nen.
+// Ma thoat = tong cac bit: 1 da go ban per-user, 2 ban per-user con, 4 da go ban Store,
+// 8 ban Store con, 16 da thay ban giai nen.
+// Lenh KHONG duoc chua dau nhay kep (nam trong -Command "...").
+function ReplaceOldCopiesCommand(): String;
+var
+  App: String;
+begin
+  App := ExpandConstant('{app}');
+  StringChangeEx(App, '''', '''''', True);
+  Result :=
+    '$ErrorActionPreference=''SilentlyContinue''; $ProgressPreference=''SilentlyContinue''; ' +
+    '$x=0; $q=[char]34; $ic=[StringComparison]::OrdinalIgnoreCase; $app=''' + App + '''; ';
+  // 1. Ban per-user cua tai khoan goc.
+  if IsAdminInstallMode then
+    Result := Result +
+      '$k=''HKCU:\' + ArpKey + '''; $u=[string](Get-ItemProperty -LiteralPath $k).UninstallString; ' +
+      '$u=$u.Trim($q); if($u -and ((Split-Path -Leaf $u) -match ''^unins\d+\.exe$'') -and (Test-Path -LiteralPath $u)){ ' +
+      'Start-Process -FilePath $u -ArgumentList ''/VERYSILENT /SUPPRESSMSGBOXES /NORESTART''; ' +
+      'for($i=0; ($i -lt 120) -and (Test-Path -LiteralPath $k); $i++){ Start-Sleep -Milliseconds 500 }; ' +
+      'if(Test-Path -LiteralPath $k){ $x+=2 } else { $x+=1 } }; ';
+  // 2. Ban Store: dung khay, go goi, roi de chinh ban do tu don dang ky (--msix-guard).
+  Result := Result +
+    '$r=Join-Path $env:LOCALAPPDATA ''Programs\TextVN-Store''; $s=Join-Path $r ''stage.json''; ' +
+    'if(Test-Path -LiteralPath $s){ $j=Get-Content -LiteralPath $s -Raw | ConvertFrom-Json; ' +
+    'if($j.pfn -and $j.dir -and ([IO.Path]::GetFullPath($j.dir)).StartsWith($r+''\'',$ic)){ ' +
+    '$e=Join-Path $j.dir ''TextVN.exe''; $has=Test-Path -LiteralPath $e; ' +
+    'if($has){ & $e --stop --if-image-under $r --force | Out-Null }; ' +
+    'Get-AppxPackage | Where-Object { $_.PackageFamilyName -eq $j.pfn } | Remove-AppxPackage; ' +
+    'if(Get-AppxPackage | Where-Object { $_.PackageFamilyName -eq $j.pfn }){ $x+=8 } else { ' +
+    'if($has){ $g=Start-Process -FilePath $e -ArgumentList ''--msix-guard'' -PassThru; [void]$g.WaitForExit(60000) }; $x+=4 } } }; ';
+  // 3. Ban giai nen dang la bo go: dung khay cua no, bo muc tu khoi dong tro vao no.
+  // Khay chi dang chay ma khong dang ky (R2-93/R2-105) thi khong bi dung. Ban giai nen da
+  // xin UAC mot lan thi dang ky tro vao ban chep Program Files\TextVN-PortableTSF, khong
+  // con duong dan thu muc giai nen: tim no qua khay dang chay.
+  Result := Result +
+    '$rk=''HKCU:\' + RunKey + '''; $run=([string](Get-ItemProperty -LiteralPath $rk).TextVN).Trim().TrimStart($q); ' +
+    '$tip=([string](Get-ItemProperty -LiteralPath ''HKCU:\Software\Classes\CLSID\{6F2B9C31-8E47-4D2A-9C84-1D5A3E70F9B8}\InprocServer32'').''(default)'').Trim($q); ' +
+    '$hk=[string](Get-ItemProperty -LiteralPath ''HKLM:\SOFTWARE\Classes\CLSID\{6F2B9C31-8E47-4D2A-9C84-1D5A3E70F9B8}\InprocServer32'').''(default)''; ' +
+    '$c=@($run.Split($q)[0], $tip); if(($tip+$hk) -like ''*\TextVN-PortableTSF\*''){ $c+=@(Get-Process -Name TextVN | ForEach-Object { $_.Path }) }; ' +
+    '$old=0; foreach($p in ($c | Select-Object -Unique)){ if(-not $p){ continue }; $d=Split-Path -Parent $p; ' +
+    'if((-not $d) -or ($d -eq $app) -or $d.StartsWith($r+''\'',$ic) -or $d.StartsWith($env:ProgramFiles+''\'',$ic)){ continue }; ' +
+    '$e=Join-Path $d ''TextVN.exe''; if(Test-Path -LiteralPath $e){ & $e --stop --if-image-under $d --force | Out-Null }; ' +
+    'if($run.StartsWith($d+''\'',$ic)){ Remove-ItemProperty -LiteralPath $rk -Name TextVN }; $old=16 }; ' +
+    'exit ($x+$old)';
+end;
+
+// Cai per-user khong thay dau hieu nao thi khong mo PowerShell (B13: cai im lang per-user
+// la chep file thuan). Cai may thi luon hoi: HKCU cua tai khoan goc co the la hive khac.
+function OldCopySignFound(): Boolean;
+var
+  Value, AppPrefix: String;
+begin
+  Result := True;
+  if IsAdminInstallMode then
+    Exit;
+  if FileExists(ExpandConstant('{localappdata}\Programs\TextVN-Store\stage.json')) then
+    Exit;
+  AppPrefix := Lowercase(ExpandConstant('{app}') + '\');
+  if RegQueryStringValue(HKEY_CURRENT_USER, RunKey, 'TextVN', Value) and
+     (Value <> '') and (Pos(AppPrefix, Lowercase(Value)) = 0) then
+    Exit;
+  if RegQueryStringValue(HKEY_CURRENT_USER,
+       'Software\Classes\CLSID\{6F2B9C31-8E47-4D2A-9C84-1D5A3E70F9B8}\InprocServer32', '', Value) and
+     (Value <> '') and (Pos(AppPrefix, Lowercase(Value)) = 0) then
+    Exit;
+  if RegQueryStringValue(HKEY_LOCAL_MACHINE_64,
+       'Software\Classes\CLSID\{6F2B9C31-8E47-4D2A-9C84-1D5A3E70F9B8}\InprocServer32', '', Value) and
+     (Pos('\textvn-portabletsf\', Lowercase(Value)) > 0) then
+    Exit;
+  Result := False;
+end;
+
+procedure ReplaceOldCopies();
+var
+  Shell, Params: String;
+  Code: Integer;
+  Started: Boolean;
+begin
+  if not OldCopySignFound() then
+  begin
+    Log('UPG-04: no Store/portable TextVN in use by this account');
+    Exit;
+  end;
+  Shell := ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe');
+  Params := '-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "' + ReplaceOldCopiesCommand() + '"';
+  if IsAdminInstallMode then
+    Started := ExecAsOriginalUser(Shell, Params, '', SW_HIDE, ewWaitUntilTerminated, Code)
+  else
+    Started := Exec(Shell, Params, '', SW_HIDE, ewWaitUntilTerminated, Code);
+  if Started then
+    Log(Format('UPG-04: old copy scan result=%d (1/2 per-user removed/left, 4/8 Store removed/left, 16 portable replaced)', [Code]))
+  else
+    Log(Format('UPG-04: old copy scan did not start (code %d)', [Code]));
+end;
+
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   // Vong 13: neu mot uninstaller Inno van dang chay (no copy minh ra %TEMP%
@@ -460,6 +560,7 @@ begin
   Result := HandleOtherScopeInstall();
   if Result <> '' then
     Exit;
+  ReplaceOldCopies();
   // Vong 16 (audit A3): dung TRAY DANG CHAY truoc khi chep file — nang cap
   // tai cho la ca pho bien nhat (autostart). Tray van xu ly WM_ENDSESSION cho
   // RestartManager (R2-102).

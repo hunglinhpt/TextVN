@@ -46,6 +46,27 @@ pub const RUNONCE_VALUE_NAMES: [&str; 3] = [
 pub const ARG_RELAY: &str = "--msix-relay";
 pub const ARG_INSTALL: &str = "--msix-install";
 pub const ARG_GUARD: &str = "--msix-guard";
+
+/// Khoá ARP của bộ cài Setup (`AppId` trong `installer/windows/TextVN-setup.iss`).
+pub const SETUP_ARP_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\{9C5E4A7D-092E-4D23-9F93-87B75F3FA7B3}_is1";
+
+/// `UninstallString` của Setup → đường dẫn bộ gỡ. Chỉ nhận đường dẫn ổ đĩa tuyệt đối tới
+/// `uninsNNN.exe`, không đối số: giá trị lạ trong HKCU không được thành lệnh để chạy.
+pub fn setup_uninstaller_from_arp(value: &str) -> Option<PathBuf> {
+    let v = value.trim();
+    let path = match v.strip_prefix('"') {
+        Some(rest) => rest.strip_suffix('"')?,
+        None => v,
+    };
+    let b = path.as_bytes();
+    let absolute = b.len() > 3 && b[0].is_ascii_alphabetic() && b[1] == b':' && b[2] == b'\\';
+    if !absolute || path.contains(['"', '/']) || path.split('\\').any(|c| c == "..") {
+        return None;
+    }
+    let name = path.rsplit('\\').next()?.to_ascii_lowercase();
+    let digits = name.strip_prefix("unins")?.strip_suffix(".exe")?;
+    (!digits.is_empty() && digits.bytes().all(|c| c.is_ascii_digit())).then(|| PathBuf::from(path))
+}
 pub const ARG_AUTOSTART: &str = "--autostart";
 
 /// `%LOCALAPPDATA%\Programs\TextVN-Store`.
@@ -751,5 +772,40 @@ mod tests {
                 "{s} | {g}"
             );
         }
+    }
+
+    /// UPG-04 (E244): chỉ bộ gỡ thật của Setup mới được chạy.
+    #[test]
+    fn upg04_uninstall_string_chi_nhan_bo_go_setup() {
+        let ok = r"C:\U\a b\AppData\Local\Programs\TextVN\unins000.exe";
+        assert_eq!(
+            setup_uninstaller_from_arp(&format!("\"{ok}\"")),
+            Some(PathBuf::from(ok))
+        );
+        assert_eq!(setup_uninstaller_from_arp(ok), Some(PathBuf::from(ok)));
+        assert!(setup_uninstaller_from_arp(r"d:\T\UNINS12.EXE").is_some());
+        for bad in [
+            "",
+            "\"",
+            r"C:\",
+            "unins000.exe",
+            r"\\server\share\unins000.exe",
+            r"C:\Windows\System32\whoami.exe",
+            r"C:\T\unins.exe",
+            r"C:\T\unins00a.exe",
+            r"C:\T\..\unins000.exe",
+            r#""C:\T\unins000.exe" /x"#,
+            r#"C:\T\unins000.exe" "C:\b\unins000.exe"#,
+            r"C:\T\unins000.exe /DIR=x",
+        ] {
+            assert_eq!(setup_uninstaller_from_arp(bad), None, "{bad}");
+        }
+    }
+
+    /// AppId của Setup và khoá Store dùng để tìm nó phải là một.
+    #[test]
+    fn upg04_khoa_arp_khop_appid_trong_iss() {
+        let iss = include_str!("../../installer/windows/TextVN-setup.iss");
+        assert!(iss.contains(&format!("ArpKey = '{SETUP_ARP_KEY}'")));
     }
 }
