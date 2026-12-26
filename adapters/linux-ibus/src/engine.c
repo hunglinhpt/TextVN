@@ -55,6 +55,7 @@ static void flush_edits(TextVNIbusEngine *self);
 /* SF-15 (định nghĩa ở khối "session điều khiển"). */
 static void drive_cancel_all_timers(TextVNIbusEngine *self);
 static void gate_clear(TextVNIbusEngine *self);
+static void gate_drain(TextVNIbusEngine *self, gboolean all);
 static gboolean adapter_hotkey_key(TextVNIbusEngine *self, guint keyval, guint state);
 
 /* Ẩn preedit (preedit mới do session vẽ qua `drive_op_preedit`). */
@@ -1102,7 +1103,24 @@ static void engine_reset(IBusEngine *engine) {
 
 static void engine_disable(IBusEngine *engine) {
     TextVNIbusEngine *self = (TextVNIbusEngine *)engine;
+    /* E253 (G22): thống nhất với Fcitx5 — đổi bộ gõ khi còn ô nhận thường thì giao hết phím đang
+     * giữ và chốt từ trước khi tắt để không mất chữ (B2); ô mật khẩu / mất con trỏ thì xoá bỏ. */
+    const int focused = !self->unfocused && (self->gate_outs % 2u == 0);
+    if (lc_key_gate_deactivate_action(&self->gate, 1, focused, self->secure ? 1 : 0) == LC_GATE_FLUSH) {
+        if (self->gate_timer) {
+            g_source_remove(self->gate_timer);
+            self->gate_timer = 0;
+        }
+        gate_drain(self, TRUE);
+        if (self->drive.session) {
+            edits_begin(self);
+            (void)lc_drive_reset(&self->drive, IME_SRESET_APP, drive_now_ms(), drive_ops(self));
+            edits_end(self);
+            self->drive_preedit = FALSE;
+        }
+    }
     gate_clear(self);
+    self->gate_outs = 0;
     hide_preview(self);
     clear_assist_ui(self);
     IBUS_ENGINE_CLASS(textvn_ibus_engine_parent_class)->disable(engine);
@@ -1262,13 +1280,21 @@ static void gate_drain(TextVNIbusEngine *self, gboolean all) {
 static gboolean gate_fire(gpointer data) {
     TextVNIbusEngine *self = (TextVNIbusEngine *)data;
     self->gate_timer = 0;
-    if (gate_wait_ms(self) == 0) {
+    /* E253: tính `focused` (kể cả số lần focus-out lẻ của ngữ cảnh giả ibus-daemon) TRƯỚC khi đặt lại `gate_outs`. */
+    const int focused = !self->unfocused && (self->gate_outs % 2u == 0);
+    switch (lc_key_gate_fire_action(&self->gate, focused, self->secure ? 1 : 0, drive_now_ms())) {
+    case LC_GATE_DROP:
         self->gate_outs = 0;
-        if (self->unfocused || self->secure) {
-            lc_key_gate_clear(&self->gate); /* không ô nào nhận, hoặc con trỏ đã sang ô mật khẩu */
-        } else {
-            gate_drain(self, FALSE);
-        }
+        lc_key_gate_clear(&self->gate); /* không ô nhận thật, hoặc con trỏ đã sang ô mật khẩu */
+        break;
+    case LC_GATE_DRAIN:
+        self->gate_outs = 0;
+        gate_drain(self, FALSE);
+        break;
+    case LC_GATE_WAIT:
+    case LC_GATE_NONE:
+    case LC_GATE_FLUSH:
+        break;
     }
     gate_arm(self);
     return G_SOURCE_REMOVE;

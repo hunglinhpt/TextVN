@@ -74,10 +74,51 @@ static void boundaries(void) {
     assert(!lc_key_gate_pop(&g, &k));
 }
 
+/* E253 P/N/B: hành động thống nhất khi timer nổ (gồm ngữ cảnh giả IBus gate_outs lẻ) và khi đổi bộ gõ / mất focus. */
+static void e253_fire_and_deactivate_actions(void) {
+    lc_key_gate g;
+    lc_key_gate_clear(&g);
+
+    /* B: hàng đợi rỗng hoặc NULL ⇒ LC_GATE_NONE. */
+    assert(lc_key_gate_fire_action(NULL, 1, 0, 1000) == LC_GATE_NONE);
+    assert(lc_key_gate_fire_action(&g, 1, 0, 1000) == LC_GATE_NONE);
+    assert(lc_key_gate_deactivate_action(NULL, 1, 1, 0) == LC_GATE_NONE);
+    assert(lc_key_gate_deactivate_action(&g, 1, 1, 0) == LC_GATE_NONE);
+
+    lc_key_gate_forwarded(&g, ENTER, 1000);
+    assert(lc_key_gate_push(&g, key('a')));
+
+    /* P1 (fire): chưa hết nhịp giữ ⇒ WAIT; hết nhịp + có ô nhận + không mật khẩu ⇒ DRAIN. */
+    assert(lc_key_gate_fire_action(&g, 1, 0, 1079) == LC_GATE_WAIT);
+    assert(lc_key_gate_fire_action(&g, 1, 0, 1080) == LC_GATE_DRAIN);
+
+    /* P2 (fire — E253 IBus gate_outs lẻ): mất ô nhận thật (focused == 0) chờ tới 300 ms rồi DROP, KHÔNG DRAIN. */
+    assert(lc_key_gate_fire_action(&g, 0, 0, 1080) == LC_GATE_WAIT);
+    assert(lc_key_gate_fire_action(&g, 0, 0, 1299) == LC_GATE_WAIT);
+    assert(lc_key_gate_fire_action(&g, 0, 0, 1300) == LC_GATE_DROP);
+
+    /* N1 (fire): chuyển sang ô mật khẩu ⇒ hết nhịp phải DROP, không giao chữ. */
+    assert(lc_key_gate_fire_action(&g, 1, 1, 1080) == LC_GATE_DROP);
+
+    /* P3 (deactivate — E253 Fcitx5/IBus B2): đổi bộ gõ khi còn ô nhận thường ⇒ FLUSH (giao hết, không mất chữ). */
+    assert(lc_key_gate_deactivate_action(&g, 1, 1, 0) == LC_GATE_FLUSH);
+
+    /* N2 (deactivate): đổi bộ gõ ở ô mật khẩu hoặc khi không có ô nhận ⇒ DROP. */
+    assert(lc_key_gate_deactivate_action(&g, 1, 1, 1) == LC_GATE_DROP);
+    assert(lc_key_gate_deactivate_action(&g, 1, 0, 0) == LC_GATE_DROP);
+    assert(lc_key_gate_deactivate_action(&g, 1, 0, 1) == LC_GATE_DROP);
+
+    /* B2 (deactivate — giữ E246): chỉ focus-out tạm thời ở ô thường ⇒ WAIT; ô mật khẩu ⇒ DROP. */
+    assert(lc_key_gate_deactivate_action(&g, 0, 0, 0) == LC_GATE_WAIT);
+    assert(lc_key_gate_deactivate_action(&g, 0, 1, 0) == LC_GATE_WAIT);
+    assert(lc_key_gate_deactivate_action(&g, 0, 0, 1) == LC_GATE_DROP);
+}
+
 int main(void) {
     holds_and_keeps_order();
     leaves_normal_typing_alone();
     boundaries();
+    e253_fire_and_deactivate_actions();
     puts("test_key_gate: OK");
     return 0;
 }
