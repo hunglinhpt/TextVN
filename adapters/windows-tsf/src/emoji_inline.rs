@@ -835,9 +835,9 @@ mod tests {
 
         // MATH-3: nhãn lệnh Math (`\alpha`) giữ nguyên, không bọc `:...:`.
         let math_v =
-            InlineEmojiView::from_cmd(&[("α", "\\alpha"), ("😀", "smile")], 0).expect("view");
+            InlineEmojiView::from_cmd(&[("α", "\\alpha"), ("🚀", "rocket")], 0).expect("view");
         assert_eq!(math_v.label(0), "\\alpha");
-        assert_eq!(math_v.label(1), ":smile:");
+        assert_eq!(math_v.label(1), ":rocket:");
     }
 
     /// QA-106 dương: kích thước đổi theo danh sách MỚI — thêm mục ⇒ cao hơn, nhãn dài ⇒ rộng hơn.
