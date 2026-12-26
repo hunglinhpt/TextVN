@@ -1,0 +1,29 @@
+Other Vietnamese input methods give you the accents. TextVN also helps you write correctly and faster.
+
+TextVN is a free, open-source Vietnamese input method. You keep typing Telex or VNI as before, with nothing to relearn.
+
+WRITE CORRECTLY
+- As soon as you pause, TextVN points out spelling and grammar mistakes in the sentence, in Vietnamese and in English. For example, it suggests changing "bổ xung" to "bổ sung".
+- Press Ctrl + Space to fix the clear-cut mistakes in the sentence at once.
+- Forgot to turn Vietnamese on? Select "tooi ddi hocj", press Ctrl + Shift + F9 and get "tôi đi học". The same shortcut repairs garbled text and works out the encoding for you.
+
+WRITE FASTER
+- More than 10,000 built-in sentences and phrases in Vietnamese and English, including wording for accounting, human resources, sales, customer support and teaching. Type "Kính gửi", press Tab and get "Kính gửi quý khách hàng". (Turn this on in the Control Panel.)
+- Set up your own text shortcuts, such as "hd" for "hợp đồng".
+- Write amounts in words: type "=15000000bc", press Tab and get "Mười lăm triệu đồng chẵn".
+
+WRITE WITH LIFE
+- Add emoji, as on your phone: type ":tim" to pick ❤️ or ":cuoi" to pick 😄. There are 1,477 emoji, searchable in Vietnamese.
+- Write math, physics and chemistry symbols: type "\h2so4" and Space to get H₂SO₄. (Turn on Math & Science in the Control Panel.)
+
+TYPE THE WAY YOU ARE USED TO
+- Telex, VNI, VIQR and Simple Telex are supported. You can add accents right after the vowel or at the end of the word.
+- Common English words stay as typed when you mix the two languages.
+- Turn Vietnamese on or off with Ctrl + Shift.
+- TextVN is a standard Windows input method. It does not erase letters with fake keys and type them again.
+
+PRIVATE
+Everything runs on your own computer. TextVN does not connect to the network, never sends what you type anywhere, and stays out of password boxes.
+
+GET STARTED
+Open TextVN once after installing it, press Win + Space and choose TextVN. TextVN is also available for macOS and Linux.

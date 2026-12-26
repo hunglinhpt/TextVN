@@ -21,9 +21,9 @@ Dự án này tuân thủ [Contributor Covenant Code of Conduct](https://www.con
 2. Mở Bảng điều khiển → **Hướng dẫn** → **Chẩn đoán & xuất log**. TextVN lưu một tệp chẩn đoán ra Desktop. Tệp này không
    chứa chữ bạn gõ.
 3. [Mở báo lỗi mới](https://github.com/hunglinhpt/TextVN/issues/new), kéo tệp chẩn đoán vào và ghi:
-   - bạn gõ phím gì, chữ nào hiện ra, bạn mong đợi chữ gì;
-   - ứng dụng đang dùng và hệ điều hành (Linux: ghi thêm bản phân phối và IBus hay Fcitx5);
-   - phiên bản TextVN (Bảng điều khiển → **Thông tin**).
+   - Bạn gõ phím gì, chữ nào hiện ra, bạn mong đợi chữ gì.
+   - Ứng dụng đang dùng và hệ điều hành (Linux: ghi thêm bản phân phối và IBus hay Fcitx5).
+   - Phiên bản TextVN (Bảng điều khiển → **Thông tin**).
 4. Xin **đừng dán nội dung riêng tư** vào báo lỗi. Một từ hay câu ví dụ là đủ.
 
 Lỗ hổng bảo mật thì báo theo [SECURITY.md](SECURITY.md), không ghi chi tiết ở trang công khai.

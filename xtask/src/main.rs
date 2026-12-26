@@ -38,6 +38,7 @@ mod preflight;
 mod quality_score;
 mod quality_trend;
 mod regression_index;
+mod store_notes;
 mod toml;
 mod trace_diff;
 mod ui_literals;
@@ -132,6 +133,7 @@ fn main() -> ExitCode {
         "pe-imports-dev" => win_tools::pe_imports_dev(),
         "build-arm64x" => win_tools::build_arm64x_cli(&args[1..]),
         "verify-msix" => win_tools::verify_msix_cli(&args[1..]),
+        "store-notes" => store_notes::run(&args[1..]),
         "check-ibus-component" => linux_tools::check_ibus_component(&args[1..]),
         "check-elf-abi" => linux_tools::check_elf_abi(&args[1..]),
         // Port tools/assist/*.py (E59) — đo recall/FPR + sinh corpus assist.
@@ -206,6 +208,7 @@ fn usage() -> &'static str {
      cargo xtask check-pe-imports [--machine x64|x86|arm64|arm64x] <file...> # PE không phụ thuộc VC++ runtime (R2-18)\n  \
      cargo xtask build-arm64x [--out <dll>] [--def-dir <dir>] # ARM-W2: build ARM64X pure forwarder\n  \
      cargo xtask verify-msix <file.msix> [flags] # luật Partner Center + payload (R2-09)\n  \
+     cargo xtask store-notes <A.B.C> <dir> # chữ What's new/mô tả cho trang Store\n  \
      cargo xtask assist-kappa <a.tsv> <b.tsv>     # Cohen's kappa 2 người gán nhãn (E59)\n  \
      cargo xtask assist-score [--verify] [--json] # recall/FPR corpus assist (E59)\n  \
      cargo xtask quality-score [--write]        # BIZ-1: bảng KPI chung, so bản trước gate G19/G23\n  \

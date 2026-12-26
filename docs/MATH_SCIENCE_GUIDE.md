@@ -7,11 +7,11 @@ không cần mở bảng ký hiệu. Mọi thứ chạy trên máy bạn, không
 
 ## 1. Bật tính năng
 
-Tính năng này mặc định **tắt**. Để bật:
+Tính năng này mặc định **tắt**. Bạn bật bằng một trong các cách sau:
 
-- Mở Bảng điều khiển và chọn ô **Math & Science** trong nhóm *Tùy chọn gõ*, hoặc
-- chọn **Math & Science** trong menu của biểu tượng TextVN (Windows: chuột phải biểu tượng; macOS: thanh menu), hoặc
-- trên Windows, nhấn **Ctrl + Shift + M** để bật/tắt nhanh.
+- Mở Bảng điều khiển và chọn ô **Math & Science** trong nhóm *Tùy chọn gõ*.
+- Chọn **Math & Science** trong menu của biểu tượng TextVN (Windows: chuột phải biểu tượng; macOS: thanh menu).
+- Trên Windows, nhấn **Ctrl + Shift + M** để bật/tắt nhanh.
 
 Tính năng chạy cả khi bạn đang gõ tiếng Việt lẫn khi đang gõ tiếng Anh. Khi tắt, cách gõ của bạn không thay đổi gì.
 
@@ -128,11 +128,11 @@ symbol table to open. Everything runs on your computer, with no network needed.
 
 ## 1. Turn it on
 
-This feature is **off** by default. To turn it on:
+This feature is **off** by default. Turn it on in one of these ways:
 
-- open the Control Panel and tick **Math & Science** under *Tùy chọn gõ* (Typing options), or
-- choose **Math & Science** in the TextVN icon menu (Windows: right-click the icon; macOS: menu bar), or
-- on Windows, press **Ctrl + Shift + M** to switch it on or off quickly.
+- Open the Control Panel and tick **Math & Science** under *Tùy chọn gõ* (Typing options).
+- Choose **Math & Science** in the TextVN icon menu (Windows: right-click the icon; macOS: menu bar).
+- On Windows, press **Ctrl + Shift + M** to switch it on or off quickly.
 
 It works whether you are typing Vietnamese or English. When it is off, your typing does not change at all.
 
