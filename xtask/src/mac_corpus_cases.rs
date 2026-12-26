@@ -322,13 +322,13 @@ pub fn all_cases() -> Vec<CorpusCase> {
     ));
     v.push(imk(
         "restore_en_text_03",
-        "B5 từ `text` → `tết` rồi restore khi hết từ",
+        "B5 từ `text` hiện nguyên văn ngay lúc gõ và sau dấu cách (E250)",
         "com.apple.textedit",
         "body",
         r#"
 :config method=telex diacritic_style=new english_words=text
 :type "text"
-:expect "tẽt"
+:expect "text"
 :key Space
 :expect "text ""#,
     ));
@@ -734,7 +734,7 @@ pub fn all_cases() -> Vec<CorpusCase> {
         r#"
 :config method=telex diacritic_style=new english_words=master
 :type "master"
-:expect "matẻ"
+:expect "master"
 :key Space
 :expect "master "
 :type "dduocj"
@@ -976,7 +976,7 @@ pub fn all_cases() -> Vec<CorpusCase> {
         r#"
 :config method=telex diacritic_style=new english_words=master
 :type "master"
-:expect "matẻ"
+:expect "master"
 :key Space
 :expect "master ""#,
     ));
@@ -1177,7 +1177,7 @@ pub fn all_cases() -> Vec<CorpusCase> {
         r#"
 :config method=telex diacritic_style=new english_words=master
 :type "master"
-:expect "matẻ"
+:expect "master"
 :key Space
 :expect "master ""#,
     ));

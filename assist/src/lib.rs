@@ -55,7 +55,8 @@ pub enum IssueKind {
     /// "better then" → "better than"…). Danh sách đóng + guard chặt.
     WordConfusion,
     /// EN vòng 36 - đại từ "i" thường giữa câu → "I" (không phải đầu câu —
-    /// L6 lo phần đó; guard "i.e.").
+    /// L6 lo phần đó; guard "i.e."). Cũng dùng cho tên riêng viết thường
+    /// ("hà nội" → "Hà Nội", `rules::proper_noun`).
     LowercasePronoun,
     /// Vòng 45 (đề xuất persona kế toán/HR): ngày tháng VÔ LÝ
     /// ("32/13/2025", "31/02/2026" — tháng 2 không có ngày 31). Chỉ fire
@@ -292,6 +293,7 @@ fn check_with_style_internal(
     // Vòng 42 (RC-3): SVA + giới từ thừa chạy cả câu mix Vi-dominant ("He
     // don't know nhé anh") — cặp ASCII đóng, tự-guard.
     rules::sentence_grammar::check_en_agreement(&ctx, &mut issues);
+    rules::proper_noun::check(&ctx, &mut issues);
     // Cụm cố định hợp lệ (từ láy "song song", thành ngữ, "knock knock"…): bỏ
     // mọi lỗi TỪ VỰNG chồng lên vùng đó — điểm chặn duy nhất (phrases.rs).
     phrases::drop_issues_in_protected(&mut issues, &ctx.protected);

@@ -13,6 +13,7 @@
 //! - **Không chiếm focus/chuột**: `WS_EX_NOACTIVATE | WS_EX_TRANSPARENT` +
 //!   `WM_NCHITTEST → HTTRANSPARENT`.
 //! - **Không vào accessibility tree**: `WM_GETOBJECT → 0`, `WS_EX_TOOLWINDOW`.
+//! - **Không chớp** (E251): hiện sau 200 ms không có phím nào.
 //! - **Tự tắt**: mỗi phím (`key_event` gọi `hide`), đổi focus/composition, bấm chuột,
 //!   app mất foreground (watchdog).
 //! - Không gọi TSF từ window proc; fail-open mọi lỗi Win32/GDI.
@@ -31,6 +32,8 @@ use crate::overlay::Anchor;
 const CLASS_NAME: PCWSTR = w!("TextVNGhostText");
 const TIMER_WATCHDOG: usize = 1101;
 const WATCHDOG_INTERVAL_MS: u32 = 200;
+/// E251: hẹn giờ hiện chữ mờ khi tay đã ngừng gõ.
+const TIMER_REVEAL: usize = 1102;
 /// Nền color key (trong suốt) — màu không bao giờ dùng để vẽ chữ.
 const COLOR_KEY: COLORREF = COLORREF(0x00FF_00FF);
 /// Xám vừa đủ đọc trên nền sáng lẫn tối.
@@ -161,7 +164,7 @@ impl GhostText {
                 clicks: textvn_win_ui::sys::ClickWatch::start(),
             });
         });
-        // SAFETY: cửa sổ của thread hiện tại; không activate.
+        // SAFETY: cửa sổ của thread hiện tại; không activate. Đang ẩn thì để ẩn, `TIMER_REVEAL` mới hiện.
         unsafe {
             let _ = SetWindowPos(
                 hwnd,
@@ -170,10 +173,18 @@ impl GhostText {
                 caret.top,
                 width,
                 line_h,
-                SWP_NOACTIVATE | SWP_SHOWWINDOW,
+                SWP_NOACTIVATE,
             );
             let _ = InvalidateRect(Some(hwnd), None, true);
             let _ = SetTimer(Some(hwnd), TIMER_WATCHDOG, WATCHDOG_INTERVAL_MS, None);
+            if !IsWindowVisible(hwnd).as_bool() {
+                let _ = SetTimer(
+                    Some(hwnd),
+                    TIMER_REVEAL,
+                    textvn_session::assist::GHOST_REVEAL_DELAY_MS,
+                    None,
+                );
+            }
         }
         self.visible.set(true);
     }
@@ -199,6 +210,7 @@ impl GhostText {
         if !hwnd.0.is_null() && unsafe { IsWindow(Some(hwnd)).as_bool() } {
             unsafe {
                 let _ = KillTimer(Some(hwnd), TIMER_WATCHDOG);
+                let _ = KillTimer(Some(hwnd), TIMER_REVEAL);
                 let _ = ShowWindow(hwnd, SW_HIDE);
             }
         }
@@ -279,6 +291,22 @@ unsafe extern "system" fn ghost_wnd_proc(
         WM_NCHITTEST => LRESULT(HTTRANSPARENT as isize),
         WM_MOUSEACTIVATE => LRESULT(MA_NOACTIVATE as isize),
         WM_ERASEBKGND => LRESULT(1),
+        WM_TIMER if wparam.0 == TIMER_REVEAL => {
+            let foreground = GetForegroundWindow().0 as isize;
+            // `None` = đã bấm chuột, bỏ hẳn; `Some(false)` = app chủ tạm mất foreground, hẹn lại (watchdog quyết rời app).
+            let ready = STATE.with(|cell| {
+                cell.borrow_mut().as_mut().and_then(|s| {
+                    (!s.clicks.clicked()).then_some(s.owner == 0 || s.owner == foreground)
+                })
+            });
+            if ready != Some(false) {
+                let _ = KillTimer(Some(hwnd), TIMER_REVEAL);
+            }
+            if ready == Some(true) {
+                let _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+            }
+            LRESULT(0)
+        }
         WM_TIMER if wparam.0 == TIMER_WATCHDOG => {
             let foreground = GetForegroundWindow().0 as isize;
             let lost = STATE.with(|cell| {
@@ -289,6 +317,7 @@ unsafe extern "system" fn ghost_wnd_proc(
             });
             if lost {
                 let _ = KillTimer(Some(hwnd), TIMER_WATCHDOG);
+                let _ = KillTimer(Some(hwnd), TIMER_REVEAL);
                 let _ = ShowWindow(hwnd, SW_HIDE);
                 STATE.with(|cell| cell.borrow_mut().take());
                 // Khi watchdog tự ẩn cửa sổ, đồng bộ cờ không bắt buộc nhưng không sao vì lần `hide` kế tiếp sẽ vẫn là no-op hoặc lần `show` sẽ bật lại; an toàn giữ nguyên.
@@ -328,5 +357,53 @@ unsafe extern "system" fn ghost_wnd_proc(
             LRESULT(0)
         }
         _ => DefWindowProcW(hwnd, msg, wparam, lparam),
+    }
+}
+
+#[cfg(all(test, windows))]
+mod tests {
+    use super::*;
+    use std::time::{Duration, Instant};
+
+    const CARET: Anchor = Anchor {
+        left: 40,
+        top: 40,
+        right: 41,
+        bottom: 60,
+    };
+
+    /// Chạy vòng thông điệp `ms` mili giây; trả lời "có lúc nào thấy chữ mờ không".
+    fn pump(ghost: &GhostText, ms: u64) -> bool {
+        let end = Instant::now() + Duration::from_millis(ms);
+        let mut seen = false;
+        while Instant::now() < end {
+            let mut msg = MSG::default();
+            // SAFETY: vòng thông điệp của chính luồng test.
+            unsafe {
+                while PeekMessageW(&mut msg, None, 0, 0, PM_REMOVE).as_bool() {
+                    DispatchMessageW(&msg);
+                }
+            }
+            seen |= ghost.is_visible();
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        seen
+    }
+
+    /// Gõ liên tục (P): không chớp lần nào; ngừng tay (N): hiện; phím kế (B): mất ngay và không tự hiện lại.
+    #[test]
+    fn e251_go_lien_tuc_khong_chop_ngung_tay_moi_hien_pnb() {
+        let ghost = GhostText::new();
+        for _ in 0..8 {
+            ghost.show("n mem", CARET, 0, 16);
+            assert!(!pump(&ghost, 60));
+            ghost.hide();
+        }
+        ghost.show("n mem", CARET, 0, 16);
+        assert!(!ghost.is_visible());
+        assert!(pump(&ghost, 1500));
+        ghost.hide();
+        assert!(!ghost.is_visible());
+        assert!(!pump(&ghost, 500));
     }
 }

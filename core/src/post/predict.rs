@@ -113,6 +113,44 @@ pub fn is_known_vn_syllable(word: &str) -> bool {
         || hit(&restyle(&lower, DiacriticStyle::New))
 }
 
+/// Âm tiết Việt bỏ dấu thanh, giữ dấu mũ, sắp thứ tự (`sông`, `sống` cùng là `sông`).
+fn vn_syllables_toneless_sorted() -> &'static [String] {
+    static CACHE: OnceLock<Vec<String>> = OnceLock::new();
+    CACHE.get_or_init(|| {
+        let mut v: Vec<String> = vn_syllables_sorted()
+            .iter()
+            .map(|w| w.chars().map(crate::transform::tone::strip_tone).collect())
+            .collect();
+        v.sort_unstable();
+        v.dedup();
+        v
+    })
+}
+
+/// E250: `folded` là âm tiết Việt, hay gõ tiếp sẽ thành âm tiết Việt không. Chưa có dấu thanh thì còn thêm được dấu
+/// (`sôn` thành `sống`, `tôt` thành `tốt`); đã có dấu thanh thì dấu đó phải đúng (`lắ` thành `lắng`, còn `sỏt` thì không).
+pub(crate) fn grows_into_vn_syllable(folded: &[char]) -> bool {
+    let (mut stack, mut heap) = ([0u8; 96], String::new());
+    let lower = crate::lower_into_buf(folded, &mut stack, &mut heap);
+    let tone_at = lower
+        .char_indices()
+        .find(|&(_, c)| crate::transform::tone::strip_tone(c) != c)
+        .map(|(at, _)| at);
+    let Some(tone_at) = tone_at else {
+        let sorted = vn_syllables_toneless_sorted();
+        let at = sorted.partition_point(|w| w.as_str() < lower);
+        return sorted.get(at).is_some_and(|w| w.starts_with(lower));
+    };
+    let sorted = vn_syllables_sorted();
+    let grows = |typed: &str| {
+        let at = sorted.partition_point(|w| *w < typed);
+        sorted.get(at).is_some_and(|w| w.starts_with(typed))
+    };
+    // Danh sách ghi dấu kiểu cũ (`hóa`); kiểu mới chỉ khác khi dấu đứng sau `o`, `u` (`hoá`, `thuý`).
+    grows(lower)
+        || (lower[..tone_at].ends_with(['o', 'u']) && grows(&restyle(lower, DiacriticStyle::Old)))
+}
+
 /// RSI-7 — âm tiết Việt đã **bỏ dấu**, sắp alphabet (build 1 lần qua OnceLock).
 /// So dạng bỏ dấu thay vì byte gốc vì tiền tố đang gõ thường chưa có dấu:
 /// `"gụ"` không bắt đầu bằng byte `"gu"` (ụ là 2 byte UTF-8) nhưng bỏ dấu thì

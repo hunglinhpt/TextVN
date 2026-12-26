@@ -19,6 +19,7 @@ pub mod format_warning;
 pub mod language;
 pub mod personal_corrections;
 pub mod phrase_repeat;
+pub mod proper_noun;
 pub mod sentence_grammar;
 pub mod sentence_repeat;
 pub mod space_after_punct;

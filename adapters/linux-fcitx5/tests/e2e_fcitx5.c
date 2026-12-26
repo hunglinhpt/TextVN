@@ -834,7 +834,13 @@ int main(void) {
     ctrl_tap();
     type_string(" ");
     check("Ctrl tap kh\xc3\xb4i ph\xe1\xbb\xa5" "c (sort)",
-          "sort "); /* R2-55 nhánh khôi phục */
+          "sort "); /* E250: đã hiện nguyên văn lúc gõ */
+    clear();
+    type_string("horp");
+    ctrl_tap();
+    type_string(" ");
+    check("Ctrl tap kh\xc3\xb4i ph\xe1\xbb\xa5" "c (horp)",
+          "horp "); /* R2-55 nhánh khôi phục */
     clear();
 
     /* ---- Bảng cài đặt đổi state.json khi IME đang chạy ---- */

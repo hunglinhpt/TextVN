@@ -338,7 +338,17 @@ fn suite_b2_backspace_after_transform_wysiwyg() {
                 seq.extend(chars[p + 1..].iter());
                 seq.push(' ');
                 let (got, before) = type_seq_traced(&opts, &seq);
-                let want = format!("{before} ");
+                // E250: chữ còn lại sau BS là đúng phần đã gõ (`micro`) ⇒ phím thật được giữ, kết quả như gõ xuôi.
+                let after_bs = type_string(&opts, &seq[..=p]);
+                let forward: Vec<char> = after_bs
+                    .chars()
+                    .chain(seq[p + 1..].iter().copied())
+                    .collect();
+                let want = if prefix.starts_with(&after_bs) && got == type_string(&opts, &forward) {
+                    got.clone()
+                } else {
+                    format!("{before} ")
+                };
                 assert_eq!(
                     got, want,
                     "{m:?}: `{prefix}`+BS+`{}` — ranh giới đổi glyph (E47: phím lạ bung vào document)",
@@ -404,7 +414,12 @@ fn suite_b3_e47_regression_pinned() {
     }
     let _ = e.key(&KeyEvent::key_down(keymap::vk::CONTROL));
     let out_up = e.key(&KeyEvent::key_up(keymap::vk::CONTROL));
-    apply(&mut buf, &out_up.action, &KeyEvent::char_down(' '));
+    // PASS = từ đã hiện đúng, nhả Ctrl không đổi gì.
+    apply(
+        &mut buf,
+        &out_up.action,
+        &KeyEvent::key_up(keymap::vk::CONTROL),
+    );
     let s: String = buf.into_iter().collect();
     assert_eq!(s, "sort", "Ctrl tap: `sỏt` → `sort` (không thoái hoá)");
     count_case();

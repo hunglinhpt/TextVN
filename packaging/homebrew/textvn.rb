@@ -2,10 +2,10 @@
 # textvn.rb — Homebrew Cask formula for TextVN on macOS
 
 cask "textvn" do
-  version "0.2.128"
+  version "0.2.129"
   # sha256 của TextVN-macos-universal-v<version>.zip — cập nhật MỖI bản phát hành
   # (lấy từ SHA256SUMS.txt của release; bước B7b trong release-process.md)
-  sha256 "783323f0de071d52176d615f47375e029caf85efa1d8f3029cff006822d867bb"
+  sha256 "4cc8de4397251c5de01e0bbfc46f1ab545c3b206a51b33cc1d1e34a315fc0f3b"
 
   url "https://github.com/hunglinhpt/TextVN/releases/download/v#{version}/TextVN-macos-universal-v#{version}.zip"
   name "TextVN"

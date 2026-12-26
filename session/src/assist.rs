@@ -682,6 +682,9 @@ pub fn plan_auto_fix(
 /// Ctrl+Space khi từ cuối còn đang soạn (SF-11 mục 2): hẹn sửa câu sau khi chốt từ (R2-135 — đủ để
 /// Chromium/Monaco nhận chữ vừa chốt và vẽ lại textarea; khớp `DEFERRED_FIX_MS` của Windows).
 pub const CTRL_SPACE_FIX_DEFER_MS: u32 = 120;
+/// E251: chữ mờ chỉ hiện khi tay đã ngừng gõ chừng này. Mỗi phím ẩn chữ mờ, hiện lại ngay thì chỉ là chớp: đo trên máy thật
+/// 44/50 lần hiện dưới 200 ms, chưa kịp đọc.
+pub const GHOST_REVEAL_DELAY_MS: u32 = 200;
 
 /// Kế hoạch "sửa hết" do người dùng chủ động (Ctrl+Space — R2-131): kiểm loại `OnDemand` (≥ 1 từ) và
 /// gồm cả lỗi chỉ-gợi-ý có cách sửa máy móc (`explicit`).

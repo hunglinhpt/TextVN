@@ -1,0 +1,226 @@
+# data/assist/proper_nouns.txt - tên riêng viết đúng chữ hoa (luật `proper_noun` của trợ lý).
+#
+# Mỗi dòng = một tên, viết ĐÚNG như phải hiện ra. So khớp không phân biệt hoa thường. Âm tiết viết thường trong danh
+# sách ("châu Âu") thì hoa hay thường đều được.
+# Sau tab, `!từ` = bỏ qua khi từ đó đứng ngay trước ("công nghệ an toàn" không phải Nghệ An).
+#
+# Quy ước thêm tên: chỉ thêm tên KHÔNG trùng từ hay cụm từ thường. Đã cố ý bỏ: Vinh, Đức, Pháp, Nga, Mỹ, Hòa Bình,
+# Cao Bằng ("cao bằng nhau"), Hội An ("hội an ninh"), Long An ("long an toàn"), Apple, Word, Excel, Teams, Windows, Grab.
+
+# ---- Việt Nam: tỉnh, thành, địa danh ----
+Việt Nam
+Hà Nội
+Hồ Chí Minh
+Sài Gòn
+Hải Phòng
+Đà Nẵng
+Cần Thơ
+Huế
+An Giang
+Bà Rịa
+Vũng Tàu
+Bắc Giang
+Bắc Ninh
+Bạc Liêu
+Bến Tre
+Bình Định
+Bình Dương
+Bình Phước
+Bình Thuận
+Cà Mau
+Đắk Lắk
+Đắk Nông
+Điện Biên
+Điện Biên Phủ
+Đồng Nai
+Đồng Tháp
+Gia Lai	!quốc
+Hà Giang
+Hà Nam
+Hà Tĩnh
+Hải Dương
+Hậu Giang
+Hưng Yên
+Khánh Hòa
+Khánh Hoà
+Kiên Giang
+Kon Tum
+Lai Châu
+Lâm Đồng
+Lạng Sơn
+Lào Cai
+Nam Định
+Nghệ An	!công
+Ninh Bình
+Ninh Thuận
+Phú Thọ
+Phú Yên
+Quảng Bình
+Quảng Nam
+Quảng Ngãi
+Quảng Ninh
+Quảng Trị
+Sóc Trăng
+Sơn La
+Tây Ninh
+Thái Bình
+Thái Bình Dương
+Thái Nguyên
+Thanh Hóa
+Thanh Hoá
+Tiền Giang
+Trà Vinh
+Tuyên Quang
+Vĩnh Long
+Vĩnh Phúc
+Yên Bái
+Nha Trang
+Đà Lạt
+Hạ Long
+Sa Pa
+Phú Quốc
+Côn Đảo
+Biên Hòa
+Biên Hoà
+Thủ Đức
+Buôn Ma Thuột
+Hoàng Sa
+Trường Sa
+Tây Nguyên
+
+# ---- Nhân vật lịch sử ----
+Trần Hưng Đạo
+Nguyễn Trãi
+Nguyễn Du
+Nguyễn Huệ
+Lê Thánh Tông
+Lý Thường Kiệt
+Lý Thái Tổ
+Hai Bà Trưng
+Võ Nguyên Giáp
+Phan Bội Châu
+Phan Châu Trinh
+Phan Chu Trinh
+
+# ---- Nước, châu lục ----
+Trung Quốc
+Nhật Bản
+Hàn Quốc
+Triều Tiên
+Thái Lan
+Đài Loan
+Hồng Kông
+Ấn Độ
+Campuchia
+Indonesia
+Malaysia
+Philippines
+Singapore
+Myanmar
+Hoa Kỳ
+Anh Quốc
+Bồ Đào Nha
+Tây Ban Nha
+Thụy Sĩ
+Thuỵ Sĩ
+Thụy Điển
+Thuỵ Điển
+Đan Mạch
+Ukraina
+Ukraine
+châu Á
+châu Âu
+châu Phi
+châu Mỹ
+châu Đại Dương
+Đông Nam Á
+Đại Tây Dương
+Ấn Độ Dương
+Bắc Băng Dương
+Liên Hợp Quốc
+Vietnam
+Hanoi
+Saigon
+Danang
+America
+Australia
+Canada
+Germany
+Japan
+Korea
+Thailand
+London
+Paris
+Tokyo
+Seoul
+Beijing
+New York
+English
+Vietnamese
+Japanese
+Korean
+
+# ---- Thứ trong tuần (tiếng Anh) ----
+Monday
+Tuesday
+Wednesday
+Thursday
+Friday
+Saturday
+Sunday
+
+# ---- Hãng, sản phẩm ----
+Microsoft
+Microsoft Store
+Microsoft Word
+Microsoft Excel
+Microsoft Office
+Microsoft Teams
+Microsoft Edge
+Microsoft Windows
+Google
+Google Chrome
+Google Drive
+Google Maps
+Google Docs
+Google Sheets
+Google Play
+Gmail
+YouTube
+Facebook
+Instagram
+TikTok
+WhatsApp
+LinkedIn
+Zalo
+Shopee
+Lazada
+iPhone
+iPad
+MacBook
+macOS
+Android
+Samsung
+Toyota
+Honda
+VinFast
+Vingroup
+Viettel
+Vietcombank
+Techcombank
+VietinBank
+Agribank
+Netflix
+Spotify
+Photoshop
+PowerPoint
+ChatGPT
+OpenAI
+GitHub
+GitLab
+Linux
+Ubuntu
+Firefox
+Wikipedia
+PayPal
+TextVN

@@ -176,7 +176,11 @@
 | E245 | project-common-errors | `gate:tools/win/simulate-store-validation.ps1` |
 | E246 | project-common-errors | `file:adapters/linux-common/tests/test_key_gate.c` · `file:adapters/linux-fcitx5/tests/e2e_fcitx5.c` · `gate:scripts/e2e-desktop.sh` |
 | E247 | project-common-errors | `test:core/tests/doc_images.rs::e247_nut_tai_cung_co` · `test:core/tests/doc_style_vi.rs::e247_gach_dau_dong_viet_hoa_dau_cau` · `test:core/tests/doc_style_vi.rs::e247_bo_bat_gach_dau_dong_am_va_bien` |
+| E248 | project-common-errors | `test:session/src/hook_rules.rs::e248_o_soan_ma_scintilla_khong_phai_o_mat_khau_pnb` |
+| E249 | project-common-errors | `test:session/tests/fake_app_pnb.rs::e249_nap_lai_cau_hinh_o_moi_vi_tri_khong_doi_chu` · `test:session/tests/fake_app_pnb.rs::e249_cau_hinh_moi_co_hieu_luc_tu_tu_ke_tiep` · `test:session/tests/fake_app_pnb.rs::e249_nap_lai_o_moi_phim_ke_ca_xoa_lui` |
 | E25 | project-common-errors | `file:adapters/linux-fcitx5/tests/test_surrounding_match.cpp` |
+| E250 | project-common-errors | `test:core/tests/e250_vn_syllables_live.rs::e250_moi_am_tiet_tieng_viet_hien_nhu_cu_o_tung_phim` · `test:core/tests/e250_vn_syllables_live.rs::e250_tieng_anh_khong_the_la_tieng_viet_hien_nguyen_van` · `test:session/tests/fake_app_pnb.rs::e250_tieng_anh_hien_dung_ngay_luc_go` · `test:session/tests/fake_app_pnb.rs::e250_xoa_lui_roi_go_lai_van_dung` · `test:session/tests/fake_app_pnb.rs::e250_tieng_viet_khong_bi_dong_toi` · `test:session/tests/fake_app_pnb.rs::e250_am_tiet_khong_co_that_tra_ve_tieng_anh` |
+| E251 | project-common-errors | `test:adapters/windows-tsf/src/ghost.rs::e251_go_lien_tuc_khong_chop_ngung_tay_moi_hien_pnb` |
 | E252 | project-common-errors | `test:core/tests/doc_style_vi.rs::e252_tu_ky_thuat_duoc_giai_thich_lan_dau` · `test:core/tests/doc_style_vi.rs::e252_bo_bat_tu_ky_thuat_am_va_bien` |
 | E256 | project-common-errors | `gate:.github/workflows/store-publish.yml` |
 | E26 | project-common-errors | `test:adapters/windows-tsf/src/assist.rs::a2_lap_tu_xoa_dung_lan_lap` · `test:session/tests/plan_fix_pnb.rs::e26_nhieu_loi_objective_sua_het_mot_lan` |

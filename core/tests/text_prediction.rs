@@ -838,15 +838,15 @@ fn test_english_prediction_in_both_en_mode_and_vi_mode() {
     // 2a. Từ ghép tiếng Anh ở Mode VI (kể cả khi bị Telex biến đổi thành "cútomer", "sỏuce", "artìicial"):
     for (input, want) in [
         ("machine\t", "machine learning"),
-        // Từ bị fold nhầm: Tab đầu trả đúng từ gốc, Tab kế mới tới cụm (R2-149).
-        ("customer\t", "customer"),
-        ("customer\t\t", "customer service"),
-        ("Customer\t\t", "Customer service"),
-        ("customer\t\t\t", "customer support"),
-        ("project\t\t", "project management"),
-        ("artificial\t\t", "artificial intelligence"),
+        // E250: từ hiện đúng ngay lúc gõ, Tab đầu tới luôn cụm.
+        ("customer", "customer"),
+        ("customer\t", "customer service"),
+        ("Customer\t", "Customer service"),
+        ("customer\t\t", "customer support"),
+        ("project\t", "project management"),
+        ("artificial\t", "artificial intelligence"),
         ("pull\t", "pull request"),
-        ("source\t\t", "source code"),
+        ("source\t", "source code"),
     ] {
         assert_eq!(
             typed(&mut vi_engine(), input),
@@ -897,13 +897,12 @@ fn test_english_prediction_in_both_en_mode_and_vi_mode() {
 
     // 2e. Từ tiếng Anh đã hoàn chỉnh nhưng bị Telex biến đổi thành âm tiết Việt vô nghĩa
     // (`sort` -> `sỏt`, `smart` -> `smảt`):
-    // - Bấm Tab hoặc Ctrl+Space lần 1 phải khôi phục về `sort` / `smart` (không được giữ `sỏt`
-    //   và không tự ý nhảy sang số nhiều `sorts` ngay lần đầu).
+    // - E250: hiện `sort` / `smart` ngay lúc gõ, không bao giờ hiện `sỏt`; Tab nhận chữ mờ đang hiện.
     // - Khi bật `style_learning_enabled`, gõ `sort ` hay `customer ` chỉ học `sort` / `customer`,
     //   tuyệt đối KHÔNG học chuỗi vô nghĩa `sỏt` hay `cútomer` vào `style_words`.
-    assert_eq!(typed(&mut vi_engine(), "sort\t"), "sort");
-    assert_eq!(typed(&mut vi_engine(), "sort\t\t"), "sorted");
-    assert_eq!(typed(&mut vi_engine(), "port\t"), "port");
+    assert_eq!(typed(&mut vi_engine(), "sort"), "sort");
+    assert_eq!(typed(&mut vi_engine(), "sort\t"), "sorted");
+    assert_eq!(typed(&mut vi_engine(), "port"), "port");
 
     let mut e_vi_learn = Engine::new(EngineOptions {
         method: Method::Telex,

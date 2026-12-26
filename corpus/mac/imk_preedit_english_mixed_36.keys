@@ -4,7 +4,7 @@
 
 :config method=telex diacritic_style=new english_words=master
 :type "master"
-:expect "matẻ"
+:expect "master"
 :key Space
 :expect "master "
 :type "dduocj"

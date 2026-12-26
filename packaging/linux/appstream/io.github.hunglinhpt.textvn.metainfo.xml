@@ -33,6 +33,11 @@
   </provides>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.2.129" date="2026-12-27">
+      <description>
+        <p>Common English words such as "microsoft" read correctly while you type them. Learning new words no longer breaks the word being typed. The Assistant capitalises proper names.</p>
+      </description>
+    </release>
     <release version="0.2.128" date="2026-12-26">
       <description>
         <p>When a browser is running slowly, text typed right after Enter no longer joins the previous message, and spaces are no longer lost.</p>

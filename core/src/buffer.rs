@@ -34,6 +34,10 @@ pub struct Word {
     /// document qua đường restore (auto-restore EN, ESC, Ctrl tap) — người dùng
     /// chưa bao giờ gõ những phím đó (`"dduocj⌫j"` + Space cũ ra `"dduwowjj"`).
     pub rebuilt: bool,
+    /// E250: đang hiện nguyên văn dù phím có tác dụng bỏ dấu (`micros`, không hiện `mícro`).
+    pub literal: bool,
+    /// E250: phần đã gõ không phải phần đầu của từ tiếng Anh nào, gõ thêm cũng vậy nên khỏi tra lại ở mỗi phím.
+    pub not_english: bool,
 }
 
 impl Word {
@@ -47,6 +51,8 @@ impl Word {
         self.identifier = false;
         self.auto_capped = false;
         self.rebuilt = false;
+        self.literal = false;
+        self.not_english = false;
     }
 
     pub fn is_empty(&self) -> bool {
