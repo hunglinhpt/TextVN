@@ -27,6 +27,10 @@ bản nào, bấm gì, gõ gì ra gì. Bảng KPI và số liệu từ điển �
   mở đầu bằng mã trong dấu `` ` `` hay tên riêng viết thường. Gate `core/tests/doc_style_vi.rs`.
 - **Ảnh đứng cạnh nhau phải cùng cỡ và cùng kiểu** (E247): ba nút tải trong README sinh từ một nguồn
   `scripts/nut-tai.html`, không trộn với huy hiệu lấy từ trang khác. Gate `core/tests/doc_images.rs`.
+- **Từ kỹ thuật hoặc tiếng Anh phải được giải thích bằng lời thường ở lần đầu xuất hiện** (chủ repo 2026-12-27, E252): nói
+  lợi ích cho người dùng trước, thuật ngữ đặt trong ngoặc sau. Ví dụ "biểu tượng cảm xúc (emoji) như 😄 ❤️ 🎉 để tin nhắn
+  sinh động hơn, giống như trên điện thoại", không viết "Chèn emoji khi bạn gõ dấu `:`". Từ hay gặp khác: shortcode →
+  "tên gõ nhanh", notarize → "Apple xác nhận". Gate `core/tests/doc_style_vi.rs`.
 - Mỗi tính năng có **một ví dụ thật**: gõ gì → ra gì (`tieengs` → `tiếng`, `sort` + Ctrl → `sort`).
 - Nói rõ **mặc định bật hay tắt** và **bật ở đâu** (tên nút đúng như trên giao diện).
 - Số liệu chỉ dùng số đã đo, kèm đo trên cái gì ("tiết kiệm 12,5 % số phím trên bộ câu văn phòng

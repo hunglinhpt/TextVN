@@ -14,7 +14,7 @@ Windows, macOS và Linux. Ngoài gõ dấu, TextVN còn làm những việc sau:
 - Giữ nguyên từ tiếng Anh khi bạn viết lẫn hai thứ tiếng.
 - Nhắc lỗi chính tả, ngữ pháp khi bạn ngừng gõ.
 - Gợi ý cả cụm từ để bạn nhấn **Tab** cho nhanh.
-- Chèn emoji khi bạn gõ dấu `:`.
+- Thêm biểu tượng cảm xúc (emoji) như 😄 ❤️ 🎉 để tin nhắn sinh động hơn, giống như trên điện thoại.
 
 Mọi thứ chạy ngay trên máy bạn. TextVN không kết nối mạng và không gửi chữ bạn gõ đi đâu.
 
@@ -159,10 +159,15 @@ sẽ chèn gì. TextVN học dần những cụm bạn hay viết, và chỉ lư
 Tính năng này mặc định tắt để phím Tab hoạt động như cũ. Bật ở Bảng điều khiển → **Gợi ý hoàn tất từ (Tab /
 Ctrl+Space)**.
 
-### Emoji ngay khi gõ
+### Biểu tượng cảm xúc (emoji)
 
-Gõ `:cuoi` hoặc `:fire` để chọn emoji ngay dưới con trỏ. Nhấn **Ctrl + Alt + E** (macOS: **Control + Option + E**) để
-mở bảng 1.477 emoji. Tìm được bằng tiếng Việt có dấu, không dấu hoặc tiếng Anh.
+Bạn muốn thêm 😄 ❤️ 🎉 vào tin nhắn như trên điện thoại? Có hai cách:
+
+- **Gõ dấu hai chấm rồi gõ tên:** gõ `:cuoi` để tìm mặt cười, `:tim` để tìm trái tim. Danh sách hiện ngay dưới con trỏ để
+  bạn chọn.
+- **Mở bảng biểu tượng:** nhấn **Ctrl + Alt + E** (macOS: **Control + Option + E**), rồi chọn trong 1.477 biểu tượng.
+
+Bạn tìm được bằng tiếng Việt có dấu, không dấu hoặc tiếng Anh.
 
 <p><img src="docs/images/emoji-khi-go.png" width="733" alt="Gõ :pa hiện danh sách emoji, 🎉 :party: đứng đầu"> <img src="docs/images/bang-emoji.png" width="410" alt="Bảng Emoji mở bằng Ctrl+Alt+E"></p>
 
@@ -198,7 +203,7 @@ Bật **Math & Science** trong Bảng điều khiển (mặc định tắt). Sau
 | **Ctrl + Z** (macOS: **⌘ + Z**) trong 5 giây | Hoàn tác lần Trợ lý vừa sửa |
 | **Ctrl + Shift + F7** | Soát chính tả vùng bôi đen |
 | **Ctrl + Shift + F9** | Sửa chữ lỗi font hoặc chữ gõ nhầm chế độ trong vùng bôi đen |
-| **Ctrl + Alt + E** (macOS: **Control + Option + E**) | Mở Bảng Emoji |
+| **Ctrl + Alt + E** (macOS: **Control + Option + E**) | Mở bảng biểu tượng cảm xúc (Bảng Emoji) |
 
 Danh sách đầy đủ có trong [Hướng dẫn sử dụng](docs/user-guide.md).
 
@@ -221,7 +226,7 @@ x64 tải từ GitHub tự chuyển sang **chế độ tương thích**, nhận 
 
 ## Câu hỏi thường gặp
 
-**TextVN có thu thập những gì tôi gõ không?** Không. TextVN không kết nối mạng, không ghi nhật ký phím và bỏ qua ô mật
+**TextVN có thu thập những gì tôi gõ không?** Không. TextVN không kết nối mạng, không ghi lại phím bạn bấm và bỏ qua ô mật
 khẩu. Để gợi ý hợp với bạn hơn, TextVN nhớ những từ bạn hay dùng, chỉ trên máy bạn. Bạn tắt được tính năng này hoặc bấm
 **Xóa dữ liệu đã học**. Đọc thêm
 [chính sách riêng tư](PRIVACY_POLICY.txt).
@@ -250,7 +255,7 @@ chữ bạn mong muốn, tên ứng dụng và hệ điều hành.
 |---|---|---|
 | **Windows** x64 | Windows 10, Windows 11 | Tệp trên GitHub chưa có chữ ký của Microsoft |
 | **Windows** ARM64 | Windows 11 | Không có chế độ tương thích; máy không có quyền quản trị cần IT cài |
-| **macOS** | 13 trở lên, chip Apple và Intel | Chưa được Apple notarize |
+| **macOS** | 13 trở lên, chip Apple và Intel | Chưa được Apple xác nhận, lần mở đầu cần bấm **Open Anyway** |
 | **Linux** x86_64, aarch64 | Ubuntu 22.04+, Debian 12+, Fedora, RHEL 8+, SLES 15, openSUSE, Arch | Dùng IBus hoặc Fcitx5, trên X11 và Wayland. Kho gói cho RHEL chỉ có IBus |
 | **Linux** RISC-V 64-bit | Ubuntu 22.04+, Debian 13, openSUSE Tumbleweed | Chưa thử trên bo mạch thật |
 
@@ -297,7 +302,7 @@ macOS and Linux. Besides adding accents, TextVN does the following:
 - Keeps English words as typed when you mix the two languages.
 - Points out spelling and grammar mistakes when you stop typing.
 - Suggests whole phrases you can accept with **Tab**.
-- Inserts emoji when you type a colon.
+- Adds emoji such as 😄 ❤️ 🎉 to liven up your messages, just like on your phone.
 
 Everything runs on your own computer. TextVN does not connect to the network and never sends what you type anywhere.
 
@@ -446,10 +451,15 @@ you know what Tab will insert. TextVN gradually learns the phrases you write oft
 This is off by default so that Tab keeps working as before. Turn it on in the Control Panel → **Gợi ý hoàn tất từ (Tab /
 Ctrl+Space)** (Word suggestions).
 
-### Emoji as you type
+### Emoji
 
-Type `:cuoi` or `:fire` to pick an emoji right under the cursor. Press **Ctrl + Alt + E** (macOS: **Control + Option + E**)
-to open the panel of 1,477 emoji. Search in Vietnamese, with or without accents, or in English.
+Want to add 😄 ❤️ 🎉 to your messages, as you do on your phone? There are two ways:
+
+- **Type a colon and a name:** type `:cuoi` (smile) to find smiling faces or `:tim` (heart) to find hearts. The list appears
+  right under the cursor for you to pick from.
+- **Open the emoji panel:** press **Ctrl + Alt + E** (macOS: **Control + Option + E**), then pick from 1,477 emoji.
+
+You can search in Vietnamese, with or without accents, or in English.
 
 <p><img src="docs/images/emoji-khi-go.png" width="733" alt="Typing :pa opens the emoji list with 🎉 :party: first"> <img src="docs/images/bang-emoji.png" width="410" alt="The Emoji panel opened with Ctrl+Alt+E"></p>
 
@@ -538,7 +548,7 @@ typed, what appeared, what you expected, the app name and your operating system.
 |---|---|---|
 | **Windows** x64 | Windows 10, Windows 11 | Files on GitHub have no Microsoft-recognised signature yet |
 | **Windows** ARM64 | Windows 11 | No compatibility mode; without administrator rights, IT has to install it |
-| **macOS** | 13 or later, Apple and Intel chips | Not notarized by Apple yet |
+| **macOS** | 13 or later, Apple and Intel chips | Not notarized by Apple yet; click **Open Anyway** the first time |
 | **Linux** x86_64, aarch64 | Ubuntu 22.04+, Debian 12+, Fedora, RHEL 8+, SLES 15, openSUSE, Arch | Uses IBus or Fcitx5, on X11 and Wayland. The RHEL repository package has IBus only |
 | **Linux** RISC-V 64-bit | Ubuntu 22.04+, Debian 13, openSUSE Tumbleweed | Not tried on a real board yet |
 

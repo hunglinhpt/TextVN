@@ -17,7 +17,7 @@ Gặp lỗi khó? Xem thêm [Khắc phục sự cố](TROUBLESHOOTING.md).
 5. [Bảng điều khiển](#5-bảng-điều-khiển)
 6. [Gợi ý từ và cụm từ](#6-gợi-ý-từ-và-cụm-từ)
 7. [Trợ lý chính tả và ngữ pháp](#7-trợ-lý-chính-tả-và-ngữ-pháp)
-8. [Emoji](#8-emoji)
+8. [Biểu tượng cảm xúc (emoji)](#8-biểu-tượng-cảm-xúc-emoji)
 9. [Gõ tắt và Từ điển EN](#9-gõ-tắt-và-từ-điển-en)
 10. [Tiện ích văn phòng](#10-tiện-ích-văn-phòng)
 11. [Công thức toán, lý, hoá](#11-công-thức-toán-lý-hoá)
@@ -117,7 +117,7 @@ xattr -dr com.apple.quarantine ~/Library/Input\ Methods/TextVN-IM.app ~/Applicat
 
 Chuyển giữa các bộ gõ bằng `Control + Space` hoặc menu Input Source trên thanh menu.
 
-Bản macOS chưa được Apple notarize, nên lần đầu mở Gatekeeper sẽ chặn. Vào System Settings → Privacy &
+Bản macOS chưa được Apple xác nhận (notarize), nên lần đầu mở Gatekeeper sẽ chặn. Vào System Settings → Privacy &
 Security → **Open Anyway** (macOS 15 không còn cách chuột phải → Open).
 
 **Gỡ cài đặt.** Thanh menu TextVN → **Gỡ cài đặt TextVN...**, rồi bỏ TextVN khỏi Input Sources nếu còn.
@@ -583,7 +583,10 @@ Xin đừng dán nội dung câu riêng tư vào báo lỗi.
 
 ---
 
-## 8. Emoji
+## 8. Biểu tượng cảm xúc (emoji)
+
+Biểu tượng cảm xúc là các hình nhỏ như 😄 ❤️ 🎉, giúp tin nhắn sinh động hơn, giống như trên điện thoại. Trên giao diện,
+TextVN gọi các hình này là *emoji*.
 
 **Gõ `:` để có gợi ý.** Gõ dấu hai chấm rồi vài chữ của từ khoá (`:cuoi`, `:tim`, `:fire`, `:camon`).
 Danh sách tối đa 8 emoji hiện ngay dưới con trỏ, kèm dòng cuối **🔍 Mở bảng emoji đầy đủ…** để chọn trong cả
@@ -595,7 +598,7 @@ bảng emoji khi 8 gợi ý chưa vừa ý.
 - Chọn dòng **🔍 Mở bảng emoji đầy đủ…** (↑ từ mục đầu nhảy thẳng xuống dòng này, hoặc bấm chuột): phần `:từ-khoá`
   đã gõ được xoá và Bảng Emoji đầy đủ mở ra — Windows: bảng nổi cạnh con trỏ chuột, bấm emoji là
   chèn ngay, hoặc dùng mũi tên rồi **Enter**; macOS và Linux: cửa sổ *Bảng Emoji đầy đủ*, bấm emoji để chép rồi dán vào chỗ đang gõ.
-- Gõ đủ shortcode như `:smile:` thì tự thành 😄.
+- Gõ đủ tên giữa hai dấu hai chấm, như `:smile:`, thì tự thành 😄.
 - Danh sách không bật lên khi bạn gõ giờ (`12:30`), `a:b`, đường dẫn web (`http:`), trong ô mật khẩu,
   terminal hay khi đang gõ công thức toán.
 - Tắt tính năng này: bỏ chọn **Gợi ý emoji khi gõ :** trong Tùy chọn gõ.
@@ -604,13 +607,13 @@ bảng emoji khi 8 gợi ý chưa vừa ý.
 
 - 1.477 emoji chia 8 nhóm: Gần đây, Cảm xúc, Cử chỉ, Biểu tượng, Thiên nhiên, Đồ ăn, Công việc, Hoạt động.
 - Ô tìm kiếm nhận tiếng Việt có dấu, không dấu và tiếng Anh: `cười`, `cuoi`, `fire`, `tim` đều được.
-- Rê chuột lên một emoji để xem shortcode và từ khoá ở dòng dưới lưới. Bấm để chèn vào chỗ đang gõ.
+- Rê chuột lên một emoji để xem tên gõ nhanh và từ khoá ở dòng dưới lưới. Bấm để chèn vào chỗ đang gõ.
 - Không cần chuột (Windows): mũi tên để chọn, **Tab** / **Shift + Tab** để đổi nhóm, **Enter** để chèn, **Esc** để
   đóng. Ở bảng mở từ menu khay, từ dòng 🔍 hoặc trong chế độ tương thích, Enter chỉ chèn khi bạn đã bấm mũi tên hoặc
   Tab; bạn gõ chữ hay bấm chuột ra ngoài thì bàn phím trở lại ứng dụng, bảng vẫn mở để dùng chuột.
 - Nhóm *Gần đây* nhớ các emoji bạn dùng nhiều, dùng chung với gợi ý khi gõ `:`.
 
-Danh sách đầy đủ mọi emoji và shortcode: [EMOJI_GUIDE.md](EMOJI_GUIDE.md).
+Danh sách đầy đủ mọi emoji và tên gõ nhanh: [EMOJI_GUIDE.md](EMOJI_GUIDE.md).
 
 ---
 

@@ -150,3 +150,49 @@ fn e247_bo_bat_gach_dau_dong_am_va_bien() {
     assert!(list_hits("- `tieengs` ra `tiếng`.\n- 2 cách.").is_empty());
     assert!(list_hits("```yaml\n- name: x;\n```").is_empty());
 }
+
+/// E252 — từ kỹ thuật và cách nói thường: ở phần tiếng Việt, dòng đầu tiên có từ đó phải kèm lời giải thích.
+const PLAIN_WORDS: &[(&str, &str)] = &[
+    ("emoji", "biểu tượng cảm xúc"),
+    ("shortcode", "tên gõ nhanh"),
+    ("notarize", "apple xác nhận"),
+];
+
+fn unexplained(md: &str) -> Vec<(usize, &'static str)> {
+    let vi = md.split("\n# English").next().unwrap_or(md);
+    PLAIN_WORDS
+        .iter()
+        .filter_map(|(word, plain)| {
+            let (n, line) = vi
+                .lines()
+                .map(str::to_lowercase)
+                .enumerate()
+                .find(|(_, l)| !l.starts_with("<!--") && l.contains(word))?;
+            (!line.contains(plain)).then_some((n + 1, *word))
+        })
+        .collect()
+}
+
+#[test]
+fn e252_tu_ky_thuat_duoc_giai_thich_lan_dau() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+    for doc in ["README.md", "docs/user-guide.md", "docs/EMOJI_GUIDE.md"] {
+        let md = std::fs::read_to_string(root.join(doc)).unwrap_or_else(|e| panic!("{doc}: {e}"));
+        let hits = unexplained(&md);
+        assert!(
+            hits.is_empty(),
+            "{doc}: từ kỹ thuật chưa giải thích ở lần đầu: {hits:?}"
+        );
+    }
+}
+
+#[test]
+fn e252_bo_bat_tu_ky_thuat_am_va_bien() {
+    assert_eq!(unexplained("- Chèn emoji khi gõ `:`."), vec![(1, "emoji")]);
+    assert_eq!(
+        unexplained("Mở Bảng Emoji.\nBiểu tượng cảm xúc (emoji)."),
+        vec![(1, "emoji")]
+    );
+    assert!(unexplained("Biểu tượng cảm xúc (emoji) như 😄.\nMở Bảng Emoji.").is_empty());
+    assert!(unexplained("Không có từ nào.\n# English\nAdds emoji.").is_empty());
+}
