@@ -221,7 +221,7 @@ impl Engine {
         // E62 (Blocker #1 & #2): khi `math.enabled = true`, chord leader, `=expr=` và `\alias`
         // luôn hoạt động ngay ở MỌI editor (không cần bật thêm `sticky_math_mode`), và phím chord
         // KHÔNG được truyền làm `boundary` vào `math_outcome` (`\`a` → `α`, không ra `αa`).
-        if let Some(action) = self.math.process_char(c, 0, &guard) {
+        if let Some(action) = self.math.process_char(c, self.math_now_ms, &guard) {
             return self.math_outcome(action, None);
         }
         // Boundary → `\alias` / `\template` (`Some(c)` để xử lý space / dấu câu / Enter).
@@ -317,8 +317,9 @@ impl Engine {
         }
     }
 
-    /// Commit text math: cap MAX_TEXT (vượt → pass nguyên phím, an toàn tuyệt
-    /// đối — template lớn đi đường clipboard Smart Paste), record tail & buffer.
+    /// Commit text math: cho phép tới `MAX_MATH_TEXT` (512 ký tự) để các mẫu ma trận/hệ phương trình
+    /// (`\mat3x3`, `\hpt3`, `\cases2`…) đi trọn qua `textvn-session` (`IME_SESSION_ARENA = 2048`);
+    /// FFI `ime_key` cũ tự chặn an toàn nếu > `IME_MAX_TEXT` (64).
     fn math_commit(
         &mut self,
         mut text: String,
@@ -338,11 +339,11 @@ impl Engine {
             }
         }
         let unicode: Vec<char> = text.chars().collect();
-        if unicode.is_empty() || unicode.len() > MAX_TEXT {
+        if unicode.is_empty() || unicode.len() > MAX_MATH_TEXT {
             return None;
         }
         let glyph = self.emit(&unicode);
-        if glyph.len() > MAX_TEXT {
+        if glyph.len() > MAX_MATH_TEXT {
             return None;
         }
         self.word.clear();
@@ -498,6 +499,9 @@ const SENTENCE_MAX: usize = 256;
 /// Giới hạn `insert`/`preedit` của `ime_result_v1` — P0-2 §2: **engine tự giữ** ≤ 64
 /// (FFI còn một lưới an toàn cuối; macro dài hơn 64 ký tự bị cắt tại đây).
 pub const MAX_TEXT: usize = 64;
+/// MATH-1: độ dài tối đa của 1 mẫu/công thức Math & Science (`\mat5x5`, `\hpt3`, `\cases2`…),
+/// vừa gọn trong `IME_SESSION_ARENA` (2048 byte) mà không đụng ABI 64 ký tự của `ime_result_v1`.
+pub const MAX_MATH_TEXT: usize = 512;
 
 /// Số phím tối đa của một từ engine còn sở hữu: `raw` + 1 ký tự ranh giới phải vừa
 /// `MAX_TEXT` để RESTORE/ESC trả lại đủ chuỗi gõ. Vượt → đóng từ (`close_word`).
@@ -550,6 +554,8 @@ pub struct Engine {
     math: MathEngine,
     /// P11 — profile app hiện tại (set_context điền; resolve AutoByApp + guard).
     math_profile: textvn_math::AppProfile,
+    /// MATH-1: đồng hồ đơn điệu (ms) từ `Session` để `MathEngine` hết hạn chord đúng `chord_timeout_ms`.
+    math_now_ms: u64,
     last_predict: Option<PredictCycle>,
     /// P7 (vòng 54): dữ liệu học CÁ NHÂN pending (chỉ khi USP bật) —
     /// từ gõ xong + cặp user chấp nhận. Drain qua FFI rồi XÓA (G8: chỉ từ +
@@ -1151,7 +1157,13 @@ impl Engine {
             predict_min_confidence: post::predict_confidence_generated::PREDICT_MIN_CONFIDENCE,
             math: MathEngine::new(math_config),
             math_profile: textvn_math::AppProfile::unknown(),
+            math_now_ms: 0,
         }
+    }
+
+    /// MATH-1: cập nhật mốc thời gian (ms) trước khi xử lý phím để `MathEngine` kiểm timeout chord.
+    pub fn set_now_ms(&mut self, now_ms: u64) {
+        self.math_now_ms = now_ms;
     }
 
     /// `ime_reload_config` — đổi options giữa chừng → reset từ đang gõ dở.
