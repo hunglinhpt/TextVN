@@ -8,13 +8,21 @@
 <a href="#cai-tren-linux"><img src="docs/images/nut-tai-linux.png" height="60" alt="Tải TextVN cho Linux"></a>
 </p>
 
-TextVN là bộ gõ tiếng Việt miễn phí, mã nguồn mở. Bạn gõ Telex hoặc VNI như đã quen với UniKey, trên cả
-Windows, macOS và Linux. Ngoài gõ dấu, TextVN còn làm những việc sau:
+**Bộ gõ quen thuộc giúp bạn gõ ra dấu. TextVN còn giúp bạn viết đúng và viết nhanh hơn.**
 
-- Giữ nguyên từ tiếng Anh khi bạn viết lẫn hai thứ tiếng.
-- Nhắc lỗi chính tả, ngữ pháp khi bạn ngừng gõ.
-- Gợi ý cả cụm từ để bạn nhấn **Tab** cho nhanh.
-- Thêm biểu tượng cảm xúc (emoji) như 😄 ❤️ 🎉 để tin nhắn sinh động hơn, giống như trên điện thoại.
+TextVN miễn phí, mã nguồn mở, chạy trên cả Windows, macOS và Linux. Bạn vẫn gõ Telex hoặc VNI như với UniKey, không phải
+học lại.
+
+## Vì sao nên đổi sang TextVN?
+
+| Chuyện hay gặp | Với TextVN |
+|---|---|
+| Gửi email rồi mới thấy sai chính tả | Bạn vừa ngừng gõ, TextVN đã nhắc `bổ xung` → `bổ sung`. Nhấn **Ctrl + Space** (macOS: **Option + Space**) là sửa ngay những lỗi chắc chắn trong câu. |
+| Gõ xong cả câu mới biết quên bật tiếng Việt | Bôi đen `tooi ddi hocj`, nhấn **Ctrl + Shift + F9**, được `tôi đi học`. Không phải gõ lại. |
+| Ngày nào cũng gõ lại những câu giống nhau | Gõ `Kính gửi`, nhấn **Tab**, được `Kính gửi quý khách hàng`. TextVN học dần câu bạn hay viết. Tính năng này bật trong Bảng điều khiển. |
+| Phải viết số tiền bằng chữ | Gõ `=15000000bc`, nhấn **Tab**, được `Mười lăm triệu đồng chẵn`. |
+| Gõ nhanh trong Chrome, Excel thì mất chữ, lặp chữ | TextVN là bộ gõ chuẩn của hệ điều hành, không xoá chữ cũ bằng phím giả rồi gõ lại. |
+| Muốn thêm biểu tượng cảm xúc (emoji) như trên điện thoại | Gõ `:tim` để chọn ❤️, `:cuoi` để chọn 😄, ngay chỗ đang viết. |
 
 Mọi thứ chạy ngay trên máy bạn. TextVN không kết nối mạng và không gửi chữ bạn gõ đi đâu.
 
@@ -211,10 +219,13 @@ Danh sách đầy đủ có trong [Hướng dẫn sử dụng](docs/user-guide.m
 
 ## Khác gì UniKey, EVKey, OpenKey?
 
-Cách gõ Telex, VNI, gõ tắt và chuyển mã đều quen thuộc. Khác biệt chính:
+Nếu bạn chỉ cần gõ ra dấu, các bộ gõ trên vẫn đủ dùng. TextVN dành cho người muốn viết đúng và nhanh hơn. Cách gõ Telex,
+VNI, gõ tắt và chuyển mã đều quen thuộc. Khác biệt chính:
 
 | | TextVN | UniKey, EVKey, OpenKey trên Windows |
 |---|---|---|
+| Soát lỗi | Xem cả câu, tiếng Việt lẫn tiếng Anh, và đưa ra cách sửa | UniKey kiểm tra từng từ có đúng vần không để quyết định bỏ dấu |
+| Viết nhanh | Gõ tắt, cộng thêm gợi ý cả cụm từ theo cách bạn viết | Gõ tắt do bạn tự đặt |
 | Cách nhận phím | Là bộ gõ chuẩn của hệ điều hành, chọn bằng `Win + Space` | Theo dõi bàn phím toàn hệ thống, xoá chữ cũ bằng phím Backspace giả rồi gõ lại |
 | Khi gõ nhanh trong Chrome, Excel | Không có phím Backspace giả chen vào văn bản | Đôi khi mất chữ hoặc lặp chữ |
 | Hệ điều hành | Windows, macOS, Linux, cùng một bộ tuỳ chọn | Chủ yếu Windows; EVKey và OpenKey có bản macOS |
@@ -296,21 +307,29 @@ TextVN đang ở giai đoạn phát hành thử (0.x). Mọi tệp tải về đ
 
 # English
 
-TextVN is a free, open-source Vietnamese input method. You type Telex or VNI just as you would in UniKey, on Windows,
-macOS and Linux. Besides adding accents, TextVN does the following:
-
-- Keeps English words as typed when you mix the two languages.
-- Points out spelling and grammar mistakes when you stop typing.
-- Suggests whole phrases you can accept with **Tab**.
-- Adds emoji such as 😄 ❤️ 🎉 to liven up your messages, just like on your phone.
-
-Everything runs on your own computer. TextVN does not connect to the network and never sends what you type anywhere.
-
 <p>
 <a href="https://apps.microsoft.com/store/detail/9NV2R7JNNFGK?cid=DevShareMCLPCB"><img src="docs/images/nut-tai-windows.png" height="60" alt="Download TextVN for Windows from the Microsoft Store"></a>
 <a href="https://github.com/hunglinhpt/TextVN/releases/download/v0.2.127/TextVN-mac-v0.2.127.pkg"><img src="docs/images/nut-tai-macos.png" height="60" alt="Download TextVN for macOS"></a>
 <a href="#install-on-linux"><img src="docs/images/nut-tai-linux.png" height="60" alt="Download TextVN for Linux"></a>
 </p>
+
+**Other input methods give you the accents. TextVN also helps you write correctly and faster.**
+
+TextVN is free and open source, and runs on Windows, macOS and Linux. You keep typing Telex or VNI as you do in UniKey, with
+nothing to relearn.
+
+## Why switch to TextVN?
+
+| Sounds familiar? | With TextVN |
+|---|---|
+| You spot the typo after sending the email | As soon as you pause, TextVN points out `bổ xung` → `bổ sung`. Press **Ctrl + Space** (macOS: **Option + Space**) to fix the clear-cut mistakes in the sentence at once. |
+| You typed a whole sentence with Vietnamese turned off | Select `tooi ddi hocj`, press **Ctrl + Shift + F9** and get `tôi đi học`. No retyping. |
+| You type the same sentences every day | Type `Kính gửi`, press **Tab** and get `Kính gửi quý khách hàng`. TextVN gradually learns the sentences you use. Turn this feature on in the Control Panel. |
+| You have to write an amount in words | Type `=15000000bc`, press **Tab** and get `Mười lăm triệu đồng chẵn`. |
+| Letters get lost or doubled when you type fast in Chrome or Excel | TextVN is a standard input method of the operating system. It does not erase letters with fake keys and type them again. |
+| You want emoji, as on your phone | Type `:tim` to pick ❤️ or `:cuoi` to pick 😄, right where you are writing. |
+
+Everything runs on your own computer. TextVN does not connect to the network and never sends what you type anywhere.
 
 <p><img src="docs/images/tro-ly-ngu-phap.png" width="720" alt="The assistant panel flags 2 issues: chềt to chết and the repeated word họp họp"></p>
 
@@ -503,10 +522,13 @@ The full list is in the [user guide](docs/user-guide.md).
 
 ## How is it different from UniKey, EVKey and OpenKey?
 
+If all you need is accents, those input methods still do the job. TextVN is for people who want to write correctly and faster.
 Telex and VNI typing, text shortcuts and encoding conversion all work in familiar ways. The main differences:
 
 | | TextVN | UniKey, EVKey, OpenKey on Windows |
 |---|---|---|
+| Checking | Looks at the whole sentence, in Vietnamese and English, and offers corrections | UniKey checks whether each word is a valid syllable to decide on accents |
+| Typing faster | Text shortcuts, plus phrase suggestions based on how you write | Text shortcuts you set up yourself |
 | How keys are received | A standard input method of the operating system, picked with `Win + Space` | Watches the keyboard system-wide, erases old letters with fake Backspace keys and types again |
 | Typing fast in Chrome or Excel | No fake Backspace keys get into your text | Letters are sometimes lost or doubled |
 | Operating systems | Windows, macOS and Linux with the same options | Mostly Windows; EVKey and OpenKey have macOS versions |

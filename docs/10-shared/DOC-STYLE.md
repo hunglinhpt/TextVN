@@ -16,6 +16,9 @@ README là trang người mới đọc đầu tiên (chủ repo 2026-12-25: "hư
 bản nào, bấm gì, gõ gì ra gì. Bảng KPI và số liệu từ điển để ở `docs/quality.md`; kiến trúc, cách dựng để ở
 `docs/developer-guide.md`. Phím hay tính năng chưa chạy thật thì không viết như đang chạy.
 
+Đầu README phải trả lời ngay **"vì sao nên đổi sang TextVN?"** (chủ repo 2026-12-27): nêu chuyện người dùng hay gặp, rồi TextVN
+giải quyết ra sao kèm ví dụ gõ thật. Không mở đầu bằng danh sách tính năng. Tính năng mặc định tắt phải ghi rõ.
+
 ## 2. Nên
 
 - Câu ngắn, chủ ngữ rõ, gọi người đọc là "bạn". Một ý một câu.
