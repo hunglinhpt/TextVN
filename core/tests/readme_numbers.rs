@@ -147,5 +147,14 @@ fn readme_hon_10_000_cau() {
     let readme = std::fs::read_to_string(root().join("README.md")).unwrap();
     assert!(readme.contains("hơn 10.000 câu và cụm từ"));
     assert!(readme.contains("more than 10,000 sentences and phrases"));
+    // Mô tả trên Microsoft Store dùng cùng con số.
+    for (lang, want) in [
+        ("vi", "hơn 10.000 câu và cụm từ"),
+        ("en", "More than 10,000"),
+    ] {
+        let path = root().join(format!("store/listing/description.{lang}.txt"));
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.contains(want), "{}: thiếu \"{want}\"", path.display());
+    }
     assert!(full > 10_000, "chỉ còn {full} câu khác nhau");
 }
