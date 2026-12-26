@@ -2419,30 +2419,36 @@ unsafe extern "system" fn drive_timer_proc(
     os_id: usize,
     _time: u32,
 ) {
-    // SAFETY: timer của chính thread này; một lần là đủ.
-    unsafe {
-        let _ = windows::Win32::UI::WindowsAndMessaging::KillTimer(None, os_id);
-    }
-    let entry = DRIVE_TIMERS.with(|t| {
-        let mut v = t.borrow_mut();
-        let pos = v.iter().position(|e| e.0 == os_id)?;
-        Some(v.remove(pos))
-    });
-    let Some((_, sid, weak, ctx)) = entry else {
-        return;
-    };
-    let Some(shared) = weak.upgrade() else {
-        return;
-    };
-    let _slow = crate::trace::slow_scope(shared.tid, "timer");
-    let session: ITfEditSession = DriveTimerSession::new(shared.clone(), ctx.clone(), sid).into();
-    let _ = request_sync_or_async(&ctx, shared.tid, &session);
+    // E255: không để panic thoát qua ranh giới Win32 TIMERPROC ABI (abort cả tiến trình chủ).
+    let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        // SAFETY: timer của chính thread này; một lần là đủ.
+        unsafe {
+            let _ = windows::Win32::UI::WindowsAndMessaging::KillTimer(None, os_id);
+        }
+        let entry = DRIVE_TIMERS.with(|t| {
+            let mut v = t.try_borrow_mut().ok()?;
+            let pos = v.iter().position(|e| e.0 == os_id)?;
+            Some(v.remove(pos))
+        });
+        let Some((_, sid, weak, ctx)) = entry else {
+            return;
+        };
+        let Some(shared) = weak.upgrade() else {
+            return;
+        };
+        let _slow = crate::trace::slow_scope(shared.tid, "timer");
+        let session: ITfEditSession =
+            DriveTimerSession::new(shared.clone(), ctx.clone(), sid).into();
+        let _ = request_sync_or_async(&ctx, shared.tid, &session);
+    }));
 }
 
 #[cfg(windows)]
 fn drive_timer_cancel(sid: u32) {
     let gone: Vec<usize> = DRIVE_TIMERS.with(|t| {
-        let mut v = t.borrow_mut();
+        let Ok(mut v) = t.try_borrow_mut() else {
+            return Vec::new();
+        };
         let ids = v.iter().filter(|e| e.1 == sid).map(|e| e.0).collect();
         v.retain(|e| e.1 != sid);
         ids

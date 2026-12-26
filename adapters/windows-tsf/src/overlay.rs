@@ -287,8 +287,10 @@ fn mouse_hit_test(g: &HitGeometry, x: i32, y: i32) -> Option<OverlayMouseAction>
 #[cfg(windows)]
 fn dispatch_mouse_action(action: OverlayMouseAction) {
     ACTION_SINK.with(|cell| {
-        if let Some(sink) = cell.borrow().as_ref() {
-            sink(action);
+        if let Ok(guard) = cell.try_borrow() {
+            if let Some(sink) = guard.as_ref() {
+                sink(action);
+            }
         }
     });
 }
@@ -373,7 +375,9 @@ impl CandidateOverlay {
     /// closure giữ `Weak<TsfShared>` — panel không giữ Rc vòng).
     pub fn set_action_sink(&self, sink: ActionSink) {
         ACTION_SINK.with(|cell| {
-            *cell.borrow_mut() = Some(sink);
+            if let Ok(mut slot) = cell.try_borrow_mut() {
+                *slot = Some(sink);
+            }
         });
     }
 
@@ -809,124 +813,132 @@ unsafe extern "system" fn overlay_wnd_proc(
     wparam: WPARAM,
     lparam: LPARAM,
 ) -> LRESULT {
-    if textvn_win_ui::sys::keep_unminimized(hwnd, msg, wparam) {
-        return LRESULT(0);
-    }
-    let _slow = crate::trace::slow_scope(0, "panel");
-    match msg {
-        // Fassist-23: KHÔNG cấp MSAA/UIA object ⇒ nội dung overlay không vào
-        // accessibility tree (app khác không đọc được câu người dùng).
-        WM_GETOBJECT => LRESULT(0),
-        // Vòng 26: panel NHẬN chuột trên vùng tương tác (nút "Sửa tất cả",
-        // dòng lỗi, từ gạch chân) — vùng còn lại click xuyên qua như cũ.
-        WM_NCHITTEST => {
-            let pt = POINT {
-                x: (lparam.0 & 0xFFFF) as i16 as i32,
-                y: ((lparam.0 >> 16) & 0xFFFF) as i16 as i32,
-            };
-            let mut client = pt;
-            let _ = ScreenToClient(hwnd, &mut client);
-            let interactive = SHOWN.with(|cell| {
-                cell.borrow().as_ref().is_some_and(|shown| {
-                    let g = HitGeometry {
-                        view: &shown.view,
-                        skip: shown.skip,
-                        char_xs: &shown.char_xs,
-                        content_top: shown.content_top,
-                        line_h: shown.line_h,
-                        row_rects: &shown.row_rects,
-                        button_rect: shown.button_rect,
-                        mouse_selected: shown.mouse_selected,
-                    };
-                    mouse_hit_test(&g, client.x, client.y).is_some()
-                })
-            });
-            if interactive {
-                LRESULT(HTCLIENT as isize)
-            } else {
-                LRESULT(HTTRANSPARENT as isize)
-            }
+    // E255: không để panic thoát qua ranh giới Win32 ABI (abort cả tiến trình chủ).
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        if textvn_win_ui::sys::keep_unminimized(hwnd, msg, wparam) {
+            return LRESULT(0);
         }
-        WM_LBUTTONDOWN => {
-            let pt = POINT {
-                x: (lparam.0 & 0xFFFF) as i16 as i32,
-                y: ((lparam.0 >> 16) & 0xFFFF) as i16 as i32,
-            };
-            let action = SHOWN.with(|cell| {
-                cell.borrow().as_ref().and_then(|shown| {
-                    let g = HitGeometry {
-                        view: &shown.view,
-                        skip: shown.skip,
-                        char_xs: &shown.char_xs,
-                        content_top: shown.content_top,
-                        line_h: shown.line_h,
-                        row_rects: &shown.row_rects,
-                        button_rect: shown.button_rect,
-                        mouse_selected: shown.mouse_selected,
-                    };
-                    mouse_hit_test(&g, pt.x, pt.y)
-                })
-            });
-            if let Some(action) = action {
-                SHOWN.with(|cell| {
-                    if let Ok(mut shown) = cell.try_borrow_mut() {
-                        if let Some(shown) = shown.as_mut() {
-                            shown.click_handled = true;
-                            if matches!(action, OverlayMouseAction::Select(_)) {
-                                shown.mouse_selected = true;
+        let _slow = crate::trace::slow_scope(0, "panel");
+        match msg {
+            // Fassist-23: KHÔNG cấp MSAA/UIA object ⇒ nội dung overlay không vào
+            // accessibility tree (app khác không đọc được câu người dùng).
+            WM_GETOBJECT => LRESULT(0),
+            // Vòng 26: panel NHẬN chuột trên vùng tương tác (nút "Sửa tất cả",
+            // dòng lỗi, từ gạch chân) — vùng còn lại click xuyên qua như cũ.
+            WM_NCHITTEST => {
+                let pt = POINT {
+                    x: (lparam.0 & 0xFFFF) as i16 as i32,
+                    y: ((lparam.0 >> 16) & 0xFFFF) as i16 as i32,
+                };
+                let mut client = pt;
+                let _ = ScreenToClient(hwnd, &mut client);
+                let interactive = SHOWN.with(|cell| {
+                    cell.try_borrow().ok().is_some_and(|guard| {
+                        guard.as_ref().is_some_and(|shown| {
+                            let g = HitGeometry {
+                                view: &shown.view,
+                                skip: shown.skip,
+                                char_xs: &shown.char_xs,
+                                content_top: shown.content_top,
+                                line_h: shown.line_h,
+                                row_rects: &shown.row_rects,
+                                button_rect: shown.button_rect,
+                                mouse_selected: shown.mouse_selected,
+                            };
+                            mouse_hit_test(&g, client.x, client.y).is_some()
+                        })
+                    })
+                });
+                if interactive {
+                    LRESULT(HTCLIENT as isize)
+                } else {
+                    LRESULT(HTTRANSPARENT as isize)
+                }
+            }
+            WM_LBUTTONDOWN => {
+                let pt = POINT {
+                    x: (lparam.0 & 0xFFFF) as i16 as i32,
+                    y: ((lparam.0 >> 16) & 0xFFFF) as i16 as i32,
+                };
+                let action = SHOWN.with(|cell| {
+                    cell.try_borrow().ok().and_then(|guard| {
+                        guard.as_ref().and_then(|shown| {
+                            let g = HitGeometry {
+                                view: &shown.view,
+                                skip: shown.skip,
+                                char_xs: &shown.char_xs,
+                                content_top: shown.content_top,
+                                line_h: shown.line_h,
+                                row_rects: &shown.row_rects,
+                                button_rect: shown.button_rect,
+                                mouse_selected: shown.mouse_selected,
+                            };
+                            mouse_hit_test(&g, pt.x, pt.y)
+                        })
+                    })
+                });
+                if let Some(action) = action {
+                    SHOWN.with(|cell| {
+                        if let Ok(mut shown) = cell.try_borrow_mut() {
+                            if let Some(shown) = shown.as_mut() {
+                                shown.click_handled = true;
+                                if matches!(action, OverlayMouseAction::Select(_)) {
+                                    shown.mouse_selected = true;
+                                }
                             }
                         }
-                    }
-                });
-                dispatch_mouse_action(action);
+                    });
+                    dispatch_mouse_action(action);
+                    let _ = InvalidateRect(Some(hwnd), None, true);
+                }
+                LRESULT(0)
+            }
+            // Không bao giờ activate — focus ở lại app đang gõ.
+            WM_MOUSEACTIVATE => LRESULT(MA_NOACTIVATE as isize),
+            WM_TIMER => {
+                // Vòng 30: debounce check vùng bôi đen (timer riêng của
+                // selection_check — không đụng watchdog).
+                if wparam.0 == crate::selection_check::TIMER_SELECTION_CHECK {
+                    crate::selection_check::on_timer();
+                    return LRESULT(0);
+                }
+                // R2-135: bước sửa câu của phím tắt hẹn giờ (Electron/Monaco).
+                if wparam.0 == crate::edit_session::TIMER_DEFERRED_FIX {
+                    crate::edit_session::on_deferred_fix_timer(hwnd);
+                    return LRESULT(0);
+                }
+                if wparam.0 == TIMER_WATCHDOG && should_dismiss(hwnd) {
+                    let _ = KillTimer(Some(hwnd), TIMER_WATCHDOG);
+                    let _ = ShowWindow(hwnd, SW_HIDE);
+                    SHOWN.with(|cell| {
+                        if let Ok(mut slot) = cell.try_borrow_mut() {
+                            *slot = None;
+                        }
+                    });
+                }
+                LRESULT(0)
+            }
+            WM_ERASEBKGND => LRESULT(1),
+            WM_PAINT => {
+                let mut ps = PAINTSTRUCT::default();
+                let hdc = BeginPaint(hwnd, &mut ps);
+                if !hdc.is_invalid() {
+                    paint_overlay(hwnd, hdc);
+                }
+                let _ = EndPaint(hwnd, &ps);
+                LRESULT(0)
+            }
+            // Vòng 32 (F-C): panel kéo qua monitor khác DPI — vẽ lại theo metrics
+            // mới (kích thước cửa sổ chỉnh lại ở lần show kế tiếp; panel chỉ sống
+            // ~8 s nên không giữ anchor để relayout tại đây).
+            WM_DPICHANGED => {
                 let _ = InvalidateRect(Some(hwnd), None, true);
+                LRESULT(0)
             }
-            LRESULT(0)
+            _ => DefWindowProcW(hwnd, msg, wparam, lparam),
         }
-        // Không bao giờ activate — focus ở lại app đang gõ.
-        WM_MOUSEACTIVATE => LRESULT(MA_NOACTIVATE as isize),
-        WM_TIMER => {
-            // Vòng 30: debounce check vùng bôi đen (timer riêng của
-            // selection_check — không đụng watchdog).
-            if wparam.0 == crate::selection_check::TIMER_SELECTION_CHECK {
-                crate::selection_check::on_timer();
-                return LRESULT(0);
-            }
-            // R2-135: bước sửa câu của phím tắt hẹn giờ (Electron/Monaco).
-            if wparam.0 == crate::edit_session::TIMER_DEFERRED_FIX {
-                crate::edit_session::on_deferred_fix_timer(hwnd);
-                return LRESULT(0);
-            }
-            if wparam.0 == TIMER_WATCHDOG && should_dismiss(hwnd) {
-                let _ = KillTimer(Some(hwnd), TIMER_WATCHDOG);
-                let _ = ShowWindow(hwnd, SW_HIDE);
-                SHOWN.with(|cell| {
-                    if let Ok(mut slot) = cell.try_borrow_mut() {
-                        *slot = None;
-                    }
-                });
-            }
-            LRESULT(0)
-        }
-        WM_ERASEBKGND => LRESULT(1),
-        WM_PAINT => {
-            let mut ps = PAINTSTRUCT::default();
-            let hdc = BeginPaint(hwnd, &mut ps);
-            if !hdc.is_invalid() {
-                paint_overlay(hwnd, hdc);
-            }
-            let _ = EndPaint(hwnd, &ps);
-            LRESULT(0)
-        }
-        // Vòng 32 (F-C): panel kéo qua monitor khác DPI — vẽ lại theo metrics
-        // mới (kích thước cửa sổ chỉnh lại ở lần show kế tiếp; panel chỉ sống
-        // ~8 s nên không giữ anchor để relayout tại đây).
-        WM_DPICHANGED => {
-            let _ = InvalidateRect(Some(hwnd), None, true);
-            LRESULT(0)
-        }
-        _ => DefWindowProcW(hwnd, msg, wparam, lparam),
-    }
+    }))
+    .unwrap_or_else(|_| DefWindowProcW(hwnd, msg, wparam, lparam))
 }
 
 /// Dòng tổng kết kiểu Grammarly (vòng 26): đếm lỗi hiện + ẩn.

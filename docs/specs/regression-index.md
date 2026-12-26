@@ -175,6 +175,7 @@
 | E244 | project-common-errors | `test:tray/src/store.rs::upg04_uninstall_string_chi_nhan_bo_go_setup` · `gate:installer/windows/tests/test-installer.ps1` · `gate:installer/windows/tests/test-msix-sideload.ps1` |
 | E245 | project-common-errors | `gate:tools/win/simulate-store-validation.ps1` |
 | E246 | project-common-errors | `file:adapters/linux-common/tests/test_key_gate.c` · `file:adapters/linux-fcitx5/tests/e2e_fcitx5.c` · `gate:scripts/e2e-desktop.sh` |
+| E255 | project-common-errors | `test:adapters/windows-tsf/tests/e255_wndproc_catch_unwind.rs::e255_all_win32_callbacks_guarded_by_catch_unwind_and_try_borrow_pnb` |
 | E25 | project-common-errors | `file:adapters/linux-fcitx5/tests/test_surrounding_match.cpp` |
 | E26 | project-common-errors | `test:adapters/windows-tsf/src/assist.rs::a2_lap_tu_xoa_dung_lan_lap` · `test:session/tests/plan_fix_pnb.rs::e26_nhieu_loi_objective_sua_het_mot_lan` |
 | E27 | project-common-errors | `gate:tools/win/e2e-assist-p6.ps1` |

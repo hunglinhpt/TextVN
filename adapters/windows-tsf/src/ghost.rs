@@ -153,13 +153,15 @@ impl GhostText {
         let font_px = font_px.clamp(8, line_h);
         let width = measure(&units, font_px) + 4;
         STATE.with(|cell| {
-            *cell.borrow_mut() = Some(State {
-                text: units,
-                font_px,
-                owner,
-                away_ticks: 0,
-                clicks: textvn_win_ui::sys::ClickWatch::start(),
-            });
+            if let Ok(mut slot) = cell.try_borrow_mut() {
+                *slot = Some(State {
+                    text: units,
+                    font_px,
+                    owner,
+                    away_ticks: 0,
+                    clicks: textvn_win_ui::sys::ClickWatch::start(),
+                });
+            }
         });
         // SAFETY: cửa sổ của thread hiện tại; không activate.
         unsafe {
@@ -219,7 +221,11 @@ impl Drop for GhostText {
         if !hwnd.0.is_null() && unsafe { IsWindow(Some(hwnd)).as_bool() } {
             let _ = unsafe { DestroyWindow(hwnd) };
         }
-        STATE.with(|cell| cell.borrow_mut().take());
+        STATE.with(|cell| {
+            if let Ok(mut slot) = cell.try_borrow_mut() {
+                slot.take();
+            }
+        });
     }
 }
 
@@ -271,62 +277,74 @@ unsafe extern "system" fn ghost_wnd_proc(
     wparam: WPARAM,
     lparam: LPARAM,
 ) -> LRESULT {
-    if textvn_win_ui::sys::keep_unminimized(hwnd, msg, wparam) {
-        return LRESULT(0);
-    }
-    match msg {
-        WM_GETOBJECT => LRESULT(0),
-        WM_NCHITTEST => LRESULT(HTTRANSPARENT as isize),
-        WM_MOUSEACTIVATE => LRESULT(MA_NOACTIVATE as isize),
-        WM_ERASEBKGND => LRESULT(1),
-        WM_TIMER if wparam.0 == TIMER_WATCHDOG => {
-            let foreground = GetForegroundWindow().0 as isize;
-            let lost = STATE.with(|cell| {
-                cell.borrow_mut().as_mut().is_none_or(|s| {
-                    s.clicks.clicked()
-                        || crate::overlay::left_app(&mut s.away_ticks, foreground, s.owner)
-                })
-            });
-            if lost {
-                let _ = KillTimer(Some(hwnd), TIMER_WATCHDOG);
-                let _ = ShowWindow(hwnd, SW_HIDE);
-                STATE.with(|cell| cell.borrow_mut().take());
-                // Khi watchdog tự ẩn cửa sổ, đồng bộ cờ không bắt buộc nhưng không sao vì lần `hide` kế tiếp sẽ vẫn là no-op hoặc lần `show` sẽ bật lại; an toàn giữ nguyên.
-            }
-            LRESULT(0)
+    // E255: không để panic thoát qua ranh giới Win32 ABI (abort cả tiến trình chủ).
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        if textvn_win_ui::sys::keep_unminimized(hwnd, msg, wparam) {
+            return LRESULT(0);
         }
-        WM_PAINT => {
-            let mut ps = PAINTSTRUCT::default();
-            let hdc = BeginPaint(hwnd, &mut ps);
-            if !hdc.is_invalid() {
-                let mut rect = RECT::default();
-                let _ = GetClientRect(hwnd, &mut rect);
-                let key = CreateSolidBrush(COLOR_KEY);
-                let _ = FillRect(hdc, &rect, key);
-                let _ = DeleteObject(key.into());
-                STATE.with(|cell| {
-                    if let Some(state) = cell.borrow().as_ref() {
-                        let font = ghost_font(state.font_px);
-                        let old = SelectObject(hdc, font.into());
-                        let _ = SetBkMode(hdc, TRANSPARENT);
-                        let _ = SetTextColor(hdc, COLOR_GHOST);
-                        let mut text = state.text.clone();
-                        let _ = DrawTextW(
-                            hdc,
-                            &mut text,
-                            &mut rect,
-                            // Đáy ô chữ = đáy caret ⇒ chân chữ mờ ngang chân chữ
-                            // thật (caret cao vì giãn dòng nằm phía trên chữ).
-                            DT_LEFT | DT_SINGLELINE | DT_BOTTOM | DT_NOPREFIX,
-                        );
-                        SelectObject(hdc, old);
-                        let _ = DeleteObject(font.into());
-                    }
+        match msg {
+            WM_GETOBJECT => LRESULT(0),
+            WM_NCHITTEST => LRESULT(HTTRANSPARENT as isize),
+            WM_MOUSEACTIVATE => LRESULT(MA_NOACTIVATE as isize),
+            WM_ERASEBKGND => LRESULT(1),
+            WM_TIMER if wparam.0 == TIMER_WATCHDOG => {
+                let foreground = GetForegroundWindow().0 as isize;
+                let lost = STATE.with(|cell| {
+                    cell.try_borrow_mut().ok().is_some_and(|mut guard| {
+                        guard.as_mut().is_none_or(|s| {
+                            s.clicks.clicked()
+                                || crate::overlay::left_app(&mut s.away_ticks, foreground, s.owner)
+                        })
+                    })
                 });
+                if lost {
+                    let _ = KillTimer(Some(hwnd), TIMER_WATCHDOG);
+                    let _ = ShowWindow(hwnd, SW_HIDE);
+                    STATE.with(|cell| {
+                        if let Ok(mut slot) = cell.try_borrow_mut() {
+                            slot.take();
+                        }
+                    });
+                    // Khi watchdog tự ẩn cửa sổ, đồng bộ cờ không bắt buộc nhưng không sao vì lần `hide` kế tiếp sẽ vẫn là no-op hoặc lần `show` sẽ bật lại; an toàn giữ nguyên.
+                }
+                LRESULT(0)
             }
-            let _ = EndPaint(hwnd, &ps);
-            LRESULT(0)
+            WM_PAINT => {
+                let mut ps = PAINTSTRUCT::default();
+                let hdc = BeginPaint(hwnd, &mut ps);
+                if !hdc.is_invalid() {
+                    let mut rect = RECT::default();
+                    let _ = GetClientRect(hwnd, &mut rect);
+                    let key = CreateSolidBrush(COLOR_KEY);
+                    let _ = FillRect(hdc, &rect, key);
+                    let _ = DeleteObject(key.into());
+                    STATE.with(|cell| {
+                        if let Ok(guard) = cell.try_borrow() {
+                            if let Some(state) = guard.as_ref() {
+                                let font = ghost_font(state.font_px);
+                                let old = SelectObject(hdc, font.into());
+                                let _ = SetBkMode(hdc, TRANSPARENT);
+                                let _ = SetTextColor(hdc, COLOR_GHOST);
+                                let mut text = state.text.clone();
+                                let _ = DrawTextW(
+                                    hdc,
+                                    &mut text,
+                                    &mut rect,
+                                    // Đáy ô chữ = đáy caret ⇒ chân chữ mờ ngang chân chữ
+                                    // thật (caret cao vì giãn dòng nằm phía trên chữ).
+                                    DT_LEFT | DT_SINGLELINE | DT_BOTTOM | DT_NOPREFIX,
+                                );
+                                SelectObject(hdc, old);
+                                let _ = DeleteObject(font.into());
+                            }
+                        }
+                    });
+                }
+                let _ = EndPaint(hwnd, &ps);
+                LRESULT(0)
+            }
+            _ => DefWindowProcW(hwnd, msg, wparam, lparam),
         }
-        _ => DefWindowProcW(hwnd, msg, wparam, lparam),
-    }
+    }))
+    .unwrap_or_else(|_| DefWindowProcW(hwnd, msg, wparam, lparam))
 }
