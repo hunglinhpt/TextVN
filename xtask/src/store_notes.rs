@@ -178,16 +178,23 @@ fn plain(text: &str) -> String {
     let mut out = String::with_capacity(s.len());
     let mut rest = s;
     while let Some(open) = rest.find('[') {
-        let link = rest[open..].find("](").and_then(|mid| {
-            let url = open + mid + 2;
-            rest[url..].find(')').map(|end| (open + mid, url + end + 1))
+        let label = &rest[open + 1..];
+        // Chỉ là liên kết khi dấu `]` gần nhất đi liền với `(…)`; `[Enter]` là chữ thường, giữ nguyên.
+        let link = label.find(['[', ']']).and_then(|end| {
+            let url = label[end..].strip_prefix("](")?;
+            Some((end, &url[url.find(')')? + 1..]))
         });
-        let Some((label_end, next)) = link else {
-            break;
-        };
-        out.push_str(&rest[..open]);
-        out.push_str(&rest[open + 1..label_end]);
-        rest = &rest[next..];
+        match link {
+            Some((end, after)) => {
+                out.push_str(&rest[..open]);
+                out.push_str(&label[..end]);
+                rest = after;
+            }
+            None => {
+                out.push_str(&rest[..=open]);
+                rest = label;
+            }
+        }
     }
     out.push_str(rest);
     out.replace("**", "").replace('`', "")
@@ -250,6 +257,18 @@ Bản cũ.
 
 Old.
 ";
+
+    #[test]
+    fn plain_keeps_brackets_that_are_not_links() {
+        assert_eq!(
+            plain("Bấm [Enter] xem [hướng dẫn](docs/a.md)."),
+            "Bấm [Enter] xem hướng dẫn."
+        );
+        assert_eq!(plain("[a](b) và [c](d)"), "a và c");
+        assert_eq!(plain("[[x](y)]"), "[x]");
+        assert_eq!(plain("còn dở [x](y"), "còn dở [x](y");
+        assert_eq!(plain("mảng [0] (cũ)"), "mảng [0] (cũ)");
+    }
 
     #[test]
     fn keeps_windows_and_common_lines_only() {
