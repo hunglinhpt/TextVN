@@ -2624,3 +2624,5 @@
 {"agent":"claude-m2fscl","epoch":"1798235778","kind":"notify","msg":"alloc E240: bai go Chrome, mo lai trinh duyet khong dong cua so cu (#485)","to":"*","ts":"2026-12-25T21:56:18Z"}
 {"agent":"claude-m2fscl","epoch":"1798237986","kind":"notify","msg":"alloc E241: ung dung Qt dang cham, chu go sat sau Enter dinh vao tin truoc (#486)","to":"*","ts":"2026-12-25T22:33:06Z"}
 {"agent":"claude-m2fscl","epoch":"1798253139","kind":"rm-lock","msg":"phat hanh 0.2.126 (E238, E239, E240, E241)","to":"*","ts":"2026-12-26T02:45:39Z"}
+{"agent":"claude-m2fscl","epoch":"1798255532","kind":"release","msg":"phat hanh trong v0.2.126","status":"done","task":"E238","ts":"2026-12-26T03:25:32Z"}
+{"agent":"claude-m2fscl","epoch":"1798255532","kind":"rm-unlock","to":"*","ts":"2026-12-26T03:25:32Z"}
