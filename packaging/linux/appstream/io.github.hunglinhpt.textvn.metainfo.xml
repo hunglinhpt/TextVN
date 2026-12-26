@@ -33,6 +33,11 @@
   </provides>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.2.128" date="2026-12-26">
+      <description>
+        <p>When a browser is running slowly, text typed right after Enter no longer joins the previous message, and spaces are no longer lost.</p>
+      </description>
+    </release>
     <release version="0.2.127" date="2026-12-26">
       <description>
         <p>Installing a new version removes the old TextVN copy, even when it was installed another way. Your settings and learned data are kept.</p>

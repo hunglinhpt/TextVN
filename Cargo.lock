@@ -198,7 +198,7 @@ dependencies = [
 
 [[package]]
 name = "textvn-appdb"
-version = "0.2.127"
+version = "0.2.128"
 dependencies = [
  "serde",
  "serde_json",
@@ -207,14 +207,14 @@ dependencies = [
 
 [[package]]
 name = "textvn-assist"
-version = "0.2.127"
+version = "0.2.128"
 dependencies = [
  "textvn-core",
 ]
 
 [[package]]
 name = "textvn-bench"
-version = "0.2.127"
+version = "0.2.128"
 dependencies = [
  "textvn-config",
  "textvn-core",
@@ -225,11 +225,11 @@ dependencies = [
 
 [[package]]
 name = "textvn-board"
-version = "0.2.127"
+version = "0.2.128"
 
 [[package]]
 name = "textvn-cli"
-version = "0.2.127"
+version = "0.2.128"
 dependencies = [
  "serde_json",
  "textvn-assist",
@@ -246,7 +246,7 @@ dependencies = [
 
 [[package]]
 name = "textvn-config"
-version = "0.2.127"
+version = "0.2.128"
 dependencies = [
  "libc",
  "serde",
@@ -257,7 +257,7 @@ dependencies = [
 
 [[package]]
 name = "textvn-core"
-version = "0.2.127"
+version = "0.2.128"
 dependencies = [
  "serde_json",
  "textvn-math",
@@ -266,7 +266,7 @@ dependencies = [
 
 [[package]]
 name = "textvn-dict"
-version = "0.2.127"
+version = "0.2.128"
 dependencies = [
  "textvn-assist",
  "windows",
@@ -274,7 +274,7 @@ dependencies = [
 
 [[package]]
 name = "textvn-ffi"
-version = "0.2.127"
+version = "0.2.128"
 dependencies = [
  "serde_json",
  "textvn-appdb",
@@ -290,7 +290,7 @@ dependencies = [
 
 [[package]]
 name = "textvn-field-detect"
-version = "0.2.127"
+version = "0.2.128"
 dependencies = [
  "textvn-appdb",
  "textvn-strategy",
@@ -298,7 +298,7 @@ dependencies = [
 
 [[package]]
 name = "textvn-ipc"
-version = "0.2.127"
+version = "0.2.128"
 dependencies = [
  "serde",
  "serde_json",
@@ -307,7 +307,7 @@ dependencies = [
 
 [[package]]
 name = "textvn-math"
-version = "0.2.127"
+version = "0.2.128"
 dependencies = [
  "serde",
  "serde_json",
@@ -315,7 +315,7 @@ dependencies = [
 
 [[package]]
 name = "textvn-session"
-version = "0.2.127"
+version = "0.2.128"
 dependencies = [
  "textvn-assist",
  "textvn-config",
@@ -326,11 +326,11 @@ dependencies = [
 
 [[package]]
 name = "textvn-strategy"
-version = "0.2.127"
+version = "0.2.128"
 
 [[package]]
 name = "textvn-tray"
-version = "0.2.127"
+version = "0.2.128"
 dependencies = [
  "serde",
  "serde_json",
@@ -345,7 +345,7 @@ dependencies = [
 
 [[package]]
 name = "textvn-wayland-im"
-version = "0.2.127"
+version = "0.2.128"
 dependencies = [
  "libc",
  "textvn-config",
@@ -360,7 +360,7 @@ dependencies = [
 
 [[package]]
 name = "textvn-win-hook"
-version = "0.2.127"
+version = "0.2.128"
 dependencies = [
  "textvn-appdb",
  "textvn-config",
@@ -377,7 +377,7 @@ dependencies = [
 
 [[package]]
 name = "textvn-win-tsf"
-version = "0.2.127"
+version = "0.2.128"
 dependencies = [
  "serde_json",
  "textvn-appdb",
@@ -396,7 +396,7 @@ dependencies = [
 
 [[package]]
 name = "textvn-win-ui"
-version = "0.2.127"
+version = "0.2.128"
 dependencies = [
  "windows",
  "windows-core",
@@ -623,7 +623,7 @@ checksum = "b9cc00251562a284751c9973bace760d86c0276c471b4be569fe6b068ee97a56"
 
 [[package]]
 name = "xtask"
-version = "0.2.127"
+version = "0.2.128"
 dependencies = [
  "textvn-assist",
  "textvn-board",

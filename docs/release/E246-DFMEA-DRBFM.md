@@ -36,4 +36,4 @@ mật khẩu, phím tắt có Ctrl, Alt, Super và lúc bảng Trợ lý hay Emo
 | có E246 | đạt 24/24 | đạt 24/24 |
 
 **Giới hạn.** Nếu ô nhập mất con trỏ quá 300 ms trong lúc bộ gõ đang giữ phím thì các phím đó bị bỏ, vì không còn ô nào nhận.
-Microsoft Edge chỉ đo trên CI. Chưa đo trên phiên Wayland thật với ứng dụng đứng; ở đó bộ gõ vẫn giữ phím như trên.
+Microsoft Edge đo trên CI (đạt 24/24). Chưa đo trên phiên Wayland thật với ứng dụng đứng; ở đó bộ gõ vẫn giữ phím như trên.
