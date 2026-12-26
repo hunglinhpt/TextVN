@@ -320,10 +320,10 @@ pub(crate) fn is_en_word_prefix(typed: &[char]) -> bool {
         }
         *to = c.to_ascii_lowercase() as u8;
     }
-    let at = bucket.partition_point(|w| w.as_bytes()[2..] < *rest);
-    bucket
-        .get(at)
-        .is_some_and(|w| w.as_bytes()[2..].starts_with(rest))
+    let rest: &[u8] = rest;
+    let tail = |w: &'static str| w.as_bytes().get(2..).unwrap_or_default();
+    let at = bucket.partition_point(|w| tail(w) < rest);
+    bucket.get(at).is_some_and(|w| tail(w).starts_with(rest))
 }
 
 fn two_letter_slot(a: char, b: char) -> Option<usize> {

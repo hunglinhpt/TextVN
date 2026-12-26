@@ -3789,9 +3789,15 @@ impl Engine {
 
     /// Xử lý 1 phím — luôn trả Outcome (fail-open do FFI đảm nhiệm, engine không panic).
     pub fn key(&mut self, k: &KeyEvent) -> Outcome {
+        let out = self.key_with_current_options(k);
+        // E249: phím vừa rồi kết thúc từ ⇒ chữ mờ và Trợ lý hỏi ngay sau đó phải thấy cấu hình mới.
         if self.pending_opts.is_some() {
             self.apply_pending_options();
         }
+        out
+    }
+
+    fn key_with_current_options(&mut self, k: &KeyEvent) -> Outcome {
         let was_ctrl_tap_armed = self.ctrl_tap_armed;
         if k.is_injected
             || (!k.key_down && !(k.is_ctrl_key() && was_ctrl_tap_armed))
@@ -6643,6 +6649,23 @@ mod tests {
 
     /// Nhánh từ điển B5: danh sách từ EN do chủ gõ khai báo → `text` trả lại `text`
     /// dù kết quả fold (`tết`) **hợp lệ về cấu trúc**.
+    /// E249: từ kết thúc ở dấu cách thì cấu hình đang chờ có hiệu lực ngay, không đợi thêm một phím.
+    #[test]
+    fn e249_ap_cau_hinh_ngay_khi_het_tu() {
+        let mut e = Engine::new(EngineOptions::default());
+        let mut buf = type_buf(&mut e, "tieeng");
+        let vni = EngineOptions {
+            method: Method::Vni,
+            ..Default::default()
+        };
+        e.set_options(vni);
+        assert_ne!(e.opts.method, Method::Vni);
+        press(&mut e, &mut buf, keymap::vk::SPACE);
+        assert_eq!(text(&buf), "tiêng ");
+        assert_eq!(e.opts.method, Method::Vni);
+        assert!(e.pending_opts.is_none());
+    }
+
     #[test]
     fn restore_en_danh_sach_tieng_anh() {
         let mut e = Engine::new(EngineOptions {
