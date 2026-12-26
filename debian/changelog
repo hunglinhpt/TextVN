@@ -1,3 +1,10 @@
+textvn (0.2.127-0ppa1) noble; urgency=medium
+
+  * Cai goi thi ban tarball cu da cai cho ca may duoc tu go, cau hinh giu
+    nguyen (E242).
+
+ -- Bui Hung Linh <hunglinhpt@users.noreply.github.com>  Sat, 26 Dec 2026 11:00:00 +0700
+
 textvn (0.2.126-0ppa1) noble; urgency=medium
 
   * Firefox dang cham khong con lam mat chu dau cua tu ke, phien X11 dung

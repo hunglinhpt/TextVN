@@ -21,6 +21,34 @@ releases 0.2.96 and older keep their original technical format.*
 
 ## [Unreleased]
 
+## [0.2.127] — 2026-12-26
+
+Cài bản mới là bản TextVN cũ được tự gỡ, kể cả khi bản cũ được cài theo cách khác (Microsoft Store, bộ cài, bản giải nén, tarball, gói Linux). Kiểu gõ, tuỳ chọn, gõ tắt, macro và dữ liệu đã học được giữ nguyên. Áp dụng cho Windows, macOS và Linux.
+
+### Thay đổi
+
+- Windows: đang dùng bản Microsoft Store mà chạy bộ cài `.exe`, bộ cài gỡ bản Store rồi cài. Đang dùng bản giải nén làm bộ gõ thì bộ cài tắt bản đó và bỏ mục tự khởi động; thư mục giải nén được giữ lại. Bản cài cho tài khoản được gỡ khi bạn cài cho cả máy, kể cả khi IT nhập mật khẩu của một tài khoản quản trị khác. Trước đây hai bản chạy song song, và mở TextVN có lúc lại hiện bảng điều khiển của bản cũ. (E244, #489)
+- Windows: cài bản Microsoft Store khi máy còn bản cài cho tài khoản của bạn thì lần mở đầu tiên TextVN tự gỡ bản đó. Bản cài cho cả máy vẫn phải gỡ trong Settings → Apps, vì Store không xin quyền quản trị. (E244, #489)
+- macOS: cài `.pkg` cho cả máy thì bản cài riêng cho tài khoản được gỡ, và ngược lại. Mục tự khởi động được trỏ sang bản mới. macOS có thể hỏi mật khẩu quản trị một lần. (E243, #488)
+- Linux: `./install.sh` và `sudo ./install.sh --system` gỡ bản cũ ở chỗ còn lại, gồm cả gói `textvn` của hệ thống. Không có quyền quản trị thì vẫn cài xong và in ra lệnh để gỡ sau. Muốn giữ bản cũ thì thêm `--keep-old`. (E242, #487)
+- Linux: gói cài từ kho (PPA, COPR, OBS) tự gỡ bản tarball đã cài cho cả máy trước khi chép tệp. (E242, #487)
+
+Chất lượng: tiết kiệm 12,5 % số phím, 40,1 % chữ mờ đúng, Trợ lý phát hiện 98,0 % lỗi mẫu và 0 báo nhầm — không chỉ số nào tụt.
+
+**English**
+
+Installing a new version now removes the old TextVN for you, even when the old one was installed another way (Microsoft Store, installer, portable copy, tarball, Linux package). Your typing method, options, text shortcuts, macros and learned data are kept. Applies to Windows, macOS and Linux.
+
+### Changed
+
+- Windows: if you use the Microsoft Store version and run the `.exe` installer, it removes the Store version and then installs. If a portable copy is your input method, the installer turns it off and removes its startup entry; the extracted folder is kept. A per-user install is removed when you install for the whole machine, even when IT enters the password of a different administrator account. Before, both versions ran side by side, and opening TextVN could bring up the old version's Control Panel. (E244, #489)
+- Windows: if you install the Microsoft Store version while a per-user install is still there, TextVN removes that install the first time you open it. A machine-wide install still has to be removed in Settings → Apps, because the Store never asks for administrator rights. (E244, #489)
+- macOS: installing the `.pkg` for the whole Mac removes the copy installed only for your account, and the other way round. The startup item now points to the new version. macOS may ask for an administrator password once. (E243, #488)
+- Linux: `./install.sh` and `sudo ./install.sh --system` remove the old copy from the other location, including the system `textvn` package. Without administrator rights the install still completes and prints the command to remove the old copy later. Add `--keep-old` to keep it. (E242, #487)
+- Linux: packages from the repositories (PPA, COPR, OBS) remove a machine-wide tarball install before copying their files. (E242, #487)
+
+Quality: 12.5% of keystrokes saved, 40.1% of ghost text correct, the Assistant catches 98.0% of sample mistakes with 0 false alarms — no KPI regressed.
+
 ## [0.2.126] — 2026-12-26
 
 Linux: Firefox đang chậm thì chữ đầu của từ kế không còn bị mất, ví dụ gõ `Đi học` không còn ra `Đi ọc` (Firefox qua IBus, phiên X11). Windows: trong ứng dụng dựng bằng Qt, gõ tiếp ngay sau Enter thì chữ không còn dính vào tin trước. macOS không đổi so với 0.2.125.
