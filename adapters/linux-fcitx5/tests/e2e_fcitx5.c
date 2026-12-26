@@ -127,6 +127,7 @@ static void die_dbus(const char *where, DBusError *err) {
  * `done`); R2-166: phím engine gửi lại (ForwardKey) phải cân nhấn/nhả. */
 static unsigned commits_this_key = 0, max_commits_per_key = 0;
 static unsigned fwd_press = 0, fwd_release = 0;
+static int fwd_apply = 0; /* E246: app giả xử lý luôn phím bộ gõ gửi lại */
 /* R2-167: preedit đang hiện ĐÚNG lúc CommitString tới (commit trước, xoá preedit sau). */
 static char preedit_at_commit[256] = "";
 
@@ -177,8 +178,13 @@ static DBusHandlerResult on_signal(DBusConnection *c, DBusMessage *m,
                                   DBUS_TYPE_BOOLEAN, &rel, DBUS_TYPE_INVALID)) {
             if (rel)
                 fwd_release++;
-            else
+            else {
                 fwd_press++;
+                if (fwd_apply && (sym == KEY_ENTER || (sym >= 0x20 && sym < 0x7F))) {
+                    const char ch[2] = {sym == KEY_ENTER ? '\n' : (char)sym, '\0'};
+                    sb_append(&doc, ch);
+                }
+            }
         } else {
             dbus_error_free(&e);
         }
@@ -487,6 +493,46 @@ static void check_right_after_enter(const char *label, int refocus) {
     printf("SKIP %s: máy quá chậm để thử mốc 250 ms\n", label);
 }
 
+/* E246: Chrome/Firefox chạy module GTK nhận lại phím Enter ở CUỐI hàng đợi, sau các phím `next` đã nằm sẵn. Bộ gõ phải giữ các
+ * phím đó tới khi ứng dụng xử lý xong Enter: chưa có chữ nào đang soạn lúc Enter tới, và không phím nào mất hay đảo chỗ.
+ * `refocus`: trang chat bỏ rồi trả con trỏ trong lúc bộ gõ đang giữ phím. Chỉ kết luận khi phím đầu tới kịp dưới 40 ms. */
+static void check_keys_behind_enter(const char *label, const char *next, const char *want, int refocus) {
+    for (int attempt = 1; attempt <= 5; ++attempt) {
+        type_string("chaof banj");
+        double enter_sec = now_sec();
+        int good = !ic_process_key(KEY_ENTER, 0, FALSE);
+        int gap_ms = 0;
+        for (const char *p = next; *p; ++p) {
+            good &= ic_process_key((dbus_uint32_t)(unsigned char)*p, 0, FALSE) != 0;
+            if (p == next)
+                gap_ms = (int)((now_sec() - enter_sec) * 1000);
+        }
+        pump(0.01);
+        const int replied_ms = (int)((now_sec() - enter_sec) * 1000);
+        good &= preedit.len == 0;
+        sb_append(&doc, "\n");
+        fwd_apply = 1;
+        if (refocus) {
+            method_void(ic_path, IC_IFACE, "FocusOut");
+            pump(0.12);
+            method_void(ic_path, IC_IFACE, "FocusIn");
+        }
+        pump(0.7);
+        fwd_apply = 0;
+        if (gap_ms < 40 && replied_ms < 80) {
+            if (!good) {
+                ok = 0;
+                printf("FAIL %s: phím sau Enter hiện trước khi ứng dụng xử lý Enter\n", label);
+            }
+            check(label, want);
+            return;
+        }
+        printf("INFO %s: máy chậm, %d/%d ms sau Enter, thử lại (%d/5)\n", label, gap_ms, replied_ms, attempt);
+        clear();
+    }
+    printf("SKIP %s: máy quá chậm để thử mốc 40 ms\n", label);
+}
+
 /* ---- Tệp cấu hình/state — như bảng cài đặt: tmp → rename ---- */
 static char config_dir[512];
 
@@ -704,6 +750,12 @@ int main(void) {
     clear();
     check_right_after_enter("E233 con trỏ về ngay sau Enter", 1);
     clear();
+    check_keys_behind_enter("E246 một chữ chờ sau Enter", "d", "chào bạn\nD", 0);
+    clear();
+    check_keys_behind_enter("E246 cả tin chờ sau Enter", "ddi hocj ", "chào bạn\nĐi học ", 0);
+    clear();
+    check_keys_behind_enter("E246 ô chat trả con trỏ khi đang giữ phím", "ddi hocj ", "chào bạn\nĐi học ", 1);
+    clear();
     type_string("dduocj\b ");
     check("Backspace trong t\xe1\xbb\xab",
           "\xc4\x91\xc6\xb0\xe1\xbb\xa3 "); /* "đượ " — R2-55 */
@@ -885,6 +937,7 @@ int main(void) {
                       " \"math\": {\"enabled\": true, \"output_mode\": \"Latex\"}}");
     pump(0.3);
     clear();
+    fwd_press = fwd_release = 0; /* chỉ đếm phím Left của ca này */
     type_string("`/");
     {
         /* E122: phải THẬT SỰ có phím Left (press > 0) — 0 phím vẫn "cân" nên xanh giả khi session bỏ cursor_left. */

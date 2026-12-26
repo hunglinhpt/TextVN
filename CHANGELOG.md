@@ -21,6 +21,26 @@ releases 0.2.96 and older keep their original technical format.*
 
 ## [Unreleased]
 
+## [0.2.128] — 2026-12-26
+
+Linux: trình duyệt Chrome, Edge, Firefox đang chậm mà gõ tiếp ngay sau Enter thì chữ của tin sau không còn dính vào tin trước, và dấu cách không còn bị mất. Áp dụng cho cả IBus và Fcitx5. Windows và macOS không đổi so với 0.2.127.
+
+### Sửa lỗi
+
+- Linux: gõ trong Chrome, Edge, Firefox lúc trình duyệt đang chậm thì chữ gõ sau Enter luôn thuộc tin sau. Trước đây gửi `chào bạn` rồi gõ `Đi học` có lúc tin đầu thành `chào bạnĐi học`, hoặc tin sau mất dấu cách thành `Đihọc`. (E246, #494)
+
+Chất lượng: tiết kiệm 12,5 % số phím, 40,1 % chữ mờ đúng, Trợ lý phát hiện 98,0 % lỗi mẫu và 0 báo nhầm — không chỉ số nào tụt.
+
+**English**
+
+Linux: when Chrome, Edge or Firefox is running slowly and you keep typing right after Enter, the next message no longer joins the previous one, and spaces are no longer lost. Applies to both IBus and Fcitx5. Windows and macOS are unchanged from 0.2.127.
+
+### Fixed
+
+- Linux: when you type in Chrome, Edge or Firefox while the browser is running slowly, text typed after Enter always belongs to the next message. Before, sending `chào bạn` and then typing `Đi học` could send `chào bạnĐi học`, or the next message could lose its space and become `Đihọc`. (E246, #494)
+
+Quality: 12.5% of keystrokes saved, 40.1% of ghost text correct, the Assistant catches 98.0% of sample mistakes with 0 false alarms — no KPI regressed.
+
 ## [0.2.127] — 2026-12-26
 
 Cài bản mới là bản TextVN cũ được tự gỡ, kể cả khi bản cũ được cài theo cách khác (Microsoft Store, bộ cài, bản giải nén, tarball, gói Linux). Kiểu gõ, tuỳ chọn, gõ tắt, macro và dữ liệu đã học được giữ nguyên. Áp dụng cho Windows, macOS và Linux.

@@ -15,6 +15,7 @@
 #include "lc_edit_batch.h"
 #include "lc_emoji.h"
 #include "lc_drive.h"
+#include "lc_key_gate.h"
 
 /* SF-15: số khe timer session (id 1 = dừng gõ, 2 = tự sửa Mode 2; id ≥ khe ⇒ bỏ qua). */
 #define TEXTVN_IBUS_DRIVE_TIMERS 8
@@ -62,6 +63,11 @@ struct _TextVNIbusEngine {
     gboolean              drive_preedit;         /* session đang hiện preedit */
     gboolean              drive_drop_commit;     /* focus-out/reset: daemon tự chốt preedit (PREEDIT_COMMIT) */
     gboolean              drive_vi;              /* chế độ đã đồng bộ vào session */
+    /* E246: chữ tới sát sau phím vừa trả cho ứng dụng thì giữ lại một nhịp (lc_key_gate.h). */
+    lc_key_gate           gate;
+    guint                 gate_timer;
+    gboolean              unfocused;             /* đã mất focus (mặc định coi như đang có) */
+    guint gate_outs; /* E246: số focus-out từ lúc bắt đầu giữ phím */
     gboolean              drive_assist;          /* E125: công tắc Trợ lý (khay) đã đồng bộ vào session */
 };
 

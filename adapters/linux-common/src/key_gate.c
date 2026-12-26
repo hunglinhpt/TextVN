@@ -1,0 +1,64 @@
+/* key_gate.c — E246, xem lc_key_gate.h
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+#include "lc_key_gate.h"
+
+#include <string.h>
+
+/* Phím dồn trong hàng đợi của ứng dụng tới cách nhau vài ms; người gõ nhanh thật cách nhau từ khoảng 40 ms. Sau dấu cách, gõ
+ * gối phím có thể sát hơn nên khoảng xét hẹp hơn. Cùng mức với `replay.rs` của Windows cho Enter. */
+#define ENTER_START_MS 40u  /* hygiene-session: os (nhịp gửi lại phím của module GTK) */
+#define ENTER_HOLD_MS  80u  /* hygiene-session: os (nhịp gửi lại phím của module GTK) */
+#define KEY_START_MS   15u  /* hygiene-session: os (nhịp gửi lại phím của module GTK) */
+#define KEY_HOLD_MS    40u  /* hygiene-session: os (nhịp gửi lại phím của module GTK) */
+#define HOLD_MAX_MS    300u /* hygiene-session: os (nhịp trang chat bỏ rồi trả con trỏ) */
+#define FOCUS_POLL_MS  10u  /* hygiene-session: os (nhịp trang chat bỏ rồi trả con trỏ) */
+
+#define SYM_RETURN   0xff0du
+#define SYM_KP_ENTER 0xff8du
+
+static uint64_t since(const lc_key_gate *g, uint64_t now_ms) {
+    return now_ms > g->forwarded_ms ? now_ms - g->forwarded_ms : 0;
+}
+
+void lc_key_gate_clear(lc_key_gate *g) {
+    if (g) memset(g, 0, sizeof(*g));
+}
+
+void lc_key_gate_forwarded(lc_key_gate *g, uint32_t sym, uint64_t now_ms) {
+    if (!g) return;
+    g->forwarded = 1;
+    g->forwarded_ms = now_ms;
+    g->enter = sym == SYM_RETURN || sym == SYM_KP_ENTER;
+}
+
+int lc_key_gate_should_hold(const lc_key_gate *g, int opens_word, uint64_t now_ms) {
+    if (!g) return 0;
+    if (g->count > 0) return 1; /* phím trước còn đang giữ: mọi phím sau xếp hàng theo */
+    if (!opens_word || !g->forwarded) return 0;
+    return since(g, now_ms) < (g->enter ? ENTER_START_MS : KEY_START_MS);
+}
+
+int lc_key_gate_push(lc_key_gate *g, lc_gate_key key) {
+    if (!g || g->count >= LC_KEY_GATE_MAX) return 0;
+    g->keys[(g->head + g->count) % LC_KEY_GATE_MAX] = key;
+    g->count++;
+    return 1;
+}
+
+uint32_t lc_key_gate_wait_ms(const lc_key_gate *g, int focused, uint64_t now_ms) {
+    if (!g || g->count == 0) return 0;
+    const uint64_t passed = since(g, now_ms);
+    const uint32_t hold = g->enter ? ENTER_HOLD_MS : KEY_HOLD_MS;
+    if (passed < hold) return (uint32_t)(hold - passed);
+    if (focused || passed >= HOLD_MAX_MS) return 0;
+    return FOCUS_POLL_MS;
+}
+
+int lc_key_gate_pop(lc_key_gate *g, lc_gate_key *out) {
+    if (!g || !out || g->count == 0) return 0;
+    *out = g->keys[g->head];
+    g->head = (g->head + 1u) % LC_KEY_GATE_MAX;
+    g->count--;
+    return 1;
+}

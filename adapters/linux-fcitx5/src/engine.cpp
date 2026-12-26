@@ -1370,21 +1370,100 @@ void TextVNEngine::reset(const fcitx::InputMethodEntry &, fcitx::InputContextEve
     }
 }
 
+bool TextVNEngine::processKeyNow(TextVNState *st, const fcitx::Key &key, fcitx::KeyStates rawStates,
+                                 bool isRelease) {
+    /* R2-165: mọi xoá/commit của phím gom thành một lô. */
+    editsBegin(st);
+    bool driven = false;
+    try {
+        driven = driveKey(st, key, rawStates, isRelease);
+    } catch (...) {
+    }
+    editsEnd(st);
+    if (!driven && !isRelease && fcitxModifierKind(key.sym()) == LC_MOD_NONE) {
+        lc_key_gate_forwarded(&st->gate, static_cast<uint32_t>(key.sym()), driveNowMs());
+    }
+    return driven;
+}
+
+/* ---- E246: giữ thứ tự với phím module GTK gửi lại (lc_key_gate.h) ---- */
+
+/* Phím này mở một từ đang soạn (chữ hiện ngay, không qua hàng đợi phím của ứng dụng). */
+bool TextVNEngine::gateOpensWord(TextVNState *st, const fcitx::Key &key) {
+    if (!viEnabled_ || st->drivePreedit || st->emoji.active || assistUiShowing_) return false;
+    if (st->ic->capabilityFlags().testAny(fcitx::CapabilityFlag::PasswordOrSensitive)) return false;
+    if (fcitxMods(key.states()) & (IME_MOD_CTRL | IME_MOD_ALT | IME_MOD_SUPER | IME_MOD_META)) return false;
+    uint32_t vk = 0, ch = 0;
+    mapFcitxKey(key, &vk, &ch);
+    return ch > 0x20u;
+}
+
+void TextVNEngine::gateArm(TextVNState *st) {
+    if (st->gate.count == 0) return;
+    const uint64_t due = fcitx::now(CLOCK_MONOTONIC) +
+                         1000ULL * lc_key_gate_wait_ms(&st->gate, st->ic->hasFocus() ? 1 : 0, driveNowMs());
+    if (st->gateTimer) {
+        /* Hẹn lại cùng một nguồn: callback đang chạy không được huỷ chính nó. */
+        st->gateTimer->setTime(due);
+        st->gateTimer->setOneShot();
+        return;
+    }
+    st->gateTimer = instance_->eventLoop().addTimeEvent(CLOCK_MONOTONIC, due, 0,
+                                                        [this, st](fcitx::EventSourceTime *, uint64_t) {
+                                                            try {
+                                                                gateFire(st);
+                                                            } catch (...) {
+                                                            }
+                                                            return true;
+                                                        });
+}
+
+/* Giao lại các phím đang giữ; phím bộ gõ không nhận thì gửi cho ứng dụng (nhấn + nhả, keycode thật). `all` = false: dừng sau
+ * một phím như vậy, phần còn lại chờ nhịp kế vì phím đó cũng đi đường gửi lại. */
+void TextVNEngine::gateDrain(TextVNState *st, bool all) {
+    lc_gate_key k;
+    while (lc_key_gate_pop(&st->gate, &k)) {
+        const fcitx::Key raw(static_cast<fcitx::KeySym>(k.sym), fcitx::KeyStates(k.state), static_cast<int>(k.code));
+        if (processKeyNow(st, raw.normalize(), raw.states(), false)) continue;
+        st->ic->forwardKey(raw, false);
+        st->ic->forwardKey(raw, true);
+        if (!all) break;
+    }
+}
+
+void TextVNEngine::gateFire(TextVNState *st) {
+    const bool focused = st->ic->hasFocus();
+    if (lc_key_gate_wait_ms(&st->gate, focused ? 1 : 0, driveNowMs()) == 0) {
+        if (!focused || st->ic->capabilityFlags().testAny(fcitx::CapabilityFlag::PasswordOrSensitive)) {
+            lc_key_gate_clear(&st->gate); /* không ô nào nhận, hoặc con trỏ đã sang ô mật khẩu */
+        } else {
+            gateDrain(st, false);
+        }
+    }
+    gateArm(st);
+}
+
 void TextVNEngine::keyEvent(const fcitx::InputMethodEntry &, fcitx::KeyEvent &keyEvent) {
     try {
         auto *st = state(keyEvent.inputContext());
         if (!st) return;
         /* SF-23a: session điều khiển mọi phím; không dựng được ⇒ phím đi thẳng app (fail-open). */
         if (!driveEnsure(st)) return;
-        /* R2-165: mọi xoá/commit của phím gom thành một lô. */
-        editsBegin(st);
-        bool driven = false;
-        try {
-            driven = driveKey(st, keyEvent.key(), keyEvent.rawKey().states(), keyEvent.isRelease());
-        } catch (...) {
+        const fcitx::Key key = keyEvent.key();
+        const fcitx::Key raw = keyEvent.rawKey();
+        if (!keyEvent.isRelease() && fcitxModifierKind(key.sym()) == LC_MOD_NONE &&
+            lc_key_gate_should_hold(&st->gate, gateOpensWord(st, key) ? 1 : 0, driveNowMs())) {
+            /* Giữ phím GỐC: Fcitx5 chuẩn hoá lại khi giao, ứng dụng nhận đúng cờ nếu phím được gửi tiếp. */
+            const lc_gate_key held = {static_cast<uint32_t>(raw.sym()), static_cast<uint32_t>(raw.code()),
+                                      static_cast<uint32_t>(raw.states().toInteger())};
+            if (lc_key_gate_push(&st->gate, held)) {
+                if (st->gate.count == 1) gateArm(st);
+                keyEvent.filterAndAccept();
+                return;
+            }
+            gateDrain(st, true); /* đầy: giao hết ngay, không mất phím */
         }
-        editsEnd(st);
-        if (driven) keyEvent.filterAndAccept();
+        if (processKeyNow(st, key, raw.states(), keyEvent.isRelease())) keyEvent.filterAndAccept();
     } catch (...) {
         /* S4: fail-open — không bao giờ làm sập tiến trình fcitx5. */
     }

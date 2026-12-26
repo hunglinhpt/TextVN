@@ -30,6 +30,7 @@ static guint g_commits_this_key = 0, g_deletes_this_key = 0;
 static guint g_max_commits_per_key = 0, g_max_deletes_per_key = 0;
 /* R2-166: phím engine gửi lại (Math cursor_left) — nhấn và nhả phải cân, keycode != 0. */
 static guint g_fwd_press = 0, g_fwd_release = 0, g_fwd_zero_keycode = 0;
+static gboolean g_fwd_apply = FALSE; /* E246: app giả xử lý luôn phím bộ gõ gửi lại */
 /* R2-167: preedit đang hiện ĐÚNG lúc commit tới (commit trước, ẩn preedit sau). */
 static GString *g_preedit_at_commit = NULL;
 
@@ -91,11 +92,13 @@ static void on_commit(IBusInputContext *ic, IBusText *text, gpointer data) {
     g_string_append(g_doc, ibus_text_get_text(text));
 }
 
+static void app_handles(guint keyval);
+
 static void on_forward_key(IBusInputContext *ic, guint keyval, guint keycode, guint state,
                            gpointer data) {
     (void)ic;
     (void)data;
-    (void)keyval;
+    if (g_fwd_apply && !(state & IBUS_RELEASE_MASK)) app_handles(keyval);
     if (state & IBUS_RELEASE_MASK) g_fwd_release++;
     else g_fwd_press++;
     if (keycode == 0) g_fwd_zero_keycode++;
@@ -332,6 +335,46 @@ static int check_late_reset(IBusInputContext *ic, const char *label, const char 
     return check(label, want);
 }
 
+/* E246: Chrome/Firefox chạy module GTK nhận lại phím Enter ở CUỐI hàng đợi, sau các phím `next` đã nằm sẵn. Bộ gõ phải giữ các
+ * phím đó tới khi ứng dụng xử lý xong Enter: chưa có chữ nào đang soạn lúc Enter tới, và không phím nào mất hay đảo chỗ.
+ * `refocus`: trang chat bỏ rồi trả con trỏ trong lúc bộ gõ đang giữ phím. Chỉ kết luận khi phím đầu tới kịp dưới 40 ms. */
+static int check_keys_behind_enter(IBusInputContext *ic, const char *label, const char *next, const char *want,
+                                   gboolean refocus) {
+    for (int attempt = 1; attempt <= 5; ++attempt) {
+        type(ic, "chaof banj");
+        g_pump_rounds = 0;
+        gint64 enter_us = g_get_monotonic_time();
+        gboolean ok = !process_counted(ic, IBUS_KEY_Return, 0);
+        int gap_ms = 0;
+        for (const char *p = next; *p; ++p) {
+            ok &= process_counted(ic, (guint)(unsigned char)*p, 0);
+            if (p == next) gap_ms = (int)((g_key_replied_us - enter_us) / 1000);
+        }
+        g_pump_rounds = 5;
+        pump();
+        const int replied_ms = (int)((g_get_monotonic_time() - enter_us) / 1000);
+        ok &= g_preedit->len == 0;
+        app_handles(IBUS_KEY_Return);
+        g_fwd_apply = TRUE;
+        if (refocus) {
+            ibus_input_context_focus_out(ic);
+            idle_for(120);
+            ibus_input_context_focus_in(ic);
+        }
+        idle_for(700);
+        g_fwd_apply = FALSE;
+        g_pump_rounds = 50;
+        if (gap_ms < 40 && replied_ms < 80) {
+            if (!ok) printf("FAIL %s: phím sau Enter hiện trước khi ứng dụng xử lý Enter\n", label);
+            return check(label, want) && ok;
+        }
+        printf("INFO %s: máy chậm, %d/%d ms sau Enter, thử lại (%d/5)\n", label, gap_ms, replied_ms, attempt);
+        clear(ic);
+    }
+    printf("SKIP %s: máy quá chậm để thử mốc 40 ms\n", label);
+    return 1;
+}
+
 int main(void) {
     ibus_init();
     IBusBus *bus = ibus_bus_new();
@@ -408,6 +451,12 @@ int main(void) {
     ok &= check("R2-171 reset muộn sau Enter (click)", "ban\ntôi ");
     clear(ic);
     ok &= check_right_after_enter(ic, "E233 ô chat trả con trỏ ngay sau Enter", TRUE);
+    clear(ic);
+    ok &= check_keys_behind_enter(ic, "E246 một chữ chờ sau Enter", "d", "chào bạn\nD", FALSE);
+    clear(ic);
+    ok &= check_keys_behind_enter(ic, "E246 cả tin chờ sau Enter", "ddi hocj ", "chào bạn\nĐi học ", FALSE);
+    clear(ic);
+    ok &= check_keys_behind_enter(ic, "E246 ô chat trả con trỏ khi đang giữ phím", "ddi hocj ", "chào bạn\nĐi học ", TRUE);
     clear(ic);
     type(ic, "dduocj\b ");
     ok &= check("Backspace trong từ", "đượ "); /* R2-55: xoá ký tự cuối như UniKey */
@@ -754,6 +803,7 @@ int main(void) {
                       "{\"config_version\":1,\"auto_capitalize\":false,"
                       "\"math\":{\"enabled\":true,\"output_mode\":\"Latex\"}}");
     pump();
+    g_fwd_press = g_fwd_release = g_fwd_zero_keycode = 0; /* chỉ đếm phím Left của ca này */
     type(ic, "`/");
     {
         /* E122: phải THẬT SỰ có phím Left (press > 0) — trước đây 0 phím vẫn "cân" nên xanh giả khi session
