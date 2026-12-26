@@ -22,8 +22,9 @@
 | Windows | ci-windows run của PR #490, Windows Server 2022 và 2025: Setup thay bản giải nén và gỡ bản cài cho tài khoản (kết quả 17), Setup gỡ gói Store thật (kết quả 4), bản Store gỡ bản cài cho tài khoản, không có bản cũ thì kết quả 0. Windows 11 ARM64: hai ca Setup |
 | macOS | `scripts/test-macos-replace-old.sh` trong ci-macos: đạt |
 | Linux | `scripts/test-linux-replace-old.sh`: Debian 12, Ubuntu 24.04, AlmaLinux 9, Fedora (rpm 6) đạt |
+| E245 | Lần chạy thử phát hành (run 51898859748) lộ ra bài mô phỏng Store bỏ qua bước gỡ; đã sửa bài kiểm, sản phẩm không đổi |
 | Giới hạn | Bản Store không gỡ được bản cài cho cả máy. Trường hợp IT nhập mật khẩu tài khoản quản trị khác thử bằng bộ gỡ mô phỏng, chưa thử với hai tài khoản thật |
-| KPI | KSR 12,5 % (VI 13,8 % · EN 9,9 %) · precision 40,1 % · Trợ lý recall 98,0 %, FP 0 · mã lỗi 391 (nợ 0) · rò rỉ eval 0 · `perf/quality/0.2.127.json` (cùng corpus đánh giá với 0.2.126) |
+| KPI | KSR 12,5 % (VI 13,8 % · EN 9,9 %) · precision 40,1 % · Trợ lý recall 98,0 %, FP 0 · mã lỗi 392 (nợ 0) · rò rỉ eval 0 · `perf/quality/0.2.127.json` (cùng corpus đánh giá với 0.2.126) |
 
 ## Bản 0.2.126 — Firefox trên Linux đang chậm không còn làm mất chữ đầu của từ kế (E238) · ứng dụng Qt trên Windows đang chậm không còn dính chữ sau Enter vào tin trước (E241) (2026-12-26)
 
@@ -38,7 +39,7 @@
 | Giới hạn | E238: bộ gõ đứng trên 60 ms đúng lúc bấm Enter thì chữ đầu tin sau có thể nhập vào tin trước, không mất chữ. E239: lần Notepad đứng 5,1 giây chưa rõ nguyên nhân, chưa gặp lại sau hơn 1.000 ca. E241: đo bằng ứng dụng Qt 6 tối giản, chưa đo trong chính Telegram Desktop |
 | KPI | KSR 12,5 % (VI 13,8 % · EN 9,9 %) · precision 40,1 % · Trợ lý recall 98,0 %, FP 0 · mã lỗi 388 (nợ 0) · rò rỉ eval 0 · `perf/quality/0.2.126.json` (cùng corpus đánh giá với 0.2.125) |
 | Chạy thử `release.yml` (G23) | run 51862502270 trên `c056605e` xanh ở lần 2; lần 1 thiếu máy macOS arm64 của GitHub (R7) |
-| Phát hành | 2026-12-26 10:20 (giờ Hà Nội), tag `v0.2.126` ký GPG trên `c056605e`; `release-candidate` run 51884329385 xanh; 58 tệp. `SHA256SUMS.txt` và 14 chữ ký `.asc` Good, 15/15 mã kiểm khớp; chữ ký Sigstore có đủ tệp, chưa kiểm lại trên máy phát hành. `approved/v0.2.126` commit `0c0530ef`, 58/58 địa chỉ raw tải được, trùng từng byte. Homebrew tap: `sync-cask` run 51889995703 |
+| Phát hành | 2026-12-26 10:20 (giờ Hà Nội), tag `v0.2.126` ký GPG trên `c056605e`; `release-candidate` run 51884329385 xanh; 58 tệp. `SHA256SUMS.txt` và 14 chữ ký `.asc` Good, 15/15 mã kiểm khớp; chữ ký Sigstore có đủ tệp, chưa kiểm lại trên máy phát hành. `approved/v0.2.126` commit `0c0530ef`, 58/58 địa chỉ raw tải được, trùng từng byte. Homebrew tap: `sync-cask` run 51889995703. `distro-publish` run 51889621112: COPR và OBS xanh, PPA dựng được 7/8 gói; đẩy lại PPA (run 51894581233) cũng đỏ vì Launchpad hỏng các gói amd64 của 24.04 và 26.04, không có nhật ký dựng; gộp hai lần đẩy thì đủ 4 bản Ubuntu × 2 kiến trúc. `distro-install-check` run 51902907344 đạt 11/11 |
 | Hash ghim | `TextVN-macos-universal-v0.2.126.zip` `daac0820c30b6a1650f0d9a2bd66a3dc8aa3fe6b76f43f7ed73ce7f6b16bf361` · mã nguồn v0.2.126 `6805417670301d6557894d660e910d2c40b35feb6b82eb7ce8ed2fe5163caef1` |
 
 ## Bản 0.2.125 — Bảng Emoji mở lần đầu không còn làm ứng dụng 32-bit đứng hình (E223) · cài im lặng cho cả máy đăng ký luôn bộ gõ (E225) · bảng nổi tự trở lại khi bị thu nhỏ (E226) · bấm chuột chỗ khác khi chữ cuối còn gõ dở (E231) · gõ tiếp sát sau Enter trong ô chat (E232) (2026-12-25)

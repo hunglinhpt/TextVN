@@ -33,6 +33,10 @@ Cài bản mới là bản TextVN cũ được tự gỡ, kể cả khi bản c�
 - Linux: `./install.sh` và `sudo ./install.sh --system` gỡ bản cũ ở chỗ còn lại, gồm cả gói `textvn` của hệ thống. Không có quyền quản trị thì vẫn cài xong và in ra lệnh để gỡ sau. Muốn giữ bản cũ thì thêm `--keep-old`. (E242, #487)
 - Linux: gói cài từ kho (PPA, COPR, OBS) tự gỡ bản tarball đã cài cho cả máy trước khi chép tệp. (E242, #487)
 
+### Dành cho người phát triển
+
+- Bài kiểm mô phỏng Microsoft Store nay gỡ thật bản vừa cài; trước đây bước này bị bỏ qua mà vẫn báo đạt. (E245, #492)
+
 Chất lượng: tiết kiệm 12,5 % số phím, 40,1 % chữ mờ đúng, Trợ lý phát hiện 98,0 % lỗi mẫu và 0 báo nhầm — không chỉ số nào tụt.
 
 **English**
@@ -46,6 +50,10 @@ Installing a new version now removes the old TextVN for you, even when the old o
 - macOS: installing the `.pkg` for the whole Mac removes the copy installed only for your account, and the other way round. The startup item now points to the new version. macOS may ask for an administrator password once. (E243, #488)
 - Linux: `./install.sh` and `sudo ./install.sh --system` remove the old copy from the other location, including the system `textvn` package. Without administrator rights the install still completes and prints the command to remove the old copy later. Add `--keep-old` to keep it. (E242, #487)
 - Linux: packages from the repositories (PPA, COPR, OBS) remove a machine-wide tarball install before copying their files. (E242, #487)
+
+### For developers
+
+- The Microsoft Store simulation test now really uninstalls the copy it installed; before, that step was skipped while still reporting a pass. (E245, #492)
 
 Quality: 12.5% of keystrokes saved, 40.1% of ghost text correct, the Assistant catches 98.0% of sample mistakes with 0 false alarms — no KPI regressed.
 

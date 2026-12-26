@@ -58,6 +58,7 @@ function Get-ArpEntries {
                 $list += [pscustomobject]@{
                     Root = $r; Key = $_.PSChildName; Name = $p.DisplayName
                     Publisher = $p.Publisher; Version = $p.DisplayVersion
+                    Uninstall = $p.UninstallString
                 }
             }
         }
@@ -164,6 +165,8 @@ Write-Host "PASS B3: Chi 1 entry moi (khong bundleware)"
 
 # ---- B4: Silent uninstall (bonus) ----
 Write-Host "[B4] Silent uninstall..."
+# E245: truoc day Get-ArpEntries khong doc UninstallString nen buoc nay bi bo qua ma van bao dat.
+if (-not $e.Uninstall) { throw "FAIL B4: entry khong co UninstallString" }
 if ($e.Uninstall) {
     $uninstCmd = $e.Uninstall -replace '^"', '' -replace '"$', ''
     $upsi = New-Object System.Diagnostics.ProcessStartInfo
