@@ -17,11 +17,11 @@
 
 | Hạng mục | Bằng chứng |
 |---|---|
-| Nội dung | `microsoft` hiện đúng lúc đang gõ và sau khi xoá lùi (E250), nạp lại cấu hình giữa từ không làm sai dấu (E249), Notepad++ vừa mở (E248), chữ mờ không chớp trên Windows (E251), Trợ lý viết hoa tên riêng. DFMEA, DRBFM, 5 Why: `docs/release/E248-E251-DFMEA-DRBFM.md` |
+| Nội dung | `microsoft` hiện đúng lúc đang gõ và sau khi xoá lùi (E250), nạp lại cấu hình giữa từ không làm sai dấu (E249), Notepad++ vừa mở (E248), chữ mờ không chớp trên Windows (E251), Trợ lý viết hoa tên riêng. Kèm biểu tượng TextVN mờ trên bảng Trợ lý và Bảng Emoji (BRAND-1, #500), gỡ chữ hướng dẫn phím toán chưa dùng được (E237, #510), chữ mới cho trang Store (#497). DFMEA, DRBFM, 5 Why: `docs/release/E248-E251-DFMEA-DRBFM.md` |
 | Audit G29 (5 góc nhìn) | **Nghiệp vụ:** âm tiết tiếng Việt có thật luôn được giữ. **Kỹ thuật:** luật chờ hết từ chuyển vào lõi gõ, dùng chung ba hệ điều hành. **Bảo mật:** chỉ thêm lớp `Scintilla` vào danh sách không phải ô mật khẩu; không ghi nội dung phím. **UX:** chữ mờ hiện sau 200 ms ngừng gõ. **Hiệu năng:** đường gõ phím không thêm cấp phát bộ nhớ |
 | Đo | Máy thật 20 phút, 0.2.124: chữ mờ hiện 50 lần, trung vị 126 ms. 10.000 từ tiếng Anh thông dụng: 239 từ bị đổi chữ còn 170 |
 | Giới hạn | Ba chữ đầu của từ tiếng Anh vẫn có thể hiện dấu rồi tự trả lại. Tên người chỉ nhận khi có họ hoặc tên đệm rõ ràng |
-| KPI | KSR 12,5 % (VI 13,8 % · EN 9,9 %) · precision 40,1 % · Trợ lý recall 98,0 %, FP 0 · mã lỗi 397 (nợ 0) · rò rỉ eval 0 · `perf/quality/0.2.129.json` (cùng corpus đánh giá với 0.2.128) |
+| KPI | KSR 12,5 % (VI 13,8 % · EN 9,9 %) · precision 40,1 % · Trợ lý recall 98,0 %, FP 0 · mã lỗi 400 (nợ 0) · rò rỉ eval 0 · `perf/quality/0.2.129.json` (cùng corpus đánh giá với 0.2.128) |
 
 ## Bản 0.2.128 — trình duyệt trên Linux đang chậm không còn dính chữ sau Enter vào tin trước (E246) (2026-12-26)
 
@@ -33,7 +33,7 @@
 | Giới hạn | Ô nhập mất con trỏ quá 300 ms trong lúc bộ gõ đang giữ phím thì các phím đó bị bỏ. Chưa đo ứng dụng đứng trên phiên Wayland thật |
 | KPI | KSR 12,5 % (VI 13,8 % · EN 9,9 %) · precision 40,1 % · Trợ lý recall 98,0 %, FP 0 · mã lỗi 393 (nợ 0) · rò rỉ eval 0 · `perf/quality/0.2.128.json` (cùng corpus đánh giá với 0.2.127) |
 | Chạy thử `release.yml` (G23) | run 51967783618 xanh ở lượt 3, ci-macos 51967784329 xanh; các lượt đỏ trước vì GitHub thiếu máy macOS |
-| Phát hành | 2026-12-27 01:13 (giờ Hà Nội), tag `v0.2.128` ký GPG trên `8424c095`; `release-candidate` run 51981876838 xanh 41/41; 58 tệp. `SHA256SUMS.txt` và 14 chữ ký `.asc` Good, 15/15 mã kiểm khớp; 14 chữ ký Sigstore khớp chứng thư của `release.yml` tại tag (kiểm bằng openssl, chưa kiểm nhật ký Rekor). `approved/v0.2.128` commit `9e7f6ff3`, 58/58 địa chỉ raw tải được. Homebrew tap: `sync-cask` run 51988298081. `distro-publish` run 51988133817 còn chờ máy lúc ghi dòng này |
+| Phát hành | 2026-12-27 01:13 (giờ Hà Nội), tag `v0.2.128` ký GPG trên `8424c095`; `release-candidate` run 51981876838 xanh 41/41; 58 tệp. `SHA256SUMS.txt` và 14 chữ ký `.asc` Good, 15/15 mã kiểm khớp; 14 chữ ký Sigstore khớp chứng thư của `release.yml` tại tag (kiểm bằng openssl, chưa kiểm nhật ký Rekor). `approved/v0.2.128` commit `9e7f6ff3`, 58/58 địa chỉ raw tải được. Homebrew tap: `sync-cask` run 51988298081. `distro-publish` run 51988133817 và `distro-install-check` run 52001748157 xanh |
 | Lỗi đã biết | Chữ mờ chớp giữa các phím, `microsoft` hiện `micồt` lúc đang gõ, nạp lại cấu hình giữa từ, Notepad++ vừa mở: sửa ở 0.2.129 |
 | Hash ghim | `TextVN-macos-universal-v0.2.128.zip` `4cc8de4397251c5de01e0bbfc46f1ab545c3b206a51b33cc1d1e34a315fc0f3b` · mã nguồn v0.2.128 `0cba35501601cb135993195b6b326a9a2e99a2f7a00bd6dc52699acd9856bfd6` |
 
