@@ -388,7 +388,9 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
             return false
         }
         // Chord Ctrl/Alt không toggle → luôn PASS (B6), sau khi chốt từ đang gõ.
-        if keyEvent.isChordSwift() {
+        // MATH-2: chừa phím tắt Math (`Ctrl+Shift+M`, `Ctrl+Alt+M`, `Ctrl+Alt+Space`, `Ctrl+Alt+V`)
+        // và lớp AltGr (`Ctrl+Alt[+Shift]+<phím>`) đi qua `sessionDriver` (fail-open nếu session không ăn).
+        if keyEvent.isChordSwift() && !Self.isMathSessionChord(keyEvent) {
             finishWordBeforeChord(sender)
             return false
         }
@@ -429,7 +431,21 @@ public final class TextVNInputController: IMKInputController, IpcClientDelegate 
 
         // R2-131/R2-133: phím tắt trợ lý (Option+Space / Ctrl+Space) là lệnh của session khi
         // session điều khiển — adapter chỉ chuyển phím (đổi Alt+Space thành Ctrl+Space như cũ).
-        let engineKey = keyEvent.isAltSpace() ? keyEvent.asCtrlSpace() : keyEvent
+        // MATH-2: tổ hợp AltGr (`Ctrl+Alt[+Shift]`) dùng ký tự gốc (bỏ Control/Option) để core khớp
+        // bảng AltGr (`a`, `+`, `<`, `>`, ...) thay vì ký tự điều khiển / Option của macOS.
+        let engineKey: KeyEvent
+        if keyEvent.isAltSpace() {
+            engineKey = keyEvent.asCtrlSpace()
+        } else if Self.isCtrlAltMathChord(keyEvent),
+                  let baseCh = translator.baseCharacter(for: event.keyCode, mods: keyEvent.mods) {
+            engineKey = KeyEvent(
+                vk: keyEvent.vk, ch: baseCh, mods: keyEvent.mods,
+                keyDown: keyEvent.keyDown, isRepeat: keyEvent.isRepeat,
+                isInjected: keyEvent.isInjected
+            )
+        } else {
+            engineKey = keyEvent
+        }
 
         // SF-16 (cutover): session quyết định, adapter chỉ thực thi (G22). Lỗi ABI ⇒ driver tự tắt ⇒
         // fail-open: chốt marked rồi trả phím cho app (mã gõ cũ đã xoá ở SF-23a-3).
@@ -1284,6 +1300,24 @@ private func clientTarget(_ sender: Any!) -> TextTarget? {
     var currentAssistSettings: AssistSettings {
         get { assistSettings }
         set { assistSettings = newValue }
+    }
+
+    /// MATH-2: tổ hợp `Ctrl+Alt[+Shift]` (không Cmd) — dùng cho `Ctrl+Alt+M`/`Space`/`V` và lớp AltGr.
+    static func isCtrlAltMathChord(_ keyEvent: KeyEvent) -> Bool {
+        let m = keyEvent.mods & ~FFI.modCaps
+        return m == (FFI.modCtrl | FFI.modAlt)
+            || m == (FFI.modCtrl | FFI.modAlt | FFI.modShift)
+    }
+
+    /// MATH-2: tổ hợp phím Math cần đi qua `sessionDriver` (G22: session quyết định ăn hay fail-open):
+    /// `Ctrl+Shift+M` (bật/tắt Math) và mọi `Ctrl+Alt[+Shift]` không Cmd (`Ctrl+Alt+M`, AltGr,
+    /// phím tắt Math tuỳ chỉnh dạng `Ctrl+Alt+*`).
+    static func isMathSessionChord(_ keyEvent: KeyEvent) -> Bool {
+        let m = keyEvent.mods & ~FFI.modCaps
+        if isCtrlAltMathChord(keyEvent) {
+            return true
+        }
+        return keyEvent.vk == 0x4D && m == (FFI.modCtrl | FFI.modShift)
     }
 }
 

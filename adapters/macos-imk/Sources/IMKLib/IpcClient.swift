@@ -38,6 +38,10 @@ public enum IpcMessage: Equatable {
     /// **Không mang câu người dùng** (D8/S2): chỉ mã lỗi, span, thông điệp và
     /// gợi ý do engine sinh.
     case assistReport(issues: [AssistReportIssue], autoFixed: UInt32)
+    /// MATH-2: phím tắt Math (`Ctrl+Shift+M` / `Ctrl+Alt+M`) gửi từ IMK lên TextVN.app để lưu
+    /// `config.v1.json` và broadcast `ConfigReload` đồng bộ toàn hệ thống.
+    case toggleMath
+    case cycleMathMode
 
     // ---- server → client
     case snapshot(configVersion: UInt64, state: [String: Bool], appdbVersion: String, channel: String)
@@ -68,6 +72,10 @@ public enum IpcMessage: Equatable {
                 "issues": issues.map { $0.json },
                 "auto_fixed": Int(autoFixed),
             ]
+        case .toggleMath:
+            return ["type": "ToggleMath"]
+        case .cycleMathMode:
+            return ["type": "CycleMathMode"]
         case let .snapshot(configVersion, state, appdbVersion, channel):
             return [
                 "type": "Snapshot", "config_version": configVersion,
@@ -148,6 +156,10 @@ public enum IpcMessage: Equatable {
             guard let code = asUInt64(obj["code"] ?? 0), code <= UInt32.max,
                   let count = asUInt64(obj["count"] ?? 0), count <= UInt32.max else { return nil }
             return .crashReport(code: UInt32(code), count: UInt32(count))
+        case "ToggleMath":
+            return .toggleMath
+        case "CycleMathMode":
+            return .cycleMathMode
         case "Snapshot":
             // CR-34: appdb_version là SỐ như textvn-ipc (u32); chuỗi "1.0" của
             // TextVN.app bản cũ vẫn nhận để nâng cấp lệch nhịp không rớt kết nối.

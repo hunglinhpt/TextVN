@@ -6,6 +6,13 @@ import Foundation
 public protocol IpcServerDelegate: AnyObject {
     func ipcServer(_ server: IpcServer, didToggleViEn appID: String, enabled: Bool)
     func ipcServer(_ server: IpcServer, didReceiveCrashReport code: UInt32, count: UInt32)
+    func ipcServerDidToggleMath(_ server: IpcServer)
+    func ipcServerDidCycleMathMode(_ server: IpcServer)
+}
+
+public extension IpcServerDelegate {
+    func ipcServerDidToggleMath(_ server: IpcServer) {}
+    func ipcServerDidCycleMathMode(_ server: IpcServer) {}
 }
 
 public final class IpcServer {
@@ -543,6 +550,18 @@ public final class IpcServer {
             DispatchQueue.main.async { [weak self] in
                 guard let self = self else { return }
                 self.delegate?.ipcServer(self, didReceiveCrashReport: code, count: count)
+            }
+            sendFrame(["type": "Ack"], to: cfd)
+        case "ToggleMath":
+            DispatchQueue.main.async { [weak self] in
+                guard let self = self else { return }
+                self.delegate?.ipcServerDidToggleMath(self)
+            }
+            sendFrame(["type": "Ack"], to: cfd)
+        case "CycleMathMode":
+            DispatchQueue.main.async { [weak self] in
+                guard let self = self else { return }
+                self.delegate?.ipcServerDidCycleMathMode(self)
             }
             sendFrame(["type": "Ack"], to: cfd)
         case "AssistReport", "ToggleAssist":

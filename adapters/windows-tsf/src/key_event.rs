@@ -1015,19 +1015,40 @@ fn handle_key_inner(
         }
         return true;
     }
-    if vk == 0x4D && mods_no_caps == (MOD_CTRL | MOD_SHIFT) {
-        shared.dead_key_armed.set(false);
-        end_composition(shared, ctx);
-        shared.reset_engine();
-        crate::ipc_client::send_command_async(textvn_ipc::Message::ToggleMath);
-        return true;
-    }
-    if vk == 0x4D && mods_no_caps == (MOD_CTRL | MOD_ALT) {
-        shared.dead_key_armed.set(false);
-        end_composition(shared, ctx);
-        shared.reset_engine();
-        crate::ipc_client::send_command_async(textvn_ipc::Message::CycleMathMode);
-        return true;
+    // MATH-2 (G22): tra cứu phím tắt Math từ một nguồn trong session (`config.math.hotkeys[]`) —
+    // giữ chạy được cả khi không có ô văn bản hoặc cả tiếng Việt lẫn Math đang tắt.
+    // Chỉ dùng fallback mặc định khi borrow `drive` bận; nếu user remap/xoá hotkey thì tôn trọng config.
+    let math_action = match shared.drive.try_borrow() {
+        Ok(d) => d
+            .session
+            .math_hotkey_action(vk, mods)
+            .map(std::string::ToString::to_string),
+        Err(_) => {
+            if vk == 0x4D && mods_no_caps == (MOD_CTRL | MOD_SHIFT) {
+                Some("toggle_sticky".to_string())
+            } else if vk == 0x4D && mods_no_caps == (MOD_CTRL | MOD_ALT) {
+                Some("cycle_mode".to_string())
+            } else {
+                None
+            }
+        }
+    };
+    match math_action.as_deref() {
+        Some("toggle_sticky" | "toggle_math") => {
+            shared.dead_key_armed.set(false);
+            end_composition(shared, ctx);
+            shared.reset_engine();
+            crate::ipc_client::send_command_async(textvn_ipc::Message::ToggleMath);
+            return true;
+        }
+        Some("cycle_mode") => {
+            shared.dead_key_armed.set(false);
+            end_composition(shared, ctx);
+            shared.reset_engine();
+            crate::ipc_client::send_command_async(textvn_ipc::Message::CycleMathMode);
+            return true;
+        }
+        _ => {}
     }
 
     // Reload config xóa từ trong engine → chỉ làm ở ranh giới từ (đặt trước kiểm tra AltGr để đọc cờ mới).

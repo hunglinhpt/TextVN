@@ -87,6 +87,13 @@ public final class KeyTranslator {
         return scalar.value
     }
 
+    /// MATH-2: dịch ký tự gốc (chỉ giữ Shift, bỏ Control/Option) cho tổ hợp `Ctrl+Alt[+Shift]`
+    /// (AltGr Math — tương đương `translate_key_base` trên Windows): tránh `UCKeyTranslate` trả
+    /// byte điều khiển `0x01` hoặc ký tự Option macOS thay vì `'a'`/`'+'`/`'<'`/`'>'`.
+    public func baseCharacter(for keyCode: UInt16, mods: UInt32) -> UInt32? {
+        character(for: keyCode, mods: mods & FFI.modShift)
+    }
+
     /// Layout hiện tại của input source đang chọn (theo dõi thay đổi layout).
     private static var cachedLayout: Data?
     private static var cachedSourceID: String?

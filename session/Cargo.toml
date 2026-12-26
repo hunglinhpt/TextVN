@@ -29,3 +29,6 @@ textvn-config = { path = "../config" }
 # SF-10 mục 2b-1: kiểm câu + luật lọc MỘT nguồn cho 3 OS (crate nội bộ, đã có trong đồ thị qua
 # textvn-core/textvn-ffi; không thêm crate/giấy phép mới).
 textvn-assist = { path = "../assist" }
+# MATH-2 (G22): cấu hình phím tắt + chế độ đầu ra Math MỘT nguồn cho 3 OS (crate nội bộ, đã có
+# trong đồ thị qua textvn-core/textvn-config; không thêm crate/giấy phép mới).
+textvn-math = { path = "../math" }

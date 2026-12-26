@@ -357,6 +357,15 @@ final class TextVNAppTests: XCTestCase {
         XCTAssertEqual((saved?["suggest"] as? [String: Any])?["enabled"] as? Bool, true)
     }
 
+    func testMathOutputModeCycleOrderMatchesSessionAndTray() {
+        var mode = "AutoByApp"
+        for expected in ["Normal", "Latex", "UnicodeMath", "Typst", "AutoByApp"] {
+            mode = AppDelegate.nextMathOutputMode(mode)
+            XCTAssertEqual(mode, expected)
+        }
+        XCTAssertEqual(AppDelegate.nextMathOutputMode("Unknown"), "Normal")
+    }
+
     // MARK: - 2. Autostart & LaunchAgent (Rule S5)
 
     func testAutostartPlistGeneration() {
