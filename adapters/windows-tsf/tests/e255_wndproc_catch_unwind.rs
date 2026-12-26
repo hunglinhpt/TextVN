@@ -1,0 +1,84 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! E255 (#507) — Gate chống hồi quy: mọi Win32 callback (`extern "system" fn`) trong `windows-tsf`
+//! (trừ điểm vào DLL `DllGetClassObject`/`DllCanUnloadNow` không gọi RefCell) đều phải bọc
+//! `catch_unwind`, và các hàm vẽ / xử lý thông điệp của `emoji_picker.rs`, `overlay.rs`, `ghost.rs`,
+//! `edit_session::drive_timer_proc` không được gọi `.borrow()` / `.borrow_mut()` dễ panic khi re-enter.
+
+use std::path::Path;
+
+fn src_dir() -> std::path::PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("src")
+}
+
+/// Cắt phần mã thật (bỏ `#[cfg(test)]` trở xuống).
+fn prod_source(text: &str) -> &str {
+    text.split("#[cfg(test)]")
+        .next()
+        .unwrap_or(text)
+        .split("#[cfg(all(test")
+        .next()
+        .unwrap_or(text)
+}
+
+/// Kiểm tra trong đoạn thân hàm (tối đa 25 dòng đầu từ chữ ký) có `catch_unwind`.
+fn has_catch_unwind_near(lines: &[&str], start: usize) -> bool {
+    let end = (start + 25).min(lines.len());
+    lines[start..end].iter().any(|l| l.contains("catch_unwind"))
+}
+
+/// E255 P/N/B: mọi Win32 WndProc / TimerProc / WinEventProc trong `windows-tsf` đều có `catch_unwind`,
+/// và không có `.borrow()`/`.borrow_mut()` trần trong mã chạy thật của `overlay.rs`, `ghost.rs`, `emoji_picker.rs`.
+#[test]
+fn e255_all_win32_callbacks_guarded_by_catch_unwind_and_try_borrow_pnb() {
+    let dir = src_dir();
+    let mut checked_callbacks = 0usize;
+
+    for entry in std::fs::read_dir(&dir).expect("read adapters/windows-tsf/src") {
+        let path = entry.expect("dir entry").path();
+        if path.extension().and_then(|e| e.to_str()) != Some("rs") {
+            continue;
+        }
+        let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
+        let content = std::fs::read_to_string(&path).expect("read rs");
+        let prod = prod_source(&content);
+        let lines: Vec<&str> = prod.lines().collect();
+
+        for (i, line) in lines.iter().enumerate() {
+            if line.contains("extern \"system\" fn") {
+                if line.contains("DllGetClassObject") || line.contains("DllCanUnloadNow") {
+                    continue;
+                }
+                checked_callbacks += 1;
+                assert!(
+                    has_catch_unwind_near(&lines, i),
+                    "E255: {name}:{} `{}` thiếu `catch_unwind` — panic thoát qua Win32 ABI sẽ làm sập ứng dụng chủ!",
+                    i + 1,
+                    line.trim()
+                );
+            }
+        }
+    }
+
+    // P: phải kiểm được đủ 7 callback Win32 thật (click_away, edit_session, emoji_inline, emoji_picker, ghost, overlay, replay).
+    assert!(
+        checked_callbacks >= 7,
+        "E255: chỉ thấy {checked_callbacks} Win32 callback (kỳ vọng >= 7)"
+    );
+
+    // N/B: trong mã chạy thật (ngoài test) của overlay.rs, ghost.rs, emoji_picker.rs không còn `.borrow()` / `.borrow_mut()` trần.
+    for file in ["overlay.rs", "ghost.rs", "emoji_picker.rs"] {
+        let content = std::fs::read_to_string(dir.join(file)).expect("read ui file");
+        let prod = prod_source(&content);
+        for (i, line) in prod.lines().enumerate() {
+            let trimmed = line.trim();
+            if trimmed.starts_with("//") {
+                continue;
+            }
+            assert!(
+                !trimmed.contains(".borrow()") && !trimmed.contains(".borrow_mut()"),
+                "E255: {file}:{} còn gọi `.borrow()`/`.borrow_mut()` trần (dùng `try_borrow*` tránh panic re-entrant): {trimmed}",
+                i + 1
+            );
+        }
+    }
+}
