@@ -60,6 +60,76 @@ impl CachedFormulaStore {
     }
 }
 
+/// Kết quả chuyển đổi công thức cho Smart Paste (`Ctrl+Alt+V`) — thuần Rust, dùng chung 3 OS (G22).
+#[derive(Debug, Clone, PartialEq)]
+pub struct SmartPastePayload {
+    /// Văn bản thuần (Unicode / LaTeX / Typst tùy app đích) — dùng trực tiếp khi dán plain text.
+    pub text: String,
+    /// Presentation MathML (khi app đích là Word / MathType — `AppFormatKind::MathML`).
+    pub mathml: Option<String>,
+    /// Khối CF_HTML đã có byte-offset chính xác (đi kèm `mathml` cho Word/MathType/trình duyệt).
+    pub html: Option<String>,
+    /// Độ tin cậy từ bộ phân loại (`0.0..=1.0`).
+    pub confidence: f32,
+}
+
+/// Ngưỡng độ tin cậy tự động nhận diện công thức từ clipboard.
+pub const SMART_PASTE_THRESHOLD: f32 = 0.75;
+
+/// Chuyển đổi nội dung clipboard sang định dạng phù hợp nhất với `profile`.
+/// - `explicit = false`: chỉ chạy khi `classifier::classify(input) >= 0.75`.
+/// - `explicit = true` (người dùng chủ động bấm `Ctrl+Alt+V`): vẫn chặn mọi `is_hard_reject`
+///   (đường dẫn, URL, tiền tệ, JSON, mã nguồn, HTML thường), nhưng cho phép chuyển các biểu thức
+///   ngắn như `x^2 + y^2 = z^2` nếu `parse_latex` phân tích được.
+pub fn smart_convert(
+    input: &str,
+    profile: &crate::app_bridge::AppProfile,
+    explicit: bool,
+) -> Option<SmartPastePayload> {
+    if classifier::is_hard_reject(input) || input.len() > MAX_PAYLOAD {
+        return None;
+    }
+    let confidence = classifier::classify(input);
+    if !explicit && confidence < SMART_PASTE_THRESHOLD {
+        return None;
+    }
+    let trimmed = input.trim();
+    if explicit && confidence < 0.10 {
+        return None;
+    }
+    let ast = crate::ast::parse_latex(trimmed)?;
+    let display_block = trimmed.starts_with("$$") || trimmed.starts_with("\\[");
+    match profile.format {
+        crate::app_bridge::AppFormatKind::MathML => {
+            let clip = serializer::serialize(&ast, display_block);
+            Some(SmartPastePayload {
+                text: clip.unicode_text,
+                mathml: Some(clip.mathml),
+                html: Some(clip.html),
+                confidence,
+            })
+        }
+        crate::app_bridge::AppFormatKind::Latex => Some(SmartPastePayload {
+            text: crate::converter::to_latex(&ast),
+            mathml: None,
+            html: None,
+            confidence,
+        }),
+        crate::app_bridge::AppFormatKind::Typst => Some(SmartPastePayload {
+            text: crate::converter::to_typst(&ast),
+            mathml: None,
+            html: None,
+            confidence,
+        }),
+        crate::app_bridge::AppFormatKind::Unicode => Some(SmartPastePayload {
+            text: crate::converter::to_unicode(&ast),
+            mathml: None,
+            html: None,
+            confidence,
+        }),
+    }
+}
+
 /// Clipboard watcher trait (platform-specific impls)
 pub trait ClipboardWatcher {
     /// Start watching clipboard changes
