@@ -916,6 +916,8 @@ void TextVNEngine::driveOpAssistShow(void *ctx, const char *items, size_t len, u
             self->clearAssistUI(st);
             return;
         }
+        /* BRAND-1: tên TextVN trên danh sách (bảng do Fcitx5 vẽ, không nhận ảnh). */
+        st->ic->inputPanel().setAuxUp(fcitx::Text(LC_BRAND_NAME));
         st->ic->inputPanel().setCandidateList(std::move(candList));
         st->ic->updateUserInterface(fcitx::UserInterfaceComponent::InputPanel);
         self->assistUiShowing_ = true;
@@ -997,6 +999,7 @@ void TextVNEngine::driveOpEmojiInlineShow(void *ctx, const char *items, size_t l
         }
         if (sel >= shown) sel = shown - 1;
         candList->setGlobalCursorIndex(static_cast<int>(sel));
+        st->ic->inputPanel().setAuxUp(fcitx::Text(LC_BRAND_NAME)); /* BRAND-1 */
         st->ic->inputPanel().setCandidateList(std::move(candList));
         st->ic->updateUserInterface(fcitx::UserInterfaceComponent::InputPanel);
         self->emojiInlineShowing_ = true;
@@ -1021,6 +1024,7 @@ void TextVNEngine::driveOpEmojiInlineHide(void *ctx) {
     if (!st->ic || self->assistUiShowing_ || self->previewShowing_) return;
     try {
         st->ic->inputPanel().setCandidateList(nullptr);
+        st->ic->inputPanel().setAuxUp(fcitx::Text());
         st->ic->inputPanel().setAuxDown(fcitx::Text());
         st->ic->updateUserInterface(fcitx::UserInterfaceComponent::InputPanel);
     } catch (...) {

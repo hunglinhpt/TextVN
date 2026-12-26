@@ -93,7 +93,7 @@ Gồm DoR `P0-7 §2`, cộng:
 
 - [ ] **UI-1 Bằng chứng ảnh** (BẮT BUỘC khi chạm UI): Windows `TextVN.exe --ui-snapshot <thư mục>`
       (Bảng điều khiển, "Gõ tắt & Từ điển" 2 tab, Bảng Emoji) ở DPI máy + ít nhất một DPI khác
-      (100 % / 150 % / 200 %); macOS/Linux: ảnh từ CI hoặc máy thật. Người review **mở ảnh và nhìn**.
+      (100 % / 150 % / 200 %); CI chụp sẵn mỗi commit (`ui-snapshots-windows` của ci-windows, `scripts/ui-snapshot-ci.ps1`); macOS/Linux: ảnh từ CI hoặc máy thật. Người review **mở ảnh và nhìn**.
 - [ ] **UI-2 Cây trợ năng**: `agent-desktop snapshot --window-id <id> -i` / `find --role button`
       (dev tool, `npm i -g agent-desktop`) — tên control đúng chữ hiển thị (vd `"✎  Gõ tắt & Từ
       điển..."`), control `visible`, không control "mồ côi".

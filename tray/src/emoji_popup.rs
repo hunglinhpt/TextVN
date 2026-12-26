@@ -44,6 +44,8 @@ pub const BROWSER_COLS: usize = PickerLayout::BROWSER.cols;
 pub const BROWSER_ROWS: usize = PickerLayout::BROWSER.visible_rows;
 pub const TABS_TOP: i32 = 8;
 pub const TABS_HEIGHT: i32 = 34;
+/// Mép trái dải tab: chừa chỗ cho biểu tượng TextVN mờ ở đầu bảng (BRAND-1).
+pub const TABS_LEFT: i32 = PAD_X + textvn_win_ui::brand::SIZE + 8;
 pub const GRID_TOP: i32 = TABS_TOP + TABS_HEIGHT + 4;
 /// QA-106 (E150): bỏ khung chi tiết bên phải (rộng 130 px — cắt chữ, tốn chỗ); chú thích mục đang
 /// trỏ/chọn nằm ở MỘT dòng ngang hết bề rộng ngay dưới lưới (glyph lớn + `:shortcode:` + VI · EN).
@@ -126,10 +128,12 @@ impl TrayEmojiState {
     /// Hit-test tọa độ client logic 96 DPI: `Some(Ok(cell_idx))`, `Some(Err(tab_idx))`, hoặc `None`.
     pub fn hit_test(&self, x: i32, y: i32) -> Option<Result<usize, usize>> {
         let (cols, rows, width, _) = self.grid_geometry_pub();
-        if (TABS_TOP..TABS_TOP + TABS_HEIGHT).contains(&y) && (PAD_X..width - PAD_X).contains(&x) {
-            let tab_w = (width - 2 * PAD_X) / CATEGORY_TABS.len() as i32;
+        if (TABS_TOP..TABS_TOP + TABS_HEIGHT).contains(&y)
+            && (TABS_LEFT..width - PAD_X).contains(&x)
+        {
+            let tab_w = (width - PAD_X - TABS_LEFT) / CATEGORY_TABS.len() as i32;
             if tab_w > 0 {
-                let idx = ((x - PAD_X) / tab_w) as usize;
+                let idx = ((x - TABS_LEFT) / tab_w) as usize;
                 if idx < CATEGORY_TABS.len() {
                     return Some(Err(idx));
                 }
@@ -267,6 +271,7 @@ mod win {
     use std::sync::{Mutex, MutexGuard, PoisonError};
     use textvn_session::emoji::WheelRows;
     use textvn_session::emoji_keys::{PanelKey, PanelKeys};
+    use textvn_win_ui::brand;
     use textvn_win_ui::render::{draw_tile, software_dc_target, Tile, TilePool};
     use textvn_win_ui::sys::{
         dpi_at_anchor, lazy_dwm_round_corners, lazy_dwrite_create_factory, window_dpi_safe,
@@ -1079,9 +1084,9 @@ mod win {
             1.0,
             None,
         );
-        let tab_w = (width - 2 * PAD_X) as f32 / CATEGORY_TABS.len() as f32;
+        let tab_w = (width - PAD_X - TABS_LEFT) as f32 / CATEGORY_TABS.len() as f32;
         for (i, &(cat_id, icon)) in CATEGORY_TABS.iter().enumerate() {
-            let x0 = PAD_X as f32 + i as f32 * tab_w;
+            let x0 = TABS_LEFT as f32 + i as f32 * tab_w;
             let tr = D2D_RECT_F {
                 left: x0,
                 top: TABS_TOP as f32,
@@ -1219,6 +1224,13 @@ mod win {
         }
         d2d.rt.BeginDraw();
         draw_grid(d2d, state, &mut tiles, &b);
+        // BRAND-1: biểu tượng TextVN mờ trước dải tab.
+        brand::draw_d2d(
+            &d2d.rt,
+            PAD_X as f32,
+            (TABS_TOP * 2 + TABS_HEIGHT - brand::SIZE) as f32 / 2.0,
+            dpi,
+        );
         let (cols, rows, width, height) = state.grid_geometry_pub();
         // EMO-03: ô đang chọn bằng phím (chỉ tô khi Enter sẽ chèn đúng ô đó).
         if state.nav {
@@ -1532,7 +1544,16 @@ mod tests {
         // Ô hàng 1 cột 0 = chỉ số 10.
         assert_eq!(st.hit_test(PAD_X + 2, GRID_TOP + CELL_H + 2), Some(Ok(10)));
         // Tab: toạ độ trong dải tab ⇒ Some(Err(idx)).
-        assert!(matches!(st.hit_test(PAD_X + 2, TABS_TOP + 2), Some(Err(_))));
+        assert!(matches!(
+            st.hit_test(TABS_LEFT + 2, TABS_TOP + 2),
+            Some(Err(0))
+        ));
+        // BRAND-1: biểu tượng đầu bảng không phải tab; tab cuối vẫn bấm được tới mép phải.
+        assert!(st.hit_test(PAD_X + 2, TABS_TOP + 2).is_none());
+        assert!(matches!(
+            st.hit_test(BROWSER_WIDTH - PAD_X - 4, TABS_TOP + 2),
+            Some(Err(7))
+        ));
         // Nút tài liệu ở footer phải; ngoài footer ⇒ false.
         assert!(st.hit_doc_button(BROWSER_WIDTH - PAD_X - 10, BROWSER_HEIGHT - 4));
         assert!(!st.hit_doc_button(BROWSER_WIDTH - PAD_X - 10, 10));

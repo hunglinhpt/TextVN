@@ -25,6 +25,11 @@
 #include <stddef.h>
 #include <stdint.h>
 
+/* BRAND-1: tên hiện trên danh sách gợi ý của IBus/Fcitx5 (hai bên dùng chung) và màu xám của nó (0xRRGGBB, đọc
+ * được trên cả nền sáng lẫn tối). */
+#define LC_BRAND_NAME "TextVN"
+#define LC_BRAND_RGB 0x808080u
+
 #ifdef __cplusplus
 extern "C" {
 #endif

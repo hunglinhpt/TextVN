@@ -145,6 +145,15 @@ static void clear_assist_ui(TextVNIbusEngine *self) {
     ibus_engine_hide_auxiliary_text(engine);
 }
 
+/* BRAND-1: tên TextVN màu xám ở dòng phụ trên danh sách gợi ý, để biết bảng này của TextVN (bảng do IBus vẽ,
+ * không nhận ảnh; panel không hỗ trợ màu thì hiện chữ thường). */
+static void show_brand(IBusEngine *engine) {
+    IBusText *text = ibus_text_new_from_static_string(LC_BRAND_NAME);
+    ibus_text_append_attribute(text, IBUS_ATTR_TYPE_FOREGROUND, LC_BRAND_RGB, 0,
+                               (gint)ibus_text_get_length(text));
+    ibus_engine_update_auxiliary_text(engine, text, TRUE);
+}
+
 /* P12: ẩn/vẽ Bảng chọn Emoji nhẹ qua IBusLookupTable (chạy mượt X11 + Wayland). */
 static void hide_emoji_ui(TextVNIbusEngine *self) {
     if (!self->emoji.active) return;
@@ -192,7 +201,11 @@ static void render_emoji_ui(TextVNIbusEngine *self) {
 static void hide_preview(TextVNIbusEngine *self) {
     if (!self->preview_showing) return;
     self->preview_showing = FALSE;
-    if (!self->assist_ui_showing) ibus_engine_hide_auxiliary_text((IBusEngine *)self);
+    if (self->assist_ui_showing || self->emoji_inline_showing) {
+        show_brand((IBusEngine *)self); /* dòng phụ trở lại tên TextVN của bảng đang hiện */
+    } else {
+        ibus_engine_hide_auxiliary_text((IBusEngine *)self);
+    }
 }
 
 /* ---- Trạng thái VN/EN ---- */
@@ -633,6 +646,7 @@ static void drive_op_assist_show(void *ctx, const char *items, size_t len, uint3
     }
     self->assist_ui_showing = TRUE;
     self->assist_candidate_count = shown;
+    show_brand(engine);
     ibus_engine_update_lookup_table(engine, self->lookup_table, TRUE);
 }
 
@@ -690,6 +704,7 @@ static void drive_op_emoji_inline_show(void *ctx, const char *items, size_t len,
     }
     if (sel >= shown) sel = shown - 1;
     ibus_lookup_table_set_cursor_pos(self->lookup_table, sel);
+    show_brand(engine);
     ibus_engine_update_lookup_table(engine, self->lookup_table, TRUE);
     self->emoji_inline_showing = TRUE;
 }
