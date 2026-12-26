@@ -169,6 +169,12 @@ fn math1_ast_scripts_matrix_and_converters_pnb() {
         to_latex(&cases).starts_with("\\begin{cases}")
             && to_latex(&cases).ends_with("\\end{cases}")
     );
+    // Review PR #513 vòng 2 (MEDIUM): \vec{a}, \hat{x}, \bar{y} sang Unicode không lặp ký tự gốc.
+    assert_eq!(to_unicode(&parse_latex("\\vec{a}").unwrap()), "a\u{20D7}");
+    assert_eq!(to_unicode(&parse_latex("\\vec{v}").unwrap()), "v\u{20D7}");
+    assert_eq!(to_unicode(&parse_latex("\\hat{x}").unwrap()), "x\u{0302}");
+    assert_eq!(to_unicode(&parse_latex("\\bar{y}").unwrap()), "y\u{0304}");
+    assert_eq!(to_latex(&parse_latex("\\vec{a}").unwrap()), "\\vec{a}");
     // Depth guard: 200 lần lặp \left., \left , \sqrt, \frac không bao giờ tràn stack (kể cả debug build).
     assert!(parse_latex(&format!("{}x", "\\left.".repeat(200))).is_none());
     assert!(parse_latex(&format!("{}x", "\\left ".repeat(200))).is_none());
@@ -196,6 +202,18 @@ fn math1_smart_convert_targets_and_hard_reject_pnb() {
 
     let c = smart_convert("$\\alpha + \\beta$", &code, true).expect("Code LaTeX");
     assert_eq!(c.text, "\\alpha + \\beta");
+    // Review PR #513 vòng 2 (MAJOR): nguồn LaTeX → đích LaTeX giữ nguyên văn (chỉ bỏ dấu $ bọc ngoài).
+    for raw in [
+        "\\left\\{ x^2 \\right\\}",
+        "x^2 \\\\ y^2",
+        "\\sum_{i=1}^{n} x_i",
+        "\\begin{array}{cc} a & b \\\\ c & d \\end{array}",
+    ] {
+        let kept = smart_convert(raw, &code, true).expect("LaTeX passthrough");
+        assert_eq!(kept.text, raw, "nguồn LaTeX sang LaTeX không được làm hỏng");
+    }
+    let stripped = smart_convert("$$\\sum_{i=1}^{n} x_i$$", &code, true).expect("strip $$");
+    assert_eq!(stripped.text, "\\sum_{i=1}^{n} x_i");
 
     let t = smart_convert("\\frac{a}{b}", &typst, false).expect("Typst");
     assert_eq!(t.text, "frac(a, b)");

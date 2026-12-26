@@ -109,12 +109,22 @@ pub fn smart_convert(
                 confidence,
             })
         }
-        crate::app_bridge::AppFormatKind::Latex => Some(SmartPastePayload {
-            text: crate::converter::to_latex(&ast),
-            mathml: None,
-            html: None,
-            confidence,
-        }),
+        crate::app_bridge::AppFormatKind::Latex => {
+            // Nguồn đã là LaTeX → giữ nguyên văn (chỉ bỏ cặp dấu bọc `$...$`/`$$...$$`/`\[...\]`/`\(...\)`)
+            // để không làm hỏng `\left\{...\right\}`, `\\`, `\sum_{i=1}^{n}`, `\begin{array}{cc}`…
+            let inner = crate::ast::strip_math_delimiters(trimmed);
+            let text = if inner.contains('\\') || inner.contains('^') || inner.contains('_') {
+                inner.to_string()
+            } else {
+                crate::converter::to_latex(&ast)
+            };
+            Some(SmartPastePayload {
+                text,
+                mathml: None,
+                html: None,
+                confidence,
+            })
+        }
         crate::app_bridge::AppFormatKind::Typst => Some(SmartPastePayload {
             text: crate::converter::to_typst(&ast),
             mathml: None,

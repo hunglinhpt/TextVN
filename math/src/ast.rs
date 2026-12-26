@@ -324,6 +324,9 @@ impl<'a> LatexParser<'a> {
                 }
             })(),
             "text" | "textrm" | "mbox" | "textbf" => self.parse_raw_braced().map(MathNode::Text),
+            "vec" | "hat" | "bar" | "tilde" | "dot" | "ddot" | "overline" | "underline" => self
+                .parse_braced()
+                .map(|arg| MathNode::Func(cmd, vec![arg])),
             "sum" | "int" | "prod" => {
                 let op = match cmd.as_str() {
                     "sum" => "∑",
@@ -430,7 +433,7 @@ impl<'a> LatexParser<'a> {
 }
 
 /// Gỡ cặp dấu bọc ngoài (`$$...$$`, `$...$`, `\[...\]`, `\(...\)`) nếu có.
-fn strip_math_delimiters(input: &str) -> &str {
+pub fn strip_math_delimiters(input: &str) -> &str {
     let s = input.trim();
     for (open, close) in [("$$", "$$"), ("\\[", "\\]"), ("\\(", "\\)"), ("$", "$")] {
         if s.len() > open.len() + close.len() && s.starts_with(open) && s.ends_with(close) {

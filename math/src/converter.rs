@@ -108,6 +108,29 @@ fn node_to_mathml(node: &MathNode) -> String {
             }
         }
         MathNode::Func(name, args) => {
+            if args.len() == 1 {
+                let inner = node_to_mathml(&args[0]);
+                match name.as_str() {
+                    "vec" => {
+                        return format!("<mover accent=\"true\">{inner}<mo>&#x2192;</mo></mover>")
+                    }
+                    "hat" => return format!("<mover accent=\"true\">{inner}<mo>^</mo></mover>"),
+                    "bar" | "overline" => {
+                        return format!("<mover accent=\"true\">{inner}<mo>&#xAF;</mo></mover>")
+                    }
+                    "tilde" => return format!("<mover accent=\"true\">{inner}<mo>~</mo></mover>"),
+                    "dot" => {
+                        return format!("<mover accent=\"true\">{inner}<mo>&#x2D9;</mo></mover>")
+                    }
+                    "ddot" => {
+                        return format!("<mover accent=\"true\">{inner}<mo>&#xA8;</mo></mover>")
+                    }
+                    "underline" => {
+                        return format!("<munder accentunder=\"true\">{inner}<mo>_</mo></munder>")
+                    }
+                    _ => {}
+                }
+            }
             let args_str: Vec<String> = args.iter().map(node_to_mathml).collect();
             format!(
                 "<mrow><mi>{}</mi><mo>(</mo>{}<mo>)</mo></mrow>",
@@ -392,6 +415,22 @@ pub fn to_unicode(node: &MathNode) -> String {
             }
         }
         MathNode::Func(name, args) => {
+            if args.len() == 1 {
+                let base = to_unicode(&args[0]);
+                let comb = match name.as_str() {
+                    "vec" => Some('\u{20D7}'),
+                    "hat" => Some('\u{0302}'),
+                    "bar" | "overline" => Some('\u{0304}'),
+                    "tilde" => Some('\u{0303}'),
+                    "dot" => Some('\u{0307}'),
+                    "ddot" => Some('\u{0308}'),
+                    "underline" => Some('\u{0332}'),
+                    _ => None,
+                };
+                if let Some(mark) = comb {
+                    return format!("{base}{mark}");
+                }
+            }
             let a: Vec<String> = args.iter().map(to_unicode).collect();
             format!("{}({})", name, a.join(", "))
         }
@@ -526,6 +565,14 @@ pub fn to_latex(node: &MathNode) -> String {
             format!("\\begin{{{env}}} {} \\end{{{env}}}", body.join(" \\\\ "))
         }
         MathNode::Func(name, args) => {
+            if args.len() == 1
+                && matches!(
+                    name.as_str(),
+                    "vec" | "hat" | "bar" | "tilde" | "dot" | "ddot" | "overline" | "underline"
+                )
+            {
+                return format!("\\{name}{{{}}}", to_latex(&args[0]));
+            }
             let a: Vec<String> = args.iter().map(to_latex).collect();
             format!("\\{}({})", name, a.join(", "))
         }
@@ -595,6 +642,19 @@ pub fn to_typst(node: &MathNode) -> String {
             }
         }
         MathNode::Func(name, args) => {
+            if args.len() == 1 {
+                let inner = to_typst(&args[0]);
+                match name.as_str() {
+                    "vec" => return format!("arrow({inner})"),
+                    "hat" => return format!("hat({inner})"),
+                    "bar" | "overline" => return format!("overline({inner})"),
+                    "tilde" => return format!("tilde({inner})"),
+                    "dot" => return format!("dot({inner})"),
+                    "ddot" => return format!("dot.double({inner})"),
+                    "underline" => return format!("underline({inner})"),
+                    _ => {}
+                }
+            }
             let a: Vec<String> = args.iter().map(to_typst).collect();
             format!("{}({})", name, a.join(", "))
         }
