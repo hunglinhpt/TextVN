@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // == GENERATED FILE — KHÔNG SỬA TAY ==
-// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0x23fb5006a1075364) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
+// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0x648480836093c157) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
 // Đổi chữ/cài đặt: sửa nguồn TOML rồi chạy lại `cargo xtask gen-ui`; `cargo xtask check-ui` (CI) fail nếu lệch.
 //! Chữ UI & mô hình cài đặt dùng chung Windows/Linux/macOS (G22) — chỉ NỘI DUNG; vẽ UI vẫn native.
 #![allow(dead_code)]
@@ -246,7 +246,7 @@ pub const HELP_MATH_INTRO_MAC: &str =
     "Math & Science (mặc định TẮT): bật/tắt ở Tùy chọn gõ trong Cài đặt, hoặc menu bar.";
 
 pub const HELP_MATH_BODY: &str =
-    "Khi TẮT: gõ Việt/Anh thường 100% không đổi. Khi BẬT: phím leader (phím dấu nháy ngược, cạnh phím số 1) gõ ký hiệu/công thức (leader rồi a = α, leader rồi / = phân số), lệnh gõ tắt ‘\\can’ ‘\\ps’ ‘\\tp’; trong ‘$...$’ hoặc ‘\\text{...}’ tiếng Việt tự treo. Hotkeys: Ctrl+Alt+M (đổi chế độ xuất), Ctrl+Shift+M (sticky math), Ctrl+Alt+V (Smart Paste công thức), Ctrl+Alt+Space (palette). Chi tiết: nút [Math & Science].";
+    "Khi TẮT: gõ Việt/Anh thường 100% không đổi. Khi BẬT: bấm phím dấu huyền (` cạnh phím số 1) rồi a ra α, bấm rồi / ra phân số, hoặc gõ ‘\\can’ ‘\\ps’ ‘\\tp’; trong ‘$...$’ hoặc ‘\\text{...}’ bộ gõ tạm dừng bỏ dấu tiếng Việt. Phím tắt trên Windows: Ctrl+Shift+M (bật/tắt Math & Science), Ctrl+Alt+M (đổi kiểu xuất). Chi tiết: nút [Math & Science].";
 
 pub const HELP_EMOJI_WIN: &str =
     "Emoji: Ctrl + Alt + E mở bảng chọn emoji (tìm bằng tiếng Việt có/không dấu hoặc tiếng Anh); gõ :smile: thành 😄. Danh sách đầy đủ mọi emoji và shortcode: nút [Emoji].";
@@ -804,7 +804,7 @@ pub const TIP_PREFS_HELP_MAC: &str =
     "Cách gõ Telex/VNI, gõ tắt, phím tắt; mở Thảo luận / Báo lỗi trên GitHub";
 
 pub const TIP_MATH_MAC: &str =
-    "Gõ ký hiệu & công thức khoa học (phím dấu nháy ngược làm leader, lệnh \\can \\ps, Smart Paste). Mặc định TẮT, gõ thường không đổi.";
+    "Gõ ký hiệu & công thức khoa học (phím dấu huyền `, lệnh \\can \\ps \\tp). Mặc định TẮT, gõ thường không đổi.";
 
 pub const MACRO_PROBLEM_MAC: &str = "Chưa thêm được: {msg}.";
 

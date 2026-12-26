@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // == GENERATED FILE — KHÔNG SỬA TAY ==
-// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0x23fb5006a1075364) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
+// Nguồn: data/ui/strings.toml + data/ui/settings_model.toml (digest FNV-1a 64 = 0x648480836093c157) · sinh bằng `cargo xtask gen-ui` (SF-9, P0-6 §5b).
 // Đổi chữ/cài đặt: sửa nguồn TOML rồi chạy lại `cargo xtask gen-ui`; `cargo xtask check-ui` (CI) fail nếu lệch.
 
 /// Chữ UI & mô hình cài đặt dùng chung Windows/Linux/macOS (G22) — chỉ NỘI DUNG; vẽ UI vẫn native.
@@ -246,7 +246,7 @@ enum UiStrings {
 
     static let helpMathIntroMac = "Math & Science (mặc định TẮT): bật/tắt ở Tùy chọn gõ trong Cài đặt, hoặc menu bar."
 
-    static let helpMathBody = "Khi TẮT: gõ Việt/Anh thường 100% không đổi. Khi BẬT: phím leader (phím dấu nháy ngược, cạnh phím số 1) gõ ký hiệu/công thức (leader rồi a = α, leader rồi / = phân số), lệnh gõ tắt ‘\\can’ ‘\\ps’ ‘\\tp’; trong ‘$...$’ hoặc ‘\\text{...}’ tiếng Việt tự treo. Hotkeys: Ctrl+Alt+M (đổi chế độ xuất), Ctrl+Shift+M (sticky math), Ctrl+Alt+V (Smart Paste công thức), Ctrl+Alt+Space (palette). Chi tiết: nút [Math & Science]."
+    static let helpMathBody = "Khi TẮT: gõ Việt/Anh thường 100% không đổi. Khi BẬT: bấm phím dấu huyền (` cạnh phím số 1) rồi a ra α, bấm rồi / ra phân số, hoặc gõ ‘\\can’ ‘\\ps’ ‘\\tp’; trong ‘$...$’ hoặc ‘\\text{...}’ bộ gõ tạm dừng bỏ dấu tiếng Việt. Phím tắt trên Windows: Ctrl+Shift+M (bật/tắt Math & Science), Ctrl+Alt+M (đổi kiểu xuất). Chi tiết: nút [Math & Science]."
 
     static let helpEmojiWin = "Emoji: Ctrl + Alt + E mở bảng chọn emoji (tìm bằng tiếng Việt có/không dấu hoặc tiếng Anh); gõ :smile: thành 😄. Danh sách đầy đủ mọi emoji và shortcode: nút [Emoji]."
 
@@ -730,7 +730,7 @@ enum UiStrings {
 
     static let tipPrefsHelpMac = "Cách gõ Telex/VNI, gõ tắt, phím tắt; mở Thảo luận / Báo lỗi trên GitHub"
 
-    static let tipMathMac = "Gõ ký hiệu & công thức khoa học (phím dấu nháy ngược làm leader, lệnh \\can \\ps, Smart Paste). Mặc định TẮT, gõ thường không đổi."
+    static let tipMathMac = "Gõ ký hiệu & công thức khoa học (phím dấu huyền `, lệnh \\can \\ps \\tp). Mặc định TẮT, gõ thường không đổi."
 
     static let macroProblemMac = "Chưa thêm được: {msg}."
 
