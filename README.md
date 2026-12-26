@@ -19,10 +19,11 @@ học lại.
 |---|---|
 | Gửi email rồi mới thấy sai chính tả | Bạn vừa ngừng gõ, TextVN đã nhắc `bổ xung` → `bổ sung`. Nhấn **Ctrl + Space** (macOS: **Option + Space**) là sửa ngay những lỗi chắc chắn trong câu. |
 | Gõ xong cả câu mới biết quên bật tiếng Việt | Bôi đen `tooi ddi hocj`, nhấn **Ctrl + Shift + F9**, được `tôi đi học`. Không phải gõ lại. |
-| Ngày nào cũng gõ lại những câu giống nhau | Gõ `Kính gửi`, nhấn **Tab**, được `Kính gửi quý khách hàng`. TextVN học dần câu bạn hay viết. Tính năng này bật trong Bảng điều khiển. |
+| Ngày nào cũng gõ lại những câu giống nhau | Có sẵn hơn 10.000 câu và cụm từ tiếng Việt, tiếng Anh. Gõ `Kính gửi`, nhấn **Tab**, được `Kính gửi quý khách hàng`. TextVN còn học dần câu bạn hay viết. Tính năng này bật trong Bảng điều khiển. |
 | Phải viết số tiền bằng chữ | Gõ `=15000000bc`, nhấn **Tab**, được `Mười lăm triệu đồng chẵn`. |
 | Gõ nhanh trong Chrome, Excel thì mất chữ, lặp chữ | TextVN là bộ gõ chuẩn của hệ điều hành, không xoá chữ cũ bằng phím giả rồi gõ lại. |
-| Muốn thêm biểu tượng cảm xúc (emoji) như trên điện thoại | Gõ `:tim` để chọn ❤️, `:cuoi` để chọn 😄, ngay chỗ đang viết. |
+| Muốn thêm biểu tượng cảm xúc (emoji) như trên điện thoại | Có 1.477 biểu tượng. Gõ `:tim` để chọn ❤️, `:cuoi` để chọn 😄, ngay chỗ đang viết. |
+| Viết công thức toán, lý, hoá phải tìm từng ký hiệu | Gõ `\h2so4` ra `H₂SO₄`, `\tichphan` ra `∫`, `\vocuc` ra `∞` (nhấn dấu cách sau tên), ngay trong ứng dụng đang dùng. Tính năng này bật trong Bảng điều khiển. |
 
 Mọi thứ chạy ngay trên máy bạn. TextVN không kết nối mạng và không gửi chữ bạn gõ đi đâu.
 
@@ -164,6 +165,17 @@ sẽ chèn gì. TextVN học dần những cụm bạn hay viết, và chỉ lư
 
 <p><img src="docs/images/goi-y-chu-mo.png" width="733" alt="Gõ phát, chữ mờ triển hiện sau con trỏ; nhấn Tab để nhận"></p>
 
+**Lời văn cho từng công việc.** TextVN có sẵn hơn 10.000 câu và cụm từ, gồm lời văn của nhiều nghề:
+
+| Công việc | Bạn gõ rồi nhấn Tab | Kết quả |
+|---|---|---|
+| Kế toán | `Hóa đơn` | `Hóa đơn điện tử` |
+| Nhân sự | `Nghỉ phép` | `Nghỉ phép từ ngày` |
+| Bán hàng | `Đơn hàng` | `Đơn hàng sẽ được giao` |
+| Chăm sóc khách hàng | `Quý khách vui lòng` | `Quý khách vui lòng chờ trong ít phút` |
+| Giáo viên | `Bài tập` | `Bài tập về nhà` |
+| Email tiếng Anh | `looking forward to` | `looking forward to hearing from you` |
+
 Tính năng này mặc định tắt để phím Tab hoạt động như cũ. Bật ở Bảng điều khiển → **Gợi ý hoàn tất từ (Tab /
 Ctrl+Space)**.
 
@@ -224,11 +236,17 @@ VNI, gõ tắt và chuyển mã đều quen thuộc. Khác biệt chính:
 
 | | TextVN | UniKey, EVKey, OpenKey trên Windows |
 |---|---|---|
-| Soát lỗi | Xem cả câu, tiếng Việt lẫn tiếng Anh, và đưa ra cách sửa | UniKey kiểm tra từng từ có đúng vần không để quyết định bỏ dấu |
-| Viết nhanh | Gõ tắt, cộng thêm gợi ý cả cụm từ theo cách bạn viết | Gõ tắt do bạn tự đặt |
+| Soát lỗi | Xem cả câu, tiếng Việt lẫn tiếng Anh, và đưa ra cách sửa | UniKey kiểm tra từng từ có đúng vần không; OpenKey có mục bật kiểm tra chính tả, ngữ pháp |
+| Gõ tắt | Có | Có |
+| Gợi ý câu, cụm từ có sẵn | Hơn 10.000 câu và cụm từ Việt, Anh | Không thấy giới thiệu |
+| Biểu tượng cảm xúc (emoji) | 1.477 biểu tượng, tìm bằng tiếng Việt | Không thấy giới thiệu |
+| Công thức toán, lý, hoá | Có | Không thấy giới thiệu |
 | Cách nhận phím | Là bộ gõ chuẩn của hệ điều hành, chọn bằng `Win + Space` | Theo dõi bàn phím toàn hệ thống, xoá chữ cũ bằng phím Backspace giả rồi gõ lại |
 | Khi gõ nhanh trong Chrome, Excel | Không có phím Backspace giả chen vào văn bản | Đôi khi mất chữ hoặc lặp chữ |
 | Hệ điều hành | Windows, macOS, Linux, cùng một bộ tuỳ chọn | Chủ yếu Windows; EVKey và OpenKey có bản macOS |
+
+Cột bên phải dựa trên tài liệu giới thiệu công khai của từng bộ gõ, xem ngày 27/12/2026. Riêng EVKey, tác giả đã
+[báo ngừng phát triển](https://phongvu.vn/cong-nghe/bo-go-tieng-viet-evkey-ngung-phat-trien/) từ tháng 3/2025.
 
 Có một ngoại lệ. Trên máy Windows mà bạn không có quyền quản trị, Windows không cho dùng bộ gõ chuẩn. Khi đó bản
 x64 tải từ GitHub tự chuyển sang **chế độ tương thích**, nhận phím theo cách giống UniKey để bạn vẫn gõ được.
@@ -324,10 +342,11 @@ nothing to relearn.
 |---|---|
 | You spot the typo after sending the email | As soon as you pause, TextVN points out `bổ xung` → `bổ sung`. Press **Ctrl + Space** (macOS: **Option + Space**) to fix the clear-cut mistakes in the sentence at once. |
 | You typed a whole sentence with Vietnamese turned off | Select `tooi ddi hocj`, press **Ctrl + Shift + F9** and get `tôi đi học`. No retyping. |
-| You type the same sentences every day | Type `Kính gửi`, press **Tab** and get `Kính gửi quý khách hàng`. TextVN gradually learns the sentences you use. Turn this feature on in the Control Panel. |
+| You type the same sentences every day | TextVN comes with more than 10,000 sentences and phrases in Vietnamese and English. Type `Kính gửi`, press **Tab** and get `Kính gửi quý khách hàng`. It also gradually learns the sentences you use. Turn this feature on in the Control Panel. |
 | You have to write an amount in words | Type `=15000000bc`, press **Tab** and get `Mười lăm triệu đồng chẵn`. |
 | Letters get lost or doubled when you type fast in Chrome or Excel | TextVN is a standard input method of the operating system. It does not erase letters with fake keys and type them again. |
-| You want emoji, as on your phone | Type `:tim` to pick ❤️ or `:cuoi` to pick 😄, right where you are writing. |
+| You want emoji, as on your phone | There are 1,477 of them. Type `:tim` to pick ❤️ or `:cuoi` to pick 😄, right where you are writing. |
+| You have to hunt for every symbol in a math, physics or chemistry formula | Type `\h2so4` for `H₂SO₄`, `\tichphan` (integral) for `∫` or `\vocuc` (infinity) for `∞`, then press Space, right in the app you are using. Turn this feature on in the Control Panel. |
 
 Everything runs on your own computer. TextVN does not connect to the network and never sends what you type anywhere.
 
@@ -467,6 +486,17 @@ you know what Tab will insert. TextVN gradually learns the phrases you write oft
 
 <p><img src="docs/images/goi-y-chu-mo.png" width="733" alt="Typing phát shows a faded triển after the cursor; Tab accepts it"></p>
 
+**Wording for your job.** TextVN comes with more than 10,000 sentences and phrases, including the wording of many jobs:
+
+| Job | Type, then press Tab | Result |
+|---|---|---|
+| Accounting | `Hóa đơn` (invoice) | `Hóa đơn điện tử` |
+| Human resources | `Nghỉ phép` (leave) | `Nghỉ phép từ ngày` |
+| Sales | `Đơn hàng` (order) | `Đơn hàng sẽ được giao` |
+| Customer support | `Quý khách vui lòng` (please) | `Quý khách vui lòng chờ trong ít phút` |
+| Teaching | `Bài tập` (exercise) | `Bài tập về nhà` |
+| English email | `looking forward to` | `looking forward to hearing from you` |
+
 This is off by default so that Tab keeps working as before. Turn it on in the Control Panel → **Gợi ý hoàn tất từ (Tab /
 Ctrl+Space)** (Word suggestions).
 
@@ -527,11 +557,17 @@ Telex and VNI typing, text shortcuts and encoding conversion all work in familia
 
 | | TextVN | UniKey, EVKey, OpenKey on Windows |
 |---|---|---|
-| Checking | Looks at the whole sentence, in Vietnamese and English, and offers corrections | UniKey checks whether each word is a valid syllable to decide on accents |
-| Typing faster | Text shortcuts, plus phrase suggestions based on how you write | Text shortcuts you set up yourself |
+| Checking | Looks at the whole sentence, in Vietnamese and English, and offers corrections | UniKey checks whether each word is a valid syllable; OpenKey has a switch for spelling and grammar checks |
+| Text shortcuts | Yes | Yes |
+| Built-in sentence and phrase suggestions | More than 10,000 in Vietnamese and English | Not mentioned |
+| Emoji | 1,477, searchable in Vietnamese | Not mentioned |
+| Math, physics and chemistry formulas | Yes | Not mentioned |
 | How keys are received | A standard input method of the operating system, picked with `Win + Space` | Watches the keyboard system-wide, erases old letters with fake Backspace keys and types again |
 | Typing fast in Chrome or Excel | No fake Backspace keys get into your text | Letters are sometimes lost or doubled |
 | Operating systems | Windows, macOS and Linux with the same options | Mostly Windows; EVKey and OpenKey have macOS versions |
+
+The right-hand column is based on the public documentation of each input method, read on 27 December 2026. EVKey's author
+[announced the end of its development](https://phongvu.vn/cong-nghe/bo-go-tieng-viet-evkey-ngung-phat-trien/) in March 2025.
 
 There is one exception. On a Windows PC where you have no administrator rights, Windows does not allow a standard input
 method. The x64 version from GitHub then switches to **compatibility mode**, which receives keys much like UniKey does,

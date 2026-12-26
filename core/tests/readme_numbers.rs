@@ -118,3 +118,34 @@ fn readme_has_no_stale_dictionary_claims() {
         );
     }
 }
+
+/// README ghi "hơn 10.000 câu và cụm từ": đếm câu khác nhau, bỏ câu chỉ là phần đầu của câu dài hơn
+/// (dữ liệu cắt mỗi câu ở nhiều chỗ, đếm số dòng sẽ ra gấp ba).
+#[test]
+fn readme_hon_10_000_cau() {
+    let mut all = std::collections::BTreeSet::new();
+    for file in ["vn_phrases.tsv", "en_phrases.tsv", "en_office_phrases.tsv"] {
+        let text = std::fs::read_to_string(root().join("data").join(file)).unwrap();
+        for l in text
+            .lines()
+            .filter(|l| !l.trim().is_empty() && !l.starts_with('#'))
+        {
+            let mut cols = l.split('\t');
+            let (a, b) = (cols.next().unwrap(), cols.next().unwrap());
+            all.insert(format!("{} {}", a.trim(), b.trim()).to_lowercase());
+        }
+    }
+    let list: Vec<_> = all.iter().collect();
+    let full = list
+        .iter()
+        .enumerate()
+        .filter(|(i, s)| {
+            list.get(i + 1)
+                .is_none_or(|n| !n.starts_with(&format!("{s} ")))
+        })
+        .count();
+    let readme = std::fs::read_to_string(root().join("README.md")).unwrap();
+    assert!(readme.contains("hơn 10.000 câu và cụm từ"));
+    assert!(readme.contains("more than 10,000 sentences and phrases"));
+    assert!(full > 10_000, "chỉ còn {full} câu khác nhau");
+}
