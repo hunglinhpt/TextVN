@@ -579,6 +579,7 @@ function Write-E262LayoutDiag([string]$Stage) {
         'HKCU:\Software\Microsoft\CTF\SortOrder\AssemblyItem\0x0000042a',
         'HKCU:\Keyboard Layout\Preload',
         'HKCU:\Keyboard Layout\Substitutes',
+        'HKCU:\Control Panel\International\User Profile\vi',
         'HKLM:\SOFTWARE\Microsoft\CTF\TIP\{6F2B9C31-8E47-4D2A-9C84-1D5A3E70F9B8}\LanguageProfile\0x0000042a\{C4A91F52-77B3-4E19-8A6D-2F8C0B6E5A13}',
         'HKCU:\Software\Microsoft\CTF\TIP\{6F2B9C31-8E47-4D2A-9C84-1D5A3E70F9B8}\LanguageProfile\0x0000042a\{C4A91F52-77B3-4E19-8A6D-2F8C0B6E5A13}'
     )) {

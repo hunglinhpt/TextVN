@@ -190,7 +190,7 @@
 | E260 | project-common-errors | `test:adapters/windows-tsf/src/compose.rs::e260_chu_tho_phai_khop_nguyen_dong_pnb` · `gate:installer/windows/tests/test-typing.ps1` |
 | E261 | project-common-errors | `gate:installer/windows/tests/test-typing.ps1` |
 | E257 | project-common-errors | `test:adapters/windows-tsf/src/edit_session.rs::e257_delete_before_strategy_covers_tsf_cuas_and_chromium_pnb` · `test:adapters/windows-tsf/src/edit_session.rs::e257_money_shorthand_default_config_tab_plan_pnb` · `test:adapters/windows-tsf/src/cuas.rs::e257_run_direct_two_phase_chromium_peek_and_cancel_pnb` · `gate:installer/windows/tests/test-typing.ps1` |
-| E262 | project-common-errors | `test:cli/src/register.rs::e262_vi_profile_substitute_layout_us_pnb` · `gate:installer/windows/tests/test-typing.ps1` |
+| E262 | project-common-errors | `test:cli/src/register.rs::e262_vi_profile_substitute_layout_us_pnb` · `test:cli/src/register.rs::e262_stale_vn_keyboard_cleanup_pnb` · `gate:installer/windows/tests/test-installer.ps1` · `gate:installer/windows/tests/test-typing.ps1` |
 | E26 | project-common-errors | `test:adapters/windows-tsf/src/assist.rs::a2_lap_tu_xoa_dung_lan_lap` · `test:session/tests/plan_fix_pnb.rs::e26_nhieu_loi_objective_sua_het_mot_lan` |
 | E27 | project-common-errors | `gate:tools/win/e2e-assist-p6.ps1` |
 | E28 | project-common-errors | `test:core/src/method/viqr.rs::freeze_marker_lap` |

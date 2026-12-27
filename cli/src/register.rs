@@ -98,6 +98,70 @@ pub fn substitute_layout_str_is_us(raw: &str) -> bool {
         && u32::from_str_radix(hex, 16).is_ok_and(|v| (v & 0xFFFF) == u32::from(LANGID_EN))
 }
 
+/// E262 (#533): KLID bàn phím tiếng Việt cổ của Windows (`KBDVNTC.DLL`, hàng số ra `ăâêồđ`).
+#[cfg_attr(not(windows), allow(dead_code))]
+pub const KLID_VN: &str = "0000042a";
+/// E262 (#533): value bàn phím tiếng Việt cổ trong `User Profile\<tag>`.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub const VN_KEYBOARD_PROFILE_VALUE: &str = "042A:0000042A";
+/// E262 (#533): `HKL` của bàn phím tiếng Việt cổ đang nạp trong phiên.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub const HKL_VN: usize = 0x042A_042A;
+
+/// E262 (#533): mục `Preload` (KLID) trỏ tới bàn phím tiếng Việt cổ sau khi áp `Substitutes`.
+#[cfg_attr(not(windows), allow(dead_code))]
+#[must_use]
+pub fn preload_resolves_to_vn(klid: &str, substitutes: &[(String, String)]) -> bool {
+    let klid = klid.trim();
+    substitutes
+        .iter()
+        .find(|(from, _)| from.trim().eq_ignore_ascii_case(klid))
+        .map_or(klid, |(_, to)| to.trim())
+        .eq_ignore_ascii_case(KLID_VN)
+}
+
+/// E262 (#533): tách `Preload` thành (mục giữ lại, mục sót cần bỏ). Mục sót là KLID ảo
+/// `dNNN042a` mà `Substitutes` trỏ về `0000042a`: Windows tạo ra khi tự gắn bàn phím tiếng Việt
+/// lúc bàn phím cuối của `vi` bị gỡ. KLID thật `0000042a` không đụng tới. Không bao giờ để
+/// `Preload` rỗng: nếu bỏ hết thì giữ nguyên.
+#[cfg_attr(not(windows), allow(dead_code))]
+#[must_use]
+pub fn split_stale_vn_preload(
+    preload: &[String],
+    substitutes: &[(String, String)],
+) -> (Vec<String>, Vec<String>) {
+    let (stale, kept): (Vec<String>, Vec<String>) = preload.iter().cloned().partition(|klid| {
+        let k = klid.trim().to_ascii_lowercase();
+        k.len() == 8
+            && k.starts_with('d')
+            && k.ends_with("042a")
+            && preload_resolves_to_vn(&k, substitutes)
+    });
+    if kept.is_empty() {
+        (preload.to_vec(), Vec::new())
+    } else {
+        (kept, stale)
+    }
+}
+
+/// E262 (#533): bàn phím tiếng Việt cổ là lựa chọn của người dùng khi `vi` đã có trong danh sách
+/// ngôn ngữ TRƯỚC lần đăng ký này và danh sách ngôn ngữ đang liệt kê bàn phím đó.
+#[cfg_attr(not(windows), allow(dead_code))]
+#[must_use]
+pub const fn vn_keyboard_is_user_choice(vi_listed_before: bool, keyboard_listed_now: bool) -> bool {
+    vi_listed_before && keyboard_listed_now
+}
+
+/// E262 (#533): danh sách `Languages` có tiếng Việt (`vi`, `vi-VN`) không.
+#[cfg_attr(not(windows), allow(dead_code))]
+#[must_use]
+pub fn languages_have_vietnamese(languages: &[String]) -> bool {
+    languages.iter().any(|l| {
+        let l = l.trim().to_ascii_lowercase();
+        l == "vi" || l.starts_with("vi-")
+    })
+}
+
 // ─── Helpers (cross-platform phần text) ──────────────────────────────────────────────────────────
 
 /// `HKCU\Software\Classes\CLSID\{CLSID}` — registry key đăng ký COM per-user.
@@ -679,7 +743,9 @@ mod win_impl {
         GetProcAddress, LoadLibraryExW, LOAD_LIBRARY_SEARCH_SYSTEM32,
     };
     use windows::Win32::System::Registry::*;
-    use windows::Win32::UI::Input::KeyboardAndMouse::HKL;
+    use windows::Win32::UI::Input::KeyboardAndMouse::{
+        GetKeyboardLayoutList, UnloadKeyboardLayout, HKL,
+    };
     use windows::Win32::UI::TextServices::*;
 
     // Freeze GUIDs — khớp adapters/windows-tsf/src/guids.rs
@@ -1465,6 +1531,142 @@ mod win_impl {
             say(&format!(
                 "  E262 Assemblies 042a KeyboardLayout synced -> 0x{HKL_US_ON_VI:08X}"
             ));
+            broadcast_international();
+        }
+    }
+
+    /// Value REG_SZ của một key HKCU, theo thứ tự liệt kê của registry.
+    fn user_string_values(path: &str) -> Vec<(String, String)> {
+        reg_value_names(HKEY_CURRENT_USER, path)
+            .into_iter()
+            .filter_map(|name| {
+                let data = reg_read_named(HKEY_CURRENT_USER, path, &name)?;
+                Some((name, data))
+            })
+            .collect()
+    }
+
+    /// `HKL` đang nạp trong phiên.
+    fn session_keyboard_layouts() -> Vec<HKL> {
+        // SAFETY: gọi lần đầu chỉ hỏi số phần tử, lần hai buffer đúng kích thước đó.
+        unsafe {
+            let count = GetKeyboardLayoutList(None).max(0) as usize;
+            let mut list = vec![HKL::default(); count];
+            let got = GetKeyboardLayoutList(Some(&mut list)).max(0) as usize;
+            list.truncate(got);
+            list
+        }
+    }
+
+    /// E262 (#533): dọn bàn phím tiếng Việt cổ (`042A:0000042A`) mà Windows tự gắn khi `vi` mất bàn
+    /// phím cuối và để sót lại (`Preload` có `dNNN042a`). Còn sót thì Windows ghép TextVN `vi-VN`
+    /// với `HKL 0x042A042A` dù profile đã có bố cục thay thế US, hàng số ra `ăâêồđ₫`.
+    /// Bàn phím người dùng tự chọn được giữ nguyên. Best-effort: không làm hỏng đăng ký/gỡ.
+    ///
+    /// `use_input_dll`: gọi `InstallLayoutOrTip(UNINSTALL)`; chỉ dùng khi đăng ký, vì lúc gỡ
+    /// `vi` có thể vừa bị bỏ khỏi danh sách và API có thể gắn lại.
+    fn remove_stale_vn_keyboard(vi_listed_before: bool, use_input_dll: bool) {
+        const PRELOAD_KEY: &str = r"Keyboard Layout\Preload";
+        const SUBSTITUTES_KEY: &str = r"Keyboard Layout\Substitutes";
+
+        // Không đọc được danh sách ngôn ngữ thì không biết người dùng chọn gì: không đụng.
+        let Some(languages) = user_languages() else {
+            return;
+        };
+        let profile_keys: Vec<String> = languages
+            .iter()
+            .filter(|tag| languages_have_vietnamese(std::slice::from_ref(*tag)))
+            .map(|tag| format!("{USER_PROFILE_KEY}\\{}", tag.trim()))
+            .collect();
+        let listed_in: Vec<&String> = profile_keys
+            .iter()
+            .filter(|key| {
+                reg_value_names(HKEY_CURRENT_USER, key)
+                    .iter()
+                    .any(|n| n.eq_ignore_ascii_case(VN_KEYBOARD_PROFILE_VALUE))
+            })
+            .collect();
+        if vn_keyboard_is_user_choice(vi_listed_before, !listed_in.is_empty()) {
+            say("  WARN: E262 bàn phím tiếng Việt của Windows (042A:0000042A) nằm trong danh sách của người dùng → giữ; hàng phím số có thể ra ăâêồđ, bỏ bàn phím đó trong Settings › Language nếu gặp");
+            return;
+        }
+
+        let read_preload = || {
+            let mut entries: Vec<(u32, String)> = user_string_values(PRELOAD_KEY)
+                .into_iter()
+                .filter_map(|(name, klid)| Some((name.trim().parse().ok()?, klid)))
+                .collect();
+            entries.sort_by_key(|(index, _)| *index);
+            entries
+        };
+        let klids = |entries: &[(u32, String)]| -> Vec<String> {
+            entries.iter().map(|(_, klid)| klid.clone()).collect()
+        };
+        let (_, stale) = split_stale_vn_preload(
+            &klids(&read_preload()),
+            &user_string_values(SUBSTITUTES_KEY),
+        );
+        let mut changed = false;
+        if use_input_dll && (!stale.is_empty() || !listed_in.is_empty()) {
+            changed |= call_layout_or_tip_spec(
+                "0x042A:0x0000042A",
+                ILOT_UNINSTALL,
+                "UNINSTALL (E262 bàn phím sót)",
+            );
+        }
+        for key in listed_in {
+            changed |= delete_reg_value(HKEY_CURRENT_USER, key, VN_KEYBOARD_PROFILE_VALUE);
+        }
+
+        // Đọc lại: API ở trên có thể đã tự sửa Preload/Substitutes.
+        let entries = read_preload();
+        let substitutes = user_string_values(SUBSTITUTES_KEY);
+        let (kept, stale) = split_stale_vn_preload(&klids(&entries), &substitutes);
+        if !stale.is_empty() {
+            // Ghi danh sách mới 1..n trước, xoá số thừa sau: dừng giữa chừng không mất bàn phím nào.
+            let written = kept.iter().zip(1u32..).all(|(klid, index)| {
+                set_reg_value(
+                    HKEY_CURRENT_USER,
+                    PRELOAD_KEY,
+                    Some(&index.to_string()),
+                    RegValue::Sz(klid),
+                )
+            });
+            if written {
+                for (index, _) in entries.iter().filter(|(i, _)| *i as usize > kept.len()) {
+                    let _ = delete_reg_value(HKEY_CURRENT_USER, PRELOAD_KEY, &index.to_string());
+                }
+                for klid in &stale {
+                    let _ = delete_reg_value(HKEY_CURRENT_USER, SUBSTITUTES_KEY, klid);
+                }
+                changed = true;
+            }
+            say(&format!(
+                "  E262 Preload: bỏ {stale:?}, giữ {kept:?} → {}",
+                if written { "OK" } else { "FAIL" }
+            ));
+        }
+
+        // HKL đã nạp vẫn sống tới khi đăng xuất; chỉ gỡ khi Preload không còn mục nào dùng nó.
+        let still_used = klids(&read_preload())
+            .iter()
+            .any(|klid| preload_resolves_to_vn(klid, &substitutes));
+        if !still_used {
+            for hkl in session_keyboard_layouts() {
+                if hkl.0 as usize == HKL_VN {
+                    // SAFETY: HKL do GetKeyboardLayoutList trả về.
+                    let res = unsafe { UnloadKeyboardLayout(hkl) };
+                    let gone = !session_keyboard_layouts()
+                        .iter()
+                        .any(|h| h.0 as usize == HKL_VN);
+                    say(&format!(
+                        "  E262 UnloadKeyboardLayout(0x{HKL_VN:08X}) → {res:?}, đã rời phiên: {gone}"
+                    ));
+                    changed = true;
+                }
+            }
+        }
+        if changed {
             broadcast_international();
         }
     }
@@ -2479,6 +2681,11 @@ mod win_impl {
         }
         if !no_taskbar {
             sync_vi_substitute_layout_for_user();
+            // Không chụp được danh sách trước khi đăng ký → coi như người dùng đã có tiếng Việt.
+            let vi_before = languages_before
+                .as_deref()
+                .is_none_or(languages_have_vietnamese);
+            remove_stale_vn_keyboard(vi_before, true);
         }
 
         // Bước 4: kích hoạt ngay cho session. Tiến trình không có ngữ cảnh nhập
@@ -2684,6 +2891,9 @@ mod win_impl {
         }
         remove_modern_language_list();
         remove_added_languages(&added_languages);
+        // E262: Windows vừa tự gắn bàn phím tiếng Việt cổ khi `vi` mất TextVN; sót lại thì lần cài
+        // sau gõ số ra ăâêồđ. `vi` còn trong danh sách nghĩa là ngôn ngữ của người dùng.
+        remove_stale_vn_keyboard(true, false);
         let mut deleted = delete_tree(HKEY_CURRENT_USER, &ctf_tip_key())
             & delete_tree(HKEY_CURRENT_USER, &clsid_key());
         if scope == Scope::Machine {
@@ -3588,6 +3798,67 @@ mod tests {
             Some("{C2CB2CF0-AF47-413E-9780-8BC3A3C16068}"),
             Some(0x042A_042A)
         ));
+    }
+
+    #[test]
+    fn e262_stale_vn_keyboard_cleanup_pnb() {
+        let v = |list: &[&str]| list.iter().map(|s| (*s).to_string()).collect::<Vec<_>>();
+        let subs = |list: &[(&str, &str)]| {
+            list.iter()
+                .map(|(a, b)| ((*a).to_string(), (*b).to_string()))
+                .collect::<Vec<_>>()
+        };
+        // P: đúng trạng thái đo được trên CI (Kịch bản 1, 4 lượt đỏ) → bỏ mục d001042a.
+        let ci = subs(&[("0000042a", "00000409"), ("d001042a", "0000042a")]);
+        assert_eq!(
+            split_stale_vn_preload(&v(&["00000409", "0000042a", "d001042a"]), &ci),
+            (v(&["00000409", "0000042a"]), v(&["d001042a"]))
+        );
+        assert!(preload_resolves_to_vn("d001042a", &ci));
+        assert!(!preload_resolves_to_vn("0000042a", &ci));
+        assert!(preload_resolves_to_vn("0000042A", &[]));
+        // P: mục sót nằm giữa → thứ tự các mục còn lại giữ nguyên; chữ hoa vẫn nhận.
+        assert_eq!(
+            split_stale_vn_preload(
+                &v(&["00000409", "D001042A", "00000411"]),
+                &subs(&[("d001042a", "0000042A")])
+            ),
+            (v(&["00000409", "00000411"]), v(&["D001042A"]))
+        );
+        // N: trạng thái lành, bàn phím thật của người dùng, KLID ảo trỏ bố cục khác → không bỏ gì.
+        for (preload, s) in [
+            (
+                v(&["00000409", "0000042a"]),
+                subs(&[("0000042a", "00000409")]),
+            ),
+            (v(&["00000409", "0000042a"]), subs(&[])),
+            (
+                v(&["00000409", "d001042a"]),
+                subs(&[("d001042a", "00000409")]),
+            ),
+            (
+                v(&["00000409", "d0010409"]),
+                subs(&[("d0010409", "0000042a")]),
+            ),
+            (v(&["00000409", "d001042a"]), subs(&[])),
+        ] {
+            assert_eq!(split_stale_vn_preload(&preload, &s), (preload, Vec::new()));
+        }
+        // B: không bao giờ để Preload rỗng; danh sách rỗng giữ rỗng.
+        assert_eq!(
+            split_stale_vn_preload(&v(&["d001042a"]), &ci),
+            (v(&["d001042a"]), Vec::new())
+        );
+        assert_eq!(split_stale_vn_preload(&[], &ci), (Vec::new(), Vec::new()));
+        // Chỉ giữ bàn phím khi người dùng đã có tiếng Việt trước đó VÀ đang liệt kê nó.
+        assert!(vn_keyboard_is_user_choice(true, true));
+        assert!(!vn_keyboard_is_user_choice(true, false));
+        assert!(!vn_keyboard_is_user_choice(false, true));
+        assert!(!vn_keyboard_is_user_choice(false, false));
+        assert!(languages_have_vietnamese(&v(&["en-US", "vi"])));
+        assert!(languages_have_vietnamese(&v(&["VI-VN"])));
+        assert!(!languages_have_vietnamese(&v(&["en-US", "vii", "ve"])));
+        assert!(!languages_have_vietnamese(&[]));
     }
 
     /// R2-115: lệnh RunOnce dọn file khoá ≤ 260 ký tự (R2-94); rmdir không `/s`.
