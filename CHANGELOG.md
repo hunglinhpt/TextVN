@@ -23,7 +23,7 @@ releases 0.2.96 and older keep their original technical format.*
 
 ## [0.2.130] — 2026-12-27
 
-Windows: gõ tiếp ngay sau Enter trong ô chat của Chrome, Edge lúc trình duyệt đang chậm thì chữ không còn bị đảo thứ tự, và Firefox không còn thỉnh thoảng gửi thêm một tin rỗng. Linux: đổi bộ gõ ngay sau Enter không làm mất chữ vừa gõ (Fcitx5). Math & Science: mẫu công thức dài hiện đủ, phím tắt chạy cả trên macOS và Linux.
+Windows: phím số luôn ra số, kể cả khi TextVN nằm trong nhóm Tiếng Việt của Windows; gõ tiếp ngay sau Enter trong ô chat của Chrome, Edge lúc trình duyệt đang chậm thì chữ không còn bị đảo thứ tự, và Firefox không còn thỉnh thoảng gửi thêm một tin rỗng. Linux: đổi bộ gõ ngay sau Enter không làm mất chữ vừa gõ (Fcitx5). Math & Science: mẫu công thức dài hiện đủ, phím tắt chạy cả trên macOS và Linux.
 
 ### Thay đổi
 
@@ -31,6 +31,8 @@ Windows: gõ tiếp ngay sau Enter trong ô chat của Chrome, Edge lúc trình 
 
 ### Sửa lỗi
 
+- Windows: chọn TextVN trong nhóm **Tiếng Việt** của Windows mà gõ số ra chữ `ă â ê ô đ ₫` thì nay ra đúng `0` đến `9` và dấu `=`. Bản giải nén đã đăng ký cho cả máy từ 0.2.129 trở về trước cần chạy lại `textvn-cli register --scope machine` một lần. (E262, #533)
+- Windows: gõ `=15000000bc` rồi Tab nay ra `Mười lăm triệu đồng chẵn` cả trong Notepad++, Chrome, Edge, VS Code và các ứng dụng tương tự. (E257, #520)
 - Windows: gõ tiếp ngay sau Enter trong ô chat của Chrome, Edge lúc trình duyệt đang chậm thì chữ giữ đúng thứ tự. Trước đây `đi học` có lúc gửi thành `di Dhocj`. (E260, #527)
 - Windows: Enter ngay sau chữ cuối trong Firefox không còn thỉnh thoảng xuống hai dòng hoặc gửi thêm một tin rỗng. (E234)
 - Windows: gõ rất nhanh sau Enter thì `?`, `!`, `(` và Shift + Enter không còn bị mất phần Shift. Tệp cài đặt chưa đọc được lúc đầu sẽ được đọc lại, kể cả khi TextVN ở khay chưa chạy. (E254, #506)
@@ -44,7 +46,7 @@ Chất lượng: tiết kiệm 12,5 % số phím, 40,1 % chữ mờ đúng, Tr�
 
 **English**
 
-Windows: when you keep typing right after Enter in a Chrome or Edge chat box while the browser is slow, the letters no longer get scrambled, and Firefox no longer occasionally sends an extra empty message. Linux: switching input methods right after Enter no longer loses what you typed (Fcitx5). Math & Science: long formula templates appear in full, and the shortcuts work on macOS and Linux too.
+Windows: number keys always type numbers, even when TextVN sits under Vietnamese in Windows; when you keep typing right after Enter in a Chrome or Edge chat box while the browser is slow, the letters no longer get scrambled, and Firefox no longer occasionally sends an extra empty message. Linux: switching input methods right after Enter no longer loses what you typed (Fcitx5). Math & Science: long formula templates appear in full, and the shortcuts work on macOS and Linux too.
 
 ### Changed
 
@@ -52,6 +54,8 @@ Windows: when you keep typing right after Enter in a Chrome or Edge chat box whi
 
 ### Fixed
 
+- Windows: when TextVN is picked under **Vietnamese** in the Windows language list, number keys that used to type `ă â ê ô đ ₫` now give `0` to `9` and `=`. A portable copy registered for the whole PC with 0.2.129 or older needs `textvn-cli register --scope machine` run once more. (E262, #533)
+- Windows: typing `=15000000bc` then Tab now gives `Mười lăm triệu đồng chẵn` in Notepad++, Chrome, Edge, VS Code and similar apps too. (E257, #520)
 - Windows: letters typed right after Enter in a Chrome or Edge chat box keep their order while the browser is slow. Before, `đi học` was sometimes sent as `di Dhocj`. (E260, #527)
 - Windows: pressing Enter right after the last letter in Firefox no longer occasionally adds an extra line or sends an extra empty message. (E234)
 - Windows: when typing very fast after Enter, `?`, `!`, `(` and Shift + Enter no longer lose their Shift. A settings file that could not be read at first is read again, even when the TextVN tray app is not running. (E254, #506)

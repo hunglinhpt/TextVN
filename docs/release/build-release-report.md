@@ -13,13 +13,13 @@
 
 > **R2-163 (2026-11-22, vòng audit CI parity):** `ci-macos.yml` có path filter nhưng thiếu `math/**` — trong khi `textvn-math` là dependency của `textvn-core` và được compile vào staticlib macOS (`ffi -> core -> math`), nên một commit sửa math-only (vd `2ddbd771`) KHÔNG kích hoạt ci-macos → gap parity 3 nền tảng. FCA: thêm `"math/**"` vào cả `push` lẫn `pull_request` paths của `ci-macos.yml` (YAML parse ok). Từ commit này, mọi sửa đổi ở `math/` đều chạy đủ gate macOS. Cùng vòng: ci-linux báo `unused dependency textvn-ipc` ở `textvn-cli` (chỉ dùng trong khối `cfg(windows)` của `doctor.rs`) → chuyển sang `[target.'cfg(windows)'.dependencies]`; quét lại cả 4 target (linux, windows-msvc x64, darwin arm64/x64) bằng `cargo +nightly check --workspace --all-targets` không còn warning manifest nào.
 
-## Bản 0.2.130 — chữ gõ sau Enter lúc Chrome chậm giữ đúng thứ tự, phím tắt toán chạy ba hệ điều hành (E234, E253, E254, E255, E260, MATH-1, MATH-2) (2026-12-27)
+## Bản 0.2.130 — chữ gõ sau Enter lúc Chrome chậm giữ đúng thứ tự, phím tắt toán chạy ba hệ điều hành (E234, E253, E254, E255, E257, E260, E262, MATH-1, MATH-2) (2026-12-27)
 
 | Hạng mục | Bằng chứng |
 |---|---|
-| Nội dung | Windows: phím sau Enter lúc Chrome chậm (E260, #529), Enter trong Firefox (E234 phần còn sót, #529), Shift của phím xếp hàng và đọc lại cấu hình (E254, #509), callback Win32 không làm sập ứng dụng chủ (E255, #512). Linux: đổi bộ gõ sau Enter (E253, #511). Math: mẫu dài, AltGr kèm Shift, phím tắt chung ba hệ điều hành (MATH-1 #513, MATH-2 #514). Chỉ cho người phát triển: E259, E261. DFMEA, DRBFM, 5 Why của E260, E261: `docs/release/E260-E261-DFMEA-DRBFM.md` |
+| Nội dung | Windows: phím số ra chữ dưới `vi-VN` (E262, #535), `=15000000bc` + Tab (E257, #535), phím sau Enter lúc Chrome chậm (E260, #529), Enter trong Firefox (E234 phần còn sót, #529), Shift của phím xếp hàng và đọc lại cấu hình (E254, #509), callback Win32 không làm sập ứng dụng chủ (E255, #512). Linux: đổi bộ gõ sau Enter (E253, #511). Math: mẫu dài, AltGr kèm Shift, phím tắt chung ba hệ điều hành (MATH-1 #513, MATH-2 #514). Chỉ cho người phát triển: E259, E261. DFMEA, DRBFM, 5 Why của E260, E261: `docs/release/E260-E261-DFMEA-DRBFM.md`; của E262: `docs/release/E262-DFMEA-DRBFM.md` |
 | Giới hạn | IBus: đổi bộ gõ lúc phím còn chờ sau Enter thì các phím đó bị bỏ (`ibus-daemon` không chuyển chữ ở `disable`). #530 (`Ddi học`, Firefox qua IBus) gặp một lần trên CI, chưa tái hiện được, còn mở |
-| KPI | KSR 12,5 % (VI 13,8 % · EN 9,9 %) · precision 40,1 % · Trợ lý recall 98,0 %, FP 0 · mã lỗi 406 (nợ 0) · rò rỉ eval 0 · `perf/quality/0.2.130.json` (cùng corpus đánh giá với 0.2.129) |
+| KPI | KSR 12,5 % (VI 13,8 % · EN 9,9 %) · precision 40,1 % · Trợ lý recall 98,0 %, FP 0 · mã lỗi 408 (nợ 0) · rò rỉ eval 0 · `perf/quality/0.2.130.json` (cùng corpus đánh giá với 0.2.129) |
 
 ## Bản 0.2.129 — tiếng Anh lẫn tiếng Việt đỡ sai, chữ mờ không chớp, viết hoa tên riêng (E248 đến E251) (2026-12-27)
 
