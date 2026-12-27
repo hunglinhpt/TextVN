@@ -28,14 +28,14 @@ use windows::Win32::System::LibraryLoader::{
     GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    GetFocus, GetKeyState, GetKeyboardState, SetKeyboardState, VK_CONTROL, VK_LWIN, VK_MENU,
-    VK_RWIN, VK_SHIFT,
+    GetFocus, GetKeyState, GetKeyboardState, SetKeyboardState, VK_CONTROL, VK_LCONTROL, VK_LSHIFT,
+    VK_LWIN, VK_MENU, VK_RCONTROL, VK_RSHIFT, VK_RWIN, VK_SHIFT,
 };
 use windows::Win32::UI::TextServices::ITfContext;
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DestroyWindow, IsWindow, KillTimer, PostMessageW,
-    RegisterClassW, SetTimer, HWND_MESSAGE, WINDOW_EX_STYLE, WINDOW_STYLE, WM_APP, WM_KEYDOWN,
-    WM_KEYUP, WM_TIMER, WNDCLASSW,
+    CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, IsWindow, KillTimer,
+    PostMessageW, RegisterClassW, SetTimer, TranslateMessage, HWND_MESSAGE, MSG, WINDOW_EX_STYLE,
+    WINDOW_STYLE, WM_APP, WM_KEYDOWN, WM_KEYUP, WM_TIMER, WNDCLASSW,
 };
 
 const CLASS_NAME: PCWSTR = w!("TextVN.TsfKeyReplay");
@@ -67,10 +67,13 @@ const HOLD_MAX_MS: u128 = 300; // hygiene-session: os (nhip Chromium bo roi tra 
 /// Việc chờ giao sau `HOPS` lượt: trả phím gốc (CUAS) hoặc sửa đuôi câu
 /// (R2-132 — `cuas.rs`, xác minh document feed lúc giao).
 enum Pending {
+    /// Phím đã preflight ở `OnTestKeyDown`/`OnKeyDown` (CUAS, Qt) — chỉ post/giao về `target`.
+    /// `keys`: nếu có (E254 — phím xếp hàng hoãn thêm lượt như `Shift+Enter` ở Qt), giữ trạng thái Shift/Ctrl lúc gõ.
     Key {
         target: isize,
         vk: usize,
         lparam: isize,
+        keys: Option<Box<[u8; 256]>>,
     },
     TailFix(crate::cuas::Job),
     /// E219: phím gõ ngay sau Enter — bộ gõ xử lý sau khi app đã nhận Enter.
@@ -167,6 +170,9 @@ pub(crate) fn keyup_lparam(lparam: isize) -> isize {
 thread_local! {
     static WINDOW: Cell<isize> = const { Cell::new(0) };
     static QUEUE: RefCell<VecDeque<Pending>> = const { RefCell::new(VecDeque::new()) };
+    /// E254: bơm `QUEUE` tuần tự từng mục một (`WM_REPLAY` kế tiếp chỉ được hẹn sau khi mục trước đã giao),
+    /// bảo đảm phím có Shift giao đồng bộ không bao giờ vượt trước phím thường `PostMessageW` đứng trước nó.
+    static QUEUE_ARMED: Cell<bool> = const { Cell::new(false) };
     /// Việc sửa câu đang chờ nhả phím bổ trợ + số lần đã thử.
     static WAITING: RefCell<Option<(crate::cuas::Job, u32)>> = const { RefCell::new(None) };
     /// E175: Enter thường đang chờ timer 60 ms trên Chromium/Electron.
@@ -450,7 +456,25 @@ fn release_until_enter() {
     }
 }
 
-/// Đưa phím đang giữ vào hàng đợi giao. Thông điệp posted luôn đi trước input phần cứng ⇒ thứ tự gõ giữ nguyên.
+/// E254: bơm tiếp phần tử đầu `QUEUE` nếu chưa có `WM_REPLAY` nào đang bay.
+fn pump_queue(wnd: HWND) -> bool {
+    if QUEUE_ARMED.get() {
+        return true;
+    }
+    let empty = QUEUE.with(|q| q.try_borrow().is_ok_and(|q| q.is_empty()));
+    if empty {
+        return true;
+    }
+    QUEUE_ARMED.set(true);
+    // SAFETY: cửa sổ message-only của chính thread này.
+    if unsafe { PostMessageW(Some(wnd), WM_REPLAY, WPARAM(HOPS), LPARAM(0)) }.is_err() {
+        QUEUE_ARMED.set(false);
+        return false;
+    }
+    true
+}
+
+/// Đưa phím đang giữ vào hàng đợi giao tuần tự từng mục một. Thông điệp posted luôn đi trước input phần cứng ⇒ thứ tự gõ giữ nguyên.
 fn release_held() {
     let Some(wnd) = window() else {
         return;
@@ -458,14 +482,24 @@ fn release_held() {
     // SAFETY: timer và cửa sổ của chính luồng này.
     let _ = unsafe { KillTimer(Some(wnd), TIMER_HOLD) };
     let held = HELD.with(|h| h.try_borrow_mut().map(|mut h| std::mem::take(&mut *h)));
-    for item in held.unwrap_or_default() {
-        QUEUE.with(|q| q.borrow_mut().push_back(item));
-        // SAFETY: như trên.
-        if unsafe { PostMessageW(Some(wnd), WM_REPLAY, WPARAM(HOPS), LPARAM(0)) }.is_err() {
-            // Không gửi được cho chính mình: giao ngay còn hơn mất phím.
-            if let Some(p) = QUEUE.with(|q| q.borrow_mut().pop_back()) {
-                deliver(&p);
-            }
+    let items = held.unwrap_or_default();
+    if items.is_empty() {
+        return;
+    }
+    let pushed = QUEUE.with(|q| {
+        q.try_borrow_mut()
+            .map(|mut q| {
+                for item in items {
+                    q.push_back(item);
+                }
+            })
+            .is_ok()
+    });
+    if pushed && !pump_queue(wnd) {
+        // Không gửi được cho chính mình: giao ngay còn hơn mất phím.
+        while let Some(p) = QUEUE.with(|q| q.try_borrow_mut().ok().and_then(|mut d| d.pop_front()))
+        {
+            deliver(&p);
         }
     }
 }
@@ -585,10 +619,10 @@ pub fn schedule(event: DeferredReplay) -> bool {
             target: event.target,
             vk: event.vk as usize,
             lparam: event.lparam,
+            keys: None,
         })
     });
-    // SAFETY: cửa sổ message-only của chính thread này.
-    if unsafe { PostMessageW(Some(wnd), WM_REPLAY, WPARAM(HOPS), LPARAM(0)) }.is_err() {
+    if !pump_queue(wnd) {
         QUEUE.with(|q| q.borrow_mut().pop_back());
         return unsafe {
             PostMessageW(
@@ -610,8 +644,7 @@ pub fn schedule_tail_fix(job: crate::cuas::Job) -> bool {
         return false;
     };
     QUEUE.with(|q| q.borrow_mut().push_back(Pending::TailFix(job)));
-    // SAFETY: cửa sổ message-only của chính thread này.
-    if unsafe { PostMessageW(Some(wnd), WM_REPLAY, WPARAM(HOPS), LPARAM(0)) }.is_err() {
+    if !pump_queue(wnd) {
         QUEUE.with(|q| q.borrow_mut().pop_back());
         return false;
     }
@@ -623,6 +656,7 @@ pub fn schedule_tail_fix(job: crate::cuas::Job) -> bool {
 pub fn shutdown() {
     let _ = flush_delayed_enter();
     WAITING.with(|w| w.borrow_mut().take());
+    QUEUE_ARMED.set(false);
     while let Some(p) = QUEUE.with(|q| q.borrow_mut().pop_front()) {
         if let Pending::Key { .. } = p {
             deliver(&p);
@@ -635,18 +669,47 @@ pub fn shutdown() {
     }
 }
 
+/// E254: đẩy một phím về đầu `QUEUE` để đi thêm `HOPS` lượt trước mọi phím đến sau nó
+/// (ví dụ `Shift+Enter` ở Qt cần chờ Qt nhận xong từ vừa chốt mà không để phím sau vượt lên).
+fn defer_to_front(key: DeferredReplay, keys: Option<Box<[u8; 256]>>) -> bool {
+    let target = HWND(key.target as *mut _);
+    // SAFETY: `target` thuộc luồng UI này; `IsWindow` chặn handle đã đóng.
+    if target.0.is_null() || unsafe { !IsWindow(Some(target)).as_bool() } {
+        return false;
+    }
+    if window().is_none() {
+        return false;
+    }
+    QUEUE.with(|q| {
+        q.try_borrow_mut()
+            .map(|mut q| {
+                q.push_front(Pending::Key {
+                    target: key.target,
+                    vk: key.vk as usize,
+                    lparam: key.lparam,
+                    keys,
+                });
+            })
+            .is_ok()
+    })
+}
+
 fn deliver(p: &Pending) {
     match p {
-        Pending::Key { target, vk, lparam } => {
-            // SAFETY: post tới cửa sổ của app trong cùng process; lỗi (cửa sổ đã đóng) bỏ qua.
-            let _ = unsafe {
-                PostMessageW(
-                    Some(HWND(*target as *mut _)),
-                    WM_KEYDOWN,
-                    WPARAM(*vk),
-                    LPARAM(*lparam),
-                )
-            };
+        Pending::Key {
+            target,
+            vk,
+            lparam,
+            keys,
+        } => {
+            let hwnd = HWND(*target as *mut _);
+            if let Some(keys) = keys.as_deref() {
+                forward_key_with_keyboard(hwnd, *vk as u32, *lparam, keys);
+            } else {
+                // SAFETY: post tới cửa sổ của app trong cùng process; lỗi (cửa sổ đã đóng) bỏ qua.
+                let _ =
+                    unsafe { PostMessageW(Some(hwnd), WM_KEYDOWN, WPARAM(*vk), LPARAM(*lparam)) };
+            }
         }
         // Bộ gõ không dùng phím này (cách, mũi tên, Ctrl+…) ⇒ trả cho app.
         Pending::Typed {
@@ -663,21 +726,18 @@ fn deliver(p: &Pending) {
                     crate::key_event::handle_queued_key(shared, &ctx, key.vk, LPARAM(key.lparam))
                 })
             }) {
-                // E241: Qt cần Enter đi vòng như phím thường để đứng sau chữ vừa chốt.
-                if key.vk == crate::compose::vk::RETURN && is_qt(HWND(key.target as *mut _)) {
-                    note_enter();
-                    schedule(*key);
-                    return;
+                let target = HWND(key.target as *mut _);
+                // E241/E254: Qt nhận chữ vừa chốt qua hàng đợi ⇒ cả Enter thường lẫn Shift+Enter
+                // đều phải đi thêm một vòng `HOPS` trước khi tới app; mang theo `keys` để không rớt Shift.
+                if key.vk == crate::compose::vk::RETURN && is_qt(target) {
+                    if !has_modifier_down(keys) {
+                        note_enter();
+                    }
+                    if defer_to_front(*key, Some(keys.clone())) {
+                        return;
+                    }
                 }
-                // SAFETY: như trên.
-                let _ = unsafe {
-                    PostMessageW(
-                        Some(HWND(key.target as *mut _)),
-                        WM_KEYDOWN,
-                        WPARAM(key.vk as usize),
-                        LPARAM(key.lparam),
-                    )
-                };
+                forward_key_with_keyboard(target, key.vk, key.lparam, keys);
             }
         }
         // Việc sửa câu đi qua `run_or_wait` (chờ nhả phím bổ trợ), không qua đây.
@@ -685,18 +745,117 @@ fn deliver(p: &Pending) {
     }
 }
 
-/// Chạy `f` với bàn phím như lúc người dùng gõ phím đang giao (Shift, Caps Lock), rồi trả lại như cũ.
-fn with_keyboard(keys: &[u8; 256], f: impl FnOnce() -> bool) -> bool {
+/// E254: phím xếp hàng lúc gõ có giữ Shift hoặc Ctrl không.
+#[must_use]
+fn has_modifier_down(keys: &[u8; 256]) -> bool {
+    [
+        VK_SHIFT,
+        VK_LSHIFT,
+        VK_RSHIFT,
+        VK_CONTROL,
+        VK_LCONTROL,
+        VK_RCONTROL,
+    ]
+    .iter()
+    .any(|vk| keys[usize::from(vk.0)] & 0x80 != 0)
+}
+
+/// E254: trạng thái Shift/Ctrl lúc gõ có khác trạng thái hiện tại của luồng không.
+/// Khi giống nhau (vd người dùng vẫn đang giữ Ctrl cho `Ctrl+O`), giữ đường `PostMessageW` để không
+/// chạy đồng bộ vào hộp thoại modal.
+#[must_use]
+fn modifiers_differ(keys: &[u8; 256], now: &[u8; 256]) -> bool {
+    [
+        VK_SHIFT,
+        VK_LSHIFT,
+        VK_RSHIFT,
+        VK_CONTROL,
+        VK_LCONTROL,
+        VK_RCONTROL,
+    ]
+    .iter()
+    .any(|vk| {
+        let i = usize::from(vk.0);
+        (keys[i] & 0x80) != (now[i] & 0x80)
+    })
+}
+
+/// E254: sau khi `with_keyboard` chạy xong (kể cả khi bên trong có vòng lặp tin lồng nhau của hộp thoại),
+/// chỉ trả lại những phím mình đã đổi mà chưa bị ai đổi thêm trong lúc chạy — không ghi đè lại Ctrl/Shift đã nhả.
+#[must_use]
+fn merge_keyboard_restore(before: &[u8; 256], applied: &[u8; 256], after: &[u8; 256]) -> [u8; 256] {
+    let mut out = *after;
+    for i in 0..256 {
+        if applied[i] != before[i] && after[i] == applied[i] {
+            out[i] = before[i];
+        }
+    }
+    out
+}
+
+/// E254: trả phím không bị bộ gõ nuốt về đúng cửa sổ đích.
+/// - Nếu trạng thái Shift/Ctrl hiện tại đã khớp lúc gõ: giữ đường `PostMessageW` cũ.
+/// - Nếu Shift/Ctrl đã đổi (vd người dùng đã nhả Shift sau `Shift+Enter`, `?`, `!`, `(`):
+///   chạy `TranslateMessage` + `DispatchMessageW` ngay trong `with_keyboard(keys)` để app thấy đúng
+///   `GetKeyState(VK_SHIFT)` và nhận đúng `WM_CHAR`. Vì `QUEUE` bơm tuần tự từng mục một, mọi phím
+///   đứng trước đã được app xử lý xong và mọi phím đứng sau chờ lượt kế tiếp.
+fn forward_key_with_keyboard(target: HWND, vk: u32, lparam: isize, keys: &[u8; 256]) {
+    // SAFETY: `target` thuộc chính luồng UI này; `IsWindow` chặn handle đã đóng.
+    if target.0.is_null() || unsafe { !IsWindow(Some(target)).as_bool() } {
+        return;
+    }
     let mut now = [0u8; 256];
+    let diff = unsafe { GetKeyboardState(&mut now) }.is_ok() && modifiers_differ(keys, &now);
+    if diff {
+        let _ = with_keyboard(keys, || {
+            let msg = MSG {
+                hwnd: target,
+                message: WM_KEYDOWN,
+                wParam: WPARAM(vk as usize),
+                lParam: LPARAM(lparam),
+                ..Default::default()
+            };
+            // SAFETY: gọi trên chính luồng UI sở hữu `target`, với `keys` đã cài qua `with_keyboard`.
+            unsafe {
+                let _ = TranslateMessage(&msg);
+                let _ = DispatchMessageW(&msg);
+            }
+            true
+        });
+        return;
+    }
+    // SAFETY: post tới cửa sổ của app trong cùng process; lỗi (cửa sổ đã đóng) bỏ qua.
+    let _ = unsafe {
+        PostMessageW(
+            Some(target),
+            WM_KEYDOWN,
+            WPARAM(vk as usize),
+            LPARAM(lparam),
+        )
+    };
+}
+
+/// Chạy `f` với bàn phím như lúc người dùng gõ phím đang giao (Shift, Caps Lock), rồi trả lại
+/// an toàn các phím mình đã đổi (không làm kẹt Ctrl/Shift nếu vòng lặp tin lồng nhau đã đổi chúng).
+fn with_keyboard(keys: &[u8; 256], f: impl FnOnce() -> bool) -> bool {
+    let mut before = [0u8; 256];
     // SAFETY: chỉ đổi bảng trạng thái phím của chính luồng này, trả lại ngay sau `f`.
     unsafe {
-        if GetKeyboardState(&mut now).is_err() || SetKeyboardState(keys).is_err() {
+        if GetKeyboardState(&mut before).is_err() || SetKeyboardState(keys).is_err() {
             return f();
         }
     }
     let used = f();
-    // SAFETY: như trên.
-    let _ = unsafe { SetKeyboardState(&now) };
+    let mut after = [0u8; 256];
+    // SAFETY: đọc trạng thái sau `f` để không ghi đè thay đổi xảy ra bên trong hộp thoại modal.
+    unsafe {
+        if GetKeyboardState(&mut after).is_ok() {
+            let restored = merge_keyboard_restore(&before, keys, &after);
+            let _ = SetKeyboardState(&restored);
+        } else {
+            let _ = SetKeyboardState(&before);
+        }
+    }
     used
 }
 
@@ -777,11 +936,21 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
         if hops > 1 && PostMessageW(Some(hwnd), WM_REPLAY, WPARAM(hops - 1), lparam).is_ok() {
             return LRESULT(0);
         }
+        QUEUE_ARMED.set(false);
         let next = QUEUE.with(|q| q.try_borrow_mut().ok().and_then(|mut d| d.pop_front()));
         match next {
             Some(Pending::TailFix(job)) => run_or_wait(hwnd, job, 0),
             Some(p) => deliver(&p),
             None => {}
+        }
+        if !pump_queue(hwnd) {
+            while let Some(p) =
+                QUEUE.with(|q| q.try_borrow_mut().ok().and_then(|mut d| d.pop_front()))
+            {
+                if !matches!(p, Pending::TailFix(_)) {
+                    deliver(&p);
+                }
+            }
         }
         LRESULT(0)
     }))
@@ -874,5 +1043,406 @@ mod tests {
         let multi = 0x001C_0005_isize | (1isize << 30);
         assert_eq!(keyup_lparam(multi) & 0xFFFF, 1);
         assert_eq!(keydown_lparam_no_repeat(base), base);
+    }
+
+    /// E254 P/N/B: phím có Shift (`Shift+Enter`, `Shift+A`) xếp hàng sau khi người dùng đã nhả Shift vẫn tới app
+    /// với `GetKeyState(VK_SHIFT) < 0` và `WM_CHAR` hoa đúng, rồi trả trạng thái phím luồng về như cũ.
+    #[test]
+    fn e254_queued_shift_enter_and_shifted_key_keep_shift_pnb() {
+        use windows::Win32::UI::WindowsAndMessaging::{PeekMessageW, PM_REMOVE, WM_CHAR};
+
+        thread_local! {
+            static KEYDOWNS: RefCell<Vec<(u32, bool)>> = const { RefCell::new(Vec::new()) };
+            static CHARS: RefCell<Vec<u32>> = const { RefCell::new(Vec::new()) };
+        }
+
+        unsafe extern "system" fn probe_wndproc(
+            hwnd: HWND,
+            msg: u32,
+            wparam: WPARAM,
+            lparam: LPARAM,
+        ) -> LRESULT {
+            if msg == WM_KEYDOWN {
+                let shift_down = (GetKeyState(i32::from(VK_SHIFT.0)) as u16 & 0x8000) != 0;
+                KEYDOWNS.with(|v| v.borrow_mut().push((wparam.0 as u32, shift_down)));
+                return LRESULT(0);
+            }
+            if msg == WM_CHAR {
+                CHARS.with(|v| v.borrow_mut().push(wparam.0 as u32));
+                return LRESULT(0);
+            }
+            DefWindowProcW(hwnd, msg, wparam, lparam)
+        }
+
+        let probe_class = w!("TextVN.E254ShiftProbe");
+        let hinst = unsafe { module_instance() };
+        let wc = WNDCLASSW {
+            lpfnWndProc: Some(probe_wndproc),
+            hInstance: hinst,
+            lpszClassName: probe_class,
+            ..Default::default()
+        };
+        unsafe {
+            let _ = RegisterClassW(&wc);
+        }
+        let hwnd = unsafe {
+            CreateWindowExW(
+                WINDOW_EX_STYLE(0),
+                probe_class,
+                PCWSTR::null(),
+                WINDOW_STYLE(0),
+                0,
+                0,
+                0,
+                0,
+                Some(HWND_MESSAGE),
+                None,
+                Some(hinst),
+                None,
+            )
+            .expect("create probe hwnd")
+        };
+
+        // Đảm bảo trạng thái trực tiếp của luồng đang NHẢ Shift.
+        let mut orig = [0u8; 256];
+        unsafe {
+            let _ = GetKeyboardState(&mut orig);
+            let mut released = orig;
+            released[usize::from(VK_SHIFT.0)] = 0;
+            released[usize::from(VK_LSHIFT.0)] = 0;
+            released[usize::from(VK_RSHIFT.0)] = 0;
+            let _ = SetKeyboardState(&released);
+        }
+
+        KEYDOWNS.with(|v| v.borrow_mut().clear());
+        CHARS.with(|v| v.borrow_mut().clear());
+
+        let mut shifted_keys = [0u8; 256];
+        shifted_keys[usize::from(VK_SHIFT.0)] = 0x80;
+        shifted_keys[usize::from(VK_LSHIFT.0)] = 0x80;
+        let plain_keys = [0u8; 256];
+
+        assert!(has_modifier_down(&shifted_keys));
+        assert!(!has_modifier_down(&plain_keys));
+
+        // P1: Shift+Enter trong khi Shift thực đã nhả ⇒ app vẫn nhận WM_KEYDOWN(RETURN) với shift_down=true.
+        forward_key_with_keyboard(hwnd, 0x0D, 0x001C_0001, &shifted_keys);
+        let shift_after = unsafe { (GetKeyState(i32::from(VK_SHIFT.0)) as u16 & 0x8000) != 0 };
+        assert!(
+            !shift_after,
+            "with_keyboard phải trả Shift về trạng thái nhả"
+        );
+
+        // P2: Shift+A trong khi Shift thực đã nhả ⇒ WM_KEYDOWN với shift_down=true và WM_CHAR('A').
+        forward_key_with_keyboard(hwnd, 0x41, 0x001E_0001, &shifted_keys);
+
+        // N: Enter thường không giữ Shift ⇒ đi đường PostMessageW, nhận shift_down=false.
+        forward_key_with_keyboard(hwnd, 0x0D, 0x001C_0001, &plain_keys);
+
+        // Bơm hàng đợi để nhận WM_CHAR (từ TranslateMessage) và WM_KEYDOWN (từ PostMessageW).
+        let mut msg = MSG::default();
+        while unsafe { PeekMessageW(&mut msg, Some(hwnd), 0, 0, PM_REMOVE).as_bool() } {
+            unsafe {
+                let _ = TranslateMessage(&msg);
+                let _ = DispatchMessageW(&msg);
+            }
+        }
+
+        KEYDOWNS.with(|v| {
+            let events = v.borrow();
+            assert_eq!(
+                *events,
+                vec![(0x0D, true), (0x41, true), (0x0D, false)],
+                "Shift+Enter và Shift+A phải giữ Shift; Enter thường không giữ Shift"
+            );
+        });
+        CHARS.with(|v| {
+            let chars = v.borrow();
+            assert!(
+                chars.contains(&(u32::from(b'A'))),
+                "Shift+A phải sinh WM_CHAR('A'), nhận: {chars:?}"
+            );
+            assert!(
+                !chars.contains(&(u32::from(b'a'))),
+                "Shift+A không được rơi thành 'a', nhận: {chars:?}"
+            );
+        });
+
+        // B: cửa sổ đã huỷ ⇒ không panic, không ghi thêm sự kiện.
+        unsafe {
+            let _ = DestroyWindow(hwnd);
+            let _ = SetKeyboardState(&orig);
+        }
+        forward_key_with_keyboard(hwnd, 0x0D, 0x001C_0001, &shifted_keys);
+        KEYDOWNS.with(|v| assert_eq!(v.borrow().len(), 3));
+    }
+
+    /// E254 (soát chéo PR #509) P/N/B:
+    /// 1) Cách rồi Shift+A (`chào ?`) và Cách rồi Shift+Enter đi qua `QUEUE` tuần tự — phím Shift KHÔNG vượt trước dấu cách.
+    /// 2) `defer_to_front` (nhánh Qt `Shift+Enter`) chạy SAU chữ vừa chốt đã post vào hàng đợi, giữ Shift và đứng TRƯỚC phím kế tiếp.
+    /// 3) `merge_keyboard_restore` và `with_keyboard` khi có vòng lặp tin lồng nhau nhả Ctrl (hộp thoại `Ctrl+O`) KHÔNG làm kẹt Ctrl.
+    #[test]
+    fn e254_queue_ordering_qt_shift_enter_and_modal_ctrl_restore_pnb() {
+        use windows::Win32::UI::WindowsAndMessaging::{PeekMessageW, PM_REMOVE, WM_CHAR};
+
+        thread_local! {
+            static EVENTS: RefCell<Vec<(u32, u32, bool)>> = const { RefCell::new(Vec::new()) };
+        }
+
+        unsafe extern "system" fn order_wndproc(
+            hwnd: HWND,
+            msg: u32,
+            wparam: WPARAM,
+            lparam: LPARAM,
+        ) -> LRESULT {
+            if msg == WM_KEYDOWN {
+                let shift_down = (GetKeyState(i32::from(VK_SHIFT.0)) as u16 & 0x8000) != 0;
+                EVENTS.with(|v| {
+                    v.borrow_mut()
+                        .push((WM_KEYDOWN, wparam.0 as u32, shift_down))
+                });
+                return LRESULT(0);
+            }
+            if msg == WM_CHAR {
+                EVENTS.with(|v| v.borrow_mut().push((WM_CHAR, wparam.0 as u32, false)));
+                return LRESULT(0);
+            }
+            DefWindowProcW(hwnd, msg, wparam, lparam)
+        }
+
+        let probe_class = w!("TextVN.E254OrderProbe");
+        let hinst = unsafe { module_instance() };
+        let wc = WNDCLASSW {
+            lpfnWndProc: Some(order_wndproc),
+            hInstance: hinst,
+            lpszClassName: probe_class,
+            ..Default::default()
+        };
+        unsafe {
+            let _ = RegisterClassW(&wc);
+        }
+        let hwnd = unsafe {
+            CreateWindowExW(
+                WINDOW_EX_STYLE(0),
+                probe_class,
+                PCWSTR::null(),
+                WINDOW_STYLE(0),
+                0,
+                0,
+                0,
+                0,
+                Some(HWND_MESSAGE),
+                None,
+                Some(hinst),
+                None,
+            )
+            .expect("create order probe hwnd")
+        };
+
+        let mut orig = [0u8; 256];
+        unsafe {
+            let _ = GetKeyboardState(&mut orig);
+            let mut released = orig;
+            for vk in [
+                VK_SHIFT,
+                VK_LSHIFT,
+                VK_RSHIFT,
+                VK_CONTROL,
+                VK_LCONTROL,
+                VK_RCONTROL,
+            ] {
+                released[usize::from(vk.0)] = 0;
+            }
+            let _ = SetKeyboardState(&released);
+        }
+
+        let pump_all = || {
+            let mut msg = MSG::default();
+            while unsafe { PeekMessageW(&mut msg, None, 0, 0, PM_REMOVE).as_bool() } {
+                unsafe {
+                    let _ = TranslateMessage(&msg);
+                    let _ = DispatchMessageW(&msg);
+                }
+            }
+        };
+
+        let mut shifted_keys = [0u8; 256];
+        shifted_keys[usize::from(VK_SHIFT.0)] = 0x80;
+        shifted_keys[usize::from(VK_LSHIFT.0)] = 0x80;
+        let plain_keys = [0u8; 256];
+
+        let wnd = window().expect("replay window");
+
+        // Ca 1: Cách rồi Shift+A rồi 'b' (mô phỏng `chào ?b`) đi qua QUEUE tuần tự.
+        EVENTS.with(|v| v.borrow_mut().clear());
+        QUEUE.with(|q| {
+            let mut q = q.borrow_mut();
+            q.clear();
+            q.push_back(Pending::Key {
+                target: hwnd.0 as isize,
+                vk: 0x20, // Space
+                lparam: 0x0039_0001,
+                keys: Some(Box::new(plain_keys)),
+            });
+            q.push_back(Pending::Key {
+                target: hwnd.0 as isize,
+                vk: 0x41, // Shift+A
+                lparam: 0x001E_0001,
+                keys: Some(Box::new(shifted_keys)),
+            });
+            q.push_back(Pending::Key {
+                target: hwnd.0 as isize,
+                vk: 0x42, // 'b'
+                lparam: 0x0030_0001,
+                keys: Some(Box::new(plain_keys)),
+            });
+        });
+        QUEUE_ARMED.set(false);
+        assert!(pump_queue(wnd));
+        pump_all();
+        EVENTS.with(|v| {
+            let evs = v.borrow();
+            let chars: Vec<u32> = evs
+                .iter()
+                .filter(|(m, _, _)| *m == WM_CHAR)
+                .map(|(_, c, _)| *c)
+                .collect();
+            assert_eq!(
+                chars,
+                vec![u32::from(b' '), u32::from(b'A'), u32::from(b'b')],
+                "phím có Shift KHÔNG được vượt trước dấu cách, và phím sau phải đứng sau nó: {evs:?}"
+            );
+            let downs: Vec<(u32, bool)> = evs
+                .iter()
+                .filter(|(m, _, _)| *m == WM_KEYDOWN)
+                .map(|(_, vk, sh)| (*vk, *sh))
+                .collect();
+            assert_eq!(downs, vec![(0x20, false), (0x41, true), (0x42, false)]);
+        });
+
+        // Ca 2: Cách rồi Shift+Enter đi qua QUEUE tuần tự ⇒ Space tới trước, Shift+Enter tới sau với Shift=true.
+        EVENTS.with(|v| v.borrow_mut().clear());
+        QUEUE.with(|q| {
+            let mut q = q.borrow_mut();
+            q.clear();
+            q.push_back(Pending::Key {
+                target: hwnd.0 as isize,
+                vk: 0x20,
+                lparam: 0x0039_0001,
+                keys: Some(Box::new(plain_keys)),
+            });
+            q.push_back(Pending::Key {
+                target: hwnd.0 as isize,
+                vk: 0x0D,
+                lparam: 0x001C_0001,
+                keys: Some(Box::new(shifted_keys)),
+            });
+        });
+        QUEUE_ARMED.set(false);
+        assert!(pump_queue(wnd));
+        pump_all();
+        EVENTS.with(|v| {
+            let downs: Vec<(u32, bool)> = v
+                .borrow()
+                .iter()
+                .filter(|(m, _, _)| *m == WM_KEYDOWN)
+                .map(|(_, vk, sh)| (*vk, *sh))
+                .collect();
+            assert_eq!(downs, vec![(0x20, false), (0x0D, true)]);
+        });
+
+        // Ca 3: Nhánh Qt `defer_to_front` cho `Shift+Enter` — chờ chữ vừa chốt (`WM_CHAR('x')`) xong rồi mới chạy,
+        // giữ Shift=true và chạy TRƯỚC phím kế tiếp (`'b'`) đang đợi trong QUEUE.
+        EVENTS.with(|v| v.borrow_mut().clear());
+        let _ = unsafe { PostMessageW(Some(hwnd), WM_CHAR, WPARAM(usize::from(b'x')), LPARAM(0)) };
+        QUEUE.with(|q| {
+            let mut q = q.borrow_mut();
+            q.clear();
+            q.push_back(Pending::Key {
+                target: hwnd.0 as isize,
+                vk: 0x42,
+                lparam: 0x0030_0001,
+                keys: Some(Box::new(plain_keys)),
+            });
+        });
+        let qt_shift_enter = DeferredReplay {
+            target: hwnd.0 as isize,
+            vk: 0x0D,
+            lparam: 0x001C_0001,
+            delayed: false,
+            late: false,
+        };
+        assert!(defer_to_front(qt_shift_enter, Some(Box::new(shifted_keys))));
+        QUEUE_ARMED.set(false);
+        assert!(pump_queue(wnd));
+        pump_all();
+        EVENTS.with(|v| {
+            let evs = v.borrow();
+            let pos_x = evs
+                .iter()
+                .position(|&(m, w, _)| m == WM_CHAR && w == u32::from(b'x'))
+                .expect("chữ vừa chốt 'x'");
+            let pos_enter = evs
+                .iter()
+                .position(|&(m, w, sh)| m == WM_KEYDOWN && w == 0x0D && sh)
+                .expect("Shift+Enter với shift_down=true");
+            let pos_b = evs
+                .iter()
+                .position(|&(m, w, _)| m == WM_CHAR && w == u32::from(b'b'))
+                .expect("phím sau 'b'");
+            assert!(
+                pos_x < pos_enter && pos_enter < pos_b,
+                "Qt Shift+Enter phải đứng SAU chữ vừa chốt và TRƯỚC phím kế tiếp: {evs:?}"
+            );
+        });
+
+        // Ca 4: `merge_keyboard_restore` + `with_keyboard` khi hộp thoại modal nhả Ctrl bên trong ⇒ KHÔNG kẹt Ctrl.
+        let mut before_ctrl = [0u8; 256];
+        before_ctrl[usize::from(VK_CONTROL.0)] = 0x80;
+        let mut applied_ctrl = before_ctrl;
+        applied_ctrl[usize::from(VK_SHIFT.0)] = 0x80;
+        let mut after_modal = applied_ctrl;
+        after_modal[usize::from(VK_CONTROL.0)] = 0x00; // người dùng nhả Ctrl trong hộp thoại
+        let merged = merge_keyboard_restore(&before_ctrl, &applied_ctrl, &after_modal);
+        assert_eq!(
+            merged[usize::from(VK_CONTROL.0)],
+            0x00,
+            "Ctrl đã nhả trong hộp thoại KHÔNG được bị ghi đè thành giữ"
+        );
+        assert_eq!(
+            merged[usize::from(VK_SHIFT.0)],
+            0x00,
+            "Shift do mình tạm đổi mà chưa ai đụng phải trả lại về 0"
+        );
+
+        // Chạy thật qua `with_keyboard`: bắt đầu với Ctrl giữ, bên trong giả lập hộp thoại nhả Ctrl.
+        unsafe {
+            let _ = SetKeyboardState(&before_ctrl);
+        }
+        assert!(!modifiers_differ(&before_ctrl, &before_ctrl));
+        assert!(modifiers_differ(&applied_ctrl, &before_ctrl));
+        let _ = with_keyboard(&applied_ctrl, || {
+            let mut cur = [0u8; 256];
+            unsafe {
+                let _ = GetKeyboardState(&mut cur);
+                cur[usize::from(VK_CONTROL.0)] = 0;
+                cur[usize::from(VK_LCONTROL.0)] = 0;
+                let _ = SetKeyboardState(&cur);
+            }
+            true
+        });
+        let ctrl_after = unsafe { (GetKeyState(i32::from(VK_CONTROL.0)) as u16 & 0x8000) != 0 };
+        let shift_after = unsafe { (GetKeyState(i32::from(VK_SHIFT.0)) as u16 & 0x8000) != 0 };
+        assert!(
+            !ctrl_after,
+            "Ctrl nhả trong vòng lặp lồng nhau không được kẹt"
+        );
+        assert!(!shift_after, "Shift tạm gán phải trả về nhả");
+
+        shutdown();
+        unsafe {
+            let _ = DestroyWindow(hwnd);
+            let _ = SetKeyboardState(&orig);
+        }
     }
 }
