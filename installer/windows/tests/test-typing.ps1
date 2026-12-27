@@ -1088,7 +1088,7 @@ app.exec()
             Cases = @('plain/enter', 'plain/burst', 'plain/space', 'plain/panel', 'plain/shift', 'plain/multi', 'plain/multiburst', 'plain/next', 'plain/nextburst', 'plain/next3') }
         # E260: Chromium gia lap (tools/win/e2e-editor.c chatbox), tai hien dung luc TSF khong co o nao giu con tro sau Enter.
         @{ Name = 'e2e-editor-x64'; Exe = ($ExtraApps -split ';' | Where-Object { $_ -match 'e2e-editor-x64' } | Select-Object -First 1)
-            Cases = @('refocusbusy/next') }
+            Cases = @('refocusnull/next', 'refocusempty/next', 'refocusnull-noimc/next', 'refocusempty-noimc/next') }
     ) | Where-Object { $_.Exe -and (Test-Path $_.Exe) }
     if (-not $browsers) { Write-Host 'CH-TSF: SKIP - may khong co Edge/Chrome' }
     $cdnDown = $false
@@ -1118,7 +1118,7 @@ app.exec()
                     $settleMs = 4000
                 }
                 $marker = if ($b.Name -eq 'python') { $qtChat } elseif ($b.Name -eq 'e2e-editor-x64') { 'chatbox' } else { $userData }
-                $launch = if ($b.Name -eq 'python') { @("`"$qtChat`"") } elseif ($b.Name -eq 'e2e-editor-x64') { @('chatbox') } elseif ($b.Name -eq 'firefox') {
+                $launch = if ($b.Name -eq 'python') { @("`"$qtChat`"") } elseif ($b.Name -eq 'e2e-editor-x64') { @("chatbox-$kind") } elseif ($b.Name -eq 'firefox') {
                     # Ho so moi, khong trang chao, khong hoi trinh duyet mac dinh.
                     New-Item -ItemType Directory -Force $userData | Out-Null
                     Set-Content -Path (Join-Path $userData 'user.js') -Encoding ASCII -Value @(
@@ -1248,7 +1248,7 @@ app.exec()
                 # E260: ca nay chi co nghia khi chu tho da vao o roi duoc go lai.
                 $took = @($caseTrace -match 'raw keys taken back: true').Count
                 Write-Host "CH-TSF ${full}: so lan go chu tho = $took, $($title -replace '^.* raw=', 'raw=')"
-                if (-not $took -or $title -notmatch ' raw=[1-9]') { $ok = $false }
+                if ($kind -like '*noimc' -and (-not $took -or $title -notmatch ' raw=[1-9]')) { $ok = $false }
             }
             if ($ok -and $case -ne 'shift' -and $b.Name -ne 'firefox' -and ($waitMs -gt 2000 -or $hungMs -ge 1000)) {
                 # E236: cho lau hon khong duoc che loi cham cua bo go. Chinh bo go giu luong phim, hoac trinh duyet nay

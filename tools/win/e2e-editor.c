@@ -29,6 +29,7 @@
 #include <msctf.h>
 
 #pragma comment(lib, "ole32.lib")
+#pragma comment(lib, "imm32.lib")
 
 static WNDPROC g_orig;
 static int g_mode; /* 0 mac dinh, 1 autocomplete, 2 password, 3 usintl, 4 vkprobe, 5 chatbox */
@@ -42,6 +43,10 @@ static ITfThreadMgr *g_tsf;
 static ITfDocumentMgr *g_chat_doc;
 static wchar_t g_sent[600];
 static int g_sent_count, g_raw, g_touched;
+/* Cach TSF mat o giu con tro: khong tai lieu nao, hoac tai lieu rong (nhu Chromium); g_no_imc = cua so cung khong co IMC. */
+static int g_empty_doc, g_no_imc;
+static TfClientId g_client;
+static HIMC g_imc;
 static HWND g_main;
 
 static const wchar_t *const k_cands[] = { L"dropbox.com", L"viet.vn", NULL };
@@ -72,13 +77,17 @@ static void chat_send(HWND edit) {
     int n = GetWindowTextW(edit, buf, 256);
     while (n > 0 && buf[n - 1] <= L' ') buf[--n] = 0;
     if (wcslen(g_sent) + (size_t)n + 2 < 600) {
-        if (g_sent_count) wcscat(g_sent, L"/");
-        wcscat(g_sent, buf);
+        if (g_sent_count) wcscat_s(g_sent, 600, L"/");
+        wcscat_s(g_sent, 600, buf);
     }
     g_sent_count++;
     SetWindowTextW(edit, L"");
     if (g_tsf && !g_chat_doc && SUCCEEDED(ITfThreadMgr_GetFocus(g_tsf, &g_chat_doc)) && g_chat_doc) {
-        ITfThreadMgr_SetFocus(g_tsf, NULL);
+        ITfDocumentMgr *none = NULL;
+        if (g_empty_doc) ITfThreadMgr_CreateDocumentMgr(g_tsf, &none);
+        if (g_no_imc) g_imc = ImmAssociateContext(edit, NULL);
+        ITfThreadMgr_SetFocus(g_tsf, none);
+        if (none) ITfDocumentMgr_Release(none);
         SetTimer(edit, 1, CHAT_AWAY_MS, NULL);
     }
 }
@@ -95,6 +104,8 @@ static LRESULT CALLBACK ChatProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     if (m == WM_TIMER && w == 1) {
         KillTimer(h, 1);
         if (g_chat_doc) {
+            if (g_imc) ImmAssociateContext(h, g_imc);
+            g_imc = NULL;
             ITfThreadMgr_SetFocus(g_tsf, g_chat_doc);
             ITfDocumentMgr_Release(g_chat_doc);
             g_chat_doc = NULL;
@@ -168,7 +179,11 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show) {
     else if (cmd && wcsstr(cmd, L"password")) g_mode = 2;
     else if (cmd && wcsstr(cmd, L"usintl")) g_mode = 3;
     else if (cmd && wcsstr(cmd, L"vkprobe")) g_mode = 4;
-    else if (cmd && wcsstr(cmd, L"chatbox")) g_mode = 5;
+    else if (cmd && wcsstr(cmd, L"chatbox")) {
+        g_mode = 5;
+        g_empty_doc = wcsstr(cmd, L"empty") != NULL;
+        g_no_imc = wcsstr(cmd, L"noimc") != NULL;
+    }
     if (g_mode == 1) style = WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL;
     if (g_mode == 2) style = WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL | ES_PASSWORD;
     ZeroMemory(&wc, sizeof(wc));
@@ -186,6 +201,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show) {
     if (g_mode == 5) {
         CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
         CoCreateInstance(&k_clsid_thread_mgr, NULL, CLSCTX_INPROC_SERVER, &k_iid_thread_mgr, (void **)&g_tsf);
+        if (g_tsf) ITfThreadMgr_Activate(g_tsf, &g_client);
         if (!LoadLibraryW(L"Msftedit.dll")) return 1;
     }
     edit = CreateWindowExW(WS_EX_CLIENTEDGE, g_mode == 5 ? L"RICHEDIT50W" : L"EDIT", L"", style,

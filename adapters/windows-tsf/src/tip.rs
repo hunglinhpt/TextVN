@@ -371,6 +371,12 @@ impl ITfThreadMgrEventSink_Impl for Tip_Impl {
                 shared.reset_engine();
                 let doc = pdimnew.ok().map_or(0, |d| d.as_raw() as usize);
                 shared.focus_doc.set(Some(doc));
+                if crate::trace::enabled() {
+                    // E260: lúc con trỏ không ở ô nào, Windows có hỏi bộ gõ về phím hay không tuỳ tài liệu này có gì.
+                    // SAFETY: chỉ hỏi ngữ cảnh trên cùng của tài liệu vừa nhận con trỏ.
+                    let top = pdimnew.ok().map(|d| unsafe { d.GetTop() }.is_ok());
+                    crate::trace::event(shared.tid, format_args!("focus doc context={top:?}"));
+                }
                 shared.note_focus_return(doc);
                 shared.pending_eaten_vk.set(None);
                 shared.deferred_replay.set(None);
