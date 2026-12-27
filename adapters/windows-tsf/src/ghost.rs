@@ -301,14 +301,13 @@ unsafe extern "system" fn ghost_wnd_proc(
             WM_ERASEBKGND => LRESULT(1),
             WM_TIMER if wparam.0 == TIMER_REVEAL => {
                 let foreground = GetForegroundWindow().0 as isize;
-                // `None` = đã bấm chuột, bỏ hẳn; `Some(false)` = app chủ tạm mất foreground, hẹn lại (watchdog quyết rời app).
-                let ready = STATE.with(|cell| {
-                    cell.try_borrow_mut().ok().and_then(|mut guard| {
-                        guard.as_mut().and_then(|s| {
-                            (!s.clicks.clicked())
-                                .then_some(s.owner == 0 || s.owner == foreground)
-                        })
-                    })
+                // `None` = đã bấm chuột, bỏ hẳn; `Some(false)` = app chủ tạm mất foreground hoặc
+                // `STATE` đang bận mượn lại, hẹn lại nhịp kế (watchdog quyết rời app).
+                let ready = STATE.with(|cell| match cell.try_borrow_mut() {
+                    Ok(mut guard) => guard.as_mut().and_then(|s| {
+                        (!s.clicks.clicked()).then_some(s.owner == 0 || s.owner == foreground)
+                    }),
+                    Err(_) => Some(false),
                 });
                 if ready != Some(false) {
                     let _ = KillTimer(Some(hwnd), TIMER_REVEAL);
