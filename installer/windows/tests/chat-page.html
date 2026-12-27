@@ -6,9 +6,13 @@
 <div id="box" contenteditable="true" style="border:1px solid;min-height:200px;font-size:20px"></div>
 <script>
 const box = document.getElementById('box');
+const refocus = location.hash.startsWith('#refocus');
+// E260: 'refocusbusy' bận 100 ms rồi mới trả con trỏ cho ô, như ứng dụng chat trên máy chậm. Phím tới lúc này trình duyệt không hỏi bộ gõ,
+// xếp chờ trang, rồi vào ô khi con trỏ vừa về.
+const busyMs = location.hash === '#refocusbusy' ? 100 : 0;
 let sent = [], log = [], endAt = 0, touched = false;
 function show() {
-  document.title = 'TVCHAT sent=' + sent.length + ' [' + sent.join('/') + '] box=[' + box.innerText.trim() + '] ' + log.slice(location.hash === '#refocus' ? -60 : -14).join(' ')
+  document.title = 'TVCHAT sent=' + sent.length + ' [' + sent.join('/') + '] box=[' + box.innerText.trim() + '] ' + log.slice(refocus ? -60 : -14).join(' ')
     + (touched || log.length || box.innerText.trim() ? '' : 'ready');
 }
 // E240: 'ready' = trang chưa nhận phím nào, kể cả khi ô chat không giữ con trỏ; test-typing.ps1 dựa vào đây để mở lại một lần.
@@ -25,17 +29,17 @@ for (const type of ['keydown', 'keyup']) box.addEventListener(type, e => {
     sent.push(box.innerText.trim());
     box.innerHTML = '';
     // E227: app chat như Zalo bỏ focus ô soạn rồi trả lại ngay sau khi gửi.
-    if (location.hash === '#refocus') { box.blur(); setTimeout(() => box.focus(), 30); }
+    if (refocus) { box.blur(); setTimeout(() => { for (const t = performance.now(); performance.now() - t < busyMs;); box.focus(); }, 30); }
   }
   setTimeout(show, 0);
 });
 box.addEventListener('input', e => {
-  if (location.hash === '#refocus') log.push('i' + box.innerText.trim().length + (e.isComposing ? 'c' : ''));
+  if (refocus) log.push('i' + box.innerText.trim().length + (e.isComposing ? 'c' : ''));
   show();
 });
 // Phím tới lúc ô chat không giữ con trỏ (X): trình duyệt bỏ, với bàn phím nào cũng vậy.
-if (location.hash === '#refocus') document.addEventListener('keydown', e => { if (document.activeElement !== box) { log.push('X' + e.keyCode); show(); } }, true);
-if (location.hash === '#refocus') for (const type of ['focus', 'blur']) box.addEventListener(type, () => { log.push(type[0].toUpperCase()); show(); });
+if (refocus) document.addEventListener('keydown', e => { if (document.activeElement !== box) { log.push('X' + e.keyCode); show(); } }, true);
+if (refocus) for (const type of ['focus', 'blur']) box.addEventListener(type, () => { log.push(type[0].toUpperCase()); show(); });
 window.addEventListener('focus', () => box.focus());
 box.focus();
 show();

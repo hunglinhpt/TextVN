@@ -17,14 +17,36 @@
  *                                doc duoc (WM_GETTEXT cheo tien trinh bi chan voi o mat khau).
  *   e2e-editor.exe usintl        nap layout US-International (00020409) cho thread nay (HK-06).
  *   e2e-editor.exe vkprobe       dem WM_KEYDOWN VK_PACKET; tieu de = "pkt=N" (HK-07).
+ *   e2e-editor.exe chatbox       o chat gia lap Chromium (E260): RichEdit dung TSF trong cua so lop Chrome_WidgetWin_1.
+ *                                Enter gui tin, roi TSF khong co o nao giu con tro trong 130 ms nhu Chrome dang cham:
+ *                                phim toi luc do vao o ma Windows khong hoi bo go. Tieu de nhu chat-page.html.
  * Moi che do dat tieu de "... layout=XXXXXXXX" de chan doan HKL.
  */
+#define COBJMACROS
 #include <windows.h>
 #include <wchar.h>
+#include <richedit.h>
+#include <msctf.h>
+
+#pragma comment(lib, "ole32.lib")
+#pragma comment(lib, "imm32.lib")
 
 static WNDPROC g_orig;
-static int g_mode; /* 0 mac dinh, 1 autocomplete, 2 password, 3 usintl, 4 vkprobe */
+static int g_mode; /* 0 mac dinh, 1 autocomplete, 2 password, 3 usintl, 4 vkprobe, 5 chatbox */
 static int g_packets;
+
+/* E260: che do chatbox. */
+#define CHAT_AWAY_MS 130
+static const GUID k_clsid_thread_mgr = { 0x529a9e6b, 0x6587, 0x4f23, { 0xab, 0x9e, 0x9c, 0x7d, 0x68, 0x3e, 0x3c, 0x50 } };
+static const GUID k_iid_thread_mgr = { 0xaa80e801, 0x2021, 0x11d2, { 0x93, 0xe0, 0x00, 0x60, 0xb0, 0x67, 0xb8, 0x6e } };
+static ITfThreadMgr *g_tsf;
+static ITfDocumentMgr *g_chat_doc;
+static wchar_t g_sent[600];
+static int g_sent_count, g_raw, g_touched;
+/* Cach TSF mat o giu con tro: khong tai lieu nao, hoac tai lieu rong (nhu Chromium); g_no_imc = cua so cung khong co IMC. */
+static int g_empty_doc, g_no_imc;
+static TfClientId g_client;
+static HIMC g_imc;
 static HWND g_main;
 
 static const wchar_t *const k_cands[] = { L"dropbox.com", L"viet.vn", NULL };
@@ -36,10 +58,64 @@ static void update_title(HWND edit) {
         wsprintfW(t, L"TVN[%s]", buf);
     } else if (g_mode == 4) {
         wsprintfW(t, L"pkt=%d", g_packets);
+    } else if (g_mode == 5) {
+        /* raw = so chu vao o luc TSF khong co o nao giu con tro. */
+        wchar_t title[1200];
+        GetWindowTextW(edit, buf, 512);
+        swprintf(title, 1200, L"TVCHAT sent=%d [%ls] box=[%ls] raw=%d%ls", g_sent_count, g_sent, buf, g_raw,
+                 g_touched ? L"" : L" ready");
+        SetWindowTextW(g_main, title);
+        return;
     } else {
         return;
     }
     SetWindowTextW(g_main, t);
+}
+
+static void chat_send(HWND edit) {
+    wchar_t buf[256];
+    int n = GetWindowTextW(edit, buf, 256);
+    while (n > 0 && buf[n - 1] <= L' ') buf[--n] = 0;
+    if (wcslen(g_sent) + (size_t)n + 2 < 600) {
+        if (g_sent_count) wcscat_s(g_sent, 600, L"/");
+        wcscat_s(g_sent, 600, buf);
+    }
+    g_sent_count++;
+    SetWindowTextW(edit, L"");
+    if (g_tsf && !g_chat_doc && SUCCEEDED(ITfThreadMgr_GetFocus(g_tsf, &g_chat_doc)) && g_chat_doc) {
+        ITfDocumentMgr *none = NULL;
+        if (g_empty_doc) ITfThreadMgr_CreateDocumentMgr(g_tsf, &none);
+        if (g_no_imc) g_imc = ImmAssociateContext(edit, NULL);
+        ITfThreadMgr_SetFocus(g_tsf, none);
+        if (none) ITfDocumentMgr_Release(none);
+        SetTimer(edit, 1, CHAT_AWAY_MS, NULL);
+    }
+}
+
+static LRESULT CALLBACK ChatProc(HWND h, UINT m, WPARAM w, LPARAM l) {
+    LRESULT r;
+    if (m == WM_KEYDOWN) g_touched = 1;
+    if (m == WM_KEYDOWN && w == VK_RETURN) {
+        chat_send(h);
+        update_title(h);
+        return 0;
+    }
+    if (m == WM_CHAR && w == L'\r') return 0;
+    if (m == WM_TIMER && w == 1) {
+        KillTimer(h, 1);
+        if (g_chat_doc) {
+            if (g_imc) ImmAssociateContext(h, g_imc);
+            g_imc = NULL;
+            ITfThreadMgr_SetFocus(g_tsf, g_chat_doc);
+            ITfDocumentMgr_Release(g_chat_doc);
+            g_chat_doc = NULL;
+        }
+        return 0;
+    }
+    if (m == WM_CHAR && w >= 0x20 && g_chat_doc) g_raw++;
+    r = CallWindowProcW(g_orig, h, m, w, l);
+    if (m == WM_CHAR || m == WM_KEYDOWN || m == WM_KEYUP) update_title(h);
+    return r;
 }
 
 static LRESULT CALLBACK EditProc(HWND h, UINT m, WPARAM w, LPARAM l) {
@@ -82,6 +158,9 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         if (edit) SetFocus(edit);
         return 0;
     }
+    case WM_COMMAND:
+        if (g_mode == 5 && HIWORD(w) == EN_CHANGE) update_title((HWND)l);
+        return 0;
     case WM_DESTROY:
         PostQuitMessage(0);
         return 0;
@@ -100,6 +179,11 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show) {
     else if (cmd && wcsstr(cmd, L"password")) g_mode = 2;
     else if (cmd && wcsstr(cmd, L"usintl")) g_mode = 3;
     else if (cmd && wcsstr(cmd, L"vkprobe")) g_mode = 4;
+    else if (cmd && wcsstr(cmd, L"chatbox")) {
+        g_mode = 5;
+        g_empty_doc = wcsstr(cmd, L"empty") != NULL;
+        g_no_imc = wcsstr(cmd, L"noimc") != NULL;
+    }
     if (g_mode == 1) style = WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL;
     if (g_mode == 2) style = WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL | ES_PASSWORD;
     ZeroMemory(&wc, sizeof(wc));
@@ -107,14 +191,20 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show) {
     wc.hInstance = inst;
     wc.hCursor = LoadCursorW(NULL, (LPCWSTR)IDC_ARROW);
     wc.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1);
-    wc.lpszClassName = L"TextVNE2EEditor";
+    wc.lpszClassName = g_mode == 5 ? L"Chrome_WidgetWin_1" : L"TextVNE2EEditor";
     if (!RegisterClassW(&wc)) return 1;
     w = CreateWindowExW(0, wc.lpszClassName, L"TextVN E2E Editor",
                         WS_OVERLAPPEDWINDOW | WS_VISIBLE,
                         CW_USEDEFAULT, CW_USEDEFAULT, 640, 420,
                         NULL, NULL, inst, NULL);
     if (!w) return 1;
-    edit = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"", style,
+    if (g_mode == 5) {
+        CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
+        CoCreateInstance(&k_clsid_thread_mgr, NULL, CLSCTX_INPROC_SERVER, &k_iid_thread_mgr, (void **)&g_tsf);
+        if (g_tsf) ITfThreadMgr_Activate(g_tsf, &g_client);
+        if (!LoadLibraryW(L"Msftedit.dll")) return 1;
+    }
+    edit = CreateWindowExW(WS_EX_CLIENTEDGE, g_mode == 5 ? L"RICHEDIT50W" : L"EDIT", L"", style,
                            0, 0, 640, 420, w, (HMENU)1, inst, NULL);
     if (!edit) return 1;
     g_main = w;
@@ -124,7 +214,13 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show) {
         HKL k = LoadKeyboardLayoutW(L"00020409", KLF_ACTIVATE | KLF_SETFORPROCESS);
         if (k) ActivateKeyboardLayout(k, KLF_SETFORPROCESS);
     }
-    if (g_mode != 0) {
+    if (g_mode == 5) {
+        SendMessageW(edit, EM_SETEDITSTYLE, SES_USECTF, SES_USECTF);
+        /* Chu bo go chen khong di qua WM_CHAR: tieu de theo moi lan noi dung doi. */
+        SendMessageW(edit, EM_SETEVENTMASK, 0, ENM_CHANGE);
+        g_orig = (WNDPROC)SetWindowLongPtrW(edit, GWLP_WNDPROC, (LONG_PTR)ChatProc);
+        update_title(edit);
+    } else if (g_mode != 0) {
         wchar_t t[64];
         g_orig = (WNDPROC)SetWindowLongPtrW(edit, GWLP_WNDPROC, (LONG_PTR)EditProc);
         wsprintfW(t, L"mode=%d layout=%08X", g_mode,

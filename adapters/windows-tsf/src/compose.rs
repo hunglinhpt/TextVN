@@ -175,13 +175,14 @@ pub fn is_qt_window_class(class: &str) -> bool {
     })
 }
 
-/// E234: Firefox đang chậm, Enter kết thúc từ đang soạn mà người dùng đã nhả phím (`released`) trước khi Firefox xử lý
-/// tới: Firefox thấy lần nhả trước ký tự xuống dòng nên không biết ký tự đó thuộc phím Enter vừa giao cho trang, và tự
-/// chèn thêm một dòng. Khi đó bộ gõ giữ Enter, chốt từ rồi trả lại thành một phím mới. Lúc bình thường Enter đi thẳng.
+/// E234: Enter kết thúc từ đang soạn trong Firefox mà lần nhả phím tới trước khi Firefox xử lý xong: Firefox thấy lần nhả
+/// trước ký tự xuống dòng nên không biết ký tự đó thuộc phím Enter vừa giao cho trang, và tự chèn thêm một dòng (hoặc gửi
+/// thêm tin rỗng). Bộ gõ luôn giữ Enter này, chốt từ rồi trả lại thành một phím mới. Không hỏi "đã nhả chưa": phím có thể
+/// được nhả ngay trong lúc chốt từ, sau khi đã hỏi (CI 2026-12-27).
 #[must_use]
-pub fn firefox_enter_late(vk: u32, mods: u32, released: bool) -> bool {
+pub fn firefox_enter_reposts(vk: u32, mods: u32) -> bool {
     use textvn_ffi::{MOD_ALT, MOD_SUPER};
-    released && vk == vk::RETURN && mods & (MOD_ALT | MOD_SUPER) == 0
+    vk == vk::RETURN && mods & (MOD_ALT | MOD_SUPER) == 0
 }
 
 /// E170: có hoãn Enter/Shift+Enter/Ctrl+Enter qua hàng đợi `PostMessage` khi đang soạn trong Chromium/Electron không.
@@ -313,6 +314,19 @@ pub fn is_terminal_exe(exe: &str) -> bool {
 
 /// Cửa sổ debounce phím chuyển Việt/Anh (khớp tray và `textvn_session::toggle::TOGGLE_DEBOUNCE_MS`).
 pub const HOTKEY_TOGGLE_DEBOUNCE_MS: u64 = 250;
+
+/// E260: dòng đang gõ có đúng `raw` và không gì khác không. Ô soạn thảo web ghi dấu cách cuối dòng bằng U+00A0.
+/// Trong ô chat vừa gửi xong, chữ thô phải đứng một mình; có chữ khác thì không chắc là của các phím đang giữ.
+#[must_use]
+pub fn raw_line_matches(before: &str, raw: &str) -> bool {
+    let line = before.rsplit(['\n', '\r']).next().unwrap_or("");
+    !raw.is_empty()
+        && line.chars().count() == raw.chars().count()
+        && line
+            .chars()
+            .zip(raw.chars())
+            .all(|(l, r)| l == r || (l == '\u{a0}' && r == ' '))
+}
 
 /// Chiếm lượt bật/tắt: `true` khi cách lần trước trong `cell` ≥ [`HOTKEY_TOGGLE_DEBOUNCE_MS`].
 /// Lõi thuần của `ipc_client::try_claim_hotkey_toggle` (đồng hồ do caller đưa vào — harness SF-2).
@@ -528,12 +542,11 @@ mod tests {
     fn e234_enter_den_muon_trong_firefox_pnb() {
         use textvn_ffi::{MOD_ALT, MOD_CTRL, MOD_SHIFT, MOD_SUPER};
         for mods in [0, MOD_SHIFT, MOD_CTRL] {
-            assert!(firefox_enter_late(vk::RETURN, mods, true));
-            assert!(!firefox_enter_late(vk::RETURN, mods, false));
+            assert!(firefox_enter_reposts(vk::RETURN, mods));
         }
-        assert!(!firefox_enter_late(vk::SPACE, 0, true));
-        assert!(!firefox_enter_late(vk::RETURN, MOD_ALT, true));
-        assert!(!firefox_enter_late(vk::RETURN, MOD_SUPER, true));
+        assert!(!firefox_enter_reposts(vk::SPACE, 0));
+        assert!(!firefox_enter_reposts(vk::RETURN, MOD_ALT));
+        assert!(!firefox_enter_reposts(vk::RETURN, MOD_SUPER));
         assert!(is_firefox_window_class("MozillaWindowClass"));
         assert!(is_firefox_window_class("mozillawindowclass"));
         assert!(!is_firefox_window_class("MozillaDialogClass"));
@@ -2107,5 +2120,27 @@ mod tests {
         };
         let p_alt = plan_key(&['a'], alt_z, &pass_we);
         assert!(!p_alt.eaten && p_alt.end && p_alt.text.is_none());
+    }
+
+    /// E260 — P: đúng chữ thô vừa vào ô, dấu cách cuối dòng là U+00A0. N: ô có chữ khác, chữ chưa hiện đủ, khác chữ hoa.
+    /// B: rỗng, dòng trên có chữ, chữ thô có dấu.
+    #[test]
+    fn e260_chu_tho_phai_khop_nguyen_dong_pnb() {
+        assert!(raw_line_matches("di ", "di "));
+        assert!(raw_line_matches("di\u{a0}", "di "));
+        for (before, raw) in [
+            ("xdi ", "di "),
+            ("di", "di "),
+            ("Di ", "di "),
+            ("", "di "),
+            ("d\u{a0}", "di"),
+            ("", ""),
+            ("abc", ""),
+        ] {
+            assert!(!raw_line_matches(before, raw), "{before:?} {raw:?}");
+        }
+        assert!(raw_line_matches("tin trước\nđi", "đi"));
+        assert!(!raw_line_matches("tin trước đi", "đi"));
+        assert!(!raw_line_matches("đi\n", "đi"));
     }
 }

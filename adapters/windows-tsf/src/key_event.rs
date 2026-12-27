@@ -66,6 +66,7 @@ impl ITfKeyEventSink_Impl for KeySink_Impl {
         lparam: LPARAM,
     ) -> Result<BOOL> {
         let vk = wparam.0 as u32;
+        crate::replay::key_seen();
         // E234: Enter do chính bộ gõ trả lại, đã xử lý xong từ lúc gõ.
         if crate::replay::is_own_key(lparam.0) {
             return Ok(false.into());
@@ -131,6 +132,7 @@ impl ITfKeyEventSink_Impl for KeySink_Impl {
 
     fn OnKeyDown(&self, pic: Ref<'_, ITfContext>, wparam: WPARAM, lparam: LPARAM) -> Result<BOOL> {
         let vk = wparam.0 as u32;
+        crate::replay::key_seen();
         if crate::replay::is_own_key(lparam.0) {
             trace_key(&self.shared, "down", vk, "own");
             return Ok(false.into());
@@ -457,15 +459,9 @@ fn chromium_enter_defer(
         return None;
     }
     let mods = active_modifiers();
-    // SAFETY: chỉ đọc HWND đang focus của thread này và trạng thái phím.
-    let (firefox, released) = unsafe {
-        (
-            crate::replay::is_firefox(GetFocus()),
-            GetAsyncKeyState(vk as i32) >= 0,
-        )
-    };
-    if firefox {
-        return crate::compose::firefox_enter_late(vk, mods, released)
+    // SAFETY: chỉ đọc HWND đang focus của thread này.
+    if crate::replay::is_firefox(unsafe { GetFocus() }) {
+        return crate::compose::firefox_enter_reposts(vk, mods)
             .then(|| crate::replay::prepare(vk, lparam))
             .flatten()
             .map(crate::replay::DeferredReplay::late);
@@ -793,11 +789,19 @@ impl KeyTraceSink {
 
 #[cfg(windows)]
 impl ITfKeyTraceEventSink_Impl for KeyTraceSink_Impl {
-    fn OnKeyTraceDown(&self, wparam: WPARAM, _lparam: LPARAM) -> Result<()> {
+    fn OnKeyTraceDown(&self, wparam: WPARAM, lparam: LPARAM) -> Result<()> {
         let vk = wparam.0 as u32;
         trace_key(&self.shared, "ktrace", vk, "");
         guarded(|| {
             observe_key_down(&self.shared, vk, active_modifiers());
+            // E260: chỉ dịch phím khi đang giữ phím sau Enter, không thêm việc cho phím thường.
+            if crate::replay::is_holding() {
+                let plain = active_modifiers() & (MOD_CTRL | MOD_ALT | MOD_SUPER) == 0;
+                let ch = plain
+                    .then(|| char::from_u32(translate_key(vk, lparam)))
+                    .flatten();
+                crate::replay::key_pressed(&self.shared, vk, lparam, ch);
+            }
             false
         });
         Ok(())
@@ -851,10 +855,8 @@ fn update_assist_undo_state(shared: &TsfShared, vk: u32, mods: u32) {
 /// Xử lý 1 phím, trả `eaten`. Mọi nhánh lỗi → `false` (phím tới app nguyên vẹn).
 #[cfg(windows)]
 fn handle_key(shared: &Rc<TsfShared>, ctx: Option<&ITfContext>, vk: u32, lparam: LPARAM) -> bool {
-    let started = std::time::Instant::now();
-    let eaten = handle_key_inner(shared, ctx, vk, lparam);
-    trace::slow(shared.tid, "key", started);
-    eaten
+    let _slow = trace::slow_scope(shared.tid, "key");
+    handle_key_inner(shared, ctx, vk, lparam)
 }
 
 #[cfg(windows)]
@@ -1133,7 +1135,9 @@ fn handle_key_inner(
     )
     .into();
     // SAFETY: ctx hợp lệ; session đồng bộ để biết `eaten` trước khi trả lời TSF.
+    trace::hand_over();
     let hr = unsafe { ctx.RequestEditSession(shared.tid, &session, TF_ES_SYNC | TF_ES_READWRITE) };
+    trace::take_over();
     match (hr, result.get()) {
         (Ok(code), Some(eaten)) if code.is_ok() => eaten,
         // Không được cấp lock đồng bộ: engine chưa thấy phím → không lệch buffer.

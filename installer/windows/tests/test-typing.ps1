@@ -670,8 +670,27 @@ function Wait-App([IntPtr]$waitHwnd, [int]$waitMs, [scriptblock]$waitFor) {
 }
 
 # E239: viec lau nhat (ms) cua chinh bo go trong ca dang chay, theo nhat ky.
+# E261: dong 'app-time' ngay sau dong 'slow' = luc viec dang o tay Windows va ung dung (cho phep sua, nhan chu): ung dung dung hinh
+# thi phan nay dai ra theo, khong phai bo go giu luong. Moi viec bo go tu lam (doc o, tra tu, ve bang) van tinh du.
 function Own-SlowMs([string[]]$lines) {
-    [int]($lines | ForEach-Object { if ($_ -match ' slow \S+ (\d+) ms') { [int]$Matches[1] } } | Measure-Object -Maximum).Maximum
+    $longest = 0
+    for ($n = 0; $n -lt $lines.Count; $n++) {
+        if ($lines[$n] -notmatch '^(\d+) .* slow (\S+) (\d+) ms$') { continue }
+        $by, $what, $own = $Matches[1], $Matches[2], [int]$Matches[3]
+        if ($n + 1 -lt $lines.Count -and $lines[$n + 1] -match "^$by .* app-time $([regex]::Escape($what)) (\d+) ms$") { $own -= [int]$Matches[1] }
+        $longest = [Math]::Max($longest, $own)
+    }
+    $longest
+}
+foreach ($t in @(
+        @{ Want = 0; Lines = @() }
+        @{ Want = 600; Lines = @('1 2 3 slow key 600 ms') }
+        @{ Want = 49; Lines = @('1 2 3 slow key 4749 ms', '1 2 3 app-time key 4700 ms') }
+        @{ Want = 520; Lines = @('1 2 3 slow key 4749 ms', '1 2 3 app-time key 4700 ms', '1 2 4 slow timer 520 ms') }
+        @{ Want = 700; Lines = @('1 2 3 slow key 700 ms', '9 2 3 app-time key 690 ms') }
+        @{ Want = 700; Lines = @('1 2 3 slow key 700 ms', '1 2 3 app-time timer 690 ms') })) {
+    $got = Own-SlowMs $t.Lines
+    if ($got -ne $t.Want) { throw "Own-SlowMs tu kiem sai: muon $($t.Want), duoc $got" }
 }
 
 # Tien trinh do bai kiem mo voi dung ho so tam nay (dong lenh co duong dan ho so).
@@ -974,10 +993,21 @@ if (-not $Hook) {
         Clear-Verified $app
         foreach ($k in 1, 2) {
             [TvKeys]::Type('chaof ')
+            $traceFrom = @(Get-Content $trace).Count
             $sw = [Diagnostics.Stopwatch]::StartNew()
+            $hungMs = 0
             [TvKeys]::Down(0x11); [TvKeys]::Down(0x12); [TvKeys]::Tap(0x45); [TvKeys]::Up(0x12); [TvKeys]::Up(0x11)
-            while (-not [TvKeys]::PopupVisible('TextVNEmojiPickerWnd') -and $sw.ElapsedMilliseconds -lt 4000) { Start-Sleep -Milliseconds 10 }
+            while (-not [TvKeys]::PopupVisible('TextVNEmojiPickerWnd') -and $sw.ElapsedMilliseconds - $hungMs -lt 4000 -and $hungMs -lt 60000) {
+                $hungMs += [TvKeys]::WaitResponsive($app.Main, 60000)
+                Start-Sleep -Milliseconds 10
+            }
             $ms = $sw.ElapsedMilliseconds
+            if ($hungMs) {
+                # E261: may CI dung hinh thi khong tinh vao han; bo go tu giu luong (nap thu vien ve, E223) thi nhat ky co va van tinh du.
+                $own = Own-SlowMs @(Get-Content $trace | Select-Object -Skip $traceFrom)
+                Write-Host "EMO-TSF [$($a.Name)] lan ${k}: $ms ms, trong do ung dung dung $hungMs ms, viec lau nhat cua bo go $own ms"
+                $ms = [Math]::Max($ms - $hungMs, $own)
+            }
             Assist-Record $app ($ms -lt 1500) "EMO-TSF lan $k mo bang" "$ms ms"
             Write-Host "EMO-TSF [$($a.Name)] lan ${k}: bang hien sau $ms ms (gom ~130 ms bam phim)"
             [TvKeys]::Tap(0x27); [TvKeys]::Tap(0x25); [TvKeys]::Tap(0x0D)
@@ -1001,7 +1031,8 @@ if (-not $Hook -and -not $OnlyNotepadPP) {
     }
     # ck = CKEditor 5, pm = ProseMirror: trinh soan thao that, tai tu CDN. 'multi' = hai dong (Shift+Enter ngay
     # sau chu dang soan) roi Enter: tin phai con du ca dong tren (chu repo bao 2026-12-23).
-    $chatCases = @('plain/enter', 'plain/burst', 'plain/space', 'plain/panel', 'plain/shift', 'refocus/next', 'refocus/next200', 'plain/click') +
+    # E260: 'refocusbusy' ban 100 ms roi moi tra con tro cho o; phim toi luc nay vao o ma khong qua bo go.
+    $chatCases = @('plain/enter', 'plain/burst', 'plain/space', 'plain/panel', 'plain/shift', 'refocus/next', 'refocus/next200', 'refocusbusy/next', 'plain/click') +
         @(foreach ($k in 'plain2', 'ck', 'pm') { foreach ($c in 'enter', 'burst', 'multi', 'multiburst', 'next', 'nextburst') { "$k/$c" } })
     # Firefox co lop TSF rieng, ung dung Qt (Telegram Desktop...) nhan bo go qua IMM32: hai duong khac han Chromium.
     # O chat Qt toi gian, cung giao uoc tieu de voi chat-page.html; can PySide6 (chi may CI cai).
@@ -1055,6 +1086,9 @@ app.exec()
             Cases = @('plain/enter', 'plain/burst', 'plain/space', 'plain/panel', 'plain/shift', 'refocus/next200', 'ck/next', 'pm/next', 'pm/multi') }
         @{ Name = 'python'; Exe = $python
             Cases = @('plain/enter', 'plain/burst', 'plain/space', 'plain/panel', 'plain/shift', 'plain/multi', 'plain/multiburst', 'plain/next', 'plain/nextburst', 'plain/next3') }
+        # E260: Chromium gia lap (tools/win/e2e-editor.c chatbox), tai hien dung luc TSF khong co o nao giu con tro sau Enter.
+        @{ Name = 'e2e-editor-x64'; Exe = ($ExtraApps -split ';' | Where-Object { $_ -match 'e2e-editor-x64' } | Select-Object -First 1)
+            Cases = @('refocusempty/next', 'refocusnull-noimc/next', 'refocusempty-noimc/next') }
     ) | Where-Object { $_.Exe -and (Test-Path $_.Exe) }
     if (-not $browsers) { Write-Host 'CH-TSF: SKIP - may khong co Edge/Chrome' }
     $cdnDown = $false
@@ -1071,7 +1105,7 @@ app.exec()
             $full = $queue[$q]
             $kind, $case = $full -split '/'
             if ($cdnDown -and $kind -in 'ck', 'pm') { continue }
-            $page = if ($kind -eq 'plain') { $pages.plain } elseif ($kind -eq 'refocus') { "$($pages.plain)#refocus" } else { "$($pages.diag)#$($kind -replace '2$', '')" }
+            $page = if ($kind -eq 'plain') { $pages.plain } elseif ($kind -like 'refocus*') { "$($pages.plain)#$kind" } else { "$($pages.diag)#$($kind -replace '2$', '')" }
             Add-Content -Path $trace -Value "=== $($b.Name) CH-TSF $full"
             $proc = $null
             # Trinh duyet doi khi thoat ngay khi vua mo (tien trinh cu cua ho so chua dong han): mo lai voi ho so moi.
@@ -1083,8 +1117,8 @@ app.exec()
                     $userData = $profileBase + '-' + ($full -replace '/', '-') + "-$try"
                     $settleMs = 4000
                 }
-                $marker = if ($b.Name -eq 'python') { $qtChat } else { $userData }
-                $launch = if ($b.Name -eq 'python') { @("`"$qtChat`"") } elseif ($b.Name -eq 'firefox') {
+                $marker = if ($b.Name -eq 'python') { $qtChat } elseif ($b.Name -eq 'e2e-editor-x64') { 'chatbox' } else { $userData }
+                $launch = if ($b.Name -eq 'python') { @("`"$qtChat`"") } elseif ($b.Name -eq 'e2e-editor-x64') { @("chatbox-$kind") } elseif ($b.Name -eq 'firefox') {
                     # Ho so moi, khong trang chao, khong hoi trinh duyet mac dinh.
                     New-Item -ItemType Directory -Force $userData | Out-Null
                     Set-Content -Path (Join-Path $userData 'user.js') -Encoding ASCII -Value @(
@@ -1098,7 +1132,15 @@ app.exec()
                         'user_pref("toolkit.telemetry.reportingpolicy.firstRun", false);')
                     @('-no-remote', '-profile', "`"$userData`"", '-new-window', $page)
                 } else { @("--user-data-dir=`"$userData`"", '--no-first-run', '--no-default-browser-check', '--disable-session-crashed-bubble', '--do-not-de-elevate', "--app=$page") }
-                Start-Process $b.Exe -ArgumentList $launch | Out-Null
+                # E261: trinh duyet dang tu cap nhat thi khoa tep cua no vai giay; cho xong roi mo, khong tinh la loi bo go.
+                $unlock = [Diagnostics.Stopwatch]::StartNew()
+                while ($true) {
+                    try { Start-Process $b.Exe -ArgumentList $launch -ErrorAction Stop | Out-Null; break } catch {
+                        if ($unlock.ElapsedMilliseconds -gt 60000) { throw }
+                        Write-Host "CH-TSF ${full}: $($b.Name) dang bi khoa, thu lai :: $($_.Exception.Message)"
+                        Start-Sleep -Seconds 2
+                    }
+                }
                 # Trinh duyet con chay thi cho toi 60 s (may CI ban o dia); da thoat thi mo lai ngay.
                 $opening = [Diagnostics.Stopwatch]::StartNew()
                 for ($i = 1; $opening.ElapsedMilliseconds -lt 60000 -and -not $proc; $i++) {
@@ -1168,7 +1210,7 @@ app.exec()
                             # khi do phim toi dung luc o chat bo con tro va khong o nao nhan, ban phim nao cung vay.
                             $pause = [int]$Matches[1]
                             # E239: voi trang 'refocus', cho ca luc con tro da ve lai o chat (B roi F).
-                            $back = if ($kind -eq 'refocus') { '^TVCHAT sent=1 .* B .*F( |$)' } else { '^TVCHAT sent=1 ' }
+                            $back = if ($kind -like 'refocus*') { '^TVCHAT sent=1 .* B .*F( |$)' } else { '^TVCHAT sent=1 ' }
                             [void](Wait-App $win 10000 { [TvKeys]::Title($win) -match $back })
                             Start-Sleep -Milliseconds $pause
                         }
@@ -1194,14 +1236,25 @@ app.exec()
             $waitMs = $wait.ElapsedMilliseconds - $hungMs
             Start-Sleep -Milliseconds 300
             $title = [TvKeys]::Title($win).Normalize([Text.NormalizationForm]::FormC)
-            $ok = if ($case -eq 'shift') { $title.StartsWith('TVCHAT sent=0 ') -and $title -notmatch ' ready( |$)' } elseif ($kind -eq 'refocus') {
+            $ok = if ($case -eq 'shift') { $title.StartsWith('TVCHAT sent=0 ') -and $title -notmatch ' ready( |$)' } elseif ($kind -like 'refocus*') {
                 # E227: gui xong go tiep, chu dau tin sau tu viet hoa nhu sau moi lan Enter.
-                $title.StartsWith("TVCHAT sent=$count [" + (U 'ch\u00e0o b\u1ea1n/\u0110i h\u1ecdc') + '] ')
+                # E227: moc dau dong chi giu 1 giay sau Enter. Trinh duyet dung hinh lau hon moi nhan Enter (D13+ms trong nhat ky
+                # trang) thi chu thuong la dung luat; chu va thu tu van phai dung.
+                $sentLate = $title -cmatch ' D13\+(\d+) B F ' -and [int]$Matches[1] -ge 900
+                if ($sentLate) { Write-Host "CH-TSF ${full}: trinh duyet nhan Enter sau $($Matches[1]) ms, khong xet chu hoa dau tin" }
+                $wantTitle = "TVCHAT sent=$count [" + (U 'ch\u00e0o b\u1ea1n/\u0110i h\u1ecdc') + '] '
+                if ($sentLate) { $title.StartsWith($wantTitle, [StringComparison]::OrdinalIgnoreCase) } else { $title.StartsWith($wantTitle) }
             } elseif ($case -eq 'click') { $title.StartsWith("TVCHAT sent=$count [$text] ")
             } else { $title.ToLowerInvariant().StartsWith("tvchat sent=$count [$text] ") }
             $caseTrace = @(Get-Content $trace)
             $from = [Array]::LastIndexOf($caseTrace, "=== $($b.Name) CH-TSF $full")
             if ($from -ge 0) { $caseTrace = $caseTrace[$from..($caseTrace.Count - 1)] }
+            if ($b.Name -eq 'e2e-editor-x64') {
+                # E260: ca nay chi co nghia khi chu tho da vao o roi duoc go lai.
+                $took = @($caseTrace -match 'raw keys taken back: true').Count
+                Write-Host "CH-TSF ${full}: so lan go chu tho = $took, $($title -replace '^.* raw=', 'raw=')"
+                if (-not $took -or $title -notmatch ' raw=[1-9]') { $ok = $false }
+            }
             if ($ok -and $case -ne 'shift' -and $b.Name -ne 'firefox' -and ($waitMs -gt 2000 -or $hungMs -ge 1000)) {
                 # E236: cho lau hon khong duoc che loi cham cua bo go. Chinh bo go giu luong phim, hoac trinh duyet nay
                 # cham tu lan thu hai tro di, thi van la loi.
@@ -1231,7 +1284,8 @@ app.exec()
             }
             # Khi do hoac cham: in ca nhat ky cua ca nay (chi thoi diem va loai phim, khong co chu) de biet dung o dau.
             if (-not $ok -or ($waitMs -gt 2000 -and $case -ne 'shift')) { $caseTrace | Select-Object -Last 150 | Out-Host }
-            elseif ($case -eq 'click' -or $kind -eq 'refocus') { Get-Content $trace | Select-Object -Last 45 | Where-Object { $_ -notmatch ' chr ' } | Out-Host }
+            elseif ($b.Name -eq 'e2e-editor-x64') { $caseTrace | Out-Host }
+            elseif ($case -eq 'click' -or $kind -like 'refocus*') { Get-Content $trace | Select-Object -Last 45 | Where-Object { $_ -notmatch ' chr ' } | Out-Host }
             else { Get-Content $trace | Select-Object -Last 12 | Where-Object { $_ -match 'vk0D' } | Out-Host }
             Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
             Start-Sleep -Milliseconds 500
@@ -1239,10 +1293,10 @@ app.exec()
         Remove-Item -Path "$profileBase*" -Recurse -Force -ErrorAction SilentlyContinue
     }
     # Viec chay lau tren luong go (nap cau hinh, xu ly phim): in ca khi PASS de biet o nhap dung o dau.
-    # Kem 12 dong truoc moi lan de biet do la phim nao, chang nao.
+    # Kem 12 dong truoc moi lan de biet do la phim nao, chang nao, va dong 'app-time' (E261) ngay sau.
     $all = @(Get-Content $trace)
     for ($k = 0; $k -lt $all.Count; $k++) {
-        if ($all[$k] -match ' slow ') { "--- slow @ $k"; $all[[Math]::Max(0, $k - 12)..$k] | Where-Object { $_ -notmatch ' ctx ' } }
+        if ($all[$k] -match ' slow ') { "--- slow @ $k"; $all[[Math]::Max(0, $k - 12)..[Math]::Min($all.Count - 1, $k + 1)] | Where-Object { $_ -notmatch ' ctx ' } }
     }
 }
 

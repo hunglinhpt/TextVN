@@ -52,14 +52,37 @@ pub fn event(tid: u32, args: std::fmt::Arguments<'_>) {
     }
 }
 
+#[cfg(windows)]
+const SLOW_MS: u128 = 100; // hygiene-session: os (nguong ghi nhat ky chan doan, khong phai luat go)
+
 /// Ghi việc `what` nếu chạy lâu trên luồng gõ của app (chỉ thời gian, G8). CI 2026-12-23 có một lần ô nhập đứng 5,3 s mà
 /// nhật ký không cho biết đứng ở đâu.
 #[cfg(windows)]
 pub fn slow(tid: u32, what: &str, since: std::time::Instant) {
-    const SLOW_MS: u128 = 100; // hygiene-session: os (nguong ghi nhat ky chan doan, khong phai luat go)
     let ms = since.elapsed().as_millis();
     if ms >= SLOW_MS {
         event(tid, format_args!("slow {what} {ms} ms"));
+    }
+}
+
+#[cfg(windows)]
+thread_local! {
+    /// E261: tổng thời gian một lượt sửa chữ nằm ngoài tay bộ gõ: Windows và ứng dụng chưa cho sửa, hoặc đang nhận chữ.
+    static APP_TIME: std::cell::Cell<std::time::Duration> = const { std::cell::Cell::new(std::time::Duration::ZERO) };
+    static HANDED_OVER: std::cell::Cell<Option<std::time::Instant>> = const { std::cell::Cell::new(None) };
+}
+
+/// E261: bộ gõ giao việc cho Windows (xin quyền sửa chữ, hoặc đã sửa xong).
+#[cfg(windows)]
+pub fn hand_over() {
+    HANDED_OVER.with(|d| d.set(Some(std::time::Instant::now())));
+}
+
+/// E261: Windows trả việc lại cho bộ gõ (cho phép sửa, hoặc đã giao chữ xong).
+#[cfg(windows)]
+pub fn take_over() {
+    if let Some(at) = HANDED_OVER.with(std::cell::Cell::take) {
+        APP_TIME.with(|t| t.set(t.get() + at.elapsed()));
     }
 }
 
@@ -71,6 +94,7 @@ pub struct SlowScope {
     tid: u32,
     what: &'static str,
     since: std::time::Instant,
+    app_before: std::time::Duration,
 }
 
 #[cfg(windows)]
@@ -79,6 +103,7 @@ pub fn slow_scope(tid: u32, what: &'static str) -> SlowScope {
         tid,
         what,
         since: std::time::Instant::now(),
+        app_before: APP_TIME.with(std::cell::Cell::get),
     }
 }
 
@@ -86,6 +111,13 @@ pub fn slow_scope(tid: u32, what: &'static str) -> SlowScope {
 impl Drop for SlowScope {
     fn drop(&mut self) {
         slow(self.tid, self.what, self.since);
+        let app = APP_TIME.with(std::cell::Cell::get) - self.app_before;
+        if app.as_millis() >= SLOW_MS {
+            event(
+                self.tid,
+                format_args!("app-time {} {} ms", self.what, app.as_millis()),
+            );
+        }
     }
 }
 
