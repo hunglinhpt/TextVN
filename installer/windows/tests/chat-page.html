@@ -7,8 +7,9 @@
 <script>
 const box = document.getElementById('box');
 const refocus = location.hash.startsWith('#refocus');
-// E260: 'refocusbusy' trả con trỏ cho ô rồi bận 150 ms, như ứng dụng chat trên máy chậm: phím tới lúc này vào ô mà không qua bộ gõ.
-const busyMs = location.hash === '#refocusbusy' ? 150 : 0;
+// E260: 'refocusbusy' bận 100 ms rồi mới trả con trỏ cho ô, như ứng dụng chat trên máy chậm. Phím tới lúc này trình duyệt không hỏi bộ gõ,
+// xếp chờ trang, rồi vào ô khi con trỏ vừa về.
+const busyMs = location.hash === '#refocusbusy' ? 100 : 0;
 let sent = [], log = [], endAt = 0, touched = false;
 function show() {
   document.title = 'TVCHAT sent=' + sent.length + ' [' + sent.join('/') + '] box=[' + box.innerText.trim() + '] ' + log.slice(refocus ? -60 : -14).join(' ')
@@ -28,7 +29,7 @@ for (const type of ['keydown', 'keyup']) box.addEventListener(type, e => {
     sent.push(box.innerText.trim());
     box.innerHTML = '';
     // E227: app chat như Zalo bỏ focus ô soạn rồi trả lại ngay sau khi gửi.
-    if (refocus) { box.blur(); setTimeout(() => { box.focus(); for (const t = performance.now(); performance.now() - t < busyMs;); }, 30); }
+    if (refocus) { box.blur(); setTimeout(() => { for (const t = performance.now(); performance.now() - t < busyMs;); box.focus(); }, 30); }
   }
   setTimeout(show, 0);
 });

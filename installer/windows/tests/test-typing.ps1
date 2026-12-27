@@ -670,7 +670,7 @@ function Wait-App([IntPtr]$waitHwnd, [int]$waitMs, [scriptblock]$waitFor) {
 }
 
 # E239: viec lau nhat (ms) cua chinh bo go trong ca dang chay, theo nhat ky.
-# E261: dong 'app-time' ngay sau dong 'slow' = phan Windows giao chu cho ung dung SAU khi bo go da xong viec: ung dung dung hinh
+# E261: dong 'app-time' ngay sau dong 'slow' = luc viec dang o tay Windows va ung dung (cho phep sua, nhan chu): ung dung dung hinh
 # thi phan nay dai ra theo, khong phai bo go giu luong. Moi viec bo go tu lam (doc o, tra tu, ve bang) van tinh du.
 function Own-SlowMs([string[]]$lines) {
     $longest = 0
@@ -1031,7 +1031,7 @@ if (-not $Hook -and -not $OnlyNotepadPP) {
     }
     # ck = CKEditor 5, pm = ProseMirror: trinh soan thao that, tai tu CDN. 'multi' = hai dong (Shift+Enter ngay
     # sau chu dang soan) roi Enter: tin phai con du ca dong tren (chu repo bao 2026-12-23).
-    # E260: 'refocusbusy' tra con tro cho o roi ban 150 ms; phim toi luc nay vao o ma khong qua bo go.
+    # E260: 'refocusbusy' ban 100 ms roi moi tra con tro cho o; phim toi luc nay vao o ma khong qua bo go.
     $chatCases = @('plain/enter', 'plain/burst', 'plain/space', 'plain/panel', 'plain/shift', 'refocus/next', 'refocus/next200', 'refocusbusy/next', 'plain/click') +
         @(foreach ($k in 'plain2', 'ck', 'pm') { foreach ($c in 'enter', 'burst', 'multi', 'multiburst', 'next', 'nextburst') { "$k/$c" } })
     # Firefox co lop TSF rieng, ung dung Qt (Telegram Desktop...) nhan bo go qua IMM32: hai duong khac han Chromium.
@@ -1233,6 +1233,7 @@ app.exec()
             $caseTrace = @(Get-Content $trace)
             $from = [Array]::LastIndexOf($caseTrace, "=== $($b.Name) CH-TSF $full")
             if ($from -ge 0) { $caseTrace = $caseTrace[$from..($caseTrace.Count - 1)] }
+            if ($kind -eq 'refocusbusy') { Write-Host "CH-TSF ${full}: so lan go chu tho = $(@($caseTrace -match 'raw keys taken back: true').Count)" }
             if ($ok -and $case -ne 'shift' -and $b.Name -ne 'firefox' -and ($waitMs -gt 2000 -or $hungMs -ge 1000)) {
                 # E236: cho lau hon khong duoc che loi cham cua bo go. Chinh bo go giu luong phim, hoac trinh duyet nay
                 # cham tu lan thu hai tro di, thi van la loi.
@@ -1270,10 +1271,10 @@ app.exec()
         Remove-Item -Path "$profileBase*" -Recurse -Force -ErrorAction SilentlyContinue
     }
     # Viec chay lau tren luong go (nap cau hinh, xu ly phim): in ca khi PASS de biet o nhap dung o dau.
-    # Kem 12 dong truoc moi lan de biet do la phim nao, chang nao.
+    # Kem 12 dong truoc moi lan de biet do la phim nao, chang nao, va dong 'app-time' (E261) ngay sau.
     $all = @(Get-Content $trace)
     for ($k = 0; $k -lt $all.Count; $k++) {
-        if ($all[$k] -match ' slow ') { "--- slow @ $k"; $all[[Math]::Max(0, $k - 12)..$k] | Where-Object { $_ -notmatch ' ctx ' } }
+        if ($all[$k] -match ' slow ') { "--- slow @ $k"; $all[[Math]::Max(0, $k - 12)..[Math]::Min($all.Count - 1, $k + 1)] | Where-Object { $_ -notmatch ' ctx ' } }
     }
 }
 

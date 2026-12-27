@@ -1141,9 +1141,9 @@ fn handle_key_inner(
     )
     .into();
     // SAFETY: ctx hợp lệ; session đồng bộ để biết `eaten` trước khi trả lời TSF.
-    trace::edit_start();
+    trace::hand_over();
     let hr = unsafe { ctx.RequestEditSession(shared.tid, &session, TF_ES_SYNC | TF_ES_READWRITE) };
-    trace::edit_returned();
+    trace::take_over();
     match (hr, result.get()) {
         (Ok(code), Some(eaten)) if code.is_ok() => eaten,
         // Không được cấp lock đồng bộ: engine chưa thấy phím → không lệch buffer.

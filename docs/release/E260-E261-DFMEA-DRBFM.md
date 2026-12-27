@@ -10,7 +10,7 @@ Thang S/O/D như `HOOK-0.2.118-DFMEA-DRBFM.md`.
 **5 Why.** (1) `đi học` gửi thành `di Dhocj`. (2) Chữ `di ` vào ô trước chữ `d` gõ đầu tiên. (3) Bộ gõ đang giữ chữ đầu, còn ba
 phím sau trình duyệt nhận thẳng. (4) Ô đã có con trỏ trong trang nhưng Windows chưa được báo, nên không hỏi bộ gõ. (5) Luật giữ
 phím chỉ tính phím đi qua bộ gõ, và bài kiểm chưa có trang nào trả con trỏ chậm.
-**1 How.** Ca `refocusbusy/next`: trang trả con trỏ rồi bận 150 ms, chạy trong Edge và Chrome thật ở mỗi lần đẩy mã.
+**1 How.** Ca `refocusbusy/next`: trang bận 100 ms rồi mới trả con trỏ, chạy trong Edge và Chrome thật ở mỗi lần đẩy mã.
 
 | Chế độ hỏng | Ảnh hưởng | S | O | D | RPN | Chặn |
 |---|---|---|---|---|---|---|
@@ -25,13 +25,13 @@ phím chỉ tính phím đi qua bộ gõ, và bài kiểm chưa có trang nào t
 
 ## E261
 
-**5 Why.** (1) CI đỏ dù chữ đúng. (2) Bài kiểm nói bộ gõ giữ luồng 4,7 giây. (3) Khoảng đó nằm sau khi bộ gõ xong việc, lúc Windows
-giao chữ cho ứng dụng. (4) Bài kiểm lấy tổng thời gian một lần gọi. (5) Nhật ký chưa tách phần của ứng dụng.
+**5 Why.** (1) CI đỏ dù chữ đúng. (2) Bài kiểm nói bộ gõ giữ luồng 4,7 giây. (3) Khoảng đó nằm ngoài việc của bộ gõ: Windows chờ ứng
+dụng cho sửa chữ hoặc nhận chữ. (4) Bài kiểm lấy tổng thời gian một lần gọi. (5) Nhật ký chưa tách phần của ứng dụng.
 **1 How.** Nhật ký có dòng `app-time`; `Own-SlowMs` tự kiểm bằng sáu mẫu mỗi lần chạy.
 
 | Chế độ hỏng | Ảnh hưởng | S | O | D | RPN | Chặn |
 |---|---|---|---|---|---|---|
-| Trừ nhầm, che lỗi chậm thật của bộ gõ | lọt lỗi | 7 | 1 | 2 | 14 | chỉ trừ phần sau khi bộ gõ xong; mẫu tự kiểm có ca âm |
+| Trừ nhầm, che lỗi chậm thật của bộ gõ | lọt lỗi | 7 | 1 | 2 | 14 | chỉ trừ lúc việc đang ở tay Windows và ứng dụng; mẫu tự kiểm có ca âm |
 | Bảng Emoji mở chậm vì nạp thư viện (E223) | lọt lỗi | 5 | 1 | 2 | 10 | lấy số lớn hơn giữa thời gian còn lại và việc của bộ gõ |
 
 **Giới hạn.** Chưa biết vì sao máy `windows-2025` đứng. Ứng dụng tự vẽ lại chậm sau khi nhận chữ được tính cho ứng dụng.

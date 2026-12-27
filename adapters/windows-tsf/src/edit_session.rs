@@ -2300,10 +2300,11 @@ impl DriveKeySession {
 #[cfg(windows)]
 impl ITfEditSession_Impl for DriveKeySession_Impl {
     fn DoEditSession(&self, ec: u32) -> Result<()> {
+        crate::trace::take_over();
         let eaten = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.run(ec)))
             .unwrap_or(false);
         self.result.set(Some(eaten));
-        crate::trace::edit_done();
+        crate::trace::hand_over();
         Ok(())
     }
 }
@@ -2581,9 +2582,9 @@ unsafe extern "system" fn drive_timer_proc(
         let _slow = crate::trace::slow_scope(shared.tid, "timer");
         let session: ITfEditSession =
             DriveTimerSession::new(shared.clone(), ctx.clone(), sid).into();
-        crate::trace::edit_start();
+        crate::trace::hand_over();
         let _ = request_sync_or_async(&ctx, shared.tid, &session);
-        crate::trace::edit_returned();
+        crate::trace::take_over();
     }));
 }
 
@@ -2685,6 +2686,7 @@ impl DriveTimerSession {
 #[cfg(windows)]
 impl ITfEditSession_Impl for DriveTimerSession_Impl {
     fn DoEditSession(&self, ec: u32) -> Result<()> {
+        crate::trace::take_over();
         let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             let shared = &*self.shared;
             let mut comp = shared
@@ -2721,7 +2723,7 @@ impl ITfEditSession_Impl for DriveTimerSession_Impl {
                 *slot = comp;
             }
         }));
-        crate::trace::edit_done();
+        crate::trace::hand_over();
         Ok(())
     }
 }

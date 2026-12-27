@@ -67,27 +67,21 @@ pub fn slow(tid: u32, what: &str, since: std::time::Instant) {
 
 #[cfg(windows)]
 thread_local! {
-    /// E261: tổng thời gian Windows giao chữ cho ứng dụng sau khi bộ gõ đã làm xong phần mình.
+    /// E261: tổng thời gian một lượt sửa chữ nằm ngoài tay bộ gõ: Windows và ứng dụng chưa cho sửa, hoặc đang nhận chữ.
     static APP_TIME: std::cell::Cell<std::time::Duration> = const { std::cell::Cell::new(std::time::Duration::ZERO) };
-    static EDIT_DONE: std::cell::Cell<Option<std::time::Instant>> = const { std::cell::Cell::new(None) };
+    static HANDED_OVER: std::cell::Cell<Option<std::time::Instant>> = const { std::cell::Cell::new(None) };
 }
 
-/// E261: sắp xin quyền sửa chữ.
+/// E261: bộ gõ giao việc cho Windows (xin quyền sửa chữ, hoặc đã sửa xong).
 #[cfg(windows)]
-pub fn edit_start() {
-    EDIT_DONE.with(|d| d.set(None));
+pub fn hand_over() {
+    HANDED_OVER.with(|d| d.set(Some(std::time::Instant::now())));
 }
 
-/// E261: bộ gõ đã sửa xong; từ đây tới lúc Windows trả lời là việc của ứng dụng (vẽ lại, xử lý thông điệp).
+/// E261: Windows trả việc lại cho bộ gõ (cho phép sửa, hoặc đã giao chữ xong).
 #[cfg(windows)]
-pub fn edit_done() {
-    EDIT_DONE.with(|d| d.set(Some(std::time::Instant::now())));
-}
-
-/// E261: Windows đã trả lời.
-#[cfg(windows)]
-pub fn edit_returned() {
-    if let Some(at) = EDIT_DONE.with(std::cell::Cell::take) {
+pub fn take_over() {
+    if let Some(at) = HANDED_OVER.with(std::cell::Cell::take) {
         APP_TIME.with(|t| t.set(t.get() + at.elapsed()));
     }
 }
