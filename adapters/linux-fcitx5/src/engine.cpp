@@ -992,6 +992,10 @@ void TextVNEngine::driveOpEmojiInlineShow(void *ctx, const char *items, size_t l
                     /* EMOJI-6f: shortcode rỗng = dòng cuối "Mở bảng emoji đầy đủ" (nhãn chung). */
                     label += "  ";
                     label += TV_UI_EMOJI_INLINE_MORE;
+                } else if (items[us + 1] == '\\') {
+                    /* MATH-3: nhãn Math (`\alpha`...) không bọc `:...:`. */
+                    label += " ";
+                    label.append(items + us + 1, end - us - 1);
                 } else {
                     label += " :";
                     label.append(items + us + 1, end - us - 1);

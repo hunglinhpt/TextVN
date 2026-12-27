@@ -688,7 +688,12 @@ static void drive_op_emoji_inline_show(void *ctx, const char *items, size_t len,
                 label = g_strconcat(glyph, "  ", TV_UI_EMOJI_INLINE_MORE, NULL);
             } else {
                 gchar *sc = g_strndup(items + us + 1, end - us - 1);
-                label = g_strconcat(glyph, " :", sc, ":", NULL);
+                /* MATH-3: nhãn Math (`\alpha`...) không bọc `:...:`. */
+                if (sc[0] == '\\') {
+                    label = g_strconcat(glyph, " ", sc, NULL);
+                } else {
+                    label = g_strconcat(glyph, " :", sc, ":", NULL);
+                }
                 g_free(sc);
             }
             g_free(glyph);

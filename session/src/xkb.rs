@@ -102,6 +102,8 @@ pub fn keysym_to_vk_ch_with(keysym: u32, toolkit_ch: u32) -> (u32, u32) {
         0xff09 | 0xff89 | 0xfe20 => return (vk::TAB, 0),
         0xff0d | 0xff8d | 0xfe34 => return (vk::RETURN, 0),
         0xff1b => return (vk::ESCAPE, 0),
+        0xff52 => return (textvn_core::keymap::vk::UP, 0),
+        0xff54 => return (textvn_core::keymap::vk::DOWN, 0),
         0xff80 => return (vk::SPACE, u32::from(b' ')),
         _ => {}
     }

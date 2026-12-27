@@ -44,6 +44,8 @@ impl InlineEmojiView {
             Some((g, s)) if textvn_session::emoji::is_more_row(g, s) => {
                 crate::ui_strings_generated::EMOJI_INLINE_MORE.to_string()
             }
+            // MATH-3: nhãn lệnh Math (`\alpha`, `\sum`...) hiển thị nguyên dạng, không bọc `:...:`.
+            Some((_, s)) if textvn_session::math_palette::is_math_inline_label(s) => s.clone(),
             Some((_, s)) => format!(":{s}:"),
             None => String::new(),
         }
@@ -830,6 +832,12 @@ mod tests {
         assert_eq!(v.label(3), crate::ui_strings_generated::EMOJI_INLINE_MORE);
         assert!(!v.label(3).contains("::"));
         assert!(InlineEmojiView::from_cmd(&[], 0).is_none());
+
+        // MATH-3: nhãn lệnh Math (`\alpha`) giữ nguyên, không bọc `:...:`.
+        let math_v =
+            InlineEmojiView::from_cmd(&[("α", "\\alpha"), ("🚀", "rocket")], 0).expect("view");
+        assert_eq!(math_v.label(0), "\\alpha");
+        assert_eq!(math_v.label(1), ":rocket:");
     }
 
     /// QA-106 dương: kích thước đổi theo danh sách MỚI — thêm mục ⇒ cao hơn, nhãn dài ⇒ rộng hơn.
