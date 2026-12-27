@@ -19,6 +19,26 @@ pub enum AppCategory {
     Unknown,
 }
 
+/// Kiểm tra tiêu đề cửa sổ có đúng đuôi tệp `.typ` (Typst) hay không — tránh nhận nhầm
+/// `api.types.ts` hoặc `my.typescript.json` (ký tự sau `.typ` không được là chữ/số/`_`).
+fn title_has_typst_ext(title_lower: &str) -> bool {
+    let bytes = title_lower.as_bytes();
+    let mut start = 0usize;
+    while let Some(rel) = title_lower[start..].find(".typ") {
+        let idx = start + rel;
+        let after = idx + 4;
+        let next_ok = bytes
+            .get(after)
+            .is_none_or(|&b| !(b.is_ascii_alphanumeric() || b == b'_'));
+        let prev_ok = idx > 0 && bytes[idx - 1].is_ascii_alphanumeric();
+        if prev_ok && next_ok {
+            return true;
+        }
+        start = after;
+    }
+    false
+}
+
 /// Resolve app category from process name / window class
 pub fn resolve_app(process_name: &str, window_class: &str, window_title: &str) -> AppCategory {
     let proc = process_name.to_ascii_lowercase();
@@ -33,6 +53,11 @@ pub fn resolve_app(process_name: &str, window_class: &str, window_title: &str) -
         || class.contains("eqnedt32")
     {
         return AppCategory::OfficeEquation;
+    }
+
+    // Typst editors / `.typ` files
+    if proc.contains("typst") || title_has_typst_ext(&title) || title.contains("tinymist") {
+        return AppCategory::CodeEditor;
     }
 
     // Code editors / LaTeX
@@ -139,16 +164,22 @@ impl AppProfile {
 
     pub fn new(process_name: &str, window_class: &str, window_title: &str) -> Self {
         let cat = resolve_app(process_name, window_class, window_title);
-        let format = match cat {
-            AppCategory::OfficeEquation => AppFormatKind::MathML,
-            AppCategory::CodeEditor => AppFormatKind::Latex,
-            AppCategory::ChatPresentation => AppFormatKind::Unicode,
-            AppCategory::Terminal => AppFormatKind::Unicode,
-            AppCategory::Unknown => AppFormatKind::Unicode,
-        };
         let proc = process_name.to_ascii_lowercase();
         let class = window_class.to_ascii_lowercase();
         let title = window_title.to_ascii_lowercase();
+        let is_typst =
+            proc.contains("typst") || title_has_typst_ext(&title) || title.contains("tinymist");
+        let format = if is_typst {
+            AppFormatKind::Typst
+        } else {
+            match cat {
+                AppCategory::OfficeEquation => AppFormatKind::MathML,
+                AppCategory::CodeEditor => AppFormatKind::Latex,
+                AppCategory::ChatPresentation => AppFormatKind::Unicode,
+                AppCategory::Terminal => AppFormatKind::Unicode,
+                AppCategory::Unknown => AppFormatKind::Unicode,
+            }
+        };
         // Chỉ chặn chords bên trong MathType / Equation Editor OLE thật — không chặn cả
         // WINWORD.EXE đang gõ văn bản hay công thức thường (C9).
         let is_mathtype = proc.contains("mathtype")
