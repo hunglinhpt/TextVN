@@ -517,7 +517,10 @@ pub(crate) mod win {
         /// Ô còn thiếu của lần vẽ này (đang thấy trước, 1 trang dưới sau).
         fn missing_tiles(&self) -> Vec<TileKey> {
             let (visible, ahead) = self.state.tile_keys();
-            self.tiles.borrow_mut().plan(&visible, &ahead)
+            self.tiles
+                .try_borrow_mut()
+                .map(|mut t| t.plan(&visible, &ahead))
+                .unwrap_or_default()
         }
     }
 
@@ -759,134 +762,138 @@ pub(crate) mod win {
         wparam: WPARAM,
         lparam: LPARAM,
     ) -> LRESULT {
-        if textvn_win_ui::sys::keep_unminimized(hwnd, msg, wparam) {
-            return LRESULT(0);
-        }
-        match msg {
-            WM_NCCREATE => {
-                let cs = lparam.0 as *const CREATESTRUCTW;
-                if !cs.is_null() {
-                    let ptr = (*cs).lpCreateParams as isize;
-                    set_user_data(hwnd, ptr);
-                }
-                DefWindowProcW(hwnd, msg, wparam, lparam)
+        // E255: không để panic thoát qua ranh giới Win32 ABI (abort cả tiến trình chủ).
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            if textvn_win_ui::sys::keep_unminimized(hwnd, msg, wparam) {
+                return LRESULT(0);
             }
-            WM_GETOBJECT => LRESULT(0),
-            WM_MOUSEACTIVATE => LRESULT(MA_NOACTIVATE as isize),
-            WM_ERASEBKGND => LRESULT(1),
-            WM_PAINT => {
-                let mut ps = PAINTSTRUCT::default();
-                let hdc = BeginPaint(hwnd, &mut ps);
-                let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *const RefCell<Inner>;
-                if !ptr.is_null() {
-                    if let Ok(inner) = (*ptr).try_borrow() {
-                        paint_popup(hwnd, hdc, &inner);
+            match msg {
+                WM_NCCREATE => {
+                    let cs = lparam.0 as *const CREATESTRUCTW;
+                    if !cs.is_null() {
+                        let ptr = (*cs).lpCreateParams as isize;
+                        set_user_data(hwnd, ptr);
                     }
+                    DefWindowProcW(hwnd, msg, wparam, lparam)
                 }
-                let _ = EndPaint(hwnd, &ps);
-                LRESULT(0)
-            }
-            WM_MOUSEMOVE => {
-                let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *const RefCell<Inner>;
-                if !ptr.is_null() {
-                    let dpi = window_dpi_safe(hwnd);
-                    let lx = ((lparam.0 as i16) as i32 * 96) / dpi;
-                    let ly = (((lparam.0 >> 16) as i16) as i32 * 96) / dpi;
-                    if let Ok(mut inner) = (*ptr).try_borrow_mut() {
-                        let next = match inner.state.hit_test(lx, ly) {
-                            PickerHit::Cell(idx) => Some(idx),
-                            _ => None,
-                        };
-                        if inner.state.hovered != next {
-                            inner.state.hovered = next;
-                            let _ = InvalidateRect(Some(hwnd), None, false);
+                WM_GETOBJECT => LRESULT(0),
+                WM_MOUSEACTIVATE => LRESULT(MA_NOACTIVATE as isize),
+                WM_ERASEBKGND => LRESULT(1),
+                WM_PAINT => {
+                    let mut ps = PAINTSTRUCT::default();
+                    let hdc = BeginPaint(hwnd, &mut ps);
+                    let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *const RefCell<Inner>;
+                    if !ptr.is_null() {
+                        if let Ok(inner) = (*ptr).try_borrow() {
+                            paint_popup(hwnd, hdc, &inner);
                         }
                     }
+                    let _ = EndPaint(hwnd, &ps);
+                    LRESULT(0)
                 }
-                LRESULT(0)
-            }
-            WM_MOUSEWHEEL => {
-                let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *const RefCell<Inner>;
-                if !ptr.is_null() {
-                    let delta = ((wparam.0 >> 16) as i16) as i32;
-                    if let Ok(mut inner) = (*ptr).try_borrow_mut() {
-                        let before = inner.state.scroll_row;
-                        let rows = inner.wheel.add(delta);
-                        inner.state.scroll_by(rows as i32);
-                        if inner.state.scroll_row != before {
-                            let _ = InvalidateRect(Some(hwnd), None, false);
-                        }
-                    }
-                }
-                LRESULT(0)
-            }
-            WM_TIMER if wparam.0 == TIMER_WARM => {
-                let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *const RefCell<Inner>;
-                if !ptr.is_null() {
-                    if let Ok(mut inner) = (*ptr).try_borrow_mut() {
-                        // Bảng đã đóng thì thôi: lần mở sau tự kiểm lại.
-                        if !inner.state.visible || inner.ensure_d2d(Duration::ZERO) {
-                            let _ = KillTimer(Some(hwnd), TIMER_WARM);
-                            let _ = InvalidateRect(Some(hwnd), None, false);
-                        }
-                    }
-                }
-                LRESULT(0)
-            }
-            WM_TIMER if wparam.0 == TIMER_TILES => {
-                let _ = KillTimer(Some(hwnd), TIMER_TILES);
-                let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *const RefCell<Inner>;
-                if !ptr.is_null() {
-                    if let Ok(inner) = (*ptr).try_borrow() {
-                        if inner.state.visible && render_slice(&inner) {
-                            // Lần vẽ kế tiếp tự hẹn lát sau nếu còn thiếu.
-                            let _ = InvalidateRect(Some(hwnd), None, false);
-                        }
-                    }
-                }
-                LRESULT(0)
-            }
-            WM_LBUTTONDOWN => {
-                let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *const RefCell<Inner>;
-                if !ptr.is_null() {
-                    let dpi = window_dpi_safe(hwnd);
-                    let lx = ((lparam.0 as i16) as i32 * 96) / dpi;
-                    let ly = (((lparam.0 >> 16) as i16) as i32 * 96) / dpi;
-                    let mut event: Option<PickerClickEvent> = None;
-                    if let Ok(mut inner) = (*ptr).try_borrow_mut() {
-                        match inner.state.hit_test(lx, ly) {
-                            PickerHit::Tab(idx) => {
-                                let cat = CATEGORY_TABS[idx].0;
-                                inner.state.switch_category(cat);
-                                event = Some(PickerClickEvent::SwitchTab(cat));
+                WM_MOUSEMOVE => {
+                    let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *const RefCell<Inner>;
+                    if !ptr.is_null() {
+                        let dpi = window_dpi_safe(hwnd);
+                        let lx = ((lparam.0 as i16) as i32 * 96) / dpi;
+                        let ly = (((lparam.0 >> 16) as i16) as i32 * 96) / dpi;
+                        if let Ok(mut inner) = (*ptr).try_borrow_mut() {
+                            let next = match inner.state.hit_test(lx, ly) {
+                                PickerHit::Cell(idx) => Some(idx),
+                                _ => None,
+                            };
+                            if inner.state.hovered != next {
+                                inner.state.hovered = next;
+                                let _ = InvalidateRect(Some(hwnd), None, false);
                             }
-                            PickerHit::Cell(idx) => {
-                                if let Some(item) = inner.state.items.get(idx) {
-                                    let glyph = item.glyph.clone();
-                                    inner.state.close();
-                                    let _ = ShowWindow(hwnd, SW_HIDE);
-                                    event = Some(PickerClickEvent::CommitGlyph(glyph));
+                        }
+                    }
+                    LRESULT(0)
+                }
+                WM_MOUSEWHEEL => {
+                    let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *const RefCell<Inner>;
+                    if !ptr.is_null() {
+                        let delta = ((wparam.0 >> 16) as i16) as i32;
+                        if let Ok(mut inner) = (*ptr).try_borrow_mut() {
+                            let before = inner.state.scroll_row;
+                            let rows = inner.wheel.add(delta);
+                            inner.state.scroll_by(rows as i32);
+                            if inner.state.scroll_row != before {
+                                let _ = InvalidateRect(Some(hwnd), None, false);
+                            }
+                        }
+                    }
+                    LRESULT(0)
+                }
+                WM_TIMER if wparam.0 == TIMER_WARM => {
+                    let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *const RefCell<Inner>;
+                    if !ptr.is_null() {
+                        if let Ok(mut inner) = (*ptr).try_borrow_mut() {
+                            // Bảng đã đóng thì thôi: lần mở sau tự kiểm lại.
+                            if !inner.state.visible || inner.ensure_d2d(Duration::ZERO) {
+                                let _ = KillTimer(Some(hwnd), TIMER_WARM);
+                                let _ = InvalidateRect(Some(hwnd), None, false);
+                            }
+                        }
+                    }
+                    LRESULT(0)
+                }
+                WM_TIMER if wparam.0 == TIMER_TILES => {
+                    let _ = KillTimer(Some(hwnd), TIMER_TILES);
+                    let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *const RefCell<Inner>;
+                    if !ptr.is_null() {
+                        if let Ok(inner) = (*ptr).try_borrow() {
+                            if inner.state.visible && render_slice(&inner) {
+                                // Lần vẽ kế tiếp tự hẹn lát sau nếu còn thiếu.
+                                let _ = InvalidateRect(Some(hwnd), None, false);
+                            }
+                        }
+                    }
+                    LRESULT(0)
+                }
+                WM_LBUTTONDOWN => {
+                    let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *const RefCell<Inner>;
+                    if !ptr.is_null() {
+                        let dpi = window_dpi_safe(hwnd);
+                        let lx = ((lparam.0 as i16) as i32 * 96) / dpi;
+                        let ly = (((lparam.0 >> 16) as i16) as i32 * 96) / dpi;
+                        let mut event: Option<PickerClickEvent> = None;
+                        if let Ok(mut inner) = (*ptr).try_borrow_mut() {
+                            match inner.state.hit_test(lx, ly) {
+                                PickerHit::Tab(idx) => {
+                                    let cat = CATEGORY_TABS[idx].0;
+                                    inner.state.switch_category(cat);
+                                    event = Some(PickerClickEvent::SwitchTab(cat));
                                 }
+                                PickerHit::Cell(idx) => {
+                                    if let Some(item) = inner.state.items.get(idx) {
+                                        let glyph = item.glyph.clone();
+                                        inner.state.close();
+                                        let _ = ShowWindow(hwnd, SW_HIDE);
+                                        event = Some(PickerClickEvent::CommitGlyph(glyph));
+                                    }
+                                }
+                                PickerHit::None => {}
                             }
-                            PickerHit::None => {}
+                        }
+                        if let Some(ev) = event {
+                            // Clone Rc và thả Ref TRƯỚC khi gọi callback để callback có thể
+                            // borrow_mut (vd. SwitchTab -> set_items_and_redraw) không bị RefCell conflict.
+                            let cb = (*ptr)
+                                .try_borrow()
+                                .ok()
+                                .and_then(|inner| inner.on_click.clone());
+                            if let Some(cb) = cb {
+                                cb(ev);
+                            }
                         }
                     }
-                    if let Some(ev) = event {
-                        // Clone Rc và thả Ref TRƯỚC khi gọi callback để callback có thể
-                        // borrow_mut (vd. SwitchTab -> set_items_and_redraw) không bị RefCell conflict.
-                        let cb = (*ptr)
-                            .try_borrow()
-                            .ok()
-                            .and_then(|inner| inner.on_click.clone());
-                        if let Some(cb) = cb {
-                            cb(ev);
-                        }
-                    }
+                    LRESULT(0)
                 }
-                LRESULT(0)
+                _ => DefWindowProcW(hwnd, msg, wparam, lparam),
             }
-            _ => DefWindowProcW(hwnd, msg, wparam, lparam),
-        }
+        }))
+        .unwrap_or_else(|_| DefWindowProcW(hwnd, msg, wparam, lparam))
     }
 
     fn rgba(r: u8, g: u8, b: u8, a: f32) -> D2D1_COLOR_F {
@@ -990,14 +997,18 @@ pub(crate) mod win {
             bottom: h_px,
         };
         if let Some(d2d) = inner.d2d.as_ref() {
-            inner.tiles.borrow_mut().begin_frame(dpi as u32);
+            if let Ok(mut tiles) = inner.tiles.try_borrow_mut() {
+                tiles.begin_frame(dpi as u32);
+            }
             if paint_d2d(d2d, hdc, &rc, dpi as f32, inner).is_ok() {
                 if !inner.missing_tiles().is_empty() {
                     let _ = SetTimer(Some(hwnd), TIMER_TILES, 10, None);
                 }
                 return;
             }
-            inner.tiles.borrow_mut().clear();
+            if let Ok(mut tiles) = inner.tiles.try_borrow_mut() {
+                tiles.clear();
+            }
         }
         paint_gdi_fallback(hdc, &rc, dpi, &inner.state, !inner.d2d_tried);
     }
@@ -1008,10 +1019,10 @@ pub(crate) mod win {
         let Some(d2d) = inner.d2d.as_ref() else {
             return false;
         };
-        inner
-            .slice
-            .run(&d2d.rt, &mut inner.tiles.borrow_mut(), &missing, TILE_SLICE)
-            > 0
+        let Ok(mut tiles) = inner.tiles.try_borrow_mut() else {
+            return false;
+        };
+        inner.slice.run(&d2d.rt, &mut tiles, &missing, TILE_SLICE) > 0
     }
 
     unsafe fn paint_d2d(
@@ -1022,7 +1033,9 @@ pub(crate) mod win {
         inner: &Inner,
     ) -> windows::core::Result<()> {
         let state = &inner.state;
-        let mut tiles = inner.tiles.borrow_mut();
+        let Ok(mut tiles) = inner.tiles.try_borrow_mut() else {
+            return Ok(());
+        };
         d2d.rt.BindDC(hdc, rc)?;
         d2d.rt.SetDpi(dpi, dpi);
         // Cọ tạo TRƯỚC BeginDraw: lỗi `?` sau BeginDraw bỏ quên EndDraw ⇒ mọi lần vẽ sau hỏng.
