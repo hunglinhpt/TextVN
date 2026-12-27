@@ -459,15 +459,9 @@ fn chromium_enter_defer(
         return None;
     }
     let mods = active_modifiers();
-    // SAFETY: chỉ đọc HWND đang focus của thread này và trạng thái phím.
-    let (firefox, released) = unsafe {
-        (
-            crate::replay::is_firefox(GetFocus()),
-            GetAsyncKeyState(vk as i32) >= 0,
-        )
-    };
-    if firefox {
-        return crate::compose::firefox_enter_late(vk, mods, released)
+    // SAFETY: chỉ đọc HWND đang focus của thread này.
+    if crate::replay::is_firefox(unsafe { GetFocus() }) {
+        return crate::compose::firefox_enter_reposts(vk, mods)
             .then(|| crate::replay::prepare(vk, lparam))
             .flatten()
             .map(crate::replay::DeferredReplay::late);

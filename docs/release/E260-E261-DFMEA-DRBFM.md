@@ -10,7 +10,8 @@ Thang S/O/D như `HOOK-0.2.118-DFMEA-DRBFM.md`.
 **5 Why.** (1) `đi học` gửi thành `di Dhocj`. (2) Chữ `di ` vào ô trước chữ `d` gõ đầu tiên. (3) Bộ gõ đang giữ chữ đầu, còn ba
 phím sau trình duyệt nhận thẳng. (4) Ô đã có con trỏ trong trang nhưng Windows chưa được báo, nên không hỏi bộ gõ. (5) Luật giữ
 phím chỉ tính phím đi qua bộ gõ, và bài kiểm chưa có trang nào trả con trỏ chậm.
-**1 How.** Ca `refocusbusy/next`: trang bận 100 ms rồi mới trả con trỏ, chạy trong Edge và Chrome thật ở mỗi lần đẩy mã.
+**1 How.** Ứng dụng thử `e2e-editor chatbox` dựng lại đúng lúc hỏng ở mỗi lần đẩy mã: 130 ms sau Enter không ô nào giữ con trỏ nhưng
+phím vẫn vào ô. Ca này chỉ đạt khi chữ thô đã vào ô rồi được gõ lại. Edge và Chrome thật chạy thêm trang bận 100 ms rồi mới trả con trỏ.
 
 | Chế độ hỏng | Ảnh hưởng | S | O | D | RPN | Chặn |
 |---|---|---|---|---|---|---|
@@ -35,3 +36,18 @@ dụng cho sửa chữ hoặc nhận chữ. (4) Bài kiểm lấy tổng thời 
 | Bảng Emoji mở chậm vì nạp thư viện (E223) | lọt lỗi | 5 | 1 | 2 | 10 | lấy số lớn hơn giữa thời gian còn lại và việc của bộ gõ |
 
 **Giới hạn.** Chưa biết vì sao máy `windows-2025` đứng. Ứng dụng tự vẽ lại chậm sau khi nhận chữ được tính cho ứng dụng.
+
+## E234, phần còn sót (Firefox gửi thêm tin rỗng)
+
+**5 Why.** (1) CI đỏ một lần: `CH-TSF pm/next` gửi `chào bạn`, một tin rỗng, rồi `Đi học`. (2) Firefox thấy lần nhả Enter trước ký tự
+xuống dòng. (3) Phím được nhả sau khi bộ gõ hỏi "đã nhả chưa" và trước khi chốt từ xong. (4) Luật E234 chỉ giữ Enter khi đã nhả tại
+lúc hỏi. (5) Ca gõ thật chỉ trúng khoảng vài phần nghìn giây đó khi máy chậm.
+**1 How.** Mọi Enter kết thúc từ đang soạn trong Firefox đi một đường duy nhất: giữ, chốt từ, trả lại thành phím mới. Không còn lúc hỏi
+nên không còn khoảng hở.
+
+| Chế độ hỏng | Ảnh hưởng | S | O | D | RPN | Chặn |
+|---|---|---|---|---|---|---|
+| Phím nhả trong lúc chốt từ | thêm dòng, thêm tin rỗng | 7 | 1 | 2 | 14 | luôn trả lại thành phím mới; `CH-TSF` chín ca Firefox |
+| Enter bình thường nay đi đường mới | mất Enter | 8 | 1 | 1 | 8 | đường này đã chạy từ 0.2.125 cho Enter nhả sớm; test P/N/B, gõ thật |
+
+**DRBFM.** Alt+Enter, Enter khi không soạn từ, và các trình duyệt khác không đổi. Shift+Enter và Ctrl+Enter giữ phím bổ trợ như trước.

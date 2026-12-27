@@ -1086,6 +1086,9 @@ app.exec()
             Cases = @('plain/enter', 'plain/burst', 'plain/space', 'plain/panel', 'plain/shift', 'refocus/next200', 'ck/next', 'pm/next', 'pm/multi') }
         @{ Name = 'python'; Exe = $python
             Cases = @('plain/enter', 'plain/burst', 'plain/space', 'plain/panel', 'plain/shift', 'plain/multi', 'plain/multiburst', 'plain/next', 'plain/nextburst', 'plain/next3') }
+        # E260: Chromium gia lap (tools/win/e2e-editor.c chatbox), tai hien dung luc TSF khong co o nao giu con tro sau Enter.
+        @{ Name = 'e2e-editor-x64'; Exe = ($ExtraApps -split ';' | Where-Object { $_ -match 'e2e-editor-x64' } | Select-Object -First 1)
+            Cases = @('refocusbusy/next') }
     ) | Where-Object { $_.Exe -and (Test-Path $_.Exe) }
     if (-not $browsers) { Write-Host 'CH-TSF: SKIP - may khong co Edge/Chrome' }
     $cdnDown = $false
@@ -1114,8 +1117,8 @@ app.exec()
                     $userData = $profileBase + '-' + ($full -replace '/', '-') + "-$try"
                     $settleMs = 4000
                 }
-                $marker = if ($b.Name -eq 'python') { $qtChat } else { $userData }
-                $launch = if ($b.Name -eq 'python') { @("`"$qtChat`"") } elseif ($b.Name -eq 'firefox') {
+                $marker = if ($b.Name -eq 'python') { $qtChat } elseif ($b.Name -eq 'e2e-editor-x64') { 'chatbox' } else { $userData }
+                $launch = if ($b.Name -eq 'python') { @("`"$qtChat`"") } elseif ($b.Name -eq 'e2e-editor-x64') { @('chatbox') } elseif ($b.Name -eq 'firefox') {
                     # Ho so moi, khong trang chao, khong hoi trinh duyet mac dinh.
                     New-Item -ItemType Directory -Force $userData | Out-Null
                     Set-Content -Path (Join-Path $userData 'user.js') -Encoding ASCII -Value @(
@@ -1241,7 +1244,12 @@ app.exec()
             $caseTrace = @(Get-Content $trace)
             $from = [Array]::LastIndexOf($caseTrace, "=== $($b.Name) CH-TSF $full")
             if ($from -ge 0) { $caseTrace = $caseTrace[$from..($caseTrace.Count - 1)] }
-            if ($kind -eq 'refocusbusy') { Write-Host "CH-TSF ${full}: so lan go chu tho = $(@($caseTrace -match 'raw keys taken back: true').Count)" }
+            if ($b.Name -eq 'e2e-editor-x64') {
+                # E260: ca nay chi co nghia khi chu tho da vao o roi duoc go lai.
+                $took = @($caseTrace -match 'raw keys taken back: true').Count
+                Write-Host "CH-TSF ${full}: so lan go chu tho = $took, $($title -replace '^.* raw=', 'raw=')"
+                if (-not $took -or $title -notmatch ' raw=[1-9]') { $ok = $false }
+            }
             if ($ok -and $case -ne 'shift' -and $b.Name -ne 'firefox' -and ($waitMs -gt 2000 -or $hungMs -ge 1000)) {
                 # E236: cho lau hon khong duoc che loi cham cua bo go. Chinh bo go giu luong phim, hoac trinh duyet nay
                 # cham tu lan thu hai tro di, thi van la loi.
@@ -1271,7 +1279,7 @@ app.exec()
             }
             # Khi do hoac cham: in ca nhat ky cua ca nay (chi thoi diem va loai phim, khong co chu) de biet dung o dau.
             if (-not $ok -or ($waitMs -gt 2000 -and $case -ne 'shift')) { $caseTrace | Select-Object -Last 150 | Out-Host }
-            elseif ($kind -eq 'refocusbusy') { $caseTrace | Select-Object -Last 150 | Out-Host }
+            elseif ($b.Name -eq 'e2e-editor-x64') { $caseTrace | Out-Host }
             elseif ($case -eq 'click' -or $kind -like 'refocus*') { Get-Content $trace | Select-Object -Last 45 | Where-Object { $_ -notmatch ' chr ' } | Out-Host }
             else { Get-Content $trace | Select-Object -Last 12 | Where-Object { $_ -match 'vk0D' } | Out-Host }
             Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue

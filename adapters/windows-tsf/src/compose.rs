@@ -175,13 +175,14 @@ pub fn is_qt_window_class(class: &str) -> bool {
     })
 }
 
-/// E234: Firefox đang chậm, Enter kết thúc từ đang soạn mà người dùng đã nhả phím (`released`) trước khi Firefox xử lý
-/// tới: Firefox thấy lần nhả trước ký tự xuống dòng nên không biết ký tự đó thuộc phím Enter vừa giao cho trang, và tự
-/// chèn thêm một dòng. Khi đó bộ gõ giữ Enter, chốt từ rồi trả lại thành một phím mới. Lúc bình thường Enter đi thẳng.
+/// E234: Enter kết thúc từ đang soạn trong Firefox mà lần nhả phím tới trước khi Firefox xử lý xong: Firefox thấy lần nhả
+/// trước ký tự xuống dòng nên không biết ký tự đó thuộc phím Enter vừa giao cho trang, và tự chèn thêm một dòng (hoặc gửi
+/// thêm tin rỗng). Bộ gõ luôn giữ Enter này, chốt từ rồi trả lại thành một phím mới. Không hỏi "đã nhả chưa": phím có thể
+/// được nhả ngay trong lúc chốt từ, sau khi đã hỏi (CI 2026-12-27).
 #[must_use]
-pub fn firefox_enter_late(vk: u32, mods: u32, released: bool) -> bool {
+pub fn firefox_enter_reposts(vk: u32, mods: u32) -> bool {
     use textvn_ffi::{MOD_ALT, MOD_SUPER};
-    released && vk == vk::RETURN && mods & (MOD_ALT | MOD_SUPER) == 0
+    vk == vk::RETURN && mods & (MOD_ALT | MOD_SUPER) == 0
 }
 
 /// E170: có hoãn Enter/Shift+Enter/Ctrl+Enter qua hàng đợi `PostMessage` khi đang soạn trong Chromium/Electron không.
@@ -541,12 +542,11 @@ mod tests {
     fn e234_enter_den_muon_trong_firefox_pnb() {
         use textvn_ffi::{MOD_ALT, MOD_CTRL, MOD_SHIFT, MOD_SUPER};
         for mods in [0, MOD_SHIFT, MOD_CTRL] {
-            assert!(firefox_enter_late(vk::RETURN, mods, true));
-            assert!(!firefox_enter_late(vk::RETURN, mods, false));
+            assert!(firefox_enter_reposts(vk::RETURN, mods));
         }
-        assert!(!firefox_enter_late(vk::SPACE, 0, true));
-        assert!(!firefox_enter_late(vk::RETURN, MOD_ALT, true));
-        assert!(!firefox_enter_late(vk::RETURN, MOD_SUPER, true));
+        assert!(!firefox_enter_reposts(vk::SPACE, 0));
+        assert!(!firefox_enter_reposts(vk::RETURN, MOD_ALT));
+        assert!(!firefox_enter_reposts(vk::RETURN, MOD_SUPER));
         assert!(is_firefox_window_class("MozillaWindowClass"));
         assert!(is_firefox_window_class("mozillawindowclass"));
         assert!(!is_firefox_window_class("MozillaDialogClass"));
