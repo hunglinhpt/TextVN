@@ -11,7 +11,7 @@ Tính năng này mặc định **tắt**. Bạn bật bằng một trong các c�
 
 - Mở Bảng điều khiển và chọn ô **Math & Science** trong nhóm *Tùy chọn gõ*.
 - Chọn **Math & Science** trong menu của biểu tượng TextVN (Windows: chuột phải biểu tượng; macOS: thanh menu).
-- Trên Windows, nhấn **Ctrl + Shift + M** để bật/tắt nhanh.
+- Nhấn **Ctrl + Shift + M** (Windows, macOS, Linux) để bật/tắt nhanh.
 
 Tính năng chạy cả khi bạn đang gõ tiếng Việt lẫn khi đang gõ tiếng Anh. Khi tắt, cách gõ của bạn không thay đổi gì.
 
@@ -74,8 +74,7 @@ Gõ tên kèm kích thước rồi nhấn dấu cách, sau đó sửa từng ô.
 | `\mat2x2` | `[a11  a12; a21  a22]` |
 | `\hpt3` | `x1 = 0; x2 = 0; x3 = 0` |
 
-Ở kiểu xuất LaTeX, `\mat2x2` ra `\begin{matrix} … \end{matrix}`. Mẫu quá dài so với giới hạn 64 ký tự của bộ gõ sẽ không
-được chèn, chữ bạn gõ giữ nguyên.
+Ở kiểu xuất LaTeX, `\mat2x2`, `\mat3x3`, `\mat4x4`, `\det3`, `\hpt3` hay `\cases3` tự bung thành khối `\begin{matrix} … \end{matrix}`, `\begin{vmatrix} … \end{vmatrix}` hoặc `\begin{cases} … \end{cases}` (hỗ trợ mẫu tới 512 ký tự) và đặt sẵn con trỏ vào ô đầu tiên.
 
 ## 6. Tính nhanh
 
@@ -94,9 +93,9 @@ nguyên. Dấu `=` trong câu văn bình thường không bị ảnh hưởng.
 
 Mặc định TextVN chèn ký tự dùng được ở mọi nơi. Nếu bạn soạn LaTeX hoặc Typst, hãy đổi kiểu xuất:
 
-- **Windows:** nhấn **Ctrl + Alt + M** để lần lượt chuyển qua *tự chọn theo ứng dụng*, *ký tự thường*, *LaTeX*,
+- **Phím tắt (Windows, macOS, Linux):** nhấn **Ctrl + Alt + M** để lần lượt chuyển qua *tự chọn theo ứng dụng*, *ký tự thường*, *LaTeX*,
   *UnicodeMath* và *Typst*.
-- **macOS, Linux:** mở [tệp cấu hình](user-guide.md#12-tệp-cấu-hình) và đặt `output_mode` trong mục `math` thành
+- **Cấu hình cố định:** mở [tệp cấu hình](user-guide.md#12-tệp-cấu-hình) và đặt `output_mode` trong mục `math` thành
   `"Normal"`, `"Latex"`, `"UnicodeMath"`, `"Typst"` hoặc `"AutoByApp"`.
 
 Ví dụ phím `` `/ `` ra `÷` ở kiểu ký tự thường, `\frac{}{}` ở LaTeX và `frac(, )` ở Typst.
@@ -107,17 +106,24 @@ Trong `\text{...}`, `\section{...}` và phần văn bản, bạn vẫn gõ tiế
 
 ## 8. Gõ bằng phím AltGr (tuỳ chọn)
 
-Bàn phím của bạn có phím AltGr? Đặt `"altgr_enabled": true` trong mục `math` của tệp cấu hình, rồi giữ AltGr và nhấn một
-phím: `a` α · `p` π · `m` µ · `o` Ω · `=` ≠ · `+` ± · `2` ² · `3` ³ · `d` ° · `x` × · `/` ÷ · `q` √ · `8` ∞.
+Đặt `"altgr_enabled": true` trong mục `math` của tệp cấu hình, rồi giữ **Ctrl + Alt** (hoặc **Ctrl + Alt + Shift** với
+`+`, `<`, `>`) trên Windows, macOS hay Linux và nhấn một phím:
+`a` α · `p` π · `m` µ · `o` Ω · `=` ≠ · `+` ± · `2` ² · `3` ³ · `d` ° · `x` × · `/` ÷ · `q` √ · `<` ≤ · `>` ≥ · `8` ∞.
 
-## 9. Chưa dùng được
+## 9. Bảng ký hiệu nhanh và dán công thức theo ứng dụng
 
-Cửa sổ *Hướng dẫn* trong TextVN có nhắc hai phím chưa hoạt động ở bản hiện tại. Bạn bấm sẽ không thấy gì xảy ra:
+Khi Math & Science đang bật, hai phím tắt sau hoạt động trên cả Windows, macOS và Linux:
 
-- **Ctrl + Alt + V** (dán công thức) chưa hoạt động.
-- **Ctrl + Alt + Space** (bảng ký hiệu) chưa hoạt động.
+- **Ctrl + Alt + Space** — mở bảng ký hiệu nhanh (`∑ `): gõ tên tiếng Việt không dấu hoặc tên lệnh LaTeX để lọc,
+  dùng **↑** / **↓** để chọn, nhấn **Enter** / **Tab**, phím số **1–9** (khi ô tìm còn trống) hoặc bấm chuột để chèn
+  đúng kiểu xuất hiện hành; nhấn **Esc** để đóng mà không chèn.
+- **Ctrl + Alt + V** — đọc công thức từ bộ nhớ tạm (chỉ đọc, không ghi đè bộ nhớ tạm) và chèn trực tiếp tại con trỏ
+  theo ứng dụng đang mở (LaTeX trong trình soạn mã / Overleaf, cú pháp Typst trong tệp Typst, ký tự Unicode gọn trong
+  Word, tài liệu và ứng dụng trò chuyện). TextVN tự bỏ qua mục được trình quản lý mật khẩu đánh dấu riêng tư (đóng an
+  toàn khi không kiểm tra được cờ riêng tư), đường dẫn, liên kết mạng và văn bản thường.
 
-Tình trạng được theo dõi ở [báo lỗi #479](https://github.com/hunglinhpt/TextVN/issues/479).
+Cả bốn tổ hợp phím (**Ctrl + Shift + M**, **Ctrl + Alt + M**, **Ctrl + Alt + Space**, **Ctrl + Alt + V**) đều có thể đổi
+lại trong mảng `math.hotkeys` của [tệp cấu hình](user-guide.md#12-tệp-cấu-hình).
 
 ---
 
@@ -132,7 +138,7 @@ This feature is **off** by default. Turn it on in one of these ways:
 
 - Open the Control Panel and tick **Math & Science** under *Tùy chọn gõ* (Typing options).
 - Choose **Math & Science** in the TextVN icon menu (Windows: right-click the icon; macOS: menu bar).
-- On Windows, press **Ctrl + Shift + M** to switch it on or off quickly.
+- Press **Ctrl + Shift + M** (Windows, macOS, Linux) to switch it on or off quickly.
 
 It works whether you are typing Vietnamese or English. When it is off, your typing does not change at all.
 
@@ -195,8 +201,7 @@ Type the name with its size, press Space, then edit each cell.
 | `\mat2x2` | `[a11  a12; a21  a22]` |
 | `\hpt3` | `x1 = 0; x2 = 0; x3 = 0` |
 
-With LaTeX output, `\mat2x2` gives `\begin{matrix} … \end{matrix}`. A template longer than the input method's 64-character
-limit is not inserted and your text stays as typed.
+With LaTeX output, `\mat2x2`, `\mat3x3`, `\mat4x4`, `\det3`, `\hpt3` and `\cases3` expand to `\begin{matrix} … \end{matrix}`, `\begin{vmatrix} … \end{vmatrix}` or `\begin{cases} … \end{cases}` (templates up to 512 characters) and place the cursor inside the first cell.
 
 ## 6. Quick calculations
 
@@ -215,9 +220,9 @@ by zero, the text stays as typed. An `=` sign in ordinary sentences is not affec
 
 By default TextVN inserts characters that work everywhere. If you write LaTeX or Typst, change the output style:
 
-- **Windows:** press **Ctrl + Alt + M** to step through *by application*, *plain characters*, *LaTeX*, *UnicodeMath* and
+- **Shortcut (Windows, macOS, Linux):** press **Ctrl + Alt + M** to step through *by application*, *plain characters*, *LaTeX*, *UnicodeMath* and
   *Typst*.
-- **macOS, Linux:** open the [configuration file](user-guide.md#12-tệp-cấu-hình) and set `output_mode` in the `math` section to
+- **Fixed setting:** open the [configuration file](user-guide.md#12-tệp-cấu-hình) and set `output_mode` in the `math` section to
   `"Normal"`, `"Latex"`, `"UnicodeMath"`, `"Typst"` or `"AutoByApp"`.
 
 For example, `` `/ `` gives `÷` with plain characters, `\frac{}{}` in LaTeX and `frac(, )` in Typst.
@@ -228,14 +233,22 @@ stay as they are.
 
 ## 8. Type with the AltGr key (optional)
 
-Does your keyboard have an AltGr key? Set `"altgr_enabled": true` in the `math` section of the configuration file, then hold
-AltGr and press a key: `a` α · `p` π · `m` µ · `o` Ω · `=` ≠ · `+` ± · `2` ² · `3` ³ · `d` ° · `x` × · `/` ÷ · `q` √ · `8` ∞.
+Set `"altgr_enabled": true` in the `math` section of the configuration file, then hold **Ctrl + Alt** (or **Ctrl + Alt + Shift**
+for `+`, `<`, `>`) on Windows, macOS or Linux and press a key:
+`a` α · `p` π · `m` µ · `o` Ω · `=` ≠ · `+` ± · `2` ² · `3` ³ · `d` ° · `x` × · `/` ÷ · `q` √ · `<` ≤ · `>` ≥ · `8` ∞.
 
-## 9. Not available yet
+## 9. Quick symbol palette and smart formula paste
 
-The Help window in TextVN mentions two shortcuts that do not work in the current release. Pressing them does nothing:
+When Math & Science is on, both shortcuts below work on Windows, macOS and Linux:
 
-- **Ctrl + Alt + V** (paste a formula) does not work yet.
-- **Ctrl + Alt + Space** (symbol palette) does not work yet.
+- **Ctrl + Alt + Space** — opens the quick symbol palette (`∑ `): type a Vietnamese or LaTeX name to filter, use **↑** / **↓**
+  to select, press **Enter** / **Tab**, digits **1–9** (while the search query is empty) or click to insert in the active output
+  style; press **Esc** to close without inserting.
+- **Ctrl + Alt + V** — reads a formula from the clipboard (read-only, without overwriting your clipboard) and inserts
+  it directly at the caret formatted for the active app (LaTeX for code editors / Overleaf, Typst syntax for Typst
+  files, clean Unicode symbols for Word, documents and chat apps). TextVN automatically skips clipboard items marked
+  private by password managers (failing closed when privacy metadata cannot be verified), as well as URLs, file paths
+  and ordinary text.
 
-Follow progress in [issue #479](https://github.com/hunglinhpt/TextVN/issues/479).
+All four shortcuts (**Ctrl + Shift + M**, **Ctrl + Alt + M**, **Ctrl + Alt + Space**, **Ctrl + Alt + V**) can be remapped in
+the `math.hotkeys` array of the [configuration file](user-guide.md#12-tệp-cấu-hình).
