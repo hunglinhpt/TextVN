@@ -1,3 +1,11 @@
+textvn (0.2.130-0ppa1) noble; urgency=medium
+
+  * Fcitx5: doi bo go ngay sau Enter khong con mat chu vua go (E253).
+  * Phim tat Math & Science (Ctrl+Shift+M, Ctrl+Alt+M) chay tren Linux.
+  * Mau cong thuc dai hien du.
+
+ -- Bui Hung Linh <hunglinhpt@users.noreply.github.com>  Sun, 27 Dec 2026 20:00:00 +0700
+
 textvn (0.2.129-0ppa1) noble; urgency=medium
 
   * Tu tieng Anh thong dung (microsoft) hien dung ngay luc dang go (E250).

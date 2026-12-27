@@ -706,7 +706,7 @@ Khi bật:
   viết công thức.
 - Trong `$...$`, `\(...\)` hay môi trường toán của LaTeX, tiếng Việt tự tạm dừng; trong `\text{...}`,
   `\section{...}` vẫn gõ tiếng Việt.
-- Riêng Windows: **Ctrl + Shift + M** bật/tắt nhanh Math & Science, **Ctrl + Alt + M** đổi kiểu xuất (ký tự
+- **Ctrl + Shift + M** bật/tắt nhanh Math & Science, **Ctrl + Alt + M** (macOS: Control + Option + M) đổi kiểu xuất (ký tự
   thường, LaTeX, Typst…).
 
 Đầy đủ: [MATH_SCIENCE_GUIDE.md](MATH_SCIENCE_GUIDE.md).

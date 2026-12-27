@@ -21,6 +21,48 @@ releases 0.2.96 and older keep their original technical format.*
 
 ## [Unreleased]
 
+## [0.2.130] — 2026-12-27
+
+Windows: gõ tiếp ngay sau Enter trong ô chat của Chrome, Edge lúc trình duyệt đang chậm thì chữ không còn bị đảo thứ tự, và Firefox không còn thỉnh thoảng gửi thêm một tin rỗng. Linux: đổi bộ gõ ngay sau Enter không làm mất chữ vừa gõ (Fcitx5). Math & Science: mẫu công thức dài hiện đủ, phím tắt chạy cả trên macOS và Linux.
+
+### Thay đổi
+
+- Math & Science: **Ctrl + Shift + M** (bật/tắt) và **Ctrl + Alt + M** (đổi kiểu xuất) nay chạy cả trên macOS và Linux, không chỉ Windows. Các phím này không có tác dụng trong ô mật khẩu. (MATH-2, #514)
+
+### Sửa lỗi
+
+- Windows: gõ tiếp ngay sau Enter trong ô chat của Chrome, Edge lúc trình duyệt đang chậm thì chữ giữ đúng thứ tự. Trước đây `đi học` có lúc gửi thành `di Dhocj`. (E260, #527)
+- Windows: Enter ngay sau chữ cuối trong Firefox không còn thỉnh thoảng xuống hai dòng hoặc gửi thêm một tin rỗng. (E234)
+- Windows: gõ rất nhanh sau Enter thì `?`, `!`, `(` và Shift + Enter không còn bị mất phần Shift. Tệp cài đặt chưa đọc được lúc đầu sẽ được đọc lại, kể cả khi TextVN ở khay chưa chạy. (E254, #506)
+- Windows: lỗi trong cửa sổ gợi ý, Bảng Emoji hay bảng Trợ lý không còn có thể làm đóng ứng dụng bạn đang gõ. (E255, #507)
+- Linux, Fcitx5: đổi bộ gõ ngay sau Enter thì chữ vừa gõ được giữ lại. Ở ô mật khẩu, các phím đang chờ được bỏ đi thay vì giao nhầm chỗ. (E253, #505)
+- Math & Science: các mẫu dài như `\mat3x3`, `\cases2`, `\hpt4` hiện đủ, không còn bị cắt ở 64 ký tự. AltGr kèm Shift ra đúng ký hiệu (`±`, `≤`, `≥`). (MATH-1, #513; MATH-2, #514)
+
+Giới hạn: trên Linux dùng IBus, nếu đổi bộ gõ đúng lúc vài phím sau Enter còn đang chờ thì các phím đó bị bỏ.
+
+Chất lượng: tiết kiệm 12,5 % số phím, 40,1 % chữ mờ đúng, Trợ lý phát hiện 98,0 % lỗi mẫu và 0 báo nhầm — không chỉ số nào tụt.
+
+**English**
+
+Windows: when you keep typing right after Enter in a Chrome or Edge chat box while the browser is slow, the letters no longer get scrambled, and Firefox no longer occasionally sends an extra empty message. Linux: switching input methods right after Enter no longer loses what you typed (Fcitx5). Math & Science: long formula templates appear in full, and the shortcuts work on macOS and Linux too.
+
+### Changed
+
+- Math & Science: **Ctrl + Shift + M** (on/off) and **Ctrl + Alt + M** (change output style) now work on macOS and Linux, not only Windows. They do nothing in password fields. (MATH-2, #514)
+
+### Fixed
+
+- Windows: letters typed right after Enter in a Chrome or Edge chat box keep their order while the browser is slow. Before, `đi học` was sometimes sent as `di Dhocj`. (E260, #527)
+- Windows: pressing Enter right after the last letter in Firefox no longer occasionally adds an extra line or sends an extra empty message. (E234)
+- Windows: when typing very fast after Enter, `?`, `!`, `(` and Shift + Enter no longer lose their Shift. A settings file that could not be read at first is read again, even when the TextVN tray app is not running. (E254, #506)
+- Windows: a fault in the suggestion window, the Emoji panel or the Assistant panel can no longer close the app you are typing in. (E255, #507)
+- Linux, Fcitx5: switching input methods right after Enter keeps the text you just typed. In password fields, waiting keys are dropped rather than sent to the wrong place. (E253, #505)
+- Math & Science: long templates such as `\mat3x3`, `\cases2` and `\hpt4` appear in full instead of being cut at 64 characters. AltGr with Shift gives the right symbol (`±`, `≤`, `≥`). (MATH-1, #513; MATH-2, #514)
+
+Limitation: on Linux with IBus, if you switch input methods while a few keys after Enter are still waiting, those keys are dropped.
+
+Quality: 12.5% of keystrokes saved, 40.1% of ghost text correct, the Assistant catches 98.0% of sample mistakes with 0 false alarms — no KPI regressed.
+
 ## [0.2.129] — 2026-12-27
 
 Gõ tiếng Anh lẫn tiếng Việt đỡ sai hơn: `microsoft store` hiện đúng ngay lúc đang gõ, xoá lùi rồi gõ lại vẫn đúng. Chữ mờ gợi ý trên Windows không còn chớp liên tục. Tính năng tự học không còn làm sai dấu từ đang gõ dở. Trợ lý nhận ra tên riêng viết thường và viết hoa. Áp dụng cho Windows, macOS và Linux.
@@ -6021,7 +6063,11 @@ git tag -a v0.1.0 -m "Release 0.1.0"
 git push origin v0.1.0
 ```
 
-[Unreleased]: https://github.com/hunglinhpt/TextVN/compare/v0.2.126...HEAD
+[Unreleased]: https://github.com/hunglinhpt/TextVN/compare/v0.2.130...HEAD
+[0.2.130]: https://github.com/hunglinhpt/TextVN/compare/v0.2.129...v0.2.130
+[0.2.129]: https://github.com/hunglinhpt/TextVN/compare/v0.2.128...v0.2.129
+[0.2.128]: https://github.com/hunglinhpt/TextVN/compare/v0.2.127...v0.2.128
+[0.2.127]: https://github.com/hunglinhpt/TextVN/compare/v0.2.126...v0.2.127
 [0.2.126]: https://github.com/hunglinhpt/TextVN/compare/v0.2.125...v0.2.126
 [0.2.125]: https://github.com/hunglinhpt/TextVN/compare/v0.2.124...v0.2.125
 [0.2.124]: https://github.com/hunglinhpt/TextVN/compare/v0.2.123...v0.2.124

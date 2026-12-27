@@ -33,6 +33,11 @@
   </provides>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.2.130" date="2026-12-27">
+      <description>
+        <p>Switching input methods right after Enter no longer loses what you typed (Fcitx5). Math &amp; Science shortcuts now work on Linux, and long formula templates appear in full.</p>
+      </description>
+    </release>
     <release version="0.2.129" date="2026-12-27">
       <description>
         <p>Common English words such as "microsoft" read correctly while you type them. Learning new words no longer breaks the word being typed. The Assistant capitalises proper names.</p>
