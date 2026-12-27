@@ -1129,7 +1129,15 @@ app.exec()
                         'user_pref("toolkit.telemetry.reportingpolicy.firstRun", false);')
                     @('-no-remote', '-profile', "`"$userData`"", '-new-window', $page)
                 } else { @("--user-data-dir=`"$userData`"", '--no-first-run', '--no-default-browser-check', '--disable-session-crashed-bubble', '--do-not-de-elevate', "--app=$page") }
-                Start-Process $b.Exe -ArgumentList $launch | Out-Null
+                # E261: trinh duyet dang tu cap nhat thi khoa tep cua no vai giay; cho xong roi mo, khong tinh la loi bo go.
+                $unlock = [Diagnostics.Stopwatch]::StartNew()
+                while ($true) {
+                    try { Start-Process $b.Exe -ArgumentList $launch -ErrorAction Stop | Out-Null; break } catch {
+                        if ($unlock.ElapsedMilliseconds -gt 60000) { throw }
+                        Write-Host "CH-TSF ${full}: $($b.Name) dang bi khoa, thu lai :: $($_.Exception.Message)"
+                        Start-Sleep -Seconds 2
+                    }
+                }
                 # Trinh duyet con chay thi cho toi 60 s (may CI ban o dia); da thoat thi mo lai ngay.
                 $opening = [Diagnostics.Stopwatch]::StartNew()
                 for ($i = 1; $opening.ElapsedMilliseconds -lt 60000 -and -not $proc; $i++) {
@@ -1263,6 +1271,7 @@ app.exec()
             }
             # Khi do hoac cham: in ca nhat ky cua ca nay (chi thoi diem va loai phim, khong co chu) de biet dung o dau.
             if (-not $ok -or ($waitMs -gt 2000 -and $case -ne 'shift')) { $caseTrace | Select-Object -Last 150 | Out-Host }
+            elseif ($kind -eq 'refocusbusy') { $caseTrace | Select-Object -Last 150 | Out-Host }
             elseif ($case -eq 'click' -or $kind -like 'refocus*') { Get-Content $trace | Select-Object -Last 45 | Where-Object { $_ -notmatch ' chr ' } | Out-Host }
             else { Get-Content $trace | Select-Object -Last 12 | Where-Object { $_ -match 'vk0D' } | Out-Host }
             Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
