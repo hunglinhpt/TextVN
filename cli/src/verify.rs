@@ -466,6 +466,8 @@ fn abi_exports() -> Vec<&'static str> {
         "ime_session_set_spell_provider",
         // SF-18: lưu hồ sơ học của engine trong session.
         "ime_session_style_persist",
+        // MATH-2: lưu cấu hình Math từ lệnh IME_SCMD_IPC (IBus/Fcitx5).
+        "ime_session_ipc_persist",
         // SEL-5b: đếm lỗi đã sửa từ kiểm tra vùng chọn (Dream RSI sel_fixes).
         "ime_session_note_sel_fixes",
         "ime_note_sel_fixes",

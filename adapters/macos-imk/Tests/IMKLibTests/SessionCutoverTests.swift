@@ -383,6 +383,42 @@ final class SessionCutoverTests: XCTestCase {
         XCTAssertNil(IpcMessage.decode(Data(#"{"type":"AssistReport","issues":[{"kind":1}],"auto_fixed":0}"#.utf8)))
     }
 
+    /// MATH-2: `ToggleMath` / `CycleMathMode` round-trip qua IPC và chord Math vượt qua cổng `isChordSwift`.
+    func testMathHotkeysIpcAndSessionRouting() throws {
+        XCTAssertEqual(IpcMessage.decode(IpcMessage.toggleMath.jsonData), .toggleMath)
+        XCTAssertEqual(IpcMessage.decode(IpcMessage.cycleMathMode.jsonData), .cycleMathMode)
+
+        let ctrlShiftM = KeyEvent(vk: 0x4D, ch: 0, mods: FFI.modCtrl | FFI.modShift, keyDown: true)
+        let ctrlAltM = KeyEvent(vk: 0x4D, ch: 0, mods: FFI.modCtrl | FFI.modAlt, keyDown: true)
+        let ctrlAltA = KeyEvent(vk: 0x41, ch: 0x61, mods: FFI.modCtrl | FFI.modAlt, keyDown: true)
+        let ctrlAltPlus = KeyEvent(vk: 0xBB, ch: 0x2B, mods: FFI.modCtrl | FFI.modAlt | FFI.modShift, keyDown: true)
+        let cmdM = KeyEvent(vk: 0x4D, ch: 0, mods: FFI.modMeta, keyDown: true)
+        let ctrlA = KeyEvent(vk: 0x41, ch: 0, mods: FFI.modCtrl, keyDown: true)
+        XCTAssertTrue(TextVNInputController.isMathSessionChord(ctrlShiftM))
+        XCTAssertTrue(TextVNInputController.isMathSessionChord(ctrlAltM))
+        XCTAssertTrue(TextVNInputController.isMathSessionChord(ctrlAltA))
+        XCTAssertTrue(TextVNInputController.isMathSessionChord(ctrlAltPlus))
+        XCTAssertFalse(TextVNInputController.isMathSessionChord(cmdM))
+        XCTAssertFalse(TextVNInputController.isMathSessionChord(ctrlA))
+
+        let cfg = Data(#"{"config_version":1,"enabled":true,"math":{"enabled":false,"altgr_enabled":true,"output_mode":"Normal"}}"#.utf8)
+        let drv = try XCTUnwrap(SessionDriver(config: cfg))
+        XCTAssertTrue(drv.isActive)
+        // Ctrl+Shift+M bật Math + phát IME_SCMD_IPC(ToggleMath)
+        let toggleCmds = drv.key(down: true, vk: 0x4D, ch: 0, mods: FFI.modCtrl | FFI.modShift, nowMs: 100) ?? []
+        XCTAssertTrue(toggleCmds.contains { $0.kind == UInt32(IME_SCMD_EAT_KEY) })
+        XCTAssertTrue(toggleCmds.contains { $0.kind == UInt32(IME_SCMD_IPC) && IpcMessage.decode(Data($0.text.utf8)) == .toggleMath })
+        // AltGr+a -> α và AltGr+Shift++ -> ± ngay lập tức
+        let altA = drv.key(down: true, vk: 0x41, ch: UInt32(UnicodeScalar("a").value), mods: FFI.modCtrl | FFI.modAlt, nowMs: 120) ?? []
+        XCTAssertTrue(altA.contains { $0.kind == UInt32(IME_SCMD_COMMIT) && $0.text == "α" })
+        let altPlus = drv.key(down: true, vk: 0xBB, ch: UInt32(UnicodeScalar("+").value), mods: FFI.modCtrl | FFI.modAlt | FFI.modShift, nowMs: 140) ?? []
+        XCTAssertTrue(altPlus.contains { $0.kind == UInt32(IME_SCMD_COMMIT) && $0.text == "±" })
+        // Ctrl+Alt+M xoay mode + phát IME_SCMD_IPC(CycleMathMode)
+        let cycleCmds = drv.key(down: true, vk: 0x4D, ch: 0, mods: FFI.modCtrl | FFI.modAlt, nowMs: 160) ?? []
+        XCTAssertTrue(cycleCmds.contains { $0.kind == UInt32(IME_SCMD_EAT_KEY) })
+        XCTAssertTrue(cycleCmds.contains { $0.kind == UInt32(IME_SCMD_IPC) && IpcMessage.decode(Data($0.text.utf8)) == .cycleMathMode })
+    }
+
     /// Controller tạo mặc định DO SESSION điều khiển và gõ ra y hệt session thuần trên corpus.
     func testDefaultControllerIsSessionDriven() throws {
         try requireLayout()

@@ -975,6 +975,15 @@ impl Session {
         self.host.as_deref().is_some_and(|h| h.inline_open())
     }
 
+    /// MATH-2 (G22): tra cứu hành động phím tắt Math từ `config.math.hotkeys[]` (dùng chung cho
+    /// adapter cần xử lý trước khi mở edit session, vd. Windows TSF `handle_key`).
+    #[must_use]
+    pub fn math_hotkey_action(&self, vk: u32, mods: u32) -> Option<&str> {
+        self.host
+            .as_deref()
+            .and_then(|h| h.math_hotkey_action(vk, mods))
+    }
+
     /// E229: adapter báo bảng emoji `:` không còn trên màn hình ⇒ phím kế đi như khi không có bảng. Gõ tiếp chữ sau
     /// `:` thì bảng hiện lại.
     pub fn inline_emoji_lost(&mut self) {

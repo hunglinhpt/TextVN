@@ -2355,6 +2355,19 @@ pub extern "C" fn ime_session_style_persist(
     session_abi::ime_session_style_persist_impl(s, path_utf8, path_len)
 }
 
+/// MATH-2 (G22): lưu thay đổi cấu hình từ lệnh `IME_SCMD_IPC` (`ToggleMath`, `CycleMathMode`)
+/// xuống `config.json` ở `path` (UTF-8) cho adapter Linux không chạy khay (IBus/Fcitx5).
+#[no_mangle]
+pub extern "C" fn ime_session_ipc_persist(
+    s: *mut ime_session,
+    msg_json: *const u8,
+    msg_len: usize,
+    path_utf8: *const u8,
+    path_len: usize,
+) -> i32 {
+    session_abi::ime_session_ipc_persist_impl(s, msg_json, msg_len, path_utf8, path_len)
+}
+
 /// SEL-5b (G19a): cộng `n` lỗi vừa áp từ kiểm tra vùng chọn (bảng xem trước SEL-5 / sửa an toàn) vào
 /// Dream RSI của engine trong session — adapter gọi ngay sau khi chèn văn bản đã sửa thành công, với
 /// `fixes_applied` do `ime_document_report_apply_checked` trả. Chỉ đếm (G8).

@@ -207,8 +207,22 @@ uint32_t lc_drive_event(lc_drive *d, const ime_session_event_v1 *ev, const lc_dr
         case IME_SCMD_CARET_LEFT:
             if (ops->caret_left && c->arg0 > 0) ops->caret_left(ops->ctx, c->arg0);
             break;
+        case IME_SCMD_IPC: {
+            /* MATH-2: lưu ToggleMath / CycleMathMode xuống config.json để bền qua khởi động lại
+             * và tự đồng bộ sang mọi cửa sổ khác qua lc_drive_sync_config (IBus/Fcitx5 không chạy khay). */
+            char path[1024];
+            if (p && n > 0 && lc_config_resolve_path(path, sizeof(path)) == 0) {
+                (void)ime_session_ipc_persist(
+                    d->session,
+                    (const uint8_t *)p,
+                    n,
+                    (const uint8_t *)path,
+                    strlen(path));
+            }
+            break;
+        }
         default:
-            /* IME_SCMD_IPC: Linux không có khay (tray) — bỏ qua; lệnh lạ của bản mới: bỏ qua. */
+            /* Lệnh lạ của bản mới: bỏ qua. */
             break;
         }
     }

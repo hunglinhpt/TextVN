@@ -485,6 +485,10 @@ int32_t      ime_session_set_spell_provider(ime_session *s, const ime_os_spell_v
 /* SF-18 (G19): lưu hồ sơ học của engine trong session vào config.json ở path (UTF-8) — cùng thân với
  * ime_style_profile_persist. Session không có engine ⇒ IME_OK. */
 int32_t      ime_session_style_persist(ime_session *s, const uint8_t *path, size_t path_len);
+/* MATH-2 (G22): lưu thay đổi cấu hình từ lệnh IME_SCMD_IPC (ToggleMath / CycleMathMode) xuống config.json
+ * ở path (UTF-8) cho adapter Linux không chạy khay (IBus/Fcitx5). Lệnh IPC khác ⇒ IME_OK (bỏ qua). */
+int32_t      ime_session_ipc_persist(ime_session *s, const uint8_t *msg_json, size_t msg_len,
+                                     const uint8_t *path, size_t path_len);
 /* SEL-5b (G19a): cộng n lỗi vừa áp từ kiểm tra vùng chọn (xem trước SEL-5 / sửa an toàn) vào Dream RSI
  * của engine — gọi SAU khi chèn văn bản đã sửa thành công, n = *out_fixes_applied của
  * ime_document_report_apply_checked. Xuất qua drain (rsi_delta.sel_fixes); chỉ đếm (G8).

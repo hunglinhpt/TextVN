@@ -868,4 +868,31 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, IpcServerDelega
         crashCount = max(crashCount, count == 0 ? 1 : count)
         updateStatusIcon()
     }
+
+    /// MATH-2: thứ tự xoay vòng chế độ đầu ra Math thống nhất với `session/src/pipeline.rs` và `tray/src/svc.rs`:
+    /// `AutoByApp → Normal → Latex → UnicodeMath → Typst → AutoByApp`.
+    public static func nextMathOutputMode(_ current: String) -> String {
+        switch current {
+        case "AutoByApp": return "Normal"
+        case "Normal": return "Latex"
+        case "Latex": return "UnicodeMath"
+        case "UnicodeMath": return "Typst"
+        case "Typst": return "AutoByApp"
+        default: return "Normal"
+        }
+    }
+
+    public func ipcServerDidToggleMath(_ server: IpcServer) {
+        configStore.config.math.enabled.toggle()
+        configStore.persist()
+        server.broadcastConfigReload(version: UInt64(Date().timeIntervalSince1970))
+        updateMenuState()
+    }
+
+    public func ipcServerDidCycleMathMode(_ server: IpcServer) {
+        configStore.config.math.output_mode = Self.nextMathOutputMode(configStore.config.math.output_mode)
+        configStore.persist()
+        server.broadcastConfigReload(version: UInt64(Date().timeIntervalSince1970))
+        updateMenuState()
+    }
 }

@@ -184,15 +184,16 @@ impl Engine {
             is_word_equation: self.math_profile.is_word_equation,
             altgr_blocked: false,
         };
-        // AltGr = Ctrl+Alt + ký tự (Windows); còn lại chord hệ thống → bỏ qua.
+        // AltGr = Ctrl+Alt[+Shift] + ký tự (3 OS); Shift cần cho `+`, `<`, `>`.
         let non_caps_mods = k.mods & !keymap::MOD_CAPS;
-        let is_altgr = non_caps_mods == (keymap::MOD_CTRL | keymap::MOD_ALT);
+        let is_altgr = non_caps_mods == (keymap::MOD_CTRL | keymap::MOD_ALT)
+            || non_caps_mods == (keymap::MOD_CTRL | keymap::MOD_ALT | keymap::MOD_SHIFT);
         let plain = non_caps_mods
             & (keymap::MOD_CTRL | keymap::MOD_ALT | keymap::MOD_SUPER | keymap::MOD_META)
             == 0;
         if is_altgr {
             if self.opts.math.altgr_enabled && !guard.blocks_chords() {
-                if let Some(action) = textvn_math::chords::altgr_chord(c) {
+                if let Some(action) = textvn_math::chords::altgr_chord(c.to_ascii_lowercase()) {
                     return self.math_outcome(action, None);
                 }
             }
@@ -2384,7 +2385,8 @@ impl Engine {
             altgr_blocked: false,
         };
         let non_caps_mods = k.mods & !keymap::MOD_CAPS;
-        let is_altgr = non_caps_mods == (keymap::MOD_CTRL | keymap::MOD_ALT);
+        let is_altgr = non_caps_mods == (keymap::MOD_CTRL | keymap::MOD_ALT)
+            || non_caps_mods == (keymap::MOD_CTRL | keymap::MOD_ALT | keymap::MOD_SHIFT);
         let plain = non_caps_mods
             & (keymap::MOD_CTRL | keymap::MOD_ALT | keymap::MOD_SUPER | keymap::MOD_META)
             == 0;
@@ -2392,7 +2394,7 @@ impl Engine {
         let eff_mode = self.math_effective_mode();
         if is_altgr {
             if self.opts.math.altgr_enabled && !guard.blocks_chords() {
-                if let Some(action) = textvn_math::chords::altgr_chord(c) {
+                if let Some(action) = textvn_math::chords::altgr_chord(c.to_ascii_lowercase()) {
                     return self.preview_math_outcome(action, None);
                 }
             }

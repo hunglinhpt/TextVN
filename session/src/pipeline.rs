@@ -1249,9 +1249,9 @@ impl EngineHost {
         !self.gated(vk_, ch, mods)
     }
 
-    /// AltGr của Math (TSF): Ctrl+Alt[+Shift] + phím in được khi `math.enabled` và
-    /// `math.altgr_enabled` (`key_event.rs` `is_math_altgr`, E62).
-    fn tsf_math_altgr(&self, mods: u32) -> bool {
+    /// AltGr của Math (3 OS): Ctrl+Alt[+Shift] + phím in được khi `math.enabled` và
+    /// `math.altgr_enabled` (E62 / MATH-2 — thống nhất Windows, macOS, Linux).
+    fn math_altgr_allowed(&self, mods: u32) -> bool {
         let m = mods & !MOD_CAPS;
         let o = self.engine.options();
         (m == (MOD_CTRL | MOD_ALT) || m == (MOD_CTRL | MOD_ALT | MOD_SHIFT))
@@ -1259,8 +1259,48 @@ impl EngineHost {
             && o.math.altgr_enabled
     }
 
+    /// MATH-2: tra cứu tổ hợp phím tắt Math trong `config.math.hotkeys[]` (G22: một nguồn cho 3 OS).
+    /// Ô secure hoặc phím bơm (`MOD_INJECTED`) ⇒ `None`.
+    #[must_use]
+    pub fn math_hotkey_action(&self, vk_: u32, mods: u32) -> Option<&str> {
+        if self.ctx.secure || mods & MOD_INJECTED != 0 {
+            return None;
+        }
+        match_math_hotkey(&self.engine.options().math.hotkeys, vk_, mods)
+    }
+
+    /// MATH-2: xử lý tổ hợp phím tắt Math (`toggle_sticky`/`toggle_math`, `cycle_mode`) ngay trong
+    /// session cho mọi nền tảng (Windows, macOS IMK, Linux IBus/Fcitx5/Wayland): chốt từ đang soạn,
+    /// cập nhật tuỳ chọn tại chỗ để hiệu lực tức thì (kể cả Linux không có tray), đồng thời phát
+    /// `SessionCommand::Ipc` để tray/menu bar lưu `config.v1.json` và đồng bộ mọi tiến trình khác.
+    fn try_math_hotkey(&mut self, vk_: u32, mods: u32, out: &mut Commands) -> bool {
+        use crate::SessionCommand as C;
+        let action = match self.math_hotkey_action(vk_, mods) {
+            Some("toggle_sticky" | "toggle_math") => 1u8,
+            Some("cycle_mode") => 2u8,
+            _ => return false,
+        };
+        self.reset(false, out);
+        let mut opts = self.engine.options().clone();
+        match action {
+            1 => {
+                opts.math.enabled = !opts.math.enabled;
+                self.engine.set_options(opts);
+                out.push(C::Ipc(textvn_ipc::Message::ToggleMath));
+            }
+            2 => {
+                opts.math.output_mode = cycle_math_output_mode(opts.math.output_mode);
+                self.engine.set_options(opts);
+                out.push(C::Ipc(textvn_ipc::Message::CycleMathMode));
+            }
+            _ => unreachable!(),
+        }
+        out.push(C::EatKey);
+        true
+    }
+
     /// Phím bị cổng adapter chặn: phím bơm (`VK_PACKET`/`VK_PROCESSKEY` trên Windows), chord (TSF:
-    /// Ctrl/Alt/Win trừ Ctrl+Space và AltGr Math — E104; Linux: chừa Ctrl+Space, tính Meta), ô
+    /// Ctrl/Alt/Win trừ Ctrl+Space và AltGr Math — E104; Linux: chừa Ctrl+Space và AltGr Math, tính Meta), ô
     /// secure, tiếng Việt tắt (trừ [`Self::vi_off_passthrough`]).
     fn gated(&self, vk_: u32, ch: u32, mods: u32) -> bool {
         let injected = mods & MOD_INJECTED != 0;
@@ -1268,11 +1308,12 @@ impl EngineHost {
         let chord = if self.linux() {
             mods & (MOD_CTRL | MOD_ALT | MOD_SUPER | MOD_META) != 0
                 && !linux_ctrl_space(vk_, ch, mods)
+                && !self.math_altgr_allowed(mods)
         } else {
             let ctrl_space = vk_ == vk::SPACE && (mods & !MOD_CAPS) == MOD_CTRL;
             (mods & (MOD_CTRL | MOD_ALT | MOD_SUPER) != 0
                 && !ctrl_space
-                && !self.tsf_math_altgr(mods))
+                && !self.math_altgr_allowed(mods))
                 || vk_ == vk::PACKET
                 || vk_ == vk::PROCESSKEY
         };
@@ -1289,6 +1330,9 @@ impl EngineHost {
             out.push(C::TimerCancel {
                 id: crate::assist::TIMER_AUTOFIX,
             });
+        }
+        if self.try_math_hotkey(vk_, mods, out) {
+            return;
         }
         if self.assist_key_before_engine(vk_, ch, mods, out) {
             return;
@@ -1570,7 +1614,7 @@ pub fn linux_key_to_engine(vk_: u32, ch: u32, mods: u32) -> (KeyKind, u32, u32) 
     let key = if linux_ctrl_space(vk_, ch, mods) {
         KeyKind::CtrlSpace
     } else {
-        KeyKind::classify(vk_, ch)
+        KeyKind::classify_with_mods(vk_, ch, mods)
     };
     let evk = match key {
         KeyKind::Backspace => vk::BACK,
@@ -1581,4 +1625,111 @@ pub fn linux_key_to_engine(vk_: u32, ch: u32, mods: u32) -> (KeyKind, u32, u32) 
         _ => vk_,
     };
     (key, evk, key.engine_ch())
+}
+
+/// MATH-2 (G22): phân tích chuỗi tổ hợp phím trong `config.math.hotkeys[]` (vd. `"Ctrl+Shift+M"`,
+/// `"Ctrl+Alt+Space"`, `"Ctrl+Alt+F8"`) thành `(vk_chuẩn, mods_mask)`. Yêu cầu ít nhất 1 phím bổ
+/// trợ và đúng 1 phím chính; chuỗi sai trả `None` (fail-safe).
+#[must_use]
+pub fn parse_hotkey_combo(combo: &str) -> Option<(u32, u32)> {
+    let mut mods = 0u32;
+    let mut key: Option<u32> = None;
+    for raw in combo.split('+') {
+        let tok = raw.trim();
+        if tok.is_empty() {
+            return None;
+        }
+        if tok.eq_ignore_ascii_case("ctrl") || tok.eq_ignore_ascii_case("control") {
+            mods |= MOD_CTRL;
+        } else if tok.eq_ignore_ascii_case("alt")
+            || tok.eq_ignore_ascii_case("option")
+            || tok.eq_ignore_ascii_case("opt")
+        {
+            mods |= MOD_ALT;
+        } else if tok.eq_ignore_ascii_case("shift") {
+            mods |= MOD_SHIFT;
+        } else if tok.eq_ignore_ascii_case("super") || tok.eq_ignore_ascii_case("win") {
+            mods |= MOD_SUPER;
+        } else if tok.eq_ignore_ascii_case("meta")
+            || tok.eq_ignore_ascii_case("cmd")
+            || tok.eq_ignore_ascii_case("command")
+        {
+            mods |= MOD_META;
+        } else {
+            if key.is_some() {
+                return None;
+            }
+            let vk_parsed = if tok.len() == 1 {
+                let b = tok.as_bytes()[0];
+                if b.is_ascii_alphabetic() {
+                    u32::from(b.to_ascii_uppercase())
+                } else if b.is_ascii_digit() {
+                    u32::from(b)
+                } else {
+                    return None;
+                }
+            } else if tok.eq_ignore_ascii_case("space") {
+                vk::SPACE
+            } else if tok.eq_ignore_ascii_case("tab") {
+                vk::TAB
+            } else if tok.eq_ignore_ascii_case("enter") || tok.eq_ignore_ascii_case("return") {
+                vk::RETURN
+            } else if tok.eq_ignore_ascii_case("esc") || tok.eq_ignore_ascii_case("escape") {
+                vk::ESCAPE
+            } else if (tok.starts_with('F') || tok.starts_with('f')) && tok.len() <= 3 {
+                let num: u32 = tok[1..].parse().ok()?;
+                if (1..=12).contains(&num) {
+                    0x6F + num
+                } else {
+                    return None;
+                }
+            } else {
+                return None;
+            };
+            key = Some(vk_parsed);
+        }
+    }
+    let vk_val = key?;
+    if mods == 0 {
+        return None;
+    }
+    Some((vk_val, mods))
+}
+
+/// MATH-2: tìm hành động Math khớp `(vk, mods)` trong danh sách `config.math.hotkeys`.
+/// Bỏ qua `MOD_CAPS` và `MOD_INJECTED` khi so modifier.
+#[must_use]
+pub fn match_math_hotkey(
+    hotkeys: &[textvn_math::config::HotkeySpec],
+    vk_: u32,
+    mods: u32,
+) -> Option<&str> {
+    let want_mods = mods & !(MOD_CAPS | MOD_INJECTED);
+    if want_mods == 0 {
+        return None;
+    }
+    for spec in hotkeys {
+        if let Some((hvk, hmods)) = parse_hotkey_combo(&spec.combo) {
+            if hvk == vk_ && hmods == want_mods {
+                return Some(spec.action.as_ref());
+            }
+        }
+    }
+    None
+}
+
+/// MATH-2: thứ tự xoay vòng chế độ đầu ra Math thống nhất với `tray/src/svc.rs`:
+/// `AutoByApp → Normal → Latex → UnicodeMath → Typst → AutoByApp`.
+#[must_use]
+pub const fn cycle_math_output_mode(
+    cur: textvn_math::MathOutputMode,
+) -> textvn_math::MathOutputMode {
+    use textvn_math::MathOutputMode as M;
+    match cur {
+        M::AutoByApp => M::Normal,
+        M::Normal => M::Latex,
+        M::Latex => M::UnicodeMath,
+        M::UnicodeMath => M::Typst,
+        M::Typst => M::AutoByApp,
+    }
 }

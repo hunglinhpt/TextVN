@@ -163,7 +163,12 @@ impl State {
                         .push((id, Instant::now() + Duration::from_millis(u64::from(ms))));
                 }
                 ImRequest::TimerCancel { id } => self.timers.retain(|(t, _)| *t != id),
-                ImRequest::Ipc(m) => self.tray_send(&m),
+                ImRequest::Ipc(m) => {
+                    self.tray_send(&m);
+                    if self.tray_sock.is_none() {
+                        self.persist_math_ipc(&m);
+                    }
+                }
                 ImRequest::Mode(vi_on) => self.mode_changed(vi_on),
                 ImRequest::CaretLeft(steps) => {
                     if self.vk_has_keymap {
@@ -207,6 +212,29 @@ impl State {
         };
         if sock.stream.write_all(&frame).is_err() {
             self.tray_drop();
+        }
+    }
+
+    /// MATH-2: khi Wayland chạy độc lập không có khay, lưu `ToggleMath`/`CycleMathMode` nguyên tử
+    /// vào `config.json` để bền qua khởi động lại và các cửa sổ khác tự tải lại.
+    fn persist_math_ipc(&self, m: &textvn_ipc::Message) {
+        let (enabled, mode) = match m {
+            textvn_ipc::Message::ToggleMath => {
+                let Some(h) = self.session.as_ref().and_then(|s| s.host()) else {
+                    return;
+                };
+                (Some(h.engine().options().math.enabled), None)
+            }
+            textvn_ipc::Message::CycleMathMode => {
+                let Some(h) = self.session.as_ref().and_then(|s| s.host()) else {
+                    return;
+                };
+                (None, Some(h.engine().options().math.output_mode))
+            }
+            _ => return,
+        };
+        if let Some(p) = textvn_config::config_path() {
+            let _ = textvn_config::doc::persist_math_state(&p, enabled, mode);
         }
     }
 
