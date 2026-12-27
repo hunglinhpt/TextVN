@@ -182,8 +182,51 @@ impl State {
                     }
                 }
                 ImRequest::EmojiOpenBrowser => open_emoji_browser(),
+                ImRequest::MathSmartPaste => self.perform_math_smart_paste(),
             }
         }
+    }
+
+    /// MATH-4 (G8/G22): đọc clipboard Wayland qua `wl-paste` có hạn cứng 250 ms (`poll` + `SIGKILL`)
+    /// và fail-closed: BẮT BUỘC `wl-paste --list-types` trả về exit 0 và không chứa
+    /// `x-kde-passwordManagerHint` trước khi đọc văn bản.
+    fn perform_math_smart_paste(&mut self) {
+        let Some(session) = self.session.as_mut() else {
+            return;
+        };
+        const CLIP_TIMEOUT: Duration = Duration::from_millis(250);
+        // Fail-closed: nếu --list-types thất bại, quá hạn hoặc có cờ mật khẩu → từ chối ngay.
+        let Some(types_bytes) = run_cmd_bounded("wl-paste", &["--list-types"], 4096, CLIP_TIMEOUT)
+        else {
+            return;
+        };
+        let types = String::from_utf8_lossy(&types_bytes);
+        if types.contains("x-kde-passwordManagerHint") {
+            return;
+        }
+        let clip_bytes = run_cmd_bounded(
+            "wl-paste",
+            &["--no-newline", "--type", "text/plain;charset=utf-8"],
+            65_536,
+            CLIP_TIMEOUT,
+        )
+        .filter(|b| !b.is_empty())
+        .or_else(|| run_cmd_bounded("wl-paste", &["--no-newline"], 65_536, CLIP_TIMEOUT))
+        .filter(|b| !b.is_empty());
+        let Some(clip_bytes) = clip_bytes else {
+            return;
+        };
+        let Ok(clip) = std::str::from_utf8(&clip_bytes) else {
+            return;
+        };
+        let Some(payload) = session.smart_paste_convert(clip) else {
+            return;
+        };
+        if payload.text.is_empty() {
+            return;
+        }
+        self.im.commit_string(payload.text);
+        self.im.commit(self.serial);
     }
 
     // ---- WL-2: khay (state.json + IPC) ----
@@ -823,5 +866,129 @@ impl State {
                 "textvn-wayland-im: keymap không đọc được — bỏ qua phím tới khi có keymap mới"
             ),
         }
+    }
+}
+
+/// MATH-4 (review PR #516 BLOCKER 1): chạy tiến trình phụ (`wl-paste`) với hạn cứng `timeout`
+/// bằng `O_NONBLOCK` + `poll` + `SIGKILL` khi quá hạn hoặc vượt `max_bytes`, tránh treo/deadlock
+/// khi chính ứng dụng đang focus giữ clipboard.
+fn run_cmd_bounded(
+    program: &str,
+    args: &[&str],
+    max_bytes: usize,
+    timeout: Duration,
+) -> Option<Vec<u8>> {
+    use std::process::{Command, Stdio};
+    let mut child = Command::new(program)
+        .args(args)
+        .stdin(Stdio::null())
+        .stderr(Stdio::null())
+        .stdout(Stdio::piped())
+        .spawn()
+        .ok()?;
+    let mut stdout = child.stdout.take()?;
+    let fd = stdout.as_raw_fd();
+    // SAFETY: `fd` là descriptor pipe hợp lệ thuộc sở hữu của `stdout`.
+    unsafe {
+        let fl = libc::fcntl(fd, libc::F_GETFL);
+        if fl >= 0 {
+            let _ = libc::fcntl(fd, libc::F_SETFL, fl | libc::O_NONBLOCK);
+        }
+    }
+    let deadline = Instant::now() + timeout;
+    let mut out = Vec::new();
+    let mut buf = [0u8; 4096];
+    let mut aborted = false;
+    loop {
+        let now = Instant::now();
+        if now >= deadline {
+            aborted = true;
+            break;
+        }
+        let rem_ms = deadline
+            .duration_since(now)
+            .as_millis()
+            .min(i32::MAX as u128) as i32;
+        let mut pfd = libc::pollfd {
+            fd,
+            events: libc::POLLIN,
+            revents: 0,
+        };
+        // SAFETY: con trỏ `pfd` hợp lệ, nfds = 1.
+        let pr = unsafe { libc::poll(&mut pfd, 1, rem_ms) };
+        if pr < 0 {
+            if std::io::Error::last_os_error().kind() == std::io::ErrorKind::Interrupted {
+                continue;
+            }
+            aborted = true;
+            break;
+        }
+        if pr == 0 {
+            aborted = true;
+            break;
+        }
+        loop {
+            match stdout.read(&mut buf) {
+                Ok(0) => {
+                    drop(stdout);
+                    // Đợi tiến trình kết thúc trong phần thời gian còn lại.
+                    loop {
+                        match child.try_wait() {
+                            Ok(Some(st)) => return st.success().then_some(out),
+                            Ok(None) => {
+                                if Instant::now() >= deadline {
+                                    let _ = child.kill();
+                                    let _ = child.wait();
+                                    return None;
+                                }
+                                std::thread::sleep(Duration::from_millis(5));
+                            }
+                            Err(_) => {
+                                let _ = child.kill();
+                                let _ = child.wait();
+                                return None;
+                            }
+                        }
+                    }
+                }
+                Ok(n) => {
+                    if out.len().saturating_add(n) > max_bytes {
+                        aborted = true;
+                        break;
+                    }
+                    out.extend_from_slice(&buf[..n]);
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => break,
+                Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+                Err(_) => {
+                    aborted = true;
+                    break;
+                }
+            }
+        }
+        if aborted {
+            break;
+        }
+    }
+    drop(stdout);
+    let _ = child.kill();
+    let _ = child.wait();
+    None
+}
+
+#[cfg(test)]
+mod clip_timeout_tests {
+    use super::*;
+
+    #[test]
+    fn math4_run_cmd_bounded_kills_hanging_child_fast() {
+        let start = Instant::now();
+        let res = run_cmd_bounded("sleep", &["5"], 4096, Duration::from_millis(120));
+        assert!(res.is_none(), "lệnh treo quá hạn phải bị huỷ");
+        assert!(
+            start.elapsed() < Duration::from_millis(1000),
+            "phải kết thúc nhanh sau hạn 120ms, thực tế: {:?}",
+            start.elapsed()
+        );
     }
 }

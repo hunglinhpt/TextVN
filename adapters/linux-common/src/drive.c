@@ -2,6 +2,10 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+#if !defined(_WIN32)
+#define _POSIX_C_SOURCE 200809L
+#endif
+
 #include "lc_drive.h"
 
 #include "lc_compose.h"   /* lc_config_resolve_path */
@@ -10,6 +14,15 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#if !defined(_WIN32)
+#include <errno.h>
+#include <fcntl.h>
+#include <poll.h>
+#include <signal.h>
+#include <sys/wait.h>
+#include <time.h>
+#include <unistd.h>
+#endif
 
 void lc_drive_sync_config(lc_drive *d, const lc_config_state *cfg) {
     if (!d || !d->session || !cfg || !cfg->loaded) return;
@@ -221,6 +234,9 @@ uint32_t lc_drive_event(lc_drive *d, const ime_session_event_v1 *ev, const lc_dr
             }
             break;
         }
+        case IME_SCMD_MATH_SMART_PASTE: /* MATH-4 */
+            if (ops->math_smart_paste) ops->math_smart_paste(ops->ctx);
+            break;
         default:
             /* Lệnh lạ của bản mới: bỏ qua. */
             break;
@@ -343,4 +359,200 @@ uint32_t lc_drive_timer(lc_drive *d, uint32_t id, uint64_t now_ms, const lc_driv
     ev.arg = id;
     ev.now_ms = now_ms;
     return lc_drive_event(d, &ev, ops);
+}
+
+/* MATH-4 (G8): kiểm tra cờ riêng tư trên danh sách MIME clipboard Linux (KDE/Klipper/KeePassXC). */
+int lc_clipboard_types_are_private(const char *types, size_t len) {
+    static const char hint[] = "x-kde-passwordManagerHint";
+    const size_t hlen = sizeof(hint) - 1u;
+    if (!types || len < hlen) return 0;
+    for (size_t i = 0; i + hlen <= len; i++) {
+        if (memcmp(types + i, hint, hlen) == 0) return 1;
+    }
+    return 0;
+}
+
+#if !defined(_WIN32)
+#define LC_CLIP_TIMEOUT_MS 250u
+
+static uint64_t clip_monotonic_ms(void) {
+    struct timespec ts;
+    if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0) return 0;
+    return (uint64_t)ts.tv_sec * 1000u + (uint64_t)(ts.tv_nsec / 1000000L);
+}
+
+static void kill_and_reap(pid_t pid) {
+    (void)kill(pid, SIGKILL);
+    int status = 0;
+    while (waitpid(pid, &status, 0) < 0 && errno == EINTR) {}
+}
+
+/* Chạy lệnh đọc clipboard với hạn cứng LC_CLIP_TIMEOUT_MS (poll non-blocking + SIGKILL nếu treo)
+ * để tránh treo/deadlock khi chính cửa sổ đang focus giữ clipboard (review PR #516 BLOCKER 1). */
+static int run_clip_cmd(char *const argv[], char *buf, size_t cap, size_t *out_len) {
+    if (!buf || cap < 2u || !out_len) return -1;
+    *out_len = 0;
+    buf[0] = '\0';
+    int pfd[2];
+    if (pipe(pfd) != 0) return -1;
+    pid_t pid = fork();
+    if (pid < 0) {
+        close(pfd[0]);
+        close(pfd[1]);
+        return -1;
+    }
+    if (pid == 0) {
+        close(pfd[0]);
+        (void)dup2(pfd[1], STDOUT_FILENO);
+        close(pfd[1]);
+        int devnull = open("/dev/null", O_RDWR);
+        if (devnull >= 0) {
+            (void)dup2(devnull, STDIN_FILENO);
+            (void)dup2(devnull, STDERR_FILENO);
+            if (devnull > 2) close(devnull);
+        }
+        execvp(argv[0], argv);
+        _exit(127);
+    }
+    close(pfd[1]);
+    int fl = fcntl(pfd[0], F_GETFL, 0);
+    if (fl >= 0) (void)fcntl(pfd[0], F_SETFL, fl | O_NONBLOCK);
+
+    const uint64_t deadline = clip_monotonic_ms() + LC_CLIP_TIMEOUT_MS;
+    size_t total = 0;
+    int timed_out = 0;
+    int oversized = 0;
+    for (;;) {
+        uint64_t now = clip_monotonic_ms();
+        if (now >= deadline) {
+            timed_out = 1;
+            break;
+        }
+        int rem = (int)(deadline - now);
+        struct pollfd fds;
+        fds.fd = pfd[0];
+        fds.events = POLLIN;
+        fds.revents = 0;
+        int pr = poll(&fds, 1, rem);
+        if (pr < 0) {
+            if (errno == EINTR) continue;
+            timed_out = 1;
+            break;
+        }
+        if (pr == 0) {
+            timed_out = 1;
+            break;
+        }
+        for (;;) {
+            if (total + 1u >= cap) {
+                /* Dữ liệu vượt trần cap — từ chối để không bao giờ đọc danh sách MIME/clipboard bị cắt cụt. */
+                oversized = 1;
+                break;
+            }
+            ssize_t n = read(pfd[0], buf + total, cap - 1u - total);
+            if (n > 0) {
+                total += (size_t)n;
+                continue;
+            }
+            if (n == 0) {
+                goto done_read;
+            }
+            if (errno == EAGAIN || errno == EWOULDBLOCK) break;
+            if (errno == EINTR) continue;
+            timed_out = 1;
+            goto done_read;
+        }
+        if (oversized) break;
+    }
+done_read:
+    close(pfd[0]);
+    if (timed_out || oversized) {
+        kill_and_reap(pid);
+        buf[0] = '\0';
+        *out_len = 0;
+        return -1;
+    }
+    int status = 0;
+    for (;;) {
+        pid_t r = waitpid(pid, &status, WNOHANG);
+        if (r == pid) break;
+        if (r < 0) {
+            if (errno == EINTR) continue;
+            buf[0] = '\0';
+            *out_len = 0;
+            return -1;
+        }
+        if (clip_monotonic_ms() >= deadline) {
+            kill_and_reap(pid);
+            buf[0] = '\0';
+            *out_len = 0;
+            return -1;
+        }
+        struct timespec nap = {0, 5000000L}; /* 5 ms */
+        (void)nanosleep(&nap, NULL);
+    }
+    buf[total] = '\0';
+    *out_len = total;
+    return (WIFEXITED(status) && WEXITSTATUS(status) == 0) ? 0 : -1;
+}
+
+/* Đọc clipboard Linux kiểu FAIL-CLOSED (G8, review PR #516 BLOCKER 2):
+ * CHỈ đọc văn bản sau khi bước kiểm tra MIME (--list-types / -t TARGETS) thành công (exit 0)
+ * VÀ xác nhận không chứa `x-kde-passwordManagerHint`. Không dùng `xsel` vì không đọc được MIME. */
+static int read_linux_clipboard_safe(char *buf, size_t cap, size_t *out_len) {
+    char types[4096];
+    size_t tlen = 0;
+    const char *wl = getenv("WAYLAND_DISPLAY");
+    if (wl && wl[0] != '\0') {
+        char *const argv_types[] = {(char *)"wl-paste", (char *)"--list-types", NULL};
+        if (run_clip_cmd(argv_types, types, sizeof(types), &tlen) == 0) {
+            if (lc_clipboard_types_are_private(types, tlen)) return -1;
+            char *const argv_utf8[] = {
+                (char *)"wl-paste", (char *)"--no-newline", (char *)"--type",
+                (char *)"text/plain;charset=utf-8", NULL};
+            if (run_clip_cmd(argv_utf8, buf, cap, out_len) == 0 && *out_len > 0) return 0;
+            char *const argv_plain[] = {(char *)"wl-paste", (char *)"--no-newline", NULL};
+            if (run_clip_cmd(argv_plain, buf, cap, out_len) == 0 && *out_len > 0) return 0;
+            return -1;
+        }
+        /* wl-paste không sẵn hoặc lỗi/quá hạn: không đọc qua wl-paste; nếu có DISPLAY XWayland,
+         * nhánh X11 bên dưới vẫn phải tự vượt qua cổng xclip -t TARGETS exit 0 (fail-closed). */
+    }
+    const char *disp = getenv("DISPLAY");
+    if (disp && disp[0] != '\0') {
+        char *const argv_targets[] = {
+            (char *)"xclip", (char *)"-o", (char *)"-selection", (char *)"clipboard",
+            (char *)"-t", (char *)"TARGETS", NULL};
+        if (run_clip_cmd(argv_targets, types, sizeof(types), &tlen) != 0) return -1;
+        if (lc_clipboard_types_are_private(types, tlen)) return -1;
+        char *const argv_xclip[] = {
+            (char *)"xclip", (char *)"-o", (char *)"-selection", (char *)"clipboard", NULL};
+        if (run_clip_cmd(argv_xclip, buf, cap, out_len) == 0 && *out_len > 0) return 0;
+    }
+    return -1;
+}
+#endif
+
+int lc_drive_smart_paste(lc_drive *d, char *out_utf8, size_t cap, size_t *out_len) {
+    if (!d || !d->session || !out_utf8 || cap < 2u || !out_len) return 0;
+    *out_len = 0;
+    out_utf8[0] = '\0';
+#if defined(_WIN32)
+    return 0;
+#else
+    char clip[65536];
+    size_t clip_len = 0;
+    if (read_linux_clipboard_safe(clip, sizeof(clip), &clip_len) != 0 || clip_len == 0) {
+        return 0;
+    }
+    size_t written = 0;
+    int32_t rc = ime_session_smart_paste(
+        d->session, (const uint8_t *)clip, clip_len, (uint8_t *)out_utf8, cap, &written, NULL, 0,
+        NULL, NULL, 0, NULL);
+    if (rc == IME_OK && written > 0) {
+        *out_len = written;
+        return 1;
+    }
+    return 0;
+#endif
 }

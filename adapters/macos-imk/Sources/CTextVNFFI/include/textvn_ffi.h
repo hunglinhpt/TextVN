@@ -425,6 +425,7 @@ int32_t      ime_emoji_record_use(ime_instance *inst,
 #define IME_SCMD_EMOJI_INLINE_SHOW 17u  /* EMOJI-6a: arg0 = selected; text = muc `glyph U+001F shortcode` cach nhau U+001E */
 #define IME_SCMD_EMOJI_INLINE_HIDE 18u  /* EMOJI-6a: an bang goi y emoji inline */
 #define IME_SCMD_EMOJI_OPEN_BROWSER 19u /* EMOJI-6f: chon dong "Mo bang emoji day du" o bang ':' - adapter mo Bang Emoji day du cua OS (sau DELETE_BEFORE, khong co COMMIT) */
+#define IME_SCMD_MATH_SMART_PASTE  20u  /* MATH-4: Ctrl+Alt+V Smart Formula Paste — adapter kiem bao mat clipboard OS, goi ime_session_smart_paste roi dan */
 
 typedef struct ime_session ime_session;
 
@@ -518,6 +519,14 @@ int32_t      ime_session_emoji_picker_suggestions(const ime_session *s, int32_t 
 int32_t      ime_session_set_idle_poll(ime_session *s, int32_t on);
 int32_t      ime_session_poll_idle(ime_session *s, uint32_t budget_us, uint64_t now_ms,
                                    ime_session_out_v1 *out, int32_t *pending);
+/* MATH-4 (G22): chuyen doi cong thuc clipboard theo app/mode hien hanh cua session + ghi Dream RSI (G19).
+ * Ghi UTF-8 NUL-terminated vao out_text (va tuy chon out_mathml/out_html cho Word/MathType — NULL neu bo qua).
+ * Tra IME_OK voi *out_text_len > 0 khi chuyen duoc; *out_text_len == 0 khi khong phai cong thuc / bi chan / tat. */
+int32_t      ime_session_smart_paste(ime_session *s,
+                                     const uint8_t *clip_utf8, size_t clip_len,
+                                     uint8_t *out_text, size_t text_cap, size_t *out_text_len,
+                                     uint8_t *out_mathml, size_t mathml_cap, size_t *out_mathml_len,
+                                     uint8_t *out_html, size_t html_cap, size_t *out_html_len);
 /* ---- SF-3 (P0-6 §5 compose) — planner preedit/commit dùng chung (`textvn_session::compose`) ----
  * Hàm thuần, không trạng thái: adapter cấp ime_compose_plan_v1 (stack, abi_version đặt trước).
  * `cur` = text đang soạn (UTF-32, có thể NULL khi cur_len = 0); `r` = kết quả ime_key của phím.

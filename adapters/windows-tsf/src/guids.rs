@@ -33,3 +33,6 @@ pub const GUID_PRESERVED_MATH_MODE: GUID = GUID::from_u128(0x2C6F1E83_5A4D_4B7E_
 #[cfg(windows)]
 pub const GUID_PRESERVED_MATH_PALETTE: GUID =
     GUID::from_u128(0x2C6F1E83_5A4D_4B7E_8F19_A3D2C4B5E623);
+/// MATH-4: Ctrl+Alt+V — Smart Formula Paste qua session (G8/G22).
+#[cfg(windows)]
+pub const GUID_PRESERVED_MATH_PASTE: GUID = GUID::from_u128(0x2C6F1E83_5A4D_4B7E_8F19_A3D2C4B5E624);

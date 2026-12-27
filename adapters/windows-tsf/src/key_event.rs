@@ -278,11 +278,12 @@ impl ITfKeyEventSink_Impl for KeySink_Impl {
             );
             return Ok(eaten.into());
         }
-        // E221 + MATH-3: Ctrl+Alt+E/M/Space đi cùng đường với phím tới qua key sink.
+        // E221 + MATH-3 + MATH-4: Ctrl+Alt+E/M/Space/V đi cùng đường với phím tới qua key sink.
         let chord = match guid {
             g if g == crate::guids::GUID_PRESERVED_EMOJI => Some(0x45),
             g if g == crate::guids::GUID_PRESERVED_MATH_MODE => Some(0x4D),
             g if g == crate::guids::GUID_PRESERVED_MATH_PALETTE => Some(0x20),
+            g if g == crate::guids::GUID_PRESERVED_MATH_PASTE => Some(0x56),
             _ => None,
         };
         if let Some(vk) = chord {
@@ -1055,6 +1056,7 @@ fn handle_key_inner(
     }
 
     let is_math_palette = math_action.as_deref() == Some("palette");
+    let is_math_smart_paste = math_action.as_deref() == Some("smart_paste");
     let math_palette_open = shared
         .drive
         .try_borrow()
@@ -1071,7 +1073,7 @@ fn handle_key_inner(
     // Ngoại lệ:
     // - Ctrl+Space được giữ lại cho Text Prediction & Text Correct.
     // - AltGr (Ctrl+Alt+<phím in được>) được giữ lại khi Math & Science + AltGr bật.
-    // - Ctrl+Alt+Space (Quick Math Palette) và mọi phím khi palette đang mở đi qua session.
+    // - Ctrl+Alt+Space (Quick Math Palette), Ctrl+Alt+V (Smart Paste) và mọi phím khi palette mở đi qua session.
     let is_ctrl_space = vk == 0x20 && mods_no_caps == MOD_CTRL;
     let is_math_altgr = (mods_no_caps == (MOD_CTRL | MOD_ALT)
         || mods_no_caps == (MOD_CTRL | MOD_ALT | MOD_SHIFT))
@@ -1084,7 +1086,8 @@ fn handle_key_inner(
         && ((mods & (MOD_CTRL | MOD_ALT | MOD_SUPER) != 0
             && !is_ctrl_space
             && !is_math_altgr
-            && !is_math_palette)
+            && !is_math_palette
+            && !is_math_smart_paste)
             || vk == vkc::PACKET
             || vk == vkc::PROCESSKEY)
     {
@@ -1094,7 +1097,11 @@ fn handle_key_inner(
         return false;
     }
 
-    if !is_math_palette && !math_palette_open && shared.engine_mode().is_none() {
+    if !is_math_palette
+        && !is_math_smart_paste
+        && !math_palette_open
+        && shared.engine_mode().is_none()
+    {
         shared.dead_key_armed.set(false);
         end_composition(shared, ctx);
         shared.reset_engine();

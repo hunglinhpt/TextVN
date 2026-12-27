@@ -362,6 +362,10 @@ pub enum SessionCommand {
     /// (Windows: lệnh IPC lên khay; Linux: `textvn-settings --emoji`; macOS: thông báo cho TextVN.app).
     /// Đi sau `DeleteBefore` (xoá `:query`); không kèm `Commit`.
     EmojiOpenBrowser,
+    /// MATH-4 (G8/G22): người dùng nhấn `Ctrl+Alt+V` (hoặc phím tắt `action = "smart_paste"` trong
+    /// `config.math.hotkeys[]`) — adapter kiểm tra cờ bảo mật clipboard OS, đọc text clipboard, gọi
+    /// [`Session::smart_paste_convert`] / `ime_session_smart_paste` rồi chèn kết quả phù hợp app đích.
+    MathSmartPaste,
 }
 
 const POOL_MAX_STRINGS: usize = 8;
@@ -934,6 +938,38 @@ impl Session {
         true
     }
 
+    /// Như [`Self::set_key_context`] nhưng nhận `&str` cho `app_id` để đường nóng mỗi phím
+    /// (Windows TSF) không cấp phát `String` khi ngữ cảnh chưa đổi (PERF-3).
+    pub fn set_key_context_ref(
+        &mut self,
+        secure: bool,
+        role: u32,
+        caps: u32,
+        hint: i64,
+        app_id: &str,
+        imk_strategy: Option<(i64, bool)>,
+    ) -> bool {
+        if let Some(cur) = self.key_ctx.as_ref() {
+            if cur.secure == secure
+                && cur.role == role
+                && cur.caps == caps
+                && cur.hint == hint
+                && cur.app_id == app_id
+                && cur.imk_strategy == imk_strategy
+            {
+                return false;
+            }
+        }
+        self.set_key_context(KeyContext {
+            secure,
+            role,
+            caps,
+            hint,
+            app_id: app_id.to_owned(),
+            imk_strategy,
+        })
+    }
+
     /// E233: mốc Enter gần nhất, cho adapter dựng session mới ở mỗi lần nhận con trỏ (Wayland).
     #[must_use]
     pub fn enter_mark(&self) -> reset::ResetTracker {
@@ -989,6 +1025,18 @@ impl Session {
     #[must_use]
     pub fn math_palette_open(&self) -> bool {
         self.host.as_deref().is_some_and(|h| h.math_palette_open())
+    }
+
+    /// MATH-4 (G22): chuyển đổi công thức từ chuỗi clipboard theo ngữ cảnh app/mode của session
+    /// và ghi nhận Dream RSI (G19). Trả `None` khi tính năng tắt, ô secure, hoặc clipboard không
+    /// phải công thức hợp lệ / bị từ chối cứng (URL, đường dẫn, mật khẩu…).
+    pub fn smart_paste_convert(
+        &mut self,
+        clipboard_utf8: &str,
+    ) -> Option<textvn_math::clipboard::SmartPastePayload> {
+        self.host
+            .as_deref_mut()
+            .and_then(|h| h.smart_paste_convert(clipboard_utf8))
     }
 
     /// E229: adapter báo bảng emoji `:` không còn trên màn hình ⇒ phím kế đi như khi không có bảng. Gõ tiếp chữ sau

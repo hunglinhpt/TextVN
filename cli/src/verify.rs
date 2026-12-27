@@ -277,6 +277,10 @@ fn abi_constants() -> Vec<(&'static str, i64)> {
             "IME_SCMD_EMOJI_OPEN_BROWSER",
             IME_SCMD_EMOJI_OPEN_BROWSER as i64,
         ),
+        (
+            "IME_SCMD_MATH_SMART_PASTE",
+            IME_SCMD_MATH_SMART_PASTE as i64,
+        ),
         // SF-3 (P0-6 §5 compose): planner dùng chung.
         ("IME_COMPOSE_ABI_VERSION", IME_COMPOSE_ABI_VERSION as i64),
         ("IME_COMPOSE_MAX", IME_COMPOSE_MAX as i64),
@@ -481,6 +485,8 @@ fn abi_exports() -> Vec<&'static str> {
         // LOOP-1 phần 2b: đường chậm của session.
         "ime_session_set_idle_poll",
         "ime_session_poll_idle",
+        // MATH-4: Smart Formula Paste (G8/G22).
+        "ime_session_smart_paste",
         // SF-3 (P0-6 §5 compose).
         "ime_compose_plan",
         "ime_imk_plan",

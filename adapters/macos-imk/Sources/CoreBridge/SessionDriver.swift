@@ -206,6 +206,49 @@ public final class SessionDriver {
         return (Self.decode(&out), pending != 0)
     }
 
+    // MARK: - MATH-4 Smart Formula Paste
+
+    public struct SmartPasteResult: Equatable {
+        public let text: String
+        public let mathml: String?
+        public let html: String?
+    }
+
+    /// MATH-4 (G22): chuyển đổi công thức clipboard theo app/mode hiện hành của session + Dream RSI.
+    /// Trả `nil` nếu nội dung không phải công thức, bị từ chối cứng, hoặc tính năng/ô secure chặn.
+    public func smartPaste(_ clipboardText: String) -> SmartPasteResult? {
+        guard let session else { return nil }
+        let input = Array(clipboardText.utf8)
+        guard !input.isEmpty else { return nil }
+        let cap = 65_536
+        var textBuf = [UInt8](repeating: 0, count: cap)
+        var mmlBuf = [UInt8](repeating: 0, count: cap)
+        var htmlBuf = [UInt8](repeating: 0, count: cap)
+        var textLen: Int = 0
+        var mmlLen: Int = 0
+        var htmlLen: Int = 0
+        let rc: Int32 = input.withUnsafeBufferPointer { inPtr in
+            textBuf.withUnsafeMutableBufferPointer { tPtr in
+                mmlBuf.withUnsafeMutableBufferPointer { mPtr in
+                    htmlBuf.withUnsafeMutableBufferPointer { hPtr in
+                        ime_session_smart_paste(
+                            session,
+                            inPtr.baseAddress, inPtr.count,
+                            tPtr.baseAddress, cap, &textLen,
+                            mPtr.baseAddress, cap, &mmlLen,
+                            hPtr.baseAddress, cap, &htmlLen
+                        )
+                    }
+                }
+            }
+        }
+        guard rc == IME_OK, textLen > 0 else { return nil }
+        let text = String(decoding: textBuf[..<min(textLen, cap)], as: UTF8.self)
+        let mathml = mmlLen > 0 ? String(decoding: mmlBuf[..<min(mmlLen, cap)], as: UTF8.self) : nil
+        let html = htmlLen > 0 ? String(decoding: htmlBuf[..<min(htmlLen, cap)], as: UTF8.self) : nil
+        return SmartPasteResult(text: text, mathml: mathml, html: html)
+    }
+
     // MARK: - private
 
     private func shutDown() {

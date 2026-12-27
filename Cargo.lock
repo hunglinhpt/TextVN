@@ -388,6 +388,7 @@ dependencies = [
  "textvn-ffi",
  "textvn-field-detect",
  "textvn-ipc",
+ "textvn-math",
  "textvn-session",
  "textvn-strategy",
  "textvn-win-ui",

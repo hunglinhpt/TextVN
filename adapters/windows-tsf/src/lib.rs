@@ -37,6 +37,8 @@ pub mod edit_session;
 pub mod guids;
 #[cfg(windows)]
 pub mod ipc_client;
+#[cfg(windows)]
+pub mod smart_paste;
 
 /// Stub non-Windows: Linux không chạy IPC thread (engine đọc state.json trực tiếp).
 #[cfg(not(windows))]
