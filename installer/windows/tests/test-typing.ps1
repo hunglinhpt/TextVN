@@ -151,7 +151,10 @@ public static class TvKeys {
             if (c == '\t') { Tap(0x09); continue; }
             if (c == ',') { Tap(0xBC); continue; }
             if (c == '.') { Tap(0xBE); continue; }
-            if (c == '=') { Tap(0xBB); continue; }  // VK_OEM_PLUS (=) cho E257 (=15000000bc)
+            if (c == '=') { Tap(0xBB); continue; }  // VK_OEM_PLUS (=) cho E257/E262
+            if (c == '-') { Tap(0xBD); continue; }  // VK_OEM_MINUS (-) cho E262
+            if (c == '[') { Tap(0xDB); continue; }  // VK_OEM_4 ([) cho E262
+            if (c == ']') { Tap(0xDD); continue; }  // VK_OEM_6 (]) cho E262
             if (c == '^') { Tap(0x24); continue; }  // Home
             if (c == '<') { Tap(0x08); continue; }  // Backspace (HK-10)
             if (c == '{') { Tap(0x25); continue; }  // Left (HK-10)
@@ -851,6 +854,27 @@ foreach ($a in $apps) {
     # Go lai tu da co: danh sach tu goi y cua Notepad++ bat len giua tu, khong duoc lam mat dau.
     [TvKeys]::Type("Xong. hocj hocj hocj tieengs tieengs vieetj vieetj ")
     Check $app 'NPP-01 go lai tu da co trong bai' (U 'Xong. H\u1ecdc h\u1ecdc h\u1ecdc ti\u1ebfng ti\u1ebfng vi\u1ec7t vi\u1ec7t ')
+
+    # E262 (#533): ho so vi-VN phai dung bo cuc thay the US (0x0409) de hang so 0-9 va = - [ ] khong ra ky tu 042A.
+    [TvKeys]::Type('0123456789=-[]')
+    Check $app 'E262 hang so va dau = - [ ]' '0123456789=-[]'
+    if (-not $Hook -and $app.Name -eq 'notepad') {
+        $hklPid = [uint32]0
+        $hklTid = [TvKeys]::GetWindowThreadProcessId($app.Main, [ref]$hklPid)
+        $hklVal = [TvKeys]::GetKeyboardLayout($hklTid).ToInt64()
+        $hklLayout = ($hklVal -shr 16) -band 0xFFFF
+        Write-Host ('E262 notepad HKL = 0x{0:X} (layout=0x{1:04X})' -f $hklVal, $hklLayout)
+        if ($hklLayout -eq 0x042A) {
+            $hklLine = ('FAIL [notepad] E262 HKL khong dung bo cuc 042A: got 0x{0:X}' -f $hklVal)
+            $script:fail++
+            Write-Host $hklLine
+            $script:results.Add($hklLine)
+        } else {
+            $hklLine = ('PASS [notepad] E262 HKL khong dung bo cuc 042A (0x{0:X})' -f $hklVal)
+            Write-Host $hklLine
+            $script:results.Add($hklLine)
+        }
+    }
 
     # E257 (#520): =15000000bc + Tab -> Muoi lam trieu dong chan (ca Notepad lan Notepad++ CUAS).
     [TvKeys]::Type("=15000000bc`t")

@@ -41,6 +41,46 @@ pub const LANGID_EN: u16 = 0x0409; // en-US
 #[cfg_attr(not(windows), allow(dead_code))]
 pub const REGISTER_LANGS: [(&str, u16); 2] = [("VI", LANGID_VI), ("EN", LANGID_EN)];
 
+/// E262 (#533): HKL bàn phím Mỹ (US QWERTY) truyền làm `hklsubstitute` khi đăng ký hồ sơ
+/// `vi-VN` (`0x042A`). Nếu để `HKL::default()` (`0`), Windows gắn bố cục tiếng Việt cũ
+/// `0x042A042A` (`KBDVNTC.DLL`), khiến hàng phím số `0-9` ra `ăâêồđ` và `=` ra `₫`.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub const HKL_SUBSTITUTE_US: u32 = 0x0409_0409;
+/// Tên giá trị registry lưu bố cục thay thế trong `LanguageProfile\0x0000042a\{PROFILE}`.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub const CTF_SUBSTITUTE_LAYOUT_VALUE: &str = "SubstituteLayout";
+/// Giá trị `SubstituteLayout` (KLID US) cho đường fallback per-user HKCU.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub const CTF_SUBSTITUTE_LAYOUT_US: &str = "0x00000409";
+
+/// E262 (#533): `hklsubstitute` theo ngôn ngữ profile (`vi-VN` → US `0x04090409`, `en-US` → `0`).
+#[cfg_attr(not(windows), allow(dead_code))]
+#[must_use]
+pub const fn substitute_hkl_raw_for_lang(lang: u16) -> u32 {
+    if lang == LANGID_VI {
+        HKL_SUBSTITUTE_US
+    } else {
+        0
+    }
+}
+
+/// E262 (#533): kiểm tra `HKL` trả về từ `GetSubstituteKeyboardLayout` có trỏ về US (`0x0409`) không.
+#[cfg_attr(not(windows), allow(dead_code))]
+#[must_use]
+pub const fn substitute_hkl_is_us(hkl_raw: usize) -> bool {
+    (hkl_raw & 0xFFFF) == LANGID_EN as usize
+}
+
+/// E262 (#533): kiểm tra chuỗi/giá trị hex `SubstituteLayout` (`0x00000409`, `00000409`, `0x04090409`)
+/// có trỏ về bố cục US (`0x0409`) không.
+#[cfg_attr(not(windows), allow(dead_code))]
+#[must_use]
+pub fn substitute_layout_str_is_us(raw: &str) -> bool {
+    let hex = raw.trim().trim_start_matches("0x").trim_start_matches("0X");
+    !hex.is_empty()
+        && u32::from_str_radix(hex, 16).is_ok_and(|v| (v & 0xFFFF) == u32::from(LANGID_EN))
+}
+
 // ─── Helpers (cross-platform phần text) ──────────────────────────────────────────────────────────
 
 /// `HKCU\Software\Classes\CLSID\{CLSID}` — registry key đăng ký COM per-user.
@@ -1288,6 +1328,74 @@ mod win_impl {
         }
     }
 
+    /// E262 (#533): đọc `HKL` bố cục thay thế từ `ITfInputProcessorProfileSubstituteLayout`.
+    fn read_substitute_layout_hkl(lang: u16) -> Option<usize> {
+        unsafe {
+            let sub: ITfInputProcessorProfileSubstituteLayout =
+                CoCreateInstance(&CLSID_TF_InputProcessorProfiles, None, CLSCTX_INPROC_SERVER)
+                    .ok()?;
+            let hkl = sub
+                .GetSubstituteKeyboardLayout(&CLSID_TIP, lang, &PROFILE_GUID)
+                .ok()?;
+            Some(hkl.0 as usize)
+        }
+    }
+
+    /// E262 (#533): đọc giá trị có tên (`SubstituteLayout`, cả `REG_SZ` lẫn `REG_DWORD`) từ registry.
+    fn reg_read_named_layout(root: HKEY, path: &str, name: &str) -> Option<String> {
+        let subkey = wide(path);
+        let val_name = wide(name);
+        let mut reg_type = REG_VALUE_TYPE(0);
+        let mut buf = [0u8; 256];
+        let mut size = buf.len() as u32;
+        // SAFETY: buffer và kích thước khớp nhau; chỉ đọc giá trị `SubstituteLayout`.
+        let status = unsafe {
+            RegGetValueW(
+                root,
+                PCWSTR(subkey.as_ptr()),
+                PCWSTR(val_name.as_ptr()),
+                RRF_RT_REG_SZ | RRF_RT_REG_DWORD,
+                Some(&mut reg_type),
+                Some(buf.as_mut_ptr() as *mut _),
+                Some(&mut size),
+            )
+        };
+        if status != ERROR_SUCCESS {
+            return None;
+        }
+        if reg_type == REG_DWORD && size >= 4 {
+            let v = u32::from_le_bytes([buf[0], buf[1], buf[2], buf[3]]);
+            return Some(format!("0x{v:08x}"));
+        }
+        if reg_type == REG_SZ && size >= 2 {
+            let units = (size as usize) / 2;
+            let w: Vec<u16> = buf[..units * 2]
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .map(|&c| u16::from_le_bytes(c))
+                .take_while(|&u| u != 0)
+                .collect();
+            return Some(String::from_utf16_lossy(&w));
+        }
+        None
+    }
+
+    /// E262 (#533): hồ sơ `vi-VN` dưới HKLM đã gắn bố cục thay thế US (`0x0409`) chưa.
+    /// Dùng riêng để cảnh báo/nâng cấp — KHÔNG gộp vào `machine_profile_metadata_ok()` để tránh
+    /// làm hỏng cài đặt (exit 3) hoặc ghi đè HKCU nếu Windows không đọc được thuộc tính này.
+    fn vi_substitute_layout_ok() -> bool {
+        if read_substitute_layout_hkl(LANGID_VI).is_some_and(substitute_hkl_is_us) {
+            return true;
+        }
+        reg_read_named_layout(
+            HKEY_LOCAL_MACHINE,
+            &ctf_profile_key(LANGID_VI),
+            CTF_SUBSTITUTE_LAYOUT_VALUE,
+        )
+        .is_some_and(|s| substitute_layout_str_is_us(&s))
+    }
+
     /// Đăng ký profile + category qua API TSF. Profile ghi HKLM (cần admin);
     /// RegisterCategory TSF tự quyết định nơi lưu và **thường thành công cả khi
     /// không admin** — vì vậy category được thử ĐỘC LẬP với profile: dừng sớm ở
@@ -1306,6 +1414,7 @@ mod win_impl {
                 let mgr: ITfInputProcessorProfileMgr =
                     CoCreateInstance(&CLSID_TF_InputProcessorProfiles, None, CLSCTX_INPROC_SERVER)?;
                 for (tag, lang) in REGISTER_LANGS {
+                    let hkl_sub = HKL(substitute_hkl_raw_for_lang(lang) as usize as *mut _);
                     mgr.RegisterProfile(
                         &CLSID_TIP,
                         lang,
@@ -1313,12 +1422,60 @@ mod win_impl {
                         desc_s,
                         icon_s,
                         0,
-                        HKL::default(),
+                        hkl_sub,
                         0,
                         true,
                         0,
                     )?;
-                    say(&format!("  RegisterProfile({tag}) → OK"));
+                    // E262 (#533): bản cũ nâng cấp có thể đã có key vi-VN không có SubstituteLayout;
+                    // nếu RegisterProfile không ghi đè, thử SubstituteKeyboardLayout rồi Unregister+Register.
+                    if lang == LANGID_VI {
+                        let mut sub = read_substitute_layout_hkl(LANGID_VI).unwrap_or(0);
+                        if !substitute_hkl_is_us(sub) {
+                            if let Ok(prof) = CoCreateInstance::<_, ITfInputProcessorProfiles>(
+                                &CLSID_TF_InputProcessorProfiles,
+                                None,
+                                CLSCTX_INPROC_SERVER,
+                            ) {
+                                let _ = prof.SubstituteKeyboardLayout(
+                                    &CLSID_TIP,
+                                    LANGID_VI,
+                                    &PROFILE_GUID,
+                                    hkl_sub,
+                                );
+                            }
+                            sub = read_substitute_layout_hkl(LANGID_VI).unwrap_or(0);
+                        }
+                        if !substitute_hkl_is_us(sub) {
+                            let _ = mgr.UnregisterProfile(&CLSID_TIP, LANGID_VI, &PROFILE_GUID, 0);
+                            mgr.RegisterProfile(
+                                &CLSID_TIP,
+                                LANGID_VI,
+                                &PROFILE_GUID,
+                                desc_s,
+                                icon_s,
+                                0,
+                                hkl_sub,
+                                0,
+                                true,
+                                0,
+                            )?;
+                            sub = read_substitute_layout_hkl(LANGID_VI).unwrap_or(0);
+                        }
+                        let reg_raw = reg_read_named_layout(
+                            HKEY_LOCAL_MACHINE,
+                            &ctf_profile_key(LANGID_VI),
+                            CTF_SUBSTITUTE_LAYOUT_VALUE,
+                        );
+                        say(&format!(
+                            "  RegisterProfile({tag}) → OK (SubstituteLayout HKL=0x{sub:08X}, reg={reg_raw:?})"
+                        ));
+                        if !vi_substitute_layout_ok() {
+                            say("  WARN: hồ sơ vi-VN chưa xác nhận được SubstituteLayout US (0x0409) — giữ nguyên cài đặt, không chặn");
+                        }
+                    } else {
+                        say(&format!("  RegisterProfile({tag}) → OK"));
+                    }
                 }
                 Ok(())
             }
@@ -1392,6 +1549,14 @@ mod win_impl {
                 RegValue::Dword(0),
             );
             ok &= set_reg_value(HKEY_CURRENT_USER, &key, Some("Enable"), RegValue::Dword(1));
+            if lang == LANGID_VI {
+                ok &= set_reg_value(
+                    HKEY_CURRENT_USER,
+                    &key,
+                    Some(CTF_SUBSTITUTE_LAYOUT_VALUE),
+                    RegValue::Sz(CTF_SUBSTITUTE_LAYOUT_US),
+                );
+            }
         }
         say(&format!(
             "  CTF TIP per-user (HKCU) → {}",
@@ -2055,6 +2220,9 @@ mod win_impl {
                 .is_some_and(|p| p.eq_ignore_ascii_case(&dll_s) && Path::new(&p).is_file());
         if activate_machine_for_user {
             say("  Dùng COM/profile HKLM; dọn override TextVN HKCU cũ trước khi bật cho user");
+            if !vi_substitute_layout_ok() {
+                say("  WARN: hồ sơ máy vi-VN từ bản cũ chưa có SubstituteLayout US (E262) — chạy lại bộ cài hoặc `textvn-cli register --scope machine` để cập nhật");
+            }
             if !(delete_tree(HKEY_CURRENT_USER, &k)
                 & delete_tree(HKEY_CURRENT_USER, &ctf_tip_key()))
             {
@@ -3308,6 +3476,27 @@ mod tests {
         assert!(NEEDS_MACHINE_REGISTRATION_MSG.contains("E184"));
         assert!(NEEDS_MACHINE_REGISTRATION_MSG.contains("hook bàn phím"));
         assert!(NEEDS_MACHINE_REGISTRATION_MSG.contains("Program Files"));
+    }
+
+    /// E262 (#533) P/N/B: hồ sơ `vi-VN` truyền `hklsubstitute = 0x04090409` (US QWERTY),
+    /// `en-US` giữ `0`; kiểm nhận diện `HKL` và chuỗi `SubstituteLayout`.
+    #[test]
+    fn e262_vi_profile_substitute_layout_us_pnb() {
+        // P: vi-VN luôn dùng US substitute, en-US không cần substitute riêng.
+        assert_eq!(substitute_hkl_raw_for_lang(LANGID_VI), HKL_SUBSTITUTE_US);
+        assert_eq!(substitute_hkl_raw_for_lang(LANGID_EN), 0);
+        assert!(substitute_hkl_is_us(HKL_SUBSTITUTE_US as usize));
+        assert!(substitute_hkl_is_us(0x0000_0409));
+        assert!(substitute_layout_str_is_us(CTF_SUBSTITUTE_LAYOUT_US));
+        assert!(substitute_layout_str_is_us("00000409"));
+        assert!(substitute_layout_str_is_us("0x04090409"));
+        // N: bố cục 042A (KBDVNTC.DLL) hoặc 0 / chuỗi rỗng / sai định dạng phải bị từ chối.
+        assert!(!substitute_hkl_is_us(0));
+        assert!(!substitute_hkl_is_us(0x042A_042A));
+        assert!(!substitute_layout_str_is_us("0x0000042a"));
+        assert!(!substitute_layout_str_is_us("0x042a042a"));
+        assert!(!substitute_layout_str_is_us(""));
+        assert!(!substitute_layout_str_is_us("not-hex"));
     }
 
     /// R2-115: lệnh RunOnce dọn file khoá ≤ 260 ký tự (R2-94); rmdir không `/s`.
