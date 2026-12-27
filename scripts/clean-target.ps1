@@ -5,7 +5,18 @@
 .DESCRIPTION
     Inspects Cargo target directory breakdown, verifies no build or IDE processes
     are actively locking files under target/, and safely reclaims disk space via
-    cargo-sweep, targeted cleanup, or cargo clean.
+    targeted cleanup or cargo clean.
+
+    E259 (-Mode Workspace): run after every version bump or release. Cargo keys
+    intermediate files by package version, so each TextVN version leaves a full stale
+    set (about 2.8 GB of test builds) that is never reused. Removes the intermediates
+    of TextVN's own crates in every profile and target triple, plus leftovers of the
+    pre-1.100 Cargo layout (deps/, .fingerprint/, build/<pkg>-<hash>/). Keeps
+    third-party crates warm and final binaries (target/release/*.exe, *.dll) intact.
+    cargo-sweep is not used: 0.8.0 only knows the old layout and silently does nothing.
+
+    -Mode DebugBuild removes debug/build. Since Cargo 1.100 that directory holds ALL
+    debug intermediates, third-party crates included, so the next build starts cold.
 
     G27 (-Mode Worktrees): lists every git worktree except the main checkout with its
     size, dirty state (including untracked files) and whether its HEAD is already in
@@ -16,11 +27,8 @@
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('All', 'Incremental', 'StaleTriples', 'Sweep', 'DebugBuild', 'Worktrees')]
+    [ValidateSet('All', 'Incremental', 'StaleTriples', 'Workspace', 'DebugBuild', 'Worktrees')]
     [string]$Mode = 'All',
-
-    [ValidateRange(0, 3650)]
-    [int]$SweepDays = 0,
 
     [string[]]$WorktreePath = @(),
 
@@ -113,18 +121,64 @@ function Get-LockingProcesses {
     return $hits
 }
 
+function Get-WorkspaceStalePaths {
+    # E259: directories -Mode Workspace may delete. Fails (throws) rather than guess.
+    param([string]$TargetPath)
+    $versionText = [string](& cargo --version)
+    if ($LASTEXITCODE -ne 0 -or $versionText -notmatch '^cargo (\d+)\.(\d+)') {
+        throw 'Cannot read the cargo version.'
+    }
+    if (([int]$Matches[1] * 1000 + [int]$Matches[2]) -lt 1100) {
+        throw ('{0} still uses the old target layout; run rustup update, or use -Mode All.' -f $versionText)
+    }
+    $metadata = [string]::Join("`n", @(& cargo metadata --no-deps --offline --format-version 1))
+    if ($LASTEXITCODE -ne 0) { throw 'cargo metadata failed.' }
+    $members = @(($metadata | ConvertFrom-Json).packages | ForEach-Object { $_.name })
+    if ($members.Count -eq 0) { throw 'cargo metadata returned no workspace packages.' }
+
+    # A profile directory is target/<profile> or target/<triple>/<profile>; it always has build/.
+    $level1 = @(Get-ChildItem -LiteralPath $TargetPath -Directory -Force)
+    $level2 = @($level1 | Where-Object { $_.Name -like '*-*-*' } |
+        ForEach-Object { Get-ChildItem -LiteralPath $_.FullName -Directory -Force })
+    foreach ($profileDir in @($level1 + $level2)) {
+        $buildDir = Join-Path $profileDir.FullName 'build'
+        if (-not (Test-Path -LiteralPath $buildDir)) { continue }
+        foreach ($legacy in @('.fingerprint', 'deps')) {
+            $p = Join-Path $profileDir.FullName $legacy
+            if (Test-Path -LiteralPath $p) { $p }
+        }
+        foreach ($pkg in @(Get-ChildItem -LiteralPath $buildDir -Directory -Force)) {
+            if ($members -ccontains $pkg.Name) {
+                # One entry per unit: build/<package>/<hash>.
+                Get-ChildItem -LiteralPath $pkg.FullName -Directory -Force | ForEach-Object { $_.FullName }
+            } elseif ($pkg.Name -cmatch '-[0-9a-f]{16}$') {
+                $pkg.FullName
+            }
+        }
+    }
+}
+
+function Remove-BuildUnit {
+    # Fingerprint first: if a loaded DLL blocks the rest, Cargo rebuilds instead of trusting a partial unit.
+    param([string]$UnitPath)
+    try {
+        $fingerprint = Join-Path $UnitPath 'fingerprint'
+        if (Test-Path -LiteralPath $fingerprint) {
+            Remove-Item -LiteralPath $fingerprint -Recurse -Force -ErrorAction Stop
+        }
+        Remove-Item -LiteralPath $UnitPath -Recurse -Force -ErrorAction Stop
+        return $true
+    } catch {
+        Write-Warning ('Kept (in use?): {0}: {1}' -f $UnitPath, $_.Exception.Message)
+        return $false
+    }
+}
+
 $RepoRoot = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $TargetDir = if ($env:CARGO_TARGET_DIR -and $env:CARGO_TARGET_DIR.Trim()) {
     [System.IO.Path]::GetFullPath($env:CARGO_TARGET_DIR.Trim())
 } else {
     Join-Path $RepoRoot 'target'
-}
-
-if ($SweepDays -gt 0 -and $Mode -eq 'All') {
-    $Mode = 'Sweep'
-}
-if ($Mode -eq 'Sweep' -and $SweepDays -eq 0) {
-    $SweepDays = 14
 }
 
 $isDryRun = $DryRun.IsPresent
@@ -235,18 +289,16 @@ $driveBefore = (Get-PSDrive -Name $driveRoot -ErrorAction SilentlyContinue).Free
 Push-Location $RepoRoot
 try {
     switch ($Mode) {
-        'Sweep' {
-            $hasSweep = $null -ne (Get-Command cargo-sweep -ErrorAction SilentlyContinue)
-            if (-not $hasSweep) {
-                Write-Error "cargo-sweep is not installed. Install via 'cargo install cargo-sweep' or use '-Mode All' / '-Mode Incremental'."
-                exit 1
-            }
+        'Workspace' {
+            $stale = @(Get-WorkspaceStalePaths -TargetPath $TargetDir)
             Write-Host ''
             if ($isDryRun) {
-                Write-Host ("[DRY-RUN] Would run: cargo sweep -t {0}" -f $SweepDays)
+                [long]$staleBytes = 0
+                foreach ($p in $stale) { $staleBytes += (Get-DirectoryStats -RootPath $p).Bytes }
+                Write-Host ('[DRY-RUN] Would remove {0} directories, {1}' -f $stale.Count, (Format-Bytes $staleBytes))
             } else {
-                & cargo sweep -t $SweepDays
-                if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+                $kept = @($stale | Where-Object { -not (Remove-BuildUnit -UnitPath $_) }).Count
+                Write-Host ('Removed {0} of {1} directories.' -f ($stale.Count - $kept), $stale.Count)
             }
         }
         'Incremental' {

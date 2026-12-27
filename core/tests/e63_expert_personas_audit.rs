@@ -167,8 +167,8 @@ fn view1_math_researcher_latex_paper_and_delimiters() {
     // Đường dẫn Windows khi bật Math & Science không được tự bung sai giữa chừng
     let mut e_path = Engine::new(opts_math(MathOutputMode::Normal));
     assert_eq!(
-        type_stream(&mut e_path, "C:\\Users\\hungl\\Desktop "),
-        "C:\\Users\\hungl\\Desktop "
+        type_stream(&mut e_path, "C:\\Users\\demo\\Desktop "),
+        "C:\\Users\\demo\\Desktop "
     );
 }
 
