@@ -22,6 +22,10 @@
 | Đo | Máy thật 20 phút, 0.2.124: chữ mờ hiện 50 lần, trung vị 126 ms. 10.000 từ tiếng Anh thông dụng: 239 từ bị đổi chữ còn 170 |
 | Giới hạn | Ba chữ đầu của từ tiếng Anh vẫn có thể hiện dấu rồi tự trả lại. Tên người chỉ nhận khi có họ hoặc tên đệm rõ ràng |
 | KPI | KSR 12,5 % (VI 13,8 % · EN 9,9 %) · precision 40,1 % · Trợ lý recall 98,0 %, FP 0 · mã lỗi 400 (nợ 0) · rò rỉ eval 0 · `perf/quality/0.2.129.json` (cùng corpus đánh giá với 0.2.128) |
+| Chạy thử `release.yml` (G23) | run 52026224119 xanh; CI của `main` tại `fb877a59` xanh, gồm ci-macos 52026197298 |
+| CI đỏ trước khi gộp | ci-macos: bài `testEngineCtrlTap` còn đợi `sort` được trả nguyên văn, đã đổi sang từ `horp`. ci-windows 52016522238: ca `AS-TSF` đo 1.577 ms khi máy chạy bị đứng nhiều lần, xanh ở lượt 2; chưa chứng minh được nguyên nhân (cùng mẫu E239) |
+| Phát hành | 2026-12-27 08:32 (giờ Hà Nội), tag `v0.2.129` ký GPG trên `fb877a59`; `release-candidate` run 52033130662 xanh 41/41; 58 tệp. `SHA256SUMS.txt` và 14 chữ ký `.asc` Good, 15/15 mã kiểm khớp; 14 chữ ký Sigstore khớp chứng thư của `release.yml` tại tag (kiểm bằng openssl, chưa kiểm nhật ký Rekor). `approved/v0.2.129` commit `9c234eed`, 58/58 tệp tải lại trùng mã băm. Homebrew tap: `sync-cask` run 52038929802. `distro-publish` run 52038563901 còn chạy lúc ghi dòng này; `store-publish` run 52038563921 xanh |
+| Hash ghim | `TextVN-macos-universal-v0.2.129.zip` `97f727386da91bb4fe3b3ab8017b95c8058c6c061403044a1e18cb3bbbe63d07` · mã nguồn v0.2.129 `48388c58d90e670cf6c5c51f71db92035572e811ea4bde591c48b2738f841e38` |
 
 ## Bản 0.2.128 — trình duyệt trên Linux đang chậm không còn dính chữ sau Enter vào tin trước (E246) (2026-12-26)
 
