@@ -49,6 +49,19 @@ pub const HKL_SUBSTITUTE_US: u32 = 0x0409_0409;
 /// E262 (#533): HKL tổ hợp ngôn ngữ Việt (`0x042A`) + bố cục vật lý Mỹ (`0x0409`).
 #[cfg_attr(not(windows), allow(dead_code))]
 pub const HKL_US_ON_VI: u32 = 0x0409_042A;
+/// E262: HKL ban phim Viet cu `KBDVNTC.DLL`.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub const HKL_KBDVNTC: u32 = 0x042A_042A;
+
+/// E262: muc `HKCU\Keyboard Layout\Substitutes` cua TIP vi-VN (`d001042a`) dang tro ve ban phim Viet cu
+/// `0000042a` thi phai doi ve US `00000409`.
+#[cfg_attr(not(windows), allow(dead_code))]
+#[must_use]
+pub fn substitutes_entry_needs_us_fix(name: &str, value: Option<&str>) -> bool {
+    let n = name.trim().to_ascii_lowercase();
+    let is_tip_vi = n.len() == 8 && n.starts_with('d') && n.ends_with("042a");
+    is_tip_vi && value.is_some_and(|v| v.trim().eq_ignore_ascii_case("0000042a"))
+}
 /// Tên giá trị registry lưu bố cục thay thế trong `LanguageProfile\0x0000042a\{PROFILE}`.
 #[cfg_attr(not(windows), allow(dead_code))]
 pub const CTF_SUBSTITUTE_LAYOUT_VALUE: &str = "SubstituteLayout";
@@ -679,7 +692,7 @@ mod win_impl {
         GetProcAddress, LoadLibraryExW, LOAD_LIBRARY_SEARCH_SYSTEM32,
     };
     use windows::Win32::System::Registry::*;
-    use windows::Win32::UI::Input::KeyboardAndMouse::HKL;
+    use windows::Win32::UI::Input::KeyboardAndMouse::{UnloadKeyboardLayout, HKL};
     use windows::Win32::UI::TextServices::*;
 
     // Freeze GUIDs — khớp adapters/windows-tsf/src/guids.rs
@@ -1447,6 +1460,31 @@ mod win_impl {
                 "  E262 SubstituteKeyboardLayout(VI) → {:#010x} (HKL 0x{before:08X} -> 0x{after:08X}, HKLM={hklm_reg:?})",
                 e.code().0
             )),
+        }
+        // CI 2026-12-27 (windows-2022/2025, kich ban cai dat): Windows ghi them
+        // `Keyboard Layout\Substitutes\d001042a = 0000042a` (layout cua TIP vi-VN tro ve ban phim Viet cu
+        // KBDVNTC) nen phien nap HKL 0x042A042A va Notepad mo bang bo cuc do. Tro lai US (00000409).
+        const SUBS_KEY: &str = r"Keyboard Layout\Substitutes";
+        for name in reg_value_names(HKEY_CURRENT_USER, SUBS_KEY) {
+            if !substitutes_entry_needs_us_fix(
+                &name,
+                reg_read_named(HKEY_CURRENT_USER, SUBS_KEY, &name).as_deref(),
+            ) {
+                continue;
+            }
+            if set_reg_value(
+                HKEY_CURRENT_USER,
+                SUBS_KEY,
+                Some(&name),
+                RegValue::Sz("00000409"),
+            ) {
+                say(&format!(
+                    "  E262 Keyboard Layout\\Substitutes {name} -> 00000409 (truoc: KBDVNTC 0000042a)"
+                ));
+                // SAFETY: UnloadKeyboardLayout chi go HKL KBDVNTC khoi tien trinh nay (best-effort).
+                let _ = unsafe { UnloadKeyboardLayout(HKL(HKL_KBDVNTC as usize as *mut _)) };
+                broadcast_international();
+            }
         }
         let asm_def = reg_read_named(HKEY_CURRENT_USER, ASM_VI_KEY, "Default");
         let asm_kbd = reg_read_dword(HKEY_CURRENT_USER, ASM_VI_KEY, "KeyboardLayout");
@@ -3584,6 +3622,22 @@ mod tests {
             Some(HKL_US_ON_VI)
         ));
         assert!(!assembly_kbd_needs_us_sync(Some(CLSID_STR), Some(0)));
+        // Substitutes: chi muc TIP vi-VN (d001042a) tro 0000042a moi can sua.
+        assert!(substitutes_entry_needs_us_fix("d001042a", Some("0000042a")));
+        assert!(substitutes_entry_needs_us_fix("D001042A", Some("0000042A")));
+        assert!(!substitutes_entry_needs_us_fix(
+            "0000042a",
+            Some("00000409")
+        ));
+        assert!(!substitutes_entry_needs_us_fix(
+            "d001042a",
+            Some("00000409")
+        ));
+        assert!(!substitutes_entry_needs_us_fix(
+            "d0010411",
+            Some("00000411")
+        ));
+        assert!(!substitutes_entry_needs_us_fix("d001042a", None));
         assert!(!assembly_kbd_needs_us_sync(
             Some("{C2CB2CF0-AF47-413E-9780-8BC3A3C16068}"),
             Some(0x042A_042A)
