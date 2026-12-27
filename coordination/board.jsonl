@@ -2647,3 +2647,6 @@
 {"agent":"claude-cexkyq","branch":"claude/project-thread-cexkyq","epoch":"1798305711","kind":"branch-keep","msg":"BRAND-1 bieu tuong TextVN mo o bang noi","recheck":"1d","recheck_epoch":"1798392111","ts":"2026-12-26T17:21:51Z","until":"3d","until_epoch":"1798564911"}
 {"agent":"claude-cexkyq","commit":"f5d40718","epoch":"1798309094","kind":"release","msg":"PR #500, vao 0.2.129","status":"done","task":"BRAND-1","ts":"2026-12-26T18:18:14Z"}
 {"agent":"claude-m2fscl","epoch":"1798335483","kind":"rm-unlock","to":"*","ts":"2026-12-27T01:38:03Z"}
+{"agent":"claude-ii87ob","epoch":"1798342008","kind":"claim","msg":"don target/ dung voi Cargo 1.100 (Linh 2026-12-27)","task":"E259","ts":"2026-12-27T03:26:48Z"}
+{"agent":"claude-ii87ob","epoch":"1798342008","kind":"note","msg":"alloc E259: clean-target Sweep khong xoa gi tu Cargo 1.100 (#523)","ts":"2026-12-27T03:26:48Z"}
+{"agent":"claude-ii87ob","branch":"claude/project-thread-ii87ob","epoch":"1798342008","kind":"branch-keep","msg":"E259 don target","recheck":"1d","recheck_epoch":"1798428408","ts":"2026-12-27T03:26:48Z","until":"2d","until_epoch":"1798514808"}

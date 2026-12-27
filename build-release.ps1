@@ -576,7 +576,7 @@ if ($BuildInstaller) {
     }
 }
 
-# G24: clean target\debug\build after release build finishes to avoid gigabytes of stale build-script artifacts.
+# G24: drop all debug intermediates (Cargo 1.100+ keeps them all in debug\build) after the release build finishes.
 if (-not $KeepDebugBuild) {
     Write-Step "Clean target\debug\build (G24)"
     $cleanScript = Join-Path $PSScriptRoot "scripts\clean-target.ps1"

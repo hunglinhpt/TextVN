@@ -184,6 +184,7 @@
 | E251 | project-common-errors | `test:adapters/windows-tsf/src/ghost.rs::e251_go_lien_tuc_khong_chop_ngung_tay_moi_hien_pnb` |
 | E252 | project-common-errors | `test:core/tests/doc_style_vi.rs::e252_tu_ky_thuat_duoc_giai_thich_lan_dau` · `test:core/tests/doc_style_vi.rs::e252_bo_bat_tu_ky_thuat_am_va_bien` |
 | E256 | project-common-errors | `gate:.github/workflows/store-publish.yml` |
+| E259 | project-common-errors | `gate:scripts/test-clean-target.ps1` |
 | E26 | project-common-errors | `test:adapters/windows-tsf/src/assist.rs::a2_lap_tu_xoa_dung_lan_lap` · `test:session/tests/plan_fix_pnb.rs::e26_nhieu_loi_objective_sua_het_mot_lan` |
 | E27 | project-common-errors | `gate:tools/win/e2e-assist-p6.ps1` |
 | E28 | project-common-errors | `test:core/src/method/viqr.rs::freeze_marker_lap` |
