@@ -258,7 +258,7 @@ textvn (0.2.104-0ppa1) noble; urgency=medium
     emoji hint beside the ghost text (session C ABI).
   * LOOP-5f: Zero allocations on the macOS IMK keystroke path.
 
- -- Linh Bui Hung <hunglinhpt@gmail.com>  Wed, 02 Dec 2026 00:00:00 +0000
+ -- Linh Bui Hung <hunglinhpt@users.noreply.github.com>  Wed, 02 Dec 2026 00:00:00 +0000
 
 textvn (0.2.103-0ppa1) noble; urgency=medium
 
@@ -270,7 +270,7 @@ textvn (0.2.103-0ppa1) noble; urgency=medium
   * E133/E137: One unified VI/EN toggle debounce with monotonic clock and
     apt-get retry hardening across CI workflows.
 
- -- Linh Bui Hung <hunglinhpt@gmail.com>  Wed, 02 Dec 2026 00:00:00 +0000
+ -- Linh Bui Hung <hunglinhpt@users.noreply.github.com>  Wed, 02 Dec 2026 00:00:00 +0000
 
 textvn (0.2.102-0ppa1) noble; urgency=medium
 
@@ -280,7 +280,7 @@ textvn (0.2.102-0ppa1) noble; urgency=medium
   * New positive, negative and boundary tests for the Linux helpers
     (configuration and state files, selection transcoding, hotkeys).
 
- -- Linh Bui Hung <hunglinhpt@gmail.com>  Tue, 01 Dec 2026 06:00:00 +0000
+ -- Linh Bui Hung <hunglinhpt@users.noreply.github.com>  Tue, 01 Dec 2026 06:00:00 +0000
 
 textvn (0.2.101-0ppa1) noble; urgency=medium
 
@@ -292,7 +292,7 @@ textvn (0.2.101-0ppa1) noble; urgency=medium
   * The engine no longer allocates heap memory on the key path while
     typing (LOOP-5); typing behaviour is unchanged.
 
- -- Linh Bui Hung <hunglinhpt@gmail.com>  Mon, 30 Nov 2026 15:40:00 +0000
+ -- Linh Bui Hung <hunglinhpt@users.noreply.github.com>  Mon, 30 Nov 2026 15:40:00 +0000
 
 textvn (0.2.100-0ppa1) noble; urgency=medium
 
@@ -304,7 +304,7 @@ textvn (0.2.100-0ppa1) noble; urgency=medium
   * Windows and macOS changes in this release do not affect the Linux
     package; the legacy path stays behind TEXTVN_SESSION_LEGACY=1.
 
- -- Linh Bui Hung <hunglinhpt@gmail.com>  Mon, 30 Nov 2026 10:13:32 +0000
+ -- Linh Bui Hung <hunglinhpt@users.noreply.github.com>  Mon, 30 Nov 2026 10:13:32 +0000
 
 textvn (0.2.99-0ppa1) noble; urgency=medium
 
@@ -316,7 +316,7 @@ textvn (0.2.99-0ppa1) noble; urgency=medium
     E119); Mode 2 auto-fix applied inside the trigger key (SF-20, E118/E120).
   * CI path filters follow the crate dependency graph (E121).
 
- -- Linh Bui Hung <hunglinhpt@gmail.com>  Mon, 30 Nov 2026 14:00:00 +0700
+ -- Linh Bui Hung <hunglinhpt@users.noreply.github.com>  Mon, 30 Nov 2026 14:00:00 +0700
 
 textvn (0.2.98-0ppa1) noble; urgency=medium
 
@@ -328,7 +328,7 @@ textvn (0.2.98-0ppa1) noble; urgency=medium
   * Wayland input-method-v2 backend for wlroots, CI-verified only (WL-1).
   * textvn config init honours XDG_CONFIG_HOME (E114).
 
- -- Linh Bui Hung <hunglinhpt@gmail.com>  Mon, 30 Nov 2026 03:00:00 +0700
+ -- Linh Bui Hung <hunglinhpt@users.noreply.github.com>  Mon, 30 Nov 2026 03:00:00 +0700
 
 textvn (0.2.97-0ppa1) noble; urgency=medium
 
@@ -345,7 +345,7 @@ textvn (0.2.97-0ppa1) noble; urgency=medium
   * Assistant idle delay defaults to 1 s and honours assist.display.idle_ms on
     all platforms (E106); one per-app disable rule (E108).
 
- -- Linh Bui Hung <hunglinhpt@gmail.com>  Sun, 29 Nov 2026 21:00:00 +0700
+ -- Linh Bui Hung <hunglinhpt@users.noreply.github.com>  Sun, 29 Nov 2026 21:00:00 +0700
 
 textvn (0.2.96-0ppa1) noble; urgency=medium
 
@@ -359,7 +359,7 @@ textvn (0.2.96-0ppa1) noble; urgency=medium
     with noise/precision/chain-depth reporting; CI gate fails on lower savings,
     higher noise, fewer accepts or an R2-173 invariant break (RSI-1).
 
- -- Linh Bui Hung <hunglinhpt@gmail.com>  Sat, 28 Nov 2026 05:00:00 +0700
+ -- Linh Bui Hung <hunglinhpt@users.noreply.github.com>  Sat, 28 Nov 2026 05:00:00 +0700
 
 textvn (0.2.95-0ppa1) noble; urgency=medium
 
@@ -369,7 +369,7 @@ textvn (0.2.95-0ppa1) noble; urgency=medium
   * README reports keystroke savings measured by accepting only correct
     suggestions. Probe code under spikes/ refreshed (not packaged).
 
- -- Linh Bui Hung <hunglinhpt@gmail.com>  Fri, 27 Nov 2026 23:30:00 +0700
+ -- Linh Bui Hung <hunglinhpt@users.noreply.github.com>  Fri, 27 Nov 2026 23:30:00 +0700
 
 textvn (0.2.94-0ppa1) noble; urgency=medium
 
@@ -382,7 +382,7 @@ textvn (0.2.94-0ppa1) noble; urgency=medium
   * deny.toml checks every architecture (incl. arm64) and bans network and
     telemetry crates. No behaviour change for typing.
 
- -- Linh Bui Hung <hunglinhpt@gmail.com>  Fri, 27 Nov 2026 22:00:00 +0700
+ -- Linh Bui Hung <hunglinhpt@users.noreply.github.com>  Fri, 27 Nov 2026 22:00:00 +0700
 
 textvn (0.2.93-0ppa1) noble; urgency=medium
 
@@ -398,7 +398,7 @@ textvn (0.2.93-0ppa1) noble; urgency=medium
     and a restricted sandbox pipe. No change for Linux packages.
   * E76: diagnostics ZIP export tests run one at a time with a watchdog.
 
- -- Linh Bui Hung <hunglinhpt@gmail.com>  Fri, 27 Nov 2026 18:00:00 +0700
+ -- Linh Bui Hung <hunglinhpt@users.noreply.github.com>  Fri, 27 Nov 2026 18:00:00 +0700
 
 textvn (0.2.92-0ppa1) noble; urgency=medium
 
@@ -418,7 +418,7 @@ textvn (0.2.92-0ppa1) noble; urgency=medium
       (vowel "oo" closes only with ng/c); "dz" onset (dzung, dzo).
     - Known Linux limitations documented in docs/TROUBLESHOOTING.md (VI + EN).
 
- -- Linh Bui Hung <hunglinhpt@gmail.com>  Fri, 27 Nov 2026 09:00:00 +0700
+ -- Linh Bui Hung <hunglinhpt@users.noreply.github.com>  Fri, 27 Nov 2026 09:00:00 +0700
 
 textvn (0.2.91-0ppa1) noble; urgency=medium
 
@@ -439,7 +439,7 @@ textvn (0.2.91-0ppa1) noble; urgency=medium
     - Workflow: recorded mandatory G20 auto-release rule in AGENTS.md,
       docs/00-WORKFLOW.md, and docs/release/release-process.md.
 
- -- Linh Bui Hung <hunglinhpt@gmail.com>  Thu, 26 Nov 2026 10:35:00 +0700
+ -- Linh Bui Hung <hunglinhpt@users.noreply.github.com>  Thu, 26 Nov 2026 10:35:00 +0700
 
 textvn (0.2.90-0ppa1) noble; urgency=medium
 
@@ -458,7 +458,7 @@ textvn (0.2.90-0ppa1) noble; urgency=medium
     - CI smoke tests of the release tarball on Ubuntu 20.04 LTS and Debian 11;
       new bilingual docs/TROUBLESHOOTING.md.
 
- -- Linh Bui Hung <hunglinhpt@gmail.com>  Thu, 26 Nov 2026 00:30:00 +0700
+ -- Linh Bui Hung <hunglinhpt@users.noreply.github.com>  Thu, 26 Nov 2026 00:30:00 +0700
 
 textvn (0.2.89-0ppa1) noble; urgency=medium
 
@@ -478,7 +478,7 @@ textvn (0.2.89-0ppa1) noble; urgency=medium
       1-click `[Xuất log chẩn đoán]` button in the Help dialog on Windows, Linux GTK4/GTK3,
       and macOS.
 
- -- Linh Bui Hung <hunglinhpt@gmail.com>  Wed, 25 Nov 2026 21:40:00 +0700
+ -- Linh Bui Hung <hunglinhpt@users.noreply.github.com>  Wed, 25 Nov 2026 21:40:00 +0700
 
 textvn (0.2.88-0ppa1) noble; urgency=medium
 
@@ -505,7 +505,7 @@ textvn (0.2.88-0ppa1) noble; urgency=medium
     absolute Exec= in .desktop, auto C++17/C++20 selection, SELinux restorecon,
     and expanded Linux `textvn doctor` (--json and redacted --export).
 
- -- Linh Bui Hung <hunglinhpt@gmail.com>  Wed, 25 Nov 2026 19:45:00 +0700
+ -- Linh Bui Hung <hunglinhpt@users.noreply.github.com>  Wed, 25 Nov 2026 19:45:00 +0700
 
 textvn (0.2.87-0ppa1) noble; urgency=medium
 
@@ -533,7 +533,7 @@ textvn (0.2.87-0ppa1) noble; urgency=medium
     disabled assist/preview/emoji/surrounding-delete inside terminals on both
     IBus and Fcitx5.
 
- -- Linh Bui Hung <hunglinhpt@gmail.com>  Tue, 24 Nov 2026 14:10:00 +0700
+ -- Linh Bui Hung <hunglinhpt@users.noreply.github.com>  Tue, 24 Nov 2026 14:10:00 +0700
 
 textvn (0.2.86-0ppa1) noble; urgency=medium
 
@@ -550,7 +550,7 @@ textvn (0.2.86-0ppa1) noble; urgency=medium
   * 3-pass audit converged to zero defects; 91 xtask tests + full workspace
     test suites pass 100%, clippy -D warnings clean, REUSE 3.3 compliant.
 
- -- Linh Bui Hung <hunglinhpt@gmail.com>  Mon, 23 Nov 2026 08:40:00 +0700
+ -- Linh Bui Hung <hunglinhpt@users.noreply.github.com>  Mon, 23 Nov 2026 08:40:00 +0700
 
 textvn (0.2.85-0ppa1) noble; urgency=medium
 
@@ -564,13 +564,13 @@ textvn (0.2.85-0ppa1) noble; urgency=medium
     eval fail. 75 test suite workspace pass 100%; textvn-math 927 test, 0 ignored; fmt + clippy -D
     warnings sach; CI 100% xanh tren moi workflow cua commit phat hanh.
 
- -- Linh Bui Hung <hunglinhpt@gmail.com>  Sun, 22 Nov 2026 22:00:00 +0700
+ -- Linh Bui Hung <hunglinhpt@users.noreply.github.com>  Sun, 22 Nov 2026 22:00:00 +0700
 
 textvn (0.2.84-0ppa1) noble; urgency=medium
 
   * Audit-fix loop sau 0.2.83: E55 (keys_typed dem 2 lan khi math bat + pass-through; reset math state khi toggle OFF), E56 (FCA: MathEngine process_boundary/word_is_command bung alias \can, template \matNxM va inline eval =expr= qua word_buf that), R2-162/R2-163 (don dep thua khoi cac crate, them math/** vao path filter ci-macos), needless_bool cho CI clippy rust-1.100. 73 test suite workspace pass 100%, clippy 0 warning tren Linux + windows-msvc + darwin.
 
- -- Linh Bui Hung <hunglinhpt@gmail.com>  Sun, 22 Nov 2026 14:00:00 +0700
+ -- Linh Bui Hung <hunglinhpt@users.noreply.github.com>  Sun, 22 Nov 2026 14:00:00 +0700
 
 textvn (0.2.83-0ppa1) noble; urgency=medium
 
@@ -582,7 +582,7 @@ textvn (0.2.83-0ppa1) noble; urgency=medium
   * CI fix: NUL-byte literal trong ffi (c""), fuzz target field names, don .tmp/ debug
     scripts (repo-hygiene). 347 test pass o textvn-math, 71 suite workspace pass, 0 fail.
 
- -- Linh Bui Hung <hunglinhpt@gmail.com>  Sat, 21 Nov 2026 09:30:00 +0700
+ -- Linh Bui Hung <hunglinhpt@users.noreply.github.com>  Sat, 21 Nov 2026 09:30:00 +0700
 
 textvn (0.2.82-0ppa1) noble; urgency=medium
 
@@ -593,7 +593,7 @@ textvn (0.2.82-0ppa1) noble; urgency=medium
     prune nhiễu count-1 + EMA-decay >= 256.
   * Nút Báo lỗi mở đúng issue tracker trên cả 3 OS (khác nút Thảo luận).
 
- -- Linh Bui Hung <hunglinhpt@gmail.com>  Wed, 18 Nov 2026 09:30:00 +0700
+ -- Linh Bui Hung <hunglinhpt@users.noreply.github.com>  Wed, 18 Nov 2026 09:30:00 +0700
 
 textvn (0.2.79-0ppa1) noble; urgency=medium
 
@@ -601,34 +601,34 @@ textvn (0.2.79-0ppa1) noble; urgency=medium
     và chặn phím giả/mất hoa chữ trong chế độ kép ("TextVN", E48); đồng bộ
     nút Thảo luận & Báo lỗi trong cửa sổ Hướng dẫn trên cả 3 OS.
 
- -- Linh Bui Hung <hunglinhpt@gmail.com>  Sat, 14 Nov 2026 23:25:00 +0700
+ -- Linh Bui Hung <hunglinhpt@users.noreply.github.com>  Sat, 14 Nov 2026 23:25:00 +0700
 
 textvn (0.2.78-0ppa1) noble; urgency=medium
 
   * Windows: nhường phím cho terminal không hỗ trợ composition inline và
     thanh tác vụ (R2-161); Linux không đổi.
 
- -- Linh Bui Hung <hunglinhpt@gmail.com>  Thu, 12 Nov 2026 15:00:00 +0700
+ -- Linh Bui Hung <hunglinhpt@users.noreply.github.com>  Thu, 12 Nov 2026 15:00:00 +0700
 
 textvn (0.2.76-0ppa1) noble; urgency=medium
 
   * Bảng cài đặt: dòng mô tả dưới ô Chế độ rút gọn về một dòng (GTK4).
 
- -- Linh Bui Hung <hunglinhpt@gmail.com>  Mon, 09 Nov 2026 02:00:00 +0700
+ -- Linh Bui Hung <hunglinhpt@users.noreply.github.com>  Mon, 09 Nov 2026 02:00:00 +0700
 
 textvn (0.2.75-0ppa1) noble; urgency=medium
 
   * Windows: gõ khi focus ở control không nhập văn bản không còn hiện khung
     nhỏ ở góc trái màn hình (R2-159); Linux không đổi.
 
- -- Linh Bui Hung <hunglinhpt@gmail.com>  Mon, 09 Nov 2026 00:30:00 +0700
+ -- Linh Bui Hung <hunglinhpt@users.noreply.github.com>  Mon, 09 Nov 2026 00:30:00 +0700
 
 textvn (0.2.74-0ppa1) noble; urgency=medium
 
   * Tự học (P7) + Dream RSI bật mặc định, có công tắt, số liệu và nút xóa
     trong khung Trợ lý ngữ pháp (GTK4); Dream RSI lưu bền vững (R2-158).
 
- -- Linh Bui Hung <hunglinhpt@gmail.com>  Sun, 08 Nov 2026 23:55:00 +0700
+ -- Linh Bui Hung <hunglinhpt@users.noreply.github.com>  Sun, 08 Nov 2026 23:55:00 +0700
 
 textvn (0.2.73-0ppa1) noble; urgency=medium
 
@@ -636,28 +636,28 @@ textvn (0.2.73-0ppa1) noble; urgency=medium
     (không cần từ điển hệ điều hành); "Sửa tất cả" bỏ qua gợi ý mơ hồ
     (P4-13, R2-157).
 
- -- Linh Bui Hung <hunglinhpt@gmail.com>  Sun, 08 Nov 2026 23:55:00 +0700
+ -- Linh Bui Hung <hunglinhpt@users.noreply.github.com>  Sun, 08 Nov 2026 23:55:00 +0700
 
 textvn (0.2.72-0ppa1) noble; urgency=medium
 
   * Bảng cài đặt: mọi nút có biểu tượng + gợi ý (GTK4); README viết lại
     đúng số liệu và tính năng hiện có (R2-156).
 
- -- Linh Bui Hung <hunglinhpt@gmail.com>  Sun, 08 Nov 2026 23:00:00 +0700
+ -- Linh Bui Hung <hunglinhpt@users.noreply.github.com>  Sun, 08 Nov 2026 23:00:00 +0700
 
 textvn (0.2.71-0ppa1) noble; urgency=medium
 
   * IBus/Fcitx5: danh sách gợi ý trợ lý hiện khi dừng gõ 1 giây, ẩn ngay
     khi gõ tiếp (R2-155); cùng hành vi Windows.
 
- -- Linh Bui Hung <hunglinhpt@gmail.com>  Sun, 08 Nov 2026 20:00:00 +0700
+ -- Linh Bui Hung <hunglinhpt@users.noreply.github.com>  Sun, 08 Nov 2026 20:00:00 +0700
 
 textvn (0.2.70-0ppa1) noble; urgency=medium
 
   * Windows: bảng trợ lý ngữ pháp hiện lại khi dừng gõ 1 giây (R2-154);
     không đổi hành vi Linux/macOS.
 
- -- Linh Bui Hung <hunglinhpt@gmail.com>  Sun, 08 Nov 2026 16:00:00 +0700
+ -- Linh Bui Hung <hunglinhpt@users.noreply.github.com>  Sun, 08 Nov 2026 16:00:00 +0700
 
 textvn (0.2.69-0ppa1) noble; urgency=medium
 
@@ -666,7 +666,7 @@ textvn (0.2.69-0ppa1) noble; urgency=medium
     đúng, terminal giữ Tab và không bị học, Linux lưu được dữ liệu tự học
     (IBus, Fcitx5), dự đoán nhanh gấp ba với hồ sơ cá nhân đầy.
 
- -- Linh Bui Hung <hunglinhpt@gmail.com>  Sun, 08 Nov 2026 12:00:00 +0700
+ -- Linh Bui Hung <hunglinhpt@users.noreply.github.com>  Sun, 08 Nov 2026 12:00:00 +0700
 
 textvn (0.2.68-0ppa1) noble; urgency=medium
 
@@ -675,7 +675,7 @@ textvn (0.2.68-0ppa1) noble; urgency=medium
     tiện ích Telex []/[[ ]]/a--b/Ctrl word-lock; mở rộng 1.957 từ ghép
     và 8.849 mẫu câu tiếng Anh song ngữ Mode EN và Mode VI.
 
- -- Linh Bui Hung <hunglinhpt@gmail.com>  Sat, 07 Nov 2026 23:45:00 +0700
+ -- Linh Bui Hung <hunglinhpt@users.noreply.github.com>  Sat, 07 Nov 2026 23:45:00 +0700
 
 textvn (0.2.67-0ppa1) noble; urgency=medium
 
@@ -683,7 +683,7 @@ textvn (0.2.67-0ppa1) noble; urgency=medium
     accepts, chars_saved, savings_rate_pct); gate bench G19c trên corpus;
     broadcast ConfigReload sau khi merge style profile; FFI catch_unwind an toàn.
 
- -- Linh Bui Hung <hunglinhpt@gmail.com>  Sat, 07 Nov 2026 20:30:00 +0700
+ -- Linh Bui Hung <hunglinhpt@users.noreply.github.com>  Sat, 07 Nov 2026 20:30:00 +0700
 
 textvn (0.2.66-0ppa1) noble; urgency=medium
 
@@ -691,7 +691,7 @@ textvn (0.2.66-0ppa1) noble; urgency=medium
     persist qua IPC StyleUpdate → tray merge); P9 đầy đủ (Word-trigger cũng
     debounce 1s); drain throttle R2-120h; roadmap đề xuất 15 mục.
 
- -- Linh Bui Hung <hunglinhpt@gmail.com>  Sat, 07 Nov 2026 10:00:00 +0700
+ -- Linh Bui Hung <hunglinhpt@users.noreply.github.com>  Sat, 07 Nov 2026 10:00:00 +0700
 
 textvn (0.2.65-0ppa1) noble; urgency=medium
 
@@ -700,7 +700,7 @@ textvn (0.2.65-0ppa1) noble; urgency=medium
     TSF-bypass apps; dead-key Windows passthrough; panel debounce 1s;
     gate username/id không hoàn tất.
 
- -- Linh Bui Hung <hunglinhpt@gmail.com>  Thu, 06 Nov 2026 01:00:00 +0700
+ -- Linh Bui Hung <hunglinhpt@users.noreply.github.com>  Thu, 06 Nov 2026 01:00:00 +0700
 
 textvn (0.2.64-0ppa1) noble; urgency=medium
 
@@ -708,7 +708,7 @@ textvn (0.2.64-0ppa1) noble; urgency=medium
     ngôn ngữ policy; compounds +13 domain; QA battery 8 persona mới + abnormal
     mở rộng; fix FP "chuyến bay bay".
 
- -- Linh Bui Hung <hunglinhpt@gmail.com>  Wed, 04 Nov 2026 18:00:00 +0700
+ -- Linh Bui Hung <hunglinhpt@users.noreply.github.com>  Wed, 04 Nov 2026 18:00:00 +0700
 
 textvn (0.2.63-0ppa1) noble; urgency=medium
 
@@ -716,7 +716,7 @@ textvn (0.2.63-0ppa1) noble; urgency=medium
     1.214 từ ghép + 9.868 từ tiếng Anh + 10.208 cặp câu/cụm/thành ngữ.
   * QA battery văn phòng hỗn hợp 23 test + 3 fix FPR (vòng 51).
 
- -- Linh Bui Hung <hunglinhpt@gmail.com>  Wed, 04 Nov 2026 00:00:00 +0700
+ -- Linh Bui Hung <hunglinhpt@users.noreply.github.com>  Wed, 04 Nov 2026 00:00:00 +0700
 
 textvn (0.2.62-0ppa1) noble; urgency=medium
 
@@ -724,14 +724,14 @@ textvn (0.2.62-0ppa1) noble; urgency=medium
     owner; kitty tam bai win.wt) + panel khong de dong caret + schema
     exe_prefix + MobaXterm fix 3-pass audit.
 
- -- Linh Bui Hung <hunglinhpt@gmail.com>  Tue, 03 Nov 2026 18:00:00 +0700
+ -- Linh Bui Hung <hunglinhpt@users.noreply.github.com>  Tue, 03 Nov 2026 18:00:00 +0700
 
 textvn (0.2.61-0ppa1) noble; urgency=medium
 
   * Vong 48: MobaXterm go khong ra chu — appdb exe_prefix + entry hook-owner;
     e2e Linux goi y tu (ghost/Tab) cho IBus + Fcitx5; README tinh nang day du.
 
- -- Linh Bui Hung <hunglinhpt@gmail.com>  Mon, 03 Nov 2026 10:00:00 +0700
+ -- Linh Bui Hung <hunglinhpt@users.noreply.github.com>  Mon, 03 Nov 2026 10:00:00 +0700
 
 textvn (0.2.60-0ppa1) noble; urgency=medium
 
@@ -739,7 +739,7 @@ textvn (0.2.60-0ppa1) noble; urgency=medium
     dup_word/phrase_repeat/in_quotes/en_spelling spelling (640k chars paste
     45s → 0.9s); khoi phuc date boundary cuoi van ban.
 
- -- Linh Bui Hung <hunglinhpt@gmail.com>  Sat, 31 Oct 2026 16:30:00 +0700
+ -- Linh Bui Hung <hunglinhpt@users.noreply.github.com>  Sat, 31 Oct 2026 16:30:00 +0700
 
 textvn (0.2.59-0ppa1) noble; urgency=medium
 
@@ -747,7 +747,7 @@ textvn (0.2.59-0ppa1) noble; urgency=medium
     aware) + so tien phan cach hon loan (1.250.00d, 1.25.000d) — suggestion-
     only; kind moi 14/15 dong bo 6 diem.
 
- -- Linh Bui Hung <hunglinhpt@gmail.com>  Sat, 31 Oct 2026 15:00:00 +0700
+ -- Linh Bui Hung <hunglinhpt@users.noreply.github.com>  Sat, 31 Oct 2026 15:00:00 +0700
 
 textvn (0.2.58-0ppa1) noble; urgency=medium
 
@@ -755,7 +755,7 @@ textvn (0.2.58-0ppa1) noble; urgency=medium
     "i di"), tro dong tu EN lac sau tu VI duoc bao ("Chua been…"), parity
     phay-sau-but EN doi xung nhuong VI.
 
- -- Linh Bui Hung <hunglinhpt@gmail.com>  Sat, 31 Oct 2026 14:00:00 +0700
+ -- Linh Bui Hung <hunglinhpt@users.noreply.github.com>  Sat, 31 Oct 2026 14:00:00 +0700
 
 textvn (0.2.57-0ppa1) noble; urgency=medium
 
@@ -763,7 +763,7 @@ textvn (0.2.57-0ppa1) noble; urgency=medium
     macOS toggle VI/ConfigReload giua tu het mat chu (commit marked truoc
     khi nha quyen so huu), DD hoa gach, doc don dep dead code.
 
- -- Linh Bui Hung <hunglinhpt@gmail.com>  Sat, 31 Oct 2026 12:00:00 +0700
+ -- Linh Bui Hung <hunglinhpt@users.noreply.github.com>  Sat, 31 Oct 2026 12:00:00 +0700
 
 textvn (0.2.56-0ppa1) noble; urgency=medium
 
@@ -772,7 +772,7 @@ textvn (0.2.56-0ppa1) noble; urgency=medium
     30s, quote-parity Ctx dung chung (nguyen van khong sua, het nuot loi khi
     quote mo), perf SVA O(n2) → O(n).
 
- -- Linh Bui Hung <hunglinhpt@gmail.com>  Fri, 31 Oct 2026 10:00:00 +0700
+ -- Linh Bui Hung <hunglinhpt@users.noreply.github.com>  Fri, 31 Oct 2026 10:00:00 +0700
 
 textvn (0.2.55-0ppa1) noble; urgency=medium
 
@@ -781,7 +781,7 @@ textvn (0.2.55-0ppa1) noble; urgency=medium
     du doan 715µs → ~20µs + peek O(1); +40 thanh ngu/tuc ngu, +20 tu lay,
     +25 bigram van phong, du doan role +142 mau.
 
- -- Linh Bui Hung <hunglinhpt@gmail.com>  Fri, 30 Oct 2026 16:00:00 +0700
+ -- Linh Bui Hung <hunglinhpt@users.noreply.github.com>  Fri, 30 Oct 2026 16:00:00 +0700
 
 textvn (0.2.54-0ppa1) noble; urgency=medium
 
@@ -791,7 +791,7 @@ textvn (0.2.54-0ppa1) noble; urgency=medium
     error-path mat chu, macOS chord Ctrl+Shift+F9 hoi sinh, Linux connect
     non-blocking), abnormal tests vét can.
 
- -- Linh Bui Hung <hunglinhpt@gmail.com>  Thu, 30 Oct 2026 01:30:00 +0700
+ -- Linh Bui Hung <hunglinhpt@users.noreply.github.com>  Thu, 30 Oct 2026 01:30:00 +0700
 
 textvn (0.2.53-0ppa1) noble; urgency=medium
 
@@ -802,7 +802,7 @@ textvn (0.2.53-0ppa1) noble; urgency=medium
     completion for unfolded words when prediction is enabled. 791 tests;
     FPR 0/981.
 
- -- LinhBH.CoM <hunglinhpt@gmail.com>  Wed, 29 Oct 2026 23:50:00 +0000
+ -- LinhBH.CoM <hunglinhpt@users.noreply.github.com>  Wed, 29 Oct 2026 23:50:00 +0000
 
 textvn (0.2.52-0ppa1) noble; urgency=medium
 
@@ -814,7 +814,7 @@ textvn (0.2.52-0ppa1) noble; urgency=medium
     faults. Hotkeys Tab (prefix/next-phrase completion) and Ctrl+Space (auto-fix
     and prediction).
 
- -- LinhBH.CoM <hunglinhpt@gmail.com>  Wed, 28 Oct 2026 16:00:00 +0000
+ -- LinhBH.CoM <hunglinhpt@users.noreply.github.com>  Wed, 28 Oct 2026 16:00:00 +0000
 
 textvn (0.2.51-0ppa1) noble; urgency=medium
 
@@ -825,7 +825,7 @@ textvn (0.2.51-0ppa1) noble; urgency=medium
     sentences only, never touching Vietnamese text. New FFI kinds
     word_confusion (12) and lowercase_pronoun (13).
 
- -- LinhBH.CoM <hunglinhpt@gmail.com>  Tue, 28 Oct 2026 11:00:00 +0000
+ -- LinhBH.CoM <hunglinhpt@users.noreply.github.com>  Tue, 28 Oct 2026 11:00:00 +0000
 
 textvn (0.2.50-0ppa1) noble; urgency=medium
 
@@ -838,7 +838,7 @@ textvn (0.2.50-0ppa1) noble; urgency=medium
     whitelist, Windows fresh-install assistant default, Swift existential
     dispatch). 755 tests; FPR 0/981.
 
- -- LinhBH.CoM <hunglinhpt@gmail.com>  Tue, 28 Oct 2026 09:30:00 +0000
+ -- LinhBH.CoM <hunglinhpt@users.noreply.github.com>  Tue, 28 Oct 2026 09:30:00 +0000
 
 textvn (0.2.49-0ppa1) noble; urgency=medium
 
@@ -846,14 +846,14 @@ textvn (0.2.49-0ppa1) noble; urgency=medium
     TCVN3/VNI to the current encoding, re-typing text typed with
     Vietnamese off); the hotkey ships on Windows first.
 
- -- LinhBH.CoM <hunglinhpt@gmail.com>  Mon, 26 Oct 2026 18:00:00 +0000
+ -- LinhBH.CoM <hunglinhpt@users.noreply.github.com>  Mon, 26 Oct 2026 18:00:00 +0000
 
 textvn (0.2.48-0ppa1) noble; urgency=medium
 
   * The assistant hotkey is Ctrl+Space only; Alt+Space is no longer used
     (it belongs to the window menu and to global launchers).
 
- -- LinhBH.CoM <hunglinhpt@gmail.com>  Mon, 26 Oct 2026 15:00:00 +0000
+ -- LinhBH.CoM <hunglinhpt@users.noreply.github.com>  Mon, 26 Oct 2026 15:00:00 +0000
 
 textvn (0.2.47-0ppa1) noble; urgency=medium
 
@@ -863,7 +863,7 @@ textvn (0.2.47-0ppa1) noble; urgency=medium
   * Picking a suggestion applies spelling suggestions too.
   * The text Tab would insert is previewed on the IBus/Fcitx5 auxiliary line.
 
- -- LinhBH.CoM <hunglinhpt@gmail.com>  Mon, 26 Oct 2026 12:00:00 +0000
+ -- LinhBH.CoM <hunglinhpt@users.noreply.github.com>  Mon, 26 Oct 2026 12:00:00 +0000
 
 textvn (0.2.46-0ppa1) noble; urgency=medium
 
@@ -875,7 +875,7 @@ textvn (0.2.46-0ppa1) noble; urgency=medium
     apply a suggestion with Alt+1..3 (bare digits type digits again).
   * Ctrl+Space no longer desyncs the composing word when it reaches the app.
 
- -- LinhBH.CoM <hunglinhpt@gmail.com>  Mon, 26 Oct 2026 04:00:00 +0000
+ -- LinhBH.CoM <hunglinhpt@users.noreply.github.com>  Mon, 26 Oct 2026 04:00:00 +0000
 
 textvn (0.2.45-0ppa1) noble; urgency=medium
 
@@ -887,7 +887,7 @@ textvn (0.2.45-0ppa1) noble; urgency=medium
     (TCVN3/VNI/decomposed Unicode -> Unicode; Windows Ctrl+Shift+F9).
     All on-device; detection fail-safe. 718 workspace tests.
 
- -- LinhBH.CoM <hunglinhpt@gmail.com>  Sun, 25 Oct 2026 13:40:00 +0000
+ -- LinhBH.CoM <hunglinhpt@users.noreply.github.com>  Sun, 25 Oct 2026 13:40:00 +0000
 
 textvn (0.2.44-0ppa1) noble; urgency=medium
 
@@ -902,7 +902,7 @@ textvn (0.2.44-0ppa1) noble; urgency=medium
     DPI-scaled Windows panel. Zero false positives on 981 VI + 295 EN
     clean sentences; 701 tests.
 
- -- LinhBH.CoM <hunglinhpt@gmail.com>  Sun, 25 Oct 2026 12:05:00 +0000
+ -- LinhBH.CoM <hunglinhpt@users.noreply.github.com>  Sun, 25 Oct 2026 12:05:00 +0000
 
 textvn (0.2.43-0ppa1) noble; urgency=medium
 
@@ -912,7 +912,7 @@ textvn (0.2.43-0ppa1) noble; urgency=medium
     as the fix-all button (re-verified in edit lock; app undo), then the
     corrected sentence is re-checked — panel hides when clean.
 
- -- LinhBH.CoM <hunglinhpt@gmail.com>  Sun, 25 Oct 2026 04:40:00 +0000
+ -- LinhBH.CoM <hunglinhpt@users.noreply.github.com>  Sun, 25 Oct 2026 04:40:00 +0000
 
 textvn (0.2.42-0ppa1) noble; urgency=medium
 
@@ -921,7 +921,7 @@ textvn (0.2.42-0ppa1) noble; urgency=medium
     Read/copy selections never trigger it; >256-char selections skipped.
     Two-pass audit verified Notepad/Word/Chrome + no-reboot upgrade path.
 
- -- LinhBH.CoM <hunglinhpt@gmail.com>  Sat, 24 Oct 2026 21:30:00 +0000
+ -- LinhBH.CoM <hunglinhpt@users.noreply.github.com>  Sat, 24 Oct 2026 21:30:00 +0000
 
 textvn (0.2.41-0ppa1) noble; urgency=medium
 
@@ -929,7 +929,7 @@ textvn (0.2.41-0ppa1) noble; urgency=medium
     migration for pre-0.2.38 state files, detection toast restored as 8s
     fallback popup. Benchmarks unchanged (0/981 VI + 0/295 EN FP).
 
- -- LinhBH.CoM <hunglinhpt@gmail.com>  Sat, 24 Oct 2026 19:00:00 +0000
+ -- LinhBH.CoM <hunglinhpt@users.noreply.github.com>  Sat, 24 Oct 2026 19:00:00 +0000
 
 textvn (0.2.40-0ppa1) noble; urgency=medium
 
@@ -940,7 +940,7 @@ textvn (0.2.40-0ppa1) noble; urgency=medium
   * Performance: 14-52 us per check (200x under budget); corpora unchanged
     0/981 VI + 0/295 EN false positives, 100% recall.
 
- -- LinhBH.CoM <hunglinhpt@gmail.com>  Sat, 24 Oct 2026 17:30:00 +0000
+ -- LinhBH.CoM <hunglinhpt@users.noreply.github.com>  Sat, 24 Oct 2026 17:30:00 +0000
 
 textvn (0.2.39-0ppa1) noble; urgency=medium
 
@@ -949,7 +949,7 @@ textvn (0.2.39-0ppa1) noble; urgency=medium
     select then apply. Auto-correct mode unchanged (auto-fixes at sentence
     end).
 
- -- LinhBH.CoM <hunglinhpt@gmail.com>  Sat, 24 Oct 2026 12:30:00 +0000
+ -- LinhBH.CoM <hunglinhpt@users.noreply.github.com>  Sat, 24 Oct 2026 12:30:00 +0000
 
 textvn (0.2.38-0ppa1) noble; urgency=medium
 
@@ -957,7 +957,7 @@ textvn (0.2.38-0ppa1) noble; urgency=medium
     sentences covered, Grammarly-style caret popup with underline and error
     total, tray toast only after auto-fix (60 s cooldown).
 
- -- LinhBH.CoM <hunglinhpt@gmail.com>  Sat, 24 Oct 2026 09:30:00 +0000
+ -- LinhBH.CoM <hunglinhpt@users.noreply.github.com>  Sat, 24 Oct 2026 09:30:00 +0000
 
 textvn (0.2.37-0ppa1) noble; urgency=medium
 
@@ -966,7 +966,7 @@ textvn (0.2.37-0ppa1) noble; urgency=medium
     bugs fixed (abbreviation/domain space insertion, ellipsis, code
     capitalization), optional Space-triggered word completion.
 
- -- LinhBH.CoM <hunglinhpt@gmail.com>  Sat, 24 Oct 2026 07:30:00 +0000
+ -- LinhBH.CoM <hunglinhpt@users.noreply.github.com>  Sat, 24 Oct 2026 07:30:00 +0000
 
 textvn (0.2.36-0ppa1) noble; urgency=medium
 
@@ -974,7 +974,7 @@ textvn (0.2.36-0ppa1) noble; urgency=medium
     sentences (never flags correct text; removed 5 policy-violating typo
     pairs that auto-"fixed" valid words), all-caps Vietnamese recognized.
 
- -- LinhBH.CoM <hunglinhpt@gmail.com>  Fri, 23 Oct 2026 09:00:00 +0000
+ -- LinhBH.CoM <hunglinhpt@users.noreply.github.com>  Fri, 23 Oct 2026 09:00:00 +0000
 
 textvn (0.2.35-0ppa1) noble; urgency=medium
 
@@ -984,11 +984,11 @@ textvn (0.2.35-0ppa1) noble; urgency=medium
     verification before apply/undo; per-app assist toggle now honoured on
     Windows as well.
 
- -- LinhBH.CoM <hunglinhpt@gmail.com>  Fri, 23 Oct 2026 09:00:00 +0000
+ -- LinhBH.CoM <hunglinhpt@users.noreply.github.com>  Fri, 23 Oct 2026 09:00:00 +0000
 
 textvn (0.2.34-0ppa1) noble; urgency=medium
 
   * New upstream release 0.2.34: Linux distro packaging (AUR + this PPA),
     fcitx5 adapter C++20 (R2-117), Debian/PPA packaging files.
 
- -- LinhBH.CoM <hunglinhpt@gmail.com>  Sun, 18 Oct 2026 09:30:00 +0000
+ -- LinhBH.CoM <hunglinhpt@users.noreply.github.com>  Sun, 18 Oct 2026 09:30:00 +0000
