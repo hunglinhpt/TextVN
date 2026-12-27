@@ -25,6 +25,7 @@ học lại.
 | Gõ nhanh trong Chrome, Excel thì mất chữ, lặp chữ | TextVN là bộ gõ chuẩn của hệ điều hành, không xoá chữ cũ bằng phím giả rồi gõ lại. |
 | Muốn thêm biểu tượng cảm xúc (emoji) như trên điện thoại | Có 1.477 biểu tượng. Gõ `:tim` để chọn ❤️, `:cuoi` để chọn 😄, ngay chỗ đang viết. |
 | Viết công thức toán, lý, hoá phải tìm từng ký hiệu | Gõ `\h2so4` ra `H₂SO₄`, `\tichphan` ra `∫`, `\vocuc` ra `∞` (nhấn dấu cách sau tên), ngay trong ứng dụng đang dùng. Tính năng này bật trong Bảng điều khiển. |
+| Đổi máy giữa Windows, Mac, Linux hoặc dùng chip mới (ARM, RISC-V) | Chạy gốc trên Windows (Intel, AMD, ARM64 như Snapdragon, NVIDIA), macOS (Apple Silicon, Intel) và Linux (x86_64, ARM64, RISC-V 64-bit) với cùng một bộ tuỳ chọn. |
 
 Mọi thứ chạy ngay trên máy bạn. TextVN không kết nối mạng và không gửi chữ bạn gõ đi đâu.
 
@@ -52,7 +53,7 @@ Dùng được trên Windows 10 và Windows 11.
 | Máy công ty, bạn không có quyền quản trị | [Bộ cài .exe](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.129/TextVN-setup-0.2.129-windows-x64.exe) |
 | Máy nhiều người dùng, hoặc IT cài cho cả công ty | [Bộ cài cho cả máy](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.129/TextVN-setup-0.2.129-windows-x64-machine.exe) (cần quyền quản trị) |
 | Muốn dùng thử, không cài | [Bản giải nén .zip](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.129/TextVN-portable-0.2.129-windows-x64-20261227004329.zip): giải nén cả thư mục rồi mở `TextVN.exe` |
-| Máy chip ARM (Snapdragon, Copilot+ PC) | [Bộ cài ARM64](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.129/TextVN-setup-0.2.129-windows-arm64.exe) hoặc [bản giải nén ARM64](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.129/TextVN-portable-0.2.129-windows-arm64-20261227004506.zip) |
+| Máy chip ARM (Snapdragon, NVIDIA, Copilot+ PC) | [Bộ cài ARM64](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.129/TextVN-setup-0.2.129-windows-arm64.exe) hoặc [bản giải nén ARM64](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.129/TextVN-portable-0.2.129-windows-arm64-20261227004506.zip) |
 
 Cài xong, mở TextVN một lần, nhấn `Win + Space` rồi chọn **TextVN**.
 
@@ -102,14 +103,16 @@ sudo dnf install -y textvn
 
 **Debian 12/13, openSUSE, SLES 15 SP7:** xem [lệnh cho từng bản](docs/user-guide.md#linux).
 
+**Máy RISC-V 64-bit** (Ubuntu, Debian, openSUSE…): kho PPA, COPR và OBS hiện dựng gói cho `x86_64` và `aarch64`; trên máy RISC-V, bạn tải gói `linux-riscv64.tar.gz` ở bảng dưới rồi chạy `./install.sh`.
+
 **Arch, Manjaro và các bản khác:** tải gói nén, giải nén rồi chạy `./install.sh`. Lệnh `uname -m` cho biết máy
 bạn thuộc loại nào:
 
 | `uname -m` in ra | Tải gói |
 |---|---|
 | `x86_64` (máy Intel, AMD) | [linux-x86_64.tar.gz](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.129/TextVN-0.2.129-linux-x86_64.tar.gz) |
-| `aarch64` (Raspberry Pi 4/5, máy chủ ARM) | [linux-aarch64.tar.gz](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.129/TextVN-0.2.129-linux-aarch64.tar.gz) |
-| `riscv64` | [linux-riscv64.tar.gz](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.129/TextVN-0.2.129-linux-riscv64.tar.gz) (mới thử trên máy giả lập) |
+| `aarch64` (NVIDIA Jetson/DGX Spark, Raspberry Pi 4/5, máy chủ ARM) | [linux-aarch64.tar.gz](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.129/TextVN-0.2.129-linux-aarch64.tar.gz) |
+| `riscv64` (máy và bo mạch RISC-V 64-bit) | [linux-riscv64.tar.gz](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.129/TextVN-0.2.129-linux-riscv64.tar.gz) (mới thử trên máy giả lập) |
 
 Cài xong, đăng xuất rồi đăng nhập lại. Nhấn `Super + Space` và chọn **Vietnamese (TextVN)**. Trên KDE, thêm TextVN
 trong `fcitx5-configtool`.
@@ -246,7 +249,7 @@ VNI và gõ tắt đều quen thuộc. Khác biệt chính:
 | Công thức toán, lý, hoá | Có | Không thấy giới thiệu |
 | Cách nhận phím | Là bộ gõ chuẩn của hệ điều hành, chọn bằng `Win + Space` | Theo dõi bàn phím toàn hệ thống, xoá chữ cũ bằng phím Backspace giả rồi gõ lại |
 | Khi gõ nhanh trong Chrome, Excel | Không có phím Backspace giả chen vào văn bản | Đôi khi mất chữ hoặc lặp chữ |
-| Hệ điều hành | Windows, macOS, Linux, cùng một bộ tuỳ chọn | Chủ yếu Windows; EVKey và OpenKey có bản macOS |
+| Hệ điều hành và chip | Chạy gốc trên Windows (x64, ARM64), macOS (Apple Silicon, Intel) và Linux (x86_64, ARM64, RISC-V 64-bit), cùng một bộ tuỳ chọn | Chủ yếu Windows; EVKey và OpenKey có bản macOS |
 
 Cột bên phải dựa trên tài liệu giới thiệu công khai của từng bộ gõ, xem ngày 27/12/2026. Riêng EVKey, tác giả đã
 [báo ngừng phát triển](https://phongvu.vn/cong-nghe/bo-go-tieng-viet-evkey-ngung-phat-trien/) từ tháng 3/2025.
@@ -286,10 +289,10 @@ chữ bạn mong muốn, tên ứng dụng và hệ điều hành.
 | Hệ điều hành | Phiên bản | Cần biết |
 |---|---|---|
 | **Windows** x64 | Windows 10, Windows 11 | Tệp trên GitHub chưa có chữ ký của Microsoft |
-| **Windows** ARM64 | Windows 11 | Không có chế độ tương thích; máy không có quyền quản trị cần IT cài |
+| **Windows** ARM64 | Windows 11 (Snapdragon, NVIDIA, Copilot+ PC) | Không có chế độ tương thích; máy không có quyền quản trị cần IT cài |
 | **macOS** | 13 trở lên, chip Apple và Intel | Chưa được Apple xác nhận, lần mở đầu cần bấm **Open Anyway** |
 | **Linux** x86_64, aarch64 | Ubuntu 22.04+, Debian 12+, Fedora, RHEL 8+, SLES 15, openSUSE, Arch | Dùng IBus hoặc Fcitx5, trên X11 và Wayland. Kho gói cho RHEL chỉ có IBus |
-| **Linux** RISC-V 64-bit | Ubuntu 22.04+, Debian 13, openSUSE Tumbleweed | Chưa thử trên bo mạch thật |
+| **Linux** RISC-V 64-bit | Ubuntu 22.04+, Debian 13, openSUSE Tumbleweed | Cài bằng gói nén `linux-riscv64.tar.gz`; chưa thử trên bo mạch thật |
 
 TextVN đang ở giai đoạn phát hành thử (0.x). Mọi tệp tải về đều có chữ ký GPG để bạn
 [tự kiểm tra](docs/user-guide.md#14-kiểm-tra-tệp-tải-về). Kết quả đo chất lượng từng bản: [Chất lượng](docs/quality.md).
@@ -351,6 +354,7 @@ nothing to relearn.
 | Letters get lost or doubled when you type fast in Chrome or Excel | TextVN is a standard input method of the operating system. It does not erase letters with fake keys and type them again. |
 | You want emoji, as on your phone | There are 1,477 of them. Type `:tim` to pick ❤️ or `:cuoi` to pick 😄, right where you are writing. |
 | You have to hunt for every symbol in a math, physics or chemistry formula | Type `\h2so4` for `H₂SO₄`, `\tichphan` (integral) for `∫` or `\vocuc` (infinity) for `∞`, then press Space, right in the app you are using. Turn this feature on in the Control Panel. |
+| You switch between Windows, Mac and Linux, or use a newer chip (ARM, RISC-V) | Runs natively on Windows (Intel, AMD, ARM64 such as Snapdragon and NVIDIA), macOS (Apple Silicon, Intel) and Linux (x86_64, ARM64 and 64-bit RISC-V) with the same options. |
 
 Everything runs on your own computer. TextVN does not connect to the network and never sends what you type anywhere.
 
@@ -376,7 +380,7 @@ Works on Windows 10 and Windows 11.
 | A company PC where you have no administrator rights | [.exe installer](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.129/TextVN-setup-0.2.129-windows-x64.exe) |
 | A PC with several users, or IT installing for the company | [Installer for the whole PC](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.129/TextVN-setup-0.2.129-windows-x64-machine.exe) (needs administrator rights) |
 | Just trying it, no installation | [Portable .zip](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.129/TextVN-portable-0.2.129-windows-x64-20261227004329.zip): unzip the whole folder and open `TextVN.exe` |
-| A PC with an ARM chip (Snapdragon, Copilot+ PC) | [ARM64 installer](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.129/TextVN-setup-0.2.129-windows-arm64.exe) or [ARM64 portable .zip](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.129/TextVN-portable-0.2.129-windows-arm64-20261227004506.zip) |
+| A PC with an ARM chip (Snapdragon, NVIDIA, Copilot+ PC) | [ARM64 installer](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.129/TextVN-setup-0.2.129-windows-arm64.exe) or [ARM64 portable .zip](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.129/TextVN-portable-0.2.129-windows-arm64-20261227004506.zip) |
 
 After installing, open TextVN once, press `Win + Space` and pick **TextVN**.
 
@@ -422,14 +426,16 @@ sudo dnf install -y textvn
 
 **Debian 12/13, openSUSE, SLES 15 SP7:** see the [commands for each one](docs/user-guide.md#linux).
 
+**64-bit RISC-V machines** (Ubuntu, Debian, openSUSE…): the PPA, COPR and OBS repositories currently build `x86_64` and `aarch64`; on RISC-V, download `linux-riscv64.tar.gz` from the table below and run `./install.sh`.
+
 **Arch, Manjaro and others:** download the archive, unpack it and run `./install.sh`. The command `uname -m` tells you
 which one your computer needs:
 
 | `uname -m` prints | Download |
 |---|---|
 | `x86_64` (Intel, AMD) | [linux-x86_64.tar.gz](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.129/TextVN-0.2.129-linux-x86_64.tar.gz) |
-| `aarch64` (Raspberry Pi 4/5, ARM servers) | [linux-aarch64.tar.gz](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.129/TextVN-0.2.129-linux-aarch64.tar.gz) |
-| `riscv64` | [linux-riscv64.tar.gz](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.129/TextVN-0.2.129-linux-riscv64.tar.gz) (only tested on an emulated machine) |
+| `aarch64` (NVIDIA Jetson/DGX Spark, Raspberry Pi 4/5, ARM servers) | [linux-aarch64.tar.gz](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.129/TextVN-0.2.129-linux-aarch64.tar.gz) |
+| `riscv64` (64-bit RISC-V boards and machines) | [linux-riscv64.tar.gz](https://github.com/hunglinhpt/TextVN/releases/download/v0.2.129/TextVN-0.2.129-linux-riscv64.tar.gz) (only tested on an emulated machine) |
 
 After installing, log out and back in. Press `Super + Space` and pick **Vietnamese (TextVN)**. On KDE, add TextVN in
 `fcitx5-configtool`.
@@ -570,7 +576,7 @@ Telex and VNI typing and text shortcuts all work in familiar ways. The main diff
 | Math, physics and chemistry formulas | Yes | Not mentioned |
 | How keys are received | A standard input method of the operating system, picked with `Win + Space` | Watches the keyboard system-wide, erases old letters with fake Backspace keys and types again |
 | Typing fast in Chrome or Excel | No fake Backspace keys get into your text | Letters are sometimes lost or doubled |
-| Operating systems | Windows, macOS and Linux with the same options | Mostly Windows; EVKey and OpenKey have macOS versions |
+| Operating systems and chips | Native builds for Windows (x64, ARM64), macOS (Apple Silicon, Intel) and Linux (x86_64, ARM64, 64-bit RISC-V), with the same options | Mostly Windows; EVKey and OpenKey have macOS versions |
 
 The right-hand column is based on the public documentation of each input method, read on 27 December 2026. EVKey's author
 [announced the end of its development](https://phongvu.vn/cong-nghe/bo-go-tieng-viet-evkey-ngung-phat-trien/) in March 2025.
@@ -611,10 +617,10 @@ typed, what appeared, what you expected, the app name and your operating system.
 | Operating system | Versions | Good to know |
 |---|---|---|
 | **Windows** x64 | Windows 10, Windows 11 | Files on GitHub have no Microsoft-recognised signature yet |
-| **Windows** ARM64 | Windows 11 | No compatibility mode; without administrator rights, IT has to install it |
+| **Windows** ARM64 | Windows 11 (Snapdragon, NVIDIA, Copilot+ PC) | No compatibility mode; without administrator rights, IT has to install it |
 | **macOS** | 13 or later, Apple and Intel chips | Not notarized by Apple yet; click **Open Anyway** the first time |
 | **Linux** x86_64, aarch64 | Ubuntu 22.04+, Debian 12+, Fedora, RHEL 8+, SLES 15, openSUSE, Arch | Uses IBus or Fcitx5, on X11 and Wayland. The RHEL repository package has IBus only |
-| **Linux** RISC-V 64-bit | Ubuntu 22.04+, Debian 13, openSUSE Tumbleweed | Not tried on a real board yet |
+| **Linux** RISC-V 64-bit | Ubuntu 22.04+, Debian 13, openSUSE Tumbleweed | Install from `linux-riscv64.tar.gz`; not tried on a real board yet |
 
 TextVN is still in its trial phase (0.x). Every download has a GPG signature you can
 [check yourself](docs/user-guide.md#14-kiểm-tra-tệp-tải-về). Measured results for each release:

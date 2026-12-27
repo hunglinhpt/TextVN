@@ -26,4 +26,4 @@ RIÊNG TƯ
 Mọi thứ chạy ngay trên máy bạn. TextVN không kết nối mạng, không gửi chữ bạn gõ đi đâu và bỏ qua ô mật khẩu.
 
 BẮT ĐẦU
-Mở TextVN một lần sau khi cài, nhấn Win + Space rồi chọn TextVN. TextVN cũng có bản cho macOS và Linux.
+Mở TextVN một lần sau khi cài, nhấn Win + Space rồi chọn TextVN. Chạy gốc trên Windows x64 và ARM64 (Snapdragon, NVIDIA, Copilot+ PC); TextVN cũng có bản cho macOS (Apple Silicon, Intel) và Linux (x86_64, ARM64, RISC-V 64-bit).

@@ -40,7 +40,7 @@ Tải bản mới nhất ở trang [Releases](https://github.com/hunglinhpt/Text
 | **Bản giải nén** | Giải nén `TextVN-portable-<phiên bản>-windows-x64-*.zip` rồi nhấn đúp `TextVN.exe`. | Máy mượn, USB, dùng thử. Chỉ ghi vào Program Files khi bạn đồng ý UAC. Máy không có quyền admin vẫn gõ được bằng chế độ tương thích (xem dưới). |
 | **Microsoft Store** | Mở [TextVN trên Microsoft Store](https://apps.microsoft.com/store/detail/9NV2R7JNNFGK?cid=DevShareMCLPCB) → *Tải*, hoặc gõ `winget install --id 9NV2R7JNNFGK -s msstore`. Sau đó mở TextVN **một lần** để app đăng ký bộ gõ cho bạn. | Muốn Store tự cập nhật; gói do Microsoft ký. |
 
-Máy Windows 11 ARM64 (Snapdragon, Copilot+ PC) dùng tệp có chữ `windows-arm64` trong tên.
+Máy Windows 11 ARM64 (Snapdragon, NVIDIA, Copilot+ PC) dùng tệp có chữ `windows-arm64` trong tên.
 
 **Lần đầu chạy.** TextVN tự đăng ký bộ gõ cho tài khoản Windows đang dùng. Nhấn `Win + Space` và chọn
 **TextVN**. Nếu không thấy: mở Bảng điều khiển, bấm *Thoát*, mở TextVN lại, rồi thử `Win + Space` lần
@@ -147,6 +147,10 @@ Chọn dòng đúng với máy của bạn (xem tên và phiên bản bằng `ca
 | SLES 15 SP7 | OBS `home:hunglinhpt:textvn` | x86_64 | IBus + Fcitx5 (Fcitx5 cần bật SUSE Package Hub) |
 | Debian 12, Debian 13 | OBS `home:hunglinhpt:textvn` | x86_64 | IBus + Fcitx5 |
 
+*Máy **RISC-V 64-bit** (`riscv64`) trên Ubuntu, Debian, openSUSE…:* ba kho PPA/COPR/OBS hiện dựng gói cho
+`x86_64` và `aarch64`; trên RISC-V bạn dùng gói tarball `TextVN-<phiên bản>-linux-riscv64.tar.gz` ở mục
+[Cài từ gói nén (tarball)](#cài-từ-gói-nén-tarball) bên dưới.
+
 **Ubuntu, Linux Mint, Pop!_OS** (máy báo không có lệnh `add-apt-repository` thì chạy trước
 `sudo apt install -y software-properties-common`):
 
@@ -204,7 +208,7 @@ trong đó `<kiến trúc>` đúng bằng chữ mà lệnh `uname -m` in ra.
 | Máy của bạn | `uname -m` | Tải gói |
 |---|---|---|
 | PC, laptop Intel/AMD; máy chủ và máy ảo đám mây thông thường (EC2 t3, m5, c5…; Azure, Google Cloud loại x86) | `x86_64` | `TextVN-<phiên bản>-linux-x86_64.tar.gz` |
-| Máy ARM 64-bit: AWS Graviton (EC2 t4g, m7g, c7g…), Ampere, Raspberry Pi 4/5 chạy hệ điều hành 64-bit, laptop Snapdragon chạy Linux, máy ảo Linux trên Mac Apple Silicon | `aarch64` | `TextVN-<phiên bản>-linux-aarch64.tar.gz` |
+| Máy ARM 64-bit: NVIDIA Jetson / DGX Spark, AWS Graviton (EC2 t4g, m7g, c7g…), Ampere, Raspberry Pi 4/5 chạy hệ điều hành 64-bit, laptop Snapdragon chạy Linux, máy ảo Linux trên Mac Apple Silicon | `aarch64` | `TextVN-<phiên bản>-linux-aarch64.tar.gz` |
 | Máy RISC-V 64-bit chạy Ubuntu 22.04 trở lên, Debian 13 hoặc openSUSE Tumbleweed (mới kiểm thử trên máy giả lập, chưa thử trên bo mạch thật) | `riscv64` | `TextVN-<phiên bản>-linux-riscv64.tar.gz` |
 
 Một số trường hợp **không có gói dựng sẵn**. `./install.sh` nhận ra và dừng với mã lỗi, ghi rõ cần làm gì:
@@ -217,7 +221,7 @@ Một số trường hợp **không có gói dựng sẵn**. `./install.sh` nh�
 | glibc cũ hơn 2.28 (CentOS/RHEL 7, Ubuntu 18.04); riêng máy RISC-V: cũ hơn 2.35 | `getconf GNU_LIBC_VERSION` | `E_GLIBC_TOO_OLD` | Nâng cấp hệ điều hành, hoặc dựng từ mã nguồn |
 | Tải gói Linux về máy Mac hoặc Windows | — | `E_WRONG_OS` | Dùng bộ cài macOS hoặc Windows mà script ghi ra |
 | Cài trong WSL trên Windows | — | `W_WSL` (cảnh báo) | Cài được, nhưng chỉ gõ trong ứng dụng Linux. Muốn gõ trong ứng dụng Windows thì cài bản Windows |
-| Tải nhầm gói `x86_64`/`aarch64` | `uname -m` | `E_ARCH_MISMATCH` | Tải gói có tên script ghi ra |
+| Tải nhầm gói `x86_64`/`aarch64`/`riscv64` | `uname -m` | `E_ARCH_MISMATCH` | Tải gói có tên script ghi ra |
 
 Gói cho Arch (AUR) chưa phát hành; trên Arch, Manjaro, EndeavourOS dùng tarball.
 
