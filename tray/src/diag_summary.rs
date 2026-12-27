@@ -98,18 +98,18 @@ mod tests {
 
     #[test]
     fn e70_summary_keeps_only_zip_name_and_redacts_user() {
-        let toks = vec!["HungL".to_string()];
+        let toks = vec!["DemoU".to_string()];
         let s = build_issue_summary(
             "0.2.90",
-            r"C:\Users\hungl\Desktop\textvn-diag-1795620447.zip",
+            r"C:\Users\demou\Desktop\textvn-diag-1795620447.zip",
             &[
                 "[CẢNH BÁO] [W_CONFLICT_VI_TIP] Microsoft Vietnamese Telex".into(),
-                r"→ Gợi ý: xem C:\Users\HUNGL\AppData\Local\TextVN\logs".into(),
+                r"→ Gợi ý: xem C:\Users\DEMOU\AppData\Local\TextVN\logs".into(),
             ],
             &toks,
         );
         assert!(s.contains("Tệp đính kèm: textvn-diag-1795620447.zip"));
-        assert!(!s.to_lowercase().contains("hungl"), "{s}");
+        assert!(!s.to_lowercase().contains("demou"), "{s}");
         assert!(s.contains(r"C:\Users\<REDACTED_USER>\AppData"));
         assert!(s.contains("W_CONFLICT_VI_TIP"));
     }

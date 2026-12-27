@@ -1,7 +1,7 @@
 Source: textvn
 Section: x11
 Priority: optional
-Maintainer: Bui Hung Linh - LinhBH.CoM <hunglinhpt@gmail.com>
+Maintainer: Bui Hung Linh - LinhBH.CoM <hunglinhpt@users.noreply.github.com>
 Build-Depends:
  debhelper-compat (= 13),
  cargo,

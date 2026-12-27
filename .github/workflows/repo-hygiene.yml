@@ -86,6 +86,27 @@ jobs:
       - name: 4. secret / token / private key
         run: cargo run -q -p xtask -- hygiene-secrets
 
+      # Chu repo 2026-12-27: repo cong khai khong chua link phien/du an Claude, email ca nhan (AGENTS.md G8b).
+      - name: 4b. thông tin riêng của chủ repo (tệp, commit và mô tả PR)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          pat='claude\.ai/code/(session|project)|hunglinhpt@gma[i]l|Users[\\/]+hung[l]'
+          if git grep -nIiE "$pat"; then
+            echo "::error::Tệp trên chứa thông tin riêng (AGENTS.md G8b)"
+            exit 1
+          fi
+          if [ -n "$PR" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '.body // ""' > "$RUNNER_TEMP/pr.txt"
+            gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/commits?per_page=100" --jq '.[].commit.message' >> "$RUNNER_TEMP/pr.txt"
+            if grep -niE "$pat" "$RUNNER_TEMP/pr.txt"; then
+              echo "::error::Mô tả PR hoặc commit chứa thông tin riêng (AGENTS.md G8b)"
+              exit 1
+            fi
+          fi
+          echo "OK"
+
       - name: 5. markdown link tương đối không hỏng
         run: cargo run -q -p xtask -- hygiene-docs
 

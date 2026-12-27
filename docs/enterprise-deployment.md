@@ -66,7 +66,7 @@ sudo ./install.sh --system --install-deps
 ```
 
 `--system` cài vào `/usr` cho mọi tài khoản; `--install-deps` tự cài gói phụ thuộc không hỏi. Dùng được
-trong Ansible, Puppet, Salt hoặc kịch bản cloud-init. Đội máy lẫn x86_64 và ARM (Graviton) dùng
+trong Ansible, Puppet, Salt hoặc kịch bản cloud-init. Đội máy lẫn x86_64, ARM (Graviton, NVIDIA Jetson/DGX Spark) và RISC-V 64-bit dùng
 `$(uname -m)` như trên để mỗi máy lấy đúng gói. Máy không hợp gói (hệ điều hành 32-bit, Alpine, CentOS 7)
 làm `install.sh` thoát mã khác 0 kèm mã lỗi như `E_OS_32BIT`, `E_LIBC_MUSL`, `E_GLIBC_TOO_OLD`
 ([bảng mã lỗi](TROUBLESHOOTING.md)).

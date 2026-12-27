@@ -101,6 +101,10 @@ jobs:
           shared-key: windows-arm64-v1
       - name: cargo test --workspace (native ARM64, no hook)
         run: cargo test --workspace --locked --exclude textvn-win-hook
+      # E259: Cargo doi cach xep target/ thi cong cu don khong duoc am tham het tac dung.
+      - name: E259 don target/ dung voi Cargo hien tai (test-clean-target.ps1)
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test-clean-target.ps1
       # UI-1 (QUALITY-GATES §3.3): anh bang noi that cua commit nay, hai ti le man hinh, de nguoi review mo xem.
       - name: Anh giao dien that (ui-snapshot-ci.ps1)
         shell: powershell

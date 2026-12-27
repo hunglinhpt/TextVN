@@ -731,7 +731,7 @@ flowchart TD
 - **Vị trí:** `installer/windows/TextVN-setup.iss:138`, `cli/src/register.rs:1078`, `build-release.ps1:93`.
 - **Hiện tượng thực tế:** Trên phiên bản v0.2.25 (và các bản trước), người dùng hoàn toàn **không gõ được tiếng Việt trong Zalo PC** (khi gõ `chaof` vẫn ra nguyên văn `chaof`), trong khi Notepad và các ứng dụng khác vẫn gõ bình thường.
 - **Chứng cứ điều tra thực nghiệm (Forensic Evidence):**
-  1. Tiến trình `Zalo.exe` (kiểm chứng thực tế tại `C:\Users\hungl\AppData\Local\Programs\Zalo\Zalo-26.10.10\Zalo.exe`): PE Header Machine ID là `0x014C` (`IMAGE_FILE_MACHINE_I386` — ứng dụng 32-bit x86).
+  1. Tiến trình `Zalo.exe` (kiểm chứng thực tế tại `C:\Users\<user>\AppData\Local\Programs\Zalo\Zalo-26.10.10\Zalo.exe`): PE Header Machine ID là `0x014C` (`IMAGE_FILE_MACHINE_I386` — ứng dụng 32-bit x86).
   2. TextVN hiện tại chỉ biên dịch và đóng gói duy nhất một tệp DLL 64-bit: `textvn_win_tsf.dll` (`x86_64-pc-windows-msvc`).
   3. Lệnh đăng ký COM server (`cli/src/register.rs`) chỉ ghi vào nhánh Registry 64-bit (`Software\Classes\CLSID\{6F2B9C31-8E47-4D2A-9C84-1D5A3E70F9B8}\InprocServer32`). Truy vấn qua môi trường 32-bit (`SysWOW64\WindowsPowerShell`) cho thấy khóa CLSID trong `HKEY_CLASSES_ROOT\WOW6432Node` **hoàn toàn không tồn tại** (`Test-Path = False`).
   4. Kiểm tra danh sách DLL nạp vào tiến trình đang chạy: Trong khi `notepad.exe` (64-bit) nạp thành công `textvn-tsf.dll`, thì `Zalo.exe` (32-bit) nạp `MSCTF.dll` nhưng **hoàn toàn không có `textvn-tsf.dll`**.
