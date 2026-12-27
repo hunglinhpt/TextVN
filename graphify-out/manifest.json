@@ -708,9 +708,9 @@
     "semantic_hash": ""
   },
   ".github/workflows/repo-hygiene.yml": {
-    "mtime": 1798216449.0181348,
-    "seen": 1798231777.5784986,
-    "ast_hash": "7287ac59a0ae627c448e87aea5b74191",
+    "mtime": 1798342294.8389149,
+    "seen": 1798342327.7087133,
+    "ast_hash": "02ce78918fbebbb634c8de1e7b72b5a1",
     "semantic_hash": ""
   },
   "adapters/windows-tsf/src/class.rs": {
@@ -2064,9 +2064,9 @@
     "semantic_hash": ""
   },
   "docs/release/AUDIT_AND_PRODUCTION_ROADMAP_v0.2.19.md": {
-    "mtime": 1798216449.085481,
-    "seen": 1798231777.5798178,
-    "ast_hash": "561e930a26a4eeeb6f1fc61a600e901d",
+    "mtime": 1798342294.8190029,
+    "seen": 1798342327.7099574,
+    "ast_hash": "0635c2f7b84f38c83721029828d3536b",
     "semantic_hash": ""
   },
   "docs/release/code-review-2026-10-07.md": {
@@ -2226,9 +2226,9 @@
     "semantic_hash": ""
   },
   "AGENTS.md": {
-    "mtime": 1798341994.2831912,
-    "seen": 1798342038.0523117,
-    "ast_hash": "44405305addaf914d2001256f0d1329f",
+    "mtime": 1798342294.8386042,
+    "seen": 1798342327.709632,
+    "ast_hash": "c036c08ad5eb3f1b21f1ae21258447a9",
     "semantic_hash": ""
   },
   "tools/release/publish-aur.sh": {
@@ -2262,9 +2262,9 @@
     "semantic_hash": ""
   },
   "docs/distros/debian-submission.md": {
-    "mtime": 1798216449.0831962,
-    "seen": 1798231777.5798113,
-    "ast_hash": "6c4f913ba7b68a46edfc7181b8898b95",
+    "mtime": 1798342294.814073,
+    "seen": 1798342327.7099507,
+    "ast_hash": "bd6bc340f8970553e38ff60c1fc9ad5e",
     "semantic_hash": ""
   },
   "docs/50-assist/P4-0-MASTER-PLAN.md": {
@@ -3372,9 +3372,9 @@
     "semantic_hash": ""
   },
   "core/tests/e63_expert_personas_audit.rs": {
-    "mtime": 1798216449.0575387,
-    "seen": 1798231777.579005,
-    "ast_hash": "9cc35e316b3023bc5692e4314aa3e385",
+    "mtime": 1798342294.817526,
+    "seen": 1798342327.709185,
+    "ast_hash": "80e8a65b5da5612a45767414cc359d92",
     "semantic_hash": ""
   },
   "packaging/linux/textvn-settings-launcher.sh": {
@@ -3432,9 +3432,9 @@
     "semantic_hash": ""
   },
   "tray/src/diag_summary.rs": {
-    "mtime": 1798216449.2358363,
-    "seen": 1798231777.5794744,
-    "ast_hash": "f24421e7347c1b920258ef17d1d8bec9",
+    "mtime": 1798342294.8159268,
+    "seen": 1798342327.7095766,
+    "ast_hash": "3c3dcc9e2e7448fb7fdf9eb47a32ce12",
     "semantic_hash": ""
   },
   "docs/TROUBLESHOOTING.md": {
@@ -6609,6 +6609,12 @@
     "mtime": 1798341598.8613014,
     "seen": 1798342038.0526712,
     "ast_hash": "cfa64d80fd2c932f04236463e8a5771e",
+    "semantic_hash": ""
+  },
+  ".claude/settings.json": {
+    "mtime": 1798342294.8190029,
+    "seen": 1798342327.7086704,
+    "ast_hash": "8631122cfb3cd5f8efb321725a13e441",
     "semantic_hash": ""
   }
 }
