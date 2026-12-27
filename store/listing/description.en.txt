@@ -26,4 +26,4 @@ PRIVATE
 Everything runs on your own computer. TextVN does not connect to the network, never sends what you type anywhere, and stays out of password boxes.
 
 GET STARTED
-Open TextVN once after installing it, press Win + Space and choose TextVN. TextVN is also available for macOS and Linux.
+Open TextVN once after installing it, press Win + Space and choose TextVN. Runs natively on Windows x64 and ARM64 (Snapdragon, NVIDIA, Copilot+ PC); TextVN is also available for macOS (Apple Silicon, Intel) and Linux (x86_64, ARM64 and 64-bit RISC-V).

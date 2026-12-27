@@ -461,7 +461,7 @@ tv_check_host_os() { # <pkg_dir>
             ;;
         MINGW* | MSYS* | CYGWIN* | Windows*)
             tv_err "[E_WRONG_OS] Đây là gói TextVN cho Linux, nhưng máy này là Windows — tải nhầm gói."
-            tv_err "Trên Windows dùng TextVN-setup-${ver}-windows-x64.exe (máy Snapdragon/ARM: -windows-arm64.exe) tại $TV_RELEASES_URL, hoặc Microsoft Store."
+            tv_err "Trên Windows dùng TextVN-setup-${ver}-windows-x64.exe (máy ARM64 như Snapdragon, NVIDIA: -windows-arm64.exe) tại $TV_RELEASES_URL, hoặc Microsoft Store."
             tv_diag_log ERROR E_WRONG_OS "os=$os"
             return 1
             ;;
