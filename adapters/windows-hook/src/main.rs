@@ -846,13 +846,17 @@ mod hook_app {
             }
             _ => {}
         }
-        HOOK_CTX.with(|cell| {
-            if let Ok(borrow) = cell.try_borrow() {
-                if let Some(ctx) = borrow.as_ref() {
-                    ctx.assist_hide();
+        // E254: không đánh thức luồng bảng ở mọi phím điều hướng/Enter toàn OS khi bảng đang ẩn
+        // và không có lượt hẹn kiểm câu nào (nếu đang chờ hẹn thì vẫn phải gửi Hide để huỷ timer).
+        if visible || assist_ui::has_pending() {
+            HOOK_CTX.with(|cell| {
+                if let Ok(borrow) = cell.try_borrow() {
+                    if let Some(ctx) = borrow.as_ref() {
+                        ctx.assist_hide();
+                    }
                 }
-            }
-        });
+            });
+        }
         visible && action == OverlayAction::Close
     }
 
