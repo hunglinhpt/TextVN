@@ -46,12 +46,29 @@ pub const REGISTER_LANGS: [(&str, u16); 2] = [("VI", LANGID_VI), ("EN", LANGID_E
 /// `0x042A042A` (`KBDVNTC.DLL`), khiến hàng phím số `0-9` ra `ăâêồđ` và `=` ra `₫`.
 #[cfg_attr(not(windows), allow(dead_code))]
 pub const HKL_SUBSTITUTE_US: u32 = 0x0409_0409;
+/// E262 (#533): HKL tổ hợp ngôn ngữ Việt (`0x042A`) + bố cục vật lý Mỹ (`0x0409`).
+#[cfg_attr(not(windows), allow(dead_code))]
+pub const HKL_US_ON_VI: u32 = 0x0409_042A;
 /// Tên giá trị registry lưu bố cục thay thế trong `LanguageProfile\0x0000042a\{PROFILE}`.
 #[cfg_attr(not(windows), allow(dead_code))]
 pub const CTF_SUBSTITUTE_LAYOUT_VALUE: &str = "SubstituteLayout";
 /// Giá trị `SubstituteLayout` (KLID US) cho đường fallback per-user HKCU.
 #[cfg_attr(not(windows), allow(dead_code))]
 pub const CTF_SUBSTITUTE_LAYOUT_US: &str = "0x00000409";
+
+/// E262 (#533): kiểm tra `KeyboardLayout` dưới `HKCU\Software\Microsoft\CTF\Assemblies\0x0000042a\{34745C63-...}`
+/// có đang kẹt bố cục `0x042A` (`KBDVNTC.DLL`) trên hồ sơ TextVN (hoặc chưa gắn TIP khác) không.
+/// Tuyệt đối không đụng tới assembly thuộc TIP của bên thứ ba.
+#[cfg_attr(not(windows), allow(dead_code))]
+#[must_use]
+pub fn assembly_kbd_needs_us_sync(default_clsid: Option<&str>, kbd_layout: Option<u32>) -> bool {
+    let owned_or_empty = match default_clsid.map(str::trim) {
+        None | Some("") => true,
+        Some(v) => v.to_ascii_uppercase().contains(CLSID_INNER),
+    };
+    let is_vn_layout = kbd_layout.is_some_and(|v| ((v >> 16) & 0xFFFF) == u32::from(LANGID_VI));
+    owned_or_empty && is_vn_layout
+}
 
 /// E262 (#533): `hklsubstitute` theo ngôn ngữ profile (`vi-VN` → US `0x04090409`, `en-US` → `0`).
 #[cfg_attr(not(windows), allow(dead_code))]
@@ -1396,6 +1413,62 @@ mod win_impl {
         .is_some_and(|s| substitute_layout_str_is_us(&s))
     }
 
+    /// E262 (#533): trong phiên user (đặc biệt nhánh `activate_machine_for_user` trên Windows 10 /
+    /// Server 2022 sau khi `InstallLayoutOrTip` chạy và trước `ActivateProfile`), gọi
+    /// `SubstituteKeyboardLayout` (best-effort) và đồng bộ `CTF\Assemblies\0x0000042a\...\KeyboardLayout`
+    /// nếu assembly thuộc TextVN vẫn đang kẹt bố cục `0x042A` (`KBDVNTC.DLL`).
+    fn sync_vi_substitute_layout_for_user() {
+        const ASM_VI_KEY: &str =
+            r"Software\Microsoft\CTF\Assemblies\0x0000042a\{34745C63-B2F0-4784-8B67-5E12C8701A31}";
+        let before = read_substitute_layout_hkl(LANGID_VI).unwrap_or(0);
+        let hklm_reg = reg_read_named_layout(
+            HKEY_LOCAL_MACHINE,
+            &ctf_profile_key(LANGID_VI),
+            CTF_SUBSTITUTE_LAYOUT_VALUE,
+        );
+        let hkl_sub = HKL(HKL_SUBSTITUTE_US as usize as *mut _);
+        // SAFETY: COM đã init trong `do_register`.
+        let sub_res = unsafe {
+            CoCreateInstance::<_, ITfInputProcessorProfiles>(
+                &CLSID_TF_InputProcessorProfiles,
+                None,
+                CLSCTX_INPROC_SERVER,
+            )
+            .and_then(|prof| {
+                prof.SubstituteKeyboardLayout(&CLSID_TIP, LANGID_VI, &PROFILE_GUID, hkl_sub)
+            })
+        };
+        let after = read_substitute_layout_hkl(LANGID_VI).unwrap_or(0);
+        match sub_res {
+            Ok(()) => say(&format!(
+                "  E262 SubstituteKeyboardLayout(VI, 0x{HKL_SUBSTITUTE_US:08X}) → OK (HKL 0x{before:08X} -> 0x{after:08X}, HKLM={hklm_reg:?})"
+            )),
+            Err(e) => say(&format!(
+                "  E262 SubstituteKeyboardLayout(VI) → {:#010x} (HKL 0x{before:08X} -> 0x{after:08X}, HKLM={hklm_reg:?})",
+                e.code().0
+            )),
+        }
+        let asm_def = reg_read_named(HKEY_CURRENT_USER, ASM_VI_KEY, "Default");
+        let asm_kbd = reg_read_dword(HKEY_CURRENT_USER, ASM_VI_KEY, "KeyboardLayout");
+        say(&format!(
+            "  E262 Assemblies 042a: Default={asm_def:?} KeyboardLayout={}",
+            asm_kbd.map_or_else(|| "None".to_string(), |v| format!("0x{v:08X}"))
+        ));
+        if assembly_kbd_needs_us_sync(asm_def.as_deref(), asm_kbd)
+            && set_reg_value(
+                HKEY_CURRENT_USER,
+                ASM_VI_KEY,
+                Some("KeyboardLayout"),
+                RegValue::Dword(HKL_US_ON_VI),
+            )
+        {
+            say(&format!(
+                "  E262 Assemblies 042a KeyboardLayout synced -> 0x{HKL_US_ON_VI:08X}"
+            ));
+            broadcast_international();
+        }
+    }
+
     /// Đăng ký profile + category qua API TSF. Profile ghi HKLM (cần admin);
     /// RegisterCategory TSF tự quyết định nơi lưu và **thường thành công cả khi
     /// không admin** — vì vậy category được thử ĐỘC LẬP với profile: dừng sớm ở
@@ -2403,6 +2476,9 @@ mod win_impl {
             let _ = register_wow64_mirror(dll_path, scope);
             say("FAIL: Windows không thêm được TextVN vào danh sách bàn phím (InstallLayoutOrTip)");
             return 1;
+        }
+        if !no_taskbar {
+            sync_vi_substitute_layout_for_user();
         }
 
         // Bước 4: kích hoạt ngay cho session. Tiến trình không có ngữ cảnh nhập
@@ -3497,6 +3573,21 @@ mod tests {
         assert!(!substitute_layout_str_is_us("0x042a042a"));
         assert!(!substitute_layout_str_is_us(""));
         assert!(!substitute_layout_str_is_us("not-hex"));
+        // P/N/B: đồng bộ Assemblies\0x0000042a\KeyboardLayout chỉ khi thuộc TextVN/trống và kẹt 042A.
+        assert!(assembly_kbd_needs_us_sync(
+            Some(CLSID_STR),
+            Some(0x042A_042A)
+        ));
+        assert!(assembly_kbd_needs_us_sync(None, Some(0x042A_042A)));
+        assert!(!assembly_kbd_needs_us_sync(
+            Some(CLSID_STR),
+            Some(HKL_US_ON_VI)
+        ));
+        assert!(!assembly_kbd_needs_us_sync(Some(CLSID_STR), Some(0)));
+        assert!(!assembly_kbd_needs_us_sync(
+            Some("{C2CB2CF0-AF47-413E-9780-8BC3A3C16068}"),
+            Some(0x042A_042A)
+        ));
     }
 
     /// R2-115: lệnh RunOnce dọn file khoá ≤ 260 ký tự (R2-94); rmdir không `/s`.

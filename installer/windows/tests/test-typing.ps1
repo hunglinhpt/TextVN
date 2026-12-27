@@ -49,6 +49,19 @@ public static class TvKeys {
     [DllImport("user32.dll")] public static extern bool AttachThreadInput(uint a, uint b, bool f);
     [DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();
     [DllImport("user32.dll")] public static extern IntPtr GetKeyboardLayout(uint tid);
+    [DllImport("user32.dll")] static extern int GetKeyboardLayoutList(int nBuff, [Out] IntPtr[] lpList);
+    public static string KeyboardLayoutListHex() {
+        int n = GetKeyboardLayoutList(0, null);
+        if (n <= 0) return "(empty)";
+        var arr = new IntPtr[n];
+        int got = GetKeyboardLayoutList(n, arr);
+        var sb = new StringBuilder();
+        for (int i = 0; i < got; i++) {
+            if (i > 0) sb.Append(',');
+            sb.AppendFormat("0x{0:X8}", arr[i].ToInt64() & 0xFFFFFFFFL);
+        }
+        return sb.ToString();
+    }
     [DllImport("user32.dll")] public static extern short GetKeyState(int vk);
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessageW(IntPtr h, uint msg, IntPtr w, StringBuilder l);
@@ -558,6 +571,40 @@ for ($i = 0; $i -lt 30 -and -not $ready; $i++) {
 }
 if (-not $ready) { throw 'TextVN tray did not start' }
 
+function Write-E262LayoutDiag([string]$Stage) {
+    Write-Host "--- E262 DIAG ($Stage) ---"
+    Write-Host ("  GetKeyboardLayoutList: " + [TvKeys]::KeyboardLayoutListHex())
+    foreach ($p in @(
+        'HKCU:\Software\Microsoft\CTF\Assemblies\0x0000042a',
+        'HKCU:\Software\Microsoft\CTF\SortOrder\AssemblyItem\0x0000042a',
+        'HKCU:\Keyboard Layout\Preload',
+        'HKCU:\Keyboard Layout\Substitutes',
+        'HKLM:\SOFTWARE\Microsoft\CTF\TIP\{6F2B9C31-8E47-4D2A-9C84-1D5A3E70F9B8}\LanguageProfile\0x0000042a\{C4A91F52-77B3-4E19-8A6D-2F8C0B6E5A13}',
+        'HKCU:\Software\Microsoft\CTF\TIP\{6F2B9C31-8E47-4D2A-9C84-1D5A3E70F9B8}\LanguageProfile\0x0000042a\{C4A91F52-77B3-4E19-8A6D-2F8C0B6E5A13}'
+    )) {
+        if (-not (Test-Path $p)) {
+            Write-Host "  $p : (missing)"
+            continue
+        }
+        $keys = @($p) + @(Get-ChildItem $p -Recurse -ErrorAction SilentlyContinue | ForEach-Object { $_.PSPath })
+        foreach ($k in $keys) {
+            $item = Get-Item -LiteralPath $k -ErrorAction SilentlyContinue
+            if (-not $item) { continue }
+            $pairs = @()
+            foreach ($vn in $item.GetValueNames()) {
+                $val = $item.GetValue($vn)
+                if ($val -is [int] -or $val -is [uint32]) {
+                    $pairs += ("{0}=0x{1:X8}" -f $vn, ([uint32]$val))
+                } else {
+                    $pairs += ("{0}={1}" -f $vn, $val)
+                }
+            }
+            $short = $k -replace '^Microsoft\.PowerShell\.Core\\Registry::', ''
+            Write-Host ("  {0} :: {1}" -f $short, ($pairs -join '; '))
+        }
+    }
+}
+
 if ($Hook) {
     $env:TEXTVN_HOOK_E2E_ACCEPT_INJECTED = '1'
     $hookDiag = Join-Path $env:TEMP 'textvn-hook-e2e.log'
@@ -568,9 +615,11 @@ if ($Hook) {
     if ($script:ownedHook.HasExited) { throw "textvn-hook.exe exited at start (code $($script:ownedHook.ExitCode))" }
     Write-Host "E184: textvn-hook.exe dang chay (pid $($script:ownedHook.Id)), TSF khong dang ky"
 } else {
+Write-E262LayoutDiag 'before-register'
 # Kich hoat profile TextVN cho phien (giong nguoi dung chon TextVN o thanh ngon ngu).
 & $cli register | Out-Host
 if ($LASTEXITCODE -ne 0) { throw "TextVN TSF registration failed ($LASTEXITCODE)" }
+Write-E262LayoutDiag 'after-register'
 # Windows ap ho so cho phien khong dong bo: Notepad mo ngay sau dang ky doi khi chua nap bo go (3/4 luot thu nhanh
 # 2026-12-23, ung dung mo sau deu dung).
 Start-Sleep -Seconds 3
@@ -863,7 +912,7 @@ foreach ($a in $apps) {
         $hklTid = [TvKeys]::GetWindowThreadProcessId($app.Main, [ref]$hklPid)
         $hklVal = [TvKeys]::GetKeyboardLayout($hklTid).ToInt64()
         $hklLayout = ($hklVal -shr 16) -band 0xFFFF
-        Write-Host ('E262 notepad HKL = 0x{0:X} (layout=0x{1:04X})' -f $hklVal, $hklLayout)
+        Write-Host ('E262 notepad HKL = 0x{0:X} (layout=0x{1:X4})' -f $hklVal, $hklLayout)
         if ($hklLayout -eq 0x042A) {
             $hklLine = ('FAIL [notepad] E262 HKL khong dung bo cuc 042A: got 0x{0:X}' -f $hklVal)
             $script:fail++
