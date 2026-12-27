@@ -912,6 +912,19 @@ impl Session {
         &self.toggle
     }
 
+    /// E263 (#534): quan sát phím KHÔNG phải modifier từ `KeyTraceSink` (nhất là ở ô không có
+    /// ngữ cảnh soạn thảo TSF như `<textarea readonly>` hoặc thanh địa chỉ trình duyệt).
+    /// Chỉ huỷ trạng thái chờ của `ToggleState` (`Ctrl+Shift` / `Ctrl` tap) và tuyệt đối KHÔNG
+    /// đụng tới engine, bộ soạn hay `last_key_ms` — để khi có ngữ cảnh TSF thì `OnKeyDown` kế
+    /// tiếp vẫn xử lý phím đúng một lần, còn khi không có ngữ cảnh thì nhả `Ctrl+Shift` sau
+    /// `Ctrl+Shift+T`/`F9` không vô tình bật/tắt Việt-Anh.
+    pub fn observe_non_modifier_key_down(&mut self, vk: u32) {
+        if !toggle::is_modifier_vk(vk) {
+            self.toggle.reset();
+            self.last_toggle_outcome = ToggleOutcome::None;
+        }
+    }
+
     /// SF-15c: năng lực client đo lúc chạy (IBus/Fcitx5 đổi theo app/ô): surrounding text + xoá chữ trước
     /// caret. Không xoá được ⇒ composer không phát `DeleteBefore` (chốt nguyên văn + phím tới app như mã cũ).
     pub fn set_client_caps(&mut self, surrounding_text: bool, delete_surrounding: bool) {
@@ -1358,5 +1371,131 @@ impl Session {
                 id: assist::TIMER_AUTOFIX,
             });
         }
+    }
+}
+
+#[cfg(test)]
+mod e263_tests {
+    use super::*;
+    use crate::toggle::{MOD_CTRL, MOD_SHIFT, VK_CONTROL, VK_SHIFT};
+
+    #[test]
+    fn e263_observe_non_modifier_key_down_disarms_toggle_without_touching_engine_pnb() {
+        let mut s = Session::new(Caps::default());
+        let mut cmds = Commands::new();
+
+        // P1: Ctrl+Shift + non-modifier (T = 0x54) via trace -> releasing Shift/Ctrl does NOT toggle.
+        s.event_into(
+            SessionEvent::KeyDown {
+                vk: VK_CONTROL,
+                ch: 0,
+                mods: MOD_CTRL,
+                now_ms: 100,
+            },
+            &mut cmds,
+        );
+        s.event_into(
+            SessionEvent::KeyDown {
+                vk: VK_SHIFT,
+                ch: 0,
+                mods: MOD_CTRL | MOD_SHIFT,
+                now_ms: 110,
+            },
+            &mut cmds,
+        );
+        s.observe_non_modifier_key_down(0x54);
+        s.event_into(
+            SessionEvent::KeyUp {
+                vk: VK_SHIFT,
+                mods: MOD_CTRL,
+                now_ms: 140,
+            },
+            &mut cmds,
+        );
+        assert_eq!(s.last_toggle_outcome(), ToggleOutcome::None);
+        assert!(s.vi_on());
+        s.event_into(
+            SessionEvent::KeyUp {
+                vk: VK_CONTROL,
+                mods: 0,
+                now_ms: 150,
+            },
+            &mut cmds,
+        );
+        assert_eq!(s.last_toggle_outcome(), ToggleOutcome::None);
+        assert!(s.vi_on());
+
+        // P2: Ctrl + C (0x43) via trace -> releasing Ctrl does NOT trigger CtrlTap.
+        s.event_into(
+            SessionEvent::KeyDown {
+                vk: VK_CONTROL,
+                ch: 0,
+                mods: MOD_CTRL,
+                now_ms: 600,
+            },
+            &mut cmds,
+        );
+        s.observe_non_modifier_key_down(0x43);
+        s.event_into(
+            SessionEvent::KeyUp {
+                vk: VK_CONTROL,
+                mods: 0,
+                now_ms: 650,
+            },
+            &mut cmds,
+        );
+        assert_eq!(s.last_toggle_outcome(), ToggleOutcome::None);
+
+        // N: modifier VKs passed to observe_non_modifier_key_down must NOT disarm armed Ctrl+Shift.
+        s.event_into(
+            SessionEvent::KeyDown {
+                vk: VK_CONTROL,
+                ch: 0,
+                mods: MOD_CTRL,
+                now_ms: 1200,
+            },
+            &mut cmds,
+        );
+        s.event_into(
+            SessionEvent::KeyDown {
+                vk: VK_SHIFT,
+                ch: 0,
+                mods: MOD_CTRL | MOD_SHIFT,
+                now_ms: 1210,
+            },
+            &mut cmds,
+        );
+        s.observe_non_modifier_key_down(VK_CONTROL);
+        s.observe_non_modifier_key_down(VK_SHIFT);
+        s.event_into(
+            SessionEvent::KeyUp {
+                vk: VK_SHIFT,
+                mods: MOD_CTRL,
+                now_ms: 1240,
+            },
+            &mut cmds,
+        );
+        assert_eq!(s.last_toggle_outcome(), ToggleOutcome::ToggleViEn);
+        assert!(!s.vi_on());
+
+        // B: bare Ctrl tap (<= 400 ms) still triggers CtrlTap.
+        s.event_into(
+            SessionEvent::KeyDown {
+                vk: VK_CONTROL,
+                ch: 0,
+                mods: MOD_CTRL,
+                now_ms: 2000,
+            },
+            &mut cmds,
+        );
+        s.event_into(
+            SessionEvent::KeyUp {
+                vk: VK_CONTROL,
+                mods: 0,
+                now_ms: 2100,
+            },
+            &mut cmds,
+        );
+        assert_eq!(s.last_toggle_outcome(), ToggleOutcome::CtrlTap);
     }
 }

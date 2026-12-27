@@ -1343,6 +1343,8 @@ app.exec()
                 }
                 'f9ro' {
                     # E258 (#522) ca am: o chi doc (<textarea readonly>) khong bi sua va khong nhan ky tu ghi de.
+                    # E263 (#534): phim Ctrl+Shift+F9 tren o chi doc (khong ngu canh TSF) khong duoc doi VI->EN;
+                    # ca tiep theo (plain2/enter) go 'chaof banj' se bat ngay neu bi tat tieng Viet.
                     [TvKeys]::CtrlKey(0x41)
                     Start-Sleep -Milliseconds 150
                     [TvKeys]::TranscodeTap()
