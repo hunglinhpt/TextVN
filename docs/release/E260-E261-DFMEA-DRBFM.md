@@ -15,7 +15,7 @@ phím vẫn vào ô. Ca này chỉ đạt khi chữ thô đã vào ô rồi đư
 
 | Chế độ hỏng | Ảnh hưởng | S | O | D | RPN | Chặn |
 |---|---|---|---|---|---|---|
-| Phím đi thẳng vượt phím đang giữ | gửi sai nội dung | 8 | 2 | 1 | 16 | xếp vào hàng giữ, gỡ chữ thô rồi gõ lại; ca `refocusbusy/next` |
+| Phím đi thẳng vượt phím đang giữ | gửi sai nội dung | 8 | 2 | 1 | 16 | xếp vào hàng giữ, gỡ chữ thô rồi gõ lại; ca `refocusempty/next`, `refocusnull-noimc/next`, `refocusempty-noimc/next` |
 | Gỡ nhầm chữ của người dùng | mất chữ | 9 | 1 | 1 | 9 | cả dòng phải đúng bằng chữ thô, sai một chữ thì không gỡ; test P/N/B |
 | Gõ lại phím mà trang đã dùng làm phím tắt | chữ thừa | 5 | 1 | 2 | 10 | không thấy chữ thô trong ô thì bỏ phím đó, như trước nay |
 | Chờ quá lâu | chữ hiện chậm | 3 | 2 | 1 | 6 | hạn giữ 300 ms không đổi |
@@ -34,6 +34,10 @@ dụng cho sửa chữ hoặc nhận chữ. (4) Bài kiểm lấy tổng thời 
 |---|---|---|---|---|---|---|
 | Trừ nhầm, che lỗi chậm thật của bộ gõ | lọt lỗi | 7 | 1 | 2 | 14 | chỉ trừ lúc việc đang ở tay Windows và ứng dụng; mẫu tự kiểm có ca âm |
 | Bảng Emoji mở chậm vì nạp thư viện (E223) | lọt lỗi | 5 | 1 | 2 | 10 | lấy số lớn hơn giữa thời gian còn lại và việc của bộ gõ |
+
+**Đo trên CI (run 52078556444).** Sáu lần bộ gõ bị nghi giữ luồng 1.598 đến 2.454 ms trên `windows-2025`: phần của Windows và ứng dụng
+chiếm hết, chỉ còn 2 ms là việc của bộ gõ ở mỗi lần. Ứng dụng thử E260 trên cả `windows-2022` và `windows-2025`: 12/12 lượt có 2 đến 3 chữ
+thô vào ô trước, gỡ đúng và gửi ra `Đi học`.
 
 **Giới hạn.** Chưa biết vì sao máy `windows-2025` đứng. Ứng dụng tự vẽ lại chậm sau khi nhận chữ được tính cho ứng dụng.
 

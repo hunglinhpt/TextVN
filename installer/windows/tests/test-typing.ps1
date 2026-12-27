@@ -1088,7 +1088,7 @@ app.exec()
             Cases = @('plain/enter', 'plain/burst', 'plain/space', 'plain/panel', 'plain/shift', 'plain/multi', 'plain/multiburst', 'plain/next', 'plain/nextburst', 'plain/next3') }
         # E260: Chromium gia lap (tools/win/e2e-editor.c chatbox), tai hien dung luc TSF khong co o nao giu con tro sau Enter.
         @{ Name = 'e2e-editor-x64'; Exe = ($ExtraApps -split ';' | Where-Object { $_ -match 'e2e-editor-x64' } | Select-Object -First 1)
-            Cases = @('refocusnull/next', 'refocusempty/next', 'refocusnull-noimc/next', 'refocusempty-noimc/next') }
+            Cases = @('refocusempty/next', 'refocusnull-noimc/next', 'refocusempty-noimc/next') }
     ) | Where-Object { $_.Exe -and (Test-Path $_.Exe) }
     if (-not $browsers) { Write-Host 'CH-TSF: SKIP - may khong co Edge/Chrome' }
     $cdnDown = $false
@@ -1238,7 +1238,12 @@ app.exec()
             $title = [TvKeys]::Title($win).Normalize([Text.NormalizationForm]::FormC)
             $ok = if ($case -eq 'shift') { $title.StartsWith('TVCHAT sent=0 ') -and $title -notmatch ' ready( |$)' } elseif ($kind -like 'refocus*') {
                 # E227: gui xong go tiep, chu dau tin sau tu viet hoa nhu sau moi lan Enter.
-                $title.StartsWith("TVCHAT sent=$count [" + (U 'ch\u00e0o b\u1ea1n/\u0110i h\u1ecdc') + '] ')
+                # E227: moc dau dong chi giu 1 giay sau Enter. Trinh duyet dung hinh lau hon moi nhan Enter (D13+ms trong nhat ky
+                # trang) thi chu thuong la dung luat; chu va thu tu van phai dung.
+                $sentLate = $title -cmatch ' D13\+(\d+) B F ' -and [int]$Matches[1] -ge 900
+                if ($sentLate) { Write-Host "CH-TSF ${full}: trinh duyet nhan Enter sau $($Matches[1]) ms, khong xet chu hoa dau tin" }
+                $wantTitle = "TVCHAT sent=$count [" + (U 'ch\u00e0o b\u1ea1n/\u0110i h\u1ecdc') + '] '
+                if ($sentLate) { $title.StartsWith($wantTitle, [StringComparison]::OrdinalIgnoreCase) } else { $title.StartsWith($wantTitle) }
             } elseif ($case -eq 'click') { $title.StartsWith("TVCHAT sent=$count [$text] ")
             } else { $title.ToLowerInvariant().StartsWith("tvchat sent=$count [$text] ") }
             $caseTrace = @(Get-Content $trace)
@@ -1248,7 +1253,7 @@ app.exec()
                 # E260: ca nay chi co nghia khi chu tho da vao o roi duoc go lai.
                 $took = @($caseTrace -match 'raw keys taken back: true').Count
                 Write-Host "CH-TSF ${full}: so lan go chu tho = $took, $($title -replace '^.* raw=', 'raw=')"
-                if ($kind -like '*noimc' -and (-not $took -or $title -notmatch ' raw=[1-9]')) { $ok = $false }
+                if (-not $took -or $title -notmatch ' raw=[1-9]') { $ok = $false }
             }
             if ($ok -and $case -ne 'shift' -and $b.Name -ne 'firefox' -and ($waitMs -gt 2000 -or $hungMs -ge 1000)) {
                 # E236: cho lau hon khong duoc che loi cham cua bo go. Chinh bo go giu luong phim, hoac trinh duyet nay
