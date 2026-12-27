@@ -1989,6 +1989,130 @@ fn drive_style_drain(shared: &TsfShared, vk: u32, ch: u32, mods: u32) {
     }
 }
 
+/// E257: quyết định chiến lược xoá `delete_before > 0` trước composition khi áp kế hoạch TSF.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum DeleteBeforeStrategy {
+    /// Không có `delete_before`: đi đường bình thường.
+    None,
+    /// TSF lùi đủ `delete_before` và (không có composition hoặc `ITfComposition::ShiftStart` thành công).
+    TsfAtomic,
+    /// TSF lùi đủ `delete_before` nhưng `ITfComposition::ShiftStart` bị ứng dụng từ chối khi `end == true`:
+    /// xoá rỗng + đóng composition trước rồi xoá `delete_before` và chèn văn bản mới bằng TSF.
+    TsfCloseThenReplace,
+    /// App CUAS không lùi được qua chữ đã commit bằng TSF: xác minh đuôi qua control rồi xoá rỗng composition
+    /// (nếu có) và giao việc thay đuôi cho `cuas::schedule_tail_fix` (E217 + E257).
+    CuasSchedule,
+    /// App TSF không phải CUAS (Chromium/Electron/WebView2…) có `ShiftStart` không lùi đủ khi `end == true`
+    /// (vd. `=15000000bc` + Tab trong Antigravity/Claude/Chrome/VS Code): xoá rỗng + đóng composition trước,
+    /// rồi giao việc bơm `VK_BACK` × `delete_before` (`OWN_KEY`) + `WM_CHAR` trên luồng UI.
+    DirectBackAndChar,
+    /// Không đủ điều kiện an toàn ⇒ fail-open, không xoá nhầm chữ của ứng dụng.
+    FailOpen,
+}
+
+/// E257: hàm thuần chọn chiến lược xử lý `delete_before` (test được trên mọi OS, không cần COM).
+#[allow(clippy::too_many_arguments)]
+#[must_use]
+pub(crate) fn select_delete_before_strategy(
+    delete_before: u16,
+    end: bool,
+    cursor_left: u16,
+    has_text: bool,
+    has_comp: bool,
+    is_transitory: bool,
+    tsf_shifted_ok: bool,
+    tsf_extend_comp_ok: bool,
+    cuas_tail_ok: bool,
+    direct_target_ok: bool,
+) -> DeleteBeforeStrategy {
+    if delete_before == 0 {
+        return DeleteBeforeStrategy::None;
+    }
+    if tsf_shifted_ok {
+        if !has_comp || tsf_extend_comp_ok {
+            return DeleteBeforeStrategy::TsfAtomic;
+        }
+        return if end {
+            DeleteBeforeStrategy::TsfCloseThenReplace
+        } else {
+            DeleteBeforeStrategy::FailOpen
+        };
+    }
+    if !end || cursor_left != 0 || !has_text {
+        return DeleteBeforeStrategy::FailOpen;
+    }
+    if is_transitory {
+        return if cuas_tail_ok {
+            DeleteBeforeStrategy::CuasSchedule
+        } else {
+            DeleteBeforeStrategy::FailOpen
+        };
+    }
+    if usize::from(delete_before) <= 64 && direct_target_ok {
+        DeleteBeforeStrategy::DirectBackAndChar
+    } else {
+        DeleteBeforeStrategy::FailOpen
+    }
+}
+
+/// E257: kiểm tra TSF text store có lùi được đủ `delete_before` ký tự trước điểm neo không (chỉ đọc).
+#[cfg(windows)]
+fn tsf_can_shift_before(
+    ec: u32,
+    sel: &ITfRange,
+    comp: Option<&ITfComposition>,
+    delete_before: u16,
+) -> bool {
+    if delete_before == 0 {
+        return true;
+    }
+    // SAFETY: trong DoEditSession với `ec` hợp lệ; chỉ dò trên bản sao của range, không đổi document.
+    unsafe {
+        let anchor = match comp {
+            Some(c) => match c.GetRange() {
+                Ok(r) => r,
+                Err(_) => return false,
+            },
+            None => match sel.Clone() {
+                Ok(r) => r,
+                Err(_) => return false,
+            },
+        };
+        let mut shifted = 0i32;
+        anchor
+            .Clone()
+            .and_then(|r| {
+                r.Collapse(ec, TF_ANCHOR_START)?;
+                r.ShiftStart(
+                    ec,
+                    -i32::from(delete_before),
+                    &mut shifted,
+                    std::ptr::null(),
+                )
+            })
+            .is_ok()
+            && shifted == -i32::from(delete_before)
+    }
+}
+
+/// E257: xoá rỗng phần composition hiện hành và đóng composition ngay để chỉ còn đúng phần chữ đã commit.
+/// Chỉ gỡ `*comp` khi cả `SetText` lẫn `EndComposition` đều thành công; lỗi ⇒ caller huỷ việc đã hẹn.
+#[cfg(windows)]
+fn clear_and_end_composition(ec: u32, comp: &mut Option<ITfComposition>) -> Result<()> {
+    let Some(c) = comp.as_ref() else {
+        return Ok(());
+    };
+    let empty = [0u16; 1];
+    // SAFETY: gọi trong DoEditSession với `ec` hợp lệ.
+    unsafe {
+        let range = c.GetRange()?;
+        range.SetText(ec, 0, &empty[..0])?;
+        c.EndComposition(ec)?;
+    }
+    *comp = None;
+    Ok(())
+}
+
 /// Áp các kế hoạch của một sự kiện session; lỗi ⇒ `Err` (caller fail-open như mã cũ).
 #[cfg(windows)]
 fn drive_apply_plans(
@@ -2000,10 +2124,25 @@ fn drive_apply_plans(
     applied: &crate::drive::Applied,
 ) -> Result<()> {
     for plan in &applied.plans {
-        if comp.is_none() && cuas_replace_tail(shared, ctx, ec, sel, plan) {
+        // E217 + E257: app CUAS không lùi được qua chữ đã commit bằng TSF — kể cả khi đang mở composition
+        // (vd. `=15000000bc` + Tab: `=15000000` đã commit, `bc` đang trong composition) ⇒ hẹn CUAS trước,
+        // rồi xoá rỗng + đóng composition ngay trong edit session.
+        if cuas_replace_tail(shared, ctx, ec, sel, comp, plan) {
             continue;
         }
-        apply_plan_inner(shared, ctx, ec, sel, comp, plan)?;
+        match apply_plan_inner(shared, ctx, ec, sel, comp, plan) {
+            Ok(()) => {}
+            Err(e) => {
+                // E257: app TSF không phải CUAS (Chromium/Electron/WebView2 như Antigravity, Claude,
+                // Chrome, Edge, VS Code…) khi `ShiftStart` không lùi đủ qua chữ đã commit trước
+                // composition (`=15000000bc` + Tab) ⇒ hẹn bơm `VK_BACK` (`OWN_KEY`) + `WM_CHAR`,
+                // rồi xoá rỗng + đóng composition ngay.
+                if direct_replace_tail(shared, ctx, ec, comp, plan) {
+                    continue;
+                }
+                return Err(e);
+            }
+        }
     }
     if let Some(p) = &applied.preedit_after {
         if let Ok(mut text) = shared.comp_text.try_borrow_mut() {
@@ -2020,42 +2159,44 @@ fn drive_apply_plans(
     Ok(())
 }
 
-/// E217: bản sửa "xoá N chữ trước caret + chốt chữ mới" ở app CUAS, nơi TSF không lùi được qua chữ đã chốt ⇒ hẹn
-/// `cuas::schedule_tail_fix` (R2-132: xác minh lại đuôi lúc giao, sau khi nhả phím bổ trợ). `true` = đã hẹn.
+/// E217 + E257: bản sửa "xoá N chữ trước caret + chốt chữ mới" ở app CUAS, nơi TSF không lùi được qua chữ đã
+/// commit (kể cả khi `comp.is_some()`, vd. `=15000000bc` + Tab) ⇒ hẹn `cuas::schedule_tail_fix` trước rồi
+/// xoá rỗng & đóng composition hiện hành. `true` = đã hẹn.
 #[cfg(windows)]
 fn cuas_replace_tail(
     shared: &TsfShared,
     ctx: &ITfContext,
     ec: u32,
     sel: &ITfRange,
+    comp: &mut Option<ITfComposition>,
     plan: &CompositionPlan,
 ) -> bool {
-    let n = usize::from(plan.delete_before);
-    if n == 0 || !plan.end || plan.cursor_left != 0 || !crate::cuas::is_transitory(ctx) {
+    // Trả về sớm trước khi gọi COM `is_transitory` ở mọi phím thường (`delete_before == 0`).
+    if plan.delete_before == 0 || !plan.end || plan.cursor_left != 0 || plan.text.is_none() {
         return false;
     }
+    let is_transitory = crate::cuas::is_transitory(ctx);
+    let tsf_shifted_ok =
+        !is_transitory || tsf_can_shift_before(ec, sel, comp.as_ref(), plan.delete_before);
+    let pre = select_delete_before_strategy(
+        plan.delete_before,
+        plan.end,
+        plan.cursor_left,
+        plan.text.is_some(),
+        comp.is_some(),
+        is_transitory,
+        tsf_shifted_ok,
+        true,
+        true,
+        false,
+    );
+    if pre != DeleteBeforeStrategy::CuasSchedule {
+        return false;
+    }
+    let n = usize::from(plan.delete_before);
     let Some(text) = plan.text.as_ref() else {
         return false;
     };
-    // SAFETY: trong DoEditSession với `ec` hợp lệ; chỉ dò trên bản sao của range, không đổi document.
-    let tsf_can_delete = unsafe {
-        let mut shifted = 0i32;
-        sel.Clone()
-            .and_then(|r| {
-                r.Collapse(ec, TF_ANCHOR_START)?;
-                r.ShiftStart(
-                    ec,
-                    -i32::from(plan.delete_before),
-                    &mut shifted,
-                    std::ptr::null(),
-                )
-            })
-            .is_ok()
-            && shifted == -i32::from(plan.delete_before)
-    };
-    if tsf_can_delete {
-        return false;
-    }
     let Some(tail) = crate::cuas::committed_before(ctx, n)
         .filter(|t| t.len() == n)
         .and_then(|t| String::from_utf16(&t).ok())
@@ -2063,13 +2204,66 @@ fn cuas_replace_tail(
         return false;
     };
     let replacement: String = text.iter().collect();
-    crate::cuas::schedule_tail_fix(
+    let Some(job_id) = crate::cuas::schedule_tail_fix_id(
         shared.tid,
         ctx,
         &tail,
         u32::from(plan.delete_before),
         &replacement,
-    )
+    ) else {
+        return false;
+    };
+    if clear_and_end_composition(ec, comp).is_err() {
+        crate::replay::cancel_tail_fix(job_id);
+        return false;
+    }
+    true
+}
+
+/// E257: dự phòng cho app TSF không phải CUAS (Chromium/Electron/WebView2…) khi `apply_plan_inner`
+/// thất bại ở bước xoá `plan.delete_before` ký tự đã commit trước composition (`=15000000bc` + Tab).
+#[cfg(windows)]
+fn direct_replace_tail(
+    shared: &TsfShared,
+    ctx: &ITfContext,
+    ec: u32,
+    comp: &mut Option<ITfComposition>,
+    plan: &CompositionPlan,
+) -> bool {
+    if plan.delete_before == 0 || !plan.end || plan.cursor_left != 0 || plan.text.is_none() {
+        return false;
+    }
+    let strategy = select_delete_before_strategy(
+        plan.delete_before,
+        plan.end,
+        plan.cursor_left,
+        plan.text.is_some(),
+        comp.is_some(),
+        crate::cuas::is_transitory(ctx),
+        false,
+        false,
+        false,
+        true,
+    );
+    if strategy != DeleteBeforeStrategy::DirectBackAndChar {
+        return false;
+    }
+    let Some(text) = plan.text.as_ref() else {
+        return false;
+    };
+    let replacement: String = text.iter().collect();
+    let Some(job_id) = crate::cuas::schedule_direct_replace(
+        shared.tid,
+        u32::from(plan.delete_before),
+        &replacement,
+    ) else {
+        return false;
+    };
+    if clear_and_end_composition(ec, comp).is_err() {
+        crate::replay::cancel_tail_fix(job_id);
+        return false;
+    }
+    true
 }
 
 /// SF-17a: phím xuống khi session điều khiển — cùng vị trí `KeyEditSession` của mã cũ (mọi cổng năng lực
@@ -2933,12 +3127,13 @@ fn apply_plan_inner(
         // Vòng 16 (audit A9): text vùng xoá được chụp TRƯỚC khi xoá — nếu chèn
         // thất bại thì hoàn tác (SetText ngược lại), không mất chữ một nhịp gõ.
         let mut restore: Option<(ITfRange, Vec<u16>)> = None;
+        let mut sel_after_close: Option<ITfRange> = None;
         if plan.delete_before > 0 {
             let anchor = match comp.as_ref() {
                 Some(c) => c.GetRange()?,
                 None => sel.Clone()?,
             };
-            let del = anchor.Clone()?;
+            let mut del = anchor.Clone()?;
             del.Collapse(ec, TF_ANCHOR_START)?;
             let want = -i32::from(plan.delete_before);
             let mut shifted = 0i32;
@@ -2949,7 +3144,7 @@ fn apply_plan_inner(
                 );
                 return Err(e);
             }
-            // Text store không cho lùi đủ (app IMM32): không xóa gì cả.
+            // Text store không cho lùi đủ (app IMM32/Chromium): không xóa gì cả ở tầng TSF.
             if shifted != want {
                 crate::trace::event(
                     shared.tid,
@@ -2957,7 +3152,7 @@ fn apply_plan_inner(
                 );
                 return Err(Error::from(E_FAIL));
             }
-            if let Some(c) = comp.as_ref() {
+            let extended = if let Some(c) = comp.as_ref() {
                 // R2-128: TIP đang giữ composition chỉ được sửa text TRONG
                 // composition của mình — SetText vùng trước nó bị từ chối
                 // `TF_E_RANGE_NOT_COVERED` (0x80040507, bắt bằng trace trên
@@ -2965,14 +3160,50 @@ fn apply_plan_inner(
                 // chuẩn TSF: NỚI composition ra trước phủ phần cần xoá; SetText
                 // composition bên dưới thay cả khối (không xoá rời → không cần
                 // hoàn tác A9: lỗi thì text cũ vẫn nguyên trong composition).
-                if let Err(e) = c.ShiftStart(ec, &del) {
-                    crate::trace::event(
-                        shared.tid,
-                        format_args!("delete_before extend composition err {:#x}", e.code().0),
-                    );
-                    return Err(e);
+                match c.ShiftStart(ec, &del) {
+                    Ok(()) => true,
+                    Err(e) => {
+                        crate::trace::event(
+                            shared.tid,
+                            format_args!("delete_before extend composition err {:#x}", e.code().0),
+                        );
+                        // E257 (Tầng 2): một số TextStore (Chromium/Electron/WebView2) từ chối
+                        // `ITfComposition::ShiftStart` lùi vào chữ đã commit. Khi `plan.end` (chốt
+                        // thay thế luôn), xoá rỗng + đóng composition trước rồi xoá `delete_before`
+                        // qua `del.SetText("")` kèm snapshot hoàn tác A9.
+                        if select_delete_before_strategy(
+                            plan.delete_before,
+                            plan.end,
+                            plan.cursor_left,
+                            plan.text.is_some(),
+                            true,
+                            false,
+                            true,
+                            false,
+                            false,
+                            false,
+                        ) != DeleteBeforeStrategy::TsfCloseThenReplace
+                        {
+                            return Err(e);
+                        }
+                        clear_and_end_composition(ec, comp)?;
+                        let fresh = selection_range(ctx, ec).ok_or(Error::from(E_FAIL))?;
+                        let fresh_del = fresh.Clone()?;
+                        fresh_del.Collapse(ec, TF_ANCHOR_START)?;
+                        let mut shifted2 = 0i32;
+                        fresh_del.ShiftStart(ec, want, &mut shifted2, std::ptr::null())?;
+                        if shifted2 != want {
+                            return Err(Error::from(E_FAIL));
+                        }
+                        del = fresh_del;
+                        sel_after_close = Some(fresh);
+                        false
+                    }
                 }
             } else {
+                false
+            };
+            if !extended {
                 let snap = del.Clone()?;
                 let mut buf = vec![0u16; plan.delete_before as usize];
                 let mut fetched = 0u32;
@@ -3016,6 +3247,7 @@ fn apply_plan_inner(
                 }
             }
         }
+        let insert_sel = sel_after_close.as_ref().unwrap_or(sel);
 
         // Chèn + kết thúc composition đặt trong closure để hoàn tác A9 khi lỗi. Mọi
         // lỗi có thể trả về trong closure đều xảy ra TRƯỚC khi text mới vào document
@@ -3027,7 +3259,7 @@ fn apply_plan_inner(
                 if comp.is_none() && !text.is_empty() {
                     let ctxcomp: ITfContextComposition = ctx.cast()?;
                     let sink: ITfCompositionSink = CompSink::new(Rc::downgrade(shared)).into();
-                    let start = sel.Clone()?;
+                    let start = insert_sel.Clone()?;
                     *comp = Some(ctxcomp.StartComposition(ec, &start, &sink)?);
                     crate::click_away::note_start(shared, ctx);
                 }
@@ -4007,5 +4239,145 @@ mod tests {
         bumped.note_result(3, true, 200);
         assert!(!bumped.should_reload(3, 200));
         assert!(!bumped.should_reload(3, 200 + CONFIG_RETRY_INTERVAL_MS));
+    }
+
+    /// E257 (P/N/B): chọn chiến lược xoá `delete_before` trên TSF cho cả 3 lớp ứng dụng:
+    /// Notepad/Word (TsfAtomic), TextStore từ chối `ITfComposition::ShiftStart` (TsfCloseThenReplace),
+    /// CUAS kể cả khi `comp.is_some()` (CuasSchedule), và Chromium/Electron khi TSF không lùi được
+    /// qua chữ đã commit (DirectBackAndChar), kèm biên an toàn (`MAX_DIRECT_DELETE = 64`, `cursor_left`,
+    /// `end = false`, mất cửa sổ đích).
+    #[test]
+    fn e257_delete_before_strategy_covers_tsf_cuas_and_chromium_pnb() {
+        use super::{select_delete_before_strategy, DeleteBeforeStrategy as S};
+
+        // Không có delete_before → None.
+        assert_eq!(
+            select_delete_before_strategy(0, true, 0, true, true, false, false, false, false, true),
+            S::None
+        );
+        // P1: Word / Notepad Win11 — TSF lùi đủ & nới composition thành công → TsfAtomic.
+        assert_eq!(
+            select_delete_before_strategy(9, true, 0, true, true, false, true, true, false, true),
+            S::TsfAtomic
+        );
+        // P2: TSF lùi đủ nhưng `ITfComposition::ShiftStart` bị từ chối khi chốt (`end=true`) → TsfCloseThenReplace.
+        assert_eq!(
+            select_delete_before_strategy(9, true, 0, true, true, false, true, false, false, true),
+            S::TsfCloseThenReplace
+        );
+        // P3: CUAS (Notepad++/WinForms/Edit) kể cả khi `has_comp=true` (`=15000000bc` + Tab) → CuasSchedule.
+        assert_eq!(
+            select_delete_before_strategy(9, true, 0, true, true, true, false, false, true, false),
+            S::CuasSchedule
+        );
+        // P4: Chromium/Electron (Antigravity/Claude/Chrome/VS Code) — `!is_transitory` & `!tsf_shifted_ok` → DirectBackAndChar.
+        assert_eq!(
+            select_delete_before_strategy(9, true, 0, true, true, false, false, false, false, true),
+            S::DirectBackAndChar
+        );
+
+        // N/B: không đủ điều kiện an toàn → FailOpen.
+        assert_eq!(
+            select_delete_before_strategy(9, false, 0, true, true, false, true, false, false, true),
+            S::FailOpen,
+            "end=false must not force close composition"
+        );
+        assert_eq!(
+            select_delete_before_strategy(9, true, 1, true, true, false, false, false, false, true),
+            S::FailOpen,
+            "cursor_left > 0 must not use direct path"
+        );
+        assert_eq!(
+            select_delete_before_strategy(
+                9, true, 0, false, true, false, false, false, false, true
+            ),
+            S::FailOpen,
+            "missing replacement text must not use direct path"
+        );
+        assert_eq!(
+            select_delete_before_strategy(9, true, 0, true, true, true, false, false, false, true),
+            S::FailOpen,
+            "CUAS without committed_before verification must not blind-delete"
+        );
+        assert_eq!(
+            select_delete_before_strategy(
+                64, true, 0, true, true, false, false, false, false, true
+            ),
+            S::DirectBackAndChar,
+            "boundary at MAX_DIRECT_DELETE = 64"
+        );
+        assert_eq!(
+            select_delete_before_strategy(
+                65, true, 0, true, true, false, false, false, false, true
+            ),
+            S::FailOpen,
+            "exceeding 65 chars must FailOpen"
+        );
+        assert_eq!(
+            select_delete_before_strategy(
+                9, true, 0, true, true, false, false, false, false, false
+            ),
+            S::FailOpen,
+            "missing valid Unicode target window must FailOpen"
+        );
+    }
+
+    /// E257: chạy đúng chuỗi `=15000000bc` + Tab qua `Drive::new(None)` (cấu hình mặc định sản phẩm)
+    /// xác nhận `comp` đang mở `"bc"` và phím Tab sinh đúng `delete_before = 9`, `end = true`,
+    /// `eaten = true`, `text = "Mười lăm triệu đồng chẵn"`.
+    #[test]
+    fn e257_money_shorthand_default_config_tab_plan_pnb() {
+        use textvn_session::{SessionCommand, SessionEvent};
+        let mut drive = crate::drive::Drive::new(None);
+        let mut composing = false;
+        let mut now_ms = 1_000u64;
+        for ch in "=15000000bc".chars() {
+            let vk = match ch {
+                '=' => 0xBBu32,
+                '0'..='9' => ch as u32,
+                'a'..='z' => (ch as u8 - b'a' + b'A') as u32,
+                _ => unreachable!(),
+            };
+            let cmds = drive.session.event(SessionEvent::KeyDown {
+                vk,
+                ch: ch as u32,
+                mods: 0,
+                now_ms,
+            });
+            now_ms += 40;
+            let applied = crate::drive::plan_from_commands(cmds.as_slice(), composing);
+            if let Some(p) = applied.preedit_after {
+                composing = !p.is_empty();
+            }
+        }
+        assert!(composing, "`bc` must be composing before Tab");
+
+        now_ms += 40;
+        let cmds = drive.session.event(SessionEvent::KeyDown {
+            vk: crate::compose::vk::TAB,
+            ch: '\t' as u32,
+            mods: 0,
+            now_ms,
+        });
+        assert!(
+            cmds.as_slice()
+                .iter()
+                .any(|c| matches!(c, SessionCommand::EatKey)),
+            "Tab expanding =15000000bc must be eaten"
+        );
+        let applied = crate::drive::plan_from_commands(cmds.as_slice(), composing);
+        assert_eq!(applied.eaten, Some(true));
+        assert_eq!(applied.plans.len(), 1);
+        let p = &applied.plans[0];
+        assert_eq!(p.delete_before, 9, "must delete 9 committed chars");
+        assert!(p.end);
+        assert_eq!(p.cursor_left, 0);
+        assert_eq!(
+            p.text
+                .as_ref()
+                .map(|v| v.iter().collect::<String>())
+                .as_deref(),
+            Some("M\u{01b0}\u{1edd}i l\u{0103}m tri\u{1ec7}u \u{0111}\u{1ed3}ng ch\u{1eb5}n")
+        );
     }
 }

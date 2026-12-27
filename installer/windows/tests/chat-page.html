@@ -4,16 +4,24 @@
 <meta charset="utf-8">
 <title>TVCHAT ready</title>
 <div id="box" contenteditable="true" style="border:1px solid;min-height:200px;font-size:20px"></div>
+<textarea id="ta" style="display:none;border:1px solid;min-height:200px;width:100%;font-size:20px"></textarea>
 <script>
-const box = document.getElementById('box');
+const divBox = document.getElementById('box');
+const taBox = document.getElementById('ta');
+const isTextarea = location.hash === '#textarea';
+if (isTextarea) { divBox.style.display = 'none'; taBox.style.display = 'block'; }
+const box = isTextarea ? taBox : divBox;
+function getVal() { return (isTextarea ? box.value : box.innerText).trim(); }
+function clearVal() { if (isTextarea) box.value = ''; else box.innerHTML = ''; }
 const refocus = location.hash.startsWith('#refocus');
 // E260: 'refocusbusy' bận 100 ms rồi mới trả con trỏ cho ô, như ứng dụng chat trên máy chậm. Phím tới lúc này trình duyệt không hỏi bộ gõ,
 // xếp chờ trang, rồi vào ô khi con trỏ vừa về.
 const busyMs = location.hash === '#refocusbusy' ? 100 : 0;
 let sent = [], log = [], endAt = 0, touched = false;
 function show() {
-  document.title = 'TVCHAT sent=' + sent.length + ' [' + sent.join('/') + '] box=[' + box.innerText.trim() + '] ' + log.slice(refocus ? -60 : -14).join(' ')
-    + (touched || log.length || box.innerText.trim() ? '' : 'ready');
+  const val = getVal();
+  document.title = 'TVCHAT sent=' + sent.length + ' [' + sent.join('/') + '] box=[' + val + '] ' + log.slice(refocus ? -60 : -14).join(' ')
+    + (touched || log.length || val ? '' : 'ready');
 }
 // E240: 'ready' = trang chưa nhận phím nào, kể cả khi ô chat không giữ con trỏ; test-typing.ps1 dựa vào đây để mở lại một lần.
 document.addEventListener('keydown', () => { if (!touched) { touched = true; show(); } }, true);
@@ -26,15 +34,15 @@ for (const type of ['keydown', 'keyup']) box.addEventListener(type, e => {
   // Luật chung của ô chat: Enter khi bộ gõ còn đang soạn (isComposing / 229) không gửi.
   if (type === 'keydown' && e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) {
     e.preventDefault();
-    sent.push(box.innerText.trim());
-    box.innerHTML = '';
+    sent.push(getVal());
+    clearVal();
     // E227: app chat như Zalo bỏ focus ô soạn rồi trả lại ngay sau khi gửi.
     if (refocus) { box.blur(); setTimeout(() => { for (const t = performance.now(); performance.now() - t < busyMs;); box.focus(); }, 30); }
   }
   setTimeout(show, 0);
 });
 box.addEventListener('input', e => {
-  if (refocus) log.push('i' + box.innerText.trim().length + (e.isComposing ? 'c' : ''));
+  if (refocus) log.push('i' + getVal().length + (e.isComposing ? 'c' : ''));
   show();
 });
 // Phím tới lúc ô chat không giữ con trỏ (X): trình duyệt bỏ, với bàn phím nào cũng vậy.
