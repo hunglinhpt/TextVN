@@ -47,8 +47,21 @@ int lc_key_gate_push(lc_key_gate *g, lc_gate_key key);
 /* Còn phải chờ bao nhiêu ms mới được giao phím giữ; 0 = giao được, hoặc đã chờ hết mức. Trang chat bỏ con trỏ ngay sau khi gửi
  * rồi trả lại: đang mất con trỏ thì chờ thêm. Hết mức mà `focused` vẫn 0 ⇒ adapter bỏ các phím đó, không ô nào nhận chúng. */
 uint32_t lc_key_gate_wait_ms(const lc_key_gate *g, int focused, uint64_t now_ms);
+/* E253: hành động thống nhất cho IBus và Fcitx5 khi timer nổ hoặc khi đổi bộ gõ (G22). */
+typedef enum lc_gate_action {
+    LC_GATE_NONE  = 0, /* hàng đợi rỗng */
+    LC_GATE_WAIT  = 1, /* giữ nguyên hàng đợi và chờ tiếp */
+    LC_GATE_DRAIN = 2, /* giao một nhịp (dừng sau phím trả cho ứng dụng) */
+    LC_GATE_FLUSH = 3, /* giao hết ngay trước khi đổi bộ gõ để không mất chữ (B2) */
+    LC_GATE_DROP  = 4  /* xoá bỏ (không có ô nhận thật hoặc ô mật khẩu) */
+} lc_gate_action;
+
 /* Lấy phím giữ lâu nhất. Trả 0 khi hết. */
 int lc_key_gate_pop(lc_key_gate *g, lc_gate_key *out);
+/* E253: quyết định khi timer nổ. `focused` = 0 khi mất con trỏ hoặc đang gắn ngữ cảnh giả (IBus gate_outs lẻ). */
+lc_gate_action lc_key_gate_fire_action(const lc_key_gate *g, int focused, int secure, uint64_t now_ms);
+/* E253: quyết định khi bộ gõ tắt/đổi (`switching = 1`) hoặc chỉ mất con trỏ (`switching = 0`). */
+lc_gate_action lc_key_gate_deactivate_action(const lc_key_gate *g, int switching, int focused, int secure);
 
 #ifdef __cplusplus
 }
