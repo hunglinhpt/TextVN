@@ -36,3 +36,7 @@ pub const GUID_PRESERVED_MATH_PALETTE: GUID =
 /// MATH-4: Ctrl+Alt+V — Smart Formula Paste qua session (G8/G22).
 #[cfg(windows)]
 pub const GUID_PRESERVED_MATH_PASTE: GUID = GUID::from_u128(0x2C6F1E83_5A4D_4B7E_8F19_A3D2C4B5E624);
+/// E258 (#522): Ctrl+Shift+F9 — chuyển mã / sửa chữ lỗi font vùng bôi đen; đăng ký preserved key
+/// như E221 để Word (Unlink Fields), Electron/VS Code và ứng dụng có accelerator không nuốt trước TIP.
+#[cfg(windows)]
+pub const GUID_PRESERVED_TRANSCODE: GUID = GUID::from_u128(0x2C6F1E83_5A4D_4B7E_8F19_A3D2C4B5E625);

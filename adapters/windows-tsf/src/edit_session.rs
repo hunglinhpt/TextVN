@@ -3661,13 +3661,12 @@ unsafe fn input_scopes(scope: &ITfInputScope) -> Vec<i32> {
 /// không đáng tin cho các control này (`docs/specs/tsf-spike.md` #9), còn style thì
 /// đọc được ngay trong process, cùng thread UI.
 #[cfg(windows)]
-fn focus_is_password_edit() -> bool {
-    // SAFETY: GetFocus/GetWindowLongW/GetClassNameW chỉ đọc HWND của thread hiện tại.
+pub(crate) fn is_password_edit_hwnd(hwnd: windows::Win32::Foundation::HWND) -> bool {
+    if hwnd.is_invalid() {
+        return false;
+    }
+    // SAFETY: GetWindowLongW/GetClassNameW chỉ đọc thuộc tính HWND.
     unsafe {
-        let hwnd = GetFocus();
-        if hwnd.is_invalid() {
-            return false;
-        }
         if GetWindowLongW(hwnd, GWL_STYLE) & ES_PASSWORD == 0 {
             return false;
         }
@@ -3677,6 +3676,12 @@ fn focus_is_password_edit() -> bool {
             .to_ascii_lowercase()
             .contains("edit")
     }
+}
+
+#[cfg(windows)]
+pub(crate) fn focus_is_password_edit() -> bool {
+    // SAFETY: GetFocus chỉ đọc HWND đang focus của thread hiện tại.
+    is_password_edit_hwnd(unsafe { GetFocus() })
 }
 
 #[cfg(windows)]
