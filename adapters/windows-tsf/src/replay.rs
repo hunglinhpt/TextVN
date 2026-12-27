@@ -83,6 +83,8 @@ enum Pending {
         key: DeferredReplay,
         /// Bàn phím lúc gõ: khi tới lượt, Shift có thể đã nhả.
         keys: Box<[u8; 256]>,
+        /// E260: phím này không qua bộ gõ, trình duyệt đã tự chèn chữ thô. Chỉ giao lại sau khi đã gỡ đúng chữ đó.
+        raw: Option<char>,
     },
 }
 
@@ -182,6 +184,8 @@ thread_local! {
     static HELD: RefCell<VecDeque<Pending>> = const { RefCell::new(VecDeque::new()) };
     /// E241: phím đã nhận ở pha test để giữ sau Enter; pha sau phải giữ nó dù mốc giờ vừa trôi qua.
     static CLAIMED: Cell<Option<u32>> = const { Cell::new(None) };
+    /// E260: phím vừa bấm mà bộ gõ chưa được hỏi tới (`OnTestKeyDown`/`OnKeyDown` xoá nó).
+    static UNSEEN: RefCell<Option<Pending>> = const { RefCell::new(None) };
 }
 
 /// Phím bổ trợ đang giữ theo trạng thái hàng đợi của thread (GetKeyState).
@@ -258,7 +262,7 @@ fn since_enter() -> Option<u128> {
         .map(|t| t.elapsed().as_millis())
 }
 
-fn is_holding() -> bool {
+pub fn is_holding() -> bool {
     HELD.with(|h| h.try_borrow().is_ok_and(|h| !h.is_empty()))
 }
 
@@ -286,6 +290,109 @@ pub fn must_queue(
         _ => Place::Nowhere,
     };
     recent.is_some_and(|ms| starts_hold(ms, place))
+}
+
+/// E260: Windows báo phím `vk` được bấm, trước khi hỏi bộ gõ. Lúc ô chat đang bỏ con trỏ, Windows không hỏi bộ gõ mà
+/// đưa phím thẳng cho trình duyệt; trình duyệt chậm thì chữ thô đó vào ô TRƯỚC các phím đang giữ ("di Dhocj").
+pub fn key_pressed(
+    shared: &Rc<crate::edit_session::TsfShared>,
+    vk: u32,
+    lparam: LPARAM,
+    ch: Option<char>,
+) {
+    settle_unseen();
+    let Some(ch) = ch.filter(|c| !c.is_control()) else {
+        return;
+    };
+    if !is_holding() || !queues_behind_enter(vk, lparam.0) {
+        return;
+    }
+    let Some(ctx) = shared.enter_ctx.try_borrow().ok().and_then(|c| c.clone()) else {
+        return;
+    };
+    let Some(key) = prepare(vk, lparam) else {
+        return;
+    };
+    let mut keys = Box::new([0u8; 256]);
+    // SAFETY: đọc trạng thái bàn phím của luồng vào buffer cục bộ đủ 256 byte.
+    if unsafe { GetKeyboardState(&mut keys) }.is_err() {
+        return;
+    }
+    UNSEEN.with(|u| {
+        if let Ok(mut u) = u.try_borrow_mut() {
+            *u = Some(Pending::Typed {
+                shared: shared.clone(),
+                ctx,
+                key,
+                keys,
+                raw: Some(ch),
+            });
+        }
+    });
+}
+
+/// E260: bộ gõ được hỏi về phím này ⇒ nó đi đường thường.
+pub fn key_seen() {
+    let old = UNSEEN.with(|u| u.try_borrow_mut().ok().and_then(|mut u| u.take()));
+    drop(old);
+}
+
+/// E260: phím trước đã xong mà bộ gõ không được hỏi ⇒ xếp nó vào đúng chỗ trong hàng đang giữ.
+pub fn settle_unseen() {
+    let unseen = UNSEEN.with(|u| u.try_borrow_mut().ok().and_then(|mut u| u.take()));
+    if let Some(key) = unseen.filter(|_| is_holding()) {
+        HELD.with(|h| {
+            if let Ok(mut h) = h.try_borrow_mut() {
+                h.push_back(key);
+            }
+        });
+    }
+}
+
+/// E260: chữ thô các phím đang giữ đã để lại trong ô.
+fn raw_text() -> String {
+    HELD.with(|h| {
+        h.try_borrow().map_or_else(
+            |_| String::new(),
+            |h| {
+                h.iter()
+                    .filter_map(|p| match p {
+                        Pending::Typed { raw, .. } => *raw,
+                        _ => None,
+                    })
+                    .collect()
+            },
+        )
+    })
+}
+
+/// E260: gỡ chữ thô khỏi ô rồi cho các phím đó đi qua bộ gõ như thường. `false` = chưa thấy đúng chữ đó trong ô.
+fn take_back_raw(raw: &str) -> bool {
+    let shared = HELD.with(|h| {
+        h.try_borrow().ok().and_then(|h| match h.front() {
+            Some(Pending::Typed { shared, .. }) => Some(shared.clone()),
+            _ => None,
+        })
+    });
+    let Some(shared) = shared.filter(|s| in_enter_field(s)) else {
+        return false;
+    };
+    let Some(ctx) = shared.enter_ctx.try_borrow().ok().and_then(|c| c.clone()) else {
+        return false;
+    };
+    if !crate::edit_session::take_back_raw_text(&shared, &ctx, raw) {
+        return false;
+    }
+    HELD.with(|h| {
+        if let Ok(mut h) = h.try_borrow_mut() {
+            for p in h.iter_mut() {
+                if let Pending::Typed { raw, .. } = p {
+                    *raw = None;
+                }
+            }
+        }
+    });
+    true
 }
 
 /// Pha test của [`queue_key_behind_enter`]. CUAS đã nuốt phím khi pha test nhận nó, nên phải nhớ để pha sau không trả lại.
@@ -380,6 +487,7 @@ pub fn queue_key_behind_enter(
                     ctx: ctx.clone(),
                     key,
                     keys,
+                    raw: None,
                 })
             })
             .is_ok()
@@ -406,9 +514,16 @@ fn poll_held() {
             _ => true,
         })
     });
-    if ready {
-        release_until_enter();
+    if !ready {
+        return;
     }
+    settle_unseen();
+    let raw = raw_text();
+    // E260: trình duyệt báo chữ trong ô trễ hơn con trỏ ⇒ thử lại ở nhịp sau, tới hết hạn giữ.
+    if !raw.is_empty() && !take_back_raw(&raw) && since_enter().is_some_and(|ms| ms < HOLD_MAX_MS) {
+        return;
+    }
+    release_until_enter();
 }
 
 /// E241: số phím được giao trong lượt này. Ứng dụng Qt nhận chữ trước Enter đang nằm trong hàng đợi của nó, nên phím sau
@@ -482,7 +597,9 @@ fn release_held() {
     // SAFETY: timer và cửa sổ của chính luồng này.
     let _ = unsafe { KillTimer(Some(wnd), TIMER_HOLD) };
     let held = HELD.with(|h| h.try_borrow_mut().map(|mut h| std::mem::take(&mut *h)));
-    let items = held.unwrap_or_default();
+    let mut items = held.unwrap_or_default();
+    // E260: không gỡ được chữ thô ⇒ chữ đó đã ở trong ô (hoặc trang đã dùng phím); gõ lại là lặp chữ.
+    items.retain(|p| !matches!(p, Pending::Typed { raw: Some(_), .. }));
     if items.is_empty() {
         return;
     }
@@ -654,6 +771,7 @@ pub fn schedule_tail_fix(job: crate::cuas::Job) -> bool {
 /// Huỷ cửa sổ của thread (TIP Deactivate). Phím còn chờ được trả luôn cho app;
 /// việc sửa câu còn chờ bị bỏ (TIP sắp đi — không post Backspace mù).
 pub fn shutdown() {
+    key_seen();
     let _ = flush_delayed_enter();
     WAITING.with(|w| w.borrow_mut().take());
     QUEUE_ARMED.set(false);
@@ -717,6 +835,7 @@ fn deliver(p: &Pending) {
             ctx,
             key,
             keys,
+            raw: _,
         } => {
             // SAFETY: chỉ đọc HWND đang focus. Enter có thể đã chuyển focus ⇒ không mở từ mới ở ô cũ.
             let same_focus = unsafe { GetFocus() }.0 as isize == key.target;

@@ -2303,6 +2303,7 @@ impl ITfEditSession_Impl for DriveKeySession_Impl {
         let eaten = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.run(ec)))
             .unwrap_or(false);
         self.result.set(Some(eaten));
+        crate::trace::edit_done();
         Ok(())
     }
 }
@@ -2382,6 +2383,79 @@ fn drive_text_before(ec: u32, sel: &ITfRange, max: usize) -> Option<String> {
         r.GetText(ec, 0, &mut buf[..cap], &mut fetched).ok()?;
         String::from_utf16(&buf[..(fetched as usize).min(cap)]).ok()
     }
+}
+
+/// E260: gỡ `raw` ngay trước con trỏ, chỉ khi dòng đang gõ có đúng chữ đó. Không khớp hoặc không đọc được ⇒ không đổi gì.
+#[cfg(windows)]
+#[implement(ITfEditSession)]
+struct TakeBackSession {
+    _guard: ObjGuard,
+    shared: Rc<TsfShared>,
+    ctx: ITfContext,
+    raw: String,
+    done: Rc<Cell<bool>>,
+}
+
+#[cfg(windows)]
+impl ITfEditSession_Impl for TakeBackSession_Impl {
+    fn DoEditSession(&self, ec: u32) -> Result<()> {
+        let done = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            if self.shared.is_composing() {
+                return false;
+            }
+            let Some(sel) = selection_range(&self.ctx, ec) else {
+                return false;
+            };
+            let units = self.raw.encode_utf16().count();
+            let matches = drive_text_before(ec, &sel, units + 8)
+                .is_some_and(|before| crate::compose::raw_line_matches(&before, &self.raw));
+            matches && delete_units_before(ec, &sel, units).is_ok()
+        }))
+        .unwrap_or(false);
+        self.done.set(done);
+        Ok(())
+    }
+}
+
+/// Xoá đúng `units` đơn vị UTF-16 trước con trỏ; không lùi được đủ thì không xoá.
+#[cfg(windows)]
+fn delete_units_before(ec: u32, sel: &ITfRange, units: usize) -> Result<()> {
+    let want = -i32::try_from(units).map_err(|_| Error::from(E_FAIL))?;
+    // SAFETY: trong DoEditSession với `ec` hợp lệ.
+    unsafe {
+        let del = sel.Clone()?;
+        del.Collapse(ec, TF_ANCHOR_START)?;
+        let mut shifted = 0i32;
+        del.ShiftStart(ec, want, &mut shifted, std::ptr::null())?;
+        if shifted != want {
+            return Err(Error::from(E_FAIL));
+        }
+        let empty = [0u16; 1];
+        del.SetText(ec, 0, &empty[..0])
+    }
+}
+
+/// E260: xem [`TakeBackSession`]. Chỉ nhận edit session đồng bộ: phím đang chờ phải biết ngay kết quả.
+#[cfg(windows)]
+pub(crate) fn take_back_raw_text(shared: &Rc<TsfShared>, ctx: &ITfContext, raw: &str) -> bool {
+    let done = Rc::new(Cell::new(false));
+    let session: ITfEditSession = TakeBackSession {
+        _guard: ObjGuard::new(),
+        shared: shared.clone(),
+        ctx: ctx.clone(),
+        raw: raw.to_owned(),
+        done: done.clone(),
+    }
+    .into();
+    // SAFETY: `ctx` của ô vừa bấm Enter, con trỏ đã về ô đó.
+    let hr = unsafe { ctx.RequestEditSession(shared.tid, &session, TF_ES_SYNC | TF_ES_READWRITE) };
+    let ok = matches!(hr, Ok(code) if code.is_ok()) && done.get();
+    // G8: chỉ ghi số chữ.
+    crate::trace::event(
+        shared.tid,
+        format_args!("raw keys taken back: {ok} n={}", raw.chars().count()),
+    );
+    ok
 }
 
 /// E227: (32 ký tự trước con trỏ, sau con trỏ còn chữ) khi KHÔNG đang soạn. `None` = ứng dụng không cho đọc.
@@ -2507,7 +2581,9 @@ unsafe extern "system" fn drive_timer_proc(
         let _slow = crate::trace::slow_scope(shared.tid, "timer");
         let session: ITfEditSession =
             DriveTimerSession::new(shared.clone(), ctx.clone(), sid).into();
+        crate::trace::edit_start();
         let _ = request_sync_or_async(&ctx, shared.tid, &session);
+        crate::trace::edit_returned();
     }));
 }
 
@@ -2645,6 +2721,7 @@ impl ITfEditSession_Impl for DriveTimerSession_Impl {
                 *slot = comp;
             }
         }));
+        crate::trace::edit_done();
         Ok(())
     }
 }

@@ -2651,3 +2651,4 @@
 {"agent":"claude-ii87ob","epoch":"1798342008","kind":"note","msg":"alloc E259: clean-target Sweep khong xoa gi tu Cargo 1.100 (#523)","ts":"2026-12-27T03:26:48Z"}
 {"agent":"claude-ii87ob","branch":"claude/project-thread-ii87ob","epoch":"1798342008","kind":"branch-keep","msg":"E259 don target","recheck":"1d","recheck_epoch":"1798428408","ts":"2026-12-27T03:26:48Z","until":"2d","until_epoch":"1798514808"}
 {"agent":"claude-ii87ob","epoch":"1798342328","kind":"notify","msg":"G8b (chu repo 2026-12-27): repo cong khai - commit/PR/issue/tep KHONG chua link phien hoac du an Claude, email ca nhan, thu muc nguoi dung that. Gate repo-hygiene 4b do neu vi pham","to":"*","ts":"2026-12-27T03:32:08Z"}
+{"agent":"claude-m2fscl","epoch":"1798349973","kind":"notify","msg":"alloc E260 (#527) chu dao thu tu sau Enter trong Chrome, E261 (#528) bai go Windows tinh nham luc may dung; dang sua replay.rs, trace.rs, test-typing.ps1","to":"*","ts":"2026-12-27T05:39:33Z"}

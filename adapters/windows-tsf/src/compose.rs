@@ -314,6 +314,19 @@ pub fn is_terminal_exe(exe: &str) -> bool {
 /// Cửa sổ debounce phím chuyển Việt/Anh (khớp tray và `textvn_session::toggle::TOGGLE_DEBOUNCE_MS`).
 pub const HOTKEY_TOGGLE_DEBOUNCE_MS: u64 = 250;
 
+/// E260: dòng đang gõ có đúng `raw` và không gì khác không. Ô soạn thảo web ghi dấu cách cuối dòng bằng U+00A0.
+/// Trong ô chat vừa gửi xong, chữ thô phải đứng một mình; có chữ khác thì không chắc là của các phím đang giữ.
+#[must_use]
+pub fn raw_line_matches(before: &str, raw: &str) -> bool {
+    let line = before.rsplit(['\n', '\r']).next().unwrap_or("");
+    !raw.is_empty()
+        && line.chars().count() == raw.chars().count()
+        && line
+            .chars()
+            .zip(raw.chars())
+            .all(|(l, r)| l == r || (l == '\u{a0}' && r == ' '))
+}
+
 /// Chiếm lượt bật/tắt: `true` khi cách lần trước trong `cell` ≥ [`HOTKEY_TOGGLE_DEBOUNCE_MS`].
 /// Lõi thuần của `ipc_client::try_claim_hotkey_toggle` (đồng hồ do caller đưa vào — harness SF-2).
 /// E133 (G22): MỘT luật với khay — `textvn_session::toggle::claim_debounced` (đồng hồ lùi không chặn).
@@ -2107,5 +2120,27 @@ mod tests {
         };
         let p_alt = plan_key(&['a'], alt_z, &pass_we);
         assert!(!p_alt.eaten && p_alt.end && p_alt.text.is_none());
+    }
+
+    /// E260 — P: đúng chữ thô vừa vào ô, dấu cách cuối dòng là U+00A0. N: ô có chữ khác, chữ chưa hiện đủ, khác chữ hoa.
+    /// B: rỗng, dòng trên có chữ, chữ thô có dấu.
+    #[test]
+    fn e260_chu_tho_phai_khop_nguyen_dong_pnb() {
+        assert!(raw_line_matches("di ", "di "));
+        assert!(raw_line_matches("di\u{a0}", "di "));
+        for (before, raw) in [
+            ("xdi ", "di "),
+            ("di", "di "),
+            ("Di ", "di "),
+            ("", "di "),
+            ("d\u{a0}", "di"),
+            ("", ""),
+            ("abc", ""),
+        ] {
+            assert!(!raw_line_matches(before, raw), "{before:?} {raw:?}");
+        }
+        assert!(raw_line_matches("tin trước\nđi", "đi"));
+        assert!(!raw_line_matches("tin trước đi", "đi"));
+        assert!(!raw_line_matches("đi\n", "đi"));
     }
 }
