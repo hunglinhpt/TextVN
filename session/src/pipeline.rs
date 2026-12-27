@@ -1345,6 +1345,7 @@ impl EngineHost {
         let tsf_key = (!self.linux() && !is_modifier_vk(vk_) && !gated)
             .then(|| KeyKind::classify_with_mods(vk_, ch, raw));
         let (evk, ech) = linux_key.map_or((vk_, ch), |(_, v, c)| (v, c));
+        self.engine.set_now_ms(self.now_ms);
         let outcome = self.engine.key(&KeyEvent {
             vk: evk,
             ch: ech,
