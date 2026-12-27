@@ -373,7 +373,7 @@ int lc_clipboard_types_are_private(const char *types, size_t len) {
 }
 
 #if !defined(_WIN32)
-#define LC_CLIP_TIMEOUT_MS 250u
+#define LC_CLIP_TIMEOUT_MS 250u /* hygiene-session: os — poll() timeout đọc clipboard Linux (chống deadlock) */
 
 static uint64_t clip_monotonic_ms(void) {
     struct timespec ts;
