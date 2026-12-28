@@ -980,7 +980,7 @@ mod tests {
 
     /// E258 (#522) P/N/B: chiến lược đọc/ghi cho `Ctrl+Shift+F9` (kể cả Chromium/Electron từ chối
     /// `SetText` ngoài composition hoặc trả `GetSelection` rỗng) và FFI `convert_selection` thật trên
-    /// chuỗi lỗi font `Tiáº¿ng Viá»‡t`.
+    /// chuỗi lỗi font UTF-8/CP1252 (`MOJIBAKE` → `Tiếng Việt`).
     #[test]
     fn e258_transcode_strategy_and_mojibake_pnb() {
         // P: ghi trực tiếp -> SetText; Chromium từ chối SetText nhưng nhận StartComposition -> CompositionWrap;

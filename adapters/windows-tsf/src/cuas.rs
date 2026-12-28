@@ -1267,7 +1267,7 @@ mod tests {
         let _ = unsafe { DestroyWindow(hwnd) };
     }
 
-    /// E258 (#522) P/N/B: thay vùng bôi đen `Tiáº¿ng Viá»‡t` bằng `WM_CHAR` qua `replay.rs`, huỷ
+    /// E258 (#522) P/N/B: thay vùng bôi đen chữ lỗi font UTF-8/CP1252 bằng `WM_CHAR` qua `replay.rs`, huỷ
     /// khi có phím/đổi focus xen giữa, từ chối vùng > trần 4 000, từ chối ký tự điều khiển
     /// (`\n`/`\r`/`\t`), từ chối UIA chỉ-đọc / nhiều vùng chọn, và chặn ô `EDIT` mật khẩu trước `WM_GETTEXT`.
     #[test]
@@ -1292,7 +1292,7 @@ mod tests {
         const MOJIBAKE: &str = "Ti\u{00e1}\u{00ba}\u{00bf}ng Vi\u{00e1}\u{00bb}\u{2021}t";
         const VN_WANT: &str = "Ti\u{1ebf}ng Vi\u{1ec7}t";
 
-        // P: vùng chọn `Tiáº¿ng Viá»‡t` được thay trọn bằng `Tiếng Việt`.
+        // P: vùng chọn chữ lỗi font UTF-8/CP1252 được thay trọn bằng `Tiếng Việt`.
         seed_selected(MOJIBAKE);
         assert!(crate::replay::schedule_tail_fix(make_test_job(VN_WANT)));
         pump_thread_messages();

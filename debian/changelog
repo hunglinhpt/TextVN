@@ -1,3 +1,16 @@
+textvn (0.2.130-0ppa1) noble; urgency=medium
+
+  * Hoan thien go toan & khoa hoc tren 3 OS: Bang ky hieu nhanh Ctrl+Alt+Space
+    (MATH-3), Dan cong thuc thong minh Ctrl+Alt+V (MATH-4), phim tat Ctrl+Shift+M
+    va Ctrl+Alt+M dong bo (MATH-1, MATH-2, MATH-5).
+  * Linux Fcitx5: doi bo go ngay sau Enter giu lai chu vua go (E253).
+  * Windows: sua loi hang phim so vi-VN (E262), =15000000bc + Tab (E257),
+    Ctrl+Shift+F9 sua chu loi font vung boi den (E258), khong vo tinh doi VI/EN
+    khi nhan Ctrl+Shift+<phim> ngoai o nhap (E263), va giu dung thu tu chu sau
+    Enter khi trinh duyet cham (E260, E254, E255).
+
+ -- Bui Hung Linh <hunglinhpt@users.noreply.github.com>  Mon, 28 Dec 2026 23:00:00 +0700
+
 textvn (0.2.129-0ppa1) noble; urgency=medium
 
   * Tu tieng Anh thong dung (microsoft) hien dung ngay luc dang go (E250).

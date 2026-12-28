@@ -21,6 +21,66 @@ releases 0.2.96 and older keep their original technical format.*
 
 ## [Unreleased]
 
+## [0.2.130] — 2026-12-28
+
+Hoàn thiện bộ công cụ gõ Toán & Khoa học trên cả Windows, macOS và Linux: thêm Bảng ký hiệu toán nhanh (`Ctrl + Alt + Space`), Dán công thức thông minh (`Ctrl + Alt + V`), và thống nhất phím bật/tắt (`Ctrl + Shift + M`) cùng đổi kiểu xuất (`Ctrl + Alt + M`). Trên Windows: sửa lỗi gõ hàng phím số dưới bố cục `vi-VN`, gõ `=15000000bc` rồi nhấn `Tab` ra `Mười lăm triệu đồng chẵn`, bôi đen chữ lỗi font rồi nhấn `Ctrl + Shift + F9` hoạt động trên Notepad, Edge và Chrome, tổ hợp `Ctrl + Shift + <phím>` ngoài ô nhập không còn vô tình chuyển Việt/Anh, và chữ gõ ngay sau `Enter` khi trình duyệt chậm giữ đúng thứ tự. Trên Linux Fcitx5: đổi bộ gõ ngay sau `Enter` giữ lại chữ vừa gõ.
+
+### Mới
+
+- Math & Science: **Bảng ký hiệu toán nhanh** (`Ctrl + Alt + Space`) mở danh sách ký hiệu theo nhóm (Hy Lạp, quan hệ, giải tích, tập hợp, logic, mũi tên, chỉ số, vật lý, hoá học), gõ lọc nhanh rồi nhấn `Enter` để chèn trên cả ba hệ điều hành. (MATH-3, #515)
+- Math & Science: **Dán công thức thông minh** (`Ctrl + Alt + V`) chuyển công thức trong clipboard sang định dạng phù hợp với ứng dụng đang mở (MathML cho Word/LibreOffice, LaTeX cho trình soạn mã, Typst cho tệp `.typ`, Unicode cho chat), bỏ qua dữ liệu nhạy cảm từ trình quản lý mật khẩu và không dán nhầm URL hay đường dẫn. (MATH-4, #516)
+
+### Thay đổi
+
+- Math & Science: **Ctrl + Shift + M** (bật/tắt chế độ toán) và **Ctrl + Alt + M** (đổi kiểu xuất) nay chạy đồng nhất trên Windows, macOS và Linux, không hoạt động trong ô mật khẩu; hướng dẫn và nhãn giao diện Math được cập nhật đồng bộ ba hệ điều hành. (MATH-2, #514; MATH-5, #517)
+- Tài liệu và README cập nhật rõ hơn hỗ trợ máy chip ARM (Snapdragon, NVIDIA, Copilot+ PC, NVIDIA Jetson/DGX Spark) và gói Linux RISC-V 64-bit.
+
+### Sửa lỗi
+
+- Windows: chọn hồ sơ TextVN dưới ngôn ngữ `vi-VN` không còn gõ hàng phím số `0-9` và `=` thành `ăâêồđ₫`; khi đăng ký hoặc gỡ cài đặt, TextVN dọn mục bàn phím tiếng Việt cổ mà Windows tự thêm sót trong khi giữ nguyên bàn phím do người dùng tự chọn. (E262, #533, #535)
+- Windows: gõ đọc số tiền như `=15000000bc` rồi nhấn `Tab` bung đúng thành `Mười lăm triệu đồng chẵn` trên cả Notepad, WordPad, Notepad++, Edge và Chrome. (E257, #520, #535)
+- Windows: bôi đen chữ lỗi font (UTF-8 đọc nhầm kiểu Windows-1252, TCVN3 hoặc VNI-Windows) rồi nhấn `Ctrl + Shift + F9` chuyển về `Tiếng Việt` trên Notepad, Edge và Chrome (cả `contenteditable` lẫn `<textarea>`), không sửa ô mật khẩu hay ô chỉ đọc, và giữ nguyên chế độ tiếng Việt sau khi nhấn. (E258, #522, #532)
+- Windows: nhấn các tổ hợp `Ctrl + Shift + <phím>` khi con trỏ nằm ở ô chỉ đọc hoặc ngoài ô soạn thảo (như `Ctrl + Shift + T`/`N` trên trình duyệt) không còn vô tình chuyển Việt/Anh khi nhả phím. (E263, #534, #532)
+- Windows: gõ tiếp ngay sau `Enter` trong ô chat của Chrome, Edge lúc trình duyệt đang chậm thì chữ giữ đúng thứ tự (trước đây `đi học` có lúc gửi thành `di Dhocj`), và `Enter` trong Firefox không còn thỉnh thoảng gửi thêm tin rỗng. (E260, #527, #529; E234)
+- Windows: gõ rất nhanh sau `Enter` thì `?`, `!`, `(` và `Shift + Enter` không còn bị mất phím Shift; tệp cài đặt chưa đọc được lúc khởi động sẽ được đọc lại kể cả khi khay chưa chạy. (E254, #506)
+- Windows: lỗi bên trong cửa sổ chữ mờ, Bảng Emoji hay bảng Trợ lý không còn có thể làm đóng ứng dụng bạn đang gõ. (E255, #507)
+- Linux, Fcitx5: đổi bộ gõ ngay sau `Enter` giữ lại chữ vừa gõ; trong ô mật khẩu, phím đang chờ được bỏ đi thay vì giao nhầm chỗ. (E253, #505, #511)
+- Math & Science: các mẫu dài như `\mat3x3`, `\cases2`, `\hpt4` hiện đủ không bị cắt ở 64 ký tự; `AltGr` kèm `Shift` ra đúng ký hiệu (`±`, `≤`, `≥`). (MATH-1, #513; MATH-2, #514)
+
+Giới hạn: trên Windows ở chế độ tương thích (không đăng ký TSF), `Ctrl + Shift + F9` sẽ được hoàn thiện ở bản tiếp theo; trên Linux dùng IBus, nếu đổi bộ gõ đúng lúc vài phím sau `Enter` còn đang chờ thì các phím đó bị bỏ.
+
+Chất lượng: tiết kiệm 12,5 % số phím, 40,1 % chữ mờ đúng, Trợ lý phát hiện 98,0 % lỗi mẫu và 0 báo nhầm, 410 mã lỗi có kiểm hồi quy (nợ 0) — không chỉ số nào tụt.
+
+**English**
+
+Full Math & Science toolkit across Windows, macOS and Linux: adds the Quick Math Symbol Palette (`Ctrl + Alt + Space`), Smart Formula Paste (`Ctrl + Alt + V`), and unified toggle (`Ctrl + Shift + M`) and output-mode (`Ctrl + Alt + M`) shortcuts. On Windows: fixes number keys under `vi-VN`, `=15000000bc` + `Tab` expanding to `Mười lăm triệu đồng chẵn`, `Ctrl + Shift + F9` selection transcoding on Notepad, Edge and Chrome, `Ctrl + Shift + <key>` outside text fields no longer toggling Vietnamese/English on release, and typing right after `Enter` while browsers lag keeping the right letter order. On Linux Fcitx5: switching input methods right after `Enter` keeps pending letters.
+
+### New
+
+- Math & Science: **Quick Math Symbol Palette** (`Ctrl + Alt + Space`) opens a grouped symbol list (Greek, relations, calculus, sets, logic, arrows, scripts, physics, chemistry); type to filter and press `Enter` to insert on all three operating systems. (MATH-3, #515)
+- Math & Science: **Smart Formula Paste** (`Ctrl + Alt + V`) converts a formula on the clipboard to the format suited to the active app (MathML for Word/LibreOffice, LaTeX for code editors, Typst for `.typ` files, Unicode for chat), skips password-manager secrets, and ignores plain URLs or file paths. (MATH-4, #516)
+
+### Changed
+
+- Math & Science: **Ctrl + Shift + M** (toggle math mode) and **Ctrl + Alt + M** (cycle output mode) now work uniformly on Windows, macOS and Linux, stay disabled in password fields, and ship with matching 3-OS UI labels and bilingual documentation. (MATH-2, #514; MATH-5, #517)
+- README and docs now highlight ARM hardware support (Snapdragon, NVIDIA, Copilot+ PC, NVIDIA Jetson/DGX Spark) and the Linux RISC-V 64-bit package.
+
+### Fixed
+
+- Windows: using TextVN under `vi-VN` no longer turns the number row `0-9` and `=` into legacy Vietnamese keyboard characters (`ăâêồđ₫`); registering or uninstalling cleans up leftover Windows legacy Vietnamese keyboard entries while preserving layouts the user chose. (E262, #533, #535)
+- Windows: typing amount shorthands such as `=15000000bc` followed by `Tab` now expands to `Mười lăm triệu đồng chẵn` in Notepad, WordPad, Notepad++, Edge and Chrome. (E257, #520, #535)
+- Windows: selecting garbled Vietnamese text (misdecoded UTF-8/Windows-1252, TCVN3 or VNI-Windows) and pressing `Ctrl + Shift + F9` converts it back to `Tiếng Việt` in Notepad, Edge and Chrome (`contenteditable` and `<textarea>`), refuses password and read-only fields, and keeps Vietnamese mode active afterward. (E258, #522, #532)
+- Windows: pressing `Ctrl + Shift + <key>` shortcuts in read-only controls or outside text fields (such as `Ctrl + Shift + T`/`N` in browsers) no longer accidentally toggles Vietnamese/English mode on key release. (E263, #534, #532)
+- Windows: typing on right after `Enter` in Chrome or Edge chat boxes while the browser is busy keeps letters in order (`đi học` no longer becomes `di Dhocj`), and `Enter` in Firefox no longer occasionally sends an extra empty message. (E260, #527, #529; E234)
+- Windows: typing very quickly after `Enter` no longer drops Shift on `?`, `!`, `(` or `Shift + Enter`; configuration files missed at startup are retried even before the tray starts. (E254, #506)
+- Windows: errors inside the ghost-text, Emoji or Assistant windows can no longer crash the application you are typing in. (E255, #507)
+- Linux, Fcitx5: switching input methods right after `Enter` flushes and keeps pending letters; in password fields, pending keys are discarded. (E253, #505, #511)
+- Math & Science: long templates such as `\mat3x3`, `\cases2`, `\hpt4` expand in full instead of truncating at 64 characters; `AltGr` with `Shift` produces the right symbols (`±`, `≤`, `≥`). (MATH-1, #513; MATH-2, #514)
+
+Limitations: on Windows in compatibility mode (without TSF registration), `Ctrl + Shift + F9` is planned for a follow-up update; on Linux with IBus, switching input methods while keys are still queued right after `Enter` drops those queued keys.
+
+Quality: 12.5% of keystrokes saved, 40.1% of ghost text correct, the Assistant catches 98.0% of sample mistakes with 0 false alarms, 410 regression-covered error codes (0 debt) — no KPI regressed.
+
 ## [0.2.129] — 2026-12-27
 
 Gõ tiếng Anh lẫn tiếng Việt đỡ sai hơn: `microsoft store` hiện đúng ngay lúc đang gõ, xoá lùi rồi gõ lại vẫn đúng. Chữ mờ gợi ý trên Windows không còn chớp liên tục. Tính năng tự học không còn làm sai dấu từ đang gõ dở. Trợ lý nhận ra tên riêng viết thường và viết hoa. Áp dụng cho Windows, macOS và Linux.
@@ -6021,7 +6081,11 @@ git tag -a v0.1.0 -m "Release 0.1.0"
 git push origin v0.1.0
 ```
 
-[Unreleased]: https://github.com/hunglinhpt/TextVN/compare/v0.2.126...HEAD
+[Unreleased]: https://github.com/hunglinhpt/TextVN/compare/v0.2.130...HEAD
+[0.2.130]: https://github.com/hunglinhpt/TextVN/compare/v0.2.129...v0.2.130
+[0.2.129]: https://github.com/hunglinhpt/TextVN/compare/v0.2.128...v0.2.129
+[0.2.128]: https://github.com/hunglinhpt/TextVN/compare/v0.2.127...v0.2.128
+[0.2.127]: https://github.com/hunglinhpt/TextVN/compare/v0.2.126...v0.2.127
 [0.2.126]: https://github.com/hunglinhpt/TextVN/compare/v0.2.125...v0.2.126
 [0.2.125]: https://github.com/hunglinhpt/TextVN/compare/v0.2.124...v0.2.125
 [0.2.124]: https://github.com/hunglinhpt/TextVN/compare/v0.2.123...v0.2.124

@@ -856,6 +856,13 @@ case "$DE" in
                 tr '\0' ' ' <"/proc/$p/cmdline" 2>/dev/null | grep -qE -- '--type=|-contentproc|crashpad' || { main="$p"; break; }
             done
             [[ -n "$main" ]] || { echo "FAIL  $label E246: không thấy tiến trình trình duyệt"; return 1; }
+            # #530: chữ đầu tin sau có lúc bị chốt sớm mà trang không cho biết ai ra lệnh. Ghi tên lệnh giữa trình duyệt và ibus-daemon
+            # (không ghi phím, không ghi chữ) để lần đỏ sau thấy được reset, focus hay chốt.
+            local calls="$T/ibus-calls.log" mon=""
+            if [[ "$DE" == chat-x11-ibus ]] && command -v dbus-monitor >/dev/null 2>&1; then
+                dbus-monitor --profile --address "$(ibus address)" >>"$calls" 2>/dev/null &
+                mon=$!
+            fi
             for burst in letter line letter line letter line; do
                 chat_reset "$win" || return 1
                 xdotool type --delay 60 -- "chaof banj"
@@ -889,8 +896,10 @@ case "$DE" in
                 else
                     rc=1
                     echo "FAIL  $label E246 trình duyệt đứng lúc Enter ($burst) → $(chat_title "$win" | cut -c1-300) (mong đợi sent=2 [chào bạn/Đi học])"
+                    [[ -z "$mon" ]] || { echo "--- lệnh IBus quanh lượt đỏ:"; grep -aE 'InputContext_.*(Reset|FocusIn|FocusOut|CommitText|PreeditText|ProcessKeyEvent)' "$calls" | tail -n 80 | cut -f2,6- || true; }
                 fi
             done
+            [[ -z "$mon" ]] || kill "$mon" 2>/dev/null || true
             return $rc
         }
         export -f chat_title chat_wait chat_reset chat_close chat_app chat_late_reset chat_slow_browser
