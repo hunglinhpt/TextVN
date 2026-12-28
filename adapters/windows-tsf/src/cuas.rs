@@ -56,6 +56,44 @@ const MAX_BACKSPACES: usize = 512;
 /// E257: trần số ký tự xoá trước con trỏ ở nhánh dự phòng trực tiếp (`DirectReplace` cho
 /// Chromium/Electron khi TSF không lùi được qua chữ đã commit trước composition).
 pub const MAX_DIRECT_DELETE: usize = 64;
+/// E258 (#522): trần số đơn vị UTF-16 bơm trực tiếp qua `WM_CHAR` / `SendInput` (hàng đợi Windows
+/// mặc định chỉ chứa 10 000 tin — giữ dưới 4 000 để không bao giờ bị cắt cụt giữa chừng).
+pub const MAX_DIRECT_SELECTION_UNITS: usize = 4000;
+
+/// E258 (#522, G22): kiểm chuỗi thay thế có an toàn để gửi trực tiếp (`WM_CHAR` / `SendInput`)
+/// đè lên vùng chọn không — dùng chung cho cả `windows-tsf` và `windows-hook`:
+/// - Không rỗng và không vượt `MAX_DIRECT_SELECTION_UNITS` đơn vị UTF-16;
+/// - Không chứa ký tự điều khiển (`\r`, `\n`, `\t`, `< 0x20`, `0x7F`…) vốn có thể gửi form/tin
+///   nhắn hoặc nhảy sang ô nhập khác.
+#[must_use]
+pub fn is_safe_direct_selection_text(text: &str) -> bool {
+    if text.is_empty() || text.chars().any(char::is_control) {
+        return false;
+    }
+    let units = text.encode_utf16().count();
+    units > 0 && units <= MAX_DIRECT_SELECTION_UNITS
+}
+
+/// E258 (#522): quyết định thuần (fail-closed) cho kết quả đọc vùng chọn qua UIA:
+/// chỉ cho phép khi ô đang bật, KHÔNG phải mật khẩu, có ĐÚNG 1 vùng chọn, không bị đánh dấu
+/// chỉ-đọc, và có ít nhất một thuộc tính (`UIA_IsReadOnlyAttributeId` hoặc `ValuePattern.IsReadOnly`)
+/// xác nhận rõ ràng ô có thể sửa (`Some(false)`).
+#[must_use]
+pub fn uia_selection_allowed(
+    enabled: bool,
+    is_password: bool,
+    value_read_only: Option<bool>,
+    range_read_only: Option<bool>,
+    range_count: i32,
+) -> bool {
+    if !enabled || is_password || range_count != 1 {
+        return false;
+    }
+    if value_read_only == Some(true) || range_read_only == Some(true) {
+        return false;
+    }
+    range_read_only == Some(false) || value_read_only == Some(false)
+}
 
 /// `RECONVERTSTRING` (imm.h) — 8 DWORD, chuỗi UTF-16 nằm sau header.
 #[repr(C)]
@@ -80,6 +118,9 @@ pub enum Job {
     /// E257: thay `delete_units` ký tự đã commit ngay trước caret bằng `replacement` trên app TSF
     /// không phải CUAS (Chromium/Electron/WebView2…) khi `ITfRange::ShiftStart` không lùi đủ.
     Direct(DirectReplace),
+    /// E258 (#522): thay vùng bôi đen trên app TSF không phải CUAS (Chromium/Electron/WebView2…)
+    /// bằng `WM_CHAR` sau khi nhả `Ctrl+Shift` (không `SendInput`, không ghi đè clipboard).
+    DirectSelection(DirectSelectionReplace),
 }
 
 /// E257: pha giao của `DirectReplace` — tách riêng pha xoá `VK_BACK` và pha bơm `WM_CHAR` qua một
@@ -102,6 +143,17 @@ pub struct DirectReplace {
     /// Theo dõi bấm chuột kể từ lúc hẹn — có bấm chuột xen giữa ⇒ bỏ ngay.
     click_watch: textvn_win_ui::sys::ClickWatch,
     stage: DirectStage,
+    #[cfg(test)]
+    skip_focus_check: bool,
+}
+
+/// E258 (#522): việc bơm `WM_CHAR` đè lên vùng bôi đen hiện hành sau khi người dùng nhả `Ctrl+Shift`.
+pub struct DirectSelectionReplace {
+    tid: u32,
+    target: isize,
+    replacement: Vec<u16>,
+    epoch: u64,
+    click_watch: textvn_win_ui::sys::ClickWatch,
     #[cfg(test)]
     skip_focus_check: bool,
 }
@@ -242,9 +294,30 @@ pub fn schedule_selection_convert(
     if !is_transitory(ctx) {
         return false;
     }
-    // SAFETY: gọi trên thread UI của app (callback phím của TIP).
+    schedule_selection_convert_focus(tid, convert)
+}
+
+/// E258 (#522): đọc/thay vùng bôi đen thẳng từ control đang focus (`EM_GETSEL`, `EM_GETSELTEXT`,
+/// `SCI_GETSELTEXT`, `IMR_RECONVERTSTRING`) — luôn kiểm `ES_PASSWORD` (S3) TRƯỚC khi gọi `WM_GETTEXT`.
+pub fn schedule_selection_convert_focus(
+    tid: u32,
+    convert: impl FnOnce(&str) -> Option<String>,
+) -> bool {
+    // SAFETY: gọi trên thread UI của app (callback phím / edit session của TIP).
     let target = unsafe { GetFocus() };
-    if target.is_invalid() || unsafe { !IsWindowUnicode(target).as_bool() } {
+    schedule_selection_convert_hwnd(tid, target, convert)
+}
+
+/// Lõi kiểm mật khẩu S3 + đọc/hẹn thay vùng chọn trên `target` (tách riêng để test `ES_PASSWORD`).
+fn schedule_selection_convert_hwnd(
+    tid: u32,
+    target: HWND,
+    convert: impl FnOnce(&str) -> Option<String>,
+) -> bool {
+    if target.is_invalid()
+        || crate::edit_session::is_password_edit_hwnd(target)
+        || unsafe { !IsWindowUnicode(target).as_bool() }
+    {
         return false;
     }
     let Some((kind, original)) = read_selection(target) else {
@@ -272,6 +345,143 @@ pub fn schedule_selection_convert(
     let queued = crate::replay::schedule_tail_fix(job);
     crate::trace::event(tid, format_args!("transcode cuas scheduled={queued}"));
     queued
+}
+
+/// E258 (#522): tạo việc thay vùng bôi đen bằng `WM_CHAR` (sau khi nhả `Ctrl+Shift`) cho app
+/// Chromium/Electron/WebView2 khi TSF `SetText` bị từ chối hoặc vùng chọn đọc qua MTA UIA.
+/// Từ chối trước khi gửi bất kỳ ký tự nào nếu vượt `MAX_DIRECT_SELECTION_UNITS` (4 000) hoặc chứa
+/// ký tự điều khiển (`\r`, `\n`, `\t`…).
+#[must_use]
+pub fn make_direct_selection_job(
+    tid: u32,
+    target: HWND,
+    replacement: &str,
+    epoch: u64,
+    click_watch: textvn_win_ui::sys::ClickWatch,
+) -> Option<Job> {
+    if !is_safe_direct_selection_text(replacement) {
+        return None;
+    }
+    let units: Vec<u16> = replacement.encode_utf16().collect();
+    if target.is_invalid() || unsafe { !IsWindowUnicode(target).as_bool() } {
+        return None;
+    }
+    Some(Job::DirectSelection(DirectSelectionReplace {
+        tid,
+        target: target.0 as isize,
+        replacement: units,
+        epoch,
+        click_watch,
+        #[cfg(test)]
+        skip_focus_check: false,
+    }))
+}
+
+/// E258 (#522): hẹn thay vùng bôi đen trực tiếp bằng `WM_CHAR` sau khi nhả `Ctrl+Shift`.
+pub fn schedule_direct_selection_replace(tid: u32, replacement: &str) -> bool {
+    // SAFETY: gọi trên thread UI của app.
+    let target = unsafe { GetFocus() };
+    let Some(job) = make_direct_selection_job(
+        tid,
+        target,
+        replacement,
+        crate::replay::direct_epoch(),
+        textvn_win_ui::sys::ClickWatch::start(),
+    ) else {
+        return false;
+    };
+    let queued = crate::replay::schedule_tail_fix(job);
+    crate::trace::event(tid, format_args!("transcode direct scheduled={queued}"));
+    queued
+}
+
+/// E258 (#522, G22): đọc vùng văn bản đang bôi đen qua `IUIAutomationTextPattern::GetSelection`
+/// trên luồng MTA worker (dùng chung cho cả `windows-tsf` và `windows-hook`).
+///
+/// An toàn S3 & chống ghi nhầm trang chỉ-đọc (fail-closed):
+/// - Kiểm `CurrentIsEnabled() == true` và `CurrentIsPassword() == false`;
+/// - Nếu `expected_pid` là `Some(pid)` thì kiểm `CurrentProcessId() == pid`;
+/// - Chỉ nhận khi `GetSelection()` trả ĐÚNG 1 vùng chọn (`Length == 1`);
+/// - Xác nhận ô sửa được qua `UIA_IsReadOnlyAttributeId` / `ValuePattern.IsReadOnly` (`uia_selection_allowed`);
+/// - Trần `MAX_DIRECT_SELECTION_UNITS` (4 000) và từ chối ký tự điều khiển.
+pub fn read_uia_selected_text(
+    tid: u32,
+    expected_pid: Option<u32>,
+    max_chars: usize,
+) -> Option<String> {
+    use windows::Win32::System::Com::{CoCreateInstance, CLSCTX_INPROC_SERVER};
+    use windows::Win32::System::Variant::{VariantClear, VT_BOOL};
+    use windows::Win32::UI::Accessibility::{
+        CUIAutomation, IUIAutomation, IUIAutomationTextPattern, IUIAutomationValuePattern,
+        UIA_IsReadOnlyAttributeId, UIA_TextPatternId, UIA_ValuePatternId,
+    };
+    let capped = max_chars.clamp(1, MAX_DIRECT_SELECTION_UNITS);
+    let limit = i32::try_from(capped).ok()?;
+    // SAFETY: gọi trên luồng MTA đã `CoInitializeEx(COINIT_MULTITHREADED)`.
+    unsafe {
+        let automation: IUIAutomation =
+            CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER).ok()?;
+        let element = automation.GetFocusedElement().ok()?;
+        let enabled = element.CurrentIsEnabled().ok()?.as_bool();
+        let is_password = element.CurrentIsPassword().ok()?.as_bool();
+        if let Some(pid) = expected_pid {
+            let elem_pid = u32::try_from(element.CurrentProcessId().ok()?).ok()?;
+            if elem_pid != pid {
+                crate::trace::event(tid, format_args!("transcode uia skip: pid mismatch"));
+                return None;
+            }
+        }
+        let value_ro = element
+            .GetCurrentPatternAs::<IUIAutomationValuePattern>(UIA_ValuePatternId)
+            .ok()
+            .and_then(|v| v.CurrentIsReadOnly().ok().map(|b| b.as_bool()));
+        let Ok(pattern) =
+            element.GetCurrentPatternAs::<IUIAutomationTextPattern>(UIA_TextPatternId)
+        else {
+            crate::trace::event(tid, format_args!("transcode uia skip: no text pattern"));
+            return None;
+        };
+        let ranges = pattern.GetSelection().ok()?;
+        let range_count = ranges.Length().ok()?;
+        if range_count != 1 {
+            crate::trace::event(
+                tid,
+                format_args!("transcode uia skip: ranges={range_count}"),
+            );
+            return None;
+        }
+        let range = ranges.GetElement(0).ok()?;
+        let range_ro = range
+            .GetAttributeValue(UIA_IsReadOnlyAttributeId)
+            .ok()
+            .and_then(|mut var| {
+                let res = if var.Anonymous.Anonymous.vt == VT_BOOL {
+                    Some(var.Anonymous.Anonymous.Anonymous.boolVal.as_bool())
+                } else {
+                    None
+                };
+                let _ = VariantClear(&mut var);
+                res
+            });
+        let allowed = uia_selection_allowed(enabled, is_password, value_ro, range_ro, range_count);
+        crate::trace::event(
+            tid,
+            format_args!(
+                "transcode uia: en={enabled} pwd={is_password} vro={value_ro:?} rro={range_ro:?} n={range_count} ok={allowed}"
+            ),
+        );
+        if !allowed {
+            return None;
+        }
+        let bstr = range.GetText(limit.saturating_add(1)).ok()?;
+        let text = bstr.to_string();
+        let len = text.encode_utf16().count();
+        if !is_safe_direct_selection_text(&text) || len > capped {
+            crate::trace::event(tid, format_args!("transcode uia skip: unsafe len={len}"));
+            return None;
+        }
+        Some(text)
+    }
 }
 
 /// Đọc vùng chọn (UTF-16) của control đang focus; `None` = không có / không đọc được.
@@ -502,12 +712,13 @@ fn run_selection(job: &SelectionFix) {
     );
 }
 
-/// Giao việc CUAS / dự phòng E257 (gọi từ cửa sổ message của replay.rs, ngoài edit session).
+/// Giao việc CUAS / dự phòng E257 + E258 (gọi từ cửa sổ message của replay.rs, ngoài edit session).
 pub fn run(job: &mut Job) {
     match job {
         Job::Tail(tail) => run_tail(tail),
         Job::Selection(selection) => run_selection(selection),
         Job::Direct(direct) => run_direct(direct),
+        Job::DirectSelection(direct) => run_direct_selection(direct),
     }
 }
 
@@ -623,6 +834,40 @@ fn run_direct(job: &mut DirectReplace) {
     }
 }
 
+/// E258 (#522): bơm `WM_CHAR` đè lên vùng đang bôi đen sau khi người dùng đã nhả `Ctrl+Shift`.
+/// Huỷ ngay nếu có phím thật, bấm chuột, đổi focus, hoặc cửa sổ đã đóng xen giữa.
+fn run_direct_selection(job: &mut DirectSelectionReplace) {
+    if job.epoch != crate::replay::direct_epoch() {
+        crate::trace::event(job.tid, format_args!("transcode direct skip: interrupted"));
+        return;
+    }
+    if job.click_watch.clicked() || textvn_win_ui::sys::mouse_down() {
+        crate::trace::event(job.tid, format_args!("transcode direct skip: mouse click"));
+        return;
+    }
+    let target = HWND(job.target as *mut _);
+    // SAFETY: HWND capture từ GetFocus cùng thread; kiểm còn sống và vẫn đang giữ focus.
+    if unsafe { !IsWindow(Some(target)).as_bool() } {
+        crate::trace::event(job.tid, format_args!("transcode direct skip: gone"));
+        return;
+    }
+    #[cfg(test)]
+    let focus_ok = job.skip_focus_check || unsafe { GetFocus() == target };
+    #[cfg(not(test))]
+    let focus_ok = unsafe { GetFocus() == target };
+    if !focus_ok {
+        crate::trace::event(job.tid, format_args!("transcode direct skip: focus gone"));
+        return;
+    }
+    for &unit in &job.replacement {
+        post(target, WM_CHAR, WPARAM(unit as usize), LPARAM(1));
+    }
+    crate::trace::event(
+        job.tid,
+        format_args!("transcode direct applied: +{} units", job.replacement.len()),
+    );
+}
+
 /// Giao việc sửa đuôi câu.
 fn run_tail(job: &TailFix) {
     let target = HWND(job.target as *mut _);
@@ -711,6 +956,7 @@ pub fn give_up(job: &Job, why: &str) {
         Job::Tail(tail) => tail.tid,
         Job::Selection(selection) => selection.tid,
         Job::Direct(direct) => direct.tid,
+        Job::DirectSelection(direct) => direct.tid,
     };
     crate::trace::event(tid, format_args!("cuas skip: {why}"));
 }
@@ -822,7 +1068,7 @@ fn text_before_caret(target: HWND) -> Option<Vec<u16>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::cell::RefCell;
+    use std::cell::{Cell, RefCell};
     use windows::core::{w, PCWSTR};
     use windows::Win32::Foundation::{HINSTANCE, LRESULT};
     use windows::Win32::System::LibraryLoader::{
@@ -838,12 +1084,14 @@ mod tests {
         /// Bộ đệm UTF-16 giả lập ô nhập Chromium/Electron trong test `e257_run_direct_*`.
         static FAKE_CHROMIUM_BUF: RefCell<Vec<u16>> = const { RefCell::new(Vec::new()) };
         /// Đếm số lần `WM_KEYDOWN(VK_BACK)` thấy `WM_CHAR` đã xếp sẵn trong hàng đợi (lỗi nếu > 0).
-        static FAKE_CHROMIUM_PREMATURE_CHARS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+        static FAKE_CHROMIUM_PREMATURE_CHARS: Cell<usize> = const { Cell::new(0) };
+        /// Bộ đệm giả lập ô có vùng bôi đen trong test `e258_direct_selection_*`.
+        static FAKE_SEL_BUF: RefCell<Vec<u16>> = const { RefCell::new(Vec::new()) };
+        static FAKE_SEL_ACTIVE: Cell<bool> = const { Cell::new(false) };
     }
 
     /// Giả lập `WndProc` của Chromium: khi nhận `WM_KEYDOWN(VK_BACK)` sẽ gọi `PeekMessageW(WM_CHAR, PM_REMOVE)`
     /// gom hết các `WM_CHAR` đang chờ (y hệt `InputMethodWinBase::ProcessUnhandledKeyEvent`) TRƯỚC khi xoá 1 ký tự.
-    /// Nếu pha 1 và pha 2 không tách nhau, chữ thay thế bị chèn ở Backspace #1 rồi bị các Backspace sau xoá sạch.
     unsafe extern "system" fn fake_chromium_wndproc(
         hwnd: HWND,
         msg: u32,
@@ -852,7 +1100,6 @@ mod tests {
     ) -> LRESULT {
         match msg {
             WM_KEYDOWN if wparam.0 == usize::from(VK_BACK.0) => {
-                // Kiểm tra gắn thẻ `OWN_KEY` để bộ gõ không bắt lại Backspace của chính mình.
                 assert!(crate::replay::is_own_key(lparam.0));
                 let mut ch_msg = MSG::default();
                 while PeekMessageW(&mut ch_msg, Some(hwnd), WM_CHAR, WM_CHAR, PM_REMOVE).as_bool() {
@@ -872,27 +1119,49 @@ mod tests {
         }
     }
 
-    fn create_fake_chromium_window() -> HWND {
-        const CLASS: PCWSTR = w!("TextVN.TestFakeChromiumE257");
+    /// Giả lập ô nhập Unicode có vùng đang bôi đen: `WM_CHAR` đầu tiên thay trọn vùng đang bôi đen.
+    unsafe extern "system" fn fake_selection_wndproc(
+        hwnd: HWND,
+        msg: u32,
+        wparam: WPARAM,
+        lparam: LPARAM,
+    ) -> LRESULT {
+        if msg == WM_CHAR {
+            FAKE_SEL_BUF.with(|b| {
+                let mut buf = b.borrow_mut();
+                if FAKE_SEL_ACTIVE.with(|s| s.replace(false)) {
+                    buf.clear();
+                }
+                buf.push(wparam.0 as u16);
+            });
+            return LRESULT(0);
+        }
+        DefWindowProcW(hwnd, msg, wparam, lparam)
+    }
+
+    fn create_test_window(
+        class_name: PCWSTR,
+        proc_fn: unsafe extern "system" fn(HWND, u32, WPARAM, LPARAM) -> LRESULT,
+    ) -> HWND {
         unsafe {
             let mut module = Default::default();
             let _ = GetModuleHandleExW(
                 GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS
                     | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                PCWSTR(fake_chromium_wndproc as *const u16),
+                PCWSTR(proc_fn as *const u16),
                 &mut module,
             );
             let hinst: HINSTANCE = module.into();
             let class = WNDCLASSW {
-                lpfnWndProc: Some(fake_chromium_wndproc),
+                lpfnWndProc: Some(proc_fn),
                 hInstance: hinst,
-                lpszClassName: CLASS,
+                lpszClassName: class_name,
                 ..Default::default()
             };
             let _ = RegisterClassW(&class);
             CreateWindowExW(
                 WINDOW_EX_STYLE(0),
-                CLASS,
+                class_name,
                 PCWSTR::null(),
                 WINDOW_STYLE(0),
                 0,
@@ -904,14 +1173,13 @@ mod tests {
                 Some(hinst),
                 None,
             )
-            .expect("create fake chromium window")
+            .expect("create test window")
         }
     }
 
     fn pump_thread_messages() {
         let mut msg = MSG::default();
         for _ in 0..512 {
-            // SAFETY: rút toàn bộ thông điệp đang có trên hàng đợi của chính luồng test.
             let has = unsafe { PeekMessageW(&mut msg, None, 0, 0, PM_REMOVE).as_bool() };
             if !has {
                 break;
@@ -940,7 +1208,7 @@ mod tests {
     /// `invalidate_direct_replace` khi có phím/đổi focus xen giữa.
     #[test]
     fn e257_run_direct_two_phase_chromium_peek_and_cancel_pnb() {
-        let hwnd = create_fake_chromium_window();
+        let hwnd = create_test_window(w!("TextVN.TestFakeChromiumE257"), fake_chromium_wndproc);
         let seed = |s: &str| {
             FAKE_CHROMIUM_BUF.with(|b| *b.borrow_mut() = s.encode_utf16().collect());
             FAKE_CHROMIUM_PREMATURE_CHARS.with(|c| c.set(0));
@@ -969,7 +1237,7 @@ mod tests {
         assert!(id > 0);
         pump_thread_messages();
         assert_eq!(
-            FAKE_CHROMIUM_PREMATURE_CHARS.with(std::cell::Cell::get),
+            FAKE_CHROMIUM_PREMATURE_CHARS.with(Cell::get),
             0,
             "Chromium PeekMessage(WM_CHAR) must NOT see replacement chars during VK_BACK phase"
         );
@@ -996,7 +1264,175 @@ mod tests {
         assert!(schedule_direct_replace(0, (MAX_DIRECT_DELETE + 1) as u32, "x").is_none());
 
         crate::replay::shutdown();
-        // SAFETY: cửa sổ do chính test này tạo.
+        let _ = unsafe { DestroyWindow(hwnd) };
+    }
+
+    /// E258 (#522) P/N/B: thay vùng bôi đen `Tiáº¿ng Viá»‡t` bằng `WM_CHAR` qua `replay.rs`, huỷ
+    /// khi có phím/đổi focus xen giữa, từ chối vùng > trần 4 000, từ chối ký tự điều khiển
+    /// (`\n`/`\r`/`\t`), từ chối UIA chỉ-đọc / nhiều vùng chọn, và chặn ô `EDIT` mật khẩu trước `WM_GETTEXT`.
+    #[test]
+    fn e258_direct_selection_wm_char_and_invalidation_pnb() {
+        let hwnd = create_test_window(w!("TextVN.TestFakeSelectionE258"), fake_selection_wndproc);
+        let seed_selected = |s: &str| {
+            FAKE_SEL_BUF.with(|b| *b.borrow_mut() = s.encode_utf16().collect());
+            FAKE_SEL_ACTIVE.with(|a| a.set(true));
+        };
+        let read_buf = || FAKE_SEL_BUF.with(|b| String::from_utf16_lossy(&b.borrow()));
+        let make_test_job = |replacement: &str| {
+            Job::DirectSelection(DirectSelectionReplace {
+                tid: 0,
+                target: hwnd.0 as isize,
+                replacement: replacement.encode_utf16().collect(),
+                epoch: crate::replay::direct_epoch(),
+                click_watch: textvn_win_ui::sys::ClickWatch::start(),
+                skip_focus_check: true,
+            })
+        };
+
+        const MOJIBAKE: &str = "Ti\u{00e1}\u{00ba}\u{00bf}ng Vi\u{00e1}\u{00bb}\u{2021}t";
+        const VN_WANT: &str = "Ti\u{1ebf}ng Vi\u{1ec7}t";
+
+        // P: vùng chọn `Tiáº¿ng Viá»‡t` được thay trọn bằng `Tiếng Việt`.
+        seed_selected(MOJIBAKE);
+        assert!(crate::replay::schedule_tail_fix(make_test_job(VN_WANT)));
+        pump_thread_messages();
+        assert_eq!(read_buf(), VN_WANT);
+
+        // N1: có phím thật hoặc đổi focus xen giữa ⇒ `invalidate_direct_replace()` huỷ việc, không ghi đè.
+        seed_selected(MOJIBAKE);
+        assert!(crate::replay::schedule_tail_fix(make_test_job(VN_WANT)));
+        crate::replay::invalidate_direct_replace();
+        pump_thread_messages();
+        assert_eq!(read_buf(), MOJIBAKE);
+
+        // N2: từ chối ký tự điều khiển (`\n`, `\r`, `\t`, `\0`, `\x7f`) trước khi gửi ký tự đầu tiên.
+        for bad in ["line 1\nline 2", "a\rb", "col 1\tcol 2", "a\0b", "a\x7fb"] {
+            assert!(!is_safe_direct_selection_text(bad), "{bad:?}");
+            assert!(make_direct_selection_job(
+                0,
+                hwnd,
+                bad,
+                crate::replay::direct_epoch(),
+                textvn_win_ui::sys::ClickWatch::start()
+            )
+            .is_none());
+        }
+
+        // B: đúng trần `MAX_DIRECT_SELECTION_UNITS` (4 000) cho qua; rỗng và 4 001 bị từ chối.
+        let at_cap = "a".repeat(MAX_DIRECT_SELECTION_UNITS);
+        let over_cap = "a".repeat(MAX_DIRECT_SELECTION_UNITS + 1);
+        assert!(is_safe_direct_selection_text(&at_cap));
+        assert!(!is_safe_direct_selection_text(&over_cap));
+        assert!(make_direct_selection_job(
+            0,
+            hwnd,
+            &at_cap,
+            crate::replay::direct_epoch(),
+            textvn_win_ui::sys::ClickWatch::start()
+        )
+        .is_some());
+        assert!(make_direct_selection_job(
+            0,
+            hwnd,
+            &over_cap,
+            crate::replay::direct_epoch(),
+            textvn_win_ui::sys::ClickWatch::start()
+        )
+        .is_none());
+        assert!(make_direct_selection_job(
+            0,
+            hwnd,
+            "",
+            crate::replay::direct_epoch(),
+            textvn_win_ui::sys::ClickWatch::start()
+        )
+        .is_none());
+
+        // N3: UIA chỉ-đọc, không rõ sửa được, tắt, mật khẩu, hoặc nhiều vùng chọn (2 vùng) ⇒ từ chối.
+        assert!(uia_selection_allowed(true, false, None, Some(false), 1));
+        assert!(uia_selection_allowed(true, false, Some(false), None, 1));
+        assert!(!uia_selection_allowed(
+            true,
+            false,
+            Some(true),
+            Some(false),
+            1
+        ));
+        assert!(!uia_selection_allowed(
+            true,
+            false,
+            Some(false),
+            Some(true),
+            1
+        ));
+        assert!(!uia_selection_allowed(true, false, None, None, 1));
+        assert!(!uia_selection_allowed(
+            false,
+            false,
+            Some(false),
+            Some(false),
+            1
+        ));
+        assert!(!uia_selection_allowed(
+            true,
+            true,
+            Some(false),
+            Some(false),
+            1
+        ));
+        assert!(!uia_selection_allowed(
+            true,
+            false,
+            Some(false),
+            Some(false),
+            2
+        ));
+        assert!(!uia_selection_allowed(
+            true,
+            false,
+            Some(false),
+            Some(false),
+            0
+        ));
+
+        // N4 (S3): ô `EDIT` mang cờ `ES_PASSWORD` phải bị chặn TRƯỚC khi đọc `WM_GETTEXT` ở nhánh CUAS.
+        const ES_PASSWORD_STYLE: u32 = 0x0020;
+        let pwd_hwnd = unsafe {
+            CreateWindowExW(
+                WINDOW_EX_STYLE(0),
+                w!("EDIT"),
+                w!("tooi ddi hocj"),
+                WINDOW_STYLE(ES_PASSWORD_STYLE),
+                0,
+                0,
+                100,
+                24,
+                Some(HWND_MESSAGE),
+                None,
+                None,
+                None,
+            )
+            .expect("create hidden password EDIT")
+        };
+        unsafe {
+            SendMessageW(pwd_hwnd, EM_SETSEL, Some(WPARAM(0)), Some(LPARAM(13)));
+        }
+        let mut convert_called = false;
+        let handled = schedule_selection_convert_hwnd(0, pwd_hwnd, |_| {
+            convert_called = true;
+            Some(VN_WANT.to_string())
+        });
+        assert!(
+            !handled,
+            "ES_PASSWORD EDIT must be rejected by CUAS S3 gate"
+        );
+        assert!(
+            !convert_called,
+            "convert closure must never see password text"
+        );
+        let _ = unsafe { DestroyWindow(pwd_hwnd) };
+
+        crate::replay::shutdown();
         let _ = unsafe { DestroyWindow(hwnd) };
     }
 }

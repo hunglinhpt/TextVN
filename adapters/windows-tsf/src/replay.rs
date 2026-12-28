@@ -40,6 +40,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
 
 const CLASS_NAME: PCWSTR = w!("TextVN.TsfKeyReplay");
 const WM_REPLAY: u32 = WM_APP + 0x54;
+/// E258 (#522): thông báo từ luồng MTA UIA báo đã đọc xong vùng bôi đen để luồng giao diện xử lý.
+pub(crate) const WM_TRANSCODE_UIA: u32 = WM_APP + 0x55;
 /// Số lượt đi vòng trước khi post phím cho app.
 const HOPS: usize = 3;
 /// E175: timer chờ Chromium Browser->Renderer Mojo IPC + ProseMirror `scheduleComposeEnd(view, 20)`
@@ -195,13 +197,49 @@ thread_local! {
     static UNSEEN: RefCell<Option<Pending>> = const { RefCell::new(None) };
 }
 
-/// E257: thế hệ hiện tại của nhánh `DirectReplace`.
+/// E258: trả HWND cửa sổ message-only của luồng hiện tại (tạo nếu chưa có) để luồng nền UIA báo kết quả.
+pub fn message_window_hwnd() -> Option<isize> {
+    window().map(|h| h.0 as isize)
+}
+
+/// E257 + E258: thế hệ chung cho mọi việc ghi trực tiếp (`DirectReplace` & `DirectSelection`).
 #[must_use]
 pub fn direct_epoch() -> u64 {
     DIRECT_EPOCH.with(Cell::get)
 }
 
-/// E257: huỷ mọi việc `DirectReplace` đang chờ khi có phím thật, bấm chuột, hoặc đổi focus xen giữa.
+/// E258 (#522): kiểm tra có tác vụ `DirectSelection` đang nằm trong hàng đợi hoặc đang chờ nhả
+/// phím bổ trợ không — giúp `OnPreservedKey` bỏ qua phím lặp khi giữ `Ctrl+Shift+F9`.
+#[must_use]
+pub fn has_pending_direct_selection() -> bool {
+    let in_queue = QUEUE.with(|q| {
+        q.try_borrow().is_ok_and(|d| {
+            d.iter().any(|p| {
+                matches!(
+                    p,
+                    Pending::TailFix {
+                        job: crate::cuas::Job::DirectSelection(_),
+                        ..
+                    }
+                )
+            })
+        })
+    });
+    if in_queue {
+        return true;
+    }
+    WAITING.with(|w| {
+        w.try_borrow().is_ok_and(|slot| {
+            matches!(
+                slot.as_ref(),
+                Some((_, crate::cuas::Job::DirectSelection(_), _))
+            )
+        })
+    })
+}
+
+/// E257 + E258: huỷ mọi việc ghi trực tiếp (`DirectReplace` & `DirectSelection`) đang chờ khi có
+/// phím thật, bấm chuột, hoặc đổi focus xen giữa.
 pub fn invalidate_direct_replace() {
     DIRECT_EPOCH.with(|c| c.set(c.get().wrapping_add(1)));
     let _ = QUEUE.with(|q| {
@@ -210,7 +248,7 @@ pub fn invalidate_direct_replace() {
                 !matches!(
                     p,
                     Pending::TailFix {
-                        job: crate::cuas::Job::Direct(_),
+                        job: crate::cuas::Job::Direct(_) | crate::cuas::Job::DirectSelection(_),
                         ..
                     }
                 )
@@ -219,7 +257,14 @@ pub fn invalidate_direct_replace() {
     });
     let cleared_waiting = WAITING.with(|w| {
         w.try_borrow_mut().ok().is_some_and(|mut slot| {
-            if matches!(slot.as_ref(), Some((_, crate::cuas::Job::Direct(_), _))) {
+            if matches!(
+                slot.as_ref(),
+                Some((
+                    _,
+                    crate::cuas::Job::Direct(_) | crate::cuas::Job::DirectSelection(_),
+                    _
+                ))
+            ) {
                 slot.take();
                 true
             } else {
@@ -247,7 +292,7 @@ fn modifiers_down() -> bool {
 }
 
 /// Giao việc sửa câu khi không còn phím bổ trợ; còn giữ thì hẹn timer.
-fn run_or_wait(hwnd: HWND, id: u64, mut job: crate::cuas::Job, tries: u32) {
+pub(crate) fn run_or_wait(hwnd: HWND, id: u64, mut job: crate::cuas::Job, tries: u32) {
     if !modifiers_down() {
         crate::cuas::run(&mut job);
         return;
@@ -887,6 +932,7 @@ pub fn shutdown() {
         // SAFETY: cửa sổ do thread này tạo.
         let _ = unsafe { DestroyWindow(HWND(wnd as *mut _)) };
     }
+    crate::selection_check::clear_uia_transcode_payload();
 }
 
 /// E254: đẩy một phím về đầu `QUEUE` để đi thêm `HOPS` lượt trước mọi phím đến sau nó
@@ -1148,6 +1194,10 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
             {
                 run_or_wait(hwnd, id, job, tries);
             }
+            return LRESULT(0);
+        }
+        if msg == WM_TRANSCODE_UIA {
+            crate::selection_check::on_uia_transcode_ready(hwnd);
             return LRESULT(0);
         }
         if msg != WM_REPLAY {

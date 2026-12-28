@@ -364,6 +364,21 @@ public static class TvKeys {
 
     // Ctrl+Shift nhan roi nha (phim chuyen kieu UniKey).
     public static void CtrlShiftTap() { Down(0x11); Down(0x10); Up(0x10); Up(0x11); Thread.Sleep(80); }
+    // E258 (#522): Ctrl+<key> (Ctrl+A, Ctrl+V) va Ctrl+Shift+F9 (bam nhanh va giu ~1s co tu lap).
+    public static void CtrlKey(ushort vk) { Down(0x11); Tap(vk); Up(0x11); Thread.Sleep(120); }
+    public static void TranscodeTap() { Down(0x11); Down(0x10); Tap(0x78); Up(0x10); Up(0x11); Thread.Sleep(120); }
+    public static void TranscodeHold(int holdMs) {
+        Down(0x11); Down(0x10);
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        SendInput(1, new[] { Key(0x78, false) }, Marshal.SizeOf(typeof(INPUT)));
+        while (sw.ElapsedMilliseconds < holdMs) {
+            Thread.Sleep(50);
+            SendInput(1, new[] { Key(0x78, false) }, Marshal.SizeOf(typeof(INPUT)));
+        }
+        SendInput(1, new[] { Key(0x78, true) }, Marshal.SizeOf(typeof(INPUT)));
+        Thread.Sleep(30);
+        Up(0x10); Up(0x11); Thread.Sleep(120);
+    }
 
     public static bool Focus(IntPtr h) {
         uint pid;
@@ -930,6 +945,32 @@ foreach ($a in $apps) {
     [TvKeys]::Type("=15000000bc`t")
     Check $app 'E257 =15000000bc + Tab' (U 'M\u01b0\u1eddi l\u0103m tri\u1ec7u \u0111\u1ed3ng ch\u1eb5n')
 
+    # E258 (#522): boi den chu loi font mojibake -> Ctrl+Shift+F9 (va giu F9 ~1s) -> 'Tieng Viet' trong Notepad (TSF).
+    # Kiem tra ngay sau MOI lan F9 (tap rieng, hold rieng) rang che do tieng Viet KHONG bi tat thanh EN.
+    if (-not $Hook -and $app.Name -eq 'notepad') {
+        $e258Moji = U 'Ti\u00e1\u00ba\u00bfng Vi\u00e1\u00bb\u2021t'
+        $e258Want = U 'Ti\u1ebfng Vi\u1ec7t'
+        Set-Clipboard -Value $e258Moji
+        [TvKeys]::CtrlKey(0x56)
+        Start-Sleep -Milliseconds 200
+        [TvKeys]::CtrlKey(0x41)
+        Start-Sleep -Milliseconds 150
+        [TvKeys]::TranscodeTap()
+        Check $app 'E258 Ctrl+Shift+F9 sua loi font' $e258Want
+        [TvKeys]::Type('as ')
+        Check $app 'E258 sau tap F9 van o che do VN' (U '\u00e1 ')
+
+        Set-Clipboard -Value $e258Moji
+        [TvKeys]::CtrlKey(0x56)
+        Start-Sleep -Milliseconds 200
+        [TvKeys]::CtrlKey(0x41)
+        Start-Sleep -Milliseconds 150
+        [TvKeys]::TranscodeHold(1000)
+        Check $app 'E258 giu Ctrl+Shift+F9 1s' $e258Want
+        [TvKeys]::Type('as ')
+        Check $app 'E258 sau giu F9 1s van o che do VN' (U '\u00e1 ')
+    }
+
     # Ctrl+Shift: tat tieng Viet roi bat lai. E200: lan bam thu hai ngay sau mot lan doi che do
     # khong duoc bi nuot (bo do tap cua khay tung lo su kien nha Ctrl khi luong UI ban).
     [TvKeys]::CtrlShiftTap()
@@ -1112,7 +1153,8 @@ if (-not $Hook -and -not $OnlyNotepadPP) {
     # sau chu dang soan) roi Enter: tin phai con du ca dong tren (chu repo bao 2026-12-23).
     # E260: 'refocusbusy' ban 100 ms roi moi tra con tro cho o; phim toi luc nay vao o ma khong qua bo go.
     # E257 (#520): plain/money (contenteditable) va textarea/money (<textarea>) cho Edge & Chrome.
-    $chatCases = @('plain/enter', 'plain/burst', 'plain/space', 'plain/panel', 'plain/shift', 'refocus/next', 'refocus/next200', 'refocusbusy/next', 'plain/click', 'plain/money', 'textarea/money') +
+    # E258 (#522): transcode/f9 (contenteditable), transcode-ta/f9 (<textarea>), transcode/f9hold (giu F9 ~1s), transcode-ro/f9ro (ca am chi doc).
+    $chatCases = @('plain/enter', 'plain/burst', 'plain/space', 'plain/panel', 'plain/shift', 'refocus/next', 'refocus/next200', 'refocusbusy/next', 'plain/click', 'plain/money', 'textarea/money', 'transcode/f9', 'transcode-ta/f9', 'transcode/f9hold', 'transcode-ro/f9ro') +
         @(foreach ($k in 'plain2', 'ck', 'pm') { foreach ($c in 'enter', 'burst', 'multi', 'multiburst', 'next', 'nextburst') { "$k/$c" } })
     # Firefox co lop TSF rieng, ung dung Qt (Telegram Desktop...) nhan bo go qua IMM32: hai duong khac han Chromium.
     # O chat Qt toi gian, cung giao uoc tieu de voi chat-page.html; can PySide6 (chi may CI cai).
@@ -1185,7 +1227,7 @@ app.exec()
             $full = $queue[$q]
             $kind, $case = $full -split '/'
             if ($cdnDown -and $kind -in 'ck', 'pm') { continue }
-            $page = if ($kind -eq 'plain') { $pages.plain } elseif ($kind -like 'refocus*' -or $kind -eq 'textarea') { "$($pages.plain)#$kind" } else { "$($pages.diag)#$($kind -replace '2$', '')" }
+            $page = if ($kind -eq 'plain') { $pages.plain } elseif ($kind -like 'refocus*' -or $kind -eq 'textarea' -or $kind -like 'transcode*') { "$($pages.plain)#$kind" } else { "$($pages.diag)#$($kind -replace '2$', '')" }
             Add-Content -Path $trace -Value "=== $($b.Name) CH-TSF $full"
             $proc = $null
             # Trinh duyet doi khi thoat ngay khi vua mo (tien trinh cu cua ho so chua dong han): mo lai voi ho so moi.
@@ -1279,6 +1321,35 @@ app.exec()
                     [TvKeys]::Type("=15000000bc`t")
                     $text = U 'M\u01b0\u1eddi l\u0103m tri\u1ec7u \u0111\u1ed3ng ch\u1eb5n'
                 }
+                'f9' {
+                    # E258 (#522): boi den chu loi font (Ctrl+A) -> Ctrl+Shift+F9 -> 'Tieng Viet', roi go ' as ' -> 'Tieng Viet a-sac' (khong doi VI->EN).
+                    [TvKeys]::CtrlKey(0x41)
+                    Start-Sleep -Milliseconds 150
+                    [TvKeys]::TranscodeTap()
+                    $f9Mid = U 'Ti\u1ebfng Vi\u1ec7t'
+                    [void](Wait-App $win 4000 { [TvKeys]::Title($win).Normalize([Text.NormalizationForm]::FormC).StartsWith("TVCHAT sent=0 [] box=[$f9Mid] ", [StringComparison]::Ordinal) })
+                    [TvKeys]::Type(' as ')
+                    $text = U 'Ti\u1ebfng Vi\u1ec7t \u00e1'
+                }
+                'f9hold' {
+                    # E258 (#522): giu Ctrl+Shift+F9 ~1s (tu lap phim) van chuyen ma dung va go tiep ' as ' van o che do VN.
+                    [TvKeys]::CtrlKey(0x41)
+                    Start-Sleep -Milliseconds 150
+                    [TvKeys]::TranscodeHold(1000)
+                    $f9Mid = U 'Ti\u1ebfng Vi\u1ec7t'
+                    [void](Wait-App $win 4000 { [TvKeys]::Title($win).Normalize([Text.NormalizationForm]::FormC).StartsWith("TVCHAT sent=0 [] box=[$f9Mid] ", [StringComparison]::Ordinal) })
+                    [TvKeys]::Type(' as ')
+                    $text = U 'Ti\u1ebfng Vi\u1ec7t \u00e1'
+                }
+                'f9ro' {
+                    # E258 (#522) ca am: o chi doc (<textarea readonly>) khong bi sua va khong nhan ky tu ghi de.
+                    # E263 (#534): phim Ctrl+Shift+F9 tren o chi doc (khong ngu canh TSF) khong duoc doi VI->EN;
+                    # ca tiep theo (plain2/enter) go 'chaof banj' se bat ngay neu bi tat tieng Viet.
+                    [TvKeys]::CtrlKey(0x41)
+                    Start-Sleep -Milliseconds 150
+                    [TvKeys]::TranscodeTap()
+                    $text = U 'Ti\u00e1\u00ba\u00bfng Vi\u00e1\u00bb\u2021t'
+                }
                 'next3' {
                     # E241: ba tin don mot loat vao ung dung Qt - chu sau moi Enter phai cho Enter do toi o nhap.
                     [TvKeys]::TypeBurst("chaof banj`rddi hocj`rveef nhaf`r")
@@ -1315,8 +1386,10 @@ app.exec()
             # Chrome khong co TextVN cung khung). Ca 'shift' khong gui tin nen chi cho 2 s nhu cu.
             $wait = [Diagnostics.Stopwatch]::StartNew()
             $limit = if ($case -eq 'shift' -and $b.Name -ne 'firefox') { 2000 } else { 10000 }
-            if ($case -eq 'money') {
+            if ($case -in 'money', 'f9', 'f9hold') {
                 [void](Wait-App $win $limit { [TvKeys]::Title($win).Normalize([Text.NormalizationForm]::FormC).StartsWith("TVCHAT sent=0 [] box=[$text] ", [StringComparison]::Ordinal) })
+            } elseif ($case -eq 'f9ro') {
+                Start-Sleep -Milliseconds 1500
             } else {
                 [void](Wait-App $win $limit { [TvKeys]::Title($win) -like "TVCHAT sent=$count *" })
             }
@@ -1327,6 +1400,10 @@ app.exec()
             $title = [TvKeys]::Title($win).Normalize([Text.NormalizationForm]::FormC)
             $ok = if ($case -eq 'shift') { $title.StartsWith('TVCHAT sent=0 ') -and $title -notmatch ' ready( |$)' } elseif ($case -eq 'money') {
                 $title.StartsWith("TVCHAT sent=0 [] box=[$text] ", [StringComparison]::Ordinal)
+            } elseif ($case -in 'f9', 'f9hold') {
+                $title.StartsWith("TVCHAT sent=0 [] box=[$text] ", [StringComparison]::Ordinal) -and ($title -cmatch ' touched( |$)')
+            } elseif ($case -eq 'f9ro') {
+                $title.StartsWith("TVCHAT sent=0 [] box=[$text] romut=0 ", [StringComparison]::Ordinal) -and ($title -cmatch ' touched( |$)')
             } elseif ($kind -like 'refocus*') {
                 # E227: gui xong go tiep, chu dau tin sau tu viet hoa nhu sau moi lan Enter.
                 # E227: moc dau dong chi giu 1 giay sau Enter. Trinh duyet dung hinh lau hon moi nhan Enter (D13+ms trong nhat ky
@@ -1346,7 +1423,7 @@ app.exec()
                 Write-Host "CH-TSF ${full}: so lan go chu tho = $took, $($title -replace '^.* raw=', 'raw=')"
                 if (-not $took -or $title -notmatch ' raw=[1-9]') { $ok = $false }
             }
-            if ($ok -and $case -ne 'shift' -and $b.Name -ne 'firefox' -and ($waitMs -gt 2000 -or $hungMs -ge 1000)) {
+            if ($ok -and $case -notin 'shift', 'f9ro' -and $b.Name -ne 'firefox' -and ($waitMs -gt 2000 -or $hungMs -ge 1000)) {
                 # E236: cho lau hon khong duoc che loi cham cua bo go. Chinh bo go giu luong phim, hoac trinh duyet nay
                 # cham tu lan thu hai tro di, thi van la loi.
                 if ($waitMs -gt 2000) { $late++ }
@@ -1368,15 +1445,15 @@ app.exec()
             if (-not $ok) { $script:fail++ }
             Write-Host "$line :: $title"
             $script:results.Add($line)
-            if (-not $ok -and $case -notin 'shift', 'money') {
+            if (-not $ok -and $case -notin 'shift', 'money', 'f9', 'f9hold', 'f9ro') {
                 # Nguoi dung se bam Enter lan nua: ghi lai o chat con gi (mat dong tren?).
                 [TvKeys]::Tap(0x0D); Start-Sleep -Milliseconds 800
                 Write-Host "CH-TSF $full Enter lan 2 :: $([TvKeys]::Title($win))"
             }
             # Khi do hoac cham: in ca nhat ky cua ca nay (chi thoi diem va loai phim, khong co chu) de biet dung o dau.
-            if (-not $ok -or ($waitMs -gt 2000 -and $case -ne 'shift')) { $caseTrace | Select-Object -Last 150 | Out-Host }
+            if (-not $ok -or ($waitMs -gt 2000 -and $case -notin 'shift', 'f9ro')) { $caseTrace | Select-Object -Last 150 | Out-Host }
             elseif ($b.Name -eq 'e2e-editor-x64') { $caseTrace | Out-Host }
-            elseif ($case -in 'click', 'money' -or $kind -like 'refocus*') { Get-Content $trace | Select-Object -Last 45 | Where-Object { $_ -notmatch ' chr ' } | Out-Host }
+            elseif ($case -in 'click', 'money', 'f9', 'f9hold', 'f9ro' -or $kind -like 'refocus*') { Get-Content $trace | Select-Object -Last 45 | Where-Object { $_ -notmatch ' chr ' } | Out-Host }
             else { Get-Content $trace | Select-Object -Last 12 | Where-Object { $_ -match 'vk0D' } | Out-Host }
             Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
             Start-Sleep -Milliseconds 500

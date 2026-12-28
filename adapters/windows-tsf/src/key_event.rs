@@ -88,7 +88,9 @@ impl ITfKeyEventSink_Impl for KeySink_Impl {
             return Ok(true.into());
         }
         if !is_modifier_vk(vk) && !(vk == vkc::RETURN && (lparam.0 & (1 << 30)) != 0) {
-            crate::replay::invalidate_direct_replace();
+            if !(vk == crate::assist::VK_F9 && (lparam.0 & (1 << 30)) != 0) {
+                crate::replay::invalidate_direct_replace();
+            }
             guarded(crate::replay::flush_delayed_enter);
         }
         self.shared.pending_eaten_vk.set(None);
@@ -152,7 +154,9 @@ impl ITfKeyEventSink_Impl for KeySink_Impl {
         }
         // E175 FIFO: xả Enter hoãn nếu có phím mới (app chỉ gọi OnKeyDown như Chromium/Electron).
         if !is_modifier_vk(vk) && !(vk == vkc::RETURN && (lparam.0 & (1 << 30)) != 0) {
-            crate::replay::invalidate_direct_replace();
+            if !(vk == crate::assist::VK_F9 && (lparam.0 & (1 << 30)) != 0) {
+                crate::replay::invalidate_direct_replace();
+            }
             guarded(crate::replay::flush_delayed_enter);
         }
         let test_deferred = self
@@ -281,6 +285,17 @@ impl ITfKeyEventSink_Impl for KeySink_Impl {
             );
             return Ok(eaten.into());
         }
+        // E258 (#522): Ctrl+Shift+F9 — gọi thẳng đường chuyển mã, không phụ thuộc lại `GetKeyState`
+        // (TSF đã khớp đúng tổ hợp `TF_MOD_CONTROL | TF_MOD_SHIFT + VK_F9`), đồng thời báo session
+        // hợp âm để lúc nhả Ctrl+Shift không bật/tắt Việt-Anh.
+        if guid == crate::guids::GUID_PRESERVED_TRANSCODE {
+            let eaten = guarded(|| handle_transcode_shortcut(&self.shared, pic.ok().ok()));
+            trace::event(
+                self.shared.tid,
+                format_args!("preserved transcode {}", eaten_label(eaten)),
+            );
+            return Ok(eaten.into());
+        }
         // E221 + MATH-3 + MATH-4: Ctrl+Alt+E/M/Space/V đi cùng đường với phím tới qua key sink.
         let chord = match guid {
             g if g == crate::guids::GUID_PRESERVED_EMOJI => Some(0x45),
@@ -293,7 +308,7 @@ impl ITfKeyEventSink_Impl for KeySink_Impl {
             let eaten = guarded(|| handle_key(&self.shared, pic.ok().ok(), vk, LPARAM(0)));
             trace::event(
                 self.shared.tid,
-                format_args!("preserved ctrl+alt {}", eaten_label(eaten)),
+                format_args!("preserved shortcut {vk:#x} {}", eaten_label(eaten)),
             );
             return Ok(eaten.into());
         }
@@ -733,14 +748,17 @@ pub(crate) fn maybe_schedule_selection_check(
 
 /// Nhấn phím (key sink VÀ key trace sink): phím modifier tới session — máy trạng thái Ctrl+Shift / Ctrl tap DUY
 /// NHẤT (R17/E131: ở app TSF-aware phím tắt đổi bố cục của Windows nuốt Shift trước key sink, chỉ key trace thấy).
-/// Gọi lại cùng phím không đổi kết quả (như auto-repeat của modifier); phím khác do `DriveKeySession` đưa session.
+/// E263 (#534): phím KHÔNG phải modifier vẫn huỷ trạng thái chờ của `ToggleState` qua
+/// `observe_non_modifier_key_down` (không gửi `SessionEvent::KeyDown` tới engine để tránh xử lý đôi),
+/// nên `Ctrl+Shift+<phím>` ở ô không có ngữ cảnh TSF (ô chỉ đọc, ngoài ô nhập trình duyệt) không vô tình bật/tắt VI/EN.
 #[cfg(windows)]
 fn observe_key_down(shared: &TsfShared, vk: u32, mods: u32) {
-    if !is_modifier_vk(vk) {
-        return;
-    }
     if let Ok(mut guard) = shared.drive.try_borrow_mut() {
         let d = &mut *guard;
+        if !is_modifier_vk(vk) {
+            d.session.observe_non_modifier_key_down(vk);
+            return;
+        }
         d.session.event_into(
             textvn_session::SessionEvent::KeyDown {
                 vk,
@@ -768,6 +786,15 @@ fn session_note_toggle_chord(shared: &TsfShared) {
             },
             &mut d.cmds,
         );
+    }
+}
+
+/// E258 (#522) / E263 (#534): lớp dự phòng huỷ `ToggleState.armed` cho tổ hợp `Ctrl+Shift+<phím>`
+/// không phải phím chuyển chế độ (như `Ctrl+Shift+F9` qua `OnPreservedKey`) mà không đụng engine.
+#[cfg(windows)]
+fn session_disarm_toggle_chord(shared: &TsfShared, vk: u32) {
+    if let Ok(mut guard) = shared.drive.try_borrow_mut() {
+        guard.session.observe_non_modifier_key_down(vk);
     }
 }
 
@@ -857,6 +884,54 @@ fn update_assist_undo_state(shared: &TsfShared, vk: u32, mods: u32) {
     }
 }
 
+/// E258 (#522): điểm vào duy nhất cho `Ctrl+Shift+F9` (từ cả `OnPreservedKey` lẫn `handle_key`).
+/// S3: luôn kiểm `focus_is_password_edit()` ĐẦU TIÊN trước cả nhánh CUAS (`WM_GETTEXT`); khi `ctx`
+/// là `None` hoặc `RequestEditSession` thất bại (chưa kiểm được `InputScope`) thì KHÔNG dùng
+/// control-message `WM_GETTEXT` mà chỉ dùng dự phòng UIA (có kiểm `CurrentIsPassword == false` và
+/// xác nhận ô sửa được).
+#[cfg(windows)]
+fn handle_transcode_shortcut(shared: &Rc<TsfShared>, ctx: Option<&ITfContext>) -> bool {
+    // E258 (#522): luôn huỷ `ToggleState.armed` TRƯỚC mọi nhánh thoát sớm (kể cả ô mật khẩu và
+    // phím lặp khi luồng UIA/DirectSelection đang chạy) để lúc nhả Ctrl+Shift không đổi VI->EN.
+    session_disarm_toggle_chord(shared, crate::assist::VK_F9);
+    if crate::edit_session::focus_is_password_edit() {
+        return false;
+    }
+    // E258 (#522): giữ `Ctrl+Shift+F9` sẽ khiến TSF gọi lặp `OnPreservedKey` (không có `lparam`
+    // bit 30). Nếu lượt chuyển mã UIA đang chạy hoặc đang chờ nhả `Ctrl+Shift` để giao, nuốt phím
+    // lặp ngay và KHÔNG gọi `invalidate_direct_replace()` để tránh tự huỷ kết quả đang chờ.
+    if crate::selection_check::is_uia_transcode_in_flight()
+        || crate::replay::has_pending_direct_selection()
+    {
+        return true;
+    }
+    crate::replay::invalidate_direct_replace();
+    if !shared.is_composing() {
+        shared.sync_config();
+    }
+    if let Some(ctx) = ctx {
+        end_composition(shared, Some(ctx));
+        // R2-139: app CUAS (Notepad++, ô EDIT/WinForms/Delphi) — text store
+        // không chứa vùng chọn ⇒ đọc/thay thẳng qua control (đã qua chốt ES_PASSWORD ở trên).
+        if crate::cuas::is_transitory(ctx) {
+            let handled = crate::cuas::schedule_selection_convert(shared.tid, ctx, |text| {
+                shared
+                    .thread
+                    .try_borrow()
+                    .ok()
+                    .and_then(|thread| thread.engine.convert_selection(text))
+            });
+            if handled {
+                shared.reset_engine();
+                return true;
+            }
+        } else if crate::selection_check::request_transcode(shared, ctx) {
+            return true;
+        }
+    }
+    crate::selection_check::spawn_uia_transcode_fallback_from_focus(shared)
+}
+
 /// Xử lý 1 phím, trả `eaten`. Mọi nhánh lỗi → `false` (phím tới app nguyên vẹn).
 #[cfg(windows)]
 fn handle_key(shared: &Rc<TsfShared>, ctx: Option<&ITfContext>, vk: u32, lparam: LPARAM) -> bool {
@@ -927,30 +1002,15 @@ fn handle_key_inner(
         }
     }
 
-    // OP-007 (P5): Ctrl+Shift+F9 — chuyển mã vùng bôi đen về Unicode dựng sẵn
-    // (font cũ .VnTime / VNI-Times / Unicode tổ hợp). Chạy TRƯỚC nhánh chord
-    // hệ thống (nhánh đó chỉ kết thúc composition rồi để app nhận phím).
-    // Chỉ nuốt phím khi xin được edit session — không thì phím tới app như cũ.
+    // OP-007 (P5) + E258 (#522): Ctrl+Shift+F9 — chuyển mã / sửa chữ lỗi font vùng bôi đen.
+    // Bỏ qua auto-repeat (bit 30) khi người dùng giữ phím F9 để không huỷ lượt đang chạy.
     if crate::assist::is_transcode_chord(vk, mods) {
-        if let Some(ctx) = ctx {
-            end_composition(shared, Some(ctx));
-            // R2-139: app CUAS (Notepad++, ô EDIT/WinForms/Delphi) — text store
-            // không chứa vùng chọn ⇒ đọc/thay thẳng qua control.
-            if crate::cuas::is_transitory(ctx) {
-                let handled = crate::cuas::schedule_selection_convert(shared.tid, ctx, |text| {
-                    shared
-                        .thread
-                        .try_borrow()
-                        .ok()
-                        .and_then(|thread| thread.engine.convert_selection(text))
-                });
-                if handled {
-                    shared.reset_engine();
-                    return true;
-                }
-            } else if crate::selection_check::request_transcode(shared, ctx) {
-                return true;
-            }
+        session_disarm_toggle_chord(shared, crate::assist::VK_F9);
+        if (lparam.0 & (1 << 30)) != 0 {
+            return true;
+        }
+        if handle_transcode_shortcut(shared, ctx) {
+            return true;
         }
     }
 
@@ -1522,5 +1582,161 @@ mod tests {
         assert!(clears_assist_undo(0x41, 0));
         assert!(clears_assist_undo(0x20, 0));
         assert!(clears_assist_undo(0x5A, 0));
+    }
+
+    /// E258 (#522) P/N/B: `Ctrl+Shift+F9` (kể cả lặp nhiều lần khi giữ F9) phải huỷ
+    /// `ToggleState.armed` của session để lúc nhả `Ctrl+Shift` không đổi chế độ Việt→Anh.
+    #[test]
+    fn e258_ctrl_shift_f9_disarms_toggle_state_pnb() {
+        use textvn_session::{SessionCommand, SessionEvent, ToggleOutcome};
+
+        let make_shared = || {
+            let client = crate::ipc_client::IpcClient::global("test_e258_disarm.exe");
+            let thread = crate::ThreadState::new("test_e258_disarm.exe", 0).unwrap();
+            TsfShared::new(9, client, thread)
+        };
+        let has_toggle = |shared: &TsfShared, vk_up: u32| -> bool {
+            let mut guard = shared.drive.borrow_mut();
+            let d = &mut *guard;
+            d.session.event_into(
+                SessionEvent::KeyUp {
+                    vk: vk_up,
+                    mods: 0,
+                    now_ms: shared.now_ms(),
+                },
+                &mut d.cmds,
+            );
+            d.session.last_toggle_outcome() == ToggleOutcome::ToggleViEn
+                || d.cmds
+                    .as_slice()
+                    .iter()
+                    .any(|c| matches!(c, SessionCommand::ModeIndicator { .. }))
+        };
+
+        // Control: Ctrl+Shift without F9 arms ToggleState and toggles on Shift release.
+        let ctrl_only = make_shared();
+        observe_key_down(&ctrl_only, vkc::CONTROL, MOD_CTRL);
+        observe_key_down(&ctrl_only, vkc::SHIFT, MOD_CTRL | MOD_SHIFT);
+        assert!(
+            has_toggle(&ctrl_only, vkc::SHIFT),
+            "plain Ctrl+Shift release must still toggle"
+        );
+
+        // N1: Ctrl+Shift+F9 tap disarms ToggleState so Shift/Ctrl release never toggles.
+        let tap = make_shared();
+        observe_key_down(&tap, vkc::CONTROL, MOD_CTRL);
+        observe_key_down(&tap, vkc::SHIFT, MOD_CTRL | MOD_SHIFT);
+        session_disarm_toggle_chord(&tap, crate::assist::VK_F9);
+        assert!(
+            !has_toggle(&tap, vkc::SHIFT),
+            "Shift release after Ctrl+Shift+F9 must NOT toggle"
+        );
+        assert!(
+            !has_toggle(&tap, vkc::CONTROL),
+            "Ctrl release after Ctrl+Shift+F9 must NOT toggle"
+        );
+
+        // B: repeated F9 (hold ~1s) keeps ToggleState disarmed through release.
+        let hold = make_shared();
+        observe_key_down(&hold, vkc::CONTROL, MOD_CTRL);
+        observe_key_down(&hold, vkc::SHIFT, MOD_CTRL | MOD_SHIFT);
+        for _ in 0..5 {
+            session_disarm_toggle_chord(&hold, crate::assist::VK_F9);
+        }
+        assert!(
+            !has_toggle(&hold, vkc::SHIFT),
+            "Shift release after held Ctrl+Shift+F9 must NOT toggle"
+        );
+        assert!(
+            !has_toggle(&hold, vkc::CONTROL),
+            "Ctrl release after held Ctrl+Shift+F9 must NOT toggle"
+        );
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn e263_ktrace_non_modifier_disarms_toggle_pnb() {
+        use textvn_session::toggle::{ToggleOutcome, MOD_CTRL, MOD_SHIFT};
+        use textvn_session::{SessionCommand, SessionEvent};
+
+        let make_shared = || {
+            let client = crate::ipc_client::IpcClient::global("test_e263_ktrace.exe");
+            let thread = crate::ThreadState::new("test_e263_ktrace.exe", 0).unwrap();
+            TsfShared::new(11, client, thread)
+        };
+        let key_up_outcome = |shared: &TsfShared, vk_up: u32| -> (ToggleOutcome, bool) {
+            let mut guard = shared.drive.borrow_mut();
+            let d = &mut *guard;
+            d.session.event_into(
+                SessionEvent::KeyUp {
+                    vk: vk_up,
+                    mods: 0,
+                    now_ms: shared.now_ms(),
+                },
+                &mut d.cmds,
+            );
+            let indicator = d
+                .cmds
+                .as_slice()
+                .iter()
+                .any(|c| matches!(c, SessionCommand::ModeIndicator { .. }));
+            (d.session.last_toggle_outcome(), indicator)
+        };
+
+        // P1: Ctrl+Shift+T purely through ktrace (no OnKeyDown / no TSF edit context) must NOT toggle.
+        let cs_t = make_shared();
+        observe_key_down(&cs_t, vkc::CONTROL, MOD_CTRL);
+        observe_key_down(&cs_t, vkc::SHIFT, MOD_CTRL | MOD_SHIFT);
+        observe_key_down(&cs_t, 0x54, MOD_CTRL | MOD_SHIFT);
+        assert_eq!(
+            key_up_outcome(&cs_t, vkc::SHIFT),
+            (ToggleOutcome::None, false),
+            "Shift release after ktrace Ctrl+Shift+T must NOT toggle"
+        );
+        assert_eq!(
+            key_up_outcome(&cs_t, vkc::CONTROL),
+            (ToggleOutcome::None, false),
+            "Ctrl release after ktrace Ctrl+Shift+T must NOT toggle"
+        );
+
+        // P2: Ctrl+Shift+F9 purely through ktrace (e.g. readonly textarea) must NOT toggle.
+        let cs_f9 = make_shared();
+        observe_key_down(&cs_f9, vkc::CONTROL, MOD_CTRL);
+        observe_key_down(&cs_f9, vkc::SHIFT, MOD_CTRL | MOD_SHIFT);
+        observe_key_down(&cs_f9, crate::assist::VK_F9, MOD_CTRL | MOD_SHIFT);
+        assert_eq!(
+            key_up_outcome(&cs_f9, vkc::SHIFT),
+            (ToggleOutcome::None, false),
+            "Shift release after ktrace Ctrl+Shift+F9 must NOT toggle"
+        );
+
+        // P3: Ctrl+C purely through ktrace must NOT fire CtrlTap.
+        let ctrl_c = make_shared();
+        observe_key_down(&ctrl_c, vkc::CONTROL, MOD_CTRL);
+        observe_key_down(&ctrl_c, 0x43, MOD_CTRL);
+        assert_eq!(
+            key_up_outcome(&ctrl_c, vkc::CONTROL),
+            (ToggleOutcome::None, false),
+            "Ctrl release after ktrace Ctrl+C must NOT fire CtrlTap"
+        );
+
+        // N1: plain Ctrl+Shift through ktrace STILL toggles VI/EN.
+        let plain_cs = make_shared();
+        observe_key_down(&plain_cs, vkc::CONTROL, MOD_CTRL);
+        observe_key_down(&plain_cs, vkc::SHIFT, MOD_CTRL | MOD_SHIFT);
+        assert_eq!(
+            key_up_outcome(&plain_cs, vkc::SHIFT).0,
+            ToggleOutcome::ToggleViEn,
+            "plain Ctrl+Shift via ktrace must still toggle"
+        );
+
+        // B: bare Ctrl tap through ktrace STILL fires CtrlTap.
+        let bare_ctrl = make_shared();
+        observe_key_down(&bare_ctrl, vkc::CONTROL, MOD_CTRL);
+        assert_eq!(
+            key_up_outcome(&bare_ctrl, vkc::CONTROL).0,
+            ToggleOutcome::CtrlTap,
+            "bare Ctrl tap via ktrace must still fire CtrlTap"
+        );
     }
 }

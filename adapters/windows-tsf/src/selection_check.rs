@@ -19,13 +19,18 @@
 
 use std::cell::RefCell;
 use std::rc::{Rc, Weak};
-use windows::core::{implement, Result};
-use windows::Win32::Foundation::RECT;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Mutex;
+use windows::core::{implement, Interface, Result};
+use windows::Win32::Foundation::{HWND, LPARAM, RECT, WPARAM};
+use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_MULTITHREADED};
+use windows::Win32::System::Threading::GetCurrentProcessId;
+use windows::Win32::UI::Input::KeyboardAndMouse::GetFocus;
 use windows::Win32::UI::TextServices::{
-    ITfContext, ITfEditSession, ITfEditSession_Impl, ITfRange, TF_ES_ASYNCDONTCARE, TF_ES_READ,
-    TF_ES_READWRITE, TF_TF_MOVESTART,
+    ITfContext, ITfContextComposition, ITfEditSession, ITfEditSession_Impl, ITfRange,
+    TF_ES_ASYNCDONTCARE, TF_ES_READ, TF_ES_READWRITE, TF_TF_MOVESTART,
 };
-use windows::Win32::UI::WindowsAndMessaging::{KillTimer, SetTimer};
+use windows::Win32::UI::WindowsAndMessaging::{IsWindowUnicode, KillTimer, PostMessageW, SetTimer};
 
 use crate::edit_session::{selection_range, TsfShared};
 use crate::overlay::Anchor;
@@ -554,53 +559,359 @@ impl ITfEditSession_Impl for TranscodeSession_Impl {
     }
 }
 
+/// E258 (#522): thời gian chờ 1 nhịp duy nhất để Chromium/Electron khởi tạo cây UIA khi lần đầu truy vấn.
+const UIA_A11Y_RETRY_MS: u64 = 50; // hygiene-session: os (Win32 MTA UIA doi Chromium kich hoat a11y tree lan dau)
+
+/// E258 (#522): kết quả đọc vùng chọn từ luồng MTA UIA gửi về luồng giao diện của TIP.
+struct UiaTranscodePayload {
+    tid: u32,
+    target: isize,
+    epoch: u64,
+    posted_at: std::time::Instant,
+    click_watch: textvn_win_ui::sys::ClickWatch,
+    selected: String,
+}
+
+/// E258 (#522): hạn tối đa cho payload UIA nằm trong slot chờ `WM_TRANSCODE_UIA` trước khi coi là
+/// quá hạn (tránh kẹt `is_uia_transcode_in_flight()` nếu thông điệp bị mất).
+const UIA_TRANSCODE_PAYLOAD_TTL: std::time::Duration = std::time::Duration::from_secs(3);
+
+static UIA_TRANSCODE_BUSY: AtomicBool = AtomicBool::new(false);
+static UIA_TRANSCODE_PAYLOAD: Mutex<Option<UiaTranscodePayload>> = Mutex::new(None);
+
+/// E258 (#522): dọn slot payload UIA khi `PostMessageW` lỗi hoặc `replay::shutdown()` huỷ cửa sổ
+/// message-only, tránh `is_uia_transcode_in_flight()` bị kẹt `true` vĩnh viễn.
+pub(crate) fn clear_uia_transcode_payload() {
+    if let Ok(mut slot) = UIA_TRANSCODE_PAYLOAD.lock() {
+        *slot = None;
+    }
+}
+
+/// E258 (#522): có luồng MTA UIA đọc vùng chọn đang chạy hoặc vừa gửi kết quả chờ xử lý trên luồng
+/// giao diện không — dùng để `OnPreservedKey` bỏ qua phím lặp khi người dùng giữ `Ctrl+Shift+F9`
+/// thay vì huỷ kết quả đang chờ. Payload quá hạn `UIA_TRANSCODE_PAYLOAD_TTL` được tự động dọn.
+#[must_use]
+pub(crate) fn is_uia_transcode_in_flight() -> bool {
+    if UIA_TRANSCODE_BUSY.load(Ordering::Acquire) {
+        return true;
+    }
+    match UIA_TRANSCODE_PAYLOAD.try_lock() {
+        Ok(mut slot) => match slot.as_ref() {
+            Some(p) if p.posted_at.elapsed() < UIA_TRANSCODE_PAYLOAD_TTL => true,
+            Some(_) => {
+                *slot = None;
+                false
+            }
+            None => false,
+        },
+        Err(_) => true,
+    }
+}
+
+thread_local! {
+    /// Giữ `Weak<TsfShared>` của luồng giao diện để chuyển mã bằng đúng `Engine` khi MTA UIA trả kết quả.
+    static UIA_TRANSCODE_SHARED: RefCell<Option<Weak<TsfShared>>> = const { RefCell::new(None) };
+}
+
+/// E258 (#522): chiến lược ghi văn bản đã chuyển mã về tài liệu (hàm thuần dùng chung cho live & test).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum TranscodeWritePath {
+    SetText,
+    CompositionWrap,
+    DirectWmChar,
+    GiveUp,
+}
+
+#[must_use]
+pub(crate) fn select_transcode_write_path(
+    set_text_ok: bool,
+    comp_wrap_ok: bool,
+    unicode_target: bool,
+) -> TranscodeWritePath {
+    if set_text_ok {
+        TranscodeWritePath::SetText
+    } else if comp_wrap_ok {
+        TranscodeWritePath::CompositionWrap
+    } else if unicode_target {
+        TranscodeWritePath::DirectWmChar
+    } else {
+        TranscodeWritePath::GiveUp
+    }
+}
+
+/// E258 (#522): chiến lược dự phòng khi TSF `GetSelection`/`GetText` trả rỗng/lỗi (Chromium/Electron/Monaco).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum TranscodeReadFallback {
+    None,
+    ControlMessage,
+    MtaUia,
+}
+
+#[must_use]
+pub(crate) fn select_transcode_read_fallback(
+    tsf_had_text: bool,
+    is_secure_or_readonly: bool,
+    input_scope_verified: bool,
+    control_handled: bool,
+    unicode_target: bool,
+) -> TranscodeReadFallback {
+    if tsf_had_text || is_secure_or_readonly || !unicode_target {
+        TranscodeReadFallback::None
+    } else if input_scope_verified && control_handled {
+        TranscodeReadFallback::ControlMessage
+    } else {
+        TranscodeReadFallback::MtaUia
+    }
+}
+
+/// E258 (#522): thử ghi `wide` lên `sel` bằng `ITfContextComposition::StartComposition` → `SetText` →
+/// `EndComposition` (Chromium/Electron `TSFTextStore::SetText` từ chối ghi khi chưa mở composition).
+#[cfg(windows)]
+unsafe fn replace_range_via_composition(
+    ctx: &ITfContext,
+    ec: u32,
+    sel: &ITfRange,
+    wide: &[u16],
+) -> bool {
+    let Ok(comp_ctx) = ctx.cast::<ITfContextComposition>() else {
+        return false;
+    };
+    let Ok(comp) = comp_ctx.StartComposition(ec, sel, None) else {
+        return false;
+    };
+    let wrote = comp.GetRange().and_then(|r| r.SetText(ec, 0, wide)).is_ok();
+    let _ = comp.EndComposition(ec);
+    wrote
+}
+
+/// E258 (#522): khởi chạy truy vấn UIA bất đồng bộ từ cửa sổ đang focus (dùng khi `ctx` là `None`
+/// trong `OnPreservedKey` hoặc TSF không đọc được vùng chọn). Luôn kiểm mật khẩu S3 trước.
+#[cfg(windows)]
+pub(crate) fn spawn_uia_transcode_fallback_from_focus(shared: &Rc<TsfShared>) -> bool {
+    if crate::edit_session::focus_is_password_edit() {
+        return false;
+    }
+    // SAFETY: gọi trên thread UI của app.
+    let target = unsafe { GetFocus() };
+    spawn_uia_transcode_fallback(shared, target)
+}
+
+/// E258 (#522): khởi chạy truy vấn UIA bất đồng bộ trên luồng MTA (không chặn luồng giao diện,
+/// không deadlock `WM_GETOBJECT`, tối đa 1 lượt tại một thời điểm).
+#[cfg(windows)]
+fn spawn_uia_transcode_fallback(shared: &Rc<TsfShared>, target: HWND) -> bool {
+    if target.is_invalid() || unsafe { !IsWindowUnicode(target).as_bool() } {
+        return false;
+    }
+    let Some(replay_hwnd) = crate::replay::message_window_hwnd() else {
+        return false;
+    };
+    if UIA_TRANSCODE_BUSY
+        .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+        .is_err()
+    {
+        return false;
+    }
+    let _ = UIA_TRANSCODE_SHARED.with(|slot| {
+        slot.try_borrow_mut()
+            .map(|mut s| *s = Some(Rc::downgrade(shared)))
+    });
+    let tid = shared.tid;
+    let target_raw = target.0 as isize;
+    let epoch = crate::replay::direct_epoch();
+    let click_watch = textvn_win_ui::sys::ClickWatch::start();
+    // SAFETY: GetCurrentProcessId là Win32 syscall thuần chỉ đọc.
+    let current_pid = unsafe { GetCurrentProcessId() };
+    // E258: giữ ObjGuard suốt vòng đời luồng nền để `DllCanUnloadNow` không dỡ DLL giữa chừng.
+    let dll_guard = crate::class::ObjGuard::new();
+    let spawned = std::thread::Builder::new()
+        .name("textvn-uia-transcode".to_string())
+        .spawn(move || {
+            let _dll_guard = dll_guard;
+            struct BusyGuard;
+            impl Drop for BusyGuard {
+                fn drop(&mut self) {
+                    UIA_TRANSCODE_BUSY.store(false, Ordering::Release);
+                }
+            }
+            let _guard = BusyGuard;
+            // SAFETY: khởi tạo COM MTA cho chính luồng nền này và giải phóng trước khi thoát.
+            let com_ok = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) }.is_ok();
+            if !com_ok {
+                return;
+            }
+            let mut selected = crate::cuas::read_uia_selected_text(
+                tid,
+                Some(current_pid),
+                crate::cuas::MAX_DIRECT_SELECTION_UNITS,
+            );
+            if selected.is_none() {
+                std::thread::sleep(std::time::Duration::from_millis(UIA_A11Y_RETRY_MS));
+                selected = crate::cuas::read_uia_selected_text(
+                    tid,
+                    Some(current_pid),
+                    crate::cuas::MAX_DIRECT_SELECTION_UNITS,
+                );
+            }
+            unsafe { CoUninitialize() };
+            let Some(selected) = selected else {
+                return;
+            };
+            if let Ok(mut slot) = UIA_TRANSCODE_PAYLOAD.lock() {
+                *slot = Some(UiaTranscodePayload {
+                    tid,
+                    target: target_raw,
+                    epoch,
+                    posted_at: std::time::Instant::now(),
+                    click_watch,
+                    selected,
+                });
+            }
+            // SAFETY: post thông điệp nội bộ về cửa sổ message-only của luồng giao diện.
+            let posted = unsafe {
+                PostMessageW(
+                    Some(HWND(replay_hwnd as *mut _)),
+                    crate::replay::WM_TRANSCODE_UIA,
+                    WPARAM(0),
+                    LPARAM(0),
+                )
+            };
+            if posted.is_err() {
+                clear_uia_transcode_payload();
+            }
+        })
+        .is_ok();
+    if !spawned {
+        UIA_TRANSCODE_BUSY.store(false, Ordering::Release);
+    }
+    spawned
+}
+
+/// E258 (#522): nhận kết quả đọc vùng chọn từ luồng MTA UIA trên luồng giao diện, chuyển mã bằng
+/// đúng `Engine` của phiên rồi giao qua `replay::run_or_wait` (đợi nhả `Ctrl+Shift` rồi gửi `WM_CHAR`).
+#[cfg(windows)]
+pub(crate) fn on_uia_transcode_ready(replay_hwnd: HWND) {
+    let payload = UIA_TRANSCODE_PAYLOAD
+        .lock()
+        .ok()
+        .and_then(|mut slot| slot.take());
+    let Some(mut p) = payload else {
+        return;
+    };
+    if p.posted_at.elapsed() >= UIA_TRANSCODE_PAYLOAD_TTL
+        || p.epoch != crate::replay::direct_epoch()
+        || p.click_watch.clicked()
+        || textvn_win_ui::sys::mouse_down()
+    {
+        crate::trace::event(p.tid, format_args!("transcode uia skip: stale"));
+        return;
+    }
+    let shared = UIA_TRANSCODE_SHARED
+        .with(|slot| slot.try_borrow().ok().and_then(|s| s.clone()))
+        .and_then(|w| w.upgrade());
+    let Some(shared) = shared else {
+        return;
+    };
+    let converted = shared
+        .thread
+        .try_borrow()
+        .ok()
+        .and_then(|thread| thread.engine.convert_selection(&p.selected));
+    let Some(converted) = converted.filter(|c| *c != p.selected) else {
+        crate::trace::event(p.tid, format_args!("transcode uia: nothing to change"));
+        return;
+    };
+    let target = HWND(p.target as *mut _);
+    let Some(job) =
+        crate::cuas::make_direct_selection_job(p.tid, target, &converted, p.epoch, p.click_watch)
+    else {
+        return;
+    };
+    shared.reset_engine();
+    shared.clear_assist_undo();
+    crate::replay::run_or_wait(replay_hwnd, 0, job, 0);
+}
+
 #[cfg(windows)]
 impl TranscodeSession {
+    fn fallback_unreadable_selection(
+        &self,
+        is_secure_or_readonly: bool,
+        input_scope_verified: bool,
+    ) -> bool {
+        // SAFETY: gọi trên thread UI của app.
+        let target = unsafe { GetFocus() };
+        let unicode_target = !target.is_invalid() && unsafe { IsWindowUnicode(target).as_bool() };
+        if is_secure_or_readonly || !unicode_target {
+            return false;
+        }
+        // S3: chỉ gọi control-message `WM_GETTEXT` khi đã xác nhận `InputScope` không phải mật khẩu;
+        // nếu `sel` là `None` (chưa rõ InputScope) thì chỉ dùng đường MTA UIA (kiểm `CurrentIsPassword`).
+        let control_handled = input_scope_verified
+            && crate::cuas::schedule_selection_convert_focus(self.shared.tid, |t| {
+                self.shared
+                    .thread
+                    .try_borrow()
+                    .ok()
+                    .and_then(|thread| thread.engine.convert_selection(t))
+            });
+        match select_transcode_read_fallback(
+            false,
+            is_secure_or_readonly,
+            input_scope_verified,
+            control_handled,
+            unicode_target,
+        ) {
+            TranscodeReadFallback::ControlMessage => {
+                self.shared.reset_engine();
+                self.shared.clear_assist_undo();
+                true
+            }
+            TranscodeReadFallback::MtaUia => spawn_uia_transcode_fallback(&self.shared, target),
+            TranscodeReadFallback::None => false,
+        }
+    }
+
     fn run(&self, ec: u32) -> bool {
         unsafe {
-            let Some(sel) = selection_range(&self.ctx, ec) else {
-                crate::trace::event(
-                    self.shared.tid,
-                    format_args!("transcode skip: no selection"),
-                );
+            // S3: kiểm mật khẩu cửa sổ EDIT ngay cả khi TSF không trả selection.
+            if crate::edit_session::focus_is_password_edit() {
                 return false;
-            };
-            match sel.IsEmpty(ec) {
-                Ok(empty) if !empty.as_bool() => {}
-                _ => {
-                    crate::trace::event(
-                        self.shared.tid,
-                        format_args!("transcode skip: selection empty"),
-                    );
+            }
+            let sel = selection_range(&self.ctx, ec);
+            let mut secure_or_readonly = false;
+            let input_scope_verified = sel.is_some();
+            if let Some(sel) = sel.as_ref() {
+                let signals = crate::edit_session::read_field_signals(&self.ctx, ec, sel);
+                secure_or_readonly = signals.read_only
+                    || crate::classify_tsf_field(&signals).security
+                        != textvn_field_detect::SecurityState::NonSecure;
+                if secure_or_readonly {
+                    return false;
+                }
+            } else if let Ok(status) = self.ctx.GetStatus() {
+                if status.dwDynamicFlags & windows::Win32::UI::TextServices::TF_SD_READONLY != 0 {
                     return false;
                 }
             }
-            // S3 + read-only (review 1, parity SelectionCheckSession): tuyệt
-            // đối không đọc/sửa ô mật khẩu/PIN — selection trong ô password
-            // chính là mật khẩu.
-            let signals = crate::edit_session::read_field_signals(&self.ctx, ec, &sel);
-            if signals.read_only
-                || crate::classify_tsf_field(&signals).security
-                    != textvn_field_detect::SecurityState::NonSecure
-            {
-                return false;
-            }
-            // Đọc vùng chọn: chừa 2 slot để phát hiện vùng DÀI HƠN trần.
-            let cap = MAX_TRANSCODE_CHARS + 2;
-            let mut buf = vec![0u16; cap];
-            let mut fetched = 0u32;
-            if sel.GetText(ec, 0, &mut buf, &mut fetched).is_err() || fetched == 0 {
-                return false;
-            }
-            let n = (fetched as usize).min(buf.len());
-            if n > MAX_TRANSCODE_CHARS {
+
+            let tsf_units = sel.as_ref().and_then(|sel| {
+                let empty = sel.IsEmpty(ec).ok()?;
+                if empty.as_bool() {
+                    return None;
+                }
+                read_range_utf16(sel, ec, MAX_TRANSCODE_CHARS).filter(|u| !u.is_empty())
+            });
+
+            let (Some(sel), Some(units)) = (sel, tsf_units) else {
                 crate::trace::event(
                     self.shared.tid,
-                    format_args!("transcode skip: selection > {MAX_TRANSCODE_CHARS}"),
+                    format_args!("transcode tsf unreadable -> fallback"),
                 );
-                return false;
-            }
-            let Some(text) = String::from_utf16(&buf[..n]).ok() else {
+                return self
+                    .fallback_unreadable_selection(secure_or_readonly, input_scope_verified);
+            };
+            let Some(text) = String::from_utf16(&units).ok() else {
                 return false;
             };
             // R2-139: chuyển đổi THÔNG MINH theo kiểu gõ + bảng mã đang dùng —
@@ -616,18 +927,25 @@ impl TranscodeSession {
                 return false; // không đổi gì ⇒ không ghi document
             };
             // Đọc-lại NGAY TRONG lock trước khi ghi — chống TOCTOU.
-            let mut recheck = vec![0u16; cap];
-            let mut re_fetched = 0u32;
-            if sel.GetText(ec, 0, &mut recheck, &mut re_fetched).is_err()
-                || re_fetched as usize != n
-                || String::from_utf16(&recheck[..(re_fetched as usize).min(cap)])
-                    .map(|s| s != text)
-                    .unwrap_or(true)
+            if read_range_utf16(&sel, ec, MAX_TRANSCODE_CHARS).as_deref() != Some(units.as_slice())
             {
                 return false;
             }
             let wide: Vec<u16> = converted.encode_utf16().collect();
-            if sel.SetText(ec, 0, &wide).is_err() {
+            let set_text_ok = sel.SetText(ec, 0, &wide).is_ok();
+            let comp_wrap_ok =
+                !set_text_ok && replace_range_via_composition(&self.ctx, ec, &sel, &wide);
+            let target = GetFocus();
+            let unicode_target = !target.is_invalid() && IsWindowUnicode(target).as_bool();
+            let applied =
+                match select_transcode_write_path(set_text_ok, comp_wrap_ok, unicode_target) {
+                    TranscodeWritePath::SetText | TranscodeWritePath::CompositionWrap => true,
+                    TranscodeWritePath::DirectWmChar => {
+                        crate::cuas::schedule_direct_selection_replace(self.shared.tid, &converted)
+                    }
+                    TranscodeWritePath::GiveUp => false,
+                };
+            if !applied {
                 return false;
             }
             // Document đã đổi: buffer câu engine stale + undo A3 không còn đúng.
@@ -635,7 +953,7 @@ impl TranscodeSession {
             self.shared.clear_assist_undo();
             crate::trace::event(
                 self.shared.tid,
-                format_args!("transcode applied: {n} units"),
+                format_args!("transcode applied: {} units", units.len()),
             );
             true
         }
@@ -655,7 +973,143 @@ pub fn request_transcode(shared: &Rc<TsfShared>, ctx: &ITfContext) -> bool {
 
 #[cfg(all(test, windows))]
 mod tests {
-    use super::is_selection_key_up;
+    use super::{
+        is_selection_key_up, select_transcode_read_fallback, select_transcode_write_path,
+        TranscodeReadFallback, TranscodeWritePath,
+    };
+
+    /// E258 (#522) P/N/B: chiến lược đọc/ghi cho `Ctrl+Shift+F9` (kể cả Chromium/Electron từ chối
+    /// `SetText` ngoài composition hoặc trả `GetSelection` rỗng) và FFI `convert_selection` thật trên
+    /// chuỗi lỗi font `Tiáº¿ng Viá»‡t`.
+    #[test]
+    fn e258_transcode_strategy_and_mojibake_pnb() {
+        // P: ghi trực tiếp -> SetText; Chromium từ chối SetText nhưng nhận StartComposition -> CompositionWrap;
+        // cả hai lỗi trên cửa sổ Unicode -> DirectWmChar; cửa sổ không Unicode -> GiveUp.
+        assert_eq!(
+            select_transcode_write_path(true, false, true),
+            TranscodeWritePath::SetText
+        );
+        assert_eq!(
+            select_transcode_write_path(false, true, true),
+            TranscodeWritePath::CompositionWrap
+        );
+        assert_eq!(
+            select_transcode_write_path(false, false, true),
+            TranscodeWritePath::DirectWmChar
+        );
+        assert_eq!(
+            select_transcode_write_path(false, false, false),
+            TranscodeWritePath::GiveUp
+        );
+
+        // P/N/B dự phòng khi TSF GetSelection rỗng/lỗi: chỉ dùng ControlMessage khi đã xác nhận InputScope;
+        // khi chưa rõ InputScope (sel == None) chỉ đi MTA UIA; ô mật khẩu/chỉ-đọc (S3) luôn None.
+        assert_eq!(
+            select_transcode_read_fallback(false, false, true, true, true),
+            TranscodeReadFallback::ControlMessage
+        );
+        assert_eq!(
+            select_transcode_read_fallback(false, false, false, true, true),
+            TranscodeReadFallback::MtaUia
+        );
+        assert_eq!(
+            select_transcode_read_fallback(false, false, true, false, true),
+            TranscodeReadFallback::MtaUia
+        );
+        assert_eq!(
+            select_transcode_read_fallback(false, true, true, false, true),
+            TranscodeReadFallback::None
+        );
+        assert_eq!(
+            select_transcode_read_fallback(false, true, true, true, true),
+            TranscodeReadFallback::None
+        );
+        assert_eq!(
+            select_transcode_read_fallback(true, false, true, false, true),
+            TranscodeReadFallback::None
+        );
+        assert_eq!(
+            select_transcode_read_fallback(false, false, true, false, false),
+            TranscodeReadFallback::None
+        );
+
+        // Kiểm FFI thật của `windows-tsf::EngineSession::convert_selection` với đúng chuỗi chủ repo báo.
+        const MOJIBAKE: &str = "Ti\u{00e1}\u{00ba}\u{00bf}ng Vi\u{00e1}\u{00bb}\u{2021}t";
+        const VN_WANT: &str = "Ti\u{1ebf}ng Vi\u{1ec7}t";
+        const DI_HOC: &str = "t\u{00f4}i \u{0111}i h\u{1ecd}c";
+        let engine = crate::EngineSession::new().expect("create TSF engine");
+        assert_eq!(engine.convert_selection(MOJIBAKE).as_deref(), Some(VN_WANT));
+        assert_eq!(
+            engine.convert_selection("tooi ddi hocj").as_deref(),
+            Some(DI_HOC)
+        );
+        assert_eq!(engine.convert_selection(VN_WANT), None);
+    }
+
+    /// E258 (#522) P/N/B: giữ `Ctrl+Shift+F9` gọi lặp `OnPreservedKey` không huỷ luồng UIA đang
+    /// đọc hoặc `DirectSelection` đang chờ nhả phím bổ trợ.
+    #[cfg(windows)]
+    #[test]
+    fn e258_preserved_key_repeat_does_not_invalidate_in_flight_pnb() {
+        use super::{
+            clear_uia_transcode_payload, is_uia_transcode_in_flight, UiaTranscodePayload,
+            UIA_TRANSCODE_BUSY, UIA_TRANSCODE_PAYLOAD, UIA_TRANSCODE_PAYLOAD_TTL,
+        };
+        use std::sync::atomic::Ordering;
+
+        // N: bình thường không có luồng UIA hay tác vụ DirectSelection đang chờ.
+        UIA_TRANSCODE_BUSY.store(false, Ordering::Release);
+        clear_uia_transcode_payload();
+        crate::replay::invalidate_direct_replace();
+        assert!(!is_uia_transcode_in_flight());
+        assert!(!crate::replay::has_pending_direct_selection());
+
+        // P1: đang chạy luồng MTA UIA (`UIA_TRANSCODE_BUSY == true`).
+        UIA_TRANSCODE_BUSY.store(true, Ordering::Release);
+        assert!(is_uia_transcode_in_flight());
+        UIA_TRANSCODE_BUSY.store(false, Ordering::Release);
+        assert!(!is_uia_transcode_in_flight());
+
+        // P2: luồng MTA vừa ghi xong payload còn hạn vào slot chờ `WM_TRANSCODE_UIA`.
+        const MOJIBAKE: &str = "Ti\u{00e1}\u{00ba}\u{00bf}ng Vi\u{00e1}\u{00bb}\u{2021}t";
+        if let Ok(mut slot) = UIA_TRANSCODE_PAYLOAD.lock() {
+            *slot = Some(UiaTranscodePayload {
+                tid: 0,
+                target: 0,
+                epoch: crate::replay::direct_epoch(),
+                posted_at: std::time::Instant::now(),
+                click_watch: textvn_win_ui::sys::ClickWatch::start(),
+                selected: MOJIBAKE.to_string(),
+            });
+        }
+        assert!(is_uia_transcode_in_flight());
+
+        // N1: `PostMessageW` lỗi hoặc `replay::shutdown()` gọi `clear_uia_transcode_payload()`
+        // ⇒ slot được dọn ngay, không kẹt `Ctrl+Shift+F9` vĩnh viễn.
+        clear_uia_transcode_payload();
+        assert!(!is_uia_transcode_in_flight());
+
+        // N2: payload bị bỏ quên quá `UIA_TRANSCODE_PAYLOAD_TTL` ⇒ tự động hết hạn & tự dọn slot.
+        if let Some(expired) = std::time::Instant::now()
+            .checked_sub(UIA_TRANSCODE_PAYLOAD_TTL + std::time::Duration::from_secs(1))
+        {
+            if let Ok(mut slot) = UIA_TRANSCODE_PAYLOAD.lock() {
+                *slot = Some(UiaTranscodePayload {
+                    tid: 0,
+                    target: 0,
+                    epoch: crate::replay::direct_epoch(),
+                    posted_at: expired,
+                    click_watch: textvn_win_ui::sys::ClickWatch::start(),
+                    selected: MOJIBAKE.to_string(),
+                });
+            }
+            assert!(!is_uia_transcode_in_flight());
+            assert!(UIA_TRANSCODE_PAYLOAD
+                .lock()
+                .expect("payload lock")
+                .is_none());
+        }
+    }
 
     /// Vòng 30 — phân biệt bôi-đen-để-sửa vs đọc/copy: chỉ key-up
     /// selection KHÔNG Ctrl/Win (Ctrl+A/C/X = copy ops → bỏ).

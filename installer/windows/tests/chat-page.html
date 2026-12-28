@@ -8,23 +8,38 @@
 <script>
 const divBox = document.getElementById('box');
 const taBox = document.getElementById('ta');
-const isTextarea = location.hash === '#textarea';
+const isTranscode = location.hash.startsWith('#transcode');
+const isReadOnly = location.hash === '#transcode-ro';
+const isTextarea = location.hash === '#textarea' || location.hash === '#transcode-ta' || isReadOnly;
 if (isTextarea) { divBox.style.display = 'none'; taBox.style.display = 'block'; }
+if (isReadOnly) { taBox.readOnly = true; }
 const box = isTextarea ? taBox : divBox;
 function getVal() { return (isTextarea ? box.value : box.innerText).trim(); }
 function clearVal() { if (isTextarea) box.value = ''; else box.innerHTML = ''; }
+const MOJIBAKE = 'Ti\u00e1\u00ba\u00bfng Vi\u00e1\u00bb\u2021t';
+if (isTranscode) {
+  if (isTextarea) box.value = MOJIBAKE; else box.textContent = MOJIBAKE;
+}
 const refocus = location.hash.startsWith('#refocus');
 // E260: 'refocusbusy' bận 100 ms rồi mới trả con trỏ cho ô, như ứng dụng chat trên máy chậm. Phím tới lúc này trình duyệt không hỏi bộ gõ,
 // xếp chờ trang, rồi vào ô khi con trỏ vừa về.
 const busyMs = location.hash === '#refocusbusy' ? 100 : 0;
-let sent = [], log = [], endAt = 0, touched = false;
+let sent = [], log = [], endAt = 0, touched = false, roMut = 0;
 function show() {
   const val = getVal();
-  document.title = 'TVCHAT sent=' + sent.length + ' [' + sent.join('/') + '] box=[' + val + '] ' + log.slice(refocus ? -60 : -14).join(' ')
-    + (touched || log.length || val ? '' : 'ready');
+  const tail = isTranscode ? (touched ? 'touched' : 'ready') : (touched || log.length || val ? '' : 'ready');
+  const roPart = isReadOnly ? ' romut=' + roMut : '';
+  const logStr = log.slice(refocus ? -60 : -14).join(' ');
+  const suffix = [logStr, tail].filter(Boolean).join(' ');
+  document.title = 'TVCHAT sent=' + sent.length + ' [' + sent.join('/') + '] box=[' + val + ']' + roPart + (suffix ? ' ' + suffix : '');
 }
 // E240: 'ready' = trang chưa nhận phím nào, kể cả khi ô chat không giữ con trỏ; test-typing.ps1 dựa vào đây để mở lại một lần.
 document.addEventListener('keydown', () => { if (!touched) { touched = true; show(); } }, true);
+if (isReadOnly) {
+  for (const ev of ['beforeinput', 'input', 'keypress']) {
+    box.addEventListener(ev, () => { roMut++; show(); });
+  }
+}
 box.addEventListener('compositionstart', () => { log.push('cs'); show(); });
 box.addEventListener('compositionend', () => { endAt = performance.now(); log.push('ce'); show(); });
 for (const type of ['keydown', 'keyup']) box.addEventListener(type, e => {
