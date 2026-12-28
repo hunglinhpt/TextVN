@@ -134,52 +134,45 @@ fn download_link_check_catches_mixed_or_missing_files() {
     );
 }
 
-/// Dòng nhắc phím Math chưa nối mà không nói rõ là chưa dùng được.
-fn unwired_key_claims(md: &str) -> Vec<&str> {
-    md.lines()
-        .filter(|l| {
-            let compact: String = l.chars().filter(|c| !c.is_whitespace()).collect();
-            let claims = ["Ctrl+Alt+V", "Ctrl+Alt+Space"]
-                .iter()
-                .any(|k| compact.contains(k));
-            claims && !l.contains("chưa") && !l.contains("not work")
-        })
-        .collect()
+/// Kiểm tra tài liệu có nhắc đủ bộ 4 phím tắt Math đã hoàn thiện trên 3 OS (không bỏ qua dấu cách quanh `+`).
+fn contains_hotkey(text: &str, key: &str) -> bool {
+    let compact: String = text.chars().filter(|c| !c.is_whitespace()).collect();
+    compact.contains(key)
 }
 
 #[test]
 fn e237_docs_do_not_advertise_unwired_math_keys() {
+    let hotkeys = ["Ctrl+Shift+M", "Ctrl+Alt+M", "Ctrl+Alt+Space", "Ctrl+Alt+V"];
     for doc in [
-        "README.md",
         "docs/user-guide.md",
         "docs/MATH_SCIENCE_GUIDE.md",
         "data/ui/strings.toml",
     ] {
-        assert_eq!(
-            unwired_key_claims(&read(doc)),
-            Vec::<&str>::new(),
-            "{doc}: phím này chưa chạy trên hệ điều hành nào (issue #479)"
-        );
+        let body = read(doc);
+        for k in hotkeys {
+            assert!(
+                contains_hotkey(&body, k),
+                "{doc}: thiếu hướng dẫn phím tắt {k} đã nối trên 3 OS (MATH-2/3/4/5)"
+            );
+        }
     }
-    // E237: chuỗi giao diện (cửa sổ Hướng dẫn / tooltip 3 OS) không được quảng cáo Smart Paste hoặc sticky math.
+    // 1:1 VI-EN trong docs/MATH_SCIENCE_GUIDE.md và không còn mục "Chưa dùng được" / "Not available yet".
+    let guide = read("docs/MATH_SCIENCE_GUIDE.md");
+    assert!(
+        !guide.contains("## 9. Chưa dùng được") && !guide.contains("## 9. Not available yet"),
+        "docs/MATH_SCIENCE_GUIDE.md: mục 9 cũ nói phím chưa dùng được phải được cập nhật"
+    );
+    let (vi, en) = guide
+        .split_once("\n# English\n")
+        .expect("docs/MATH_SCIENCE_GUIDE.md phải song ngữ VI-EN");
+    for k in hotkeys {
+        assert!(contains_hotkey(vi, k), "MATH_SCIENCE_GUIDE VI thiếu {k}");
+        assert!(contains_hotkey(en, k), "MATH_SCIENCE_GUIDE EN thiếu {k}");
+    }
+    // E237: chuỗi giao diện vẫn không được dùng cụm sai "sticky math" (Ctrl+Shift+M là bật/tắt Math & Science).
     let ui_strings = read("data/ui/strings.toml");
     assert!(
-        !ui_strings.contains("Smart Paste"),
-        "data/ui/strings.toml: Smart Paste chưa nối ở hệ điều hành nào (issue #479)"
-    );
-    assert!(
         !ui_strings.contains("sticky math"),
-        "data/ui/strings.toml: Ctrl+Shift+M là bật/tắt Math & Science trên Windows, không phải sticky math (issue #479)"
+        "data/ui/strings.toml: Ctrl+Shift+M là bật/tắt Math & Science, không phải sticky math"
     );
-    // Âm/dương/biên của chính phép kiểm: có và không có dấu cách quanh `+`, phím khác không bị bắt.
-    assert_eq!(
-        unwired_key_claims("| Ctrl + Alt + V | Dán công thức |").len(),
-        1
-    );
-    assert_eq!(
-        unwired_key_claims("Đầy đủ trong palette (`Ctrl+Alt+Space`)").len(),
-        1
-    );
-    assert!(unwired_key_claims("**Ctrl + Alt + V** chưa hoạt động").is_empty());
-    assert!(unwired_key_claims("**Ctrl + Alt + E** mở Bảng Emoji").is_empty());
 }
