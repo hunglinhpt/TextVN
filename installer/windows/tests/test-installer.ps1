@@ -33,6 +33,26 @@ $userProfile = 'HKCU:\Control Panel\International\User Profile'
 $langsBefore = @((Get-ItemProperty $userProfile -ErrorAction SilentlyContinue).Languages)
 Write-Host ('languages before install: ' + ($langsBefore -join ', '))
 
+# E262 (#533): ban phim tieng Viet co (042A:0000042A) Windows tu gan roi de sot: Preload co KLID ao
+# dNNN042a ma Substitutes tro ve 0000042a. Con sot thi TextVN vi-VN go hang so ra ky tu 042A.
+function Get-StaleVnPreload {
+    $pre = Get-Item -LiteralPath 'HKCU:\Keyboard Layout\Preload' -ErrorAction SilentlyContinue
+    $sub = Get-Item -LiteralPath 'HKCU:\Keyboard Layout\Substitutes' -ErrorAction SilentlyContinue
+    if (-not $pre -or -not $sub) { return @() }
+    return @($pre.GetValueNames() | ForEach-Object { [string]$pre.GetValue($_) } |
+        Where-Object { $_ -match '^d[0-9a-f]{3}042a$' -and [string]$sub.GetValue($_) -eq '0000042a' })
+}
+function Write-KeyboardState([string]$Stage) {
+    Write-Host "--- E262 STATE ($Stage) ---"
+    foreach ($k in @('HKCU:\Keyboard Layout\Preload', 'HKCU:\Keyboard Layout\Substitutes',
+            'HKCU:\Control Panel\International\User Profile\vi')) {
+        $item = Get-Item -LiteralPath $k -ErrorAction SilentlyContinue
+        if (-not $item) { Write-Host "  $k : (missing)"; continue }
+        Write-Host ("  $k :: " + (($item.GetValueNames() | ForEach-Object { '{0}={1}' -f $_, $item.GetValue($_) }) -join '; '))
+    }
+}
+Write-KeyboardState 'before-install'
+
 function Show-RegisterLogTail {
     # Exit 10 = textvn-cli register that bai (GetCustomSetupExitCode); setup chay
     # CLI an console nen ly do chi nam trong register.log.
@@ -89,6 +109,7 @@ if ($p.ExitCode -eq 10 -and $setupLog -match 'refused elevated TSF registration 
     for ($i = 0; $i -lt 60 -and (Test-Path (Join-Path $userApp 'TextVN.exe')); $i++) { Start-Sleep -Milliseconds 500 }
     if (Test-Path (Join-Path $userApp 'TextVN.exe')) { throw 'per-user TextVN.exe still present after uninstall' }
     if (Test-Path $userInproc) { throw 'per-user COM registration left behind after uninstall' }
+    Write-KeyboardState 'after-per-user-uninstall'
     Write-Host 'PASS silent per-user install + TSF registration WITHOUT admin (files, TSF, uninstall)'
 }
 
@@ -108,6 +129,19 @@ Set-ItemProperty -Path $arpUser -Name 'UninstallString' -Value ('"' + (Join-Path
 Set-ItemProperty -Path $arpUser -Name 'InstallLocation' -Value ($fakeUserApp + '\')
 $prevRunUser = (Get-ItemProperty -Path $runUser -ErrorAction SilentlyContinue).TextVN
 Set-ItemProperty -Path $runUser -Name 'TextVN' -Value ('"' + (Join-Path $fakeUserApp 'TextVN.exe') + '" --autostart')
+
+# E262: dung lai trang thai sot do duoc tren CI (Preload d001042a -> 0000042a) de kich ban luon kiem
+# duoc viec don, khong phu thuoc thoi diem Windows tu gan ban phim.
+if ((Get-StaleVnPreload).Count -eq 0) {
+    $preKey = 'HKCU:\Keyboard Layout\Preload'
+    $subKey = 'HKCU:\Keyboard Layout\Substitutes'
+    if (-not (Test-Path $subKey)) { New-Item -Path $subKey -Force | Out-Null }
+    $nextIndex = 1 + (@((Get-Item -LiteralPath $preKey).GetValueNames()) | ForEach-Object { [int]$_ } | Measure-Object -Maximum).Maximum
+    Set-ItemProperty -Path $subKey -Name 'd001042a' -Value '0000042a'
+    Set-ItemProperty -Path $preKey -Name ([string]$nextIndex) -Value 'd001042a'
+}
+if ((Get-StaleVnPreload).Count -eq 0) { throw 'E262: stale Vietnamese keyboard was not staged - the cleanup check would be vacuous' }
+Write-KeyboardState 'before-machine-install'
 
 $p = Start-Process -FilePath $Setup -ArgumentList @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/ALLUSERS', "/LOG=$log") -Wait -PassThru
 $setupLog = (Get-Content $log -ErrorAction SilentlyContinue | Out-String)
@@ -158,6 +192,10 @@ if (-not $selfReg) { Show-RegisterLogTail; throw 'TextVN.exe did not add TextVN 
 if (Test-Path -LiteralPath (Join-Path $env:APPDATA 'TextVN\reinstall_pending')) { Start-Sleep -Seconds 3 }
 if (Test-Path -LiteralPath (Join-Path $env:APPDATA 'TextVN\reinstall_pending')) { throw 'E225: reinstall marker still present after registration' }
 Write-Host 'PASS TextVN.exe first run self-registered TSF per-user (from machine install)'
+for ($i = 0; $i -lt 20 -and (Get-StaleVnPreload).Count -gt 0; $i++) { Start-Sleep -Milliseconds 500 }
+Write-KeyboardState 'after-machine-first-run'
+if ((Get-StaleVnPreload).Count -gt 0) { Show-RegisterLogTail; throw 'E262: registration left the stale Windows Vietnamese keyboard in Preload' }
+Write-Host 'PASS E262 registration removed the stale Windows Vietnamese keyboard (Preload/Substitutes)'
 Stop-Process -Name TextVN -ErrorAction SilentlyContinue
 Start-Sleep -Milliseconds 500
 $v = (Get-ItemProperty -Path $userInproc -ErrorAction SilentlyContinue).'(default)'
@@ -417,6 +455,10 @@ if (@('vi', 'en-US' | Where-Object { ($langsBefore -contains $_) -ne ($langsAfte
     throw ('uninstall did not restore the language list (before: ' + ($langsBefore -join ', ') + '; after: ' + ($langsAfter -join ', ') + ')')
 }
 Write-Host 'PASS uninstall restored the language list to its pre-install state (R2-100)'
+
+Write-KeyboardState 'after-uninstall'
+if ((Get-StaleVnPreload).Count -gt 0) { Show-RegisterLogTail; throw 'E262: uninstall left the stale Windows Vietnamese keyboard in Preload' }
+Write-Host 'PASS E262 uninstall left no stale Windows Vietnamese keyboard'
 
 $run = (Get-ItemProperty -Path 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Run' -ErrorAction SilentlyContinue).TextVN
 if ($run) { throw 'autostart Run key left behind' }

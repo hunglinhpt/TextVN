@@ -374,6 +374,7 @@ impl ITfThreadMgrEventSink_Impl for Tip_Impl {
             // Mọi lần đổi document (kể cả mất focus): commit từ đang soạn vào đúng
             // document cũ, rồi bắt đầu sạch ở document mới — không mang buffer sang.
             if let Some(shared) = self.shared() {
+                crate::replay::invalidate_direct_replace();
                 crate::selection_check::cancel_pending();
                 end_composition(&shared, None);
                 shared.leave_edit();

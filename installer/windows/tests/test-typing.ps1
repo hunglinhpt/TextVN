@@ -49,6 +49,19 @@ public static class TvKeys {
     [DllImport("user32.dll")] public static extern bool AttachThreadInput(uint a, uint b, bool f);
     [DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();
     [DllImport("user32.dll")] public static extern IntPtr GetKeyboardLayout(uint tid);
+    [DllImport("user32.dll")] static extern int GetKeyboardLayoutList(int nBuff, [Out] IntPtr[] lpList);
+    public static string KeyboardLayoutListHex() {
+        int n = GetKeyboardLayoutList(0, null);
+        if (n <= 0) return "(empty)";
+        var arr = new IntPtr[n];
+        int got = GetKeyboardLayoutList(n, arr);
+        var sb = new StringBuilder();
+        for (int i = 0; i < got; i++) {
+            if (i > 0) sb.Append(',');
+            sb.AppendFormat("0x{0:X8}", arr[i].ToInt64() & 0xFFFFFFFFL);
+        }
+        return sb.ToString();
+    }
     [DllImport("user32.dll")] public static extern short GetKeyState(int vk);
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessageW(IntPtr h, uint msg, IntPtr w, StringBuilder l);
@@ -151,6 +164,10 @@ public static class TvKeys {
             if (c == '\t') { Tap(0x09); continue; }
             if (c == ',') { Tap(0xBC); continue; }
             if (c == '.') { Tap(0xBE); continue; }
+            if (c == '=') { Tap(0xBB); continue; }  // VK_OEM_PLUS (=) cho E257/E262
+            if (c == '-') { Tap(0xBD); continue; }  // VK_OEM_MINUS (-) cho E262
+            if (c == '[') { Tap(0xDB); continue; }  // VK_OEM_4 ([) cho E262
+            if (c == ']') { Tap(0xDD); continue; }  // VK_OEM_6 (]) cho E262
             if (c == '^') { Tap(0x24); continue; }  // Home
             if (c == '<') { Tap(0x08); continue; }  // Backspace (HK-10)
             if (c == '{') { Tap(0x25); continue; }  // Left (HK-10)
@@ -554,6 +571,41 @@ for ($i = 0; $i -lt 30 -and -not $ready; $i++) {
 }
 if (-not $ready) { throw 'TextVN tray did not start' }
 
+function Write-E262LayoutDiag([string]$Stage) {
+    Write-Host "--- E262 DIAG ($Stage) ---"
+    Write-Host ("  GetKeyboardLayoutList: " + [TvKeys]::KeyboardLayoutListHex())
+    foreach ($p in @(
+        'HKCU:\Software\Microsoft\CTF\Assemblies\0x0000042a',
+        'HKCU:\Software\Microsoft\CTF\SortOrder\AssemblyItem\0x0000042a',
+        'HKCU:\Keyboard Layout\Preload',
+        'HKCU:\Keyboard Layout\Substitutes',
+        'HKCU:\Control Panel\International\User Profile\vi',
+        'HKLM:\SOFTWARE\Microsoft\CTF\TIP\{6F2B9C31-8E47-4D2A-9C84-1D5A3E70F9B8}\LanguageProfile\0x0000042a\{C4A91F52-77B3-4E19-8A6D-2F8C0B6E5A13}',
+        'HKCU:\Software\Microsoft\CTF\TIP\{6F2B9C31-8E47-4D2A-9C84-1D5A3E70F9B8}\LanguageProfile\0x0000042a\{C4A91F52-77B3-4E19-8A6D-2F8C0B6E5A13}'
+    )) {
+        if (-not (Test-Path $p)) {
+            Write-Host "  $p : (missing)"
+            continue
+        }
+        $keys = @($p) + @(Get-ChildItem $p -Recurse -ErrorAction SilentlyContinue | ForEach-Object { $_.PSPath })
+        foreach ($k in $keys) {
+            $item = Get-Item -LiteralPath $k -ErrorAction SilentlyContinue
+            if (-not $item) { continue }
+            $pairs = @()
+            foreach ($vn in $item.GetValueNames()) {
+                $val = $item.GetValue($vn)
+                if ($val -is [int] -or $val -is [uint32]) {
+                    $pairs += ("{0}=0x{1:X8}" -f $vn, ([uint32]$val))
+                } else {
+                    $pairs += ("{0}={1}" -f $vn, $val)
+                }
+            }
+            $short = $k -replace '^Microsoft\.PowerShell\.Core\\Registry::', ''
+            Write-Host ("  {0} :: {1}" -f $short, ($pairs -join '; '))
+        }
+    }
+}
+
 if ($Hook) {
     $env:TEXTVN_HOOK_E2E_ACCEPT_INJECTED = '1'
     $hookDiag = Join-Path $env:TEMP 'textvn-hook-e2e.log'
@@ -564,9 +616,11 @@ if ($Hook) {
     if ($script:ownedHook.HasExited) { throw "textvn-hook.exe exited at start (code $($script:ownedHook.ExitCode))" }
     Write-Host "E184: textvn-hook.exe dang chay (pid $($script:ownedHook.Id)), TSF khong dang ky"
 } else {
+Write-E262LayoutDiag 'before-register'
 # Kich hoat profile TextVN cho phien (giong nguoi dung chon TextVN o thanh ngon ngu).
 & $cli register | Out-Host
 if ($LASTEXITCODE -ne 0) { throw "TextVN TSF registration failed ($LASTEXITCODE)" }
+Write-E262LayoutDiag 'after-register'
 # Windows ap ho so cho phien khong dong bo: Notepad mo ngay sau dang ky doi khi chua nap bo go (3/4 luot thu nhanh
 # 2026-12-23, ung dung mo sau deu dung).
 Start-Sleep -Seconds 3
@@ -851,6 +905,31 @@ foreach ($a in $apps) {
     [TvKeys]::Type("Xong. hocj hocj hocj tieengs tieengs vieetj vieetj ")
     Check $app 'NPP-01 go lai tu da co trong bai' (U 'Xong. H\u1ecdc h\u1ecdc h\u1ecdc ti\u1ebfng ti\u1ebfng vi\u1ec7t vi\u1ec7t ')
 
+    # E262 (#533): ho so vi-VN phai dung bo cuc thay the US (0x0409) de hang so 0-9 va = - [ ] khong ra ky tu 042A.
+    [TvKeys]::Type('0123456789=-[]')
+    Check $app 'E262 hang so va dau = - [ ]' '0123456789=-[]'
+    if (-not $Hook -and $app.Name -eq 'notepad') {
+        $hklPid = [uint32]0
+        $hklTid = [TvKeys]::GetWindowThreadProcessId($app.Main, [ref]$hklPid)
+        $hklVal = [TvKeys]::GetKeyboardLayout($hklTid).ToInt64()
+        $hklLayout = ($hklVal -shr 16) -band 0xFFFF
+        Write-Host ('E262 notepad HKL = 0x{0:X} (layout=0x{1:X4})' -f $hklVal, $hklLayout)
+        if ($hklLayout -eq 0x042A) {
+            $hklLine = ('FAIL [notepad] E262 HKL khong dung bo cuc 042A: got 0x{0:X}' -f $hklVal)
+            $script:fail++
+            Write-Host $hklLine
+            $script:results.Add($hklLine)
+        } else {
+            $hklLine = ('PASS [notepad] E262 HKL khong dung bo cuc 042A (0x{0:X})' -f $hklVal)
+            Write-Host $hklLine
+            $script:results.Add($hklLine)
+        }
+    }
+
+    # E257 (#520): =15000000bc + Tab -> Muoi lam trieu dong chan (ca Notepad lan Notepad++ CUAS).
+    [TvKeys]::Type("=15000000bc`t")
+    Check $app 'E257 =15000000bc + Tab' (U 'M\u01b0\u1eddi l\u0103m tri\u1ec7u \u0111\u1ed3ng ch\u1eb5n')
+
     # Ctrl+Shift: tat tieng Viet roi bat lai. E200: lan bam thu hai ngay sau mot lan doi che do
     # khong duoc bi nuot (bo do tap cua khay tung lo su kien nha Ctrl khi luong UI ban).
     [TvKeys]::CtrlShiftTap()
@@ -1032,7 +1111,8 @@ if (-not $Hook -and -not $OnlyNotepadPP) {
     # ck = CKEditor 5, pm = ProseMirror: trinh soan thao that, tai tu CDN. 'multi' = hai dong (Shift+Enter ngay
     # sau chu dang soan) roi Enter: tin phai con du ca dong tren (chu repo bao 2026-12-23).
     # E260: 'refocusbusy' ban 100 ms roi moi tra con tro cho o; phim toi luc nay vao o ma khong qua bo go.
-    $chatCases = @('plain/enter', 'plain/burst', 'plain/space', 'plain/panel', 'plain/shift', 'refocus/next', 'refocus/next200', 'refocusbusy/next', 'plain/click') +
+    # E257 (#520): plain/money (contenteditable) va textarea/money (<textarea>) cho Edge & Chrome.
+    $chatCases = @('plain/enter', 'plain/burst', 'plain/space', 'plain/panel', 'plain/shift', 'refocus/next', 'refocus/next200', 'refocusbusy/next', 'plain/click', 'plain/money', 'textarea/money') +
         @(foreach ($k in 'plain2', 'ck', 'pm') { foreach ($c in 'enter', 'burst', 'multi', 'multiburst', 'next', 'nextburst') { "$k/$c" } })
     # Firefox co lop TSF rieng, ung dung Qt (Telegram Desktop...) nhan bo go qua IMM32: hai duong khac han Chromium.
     # O chat Qt toi gian, cung giao uoc tieu de voi chat-page.html; can PySide6 (chi may CI cai).
@@ -1105,7 +1185,7 @@ app.exec()
             $full = $queue[$q]
             $kind, $case = $full -split '/'
             if ($cdnDown -and $kind -in 'ck', 'pm') { continue }
-            $page = if ($kind -eq 'plain') { $pages.plain } elseif ($kind -like 'refocus*') { "$($pages.plain)#$kind" } else { "$($pages.diag)#$($kind -replace '2$', '')" }
+            $page = if ($kind -eq 'plain') { $pages.plain } elseif ($kind -like 'refocus*' -or $kind -eq 'textarea') { "$($pages.plain)#$kind" } else { "$($pages.diag)#$($kind -replace '2$', '')" }
             Add-Content -Path $trace -Value "=== $($b.Name) CH-TSF $full"
             $proc = $null
             # Trinh duyet doi khi thoat ngay khi vua mo (tien trinh cu cua ho so chua dong han): mo lai voi ho so moi.
@@ -1194,6 +1274,11 @@ app.exec()
                     [TvKeys]::Type('an '); [TvKeys]::Tap(0x0D)
                     $text = 'an Xong.'
                 }
+                'money' {
+                    # E257 (#520): =15000000bc + Tab -> Muoi lam trieu dong chan (Edge/Chrome contenteditable & textarea).
+                    [TvKeys]::Type("=15000000bc`t")
+                    $text = U 'M\u01b0\u1eddi l\u0103m tri\u1ec7u \u0111\u1ed3ng ch\u1eb5n'
+                }
                 'next3' {
                     # E241: ba tin don mot loat vao ung dung Qt - chu sau moi Enter phai cho Enter do toi o nhap.
                     [TvKeys]::TypeBurst("chaof banj`rddi hocj`rveef nhaf`r")
@@ -1230,13 +1315,19 @@ app.exec()
             # Chrome khong co TextVN cung khung). Ca 'shift' khong gui tin nen chi cho 2 s nhu cu.
             $wait = [Diagnostics.Stopwatch]::StartNew()
             $limit = if ($case -eq 'shift' -and $b.Name -ne 'firefox') { 2000 } else { 10000 }
-            [void](Wait-App $win $limit { [TvKeys]::Title($win) -like "TVCHAT sent=$count *" })
+            if ($case -eq 'money') {
+                [void](Wait-App $win $limit { [TvKeys]::Title($win).Normalize([Text.NormalizationForm]::FormC).StartsWith("TVCHAT sent=0 [] box=[$text] ", [StringComparison]::Ordinal) })
+            } else {
+                [void](Wait-App $win $limit { [TvKeys]::Title($win) -like "TVCHAT sent=$count *" })
+            }
             if ($script:appHungMs) { Write-Host "CH-TSF ${full}: ung dung dung $($script:appHungMs) ms trong luc cho" }
             $hungMs = $script:appHungMs
             $waitMs = $wait.ElapsedMilliseconds - $hungMs
             Start-Sleep -Milliseconds 300
             $title = [TvKeys]::Title($win).Normalize([Text.NormalizationForm]::FormC)
-            $ok = if ($case -eq 'shift') { $title.StartsWith('TVCHAT sent=0 ') -and $title -notmatch ' ready( |$)' } elseif ($kind -like 'refocus*') {
+            $ok = if ($case -eq 'shift') { $title.StartsWith('TVCHAT sent=0 ') -and $title -notmatch ' ready( |$)' } elseif ($case -eq 'money') {
+                $title.StartsWith("TVCHAT sent=0 [] box=[$text] ", [StringComparison]::Ordinal)
+            } elseif ($kind -like 'refocus*') {
                 # E227: gui xong go tiep, chu dau tin sau tu viet hoa nhu sau moi lan Enter.
                 # E227: moc dau dong chi giu 1 giay sau Enter. Trinh duyet dung hinh lau hon moi nhan Enter (D13+ms trong nhat ky
                 # trang) thi chu thuong la dung luat; chu va thu tu van phai dung.
@@ -1277,7 +1368,7 @@ app.exec()
             if (-not $ok) { $script:fail++ }
             Write-Host "$line :: $title"
             $script:results.Add($line)
-            if (-not $ok -and $case -ne 'shift') {
+            if (-not $ok -and $case -notin 'shift', 'money') {
                 # Nguoi dung se bam Enter lan nua: ghi lai o chat con gi (mat dong tren?).
                 [TvKeys]::Tap(0x0D); Start-Sleep -Milliseconds 800
                 Write-Host "CH-TSF $full Enter lan 2 :: $([TvKeys]::Title($win))"
@@ -1285,7 +1376,7 @@ app.exec()
             # Khi do hoac cham: in ca nhat ky cua ca nay (chi thoi diem va loai phim, khong co chu) de biet dung o dau.
             if (-not $ok -or ($waitMs -gt 2000 -and $case -ne 'shift')) { $caseTrace | Select-Object -Last 150 | Out-Host }
             elseif ($b.Name -eq 'e2e-editor-x64') { $caseTrace | Out-Host }
-            elseif ($case -eq 'click' -or $kind -like 'refocus*') { Get-Content $trace | Select-Object -Last 45 | Where-Object { $_ -notmatch ' chr ' } | Out-Host }
+            elseif ($case -in 'click', 'money' -or $kind -like 'refocus*') { Get-Content $trace | Select-Object -Last 45 | Where-Object { $_ -notmatch ' chr ' } | Out-Host }
             else { Get-Content $trace | Select-Object -Last 12 | Where-Object { $_ -match 'vk0D' } | Out-Host }
             Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
             Start-Sleep -Milliseconds 500

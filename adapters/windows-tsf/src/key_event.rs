@@ -56,6 +56,7 @@ impl KeySink {
 #[cfg(windows)]
 impl ITfKeyEventSink_Impl for KeySink_Impl {
     fn OnSetFocus(&self, _fforeground: BOOL) -> Result<()> {
+        crate::replay::invalidate_direct_replace();
         Ok(())
     }
 
@@ -87,6 +88,7 @@ impl ITfKeyEventSink_Impl for KeySink_Impl {
             return Ok(true.into());
         }
         if !is_modifier_vk(vk) && !(vk == vkc::RETURN && (lparam.0 & (1 << 30)) != 0) {
+            crate::replay::invalidate_direct_replace();
             guarded(crate::replay::flush_delayed_enter);
         }
         self.shared.pending_eaten_vk.set(None);
@@ -150,6 +152,7 @@ impl ITfKeyEventSink_Impl for KeySink_Impl {
         }
         // E175 FIFO: xả Enter hoãn nếu có phím mới (app chỉ gọi OnKeyDown như Chromium/Electron).
         if !is_modifier_vk(vk) && !(vk == vkc::RETURN && (lparam.0 & (1 << 30)) != 0) {
+            crate::replay::invalidate_direct_replace();
             guarded(crate::replay::flush_delayed_enter);
         }
         let test_deferred = self

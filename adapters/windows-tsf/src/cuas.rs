@@ -53,6 +53,9 @@ const MAX_SELECTION_UNITS: usize = 64 * 1024;
 const MAX_FEED_BYTES: usize = 64 * 1024;
 /// Trần số Backspace một lần sửa (câu trợ lý ≤ 256 ký tự).
 const MAX_BACKSPACES: usize = 512;
+/// E257: trần số ký tự xoá trước con trỏ ở nhánh dự phòng trực tiếp (`DirectReplace` cho
+/// Chromium/Electron khi TSF không lùi được qua chữ đã commit trước composition).
+pub const MAX_DIRECT_DELETE: usize = 64;
 
 /// `RECONVERTSTRING` (imm.h) — 8 DWORD, chuỗi UTF-16 nằm sau header.
 #[repr(C)]
@@ -68,12 +71,39 @@ struct ReconvertString {
     dw_target_str_offset: u32,
 }
 
-/// Việc CUAS chờ giao (hàng đợi `replay.rs`, chờ nhả phím bổ trợ).
+/// Việc CUAS / dự phòng chờ giao (hàng đợi `replay.rs`, chờ nhả phím bổ trợ).
 pub enum Job {
-    /// Sửa đuôi câu trước caret (trợ lý — R2-132/R2-137).
+    /// Sửa đuôi câu trước caret (trợ lý / macro CUAS — R2-132/R2-137/E257).
     Tail(TailFix),
     /// Thay vùng bôi đen bằng bản chuyển đổi (Ctrl+Shift+F9 — R2-139).
     Selection(SelectionFix),
+    /// E257: thay `delete_units` ký tự đã commit ngay trước caret bằng `replacement` trên app TSF
+    /// không phải CUAS (Chromium/Electron/WebView2…) khi `ITfRange::ShiftStart` không lùi đủ.
+    Direct(DirectReplace),
+}
+
+/// E257: pha giao của `DirectReplace` — tách riêng pha xoá `VK_BACK` và pha bơm `WM_CHAR` qua một
+/// lượt `WM_REPLAY` (`HOPS`) để Chromium (vốn gọi `PeekMessage(WM_CHAR)` ngay khi xử lý `WM_KEYDOWN`)
+/// không nuốt chữ thay thế vào giữa các phím Backspace.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum DirectStage {
+    Backspaces,
+    InsertText,
+}
+
+/// E257: việc thay trực tiếp `delete_units` ký tự đã commit trước composition bằng `replacement`.
+pub struct DirectReplace {
+    tid: u32,
+    target: isize,
+    delete_units: usize,
+    replacement: Vec<u16>,
+    /// Thế hệ tại lúc hẹn — lệch (có phím thật / đổi focus xen giữa) ⇒ bỏ ngay.
+    epoch: u64,
+    /// Theo dõi bấm chuột kể từ lúc hẹn — có bấm chuột xen giữa ⇒ bỏ ngay.
+    click_watch: textvn_win_ui::sys::ClickWatch,
+    stage: DirectStage,
+    #[cfg(test)]
+    skip_focus_check: bool,
 }
 
 /// Cách đọc/thay vùng chọn của control (R2-139).
@@ -115,6 +145,41 @@ pub fn is_transitory(ctx: &ITfContext) -> bool {
         .unwrap_or(false)
 }
 
+/// Hẹn sửa đuôi câu qua đường CUAS, trả `Some(job_id)` để caller huỷ nếu bước đóng composition lỗi.
+pub fn schedule_tail_fix_id(
+    tid: u32,
+    ctx: &ITfContext,
+    original_tail: &str,
+    delete_glyphs: u32,
+    replacement: &str,
+) -> Option<u64> {
+    if !is_transitory(ctx) {
+        return None;
+    }
+    let tail: Vec<u16> = original_tail.encode_utf16().collect();
+    // Một Backspace = một ký tự: chỉ sửa khi glyph của core trùng code unit
+    // (bảng mã Unicode dựng sẵn, không surrogate) — lệch thì không đoán.
+    if tail.is_empty() || tail.len() != delete_glyphs as usize || tail.len() > MAX_BACKSPACES {
+        crate::trace::event(tid, format_args!("assist cuas skip: glyphs"));
+        return None;
+    }
+    // SAFETY: gọi trên thread UI của app (edit session của TIP).
+    let target = unsafe { GetFocus() };
+    if target.is_invalid() || unsafe { !IsWindowUnicode(target).as_bool() } {
+        crate::trace::event(tid, format_args!("assist cuas skip: target"));
+        return None;
+    }
+    let job = Job::Tail(TailFix {
+        tid,
+        target: target.0 as isize,
+        original_tail: tail,
+        replacement: replacement.encode_utf16().collect(),
+    });
+    let id = crate::replay::schedule_tail_fix_id(job);
+    crate::trace::event(tid, format_args!("assist cuas scheduled={}", id.is_some()));
+    id
+}
+
 /// Hẹn sửa đuôi câu qua đường CUAS. `true` = đã nhận việc (kết quả thật quyết
 /// định lúc giao, có xác minh document feed); `false` = không áp dụng được
 /// (không phải CUAS, cửa sổ không Unicode, số glyph lệch code unit…).
@@ -125,31 +190,42 @@ pub fn schedule_tail_fix(
     delete_glyphs: u32,
     replacement: &str,
 ) -> bool {
-    if !is_transitory(ctx) {
-        return false;
-    }
-    let tail: Vec<u16> = original_tail.encode_utf16().collect();
-    // Một Backspace = một ký tự: chỉ sửa khi glyph của core trùng code unit
-    // (bảng mã Unicode dựng sẵn, không surrogate) — lệch thì không đoán.
-    if tail.is_empty() || tail.len() != delete_glyphs as usize || tail.len() > MAX_BACKSPACES {
-        crate::trace::event(tid, format_args!("assist cuas skip: glyphs"));
-        return false;
+    schedule_tail_fix_id(tid, ctx, original_tail, delete_glyphs, replacement).is_some()
+}
+
+/// E257: hẹn thay `delete_units` ký tự đã commit trước composition bằng `replacement` trên cửa sổ
+/// Unicode hiện đang nhận focus khi TSF `ShiftStart` không lùi qua được chữ đã commit (ví dụ
+/// `=15000000bc` + Tab trong Antigravity/Claude/Chrome/Edge/VS Code). Trả `Some(job_id)` để caller
+/// huỷ ngay nếu bước xoá rỗng & đóng composition thất bại.
+pub fn schedule_direct_replace(tid: u32, delete_units: u32, replacement: &str) -> Option<u64> {
+    let n = delete_units as usize;
+    if n == 0 || n > MAX_DIRECT_DELETE {
+        crate::trace::event(tid, format_args!("direct replace skip: len={n}"));
+        return None;
     }
     // SAFETY: gọi trên thread UI của app (edit session của TIP).
     let target = unsafe { GetFocus() };
     if target.is_invalid() || unsafe { !IsWindowUnicode(target).as_bool() } {
-        crate::trace::event(tid, format_args!("assist cuas skip: target"));
-        return false;
+        crate::trace::event(tid, format_args!("direct replace skip: target"));
+        return None;
     }
-    let job = Job::Tail(TailFix {
+    let job = Job::Direct(DirectReplace {
         tid,
         target: target.0 as isize,
-        original_tail: tail,
+        delete_units: n,
         replacement: replacement.encode_utf16().collect(),
+        epoch: crate::replay::direct_epoch(),
+        click_watch: textvn_win_ui::sys::ClickWatch::start(),
+        stage: DirectStage::Backspaces,
+        #[cfg(test)]
+        skip_focus_check: false,
     });
-    let queued = crate::replay::schedule_tail_fix(job);
-    crate::trace::event(tid, format_args!("assist cuas scheduled={queued}"));
-    queued
+    let id = crate::replay::schedule_tail_fix_id(job);
+    crate::trace::event(
+        tid,
+        format_args!("direct replace scheduled={} n={n}", id.is_some()),
+    );
+    id
 }
 
 /// R2-139: Ctrl+Shift+F9 ở app CUAS (Notepad++, ô EDIT/WinForms/Delphi) — text
@@ -426,11 +502,124 @@ fn run_selection(job: &SelectionFix) {
     );
 }
 
-/// Giao việc CUAS (gọi từ cửa sổ message của replay.rs, ngoài edit session).
-pub fn run(job: &Job) {
+/// Giao việc CUAS / dự phòng E257 (gọi từ cửa sổ message của replay.rs, ngoài edit session).
+pub fn run(job: &mut Job) {
     match job {
         Job::Tail(tail) => run_tail(tail),
         Job::Selection(selection) => run_selection(selection),
+        Job::Direct(direct) => run_direct(direct),
+    }
+}
+
+/// E257: kiểm điều kiện an toàn cho cả 2 pha của `DirectReplace` — huỷ ngay nếu có phím thật,
+/// bấm chuột, đổi focus, hoặc cửa sổ đích đã đóng xen giữa.
+fn direct_can_proceed(job: &mut DirectReplace, target: HWND) -> bool {
+    if job.epoch != crate::replay::direct_epoch() {
+        crate::trace::event(job.tid, format_args!("direct replace skip: interrupted"));
+        return false;
+    }
+    if job.click_watch.clicked() || textvn_win_ui::sys::mouse_down() {
+        crate::trace::event(job.tid, format_args!("direct replace skip: mouse click"));
+        return false;
+    }
+    // SAFETY: HWND capture từ GetFocus cùng thread; kiểm còn sống và vẫn đang giữ focus.
+    if unsafe { !IsWindow(Some(target)).as_bool() } {
+        crate::trace::event(job.tid, format_args!("direct replace skip: gone"));
+        return false;
+    }
+    #[cfg(test)]
+    if job.skip_focus_check {
+        return true;
+    }
+    if unsafe { GetFocus() != target } {
+        crate::trace::event(job.tid, format_args!("direct replace skip: focus gone"));
+        return false;
+    }
+    true
+}
+
+/// E257: giao việc thay trực tiếp theo 2 pha cho cửa sổ không phải CUAS (Chromium/Electron/WebView2…).
+/// - Pha 1 (`Backspaces`): với họ EDIT dùng `EM_SETSEL`+`EM_REPLACESEL`; với app khác chỉ post
+///   `VK_BACK` (`OWN_KEY`), KHÔNG xếp kèm `WM_CHAR` cùng lượt (tránh Chromium `PeekMessage(WM_CHAR)`
+///   trong lúc xử lý `WM_KEYDOWN(VK_BACK)` nuốt chữ thay thế rồi xoá mất ở các Backspace kế tiếp),
+///   sau đó hẹn pha 2 qua `WM_REPLAY` (`HOPS`) để chạy SAU khi mọi `VK_BACK` đã xử lý xong.
+/// - Pha 2 (`InsertText`): kiểm lại focus/epoch/chuột rồi mới post `WM_CHAR`.
+fn run_direct(job: &mut DirectReplace) {
+    let target = HWND(job.target as *mut _);
+    if !direct_can_proceed(job, target) {
+        return;
+    }
+    match job.stage {
+        DirectStage::Backspaces => {
+            if let Some(before) = edit_text_before_caret(target) {
+                if before.len() >= job.delete_units {
+                    let caret = before.len();
+                    let from = caret - job.delete_units;
+                    let mut text = job.replacement.clone();
+                    text.push(0);
+                    // SAFETY: SendMessage cùng thread UI; buffer NUL sống trọn lời gọi.
+                    unsafe {
+                        SendMessageW(
+                            target,
+                            EM_SETSEL,
+                            Some(WPARAM(from)),
+                            Some(LPARAM(caret as isize)),
+                        );
+                        SendMessageW(
+                            target,
+                            EM_REPLACESEL,
+                            Some(WPARAM(1)),
+                            Some(LPARAM(text.as_ptr() as isize)),
+                        );
+                    }
+                    crate::trace::event(
+                        job.tid,
+                        format_args!(
+                            "direct replace applied (edit): -{} +{}",
+                            job.delete_units,
+                            job.replacement.len()
+                        ),
+                    );
+                    return;
+                }
+            }
+            // SAFETY: MapVirtualKeyW thuần tra bảng layout.
+            let scan = unsafe { MapVirtualKeyW(u32::from(VK_BACK.0), MAPVK_VK_TO_VSC) } as isize;
+            let down = LPARAM(1 | (scan << 16) | crate::replay::OWN_KEY);
+            let up = LPARAM(1 | (scan << 16) | (0b11 << 30) | crate::replay::OWN_KEY);
+            for _ in 0..job.delete_units {
+                post(target, WM_KEYDOWN, WPARAM(VK_BACK.0 as usize), down);
+                post(target, WM_KEYUP, WPARAM(VK_BACK.0 as usize), up);
+            }
+            let replacement = std::mem::take(&mut job.replacement);
+            if !replacement.is_empty() {
+                let phase2 = Job::Direct(DirectReplace {
+                    tid: job.tid,
+                    target: job.target,
+                    delete_units: 0,
+                    replacement,
+                    epoch: job.epoch,
+                    click_watch: job.click_watch,
+                    stage: DirectStage::InsertText,
+                    #[cfg(test)]
+                    skip_focus_check: job.skip_focus_check,
+                });
+                let _ = crate::replay::schedule_tail_fix_id(phase2);
+            }
+            crate::trace::event(
+                job.tid,
+                format_args!("direct replace phase1 backspaces: -{}", job.delete_units),
+            );
+        }
+        DirectStage::InsertText => {
+            for &unit in &job.replacement {
+                post(target, WM_CHAR, WPARAM(unit as usize), LPARAM(1));
+            }
+            crate::trace::event(
+                job.tid,
+                format_args!("direct replace phase2 insert: +{}", job.replacement.len()),
+            );
+        }
     }
 }
 
@@ -497,8 +686,8 @@ fn run_tail(job: &TailFix) {
     }
     // SAFETY: MapVirtualKeyW thuần tra bảng layout.
     let scan = unsafe { MapVirtualKeyW(u32::from(VK_BACK.0), MAPVK_VK_TO_VSC) } as isize;
-    let down = LPARAM(1 | (scan << 16));
-    let up = LPARAM(1 | (scan << 16) | (0b11 << 30));
+    let down = LPARAM(1 | (scan << 16) | crate::replay::OWN_KEY);
+    let up = LPARAM(1 | (scan << 16) | (0b11 << 30) | crate::replay::OWN_KEY);
     for _ in 0..job.original_tail.len() {
         post(target, WM_KEYDOWN, WPARAM(VK_BACK.0 as usize), down);
         post(target, WM_KEYUP, WPARAM(VK_BACK.0 as usize), up);
@@ -521,6 +710,7 @@ pub fn give_up(job: &Job, why: &str) {
     let tid = match job {
         Job::Tail(tail) => tail.tid,
         Job::Selection(selection) => selection.tid,
+        Job::Direct(direct) => direct.tid,
     };
     crate::trace::event(tid, format_args!("cuas skip: {why}"));
 }
@@ -631,7 +821,106 @@ fn text_before_caret(target: HWND) -> Option<Vec<u16>> {
 
 #[cfg(test)]
 mod tests {
-    use super::last_units;
+    use super::*;
+    use std::cell::RefCell;
+    use windows::core::{w, PCWSTR};
+    use windows::Win32::Foundation::{HINSTANCE, LRESULT};
+    use windows::Win32::System::LibraryLoader::{
+        GetModuleHandleExW, GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
+        GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+    };
+    use windows::Win32::UI::WindowsAndMessaging::{
+        CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, PeekMessageW,
+        RegisterClassW, HWND_MESSAGE, MSG, PM_REMOVE, WINDOW_EX_STYLE, WINDOW_STYLE, WNDCLASSW,
+    };
+
+    thread_local! {
+        /// Bộ đệm UTF-16 giả lập ô nhập Chromium/Electron trong test `e257_run_direct_*`.
+        static FAKE_CHROMIUM_BUF: RefCell<Vec<u16>> = const { RefCell::new(Vec::new()) };
+        /// Đếm số lần `WM_KEYDOWN(VK_BACK)` thấy `WM_CHAR` đã xếp sẵn trong hàng đợi (lỗi nếu > 0).
+        static FAKE_CHROMIUM_PREMATURE_CHARS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    }
+
+    /// Giả lập `WndProc` của Chromium: khi nhận `WM_KEYDOWN(VK_BACK)` sẽ gọi `PeekMessageW(WM_CHAR, PM_REMOVE)`
+    /// gom hết các `WM_CHAR` đang chờ (y hệt `InputMethodWinBase::ProcessUnhandledKeyEvent`) TRƯỚC khi xoá 1 ký tự.
+    /// Nếu pha 1 và pha 2 không tách nhau, chữ thay thế bị chèn ở Backspace #1 rồi bị các Backspace sau xoá sạch.
+    unsafe extern "system" fn fake_chromium_wndproc(
+        hwnd: HWND,
+        msg: u32,
+        wparam: WPARAM,
+        lparam: LPARAM,
+    ) -> LRESULT {
+        match msg {
+            WM_KEYDOWN if wparam.0 == usize::from(VK_BACK.0) => {
+                // Kiểm tra gắn thẻ `OWN_KEY` để bộ gõ không bắt lại Backspace của chính mình.
+                assert!(crate::replay::is_own_key(lparam.0));
+                let mut ch_msg = MSG::default();
+                while PeekMessageW(&mut ch_msg, Some(hwnd), WM_CHAR, WM_CHAR, PM_REMOVE).as_bool() {
+                    FAKE_CHROMIUM_PREMATURE_CHARS.with(|c| c.set(c.get() + 1));
+                    FAKE_CHROMIUM_BUF.with(|b| b.borrow_mut().push(ch_msg.wParam.0 as u16));
+                }
+                FAKE_CHROMIUM_BUF.with(|b| {
+                    b.borrow_mut().pop();
+                });
+                LRESULT(0)
+            }
+            WM_CHAR => {
+                FAKE_CHROMIUM_BUF.with(|b| b.borrow_mut().push(wparam.0 as u16));
+                LRESULT(0)
+            }
+            _ => DefWindowProcW(hwnd, msg, wparam, lparam),
+        }
+    }
+
+    fn create_fake_chromium_window() -> HWND {
+        const CLASS: PCWSTR = w!("TextVN.TestFakeChromiumE257");
+        unsafe {
+            let mut module = Default::default();
+            let _ = GetModuleHandleExW(
+                GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS
+                    | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                PCWSTR(fake_chromium_wndproc as *const u16),
+                &mut module,
+            );
+            let hinst: HINSTANCE = module.into();
+            let class = WNDCLASSW {
+                lpfnWndProc: Some(fake_chromium_wndproc),
+                hInstance: hinst,
+                lpszClassName: CLASS,
+                ..Default::default()
+            };
+            let _ = RegisterClassW(&class);
+            CreateWindowExW(
+                WINDOW_EX_STYLE(0),
+                CLASS,
+                PCWSTR::null(),
+                WINDOW_STYLE(0),
+                0,
+                0,
+                0,
+                0,
+                Some(HWND_MESSAGE),
+                None,
+                Some(hinst),
+                None,
+            )
+            .expect("create fake chromium window")
+        }
+    }
+
+    fn pump_thread_messages() {
+        let mut msg = MSG::default();
+        for _ in 0..512 {
+            // SAFETY: rút toàn bộ thông điệp đang có trên hàng đợi của chính luồng test.
+            let has = unsafe { PeekMessageW(&mut msg, None, 0, 0, PM_REMOVE).as_bool() };
+            if !has {
+                break;
+            }
+            unsafe {
+                DispatchMessageW(&msg);
+            }
+        }
+    }
 
     /// E217 P/N/B: lấy đúng đuôi; ngắn hơn/rỗng ⇒ cả chuỗi; không cắt đôi emoji.
     #[test]
@@ -644,5 +933,70 @@ mod tests {
         assert_eq!(last_units(&[], 5), u(""));
         assert_eq!(last_units(&u("a😀b"), 2), u("b"));
         assert_eq!(last_units(&u("a😀b"), 3), u("😀b"));
+    }
+
+    /// E257 P/N/B: kiểm `run_direct` hai pha trên vòng thông điệp Win32 thật giả lập Chromium
+    /// (`WM_KEYDOWN(VK_BACK)` gọi `PeekMessageW(WM_CHAR)`), kèm huỷ theo `cancel_tail_fix` và
+    /// `invalidate_direct_replace` khi có phím/đổi focus xen giữa.
+    #[test]
+    fn e257_run_direct_two_phase_chromium_peek_and_cancel_pnb() {
+        let hwnd = create_fake_chromium_window();
+        let seed = |s: &str| {
+            FAKE_CHROMIUM_BUF.with(|b| *b.borrow_mut() = s.encode_utf16().collect());
+            FAKE_CHROMIUM_PREMATURE_CHARS.with(|c| c.set(0));
+        };
+        let read_buf = || FAKE_CHROMIUM_BUF.with(|b| String::from_utf16_lossy(&b.borrow()));
+        let make_job = |delete_units: usize, replacement: &str| {
+            Job::Direct(DirectReplace {
+                tid: 0,
+                target: hwnd.0 as isize,
+                delete_units,
+                replacement: replacement.encode_utf16().collect(),
+                epoch: crate::replay::direct_epoch(),
+                click_watch: textvn_win_ui::sys::ClickWatch::start(),
+                stage: DirectStage::Backspaces,
+                skip_focus_check: true,
+            })
+        };
+
+        // P: `=15000000` đã commit (9 ký tự), `bc` trong composition đã xoá rỗng; pha 1 gửi 9× VK_BACK
+        // mà KHÔNG có WM_CHAR nào nằm sẵn trong hàng đợi (premature == 0), rồi pha 2 mới chèn đủ câu.
+        const MONEY_WANT: &str =
+            "M\u{01b0}\u{1edd}i l\u{0103}m tri\u{1ec7}u \u{0111}\u{1ed3}ng ch\u{1eb5}n";
+        seed("=15000000");
+        let id = crate::replay::schedule_tail_fix_id(make_job(9, MONEY_WANT))
+            .expect("schedule direct replace");
+        assert!(id > 0);
+        pump_thread_messages();
+        assert_eq!(
+            FAKE_CHROMIUM_PREMATURE_CHARS.with(std::cell::Cell::get),
+            0,
+            "Chromium PeekMessage(WM_CHAR) must NOT see replacement chars during VK_BACK phase"
+        );
+        assert_eq!(read_buf(), MONEY_WANT);
+
+        // N1: đóng composition lỗi ⇒ caller gọi `cancel_tail_fix(id)` ⇒ không xoá nhầm ký tự nào.
+        seed("=15000000");
+        let id = crate::replay::schedule_tail_fix_id(make_job(9, MONEY_WANT))
+            .expect("schedule direct replace");
+        assert!(crate::replay::cancel_tail_fix(id));
+        pump_thread_messages();
+        assert_eq!(read_buf(), "=15000000");
+
+        // N2: người dùng gõ thêm phím / đổi focus xen giữa ⇒ `invalidate_direct_replace()` huỷ việc ngay.
+        seed("=15000000");
+        let _id = crate::replay::schedule_tail_fix_id(make_job(9, MONEY_WANT))
+            .expect("schedule direct replace");
+        crate::replay::invalidate_direct_replace();
+        pump_thread_messages();
+        assert_eq!(read_buf(), "=15000000");
+
+        // B: vượt trần `MAX_DIRECT_DELETE` hoặc `delete_units == 0` ⇒ từ chối ngay ở `schedule_direct_replace`.
+        assert!(schedule_direct_replace(0, 0, "x").is_none());
+        assert!(schedule_direct_replace(0, (MAX_DIRECT_DELETE + 1) as u32, "x").is_none());
+
+        crate::replay::shutdown();
+        // SAFETY: cửa sổ do chính test này tạo.
+        let _ = unsafe { DestroyWindow(hwnd) };
     }
 }

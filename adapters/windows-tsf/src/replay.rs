@@ -75,7 +75,10 @@ enum Pending {
         lparam: isize,
         keys: Option<Box<[u8; 256]>>,
     },
-    TailFix(crate::cuas::Job),
+    TailFix {
+        id: u64,
+        job: crate::cuas::Job,
+    },
     /// E219: phím gõ ngay sau Enter — bộ gõ xử lý sau khi app đã nhận Enter.
     Typed {
         shared: Rc<crate::edit_session::TsfShared>,
@@ -126,7 +129,7 @@ impl DeferredReplay {
 
 /// E234: đánh dấu phím bộ gõ đã xử lý rồi trả lại cho Firefox (bit 25–28 của `lParam` là bit dự trữ, bàn phím thật luôn
 /// để 0). Firefox đưa cả phím posted qua bộ gõ lần nữa, khác Chromium; không có dấu này thì phím bị xử lý hai lần.
-const OWN_KEY: isize = 1 << 25;
+pub(crate) const OWN_KEY: isize = 1 << 25;
 
 #[must_use]
 pub fn is_own_key(lparam: isize) -> bool {
@@ -176,7 +179,11 @@ thread_local! {
     /// bảo đảm phím có Shift giao đồng bộ không bao giờ vượt trước phím thường `PostMessageW` đứng trước nó.
     static QUEUE_ARMED: Cell<bool> = const { Cell::new(false) };
     /// Việc sửa câu đang chờ nhả phím bổ trợ + số lần đã thử.
-    static WAITING: RefCell<Option<(crate::cuas::Job, u32)>> = const { RefCell::new(None) };
+    static WAITING: RefCell<Option<(u64, crate::cuas::Job, u32)>> = const { RefCell::new(None) };
+    /// E257: số thứ tự cho từng việc `TailFix` để huỷ chính xác khi đóng composition lỗi.
+    static TAIL_FIX_SEQ: Cell<u64> = const { Cell::new(0) };
+    /// E257: thế hệ cho nhánh `DirectReplace` — tăng mỗi khi có phím người dùng hoặc đổi focus xen giữa.
+    static DIRECT_EPOCH: Cell<u64> = const { Cell::new(0) };
     /// E175: Enter thường đang chờ timer 60 ms trên Chromium/Electron.
     static DELAYED_ENTER: RefCell<Option<DeferredReplay>> = const { RefCell::new(None) };
     /// E232: lúc Chromium nhận Enter gần nhất, và các phím đang giữ sau Enter đó.
@@ -186,6 +193,47 @@ thread_local! {
     static CLAIMED: Cell<Option<u32>> = const { Cell::new(None) };
     /// E260: phím vừa bấm mà bộ gõ chưa được hỏi tới (`OnTestKeyDown`/`OnKeyDown` xoá nó).
     static UNSEEN: RefCell<Option<Pending>> = const { RefCell::new(None) };
+}
+
+/// E257: thế hệ hiện tại của nhánh `DirectReplace`.
+#[must_use]
+pub fn direct_epoch() -> u64 {
+    DIRECT_EPOCH.with(Cell::get)
+}
+
+/// E257: huỷ mọi việc `DirectReplace` đang chờ khi có phím thật, bấm chuột, hoặc đổi focus xen giữa.
+pub fn invalidate_direct_replace() {
+    DIRECT_EPOCH.with(|c| c.set(c.get().wrapping_add(1)));
+    let _ = QUEUE.with(|q| {
+        q.try_borrow_mut().map(|mut d| {
+            d.retain(|p| {
+                !matches!(
+                    p,
+                    Pending::TailFix {
+                        job: crate::cuas::Job::Direct(_),
+                        ..
+                    }
+                )
+            });
+        })
+    });
+    let cleared_waiting = WAITING.with(|w| {
+        w.try_borrow_mut().ok().is_some_and(|mut slot| {
+            if matches!(slot.as_ref(), Some((_, crate::cuas::Job::Direct(_), _))) {
+                slot.take();
+                true
+            } else {
+                false
+            }
+        })
+    });
+    if cleared_waiting {
+        let wnd = WINDOW.with(Cell::get);
+        if wnd != 0 {
+            // SAFETY: timer trên cửa sổ message-only của chính thread này.
+            let _ = unsafe { KillTimer(Some(HWND(wnd as *mut _)), TIMER_MODIFIERS) };
+        }
+    }
 }
 
 /// Phím bổ trợ đang giữ theo trạng thái hàng đợi của thread (GetKeyState).
@@ -199,16 +247,20 @@ fn modifiers_down() -> bool {
 }
 
 /// Giao việc sửa câu khi không còn phím bổ trợ; còn giữ thì hẹn timer.
-fn run_or_wait(hwnd: HWND, job: crate::cuas::Job, tries: u32) {
+fn run_or_wait(hwnd: HWND, id: u64, mut job: crate::cuas::Job, tries: u32) {
     if !modifiers_down() {
-        crate::cuas::run(&job);
+        crate::cuas::run(&mut job);
         return;
     }
     if tries >= MODIFIER_POLL_MAX {
         crate::cuas::give_up(&job, "modifiers held");
         return;
     }
-    WAITING.with(|w| *w.borrow_mut() = Some((job, tries + 1)));
+    WAITING.with(|w| {
+        if let Ok(mut slot) = w.try_borrow_mut() {
+            *slot = Some((id, job, tries + 1));
+        }
+    });
     // SAFETY: timer trên cửa sổ message-only của chính thread này.
     unsafe { SetTimer(Some(hwnd), TIMER_MODIFIERS, MODIFIER_POLL_MS, None) };
 }
@@ -754,18 +806,68 @@ pub fn schedule(event: DeferredReplay) -> bool {
     true
 }
 
-/// R2-132: hẹn sửa đuôi câu ở app CUAS — đi vòng `HOPS` lượt như phím replay để
-/// app đã nhận xong kết quả composition trước khi đọc document feed.
-pub fn schedule_tail_fix(job: crate::cuas::Job) -> bool {
-    let Some(wnd) = window() else {
-        return false;
-    };
-    QUEUE.with(|q| q.borrow_mut().push_back(Pending::TailFix(job)));
-    if !pump_queue(wnd) {
-        QUEUE.with(|q| q.borrow_mut().pop_back());
-        return false;
+/// R2-132 / E257: hẹn sửa đuôi câu — đi vòng `HOPS` lượt để app đã nhận xong kết quả composition
+/// (hoặc các `VK_BACK` của pha 1 ở nhánh `DirectReplace`) trước khi chạy; trả `Some(id)` để caller
+/// huỷ chính xác nếu bước đóng composition ngay sau đó thất bại.
+pub fn schedule_tail_fix_id(job: crate::cuas::Job) -> Option<u64> {
+    let wnd = window()?;
+    let id = TAIL_FIX_SEQ.with(|c| {
+        let next = c.get().wrapping_add(1).max(1);
+        c.set(next);
+        next
+    });
+    let pushed = QUEUE.with(|q| {
+        q.try_borrow_mut()
+            .map(|mut d| d.push_back(Pending::TailFix { id, job }))
+            .is_ok()
+    });
+    if !pushed {
+        return None;
     }
-    true
+    if !pump_queue(wnd) {
+        let _ = cancel_tail_fix(id);
+        return None;
+    }
+    Some(id)
+}
+
+/// R2-132: hẹn sửa đuôi câu ở app CUAS (gói bool tương thích cho caller không cần huỷ theo id).
+pub fn schedule_tail_fix(job: crate::cuas::Job) -> bool {
+    schedule_tail_fix_id(job).is_some()
+}
+
+/// E257: huỷ một việc `TailFix` đã hẹn (dùng khi `clear_and_end_composition` thất bại để không xoá nhầm
+/// ký tự của người dùng).
+pub fn cancel_tail_fix(id: u64) -> bool {
+    let mut removed = false;
+    let _ = QUEUE.with(|q| {
+        q.try_borrow_mut().map(|mut d| {
+            let before = d.len();
+            d.retain(|p| !matches!(p, Pending::TailFix { id: qid, .. } if *qid == id));
+            if d.len() != before {
+                removed = true;
+            }
+        })
+    });
+    let removed_waiting = WAITING.with(|w| {
+        w.try_borrow_mut().ok().is_some_and(|mut slot| {
+            if matches!(slot.as_ref(), Some((wid, _, _)) if *wid == id) {
+                slot.take();
+                true
+            } else {
+                false
+            }
+        })
+    });
+    if removed_waiting {
+        removed = true;
+        let wnd = WINDOW.with(Cell::get);
+        if wnd != 0 {
+            // SAFETY: timer trên cửa sổ message-only của chính thread này.
+            let _ = unsafe { KillTimer(Some(HWND(wnd as *mut _)), TIMER_MODIFIERS) };
+        }
+    }
+    removed
 }
 
 /// Huỷ cửa sổ của thread (TIP Deactivate). Phím còn chờ được trả luôn cho app;
@@ -860,7 +962,7 @@ fn deliver(p: &Pending) {
             }
         }
         // Việc sửa câu đi qua `run_or_wait` (chờ nhả phím bổ trợ), không qua đây.
-        Pending::TailFix(_) => {}
+        Pending::TailFix { .. } => {}
     }
 }
 
@@ -1041,10 +1143,10 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
         }
         if msg == WM_TIMER && wparam.0 == TIMER_MODIFIERS {
             let _ = KillTimer(Some(hwnd), TIMER_MODIFIERS);
-            if let Some((job, tries)) =
+            if let Some((id, job, tries)) =
                 WAITING.with(|w| w.try_borrow_mut().ok().and_then(|mut s| s.take()))
             {
-                run_or_wait(hwnd, job, tries);
+                run_or_wait(hwnd, id, job, tries);
             }
             return LRESULT(0);
         }
@@ -1058,7 +1160,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
         QUEUE_ARMED.set(false);
         let next = QUEUE.with(|q| q.try_borrow_mut().ok().and_then(|mut d| d.pop_front()));
         match next {
-            Some(Pending::TailFix(job)) => run_or_wait(hwnd, job, 0),
+            Some(Pending::TailFix { id, job }) => run_or_wait(hwnd, id, job, 0),
             Some(p) => deliver(&p),
             None => {}
         }
@@ -1066,7 +1168,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
             while let Some(p) =
                 QUEUE.with(|q| q.try_borrow_mut().ok().and_then(|mut d| d.pop_front()))
             {
-                if !matches!(p, Pending::TailFix(_)) {
+                if !matches!(p, Pending::TailFix { .. }) {
                     deliver(&p);
                 }
             }
