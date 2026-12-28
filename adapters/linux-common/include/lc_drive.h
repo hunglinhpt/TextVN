@@ -55,6 +55,9 @@ typedef struct lc_drive_ops {
     /* E122: dời caret sang trái `n` bước SAU phần đã chốt của sự kiện (Math template) — adapter gửi phím Left có
      * keycode thật (R2-166). */
     void (*caret_left)(void *ctx, uint32_t n);
+    /* MATH-4 (G8/G22): người dùng nhấn `Ctrl+Alt+V` (Smart Formula Paste) — adapter kiểm bảo mật clipboard,
+     * gọi `lc_drive_smart_paste` rồi commit chuỗi đã chuyển đổi. */
+    void (*math_smart_paste)(void *ctx);
 } lc_drive_ops;
 
 /* Id timer tự sửa Mode 2 của session (`textvn_session::assist::TIMER_AUTOFIX`; test_drive ghim). */
@@ -135,6 +138,13 @@ uint32_t lc_drive_reset(lc_drive *d, uint32_t reset_kind, uint64_t now_ms, const
  * (IME_SRESET_TOOLKIT_UNSEEN). Wayland: compositor chốt preedit thay ứng dụng khi reset (IME_SRESET_TOOLKIT). */
 uint32_t lc_toolkit_reset_kind(void);
 uint32_t lc_drive_timer(lc_drive *d, uint32_t id, uint64_t now_ms, const lc_drive_ops *ops);
+
+/* MATH-4 (G8): trả 1 nếu danh sách MIME clipboard chứa cờ trình quản lý mật khẩu (`x-kde-passwordManagerHint`). */
+int lc_clipboard_types_are_private(const char *types, size_t len);
+/* MATH-4 (G8/G22): đọc clipboard Linux (Wayland wl-paste / X11 xclip-xsel) có kiểm bảo mật trước khi đọc,
+ * chuyển đổi công thức qua `ime_session_smart_paste`, ghi kết quả UTF-8 + NUL vào `out_utf8` (cap byte).
+ * Trả 1 nếu có công thức cần commit (*out_len > 0), 0 nếu bỏ qua / riêng tư / không phải công thức. */
+int lc_drive_smart_paste(lc_drive *d, char *out_utf8, size_t cap, size_t *out_len);
 
 #ifdef __cplusplus
 }

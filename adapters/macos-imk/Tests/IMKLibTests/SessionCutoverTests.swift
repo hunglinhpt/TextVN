@@ -425,6 +425,22 @@ final class SessionCutoverTests: XCTestCase {
         let pickPal = drv.key(down: true, vk: 0x0D, ch: 0, mods: 0, nowMs: 220) ?? []
         XCTAssertTrue(pickPal.contains { $0.kind == UInt32(IME_SCMD_COMMIT) && !$0.text.isEmpty })
         XCTAssertTrue(pickPal.contains { $0.kind == UInt32(IME_SCMD_EMOJI_INLINE_HIDE) })
+
+        // MATH-4: cờ bảo mật pasteboard macOS (G8) + Ctrl+Alt+V phát IME_SCMD_MATH_SMART_PASTE + smartPaste ABI
+        XCTAssertTrue(TextVNInputController.pasteboardContainsConcealedType(["public.utf8-plain-text", "org.nspasteboard.ConcealedType"]))
+        XCTAssertTrue(TextVNInputController.pasteboardContainsConcealedType(["org.nspasteboard.TransientType"]))
+        XCTAssertFalse(TextVNInputController.pasteboardContainsConcealedType(["public.utf8-plain-text"]))
+
+        let spCfg = Data(#"{"config_version":1,"enabled":true,"math":{"enabled":true,"clipboard_smart_paste":true,"output_mode":"AutoByApp"}}"#.utf8)
+        let spDrv = try XCTUnwrap(SessionDriver(config: spCfg))
+        spDrv.setContext(viOn: true, secure: false, role: 0, caps: 0, engineHint: -1, appID: "com.microsoft.Word", strategyHint: -1, nonPreedit: false)
+        let spCmds = spDrv.key(down: true, vk: 0x56, ch: 0x76, mods: FFI.modCtrl | FFI.modAlt, nowMs: 300) ?? []
+        XCTAssertTrue(spCmds.contains { $0.kind == UInt32(IME_SCMD_EAT_KEY) })
+        XCTAssertTrue(spCmds.contains { $0.kind == UInt32(IME_SCMD_MATH_SMART_PASTE) })
+        let wordRes = try XCTUnwrap(spDrv.smartPaste("\\frac{a}{b}"))
+        XCTAssertEqual(wordRes.text, "a/b")
+        XCTAssertTrue(wordRes.mathml?.contains("<mfrac>") == true)
+        XCTAssertNil(spDrv.smartPaste("https://example.com/a/b"))
     }
 
     /// Controller tạo mặc định DO SESSION điều khiển và gõ ra y hệt session thuần trên corpus.

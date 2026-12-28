@@ -139,6 +139,7 @@ private:
     static void driveOpEmojiInlineShow(void *ctx, const char *items, size_t len, uint32_t sel);
     static void driveOpEmojiInlineHide(void *ctx);
     static void driveOpEmojiOpenBrowser(void *ctx); /* EMOJI-6f: dòng mở bảng đầy đủ ⇒ textvn-settings --emoji */
+    static void driveOpMathSmartPaste(void *ctx);   /* MATH-4: Ctrl+Alt+V Smart Formula Paste */
     static void driveOpTimerStart(void *ctx, uint32_t id, uint32_t ms);
     static void driveOpTimerCancel(void *ctx, uint32_t id);
     static void driveOpMode(void *ctx, int viOn);

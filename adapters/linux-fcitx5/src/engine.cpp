@@ -1035,6 +1035,20 @@ void TextVNEngine::driveOpEmojiOpenBrowser(void *) {
     }
 }
 
+/* MATH-4 (G8/G22): Ctrl+Alt+V Smart Formula Paste — kiểm bảo mật clipboard, chuyển đổi qua session rồi commit. */
+void TextVNEngine::driveOpMathSmartPaste(void *ctx) {
+    auto *st = static_cast<TextVNState *>(ctx);
+    if (!st || !st->ic) return;
+    try {
+        char buf[8192];
+        size_t len = 0;
+        if (lc_drive_smart_paste(&st->drive, buf, sizeof(buf), &len) && len > 0) {
+            sendCommit(st, std::string(buf, len));
+        }
+    } catch (...) {
+    }
+}
+
 void TextVNEngine::driveOpEmojiInlineHide(void *ctx) {
     auto *st = static_cast<TextVNState *>(ctx);
     if (!st) return;
@@ -1152,6 +1166,7 @@ bool TextVNEngine::driveEnsure(TextVNState *st) {
             st->driveOps.timer_cancel = &TextVNEngine::driveOpTimerCancel;
             st->driveOps.mode = &TextVNEngine::driveOpMode;
             st->driveOps.caret_left = &TextVNEngine::driveOpCaretLeft;
+            st->driveOps.math_smart_paste = &TextVNEngine::driveOpMathSmartPaste;
             st->driveVi = viEnabled_;
             (void)lc_drive_set_vi(&st->drive, viEnabled_ ? 1 : 0, nullptr);
             st->driveAssist = assistEnabled_;

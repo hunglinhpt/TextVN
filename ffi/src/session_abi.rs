@@ -119,6 +119,9 @@ pub const IME_SCMD_EMOJI_INLINE_HIDE: u32 = 18;
 /// EMOJI-6f: người dùng chọn dòng "Mở bảng emoji đầy đủ" của bảng `:` ⇒ adapter mở Bảng Emoji đầy đủ của OS
 /// (đi sau `DELETE_BEFORE` xoá `:query`; không có COMMIT).
 pub const IME_SCMD_EMOJI_OPEN_BROWSER: u32 = 19;
+/// MATH-4 (G8/G22): người dùng nhấn `Ctrl+Alt+V` (Smart Formula Paste) ⇒ adapter kiểm tra cờ bảo mật
+/// clipboard OS, đọc text clipboard, gọi `ime_session_smart_paste` rồi chèn kết quả phù hợp app đích.
+pub const IME_SCMD_MATH_SMART_PASTE: u32 = 20;
 
 #[repr(C)]
 #[derive(Debug, Clone, Copy)]
@@ -403,6 +406,7 @@ fn encode_filtered(
             }
             SessionCommand::EmojiInlineHide => rec.kind = IME_SCMD_EMOJI_INLINE_HIDE,
             SessionCommand::EmojiOpenBrowser => rec.kind = IME_SCMD_EMOJI_OPEN_BROWSER,
+            SessionCommand::MathSmartPaste => rec.kind = IME_SCMD_MATH_SMART_PASTE,
             SessionCommand::TimerStart { id, ms } => {
                 rec.kind = IME_SCMD_TIMER_START;
                 rec.arg0 = id.0;
@@ -997,6 +1001,103 @@ pub(crate) fn ime_session_poll_idle_impl(
     rc
 }
 
+/// Ghi chuỗi UTF-8 + NUL vào bộ đệm caller (hoặc trả `IME_ERR_BUFFER` nếu không đủ chỗ).
+unsafe fn write_utf8_cstr(src: &str, dst: *mut u8, cap: usize, out_len: *mut usize) -> i32 {
+    if !out_len.is_null() {
+        *out_len = 0;
+    }
+    if dst.is_null() || cap == 0 {
+        return IME_OK;
+    }
+    let bytes = src.as_bytes();
+    if bytes.len() + 1 > cap {
+        *dst = 0;
+        return IME_ERR_BUFFER;
+    }
+    std::ptr::copy_nonoverlapping(bytes.as_ptr(), dst, bytes.len());
+    *dst.add(bytes.len()) = 0;
+    if !out_len.is_null() {
+        *out_len = bytes.len();
+    }
+    IME_OK
+}
+
+/// MATH-4 (G22): chuyển đổi công thức từ clipboard theo app/mode hiện hành của session + Dream RSI.
+/// Trả `IME_OK` với `*out_text_len > 0` khi chuyển được, `*out_text_len == 0` khi clipboard không
+/// phải công thức / bị từ chối cứng / tắt / ô secure.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn ime_session_smart_paste_impl(
+    s: *mut ime_session,
+    clip_utf8: *const u8,
+    clip_len: usize,
+    out_text: *mut u8,
+    text_cap: usize,
+    out_text_len: *mut usize,
+    out_mathml: *mut u8,
+    mathml_cap: usize,
+    out_mathml_len: *mut usize,
+    out_html: *mut u8,
+    html_cap: usize,
+    out_html_len: *mut usize,
+) -> i32 {
+    if s.is_null() || out_text.is_null() || text_cap == 0 || out_text_len.is_null() {
+        return IME_ERR_INVALID_ARG;
+    }
+    if clip_len > 0 && clip_utf8.is_null() {
+        return IME_ERR_INVALID_ARG;
+    }
+    unsafe {
+        *out_text = 0;
+        *out_text_len = 0;
+        if !out_mathml.is_null() && mathml_cap > 0 {
+            *out_mathml = 0;
+        }
+        if !out_mathml_len.is_null() {
+            *out_mathml_len = 0;
+        }
+        if !out_html.is_null() && html_cap > 0 {
+            *out_html = 0;
+        }
+        if !out_html_len.is_null() {
+            *out_html_len = 0;
+        }
+    }
+    if clip_len == 0 {
+        return IME_OK;
+    }
+    let slice = unsafe { std::slice::from_raw_parts(clip_utf8, clip_len) };
+    let Ok(clip_str) = std::str::from_utf8(slice) else {
+        return IME_ERR_INVALID_ARG;
+    };
+    let s = unsafe { &mut *s };
+    let res = catch_unwind(AssertUnwindSafe(|| s.session.smart_paste_convert(clip_str)));
+    let Ok(converted) = res else {
+        return IME_ERR_INTERNAL;
+    };
+    let Some(payload) = converted else {
+        return IME_OK;
+    };
+    unsafe {
+        let rc_text = write_utf8_cstr(&payload.text, out_text, text_cap, out_text_len);
+        if rc_text != IME_OK {
+            return rc_text;
+        }
+        if let Some(ref mml) = payload.mathml {
+            let rc_mml = write_utf8_cstr(mml, out_mathml, mathml_cap, out_mathml_len);
+            if rc_mml != IME_OK {
+                return rc_mml;
+            }
+        }
+        if let Some(ref html) = payload.html {
+            let rc_html = write_utf8_cstr(html, out_html, html_cap, out_html_len);
+            if rc_html != IME_OK {
+                return rc_html;
+            }
+        }
+    }
+    IME_OK
+}
+
 /// Nạp lại cấu hình (SF-2+ dùng). Khung SF-1a chỉ kiểm UTF-8 hợp lệ.
 pub(crate) fn ime_session_reload_config_impl(
     s: *mut ime_session,
@@ -1296,6 +1397,109 @@ mod tests {
         ime_session_free(s1);
         ime_session_free(s2);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// MATH-4 (G8/G22): `ime_session_smart_paste` C ABI — Word trả đủ text + MathML + CF_HTML,
+    /// Typst trả cú pháp Typst, chuỗi từ chối cứng (URL) trả len=0, tham số NULL/UTF-8 sai/buffer nhỏ trả mã lỗi.
+    #[test]
+    fn math4_abi_smart_paste_pnb() {
+        let cfg = r#"{"config_version":1,"math":{"enabled":true,"clipboard_smart_paste":true,"output_mode":"AutoByApp"}}"#;
+        let (s, rc) = engine_session(IME_SCAP_PREEDIT, cfg);
+        assert_eq!(rc, IME_OK);
+        let app = "winword.exe";
+        assert_eq!(
+            ime_session_set_context(s, 1, 0, 0, 0, -1, app.as_ptr(), app.len(), -1, 0),
+            IME_OK
+        );
+
+        let clip = b"\\frac{a}{b}";
+        let mut tbuf = [0u8; 256];
+        let mut mbuf = [0u8; 1024];
+        let mut hbuf = [0u8; 2048];
+        let (mut tlen, mut mlen, mut hlen) = (0usize, 0usize, 0usize);
+        let rc = ime_session_smart_paste_impl(
+            s,
+            clip.as_ptr(),
+            clip.len(),
+            tbuf.as_mut_ptr(),
+            tbuf.len(),
+            &mut tlen,
+            mbuf.as_mut_ptr(),
+            mbuf.len(),
+            &mut mlen,
+            hbuf.as_mut_ptr(),
+            hbuf.len(),
+            &mut hlen,
+        );
+        assert_eq!(rc, IME_OK);
+        assert_eq!(std::str::from_utf8(&tbuf[..tlen]).unwrap(), "a/b");
+        assert!(std::str::from_utf8(&mbuf[..mlen])
+            .unwrap()
+            .contains("<mfrac>"));
+        assert!(std::str::from_utf8(&hbuf[..hlen])
+            .unwrap()
+            .contains("StartFragment:"));
+
+        // Hard reject URL -> IME_OK + tlen == 0
+        let url = b"https://example.com/a/b";
+        assert_eq!(
+            ime_session_smart_paste_impl(
+                s,
+                url.as_ptr(),
+                url.len(),
+                tbuf.as_mut_ptr(),
+                tbuf.len(),
+                &mut tlen,
+                std::ptr::null_mut(),
+                0,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                0,
+                std::ptr::null_mut(),
+            ),
+            IME_OK
+        );
+        assert_eq!(tlen, 0);
+
+        // Buffer quá nhỏ -> IME_ERR_BUFFER
+        let mut tiny = [0u8; 2];
+        assert_eq!(
+            ime_session_smart_paste_impl(
+                s,
+                clip.as_ptr(),
+                clip.len(),
+                tiny.as_mut_ptr(),
+                tiny.len(),
+                &mut tlen,
+                std::ptr::null_mut(),
+                0,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                0,
+                std::ptr::null_mut(),
+            ),
+            IME_ERR_BUFFER
+        );
+
+        // NULL handle -> IME_ERR_INVALID_ARG
+        assert_eq!(
+            ime_session_smart_paste_impl(
+                std::ptr::null_mut(),
+                clip.as_ptr(),
+                clip.len(),
+                tbuf.as_mut_ptr(),
+                tbuf.len(),
+                &mut tlen,
+                std::ptr::null_mut(),
+                0,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                0,
+                std::ptr::null_mut(),
+            ),
+            IME_ERR_INVALID_ARG
+        );
+        ime_session_free(s);
     }
 
     /// SF-16: `ime_session_set_context` — tắt tiếng Việt qua ngữ cảnh ⇒ không biến đổi Telex; bật lại ⇒

@@ -3,8 +3,6 @@
 
 pub mod classifier;
 pub mod serializer;
-
-#[cfg(windows)]
 pub mod windows;
 
 use std::sync::Mutex;

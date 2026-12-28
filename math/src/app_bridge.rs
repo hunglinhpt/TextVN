@@ -45,8 +45,11 @@ pub fn resolve_app(process_name: &str, window_class: &str, window_title: &str) -
     let class = window_class.to_ascii_lowercase();
     let title = window_title.to_ascii_lowercase();
 
-    // Office / MathType
+    // Office / MathType (Windows WINWORD, macOS com.microsoft.Word, Linux LibreOffice)
     if proc.contains("winword")
+        || proc.contains("com.microsoft.word")
+        || proc.contains("libreoffice")
+        || proc.contains("soffice")
         || proc.contains("mathtype")
         || class.contains("mtequation")
         || class.contains("mtewindow")
@@ -218,6 +221,14 @@ mod tests {
     fn resolve_word() {
         assert_eq!(
             resolve_app("WINWORD.EXE", "", ""),
+            AppCategory::OfficeEquation
+        );
+        assert_eq!(
+            resolve_app("com.microsoft.Word", "", ""),
+            AppCategory::OfficeEquation
+        );
+        assert_eq!(
+            resolve_app("soffice.bin", "", ""),
             AppCategory::OfficeEquation
         );
         assert_eq!(

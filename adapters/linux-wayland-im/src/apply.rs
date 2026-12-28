@@ -60,6 +60,9 @@ pub enum ImRequest {
     CaretLeft(u16),
     /// E173: mở Bảng Emoji đầy đủ (`SessionCommand::EmojiOpenBrowser` từ dòng cuối bảng `:`).
     EmojiOpenBrowser,
+    /// MATH-4 (G8/G22): Smart Formula Paste (`Ctrl+Alt+V`) — kiểm cờ bảo mật clipboard Wayland,
+    /// chuyển đổi qua `Session::smart_paste_convert` rồi commit.
+    MathSmartPaste,
 }
 
 /// Trạng thái áp lệnh của một ô nhập (focus).
@@ -210,6 +213,7 @@ impl Applier {
                 SessionCommand::ModeIndicator { vi_on } => out.push(ImRequest::Mode(*vi_on)),
                 SessionCommand::CaretLeft { n } if *n > 0 => out.push(ImRequest::CaretLeft(*n)),
                 SessionCommand::EmojiOpenBrowser => out.push(ImRequest::EmojiOpenBrowser),
+                SessionCommand::MathSmartPaste => out.push(ImRequest::MathSmartPaste),
                 // EatKey: không gửi gì (phím bị ăn). Ghost: input-method-v2 không có chữ mờ tại caret
                 // (`Caps::inline_ghost = false`). Bảng Trợ lý / emoji inline: chưa có lookup UI trên wlroots.
                 _ => {}

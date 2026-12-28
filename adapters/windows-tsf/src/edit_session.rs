@@ -2441,18 +2441,29 @@ impl DriveKeySession {
                     }
                 }
             }
-            drive.session.set_key_context(textvn_session::KeyContext {
-                secure: !allowed,
-                role: if terminal {
-                    textvn_ffi::IME_FIELD_TERMINAL
-                } else {
-                    textvn_ffi::IME_FIELD_BODY
-                },
-                caps: textvn_ffi::IME_CAP_PREEDIT | textvn_ffi::IME_CAP_SELECTION,
-                hint: -1,
-                app_id: String::new(),
-                imk_strategy: None,
-            });
+            let role = if terminal {
+                textvn_ffi::IME_FIELD_TERMINAL
+            } else {
+                textvn_ffi::IME_FIELD_BODY
+            };
+            let caps = textvn_ffi::IME_CAP_PREEDIT | textvn_ffi::IME_CAP_SELECTION;
+            match shared.thread.try_borrow() {
+                Ok(t) => {
+                    drive.session.set_key_context_ref(
+                        !allowed,
+                        role,
+                        caps,
+                        -1,
+                        t.field_context().app_id.as_str(),
+                        None,
+                    );
+                }
+                Err(_) => {
+                    drive
+                        .session
+                        .set_key_context_ref(!allowed, role, caps, -1, "", None);
+                }
+            }
             let mut cmds = std::mem::take(&mut drive.cmds);
             drive.session.event_into(
                 textvn_session::SessionEvent::KeyDown {
@@ -2847,9 +2858,41 @@ fn drive_side_effects(
             C::EmojiOpenBrowser => {
                 crate::ipc_client::send_command_async(textvn_ipc::Message::OpenEmojiPicker)
             }
+            // MATH-4 (G8/G22): Smart Formula Paste (`Ctrl+Alt+V`) — kiểm bảo mật clipboard, chuyển đổi
+            // qua session (AutoByApp / output_mode + Dream RSI), nạp MathML+CF_HTML cho Word/MathType
+            // hoặc chèn trực tiếp tại caret cho app LaTeX/Typst/Chat.
+            C::MathSmartPaste => drive_math_smart_paste(shared, ctx, ec),
             // SF-17b-2: báo khay (StyleUpdate, AssistReport…) — luồng riêng, không chặn phím.
             C::Ipc(msg) => crate::ipc_client::send_command_async(msg.clone()),
             _ => {}
+        }
+    }
+}
+
+#[cfg(windows)]
+fn drive_math_smart_paste(shared: &Rc<TsfShared>, ctx: &ITfContext, ec: u32) {
+    let Some(clip) = crate::smart_paste::read_clipboard_text_safe() else {
+        return;
+    };
+    let payload = match shared.drive.try_borrow_mut() {
+        Ok(mut d) => d.session.smart_paste_convert(&clip),
+        Err(_) => None,
+    };
+    let Some(payload) = payload else {
+        return;
+    };
+    // Chèn trực tiếp tại caret qua TSF (không ghi đè clipboard người dùng và không dựa vào WM_PASTE).
+    let chars: Vec<char> = payload.text.chars().collect();
+    let wide = to_wide_nul(&chars);
+    let body = &wide[..wide.len().saturating_sub(1)];
+    if body.is_empty() {
+        return;
+    }
+    // SAFETY: gọi trong edit session với `ec` hợp lệ; chèn kết quả ngay tại caret.
+    unsafe {
+        if let Some(sel) = selection_range(ctx, ec) {
+            let _ = sel.SetText(ec, 0, body);
+            set_caret_after(ctx, ec, &sel);
         }
     }
 }

@@ -719,6 +719,16 @@ static void drive_op_emoji_open_browser(void *ctx) {
     launch_settings_arg("--emoji");
 }
 
+/* MATH-4 (G8/G22): Ctrl+Alt+V Smart Formula Paste — kiểm bảo mật clipboard, chuyển đổi qua session rồi commit. */
+static void drive_op_math_smart_paste(void *ctx) {
+    TextVNIbusEngine *self = (TextVNIbusEngine *)ctx;
+    char buf[8192];
+    size_t len = 0;
+    if (lc_drive_smart_paste(&self->drive, buf, sizeof(buf), &len) && len > 0) {
+        send_commit_utf8(self, buf);
+    }
+}
+
 static void drive_op_emoji_inline_hide(void *ctx) {
     TextVNIbusEngine *self = (TextVNIbusEngine *)ctx;
     if (!self->emoji_inline_showing) return;
@@ -829,6 +839,7 @@ static const lc_drive_ops *drive_ops(TextVNIbusEngine *self) {
     ops.timer_cancel = drive_op_timer_cancel;
     ops.mode = drive_op_mode;
     ops.caret_left = drive_op_caret_left;
+    ops.math_smart_paste = drive_op_math_smart_paste;
     return &ops;
 }
 

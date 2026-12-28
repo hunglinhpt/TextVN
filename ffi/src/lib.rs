@@ -2476,6 +2476,39 @@ pub extern "C" fn ime_session_poll_idle(
     session_abi::ime_session_poll_idle_impl(s, budget_us, now_ms, out, pending)
 }
 
+/// MATH-4 (G22): chuyển đổi công thức từ clipboard theo app/mode hiện hành của session + Dream RSI.
+#[no_mangle]
+#[allow(clippy::too_many_arguments)]
+pub extern "C" fn ime_session_smart_paste(
+    s: *mut ime_session,
+    clip_utf8: *const u8,
+    clip_len: usize,
+    out_text: *mut u8,
+    text_cap: usize,
+    out_text_len: *mut usize,
+    out_mathml: *mut u8,
+    mathml_cap: usize,
+    out_mathml_len: *mut usize,
+    out_html: *mut u8,
+    html_cap: usize,
+    out_html_len: *mut usize,
+) -> i32 {
+    session_abi::ime_session_smart_paste_impl(
+        s,
+        clip_utf8,
+        clip_len,
+        out_text,
+        text_cap,
+        out_text_len,
+        out_mathml,
+        mathml_cap,
+        out_mathml_len,
+        out_html,
+        html_cap,
+        out_html_len,
+    )
+}
+
 // ---- SF-3 (P0-6 §5 compose): planner preedit/commit dùng chung — thân ở `compose_abi.rs`. ----
 
 #[no_mangle]

@@ -1344,18 +1344,65 @@ impl EngineHost {
         match_math_hotkey(&self.engine.options().math.hotkeys, vk_, mods)
     }
 
-    /// MATH-2 + MATH-3: xử lý tổ hợp phím tắt Math (`toggle_sticky`/`toggle_math`, `cycle_mode`,
-    /// `palette`) ngay trong session cho mọi nền tảng (Windows, macOS IMK, Linux IBus/Fcitx5/Wayland):
-    /// chốt từ đang soạn, cập nhật tuỳ chọn tại chỗ để hiệu lực tức thì (kể cả Linux không có tray),
-    /// đồng thời phát `SessionCommand::Ipc` để tray/menu bar lưu `config.v1.json` và đồng bộ.
+    /// MATH-4 (G22): chuyển đổi công thức clipboard theo app/mode hiện hành của session và ghi
+    /// Dream RSI (G19). Từ chối tuyệt đối khi ô secure (G8), khi Math hoặc Smart Paste đang tắt,
+    /// hoặc khi nội dung bị từ chối cứng (`is_hard_reject`).
+    pub fn smart_paste_convert(
+        &mut self,
+        clipboard_utf8: &str,
+    ) -> Option<textvn_math::clipboard::SmartPastePayload> {
+        let m = &self.engine.options().math;
+        if self.ctx.secure || !m.enabled || !m.clipboard_smart_paste {
+            return None;
+        }
+        let profile = match m.output_mode {
+            textvn_math::MathOutputMode::AutoByApp => {
+                textvn_math::app_bridge::AppProfile::new(&self.ctx.app_id, "", "")
+            }
+            textvn_math::MathOutputMode::Latex => textvn_math::app_bridge::AppProfile {
+                format: textvn_math::app_bridge::AppFormatKind::Latex,
+                ..textvn_math::app_bridge::AppProfile::default()
+            },
+            textvn_math::MathOutputMode::Typst => textvn_math::app_bridge::AppProfile {
+                format: textvn_math::app_bridge::AppFormatKind::Typst,
+                ..textvn_math::app_bridge::AppProfile::default()
+            },
+            textvn_math::MathOutputMode::Normal | textvn_math::MathOutputMode::UnicodeMath => {
+                textvn_math::app_bridge::AppProfile {
+                    format: textvn_math::app_bridge::AppFormatKind::Unicode,
+                    ..textvn_math::app_bridge::AppProfile::default()
+                }
+            }
+        };
+        let payload = textvn_math::clipboard::smart_convert(clipboard_utf8, &profile, true)?;
+        self.engine.math_palette_record_accept(&payload.text, 0);
+        Some(payload)
+    }
+
+    /// MATH-2 + MATH-3 + MATH-4: xử lý tổ hợp phím tắt Math (`toggle_sticky`/`toggle_math`,
+    /// `cycle_mode`, `palette`, `smart_paste`) ngay trong session cho mọi nền tảng (Windows, macOS
+    /// IMK, Linux IBus/Fcitx5/Wayland): chốt từ đang soạn, cập nhật tuỳ chọn tại chỗ để hiệu lực
+    /// tức thì (kể cả Linux không có tray), đồng thời phát `SessionCommand::Ipc` / `MathSmartPaste`.
     fn try_math_hotkey(&mut self, vk_: u32, mods: u32, out: &mut Commands) -> bool {
         use crate::SessionCommand as C;
         let action = match self.math_hotkey_action(vk_, mods) {
             Some("toggle_sticky" | "toggle_math") => 1u8,
             Some("cycle_mode") => 2u8,
             Some("palette") => 3u8,
+            Some("smart_paste") => 4u8,
             _ => return false,
         };
+        if action == 4 {
+            let m = &self.engine.options().math;
+            if !(m.enabled && m.clipboard_smart_paste) {
+                return false;
+            }
+            self.reset(false, out);
+            self.hide_assist(out);
+            out.push(C::MathSmartPaste);
+            out.push(C::EatKey);
+            return true;
+        }
         if action == 3 {
             let m = &self.engine.options().math;
             if !(m.enabled || m.palette_enabled) {
