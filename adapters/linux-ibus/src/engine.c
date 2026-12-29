@@ -1073,6 +1073,7 @@ static void engine_enable(IBusEngine *engine) {
 static void engine_focus_in(IBusEngine *engine) {
     TextVNIbusEngine *self = (TextVNIbusEngine *)engine;
     self->unfocused = FALSE;
+    lc_key_gate_note_focus(&self->gate, (self->gate_outs % 2u == 0) ? 1 : 0, drive_now_ms()); /* E264 */
     lc_config_sync(self->inst, &self->config, NULL);
     sync_state(self);
     consume_global_ipc();
@@ -1102,6 +1103,7 @@ static void engine_focus_out(IBusEngine *engine) {
     /* E246: phím đang giữ chờ con trỏ trở lại, Chrome bỏ rồi trả focus ngay sau khi gửi tin. */
     self->unfocused = TRUE;
     self->gate_outs++;
+    lc_key_gate_note_focus(&self->gate, 0, drive_now_ms()); /* E264 */
     if (self->drive.session) {
         /* SF-15: daemon tự chốt preedit (PREEDIT_COMMIT) ⇒ bỏ lệnh commit của session ở đây. */
         self->drive_drop_commit = TRUE;
@@ -1144,14 +1146,15 @@ static void engine_disable(IBusEngine *engine) {
 
 static void engine_set_content_type(IBusEngine *engine, guint purpose, guint hints) {
     TextVNIbusEngine *self = (TextVNIbusEngine *)engine;
-    gboolean secure = purpose == IBUS_INPUT_PURPOSE_PASSWORD || purpose == IBUS_INPUT_PURPOSE_PIN;
+    const gboolean secure = purpose == IBUS_INPUT_PURPOSE_PASSWORD || purpose == IBUS_INPUT_PURPOSE_PIN;
+    /* IBUS_INPUT_PURPOSE_TERMINAL (= GTK_INPUT_PURPOSE_TERMINAL) — header cũ chưa có tên. */
+    const gboolean terminal = purpose == 10;
+    const gboolean changed = (secure != self->secure) || (terminal != self->terminal);
     if (secure && !self->secure) {
         hide_preview(self);
         clear_assist_ui(self);
     }
     self->secure = secure;
-    /* IBUS_INPUT_PURPOSE_TERMINAL (= GTK_INPUT_PURPOSE_TERMINAL) — header cũ chưa có tên. */
-    gboolean terminal = purpose == 10;
     if (terminal != self->terminal) {
         self->terminal = terminal;
         if (terminal) {
@@ -1160,7 +1163,9 @@ static void engine_set_content_type(IBusEngine *engine, guint purpose, guint hin
             hide_preview(self);
         }
     }
-    drive_focus(self); /* SF-15: ô secure/terminal mới ⇒ ngữ cảnh session */
+    if (changed) {
+        drive_focus(self); /* E264: chỉ đổi ngữ cảnh session khi secure/terminal thực sự đổi */
+    }
     IBUS_ENGINE_CLASS(textvn_ibus_engine_parent_class)->set_content_type(engine, purpose, hints);
 }
 
@@ -1252,6 +1257,9 @@ static gboolean process_key_now(TextVNIbusEngine *self, guint keyval, guint keyc
     gboolean driven = drive_process_key(self, keyval, keycode, state);
     edits_end(self);
     if (!driven && (state & IBUS_RELEASE_MASK) == 0 && textvn_ibus_modifier_kind(keyval) == LC_MOD_NONE) {
+        /* E264: đặt lại mốc chẵn/lẻ focus-out ngay khi forward Enter/Space, không đợi tới phím đầu bị giữ
+         * (tránh đảo chẵn/lẻ nếu blur() đồng bộ chạy trước khi phím sau tới cửa). */
+        if (self->gate.count == 0) self->gate_outs = 0;
         lc_key_gate_forwarded(&self->gate, keyval, drive_now_ms());
     }
     return driven;
@@ -1332,7 +1340,6 @@ static gboolean engine_process_key_event(IBusEngine *engine, guint keyval, guint
     if ((state & IBUS_RELEASE_MASK) == 0 && textvn_ibus_modifier_kind(keyval) == LC_MOD_NONE &&
         lc_key_gate_should_hold(&self->gate, gate_opens_word(self, keyval, state), drive_now_ms())) {
         const lc_gate_key k = {keyval, keycode, state};
-        if (self->gate.count == 0) self->gate_outs = 0;
         if (lc_key_gate_push(&self->gate, k)) {
             gate_arm(self);
             return TRUE;

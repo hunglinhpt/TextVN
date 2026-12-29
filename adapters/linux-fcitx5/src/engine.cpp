@@ -704,6 +704,7 @@ void TextVNEngine::activate(const fcitx::InputMethodEntry &, fcitx::InputContext
         auto *ic = event.inputContext();
         auto *st = state(ic);
         if (!st) return;
+        lc_key_gate_note_focus(&st->gate, 1, driveNowMs()); /* E264 */
         lc_config_sync(st->inst, &st->config, nullptr);
         syncState(st);
         consumeGlobalIpc();
@@ -746,6 +747,7 @@ void TextVNEngine::deactivate(const fcitx::InputMethodEntry &, fcitx::InputConte
         auto *st = state(event.inputContext());
         const bool focusOut = event.type() == fcitx::EventType::InputContextFocusOut;
         if (st) {
+            if (focusOut) lc_key_gate_note_focus(&st->gate, 0, driveNowMs()); /* E264 */
             /* E253: đổi bộ gõ (`!focusOut`) ⇒ dừng timer và giao hết phím đang giữ vào ô cũ TRƯỚC
              * `lc_drive_reset` để không mất chữ (B2); ô mật khẩu hoặc mất ô nhận thì xoá hẳn.
              * `focusOut` thường giữ hàng đợi để chờ ô chat trả con trỏ (E246). */

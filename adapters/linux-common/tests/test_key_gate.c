@@ -114,11 +114,79 @@ static void e253_fire_and_deactivate_actions(void) {
     assert(lc_key_gate_deactivate_action(&g, 0, 0, 1) == LC_GATE_DROP);
 }
 
+/* E264 (#530) P/N/B: nhịp lắng hậu-focus khi ô chat refocus trễ (Firefox đứng hình lúc Enter). */
+static void e264_focus_settle_after_refocus_pnb(void) {
+    lc_key_gate g;
+    lc_key_gate_clear(&g);
+
+    /* P1 (máy chậm): blur lúc +50 ms, focus quay lại lúc +95 ms (sau mốc 80 ms) ⇒ phải chờ thêm đủ 30 ms lắng (+125 ms). */
+    lc_key_gate_forwarded(&g, ENTER, 1000);
+    assert(lc_key_gate_push(&g, key('d')));
+    lc_key_gate_note_focus(&g, 0, 1050);
+    assert(lc_key_gate_wait_ms(&g, 0, 1080) == 10);
+    lc_key_gate_note_focus(&g, 1, 1095);
+    assert(lc_key_gate_wait_ms(&g, 1, 1100) == 25);
+    assert(lc_key_gate_fire_action(&g, 1, 0, 1100) == LC_GATE_WAIT);
+    assert(lc_key_gate_wait_ms(&g, 1, 1124) == 1);
+    assert(lc_key_gate_wait_ms(&g, 1, 1125) == 0);
+    assert(lc_key_gate_fire_action(&g, 1, 0, 1125) == LC_GATE_DRAIN);
+
+    /* P2 (blur xảy ra TRƯỚC khi phím 'd' tới trong cửa sổ 40 ms): mốc mất focus vẫn được nhớ. */
+    lc_key_gate_clear(&g);
+    lc_key_gate_forwarded(&g, ENTER, 2000);
+    lc_key_gate_note_focus(&g, 0, 2005);
+    assert(lc_key_gate_should_hold(&g, 1, 2015));
+    assert(lc_key_gate_push(&g, key('d')));
+    lc_key_gate_note_focus(&g, 1, 2090);
+    assert(lc_key_gate_wait_ms(&g, 1, 2090) == 30);
+    assert(lc_key_gate_wait_ms(&g, 1, 2120) == 0);
+
+    /* N1 (máy nhanh, refocus sớm +35 ms): tới mốc 80 ms đã lắng 45 ms ≥ 30 ms ⇒ giao ngay ở 80 ms, không thêm trễ. */
+    lc_key_gate_clear(&g);
+    lc_key_gate_forwarded(&g, ENTER, 3000);
+    assert(lc_key_gate_push(&g, key('d')));
+    lc_key_gate_note_focus(&g, 0, 3005);
+    lc_key_gate_note_focus(&g, 1, 3035);
+    assert(lc_key_gate_wait_ms(&g, 1, 3080) == 0);
+    assert(lc_key_gate_fire_action(&g, 1, 0, 3080) == LC_GATE_DRAIN);
+
+    /* N2 (không blur): không thêm nhịp lắng; giao ngay ở 80 ms. */
+    lc_key_gate_clear(&g);
+    lc_key_gate_forwarded(&g, ENTER, 4000);
+    assert(lc_key_gate_push(&g, key('d')));
+    lc_key_gate_note_focus(&g, 1, 4075);
+    assert(lc_key_gate_wait_ms(&g, 1, 4080) == 0);
+
+    /* B1 (focus quay lại sát trần 300 ms): bị kẹp tại 300 ms, rồi DRAIN (không vượt trần, không mất phím). */
+    lc_key_gate_clear(&g);
+    lc_key_gate_forwarded(&g, ENTER, 5000);
+    assert(lc_key_gate_push(&g, key('d')));
+    lc_key_gate_note_focus(&g, 0, 5050);
+    lc_key_gate_note_focus(&g, 1, 5285);
+    assert(lc_key_gate_wait_ms(&g, 1, 5285) == 15);
+    assert(lc_key_gate_wait_ms(&g, 1, 5300) == 0);
+    assert(lc_key_gate_fire_action(&g, 1, 0, 5300) == LC_GATE_DRAIN);
+
+    /* B2 (blur lần hai trước khi hết lắng + NULL an toàn + đồng hồ lùi): làm mới mốc lắng. */
+    lc_key_gate_clear(&g);
+    lc_key_gate_forwarded(&g, ENTER, 6000);
+    assert(lc_key_gate_push(&g, key('d')));
+    lc_key_gate_note_focus(&g, 0, 6050);
+    lc_key_gate_note_focus(&g, 1, 6090);
+    lc_key_gate_note_focus(&g, 0, 6100);
+    lc_key_gate_note_focus(&g, 1, 6110);
+    assert(lc_key_gate_wait_ms(&g, 1, 6105) == 30); /* đồng hồ lùi */
+    assert(lc_key_gate_wait_ms(&g, 1, 6139) == 1);
+    assert(lc_key_gate_wait_ms(&g, 1, 6140) == 0);
+    lc_key_gate_note_focus(NULL, 1, 6140);
+}
+
 int main(void) {
     holds_and_keeps_order();
     leaves_normal_typing_alone();
     boundaries();
     e253_fire_and_deactivate_actions();
+    e264_focus_settle_after_refocus_pnb();
     puts("test_key_gate: OK");
     return 0;
 }
