@@ -29,9 +29,12 @@ typedef struct lc_gate_key {
 } lc_gate_key;
 
 typedef struct lc_key_gate {
-    uint64_t    forwarded_ms; /* lúc trả phím gần nhất cho ứng dụng */
-    int         forwarded;    /* đã từng trả phím nào chưa */
-    int         enter;        /* phím đó là Enter */
+    uint64_t    forwarded_ms;    /* lúc trả phím gần nhất cho ứng dụng */
+    int         forwarded;       /* đã từng trả phím nào chưa */
+    int         enter;           /* phím đó là Enter */
+    int         saw_unfocused;   /* E264: đã mất focus (hoặc vào ngữ cảnh giả) sau lần forward gần nhất */
+    int         focus_settled;   /* E264: đã ghi mốc focus_return_ms khi con trỏ quay lại ô thật */
+    uint64_t    focus_return_ms; /* E264: mốc con trỏ quay lại ô thật sau khi mất focus */
     uint32_t    head;
     uint32_t    count;
     lc_gate_key keys[LC_KEY_GATE_MAX];
@@ -40,6 +43,10 @@ typedef struct lc_key_gate {
 void lc_key_gate_clear(lc_key_gate *g);
 /* Vừa trả một phím nhấn (không phải phím bổ trợ) cho ứng dụng. `sym` = keysym X11. */
 void lc_key_gate_forwarded(lc_key_gate *g, uint32_t sym, uint64_t now_ms);
+/* E264: báo thay đổi trạng thái focus thật (0 = mất focus / ngữ cảnh giả, 1 = quay lại ô thật).
+ * Khi quay lại sau khi mất focus, cửa giữ thêm nhịp lắng ngắn để Firefox/GTK hoàn tất Reset() hậu-focus
+ * trước khi mở preedit đầu từ (vẫn tôn trọng trần HOLD_MAX_MS). */
+void lc_key_gate_note_focus(lc_key_gate *g, int focused, uint64_t now_ms);
 /* 1 = phải giữ phím nhấn này. `opens_word` = phím sẽ mở một từ đang soạn (chữ, đang bật tiếng Việt, không Ctrl/Alt/Super). */
 int lc_key_gate_should_hold(const lc_key_gate *g, int opens_word, uint64_t now_ms);
 /* Trả 0 khi đầy. */

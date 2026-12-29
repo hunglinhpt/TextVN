@@ -11,8 +11,9 @@
 #define ENTER_HOLD_MS  80u  /* hygiene-session: os (nhịp gửi lại phím của module GTK) */
 #define KEY_START_MS   15u  /* hygiene-session: os (nhịp gửi lại phím của module GTK) */
 #define KEY_HOLD_MS    40u  /* hygiene-session: os (nhịp gửi lại phím của module GTK) */
-#define HOLD_MAX_MS    300u /* hygiene-session: os (nhịp trang chat bỏ rồi trả con trỏ) */
-#define FOCUS_POLL_MS  10u  /* hygiene-session: os (nhịp trang chat bỏ rồi trả con trỏ) */
+#define HOLD_MAX_MS     300u /* hygiene-session: os (nhịp trang chat bỏ rồi trả con trỏ) */
+#define FOCUS_POLL_MS   10u  /* hygiene-session: os (nhịp trang chat bỏ rồi trả con trỏ) */
+#define FOCUS_SETTLE_MS 30u  /* hygiene-session: os (nhịp lắng hậu-focus của Firefox/GTK trước khi gửi preedit — E264) */
 
 #define SYM_RETURN   0xff0du
 #define SYM_KP_ENTER 0xff8du
@@ -30,6 +31,20 @@ void lc_key_gate_forwarded(lc_key_gate *g, uint32_t sym, uint64_t now_ms) {
     g->forwarded = 1;
     g->forwarded_ms = now_ms;
     g->enter = sym == SYM_RETURN || sym == SYM_KP_ENTER;
+    g->saw_unfocused = 0;
+    g->focus_settled = 0;
+    g->focus_return_ms = 0;
+}
+
+void lc_key_gate_note_focus(lc_key_gate *g, int focused, uint64_t now_ms) {
+    if (!g) return;
+    if (!focused) {
+        g->saw_unfocused = 1;
+        g->focus_settled = 0;
+    } else if (g->saw_unfocused && !g->focus_settled) {
+        g->focus_settled = 1;
+        g->focus_return_ms = now_ms;
+    }
 }
 
 int lc_key_gate_should_hold(const lc_key_gate *g, int opens_word, uint64_t now_ms) {
@@ -51,8 +66,21 @@ uint32_t lc_key_gate_wait_ms(const lc_key_gate *g, int focused, uint64_t now_ms)
     const uint64_t passed = since(g, now_ms);
     const uint32_t hold = g->enter ? ENTER_HOLD_MS : KEY_HOLD_MS;
     if (passed < hold) return (uint32_t)(hold - passed);
-    if (focused || passed >= HOLD_MAX_MS) return 0;
-    return FOCUS_POLL_MS;
+    if (passed >= HOLD_MAX_MS) return 0;
+    if (!focused) return FOCUS_POLL_MS;
+    if (g->saw_unfocused) {
+        /* E264: sau khi ô chat bỏ rồi trả con trỏ (refocus), chờ thêm nhịp lắng để Firefox/GTK xong
+         * Reset()/SetContentType() hậu-focus trước khi mở preedit đầu từ; không vượt trần HOLD_MAX_MS. */
+        const uint64_t settled = (g->focus_settled && now_ms > g->focus_return_ms)
+                                     ? (now_ms - g->focus_return_ms)
+                                     : 0;
+        if (settled < FOCUS_SETTLE_MS) {
+            const uint64_t need = FOCUS_SETTLE_MS - settled;
+            const uint64_t cap = HOLD_MAX_MS - passed;
+            return (uint32_t)(need < cap ? need : cap);
+        }
+    }
+    return 0;
 }
 
 int lc_key_gate_pop(lc_key_gate *g, lc_gate_key *out) {
