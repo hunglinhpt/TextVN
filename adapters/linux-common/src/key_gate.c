@@ -14,7 +14,7 @@
 #define HOLD_MAX_MS      300u /* hygiene-session: os (nhịp trang chat bỏ rồi trả con trỏ) */
 #define FOCUS_POLL_MS    10u  /* hygiene-session: os (nhịp trang chat bỏ rồi trả con trỏ) */
 #define FOCUS_SETTLE_MS  30u  /* hygiene-session: os (nhịp lắng hậu-focus của Firefox/GTK trước khi gửi preedit — E264) */
-#define ENTER_ACK_MAX_MS 220u /* hygiene-session: os (trần chờ xác nhận Enter từ Firefox/GTK trước khi xả — E264 #530) */
+#define ENTER_ACK_MAX_MS 180u /* hygiene-session: os (trần chờ xác nhận Enter từ Firefox/GTK — lớn hơn +133 ms và nhỏ hơn RESET_AFTER_ENTER_MS 250 ms — E264 #530) */
 
 #define SYM_RETURN   0xff0du
 #define SYM_KP_ENTER 0xff8du

@@ -218,14 +218,14 @@ static void e264_waits_for_enter_ack_before_focus_out_pnb(void) {
     assert(lc_key_gate_push(&g, key('a')));
     assert(lc_key_gate_wait_ms(&g, 1, 3040) == 0);
 
-    /* B1 (ứng dụng có surrounding nhưng không bao giờ đổi text sau Enter): dừng chờ ack ở 220 ms rồi DRAIN, không mất phím. */
+    /* B1 (ứng dụng có surrounding nhưng không bao giờ đổi text sau Enter): dừng chờ ack ở 180 ms rồi DRAIN, không mất phím. */
     lc_key_gate_clear(&g);
     lc_key_gate_forwarded(&g, ENTER, 4000);
     lc_key_gate_expect_enter_ack(&g);
     assert(lc_key_gate_push(&g, key('d')));
-    assert(lc_key_gate_wait_ms(&g, 1, 4219) == 10);
-    assert(lc_key_gate_wait_ms(&g, 1, 4220) == 0);
-    assert(lc_key_gate_fire_action(&g, 1, 0, 4220) == LC_GATE_DRAIN);
+    assert(lc_key_gate_wait_ms(&g, 1, 4179) == 10);
+    assert(lc_key_gate_wait_ms(&g, 1, 4180) == 0);
+    assert(lc_key_gate_fire_action(&g, 1, 0, 4180) == LC_GATE_DRAIN);
     lc_key_gate_expect_enter_ack(NULL);
     lc_key_gate_note_enter_ack(NULL);
 }

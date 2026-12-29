@@ -1479,6 +1479,9 @@ void TextVNEngine::gateDrain(TextVNState *st, bool all) {
 }
 
 void TextVNEngine::gateFire(TextVNState *st) {
+    /* E264 (#530): Fcitx5 cập nhật ic->surroundingText() bất đồng bộ mà không gọi keyEvent khi đang
+     * giữ phím ⇒ đồng bộ trước mỗi nhịp poll để nhận ngay ack Enter (ô trống/`\n`) như IBus. */
+    driveSyncSurrounding(st);
     const int focused = st->ic->hasFocus() ? 1 : 0;
     const int secure =
         st->ic->capabilityFlags().testAny(fcitx::CapabilityFlag::PasswordOrSensitive) ? 1 : 0;
