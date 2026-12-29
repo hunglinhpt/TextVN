@@ -21,6 +21,28 @@ releases 0.2.96 and older keep their original technical format.*
 
 ## [Unreleased]
 
+## [0.2.131] — 2026-12-29
+
+Trên Linux (IBus và Fcitx5): sửa lỗi khi Firefox đứng hình đúng lúc nhấn `Enter` ở ô chat tự bỏ rồi trả con trỏ khiến chữ đầu tin sau bị chốt sớm (ví dụ `Đi học` thành `Ddi học`). Windows và macOS không đổi hành vi so với 0.2.130.
+
+### Sửa lỗi
+
+- Linux (IBus, Fcitx5): thêm nhịp lắng ngắn sau khi ô chat nhận lại con trỏ để Firefox hoàn tất việc đặt lại ngữ cảnh nhập trước khi mở chữ đầu tin sau, giúp gõ `Đi học` ngay sau `Enter` lúc trình duyệt chậm không còn bị chốt sớm thành `Ddi học`. (E264, #530, #537)
+- Linux (IBus): sửa lỗi đếm chẵn/lẻ sự kiện rời con trỏ khi trang bỏ con trỏ ngay trong phím `Enter` trước lúc chữ kế tiếp tới, và bỏ lần báo đổi ngữ cảnh thừa khi loại ô nhập không thay đổi. (E264, #530, #537)
+
+Chất lượng: tiết kiệm 12,5 % số phím, 40,1 % chữ mờ đúng, Trợ lý phát hiện 98,0 % lỗi mẫu và 0 báo nhầm, 411 mã lỗi có kiểm hồi quy (nợ 0) — không chỉ số nào tụt.
+
+**English**
+
+Fixes a Linux issue (IBus and Fcitx5) where Firefox stalling right on `Enter` in a chat box that blurs and refocuses could commit the first letter of the next message early (turning `Đi học` into `Ddi học`). Windows and macOS behaviour is unchanged from 0.2.130.
+
+### Fixed
+
+- Linux (IBus, Fcitx5): added a brief post-focus settle window after a chat input regains focus so Firefox finishes its asynchronous input-context reset before opening the next word, preventing `Đi học` typed right after `Enter` from prematurely committing as `Ddi học`. (E264, #530, #537)
+- Linux (IBus): fixed focus-out parity when a page blurs synchronously during `Enter` before the next key arrives, and stopped firing redundant focus resets on unchanged `SetContentType` notifications. (E264, #530, #537)
+
+Quality: 12.5% keystrokes saved, 40.1% ghost-text precision, Assistant 98.0% recall with 0 false positives, 411 regression codes (0 debt) — no metric regressed.
+
 ## [0.2.130] — 2026-12-28
 
 Hoàn thiện bộ công cụ gõ Toán & Khoa học trên cả Windows, macOS và Linux: thêm Bảng ký hiệu toán nhanh (`Ctrl + Alt + Space`), Dán công thức thông minh (`Ctrl + Alt + V`), và thống nhất phím bật/tắt (`Ctrl + Shift + M`) cùng đổi kiểu xuất (`Ctrl + Alt + M`). Trên Windows: sửa lỗi gõ hàng phím số dưới bố cục `vi-VN`, gõ `=15000000bc` rồi nhấn `Tab` ra `Mười lăm triệu đồng chẵn`, bôi đen chữ lỗi font rồi nhấn `Ctrl + Shift + F9` hoạt động trên Notepad, Edge và Chrome, tổ hợp `Ctrl + Shift + <phím>` ngoài ô nhập không còn vô tình chuyển Việt/Anh, và chữ gõ ngay sau `Enter` khi trình duyệt chậm giữ đúng thứ tự. Trên Linux Fcitx5: đổi bộ gõ ngay sau `Enter` giữ lại chữ vừa gõ.
@@ -6081,7 +6103,8 @@ git tag -a v0.1.0 -m "Release 0.1.0"
 git push origin v0.1.0
 ```
 
-[Unreleased]: https://github.com/hunglinhpt/TextVN/compare/v0.2.130...HEAD
+[Unreleased]: https://github.com/hunglinhpt/TextVN/compare/v0.2.131...HEAD
+[0.2.131]: https://github.com/hunglinhpt/TextVN/compare/v0.2.130...v0.2.131
 [0.2.130]: https://github.com/hunglinhpt/TextVN/compare/v0.2.129...v0.2.130
 [0.2.129]: https://github.com/hunglinhpt/TextVN/compare/v0.2.128...v0.2.129
 [0.2.128]: https://github.com/hunglinhpt/TextVN/compare/v0.2.127...v0.2.128

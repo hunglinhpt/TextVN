@@ -303,11 +303,11 @@ TextVN đang ở giai đoạn phát hành thử (0.x). Mọi tệp tải về đ
 
 | Phiên bản | Có gì mới |
 |---|---|
+| [0.2.131](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.131) | Linux: khi Firefox đang chậm đúng lúc nhấn `Enter` trong ô chat tự bỏ rồi trả con trỏ, chữ đầu tin sau không còn bị chốt sớm (ví dụ gõ `Đi học` không còn ra `Ddi học`). Áp dụng cho cả IBus và Fcitx5. Windows và macOS không đổi so với 0.2.130. |
 | [0.2.130](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.130) | Hoàn thiện Toán & Khoa học trên cả 3 hệ điều hành (Bảng ký hiệu nhanh `Ctrl + Alt + Space`, Dán công thức thông minh `Ctrl + Alt + V`, phím tắt `Ctrl + Shift + M` / `Ctrl + Alt + M`). Windows: sửa hàng phím số dưới `vi-VN`, `=15000000bc` + `Tab`, `Ctrl + Shift + F9` sửa chữ lỗi font trên Notepad/Edge/Chrome, không vô tình đổi Việt/Anh khi nhấn `Ctrl + Shift + <phím>` ngoài ô nhập, và giữ đúng thứ tự chữ sau `Enter` lúc trình duyệt chậm. Linux Fcitx5 giữ chữ vừa gõ khi đổi bộ gõ sau `Enter`. |
 | [0.2.129](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.129) | Gõ tiếng Anh lẫn tiếng Việt đỡ sai hơn: `microsoft store` hiện đúng ngay lúc đang gõ, xoá lùi rồi gõ lại vẫn đúng. Chữ mờ gợi ý trên Windows không còn chớp liên tục. Tính năng tự học không còn làm sai dấu từ đang gõ dở. Trợ lý nhận ra tên riêng viết thường và viết hoa. Áp dụng cho Windows, macOS và Linux. |
 | [0.2.128](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.128) | Linux: trình duyệt Chrome, Edge, Firefox đang chậm mà gõ tiếp ngay sau Enter thì chữ của tin sau không còn dính vào tin trước, và dấu cách không còn bị mất. Áp dụng cho cả IBus và Fcitx5. Windows và macOS không đổi so với 0.2.127. |
 | [0.2.127](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.127) | Cài bản mới là bản TextVN cũ được tự gỡ, kể cả khi bản cũ được cài theo cách khác (Microsoft Store, bộ cài, bản giải nén, tarball, gói Linux). Kiểu gõ, tuỳ chọn, gõ tắt, macro và dữ liệu đã học được giữ nguyên. Áp dụng cho Windows, macOS và Linux. |
-| [0.2.126](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.126) | Linux: Firefox đang chậm thì chữ đầu của từ kế không còn bị mất, ví dụ gõ `Đi học` không còn ra `Đi ọc` (Firefox qua IBus, phiên X11). Windows: trong ứng dụng dựng bằng Qt, gõ tiếp ngay sau Enter thì chữ không còn dính vào tin trước. |
 | [Các bản cũ hơn](CHANGELOG.md) | Xem toàn bộ thay đổi |
 
 ---
@@ -632,11 +632,11 @@ TextVN is still in its trial phase (0.x). Every download has a GPG signature you
 
 | Version | What's new |
 |---|---|
+| [0.2.131](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.131) | Linux: when Firefox stalls right on `Enter` in a chat box that blurs and refocuses, the first letter of the next message is no longer committed early (`Đi học` no longer turns into `Ddi học`). Applies to both IBus and Fcitx5. Windows and macOS are unchanged from 0.2.130. |
 | [0.2.130](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.130) | Full Math & Science toolkit across all three OSes (Quick Math Symbol Palette `Ctrl + Alt + Space`, Smart Formula Paste `Ctrl + Alt + V`, unified `Ctrl + Shift + M` / `Ctrl + Alt + M`). Windows: fixes number keys under `vi-VN`, `=15000000bc` + `Tab`, `Ctrl + Shift + F9` selection transcoding on Notepad/Edge/Chrome, `Ctrl + Shift + <key>` outside text fields no longer toggling VI/EN, and fast typing after `Enter` in slow browsers. Linux Fcitx5 preserves pending letters when switching input methods after `Enter`. |
 | [0.2.129](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.129) | Mixing English into Vietnamese goes wrong less often: `microsoft store` reads correctly while you type it, and still does after Backspace. The grey suggestion text on Windows no longer flickers. Learning new words no longer breaks the word being typed. The Assistant recognises proper names in lower case and capitalises them. Applies to Windows, macOS and Linux. |
 | [0.2.128](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.128) | Linux: when Chrome, Edge or Firefox is running slowly and you keep typing right after Enter, the next message no longer joins the previous one, and spaces are no longer lost. Applies to both IBus and Fcitx5. Windows and macOS are unchanged from 0.2.127. |
 | [0.2.127](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.127) | Installing a new version now removes the old TextVN for you, even when the old one was installed another way (Microsoft Store, installer, portable copy, tarball, Linux package). Your typing method, options, text shortcuts, macros and learned data are kept. Applies to Windows, macOS and Linux. |
-| [0.2.126](https://github.com/hunglinhpt/TextVN/releases/tag/v0.2.126) | Linux: when Firefox is running slowly, the first letter of the next word is no longer lost; `Đi học` no longer turns into `Đi ọc` (Firefox with IBus, X11 session). Windows: in apps built with Qt, text typed right after Enter no longer joins the previous message. |
 | [Older releases](CHANGELOG.md) | See every change |
 
 ---

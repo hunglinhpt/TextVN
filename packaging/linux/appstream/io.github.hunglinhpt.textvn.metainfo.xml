@@ -33,6 +33,11 @@
   </provides>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.2.131" date="2026-12-29">
+      <description>
+        <p>Linux (IBus and Fcitx5): when Firefox stalls on Enter in a chat box that blurs and refocuses, the first letter of the next message is no longer committed early (fixes #530 / E264).</p>
+      </description>
+    </release>
     <release version="0.2.130" date="2026-12-28">
       <description>
         <p>Full Math &amp; Science support across Windows, macOS and Linux: Quick Math Symbol Palette (Ctrl+Alt+Space), Smart Formula Paste (Ctrl+Alt+V), and consistent Ctrl+Shift+M / Ctrl+Alt+M shortcuts. Windows fixes for number keys under vi-VN, =15000000bc + Tab, Ctrl+Shift+F9 selection transcoding, and fast typing after Enter. Linux Fcitx5 keeps pending keystrokes when switching input methods.</p>

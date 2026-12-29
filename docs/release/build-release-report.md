@@ -13,6 +13,15 @@
 
 > **R2-163 (2026-11-22, vòng audit CI parity):** `ci-macos.yml` có path filter nhưng thiếu `math/**` — trong khi `textvn-math` là dependency của `textvn-core` và được compile vào staticlib macOS (`ffi -> core -> math`), nên một commit sửa math-only (vd `2ddbd771`) KHÔNG kích hoạt ci-macos → gap parity 3 nền tảng. FCA: thêm `"math/**"` vào cả `push` lẫn `pull_request` paths của `ci-macos.yml` (YAML parse ok). Từ commit này, mọi sửa đổi ở `math/` đều chạy đủ gate macOS. Cùng vòng: ci-linux báo `unused dependency textvn-ipc` ở `textvn-cli` (chỉ dùng trong khối `cfg(windows)` của `doctor.rs`) → chuyển sang `[target.'cfg(windows)'.dependencies]`; quét lại cả 4 target (linux, windows-msvc x64, darwin arm64/x64) bằng `cargo +nightly check --workspace --all-targets` không còn warning manifest nào.
 
+## Bản 0.2.131 — Linux IBus/Fcitx5: nhịp lắng hậu-focus của `key_gate`, sửa `gate_outs` và `set_content_type` (E264, #530) (2026-12-29)
+
+| Hạng mục | Bằng chứng |
+|---|---|
+| Nội dung | Sửa E264 (#530, PR #537 — 46/46 CI xanh): thêm `lc_key_gate_note_focus` + `FOCUS_SETTLE_MS (30 ms)` trong `adapters/linux-common/src/key_gate.c` (dùng chung IBus & Fcitx5, kẹp trong trần `HOLD_MAX_MS = 300 ms`), chuyển đặt lại `gate_outs = 0` sang thời điểm `lc_key_gate_forwarded` trong `adapters/linux-ibus/src/engine.c`, và chỉ gọi `drive_focus()` trong `engine_set_content_type` khi `secure`/`terminal` thực sự đổi. 6 ca P/N/B mới `e264_focus_settle_after_refocus_pnb` chạy xanh dưới ASan + UBSan trên `ci-linux` và `e2e-desktop` Firefox refocus |
+| Audit G29 (5 góc nhìn) | **Nghiệp vụ:** gõ `Đi học` ngay sau Enter lúc Firefox đứng hình ở ô chat tự bỏ/trả con trỏ không còn bị chốt sớm thành `Ddi học`; gõ thường và máy nhanh refocus sớm không thêm trễ. **Kỹ thuật:** nhịp lắng đặt tại `lc_key_gate` dùng chung IBus và Fcitx5 (G22), giữ nguyên `IBUS_ENGINE_PREEDIT_COMMIT` (không ảnh hưởng B2). **Bảo mật (G8):** không log phím/nội dung; `semgrep` 0 phát hiện, `gitleaks` 0 rò rỉ. **UX/UI:** không đổi giao diện. **Dream RSI (G19):** KPI giữ nguyên tuyệt đối so với 0.2.130 |
+| Giới hạn | Nếu trình duyệt treo hẳn quá trần `HOLD_MAX_MS = 300 ms` trong trạng thái mất focus thì phím giữ vẫn bị bỏ như thiết kế E246 để tránh giao vào ngữ cảnh giả |
+| KPI | KSR 12,5 % (VI 13,8 % · EN 9,9 %) · precision 40,1 % · Trợ lý recall 98,0 %, FP 0 · mã lỗi 411 (nợ 0) · rò rỉ eval 0 · `perf/quality/0.2.131.json` (cùng corpus đánh giá với 0.2.130) |
+
 ## Bản 0.2.130 — hoàn thiện Toán & Khoa học 3 OS (MATH-1..5), sửa lỗi `vi-VN` / `=15000000bc`+Tab / `Ctrl+Shift+F9` / `KeyTraceSink` / Enter (E234, E253–E263) (2026-12-28)
 
 | Hạng mục | Bằng chứng |
