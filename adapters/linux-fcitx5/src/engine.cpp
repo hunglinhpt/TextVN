@@ -1241,11 +1241,7 @@ void TextVNEngine::driveSyncSurrounding(TextVNState *st) {
         lc_drive_client_surrounding(&st->drive, nullptr, 0, 0);
         return;
     }
-    const size_t beforeBytes = static_cast<size_t>(bytes);
-    if (beforeBytes == 0 || text[beforeBytes - 1] == '\n') {
-        lc_key_gate_note_enter_ack(&st->gate); /* E264 (#530): ứng dụng đã xử lý Enter */
-    }
-    lc_drive_client_surrounding(&st->drive, text.data(), beforeBytes, cursor < chars);
+    lc_drive_client_surrounding(&st->drive, text.data(), static_cast<size_t>(bytes), cursor < chars);
 }
 
 void TextVNEngine::driveAssistAction(TextVNState *st, uint32_t action, uint32_t index) {
@@ -1425,10 +1421,10 @@ bool TextVNEngine::processKeyNow(TextVNState *st, const fcitx::Key &key, fcitx::
     }
     editsEnd(st);
     if (!driven && !isRelease && fcitxModifierKind(key.sym()) == LC_MOD_NONE) {
+        /* E264: Fcitx5 không bật expect_enter_ack vì fcitx5-gtk không đẩy SurroundingText("")
+         * khi JS clearVal() ô chat (kéo dài chờ dễ vượt CONTEXT_CHECK_IDLE_MS 400 ms trên plain);
+         * Fcitx5 chỉ dùng nhịp lắng hậu-focus (`lc_key_gate_note_focus`). */
         lc_key_gate_forwarded(&st->gate, static_cast<uint32_t>(key.sym()), driveNowMs());
-        if (st->ic->capabilityFlags().test(fcitx::CapabilityFlag::SurroundingText)) {
-            lc_key_gate_expect_enter_ack(&st->gate); /* E264 (#530) */
-        }
     }
     return driven;
 }
@@ -1479,9 +1475,6 @@ void TextVNEngine::gateDrain(TextVNState *st, bool all) {
 }
 
 void TextVNEngine::gateFire(TextVNState *st) {
-    /* E264 (#530): Fcitx5 cập nhật ic->surroundingText() bất đồng bộ mà không gọi keyEvent khi đang
-     * giữ phím ⇒ đồng bộ trước mỗi nhịp poll để nhận ngay ack Enter (ô trống/`\n`) như IBus. */
-    driveSyncSurrounding(st);
     const int focused = st->ic->hasFocus() ? 1 : 0;
     const int secure =
         st->ic->capabilityFlags().testAny(fcitx::CapabilityFlag::PasswordOrSensitive) ? 1 : 0;
