@@ -1042,7 +1042,11 @@ static void drive_set_surrounding(TextVNIbusEngine *self, IBusText *text, guint 
         lc_drive_client_surrounding(&self->drive, NULL, 0, 0); /* caret ngoài text ⇒ không biết */
         return;
     }
-    lc_drive_client_surrounding(&self->drive, str, (size_t)(p - str), *p != '\0');
+    const size_t before_len = (size_t)(p - str);
+    if (before_len == 0 || str[before_len - 1] == '\n') {
+        lc_key_gate_note_enter_ack(&self->gate); /* E264 (#530): ứng dụng đã xử lý Enter */
+    }
+    lc_drive_client_surrounding(&self->drive, str, before_len, *p != '\0');
 }
 
 /* ---- IBusEngine vfuncs ---- */
@@ -1261,6 +1265,9 @@ static gboolean process_key_now(TextVNIbusEngine *self, guint keyval, guint keyc
          * (tránh đảo chẵn/lẻ nếu blur() đồng bộ chạy trước khi phím sau tới cửa). */
         if (self->gate.count == 0) self->gate_outs = 0;
         lc_key_gate_forwarded(&self->gate, keyval, drive_now_ms());
+        if ((((IBusEngine *)self)->client_capabilities & IBUS_CAP_SURROUNDING_TEXT) != 0) {
+            lc_key_gate_expect_enter_ack(&self->gate); /* E264 (#530) */
+        }
     }
     return driven;
 }

@@ -11,9 +11,10 @@
 #define ENTER_HOLD_MS  80u  /* hygiene-session: os (nhịp gửi lại phím của module GTK) */
 #define KEY_START_MS   15u  /* hygiene-session: os (nhịp gửi lại phím của module GTK) */
 #define KEY_HOLD_MS    40u  /* hygiene-session: os (nhịp gửi lại phím của module GTK) */
-#define HOLD_MAX_MS     300u /* hygiene-session: os (nhịp trang chat bỏ rồi trả con trỏ) */
-#define FOCUS_POLL_MS   10u  /* hygiene-session: os (nhịp trang chat bỏ rồi trả con trỏ) */
-#define FOCUS_SETTLE_MS 30u  /* hygiene-session: os (nhịp lắng hậu-focus của Firefox/GTK trước khi gửi preedit — E264) */
+#define HOLD_MAX_MS      300u /* hygiene-session: os (nhịp trang chat bỏ rồi trả con trỏ) */
+#define FOCUS_POLL_MS    10u  /* hygiene-session: os (nhịp trang chat bỏ rồi trả con trỏ) */
+#define FOCUS_SETTLE_MS  30u  /* hygiene-session: os (nhịp lắng hậu-focus của Firefox/GTK trước khi gửi preedit — E264) */
+#define ENTER_ACK_MAX_MS 180u /* hygiene-session: os (trần chờ xác nhận Enter từ Firefox/GTK — lớn hơn +133 ms và nhỏ hơn RESET_AFTER_ENTER_MS 250 ms — E264 #530) */
 
 #define SYM_RETURN   0xff0du
 #define SYM_KP_ENTER 0xff8du
@@ -31,14 +32,28 @@ void lc_key_gate_forwarded(lc_key_gate *g, uint32_t sym, uint64_t now_ms) {
     g->forwarded = 1;
     g->forwarded_ms = now_ms;
     g->enter = sym == SYM_RETURN || sym == SYM_KP_ENTER;
+    g->wait_enter_ack = 0;
     g->saw_unfocused = 0;
     g->focus_settled = 0;
     g->focus_return_ms = 0;
 }
 
+void lc_key_gate_expect_enter_ack(lc_key_gate *g) {
+    if (!g || !g->enter) return;
+    g->wait_enter_ack = 1;
+}
+
+void lc_key_gate_note_enter_ack(lc_key_gate *g) {
+    if (!g) return;
+    g->wait_enter_ack = 0;
+}
+
 void lc_key_gate_note_focus(lc_key_gate *g, int focused, uint64_t now_ms) {
     if (!g) return;
     if (!focused) {
+        /* E264 (#530): FocusOut chính là tín hiệu trang chat đã xử lý Enter và blur;
+         * chuyển sang theo dõi nhịp lắng hậu-focus (saw_unfocused). */
+        g->wait_enter_ack = 0;
         g->saw_unfocused = 1;
         g->focus_settled = 0;
     } else if (g->saw_unfocused && !g->focus_settled) {
@@ -68,6 +83,7 @@ uint32_t lc_key_gate_wait_ms(const lc_key_gate *g, int focused, uint64_t now_ms)
     if (passed < hold) return (uint32_t)(hold - passed);
     if (passed >= HOLD_MAX_MS) return 0;
     if (!focused) return FOCUS_POLL_MS;
+    if (g->enter && g->wait_enter_ack && passed < ENTER_ACK_MAX_MS) return FOCUS_POLL_MS;
     if (g->saw_unfocused) {
         /* E264: sau khi ô chat bỏ rồi trả con trỏ (refocus), chờ thêm nhịp lắng để Firefox/GTK xong
          * Reset()/SetContentType() hậu-focus trước khi mở preedit đầu từ; không vượt trần HOLD_MAX_MS. */

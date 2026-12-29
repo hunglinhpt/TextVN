@@ -826,8 +826,8 @@ impl ITfKeyTraceEventSink_Impl for KeyTraceSink_Impl {
         trace_key(&self.shared, "ktrace", vk, "");
         guarded(|| {
             observe_key_down(&self.shared, vk, active_modifiers());
-            // E260: chỉ dịch phím khi đang giữ phím sau Enter, không thêm việc cho phím thường.
-            if crate::replay::is_holding() {
+            // E260/E265: chỉ dịch phím khi đang giữ phím sau Enter hoặc ô vừa rời focus/IMC trong cửa sổ sau Enter.
+            if crate::replay::should_track_unseen(&self.shared) {
                 let plain = active_modifiers() & (MOD_CTRL | MOD_ALT | MOD_SUPER) == 0;
                 let ch = plain
                     .then(|| char::from_u32(translate_key(vk, lparam)))

@@ -1208,7 +1208,7 @@ app.exec()
             Cases = @('plain/enter', 'plain/burst', 'plain/space', 'plain/panel', 'plain/shift', 'refocus/next200', 'ck/next', 'pm/next', 'pm/multi') }
         @{ Name = 'python'; Exe = $python
             Cases = @('plain/enter', 'plain/burst', 'plain/space', 'plain/panel', 'plain/shift', 'plain/multi', 'plain/multiburst', 'plain/next', 'plain/nextburst', 'plain/next3') }
-        # E260: Chromium gia lap (tools/win/e2e-editor.c chatbox), tai hien dung luc TSF khong co o nao giu con tro sau Enter.
+        # E260/E265: Chromium gia lap (tools/win/e2e-editor.c chatbox), tai hien dung luc TSF khong co o nao giu con tro sau Enter.
         @{ Name = 'e2e-editor-x64'; Exe = ($ExtraApps -split ';' | Where-Object { $_ -match 'e2e-editor-x64' } | Select-Object -First 1)
             Cases = @('refocusempty/next', 'refocusnull-noimc/next', 'refocusempty-noimc/next') }
     ) | Where-Object { $_.Exe -and (Test-Path $_.Exe) }

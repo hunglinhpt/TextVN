@@ -1421,6 +1421,9 @@ bool TextVNEngine::processKeyNow(TextVNState *st, const fcitx::Key &key, fcitx::
     }
     editsEnd(st);
     if (!driven && !isRelease && fcitxModifierKind(key.sym()) == LC_MOD_NONE) {
+        /* E264: Fcitx5 không bật expect_enter_ack vì fcitx5-gtk không đẩy SurroundingText("")
+         * khi JS clearVal() ô chat (kéo dài chờ dễ vượt CONTEXT_CHECK_IDLE_MS 400 ms trên plain);
+         * Fcitx5 chỉ dùng nhịp lắng hậu-focus (`lc_key_gate_note_focus`). */
         lc_key_gate_forwarded(&st->gate, static_cast<uint32_t>(key.sym()), driveNowMs());
     }
     return driven;
