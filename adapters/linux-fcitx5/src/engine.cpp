@@ -1241,7 +1241,11 @@ void TextVNEngine::driveSyncSurrounding(TextVNState *st) {
         lc_drive_client_surrounding(&st->drive, nullptr, 0, 0);
         return;
     }
-    lc_drive_client_surrounding(&st->drive, text.data(), static_cast<size_t>(bytes), cursor < chars);
+    const size_t beforeBytes = static_cast<size_t>(bytes);
+    if (beforeBytes == 0 || text[beforeBytes - 1] == '\n') {
+        lc_key_gate_note_enter_ack(&st->gate); /* E264 (#530): ứng dụng đã xử lý Enter */
+    }
+    lc_drive_client_surrounding(&st->drive, text.data(), beforeBytes, cursor < chars);
 }
 
 void TextVNEngine::driveAssistAction(TextVNState *st, uint32_t action, uint32_t index) {
@@ -1422,6 +1426,9 @@ bool TextVNEngine::processKeyNow(TextVNState *st, const fcitx::Key &key, fcitx::
     editsEnd(st);
     if (!driven && !isRelease && fcitxModifierKind(key.sym()) == LC_MOD_NONE) {
         lc_key_gate_forwarded(&st->gate, static_cast<uint32_t>(key.sym()), driveNowMs());
+        if (st->ic->capabilityFlags().test(fcitx::CapabilityFlag::SurroundingText)) {
+            lc_key_gate_expect_enter_ack(&st->gate); /* E264 (#530) */
+        }
     }
     return driven;
 }

@@ -350,6 +350,7 @@ pub fn has_delayed_enter() -> bool {
 
 /// E232: Chromium vừa nhận một Enter (phím thật hoặc Enter đã hoãn).
 pub fn note_enter() {
+    key_seen(); // E265: Enter mới ⇒ xoá phím unseen cũ (nếu có) khỏi chu kỳ trước.
     LAST_ENTER.with(|c| c.set(Some(Instant::now())));
 }
 
@@ -361,6 +362,19 @@ fn since_enter() -> Option<u128> {
 
 pub fn is_holding() -> bool {
     HELD.with(|h| h.try_borrow().is_ok_and(|h| !h.is_empty()))
+}
+
+/// E265 (#538): thuần, kiểm tra có cần theo dõi phím thô bị TSF bỏ qua (`OnKeyTraceDown` không có `OnKeyDown`).
+/// Phải theo dõi cả khi `HELD` còn rỗng nếu ô chat đã rời focus/IMC trong cửa sổ `HOLD_MAX_MS` sau Enter.
+#[must_use]
+fn tracks_unseen(holding: bool, in_field: bool, since_enter_ms: Option<u128>) -> bool {
+    holding || (!in_field && since_enter_ms.is_some_and(|ms| ms < HOLD_MAX_MS))
+}
+
+/// E265 (#538): gọi ở `KeyTraceSink::OnKeyTraceDown` trước khi dịch phím.
+#[must_use]
+pub fn should_track_unseen(shared: &crate::edit_session::TsfShared) -> bool {
+    tracks_unseen(is_holding(), in_enter_field(shared), since_enter())
 }
 
 /// Phím `vk` có phải xếp hàng sau Enter không: Enter còn đang chờ (E219), đã có phím đang giữ, Enter vừa tới app, hoặc ô
@@ -401,7 +415,7 @@ pub fn key_pressed(
     let Some(ch) = ch.filter(|c| !c.is_control()) else {
         return;
     };
-    if !is_holding() || !queues_behind_enter(vk, lparam.0) {
+    if !should_track_unseen(shared) || !queues_behind_enter(vk, lparam.0) {
         return;
     }
     let Some(ctx) = shared.enter_ctx.try_borrow().ok().and_then(|c| c.clone()) else {
@@ -426,6 +440,14 @@ pub fn key_pressed(
             });
         }
     });
+    // E265 (#538): nếu đây là phím thô đầu tiên khi HELD còn rỗng (ô chat bỏ focus/IMC trước phím 1),
+    // hẹn TIMER_HOLD để `poll_held()` gom `UNSEEN` rồi gỡ chữ thô khi con trỏ quay lại ô.
+    if !is_holding() {
+        if let Some(wnd) = window() {
+            // SAFETY: timer trên cửa sổ message-only của chính luồng này.
+            let _ = unsafe { SetTimer(Some(wnd), TIMER_HOLD, HOLD_POLL_MS, None) };
+        }
+    }
 }
 
 /// E260: bộ gõ được hỏi về phím này ⇒ nó đi đường thường.
@@ -434,10 +456,11 @@ pub fn key_seen() {
     drop(old);
 }
 
-/// E260: phím trước đã xong mà bộ gõ không được hỏi ⇒ xếp nó vào đúng chỗ trong hàng đang giữ.
+/// E260/E265: phím trước đã xong mà bộ gõ không được hỏi ⇒ xếp nó vào đúng chỗ trong hàng đang giữ.
 pub fn settle_unseen() {
     let unseen = UNSEEN.with(|u| u.try_borrow_mut().ok().and_then(|mut u| u.take()));
-    if let Some(key) = unseen.filter(|_| is_holding()) {
+    let keep = is_holding() || since_enter().is_some_and(|ms| ms < HOLD_MAX_MS);
+    if let Some(key) = unseen.filter(|_| keep) {
         HELD.with(|h| {
             if let Ok(mut h) = h.try_borrow_mut() {
                 h.push_back(key);
@@ -603,6 +626,17 @@ pub fn queue_key_behind_enter(
 
 /// Nhịp kiểm tra của phím đang giữ.
 fn poll_held() {
+    // E265 (#538): WM_TIMER chỉ tới khi hàng đợi phím trống ⇒ phím còn ở UNSEEN đã bị TSF bỏ qua.
+    // Gom vào HELD trước để xử lý đúng cả khi phím đầu tiên tới lúc HELD còn rỗng.
+    settle_unseen();
+    let empty = HELD.with(|h| h.try_borrow().is_ok_and(|h| h.is_empty()));
+    if empty {
+        if let Some(wnd) = window() {
+            // SAFETY: timer trên cửa sổ message-only của chính luồng này.
+            let _ = unsafe { KillTimer(Some(wnd), TIMER_HOLD) };
+        }
+        return;
+    }
     let ready = HELD.with(|h| {
         h.try_borrow().map_or(true, |h| match h.front() {
             Some(Pending::Typed { shared, .. }) => {
@@ -614,7 +648,6 @@ fn poll_held() {
     if !ready {
         return;
     }
-    settle_unseen();
     let raw = raw_text();
     // E260: trình duyệt báo chữ trong ô trễ hơn con trỏ ⇒ thử lại ở nhịp sau, tới hết hạn giữ.
     if !raw.is_empty() && !take_back_raw(&raw) && since_enter().is_some_and(|ms| ms < HOLD_MAX_MS) {
@@ -1715,5 +1748,25 @@ mod tests {
             let _ = DestroyWindow(hwnd);
             let _ = SetKeyboardState(&orig);
         }
+    }
+
+    /// E265 (#538) P/N/B: khi ô chat bỏ focus/IMC ngay sau Enter TRƯỚC lúc phím đầu tiên tới (`HELD` còn rỗng),
+    /// `tracks_unseen` vẫn phải trả `true` để gom toàn bộ chuỗi phím thô (`ddi`, `raw=3`) và gỡ lại khi focus quay về.
+    #[test]
+    fn e265_unseen_first_key_after_enter_tracked_when_blurred_pnb() {
+        // P1: HELD rỗng, ô vừa mất focus/IMC trong cửa sổ HOLD_MAX_MS sau Enter ⇒ theo dõi phím thô đầu tiên.
+        assert!(tracks_unseen(false, false, Some(0)));
+        assert!(tracks_unseen(false, false, Some(15)));
+        assert!(tracks_unseen(false, false, Some(HOLD_MAX_MS - 1)));
+        // P2: đã có phím trong HELD ⇒ luôn theo dõi (kể cả khi focus đang ở ô hoặc mốc thời gian đã qua).
+        assert!(tracks_unseen(true, true, Some(500)));
+        assert!(tracks_unseen(true, false, None));
+        // N: gõ thường (HELD rỗng, vẫn ở trong ô hoặc chưa từng bấm Enter) ⇒ không thêm việc cho phím thường.
+        assert!(!tracks_unseen(false, true, Some(10)));
+        assert!(!tracks_unseen(false, true, None));
+        assert!(!tracks_unseen(false, false, None));
+        // B: đúng hạn HOLD_MAX_MS khi HELD rỗng ⇒ ngừng theo dõi.
+        assert!(!tracks_unseen(false, false, Some(HOLD_MAX_MS)));
+        assert!(!tracks_unseen(false, false, Some(HOLD_MAX_MS + 1)));
     }
 }

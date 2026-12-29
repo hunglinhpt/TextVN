@@ -32,6 +32,7 @@ typedef struct lc_key_gate {
     uint64_t    forwarded_ms;    /* lúc trả phím gần nhất cho ứng dụng */
     int         forwarded;       /* đã từng trả phím nào chưa */
     int         enter;           /* phím đó là Enter */
+    int         wait_enter_ack;  /* E264 (#530): chờ client xác nhận đã xử lý Enter (surrounding rỗng/\n hoặc FocusOut) */
     int         saw_unfocused;   /* E264: đã mất focus (hoặc vào ngữ cảnh giả) sau lần forward gần nhất */
     int         focus_settled;   /* E264: đã ghi mốc focus_return_ms khi con trỏ quay lại ô thật */
     uint64_t    focus_return_ms; /* E264: mốc con trỏ quay lại ô thật sau khi mất focus */
@@ -43,6 +44,11 @@ typedef struct lc_key_gate {
 void lc_key_gate_clear(lc_key_gate *g);
 /* Vừa trả một phím nhấn (không phải phím bổ trợ) cho ứng dụng. `sym` = keysym X11. */
 void lc_key_gate_forwarded(lc_key_gate *g, uint32_t sym, uint64_t now_ms);
+/* E264 (#530): client hỗ trợ surrounding text vừa nhận Enter ⇒ giữ thêm tới khi client báo đã xử lý Enter
+ * (surrounding rỗng/`\n` hoặc FocusOut, tối đa ENTER_ACK_MAX_MS) để không xả trước FocusOut khi Firefox chậm. */
+void lc_key_gate_expect_enter_ack(lc_key_gate *g);
+/* E264 (#530): client đã báo surrounding text rỗng hoặc kết thúc bằng '\n' ⇒ đã xử lý xong Enter. */
+void lc_key_gate_note_enter_ack(lc_key_gate *g);
 /* E264: báo thay đổi trạng thái focus thật (0 = mất focus / ngữ cảnh giả, 1 = quay lại ô thật).
  * Khi quay lại sau khi mất focus, cửa giữ thêm nhịp lắng ngắn để Firefox/GTK hoàn tất Reset() hậu-focus
  * trước khi mở preedit đầu từ (vẫn tôn trọng trần HOLD_MAX_MS). */

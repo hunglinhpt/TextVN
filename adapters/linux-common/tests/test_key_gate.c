@@ -181,12 +181,62 @@ static void e264_focus_settle_after_refocus_pnb(void) {
     lc_key_gate_note_focus(NULL, 1, 6140);
 }
 
+/* E264 (#530 D-Bus trace 52450604323) P/N/B: Firefox chậm gửi FocusOut ở +133 ms (> ENTER_HOLD_MS 80 ms)
+ * ⇒ cửa giữ phải chờ xác nhận Enter (surrounding rỗng/\n hoặc FocusOut, trần 220 ms) thay vì xả ở 80 ms. */
+static void e264_waits_for_enter_ack_before_focus_out_pnb(void) {
+    lc_key_gate g;
+    lc_key_gate_clear(&g);
+
+    /* P1 (đúng trace D-Bus 52450604323): Enter +0 ms, 'd' +1 ms, FocusOut +133 ms, FocusIn +138 ms.
+     * Ở +80 ms và +130 ms Firefox chưa báo gì ⇒ phải tiếp tục chờ; sau FocusIn +138 ms chờ đủ 30 ms (+168 ms) rồi DRAIN. */
+    lc_key_gate_forwarded(&g, ENTER, 1000);
+    lc_key_gate_expect_enter_ack(&g);
+    assert(lc_key_gate_push(&g, key('d')));
+    assert(lc_key_gate_wait_ms(&g, 1, 1080) == 10);
+    assert(lc_key_gate_fire_action(&g, 1, 0, 1080) == LC_GATE_WAIT);
+    assert(lc_key_gate_wait_ms(&g, 1, 1130) == 10);
+    lc_key_gate_note_focus(&g, 0, 1133);
+    assert(lc_key_gate_wait_ms(&g, 0, 1135) == 10);
+    lc_key_gate_note_focus(&g, 1, 1138);
+    assert(lc_key_gate_wait_ms(&g, 1, 1140) == 28);
+    assert(lc_key_gate_wait_ms(&g, 1, 1168) == 0);
+    assert(lc_key_gate_fire_action(&g, 1, 0, 1168) == LC_GATE_DRAIN);
+
+    /* P2 (trang plain nhanh: surrounding rỗng báo về ở +15 ms): tới mốc 80 ms đã có ack ⇒ giao ngay ở 80 ms. */
+    lc_key_gate_clear(&g);
+    lc_key_gate_forwarded(&g, ENTER, 2000);
+    lc_key_gate_expect_enter_ack(&g);
+    assert(lc_key_gate_push(&g, key('d')));
+    lc_key_gate_note_enter_ack(&g);
+    assert(lc_key_gate_wait_ms(&g, 1, 2080) == 0);
+    assert(lc_key_gate_fire_action(&g, 1, 0, 2080) == LC_GATE_DRAIN);
+
+    /* N1 (Space không phải Enter): expect_enter_ack không có tác dụng, giao ngay ở 40 ms. */
+    lc_key_gate_clear(&g);
+    lc_key_gate_forwarded(&g, SPACE, 3000);
+    lc_key_gate_expect_enter_ack(&g);
+    assert(lc_key_gate_push(&g, key('a')));
+    assert(lc_key_gate_wait_ms(&g, 1, 3040) == 0);
+
+    /* B1 (ứng dụng có surrounding nhưng không bao giờ đổi text sau Enter): dừng chờ ack ở 220 ms rồi DRAIN, không mất phím. */
+    lc_key_gate_clear(&g);
+    lc_key_gate_forwarded(&g, ENTER, 4000);
+    lc_key_gate_expect_enter_ack(&g);
+    assert(lc_key_gate_push(&g, key('d')));
+    assert(lc_key_gate_wait_ms(&g, 1, 4219) == 10);
+    assert(lc_key_gate_wait_ms(&g, 1, 4220) == 0);
+    assert(lc_key_gate_fire_action(&g, 1, 0, 4220) == LC_GATE_DRAIN);
+    lc_key_gate_expect_enter_ack(NULL);
+    lc_key_gate_note_enter_ack(NULL);
+}
+
 int main(void) {
     holds_and_keeps_order();
     leaves_normal_typing_alone();
     boundaries();
     e253_fire_and_deactivate_actions();
     e264_focus_settle_after_refocus_pnb();
+    e264_waits_for_enter_ack_before_focus_out_pnb();
     puts("test_key_gate: OK");
     return 0;
 }
