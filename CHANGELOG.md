@@ -21,6 +21,28 @@ releases 0.2.96 and older keep their original technical format.*
 
 ## [Unreleased]
 
+## [0.2.132] — 2026-12-30
+
+Trên Windows và Linux (IBus): sửa triệt để lỗi khi gõ tiếp ngay sau lúc nhấn `Enter` trong ô chat tự bỏ rồi trả con trỏ lúc trình duyệt đang chậm, giúp chữ đầu tin sau giữ nguyên dấu tiếng Việt (ví dụ gõ `Đi học` không còn ra `ddi Học` trên Windows hay `Ddi học` trên Firefox Linux IBus). macOS không đổi hành vi so với 0.2.131.
+
+### Sửa lỗi
+
+- Windows: theo dõi và thay thế đúng các phím chữ gõ ngay sau `Enter` khi ô chat tạm bỏ con trỏ hoặc ngắt bộ gõ trước lúc phím đầu tiên tới, khắc phục lỗi gõ `Đi học` thành `ddi Học` ở ứng dụng chat và trình duyệt chậm. (E265, #538, #539)
+- Linux (IBus): đợi ứng dụng xác nhận đã xử lý phím `Enter` (trong giới hạn ngắn) trước khi xả chữ đầu tin sau khi Firefox bị chậm và gửi sự kiện bỏ con trỏ muộn, giữ nguyên gõ tiếng Việt `Đi học` mà không ảnh hưởng tốc độ trên Fcitx5. (E264, #530, #539)
+
+Chất lượng: tiết kiệm 12,5 % số phím, 40,1 % chữ mờ đúng, Trợ lý phát hiện 98,0 % lỗi mẫu và 0 báo nhầm, 412 mã lỗi có kiểm hồi quy (nợ 0) — không chỉ số nào tụt.
+
+**English**
+
+Fixes Windows and Linux (IBus) issues when typing immediately after `Enter` in chat boxes that briefly drop and restore focus while a browser is slow, keeping Vietnamese accents intact on the first word of the next message (`Đi học` no longer turns into `ddi Học` on Windows or `Ddi học` on Firefox Linux IBus). macOS behaviour is unchanged from 0.2.131.
+
+### Fixed
+
+- Windows: tracks and replaces raw letters typed right after `Enter` even when a chat input drops focus or detaches the input context before the first letter arrives, preventing `Đi học` from turning into `ddi Học` in slow chat apps and browsers. (E265, #538, #539)
+- Linux (IBus): waits briefly for the app to confirm `Enter` before draining the next message when Firefox stalls and delivers its blur event late, keeping `Đi học` intact without slowing down Fcitx5. (E264, #530, #539)
+
+Quality: 12.5% keystrokes saved, 40.1% ghost-text precision, Assistant 98.0% recall with 0 false positives, 412 regression codes (0 debt) — no metric regressed.
+
 ## [0.2.131] — 2026-12-29
 
 Trên Linux (IBus và Fcitx5): sửa lỗi khi Firefox đứng hình đúng lúc nhấn `Enter` ở ô chat tự bỏ rồi trả con trỏ khiến chữ đầu tin sau bị chốt sớm (ví dụ `Đi học` thành `Ddi học`). Windows và macOS không đổi hành vi so với 0.2.130.
@@ -6103,7 +6125,8 @@ git tag -a v0.1.0 -m "Release 0.1.0"
 git push origin v0.1.0
 ```
 
-[Unreleased]: https://github.com/hunglinhpt/TextVN/compare/v0.2.131...HEAD
+[Unreleased]: https://github.com/hunglinhpt/TextVN/compare/v0.2.132...HEAD
+[0.2.132]: https://github.com/hunglinhpt/TextVN/compare/v0.2.131...v0.2.132
 [0.2.131]: https://github.com/hunglinhpt/TextVN/compare/v0.2.130...v0.2.131
 [0.2.130]: https://github.com/hunglinhpt/TextVN/compare/v0.2.129...v0.2.130
 [0.2.129]: https://github.com/hunglinhpt/TextVN/compare/v0.2.128...v0.2.129

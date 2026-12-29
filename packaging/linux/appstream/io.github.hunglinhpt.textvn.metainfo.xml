@@ -33,6 +33,11 @@
   </provides>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.2.132" date="2026-12-30">
+      <description>
+        <p>Linux IBus: waits for the app to confirm Enter before draining the next message when Firefox stalls on blur/refocus, preventing early commit of the first letter (fixes #530 / E264). Windows: tracks and replaces raw letters typed right after Enter while a chat box temporarily drops focus (fixes #538 / E265).</p>
+      </description>
+    </release>
     <release version="0.2.131" date="2026-12-29">
       <description>
         <p>Linux (IBus and Fcitx5): when Firefox stalls on Enter in a chat box that blurs and refocuses, the first letter of the next message is no longer committed early (fixes #530 / E264).</p>

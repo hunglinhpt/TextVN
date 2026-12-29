@@ -13,6 +13,17 @@
 
 > **R2-163 (2026-11-22, vòng audit CI parity):** `ci-macos.yml` có path filter nhưng thiếu `math/**` — trong khi `textvn-math` là dependency của `textvn-core` và được compile vào staticlib macOS (`ffi -> core -> math`), nên một commit sửa math-only (vd `2ddbd771`) KHÔNG kích hoạt ci-macos → gap parity 3 nền tảng. FCA: thêm `"math/**"` vào cả `push` lẫn `pull_request` paths của `ci-macos.yml` (YAML parse ok). Từ commit này, mọi sửa đổi ở `math/` đều chạy đủ gate macOS. Cùng vòng: ci-linux báo `unused dependency textvn-ipc` ở `textvn-cli` (chỉ dùng trong khối `cfg(windows)` của `doctor.rs`) → chuyển sang `[target.'cfg(windows)'.dependencies]`; quét lại cả 4 target (linux, windows-msvc x64, darwin arm64/x64) bằng `cargo +nightly check --workspace --all-targets` không còn warning manifest nào.
 
+## Bản 0.2.132 — Linux IBus `enter_ack` (E264, #530) & Windows TSF theo dõi chữ thô trước khi focus lại (E265, #538) (2026-12-30)
+
+| Hạng mục | Bằng chứng |
+|---|---|
+| Nội dung | Gộp PR #539 (`07d9479d`, xanh 100% cả 3 OS): **(1) E264 (#530, Linux IBus):** từ vết D-Bus thực tế của `ci-linux` run 52450604323 (`FocusOut` của Firefox đến sau `Return` +133 ms > `ENTER_HOLD_MS = 80 ms`), thêm `lc_key_gate_expect_enter_ack` / `lc_key_gate_note_enter_ack` (`ENTER_ACK_MAX_MS = 180 ms`) trong `adapters/linux-common/src/key_gate.c` và chỉ bật trên IBus (Fcitx5 giữ `FOCUS_SETTLE_MS = 30 ms` vì `fcitx5-gtk` không đẩy surrounding rỗng sau `clearVal`, tránh quá ngưỡng `CONTEXT_CHECK_IDLE_MS`); kèm 4 ca P/N/B `e264_waits_for_enter_ack_before_focus_out_pnb`. **(2) E265 (#538, Windows TSF):** trong `adapters/windows-tsf/src/replay.rs` và `key_event.rs`, bổ sung `tracks_unseen` / `should_track_unseen` (`is_holding() \|\| (!in_enter_field && since_enter < HOLD_MAX_MS)`), kích `TIMER_HOLD` khi nhận phím thô `UNSEEN` lúc `HELD` rỗng và chạy `settle_unseen()` ở đầu `poll_held()`, khắc phục `CH-TSF refocusnull-noimc/next` & `refocusempty-noimc/next` (`ddi Học` → `Đi học`); kèm 4 ca P/N/B `e265_unseen_first_key_after_enter_tracked_when_blurred_pnb` |
+| Audit G29 (5 góc nhìn) | **Nghiệp vụ:** gõ `Đi học` ngay sau Enter ở ô chat tự bỏ/trả con trỏ khi trình duyệt chậm giữ đúng dấu tiếng Việt trên cả Windows (`windows-2022` & `windows-2025` portable/installer E2E xanh) và Linux (`chat-x11-ibus` & `chat-x11-fcitx5` xanh). **Kỹ thuật:** `enter_ack` nằm tại lớp dùng chung `lc_key_gate` (G22), chỉ kích hoạt khi client hỗ trợ `IBUS_CAP_SURROUNDING_TEXT`; Windows `UNSEEN` tự dọn trong `note_enter` và tự huỷ `TIMER_HOLD` khi rỗng. **Bảo mật (G8):** không log nội dung phím; `semgrep` 0 phát hiện trên 6 tệp đổi, `gitleaks` 0 rò rỉ. **UX/UI:** không đổi giao diện. **Dream RSI (G19):** KPI giữ nguyên tuyệt đối so với 0.2.131 |
+| Giới hạn | Nếu Firefox trên IBus treo lâu hơn trần `ENTER_ACK_MAX_MS = 180 ms` mà không phát `FocusOut` hay `SetSurroundingText`, phím giữ vẫn xả theo trần để không khoá gõ thường; trên Windows nếu ô chat bỏ focus quá `HOLD_MAX_MS = 350 ms`, phím thô sau ngưỡng không còn bị coi là đuôi của Enter cũ |
+| KPI | KSR 12,5 % (VI 13,8 % · EN 9,9 %) · precision 40,1 % · Trợ lý recall 98,0 %, FP 0 · mã lỗi 412 (nợ 0) · rò rỉ eval 0 · `perf/quality/0.2.132.json` (cùng corpus đánh giá với 0.2.131) |
+| Chạy thử `release.yml` (G23) | Đang cập nhật sau B4b |
+| Phát hành | Đang cập nhật sau B7 |
+
 ## Bản 0.2.131 — Linux IBus/Fcitx5: nhịp lắng hậu-focus của `key_gate`, sửa `gate_outs` và `set_content_type` (E264, #530) (2026-12-29)
 
 | Hạng mục | Bằng chứng |

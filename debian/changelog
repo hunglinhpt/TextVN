@@ -1,3 +1,13 @@
+textvn (0.2.132-0ppa1) noble; urgency=medium
+
+  * Linux IBus: cho ung dung xac nhan Enter (toi da 180 ms) truoc khi xa chu
+    dau tin sau khi Firefox dung hinh bo/tra con tro, khong con chot som thanh
+    Ddi hoc (E264, #530, #539).
+  * Windows: theo doi va thay the dung chu tho go ngay sau Enter luc o chat tam
+    bo con tro (E265, #538, #539).
+
+ -- Bui Hung Linh <hunglinhpt@users.noreply.github.com>  Wed, 30 Dec 2026 01:55:00 +0700
+
 textvn (0.2.131-0ppa1) noble; urgency=medium
 
   * Linux (IBus, Fcitx5): them nhip lang hau-focus trong key_gate, sua loi dao
