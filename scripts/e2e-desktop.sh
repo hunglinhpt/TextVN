@@ -856,7 +856,7 @@ case "$DE" in
                 tr '\0' ' ' <"/proc/$p/cmdline" 2>/dev/null | grep -qE -- '--type=|-contentproc|crashpad' || { main="$p"; break; }
             done
             [[ -n "$main" ]] || { echo "FAIL  $label E246: không thấy tiến trình trình duyệt"; return 1; }
-            # #530: chữ đầu tin sau có lúc bị chốt sớm mà trang không cho biết ai ra lệnh. Ghi tên lệnh giữa trình duyệt và ibus-daemon
+            # E264 (#530): chữ đầu tin sau có lúc bị chốt sớm mà trang không cho biết ai ra lệnh. Ghi tên lệnh giữa trình duyệt và ibus-daemon
             # (không ghi phím, không ghi chữ) để lần đỏ sau thấy được reset, focus hay chốt.
             local calls="$T/ibus-calls.log" mon=""
             if [[ "$DE" == chat-x11-ibus ]] && command -v dbus-monitor >/dev/null 2>&1; then
