@@ -271,7 +271,7 @@ mod tests {
     }
 
     /// E271 (#545): ci-windows và ci-linux bỏ qua commit B7b chỉ chạm packaging/homebrew & packaging/arch,
-    /// còn ci-macos giữ runner macos-26-intel cho package-candidate và perf-3-abs (giảm kẹt arm64).
+    /// còn ci-macos giữ runner macos-26-intel cho perf-3-abs (giảm kẹt hàng đợi arm64).
     #[test]
     fn e271_windows_and_linux_ignore_homebrew_and_arch_on_push() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();

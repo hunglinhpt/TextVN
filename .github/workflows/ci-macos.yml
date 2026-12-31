@@ -422,9 +422,8 @@ jobs:
 
   package-candidate:
     name: unsigned macOS package candidate (2 arch)
-    # E271: build-macos.sh cross-compile universal arm64+x86_64 qua rustup target + swift --arch,
-    # chạy trên macos-26-intel để tránh kẹt hàng đợi runner arm64 (imk-e2e vẫn chạy trên macos-latest arm64).
-    runs-on: macos-26-intel
+    # Chạy trên macos-latest (~2m09s); macos-26-intel cross-build Swift release arm64 chậm >36 phút.
+    runs-on: macos-latest
     needs: [packaging-lint, swift, corpus-mac]
     timeout-minutes: 60
     steps:
