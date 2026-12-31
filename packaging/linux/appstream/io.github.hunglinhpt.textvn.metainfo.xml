@@ -33,6 +33,11 @@
   </provides>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.2.133" date="2026-12-31">
+      <description>
+        <p>Project-wide audit and hardening across Windows, Linux, and macOS: enforces panic-safe catch_unwind guards across all FFI and Win32 callbacks (E267), fixes Linux Wayland IM password/PIN pass-through and surrounding text S3 purge (E273), refines Windows TSF popup slow-trace handoff accounting and private COM DLL exports (E268, E269), and tightens version-sync/NUL-byte/CI release gates (E266, E270, E271, E272).</p>
+      </description>
+    </release>
     <release version="0.2.132" date="2026-12-30">
       <description>
         <p>Linux IBus: waits for the app to confirm Enter before draining the next message when Firefox stalls on blur/refocus, preventing early commit of the first letter (fixes #530 / E264). Windows: tracks and replaces raw letters typed right after Enter while a chat box temporarily drops focus (fixes #538 / E265).</p>

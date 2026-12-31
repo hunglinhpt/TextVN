@@ -1,6 +1,6 @@
 pkgbase = textvn
 	pkgdesc = Bộ gõ tiếng Việt (Telex, VNI, VIQR, Simple Telex) cho IBus và Fcitx5 — engine Rust
-	pkgver = 0.2.132
+	pkgver = 0.2.133
 	pkgrel = 1
 	url = https://github.com/hunglinhpt/TextVN
 	arch = x86_64
@@ -16,7 +16,7 @@ pkgbase = textvn
 	optdepends = ibus: engine IBus (GNOME và các desktop dùng IBus)
 	optdepends = fcitx5: addon Fcitx5 (KDE/Plasma và các desktop dùng Fcitx5)
 	optdepends = enchant: kiểm tra chính tả bằng từ điển hệ thống cho Trợ lý (cài thêm hunspell-vi từ AUR)
-	source = textvn-0.2.132.tar.gz::https://github.com/hunglinhpt/TextVN/archive/refs/tags/v0.2.132.tar.gz
+	source = textvn-0.2.133.tar.gz::https://github.com/hunglinhpt/TextVN/archive/refs/tags/v0.2.133.tar.gz
 	sha256sums = 25d40097ceee341a04f6b1561bb7e6b85acd926772f95c83069c8a8de693cb00
 
 pkgname = textvn

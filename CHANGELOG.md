@@ -21,6 +21,32 @@ releases 0.2.96 and older keep their original technical format.*
 
 ## [Unreleased]
 
+## [0.2.133] — 2026-12-31
+
+Đợt tổng rà soát và gia cố độ ổn định trên cả Windows, Linux và macOS: tăng bảo vệ chống sập ứng dụng khi có sự cố bên trong bộ gõ Windows (TSF và chế độ tương thích), sửa lỗi bộ gõ Wayland không chuyển sang chế độ gõ nguyên văn ở ô mật khẩu hoặc mã PIN, và củng cố bộ kiểm tra chất lượng phát hành.
+
+### Sửa lỗi
+
+- Windows: bọc lớp bảo vệ chống thoát lỗi bất ngờ cho toàn bộ các điểm tiếp nhận sự kiện bàn phím, cửa sổ nổi và giao tiếp bên trong của bộ gõ (TSF và chế độ tương thích), tránh nguy cơ làm đóng đột ngột ứng dụng đang gõ khi có sự kiện cửa sổ lồng nhau. (E267, #541, #548)
+- Windows: tách đúng thời gian chờ hệ điều hành tạo hoặc hiện cửa sổ nổi (bảng chọn biểu tượng cảm xúc, bảng Trợ lý, chữ mờ gợi ý) khỏi thời gian xử lý của bộ gõ, và dọn gọn cảnh báo liên kết của tệp thư viện TSF. (E268, E269, #542, #543, #548)
+- Linux (Wayland): bật ngay chế độ gõ nguyên văn và xoá bỏ dữ liệu ngữ cảnh xung quanh con trỏ khi ứng dụng báo ô mật khẩu hoặc mã PIN — kể cả khi loại ô nhập thay đổi sau lúc mở con trỏ — rồi khôi phục gõ tiếng Việt bình thường khi chuyển về ô nhập thường. (E273, #547, #548)
+- Quy trình kiểm tra & đóng gói: loại bỏ ký tự rỗng ẩn trong hai tệp nguồn và mở rộng cổng kiểm tra toàn kho mã; kiểm tra tự động đủ 17 vị trí số phiên bản (kèm gói Arch AUR, mã kiểm Homebrew và tệp khoá gói); hỗ trợ dọn tệp dựng trên Cargo cũ hơn 1.100 và rút ngắn thời gian chờ kiểm tra tự động trên macOS. (E266, E270, E271, E272, #540, #544, #545, #546, #548)
+
+Chất lượng: tiết kiệm 12,5 % số phím, 40,1 % chữ mờ đúng, Trợ lý phát hiện 98,0 % lỗi mẫu và 0 báo nhầm, 421 mã lỗi có kiểm hồi quy (nợ 0) — không chỉ số nào tụt.
+
+**English**
+
+Project-wide hardening and stability release across Windows, Linux, and macOS: strengthens crash isolation across Windows input callbacks (TSF and compatibility hook), fixes Linux Wayland input method failing to switch to pass-through mode in password and PIN fields, and tightens automated release verification.
+
+### Fixed
+
+- Windows: wraps all remaining native keyboard, overlay, and library entry points (TSF and compatibility hook) in panic-safe guards and non-panicking state borrows so nested window messages can never crash the host app. (E267, #541, #548)
+- Windows: separates synchronous OS/DWM popup creation and display time (emoji picker, Assistant panel, inline suggestions) from TextVN's own latency accounting, and exports TSF COM entry points cleanly as private symbols. (E268, E269, #542, #543, #548)
+- Linux (Wayland): enforces immediate pass-through mode and clears cached surrounding text whenever an app reports a password or PIN field — both on initial focus and on mid-session content-type switches — and restores Vietnamese input when returning to a regular field. (E273, #547, #548)
+- Quality gates & packaging: removes raw NUL bytes from two source files and extends repository-wide text scanning; checks all 17 version sites (including Arch AUR, Homebrew checksums, and workspace lockfile); adds fallback workspace cleanup for Cargo versions older than 1.100 and reduces macOS CI queue wait time. (E266, E270, E271, E272, #540, #544, #545, #546, #548)
+
+Quality: 12.5% keystrokes saved, 40.1% ghost-text precision, Assistant 98.0% recall with 0 false positives, 421 regression codes (0 debt) — no metric regressed.
+
 ## [0.2.132] — 2026-12-30
 
 Trên Windows và Linux (IBus): sửa triệt để lỗi khi gõ tiếp ngay sau lúc nhấn `Enter` trong ô chat tự bỏ rồi trả con trỏ lúc trình duyệt đang chậm, giúp chữ đầu tin sau giữ nguyên dấu tiếng Việt (ví dụ gõ `Đi học` không còn ra `ddi Học` trên Windows hay `Ddi học` trên Firefox Linux IBus). macOS không đổi hành vi so với 0.2.131.
@@ -6125,7 +6151,8 @@ git tag -a v0.1.0 -m "Release 0.1.0"
 git push origin v0.1.0
 ```
 
-[Unreleased]: https://github.com/hunglinhpt/TextVN/compare/v0.2.132...HEAD
+[Unreleased]: https://github.com/hunglinhpt/TextVN/compare/v0.2.133...HEAD
+[0.2.133]: https://github.com/hunglinhpt/TextVN/compare/v0.2.132...v0.2.133
 [0.2.132]: https://github.com/hunglinhpt/TextVN/compare/v0.2.131...v0.2.132
 [0.2.131]: https://github.com/hunglinhpt/TextVN/compare/v0.2.130...v0.2.131
 [0.2.130]: https://github.com/hunglinhpt/TextVN/compare/v0.2.129...v0.2.130

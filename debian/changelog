@@ -1,3 +1,17 @@
+textvn (0.2.133-0ppa1) noble; urgency=medium
+
+  * Tong ra soat & gia co toan du an (E266-E273, #540-#548):
+    - Linux Wayland IM: bat ngay che do passthrough va xoa surrounding_text cho
+      o mat khau/PIN ca luc activate lan khi content_type doi giua phien (E273).
+    - FFI & Windows TSF/Hook: boc catch_unwind + try_borrow_mut toan dien (E267),
+      chuan hoa HandOverGuard/slow_scope cho popup TSF (E268), xuat COM PRIVATE
+      triet tieu LNK4104 (E269).
+    - Cong chat luong: chan byte NUL toan kho ma (E266), check-version-sync du
+      17 vi tri + AUR/Homebrew/Cargo.lock (E270), toi uu CI (E271) va fallback
+      clean-target cho Cargo < 1.100 (E272).
+
+ -- Bui Hung Linh <hunglinhpt@users.noreply.github.com>  Thu, 31 Dec 2026 16:35:00 +0700
+
 textvn (0.2.132-0ppa1) noble; urgency=medium
 
   * Linux IBus: cho ung dung xac nhan Enter (toi da 180 ms) truoc khi xa chu
