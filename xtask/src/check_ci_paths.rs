@@ -269,4 +269,25 @@ mod tests {
             assert!(c.contains(need), "thiếu {need}: {c:?}");
         }
     }
+
+    /// E271 (#545): ci-windows và ci-linux bỏ qua commit B7b chỉ chạm packaging/homebrew & packaging/arch,
+    /// còn ci-macos giữ runner macos-26-intel cho perf-3-abs (giảm kẹt hàng đợi arm64).
+    #[test]
+    fn e271_windows_and_linux_ignore_homebrew_and_arch_on_push() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+        for wf in ["ci-windows.yml", "ci-linux.yml"] {
+            let text = std::fs::read_to_string(root.join(".github/workflows").join(wf))
+                .expect("read workflow");
+            assert!(
+                text.contains("'packaging/homebrew/**'") && text.contains("'packaging/arch/**'"),
+                "E271: {wf} phải bỏ qua packaging/homebrew/** và packaging/arch/** khi push"
+            );
+        }
+        let mac = std::fs::read_to_string(root.join(".github/workflows/ci-macos.yml"))
+            .expect("read ci-macos.yml");
+        assert!(
+            mac.contains("runs-on: macos-26-intel"),
+            "E271: ci-macos.yml phải dùng macos-26-intel cho job không phụ thuộc phần cứng arm64"
+        );
+    }
 }

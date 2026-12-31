@@ -232,19 +232,22 @@ pub extern "C" fn ime_settings_set_macros_text(
 /// `ime_settings_set_macros_text`.
 #[no_mangle]
 pub extern "C" fn ime_settings_macro_error_message(code: i32) -> *const c_char {
-    use textvn_config::macro_text::MacroLineErrorKind as K;
-    static MESSAGES: OnceLock<Vec<(i32, CString)>> = OnceLock::new();
-    let table = MESSAGES.get_or_init(|| {
-        K::ALL
+    catch_unwind(AssertUnwindSafe(|| {
+        use textvn_config::macro_text::MacroLineErrorKind as K;
+        static MESSAGES: OnceLock<Vec<(i32, CString)>> = OnceLock::new();
+        let table = MESSAGES.get_or_init(|| {
+            K::ALL
+                .iter()
+                .filter_map(|k| Some((k.code(), CString::new(k.message_vi()).ok()?)))
+                .collect()
+        });
+        table
             .iter()
-            .filter_map(|k| Some((k.code(), CString::new(k.message_vi()).ok()?)))
-            .collect()
-    });
-    table
-        .iter()
-        .find(|(c, _)| *c == code)
-        .map(|(_, m)| m.as_ptr())
-        .unwrap_or(c"lỗi không xác định".as_ptr())
+            .find(|(c, _)| *c == code)
+            .map(|(_, m)| m.as_ptr())
+            .unwrap_or(c"lỗi không xác định".as_ptr())
+    }))
+    .unwrap_or(c"lỗi không xác định".as_ptr())
 }
 
 /// Từ điển EN dạng text (mỗi dòng một từ) — 0.2.13, parity Linux với
@@ -304,9 +307,11 @@ pub extern "C" fn ime_settings_save(s: *mut ime_settings, path: *const c_char) -
 
 #[no_mangle]
 pub extern "C" fn ime_settings_string_free(p: *mut c_char) {
-    if !p.is_null() {
-        drop(unsafe { CString::from_raw(p) });
-    }
+    let _ = catch_unwind(AssertUnwindSafe(|| {
+        if !p.is_null() {
+            drop(unsafe { CString::from_raw(p) });
+        }
+    }));
 }
 
 #[cfg(test)]

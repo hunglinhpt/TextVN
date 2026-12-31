@@ -3,6 +3,7 @@
 //! phần giao thức (`wl`) chỉ build trên Linux.
 
 pub mod apply;
+pub mod done;
 pub mod selection;
 pub mod tray;
 

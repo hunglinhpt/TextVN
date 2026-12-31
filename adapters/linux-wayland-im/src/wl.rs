@@ -9,9 +9,8 @@ use std::os::fd::{AsFd, AsRawFd, OwnedFd};
 use std::os::unix::net::UnixStream;
 use std::time::{Duration, Instant};
 
-use textvn_session::compose::ComposePolicy;
 use textvn_session::xkb::{self as keys, ModState};
-use textvn_session::{Caps, ResetKind, Session, SessionEvent, TimerId};
+use textvn_session::{ResetKind, Session, SessionEvent, TimerId};
 use wayland_client::globals::{registry_queue_init, GlobalListContents};
 use wayland_client::protocol::{wl_keyboard, wl_registry, wl_seat};
 use wayland_client::{Connection, Dispatch, EventQueue, QueueHandle, WEnum};
@@ -27,6 +26,7 @@ use wayland_protocols_misc::zwp_virtual_keyboard_v1::client::{
 use xkbcommon::xkb;
 
 use crate::apply::{Applier, ImRequest};
+use crate::done::{apply_done_fields, Pending};
 use crate::selection::{self, SelectionOutcome};
 use crate::tray::{self, TraySync};
 
@@ -39,33 +39,8 @@ struct TraySock {
     frames: textvn_ipc::client::FrameBuffer,
 }
 
-/// `zwp_text_input_v3.content_purpose.password` (8) — ô mật khẩu ⇒ session passthrough (S3).
-const PURPOSE_PASSWORD: u32 = 8;
-/// `zwp_text_input_v3.content_purpose.pin` (9).
-const PURPOSE_PIN: u32 = 9;
 /// `wl_keyboard.keymap_format.xkb_v1`.
 const KEYMAP_FORMAT_XKB_V1: u32 = 1;
-
-/// Năng lực input-method-v2 khai báo cho session.
-fn caps() -> Caps {
-    Caps {
-        preedit: true,
-        surrounding_text: true,
-        delete_surrounding: true,
-        inline_ghost: false,
-        key_up_events: true,
-        forward_key: true,
-    }
-}
-
-/// Trạng thái double-buffer của `zwp_input_method_v2` (áp ở `done`).
-#[derive(Default)]
-struct Pending {
-    active: Option<bool>,
-    /// `surrounding_text(text, cursor, anchor)` — byte UTF-8.
-    surrounding: Option<(String, u32, u32)>,
-    purpose: Option<u32>,
-}
 
 struct Keymap {
     state: xkb::State,
@@ -418,60 +393,32 @@ impl State {
     fn on_done(&mut self, qh: &QueueHandle<Self>) {
         self.serial = self.serial.wrapping_add(1);
         let p = std::mem::take(&mut self.pending);
-        if let Some(active) = p.active {
-            if active && !self.active {
-                self.active = true;
-                self.applier = Applier::new();
-                // E124: engine + Trợ lý từ MỘT config (`Session::with_config`) — bật Mode 2 / Ctrl+Space trên Wayland.
-                let mut s = Session::with_config(caps(), ComposePolicy::LINUX, self.config.clone());
-                // E173: input-method-v2 chưa có popup emoji inline trên wlroots — tắt để phím ↑/↓/Esc/Tab đi tiếp.
-                s.set_inline_emoji_supported(false);
-                // LOOP-1: kiểm câu lúc dừng gõ chạy ở đường chậm (`run_idle`), không trong đường phím.
-                s.set_idle_poll(true);
-                // SF-22: `surrounding_text` của input-method-v2 đến bất đồng bộ (sau `done`) ⇒ session giữ mô hình chữ
-                // trước caret (D12 của Trợ lý Mode 2 / hoàn tác / Ctrl+Space) — trước đây Wayland không báo gì.
-                s.set_doc_model(true);
-                let secure = matches!(p.purpose, Some(PURPOSE_PASSWORD | PURPOSE_PIN));
-                self.secure = secure;
-                self.surrounding = None;
-                s.restore_enter_mark(self.enter_mark);
-                let _ = s.event(SessionEvent::FocusIn {
-                    app_id: "",
-                    field_role: 0,
-                    secure,
-                    terminal: false,
-                    now_ms: self.now_ms(),
-                });
-                self.session = Some(s);
-                // WL-2: session mới ⇒ theo khay ngay (state.json mới nhất + trạng thái IPC đã biết).
-                self.tray.session_reset();
-                self.tray_poll_files();
-                if self.grab.is_none() {
-                    self.grab = Some(self.im.grab_keyboard(qh, ()));
-                }
-            } else if !active && self.active {
-                self.feed(SessionEvent::FocusOut, None);
-                self.active = false;
-                if let Some(s) = self.session.take() {
-                    self.enter_mark = s.enter_mark();
-                }
-                self.surrounding = None;
-                self.secure = false;
-                self.timers.clear();
-                if let Some(g) = self.grab.take() {
-                    g.release();
-                }
+        let now_ms = self.now_ms();
+        let (activated, deactivated, reqs) = apply_done_fields(
+            &mut self.active,
+            &mut self.secure,
+            &mut self.session,
+            &mut self.enter_mark,
+            &mut self.applier,
+            &mut self.surrounding,
+            p,
+            &self.config,
+            now_ms,
+        );
+        if !reqs.is_empty() {
+            self.send(reqs, None);
+        }
+        if activated {
+            // WL-2: session mới ⇒ theo khay ngay (state.json mới nhất + trạng thái IPC đã biết).
+            self.tray.session_reset();
+            self.tray_poll_files();
+            if self.grab.is_none() {
+                self.grab = Some(self.im.grab_keyboard(qh, ()));
             }
-        }
-        if let Some(purpose) = p.purpose {
-            self.secure = matches!(purpose, PURPOSE_PASSWORD | PURPOSE_PIN);
-        }
-        if let Some((text, cursor, anchor)) = p.surrounding {
-            self.applier.set_surrounding(&text, cursor);
-            self.surrounding = Some((text.clone(), cursor, anchor));
-            // SF-22: nền mô hình chữ trước caret của session (cùng chuỗi đã cắt tại caret).
-            if let Some(before) = self.applier.surrounding_before().map(str::to_owned) {
-                self.feed(SessionEvent::Surrounding { before: &before }, None);
+        } else if deactivated {
+            self.timers.clear();
+            if let Some(g) = self.grab.take() {
+                g.release();
             }
         }
     }

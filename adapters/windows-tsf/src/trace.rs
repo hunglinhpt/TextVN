@@ -70,12 +70,18 @@ thread_local! {
     /// E261: tổng thời gian một lượt sửa chữ nằm ngoài tay bộ gõ: Windows và ứng dụng chưa cho sửa, hoặc đang nhận chữ.
     static APP_TIME: std::cell::Cell<std::time::Duration> = const { std::cell::Cell::new(std::time::Duration::ZERO) };
     static HANDED_OVER: std::cell::Cell<Option<std::time::Instant>> = const { std::cell::Cell::new(None) };
+    /// E268: độ sâu lồng nhau của [`HandOverGuard`] trên luồng hiện tại.
+    static HAND_OVER_DEPTH: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
 }
 
 /// E261: bộ gõ giao việc cho Windows (xin quyền sửa chữ, hoặc đã sửa xong).
 #[cfg(windows)]
 pub fn hand_over() {
-    HANDED_OVER.with(|d| d.set(Some(std::time::Instant::now())));
+    HANDED_OVER.with(|d| {
+        if d.get().is_none() {
+            d.set(Some(std::time::Instant::now()));
+        }
+    });
 }
 
 /// E261: Windows trả việc lại cho bộ gõ (cho phép sửa, hoặc đã giao chữ xong).
@@ -83,6 +89,42 @@ pub fn hand_over() {
 pub fn take_over() {
     if let Some(at) = HANDED_OVER.with(std::cell::Cell::take) {
         APP_TIME.with(|t| t.set(t.get() + at.elapsed()));
+    }
+}
+
+/// E268: RAII guard đánh dấu khoảng thời gian luồng gõ nhường điều khiển đồng bộ cho Win32/DWM
+/// (`CreateWindowExW`, `DwmSetWindowAttribute`, `SetWindowPos`, `ShowWindow`).
+///
+/// An toàn khi lồng nhau hoặc nằm trong một cặp `hand_over()` / `take_over()` thủ công có sẵn:
+/// chỉ guard mở đầu một đợt nhường mới (`started == true`) mới chốt `take_over()` khi `Drop`.
+#[cfg(windows)]
+#[must_use = "guard phải sống suốt lời gọi Win32/DWM cần tách khỏi thời gian riêng của bộ gõ"]
+pub struct HandOverGuard {
+    started: bool,
+}
+
+#[cfg(windows)]
+pub fn handed_over_scope() -> HandOverGuard {
+    let already_handed = HANDED_OVER.with(|d| d.get().is_some());
+    let depth = HAND_OVER_DEPTH.with(|c| {
+        let cur = c.get();
+        c.set(cur.saturating_add(1));
+        cur
+    });
+    let started = depth == 0 && !already_handed;
+    if started {
+        HANDED_OVER.with(|d| d.set(Some(std::time::Instant::now())));
+    }
+    HandOverGuard { started }
+}
+
+#[cfg(windows)]
+impl Drop for HandOverGuard {
+    fn drop(&mut self) {
+        HAND_OVER_DEPTH.with(|c| c.set(c.get().saturating_sub(1)));
+        if self.started {
+            take_over();
+        }
     }
 }
 
@@ -95,6 +137,17 @@ pub struct SlowScope {
     what: &'static str,
     since: std::time::Instant,
     app_before: std::time::Duration,
+}
+
+#[cfg(windows)]
+impl SlowScope {
+    /// Phần thời gian chờ ngoài bộ gõ (`APP_TIME`) đã tích luỹ kể từ khi mở scope này.
+    #[must_use]
+    pub fn app_elapsed(&self) -> std::time::Duration {
+        APP_TIME
+            .with(std::cell::Cell::get)
+            .saturating_sub(self.app_before)
+    }
 }
 
 #[cfg(windows)]
@@ -111,7 +164,7 @@ pub fn slow_scope(tid: u32, what: &'static str) -> SlowScope {
 impl Drop for SlowScope {
     fn drop(&mut self) {
         slow(self.tid, self.what, self.since);
-        let app = APP_TIME.with(std::cell::Cell::get) - self.app_before;
+        let app = self.app_elapsed();
         if app.as_millis() >= SLOW_MS {
             event(
                 self.tid,
@@ -149,5 +202,68 @@ mod tests {
         assert_eq!(vk_label(0x10), "vk10");
         assert_eq!(vk_label(0xA2), "vkA2");
         assert_eq!(vk_label(0x25), "vk25");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn e268_handed_over_scope_accounts_nested_slow_scopes_without_double_counting_pnb() {
+        use std::time::Duration;
+
+        // Reset trạng thái đồng hồ thread-local của luồng test.
+        let _ = super::HANDED_OVER.with(std::cell::Cell::take);
+
+        // P + B1: `key` bọc `emoji-show`, bên trong có 2 tầng `handed_over_scope()` lồng nhau ngủ 30 ms.
+        // Cả `emoji-show` và `key` đều phải nhận ~30 ms vào `app_elapsed` (không = 0, và không cộng đôi thành 60 ms).
+        let outer = super::slow_scope(0, "key");
+        {
+            let inner = super::slow_scope(0, "emoji-show");
+            {
+                let _g1 = super::handed_over_scope();
+                {
+                    let _g2 = super::handed_over_scope();
+                    std::thread::sleep(Duration::from_millis(30));
+                }
+            }
+            let inner_app = inner.app_elapsed();
+            assert!(
+                inner_app >= Duration::from_millis(25) && inner_app < Duration::from_millis(58),
+                "E268 (P/B1): inner slow_scope phải ghi nhận đúng 1 lần thời gian nhường OS (~30ms), thực tế: {inner_app:?}"
+            );
+        }
+        let outer_app = outer.app_elapsed();
+        assert!(
+            outer_app >= Duration::from_millis(25) && outer_app < Duration::from_millis(58),
+            "E268 (P): outer slow_scope cũng phải nhận đủ app_elapsed từ inner, thực tế: {outer_app:?}"
+        );
+        drop(outer);
+
+        // N: Công việc riêng của bộ gõ (không bọc `handed_over_scope`) tuyệt đối KHÔNG được cộng vào `app_elapsed`.
+        let pure_ime = super::slow_scope(0, "emoji-search");
+        std::thread::sleep(Duration::from_millis(15));
+        assert_eq!(
+            pure_ime.app_elapsed(),
+            Duration::ZERO,
+            "E268 (N): việc riêng của bộ gõ không được trừ vào app-time"
+        );
+        drop(pure_ime);
+
+        // B2: `handed_over_scope()` nằm trong một cặp `hand_over()` / `take_over()` thủ công có sẵn không làm đứt cặp ngoài.
+        let manual_outer = super::slow_scope(0, "manual-edit");
+        super::hand_over();
+        std::thread::sleep(Duration::from_millis(15));
+        {
+            let _nested = super::handed_over_scope();
+            std::thread::sleep(Duration::from_millis(15));
+        }
+        assert!(
+            super::HANDED_OVER.with(|c| c.get().is_some()),
+            "E268 (B2): drop guard con không được làm mất mốc hand_over thủ công bên ngoài"
+        );
+        super::take_over();
+        assert!(
+            manual_outer.app_elapsed() >= Duration::from_millis(25),
+            "E268 (B2): cặp hand_over..take_over ngoài phải thu đủ tổng thời gian, thực tế: {:?}",
+            manual_outer.app_elapsed()
+        );
     }
 }

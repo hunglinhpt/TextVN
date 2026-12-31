@@ -604,6 +604,7 @@ pub(crate) mod win {
             let h_px = (POPUP_HEIGHT * dpi) / 96;
             let (x, y) = clamp_to_monitor(ax, ay_top, ay_bot, w_px, h_px);
             unsafe {
+                let _ho = crate::trace::handed_over_scope();
                 let _ = SetWindowPos(hwnd, Some(HWND_TOPMOST), x, y, w_px, h_px, SWP_NOACTIVATE);
                 let _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE);
                 let _ = InvalidateRect(Some(hwnd), None, false);
@@ -724,6 +725,7 @@ pub(crate) mod win {
     }
 
     fn create_popup_window(user_data: isize) -> Option<HWND> {
+        let _ho = crate::trace::handed_over_scope();
         unsafe {
             let hmod = GetModuleHandleW(None).ok()?;
             let hinst = HINSTANCE(hmod.0);

@@ -35,10 +35,18 @@ fn find_rc_exe() -> Option<PathBuf> {
 
 fn main() {
     println!("cargo:rerun-if-changed=tsf.rc");
+    println!("cargo:rerun-if-changed=exports.def");
 
     let target_os = std::env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
     if target_os != "windows" {
         return;
+    }
+
+    let manifest_dir = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap_or_default());
+    let target_env = std::env::var("CARGO_CFG_TARGET_ENV").unwrap_or_default();
+    if target_env == "msvc" {
+        let def_file = manifest_dir.join("exports.def");
+        println!("cargo:rustc-cdylib-link-arg=/DEF:{}", def_file.display());
     }
 
     let out_dir = match std::env::var("OUT_DIR") {
@@ -51,7 +59,6 @@ fn main() {
         return;
     };
 
-    let manifest_dir = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap_or_default());
     let rc_file = manifest_dir.join("tsf.rc");
     let res_file = out_dir.join("tsf.res");
 

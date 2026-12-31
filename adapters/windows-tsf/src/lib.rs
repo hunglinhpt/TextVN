@@ -80,26 +80,32 @@ const HR_E_POINTER: HRESULT = HRESULT(0x8000_4003_u32 as i32);
 const HR_CLASSNOTAVAILABLE: HRESULT = HRESULT(0x8004_0111_u32 as i32);
 
 /// `DllGetClassObject` — Windows COM entrypoint khi loader cần ClassFactory của TIP (WIN-010).
+/// E267: bọc `catch_unwind` để không bao giờ panic qua COM ABI.
+/// E269: không đặt `pub` + `#[no_mangle]` (sinh `symbols.o` thiếu `PRIVATE` gây `LNK4104`);
+/// xuất qua `exports.def` (`PRIVATE`) gắn cho `cdylib` và giữ sống bằng `COM_EXPORTS_KEEPALIVE`.
 ///
 /// # Safety
 /// Caller phải đảm bảo `rclsid`, `riid`, `ppv` trỏ tới bộ nhớ hợp lệ nếu non-null.
 #[cfg(windows)]
-#[no_mangle]
-pub unsafe extern "system" fn DllGetClassObject(
+#[export_name = "DllGetClassObject"]
+unsafe extern "system" fn dll_get_class_object(
     rclsid: *const GUID,
     riid: *const GUID,
     ppv: *mut *mut std::ffi::c_void,
 ) -> HRESULT {
-    if rclsid.is_null() || riid.is_null() || ppv.is_null() {
-        return HR_E_POINTER;
-    }
-    // SAFETY: ppv non-null
-    unsafe { *ppv = std::ptr::null_mut() };
-    if unsafe { *rclsid } != guids::CLSID_TEXTVN_TIP {
-        return HR_CLASSNOTAVAILABLE;
-    }
-    let factory: IClassFactory = class::ClassFactory::new().into();
-    unsafe { factory.query(riid, ppv) }
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        if rclsid.is_null() || riid.is_null() || ppv.is_null() {
+            return HR_E_POINTER;
+        }
+        // SAFETY: ppv non-null
+        unsafe { *ppv = std::ptr::null_mut() };
+        if unsafe { *rclsid } != guids::CLSID_TEXTVN_TIP {
+            return HR_CLASSNOTAVAILABLE;
+        }
+        let factory: IClassFactory = class::ClassFactory::new().into();
+        unsafe { factory.query(riid, ppv) }
+    }))
+    .unwrap_or(HR_CLASSNOTAVAILABLE)
 }
 
 /// `DllCanUnloadNow` — Windows COM entrypoint hỏi DLL có thể unload khỏi bộ nhớ không (WIN-010).
@@ -107,18 +113,33 @@ pub unsafe extern "system" fn DllGetClassObject(
 /// # Safety
 /// Hàm đọc biến atomic toàn cục, an toàn khi gọi từ COM runtime trên mọi luồng.
 #[cfg(windows)]
-#[no_mangle]
-pub unsafe extern "system" fn DllCanUnloadNow() -> HRESULT {
-    // Thread IPC nền sống suốt đời process (không bao giờ join trên STA của app):
-    // DLL phải ở lại bộ nhớ để code của thread đó không bị unmap.
-    if class::OBJECT_COUNT.load(std::sync::atomic::Ordering::SeqCst) == 0
-        && !ipc_client::worker_started()
-    {
-        HR_S_OK
-    } else {
-        HR_S_FALSE
-    }
+#[export_name = "DllCanUnloadNow"]
+unsafe extern "system" fn dll_can_unload_now() -> HRESULT {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        // Thread IPC nền sống suốt đời process (không bao giờ join trên STA của app):
+        // DLL phải ở lại bộ nhớ để code của thread đó không bị unmap.
+        if class::OBJECT_COUNT.load(std::sync::atomic::Ordering::SeqCst) == 0
+            && !ipc_client::worker_started()
+        {
+            HR_S_OK
+        } else {
+            HR_S_FALSE
+        }
+    }))
+    .unwrap_or(HR_S_FALSE)
 }
+
+#[cfg(windows)]
+struct ComExportKeepAlive(#[allow(dead_code)] *const ());
+#[cfg(windows)]
+unsafe impl Sync for ComExportKeepAlive {}
+
+#[cfg(windows)]
+#[used]
+static COM_EXPORTS_KEEPALIVE: [ComExportKeepAlive; 2] = [
+    ComExportKeepAlive(dll_get_class_object as *const ()),
+    ComExportKeepAlive(dll_can_unload_now as *const ()),
+];
 
 /// Range UTF-16 theo offset của TSF text context, `start <= end`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

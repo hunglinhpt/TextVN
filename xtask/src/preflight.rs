@@ -200,7 +200,7 @@ const STEPS: &[Step] = &[
     },
     Step {
         name: "version-sync",
-        guards: "15 chỗ ghi version khớp Cargo.toml",
+        guards: "17 chỗ ghi version + Cargo.lock + hash AUR/Homebrew khớp Cargo.toml",
         argv: &[
             "cargo",
             "run",

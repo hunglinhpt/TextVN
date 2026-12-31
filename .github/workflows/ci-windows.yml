@@ -15,6 +15,9 @@ on:
       # E86: tệp điều phối nhiều agent (board.jsonl, changes/*.md) đổi liên tục — không đốt runner,
       # không đẩy run code đang chờ ra khỏi concurrency group.
       - 'coordination/**'
+      # E271: commit B7b pin hash Homebrew/AUR đã có ci-macos, ci-aur và repo-hygiene chặn riêng.
+      - 'packaging/homebrew/**'
+      - 'packaging/arch/**'
   pull_request:
   workflow_dispatch:
 

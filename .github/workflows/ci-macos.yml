@@ -422,6 +422,7 @@ jobs:
 
   package-candidate:
     name: unsigned macOS package candidate (2 arch)
+    # Chạy trên macos-latest (~2m09s); macos-26-intel cross-build Swift release arm64 chậm >36 phút.
     runs-on: macos-latest
     needs: [packaging-lint, swift, corpus-mac]
     timeout-minutes: 60
@@ -538,7 +539,8 @@ jobs:
     # Job CHẶN riêng trên cả 3 OS (khong continue-on-error, khong phu thuoc baseline may).
     name: PERF-3 abs p99 budget
     timeout-minutes: 20  # E137-OBS: moi job deu co tran tran treo runner
-    runs-on: macos-latest
+    # E271: giảm tải hàng đợi runner arm64 khan hiếm (macos-26-intel ổn định hơn, p99 <= 1 ms dư rộng).
+    runs-on: macos-26-intel
     steps:
       - uses: actions/checkout@v4
         with:

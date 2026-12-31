@@ -242,23 +242,25 @@ mod hook_app {
         }
 
         HOOK_CTX.with(|cell| {
-            *cell.borrow_mut() = Some(GlobalHookContext {
-                engine,
-                state,
-                appdb,
-                hook_handle: HHOOK::default(),
-                mouse_hook_handle: HHOOK::default(),
-                e2e_drop_event: None,
-                inject_allowed: false,
-                start_time: now,
-                current_hwnd: HWND::default(),
-                current_focus: HWND::default(),
-                current_app_id: String::new(),
-                focus_probe_tx,
-                probe_req_tx,
-                focus_probe_rx,
-                assist: AssistUi::start(assist_config(user_config.as_deref())),
-            });
+            if let Ok(mut b) = cell.try_borrow_mut() {
+                *b = Some(GlobalHookContext {
+                    engine,
+                    state,
+                    appdb,
+                    hook_handle: HHOOK::default(),
+                    mouse_hook_handle: HHOOK::default(),
+                    e2e_drop_event: None,
+                    inject_allowed: false,
+                    start_time: now,
+                    current_hwnd: HWND::default(),
+                    current_focus: HWND::default(),
+                    current_app_id: String::new(),
+                    focus_probe_tx,
+                    probe_req_tx,
+                    focus_probe_rx,
+                    assist: AssistUi::start(assist_config(user_config.as_deref())),
+                });
+            }
         });
 
         // Khởi tạo trạng thái Caps Lock ban đầu trước khi cài hook
@@ -301,10 +303,12 @@ mod hook_app {
         }
 
         HOOK_CTX.with(|cell| {
-            if let Some(ctx) = cell.borrow_mut().as_mut() {
-                ctx.hook_handle = hook;
-                ctx.mouse_hook_handle = mouse_hook;
-                ctx.e2e_drop_event = e2e_drop_event;
+            if let Ok(mut b) = cell.try_borrow_mut() {
+                if let Some(ctx) = b.as_mut() {
+                    ctx.hook_handle = hook;
+                    ctx.mouse_hook_handle = mouse_hook;
+                    ctx.e2e_drop_event = e2e_drop_event;
+                }
             }
         });
         // HK-03: watchdog trên chính thread hook (TimerProc chạy trong DispatchMessage).
@@ -334,8 +338,10 @@ mod hook_app {
         .collect();
         // Cửa sổ đang có focus lúc hook khởi động.
         HOOK_CTX.with(|cell| {
-            if let Some(ctx) = cell.borrow_mut().as_mut() {
-                refresh_focus(ctx, unsafe { GetForegroundWindow() }, false);
+            if let Ok(mut b) = cell.try_borrow_mut() {
+                if let Some(ctx) = b.as_mut() {
+                    refresh_focus(ctx, unsafe { GetForegroundWindow() }, false);
+                }
             }
         });
 
@@ -371,15 +377,17 @@ mod hook_app {
 
         // SAFETY: Dọn dẹp hook trước khi thoát
         HOOK_CTX.with(|cell| {
-            if let Some(ctx) = cell.borrow_mut().take() {
-                if !ctx.hook_handle.is_invalid() {
-                    let _ = unsafe { UnhookWindowsHookEx(ctx.hook_handle) };
-                }
-                if !ctx.mouse_hook_handle.is_invalid() {
-                    let _ = unsafe { UnhookWindowsHookEx(ctx.mouse_hook_handle) };
-                }
-                if let Some(ev) = ctx.e2e_drop_event {
-                    let _ = unsafe { CloseHandle(ev) };
+            if let Ok(mut b) = cell.try_borrow_mut() {
+                if let Some(ctx) = b.take() {
+                    if !ctx.hook_handle.is_invalid() {
+                        let _ = unsafe { UnhookWindowsHookEx(ctx.hook_handle) };
+                    }
+                    if !ctx.mouse_hook_handle.is_invalid() {
+                        let _ = unsafe { UnhookWindowsHookEx(ctx.mouse_hook_handle) };
+                    }
+                    if let Some(ev) = ctx.e2e_drop_event {
+                        let _ = unsafe { CloseHandle(ev) };
+                    }
                 }
             }
         });
@@ -390,13 +398,20 @@ mod hook_app {
     }
 
     /// Callback xử lý phím hệ thống cấp thấp (WH_KEYBOARD_LL).
-    /// Tuân thủ luật bất biến tại P1-2 §3: timebox 2ms, loop guard, fail-open.
+    /// Tuân thủ luật bất biến tại P1-2 §3 + S4/E267: timebox 2ms, loop guard, catch_unwind fail-open.
     unsafe extern "system" fn low_level_keyboard_proc(
         code: i32,
         wparam: WPARAM,
         lparam: LPARAM,
     ) -> LRESULT {
-        if code < 0 {
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            low_level_keyboard_proc_inner(code, wparam, lparam)
+        }))
+        .unwrap_or_else(|_| CallNextHookEx(None, code, wparam, lparam))
+    }
+
+    unsafe fn low_level_keyboard_proc_inner(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+        if code < 0 || lparam.0 == 0 {
             return CallNextHookEx(None, code, wparam, lparam);
         }
 
@@ -422,10 +437,12 @@ mod hook_app {
             if let Some(cfg) = load_user_config() {
                 sync_math_flags_from_json(&cfg);
                 HOOK_CTX.with(|cell| {
-                    if let Some(ctx) = cell.borrow_mut().as_mut() {
-                        let _ = ctx.engine.reload_config(&cfg);
-                        if let Some(a) = &ctx.assist {
-                            a.configure(assist_config(Some(&cfg)));
+                    if let Ok(mut b) = cell.try_borrow_mut() {
+                        if let Some(ctx) = b.as_mut() {
+                            let _ = ctx.engine.reload_config(&cfg);
+                            if let Some(a) = &ctx.assist {
+                                a.configure(assist_config(Some(&cfg)));
+                            }
                         }
                     }
                 });
@@ -534,7 +551,9 @@ mod hook_app {
         let mut consumed_silent = false;
 
         HOOK_CTX.with(|cell| {
-            let mut borrow = cell.borrow_mut();
+            let Ok(mut borrow) = cell.try_borrow_mut() else {
+                return;
+            };
             let ctx = match borrow.as_mut() {
                 Some(c) => c,
                 None => return,
@@ -787,25 +806,27 @@ mod hook_app {
         _thread: u32,
         _time: u32,
     ) {
-        if event == EVENT_SYSTEM_DESKTOPSWITCH {
-            // HK-05: khoá máy / UAC / Ctrl+Alt+Del — phím gõ ở desktop kia hook không thấy.
-            WORD_RESET_PENDING.store(true, Ordering::Release);
-            CARET_SEQ.fetch_add(1, Ordering::AcqRel);
-            DEAD_KEY_ARMED.store(false, Ordering::Release);
-            return;
-        }
-        let fg = GetForegroundWindow();
-        HOOK_CTX.with(|cell| {
-            if let Ok(mut borrow) = cell.try_borrow_mut() {
-                if let Some(ctx) = borrow.as_mut() {
-                    if event == EVENT_OBJECT_FOCUS && is_popup_list_event(ctx, fg, hwnd) {
-                        e2e_diag!("focus popup-list ignored");
-                        return;
-                    }
-                    refresh_focus(ctx, fg, event == EVENT_OBJECT_FOCUS);
-                }
+        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            if event == EVENT_SYSTEM_DESKTOPSWITCH {
+                // HK-05: khoá máy / UAC / Ctrl+Alt+Del — phím gõ ở desktop kia hook không thấy.
+                WORD_RESET_PENDING.store(true, Ordering::Release);
+                CARET_SEQ.fetch_add(1, Ordering::AcqRel);
+                DEAD_KEY_ARMED.store(false, Ordering::Release);
+                return;
             }
-        });
+            let fg = GetForegroundWindow();
+            HOOK_CTX.with(|cell| {
+                if let Ok(mut borrow) = cell.try_borrow_mut() {
+                    if let Some(ctx) = borrow.as_mut() {
+                        if event == EVENT_OBJECT_FOCUS && is_popup_list_event(ctx, fg, hwnd) {
+                            e2e_diag!("focus popup-list ignored");
+                            return;
+                        }
+                        refresh_focus(ctx, fg, event == EVENT_OBJECT_FOCUS);
+                    }
+                }
+            });
+        }));
     }
 
     fn reset_hook_engine() {
@@ -915,20 +936,22 @@ mod hook_app {
     }
 
     unsafe extern "system" fn apply_wait_proc(_hwnd: HWND, _msg: u32, _id: usize, _time: u32) {
-        let Some((pick, by_click, id, left)) = APPLY_WAIT.get() else {
-            return;
-        };
-        if modifiers_held() {
-            if left == 0 {
-                cancel_apply_wait();
-                e2e_diag!("assist apply: modifiers held");
-            } else {
-                APPLY_WAIT.set(Some((pick, by_click, id, left - 1)));
+        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let Some((pick, by_click, id, left)) = APPLY_WAIT.get() else {
+                return;
+            };
+            if modifiers_held() {
+                if left == 0 {
+                    cancel_apply_wait();
+                    e2e_diag!("assist apply: modifiers held");
+                } else {
+                    APPLY_WAIT.set(Some((pick, by_click, id, left - 1)));
+                }
+                return;
             }
-            return;
-        }
-        cancel_apply_wait();
-        apply_assist(pick, by_click);
+            cancel_apply_wait();
+            apply_assist(pick, by_click);
+        }));
     }
 
     /// HK-11: áp gợi ý đã chọn. Chạy ở vòng lặp tin của luồng hook (chủ engine), không trong callback phím.
@@ -1067,21 +1090,30 @@ mod hook_app {
         wparam: WPARAM,
         lparam: LPARAM,
     ) -> LRESULT {
-        if code >= 0 {
-            let ms = &*(lparam.0 as *const MSLLHOOKSTRUCT);
-            LAST_SEEN_INPUT.store(ms.time, Ordering::Release);
-            if mouse_message_resets_word(wparam.0 as u32) {
-                WORD_RESET_PENDING.store(true, Ordering::Release);
-                CARET_SEQ.fetch_add(1, Ordering::AcqRel);
-                DEAD_KEY_ARMED.store(false, Ordering::Release);
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            if code >= 0 && lparam.0 != 0 {
+                let ms = &*(lparam.0 as *const MSLLHOOKSTRUCT);
+                LAST_SEEN_INPUT.store(ms.time, Ordering::Release);
+                if mouse_message_resets_word(wparam.0 as u32) {
+                    WORD_RESET_PENDING.store(true, Ordering::Release);
+                    CARET_SEQ.fetch_add(1, Ordering::AcqRel);
+                    DEAD_KEY_ARMED.store(false, Ordering::Release);
+                }
             }
-        }
-        CallNextHookEx(None, code, wparam, lparam)
+            CallNextHookEx(None, code, wparam, lparam)
+        }))
+        .unwrap_or_else(|_| CallNextHookEx(None, code, wparam, lparam))
     }
 
     /// HK-03: Windows gỡ hook cấp thấp ÂM THẦM khi callback quá `LowLevelHooksTimeout`
     /// (máy chậm, swap). Có input mới mà cả hai hook đều không thấy ⇒ cài lại cả hai.
     unsafe extern "system" fn hook_watchdog_proc(_hwnd: HWND, _msg: u32, _id: usize, _time: u32) {
+        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            hook_watchdog_proc_inner();
+        }));
+    }
+
+    unsafe fn hook_watchdog_proc_inner() {
         HOOK_CTX.with(|cell| {
             let Ok(mut borrow) = cell.try_borrow_mut() else {
                 return;

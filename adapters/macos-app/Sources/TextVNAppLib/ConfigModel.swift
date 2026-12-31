@@ -114,7 +114,7 @@ public struct AssistDisplay: Codable, Equatable {
     public var hide_on_auto_fix: Bool
     /// Hiện gợi ý khi gặp dấu kết thúc câu (`.` `!` `?`) — mặc định `true`.
     public var show_on_sentence_end: Bool
-    /// Ngừng gõ bao lâu (ms) thì hiện gợi ý — mặc định `700`.
+    /// Ngừng gõ bao lâu (ms) thì hiện gợi ý — mặc định `1000`.
     public var idle_ms: Int
     /// Hiện gợi ý ngay khi gõ dấu phẩy — mặc định `false` (tránh spam UI).
     public var show_on_comma: Bool

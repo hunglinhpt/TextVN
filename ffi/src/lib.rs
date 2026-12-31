@@ -1070,17 +1070,20 @@ pub extern "C" fn ime_suggest(
     _word_len: u32,
     out: *mut ime_suggest_v1,
 ) -> i32 {
-    if inst.is_null() || out.is_null() {
-        return IME_ERR_INVALID_ARG;
-    }
-    let out = unsafe { &mut *out };
-    *out = ime_suggest_v1 {
-        abi_version: IME_ABI_VERSION,
-        count: 0,
-        lens: [0; IME_MAX_SUGGEST],
-        items: [[0; IME_MAX_TEXT]; IME_MAX_SUGGEST],
-    };
-    IME_ERR_INTERNAL
+    catch_unwind(AssertUnwindSafe(|| {
+        if inst.is_null() || out.is_null() {
+            return IME_ERR_INVALID_ARG;
+        }
+        let out = unsafe { &mut *out };
+        *out = ime_suggest_v1 {
+            abi_version: IME_ABI_VERSION,
+            count: 0,
+            lens: [0; IME_MAX_SUGGEST],
+            items: [[0; IME_MAX_TEXT]; IME_MAX_SUGGEST],
+        };
+        IME_ERR_INTERNAL
+    }))
+    .unwrap_or(IME_ERR_INTERNAL)
 }
 
 /// Kiểm tra appdb trước khi adapter dùng nó. Chưa có `data/preset.pub` trong
@@ -1197,11 +1200,14 @@ pub extern "C" fn ime_strategy_resolve(
 /// KHÔNG giữ pointer qua các lần gọi sau và KHÔNG free.
 #[no_mangle]
 pub extern "C" fn ime_last_error(inst: *const ime_instance) -> *const c_char {
-    if inst.is_null() {
-        return c"".as_ptr();
-    }
-    let inst = unsafe { &*inst };
-    inst.last_error.as_ptr()
+    catch_unwind(AssertUnwindSafe(|| {
+        if inst.is_null() {
+            return c"".as_ptr();
+        }
+        let inst = unsafe { &*inst };
+        inst.last_error.as_ptr()
+    }))
+    .unwrap_or(c"".as_ptr())
 }
 
 /// Xác định loại trigger của ký tự Unicode (D11 · P4-0 §4.1).
@@ -1212,14 +1218,17 @@ pub extern "C" fn ime_last_error(inst: *const ime_instance) -> *const c_char {
 /// - `IME_ASSIST_TRIGGER_NONE` (0): không phải trigger.
 #[no_mangle]
 pub extern "C" fn ime_assist_trigger_kind(ch: u32) -> u32 {
-    let Some(c) = char::from_u32(ch) else {
-        return IME_ASSIST_TRIGGER_NONE;
-    };
-    match c {
-        '.' | '!' | '?' => IME_ASSIST_TRIGGER_SENTENCE,
-        ' ' | ',' | ';' | ':' => IME_ASSIST_TRIGGER_WORD,
-        _ => IME_ASSIST_TRIGGER_NONE,
-    }
+    catch_unwind(AssertUnwindSafe(|| {
+        let Some(c) = char::from_u32(ch) else {
+            return IME_ASSIST_TRIGGER_NONE;
+        };
+        match c {
+            '.' | '!' | '?' => IME_ASSIST_TRIGGER_SENTENCE,
+            ' ' | ',' | ';' | ':' => IME_ASSIST_TRIGGER_WORD,
+            _ => IME_ASSIST_TRIGGER_NONE,
+        }
+    }))
+    .unwrap_or(IME_ASSIST_TRIGGER_NONE)
 }
 
 /// Tu dien du phong mac dinh 3 tang (OS/runtime-enchant -> tu dien trinh duyet
@@ -1551,20 +1560,23 @@ pub extern "C" fn ime_assist_set_spell_provider(
     inst: *mut ime_instance,
     provider: *const ime_os_spell_v1,
 ) -> i32 {
-    if inst.is_null() {
-        return IME_ERR_INVALID_ARG;
-    }
-    let inst = unsafe { &mut *inst };
-    if provider.is_null() {
-        inst.spell_provider = None;
-        return IME_OK;
-    }
-    let p = unsafe { *provider };
-    if p.abi_version != IME_ABI_VERSION {
-        return IME_ERR_ABI;
-    }
-    inst.spell_provider = Some(p);
-    IME_OK
+    catch_unwind(AssertUnwindSafe(|| {
+        if inst.is_null() {
+            return IME_ERR_INVALID_ARG;
+        }
+        let inst = unsafe { &mut *inst };
+        if provider.is_null() {
+            inst.spell_provider = None;
+            return IME_OK;
+        }
+        let p = unsafe { *provider };
+        if p.abi_version != IME_ABI_VERSION {
+            return IME_ERR_ABI;
+        }
+        inst.spell_provider = Some(p);
+        IME_OK
+    }))
+    .unwrap_or(IME_ERR_INTERNAL)
 }
 
 /// Chuyển UTF-16 thành `String` — trả `Err` khi dãy lệch (unpaired surrogate).
@@ -2574,12 +2586,15 @@ pub extern "C" fn ime_assist_app_disabled(
     len: usize,
     app_id: *const c_char,
 ) -> i32 {
-    if cfg.is_null() || app_id.is_null() {
-        return 0;
-    }
-    let cfg = unsafe { slice::from_raw_parts(cfg, len) };
-    let app = unsafe { std::ffi::CStr::from_ptr(app_id) };
-    assist_policy_abi::ime_assist_app_disabled_impl(cfg, app.to_bytes())
+    catch_unwind(AssertUnwindSafe(|| {
+        if cfg.is_null() || app_id.is_null() {
+            return 0;
+        }
+        let cfg = unsafe { slice::from_raw_parts(cfg, len) };
+        let app = unsafe { std::ffi::CStr::from_ptr(app_id) };
+        assist_policy_abi::ime_assist_app_disabled_impl(cfg, app.to_bytes())
+    }))
+    .unwrap_or(0)
 }
 
 // ---- E116 (SF-14): IMK — PASS khi marked còn mở có giữ buffer câu không (`textvn_session::imk`) ----

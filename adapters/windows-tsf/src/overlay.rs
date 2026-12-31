@@ -388,6 +388,7 @@ impl CandidateOverlay {
             return true;
         }
         unsafe {
+            let _ho = crate::trace::handed_over_scope();
             let hinstance = GetModuleHandleW(None).unwrap_or_default();
             let wc = WNDCLASSEXW {
                 cbSize: std::mem::size_of::<WNDCLASSEXW>() as u32,
@@ -424,6 +425,7 @@ impl CandidateOverlay {
             return HWND::default();
         }
         unsafe {
+            let _ho = crate::trace::handed_over_scope();
             let hinstance = GetModuleHandleW(None).unwrap_or_default();
             // Tiêu đề KHÔNG chứa nội dung người dùng (Fassist-23): nó là tên
             // window, không phải câu đang sửa.
@@ -488,6 +490,7 @@ impl CandidateOverlay {
         });
 
         unsafe {
+            let _ho = crate::trace::handed_over_scope();
             let _ = SetWindowPos(
                 hwnd,
                 Some(HWND_TOPMOST),
