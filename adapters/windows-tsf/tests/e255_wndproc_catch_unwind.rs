@@ -112,19 +112,71 @@ fn e269_com_exports_use_private_def_without_pub_no_mangle() {
 }
 
 #[cfg(windows)]
+fn locate_or_build_tsf_dll() -> std::path::PathBuf {
+    // Tìm `textvn_win_tsf.dll` ở bất kỳ thư mục tổ tiên nào của test binary
+    // (tương thích cả Cargo < 1.100 `target/<profile>/deps/` lẫn Cargo >= 1.100
+    // `target/<profile>/build/<pkg>/<hash>/out/` và cả `target/<triple>/<profile>/`).
+    let exe = std::env::current_exe().expect("current_exe");
+    for anc in exe.ancestors().skip(1) {
+        let cand = anc.join("textvn_win_tsf.dll");
+        if cand.is_file() {
+            return cand;
+        }
+        if anc.file_name().and_then(|n| n.to_str()) == Some("target") {
+            break;
+        }
+    }
+
+    // Runner CI sạch chạy `cargo test --workspace` chỉ dựng rlib mà chưa link cdylib:
+    // dựng đúng cdylib `textvn-win-tsf` bằng `--message-format=json` để lấy đường dẫn `.dll` chuẩn.
+    let manifest = Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml");
+    let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
+    let mut cmd = std::process::Command::new(cargo);
+    cmd.args(["build", "--lib", "--message-format=json", "--manifest-path"])
+        .arg(&manifest);
+    // Nếu test chạy với `--target <triple>` (ví dụ `target/<triple>/debug/...`), giữ đúng target.
+    if let Some(target_idx) = exe.components().position(|c| c.as_os_str() == "target") {
+        if let Some(next) = exe.components().nth(target_idx + 1) {
+            let s = next.as_os_str().to_string_lossy();
+            if s.contains('-') && s.matches('-').count() >= 2 {
+                cmd.args(["--target", &s]);
+            }
+        }
+    }
+    let out = cmd.output().expect("chạy cargo build --lib textvn-win-tsf");
+    assert!(
+        out.status.success(),
+        "E269: `cargo build --lib textvn-win-tsf` thất bại: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    for line in stdout.lines() {
+        if !line.contains("\"compiler-artifact\"") || !line.contains("textvn_win_tsf.dll") {
+            continue;
+        }
+        if let Some(pos) = line.find("textvn_win_tsf.dll") {
+            let before = &line[..pos];
+            if let Some(q) = before.rfind('"') {
+                let raw = &line[q + 1..pos + "textvn_win_tsf.dll".len()];
+                let unescaped = raw.replace("\\\\", "\\");
+                let p = std::path::PathBuf::from(unescaped);
+                if p.is_file() {
+                    return p;
+                }
+            }
+        }
+    }
+    panic!("E269: không tìm thấy đường dẫn `textvn_win_tsf.dll` trong output của cargo build");
+}
+
+#[cfg(windows)]
 #[test]
 fn e269_built_tsf_dll_exports_callable_com_entrypoints() {
     use windows::core::{s, PCWSTR};
     use windows::Win32::Foundation::FreeLibrary;
     use windows::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
 
-    // Tìm `textvn_win_tsf.dll` trong cùng thư mục profile (`target/<profile>`) với test binary hiện tại.
-    let exe = std::env::current_exe().expect("current_exe");
-    let profile_dir = exe
-        .parent()
-        .and_then(|p| p.parent())
-        .expect("target/<profile> dir");
-    let dll_path = profile_dir.join("textvn_win_tsf.dll");
+    let dll_path = locate_or_build_tsf_dll();
     assert!(
         dll_path.is_file(),
         "E269: không tìm thấy `{}` để kiểm tra bảng PE Export",
