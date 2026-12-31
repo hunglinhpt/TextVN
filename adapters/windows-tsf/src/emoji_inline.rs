@@ -657,6 +657,7 @@ mod imp {
             }
         });
         unsafe {
+            let _ho = crate::trace::handed_over_scope();
             let _ = SetWindowPos(
                 hwnd,
                 Some(HWND_TOPMOST),
@@ -711,6 +712,7 @@ mod imp {
                 return HWND::default();
             }
             unsafe {
+                let _ho = crate::trace::handed_over_scope();
                 let hinst = GetModuleHandleW(None).unwrap_or_default();
                 match CreateWindowExW(
                     WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST,

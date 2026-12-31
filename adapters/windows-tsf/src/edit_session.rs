@@ -788,9 +788,10 @@ pub fn open_emoji_picker(shared: &Rc<TsfShared>, ctx: Option<&ITfContext>) {
         .unwrap_or_default();
     crate::trace::slow(shared.tid, "emoji-search", started);
     let anchor = caret_screen_anchor();
-    let started = std::time::Instant::now();
-    shared.emoji_picker.show(anchor, items);
-    crate::trace::slow(shared.tid, "emoji-show", started);
+    {
+        let _slow = crate::trace::slow_scope(shared.tid, "emoji-show");
+        shared.emoji_picker.show(anchor, items);
+    }
 }
 
 /// P12: lấy tọa độ màn hình của caret (GetGUIThreadInfo + ClientToScreen), không cần edit session.
@@ -2477,13 +2478,15 @@ impl DriveKeySession {
             cmds
         };
         crate::trace::slow(shared.tid, "key-session", stage);
-        let stage = std::time::Instant::now();
-        let applied = crate::drive::plan_from_commands(cmds.as_slice(), comp.is_some());
-        let apply_res = drive_apply_plans(&self.shared, &self.ctx, ec, &sel, comp, &applied);
-        if apply_res.is_ok() {
-            drive_side_effects(&self.shared, &self.ctx, ec, cmds.as_slice(), true);
-        }
-        crate::trace::slow(shared.tid, "key-apply", stage);
+        let (applied, apply_res) = {
+            let _apply_slow = crate::trace::slow_scope(shared.tid, "key-apply");
+            let applied = crate::drive::plan_from_commands(cmds.as_slice(), comp.is_some());
+            let apply_res = drive_apply_plans(&self.shared, &self.ctx, ec, &sel, comp, &applied);
+            if apply_res.is_ok() {
+                drive_side_effects(&self.shared, &self.ctx, ec, cmds.as_slice(), true);
+            }
+            (applied, apply_res)
+        };
         cmds.clear();
         if let Ok(mut guard) = shared.drive.try_borrow_mut() {
             guard.cmds = cmds;

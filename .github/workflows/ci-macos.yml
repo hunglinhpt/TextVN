@@ -422,7 +422,9 @@ jobs:
 
   package-candidate:
     name: unsigned macOS package candidate (2 arch)
-    runs-on: macos-latest
+    # E271: build-macos.sh cross-compile universal arm64+x86_64 qua rustup target + swift --arch,
+    # chạy trên macos-26-intel để tránh kẹt hàng đợi runner arm64 (imk-e2e vẫn chạy trên macos-latest arm64).
+    runs-on: macos-26-intel
     needs: [packaging-lint, swift, corpus-mac]
     timeout-minutes: 60
     steps:
@@ -538,7 +540,8 @@ jobs:
     # Job CHẶN riêng trên cả 3 OS (khong continue-on-error, khong phu thuoc baseline may).
     name: PERF-3 abs p99 budget
     timeout-minutes: 20  # E137-OBS: moi job deu co tran tran treo runner
-    runs-on: macos-latest
+    # E271: giảm tải hàng đợi runner arm64 khan hiếm (macos-26-intel ổn định hơn, p99 <= 1 ms dư rộng).
+    runs-on: macos-26-intel
     steps:
       - uses: actions/checkout@v4
         with:

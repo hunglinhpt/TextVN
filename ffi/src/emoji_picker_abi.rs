@@ -330,21 +330,24 @@ pub(crate) fn ime_emoji_picker_view_impl(
     if out.abi_version != IME_EMOJI_PICKER_ABI_VERSION {
         return IME_ERR_ABI;
     }
-    let pk = &p.picker;
-    out.open = u32::from(pk.is_open());
-    out.category = u32::from(pk.category());
-    out.selected = pk.selected() as u32;
-    out.first_visible = pk.first_visible() as u32;
-    out.total = pk.items().len() as u32;
-    out.query_len = put_cstr(&mut out.query, pk.query()) as u32;
-    let vis = pk.visible_items();
-    let n = vis.len().min(IME_EPK_VIEW_MAX);
-    for (slot, e) in out.items.iter_mut().zip(vis.iter().take(n)) {
-        put_cstr(&mut slot.glyph, e.glyph);
-        put_cstr(&mut slot.shortcode, e.shortcode);
-    }
-    out.count = n as u32;
-    IME_OK
+    guarded(|| {
+        let pk = &p.picker;
+        out.open = u32::from(pk.is_open());
+        out.category = u32::from(pk.category());
+        out.selected = pk.selected() as u32;
+        out.first_visible = pk.first_visible() as u32;
+        out.total = pk.items().len() as u32;
+        out.query_len = put_cstr(&mut out.query, pk.query()) as u32;
+        let vis = pk.visible_items();
+        let n = vis.len().min(IME_EPK_VIEW_MAX);
+        for (slot, e) in out.items.iter_mut().zip(vis.iter().take(n)) {
+            put_cstr(&mut slot.glyph, e.glyph);
+            put_cstr(&mut slot.shortcode, e.shortcode);
+        }
+        out.count = n as u32;
+        IME_OK
+    })
+    .unwrap_or(IME_ERR_INTERNAL)
 }
 
 /// EMOJI-6e: byte tối đa của một trường chi tiết (vi keywords có thể dài ~200 byte) kể cả NUL.
@@ -473,7 +476,7 @@ mod tests {
         );
         let sc = std::str::from_utf8(&d.shortcode[..])
             .unwrap()
-            .trim_end_matches(' ');
+            .trim_end_matches('\0');
         assert_eq!(sc, first.shortcode);
     }
 

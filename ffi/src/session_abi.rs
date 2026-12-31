@@ -857,29 +857,33 @@ pub(crate) fn ime_session_emoji_accept_suggestion_impl(
     idx: i32,
     out: *mut ime_session_out_v1,
 ) -> i32 {
-    if s.is_null() || out.is_null() || idx < 0 {
-        return IME_ERR_INVALID_ARG;
-    }
-    let ev = ime_session_event_v1 {
-        abi_version: IME_SESSION_ABI_VERSION,
-        kind: IME_SEV_EMOJI_ACCEPT,
-        vk: 0,
-        ch: 0,
-        mods: 0,
-        now_ms: 0,
-        text: std::ptr::null(),
-        text_len: 0,
-        arg: idx as u32,
-    };
-    let rc = ime_session_event_impl(s, &ev, out);
-    if rc != IME_OK {
-        return rc;
-    }
-    let out_ref = unsafe { &*out };
-    let has_edit = out_ref.cmds[..out_ref.count as usize]
-        .iter()
-        .any(|c| matches!(c.kind, IME_SCMD_COMMIT | IME_SCMD_DELETE_BEFORE));
-    i32::from(has_edit)
+    catch_unwind(AssertUnwindSafe(|| {
+        if s.is_null() || out.is_null() || idx < 0 {
+            return IME_ERR_INVALID_ARG;
+        }
+        let ev = ime_session_event_v1 {
+            abi_version: IME_SESSION_ABI_VERSION,
+            kind: IME_SEV_EMOJI_ACCEPT,
+            vk: 0,
+            ch: 0,
+            mods: 0,
+            now_ms: 0,
+            text: std::ptr::null(),
+            text_len: 0,
+            arg: idx as u32,
+        };
+        let rc = ime_session_event_impl(s, &ev, out);
+        if rc != IME_OK {
+            return rc;
+        }
+        let out_ref = unsafe { &*out };
+        let count = (out_ref.count as usize).min(out_ref.cmds.len());
+        let has_edit = out_ref.cmds[..count]
+            .iter()
+            .any(|c| matches!(c.kind, IME_SCMD_COMMIT | IME_SCMD_DELETE_BEFORE));
+        i32::from(has_edit)
+    }))
+    .unwrap_or(IME_ERR_INTERNAL)
 }
 
 /// EMOJI-2b: query picker hiện tại (word sau `:`) — ghi UTF-8 + NUL, trả số byte;

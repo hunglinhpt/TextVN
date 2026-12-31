@@ -57,7 +57,7 @@
     },
     "style_profile": {
       "type": "object",
-      "default": { "enabled": true, "decided": false, "rsi": { "keys_typed": 0, "accepts": 0, "chars_saved": 0 }, "words": [], "corrections": [], "max_total_bytes": 16384 },
+      "default": { "enabled": true, "decided": false, "rsi": { "keys_typed": 0, "accepts": 0, "chars_saved": 0, "sel_fixes": 0 }, "words": [], "corrections": [], "rejections": [], "max_total_bytes": 16384 },
       "additionalProperties": false,
       "properties": {
         "enabled": {
@@ -143,7 +143,7 @@
     },
     "suggest": {
       "type": "object",
-      "default": { "enabled": false },
+      "default": { "enabled": false, "emoji_inline": true, "trigger": "tab" },
       "additionalProperties": true,
       "properties": {
         "enabled": {
@@ -163,7 +163,7 @@
           "$comment": "Phim kich hoat hoan tat tu (vong 24). tab_and_space: Space cung hoan tat tu (kem space) khi tu dang go CHUA phai tu dung hoan chinh - khong bao gio viet lai tu da dung."
         }
       },
-      "$comment": "Go y hoan tat tu. Chi `enabled` duoc engine dung hien tai."
+      "$comment": "Goi y hoan tat tu va bang emoji inline khi go ':'."
     },
     "math": {
       "type": "object",
@@ -323,6 +323,7 @@
         "display": {
           "type": "object",
           "default": {
+            "hide_on_auto_fix": false,
             "show_on_sentence_end": true,
             "idle_ms": 1000,
             "show_on_comma": false
@@ -366,7 +367,7 @@
           "$comment": "Bat/tat rieng theo app_id (lowercase). Vi du: {\"notepad\": true, \"code.exe\": false}. Thieu = dung chung."
         }
       },
-      "$comment": "Tro ly ngu phap (Phan 4 - P4-0 §7). Toan bo mac dinh TAT: bat la lua chon ro rang cua nguoi dung (D20)."
+      "$comment": "Tro ly ngu phap (Phan 4 - P4-0 §7). Mac dinh mode = highlight (bat tu 0.2.38, chu repo yeu cau); nguoi dung co the tat hoan toan bang mode = off."
     },
     "macros": {
       "type": "array",

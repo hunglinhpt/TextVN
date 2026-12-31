@@ -84,6 +84,7 @@ impl GhostText {
         }
         // SAFETY: đăng ký class một lần trong process; lỗi "đã tồn tại" coi là xong.
         unsafe {
+            let _ho = crate::trace::handed_over_scope();
             let hinstance = GetModuleHandleW(None).unwrap_or_default();
             let wc = WNDCLASSEXW {
                 cbSize: std::mem::size_of::<WNDCLASSEXW>() as u32,
@@ -113,6 +114,7 @@ impl GhostText {
         // SAFETY: tạo popup layered trên thread UI hiện tại; tiêu đề không chứa
         // nội dung người dùng.
         unsafe {
+            let _ho = crate::trace::handed_over_scope();
             let hinstance = GetModuleHandleW(None).unwrap_or_default();
             let Ok(hwnd) = CreateWindowExW(
                 WS_EX_TOOLWINDOW
@@ -168,6 +170,7 @@ impl GhostText {
         });
         // SAFETY: cửa sổ của thread hiện tại; không activate. Đang ẩn thì để ẩn, `TIMER_REVEAL` mới hiện.
         unsafe {
+            let _ho = crate::trace::handed_over_scope();
             let _ = SetWindowPos(
                 hwnd,
                 Some(HWND_TOPMOST),

@@ -722,7 +722,64 @@ fn find_broken_c_literals(bytes: &[u8], cpp: bool) -> Vec<usize> {
     bad
 }
 
-/// Gate E33: mã C/C++/ObjC không có literal bị cắt ngang dòng và không có byte NUL.
+/// E266: các đường dẫn nhị phân / fuzz corpus hợp pháp được phép chứa byte `0x00`.
+/// Mọi tệp mã nguồn, cấu hình, script, tài liệu còn lại trong repo đều là văn bản
+/// UTF-8/ASCII thuần và CẤM chứa byte `0x00` trần (làm `git diff`/review coi là nhị phân).
+fn is_allowed_binary_nul_path(rel_path: &str) -> bool {
+    let norm = rel_path.replace('\\', "/");
+    if norm.starts_with("fuzz/corpus/") {
+        return true;
+    }
+    let lower = norm.to_ascii_lowercase();
+    const BIN_EXTS: &[&str] = &[
+        ".png", ".ico", ".icns", ".rgba", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".woff",
+        ".woff2", ".ttf", ".otf", ".zip", ".gz", ".xz", ".zst", ".bz2", ".pdf", ".msix", ".appx",
+        ".msi", ".exe", ".dll", ".so", ".dylib", ".a", ".lib", ".pdb",
+    ];
+    BIN_EXTS.iter().any(|ext| lower.ends_with(ext))
+}
+
+/// E266: trả về danh sách số dòng (1-based, khử trùng trên cùng một dòng) có chứa byte `0x00`.
+fn find_nul_lines(bytes: &[u8]) -> Vec<usize> {
+    let mut bad = Vec::new();
+    let mut line = 1usize;
+    let mut reported_line = 0usize;
+    for &b in bytes {
+        if b == 0 {
+            if reported_line != line {
+                bad.push(line);
+                reported_line = line;
+            }
+        } else if b == b'\n' {
+            line += 1;
+        }
+    }
+    bad
+}
+
+/// E266: quét toàn bộ tệp được git theo dõi (trừ tệp nhị phân/fuzz corpus hợp lệ) tìm byte `0x00` trần.
+fn scan_repo_text_nul_bytes(root: &Path) -> Result<(usize, Vec<String>), String> {
+    let all_files = git_list(&[])?;
+    let mut scanned_text = 0usize;
+    let mut bad = Vec::new();
+    for path in &all_files {
+        if is_allowed_binary_nul_path(path) {
+            continue;
+        }
+        let full = root.join(path);
+        if !full.is_file() {
+            continue;
+        }
+        scanned_text += 1;
+        let bytes = fs::read(&full).map_err(|e| format!("không đọc được `{path}`: {e}"))?;
+        for lineno in find_nul_lines(&bytes) {
+            bad.push(format!("{path}:{lineno}"));
+        }
+    }
+    Ok((scanned_text, bad))
+}
+
+/// Gate E33 + E266: mã C/C++/ObjC không có literal bị cắt ngang dòng và MỌI tệp văn bản/mã nguồn không có byte NUL.
 pub fn c_literals() -> Result<(), String> {
     let root = repo_root();
     let files = git_list(&["*.c", "*.h", "*.cpp", "*.hpp", "*.cc", "*.m", "*.mm"])?;
@@ -742,14 +799,20 @@ pub fn c_literals() -> Result<(), String> {
             bad.push(format!("{path}:{lineno}"));
         }
     }
+    let (scanned_text, nul_bad) = scan_repo_text_nul_bytes(&root)?;
+    for loc in nul_bad {
+        if !bad.contains(&loc) {
+            bad.push(loc);
+        }
+    }
     if bad.is_empty() {
         println!(
-            "check_c_literals: OK ({scanned} file C/C++/ObjC, khong co literal cat dong / NUL)"
+            "check_c_literals: OK ({scanned} file C/C++/ObjC, {scanned_text} file van ban khong co literal cat dong / NUL)"
         );
         Ok(())
     } else {
         let mut msg = String::from(
-            "literal C/C++ bi cat ngang dong hoac co byte NUL (E33: escape \\n/\\0 bi shell bien thanh ky tu that):",
+            "literal C/C++ bi cat ngang dong hoac tep van ban co byte NUL (E33/E266: escape \\n/\\0 bi bien thanh byte 0x00 that):",
         );
         for loc in &bad {
             msg.push_str(&format!("\n  {loc}"));
@@ -1876,6 +1939,39 @@ jobs:
             find_pkg_without_timeout(good).is_empty(),
             "{:?}",
             find_pkg_without_timeout(good)
+        );
+    }
+
+    #[test]
+    fn e266_nul_scanner_pnb() {
+        // P: phát hiện đúng dòng có byte 0x00 trần (khử trùng 2 byte trên cùng một dòng).
+        let sample = b"fn ok() {}\nlet a = ['\0', '\0'];\nlet b = '\\0';\nlet c = '\0';\n";
+        assert_eq!(find_nul_lines(sample), vec![2, 4]);
+        // N: escape ASCII `\0` hợp lệ không có byte 0x00 thật.
+        assert!(find_nul_lines(b"let buf = ['\\0'; 40];\n").is_empty());
+        // B: phân loại đường dẫn nhị phân/fuzz corpus vs mã nguồn/văn bản.
+        assert!(is_allowed_binary_nul_path("docs/images/bang-emoji.png"));
+        assert!(is_allowed_binary_nul_path(
+            "adapters/windows-ui/assets/textvn_brand.rgba"
+        ));
+        assert!(is_allowed_binary_nul_path("fuzz/corpus/ffi_key/key_duocj"));
+        assert!(!is_allowed_binary_nul_path(
+            "core/src/post/emoji_catalog.rs"
+        ));
+        assert!(!is_allowed_binary_nul_path("ffi/src/emoji_picker_abi.rs"));
+        assert!(!is_allowed_binary_nul_path("scripts/clean-target.ps1"));
+    }
+
+    #[test]
+    fn e266_repo_text_files_have_no_raw_nul_bytes() {
+        let (scanned, bad) = scan_repo_text_nul_bytes(&repo_root()).expect("scan repo NUL bytes");
+        assert!(
+            scanned > 200,
+            "phải quét toàn bộ tệp văn bản trong repo, thực tế: {scanned}"
+        );
+        assert!(
+            bad.is_empty(),
+            "E266: tệp mã nguồn/văn bản chứa byte 0x00 trần (dùng '\\0' thay cho NUL thật): {bad:?}"
         );
     }
 }

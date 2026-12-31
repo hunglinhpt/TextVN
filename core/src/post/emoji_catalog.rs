@@ -1841,7 +1841,7 @@ pub fn fold_search_key(input: &str) -> String {
 ///
 /// Trả glyph của ứng viên đầu — engine hiển thị chữ mờ, Tab chèn glyph.
 pub fn emoji_ghost_for_prefix(typed: &str) -> Option<&'static str> {
-    let mut buf = [' '; 40];
+    let mut buf = ['\0'; 40];
     let n = typed.chars().count().min(buf.len());
     for (k, c) in typed.chars().enumerate().take(buf.len()) {
         buf[k] = c;
@@ -1868,7 +1868,7 @@ pub fn emoji_ghost_for_chars(typed: &[char]) -> Option<&'static str> {
         return None;
     }
     // fold không dấu vào buffer stack; chỉ lấy từ đầu tiên (dừng ở whitespace)
-    let mut fbuf = [' '; 32];
+    let mut fbuf = ['\0'; 32];
     let mut flen = 0usize;
     for &c in typed {
         if c.is_whitespace() || flen >= fbuf.len() {

@@ -139,7 +139,7 @@ blockers chưa được chứng minh).
 | `packaging/linux/appstream/*.metainfo.xml` | `<release version="N.N.N" date="...">` đứng đầu `<releases>` (check-version-sync gate). |
 | `docs/release/build-release-report.md` | Mục "Bản N.N.N": mục tiêu, bảng gate local (A1–A4 + số test + replay), bảng perf nếu đụng hot path, mục "Phát hành" (link release run, checksums pin, trạng thái CI), Trạng thái (còn thiếu gì để production). |
 | Homebrew tap `hunglinhpt/homebrew-tap` | `Casks/textvn.rb` tự sync từ release (B7d — chạy tay `gh workflow run sync-cask.yml -R hunglinhpt/homebrew-tap` hoặc chờ cron 6 giờ); kiểm raw cask có đúng `version`/`sha256` bản mới. README + user-guide trỏ `brew install --cask hunglinhpt/tap/textvn` (không đổi mỗi bản — chỉ cask đổi). |
-| AUR `packaging/arch/PKGBUILD` + `.SRCINFO` | Bump `pkgver` + `sha256sums` (hash source archive v<ver>) + `.SRCINFO`, CI `ci-aur` xanh rồi `tools/release/publish-aur.sh` (B7e). README hàng Linux nhắc AUR khi đã publish. |
+| AUR `packaging/arch/PKGBUILD` + `.SRCINFO` | Bump `pkgver` + `sha256sums` (hash source archive v<ver>) + `.SRCINFO` (sites 16–17 — `check-version-sync` chặn, E270), CI `ci-aur` xanh rồi `tools/release/publish-aur.sh` (B7e). README hàng Linux nhắc AUR khi đã publish. |
 | `debian/` (PPA + Debian chính thức) | Bump `debian/changelog` (site 15 — check-version-sync chặn), CI `ci-deb` xanh, `tools/release/prepare-ppa.sh --upload` cho PPA (B7f); Debian chính thức theo `docs/distros/debian-submission.md`. |
 | Common errors (`docs/specs/*`) | Lỗi mới gặp khi phát hành (build fail, CI flake mới, lỗi docs) → entry mới, không xoá entry cũ (G3). |
 
@@ -166,7 +166,7 @@ blockers chưa được chứng minh).
 | Job `perf regression` đỏ | `continue-on-error: true` theo thiết kế — nhiễu runner 2 vCPU; gate cứng chạy self-hosted (RW5) | Không chặn release; đo local nếu muốn số sạch |
 | Run CI của commit code bị `cancelled` | Push docs/graphify sau commit code (concurrency) | Kể từ 2026-10-01: ci-shared không còn cancel-in-progress trên main + bỏ qua push chỉ-docs; nếu vẫn dính, push commit rỗng `git commit --allow-empty -m "chore: retrigger CI"` là cách cuối |
 | Publish fail lúc upload asset | Mạng/quota runner | Rerun workflow — release ở trạng thái draft được phép upload tiếp (`--clobber`); chỉ release đã public mới bị chặn ghi đè |
-| `check-version-sync` fail | Bump thiếu chỗ (15 chỗ ghi tay) | Sửa đúng file báo lỗi; nguyên tắc: Cargo.toml trước, xtask báo tên từng file |
+| `check-version-sync` fail | Bump thiếu chỗ (17 chỗ ghi tay + `Cargo.lock` + hash AUR/Homebrew, E270) | Sửa đúng file báo lỗi; nguyên tắc: Cargo.toml trước + `cargo update --workspace`, xtask báo tên từng file |
 | `source_tree_clean=false` bị publish job chặn | Đã tag khi tree dirty | Tag lại: xóa tag (`git push origin :vN.N.N` + `git tag -d`), commit sạch, tag lại |
 | Release run fail ở job macos: `library 'textvn_ffi' not found` | `swift test` chạy trước `scripts/build-macos.sh` — test của macos-app link `libtextvn_ffi` từ `adapters/macos-imk/lib` do build-macos.sh dựng | Thứ tự bắt buộc job macos của release.yml: **build-macos.sh → swift test → package-macos-pkg.sh** (test vẫn trước package) |
 

@@ -121,15 +121,21 @@ function Get-LockingProcesses {
     return $hits
 }
 
-function Get-WorkspaceStalePaths {
-    # E259: directories -Mode Workspace may delete. Fails (throws) rather than guess.
-    param([string]$TargetPath)
+function Test-CargoNewTargetLayout {
+    # E259 / E272: Cargo >= 1.100 uses target/<profile>/build/<pkg>/<hash>;
+    # Cargo < 1.100 falls back to `cargo clean --workspace` (+ `--release`).
     $versionText = [string](& cargo --version)
     if ($LASTEXITCODE -ne 0 -or $versionText -notmatch '^cargo (\d+)\.(\d+)') {
         throw 'Cannot read the cargo version.'
     }
-    if (([int]$Matches[1] * 1000 + [int]$Matches[2]) -lt 1100) {
-        throw ('{0} still uses the old target layout; run rustup update, or use -Mode All.' -f $versionText)
+    return (([int]$Matches[1] * 1000 + [int]$Matches[2]) -ge 1100)
+}
+
+function Get-WorkspaceStalePaths {
+    # E259: directories -Mode Workspace may delete on Cargo >= 1.100.
+    param([string]$TargetPath)
+    if (-not (Test-CargoNewTargetLayout)) {
+        throw 'Get-WorkspaceStalePaths requires Cargo >= 1.100.'
     }
     $metadata = [string]::Join("`n", @(& cargo metadata --no-deps --offline --format-version 1))
     if ($LASTEXITCODE -ne 0) { throw 'cargo metadata failed.' }
@@ -290,15 +296,33 @@ Push-Location $RepoRoot
 try {
     switch ($Mode) {
         'Workspace' {
-            $stale = @(Get-WorkspaceStalePaths -TargetPath $TargetDir)
-            Write-Host ''
-            if ($isDryRun) {
-                [long]$staleBytes = 0
-                foreach ($p in $stale) { $staleBytes += (Get-DirectoryStats -RootPath $p).Bytes }
-                Write-Host ('[DRY-RUN] Would remove {0} directories, {1}' -f $stale.Count, (Format-Bytes $staleBytes))
+            if (Test-CargoNewTargetLayout) {
+                $stale = @(Get-WorkspaceStalePaths -TargetPath $TargetDir)
+                Write-Host ''
+                if ($isDryRun) {
+                    [long]$staleBytes = 0
+                    foreach ($p in $stale) { $staleBytes += (Get-DirectoryStats -RootPath $p).Bytes }
+                    Write-Host ('[DRY-RUN] Would remove {0} directories, {1}' -f $stale.Count, (Format-Bytes $staleBytes))
+                } else {
+                    $kept = @($stale | Where-Object { -not (Remove-BuildUnit -UnitPath $_) }).Count
+                    Write-Host ('Removed {0} of {1} directories.' -f ($stale.Count - $kept), $stale.Count)
+                }
             } else {
-                $kept = @($stale | Where-Object { -not (Remove-BuildUnit -UnitPath $_) }).Count
-                Write-Host ('Removed {0} of {1} directories.' -f ($stale.Count - $kept), $stale.Count)
+                # E272: Cargo < 1.100 fallback via built-in `cargo clean --workspace`.
+                Write-Host ''
+                if ($isDryRun) {
+                    Write-Host '[DRY-RUN] Cargo < 1.100 detected; delegating to cargo clean --workspace --dry-run (+ --release).'
+                    & cargo clean --workspace --dry-run
+                    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+                    & cargo clean --workspace --release --dry-run
+                    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+                } else {
+                    Write-Host 'Cargo < 1.100 detected; delegating to cargo clean --workspace (+ --release).'
+                    & cargo clean --workspace
+                    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+                    & cargo clean --workspace --release
+                    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+                }
             }
         }
         'Incremental' {

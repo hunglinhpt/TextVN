@@ -307,9 +307,11 @@ fn on_mouse(view: &Rc<RefCell<Option<OverlayView>>>, action: OverlayMouseAction)
             if let Some(s) = lock(&SHOWN).as_mut() {
                 s.caret_seq = s.caret_seq.wrapping_add(1);
             }
-            if let Some(v) = view.borrow_mut().as_mut() {
-                v.selected = i;
-                textvn_win_tsf::overlay::set_shown_view(v);
+            if let Ok(mut b) = view.try_borrow_mut() {
+                if let Some(v) = b.as_mut() {
+                    v.selected = i;
+                    textvn_win_tsf::overlay::set_shown_view(v);
+                }
             }
         }
         OverlayMouseAction::Apply(i) => post_apply(Pick::One(i), true),
@@ -334,7 +336,9 @@ impl Ui {
             PENDING_WAKE.mark_cleared(seq);
         }
         *lock(&SHOWN) = None;
-        *self.view.borrow_mut() = None;
+        if let Ok(mut b) = self.view.try_borrow_mut() {
+            *b = None;
+        }
         if self.overlay.is_visible() {
             self.overlay.hide();
         }
@@ -411,7 +415,9 @@ impl Ui {
             caret_seq: t.caret_seq,
         });
         self.overlay.show(&view, anchor, t.hwnd);
-        *self.view.borrow_mut() = Some(view);
+        if let Ok(mut b) = self.view.try_borrow_mut() {
+            *b = Some(view);
+        }
         if let Some(h) = self.overlay.hwnd() {
             OVERLAY_HWND.store(h.0 as isize, Ordering::Release);
         }

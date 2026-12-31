@@ -185,6 +185,14 @@
 | E263 | project-common-errors | `test:session/src/lib.rs::e263_observe_non_modifier_key_down_disarms_toggle_without_touching_engine_pnb` · `test:adapters/windows-tsf/src/key_event.rs::e263_ktrace_non_modifier_disarms_toggle_pnb` · `gate:installer/windows/tests/test-typing.ps1` |
 | E264 | project-common-errors | `file:adapters/linux-common/tests/test_key_gate.c` · `gate:scripts/e2e-desktop.sh` |
 | E265 | project-common-errors | `test:adapters/windows-tsf/src/replay.rs::e265_unseen_first_key_after_enter_tracked_when_blurred_pnb` · `gate:installer/windows/tests/test-typing.ps1` |
+| E266 | project-common-errors | `test:xtask/src/hygiene.rs::e266_nul_scanner_pnb` · `test:xtask/src/hygiene.rs::e266_repo_text_files_have_no_raw_nul_bytes` · `gate:xtask/src/hygiene.rs` |
+| E267 | project-common-errors | `test:ffi/tests/e267_ffi_catch_unwind.rs::e267_all_ffi_extern_c_functions_guarded_by_catch_unwind_pnb` · `test:adapters/windows-hook/tests/e267_hook_catch_unwind.rs::e267_all_hook_win32_callbacks_guarded_and_no_panicking_refcell_borrow_pnb` · `test:adapters/windows-tsf/tests/e255_wndproc_catch_unwind.rs::e255_all_win32_callbacks_guarded_by_catch_unwind_and_try_borrow_pnb` |
+| E268 | project-common-errors | `test:adapters/windows-tsf/src/trace.rs::e268_handed_over_scope_accounts_nested_slow_scopes_without_double_counting_pnb` |
+| E269 | project-common-errors | `test:adapters/windows-tsf/tests/e255_wndproc_catch_unwind.rs::e269_com_exports_use_private_def_without_pub_no_mangle` · `test:adapters/windows-tsf/tests/e255_wndproc_catch_unwind.rs::e269_built_tsf_dll_exports_callable_com_entrypoints` · `file:adapters/windows-tsf/exports.def` |
+| E270 | project-common-errors | `test:xtask/src/check_version_sync.rs::e270_arch_aur_homebrew_and_cargo_lock_checks_pnb` · `gate:xtask/src/check_version_sync.rs` |
+| E271 | project-common-errors | `test:xtask/src/check_ci_paths.rs::e271_windows_and_linux_ignore_homebrew_and_arch_on_push` · `gate:.github/workflows/ci-windows.yml` · `gate:.github/workflows/ci-linux.yml` · `gate:.github/workflows/ci-macos.yml` |
+| E272 | project-common-errors | `gate:scripts/clean-target.ps1` |
+| E273 | project-common-errors | `test:adapters/linux-wayland-im/src/done.rs::e273_purpose_password_after_activate_switches_session_to_secure_and_purges_surrounding` · `test:adapters/linux-wayland-im/src/done.rs::e273_purpose_password_back_to_normal_restores_vietnamese_and_same_purpose_keeps_preedit` |
 | E25 | project-common-errors | `file:adapters/linux-fcitx5/tests/test_surrounding_match.cpp` |
 | E250 | project-common-errors | `test:core/tests/e250_vn_syllables_live.rs::e250_moi_am_tiet_tieng_viet_hien_nhu_cu_o_tung_phim` · `test:core/tests/e250_vn_syllables_live.rs::e250_tieng_anh_khong_the_la_tieng_viet_hien_nguyen_van` · `test:session/tests/fake_app_pnb.rs::e250_tieng_anh_hien_dung_ngay_luc_go` · `test:session/tests/fake_app_pnb.rs::e250_xoa_lui_roi_go_lai_van_dung` · `test:session/tests/fake_app_pnb.rs::e250_tieng_viet_khong_bi_dong_toi` · `test:session/tests/fake_app_pnb.rs::e250_am_tiet_khong_co_that_tra_ve_tieng_anh` |
 | E251 | project-common-errors | `test:adapters/windows-tsf/src/ghost.rs::e251_go_lien_tuc_khong_chop_ngung_tay_moi_hien_pnb` |
@@ -264,7 +272,7 @@
 | E86 | project-common-errors | `gate:.github/workflows/ci-linux.yml` · `gate:.github/workflows/ci-shared.yml` |
 | E87 | project-common-errors | `process:script .sh commit từ Windows phải git update-index --chmod=+x; ci-macos chạy trực tiếp script nên đỏ khi thiếu bit x` |
 | E88 | project-common-errors | `test:xtask/src/regression_index.rs::e88_bootstrap_chi_dem_file_git_tracked` |
-| E89 | board-note (chưa vào CHANGELOG — gộp ở v0.2.97) | `gate:installer/windows/tests/test-typing.ps1` |
+| E89 | project-common-errors | `gate:installer/windows/tests/test-typing.ps1` · `gate:installer/windows/tests/test-installer.ps1` |
 | E9 | project-common-errors | `gate:xtask/src/preflight.rs` |
 | E90 | project-common-errors | `test:core/src/post/predict.rs::loop2b_prefix_index_footprint_budget` · `test:core/src/post/predict.rs::loop2b_lexicon_mode_parity_sweep` |
 | E91 | project-common-errors | `process:máy dev đo micro-benchmark lệch dài hạn sau nhiều giờ build — kiểm chứng bằng worktree commit cũ (1ff8a113 đo ~1950 ns cũng lúc máy "nóng") trước khi kết luận hồi quy; gate perf so baseline-win chỉ có ý nghĩa trên runner CI (PERF-1/R2-176)` |
